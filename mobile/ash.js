@@ -41,6 +41,9 @@
     ".nda-skill{margin-top:5px;display:inline-flex;align-items:center;gap:6px;max-width:100%;height:30px;padding:0 10px 0 13px;border-radius:15px;border:1px solid rgba(243,207,134,.8);background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.05));color:#ffe9b8;font:700 14px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 12px rgba(243,207,134,.35);transition:box-shadow .25s,background .25s}" +
     ".nda-skill:hover{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.1));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 18px rgba(243,207,134,.6)}" +
     ".nda-skill svg{width:16px;height:16px;flex:none}.nda-skill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".nda-ch{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}.nda-ch button{cursor:pointer;padding:9px 14px;border-radius:16px;border:0;font:600 14px/1.2 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#6a001b;text-align:left;" +
+    "background:linear-gradient(180deg,rgba(255,252,246,.96),rgba(253,240,222,.96));box-shadow:0 0 0 1.5px #e5b453,0 0 12px rgba(255,205,120,.45);transition:box-shadow .2s,transform .2s}" +
+    ".nda-ch button:hover{transform:translateY(-1px);box-shadow:0 0 0 1.5px #f6cf6c,0 0 18px rgba(255,205,120,.8)}.nda-ch button.on{color:#fff3dc;background:linear-gradient(180deg,#b42446,#7a0f22 55%,#4f0716)}.nda-ch button:disabled:not(.on){opacity:.5;cursor:default}" +
     ".nda-fb{font:400 12px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#8a6a3a;margin:2px 0 0}" +
     /* кръгло бутонче „настройки“ и панелът с настройки на чата (блокове с бутони отгоре) */
     ".nda-gear{flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid #edc47a;background:radial-gradient(circle at 35% 28%,#c42a4a,#7a0f22 58%,#4a0613);color:#ffe9b8;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 0 12px rgba(243,207,134,.5);transition:transform .25s,box-shadow .25s}.nda-gear svg{width:19px;height:19px}.nda-gear:hover{transform:rotate(40deg)}.nda-gear.on{background:linear-gradient(180deg,#fff7e3,#f3cf86);color:#6b0a1c}" +
@@ -960,8 +963,22 @@
       if(prop)prop.onclick=function(){tedProperties(stageProperty,pickChat);};if(find)find.onclick=function(){tedProperties(stageProperty,pickChat,'search');};if(docs)docs.onclick=tedDocuments;
       function finishWait(w, html) { w.classList.remove("wait"); busy = false; w.innerHTML = html; followChat(); }
       function retryHtml() { return '<div><button type="button" data-retry>Опитай отново</button></div>'; }
+      /* няколко съвпадения (напр. трима клиенти „Иван“) → бутони; натиснатият праща задачата за точно този */
+      function choicesUi(box, ch) {
+        if (!ch || !ch.options || ch.options.length < 2) return;
+        var d = document.createElement("div"); d.className = "nda-ch";
+        ch.options.forEach(function (o) {
+          var b = document.createElement("button"); b.type = "button"; b.textContent = o.label;
+          b.onclick = function () { if (busy) return; [].forEach.call(d.querySelectorAll("button"), function (x) { x.disabled = true; }); b.classList.add("on"); ta.value = o.message; go(); };
+          d.appendChild(b);
+        });
+        box.appendChild(d);
+      }
       function go(voice) {
-        var text = ta.value.trim(); if ((!text && !files.length && !voice) || busy) return;
+        /* докато тече запис: „Изпрати“/Enter спира записа и праща гласа – никога текста „● Записвам…“ */
+        if (!voice && rec && rec.state === "recording") { mic.onclick(); return; }
+        var text = ta.value.trim(); if (!voice && /^●\s*Записвам/.test(text)) { ta.value = ""; return; }
+        if ((!text && !files.length && !voice) || busy) return;
         if (me.id === "chatgpt") {
           if (voice) { api.add("a", "Real ChatGPT приема текст оттук. За гласов разговор натиснете микрофона в самия ChatGPT."); return; }
           var gf = files; ta.value = ""; ta.style.height = ""; files = []; showFiles();
@@ -999,7 +1016,7 @@
             settled = true;
             w.classList.remove("wait"); busy = false;
             var rl = !curMode && j.mode && MODE_BY[j.mode] ? MODE_BY[j.mode][4] + " " + MODE_BY[j.mode][1].split(" – ")[0] : "";
-            w.innerHTML = fmt(j.text) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); speaker(w); followChat();
+            w.innerHTML = fmt(j.text) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); speaker(w); choicesUi(w, j.choices); followChat();
             if (voice && j.transcript) { ub.innerHTML = "🎤 „" + esc(j.transcript) + "“"; cur.text = j.transcript; }
             if ((!voice || j.transcript) && !curCase) { hist.push({ role: "user", text: cur.text, files: previewFiles }, { role: "assistant", text: j.text }); save(); }
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */

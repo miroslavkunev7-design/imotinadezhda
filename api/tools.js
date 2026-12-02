@@ -26365,11 +26365,39 @@ var propFields = {
 };
 var tools = {
   "clients.search": {
-    description: "Search CRM clients by name/phone/email/city. Returns id, name, phone, email, cat (sales|rent), type, city, hood, budget, status.",
-    input: external_exports.object({ query: external_exports.string().max(100).default(""), cat: external_exports.enum(["sales", "rent"]).optional(), limit: external_exports.number().int().min(1).max(200).default(50) }),
-    run: async (ctx, { query, cat, limit }) => {
-      const q = query.toLocaleLowerCase("bg").trim();
-      return (await all(ctx, "clients")).filter((c) => (!cat || c.cat === cat) && (!q || has(c, q, ["name", "phone", "email", "city", "hood"]))).slice(0, limit).map((c) => ({ id: c.id, name: c.name, phone: c.phone, email: c.email, cat: c.cat, type: c.type, city: c.city, hood: c.hood, budget: c.budget, status: c.status }));
+    description: "Search CRM clients by name/phone/email/city/notes (every word must match; tolerant to small spelling differences like Румяна/Румена). Returns id, name, phone, email, cat (sales|rent), type, city, hood, budget, status, last_contact, next_contact, notes. sort=stale \u2192 clients not contacted for the longest time first.",
+    input: external_exports.object({ query: external_exports.string().max(100).default(""), cat: external_exports.enum(["sales", "rent"]).optional(), limit: external_exports.number().int().min(1).max(200).default(50), sort: external_exports.enum(["recent", "stale"]).optional() }),
+    run: async (ctx, { query, cat, limit, sort }) => {
+      const low = (x) => String(x ?? "").toLocaleLowerCase("bg").replace(/\u0451/g, "\u0435").trim();
+      const words = (x) => low(x).split(/[^0-9a-z\u0430-\u044f@.+]+/i).filter(Boolean);
+      const near = (a, b) => {
+        if (a === b) return true;
+        if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
+        let i = 0, j = 0, d = 0;
+        while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+        return d + (a.length - i) + (b.length - j) <= 1;
+      };
+      const toks = words(query).filter((t) => !/^(\u0438|\u043d\u0430|\u043a\u043b\u0438\u0435\u043d\u0442|\u043a\u043b\u0438\u0435\u043d\u0442\u0430|\u0433\u0440|\u043a\u0432)$/.test(t));
+      const digits = String(query || "").replace(/\D/g, "");
+      const score = (c) => {
+        if (!toks.length && !digits) return 1;
+        if (digits.length >= 6 && String(c.phone || "").replace(/\D/g, "").replace(/^359/, "0").includes(digits.replace(/^359/, "0"))) return 100;
+        const nameW = words(c.name), all2 = words([c.name, c.email, c.city, c.hood, c.type, c.notes].join(" "));
+        let s = 0;
+        for (const t of toks) {
+          if (nameW.some((w) => w === t)) s += 10;
+          else if (nameW.some((w) => w.startsWith(t) && t.length >= 3)) s += 7;
+          else if (nameW.some((w) => near(w, t))) s += 6;
+          else if (all2.some((w) => w === t || (t.length >= 4 && w.startsWith(t)) || near(w, t))) s += 2;
+          else return 0;
+        }
+        return s;
+      };
+      let list = (await all(ctx, "clients")).filter((c) => !cat || c.cat === cat).map((c) => ({ c, s: score(c) })).filter((x) => x.s > 0);
+      const lastOf = (c) => c.contact_at || c.updated_at || c.created_at || "";
+      if (sort === "stale") list.sort((a, b) => String(lastOf(a.c)).localeCompare(String(lastOf(b.c))));
+      else if (toks.length || digits) list.sort((a, b) => b.s - a.s);
+      return list.slice(0, limit).map(({ c }) => ({ id: c.id, name: c.name, phone: c.phone, email: c.email, cat: c.cat, type: c.type, city: c.city, hood: c.hood, budget: c.budget, status: c.status, last_contact: c.contact_at || null, next_contact: c.nextContact || null, notes: c.notes ? String(c.notes).slice(0, 160) : "" }));
     }
   },
   "clients.get": {
