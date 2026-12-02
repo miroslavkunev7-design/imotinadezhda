@@ -742,6 +742,18 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 .nb-orn.l{left:300px}.nb-orn.r{right:300px}
 .nb-m{position:absolute;right:122px;top:40px;display:flex;align-items:center;gap:16px;font:400 27px/1 var(--sans)}
 .nb-a{position:absolute;top:36px;width:44px;height:44px;display:grid;place-items:center;font-size:36px;color:#fff;border-radius:50%}
+/* имената на брокерите до стрелките (само за профил, който вижда задачите на всички) */
+.kpage.has-brk .nb-head{height:262px!important}
+.nb-brk{position:absolute;right:32px;top:196px;z-index:2;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(50% + 120px)}
+.nb-brk[hidden]{display:none}
+.nb-bc{display:flex;align-items:center;gap:8px;height:46px;padding:0 20px;border:0;border-radius:23px;cursor:pointer;font:800 22px/1 var(--cond);color:#fff3dc;white-space:nowrap;
+  background:linear-gradient(180deg,rgba(255,240,210,.16),rgba(255,214,150,.06));box-shadow:0 0 0 1.5px rgba(243,207,134,.85),0 0 14px rgba(246,212,142,.35);transition:box-shadow .2s,transform .2s}
+.nb-bc svg.i{font-size:24px;color:#f3cf86}
+.nb-bc:hover{transform:translateY(-1px);box-shadow:0 0 0 1.5px #f6cf6c,0 0 20px rgba(246,212,142,.7)}
+.nb-bc.on{color:#5a0718;background:linear-gradient(180deg,#ffe9a3,#f6c45a 50%,#e7a32f);box-shadow:0 0 0 1.5px #fff1b8,0 0 18px rgba(255,200,90,.75)}
+.nb-bc.on svg.i{color:#7a0f22}
+html:not(.desk) .kpage.has-brk .nb-head{height:372px!important}
+html:not(.desk) .nb-brk{left:24px;right:24px;top:300px;max-width:none;justify-content:center}
 .nb-a svg.i{stroke-width:2.4}
 #k-prev{right:66px}#k-next{right:18px}
 .nb-a:hover{background:rgba(255,255,255,.12)}
@@ -1059,6 +1071,7 @@ html.desk .ewin .mscroll{overflow:hidden}
         <span class="nb-m"><svg class="i"><use href="#calendar-days"/></svg><span id="k-month">Ноември 2026</span></span>
         <button class="nb-a" id="k-prev" aria-label="Предишна седмица"><svg class="i"><use href="#chevron-left"/></svg></button>
         <button class="nb-a" id="k-next" aria-label="Следваща седмица"><svg class="i"><use href="#chev-r"/></svg></button>
+        <div class="nb-brk" id="k-brk" role="group" aria-label="Задачи на брокер" hidden></div>
       </header>
       <div class="sheet">
         <div class="kgrid" id="k-grid" role="grid" aria-label="Часове и дни"></div>
@@ -1215,7 +1228,10 @@ html.desk .ewin .mscroll{overflow:hidden}
   var BROKERS=[];
   /* филтри (Вариант 3): вид събитие, брокер и период за списъка „Предстоящи“ */
   var kF={type:'',broker:'',range:'week'};
-  function kMatch(e){return (!kF.type||e.type===kF.type)&&(!kF.broker||e.broker===kF.broker)}
+  /* задача на брокер: изрично посоченият брокер; ако няма – който я е създал или на когото е възложена */
+  var CREATOR={};
+  function kOwns(e,n){if(e.broker)return e.broker===n;var u=BUID[n];return !!u&&(CREATOR[e.id]===u||e.assignee===u)}
+  function kMatch(e){return (!kF.type||e.type===kF.type)&&(!kF.broker||kOwns(e,kF.broker))}
   var DAYS=['Понеделник','Вторник','Сряда','Четвъртък','Петък'];
   var MONTHS=['Януари','Февруари','Март','Април','Май','Юни','Юли','Август','Септември','Октомври','Ноември','Декември'];
   var pad=function(n){return ('0'+n).slice(-2)};
@@ -1361,7 +1377,15 @@ html.desk .ewin .mscroll{overflow:hidden}
     var o=sl.options[sl.selectedIndex];sl.closest('.v3-sel').querySelector('.val').textContent=o?o.textContent:'Всички';sl.closest('.v3-sel').classList.toggle('set',!!cur)}
   function kFill(){kSel('k-type',TYPES.map(function(x){return [x.id,x.label]}),kF.type);
     var bs={};BROKERS.forEach(function(n){bs[n]=1});events.forEach(function(e){if(e.broker)bs[e.broker]=1});
-    kSel('k-broker',Object.keys(bs).sort(function(a,b){return a.localeCompare(b,'bg')}).map(function(n){return [n,n]}),kF.broker)}
+    kSel('k-broker',Object.keys(bs).sort(function(a,b){return a.localeCompare(b,'bg')}).map(function(n){return [n,n]}),kF.broker);kBrk()}
+  /* профил с „вижда задачите на всички“ (Надежда Желева): имената на всички брокери горе до стрелките – клик показва задачите на този брокер */
+  var SEEALL=false;
+  function kBrk(){var box=$('k-brk');if(!box)return;var pg=$('kpage');if(!SEEALL||!BROKERS.length){box.hidden=true;pg&&pg.classList.remove('has-brk');return}
+    var first={};BROKERS.forEach(function(n){var f=n.split(/\s+/)[0];first[f]=(first[f]||0)+1});
+    box.innerHTML=[['','Всички','Задачите на всички брокери']].concat(BROKERS.map(function(n){var f=n.split(/\s+/)[0];return [n,first[f]>1?n:f,n]})).map(function(x){
+      return '<button type="button" class="nb-bc'+(x[0]===kF.broker?' on':'')+'" data-brk="'+esc(x[0])+'" title="'+esc(x[2])+'" aria-pressed="'+(x[0]===kF.broker)+'">'+(x[0]?'<svg class="i"><use href="#contact-round"/></svg>':'')+esc(x[1])+'</button>'}).join('');
+    box.hidden=false;pg&&pg.classList.add('has-brk')}
+  $('k-brk').addEventListener('click',function(e){var b=e.target.closest('[data-brk]');if(!b)return;kF.broker=b.getAttribute('data-brk');kFill();render()});
   $('k-type').addEventListener('change',function(){kF.type=this.value;kFill();render()});
   $('k-broker').addEventListener('change',function(){kF.broker=this.value;kFill();render()});
   $('k-rng').addEventListener('click',function(e){var b=e.target.closest('[data-rng]');if(!b)return;kF.range=b.getAttribute('data-rng');
@@ -1499,7 +1523,11 @@ html.desk .ewin .mscroll{overflow:hidden}
     var hm=/^#d=(\d{4}-\d\d-\d\d)$/.exec(location.hash||'');if(hm){var dd=new Date(hm[1]+'T00:00');if(!isNaN(dd))cur=monday(dd)}
     CLIENTS.length=0;r[1].forEach(function(c){if(c.name){CLIENTS.push(c.name);CMAP[c.name]=c}});
     PROPS.length=0;r[2].forEach(function(p){var l=(p.code||p.id)+' · '+(p.title||'')+(p.city?', '+p.city:'');PROPS.push(l);PMAP[l]=p});
-    BROKERS.length=0;(r[3]||[]).forEach(function(b){if(b.name){BROKERS.push(b.name);if(b.user_id)BUID[b.name]=b.user_id}});fillBrokers();kFill();
+    BROKERS.length=0;(r[3]||[]).forEach(function(b){if(b.name){BROKERS.push(b.name);if(b.user_id)BUID[b.name]=b.user_id}});
+    var meId=window.ND&&ND.user&&ND.user.id;SEEALL=!!meId&&(r[3]||[]).some(function(b){return b.user_id===meId&&(b.seeAllEvents===true||b.seeAllEvents==='true')});
+    if(SEEALL){var mine=(r[3]||[]).filter(function(b){return b.user_id===meId})[0];if(mine&&mine.name&&!kF.broker)kF.broker=mine.name;
+      try{Promise.resolve(ND.sb().from('nd_events').select('id,created_by').limit(5000)).then(function(q){(q&&q.data||[]).forEach(function(x){CREATOR[x.id]=x.created_by});kFill();render()},function(){})}catch(x){}}
+    fillBrokers();kFill();
     /* списъците „Свързан клиент“ / „Свързан имот“ се попълват след зареждането на данните */
     $('ev-client').innerHTML='<option value="">Избери клиент…</option>'+CLIENTS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
     $('ev-prop').innerHTML='<option value="">Избери имот…</option>'+PROPS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
