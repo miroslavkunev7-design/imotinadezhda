@@ -235,6 +235,16 @@ button:active{filter:brightness(.96);transform:translateY(1px)}
   transform:translateY(14px) scale(.98);opacity:0;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s,left .25s,right .25s,top .25s,bottom .25s,border-radius .25s}
 .mwin.show{transform:none;opacity:1}
 .mwin.full{left:0;right:0;top:0;bottom:var(--dockH,60px);border-radius:0;border-width:0}
+/* картата на наема като отделна карта в средата (компютър); списъкът заема цялата ширина */
+.odpop{position:fixed;z-index:41;overflow-y:auto;overflow-x:hidden;border-radius:30px;scrollbar-width:thin;scrollbar-color:#c99a5a transparent;
+  box-shadow:0 0 0 2px rgba(239,197,122,.9),0 0 0 4px rgba(255,235,190,.45),0 0 34px rgba(255,205,130,.55),0 30px 70px -20px rgba(20,0,6,.75);
+  transform:translateY(14px) scale(.98);opacity:0;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.odpop.show{transform:none;opacity:1}
+.odpop .odet{margin:0!important;padding:0!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+.odpop .odet:empty{display:none!important}
+#canvas>.odpop{position:absolute}
+#canvas>#oback{position:absolute;left:0;top:0;right:0;bottom:0;z-index:40}
+@media (prefers-reduced-motion:reduce){.odpop{transition:none}}
 .mscroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   background:radial-gradient(120% 60% at 50% 55%,#f6d3b6 0%,#efc19c 55%,#e2a882 100%)}
 .mcv{position:relative;width:1024px;padding:392px 0 34px}
@@ -815,6 +825,8 @@ html.desk .oc{height:var(--och,118px)}
 html.desk .oc .on2{top:calc(14px + var(--ocd,0px))}html.desk .oc .oca{top:calc(54px + var(--ocd,0px))}html.desk .oc .om{top:calc(84px + var(--ocd,0px))}
 html.desk .oc .op{width:calc(390px + var(--ocd,0px)*3)}
 html.desk .ocols{display:grid;grid-template-columns:1000px 1fr;column-gap:30px;align-items:start}
+html.desk #oflow-cols,html.desk .oflow .ocols{display:block}
+html.desk .oflow #olist{display:grid;grid-template-columns:repeat(2,minmax(0,1000px));gap:24px;align-content:start}
 html.desk .olist{padding:22px 0 0;max-height:var(--lh,700px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c99a5a transparent;padding-right:6px}
 html.desk .odet{margin:22px 0 0;max-height:var(--lh,700px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c99a5a transparent}
 html.desk .odet:empty{display:block;min-height:200px;box-shadow:0 0 0 1.5px rgba(226,176,120,.5),0 0 18px rgba(255,226,190,.7)}
@@ -1094,6 +1106,9 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 </div>
 </div>
 
+<!-- ============ КАРТАТА НА НАЕМА – на компютър се отваря като карта в средата ============ -->
+<div class="mback" id="oback" hidden></div>
+<section class="odpop" id="odpop" role="dialog" aria-modal="true" aria-label="Карта на наема" hidden><div class="odpz" id="odpz"></div></section>
 <!-- ============ FORM WINDOW (rental) ============ -->
 <div class="mback" id="fback" hidden></div>
 <section class="mwin fwin" id="fwin" role="dialog" aria-modal="true" aria-labelledby="f-title" hidden>
@@ -1350,6 +1365,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       dock.style.height=(DOCK*k2)+'px';stage.style.paddingBottom=(DOCK*k2)+'px';root.style.setProperty('--dockH',(118*k2)+'px');
     }
     if(typeof sizeCards==='function'&&$('olist').children.length)sizeCards();
+    if(typeof popOd==='function')try{popOd()}catch(x){}
     fitF();
   }
   addEventListener('resize',fit);addEventListener('orientationchange',fit);
@@ -1434,7 +1450,8 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       '<button type="button" class="r-cb'+(calc.m10?' on':'')+'" data-calc="m10" aria-pressed="'+calc.m10+'">'+ic('briefcase-business')+'10% Управление</button></div>'+
       '<div class="r-res">'+rows.join('')+'</div>';
   }
-  function renderDet(){
+  function renderDet(){renderDet0();if(typeof popOd==='function')popOd()}
+  function renderDet0(){
     var r=rents.filter(function(x){return x.id===sel})[0],box=$('odet');
     if(!r){box.innerHTML='';return}
     var tp=typeOf(r.type),s=status(r),thisPaid=(r.payments||[]).some(function(p){return p.month===ym()});
@@ -1451,7 +1468,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       '<header class="od-h">'+ic('key-round')+'<h2>'+esc(r.title||'Наем')+'</h2>'+
         '<button type="button" class="rpill '+s+'" data-toggle-status>'+ST_TXT[s]+'</button>'+
         '<button type="button" class="v3-edit" data-edit aria-label="Редактирай наема" title="Редактирай">'+ic('pencil')+'<span>Редактирай</span></button>'+
-        '<button type="button" data-collapse aria-label="Свий" title="Свий">'+ic('chevron-up')+'</button></header>'+
+        (desk?'<button type="button" data-collapse aria-label="Затвори" title="Затвори">'+ic('x')+'</button>':'<button type="button" data-collapse aria-label="Свий" title="Свий">'+ic('chevron-up')+'</button>')+'</header>'+
       '<div class="od-secs">'+
       '<div class="v3-specs r-specs">'+vt('coins',eur(r.rent),'Наем / месец')+vt('shield',num(r.deposit)?eur(r.deposit):'','Депозит')+vt('calendar',per,'Период')+vt('user-round',r.tenant||'','Наемател')+'</div>'+
       '<section class="od-sec v3-info"><h3 class="v3-st">'+ic(tp.icon)+'Данни за наема</h3><div class="v3-rows">'+
@@ -1479,6 +1496,25 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       '<div class="r-fee od-fee"><b class="r-amt" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span><small class="r-rent-l">получено '+esc(got)+' · остатък '+esc(eurCard(rem.remain))+'</small></div>'+
       '</div>';
   }
+  /* компютър: картата на наема излиза като отделна карта в средата на екрана, не отстрани */
+  var opop=$('odpop'),oback=$('oback'),opz=$('odpz'),odHome=$('odet').parentNode;
+  function popOd(){
+    var od=$('odet');
+    if(desk){if(opop.parentNode!==canvas){canvas.appendChild(oback);canvas.appendChild(opop)}if(od.parentNode!==opz)opz.appendChild(od)}
+    else if(od.parentNode!==odHome){odHome.appendChild(od)}
+    var open=desk&&!!sel&&!!od.firstChild;
+    if(!open){if(!opop.hidden){opop.classList.remove('show');oback.classList.remove('show');opop.hidden=true;oback.hidden=true}return}
+    /* размерите са в точките на платното (то вече е смалено със zoom и заема целия екран) */
+    var k=parseFloat(canvas.style.zoom)||1,Wc=parseFloat(canvas.style.width)||canvas.offsetWidth,Hc=parseFloat(canvas.style.height)||canvas.offsetHeight,
+        dh=(parseFloat(getComputedStyle(root).getPropertyValue('--dockH'))||0)/k,w=Math.min(1080,Wc-40),mh=Hc-dh-40;
+    opop.style.width=w+'px';opop.style.maxHeight=mh+'px';opop.style.left=((Wc-w)/2)+'px';
+    var wasHidden=opop.hidden;if(wasHidden){oback.hidden=false;opop.hidden=false;opop.scrollTop=0}
+    opop.style.top=Math.max(20,(Hc-dh-Math.min(opop.offsetHeight,mh))/2)+'px';
+    if(wasHidden)requestAnimationFrame(function(){oback.classList.add('show');opop.classList.add('show')});
+  }
+  function closeOd(){sel=null;renderList();renderDet()}
+  oback.addEventListener('click',closeOd);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!opop.hidden&&fwin.hidden){e.preventDefault();closeOd()}});
   function select(id,scroll){
     sel=(sel===id&&!desk)?null:id;renderList();renderDet();
     if(sel&&scroll&&!desk)setTimeout(function(){$('odet').scrollIntoView({behavior:'smooth',block:'start'})},40);
@@ -1674,7 +1710,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     loaded=true;ND.busy(0);rents=res[0].reverse();props=res[1];
     rents.forEach(function(r){['files','payments','receipts'].forEach(function(k){if(!Array.isArray(r[k]))r[k]=[]})});
     seedPreview();
-    var h=(location.hash||'').slice(1);sel=rents.some(function(r){return r.id===h})?h:(rents[0]&&isDesk()?rents[0].id:null);
+    var h=(location.hash||'').slice(1);sel=rents.some(function(r){return r.id===h})?h:null;
     fillFilters();renderList();renderDet();loadPics();fit();
   }).catch(function(e){loaded=true;ND.busy(0);seedPreview();fillFilters();renderList();renderDet();fit();say('Грешка при зареждане: '+(e&&e.message||e))});
   setTimeout(function(){
