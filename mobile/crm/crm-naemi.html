@@ -919,6 +919,13 @@ html.desk .fwin .mscroll{overflow:hidden}
 .r-res .rr b{margin-left:auto;font:700 28px/1 var(--cond);color:#6b0a1c}
 .r-res .rr.tot{color:#fff3dc;background:linear-gradient(100deg,#55071a 0%,#8d1530 50%,#6a0c1f 100%)}
 .r-res .rr.tot svg.i{color:#f3cf86}.r-res .rr.tot b{color:#ffe6b0;font-size:32px}
+.r-mt{display:flex;align-items:center;gap:14px;margin-top:16px;height:70px;padding:0 22px;border-radius:20px;font:700 24px/1 var(--cond);color:#3b0a0e;
+  background:linear-gradient(180deg,#fffdf9,#fcf1e7);box-shadow:0 0 0 1.5px rgba(231,196,160,.7),0 0 12px rgba(255,220,170,.6)}
+.r-mt svg.i{font-size:28px;color:#7b1020;flex:none}.r-mt span{flex:1;min-width:0}
+.r-mt input{width:170px;height:48px;padding:0 14px;border:0;border-radius:14px;text-align:right;font:700 26px/1 var(--cond);color:#6b0a1c;background:#fff;box-shadow:inset 0 0 0 1.5px rgba(214,163,92,.7)}
+.r-mt input:focus{outline:none;box-shadow:inset 0 0 0 2px #d9a650,0 0 12px rgba(246,212,142,.7)}
+.r-mt em{font-style:normal;color:#6b0a1c}
+#canvas .r-res .rr.own,.odpop .r-res .rr.own{background:linear-gradient(180deg,#fff4d6,#f8dc9a);color:#3b0a0e;font-weight:700}#canvas .r-res .rr.own b{font-size:32px;color:#6b0a1c}#canvas .r-res .rr.own svg.i{color:#8a5a00}
 .r-res .hint{padding:14px 24px;font:italic 400 21px/1.35 var(--cond);color:#7a5a52}
 /* attachments */
 .r-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -1436,19 +1443,29 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 
   /* ---------- detail card: price, calculator, documents, receipts ---------- */
   var FK={contract:{label:'Договор за наем',icon:'file-pen'},rent:{label:'Наем / плащане',icon:'coins'},receipt:{label:'Разписка',icon:'file-text'},other:{label:'Друг документ',icon:'file-text'}};
-  function calcHtml(r){
-    var rent=num(r.rent),c=rent*0.5,m=rent*0.1,rows=[];
+  /* калкулатор: изборът (50% / 10%) и таксата поддръжка се пазят към самия наем; „За собственика“ се смята веднага */
+  function calcOf(r){if(!r.calc||typeof r.calc!=='object')r.calc={c50:calc.c50,m10:calc.m10};return r.calc}
+  function calcRows(r){
+    var cc=calcOf(r),rent=num(r.rent),c=rent*0.5,m=rent*0.1,mt=num(r.maint),rows=[];
     rows.push('<div class="rr">'+ic('coins')+'Месечен наем<b>'+eur(rent)+'</b></div>');
-    if(calc.c50)rows.push('<div class="rr">'+ic('handshake')+'Комисионна 50% (еднократно)<b>'+eur(c)+'</b></div>');
-    if(calc.m10)rows.push('<div class="rr">'+ic('briefcase-business')+'Управление 10% / месец<b>'+eur(m)+'</b></div>','<div class="rr">'+ic('calendar-days')+'Управление за 12 месеца<b>'+eur(m*12)+'</b></div>','<div class="rr">'+ic('user-round')+'За собственика / месец<b>'+eur(rent-m)+'</b></div>');
+    if(cc.c50)rows.push('<div class="rr">'+ic('handshake')+'Комисионна 50% (еднократно)<b>'+eur(c)+'</b></div>');
+    if(cc.m10)rows.push('<div class="rr">'+ic('briefcase-business')+'Управление 10% / месец<b>− '+eur(m)+'</b></div>','<div class="rr">'+ic('calendar-days')+'Управление за 12 месеца<b>'+eur(m*12)+'</b></div>');
+    if(mt>0)rows.push('<div class="rr">'+ic('settings')+'Такса поддръжка / месец<b>− '+eur(mt)+'</b></div>');
+    if(cc.m10||mt>0){var own=rent-(cc.m10?m:0)-mt;rows.push('<div class="rr own">'+ic('user-round')+'За изпращане на собственика / месец<b>'+eur(own)+'</b></div>');
+      if(cc.m10)rows.push('<div class="rr">'+ic('calendar-days')+'На собственика за 12 месеца<b>'+eur(own*12)+'</b></div>')}
     var rem=remainInfo(r);
     rows.push('<div class="rr">'+ic('mail')+'Получено до момента<b>'+eur(paidInfo(r).sum)+'</b></div>');
     rows.push('<div class="rr">'+ic('clock')+'Остатък / доплащане<b>'+eur(rem.remain)+'</b></div>');
-    if(calc.c50||calc.m10)rows.push('<div class="rr tot">'+ic('calculator')+'Общо за агенцията'+(calc.m10?' (1-ви месец)':'')+'<b>'+eur((calc.c50?c:0)+(calc.m10?m:0))+'</b></div>');
+    if(cc.c50||cc.m10)rows.push('<div class="rr tot">'+ic('calculator')+'Общо за агенцията'+(cc.m10?' (1-ви месец)':'')+'<b>'+eur((cc.c50?c:0)+(cc.m10?m:0))+'</b></div>');
     else rows.push('<p class="hint">Натиснете бутон – сумата се изчислява само върху месечния наем.</p>');
-    return '<div class="r-calc"><button type="button" class="r-cb'+(calc.c50?' on':'')+'" data-calc="c50" aria-pressed="'+calc.c50+'">'+ic('handshake')+'50% Комисионна</button>'+
-      '<button type="button" class="r-cb'+(calc.m10?' on':'')+'" data-calc="m10" aria-pressed="'+calc.m10+'">'+ic('briefcase-business')+'10% Управление</button></div>'+
-      '<div class="r-res">'+rows.join('')+'</div>';
+    return rows.join('');
+  }
+  function calcHtml(r){
+    var cc=calcOf(r),mt=num(r.maint);
+    return '<div class="r-calc"><button type="button" class="r-cb'+(cc.c50?' on':'')+'" data-calc="c50" aria-pressed="'+!!cc.c50+'">'+ic('handshake')+'50% Комисионна</button>'+
+      '<button type="button" class="r-cb'+(cc.m10?' on':'')+'" data-calc="m10" aria-pressed="'+!!cc.m10+'">'+ic('briefcase-business')+'10% Управление</button></div>'+
+      '<label class="r-mt">'+ic('settings')+'<span>Такса поддръжка / месец</span><input type="number" inputmode="decimal" min="0" step="any" data-maint value="'+(mt>0?esc(String(mt)):'')+'" placeholder="0" aria-label="Такса поддръжка на месец"><em>€</em></label>'+
+      '<div class="r-res" id="r-res">'+calcRows(r)+'</div>';
   }
   function renderDet(){renderDet0();if(typeof popOd==='function')popOd()}
   function renderDet0(){
@@ -1538,7 +1555,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(e.target.closest('[data-collapse]')){sel=null;renderList();renderDet();return}
     if(e.target.closest('[data-toggle-status]')){toggleListed(r);return}
     if(e.target.closest('[data-edit]')){openF(sel);return}
-    var cb=e.target.closest('[data-calc]');if(cb){calc[cb.dataset.calc]=!calc[cb.dataset.calc];$('r-calc').innerHTML=calcHtml(r);return}
+    var cb=e.target.closest('[data-calc]');if(cb){var cc=calcOf(r),k2=cb.dataset.calc;cc[k2]=!cc[k2];calc[k2]=cc[k2];$('r-calc').innerHTML=calcHtml(r);persist();return}
     var o=e.target.closest('[data-open]');if(o){var f=r.files[+o.dataset.open];var w=window.open('','_blank');ND.fileUrl(f.path).then(function(u){if(u){if(w)w.location=u;else location.href=u}else{if(w)w.close();say('Файлът не е намерен')}});return}
     var rm=e.target.closest('[data-rm]');if(rm){if(!rm.dataset.ok){rm.dataset.ok='1';say('Натиснете отново, за да премахнете файла');setTimeout(function(){delete rm.dataset.ok},2500);return}
       var f2=r.files.splice(+rm.dataset.rm,1)[0];if(f2&&f2.path)ND.removeFile(f2.path).catch(function(){});persist();renderDet();say('Файлът е премахнат');return}
@@ -1550,7 +1567,9 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if((act==='rentrec'||act==='deprec'||act==='deprel')&&!r.tenant){say('Въведете наемател в данните на наема');return}
     receipt(r,act);
   });
+  $('odet').addEventListener('input',function(e){var t=e.target.closest('[data-maint]');if(!t)return;var r=cur();if(!r)return;r.maint=Math.max(0,num(t.value));var rs=$('r-res');if(rs)rs.innerHTML=calcRows(r)});
   $('odet').addEventListener('change',function(e){
+    var mi=e.target.closest('[data-maint]');if(mi){var rr=cur();if(rr){rr.maint=Math.max(0,num(mi.value));persist();say('Таксата поддръжка е записана')}return}
     var inp=e.target.closest('[data-up]');if(!inp||!inp.files.length)return;var r=cur(),kind=inp.dataset.up,list=[].slice.call(inp.files);inp.value='';
     if(!window.ND){say('Няма връзка с базата');return}
     say('Качване…');ND.busy(1);
