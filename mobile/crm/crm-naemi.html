@@ -1304,6 +1304,45 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     }
     return null;
   }
+  /* платено ли е за текущия месец (и докъде напред) – за външната и отворената карта */
+  function payNow(r){
+    var have={};(r.payments||[]).forEach(function(p){have[p.month]=1});
+    var k=ym(),paid=!!have[k],upto=k;
+    if(paid){var d=new Date();d.setDate(1);for(var i=0;i<36;i++){d.setMonth(d.getMonth()+1);var kk=ym(d);if(!have[kk])break;upto=kk}}
+    var last=(r.payments||[]).map(function(p){return p.month}).sort().pop()||'';
+    return {k:k,paid:paid,upto:upto,last:last};
+  }
+  function isActive(r){var s=status(r);return s==='rented'||s==='due'}
+  function monBadge(r){
+    if(!isActive(r))return '';
+    var p=payNow(r);
+    if(p.paid)return '<p class="r-mon ok">'+ic('circle-check')+'<span>Платено за '+monName(p.k)+(p.upto!==p.k?'<small>и напред до '+monName(p.upto)+'</small>':'')+'</span></p>';
+    return '<p class="r-mon no">'+ic('circle-x')+'<span>Неплатено за '+monName(p.k)+(p.last?'<small>последно платено: '+monName(p.last)+'</small>':'')+'</span></p>';
+  }
+  function thisDue(r){var d=new Date(),day=Math.min(num(r.payDay)||1,new Date(d.getFullYear(),d.getMonth()+1,0).getDate());
+    return {txt:String(day).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(),late:d.getDate()>day}}
+  /* месеците по договора: платен / неплатен / сега / предстои */
+  function monthsOf(r){
+    var now=new Date(),cur=new Date(now.getFullYear(),now.getMonth(),1),a,b,p;
+    if(r.start){p=String(r.start).split('-');a=new Date(+p[0],(+p[1]||1)-1,1)}else a=new Date(cur.getFullYear(),cur.getMonth()-5,1);
+    if(r.end){p=String(r.end).split('-');b=new Date(+p[0],(+p[1]||1)-1,1)}else{var m=a>cur?a:cur;b=new Date(m.getFullYear(),m.getMonth()+6,1)}
+    if(b<a)b=new Date(a);
+    var n=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()+1;
+    if(n>24){var a2=new Date(cur.getFullYear(),cur.getMonth()-11,1);if(a2>a)a=a2;var b2=new Date(a.getFullYear(),a.getMonth()+23,1);if(b2<b)b=b2}
+    var have={};(r.payments||[]).forEach(function(x){have[x.month]=1});
+    var out=[],d=new Date(a),ck=ym(cur);
+    for(var i=0;i<24&&d<=b;i++){var k=ym(d);out.push({k:k,m:MON[d.getMonth()],y:d.getFullYear(),st:have[k]?'ok':(k===ck?'cur':(k<ck?'late':'fut'))});d.setMonth(d.getMonth()+1)}
+    return out;
+  }
+  function markMonth(r,k){
+    if(!r||!k)return;
+    if(!num(r.rent)){say('Въведете месечен наем');return}
+    r.payments=r.payments||[];
+    if(r.payments.some(function(p){return p.month===k}))return;
+    r.payments.push({month:k,amount:num(r.rent),at:new Date().toISOString()});
+    persist();renderList();renderDet();
+    say('Платено за '+monName(k)+' · '+eurCard(r.rent));
+  }
   function markReceived(r){
     if(!r)return;
     if(!num(r.rent)){say('Въведете месечен наем');return}
@@ -1428,7 +1467,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       return '<article class="oc'+(r.id===sel?' on':'')+'" tabindex="0" data-id="'+r.id+'" aria-expanded="'+(r.id===sel)+'" aria-label="'+esc(r.title)+'">'+
         '<span class="op" style="background-image:url('+photoOf(r)+')"></span><span class="oi">'+ic('key-round')+'</span>'+
         '<h3 class="on2">'+titleHtml(r)+'</h3><button type="button" class="rpill '+s+'" data-toggle-status>'+ST_TXT[s]+'</button>'+
-        '<p class="oca">'+esc(r.city||'')+'</p>'+
+        '<p class="oca">'+esc(r.city||'')+'</p>'+monBadge(r)+
         '<div class="om">'+
           '<div class="r-due"><b class="r-days" data-t="'+days+'">'+days+'</b><span class="r-due-copy"><span class="r-lab">'+ic('clock')+'дни до плащане</span><small>Следващ падеж: '+esc(dueLabel(r))+'</small></span></div>'+
           '<div class="r-ten"><span class="r-lab">'+ic('user')+'Наемател</span><b>'+esc(r.tenant||'—')+'</b></div>'+
@@ -1447,17 +1486,17 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   function calcOf(r){if(!r.calc||typeof r.calc!=='object')r.calc={c50:calc.c50,m10:calc.m10};return r.calc}
   function calcRows(r){
     var cc=calcOf(r),rent=num(r.rent),c=rent*0.5,m=rent*0.1,mt=num(r.maint),rows=[];
-    rows.push('<div class="rr">'+ic('coins')+'Месечен наем<b>'+eur(rent)+'</b></div>');
-    if(cc.c50)rows.push('<div class="rr">'+ic('handshake')+'Комисионна 50% (еднократно)<b>'+eur(c)+'</b></div>');
-    if(cc.m10)rows.push('<div class="rr">'+ic('briefcase-business')+'Управление 10% / месец<b>− '+eur(m)+'</b></div>','<div class="rr">'+ic('calendar-days')+'Управление за 12 месеца<b>'+eur(m*12)+'</b></div>');
-    if(mt>0)rows.push('<div class="rr">'+ic('settings')+'Такса поддръжка / месец<b>− '+eur(mt)+'</b></div>');
-    if(cc.m10||mt>0){var own=rent-(cc.m10?m:0)-mt;rows.push('<div class="rr own">'+ic('user-round')+'За изпращане на собственика / месец<b>'+eur(own)+'</b></div>');
-      if(cc.m10)rows.push('<div class="rr">'+ic('calendar-days')+'На собственика за 12 месеца<b>'+eur(own*12)+'</b></div>')}
+    rows.push('<div class="rr">'+ic('coins')+'Наемателят плаща всеки месец<b>'+eur(rent)+'</b></div>');
+    if(cc.c50)rows.push('<div class="rr">'+ic('handshake')+'Нашата комисионна – половин наем, веднъж<b>'+eur(c)+'</b></div>');
+    if(cc.m10)rows.push('<div class="rr">'+ic('briefcase-business')+'Нашата такса управление – 10% всеки месец<b>− '+eur(m)+'</b></div>','<div class="rr">'+ic('calendar-days')+'Такса управление за 1 година<b>'+eur(m*12)+'</b></div>');
+    if(mt>0)rows.push('<div class="rr">'+ic('settings')+'Такса поддръжка – всеки месец<b>− '+eur(mt)+'</b></div>');
+    if(cc.m10||mt>0){var own=rent-(cc.m10?m:0)-mt;rows.push('<div class="rr own">'+ic('user-round')+'Превеждаме на собственика всеки месец<b>'+eur(own)+'</b></div>');
+      if(cc.m10)rows.push('<div class="rr">'+ic('calendar-days')+'Собственикът получава за 1 година<b>'+eur(own*12)+'</b></div>')}
     var rem=remainInfo(r);
-    rows.push('<div class="rr">'+ic('mail')+'Получено до момента<b>'+eur(paidInfo(r).sum)+'</b></div>');
-    rows.push('<div class="rr">'+ic('clock')+'Остатък / доплащане<b>'+eur(rem.remain)+'</b></div>');
-    if(cc.c50||cc.m10)rows.push('<div class="rr tot">'+ic('calculator')+'Общо за агенцията'+(cc.m10?' (1-ви месец)':'')+'<b>'+eur((cc.c50?c:0)+(cc.m10?m:0))+'</b></div>');
-    else rows.push('<p class="hint">Натиснете бутон – сумата се изчислява само върху месечния наем.</p>');
+    rows.push('<div class="rr">'+ic('mail')+'Получено досега от наемателя<b>'+eur(paidInfo(r).sum)+'</b></div>');
+    rows.push('<div class="rr">'+ic('clock')+'Остава да се получи до края на договора<b>'+eur(rem.remain)+'</b></div>');
+    if(cc.c50||cc.m10)rows.push('<div class="rr tot">'+ic('calculator')+'Печелим ние (агенцията)'+(cc.m10?' – първия месец':'')+'<b>'+eur((cc.c50?c:0)+(cc.m10?m:0))+'</b></div>');
+    else rows.push('<p class="hint">Изберете какво взимаме: комисионна, управление или и двете. Смята се само върху месечния наем.</p>');
     return rows.join('');
   }
   function calcHtml(r){
@@ -1479,36 +1518,40 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     var per=(r.start||r.end)?(bgd(r.start)||'…')+' – '+(bgd(r.end)||'безсрочен'):'';
     var kv=function(icn,lab,v,href){return '<div class="v3-kv">'+ic(icn)+'<span class="k">'+esc(lab)+'</span>'+
       (v?(href?'<a class="v" href="'+href+'">'+esc(v)+'</a>':'<span class="v">'+esc(v)+'</span>'):'<span class="v emp" data-edit role="button" tabindex="0">+ добави</span>')+'</div>'};
-    var nextM=nextUnpaidMonth(r);
+    var nextM=nextUnpaidMonth(r),pn=payNow(r),dd=thisDue(r);
+    var nowHtml=isActive(r)?'<div class="r-now '+(pn.paid?'ok':'no')+'">'+ic(pn.paid?'circle-check':'circle-x')+'<div class="r-now-t"><b>'+(pn.paid?'Платено за ':'Не е платено за ')+monName(pn.k)+'</b><span>'+
+      (pn.paid?(pn.upto!==pn.k?'Платено е напред до '+monName(pn.upto):'Всичко е наред за този месец'):(dd.late?'Трябваше да плати на ':'Трябва да плати до ')+dd.txt)+'</span></div>'+
+      (pn.paid?'':'<button type="button" class="r-now-b" data-paymon="'+pn.k+'">'+ic('check')+'Отбележи платено</button>')+'</div>':'';
+    var mons=monthsOf(r),MST={ok:'платен',late:'неплатен',cur:'този месец',fut:'предстои'};
     box.innerHTML='<div class="od-card">'+
       '<span class="op" style="background-image:url('+photoOf(r)+')"></span>'+
       '<header class="od-h">'+ic('key-round')+'<h2>'+esc(r.title||'Наем')+'</h2>'+
         '<button type="button" class="rpill '+s+'" data-toggle-status>'+ST_TXT[s]+'</button>'+
         '<button type="button" class="v3-edit" data-edit aria-label="Редактирай наема" title="Редактирай">'+ic('pencil')+'<span>Редактирай</span></button>'+
         (desk?'<button type="button" data-collapse aria-label="Затвори" title="Затвори">'+ic('x')+'</button>':'<button type="button" data-collapse aria-label="Свий" title="Свий">'+ic('chevron-up')+'</button>')+'</header>'+
-      '<div class="od-secs">'+
+      '<div class="od-secs">'+nowHtml+
       '<div class="v3-specs r-specs">'+vt('coins',eur(r.rent),'Наем / месец')+vt('shield',num(r.deposit)?eur(r.deposit):'','Депозит')+vt('calendar',per,'Период')+vt('user-round',r.tenant||'','Наемател')+'</div>'+
       '<section class="od-sec v3-info"><h3 class="v3-st">'+ic(tp.icon)+'Данни за наема</h3><div class="v3-rows">'+
         kv('pin','Адрес',[r.city,r.hood,r.address].filter(Boolean).join(', '))+kv(tp.icon,'Имот',[r.type,r.rooms?r.rooms+' стаи':'',r.area?r.area+' м²':''].filter(Boolean).join(' • '))+
-        kv('user','Наемодател',r.owner)+kv('phone','Тел. наемодател',r.ownerPhone,tel(r.ownerPhone))+
-        kv('user-round','Наемател',r.tenant)+kv('phone','Тел. наемател',r.tenantPhone,tel(r.tenantPhone))+
-        kv('calendar-check','Падеж',num(r.payDay)?num(r.payDay)+'-о число':'')+
-        (r.tenant?'<div class="v3-kv">'+ic('badge-check')+'<span class="k">Плащане</span><span class="v"><span class="r-pay'+(thisPaid?'':' no')+'">'+ic(thisPaid?'circle-check':'clock')+(thisPaid?'Платен за ':'Неплатен за ')+monName(ym())+'</span></span></div>':'')+'</div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('calculator')+'Калкулатор</h3><div class="r-box" id="r-calc">'+calcHtml(r)+'</div></section>'+
+        kv('user','Собственик (наемодател)',r.owner)+kv('phone','Тел. собственик',r.ownerPhone,tel(r.ownerPhone))+
+        kv('user-round','Наемател (живее в имота)',r.tenant)+kv('phone','Тел. наемател',r.tenantPhone,tel(r.tenantPhone))+
+        kv('calendar-check','Плаща всеки месец на',num(r.payDay)?num(r.payDay)+'-о число':'')+'</div></section>'+
+      '<section class="od-sec"><h3 class="v3-st">'+ic('calculator')+'Кой колко получава</h3><div class="r-box" id="r-calc">'+calcHtml(r)+'</div></section>'+
       '<section class="od-sec"><h3 class="v3-st">'+ic('file-text')+'Документи ('+files.length+')</h3><div class="r-box">'+
         '<div class="r-slots">'+['contract','rent','other'].map(function(k){return '<label class="r-slot">'+ic(FK[k].icon)+FK[k].label+'<small>Прикачи файл</small><input type="file" data-up="'+k+'" multiple></label>'}).join('')+'</div>'+
         '<div class="r-files">'+(files.length?files.map(function(f,i){var k=FK[f.kind]||FK.other;
           return '<div class="r-file">'+ic(k.icon)+'<span class="fn"><b>'+esc(f.name)+'</b><span>'+k.label+' • '+bgd(f.at)+'</span></span>'+
             '<button type="button" data-open="'+i+'" aria-label="Отвори" title="Отвори">'+ic('link')+'</button><button type="button" data-rm="'+i+'" aria-label="Премахни" title="Премахни">'+ic('trash-2')+'</button></div>'}).join('')
           :'<p class="r-none">Няма прикачени документи.</p>')+'</div></div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('coins')+'Плащания и разписки</h3><div class="r-box">'+
-        '<div class="r-acts"><button type="button" class="ba hot" data-act="paid">'+ic('circle-check')+'Получено'+(nextM?' – '+monName(nextM):'')+'</button>'+
+      '<section class="od-sec"><h3 class="v3-st">'+ic('calendar-days')+'Плащания по месеци</h3><div class="r-box">'+
+        '<div class="r-months">'+mons.map(function(m){return '<button type="button" class="r-m '+m.st+'" data-mon="'+m.k+'" aria-label="'+esc(monName(m.k)+' – '+MST[m.st])+'"><b>'+m.m+'</b><small>'+m.y+'</small><em>'+ic(m.st==='ok'?'circle-check':(m.st==='late'?'circle-x':'clock'))+MST[m.st]+'</em></button>'}).join('')+'</div>'+
+        '<p class="r-mhint">Натиснете месец, за да го отбележите като платен.</p>'+
+        '<div class="r-acts"><button type="button" class="ba hot" data-act="paid">'+ic('circle-check')+(nextM?'Платено за '+monName(nextM):'Всичко е платено')+'</button>'+
         '<button type="button" class="ba" data-act="rentrec">'+ic('file-text')+'Разписка за наем</button>'+
         '<button type="button" class="ba" data-act="deprec">'+ic('shield')+'Разписка за депозит</button>'+
         '<button type="button" class="ba" data-act="deprel">'+ic('coins')+'Връщане на депозит</button>'+
         '<button type="button" class="ba wide" data-act="handover">'+ic('key-round')+'Приемо-предавателен протокол</button></div>'+
-        '<div class="r-pays">'+((r.payments||[]).slice().sort(function(a,b){return a.month<b.month?1:-1}).slice(0,12).map(function(p){
-          return '<span>'+ic('circle-check')+monName(p.month)+' • '+eur(p.amount)+'<button type="button" data-unpay="'+p.month+'" aria-label="Премахни плащането">✕</button></span>'}).join('')||'<p class="r-none">Още няма отбелязани плащания.</p>')+'</div></div></section>'+
+        '</div></section>'+
       '</div>'+
       '<div class="r-fee od-fee"><b class="r-amt" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span><small class="r-rent-l">получено '+esc(got)+' · остатък '+esc(eurCard(rem.remain))+'</small></div>'+
       '</div>';
@@ -1559,6 +1602,11 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     var o=e.target.closest('[data-open]');if(o){var f=r.files[+o.dataset.open];var w=window.open('','_blank');ND.fileUrl(f.path).then(function(u){if(u){if(w)w.location=u;else location.href=u}else{if(w)w.close();say('Файлът не е намерен')}});return}
     var rm=e.target.closest('[data-rm]');if(rm){if(!rm.dataset.ok){rm.dataset.ok='1';say('Натиснете отново, за да премахнете файла');setTimeout(function(){delete rm.dataset.ok},2500);return}
       var f2=r.files.splice(+rm.dataset.rm,1)[0];if(f2&&f2.path)ND.removeFile(f2.path).catch(function(){});persist();renderDet();say('Файлът е премахнат');return}
+    var pm=e.target.closest('[data-paymon]');if(pm){markMonth(r,pm.dataset.paymon);return}
+    var mb=e.target.closest('[data-mon]');if(mb){var mk=mb.dataset.mon;
+      if((r.payments||[]).some(function(p){return p.month===mk})){if(!mb.dataset.ok){mb.dataset.ok='1';say('Натиснете отново, за да махнете плащането за '+monName(mk));setTimeout(function(){delete mb.dataset.ok},2500);return}
+        r.payments=r.payments.filter(function(p){return p.month!==mk});persist();renderList();renderDet();say('Махнато плащането за '+monName(mk));return}
+      markMonth(r,mk);return}
     var up=e.target.closest('[data-unpay]');if(up){r.payments=(r.payments||[]).filter(function(p){return p.month!==up.dataset.unpay});persist();renderList();renderDet();return}
     var a=e.target.closest('[data-act]');if(!a)return;
     var act=a.dataset.act;
