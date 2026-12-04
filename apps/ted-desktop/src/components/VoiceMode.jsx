@@ -40,10 +40,12 @@ export default function VoiceMode({ close, toast, ask, speak, stopSpeak }) {
     const q = String(t.text || "").trim();
     if (!q) { setProblem("Не чух въпрос – опитайте отново."); setSt("idle"); return; }
     setHeard(q); setAnswer("");
-    ask(q, async (a) => {
+    // err: why there is no answer (quota, timeout, „may have run“, a blocked message) – shown here, because the
+    // thread with its red banner is under this overlay.
+    ask(q, async (a, err) => {
       if (!alive.current) return;
       setAnswer(a || "");
-      if (!a) { setSt("idle"); return; }
+      if (!a) { if (err) setProblem(err); setSt("idle"); return; }
       setSt("speaking");
       const r = await speak(a);
       if (!alive.current) return;

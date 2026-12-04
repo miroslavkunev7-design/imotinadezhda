@@ -185,7 +185,8 @@ test("a question whose answer never arrived (session ended) shows the interrupte
   await page.click(".login-btn");
   await page.locator(".side .row", { hasText: "Запиши оглед за утре" }).getByRole("button").first().click();
   const banner = page.getByTestId("error-banner");
-  await expect(banner).toContainText("Прекъснато при затваряне – възможно е действия да са изпълнени.");
+  // 0.1.11: the reason is the session, not a closed program.
+  await expect(banner).toContainText("Сесията приключи, докато Тед работеше – отговорът не е получен. Възможно е действия да са изпълнени.");
   await expect(banner.getByTestId("maybe-note")).toBeVisible();
   await banner.getByRole("button", { name: "Опитай отново" }).click();
   await expect(page.locator(".modal").getByText("Да опитам ли отново?")).toBeVisible();

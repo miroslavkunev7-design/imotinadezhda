@@ -12,9 +12,9 @@ test("on a Mac: white frame, sidebar and title bar, red active elements, „Те
   await expect(page.locator(".winbar .wb-sub")).toHaveText("Имоти Надежда · Тед за Mac");
   expect(await bg(page, ".winbar")).toMatch(/rgb\(255, 255, 255\)/);
   expect(await bg(page, ".side")).toMatch(/rgb\(255, 255, 255\)/);
-  expect(await page.locator(".side .nav.n-search").evaluate((e) => getComputedStyle(e).color)).toBe("rgb(59, 13, 24)");
-  expect(await page.locator(".side .nav.n-new").evaluate((e) => getComputedStyle(e).color)).toBe("rgb(122, 16, 35)");
-  expect(await bg(page, ".seg button.on")).toMatch(/rgb\(214, 31, 80\)/);
+  expect(await page.locator(".side .nav.n-search").evaluate((e) => getComputedStyle(e).color)).toBe("rgb(61, 4, 20)");
+  expect(await page.locator(".side .nav.n-new").evaluate((e) => getComputedStyle(e).color)).toBe("rgb(124, 4, 32)");
+  expect(await bg(page, ".seg button.on")).toMatch(/rgb\(216, 9, 77\)/);
   await expect(page.locator('[data-testid="side-new"] kbd')).toHaveText("⌘ ⇧ O");
   // the window buttons of a Mac are on the left: the title bar leaves them room
   expect(await page.locator(".winbar").evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft))).toBeGreaterThanOrEqual(78);

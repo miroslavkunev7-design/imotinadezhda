@@ -29,7 +29,8 @@ export function storagePath(ref, now = new Date()) {
 export function createUploads({ session, files, log, now = () => new Date() }) {
   const inflight = new Map();
 
-  async function upload(id, onStep) {
+  // signal: the agent's „Спри“ – an upload that has not finished stops (nothing is written to CRM after it).
+  async function upload(id, onStep, signal) {
     const f = files.get(id);
     if (!f) throw new UploadError("Файлът не е намерен в програмата.", "not_found");
     if (f.ref.crm && f.ref.crm.path) return { path: f.ref.crm.path, name: f.ref.name, mime: f.ref.mime };
@@ -41,9 +42,10 @@ export function createUploads({ session, files, log, now = () => new Date() }) {
       res = await session.authed({
         url: `${SB_URL}/storage/v1/object/nd-files/${path}`, method: "POST", timeoutMs: 120000, as: "text",
         headers: { apikey: SB_KEY, "Content-Type": f.ref.mime || "application/octet-stream", "x-upsert": "true" },
-        body: f.bytes,
+        body: f.bytes, ...(signal ? { signal } : {}),
       });
     } catch (e) {
+      if (e && e.code === "aborted") { step?.done(false, "спряно"); throw new UploadError(`„${f.ref.name}“ не е качен – спряно.`, "aborted"); }
       step?.done(false, "няма връзка");
       throw new UploadError(`„${f.ref.name}“ не се качи (${e.code === "auth" ? "сесията е изтекла – влезте отново" : "няма връзка със сървъра"}).`, e.code || "network");
     }
@@ -59,41 +61,65 @@ export function createUploads({ session, files, log, now = () => new Date() }) {
     return { path, name: f.ref.name, mime: f.ref.mime };
   }
 
-  // One upload per file even when two tool calls ask at once.
-  function ensure(id, onStep) {
-    if (!inflight.has(id)) inflight.set(id, upload(id, onStep).finally(() => inflight.delete(id)));
-    return inflight.get(id);
+  // One upload per file even when two tool calls ask at once. The shared upload carries the „Спри“ of the caller that
+  // started it; a caller with another signal (another answer, the window's „Запази в сайта“, the video wizard) never
+  // fails because of that Stop: it waits, and uploads the file itself when the shared one was stopped (0.1.12). Its own
+  // Stop ends only its own wait.
+  function ensure(id, onStep, signal) {
+    let cur = inflight.get(id);
+    if (!cur) {
+      const entry = { signal };
+      entry.p = upload(id, onStep, signal).finally(() => { if (inflight.get(id) === entry) inflight.delete(id); });
+      inflight.set(id, entry);
+      cur = entry;
+    }
+    if (cur.signal === signal) return cur.p;
+    const shared = cur.p.catch((e) => {
+      if (e && e.code === "aborted" && !(signal && signal.aborted)) return ensure(id, onStep, signal);
+      throw e;
+    });
+    return ownStop(shared, signal, id);
+  }
+  function ownStop(p, signal, id) {
+    if (!signal) return p;
+    const stopped = () => new UploadError(`„${(files.get(id) && files.get(id).ref.name) || "файлът"}“ не е качен – спряно.`, "aborted");
+    if (signal.aborted) { p.catch(() => {}); return Promise.reject(stopped()); }
+    return new Promise((resolve, reject) => {
+      const on = () => reject(stopped());
+      signal.addEventListener("abort", on, { once: true });
+      p.then((v) => { signal.removeEventListener("abort", on); resolve(v); }, (e) => { signal.removeEventListener("abort", on); reject(e); });
+    });
   }
 
   // Replaces every "file:<id>" in a tool input: elements of `files` become {path, name, mime}; every other place
   // gets the storage path (an object with `path` also gets name/mime when it has none).
-  async function resolve(input, onStep, depth = 0) {
+  async function resolve(input, onStep, depth = 0, signal = undefined) {
     if (depth > 6) return input;
     if (typeof input === "string") {
       const m = FILE_REF.exec(input);
-      return m ? (await ensure(m[1], onStep)).path : input;
+      return m ? (await ensure(m[1], onStep, signal)).path : input;
     }
-    if (Array.isArray(input)) return Promise.all(input.map((v) => resolve(v, onStep, depth + 1)));
+    if (Array.isArray(input)) return Promise.all(input.map((v) => resolve(v, onStep, depth + 1, signal)));
     if (!input || typeof input !== "object") return input;
     const out = {};
     for (const [k, v] of Object.entries(input)) {
       if (k === "files" && Array.isArray(v)) {
         out[k] = await Promise.all(v.map(async (x) => {
           const m = typeof x === "string" ? FILE_REF.exec(x) : null;
-          if (m) return ensure(m[1], onStep);
+          if (m) return ensure(m[1], onStep, signal);
           if (x && typeof x === "object" && typeof x.path === "string" && FILE_REF.test(x.path)) {
-            const up = await ensure(FILE_REF.exec(x.path)[1], onStep);
+            const up = await ensure(FILE_REF.exec(x.path)[1], onStep, signal);
             return { ...x, path: up.path, name: x.name || up.name, mime: x.mime || up.mime };
           }
-          return resolve(x, onStep, depth + 1);
+          return resolve(x, onStep, depth + 1, signal);
         }));
       } else if (k === "path" && typeof v === "string" && FILE_REF.test(v)) {
-        const up = await ensure(FILE_REF.exec(v)[1], onStep);
+        const up = await ensure(FILE_REF.exec(v)[1], onStep, signal);
         out.path = up.path;
         if (!input.name) out.name = up.name;
         if (!input.mime) out.mime = up.mime;
       } else {
-        out[k] = await resolve(v, onStep, depth + 1);
+        out[k] = await resolve(v, onStep, depth + 1, signal);
       }
     }
     return out;

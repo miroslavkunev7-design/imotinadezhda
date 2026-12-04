@@ -186,7 +186,7 @@ test("light sheets: the unselected „Въпрос към Тед“ is readable;
   await page.getByRole("button", { name: /Нова задача/ }).click();
   const off = page.locator(".sched-form .seg button", { hasText: "Въпрос към Тед" });
   const color = await off.evaluate((el) => getComputedStyle(el).color);
-  expect(color).toBe("rgb(58, 21, 32)"); // --ink (0.1.5 premium.css: #3a1520), not the cream text of the dark bar
+  expect(color).toBe("rgb(59, 15, 29)"); // --ink (premium.css, palette 0.2: #3b0f1d), not the cream text of the dark bar
 
   await page.setViewportSize(PHONE);
   await page.locator(".burger").first().click();

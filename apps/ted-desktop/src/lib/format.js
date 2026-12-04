@@ -34,3 +34,8 @@ export const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || 
 
 // Markdown -> plain text for reading aloud and short previews.
 export const plainText = (t) => String(t || "").replace(/```[\s\S]*?```/g, " (код) ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[#*`>|_]/g, "").replace(/\n{2,}/g, "\n").trim();
+// Text read aloud („Чуй“, voice mode): like plainText, but web addresses are never spelled out – the server's
+// „Източници:“ list keeps only the titles of its sources (findings 0.1.11).
+export const speechText = (t) => plainText(t)
+  .replace(/[ \t]*[–—-]?[ \t]*[(<]?(?:https?:\/\/|www\.)[^\s)>]+[)>]?/gi, "")
+  .split("\n").filter((l) => /[\p{L}\p{N}]/u.test(l)).join("\n").trim();

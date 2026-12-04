@@ -317,7 +317,7 @@ export function createHandlers({ appApi, session, assistant, tools, email, voice
       const agentFields = (x) => ({
         ...(Array.isArray(x.steps) ? { steps: x.steps.map(rgStep) } : {}),
         ...(Array.isArray(x.files) ? { files: x.files.map((f) => ({ ...f })) } : {}),
-        ...(x.limited && isObj(x.limited) ? { limited: { rounds: Number(x.limited.rounds) || 0, calls: Number(x.limited.calls) || 0 } } : {}),
+        ...(x.limited && isObj(x.limited) ? { limited: { rounds: Number(x.limited.rounds) || 0, calls: Number(x.limited.calls) || 0, ...(Number(x.limited.minutes) > 0 ? { minutes: Number(x.limited.minutes) } : {}) } } : {}),
       });
       if (r && r.ok) {
         return {

@@ -18,7 +18,24 @@ export function sniffMedia(buf) {
   return null;
 }
 
-// Parses robots.txt like the server: groups for "*" (and for our own name), Disallow prefixes, "*" wildcards cut.
+// One robots.txt path rule against an address (RFC 9309): a prefix, "*" = any run of characters, "$" at the end = the
+// end of the address. No RegExp (the file is untrusted): each piece is looked for once, left to right.
+export function robotsMatch(rule, pathname) {
+  const end = rule.endsWith("$");
+  const parts = (end ? rule.slice(0, -1) : rule).split("*");
+  if (!pathname.startsWith(parts[0])) return false;
+  let pos = parts[0].length;
+  for (let i = 1; i < parts.length; i++) {
+    if (end && i === parts.length - 1) return pathname.length - parts[i].length >= pos && pathname.endsWith(parts[i]);
+    const at = pathname.indexOf(parts[i], pos);
+    if (at < 0) return false;
+    pos = at + parts[i].length;
+  }
+  return !end || pos === pathname.length;
+}
+
+// Parses robots.txt: groups for "*" (and for our own name), Disallow/Allow rules with "*" and "$" (RFC 9309); the
+// longest matching rule wins and Allow wins a tie.
 export function robotsAllows(txt, pathname, agent = "teddesktop") {
   let applies = false;
   let inGroup = false;
@@ -38,11 +55,11 @@ export function robotsAllows(txt, pathname, agent = "teddesktop") {
     } else {
       inGroup = false;
       if (!applies || !value) continue;
-      if (key === "disallow") disallow.push(value.replace(/\*.*$/, ""));
-      else if (key === "allow") allow.push(value.replace(/\*.*$/, ""));
+      if (key === "disallow") disallow.push(value);
+      else if (key === "allow") allow.push(value);
     }
   }
-  const longest = (list) => list.filter((p) => p && pathname.startsWith(p)).reduce((a, b) => Math.max(a, b.length), -1);
+  const longest = (list) => list.filter((p) => p && robotsMatch(p, pathname)).reduce((a, b) => Math.max(a, b.length), -1);
   const d = longest(disallow);
   return d < 0 || longest(allow) >= d;
 }
@@ -59,7 +76,9 @@ export function createPages({ browser, getSettings = () => ({}), now = Date.now 
       try {
         const r = await browser.get(`${u.origin}/robots.txt`, { maxBytes: 512 * 1024, timeoutMs: 5000, accept: "text/plain", signal });
         txt = r.status >= 200 && r.status < 300 ? decodeBody(r.buffer, r.contentType) : "";
-      } catch {
+      } catch (e) {
+        // „Спри“: nothing is decided or remembered for this site.
+        if (e && e.code === "aborted") throw e;
         txt = ""; // no robots.txt (or unreachable): allowed, as on the server
       }
       robotsCache.set(u.origin, { txt, at: now() });

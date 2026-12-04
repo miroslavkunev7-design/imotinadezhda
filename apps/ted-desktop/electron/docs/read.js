@@ -18,7 +18,12 @@ function finish(doc, text) {
   return { ...doc, text: full.slice(0, MAX_TEXT), truncated };
 }
 
-const utf8 = (buf) => new TextDecoder("utf-8").decode(buf).replace(/^﻿/, "");
+// UTF-8; a file that is not valid UTF-8 is read as Windows-1251 (Bulgarian Excel/Notepad save CSV/TXT that way).
+const utf8 = (buf) => {
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { text = new TextDecoder("windows-1251").decode(buf); }
+  return text.replace(/^﻿/, "");
+};
 
 // CSV with "," or ";" (whichever the first line uses more), quotes and a BOM.
 export function parseCsv(text) {

@@ -60,7 +60,7 @@ const upsert = (list, item, max) => {
 };
 
 // Pure: (state, AgentEvent) -> state. State is keyed by requestId; an unknown or malformed event leaves it unchanged.
-// Renderer-internal event: {type:"decided", requestId, approvalId} drops an answered approval.
+// {type:"decided", requestId, approvalId} drops an answered, expired or stopped approval (MAIN emits it too, §8.3).
 export function agentReduce(state, ev) {
   const s = isObj(state) ? state : AGENT_INIT;
   if (!isObj(ev) || typeof ev.requestId !== "string" || !ev.requestId || typeof ev.type !== "string") return s;
@@ -91,7 +91,8 @@ export function agentReduce(state, ev) {
       break;
     }
     case "limit":
-      next = { ...cur, limited: { rounds: Number(ev.rounds) || 0, calls: Number(ev.calls) || 0 } };
+      // minutes: the work-time cap stopped the answer (MAIN, §8.3); rounds/calls otherwise.
+      next = { ...cur, limited: { rounds: Number(ev.rounds) || 0, calls: Number(ev.calls) || 0, ...(Number(ev.minutes) > 0 ? { minutes: Number(ev.minutes) } : {}) } };
       break;
     case "email":
       if (!isObj(ev.email)) return s;
@@ -330,8 +331,17 @@ export function stepTime(s) {
   const a = Date.parse(s && s.startedAt);
   const b = Date.parse(s && s.endedAt);
   if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return "";
-  const sec = (b - a) / 1000;
-  return sec < 1 ? "< 1 с" : sec < 60 ? Math.round(sec) + " с" : Math.floor(sec / 60) + " мин " + Math.round(sec % 60) + " с";
+  return fmtDur(b - a); // one rounding for the step list and the activity line („1 мин“, never „60 с“ / „1 мин 60 с“)
+}
+
+// The note under an answer that stopped at a limit (§8.3 `limit`): the work-time cap or rounds / calls, Bulgarian numbers.
+export function limitText(l) {
+  const x = isObj(l) ? l : {};
+  const min = Number(x.minutes) || 0;
+  const head = min > 0
+    ? "Търсенето спря на лимита за време (" + plural(min, "минута", "минути") + " работа)."
+    : "Търсенето спря на лимита: " + plural(Number(x.rounds) || 0, "кръг", "кръга") + " / " + plural(Number(x.calls) || 0, "извикване", "извиквания") + ".";
+  return head + " Натиснете „Продължи“ или напишете „продължи“, за да продължа.";
 }
 
 // Video estimate exactly as MAIN/crm-video.js: parts × length × price ($/s), minutes ≈ max(2, ceil(parts/3) × 2).

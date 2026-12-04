@@ -68,10 +68,10 @@ export function aiOff(tool, input) {
 export function guardTools(tools) {
   return {
     ...tools,
-    call: async (tool, input) => {
+    call: async (tool, input, opts) => {
       const refused = aiRefusal(tool, input);
       if (refused) return { ok: false, error: `${refused.error} ${refused.instead}`, code: "ai_refused", maybeExecuted: false };
-      return tools.call(tool, input);
+      return opts ? tools.call(tool, input, opts) : tools.call(tool, input);
     },
   };
 }

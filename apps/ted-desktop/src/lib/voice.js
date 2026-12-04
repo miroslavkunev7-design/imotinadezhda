@@ -2,7 +2,7 @@
 // ted.voice.transcribe. No audio leaves the renderer except through the bridge.
 import { ted } from "../bridge.js";
 import { blobToBase64 } from "./files.js";
-import { plainText } from "./format.js";
+import { speechText } from "./format.js";
 
 // Long answers are read in parts: a short first part for a quick start, then parts of up to 900 chars.
 export function chunksOf(text) {
@@ -40,7 +40,7 @@ export function createSpeaker() {
   function speak(text, { voice, style } = {}) {
     stop();
     const mine = ++run;
-    const parts = chunksOf(plainText(text));
+    const parts = chunksOf(speechText(text));
     if (!parts.length) return Promise.resolve({ ok: true });
     const pending = {};
     const get = (i) => {

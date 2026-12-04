@@ -27,6 +27,8 @@ const KIND = { fact: "запомнен факт", message: "от разгово�
 const call = async (fn) => { try { return await fn(); } catch { return { ok: false, error: "Вътрешна грешка в програмата." }; } };
 const H = ({ k, lead }) => <><h3>{rowName(k)}</h3>{lead ? <p className="lead">{lead}</p> : null}</>;
 
+// A write whose outcome is unknown (timeout, 5xx after sending): never reported as "not saved".
+const UNSURE_MEM = (r) => "Не е ясно дали е запомнено: " + (r.error || "няма отговор от сървъра.") + " Потърсете го в „Памет“, преди да опитате отново.";
 // Memory lives on Ted's server (the same one the website uses): search, remember, forget.
 function MemoryPane({ read, toast }) {
   const [q, setQ] = useState("");
@@ -47,7 +49,7 @@ function MemoryPane({ read, toast }) {
     setSaving(true);
     const r = await call(() => ted.memory.remember({ text: text.slice(0, 1500) }));
     setSaving(false);
-    if (r && r.ok) { setFact(""); toast("🔖 Запомнено в паметта на Тед."); } else toast((r && r.error) || "Не успях да запомня.");
+    if (r && r.ok) { setFact(""); toast("🔖 Запомнено в паметта на Тед."); } else toast(r && r.maybeExecuted ? UNSURE_MEM(r) : (r && r.error) || "Не успях да запомня.");
   }
   async function forget(m) {
     const r = await call(() => ted.memory.forget({ id: String(m.id), preview: String(m.text || "").slice(0, 300) }));
@@ -87,7 +89,7 @@ function PersonalPane({ S, patch, set, toast }) {
     const text = [nick.trim() ? "Обръщай се към мен с „" + nick.trim() + "“." : "", ins.trim()].filter(Boolean).join(" ");
     if (!text) { toast("Няма какво да се запомни."); return; }
     const r = await call(() => ted.memory.remember({ text: text.slice(0, 1500) }));
-    toast(r && r.ok ? "🔖 Запомнено в паметта на Тед (сървъра)." : (r && r.error) || "Не успях да запомня.");
+    toast(r && r.ok ? "🔖 Запомнено в паметта на Тед (сървъра)." : r && r.maybeExecuted ? UNSURE_MEM(r) : (r && r.error) || "Не успях да запомня.");
   }
   return <>
     <H k="personal" lead="Как Тед да се обръща към вас и какво да спазва. Указанията се добавят след правилата на програмата и не могат да ги изключат." />
@@ -153,7 +155,7 @@ function AboutPane({ onConn }) {
   async function verify() {
     setCheck({ status: "loading" });
     const t0 = Date.now();
-    const r = await call(() => ted.api.models());
+    const r = await call(() => ted.api.models({ fresh: true })); // a connection check really asks (no 10-minute cache)
     onConn(r);
     setCheck(r && r.ok ? { status: "ok", text: "Сървърът на Тед отговори за " + (Date.now() - t0) + " ms · " + (Array.isArray(r.models) ? r.models.length : 0) + " модела." } : { status: "bad", text: (r && r.error) || "Няма връзка със сървъра." });
   }

@@ -47,7 +47,9 @@ export function createTools({ session, log, http, now = Date.now }) {
   let manifestFailedAt = -Infinity;
   let manifestLoading = null;
   const rolePrompts = new Map();
-  async function call(tool, input) {
+  // opts.signal (the agent's „Спри“, reads only): aborts the request; a write is never sent with one (its outcome
+  // would become unknown).
+  async function call(tool, input, { signal } = {}) {
     const payload = input == null ? {} : input;
     let size = Infinity;
     try { size = JSON.stringify(payload).length; } catch { /* not serialisable */ }
@@ -57,7 +59,7 @@ export function createTools({ session, log, http, now = Date.now }) {
     }
     let res;
     try {
-      res = await session.authed({ url: SITE + "/api/tools", method: "POST", json: { tool, input: payload }, timeoutMs: TIMEOUT_MS });
+      res = await session.authed({ url: SITE + "/api/tools", method: "POST", json: { tool, input: payload }, timeoutMs: TIMEOUT_MS, ...(signal ? { signal } : {}) });
     } catch (e) {
       // sent === false: the request never left this computer, so nothing can have run.
       const code = ["auth", "timeout", "aborted", "network"].includes(e.code) ? e.code : "network";

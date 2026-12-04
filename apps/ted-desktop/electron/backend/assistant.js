@@ -119,11 +119,21 @@ export function normalize(json, durationMs, manifestNames) {
   const j = json && typeof json === "object" ? json : {};
   const names = manifestNames instanceof Set ? manifestNames : new Set(manifestNames || KNOWN_TOOLS);
   const panel = j.ui && typeof j.ui === "object" ? j.ui.panel : null;
+  // The server answers an email.send without a configured mailbox with {sent:false, need_setup:true} as a success and
+  // opens the mail panel (ui.panel "mail"): the step did not send anything, so it is ✗. The server also sets that panel
+  // for open_panel {panel:"mail"} („отворено: Моята поща“) and for a draft that cannot be sent (email.preview with
+  // can_send:false) – 0.1.12: a draft of this reply that CAN be sent proves a mailbox, so the send stays ✓; with the
+  // panel opened by open_panel and no such proof the reply cannot tell, and the step stays ✗ (the server's draft is
+  // marked sent after a real send, so „Да, изпрати“ cannot send it a second time).
+  const rawActs = Array.isArray(j.actions) ? j.actions : [];
+  const draftCanSend = !!(j.email && typeof j.email === "object" && j.email.can_send === true);
+  const noMailbox = panel === "mail" && !draftCanSend;
   return {
     ok: true,
     text: typeof j.text === "string" ? j.text : "",
     transcript: typeof j.transcript === "string" ? j.transcript : null, // string only for voice messages
-    actions: (Array.isArray(j.actions) ? j.actions : []).map((a) => parseAction(a, names)),
+    actions: rawActs.map((a) => parseAction(a, names))
+      .map((a) => (noMailbox && a.kind === "tool" && a.tool === "email.send" && a.ok ? { ...a, raw: `${a.raw} ✗`, ok: false } : a)),
     mode: text(j.mode),
     model: text(j.model),
     modelName: text(j.model_name),
@@ -216,6 +226,10 @@ export function createAssistant({ session, log, now = Date.now }) {
     const maybeExecuted = !(res.status >= 400 && res.status < 500);
     if (j && j.quota) {
       return { ok: false, error: serverText(j) || "Лимитът на AI модела е изчерпан за момента. Опитайте отново след минута.", code: "quota", status: res.status, maybeExecuted };
+    }
+    // HTTP 200 whose body is not Ted's answer (a corporate proxy or a Wi-Fi sign-in page in between).
+    if (res.ok && !(j && typeof j === "object")) {
+      return { ok: false, error: "Сървърът върна неочакван отговор (възможно е прокси или страница за вход в мрежата). Не е ясно дали действието е изпълнено – проверете в CRM.", code: "http", status: res.status, maybeExecuted };
     }
     return { ok: false, error: serverText(j) || `Сървърът върна грешка (HTTP ${res.status}).`, code: "http", status: res.status, maybeExecuted };
   }

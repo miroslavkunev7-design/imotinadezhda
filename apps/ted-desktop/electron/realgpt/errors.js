@@ -66,6 +66,16 @@ const SERVER_CODES = {
   chatpass_v2_invalid_authorization_context: 'config',
 };
 
+// Codes of an in-stream `error` event / response.failed (status 0): the same plain advice as their HTTP statuses.
+const STREAM_CODES = {
+  rate_limit_exceeded: 'rate_limit',
+  slow_down: 'rate_limit',
+  server_error: 'unavailable',
+  server_is_overloaded: 'unavailable',
+  overloaded: 'unavailable',
+  service_unavailable: 'unavailable',
+};
+
 const TRANSPORT_CODES = new Set(['network', 'timeout', 'aborted', 'host']);
 
 // Details (often server-provided identifiers) are shown only when they are short plain tokens.
@@ -120,6 +130,7 @@ export function mapApiError(status, body, fallback = 'http') {
     const detail = known === 'unsupported' ? param : known === 'config' ? serverCode : null;
     return { code: known, detail, serverCode, param };
   }
+  if (!status && Object.hasOwn(STREAM_CODES, serverCode)) return { code: STREAM_CODES[serverCode], detail: null, serverCode, param };
   let code = fallback;
   if (status === 401) code = 'auth';
   else if (status === 403) code = 'forbidden';

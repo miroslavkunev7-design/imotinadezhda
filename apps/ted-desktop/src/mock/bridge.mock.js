@@ -19,7 +19,8 @@
 //              images.generate fails (free limit / no credits, test) -> the card „Направи снимката в ChatGPT“.
 //              __tedMock.panelBlocked({host, external, canOpen}) = MAIN's note about a page outside the panel's list.
 // Test hooks:  window.__tedMock = {calls, setConfirm(bool), setEmailOutcome("sent"|"setup"|"unknown"), expire(),
-//              setUpd(status), fireDue(id, missed), job(id), files(), setWinMode(mode)}
+//              setUpd(status), fireDue(id, missed), job(id), files(), setWinMode(mode), bridge, agentEvent(ev)}
+//              ?addDelay=<ms> (each files.add waits that long – „Спри“ while attachments are stored)
 // Magic phrases in a chat message: "квота" -> quota error · "имейл" -> e-mail preview card ·
 //   "справка" -> all steps succeeded · "неуспех" -> all steps failed · "сървърна грешка" -> HTTP 502 ·
 //   "дълъг" -> a long answer (TTS chunking). Real GPT: "лимит" -> usage_limit · "повторен вход" -> reauth.
@@ -62,6 +63,7 @@ const OPT = {
   chats: Math.max(0, Math.min(200, num(params.get("chats"), 0))),
   // 0.1.5 speed checks: two saved chats „Дълъг чат А/Б“ with <n> question/answer pairs each (Markdown answers).
   long: Math.max(0, Math.min(400, num(params.get("long"), 0))),
+  addDelay: Math.max(0, Math.min(10000, num(params.get("addDelay"), 0))),
   win: ["normal", "bubble", "mini"].includes(params.get("win")) ? params.get("win") : "normal",
 };
 
@@ -1211,6 +1213,7 @@ export function createMockBridge() {
       add: async (args) => {
         const a = args || {};
         calls.filesAdd.push({ name: a.name, mime: a.mime, chatId: a.chatId || null, temporary: !!a.temporary, caseId: a.caseId || null });
+        if (OPT.addDelay) await sleep(OPT.addDelay); // ?addDelay=<ms>: MAIN's encrypted write of a big attachment
         if (typeof a.name !== "string" || !a.name || a.name.length > 180 || typeof a.data !== "string" || a.data.length > 28 * MB || (a.mime != null && String(a.mime).length > 120)) {
           return { ok: false, code: "invalid", error: "Невалиден файл." };
         }
@@ -1492,6 +1495,8 @@ export function createMockBridge() {
 
   window.__tedMock = {
     calls,
+    bridge, // a test may replace ONE bridge method with the exact shape MAIN returns (e.g. an unknown outcome)
+    agentEvent: (ev) => emit(eventSubs, ev), // an AgentEvent exactly as MAIN would push it (e.g. {type:"decided"})
     setConfirm: (v) => { confirmAnswer = !!v; },
     setEmailOutcome: (v) => { emailOutcome = v; },
     expire: () => { signedIn = false; emitAuth(); },

@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import {
   AFFIRM_BLOCK_TEXT, AFFIRM_CASE_TEXT, affirmGuard, answerChanged, cleanChats, unfinished, emailBlock, lastAssistant, markFromReply, newestEmailId,
-  newestInterrupted, raiseMark, readMark, rgHistory, safeFileName, serverHistory,
+  newestInterrupted, raiseMark, readMark, rgHistory, safeFileName, serverHistory, UNANSWERED_NOTE,
 } from "../../src/lib/chat.js";
 import { AFFIRM, AFFIRM_START, DEF_SETTINGS, EFFORTS, HINTS, INTERRUPTED_TEXT, MODES, RG_NEW_ACCOUNT_CODES, effortName, modeOf } from "../../src/lib/consts.js";
 import { LIMITS, chipOf, composeText, engineProblem, libItem } from "../../src/lib/files.js";
@@ -150,8 +150,9 @@ describe("interrupted requests", () => {
     });
     expect(INTERRUPTED_TEXT).toBe("Прекъснато при затваряне – възможно е действия да са изпълнени.");
     expect(newestInterrupted([c])).toBe(T);
-    // Not part of the history sent to the server.
-    expect(serverHistory(c.messages)).toEqual([{ role: "user", text: "запиши оглед" }]);
+    // The interrupted answer is not part of the history sent to the server, and its question goes MARKED (never again
+    // as a fresh instruction that the model could run a second time – 0.1.11 finding).
+    expect(serverHistory(c.messages)).toEqual([{ role: "user", text: UNANSWERED_NOTE + "запиши оглед" }]);
   });
 
   it("answered questions and streaming leftovers are handled as before", () => {

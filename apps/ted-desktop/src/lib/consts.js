@@ -127,6 +127,10 @@ export const AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпра�
 export const AFFIRM_START = /^[\s"„“'«(]*(да|ок|окей|ok|okay|изпрати|изпращай|прати|пращай|давай|потвърждавам|потвърди|yes|добре|разбира се)(?=$|[\s,.!?;:…\-–—)"“»])/i;
 export const ASKS_TO_SEND = /изпратя ли/i;
 export const INTERRUPTED_TEXT = "Прекъснато при затваряне – възможно е действия да са изпълнени.";
+// The same, when the CRM session ended (expired or „Изход“) while Ted was still working in this program.
+export const SESSION_CUT_TEXT = "Сесията приключи, докато Тед работеше – отговорът не е получен. Възможно е действия да са изпълнени.";
+// The same for a Real GPT answer without Ted's tools (nothing could have been changed).
+export const SESSION_CUT_PLAIN_TEXT = "Сесията приключи, докато Тед работеше – отговорът не е получен.";
 export const DRAFT_TTL_MS = 6 * 3600 * 1000; // the server keeps a prepared e-mail for 6 hours
 
 export const PANEL_TEXT = {

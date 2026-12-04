@@ -150,6 +150,13 @@ send, 5xx, abort). The UI must warn that an action may have run and must not ret
 `Action` parsing (from the server strings in `actions[]`): a trailing `" ✗"` means failed (`ok:false`);
 a name containing a dot that exists in the tools manifest is `kind:"tool"`; anything else is `kind:"info"`.
 `mutating` uses the server's rule: tool is NOT a `search|list|get|calc|find|inspect|match|live|summary|recent|preview` read.
+An `email.send` in a reply with `ui.panel:"mail"` (the server sets it when the mailbox is not configured and its
+result is `{sent:false, need_setup:true}`) is `ok:false` – nothing was sent (0.1.11). The server also sets that panel for
+`open_panel {panel:"mail"}` and for a draft with `can_send:false`; when the same reply carries a draft (`email`) with
+`can_send:true` a mailbox exists and the send stays `ok:true` (0.1.12). Without that proof the step stays `ok:false`
+(the server marks its draft sent after a real send, so the card cannot send it twice). An HTTP 200 whose body is not Ted's
+JSON (a proxy or a Wi-Fi sign-in page) → `{ok:false, code:"http", maybeExecuted:true, error:"Сървърът върна неочакван
+отговор (възможно е прокси или страница за вход в мрежата). Не е ясно дали действието е изпълнено – проверете в CRM."}`.
 
 READ_ONLY tools accepted by `ted.crm.read` (anything else is rejected in MAIN without a network call):
 `clients.search, clients.get, properties.search, properties.match, calendar.list, deals.list, companies.search,
@@ -291,12 +298,13 @@ ted.files.extract({id})         -> {ok:true, doc:DocText} | {ok:false, error, co
 ted.files.open(id)              -> {ok:true} | {ok:false, error}      // decrypted copy in the app temp dir -> shell.openPath
 ted.files.save(id)              -> {ok:true, path} | {ok:false, canceled:true} | {ok:false, error}   // native "Запази като"
 ted.files.forget(id)            -> {ok:true}                          // drops a temporary (non-library) file
-FileRef = {id, name, mime, size, kind, origin, createdAt, chatId?, thumb?, pages?, sheets?, sourceUrl?, savedTo?, crm?, caseId?, caseTitle?}
+FileRef = {id, name, mime, size, kind, origin, createdAt, chatId?, thumb?, pages?, sheets?, sourceUrl?, savedTo?, savedKeys?, crm?, caseId?, caseTitle?}
   caseId/caseTitle (0.1.5) = the Проект (case) whose folder holds the file (§8.12); caseTitle ≤ 160, for display only
   kind    = "image"|"pdf"|"docx"|"xlsx"|"csv"|"text"|"video"|"other"
   origin  = "user" (attached) | "ted" (made by Ted: local engine or server tool) | "web" (fetch_image) | "crm" (downloaded server file)
   thumb   = data:image/jpeg;base64,… ≤ 24 KB (images and video poster only; made in MAIN with nativeImage, PNG/JPEG sources only)
   savedTo = text copied verbatim from a server result (`saved_to`, client/property names) – never invented by the UI
+  savedKeys = MAIN only (0.1.12): stable keys of the CRM records that already hold the file (§9.2); the UI ignores it
   crm     = {documentId?, path?} when a server tool stored it in CRM (path = nd-files key; no URL, no token)
 ```
 
@@ -353,10 +361,19 @@ ted.realgpt.openInChatGpt({prompt} | {bare:true}) -> {ok:true} | {ok:false, erro
   `"allow_host"` (0.1.5, only on a `web` card with `allowHost:true` – the site MAIN named in `host`, until the end of
   the chat; MAIN refuses it on any other card). `options` (video only) = `{engine, duration}` from the card.
   An approval left unanswered 10 min = deny. `realgpt.cancel` while waiting = deny + stop. IPC (`ted:realgpt.approve`)
-  and the mock accept the same four decisions.
+  and the mock accept the same four decisions. A card that expires or is stopped is closed with a `decided` event
+  (§8.3) and its step reads „няма отговор 10 минути“ / „спряно“, never „отказано“. The same action again in that
+  answer is never reported as a refusal either (0.1.12): its output says the employee did not answer the card
+  (`URL_NO_ANSWER_AGAIN` / „Служителят не отговори на картата за същото действие…“), never „вече отказа“.
+- `realgpt.cancel` (0.1.11) stops the WHOLE answer: no further function call of the round starts, no new card is shown,
+  CRM reads, page reads, searches, uploads and server-file downloads in flight get the signal and stop; a CRM write
+  already sent is never cut off (its outcome would become unknown) – its result stays in the steps. A cancel of a
+  `requestId` that is not running yet (the window was still preparing attachments) is remembered for 60 s
+  (`CANCEL_TTL_MS`): a `send` with that id then answers `code:"aborted"` without any request. The stopped answer's
+  `text` is everything the window already showed (also the text of the round that was streaming).
 
 ```
-RgResult = {ok:true, text, model, incomplete?, effortIgnored?, steps?:Step[], files?:FileRef[], limited?:{rounds,calls},
+RgResult = {ok:true, text, model, incomplete?, effortIgnored?, steps?:Step[], files?:FileRef[], limited?:{rounds,calls,minutes?},
             toolsOff?:true}                                   // toolsOff: answered without tools (consent "text" / textOnly)
          | {ok:false, error, code, text?, steps?, files?, refused?}      // + new codes below
 refused  = {status, code?, param?, message?}               // tools_unsupported only: what OpenAI refused (plain text, cut)
@@ -377,7 +394,9 @@ new codes: "tools_unsupported" (the plan route refused the tool request even aft
 {type:"chatgpt",  handoff:{id, kind, prompt}}          // 0.1.5 open_in_chatgpt: a card „Отвори в ChatGPT“ (§9.6)
 {type:"images",   urls:[https…]}                      // 0.1.5 provenance: the image addresses a read_page result returned
                                                       //  (https only, ≤ 2048 chars, ≤ 40 per page) – §16 „Images in answers“
-{type:"limit",    rounds, calls}                      // the round/call cap stopped the work
+{type:"limit",    rounds, calls, minutes?}            // the round/call cap stopped the work (minutes: the time cap, §9.4)
+{type:"decided",  approvalId, reason:"timeout"|"cancelled"}  // 0.1.11: MAIN closed a card nobody answered (10 min) or
+                                                      //  that „Спри“ ended – the window drops it
 Step     = {id, kind, label, status, detail?, tool?, mutating?, startedAt, endedAt?}
   kind   = "web_search"|"read_page"|"fetch_image"|"crm"|"upload"|"doc"|"read_doc"|"image"|"canvas"|"chatgpt"|"memory"|"folder"
            ("folder" = project_folder add/list/export_zip, 0.1.5)
@@ -525,6 +544,10 @@ ted.projects.saveToCrm({caseId, caseTitle?, fileIds?, target:{clientId?, clientN
   GALLERY: `POST {SB_URL}/storage/v1/object/sign/nd-files {expiresIn:900, paths}` (apikey + Bearer, like §12) → `images.download
   {urls:[signed links], property_code}` (the server downloads them like any photo and adds them to `pics` with the agency's
   watermark). `savedTo` of each file is set from the result. Statuses only from the server's answers; 5xx → `maybeExecuted`.
+- 0.1.12: `projects.upload({…, signal})` – the agent passes its „Спри“: after it no file that has not started is
+  uploaded or attached (each such file → `{ok:false, stopped:true, error:"спряно – не е записан"}`, counted in
+  `stopped`, not in `failed`); a CRM call already sent is never cut off. The agent's step then reads „N записани, M спрени
+  – не са записани“ and the answer ends `aborted`. The window's „Запази в сайта“ passes no signal (unchanged).
 - Validation (IPC): ids `^[a-z0-9_-]{8,64}$`, `caseId` ≤ 64, titles ≤ 160, `text` ≤ 400 000, target strings ≤ 80/120/40, unknown
   keys dropped. Nothing is uploaded by `assign`, `saveAnswer` or `exportZip`.
 
@@ -567,7 +590,7 @@ ted.projects.saveToCrm({caseId, caseTitle?, fileIds?, target:{clientId?, clientN
 
 | name | arguments | does |
 |---|---|---|
-| `crm` | `{tool, input}` – `tool` enum = (`STAFF_TOOLS` of api/assistant.js ∩ live `GET /api/tools` manifest) minus `email.send`, `cases.log_turn`, `video.create` and minus every SERVER_AI tool of §9.6 (95 of 108) | `/api/tools` through the gate (§9.3). Description = manifest descriptions (fetched once per app run, no token; on failure the built-in copy of the 108 names). `"file:<id>"` anywhere in `input` (`path`, `source_path`, `files[].path`, `paths[]`) → MAIN uploads that file (§11.2) and substitutes `{path,name,mime}` / the path. |
+| `crm` | `{tool, input}` – `tool` enum = (`STAFF_TOOLS` of api/assistant.js ∩ live `GET /api/tools` manifest) minus `email.send`, `cases.log_turn`, `video.create` and minus every SERVER_AI tool of §9.6 (95 of 108) | `/api/tools` through the gate (§9.3). `input` must be a JSON object; a JSON string of one is parsed and fields put next to `tool` (no `input`) are taken as the input – any other shape is refused before a card (`{ok:false, error:"input трябва да е JSON обект…"}`), never sent as `{}`. A 400 with zod issues answers the model `{ok:false, error, status:400, fields:["<path>: <message>", …≤ 12], note}` so it corrects only those fields (each corrected input is still its own card). `images.download` with more than 15 web addresses and no `max` gets `max` = the number of distinct addresses (≤ 30; the server default is 15). Description = manifest descriptions (fetched once per app run, no token; on failure the built-in copy of the 108 names). `"file:<id>"` anywhere in `input` (`path`, `source_path`, `files[].path`, `paths[]`) → MAIN uploads that file (§11.2) and substitutes `{path,name,mime}` / the path. |
 | `web_search` | `{query(≤ 300), n?(1–10, 8)}` | §10.1 |
 | `read_page` | `{url, maxChars?(1000–40000, 20000)}` | §10.1 |
 | `fetch_image` | `{url}` | §10.1 → `file` event |
@@ -585,7 +608,16 @@ nothing. The selected Проект (`cases.get`) is cached 90 s per case and dro
 Outputs of `web_search`/`read_page`/`fetch_image` are wrapped `{untrusted:true, source:"web", …}`.
 Server results with `download_url` (short `/f/` link or Supabase signed URL – both on allowlisted hosts): MAIN downloads
 the file without any Authorization header (≤ 50 MB, video ≤ 300 MB), adds it to the store (`origin:"crm"`), emits a `file`
-event and gives the model the result with `download_url` replaced by `"file:<id>"` (`images[]` likewise).
+event and gives the model the result with `download_url` replaced by `"file:<id>"` (`images[]` likewise). The copy is named
+by the result's `file` (the file name) before `name`. In a Проект chat only copies of what the server MADE (file makers,
+web photos it downloaded, other writes) join the folder; copies from a read (`documents.find`, `documents.download_link`,
+`email.preview` attachments) and the CRM copies of this computer's own files that a write stored (`files.attach`,
+`documents.attach`, `images.download` of `"file:<id>"` photos) stay cards and library files only (0.1.11). Those
+originals get `savedTo` „CRM: <target>“ after a successful write (and `savedKeys`, below), and `project_folder
+save_to_crm` without `files` leaves out files already stored at that target. 0.1.12: the check compares stable target
+keys (`electron/projects.js crmKeys`: `property:<CODE>` case-insensitive, `client:<id>` – also from the record the
+server named in its result –, `client_name:<name>` folded), never a display label as a prefix („имот 12“ ≠ „имот 123“);
+files marked before 0.1.12 (no keys) count only on an exact label.
 
 ### 9.3 Gate (MAIN, `electron/agent/gate.js`) – the model can never approve its own writes
 
@@ -719,7 +751,8 @@ event and gives the model the result with `download_url` replaced by `"file:<id>
    `images.download` addresses. CRM (rules 3–4): the same tool with the same normalised input (after `confirm`
    stripping, AI switches and boolean normalisation; keys in any order); `project_folder save_to_crm`: the same project,
    target and files. A refused one → output `{ok:false, repeated:true, error:"…вече отказа…"}` at once, no card, no
-   step, nothing sent. A CRM write that was done or may have been done (`maybeExecuted`) → the earlier output with
+   step, nothing sent; one whose card expired unanswered → `{ok:false, repeated:true, error:"…не отговори на картата…"}`
+   (0.1.12, never „отказа“). A CRM write that was done or may have been done (`maybeExecuted`) → the earlier output with
    `repeated:true` and a note – never executed twice. An allowed one that failed for certain → runs again without a
    new card (the same decision, incl. a confirmation already given). CRM writes, e-mail, uploads and paid actions keep
    their own cards and buttons exactly as in rules 3–5 and §12.
@@ -736,6 +769,17 @@ event and gives the model the result with `download_url` replaced by `"file:<id>
 At a cap MAIN answers the pending calls with `{ok:false, error:"Достигнат е лимитът на стъпките за един отговор"}`,
 emits `limit`, allows ONE more round for the final text (if the model still calls tools, it stops) and sets
 `limited`. The UI shows „Търсенето спря на лимита: N кръга / M извиквания. Напишете „продължи“, за да продължа.“
+Wall time counts the agent's own work only: the minutes a card or the native confirmation waits for the employee are
+not counted (0.1.11). When the time cap is the cause, `limited.minutes` / the `limit` event's `minutes` say so and the
+fallback text reads „Търсенето спря на лимита за време (N минути работа)…“.
+A round that ends without text (also cut short, `incomplete`) after work that really happened (a successful CRM write
+or a file) is an answer, not `empty`/`incomplete`: `ok:true` (with `incomplete:true` when cut short) and a text built
+from the done steps („ChatGPT не написа отговор, но тези действия са изпълнени: … Вижте „Изпълнение“ над отговора.“ –
+the steps are drawn above the text) or „Готово – вижте файловете по-долу.“.
+„Продължи“ (0.1.12): in the Real GPT history (`src/lib/chat.js rgHistory`) the turn of an earlier answer carries the
+writes that really ran (`doneNote`: its mutating steps with status `ok` → „[Изпълнено в този отговор: …]“, unclear ones →
+„[Може да е изпълнено (неясен резултат): …]“), so a limited or cut answer whose text does not mention them is never
+continued by running the same write again.
 
 ### 9.5 Instructions (Bulgarian, built in MAIN; `electron/agent/instructions.js`)
 
@@ -874,14 +918,20 @@ token. No other AI is called and nothing switches to another AI by itself. The T
   User-blocked hosts (and their subdomains) are refused.
 - Facebook/Instagram (`facebook.com`, `fb.com`, `instagram.com` + subdomains): the server's `_web.js` message
   („изискват вход в профил … Копирайте текста на поста или направете снимка на екрана и я прикачете.“).
-- `robots.txt` honoured when `browse.robots` (default on), as `_web.js` does.
+- `robots.txt` honoured when `browse.robots` (default on): the `*` group (or ours), Disallow/Allow rules matched as RFC 9309
+  says – `*` = any run of characters, a trailing `$` = the end of the address (no RegExp: the file is untrusted); the
+  longest matching rule wins and Allow wins a tie (0.1.11: rules are no longer cut at the first `*`). A stopped request
+  decides and remembers nothing for that site.
 - `web_search`: GET `https://html.duckduckgo.com/html/?q=<query>&kl=bg-bg`; parse `a.result__a` (decode the
   `uddg` parameter of `//duckduckgo.com/l/?…`), title, `.result__snippet`. A 202/403/anomaly page →
   `{ok:false, code:"rate_limited", error:"Търсачката временно ограничи заявките – опитайте след малко."}`. Bing/Google
   result pages are never fetched.
 - `read_page`: GET, ≤ 5 MB, 20 s, `text/html|text/plain|application/xhtml+xml` (PDF → hand to `fetch_image` path as a
   file), charset from header/meta (`windows-1251` via `TextDecoder`), HTML → `{url, title, text(≤ maxChars), links(≤ 200),
-  images(≤ 60, absolute, no logo/icon/sprite), phones, emails, prices, truncated}`. Phones: `+359…`/`00359…` and
+  images(≤ 60, absolute, no logo/icon/sprite), phones, emails, prices, truncated}`. A link's text falls back to its
+  `aria-label`/`title`; a later anchor of the same address that has a text gives it. Pictures: an absolute address without
+  a photo extension counts too (CDNs), never SVG; a tag whose alt/class/id/data-testid names a logo/banner/icon, or 1–2 px,
+  is skipped. The model gets the links WITH a text first (then the rest), ≤ 80. Phones: `+359…`/`00359…` and
   `0[2-9]…` with spaces/dashes/dots normalised to `+359XXXXXXXXX`, plus numbers within 30 chars after „тел“/„GSM“/„моб“.
   Prices: numbers with `€|EUR|лв|BGN|$` (and „цена“ context).
 - `fetch_image`: GET, ≤ 8 MB, 20 s, accepted only when the magic bytes are JPEG/PNG/WEBP/GIF/PDF → `files` store
@@ -911,6 +961,8 @@ csv  content = {rows:[[…]]} (UTF-8 with BOM, `;` separator for Bulgarian Excel
 - The fonts are packed for MAIN: `electron-builder.yml` `files:` adds `src/assets/fonts/*.woff2` and
   `src/assets/fonts/LICENSES.md` (Vite hashes the copies in `dist/`, MAIN must not rely on those names).
 - Output → files store (`origin:"ted"`), `pages` for PDF; a `file` event; returns `{ok:true, file:{id,name,size,pages?}}`.
+  Photos that could not go in (no such file, not a picture, not JPEG/PNG in PDF/Word, or a web address instead of
+  `"file:<id>"`) add `warning:"Не са добавени N снимки … – кажи го на служителя."` and „· без N снимки“ to the step.
   Header line „Недвижими Имоти Надежда · <дата>“ only when the model asks for a letterhead (`title` stays the title).
 - Unit test: DOCX/PDF with Cyrillic text („Договор за наем – гр. Шумен, 2026 г.“) read back with `read_document` equals
   the input text (PDF via unpdf, DOCX via mammoth).
@@ -923,7 +975,9 @@ csv  content = {rows:[[…]]} (UTF-8 with BOM, `;` separator for Bulgarian Excel
 - PDF: `unpdf 2.1.0` `extractText` per page (no canvas peer needed). No text layer →
   `note:"Сканиран PDF без текстов слой – ако е приложен към съобщението, прочети страниците директно; иначе помоли
   служителя да прикачи страниците като снимки (file:<id>)."` (0.1.5: no server OCR in Real GPT).
-- TXT/MD/JSON/HTML: UTF-8 (HTML → text like `read_page`). Other kinds → `{ok:false, code:"unsupported"}`.
+- TXT/MD/JSON/HTML: UTF-8 (HTML → text like `read_page`); CSV/TXT/MD that are not valid UTF-8 (Bulgarian Excel/Notepad)
+  are read as `windows-1251` – such files (no NUL byte) are kind `csv`/`text`, not `other`. The UTF-8 check of a file over
+  64 KB does not fail on a letter cut by the end of its 64 KB sample. Other kinds → `{ok:false, code:"unsupported"}`.
 - Server engine parity: for Тед (сървър) the renderer calls `ted.files.extract` for DOCX/XLSX/CSV/TXT/MD attachments and
   inlines the text (the existing 8000-char rule and „съкратен“ note apply); images/PDF go as files as today.
 
@@ -954,7 +1008,10 @@ project folder, §8.12; it was already inside docx/pdfkit/read-excel-file). Inst
 `POST {SB_URL}/storage/v1/object/nd-files/ted-chat/<YYYY-MM>/<uuid>.<ext>` with headers `apikey: SB_KEY`,
 `Authorization: Bearer <CRM token>` (through `session.authed`, the Supabase host is allowlisted), `Content-Type: <mime>`,
 `x-upsert: true`, body = bytes – exactly as `mobile/ash.js` `upFile`. Once per file (the path is cached in the FileRef
-`crm.path`), ≤ 20 MB, only when a server tool input references `file:<id>`. The step reads
+`crm.path`), ≤ 20 MB, only when a server tool input references `file:<id>`. Two callers of the same file share one
+upload only when they carry the same „Спри“ signal; a caller with another signal (another answer, the window's „Запази в
+сайта“, the video wizard) never fails because of someone else's Stop – it uploads the file itself – and its own Stop ends
+only its own wait (0.1.12). The step reads
 „Качвам „<name>“ в хранилището на CRM“. 401 → refresh once (session rule §1); 403 → „нямате права за качване“.
 
 ### 11.3 Property photos for video (read only)

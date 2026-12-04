@@ -36,6 +36,10 @@ export function bearerRequest(http, token, opts) {
   assertApiUrl(opts?.url);
   return http.request({ ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${token}` } });
 }
+// A cancel of a request id that is not running yet is remembered this long (see cancelledEarly).
+export const CANCEL_TTL_MS = 60_000;
+// Bodies up to this size need no extra time on the header timer (text, a few small pictures).
+const UPLOAD_FREE_BYTES = 256 * 1024;
 // Upper bound handed to http for a streaming request; the real guards are the header and idle timers below.
 const STREAM_HTTP_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -69,11 +73,17 @@ export function createRealGpt({
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   signInTimeoutMs = CALLBACK_TIMEOUT_MS,
   headersTimeoutMs = 60_000,
+  // The header timer also covers sending the body (the server answers only after the whole upload): every byte over
+  // UPLOAD_FREE_BYTES adds the time a slow uplink (1 Mbit/s = 125 bytes per ms) needs for it.
+  uploadBytesPerMs = 125,
   idleTimeoutMs = 5 * 60 * 1000,
   deltaIntervalMs = 30,
 }) {
   const creds = createCredentials(secureStore, owner);
   const active = new Map(); // requestId -> {ctl, why, text}
+  // „Спри“ for a request MAIN has not registered yet (the window was still preparing attachments): remembered for
+  // CANCEL_TTL_MS so that send() with that id stops at once instead of running the whole answer.
+  const cancelledEarly = new Map(); // requestId -> time
   const noEffort = new Set(); // models for which the route rejected reasoning.effort in this session
   let pending = null; // current sign-in attempt
   let refreshing = null; // single-flight refresh promise
@@ -440,11 +450,13 @@ export function createRealGpt({
 
   // Opens the stream; a non-2xx answer comes back with its parsed error body.
   async function openStream(body, job) {
-    const res = await authed((token) => guarded(job, headersTimeoutMs, () => bearerRequest(http, token, {
+    const json = JSON.stringify(body);
+    const waitMs = headersTimeoutMs + Math.ceil(Math.max(0, Buffer.byteLength(json) - UPLOAD_FREE_BYTES) / Math.max(1, uploadBytesPerMs));
+    const res = await authed((token) => guarded(job, waitMs, () => bearerRequest(http, token, {
       url: RESPONSES_URL,
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify(body),
+      body: json,
       signal: job.ctl.signal,
       timeoutMs: STREAM_HTTP_TIMEOUT_MS,
       as: 'stream',
@@ -508,7 +520,12 @@ export function createRealGpt({
       emit: (event) => emit('realgpt:event', { requestId, ...event }),
     });
     if (result && result.ok && args.effort != null && effort === undefined) result.effortIgnored = true;
-    if (result && !result.ok && job.why) return { ...result, ...fail(job.why === 'cancel' ? 'aborted' : 'timeout') };
+    if (result && !result.ok && job.why) {
+      // The text the window already showed of the round that was stopped (job.text = earlier rounds + this one) is
+      // kept; the loop's own partial result has only the finished rounds.
+      const shown = typeof job.text === 'string' && job.text.length > String(result.text || '').length ? { text: job.text } : {};
+      return { ...result, ...shown, ...fail(job.why === 'cancel' ? 'aborted' : 'timeout') };
+    }
     return result;
   }
 
@@ -576,6 +593,11 @@ export function createRealGpt({
     if (typeof requestId !== 'string' || !requestId || requestId.length > 128 || active.has(requestId)) {
       return fail('invalid', 'requestId');
     }
+    const early = cancelledEarly.get(requestId);
+    if (early !== undefined) {
+      cancelledEarly.delete(requestId);
+      if (now() - early < CANCEL_TTL_MS) return fail('aborted');
+    }
     // MAIN reads the stored consent itself: without "all" the request is exactly the text-only one of 0.1.2.
     // textOnly:true (the „Само текст“ retry after tools_unsupported) can only take the tools away, never add them.
     const useAgent = !!agent && args?.textOnly !== true && (await consentState()).consent === 'all';
@@ -610,6 +632,11 @@ export function createRealGpt({
   function cancel(requestId) {
     const job = active.get(requestId);
     if (job) abortJob(job, 'cancel');
+    else if (typeof requestId === 'string' && requestId && requestId.length <= 128) {
+      for (const [id, at] of cancelledEarly) if (now() - at >= CANCEL_TTL_MS) cancelledEarly.delete(id);
+      cancelledEarly.set(requestId, now());
+      while (cancelledEarly.size > 50) cancelledEarly.delete(cancelledEarly.keys().next().value);
+    }
     agent?.cancelApprovals(requestId);
     return { ok: true };
   }

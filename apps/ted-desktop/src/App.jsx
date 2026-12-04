@@ -35,7 +35,7 @@ import ToolsUnsupportedCard from "./components/agent/ToolsUnsupportedCard.jsx";
 import OpenInChatGptCard from "./components/agent/OpenInChatGptCard.jsx";
 import VideoCard from "./components/agent/VideoCard.jsx";
 import { agentSnapshot, useAgentEvents } from "./lib/agent.js";
-import { answerMedia, fmtDur } from "./lib/agent.js";
+import { answerMedia, fmtDur, limitText } from "./lib/agent.js";
 import { DEF_SETTINGS, GROUPS, NOTIFY_DEF, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_NOTE, WRITE_EX, effortName, hintOf, modeOf, roleOf } from "./lib/consts.js";
 import { dayGroup, extOf, firstName, fmtDate, fmtSize, initials, now, uid } from "./lib/format.js";
 import { LIMITS, addFiles, chipOf, composeText, engineProblem, libItem } from "./lib/files.js";
@@ -54,6 +54,9 @@ const QUOTA_NOTE = "Ако Тед е започнал действие, пред
 const CONN_TEXT = { ok: "Свързан с imotinadezhda.bg", off: "Няма връзка", wait: "Проверка на връзката…", out: "Излезли сте" };
 const CHATS_SHOWN = 20; // ChatGPT „Recents“: the newest chats, the rest through „Вижте всички…“
 const drafts = new Map(); // unsent composer text per profile, kept if the session expires
+// Per profile: the id of the question (server) / answer (Real GPT) that was still running when the CRM session ended
+// in this program – after the next sign-in it says „Сесията приключи…“, not „…при затваряне“ (lib/chat.js cleanChats).
+const sessionCuts = new Map();
 
 /* ---------- „Балонче“ (0.1.6): the window mode MAIN reports – "normal" | "bubble" | "mini" (docs/CONTRACT.md §22) ---------- */
 const WIN_MODES = ["normal", "bubble", "mini"];
@@ -231,6 +234,21 @@ function Waiting({ t0, onStop }) {
   );
 }
 
+// The server's start_video (reply `video`): the website starts the job itself, this program does not. What is kept on the
+// message: the mode, the listing and whether the photos came from the chat – so the card can say that nothing has
+// started and „Направи видеото тук“ can prepare that listing (findings 0.1.11).
+function serverVideo(v) {
+  if (!v || typeof v !== "object") return { started: false };
+  const p = v.property && typeof v.property === "object" ? v.property : null;
+  const str = (x, n) => (typeof x === "string" || typeof x === "number" ? String(x).slice(0, n) : "");
+  return {
+    started: false,
+    ...(str(v.mode, 20) ? { mode: str(v.mode, 20) } : {}),
+    ...(p ? { property: { id: str(p.id, 60), code: str(p.code, 40), title: str(p.title, 160) } } : {}),
+    ...(v.from_attachments ? { from_attachments: true } : {}),
+  };
+}
+
 // Old answers are not drawn again while a new one streams (the tree of each answer is parsed once).
 const AnswerMd = React.memo(Md, (a, b) => a.text === b.text && a.media === b.media);
 
@@ -297,7 +315,8 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
     const rgLimit = m.engine === "realgpt" && e.code === "usage_limit";
     const rgSignIn = m.engine === "realgpt" && RG_SIGNIN_CODES.includes(e.code);
     const toolsNo = m.engine === "realgpt" && e.code === "tools_unsupported";
-    const canRetry = !!m.retry && e.code !== "invalid" && e.code !== "auth" && !rgLimit && !rgSignIn && !toolsNo;
+    // "auth" of Ted's server = the CRM session (sign in again); Real GPT's "auth" says „Опитайте отново“ – it gets the button.
+    const canRetry = !!m.retry && e.code !== "invalid" && (e.code !== "auth" || m.engine === "realgpt") && !rgLimit && !rgSignIn && !toolsNo;
     const quota = e.code === "quota" || rgLimit;
     errorBox = (
       <div className={"err" + (quota ? " quota" : "")} role="alert" data-testid={quota ? "quota-banner" : "error-banner"}>
@@ -327,7 +346,7 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
               {srvCards.map((h) => <OpenInChatGptCard key={h.id} handoff={h} onToast={(t) => a().toast(t)} onPanel={(args) => a().openPanel(args)} />)}
               {m.email ? <EmailCard m={m} block={emailBlockText} busy={emailBusy} onSend={() => a().confirmEmail(m.id)} onEdit={() => { a().setInput("Промени имейла: "); a().focusComposer(); }} /> : null}
               {m.listings ? <ListingCards items={m.listings} onAttach={(p) => a().attachRefs([propFile(p)])} /> : null}
-              {m.panel || m.video ? <PanelCard panel={m.panel} video={m.video} rgOn={rgOn} onUpload={() => a().uploadHere()} onVideo={() => a().openVideo()} onCollect={() => a().collectHere()} /> : null}
+              {m.panel || m.video ? <PanelCard panel={m.panel} video={m.video} rgOn={rgOn} onUpload={() => a().uploadHere()} onVideo={() => a().openVideo(m.video)} onCollect={() => a().collectHere()} /> : null}
             </div>
           ) : null}
           {e && e.code === "tools_unsupported" && m.retry ? <ToolsUnsupportedCard refused={e.refused} onTextOnly={() => a().textOnly(m)} /> : null}
@@ -335,7 +354,7 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
           {e && e.code === "tools_unsupported" && m.retry ? null : errorBox}
           {m.stopped ? <div className="note stop-note" data-testid="stop-note">⏹ {m.engine === "realgpt" ? (m.agentOn ? "Спряно от вас. Стъпките, завършени преди спирането, остават изпълнени – вижте „Изпълнение“ и проверете в CRM." : "Спряно от вас.") : STOP_NOTE}{m.retry ? <> <button className="lnk" onClick={() => a().retry(m)} disabled={busy}>Опитай отново</button></> : null}</div> : null}
           {m.incomplete ? <div className="note">✂️ Отговорът е прекъснат по дължина – натиснете „Продължи“.</div> : null}
-          {m.agent && m.agent.limited ? <div className="note" data-testid="limit-note">Търсенето спря на лимита: {m.agent.limited.rounds} кръга / {m.agent.limited.calls} извиквания. Натиснете „Продължи“ или напишете „продължи“, за да продължа.</div> : null}
+          {m.agent && m.agent.limited ? <div className="note" data-testid="limit-note">{limitText(m.agent.limited)}</div> : null}
           {m.local || m.mode || m.fallback || m.effortIgnored || m.fromEmail || m.rgFallback || m.toolsOff ? (
             <div className="foot-tags">
               {m.local ? <span className="demo">ℹ️ Съобщение от програмата – не е изпратено към Тед</span> : null}
@@ -356,7 +375,7 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
             <button className="ibtn" onClick={() => a().openCanvas({ title: "Отговор на Тед", kind: "doc", text: m.text })} aria-label="Отвори в Canvas" title="Отвори в Canvas"><Icon n="pencil" /></button>
             {inProject && !m.local ? <button className="ibtn" onClick={() => a().saveToFolder(m)} aria-label="Запази в папката на проекта" title="Запази отговора в папката на проекта" data-testid="save-to-folder"><Icon n="folderPlus" /></button> : null}
             {isLast && !m.local && !m.fromEmail ? <button className="ibtn" onClick={() => a().regenerate(m)} disabled={busy} aria-label="Отговори пак" title="Отговори пак"><Icon n="refresh" /></button> : null}
-            {isLast && (m.incomplete || (m.agent && m.agent.limited)) ? <button className="b macts-b" onClick={() => a().send("Продължи", {})} disabled={busy}><Icon n="chevR" />Продължи</button> : null}
+            {isLast && (m.incomplete || (m.agent && m.agent.limited)) ? <button className="b macts-b" onClick={() => a().cont(m)} disabled={busy}><Icon n="chevR" />Продължи</button> : null}
             {/* ONE model label per answer, like ChatGPT (review: the second, blue pill above is gone): engine · model. */}
             {m.modelName ? <span className="mdl" data-testid="model-chip" title={"Отговори: " + (m.engine === "realgpt" ? "Real GPT (вашият ChatGPT план) · " : m.engine === "server" ? "Тед на сървъра · " : "") + m.modelName}>{(m.engine === "realgpt" ? "Real GPT · " : m.engine === "server" ? "Сървър · " : "") + (m.modelName.length > 34 ? m.modelName.slice(0, 32) + "…" : m.modelName)}</span> : null}
           </div>
@@ -424,6 +443,7 @@ function App({ user, remembered, onLogout }) {
   const [recent, setRecent] = useState({ status: "idle", items: [] });
   const [win, setWin] = useState({ id: null, n: THREAD_WINDOW }); // how many messages of a long chat are drawn
   const [crmSave, setCrmSave] = useState(null);         // „Запази в сайта“ card of a project folder
+  const [videoFor, setVideoFor] = useState(null);       // property code the video wizard prepares at once (server start_video)
   // 0.1.7 „ChatGPT панел“ (§23): open = the employee opened it; cgpSt = what MAIN reports about the page.
   const [cgp, setCgp] = useState(false);
   const [cgpSt, setCgpSt] = useState({ open: false, visible: false, loading: false, host: null, error: null, blocked: null });
@@ -446,6 +466,7 @@ function App({ user, remembered, onLogout }) {
   const toastTimer = useRef(null);
   const payloads = useRef(new Map()); // user message id -> {text, items} as typed and attached (this session only, for a manual retry)
   const stream = useRef(null);         // {requestId, cid, mid} of the Real GPT answer being streamed
+  const stopReq = useRef(new Set());   // Real GPT requestIds stopped while the attachments were still being stored
   const speaker = useRef(null);
   const recorder = useRef(null);
   const live = useRef({});             // latest values for handlers registered once
@@ -514,7 +535,8 @@ function App({ user, remembered, onLogout }) {
       ]);
       if (off) return;
       const nextS = { ...DEF_SETTINGS, ...(st && typeof st === "object" ? st : {}) };
-      const list = cleanChats(saved && saved.chats);
+      const list = cleanChats(saved && saved.chats, { sessionCut: sessionCuts.get(user.id) });
+      sessionCuts.delete(user.id);
       setS(nextS); SRef.current = nextS;
       setChats(list);
       // An interrupted request may have prepared a draft that no card shows: older cards must not send.
@@ -564,16 +586,27 @@ function App({ user, remembered, onLogout }) {
   useEffect(() => {
     if (!loaded) return undefined;
     const t = setTimeout(async () => {
-      const keep = chats.filter((c) => !c.temporary).map((c) => ({ ...c, messages: c.messages.map((m) => (m.streaming ? unfinished(m) : m)) }));
+      // A Real GPT answer with Ted's tools that is still running keeps its steps so far: if the window state reloads
+      // (session ended, restart, crash) the finished CRM writes are still listed; a waiting card shows as cut off.
+      const cutAgent = (m) => {
+        const u = unfinished(m);
+        if (!m.agentOn || !m.requestId) return u;
+        const { email: _e, ...snap } = agentSnapshot(agentRef.current, m.requestId) || {};
+        if (!(snap.steps && snap.steps.length) && !(snap.files && snap.files.length)) return u;
+        return { ...u, agent: { ...snap, steps: (snap.steps || []).map((x) => (x.status === "wait" ? { ...x, status: "run" } : x)) } };
+      };
+      const keep = chats.filter((c) => !c.temporary).map((c) => ({ ...c, messages: c.messages.map((m) => (m.streaming ? cutAgent(m) : m)) }));
       let r;
       try { r = await ted.store.saveChats(keep); } catch { r = { ok: false }; }
       if (r && r.ok === false && !live.current.saveWarned) { live.current.saveWarned = true; toast(r.error || "Чатовете не могат да се запазят на този компютър."); }
     }, 500);
     return () => clearTimeout(t);
-  }, [chats, loaded]);
+  }, [chats, loaded, agentState]);
 
   useEffect(() => () => {
     drafts.set(user.id, inputStore.get());
+    const b = busyRef.current;
+    if (b && b.cut) sessionCuts.set(user.id, new Set([b.cut]));
     if (speaker.current) speaker.current.stop();
     if (recorder.current) recorder.current.cancel();
     clearTimeout(toastTimer.current);
@@ -630,8 +663,10 @@ function App({ user, remembered, onLogout }) {
   }, [loaded, S.engine, pop, modal]);
 
   /* ---- Server data ---- */
-  async function refreshModels() {
-    let r; try { r = track(await ted.api.models()); } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
+  // fresh === true: „Проверка на връзката“ asks the server now (MAIN keeps the list 10 minutes otherwise, §2). Strict,
+  // because the menus use refreshModels as a click handler (the click event is not a request for a fresh list).
+  async function refreshModels(fresh) {
+    let r; try { r = track(await ted.api.models(fresh === true ? { fresh: true } : undefined)); } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
     if (r && r.ok) { setModels(Array.isArray(r.models) ? r.models : []); setModelsErr(""); }
     else setModelsErr((r && r.error) || "Няма връзка със сървъра.");
     return r;
@@ -642,7 +677,7 @@ function App({ user, remembered, onLogout }) {
     else setCases((c) => ({ status: "error", items: c.items, error: r.error || "Казусите не се заредиха." }));
   }
   async function checkConn() {
-    const r = await refreshModels();
+    const r = await refreshModels(true);
     toast(r && r.ok ? "Сървърът на Тед отговаря." : "Няма връзка със сървъра: " + ((r && r.error) || "грешка"));
   }
   async function checkCal() {
@@ -711,8 +746,10 @@ function App({ user, remembered, onLogout }) {
     if (caseBusy) return;
     setCaseBusy(true);
     let r; try { r = await ted.cases.create({ title, clientName: clientName || undefined }); } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
+    // The request left this computer and its outcome is unknown (timeout, 5xx): the list shows whether the case exists.
+    if (r && !r.ok && r.maybeExecuted) await refreshCases();
     setCaseBusy(false);
-    if (!r || !r.ok) { toast("Казусът не се създаде: " + ((r && r.error) || "грешка")); return; }
+    if (!r || !r.ok) { toast(r && r.maybeExecuted ? "Не е ясно дали казусът е създаден: " + (r.error || "няма отговор от сървъра.") + " Вижте в „Проекти“, преди да опитате отново." : "Казусът не се създаде: " + ((r && r.error) || "грешка")); return; }
     const made = { id: r.result.id, title: r.result.title || title, client: clientName || "" };
     setCases((c) => ({ ...c, items: c.items.some((x) => x.id === made.id) ? c.items : [made, ...c.items] }));
     setModal(null); toast("📁 Казусът е създаден.");
@@ -739,7 +776,12 @@ function App({ user, remembered, onLogout }) {
 
   function updChat(id, fn) { setChats((cs) => cs.map((c) => (c.id === id ? fn(c) : c))); }
   function updMsg(cid, mid, fn) { updChat(cid, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === mid ? fn(m) : m)) })); }
-  function dropTemp(keepId) { setChats((cs) => (cs.some((c) => c.temporary && c.id !== keepId) ? cs.filter((c) => !c.temporary || c.id === keepId) : cs)); }
+  function dropTemp(keepId) {
+    // A temporary chat that is dropped while Ted answers in it has no thread to wait in (as delChat): stop waiting.
+    const b = busyRef.current;
+    if (b && b.chatId !== keepId && chatsRef.current.some((c) => c.temporary && c.id === b.chatId)) stop();
+    setChats((cs) => (cs.some((c) => c.temporary && c.id !== keepId) ? cs.filter((c) => !c.temporary || c.id === keepId) : cs));
+  }
   // The Canvas belongs to one chat: switching chats puts it aside and shows the other chat's own (or none), so its
   // text never goes with a question in another chat (security review).
   function switchCanvas(toId) {
@@ -973,7 +1015,8 @@ function App({ user, remembered, onLogout }) {
       if (!t || !t.ok) { toast((t && t.error) || "Разпознаването не успя."); return; }
       const said = String(t.text || "").trim();
       if (!said) { toast("Не чух нищо – опитайте отново."); return; }
-      if (SRef.current.dictSend) live.current.send(said, { voice: true }); else { setInput((v) => (v ? v + " " + said : said)); focusComposer(); }
+      // While Ted answers the recognised text waits in the composer (it would be refused and lost otherwise).
+      if (SRef.current.dictSend && !busyRef.current) live.current.send(said, { voice: true }); else { setInput((v) => (v ? v + " " + said : said)); focusComposer(); }
       return;
     }
     const r = await startRecorder({ maxMs: 120000, onLimit: () => live.current.toggleRec() });
@@ -987,13 +1030,18 @@ function App({ user, remembered, onLogout }) {
   }
   // The request as it goes to one engine (also used again by a manual retry, which may switch the engine).
   // textOnly: the „Само текст“ retry of one Real GPT answer (images inline, no tools, no file reads).
-  function prepare(engine, text, items, textOnly) {
+  // The „Само текст“ retry does what its card promises („без CRM, интернет и файлове“): files only the tools could read
+  // (PDF, other) are left out and named (`left`), instead of refusing the retry.
+  function prepare(engine, text, itemsIn, textOnly) {
+    const readable = (f) => f.kind === "image" || f.kind === "text" || f.kind === "ref" || (f.kind === "doc" && f.text != null);
+    const items = textOnly ? itemsIn.filter(readable) : itemsIn;
+    const left = textOnly ? itemsIn.filter((f) => !readable(f)).map((f) => f.name) : [];
     const tools = engine === "realgpt" && consentRef.current === "all" && !textOnly;
     const problem = engineProblem(engine, items, tools);
     if (problem) return { ok: false, error: problem };
     if (engine === "realgpt") {
       const c = composeText(text, items, 0, !tools);
-      return { ok: true, text: c.text, cut: false, images: tools ? [] : items.filter((f) => f.kind === "image").map((f) => ({ mime: f.mime, data: f.data })),
+      return { ok: true, text: c.text, cut: false, left, images: tools ? [] : items.filter((f) => f.kind === "image").map((f) => ({ mime: f.mime, data: f.data })),
         uploads: tools ? items.filter((f) => f.kind !== "ref" && f.kind !== "text") : [] };
     }
     const c = composeText(text, items, LIMITS.serverText, true);
@@ -1009,7 +1057,8 @@ function App({ user, remembered, onLogout }) {
     const useFiles = fromInput ? files : [];
     const useHints = fromInput ? hints : (o.hints || []);
     if (!typed && !useFiles.length) return;
-    const done = (a) => { if (o.onDone) o.onDone(a || ""); };
+    // onDone(answer, problem): the voice mode shows `problem` in its own alert line (the thread is under its overlay).
+    const done = (a, err) => { if (o.onDone) o.onDone(a || "", err || ""); };
     if (busyRef.current) { toast("Тед още отговаря – изчакайте или натиснете „Спри“."); done(""); return; }
     const engine = o.engine || S.engine;
     const cur = o.fresh ? null : chat;
@@ -1026,7 +1075,8 @@ function App({ user, remembered, onLogout }) {
       // One question per ChatGPT account (kept by MAIN): tools for CRM, internet and files, or text only.
       if (consentRef.current === null) {
         setConsentAsk({ textArg: fromInput ? null : textArg, opts: o });
-        if (o.voice) toast("Изберете дали Real GPT да ползва инструментите на Тед.");
+        // The voice overlay would cover the question: it closes, the choice is made in the window.
+        if (o.voice) { setVoice(false); toast("Изберете дали Real GPT да ползва инструментите на Тед."); }
         done(""); return;
       }
     } else {
@@ -1058,6 +1108,8 @@ function App({ user, remembered, onLogout }) {
       if (cvNow && !cvNow.chatId) { const own = { ...cvNow, chatId: cid }; canvasRef.current = own; setCanvas(own); }
     }
     if (fromInput) { setInput(""); setFiles([]); setHints([]); }
+    // An inline edit left open on an older question must not later replace everything after it (stale „Изпрати“).
+    if (o.replaceFrom == null) setEditing(null);
     setAtBottom(true);
     const addUser = (extra) => updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: [...(o.replaceFrom != null ? c.messages.slice(0, o.replaceFrom) : c.messages), ...extra] }));
 
@@ -1067,7 +1119,7 @@ function App({ user, remembered, onLogout }) {
       const localUser = { ...userMsg, local: true };
       if (guard.kind === "confirm") { addUser([localUser]); confirmEmail(cid, guard.id); }
       else addUser([localUser, { id: uid("m_"), role: "assistant", local: true, text: guard.text, time: now() }]);
-      done(""); return;
+      done("", guard.kind === "confirm" ? "" : guard.text); return;
     }
 
     addUser([userMsg]);
@@ -1083,8 +1135,11 @@ function App({ user, remembered, onLogout }) {
     const s = SRef.current;
     // Automatic reading aloud uses the server's voice (Gemini): never for a Real GPT answer (the employee can still
     // press „Чуй“, which asks first).
-    const finish = (text, mid) => {
-      if (o.onDone) o.onDone(text || "");
+    // The answer goes right under its question (a retry of an older answer stays in place, not under a later question,
+    // so the history keeps question → answer order).
+    const under = (list, am) => { const i = list.findIndex((x) => x.id === userMsg.id); return i < 0 ? [...list, am] : [...list.slice(0, i + 1), am, ...list.slice(i + 1)]; };
+    const finish = (text, mid, err) => {
+      if (o.onDone) o.onDone(text || "", err || "");
       else if (text && o.engine !== "realgpt" && (s.speak === "always" || (s.speak === "voice" && o.voice))) speak(text, mid).then((r) => { if (r && !r.ok) toast(r.error); });
     };
 
@@ -1098,23 +1153,35 @@ function App({ user, remembered, onLogout }) {
       stream.current = { requestId, cid, mid };
       reqChat.current.set(requestId, cid);
       if (reqChat.current.size > 50) reqChat.current.delete(reqChat.current.keys().next().value);
-      setBusy({ chatId: cid, requestId, engine: "realgpt", t0 });
-      updChat(cid, (c) => ({ ...c, updatedAt: t0, messages: [...c.messages, { id: mid, role: "assistant", engine: "realgpt", text: "", streaming: true, modelName: label, requestId, retry: userMsg.id, time: t0, ...(tools ? { agentOn: true } : {}) }] }));
+      setBusy({ chatId: cid, requestId, engine: "realgpt", t0, cut: mid });
+      updChat(cid, (c) => ({ ...c, updatedAt: t0, messages: under(c.messages, { id: mid, role: "assistant", engine: "realgpt", text: "", streaming: true, modelName: label, requestId, retry: userMsg.id, time: t0, ...(tools ? { agentOn: true } : {}) }) }));
       const fail = (error, code) => {
+        stopReq.current.delete(requestId);
         stream.current = null; setBusy(null);
         updMsg(cid, mid, (m) => ({ ...m, streaming: false, retry: userMsg.id, error: { text: error, code } }));
+        finish("", null, error);
+      };
+      // „Спри“ pressed while the attachments are still being stored: nothing is sent to ChatGPT.
+      const stoppedEarly = () => {
+        if (!stopReq.current.delete(requestId)) return false;
+        stream.current = null; setBusy(null);
+        updMsg(cid, mid, (m) => ({ ...m, streaming: false, stopped: true }));
         finish("");
+        return true;
       };
       const prep = prepare("realgpt", payload.text, payload.items, !!o.textOnly);
       if (!prep.ok) { fail(prep.error, "invalid"); return; }
+      if (prep.left && prep.left.length) toast("Без инструментите на Тед не се изпраща: " + prep.left.map((n) => "„" + n + "“").join(", ") + ".");
       // Attached files go to MAIN's store once (the model reads them with read_document); the id is reused on a retry.
       const ids = [];
       for (const f of prep.uploads) {
+        if (stopReq.current.has(requestId)) break;
         if (f.fileId) { ids.push(f.fileId); continue; }
         let a; try { a = await ted.files.add({ name: f.name, mime: f.mime, data: f.data, chatId: cid, ...(o.temporary ? { temporary: true } : o.caseId ? { caseId: o.caseId, caseTitle: caseTitleOf(o.caseId) } : {}) }); } catch { a = null; }
         if (!a || !a.ok || !a.file) { fail("Файлът „" + f.name + "“ не можа да се подготви: " + ((a && a.error) || "грешка") + ". Нищо не е изпратено.", "invalid"); return; }
         f.fileId = a.file.id; ids.push(a.file.id);
       }
+      if (stoppedEarly()) return;
       if (ids.length) updMsg(cid, userMsg.id, (m) => ({ ...m, files: (m.files || []).map((ch) => { const it = payload.items.find((x) => x.id === ch.id); return it && it.fileId ? { ...ch, fileId: it.fileId } : ch; }) }));
       const messages = rgHistory(prior);
       const curMsg = { role: "user", text: prep.text };
@@ -1140,12 +1207,15 @@ function App({ user, remembered, onLogout }) {
       let r;
       try { r = await ted.realgpt.send(args); }
       catch { r = { ok: false, error: "Вътрешна грешка в програмата.", code: "internal" }; }
+      stopReq.current.delete(requestId);
       stream.current = null; setBusy(null);
       const snap = agentSnapshot(agentRef.current, requestId) || {};
       const rFiles = Array.isArray(r && r.files) ? r.files : [];
       const allFiles = [...rFiles, ...(snap.files || []).filter((f) => !rFiles.some((x) => x.id === f.id))];
       const steps = Array.isArray(r && r.steps) ? r.steps : (snap.steps || []);
-      const limited = (r && r.limited) || snap.limited;
+      // The result's `limited` carries rounds / calls and, for the work-time cap, minutes (CONTRACT RgResult); the
+      // `limit` event's snapshot stays the fallback for minutes.
+      const limited = r && r.limited ? { ...(snap.limited && snap.limited.minutes ? { minutes: snap.limited.minutes } : {}), ...r.limited } : snap.limited;
       const handoffs = [...(snap.chatgpt || [])];
       // 0.1.7: a picture was asked for („+ → Създай изображение“) but GPT cannot make it and gave no card (text only, or
       // answered without one): the same card with the employee's question, so the ChatGPT panel is one click away.
@@ -1166,7 +1236,7 @@ function App({ user, remembered, onLogout }) {
         const refused = r && r.code === "tools_unsupported" && r.refused && typeof r.refused === "object" ? { refused: r.refused } : {};
         updMsg(cid, mid, (m) => ({ ...m, text: (r && r.text) || m.text || "", streaming: false, retry: userMsg.id, ...extra, ...(stopped ? { stopped: true } : { error: { text: (r && r.error) || "Грешка в Real GPT.", code: (r && r.code) || "error", ...refused } }) }));
         if (r && ["reauth", "not_connected", "plan_disabled"].includes(r.code)) refreshRg();
-        finish("");
+        finish("", null, stopped ? "" : (r && r.error) || "Грешка в Real GPT.");
       }
       return;
     }
@@ -1175,10 +1245,10 @@ function App({ user, remembered, onLogout }) {
     const sText = (userMsg.hints || []).map((h) => (hintOf(h) || {}).prefix || "").filter((x) => x && !payload.text.startsWith(x)).join("") + payload.text;
     const prep = prepare("server", sText, payload.items);
     if (!prep.ok) {
-      updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: [...c.messages, { id: uid("m_"), role: "assistant", engine: "server", text: "", time: now(), retry: userMsg.id, error: { text: prep.error, code: "invalid" } }] }));
-      finish(""); return;
+      updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: under(c.messages, { id: uid("m_"), role: "assistant", engine: "server", text: "", time: now(), retry: userMsg.id, error: { text: prep.error, code: "invalid" } }) }));
+      finish("", null, prep.error); return;
     }
-    setBusy({ chatId: cid, requestId, engine: "server", t0: now() });
+    setBusy({ chatId: cid, requestId, engine: "server", t0: now(), cut: userMsg.id });
     // Saved with the chat until the answer arrives: if the program closes meanwhile, the next start shows
     // "interrupted - actions may have run" instead of a question without an answer (lib/chat.js cleanChats).
     updMsg(cid, userMsg.id, (m) => ({ ...m, pending: true }));
@@ -1202,11 +1272,14 @@ function App({ user, remembered, onLogout }) {
       const am = {
         id: mid, role: "assistant", engine: "server", text: r.text || "", time: at, actions: Array.isArray(r.actions) ? r.actions : [], ...(imgCard ? { chatgpt: imgCard } : {}),
         ...(r.email ? { email: r.email } : {}), ...(r.mode ? { mode: r.mode } : {}), ...(r.modelName ? { modelName: r.modelName } : {}), ...(r.fallback ? { fallback: r.fallback } : {}),
-        ...(r.uiPanel ? { panel: r.uiPanel } : {}), ...(r.video ? { video: true } : {}), ...(r.listings && r.listings.length ? { listings: r.listings } : {}),
+        ...(r.uiPanel ? { panel: r.uiPanel } : {}), ...(r.video ? { video: serverVideo(r.video) } : {}), ...(r.listings && r.listings.length ? { listings: r.listings } : {}),
       };
-      // Ted on the server sent the latest draft itself (email.send in this reply): its card is no longer sendable.
-      const sentBy = am.actions.some((a) => a.ok && a.tool === "email.send") ? newestEmailId(chatsRef.current) : null;
-      updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: [...unpend(c.messages), am] }));
+      // Ted on the server sent the latest draft itself (email.send in this reply): its card is no longer sendable. When
+      // this reply prepared its own draft too, that NEW card is the one sent (not an older card).
+      const sentNow = am.actions.some((a) => a.ok && a.tool === "email.send");
+      if (sentNow && am.email) am.emailState = "sent";
+      const sentBy = sentNow && !am.email ? newestEmailId(chatsRef.current) : null;
+      updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: under(unpend(c.messages), am) }));
       if (sentBy) setChats((cs) => cs.map((c) => (c.messages.some((x) => x.id === sentBy) ? { ...c, messages: c.messages.map((x) => (x.id === sentBy && x.time < at ? { ...x, emailState: "sent" } : x)) } : c)));
       if (am.actions.some((a) => a.ok && a.mutating)) refreshCases();
       finish(am.text, mid);
@@ -1214,14 +1287,15 @@ function App({ user, remembered, onLogout }) {
       const code = (r && r.code) || "error";
       const am = { id: mid, role: "assistant", engine: "server", text: "", time: at, retry: userMsg.id,
         ...(code === "aborted" ? { stopped: true } : { error: { text: (r && r.error) || "Грешка при връзката със сървъра.", code, maybeExecuted: !!(r && r.maybeExecuted) } }) };
-      updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: [...unpend(c.messages), am] }));
-      finish("");
+      updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: under(unpend(c.messages), am) }));
+      finish("", null, am.error ? am.error.text + (code === "quota" ? " " + QUOTA_NOTE : am.error.maybeExecuted ? " " + MAYBE_NOTE : "") : "");
     }
   }
 
   function stop() {
     const b = busyRef.current;
     if (!b) return;
+    if (b.engine === "realgpt") stopReq.current.add(b.requestId);
     Promise.resolve(b.engine === "realgpt" ? ted.realgpt.cancel(b.requestId) : ted.api.cancel(b.requestId)).catch(() => {});
   }
 
@@ -1246,12 +1320,20 @@ function App({ user, remembered, onLogout }) {
     if (!q) return;
     const eng = engine || m.engine || S.engine;
     const go = () => {
+      // „Потвърди“ of the dialog may come after another question started meanwhile (quick window, a scheduled task).
+      if (busyRef.current) { toast("Тед още отговаря – изчакайте или натиснете „Спри“."); return; }
       updChat(chat.id, (c) => ({ ...c, messages: c.messages.filter((x) => x.id !== m.id) }));
       run(chat.id, chat.messages.slice(0, q.u), q.userMsg, { engine: eng, caseId: chat.caseId, temporary: !!chat.temporary, ...(extra && extra.textOnly ? { textOnly: true } : {}) });
     };
     const unknown = m.stopped ? m.engine !== "realgpt" || !!m.agentOn || answerChanged(m) : !!(m.error && (m.error.maybeExecuted || m.error.code === "quota")) || answerChanged(m);
     if (unknown) setConfirm({ title: "Да опитам ли отново?", text: "Сигурни ли сте? Проверете в CRM дали действието не е изпълнено. Ако вече е изпълнено, повторното изпращане може да го извърши втори път.", ok: go });
     else go();
+  }
+  // „Продължи“ under an answer cut by length or a limit: to the engine that answered, with its question's „+“ hints.
+  function cont(m) {
+    const u = chat && m.retry ? chat.messages.find((x) => x.id === m.retry) : null;
+    const eng = m.engine === "realgpt" || m.engine === "server" ? m.engine : undefined;
+    send("Продължи", { ...(eng ? { engine: eng } : {}), ...(u && Array.isArray(u.hints) && u.hints.length ? { hints: u.hints } : {}) });
   }
   // „Само текст“ after the plan route refused the tools: the same question again to Real GPT, this answer without tools.
   // The stored choice is not changed (Настройки → Безопасност has „Само текст“ for good).
@@ -1265,6 +1347,7 @@ function App({ user, remembered, onLogout }) {
     if (!q) return;
     const eng = m.engine === "realgpt" || m.engine === "server" ? m.engine : S.engine;
     const go = () => {
+      if (busyRef.current) { toast("Тед още отговаря – изчакайте или натиснете „Спри“."); return; }
       updChat(chat.id, (c) => ({ ...c, messages: c.messages.slice(0, q.idx) }));
       run(chat.id, chat.messages.slice(0, q.u), q.userMsg, { engine: eng, caseId: chat.caseId, temporary: !!chat.temporary });
     };
@@ -1343,8 +1426,11 @@ function App({ user, remembered, onLogout }) {
   // „Видео на имот“ from a skill or a panel card. Тед на сървъра: the server video wizard (paid, with a card).
   // Real GPT: never the server AI video – a new chat with the „Видео“ hint, so GPT prepares a prompt for the ChatGPT
   // app (open_in_chatgpt), exactly like „+ → Още → Видео“.
-  function openVideo() {
-    if (SRef.current.engine !== "realgpt") { closeAll(); setModal("video"); return; }
+  function openVideo(v) {
+    if (SRef.current.engine !== "realgpt") {
+      const p = v && typeof v === "object" && !v.from_attachments && v.property ? v.property : null;
+      closeAll(); setVideoFor(p && (p.code || p.id) ? String(p.code || p.id) : null); setModal("video"); return;
+    }
     closeAll(); setModal(null);
     newChat();
     setHints(["video"]);
@@ -1370,6 +1456,12 @@ function App({ user, remembered, onLogout }) {
       setApprovals((a) => ({ ...a, [ev.requestId]: [...(a[ev.requestId] || []).filter((x) => x.id !== ev.approval.id), ev.approval] }));
       // In the narrow layout (≤ 899 px) the ChatGPT panel covers the thread: an approval card must never wait behind it.
       if (cgpRef.current && narrowRef.current) { closePanel(); toast("ChatGPT е скрит – Тед чака вашето решение в чата."); }
+      // The voice overlay covers the thread (and its microphone is off while Ted works): the card must be reachable.
+      if (voice) { setVoice(false); toast("Гласовият режим е затворен – Тед чака вашето решение в чата."); }
+    }
+    // A card that expired (10 min) or was ended by „Спри“ (MAIN, §8.3): its buttons go away.
+    else if (ev.type === "decided" && ev.requestId && typeof ev.approvalId === "string") {
+      setApprovals((a) => (a[ev.requestId] ? { ...a, [ev.requestId]: a[ev.requestId].filter((x) => x.id !== ev.approvalId) } : a));
     }
     else if (ev.type === "canvas" && ev.canvas) addCanvasVersion(ev.canvas, reqChat.current.get(ev.requestId));
     else if (ev.type === "video" && ev.job && ev.job.id) setVideoJobs((j) => ({ ...j, [ev.job.id]: ev.job }));
@@ -1383,9 +1475,20 @@ function App({ user, remembered, onLogout }) {
   }
 
   /* ---- Scheduled tasks: reminders, prompts, missed runs (never run silently) ---- */
+  // A „prompt“ task that comes due (or „Изпълни сега“) while Ted answers waits here and starts when that answer ends:
+  // MAIN has already told Windows „Тед започна задачата“ and moved the next run on.
+  const dueQueue = useRef([]);
+  // A temporary chat is never saved and a new chat drops it, so a task also waits until the employee leaves it.
+  const inTempChat = () => { const id = activeRef.current; return !!id && chats.some((c) => c.id === id && c.temporary); };
+  useEffect(() => { if (!busy && dueQueue.current.length && !inTempChat()) runTask(dueQueue.current.shift()); }, [busy, active, chats]);
   function runTask(t) {
     if (t.kind === "prompt") {
-      if (busyRef.current) { toast("Планирано „" + t.title + "“ не е изпълнено: Тед още отговаря на друг въпрос."); return; }
+      const temp = inTempChat();
+      if (busyRef.current || temp) {
+        if (!dueQueue.current.some((x) => x.id === t.id)) dueQueue.current.push(t);
+        toast("Планирано „" + t.title + "“ започва, " + (temp ? "щом излезете от временния чат." : "щом Тед завърши текущия отговор."));
+        return;
+      }
       send(String(t.text || t.title), { fresh: true, engine: t.engine === "realgpt" ? "realgpt" : "server", title: "Планирано: " + String(t.title).slice(0, 36) });
     } else toast("⏰ " + t.title + (t.text ? " – " + t.text : ""));
   }
@@ -1488,7 +1591,7 @@ function App({ user, remembered, onLogout }) {
   act.current = {
     copy, setInput, focusComposer, setEditing, resendEdited, setLb, toggleSpeak, openCanvas, regenerate, retry, textOnly, toast, manageUsage,
     send: (t, o) => send(t, o), confirmEmail: (mid) => chat && confirmEmail(chat.id, mid), decide, attachRefs, openPop, openRealGpt: () => setModal("realgpt"),
-    saveToFolder, openVideo: () => openVideo(), uploadHere: startPropertyUpload, collectHere, openPanel,
+    saveToFolder, openVideo: (v) => openVideo(v), uploadHere: startPropertyUpload, collectHere, openPanel, cont,
   };
 
   const lastA = chat ? [...chat.messages].reverse().find((x) => x.role === "assistant") : null;
@@ -1573,7 +1676,14 @@ function App({ user, remembered, onLogout }) {
   /* ---- Popovers ---- */
   function pickCase(id) {
     closeAll();
-    if (chat) { if ((chat.caseId || null) !== (id || null)) { newChat(id); toast(id ? "Нов чат в избрания казус." : "Нов чат без казус."); } } else setDraftCase(id || null);
+    if (chat) {
+      if ((chat.caseId || null) !== (id || null)) {
+        // The text and files the employee prepared for that project go with the new chat (like on the Home).
+        const t = inputStore.get(), fs = filesRef.current, hs = hints;
+        newChat(id); setInput(t); setFiles(fs); setHints(hs);
+        toast(id ? "Нов чат в избрания казус." : "Нов чат без казус.");
+      }
+    } else setDraftCase(id || null);
   }
   function popContent() {
     if (!pop) return null;
@@ -1592,7 +1702,7 @@ function App({ user, remembered, onLogout }) {
         a={{
           files: () => { closeAll(); filesInRef.current.click(); },
           canvas: () => { closeAll(); openCanvas({ title: "Нов документ", kind: "doc", text: "" }); },
-          video: () => { closeAll(); setModal("video"); },
+          video: () => { closeAll(); setVideoFor(null); setModal("video"); },
           docs: () => { closeAll(); setModal("docs"); },
           prop: () => { closeAll(); setModal("attachProp"); },
           newCase: () => { closeAll(); setModal("newCase"); },
@@ -1698,7 +1808,7 @@ function App({ user, remembered, onLogout }) {
     if (modal === "docs") return <DocsModal close={close} read={read} onAttach={(f) => { attachRefs([f]); toast("📄 Към съобщението е добавена препратка към документа."); }} />;
     // The server AI video wizard (Kling/Veo/Gemini via /api/video) belongs to the Ted server engine only: with Real GPT
     // it never opens, whatever opened the modal (docs/CONTRACT.md §9.6).
-    if (modal === "video" && !rgOn) return <VideoWizard close={close} read={read} jobs={videoJobs} onJob={(j) => setVideoJobs((x) => ({ ...x, [j.id]: j }))} toast={toast} />;
+    if (modal === "video" && !rgOn) return <VideoWizard close={() => { setVideoFor(null); close(); }} code={videoFor} read={read} jobs={videoJobs} onJob={(j) => setVideoJobs((x) => ({ ...x, [j.id]: j }))} toast={toast} />;
     if (modal === "help") return (
       <Modal title="Помощ" onClose={close} size="sm">
         <div className="mb">
@@ -1776,7 +1886,7 @@ function App({ user, remembered, onLogout }) {
         {quick ? (
           <div className="quick-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setQuick(false); }}>
             <div className="quick" role="dialog" aria-label="Бърз прозорец"><img src={avatar} alt="" />
-              <input id="quick-in" autoFocus placeholder="Попитай Тед…  Enter изпраща · Esc затваря" maxLength={8000} onKeyDown={(e) => { if (e.key === "Escape") setQuick(false); if (e.key === "Enter" && e.target.value.trim()) { const v = e.target.value; setQuick(false); send(v, { fresh: true }); } }} />
+              <input id="quick-in" autoFocus placeholder="Попитай Тед…  Enter изпраща · Esc затваря" maxLength={8000} onKeyDown={(e) => { if (e.key === "Escape") setQuick(false); if (e.key === "Enter" && e.target.value.trim()) { if (busyRef.current) { toast("Тед още отговаря – изчакайте или натиснете „Спри“."); return; } const v = e.target.value; setQuick(false); send(v, { fresh: true }); } }} />
               <kbd>{kb("Ctrl + Shift + Space")}</kbd></div>
           </div>
         ) : null}

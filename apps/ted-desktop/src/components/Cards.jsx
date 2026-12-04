@@ -112,10 +112,16 @@ export function PanelCard({ panel, video, onUpload, onVideo, onCollect, rgOn }) 
   const info = SKILL_HERE[id] || null;
   const go = id === "upload" ? onUpload : id === "video" ? onVideo : id === "collect" ? onCollect : null;
   const here = !!(info && info.here && go);
+  // The server's start_video: the website would start the job itself, this program never does – say so plainly.
+  const vp = video && typeof video === "object" && !video.from_attachments && video.property && typeof video.property === "object" ? video.property : null;
+  const vcode = vp ? String(vp.code || vp.id || "") : "";
+  const notStarted = id === "video" && video
+    ? "Видеото още не е започнало – тази програма не го пуска сама." + (vcode && !rgOn ? " „" + info.start + "“ подготвя видеото на имот " + vcode + "; то започва едва след „Започни (платено)“." : "") + " "
+    : "";
   return (
     <div className="card" data-testid="panel-card">
       <h4><Icon n={id === "video" ? "video" : id === "upload" ? "upload" : "external"} />{name}</h4>
-      <div className="note panel-note">{info ? (rgOn && info.rgText) || info.text : "Това умение работи в CRM на сайта – програмата не показва резултата от него."}</div>
+      <div className="note panel-note">{notStarted}{info ? (rgOn && info.rgText) || info.text : "Това умение работи в CRM на сайта – програмата не показва резултата от него."}</div>
       <div className="acts">
         {here ? <button className="b wine" onClick={go} data-testid="panel-here">{(rgOn && info.rgStart) || info.start}</button> : null}
         <CrmLink info={info} here={here} />

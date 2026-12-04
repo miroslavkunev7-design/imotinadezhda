@@ -97,6 +97,9 @@ export function htmlToText(html, maxChars = 40000) {
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif)(\?|#|$)/i;
 const NOT_PHOTO = /logo|icon|sprite|avatar|banner|pixel|placeholder|blank\.|spacer|loader|favicon/i;
+const NOT_PHOTO_TAG = /logo|banner|avatar|sprite|favicon|icon/i;
+// An address without a photo extension that may still be a photo: not SVG, not a page or script.
+const photoLike = (u) => !/\.(svg|html?|php|js|css|ico)(\?|#|$)/i.test(u);
 
 function absolute(raw, base) {
   try {
@@ -120,16 +123,24 @@ export function extractImages(html, base, max = 60) {
     if (/^(og:image|twitter:image)$/i.test(p)) add(absolute(attr(m[0], "content") || "", base));
   }
   for (const m of String(html).slice(0, MAX_HTML).matchAll(/<(img|source)\b[^<>]{0,8000}>/gi)) {
+    // A banner, logo or 1-pixel tracker named by the tag itself (data-testid="seller-banner", alt="… logo").
+    if (["alt", "class", "id", "data-testid"].some((a) => NOT_PHOTO_TAG.test(attr(m[0], a) || ""))) continue;
+    if (["width", "height"].some((a) => /^\s*[0-2](px)?\s*$/i.test(attr(m[0], a) || "x"))) continue;
+    // A photo address with an extension first; else an absolute one without (CDNs such as olx: „…/image;s=1844x853“).
+    let plain = null;
+    let found = false;
     for (const name of ["data-src", "data-lazy", "data-original", "src"]) {
       const v = attr(m[0], name);
       const u = v && absolute(v, base);
-      if (u && IMAGE_EXT.test(u)) { add(u); break; }
+      if (u && IMAGE_EXT.test(u)) { add(u); found = true; break; }
+      if (u && !plain && photoLike(u)) plain = u;
     }
+    if (!found && plain) add(plain);
     const set = attr(m[0], "srcset") || attr(m[0], "data-srcset");
     if (set) {
       const best = set.split(",").map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).pop();
       const u = best && absolute(best, base);
-      if (u && IMAGE_EXT.test(u)) add(u);
+      if (u && (IMAGE_EXT.test(u) || photoLike(u))) add(u);
     }
   }
   return [...out];
@@ -149,8 +160,12 @@ export function extractLinks(html, base, max = 200) {
     const href = attr(m[0], "href");
     if (!href || href.startsWith("#") || /^(javascript|mailto|tel):/i.test(href)) continue;
     const url = absolute(href, base);
-    if (!url || seen.has(url)) continue;
-    const text = decodeEntities(inner.replace(/<[^<>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 100);
+    if (!url) continue;
+    // The text of the link, else its aria-label / title (a photo link has none); a later anchor of the same address
+    // that has a text gives it (listing cards: an empty photo link first, the titled link after it).
+    const own = decodeEntities(inner.replace(/<[^<>]*>/g, " ")).replace(/\s+/g, " ").trim();
+    const text = (own || decodeEntities(attr(m[0], "aria-label") || attr(m[0], "title") || "").replace(/\s+/g, " ").trim()).slice(0, 100);
+    if (seen.has(url)) { if (text && !seen.get(url)) seen.set(url, text); continue; }
     seen.set(url, text);
     if (seen.size >= max) break;
   }

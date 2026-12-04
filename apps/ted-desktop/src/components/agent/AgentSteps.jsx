@@ -65,11 +65,13 @@ export default function AgentSteps({ steps, live, since, writing }) {
             {list.map((st) => {
               const cutOff = !live && st.status === "run";
               const dot = cutOff ? "cancelled" : STEP_DOT[st.status] || "queued";
+              // A card nobody answered / ended by „Спри“ (MAIN: detail „няма отговор 10 минути“ / „спряно“) is not „отказано“.
+              const notRefused = st.status === "denied" && !!st.detail && st.detail !== STEP_TEXT.denied;
               const meta = [
                 st.tool && !st.label.includes(st.tool) ? st.tool : "",
-                cutOff ? "прекъснато – проверете резултата" : STEP_TEXT[st.status] || st.status,
+                cutOff ? "прекъснато – проверете резултата" : notRefused ? st.detail : STEP_TEXT[st.status] || st.status,
                 st.mutating && st.status === "ok" ? "променя данни" : "",
-                st.detail && st.detail !== STEP_TEXT[st.status] ? st.detail : "",
+                st.detail && st.detail !== STEP_TEXT[st.status] && !notRefused ? st.detail : "",
                 stepTime(st),
               ].filter(Boolean);
               return (

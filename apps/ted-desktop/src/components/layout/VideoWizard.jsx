@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
 import { Modal } from "../ui.jsx";
 import { ted } from "../../bridge.js";
@@ -9,8 +9,10 @@ const call = async (fn) => { try { return await fn(); } catch { return { ok: fal
 
 // „+ → Още → Видео на имот“: pick a property from CRM, let MAIN prepare the job (photos, order, engines), then the
 // FEATURES VideoCard shows the engine/length/price approval, the progress and the finished MP4 (docs/CONTRACT.md §12).
-export default function VideoWizard({ close, read, jobs, onJob, toast }) {
-  const [q, setQ] = useState("");
+// code: the listing the server's start_video named (a server answer's „Направи видеото тук“) – prepared at once; the
+// paid start still waits for „Започни (платено)“ on the card.
+export default function VideoWizard({ close, read, jobs, onJob, toast, code }) {
+  const [q, setQ] = useState(code ? String(code).slice(0, 40) : "");
   const [st, setSt] = useState({ status: "idle", items: [], error: "" });
   const [prep, setPrep] = useState({ status: "idle", error: "", candidates: null });
   const [jobId, setJobId] = useState(null);
@@ -28,6 +30,8 @@ export default function VideoWizard({ close, read, jobs, onJob, toast }) {
     if (r && r.ok && r.job) { onJob(r.job); setJobId(r.job.id); setPrep({ status: "ok", error: "", candidates: null }); return; }
     setPrep({ status: "error", error: (r && r.error) || "Видеото не можа да се подготви.", candidates: r && Array.isArray(r.candidates) ? r.candidates : null });
   }
+
+  useEffect(() => { if (code) prepare(code); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Modal title="Видео на имот" onClose={close} size="md">

@@ -76,12 +76,22 @@ async function localText(name, mime, data, files) {
   finally { if (id) Promise.resolve(files.forget(id)).catch(() => {}); }
 }
 
+// Text files: UTF-8, else Windows-1251 – what Bulgarian Excel („CSV (разделен със запетаи)“) and Notepad write. The same
+// rule as MAIN's read_document (electron/docs/read.js). A leading BOM is dropped.
+export function decodeText(buf) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf || new ArrayBuffer(0));
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { text = new TextDecoder("windows-1251").decode(bytes); }
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 async function toItem(file, files) {
   const base = { id: uid("f_"), name: file.name || "файл", size: file.size };
   if (RUNNABLE.test(base.name)) return { refused: "runnable" };
   if (isPdf(file)) return { ...base, kind: "pdf", mime: "application/pdf", data: await blobToBase64(file) };
   if (isText(file)) {
-    const text = (await file.text()).replace(/\u0000/g, "");
+    const text = decodeText(await file.arrayBuffer()).replace(/\u0000/g, "");
     return { ...base, kind: "text", mime: file.type || "text/plain", text: text.slice(0, LIMITS.inlineChars), cut: text.length > LIMITS.inlineChars };
   }
   if (isImage(file)) {

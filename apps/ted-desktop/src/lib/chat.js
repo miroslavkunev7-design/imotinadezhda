@@ -1,5 +1,5 @@
 // Pure conversation logic: what is sent, how real results are summarised, when an e-mail card is live.
-import { AFFIRM, AFFIRM_START, ASKS_TO_SEND, DRAFT_TTL_MS, INTERRUPTED_TEXT } from "./consts.js";
+import { AFFIRM, AFFIRM_START, ASKS_TO_SEND, DRAFT_TTL_MS, INTERRUPTED_TEXT, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT } from "./consts.js";
 
 const cap = (t, n) => String(t || "").slice(0, n);
 
@@ -9,14 +9,45 @@ export function histText(m) {
   return m.hist || m.text || "";
 }
 
+// A question whose answer did not arrive cleanly (stopped, failed, cut by a restart or the end of the session, no
+// text) is never sent again as a fresh instruction: the model would run a CRM write a second time. It goes into the
+// history marked, so the model knows it may already have been done (findings 0.1.11).
+export const UNANSWERED_NOTE = "[Въпрос без отговор (спрян или грешка) – може вече да е изпълнен, не го изпълнявай отново]: ";
+// The answer of the user message at index i: the next assistant message (local ones skipped) before the next question.
+export function answerOf(list, i) {
+  for (let k = i + 1; k < list.length; k++) {
+    const x = list[k];
+    if (!x || x.local) continue;
+    if (x.role === "user") return null;
+    if (x.role === "assistant") return x;
+  }
+  return null;
+}
+export const answeredCleanly = (a) => !!a && !a.error && !a.stopped && !a.interrupted && !a.streaming && !!String(a.text || "").trim();
+
 // Earlier turns for the server engine: only real exchanged messages, the first one from the employee.
 export function serverHistory(prior, max = 14) {
-  const out = prior
-    .filter((m) => !m.local && !m.error && !m.streaming && String(histText(m)).trim())
-    .slice(-max)
-    .map((m) => ({ role: m.role === "user" ? "user" : "assistant", text: cap(histText(m), 8000) }));
-  while (out.length && out[0].role !== "user") out.shift();
-  return out;
+  const out = [];
+  prior.forEach((m, i) => {
+    if (m.local || m.error || m.streaming || !String(histText(m)).trim()) return;
+    if (m.role === "user") out.push({ role: "user", text: cap((answeredCleanly(answerOf(prior, i)) ? "" : UNANSWERED_NOTE) + histText(m), 8000) });
+    else out.push({ role: "assistant", text: cap(histText(m), 8000) });
+  });
+  const last = out.slice(-max);
+  while (last.length && last[0].role !== "user") last.shift();
+  return last;
+}
+
+// The CRM writes and files an earlier Real GPT answer really did (its agent steps), added to its turn in the history
+// (0.1.12): an answer cut by a limit or by length can end with text that does not mention them („Ще създам клиента.“,
+// „Търсенето спря на лимита…“), and „Продължи“ would otherwise run the same write a second time.
+export function doneNote(m) {
+  const steps = m && m.agent && Array.isArray(m.agent.steps) ? m.agent.steps : [];
+  const label = (x) => cap(x.label, 120);
+  const done = steps.filter((x) => x && x.mutating && x.status === "ok").map(label);
+  const maybe = steps.filter((x) => x && x.mutating && x.status === "fail" && /може да е изпълнено/.test(String(x.detail || ""))).map(label);
+  const list = (a) => a.slice(0, 12).join("; ") + (a.length > 12 ? ` и още ${a.length - 12}` : "");
+  return (done.length ? `\n\n[Изпълнено в този отговор: ${list(done)}]` : "") + (maybe.length ? `\n\n[Може да е изпълнено (неясен резултат): ${list(maybe)}]` : "");
 }
 
 // Earlier turns for Real GPT: only exchanges answered by Real GPT itself. Answers of Ted's server can
@@ -26,12 +57,13 @@ export function rgHistory(prior, max = 20) {
   for (let i = 0; i < prior.length; i++) {
     const m = prior[i];
     if (m.local || m.error || m.streaming || !String(histText(m)).trim()) continue;
-    if (m.role === "assistant") { if (m.engine === "realgpt") out.push({ role: "assistant", text: histText(m) }); continue; }
-    const next = prior.slice(i + 1).find((x) => x.role === "assistant" && !x.local);
-    if (next && next.engine === "realgpt" && !next.error) {
+    if (m.role === "assistant") { if (m.engine === "realgpt") out.push({ role: "assistant", text: histText(m) + doneNote(m) }); continue; }
+    const next = answerOf(prior, i);
+    if (next && next.engine === "realgpt") {
+      const text = (answeredCleanly(next) ? "" : UNANSWERED_NOTE) + histText(m);
       // Files of earlier questions stay reachable by their store id (docs/CONTRACT.md §8.2), never by content.
       const ids = (m.files || []).map((f) => f && f.fileId).filter((id) => typeof id === "string").slice(0, 10);
-      out.push(ids.length ? { role: "user", text: histText(m), files: ids } : { role: "user", text: histText(m) });
+      out.push(ids.length ? { role: "user", text, files: ids } : { role: "user", text });
     }
   }
   return out.slice(-max);
@@ -180,28 +212,40 @@ export const safeFileName = (title, ext) => (Array.from(String(title || "чат"
 
 // A server request still marked `pending` when the chats were saved had no recorded answer: the program was
 // closed, the session ended or the profile signed out meanwhile. It becomes an "interrupted" answer.
-export function interruptedFor(userMsg) {
+export function interruptedFor(userMsg, text = INTERRUPTED_TEXT) {
   return {
     id: "m_int_" + userMsg.id, role: "assistant", engine: "server", text: "", time: Number(userMsg.time) || 0, retry: userMsg.id,
-    interrupted: true, error: { text: INTERRUPTED_TEXT, code: "interrupted", maybeExecuted: true },
+    interrupted: true, error: { text, code: "interrupted", maybeExecuted: true },
   };
 }
 
 // A Real GPT answer that was still running with Ted's tools (agentOn) may have changed CRM data before it stopped.
-export const interruptedAgent = (m) => ({ ...m, streaming: false, interrupted: true, error: { text: INTERRUPTED_TEXT, code: "interrupted", maybeExecuted: true } });
+export const interruptedAgent = (m, text = INTERRUPTED_TEXT) => ({ ...m, streaming: false, interrupted: true, error: { text, code: "interrupted", maybeExecuted: true } });
 // What a still-streaming answer becomes when the chats are saved or loaded.
-export const unfinished = (m) => (m.agentOn ? interruptedAgent(m) : { ...m, streaming: false, stopped: true });
+export const unfinished = (m, text) => (m.agentOn ? interruptedAgent(m, text) : { ...m, streaming: false, stopped: true });
 
 // Normalised chats from the store: drops anything half-written by an older run.
-export function cleanChats(list) {
+// opts.sessionCut = ids of the question (server) / answer (Real GPT) that was running when the CRM session of this
+// profile ended in this program: those say „Сесията приключи…“ instead of „…при затваряне“.
+export function cleanChats(list, opts) {
+  const cut = opts && opts.sessionCut instanceof Set ? opts.sessionCut : null;
+  const why = (id) => (cut && cut.has(id) ? SESSION_CUT_TEXT : INTERRUPTED_TEXT);
   return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.id === "string" && Array.isArray(c.messages)).map((c) => {
     const messages = [];
     for (const m of c.messages) {
       if (!m || typeof m.id !== "string" || (m.role !== "user" && m.role !== "assistant")) continue;
       if (m.role === "user" && m.pending) {
         const { pending, ...rest } = m; // eslint-disable-line no-unused-vars
-        messages.push(rest, interruptedFor(rest));
-      } else messages.push(m.streaming ? unfinished(m) : m);
+        messages.push(rest, interruptedFor(rest, why(rest.id)));
+      } else if (m.streaming) messages.push(unfinished(m, why(m.id)));
+      else if (cut && cut.has(m.id) && m.interrupted && m.error && m.error.text === INTERRUPTED_TEXT) messages.push({ ...m, error: { ...m.error, text: SESSION_CUT_TEXT } });
+      // A Real GPT answer without Ted's tools that was saved as „stopped“ while the session ended: nobody pressed „Спри“
+      // (0.1.12). No tools ran, so no „действия може да са изпълнени“ either.
+      else if (cut && cut.has(m.id) && m.stopped && m.engine === "realgpt" && !m.agentOn) {
+        const { stopped, ...rest } = m; // eslint-disable-line no-unused-vars
+        messages.push({ ...rest, interrupted: true, error: { text: SESSION_CUT_PLAIN_TEXT, code: "interrupted" } });
+      }
+      else messages.push(m);
     }
     return { ...c, title: String(c.title || "Чат"), updatedAt: Number(c.updatedAt) || 0, messages };
   });

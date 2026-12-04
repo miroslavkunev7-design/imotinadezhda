@@ -34,8 +34,11 @@ export function safeFileName(value, fallback = "файл") {
 
 const isUtf8Text = (buf) => {
   if (buf.includes(0)) return false;
-  try { new TextDecoder("utf-8", { fatal: true }).decode(buf.subarray(0, Math.min(buf.length, 65536))); return true; } catch { return false; }
+  // stream: a letter cut by the 64 KB sample (2 bytes in Cyrillic) is not an error; a whole small file is checked to its end.
+  try { new TextDecoder("utf-8", { fatal: true }).decode(buf.subarray(0, Math.min(buf.length, 65536)), { stream: buf.length > 65536 }); return true; } catch { return false; }
 };
+// CSV/TXT/MD saved by Bulgarian Excel or Notepad in Windows-1251: no NUL byte, not UTF-8 – still text (read.js decodes it).
+const LEGACY_TEXT_EXT = new Set(["csv", "txt", "md"]);
 
 // Kind and mime from the bytes and the name (docs/CONTRACT.md §8.1). -> {kind, mime, note?}
 export function sniffKind(name, mime, buf) {
@@ -57,7 +60,7 @@ export function sniffKind(name, mime, buf) {
   if (buf.length > 8 && buf.readUInt32BE(0) === 0xd0cf11e0) {
     return { kind: "other", mime: ext === "xls" ? "application/vnd.ms-excel" : "application/msword", note: "стар формат – запазете като .docx/.xlsx" };
   }
-  if (TEXT_EXT[ext] && isUtf8Text(buf)) return { kind: ext === "csv" ? "csv" : "text", mime: TEXT_EXT[ext] };
+  if (TEXT_EXT[ext] && (isUtf8Text(buf) || (LEGACY_TEXT_EXT.has(ext) && !buf.includes(0)))) return { kind: ext === "csv" ? "csv" : "text", mime: TEXT_EXT[ext] };
   if (!ext && /^text\/plain\b/.test(String(mime)) && isUtf8Text(buf)) return { kind: "text", mime: "text/plain" };
   const m = /^[\w.+-]+\/[\w.+-]+$/.test(String(mime || "")) && String(mime).length <= 120 ? String(mime) : "application/octet-stream";
   return { kind: "other", mime: m };

@@ -255,11 +255,19 @@ describe('stream consumption', () => {
     expect(result).toMatchObject({ ok: false, code: 'usage_limit', text: 'Част' });
     expect(result.error).toContain('chatgpt.com/settings/usage');
 
-    const unknown = await consumeStream(streamOf([sse({ type: 'response.failed', response: { error: { code: 'server_error' } } })]));
+    const unknown = await consumeStream(streamOf([sse({ type: 'response.failed', response: { error: { code: 'odd_code' } } })]));
     const r2 = resultOf(unknown, 'm');
     expect(r2).toMatchObject({ ok: false, code: 'failed' });
     expect(r2).not.toHaveProperty('text');
-    expect(r2.error).toContain('server_error');
+    expect(r2.error).toContain('odd_code');
+
+    // Known in-stream codes get the plain advice of their HTTP status (low finding: no bare English code, no next step).
+    for (const [code, mapped] of [['server_error', 'unavailable'], ['rate_limit_exceeded', 'rate_limit'], ['overloaded', 'unavailable']]) {
+      const r = resultOf(await consumeStream(streamOf([sse({ type: 'response.failed', response: { error: { code } } })])), 'm');
+      expect(r).toMatchObject({ ok: false, code: mapped });
+      expect(r.error).not.toContain(code);
+      expect(r.error).toMatch(/опитайте отново/i);
+    }
 
     const noError = await consumeStream(streamOf([sse({ type: 'response.failed', response: {} })]));
     expect(resultOf(noError, 'm')).toMatchObject({ ok: false, code: 'failed' });

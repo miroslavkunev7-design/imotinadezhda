@@ -266,6 +266,8 @@ export function createBrowser({ fetchImpl, lookup = dns.promises.lookup, getSett
 
   // -> {url, status, contentType, buffer}
   async function get(url, { maxBytes = 5 * 1048576, timeoutMs = 20_000, accept = "*/*", signal } = {}) {
+    // „Спри“ already pressed: nothing is sent (a listener added to an aborted signal never fires).
+    if (signal?.aborted) throw new BrowseError("aborted", "Спряно.");
     let target = await checkTarget(url, { blocked: blockedHosts(), lookup });
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
