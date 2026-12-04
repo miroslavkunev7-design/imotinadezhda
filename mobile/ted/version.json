@@ -1,0 +1,61 @@
+{
+ "version": "0.1.13-web",
+ "files": [
+  {
+   "path": "assets/avatar-DwwV80Pj.webp",
+   "size": 22324
+  },
+  {
+   "path": "assets/bridge.web-B-Q_ofHW.js",
+   "size": 50645
+  },
+  {
+   "path": "assets/house-kA3kMyAG.webp",
+   "size": 166040
+  },
+  {
+   "path": "assets/index-9UXZETAn.css",
+   "size": 158757
+  },
+  {
+   "path": "assets/index-C48CqQCa.js",
+   "size": 533700
+  },
+  {
+   "path": "assets/logo-BZhz9VFg.png",
+   "size": 64446
+  },
+  {
+   "path": "assets/pt-serif-cyrillic-400-normal-nPdkmt1d.woff2",
+   "size": 22084
+  },
+  {
+   "path": "assets/pt-serif-cyrillic-700-normal-X52Z0kMH.woff2",
+   "size": 20904
+  },
+  {
+   "path": "assets/pt-serif-latin-700-normal-Bsuo9jes.woff2",
+   "size": 29588
+  },
+  {
+   "path": "assets/roboto-condensed-cyrillic-400-normal-CTXIj-vw.woff2",
+   "size": 11764
+  },
+  {
+   "path": "assets/roboto-condensed-cyrillic-700-normal-Cjg4I9qp.woff2",
+   "size": 12088
+  },
+  {
+   "path": "assets/roboto-condensed-latin-400-normal-2z5Hy8vt.woff2",
+   "size": 20824
+  },
+  {
+   "path": "assets/roboto-condensed-latin-700-normal-CJMZ0Ykc.woff2",
+   "size": 21140
+  },
+  {
+   "path": "index.html",
+   "size": 1331
+  }
+ ]
+}

@@ -224,17 +224,17 @@ test("settings: the ChatGPT groups and rows, Обновления in Общи, r
   await g.check();
 });
 
-test("update ready: banner under the top bar and „Рестартирай и обнови“", async ({ page }) => {
+test("update ready: banner under the top bar and „Рестартирай“", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=200&upd=ready");
   await openSettings(page);
   const upd = page.getByTestId("updates");
   await expect(upd.getByTestId("upd-status")).toContainText("изтеглена");
-  await expect(upd.getByRole("button", { name: "Рестартирай и обнови" })).toBeVisible();
+  await expect(upd.getByRole("button", { name: "Рестартирай" })).toBeVisible();
   await page.keyboard.press("Escape");
   const banner = page.getByTestId("upd-banner");
-  await expect(banner).toContainText("Ще се инсталира при затваряне");
-  await expect(banner.getByRole("button", { name: "Рестартирай и обнови" })).toBeVisible();
+  await expect(banner).toContainText("е готова – рестартирайте");
+  await expect(banner.getByRole("button", { name: "Рестартирай" })).toBeVisible();
   await shot(page, "shell-desktop-update.png");
   await g.check();
 });

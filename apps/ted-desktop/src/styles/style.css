@@ -1091,3 +1091,8 @@ html,body{background:var(--e-night)}
 .shell.phone .mini-table td,.shell.phone .mini-table th,.shell.phone .mdt td,.shell.phone .mdt th{white-space:nowrap}
 .shell.phone .card.file{flex-wrap:wrap}
 .shell.phone .card.file .fx{flex:1 1 55%}
+
+/* 0.1.13: съобщението на потребителя е синьо точно както в Тед на живия сайт (mobile/crm/ted-lux.css, .nda-m.u) – на Windows, на Mac и в уеб версията. */
+.msg.u .bub,html.os-mac .msg.u .bub{color:#ffffff!important;background:linear-gradient(135deg,#2e63e4 0%,#1a43b8 46%,#0c2a86 100%)!important;border:1.5px solid rgba(176,205,255,.92)!important;border-radius:24px 24px 8px 24px;
+  box-shadow:inset 0 1px 2px rgba(214,232,255,.75),inset 0 -7px 14px rgba(4,16,70,.4),0 0 16px rgba(64,124,255,.6),0 6px 16px rgba(8,18,70,.55)!important;text-shadow:0 1px 1px rgba(2,10,50,.5)}
+.msg.u .bub::before{display:none}

@@ -25,6 +25,7 @@ import LibraryPage from "./components/layout/LibraryPage.jsx";
 import PluginsPage, { pluginRows } from "./components/layout/PluginsPage.jsx";
 import AgentsPage from "./components/layout/AgentsPage.jsx";
 import UpdateBanner from "./components/layout/UpdateBanner.jsx";
+import UpdatePanel from "./components/layout/UpdatePanel.jsx";
 import VideoWizard from "./components/layout/VideoWizard.jsx";
 import AgentSteps from "./components/agent/AgentSteps.jsx";
 import { ThinkingLine } from "./components/agent/AgentSteps.jsx";
@@ -438,6 +439,7 @@ function App({ user, remembered, onLogout }) {
   const [upd, setUpd] = useState(null);                // UpdState, null in a build without the updater
   const [updHidden, setUpdHidden] = useState(false);
   const [updBusy, setUpdBusy] = useState(false);
+  const [updPanel, setUpdPanel] = useState(false);     // 0.1.13: полето с инсталирането на новата версия
   const [missed, setMissed] = useState([]);            // scheduled tasks missed while the program was closed
   const [cal, setCal] = useState({ status: "idle" });   // last calendar.list check (Плъгини)
   const [recent, setRecent] = useState({ status: "idle", items: [] });
@@ -578,7 +580,14 @@ function App({ user, remembered, onLogout }) {
     offs.push(ted.chatgpt.onState((st) => { if (st && typeof st === "object") { setCgpSt(st); if (st.open === false && cgpRef.current) setCgp(false); } }));
     offs.push(ted.social.onState((st) => { if (st && typeof st === "object") { setSocSt(st); if (st.open === false && socRef.current) setSoc(false); } }));
     Promise.resolve(ted.updates.state()).then((u) => { if (u && typeof u === "object") setUpd(u); }).catch(() => {});
-    offs.push(ted.updates.onChange((u) => { if (u && typeof u === "object") { setUpd(u); if (u.status === "ready") setUpdHidden(false); } }));
+    offs.push(ted.updates.onChange((u) => { if (u && typeof u === "object") { setUpd(u); if (u.status === "ready" || u.status === "available") setUpdHidden(false); } }));
+    // 0.1.13: след рестарта – „Тед е обновен до версия …“ веднъж
+    Promise.resolve(ted.app.info()).then((i) => {
+      const v = i && i.version ? String(i.version).replace(/-web$/, "") : "";
+      if (!v) return;
+      let prev = null; try { prev = localStorage.getItem("ted:lastVersion"); localStorage.setItem("ted:lastVersion", v); } catch { /* no storage */ }
+      if (prev && prev !== v) toast("✓ Тед е обновен до версия " + v + ".");
+    }).catch(() => {});
     return () => { offs.forEach((un) => { if (typeof un === "function") un(); }); };
   }, [loaded]);
 
@@ -1503,6 +1512,12 @@ function App({ user, remembered, onLogout }) {
     check: async () => { let r; try { r = await ted.updates.check(); } catch { r = null; } if (r && typeof r === "object") setUpd(r); },
     setAuto: async (on) => { let r; try { r = await ted.updates.setAuto(!!on); } catch { r = null; } if (r && typeof r === "object") setUpd(r); else toast("Настройката не можа да се промени."); },
     download: async () => { let r; try { r = await ted.updates.download(); } catch { r = null; } if (!r || !r.ok) toast((r && r.error) || "Изтеглянето не можа да започне."); },
+    open: async () => {
+      setUpdPanel(true);
+      let cur = upd;
+      if (!cur || ["idle", "none", "error"].includes(cur.status)) { try { cur = await ted.updates.check(); } catch { cur = null; } if (cur && typeof cur === "object") setUpd(cur); }
+      if (cur && cur.status === "available") { let r; try { r = await ted.updates.download(); } catch { r = null; } if (!r || !r.ok) toast((r && r.error) || "Изтеглянето не можа да започне."); }
+    },
     install: async () => { setUpdBusy(true); let r; try { r = await ted.updates.install(); } catch { r = null; } setUpdBusy(false); if (!r || !r.ok) toast((r && r.error) || "Обновяването не можа да започне."); },
   };
 
@@ -1859,7 +1874,8 @@ function App({ user, remembered, onLogout }) {
         {drawer ? <div className="scrim" onClick={() => setDrawer(false)} /> : null}
         <main className="main" id="main-area">
           {Top}
-          {notify.updates && !updHidden ? <UpdateBanner upd={upd} busy={updBusy} onInstall={updAct.install} onHide={() => setUpdHidden(true)} /> : null}
+          {notify.updates && !updHidden ? <UpdateBanner upd={upd} onOpen={updAct.open} onHide={() => setUpdHidden(true)} /> : null}
+          {updPanel ? <UpdatePanel upd={upd} busy={updBusy} onDownload={updAct.download} onInstall={updAct.install} onRetry={updAct.open} onClose={() => setUpdPanel(false)} /> : null}
           <div className="body">
             <div className="center">
               {bodyMain}

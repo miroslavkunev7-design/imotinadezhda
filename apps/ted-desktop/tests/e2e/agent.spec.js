@@ -579,7 +579,7 @@ test("updates: honest states from MAIN; „Провери сега“ and the au
   await upd.locator("#sw-upd-auto").click();
   const calls = await mockCalls(page);
   expect(calls.updCheck).toBe(1);
-  expect(calls.updAuto).toEqual([false]);
+  expect(calls.updAuto).toEqual([true]); // 0.1.13: off by default, the switch turns it on
   await expect(page.getByTestId("upd-banner")).toHaveCount(0);
   await page.evaluate(() => window.__tedMock.setUpd("ready"));
   await page.keyboard.press("Escape");

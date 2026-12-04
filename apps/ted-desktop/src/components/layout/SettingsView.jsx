@@ -124,10 +124,10 @@ function UpdatesBlock({ upd, act }) {
     idle: "Още не е проверявано.",
     checking: "Проверявам за нова версия…",
     none: "Имате последната версия.",
-    available: "Има нова версия" + (v ? " " + v : "") + "." + (upd.auto ? " Изтегля се автоматично." : " Натиснете „Изтегли“."),
+    available: "Има нова версия" + (v ? " " + v : "") + ". Натиснете „Обнови“.",
     downloading: "Изтеглям версия" + (v ? " " + v : "") + "… " + (upd.progress ? Math.round(upd.progress.percent || 0) + " %" : ""),
     // When auto is off, MAIN sets autoInstallOnAppQuit=false: nothing installs at quit, only the button does.
-    ready: "Версия" + (v ? " " + v : "") + " е изтеглена и проверена. " + (upd.auto ? "Ще се инсталира при затваряне на програмата." : "Ще се инсталира, когато натиснете „Рестартирай и обнови“."),
+    ready: "Версия" + (v ? " " + v : "") + " е изтеглена" + (upd.web ? "" : " и проверена") + ". Натиснете „Рестартирай“" + (upd.web ? "." : " (или ще се инсталира при затваряне на програмата)."),
     error: "Проверката не успя" + (upd.error ? ": " + upd.error : "."),
   }[upd.status] || "";
   const off = upd.supported === false || upd.status === "disabled";
@@ -137,13 +137,13 @@ function UpdatesBlock({ upd, act }) {
       <dl className="kv"><dt>Версия</dt><dd>{upd.version || "…"}</dd><dt>Последна проверка</dt><dd>{upd.lastCheck ? fmtDate(upd.lastCheck) : "—"}</dd></dl>
       <div className={"upd-st st-" + upd.status} data-testid="upd-status">{text}</div>
       {upd.status === "downloading" && upd.progress ? <div className="lw-bar" aria-hidden="true"><i style={{ width: Math.min(100, upd.progress.percent || 0) + "%" }} /></div> : null}
-      <Opt title="Автоматично изтегляне и инсталиране" sub="Новата версия се изтегля сама и се инсталира при затваряне на програмата"><Sw id="sw-upd-auto" on={!!upd.auto} dis={off} set={act.setAuto} /></Opt>
+      {upd.web ? null : <Opt title="Автоматично изтегляне" sub="Новата версия се изтегля сама във фона; иначе – с „Обнови“, като виждате процентите"><Sw id="sw-upd-auto" on={!!upd.auto} dis={off} set={act.setAuto} /></Opt>}
       <div className="hrow mt">
         <button className="b" onClick={act.check} disabled={off || upd.status === "checking" || upd.status === "downloading"}>{upd.status === "checking" ? <i className="spin" /> : <Icon n="refresh" />}Провери сега</button>
-        {upd.status === "available" && !upd.auto ? <button className="b wine" onClick={act.download} data-testid="upd-download"><Icon n="download" />Изтегли</button> : null}
-        {upd.status === "ready" ? <button className="b wine" onClick={act.install}><Icon n="download" />Рестартирай и обнови</button> : null}
+        {upd.status === "available" || upd.status === "downloading" ? <button className="b wine" onClick={act.open} data-testid="upd-download"><Icon n="download" />{upd.status === "downloading" ? "Виж изтеглянето" : "Обнови"}</button> : null}
+        {upd.status === "ready" ? <button className="b wine" onClick={act.open}><Icon n="refresh" />Рестартирай</button> : null}
       </div>
-      <div className="info">Обновленията идват от страницата с издания на програмата в GitHub. Контролната сума (SHA-512) от latest.yml пази само от повреден файл; програмата не е подписана с код-сертификат, така че не се проверява кой е публикувал изданието.</div>
+      {upd.web ? <div className="info">Уеб версията се обновява от сайта: „Обнови“ изтегля новите файлове, „Рестартирай“ презарежда страницата с новата версия.</div> : <div className="info">Обновленията идват от страницата с издания на програмата в GitHub. Контролната сума (SHA-512) от latest.yml пази само от повреден файл; програмата не е подписана с код-сертификат, така че не се проверява кой е публикувал изданието.</div>}
     </div>
   );
 }

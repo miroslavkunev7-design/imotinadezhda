@@ -50,7 +50,9 @@ export function createUpdater({
   timers = { setTimeout, setInterval, clearTimeout, clearInterval }, now = () => new Date(),
 }) {
   const supported = !!packaged && platform === "win32" && !smoke;
-  const auto = () => { const u = (settings.get() || {}).updates; return !(u && u.auto === false); };
+  // 0.1.13: the new version is downloaded when the user presses „Обнови“ (the update panel shows the progress);
+  // automatic download only when it was switched on in Settings.
+  const auto = () => { const u = (settings.get() || {}).updates; return !!(u && u.auto === true); };
   let st = { status: supported ? "idle" : "disabled" };
   let updater = null;
   let first = null;
@@ -70,7 +72,7 @@ export function createUpdater({
     if (getSession) restrictUpdaterSession(getSession(UPDATER_PARTITION), log);
     const u = await loadUpdater();
     u.autoDownload = auto();
-    u.autoInstallOnAppQuit = auto();
+    u.autoInstallOnAppQuit = true; // a version the user already downloaded also installs when the program is closed
     u.allowPrerelease = false;
     u.allowDowngrade = false;
     u.disableDifferentialDownload = true; // differentialPackage:false – there is no .blockmap
@@ -119,7 +121,6 @@ export function createUpdater({
     settings.set({ updates: { ...(cur.updates && typeof cur.updates === "object" ? cur.updates : {}), auto: value } });
     if (updater) {
       updater.autoDownload = value;
-      updater.autoInstallOnAppQuit = value;
       if (value && st.status === "available") {
         set({ status: "downloading" });
         updater.downloadUpdate().catch((e) => set({ status: "error", error: friendlyError(e) }));
@@ -130,8 +131,9 @@ export function createUpdater({
   }
 
   async function download() {
+    if (st.status === "downloading" || st.status === "ready") return { ok: true };
     if (!updater || st.status !== "available") return { ok: false, error: "Няма налично обновление за изтегляне." };
-    set({ status: "downloading" });
+    set({ status: "downloading", progress: { percent: 0, transferred: 0, total: 0 } });
     updater.downloadUpdate().catch((e) => set({ status: "error", error: friendlyError(e) }));
     return { ok: true };
   }

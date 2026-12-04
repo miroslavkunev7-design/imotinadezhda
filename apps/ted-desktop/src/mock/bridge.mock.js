@@ -570,7 +570,7 @@ export function createMockBridge() {
 
   /* ======================= updates (§8.8, §14) ======================= */
   const UPD_FROM = (status) => ({
-    supported: status !== "disabled", version: "0.1.0-mock", status, auto: true,
+    supported: status !== "disabled", version: "0.1.0-mock", status, auto: false, // 0.1.13: download on „Обнови“
     ...(status !== "disabled" && status !== "idle" ? { lastCheck: iso(0) } : {}),
     ...(["available", "downloading", "ready"].includes(status) ? { available: { version: "0.1.4-test", releaseDate: iso(1) } } : {}),
     ...(status === "downloading" ? { progress: { percent: 42, transferred: 42 * MB, total: 100 * MB } } : {}),
@@ -578,9 +578,11 @@ export function createMockBridge() {
   });
   let upd = UPD_FROM(OPT.upd);
   const setUpd = (u) => { upd = u; emit(updSubs, upd); };
+  // 0.1.13: the download goes up in steps (as electron-updater's download-progress), then „ready“
   const mockDownload = () => {
-    setUpd({ ...upd, status: "downloading", progress: { percent: 42, transferred: 42 * MB, total: 100 * MB } });
-    setTimeout(() => { const { progress: _p, ...rest } = upd; setUpd({ ...rest, status: "ready" }); }, 400);
+    setUpd({ ...upd, status: "downloading", progress: { percent: 0, transferred: 0, total: 100 * MB } });
+    [18, 42, 77, 100].forEach((pc, i) => setTimeout(() => { if (upd.status === "downloading") setUpd({ ...upd, progress: { percent: pc, transferred: pc * MB, total: 100 * MB } }); }, 120 * (i + 1)));
+    setTimeout(() => { const { progress: _p, ...rest } = upd; setUpd({ ...rest, status: "ready" }); }, 700);
   };
 
   /* ======================= server chat (§2) ======================= */

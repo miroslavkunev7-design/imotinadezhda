@@ -41,7 +41,7 @@ describe("updater", () => {
   it("is disabled (no network, no import) in development, on Linux and in the smoke test", async () => {
     for (const opts of [{ packaged: false }, { platform: "linux" }, { smoke: true }]) {
       const t = setup(opts);
-      expect(t.updater.state()).toEqual({ supported: false, version: "0.1.3", auto: true, status: "disabled" });
+      expect(t.updater.state()).toEqual({ supported: false, version: "0.1.3", auto: false, status: "disabled" });
       expect(await t.updater.check()).toMatchObject({ status: "disabled" });
       t.updater.start();
       expect(t.timers).toEqual([]);
@@ -76,8 +76,20 @@ describe("updater", () => {
     expect(() => restrictUpdaterSession(ses)).not.toThrow();
   });
 
-  it("state machine: checking -> downloading -> ready -> install; settings applied to the updater", async () => {
+  it("0.1.13 default: the update is only announced; „Обнови“ downloads it (the panel shows the percent)", async () => {
     const t = setup();
+    await t.updater.check();
+    expect(t.u).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: true });
+    t.u.emit("update-available", { version: "0.1.14" });
+    expect(t.updater.state()).toMatchObject({ status: "available", auto: false });
+    expect(await t.updater.download()).toEqual({ ok: true });
+    expect(t.updater.state()).toMatchObject({ status: "downloading", progress: { percent: 0 } });
+    expect(await t.updater.download()).toEqual({ ok: true }); // a second press does not start a second download
+    expect(t.u.downloads).toBe(1);
+  });
+
+  it("state machine: checking -> downloading -> ready -> install; settings applied to the updater", async () => {
+    const t = setup({ settings: { updates: { auto: true } } });
     await t.updater.check();
     expect(t.u).toMatchObject({ autoDownload: true, autoInstallOnAppQuit: true, allowPrerelease: false, allowDowngrade: false, disableDifferentialDownload: true, disableWebInstaller: true });
     expect(t.states.at(-1)).toMatchObject({ status: "checking" });
@@ -112,7 +124,7 @@ describe("updater", () => {
     expect(t.updater.state()).toMatchObject({ status: "none" });
   });
 
-  it("auto off: „Изтегли“ (ted.updates.download) downloads an announced update; nothing installs at quit", async () => {
+  it("auto off: „Обнови“ (ted.updates.download) downloads an announced update; a downloaded version installs at quit", async () => {
     const t = setup({ settings: { updates: { auto: false } } });
     await t.updater.check();
     expect(await t.updater.download()).toMatchObject({ ok: false }); // nothing announced yet
@@ -120,7 +132,7 @@ describe("updater", () => {
     expect(await t.updater.download()).toEqual({ ok: true });
     expect(t.u.downloads).toBe(1);
     expect(t.updater.state()).toMatchObject({ status: "downloading", auto: false });
-    expect(t.u.autoInstallOnAppQuit).toBe(false);
+    expect(t.u.autoInstallOnAppQuit).toBe(true);
   });
 });
 

@@ -3,7 +3,7 @@
 // its side, „Мислене“ raises a low effort, the light segmented control, the phone Плъгини rows, the Library link to
 // the chat of an agent-made file, and small arrangement polish. Mock build only; every value is fictional.
 import { test, expect } from "@playwright/test";
-import { PHONE, guard, login, mockCalls, openSettings, send } from "./helpers.js";
+import { PHONE, guard, login, mockCalls, openSettings, send, shot } from "./helpers.js";
 
 const AGENT = "lat=200&rg=1&consent=all&agent=1&rgStep=12&agentStep=60";
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
@@ -19,25 +19,37 @@ async function openCanvasFromPlus(page) {
   await page.locator(".pop").getByRole("menuitem", { name: /^Canvas/ }).click();
 }
 
-test("updates with „Автоматично изтегляне и инсталиране“ off: honest texts and an „Изтегли“ button", async ({ page }) => {
+test("0.1.13 update panel: „Обнови“ shows the install with percent, a green tick and „Рестартирай“ in the same page", async ({ page }) => {
   const g = guard(page);
-  await login(page, "lat=150&upd=ready");
+  await login(page, "lat=150&upd=available");
+  const banner = page.getByTestId("upd-banner");
+  await expect(banner).toContainText("Има нова версия 0.1.4-test.");
+  await banner.getByTestId("upd-open").click();
+  const panel = page.getByTestId("upd-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("Изтегляне на новата версия");
+  await expect(panel.getByTestId("upd-pct")).toHaveText(/^\d+ %$/);
+  await expect(panel.getByTestId("upd-done")).toBeVisible();
+  await expect(panel.getByTestId("upd-done")).toContainText("Новата версия е готова");
+  await expect(panel.locator(".upd-steps li.us-done")).toHaveCount(4);
+  await shot(page, "update-panel-ready.png");
+  await panel.getByTestId("upd-restart").click();
+  const calls = await mockCalls(page);
+  expect(calls.updDownload).toBe(1);
+  expect(calls.updInstall).toBe(1);
+  await g.check();
+});
+
+test("updates in Settings: „Обнови“ opens the same panel; automatic download is off unless switched on", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=150&upd=available");
   await openSettings(page);
   const upd = page.getByTestId("updates");
-  await expect(upd.getByTestId("upd-status")).toContainText("Ще се инсталира при затваряне на програмата.");
-  await upd.locator("#sw-upd-auto").click();
-  await expect(upd.getByTestId("upd-status")).toHaveText("Версия 0.1.4-test е изтеглена и проверена. Ще се инсталира, когато натиснете „Рестартирай и обнови“.");
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("upd-banner")).toContainText("Ще се инсталира, когато натиснете „Рестартирай и обнови“.");
-
-  // A new version is available and nothing downloads by itself: „Изтегли“ (ted.updates.download) does it.
-  await page.evaluate(() => window.__tedMock.setUpd("available"));
-  await openSettings(page);
-  await upd.locator("#sw-upd-auto").click(); // the mock state of setUpd starts with auto on
-  await expect(upd.getByTestId("upd-status")).toHaveText("Има нова версия 0.1.4-test. Натиснете „Изтегли“.");
+  await expect(upd.getByTestId("upd-status")).toHaveText("Има нова версия 0.1.4-test. Натиснете „Обнови“.");
+  await expect(upd.locator("#sw-upd-auto")).toHaveAttribute("aria-checked", "false");
   await upd.getByTestId("upd-download").click();
-  await expect(upd.getByTestId("upd-status")).toContainText(/Изтеглям версия 0\.1\.4-test|е изтеглена и проверена/);
-  await expect(upd.getByTestId("upd-status")).toContainText("когато натиснете „Рестартирай и обнови“");
+  await expect(page.getByTestId("upd-panel")).toBeVisible();
+  await expect(page.getByTestId("upd-done")).toBeVisible();
   expect((await mockCalls(page)).updDownload).toBe(1);
   await g.check();
 });

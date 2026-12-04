@@ -44,6 +44,67 @@ const log = { info() {}, warn() {}, error() {} };
 function hub() { const s = new Set(); return { on(cb) { if (typeof cb !== "function") return () => {}; s.add(cb); return () => s.delete(cb); }, emit(p) { s.forEach((cb) => { try { cb(p); } catch { /* ignore */ } }); } }; }
 const authHub = hub(), libHub = hub(), dueHub = hub(), noop = () => () => {};
 
+/* ---------- обновяване на уеб версията (0.1.13) ----------
+   Сборката пише version.json (версия + файловете ѝ с размерите). „Обнови“ изтегля истински новите файлове
+   (процентите са изтеглените байтове), после „Рестартирай“ презарежда страницата с новата версия.
+   Проверка: 20 s след отваряне, на всеки 6 часа и при връщане към прозореца (най-много веднъж на 30 минути). */
+const updHub = hub();
+const verNum = (v) => String(v || "").replace(/-web$/, "").split(".").map((x) => parseInt(x, 10) || 0);
+const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+let upd = { supported: true, status: "idle", auto: false, version: VERSION, web: true };
+let updFiles = [];
+let updChecking = null;
+const updSet = (patch) => { upd = { ...upd, ...patch }; Object.keys(upd).forEach((k) => upd[k] === undefined && delete upd[k]); updHub.emit({ ...upd }); return { ...upd }; };
+async function updCheck() {
+  if (upd.status === "downloading" || upd.status === "ready") return { ...upd };
+  if (!updChecking) updChecking = (async () => {
+    updSet({ status: "checking", error: undefined });
+    try {
+      const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store", credentials: "omit" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      const files = Array.isArray(j && j.files) ? j.files.filter((f) => f && typeof f.path === "string" && /^[\w./-]+$/.test(f.path) && !f.path.includes("..")) : [];
+      if (j && j.version && newer(j.version, VERSION)) { updFiles = files; updSet({ status: "available", available: { version: String(j.version).replace(/-web$/, "") }, lastCheck: new Date().toISOString() }); }
+      else updSet({ status: "none", available: undefined, lastCheck: new Date().toISOString() });
+    } catch { updSet({ status: "error", error: "Няма връзка със сайта – проверката ще се повтори по-късно.", lastCheck: new Date().toISOString() }); }
+    finally { updChecking = null; }
+  })();
+  await updChecking;
+  return { ...upd };
+}
+async function updDownload() {
+  if (upd.status === "downloading" || upd.status === "ready") return { ok: true };
+  if (upd.status !== "available") return { ok: false, error: "Няма налично обновление за изтегляне." };
+  const total = updFiles.reduce((a, f) => a + (Number(f.size) || 0), 0) || 1;
+  let done = 0;
+  updSet({ status: "downloading", progress: { percent: 0, transferred: 0, total } });
+  (async () => {
+    try {
+      for (const f of updFiles) {
+        const r = await fetch(f.path, { cache: "reload", credentials: "omit" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        if (r.body && r.body.getReader) { const rd = r.body.getReader(); for (;;) { const { done: end, value } = await rd.read(); if (end) break; done += value.byteLength; updSet({ progress: { percent: Math.min(99, Math.round((done / total) * 100)), transferred: done, total } }); } }
+        else { const b = await r.arrayBuffer(); done += b.byteLength; updSet({ progress: { percent: Math.min(99, Math.round((done / total) * 100)), transferred: done, total } }); }
+      }
+      updSet({ status: "ready", progress: { percent: 100, transferred: Math.max(done, total), total } });
+    } catch { updSet({ status: "error", error: "Изтеглянето прекъсна – натиснете „Опитай пак“.", progress: undefined }); upd.status = "error"; }
+  })();
+  return { ok: true };
+}
+const webUpdates = {
+  state: async () => ({ ...upd }),
+  check: async () => { if (upd.status === "error") upd.status = "idle"; return updCheck(); },
+  setAuto: async () => ({ ...upd }),
+  download: async () => { if (upd.status === "error" && updFiles.length) upd.status = "available"; return updDownload(); },
+  install: async () => { if (upd.status !== "ready") return { ok: false, error: "Новата версия още не е изтеглена." }; setTimeout(() => location.reload(), 150); return { ok: true }; },
+  onChange: (cb) => updHub.on(cb),
+};
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  setTimeout(() => { updCheck(); }, 20000);
+  setInterval(() => { updCheck(); }, 6 * 3600 * 1000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && (!upd.lastCheck || Date.now() - Date.parse(upd.lastCheck) > 30 * 60 * 1000)) updCheck(); });
+}
+
 /* ---------- помощни ---------- */
 const b64ToBytes = (b64) => { const s = atob(String(b64 || "")); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 const bytesToB64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -237,14 +298,7 @@ export function createWebBridge() {
       remove: async (id) => { LS.set(schedKey(), schedList().filter((x) => x.id !== id)); return { ok: true }; },
       onDue: (cb) => dueHub.on(cb),
     },
-    updates: {
-      state: async () => ({ status: "disabled", auto: false, version: VERSION, note: "Уеб версията винаги е последната." }),
-      check: async () => ({ status: "none", auto: false, version: VERSION }),
-      setAuto: async () => ({ status: "disabled", auto: false, version: VERSION }),
-      download: async () => ({ ok: false, error: "Уеб версията се обновява сама." }),
-      install: async () => ({ ok: false, error: "Уеб версията се обновява сама." }),
-      onChange: noop,
-    },
+    updates: webUpdates,
     window: {
       bubble: async () => ({ ok: false, error: DESKTOP_ONLY }),
       miniChat: async () => ({ ok: false, error: DESKTOP_ONLY }),

@@ -40,10 +40,24 @@ function csp(mode) {
 
 const PKG = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
 
+// 0.1.13: уеб версията пише version.json (версия + файловете ѝ с размерите) – по него „Обнови“ в Тед изтегля новата версия
+// с истински проценти (src/web/bridge.web.js).
+function webVersion() {
+  return {
+    name: "ted-web-version", enforce: "post", apply: "build",
+    generateBundle(_o, bundle) {
+      const files = Object.values(bundle).filter((f) => f.fileName !== "version.json")
+        .map((f) => ({ path: f.fileName, size: f.type === "chunk" ? Buffer.byteLength(f.code) : (typeof f.source === "string" ? Buffer.byteLength(f.source) : f.source.length) }))
+        .sort((a, b) => (a.path === "index.html") - (b.path === "index.html") || a.path.localeCompare(b.path));
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: PKG.version + "-web", files }, null, 1) });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => mode === "web" ? {
   // уеб версията: само главната страница, изходът е в dist-web/ и се копира в mobile/ted/ на сайта
   base: "./",
-  plugins: [react(), csp(mode)],
+  plugins: [react(), csp(mode), webVersion()],
   publicDir: "web-public",
   define: { __TED_VERSION__: JSON.stringify(PKG.version + "-web") },
   build: {
