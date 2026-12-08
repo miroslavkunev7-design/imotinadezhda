@@ -149,7 +149,7 @@ function Shell({ phone, conn, onQuick, onBubble, children }) {
     <div className={"shell tedwin" + (phone ? " phone" : "") + (mini ? " mini" : "")} data-win={mode}>
       {mini ? <MiniBar /> : (
         <div className="winbar" aria-label="Прозорец на програмата">
-          <img src={avatar} alt="" /><b>Тед</b><span className="wb-sub">Имоти Надежда · {PRODUCT}</span>
+          <img src={avatar} alt="" /><b>Тед</b><span className="wb-sub">Имоти Надежда · {ted.web ? "Уеб версия" : PRODUCT}</span>
           <span className={"wb-st " + conn} data-testid="conn"><i />{CONN_TEXT[conn]}</span>
           {onQuick ? <button className="wbtn wq" aria-label="Бърз прозорец" title={kb("Бърз прозорец (Ctrl + Shift + Space)")} onClick={onQuick}>⚡</button> : null}
           {/* 0.1.6: right next to the Windows caption buttons (minimise / maximise / close). */}
@@ -488,13 +488,19 @@ function App({ user, remembered, onLogout }) {
   const mediaCache = useRef(new WeakMap()); // agent snapshot -> pictures allowed inline (see mediaOf)
   const act = useRef({});                    // handlers of the memoised message rows (read at call time)
   const keepBottom = useRef(null);           // distance from the bottom kept while earlier messages are added
+  const canSaveHistory = useRef(true);
 
   const toast = useCallback((m) => {
     setToastMsg(m); clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToastMsg(null), Math.min(12000, Math.max(4200, String(m || "").length * 55)));
   }, []);
   const manageUsage = () => { Promise.resolve(ted.app.openExternal(RG_USAGE_URL)).catch(() => {}); closePop(); };
-  const patch = useCallback((obj) => { setS((s) => ({ ...s, ...obj })); Promise.resolve(ted.store.setSettings(obj)).catch(() => {}); }, []);
+  const patch = useCallback(async (obj) => {
+    setS((s) => ({ ...s, ...obj }));
+    try { if ((await ted.store.setSettings(obj))?.ok !== false) return true; } catch { /* report the failed write below */ }
+    toast("Настройките важат в този прозорец. Запазването им не успя.");
+    return false;
+  }, [toast]);
   const set = (k, v) => patch({ [k]: v });
   // E-mail watermark of this profile (see lib/chat.js readMark); stored in settings under the CRM user id.
   const markOf = (st) => readMark(st && st.emailMarks && typeof st.emailMarks === "object" ? st.emailMarks[user.id] : null);
@@ -537,6 +543,10 @@ function App({ user, remembered, onLogout }) {
       ]);
       if (off) return;
       const nextS = { ...DEF_SETTINGS, ...(st && typeof st === "object" ? st : {}) };
+      if (saved?.ok === false) {
+        canSaveHistory.current = false;
+        toast("Локалните чатове не се заредиха. Новите разговори остават само в този прозорец до следващо зареждане.");
+      }
       const list = cleanChats(saved && saved.chats, { sessionCut: sessionCuts.get(user.id) });
       sessionCuts.delete(user.id);
       setS(nextS); SRef.current = nextS;
@@ -593,7 +603,7 @@ function App({ user, remembered, onLogout }) {
 
   // Local history: debounced, without temporary chats and without transient flags.
   useEffect(() => {
-    if (!loaded) return undefined;
+    if (!loaded || !canSaveHistory.current) return undefined;
     const t = setTimeout(async () => {
       // A Real GPT answer with Ted's tools that is still running keeps its steps so far: if the window state reloads
       // (session ended, restart, crash) the finished CRM writes are still listed; a waiting card shows as cut off.
@@ -644,7 +654,7 @@ function App({ user, remembered, onLogout }) {
     const k = (e) => {
       const key = (e.key || "").toLowerCase(); const mod = e.ctrlKey || e.metaKey; const f = live.current;
       if (mod && e.shiftKey && e.code === "Space") { e.preventDefault(); setQuick(true); }
-      else if (mod && e.shiftKey && (key === "b" || e.code === "KeyB")) { e.preventDefault(); toBubble(); }
+      else if (!ted.web && mod && e.shiftKey && (key === "b" || e.code === "KeyB")) { e.preventDefault(); toBubble(); }
       // The mini chat: Esc goes back to the bubble (after any menu/dialog has taken its own Esc).
       else if (key === "escape" && !e.shiftKey && !mod && f.winMode === "mini" && !e.defaultPrevented && escFree) { e.preventDefault(); toBubble(); }
       else if (mod && key === "k") { e.preventDefault(); setModal("search"); }
@@ -842,7 +852,10 @@ function App({ user, remembered, onLogout }) {
   }
   async function clearLocal() {
     let r; try { r = await ted.store.clearLocal(); } catch { r = { ok: false }; }
-    if (r && r.ok) { setChats([]); setActive(null); toast("Чатовете на този компютър са изтрити."); }
+    if (r && r.ok) {
+      canSaveHistory.current = true;
+      setChats([]); setActive(null); toast(ted.web ? "Чатовете в този браузър са изтрити." : "Чатовете на този компютър са изтрити.");
+    } else if (r && !r.canceled) toast(r.error || "Локалните чатове не бяха изтрити.");
   }
   async function toggleCompact() {
     const on = !SRef.current.compact;
@@ -857,7 +870,9 @@ function App({ user, remembered, onLogout }) {
     let r; try { r = await ted.chatgpt.open(args || {}); } catch { r = { ok: false, error: "Панелът ChatGPT не можа да се отвори." }; }
     if (r && r.ok) {
       if (socRef.current) closeSocial();
-      closeAll(); setDrawer(false); setCgp(true);
+      closeAll(); setDrawer(false);
+      if (ted.web) return r;
+      setCgp(true);
       if (live.current.winMode === "mini") toNormal(); // no panel in the mini chat: the normal window shows it (§22)
     }
     return r || { ok: false, error: "Панелът ChatGPT не можа да се отвори." };
@@ -1436,6 +1451,7 @@ function App({ user, remembered, onLogout }) {
   // Real GPT: never the server AI video – a new chat with the „Видео“ hint, so GPT prepares a prompt for the ChatGPT
   // app (open_in_chatgpt), exactly like „+ → Още → Видео“.
   function openVideo(v) {
+    if (ted.web) { closeAll(); openCrm(); return; }
     if (SRef.current.engine !== "realgpt") {
       const p = v && typeof v === "object" && !v.from_attachments && v.property ? v.property : null;
       closeAll(); setVideoFor(p && (p.code || p.id) ? String(p.code || p.id) : null); setModal("video"); return;
@@ -1717,7 +1733,7 @@ function App({ user, remembered, onLogout }) {
         a={{
           files: () => { closeAll(); filesInRef.current.click(); },
           canvas: () => { closeAll(); openCanvas({ title: "Нов документ", kind: "doc", text: "" }); },
-          video: () => { closeAll(); setVideoFor(null); setModal("video"); },
+          video: openVideo,
           docs: () => { closeAll(); setModal("docs"); },
           prop: () => { closeAll(); setModal("attachProp"); },
           newCase: () => { closeAll(); setModal("newCase"); },
@@ -1745,8 +1761,8 @@ function App({ user, remembered, onLogout }) {
         <div className="sep" />
         <It ci="gear" title="Настройки" onClick={() => openSettings("general")} />
         <It ci="help" title="Помощ" sub="клавишни комбинации" onClick={() => { closeAll(); setDrawer(false); setModal("help"); }} />
-        {winMode === "mini" ? null : <It ci="monitor" title={S.compact ? "Пълен прозорец" : "Компактен прозорец"} sub="тесен прозорец с подредба като на телефон" onClick={toggleCompact} />}
-        {winMode === "mini"
+        {ted.web || winMode === "mini" ? null : <It ci="monitor" title={S.compact ? "Пълен прозорец" : "Компактен прозорец"} sub="тесен прозорец с подредба като на телефон" onClick={toggleCompact} />}
+        {ted.web ? null : winMode === "mini"
           ? <It ci="monitor" title="Нормален прозорец" sub="програмата се връща както беше" onClick={() => { closeAll(); toNormal(); }} />
           : <It ci="bubble" title="Балонче" sub={kb("свий Тед в балонче на края на екрана · Ctrl + Shift + B")} onClick={() => { closeAll(); setDrawer(false); toBubble(); }} />}
         <div className="sep" />
@@ -1830,7 +1846,7 @@ function App({ user, remembered, onLogout }) {
           <div className="sec-h">Клавишни комбинации</div>
           <dl className="kv">{SHORTCUTS.map(([a, b]) => <React.Fragment key={a}><dt>{a}</dt><dd>{b}</dd></React.Fragment>)}</dl>
           <div className="sec-h mt">Как работи</div>
-          <p className="help-p">Тед отговаря през сървъра на imotinadezhda.bg със същите права и памет като в сайта. Чатовете се пазят шифровано на този компютър. Бутонът „✅ Да, изпрати“ и кратките потвърждения („да“, „ок“…) след чернова винаги минават през потвърждение в отделен прозорец на Windows. Тед на сървъра може да изпрати имейл и когато изрично го помолите с други думи – тогава важат правилата на сървъра.</p>
+          <p className="help-p">Тед отговаря през сървъра на imotinadezhda.bg със същите права и памет като в сайта. {ted.web ? "Локалните чатове се пазят в този браузър." : "Локалните чатове се пазят шифровано на този компютър."} Бутонът „✅ Да, изпрати“ и кратко „да“ под имейл карта отварят потвърждение за последната чернова на сървъра.</p>
           <div className="clist">
             <button onClick={() => openSettings("about")}>💻 <b>Относно</b><small>версия, връзка, лицензи</small></button>
             <button onClick={() => openSettings("helpc")}>📘 <b>Помощен център</b><small>ръководство и комбинации</small></button>
@@ -1868,7 +1884,7 @@ function App({ user, remembered, onLogout }) {
   const cr = cgpShown && !cgpNarrow ? cgpRect.current : null;
   const toastAt = cr && cr.visible && cr.x > 200 ? { left: Math.round(cr.x / 2) + "px", maxWidth: Math.max(160, cr.x - 32) + "px" } : undefined;
   return (
-    <Shell phone={phone} conn={conn} onQuick={() => setQuick(true)} onBubble={toBubble}>
+    <Shell phone={phone} conn={conn} onQuick={() => setQuick(true)} onBubble={ted.web ? undefined : toBubble}>
       <div className={"app cg-app" + (S.big ? " big" : "")}>
         {phone ? <PhoneDrawer {...sideProps} /> : <Sidebar {...sideProps} />}
         {drawer ? <div className="scrim" onClick={() => setDrawer(false)} /> : null}

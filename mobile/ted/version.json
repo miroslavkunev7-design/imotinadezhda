@@ -1,25 +1,25 @@
 {
- "version": "0.1.13-web",
+ "version": "0.1.13.2-web",
  "files": [
   {
    "path": "assets/avatar-DwwV80Pj.webp",
    "size": 22324
   },
   {
-   "path": "assets/bridge.web-B-Q_ofHW.js",
-   "size": 50645
+   "path": "assets/bridge.web-4hGwovkQ.js",
+   "size": 51663
   },
   {
    "path": "assets/house-kA3kMyAG.webp",
    "size": 166040
   },
   {
-   "path": "assets/index-9UXZETAn.css",
-   "size": 158757
+   "path": "assets/index-CexMmFWw.js",
+   "size": 538090
   },
   {
-   "path": "assets/index-C48CqQCa.js",
-   "size": 533700
+   "path": "assets/index-qOFvK4LZ.css",
+   "size": 160752
   },
   {
    "path": "assets/logo-BZhz9VFg.png",

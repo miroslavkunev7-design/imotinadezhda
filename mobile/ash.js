@@ -832,6 +832,8 @@
     }
     if (s && s.intro0) { s.intro0(api); return; }
     if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", fmt(m.text) + tedImages(m)); });
+    else if (inCrmPath()) api.add("a", "<b>С какво да помогна?</b>\nМога да потърся имот или клиент, да проверя огледите Ви и да подготвя документ или имейл." +
+      "\nНапример: „Намери тристаен в Шумен до 100 000 €.“");
     else api.add("a", "Здравейте! Аз съм <b>Тед Асистент</b> на Имоти Надежда.\nПитайте ме за клиенти, имоти, огледи, сделки, ипотека или комисионна – работя с реалните данни в CRM." +
       "\nНапример: „Намери тристайни в Шумен до 100 000 €“, „Добави клиент Мария, 0888…, търси двустаен под наем във Варна“, „Какво имам утре?“\nКажете „запомни …“ и ще го помня завинаги; от 📁 можете да отворите казус с безкрайна памет." +
       (staffCtx ? "\nВсичко е тук, в чата: <b>качване на имот</b> от папка (📎 или „качи имот“), <b>събиране на обяви</b> от собственици, <b>имейли</b> от вашата поща (ABV, Gmail…), и роли – юрист, секретар, старши брокер, анализатор, търговец. Избирам ролята сама или от „✨ Умения и роли“." : ""));
@@ -885,9 +887,12 @@
   function tedImages(m) { return (m.files || []).filter(function(f){return /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(f.preview || '');}).map(function(f){return '<img class="ted-chat-img" alt="'+esc(f.name||'Прикачена снимка')+'" src="'+f.preview+'">';}).join(''); }
   function tedPanel(title) {
     var old=win.querySelector('.ted-panel');if(old)old.remove();
+    var opener=document.activeElement;
     var box=document.createElement('section');box.className='ted-panel';box.setAttribute('role','dialog');box.setAttribute('aria-label',title);
-    box.innerHTML='<header><button type="button" data-close aria-label="Назад">←</button><h3>'+esc(title)+'</h3><button type="button" data-close aria-label="Затвори панела">×</button></header><div class="ted-panel-body"></div>';
-    win.appendChild(box);box.querySelectorAll('[data-close]').forEach(function(b){b.onclick=function(){box.remove();};});return box;
+    box.innerHTML='<header><h3>'+esc(title)+'</h3><button type="button" data-close aria-label="Назад към Тед">×</button></header><div class="ted-panel-body"></div>';
+    box.closePanel=function(){box.remove();if(opener&&opener.isConnected)opener.focus({preventScroll:true})};
+    var close=box.querySelector('[data-close]');close.onclick=box.closePanel;
+    win.appendChild(box);close.focus({preventScroll:true});return box;
   }
   function tedDocuments() {
     var box=tedPanel('Документи'),body=box.querySelector('.ted-panel-body');body.innerHTML='<p role="status">Зареждане…</p>';
@@ -899,28 +904,48 @@
       };
     }).catch(function(){body.innerHTML='<p role="alert">Документите не се заредиха. Затворете панела и опитайте отново.</p>';});
   }
-  function tedProperties(onAttach,onFiles,tab0) {
-    var box=tedPanel('Прикачи имот'),body=box.querySelector('.ted-panel-body'),rows=[],picked={},action='chat',tab=tab0||'mine';
-    body.innerHTML='<div class="ted-tabs"><button type="button" data-tab="mine" class="on">Моите имоти</button><button type="button" data-tab="search">Търсене</button><button type="button" data-tab="link">↗ Чрез линк</button></div><input type="search" data-q placeholder="Име, адрес или номер на имот" aria-label="Търси имот"><input type="url" data-url placeholder="https://…" aria-label="Линк към имота" hidden><div class="ted-filters"><select data-filter="city" aria-label="Град"><option value="">Град – всички</option></select><select data-filter="type" aria-label="Вид имот"><option value="">Вид имот – всички</option></select><select data-filter="price" aria-label="Цена"><option value="">Цена – всички</option><option value="100000">до 100 000 €</option><option value="200000">до 200 000 €</option><option value="500000">до 500 000 €</option></select><select data-filter="status" aria-label="Статус"><option value="">Статус – всички</option></select></div><div class="ted-property-list" role="status">Зареждане…</div><h4>Начин на прикачване</h4><div class="ted-methods"><button type="button" data-method="crm">'+TED_DOC+'От CRM</button><button type="button" data-method="link">'+I.clip+'Чрез линк</button><button type="button" data-method="files">'+TED_DOC+'Снимки и файлове</button><button type="button" data-method="new">'+TED_HOUSE+'Нов имот</button></div><h4>Какво да включа</h4><div class="ted-includes">'+[['pics','Снимки'],['description','Описание'],['price','Цена и параметри'],['docs','Документи'],['location','Местоположение']].map(function(x){return '<label><input type="checkbox" data-include="'+x[0]+'" '+(x[0]==='docs'?'':'checked')+'>'+x[1]+'</label>';}).join('')+'</div><h4>Действие с имота</h4><div class="ted-act"><button type="button" class="on" data-action="chat">Изпрати в чата</button><button type="button" data-action="compare">Сравни</button><button type="button" data-action="offer">Подготви оферта</button></div><p class="ted-note">До 3 снимки от имот. Избраното се добавя в полето за съобщение; прегледайте го и натиснете стрелката за изпращане.</p><p class="ted-note" data-error role="status"></p>';
-    box.insertAdjacentHTML('beforeend','<button type="button" class="ted-confirm" disabled>'+TED_HOUSE+' Прикачи избраното</button>');
+  function tedProperties(onAttach,onFiles) {
+    var box=tedPanel('Имоти'),body=box.querySelector('.ted-panel-body'),rows=[],picked={},action='chat',tab='search',preparing=false;
+    body.innerHTML='<div class="ted-tabs"><button type="button" data-tab="mine" hidden>Моите имоти</button><button type="button" data-tab="search">Всички имоти</button><button type="button" data-tab="link">↗ Чрез линк</button></div><input type="search" data-q placeholder="Име, адрес или номер на имот" aria-label="Търси имот"><input type="url" data-url placeholder="https://…" aria-label="Линк към имота" hidden><div class="ted-filters"><select data-filter="city" aria-label="Град"><option value="">Град – всички</option></select><select data-filter="type" aria-label="Вид имот"><option value="">Вид имот – всички</option></select><select data-filter="price" aria-label="Цена"><option value="">Цена – всички</option><option value="100000">до 100 000 €</option><option value="200000">до 200 000 €</option><option value="500000">до 500 000 €</option></select><select data-filter="status" aria-label="Статус"><option value="">Статус – всички</option></select></div><div class="ted-property-list" role="status">Зареждане…</div><h4>Други източници</h4><div class="ted-methods"><button type="button" data-method="files">'+TED_DOC+'Снимки и файлове</button><button type="button" data-method="new">'+TED_HOUSE+'Нов имот</button></div><section data-include-section><h4>Какво да включа</h4><div class="ted-includes">'+[['pics','Снимки'],['description','Описание'],['price','Цена и параметри'],['docs','Документи'],['location','Местоположение']].map(function(x){return '<label><input type="checkbox" data-include="'+x[0]+'" '+(x[0]==='docs'?'':'checked')+'>'+x[1]+'</label>';}).join('')+'</div></section><h4>Действие с имота</h4><div class="ted-act"><button type="button" class="on" data-action="chat">Изпрати в чата</button><button type="button" data-action="compare">Сравни</button><button type="button" data-action="offer">Подготви оферта</button></div><p class="ted-note" data-note></p><p class="ted-note" data-error role="status"></p>';
+    box.insertAdjacentHTML('beforeend','<button type="button" class="ted-confirm" disabled>'+TED_HOUSE+' <span>Прикачи избраното</span></button>');
     var confirm=box.querySelector('.ted-confirm'),err=body.querySelector('[data-error]'),out=body.querySelector('.ted-property-list');
-    function eligible(){return rows.filter(function(p){if(tab!=='mine')return true;var user=window.ND&&ND.user&&ND.user.id;return !user||!(p.user_id||p.broker_user_id)||p.user_id===user||p.broker_user_id===user;});}
+    function eligible(){
+      if(tab!=='mine')return rows;
+      var user=ND.user&&ND.user.id;
+      return user?rows.filter(function(p){return p.user_id===user||p.broker_user_id===user;}):[];
+    }
     function render(){
       var q=body.querySelector('[data-q]').value.trim().toLocaleLowerCase('bg'),filters={};body.querySelectorAll('[data-filter]').forEach(function(s){filters[s.dataset.filter]=s.value;});
       var found=eligible().filter(function(p){return(!q||[p.title,p.name,p.code,p.id,p.address,p.city,p.hood].join(' ').toLocaleLowerCase('bg').includes(q))&&(!filters.city||p.city===filters.city)&&(!filters.type||p.type===filters.type)&&(!filters.status||p.status===filters.status)&&(!filters.price||(+p.price>0&&+p.price<=+filters.price));});
       out.innerHTML=found.length?found.map(function(p){return '<label class="ted-pick"><input type="checkbox" data-pick="'+esc(p.id)+'" '+(picked[p.id]?'checked':'')+'><span>'+esc(p.title||p.name||p.code||'Имот')+'<small>'+esc([p.code,p.city,p.hood,p.price?new Intl.NumberFormat('bg-BG').format(p.price)+' €':''].filter(Boolean).join(' · '))+'</small></span></label>';}).join(''):'<p>Няма имоти по тези критерии.</p>';
-      confirm.disabled=tab==='link'?!body.querySelector('[data-url]').value.trim():!Object.keys(picked).some(function(k){return picked[k];});
+      updateConfirm();
     }
-    function setTab(v){tab=v;body.querySelectorAll('[data-tab]').forEach(function(b){b.classList.toggle('on',b.dataset.tab===v);});body.querySelector('[data-q]').hidden=v==='link';body.querySelector('[data-url]').hidden=v!=='link';body.querySelector('.ted-filters').hidden=v==='link';out.hidden=v==='link';render();}
+    function updateConfirm(){
+      var link=tab==='link',count=Object.values(picked).filter(Boolean).length;
+      confirm.disabled=preparing||(link?!body.querySelector('[data-url]').value.trim():count===0);
+      confirm.querySelector('span').textContent=link?'Добави линка':('Прикачи избраното'+(count?' · '+count:''));
+    }
+    function selectAction(v){action=v;body.querySelectorAll('[data-action]').forEach(function(b){var on=b.dataset.action===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});}
+    function setTab(v){
+      tab=v;var link=v==='link';
+      body.querySelectorAll('[data-tab]').forEach(function(b){var on=b.dataset.tab===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+      body.querySelectorAll('[data-action=compare],[data-q],.ted-filters,[data-include-section]').forEach(function(el){el.hidden=link;});
+      if(link&&action==='compare')selectAction('chat');
+      body.querySelector('[data-url]').hidden=!link;out.hidden=link;
+      body.querySelector('[data-note]').textContent=link?'Прегледайте линка в полето за съобщение преди изпращане.':'До 3 снимки от имот. Прегледайте избраното в полето за съобщение преди изпращане.';
+      render();
+    }
     body.addEventListener('input',function(e){if(e.target.matches('[data-q],[data-url]'))render();});
-    body.addEventListener('change',function(e){if(e.target.dataset.pick)picked[e.target.dataset.pick]=e.target.checked;if(e.target.matches('[data-filter],[data-pick]'))render();});
-    body.addEventListener('click',function(e){var t=e.target.closest('[data-tab]'),m=e.target.closest('[data-method]'),a=e.target.closest('[data-action]');if(t)setTab(t.dataset.tab);if(a){action=a.dataset.action;body.querySelectorAll('[data-action]').forEach(function(b){b.classList.toggle('on',b===a);});}if(m){var k=m.dataset.method;if(k==='crm')setTab('mine');if(k==='link')setTab('link');if(k==='files'){box.remove();onFiles('files');}if(k==='new'){box.remove();openUi('upload');}}});
+    body.addEventListener('change',function(e){if(e.target.dataset.pick){picked[e.target.dataset.pick]=e.target.checked;updateConfirm();}else if(e.target.matches('[data-filter]'))render();});
+    body.addEventListener('click',function(e){var t=e.target.closest('[data-tab]'),m=e.target.closest('[data-method]'),a=e.target.closest('[data-action]');if(t)setTab(t.dataset.tab);if(a)selectAction(a.dataset.action);if(m){var k=m.dataset.method;if(k==='files'){box.remove();onFiles('files');}if(k==='new'){box.remove();openUi('upload');}}});
     confirm.onclick=async function(){
+      if(preparing)return;
       err.textContent='';var selected=rows.filter(function(p){return picked[p.id];}),inc={};body.querySelectorAll('[data-include]').forEach(function(i){inc[i.dataset.include]=i.checked;});
       if(tab==='link'){var value=body.querySelector('[data-url]').value.trim();try{var url=new URL(value);if(!/^https?:$/.test(url.protocol))throw Error();onAttach((action==='offer'?'Подготви оферта за имота: ':'Разгледай този имот: ')+url.href,[]);box.remove();}catch(e){err.textContent='Въведете валиден http или https линк.';}return;}
       if(action==='compare'&&selected.length<2){err.textContent='Изберете поне два имота за сравнение.';return;}
       var fileCount=selected.reduce(function(n,p){return n+(inc.pics?Math.min(3,(p.pics||[]).length):0)+(inc.docs?(p.docs||[]).length:0);},0),fileLimit=isN8n()?N8N_MAX_FILES:3;if(fileCount>fileLimit){err.textContent='Избрани са '+fileCount+' файла. Прикачете до '+fileLimit+' наведнъж или изключете снимките/документите.';return;}
-      confirm.disabled=true;err.textContent='Подготвям избраното…';
+      preparing=true;updateConfirm();err.textContent='Подготвям избраното…';
+      var controls=body.querySelectorAll('button,input,select');controls.forEach(function(el){el.disabled=true;});
       try{
         var files=[],text=(action==='compare'?'Сравни избраните имоти.':action==='offer'?'Подготви оферта за избраните имоти.':'Прикачени имоти от CRM:');
         for(var p of selected){text+='\n\n'+[p.title||p.name||'Имот',p.code||p.id].filter(Boolean).join(' · ');if(inc.price)text+='\n'+[p.price?p.price+' €':'',p.area?p.area+' м²':'',p.type].filter(Boolean).join(' · ');if(inc.location)text+='\n'+[p.city,p.hood].filter(Boolean).join(', ');if(inc.description)text+='\n'+String(p.description||p.desc||p.public_desc||'').slice(0,7000);
@@ -928,12 +953,15 @@
           var max=isN8n()?N8N_MAX_FILES:3;
           for(var ref of refs){if(files.length>=max)break;var path=typeof ref==='string'?ref:ref.path;if(!path)continue;var url=/^https?:\/\//i.test(path)?path:path.charAt(0)==='/'?new URL(path,location.origin).href:await ND.fileUrl(path);if(!/^https?:\/\//i.test(url))throw Error();var response=await fetch(url);if(!response.ok)throw Error();var blob=await response.blob();files.push(new File([blob],ref.name||'Документ',{type:blob.type}));}
         }
-        onAttach(text,files);box.remove();
-      }catch(e){err.textContent='Избраните файлове не се заредиха. Проверете достъпа или изключете снимките/документите и опитайте отново.';confirm.disabled=false;}
+        if(!box.isConnected)return;
+        if(onAttach(text,files)===false){err.textContent='Няма място за всички файлове. Премахнете прикачени файлове от полето за съобщение.';return;}
+        box.remove();
+      }catch(e){err.textContent='Избраните файлове не се заредиха. Проверете достъпа или изключете снимките/документите и опитайте отново.';}
+      finally{if(box.isConnected){preparing=false;controls.forEach(function(el){el.disabled=false;});updateConfirm();}}
     };
-    setTab(tab);
+    selectAction(action);setTab(tab);
     if(!window.ND){out.textContent='Влезте в CRM, за да прикачите имот.';return;}
-    ND.ready().then(function(){return ND.load('properties');}).then(function(data){if(!box.isConnected)return;rows=data||[];['city','type','status'].forEach(function(k){var select=body.querySelector('[data-filter="'+k+'"]');Array.from(new Set(rows.map(function(p){return p[k];}).filter(Boolean))).sort().forEach(function(v){var o=document.createElement('option');o.value=v;o.textContent=v;select.appendChild(o);});});render();}).catch(function(){out.textContent='Имотите не се заредиха. Затворете панела и опитайте отново.';});
+    ND.ready().then(function(){return ND.load('properties');}).then(function(data){if(!box.isConnected)return;rows=data||[];body.querySelector('[data-tab=mine]').hidden=!(ND.user&&rows.some(function(p){return p.user_id||p.broker_user_id;}));['city','type','status'].forEach(function(k){var select=body.querySelector('[data-filter="'+k+'"]');Array.from(new Set(rows.map(function(p){return p[k];}).filter(Boolean))).sort().forEach(function(v){var o=document.createElement('option');o.value=v;o.textContent=v;select.appendChild(o);});});render();}).catch(function(){out.textContent='Имотите не се заредиха. Затворете панела и опитайте отново.';});
   }
 
   var chatSkill = {
@@ -941,7 +969,7 @@
     intro: function (api) { caseIntro(api, this); },
     footer: function () {
       var cases = '<button type="button" class="nda-case-btn" aria-haspopup="listbox"></button><button type="button" class="nda-case-btn role" aria-haspopup="listbox" hidden></button>';
-      var actions = inCrmPath() ? '<div class="nda-case ted-action-rail" role="group" aria-label="Действия на Тед — плъзнете за още" tabindex="0"><button type="button" data-ted-find>'+TED_HOUSE+'Намери имот</button><button type="button" data-ted-docs>'+TED_DOC+'Прегледай документи</button><button type="button" data-ted-property>'+TED_HOUSE+'Прикачи имот</button></div><div class="nda-case-pop" hidden></div><div class="ted-case-row">'+cases+'</div>' : '<div class="nda-case">'+cases+'<div class="nda-case-pop" hidden></div></div>';
+      var actions = inCrmPath() ? '<div class="nda-case ted-action-rail" role="group" aria-label="Действия на Тед"><button type="button" data-ted-property>'+TED_HOUSE+'Имоти</button><button type="button" data-ted-docs>'+TED_DOC+'Документи</button></div><div class="nda-case-pop" hidden></div><div class="ted-case-row">'+cases+'</div>' : '<div class="nda-case">'+cases+'<div class="nda-case-pop" hidden></div></div>';
       return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка или PDF">' + I.clip + '</button><textarea rows="1" placeholder="Съобщение…" aria-label="Съобщение до Тед Асистент"></textarea><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="snd" aria-label="Изпрати">' + I.send + "</button></div>";
     },
     bind: function (api, el) {
@@ -958,9 +986,9 @@
           var name=document.createElement('span');name.textContent=f.name;item.appendChild(name);var remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Премахни '+f.name);remove.onclick=function(){files.splice(index,1);showFiles();};item.appendChild(remove);fl.appendChild(item);
         });
       }
-      function stageProperty(text,attached){ta.value=(ta.value?ta.value+'\n\n':'')+text;files=files.concat(attached).slice(0,isN8n()?N8N_MAX_FILES:3);showFiles();ta.dispatchEvent(new Event('input'));ta.focus();}
-      var prop=el.querySelector('[data-ted-property]'),find=el.querySelector('[data-ted-find]'),docs=el.querySelector('[data-ted-docs]');
-      if(prop)prop.onclick=function(){tedProperties(stageProperty,pickChat);};if(find)find.onclick=function(){tedProperties(stageProperty,pickChat,'search');};if(docs)docs.onclick=tedDocuments;
+      function stageProperty(text,attached){if(files.length+attached.length>(isN8n()?N8N_MAX_FILES:3))return false;ta.value=(ta.value?ta.value+'\n\n':'')+text;files=files.concat(attached);showFiles();ta.dispatchEvent(new Event('input'));ta.focus();return true;}
+      var prop=el.querySelector('[data-ted-property]'),docs=el.querySelector('[data-ted-docs]');
+      if(prop)prop.onclick=function(){tedProperties(stageProperty,pickChat);};if(docs)docs.onclick=tedDocuments;
       function finishWait(w, html) { w.classList.remove("wait"); busy = false; w.innerHTML = html; followChat(); }
       function retryHtml() { return '<div><button type="button" data-retry>Опитай отново</button></div>'; }
       /* няколко съвпадения (напр. трима клиенти „Иван“) → бутони; натиснатият праща задачата за точно този */
@@ -1066,7 +1094,7 @@
           tick = setInterval(function () { ta.value = "● Записвам " + dur(); if (Date.now() - t0 > 120000) rec.stop(); }, 500);
         }).catch(function () { api.add("a", "Няма достъп до микрофона. Разрешете микрофона за този сайт в настройките на браузъра."); });
       };
-      ta.onkeydown = function (e) { if (e.key === "Enter" && !e.shiftKey && prefs.enterSend) { e.preventDefault(); go(); } };
+      ta.onkeydown = function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && prefs.enterSend) { e.preventDefault(); go(); } };
       ta.oninput = function () { ta.style.height = "auto"; ta.style.height = Math.min(120, ta.scrollHeight) + "px"; followChat(); };
       function pickChat(mode) {
         var n8 = isN8n(); /* агентът в n8n: до 6 файла, и Word/Excel/аудио */
@@ -1365,17 +1393,17 @@
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "Тед Асистент"); fab.title = "Тед Асистент";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
-    win = document.createElement("section"); win.className = "nda-win"; win.hidden = true; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Тед Асистент");
+    win = document.createElement("section"); win.className = "nda-win"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Тед Асистент");
     win.innerHTML = '<header class="nda-h"><span class="nda-av"><img src="' + BOT + '" alt=""></span><div class="nda-t"><b>Тед Асистент</b><button type="button" class="nda-skill" aria-haspopup="listbox" aria-expanded="false"><span></span>' + I.chev + "</button></div>" +
       '<button type="button" class="nda-gear" aria-label="Настройки на чата" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
       '<button type="button" class="nda-x" aria-label="Затвори">' + I.x + '</button><div class="nda-menu" role="listbox" hidden></div></header><div class="nda-list" aria-live="polite"></div><div class="nda-foot"></div><div class="nda-set" hidden></div>';
-    if(inCrmPath()) { win.classList.add('nd-lux');var lux=document.createElement('link');lux.rel='stylesheet';lux.href='/mobile/crm/ted-lux.css?v=3';lux.onload=fitChatViewport;document.head.appendChild(lux);var online=document.createElement('span');online.className='ted-online';online.innerHTML='<i></i>На линия';win.querySelector('.nda-t').insertBefore(online,win.querySelector('.nda-skill')); }
+    if(inCrmPath()) { win.classList.add('nd-lux');var lux=document.createElement('link');lux.rel='stylesheet';lux.href='/mobile/crm/ted-lux.css?v=4';lux.onload=fitChatViewport;document.head.appendChild(lux); }
     document.body.appendChild(fab); document.body.appendChild(win);
     list = win.querySelector(".nda-list"); menu = win.querySelector(".nda-menu"); foot = win.querySelector(".nda-foot"); if (inCrmPath()) setTimeout(function () { agentStats(); }, 1500);
     if (inCrmPath()) watchChat();
     list.addEventListener("click", fileClick);
     list.addEventListener('click',function(e){if(!e.target.matches('.ted-chat-img'))return;var view=document.createElement('div');view.className='ted-image-view';var img=document.createElement('img');img.src=e.target.src;img.alt=e.target.alt;var close=document.createElement('button');close.type='button';close.className='nda-x';close.setAttribute('aria-label','Затвори снимката');close.textContent='×';close.onclick=function(){view.remove();};view.appendChild(img);view.appendChild(close);win.appendChild(view);});
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && win && !win.hidden) { var vw = win.querySelector(".nda-view,.ted-panel,.ted-image-view"); if (vw) { vw.remove();e.stopImmediatePropagation(); } } });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && win && !win.hidden) { var vw = win.querySelector(".nda-view,.ted-panel,.ted-image-view"); if (vw) { if(vw.closePanel)vw.closePanel();else vw.remove();e.stopImmediatePropagation(); } } });
     var sk = win.querySelector(".nda-skill"), gear = win.querySelector(".nda-gear"), setBox = win.querySelector(".nda-set");
     sk.onclick = function (e) { e.stopPropagation(); menu._open = null; renderMenu(); menu.hidden = !menu.hidden; sk.setAttribute("aria-expanded", String(!menu.hidden));
       if (!menu.hidden && inCrmPath()) Promise.all([loadModels(), agentStats()]).then(function () { if (!menu.hidden) renderMenu(); }); };
@@ -1388,16 +1416,25 @@
       if (e.target.closest("[data-cs]")) { menu.hidden = true; prefs.crmEngine = "site"; savePrefs(); if (skill !== chatSkill) setSkill(chatSkill); return; } var nm = e.target.closest("[data-nm]"); if (nm) { menu.hidden = true; pickN8nModel(nm.getAttribute("data-nm")); return; } var b = e.target.closest("[data-i]"); if (!b) return; menu.hidden = true; setSkill(skills[+b.getAttribute("data-i")]); };
     /* менюто на агентите се прибира при клик извън него (и извън прозореца на Тед) и с Escape */
     document.addEventListener("click", function (e) { if (menu && !menu.hidden && !menu.contains(e.target) && !sk.contains(e.target)) { menu.hidden = true; sk.setAttribute("aria-expanded", "false"); } });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && menu && !menu.hidden) { menu.hidden = true; sk.setAttribute("aria-expanded", "false"); sk.focus(); } });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && menu && !menu.hidden && !win.hidden) { menu.hidden = true; sk.setAttribute("aria-expanded", "false"); sk.focus(); e.stopImmediatePropagation(); } });
     win.addEventListener("click", function (e) {
       if (!menu.hidden && !menu.contains(e.target) && !sk.contains(e.target)) menu.hidden = true;
       var pop = foot.querySelector(".nda-case-pop"); if (pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest(".nda-case-btn,.att")) pop.hidden = true;
     });
     gear.onclick = function (e) { e.stopPropagation(); if (!setBox.hidden) { setBox.hidden = true; gear.classList.remove("on"); return; } loadModels().then(function () { renderSettings(); setBox.hidden = false; gear.classList.add("on"); }); };
     applyPrefs();
-    fab.onclick = function () { win.hidden = false; fab.hidden = true; if (!skill) setSkill(homeSkill()); if (skill.open) skill.open(api); fitChatViewport(); followChat(true); inboxOpened(); };
-    win.querySelector(".nda-x").onclick = function () { win.hidden = true; fab.hidden = false; };
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !win.hidden) { win.hidden = true; fab.hidden = false; } });
+    var opener = null;
+    function closeChat() {
+      win.hidden = true; fab.hidden = false; menu.hidden = true; sk.setAttribute("aria-expanded", "false");
+      if (opener && opener.isConnected) opener.focus({preventScroll:true});
+    }
+    fab.onclick = function () { if(win.hidden)opener=document.activeElement;win.hidden = false; fab.hidden = true; if (!skill) setSkill(homeSkill()); if (skill.open) skill.open(api); fitChatViewport(); win.focus({preventScroll:true}); followChat(true); inboxOpened(); };
+    win.querySelector(".nda-x").onclick = closeChat;
+    document.addEventListener("keydown", function (e) {
+      if(e.key!=="Escape"||win.hidden)return;
+      if(!setBox.hidden){setBox.hidden=true;gear.classList.remove("on");gear.focus();return}
+      closeChat();
+    });
     if (/\/mobile\/crm\//.test(location.pathname)) { fab.style.bottom = "calc(96px + env(safe-area-inset-bottom,0px))"; fab.style.zIndex = "45";
       var sync = function () { fab.style.visibility = document.documentElement.classList.contains("locked") ? "hidden" : ""; };
       new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); sync();

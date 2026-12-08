@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { META_CSP } from "./electron/protocol.js";
@@ -39,17 +40,19 @@ function csp(mode) {
 }
 
 const PKG = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
+// Allow a web-only update without triggering a desktop installer release.
+const WEB_VERSION = [PKG.version, PKG.webPatch].filter(Boolean).join(".") + "-web";
 
 // 0.1.13: уеб версията пише version.json (версия + файловете ѝ с размерите) – по него „Обнови“ в Тед изтегля новата версия
 // с истински проценти (src/web/bridge.web.js).
 function webVersion() {
   return {
     name: "ted-web-version", enforce: "post", apply: "build",
-    generateBundle(_o, bundle) {
-      const files = Object.values(bundle).filter((f) => f.fileName !== "version.json")
-        .map((f) => ({ path: f.fileName, size: f.type === "chunk" ? Buffer.byteLength(f.code) : (typeof f.source === "string" ? Buffer.byteLength(f.source) : f.source.length) }))
+    writeBundle({ dir }, bundle) {
+      const files = Object.keys(bundle)
+        .map((path) => ({ path, size: statSync(join(dir, path)).size }))
         .sort((a, b) => (a.path === "index.html") - (b.path === "index.html") || a.path.localeCompare(b.path));
-      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: PKG.version + "-web", files }, null, 1) });
+      writeFileSync(join(dir, "version.json"), JSON.stringify({ version: WEB_VERSION, files }, null, 1));
     },
   };
 }
@@ -59,7 +62,7 @@ export default defineConfig(({ mode }) => mode === "web" ? {
   base: "./",
   plugins: [react(), csp(mode), webVersion()],
   publicDir: "web-public",
-  define: { __TED_VERSION__: JSON.stringify(PKG.version + "-web") },
+  define: { __TED_VERSION__: JSON.stringify(WEB_VERSION) },
   build: {
     outDir: "dist-web", emptyOutDir: true, sourcemap: false, assetsInlineLimit: 0, modulePreload: { polyfill: false },
     rollupOptions: { input: { index: fileURLToPath(new URL("./index.html", import.meta.url)) } },

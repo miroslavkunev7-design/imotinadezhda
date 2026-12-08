@@ -7,6 +7,7 @@ import "./styles/layout.css";
 import "./styles/agent.css";
 import "./styles/premium.css"; // 0.1.5: premium palette, menus, settings, typography and speed
 import "./styles/mac.css"; // 0.1.8: white with red elements, only under html.os-mac – after everything else
+import "./styles/web.css";
 import { initBridge } from "./bridge.js";
 import App from "./App.jsx";
 

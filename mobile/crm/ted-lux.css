@@ -52,3 +52,65 @@
 .nd-lux .ted-case-row~.nda-c{border-top:0;border-radius:0 0 28px 28px;box-shadow:none;padding-top:10px;background:linear-gradient(180deg,#f9efe3fa,#f4e0cbf7)}
 @media(max-width:380px){.nd-lux .ted-case-row{gap:7px;padding-left:10px;padding-right:10px}.nd-lux .ted-case-row .nda-case-btn{font-size:15px;padding:7px 11px}}
 @media(max-height:500px) and (max-width:899px){.nd-lux .ted-case-row{padding-top:22px}.nd-lux .ted-case-row .nda-case-btn{min-height:36px;padding-block:5px}}
+
+.nd-lux .nda-h { min-height: 96px; padding-block: 14px; }
+.nd-lux .nda-t b { font-size: clamp(22px,6.1vw,30px); }
+.nd-lux .nda-skill { min-height: 36px; font-size: 15px; }
+.nd-lux .nda-gear, .nd-lux .nda-h > .nda-x { width: 43px; height: 43px; }
+.nd-lux .nda-list { padding: 18px 15px 9px; }
+.nd-lux .nda-m { padding: 14px 15px; font-size: 17px; line-height: 1.48; }
+.nd-lux .nda-m.a {
+  color: #431223;
+  background: #fffaf3f2;
+  border-color: #e7c491;
+  box-shadow: 0 7px 20px #240a1738;
+}
+.nd-lux .nda-m.a b { color: #5b1128; }
+.nd-lux .nda-m.u {
+  background: linear-gradient(135deg,#203f77,#173263);
+  border-color: #96acdf;
+  box-shadow: 0 6px 16px #0e1c4d48;
+}
+.nd-lux .nda-case.ted-action-rail {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  padding: 8px 13px 10px;
+  overflow: visible;
+}
+.nd-lux .ted-action-rail > button:first-child, .nd-lux .ted-action-rail > button:last-child { margin: 0; }
+.nd-lux .ted-action-rail > button { padding: 8px 9px; font-weight: 700; }
+.nd-lux .ted-case-row { gap: 7px; padding: 17px 12px 0; }
+.nd-lux .ted-case-row .nda-case-btn { min-height: 44px; font-weight: 700; }
+.nd-lux .nda-c textarea { min-height: 45px; font-size: 17px; }
+.nd-lux .nda-c textarea::placeholder { color: #76525a; }
+.nd-lux .nda-set h4 { font-size: 16px; }
+.nd-lux .ted-panel { top: 96px; }
+.nd-lux .ted-panel header { padding: 12px 14px; border-bottom: 1px solid #dcb987; }
+.nd-lux .ted-panel header button { width: 44px; height: 44px; }
+.nd-lux .ted-panel-body { padding: 12px 14px; }
+.nd-lux .ted-panel :is(button,input,select) { min-height: 42px; }
+.nd-lux .ted-panel input[type=checkbox] { min-height: 0; }
+.nd-lux .ted-tabs { gap: 6px; }
+.nd-lux .ted-tabs button { font-weight: 700; white-space: normal; }
+.nd-lux .ted-methods { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.nd-lux .ted-methods button, .nd-lux .ted-act button, .nd-lux .ted-confirm { font-weight: 700; }
+.nd-lux .ted-includes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.nd-lux .ted-includes label { display: flex; align-items: center; gap: 7px; min-height: 42px; min-width: 0; padding: 6px 8px; text-align: left; }
+.nd-lux .ted-includes input { flex: 0 0 28px; margin: 0; }
+.nd-lux .ted-pick { min-height: 48px; }
+.nd-lux .ted-pick > span { font-weight: 700; }
+.nd-lux .ted-pick small { font-weight: 400; color: #72505b; }
+.nd-lux .ted-property-list { max-height: 188px; }
+.nd-lux .ted-doc { width: 100%; text-align: left; }
+.nd-lux .ted-panel :focus-visible, .nd-lux .nda-c :focus-visible { outline-color: #822144; }
+@media (max-width:380px) {
+  .nd-lux .nda-h { gap: 6px; }
+  .nd-lux .nda-t { border: 0; padding-right: 0; }
+  .nd-lux .nda-t b { font-size: 20px; }
+  .nd-lux .nda-h > .nda-x, .nd-lux .nda-gear { width: 40px; height: 40px; }
+}
+@media (max-height:500px) and (max-width:899px) {
+  .nd-lux .nda-h { min-height: 82px; padding: 7px 10px; }
+  .nd-lux .ted-panel { top: 82px; }
+}
