@@ -50,6 +50,85 @@ function runTool(ctx, name, input) {
   return tool.run(ctx, parsed.data);
 }
 
+function inquiryDb(tables, calls) {
+  return {
+    from(table) {
+      const request = { table, filters: {}, order: [] };
+      const query = {
+        select(columns, options) { Object.assign(request, { columns, options }); return query; },
+        in(field, values) { request.filters[field] = values; return query; },
+        eq(field, value) { request.filters[field] = [value]; return query; },
+        order(field, options) { request.order.push({ field, ...options }); return query; },
+        limit(limit) { request.limit = limit; return query; },
+        then(resolve) {
+          calls.push(request);
+          const records = tables[table];
+          if (!Array.isArray(records)) return Promise.resolve(resolve({ error: records || { code: "PGRST205" } }));
+          const rows = records.filter((row) => Object.entries(request.filters)
+            .every(([field, values]) => values.includes(row.data[field.split("->>")[1]])));
+          rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)));
+          return Promise.resolve(resolve({ count: rows.length, data: request.options.head ? null : rows.slice(0, request.limit) }));
+        },
+      };
+      return query;
+    },
+  };
+}
+
+function inquiry(id, kind, day, status = "Ново") {
+  return { id, created_at: new Date(Date.UTC(2026, 11, 1, 0, day)).toISOString(), data: { kind, status } };
+}
+
+test("inquiries merge newest mortgage and site records with exact counts and a single result limit", async () => {
+  const calls = [];
+  const site = Array.from({ length: 42 }, (_, day) => inquiry("site-" + day, day % 2 ? "viewing" : "inquiry", day));
+  const mortgage = inquiry("mortgage", "mortgage", 39, "Записан");
+  mortgage.data.at = "2025-01-01";
+  const ctx = { sb: inquiryDb({
+    nd_site_inquiries: [...site, inquiry("wrong-store-mortgage", "mortgage", 44)],
+    nd_inquiries: [mortgage, inquiry("wrong-store-inquiry", "inquiry", 43)],
+  }, calls) };
+  const result = await runTool(ctx, "inquiries.list", {});
+  assert.equal(result.count, 43);
+  assert.equal(result.new, 42);
+  assert.equal(result.inquiries.length, 40);
+  assert.deepEqual(result.inquiries.slice(0, 3).map((item) => item.id), ["site-41", "site-40", "site-39"]);
+  assert.equal(result.inquiries.find((item) => item.id === "mortgage").at, mortgage.created_at);
+  assert.ok(calls.filter((call) => call.options.head !== true).every((call) => call.limit === 40 && call.options.count === "exact"));
+});
+
+test("kind and status are filtered on the relevant inquiry table before limiting", async () => {
+  const calls = [];
+  const ctx = { sb: inquiryDb({
+    nd_site_inquiries: [inquiry("new-viewing", "viewing", 5), inquiry("reviewed-viewing", "viewing", 6, "Разгледано"), inquiry("inquiry", "inquiry", 7)],
+    nd_inquiries: [inquiry("mortgage", "mortgage", 4)],
+  }, calls) };
+  const viewing = await runTool(ctx, "inquiries.list", { kind: "viewing", status: "Ново" });
+  assert.equal(viewing.count, 1);
+  assert.equal(viewing.new, 1);
+  assert.equal(viewing.inquiries[0].id, "new-viewing");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].table, "nd_site_inquiries");
+  assert.deepEqual(calls[0].filters, { "data->>kind": ["viewing"], "data->>status": ["Ново"] });
+  const mortgage = await runTool(ctx, "inquiries.list", { kind: "mortgage" });
+  assert.equal(mortgage.inquiries[0].id, "mortgage");
+  assert.ok(calls.slice(1).every((call) => call.table === "nd_inquiries"));
+  const queried = calls.length;
+  assert.deepEqual(await runTool(ctx, "inquiries.list", { kind: "other" }), { count: 0, new: 0, inquiries: [] });
+  assert.equal(calls.length, queried);
+});
+
+test("inquiries report a missing site migration without confusing it with access errors", async () => {
+  const mortgage = inquiry("mortgage", "mortgage", 4);
+  const ctx = { sb: inquiryDb({ nd_inquiries: [mortgage] }, []) };
+  await assert.rejects(runTool(ctx, "inquiries.list", { kind: "inquiry" }), { status: 503 });
+  const partial = await runTool(ctx, "inquiries.list", {});
+  assert.equal(partial.count, 1);
+  assert.match(partial.note, /само ипотечните/);
+  const denied = { sb: inquiryDb({ nd_inquiries: [mortgage], nd_site_inquiries: { code: "42501", message: "Denied" } }, []) };
+  await assert.rejects(runTool(denied, "inquiries.list", {}), { message: "Denied" });
+});
+
 test("email confirmation selects the shown draft and delivers once after repeat or concurrency", async (t) => {
   const ctx = { userId: "broker-a" };
   const drafts = draftStore(t);
@@ -95,6 +174,25 @@ test("an ambiguous SMTP attempt cannot resend the same draft", async (t) => {
   const confirmation = { draft_id: draft.draft_id, confirm: true };
   await assert.rejects(runTool(ctx, "email.send", confirmation), { status: 409 });
   await assert.rejects(runTool(ctx, "email.send", confirmation), { status: 409 });
+  assert.equal(smtp.mock.callCount(), 1);
+});
+
+test("a server that accepts only the broker copy does not mark the draft as sent to the recipient", async (t) => {
+  const ctx = { userId: "broker-a", user: { email: "broker@example.test", user_metadata: { name: "Broker" } } };
+  const drafts = draftStore(t);
+  t.mock.method(mail, "configFor", async (account) => account === "agency" ? { email: "office@example.test" } : null);
+  const smtp = t.mock.method(mail, "sendAs", async (_, message) => {
+    assert.equal(message.cc, "broker@example.test");
+    return { message_id: "copy-only", accepted: [message.cc], rejected: ["ORIGINAL@example.test"] };
+  });
+  const draft = await runTool(ctx, "email.preview", { to_email: "original@example.test", subject: "Preview", body: "Original" });
+  const confirmation = { draft_id: draft.draft_id, confirm: true };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await assert.rejects(runTool(ctx, "email.send", confirmation), { status: 422, message: /получателя отказа/ });
+  }
+  const outcome = drafts.get("maildraft:broker-a:" + draft.draft_id);
+  assert.equal(outcome.status, "rejected");
+  assert.equal(outcome.body, undefined);
   assert.equal(smtp.mock.callCount(), 1);
 });
 

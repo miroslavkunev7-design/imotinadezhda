@@ -1465,7 +1465,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     if(!calendarReady||!match||savingViewing||activeViewingHash===match[0])return;
     var hash=match[0],id=match[1];
     activeViewingHash=hash;
-    ND.sb().from('nd_inquiries').select('data').eq('id',id).maybeSingle().then(function(r){
+    ND.sb().from('nd_site_inquiries').select('data').eq('id',id).maybeSingle().then(function(r){
       if(r.error)throw r.error;
       var row=r.data&&r.data.data;
       if(!row||row.kind!=='viewing'||row.source!=='site')throw new Error('Заявката за оглед не е налична.');

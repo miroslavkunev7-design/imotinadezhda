@@ -38,10 +38,12 @@ begin
   -- Serialize retries for the same submission. Existing clients can omit the ID.
   if req ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then
     perform pg_advisory_xact_lock(hashtextextended('nd-public-inquiry:' || req, 0));
-    select data->>'client_id' into cid from public.nd_inquiries
-    where data->>'request_id' = req and data->>'source' = 'site'
-      and data->>'phone' = ph and data->>'email' = em;
-    if cid is not null then return cid; end if;
+    select case when data->>'source' = 'site' and data->>'phone' = ph and data->>'email' = em then data->>'client_id' end
+    into cid from public.nd_site_inquiries where data->>'request_id' = req;
+    if found then
+      if cid is not null then return cid; end if;
+      raise exception 'Заявката вече е обработена. Обновете страницата.';
+    end if;
   else
     req := null;
   end if;
@@ -105,7 +107,7 @@ begin
   links := jsonb_strip_nulls(jsonb_build_object(
     'property_id', pid, 'project_id', project, 'project_slug', project_slug,
     'unit_id', unit, 'unit_number', unit_no, 'viewing_date', date_pref, 'viewing_time', time_pref));
-  insert into public.nd_inquiries(data)
+  insert into public.nd_site_inquiries(data)
   values (jsonb_strip_nulls(jsonb_build_object('kind', kind, 'status', 'Ново', 'source', 'site',
     'client_id', cid, 'name', nm, 'phone', ph, 'email', em, 'property', prop, 'message', msg,
     'city', left(coalesce(listing->>'city', p->>'city', ''), 100),
@@ -118,7 +120,7 @@ begin
   returning id into iid;
 
   insert into public.nd_activities(data)
-  values (jsonb_build_object('client_id', cid, 'client', nm, 'source', 'site', 'kind', kind, 'inquiry_id', iid,
+  values (jsonb_build_object('client_id', cid, 'client', nm, 'source', 'site', 'kind', kind, 'site_inquiry_id', iid,
     'icon', case when kind = 'viewing' then 'calendar-check' else 'mail' end,
     'text', (case when kind = 'viewing' then 'Заявка за оглед от сайта' else 'Запитване от сайта' end)
       || case when prop <> '' then ': ' || prop else '' end

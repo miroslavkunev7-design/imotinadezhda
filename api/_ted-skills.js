@@ -42,7 +42,7 @@ function schema(spec) {
 const S = (type, o) => Object.assign({ type }, o || {});
 
 /* ---------- storage / db helpers (user token, RLS) ---------- */
-const T = { contracts: "nd_contracts", clients: "nd_clients", properties: "nd_properties", documents: "nd_documents", companies: "nd_companies", activities: "nd_activities", audit: "nd_audit", rentals: "nd_rentals", inquiries: "nd_inquiries", collected: "nd_collected", brokers: "nd_brokers", deals: "nd_deals" };
+const T = { contracts: "nd_contracts", clients: "nd_clients", properties: "nd_properties", documents: "nd_documents", companies: "nd_companies", activities: "nd_activities", audit: "nd_audit", rentals: "nd_rentals", collected: "nd_collected", brokers: "nd_brokers", deals: "nd_deals" };
 async function rows(ctx, kind, filter) {
   let q = ctx.sb.from(T[kind]).select("id,data,created_at,updated_at").order("updated_at", { ascending: false }).limit(2000);
   if (filter) q = filter(q);
@@ -59,6 +59,32 @@ async function put(ctx, kind, data, id) {
   const { data: d, error } = await ctx.sb.from(T[kind]).upsert(r).select("id,data").single();
   if (error) throw new ToolError(error.message); return { id: d.id, ...d.data };
 }
+
+const INQUIRY_LIMIT = 40;
+const SITE_INQUIRY_KINDS = ["inquiry", "viewing"];
+const SITE_INQUIRIES_UNAVAILABLE = "Регистърът за запитвания и огледи още не е достъпен.";
+
+async function inquiryQueue(ctx, table, kinds, status) {
+  const query = (select, options) => ctx.sb.from(table).select(select, options).in("data->>kind", kinds);
+  let latest = query("id,data,created_at", { count: "exact" })
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(INQUIRY_LIMIT);
+  if (status) latest = latest.eq("data->>status", status);
+  const [results, pending] = await Promise.all([
+    latest,
+    status ? null : query("id", { count: "exact", head: true }).eq("data->>status", "Ново"),
+  ]);
+  const error = results.error || (pending && pending.error);
+  if (error) {
+    if (table === "nd_site_inquiries" && ["42P01", "PGRST205"].includes(error.code)) return null;
+    throw new ToolError(error.message);
+  }
+  return {
+    count: results.count,
+    newCount: pending ? pending.count : status === "Ново" ? results.count : 0,
+    items: results.data.map((record) => ({ ...record.data, id: record.id, at: record.created_at })),
+  };
+}
+
 async function download(ctx, p) {
   const { data, error } = await ctx.sb.storage.from(BUCKET).download(p);
   if (error) throw new ToolError("Файлът не е достъпен: " + p + " (" + error.message + ")", 404);
@@ -205,8 +231,6 @@ function htmlToBlocks(html) {
   return blocks;
 }
 
-
-
 /* ---------- имейл: получател, документи по групи, чернова, подател ---------- */
 async function resolveContacts(ctx, query) {
   const q = String(query || "").toLocaleLowerCase("bg"), words = q.split(/[\s,]+/).filter((w) => w.length > 2 && !/^(от|на|в|и|при|към|за|the|at|компания|фирма|служител|служителя|служителката|банка)$/.test(w));
@@ -243,6 +267,7 @@ async function groupToFiles(ctx, client, title, docs) {
 const mailDraftKey = (ctx, id) => "maildraft:" + (ctx.userId || (ctx.user && ctx.user.id)) + ":" + id;
 const mailDraftId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const checkSent = "Няма потвърден резултат за изпращането. Проверете папка „Изпратени“, преди да подготвите нов имейл.";
+const recipientRejected = "Пощата на получателя отказа писмото. Проверете адреса, преди да подготвите нов имейл.";
 
 async function loadMailDraft(key) {
   const draft = await MAIL.drafts.get(key).catch(() => {
@@ -260,6 +285,7 @@ async function updateMailDraft(key, expected, draft) {
 function existingMailResult(draft) {
   if (!draft) throw new ToolError("Картата не е активна. Подгответе нов преглед на имейла.", 404);
   if (draft.status === "sent" && draft.result) return draft.result;
+  if (draft.status === "rejected") throw new ToolError(recipientRejected, 422);
   if (draft.status !== "pending") throw new ToolError(checkSent, 409);
   if (!Number.isFinite(Date.parse(draft.at)) || Date.now() - Date.parse(draft.at) > 6 * 3600000) {
     throw new ToolError("Черновата е по-стара от 6 часа. Подгответе нов преглед.", 409);
@@ -767,13 +793,32 @@ const tools = {
       return { id: i.id, title: cur.title, month, paid: true };
     }
   },
-  /* ---------- Запитвания (nd_inquiries): ипотечни кандидатури, запитвания и огледи от сайта ---------- */
+  /* ---------- Ипотечни кандидатури, запитвания и огледи от сайта ---------- */
   "inquiries.list": {
     description: "Запитвания от сайта: кандидатури за ипотечен кредит, запитвания и огледи – име, телефон, имейл, обява, статус (Ново/Записан…), дата, приети/общо документи. Филтри: kind (mortgage|inquiry|viewing), status.",
     input: schema({ kind: S("string", { max: 20 }), status: S("string", { max: 30 }) }),
     run: async (ctx, i) => {
-      const all = (await rows(ctx, "inquiries")).filter((x) => (!i.kind || x.kind === i.kind) && (!i.status || x.status === i.status));
-      return { count: all.length, new: all.filter((x) => x.status === "Ново").length, inquiries: all.slice(0, 40).map((x) => ({ id: x.id, kind: x.kind, status: x.status, name: x.name, phone: x.phone, email: x.email, property: x.property && (x.property.code || x.property.title) || x.property || null, type: x.typeLabel || x.type || null, docs: x.docs ? (x.ok_docs || 0) + "/" + x.docs.length : null, message: x.message ? String(x.message).slice(0, 300) : undefined, at: x.at || x.updated_at })) };
+      if (i.kind && i.kind !== "mortgage" && !SITE_INQUIRY_KINDS.includes(i.kind)) return { count: 0, new: 0, inquiries: [] };
+      const queries = [];
+      if (!i.kind || i.kind === "mortgage") queries.push(inquiryQueue(ctx, "nd_inquiries", ["mortgage"], i.status));
+      if (i.kind !== "mortgage") queries.push(inquiryQueue(ctx, "nd_site_inquiries", i.kind ? [i.kind] : SITE_INQUIRY_KINDS, i.status));
+      const queues = await Promise.all(queries);
+      if (i.kind && queues.includes(null)) throw new ToolError(SITE_INQUIRIES_UNAVAILABLE, 503);
+      const available = queues.filter(Boolean);
+      const inquiries = available.flatMap((queue) => queue.items);
+      inquiries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || String(b.id).localeCompare(String(a.id)));
+      const result = {
+        count: available.reduce((total, queue) => total + queue.count, 0),
+        new: available.reduce((total, queue) => total + queue.newCount, 0),
+        inquiries: inquiries.slice(0, INQUIRY_LIMIT).map((x) => ({
+          id: x.id, kind: x.kind, status: x.status, name: x.name, phone: x.phone, email: x.email,
+          property: x.property && (x.property.code || x.property.title) || x.property || null,
+          type: x.typeLabel || x.type || null, docs: Array.isArray(x.docs) ? (x.ok_docs || 0) + "/" + x.docs.length : null,
+          message: x.message ? String(x.message).slice(0, 300) : undefined, at: x.at,
+        })),
+      };
+      if (queues.includes(null)) result.note = SITE_INQUIRIES_UNAVAILABLE + " Показани са само ипотечните кандидатури.";
+      return result;
     }
   },
   /* ---------- Събрани обяви (nd_collected) ---------- */
@@ -1065,6 +1110,11 @@ const tools = {
       catch (e) {
         await updateMailDraft(key, "sending", { kind: "maildraft", status: "unknown", at: d.at }).catch(() => null);
         throw new ToolError(checkSent, 409);
+      }
+      const isRecipient = (address) => String(address).toLowerCase() === d.to.email.toLowerCase();
+      if (j.rejected?.some(isRecipient) && !j.accepted?.some(isRecipient)) {
+        await updateMailDraft(key, "sending", { kind: "maildraft", status: "rejected", at: d.at }).catch(() => null);
+        throw new ToolError(recipientRejected, 422);
       }
       const result = { sent: true, from: snd.from, via: snd.kind === "agency" ? "общата поща на агенцията (отговорите идват при вас, копие до " + snd.reply_to + ")" : "вашата поща", to: d.to.email, to_name: d.to.name, subject: d.subject, attachments: atts.map((a) => a.filename), message_id: j.message_id };
       await updateMailDraft(key, "sending", { kind: "maildraft", status: "sent", at: d.at, result }).catch(() => null);

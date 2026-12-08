@@ -37,8 +37,9 @@
   var box = null, active = "site", opener = null, mailN = null, chatN = null;
 
   function inquiryQuery(view, columns, options) {
-    var q = D.sb().from(view === "history" ? "nd_activities" : "nd_inquiries").select(columns, options);
-    if (view === "history") return q.eq("data->>source", "site").is("data->>inquiry_id", null);
+    var table = view === "history" ? "nd_activities" : view === "mortgage" ? "nd_inquiries" : "nd_site_inquiries";
+    var q = D.sb().from(table).select(columns, options);
+    if (view === "history") return q.eq("data->>source", "site").is("data->>inquiry_id", null).is("data->>site_inquiry_id", null);
     if (view === "mortgage") return q.eq("data->>kind", "mortgage");
     return q.in("data->>kind", ["inquiry", "viewing"]);
   }

@@ -1,5 +1,29 @@
 -- Run intake changes with the caller's existing CRM policies. The row lock makes
 -- mortgage conversion safe to retry after an interrupted request.
+-- Ordinary site requests stay separate from mortgage applications so older CRM
+-- clients can still show them through the activity they already understand.
+create table if not exists public.nd_site_inquiries (
+  id text primary key default replace(gen_random_uuid()::text, '-', ''),
+  data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create unique index if not exists nd_site_inquiries_request_id_uq
+  on public.nd_site_inquiries ((data->>'request_id'))
+  where data->>'request_id' is not null;
+
+alter table public.nd_site_inquiries enable row level security;
+revoke all on table public.nd_site_inquiries from public, anon, authenticated;
+grant select, update on table public.nd_site_inquiries to authenticated;
+grant all on table public.nd_site_inquiries to service_role;
+
+drop policy if exists "nd site inquiries staff read" on public.nd_site_inquiries;
+create policy "nd site inquiries staff read" on public.nd_site_inquiries for select to authenticated
+  using ((select public.nd_is_staff()));
+drop policy if exists "nd site inquiries staff update" on public.nd_site_inquiries;
+create policy "nd site inquiries staff update" on public.nd_site_inquiries for update to authenticated
+  using ((select public.nd_is_staff())) with check ((select public.nd_is_staff()));
+
 create or replace function public.nd_convert_mortgage_inquiry(p_inquiry_id text)
 returns jsonb
 language plpgsql
@@ -118,13 +142,13 @@ begin
     raise exception 'Нямате достъп до CRM.' using errcode = '42501';
   end if;
 
-  update public.nd_inquiries
+  update public.nd_site_inquiries
   set data = data || jsonb_build_object('status', 'Разгледано', 'reviewed_at', statement_timestamp())
   where id::text = p_inquiry_id and data ->> 'kind' in ('inquiry', 'viewing') and data ->> 'status' = 'Ново'
   returning data ->> 'status' into reviewed_status;
 
   if reviewed_status is null then
-    select data ->> 'status' into reviewed_status from public.nd_inquiries
+    select data ->> 'status' into reviewed_status from public.nd_site_inquiries
     where id::text = p_inquiry_id and data ->> 'kind' in ('inquiry', 'viewing');
     if not found then
       raise exception 'Запитването не е намерено.' using errcode = 'P0002';
