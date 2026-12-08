@@ -87,7 +87,7 @@ export function EmailCard({ m, block, busy, onSend, onEdit }) {
           </div>
           {busy ? <div className="note">Потвърдете изпращането в прозореца на програмата…</div>
             : block ? <div className="note" data-testid="email-block">{block}</div>
-              : <div className="note">Преди изпращане програмата ще поиска потвърждение. Изпраща се последната чернова, запазена на сървъра.</div>}
+              : <div className="note">Програмата ще поиска потвърждение за тази чернова.</div>}
         </>
       )}
     </div>

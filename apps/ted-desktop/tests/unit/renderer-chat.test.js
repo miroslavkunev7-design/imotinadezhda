@@ -1,9 +1,9 @@
 // Pure conversation logic of the renderer (src/lib/chat.js): the typed-confirmation guard, the e-mail
-// watermark and the "interrupted" answers. No DOM, no network.
+// draft lifecycle and the "interrupted" answers. No DOM, no network.
 import { describe, it, expect } from "vitest";
 import {
-  AFFIRM_BLOCK_TEXT, AFFIRM_CASE_TEXT, affirmGuard, answerChanged, cleanChats, unfinished, emailBlock, lastAssistant, markFromReply, newestEmailId,
-  newestInterrupted, raiseMark, readMark, rgHistory, safeFileName, serverHistory, UNANSWERED_NOTE,
+  AFFIRM_BLOCK_TEXT, affirmGuard, answerChanged, cleanChats, unfinished, emailBlock, lastAssistant,
+  rgHistory, safeFileName, serverHistory, UNANSWERED_NOTE,
 } from "../../src/lib/chat.js";
 import { AFFIRM, AFFIRM_START, DEF_SETTINGS, EFFORTS, HINTS, INTERRUPTED_TEXT, MODES, RG_NEW_ACCOUNT_CODES, effortName, modeOf } from "../../src/lib/consts.js";
 import { LIMITS, chipOf, composeText, engineProblem, libItem } from "../../src/lib/files.js";
@@ -28,7 +28,7 @@ describe("Real GPT sign-in codes", () => {
 const T = 1_800_000_000_000;
 const user = (id, text, extra = {}) => ({ id, role: "user", text, time: T, ...extra });
 const ted = (id, text, extra = {}) => ({ id, role: "assistant", engine: "server", text, time: T, ...extra });
-const card = (id, time = T, extra = {}) => ted(id, "Подготвих имейл. Да го изпратя ли?", { time, email: { to: "a@example.test", subject: "x", can_send: true }, ...extra });
+const card = (id, time = T, extra = {}) => ted(id, "Подготвих имейл. Да го изпратя ли?", { time, email: { draft_id: "2ddbabe3-6690-4901-883b-bc05b56c0a1a", to: "a@example.test", subject: "x", can_send: true }, ...extra });
 
 describe("AFFIRM_START catches every reply that begins with a confirmation", () => {
   it("matches the strict server pattern and longer confirmations", () => {
@@ -48,49 +48,38 @@ describe("AFFIRM_START catches every reply that begins with a confirmation", () 
 });
 
 describe("affirmGuard", () => {
-  const newestId = "a1";
-
   it("a bare yes under a sendable card goes to the native confirmation of that card", () => {
     const prior = [user("u1", "прати имейл"), card("a1")];
-    expect(affirmGuard({ text: "да", prior, newestId, at: T + 1000 })).toEqual({ kind: "confirm", id: "a1" });
+    expect(affirmGuard({ text: "да", prior, at: T + 1000 })).toEqual({ kind: "confirm", id: "a1" });
   });
 
   it("a longer confirmation or one with attachments is answered locally, never sent", () => {
     const prior = [user("u1", "прати имейл"), card("a1")];
     for (const text of ["Да, моля", "да, изпрати го веднага", "Да, прати го на Иван", "ок, благодаря"]) {
-      expect(affirmGuard({ text, prior, newestId, at: T + 1000 })).toEqual({ kind: "block", text: AFFIRM_BLOCK_TEXT });
+      expect(affirmGuard({ text, prior, at: T + 1000 })).toEqual({ kind: "block", text: AFFIRM_BLOCK_TEXT });
     }
-    expect(affirmGuard({ text: "да", hasFiles: true, prior, newestId, at: T + 1000 })).toEqual({ kind: "block", text: AFFIRM_BLOCK_TEXT });
+    expect(affirmGuard({ text: "да", hasFiles: true, prior, at: T + 1000 })).toEqual({ kind: "block", text: AFFIRM_BLOCK_TEXT });
   });
 
   it("blocks after a send question without a card", () => {
     const prior = [user("u1", "x"), ted("a1", "Да го изпратя ли?")];
-    expect(affirmGuard({ text: "да", prior, newestId: null })).toEqual({ kind: "block", text: AFFIRM_BLOCK_TEXT });
-    expect(affirmGuard({ text: "Да, моля", prior, newestId: null })).toEqual({ kind: "block", text: AFFIRM_BLOCK_TEXT });
+    expect(affirmGuard({ text: "да", prior })).toEqual({ kind: "block", text: AFFIRM_BLOCK_TEXT });
+    expect(affirmGuard({ text: "Да, моля", prior })).toEqual({ kind: "block", text: AFFIRM_BLOCK_TEXT });
   });
 
-  it("a blocked card is reported, not confirmed", () => {
-    const prior = [user("u1", "x"), card("a1")];
-    const g = affirmGuard({ text: "да", prior, newestId: "other" });
+  it("a legacy card without a draft ID is reported, not confirmed", () => {
+    const preview = card("a1");
+    delete preview.email.draft_id;
+    const g = affirmGuard({ text: "да", prior: [user("u1", "x"), preview], at: T + 1 });
     expect(g.kind).toBe("block");
-    expect(g.text).toMatch(/^Нищо не е изпратено\. Има по-нова чернова/);
+    expect(g.text).toMatch(/Черновата няма валиден номер/);
   });
 
   it("outside a case and outside an e-mail context the reply goes to the server", () => {
     const prior = [user("u1", "x"), ted("a1", "Да добавя ли бележка към клиента?")];
     expect(affirmGuard({ text: "да", prior })).toBeNull();
     expect(affirmGuard({ text: "Да, моля", prior })).toBeNull();
-    expect(affirmGuard({ text: "Намери имоти", prior: [user("u1", "x"), card("a1")], newestId })).toBeNull();
-  });
-
-  it("in a case chat any confirmation is stopped, whatever the local last message (server history is case memory)", () => {
-    const prior = [user("u1", "x"), ted("a1", "Да добавя ли бележка към клиента?")];
-    expect(affirmGuard({ text: "да", prior, inCase: true })).toEqual({ kind: "block", text: AFFIRM_CASE_TEXT });
-    expect(affirmGuard({ text: "Да, добави я", prior, inCase: true })).toEqual({ kind: "block", text: AFFIRM_CASE_TEXT });
-    expect(affirmGuard({ text: "ок", prior: [], inCase: true })).toEqual({ kind: "block", text: AFFIRM_CASE_TEXT });
-    expect(affirmGuard({ text: "Добави бележката към клиента", prior, inCase: true })).toBeNull();
-    // A sendable card in this case chat is still confirmed natively.
-    expect(affirmGuard({ text: "да", prior: [user("u1", "x"), card("a1")], inCase: true, newestId, at: T + 1 })).toEqual({ kind: "confirm", id: "a1" });
+    expect(affirmGuard({ text: "Намери имоти", prior: [user("u1", "x"), card("a1")] })).toBeNull();
   });
 
   it("checks the same last assistant message the server will see (errors and streaming skipped)", () => {
@@ -104,38 +93,18 @@ describe("affirmGuard", () => {
 
   it("Real GPT: only a bare yes under a card is intercepted", () => {
     const prior = [user("u1", "x"), card("a1")];
-    expect(affirmGuard({ text: "да", prior, newestId, at: T + 1, realgpt: true })).toEqual({ kind: "confirm", id: "a1" });
-    expect(affirmGuard({ text: "Да, обясни", prior, newestId, realgpt: true })).toBeNull();
-    expect(affirmGuard({ text: "да", prior: [user("u1", "x"), ted("a1", "Въпрос?")], inCase: true, realgpt: true })).toBeNull();
+    expect(affirmGuard({ text: "да", prior, at: T + 1, realgpt: true })).toEqual({ kind: "confirm", id: "a1" });
+    expect(affirmGuard({ text: "Да, обясни", prior, realgpt: true })).toBeNull();
+    expect(affirmGuard({ text: "да", prior: [user("u1", "x"), ted("a1", "Въпрос?")], realgpt: true })).toBeNull();
   });
 });
 
-describe("e-mail watermark", () => {
-  it("an older card stays blocked after the newer card's chat is deleted", () => {
-    const old = card("a1", T);
-    const newer = card("a2", T + 5000);
-    let mark = raiseMark(readMark(null), markFromReply({ ok: true, email: newer.email, actions: [] }, newer.time));
-    // Chat with the newer card deleted: only the old card is left locally.
-    const id = newestEmailId([{ messages: [old] }]);
-    expect(id).toBe("a1");
-    expect(emailBlock(old, id, T + 6000, mark)).toMatch(/Има по-нова чернова/);
-    expect(emailBlock(newer, "a2", T + 6000, mark)).toBeNull();
-    // A card-less reply that ran email.preview raises it too.
-    mark = raiseMark(mark, markFromReply({ ok: true, email: null, actions: [{ tool: "email.preview", ok: true }] }, T + 9000));
-    expect(emailBlock(newer, "a2", T + 9500, mark)).toMatch(/Има по-нова чернова/);
-  });
-
-  it("a failed reply with an unknown outcome and a server-side send block older cards", () => {
-    const c = card("a1", T);
-    expect(emailBlock(c, "a1", T + 1, raiseMark(null, markFromReply({ ok: false, code: "quota", maybeExecuted: true }, T + 10)))).toMatch(/без ясен резултат/);
-    expect(markFromReply({ ok: false, code: "invalid", maybeExecuted: false }, T)).toEqual({});
-    expect(emailBlock(c, "a1", T + 1, raiseMark(null, markFromReply({ ok: true, actions: [{ tool: "email.send", ok: true }] }, T + 10)))).toMatch(/вече изпрати/);
-    expect(markFromReply({ ok: true, actions: [{ tool: "email.send", ok: false }] }, T)).toEqual({});
-  });
-
-  it("raiseMark only moves forward and readMark sanitises", () => {
-    expect(raiseMark({ previewAt: 50 }, { previewAt: 10, sentAt: 7 })).toEqual({ previewAt: 50, sentAt: 7, unsureAt: 0 });
-    expect(readMark({ previewAt: "x", sentAt: -1, unsureAt: 3 })).toEqual({ previewAt: 0, sentAt: 0, unsureAt: 3 });
+describe("e-mail draft lifecycle", () => {
+  it("blocks sent, uncertain and expired drafts", () => {
+    expect(emailBlock(card("a1"), T + 1)).toBeNull();
+    expect(emailBlock(card("a1", T, { emailState: "sent" }), T + 1)).toMatch(/вече е изпратен/);
+    expect(emailBlock(card("a1", T, { emailState: "unknown" }), T + 1)).toMatch(/Не е ясно/);
+    expect(emailBlock(card("a1"), T + 6 * 3600000 + 1)).toMatch(/по-стара от 6 часа/);
   });
 });
 
@@ -149,7 +118,6 @@ describe("interrupted requests", () => {
       error: { text: INTERRUPTED_TEXT, code: "interrupted", maybeExecuted: true },
     });
     expect(INTERRUPTED_TEXT).toBe("Прекъснато при затваряне – възможно е действия да са изпълнени.");
-    expect(newestInterrupted([c])).toBe(T);
     // The interrupted answer is not part of the history sent to the server, and its question goes MARKED (never again
     // as a fresh instruction that the model could run a second time – 0.1.11 finding).
     expect(serverHistory(c.messages)).toEqual([{ role: "user", text: UNANSWERED_NOTE + "запиши оглед" }]);
@@ -159,7 +127,6 @@ describe("interrupted requests", () => {
     const [c] = cleanChats([{ id: "c1", messages: [user("u1", "x"), ted("a1", "ok"), ted("a2", "ча", { streaming: true })] }]);
     expect(c.messages.map((m) => m.id)).toEqual(["u1", "a1", "a2"]);
     expect(c.messages[2]).toMatchObject({ streaming: false, stopped: true });
-    expect(newestInterrupted([c])).toBe(0);
   });
 });
 
@@ -247,6 +214,5 @@ describe("an agent answer cut by a restart", () => {
     expect(c.messages[1]).toMatchObject({ streaming: false, interrupted: true, retry: "u1", error: { text: INTERRUPTED_TEXT, code: "interrupted", maybeExecuted: true } });
     expect(answerChanged(c.messages[1])).toBe(false);
     expect(unfinished({ ...run, agentOn: undefined })).toMatchObject({ streaming: false, stopped: true });
-    expect(newestInterrupted([c])).toBe(T);
   });
 });

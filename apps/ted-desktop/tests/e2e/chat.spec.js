@@ -150,7 +150,7 @@ test("a longer confirmation („Да, моля“) under a card is never sent to
   await g.check();
 });
 
-test("an older card stays off after the chat with the newer card is deleted", async ({ page }) => {
+test("an older card confirms its own immutable ID after a different draft is prepared", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=200");
   await send(page, "Подготви имейл до клиента");
@@ -165,11 +165,12 @@ test("an older card stays off after the chat with the newer card is deleted", as
   await page.locator(".modal .mf").getByRole("button", { name: "Потвърди" }).click();
   await page.locator(".side .row", { hasText: "Подготви имейл до клиента" }).getByRole("button").first().click();
   const card = page.getByTestId("email-card");
-  await expect(card.getByRole("button", { name: /Да, изпрати/ })).toBeDisabled();
-  await expect(card.getByTestId("email-block")).toContainText("Има по-нова чернова");
-  await send(page, "да");
-  await expect(page.locator('.msg.a[data-engine="local"]').last()).toContainText("Нищо не е изпратено. Има по-нова чернова");
-  expect((await mockCalls(page)).confirmSend).toBe(0);
+  await card.getByRole("button", { name: /Да, изпрати/ }).click();
+  await expect(card).toContainText("Изпратено.");
+  const calls = await mockCalls(page);
+  expect(calls.emailPreviews).toHaveLength(2);
+  expect(calls.emailPreviews[0]).not.toBe(calls.emailPreviews[1]);
+  expect(calls.emailSends).toEqual([calls.emailPreviews[0]]);
   await g.check();
 });
 

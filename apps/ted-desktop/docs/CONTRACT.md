@@ -86,8 +86,8 @@ ted.crm.read(tool, input)         -> {ok:true, result} | {ok:false, error, statu
 ted.cases.create({title, clientName?}) -> {ok:true, result:{id,title}} | {ok:false, error}
 ted.memory.remember({text, caseId?})   -> {ok:true, result} | {ok:false, error}
 ted.memory.forget({id, preview})       -> {ok:true} | {ok:false, canceled:true} | {ok:false, error}   // native confirm in MAIN
-ted.email.confirmSend({to, subject, attachments}) -> {ok:true, result} | {ok:false, canceled:true} | {ok:false, error, result?}
-                                                     // native confirm in MAIN, then tools `email.send {confirm:true}`
+ted.email.confirmSend({draft_id, to, subject, attachments}) -> {ok:true, result} | {ok:false, canceled:true} | {ok:false, error, result?}
+                                                               // native confirm in MAIN, then tools `email.send {draft_id,confirm:true}`
 
 ted.voice.tts({text, voice, style})    -> {ok:true, wav:ArrayBuffer} | {ok:false, error, code}
 ted.voice.transcribe({mime, data})     -> {ok:true, text} | {ok:false, error, code}
@@ -183,7 +183,7 @@ electron/backend/assistant.js createAssistant({session, log}) -> {models(), chat
                            buildBody({messages, model, mode, caseId}) -> body | throws {code:"invalid"}
                            normalize(json, durationMs, manifestNames?) -> ChatResult
 electron/backend/tools.js  createTools({session, log}) -> {read(tool,input), call(tool,input)}   // call() is MAIN-internal only
-electron/backend/email.js  createEmail({tools, confirm}) -> {confirmSend({to, subject, attachments})}  // confirm(message, detail)->Promise<boolean>
+electron/backend/email.js  createEmail({tools, confirm}) -> {confirmSend({draft_id, to, subject, attachments})}  // confirm(message, detail)->Promise<boolean>
 electron/backend/voice.js  createVoice({session}) -> {tts(args), transcribe(args)}
 electron/realgpt/index.js  createRealGpt({http, secureStore, dataDir, openExternal, owner, log, emit}) ->
                              {status(), signIn({newAccount}), cancelSignIn(), signOut(), detach(), models(), send(args)->RgResult, cancel(requestId)}

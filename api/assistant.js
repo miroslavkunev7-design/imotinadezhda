@@ -12,10 +12,42 @@ const MEM = require("./_ted-memory.js");
 const TOOLSPEC = "- clients.search: Search CRM clients by name/phone/email/city/notes – every word must match, small spelling differences are tolerated (Румяна = Румена). Returns id, name, phone, email, cat, type, city, hood, budget, status, last_contact, next_contact, notes. sort=\"stale\" → клиентите, с които не е говорено най-дълго, първи. Input: { query: string, cat: [\"sales\", \"rent\"], limit: number, sort: [\"recent\", \"stale\"] }\n- clients.get: One client with activity, meetings (events), deals and documents. Input: { id: string }\n- clients.create: Create a client (cat: sales = търси покупка, rent = търси наем). Input: { name (задължително), phone, email, cat: \"sales\"|\"rent\", type, city, hood, budget (число), status, source, notes }\n- clients.update: Update client fields. Input: { id: string, и всяко поле от clients.create (по избор) }\n- clients.delete: Delete a client (requires confirm=true). Input: { id: string, confirm: true }\n- clients.add_note: Add an activity note to a client. Input: { client_id: string, body: string, kind: [\"phone\", \"mail\", \"users\", \"file-text\", \"pencil\"] }\n- properties.search: Search properties. Filters: text (title/code/city/hood/owner), city, deal (sale|rent), status, max_price, min_rooms. Input: { text: string, city: string, deal: [\"sale\", \"rent\"], status: string, max_price: number, min_rooms: number }\n- properties.create: Create a property (status Чернова). Code P-#### is assigned automatically. Input: { title (задължително), deal: \"sale\"|\"rent\", type, price, area, rooms, beds, baths, floor, region, city, hood, address, client, desc, cond }\n- properties.update: Edit property fields. Input: { id: string, и всяко поле от properties.create (по избор) }\n- properties.set_status: Set property status: Чернова, Активен, Публикуван, Резервиран, Продаден, Архивиран (requires confirm=true). Input: { id: string, status: [\"Чернова\", \"Активен\", \"Публикуван\", \"Резервиран\", \"Продаден\", \"Архивиран\"], confirm: true }\n- properties.match: Match properties to a client's needs (city, budget, deal, min_rooms) ranked by fit. Pass client_id to use that client's criteria. Input: { client_id: string, city: string, budget: number, deal: [\"sale\", \"rent\"], min_rooms: number }\n- calendar.list: List calendar events between from and to (YYYY-MM-DD). Types: meeting, viewing, bank, documents, deal, team, task. Input: { from: string, to: string, type: string }\n- calendar.create: Create a calendar event (shown in Календар and on the client card). date YYYY-MM-DD, from/to HH:MM. Input: { type: [\"meeting\", \"viewing\", \"bank\", \"documents\", \"deal\", \"team\", \"task\"], title: string, date: string, from: string, to: string, client_id: string, prop: string, desc: string }\n- calendar.update: Update or move an event. Input: { id: string, title: string, date: string, from: string, to: string, desc: string }\n- calendar.delete: Delete an event (requires confirm=true). Input: { id: string, confirm: true }\n- deals.list: List deals, optional stage (Нова, Оглед, Оферта, Предварителен договор, Нотариус, Приключена, Отказана) or client_id. Input: { stage: string, client_id: string }\n- deals.create: Create a deal for a client. Input: { title: string, client_id: string, property: string, stage: string, amount: number, commission_pct: number, deadline: string, note: string }\n- deals.update: Update a deal (stage, amount, paid, deadline…). Input: { id: string, title: string, stage: string, amount: number, commission_pct: number, paid: number, deadline: string, note: string }\n- companies.search: Search partner companies (banks, builders…) and their employees. Input: { query: string }\n- brokers.list: List brokers (team). Input: {}\n- documents.list: List documents (optional client_id). Input: { client_id: string }\n- documents.download_link: Signed download link (10 minutes) for a document id. Input: { id: string }\n- calc.mortgage: Annuity mortgage. annual_rate_pct must come from the user or the live rate (/api/rates) — never invented. Input: { principal: number, years: number, annual_rate_pct: number }\n- calc.commission: Commission with optional VAT %. Input: { price: number, commission_pct: number, vat_pct: number }\n- calc.yield: Gross/net rental yield. Input: { price: number, monthly_rent: number, annual_costs: number }\n- rates.live: Live ECB reference rates (6M EURIBOR, 3M EURIBOR, €STR). Input: {}\n- reports.summary: Totals: clients, active/published properties, open/closed deals, expected and realised commission, upcoming events. Input: {}";
 const TED = (() => { try { return require("./_ted-skills.js"); } catch (e) { return { names: [], SPEC: "" }; } })();
 const STAFF_TOOLS = ["clients.search", "clients.get", "clients.create", "clients.update", "clients.delete", "clients.add_note", "properties.search", "properties.create", "properties.update", "properties.set_status", "properties.match", "calendar.list", "calendar.create", "calendar.update", "calendar.delete", "deals.list", "deals.create", "deals.update", "companies.search", "brokers.list", "documents.list", "documents.download_link", "calc.mortgage", "calc.commission", "calc.yield", "rates.live", "reports.summary"];
-STAFF_TOOLS.push(...TED.names.filter((n) => !STAFF_TOOLS.includes(n)));
+STAFF_TOOLS.push(...TED.names.filter((n) => n !== "email.send" && !STAFF_TOOLS.includes(n)));
 /* TASK-007 · Ново строителство: същите инструменти и за Тед в чата на сайта */
 const NC = (() => { try { return require("./_nc-tools.js"); } catch (e) { return { names: [], SPEC: "" }; } })();
 STAFF_TOOLS.push(...NC.names.filter((n) => !STAFF_TOOLS.includes(n)));
+// Replay only requests whose dispatched tools can all be safely repeated.
+const READ_ONLY_CRM_TOOLS = new Set([
+  "clients.search", "clients.get", "properties.search", "properties.match", "calendar.list", "deals.list",
+  "companies.search", "brokers.list", "documents.list", "documents.download_link", "calc.mortgage",
+  "calc.commission", "calc.yield", "rates.live", "reports.summary", "documents.find", "documents.inspect",
+  "documents.extract_text", "rentals.list", "inquiries.list", "collected.list", "visits.stats",
+  "deals.finance", "mail.list", "chats.list", "agents.usage", "analyze_image",
+  "analyze_document", "contacts.resolve", "contracts.list", "memory.search", "cases.list", "cases.get",
+  "audit.recent", "nc.help", "projects.list", "projects.get", "units.list", "units.get", "jobs.result",
+  "interior.get_scene", "tour.get", "tour.get_authorized_asset", "models.get",
+]);
+const CHECK_CRM = "Не получихме потвърден резултат за действието. Проверете в CRM, преди да го поискате отново.";
+
+function prepareWrite(ctx) {
+  if (ctx.writeOutcomeUnknown) return false;
+  ctx.writeAttempted = true;
+  return true;
+}
+
+async function dispatchCrmTool(ctx, tool, input) {
+  const writes = !READ_ONLY_CRM_TOOLS.has(tool);
+  if (writes && !prepareWrite(ctx)) return { ok: false, error: CHECK_CRM };
+  try {
+    const r = await fetch(ctx.origin + "/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ctx.token }, body: JSON.stringify({ tool, input }) });
+    const result = await r.json();
+    if (writes && (r.status >= 500 || !result || typeof result.ok !== "boolean")) ctx.writeOutcomeUnknown = true;
+    return result || { ok: false, error: "HTTP " + r.status };
+  } catch (e) {
+    if (writes) ctx.writeOutcomeUnknown = true;
+    return { ok: false, error: writes ? CHECK_CRM : String(e.message || e) };
+  }
+}
 
 function send(res, status, body) { res.statusCode = status; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(body)); }
 async function readBody(req) {
@@ -46,7 +78,7 @@ function systemPrompt(staff, user, page) {
     "преди send_inquiry поискай име и телефон и потвърждение. Телефон за контакт с агенцията: 0898977370. Не разкривай вътрешна информация. " +
     "За общи въпроси (квартали, цени на пазара, процедури, такси) можеш да използваш web_search и да посочиш източника.";
   return base + " Говориш със служител на агенцията (" + (user.email || "") + "), страница: " + (page || "CRM") + ". Имаш пълен достъп до CRM чрез функцията crm(tool, input_json). " +
-    "Инструменти:\n" + TOOLSPEC + "\n" + TED.SPEC + (NC.SPEC ? "\nНОВО СТРОИТЕЛСТВО (проект → сграда → етаж → обект): статус на обект (Свободен/Капариран/Продаден) се сменя само с units.set_status и само след изрично „да“; оригинални планове не се изпращат и не се дават като линк; в модула няма инвеститор, строител и изпълнител; площи и цени не се измислят.\n" + NC.SPEC : "") + "\n\nПравила: 1) За да намериш id, първо търси (clients.search / properties.search). 2) Изтриване и смяна на статус (confirm=true) – само след изрично „да“ от служителя в чата; преди това кажи точно какво ще направиш и попитай. " +
+    "Инструменти:\n" + TOOLSPEC + "\n" + TED.SPEC.split("\n").filter((line) => !line.startsWith("- email.send:")).join("\n") + (NC.SPEC ? "\nНОВО СТРОИТЕЛСТВО (проект → сграда → етаж → обект): статус на обект (Свободен/Капариран/Продаден) се сменя само с units.set_status и само след изрично „да“; оригинални планове не се изпращат и не се дават като линк; в модула няма инвеститор, строител и изпълнител; площи и цени не се измислят.\n" + NC.SPEC : "") + "\n\nПравила: 1) За да намериш id, първо търси (clients.search / properties.search). 2) Изтриване и смяна на статус (confirm=true) – само след изрично „да“ от служителя в чата; преди това кажи точно какво ще направиш и попитай. " +
     "3) След всяко записване кажи кратко какво е направено (име/код, полета). 4) Датите са YYYY-MM-DD; „утре“, „в петък“ изчислявай от днешната дата. 5) Суми в евро. " +
     "6) АИ КАЧВАНЕ НА ИМОТ е вградено в този чат: при „качи имот“, „нов имот от папка/снимки/опис“ или когато брокерът иска да прикачи папка – извикай open_panel {panel:\"upload\"} и кажи с едно изречение какво ще стане (цена от името на папката, опис → лично описание, ново публично описание, до 100 снимки с лого, записва се като Чернова). " +
     "7) За всичко актуално извън CRM (пазарни цени, лихви, закони, такси, новини, фирми) използвай web_search, а за конкретен линк – read_page; посочвай източника. " +
@@ -55,7 +87,7 @@ function systemPrompt(staff, user, page) {
     "10) Когато търсиш човек по име: покажи какво има в CRM и какво е публично и свързано с работа или имоти – фирма и длъжност, публични обяви, официални регистри (Търговски регистър), публикувани служебни контакти, статии. Не събирай лични подробности за частни лица (домашен адрес, семейство, лични профили, здраве) – ако такова се иска, кажи накратко, че не го събираш, и дай останалото. " +
     "11) Ако служителят поиска нещо, което CRM инструментите позволяват (запис, редакция, среща, задача, търсене), направи го веднага и потвърди. " +
     "12) ДОКУМЕНТИ: първо documents.find (по клиент), после documents.inspect (classify=true, когато трябва да знаеш вид/период/език), после действието (merge/split/translate/bank_statements_pack/create_pdf). Никога не казвай, че файл е готов, ако инструментът не е върнал download_url – дай линка в отговора като Markdown: [Име.pdf](url) и посочи броя страници. Липсващи месеци/страници се казват изрично. Преводите са автоматични – кажи го. Когато служителят поиска документите на клиент – покажи самите файлове: за всеки [Име](download_url) от documents.find (снимките се виждат направо в чата); не превеждай, не обединявай и не проверявай съдържанието, ако не е поискано. ПРЕВОД само при изрично „преведи …“ за конкретен документ – никога сам. " +
-    "13) ИМЕЙЛ (с една потвърждение): „изпрати имейл на Калина от ИнвестБанк …“ или „изпрати на ivan@abv.bg …“ → веднага email.preview с to_query (име + фирма) или to_email (точен адрес – всеки доставчик), subject и body (учтив, на български, подписан с името на брокера и „Имоти Надежда“, тел. 0898977370). Документи: на клиент → client_name + include_client_docs=true; имотът му (с капаро/депозит, който е харесал) → include_property_docs=true или property_code; конкретни файлове → doc_ids. Прикачват се самите файлове с истинските им имена (без преводите и файловете, направени от Тед – тях само при изрично искане: include_generated=true); в един PDF (merge=true) – само ако служителят поиска. Прегледът се показва като карта – ти кажи кратко какво е подготвено и попитай точно „Да го изпратя ли?“. При „да“ → email.send {confirm:true} без други полета. Ако email.preview върне need_choice – покажи кандидатите; need_email/need_recipient – попитай за адреса. Не питай за настройки на пощата, освен ако can_send=false. " +
+    "13) ИМЕЙЛ: „изпрати имейл на Калина от ИнвестБанк …“ или „изпрати на ivan@abv.bg …“ → веднага email.preview с to_query (име + фирма) или to_email (точен адрес – всеки доставчик), subject и body (учтив, на български, подписан с името на брокера и „Имоти Надежда“, тел. 0898977370). Документи: на клиент → client_name + include_client_docs=true; имотът му (с капаро/депозит, който е харесал) → include_property_docs=true или property_code; конкретни файлове → doc_ids. Прикачват се самите файлове с истинските им имена (без преводите и файловете, направени от Тед – тях само при изрично искане: include_generated=true); в един PDF (merge=true) – само ако служителят поиска. Прегледът се показва като карта. Кажи кратко какво е подготвено и насочи служителя към бутона „Да, изпрати“ на картата. Текстов отговор в чата не изпраща имейл. Ако email.preview върне need_choice – покажи кандидатите; need_email/need_recipient – попитай за адреса. Не питай за настройки на пощата, освен ако can_send=false. " +
     "14) „Прати ми ги“ без уточнение = линк в този чат, не имейл. 15) Договори: contracts.generate с данните от CRM; кажи колко полета са останали за попълване (blanks_to_fill). 16) Публикуване/изтриване/статус – само след „да“. 17) Имейлите тръгват от пощата на служителя, а ако няма – от общата поща на агенцията с отговор към служителя. Само ако email.preview върне can_send=false – open_panel {panel:\"mail\"} (еднократно). Никога не искай и не повтаряй пароли в чата. 20) Имоти от собственици („намери къщи от собственик в с. … / град / област и ми дай телефоните и цените“): веднага find_owner_listings {place, region, type}; за цяла област без село – region и type; ако поискат няколко места/области – извикай го за всяко поред. Телефоните в обявите са публикувани от самите собственици, за да бъдат потърсени – дай ги в списък с цена, място, източник и линк; не отказвай заради лични данни. Не заобикаляй скрити телефони (тогава дай линка). Ако обява има maybe_broker – отбележи го до нея. Кажи, че са записани в „Събрани“ и че там може „Запамети в архив“. 19) Задача за друг брокер („Миро в 11 да отиде на оглед“, „кажи на Надежда…“): calendar.create (title с човека и мястото), после calendar.assign {id, broker_name}; напомнянията на телефона и ескалацията към екипа са автоматични – кажи го накратко. 21) СНИМКИ: сваляне от интернет (линк към обява или към снимки) → images.download (към имот с property_code или към клиент); нова или редактирана снимка (виртуално обзавеждане, без лого, по-светла, празен парцел) → images.generate; покажи линка като Markdown [Снимка](url). НАЕМИ → rentals.*; ЗАПИТВАНИЯ и ипотечни кандидатури → inquiries.list; СЪБРАНИ обяви → collected.list; нова компания/служител → companies.create / companies.add_employee. 18) „Направи видео на обява #…“ / „видео разходка“ / „строеж“ или прикачени снимки с молба за видео → video.create (code = номерът, или from_attachments=true); после кажи, че видеото се прави в прозореца и ще се появи тук с линк – не обещавай време под минута на клип. 22) ФАЙЛОВЕ ОТ ЧАТА: снимка или PDF се чете с analyze_image (path от хранилището, по един файл; един отказ не спира другите). За да остане файлът при клиент или имот – files.attach (или documents.attach) с path и client_id/client_name или property_id/property_code. Успех казвай само ако инструментът върне attached:true или document_id. Не пази и не повтаряй временни подписани адреси; за сваляне давай download_url от инструмента (кратък /f/ линк)." + " ТОЧНОСТ (най-важно): 18) Клиенти, имоти, телефони, суми, дати и документи съобщаваш САМО ако са върнати от инструмент в ТОЗИ отговор. Историята на разговора и паметта НЕ са източник – ако там има име, провери го отново с clients.search. Никога не измисляй клиент, име, бюджет, статус или „няма активност“, ако не си го видял в резултата. Ако търсенето не върне нищо – кажи точно какво си търсил. " +
     "19) КЛИЕНТ ПО ИМЕ (вкл. само малко име, напр. „документите на Иван“): извикай clients.search с името. Ако излезе ТОЧНО ЕДИН клиент – продължи сам със задачата. Ако излязат ДВА ИЛИ ПОВЕЧЕ – НЕ избирай сам: извикай ask_choice с въпрос и по един бутон за всеки клиент (label: пълното име + град/телефон; message: цялата задача за този клиент с id, напр. „Изпрати ми документите на Иван и Румена (client_id: …)“) и в отговора кажи само кратко „Кой от тях?“. " +
     "20) „По кой клиент не е работено отдавна / не е подхващан“ → clients.search {sort:\"stale\", limit:10} и съобщи last_contact на всеки. 21) Гласовите съобщения идват като текст (транскрипция) – изпълни задачата точно като написана. 22) Отговаряй конкретно на поставения въпрос, без празни поздрави и без да повтаряш стари отговори.";
@@ -88,9 +120,10 @@ async function runTool(call, ctx) {
   try {
     if (call.name === "crm") {
       if (!ctx.staff) return { ok: false, error: "Няма достъп" };
+      if (a.tool === "email.send") return { ok: false, error: "Използвайте бутона „Да, изпрати“ на картата в чата." };
+      if (!STAFF_TOOLS.includes(a.tool)) return { ok: false, error: "Непознат CRM инструмент." };
       let input = {}; try { input = a.input_json ? JSON.parse(a.input_json) : {}; } catch (e) { return { ok: false, error: "input_json не е валиден JSON" }; }
-      const r = await fetch(ctx.origin + "/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ctx.token }, body: JSON.stringify({ tool: a.tool, input }) });
-      const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status }));
+      const j = await dispatchCrmTool(ctx, a.tool, input);
       ctx.actions.push(a.tool + (j.ok ? "" : " ✗"));
       if (a.tool === "clients.search" && j && j.ok && Array.isArray(j.result) && String(input.query || "").trim() && input.sort !== "stale") {
         if (j.result.length > 1) { ctx.multi = { query: String(input.query), items: j.result.slice(0, 8) }; return Object.assign({}, j, { note: "Намерени са " + j.result.length + " клиента за „" + input.query + "“. Ако служителят не е уточнил кой – НЕ избирай сам, извикай ask_choice с бутон за всеки." }); }
@@ -98,7 +131,6 @@ async function runTool(call, ctx) {
         if (!j.result.length) return Object.assign({}, j, { note: "Няма клиент за „" + input.query + "“. Не измисляй – кажи го и предложи да се търси с друга част от името или телефон." });
       }
       if (a.tool === "email.preview" && j.ok && j.result && j.result.draft_saved) { ctx.email = j.result; if (!j.result.can_send) ctx.ui = { panel: "mail" }; }
-      if (a.tool === "email.send" && j.ok && j.result && j.result.need_setup) ctx.ui = { panel: "mail" };
       if (j && j.ok && j.result && j.result.start_video) ctx.video = j.result.start_video; else if (j && j.start_video) ctx.video = j.start_video;
       return j;
     }
@@ -112,6 +144,7 @@ async function runTool(call, ctx) {
     if (call.name === "collect_page") {
       if (!ctx.staff) return { ok: false, error: "Само за служители" };
       if (!a.url && !a.text) return { ok: false, error: "Дай линк (url) или текст на поста (text)." };
+      if (!prepareWrite(ctx)) return { ok: false, error: CHECK_CRM };
       const r = await fetch(ctx.origin + "/api/collect", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ctx.token }, body: JSON.stringify({ url: a.url || "", text: a.text || "", source: a.source || "", keywords: a.keywords || "без посредник, от собственик, без комисионна, лично", properties: true, clients: true }) });
       const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status }));
       ctx.actions.push("събиране: " + String(a.url || a.source || "пост").replace(/^https?:\/\//, "").slice(0, 40));
@@ -130,7 +163,7 @@ async function runTool(call, ctx) {
       return j && j.ok ? { ok: true, found: (j.items || []).length, saved_to_collected: saved, skipped: j.skipped || {}, items: (j.items || []).slice(0, 20).map((x) => ({ kind: x.kind, title: x.title, price: x.price, city: x.city, hood: x.hood, phone: x.phone, name: x.name, link: x.link, wants: x.wants || undefined })), note: "Записани са в „Събрани“; оттам „Запамети в архив“ ги прехвърля в Имоти/Клиенти. Панелът „Събиране“ се показва под отговора." } : j;
     }
     if (call.name === "web_search") { const r = await WEB.webSearch(a.query || ""); ctx.actions.push("интернет: " + String(a.query || "").slice(0, 40)); (ctx.sources = ctx.sources || []).push(...r.sources); return { ok: true, ...r }; }
-    if (call.name === "find_owner_listings") { if (!ctx.staff) return { ok: false, error: "Само за служители" }; const r = await OWNERS.findOwners(ctx, a); ctx.actions.push("обяви от собственици: " + [a.place, a.region].filter(Boolean).join(", ").slice(0, 40)); (r.items || []).slice(0, 8).forEach((x) => { if (x.link) (ctx.sources = ctx.sources || []).push({ title: x.title || x.source, url: x.link }); }); return r; }
+    if (call.name === "find_owner_listings") { if (!ctx.staff) return { ok: false, error: "Само за служители" }; if (!prepareWrite(ctx)) return { ok: false, error: CHECK_CRM }; const r = await OWNERS.findOwners(ctx, a); ctx.actions.push("обяви от собственици: " + [a.place, a.region].filter(Boolean).join(", ").slice(0, 40)); (r.items || []).slice(0, 8).forEach((x) => { if (x.link) (ctx.sources = ctx.sources || []).push({ title: x.title || x.source, url: x.link }); }); return r; }
     if (call.name === "read_page") { const r = await WEB.readPage(String(a.url || ""), 20000); ctx.actions.push("страница: " + String(a.url || "").replace(/^https?:\/\//, "").slice(0, 40)); if (!r.blocked) (ctx.sources = ctx.sources || []).push({ title: r.title, url: r.url }); return { ok: !r.blocked, ...r, links: (r.links || []).slice(0, 60) }; }
     if (call.name === "search_listings") {
       const rows = await rpc("nd_public_listings");
@@ -144,6 +177,7 @@ async function runTool(call, ctx) {
     }
     if (call.name === "send_inquiry") {
       if (!a.name || !a.phone) return { ok: false, error: "Нужни са име и телефон" };
+      if (!prepareWrite(ctx)) return { ok: false, error: CHECK_CRM };
       await rpc("nd_public_inquiry", { p: { kind: "inquiry", name: a.name, phone: a.phone, email: a.email || "", message: "[Тед Асистент] " + (a.message || ""), property: a.property || "", city: a.city || "", deal: a.deal || "" } });
       ctx.actions.push("send_inquiry");
       return { ok: true, saved: true };
@@ -200,24 +234,10 @@ module.exports = async (req, res) => {
   const system = systemPrompt(ctx.staff, user || {}, b.page) + (ctx.staff ? MODES.ALL : "") + MODES.prompt(mode) + MEM.contextText(mem, user) + (caseId && mem.kase ? "\nТекущ case_id: " + caseId + " (подавай го на memory.remember за факти по казуса)." : "");
   const convo = caseId && mem.kase && mem.recent.length ? MEM.historyMsgs(mem).concat(clean.slice(-1)) : clean;
   const tools = declarations(ctx.staff);
-  /* „Да“ след подготвен имейл → изпраща се веднага (без AI – бързо, без лимит, точно показаното) */
-  const AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
-  const prevA = convo.filter((m) => m.role === "assistant").slice(-1)[0];
-  if (ctx.staff && lastUser && AFFIRM.test(lastUser.text || "") && !(lastUser.files || []).length && prevA && /изпратя ли/i.test(prevA.text || "")) {
-    const r = await fetch(ctx.origin + "/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ctx.token }, body: JSON.stringify({ tool: "email.send", input: { confirm: true } }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status })) : { ok: false, error: "няма връзка" };
-    const res2 = j.ok && j.result ? j.result : null;
-    const out = res2 && res2.sent ? "✔ Изпратено до " + (res2.to_name ? res2.to_name + " <" + res2.to + ">" : res2.to) + " от " + res2.from + (res2.via && /агенцията/.test(res2.via) ? " (" + res2.via + ")" : "") + ".\nТема: " + res2.subject + (res2.attachments && res2.attachments.length ? "\nПрикачени: " + res2.attachments.join(", ") : "")
-      : res2 && res2.need_setup ? res2.reason + (res2.mailto ? "\n[Изпрати от моята поща](" + res2.mailto + ")" : "") : "Имейлът не е изпратен: " + ((j && j.error) || "грешка");
-    if (mem.enabled) await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { tool: "email.send" } }).catch(() => null);
-    return send(res, 200, { ok: true, text: out, transcript, actions: ["email.send" + (res2 && res2.sent ? "" : " ✗")], staff: true, ui: res2 && res2.need_setup ? { panel: "mail" } : null });
-  }
   /* избраният модел (Gemini сам минава по всички живи Gemini модели), после другите доставчици с ключ: при изчерпан лимит Тед не спира */
   const order = [chosen];
   if (chosen.provider !== "gemini") { const g = LLM.catalog().find((m) => m.provider === "gemini"); if (g) order.push(g); }
   LLM.catalog().filter((m) => m.provider !== "gemini" && m.id !== chosen.id && !order.some((o) => o.id === m.id)).forEach((m) => order.push(m));
-  /* действия, които променят данни: след тях не сменяме модела (за да не се повтори запис или изпращане) */
-  const MUTATING = /\.(create|update|delete|set_status|add_note|send|generate|merge|split|translate|bank_statements_pack|create_pdf|assign|remember|mark_paid|add_employee|attach)$|^video\.|^събиране/;
   const T_END = T0 + 108000; /* лимитът на функцията е 120 s */
   let lastErr = "", quota = false;
   for (const model of order) {
@@ -225,7 +245,10 @@ module.exports = async (req, res) => {
     let real = null;
     try {
       const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(80000, left - 6000), onModel: (id) => { real = id; } });
+      if (ctx.writeOutcomeUnknown) break;
+      if (text === null && ctx.writeAttempted) break;
       if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки.", actions: ctx.actions, staff: ctx.staff, model: model.id, ui: ctx.ui || null });
+      if (!text && ctx.writeAttempted) break;
       const out = text || "Не успях да формулирам отговор – опитайте отново.";
       /* няколко клиента със същото име и моделът пита „кой“ без бутони → бутоните се правят тук, от реалния резултат */
       if (!ctx.choices && ctx.multi && ctx.multi.items.length > 1 && /\?/.test(out)) {
@@ -236,8 +259,9 @@ module.exports = async (req, res) => {
       /* бележка под отговора само когато наистина е отговорил друг доставчик (напр. лимитът на Gemini е изчерпан) */
       const note = model.provider !== chosen.provider ? (quota ? "Лимитът на " + chosen.name + " е изчерпан – отговори " + model.name : chosen.name + " не отговори – отговори " + model.name) : null;
       return send(res, 200, { ok: true, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: real || model.id, model_name: model.name, fallback: note });
-    } catch (e) { lastErr = String(e.message || e); if (e.quota) quota = true; if (ctx.actions.some((a) => MUTATING.test(String(a).replace(/ ✗$/, "")))) break; }
+    } catch (e) { lastErr = String(e.message || e); if (e.quota) quota = true; if (ctx.writeAttempted) break; }
   }
+  if (ctx.writeAttempted) return send(res, 502, { ok: false, error: CHECK_CRM, actions: ctx.actions, maybe_executed: true });
   /* безплатен лимит: презарежда се сам – без съобщения за плащане */
   if (quota || /credit|billing|payment|funds|purchase|quota|exhaust|limit|кредит/i.test(lastErr)) return send(res, 200, { ok: false, quota: true, error: "Безплатният лимит на Gemini за момента е изчерпан – презарежда се автоматично. Опитайте отново след минута." });
   await require("./_monitor.js").report({ event: "assistant_error", errorCode: "assistant_failed", endpoint: "/api/assistant", requestId: String(req.headers["x-vercel-id"] || "") }).catch(() => null);

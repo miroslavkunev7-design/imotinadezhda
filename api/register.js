@@ -1,11 +1,11 @@
 // /api/register – регистрация на брокер: кодово изречение → две имена, телефон, парола → SMS код → активен профил.
 // (Старият вариант с имейл остава за съвместимост.)
-// Кодът (ND_REG_CODE във Vercel, по подразбиране „Nadka22godini“) е потвърждението: създава се потвърден акаунт,
+// Кодът за регистрация се задава в ND_REG_CODE и потвърждава създаването на служебен акаунт.
 // запис в nd_staff (роля broker) и брокерска карта в nd_brokers. Паролата не се връща и не се логва.
 "use strict";
 const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const CODE = () => process.env.ND_REG_CODE || "Nadka22godini";
+const CODE = () => String(process.env.ND_REG_CODE || "").trim();
 function send(res, s, b) { res.statusCode = s; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(b)); }
 async function readBody(req) { if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body) : req.body; const ch = []; for await (const c of req) ch.push(c); return JSON.parse(Buffer.concat(ch).toString("utf8")); }
 const H = () => ({ apikey: SR(), Authorization: "Bearer " + SR(), "Content-Type": "application/json" });
@@ -56,6 +56,9 @@ module.exports = async (req, res) => {
   let b; try { b = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "Невалидни данни" }); }
   if (b.action === "broker-password") { req.body = b; return require("./_broker-account.js")(req, res); }
   if (b.action === "auth-login" || b.action === "auth-reset") { req.body = Object.assign({}, b, { action: b.action.slice(5) }); return require("./_broker-auth.js")(req, res); }
+  if (!CODE() && b.action !== "resend" && b.action !== "verify") {
+    return send(res, 503, { ok: false, error: "Регистрацията на брокери временно не е достъпна. Свържете се с администратора." });
+  }
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "?";
   const a = attempts.get(ip) || { n: 0, t: Date.now() }; if (Date.now() - a.t > 15 * 60000) { a.n = 0; a.t = Date.now(); }
   if (a.n >= 8) return send(res, 429, { ok: false, error: "Твърде много опити. Опитайте след 15 минути." });
