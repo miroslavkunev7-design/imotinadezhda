@@ -86,7 +86,32 @@
 .nd-lux .nda-c textarea::placeholder { color: #76525a; }
 .nd-lux .nda-set h4 { font-size: 16px; }
 .nd-lux .ted-panel { top: 96px; }
-.nd-lux .ted-panel header { padding: 12px 14px; border-bottom: 1px solid #dcb987; }
+.nd-lux .ted-panel header {
+  position: relative;
+  isolation: isolate;
+  min-height: 78px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #dcb987;
+  background: #fff6e8;
+}
+.nd-lux .ted-panel header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 58%;
+  z-index: -1;
+  border-left: 1px solid #dcb987;
+  background: url('assets/card-deals.webp') center / cover no-repeat;
+}
+.nd-lux .ted-panel:has(.ted-tabs) header::before {
+  background-image: url('assets/card-properties.webp');
+}
+.nd-lux .nda-set .sh { min-height: 78px; isolation: isolate; }
+.nd-lux .nda-set .sh::before {
+  inset: 0 0 0 58%;
+  border-left: 1px solid var(--ted-gold);
+  background: url('assets/co-interior.jpg') center / cover no-repeat;
+  filter: none;
+}
 .nd-lux .ted-panel header button { width: 44px; height: 44px; }
 .nd-lux .ted-panel-body { padding: 12px 14px; }
 .nd-lux .ted-panel :is(button,input,select) { min-height: 42px; }

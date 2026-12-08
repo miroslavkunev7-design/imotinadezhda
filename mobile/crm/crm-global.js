@@ -139,12 +139,14 @@
   }
 
   /* ---------- Отчети ---------- */
-  function reportSection(title, icon, entries, emptyLabel) {
+  function reportSection(title, icon, photo, entries, emptyLabel) {
     var content = entries.length ? '<table aria-label="' + esc(title) + '"><tbody>' + entries.map(function (entry) {
       return '<tr' + (entry[2] ? ' class="nd-report-total"' : '') + '><th scope="row">' + esc(entry[0]) +
         '</th><td>' + esc(entry[1]) + '</td></tr>';
     }).join("") + '</tbody></table>' : '<p class="nd-report-empty">' + esc(emptyLabel) + '</p>';
-    return '<section class="nd-report-section"><h3>' + ic(icon) + esc(title) + '</h3>' + content + '</section>';
+    return '<section class="nd-report-section"><h3>' + ic(icon) + esc(title) + '</h3>' +
+      '<div class="nd-report-preview"><img src="assets/' + photo + '" alt="" decoding="async"></div>' +
+      content + '</section>';
   }
   function reports() {
     U.open({
@@ -183,9 +185,9 @@
             var stat = {};
             pr.forEach(function (p) { var status = p.status || "Чернова"; stat[status] = (stat[status] || 0) + 1; });
             x.rerender('<article class="nd-report-card wide">' +
-              reportSection("Обобщение", "chart", summary, "") +
-              reportSection("Сделки по етапи", "handshake", stages, "Още няма сделки.") +
-              reportSection("Имоти по статус", "house", Object.keys(stat).map(function (k) { return [k, stat[k] + " бр."]; }), "Още няма имоти.") +
+              reportSection("Обобщение", "chart", "nd/ph35.webp", summary, "") +
+              reportSection("Сделки по етапи", "handshake", "card-deals.webp", stages, "Още няма сделки.") +
+              reportSection("Имоти по статус", "house", "nd/ph28.webp", Object.keys(stat).map(function (k) { return [k, stat[k] + " бр."]; }), "Още няма имоти.") +
               '</article>');
           }).catch(function () {
             if (!x.isCurrent()) return;

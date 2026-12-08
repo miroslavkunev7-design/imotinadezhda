@@ -313,5 +313,20 @@ html:not(.desk) #canvas .top .shade{background:linear-gradient(90deg,rgba(64,10,
   margin: 0;
 }
 #odet .od-case :is(.od-d, .v3-esec) { border-top: 2px solid #dcb987; }
-#odet .od-case :is(.od-d, .v3-esec)::after { display: none; }
+#odet .od-case :is(.od-d, .v3-esec)::after {
+  bottom: auto;
+  width: 38%;
+  height: min(100%, 390px);
+  background-position: 72% center;
+}
+#odet .od-case .v3-esec::after { background-image: url(assets/b-clients.jpg); }
+html:not(.desk) #odet .od-case .od-c::after {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.2) 53%, #000 90%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.2) 53%, #000 90%);
+}
+html:not(.desk) #odet .od-case :is(.od-d, .v3-esec)::after {
+  width: 34%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0,0,0,.2) 40%, #000 84%);
+  mask-image: linear-gradient(90deg, transparent, rgba(0,0,0,.2) 40%, #000 84%);
+}
 #odet .od-case .od-c :is(a, span) { min-width: 0; }

@@ -234,7 +234,9 @@
   /* ---------------- „Избран апартамент“ (едно и също навсякъде) ---------------- */
   function unitCard(u, v) {
     var title = "Избран апартамент" + (u ? " – " + u.code : "");
-    if (!u) return card(title, "house", null, '<div class="pick">' + ic("layout-grid") + (M.units.length ? "Изберете апартамент от списъка, плана или етажите." : "В проекта още няма въведени апартаменти.") + "</div>", "nc-uc");
+    var preview = A.mode === "staff" ? PH.rooms : null;
+    var cls = preview ? "nc-uc nc-staff-preview" : "nc-uc";
+    if (!u) return card(title, "house", preview, '<div class="pick">' + ic("layout-grid") + (M.units.length ? "Изберете апартамент от списъка, плана или етажите." : "В проекта още няма въведени апартаменти.") + "</div>", cls);
     var f = floor(u.floor_id), b = bldg(u.building_id), sold = u.status === "sold";
     var areaB = u.area_total != null ? esc(nfmt(u.area_total, 2)) + " м<sup>2</sup>" : "—";
     var ppm = u.price_per_m2 != null ? esc(eur2(u.price_per_m2)) : "—";
@@ -254,7 +256,7 @@
       '<div class="specs">' + specs.map(function (s) { return "<div>" + ic(s[0]) + "<span><b>" + esc(s[1]) + "</b>" + esc(s[2]) + "</span></div>"; }).join("") + "</div>" +
 
       '<div class="acts">' + acts + "</div>" + (A.unitActs ? A.unitActs(u) : "");
-    return card(title, "house", null, inner, "nc-uc");
+    return card(title, "house", preview, inner, cls);
   }
   function ucSlot(v) { return '<div class="nc-uc-slot" data-v="' + esc(v || "") + '">' + unitCard(unit(S.u), v) + "</div>"; }
   NC.unitCard = unitCard;
@@ -755,7 +757,8 @@
       (A.mode === "staff" && p.stage_percent != null ? '<p class="nc-note" style="margin-top:14px">Процент, въведен от екипа: <b>' + esc(p.stage_percent) + " %</b>. Не се показва публично, докато няма одобрена методика за измерване на напредъка.</p>" : ""), "");
     var acts = card("Актове 14 / 15 / 16", "file-text", PH.build, '<p class="nc-note">Актовете се показват само при документално потвърждение. В системата още няма прикачени документи към етапите' + (p.stage && /^act/.test(p.stage) ? " – етапът по-горе е въведен от екипа, без прикачен акт." : ".") + "</p>", "");
     var photos = card("Снимки от строежа", "camera", null, '<p class="nc-note">Няма отбелязани снимки от строежа. Снимките в „Галерия“ не са разделени на визуализации и реални снимки от обекта, затова не се показват тук като снимки от строежа.</p>', "");
-    var hist = card("История на обновяванията", "history", null, '<div class="nc-rows">' + (p.updated_at ? row("clock", "Последна промяна на данните:", esc(fdate(p.updated_at))) : "") + (p.status_changed_at ? row("megaphone", "Последна смяна на статуса на проекта:", esc(fdate(p.status_changed_at))) : "") + (p.reviewed_at && A.mode === "staff" ? row("badge-check", "Проверен от администратор:", esc(fdate(p.reviewed_at))) : "") + "</div>" + '<p class="nc-note" style="margin-top:10px">Подробна история на етапите на строежа още не се пази в системата.</p>', "");
+    var historyPreview = A.mode === "staff" ? PH.report : null;
+    var hist = card("История на обновяванията", "history", historyPreview, '<div class="nc-rows">' + (p.updated_at ? row("clock", "Последна промяна на данните:", esc(fdate(p.updated_at))) : "") + (p.status_changed_at ? row("megaphone", "Последна смяна на статуса на проекта:", esc(fdate(p.status_changed_at))) : "") + (p.reviewed_at && A.mode === "staff" ? row("badge-check", "Проверен от администратор:", esc(fdate(p.reviewed_at))) : "") + "</div>" + '<p class="nc-note" style="margin-top:10px">Подробна история на етапите на строежа още не се пази в системата.</p>', historyPreview ? "nc-staff-preview" : "");
     return '<div class="nc-two"><div style="display:flex;flex-direction:column;gap:20px">' + cur + photos + '</div><div class="side">' + acts + hist + "</div></div>";
   }
 

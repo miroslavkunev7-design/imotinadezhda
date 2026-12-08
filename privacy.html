@@ -55,10 +55,14 @@ main{max-width:860px;margin:-26px auto 40px;padding:0 14px;position:relative}
   padding:22px 22px 8px;margin:0 0 18px;
 }
 h2{
-  margin:0 -22px 14px;padding:10px 22px;font-family:Georgia,"PT Serif",serif;font-size:20px;color:#fff3dc;
+  display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr);align-items:stretch;
+  min-height:84px;overflow:hidden;margin:0 -22px 14px;font-family:Georgia,"PT Serif",serif;font-size:20px;color:#fff3dc;
   background:linear-gradient(100deg,var(--wine) 0%,var(--ruby) 55%,var(--ruby2) 100%);
   border-bottom:1.5px solid var(--gold);border-radius:22px 22px 0 0;margin-top:-22px;
 }
+h2 span{align-self:center;padding:12px clamp(12px,3vw,22px);line-height:1.25;overflow-wrap:break-word}
+h2 img{display:block;width:100%;height:100%;min-height:84px;max-height:140px;object-fit:cover}
+@media print{h2{display:block;min-height:0}h2 span{display:block}h2 img{display:none}}
 h3{color:var(--title);font-family:Georgia,"PT Serif",serif;margin:16px 0 6px;font-size:17px}
 p,li{font-size:15.5px}
 ul{padding-left:20px}
@@ -80,14 +84,14 @@ footer{text-align:center;color:var(--wine);font-size:13px;padding:0 14px 30px}
 </header>
 <main>
   <section class="card">
-    <h2>1. Кои сме ние</h2>
+    <h2><span>1. Кои сме ние</span><img src="/mobile/crm/assets/nd/ph36.webp" alt="" loading="lazy" decoding="async"></h2>
     <p>Администратор на личните данни е агенция <b>„Недвижими имоти Надежда“</b> (наричана по-долу „агенцията“, „ние“), с офиси в Шумен, Варна, Бургас и Нови пазар.</p>
     <p>Контакт по въпроси за личните данни: <a href="mailto:office@imotinadezhda.bg">office@imotinadezhda.bg</a> · тел. <a href="tel:+359898977370">0898 977 370</a>.</p>
     <p class="meta">Последна актуализация: 8 ноември 2026 г.</p>
   </section>
 
   <section class="card">
-    <h2>2. Какви данни обработваме</h2>
+    <h2><span>2. Какви данни обработваме</span><img src="/mobile/crm/assets/nd/ph24.webp" alt="" loading="lazy" decoding="async"></h2>
     <ul>
       <li><b>Данни за контакт:</b> име, телефон, имейл, които ни предоставяте чрез сайта, по телефона, WhatsApp, Telegram или имейл.</li>
       <li><b>Съдържание на комуникацията:</b> съобщения, снимки и документи, които ни изпращате, например запитвания за имот, оглед или кредит.</li>
@@ -97,7 +101,7 @@ footer{text-align:center;color:var(--wine);font-size:13px;padding:0 14px 30px}
   </section>
 
   <section class="card">
-    <h2>3. Комуникация през WhatsApp и асистента „Тед“</h2>
+    <h2><span>3. Комуникация през WhatsApp и асистента „Тед“</span><img src="/mobile/crm/assets/ted-house-v1.webp" alt="" loading="lazy" decoding="async"></h2>
     <p>Когато ни пишете в WhatsApp (WhatsApp Business Platform на Meta), съобщенията Ви се получават от нашата система и на тях може да отговори нашият AI асистент „Тед“. Асистентът отговаря на въпроси за имоти и услуги и при нужда предава разговора на брокер.</p>
     <ul>
       <li>Получаваме Вашия WhatsApp номер, профилно име и съдържанието, което ни изпращате.</li>
@@ -108,7 +112,7 @@ footer{text-align:center;color:var(--wine);font-size:13px;padding:0 14px 30px}
   </section>
 
   <section class="card">
-    <h2>4. Цели и правни основания</h2>
+    <h2><span>4. Цели и правни основания</span><img src="/mobile/crm/assets/nd/ph27.webp" alt="" loading="lazy" decoding="async"></h2>
     <ul>
       <li><b>Отговор на запитвания и предоставяне на услуги</b>: стъпки преди договор и изпълнение на договор (чл. 6, ал. 1, б. „б“ от GDPR).</li>
       <li><b>Законови задължения</b>, например счетоводни и мерки срещу изпиране на пари (чл. 6, ал. 1, б. „в“).</li>
@@ -118,7 +122,7 @@ footer{text-align:center;color:var(--wine);font-size:13px;padding:0 14px 30px}
   </section>
 
   <section class="card">
-    <h2>5. С кого споделяме данни</h2>
+    <h2><span>5. С кого споделяме данни</span><img src="/mobile/crm/assets/nd/ph29.webp" alt="" loading="lazy" decoding="async"></h2>
     <p>Данните се достъпват само от служители на агенцията и от доставчици, които ни помагат технически и обработват данни по наше указание:</p>
     <ul>
       <li>Meta Platforms (WhatsApp Business Platform), Telegram;</li>
@@ -129,12 +133,12 @@ footer{text-align:center;color:var(--wine);font-size:13px;padding:0 14px 30px}
   </section>
 
   <section class="card">
-    <h2>6. Срок на съхранение</h2>
+    <h2><span>6. Срок на съхранение</span><img src="/mobile/crm/assets/field-calendar.webp" alt="" loading="lazy" decoding="async"></h2>
     <p>Пазим данните само толкова, колкото е нужно за целта. Запитвания без последваща сделка се изтриват до 12 месеца след последния контакт. Данни по сключени сделки се пазят за сроковете, изисквани от закона.</p>
   </section>
 
   <section class="card" id="iztrivane">
-    <h2>7. Вашите права и изтриване на данни</h2>
+    <h2><span>7. Вашите права и изтриване на данни</span><img src="/mobile/crm/assets/card-deals.webp" alt="" loading="lazy" decoding="async"></h2>
     <p>Имате право на достъп, коригиране, изтриване, ограничаване, преносимост и възражение срещу обработването, както и право да оттеглите съгласието си.</p>
     <h3>Как да поискате изтриване на данните си</h3>
     <ul>
@@ -147,12 +151,12 @@ footer{text-align:center;color:var(--wine);font-size:13px;padding:0 14px 30px}
   </section>
 
   <section class="card">
-    <h2>8. Сигурност</h2>
+    <h2><span>8. Сигурност</span><img src="/mobile/crm/assets/k-keys.jpg" alt="" loading="lazy" decoding="async"></h2>
     <p>Използваме криптирани връзки (HTTPS), ограничен достъп само за служители, контрол на правата и регулярни резервни копия.</p>
   </section>
 
   <section class="card" lang="en">
-    <h2>Summary in English</h2>
+    <h2><span>Summary in English</span><img src="/mobile/crm/assets/nd/ph35.webp" alt="" loading="lazy" decoding="async"></h2>
     <p>Nedvizhimi Imoti Nadezhda (office@imotinadezhda.bg) processes the contact details and message content you send us via our website, WhatsApp or Telegram only to answer your enquiries and provide real-estate services. Messages may be answered by our AI assistant. We do not sell your data. To request deletion of your data, email <a href="mailto:office@imotinadezhda.bg">office@imotinadezhda.bg</a> with the subject “Data deletion request” or send “DELETE MY DATA” on WhatsApp. We complete requests within 30 days.</p>
   </section>
 </main>

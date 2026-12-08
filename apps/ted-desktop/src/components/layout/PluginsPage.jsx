@@ -53,7 +53,7 @@ export function PluginList({ pl }) {
 export default function PluginsPage({ pl }) {
   return (
     <div className="page"><div className="page-in" data-testid="plugins-page">
-      <div className="page-h"><h1>Плъгини</h1><p>Услугите, с които работи Тед, и истинското им състояние.</p></div>
+      <div className="page-h ted-section-head ted-photo-plugins"><h1>Плъгини</h1><p>Услугите, с които работи Тед, и истинското им състояние.</p></div>
       <div className="sheet"><PluginList pl={pl} /></div>
     </div></div>
   );

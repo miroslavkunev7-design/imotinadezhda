@@ -118,7 +118,9 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .project-detail{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:10px}
 .project-detail section{min-width:0}
 .project-detail section+section{padding-inline-start:16px;border-inline-start:1px solid rgba(184,132,58,.42)}
-.project-detail h3{margin-bottom:10px}
+.section-preview{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:8px;margin-bottom:10px}
+.section-preview img{width:100%;height:62px;object-fit:cover;border-radius:8px;mask-image:linear-gradient(to right,transparent,#000 32%)}
+.project-detail section:nth-child(n+2) .section-preview img,.form-preview img{object-fit:contain;object-position:right center}
 .muted{color:var(--muted);font-size:13.5px}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:2px 11px;border-radius:12px;font-size:13px;font-weight:700;border:1.5px solid}
 .badge.free{color:#0d6a2c;border-color:#49b56b;background:#e3f6e7}
@@ -237,7 +239,9 @@ table.ut td b{color:var(--value)}
 
 /* ---------- action bar ---------- */
 .actw{margin-top:10px}
-.actt{color:#fbe9d9;font-size:13.5px;margin:0 4px 6px;opacity:.9}
+.action-context{grid-template-columns:minmax(0,1fr) min(44%,15rem);margin-bottom:7px}
+.action-context img{height:54px}
+.actt{color:#fbe9d9;font-size:15px;font-weight:700;margin:0 4px}
 .acts{display:grid;grid-template-columns:1.25fr repeat(4,minmax(0,1fr));gap:8px}
 .ab{min-height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 8px;font-size:16px;line-height:1.15;text-align:center;color:#fff1e2;
   border:1.5px solid var(--gold-500);background:linear-gradient(180deg,#8a1a30 0%,#641122 50%,#480a15 100%);
@@ -262,6 +266,15 @@ table.ut td b{color:var(--value)}
 .doc svg{font-size:24px;color:var(--wine-700)}
 .doc small{display:block;color:var(--muted);font-size:13px}
 .doc .go{margin-left:auto;font-size:18px}
+.doc-copy{flex:1;min-width:0;font-weight:700}
+.doc-copy small{font-weight:400}
+.doc-preview{width:min(36%,160px);height:64px;flex:none;overflow:hidden;border-radius:8px;background:#fffdf9}
+.doc-preview img{width:100%;height:100%;object-fit:cover;object-position:center 21%;mask-image:linear-gradient(to right,transparent,#000 22%)}
+.build-details{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:12px;margin-top:12px}
+.build-details .sub4{margin-top:0}
+.build-preview{min-width:0;display:block;padding:6px;border:1px solid rgba(184,132,58,.65);border-radius:11px;background:#fffdf9;overflow:hidden;color:var(--ink-wine);font-weight:700;font-size:14px;cursor:zoom-in}
+.build-preview img{width:100%;height:clamp(89px,18vw,208px);object-fit:contain;mask-image:linear-gradient(to bottom,#000 82%,transparent)}
+.build-preview span{display:block;padding:4px 2px}
 table.kt{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
 table.kt td{padding:6px 6px;border-top:1px solid rgba(92,13,28,.16)}
 table.kt td:last-child{text-align:right;font-weight:700;overflow-wrap:anywhere}
@@ -456,7 +469,7 @@ table.rt tr.on td{background:rgba(246,217,147,.5);font-weight:700}
   </div>
   <nav class="tabs" id="tabs" aria-label="Раздели на проекта"></nav>
   <main id="main"></main>
-  <div class="actw"><p class="actt" id="act-t"></p><div class="acts">
+  <div class="actw"><div class="section-preview action-context"><p class="actt" id="act-t"></p><img src="/mobile/nc-shumen/r-entrance.jpg" alt="" loading="lazy" decoding="async"></div><div class="acts">
     <button class="ab gold" data-act="viewing"><svg class="i"><use href="#i-calendar"/></svg>Запази оглед</button>
     <button class="ab" data-act="inquiry"><svg class="i"><use href="#i-mail"/></svg>Изпрати запитване</button>
     <button class="ab" data-act="compare"><svg class="i"><use href="#i-scale"/></svg>Сравни апартаменти</button>
@@ -576,6 +589,8 @@ readFavorites();
 /* ---------- помощни ---------- */
 function $(s,r){return (r||document).querySelector(s);}
 function ic(n){return '<svg class="i"><use href="#i-'+n+'"/></svg>';}
+function drawingPreview(src){return '<img src="'+src+'" alt="" loading="lazy" decoding="async">';}
+function sectionHeading(icon,title,preview){return '<div class="section-preview"><h3 class="h3">'+ic(icon)+title+'</h3>'+drawingPreview(preview)+'</div>';}
 function num(v,d){var s=v.toFixed(d==null?2:d).split(".");s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g," ");return s.join(",");}
 function eur(v){return num(v,Math.round(v*100)%100?2:0)+" €";}
 function m2(v){return num(v)+" м²";}
@@ -934,7 +949,7 @@ V.overview=function(){
   var f=floorOf(S.floor);
   return '<div class="mg"><div class="pn hero">'+stage3()+'</div>'+
     '<div class="col">'+(f.id?selPanel(true):groundPanel())+'</div></div>'+
-    '<div class="pn project-detail"><section><h3 class="h3">'+ic("building")+'Основна информация</h3><dl class="info">'+
+    '<div class="pn project-detail"><section>'+sectionHeading("building","Основна информация","/mobile/nc-shumen/r-rear.jpg")+'<dl class="info">'+
     '<dt>'+ic("home")+'Тип проект:</dt><dd>Многофамилна жилищна сграда с магазин и гаражи</dd>'+
     '<dt>'+ic("pin")+'Място:</dt><dd>гр. Шумен, кв. 366 · УПИ II-9729</dd>'+
     '<dt>'+ic("file")+'Идентификатор:</dt><dd>83510.668.87</dd>'+
@@ -942,9 +957,9 @@ V.overview=function(){
     '<dt>'+ic("coins")+'Цена:</dt><dd>'+priceLine()+'</dd>'+
     '<dt>'+ic("box")+'Партер:</dt><dd>магазин 55,31 м² и 4 гаража</dd>'+
     '<dt>'+ic("hat")+'Фаза:</dt><dd>Технически проект (01.2026)</dd></dl></section>'+
-    '<section><h3 class="h3">'+ic("hat")+'Етап на завършване</h3><div class="steps"><div>Старт</div><div>Изкоп</div><div>Груб строеж</div><div>Акт 14</div><div>Акт 15</div><div>Акт 16</div></div>'+
+    '<section>'+sectionHeading("hat","Етап на завършване","/mobile/nc-shumen/sheet-section.png")+'<div class="steps"><div>Старт</div><div>Изкоп</div><div>Груб строеж</div><div>Акт 14</div><div>Акт 15</div><div>Акт 16</div></div>'+
     '<p class="note" style="font-size:13.5px;margin-top:12px">Етапите на строителството и срокът за завършване още не са въведени.</p></section>'+
-    '<section><h3 class="h3">'+ic("gem")+'Предимства</h3><ul class="adv"><li>'+ic("check")+'Само 2 апартамента на етаж</li><li>'+ic("check")+'Вариант: 2 мезонета на етажи 2–3</li><li>'+ic("check")+'Асансьор</li><li>'+ic("check")+'4 гаража на партера</li><li>'+ic("check")+'Светла височина 2,70 м</li><li>'+ic("check")+'Балкон към всеки апартамент</li></ul></section></div>';
+    '<section>'+sectionHeading("gem","Предимства","/mobile/nc-shumen/r-aptA.jpg")+'<ul class="adv"><li>'+ic("check")+'Само 2 апартамента на етаж</li><li>'+ic("check")+'Вариант: 2 мезонета на етажи 2–3</li><li>'+ic("check")+'Асансьор</li><li>'+ic("check")+'4 гаража на партера</li><li>'+ic("check")+'Светла височина 2,70 м</li><li>'+ic("check")+'Балкон към всеки апартамент</li></ul></section></div>';
 };
 V.apartments=function(q){
   var list=[1,2,3,4,5,6].map(function(n){return UNITS[n];});
@@ -1001,10 +1016,11 @@ V.plan=function(){
   return h;
 };
 V.build=function(){
+  var sectionSheet="/mobile/nc-shumen/sheet-section.png";
   return '<div class="mg"><div class="pn"><h3>'+ic("hat")+'Строителство</h3><div class="steps"><div>Старт</div><div>Изкоп</div><div>Груб строеж</div><div>Акт 14</div><div>Акт 15</div><div>Акт 16</div></div>'+
     '<p class="note" style="font-size:13.5px;margin-top:12px">Фаза по документи: <b>Технически проект (01.2026)</b>. Етапите на строителството още не са въведени.</p>'+
-    '<p class="sub4">Коти и височини (Разрез А/А)</p><table class="kt"><tr><td>Партер</td><td>±0,00</td></tr><tr><td>Етаж 1</td><td>+3,60</td></tr><tr><td>Етаж 2</td><td>+6,50</td></tr><tr><td>Етаж 3</td><td>+9,40</td></tr><tr><td>Покрив</td><td>+12,60</td></tr><tr><td>Светла височина – жилищни етажи</td><td>2,70 м</td></tr><tr><td>Височина – гаражи</td><td>2,60 м</td></tr></table>'+
-    '<button class="orig" data-act="lb" data-src="/mobile/nc-shumen/sheet-section.png" data-cap="Оригинален чертеж · Разрез А/А">'+ic("file")+'Виж оригиналния чертеж · Разрез А/А</button></div>'+
+    '<div class="build-details"><div><p class="sub4">Коти и височини</p><table class="kt"><tr><td>Партер</td><td>±0,00</td></tr><tr><td>Етаж 1</td><td>+3,60</td></tr><tr><td>Етаж 2</td><td>+6,50</td></tr><tr><td>Етаж 3</td><td>+9,40</td></tr><tr><td>Покрив</td><td>+12,60</td></tr><tr><td>Светла височина – жилищни етажи</td><td>2,70 м</td></tr><tr><td>Височина – гаражи</td><td>2,60 м</td></tr></table></div>'+
+    '<button class="build-preview" data-act="lb" data-src="'+sectionSheet+'" data-cap="Оригинален чертеж · Разрез А/А">'+drawingPreview(sectionSheet)+'<span>Виж чертежа · Разрез А/А</span></button></div></div>'+
     '<div class="pn"><h3>'+ic("gem")+'Материали по проект</h3><table class="kt"><tr><td>Конструкция</td><td>стоманобетонни плочи</td></tr><tr><td>Дограма</td><td>PVC, цвят по каталог</td></tr><tr><td>Спални</td><td>ламиниран паркет</td></tr><tr><td>Коридор, дневен тракт, балкони</td><td>гранитогрес</td></tr><tr><td>Санитарен възел</td><td>гранитогрес и фаянс</td></tr><tr><td>Стени и тавани</td><td>латекс</td></tr><tr><td>Покрив</td><td>хидроизолационна мембрана, топлоизолация</td></tr><tr><td>Гаражи</td><td>шлайфан бетон, ролетни врати</td></tr></table>'+
     '<p class="sub4">Общи части на всеки етаж</p><table class="kt"><tr><td>Входно предверие</td><td>8,23 м²</td></tr><tr><td>Асансьор</td><td>3,05 м²</td></tr><tr><td>Стълбищна клетка</td><td>7,87 м²</td></tr><tr><td>Санитарен възел (само на партера)</td><td>2,23 м²</td></tr><tr><td>Помощно помещение (само на партера)</td><td>1,24 м²</td></tr></table>'+
     '<p class="note">Застроена площ на всяко ниво: 187,50 м².</p></div></div>';
@@ -1013,7 +1029,7 @@ V.gallery=function(){
   return '<div class="pn"><h3>'+ic("image")+'Галерия</h3><div class="grid3">'+GAL.map(function(g,i){return '<button class="gcard'+(i===1||i>=6?' fit':'')+'" data-act="lb" data-src="'+g[0]+'" data-cap="'+g[1]+' (визуализация)"><img src="'+g[0]+'" alt="'+g[1]+'" loading="lazy"><span>'+g[1]+'</span></button>';}).join("")+'</div><p class="note">Изображенията са илюстративни визуализации, не снимки на завършена сграда. По проект сградата е с 3 жилищни етажа и партер.</p></div>';
 };
 V.docs=function(){
-  return '<div class="pn"><h3>'+ic("file")+'Документи</h3><div style="margin-top:10px">'+DOCS.map(function(d){return '<button class="doc" data-act="lb" data-src="'+d[0]+'" data-cap="'+d[1]+'">'+ic("file")+'<span>'+d[1]+'<small>'+d[2]+' · М 1:50 · част Архитектура</small></span><span class="go">'+ic("right")+'</span></button>';}).join("")+'</div></div>';
+  return '<div class="pn"><h3>'+ic("file")+'Документи</h3><div style="margin-top:10px">'+DOCS.map(function(d){return '<button class="doc" data-act="lb" data-src="'+d[0]+'" data-cap="'+d[1]+'">'+ic("file")+'<span class="doc-copy">'+d[1]+'<small>'+d[2]+' · М 1:50 · част Архитектура</small></span><span class="doc-preview">'+drawingPreview(d[0])+'</span><span class="go">'+ic("right")+'</span></button>';}).join("")+'</div></div>';
 };
 /* ---------- рисуване ---------- */
 function renderFavorite(){
@@ -1072,7 +1088,7 @@ function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+
 function form(kind){
   var view=kind==="viewing",title=view?"Запази оглед":"Изпрати запитване",cur=S.floor===0?"":String(S.unit),o=$("#ov");
   var opts='<option value="">— целият проект —</option>'+ALLU().map(function(u){return '<option value="'+u.n+'"'+(String(u.n)===cur?" selected":"")+'>Ап. '+u.n+' · '+m2(u.area)+' · '+ST[u.status]+'</option>';}).join("");
-  o.innerHTML='<form class="dlg" id="frm" novalidate><h3 class="h3">'+ic(view?"calendar":"mail")+title+'</h3><p class="note" style="font-size:14px">Жилищна сграда — Шумен, кв. 366</p>'+
+  o.innerHTML='<form class="dlg" id="frm" novalidate><div class="section-preview form-preview"><div><h3 class="h3">'+ic(view?"calendar":"mail")+title+'</h3><p class="note" style="font-size:14px">Жилищна сграда — Шумен, кв. 366</p></div>'+drawingPreview(floorOf(S.floor).plan)+'</div>'+
     '<div class="form-fields"><label>Име и фамилия<input name="n" required autocomplete="name" maxlength="200"></label>'+
     '<label>Телефон<input name="p" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="+359"></label>'+
     '<label>Имейл<input name="e" type="email" inputmode="email" autocomplete="email" maxlength="200"></label>'+

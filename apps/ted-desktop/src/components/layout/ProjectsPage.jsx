@@ -22,7 +22,7 @@ export default function ProjectsPage({ cases, chats, openCase, newCase, newChatI
   }, []);
   return (
     <div className="page"><div className="page-in" data-testid="projects-page">
-      <div className="page-h"><h1>Проекти</h1><button className="b wine" onClick={newCase}><Icon n="folderPlus" />Нов проект</button>
+      <div className="page-h ted-section-head ted-photo-projects"><h1>Проекти</h1><button className="b wine" onClick={newCase}><Icon n="folderPlus" />Нов проект</button>
         <p>Проектите са казусите на Тед – теми с памет на сървъра. Всичко, казано в чат по казуса, се помни там и се вижда и в сайта. Всеки проект има и папка на този компютър с файловете си.</p></div>
       <div className="sheet ted-section-list">
         {cases.status === "loading" ? <div className="empty"><i className="spin" /> Зареждам казусите…</div> : null}

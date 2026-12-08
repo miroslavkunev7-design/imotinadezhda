@@ -1312,12 +1312,12 @@ html.mini .cb{max-width:84%}
     if(box.dataset.chat===c.id){renderMessages(c);return}
     box.dataset.chat=c.id;
     var d=c.data||{};
-    box.innerHTML='<header class="od-h"><button type="button" class="back" data-back aria-label="Назад към разговорите" title="Назад">'+ic('chevron-left')+'</button>'+
+    box.innerHTML='<div class="chat-overview"><header class="od-h"><button type="button" class="back" data-back aria-label="Назад към разговорите" title="Назад">'+ic('chevron-left')+'</button>'+
         '<span style="width:44px;height:44px;display:grid;place-items:center">'+LOGO[c.platform==='whatsapp'||c.platform==='instagram'?c.platform:'messenger']+'</span><h2>'+esc(cname(c))+'</h2>'+
         (MINI?'<button type="button" data-full aria-label="Отвори в Чат" title="Отвори в Чат">'+ic('maximize-2')+'</button><button type="button" data-close aria-label="Затвори" title="Затвори">'+ic('x')+'</button>':'')+'</header>'+
       '<div class="c-info">'+(d.client_id?'<button type="button" data-client="'+esc(d.client_id)+'">'+ic('user-round')+'Карта на клиента</button>':'')+
         (d.phone?'<a href="tel:'+esc(d.phone)+'">'+ic('phone')+esc(d.phone)+'</a>':'')+
-        '<button type="button" class="realpill" data-real>'+ic('external-link')+'Отвори в '+esc(rlabel(c))+'</button></div>'+
+        '<button type="button" class="realpill" data-real>'+ic('external-link')+'Отвори в '+esc(rlabel(c))+'</button></div></div>'+
       '<div class="c-msgs" id="c-msgs" aria-label="Съобщения"></div>'+
       '<form class="c-comp" id="c-comp"><div class="c-err" id="c-err" role="alert"></div><span class="c-ta"><textarea id="c-text" rows="1" placeholder="Напишете отговор до '+esc(cname(c))+'…" aria-label="Отговор"></textarea></span>'+
         '<button type="submit" class="c-send" id="c-send"'+(sending.has(c.id)?' disabled':'')+'>'+ic('arrow-r')+'Изпрати</button></form>';

@@ -64,7 +64,7 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
 
   return (
     <div className="page"><div className="page-in" data-testid="scheduled-page">
-      <div className="page-h"><h1>Планирани</h1><button className="b wine" onClick={() => edit(null)}><Icon n="plus" />Нова задача</button>
+      <div className="page-h ted-section-head ted-photo-scheduled"><h1>Планирани</h1><button className="b wine" onClick={() => edit(null)}><Icon n="plus" />Нова задача</button>
         <p>Напомняния и въпроси към Тед по график. Изпълняват се само докато програмата е отворена; пропуснатите не се пускат сами – показват се тук с „Изпълни сега“.</p></div>
       {missed.length ? <div className="sheet">
         <div className="sec-h">Пропуснати, докато програмата беше затворена</div>

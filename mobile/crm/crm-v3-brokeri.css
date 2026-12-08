@@ -272,7 +272,9 @@ html:not(.desk) .bsh{left:0;top:0;right:0;height:84px;padding:0 0 0 34px;gap:22p
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 64' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%236c0a1d'/%3E%3Cstop offset='.55' stop-color='%238d1129'/%3E%3Cstop offset='.8' stop-color='%23b2193d'/%3E%3Cstop offset='1' stop-color='%23e34f72'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23a8702c'/%3E%3Cstop offset='.25' stop-color='%23ffe9ad'/%3E%3Cstop offset='.5' stop-color='%23c88f3d'/%3E%3Cstop offset='.75' stop-color='%23fff0c0'/%3E%3Cstop offset='1' stop-color='%23b37a32'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z' fill='url(%23r)'/%3E%3Cpath d='M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0' fill='none' stroke='url(%23g)' stroke-width='3'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
 html:not(.desk) .bsh svg.i{font-size:46px}
 html:not(.desk) .bsh em{font-size:28px}
-html:not(.desk) .bimg,html:not(.desk) #bs-stats::after{width:50%}
+html:not(.desk) .bimg{width:50%}
+html:not(.desk) #bs-stats{padding-top:128px}
+html:not(.desk) #bs-stats::after{width:43%;height:114px;bottom:auto;background-position:center 45%!important}
 html:not(.desk) #bs-restr .bimg{width:36%}
 html:not(.desk) .binfo{max-width:84%}
 html:not(.desk) .binfo .lb{min-height:74px;font-size:34px}

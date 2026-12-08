@@ -97,6 +97,8 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 .ab h2{margin:0 0 10px;font:700 30px var(--serif);color:#6a001b}
 .ab a{color:#8a0d25;font-weight:700}
 .ab button{margin-top:18px;padding:12px 26px;border:0;border-radius:24px;font:700 18px var(--serif);color:#fff3dc;background:linear-gradient(180deg,#b42446,#7a0f22 55%,#4f0716);cursor:pointer}
+.ab-story{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start;margin:0 0 16px}
+.ab-story p{margin:0}.ab-story img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border:1px solid #d5aa63;border-radius:14px}
 .home-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .nav :focus-visible,.go:focus-visible,.filt:focus-visible,.card:focus-visible,.ab :focus-visible{outline:3px solid #e6af3f;outline-offset:3px}
 .f:focus-within{outline:2px solid #ac7234;outline-offset:4px;border-radius:3px}
@@ -157,7 +159,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 
 <div class="ab" id="about" role="dialog" aria-modal="true" aria-labelledby="ab-t"><div>
   <h2 id="ab-t">Недвижими Имоти Надежда</h2>
-  Агенция за недвижими имоти в Шумен, Варна, Бургас и Нови пазар – продажба и отдаване под наем на апартаменти, къщи, парцели и търговски имоти, съдействие за кредит и нотариус.<br><br>
+  <section class="ab-story"><p>Агенция за недвижими имоти в Шумен, Варна, Бургас и Нови пазар – продажба и отдаване под наем на апартаменти, къщи, парцели и търговски имоти, съдействие за кредит и нотариус.</p><img src="/desktop-home-assets/city-shumen.webp" alt="" width="240" height="180" loading="lazy" decoding="async"></section>
   Телефон: <a href="tel:+359898977370">0898 977 370</a><br>Имейл: <a href="mailto:office@imotinadezhda.bg">office@imotinadezhda.bg</a><br><a href="/privacy.html">Политика за поверителност</a>
   <br><button type="button" id="abX">Затвори</button>
 </div></div>

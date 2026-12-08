@@ -458,7 +458,7 @@ html.desk .r-filt .r-sel{grid-column:auto!important}
   -webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,transparent 0%,#000 18%,#000 86%,transparent 100%),linear-gradient(90deg,#000 0%,#000 72%,transparent 100%);mask-composite:intersect
 }
 #olist .oc>*,.od-card>*{z-index:2}
-#olist .oc .op,.od-card>.op{
+#olist .oc .op,.od-card .r-overview>.op{
   z-index:0!important;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 0%,#000 30%,rgba(0,0,0,.82) 48%,rgba(0,0,0,.42) 68%,rgba(0,0,0,.12) 84%,transparent 100%);
   mask-image:linear-gradient(270deg,#000 0%,#000 30%,rgba(0,0,0,.82) 48%,rgba(0,0,0,.42) 68%,rgba(0,0,0,.12) 84%,transparent 100%)
@@ -570,10 +570,12 @@ html.desk #olist .oc .oca{font-size:27px!important}
   background:var(--rlinen),radial-gradient(120% 88% at 38% 36%,rgba(255,252,247,0) 26%,rgba(70,16,24,.08) 100%),linear-gradient(180deg,#fffdf8 0%,#f4e2cc 100%);
   box-shadow:inset 0 1.4px 0 rgba(255,255,255,.88),inset 0 0 22px rgba(255,255,255,.14),0 1px 2px rgba(80,20,24,.12),0 10px 18px -8px rgba(70,16,24,.26),0 28px 48px -16px rgba(55,10,18,.38)
 }
-.od-card>.op{
-  position:absolute;right:0;top:0;bottom:0;width:34%;z-index:0;pointer-events:none;
+.od-card .r-overview{position:relative;isolation:isolate}
+.od-card .r-overview>.op{
+  position:absolute;right:-22px;top:-22px;bottom:0;width:39%;z-index:0;pointer-events:none;
   background-size:cover;background-position:center
 }
+.od-card .r-overview-summary{position:relative;z-index:2;max-width:74%}
 .od-card .od-h{
   position:relative;z-index:2;min-height:84px;padding:4px 8px 12px 4px;gap:14px;
   background:none;border:0;box-shadow:none;color:#3b0a0e
@@ -582,7 +584,7 @@ html.desk #olist .oc .oca{font-size:27px!important}
   color:#3b0a0e;text-shadow:none;white-space:normal;overflow:visible;text-overflow:unset;flex:1 1 240px;font-size:34px
 }
 .od-card .od-h>svg.i:first-child{box-shadow:inset 0 1.6px 0 rgba(255,232,234,.5),inset 0 -8px 12px rgba(40,0,10,.32),0 4px 12px rgba(60,10,20,.32)}
-.od-card .od-secs{position:relative;z-index:2;max-width:72%;padding:0 8px 110px 4px}
+.od-card .od-secs{position:relative;z-index:2;padding:0 8px 110px 4px}
 .od-card .v3-specs{
   margin:4px 0 0;padding:10px 0 16px;border-radius:0;background:none;box-shadow:none;
   grid-template-columns:repeat(2,minmax(0,1fr))
@@ -603,15 +605,25 @@ html.desk #olist .oc .oca{font-size:27px!important}
 .od-card .od-sec{
   position:relative;margin:0;padding:22px 0 8px;border-radius:0;background:none;box-shadow:none;overflow:visible
 }
-.od-card .od-sec::after{display:none}
 .od-card .od-sec + .od-sec{
   background-image:linear-gradient(90deg,transparent,rgba(90,30,30,.28),transparent);
   background-size:100% 1px;background-repeat:no-repeat;background-position:0 0
 }
 .od-card .v3-st{
-  position:relative;left:auto;top:auto;width:auto;height:auto;margin:0 0 10px;padding:0;
+  position:relative;isolation:isolate;left:auto;top:auto;width:auto;height:auto;min-height:110px;
+  margin:0 0 12px;padding:0 42% 0 0;
   background:none;filter:none;color:#3b0a0e;text-shadow:none;font:700 32px/1.1 var(--serif)
 }
+.od-card .v3-st::after{
+  content:"";position:absolute;inset:0 0 0 auto;z-index:-1;width:40%;border-radius:18px;pointer-events:none;
+  background:var(--rent-preview) center/cover no-repeat;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 62%);
+  mask-image:linear-gradient(90deg,transparent 0%,#000 62%)
+}
+.od-card .v3-info{--rent-preview:url(assets/field-home.webp)}
+.od-card .r-sec-calc{--rent-preview:url(assets/field-budget.webp)}
+.od-card .r-sec-docs{--rent-preview:url(assets/k-documents.webp)}
+.od-card .r-sec-payments{--rent-preview:url(assets/field-calendar.webp)}
 .od-card .v3-st svg.i{color:#7b1020}
 .od-card .v3-rows,.od-card .r-box{max-width:100%;margin:0;padding:0}
 .od-card .v3-kv{border-bottom:0;background-image:linear-gradient(90deg,transparent,rgba(90,30,30,.18),transparent);background-size:100% 1px;background-repeat:no-repeat;background-position:0 100%;text-shadow:none}

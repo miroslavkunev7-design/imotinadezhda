@@ -27,6 +27,11 @@
     #fav-status{color:#624a45}
     .fav-panel{margin-top:1.6rem;padding:clamp(.85rem,2.4vw,1.5rem);border-radius:1rem;border:1px solid #d5b389;background:linear-gradient(150deg,#fffdfa,#fbefdf);box-shadow:0 10px 24px rgba(62,23,33,.08)}
     .fav-panel section:not([hidden])+section:not([hidden]){margin-top:1.6rem}
+    .fav-section-heading{position:relative;isolation:isolate;min-height:5rem;display:flex;align-items:center;margin-bottom:.6rem}
+    .fav-section-heading h2{width:54%;margin:0}
+    .fav-section-heading figure{position:absolute;inset:0 0 0 auto;width:46%;margin:0;overflow:hidden;border-radius:.65rem;z-index:-1}
+    .fav-section-heading img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 43%;mask-image:linear-gradient(to right,transparent,#000 33%)}
+    .fav-section-heading figcaption{position:absolute;right:.4rem;bottom:.4rem;padding:.17rem .42rem;border-radius:.25rem;background:#3e171b;color:#fff4e5;font-size:.72rem;font-weight:700}
     ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}
     .fav-row{display:flex;gap:.75rem 1rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);padding:.75rem 0}
     .fav-row img{width:clamp(3.75rem,10vw,6rem);aspect-ratio:4/3;object-fit:cover;border-radius:.4rem}
@@ -65,7 +70,13 @@
         <ul id="fav-listing-list"></ul>
       </section>
       <section id="fav-unit-section" aria-labelledby="fav-unit-title" hidden>
-        <h2 id="fav-unit-title">Ново строителство</h2>
+        <div class="fav-section-heading">
+          <h2 id="fav-unit-title">Ново строителство</h2>
+          <figure>
+            <img src="/mobile/nc-shumen/r-maket.jpg" alt="Макет на жилищната сграда в Шумен" loading="lazy" decoding="async">
+            <figcaption>Визуализация</figcaption>
+          </figure>
+        </div>
         <ul id="fav-unit-list"></ul>
       </section>
     </div>

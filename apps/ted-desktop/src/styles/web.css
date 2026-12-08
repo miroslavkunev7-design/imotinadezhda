@@ -46,9 +46,54 @@
 .ted-web .ted-section-list .task .acts{min-width:0;flex-wrap:wrap}
 .ted-web .ted-connection-list .tx,.ted-web .ted-section-list .tx{overflow-wrap:anywhere}
 
+/* Built-in agency artwork is separate from chats, files and project records. */
+.ted-web .ted-photo-projects{--ted-section-image:url("../../../../mobile/crm/assets/card-properties.webp")}
+.ted-web .ted-photo-agents{--ted-section-image:url("../../../../mobile/crm/assets/ted-house-v1.webp")}
+.ted-web .ted-photo-library{--ted-section-image:url("../../../../mobile/crm/assets/card-deals.webp")}
+.ted-web .ted-photo-scheduled{--ted-section-image:url("../../../../mobile/crm/assets/card-viewings.webp")}
+.ted-web .ted-photo-plugins,.ted-web .ted-setting-head{--ted-section-image:url("../../../../mobile/crm/assets/co-interior.jpg")}
+.ted-web :is(.ted-section-head,.ted-setting-head){
+  --ted-art-width:42%;
+  position:relative;
+  min-height:148px;
+  padding:18px calc(var(--ted-art-width) + 22px) 18px 22px;
+  border:1px solid var(--p-hair-2);
+  border-radius:var(--p-r-md);
+  overflow:hidden;
+  background:#fff6e9;
+}
+.ted-web :is(.ted-section-head,.ted-setting-head)::after{
+  content:"";
+  position:absolute;
+  inset:0 0 0 auto;
+  width:var(--ted-art-width);
+  border-left:1px solid var(--p-hair-2);
+  background:var(--ted-section-image) center / cover no-repeat;
+}
+.ted-web .ted-section-head h1{flex-basis:100%;color:#65162e;text-shadow:none}
+.ted-web .ted-section-head p{color:#5d3b43;line-height:1.45}
+.ted-web .ted-section-head .b{max-width:100%;white-space:normal}
+.ted-web .ted-setting-head{min-height:110px;margin-bottom:16px}
+.ted-web .ted-setting-head h3{margin:0 0 6px;color:#65162e;font-size:23px}
+.ted-web .ted-setting-head .lead{margin:0;color:#5d3b43}
+.ted-web .set-ph .ted-setting-head h3{display:none}
+.ted-web .home-plugins{display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr)}
+.ted-web .home-plugins::after{
+  content:"";
+  border-left:1px solid var(--p-hair-2);
+  background:url("../../../../mobile/crm/assets/ted-house-v1.webp") center 58% / cover no-repeat;
+}
+
 @media (max-width:640px){
   .ted-web .login-card{max-width:calc(100vw - 32px)}
   .ted-web .pane .hrow{flex-wrap:wrap}
   .ted-web .pane .hrow>.grow{flex-basis:10em;min-width:0}
   .ted-web .ted-section-list .task .acts{width:100%;margin-left:0}
+  .ted-web :is(.ted-section-head,.ted-setting-head){
+    --ted-art-width:34%;
+    padding:14px calc(var(--ted-art-width) + 12px) 14px 14px;
+  }
+  .ted-web .home-plugins{grid-template-columns:minmax(0, 7fr) minmax(0, 3fr)}
+  .ted-web .home-plugins .hp-row{gap:7px;padding-inline:8px}
+  .ted-web .home-plugins .hp-ic{width:25px;height:25px}
 }

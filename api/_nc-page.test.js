@@ -262,7 +262,12 @@ test("публични форми: валидиране (име, телефон 
   const { NC, A } = withAdapter("", "mobile/nc.js", { fetch });
   const M = model(); NC._test.use(A, M);
   const html = A.contactForms(M, M.units[0]);
-  assert.ok(/id="nc-inquiry"/.test(html) && /id="nc-viewing"/.test(html) && /ph29\.webp/.test(html) && /ph33\.webp/.test(html));
+  assert.ok(/id="nc-inquiry"/.test(html) && /id="nc-viewing"/.test(html));
+  assert.strictEqual((html.match(/class="nc-request-preview"/g) || []).length, 1);
+  assert.match(html, /src="[^"]*\/nd\/ph27\.webp" alt=""/);
+  const withCover = A.contactForms({ ...M, cover: { url: "https://example.test/cover.jpg" } }, M.units[0]);
+  assert.strictEqual((withCover.match(/class="nc-request-preview"/g) || []).length, 1);
+  assert.match(withCover, /src="https:\/\/example\.test\/cover\.jpg" alt="Корица на проекта"/);
   assert.ok(/Политиката за поверителност/.test(html));
   assert.ok(NC.validPhoneOrMail("0888 123 456", "") && NC.validPhoneOrMail("", "a@b.bg") && !NC.validPhoneOrMail("12", "x@"));
   assert.ok(/^\d{4}-\d\d-\d\d$/.test(NC.util.today()));

@@ -106,6 +106,10 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
 .pc em{font-style:normal;font-weight:700;font-size:17px;color:#8d1530;margin-top:5px}
 .empty{padding:22px 14px;text-align:center;font-size:15px;line-height:1.45;color:#6b4a40}
 .empty a{display:inline-block;margin-top:12px;padding:10px 18px;border-radius:14px;background:linear-gradient(150deg,#fff0aa,#f3a518);color:#640319;font-weight:700}
+.mobile-about{text-align:left}
+.mobile-about-story{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;align-items:start;margin-bottom:8px}
+.mobile-about-story p{grid-area:1/1}.mobile-about-story img{grid-area:1/2;display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border:1px solid #d5aa63;border-radius:12px}
+@media (max-width:680px){.mobile-about-story{display:flow-root}.mobile-about-story img{float:right;width:40%;margin:0 0 8px 10px}}
 
 /* 1:1 with the approved reference: its artwork is the page, only live values and tap areas are drawn on top */
 .hdr{filter:none}.hdr>img,.brand>*{opacity:0}.nav{color:transparent}.nav i{opacity:0}.nav .me img{opacity:0}
@@ -306,7 +310,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
   function closeAbout() { st.inert = false; $("sheet").hidden = true; $("about").focus(); }
   $("about").onclick = function (e) {
     e.preventDefault(); st.inert = true; $("sheet").hidden = false; $("sh-x").focus(); $("sh-t").firstChild.nodeValue = "Имоти Надежда"; $("sh-s").textContent = "Недвижими имоти · Шумен · Варна · Бургас · Нови пазар";
-    $("sh-list").innerHTML = '<div class="empty" style="text-align:left">Вашият надежден партньор в недвижимите имоти. Помагаме Ви да купите, продадете или наемете имот – с лично отношение, познаване на местния пазар и внимание към всеки детайл, от първия оглед до финализирането на сделката.<br><a href="tel:+359898977370">0898 977 370</a><br><a href="mailto:office@imotinadezhda.bg">office@imotinadezhda.bg</a><br><a href="/privacy.html">Политика за поверителност</a></div>';
+    $("sh-list").innerHTML = '<div class="empty mobile-about"><section class="mobile-about-story"><img src="/desktop-home-assets/city-shumen.webp" alt="" width="240" height="180" loading="lazy" decoding="async"><p>Вашият надежден партньор в недвижимите имоти. Помагаме Ви да купите, продадете или наемете имот – с лично отношение, познаване на местния пазар и внимание към всеки детайл, от първия оглед до финализирането на сделката.</p></section><a href="tel:+359898977370">0898 977 370</a><br><a href="mailto:office@imotinadezhda.bg">office@imotinadezhda.bg</a><br><a href="/privacy.html">Политика за поверителност</a></div>';
   };
   $("sh-x").onclick = closeAbout;
   $("sheet").onclick = function (e) { if (e.target === this) closeAbout(); };

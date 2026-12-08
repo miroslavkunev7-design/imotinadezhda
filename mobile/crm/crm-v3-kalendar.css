@@ -294,3 +294,10 @@ html.desk .v3-sl .val{font-size:28px}
 .v3-sel:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #e6bf5b,0 0 18px rgba(246,212,142,.75)}
 /* формата: първо „Тип събитие“, после детайлите */
 .ev-right{order:-1}
+
+.ev-bar{isolation:isolate;overflow:hidden}
+.ev-bar::after{
+  content:"";position:absolute;inset:0 0 0 auto;width:42%;z-index:-1;pointer-events:none;
+  background:url(assets/field-calendar.webp) center 53%/cover no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 60%)
+}

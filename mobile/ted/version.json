@@ -1,25 +1,41 @@
 {
- "version": "0.1.13.2-web",
+ "version": "0.1.13.3-web",
  "files": [
   {
    "path": "assets/avatar-DwwV80Pj.webp",
    "size": 22324
   },
   {
-   "path": "assets/bridge.web-4hGwovkQ.js",
+   "path": "assets/bridge.web-CuamWw5_.js",
    "size": 51663
+  },
+  {
+   "path": "assets/card-deals-BGW3kRyK.webp",
+   "size": 37744
+  },
+  {
+   "path": "assets/card-properties-mBaXWZFz.webp",
+   "size": 79726
+  },
+  {
+   "path": "assets/card-viewings-d6LZUNOT.webp",
+   "size": 30840
+  },
+  {
+   "path": "assets/co-interior-OmPO3CZV.jpg",
+   "size": 122890
   },
   {
    "path": "assets/house-kA3kMyAG.webp",
    "size": 166040
   },
   {
-   "path": "assets/index-CexMmFWw.js",
-   "size": 538090
+   "path": "assets/index-BB8Pt5mV.js",
+   "size": 538425
   },
   {
-   "path": "assets/index-qOFvK4LZ.css",
-   "size": 160752
+   "path": "assets/index-FxyPQwT8.css",
+   "size": 162652
   },
   {
    "path": "assets/logo-BZhz9VFg.png",

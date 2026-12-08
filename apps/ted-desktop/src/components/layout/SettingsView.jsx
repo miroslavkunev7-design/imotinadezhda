@@ -26,7 +26,10 @@ export const SHORTCUTS = ([["Нов чат", "Ctrl + Shift + O"], ["Търсен
 const KIND = { fact: "запомнен факт", message: "от разговор", summary: "резюме" };
 // A bridge call that never rejects: an IPC failure becomes an ordinary error result.
 const call = async (fn) => { try { return await fn(); } catch { return { ok: false, error: "Вътрешна грешка в програмата." }; } };
-const H = ({ k, lead }) => <><h3>{rowName(k)}</h3>{lead ? <p className="lead">{lead}</p> : null}</>;
+function H({ k, lead }) {
+  const content = <><h3>{rowName(k)}</h3>{lead ? <p className="lead">{lead}</p> : null}</>;
+  return ted.web ? <header className="ted-setting-head">{content}</header> : content;
+}
 
 // A write whose outcome is unknown (timeout, 5xx after sending): never reported as "not saved".
 const UNSURE_MEM = (r) => "Не е ясно дали е запомнено: " + (r.error || "няма отговор от сървъра.") + " Потърсете го в „Памет“, преди да опитате отново.";

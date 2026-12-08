@@ -5,7 +5,7 @@ import { ROLES, SKILLS } from "../../lib/consts.js";
 export default function AgentsPage({ S, setRole, openSkill }) {
   return (
     <div className="page"><div className="page-in" data-testid="agents-page">
-      <div className="page-h"><h1>Агенти</h1><p>Умения и роли на Тед. Тед избира ролята автоматично според въпроса. Ръчният избор тук важи, докато не върнете „Автоматично“.</p></div>
+      <div className="page-h ted-section-head ted-photo-agents"><h1>Агенти</h1><p>Умения и роли на Тед. Тед избира ролята автоматично според въпроса. Ръчният избор тук важи, докато не върнете „Автоматично“.</p></div>
       <div className="sheet">
         <div className="sec-h">Роля на Тед</div>
         <div className="grid-cards">{ROLES.map((r) => <button key={r.id} className={"gcard" + (S.role === r.id ? " on" : "")} onClick={() => setRole(r)}><span className="em">{r.em}</span><span><b>{r.name}</b><small>{r.sub}</small></span></button>)}</div>

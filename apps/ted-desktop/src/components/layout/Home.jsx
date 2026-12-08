@@ -1,5 +1,6 @@
 import React from "react";
 import Icon from "../Icon.jsx";
+import { ted } from "../../bridge.js";
 
 // Home chips: ChatGPT's three (Създай изображение, Пиши или редактирай, Потърси нещо) + Тед's own (Намери имот,
 // Прегледай документи, Прикачи имот) + „Още ▾“ (the six example groups). A chip only fills or arms the composer –
@@ -23,16 +24,17 @@ export function HomeChips({ c, phone }) {
 
 // Plugin rows under the composer in „Работа“ (ChatGPT Work, ref 01): icon, name, one line, status or „Свържи“.
 export function HomePlugins({ rows }) {
+  const list = rows.map((r) => (
+    <div className="hp-row" key={r.id}>
+      <span className="hp-ic"><Icon n={r.icon} /></span>
+      <b>{r.name}</b>
+      <span className="hp-d">{r.desc}</span>
+      {r.action ? <button className="lnk hp-a" onClick={r.action.fn}>{r.action.label}</button> : <span className={"status " + r.st}>{r.status}</span>}
+    </div>
+  ));
   return (
     <div className="home-plugins" data-testid="home-plugins" aria-label="Свързани услуги">
-      {rows.map((r) => (
-        <div className="hp-row" key={r.id}>
-          <span className="hp-ic"><Icon n={r.icon} /></span>
-          <b>{r.name}</b>
-          <span className="hp-d">{r.desc}</span>
-          {r.action ? <button className="lnk hp-a" onClick={r.action.fn}>{r.action.label}</button> : <span className={"status " + r.st}>{r.status}</span>}
-        </div>
-      ))}
+      {ted.web ? <div className="hp-list">{list}</div> : list}
     </div>
   );
 }

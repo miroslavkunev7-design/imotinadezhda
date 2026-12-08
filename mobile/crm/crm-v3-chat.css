@@ -109,12 +109,9 @@ html.desk .oflow{margin:18px calc(var(--xL,24px) - 26px) 0;padding:26px 26px 26p
 html.desk #ocols #odet{margin:24px 0 0!important}
 html.desk #ocols #odet:empty{display:grid;place-items:center}
 html.desk #ocols #odet:empty::before{font:700 30px/1.4 var(--cond)!important;color:#3d1d18!important}
-/* горната лента: крем + ясна снимка отдясно */
+/* Заглавие, действия и една снимка за разговора. */
 #odet .od-h{position:relative;isolation:isolate;flex:none;height:auto!important;min-height:120px;padding:20px 24px 20px 26px!important;gap:18px!important;color:#3b0a0e!important;
   background:none!important;border:0!important;border-bottom:1.5px solid rgba(214,163,92,.45)!important;box-shadow:none!important}
-#odet .od-h::before{content:"";position:absolute;right:0;top:0;bottom:0;width:50%;z-index:-1;pointer-events:none;
-  background:url(assets/nd/ph13.jpg) 50% 62%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
-  -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 #odet .od-h>span{flex:none;width:70px!important;height:70px!important;border-radius:50%;background:radial-gradient(120% 90% at 30% 18%,#fff,rgba(255,250,244,.96) 55%,rgba(248,232,212,.95));
   box-shadow:0 0 0 3px #f1c37f,0 0 16px rgba(240,196,110,.5)}
 #odet .od-h>span svg{width:40px;height:40px}
@@ -125,11 +122,8 @@ html.desk #ocols #odet:empty::before{font:700 30px/1.4 var(--cond)!important;col
 #odet .od-h .real{margin-left:auto}
 #odet .od-h .back{background:radial-gradient(circle at 35% 28%,#fffbe8 0%,#f7dfa0 35%,#d9a650 75%,#b98235 100%)!important;box-shadow:0 0 0 1.5px #fff2c4 inset,0 4px 10px rgba(0,0,0,.35),0 0 14px rgba(255,220,150,.6)!important}
 #odet .od-h .back svg.i{color:#5a0a12!important;stroke-width:2.8!important}
-/* лентата с информацията: пилюли + ясна снимка отдясно */
+/* Действия за разговора. */
 #odet .c-info{position:relative;isolation:isolate;flex:none;margin:0!important;padding:16px 24px 16px!important;gap:12px!important;border-bottom:1.5px solid rgba(214,163,92,.32)}
-#odet .c-info::before{content:"";position:absolute;right:0;top:0;bottom:0;width:46%;z-index:-1;pointer-events:none;
-  background:url(assets/nd/ph20.jpg) 50% 50%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
-  -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 #odet .c-info a,#odet .c-info button{display:inline-flex;align-items:center;gap:12px;height:54px!important;padding:0 22px!important;border-radius:18px!important;font:700 25px/1 var(--cond)!important;color:#14070a!important;
   background:linear-gradient(180deg,#fffdf9,#fcf1e7)!important;box-shadow:0 0 0 1.5px rgba(226,180,120,.75),0 0 14px rgba(255,214,160,.45),0 8px 14px -10px rgba(80,30,10,.45)!important}
 #odet .c-info svg.i{color:#7b1020!important;stroke-width:2.6!important}
@@ -181,7 +175,6 @@ html.mini #ocols #odet{margin:0!important;border-radius:0!important;box-shadow:n
 html.mini .ocols .olist#olist{padding:16px 14px 20px!important}
 html.mini #odet .od-h{min-height:104px;padding:14px 16px!important}
 html.mini #odet .od-h h2{max-width:none;font-size:36px!important}
-html.mini #odet .od-h::before{width:44%}
 html.mini #odet .c-info{padding:12px 14px!important}
 html.mini #odet .c-hint{margin:12px 12px 0!important}
 html.mini #odet .c-msgs{margin:12px 12px 0!important}
@@ -251,4 +244,30 @@ html:not(.mini) #olist .oc::before { width: 30%; opacity: .46; }
   html:not(.mini) #odet .c-day { font-size: 30px !important; }
   html:not(.mini) #odet .c-comp textarea { min-height: 104px; font-size: 41px !important; }
   html:not(.mini) #odet .c-send { height: 114px !important; font-size: 39px !important; }
+}
+
+#odet .chat-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  flex: none;
+  background: #fff7eb;
+  border-bottom: 1.5px solid #e8caa5;
+}
+#odet .chat-overview::after {
+  content: "";
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  border-left: 1.5px solid #e8caa5;
+  background: url(assets/nd/ph13.jpg) center 59% / cover no-repeat;
+}
+#odet .chat-overview > :is(.od-h,.c-info) { grid-column: 1; min-width: 0; border-bottom: 0 !important; }
+#odet .chat-overview .od-h h2 { max-width: none; }
+#odet .chat-overview .c-info :is(a,button) { max-width: 100%; }
+html.mini #odet .chat-overview { display: block; }
+html.mini #odet .chat-overview::after { content: none; }
+@media (max-width: 720px) {
+  html:not(.mini) #odet .chat-overview { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  html:not(.mini) #odet .chat-overview::after { grid-row: 1; }
+  html:not(.mini) #odet .chat-overview .c-info { grid-column: 1 / -1; }
+  html:not(.mini) #odet .chat-overview .od-h h2 { white-space: normal; overflow-wrap: anywhere; }
 }

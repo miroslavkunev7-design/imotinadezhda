@@ -435,3 +435,16 @@ html.desk .itop .hero-sub br{display:none}
 /* 11.11 TASK-004: компютър – етикетите на филтрите („Цена от – до“, „Най-нови“) се побират целите, без „…“ */
 html.desk .ipanel .chip .flab{font-size:20.5px!important;letter-spacing:-.15px}
 html.desk .ipanel .chip .val{letter-spacing:-.1px}
+
+/* Илюстрацията е в заглавието на филтрите, извън полетата. */
+html:not(.desk) .ipanel .ititle::after{
+  content:"";align-self:stretch;width:42%;margin-left:auto;pointer-events:none;border-radius:16px;
+  background:url(assets/field-location.webp) center 52%/cover no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 38%)
+}
+html.desk .ipanel .i-q{padding-right:clamp(72px,8%,160px);isolation:isolate}
+html.desk .ipanel .i-q::after{
+  content:"";position:absolute;inset:2px 2px 2px auto;width:min(22%,140px);z-index:-1;
+  pointer-events:none;border-radius:22px;background:url(assets/field-location.webp) center 52%/cover no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 60%)
+}

@@ -119,9 +119,6 @@ html.desk .mchip{height:70px;padding:0 26px;font-size:28px}
 /* лентата със заглавието: крем + ясна снимка отдясно */
 #odet .od-h{position:relative;isolation:isolate;height:auto!important;min-height:132px;padding:22px 26px 22px 22px!important;gap:20px!important;color:#3b0a0e!important;
   background:none!important;border:0!important;border-bottom:1.5px solid rgba(214,163,92,.45)!important;box-shadow:none!important}
-#odet .od-h::before{content:"";position:absolute;right:0;top:0;bottom:0;width:50%;z-index:-1;pointer-events:none;
-  background:url(assets/nd/ph13.jpg) 50% 60%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
-  -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 #odet .od-h>svg.i{width:66px;height:66px;padding:15px;border-radius:50%;font-size:66px!important;color:#ffe9b8!important;stroke-width:2!important;flex:none;
   background:radial-gradient(circle at 35% 28%,#b42446 0%,#7d0f22 58%,#55071a 100%);box-shadow:0 0 0 3px #f1c37f,0 0 16px rgba(240,196,110,.55)}
 #odet .od-h h2{flex:1;min-width:0;max-width:56%;white-space:normal!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
@@ -135,7 +132,6 @@ html.desk .mchip{height:70px;padding:0 26px;font-size:28px}
 #odet .od-h .back svg.i{color:#5a0a12!important;stroke-width:2.8!important}
 /* подател · до · час – редове „иконка · стойност“ с тънки златни линии (без снимка) */
 #odet .od-info{display:block!important;margin:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;min-height:0}
-#odet .od-ph{display:none!important}
 #odet .od-c{border-right:0!important;padding:16px 30px 6px!important;gap:0!important}
 #odet .od-c a,#odet .od-c span{min-height:62px;padding:10px 0;gap:16px!important;border-bottom:1.5px solid rgba(214,163,92,.32);font:700 29px/1.25 var(--cond)!important;color:#14070a!important;overflow-wrap:anywhere}
 #odet .od-c a{color:#14070a!important}
@@ -288,3 +284,25 @@ html:not(.desk) #fwin .ev-err { min-height: 0; padding: 0 14px; }
 html:not(.desk) #fwin .ev-acts { position: sticky; bottom: 0; gap: 10px; padding: 10px 14px; background: #f9e5d1; }
 html:not(.desk) #fwin .ea { flex: 1; height: 45px; min-width: 0; font-size: 16px; }
 html:not(.desk) #fwin .ea svg.i { font-size: 20px; }
+
+#odet .mail-envelope {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  background: #fff7eb;
+  border-bottom: 1.5px solid #e8caa5;
+}
+#odet .mail-envelope::after {
+  content: "";
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  border-left: 1.5px solid #e8caa5;
+  background: url(assets/field-email.webp) center / cover no-repeat;
+}
+#odet .mail-envelope > :is(.od-h,.od-info) { grid-column: 1; min-width: 0; }
+#odet .mail-envelope .od-h h2 { max-width: none; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  #odet .mail-envelope::after { grid-row: 1; }
+  #odet .mail-envelope .od-h { flex-wrap: wrap; gap: 12px !important; }
+  #odet .mail-envelope .od-h h2 { flex-basis: 100%; order: 1; }
+  #odet .mail-envelope .od-info { grid-column: 1 / -1; }
+}

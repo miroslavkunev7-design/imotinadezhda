@@ -1507,27 +1507,28 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       (pn.paid?(pn.upto!==pn.k?'Платено е напред до '+monName(pn.upto):'Всичко е наред за този месец'):(dd.late?'Трябваше да плати на ':'Трябва да плати до ')+dd.txt)+'</span></div>'+
       (pn.paid?'':'<button type="button" class="r-now-b" data-paymon="'+pn.k+'">'+ic('check')+'Отбележи платено</button>')+'</div>':'';
     var mons=monthsOf(r),MST={ok:'платен',late:'неплатен',cur:'този месец',fut:'предстои'};
-    box.innerHTML='<div class="od-card">'+
-      '<span class="op" style="background-image:url('+photoOf(r)+')"></span>'+
+    box.innerHTML='<div class="od-card"><div class="r-overview">'+
+      '<span class="op" aria-hidden="true" style="background-image:url('+photoOf(r)+')"></span>'+
       '<header class="od-h">'+ic('key-round')+'<h2>'+esc(r.title||'Наем')+'</h2>'+
         '<button type="button" class="rpill '+s+'" data-toggle-status>'+ST_TXT[s]+'</button>'+
         '<button type="button" class="v3-edit" data-edit aria-label="Редактирай наема" title="Редактирай">'+ic('pencil')+'<span>Редактирай</span></button>'+
         (desk?'<button type="button" data-collapse aria-label="Затвори" title="Затвори">'+ic('x')+'</button>':'<button type="button" data-collapse aria-label="Свий" title="Свий">'+ic('chevron-up')+'</button>')+'</header>'+
-      '<div class="od-secs">'+nowHtml+
-      '<div class="v3-specs r-specs">'+vt('coins',eur(r.rent),'Наем / месец')+vt('shield',num(r.deposit)?eur(r.deposit):'','Депозит')+vt('calendar',per,'Период')+vt('user-round',r.tenant||'','Наемател')+'</div>'+
+      '<div class="r-overview-summary">'+nowHtml+
+      '<div class="v3-specs r-specs">'+vt('coins',eur(r.rent),'Наем / месец')+vt('shield',num(r.deposit)?eur(r.deposit):'','Депозит')+vt('calendar',per,'Период')+vt('user-round',r.tenant||'','Наемател')+'</div></div></div>'+
+      '<div class="od-secs">'+
       '<section class="od-sec v3-info"><h3 class="v3-st">'+ic(tp.icon)+'Данни за наема</h3><div class="v3-rows">'+
         kv('pin','Адрес',[r.city,r.hood,r.address].filter(Boolean).join(', '))+kv(tp.icon,'Имот',[r.type,r.rooms?r.rooms+' стаи':'',r.area?r.area+' м²':''].filter(Boolean).join(' • '))+
         kv('user','Собственик (наемодател)',r.owner)+kv('phone','Тел. собственик',r.ownerPhone,tel(r.ownerPhone))+
         kv('user-round','Наемател (живее в имота)',r.tenant)+kv('phone','Тел. наемател',r.tenantPhone,tel(r.tenantPhone))+
         kv('calendar-check','Плаща всеки месец на',num(r.payDay)?num(r.payDay)+'-о число':'')+'</div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('calculator')+'Кой колко получава</h3><div class="r-box" id="r-calc">'+calcHtml(r)+'</div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('file-text')+'Документи ('+files.length+')</h3><div class="r-box">'+
+      '<section class="od-sec r-sec-calc"><h3 class="v3-st">'+ic('calculator')+'Кой колко получава</h3><div class="r-box" id="r-calc">'+calcHtml(r)+'</div></section>'+
+      '<section class="od-sec r-sec-docs"><h3 class="v3-st">'+ic('file-text')+'Документи ('+files.length+')</h3><div class="r-box">'+
         '<div class="r-slots">'+['contract','rent','other'].map(function(k){return '<label class="r-slot">'+ic(FK[k].icon)+FK[k].label+'<small>Прикачи файл</small><input type="file" data-up="'+k+'" multiple></label>'}).join('')+'</div>'+
         '<div class="r-files">'+(files.length?files.map(function(f,i){var k=FK[f.kind]||FK.other;
           return '<div class="r-file">'+ic(k.icon)+'<span class="fn"><b>'+esc(f.name)+'</b><span>'+k.label+' • '+bgd(f.at)+'</span></span>'+
             '<button type="button" data-open="'+i+'" aria-label="Отвори" title="Отвори">'+ic('link')+'</button><button type="button" data-rm="'+i+'" aria-label="Премахни" title="Премахни">'+ic('trash-2')+'</button></div>'}).join('')
           :'<p class="r-none">Няма прикачени документи.</p>')+'</div></div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('calendar-days')+'Плащания по месеци</h3><div class="r-box">'+
+      '<section class="od-sec r-sec-payments"><h3 class="v3-st">'+ic('calendar-days')+'Плащания по месеци</h3><div class="r-box">'+
         '<div class="r-months">'+mons.map(function(m){return '<button type="button" class="r-m '+m.st+'" data-mon="'+m.k+'" aria-label="'+esc(monName(m.k)+' – '+MST[m.st])+'"><b>'+m.m+'</b><small>'+m.y+'</small><em>'+ic(m.st==='ok'?'circle-check':(m.st==='late'?'circle-x':'clock'))+MST[m.st]+'</em></button>'}).join('')+'</div>'+
         '<p class="r-mhint">Натиснете месец, за да го отбележите като платен.</p>'+
         '<div class="r-acts"><button type="button" class="ba hot" data-act="paid">'+ic('circle-check')+(nextM?'Платено за '+monName(nextM):'Всичко е платено')+'</button>'+

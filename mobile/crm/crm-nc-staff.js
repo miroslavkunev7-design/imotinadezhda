@@ -231,6 +231,9 @@
 
   /* ---------- прозорци (същите като в останалите CRM карти: NDUI.open / fld / group) ---------- */
   var fld = function (o) { return NDUI.fld(o); }, grp = function (t, i, ph, h, o) { return NDUI.group(t, i, ph || null, h, Object.assign({ noPhoto: !ph }, o || {})); };
+  function previewGroup(title, icon, photo, inner, options) {
+    return grp(title, icon, photo, inner, options).replace('<div class="ndg', '<div class="nc-staff-preview ndg');
+  }
   function num(ctx, id) { var v = ctx.num(id); return v == null || isNaN(v) ? null : v; }
   function pre(h) { return '<div class="nc-pre">' + h + "</div>"; }
   var STAGE_OPTS = [["", "— не е въведен —"]].concat(D.STAGES);
@@ -248,11 +251,11 @@
   A.acts.editproj = function () { projForm(NC.model().project); };
   function projForm(p) {
     var d = p || {}, loc = d.location || {};
-    var html = grp("Основни данни", "building-2", null, fld({ id: "p-title", label: "Заглавие", required: true, value: d.title || "", wide: true }) + fld({ id: "p-city", label: "Град", value: d.city || "" }) + fld({ id: "p-hood", label: "Квартал", value: d.hood || "" }) +
+    var html = previewGroup("Основни данни", "building-2", NC.PH.info, fld({ id: "p-title", label: "Заглавие", required: true, value: d.title || "", wide: true }) + fld({ id: "p-city", label: "Град", value: d.city || "" }) + fld({ id: "p-hood", label: "Квартал", value: d.hood || "" }) +
       fld({ id: "p-address", label: "Адрес", value: d.address || "", wide: true }) + (p ? fld({ id: "p-desc", label: "Описание", type: "ta", value: d.description || "", wide: true }) : ""), { lw: 150 }) +
-      (p ? grp("Строителство", "hard-hat", null, fld({ id: "p-stage", label: "Етап", type: "select", value: d.stage || "", options: STAGE_OPTS }) + fld({ id: "p-pct", label: "Процент (екип)", type: "number", value: d.stage_percent == null ? "" : d.stage_percent }) +
+      (p ? previewGroup("Строителство", "hard-hat", NC.PH.stage, fld({ id: "p-stage", label: "Етап", type: "select", value: d.stage || "", options: STAGE_OPTS }) + fld({ id: "p-pct", label: "Процент (екип)", type: "number", value: d.stage_percent == null ? "" : d.stage_percent }) +
         fld({ id: "p-done", label: "Очаквано завършване", value: d.expected_completion || "", ph: "напр. 4. трим. 2027", wide: true }), { lw: 190 }) +
-        grp("Предимства и цена", "gem", null, fld({ id: "p-adv", label: "Предимства (по едно на ред, до 20)", type: "ta", value: (d.advantages || []).join("\n"), wide: true }) +
+        previewGroup("Предимства и цена", "gem", NC.PH.adv, fld({ id: "p-adv", label: "Предимства (по едно на ред, до 20)", type: "ta", value: (d.advantages || []).join("\n"), wide: true }) +
           fld({ id: "p-basis", label: "Основа за цената", type: "select", value: d.price_basis || "total", options: [["total", "Обща площ × цена/м²"], ["net", "Чиста площ × цена/м²"]], wide: true }) +
           fld({ id: "p-lat", label: "Ширина (lat)", type: "number", step: "0.000001", value: loc.lat == null ? "" : loc.lat }) + fld({ id: "p-lng", label: "Дължина (lng)", type: "number", step: "0.000001", value: loc.lng == null ? "" : loc.lng }), { lw: 190 }) +
         pre("Процентът се пази за екипа и <b>не се показва публично</b>, докато няма одобрена методика.") : pre("Създава се <b>чернова</b>. Публикуване – само администратор, след преглед."));
@@ -282,7 +285,7 @@
   function bldForm(bd) {
     var m = NC.model();
     NDUI.open({ title: bd ? "Сграда – " + F.bName(bd) : "Нова сграда", icon: "building-2", inline: false, view: false, saveText: "Запази", required: ["b-name"],
-      html: grp("Сграда / вход", "building-2", null, fld({ id: "b-name", label: "Име", required: true, value: bd ? bd.name || "" : "", ph: "напр. Сграда А / Вход 1" }) + fld({ id: "b-sort", label: "Подредба", type: "number", value: bd ? bd.sort : m.buildings.length }), { lw: 150 }),
+      html: previewGroup("Сграда / вход", "building-2", NC.PH.info, fld({ id: "b-name", label: "Име", required: true, value: bd ? bd.name || "" : "", ph: "напр. Сграда А / Вход 1" }) + fld({ id: "b-sort", label: "Подредба", type: "number", value: bd ? bd.sort : m.buildings.length }), { lw: 150 }),
       validate: function (g) { var s = Number(g("b-sort") || 0); if (!isFinite(s) || s < 0 || s > 999 || s % 1) return "Подредбата е цяло число от 0 до 999."; },
       onSave: function (g) { var i = { project_id: m.project.id, name: g("b-name"), sort: Number(g("b-sort") || 0) }; if (bd) { i.id = bd.id; i.expected_updated_at = bd.updated_at; } return call("buildings.upsert", i).then(function () { U.say("Сградата е записана."); return NC.reload(); }); } });
   }
@@ -290,7 +293,7 @@
   A.acts.editfloor = function (a) { var f = F.floor(a.getAttribute("data-floor")); floorForm(f, f.building_id); };
   function floorForm(f, bid) {
     NDUI.open({ title: f ? "Етаж – " + F.floorName(f) : "Нов етаж – " + F.bName(F.bldg(bid)), icon: "layers", inline: false, view: false, saveText: "Запази", required: ["f-level"],
-      html: grp("Етаж", "layers", null, fld({ id: "f-level", label: "Ниво", type: "number", value: f ? f.level : "", ph: "-1 гараж, 0 партер, 1, 2…" }) + fld({ id: "f-label", label: "Надпис (по избор)", value: f ? f.label || "" : "" }), { lw: 170 }),
+      html: previewGroup("Етаж", "layers", NC.PH.plans, fld({ id: "f-level", label: "Ниво", type: "number", value: f ? f.level : "", ph: "-1 гараж, 0 партер, 1, 2…" }) + fld({ id: "f-label", label: "Надпис (по избор)", value: f ? f.label || "" : "" }), { lw: 170 }),
       validate: function (g) { var l = Number(g("f-level")); if (!/^-?\d+$/.test(g("f-level")) || l < -5 || l > 200) return "Нивото е цяло число от -5 до 200."; },
       onSave: function (g) { var i = { building_id: bid, level: Number(g("f-level")) }; if (g("f-label")) i.label = g("f-label"); if (f) { i.id = f.id; i.expected_updated_at = f.updated_at; } return call("floors.upsert", i).then(function () { U.say("Етажът е записан."); return NC.reload(); }); } });
   }
@@ -300,13 +303,13 @@
     var m = NC.model(), f = F.floor(fid);
     if (!f) { U.say("Първо добавете етаж."); return; }
     var ov = !!(u && u.price_override), ctx;
-    var html = grp("Апартамент", "house", null,
+    var html = previewGroup("Апартамент", "house", NC.PH.rooms,
       fld({ id: "u-code", label: "Код", required: true, value: u ? u.code : "", ph: "напр. А1-02" }) +
       (u ? '<div class="ef"><span class="el">Сграда / етаж</span><span class="vv" style="display:block;font:700 24px var(--cond)">' + esc(F.bName(F.bldg(f.building_id)) + " · " + F.floorName(f)) + "</span></div>"
         : fld({ id: "u-floor", label: "Етаж", type: "select", value: f.id, options: m.floors.slice().sort(function (x, y) { return x.level - y.level; }).map(function (x) { return [x.id, F.bName(F.bldg(x.building_id)) + " · " + F.floorName(x)]; }) })) +
       fld({ id: "u-rooms", label: "Стаи", type: "number", value: u && u.rooms != null ? u.rooms : "" }) + fld({ id: "u-beds", label: "Спални", type: "number", value: u && u.beds != null ? u.beds : "" }) +
       fld({ id: "u-baths", label: "Бани", type: "number", value: u && u.baths != null ? u.baths : "" }) + fld({ id: "u-exp", label: "Изложение", value: u ? u.exposure || "" : "", ph: "напр. Юг/Изток" }), { lw: 150 }) +
-      grp("Площи", "ruler", null, fld({ id: "u-at", label: "Обща площ (м²)", type: "number", step: "0.01", value: u && u.area_total != null ? u.area_total : "" }) + fld({ id: "u-an", label: "Чиста площ (м²)", type: "number", step: "0.01", value: u && u.area_net != null ? u.area_net : "" }) +
+      previewGroup("Площи", "ruler", NC.PH.planUp, fld({ id: "u-at", label: "Обща площ (м²)", type: "number", step: "0.01", value: u && u.area_total != null ? u.area_total : "" }) + fld({ id: "u-an", label: "Чиста площ (м²)", type: "number", step: "0.01", value: u && u.area_net != null ? u.area_net : "" }) +
         fld({ id: "u-tr", label: "Тераса (м²)", type: "number", step: "0.01", value: u && u.terrace_area != null ? u.terrace_area : "" }), { lw: 190 }) +
       grp("Цена", "coins", NC.PH.offer, '<div class="nc-sw" role="group" aria-label="Начин на цената"><button type="button" data-pm="m2" aria-pressed="' + !ov + '">на кв.м</button><button type="button" data-pm="man" aria-pressed="' + ov + '">ръчна цена</button></div>' +
         fld({ id: "u-ppm", label: "Цена на м² (€)", type: "number", step: "0.01", value: u && u.price_per_m2 != null ? u.price_per_m2 : "" }) +
@@ -357,7 +360,7 @@
       sold: "Публично: цената се скрива; разпределението и панорамите се заменят с печат „ПРОДАДЕН“.",
       free: "Публично: цената и разпределението с воден знак отново се показват."
     };
-    var html = grp("Нов статус на " + u.code, "tag", null, '<p class="nc-pre">Сега: <b>' + esc(D.ST[u.status]) + "</b>. Промяната се записва в историята (кой и кога) и важи веднага за CRM, Тед и публичната страница.</p>" + opts +
+    var html = previewGroup("Нов статус на " + u.code, "tag", NC.PH.status, '<p class="nc-pre">Сега: <b>' + esc(D.ST[u.status]) + "</b>. Промяната се записва в историята (кой и кога) и важи веднага за CRM, Тед и публичната страница.</p>" + opts +
       '<div class="nc-pre" id="st-ex" aria-live="polite">Изберете нов статус.</div>' + fld({ id: "st-note", label: "Причина / бележка", type: "ta", wide: true, ph: "задължителна при връщане назад" }), { one: true });
     NDUI.open({ title: "Смяна на статус – " + u.code, icon: "tag", inline: false, view: false, html: html, saveText: "Потвърди смяната", photo: NC.PH.status,
       ready: function (x) { ctx = x; x.body.addEventListener("change", function () { var t = x.body.querySelector('[name="st-to"]:checked'); if (!t) return; var back = R.indexOf(t.value) < from; x.q("st-ex").innerHTML = "<b>" + esc(u.code + ": " + D.ST[u.status] + " → " + D.ST[t.value]) + ".</b> " + esc(EXPL[t.value]) + (back ? " <b>Връщането изисква причина.</b>" : ""); }); },
@@ -455,7 +458,7 @@
   A.acts.publish = function () {
     var p = NC.model().project, ctx;
     NDUI.open({ title: "Публикуване на проекта", icon: "megaphone", inline: false, view: false, saveText: "Публикувай", required: ["pub-slug"],
-      html: grp("Публичен адрес", "globe", null, fld({ id: "pub-slug", label: "Адрес (slug)", value: p.slug || slugify(p.title), wide: true, ph: "латински букви, цифри и тире" }), { one: true }) +
+      html: previewGroup("Публичен адрес", "globe", NC.PH.loc, fld({ id: "pub-slug", label: "Адрес (slug)", value: p.slug || slugify(p.title), wide: true, ph: "латински букви, цифри и тире" }), { one: true }) +
         '<div class="nc-pre">Адрес: <b id="pub-url"></b><ul><li>Публикува се само проверено съдържание (без промени след прегледа).</li><li>Всички обекти трябва да имат площ и цена.</li><li>Ако сървърът откаже, ще видите точния списък с липсите.</li></ul></div><div id="pub-issues" aria-live="assertive"></div>',
       ready: function (x) { ctx = x; function u() { x.q("pub-url").textContent = location.origin + "/mobile/nc.html?p=" + x.q("pub-slug").value.trim(); } x.q("pub-slug").addEventListener("input", u); u(); },
       validate: function (g) { if (!/^[a-z0-9][a-z0-9-]{2,60}$/.test(g("pub-slug"))) return "Адресът: 3–61 знака – малки латински букви, цифри и тире."; },
@@ -498,7 +501,7 @@
   A.acts.docadd = function () {
     var m = NC.model(), ctx;
     NDUI.open({ title: "Публичен документ", icon: "file-text", inline: false, view: false, saveText: "Качи", required: ["d-title"], photo: NC.PH.docs,
-      html: grp("Документ", "file-text", null, fld({ id: "d-title", label: "Име", wide: true, ph: "напр. Брошура на проекта" }) + NDUI.filebox("nc-dfile", "Изберете файл", "PDF, JPG или PNG – вижда се публично, когато проектът е публикуван", { accept: "application/pdf,image/jpeg,image/png", nameId: "nc-dname" }), { one: true }) + pre("Не качвайте тук лични данни, договори или вътрешни документи – всичко тук е публично. Брошурата се разпознава по име, започващо с „Брошура“."),
+      html: previewGroup("Документ", "file-text", NC.PH.docs, fld({ id: "d-title", label: "Име", wide: true, ph: "напр. Брошура на проекта" }) + NDUI.filebox("nc-dfile", "Изберете файл", "PDF, JPG или PNG – вижда се публично, когато проектът е публикуван", { accept: "application/pdf,image/jpeg,image/png", nameId: "nc-dname" }), { one: true }) + pre("Не качвайте тук лични данни, договори или вътрешни документи – всичко тук е публично. Брошурата се разпознава по име, започващо с „Брошура“."),
       ready: function (x) { ctx = x; var fi = x.q("nc-dfile"); fi.removeAttribute("multiple"); fi.addEventListener("change", function () { x.q("nc-dname").textContent = fi.files[0] ? fi.files[0].name : "Изберете файл"; }); },
       validate: function () { var f = ctx.q("nc-dfile").files[0]; if (!f) return "Изберете файл."; if (f.size > 40 * 1048576) return "Файлът е над 40 MB."; },
       onSave: function (g) {

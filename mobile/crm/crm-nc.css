@@ -712,3 +712,12 @@ html:not(.desk) .nc-3d,html:not(.desk) .nc-pano{height:clamp(560px,calc(var(--vi
 html.desk .nc-t10:not(.ntr-fs):not(.ntr-narrow):not(:fullscreen) .ntr-wrap{height:clamp(500px,calc(var(--vis,820px) - 40px),1150px)}
 .nc-t10s{margin-top:18px}
 .nc-t10s:empty{display:none}
+
+/* Служебни карти: илюстрацията остава в заглавието, полетата запазват ширината си. */
+#nd-fwin .ndg.nc-staff-preview > .ndg-img,
+.ncx .ndg.nc-staff-preview > .ndg-img{
+  bottom:auto;width:42%;height:64px;pointer-events:none
+}
+#nd-fwin .ndg.nc-staff-preview > .ndg-h{z-index:1}
+.ncx .ndg.nc-staff-preview > .ndg-img::after{right:12px;bottom:7px}
+.ncx .ndg.nc-staff-preview:not(.noimg) > .ndg-f{max-width:none}
