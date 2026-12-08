@@ -154,8 +154,8 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 html,body,#stage{background:#2a050d}
 #canvas.ncv{padding-top:455px;background:
   linear-gradient(180deg,rgba(42,5,13,.1) 0,rgba(42,5,13,.1) 455px,rgba(42,5,13,.42) 820px,rgba(42,5,13,.86) 1180px,#2a050d 1420px),
-  url(assets/nd/ph14.jpg) 50% 455px/100% auto no-repeat,#2a050d}
-html.desk #canvas.ncv{padding-top:0;background:linear-gradient(180deg,rgba(42,5,13,.18) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.7) 100%),url(assets/nd/ph14.jpg) 50% 72%/cover no-repeat,#2a050d}
+  url(assets/nd/ph14-hd.webp) 50% 455px/100% auto no-repeat,#2a050d}
+html.desk #canvas.ncv{padding-top:0;background:linear-gradient(180deg,rgba(42,5,13,.18) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.7) 100%),url(assets/nd/ph14-hd.webp) 50% 72%/cover no-repeat,#2a050d}
 .nctop{height:455px}
 .ncv .ctop .photo{left:236px;top:72px;width:800px}
 .nc-skip{position:fixed;left:12px;top:-80px;z-index:300;padding:10px 18px;border-radius:14px;background:#55071a;color:#fff3dc;font:700 16px/1 var(--cond);text-decoration:none;box-shadow:0 0 0 2px #edc47a}

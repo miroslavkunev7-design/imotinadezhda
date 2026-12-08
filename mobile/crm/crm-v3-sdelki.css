@@ -23,10 +23,10 @@ html,body,html:not(.desk){background:#2a050d!important}
 #stage::before{background:none!important}
 #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.12) 0,rgba(42,5,13,.12) 298px,rgba(42,5,13,.4) 690px,rgba(42,5,13,.82) 1080px,#2a050d 1340px),
-  url(assets/card-properties.jpg) 50% 298px/100% auto no-repeat,#2a050d}
+  url(assets/card-properties-hd.webp) 50% 298px/100% auto no-repeat,#2a050d}
 html.desk #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.2) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.7) 100%),
-  url(assets/card-properties.jpg) 50% 70%/cover no-repeat,#2a050d}
+  url(assets/card-properties-hd.webp) 50% 70%/cover no-repeat,#2a050d}
 
 /* голямото стъклено пано */
 .oflow{position:relative;isolation:isolate;margin:10px 14px 30px;padding:24px 0 10px;border-radius:50px;
@@ -78,7 +78,7 @@ html.desk .dhost{padding:18px 0 10px!important}
 #dhost #nd-fwin .ndrow{position:relative;isolation:isolate;overflow:hidden;margin:0 0 22px;min-height:0;padding:22px 22px 22px;border:0;border-radius:30px;
   background:var(--v3cream)!important;box-shadow:var(--v3ring);font:400 26px/1.2 var(--cond);color:#14070a}
 #dhost #nd-fwin .ndrow::after{content:"";position:absolute;right:0;top:0;bottom:0;width:52%;z-index:-1;pointer-events:none;
-  background:var(--ph,url(assets/nd/ph18.jpg)) center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);-webkit-mask-image:var(--v3mask);mask-image:var(--v3mask)}
+  background:var(--ph,url(assets/nd/ph18.webp)) center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);-webkit-mask-image:var(--v3mask);mask-image:var(--v3mask)}
 #dhost #nd-fwin .ndrow.v3d{display:grid;grid-template-columns:72px minmax(0,1fr) auto auto;grid-template-areas:"ic tx ed rm" "sp sp sp sp";column-gap:16px;row-gap:18px;align-items:center}
 #dhost #nd-fwin .ndrow>svg.i{grid-area:ic;width:72px;height:72px;padding:17px;border-radius:50%;font-size:38px;color:#ffe9b8;stroke-width:2.2;background:var(--v3wine);box-shadow:0 0 0 3px #f1c37f,0 0 16px rgba(240,196,110,.55)}
 #dhost #nd-fwin .ndrow .tx{grid-area:tx;min-width:0}
@@ -535,24 +535,24 @@ html.desk .v4-tr{grid-template-columns:86px 112px minmax(0,1.6fr) minmax(0,1fr) 
 :is(.v4-tw,.v4-dyn,.v4-step,.v4-docs,.v4-s,.v4-col,.v4-tot,.v3-view){position:relative;isolation:isolate;overflow:hidden}
 :is(.v4-tw,.v4-dyn,.v4-step,.v4-docs,.v4-s,.v4-col,.v4-tot)::before{content:"";position:absolute;right:0;top:0;bottom:0;width:42%;z-index:-1;pointer-events:none;
   background:var(--v4ph) center/cover no-repeat;filter:saturate(1.1) contrast(1.04);-webkit-mask-image:linear-gradient(270deg,#000 30%,rgba(0,0,0,.6) 64%,transparent 100%);mask-image:linear-gradient(270deg,#000 30%,rgba(0,0,0,.6) 64%,transparent 100%)}
-.v4-tw{--v4ph:url(assets/nd/ph13.jpg)}
+.v4-tw{--v4ph:url(assets/nd/ph13-hd.webp)}
 .v4-tw::before{bottom:auto;height:220px;width:46%;-webkit-mask-image:linear-gradient(270deg,#000 20%,transparent 100%),linear-gradient(180deg,#000 30%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(270deg,#000 20%,transparent 100%)}
 html:not(.desk) .v4-tw::before{height:170px}
-.v4-dyn{--v4ph:url(assets/nd/ph09.jpg)}
+.v4-dyn{--v4ph:url(assets/nd/ph09.webp)}
 .v4-dyn::before{bottom:auto;height:150px;width:50%}
 .v4-step{--v4ph:url(assets/card-viewings.jpg)}
 .v4-step::before{width:44%}
-.v4-docs{--v4ph:url(assets/nd/ph06.jpg)}
-.v4-s{--v4ph:url(assets/nd/ph16.jpg)}
-.v4-s.neg{--v4ph:url(assets/nd/ph04.jpg)}
+.v4-docs{--v4ph:url(assets/nd/ph06-hd.webp)}
+.v4-s{--v4ph:url(assets/nd/ph16.webp)}
+.v4-s.neg{--v4ph:url(assets/nd/ph04.webp)}
 .v4-s::before{width:55%;opacity:.95}
-.v4-s.big{--v4ph:url(assets/hero-villa.jpg)}
+.v4-s.big{--v4ph:url(assets/hero-villa-hd.webp)}
 .v4-s.big::before{width:60%;opacity:.55;mix-blend-mode:luminosity}
-.v4-col.c-a{--v4ph:url(assets/nd/ph18.jpg)}
-.v4-col.c-o{--v4ph:url(assets/nd/ph12.jpg)}
+.v4-col.c-a{--v4ph:url(assets/nd/ph18.webp)}
+.v4-col.c-o{--v4ph:url(assets/nd/ph12.webp)}
 .v4-col.c-c{--v4ph:url(assets/card-clients.jpg)}
 .v4-col::before{width:52%;opacity:.5}
-.v4-tot{--v4ph:url(assets/hero-villa.jpg)}
+.v4-tot{--v4ph:url(assets/hero-villa-hd.webp)}
 .v4-tot::before{width:50%;opacity:.42;mix-blend-mode:luminosity}
 /* текстът върху снимката – тъмен с бял ореол (като в картите на сделките) */
 :is(.v4-dyn,.v4-step,.v4-docs)>h4,.v4-th span,.v4-s span,.v4-s b,.v4-s small,.v4-r span,.v4-r b,.v4-chd b,.v4-ol button span,.v4-f small,.v4-stg small{text-shadow:var(--v3halo)}

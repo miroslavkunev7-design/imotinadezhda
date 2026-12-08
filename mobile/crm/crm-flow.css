@@ -1,0 +1,74 @@
+/* Имоти Надежда CRM — „flow“ слой (08.12):
+   1) компютър/таблет легнал: превърта се ЦЯЛАТА страница (шапка + филтри + карти), а не малко прозорче под филтрите;
+   2) филтрите са същите, но стоят прибрани зад един бутон „Филтри“;
+   3) по-леко рисуване при скрол (без размазване зад всеки елемент). */
+
+/* ---------- 1) цялата страница се превърта ---------- */
+html.desk.nd-pgs #stage{overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c99a5a transparent;-webkit-overflow-scrolling:touch}
+html.desk.nd-pgs #stage::-webkit-scrollbar{width:9px}
+html.desk.nd-pgs #stage::-webkit-scrollbar-thumb{background:#c99a5a;border-radius:9px}
+html.desk.nd-pgs #canvas{height:auto!important;min-height:var(--pgsH,100%)}
+/* Имоти */
+html.desk.nd-pgs .iflow{height:auto!important;min-height:calc(var(--lh,640px) + 76px);grid-template-rows:auto auto auto auto!important;margin-bottom:22px!important}
+html.desk.nd-pgs .plist{overflow:visible!important;height:auto!important}
+/* Клиенти */
+html.desk.nd-pgs #canvas .flow{height:auto!important;min-height:calc(var(--pgsH,100%) - var(--pgsTop,345px) - 22px);overflow:visible!important;margin-bottom:22px}
+html.desk.nd-pgs #canvas .cgrid:not(.off):not([hidden]){overflow:visible!important;flex:none!important;height:auto!important}
+/* бутон „нагоре“ */
+.nd-totop{position:fixed;right:22px;bottom:calc(var(--dockH,0px) + 96px);z-index:38;width:52px;height:52px;border-radius:50%;border:2px solid #edc47a;cursor:pointer;display:grid;place-items:center;
+  color:#fff3dc;background:linear-gradient(180deg,#a3213a 0%,#7a0f22 42%,#55071a 100%);box-shadow:0 6px 16px rgba(40,6,12,.45);opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .2s ease,transform .2s ease}
+.nd-totop.on{opacity:1;pointer-events:auto;transform:none}
+.nd-totop svg{width:24px;height:24px}
+html.lx-open .nd-totop{display:none}
+
+/* ---------- 2) филтрите – прибрани зад бутон ---------- */
+.nd-ffold-btn .nd-ff-n{min-width:26px;padding:3px 7px;border-radius:20px;background:#fff0d3;color:#541021;font:800 .78em/1.05 var(--cond,'Roboto Condensed',Arial,sans-serif);text-align:center}
+.nd-ffold-btn .nd-ff-n[hidden]{display:none}
+html.nd-ffold :is(.ipanel .chips,.ipanel .deal,.ipanel .i-go,.ipanel .i-clear,.v3-filt .v3-stg,.v3-filt .v3-sel,.v3-kfilt>.v3-sel,#r-chips,#r-filt,.m-chips,.otools .o-city){display:none!important}
+html.nd-ffold:not([data-pg="crm-poshta"]) .otools .o-filt,html.nd-ffold:not([data-pg="crm-poshta"]) .otools .o-pop{display:none!important}
+/* Имоти: когато са прибрани, остава само търсачката + един бутон „Филтри“; „Още филтри“ се вижда вътре в отворения блок */
+html.nd-ffold .ipanel .nd-ff-pair .i-more{display:none!important}
+html.desk.nd-ffold .iflow{grid-template-rows:auto auto auto!important}
+html.desk.nd-ffold .rbar{grid-row:2!important;grid-column:1/-1!important}
+html.desk.nd-ffold .plist{grid-row:3!important}
+
+/* ---------- 3) по-леко рисуване ---------- */
+/* карти извън екрана не се рисуват, докато не наближат */
+html.nd-pgs .plist .isec.all .irw>.pc,html.nd-pgs .plist.list>.pc,html.desk.nd-pgs #canvas .cgrid>.ccard{content-visibility:auto;contain-intrinsic-size:auto 560px}
+/* Размазването зад големия стъклен панел се преизчислява на всеки кадър при скрол (панелът е голям колкото екрана) –
+   това беше най-скъпото нещо на страниците. Панелът запазва цвета, рамката и блясъка си; маха се само размазването зад него. */
+html.nd-lite #canvas>.v3-lift,html.nd-lite #canvas>.v3-glass{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* малките значки върху всяка карта са почти плътни – размазването зад тях не се вижда, но се смята за всяка карта */
+html.nd-lite .pc .pid,html.nd-lite .pc .hrt,html.nd-lite .ccard .pid{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* долното меню: постоянно сияние вместо безкрайна анимация (анимацията караше екрана да се прерисува и в покой) */
+html.nd-lite:not(.desk) .nav{animation:none!important}
+html.nd-lite .nv.on{animation:none!important;filter:drop-shadow(0 0 10px rgba(255,210,150,.7))}
+
+/* стрелката: надолу, когато са прибрани; нагоре, когато са отворени */
+.nd-ffold-btn[aria-expanded="false"] .nd-ff-chev{transform:none!important}
+.nd-ffold-btn[aria-expanded="true"] .nd-ff-chev{transform:rotate(180deg)!important}
+/* телефон: четим надпис на бутона */
+html:not(.desk).nd-ffold .ipanel .nd-ff-pair .nd-ffold-btn{font-size:30px;gap:10px}
+html:not(.desk).nd-ffold .ipanel .nd-ff-pair .nd-ffold-btn svg.i{width:28px;height:28px;font-size:28px}
+html:not(.desk):not(.nd-ffold) .ipanel .nd-ff-pair{grid-column:1/-1;grid-row:auto}
+html:not(.desk):not(.nd-ffold) .ipanel .nd-ff-pair .i-more,html:not(.desk):not(.nd-ffold) .ipanel .nd-ff-pair .nd-ffold-btn{font-size:28px;gap:10px}
+html:not(.desk):not(.nd-ffold) .ipanel .nd-ff-pair svg.i{width:26px!important;height:26px!important;font-size:26px!important}
+html:not(.desk):not(.nd-ffold) .ipanel .i-q{grid-column:1/-1}
+/* общи ленти (Наеми, Сделки, Компании, Поща, Календар) */
+.otools>.nd-ffold-btn{flex:none;padding:0 .8em;gap:.35em}
+.otools>.nd-ffold-btn svg.i,.v3-kfilt>.nd-ffold-btn svg.i{width:1em;height:1em;font-size:1em}
+.v3-kfilt>.nd-ffold-btn{grid-column:1/-1;justify-self:end;padding:0 1.1em;gap:.35em}
+html:not(.desk) .otools:has(>.nd-ffold-btn) .o-q{flex:1 1 0!important;min-width:0!important;width:auto!important}
+
+/* Клиент – без повторения: „Редактирай“ остава само като таб (вторият бутон в „Основна информация“ правеше същото) */
+html.desk #mwin .v3-hbtn[data-act="Редактирай"]{display:none!important}
+
+/* отворена карта: фонът зад нея вече е размазан веднъж (тъмната завеса) – второто размазване върху самата карта се смяташе при всяко превъртане */
+html.nd-lite .lx-card,html.nd-lite .mwin.lxw,html.nd-lite #mwin.mwin,html.nd-lite #pwin.lx{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* ---------- 4) по-бърза смяна на страниците (преди: 170 ms изчакване + 360 ms появяване) ---------- */
+::view-transition-old(root){animation-duration:.1s!important}
+::view-transition-new(root){animation-duration:.18s!important}
+::view-transition-group(crm-dock){animation-duration:.15s!important}
+html.no-vt #stage{animation-duration:.16s!important}
+html.leaving #stage{transition-duration:.05s!important}

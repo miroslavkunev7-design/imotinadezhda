@@ -67,19 +67,19 @@
     c = c || Object.assign({ cat: cat || "sales", status: "Активен", source: scanned ? "Друго" : SOURCES[0], type: TYPES[0] }, fromScan(scanned));
     var G = U.group;
     var html =
-      G("Основна информация", "user", "nd/ph17.jpg",
+      G("Основна информация", "user", "nd/ph17.webp",
         fld({ id: "k-name", label: "Име", icon: "user-round", value: c.name, required: true, wide: true }) +
         fld({ id: "k-phone", label: "Телефон", icon: "phone", value: c.phone, type: "tel", required: true }) +
         fld({ id: "k-mail", label: "Имейл", icon: "mail", value: c.email, type: "email" }) +
         fld({ id: "k-egn", label: "ЕГН", icon: "id-card", value: c.egn }), { lw: 120 }) +
-      G("Какво търси", "house", "nd/ph12.jpg",
+      G("Какво търси", "house", "nd/ph12.webp",
         fld({ id: "k-cat", label: "Търси", icon: "tag", type: "select", value: c.cat, options: [["sales", "Покупка"], ["rent", "Наем"]] }) +
         fld({ id: "k-type", label: "Вид имот", icon: "house", type: "select", value: c.type, options: TYPES }) +
         fld({ id: "k-city", label: "Град", icon: "pin", value: c.city, ph: "напр. Варна", list: "k-cities" }) +
         fld({ id: "k-hood", label: "Квартал", icon: "pin", value: c.hood, ph: "напр. Левски", list: "k-hoods" }) +
         '<datalist id="k-cities">' + (PL ? PL.cities : []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + '</datalist><datalist id="k-hoods">' + hoodOpts(c.city) + "</datalist>" +
         fld({ id: "k-budget", label: "Бюджет €", icon: "coins", value: c.budget, type: "number", ph: "напр. 200000", wide: true }), { lw: 120 }) +
-      G("Предпочитания и срокове", "sparkles", "nd/ph05.jpg",
+      G("Предпочитания и срокове", "sparkles", "nd/ph05.webp",
         fld({ id: "k-rooms", label: "Стаи – поне", icon: "bed-double", value: c.rooms, type: "number" }) +
         fld({ id: "k-area", label: "Площ от м²", icon: "m2", value: c.areaMin, type: "number" }) +
         fld({ id: "k-floor", label: "Етаж", icon: "building-2", type: "select", value: c.floorPref || "", options: FLOORP.map(function (x) { return [x, x || "—"]; }) }) +
@@ -89,12 +89,12 @@
         fld({ id: "k-cpref", label: "Връзка чрез", icon: "message-square", type: "select", value: c.contactPref || "", options: CONTACT.map(function (x) { return [x, x || "—"]; }) }) +
         fld({ id: "k-next", label: "Следващ контакт", icon: "calendar-check", value: c.nextContact, type: "date" }) +
         fld({ id: "k-must", label: "Задължително", icon: "badge-check", value: c.must, wide: true, ph: "напр. тераса, асансьор, паркинг, ново строителство" }), { lw: 120 }) +
-      G("Статус и бележки", "shield", "nd/ph02.jpg",
+      G("Статус и бележки", "shield", "nd/ph02.webp",
         fld({ id: "k-status", label: "Статус", icon: "users", type: "select", value: c.status, options: STATUSES }) +
         fld({ id: "k-source", label: "Източник", icon: "tag", type: "select", value: c.source, options: SOURCES }) +
         fld({ id: "k-notes", label: "Бележки", icon: "file-text", value: c.notes, type: "ta", wide: true, ph: "Изисквания, предпочитания…" }), { lw: 120 });
     U.open({
-      title: isNew ? (scanned ? "Нов клиент – сканиран" : "Нов клиент") : "Редакция – " + c.name, icon: isNew ? "user-plus" : "square-pen", photo: "nd/ph13.jpg", html: html,
+      title: isNew ? (scanned ? "Нов клиент – сканиран" : "Нов клиент") : "Редакция – " + c.name, icon: isNew ? "user-plus" : "square-pen", photo: "nd/ph13-hd.webp", html: html,
       required: ["k-name", "k-phone"],
       ready: function (x) { var cs = x.q("k-city"), hl = x.q("k-hoods"); if (cs && hl) cs.addEventListener("input", function () { hl.innerHTML = hoodOpts(cs.value); }); },
       validate: function (g) {
@@ -194,7 +194,7 @@
     function form(e) {
       e = e || { type: "meeting", date: iso(), from: "10:00", to: "11:00" };
       return '<div class="wide" id="k-mlist">' + rows() + "</div>" +
-        U.group(editing ? "Редакция на среща" : "Нова среща", "calendar-check", "nd/ph01.jpg",
+        U.group(editing ? "Редакция на среща" : "Нова среща", "calendar-check", "nd/ph01.webp",
         fld({ id: "m-type", label: "Вид", icon: "tag", type: "select", value: e.type, options: EVT }) +
         fld({ id: "m-date", label: "Дата", icon: "calendar", value: e.date, type: "date", required: true }) +
         fld({ id: "m-title", label: "Заглавие", icon: "pencil", value: e.title, required: true, wide: true, ph: "напр. Оглед – апартамент, Левски" }) +
@@ -204,7 +204,7 @@
     }
     var ctx;
     var o = {
-      title: "Срещи – " + c.name, icon: "calendar-check", photo: "nd/ph16.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши срещата", keepOpen: true,
+      title: "Срещи – " + c.name, icon: "calendar-check", photo: "nd/ph16.webp", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши срещата", keepOpen: true,
       required: ["m-title", "m-date"],
       ready: function (x) { ctx = x; D.load("events").then(function (l) { list = l; x.rerender(form()); }); },
       ready2: bind,
@@ -256,7 +256,7 @@
         return row("file-text", d.name, (d.folder || "Документ") + " · " + Math.max(1, Math.round((d.size || 0) / 1024)) + " KB", U.bgDate(d.at),
           '<button type="button" data-open="' + esc(d.id) + '" aria-label="Отвори">' + ic("eye") + '</button><button type="button" class="rm" data-rm="' + esc(d.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
       }), "Още няма качени документи.") + "</div>" +
-        U.group("Прикачи файл", "upload", "nd/ph20.jpg",
+        U.group("Прикачи файл", "upload", "nd/ph20.webp",
         fld({ id: "d-type", label: "Вид", icon: "tag", type: "select", value: DOCT[0], options: DOCT, wide: true }) +
         U.filebox("d-file", "Прикачи файл", "PDF, снимка, Word… · плъзнете или изберете", { nameId: "d-fname", icon: "upload" }), { lw: 110, one: true });
     }
@@ -281,7 +281,7 @@
       };
     }
     U.open({
-      title: "Документи – " + c.name, icon: "file-text", photo: "nd/ph06.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
+      title: "Документи – " + c.name, icon: "file-text", photo: "nd/ph06-hd.webp", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
       ready: function (x) { ctx = x; D.load("documents", { client_id: c.id }).then(function (l) { list = l.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }); x.rerender(form()); }); },
       ready2: bind,
       validate: function () { var f = ctx.q("d-file"); if (!f || !f.files.length) return "Изберете файл за качване."; if ([].some.call(f.files, function (x) { return x.size > 20 * 1024 * 1024; })) return "Файлът е по-голям от 20 MB."; },
@@ -310,7 +310,7 @@
   function calc(c) {
     var ctx, rent = c.cat === "rent";
     var G = U.group;
-    var html = G("Параметри", "calculator", "nd/ph05.jpg",
+    var html = G("Параметри", "calculator", "nd/ph05.webp",
       fld({ id: "c-price", label: rent ? "Месечен наем (€)" : "Цена на имота (€)", icon: "coins", value: c.budget || "", type: "number" }) +
       fld({ id: "c-comm", label: rent ? "Комисионна (брой наеми)" : "Комисионна (%)", icon: "handshake", value: rent ? 1 : 3, type: "number", step: "0.1" }) +
       fld({ id: "c-vat", label: "ДДС (%)", icon: "landmark", value: 20, type: "number" }) +
@@ -336,7 +336,7 @@
       return { price: price, comm: r2(comm + cv) };
     }
     U.open({
-      title: "Калкулатор – " + c.name, icon: "calculator", photo: "nd/ph09.jpg", html: html, saveText: "Запиши в активността", keepOpen: true,
+      title: "Калкулатор – " + c.name, icon: "calculator", photo: "nd/ph09.webp", html: html, saveText: "Запиши в активността", keepOpen: true,
       ready: function (x) { ctx = x; compute(); x.body.oninput = compute; },
       onSave: function () {
         var r = compute();
@@ -356,25 +356,25 @@
           return row("house", (p.num ? "И#" + p.num + " · " : "") + (p.title || p.code), [p.city, p.hood].filter(Boolean).join(", ") + (p.price ? " · " + money(p.price) + " €" : "") + (p.ownerPrice ? " · към собственика " + money(p.ownerPrice) + " €" : ""), p.status || "",
             '<a href="crm-imoti.html#' + esc(p.id) + '" aria-label="Отвори имота">' + ic("arrow-r") + "</a>");
         }), "Още няма имоти с този собственик – посочете го в картата на имота.") + "</div>" +
-        G("Данни на собственика", "user-round", "nd/ph14.jpg",
+        G("Данни на собственика", "user-round", "nd/ph14-hd.webp",
           fld({ id: "w-is", label: "Собственик на имот", icon: "user", type: "select", value: c.isOwner ? "1" : "", options: [["", "Не"], ["1", "Да"]] }) +
           fld({ id: "w-share", label: "Дял от имота %", icon: "layout-grid", value: c.ownerShare, type: "number" }) +
           fld({ id: "w-addr", label: "Адрес за кореспонденция", icon: "map-pin-house", value: c.ownerAddr, wide: true }) +
           fld({ id: "w-props", label: "Кодове на имоти", icon: "house", value: (c.ownerProps || []).join(", "), wide: true, ph: "напр. P-1001, P-1005", list: "w-plist" }) +
           '<datalist id="w-plist">' + props.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.title || "") + "</option>"; }).join("") + "</datalist>", { lw: 160 }) +
-        G("Сума към собственика", "coins", "nd/ph16.jpg",
+        G("Сума към собственика", "coins", "nd/ph16.webp",
           fld({ id: "w-price", label: "Сума към собственика €", icon: "coins", value: c.ownerPrice, type: "number" }) +
           fld({ id: "w-paid", label: "Платено €", icon: "circle-dollar-sign", value: c.ownerPaid, type: "number" }) +
           '<div class="ef"><label class="el">Остатък</label><b id="w-due" style="font:700 26px var(--serif);color:#7a0f22">' + due(c) + "</b></div>" +
           fld({ id: "w-comm", label: "Комисионна от него %", icon: "coins", value: c.ownerComm, type: "number", step: "0.1" }) +
           fld({ id: "w-iban", label: "IBAN за плащане", icon: "landmark", value: c.ownerIban, wide: true }), { lw: 160 }) +
-        G("Договор за посредничество", "file-pen", "nd/ph04.jpg",
+        G("Договор за посредничество", "file-pen", "nd/ph04.webp",
           fld({ id: "w-cdate", label: "Подписан на", icon: "calendar", value: c.contractDate, type: "date" }) +
           fld({ id: "w-cuntil", label: "Валиден до", icon: "calendar-check", value: c.contractUntil, type: "date" }) +
           fld({ id: "w-excl", label: "Ексклузив", icon: "star", type: "select", value: c.exclusive ? "1" : "", options: [["", "Не"], ["1", "Да"]] }) +
           fld({ id: "w-notes", label: "Бележки", icon: "file-text", value: c.ownerNotes, type: "ta", wide: true }), { lw: 160 });
     }
-    U.open({ title: "Собственик – " + c.name, icon: "user-round", photo: "nd/ph13.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запази",
+    U.open({ title: "Собственик – " + c.name, icon: "user-round", photo: "nd/ph13-hd.webp", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запази",
       ready: function (x) { ctx = x; D.load("properties").then(function (l) { props = l; x.rerender(form()); }).catch(function () { x.rerender(form()); }); },
       ready2: function () { var a = ctx.q("w-price"), b = ctx.q("w-paid"), d = ctx.q("w-due"); [a, b].forEach(function (e) { if (e) e.addEventListener("input", function () { d.textContent = due({ ownerPrice: ctx.num("w-price"), ownerPaid: ctx.num("w-paid") }); }); }); },
       onSave: function (g) {
@@ -395,7 +395,7 @@
         return row("handshake", x.title, (x.stage || "") + (x.amount ? " · " + money(x.amount) + " €" : "") + com + (x.property ? " · " + x.property : ""), x.deadline ? "до " + U.bgDate(x.deadline + "T00:00") : "",
           '<button type="button" data-ed="' + esc(x.id) + '" aria-label="Редактирай">' + ic("pencil") + '</button><button type="button" class="rm" data-rm="' + esc(x.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
       }), "Още няма сделки с този клиент.") + "</div>" +
-        U.group(editing ? "Редакция на сделка" : "Нова сделка", "handshake", "nd/ph18.jpg",
+        U.group(editing ? "Редакция на сделка" : "Нова сделка", "handshake", "nd/ph18.webp",
         fld({ id: "s-title", label: "Сделка", icon: "handshake", value: d.title, required: true, wide: true }) +
         fld({ id: "s-prop", label: "Имот", icon: "house", value: d.property, ph: "напр. P-1048 · Тристаен, Шумен" }) +
         fld({ id: "s-stage", label: "Етап", icon: "tag", type: "select", value: d.stage, options: STAGES }) +
@@ -422,7 +422,7 @@
       };
     }
     U.open({
-      title: "Сделка – " + c.name, icon: "handshake", photo: "nd/ph11.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true,
+      title: "Сделка – " + c.name, icon: "handshake", photo: "nd/ph11-hd.webp", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true,
       required: ["s-title"],
       ready: function (x) { ctx = x; D.load("deals", { client_id: c.id }).then(function (l) { list = l; x.rerender(form()); }); },
       ready2: bind,
@@ -450,7 +450,7 @@
       return '<div class="wide" id="k-alist">' + section("Всички активности", "clock", list.map(function (a) {
         return row(a.icon || "clock", a.text, "", U.bgDateTime(a.at), '<button type="button" class="rm" data-rm="' + esc(a.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
       }), "Още няма записана активност.") + "</div>" +
-        U.group("Нова активност", "pencil", "nd/ph04.jpg",
+        U.group("Нова активност", "pencil", "nd/ph04.webp",
         fld({ id: "a-type", label: "Вид", icon: "tag", type: "select", value: "phone", options: ACTT, wide: true }) +
         fld({ id: "a-text", label: "Описание", icon: "pencil", value: "", required: true, wide: true, ph: "напр. Обсъдени параметри на имот" }), { lw: 120, one: true });
     }
@@ -464,7 +464,7 @@
       };
     }
     U.open({
-      title: "Активност – " + c.name, icon: "clock", photo: "nd/ph15.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Добави", keepOpen: true,
+      title: "Активност – " + c.name, icon: "clock", photo: "nd/ph15-hd.webp", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Добави", keepOpen: true,
       required: ["a-text"],
       ready: function (x) { ctx = x; D.load("activities", { client_id: c.id }).then(function (l) { list = l.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }); x.rerender(form()); }); },
       ready2: bind,

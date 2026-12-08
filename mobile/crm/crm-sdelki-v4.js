@@ -49,7 +49,7 @@
     var path = p && p.pics && p.pics.length ? (p.pics[p.cover || 0] || p.pics[0]) : null;
     if (path && urls[path]) return urls[path];
     var ph = A().ph || [], img = A().img || function (x) { return "assets/" + x; };
-    return img(ph[i % (ph.length || 1)] || "card-properties.jpg");
+    return img(ph[i % (ph.length || 1)] || "card-properties-hd.webp");
   }
   function signPics(list) {
     var D = window.ND; if (!D || !D.fileUrls) return;

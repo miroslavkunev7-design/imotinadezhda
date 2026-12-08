@@ -13,10 +13,10 @@ html,body,#stage{background:#2a050d!important}
   linear-gradient(180deg,rgba(42,5,13,.12) 0,rgba(42,5,13,.12) 300px,rgba(42,5,13,.42) 900px,rgba(42,5,13,.86) 1500px,#2a050d 1900px),
   radial-gradient(60% 900px at 88% 1500px,rgba(168,46,66,.34),transparent 70%),
   radial-gradient(55% 900px at 6% 2600px,rgba(196,120,64,.2),transparent 70%),
-  url(assets/card-properties.jpg) 50% 298px/100% auto no-repeat,#2a050d}
+  url(assets/card-properties-hd.webp) 50% 298px/100% auto no-repeat,#2a050d}
 html.desk #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.18) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.72) 100%),
-  url(assets/card-properties.jpg) 50% 70%/cover no-repeat,#2a050d}
+  url(assets/card-properties-hd.webp) 50% 70%/cover no-repeat,#2a050d}
 
 /* --- голямото стъкло --- */
 .oflow{margin:18px 16px 34px;padding:26px 22px 30px;border-radius:50px;
@@ -117,7 +117,7 @@ html:not(.desk) #dhost #nd-fwin.inline .fcv{padding-bottom:30px!important}
 #dhost #nd-fwin .ct-prev{position:relative;isolation:isolate;margin:0 0 6px!important;border-radius:30px!important;background:linear-gradient(180deg,rgba(255,252,247,.96),rgba(253,242,231,.93))!important;
   box-shadow:0 0 0 1.5px rgba(255,255,255,.95),0 0 0 4.5px rgba(214,163,92,.3),0 0 32px rgba(255,228,196,.5),0 22px 40px -20px rgba(60,10,10,.6)!important}
 #dhost #nd-fwin .ct-prev::before{content:"";position:absolute;right:0;top:0;bottom:0;width:48%;z-index:0;pointer-events:none;
-  background:url(assets/nd/ph13.jpg) center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
+  background:url(assets/nd/ph13-hd.webp) center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 #dhost #nd-fwin .ct-prev:has(iframe)::before{display:none}
 #dhost #nd-fwin .ct-prev iframe{position:relative;z-index:1;border-radius:22px}

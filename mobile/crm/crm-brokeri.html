@@ -725,7 +725,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-brokeri.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
-<link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-flow.css"/>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -986,7 +986,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   if(!vt)root.classList.add('no-vt');
   window.goTo=function(url){
     if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
+    root.classList.add('leaving');setTimeout(function(){location.href=url},50);
   };
   addEventListener('pageshow',function(){root.classList.remove('leaving')});
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
@@ -1000,7 +1000,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
+<script src="crm-lux.js"></script><script src="crm-flow.js"></script>
 <script src="crm-doclists.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>
@@ -1260,8 +1260,8 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   try{document.fonts.ready.then(render)}catch(e){}
   $('b-new').addEventListener('click',function(){
     var U=window.NDUI;
-    U.open({title:'Нов брокер',icon:'user-plus',photo:'nd/ph06.jpg',required:['nb-name'],
-      html:U.group('Основна информация','user','nd/ph15.jpg',U.fld({id:'nb-name',label:'Име и фамилия',icon:'user-round',required:true,wide:true})+U.fld({id:'nb-title',label:'Длъжност / титла',icon:'id-card',ph:'напр. Брокер – продажби'})+
+    U.open({title:'Нов брокер',icon:'user-plus',photo:'nd/ph06-hd.webp',required:['nb-name'],
+      html:U.group('Основна информация','user','nd/ph15-hd.webp',U.fld({id:'nb-name',label:'Име и фамилия',icon:'user-round',required:true,wide:true})+U.fld({id:'nb-title',label:'Длъжност / титла',icon:'id-card',ph:'напр. Брокер – продажби'})+
         U.fld({id:'nb-role',label:'Роля',icon:'shield',type:'select',value:'Брокер',options:ROLES})+U.fld({id:'nb-phone',label:'Телефон',icon:'phone',type:'tel'})+
         U.fld({id:'nb-mail',label:'Имейл',icon:'mail',type:'email'})+U.fld({id:'nb-office',label:'Офис',icon:'pin',type:'select',value:'Шумен',options:['Шумен','Варна','Бургас']})+
         U.fld({id:'nb-cat',label:'Направление',icon:'tag',type:'select',value:'both',options:[['both','Продажби и наеми'],['sales','Продажби'],['rent','Наеми']]}),{lw:130}),

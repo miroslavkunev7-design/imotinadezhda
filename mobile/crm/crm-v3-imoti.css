@@ -15,11 +15,11 @@ html,body,#stage{background:#2a050d}
   linear-gradient(180deg,rgba(42,5,13,.1) 0,rgba(42,5,13,.1) 455px,rgba(42,5,13,.42) 820px,rgba(42,5,13,.86) 1180px,#2a050d 1420px),
   radial-gradient(60% 900px at 88% 1500px,rgba(168,46,66,.34),transparent 70%),
   radial-gradient(55% 900px at 6% 2600px,rgba(196,120,64,.2),transparent 70%),
-  url(assets/nd/ph14.jpg) 50% 455px/100% auto no-repeat,
+  url(assets/nd/ph14-hd.webp) 50% 455px/100% auto no-repeat,
   #2a050d}
 html.desk #canvas.icv{background:
   linear-gradient(180deg,rgba(42,5,13,.18) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.7) 100%),
-  url(assets/nd/ph14.jpg) 50% 72%/cover no-repeat,#2a050d}
+  url(assets/nd/ph14-hd.webp) 50% 72%/cover no-repeat,#2a050d}
 
 /* --- големият стъклен прозорец --- */
 .iflow{margin:18px 16px 34px;padding:28px 24px 34px;border-radius:50px;
@@ -173,10 +173,10 @@ html.desk .fgrid{grid-template-columns:repeat(4,1fr)}
 .pm-sec,.pm-tt{isolation:isolate}
 .pm-sec>*{position:relative;z-index:1}
 .pm-sec::after{content:'';position:absolute;right:0;top:0;bottom:0;width:52%;z-index:0;pointer-events:none;
-  background:var(--v3ph,url(assets/nd/ph13.jpg)) center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
+  background:var(--v3ph,url(assets/nd/ph13-hd.webp)) center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
-.pm-sec.sec-data{--v3ph:url(assets/nd/ph13.jpg)}
-.pm-sec.sec-desc{--v3ph:url(assets/nd/ph06.jpg)}
+.pm-sec.sec-data{--v3ph:url(assets/nd/ph13-hd.webp)}
+.pm-sec.sec-desc{--v3ph:url(assets/nd/ph06-hd.webp)}
 .pm-sec.sec-desc::after{opacity:1}
 /* отворен ред: снимката остава само на заглавния ред, отдолу – чисти редове „етикет: стойност“ */
 .acc.open::after{bottom:auto;height:87px}
@@ -242,7 +242,7 @@ html.desk .pm-more .m4{display:none}html.desk .pm-more .m6{display:inline}
 
 /* информационна карта */
 html.desk .pm-tt{position:relative;height:auto!important;padding:30px 30px 28px!important;display:flex;flex-direction:column;align-items:flex-start;overflow:hidden}
-html.desk .pm-tt::before{content:'';position:absolute;right:0;top:0;bottom:0;width:52%;z-index:-1;pointer-events:none;background:url(assets/nd/ph13.jpg) center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
+html.desk .pm-tt::before{content:'';position:absolute;right:0;top:0;bottom:0;width:52%;z-index:-1;pointer-events:none;background:url(assets/nd/ph13-hd.webp) center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 html.desk .pm-chips{display:flex;flex-wrap:wrap;gap:12px;padding-right:150px}
 .pchip{display:inline-flex;align-items:center;gap:10px;height:50px;padding:0 20px;border-radius:25px;font:700 23px/1 var(--cond);white-space:nowrap}
@@ -315,14 +315,14 @@ html.desk .acc .body{display:block!important;max-width:66%;padding:0;font-size:2
 /* снимка отдясно на всеки раздел */
 html.desk .pwin .acc::after{bottom:0!important;height:auto!important;width:52%!important;opacity:1!important;filter:saturate(1.1) contrast(1.04)!important;background-image:var(--v3ph,var(--accph))!important;background-size:cover!important;background-position:center!important;
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)!important;mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)!important}
-html.desk .pm-right .pm-sec.sec-data{--v3ph:url(assets/nd/ph15.jpg)}
-html.desk .acc[data-acc="docs"]{--v3ph:url(assets/nd/ph03.jpg)}
-html.desk .acc[data-acc="pdocs"]{--v3ph:url(assets/nd/ph20.jpg)}
-html.desk .acc[data-acc="fb"]{--v3ph:url(assets/nd/ph09.jpg)}
+html.desk .pm-right .pm-sec.sec-data{--v3ph:url(assets/nd/ph15-hd.webp)}
+html.desk .acc[data-acc="docs"]{--v3ph:url(assets/nd/ph03.webp)}
+html.desk .acc[data-acc="pdocs"]{--v3ph:url(assets/nd/ph20.webp)}
+html.desk .acc[data-acc="fb"]{--v3ph:url(assets/nd/ph09.webp)}
 html.desk .acc[data-acc="owner"]{--v3ph:url(assets/k-keys.jpg)}
-html.desk .acc[data-acc="others"]{--v3ph:url(assets/nd/ph17.jpg)}
+html.desk .acc[data-acc="others"]{--v3ph:url(assets/nd/ph17.webp)}
 html.desk .acc[data-acc="bank"]{--v3ph:url(assets/co-desc.jpg)}
-html.desk .acc[data-acc="log"]{--v3ph:url(assets/nd/ph11.jpg)}
+html.desk .acc[data-acc="log"]{--v3ph:url(assets/nd/ph11-hd.webp)}
 /* снимките с рамка по десния ръб – леко изрязване, за да остане само чистата картина */
 html.desk .pwin .acc[data-acc="owner"]::after,html.desk .pwin .acc[data-acc="bank"]::after{right:-5%!important;top:-6%!important;bottom:-2%!important;width:57%!important}
 /* редове „иконка · етикет: стойност“ */

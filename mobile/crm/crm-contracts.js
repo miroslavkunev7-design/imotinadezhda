@@ -478,7 +478,7 @@
         sec("Особени условия", "file-text", (sp.other || []).map(function (x) { return row(x); }).join("") +
           ef({ id: "ct-extra", label: "Допълнителни условия", icon: "file-text", value: f.extra, type: "ta", wide: true, ph: "Всеки ред е отделна подточка в договора" }) +
           '<div class="ef wide ct-ai-row"><button type="button" class="ct-btn ct-ai" data-ai>' + MIC + "<span>Дописване на асистента</span></button><small>Диктувате условието – асистентът го оформя и го вписва като подточка в договора.</small></div>");
-      return '<div class="ndg ct-one" data-v3="one" style="--lw:170px"><div class="ndg-h">' + U.ic("file-pen") + 'Договор</div><div class="ndg-img" style="background-image:url(' + U.img("nd/ph17.jpg") + ')"></div><div class="ndg-f">' + inner + "</div></div>" +
+      return '<div class="ndg ct-one" data-v3="one" style="--lw:170px"><div class="ndg-h">' + U.ic("file-pen") + 'Договор</div><div class="ndg-img" style="background-image:url(' + U.img("nd/ph17.webp") + ')"></div><div class="ndg-f">' + inner + "</div></div>" +
         '<div class="wide ct-acts"><button type="button" class="ct-btn" data-gen>' + U.ic("file-pen") + 'Генерирай договора</button><button type="button" class="ct-btn alt" data-print' + (generated ? "" : " disabled") + ">" + U.ic("printer") + 'Печат / PDF</button><button type="button" class="ct-btn alt" data-save' + (generated ? "" : " disabled") + ">" + U.ic("save") + 'Запази в документите на клиента</button></div>' +
         '<div class="wide ct-prev" id="ct-prev"><div class="ndempty">Изберете договор, клиент и имот и натиснете „Генерирай договора“. Данните се взимат от картите им.</div></div>';
     }
@@ -581,7 +581,7 @@
       }).catch(function () { aiTyped(); });
     }
     U.open({
-      inline: opts.inline || null, title: "Договори", icon: "file-pen", photo: "nd/ph04.jpg", html: '<div class="wide ndempty">Зареждане…</div>', noSave: true, cancelText: "Затвори",
+      inline: opts.inline || null, title: "Договори", icon: "file-pen", photo: "nd/ph04.webp", html: '<div class="wide ndempty">Зареждане…</div>', noSave: true, cancelText: "Затвори",
       ready: function (x) {
         ctx = x;
         D.ready().then(function () { return Promise.all([D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("documents").catch(function () { return []; })]); }).then(function (r) {

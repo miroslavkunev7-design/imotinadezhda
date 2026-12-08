@@ -2,9 +2,7 @@
    photo strip, two-column cream glass fields, gold-glow buttons). Used for every card tab. */
 (function () {
   try {
-    /* бутонът „Филтри“ (сгъване) е премахнат – дублираше филтрите на страниците; стари запомнени сгъвания се изчистват,
-       за да не остане никой с безвъзвратно скрити филтри */
-    document.documentElement.classList.remove("nd-ffold");
+    /* старите запомнени сгъвания вече не се ползват (08.12: филтрите винаги започват прибрани зад бутона „Филтри“) */
     for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf("nd-crm-ffold:") === 0) localStorage.removeItem(k); }
   } catch (e) {}
 })();
@@ -406,7 +404,7 @@
   }
 
   /* section card: ribbon header, blended photo on the left, inline label/field rows */
-  var DEFPH = ["nd/ph01.jpg", "nd/ph02.jpg", "nd/ph03.jpg", "nd/ph04.jpg", "nd/ph05.jpg", "nd/ph06.jpg", "nd/ph07.jpg", "nd/ph08.jpg", "nd/ph09.jpg", "nd/ph10.jpg", "nd/ph11.jpg", "nd/ph12.jpg", "nd/ph14.jpg", "nd/ph15.jpg", "nd/ph16.jpg", "nd/ph18.jpg", "nd/ph19.jpg", "nd/ph20.jpg"];
+  var DEFPH = ["nd/ph01.webp", "nd/ph02.webp", "nd/ph03.webp", "nd/ph04.webp", "nd/ph05.webp", "nd/ph06-hd.webp", "nd/ph07.webp", "nd/ph08.webp", "nd/ph09.webp", "nd/ph10.webp", "nd/ph11-hd.webp", "nd/ph12.webp", "nd/ph14-hd.webp", "nd/ph15-hd.webp", "nd/ph16.webp", "nd/ph18.webp", "nd/ph19.webp", "nd/ph20.webp"];
   function defPhoto(t) { var h = 0; t = String(t || ""); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return DEFPH[h % DEFPH.length]; }
   function group(title, icon, photo, inner, opts) {
     opts = opts || {}; if (!photo && !opts.noPhoto) photo = defPhoto(title);
@@ -462,7 +460,7 @@
   function closeBank() { if (!bankBox) return; bankBox.classList.remove("show"); setTimeout(function () { if (!bankBox) return; bankBox.hidden = true; bankBox.querySelector("iframe").src = "about:blank"; }, 220); }
   /* calculator block used inside the deal windows: price and commission come from the deal fields */
   function calcHtml(rent, noComm) {
-    return group(noComm ? "Кредитен калкулатор" : "Калкулатор", "calculator", "nd/ph09.jpg",
+    return group(noComm ? "Кредитен калкулатор" : "Калкулатор", "calculator", "nd/ph09.webp",
       (noComm ? "" : fld({ id: "k-vat", label: "ДДС върху комисионната (%)", icon: "landmark", value: 20, type: "number" })) +
       (rent ? "" : fld({ id: "k-down", label: "Самоучастие (%)", icon: "coins", value: 20, type: "number" }) +
         fld({ id: "k-rate", label: "Годишна лихва (%)", icon: "landmark", value: 2.5, type: "number", step: "0.01" }) +
@@ -514,7 +512,7 @@
     var o = cmNorm(d), vatT = (CM_VAT.filter(function (x) { return x[0] === Number(o.vat); })[0] || CM_VAT[0])[1];
     var pay = function (k, t) { return '<div class="cm-pay" data-k="' + k + '"><button type="button" class="cm-chk" data-chk="' + k + '" aria-label="Платено изцяло – ' + t + '"></button>' +
       '<div class="cm-pt"><b>' + t + '</b><span id="cm-' + k + '-due">—</span></div><label class="cm-in"><small>Взето (€)</small><input class="in" id="cm-p' + k + '" type="number" inputmode="decimal" value="' + esc(k === "b" ? (o.pb == null ? "" : o.pb) : (o.ps == null ? "" : o.ps)) + '" placeholder="0"></label></div>'; };
-    return group("Комисионна за агенцията", "coins", "nd/ph09.jpg",
+    return group("Комисионна за агенцията", "coins", "nd/ph09.webp",
       fld({ id: "cm-cb", label: "Комисионна от купувача", icon: "user", type: "select", value: o.cb == null ? "" : String(Number(o.cb)), options: cmPcts() }) +
       fld({ id: "cm-sm", label: "Комисионна от продавача", icon: "user-round", type: "select", value: o.sm, options: CM_SM }) +
       fld({ id: "cm-sv", label: "Стойност", icon: "coins", value: o.sv, type: "number", step: "0.01" }) +
@@ -971,69 +969,80 @@
   document.head.appendChild(s);
 })();
 
-/* ---------- Филтри: сгъни/разгъни, памет по страница ---------- */
+/* ---------- Филтри: същите филтри, но прибрани зад един бутон „Филтри“ (08.12) ---------- */
 (function () {
   "use strict";
   if (window.NDFFold) return;
-  var PAGE = (location.pathname.split("/").pop() || "page").split("#")[0];
-  var KEY = "nd-crm-ffold:" + PAGE;
   var root = document.documentElement;
+  var PAGE = (location.pathname.split("/").pop() || "page").replace(/\.html.*$/, "");
+  root.setAttribute("data-pg", PAGE);
+  /* какво се прибира на всяка страница */
+  var SEL = ".ipanel .chips,.ipanel .deal,.ipanel .i-go,.ipanel .i-clear,.v3-filt .v3-stg,.v3-filt .v3-sel,.v3-kfilt>.v3-sel,#r-chips,#r-filt,.m-chips,.otools .o-city,.otools .o-filt";
   function folded() { return root.classList.contains("nd-ffold"); }
-  function save(on) {
+  function set(on) {
     root.classList.toggle("nd-ffold", !!on);
-    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) {}
     dispatchEvent(new Event("nd-ffold"));
     dispatchEvent(new Event("resize"));
   }
   var ICO = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>';
   var CHEV = '<svg class="nd-ff-chev i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  function hasFilters() {
-    return !!(document.querySelector(".ipanel .chips") || document.querySelector(".cpanel .filters") ||
-      document.querySelector(".v3-filt") || document.querySelector(".v3-kfilt") || document.querySelector(".bchips") ||
-      document.querySelector("#r-chips") || document.querySelector("#r-filt") || document.querySelector(".m-chips") ||
-      document.querySelector(".o-city"));
-  }
+  function own() { return !!document.querySelector(".c-filter-toggle, #b-filt"); }   /* Клиенти и Брокери вече имат свой бутон „Филтри“ */
+  function hasFilters() { return !own() && !!document.querySelector(SEL); }
   function host() {
-    return document.querySelector(".kdeal") || document.querySelector(".ipanel") ||
-      (document.querySelector(".v3-filt") && document.querySelector(".v3-filt").parentNode) ||
-      (document.querySelector(".v3-kfilt") && document.querySelector(".v3-kfilt").parentNode) ||
-      document.querySelector(".btools") || document.querySelector(".otools");
+    return document.querySelector(".ipanel") || document.querySelector(".v3-kfilt") || document.querySelector(".otools");
+  }
+  /* колко филтъра са включени в момента (за значката върху бутона) */
+  function active() {
+    var n = 0;
+    [].forEach.call(document.querySelectorAll(".ipanel .chips select,.v3-filt select,.v3-kfilt select,#r-filt select,.otools .o-city select"), function (s) {
+      if (/sort/i.test(s.id)) return;
+      if (s.selectedIndex > 0 && s.value !== "") n++;
+    });
+    return n;
   }
   function sync(b) {
-    var open = !folded();
+    var open = !folded(), n = active(), c = b.querySelector(".nd-ff-n");
     b.setAttribute("aria-expanded", open ? "true" : "false");
-    b.setAttribute("aria-label", open ? "Сгъни филтрите" : "Разгъни филтрите");
-    b.classList.toggle("off", !open);
+    b.setAttribute("aria-label", open ? "Скрий филтрите" : "Покажи филтрите" + (n ? " (" + n + " включени)" : ""));
+    if (c) { c.hidden = !n; c.textContent = n || ""; }
   }
-  var ENABLED = false;   /* излишно падащо меню до собствените филтри на всяка страница – изключено */
   function mount() {
-    if (!ENABLED || !hasFilters() || document.querySelector(".nd-ffold-btn")) return;
+    if (!hasFilters() || document.querySelector(".nd-ffold-btn")) return;
     var h = host(); if (!h) return;
+    root.classList.add("nd-ffold");                       /* по подразбиране – прибрани */
     var b = document.createElement("button");
     b.type = "button"; b.className = "nd-ffold-btn";
-    b.innerHTML = ICO + "<span>Филтри</span>" + CHEV;
+    b.innerHTML = ICO + "<span>Филтри</span><span class=\"nd-ff-n\" hidden></span>" + CHEV;
     b.addEventListener("click", function (e) {
       e.preventDefault(); e.stopPropagation();
       if (window.NDMenuClose) try { window.NDMenuClose(); } catch (err) {}
-      save(!folded()); sync(b);
+      set(!folded()); sync(b);
     });
-    sync(b);
     if (h.classList.contains("ipanel")) {
       var more = h.querySelector(".i-more");
       if (more) {
+        var t = more.querySelector(".imtx"); if (t) t.textContent = "Още филтри";   /* да няма два бутона с един и същ надпис */
         var wrap = document.createElement("div"); wrap.className = "nd-ff-pair";
         more.parentNode.insertBefore(wrap, more); wrap.appendChild(b); wrap.appendChild(more);
       } else h.appendChild(b);
-    } else if (h.classList.contains("kdeal") || h.classList.contains("otools") || h.classList.contains("btools")) {
-      h.appendChild(b);
-    } else {
-      var filt = h.querySelector(".v3-filt, .v3-kfilt");
-      if (filt) h.insertBefore(b, filt); else h.insertBefore(b, h.firstChild);
+    } else if (h.classList.contains("v3-kfilt")) {
+      var rng = h.querySelector(".v3-rng");
+      if (rng && rng.nextSibling) h.insertBefore(b, rng.nextSibling); else h.appendChild(b);
+    } else h.appendChild(b);
+    sync(b);
+    /* бутонът взима височината и шрифта на съседния бутон в лентата – еднакъв на телефон и компютър */
+    function size() {
+      var ref = h.querySelector(".o-new") || (h.classList.contains("v3-kfilt") ? h.querySelector(".v3-sc") : null);
+      if (!ref) return;
+      var cs = getComputedStyle(ref);
+      b.style.height = cs.height; b.style.fontSize = cs.fontSize; b.style.borderRadius = cs.borderTopLeftRadius;
     }
+    size(); addEventListener("resize", function () { setTimeout(size, 0); }); setTimeout(size, 300);
+    document.addEventListener("change", function () { setTimeout(function () { sync(b); }, 0); }, true);
+    document.addEventListener("click", function () { setTimeout(function () { sync(b); }, 60); }, true);
   }
-  function boot() { mount(); }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
-  window.NDFFold = { save: save, folded: folded };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+  window.NDFFold = { set: set, save: set, folded: folded };
 })();
 
 /* ---------- Клавиатура и скрол за статус / .o-pop / VAT менюта ---------- */

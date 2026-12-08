@@ -10,7 +10,7 @@
   var running = false, stopFlag = false, items = [], settings = { sites: "", keywords: "без посредник, от собственик, без комисионна, лично", props: true, clients: true };
   var css =
     ".ndc-set{display:grid;gap:8px;padding:10px 12px 12px;border-radius:18px;background:linear-gradient(160deg,rgba(255,250,246,.97),rgba(251,236,224,.94));border:1px solid rgba(227,178,94,.75);box-shadow:0 0 10px rgba(255,214,150,.4);align-self:stretch;position:relative;overflow:hidden;isolation:isolate}" +
-    ".ndc-set:after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:url(/mobile/crm/assets/nd/ph15.jpg) center/cover;opacity:.35;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,transparent);mask-image:linear-gradient(270deg,#000 25%,transparent)}" +
+    ".ndc-set:after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:url(/mobile/crm/assets/nd/ph15-hd.webp) center/cover;opacity:.35;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,transparent);mask-image:linear-gradient(270deg,#000 25%,transparent)}" +
     ".ndc-set label{font:700 13px 'Roboto Condensed',Arial,sans-serif;color:#6b0a1c}.ndc-set textarea,.ndc-set input[type=text]{width:100%;box-sizing:border-box;border-radius:12px;border:1.5px solid #e3b25e;background:rgba(255,253,250,.95);padding:8px 10px;font:15px/1.3 'Roboto Condensed',Arial,sans-serif;color:#3a0c12}" +
     ".ndc-set textarea{min-height:70px;resize:vertical}.ndc-chk{display:flex;gap:14px;font:600 14px 'Roboto Condensed',Arial,sans-serif;color:#3a0c12}.ndc-chk input{accent-color:#7a0f22;width:18px;height:18px;vertical-align:middle}" +
     ".ndc-it{align-self:stretch;display:grid;grid-template-columns:86px 1fr;gap:10px;padding:9px;border-radius:16px;background:linear-gradient(180deg,#fffdf9,#fbefe5);border:1px solid rgba(227,178,94,.75);box-shadow:0 0 8px rgba(255,214,150,.4);font:14px/1.3 'Roboto Condensed',Arial,sans-serif;color:#3a0c12}" +
@@ -66,7 +66,7 @@
   function byId(id) { return items.filter(function (x) { return x.id === id; })[0]; }
   function view(x) {
     if (A.hide) A.hide();
-    U.open({ title: x.title || "Обява", icon: "eye", photo: "nd/ph07.jpg", saveText: "Затвори",
+    U.open({ title: x.title || "Обява", icon: "eye", photo: "nd/ph07.webp", saveText: "Затвори",
       html: U.group("Обява", "file-text", null, '<div class="wide" style="font:400 22px/1.45 var(--cond);white-space:pre-line">' + esc((x.wants ? "Търси: " + x.wants + "\n\n" : "") + (x.text || "")) + "</div>" +
         '<div class="wide" style="font:400 20px/1.4 var(--cond)">' + esc([x.city, x.hood, x.type, x.area ? x.area + " м²" : "", x.floor, x.price ? n(x.price) + " €" : "", "☎ " + x.phone, x.name, x.source].filter(Boolean).join(" · ")) + (x.link ? '<br><a href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.link) + "</a>" : "") + "</div>", { one: true }) +
         (x.photos && x.photos.length ? U.group("Снимки (" + x.photos.length + ")", "camera", null, '<div class="ndphotos">' + x.photos.map(function (u) { return '<div class="ph" style="background-image:url(' + esc(u) + ')"></div>'; }).join("") + "</div>", { one: true }) : ""),
@@ -75,7 +75,7 @@
   function edit(x) {
     if (A.hide) A.hide();
     var f = U.fld;
-    U.open({ title: "Редакция – " + (x.title || "обява"), icon: "square-pen", photo: "nd/ph05.jpg", saveText: "Запази",
+    U.open({ title: "Редакция – " + (x.title || "обява"), icon: "square-pen", photo: "nd/ph05.webp", saveText: "Запази",
       html: U.group("Данни", "house", null,
         f({ id: "c-title", label: "Заглавие", icon: "house", value: x.title, wide: true }) + f({ id: "c-kind", label: "Тип", icon: "tag", type: "select", value: x.kind, options: [["property", "Имот"], ["wanted", "Търси"], ["seller", "Продава се"]] }) +
         f({ id: "c-deal", label: "Сделка", icon: "tag", type: "select", value: x.deal, options: [["sale", "Продажба"], ["rent", "Наем"]] }) +
@@ -147,7 +147,7 @@
   function paste(api) {
     if (A.hide) A.hide();
     var kw = (settings.keywords || "").split(/[,;\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    U.open({ title: "Постави пост / коментари", icon: "file-text", photo: "nd/ph11.jpg", saveText: "Анализирай",
+    U.open({ title: "Постави пост / коментари", icon: "file-text", photo: "nd/ph11-hd.webp", saveText: "Анализирай",
       html: U.group("Пост от група (Facebook и др.)", "message-square", null,
         U.fld({ id: "p-src", label: "Откъде", icon: "globe", value: "Facebook", list: "p-srcs" }) + '<datalist id="p-srcs"><option value="Facebook"><option value="Имоти.бг"><option value="OLX"><option value="Viber група"><option value="Друг сайт"></datalist>' +
         U.fld({ id: "p-link", label: "Линк към поста", icon: "link", value: "" }) +

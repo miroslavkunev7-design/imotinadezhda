@@ -27,7 +27,7 @@
           '<button type="button" data-ed="' + esc(x.id) + '" aria-label="Редактирай">' + ic("pencil") + '</button><button type="button" class="rm" data-rm="' + esc(x.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
       });
       return '<div class="wide" id="g-deals">' + section("Всички сделки (" + list.length + ")", "handshake", rows, "Още няма сделки.") + "</div>" +
-        U.group(editing ? "Редакция на сделка" : "Нова сделка", "handshake", "nd/ph18.jpg",
+        U.group(editing ? "Редакция на сделка" : "Нова сделка", "handshake", "nd/ph18.webp",
         fld({ id: "s-title", label: "Сделка", icon: "handshake", value: d.title, required: true, wide: true, ph: "напр. Продажба – тристаен, Шумен" }) +
         fld({ id: "s-kind", label: "Вид сделка", icon: "tag", type: "select", value: d.kind || "Продажба", options: DKIND }) +
         fld({ id: "s-stage", label: "Етап", icon: "tag", type: "select", value: d.stage, options: STAGES }) +
@@ -37,7 +37,7 @@
         fld({ id: "s-prop", label: "Имот", icon: "house", value: d.property, list: "s-plist", wide: true, ph: "изберете от имотите или въведете" }) +
         '<datalist id="s-plist">' + props.map(function (p) { return '<option value="' + esc((p.num ? "И#" + p.num + " · " : "") + (p.code || "") + " · " + (p.title || "") + (p.city ? ", " + p.city : "")) + '">'; }).join("") + "</datalist>" +
         fld({ id: "s-broker", label: "Брокер", icon: "contact-round", type: "select", value: d.broker || "", options: [["", "—"]].concat(brokers.map(function (b) { return [b.name, b.name]; })) }), { lw: 140 }) +
-        U.group("Финанси по сделката", "coins", "nd/ph16.jpg",
+        U.group("Финанси по сделката", "coins", "nd/ph16.webp",
         fld({ id: "s-amount", label: "Цена по сделката (€)", icon: "coins", value: d.amount, type: "number" }) +
         fld({ id: "s-dep", label: "Капаро / депозит (€)", icon: "circle-dollar-sign", value: d.deposit, type: "number" }) +
         fld({ id: "s-pay", label: "Плащане", icon: "landmark", type: "select", value: d.payment || "", options: ["", "Кеш", "Банков кредит", "Кеш + кредит", "Лизинг", "Замяна"].map(function (x) { return [x, x || "—"]; }) }) +
@@ -46,14 +46,14 @@
         fld({ id: "s-loan", label: "Одобрен кредит (€)", icon: "coins", value: d.loan, type: "number" }), { lw: 140 }) +
         U.commHtml(d) +
         U.calcHtml(false, true) +
-        U.group("Срокове и нотариус", "calendar", "nd/ph04.jpg",
+        U.group("Срокове и нотариус", "calendar", "nd/ph04.webp",
         fld({ id: "s-dview", label: "Оглед", icon: "calendar-check", value: d.d_view, type: "date" }) +
         fld({ id: "s-dpre", label: "Предварителен договор", icon: "file-pen", value: d.d_pre, type: "date" }) +
         fld({ id: "s-dnot", label: "Нотариус – дата", icon: "landmark", value: d.d_notary, type: "date" }) +
         fld({ id: "s-dead", label: "Краен срок", icon: "calendar", value: d.deadline, type: "date" }) +
         fld({ id: "s-notary", label: "Нотариус", icon: "user-round", value: d.notary, ph: "име / район" }) +
         fld({ id: "s-keys", label: "Ключове предадени", icon: "key-round", type: "select", value: d.keys ? "1" : "", options: [["", "Не"], ["1", "Да"]] }), { lw: 140 }) +
-        U.group("Особени обстоятелства", "shield", "nd/ph06.jpg",
+        U.group("Особени обстоятелства", "shield", "nd/ph06-hd.webp",
         fld({ id: "s-risk", label: "Ситуация", icon: "shield", type: "select", value: d.risk || "Няма", options: DRISK }) +
         fld({ id: "s-lost", label: "Причина за отказ", icon: "circle-x", value: d.lost_reason, ph: "ако сделката е отказана" }) +
         fld({ id: "s-note", label: "Бележка", icon: "file-text", value: d.note, type: "ta", wide: true }), { lw: 140 });
@@ -75,7 +75,7 @@
     if (!opts.inline && !/crm-sdelki\.html/.test(location.pathname)) { location.href = "crm-sdelki.html" + (opts.focusNew ? "#new" : ""); return; }
     U.open({
       inline: opts.inline || null,
-      title: "Сделки", icon: "handshake", photo: "nd/ph11.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true, required: ["s-title"],
+      title: "Сделки", icon: "handshake", photo: "nd/ph11-hd.webp", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true, required: ["s-title"],
       ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("deals"), D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("brokers").catch(function () { return []; })]); }).then(function (r) { list = r[0]; clients = r[1]; props = r[2] || []; brokers = r[3] || []; x.rerender(form()); if (opts.focusNew) { var t = x.q("s-title"); if (t) t.scrollIntoView({ block: "center" }); }
         if (opts.focusCalc) { var k = x.q("cm-cb"); if (k) { k.closest(".ndg").scrollIntoView({ block: "start" }); var sc = document.getElementById("nd-fscroll"); if (sc) sc.scrollTop -= 140; } } }); },
       ready2: function () { bind(); if (ctx.q("cm-res")) U.commBind(ctx, "s-amount"); if (ctx.q("k-res")) U.calcBind(ctx, "s-amount", null); },
@@ -105,7 +105,7 @@
       return '<div class="wide" id="g-docs">' + section("Всички документи (" + all.length + ")", "file-text", all.map(function (d, i) {
         return row("file-text", d.name, d.sub, U.bgDate(d.at), '<button type="button" data-open="' + esc(d.path) + '" aria-label="Отвори">' + ic("eye") + "</button>" + (d.kind === "doc" ? '<button type="button" class="rm" data-rm="' + esc(d.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>" : ""));
       }), "Още няма качени документи.") + "</div>" +
-        U.group("Прикачи файл", "upload", "nd/ph20.jpg",
+        U.group("Прикачи файл", "upload", "nd/ph20.webp",
         fld({ id: "d-type", label: "Вид", icon: "tag", type: "select", value: "Друго", options: ["Договор", "Нотариален акт", "Скица", "Удостоверение", "Фактура", "Банкови документи", "Друго"], wide: true }) +
         U.filebox("d-file", "Прикачи файл", "Плъзнете файл тук или изберете от устройството", { nameId: "d-fname" }), { lw: 110, one: true });
     }
@@ -122,7 +122,7 @@
       };
     }
     U.open({
-      title: "Документи", icon: "file-text", photo: "nd/ph06.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
+      title: "Документи", icon: "file-text", photo: "nd/ph06-hd.webp", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
       ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("documents"), D.load("properties")]); }).then(function (r) { docs = r[0]; props = r[1]; x.rerender(form()); }); },
       ready2: bind,
       validate: function () { var f = ctx.q("d-file"); if (!f || !f.files.length) return "Изберете файл за качване."; },
@@ -148,7 +148,7 @@
   }
   function reports() {
     U.open({
-      title: "Отчети", icon: "chart", photo: "nd/ph18.jpg", html: '<div class="wide ndempty" role="status">Изчисляване…</div>', noSave: true,
+      title: "Отчети", icon: "chart", photo: "nd/ph18.webp", html: '<div class="wide ndempty" role="status">Изчисляване…</div>', noSave: true,
       ready: function (x) {
         function load() {
           D.ready().then(function () { return Promise.all([D.load("clients"), D.load("properties"), D.load("deals"), D.load("events"), D.load("activities")]); }).then(function (r) {
@@ -204,7 +204,7 @@
   /* ---------- Известия ---------- */
   function notifications() {
     U.open({
-      title: "Известия", icon: "bell", inline: false, photo: "nd/ph01.jpg", html: '<div class="wide ndempty" role="status">Зареждане…</div>', noSave: true,
+      title: "Известия", icon: "bell", inline: false, photo: "nd/ph01.webp", html: '<div class="wide ndempty" role="status">Зареждане…</div>', noSave: true,
       ready: function (x) {
         D.ready().then(function () { return Promise.all([D.load("events"), D.load("deals")]); }).then(function (r) {
           if (!x.isCurrent()) return;
@@ -239,7 +239,7 @@
       return section("Резултати (" + hits.length + ")", "search", hits, "Няма намерени записи.");
     }
     U.open({
-      title: "Търсене", icon: "search", inline: false, photo: "nd/ph10.jpg", html: U.group("Търсене в CRM", "search", null, fld({ id: "g-q", label: "Търси", icon: "search", type: "search", wide: true, ph: "клиент, имот, компания, брокер, телефон…" }), { lw: 90, one: true }) + '<div class="wide" id="g-res"></div>', noSave: true,
+      title: "Търсене", icon: "search", inline: false, photo: "nd/ph10.webp", html: U.group("Търсене в CRM", "search", null, fld({ id: "g-q", label: "Търси", icon: "search", type: "search", wide: true, ph: "клиент, имот, компания, брокер, телефон…" }), { lw: 90, one: true }) + '<div class="wide" id="g-res"></div>', noSave: true,
       ready: function (x) {
         ctx = x;
         var inp = x.q("g-q"), out = x.q("g-res");
@@ -351,7 +351,7 @@
   /* ---------- Калкулатор (no client) ---------- */
   function calculator() {
     var ctx;
-    var html = U.group("Параметри", "calculator", "nd/ph05.jpg", fld({ id: "c-price", label: "Цена на имота (€)", icon: "coins", value: 200000, type: "number" }) +
+    var html = U.group("Параметри", "calculator", "nd/ph05.webp", fld({ id: "c-price", label: "Цена на имота (€)", icon: "coins", value: 200000, type: "number" }) +
       fld({ id: "c-comm", label: "Комисионна (%)", icon: "handshake", value: 3, type: "number", step: "0.1" }) +
       fld({ id: "c-vat", label: "ДДС (%)", icon: "landmark", value: 20, type: "number" }) +
       fld({ id: "c-down", label: "Самоучастие (%)", icon: "coins", value: 20, type: "number" }) +
@@ -366,13 +366,13 @@
         '<div><span>Размер на кредита</span><b>' + money(r2(L)) + ' €</b></div><div><span>Самоучастие</span><b>' + money(r2(price - L)) + ' €</b></div><div class="big"><span>Месечна вноска</span><b>' + money(r2(pay)) + " €</b></div>" +
         '<div><span>Обща сума за връщане</span><b>' + money(r2(pay * m)) + ' €</b></div><div><span>Обща лихва</span><b>' + money(r2(pay * m - L)) + " €</b></div>";
     }
-    U.open({ title: "Калкулатор", icon: "calculator", photo: "nd/ph09.jpg", html: html, noSave: true, ready: function (x) { ctx = x; compute(); x.body.oninput = compute; } });
+    U.open({ title: "Калкулатор", icon: "calculator", photo: "nd/ph09.webp", html: html, noSave: true, ready: function (x) { ctx = x; compute(); x.body.oninput = compute; } });
   }
 
   /* ---------- Всички дейности ---------- */
   function activities() {
     U.open({
-      title: "Последни дейности", icon: "clock", photo: "nd/ph15.jpg", html: '<div class="wide ndempty">Зареждане…</div>', noSave: true,
+      title: "Последни дейности", icon: "clock", photo: "nd/ph15-hd.webp", html: '<div class="wide ndempty">Зареждане…</div>', noSave: true,
       ready: function (x) {
         D.ready().then(function () { return D.load("activities"); }).then(function (l) {
           l.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });

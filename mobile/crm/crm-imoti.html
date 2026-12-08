@@ -565,7 +565,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 .pm-acc{padding:6px 18px 0}
 .acc{margin-top:12px;border-radius:30px;overflow:hidden;
   background:linear-gradient(180deg,#fffdf9 0%,#fbefe4 100%);box-shadow:0 0 0 1.5px rgba(231,196,160,.6),0 0 14px rgba(255,228,196,.9),0 4px 10px rgba(120,50,20,.18)}
-.acc{position:relative;isolation:isolate;overflow:hidden}.acc::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:var(--accph,url(assets/nd/ph07.jpg)) center/cover;opacity:.6;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}.acc:nth-of-type(2)::after{--accph:url(assets/nd/ph03.jpg)}.acc:nth-of-type(3)::after{--accph:url(assets/nd/ph20.jpg)}.acc:nth-of-type(4)::after{--accph:url(assets/nd/ph14.jpg)}.acc:nth-of-type(5)::after{--accph:url(assets/nd/ph16.jpg)}.acc:nth-of-type(6)::after{--accph:url(assets/nd/ph11.jpg)}.acc:nth-of-type(7)::after{--accph:url(assets/nd/ph04.jpg)}.acc:nth-of-type(8)::after{--accph:url(assets/nd/ph19.jpg)}
+.acc{position:relative;isolation:isolate;overflow:hidden}.acc::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:var(--accph,url(assets/nd/ph07.webp)) center/cover;opacity:.6;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}.acc:nth-of-type(2)::after{--accph:url(assets/nd/ph03.webp)}.acc:nth-of-type(3)::after{--accph:url(assets/nd/ph20.webp)}.acc:nth-of-type(4)::after{--accph:url(assets/nd/ph14-hd.webp)}.acc:nth-of-type(5)::after{--accph:url(assets/nd/ph16.webp)}.acc:nth-of-type(6)::after{--accph:url(assets/nd/ph11-hd.webp)}.acc:nth-of-type(7)::after{--accph:url(assets/nd/ph04.webp)}.acc:nth-of-type(8)::after{--accph:url(assets/nd/ph19.webp)}
 .acc>button{width:100%;height:87px;display:flex;align-items:center;gap:40px;padding:0 40px 0 42px;text-align:left;font:700 34px/1 var(--cond);color:#8c0d22}
 .acc>button svg.i{font-size:48px;color:#7b1020;stroke-width:1.8}
 .acc>button .cv{margin-left:auto;font-size:40px;color:#3a1212;stroke-width:2.6;transition:transform .25s}
@@ -615,7 +615,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-imoti.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
-<link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-flow.css"/>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -721,7 +721,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <div id="canvas" class="flowcv icv">
 
   <section class="abs top ctop itop" aria-label="Имоти">
-    <img class="abs photo" src="assets/hero-villa.jpg" alt="">
+    <img class="abs photo" src="assets/hero-villa-hd.webp" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -908,7 +908,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   if(!vt)root.classList.add('no-vt');
   window.goTo=function(url){
     if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
+    root.classList.add('leaving');setTimeout(function(){location.href=url},50);
   };
   addEventListener('pageshow',function(){root.classList.remove('leaving')});
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
@@ -922,7 +922,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
+<script src="crm-lux.js"></script><script src="crm-flow.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>
 <script src="crm-inquiries.js"></script>
@@ -956,9 +956,9 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
       p.code=p.code||p.id;p.title=p.title||'';p.city=p.city||'';p.region=p.region||(window.NDPlaces&&NDPlaces.regionOf?NDPlaces.regionOf(p.city):p.city);p.hood=p.hood||'';p.type=p.type||'Апартамент';
       p.deal=p.deal==='rent'?'rent':'sale';p.price=Number(p.price)||0;p.area=Number(p.area)||0;p.beds=(p.beds==null||Number(p.beds)<0)?'—':p.beds;p.baths=(p.baths==null||Number(p.baths)<0)?'—':p.baths;
       p.status=p.status||'Чернова';p.cond=p.cond||'';p.client=p.client||'';p.pics=p.pics||[];p.docs=p.docs||[];p.log=p.log||[];
-      p.photos=p.pics.length;p.img=p.pics.length?p.pics[p.cover||0]||p.pics[0]:'card-properties.jpg';p.days=pdays(p._updated||p._created);
+      p.photos=p.pics.length;p.img=p.pics.length?p.pics[p.cover||0]||p.pics[0]:'card-properties-hd.webp';p.days=pdays(p._updated||p._created);
       det[p.id]={num:p.code,floor:p.floor||'—',kind:p.type,build:p.build||'—',year:p.year||'—',rooms:p.rooms==null?'—':p.rooms,beds:p.beds,baths:p.baths,
-        gallery:p.pics.length?p.pics.slice(p.cover||0).concat(p.pics.slice(0,p.cover||0)):['card-properties.jpg'],desc:p.desc||'Няма добавено описание.'};
+        gallery:p.pics.length?p.pics.slice(p.cover||0).concat(p.pics.slice(0,p.cover||0)):['card-properties-hd.webp'],desc:p.desc||'Няма добавено описание.'};
     });
     return list;
   }

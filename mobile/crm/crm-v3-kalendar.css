@@ -23,10 +23,10 @@ html,body{background:#2a050d!important}
 #stage::before{background:none!important}
 #canvas.kcv{background:
   linear-gradient(180deg,rgba(42,5,13,.12) 0,rgba(42,5,13,.12) 470px,rgba(42,5,13,.4) 860px,rgba(42,5,13,.82) 1240px,#2a050d 1500px),
-  url(assets/nd/ph14.jpg) 50% 470px/100% auto no-repeat,#2a050d}
+  url(assets/nd/ph14-hd.webp) 50% 470px/100% auto no-repeat,#2a050d}
 html.desk #canvas.kcv{background:
   linear-gradient(180deg,rgba(42,5,13,.2) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.7) 100%),
-  url(assets/nd/ph14.jpg) 50% 70%/cover no-repeat,#2a050d}
+  url(assets/nd/ph14-hd.webp) 50% 70%/cover no-repeat,#2a050d}
 
 /* голямото стъклено пано – всичко под шапката (стъклото е отделен слой, не съдържа снимки) */
 .kflow{position:relative;isolation:isolate;margin:10px 14px 30px;padding:24px 0 30px;border-radius:50px;
@@ -116,8 +116,8 @@ html.desk .nbk{margin:0}
 .kp{margin:24px 18px 0;border:0;border-radius:32px;isolation:isolate;background:var(--v3cream);box-shadow:var(--v3ring)}
 .kside .kp .kp-ph{left:auto;right:0;top:0;bottom:0;width:50%;z-index:-1;background-size:cover;background-position:center;opacity:1!important;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:var(--v3mask)!important;mask-image:var(--v3mask)!important}
-.kside .kp-up .kp-ph{background-image:url(assets/nd/ph17.jpg)!important;background-position:50% 40%}
-.kside .kp-qa .kp-ph{background-image:url(assets/nd/ph15.jpg)!important;background-position:50% 55%}
+.kside .kp-up .kp-ph{background-image:url(assets/nd/ph17.webp)!important;background-position:50% 40%}
+.kside .kp-qa .kp-ph{background-image:url(assets/nd/ph15-hd.webp)!important;background-position:50% 55%}
 /* заглавие – винена лента (телефон) */
 .kp-h{width:76%;height:86px;padding:0 0 10px 34px;gap:22px;border-radius:0;clip-path:none;box-shadow:none;
   background:var(--v3rib) 0 0/100% 100% no-repeat;filter:drop-shadow(0 3px 4px rgba(60,0,15,.3))}
@@ -197,8 +197,8 @@ html:not(.desk) .ewin .mscroll{background:linear-gradient(180deg,rgba(255,250,24
 .ev-left,.ev-right{position:relative;isolation:isolate;overflow:hidden;border-radius:30px;background:var(--v3cream);box-shadow:var(--v3ring);padding:96px 24px 10px}
 .ev-left::after,.ev-right::after{content:"";position:absolute;right:0;top:0;height:150px;width:52%;z-index:-1;pointer-events:none;
   background:center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);-webkit-mask-image:var(--v3mask),linear-gradient(0deg,transparent 0,#000 40%);-webkit-mask-composite:source-in;mask-image:var(--v3mask),linear-gradient(0deg,transparent 0,#000 40%);mask-composite:intersect}
-.ev-left::after{background-image:url(assets/nd/ph07.jpg);background-position:50% 45%}
-.ev-right::after{background-image:url(assets/nd/ph08.jpg);background-position:50% 50%}
+.ev-left::after{background-image:url(assets/nd/ph07.webp);background-position:50% 45%}
+.ev-right::after{background-image:url(assets/nd/ph08.webp);background-position:50% 50%}
 .v3-st{position:absolute;left:0;top:0;height:78px;width:92%;display:flex;align-items:center;gap:16px;padding:0 0 8px 26px;margin:0;
   font:700 31px/1 var(--serif);color:#fff3dc;text-shadow:0 2px 3px rgba(40,0,8,.6);background:var(--v3rib) 0 0/100% 100% no-repeat;filter:drop-shadow(0 3px 4px rgba(60,0,15,.3))}
 .v3-st svg.i{font-size:34px;color:#fff1de;stroke-width:2}

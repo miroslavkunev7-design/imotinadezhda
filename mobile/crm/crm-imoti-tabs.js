@@ -118,14 +118,14 @@
     }
     function html() {
       var G = U.group;
-      return G("Основни данни", "house", "nd/ph07.jpg",
+      return G("Основни данни", "house", "nd/ph07.webp",
           fld({ id: "p-title", label: "Заглавие", icon: "house", value: p.title, required: true, wide: true, ph: "напр. Тристаен апартамент" }) +
           fld({ id: "p-deal", label: "Сделка", icon: "tag", type: "select", value: p.deal, options: [["sale", "Продажба"], ["rent", "Наем"]] }) +
           fld({ id: "p-type", label: "Тип", icon: "house", type: "select", value: p.type, options: TYPES }) +
           fld({ id: "p-price", label: "Официална цена €", icon: "coins", value: p.price, type: "number", required: true }) +
           fld({ id: "p-status", label: "Статус", icon: "megaphone", type: "select", value: p.status, options: STATUS }) +
           fld({ id: "p-broker", label: "Брокер (качил обявата)", icon: "user-round", type: "select", value: p.broker || myBroker(), options: brokerOpts(p.broker), wide: true }), { lw: 110 }) +
-        G("Характеристики", "ruler", "nd/ph03.jpg",
+        G("Характеристики", "ruler", "nd/ph03.webp",
           fld({ id: "p-area", label: "Площ м²", icon: "m2", value: p.area, type: "number" }) +
           fld({ id: "p-rooms", label: "Стаи", icon: "bed-double", value: p.rooms, type: "number" }) +
           fld({ id: "p-beds", label: "Спални", icon: "bed-double", value: p.beds, type: "number" }) +
@@ -134,7 +134,7 @@
           fld({ id: "p-year", label: "Година", icon: "calendar", value: p.year, type: "number" }) +
           fld({ id: "p-build", label: "Строителство", icon: "brick-wall", type: "select", value: p.build || BUILD[0], options: BUILD }) +
           fld({ id: "p-cond", label: "Състояние", icon: "sparkles", type: "select", value: p.cond, options: COND }), { lw: 130 }) +
-        G("Удобства и условия", "sparkles", "nd/ph09.jpg",
+        G("Удобства и условия", "sparkles", "nd/ph09.webp",
           fld({ id: "p-expo", label: "Изложение", icon: "sparkles", type: "select", value: p.expo || "", options: EXPO.map(function (x) { return [x, x || "—"]; }) }) +
           fld({ id: "p-heat", label: "Отопление", icon: "zap", type: "select", value: p.heat || "", options: HEAT.map(function (x) { return [x, x || "—"]; }) }) +
           fld({ id: "p-park", label: "Паркиране", icon: "key-round", type: "select", value: p.parking || "", options: PARK.map(function (x) { return [x, x || "—"]; }) }) +
@@ -146,7 +146,7 @@
           fld({ id: "p-free", label: "Свободен от", icon: "calendar", value: p.freeFrom, ph: "напр. веднага / 01.02.2027" }) +
           fld({ id: "p-tour", label: "Видео / 3D тур", icon: "link", value: p.tour, ph: "линк" }) +
           fld({ id: "p-feat", label: "Предимства", icon: "star", value: p.features, wide: true, ph: "напр. гледка към морето, след ремонт, тиха улица" }), { lw: 120 }) +
-        G("Локация", "pin", "nd/ph19.jpg",
+        G("Локация", "pin", "nd/ph19.webp",
           fld({ id: "p-region", label: "Област", icon: "map", value: p.region, ph: "напр. Варна" }) +
           fld({ id: "p-city", label: "Град", icon: "pin", type: "select", value: p.city || "", required: true, options: [["", "Изберете град"]].concat(PL.cities, p.city && PL.cities.indexOf(p.city) < 0 ? [p.city] : []) }) +
           fld({ id: "p-place", label: "Населено място", icon: "map", value: p.place || p.city, list: "p-places", ph: "град, курорт или село в областта" }) +
@@ -154,7 +154,7 @@
           fld({ id: "p-hood", label: "Квартал", icon: "pin", value: p.hood, list: "p-hoods", ph: "изберете или въведете" }) +
           '<datalist id="p-hoods">' + hoodOpts(p.city) + "</datalist>" +
           fld({ id: "p-addr", label: "Адрес", icon: "map-pin-house", value: p.address }), { lw: 110 }) +
-        G("Собственик и описание", "user", "nd/ph14.jpg",
+        G("Собственик и описание", "user", "nd/ph14-hd.webp",
           fld({ id: "p-client", label: "Собственик", icon: "user", value: p.client, list: "p-clients", wide: true }) +
           '<datalist id="p-clients">' + clientNames.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
           fld({ id: "p-ophone", label: "Телефон на собственика", icon: "phone", value: p.ownerPhone, ph: "само за агенцията" }) +
@@ -168,7 +168,7 @@
           return row("camera", v.name, Math.max(1, Math.round((v.size || 0) / 1048576)) + " MB", U.bgDate(v.at), '<button type="button" class="rm" data-rmvid="' + i + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
         }).concat(pendingVids.map(function (f) { return row("upload", f.name, "ще се качи при запис", ""); })), "") + "</div>" : "") +
         docsHtml() +
-        G("Прикачи документи", "upload", "nd/ph20.jpg", U.filebox("p-docin", "Прикачи файл", "Нотариален акт, скица, данъчна оценка… · плъзнете или изберете"), { one: true });
+        G("Прикачи документи", "upload", "nd/ph20.webp", U.filebox("p-docin", "Прикачи файл", "Нотариален акт, скица, данъчна оценка… · плъзнете или изберете"), { one: true });
     }
     function collect(g) {
       var n = function (id) { var v = g(id).replace(/\s/g, "").replace(",", "."); return v === "" ? null : Number(v); };
@@ -207,7 +207,7 @@
       };
     }
     U.open({
-      title: isNew ? (bundle ? "Имот от папка " : scanned ? "Сканиран имот " : "Нов имот ") + p.code : "Редакция – " + (p.title || p.code), icon: isNew ? "house-plus" : "square-pen", photo: "nd/ph17.jpg", html: html(),
+      title: isNew ? (bundle ? "Имот от папка " : scanned ? "Сканиран имот " : "Нов имот ") + p.code : "Редакция – " + (p.title || p.code), icon: isNew ? "house-plus" : "square-pen", photo: "nd/ph17.webp", html: html(),
       required: ["p-title", "p-price", "p-city"],
       validate: function (g) { if (!(Number(g("p-price").replace(/\s/g, "").replace(",", ".")) >= 0)) return "Цената трябва да е число."; },
       ready: function (x) { ctx = x; bind(); if (!BRK) loadBrokers().then(function () { if (ctx && ctx.q("p-broker")) rerender(); }); }, ready2: bind,
@@ -284,21 +284,21 @@
   function more(cur, apply) {
     cur = cur || {};
     U.open({
-      title: "Още филтри", icon: "sliders-horizontal", photo: "nd/ph15.jpg", saveText: "Приложи",
-      html: U.group("Допълнителни филтри", "sliders-horizontal", "nd/ph10.jpg", fld({ id: "x-beds", label: "Спални – поне", icon: "bed-double", value: cur.beds, type: "number" }) +
+      title: "Още филтри", icon: "sliders-horizontal", photo: "nd/ph15-hd.webp", saveText: "Приложи",
+      html: U.group("Допълнителни филтри", "sliders-horizontal", "nd/ph10.webp", fld({ id: "x-beds", label: "Спални – поне", icon: "bed-double", value: cur.beds, type: "number" }) +
         fld({ id: "x-baths", label: "Бани – поне", icon: "bath", value: cur.baths, type: "number" }) +
         fld({ id: "x-client", label: "Собственик / клиент", icon: "user", value: cur.client, list: "x-clients" }) +
         '<datalist id="x-clients">' + P.clientNames().map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
         fld({ id: "x-fav", label: "Само любими", icon: "heart", type: "select", value: cur.fav ? "1" : "", options: [["", "Не"], ["1", "Да"]] }) +
         fld({ id: "x-photos", label: "Само със снимки", icon: "camera", type: "select", value: cur.photos ? "1" : "", options: [["", "Не"], ["1", "Да"]] }), { lw: 150, one: true }) +
-        U.group("Площ, стаи и етаж", "ruler", "nd/ph03.jpg",
+        U.group("Площ, стаи и етаж", "ruler", "nd/ph03.webp",
           fld({ id: "x-amin", label: "Площ от м²", icon: "m2", value: cur.areaMin, type: "number" }) +
           fld({ id: "x-amax", label: "Площ до м²", icon: "m2", value: cur.areaMax, type: "number" }) +
           fld({ id: "x-rooms", label: "Стаи – поне", icon: "bed-double", value: cur.rooms, type: "number" }) +
           fld({ id: "x-ymin", label: "Година от", icon: "calendar", value: cur.yearMin, type: "number" }) +
           fld({ id: "x-fmin", label: "Етаж от", icon: "building-2", value: cur.floorMin, type: "number" }) +
           fld({ id: "x-fmax", label: "Етаж до", icon: "building-2", value: cur.floorMax, type: "number" }), { lw: 120 }) +
-        U.group("Удобства и условия", "sparkles", "nd/ph09.jpg",
+        U.group("Удобства и условия", "sparkles", "nd/ph09.webp",
           fld({ id: "x-build", label: "Строителство", icon: "brick-wall", type: "select", value: cur.build || "", options: [["", "Всички"]].concat(BUILD) }) +
           fld({ id: "x-expo", label: "Изложение", icon: "sparkles", type: "select", value: cur.expo || "", options: EXPO.map(function (x) { return [x, x || "Всички"]; }) }) +
           fld({ id: "x-heat", label: "Отопление", icon: "zap", type: "select", value: cur.heat || "", options: HEAT.map(function (x) { return [x, x || "Всички"]; }) }) +
@@ -325,27 +325,27 @@
     var p = JSON.parse(JSON.stringify(stored(p0))), G = U.group, f = fld, names = P.clientNames();
     var due = function () { var a = Number(p.ownerPrice) || 0, b = Number(p.ownerPaid) || 0; return a ? U.money(Math.max(0, a - b)) + " €" : "—"; };
     var html =
-      G("Собственик", "user", "nd/ph14.jpg",
+      G("Собственик", "user", "nd/ph14-hd.webp",
         f({ id: "o-name", label: "Име", icon: "user", value: p.client, list: "o-cl", wide: true }) + '<datalist id="o-cl">' + names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
         f({ id: "o-phone", label: "Телефон", icon: "phone", value: p.ownerPhone, type: "tel" }) + f({ id: "o-mail", label: "Имейл", icon: "mail", value: p.ownerEmail, type: "email" }) +
         f({ id: "o-egn", label: "ЕГН", icon: "id-card", value: p.ownerEgn }) + f({ id: "o-share", label: "Дял от имота %", icon: "layout-grid", value: p.ownerShare, type: "number" }) +
         f({ id: "o-addr", label: "Адрес за кореспонденция", icon: "map-pin-house", value: p.ownerAddr, wide: true }) +
         f({ id: "o-co", label: "Съсобственици", icon: "users", value: p.coOwners, wide: true, ph: "имена и телефони, ако има" }) +
         f({ id: "o-cpref", label: "Връзка чрез", icon: "message-square", type: "select", value: p.ownerContact || "", options: ["", "Телефон", "Viber", "WhatsApp", "Имейл", "SMS"].map(function (x) { return [x, x || "—"]; }) }), { lw: 150 }) +
-      G("Сума към собственика", "coins", "nd/ph16.jpg",
+      G("Сума към собственика", "coins", "nd/ph16.webp",
         f({ id: "o-price", label: "Цена към собственика €", icon: "coins", value: p.ownerPrice, type: "number" }) + f({ id: "o-paid", label: "Платено на собственика €", icon: "circle-dollar-sign", value: p.ownerPaid, type: "number" }) +
         '<div class="ef"><label class="el">Остатък</label><b id="o-due" style="font:700 26px var(--serif);color:#7a0f22">' + due() + "</b></div>" +
         f({ id: "o-comm", label: "Комисионна от собственика %", icon: "coins", value: p.ownerComm, type: "number", step: "0.1" }) +
         f({ id: "o-iban", label: "IBAN за плащане", icon: "landmark", value: p.ownerIban, wide: true }), { lw: 170 }) +
-      G("Договор за посредничество", "file-pen", "nd/ph04.jpg",
+      G("Договор за посредничество", "file-pen", "nd/ph04.webp",
         f({ id: "o-cdate", label: "Подписан на", icon: "calendar", value: p.contractDate, type: "date" }) + f({ id: "o-cuntil", label: "Валиден до", icon: "calendar-check", value: p.contractUntil, type: "date" }) +
         f({ id: "o-excl", label: "Ексклузив", icon: "star", type: "select", value: p.exclusive ? "1" : "", options: [["", "Не"], ["1", "Да"]] }) +
         f({ id: "o-keys", label: "Ключ при нас", icon: "key-round", type: "select", value: p.keys ? "1" : "", options: [["", "Не"], ["1", "Да"]] }) +
         f({ id: "o-notes", label: "Бележки за собственика", icon: "file-text", value: p.ownerNotes, type: "ta", wide: true }), { lw: 150 }) +
-      G("Опис от папката", "file-text", "nd/ph20.jpg",
+      G("Опис от папката", "file-text", "nd/ph20.webp",
         '<p class="wide" style="margin:0 0 10px;font:400 22px/1.35 var(--cond);color:#6b4a40">Текстът на описа, качен с имота. Вижда се само от нас – не се публикува.</p>' +
         f({ id: "o-priv", label: "Опис / лично описание", icon: "lock", value: p.privDesc, type: "ta", wide: true }), { lw: 150 });
-    U.open({ title: "Собственик – " + (p.title || p.code), icon: "user", photo: "nd/ph13.jpg", html: html, saveText: "Запази",
+    U.open({ title: "Собственик – " + (p.title || p.code), icon: "user", photo: "nd/ph13-hd.webp", html: html, saveText: "Запази",
       ready: function (x) { var a = x.q("o-price"), b = x.q("o-paid"), d = x.q("o-due"); [a, b].forEach(function (e) { if (e) e.addEventListener("input", function () { p.ownerPrice = Number(a.value) || 0; p.ownerPaid = Number(b.value) || 0; d.textContent = due(); }); }); },
       onSave: function (g) {
         var n = function (id) { var v = g(id).replace(/\s/g, "").replace(",", "."); return v === "" ? null : Number(v); };

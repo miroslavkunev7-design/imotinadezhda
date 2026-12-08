@@ -259,22 +259,9 @@ html.desk .nd-ff-pair .i-more,html.desk .nd-ff-pair .nd-ffold-btn{position:relat
 /* 11.11: колоната на двата бутона е достатъчно широка – вторият вече не излиза извън блока */
 html.desk .iflow:has(.nd-ff-pair){grid-template-columns:800px 290px 190px minmax(0,1fr) 410px}
 html.desk .nd-ff-pair .i-more,html.desk .nd-ff-pair .nd-ffold-btn{min-width:0;white-space:nowrap;padding:0 14px}
-:is(.cpanel .filters,.ipanel .chips,.ipanel .deal,.ipanel .i-go,.ipanel .i-clear,.v3-filt,.v3-kfilt,.bchips,#r-chips,#r-filt,.m-chips,.o-city){
-  transition:max-height .36s cubic-bezier(.2,.7,.2,1),opacity .28s ease,margin .36s ease,padding .36s ease,transform .36s ease}
-html.nd-ffold .cpanel{height:78px!important;transition:height .36s cubic-bezier(.2,.7,.2,1)}
-html.nd-ffold .cpanel .filters{opacity:0;visibility:hidden;pointer-events:none;max-height:0}
-html.nd-ffold .cpanel .nd-new{top:14px!important}
-html.nd-ffold .ipanel .chips,html.nd-ffold .ipanel .deal,html.nd-ffold .ipanel .i-go,html.nd-ffold .ipanel .i-clear{
-  max-height:0!important;opacity:0;margin:0!important;padding:0!important;overflow:hidden;pointer-events:none;border:0!important;transform:translateY(-8px)}
-html.desk.nd-ffold .iflow{grid-template-rows:auto minmax(0,1fr)!important}
-html.desk.nd-ffold .ipanel .chips,html.desk.nd-ffold .ipanel .deal,html.desk.nd-ffold .ipanel .i-go,html.desk.nd-ffold .ipanel .i-clear{display:none}
-html.desk.nd-ffold .rbar{grid-row:1;grid-column:4/5}
-html.desk.nd-ffold .plist{grid-row:2}
+/* 08.12: правилата за прибраните филтри са в crm-flow.css */
 html.desk.nd-ffold .plist.grp .irw .pc{zoom:.72!important}
 html.desk.nd-ffold .plist.grp .isec.all .irw .pc{zoom:.78!important}
-html.nd-ffold .v3-filt,html.nd-ffold .v3-kfilt,html.nd-ffold .bchips,html.nd-ffold #r-chips,html.nd-ffold #r-filt,html.nd-ffold .m-chips,html.nd-ffold .o-city,html.nd-ffold .otools .o-filt{
-  max-height:0!important;opacity:0;margin:0!important;padding:0!important;overflow:hidden;pointer-events:none;border-width:0!important}
-html.nd-ffold .b-pop{display:none!important}
 .pm-smenu,.o-pop,.cm-menu,.b-pop{overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;max-height:min(60vh,520px);overflow:auto}
 /* 12.11: падащите менюта се плъзгат, но лентата за плъзгане е невидима */
 .pm-smenu,.o-pop,.cm-menu,.b-pop{scrollbar-width:none;-ms-overflow-style:none}

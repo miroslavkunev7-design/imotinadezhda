@@ -12,10 +12,10 @@ html,body,#stage{background:#2a050d!important}
 #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.12) 0,rgba(42,5,13,.12) 300px,rgba(42,5,13,.42) 900px,rgba(42,5,13,.86) 1450px,#2a050d 1800px),
   radial-gradient(60% 900px at 88% 1400px,rgba(168,46,66,.34),transparent 70%),
-  url(assets/hero-villa.jpg) 50% 298px/100% auto no-repeat,#2a050d}
+  url(assets/hero-villa-hd.webp) 50% 298px/100% auto no-repeat,#2a050d}
 html.desk #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.18) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.72) 100%),
-  url(assets/hero-villa.jpg) 50% 70%/cover no-repeat,#2a050d}
+  url(assets/hero-villa-hd.webp) 50% 70%/cover no-repeat,#2a050d}
 
 /* --- голямото стъкло --- */
 .oflow{margin:18px 16px 34px;padding:26px 22px 30px;border-radius:50px;min-height:1400px;
@@ -71,11 +71,11 @@ html.desk .oflow{margin:18px calc(var(--xL,24px) - 26px) 0;padding:26px 26px 26p
   background:linear-gradient(180deg,rgba(255,252,247,.96) 0%,rgba(253,242,231,.93) 100%)!important;
   box-shadow:0 0 0 1.5px rgba(255,255,255,.95),0 0 0 4.5px rgba(214,163,92,.3),0 0 32px rgba(255,228,196,.45),0 22px 40px -20px rgba(30,0,8,.7),inset 0 1.5px 0 #fff!important}
 #olist .oc::before{content:"";position:absolute;right:0;top:0;bottom:0;width:48%;z-index:0;pointer-events:none;
-  background:url(assets/nd/ph01.jpg) 50% 55%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
+  background:url(assets/nd/ph01.webp) 50% 55%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
-#olist .oc:nth-child(4n+2)::before{background-image:url(assets/nd/ph08.jpg);background-position:50% 60%}
-#olist .oc:nth-child(4n+3)::before{background-image:url(assets/nd/ph16.jpg);background-position:50% 55%}
-#olist .oc:nth-child(4n+4)::before{background-image:url(assets/nd/ph05.jpg);background-position:50% 55%}
+#olist .oc:nth-child(4n+2)::before{background-image:url(assets/nd/ph08.webp);background-position:50% 60%}
+#olist .oc:nth-child(4n+3)::before{background-image:url(assets/nd/ph16.webp);background-position:50% 55%}
+#olist .oc:nth-child(4n+4)::before{background-image:url(assets/nd/ph05.webp);background-position:50% 55%}
 #olist .oc>*{position:relative!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;margin:0!important;z-index:1}
 #olist .oc.on{box-shadow:0 0 0 2.5px #e6bf5b,0 0 0 5.5px rgba(255,240,205,.45),0 0 30px rgba(246,212,142,.7),0 22px 40px -20px rgba(30,0,8,.7)!important}
 /* аватар – винен медальон със златен кант и логото на платформата */
@@ -113,7 +113,7 @@ html.desk #ocols #odet:empty::before{font:700 30px/1.4 var(--cond)!important;col
 #odet .od-h{position:relative;isolation:isolate;flex:none;height:auto!important;min-height:120px;padding:20px 24px 20px 26px!important;gap:18px!important;color:#3b0a0e!important;
   background:none!important;border:0!important;border-bottom:1.5px solid rgba(214,163,92,.45)!important;box-shadow:none!important}
 #odet .od-h::before{content:"";position:absolute;right:0;top:0;bottom:0;width:50%;z-index:-1;pointer-events:none;
-  background:url(assets/nd/ph13.jpg) 50% 62%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
+  background:url(assets/nd/ph13-hd.webp) 50% 62%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 #odet .od-h>span{flex:none;width:70px!important;height:70px!important;border-radius:50%;background:radial-gradient(120% 90% at 30% 18%,#fff,rgba(255,250,244,.96) 55%,rgba(248,232,212,.95));
   box-shadow:0 0 0 3px #f1c37f,0 0 16px rgba(240,196,110,.5)}
@@ -128,7 +128,7 @@ html.desk #ocols #odet:empty::before{font:700 30px/1.4 var(--cond)!important;col
 /* лентата с информацията: пилюли + ясна снимка отдясно */
 #odet .c-info{position:relative;isolation:isolate;flex:none;margin:0!important;padding:16px 24px 16px!important;gap:12px!important;border-bottom:1.5px solid rgba(214,163,92,.32)}
 #odet .c-info::before{content:"";position:absolute;right:0;top:0;bottom:0;width:46%;z-index:-1;pointer-events:none;
-  background:url(assets/nd/ph20.jpg) 50% 50%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
+  background:url(assets/nd/ph20.webp) 50% 50%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 #odet .c-info a,#odet .c-info button{display:inline-flex;align-items:center;gap:12px;height:54px!important;padding:0 22px!important;border-radius:18px!important;font:700 25px/1 var(--cond)!important;color:#14070a!important;
   background:linear-gradient(180deg,#fffdf9,#fcf1e7)!important;box-shadow:0 0 0 1.5px rgba(226,180,120,.75),0 0 14px rgba(255,214,160,.45),0 8px 14px -10px rgba(80,30,10,.45)!important}

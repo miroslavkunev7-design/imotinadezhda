@@ -159,10 +159,10 @@
     ["personal", "Почивка / лично време", "☕", "teal", "note_place"],
     ["other", "Друго", "📌", "teal", "note_place priority"]
   ];
-  var PH = { pink: "card-viewings.jpg", yellow: "nd/ph12.jpg", green: "card-properties.jpg", orange: "card-clients.jpg", blue: "nd/ph03.jpg", purple: "card-deals.jpg", rose: "nd/ph02.jpg", teal: "nd/ph06.jpg" };
+  var PH = { pink: "card-viewings.jpg", yellow: "nd/ph12.webp", green: "card-properties-hd.webp", orange: "card-clients.jpg", blue: "nd/ph03.webp", purple: "card-deals.jpg", rose: "nd/ph02.webp", teal: "nd/ph06-hd.webp" };
   var types = V.map(function (v) {
     var keys = v[4].split(" ").filter(Boolean);
-    return { id: v[0], label: v[1], emo: v[2], mk: v[3], fields: keys, photo: PH[v[3]] || "nd/ph01.jpg",
+    return { id: v[0], label: v[1], emo: v[2], mk: v[3], fields: keys, photo: PH[v[3]] || "nd/ph01.webp",
       help: keys.slice(0, 4).map(function (k) { return F[k] ? F[k][0].replace(/ €$/, "") : k; }).join(" · ").toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); }) + ".",
       extra: (F[keys[0]] || ["Бележка"])[0] };
   });

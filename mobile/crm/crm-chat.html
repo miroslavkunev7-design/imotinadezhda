@@ -969,7 +969,7 @@ html.mini .cb{max-width:84%}
 </style>
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-chat.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
-<link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-flow.css"/>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1139,7 +1139,7 @@ html.mini .cb{max-width:84%}
   if(!vt)root.classList.add('no-vt');
   window.goTo=function(url){
     if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
+    root.classList.add('leaving');setTimeout(function(){location.href=url},50);
   };
   addEventListener('pageshow',function(){root.classList.remove('leaving')});
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
@@ -1153,7 +1153,7 @@ html.mini .cb{max-width:84%}
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
+<script src="crm-lux.js"></script><script src="crm-flow.js"></script>
 <script src="crm-doclists.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>

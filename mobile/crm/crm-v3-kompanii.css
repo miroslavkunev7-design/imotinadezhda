@@ -24,8 +24,8 @@ html{--ring:0 0 0 var(--e) rgba(255,255,255,.95),0 0 0 var(--rg) rgba(214,163,92
 html,body,#stage{background:#2a050d}
 #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.12) 0,rgba(42,5,13,.12) 298px,rgba(42,5,13,.45) 760px,rgba(42,5,13,.86) 1200px,#2a050d 1500px),
-  url(assets/nd/ph14.jpg) 50% 298px/auto 1000px no-repeat,#2a050d}
-html.desk #canvas.ocv{background:linear-gradient(180deg,rgba(42,5,13,.18) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.72) 100%),url(assets/nd/ph14.jpg) 50% 72%/cover no-repeat,#2a050d}
+  url(assets/nd/ph14-hd.webp) 50% 298px/auto 1000px no-repeat,#2a050d}
+html.desk #canvas.ocv{background:linear-gradient(180deg,rgba(42,5,13,.18) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.72) 100%),url(assets/nd/ph14-hd.webp) 50% 72%/cover no-repeat,#2a050d}
 
 .oflow{border-radius:50px;
   background:linear-gradient(160deg,rgba(255,248,238,.30) 0%,rgba(255,236,214,.12) 60%,rgba(255,236,214,.08) 100%);
@@ -81,7 +81,7 @@ html:not(.desk) .oc .v3-ci{display:none}
   -webkit-mask-image:var(--v3m)!important;mask-image:var(--v3m)!important}
 .oc[data-cat=bank] .op{background-image:url(assets/co-bank.jpg)!important;background-position:78% center!important}
 .oc[data-cat=build] .op{background-image:url(assets/co-build.jpg)!important;background-position:80% center!important}
-.oc[data-cat=interior] .op{background-image:url(assets/nd/ph15.jpg)!important}
+.oc[data-cat=interior] .op{background-image:url(assets/nd/ph15-hd.webp)!important}
 .oc[data-cat=invest] .op{background-image:url(assets/g-facade.jpg)!important}
 .oc[data-cat=service] .op{background-image:url(assets/card-clients.jpg)!important}
 /* иконката на компанията – същата, само с лек ореол */
@@ -137,14 +137,14 @@ html.desk .odet:empty:before{color:#3d1d18}
 .od-c,.od-d,.v3-esec{position:relative;overflow:hidden;isolation:isolate;flex:none;border-radius:30px;background:var(--cream);box-shadow:var(--ringc)}
 .od-c::after,.od-d::after,.v3-esec::after{content:"";position:absolute;right:0;top:0;bottom:0;width:48%;z-index:-1;pointer-events:none;
   background:center/cover no-repeat;opacity:1;filter:var(--pmask);-webkit-mask-image:var(--v3m);mask-image:var(--v3m)}
-.od-c::after{background-image:url(assets/nd/ph17.jpg)}
+.od-c::after{background-image:url(assets/nd/ph17.webp)}
 .odet:has(.od-h use[href="#landmark"]) .od-c::after{background-image:url(assets/co-bank.jpg);background-position:80% center}
 .odet:has(.od-h use[href="#hard-hat"]) .od-c::after{background-image:url(assets/co-build.jpg);background-position:80% center}
-.odet:has(.od-h use[href="#armchair"]) .od-c::after{background-image:url(assets/nd/ph15.jpg)}
+.odet:has(.od-h use[href="#armchair"]) .od-c::after{background-image:url(assets/nd/ph15-hd.webp)}
 .odet:has(.od-h use[href="#coins"]) .od-c::after{background-image:url(assets/g-facade.jpg)}
 .odet:has(.od-h use[href="#handshake"]) .od-c::after{background-image:url(assets/card-clients.jpg)}
 .od-d::after{background-image:url(assets/card-deals.jpg)}
-.v3-esec::after{background-image:url(assets/nd/ph03.jpg);width:30%}
+.v3-esec::after{background-image:url(assets/nd/ph03.webp);width:30%}
 /* данни за контакт: редове „иконка · етикет: стойност“ */
 .od-c{display:block;padding:0 0 22px;border:0}
 .od-c>a,.od-c>span{display:grid;grid-template-columns:auto minmax(0,38%) minmax(0,1fr);align-items:center;column-gap:14px;margin:0 0 0 30px;
@@ -247,14 +247,14 @@ html.desk .od-emps .none{font-size:27px}
 .f-bar h2{font-size:48px;color:#fff3dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:560px}
 .f-photo{display:none}
 .f-body{position:relative;overflow:hidden;isolation:isolate;display:block;margin:22px 22px 18px;padding:24px 0 24px 30px;border-radius:30px;background:var(--cream);box-shadow:var(--ringc)}
-.f-body::after{content:"";position:absolute;right:0;top:0;bottom:0;width:46%;z-index:-1;pointer-events:none;background:url(assets/nd/ph17.jpg) center/cover no-repeat;opacity:1;filter:var(--pmask);-webkit-mask-image:var(--v3m);mask-image:var(--v3m)}
+.f-body::after{content:"";position:absolute;right:0;top:0;bottom:0;width:46%;z-index:-1;pointer-events:none;background:url(assets/nd/ph17.webp) center/cover no-repeat;opacity:1;filter:var(--pmask);-webkit-mask-image:var(--v3m);mask-image:var(--v3m)}
 /* високият раздел на формата – само вертикални HD снимки (без увеличаване и размазване) */
-#fcv:has(#f-cat option[value=bank]:checked) .f-body::after{background-image:url(assets/nd/ph18.jpg)}
-#fcv:has(#f-cat option[value=build]:checked) .f-body::after{background-image:url(assets/nd/ph07.jpg)}
-#fcv:has(#f-cat option[value=interior]:checked) .f-body::after{background-image:url(assets/nd/ph15.jpg)}
-#fcv:has(#f-cat option[value=invest]:checked) .f-body::after{background-image:url(assets/nd/ph11.jpg)}
-#fcv:has(#f-cat option[value=service]:checked) .f-body::after{background-image:url(assets/nd/ph12.jpg)}
-#fcv:has(#f-role) .f-body::after{background-image:url(assets/nd/ph06.jpg)}
+#fcv:has(#f-cat option[value=bank]:checked) .f-body::after{background-image:url(assets/nd/ph18.webp)}
+#fcv:has(#f-cat option[value=build]:checked) .f-body::after{background-image:url(assets/nd/ph07.webp)}
+#fcv:has(#f-cat option[value=interior]:checked) .f-body::after{background-image:url(assets/nd/ph15-hd.webp)}
+#fcv:has(#f-cat option[value=invest]:checked) .f-body::after{background-image:url(assets/nd/ph11-hd.webp)}
+#fcv:has(#f-cat option[value=service]:checked) .f-body::after{background-image:url(assets/nd/ph12.webp)}
+#fcv:has(#f-role) .f-body::after{background-image:url(assets/nd/ph06-hd.webp)}
 .f-body .ef{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);align-items:center;column-gap:14px;max-width:62%;min-height:84px;margin:0;border-bottom:1.5px solid rgba(214,163,92,.32)}
 .f-body .ef:last-child{border-bottom:0}
 .f-body .el{margin:0;gap:14px;font-size:30px;font-weight:700!important;color:#7b1020!important;text-shadow:0 0 6px #fff8f0,0 0 2px #fff}

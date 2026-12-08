@@ -12,10 +12,10 @@ html,body,#stage{background:#2a050d!important}
 #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.12) 0,rgba(42,5,13,.12) 300px,rgba(42,5,13,.42) 900px,rgba(42,5,13,.86) 1450px,#2a050d 1800px),
   radial-gradient(60% 900px at 88% 1400px,rgba(168,46,66,.34),transparent 70%),
-  url(assets/nd/ph14.jpg) 50% 298px/100% auto no-repeat,#2a050d}
+  url(assets/nd/ph14-hd.webp) 50% 298px/100% auto no-repeat,#2a050d}
 html.desk #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.18) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.72) 100%),
-  url(assets/nd/ph14.jpg) 50% 70%/cover no-repeat,#2a050d}
+  url(assets/nd/ph14-hd.webp) 50% 70%/cover no-repeat,#2a050d}
 
 /* --- голямото стъкло --- */
 .oflow{margin:18px 16px 34px;padding:26px 22px 30px;border-radius:50px;min-height:1400px;
@@ -83,10 +83,10 @@ html.desk .mchip{height:70px;padding:0 26px;font-size:28px}
 #olist .oc .op{left:auto!important;right:0!important;top:0!important;bottom:0!important;width:48%!important;z-index:0;
   background-size:cover!important;background-position:center!important;opacity:1!important;filter:saturate(1.1) contrast(1.04)!important;
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)!important;mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)!important}
-#olist .oc:nth-child(4n+1) .op{background-image:url(assets/nd/ph12.jpg)!important;background-position:50% 62%!important}
-#olist .oc:nth-child(4n+2) .op{background-image:url(assets/nd/ph18.jpg)!important;background-position:50% 55%!important}
-#olist .oc:nth-child(4n+3) .op{background-image:url(assets/nd/ph09.jpg)!important;background-position:50% 60%!important}
-#olist .oc:nth-child(4n+4) .op{background-image:url(assets/nd/ph07.jpg)!important;background-position:50% 50%!important}
+#olist .oc:nth-child(4n+1) .op{background-image:url(assets/nd/ph12.webp)!important;background-position:50% 62%!important}
+#olist .oc:nth-child(4n+2) .op{background-image:url(assets/nd/ph18.webp)!important;background-position:50% 55%!important}
+#olist .oc:nth-child(4n+3) .op{background-image:url(assets/nd/ph09.webp)!important;background-position:50% 60%!important}
+#olist .oc:nth-child(4n+4) .op{background-image:url(assets/nd/ph07.webp)!important;background-position:50% 50%!important}
 /* иконката – винен медальон със златен кант */
 #olist .oc .oi{grid-column:1;grid-row:1/-1;align-self:center;justify-self:center;display:grid;place-items:center;width:78px;height:78px;border-radius:50%;font-size:36px!important;color:#ffe9b8!important;
   background:radial-gradient(circle at 35% 28%,#b42446 0%,#7d0f22 58%,#55071a 100%);box-shadow:0 0 0 3px #f1c37f,0 0 16px rgba(240,196,110,.55)}
@@ -120,7 +120,7 @@ html.desk .mchip{height:70px;padding:0 26px;font-size:28px}
 #odet .od-h{position:relative;isolation:isolate;height:auto!important;min-height:132px;padding:22px 26px 22px 22px!important;gap:20px!important;color:#3b0a0e!important;
   background:none!important;border:0!important;border-bottom:1.5px solid rgba(214,163,92,.45)!important;box-shadow:none!important}
 #odet .od-h::before{content:"";position:absolute;right:0;top:0;bottom:0;width:50%;z-index:-1;pointer-events:none;
-  background:url(assets/nd/ph13.jpg) 50% 60%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
+  background:url(assets/nd/ph13-hd.webp) 50% 60%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 #odet .od-h>svg.i{width:66px;height:66px;padding:15px;border-radius:50%;font-size:66px!important;color:#ffe9b8!important;stroke-width:2!important;flex:none;
   background:radial-gradient(circle at 35% 28%,#b42446 0%,#7d0f22 58%,#55071a 100%);box-shadow:0 0 0 3px #f1c37f,0 0 16px rgba(240,196,110,.55)}

@@ -964,7 +964,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-naemi.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
-<link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-flow.css"/>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1165,7 +1165,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   if(!vt)root.classList.add('no-vt');
   window.goTo=function(url){
     if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
+    root.classList.add('leaving');setTimeout(function(){location.href=url},50);
   };
   addEventListener('pageshow',function(){root.classList.remove('leaving')});
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
@@ -1179,7 +1179,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
+<script src="crm-lux.js"></script><script src="crm-flow.js"></script>
 <script src="crm-doclists.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>
@@ -1204,10 +1204,10 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 
   /* ---------- property types, statuses, helpers ---------- */
   var TYPES=[
-    {id:'Апартамент',icon:'building-2',photo:'nd/ph06.jpg'},{id:'Студио',icon:'bed-double',photo:'nd/ph04.jpg'},
-    {id:'Къща',icon:'house',photo:'nd/ph09.jpg'},{id:'Етаж от къща',icon:'house',photo:'nd/ph17.jpg'},
-    {id:'Офис',icon:'briefcase-business',photo:'nd/ph15.jpg'},{id:'Магазин',icon:'tag',photo:'nd/ph02.jpg'},
-    {id:'Гараж',icon:'key-round',photo:'nd/ph18.jpg'},{id:'Друго',icon:'map-pin-house',photo:'nd/ph12.jpg'}
+    {id:'Апартамент',icon:'building-2',photo:'nd/ph06-hd.webp'},{id:'Студио',icon:'bed-double',photo:'nd/ph04.webp'},
+    {id:'Къща',icon:'house',photo:'nd/ph09.webp'},{id:'Етаж от къща',icon:'house',photo:'nd/ph17.webp'},
+    {id:'Офис',icon:'briefcase-business',photo:'nd/ph15-hd.webp'},{id:'Магазин',icon:'tag',photo:'nd/ph02.webp'},
+    {id:'Гараж',icon:'key-round',photo:'nd/ph18.webp'},{id:'Друго',icon:'map-pin-house',photo:'nd/ph12.webp'}
   ];
   var typeOf=function(id){return TYPES.filter(function(x){return x.id===id})[0]||TYPES[TYPES.length-1]};
   var STATS=[{id:'',label:'Всички наеми',icon:'key-round'},{id:'rented',label:'Отдадени',icon:'circle-check'},{id:'due',label:'Чакат плащане',icon:'clock'},{id:'free',label:'Свободни',icon:'house'},{id:'end',label:'Изтекли',icon:'archive'}];
@@ -1679,21 +1679,21 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     $('f-photo').style.backgroundImage='url('+(id?photoOf(o):img('k-keys.jpg'))+')';
     var popts=[{v:'',l:'— без връзка —'}].concat(props.filter(function(p){return p.deal==='rent'}).concat(props.filter(function(p){return p.deal!=='rent'})).map(function(p){return {v:p.id,l:(p.code?p.code+' · ':'')+(p.title||p.type||'Имот')+(p.city?' – '+p.city:'')+(p.deal==='rent'?' (наем)':'')}}));
     var fs=function(ph){return '<div class="v3-fs" style="--ph:url('+ph+')">'};
-    $('f-body').innerHTML=fs(id?photoOf(o):img('nd/ph12.jpg'))+sec('house','Имот')+
+    $('f-body').innerHTML=fs(id?photoOf(o):img('nd/ph12.webp'))+sec('house','Имот')+
       fld('f-name','Заглавие *','key-round',o.title,'text',true,'напр. Двустаен ап. ул. „Цар Освободител“')+
       selF('f-prop','Свържи с имот от „Имоти“','link',popts,o.prop||'',true)+
       selF('f-type','Тип имот','building-2',TYPES.map(function(x){return x.id}),o.type)+fld('f-city','Град *','pin',o.city,'text',false,'напр. Шумен')+
       fld('f-hood','Квартал','map',o.hood,'text',false,'напр. Добруджански')+fld('f-addr','Адрес','map-pin-house',o.address,'text')+
       fld('f-rooms','Стаи','bed-double',o.rooms,'number')+fld('f-area','Площ (м²)','ruler',o.area,'number')+'</div>'+
-      fs(img('nd/ph16.jpg'))+sec('coins','Наем и договор')+
+      fs(img('nd/ph16.webp'))+sec('coins','Наем и договор')+
       fld('f-rent','Месечен наем (€) *','coins',o.rent,'number')+fld('f-dep','Депозит (€)','shield',o.deposit,'number')+
       fld('f-start','Начало на договора','calendar',o.start,'date')+fld('f-end','Край на договора','calendar-days',o.end,'date')+
       fld('f-payday','Падеж (число от месеца)','calendar-check',o.payDay,'number')+
       fld('f-notes','Бележки','file-text',o.notes,'ta',true,'Условия, сметки, ключове…')+'</div>'+
-      fs(img('nd/ph13.jpg'))+sec('user-round','Наемател')+
+      fs(img('nd/ph13-hd.webp'))+sec('user-round','Наемател')+
       fld('f-tenant','Име','user-round',o.tenant,'text')+fld('f-tphone','Телефон','phone',o.tenantPhone,'tel')+
       fld('f-tmail','Имейл','mail',o.tenantMail,'email')+fld('f-tid','ЛК / ЕГН (за разписки)','id-card',o.tenantId,'text')+'</div>'+
-      fs(img('nd/ph09.jpg'))+sec('user','Наемодател (собственик)')+
+      fs(img('nd/ph09.webp'))+sec('user','Наемодател (собственик)')+
       fld('f-owner','Име','user',o.owner,'text')+fld('f-ophone','Телефон','phone',o.ownerPhone,'tel')+fld('f-iban','IBAN за превод','landmark',o.ownerIban,'text',true)+'</div>';
     $('f-prop').addEventListener('change',function(){var p=props.filter(function(x){return x.id===this.value},this)[0];if(!p)return;
       var set=function(id,v){var el=$(id);if(el&&v!=null&&v!==''&&!el.value)el.value=v};

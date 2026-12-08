@@ -95,7 +95,7 @@ html.desk .kev{font-size:21px;padding:8px 12px 8px 10px}html.desk .kev .kemo{fon
 .tp-x{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;color:#fff3dc;background:rgba(80,6,20,.6);box-shadow:0 0 0 2px #e6bf5b,0 0 14px rgba(246,212,142,.5);cursor:pointer}
 .tp-x svg.i{width:20px;height:20px}
 .tp-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 8px;padding:16px 18px 20px;
-  background:linear-gradient(180deg,rgba(255,252,246,.93),rgba(255,248,238,.84) 60%,rgba(255,244,230,.74)),url(assets/nd/ph12.jpg) center/cover no-repeat}
+  background:linear-gradient(180deg,rgba(255,252,246,.93),rgba(255,248,238,.84) 60%,rgba(255,244,230,.74)),url(assets/nd/ph12.webp) center/cover no-repeat}
 .tp-o{display:flex;align-items:center;gap:12px;min-height:62px;padding:8px 10px;border:0;border-radius:16px;background:none;text-align:left;cursor:pointer;
   font:800 15px/1.15 var(--cond,'Roboto Condensed',sans-serif);text-transform:uppercase;color:#2a0a0e;letter-spacing:.2px;transition:background .15s,box-shadow .15s,transform .15s}
 .tp-o[hidden]{display:none}

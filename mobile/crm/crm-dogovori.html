@@ -856,7 +856,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-dogovori.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
-<link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-flow.css"/>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -963,7 +963,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <div id="canvas" class="flowcv ocv">
 
   <section class="abs top ctop otop" aria-label="Договори">
-    <img class="abs photo" src="assets/k-hero.jpg" alt="">
+    <img class="abs photo" src="assets/k-hero-hd.webp" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -1018,7 +1018,7 @@ html.desk .fwin .mscroll{overflow:hidden}
   if(!vt)root.classList.add('no-vt');
   window.goTo=function(url){
     if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
+    root.classList.add('leaving');setTimeout(function(){location.href=url},50);
   };
   addEventListener('pageshow',function(){root.classList.remove('leaving')});
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
@@ -1032,7 +1032,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
+<script src="crm-lux.js"></script><script src="crm-flow.js"></script>
 <script src="crm-doclists.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>
@@ -1114,9 +1114,9 @@ html.desk #nd-fwin.inline #g-deals{grid-column:1/-1}
    3) празните полета показват „+ добави“. */
 (function(){var h=document.getElementById('dhost');if(!h||!window.MutationObserver)return;
   var KG=[['Продажба',['pre','deposit']],['Наем',['rent']],['Посредничество',['broker-seller','broker-buyer']],['Пълномощни',['power']],['Огледи',['viewing']]];
-  var SEC=[['Договор','file-pen','nd/ph17.jpg',['kind','date','place']],['Страни','users','nd/ph18.jpg',['client','seller','attorney','attorneyEgn']],['Имот','house','nd/ph09.jpg',['prop']],
-    ['Суми','coins','nd/ph06.jpg',['price','deposit','commission','minComm','payment','costs','iban']],['Срокове','calendar','nd/ph03.jpg',['deadline','handover','term','payday','notice','notary']],
-    ['Особени условия','file-text','nd/ph15.jpg',['special','exclusive','furnished','copies','extra']]];
+  var SEC=[['Договор','file-pen','nd/ph17.webp',['kind','date','place']],['Страни','users','nd/ph18.webp',['client','seller','attorney','attorneyEgn']],['Имот','house','nd/ph09.webp',['prop']],
+    ['Суми','coins','nd/ph06-hd.webp',['price','deposit','commission','minComm','payment','costs','iban']],['Срокове','calendar','nd/ph03.webp',['deadline','handover','term','payday','notice','notary']],
+    ['Особени условия','file-text','nd/ph15-hd.webp',['special','exclusive','furnished','copies','extra']]];
   function kinds(){var k=document.getElementById('ct-kind');if(!k||k.querySelector('optgroup'))return;var v=k.value;
     KG.forEach(function(g){var og=document.createElement('optgroup');og.label=g[0];g[1].forEach(function(id){var o=k.querySelector('option[value="'+id+'"]');if(o)og.appendChild(o)});if(og.children.length)k.appendChild(og)});
     [].slice.call(k.children).forEach(function(o){if(o.tagName==='OPTION')k.appendChild(o)});k.value=v}

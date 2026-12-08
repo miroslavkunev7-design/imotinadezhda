@@ -79,8 +79,8 @@
     function rowsHtml() {
       var site = p.status === "Публикуван", fp = fbCfg && fbCfg.page, fbDone = p.portals.facebook;
       return '<div class="ndp-l">' +
-        '<label class="ndp-r" style="--ph:url(' + U.img("nd/ph07.jpg") + ')"><input type="checkbox" data-pc="site" ' + (site ? "" : "checked") + '><span><b>imotinadezhda.bg</b><small>Отива точно на страницата: ' + esc(where(p)) + "</small></span>" + (site ? '<span class="st ok">Публикуван</span>' : '<span class="st no">Не е</span>') + "</label>" +
-        '<div class="ndp-r" style="--ph:url(' + U.img("nd/ph18.jpg") + ')"><input type="checkbox" data-pc="facebook" ' + (fp && !fbDone ? "checked" : "") + (fp ? "" : " disabled") + '><span><b>Facebook страница</b><small>' +
+        '<label class="ndp-r" style="--ph:url(' + U.img("nd/ph07.webp") + ')"><input type="checkbox" data-pc="site" ' + (site ? "" : "checked") + '><span><b>imotinadezhda.bg</b><small>Отива точно на страницата: ' + esc(where(p)) + "</small></span>" + (site ? '<span class="st ok">Публикуван</span>' : '<span class="st no">Не е</span>') + "</label>" +
+        '<div class="ndp-r" style="--ph:url(' + U.img("nd/ph18.webp") + ')"><input type="checkbox" data-pc="facebook" ' + (fp && !fbDone ? "checked" : "") + (fp ? "" : " disabled") + '><span><b>Facebook страница</b><small>' +
           (fp ? "Свързана: " + esc(fp.name) : fbCfg && fbCfg.appId ? "Не е свързана – натиснете „Свържи Facebook“" : "За автоматично публикуване е нужно Facebook приложение (App ID) – пишете на администратора") + "</small></span>" +
           (fbDone ? '<a class="st ok" href="' + esc(fbDone.link || "#") + '" target="_blank" rel="noopener">Публикуван</a>' : fp && fbCfg.via === "n8n" ? '<span class="st no">Не е</span>' : fp ? '<button type="button" class="ndp-b alt" data-fbx>Прекъсни</button>' : '<button type="button" class="ndp-b fb" data-fbc' + (fbCfg && fbCfg.appId ? "" : " disabled") + ">Свържи Facebook</button>") + "</div>" +
         PORTALS.map(function (x, i) {
@@ -91,7 +91,7 @@
             '<div class="lk"><input type="url" data-pl="' + x[0] + '" placeholder="линк към обявата в ' + esc(x[1]) + '" value="' + esc((d && d.link) || "") + '"></div></div>';
         }).join("") + "</div>";
     }
-    U.open({ title: "Публикувай навсякъде – " + (p.code || ""), icon: "megaphone", photo: "nd/ph11.jpg", saveText: "Публикувай избраните",
+    U.open({ title: "Публикувай навсякъде – " + (p.code || ""), icon: "megaphone", photo: "nd/ph11-hd.webp", saveText: "Публикувай избраните",
       html: U.group("Къде да се публикува", "megaphone", null, '<div class="wide" id="ndp-box">Зареждане…</div>', { one: true }),
       ready: function (x) {
         ctx = x;

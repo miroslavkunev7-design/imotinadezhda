@@ -25,10 +25,10 @@ html,body{background:#2a050d!important}
 #stage::before{background:none!important}
 #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.12) 0,rgba(42,5,13,.12) 298px,rgba(42,5,13,.4) 690px,rgba(42,5,13,.82) 1080px,#2a050d 1340px),
-  url(assets/hero-villa.jpg) 50% 298px/100% auto no-repeat,#2a050d}
+  url(assets/hero-villa-hd.webp) 50% 298px/100% auto no-repeat,#2a050d}
 html.desk #canvas.ocv{background:
   linear-gradient(180deg,rgba(42,5,13,.2) 0%,rgba(42,5,13,.42) 55%,rgba(36,4,11,.7) 100%),
-  url(assets/hero-villa.jpg) 50% 70%/cover no-repeat,#2a050d}
+  url(assets/hero-villa-hd.webp) 50% 70%/cover no-repeat,#2a050d}
 
 .oflow{position:relative;isolation:isolate;margin:10px 14px 30px;padding:24px 0 30px;border-radius:50px;
   background:linear-gradient(160deg,rgba(255,248,238,.30) 0%,rgba(255,236,214,.12) 60%,rgba(255,236,214,.08) 100%);

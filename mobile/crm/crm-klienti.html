@@ -286,7 +286,7 @@ button:active{filter:brightness(.96);transform:translateY(1px)}
 .fcell.editing{box-shadow:0 0 0 2px #e3b25e,0 0 16px rgba(255,214,150,.9)}
 .fcell.editing .fv{top:52px;overflow:visible}
 .fcell .fin{width:calc(100% - 10px);height:44px;border-radius:12px;border:1.5px solid #e3b25e;background:#fffdfa;padding:0 10px;font:400 25px/1 var(--cond);color:#1f1111;position:relative;z-index:3}
-.m-act,.m-notes{isolation:isolate}.m-act::after,.m-notes::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:url(assets/nd/ph12.jpg) center/cover;opacity:.55;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}.m-notes::after{background-image:url(assets/nd/ph02.jpg)}.m-data{isolation:isolate}.m-data::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:url(assets/nd/ph17.jpg) center/cover;opacity:.35;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}
+.m-act,.m-notes{isolation:isolate}.m-act::after,.m-notes::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:url(assets/nd/ph12.webp) center/cover;opacity:.55;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}.m-notes::after{background-image:url(assets/nd/ph02.webp)}.m-data{isolation:isolate}.m-data::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:url(assets/nd/ph17.webp) center/cover;opacity:.35;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}
 .nstate{position:absolute;right:36px;top:20px;font:700 24px/1 var(--cond);color:#5a0a12}
 .nbox{margin:12px 18px 22px;padding:16px;border-radius:24px;background:linear-gradient(180deg,rgba(255,252,249,.97),rgba(252,240,231,.95));box-shadow:0 2px 6px rgba(140,70,40,.18),0 0 0 1px rgba(231,196,160,.5),0 0 14px rgba(255,226,190,.7)}
 .ntext{display:block;width:100%;box-sizing:border-box;min-height:320px;resize:vertical;border-radius:20px;border:1.5px solid rgba(226,176,120,.85);background:#fffdfa;padding:18px 20px;font:400 27px/1.35 var(--cond);color:#1f1111;outline:none;box-shadow:inset 0 2px 5px rgba(120,50,20,.1)}
@@ -350,7 +350,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 
 /* Данни за клиента – one block: main fields + drop-down groups */
 .m-data{isolation:isolate}
-.m-data::after{content:'';position:absolute;right:0;top:0;bottom:0;width:55%;background:url(assets/nd/ph18.jpg) center/cover;opacity:.6;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 20%,rgba(0,0,0,.5) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 20%,rgba(0,0,0,.5) 60%,transparent 100%);border-radius:inherit}
+.m-data::after{content:'';position:absolute;right:0;top:0;bottom:0;width:55%;background:url(assets/nd/ph18.webp) center/cover;opacity:.6;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 20%,rgba(0,0,0,.5) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 20%,rgba(0,0,0,.5) 60%,transparent 100%);border-radius:inherit}
 .dgrid{display:block;padding:16px 18px 20px}
 .dmain,.dgb{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
 .ditem{display:flex;flex-direction:column;gap:7px;min-width:0;position:relative}
@@ -395,7 +395,7 @@ html.desk .mcv.tab .m-act{display:block}
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/><link rel="stylesheet" href="crm-premium.css"/>
 <link rel="stylesheet" href="crm-v3-klienti.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
-<link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-flow.css"/>
 <style id="kc-list">
 #canvas .cpanel[hidden],#canvas .cgrid[hidden],#canvas .filters[hidden],#canvas .filter-count[hidden]{display:none!important}
 #canvas .cpanel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;height:auto;flex:none;margin:0 0 18px!important}
@@ -618,7 +618,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 
   <!-- ============ HEADER ============ -->
   <section class="abs top ctop" aria-label="Клиенти">
-    <img class="abs photo" src="assets/hero-villa.jpg" alt="">
+    <img class="abs photo" src="assets/hero-villa-hd.webp" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -834,7 +834,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   if(!vt)root.classList.add('no-vt');
   window.goTo=function(url){
     if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
+    root.classList.add('leaving');setTimeout(function(){location.href=url},50);
   };
   addEventListener('pageshow',function(){root.classList.remove('leaving')});
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
@@ -848,7 +848,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <script src="crm-premium.js"></script><script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
+<script src="crm-lux.js"></script><script src="crm-flow.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>
 <script src="crm-inquiries.js"></script>
@@ -953,8 +953,8 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   /* "Още" – extra client filters (priority, payment, timeframe, rooms, budget, status, source, due contact) */
   function moreFilters(cat,btn,done){
     var U=window.NDUI,O=(window.NDKTabs&&window.NDKTabs.OPTS)||{},X=MOREK[cat]||{},f=U.fld,opt=function(a){return [['','Всички']].concat((a||[]).filter(Boolean))};
-    U.open({title:'Още филтри – '+(cat==='rent'?'Наеми':'Купувачи'),icon:'list-filter',photo:'nd/ph15.jpg',saveText:'Приложи',
-      html:U.group('Профил на клиента','users','nd/ph10.jpg',
+    U.open({title:'Още филтри – '+(cat==='rent'?'Наеми':'Купувачи'),icon:'list-filter',photo:'nd/ph15-hd.webp',saveText:'Приложи',
+      html:U.group('Профил на клиента','users','nd/ph10.webp',
         f({id:'xk-prio',label:'Приоритет',icon:'star',type:'select',value:X.priority||'',options:opt(O.PRIO)})+
         f({id:'xk-pay',label:'Плащане',icon:'coins',type:'select',value:X.payment||'',options:opt(O.PAY)})+
         f({id:'xk-time',label:'Срок',icon:'clock',type:'select',value:X.timeframe||'',options:opt(O.TIMEF)})+
@@ -1067,8 +1067,8 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     ['egn','id-card','ЕГН','field-id.webp','text'],['cat','tag','Търси','field-home.webp','sel',[['sales','Покупка'],['rent','Наем']]],
     ['type','house','Вид имот','field-home.webp','sel','TYPES'],['city','pin','Град','field-shumen.webp','text','city'],
     ['hood','map-pin-house','Квартал','field-location.webp','text','hood'],['budget','coins','Бюджет','field-budget.webp','num'],
-    ['rooms','bed-double','Стаи – поне','nd/ph05.jpg','num'],['areaMin','m2','Площ от м²','nd/ph03.jpg','num'],
-    ['floorPref','building-2','Етаж','nd/ph09.jpg','sel','FLOORP'],['payment','coins','Плащане','field-budget.webp','sel','PAY'],
+    ['rooms','bed-double','Стаи – поне','nd/ph05.webp','num'],['areaMin','m2','Площ от м²','nd/ph03.webp','num'],
+    ['floorPref','building-2','Етаж','nd/ph09.webp','sel','FLOORP'],['payment','coins','Плащане','field-budget.webp','sel','PAY'],
     ['timeframe','clock','Срок','field-calendar.webp','sel','TIMEF'],['priority','star','Приоритет','field-status.webp','sel','PRIO'],
     ['contactPref','mail','Връзка чрез','field-email.webp','sel','CONTACT'],['nextContact','calendar-check','Следващ контакт','field-calendar.webp','date'],
     ['leadType','tag','Тип','field-source.webp','sel',[['','—'],['Търси','Търси'],['Продава се','Продава се']]],['status','users','Статус','field-status.webp','sel','STATUSES'],['source','tag','Източник','field-source.webp','sel','SOURCES'],
@@ -1140,7 +1140,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     h+='<span class="v3-chip lite">'+ic('house')+(c.cat==='rent'?'Наем':'Купува')+'</span>';
     document.getElementById('m-chips').innerHTML=h;
     var cr=c._created?new Date(c._created):null,ds=cr&&!isNaN(cr)?('0'+cr.getDate()).slice(-2)+'.'+('0'+(cr.getMonth()+1)).slice(-2)+'.'+cr.getFullYear():'';
-    document.getElementById('m-meta').innerHTML=[['pin',c.city],['building-2',c.hood],['coins',c.budget!=null&&!isNaN(c.budget)?budget(c):''],['calendar',ds],['link',c.source]]
+    document.getElementById('m-meta').innerHTML=[['pin',c.city],['calendar',ds],['link',c.source]]  /* 08.12: кварталът и бюджетът вече са в плочките отдолу – без повторение */
       .filter(function(x){return x[1]}).map(function(x){return '<span>'+ic(x[0])+esc(x[1])+'</span>'}).join('')}
   /* Вариант 3 – плочки „накратко“ като в картата на имота (кремаво стъкло, златни кръгчета, златни разделители) */
   function specTiles(c){var rooms=c.rooms!=null&&c.rooms!==''?String(c.rooms):'';
