@@ -33,6 +33,20 @@ async function isAdmin(token) { const r = await fetch(SB_URL + "/rest/v1/rpc/nd_
 async function secretGet(k) { const r = await fetch(SB_URL + "/rest/v1/nd_secrets?key=eq." + encodeURIComponent(k) + "&select=value", { headers: { apikey: SR(), Authorization: "Bearer " + SR() } }); const j = await r.json().catch(() => []); return Array.isArray(j) && j[0] ? j[0].value : null; }
 async function secretSet(k, v) { const r = await fetch(SB_URL + "/rest/v1/nd_secrets", { method: "POST", headers: { apikey: SR(), Authorization: "Bearer " + SR(), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: k, value: v, updated_at: new Date().toISOString() }) }); if (!r.ok) throw new Error("Настройките не се записаха (" + r.status + ")"); }
 async function secretDel(k) { await fetch(SB_URL + "/rest/v1/nd_secrets?key=eq." + encodeURIComponent(k), { method: "DELETE", headers: { apikey: SR(), Authorization: "Bearer " + SR() } }); }
+/* Ted's preview content and send claims must not be writable with a CRM token. */
+async function draftRequest(method, key, query, body, prefer) {
+  const serviceKey = SR();
+  if (!serviceKey || !key.startsWith("maildraft:")) throw new Error("Сървърното хранилище за чернови е недостъпно.");
+  const params = new URLSearchParams(query);
+  if (method !== "POST") params.set("key", "eq." + key);
+  const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" };
+  if (prefer) headers.Prefer = prefer;
+  const response = await fetch(SB_URL + "/rest/v1/nd_secrets" + (params.size ? "?" + params : ""), {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error("Сървърното хранилище за чернови е недостъпно.");
+  return response;
+}
 /* ABV / Mail.bg: ако порт 465 (SSL) е недостъпен от сървъра, опитваме 587 (STARTTLS) – мрежова грешка, не грешна парола */
 /* мрежова грешка или отказ още при поздрава (ABV: „554 5.7.1 Sorry, not allowed“ към сървъри в облака) → пробваме другите портове */
 const NETERR = /ECONNREFUSED|ETIMEDOUT|ESOCKET|ECONNRESET|EHOSTUNREACH|ENETUNREACH|timeout|Greeting never received|Connection closed|Invalid greeting|EPROTOCOL|554/i;
@@ -238,6 +252,22 @@ module.exports = async (req, res) => {
 module.exports.configFor = (userId) => (userId === "agency" ? agencyCfg() : SR() ? secretGet("smtp:" + userId) : Promise.resolve(null));
 module.exports.publicConfig = pub;
 module.exports.friendly = friendly;
+module.exports.drafts = {
+  async create(key, value) {
+    await draftRequest("POST", key, {}, { key, value }, "return=minimal");
+  },
+  async get(key) {
+    const response = await draftRequest("GET", key, { select: "value" });
+    const [row] = await response.json();
+    return row?.value || null;
+  },
+  async transition(key, expected, value) {
+    const response = await draftRequest("PATCH", key, { select: "key", "value->>status": "eq." + expected },
+      { value, updated_at: new Date().toISOString() }, "return=representation");
+    const rows = await response.json();
+    return rows.length === 1;
+  },
+};
 module.exports.sendAs = async (cfg, m) => {
   const message = { from: cfg.name ? '"' + cfg.name.replace(/"/g, "") + '" <' + cfg.email + ">" : cfg.email, to: m.toName ? '"' + String(m.toName).replace(/"/g, "") + '" <' + m.to + ">" : m.to, replyTo: m.replyTo || cfg.reply_to || cfg.email, cc: m.cc || undefined, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments || [] };
   // Find an available SMTP port before attempting delivery. A disconnect during

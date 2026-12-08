@@ -42,7 +42,7 @@ function schema(spec) {
 const S = (type, o) => Object.assign({ type }, o || {});
 
 /* ---------- storage / db helpers (user token, RLS) ---------- */
-const T = { contracts: "nd_contracts", clients: "nd_clients", properties: "nd_properties", documents: "nd_documents", companies: "nd_companies", activities: "nd_activities", audit: "nd_audit", rentals: "nd_rentals", inquiries: "nd_inquiries", collected: "nd_collected", prefs: "nd_prefs", brokers: "nd_brokers", deals: "nd_deals" };
+const T = { contracts: "nd_contracts", clients: "nd_clients", properties: "nd_properties", documents: "nd_documents", companies: "nd_companies", activities: "nd_activities", audit: "nd_audit", rentals: "nd_rentals", inquiries: "nd_inquiries", collected: "nd_collected", brokers: "nd_brokers", deals: "nd_deals" };
 async function rows(ctx, kind, filter) {
   let q = ctx.sb.from(T[kind]).select("id,data,created_at,updated_at").order("updated_at", { ascending: false }).limit(2000);
   if (filter) q = filter(q);
@@ -244,17 +244,17 @@ const mailDraftKey = (ctx, id) => "maildraft:" + (ctx.userId || (ctx.user && ctx
 const mailDraftId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const checkSent = "Няма потвърден резултат за изпращането. Проверете папка „Изпратени“, преди да подготвите нов имейл.";
 
-async function loadMailDraft(ctx, key) {
-  const { data, error } = await ctx.sb.from(T.prefs).select("data").eq("id", key).maybeSingle();
-  if (error) throw new ToolError("Черновата не се зареди. Можете да проверите същата карта отново.", 502);
-  return data && data.data && data.data.kind === "maildraft" ? data.data : null;
+async function loadMailDraft(key) {
+  const draft = await MAIL.drafts.get(key).catch(() => {
+    throw new ToolError("Черновата не се зареди. Можете да проверите същата карта отново.", 502);
+  });
+  return draft && draft.kind === "maildraft" ? draft : null;
 }
 
-async function updateMailDraft(ctx, key, expected, draft) {
-  const { data, error } = await ctx.sb.from(T.prefs).update({ data: draft }).eq("id", key)
-    .eq("data->>status", expected).select("id").maybeSingle();
-  if (error) throw new ToolError(checkSent, 502);
-  return !!data;
+async function updateMailDraft(key, expected, draft) {
+  return MAIL.drafts.transition(key, expected, draft).catch(() => {
+    throw new ToolError(checkSent, 502);
+  });
 }
 
 function existingMailResult(draft) {
@@ -1024,7 +1024,7 @@ const tools = {
       const snd = await senderOf(ctx);
       const draftId = randomUUID();
       const draft = { kind: "maildraft", status: "pending", to, subject: i.subject, body: i.body, attachments: atts, from: snd.from, sender: snd.kind, reply_to: snd.reply_to || null, client_id: client ? client.id : null, at: new Date().toISOString() };
-      await put(ctx, "prefs", draft, mailDraftKey(ctx, draftId));
+      await MAIL.drafts.create(mailDraftKey(ctx, draftId), draft);
       const shown = [];
       for (const x of atts) shown.push({ name: x.name, pages: x.pages, size_kb: Math.round((x.size || 0) / 1024), download_url: shortLink(x) || await signed(ctx, x.path).catch(() => null) });
       return { draft_saved: true, draft_id: draftId, to, subject: i.subject, body: i.body, attachments: shown, total_kb: Math.round(total / 1024), property: prop ? { code: prop.code, title: prop.title, deal: prop._deal || undefined } : null, from: snd.from, sender: snd.kind, reply_to: snd.reply_to || undefined, can_send: !!snd.cfg,
@@ -1037,7 +1037,7 @@ const tools = {
     run: async (ctx, i) => {
       if (!i.confirm || !mailDraftId.test(i.draft_id || "")) throw new ToolError("Отворете актуалната карта на черновата и натиснете „Да, изпрати“.", 412);
       const key = mailDraftKey(ctx, i.draft_id);
-      const d = await loadMailDraft(ctx, key);
+      const d = await loadMailDraft(key);
       const existing = existingMailResult(d);
       if (existing) return existing;
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.to.email)) throw new ToolError("Невалиден имейл");
@@ -1054,20 +1054,20 @@ const tools = {
         throw new ToolError("Подателят се промени. Подгответе нов преглед на имейла, преди да го изпратите.", 412);
       }
       // Claim the draft before starting SMTP. A missing SMTP response may still mean delivery.
-      const claimed = await updateMailDraft(ctx, key, "pending", { ...d, status: "sending" });
+      const claimed = await updateMailDraft(key, "pending", { kind: "maildraft", status: "sending", at: d.at });
       if (!claimed) {
-        const result = existingMailResult(await loadMailDraft(ctx, key));
+        const result = existingMailResult(await loadMailDraft(key));
         if (result) return result;
         throw new ToolError(checkSent, 409);
       }
       let j;
       try { j = await MAIL.sendAs(snd.cfg, { to: d.to.email, toName: d.to.name || "", subject: d.subject, text: d.body, attachments: atts, replyTo: snd.reply_to, cc: snd.kind === "agency" ? snd.reply_to : undefined }); }
       catch (e) {
-        await updateMailDraft(ctx, key, "sending", { ...d, status: "unknown" }).catch(() => null);
+        await updateMailDraft(key, "sending", { kind: "maildraft", status: "unknown", at: d.at }).catch(() => null);
         throw new ToolError(checkSent, 409);
       }
       const result = { sent: true, from: snd.from, via: snd.kind === "agency" ? "общата поща на агенцията (отговорите идват при вас, копие до " + snd.reply_to + ")" : "вашата поща", to: d.to.email, to_name: d.to.name, subject: d.subject, attachments: atts.map((a) => a.filename), message_id: j.message_id };
-      await updateMailDraft(ctx, key, "sending", { kind: "maildraft", status: "sent", at: d.at, result }).catch(() => null);
+      await updateMailDraft(key, "sending", { kind: "maildraft", status: "sent", at: d.at, result }).catch(() => null);
       const client = d.client_id ? await row(ctx, "clients", d.client_id).catch(() => null) : null;
       if (client) await put(ctx, "activities", { client_id: client.id, client: client.name, icon: "mail", text: "Изпратен имейл от " + snd.from + " до " + d.to.email + ": " + d.subject + (atts.length ? " (" + atts.length + " файла: " + atts.map((a) => a.filename).join(", ") + ")" : ""), at: new Date().toISOString() }).catch(() => null);
       return result;

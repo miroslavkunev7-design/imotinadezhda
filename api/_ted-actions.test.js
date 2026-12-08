@@ -9,38 +9,38 @@ const assistant = require("./assistant.js");
 const llm = require("./_llm.js");
 const memory = require("./_ted-memory.js");
 
-function draftStore() {
+function draftStore(t) {
+  const serviceKey = "fixture-server-role";
+  const previous = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = serviceKey;
+  t.after(() => {
+    if (previous === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = previous;
+  });
   const rows = new Map();
-  return {
-    from(table) {
-      assert.equal(table, "nd_prefs");
-      let id, expected, updated;
-      const query = {
-        select() { return query; },
-        eq(field, value) {
-          if (field === "id") id = value;
-          else { assert.equal(field, "data->>status"); expected = value; }
-          return query;
-        },
-        upsert(row) {
-          rows.set(row.id, row);
-          id = row.id;
-          return query;
-        },
-        update(row) { updated = row; return query; },
-        async single() { return { data: rows.get(id) }; },
-        async maybeSingle() {
-          const current = rows.get(id);
-          if (!updated) return { data: current || null };
-          if (current?.data.status !== expected) return { data: null };
-          const next = { id, ...updated };
-          rows.set(id, next);
-          return { data: next };
-        },
-      };
-      return query;
-    },
-  };
+  t.mock.method(global, "fetch", async (input, options) => {
+    const url = new URL(input);
+    assert.equal(url.pathname, "/rest/v1/nd_secrets");
+    assert.equal(options.headers.Authorization, "Bearer " + serviceKey);
+    assert.equal(options.headers.apikey, serviceKey);
+    if (options.method === "POST") {
+      const { key, value } = JSON.parse(options.body);
+      assert.match(key, /^maildraft:broker-a:/);
+      assert.equal(rows.has(key), false);
+      rows.set(key, value);
+      return new Response(null, { status: 201 });
+    }
+    const key = url.searchParams.get("key").slice(3);
+    const current = rows.get(key);
+    if (options.method === "GET") return Response.json(current ? [{ value: current }] : []);
+    assert.equal(options.method, "PATCH");
+    assert.equal(options.headers.Prefer, "return=representation");
+    assert.equal(url.searchParams.get("select"), "key");
+    if ("eq." + current?.status !== url.searchParams.get("value->>status")) return Response.json([]);
+    rows.set(key, JSON.parse(options.body).value);
+    return Response.json([{ key }]);
+  });
+  return rows;
 }
 
 function runTool(ctx, name, input) {
@@ -51,7 +51,8 @@ function runTool(ctx, name, input) {
 }
 
 test("email confirmation selects the shown draft and delivers once after repeat or concurrency", async (t) => {
-  const ctx = { userId: "broker-a", sb: draftStore() };
+  const ctx = { userId: "broker-a" };
+  const drafts = draftStore(t);
   t.mock.method(mail, "configFor", async () => ({ email: "broker@example.test" }));
   let release;
   const unblock = new Promise((resolve) => { release = resolve; });
@@ -74,16 +75,20 @@ test("email confirmation selects the shown draft and delivers once after repeat 
   await inSmtp;
   try {
     await assert.rejects(runTool(ctx, "email.send", confirmation), { status: 409 });
+    const claimed = drafts.get("maildraft:broker-a:" + first.draft_id);
+    assert.deepEqual(Object.keys(claimed).sort(), ["at", "kind", "status"]);
   } finally { release(); }
   const receipt = await original;
   assert.equal(receipt.to, "original@example.test");
   assert.equal(receipt.message_id, "one-message");
   assert.deepEqual(await runTool(ctx, "email.send", confirmation), receipt);
+  assert.deepEqual(Object.keys(drafts.get("maildraft:broker-a:" + first.draft_id)).sort(), ["at", "kind", "result", "status"]);
   assert.equal(smtp.mock.callCount(), 1);
 });
 
 test("an ambiguous SMTP attempt cannot resend the same draft", async (t) => {
-  const ctx = { userId: "broker-a", sb: draftStore() };
+  const ctx = { userId: "broker-a" };
+  draftStore(t);
   t.mock.method(mail, "configFor", async () => ({ email: "broker@example.test" }));
   const smtp = t.mock.method(mail, "sendAs", async () => { throw new Error("SMTP disconnected"); });
   const draft = await runTool(ctx, "email.preview", { to_email: "original@example.test", subject: "Preview", body: "Original" });
@@ -112,7 +117,8 @@ test("Ted tries alternate SMTP ports for verification before a single delivery a
 });
 
 test("confirmation requires a fresh preview if the sender changed", async (t) => {
-  const ctx = { userId: "broker-a", sb: draftStore() };
+  const ctx = { userId: "broker-a" };
+  draftStore(t);
   let from = "broker@example.test";
   t.mock.method(mail, "configFor", async () => ({ email: from }));
   const smtp = t.mock.method(mail, "sendAs", async () => ({ message_id: "unexpected" }));
