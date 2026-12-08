@@ -181,6 +181,9 @@ html:not(.desk) #nd-fwin .ndg .ef{grid-template-columns:max(var(--lw,128px),160p
 }
 html:not(.desk) #nd-fwin .nd-report-section :is(th, td),
 html:not(.desk) #nd-fwin .nd-report-empty {
-  font-size: 34px;
+  font-size: calc(14px / var(--fz, .34));
   padding: 18px 25px;
+}
+html:not(.desk) #nd-fwin .nd-report-section h3 {
+  font-size: calc(15px / var(--fz, .34));
 }
