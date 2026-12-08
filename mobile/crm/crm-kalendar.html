@@ -1239,7 +1239,7 @@ html.desk .ewin .mscroll{overflow:hidden}
   var pad=function(n){return ('0'+n).slice(-2)};
   var iso=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
   var parse=function(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])};
-  var mins=function(h){var p=h.split(':');return +p[0]*60+(+p[1])};
+  var mins=function(h){var p=String(h||'0:00').split(':');return (+p[0]||0)*60+(+p[1]||0)}; /* събитие без начален час не спира календара */
   var today=new Date();today.setHours(0,0,0,0);
   function monday(d){var x=new Date(d);var w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);x.setHours(0,0,0,0);return x}
   var week0=monday(today);
