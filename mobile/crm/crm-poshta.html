@@ -734,12 +734,12 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 .o-filt svg.i{font-size:32px;color:#7b1020;stroke-width:2}.o-filt .chev{margin-left:auto;color:#3a1212;stroke-width:2.4}
 .o-filt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
 .o-filt[aria-expanded="true"]{box-shadow:0 0 0 2px #d9a95a,0 0 12px rgba(217,169,90,.7)}
-.o-pop{position:absolute;right:24px;top:80px;z-index:6;width:340px;list-style:none;padding:8px;border-radius:22px;
+.mail-folders{position:absolute;right:24px;top:80px;z-index:6;width:340px;list-style:none;padding:8px;border-radius:22px;
   background:linear-gradient(180deg,rgba(255,250,244,.98),rgba(252,238,226,.98));box-shadow:0 0 0 1.5px rgba(226,176,120,.6),0 0 20px rgba(255,226,190,.9),0 14px 28px rgba(80,20,10,.3)}
-.o-pop[hidden]{display:none}
-.o-pop li{height:50px;border-radius:14px;display:flex;align-items:center;gap:16px;padding:0 16px;font:400 24px/1 var(--cond);color:#1f1111;cursor:pointer}
-.o-pop li svg.i{font-size:28px;color:#7b1020;stroke-width:1.8}
-.o-pop li:hover{background:#f6e6d6}.o-pop li.on{color:#fff;background:linear-gradient(180deg,#a3213a,#6a0a1d)}.o-pop li.on svg.i{color:#fff}
+.mail-folders[hidden]{display:none}
+.mail-folders li{height:50px;border-radius:14px;display:flex;align-items:center;gap:16px;padding:0 16px;font:400 24px/1 var(--cond);color:#1f1111;cursor:pointer}
+.mail-folders li svg.i{font-size:28px;color:#7b1020;stroke-width:1.8}
+.mail-folders li:hover{background:#f6e6d6}.mail-folders li.on{color:#fff;background:linear-gradient(180deg,#a3213a,#6a0a1d)}.mail-folders li.on svg.i{color:#fff}
 .olist{display:flex;flex-direction:column;gap:16px;padding:22px 24px 0}
 .oc{position:relative;flex-shrink:0;height:118px;border-radius:24px;overflow:hidden;text-align:left;cursor:pointer;
   background:linear-gradient(180deg,#fffaf6 0%,#fbece0 100%);border:1.5px solid rgba(255,255,255,.95);
@@ -809,7 +809,7 @@ html.desk .ocv{padding-top:0}
 html.desk .ocv .ctop .photo{-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.5) 30%,#000 52%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.5) 30%,#000 52%)}
 html.desk .oflow{padding:0 var(--xL,24px)}
 html.desk .otools{padding:18px 0 0}
-html.desk .o-pop{right:0}
+html.desk .mail-folders{right:0}
 html.desk .odet{min-height:var(--lh,700px)}
 html.desk .oc{height:var(--och,118px)}
 html.desk .oc .on2{top:calc(14px + var(--ocd,0px))}html.desk .oc .oca{top:calc(54px + var(--ocd,0px))}html.desk .oc .om{top:calc(84px + var(--ocd,0px))}
@@ -1032,8 +1032,8 @@ html.desk .ocols.reading .od-ph{display:none}
     <div class="otools">
       <button class="o-new" id="o-new"><svg class="i"><use href="#plus"/></svg>Ново писмо</button>
       <label class="fld o-q"><svg class="i"><use href="#search"/></svg><input id="o-q" type="search" placeholder="Търси в пощата…" autocomplete="off" aria-label="Търси в пощата"></label>
-      <button class="o-filt" id="o-filt" aria-expanded="false"><svg class="i"><use href="#funnel"/></svg><span id="o-filt-t">Входящи</span><svg class="i chev"><use href="#chev-d"/></svg></button>
-      <ul class="o-pop" id="o-pop" role="listbox" aria-label="Папка" hidden></ul>
+      <button class="o-filt" id="o-filt" aria-expanded="false" aria-controls="o-pop"><svg class="i"><use href="#funnel"/></svg><span id="o-filt-t">Входящи</span><svg class="i chev"><use href="#chev-d"/></svg></button>
+      <ul class="mail-folders" id="o-pop" aria-label="Папки и синхронизиране" hidden></ul>
     </div>
     <div class="m-chips" id="m-chips" role="group" aria-label="Филтър на писмата">
       <button type="button" class="mchip on" data-f="in" aria-pressed="true"><svg class="i"><use href="#mail"/></svg><span>Входящи</span><b></b></button>
@@ -1179,19 +1179,36 @@ html.desk .ocols.reading .od-ph{display:none}
   function note(h){$('m-note').innerHTML=h?'<div class="m-note">'+h+'</div>':''}
 
   /* ---------- списък ---------- */
-  $('o-pop').innerHTML=FOLD.map(function(f){return '<li role="option" data-c="'+f.id+'"'+(f.id===folder?' class="on"':'')+'>'+ic(f.icon)+esc(f.label)+'</li>'}).join('')+'<li role="option" data-c="__sync">'+ic('history')+'Провери за нови писма</li>';
-  $('o-filt').addEventListener('click',function(e){e.stopPropagation();var p=$('o-pop'),o=p.hidden;p.hidden=!o;this.setAttribute('aria-expanded',o)});
-  document.addEventListener('click',function(e){if(!e.target.closest('#o-pop')&&!e.target.closest('#o-filt')){$('o-pop').hidden=true;$('o-filt').setAttribute('aria-expanded','false')}});
-  $('o-pop').addEventListener('click',function(e){var li=e.target.closest('li');if(!li)return;this.hidden=true;$('o-filt').setAttribute('aria-expanded','false');
-    if(li.dataset.c==='__sync'){sync(true);return}
-    folder=li.dataset.c;flag='';[].forEach.call(this.children,function(x){x.classList.toggle('on',x===li)});$('o-filt-t').textContent=FOLD.filter(function(f){return f.id===folder})[0].label;sel=null;renderList();renderDet()});
+  $('o-pop').innerHTML=FOLD.map(function(f){var on=f.id===folder;
+    return '<li'+(on?' class="on"':'')+'><button type="button" data-c="'+f.id+'" aria-pressed="'+on+'">'+ic(f.icon)+esc(f.label)+'</button></li>'}).join('')+
+    '<li><button type="button" data-c="__sync">'+ic('history')+'Провери за нови писма</button></li>';
+  function closeFolders(restoreFocus){$('o-pop').hidden=true;$('o-filt').setAttribute('aria-expanded','false');if(restoreFocus)$('o-filt').focus()}
+  function updateFolders(){
+    $('o-pop').querySelectorAll('[aria-pressed]').forEach(function(b){var on=b.dataset.c===folder;b.parentElement.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+    $('o-filt-t').textContent=FOLD.find(function(f){return f.id===folder}).label;
+  }
+  $('o-filt').addEventListener('click',function(){var p=$('o-pop');if(!p.hidden){closeFolders(false);return}p.hidden=false;this.setAttribute('aria-expanded','true');p.querySelector('[aria-pressed="true"]').focus()});
+  document.addEventListener('click',function(e){if(!e.target.closest('#o-pop')&&!e.target.closest('#o-filt'))closeFolders(false)});
+  $('o-pop').addEventListener('keydown',function(e){
+    if(e.key==='Escape'){e.preventDefault();closeFolders(true);return}
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+    var buttons=Array.from(this.querySelectorAll('button')),i=buttons.indexOf(document.activeElement);
+    e.preventDefault();
+    if(e.key==='Home')i=0;
+    else if(e.key==='End')i=buttons.length-1;
+    else i=(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+    buttons[i].focus();
+  });
+  $('o-pop').addEventListener('click',function(e){var b=e.target.closest('[data-c]');if(!b)return;closeFolders(true);
+    if(b.dataset.c==='__sync'){sync(true);return}
+    folder=b.dataset.c;flag='';updateFolders();sel=null;renderList();renderDet()});
   $('o-q').addEventListener('input',renderList);
   /* бързи филтри: Входящи · Непрочетени · С прикачени файлове · Изпратени (папката в падащото меню следва избора) */
   var CHIP={'in':['in',''],unread:['in','unread'],att:['all','att'],sent:['sent','']};
   function syncChips(){var cur=flag||folder,live=mails.filter(function(m){return m.folder!=='trash'}),n={'in':live.filter(function(m){return m.folder==='in'}).length,unread:live.filter(function(m){return m.folder==='in'&&!m.read}).length,att:live.filter(hasAtt).length,sent:live.filter(function(m){return m.folder==='sent'}).length};
     [].forEach.call($('m-chips').children,function(b){var on=b.dataset.f===cur;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.querySelector('b').textContent=n[b.dataset.f]||''})}
   $('m-chips').addEventListener('click',function(e){var b=e.target.closest('.mchip');if(!b)return;var c=CHIP[b.dataset.f];folder=c[0];flag=c[1];
-    [].forEach.call($('o-pop').children,function(x){x.classList.toggle('on',x.dataset.c===folder)});$('o-filt-t').textContent=FOLD.filter(function(f){return f.id===folder})[0].label;sel=null;renderList();renderDet()});
+    updateFolders();sel=null;renderList();renderDet()});
   function sizeCards(){if(!desk){root.style.removeProperty('--och');root.style.removeProperty('--ocd');return}var n=Math.max(1,$('olist').querySelectorAll('.oc').length),lh=parseFloat(getComputedStyle(root).getPropertyValue('--lh'))||700;
     var h=Math.max(118,Math.min(240,(lh-22-16*(n-1))/n));root.style.setProperty('--och',h+'px');root.style.setProperty('--ocd',((h-118)/2)+'px')}
   function visible(){
@@ -1204,7 +1221,7 @@ html.desk .ocols.reading .od-ph{display:none}
     var list=visible(),unread=mails.filter(function(m){return m.folder==='in'&&!m.read}).length;
     $('mbox').textContent=MAILBOX+' • '+(unread?unread+(unread===1?' ново писмо':' нови писма'):'Входящи • Изпратени');
     $('olist').innerHTML=list.length?list.map(function(m){var na=(m.attachments||[]).filter(function(a){return !a.inline}).length;
-      return '<article class="oc'+(m.id===sel?' on':'')+(m.folder==='in'&&!m.read?' un':'')+'" tabindex="0" data-id="'+esc(m.id)+'" aria-label="'+esc(m.subject||'')+'">'+
+      return '<article class="oc'+(m.id===sel?' on':'')+(m.folder==='in'&&!m.read?' un':'')+'" role="button" tabindex="0" data-id="'+esc(m.id)+'" aria-label="'+esc(m.subject||'')+'">'+
         '<span class="op" style="background-image:url('+img('field-email.webp')+')"></span><span class="oi">'+ic(m.folder==='sent'?'arrow-r':'mail')+'</span>'+
         '<h3 class="on2">'+esc(who(m))+'</h3><p class="oca">'+esc(m.subject||'(без тема)')+'</p>'+
         '<p class="om"><span>'+ic('clock')+esc(when(m.at||m._created))+'</span>'+(na?'<i></i><span class="att">'+ic('file-text')+na+(na===1?' файл':' файла')+'</span>':'')+(m.answered?'<i></i><span>'+ic('check')+'Отговорено</span>':'')+'</p>'+
@@ -1216,7 +1233,7 @@ html.desk .ocols.reading .od-ph{display:none}
     var m=mails.filter(function(x){return x.id===sel})[0],box=$('odet');
     $('ocols').classList.toggle('reading',!!m);
     if(!m){box.innerHTML='';return}
-    var row=function(icn,v,href){return v?(href?'<a href="'+href+'">'+ic(icn)+esc(v)+'</a>':'<span>'+ic(icn)+esc(v)+'</span>'):''};
+    var row=function(icn,v,href){return v?(href?'<a href="'+esc(href)+'">'+ic(icn)+esc(v)+'</a>':'<span>'+ic(icn)+esc(v)+'</span>'):''};
     var files=(m.attachments||[]).filter(function(a){return !a.inline||!m.html});
     var body=m.html?'<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Съдържание на писмото"></iframe>':'<div class="mtx">'+esc(m.text||'(празно писмо)')+'</div>';
     box.innerHTML='<header class="od-h"><button type="button" class="back" data-collapse aria-label="Назад към писмата" title="Назад към писмата">'+ic('chevron-left')+'</button>'+ic(m.folder==='sent'?'arrow-r':'mail')+'<h2>'+esc(m.subject||'(без тема)')+'</h2>'+
@@ -1241,10 +1258,10 @@ html.desk .ocols.reading .od-ph{display:none}
     setTimeout(function(){var st=document.getElementById('stage');if(desk&&st)st.scrollTop=0;else window.scrollTo({top:0,behavior:'smooth'})},30);
   }
   $('olist').addEventListener('click',function(e){var c=e.target.closest('.oc');if(c)select(c.dataset.id,true)});
-  $('olist').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.classList.contains('oc'))e.target.click()});
+  $('olist').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('oc')){e.preventDefault();e.target.click()}});
   $('odet').addEventListener('click',function(e){
     var m=mails.filter(function(x){return x.id===sel})[0];if(!m)return;
-    if(e.target.closest('[data-collapse]')){sel=null;renderList();renderDet();return}
+    if(e.target.closest('[data-collapse]')){var id=sel;sel=null;renderList();renderDet();var original=$('olist').querySelector('[data-id="'+CSS.escape(id)+'"]');if(original)original.focus({preventScroll:true});return}
     if(e.target.closest('[data-reply]')){openF('reply',m);return}
     if(e.target.closest('[data-fwd]')){openF('fwd',m);return}
     var f=e.target.closest('[data-file]');if(f){var a=$('odet')._files[+f.dataset.file];if(a)ND.fileUrl(a.path).then(function(u){if(u)window.open(u,'_blank')});return}
@@ -1273,52 +1290,73 @@ html.desk .ocols.reading .od-ph{display:none}
   }
 
   /* ---------- форма: ново писмо / отговор / препращане ---------- */
-  var fwin=$('fwin'),fback=$('fback'),fcv=$('fcv'),fscroll=$('fscroll'),ffull=false,flast=null,ctx=null,outFiles=[];
+  var fwin=$('fwin'),fback=$('fback'),fcv=$('fcv'),fscroll=$('fscroll'),ffull=false,flast=null,ctx=null,outFiles=[],closeTimer;
   function fld(id,label,icon,val,type,wide,ph){return '<div class="ef'+(wide?' wide':'')+'"><label class="el" for="'+id+'">'+ic(icon)+label+'</label>'+
-    (type==='ta'?'<textarea class="in ta" id="'+id+'" placeholder="'+esc(ph||'')+'" style="min-height:300px">'+esc(val)+'</textarea>':'<input class="in" id="'+id+'" type="'+(type||'text')+'" value="'+esc(val)+'" placeholder="'+esc(ph||'')+'">')+'</div>'}
+    (type==='ta'?'<textarea class="in ta" id="'+id+'" placeholder="'+esc(ph||'')+'">'+esc(val)+'</textarea>':'<input class="in" id="'+id+'" type="'+(type||'text')+'"'+(type==='email'?' multiple':'')+' value="'+esc(val)+'" placeholder="'+esc(ph||'')+'">')+'</div>'}
   function quote(m){return '\n\n\n— На '+when(m.at||m._created)+' '+(m.from_name||m.from)+' написа:\n'+String(m.text||'').split('\n').map(function(l){return '> '+l}).join('\n')}
   function openF(kind,m){
-    ctx={kind:kind,m:m||null};flast=document.activeElement;$('f-err').textContent='';outFiles=[];
+    clearTimeout(closeTimer);
+    var open=ctx={kind:kind,m:m||null,uploading:false,sending:false};flast=document.activeElement;$('f-err').textContent='';outFiles=[];
+    $('f-save').disabled=false;
     var to=kind==='reply'?(m.reply_to&&m.reply_to[0]||m.from):'',subj=kind==='reply'?'Re: '+String(m.subject||'').replace(/^(re|отг):\s*/i,''):kind==='fwd'?'Fwd: '+(m.subject||''):'';
     var text=kind==='reply'?quote(m):kind==='fwd'?'\n\n— Препратено писмо —\nОт: '+(m.from_name?m.from_name+' ':'')+'<'+m.from+'>\nДата: '+when(m.at||m._created)+'\nТема: '+(m.subject||'')+'\n\n'+(m.text||''):'';
     if(kind==='fwd')outFiles=(m.attachments||[]).filter(function(a){return !a.inline}).map(function(a){return {name:a.name,path:a.path,mime:a.mime,size:a.size}});
     $('f-title').textContent=kind==='reply'?'Отговор':kind==='fwd'?'Препращане':'Ново писмо';
     $('f-photo').style.backgroundImage='url('+img('co-desc.jpg')+')';
-    $('f-body').innerHTML=fld('f-to','До *','mail',to,'email',true,'имейл@пример.bg (няколко – със запетая)')+fld('f-cc','Копие','users','','text',true,'по избор')+
+    $('f-body').innerHTML=fld('f-to','До *','mail',to,'email',true,'имейл@пример.bg')+fld('f-cc','Копие','users','','email',true,'По избор')+
       fld('f-subj','Тема','tag',subj,'text',true)+fld('f-text','Текст','file-text',text,'ta',true,'Здравейте,')+
-      '<div class="ef wide"><label class="el" for="f-file">'+ic('file-text')+'Прикачени файлове</label><input class="in" id="f-file" type="file" multiple><div class="m-files" id="f-files" style="margin-top:10px"></div></div>'+
-      '<p class="hn" style="font:400 20px/1.4 var(--cond);color:#6b4a40;margin:6px 0 0">Изпраща се от <b>'+esc(MAILBOX)+'</b> – отговорите идват тук, в Поща.</p>';
+      '<div class="ef wide"><label class="el" for="f-file">'+ic('file-text')+'Прикачени файлове</label><input class="in" id="f-file" type="file" multiple><div class="m-files" id="f-files"></div></div>'+
+      '<p class="mail-from">Изпраща се от <b>'+esc(MAILBOX)+'</b></p>';
     showFiles();
-    $('f-file').addEventListener('change',function(){var fs=[].slice.call(this.files||[]);this.value='';if(!fs.length)return;say('Качвам '+fs.length+' файла…');
-      Promise.all(fs.map(function(f){var p='mail/out/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'/'+f.name.replace(/[\\\/:*?"<>|#%]+/g,'_');return ND.upload(p,f).then(function(path){outFiles.push({name:f.name,path:path,mime:f.type,size:f.size})})})).then(showFiles).catch(function(){})});
+    $('f-file').addEventListener('change',function(){
+      var fs=[].slice.call(this.files||[]);this.value='';if(!fs.length||ctx.uploading||ctx.sending)return;
+      if(outFiles.length+fs.length>15||outFiles.concat(fs).reduce(function(n,f){return n+(+f.size||0)},0)>25*1048576){
+        $('f-err').textContent='Можете да прикачите до 15 файла с общ размер 25 MB.';return;
+      }
+      ctx.uploading=true;this.disabled=true;$('f-save').disabled=true;$('f-err').textContent='Качване на файловете…';
+      Promise.allSettled(fs.map(function(f){
+        var p='mail/out/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'/'+f.name.replace(/[\\\/:*?"<>|#%]+/g,'_');
+        return ND.upload(p,f).then(function(path){return {name:f.name,path:path,mime:f.type,size:f.size}});
+      })).then(function(results){
+        if(ctx!==open)return;
+        var failed=[];
+        results.forEach(function(r,i){if(r.status==='fulfilled')outFiles.push(r.value);else failed.push(fs[i].name)});
+        open.uploading=false;$('f-file').disabled=false;$('f-save').disabled=false;
+        $('f-err').textContent=failed.length?'Не се качиха: '+failed.join(', ')+'.':'';
+        showFiles();
+      });
+    });
     $('f-del').hidden=true;
     fback.hidden=false;fwin.hidden=false;root.classList.add('locked');fitF();fscroll.scrollTop=0;
     requestAnimationFrame(function(){fback.classList.add('show');fwin.classList.add('show')});
-    setTimeout(function(){var el=kind==='reply'?$('f-text'):$('f-to');el.focus({preventScroll:true});if(kind==='reply'){try{el.setSelectionRange(0,0)}catch(x){}}},90);
+    setTimeout(function(){if(ctx!==open)return;var el=kind==='reply'?$('f-text'):$('f-to');el.focus({preventScroll:true});if(kind==='reply'){try{el.setSelectionRange(0,0)}catch(x){}}},90);
   }
   function showFiles(){var b=$('f-files');if(!b)return;b.innerHTML=outFiles.map(function(a,i){return '<span>'+ic('file-text')+esc(a.name)+(a.size?' · '+kb(a.size):'')+' <button type="button" data-rm="'+i+'" aria-label="Махни">✕</button></span>'}).join('');fitF()}
-  $('f-body').addEventListener('click',function(e){var r=e.target.closest('[data-rm]');if(r){outFiles.splice(+r.dataset.rm,1);showFiles()}});
-  function closeF(){fwin.classList.remove('show');fback.classList.remove('show');root.classList.remove('locked');
-    setTimeout(function(){fwin.hidden=true;fback.hidden=true;setFFull(false)},230);if(flast&&flast.focus&&document.contains(flast))flast.focus({preventScroll:true})}
+  $('f-body').addEventListener('click',function(e){var r=e.target.closest('[data-rm]');if(r&&ctx&&!ctx.sending){outFiles.splice(+r.dataset.rm,1);showFiles()}});
+  function closeF(){if(ctx&&ctx.sending)return;ctx=null;fwin.classList.remove('show');fback.classList.remove('show');root.classList.remove('locked');
+    clearTimeout(closeTimer);closeTimer=setTimeout(function(){fwin.hidden=true;fback.hidden=true;setFFull(false)},230);if(flast&&flast.focus&&document.contains(flast))flast.focus({preventScroll:true})}
   function setFFull(v){ffull=v;fwin.classList.toggle('full',v);var b=$('f-full');b.innerHTML=ic(v?'minimize-2':'maximize-2');
     b.setAttribute('aria-label',v?'Възстанови размера':'На цял екран');b.title=b.getAttribute('aria-label');fitF();setTimeout(fitF,280)}
   function fitF(){
     if(fwin.hidden)return;
     if(desk){var vw=(root.clientWidth-(window.NDRAIL||0)),dh=parseFloat(getComputedStyle(root).getPropertyValue('--dockH'))||(window.NDRAIL?0:100),ah=innerHeight-dh-14;
-      var H=fcv.offsetHeight||1000,aw=ffull?vw-16:(window.NDRAIL?vw*.9:vw*.6),av=ffull?ah-8:(window.NDRAIL?ah-10:ah*.94),z=Math.min(aw/1024,av/H),w=1024*z,h=H*z;
+      var H=fcv.offsetHeight||1000,aw=ffull?vw-16:(window.NDRAIL?vw*.9:vw*.6),av=ffull?ah-8:(window.NDRAIL?ah-10:ah*.94),z=Math.min(aw/1024,Math.max(.7,av/H)),w=1024*z,h=Math.min(H*z,av);
       fwin.style.width=w+'px';fwin.style.height=h+'px';fwin.style.left=((vw-w)/2)+'px';fwin.style.top=Math.max(6,(ah-h)/2)+'px';fcv.style.zoom=z}
-    else{fwin.style.width=fwin.style.height=fwin.style.left=fwin.style.top='';var zz=fwin.clientWidth/1024;fcv.style.zoom=zz;fwin.style.setProperty('--fz',zz)}
+    else{fwin.style.width=fwin.style.height=fwin.style.left=fwin.style.top='';fcv.style.zoom=1}
   }
   var v=function(id){var el=$(id);return el?el.value.trim():''};
   fcv.addEventListener('submit',function(ev){
-    ev.preventDefault();[].forEach.call(fcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
-    var to=v('f-to'),bad=!to||to.split(/[,;]\s*/).some(function(x){return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)});
-    if(bad){$('f-err').textContent='Моля, проверете адреса на получателя.';$('f-to').classList.add('bad');return}
-    var btn=$('f-save');btn.disabled=true;$('f-err').textContent='Изпращане…';
-    api({action:'mail_send',to:to,cc:v('f-cc')||undefined,subject:v('f-subj'),text:$('f-text').value,reply_to_id:ctx&&ctx.kind==='reply'?ctx.m.id:undefined,from_name:(ND.broker&&ND.broker.name)||'',attachments:outFiles}).then(function(r){
-      btn.disabled=false;
+    ev.preventDefault();if(!ctx||ctx.uploading||ctx.sending)return;
+    fcv.querySelectorAll('.bad').forEach(function(x){x.classList.remove('bad');x.removeAttribute('aria-invalid')});
+    var split=function(s){return s.split(/[,;]/).map(function(a){return a.trim()}).filter(Boolean)};
+    var to=split(v('f-to')),cc=split(v('f-cc')),invalid=function(a){return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)};
+    var bad=!to.length||to.some(invalid)?'f-to':cc.some(invalid)?'f-cc':null;
+    if(bad){$('f-err').textContent=bad==='f-to'?'Проверете адресите на получателите.':'Проверете адресите за копие.';$(bad).classList.add('bad');$(bad).setAttribute('aria-invalid','true');$(bad).focus();return}
+    var btn=$('f-save');ctx.sending=true;btn.disabled=true;$('f-err').textContent='Изпращане…';
+    api({action:'mail_send',to:to.join(', '),cc:cc.join(', ')||undefined,subject:v('f-subj'),text:$('f-text').value,reply_to_id:ctx.kind==='reply'?ctx.m.id:undefined,from_name:(ND.broker&&ND.broker.name)||'',attachments:outFiles}).then(function(r){
+      ctx.sending=false;btn.disabled=false;
       if(!r.ok){$('f-err').textContent=r.error||'Писмото не е изпратено.';return}
-      $('f-err').textContent='';say('✔ Изпратено до '+r.to.join(', '));closeF();load();
+      $('f-err').textContent='';say('✔ Изпратено до '+(Array.isArray(r.to)?r.to:to).join(', '));closeF();load().catch(function(){});
     });
   });
   $('o-new').addEventListener('click',function(){openF('new',null)});

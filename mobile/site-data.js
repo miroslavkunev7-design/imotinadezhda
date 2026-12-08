@@ -46,6 +46,7 @@
   }
   window.ndLocate = locate;
   window.__ND_LISTINGS = [];
+  window.__ND_LISTINGS_ERROR = false;
   window.__ND_READY = rpc("nd_public_listings2").catch(function () { return rpc("nd_public_listings"); }).then(function (rows) {
     rows = (rows || []).map(function (r) { return r && r.nd_public_listings2 ? r.nd_public_listings2 : r; });
     var paths = [];
@@ -63,7 +64,7 @@
           city: L.city, town: L.town, townKind: L.townKind, loc: L.loc, region: r.region || "", place: r.place || "", num: r.num || null, floor: r.floor || "", build: r.build || "", year: r.year || null, expo: r.expo || "", heat: r.heat || "", parking: r.parking || "", elevator: !!r.elevator, act: r.act || "", features: r.features || "", tour: r.tour || "", hood: L.hood, type: r.type || "", deal: r.deal || "sale", cond: r.cond || "", desc: r.descr || "", agent: r.agent ? Object.assign({}, r.agent, { photoUrl: (r.agent.photo && m[r.agent.photo]) || (/^https?:\/\//.test(r.agent.photo || "") ? r.agent.photo : "") }) : null };
       });
     });
-  }).catch(function () { window.__ND_LISTINGS = []; });
+  }).catch(function () { window.__ND_LISTINGS = []; window.__ND_LISTINGS_ERROR = true; });
   /* inquiry / viewing request -> CRM client + activity */
   window.ndInquiry = function (o) { return rpc("nd_public_inquiry", { p: o }); };
 })();

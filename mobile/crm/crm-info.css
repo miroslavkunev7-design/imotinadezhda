@@ -114,3 +114,73 @@ html.desk #stage::-webkit-scrollbar{width:0;height:0;display:none}
 
 /* телефон: по-широка колона за етикетите във формите, за да не застъпват стойността (Строителство, Предимства…) */
 html:not(.desk) #nd-fwin .ndg .ef{grid-template-columns:max(var(--lw,128px),160px) minmax(0,1fr)}
+
+/* Common CRM records and reports retain the existing wine and cream surfaces. */
+#nd-fwin .ndg .el,
+#nd-fwin .ndg.view .el,
+#f-body.view .ef .el,
+.ditem .dl,
+.pm-cell span {
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+#nd-fwin table { border-collapse: collapse; }
+#nd-fwin th[scope="row"] { vertical-align: top; }
+#nd-fwin td { overflow-wrap: anywhere; }
+#nd-fwin :where(input, select, textarea, button, a):focus-visible {
+  outline: 3px solid #962543;
+  outline-offset: 3px;
+}
+#nd-fwin .nd-report-card {
+  background: linear-gradient(180deg, #fffaf5, #f8ebdf);
+  border: 1.5px solid #e6bb80;
+  border-radius: 27px;
+  overflow: hidden;
+  color: #381614;
+}
+#nd-fwin .nd-report-section + .nd-report-section { border-top: 2px solid #dcb987; }
+#nd-fwin .nd-report-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 26px;
+  margin: 0;
+  background: linear-gradient(95deg, #64091e, #8b1931);
+  color: #fff3dc;
+  font: 700 33px/1.2 var(--serif, Georgia, serif);
+}
+#nd-fwin .nd-report-section h3 svg { width: 1em; height: 1em; }
+#nd-fwin .nd-report-section table { width: 100%; }
+#nd-fwin .nd-report-section tr + tr { border-top: 1px solid #e4cbb4; }
+#nd-fwin .nd-report-section th,
+#nd-fwin .nd-report-section td {
+  padding: 13px 26px;
+  font: 700 26px/1.25 var(--cond, Arial, sans-serif);
+}
+#nd-fwin .nd-report-section th { text-align: start; width: 67%; }
+#nd-fwin .nd-report-section td {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+#nd-fwin .nd-report-section .nd-report-total {
+  background: #f0dfc7;
+  color: #68132a;
+}
+#nd-fwin .nd-report-empty {
+  padding: 18px 26px;
+  margin: 0;
+  font: 700 26px/1.3 var(--cond, Arial, sans-serif);
+}
+#nd-fwin .nd-report-retry {
+  margin-inline-start: .55em;
+  padding: .35em .65em;
+  border: 1px solid #c49464;
+  border-radius: .6em;
+  color: #6b0a1c;
+  font-weight: 700;
+}
+html:not(.desk) #nd-fwin .nd-report-section :is(th, td),
+html:not(.desk) #nd-fwin .nd-report-empty {
+  font-size: 34px;
+  padding: 18px 25px;
+}

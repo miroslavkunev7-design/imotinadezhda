@@ -571,6 +571,16 @@
     var root = document.documentElement, dock = document.getElementById("dock");
     if (!dock) return;
     var side = document.getElementById("ndside");
+    var dockNav = dock.querySelector(".nav"), phoneDock = matchMedia("(max-width:767px)");
+    function showCurrentDockItem() {
+      if (!phoneDock.matches || !dockNav || !dockNav.clientWidth || dockNav.scrollWidth <= dockNav.clientWidth) return;
+      var current = dockNav.querySelector('.nv[aria-current="page"], .nv.on');
+      if (!current) return;
+      var row = dockNav.getBoundingClientRect(), item = current.getBoundingClientRect();
+      if (item.left < row.left || item.right > row.right) {
+        dockNav.scrollLeft += item.left - row.left - (row.width - item.width) / 2;
+      }
+    }
     function build() {
       if (side) return side;
       side = document.createElement("aside"); side.id = "ndside"; side.setAttribute("aria-label", "Меню");
@@ -620,7 +630,9 @@
       if (desk) build();
       if (was !== window.NDRAIL) dispatchEvent(new Event("resize"));
     }
-    apply(); addEventListener("resize", apply);
+    apply(); showCurrentDockItem();
+    addEventListener("resize", apply);
+    phoneDock.addEventListener("change", showCurrentDockItem);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sideRail); else sideRail();
 

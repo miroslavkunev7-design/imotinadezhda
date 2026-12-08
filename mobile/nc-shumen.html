@@ -73,7 +73,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .crumb .sep{width:1.5px;height:28px;background:rgba(246,217,147,.6)}
 .crumb .city{font-family:var(--serif);font-size:24px;color:#fbe9d9}
 
-.phead{display:grid;grid-template-columns:minmax(0,1fr) repeat(6,112px);gap:8px;align-items:stretch}
+.phead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:stretch}
 .ptitle{position:relative;overflow:hidden;border-radius:44px;border:2px solid var(--gold-500);padding:10px 26px 10px 30px;min-height:88px;
   background:linear-gradient(90deg,rgba(74,15,27,.96) 0%,rgba(92,13,28,.82) 45%,rgba(160,50,70,.35) 100%),
              linear-gradient(180deg,rgba(255,150,90,.6),rgba(150,30,80,.5)),url(/desktop-home-assets/city-shumen.webp) center 45%/cover;
@@ -83,12 +83,14 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .ptitle .sub svg{font-size:20px;color:#fff1c9}
 .chip{display:inline-flex;align-items:center;padding:3px 14px;border-radius:14px;font-size:13.5px;color:#fff1c9;border:1.5px solid var(--gold-300);
   background:linear-gradient(180deg,#8a1a30,#5c0d1c);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
-.tile{border-radius:14px;border:1.5px solid var(--gold-500);padding:8px 4px 7px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+.project-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-radius:18px;border:1.5px solid var(--gold-500);overflow:hidden;
   background:linear-gradient(180deg,#fffaf5 0%,#fdf3ea 45%,#f3d6ba 100%);
   box-shadow:0 0 0 1px rgba(255,255,255,.7) inset,0 5px 14px rgba(0,0,0,.35),0 0 14px rgba(246,217,147,.28)}
+.tile{padding:10px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tile+.tile{border-left:1px solid rgba(184,132,58,.38)}
 .tile svg{font-size:24px;color:var(--wine-700)}
 .tile b{font-family:var(--cond);font-weight:700;font-size:24px;line-height:1.05;color:var(--ink-wine)}
-.tile span{font-size:15.5px;color:var(--ink-wine)}
+.tile span{font-size:15.5px;font-weight:700;color:var(--ink-wine)}
 .dot{width:19px;height:19px;border-radius:50%;box-shadow:inset 0 -3px 5px rgba(0,0,0,.25),inset 0 2px 3px rgba(255,255,255,.6),0 1px 3px rgba(0,0,0,.3)}
 .dot.ok{background:radial-gradient(circle at 35% 30%,#7be08f,#11a13c 60%,#0b7a2c)}
 .dot.warn{background:radial-gradient(circle at 35% 30%,#ffe58a,#f0b21c 60%,#c98b06)}
@@ -96,7 +98,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
 /* ---------- tabs ---------- */
 .tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:9px 0}
-.tab{height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;color:#fff1e2;white-space:nowrap;padding:0 6px;
+.tab{height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:700;color:#fff1e2;white-space:nowrap;padding:0 6px;
   border:1.5px solid var(--gold-500);background:linear-gradient(180deg,#7d1429 0%,#5c0d1c 55%,#480a15 100%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -8px 14px rgba(0,0,0,.18),0 3px 10px rgba(0,0,0,.35);transition:filter .15s}
 .tab svg{font-size:21px}
@@ -113,7 +115,10 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .pn>h3 svg,.h3 svg{font-size:26px;color:var(--wine-700)}
 .mg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px;align-items:stretch}
 .col{display:flex;flex-direction:column;gap:10px;min-width:0}
-.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.project-detail{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:10px}
+.project-detail section{min-width:0}
+.project-detail section+section{padding-inline-start:16px;border-inline-start:1px solid rgba(184,132,58,.42)}
+.project-detail h3{margin-bottom:10px}
 .muted{color:var(--muted);font-size:13.5px}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:2px 11px;border-radius:12px;font-size:13px;font-weight:700;border:1.5px solid}
 .badge.free{color:#0d6a2c;border-color:#49b56b;background:#e3f6e7}
@@ -157,7 +162,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .seg{display:inline-flex;border-radius:16px;border:1.5px solid var(--gold-500);overflow:hidden;background:#fffaf5}
 .seg button{padding:5px 14px;font-size:14px;color:var(--ink-wine);display:flex;align-items:center;gap:6px}
 .seg button.on{background:linear-gradient(180deg,#8a1a30,#5c0d1c);color:#fff1c9;font-weight:700}
-.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 16px;border-radius:17px;font-size:14px;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border-radius:18px;font-size:15px;font-weight:700;white-space:nowrap}
 .pill.wine{color:#fff1e2;border:1.5px solid var(--gold-500);background:linear-gradient(180deg,#8a1a30,#5c0d1c 60%,#480a15);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 8px rgba(0,0,0,.25)}
 .pill.gold{color:var(--ink-wine);font-weight:700;border:1.5px solid #b8843a;background:linear-gradient(180deg,#fff1c9,#f6d993 40%,#e0ad52);box-shadow:0 0 12px rgba(240,190,90,.6),inset 0 1px 0 #fff}
 .pill svg{font-size:18px}
@@ -193,7 +198,7 @@ table.rt tr.sum td{font-weight:700;border-top:1.5px solid rgba(92,13,28,.45)}
 .facts span+span{border-left:1px solid rgba(92,13,28,.3)}
 .facts svg{font-size:20px;color:var(--wine-700)}
 .cta3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.btn{height:38px;border-radius:19px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14.5px;padding:0 8px;white-space:nowrap}
+.btn{height:44px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;padding:0 8px;white-space:nowrap}
 .btn svg{font-size:19px}
 .btn.gold{color:var(--ink-wine);font-weight:700;border:1.5px solid #c8922f;background:linear-gradient(180deg,#fff3c4,#f8d674 40%,#e7b03f);box-shadow:0 0 14px rgba(240,190,90,.6),inset 0 2px 0 rgba(255,255,255,.8)}
 .btn.wine{color:#fff1e2;border:1.5px solid var(--gold-500);background:linear-gradient(180deg,#8a1a30,#5c0d1c 60%,#480a15);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 10px rgba(0,0,0,.28)}
@@ -215,10 +220,11 @@ ul.adv svg{font-size:20px;color:var(--wine-700)}
 
 /* ---------- apartments table ---------- */
 .tblw{overflow-x:auto;margin-top:10px}
-table.ut{width:100%;border-collapse:collapse;font-size:15px;min-width:760px}
-table.ut th{text-align:left;padding:8px 10px;color:#fff1e2;background:linear-gradient(180deg,#7d1429,#5c0d1c);font-weight:500;white-space:nowrap}
+table.ut{width:100%;border-collapse:collapse;font-size:16px;min-width:820px}
+table.ut th{text-align:left;padding:10px 12px;color:#fff1e2;background:linear-gradient(180deg,#7d1429,#5c0d1c);font-weight:700;white-space:nowrap}
 table.ut th:first-child{border-radius:10px 0 0 10px}table.ut th:last-child{border-radius:0 10px 10px 0}
-table.ut td{padding:9px 10px;border-bottom:1px solid rgba(92,13,28,.18);white-space:nowrap}
+table.ut td{padding:11px 12px;border-bottom:1px solid rgba(92,13,28,.18);white-space:nowrap}
+table.ut tbody tr:nth-child(even) td{background:rgba(255,255,255,.38)}
 table.ut tr.on td{background:rgba(246,217,147,.38)}
 table.ut tr[data-u]{cursor:pointer}
 table.ut td b{color:var(--value)}
@@ -258,7 +264,7 @@ table.ut td b{color:var(--value)}
 .doc .go{margin-left:auto;font-size:18px}
 table.kt{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
 table.kt td{padding:6px 6px;border-top:1px solid rgba(92,13,28,.16)}
-table.kt td:last-child{text-align:right;font-weight:700;white-space:nowrap}
+table.kt td:last-child{text-align:right;font-weight:700;overflow-wrap:anywhere}
 table.kt tr:first-child td{border-top:0}
 .sub4{font-weight:700;color:var(--ink-wine);font-size:15.5px;margin-top:12px}
 
@@ -270,17 +276,25 @@ table.kt tr:first-child td{border-top:0}
 .lb .bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb .sc{flex:1;overflow:auto;background:#fff;display:flex}
 .lb .sc img{margin:auto;max-width:none}
-.dlg{width:min(520px,100%);max-height:92vh;overflow:auto;border-radius:18px;border:1.5px solid var(--gold-500);padding:16px;
+.dlg{width:min(520px,100%);max-height:92dvh;overflow:auto;border-radius:18px;border:1.5px solid var(--gold-500);padding:16px;
   background:linear-gradient(160deg,#fffaf5,#fdf0e3 55%,#f7dcc5);box-shadow:0 0 30px rgba(217,169,90,.4)}
-.dlg.wide{width:min(860px,100%)}
-.dlg label{display:block;font-size:14px;color:var(--ink-wine);margin-top:10px;font-weight:700}
-.dlg input,.dlg textarea{width:100%;margin-top:4px;padding:9px 12px;border-radius:10px;border:1.5px solid rgba(184,132,58,.8);background:#fff;font-size:16px}
+.dlg.wide{width:min(1140px,100%)}
+.compare-scroll table.ut{display:table;min-width:880px;border-collapse:separate;border-spacing:0}
+.compare-scroll tr>:first-child{position:sticky;left:0;z-index:1}
+.compare-scroll tr>td:first-child{background:#fffaf5}
+.compare-scroll tbody tr.on td:first-child{background:#f8e6bf}
+.compare-hint{display:none}
+@media(max-width:940px){.compare-hint{display:block;color:var(--ink-wine);font-size:14px}}
+.dlg label{display:block;font-size:16px;color:var(--ink-wine);font-weight:700;min-width:0}
+.form-fields{margin-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.form-fields .wide{grid-column:1/-1}
+.dlg input,.dlg textarea,.dlg select{width:100%;min-height:44px;margin-top:5px;padding:9px 11px;border-radius:10px;border:1.5px solid rgba(184,132,58,.8);background:#fffdf9;font-size:16px;font-weight:600}
+.dlg :is(input,textarea,select):focus{outline:2px solid #6f1b33;outline-offset:1px}
 .dlg .acts2{display:flex;gap:8px;margin-top:14px}
-.dlg .acts2 .btn{flex:1}
+.dlg .acts2 .btn{flex:1;min-height:44px;height:auto;padding-block:6px;white-space:normal;text-align:center;font-weight:700}
 .res{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.7);border:1px solid rgba(184,132,58,.6);font-size:15.5px}
 .res b{font-family:var(--serif);font-size:22px;color:var(--value)}
 .ferr{margin-top:10px;padding:8px 12px;border-radius:10px;font-size:14px;color:#8c0d22;background:#fde3e3;border:1px solid #e9a3a8}
-.dlg select{width:100%;margin-top:4px;padding:9px 12px;border-radius:10px;border:1.5px solid rgba(184,132,58,.8);background:#fff;font-size:16px}
 .dlg .note a{color:var(--value);font-weight:700}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;max-width:92vw;padding:10px 18px;border-radius:14px;color:#fff1e2;font-size:15px;text-align:center;
   border:1.5px solid var(--gold-300);background:rgba(74,15,27,.96);box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s}
@@ -288,8 +302,7 @@ table.kt tr:first-child td{border-top:0}
 
 /* ---------- phone ---------- */
 @media (max-width:1100px){
-  .phead{grid-template-columns:repeat(6,minmax(0,1fr))}
-  .ptitle{grid-column:1/-1}
+  .phead{grid-template-columns:minmax(0,1fr)}
   .acts{grid-template-columns:repeat(4,minmax(0,1fr))}
   .acts .ab.gold{grid-column:1/-1}
 }
@@ -302,11 +315,15 @@ table.kt tr:first-child td{border-top:0}
   .crumb h1{font-size:22px}.crumb .city{font-size:17px}.crumb .sep{height:20px}
   .ptitle{border-radius:26px;padding:10px 16px;min-height:0}
   .ptitle h2{font-size:23px}.ptitle .sub{font-size:15px}
-  .phead{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .phead{gap:7px}
+  .project-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tile:nth-child(4){border-left:0}
+  .tile:nth-child(n+4){border-top:1px solid rgba(184,132,58,.38)}
   .tile b{font-size:21px}.tile span{font-size:14px}
   .tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  .tab{height:40px;font-size:13.5px;gap:5px;padding:0 3px}.tab svg{font-size:17px}
-  .mg,.row2{grid-template-columns:minmax(0,1fr)}
+  .tab{min-height:44px;height:auto;font-size:14px;font-weight:700;gap:5px;padding:5px;white-space:normal;text-align:center}.tab svg{font-size:17px}
+  .mg,.project-detail{grid-template-columns:minmax(0,1fr)}
+  .project-detail section+section{padding:14px 0 0;border-inline-start:0;border-top:1px solid rgba(184,132,58,.42)}
   .pn{padding:12px 12px;border-radius:16px}
   .pn>h3,.h3{font-size:20px}
   .stage{grid-template-columns:minmax(0,1fr)}
@@ -335,6 +352,10 @@ table.kt tr:first-child td{border-top:0}
   .mini{width:104px}
   .furn .tag{font-size:20px;padding:4px 14px}
 }
+@media(max-width:390px){
+  .st3w .chips .gch{padding-inline:7px;gap:4px}
+}
+@media(max-width:340px){.form-fields{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- 3D сграда / разходка ---------- */
 .st3w{position:relative;border-radius:14px;overflow:hidden;background:#2a0710;aspect-ratio:16/11.6;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -393,10 +414,10 @@ table.rt tr.on td{background:rgba(246,217,147,.5);font-weight:700}
 .lb .bar .sq{width:40px;height:36px}
 @media (max-width:820px){
   .st3w{aspect-ratio:4/5.1}
-  .gch{height:34px;padding:0 10px;font-size:13.5px;gap:6px}.gch svg{font-size:17px}
-  .st3w .chips{left:8px;top:8px;right:54px;gap:6px}.st3w .tools{right:8px;top:8px;gap:7px}
-  .st3w .fsel{left:8px;right:8px;top:auto;bottom:10px;flex-direction:row;justify-content:center;gap:6px}.st3w .fsel .fb{min-width:0;flex:1 1 0;height:32px;padding:0 4px}
-  .t3 .hint{bottom:50px;font-size:12px}
+  .gch{height:40px;padding:0 10px;font-size:13.5px;gap:6px}.gch svg{font-size:17px}
+  .st3w .chips{left:8px;top:8px;right:60px;gap:6px;flex-wrap:wrap}.st3w .tools{right:8px;top:8px;gap:7px}
+  .st3w .fsel{left:8px;right:8px;top:auto;bottom:10px;flex-direction:row;justify-content:center;gap:6px}.st3w .fsel .fb{min-width:0;flex:1 1 0;height:40px;padding:0 4px}
+  .t3 .hint{bottom:56px;font-size:12px}
   .pn.hero{padding:8px}
   .tour .cap b{font-size:15px;white-space:normal;line-height:1.15}.tour .cap .cb{width:34px;height:34px;font-size:17px}.tour .cap{gap:6px;padding:6px 6px 6px 12px}.cb{width:40px;height:40px;font-size:20px}
 }
@@ -424,12 +445,14 @@ table.rt tr.on td{background:rgba(246,217,147,.5);font-weight:700}
       <h2>Жилищна сграда — Шумен</h2>
       <div class="sub"><svg class="i"><use href="#i-pin"/></svg> гр. Шумен, кв. 366 <span class="chip">Технически проект · 01.2026</span></div>
     </div>
-    <div class="tile"><svg class="i"><use href="#i-building"/></svg><b>1</b><span>Сграда</span></div>
-    <div class="tile"><svg class="i"><use href="#i-layers"/></svg><b>3 + П</b><span>Етажа</span></div>
-    <div class="tile"><svg class="i"><use href="#i-grid"/></svg><b>6</b><span>Апартамента</span></div>
-    <div class="tile"><i class="dot ok"></i><b id="n-free">6</b><span>Свободни</span></div>
-    <div class="tile"><i class="dot warn"></i><b id="n-res">0</b><span>Капарирани</span></div>
-    <div class="tile"><i class="dot bad"></i><b id="n-sold">0</b><span>Продадени</span></div>
+    <div class="project-stats" role="group" aria-label="Данни за сградата">
+      <div class="tile"><svg class="i" aria-hidden="true"><use href="#i-building"/></svg><b>1</b><span>Сграда</span></div>
+      <div class="tile"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><b>3 + П</b><span>Етажа</span></div>
+      <div class="tile"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><b>6</b><span>Апартамента</span></div>
+      <div class="tile"><i class="dot ok"></i><b id="n-free">6</b><span>Свободни</span></div>
+      <div class="tile"><i class="dot warn"></i><b id="n-res">0</b><span>Капарирани</span></div>
+      <div class="tile"><i class="dot bad"></i><b id="n-sold">0</b><span>Продадени</span></div>
+    </div>
   </div>
   <nav class="tabs" id="tabs" aria-label="Раздели на проекта"></nav>
   <main id="main"></main>
@@ -440,7 +463,7 @@ table.rt tr.on td{background:rgba(246,217,147,.5);font-weight:700}
     <button class="ab" data-act="mortgage"><svg class="i"><use href="#i-calc"/></svg>Калкулатор ипотека</button>
     <button class="ab" data-act="fav" id="fav-b"><svg class="i"><use href="#i-heart"/></svg>Добави в любими</button>
   </div></div>
-  <p class="foot">Недвижими имоти Надежда · <a href="tel:+359898977370">0898 977 370</a> · <a href="mailto:office@imotinadezhda.bg">office@imotinadezhda.bg</a></p>
+  <p class="foot">Недвижими имоти Надежда · <a href="tel:+359898977370">0898 977 370</a> · <a href="mailto:office@imotinadezhda.bg">office@imotinadezhda.bg</a> · <a href="/mobile/favorites.html">Любими</a></p>
   <p class="foot sm">Изображенията са илюстративни визуализации · площите са светли, по таблиците към архитектурните чертежи (технически проект, 01.2026)</p>
 </div>
 
@@ -545,7 +568,10 @@ var TABS=[["overview","Общ преглед","home"],["apartments","Апарт�
 var ST={free:"Свободен",reserved:"Капариран",sold:"Продаден"};
 
 var S={tab:"overview",floor:3,unit:5,mode:"furn",zone:null,zoom:1,fav:{},b3d:"model",cut:false,fs:false,room:-1};
-try{S.fav=JSON.parse(localStorage.getItem("nc-fav")||"{}")||{};}catch(e){}
+function readFavorites(){
+  try{var value=JSON.parse(localStorage.getItem("nc-fav")||"{}");if(value&&typeof value==="object"&&!Array.isArray(value))S.fav=value;else S.fav={};}catch(e){}
+}
+readFavorites();
 
 /* ---------- помощни ---------- */
 function $(s,r){return (r||document).querySelector(s);}
@@ -907,18 +933,18 @@ var V={};
 V.overview=function(){
   var f=floorOf(S.floor);
   return '<div class="mg"><div class="pn hero">'+stage3()+'</div>'+
-    '<div class="col">'+(f.id?selPanel(true):groundPanel())+
-    '<div class="pn"><h3>'+ic("building")+'Основна информация</h3><dl class="info">'+
+    '<div class="col">'+(f.id?selPanel(true):groundPanel())+'</div></div>'+
+    '<div class="pn project-detail"><section><h3 class="h3">'+ic("building")+'Основна информация</h3><dl class="info">'+
     '<dt>'+ic("home")+'Тип проект:</dt><dd>Многофамилна жилищна сграда с магазин и гаражи</dd>'+
     '<dt>'+ic("pin")+'Място:</dt><dd>гр. Шумен, кв. 366 · УПИ II-9729</dd>'+
     '<dt>'+ic("file")+'Идентификатор:</dt><dd>83510.668.87</dd>'+
     '<dt>'+ic("grid")+'Апартаменти:</dt><dd>3 × тип А (72,51 м²) · 3 × тип Б (64,05 м²)</dd>'+
     '<dt>'+ic("coins")+'Цена:</dt><dd>'+priceLine()+'</dd>'+
     '<dt>'+ic("box")+'Партер:</dt><dd>магазин 55,31 м² и 4 гаража</dd>'+
-    '<dt>'+ic("hat")+'Фаза:</dt><dd>Технически проект (01.2026)</dd></dl></div></div></div>'+
-    '<div class="row2"><div class="pn"><h3>'+ic("hat")+'Етап на завършване</h3><div class="steps"><div>Старт</div><div>Изкоп</div><div>Груб строеж</div><div>Акт 14</div><div>Акт 15</div><div>Акт 16</div></div>'+
-    '<p class="note" style="font-size:13.5px;margin-top:12px">Етапите на строителството и срокът за завършване още не са въведени.</p></div>'+
-    '<div class="pn"><h3>'+ic("gem")+'Предимства</h3><ul class="adv"><li>'+ic("check")+'Само 2 апартамента на етаж</li><li>'+ic("check")+'Вариант: 2 мезонета на етажи 2–3</li><li>'+ic("check")+'Асансьор</li><li>'+ic("check")+'4 гаража на партера</li><li>'+ic("check")+'Светла височина 2,70 м</li><li>'+ic("check")+'Балкон към всеки апартамент</li></ul></div></div>';
+    '<dt>'+ic("hat")+'Фаза:</dt><dd>Технически проект (01.2026)</dd></dl></section>'+
+    '<section><h3 class="h3">'+ic("hat")+'Етап на завършване</h3><div class="steps"><div>Старт</div><div>Изкоп</div><div>Груб строеж</div><div>Акт 14</div><div>Акт 15</div><div>Акт 16</div></div>'+
+    '<p class="note" style="font-size:13.5px;margin-top:12px">Етапите на строителството и срокът за завършване още не са въведени.</p></section>'+
+    '<section><h3 class="h3">'+ic("gem")+'Предимства</h3><ul class="adv"><li>'+ic("check")+'Само 2 апартамента на етаж</li><li>'+ic("check")+'Вариант: 2 мезонета на етажи 2–3</li><li>'+ic("check")+'Асансьор</li><li>'+ic("check")+'4 гаража на партера</li><li>'+ic("check")+'Светла височина 2,70 м</li><li>'+ic("check")+'Балкон към всеки апартамент</li></ul></section></div>';
 };
 V.apartments=function(q){
   var list=[1,2,3,4,5,6].map(function(n){return UNITS[n];});
@@ -990,11 +1016,15 @@ V.docs=function(){
   return '<div class="pn"><h3>'+ic("file")+'Документи</h3><div style="margin-top:10px">'+DOCS.map(function(d){return '<button class="doc" data-act="lb" data-src="'+d[0]+'" data-cap="'+d[1]+'">'+ic("file")+'<span>'+d[1]+'<small>'+d[2]+' · М 1:50 · част Архитектура</small></span><span class="go">'+ic("right")+'</span></button>';}).join("")+'</div></div>';
 };
 /* ---------- рисуване ---------- */
+function renderFavorite(){
+  var fb=$("#fav-b"),saved=!!S.fav[S.unit];
+  fb.classList.toggle("on",saved);fb.setAttribute("aria-pressed",String(saved));fb.lastChild.textContent=saved?"В любими · Ап. "+S.unit:"Добави в любими";
+}
 function render(q){
-  $("#tabs").innerHTML=TABS.map(function(t){return '<button class="tab'+(t[0]===S.tab?' on':'')+'" data-act="tab" data-tab="'+t[0]+'">'+ic(t[2])+t[1]+'</button>';}).join("");
+  $("#tabs").innerHTML=TABS.map(function(t){return '<button class="tab'+(t[0]===S.tab?' on':'')+'" data-act="tab" data-tab="'+t[0]+'"'+(t[0]===S.tab?' aria-current="page"':'')+'>'+ic(t[2])+t[1]+'</button>';}).join("");
   $("#main").innerHTML=V[S.tab](q);
   attach3();
-  var fb=$("#fav-b");fb.classList.toggle("on",!!S.fav[S.unit]);fb.lastChild.textContent=S.fav[S.unit]?"В любими · Ап. "+S.unit:"Добави в любими";
+  renderFavorite();
   var ft=$("#act-t");if(ft)ft.textContent=S.floor===0?"Партер — магазин и гаражи":"Ап. "+S.unit+" · "+m2(UNITS[S.unit].area)+(UNITS[S.unit].total==null?"":" · "+eur(UNITS[S.unit].total));
   var cn={free:0,reserved:0,sold:0};ALLU().forEach(function(u){cn[u.status]++;});$("#n-free").textContent=cn.free;$("#n-res").textContent=cn.reserved;$("#n-sold").textContent=cn.sold;
 }
@@ -1007,17 +1037,31 @@ function attach3(){
 function go(tab){S.tab=tab;S.zoom=1;try{history.replaceState(null,"","#"+tab);}catch(e){location.hash=tab;}render();}
 
 /* ---------- прозорци ---------- */
-function closeOv(){var o=$("#ov");o.classList.remove("show");o.innerHTML="";}
+var modalOpener;
+function openOv(selector){
+  var o=$("#ov"),d=o.firstElementChild;
+  if(!o.classList.contains("show"))modalOpener=document.activeElement;
+  d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
+  var h=$("h3",d);if(h){h.id="nc-dialog-title";d.setAttribute("aria-labelledby",h.id);}
+  o.classList.add("show");$(".wrap").inert=true;$(".hdr").inert=true;
+  var target=$(selector,d);if(target)target.focus({preventScroll:true});
+}
+function closeOv(){
+  var o=$("#ov");if(!o.classList.contains("show"))return;
+  o.classList.remove("show");o.innerHTML="";$(".wrap").inert=false;$(".hdr").inert=false;
+  if(modalOpener&&modalOpener.isConnected)modalOpener.focus({preventScroll:true});modalOpener=null;
+}
 function lightbox(src,cap){
-  var o=$("#ov"),gi=-1;GAL.forEach(function(g,i){if(g[0]===src)gi=i;});lightbox.i=gi;
+  var o=$("#ov"),gi=-1,active=document.activeElement,wasArrow=active&&active.dataset.act==="lbn"?active.dataset.d:null;
+  GAL.forEach(function(g,i){if(g[0]===src)gi=i;});lightbox.i=gi;
   o.innerHTML='<div class="lb" role="dialog" aria-label="'+cap+'"><div class="bar"><span id="lbc">'+cap+'</span>'+(gi>-1?'<button class="sq" data-act="lbn" data-d="-1" aria-label="Предишна">'+ic("left")+'</button><button class="sq" data-act="lbn" data-d="1" aria-label="Следваща">'+ic("right")+'</button>':'')+
     '<button class="sq" data-act="lbz" data-d="-1" aria-label="Намали">'+ic("minus")+'</button><button class="sq" data-act="lbz" data-d="1" aria-label="Увеличи">'+ic("plus")+'</button><button class="sq" data-act="close" aria-label="Затвори">'+ic("x")+'</button></div><div class="sc"><img id="lbi" src="'+src+'" alt="'+cap+'"></div></div>';
-  o.classList.add("show");lightbox.z=1;fitLb();
+  openOv(wasArrow?'[data-act="lbn"][data-d="'+wasArrow+'"]':'[data-act="close"]');lightbox.z=1;fitLb();
 }
 function fitLb(){var i=$("#lbi");if(!i)return;var sc=i.parentNode;
   var set=function(){var k=Math.min(sc.clientWidth/i.naturalWidth,sc.clientHeight/i.naturalHeight)*lightbox.z;i.style.width=Math.max(60,i.naturalWidth*k)+"px";i.style.height="auto";};
   if(i.complete&&i.naturalWidth)set();else i.onload=set;}
-var SB="https://hyvwfsmjbaynozceookv.supabase.co",SBK="sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni",SLUG="shumen-kv-366",PTITLE="Жилищна сграда – Шумен, кв. 366";
+var SB="https://hyvwfsmjbaynozceookv.supabase.co",SBK="sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni",SLUG="shumen-kv-366",projectId=null,PTITLE="Жилищна сграда – Шумен, кв. 366";
 function rpc(name,body){
   return fetch(SB+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:SBK,Authorization:"Bearer "+SBK,"Content-Type":"application/json"},body:JSON.stringify(body||{})}).then(function(r){
     return r.json().catch(function(){return null;}).then(function(j){if(!r.ok){var e=new Error(r.status>=500?"Услугата временно не отговаря – опитайте по-късно.":(j&&j.message)||"Грешка "+r.status);e.status=r.status;throw e;}return j;});
@@ -1029,16 +1073,16 @@ function form(kind){
   var view=kind==="viewing",title=view?"Запази оглед":"Изпрати запитване",cur=S.floor===0?"":String(S.unit),o=$("#ov");
   var opts='<option value="">— целият проект —</option>'+ALLU().map(function(u){return '<option value="'+u.n+'"'+(String(u.n)===cur?" selected":"")+'>Ап. '+u.n+' · '+m2(u.area)+' · '+ST[u.status]+'</option>';}).join("");
   o.innerHTML='<form class="dlg" id="frm" novalidate><h3 class="h3">'+ic(view?"calendar":"mail")+title+'</h3><p class="note" style="font-size:14px">Жилищна сграда — Шумен, кв. 366</p>'+
-    '<label>Име и фамилия<input name="n" required autocomplete="name" maxlength="200"></label>'+
+    '<div class="form-fields"><label>Име и фамилия<input name="n" required autocomplete="name" maxlength="200"></label>'+
     '<label>Телефон<input name="p" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="+359"></label>'+
     '<label>Имейл<input name="e" type="email" inputmode="email" autocomplete="email" maxlength="200"></label>'+
     '<label>Апартамент<select name="u" data-native>'+opts+'</select></label>'+
-    (view?'<label>Желана дата<input name="d" type="date" min="'+today()+'" required></label>':'<label>Съобщение<textarea name="m" rows="3" maxlength="1500"></textarea></label>')+
+    (view?'<label class="wide">Желана дата<input name="d" type="date" min="'+today()+'" required></label>':'<label class="wide">Съобщение<textarea name="m" rows="3" maxlength="1500"></textarea></label>')+'</div>'+
     '<p class="note" style="font-size:12.5px">С изпращането приемате <a href="/privacy.html" target="_blank" rel="noopener">Политиката за поверителност</a>. Нужен е телефон или имейл.'+(view?' Консултант ще потвърди часа.':'')+'</p>'+
     '<p class="ferr" id="ferr" role="alert" hidden></p>'+
     '<div class="acts2"><button type="button" class="btn wine" data-act="close">Отказ</button><button class="btn gold" id="fsub">'+title+'</button></div></form>';
-  o.classList.add("show");
-  var f=$("#frm"),err=$("#ferr");
+  openOv('[name="n"]');
+  var f=$("#frm"),err=$("#ferr"),previousRequest="",requestId;
   function bad(msg,el){err.textContent=msg;err.hidden=false;if(el)try{el.focus();}catch(x){}return false;}
   f.addEventListener("submit",function(e){
     e.preventDefault();if(f.dataset.busy)return;
@@ -1050,7 +1094,13 @@ function form(kind){
     if(view){var d=f.elements.d.value;if(!d)return bad("Изберете дата за огледа.",f.elements.d);if(d<today())return bad("Датата не може да е в миналото.",f.elements.d);msg="Дата за оглед: "+d.split("-").reverse().join(".");}
     else msg=(f.elements.m.value||"").trim();
     err.hidden=true;f.dataset.busy="1";var b=$("#fsub"),bt=b.textContent;b.disabled=true;b.textContent="Изпращане…";
-    rpc("nd_public_inquiry",{p:{kind:view?"viewing":"inquiry",name:name.slice(0,200),phone:ph.slice(0,40),email:mail.slice(0,200),property:("Ново строителство: "+PTITLE+(un?" · Ап. "+un:"")).slice(0,300),message:msg.slice(0,1800),city:"Шумен",hood:"",deal:"sale",type:"Апартамент"}})
+    var payload={kind:view?"viewing":"inquiry",name:name,phone:ph,email:mail,
+      property:("Ново строителство: "+PTITLE+(un?" · Ап. "+un:"")).slice(0,300),
+      project_id:projectId,project_slug:SLUG,unit_id:un&&UNITS[un]?UNITS[un].publicId:null,unit_number:un,
+      viewing_date:view?d:"",message:msg.slice(0,1800),city:"Шумен",hood:"",deal:"sale",type:"Апартамент"};
+    var signature=JSON.stringify(payload);
+    if(signature!==previousRequest){previousRequest=signature;requestId=window.crypto&&crypto.randomUUID?crypto.randomUUID():undefined;}
+    rpc("nd_public_inquiry",{p:Object.assign(payload,{request_id:requestId})})
       .then(function(){closeOv();toast(view?"Заявката за оглед е изпратена. Наш консултант ще се свърже с вас за потвърждение.":"Запитването е изпратено. Наш консултант ще се свърже с вас.");},
         function(x){delete f.dataset.busy;b.disabled=false;b.textContent=bt;bad(/Твърде много/.test(x.message)?"Твърде много запитвания в момента – опитайте след няколко минути.":/телефон или имейл/.test(x.message)?"Въведете телефон или имейл.":x.message||"Неуспешно изпращане – опитайте отново.");});
   });
@@ -1059,9 +1109,12 @@ function form(kind){
 function live(){
   rpc("nd_public_project",{p_slug:SLUG}).then(function(P){
     if(P&&P.nd_public_project!==undefined)P=P.nd_public_project;
-    if(!P||!P.units||!P.units.length)return;
+    if(!P)return;
+    projectId=P.id||null;
+    if(!P.units||!P.units.length)return;
     var uid=(/[?&]uid=([a-z0-9]{8,40})/.exec(location.search)||[])[1],pick=0;
     P.units.forEach(function(x){var m=/(\d+)\s*$/.exec(String(x.code||"")),u=m&&UNITS[+m[1]];if(!u)return;
+      u.publicId=x.id||null;
       if(x.status==="free"||x.status==="reserved"||x.status==="sold")u.status=x.status;
       if(u.status==="sold"){u.total=null;u.ppm=null;}
       else{u.total=typeof x.price_total==="number"?x.price_total:null;u.ppm=typeof x.price_per_m2==="number"?x.price_per_m2:null;}
@@ -1071,24 +1124,27 @@ function live(){
   }).catch(function(){});
 }
 function compare(){
-  var h='<div class="dlg wide"><h3 class="h3">'+ic("scale")+'Сравни апартаменти</h3><div class="tblw"><table class="ut" style="display:table;min-width:560px"><tr><th>Апартамент</th><th>Етаж</th><th>Площ</th><th>С общи части</th><th>Дневен тракт</th><th>Спални</th><th>Балкон / лоджия</th><th>Обща цена</th></tr>';
+  var h='<div class="dlg wide"><h3 class="h3">'+ic("scale")+'Сравни апартаменти</h3><p class="compare-hint">Плъзнете таблицата настрани за всички показатели.</p><div class="tblw compare-scroll" tabindex="0" role="region" aria-label="Сравнителна таблица"><table class="ut"><thead><tr><th scope="col">Апартамент</th><th scope="col">Етаж</th><th scope="col">Площ</th><th scope="col">С общи части</th><th scope="col">Дневен тракт</th><th scope="col">Спални</th><th scope="col">Балкон / лоджия</th><th scope="col">Обща цена</th></tr></thead><tbody>';
   [1,2,3,4,5,6].forEach(function(n){var u=UNITS[n],t=TYPES[u.type],r=ROOMS[u.type];
     var day=r.filter(function(x){return x[0]==="Дневен тракт";})[0][1],sp=r.filter(function(x){return x[0].indexOf("Спалня")===0;}).map(function(x){return num(x[1]);}).join(" + ");
-    h+='<tr class="'+(n===S.unit?'on':'')+'" data-act="open" data-u="'+n+'"><td><b>Ап. '+n+'</b> · '+t.name+'</td><td>'+floorOf(u.floor).label+'</td><td>'+m2(u.area)+'</td><td><b>'+m2(u.areaT)+'</b></td><td>'+m2(day)+'</td><td>'+sp+' м²</td><td>'+t.out+'</td><td><b>'+ptxt(u)+'</b></td></tr>';});
-  h+='</table></div><div class="acts2"><button class="btn wine" data-act="close">Затвори</button></div></div>';
-  var o=$("#ov");o.innerHTML=h;o.classList.add("show");
+    h+='<tr class="'+(n===S.unit?'on':'')+'" data-act="open" data-u="'+n+'"><td><button class="pill wine" data-act="open" data-u="'+n+'" aria-label="Виж разпределение на апартамент '+n+'">Ап. '+n+'</button> · '+t.name+'</td><td>'+floorOf(u.floor).label+'</td><td>'+m2(u.area)+'</td><td><b>'+m2(u.areaT)+'</b></td><td>'+m2(day)+'</td><td>'+sp+' м²</td><td>'+t.out+'</td><td><b>'+ptxt(u)+'</b></td></tr>';});
+  h+='</tbody></table></div><div class="acts2"><button class="btn wine" data-act="close">Затвори</button></div></div>';
+  $("#ov").innerHTML=h;openOv(".tblw");
 }
 function mortgage(){
   var u=UNITS[S.unit],o=$("#ov");
   o.innerHTML='<div class="dlg"><h3 class="h3">'+ic("calc")+'Калкулатор ипотека</h3><p class="note" style="font-size:14px">Ап. '+u.n+(u.total==null?'':' · обща цена '+eur(u.total))+'</p>'+
-    '<label>Цена на имота (€)<input id="mp" inputmode="decimal" value="'+(u.total==null?'':u.total)+'"></label><label>Самоучастие (%)<input id="ms" inputmode="decimal" value="20"></label>'+
-    '<label>Срок (години)<input id="my" inputmode="numeric" value="25"></label><label>Годишна лихва (%)<input id="mr" inputmode="decimal" placeholder="въведете лихвата от банката"></label>'+
-    '<div class="res" id="mres">Въведете лихва, за да видите месечната вноска.</div><div class="acts2"><button class="btn wine" data-act="close">Затвори</button></div></div>';
-  o.classList.add("show");
-  function f(id){return parseFloat(String($("#"+id).value).replace(",","."));}
+    '<div class="form-fields"><label>Цена на имота (€)<input id="mp" inputmode="decimal" value="'+(u.total==null?'':u.total)+'"></label><label>Самоучастие (%)<input id="ms" inputmode="decimal" value="20"></label>'+
+    '<label>Срок (години)<input id="my" inputmode="numeric" value="25"></label><label>Годишна лихва (%)<input id="mr" inputmode="decimal" placeholder="Лихва по офертата"></label></div>'+
+    '<div class="res" id="mres" role="status">Въведете лихва, за да видите месечната вноска.</div><div class="acts2"><button class="btn wine" data-act="close">Затвори</button></div></div>';
+  openOv("#mr");
+  function f(id){var v=$("#"+id).value.trim().replace(",",".");return v?Number(v):NaN;}
   function calc(){var p=f("mp"),s=f("ms"),y=f("my"),r=f("mr"),el=$("#mres");
-    if(!(p>0)||!(y>0)||isNaN(s)||isNaN(r)||r<0){el.textContent="Въведете лихва, за да видите месечната вноска.";return;}
+    if(!Number.isFinite(p)||p<=0||!Number.isFinite(y)||y<=0){el.textContent="Цената и срокът трябва да са положителни числа.";return;}
+    if(!Number.isFinite(s)||s<0||s>100){el.textContent="Самоучастието трябва да е между 0 и 100%.";return;}
+    if(!Number.isFinite(r)||r<0){el.textContent="Въведете неотрицателна годишна лихва.";return;}
     var loan=p*(1-s/100),n=y*12,i=r/1200,m=i?loan*i/(1-Math.pow(1+i,-n)):loan/n;
+    if(!Number.isFinite(m)){el.textContent="Въведените стойности не позволяват изчисление.";return;}
     el.innerHTML='Кредит: '+eur(Math.round(loan*100)/100)+'<br>Месечна вноска: <b>'+eur(Math.round(m*100)/100)+'</b>';}
   ["mp","ms","my","mr"].forEach(function(id){$("#"+id).addEventListener("input",calc);});
 }
@@ -1111,7 +1167,7 @@ document.addEventListener("click",function(e){
   else if(a==="trplay"){trPlay(!TR.play);}
   else if(a==="room"){var rr=+el.dataset.i;S.room=S.room===rr?-1:rr;if(S.tab==="plan"&&S.floor!==0)S.mode="furn";render();}
   else if(a==="lbn"){lightbox.i=(lightbox.i+(+el.dataset.d)+GAL.length)%GAL.length;var lg=GAL[lightbox.i],li=$("#lbi");li.src=lg[0];$("#lbc").textContent=lg[1];lightbox.z=1;li.onload=fitLb;}
-  else if(a==="tab"){e.preventDefault();go(el.dataset.tab);window.scrollTo({top:$("#tabs").offsetTop-6,behavior:"smooth"});}
+  else if(a==="tab"){e.preventDefault();go(el.dataset.tab);$("#tabs .on").focus({preventScroll:true});window.scrollTo({top:$("#tabs").offsetTop-6,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}
   else if(a==="home"){e.preventDefault();location.href="/";}
   else if(a==="floor"||a==="floor3"){S.floor=+el.dataset.f;S.zoom=1;S.zone=null;S.room=-1;var f=floorOf(S.floor);if(f.units.length&&f.units.indexOf(S.unit)<0)S.unit=f.units[0];if(f.id===0&&S.cut)S.zone="g1";render();}
   else if(a==="unit"){S.unit=+el.dataset.u;S.floor=UNITS[S.unit].floor;S.room=-1;render();}
@@ -1125,10 +1181,20 @@ document.addEventListener("click",function(e){
   else if(a==="viewing"||a==="inquiry"){form(a);}
   else if(a==="compare"){compare();}
   else if(a==="mortgage"){mortgage();}
-  else if(a==="fav"){S.fav[S.unit]=!S.fav[S.unit];try{localStorage.setItem("nc-fav",JSON.stringify(S.fav));}catch(x){}render();toast(S.fav[S.unit]?"Ап. "+S.unit+" е добавен в любими.":"Ап. "+S.unit+" е махнат от любими.");}
+  else if(a==="fav"){readFavorites();S.fav[S.unit]=!S.fav[S.unit];try{localStorage.setItem("nc-fav",JSON.stringify(S.fav));}catch(x){}renderFavorite();toast(S.fav[S.unit]?"Ап. "+S.unit+" е добавен в любими.":"Ап. "+S.unit+" е махнат от любими.");}
 });
-document.addEventListener("keydown",function(e){if(e.key==="Escape"){if($("#ov").classList.contains("show"))closeOv();else if(S.fs){S.fs=false;render();}}});
+document.addEventListener("keydown",function(e){
+  var overlay=$("#ov"),open=overlay.classList.contains("show");
+  if(e.key==="Escape"){if(open)closeOv();else if(S.fs){S.fs=false;render();}return;}
+  if(e.key!=="Tab"||!open)return;
+  var targets=[].slice.call(overlay.querySelectorAll('button:not(:disabled),input,select,textarea,a[href],[tabindex="0"]')).filter(function(el){return el.getClientRects().length;});
+  var first=targets[0],last=targets[targets.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+  if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+});
 window.addEventListener("resize",function(){if(T3.ready)T3.resize();trLayout(false);});
+window.addEventListener("pageshow",function(){readFavorites();renderFavorite();});
+window.addEventListener("storage",function(e){if(!e.key||e.key==="nc-fav"){readFavorites();renderFavorite();}});
 $("#q").addEventListener("input",function(){var q=this.value.trim().toLowerCase();S.tab="apartments";render(q);});
 window.addEventListener("hashchange",function(){var t=location.hash.slice(1);if(V[t]&&t!==S.tab){S.tab=t;render();}});
 var h0=location.hash.slice(1);if(V[h0])S.tab=h0;

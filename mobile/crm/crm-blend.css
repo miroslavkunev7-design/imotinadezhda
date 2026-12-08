@@ -61,6 +61,37 @@ html:not(.desk) #top{
   html:not(.desk) #dock::after{content:"";position:absolute;left:0;right:0;bottom:0;height:max(0px,calc(var(--sab) - 12px - var(--dockH,110px)*.322));background:#3d0e17;pointer-events:none}
 }
 
+/* Phone dock: use real pixels for touch targets and allow the row to scroll. */
+@media (max-width:767px){
+  html:not(.desk,.rail,.mini){--dockH:calc(70px + env(safe-area-inset-bottom,0px))!important}
+  /* The individual CRM pages already reserve space for their scaled dock. */
+  html:not(.desk,.rail,.mini) body:has(#dock){padding-bottom:max(0px,calc(var(--dockH) - 11.5vw))}
+  html:not(.desk,.rail,.mini) #dock{height:var(--dockH)!important}
+  html:not(.desk,.rail,.mini) #dock::after{display:none}
+  html:not(.desk,.rail,.mini) #dockCanvas{
+    left:0!important;bottom:0;width:100%;height:100%;transform:none!important;pointer-events:none
+  }
+  html:not(.desk,.rail,.mini) #dock .dock-bg{height:100%}
+  html:not(.desk,.rail,.mini) #dock .home-ind{display:none}
+  html:not(.desk,.rail,.mini) #dock .nav{
+    inset:5px 5px auto;width:auto;height:60px;box-sizing:border-box;padding:4px;gap:4px;
+    justify-content:flex-start;border-radius:17px;border-width:1.5px;pointer-events:auto;
+    overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pinch-zoom;
+    scrollbar-width:thin;scrollbar-color:#e6b866 transparent
+  }
+  html:not(.desk,.rail,.mini) #dock .nav::-webkit-scrollbar{height:3px}
+  html:not(.desk,.rail,.mini) #dock .nav > .nv{
+    flex:1 0 auto;width:auto;min-width:60px;height:44px;gap:3px;padding:0 6px;
+    border-radius:12px;font:600 12px/1.1 var(--sans,Arial)
+  }
+  html:not(.desk,.rail,.mini) #dock .nav > .nv:focus-visible{outline-offset:-2px}
+  html:not(.desk,.rail,.mini) #dock .nav > .nv > svg.i{font-size:21px}
+  html:not(.desk,.rail,.mini) #dock .nav > .nv > span{font-size:12px!important;letter-spacing:normal}
+  html:not(.desk,.rail,.mini) #dock .nav > .nv > .nvq{
+    top:1px;right:5px;min-width:16px;height:16px;line-height:16px;font-size:10px!important;padding:0 3px
+  }
+}
+
 
 /* ===== Desktop: side menu instead of the bottom dock ===== */
 html.rail #dock{display:none!important}

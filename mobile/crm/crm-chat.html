@@ -1184,7 +1184,7 @@ html.mini .cb{max-width:84%}
     d.innerHTML='<svg width="0" height="0"><defs><linearGradient id="cmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0866FF"/><stop offset=".6" stop-color="#A033FF"/><stop offset="1" stop-color="#FF5C87"/></linearGradient><linearGradient id="cig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".6" stop-color="#D62976"/><stop offset=".85" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs></svg>';document.body.appendChild(d)})();
   var PL=[{id:'all',label:'Всички'},{id:'whatsapp',label:'WhatsApp'},{id:'messenger',label:'Messenger'},{id:'instagram',label:'Instagram'}];
   var plabel=function(p){return p==='whatsapp'?'WhatsApp':p==='instagram'?'Instagram':'Messenger'};
-  var chats=[],msgs=[],plat='all',sel=null,drafts={},errs={},loadedFor=null;
+  var chats=[],msgs=[],plat='all',sel=null,drafts={},errs={},loadedFor=null,sending=new Set();
   var p2=function(x){return (x<10?'0':'')+x};
   var when=function(s){if(!s)return '';var d=new Date(s),n=new Date();
     if(d.toDateString()===n.toDateString())return p2(d.getHours())+':'+p2(d.getMinutes());
@@ -1259,7 +1259,7 @@ html.mini .cb{max-width:84%}
     miniBar();
     var list=visible(),cu=$('c-filt').querySelector('b');if(cu)cu.textContent=chats.filter(function(c){return (plat==='all'||c.platform===plat)&&+(c.data||{}).unread>0}).length||'';
     $('olist').innerHTML=list.length?list.map(function(c){var d=c.data||{},n=+d.unread||0;
-      return '<article class="oc'+(c.id===sel?' on':'')+(n?' un':'')+'" tabindex="0" data-id="'+esc(c.id)+'" aria-label="'+esc(cname(c))+'">'+
+      return '<article class="oc'+(c.id===sel?' on':'')+(n?' un':'')+'" role="button" tabindex="0" data-id="'+esc(c.id)+'" aria-label="'+esc(cname(c))+'">'+
         '<span class="ava">'+esc(initials(cname(c)))+'<i>'+LOGO[c.platform==='whatsapp'||c.platform==='instagram'?c.platform:'messenger']+'</i></span>'+
         '<h3 class="on2">'+esc(cname(c))+'</h3><p class="oca">'+(d.last_dir==='out'?'Вие: ':'')+esc(d.last_text||'📎 Файл')+'</p>'+
         '<p class="om"><span>'+ic('clock')+esc(when(c.last_at||d.last_at))+'</span><i></i><span>'+esc(plabel(c.platform))+'</span>'+(d.client_id?'<i></i><span class="crm">'+ic('badge-check')+'В CRM</span>':'')+'</p>'+
@@ -1294,41 +1294,46 @@ html.mini .cb{max-width:84%}
       pend[c.id]='';errs[c.id]='';drafts[c.id]='';var t=$('c-text');if(t){t.value='';t.style.height=''}
       say('✔ Записано в разговора – изпратете го в отворения прозорец');loadMsgs(c.id).catch(function(){});renderList()})}
   function rlabel(c){return window.NDRealChat?NDRealChat.label(c):(c.platform==='whatsapp'?'WhatsApp':c.platform==='instagram'?'Instagram':'Messenger')}
-  function renderDet(){
-    var c=byId(sel),box=$('odet');
-    $('ocols').classList.toggle('reading',!!c&&!desk);
-    if(!c){box.innerHTML='';return}
-    var d=c.data||{},last='',h='';
+  function renderMessages(c){
+    var area=$('c-msgs'),last='',h='';
+    if(!area)return;
+    var nearEnd=area.scrollHeight-area.scrollTop-area.clientHeight<80;
     msgs.forEach(function(m){var md=m.data||{},dd=day(m.at);if(dd!==last){h+='<div class="c-day">'+dd+'</div>';last=dd}
       var at=(md.attachments||[]);
       h+='<div class="cb '+(md.dir==='out'?'out':'in')+'">'+(md.text?esc(md.text):'')+(at.length?'<div class="att">'+at.map(attHtml).join('')+'</div>':'')+
         '<span class="tm">'+(md.dir==='out'&&md.by?esc(md.by)+' · ':'')+hm(m.at)+'</span></div>'});
+    area.innerHTML=h||'<div class="c-empty">'+(loadedFor===c.id?'Още няма съобщения в този разговор.':'Зареждане…')+'</div>';
+    if((desk||MINI)&&nearEnd)area.scrollTop=area.scrollHeight;
+  }
+  function renderDet(){
+    var c=byId(sel),box=$('odet');
+    $('ocols').classList.toggle('reading',!!c&&!desk);
+    if(!c){box.innerHTML='';delete box.dataset.chat;return}
+    if(box.dataset.chat===c.id){renderMessages(c);return}
+    box.dataset.chat=c.id;
+    var d=c.data||{};
     box.innerHTML='<header class="od-h"><button type="button" class="back" data-back aria-label="Назад към разговорите" title="Назад">'+ic('chevron-left')+'</button>'+
         '<span style="width:44px;height:44px;display:grid;place-items:center">'+LOGO[c.platform==='whatsapp'||c.platform==='instagram'?c.platform:'messenger']+'</span><h2>'+esc(cname(c))+'</h2>'+
-        '<button type="button" class="real" data-real aria-label="Отвори в '+rlabel(c)+'" title="Отвори истинския разговор в '+rlabel(c)+'">'+ic('external-link')+'</button>'+
         (MINI?'<button type="button" data-full aria-label="Отвори в Чат" title="Отвори в Чат">'+ic('maximize-2')+'</button><button type="button" data-close aria-label="Затвори" title="Затвори">'+ic('x')+'</button>':'')+'</header>'+
-      '<div class="c-info">'+(d.client_id?'<a data-client="'+esc(d.client_id)+'">'+ic('user-round')+'Карта на клиента</a>':'')+
+      '<div class="c-info">'+(d.client_id?'<button type="button" data-client="'+esc(d.client_id)+'">'+ic('user-round')+'Карта на клиента</button>':'')+
         (d.phone?'<a href="tel:'+esc(d.phone)+'">'+ic('phone')+esc(d.phone)+'</a>':'')+
-        '<span>'+ic('message-square')+esc(plabel(c.platform))+'</span><a class="realpill" data-real role="button" tabindex="0">'+ic('link')+'Отвори в '+rlabel(c)+'</a></div>'+
-      (d.client_id?'':'<div class="c-hint">Отговаряте <b>ръчно</b> – Тед не пише на клиентите. За да запишете човека в CRM, кажете на Тед: <b>„Запиши клиент '+esc(d.name||'…')+' и добави изпратените от него документи в картата му“</b>.</div>')+
-      '<div class="c-msgs" id="c-msgs">'+(h||'<div class="c-empty">'+(loadedFor===c.id?'Още няма съобщения в този разговор.':'Зареждане…')+'</div>')+'</div>'+
+        '<button type="button" class="realpill" data-real>'+ic('external-link')+'Отвори в '+esc(rlabel(c))+'</button></div>'+
+      '<div class="c-msgs" id="c-msgs" aria-label="Съобщения"></div>'+
       '<form class="c-comp" id="c-comp"><div class="c-err" id="c-err" role="alert"></div><span class="c-ta"><textarea id="c-text" rows="1" placeholder="Напишете отговор до '+esc(cname(c))+'…" aria-label="Отговор"></textarea></span>'+
-        '<button type="submit" class="c-send" id="c-send">'+ic('arrow-r')+'Изпрати</button></form>';
+        '<button type="submit" class="c-send" id="c-send"'+(sending.has(c.id)?' disabled':'')+'>'+ic('arrow-r')+'Изпрати</button></form>';
     var ta=$('c-text');if(ta&&drafts[c.id]){ta.value=drafts[c.id];ta.style.height=Math.min(220,ta.scrollHeight)+'px'}
     if(errs[c.id])showErr(c);
-    scrollEnd();
+    renderMessages(c);
   }
-  function scrollEnd(){var m=$('c-msgs');if(!m)return;
-    if(desk||MINI)m.scrollTop=m.scrollHeight;else setTimeout(function(){var f=$('c-comp');if(f)f.scrollIntoView({block:'end'})},30)}
   function loadMsgs(id){
-    return ND.sb().from('nd_chat_msgs').select('id,data,at').eq('chat_id',id).order('at',{ascending:true}).limit(1000).then(function(r){
-      if(r.error)throw r.error;if(sel!==id)return;msgs=r.data||[];loadedFor=id;renderDet();
+    return ND.sb().from('nd_chat_msgs').select('id,data,at').eq('chat_id',id).order('at',{ascending:false}).order('id',{ascending:false}).limit(1000).then(function(r){
+      if(r.error)throw r.error;if(sel!==id)return;msgs=(r.data||[]).reverse();loadedFor=id;renderDet();
     });
   }
   function markRead(c){var d=c.data||{};if(!(+d.unread))return;d.unread=0;renderRail();renderList();
     ND.sb().rpc('nd_chat_read',{p_id:c.id}).then(function(){})}
   function select(id){
-    sel=id;msgs=[];renderList();renderDet();
+    sel=id;msgs=[];loadedFor=null;renderList();renderDet();
     var c=byId(id);if(!c)return;
     loadMsgs(id).catch(function(e){say('Грешка: '+(e.message||e))});markRead(c);
     if(!desk&&!MINI)window.scrollTo({top:0});
@@ -1336,10 +1341,10 @@ html.mini .cb{max-width:84%}
   }
   function renderAll(){renderRail();renderList();renderDet();if(sel)loadMsgs(sel).catch(function(){})}
   $('olist').addEventListener('click',function(e){var c=e.target.closest('.oc');if(c)select(c.dataset.id)});
-  $('olist').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.classList.contains('oc'))e.target.click()});
+  $('olist').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('oc')){e.preventDefault();e.target.click()}});
   $('o-q').addEventListener('input',renderList);
   $('odet').addEventListener('click',function(e){
-    if(e.target.closest('[data-back]')){sel=null;renderList();renderDet();return}
+    if(e.target.closest('[data-back]')){var id=sel;sel=null;renderList();renderDet();var original=$('olist').querySelector('[data-id="'+CSS.escape(id)+'"]');if(original)original.focus({preventScroll:true});return}
     if(miniAct(e))return;
     var cl=e.target.closest('[data-client]');if(cl){var u='crm-klienti.html#'+cl.getAttribute('data-client');if(MINI){try{(window.top.goTo||function(x){window.top.location.href=x})(u)}catch(x){window.open(u,'_top')}}else window.goTo(u);return}
     var mn=e.target.closest('[data-manual]');if(mn){var mc=byId(sel);if(mc)manualSend(mc);return}
@@ -1350,22 +1355,25 @@ html.mini .cb{max-width:84%}
   $('odet').addEventListener('input',function(e){if(e.target.id==='c-text'){var ta=e.target;if(sel)drafts[sel]=ta.value;ta.style.height='auto';ta.style.height=Math.min(220,ta.scrollHeight)+'px'}});
   $('odet').addEventListener('submit',function(e){
     if(e.target.id!=='c-comp')return;e.preventDefault();
-    var ta=$('c-text'),txt=ta.value.trim(),c=byId(sel);if(!txt||!c)return;
+    var ta=$('c-text'),txt=ta.value.trim(),c=byId(sel);if(!txt||!c||sending.has(c.id))return;
     try{if(navigator.clipboard)navigator.clipboard.writeText(txt).catch(function(){})}catch(x){}
-    var btn=$('c-send');btn.disabled=true;$('c-err').textContent='';errs[c.id]='';pend[c.id]='';
+    sending.add(c.id);$('c-send').disabled=true;$('c-err').textContent='';errs[c.id]='';pend[c.id]='';
+    function unlock(){sending.delete(c.id);if(sel===c.id&&$('c-send'))$('c-send').disabled=false}
     ND.token().then(function(tk){return fetch('/api/fb',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify({action:'chatsend',chatId:c.id,text:txt})})})
       .then(function(r){return r.json().catch(function(){return {ok:false,error:'Сървърът не отговори ('+r.status+')'}})})
-      .then(function(r){if($('c-send'))$('c-send').disabled=false;btn.disabled=false;
+      .then(function(r){unlock();
         if(!r.ok){pend[c.id]=txt;errs[c.id]=r.error||'Съобщението не е изпратено.';showErr(c);return}
-        drafts[c.id]='';if($('c-text')){$('c-text').value='';$('c-text').style.height=''}ta.value='';ta.style.height='';say('✔ Изпратено');loadMsgs(c.id).catch(function(){});loadChats();
-      }).catch(function(err){btn.disabled=false;errs[c.id]='Няма връзка: '+(err.message||err);if($('c-err'))$('c-err').textContent=errs[c.id]});
+        if((drafts[c.id]||'').trim()===txt)drafts[c.id]='';
+        var current=$('c-text');if(sel===c.id&&current&&current.value.trim()===txt){current.value='';current.style.height=''}
+        say('✔ Изпратено');loadMsgs(c.id).catch(function(){});loadChats().catch(function(){});
+      }).catch(function(err){unlock();errs[c.id]='Няма връзка: '+(err.message||err);showErr(c)});
   });
 
   /* ---------- зареждане + на живо ---------- */
   function loadChats(){
     return ND.sb().from('nd_chats').select('id,platform,ext_id,data,last_at').order('last_at',{ascending:false,nullsFirst:false}).limit(500).then(function(r){
       if(r.error)throw r.error;chats=r.data||[];
-      if(sel&&!byId(sel))sel=null;
+      if(sel&&!byId(sel)){sel=null;renderDet()}
       renderRail();renderList();
       var c=byId(sel);if(c&&document.visibilityState==='visible'&&+(c.data||{}).unread)markRead(c);
     });

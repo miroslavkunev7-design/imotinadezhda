@@ -89,12 +89,12 @@
   A.contactForms = function (M, u) {
     var today = U.today(), opts = [["", "— целият проект —"]].concat(M.units.map(function (x) { return [x.id, x.code + " – " + NC.dict.ST[x.status]]; }));
     var priv = 'С изпращането приемате <a href="/privacy.html" target="_blank" rel="noopener">Политиката за поверителност</a>. Нужен е телефон или имейл.';
-    return NC.formHtml("nc-inquiry", "Изпрати запитване", "mail",
+    return '<div class="nc-requests">' + NC.formHtml("nc-inquiry", "Изпрати запитване", "mail",
       NC.input("q-name", "Име и фамилия", "text", { req: true, ac: "name", max: 200 }) + NC.input("q-phone", "Телефон", "tel", { ac: "tel", max: 40, ph: "+359" }) + NC.input("q-email", "Имейл", "email", { ac: "email", max: 200 }) +
       NC.input("q-unit", "Апартамент", "select", { value: u ? u.id : "", options: opts }) + NC.input("q-msg", "Съобщение", "ta", { wide: true, max: 1500 }), "Изпрати запитването", priv, NC.PH.inquiry) +
       NC.formHtml("nc-viewing", "Запази оглед", "calendar-check",
       NC.input("w-name", "Име и фамилия", "text", { req: true, ac: "name", max: 200 }) + NC.input("w-phone", "Телефон", "tel", { ac: "tel", max: 40, ph: "+359" }) + NC.input("w-email", "Имейл", "email", { ac: "email", max: 200 }) +
-      NC.input("w-date", "Желана дата", "date", { req: true, min: today }) + NC.input("w-unit", "Апартамент", "select", { value: u ? u.id : "", options: opts, wide: true }), "Запази час за оглед", priv + " Консултант ще потвърди часа.", NC.PH.viewing);
+      NC.input("w-date", "Желана дата", "date", { req: true, min: today }) + NC.input("w-unit", "Апартамент", "select", { value: u ? u.id : "", options: opts, wide: true }), "Запази час за оглед", priv + " Консултант ще потвърди часа.", NC.PH.viewing) + "</div>";
   };
   function check(f, p) {
     var n = f.querySelector("#" + p + "-name"), ph = f.querySelector("#" + p + "-phone"), em = f.querySelector("#" + p + "-email");
@@ -107,8 +107,17 @@
   function send(f, p, kind) {
     var m = NC.model(), u = F.unit(f.querySelector("#" + p + "-unit").value), prop = (m.project.title || "Ново строителство") + (u ? " · " + u.code : "");
     var msg = kind === "viewing" ? "Дата за оглед: " + f.querySelector("#w-date").value.split("-").reverse().join(".") : (f.querySelector("#q-msg").value || "").trim();
-    return rpc("nd_public_inquiry", { p: { kind: kind, name: f.querySelector("#" + p + "-name").value.trim().slice(0, 200), phone: f.querySelector("#" + p + "-phone").value.trim().slice(0, 40), email: f.querySelector("#" + p + "-email").value.trim().slice(0, 200),
-      property: ("Ново строителство: " + prop).slice(0, 300), message: msg.slice(0, 1800), city: m.project.city || "", hood: m.project.hood || "", deal: "sale", type: "Апартамент" } })
+    var payload = { kind: kind, name: f.querySelector("#" + p + "-name").value.trim().slice(0, 200),
+      phone: f.querySelector("#" + p + "-phone").value.trim().slice(0, 40), email: f.querySelector("#" + p + "-email").value.trim().slice(0, 200),
+      property: ("Ново строителство: " + prop).slice(0, 300), project_id: m.project.id, project_slug: m.project.slug,
+      unit_id: u ? u.id : null, viewing_date: kind === "viewing" ? f.querySelector("#w-date").value : "",
+      message: msg.slice(0, 1800), city: m.project.city || "", hood: m.project.hood || "", deal: "sale", type: "Апартамент" };
+    var signature = JSON.stringify(payload);
+    if (f.ndRequestSignature !== signature) {
+      f.ndRequestSignature = signature;
+      f.ndRequestId = window.crypto && crypto.randomUUID ? crypto.randomUUID() : undefined;
+    }
+    return rpc("nd_public_inquiry", { p: Object.assign(payload, { request_id: f.ndRequestId }) })
       .then(function () { return kind === "viewing" ? "Заявката за оглед е изпратена. Наш консултант ще се свърже с вас за потвърждение." : "Запитването е изпратено. Наш консултант ще се свърже с вас."; },
         function (e) { throw new Error(/Твърде много/.test(e.message) ? "Твърде много запитвания в момента – опитайте след няколко минути." : /телефон или имейл/.test(e.message) ? "Въведете телефон или имейл." : e.message || "Неуспешно изпращане – опитайте отново."); });
   }

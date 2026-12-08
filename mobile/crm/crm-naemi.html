@@ -1250,20 +1250,19 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   var ascii=function(s){var m={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sht',ъ:'a',ь:'y',ю:'yu',я:'ya'};
     return String(s||'file').toLowerCase().replace(/[а-я]/g,function(c){return m[c]||''}).replace(/[^\w.\-]+/g,'_').replace(/_+/g,'_').slice(-80)};
 
-  var rents=[],props=[],pics={};
-  var DEMO_ID='preview-hayat';
-  var DEMO_LS='nd-naemi-preview-hayat';
-  function isDemo(r){return !!(r&&(r.id===DEMO_ID||r._preview===true))}
-  function persistDemo(){
-    var d=rents.filter(isDemo)[0];
-    try{if(d)localStorage.setItem(DEMO_LS,JSON.stringify({payments:d.payments||[],listed:d.listed||'',receipts:d.receipts||[]}))}catch(e){}
-  }
+  var rents=[],props=[],pics={},rentalState='loading';
   function persist(){
-    persistDemo();
-    if(!window.ND)return Promise.resolve();
-    var real=rents.filter(function(r){return !isDemo(r)});
-    if(!real.length&&rents.length&&rents.every(isDemo))return Promise.resolve();
-    return ND.sync('rentals',real).catch(function(){});
+    return ND.sync('rentals',rents);
+  }
+  function saveChange(success, onError){
+    return persist().then(function(){
+      if(success)say(success);
+      return true;
+    }).catch(function(){
+      if(onError)onError();
+      say('Промяната не е записана. Опитайте отново.');
+      return false;
+    });
   }
   function eurCard(n){
     var x=Math.round(num(n)),s=String(Math.abs(x)),out='';
@@ -1340,8 +1339,8 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     r.payments=r.payments||[];
     if(r.payments.some(function(p){return p.month===k}))return;
     r.payments.push({month:k,amount:num(r.rent),at:new Date().toISOString()});
-    persist();renderList();renderDet();
-    say('Платено за '+monName(k)+' · '+eurCard(r.rent));
+    renderList();renderDet();
+    saveChange('Платено за '+monName(k)+' · '+eurCard(r.rent),function(){r.payments=r.payments.filter(function(p){return p.month!==k});renderList();renderDet()});
   }
   function markReceived(r){
     if(!r)return;
@@ -1350,14 +1349,15 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(!month){say('Всички наеми по договора са получени');return}
     r.payments=r.payments||[];
     r.payments.push({month:month,amount:num(r.rent),at:new Date().toISOString()});
-    persist();renderList();renderDet();
-    say('Получено '+eurCard(r.rent)+' за '+monName(month)+' · общо '+eurCard(paidInfo(r).sum));
+    renderList();renderDet();
+    saveChange('Получено '+eurCard(r.rent)+' за '+monName(month)+' · общо '+eurCard(paidInfo(r).sum),function(){r.payments=r.payments.filter(function(p){return p.month!==month});renderList();renderDet()});
   }
   function toggleListed(r){
     if(!r)return;
+    var before=r.listed;
     r.listed=(status(r)==='free')?'rented':'free';
-    persist();renderList();renderDet();
-    say(status(r)==='free'?'Маркиран като свободен':'Маркиран като отдаден');
+    renderList();renderDet();
+    saveChange(status(r)==='free'?'Маркиран като свободен':'Маркиран като отдаден',function(){r.listed=before;renderList();renderDet()});
   }
   function perLabel(r){return (r.start||r.end)?(bgd(r.start)||'…')+' – '+(bgd(r.end)||'безсрочен'):''}
   function titleHtml(r){
@@ -1367,22 +1367,6 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(addr&&t.indexOf(addr)<0)return esc(t)+'<br>'+esc(addr);
     return esc(t);
   }
-  function hayatPreview(){
-    var r={id:DEMO_ID,_preview:true,title:'Студио – ЖК VIP Residence Hayat, бл. 1, ет. 7, ап. 41',type:'Студио',city:'Шумен',hood:'',address:'бл. 1, ет. 7, ап. 41',rooms:1,area:'',rent:300,deposit:0,payDay:20,start:'2026-06-01',end:'2027-05-31',tenant:'Георги Георгиев',tenantPhone:'',owner:'',notes:'',files:[],receipts:[],listed:'',
-      payments:[{month:'2026-06',amount:300}]};
-    try{
-      var s=JSON.parse(localStorage.getItem(DEMO_LS)||'null');
-      if(s){if(Array.isArray(s.payments))r.payments=s.payments;if(s.listed!=null)r.listed=s.listed;if(Array.isArray(s.receipts))r.receipts=s.receipts}
-    }catch(e){}
-    return r;
-  }
-  function seedPreview(){
-    if(rents.some(function(r){return /VIP Residence Hayat/i.test(String(r.title||''))&&!isDemo(r)}))return;
-    if(rents.some(isDemo))return;
-    rents.unshift(hayatPreview());
-    pics[DEMO_ID]=img('g-facade.jpg');
-  }
-
   /* ---------- scaling ---------- */
   var top=document.querySelector('.otop'),photo=top.querySelector('.photo'),ctrls=[].slice.call(top.querySelectorAll('.ctrl,.avatar')),
       texts=[].slice.call(top.querySelectorAll('.hero-title,.hero-sub,.o-ic')).map(function(el){return {el:el,top:parseFloat(el.style.top||getComputedStyle(el).top)}});
@@ -1446,7 +1430,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 
   function sizeCards(){if(!desk){root.style.removeProperty('--och');root.style.removeProperty('--ocd');return}var n=Math.max(1,$('olist').querySelectorAll('.oc').length),lh=parseFloat(getComputedStyle(root).getPropertyValue('--lh'))||700;
     var h=Math.max(118,Math.min(200,(lh-22-16*(n-1))/n));root.style.setProperty('--och',h+'px');root.style.setProperty('--ocd',((h-118)/2)+'px')}
-  function photoOf(r){if(isDemo(r))return pics[r.id]||img('g-facade.jpg');return pics[r.id]||img(typeOf(r.type).photo)}
+  function photoOf(r){return pics[r.id]||img(typeOf(r.type).photo)}
   function renderStats(list){
     var act=list.filter(function(r){var s=status(r);return s==='rented'||s==='due'}),sum=act.reduce(function(a,r){return a+num(r.rent)},0),
         due=list.filter(function(r){return status(r)==='due'}).length;
@@ -1476,7 +1460,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
           '<div class="r-fee"><b class="r-amt" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span></div>'+
         '</div>'+
         '<span class="ar">Отвори пълната карта'+ic('arrow-r')+'</span></article>'}).join('')
-      :'<div class="empty">'+(rents.length?'Няма наеми по избраните критерии.':'Все още няма добавени наеми. Натиснете „Нов наем“.')+'</div>';
+      :'<div class="empty" role="status">'+(rentalState==='loading'?'Зареждане на наемите…':rentalState==='error'?'Наемите не се заредиха. Обновете страницата и опитайте отново.':rents.length?'Няма наеми по избраните критерии.':'Все още няма добавени наеми. Натиснете „Нов наем“.')+'</div>';
     sizeCards();
   }
 
@@ -1598,16 +1582,18 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(e.target.closest('[data-collapse]')){sel=null;renderList();renderDet();return}
     if(e.target.closest('[data-toggle-status]')){toggleListed(r);return}
     if(e.target.closest('[data-edit]')){openF(sel);return}
-    var cb=e.target.closest('[data-calc]');if(cb){var cc=calcOf(r),k2=cb.dataset.calc;cc[k2]=!cc[k2];calc[k2]=cc[k2];$('r-calc').innerHTML=calcHtml(r);persist();return}
+    var cb=e.target.closest('[data-calc]');if(cb){var cc=calcOf(r),k2=cb.dataset.calc;cc[k2]=!cc[k2];calc[k2]=cc[k2];$('r-calc').innerHTML=calcHtml(r);saveChange();return}
     var o=e.target.closest('[data-open]');if(o){var f=r.files[+o.dataset.open];var w=window.open('','_blank');ND.fileUrl(f.path).then(function(u){if(u){if(w)w.location=u;else location.href=u}else{if(w)w.close();say('Файлът не е намерен')}});return}
     var rm=e.target.closest('[data-rm]');if(rm){if(!rm.dataset.ok){rm.dataset.ok='1';say('Натиснете отново, за да премахнете файла');setTimeout(function(){delete rm.dataset.ok},2500);return}
-      var f2=r.files.splice(+rm.dataset.rm,1)[0];if(f2&&f2.path)ND.removeFile(f2.path).catch(function(){});persist();renderDet();say('Файлът е премахнат');return}
+      var files=r.files, f2=files[+rm.dataset.rm];if(!f2)return;
+      r.files=files.filter(function(file){return file!==f2});renderDet();
+      saveChange('Файлът е премахнат',function(){r.files=files;renderDet()}).then(function(ok){if(ok&&f2.path)ND.removeFile(f2.path).catch(function(){})});return}
     var pm=e.target.closest('[data-paymon]');if(pm){markMonth(r,pm.dataset.paymon);return}
     var mb=e.target.closest('[data-mon]');if(mb){var mk=mb.dataset.mon;
       if((r.payments||[]).some(function(p){return p.month===mk})){if(!mb.dataset.ok){mb.dataset.ok='1';say('Натиснете отново, за да махнете плащането за '+monName(mk));setTimeout(function(){delete mb.dataset.ok},2500);return}
-        r.payments=r.payments.filter(function(p){return p.month!==mk});persist();renderList();renderDet();say('Махнато плащането за '+monName(mk));return}
+        var before=r.payments;r.payments=before.filter(function(p){return p.month!==mk});renderList();renderDet();saveChange('Махнато плащането за '+monName(mk),function(){r.payments=before;renderList();renderDet()});return}
       markMonth(r,mk);return}
-    var up=e.target.closest('[data-unpay]');if(up){r.payments=(r.payments||[]).filter(function(p){return p.month!==up.dataset.unpay});persist();renderList();renderDet();return}
+    var up=e.target.closest('[data-unpay]');if(up){var beforeUp=r.payments||[];r.payments=beforeUp.filter(function(p){return p.month!==up.dataset.unpay});renderList();renderDet();saveChange(null,function(){r.payments=beforeUp;renderList();renderDet()});return}
     var a=e.target.closest('[data-act]');if(!a)return;
     var act=a.dataset.act;
     if(act==='paid'){markReceived(r);return}
@@ -1617,14 +1603,20 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   });
   $('odet').addEventListener('input',function(e){var t=e.target.closest('[data-maint]');if(!t)return;var r=cur();if(!r)return;r.maint=Math.max(0,num(t.value));var rs=$('r-res');if(rs)rs.innerHTML=calcRows(r)});
   $('odet').addEventListener('change',function(e){
-    var mi=e.target.closest('[data-maint]');if(mi){var rr=cur();if(rr){rr.maint=Math.max(0,num(mi.value));persist();say('Таксата поддръжка е записана')}return}
+    var mi=e.target.closest('[data-maint]');if(mi){var rr=cur();if(rr){rr.maint=Math.max(0,num(mi.value));saveChange('Таксата поддръжка е записана')}return}
     var inp=e.target.closest('[data-up]');if(!inp||!inp.files.length)return;var r=cur(),kind=inp.dataset.up,list=[].slice.call(inp.files);inp.value='';
     if(!window.ND){say('Няма връзка с базата');return}
     say('Качване…');ND.busy(1);
-    Promise.all(list.map(function(f,i){var path='rentals/'+r.id+'/'+Date.now()+'-'+i+'-'+ascii(f.name);
+    var previousFiles=r.files||[], uploaded=[];
+    Promise.allSettled(list.map(function(f,i){var path='rentals/'+r.id+'/'+Date.now()+'-'+i+'-'+ascii(f.name);
       return ND.upload(path,f).then(function(p){return {name:f.name,path:p,kind:kind,mime:f.type,size:f.size,at:new Date().toISOString()}})}))
-      .then(function(arr){ND.busy(0);r.files=(r.files||[]).concat(arr);return persist()}).then(function(){renderDet();say(list.length>1?'Файловете са прикачени':'Файлът е прикачен')})
-      .catch(function(){ND.busy(0)});
+      .then(function(results){
+        uploaded=results.filter(function(result){return result.status==='fulfilled'}).map(function(result){return result.value});
+        if(uploaded.length!==list.length)throw new Error('upload');
+        r.files=previousFiles.concat(uploaded);return persist();
+      }).then(function(){renderDet();say(list.length>1?'Файловете са прикачени':'Файлът е прикачен')})
+      .catch(function(){r.files=previousFiles;uploaded.forEach(function(file){ND.removeFile(file.path).catch(function(){})});say('Файловете не са записани. Опитайте отново.')})
+      .finally(function(){ND.busy(0)});
   });
 
   /* ---------- receipt / protocol generation (printable, saved to documents) ---------- */
@@ -1660,10 +1652,14 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       '<div class="sig"><div>'+(kind==='handover'?'Предал (наемодател)':'Получил')+'<br>'+esc(kind==='handover'?(r.owner||''):(kind==='deprel'?r.tenant:r.owner)||'')+'</div><div>'+(kind==='handover'?'Приел (наемател)':'Предал')+'<br>'+esc(kind==='handover'?(r.tenant||''):(kind==='deprel'?r.owner:r.tenant)||'')+'</div></div></body></html>';
     var w=window.open('','_blank');
     if(w){w.document.open();w.document.write(html);w.document.close()}else say('Разрешете изскачащите прозорци, за да отпечатате');
-    r.receipts.push({no:code,kind:kind,amount:amt,date:today()});
+    var receiptRecord={no:code,kind:kind,amount:amt,date:today()}, uploadedPath='';
     if(window.ND){var blob=new Blob([html],{type:'text/html'}),path='rentals/'+r.id+'/'+Date.now()+'-'+ascii(ttl)+'-'+code+'.html';
-      ND.upload(path,blob).then(function(p){r.files=(r.files||[]).concat([{name:ttl.charAt(0)+ttl.slice(1).toLocaleLowerCase('bg')+' № '+code,path:p,kind:'receipt',mime:'text/html',at:new Date().toISOString()}]);return persist()})
-        .then(function(){renderDet();say('Документът е генериран и записан')}).catch(function(){persist()});
+      ND.upload(path,blob).then(function(p){uploadedPath=p;r.receipts.push(receiptRecord);r.files=(r.files||[]).concat([{name:ttl.charAt(0)+ttl.slice(1).toLocaleLowerCase('bg')+' № '+code,path:p,kind:'receipt',mime:'text/html',at:new Date().toISOString()}]);return persist()})
+        .then(function(){renderDet();say('Документът е генериран и записан')}).catch(function(){
+          r.receipts=r.receipts.filter(function(item){return item!==receiptRecord});
+          if(uploadedPath){r.files=r.files.filter(function(file){return file.path!==uploadedPath});ND.removeFile(uploadedPath).catch(function(){})}
+          say('Документът не беше записан в CRM.');
+        });
     }
   }
 
@@ -1724,7 +1720,8 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   }
   var v=function(id){var el=$(id);return el?el.value.trim():''};
   fcv.addEventListener('submit',function(ev){
-    ev.preventDefault();[].forEach.call(fcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
+    ev.preventDefault();if($('f-save').disabled)return;
+    [].forEach.call(fcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
     var errs=[];
     if(!v('f-name')){errs.push('въведете заглавие');$('f-name').classList.add('bad')}
     if(!v('f-city')){errs.push('въведете град');$('f-city').classList.add('bad')}
@@ -1735,16 +1732,24 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     var rec={title:v('f-name'),prop:v('f-prop'),type:v('f-type'),city:v('f-city'),hood:v('f-hood'),address:v('f-addr'),rooms:v('f-rooms'),area:v('f-area'),
       rent:num(v('f-rent')),deposit:num(v('f-dep')),payDay:Math.min(31,Math.max(1,num(v('f-payday'))||1)),start:v('f-start'),end:v('f-end'),
       owner:v('f-owner'),ownerPhone:v('f-ophone'),ownerIban:v('f-iban'),tenant:v('f-tenant'),tenantPhone:v('f-tphone'),tenantMail:mail,tenantId:v('f-tid'),notes:v('f-notes')};
+    var previous=rents.slice(), previousSelection=sel;
     if(editId){rents=rents.map(function(x){return x.id===editId?Object.assign({},x,rec):x})}
     else{rec.id=ND.newId?ND.newId():'r'+Date.now();rec.files=[];rec.payments=[];rec.receipts=[];rents.unshift(rec);sel=rec.id}
-    say(editId?'Наемът е обновен':'Наемът е добавен');
-    persist();loadPics();fillFilters();renderList();renderDet();if(editId){fView(true);fitF()}else closeF();
+    $('f-save').disabled=$('f-del').disabled=true;
+    saveChange(editId?'Наемът е обновен':'Наемът е добавен',function(){rents=previous;sel=previousSelection}).then(function(ok){
+      if(!ok){$('f-err').textContent='Наемът не е записан. Опитайте отново.';return}
+      loadPics();fillFilters();renderList();renderDet();if(editId){fView(true);fitF()}else closeF();
+    }).finally(function(){$('f-save').disabled=$('f-del').disabled=false});
   });
   $('f-del').addEventListener('click',function(){
     var b=this,s=b.querySelector('span');if(!b.dataset.ok){b.dataset.ok='1';s.textContent='Потвърди';setTimeout(function(){delete b.dataset.ok;s.textContent='Изтрий'},2500);return}
     delete b.dataset.ok;s.textContent='Изтрий';
-    rents=rents.filter(function(x){return x.id!==editId});sel=rents[0]?rents[0].id:null;say('Наемът е изтрит');
-    persist();fillFilters();renderList();renderDet();closeF()});
+    var previous=rents, previousSelection=sel;
+    rents=rents.filter(function(x){return x.id!==editId});sel=rents[0]?rents[0].id:null;
+    $('f-save').disabled=$('f-del').disabled=true;
+    saveChange('Наемът е изтрит',function(){rents=previous;sel=previousSelection}).then(function(ok){
+      if(ok){fillFilters();renderList();renderDet();closeF()}
+    }).finally(function(){$('f-save').disabled=$('f-del').disabled=false})});
   $('o-new').addEventListener('click',function(){openF(null)});
   $('f-cancel').addEventListener('click',closeF);$('f-close').addEventListener('click',closeF);fback.addEventListener('click',closeF);
   $('f-full').addEventListener('click',function(){setFFull(!ffull)});
@@ -1770,19 +1775,18 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     ND.fileUrls(need.map(function(n){return n.path})).then(function(m){need.forEach(function(n){if(m[n.path])pics[n.id]=m[n.path]});renderList();renderDet()}).catch(function(){});
   }
 
-  seedPreview();fillFilters();renderList();renderDet();fit();
+  fillFilters();renderList();renderDet();fit();
   ND.busy(1);
   var loaded=false;
   ND.ready().then(function(){return Promise.all([ND.load('rentals'),ND.load('properties').catch(function(){return []})])}).then(function(res){
-    loaded=true;ND.busy(0);rents=res[0].reverse();props=res[1];
+    loaded=true;rentalState='ready';ND.busy(0);rents=res[0].reverse();props=res[1];
     rents.forEach(function(r){['files','payments','receipts'].forEach(function(k){if(!Array.isArray(r[k]))r[k]=[]})});
-    seedPreview();
     var h=(location.hash||'').slice(1);sel=rents.some(function(r){return r.id===h})?h:null;
     fillFilters();renderList();renderDet();loadPics();fit();
-  }).catch(function(e){loaded=true;ND.busy(0);seedPreview();fillFilters();renderList();renderDet();fit();say('Грешка при зареждане: '+(e&&e.message||e))});
+  }).catch(function(e){loaded=true;rentalState='error';ND.busy(0);fillFilters();renderList();renderDet();fit();say('Грешка при зареждане: '+(e&&e.message||e))});
   setTimeout(function(){
     if(loaded)return;
-    seedPreview();ND.busy(0);fillFilters();renderList();renderDet();fit();
+    ND.busy(0);fillFilters();renderList();renderDet();fit();
   },2200);
 })();
 </script>
