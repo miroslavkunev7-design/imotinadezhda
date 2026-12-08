@@ -1242,7 +1242,13 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   var t=document.getElementById('toast'),timer;
   function say(s){t.textContent=s;t.classList.add('show');clearTimeout(timer);timer=setTimeout(function(){t.classList.remove('show')},2200)}
   document.querySelectorAll('[data-msg]').forEach(function(b){b.addEventListener('click',function(){say(b.getAttribute('data-msg'))})});
-  document.querySelectorAll('[data-focus]').forEach(function(b){b.addEventListener('click',function(){var el=document.getElementById(b.getAttribute('data-focus'));el.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){el.focus({preventScroll:true})},350)})});
+  document.querySelector('[data-focus="q-sales"]').addEventListener('click',function(){
+    var panel=document.querySelector('.cpanel:not([hidden])'),filters=panel.querySelector('.filters');
+    if(filters.hidden)panel.querySelector('.c-filter-toggle').click();
+    var search=filters.querySelector('input[type="search"]');
+    search.focus({preventScroll:true});
+    search.scrollIntoView({block:'center'});
+  });
   document.querySelectorAll('[data-nav]').forEach(function(b){b.addEventListener('click',function(){
     var to=b.getAttribute('data-href');if(to){window.goTo(to);return}
     if(b.classList.contains('on')){if(!win.hidden)close();scrollTo({top:0,behavior:'smooth'});return}
