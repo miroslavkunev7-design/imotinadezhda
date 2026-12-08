@@ -1,0 +1,71 @@
+/* ===== шрифт от референцията (Noto Sans, променливи тегло и ширина) ===== */
+@font-face{font-family:'ND Lux';font-style:normal;font-weight:100 900;font-stretch:62.5% 100%;font-display:swap;src:url(assets/lux/noto-sans-cyrillic-standard-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'ND Lux';font-style:normal;font-weight:100 900;font-stretch:62.5% 100%;font-display:swap;src:url(assets/lux/noto-sans-latin-standard-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  --lx-font:'ND Lux','Noto Sans','Segoe UI',system-ui,-apple-system,Arial,sans-serif;
+  --lx-wine:#a50b24;--lx-wine-hi:#c62a36;--lx-wine-deep:#6f0012;--lx-wine-dark:#49000c;
+  --lx-gold:#f6cc5d;--lx-gold-hi:#fff3bb;--lx-gold-deep:#c8902f;
+  --lx-ink:#171310;--lx-ink2:#2b2320;--lx-cream:#fff7ec;
+  --lx-btn:linear-gradient(180deg,#cf3540 0%,#b0122a 22%,#8d0519 55%,#6d000f 82%,#8a0a17 100%);
+  --lx-tile:linear-gradient(180deg,rgba(255,255,255,.96) 0%,rgba(255,250,247,.9) 100%);
+  --u:1px;
+}
+
+/* ===== общи части на всяка Lux карта ===== */
+.lx,.lx *{box-sizing:border-box}
+.lx{font-family:var(--lx-font);color:var(--lx-ink);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+.lx button{font-family:inherit;-webkit-appearance:none;appearance:none}
+.lx [hidden]{display:none!important}
+
+/* икона от сета, оцветена през маска (остава ясна при всеки размер и цвят) */
+.lx-ic{display:inline-block;flex:none;width:1em;height:1em;background-color:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.lx-img{display:block;flex:none;object-fit:contain}
+.lx svg.i{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+
+/* бяла стъклена плочка */
+.lx-tile{background:var(--lx-tile);border:1u solid rgba(255,255,255,.95);border-radius:12u;box-shadow:0 2u 5u rgba(122,58,46,.16),0 0 0 1u rgba(236,210,198,.5),inset 0 1u 0 #fff}
+/* бордо бутон със златен контур и сияние */
+.lx-wine{color:#fff;background:var(--lx-btn);border:1u solid rgba(255,214,160,.8);border-radius:12u;box-shadow:0 0 0 1u rgba(120,0,16,.35),0 0 9u rgba(255,150,80,.6),0 3u 8u rgba(90,0,12,.35),inset 0 1u 0 rgba(255,190,190,.55),inset 0 -6u 10u rgba(60,0,8,.28);text-shadow:0 1u 2u rgba(50,0,6,.55)}
+.lx-press{cursor:pointer;transition:filter .15s,transform .12s}
+.lx-press:hover{filter:brightness(1.06)}
+.lx-press:active{transform:translateY(1u) scale(.985);filter:brightness(.95)}
+.lx :focus-visible{outline:2u solid #245a91;outline-offset:2u}
+
+/* заглавие на панел: икона + тежък черен текст */
+.lx-h{display:flex;align-items:center;gap:12u;margin:0;font:900 26.5u/1.1 var(--lx-font);font-stretch:96%;color:var(--lx-ink);white-space:nowrap}
+.lx-h .lx-img{height:1.32em;width:auto}
+
+/* панел от бяло стъкло */
+.lx-panel{position:relative;border-radius:16u;background:linear-gradient(180deg,rgba(255,255,255,.93),rgba(255,247,243,.9));border:1.5u solid rgba(255,255,255,.96);box-shadow:0 0 0 1u rgba(238,206,186,.55),0 3u 9u rgba(110,50,36,.2),0 0 12u rgba(255,226,196,.55);overflow:hidden}
+
+/* ===== рамката на картата: матово стъкло със светещ златен контур ===== */
+.lx-card{position:absolute;border-radius:26u;padding:12u 9u 14u 14u;
+  background:linear-gradient(180deg,rgba(255,236,224,.62),rgba(250,222,206,.58));
+  -webkit-backdrop-filter:blur(16px) saturate(1.15);backdrop-filter:blur(16px) saturate(1.15);
+  border:2u solid rgba(255,246,226,.96);
+  box-shadow:0 0 0 1u rgba(255,206,150,.55),0 0 14u rgba(255,196,120,.8),0 0 34u rgba(255,170,90,.38),inset 0 0 0 1u rgba(255,255,255,.55),inset 0 0 14u rgba(255,255,255,.5)}
+
+/* ===== хедърът от референцията (над картата) ===== */
+.lx-hdr{position:absolute;left:0;top:0;right:0;height:206u;overflow:hidden;background:#3a0810}
+.lx-hdr .hp{position:absolute;left:380u;top:0;width:calc(100% - 380u);height:172u;object-fit:cover;object-position:right 8%;max-width:none}
+.lx-hdr .hlow{position:absolute;left:0;right:0;top:160u;bottom:0;background:linear-gradient(180deg,rgba(58,8,16,0),rgba(58,8,16,.9) 45%,#3a0810)}
+.lx-hw{position:absolute;left:0;top:0;width:640u;height:206u;pointer-events:none}
+.lx-hw svg{position:absolute;left:0;top:0;width:640u;height:206u;overflow:visible}
+.lx-hw .hlogo{position:absolute;left:55u;top:1u;width:339u;height:145u;object-fit:contain}
+.hact{position:absolute;right:10u;top:5u;height:68u;display:flex;align-items:center;gap:6u}
+.hact .hb{position:relative;display:grid;place-items:center;width:58u;height:58u;padding:0;border:0;background:none;cursor:pointer;transition:transform .15s,filter .15s}
+.hact .hb:hover{transform:translateY(-1u);filter:brightness(1.12)}
+.hact .hb img{width:44u;height:46u;object-fit:contain;filter:drop-shadow(0 1u 3u rgba(40,0,6,.6))}
+.hact .hb b{position:absolute;right:2u;top:0;min-width:24u;height:24u;padding:0 5u;border-radius:12u;display:grid;place-items:center;font:800 15u/1 var(--lx-font);color:#fff;background:radial-gradient(circle at 35% 30%,#ff5a52,#d3141f 60%,#a20a16);box-shadow:0 0 0 1.5u #ffd9b0,0 2u 4u rgba(40,0,6,.5)}
+.hact .hb.av{width:70u;height:68u;border-radius:50%}
+.hact .hb.av img{width:66u;height:66u;border-radius:50%;object-fit:cover;filter:none}
+.hact .hb.av.ph img{box-shadow:0 0 0 3u #f6cc5d,0 0 0 5u #8f0a1e,0 0 10u rgba(255,200,110,.8)}
+.hact .hb.av.ph{width:66u;height:66u;margin-left:4u}
+.hact .hb.av.ph img{width:56u;height:56u}
+
+/* фон зад картата */
+.lx-back{position:fixed;inset:0;z-index:40;background:radial-gradient(120% 90% at 50% 100%,rgba(120,52,10,.5),rgba(40,6,8,.62) 55%,rgba(34,4,8,.7));-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);opacity:0;transition:opacity .2s}
+.lx-back.show{opacity:1}
+.lx-back[hidden]{display:none}
+html.rail .lx-back{left:var(--rail,151px)}

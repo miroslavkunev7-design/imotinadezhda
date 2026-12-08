@@ -615,6 +615,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-imoti.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
+<link rel="stylesheet" href="crm-lux.css"/>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -792,96 +793,93 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 </div>
 
 
-<!-- ============ PROPERTY CARD (opens on this page) ============ -->
-<div class="mback" id="pback" hidden></div>
-<section class="mwin pwin" id="pwin" role="dialog" aria-modal="true" aria-labelledby="pm-title" hidden>
-  <div class="mctl pctl">
-    <button class="mbtn" id="pm-full" aria-label="На цял екран" title="На цял екран"><svg class="i"><use href="#maximize-2"/></svg></button>
-    <button class="mbtn pm-x" id="pm-close" aria-label="Затвори картата" title="Затвори"><svg class="i"><use href="#x"/></svg></button>
-  </div>
-  <div class="mscroll" id="pscroll">
-    <div class="pmcv" id="pmcv">
-      <div class="pm-left">
-        <header class="pm-head">
-          <img class="pm-logo" src="assets/logo.png" alt="Недвижими имоти Надежда">
-        </header>
-        <div class="pm-rib">
-          <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0 H 1000 C 905 6 850 44 785 72 C 745 90 705 94 640 94 H 0 Z" fill="url(#ribbonFill)"/>
-            <path d="M0 0 H 1000 C 905 6 850 44 785 72 C 745 90 705 94 640 94 H 0 Z" fill="url(#satin)" opacity=".45"/>
-            <path d="M1000 1 C 905 6 850 44 785 72 C 745 90 705 94 640 94 H 0" fill="none" stroke="url(#gold)" stroke-width="4"/>
-          </svg>
-          <h2><svg class="i"><use href="#house"/></svg>Карта – Имот</h2>
-        </div>
-        <div class="pm-gal">
-        <div class="pm-hero">
-          <img id="pm-img" src="" alt="">
-          <span class="pm-id" id="pm-id">№ ID: 7482</span>
-          <button class="pm-arr l" id="pm-prev" aria-label="Предишна снимка"><svg class="i"><use href="#chevron-left"/></svg></button>
-          <button class="pm-arr r" id="pm-next" aria-label="Следваща снимка"><svg class="i"><use href="#chev-r"/></svg></button>
-          <span class="pm-cnt" id="pm-cnt"><svg class="i"><use href="#camera"/></svg><span>1 / 12</span></span>
-        </div>
-        <div class="pm-thumbs" id="pm-thumbs"></div>
-        <div class="pm-views" id="pm-views" hidden></div>
-        </div>
-        <div class="pm-tt">
-          <div class="pm-chips" id="pm-chips"></div>
-          <h3 id="pm-title">Тристаен апартамент</h3>
-          <p id="pm-loc"><svg class="i"><use href="#pin"/></svg><span>Шумен, кв. Тракия</span></p>
-          <span class="pm-price" id="pm-price">200 000 €</span>
-          <span class="pm-stage" id="pm-stage" hidden><i></i><span></span></span>
-          <p class="pm-psub" id="pm-psub"></p>
-          <div class="pm-specs" id="pm-specs"></div>
-          <div class="pm-dacts">
-            <button class="pd pri" data-pa="publish"><svg class="i"><use href="#megaphone"/></svg><span>Публикувай</span></button>
-            <button class="pd" data-pa="edit"><svg class="i"><use href="#pencil"/></svg>Редактирай</button>
-            <button class="pd" data-pa="share"><svg class="i"><use href="#share-2"/></svg>Сподели</button>
-            <button class="pd" data-pa="archive"><svg class="i"><use href="#archive"/></svg>Архив</button>
+<!-- ============ PROPERTY CARD (Lux: 1:1 по одобрената референция; отваря се на тази страница) ============ -->
+<div class="mback lx-back" id="pback" hidden></div>
+<section class="mwin lx" id="pwin" role="dialog" aria-modal="true" aria-labelledby="pm-title" data-lx="card" hidden>
+ <div class="lx-stage" id="pscroll">
+  <div class="lx-hdr" data-lx-hdr></div>
+  <div class="lx-card">
+    <div class="lx-scroll">
+      <div class="lx-cv" id="pmcv">
+        <div class="lx-top">
+          <div class="lx-gal">
+            <div class="lx-hero">
+              <img id="pm-img" src="" alt="">
+              <div class="lx-badges" id="pm-chips"></div>
+              <button class="lx-arr l" id="pm-prev" aria-label="Предишна снимка"><svg class="i"><use href="#chevron-left"/></svg></button>
+              <button class="lx-arr r" id="pm-next" aria-label="Следваща снимка"><svg class="i"><use href="#chev-r"/></svg></button>
+              <div class="lx-cnt"><span id="pm-cnt"><span>1 / 12</span></span><span class="vw" id="pm-views" hidden></span></div>
+              <button class="lx-zoom" id="pm-zoom" aria-label="Снимката на цял екран" title="Снимката на цял екран"><i class="lx-ic" style="--ic:url(assets/lux/ic/summary-expand.webp)"></i></button>
+            </div>
+            <div class="lx-thumbs" id="pm-thumbs"></div>
+          </div>
+          <div class="lx-sum lx-panel">
+            <img class="sp" src="assets/lux/sum-photo.webp" alt="" decoding="async">
+            <div class="lx-ctl pctl">
+              <button class="lx-cb lx-press" id="pm-full" aria-label="На цял екран" title="На цял екран"><i class="lx-ic" style="--ic:url(assets/lux/ic/summary-expand.webp)"></i></button>
+              <button class="lx-cb lx-press" id="pm-close" aria-label="Затвори картата" title="Затвори"><i class="lx-ic" style="--ic:url(assets/lux/ic/summary-close.webp)"></i></button>
+            </div>
+            <button class="lx-fav" id="pm-fav" aria-pressed="false" aria-label="Любим имот" title="Любим имот"><svg class="i"><use href="#heart"/></svg></button>
+            <div class="lx-sumtx">
+              <h3 id="pm-title">Имот</h3>
+              <p class="lx-loc" id="pm-loc"><i class="lx-ic" style="--ic:url(assets/lux/ic/summary-location.webp)"></i><span></span></p>
+              <div class="lx-pricel"><span class="lx-price" id="pm-price"></span><button class="lx-info lx-press" data-lxa="price" aria-label="Цена и разходи" title="Цена и разходи"><i class="lx-ic" style="--ic:url(assets/lux/ic/summary-info.webp)"></i></button></div>
+              <p class="lx-psub" id="pm-psub"></p>
+              <span id="pm-id" hidden></span><span id="pm-stage" hidden><i></i><span></span></span>
+            </div>
+            <div class="lx-stats" id="pm-specs"></div>
+            <div class="lx-acts">
+              <button class="lx-act lx-wine lx-press" data-pa="publish"><svg class="i"><use href="#megaphone"/></svg><span>Публикувай</span></button>
+              <button class="lx-act lx-tile lx-press" data-pa="edit"><svg class="i"><use href="#pencil"/></svg>Редактирай</button>
+              <button class="lx-act lx-tile lx-press" data-pa="share"><i class="lx-ic" style="--ic:url(assets/lux/ic/action-share.webp)"></i>Сподели</button>
+              <button class="lx-act lx-tile lx-press" data-pa="archive"><svg class="i"><use href="#archive"/></svg>Архив</button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <nav class="pm-tabs" id="pm-tabs" aria-label="Раздели на картата">
-        <button class="ptab on" data-go="top"><svg class="i"><use href="#house"/></svg>Основна информация</button>
-        <button class="ptab" data-go="docs"><svg class="i"><use href="#image"/></svg>Снимки и медия</button>
-        <button class="ptab" data-go="data"><svg class="i"><use href="#list"/></svg>Характеристики</button>
-        <button class="ptab" data-pa="all"><svg class="i"><use href="#globe"/></svg>Публикувай навсякъде</button>
-        <button class="ptab" data-pa="pdocs"><svg class="i"><use href="#file-text"/></svg>Документи</button>
-        <button class="ptab" data-pa="owner"><svg class="i"><use href="#user"/></svg>Собственик</button>
-        <button class="ptab" data-go="log"><svg class="i"><use href="#history"/></svg>История</button>
-      </nav>
+        <nav class="lx-tabs" id="pm-tabs" aria-label="Раздели на картата">
+          <button class="lx-tab lx-tile lx-press on" data-go="top"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-home.webp)"></i>Основна информация</button>
+          <button class="lx-tab lx-tile lx-press" data-go="docs"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-media.webp)"></i>Снимки и медия</button>
+          <button class="lx-tab lx-tile lx-press" data-go="data"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-characteristics.webp)"></i>Характеристики</button>
+          <button class="lx-tab lx-tile lx-press" data-pa="all"><svg class="i"><use href="#globe"/></svg>Публикувай навсякъде</button>
+          <button class="lx-tab lx-tile lx-press" data-pa="pdocs"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-documents.webp)"></i>Документи</button>
+          <button class="lx-tab lx-tile lx-press" data-pa="owner"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-owner.webp)"></i>Собственик</button>
+          <button class="lx-tab lx-tile lx-press" data-go="log"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-history.webp)"></i>История</button>
+        </nav>
 
-      <div class="pm-right" id="pm-right">
-        <div class="pm-tabhost" id="pm-tabhost" hidden></div>
-        <section class="pm-sec sec-data" aria-labelledby="pm-dt">
-          <div class="pm-sh"><svg class="srib" viewBox="0 0 700 92" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0 H 700 C 630 5 590 40 540 66 C 510 82 480 86 430 86 H 0 Z" fill="url(#ribbonFill)"/>
-            <path d="M0 0 H 700 C 630 5 590 40 540 66 C 510 82 480 86 430 86 H 0 Z" fill="url(#satin)" opacity=".45"/>
-            <path d="M700 1 C 630 5 590 40 540 66 C 510 82 480 86 430 86 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/></svg>
-            <h4 id="pm-dt"><svg class="i"><use href="#house"/></svg>Основни данни</h4></div>
-          <div class="pm-grid" id="pm-grid"></div>
-        </section>
-        <section class="pm-sec sec-desc" aria-labelledby="pm-ds">
-          <div class="pm-sh"><svg class="srib" viewBox="0 0 700 92" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0 H 700 C 630 5 590 40 540 66 C 510 82 480 86 430 86 H 0 Z" fill="url(#ribbonFill)"/>
-            <path d="M0 0 H 700 C 630 5 590 40 540 66 C 510 82 480 86 430 86 H 0 Z" fill="url(#satin)" opacity=".45"/>
-            <path d="M700 1 C 630 5 590 40 540 66 C 510 82 480 86 430 86 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/></svg>
-            <h4 id="pm-ds"><svg class="i"><use href="#file-text"/></svg>Описание</h4></div>
-          <p class="pm-desc" id="pm-desc"></p>
-        </section>
-        <div class="pm-acc" id="pm-acc"></div>
-      </div>
-
-      <div class="pm-actions">
-        <button class="pa" data-pa="edit"><svg class="i"><use href="#pencil"/></svg>Редактирай</button>
-        <button class="pa hot" data-pa="publish"><svg class="i"><use href="#megaphone"/></svg><span>Публикувай на сайта</span></button>
-        <button class="pa" data-pa="archive"><svg class="i"><use href="#archive"/></svg><span>Запази в архив</span></button>
-        <button class="pa hot" data-pa="all"><svg class="i"><use href="#globe"/></svg><span>Публикувай навсякъде</span></button>
-        <button class="pa" data-pa="pdocs"><svg class="i"><use href="#file-text"/></svg><span>Документи</span></button>
-        <button class="pa" data-pa="owner"><svg class="i"><use href="#user"/></svg><span>Собственик</span></button>
+        <div class="lx-low">
+          <div class="lx-ovw lx-panel">
+            <img class="op" src="assets/lux/ov-photo.webp" alt="" decoding="async">
+            <div class="lx-ov" id="pm-right">
+              <div class="pm-tabhost lx-host" id="pm-tabhost" hidden></div>
+              <h4 class="lx-h" id="pm-dt"><img class="lx-img" src="assets/lux/ic/overview-home.webp" alt="">Основна информация</h4>
+              <p class="lx-desc" id="pm-desc" title="Натиснете за целия текст"></p>
+              <div class="lx-grid sec-data" id="pm-grid"></div>
+              <div class="lx-accs" id="pm-acc"></div>
+            </div>
+          </div>
+          <aside class="lx-side">
+            <section class="lx-pr lx-panel" id="pm-pr" aria-labelledby="pm-prh">
+              <h4 class="lx-h" id="pm-prh"><img class="lx-img" src="assets/lux/ic/pricing-coins.webp" alt="">Цена и разходи</h4>
+              <button class="lx-info lx-press" data-pa="owner" aria-label="Данни за собственика и цената" title="Собственик и цена"><i class="lx-ic" style="--ic:url(assets/lux/ic/pricing-info.webp)"></i></button>
+              <div class="lx-rows" id="pm-rows"></div>
+              <button class="lx-total lx-wine lx-press" data-lxa="total" id="pm-total"><span>Общо по сделката</span><b></b></button>
+            </section>
+            <section class="lx-qa lx-panel" aria-labelledby="pm-qah">
+              <h4 class="lx-h" id="pm-qah"><img class="lx-img" src="assets/lux/ic/quick-lightning.webp" alt="">Бързи действия</h4>
+              <div class="lx-qgrid">
+                <button class="lx-q lx-wine lx-press" data-lxa="pay"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-calculator.webp)"></i>Изчисли вноска</button>
+                <button class="lx-q lx-wine lx-press" data-pa="pdocs"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-credit-shield.webp)"></i>Документи</button>
+                <button class="lx-q lx-wine lx-press" data-pa="fbpost"><svg class="i"><use href="#share-2"/></svg>Facebook</button>
+                <button class="lx-q lx-wine lx-press" data-pa="bank"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-bank.webp)"></i>Банки</button>
+              </div>
+            </section>
+          </aside>
+        </div>
       </div>
     </div>
   </div>
+ </div>
 </section>
 
 <!-- ============ BOTTOM NAVIGATION (fixed) ============ -->
@@ -924,6 +922,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js"></script>
+<script src="crm-lux.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>
 <script src="crm-inquiries.js"></script>
@@ -1183,39 +1182,59 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   var docs=[['file-text','Нотариален акт','PDF · 1.2 MB'],['file-text','Скица / схема','PDF · 640 KB'],['file-text','Данъчна оценка','PDF · 210 KB'],['file-text','Енергиен сертификат','PDF · 380 KB']];
   var pwin=$('pwin'),pback=$('pback'),pmcv=$('pmcv'),pscroll=$('pscroll'),pctl=pwin.querySelector('.pctl');
   var cur=null,gi=0,pfull=false,plast=null;
-  function cell(icon,label,val){return '<div class="pm-cell">'+ic(icon)+'<span>'+label+'</span><b>'+esc(val)+'</b></div>'}
+  /* Lux карта (по референцията): икона от сета (lxi) или от нашите символи (ic), плочки, редове */
+  var lxi=function(n){return '<i class="lx-ic" style="--ic:url(assets/lux/ic/'+n+'.webp)"></i>'};
+  var has=function(v){return v!=null&&v!==''&&v!=='—'&&v!=='-'},dash=function(v){return has(v)?v:'—'},eur=function(n){return '€ '+money(n)};
+  function cell(icon,label,val){return '<div class="lx-cell lx-tile">'+(icon.charAt(0)==='#'?ic(icon.slice(1)):lxi(icon))+'<div><span>'+label+'</span><b title="'+esc(val)+'">'+esc(val)+'</b></div></div>'}
+  /* миниатюри: по 6 на ред както в референцията; при повече снимки редът следва текущата снимка */
+  var thPage=-1;
+  function thumbs(force){
+    var g=det[cur.id].gallery,pg=Math.floor(gi/6);
+    if(force||pg!==thPage){thPage=pg;$('pm-thumbs').innerHTML=g.slice(pg*6,pg*6+6).map(function(x,k){var i=pg*6+k;return '<button class="lx-th" data-i="'+i+'" aria-label="Снимка '+(i+1)+'" style="background-image:url('+img(x)+')"></button>'}).join('')}
+    [].forEach.call($('pm-thumbs').querySelectorAll('.lx-th'),function(t){t.classList.toggle('on',+t.dataset.i===gi)});
+  }
   function showPhoto(){
     var g=det[cur.id].gallery,im=$('pm-img');im.classList.add('fade');
     setTimeout(function(){im.src=img(g[gi]);im.alt=cur.title+' – снимка '+(gi+1);im.classList.remove('fade')},120);
     $('pm-cnt').querySelector('span').textContent=(gi+1)+' / '+g.length;
-    [].forEach.call($('pm-thumbs').querySelectorAll('.pm-th'),function(t){t.classList.toggle('on',+t.dataset.i===gi)});
+    thumbs();
   }
   /* имоти на същия собственик – по телефон (нормализиран); името само по себе си не е достатъчно */
   function phones(p){return String(p.ownerPhone||'').split(/[,;\/\n]+/).map(function(t){var d=t.replace(/\D/g,'');if(d.indexOf('359')===0)d='0'+d.slice(3);if(d.indexOf('00359')===0)d='0'+d.slice(5);return d.length>=9?d.slice(-9):''}).filter(Boolean)}
   function sameOwner(p){var mine=phones(p);if(!mine.length)return[];return props.filter(function(x){if(x.id===p.id)return false;var ph=phones(x);return ph.some(function(d){return mine.indexOf(d)>=0})})}
-  function acc(id,icon,label,body){return '<div class="acc" data-acc="'+id+'"><button aria-expanded="false">'+ic(icon)+'<span>'+label+'</span><svg class="i cv"><use href="#chev-d"/></svg></button><div class="body">'+body+'</div></div>'}
+  function acc(id,icon,label,body){return '<div class="lx-acc" data-acc="'+id+'"><button aria-expanded="false">'+ic(icon)+'<span>'+label+'</span><svg class="i cv"><use href="#chev-d"/></svg></button><div class="body">'+body+'</div></div>'}
   function openProp(id,from){
     var p=props.filter(function(x){return x.id===id})[0];if(!p)return;var d=det[id];cur=p;gi=0;plast=from||document.activeElement;
     $('pm-id').textContent=(p.num?'И#'+p.num+' · ':'')+'№ '+d.num;
     $('pm-title').textContent=p.title;
-    $('pm-loc').querySelector('span').textContent=p.city+', кв. '+p.hood;
-    $('pm-price').innerHTML=priceText(p);
-    /* миниатюри: телефон – 4 + „+N“; компютър – до 6 (5 + „+N“, ако снимките са повече) */
-    var th=d.gallery.slice(0,6).map(function(g,i){return '<button class="pm-th" data-i="'+i+'" aria-label="Снимка '+(i+1)+'" style="background-image:url('+img(g)+')"></button>'}).join('');
-    var more=p.photos-Math.min(4,d.gallery.length),more6=p.photos>6?p.photos-5:0;
+    $('pm-loc').querySelector('span').textContent=[p.city,p.hood?'кв. '+p.hood:''].filter(Boolean).join(', ');
+    var rent=p.deal==='rent';
+    $('pm-price').innerHTML=p.price?eur(p.price)+(rent&&p.price<20000?'<small>/ мес.</small>':''):'—';
+    $('pm-psub').textContent=rent?'Наем на месец':'Официална цена';
+    thPage=-1;thumbs(true);
     /* реални разглеждания на имота в публичния сайт (без брокерите; един човек се брои веднъж) */
     (function(){var v=$('pm-views'),n=VIS?Number(VIS.props[p.id])||0:null,w=VIS&&VIS.props_week?Number(VIS.props_week[p.id])||0:0;if(!v)return;v.hidden=n===null;
-      if(n!==null)v.innerHTML='<span class="pchip lite" title="Уникални посетители, отворили обявата в публичния сайт">'+ic('globe')+'<b>'+money(n)+'</b>&nbsp;'+(n===1?'разглеждане':'разглеждания')+' в сайта'+(w?' · '+money(w)+' за 7 дни':'')+'</span>'})();
-    $('pm-thumbs').innerHTML=th+(more>0?'<button class="pm-more'+(more6?'':' no6')+'" data-more aria-label="Всички '+p.photos+' снимки"><span class="m4">+'+more+'</span><span class="m6">+'+more6+'</span></button>':'');
-    /* компютър: чипове тип/статус, подзаглавие на цената и плочки с данни в информационната карта */
+      if(n!==null){v.title='Уникални посетители, отворили обявата в публичния сайт'+(w?' · '+money(w)+' за 7 дни':'');v.innerHTML=ic('globe')+'<b>'+money(n)+'</b>&nbsp;'+(n===1?'разглеждане':'разглеждания')}})();
+    /* върху снимката: вид имот (както в референцията) + нашите статус, ексклузивност и номер */
     var stv=p.stage||p.status,dot=p.stage==='Продаден'?'r':(p.stage||p.status==='Резервиран')?'y':(p.status==='Чернова'||p.status==='Архивиран')?'g':'';
-    $('pm-chips').innerHTML='<span class="pchip wine">'+ic(p.deal==='rent'?'key-round':'house')+esc(p.type)+'</span><span class="pchip lite"><i class="pdot '+dot+'"></i>'+esc(stv)+'</span>'+(p.exclusive?'<span class="pchip gold">'+ic('star')+'Ексклузивен</span>':'');
-    $('pm-psub').textContent=p.deal==='rent'?'Цена за наем':'Цена за продажба';
-    var spec=function(icon,v,l){return '<div class="pm-spec"><span class="si">'+ic(icon)+'</span><div><b>'+esc(v)+'</b><span>'+l+'</span></div></div>'};
-    $('pm-specs').innerHTML='<div class="pm-sgrp">'+spec('m2',money(p.area)+' м²','Площ')+spec('bed-double',d.rooms,'Стаи')+spec('bath',d.baths,'Бани')+'</div>'+
-      '<div class="pm-sgrp">'+spec('building-2',d.floor,'Етаж')+spec('brick-wall',d.build,'Строителство')+spec('sparkles',p.cond||'—','Състояние')+'</div>';
-    $('pm-grid').innerHTML=[cell('m2','Площ',money(p.area)+' м²'),cell('bed-double','Стаи',d.rooms),cell('bed-double','Спални',d.beds),cell('bath','Бани',d.baths),
-      cell('building-2','Етаж',d.floor),cell('book-open','Тип',d.kind),cell('brick-wall','Строителство',d.build),cell('calendar','Година',d.year)].join('');
+    $('pm-chips').innerHTML='<span class="lx-badge wine">'+esc(p.type)+'</span><span class="lx-badge dark"><i class="dot '+dot+'"></i>'+esc(stv)+'</span>'+(p.exclusive?'<span class="lx-badge gold">'+ic('star')+'Ексклузивен</span>':'')+'<span class="sp"></span><span class="lx-badge dark">'+(p.num?'И#'+esc(p.num)+' · ':'')+'№ '+esc(d.num)+'</span>';
+    var area=p.area?money(p.area)+' m²':'—';
+    var stat=function(icon,v,l){return '<div class="lx-stat lx-tile">'+icon+'<div><b title="'+esc(v)+'">'+esc(v)+'</b><span>'+l+'</span></div></div>'};
+    $('pm-specs').innerHTML=stat(lxi('stat-area-icon'),area,'Площ')+stat(ic('bed-double'),d.rooms,'Стаи')+stat(lxi('stat-bathrooms-icon'),d.baths,'Бани')+
+      stat(lxi('stat-floor-icon'),d.floor,'Етаж')+stat(lxi('stat-year-icon'),d.year,'Година на строителство')+stat(lxi('stat-condition-icon'),dash(p.cond),'Състояние');
+    var cells=[cell('feature-building','Тип имот',d.kind),cell('feature-area','Площ',area),cell('#bed-double','Стаи',d.rooms),cell('feature-bath','Бани',d.baths),
+      cell('feature-floor','Етаж',d.floor),cell('feature-calendar','Година',d.year),cell('feature-parking','Паркомясто',dash(p.parking)),cell('feature-heating','Отопление',dash(p.heat)),
+      cell('feature-construction','Вид строителство',d.build),cell('feature-condition','Състояние',dash(p.cond)),cell('feature-orientation','Изложение',dash(p.expo)),cell('feature-shield','Статут (Акт)',dash(p.act))];
+    if(has(d.beds))cells.push(cell('#bed-double','Спални',d.beds));if(p.elevator!=null)cells.push(cell('#building-2','Асансьор',p.elevator?'Да':'Не'));
+    if(has(p.terraces))cells.push(cell('#layout-grid','Тераси',p.terraces));if(p.keys!=null)cells.push(cell('#key-round','Ключ при нас',p.keys?'Да':'Не'));
+    $('pm-grid').innerHTML=cells.join('');
+    /* Цена и разходи: официална цена, цена към собственика, комисионна (нашият процент) и общо по сделката */
+    var cm=Number(p.commission)||0,cmAmt=cm?Math.round(p.price*cm/100):0,own=Number(p.ownerPrice)||0;
+    var prow=function(l,v){return '<div class="lx-row"><span>'+l+'</span><b>'+v+'</b></div>'};
+    $('pm-rows').innerHTML=prow(rent?'Наем на месец':'Официална цена',p.price?eur(p.price):'—')+prow('Цена към собственик',own?eur(own):'—')+prow('Дължима комисионна'+(cm?' ('+String(cm).replace('.',',')+'%)':''),cm?eur(cmAmt):'—');
+    $('pm-total').querySelector('b').textContent=eur((own||p.price)+cmAmt);
+    var fv=$('pm-fav');fv.classList.toggle('on',!!favs[p.id]);fv.setAttribute('aria-pressed',!!favs[p.id]);
+    $('pm-desc').classList.remove('all');
     $('pm-desc').textContent=d.desc;
     var pics=d.gallery.map(function(g){return '<span style="background-image:url('+img(g)+')"></span>'}).join('');
     var monthly=p.deal==='sale'&&p.price>20000?(function(){var L=p.price*.8,r=.0325/12,n=360;return money(Math.round(L*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1)))})():null;
@@ -1233,7 +1252,6 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
     pwin.dataset.title=p.title;
     pback.hidden=false;pwin.hidden=false;root.classList.add('locked');
     $('pm-img').src=img(d.gallery[0]);$('pm-img').alt=p.title;$('pm-cnt').querySelector('span').textContent='1 / '+d.gallery.length;
-    [].forEach.call($('pm-thumbs').querySelectorAll('.pm-th'),function(t){t.classList.toggle('on',t.dataset.i==='0')});
     $('pm-prev').hidden=$('pm-next').hidden=d.gallery.length<2;
     fitProp();pscroll.scrollTop=0;$('pm-right').scrollTop=0;
     requestAnimationFrame(function(){pback.classList.add('show');pwin.classList.add('show')});
@@ -1242,24 +1260,24 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   }
   /* табове: Редактирай / Публикувай навсякъде / Документи / Собственик се отварят вътре в картата */
   var tabHost=$('pm-tabhost'),tabActive=null;
-  function tabOff(){tabActive=null;pwin.classList.remove('tab');tabHost.hidden=true;[].forEach.call(pwin.querySelectorAll('.pa.on,.pd.on'),function(b){b.classList.remove('on')});tabSync(null);window.NDUI.inlineHost(null);window.NDUI.detachInline()}
+  function tabOff(){tabActive=null;pwin.classList.remove('tab');tabHost.hidden=true;[].forEach.call(pwin.querySelectorAll('.lx-act.on,.lx-q.on,.lx-info.on,.lx-total.on'),function(b){b.classList.remove('on')});tabSync(null);window.NDUI.inlineHost(null);window.NDUI.detachInline()}
   function tabOn(name,btn,opener){
     if(tabActive===name){tabOff();return}
     if(tabActive)tabOff();
-    tabActive=name;pwin.classList.add('tab');tabHost.hidden=false;if(btn)btn.classList.add('on');tabSync(name);
+    tabActive=name;pwin.classList.add('tab');tabHost.hidden=false;if(btn&&!btn.classList.contains('lx-tab'))btn.classList.add('on');tabSync(name);fitProp();
     window.NDUI.inlineHost(tabHost,function(){if(tabActive===name)tabOff()});
-    opener();
-    if(!desk)setTimeout(function(){tabHost.scrollIntoView({behavior:'smooth',block:'start'})},60);
+    opener();fitProp();setTimeout(fitProp,120);
+    if(!desk)setTimeout(function(){$('pm-tabs').scrollIntoView({behavior:'smooth',block:'start'})},60);
     else setTimeout(function(){var n=$('pm-tabs');if(n)n.scrollIntoView({behavior:'smooth',block:'nearest'})},60);
   }
   /* компютър: редът с табове – активният е винен; „Основна информация“ = картите с разделите */
-  function tabSync(name){[].forEach.call($('pm-tabs').querySelectorAll('.ptab'),function(t){t.classList.toggle('on',name?t.getAttribute('data-pa')===name:t.getAttribute('data-go')==='top')})}
+  function tabSync(name){[].forEach.call($('pm-tabs').querySelectorAll('.lx-tab'),function(t){t.classList.toggle('on',name?t.getAttribute('data-pa')===name:t.getAttribute('data-go')==='top')})}
   $('pm-tabs').addEventListener('click',function(e){var b=e.target.closest('[data-go]');if(!b)return;var g=b.getAttribute('data-go');if(tabActive)tabOff();
-    [].forEach.call(this.querySelectorAll('.ptab'),function(t){t.classList.toggle('on',t===b)});
-    if(g==='top'){pscroll.scrollTo({top:0,behavior:'smooth'});return}
-    var el=g==='data'?pwin.querySelector('.pm-sec.sec-data'):pwin.querySelector('[data-acc="'+g+'"]');if(!el)return;
-    if(el.classList.contains('acc')&&!el.classList.contains('open')){el.classList.add('open');el.querySelector('button').setAttribute('aria-expanded','true')}
-    el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')});
+    [].forEach.call(this.querySelectorAll('.lx-tab'),function(t){t.classList.toggle('on',t===b)});
+    if(g==='top'){pscroll.scrollTo({top:0,behavior:'smooth'});$('pm-right').scrollTo({top:0,behavior:'smooth'});return}
+    var el=g==='data'?$('pm-grid'):pwin.querySelector('[data-acc="'+g+'"]');if(!el)return;
+    if(el.classList.contains('lx-acc')&&!el.classList.contains('open')){el.classList.add('open');el.querySelector('button').setAttribute('aria-expanded','true')}
+    el.scrollIntoView({behavior:'smooth',block:g==='data'?'start':'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')});
   function closeProp(){
     tabOff();
     pwin.classList.remove('show');pback.classList.remove('show');root.classList.remove('locked');
@@ -1267,15 +1285,18 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
     try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
     if(plast&&plast.focus)plast.focus({preventScroll:true});
   }
-  function setPFull(v){pfull=v;pwin.classList.toggle('full',v);var b=$('pm-full');b.innerHTML=ic(v?'minimize-2':'maximize-2');
-    b.setAttribute('aria-label',v?'Възстанови размера':'На цял екран');b.title=b.getAttribute('aria-label');fitProp();setTimeout(fitProp,280)}
+  function setPFull(v){pfull=v;pwin.classList.toggle('full',v);var b=$('pm-full');
+    b.setAttribute('aria-label',v?'Покажи хедъра и менюто':'На цял екран');b.title=b.getAttribute('aria-label');fitProp();setTimeout(fitProp,280)}
+  /* подредбата и мащабът идват от crm-lux.js: компютър – хедър + панел + карта (1536×1024), таблет и телефон – една колона на цял екран.
+     Вградените форми (Редактирай, Документи, Собственик…) са рисувани на платно 1500/1024 px и се смаляват до ширината на раздела. */
   function fitProp(){
     if(pwin.hidden)return;
-    if(desk){
-      var vw=(root.clientWidth-(window.NDRAIL||0)),dh=parseFloat(getComputedStyle(root).getPropertyValue('--dockH'))||(window.NDRAIL?0:100),ah=innerHeight-dh-14;
-      var aw=pfull?vw-16:(window.NDRAIL?vw-20:vw*.94),av=pfull?ah-8:(window.NDRAIL?ah-10:ah*.94),z=(pfull&&window.NDRAIL)?aw/2048:Math.min(aw/2048,av/1250),w=2048*z,h=Math.min(av,1250*z);
-      pwin.style.width=w+'px';pwin.style.height=h+'px';pwin.style.left=((vw-w)/2)+'px';pwin.style.top=Math.max(6,(ah-h)/2)+'px';pmcv.style.zoom=z;
-    }else{pwin.style.width=pwin.style.height=pwin.style.left=pwin.style.top='';pmcv.style.zoom=pwin.clientWidth/1024}
+    var m=window.NDLux.fit(pwin);pwin.style.width=pwin.style.height=pwin.style.left=pwin.style.top='';window.NDLux.squeeze(pwin);
+    /* първият екран е като в референцията: 12 плочки; допълнителните ни данни (спални, асансьор…) и разделите започват под ръба и се виждат при превъртане */
+    (function(){var c13=$('pm-grid').children[12],ov=$('pm-right');pwin.style.removeProperty('--lxmore');if(!c13||m.mode!=='desk'||pwin.classList.contains('tab'))return;
+      var over=ov.clientHeight-c13.offsetTop;if(over>0)pwin.style.setProperty('--lxmore',(parseFloat(getComputedStyle(c13).marginTop)+over+6)+'px')})();
+    if(!tabHost.hidden){var cw=m.mode==='desk'?1700:1024;tabHost.style.zoom='';tabHost.style.width='';var aw=tabHost.parentNode.clientWidth-parseFloat(getComputedStyle(tabHost.parentNode).paddingLeft)*2;
+      tabHost.style.width=cw+'px';tabHost.style.zoom=Math.max(.2,aw/cw)}
   }
   addEventListener('resize',function(){setTimeout(fitProp,0)});
   $('pm-full').addEventListener('click',function(){setPFull(!pfull)});
@@ -1292,13 +1313,25 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
     function hide(){if(lb)lb.classList.remove('show')}
     function step(d){var n=det[cur.id].gallery.length;gi=(gi+d+n)%n;showPhoto();show()}
     $('pm-img').style.cursor='zoom-in';$('pm-img').addEventListener('click',function(){if(det[cur.id]&&det[cur.id].gallery.length)show()});
+    $('pm-zoom').addEventListener('click',function(){if(cur&&det[cur.id]&&det[cur.id].gallery.length)show()});
   })();
   $('pm-prev').addEventListener('click',function(){var n=det[cur.id].gallery.length;gi=(gi-1+n)%n;showPhoto()});
   $('pm-next').addEventListener('click',function(){var n=det[cur.id].gallery.length;gi=(gi+1)%n;showPhoto()});
   $('pm-thumbs').addEventListener('click',function(e){
-    var t=e.target.closest('.pm-th');if(t){gi=+t.dataset.i;showPhoto();return}
-    if(e.target.closest('[data-more]')){var a=pwin.querySelector('[data-acc="docs"]');a.classList.add('open');a.querySelector('button').setAttribute('aria-expanded','true');a.scrollIntoView({behavior:'smooth',block:'start'})}});
-  $('pm-acc').addEventListener('click',function(e){var b=e.target.closest('.acc>button');if(!b)return;var a=b.parentNode,o=!a.classList.contains('open');a.classList.toggle('open',o);b.setAttribute('aria-expanded',o)});
+    var t=e.target.closest('.lx-th');if(t){gi=+t.dataset.i;showPhoto()}});
+  /* сърцето в картата: същите „любими“ като в списъка */
+  $('pm-fav').addEventListener('click',function(){if(!cur)return;var id=cur.id,on=favs[id]=!favs[id];this.classList.toggle('on',on);this.setAttribute('aria-pressed',on);
+    try{localStorage.setItem('imoti-favs',JSON.stringify(favs))}catch(x){};if(window.ND)ND.setPref('favs-properties',favs).catch(function(){});
+    var h=document.querySelector('.hrt[data-fav="'+id+'"]');if(h){h.classList.toggle('on',on);h.setAttribute('aria-pressed',on)}say(on?'Добавен в любими':'Премахнат от любими')});
+  $('pm-desc').addEventListener('click',function(){this.classList.toggle('all')});
+  /* ⓘ до цената и „Изчисли вноска“ */
+  pwin.addEventListener('click',function(e){var b=e.target.closest('[data-lxa]');if(!b||!cur)return;var a=b.getAttribute('data-lxa');
+    if(a==='price'){var pr=$('pm-pr');pr.scrollIntoView({behavior:'smooth',block:'nearest'});pr.classList.remove('flash');void pr.offsetWidth;pr.classList.add('flash');return}
+    if(a==='pay'){if(tabActive)tabOff();var bk=pwin.querySelector('[data-acc="bank"]');if(!bk)return;bk.classList.add('open');bk.querySelector('button').setAttribute('aria-expanded','true');
+      bk.scrollIntoView({behavior:'smooth',block:'center'});bk.classList.remove('flash');void bk.offsetWidth;bk.classList.add('flash');
+      var mo=cur.deal==='sale'&&cur.price>20000?(function(){var L=cur.price*.8,r=.0325/12,n=360;return money(Math.round(L*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1)))})():null;
+      say(mo?'Примерна вноска: € '+mo+' / мес. (80% кредит, 30 г., 3,25%)':'Имотът е под наем – без кредит')}});
+  $('pm-acc').addEventListener('click',function(e){var b=e.target.closest('.lx-acc>button');if(!b)return;var a=b.parentNode,o=!a.classList.contains('open');a.classList.toggle('open',o);b.setAttribute('aria-expanded',o)});
   pwin.addEventListener('click',function(e){var b=e.target.closest('[data-pa]');if(!b)return;var a=b.getAttribute('data-pa'),t=pwin.dataset.title;
     if(a==='share'){var u=location.href.split('#')[0]+'#'+cur.id;try{navigator.clipboard.writeText(u).then(function(){say('Линкът към имота е копиран')},function(){say('Линк: '+u)})}catch(x){say('Линк: '+u)}return}
     if(a==='edit'){var cc=cur;tabOn('edit',b,function(){window.NDProps.edit(cc)});return}
@@ -1310,7 +1343,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
     if(a==='bank'){var cov=(cur.pics&&cur.pics.length)?img(cur.pics[(cur.cover||0)]||cur.pics[0]):'';var pp=cur;window.NDUI.bank({client:cur.client,price:cur.deal==='sale'?cur.price:'',city:cur.city,hood:cur.hood,title:cur.title,code:cur.code,area:cur.area,rooms:cur.rooms,floor:cur.floor,photo:/^(https?:|blob:|data:)/.test(cov)?cov:'',ref:'property:'+(cur.code||cur.id)},{host:pwin,onOffer:function(o){var s=window.NDProps.stored(pp);s.log=(s.log||[]).slice(0,49);s.log.unshift({icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||''),at:new Date().toISOString()});pp.log=s.log;ND.put('properties',s).then(function(){say('Офертата е записана в картата на имота')}).catch(function(){});
       /* офертата отива и при клиента, избран в банковия модул – заедно с имота */
       if(o.client)ND.load('clients').then(function(cl){var c=(cl||[]).filter(function(x){return x.name===o.client})[0];if(!c)return;c.offers=(c.offers||[]).slice(0,29);c.offers.unshift({at:new Date().toISOString(),bank:o.bank||'',price:o.price||null,down:o.down||null,loan:o.loan||null,years:o.years||null,rate:o.rate!=null?o.rate:null,payment:o.payment||'',prop:{id:pp.id,code:pp.code||'',title:pp.title||'',city:pp.city||'',hood:pp.hood||'',price:pp.price||null}});var cid=c.id;delete c.id;c.id=cid;return ND.put('clients',c).then(function(){return ND.put('activities',{client_id:cid,client:c.name,icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||'')+' · имот '+(pp.code||'')+' '+(pp.title||''),at:new Date().toISOString()})})}).catch(function(){})}});return}
-    if(a==='pdocs'&&window.NDDocs){var pp=cur,pb=pwin.querySelector('.pm-actions [data-pa="pdocs"]');tabOn('pdocs',pb,function(){window.NDDocs.property(pp,{say:say,save:function(patch){var o=window.NDProps.stored(pp);Object.keys(patch).forEach(function(k){o[k]=patch[k]});return ND.put('properties',o)},onUpload:function(t,n){var o=window.NDProps.stored(pp);o.log=(o.log||[]).slice(0,49);o.log.unshift({icon:'file-text',text:'Прикачен документ: '+t+(n>1?' ('+n+' файла)':''),at:new Date().toISOString()});pp.log=o.log;ND.put('properties',o).catch(function(){})}})});return}
+    if(a==='pdocs'&&window.NDDocs){var pp=cur,pb=null;tabOn('pdocs',pb,function(){window.NDDocs.property(pp,{say:say,save:function(patch){var o=window.NDProps.stored(pp);Object.keys(patch).forEach(function(k){o[k]=patch[k]});return ND.put('properties',o)},onUpload:function(t,n){var o=window.NDProps.stored(pp);o.log=(o.log||[]).slice(0,49);o.log.unshift({icon:'file-text',text:'Прикачен документ: '+t+(n>1?' ('+n+' файла)':''),at:new Date().toISOString()});pp.log=o.log;ND.put('properties',o).catch(function(){})}})});return}
     say(t)});
   /* клик върху „друг имот на собственика“ – отваря неговата карта */
   $('pm-acc').addEventListener('click',function(e){var r=e.target.closest('[data-open]');if(!r)return;var id=r.getAttribute('data-open');if(props.some(function(x){return x.id===id}))openProp(id)});
@@ -1351,7 +1384,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   function refreshFilters(){fill(sel.region,'region',uniq(props.map(function(p){return p.region}).filter(Boolean)));cities();hoods();['region','city','hood'].forEach(function(k){show(sel[k])})}
   var VIS=null;
   function loadAll(){
-    ND.sb().rpc('nd_visit_stats').then(function(x){var v=x&&x.data;if(v&&v.props){VIS=v;if(cur&&!pwin.hidden&&$('pm-views')){var n=Number(v.props[cur.id])||0;$('pm-views').hidden=false;$('pm-views').innerHTML='<span class="pchip lite">'+ic('globe')+'<b>'+money(n)+'</b>&nbsp;'+(n===1?'разглеждане':'разглеждания')+' в сайта</span>'}}},function(){});
+    ND.sb().rpc('nd_visit_stats').then(function(x){var v=x&&x.data;if(v&&v.props){VIS=v;if(cur&&!pwin.hidden&&$('pm-views')){var n=Number(v.props[cur.id])||0;$('pm-views').hidden=false;$('pm-views').innerHTML=ic('globe')+'<b>'+money(n)+'</b>&nbsp;'+(n===1?'разглеждане':'разглеждания')}}},function(){});
     return Promise.all([ND.load('properties'),ND.load('clients')]).then(function(r){
       CL={};r[1].forEach(function(c){if(c.name)CL[c.name]=c});window.__ndClientNames=Object.keys(CL);
       var paths=[];r[0].forEach(function(p){(p.pics||[]).forEach(function(x){paths.push(x)})});

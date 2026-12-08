@@ -1,0 +1,145 @@
+/* ===== ВСИЧКИ ОСТАНАЛИ ОТВАРЯЩИ СЕ КАРТИ И ПРОЗОРЦИ – същата рамка, хедър, цветове и ефекти =====
+   crm-lux.js слага клас .lxw на всеки отворен прозорец (.mwin) и мащабира платното му до новия размер. */
+#lx-top,#lx-top2{position:fixed;left:0;top:0;right:0;height:206u;--u:var(--lxu0,1px);display:none;pointer-events:none}
+/* слоеве: снимката на хедъра е под прозореца, белият панел с логото – над него и над страничния панел (58),
+   но под плаващите чатове (69–71), банковия модул (80) и сканирането (90); при самостоятелна форма (#nd-fwin, 92) – над нея */
+#lx-top{z-index:40}
+#lx-top2{z-index:59}
+html.lx-open .mback{z-index:39!important}
+html.lx-fw #lx-top{z-index:91}
+html.lx-fw #lx-top2{z-index:93}
+html.lx-fw #nd-fback{z-index:90!important}
+/* телефон и изправен таблет: картата е на цял екран – долното меню се скрива, докато е отворена */
+html:not(.rail).lx-open #dock,html:not(.rail).lx-pc #dock{visibility:hidden;pointer-events:none}
+html.lx-open #lx-top,html.lx-open #lx-top2{display:block}
+html.lx-full #lx-top,html.lx-full #lx-top2{display:none}
+#lx-top .lx-hdr{height:174u;left:var(--rail,0px);background:#3a0810}
+#lx-top .lx-hdr .hp{left:calc(380u - var(--rail,0px));width:calc(100% - 380u + var(--rail,0px))}
+#lx-top .lx-hdr .hlow{display:none}
+#lx-top2 .hact{pointer-events:auto}
+/* таблет изправен / телефон: по-нисък хедър, картата е под него на цял екран */
+html.lx-st #lx-top,html.lx-st #lx-top2{--u:calc(var(--lxu0,1px)*.8)}
+html.lx-ph #lx-top,html.lx-ph #lx-top2{--u:calc(var(--lxu0,1px)*.46)}
+html.lx-st #lx-top .lx-hdr{left:0;height:206u}
+html.lx-st #lx-top .lx-hdr .hp{left:380u;width:calc(100% - 380u)}
+html.lx-st #lx-top .lx-hdr .hlow{display:block}
+
+html.lx-open .mback,html.lx-open #nd-fback{background:radial-gradient(120% 90% at 50% 100%,rgba(120,52,10,.5),rgba(40,6,8,.62) 55%,rgba(34,4,8,.72))!important;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+html.rail.lx-open .mback,html.rail.lx-open #nd-fback{left:var(--rail,151px)}
+
+.mwin.lxw{--u:var(--lxu0,1px);position:fixed!important;margin:0!important;transform:none!important;
+  left:calc(var(--rail,0px) + 1u)!important;top:170u!important;right:7u!important;bottom:6u!important;width:auto!important;height:auto!important;max-height:none!important;
+  border-radius:26u!important;border:2u solid rgba(255,246,226,.96)!important;overflow:hidden;
+  background:linear-gradient(180deg,rgba(252,236,226,.97),rgba(247,224,210,.97))!important;-webkit-backdrop-filter:blur(16px) saturate(1.15);backdrop-filter:blur(16px) saturate(1.15);
+  box-shadow:0 0 0 1u rgba(255,206,150,.55),0 0 14u rgba(255,196,120,.8),0 0 34u rgba(255,170,90,.38),inset 0 0 0 1u rgba(255,255,255,.55),inset 0 0 14u rgba(255,255,255,.5)!important}
+.mwin.lxw.full{left:6u!important;top:6u!important;z-index:60}
+#nd-fwin.mwin.lxw.full{z-index:94}
+html.lx-st .mwin.lxw{left:8u!important;right:8u!important;top:136u!important;bottom:8u!important;border-radius:22u!important}
+html.lx-ph .mwin.lxw{left:5u!important;right:5u!important;top:78u!important;bottom:5u!important;border-radius:20u!important}
+html.lx-st .mwin.lxw.full,html.lx-ph .mwin.lxw.full{top:6u!important}
+.mwin.lxw>.mscroll{position:absolute!important;inset:0!important;overflow-y:auto!important;overflow-x:hidden!important;background:none!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(165,11,36,.45) transparent}
+
+/* бутоните горе вдясно – тъмното стъкло от референцията (цял екран / затвори) */
+.mwin.lxw>.mctl{position:absolute!important;right:10u!important;top:8u!important;left:auto!important;display:flex;gap:3u!important;z-index:6}
+.mwin.lxw>.mctl .mbtn{width:54u!important;height:48u!important;padding:0;border-radius:11u!important;display:grid;place-items:center;cursor:pointer;color:#fff!important;font-size:27u!important;
+  background:linear-gradient(180deg,rgba(92,70,62,.62),rgba(56,40,36,.68))!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1.5u solid rgba(255,255,255,.8)!important;
+  box-shadow:0 2u 6u rgba(30,10,8,.35),inset 0 0 6u rgba(255,255,255,.25)!important;transition:filter .15s,transform .12s}
+.mwin.lxw>.mctl .mbtn:hover{filter:brightness(1.12)}
+.mwin.lxw>.mctl .mbtn svg.i{width:1em;height:1em;stroke-width:2.6;color:#fff;filter:drop-shadow(0 1u 1u rgba(0,0,0,.45))}
+html.lx-ph .mwin.lxw>.mctl .mbtn{width:46u!important;height:42u!important;font-size:24u!important}
+
+/* ---------- общ „Lux“ вид вътре във всеки прозорец: шрифт, бяло стъкло, бордо бутони ---------- */
+.mwin.lxw{font-family:var(--lx-font)}
+.mwin.lxw h2,.mwin.lxw h3,.mwin.lxw h4{font-family:var(--lx-font)}
+
+/* ---------- КАРТА КЛИЕНТ ---------- */
+#mwin.lxw .mcv{font-family:var(--lx-font);background:none!important}
+#mwin.lxw .v3-logo,#mwin.lxw .v3-rsv,#mwin.lxw .mribbon{display:none!important}
+#mwin.lxw .v3-rib{background:none!important;box-shadow:none!important}
+#mwin.lxw .v3-wt{color:var(--lx-ink)!important;font-family:var(--lx-font)!important;font-weight:900!important;font-stretch:96%!important;text-shadow:none!important}
+#mwin.lxw .v3-md{color:var(--lx-wine)!important;background:none!important;box-shadow:none!important;border:0!important}
+#mwin.lxw .v3-md svg.i{color:var(--lx-wine)!important;stroke-width:2.4}
+#mwin.lxw .m-name{font-family:var(--lx-font)!important;font-weight:900!important;font-stretch:95%!important;color:var(--lx-ink)!important;text-shadow:none!important}
+#mwin.lxw .m-phone{font-family:var(--lx-font)!important;font-weight:800!important}
+#mwin.lxw .mtitle{font-family:var(--lx-font)!important;font-weight:900!important;font-stretch:94%!important;color:var(--lx-ink)!important;text-shadow:none!important}
+#mwin.lxw .mtitle svg.i,#mwin.lxw .mtitle .i{color:var(--lx-wine)!important;stroke-width:2.4;background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:0!important}
+#mwin.lxw .mtitle::before,#mwin.lxw .mtitle::after{display:none!important}
+#mwin.lxw .mpanel,#mwin.lxw .v3-prof{background-color:#fff!important;box-shadow:0 0 0 1.5px rgba(255,255,255,.96),0 0 0 2.5px rgba(238,206,186,.6),0 3px 9px rgba(110,50,36,.2),0 0 12px rgba(255,226,196,.6)!important;border:0!important}
+#mwin.lxw .v3-cav{background:var(--lx-btn)!important;box-shadow:0 0 0 1.5px rgba(255,214,160,.85),0 0 12px rgba(255,150,80,.6),inset 0 1px 0 rgba(255,190,190,.55)!important;font-family:var(--lx-font)!important;font-weight:900!important;color:#fff!important}
+/* шестте плочки под профила – като плочките с данни в референцията */
+#mwin.lxw .v3-sgrp{background:none!important;box-shadow:none!important;border:0!important;padding:0!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4u}
+#mwin.lxw .v3-spec{flex-direction:row!important;align-items:center!important;text-align:left!important;gap:9u!important;padding:9u 8u 9u 12u!important;border:0!important;border-radius:9u;
+  background:var(--lx-tile);box-shadow:0 0 0 1px rgba(255,255,255,.95),0 0 0 2px rgba(236,210,198,.5),0 2px 5px rgba(122,58,46,.16)}
+#mwin.lxw .v3-spec .si{background:none!important;box-shadow:none!important;border:0!important;width:auto!important;height:auto!important;color:var(--lx-wine)!important;font-size:27u!important}
+#mwin.lxw .v3-spec .si svg.i{color:var(--lx-wine)!important;stroke-width:2.3;font-size:1em!important;width:1em;height:1em}
+#mwin.lxw .v3-spec b{font-family:var(--lx-font)!important;font-weight:800!important;font-stretch:90%!important;color:var(--lx-ink)!important}
+#mwin.lxw .v3-spec>div>span{font-family:var(--lx-font)!important;font-stretch:90%!important;color:var(--lx-ink2)!important}
+/* табове */
+#mwin.lxw .ma{font-family:var(--lx-font)!important;font-weight:600!important;font-stretch:80%!important;color:var(--lx-ink)!important;background:var(--lx-tile)!important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.95),0 0 0 2px rgba(236,210,198,.5),0 2px 5px rgba(122,58,46,.16)!important;border:0!important}
+#mwin.lxw .ma svg.i{color:var(--lx-wine)!important;stroke-width:2.3}
+#mwin.lxw .ma.on,html.desk #mwin.lxw .mcv:not(.tab) .v3-info{color:#fff!important;background:var(--lx-btn)!important;
+  box-shadow:0 0 0 1px rgba(255,214,160,.85),0 0 13px rgba(255,130,60,.8),0 3px 8px rgba(90,0,12,.35),inset 0 1px 0 rgba(255,190,190,.55),inset 0 -6px 10px rgba(60,0,8,.28)!important;text-shadow:0 1px 2px rgba(50,0,6,.55)}
+#mwin.lxw .ma.on svg.i,html.desk #mwin.lxw .mcv:not(.tab) .v3-info svg.i{color:#fff!important}
+/* бутони */
+#mwin.lxw .v3-btn,#mwin.lxw .v3-hbtn,#mwin.lxw .nbtn{font-family:var(--lx-font)!important;font-stretch:86%!important}
+#mwin.lxw .v3-btn.pri,#mwin.lxw .nbtn.nsave{color:#fff!important;background:var(--lx-btn)!important;box-shadow:0 0 0 1px rgba(255,214,160,.8),0 0 9px rgba(255,150,80,.6),0 3px 8px rgba(90,0,12,.35),inset 0 1px 0 rgba(255,190,190,.55),inset 0 -6px 10px rgba(60,0,8,.28)!important}
+#mwin.lxw .v3-hbtn{color:var(--lx-ink)!important;background:var(--lx-tile)!important;box-shadow:0 0 0 1px rgba(255,255,255,.95),0 0 0 2px rgba(236,210,198,.6),0 2px 5px rgba(122,58,46,.2)!important}
+#mwin.lxw .v3-hbtn svg.i{color:var(--lx-wine)!important}
+#mwin.lxw .fgrid,#mwin.lxw .alist,#mwin.lxw .v3-meta,#mwin.lxw .ntext{font-family:var(--lx-font)}
+
+html:not(.desk) #mwin.lxw .v3-spec{padding:8u 4u 8u 7u!important;gap:6u!important}
+html:not(.desk) #mwin.lxw .v3-spec .si{font-size:22u!important}
+html:not(.desk) #mwin.lxw .v3-spec b{font-size:13.5u!important;font-stretch:72%!important}
+html:not(.desk) #mwin.lxw .v3-spec>div>span{font-size:11u!important;font-stretch:80%!important}
+html:not(.desk) #mwin.lxw .v3-rib{height:auto!important;padding:10u 0 4u}
+html:not(.desk) #mwin.lxw .v3-wt{font-size:21u!important}
+
+/* ---------- ФОРМИ И ОСТАНАЛИ ПРОЗОРЦИ (нов/редакция, събитие, компания, наем, поща, брокер, вградените табове) ----------
+   заглавната лента става заглавие като в референцията: бордо икона + тежък черен текст; панелите са бяло стъкло;
+   основният бутон е бордо със златен контур, останалите са бели плочки */
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.f-bar,.ev-bar,.bm-bar){position:relative!important;background:none!important;box-shadow:none!important;border:0!important;color:var(--lx-ink)!important}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.f-bar,.ev-bar,.bm-bar)::before,html body :is(.mwin:not(.lx),#nd-fwin) :is(.f-bar,.ev-bar,.bm-bar)::after{display:none!important}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.f-bar,.ev-bar,.bm-bar) :is(h2,h3,p,b,span){font-family:var(--lx-font)!important;font-weight:900!important;font-stretch:95%!important;color:var(--lx-ink)!important;text-shadow:none!important}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.f-bar,.ev-bar,.bm-bar) svg.i{color:var(--lx-wine)!important;background:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;stroke-width:2.3}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.fcv,.evcv,.bmcv){background:none!important;font-family:var(--lx-font)}
+html body :is(.mwin:not(.lx),#nd-fwin)>.mscroll{background:none!important}
+/* заглавия на секции */
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.ndg-h,.bsh,.tc-h),html body :is(.mwin:not(.lx),#nd-fwin) .ndsec>h3{font-family:var(--lx-font)!important;font-weight:900!important;font-stretch:94%!important;color:var(--lx-ink)!important;text-shadow:none!important;
+  background:none!important;box-shadow:none!important;clip-path:none!important;-webkit-clip-path:none!important;border:0!important}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.ndg-h,.bsh,.tc-h)::before,html body :is(.mwin:not(.lx),#nd-fwin) :is(.ndg-h,.bsh)::after,html body :is(.mwin:not(.lx),#nd-fwin) .ndsec>h3::before{display:none!important}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.ndg-h,.bsh) svg.i,html body :is(.mwin:not(.lx),#nd-fwin) .ndsec>h3 svg.i{color:var(--lx-wine)!important;background:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;stroke-width:2.3}
+/* панели */
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.ndg,.ndsec,.bsec,.bm-prof,.tcard){background-color:#fff!important;box-shadow:0 0 0 1.5px rgba(255,255,255,.96),0 0 0 2.5px rgba(238,206,186,.6),0 3px 9px rgba(110,50,36,.2),0 0 12px rgba(255,226,196,.6)!important;border:0!important}
+/* етикети и полета */
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.el,.lb){font-family:var(--lx-font)!important;font-weight:600!important;font-stretch:66%!important;color:var(--lx-ink2)!important}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.el,.lb) svg.i{color:var(--lx-wine)!important;stroke-width:2.2}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.in,.vv,.ndrow,.tc-help){font-family:var(--lx-font)!important;font-stretch:92%!important}
+html body :is(.mwin:not(.lx),#nd-fwin) .in{background:var(--lx-tile)!important;box-shadow:0 0 0 1.5px rgba(232,204,190,.85),0 2px 4px rgba(122,58,46,.12),inset 0 1px 0 #fff!important;color:var(--lx-ink)!important}
+html body :is(.mwin:not(.lx),#nd-fwin) .in:focus{box-shadow:0 0 0 2px #f3c35a,0 0 10px rgba(255,170,80,.55)!important}
+/* бутони и табове */
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.ea,.ba,.bt){font-family:var(--lx-font)!important;font-weight:700!important;font-stretch:84%!important;color:var(--lx-ink)!important;background:var(--lx-tile)!important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.95),0 0 0 2px rgba(236,210,198,.55),0 2px 5px rgba(122,58,46,.18)!important;border:0!important;text-shadow:none!important}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.ea,.ba,.bt) svg.i{color:var(--lx-wine)!important;stroke-width:2.3}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.ea.hot,.ba.hot,.bt.on){color:#fff!important;background:var(--lx-btn)!important;
+  box-shadow:0 0 0 1px rgba(255,214,160,.85),0 0 12px rgba(255,140,60,.7),0 3px 8px rgba(90,0,12,.35),inset 0 1px 0 rgba(255,190,190,.55),inset 0 -6px 10px rgba(60,0,8,.28)!important;text-shadow:0 1px 2px rgba(50,0,6,.55)!important}
+html body :is(.mwin:not(.lx),#nd-fwin) :is(.ea.hot,.ba.hot,.bt.on) svg.i{color:#fff!important}
+html body :is(.mwin:not(.lx),#nd-fwin) .ea.del{color:var(--lx-wine)!important}
+/* вграден във таб на карта (Редактирай, Документи, Собственик …) – без собствена рамка */
+html body .lx #nd-fwin.inline,html body .mwin.lxw #nd-fwin.inline{box-shadow:none!important;background:none!important;border:0!important}
+/* карта на брокер – име и стойности */
+html body .bwin .bm-prof :is(h2,h3,.bm-name){font-family:var(--lx-font)!important;font-weight:900!important;color:var(--lx-ink)!important;text-shadow:none!important}
+.mwin.lxw>.mscroll{padding-top:0}
+/* съдържанието започва под златната дъга на логото (тя стъпва върху горния ляв ъгъл на картата, както в референцията) */
+html.desk .mwin.lxw:not(.full)>.mscroll{padding-top:22u}
+html.lx-st .mwin.lxw:not(.full)>.mscroll{padding-top:20u}
+html.lx-ph .mwin.lxw:not(.full)>.mscroll{padding-top:11u}
+/* тъмните подложки на старите прозорци не се ползват – фонът е матовото стъкло на рамката */
+html body .mwin:not(.lx) :is(.bmcv,.evcv,.fcv,.mcv)::before,html body .mwin:not(.lx) :is(.bmcv,.mcv)::after{display:none!important}
+html body .bwin .mscroll,html body .ewin .mscroll,html body .fwin .mscroll{background:none!important}
+
+/* банковият модул и прегледът на документи са над картата и над логото */
+html body .bank-ov{z-index:95}
+/* изскачащата карта на наема – същата рамка и сияние */
+html body .odpop{border:2px solid rgba(255,246,226,.96)!important;background:linear-gradient(180deg,rgba(252,236,226,.98),rgba(247,224,210,.98))!important;font-family:var(--lx-font);
+  box-shadow:0 0 0 1px rgba(255,206,150,.55),0 0 14px rgba(255,196,120,.8),0 0 34px rgba(255,170,90,.38),inset 0 0 0 1px rgba(255,255,255,.55)!important}

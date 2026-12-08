@@ -1,0 +1,53 @@
+/* ===== СТРАНИЧЕН ПАНЕЛ по референцията (на всички страници; 151 px при 1536×1024) ===== */
+html.rail #ndside.lx-rail{--u:var(--lxu,1px);width:var(--rail,151px);padding:0;z-index:58;display:flex;flex-direction:column;align-items:stretch;font-family:var(--lx-font);
+  background:
+    linear-gradient(112deg,rgba(255,120,120,0) 38%,rgba(255,130,120,.13) 46%,rgba(255,120,120,0) 54%),
+    linear-gradient(68deg,rgba(255,120,120,0) 56%,rgba(255,140,120,.1) 63%,rgba(255,120,120,0) 70%),
+    radial-gradient(90% 34% at 0% 52%,rgba(214,26,44,.55),rgba(214,26,44,0) 70%),
+    linear-gradient(90deg,#74020f 0%,#5c000b 30%,#4c0007 62%,#3d0005 100%);
+  box-shadow:inset -2u 0 0 rgba(246,204,93,.75),inset -3u 0 6u rgba(255,190,90,.35),4u 0 18u rgba(30,0,8,.4)}
+html.rail #ndside.lx-rail::before,html.rail #ndside.lx-rail::after{display:none}
+
+/* горе: белият панел с логото и златната дъга (левият край на хедъра от референцията) */
+#ndside.lx-rail .sb-logo{position:relative;flex:none;display:block;width:100%;height:174u;margin:0;border-radius:0;background:none;box-shadow:none;overflow:visible;transform:none!important}
+#ndside.lx-rail .sb-logo svg{position:absolute;left:0;top:0;width:151u;height:190u;overflow:visible}
+#ndside.lx-rail .sb-logo img{position:absolute;left:8u;top:44u;width:135u;height:58u;object-fit:contain}
+
+#ndside.lx-rail .sb-nav{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:0;width:100%;padding:9u 12u 0 13u;overflow:visible}
+#ndside.lx-rail .sb-nav>.nv:first-child,#ndside.lx-rail .sb-nav>.nv:last-child{margin-top:0;margin-bottom:0}
+#ndside.lx-rail .sb-grp{flex:1 1 0;min-height:0;max-height:95u;display:flex;flex-direction:column;gap:0}
+#ndside.lx-rail .nv{position:relative;flex:1 1 0;width:100%;min-height:0!important;max-height:95u;height:auto;margin:0!important;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1u;
+  border:0;border-radius:17u;background:none;color:#fff;font:700 19.5u/1 var(--lx-font)!important;font-stretch:63%!important;letter-spacing:.1u;white-space:nowrap;cursor:pointer;animation:none;
+  text-shadow:0 2u 3u rgba(40,0,6,.75),0 0 8u rgba(40,0,6,.5);transition:background .2s,box-shadow .2s,transform .2s}
+#ndside.lx-rail .nv:hover{background:rgba(255,255,255,.07);transform:none}
+#ndside.lx-rail .nv .sb-3d{display:block;height:50u;width:auto;max-width:86u;object-fit:contain;filter:drop-shadow(0 3u 4u rgba(30,0,6,.55));pointer-events:none}
+#ndside.lx-rail .nv svg.i{width:44u;height:44u;font-size:44u;color:#fff}
+#ndside.lx-rail .nv>span{display:block;line-height:23u}
+/* активният: светло бордо поле със златен контур, сияние и златна черта вляво */
+#ndside.lx-rail .nv.on{color:#fff;background:linear-gradient(180deg,#b3202c 0%,#9c0f20 38%,#7a0514 100%);
+  box-shadow:0 0 0 2u #f3c35a,0 0 0 3u rgba(255,238,190,.6),0 0 14u rgba(255,170,80,.85),inset 0 2u 5u rgba(255,190,180,.5),inset 0 -8u 14u rgba(70,0,10,.35)}
+#ndside.lx-rail .nv.on::after{content:"";display:block;position:absolute;left:7u;top:16%;bottom:16%;width:3u;height:auto;border-radius:2u;background:linear-gradient(180deg,rgba(255,236,170,0),#ffe59a 25%,#f6c85a 75%,rgba(255,236,170,0));box-shadow:0 0 6u rgba(255,214,120,.9);transform:none;opacity:1}
+#ndside.lx-rail .sb-chev{position:absolute;right:6u;top:17u;width:24u;height:24u;margin:0;color:#f6c443;filter:drop-shadow(0 1u 2u rgba(40,0,6,.7));transition:transform .2s}
+#ndside.lx-rail .sb-chev path{stroke-width:3.4}
+#ndside.lx-rail .sb-dd[aria-expanded="true"] .sb-chev{transform:rotate(-90deg)}
+/* брояч на запитванията: златен кръг */
+#ndside.lx-rail .nv .nvq{position:absolute;left:auto;right:1u;top:1u;min-width:33u;height:33u;padding:0 6u;border-radius:17u;display:grid;place-items:center;font:800 19u/1 var(--lx-font);color:#3d1c00;text-shadow:none;
+  background:radial-gradient(circle at 36% 28%,#fff6c2,#f7cf55 45%,#e3a52b 100%);box-shadow:0 0 0 1u rgba(120,60,0,.35),0 2u 5u rgba(30,0,6,.5),0 0 8u rgba(255,206,110,.7)}
+#ndside.lx-rail .nv .nvq:empty{display:none}
+
+/* подменюто на „Имоти“ излиза встрани от панела */
+#ndside.lx-rail .sb-sub{position:fixed;left:calc(var(--rail,151px) + 8u);top:266u;z-index:95;width:250u;padding:8u;display:flex;flex-direction:column;gap:5u;border-radius:16u;
+  background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(255,247,243,.95));border:1.5u solid rgba(255,255,255,.96);box-shadow:0 0 0 1u rgba(238,206,186,.6),0 0 14u rgba(255,196,120,.75),0 10u 26u rgba(40,0,8,.4)}
+#ndside.lx-rail .sb-sub[hidden]{display:none}
+#ndside.lx-rail .sb-subi{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12u;height:52u;padding:0 14u;border-radius:12u;border:1u solid rgba(255,255,255,.95);color:var(--lx-ink);text-decoration:none;
+  font:600 17.5u/1.1 var(--lx-font);font-stretch:82%;text-align:left;background:var(--lx-tile);box-shadow:0 2u 5u rgba(122,58,46,.16),0 0 0 1u rgba(236,210,198,.5)}
+#ndside.lx-rail .sb-subi svg.i{width:28u;height:28u;color:var(--lx-wine);stroke-width:2.3}
+#ndside.lx-rail .sb-subi:hover,#ndside.lx-rail .sb-subi:focus-visible{border-color:#f3c35a;box-shadow:0 0 10u rgba(255,170,80,.6)}
+#ndside.lx-rail .sb-subi.on{color:#fff;background:var(--lx-btn);border-color:rgba(255,214,160,.85);box-shadow:0 0 10u rgba(255,140,60,.7),inset 0 1u 0 rgba(255,190,190,.55)}
+#ndside.lx-rail .sb-subi.on svg.i{color:#fff}
+
+#ndside.lx-rail .sb-foot{flex:none;width:100%;height:100u;padding:0 12u 6u 13u;border-top:0}
+#ndside.lx-rail .sb-ted{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;border:0;border-radius:17u;background:none;color:#fff;cursor:pointer;
+  font:700 19.5u/23u var(--lx-font);font-stretch:74%;text-shadow:0 2u 3u rgba(40,0,6,.75)}
+#ndside.lx-rail .sb-ted img{width:68u;height:69u;border-radius:0;background:none;box-shadow:none;object-fit:contain;filter:drop-shadow(0 3u 4u rgba(30,0,6,.55))}
+#ndside.lx-rail .sb-ted:hover{background:rgba(255,255,255,.07)}

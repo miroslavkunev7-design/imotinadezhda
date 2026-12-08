@@ -595,7 +595,7 @@
       [].forEach.call(dock.querySelectorAll(".nv"), function (b) {
         var c = b.cloneNode(true); c.classList.add("sb-i");
         /* „Имоти“ е падащо меню: Всички имоти · Управление на наеми · Архив имоти */
-        if (/crm-imoti\.html/.test(c.getAttribute("data-href") || "")) {
+        if (c.getAttribute("data-nav") === "Имоти" || /crm-imoti\.html/.test(c.getAttribute("data-href") || "")) {
           var grp = document.createElement("div"); grp.className = "sb-grp";
           var here = /crm-(imoti|naemi)\.html/.test(location.pathname);
           c.removeAttribute("data-href"); c.setAttribute("aria-expanded", here ? "true" : "false"); c.classList.add("sb-dd");
@@ -619,6 +619,7 @@
       foot.innerHTML = '<button type="button" class="sb-ted" data-ted title="Тед Асистент"><img src="assets/ash-bot.png" alt=""><span>Тед</span></button>';
       side.appendChild(foot);
       document.body.appendChild(side);
+      if (window.NDLux && window.NDLux.rail) window.NDLux.rail(side);
       side.addEventListener("click", function (e) { if (e.target.closest("[data-ted]") && window.NDAsh) { e.preventDefault(); NDAsh.open(); } });
       /* warm the next pages while the pointer is over the menu */
       side.addEventListener("mouseover", function (e) { var b = e.target.closest(".nv[data-href]"); if (!b || b._pf) return; b._pf = 1; var l = document.createElement("link"); l.rel = "prefetch"; l.href = b.getAttribute("data-href"); document.head.appendChild(l); });
@@ -627,8 +628,10 @@
     function apply() {
       var desk = root.clientWidth >= 1024 && root.clientWidth / innerHeight >= 1.2;
       var was = window.NDRAIL || 0;
-      window.NDRAIL = desk ? RAIL : 0;
+      /* ширината идва от референцията (151 px при 1536×1024) и се мащабира с екрана – crm-lux.js */
+      window.NDRAIL = desk ? (window.NDLux ? window.NDLux.railWidth() : RAIL) : 0;
       root.style.setProperty("--rail", window.NDRAIL + "px");
+      if (window.NDLux) root.style.setProperty("--lxu", window.NDLux.unit("desk") + "px");
       root.classList.toggle("rail", desk);
       if (desk) build();
       if (was !== window.NDRAIL) dispatchEvent(new Event("resize"));
