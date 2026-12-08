@@ -70,6 +70,7 @@ html.desk #canvas .cgrid{scrollbar-color:rgba(246,212,142,.7) transparent}
    ====================================================================== */
 #mwin .mcv{--u:2.74px;padding:0 0 calc(16*var(--u))}
 html.desk #mwin .mcv{--u:1.4px}
+#mwin .v3-fwrap{display:contents}
 
 /* --- телефон: кремав прозорец като картата на имота --- */
 html:not(.desk) #mwin{background:#fbeee2}
@@ -271,7 +272,7 @@ html.desk #mwin .mscroll{background:#2a050d;overflow-x:hidden;overflow-y:auto;sc
 html.desk #mwin .mcv{display:grid;isolation:isolate;width:2048px;height:auto;align-content:stretch;
   grid-template-columns:minmax(0,32fr) minmax(0,2fr) minmax(0,12fr) minmax(0,14fr);
   grid-template-rows:auto auto auto auto auto auto 1fr;
-  grid-template-areas:"wh wh wh wh" "pr pr pr pr" "sp sp sp sp" "tb tb tb tb" "th th th th" "info info ac ac" "info info no qk";
+  grid-template-areas:"wh wh wh wh" "pr pr pr pr" "sp sp sp sp" "tb tb tb tb" "th th th th" "da da ac ac" "pf no no qk";
   column-gap:calc(14*var(--u));padding:calc(28*var(--u)) calc(34*var(--u)) calc(30*var(--u))}
 html.desk #mwin .mcv::before{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
   background:radial-gradient(90% 60% at 50% 0%,rgba(46,6,16,.15),rgba(46,6,16,.55) 70%,rgba(30,4,10,.8)),linear-gradient(180deg,rgba(46,6,16,.25),rgba(46,6,16,.5)),url(assets/k-hero.jpg) center/cover no-repeat;
@@ -326,7 +327,9 @@ html.desk #mwin .mribbon{display:none}
 html.desk #mwin .mtitle{height:calc(34*var(--u));padding:0;gap:calc(10*var(--u));color:#3b0a0e;font:700 calc(19*var(--u))/1.15 var(--serif);text-shadow:0 0 calc(8*var(--u)) #fff8f0}
 html.desk #mwin .mtitle svg.i{width:calc(34*var(--u));height:calc(34*var(--u));padding:calc(8.5*var(--u));border-radius:50%;color:#ffe9b8;stroke-width:2.2;
   background:radial-gradient(circle at 35% 28%,#b42446 0%,#7d0f22 58%,#55071a 100%);box-shadow:0 0 0 calc(2*var(--u)) #f1c37f,0 0 calc(10*var(--u)) rgba(240,196,110,.55)}
+html.desk #mwin .m-data{grid-area:da}
 html.desk #mwin .m-act{grid-area:ac}
+html.desk #mwin .m-prefs{grid-area:pf;margin-bottom:0}
 html.desk #mwin .m-notes{grid-area:no;margin-bottom:0}
 html.desk #mwin .v3-quick{grid-area:qk;margin-bottom:0}
 html.desk #mwin #m-tabhost{grid-area:th;margin:0 0 calc(14*var(--u));align-self:start}
@@ -422,27 +425,3 @@ html.desk #mwin .m-act::after{width:46%!important}
 /* ===== 11.11 TASK-004: компютър – заглавието „Клиенти“ не стои върху кремавия клин под логото (злато върху крем) ===== */
 html.desk .ctop .hero-title{margin-top:17px}
 html.desk .ctop .hero-sub{margin-top:11px}
-
-/* The facts and preferences share one frame with simple section dividers. */
-#mwin .v3-fwrap{order:4;align-self:stretch;margin:0 calc(10*var(--u)) calc(12*var(--u));min-width:0;
-  border:1px solid #d5a467;border-radius:calc(18*var(--u));background:#fff7eb;box-shadow:0 calc(8*var(--u)) calc(22*var(--u)) rgba(55,12,24,.21)}
-html.desk #mwin .v3-fwrap{grid-area:info;align-self:start;margin:0}
-#mwin .mcv.tab .v3-fwrap{display:none}
-#mwin .mcv .v3-fwrap .mpanel{position:relative;margin:0;padding:calc(14*var(--u)) calc(16*var(--u));border:0;border-radius:0;background:transparent;box-shadow:none}
-#mwin .mcv .v3-fwrap .m-prefs{border-top:1px solid #dcb88a}
-#mwin .mcv .v3-fwrap .mpanel::after{display:none}
-#mwin .mcv .v3-fwrap .mtitle{display:flex;align-items:center;gap:calc(10*var(--u));height:auto;min-height:calc(32*var(--u));padding:0;
-  font:700 calc(19*var(--u))/1.18 var(--serif);color:#4d1424;text-shadow:none}
-#mwin .mcv .v3-fwrap .mtitle svg.i{width:calc(29*var(--u));height:calc(29*var(--u));padding:calc(6*var(--u));border-radius:50%;font-size:calc(16*var(--u))}
-#mwin .mcv .v3-fwrap #m-fields,#mwin .mcv .v3-fwrap #m-prefs{margin-top:calc(8*var(--u));padding:0}
-#mwin .mcv .v3-fwrap .dgrp{margin:0;border-radius:0;background:none;box-shadow:none}
-#mwin .mcv .v3-fwrap .dgrp::before{display:none}
-#mwin .mcv .v3-fwrap .dgrp+.dgrp{border-top:1px solid #e6c9a6}
-#mwin .mcv .v3-fwrap .dgh{min-height:calc(42*var(--u));height:auto;padding:calc(7*var(--u)) 0;border:0;text-shadow:none;font-size:calc(16*var(--u));text-transform:none}
-#mwin .mcv .v3-fwrap .dgrp+.dgrp .dgh{margin:0}
-#mwin .mcv .v3-fwrap .dgrp .dgb{padding:0}
-#mwin .mcv .v3-fwrap .dgrid .ditem{min-height:calc(38*var(--u));align-items:center}
-#mwin .mcv .v3-fwrap .ditem .dl{line-height:1.27!important;color:#68404a!important}
-#mwin .mcv .v3-fwrap .dgrid .ditem .dvv,#mwin .mcv .v3-fwrap .dgrid .ditem .dro,#mwin .mcv .v3-fwrap .dgrid .ditem .din{
-  font-size:calc(16.5*var(--u))!important;line-height:1.27!important;overflow-wrap:anywhere;text-shadow:none!important}
-html.desk #mwin .mcv .v3-fwrap #m-prefs{column-gap:calc(20*var(--u))}
