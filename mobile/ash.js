@@ -191,6 +191,7 @@
   var setTab = "voice";
   var PC_SETUP_URL = "https://github.com/miroslavkunev7-design/imotinadezhda/releases/latest/download/Ted-Setup-x64.exe";
   var MAC_SETUP_URL = "https://github.com/miroslavkunev7-design/imotinadezhda/releases/latest/download/Ted-Mac.dmg"; /* 0.1.8: Тед за Mac */
+  var TED_WEB_INSTALL_URL = "/mobile/ted/?install=1"; /* 0.1.14: уеб Тед с картичка „Добави на началния екран“ (iPhone/iPad/Android) */
   function renderSettings() {
     var sb = win.querySelector(".nda-set"), PROV = { gemini: "Google", openai: "OpenAI", anthropic: "Anthropic", openrouter: "OpenRouter", ollama: "Ollama", n8n: "n8n" };
     var TABS = [["voice", "Глас", I.spk], ["model", "Модел", "🧠"], ["chat", "Чат", "💬"], ["dict", "Диктовка", "🎤"]];
@@ -220,13 +221,20 @@
     } else if (setTab === "pc") {
       /* „Тед за Windows“ и (0.1.8) „Тед за Mac“ – отделна програма; влиза се със същия акаунт като в CRM. Връзките сочат към последната издадена версия. */
       var ua = navigator.userAgent, isWin = /Windows/i.test(ua), isMac = /Macintosh|Mac OS X/i.test(ua) && !(navigator.maxTouchPoints > 1);
+      /* 0.1.14: „Тед за iPhone/iPad“ и Android – уеб Тед (/mobile/ted/) като приложение на началния екран; връзката отваря Тед с картичка с указанията (install.js). */
+      var isIos = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1), isAndroid = /Android/i.test(ua);
+      var iosA = '<a class="nda-opt nda-pc" href="' + TED_WEB_INSTALL_URL + '"><span class="d">Добави на iPhone / iPad<small>Тед като приложение на началния екран · Safari → „Споделяне“ → „Добави към Начален екран“</small></span><em>Apple</em></a>';
+      var iosP = "<p><b>iPhone / iPad:</b> натиснете бутона – Тед се отваря и показва стъпките: „Споделяне“ (квадрат със стрелка) → „Добави към Начален екран“ → „Добави“. После Тед се пуска от иконката, без лентата на браузъра, с вашия акаунт.</p>";
+      var andA = '<a class="nda-opt nda-pc" href="' + TED_WEB_INSTALL_URL + '"><span class="d">Добави на Android<small>Chrome: „Инсталиране на приложение“ / „Добавяне към началния екран“</small></span><em>Android</em></a>';
       var winA = '<a class="nda-opt nda-pc" href="' + PC_SETUP_URL + '" target="_blank" rel="noopener"><span class="d">Инсталирай за Windows<small>Ted-Setup-x64.exe · Windows 10/11</small></span><em>.exe</em></a>';
       var macA = '<a class="nda-opt nda-pc" href="' + MAC_SETUP_URL + '" target="_blank" rel="noopener"><span class="d">Инсталирай за Mac<small>Ted-Mac.dmg · Intel и Apple Silicon · macOS 13 Ventura и по-нови</small></span><em>.dmg</em></a>';
       var winP = "<p>При първо стартиране Windows може да покаже „Windows защити компютъра ви“ – изберете „Повече информация“ → „Изпълни въпреки това“.</p>";
       var macP = "<p><b>Mac – първо пускане:</b> отворете Ted-Mac.dmg и плъзнете Ted Imoti Nadezhda в Applications (не я пускайте от прозореца на диска). Отворете я от Applications – Mac казва „Apple cannot check it…“ → натиснете Done / OK. После  → System Settings → Privacy &amp; Security → най-долу при „Ted Imoti Nadezhda was blocked“ натиснете „Open Anyway“ → паролата на Mac → „Open“. Само веднъж – после се отваря нормално, с вградения ChatGPT (вашия акаунт) вътре в програмата, както на Windows.</p>" +
         "<p style=\"opacity:.85\">Ако „Open Anyway“ не се появи: Terminal → <code>xattr -dr com.apple.quarantine \"/Applications/Ted Imoti Nadezhda.app\"</code> → Enter, после отворете програмата.</p>";
       html += '<div class="nda-sec"><h4>💻 Тед за компютър – пълна версия</h4><p>Отделна програма за Windows и Mac. Влизате със същия имейл или телефон и парола като в CRM и работите със същите клиенти, имоти, договори и документи според вашите права. ChatGPT (вашият акаунт) се свързва вътре в програмата – без отделен прозорец.</p>' +
-        (isMac ? macA + macP + winA : isWin ? winA + winP + macA : "<p><b>Програмата е за компютър (Windows или Mac).</b> Отворете CRM на компютъра и изберете ⚙ → „Пълна версия“, за да я изтеглите.</p>" + winA + macA) + "</div>";
+        (isMac ? macA + macP + winA : isWin ? winA + winP + macA : "<p><b>Програмата е за компютър (Windows или Mac).</b> Отворете CRM на компютъра и изберете ⚙ → „Пълна версия“, за да я изтеглите.</p>" + winA + macA) + "</div>" +
+        '<div class="nda-sec"><h4>📱 Тед на телефона – на началния екран</h4><p>Същият Тед с вашия акаунт, като отделно приложение на iPhone, iPad и Android – без изтегляне от магазин.</p>' +
+        (isIos ? iosA + iosP + andA : isAndroid ? andA + iosA : iosA + iosP + andA) + "</div>";
     } else {
       html += '<div class="nda-sec"><h4>Диктовка</h4><p>Микрофонът в чата и във всяко поле за бележка разпознава дословно на български.</p>' + sw("dictAuto", "Изпращай гласовия въпрос веднага", "иначе първо виждате текста и го пращате вие") + "</div>" +
         '<div class="nda-sec"><h4>Бележки</h4><p>Във всяка графа за бележка/описание в CRM има микрофон – докоснете, говорете, докоснете пак; текстът се добавя при курсора.</p></div>';

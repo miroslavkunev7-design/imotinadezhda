@@ -20,7 +20,7 @@ const DEV_CSP = META_CSP.split("; ").map((d) => {
 // Уеб версията (vite build --mode web → /mobile/ted/ на сайта): връзка към сайта и Supabase, работник (service worker) и манифест,
 // за да може Google Chrome да я инсталира като програма (Mac и Windows).
 const WEB_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' https://hyvwfsmjbaynozceookv.supabase.co https:; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
-const WEB_HEAD = '<link rel="manifest" href="manifest.webmanifest" />\n    <meta name="theme-color" content="#7a1226" />\n    <link rel="icon" href="icons/ted-192.png" />\n    <link rel="apple-touch-icon" href="icons/ted-192.png" />\n    <script src="register-sw.js" defer></script>';
+const WEB_HEAD = '<link rel="manifest" href="manifest.webmanifest" />\n    <meta name="theme-color" content="#7a1226" />\n    <link rel="icon" href="icons/ted-192.png" />\n    <link rel="apple-touch-icon" href="icons/ted-192.png" />\n    <meta name="apple-mobile-web-app-title" content="Тед" />\n    <link rel="stylesheet" href="install.css" />\n    <script src="register-sw.js" defer></script>\n    <script src="install.js" defer></script>';
 
 function csp(mode) {
   return {
