@@ -60,8 +60,10 @@ export default function ProjectFolder({ kase, chats, openChat, toast, onExport, 
         <div className="pf-sum"><Icon n="folder" /><span><b>{items.length ? items.length + (items.length === 1 ? " файл" : " файла") : "Празна папка"}</b>{items.length ? <small>{fmtSize(st.total)} на този компютър</small> : <small>Файловете на проекта се събират тук</small>}</span></div>
         <div className="pf-acts">
           <button className="b" onClick={() => pick.current && pick.current.click()} disabled={!!busy}>{busy === "add" ? <i className="spin" /> : <Icon n="upload" />}Добави файлове</button>
-          <button className="b" onClick={zip} disabled={!items.length || !!busy} data-testid="folder-zip">{busy === "zip" ? <i className="spin" /> : <Icon n="download" />}Изтегли папката</button>
-          <button className="b wine" onClick={() => onSaveCrm(kase, items)} disabled={!items.length || !!busy} data-testid="folder-crm"><Icon n="upload" />Запази в сайта</button>
+          {ted.web ? null : <>
+            <button className="b" onClick={zip} disabled={!items.length || !!busy} data-testid="folder-zip">{busy === "zip" ? <i className="spin" /> : <Icon n="download" />}Изтегли папката</button>
+            <button className="b wine" onClick={() => onSaveCrm(kase, items)} disabled={!items.length || !!busy} data-testid="folder-crm"><Icon n="upload" />Запази в сайта</button>
+          </>}
         </div>
         <input ref={pick} className="file-in" type="file" multiple data-testid="folder-in" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       </div>
@@ -90,7 +92,7 @@ export default function ProjectFolder({ kase, chats, openChat, toast, onExport, 
           })}
         </ul>
       ) : null}
-      <div className="note">Папката е на този компютър (шифрована, като Библиотеката). „Изтегли папката“ прави един ZIP и го записва там, където изберете. „Запази в сайта“ качва файловете в CRM при клиента на проекта или при имот – само след вашето потвърждение.</div>
+      <div className="note">{ted.web ? "Папката се пази в този браузър. Изтегляйте отделните файлове от списъка. Общ ZIP и запис в CRM са достъпни в настолния Тед." : "Папката е на този компютър (шифрована, като Библиотеката). „Изтегли папката“ прави един ZIP и го записва там, където изберете. „Запази в сайта“ качва файловете в CRM при клиента на проекта или при имот – само след вашето потвърждение."}</div>
     </div>
   );
 }

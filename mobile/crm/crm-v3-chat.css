@@ -130,13 +130,13 @@ html.desk #ocols #odet:empty::before{font:700 30px/1.4 var(--cond)!important;col
 #odet .c-info::before{content:"";position:absolute;right:0;top:0;bottom:0;width:46%;z-index:-1;pointer-events:none;
   background:url(assets/nd/ph20.jpg) 50% 50%/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
-#odet .c-info a,#odet .c-info span{height:54px!important;padding:0 22px!important;border-radius:18px!important;font:700 25px/1 var(--cond)!important;color:#14070a!important;
+#odet .c-info a,#odet .c-info button{display:inline-flex;align-items:center;gap:12px;height:54px!important;padding:0 22px!important;border-radius:18px!important;font:700 25px/1 var(--cond)!important;color:#14070a!important;
   background:linear-gradient(180deg,#fffdf9,#fcf1e7)!important;box-shadow:0 0 0 1.5px rgba(226,180,120,.75),0 0 14px rgba(255,214,160,.45),0 8px 14px -10px rgba(80,30,10,.45)!important}
 #odet .c-info svg.i{color:#7b1020!important;stroke-width:2.6!important}
 /* „Отвори в …“ – вторично действие, златно */
-#odet .c-info a.realpill{color:#3a1d00!important;background:linear-gradient(180deg,#f8dc98,#d9a254)!important;box-shadow:inset 0 0 0 1px rgba(255,248,220,.85),0 0 16px rgba(246,212,142,.6),0 8px 14px -10px rgba(80,40,0,.6)!important}
-#odet .c-info a[data-client]{color:#fff3dc!important;background:linear-gradient(135deg,#a3213a,#5e0716)!important;box-shadow:inset 0 0 0 1.5px #e6bf5b,0 0 16px rgba(230,191,91,.45)!important}
-#odet .c-info a[data-client] svg.i{color:#f8d777!important}
+#odet .c-info .realpill{color:#3a1d00!important;background:linear-gradient(180deg,#f8dc98,#d9a254)!important;box-shadow:inset 0 0 0 1px rgba(255,248,220,.85),0 0 16px rgba(246,212,142,.6),0 8px 14px -10px rgba(80,40,0,.6)!important}
+#odet .c-info [data-client]{color:#fff3dc!important;background:linear-gradient(135deg,#a3213a,#5e0716)!important;box-shadow:inset 0 0 0 1.5px #e6bf5b,0 0 16px rgba(230,191,91,.45)!important}
+#odet .c-info [data-client] svg.i{color:#f8d777!important}
 #odet .c-hint{flex:none;margin:16px 22px 0!important;padding:16px 24px!important;border-radius:20px!important;font:700 24px/1.4 var(--cond)!important;color:#14070a!important;
   background:linear-gradient(180deg,#fffdf9,#fcf3ea)!important;box-shadow:0 0 0 1.5px rgba(226,180,120,.6),0 0 12px rgba(255,214,160,.35)!important}
 #odet .c-hint b{color:#7b1020!important}
@@ -191,3 +191,64 @@ html.mini #odet .c-comp{margin:12px!important}
 html:not(.desk) #canvas .top .shade{background:linear-gradient(90deg,rgba(64,10,22,.92) 0%,rgba(64,10,22,.5) 24%,rgba(64,10,22,0) 40%),
   linear-gradient(180deg,rgba(64,10,22,0) 62%,rgba(64,10,22,.62) 70%,rgba(64,10,22,.62) 84%,rgba(64,10,22,0) 93%),
   linear-gradient(0deg,rgba(242,199,163,.2) 0%,rgba(242,199,163,0) 8%)!important}
+
+/* One conversation list, with a stable reading pane beside it. */
+html:not(.mini) .ocols .olist#olist {
+  margin-top: 24px;
+  padding: 3px 4px !important;
+  gap: 0 !important;
+  overflow: hidden;
+  border: 2px solid #e0b87f;
+  border-radius: 32px;
+  background: #fff7ed;
+}
+html.desk:not(.mini) .ocols .olist#olist { overflow-y: auto; }
+html:not(.mini) #olist .oc {
+  grid-template-columns: 113px minmax(0, 1fr) 70px 82px;
+  min-height: 152px;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border-bottom: 1.5px solid #e8caa5 !important;
+}
+html:not(.mini) #olist .oc:last-child { border-bottom: 0 !important; }
+html:not(.mini) #olist .oc.on { box-shadow: inset 6px 0 #800f2a !important; background: #f9e7d4 !important; }
+html:not(.mini) #olist .oc::before { width: 30%; opacity: .46; }
+#olist .oc .oca { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#odet .c-msgs .cb { font-weight: 500; }
+#odet .c-comp:focus-within { outline: 3px solid #a35455; outline-offset: 3px; }
+#odet :is(button,a,textarea):focus-visible, .otools button:focus-visible, #crail button:focus-visible {
+  outline: 3px solid #e6bf5b;
+  outline-offset: 4px;
+}
+.otools .o-q { background: #fff8ee !important; }
+.otools .o-q input { color: #381322 !important; font-weight: 700 !important; }
+.otools .o-q input::placeholder { color: #72565c !important; }
+.otools .o-q svg.i { color: #7b1020 !important; }
+
+@media (max-width: 720px) {
+  html:not(.mini) .oflow { min-height: 0; padding-bottom: 30px; }
+  html:not(.mini) .otools { flex-wrap: wrap; }
+  html:not(.mini) .otools .o-q { flex: 1 0 100%; height: 118px !important; }
+  html:not(.mini) .otools .o-q input { font-size: 41px !important; }
+  html:not(.mini) .c-filt { flex: 1; height: 108px; }
+  html:not(.mini) .c-filt button { flex: 1; justify-content: center; font-size: 36px; }
+  html:not(.mini) #ocols { display: block; }
+  html:not(.mini) #crail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px !important; padding: 20px 2px 0 !important; position: static; }
+  html:not(.mini) #crail .cpl { width: 100%; height: 122px; border-radius: 22px; display: flex; flex-direction: column; justify-content: center; gap: 9px; }
+  html:not(.mini) #crail .cpl svg { width: 44px; height: 44px; }
+  html:not(.mini) #crail .cpl small { position: static; transform: none; font-size: 28px !important; color: #5a1728 !important; text-shadow: none; }
+  html:not(.mini) #crail .cpl.on small { color: #fff4dc !important; }
+  html:not(.mini) #olist .oc { min-height: 184px; }
+  html:not(.mini) #olist .oc .on2 { font-size: 43px !important; }
+  html:not(.mini) #olist .oc .oca { font-size: 37px !important; }
+  html:not(.mini) #olist .oc .om { font-size: 31px !important; }
+  html:not(.mini) #ocols.reading #odet { margin: 20px 0 0; }
+  html:not(.mini) #odet .od-h h2 { font-size: 50px !important; }
+  html:not(.mini) #odet .od-h button { width: 114px !important; height: 114px !important; }
+  html:not(.mini) #odet .c-info :is(a,button) { height: 112px !important; font-size: 36px !important; }
+  html:not(.mini) #odet .c-msgs .cb { max-width: 88%; font-size: 40px !important; }
+  html:not(.mini) #odet .c-msgs .cb .tm { font-size: 29px; }
+  html:not(.mini) #odet .c-day { font-size: 30px !important; }
+  html:not(.mini) #odet .c-comp textarea { min-height: 104px; font-size: 41px !important; }
+  html:not(.mini) #odet .c-send { height: 114px !important; font-size: 39px !important; }
+}

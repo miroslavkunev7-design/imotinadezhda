@@ -34,10 +34,14 @@ async function idb(store, mode, fn) {
   const d = await db();
   return new Promise((res, rej) => { const tx = d.transaction(store, mode); const s = tx.objectStore(store); const q = fn(s); tx.oncomplete = () => res(q && "result" in q ? q.result : undefined); tx.onerror = () => rej(tx.error); });
 }
-const kvGet = (k) => idb("kv", "readonly", (s) => s.get(k)).catch(() => undefined);
-const kvSet = (k, v) => idb("kv", "readwrite", (s) => s.put(v, k)).catch(() => undefined);
-
-const secureStore = { available: () => true, read: (k) => LS.get("secure:" + k, null), write: (k, v) => LS.set("secure:" + k, v), remove: (k) => LS.del("secure:" + k) };
+const kvGet = (k) => idb("kv", "readonly", (s) => s.get(k));
+const kvSet = (k, v) => idb("kv", "readwrite", (s) => s.put(v, k));
+const storeError = () => ({ ok: false, error: "Браузърът не успя да отвори или запише локалните данни." });
+const secureStore = {
+  available: () => true, read: (k) => LS.get("secure:" + k, null),
+  write(k, v) { if (!LS.set("secure:" + k, v)) throw new Error("Session storage is unavailable"); },
+  remove: (k) => LS.del("secure:" + k),
+};
 const log = { info() {}, warn() {}, error() {} };
 
 /* ---------- събития ---------- */
@@ -144,22 +148,51 @@ export function createWebBridge() {
   /* ---- файлове и библиотека (IndexedDB, за влезлия служител) ---- */
   const libKey = () => "lib:" + uid();
   async function libRefs() { return (await kvGet(libKey())) || []; }
-  async function libSave(refs) { await kvSet(libKey(), refs); libHub.emit(); }
+  const tempFiles = new Map();
+  async function changeLibrary(change, key = libKey()) {
+    try {
+      const database = await db();
+      const items = await new Promise((resolve, reject) => {
+        const tx = database.transaction(["kv", "files"], "readwrite");
+        const refs = tx.objectStore("kv");
+        const request = refs.get(key);
+        let result;
+        request.onsuccess = () => {
+          result = change(request.result || [], tx.objectStore("files"));
+          refs.put(result, key);
+        };
+        tx.oncomplete = () => resolve(result);
+        tx.onabort = () => reject(tx.error);
+      });
+      libHub.emit();
+      return { ok: true, items };
+    } catch { return storeError(); }
+  }
   async function addFile({ name, mime, data, chatId, temporary, caseId, caseTitle, origin = "user" }) {
     const bytes = data instanceof Uint8Array ? data : b64ToBytes(data);
     if (!bytes.length || bytes.length > 20 * MB) return { ok: false, error: "Файлът е празен, повреден или по-голям от 20 MB.", code: "invalid" };
+    const owner = uid();
     const id = rid("f_"), blob = new Blob([bytes], { type: mime || "application/octet-stream" }), kind = kindOf(name, mime);
     const ref = { id, name: String(name).slice(0, 180), mime: mime || "application/octet-stream", size: bytes.length, kind, origin, createdAt: Date.now(),
       ...(chatId ? { chatId } : {}), ...(caseId && !temporary ? { caseId, caseTitle } : {}) };
     if (kind === "image") { const t = await makeThumb(blob); if (t) ref.thumb = t; }
-    await idb("files", "readwrite", (s) => s.put(blob, id)).catch(() => undefined);
-    if (!temporary) { const refs = await libRefs(); refs.unshift(ref); await libSave(refs.slice(0, 2000)); }
-    else { tempRefs.set(id, ref); }
+    if (temporary) tempFiles.set(id, { ref, blob, owner });
+    else {
+      const result = await changeLibrary((refs, files) => {
+        files.put(blob, id);
+        for (const old of refs.slice(1999)) files.delete(old.id);
+        return [ref, ...refs.slice(0, 1999)];
+      }, "lib:" + owner);
+      if (!result.ok) return result;
+    }
     return { ok: true, file: ref };
   }
-  const tempRefs = new Map();
-  async function refOf(id) { return tempRefs.get(id) || (await libRefs()).find((r) => r.id === id) || null; }
-  async function blobOf(id) { return idb("files", "readonly", (s) => s.get(id)).catch(() => null); }
+  const tempFileOf = (id) => {
+    const entry = tempFiles.get(id);
+    return entry?.owner === uid() ? entry : null;
+  };
+  async function refOf(id) { return tempFileOf(id)?.ref || (await libRefs()).find((r) => r.id === id) || null; }
+  async function blobOf(id) { return tempFileOf(id)?.blob || idb("files", "readonly", (s) => s.get(id)).catch(() => null); }
 
   /* ---- планирани задачи: проверка всяка минута, докато прозорецът е отворен ---- */
   const schedKey = () => "sched:" + uid();
@@ -170,7 +203,17 @@ export function createWebBridge() {
     if (changed) LS.set(schedKey(), items);
   }, 60000);
 
-  const openWin = (url) => { const w = window.open(url, "_blank", "noopener"); return w ? { ok: true } : { ok: false, error: "Браузърът спря новия прозорец – разрешете изскачащите прозорци." }; };
+  function openWin(url) {
+    if (url.startsWith("mailto:")) {
+      window.location.assign(url);
+      return { ok: true };
+    }
+    const w = window.open("about:blank", "_blank");
+    if (!w) return { ok: false, error: "Браузърът спря новия прозорец – разрешете изскачащите прозорци." };
+    w.opener = null;
+    w.location.replace(url);
+    return { ok: true };
+  }
   const chatgptUrl = (prompt) => { const q = String(prompt || "").trim(); return q && q.length < 7000 ? "https://chatgpt.com/?q=" + encodeURIComponent(q) : "https://chatgpt.com/"; };
 
   return {
@@ -187,14 +230,24 @@ export function createWebBridge() {
         const blob = base64 != null ? new Blob([b64ToBytes(base64)]) : new Blob([String(text || "")], { type: "text/plain;charset=utf-8" });
         download(suggestedName || "Тед.txt", blob); return { ok: true, path: "Изтегляния/" + (suggestedName || "Тед.txt") };
       },
-      storage: async () => { try { const e = await navigator.storage.estimate(); return { ok: true, bytes: e.usage || 0, quota: e.quota || 0 }; } catch { return { ok: true, bytes: 0 }; } },
-      clearTemp: async () => { tempRefs.clear(); return { ok: true }; },
+      storage: async () => {
+        const owner = uid();
+        try {
+          const [chats, refs] = await Promise.all([kvGet("chats:" + owner), libRefs()]);
+          return {
+            ok: true, chatsBytes: chats?.length ? new Blob([JSON.stringify(chats)]).size : 0,
+            libraryBytes: refs.reduce((sum, ref) => sum + ref.size, 0), libraryCount: refs.length,
+            tempBytes: [...tempFiles.values()].reduce((sum, file) => sum + (file.owner === owner ? file.blob.size : 0), 0),
+          };
+        } catch { return storeError(); }
+      },
+      clearTemp: async () => { tempFiles.clear(); return { ok: true }; },
       reportProblem: async () => openWin("mailto:kuneto77@abv.bg?subject=" + encodeURIComponent("Тед (уеб) – проблем")),
     },
     auth: {
       state: async () => session.state(),
       login: (args) => session.login(args),
-      logout: () => session.logout(),
+      logout: () => { tempFiles.clear(); return session.logout(); },
       onChange: (cb) => authHub.on(cb),
     },
     api: {
@@ -223,10 +276,23 @@ export function createWebBridge() {
     voice: { tts: (args) => voice.tts(args || {}), transcribe: (args) => voice.transcribe(args || {}) },
     store: {
       getSettings: async () => LS.get("settings", {}),
-      setSettings: async (patch) => { const s = Object.assign({}, LS.get("settings", {}), patch && typeof patch === "object" ? patch : {}); LS.set("settings", s); return s; },
-      loadChats: async () => ({ chats: (await kvGet("chats:" + uid())) || [] }),
-      saveChats: async (list) => { await kvSet("chats:" + uid(), Array.isArray(list) ? list : []); return { ok: true }; },
-      clearLocal: async () => { if (!(await ask("Да изтрия ли чатовете в този браузър?", "Изтриват се само чатовете на този компютър."))) return { ok: false, canceled: true }; await kvSet("chats:" + uid(), []); return { ok: true }; },
+      setSettings: async (patch) => {
+        const s = { ...LS.get("settings", {}), ...patch };
+        return LS.set("settings", s) ? s : storeError();
+      },
+      loadChats: async () => {
+        try { return { chats: (await kvGet("chats:" + uid())) || [] }; }
+        catch { return storeError(); }
+      },
+      saveChats: async (list) => {
+        try { await kvSet("chats:" + uid(), Array.isArray(list) ? list : []); return { ok: true }; }
+        catch { return storeError(); }
+      },
+      clearLocal: async () => {
+        if (!(await ask("Да изтрия ли чатовете в този браузър?", "Изтриват се локално запазените чатове."))) return { ok: false, canceled: true };
+        try { await kvSet("chats:" + uid(), []); return { ok: true }; }
+        catch { return storeError(); }
+      },
     },
     realgpt: {
       status: async () => ({ connected: false }),
@@ -255,9 +321,21 @@ export function createWebBridge() {
         if (ref.kind !== "text" && ref.kind !== "csv") return { ok: false, error: "В уеб версията се четат само текстови файлове – другите отиват към Тед като файлове.", code: "unsupported" };
         const text = await blob.text(); return { ok: true, doc: { name: ref.name, kind: ref.kind, text: text.slice(0, 60000), truncated: text.length > 60000 } };
       },
-      open: async (id) => { const b = await blobOf(id); if (!b) return { ok: false, error: "Файлът не е намерен." }; const u = URL.createObjectURL(b); window.open(u, "_blank"); setTimeout(() => URL.revokeObjectURL(u), 60000); return { ok: true }; },
+      open: async (id) => {
+        const ref = await refOf(id), b = ref && await blobOf(id);
+        if (!b) return { ok: false, error: "Файлът не е намерен." };
+        const plain = ["text", "csv"].includes(ref.kind);
+        if (!plain && !/^(application\/pdf|image\/(jpeg|png|webp|gif)|video\/mp4|audio\/mpeg)$/i.test(b.type)) {
+          download(ref.name, b);
+          return { ok: true };
+        }
+        const u = URL.createObjectURL(plain ? b.slice(0, b.size, "text/plain;charset=utf-8") : b);
+        const result = openWin(u);
+        setTimeout(() => URL.revokeObjectURL(u), 60000);
+        return result;
+      },
       save: async (id) => { const ref = await refOf(id), b = await blobOf(id); if (!ref || !b) return { ok: false, error: "Файлът не е намерен." }; download(ref.name, b); return { ok: true, path: "Изтегляния/" + ref.name }; },
-      forget: async (id) => { tempRefs.delete(id); return { ok: true }; },
+      forget: async (id) => { if (tempFileOf(id)) tempFiles.delete(id); return { ok: true }; },
     },
     browse: {
       test: async () => ({ ok: false, error: DESKTOP_ONLY, code: "off" }),
@@ -275,19 +353,38 @@ export function createWebBridge() {
     },
     library: {
       list: async ({ kind, q, limit, caseId } = {}) => {
-        let items = await libRefs();
+        let items;
+        try { items = await libRefs(); } catch { return storeError(); }
         if (kind) items = items.filter((r) => r.kind === kind);
         if (caseId) items = items.filter((r) => r.caseId === caseId);
         if (q) { const k = String(q).toLowerCase(); items = items.filter((r) => r.name.toLowerCase().includes(k)); }
         const totalBytes = items.reduce((a, r) => a + (r.size || 0), 0);
         return { ok: true, items: items.slice(0, Math.min(500, limit || 500)), totalBytes, count: items.length };
       },
-      remove: async (id) => { if (!(await ask("Да изтрия ли файла от библиотеката?"))) return { ok: false, canceled: true }; await libSave((await libRefs()).filter((r) => r.id !== id)); await idb("files", "readwrite", (s) => s.delete(id)).catch(() => undefined); return { ok: true }; },
-      clear: async () => { if (!(await ask("Да изтрия ли всички файлове от библиотеката в този браузър?"))) return { ok: false, canceled: true }; const refs = await libRefs(); await libSave([]); await Promise.all(refs.map((r) => idb("files", "readwrite", (s) => s.delete(r.id)).catch(() => undefined))); return { ok: true }; },
+      remove: async (id) => {
+        if (!(await ask("Да изтрия ли файла от библиотеката?"))) return { ok: false, canceled: true };
+        return changeLibrary((refs, files) => {
+          if (refs.some((ref) => ref.id === id)) files.delete(id);
+          return refs.filter((ref) => ref.id !== id);
+        });
+      },
+      clear: async () => {
+        if (!(await ask("Да изтрия ли всички файлове от библиотеката в този браузър?"))) return { ok: false, canceled: true };
+        return changeLibrary((refs, files) => { refs.forEach((ref) => files.delete(ref.id)); return []; });
+      },
       onChange: (cb) => libHub.on(cb),
     },
     projects: {
-      assign: async ({ caseId, caseTitle, fileIds } = {}) => { const ids = new Set(fileIds || []); const refs = await libRefs(); refs.forEach((r) => { if (ids.has(r.id)) { if (caseId) { r.caseId = caseId; r.caseTitle = caseTitle; } else { delete r.caseId; delete r.caseTitle; } } }); await libSave(refs); return { ok: true, files: refs.filter((r) => ids.has(r.id)) }; },
+      assign: async ({ caseId, caseTitle, fileIds } = {}) => {
+        const ids = new Set(fileIds || []);
+        const r = await changeLibrary((refs) => refs.map((ref) => {
+          if (!ids.has(ref.id)) return ref;
+          if (caseId) return { ...ref, caseId, caseTitle };
+          const { caseId: _id, caseTitle: _title, ...unassigned } = ref;
+          return unassigned;
+        }));
+        return r.ok ? { ok: true, files: r.items.filter((ref) => ids.has(ref.id)) } : r;
+      },
       saveAnswer: async ({ caseId, caseTitle, chatId, title, text } = {}) => { const bytes = new TextEncoder().encode(String(text || "")); return addFile({ name: (String(title || "Отговор").slice(0, 120)) + ".md", mime: "text/markdown", data: bytes, chatId, caseId, caseTitle, origin: "ted" }); },
       exportZip: async () => ({ ok: false, error: "ZIP на папката е в програмата за компютър. Тук изтеглете файловете един по един.", code: "unsupported" }),
       saveToCrm: async () => ({ ok: false, error: "Записът на папката в CRM е в програмата за компютър.", code: "unsupported" }),

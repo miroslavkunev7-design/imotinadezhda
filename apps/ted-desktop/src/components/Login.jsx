@@ -41,12 +41,12 @@ export default function Login({ onLogin, notice }) {
         <h1>Вход в Тед</h1>
         <p className="login-sub">Влезте с акаунта си в CRM на „Имоти Надежда“. Тед има същите права като вас в сайта.</p>
         <div className="fld"><label htmlFor="lg-id">Имейл или телефон</label>
-          <input id="lg-id" className="inp" value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" autoFocus disabled={busy} maxLength={200} /></div>
+          <input id="lg-id" className="inp" value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus disabled={busy} maxLength={200} /></div>
         <div className="fld"><label htmlFor="lg-pw">Парола</label>
           <input id="lg-pw" className="inp" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" disabled={busy} maxLength={200} /></div>
         {error ? <div className="err" role="alert">⚠️ {error}</div> : null}
         <button className="b wine login-btn" type="submit" disabled={busy}>{busy ? <><i className="spin" />Влизане…</> : "Вход"}</button>
-        <p className="login-note">Паролата не се пази на този компютър. Сесията се запазва шифровано за вашия профил в {OS}, ако {OS} го позволява. Забравена парола се възстановява от <button type="button" className="lnk" onClick={() => Promise.resolve(ted.app.openExternal(CRM_URL)).catch(() => {})}>входа в сайта</button>.</p>
+        <p className="login-note">{ted.web ? "Паролата не се пази. Сесията се запазва в този браузър. На споделен компютър излезте от профила след работа." : <>Паролата не се пази на този компютър. Сесията се запазва шифровано за вашия профил в {OS}, ако {OS} го позволява.</>} Забравена парола се възстановява от <button type="button" className="lnk" onClick={() => Promise.resolve(ted.app.openExternal(CRM_URL)).catch(() => {})}>входа в сайта</button>.</p>
       </form>
     </div>
   );

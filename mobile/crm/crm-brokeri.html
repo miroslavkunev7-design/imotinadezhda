@@ -1027,14 +1027,22 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   var PERMS=['Огледи','Клиенти','Публикации','Документи','Отчети'];
   var RESTR=[['own-clients','Само мои клиенти'],['no-finance','Без достъп до финансов модул'],['own-props','Само мои имоти'],['no-delete','Без изтриване на записи'],['lim-reports','Ограничен достъп до отчети'],['no-roles','Без промяна на роли']];
   var CLIENTS=[];
-  var base=[
-    {id:'nadezhda',name:'Мирослав Кънев',title:'Управител / Брокер',role:'Управител',pos:'Управител',phone:'+359 898 977 370',email:'kuneto77@abv.bg',office:'Шумен',photo:'broker-kunev-lg.jpg',thumb:'broker-kunev.jpg',rating:5,reviews:0,sales:true,rent:true,active:true,perms:['Огледи','Клиенти','Публикации','Документи','Отчети'],restr:[],clients:[],deals:0,listings:0}
-  ];
-  var DEMO={elena:1,georgi:1,maria:1,miroslav:1,viktoria:1};
   var favs={};
   try{favs=JSON.parse(localStorage.getItem('crm-broker-favs')||'{}')||{}}catch(e){}
   var brokers=[];
   var stars=function(r){var s='';for(var i=0;i<5;i++)s+=ic('star');return '<span class="stars" aria-hidden="true">'+s+'</span>'};
+
+  function ratingOf(value){
+    var r=Number(value);
+    return value!=null&&value!==''&&Number.isFinite(r)&&r>0&&r<=5?r:null;
+  }
+  function ratingHtml(b){
+    var rating=ratingOf(b.rating);
+    return rating===null?'Без оценки':stars(rating)+rating.toFixed(1)+' ('+Math.max(0,Number(b.reviews)||0)+')';
+  }
+  function contactValue(value){
+    return String(value||'').trim();
+  }
 
   /* ---------- scaling ---------- */
   var top=document.querySelector('.btop'),photo=top.querySelector('.photo'),ctrls=[].slice.call(top.querySelectorAll('.ctrl,.avatar')),
@@ -1088,19 +1096,20 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     counts();
     var q=$('b-q').value.trim().toLocaleLowerCase('bg');
     var list=brokers.filter(function(b){
-      if(cat==='sales'&&!b.sales)return false;if(cat==='rent'&&!b.rent)return false;if(cat==='top'&&b.rating<4.8)return false;
+      if(cat==='sales'&&!b.sales)return false;if(cat==='rent'&&!b.rent)return false;if(cat==='top'&&(ratingOf(b.rating)||0)<4.8)return false;
       if(office.value&&b.office!==office.value)return false;
       if(q&&b.name.toLocaleLowerCase('bg').indexOf(q)<0)return false;return true});
-    var s=sort.value;list.sort(function(a,b){return s==='name'?a.name.localeCompare(b.name,'bg'):s==='deals'?b.deals-a.deals:b.rating-a.rating||b.reviews-a.reviews});
+    var s=sort.value;list.sort(function(a,b){return s==='name'?a.name.localeCompare(b.name,'bg'):s==='deals'?(Number(b.deals)||0)-(Number(a.deals)||0):(ratingOf(b.rating)||0)-(ratingOf(a.rating)||0)||(Number(b.reviews)||0)-(Number(a.reviews)||0)});
     $('bgrid').innerHTML=list.length?list.map(function(b){
+      var phone=contactValue(b.phone), email=contactValue(b.email);
       return '<article class="bk'+(b.active?'':' off')+'" tabindex="0" data-id="'+b.id+'" aria-label="Карта на брокер '+esc(b.name)+'">'+
         '<span class="pt" style="background-image:url('+img(b.thumb&&b.thumb!=='avatar.jpg'?b.thumb:b.photo&&b.photo!=='avatar.jpg'?b.photo:'avatar-blank.svg')+')"></span>'+
         '<h3 class="nm">'+esc(b.name)+'</h3><p class="ti">'+esc(b.title||b.pos||b.role||'Брокер')+'</p>'+
-        '<p class="rt">'+stars(b.rating)+b.rating.toFixed(1)+' ('+b.reviews+')</p>'+
+        '<p class="rt">'+ratingHtml(b)+'</p>'+
         '<div class="tags">'+(b.sales?'<span class="tg">'+ic('house')+'Продажби</span>':'')+(b.rent?'<span class="tg">'+ic('key-round')+'Наеми</span>':'')+'</div>'+
         '<button class="hrt'+(favs[b.id]?' on':'')+'" data-fav="'+b.id+'" aria-pressed="'+!!favs[b.id]+'" aria-label="Любим брокер">'+ic('heart')+'</button>'+
-        '<div class="acts"><a class="ab call" href="tel:'+b.phone.replace(/\s/g,'')+'" data-stop>'+ic('phone')+'Обади се</a>'+
-        '<a class="ab msg" href="mailto:'+esc(b.email)+'" data-stop>'+ic('mail')+'Изпрати съобщение</a>'+
+        '<div class="acts">'+(phone?'<a class="ab call" href="tel:'+esc(phone.replace(/\s/g,''))+'" data-stop>'+ic('phone')+'Обади се</a>':'')+
+        (email?'<a class="ab msg" href="mailto:'+esc(email)+'" data-stop>'+ic('mail')+'Изпрати съобщение</a>':'')+
         '<span class="go" aria-hidden="true">'+ic('arrow-r')+'</span></div></article>'}).join('')
       :'<div class="empty">Няма брокери по избраните критерии.</div>';
     [].forEach.call($('bgrid').querySelectorAll('.nm'),function(n){var f=27.5,r=document.createRange();n.style.fontSize='';r.selectNodeContents(n);while(r.getBoundingClientRect().width>n.getBoundingClientRect().width-1&&f>20){f-=.5;n.style.fontSize=f+'px'}});
@@ -1133,10 +1142,13 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   function paint(){
     var d=draft;
     $('bm-name').textContent=d.name;$('bm-title').textContent=d.title||d.pos||d.role||'Брокер';
-    $('bm-rate').innerHTML=stars(d.rating)+d.rating.toFixed(1)+' ('+d.reviews+')';
+    $('bm-rate').innerHTML=ratingHtml(d);
     $('bm-photo').src=d.photoURL||img(d.photo&&d.photo!=='avatar.jpg'?d.photo:d.thumb&&d.thumb!=='avatar.jpg'?d.thumb:'avatar-blank.svg');$('bm-photo').onerror=function(){this.onerror=null;this.src=img('avatar-blank.svg')};$('bm-photo').alt=d.name;
-    var tel=$('bm-tel');tel.href='tel:'+d.phone.replace(/\s/g,'');tel.querySelector('span').textContent=d.phone;
-    var m=$('bm-mail');m.href='mailto:'+d.email;m.querySelector('span').textContent=d.email;$('bm-office-t').textContent='Офис '+d.office;
+    var tel=$('bm-tel'),phone=contactValue(d.phone);tel.hidden=!phone;tel.querySelector('span').textContent=phone;
+    if(phone)tel.href='tel:'+phone.replace(/\s/g,'');else tel.removeAttribute('href');
+    var m=$('bm-mail'),email=contactValue(d.email);m.hidden=!email;m.querySelector('span').textContent=email;
+    if(email)m.href='mailto:'+email;else m.removeAttribute('href');
+    $('bm-office-t').textContent=d.office?'Офис '+d.office:'Без посочен офис';
     $('bm-status').value=d.active?'Активен':'Неактивен';$('bm-stat-t').textContent=$('bm-status').value;$('bm-statw').classList.toggle('off',!d.active);
     roleChoices(d);$('bi-name').value=d.name;$('bi-pos').value=d.pos;$('bi-office').value=d.office;$('bi-phone').value=d.phone;$('bi-mail').value=d.email;
     $('bm-role-t').textContent=d.role;
@@ -1145,7 +1157,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     $('bm-perm').innerHTML=PERMS.map(function(p){return ck('perm',p,p,d.perms.indexOf(p)>=0)}).join('');
     $('bm-restr').innerHTML=RESTR.map(function(r){return ck('restr',r[0],r[1],d.restr.indexOf(r[0])>=0)}).join('');
     clients();
-    $('bm-stats').innerHTML=[['handshake',d.deals,'Сделки'],['house',d.listings,'Обяви'],['star',d.rating.toFixed(1),'Рейтинг'],['users',d.clients.length,'Клиенти']].map(function(s){return '<div class="bst">'+ic(s[0])+'<b>'+s[1]+'</b><span>'+s[2]+'</span></div>'}).join('');
+    $('bm-stats').innerHTML=[['handshake',d.deals,'Сделки'],['house',d.listings,'Обяви'],['star',ratingOf(d.rating)===null?'—':ratingOf(d.rating).toFixed(1),'Рейтинг'],['users',d.clients.length,'Клиенти']].map(function(s){return '<div class="bst">'+ic(s[0])+'<b>'+s[1]+'</b><span>'+s[2]+'</span></div>'}).join('');
   }
   function clients(){
     var d=draft;
@@ -1191,8 +1203,8 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     el.animate&&el.animate([{boxShadow:'0 0 0 3px #e3b25e,0 0 26px rgba(255,190,110,.9)'},{boxShadow:'0 0 0 1px rgba(226,176,120,.45),0 0 18px rgba(255,230,204,.95)'}],{duration:900})})});
   /* edits go into a draft until "Запази промените" */
   $('bi-name').addEventListener('input',function(){draft.name=this.value;$('bm-name').textContent=this.value||' '});
-  $('bi-phone').addEventListener('input',function(){draft.phone=this.value;var a=$('bm-tel');a.querySelector('span').textContent=this.value;a.href='tel:'+this.value.replace(/\s/g,'')});
-  $('bi-mail').addEventListener('input',function(){draft.email=this.value;var a=$('bm-mail');a.querySelector('span').textContent=this.value;a.href='mailto:'+this.value});
+  $('bi-phone').addEventListener('input',function(){draft.phone=this.value;var a=$('bm-tel'),phone=contactValue(this.value);a.hidden=!phone;a.querySelector('span').textContent=phone;if(phone)a.href='tel:'+phone.replace(/\s/g,'');else a.removeAttribute('href')});
+  $('bi-mail').addEventListener('input',function(){draft.email=this.value;var a=$('bm-mail'),email=contactValue(this.value);a.hidden=!email;a.querySelector('span').textContent=email;if(email)a.href='mailto:'+email;else a.removeAttribute('href')});
   $('bi-office').addEventListener('change',function(){draft.office=this.value;$('bm-office-t').textContent='Офис '+this.value});
   $('bi-pos').addEventListener('change',function(){draft.pos=this.value});
   $('bm-status').addEventListener('change',function(){draft.active=this.value==='Активен';$('bm-stat-t').textContent=this.value;$('bm-statw').classList.toggle('off',!draft.active)});
@@ -1260,9 +1272,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   ND.ready().then(function(){return ND.pref('favs-brokers',null)}).then(function(f){if(f&&typeof f==='object'){favs=f;try{localStorage.setItem('crm-broker-favs',JSON.stringify(favs))}catch(x){}}}).then(function(){return Promise.all([ND.load('brokers'),ND.load('clients')])}).then(function(r){
     ND.busy(0);
     CLIENTS.length=0;r[1].forEach(function(c){if(c.name)CLIENTS.push(c.name)});
-    if(!r[0].length){brokers=base.map(function(b){return Object.assign({},b)});return ND.sync('brokers',brokers)}
     brokers=r[0];
-    if(brokers.some(function(b){return DEMO[b.id]})){brokers=brokers.filter(function(b){return !DEMO[b.id]});ND.sync('brokers',brokers).catch(function(){})}
     var paths=brokers.map(function(b){return b.photo}).filter(function(p){return p&&/^brokers\//.test(p)});
     return ND.fileUrls(paths).then(function(m){window.IMG=Object.assign(window.IMG||{},m)});
   }).then(function(){

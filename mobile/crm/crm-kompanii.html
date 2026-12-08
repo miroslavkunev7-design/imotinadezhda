@@ -1193,7 +1193,7 @@ html.desk .fwin .mscroll{overflow:hidden}
     box.innerHTML='<header class="od-h">'+ic(ct.icon)+'<h2>'+esc(c.name)+'</h2>'+
         '<button type="button" data-edit aria-label="Редактирай компанията" title="Редактирай">'+ic('pencil')+'</button>'+
         '<button type="button" data-collapse aria-label="Свий" title="Свий">'+ic('chevron-up')+'</button></header>'+
-      '<div class="od-info"><span class="od-ph" style="background-image:url('+img(c.cat==='bank'||c.cat==='invest'||c.cat==='service'?'co-desc.jpg':ct.photo)+')"></span>'+
+      '<div class="od-case"><div class="od-info"><span class="od-ph" style="background-image:url('+img(c.cat==='bank'||c.cat==='invest'||c.cat==='service'?'co-desc.jpg':ct.photo)+')"></span>'+
         '<div class="od-c"><h4 class="v3-st">'+ic('building-2')+'Данни за контакт</h4>'+row('tag',ct.label,'','Вид дейност')+row('pin',c.address,'','Адрес')+row('phone',c.phone,c.phone?'tel:'+c.phone.replace(/\s/g,''):'','Телефон')+row('mail',c.email,c.email?'mailto:'+c.email:'','Имейл')+
           (c.web?'<a href="'+esc(web)+'" target="_blank" rel="noopener">'+ic('link')+'<i class="v3-l">Уебсайт:</i><b class="v3-v">'+esc(c.web)+'</b></a>':row('link','','','Уебсайт'))+'</div>'+
         '<div class="od-d">'+ic('file-text')+'<b>Описание</b><p>'+(c.desc?esc(c.desc):'<button type="button" class="v3-add" data-edit>+ добави</button>')+'</p></div></div>'+
@@ -1202,7 +1202,7 @@ html.desk .fwin .mscroll{overflow:hidden}
         return '<button type="button" class="oe" data-emp="'+e.id+'"><span class="ep" style="background-image:url('+img('co-emp'+(i%3)+'.jpg')+')"></span>'+ic('user-round')+
           '<span class="en"><b>'+esc(e.name)+'</b><span>'+esc(e.role||'—')+'</span></span><i class="sep"></i>'+
           '<span class="ek">'+(e.phone?'<span>'+ic('phone')+esc(e.phone)+'</span>':'')+(e.email?'<span>'+ic('mail')+esc(e.email)+'</span>':'')+(e.phone||e.email?'':'<span class="v3-add">+ добави контакт</span>')+'</span><span class="ar">'+ic('chev-r')+'</span></button>'}).join('')
-        :'<p class="none">Няма добавени служители.</p>')+'</div></div>';
+        :'<p class="none">Няма добавени служители.</p>')+'</div></div></div>';
   }
   function select(id,scroll){
     sel=(sel===id&&!desk)?null:id;renderList();renderDet();

@@ -4,7 +4,8 @@
   var LISTINGS_KEY = "ildjia-favorites";
   var UNITS_KEY = "nc-fav";
   var citySlugs = { "Шумен": "shumen", "Бургас": "burgas", "Варна": "varna", "Нови пазар": "novi-pazar" };
-  var money = new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
+  var money = new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  var area = new Intl.NumberFormat("bg-BG", { maximumFractionDigits: 2 });
   var status = document.getElementById("fav-status");
   var title = document.getElementById("fav-title");
   var retry = document.getElementById("fav-retry");
@@ -45,7 +46,7 @@
     (document.querySelector(".fav-row button") || title).focus();
   }
 
-  function item(key, id, label, href, note, image) {
+  function item(key, id, label, href, note, image, price) {
     var row = document.createElement("li");
     row.className = "fav-row";
     if (image) {
@@ -65,6 +66,12 @@
     meta.className = "fav-meta";
     meta.textContent = note;
     copy.append(name, meta);
+    if (price) {
+      var value = document.createElement("strong");
+      value.className = "fav-price";
+      value.textContent = price;
+      copy.append(value);
+    }
     var button = document.createElement("button");
     button.type = "button";
     button.textContent = "Премахни";
@@ -93,14 +100,15 @@
       var city = citySlugs[p.city] || citySlugs[p.region];
       var href = "/mobile/ilj.html#/property/" + encodeURIComponent(id) + (city ? "/" + city : "");
       var price = p.price > 0 ? money.format(p.price) + (p.deal === "rent" ? " / месец" : "") : "";
-      var note = [p.loc || [p.city, p.hood].filter(Boolean).join(", "), p.area > 0 ? p.area + " м²" : "", price].filter(Boolean).join(" · ");
-      return item(LISTINGS_KEY, id, p.title || p.name || "Имот", href, note, p.img);
+      var note = [p.loc || [p.city, p.hood].filter(Boolean).join(", "), p.area > 0 ? area.format(p.area) + "\u00a0м²" : ""].filter(Boolean).join(" · ");
+      return item(LISTINGS_KEY, id, p.title || p.name || "Имот", href, note, p.img, price);
     });
     var units = Object.keys(marks).filter(function (id) { return /^[1-6]$/.test(id) && marks[id] === true; }).map(function (id) {
       return item(UNITS_KEY, id, "Апартамент " + id, "/mobile/nc-shumen.html?u=" + id + "#plan", "Жилищна сграда — Шумен, кв. 366");
     });
     updateSection("listing", rows);
     updateSection("unit", units);
+    document.getElementById("fav-panel").hidden = !rows.length && !units.length;
     var count = ids.length + units.length;
     status.textContent = ids.length && loading ? "Зареждаме запазените обяви…" : count ? "Запазени на този браузър: " + count + "." : "Все още няма запазени имоти.";
     retry.hidden = !(ids.length && unavailable);

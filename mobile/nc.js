@@ -89,12 +89,12 @@
   A.contactForms = function (M, u) {
     var today = U.today(), opts = [["", "— целият проект —"]].concat(M.units.map(function (x) { return [x.id, x.code + " – " + NC.dict.ST[x.status]]; }));
     var priv = 'С изпращането приемате <a href="/privacy.html" target="_blank" rel="noopener">Политиката за поверителност</a>. Нужен е телефон или имейл.';
-    return NC.formHtml("nc-inquiry", "Изпрати запитване", "mail",
+    return '<div class="nc-requests">' + NC.formHtml("nc-inquiry", "Изпрати запитване", "mail",
       NC.input("q-name", "Име и фамилия", "text", { req: true, ac: "name", max: 200 }) + NC.input("q-phone", "Телефон", "tel", { ac: "tel", max: 40, ph: "+359" }) + NC.input("q-email", "Имейл", "email", { ac: "email", max: 200 }) +
       NC.input("q-unit", "Апартамент", "select", { value: u ? u.id : "", options: opts }) + NC.input("q-msg", "Съобщение", "ta", { wide: true, max: 1500 }), "Изпрати запитването", priv, NC.PH.inquiry) +
       NC.formHtml("nc-viewing", "Запази оглед", "calendar-check",
       NC.input("w-name", "Име и фамилия", "text", { req: true, ac: "name", max: 200 }) + NC.input("w-phone", "Телефон", "tel", { ac: "tel", max: 40, ph: "+359" }) + NC.input("w-email", "Имейл", "email", { ac: "email", max: 200 }) +
-      NC.input("w-date", "Желана дата", "date", { req: true, min: today }) + NC.input("w-unit", "Апартамент", "select", { value: u ? u.id : "", options: opts, wide: true }), "Запази час за оглед", priv + " Консултант ще потвърди часа.", NC.PH.viewing);
+      NC.input("w-date", "Желана дата", "date", { req: true, min: today }) + NC.input("w-unit", "Апартамент", "select", { value: u ? u.id : "", options: opts, wide: true }), "Запази час за оглед", priv + " Консултант ще потвърди часа.", NC.PH.viewing) + "</div>";
   };
   function check(f, p) {
     var n = f.querySelector("#" + p + "-name"), ph = f.querySelector("#" + p + "-phone"), em = f.querySelector("#" + p + "-email");

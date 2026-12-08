@@ -7,3 +7,64 @@ body.nc-public{background:#2a050d}
 .nc-home:focus-visible{outline:3px solid #f6d48e;outline-offset:3px}
 @media (hover:hover){.nc-home:hover{filter:brightness(1.06)}}
 body.nc-public .nc-flow{margin-bottom:28px}
+.nc-public .nc-stats{padding:10px;border:1px solid #e6b866;border-radius:26px;background:var(--cream);gap:0;align-items:stretch}
+.nc-public .nc-stat{border-radius:0;background:none;box-shadow:none;padding-block:12px;min-height:112px}
+.nc-public .nc-stat + .nc-stat{border-left:1px solid #dbc3a6}
+.nc-public .nc-requests{overflow:hidden;padding:0 12px;border:1px solid #ecd2ac;border-radius:30px;background:var(--cream);box-shadow:var(--cream-sh)}
+.nc-public .nc-requests > .ndg{padding:20px 14px;min-height:0;border:0;border-radius:0;background:none;box-shadow:none}
+.nc-public .nc-requests > .ndg + .ndg{border-top:1px solid #dcc2ab}
+.nc-public .nc-requests > .ndg > .ndg-img{display:none}
+.nc-public .nc-requests > .ndg > .ndg-h{position:static;height:auto;max-width:none;white-space:normal;margin:0 0 16px;padding:0;gap:12px;color:#5e0a1a;background:none;box-shadow:none;text-shadow:none;clip-path:none;line-height:1.2}
+.nc-public .nc-requests > .ndg > .ndg-h svg.i{color:#8d1530}
+.nc-public .ncx .nc-requests > .ndg > .ndg-f{margin:0;max-width:none}
+.nc-public .nc-requests .nc-ferr:empty{display:none}
+.nc-public .nc-requests .nc-fl select{padding-inline-end:36px;background:linear-gradient(180deg,#fffdf9,#fcf2e8);appearance:auto}
+.nc-public .nc-requests .nc-fl input,.nc-public .nc-requests .nc-fl textarea,.nc-public .nc-requests .nc-fl select{font-weight:700}
+.nc-public .nc-requests .nc-fl textarea{min-height:112px}
+.nc-public .nc-requests .nc-note a{text-underline-offset:.18em}
+.nc-public .nc-agency .nc-row .v{min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.nc-public .nc-cmp table{font-size:27px}
+.nc-public .nc-cmp thead th{font-size:28px}
+html:not(.desk) .nc-public .nc-stat + .nc-stat{border-left:0}
+html:not(.desk) .nc-public .nc-stat:not(:nth-child(3n+1)){border-left:1px solid #dbc3a6}
+html:not(.desk) .nc-public .nc-stat:nth-child(n+4){border-top:1px solid #dbc3a6}
+
+/* A readable public mobile canvas, independently of the CRM shell scale. */
+@media(max-width:650px){
+  .nc-public #canvas.ncv{zoom:.64!important;width:156.25vw!important;padding-top:278px!important}
+  .nc-public .nctop{height:278px!important;width:100%}
+  .nc-public .nctop .photo{left:auto!important;right:0;top:0!important;width:86%!important;height:100%;object-fit:cover;object-position:68% 50%}
+  .nc-public .nctop .swoosh{width:100%;height:auto}
+  .nc-public .nctop .logo-link{left:28px;top:28px;width:160px}
+  .nc-public .nctop .hero-title{top:173px!important;left:25px;font-size:clamp(38px,8.5vw,53px)!important;line-height:1.05}
+  .nc-public .nctop .hero-sub{top:226px!important;left:25px;right:20px;max-width:none;font-size:24px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nc-public .nc-home{left:auto!important;right:20px;top:30px;height:68px;padding-inline:24px;font-size:24px}
+  .nc-public .nc-flow{margin:12px 12px 28px;padding:20px 18px 30px;border-radius:26px}
+  .nc-public .nc-lhead{gap:16px;margin-bottom:18px}
+  .nc-public .nc-lhead h2{font-size:36px;line-height:1.18}
+  .nc-public .nc-lhead h2 svg.i{flex:none;font-size:34px}
+  .nc-public .nc-q{height:72px;flex-basis:100%}
+  .nc-public .nc-tab{flex-direction:column;justify-content:center;min-height:76px;height:auto;padding:8px 7px;font-size:24px;line-height:1.12;gap:6px;white-space:normal;overflow-wrap:anywhere;text-align:center;border-radius:18px}
+  .nc-public .nc-tab svg.i{font-size:28px}
+  .nc-public .nc-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;overflow:visible;margin:0;padding:0}
+  .nc-public .nc-head,.nc-public .nc-pv{gap:18px}
+  .nc-public .nc-strip{padding:17px 19px;gap:10px 14px;border-radius:24px}
+  .nc-public .nc-strip h2{font-size:39px}
+  .nc-public .nc-back{width:66px;height:66px;font-size:33px}
+  .nc-public .nc-stats{padding:9px}
+  .nc-public .nc-stat svg.i{font-size:29px}
+  .nc-public .nc-stat .nc-dot{width:22px;height:22px}
+  .nc-public .nc-stat b{font-size:34px}
+  .nc-public .nc-stat span{font-size:22px;font-weight:700}
+  .nc-public .nc-stat{min-height:88px}
+  .nc-public .ncx .ndg:not(.noimg) .ndg-f{max-width:none}
+  .nc-public .ncx .ndg>.ndg-img{opacity:.42}
+  .nc-public .ncx .ndg-h{padding-inline:22px 58px;font-size:28px}
+  .nc-public .nc-form .nc-btn{width:100%;white-space:normal}
+  .nc-public .nc-requests .nc-fl input,.nc-public .nc-requests .nc-fl select{min-height:70px;font-size:28px}
+  .nc-public .nc-locked{padding-inline:22px}
+  .nc-public .nc-stamp{font-size:clamp(46px,15vw,70px)!important;padding:13px 22px;letter-spacing:1px!important}
+  .nc-public .nc-row{grid-template-columns:33px minmax(0,1fr);gap:6px 12px}
+  .nc-public .nc-row .k{white-space:normal}
+  .nc-public .nc-row .v{grid-column:2;justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+}

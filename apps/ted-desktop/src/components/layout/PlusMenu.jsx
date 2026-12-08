@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { ted } from "../../bridge.js";
 import Icon from "../Icon.jsx";
 import { It, Pop } from "../ui.jsx";
 import { HINTS } from "../../lib/consts.js";
@@ -33,7 +34,7 @@ export default function PlusMenu({ pop, onClose, phone, sub, setSub, hints, onHi
       {/* Real GPT has no AI video of its own (docs/CONTRACT.md §9.6): the hint asks GPT for a prompt to open in ChatGPT. */}
       {rgOn
         ? <It ci="film" title="Видео" sub="в приложението ChatGPT (Sora) с вашия план – Тед подготвя заявката" check={hints.includes("video")} onClick={() => onHint("video")} />
-        : <It ci="film" title="Видео на имот" sub="AI разходка от снимките на обявата · платено, с потвърждение" onClick={a.video} />}
+        : <It ci="film" title="Видео на имот" sub={ted.web ? "Отвори CRM за AI разходка от снимките" : "AI разходка от снимките на обявата · платено, с потвърждение"} onClick={a.video} />}
       <It ci="doc" title="Документи от CRM" sub="прикачва се препратка, не файлът" onClick={a.docs} />
       <It ci="house" title="Имот от CRM" sub="търсене в имотите на агенцията" onClick={a.prop} />
       <It ci="folderPlus" title="Нов проект" sub="казус с памет на сървъра на Тед" onClick={a.newCase} />
@@ -51,7 +52,7 @@ export default function PlusMenu({ pop, onClose, phone, sub, setSub, hints, onHi
   } else {
     body = <>
       {!phone ? <div className="hd">Добави</div> : null}
-      <It ci="clip" title="Добави снимки и файлове" sub={rgOn ? "Real GPT: всякакви документи до 20 MB, до 10 файла" : "снимки и PDF (до 3), Word, Excel и текст"} onClick={a.files} />
+      <It ci="clip" title="Добави снимки и файлове" sub={ted.web ? "Снимки, PDF и текст · до 3 файла" : rgOn ? "Real GPT: всякакви документи до 20 MB, до 10 файла" : "снимки и PDF (до 3), Word, Excel и текст"} onClick={a.files} />
       <It ci="recent" title="Последни файлове" right={<Icon n="chevR" />} onClick={() => setSub("recent")} />
       <div className="sep" />
       {HINTS.map((h) => <It key={h.id} ci={h.icon} title={h.name} sub={rgOn ? (h.id === "image" ? "в панела ChatGPT с вашия план – Тед подготвя заявката" : undefined) : "добавя се като начало на въпроса"} check={hints.includes(h.id)} onClick={() => onHint(h.id)} />)}

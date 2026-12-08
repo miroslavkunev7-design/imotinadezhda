@@ -1,6 +1,7 @@
 import React from "react";
 import Icon from "../Icon.jsx";
 import { It, Pop } from "../ui.jsx";
+import { ted } from "../../bridge.js";
 import { EFFORTS, ENGINE_NOTE, RG_LIMITS, effortName, provEm } from "../../lib/consts.js";
 
 // The model list: shared by the top-bar model button („Тед ▾“ / „Real GPT · … ▾“) and „Разширени → Модел ›“.
@@ -12,6 +13,7 @@ export function ModelItems({ m, close }) {
     <It em="🤖" title="По подразбиране" sub="моделът, който сървърът на Тед избира сам" check={S.engine === "server" && !S.model} onClick={() => { patch({ engine: "server", model: "" }); close(); }} />
     {models.map((x) => <It key={x.id} em={provEm(x.provider)} title={x.name} sub={[x.note, x.vision ? "снимки" : "", x.pdf ? "PDF" : ""].filter(Boolean).join(" · ")} prov={x.provider} check={S.engine === "server" && S.model === x.id} onClick={() => { patch({ engine: "server", model: x.id }); close(); }} />)}
     {modelsErr ? <div className="info pop-info">Списъкът с модели не се зареди: {modelsErr} <button className="lnk" onClick={refreshModels}>Опитай отново</button></div> : null}
+    {ted.web ? null : <>
     <div className="grp">🔗 Real GPT · вашият ChatGPT план</div>
     <div className="grp-note" data-testid="engine-note-realgpt">{ENGINE_NOTE.realgpt}</div>
     {!rg.connected ? <It em="🔗" title="Продължи с ChatGPT" sub="вход с вашия ChatGPT акаунт в браузъра" prov="ChatGPT план" onClick={() => { close(); openRealGpt(); }} /> : <>
@@ -23,6 +25,7 @@ export function ModelItems({ m, close }) {
       <It icon="logout" title="Прекъсни връзката" sub="изход от ChatGPT акаунта в програмата" onClick={rgSignOut} />
     </>}
     <div className="info pop-info">{RG_LIMITS}</div>
+    </>}
   </>;
 }
 
@@ -58,7 +61,7 @@ export function AdvancedPop({ pop, onClose, sub, setSub, m, rgOn, modelLabel }) 
           : <>
             <div className="hd">Разширени</div>
             <It icon="bot" title="Модел" sub={modelLabel} right={<Icon n="chevR" />} onClick={() => setSub("model")} />
-            <It icon="bulb" title="Усилие" sub={rgOn ? effortName(m.S.rgEffort) : "само за Real GPT"} right={<Icon n="chevR" />} onClick={() => setSub("effort")} />
+            {ted.web ? null : <It icon="bulb" title="Усилие" sub={rgOn ? effortName(m.S.rgEffort) : "само за Real GPT"} right={<Icon n="chevR" />} onClick={() => setSub("effort")} />}
           </>}
     </Pop>
   );

@@ -477,3 +477,4 @@ html.desk .bsh em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-
 /* ===== 11.11 TASK-004: компютър – „Прикрепени клиенти (само за този брокер)“: бележката стоеше върху тъмната снимка (2.5:1);
    снимката на този раздел е по-тясна (както #bs-restr 32 %), бележката е върху кремавото стъкло ===== */
 html.desk #bs-clients .bimg{width:34%}
+ #bm-tel[hidden],#bm-mail[hidden]{display:none!important}

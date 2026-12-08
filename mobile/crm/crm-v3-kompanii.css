@@ -296,3 +296,22 @@ html:not(.desk) .ea.hot{min-width:0;flex:1.4}
 html:not(.desk) #canvas .top .shade{background:linear-gradient(90deg,rgba(64,10,22,.92) 0%,rgba(64,10,22,.5) 24%,rgba(64,10,22,0) 40%),
   linear-gradient(180deg,rgba(64,10,22,0) 62%,rgba(64,10,22,.62) 70%,rgba(64,10,22,.62) 84%,rgba(64,10,22,0) 93%),
   linear-gradient(0deg,rgba(242,199,163,.2) 0%,rgba(242,199,163,0) 8%)!important}
+
+/* A company and its staff are sections of one record. */
+#odet .od-case {
+  overflow: hidden;
+  border: 1.5px solid #efcd92;
+  border-radius: 30px;
+  background: var(--cream);
+  box-shadow: var(--ringc);
+}
+#odet .od-case .od-info { display: block; margin: 0; }
+#odet .od-case :is(.od-c, .od-d, .v3-esec) {
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  margin: 0;
+}
+#odet .od-case :is(.od-d, .v3-esec) { border-top: 2px solid #dcb987; }
+#odet .od-case :is(.od-d, .v3-esec)::after { display: none; }
+#odet .od-case .od-c :is(a, span) { min-width: 0; }

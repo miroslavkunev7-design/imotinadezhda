@@ -395,127 +395,96 @@ html.desk .mcv.tab .m-act{display:block}
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/><link rel="stylesheet" href="crm-premium.css"/>
 <link rel="stylesheet" href="crm-v3-klienti.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
-<style>
-html:not(.desk) #canvas .cpanel[data-cat=rent]{margin-top:0!important}
-html:not(.desk) #canvas .cpanel[data-cat=rent]::before{display:none!important}
-html.desk #canvas .flow{display:flex;flex-direction:column;overflow:hidden}
-html.desk #canvas .cgrid{flex:0 0 auto;height:var(--rowH)!important;min-height:0;display:flex}
-#canvas .cgrid .ccard{transition:zoom .36s cubic-bezier(.2,.7,.2,1)}
-@media (prefers-reduced-motion:reduce){#canvas .cgrid .ccard,.cpanel{transition:none}}
-.cpanel{transition:height .36s cubic-bezier(.2,.7,.2,1)}
-</style>
-<style id="kc-pc">
-/* ===== КАРТА НА КЛИЕНТ = КАРТА НА ИМОТ (09.11) =====
-   Същата карта като article.pc на страница Имоти: платно 973×878, снимка през цялата карта, преливаща в бяло под текста,
-   бяла стъклена рамка с топъл глоу, същите шрифтове и размери; умалява се със zoom като на Имоти. */
-#canvas .cgrid .ccard{position:relative;display:block;flex-shrink:0;width:973px;height:878px;padding:0;border-radius:46px;overflow:visible;text-align:left;cursor:pointer;font-family:var(--sans);color:#1b2a4e;
-  background:linear-gradient(160deg,rgba(255,255,255,.97) 0%,rgba(255,249,243,.8) 40%,rgba(255,246,238,.84) 66%,rgba(255,255,255,.97) 100%);
-  border:1.5px solid rgba(255,255,255,.98);
-  box-shadow:0 0 0 1px rgba(214,168,124,.34),0 18px 36px -6px rgba(105,38,20,.26),0 4px 12px rgba(105,38,20,.1),0 0 26px rgba(255,236,214,.85),inset 0 0 18px rgba(255,255,255,.95),inset 0 2px 1px #fff}
-#canvas .cgrid .ccard::after{display:none}
-#canvas .cgrid .ccard:focus-visible{outline:4px solid #d9a95a;outline-offset:5px}
-#canvas .ccard .pp{position:absolute;inset:9px;border-radius:37px;overflow:hidden;isolation:isolate;background:#e8dbcf;box-shadow:0 0 0 1px rgba(190,150,115,.22)}
-#canvas .ccard .pp img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block;opacity:1;filter:saturate(1.06) contrast(1.03);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
-@media (hover:hover){#canvas .ccard:hover .pp img{transform:scale(1.06)}}
-#canvas .ccard .pp:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,0) 33%,rgba(255,255,255,.17) 41%,rgba(255,255,255,.3) 46%,rgba(255,255,255,.44) 52%,rgba(255,255,255,.59) 57%,rgba(255,255,255,.68) 62%,rgba(255,255,255,.79) 68%,rgba(255,255,255,.88) 73%,rgba(255,255,255,.93) 77%,rgba(255,255,255,.95) 86%,rgba(255,255,255,.975) 100%);
-  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),inset 0 0 26px rgba(255,255,255,.42)}
-/* К# – бяло матово стъкло, винен текст (като „ID: P-1001“) */
-#canvas .ccard .pid{position:absolute;left:40px;top:32px;z-index:2;max-width:52%;height:82px;padding:0 27px;border-radius:23px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font:700 33px/79px var(--sans);color:#7b1020;letter-spacing:.2px;
-  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(244,241,243,.86));-webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);
-  border:1.5px solid rgba(255,255,255,.95);box-shadow:0 6px 16px rgba(30,10,20,.22),0 1px 3px rgba(30,10,20,.16),inset 0 1px 0 #fff,inset 0 -3px 7px rgba(200,190,196,.35)}
-/* статус на клиента: Активен = зелено стъкло; Потенциален = злато; В процес = вино; Неактивен = сиво (същите стилове като статусите на имотите) */
-#canvas .ccard .st{position:absolute;right:54px;top:32px;z-index:2;max-width:44%;height:78px;padding:0 26px;border-radius:22px;display:flex;align-items:center;gap:12px;white-space:nowrap;overflow:hidden;
-  font:700 30px/1 var(--sans);color:#fff;text-shadow:0 1px 2px rgba(60,0,15,.45);
-  background:linear-gradient(160deg,#55cc74 0%,#279a4b 50%,#14662f 100%);border:2.5px solid rgba(214,255,224,.85);
-  box-shadow:0 6px 16px rgba(10,70,30,.32),0 0 14px rgba(60,190,100,.32),inset 0 2px 2px rgba(220,255,230,.5),inset 0 -3px 7px rgba(0,40,15,.3)}
-#canvas .ccard .st i{display:block;width:18px;height:18px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.75);background:radial-gradient(circle at 35% 30%,#fff 0,#d9ffe2 45%,#7fe39a 100%)}
-#canvas .ccard .st.sold{background:linear-gradient(160deg,#ee4762 0%,#c81f3e 50%,#930f29 100%);border-color:rgba(255,216,222,.88);
-  box-shadow:0 6px 16px rgba(150,10,35,.4),0 0 20px rgba(235,55,85,.5),inset 0 2px 2px rgba(255,210,220,.55),inset 0 -3px 7px rgba(80,0,15,.3)}
-#canvas .ccard .st.sold i{background:radial-gradient(circle at 35% 30%,#fff 0,#ffd0d8 45%,#ff8fa2 100%)}
-#canvas .ccard .st.res{color:#4a3000;text-shadow:0 1px 0 rgba(255,255,255,.6);background:linear-gradient(180deg,rgba(255,245,216,.96),rgba(247,214,140,.94));border-color:rgba(255,255,255,.95);
-  box-shadow:0 6px 16px rgba(120,80,10,.26),0 0 14px rgba(255,200,100,.45),inset 0 2px 1px #fff,inset 0 -3px 7px rgba(200,140,40,.3)}
-#canvas .ccard .st.res i{background:radial-gradient(circle at 35% 30%,#ffd36a,#b8780e 70%)}
-#canvas .ccard .st.drf{color:#4a3a3a;text-shadow:0 1px 0 rgba(255,255,255,.6);background:linear-gradient(180deg,rgba(251,247,245,.95),rgba(229,219,213,.9));border-color:rgba(255,255,255,.95);
-  box-shadow:0 6px 16px rgba(40,20,20,.2),inset 0 2px 1px #fff,inset 0 -3px 7px rgba(150,120,110,.25)}
-#canvas .ccard .st.drf i{background:radial-gradient(circle at 35% 30%,#c9bcb5,#7d6e68 70%)}
-/* име, място, вид имот / стаи / бюджет, телефон – същите шрифтове и отстояния като заглавие / място / площ / цена на имота */
-#canvas .ccard .bd{position:absolute;left:40px;right:40px;bottom:46px;z-index:2;display:flex;flex-direction:column;align-items:flex-start}
-#canvas .ccard .tt{max-width:calc(100% + 20px);margin:0 -10px;padding:4px 10px;font:700 64px/1.05 var(--sans);color:#1b2a4e;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
-  text-shadow:0 0 3px rgba(255,255,255,.85),0 0 16px rgba(255,255,255,.85),0 0 34px rgba(255,255,255,.55)}
-#canvas .ccard .lc{margin-top:28px;max-width:100%;display:flex;align-items:center;gap:14px;font:700 39px/44px var(--sans);color:#1b2a4e;text-shadow:0 0 12px rgba(255,255,255,.85)}
-#canvas .ccard .lc span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#canvas .ccard .lc svg.i{font-size:44px;color:#7b1020;stroke-width:1.9;margin-left:-3px}
-#canvas .ccard .sp{margin-top:30px;max-width:100%;display:flex;align-items:center;gap:34px;overflow:hidden;font:700 36px/44px var(--sans);color:#1b2a4e;text-shadow:0 0 12px rgba(255,255,255,.85)}
-#canvas .ccard .sp>span{display:flex;align-items:center;gap:15px;min-width:0;white-space:nowrap}
-#canvas .ccard .sp .v{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#canvas .ccard .sp svg.i{font-size:44px;color:#7b1020;stroke-width:1.9;margin-left:-3px}
-#canvas .ccard .ft{margin-top:58px;min-height:56px;max-width:calc(100% - 280px);display:flex;align-items:center}
-#canvas .ccard .pr{min-width:0;display:flex;align-items:center;gap:14px;font:700 56px/1 var(--sans);color:#7b1020;white-space:nowrap;text-shadow:0 0 14px rgba(255,255,255,.9)}
-#canvas .ccard .pr span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#canvas .ccard .pr svg.i{font-size:46px;stroke-width:2.2}
-/* долу вдясно: Купува / Наема + кръгла стрелка (на мястото на „Продажба“ / снимки / ⋮) */
-#canvas .ccard .ex{position:absolute;right:40px;bottom:44px;z-index:3;display:flex;align-items:center;gap:12px}
-#canvas .ccard .tg,#canvas .ccard .mn{background:linear-gradient(180deg,rgba(255,255,255,.93),rgba(246,240,242,.82));
-  border:1.5px solid rgba(255,255,255,.95);box-shadow:0 5px 14px rgba(40,12,22,.18),0 0 0 1px rgba(214,168,124,.22),inset 0 1px 0 #fff,inset 0 -2px 5px rgba(200,190,196,.3)}
-#canvas .ccard .tg{height:60px;padding:0 21px 0 17px;border-radius:30px;display:flex;align-items:center;gap:10px;white-space:nowrap;font:700 25px/1 var(--sans);color:#4a1420}
-#canvas .ccard .tg svg.i{font-size:29px;color:#7b1020;stroke-width:2}
-#canvas .ccard .mn{position:relative;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:32px;color:#7b1020}
-#canvas .ccard .mn svg.i{stroke-width:2.6}
-/* телефон и компютър: една хоризонтална лента с огромни карти (умалението --cz идва от fit()) */
-#canvas .cgrid,#canvas .cgrid.off{display:flex;flex-wrap:nowrap;align-items:center;gap:30px;overflow-x:auto;overflow-y:hidden;
-  overscroll-behavior-x:contain;scroll-padding:0 20px;scrollbar-width:none;outline:0;-webkit-overflow-scrolling:touch;touch-action:pan-x}
-#canvas .cgrid::-webkit-scrollbar{display:none}
-#canvas .cgrid .ccard{zoom:var(--cz,.97);flex:none}
-html:not(.desk) #canvas .cgrid{min-height:var(--rowH,520px);padding:12px 8px 8px}
-/* 11.11: на телефон картите са една под друга и страницата се превърта надолу (не настрани) – по искане на собственика */
-html:not(.desk) #canvas .cgrid,html:not(.desk) #canvas .cgrid.off{flex-direction:column;align-items:center;gap:26px;overflow-x:hidden;overflow-y:visible;min-height:0;padding:14px 8px 10px;touch-action:pan-y;scroll-padding:0}
-html:not(.desk) #canvas .cgrid .ccard{zoom:var(--cz,.97);width:973px;max-width:100%}
-html:not(.desk) #canvas .cgrid .empty{width:100%}
-html.desk #canvas .cgrid{margin:0;padding:0 12px}
-html.desk #canvas .ccard .tg{height:66px;font-size:28px;border-radius:33px}
-html.desk #canvas .ccard .mn{width:66px;height:66px}
-#canvas .cgrid .empty{justify-self:stretch}
-/* ===== 10.11: шрифт и четливост като в „Карта на брокер“ – името серифно, останалото Roboto Condensed, получер и по-едър ===== */
-#canvas .cgrid .ccard{--sans:var(--cond)}
-#canvas .ccard .tt{font-family:var(--serif);font-size:60px;line-height:1.08;color:#1f1320}
-#canvas .ccard .pid{font-size:37px}
-#canvas .ccard .st{font-size:33px}
-#canvas .ccard .lc{font-size:44px}
-#canvas .ccard .sp{font-size:41px}
-#canvas .ccard .pr{font-size:63px}
-#canvas .ccard .tg{font-size:29px}
-html.desk #canvas .ccard .tg{font-size:32px}
-</style>
-<style id="kc-rows">
-/* ===== ЕДИН ТАБ (Продажба / Наем) + една лента огромни карти =====
-   Табовете са като „Продажби / Наеми“ в Имоти. Лентата се превърта със стрелки ‹ ›, плъзгане, колелце и ← →.
-   --rowH / --cz идват от fitDesk() и растат, когато филтрите са сгънати. */
-#canvas .cpanel[hidden],#canvas .cgrid[hidden]{display:none!important}
-html:not(.desk) #canvas .cpanel[data-cat=rent][hidden]{margin-top:0!important}
-html.desk #canvas .flow{position:relative;display:flex;flex-direction:column;height:calc(100% - 8px);min-height:0;
-  margin-left:var(--fm,30px);width:calc(var(--Wc,2072px) - 2*var(--fm,30px));padding:12px 26px 12px!important}
+<style id="kc-list">
+#canvas .cpanel[hidden],#canvas .cgrid[hidden],#canvas .filters[hidden],#canvas .filter-count[hidden]{display:none!important}
+#canvas .kdeal{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:0}
+#canvas .cpanel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;height:auto;flex:none;margin:0 0 18px!important}
+#canvas .cpanel .ctitle{position:static;min-width:0;gap:14px;line-height:1.15}
+#canvas .ctitle .ccount{margin-left:0;white-space:nowrap}
+#canvas .c-tools{display:flex;align-items:center;gap:12px}
+#canvas .c-tools .nd-new{position:static;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;height:58px!important;font:700 26px/1 var(--cond)}
+#canvas .c-filter-toggle{min-height:58px;gap:10px;padding:0 16px;border-radius:16px;white-space:nowrap;font-size:26px}
+#canvas .c-filter-toggle .nd-ff-chev{transform:none}
+#canvas .c-filter-toggle[aria-expanded=true] .nd-ff-chev{transform:rotate(180deg)}
+#canvas .filter-count{min-width:27px;padding:3px 6px;border-radius:20px;background:#fff0d3;color:#541021;text-align:center;line-height:1.05}
+#canvas .cpanel .filters{position:static;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr)) auto;grid-auto-rows:auto;gap:10px;padding:14px;border:1px solid #dcb480;border-radius:22px;background:#fff5e8}
+#canvas .cpanel .fld{height:64px;border-radius:12px;padding:0 14px;gap:8px;box-shadow:inset 0 0 0 1px #e4c9a8;background:#fffcf8}
+#canvas .cpanel .filters .fld{grid-column:auto;min-width:0}
+#canvas .cpanel .fld .val,#canvas .cpanel .fld input,#canvas .cpanel .f-more{font:700 25px/1.16 var(--cond);color:#44131c}
+#canvas .cpanel .fld input{font-weight:400}
+#canvas .cpanel .fld .val::before{display:block;color:#6b4943;font:400 18px/1.08 var(--cond);margin-bottom:2px}
+#canvas .cpanel .f-city .val::before{content:'Град'}
+#canvas .cpanel .f-hood .val::before{content:'Квартал'}
+#canvas .cpanel .f-type .val::before{content:'Вид имот'}
+#canvas .cpanel .f-sort .val::before{content:'Подредба'}
+#canvas .cpanel .fld>svg.i{font-size:24px}
+#canvas .cpanel .filters .f-more{justify-content:center;min-width:128px;padding-inline:12px}
+#canvas .cpanel .filters .f-more.set{color:#fff3dc}
+#canvas .cpanel .filters .f-more.set>svg.i{color:#ffe1a6}
+#canvas .c-filter-reset{justify-self:end;grid-column:1/-1;min-height:48px;padding:0 12px;color:#68162b;font:700 24px/1 var(--cond);text-decoration:underline;text-underline-offset:.18em}
+#canvas .c-filter-toggle:focus-visible,#canvas .c-filter-reset:focus-visible,#canvas .cpanel .nd-new:focus-visible{outline:3px solid #dca855;outline-offset:3px}
+
+html.desk #canvas .flow{display:flex;flex-direction:column;overflow:hidden;height:calc(100% - 8px);min-height:0;margin-left:var(--fm,30px);width:calc(var(--Wc,2072px) - 2*var(--fm,30px));padding:12px 26px 12px!important}
 html.desk #canvas .flow::before{display:none}
-html.desk #canvas .cpanel{width:auto;height:262px;flex:none;transition:height .36s cubic-bezier(.2,.7,.2,1)}
-html.desk.nd-ffold #canvas .cpanel{height:82px}
-html.desk #canvas .cpanel .nd-new{left:auto!important;right:0!important;top:10px!important;width:auto;justify-content:center}
-html.desk #canvas .f-q{grid-column:span 17}html.desk #canvas .f-more{grid-column:span 7}
-html.desk #canvas .f-city,html.desk #canvas .f-hood,html.desk #canvas .f-type,html.desk #canvas .f-sort{grid-column:span 12}
-html.desk #canvas .f-q{order:1}html.desk #canvas .f-more{order:2}html.desk #canvas .f-city{order:3}html.desk #canvas .f-hood{order:4}html.desk #canvas .f-type{order:5}html.desk #canvas .f-sort{order:6}
-html.desk #canvas .cgrid{flex:1 1 auto;min-height:0;height:var(--rowH,640px);
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%)}
-html.desk #canvas .cgrid .ccard{zoom:var(--cz,.62)}
-html.desk #canvas .cgrid .empty{flex:1 1 auto;align-self:center}
-/* 11.11: на компютър картите на клиентите са в мрежа като в „Имоти“ (по 4 на ред, превъртане надолу), без лента настрани */
-html.desk #canvas .cgrid:not(.off):not([hidden]){display:grid!important;grid-template-columns:repeat(auto-fill,527px);justify-content:center;align-content:start;gap:30px 30px;
-  overflow-x:hidden!important;overflow-y:auto!important;scroll-snap-type:none!important;height:auto!important;flex:1 1 0!important;min-height:0!important;-webkit-mask-image:none;mask-image:none;padding:6px 12px 18px;touch-action:pan-y}
-html.desk #canvas .cgrid .ccard{zoom:.5416!important}
-html.desk #canvas .cgrid .empty{grid-column:1/-1}
-html.desk #canvas .cpanel.kb .ctitle svg.i{box-shadow:0 0 0 calc(2*var(--q)) #ffe1a0,0 0 calc(18*var(--q)) rgba(255,214,130,.95)}
-html:not(.desk) #canvas .cpanel{height:197px;transition:height .36s cubic-bezier(.2,.7,.2,1)}
-html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
+#canvas .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,472px),1fr));grid-auto-rows:max-content;gap:18px;padding:5px 5px 18px;align-content:start}
+html.desk #canvas .cgrid{height:auto;flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#d6aa70 transparent}
+#canvas .cgrid .empty{grid-column:1/-1;align-self:start}
+#canvas .cgrid .ccard{position:relative;display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;gap:18px;min-width:0;min-height:276px;isolation:isolate;
+  padding:22px;border:1px solid #e8bb7e;border-radius:24px;overflow:hidden;text-align:left;background:#fff9f2;color:#371921;
+  box-shadow:0 5px 12px rgba(48,9,16,.22);font:700 28px/1.18 var(--cond)}
+#canvas .ccard .pp{position:absolute;inset:0 0 0 auto;z-index:-1;width:40%;pointer-events:none;overflow:hidden;mask-image:linear-gradient(90deg,transparent 0,#000 63%)}
+#canvas .ccard .pp img{width:100%;height:100%;display:block;object-fit:cover;opacity:.43}
+#canvas .ccard .cmeta,#canvas .ccard .cf{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+#canvas .ccard .pid,#canvas .ccard .st{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:7px 12px;border-radius:30px;font:700 21px/1.1 var(--cond);white-space:nowrap}
+#canvas .ccard .pid{background:#f5e8d8;color:#67162a}
+#canvas .ccard .st{background:#e5f1e7;color:#235338}
+#canvas .ccard .st i{width:9px;height:9px;background:currentColor;border-radius:50%;flex:none}
+#canvas .ccard .st.res{background:#ffedc5;color:#694913}
+#canvas .ccard .st.sold{background:#f4dee5;color:#791f36}
+#canvas .ccard .st.drf{background:#eeebe8;color:#554b46}
+#canvas .ccard .bd{display:grid;align-content:start;gap:9px;min-width:0}
+#canvas .ccard .tt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:700 35px/1.13 var(--serif);color:#38151e;text-shadow:0 0 12px #fffaf5}
+#canvas .ccard .lc,#canvas .ccard .sp,#canvas .ccard .sp>span,#canvas .ccard .pr,#canvas .ccard .ex,#canvas .ccard .tg{display:flex;align-items:center;gap:7px;min-width:0}
+#canvas .ccard .lc span,#canvas .ccard .pr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#canvas .ccard .lc,#canvas .ccard .sp{font-size:24px;color:#51353a;text-shadow:0 0 8px #fffaf5}
+#canvas .ccard .sp{gap:7px 16px;flex-wrap:wrap}
+#canvas .ccard .i{color:#7b1020}
+#canvas .ccard .cf{border-top:1px solid #dfb98f;padding-top:12px}
+#canvas .ccard .pr{color:#741b33;font-size:30px}
+#canvas .ccard .ex{flex:none;color:#67162a}
+#canvas .ccard .tg{white-space:nowrap;font-size:21px}
+#canvas .ccard .mn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f4e3d4;font-size:22px}
+#canvas .ccard:focus-visible{outline:3px solid #7b1020;outline-offset:2px}
+@media (hover:hover){#canvas .ccard:hover{border-color:#9c652c;box-shadow:0 8px 18px rgba(48,9,16,.26)}}
+
+html:not(.desk) #canvas .cpanel[data-cat=rent]::before{display:none!important}
+html:not(.desk) #canvas .cpanel{gap:12px;margin-bottom:12px!important}
+html:not(.desk) #canvas .cpanel .ctitle{font-size:36px;gap:8px}
+html:not(.desk) #canvas .ctitle svg.i{width:44px;height:44px;padding:9px}
+html:not(.desk) #canvas .ctitle .ccount{font-size:27px}
+html:not(.desk) #canvas .c-filter-toggle,html:not(.desk) #canvas .c-tools .nd-new{min-height:116px;height:116px!important;border-radius:20px;font-size:34px}
+html:not(.desk) #canvas .c-filter-toggle .nd-ff-chev{display:none}
+html:not(.desk) #canvas .c-filter-toggle svg.i{font-size:29px;width:29px;height:29px}
+html:not(.desk) #canvas .cpanel .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:15px}
+html:not(.desk) #canvas .cpanel .fld{height:98px;padding-inline:18px}
+html:not(.desk) #canvas .cpanel .fld .val,html:not(.desk) #canvas .cpanel .fld input,html:not(.desk) #canvas .cpanel .f-more{font-size:35px}
+html:not(.desk) #canvas .cpanel .fld .val::before{font-size:24px}
+html:not(.desk) #canvas .cpanel .fld>svg.i{font-size:30px}
+html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
+html:not(.desk) #canvas .cgrid{grid-template-columns:minmax(0,1fr);gap:22px;padding:6px 4px 16px}
+html:not(.desk) #canvas .ccard{min-height:380px;padding:30px;gap:21px;border-radius:34px}
+html:not(.desk) #canvas .ccard .tt{font-size:50px}
+html:not(.desk) #canvas .ccard .lc,html:not(.desk) #canvas .ccard .sp{font-size:34px}
+html:not(.desk) #canvas .ccard .pid,html:not(.desk) #canvas .ccard .st,html:not(.desk) #canvas .ccard .tg{font-size:32px}
+html:not(.desk) #canvas .ccard .pr{font-size:39px}
+html:not(.desk) #canvas .ccard .mn{width:48px;height:48px;font-size:30px}
+html:not(.desk) #canvas .ccard .cf{padding-top:18px}
+@media (max-width:355px){
+  html:not(.desk) #canvas .cpanel{grid-template-columns:minmax(0,1fr)}
+  html:not(.desk) #canvas .c-tools{justify-content:space-between}
+  html:not(.desk) #canvas .c-tools .nd-new{flex:1}
+  html:not(.desk) #canvas .c-filter-toggle{flex:1}
+}
 </style>
 </head>
 <body>
@@ -630,17 +599,21 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
         <path d="M720 1 C 650 5 610 30 562 50 C 532 62 500 64 450 64 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
       </svg>
       <h2 class="ctitle" id="t-sales"><svg class="i"><use href="#users"/></svg>Клиенти – Купувачи<span class="ccount" id="cnt-sales"></span></h2>
-      <button type="button" class="nd-new" data-new="sales" aria-label="Нов клиент – купувач"><svg class="i"><use href="#user-plus"/></svg>Нов клиент</button>
-      <div class="filters">
+      <div class="c-tools">
+        <button type="button" class="nd-ffold-btn c-filter-toggle" aria-expanded="false" aria-controls="filters-sales"><svg class="i" aria-hidden="true"><use href="#list-filter"/></svg><span>Филтри</span><span class="filter-count" aria-hidden="true" hidden></span><svg class="i nd-ff-chev" aria-hidden="true"><use href="#chev-d"/></svg></button>
+        <button type="button" class="nd-new" data-new="sales" aria-label="Нов клиент – купувач"><svg class="i"><use href="#user-plus"/></svg>Нов клиент</button>
+      </div>
+      <div class="filters" id="filters-sales" hidden>
         <label class="fld f-q"><svg class="i"><use href="#search"/></svg><input id="q-sales" type="search" placeholder="Търси клиент, телефон или К#…" autocomplete="off" aria-label="Търси клиент в купувачи"></label>
         <label class="fld f-city"><svg class="i"><use href="#pin"/></svg><span class="val"></span><svg class="i chev"><use href="#chev-d"/></svg><select id="city-sales" aria-label="Град"></select></label>
         <label class="fld f-hood"><svg class="i"><use href="#pin"/></svg><span class="val"></span><svg class="i chev"><use href="#chev-d"/></svg><select id="hood-sales" aria-label="Квартал"></select></label>
         <label class="fld f-type"><svg class="i"><use href="#house"/></svg><span class="val"></span><svg class="i chev"><use href="#chev-d"/></svg><select id="type-sales" aria-label="Вид имот"></select></label>
         <label class="fld f-sort"><svg class="i"><use href="#list-filter"/></svg><span class="val"></span><svg class="i chev"><use href="#chev-d"/></svg><select id="sort-sales" aria-label="Сортиране"></select></label>
         <button type="button" class="fld f-more" id="more-sales" aria-label="Още филтри – купувачи"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 6h11M18 6h3M3 12h5M12 12h9M3 18h13M20 18h1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Още</button>
+        <button type="button" class="c-filter-reset" data-reset>Изчисти филтрите</button>
       </div>
     </section>
-    <div class="cgrid" id="grid-sales" data-cat="sales" data-nd-hs data-h="196"></div>
+    <div class="cgrid" id="grid-sales" data-cat="sales"></div>
 
     <!-- ============ RENT ============ -->
     <section class="cpanel" data-cat="rent" aria-labelledby="t-rent" hidden>
@@ -650,17 +623,21 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
         <path d="M720 1 C 650 5 610 30 562 50 C 532 62 500 64 450 64 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
       </svg>
       <h2 class="ctitle" id="t-rent"><svg class="i"><use href="#users"/></svg>Клиенти – Наеми<span class="ccount" id="cnt-rent"></span></h2>
-      <button type="button" class="nd-new" data-new="rent" aria-label="Нов клиент – наеми"><svg class="i"><use href="#user-plus"/></svg>Нов клиент</button>
-      <div class="filters">
+      <div class="c-tools">
+        <button type="button" class="nd-ffold-btn c-filter-toggle" aria-expanded="false" aria-controls="filters-rent"><svg class="i" aria-hidden="true"><use href="#list-filter"/></svg><span>Филтри</span><span class="filter-count" aria-hidden="true" hidden></span><svg class="i nd-ff-chev" aria-hidden="true"><use href="#chev-d"/></svg></button>
+        <button type="button" class="nd-new" data-new="rent" aria-label="Нов клиент – наеми"><svg class="i"><use href="#user-plus"/></svg>Нов клиент</button>
+      </div>
+      <div class="filters" id="filters-rent" hidden>
         <label class="fld f-q"><svg class="i"><use href="#search"/></svg><input id="q-rent" type="search" placeholder="Търси клиент, телефон или К#…" autocomplete="off" aria-label="Търси клиент в наеми"></label>
         <label class="fld f-city"><svg class="i"><use href="#pin"/></svg><span class="val"></span><svg class="i chev"><use href="#chev-d"/></svg><select id="city-rent" aria-label="Град"></select></label>
         <label class="fld f-hood"><svg class="i"><use href="#pin"/></svg><span class="val"></span><svg class="i chev"><use href="#chev-d"/></svg><select id="hood-rent" aria-label="Квартал"></select></label>
         <label class="fld f-type"><svg class="i"><use href="#house"/></svg><span class="val"></span><svg class="i chev"><use href="#chev-d"/></svg><select id="type-rent" aria-label="Вид имот"></select></label>
         <label class="fld f-sort"><svg class="i"><use href="#list-filter"/></svg><span class="val"></span><svg class="i chev"><use href="#chev-d"/></svg><select id="sort-rent" aria-label="Сортиране"></select></label>
         <button type="button" class="fld f-more" id="more-rent" aria-label="Още филтри – наеми"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 6h11M18 6h3M3 12h5M12 12h9M3 18h13M20 18h1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Още</button>
+        <button type="button" class="c-filter-reset" data-reset>Изчисти филтрите</button>
       </div>
     </section>
-    <div class="cgrid" id="grid-rent" data-cat="rent" data-nd-hs data-h="170" hidden></div>
+    <div class="cgrid" id="grid-rent" data-cat="rent" hidden></div>
   </div>
 </div>
 </div>
@@ -692,8 +669,8 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
         <div class="v3-pn">
           <small class="v3-k"><svg class="i"><use href="#user"/></svg>Клиент&nbsp;<b id="m-knum"></b></small>
           <div class="v3-line">
-            <h2 class="m-name" id="m-name">Иван Петров</h2>
-            <a class="m-phone" id="m-phone" href="tel:0899765432"><svg class="i"><use href="#phone"/></svg><span>0899 765 432</span></a>
+            <h2 class="m-name" id="m-name">Клиент</h2>
+            <a class="m-phone" id="m-phone" href="tel:"><svg class="i"><use href="#phone"/></svg><span></span></a>
             <a class="v3-mq wa" id="m-wa" href="#" target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M17.3 14.4c-.3-.1-1.7-.8-1.9-.9s-.5-.1-.7.1-.8.9-.9 1.1-.3.2-.6.1a7.6 7.6 0 0 1-3.8-3.3c-.3-.5.3-.5.8-1.6.1-.2 0-.4 0-.5l-.9-2.1c-.2-.5-.5-.5-.7-.5h-.6a1.1 1.1 0 0 0-.8.4 3.4 3.4 0 0 0-1 2.5 5.9 5.9 0 0 0 1.2 3.1 13.4 13.4 0 0 0 5.2 4.6c1.9.8 2.7.9 3.6.7a3 3 0 0 0 2-1.4 2.4 2.4 0 0 0 .2-1.4c-.1-.1-.3-.2-.6-.3z"/></svg></a>
             <a class="v3-mq vb" id="m-vb" href="#" aria-label="Viber" title="Viber"><svg viewBox="0 0 24 24"><path fill="#7360F2" d="M12 2C6.5 2 2.6 3.7 2.6 10.6c0 3.3 1 5.4 2.6 6.6V21l3.1-2.5c1.2.3 2.4.4 3.7.4 5.5 0 9.4-1.7 9.4-8.3S17.5 2 12 2z"/><path fill="#fff" d="M15.6 13.7c-.4-.3-.9-.6-1.3-.4l-.6.6c-.2.2-.5.2-.5.2a5 5 0 0 1-3.3-3.3s0-.3.2-.5l.6-.6c.2-.4-.1-.9-.4-1.3-.2-.3-.7-.8-1-1a.7.7 0 0 0-.9.1c-.6.6-1 1.2-.7 2a10 10 0 0 0 5.8 5.8c.8.3 1.4-.1 2-.7a.7.7 0 0 0 .1-.9c-.2-.3-.7-.8-1-1z"/></svg></a>
             <span class="v3-chips" id="m-chips"></span>
@@ -714,7 +691,7 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
       </div>
       <div class="m-tabhost" id="m-tabhost" hidden></div>
 
-      <!-- „Основна информация“ + „Предпочитания“ – общ контейнер (display:contents), за да работят редакцията и групите като досега -->
+      <!-- Данните и предпочитанията са подраздели на общото клиентско досие. -->
       <div class="v3-fwrap" id="m-fwrap">
       <section class="mpanel m-data" aria-labelledby="m-data-t">
         <svg class="mribbon" viewBox="0 0 700 64" preserveAspectRatio="none" aria-hidden="true">
@@ -841,11 +818,10 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
       dock=document.getElementById('dock'),dockC=document.getElementById('dockCanvas'),
       win=document.getElementById('mwin'),back=document.getElementById('mback'),mcv=document.getElementById('mcv'),mscroll=document.getElementById('mscroll');
 
-  /* ---------- demo data (sample records from the approved design; connect to the CRM later) ---------- */
   var today=new Date();
   function d(offset){var x=new Date(today);x.setDate(x.getDate()-offset);return ('0'+x.getDate()).slice(-2)+'.'+('0'+(x.getMonth()+1)).slice(-2)+'.'+x.getFullYear()}
   /* ---------- real clients (Supabase via crm-data.js) ---------- */
-  var clients=[],ACTS={};
+  var clients=[],ACTS={},clientState='loading';
   function daysAgo(t){var x=new Date(t);if(isNaN(x))return 999;var a=new Date(today);a.setHours(0,0,0,0);x.setHours(0,0,0,0);return Math.max(0,Math.round((a-x)/864e5))}
   function when(t){var x=new Date(t);if(isNaN(x))return '';var n=daysAgo(t),hm=('0'+x.getHours()).slice(-2)+':'+('0'+x.getMinutes()).slice(-2);return (n===0?'днес':n===1?'вчера':d(n))+', '+hm}
   function prep(){
@@ -880,19 +856,8 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
     var ph=Hh*1.55,pw=ph*1.777;cphoto.style.width=pw+'px';cphoto.style.left=(Wc-pw+20)+'px';cphoto.style.top=(30-.16*ph)+'px';
     cctrls.forEach(function(el){if(el.dataset.l==null)el.dataset.l=parseFloat(getComputedStyle(el).left);el.style.left=(Wc-1024+(+el.dataset.l))+'px'});
     root.style.setProperty('--G',G+'px');root.style.setProperty('--xL',xL+'px');
-    /* един таб: лентата с картите пълни остатъка; сгънатите филтри освобождават височина и картите растат */
-    /* 11.11: височината на лентата се взима от реалното свободно място (преди сметката беше с ~36 по-висока и картата се режеше
-       отгоре и отдолу); с лявото меню няма долна лента, затова блокът слиза почти до долния ръб и картата е по-голяма;
-       отворените филтри са три реда (262), за да не остава третият ред под картите */
-    var fold=root.classList.contains('nd-ffold'),tabsH=86,panelH=fold?82:262,padB=(window.NDRAIL?14:40);
-    canvas.style.paddingBottom=padB+'px';
-    var flowEl=canvas.querySelector('.flow'),kdEl=flowEl&&flowEl.querySelector('.kdeal'),inner=0;
-    try{var fcs=getComputedStyle(flowEl),kcs=getComputedStyle(kdEl);
-      inner=flowEl.clientHeight-(parseFloat(fcs.paddingTop)||0)-(parseFloat(fcs.paddingBottom)||0)-kdEl.offsetHeight-(parseFloat(kcs.marginBottom)||0)}catch(e){inner=0}
-    if(!(inner>200))inner=Hc-Hh-padB-8-24-tabsH;
-    var rowH=Math.max(240,Math.floor(inner-panelH)),cz=Math.max(.26,Math.min(.98,(rowH-28)/878));
-    root.style.setProperty('--gh',rowH+'px');
-    root.style.setProperty('--rowH',rowH+'px');root.style.setProperty('--cz',cz.toFixed(4));root.style.setProperty('--Wc',Wc+'px');root.style.setProperty('--fm',Math.max(14,Math.min(40,(Wc-2072)/2+24))+'px');
+    canvas.style.paddingBottom=(window.NDRAIL?14:40)+'px';
+    root.style.setProperty('--Wc',Wc+'px');root.style.setProperty('--fm',Math.max(14,Math.min(40,(Wc-2072)/2+24))+'px');
     dockC.style.transform='scale('+k+')';dockC.style.left=((vw-1024*k)/2)+'px';
     dock.style.height=(DOCK*k)+'px';root.style.setProperty('--dockH',(window.NDRAIL?0:118*k)+'px');
     fitModal();
@@ -912,14 +877,8 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
     dock.style.height=(DOCK*k)+'px';
     stage.style.paddingBottom=(DOCK*k)+'px';
     root.style.setProperty('--dockH',(window.NDRAIL?0:118*k)+'px');
-    var fold=root.classList.contains('nd-ffold');
-    var rowH=Math.max(420,Math.round(innerHeight/k-180-(fold?70:210)));
-    root.style.setProperty('--rowH',rowH+'px');
-    /* 11.11: вертикален списък – картата е на цялата ширина на платното (не се смалява по височина) */
-    root.style.setProperty('--cz',Math.max(.55,Math.min(1,(W-76)/973)).toFixed(4));
     fitModal();
   }
-  addEventListener('nd-ffold',fit);
   var ctlBox=document.querySelector('.mctl');var ctlBase=0;
   mscroll.addEventListener('scroll',function(){if(!desk)ctlBox.style.top=Math.max(8,ctlBase-mscroll.scrollTop)+'px'},{passive:true});
   function fitModal(){
@@ -937,7 +896,6 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
   addEventListener('resize',fit);addEventListener('orientationchange',fit);
 
   /* ---------- lists with independent filters ---------- */
-  var geo={sales:{h:262,name:18,phone:68,rows:[124,166,208],gob:18},rent:{h:262,name:18,phone:68,rows:[124,166,208],gob:18}};
   var ALLC='Всички',ALLH='Всички',ALLT='Всички имоти',MOREK={sales:null,rent:null};
   /* "Още" – extra client filters (priority, payment, timeframe, rooms, budget, status, source, due contact) */
   function moreFilters(cat,btn,done){
@@ -961,8 +919,6 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
   /* Вариант 3: всяка карта на клиент – различна HD снимка, която прелива отдясно (стабилна за клиента по К#) */
   var CPICS=['ph18','ph09','ph17','ph13','ph07','ph12','ph11','ph01','ph15','ph06','ph16','ph08','ph03','ph04','ph20','ph10'];
   function cardPic(c){var n=parseInt(c.num,10);if(isNaN(n))n=c.order||0;return img('nd/'+CPICS[Math.abs(n)%CPICS.length]+'.jpg')}
-  /* картата на клиент в списъка – същата като картата на имот (Имоти): снимка на цялата карта, преливаща в бяло под текста,
-     К# горе вляво, статус горе вдясно, име, място, вид имот / стаи / бюджет, телефонът на мястото на цената, Купува/Наема долу вдясно (09.11) */
   var CST={'Активен':'','Потенциален':'res','В процес':'sold','Неактивен':'drf'};
   function cardHtml(c){
     var rent=c.cat==='rent',has=function(v){return v!=null&&String(v).trim()!==''&&v!=='—'&&v!=='-'},
@@ -971,17 +927,17 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
     var spec=function(icon,v){return '<span>'+ic(icon)+'<span class="v">'+esc(v)+'</span></span>'};
     var specs=(has(c.type)?spec('house',c.type):'')+(rooms>0?spec('bed-double',rooms+(rooms===1?' стая':' стаи')):'')+
               (c.budget!=null&&!isNaN(c.budget)?spec('coins',budget(c)):'');
-    return '<button class="ccard" data-id="'+esc(c.id)+'" aria-label="Отвори картата на '+esc(c.name)+'">'+
+    return '<button type="button" class="ccard" data-id="'+esc(c.id)+'" aria-label="Отвори картата на '+esc(c.name)+'">'+
       '<span class="pp"><img src="'+esc(c.photo||cardPic(c))+'" alt="" loading="lazy" decoding="async"></span>'+
-      '<span class="pid">'+esc(cid)+'</span>'+
-      '<span class="st '+(CST[stt]||'')+'"><i></i>'+esc(stt)+'</span>'+
+      '<span class="cmeta"><span class="pid">'+esc(cid)+'</span>'+
+      '<span class="st '+(CST[stt]||'')+'"><i aria-hidden="true"></i>'+esc(stt)+'</span></span>'+
       '<span class="bd">'+
         '<span class="tt">'+esc(c.name||'Без име')+'</span>'+
         '<span class="lc">'+ic('pin')+'<span>'+esc(loc||'—')+'</span></span>'+
-        (specs?'<span class="sp">'+specs+'</span>':'')+
-        '<span class="ft"><span class="pr">'+ic('phone')+'<span>'+esc(has(c.phone)?c.phone:'—')+'</span></span></span></span>'+
+        (specs?'<span class="sp">'+specs+'</span>':'')+'</span>'+
+      '<span class="cf"><span class="pr">'+ic('phone')+'<span>'+esc(has(c.phone)?c.phone:'—')+'</span></span>'+
       '<span class="ex"><span class="tg">'+ic(rent?'key-round':'tag')+(rent?'Наема':'Купува')+'</span>'+
-        '<span class="mn" aria-hidden="true">'+ic('arrow-r')+'</span></span></button>'}
+        '<span class="mn" aria-hidden="true">'+ic('arrow-r')+'</span></span></span></button>'}
   var sorts=[['new','Най-нови'],['name','Име (А–Я)'],['asc','Бюджет: възходящо'],['desc','Бюджет: низходящо']];
   function fillSelect(sel,opts,val){sel.innerHTML=opts.map(function(o){var v=Array.isArray(o)?o[0]:o,t=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(v===val?' selected':'')+'>'+esc(t)+'</option>'}).join('')}
   function showVal(sel){var l=sel.closest('.fld');l.querySelector('.val').textContent=sel.options[sel.selectedIndex]?sel.options[sel.selectedIndex].text:''}
@@ -989,22 +945,36 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
     var mine=clients.filter(function(c){return c.cat===cat});
     var q=document.getElementById('q-'+cat),city=document.getElementById('city-'+cat),hood=document.getElementById('hood-'+cat),
         type=document.getElementById('type-'+cat),sort=document.getElementById('sort-'+cat),grid=document.getElementById('grid-'+cat);
+    var panel=document.getElementById('filters-'+cat),toggle=panel.parentNode.querySelector('.c-filter-toggle'),
+        filterCount=toggle.querySelector('.filter-count'),panelReset=panel.querySelector('[data-reset]'),more=document.getElementById('more-'+cat);
+    function showFilters(open){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open))}
+    toggle.addEventListener('click',function(){showFilters(panel.hidden)});
+    panel.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();showFilters(false);toggle.focus()}});
     var uniq=function(a){return a.filter(function(v,i){return a.indexOf(v)===i})};
     var PLC=window.NDPlaces||{cities:[],PLACES:{}};   /* full lists of our territories + anything found in the data */
     fillSelect(city,[ALLC].concat(uniq(PLC.cities.concat(mine.map(function(c){return c.city})).filter(Boolean))),ALLC);
     function hoods(){var cs=city.value,base=cs===ALLC?[].concat.apply([],PLC.cities.map(function(x){return PLC.PLACES[x]})):(PLC.PLACES[cs]||[]);
       fillSelect(hood,[ALLH].concat(uniq(base.concat(mine.filter(function(c){return cs===ALLC||c.city===cs}).map(function(c){return c.hood})).filter(Boolean))),ALLH);showVal(hood)}
     hoods();
-    var mb=document.getElementById('more-'+cat);if(mb&&!mb._nd){mb._nd=1;mb.addEventListener('click',function(e){e.preventDefault();moreFilters(cat,mb,function(){render()})})}
+    more.addEventListener('click',function(){moreFilters(cat,more,render)});
     fillSelect(type,[ALLT,'Апартамент','Мезонет','Ателие / Таван','Къща','Етаж от къща','Вила','Парцел','Земеделска земя','Офис','Магазин','Заведение','Склад','Гараж','Паркомясто','Хотел','Промишлен имот'],ALLT);fillSelect(sort,sorts,'new');
     [city,hood,type,sort].forEach(showVal);
+    function reset(){
+      q.value='';city.value=ALLC;hoods();type.value=ALLT;sort.value='new';MOREK[cat]=null;
+      more.classList.remove('set');[city,type,sort].forEach(showVal);render();toggle.focus();
+    }
+    panelReset.addEventListener('click',reset);
     function render(){
       var s=q.value.trim().toLocaleLowerCase('bg'),digits=s.replace(/\D/g,'');
+      var X=MOREK[cat],count=[s,city.value!==ALLC,hood.value!==ALLH,type.value!==ALLT,sort.value!=='new'].filter(Boolean).length;
+      if(X)count+=Object.values(X).filter(function(v){return v!=null&&v!==false&&v!==''}).length;
+      filterCount.textContent=count;filterCount.hidden=!count;panelReset.hidden=!count;
+      toggle.title=count?'Приложени филтри: '+count:'';
       var list=mine.filter(function(c){
         if(city.value!==ALLC&&c.city!==city.value)return false;
         if(hood.value!==ALLH&&c.hood!==hood.value)return false;
         if(type.value!==ALLT&&c.type!==type.value)return false;
-        var X=MOREK[cat];if(X){if(X.priority&&c.priority!==X.priority)return false;if(X.payment&&c.payment!==X.payment)return false;if(X.timeframe&&c.timeframe!==X.timeframe)return false;
+        if(X){if(X.priority&&c.priority!==X.priority)return false;if(X.payment&&c.payment!==X.payment)return false;if(X.timeframe&&c.timeframe!==X.timeframe)return false;
           if(X.status&&c.status!==X.status)return false;if(X.source&&c.source!==X.source)return false;if(X.rooms!=null&&!(+c.rooms>=X.rooms))return false;
           if(X.bmin!=null&&!(c.budget>=X.bmin))return false;if(X.bmax!=null&&!(c.budget<=X.bmax))return false;
           if(X.due&&!(c.nextContact&&c.nextContact<=new Date().toLocaleDateString("sv-SE")))return false}
@@ -1013,16 +983,21 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
         else if(s&&c.name.toLocaleLowerCase('bg').indexOf(s)<0&&!(digits&&c.phone.replace(/\D/g,'').indexOf(digits)>=0)&&!(digits&&String(c.num)===digits&&digits.length<4))return false;
         return true});
       list.sort(function(a,b){return sort.value==='name'?a.name.localeCompare(b.name,'bg'):sort.value==='asc'?a.budget-b.budget:sort.value==='desc'?b.budget-a.budget:a.days-b.days||a.order-b.order});
-      var cn=document.getElementById('cnt-'+cat);if(cn)cn.textContent=window.__ndClientsLoaded?'('+list.length+')':'';
-      grid.innerHTML=list.length?list.map(cardHtml).join('')
-        :(window.__ndClientsLoaded?'<div class="empty">Няма клиенти по избраните критерии.<br><button type="button" data-reset>Изчисти филтрите</button></div>':'<div class="empty">Зареждане на клиентите…</div>');
-      var r=grid.querySelector('[data-reset]');
-      if(r)r.addEventListener('click',function(){q.value='';city.value=ALLC;hoods();type.value=ALLT;sort.value='new';[city,type,sort].forEach(showVal);render()});
+      var cn=document.getElementById('cnt-'+cat);if(cn)cn.textContent=clientState==='ready'?'('+list.length+')':'';
+      if(list.length)grid.innerHTML=list.map(cardHtml).join('');
+      else if(clientState==='loading')grid.innerHTML='<div class="empty" role="status">Зареждане на клиентите…</div>';
+      else if(clientState==='error')grid.innerHTML='<div class="empty" role="status">Клиентите не се заредиха.<br><button type="button" data-reload>Презареди</button></div>';
+      else grid.innerHTML=count?'<div class="empty">Няма клиенти по избраните критерии.<br><button type="button" data-reset>Изчисти филтрите</button></div>'
+        :'<div class="empty">Все още няма клиенти в този раздел.</div>';
     }
     q.addEventListener('input',render);
     city.addEventListener('change',function(){showVal(city);hoods();render()});   /* changing the city clears the district */
     [hood,type,sort].forEach(function(s){s.addEventListener('change',function(){showVal(s);render()})});
-    grid.addEventListener('click',function(e){var b=e.target.closest('.ccard');if(b)open(b.getAttribute('data-id'),b)});
+    grid.addEventListener('click',function(e){
+      if(e.target.closest('[data-reset]')){reset();return}
+      if(e.target.closest('[data-reload]')){location.reload();return}
+      var b=e.target.closest('.ccard');if(b)open(b.getAttribute('data-id'),b);
+    });
     render();
     REF[cat]=function(){mine=clients.filter(function(c){return c.cat===cat});var cv=city.value;fillSelect(city,[ALLC].concat(uniq(PLC.cities.concat(mine.map(function(c){return c.city})).filter(Boolean))),ALLC);if([].some.call(city.options,function(o){return o.value===cv}))city.value=cv;showVal(city);var hv=hood.value;hoods();if([].some.call(hood.options,function(o){return o.value===hv}))hood.value=hv;showVal(hood);render()};
   }
@@ -1246,49 +1221,21 @@ html:not(.desk).nd-ffold #canvas .cpanel{height:78px}
   fit();
   function loadAll(){
     return Promise.all([ND.load('clients'),ND.load('activities')]).then(function(r){
-      clients.length=0;[].push.apply(clients,r[0]);ACTS={};window.__ndClientsLoaded=true;
+      clients.length=0;[].push.apply(clients,r[0]);ACTS={};clientState='ready';
       r[1].sort(function(a,b){return String(b.at).localeCompare(String(a.at))}).forEach(function(a){(ACTS[a.client_id]=ACTS[a.client_id]||[]).push(a)});
       prep();REF.sales();REF.rent();window.__ndClientNames=clients.map(function(c){return c.name}).filter(Boolean);
     });
   }
   window.NDKTabs.init({say:say,list:function(){return clients},refresh:loadAll,reopen:function(id){if(!win.hidden&&win.dataset.id===id)open(id,lastFocus);},closeCard:function(){if(!win.hidden)close()}});
   document.querySelectorAll('[data-new]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();var cat=b.getAttribute('data-new');window.NDScan.menu(b,'client',{manual:function(){window.NDKTabs.edit(null,cat)},scanned:function(f,file){window.NDKTabs.edit(null,(f&&(f.cat==='rent'||f.cat==='sales'))?f.cat:cat,f,file)}})})});
-  var MOCK=[
-    {id:'demo-s1',cat:'sales',name:'Иван Петров',phone:'0899 765 432',type:'Апартамент',city:'Шумен',hood:'Център',budget:185000,status:'Активен',num:'1042',rooms:3},
-    {id:'demo-s2',cat:'sales',name:'Мария Димитрова',phone:'0888 112 233',type:'Къща',city:'Варна',hood:'Левски',budget:320000,status:'Потенциален',num:'1048',rooms:5},
-    {id:'demo-s3',cat:'sales',name:'Георги Стоянов',phone:'0877 441 900',type:'Мезонет',city:'Бургас',hood:'Лазур',budget:240000,status:'В процес',num:'1101',rooms:4},
-    {id:'demo-s4',cat:'sales',name:'Елена Колева',phone:'0896 330 118',type:'Апартамент',city:'Шумен',hood:'Тракия',budget:99000,status:'Активен',num:'1114',rooms:2},
-    {id:'demo-s5',cat:'sales',name:'Николай Ангелов',phone:'0885 220 441',type:'Вила',city:'Несебър',hood:'Черно море',budget:510000,status:'Активен',num:'1202',rooms:6},
-    {id:'demo-r1',cat:'rent',name:'Петя Иванова',phone:'0893 555 010',type:'Апартамент',city:'Шумен',hood:'Център',budget:650,status:'Активен',num:'2040',rooms:2},
-    {id:'demo-r2',cat:'rent',name:'Калин Тодоров',phone:'0882 909 717',type:'Офис',city:'Варна',hood:'Чайка',budget:1200,status:'Потенциален',num:'2055',rooms:3},
-    {id:'demo-r3',cat:'rent',name:'Десислава Николова',phone:'0879 414 262',type:'Апартамент',city:'Бургас',hood:'Сарафово',budget:800,status:'Активен',num:'2071',rooms:3},
-    {id:'demo-r4',cat:'rent',name:'Христо Василев',phone:'0897 101 333',type:'Гараж',city:'Шумен',hood:'Боян Българанов',budget:120,status:'Неактивен',num:'2088',rooms:1}
-  ];
-  function seedMock(reason){
-    clients.length=0;[].push.apply(clients,MOCK);window.__ndClientsLoaded=true;prep();
-    if(REF.sales)REF.sales();if(REF.rent)REF.rent();
-    window.__ndClientNames=clients.map(function(c){return c.name}).filter(Boolean);
-    say(reason||'Демо данни – за реалните записи е нужен вход в CRM');
-  }
-  ND.busy(1);
   function afterList(){
-    ND.busy(0);
-    if(!clients.length)seedMock('Няма записи – показани са примерни карти за преглед на изгледа');
     var h=(location.hash||'').slice(1);if(h==='new'){try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('[data-new="sales"]');if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){nb.click()},250)}},150)}else if(h&&clients.some(function(c){return c.id===h}))open(h);
   }
-  ND.ready().then(loadAll).then(afterList).catch(function(e){ND.busy(0);seedMock('CRM изисква вход. Показани са демо карти (същият изглед, без запис в базата). '+((e&&e.message)||''));});
-  setTimeout(function(){if(!window.__ndClientsLoaded){ND.busy(0);seedMock('CRM изисква вход. Показани са демо карти (същият изглед, без запис в базата).');}},2200);
+  ND.ready().then(loadAll).then(afterList).catch(function(){clientState='error';REF.sales();REF.rent()});
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
 <script src="crm-v3-head.js"></script>
-<script src="/mobile/nd-hscroll.js" defer></script>
-<script>/* Клиенти: лентата с карти се превърта със стрелките ‹ › (nd-hscroll.js), плъзгане, колелце и ← → – и на телефон, и на компютър. */
-(function(){
-  /* 11.11: стрелките и хоризонталното превъртане са само на компютър; на телефон картите са една под друга */
-  var desk=false; /* 11.11: мрежа и на компютър – без хоризонтална лента */
-  document.querySelectorAll('.cgrid').forEach(function(g){if(desk)g.setAttribute('data-nd-hs','');else g.removeAttribute('data-nd-hs')});
-})();</script>
 </body>
 </html>

@@ -14,7 +14,8 @@
 <link rel="icon" href="/mobile/crm/assets/app-icon3-round-192.png?v=012">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
-<link rel="preload" as="image" href="/mobile/home-assets/reference-bg.webp">
+<link rel="preload" as="image" href="/mobile/home-assets/reference-bg.webp" media="(min-width:961px)">
+<link rel="preload" as="image" href="/mobile/home-assets/shumen-reconstructed-background.webp" media="(max-width:960px)">
 <script>(function(){var k=document.documentElement.clientWidth/865;if(k>0)document.documentElement.style.setProperty('--ndk',String(k));})();</script>
 <style>
 :root{--wine:#680019;--wine2:#78001e;--gold:#c48b24;--cream:#fff8ef;--nd-sat:env(safe-area-inset-top,0px);--nd-sab:env(safe-area-inset-bottom,0px);--nd-sal:env(safe-area-inset-left,0px);--nd-sar:env(safe-area-inset-right,0px)}
@@ -151,11 +152,58 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
 /* 11.11: картите на градовете са със снимки (клиповете остават само в страницата на града) */
 .city img.ph{display:block;object-fit:cover;object-position:center 30%;pointer-events:none}
 .city img.ph-shumen{object-position:center 22%}.city img.ph-burgas{object-position:center 30%}.city img.ph-varna{object-position:center 45%}
+.home-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bg img{width:100%;height:100%;object-fit:cover}
+@media (max-width:960px){
+  #stage{height:auto;overflow:clip}
+  #cv{position:relative;width:100%;min-height:0;transform:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 12px 20px;isolation:isolate;background:#2e0d16}
+  .bg{z-index:-1;width:100%;height:min(150vw,800px);mask-image:linear-gradient(#000 65%,transparent)}
+  .hdr{position:relative;grid-column:1/-1;left:auto;top:auto;width:auto;height:auto;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 8px;padding:14px 0 0}
+  .hdr>img{display:none}
+  .brand,.nc-pill,.nav{position:relative;left:auto;top:auto;right:auto}
+  .brand{width:auto;height:auto;min-width:0;padding:7px 10px 8px;background:#fff8ef;border:1px solid #e6bb6d;border-radius:4px 15px 15px;color:#680019}
+  .brand>*{opacity:1}.brand img{width:104px;height:34px}.brand span{font-size:10px;font-weight:700;margin-top:3px}.brand strong{font-size:12px;margin-top:4px}
+  .nc-pill{grid-row:1;grid-column:2;justify-self:end;min-height:44px;height:auto;padding:8px 10px;gap:6px;border-radius:14px;font-size:13px;white-space:normal}
+  .nc-pill svg{width:17px;height:17px}.nc-pill .ncv{width:14px;height:14px;margin-left:0}
+  .nav{grid-column:1/-1;height:auto;gap:4px;padding:0 6px;border:1px solid #b4762c;border-radius:12px;background:#680019;color:#fff8ef;font:700 13px/1.2 Arial,sans-serif}
+  .nav i{display:none}.nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 3px}.nav .me{min-width:44px;justify-content:center}.nav .me img{opacity:1;width:22px;height:22px}
+  .sp{position:relative;grid-column:1/-1;left:auto;top:auto;width:auto;height:auto;margin-top:clamp(60px,19vw,125px);padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:#fff8ef;border:2px solid #dfaa4f;border-radius:18px;box-shadow:0 8px 25px #25061466}
+  .sp>img.shape,.sp .div1,.sp .div2,.sp .div3{display:none}
+  .fs,.adv,.go,.advp{position:relative;left:auto;top:auto;width:auto;height:auto;min-width:0}
+  .fs{gap:7px;min-height:52px;padding:7px;border:1px solid #ddbc9e;border-radius:10px;color:#69021c;background:#fffdf9}
+  .fs:focus-within{outline:2px solid #8b1931;outline-offset:1px}
+  .fs>img,.fs small,.adv img,.go img{opacity:1}
+  .fs>img{width:21px;height:21px}.fs .t{flex:1;min-width:0}
+  .fs small,.f-type small{font:700 12px/1.3 Arial,sans-serif}
+  .fs .v{position:static;background:none;color:inherit;min-width:0;padding:0;font:700 15px/1.3 Bitter,Georgia,serif}
+  .fs .v>b{overflow:hidden;text-overflow:ellipsis}.fs .v b:first-child:after{margin-left:5px;border:4px solid transparent;border-top:5px solid currentColor;border-bottom:0}
+  .f-type{grid-column:1/-1;grid-row:2}.f-type>img{filter:brightness(0) saturate(100%) invert(53%) sepia(84%) saturate(531%) hue-rotate(357deg)}
+  .f-price,.f-area{align-items:flex-start}.f-price>img,.f-area>img{display:none}
+  .f-price .v,.f-area .v{display:grid;gap:2px;clip-path:none!important;min-width:0!important;padding:0!important}
+  .fs .v .rg{display:grid;grid-template-columns:17px minmax(0,1fr) max-content;gap:4px;align-items:center}
+  .fs .v .rg b{font:700 12px/1 Arial,sans-serif}
+  .sp .fs input.num{width:100%;min-height:30px;font:700 16px/1 Arial,sans-serif;border-bottom:1px solid #af7656}
+  .adv,.go{min-height:46px;justify-content:center;gap:7px;border-radius:10px;font:700 16px/1 Bitter,Georgia,serif}
+  .adv{color:#69021c;border:1px solid #b4762c}.adv img,.go img{width:20px;height:20px}.adv img{filter:none}
+  .go{color:#4d0b1c;background:linear-gradient(145deg,#ffe4a0,#e6a530);box-shadow:none}
+  .advp{grid-column:1/-1;z-index:auto;padding:9px 12px;box-shadow:none;border-radius:10px}
+  .advp label{font-size:14px}.advp select{font:700 16px Arial,sans-serif}
+  .cglass{display:none}
+  .city{position:relative;inset:auto;width:auto;height:clamp(126px,32vw,200px);border-radius:16px}
+  .city.c1{grid-column:1/-1;height:clamp(165px,48vw,280px)}
+  .city .ct{left:10px;right:9px;bottom:10px}.city .nm img{width:16px;height:16px}
+  .city.c1 .nm,.city.c2 .nm,.city.c3 .nm{font:700 19px/1.15 Bitter,Georgia,serif}
+  .city.c1 .vc,.city.c2 .vc,.city.c3 .vc{font:700 10px/1.2 Bitter,Georgia,serif;color:#805009}
+  .city .ar{width:30px;height:30px;border-width:1px}.city .ar img{width:15px;height:15px}
+  .sh-x{width:44px;height:44px}.empty{padding:16px 8px;font-size:16px}
+}
+@media (max-width:360px){.nav{gap:0;padding:0 2px;font-size:12px}.nav a{padding:0 2px}}
 </style>
 </head>
 <body>
 <div id="stage"><div id="cv">
-  <img class="bg" src="/mobile/home-assets/reference-bg.webp" alt="Шумен – паметникът „Създатели на българската държава“ и панорама на града" width="865" height="1536" fetchpriority="high" decoding="async">
+  <h1 class="home-heading">Недвижими Имоти Надежда</h1>
+  <picture class="bg"><source media="(max-width:960px)" srcset="/mobile/home-assets/shumen-reconstructed-background.webp"><img src="/mobile/home-assets/reference-bg.webp" alt="Шумен – паметникът „Създатели на българската държава“ и панорама на града" width="865" height="1536" fetchpriority="high" decoding="async"></picture>
 
   <header class="abs hdr">
     <img src="/mobile/home-assets/header-shape.svg" alt="">
@@ -175,9 +223,9 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
     <span class="abs div1"></span><span class="abs div2"></span><span class="abs div3"></span>
     <label class="fs f-city"><img src="/mobile/home-assets/pin.svg" alt=""><span class="t"><small>Град</small><span class="v"><b id="v-city"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-city" name="city" aria-label="Град"></select></label>
     <label class="fs f-hood"><img src="/mobile/home-assets/house.svg" alt=""><span class="t"><small>Квартал</small><span class="v"><b id="v-hood"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-hood" name="hood" aria-label="Квартал"></select></label>
+    <label class="fs f-type"><img src="/mobile/home-assets/briefcase.svg" alt=""><span class="t"><small>Вид имот</small><span class="v"><b id="v-type"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-type" name="type" aria-label="Вид имот"></select></label>
     <div class="fs f-price"><img src="/mobile/home-assets/tag.svg" alt=""><span class="t"><small>Цена</small><span class="v" id="v-price"><span class="rg"><b>от</b><input class="num" id="p-min" name="priceMin" inputmode="numeric" autocomplete="off" aria-label="Цена от, в евро"><b>€</b></span><span class="rg"><b>до</b><input class="num" id="p-max" name="priceMax" inputmode="numeric" autocomplete="off" aria-label="Цена до, в евро"><b>€</b></span></span></span></div>
     <div class="fs f-area"><img src="/mobile/home-assets/area.svg" alt=""><span class="t"><small>Площ</small><span class="v" id="v-area"><span class="rg"><b>от</b><input class="num" id="a-min" name="areaMin" inputmode="decimal" autocomplete="off" aria-label="Площ от, в квадратни метри"><b>м²</b></span><span class="rg"><b>до</b><input class="num" id="a-max" name="areaMax" inputmode="decimal" autocomplete="off" aria-label="Площ до, в квадратни метри"><b>м²</b></span></span></span></div>
-    <label class="fs f-type"><img src="/mobile/home-assets/briefcase.svg" alt=""><span class="t"><small>Вид имот</small><span class="v"><b id="v-type"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-type" name="type" aria-label="Вид имот"></select></label>
     <button type="button" class="abs adv" id="adv" aria-controls="advp" aria-expanded="false"><img src="/mobile/home-assets/sliders.svg" alt="">Филтри</button>
     <button type="submit" class="abs go"><img src="/mobile/home-assets/search.svg" alt="">Търси</button>
     <div class="abs advp" id="advp" hidden>
@@ -211,6 +259,13 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
   var cv = $("cv"), st = $("stage"), W = 865, H = 1720;
   var lvp = document.createElement("div"); lvp.style.cssText = "position:fixed;left:0;top:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none"; document.documentElement.appendChild(lvp);
   function fit() {
+    if (matchMedia('(max-width:960px)').matches) {
+      [cv, st].forEach(function (element) {
+        ["transform", "height", "min-height"].forEach(function (style) { element.style.removeProperty(style); });
+      });
+      document.body.style.removeProperty("min-height");
+      return;
+    }
     var k = document.documentElement.clientWidth / W;
     var vv = window.visualViewport;
     var vh = Math.max(
@@ -248,13 +303,14 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
   fit();
 
   NDSearch.bindHome($("sp"));
+  function closeAbout() { st.inert = false; $("sheet").hidden = true; $("about").focus(); }
   $("about").onclick = function (e) {
-    e.preventDefault(); $("sheet").hidden = false; $("sh-t").firstChild.nodeValue = "Имоти Надежда"; $("sh-s").textContent = "Недвижими имоти · Шумен · Варна · Бургас · Нови пазар";
+    e.preventDefault(); st.inert = true; $("sheet").hidden = false; $("sh-x").focus(); $("sh-t").firstChild.nodeValue = "Имоти Надежда"; $("sh-s").textContent = "Недвижими имоти · Шумен · Варна · Бургас · Нови пазар";
     $("sh-list").innerHTML = '<div class="empty" style="text-align:left">Вашият надежден партньор в недвижимите имоти. Помагаме Ви да купите, продадете или наемете имот – с лично отношение, познаване на местния пазар и внимание към всеки детайл, от първия оглед до финализирането на сделката.<br><a href="tel:+359898977370">0898 977 370</a><br><a href="mailto:office@imotinadezhda.bg">office@imotinadezhda.bg</a><br><a href="/privacy.html">Политика за поверителност</a></div>';
   };
-  $("sh-x").onclick = function () { $("sheet").hidden = true; };
-  $("sheet").onclick = function (e) { if (e.target === this) this.hidden = true; };
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("sheet").hidden = true; });
+  $("sh-x").onclick = closeAbout;
+  $("sheet").onclick = function (e) { if (e.target === this) closeAbout(); };
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("sheet").hidden) closeAbout(); });
   /* картите на градовете водят направо към страницата на града (без междинен прозорец) */
   function openCity(slug) { location.href = "/mobile/ilj.html#/city/" + slug; }
   [].forEach.call(document.querySelectorAll(".city"), function (b) { b.onclick = function () { openCity(b.getAttribute("data-city")); }; });

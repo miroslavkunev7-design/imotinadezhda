@@ -44,11 +44,11 @@ html.desk .oflow{margin:18px calc(var(--xL,24px) - 26px) 0;padding:26px 26px 26p
   box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 0 4px rgba(214,163,92,.26),0 0 22px rgba(255,228,196,.35),0 16px 26px -16px rgba(0,0,0,.65),inset 0 2px 0 #fff!important}
 .o-filt svg.i{color:#7b1020!important;stroke-width:2.6!important}
 .o-filt[aria-expanded="true"]{box-shadow:0 0 0 2.5px #e6bf5b,0 0 0 5px rgba(255,240,205,.45),0 0 22px rgba(246,212,142,.7)!important}
-.o-pop{top:96px!important;border-radius:26px!important;box-shadow:0 0 0 1.5px rgba(255,255,255,.95),0 0 0 4px rgba(214,163,92,.3),0 0 26px rgba(255,228,196,.6),0 18px 34px -12px rgba(30,0,8,.6)!important}
-.o-pop li{height:62px!important;font:700 27px/1 var(--cond)!important;color:#14070a!important}
-.o-pop li svg.i{color:#7b1020!important;stroke-width:2.6!important}
-.o-pop li.on{color:#fff3dc!important;background:linear-gradient(135deg,#a3213a,#5e0716)!important;box-shadow:inset 0 0 0 2px #e6bf5b}
-.o-pop li.on svg.i{color:#f8d777!important}
+.mail-folders{top:96px!important;border-radius:26px!important;box-shadow:0 0 0 1.5px rgba(255,255,255,.95),0 0 0 4px rgba(214,163,92,.3),0 0 26px rgba(255,228,196,.6),0 18px 34px -12px rgba(30,0,8,.6)!important}
+.mail-folders li{height:62px!important;font:700 27px/1 var(--cond)!important;color:#14070a!important}
+.mail-folders li svg.i{color:#7b1020!important;stroke-width:2.6!important}
+.mail-folders li.on{color:#fff3dc!important;background:linear-gradient(135deg,#a3213a,#5e0716)!important;box-shadow:inset 0 0 0 2px #e6bf5b}
+.mail-folders li.on svg.i{color:#f8d777!important}
 #m-note .m-note{margin:20px 0 0!important;padding:18px 26px!important;border-radius:22px!important;font:700 26px/1.4 var(--cond)!important;color:#14070a!important;
   background:linear-gradient(180deg,rgba(255,253,249,.96),rgba(252,241,231,.92))!important;box-shadow:0 0 0 1.5px rgba(255,255,255,.95),0 0 0 3.5px rgba(214,163,92,.28),0 0 18px rgba(255,228,196,.4)!important}
 #m-note .m-note b{color:#7b1020!important}
@@ -199,3 +199,92 @@ html.desk #odet .od-acts button{flex:0 1 380px!important}
 html:not(.desk) #canvas .top .shade{background:linear-gradient(90deg,rgba(64,10,22,.92) 0%,rgba(64,10,22,.5) 24%,rgba(64,10,22,0) 40%),
   linear-gradient(180deg,rgba(64,10,22,0) 62%,rgba(64,10,22,.62) 70%,rgba(64,10,22,.62) 84%,rgba(64,10,22,0) 93%),
   linear-gradient(0deg,rgba(242,199,163,.2) 0%,rgba(242,199,163,0) 8%)!important}
+
+/* The mailbox is a single list. Its rows carry the sender, subject and state. */
+#olist {
+  margin-top: 24px;
+  padding: 3px 4px !important;
+  gap: 0 !important;
+  border: 2px solid #e0b87f;
+  border-radius: 32px;
+  overflow: hidden;
+  background: #fff7ed;
+}
+html.desk #olist { padding: 3px 4px !important; overflow-y: auto; }
+#olist .oc {
+  min-height: 152px;
+  grid-template-columns: 113px minmax(0, 1fr) minmax(10%, 28%) 82px;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border-bottom: 1.5px solid #e8caa5 !important;
+}
+#olist .oc:last-child { border-bottom: 0 !important; }
+#olist .oc.on { box-shadow: inset 6px 0 #800f2a !important; background: #f9e7d4 !important; }
+#olist .oc .op { width: 35% !important; opacity: .6 !important; }
+#olist .oc .oca { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.otools .o-q { background: #fff8ee !important; }
+.otools .o-q input { color: #381322 !important; font-weight: 700 !important; }
+.otools .o-q input::placeholder { color: #72565c !important; }
+.otools .o-q svg.i { color: #7b1020 !important; }
+.o-filt span { max-width: none; }
+.mail-folders li { padding: 0; }
+.mail-folders li button { width: 100%; height: 100%; display: flex; align-items: center; gap: 16px; padding: 0 16px; font: inherit; color: inherit; text-align: left; }
+.mail-folders button:focus-visible, .otools button:focus-visible, .mchip:focus-visible, #odet button:focus-visible,
+#fwin :is(input,textarea,button):focus-visible { outline: 3px solid #b6782f; outline-offset: 3px; }
+#fwin .mscroll { overflow: auto; }
+#fwin .f-photo { height: 100px; }
+#fwin .f-body { padding-top: 8px; }
+#fwin .el { color: #591024; font-weight: 700; }
+#fwin .in { color: #2a1019; background: #fffdf9; border: 1.5px solid #c79969; box-shadow: none; font-weight: 700; }
+#fwin .in::placeholder { color: #785960; font-weight: 400; font-style: normal; }
+#fwin .in.ta { min-height: 210px; font-weight: 400; }
+#fwin .in.bad { border-color: #b11536; }
+#fwin #f-files:not(:empty) { margin-top: 10px; }
+#fwin .mail-from { grid-column: 1 / -1; color: #65424c; font: 400 22px/1.35 var(--cond); margin: 0 0 10px; }
+#fwin .ev-err:empty { display: none; }
+#fwin .ea.hot { font-weight: 700; }
+#fwin button:disabled { opacity: .55; cursor: default; }
+
+@media (max-width: 720px) {
+  html:not(.desk) .oflow { min-height: 0; }
+  html:not(.desk) .otools { flex-wrap: wrap; }
+  html:not(.desk) .otools .o-q { order: 3; flex: 1 0 100%; height: 118px !important; }
+  html:not(.desk) .otools .o-q input { font-size: 41px !important; }
+  html:not(.desk) .otools :is(.o-new,.o-filt) { flex: 1; height: 118px !important; font-size: 38px !important; }
+  html:not(.desk) .mail-folders { top: 126px !important; right: 0; width: min(660px,100%); }
+  html:not(.desk) .mail-folders li { height: 110px !important; font-size: 36px !important; }
+  html:not(.desk) .mchip { min-height: 108px; font-size: 33px; }
+  html:not(.desk) #olist .oc { min-height: 184px; grid-template-columns: 106px minmax(0,1fr) 8% 72px; }
+  html:not(.desk) #olist .oc .on2 { font-size: 43px !important; }
+  html:not(.desk) #olist .oc .oca { font-size: 37px !important; }
+  html:not(.desk) #olist .oc .om { font-size: 31px !important; }
+  html:not(.desk) #odet .od-h h2 { font-size: 48px !important; max-width: none; }
+  html:not(.desk) #odet .od-h button { width: 112px !important; height: 112px !important; }
+  html:not(.desk) #odet .od-c :is(a,span) { font-size: 37px !important; }
+  html:not(.desk) #odet .od-mail .mtx { font-size: 42px !important; }
+  html:not(.desk) #odet .od-acts button { height: 114px !important; font-size: 38px !important; }
+  html:not(.desk) body:has(#ocols.reading) #nch { visibility: hidden; }
+}
+
+html:not(.desk) #fwin { border-radius: 18px; }
+html:not(.desk) #fwin #fcv { width: 100%; min-height: 100%; padding: 0 0 12px; }
+html:not(.desk) #fwin .fctl { top: 6px; right: 8px; gap: 5px; }
+html:not(.desk) #fwin .fctl .mbtn { width: 42px; height: 42px; font-size: 19px; }
+html:not(.desk) #fwin .f-bar { height: 58px; gap: 10px; padding-left: 16px; padding-right: 100px; }
+html:not(.desk) #fwin .f-bar svg.i { font-size: 25px; }
+html:not(.desk) #fwin .f-bar h2 { font-size: 22px; }
+html:not(.desk) #fwin .f-photo { height: 50px; }
+html:not(.desk) #fwin .f-body { display: block; padding: 8px 14px; }
+html:not(.desk) #fwin .ef { margin-bottom: 14px; }
+html:not(.desk) #fwin .el { gap: 7px; margin-bottom: 6px; font-size: 16px; }
+html:not(.desk) #fwin .el svg.i { font-size: 20px; }
+html:not(.desk) #fwin .in { min-height: 44px; height: auto; padding: 8px 10px; border-radius: 11px; font-size: 16px; }
+html:not(.desk) #fwin .in.ta { min-height: 145px; line-height: 1.45; }
+html:not(.desk) #fwin #f-file { width: 100%; font-size: 14px; }
+html:not(.desk) #fwin #f-file::file-selector-button { height: 35px; padding: 0 14px; margin-right: 8px; font-size: 14px; }
+html:not(.desk) #fwin .m-files span, html:not(.desk) #fwin .m-files button { font-size: 14px; }
+html:not(.desk) #fwin .mail-from, html:not(.desk) #fwin .ev-err { font-size: 14px; }
+html:not(.desk) #fwin .ev-err { min-height: 0; padding: 0 14px; }
+html:not(.desk) #fwin .ev-acts { position: sticky; bottom: 0; gap: 10px; padding: 10px 14px; background: #f9e5d1; }
+html:not(.desk) #fwin .ea { flex: 1; height: 45px; min-width: 0; font-size: 16px; }
+html:not(.desk) #fwin .ea svg.i { font-size: 20px; }

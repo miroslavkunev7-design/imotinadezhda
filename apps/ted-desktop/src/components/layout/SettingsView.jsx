@@ -18,6 +18,7 @@ export const SET_GROUPS = [
   { name: "За помощ", rows: [["report", "flag", "Съобщете за проблем"], ["helpc", "help", "Помощен център"], ["privacy", "eye", "Център за поверителност"], ["about", "info", "Относно"]] },
 ];
 const ROWS = SET_GROUPS.flatMap((g) => g.rows);
+const DESKTOP_ROWS = new Set(["chatgpt", "usage", "browser"]);
 const rowName = (k) => (ROWS.find((r) => r[0] === k) || [k, "", k])[2];
 export const SHORTCUTS = ([["Нов чат", "Ctrl + Shift + O"], ["Търсене в чатовете", "Ctrl + K"], ["Скрий/покажи лентата", "Ctrl + Shift + S"], ["Копирай последния отговор", "Ctrl + Shift + C"],
   ["Към полето за писане", "Shift + Esc"], ["Бърз прозорец", "Ctrl + Shift + Space"], ["Балонче (свий Тед в балонче)", "Ctrl + Shift + B"],
@@ -59,7 +60,7 @@ function MemoryPane({ read, toast }) {
   return <>
     <H k="memory" lead="Паметта на Тед е на сървъра и е същата като в сайта. Тук можете да търсите в нея, да добавите факт и да забравите запомнен факт." />
     <div className="hrow mem-search">
-      <input id="mem-q" className="inp grow" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") search(); }} placeholder="Търси в паметта… (напр. име на клиент)" />
+      <input id="mem-q" className="inp grow" aria-label="Търси в паметта" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && st.status !== "loading") search(); }} placeholder="Напр. име на клиент" />
       <button className="b wine" onClick={search} disabled={st.status === "loading"}><Icon n="search" />Търси</button>
     </div>
     {st.status === "loading" ? <div className="empty"><i className="spin" /> Търся…</div> : null}
@@ -72,7 +73,7 @@ function MemoryPane({ read, toast }) {
       </div>
     ))}
     <div className="sec-h mt">Запомни…</div>
-    <div className="fld"><textarea id="mem-new" className="inp" value={fact} maxLength={1500} onChange={(e) => setFact(e.target.value)} placeholder="Напр. „Предпочитам кратки отговори с точни суми в евро.“" /></div>
+    <div className="fld"><textarea id="mem-new" className="inp" aria-label="Факт за запомняне" value={fact} maxLength={1500} onChange={(e) => setFact(e.target.value)} placeholder="Напр. „Предпочитам кратки отговори с точни суми в евро.“" /></div>
     <button className="b wine" onClick={remember} disabled={!fact.trim() || saving}>{saving ? <i className="spin" /> : <Icon n="bookmark" />}Запомни</button>
     <div className="info">Тед сам записва разговорите в паметта си на сървъра. „Забрави“ изтрива само запомнени факти (след потвърждение) – не клиенти, имоти или документи, и не записите от разговори.</div>
   </>;
@@ -84,7 +85,7 @@ function PersonalPane({ S, patch, set, toast }) {
   const [nick, setNick] = useState(S.nick || "");
   const [ins, setIns] = useState(S.instructions || "");
   const dirty = nick !== (S.nick || "") || ins !== (S.instructions || "");
-  const save = () => { patch({ nick: nick.trim().slice(0, 60), instructions: ins.slice(0, 1500) }); toast("Запазено."); };
+  const save = async () => { if (await patch({ nick: nick.trim().slice(0, 60), instructions: ins.slice(0, 1500) })) toast("Запазено."); };
   async function toMemory() {
     const text = [nick.trim() ? "Обръщай се към мен с „" + nick.trim() + "“." : "", ins.trim()].filter(Boolean).join(" ");
     if (!text) { toast("Няма какво да се запомни."); return; }
@@ -98,7 +99,7 @@ function PersonalPane({ S, patch, set, toast }) {
       <textarea id="set-instr" className="inp" maxLength={1500} value={ins} onChange={(e) => setIns(e.target.value)} placeholder="Напр. „Отговаряй кратко, цените в евро, винаги предлагай следваща стъпка.“" /></div>
     <div className="hrow"><button className="b wine" onClick={save} disabled={!dirty}><Icon n="check" />Запази</button>
       <button className="b" onClick={toMemory}><Icon n="bookmark" />Запомни в паметта на Тед</button></div>
-    <div className="info">Real GPT получава указанията с всеки въпрос. Тед (сървърът) ги научава, когато натиснете „Запомни в паметта на Тед“ – паметта му е обща със сайта.</div>
+    <div className="info">{ted.web ? "" : "Real GPT получава указанията с всеки въпрос. "}Тед (сървърът) ги научава, когато натиснете „Запомни в паметта на Тед“ – паметта му е обща със сайта.</div>
     <div className="sec-h mt">Роля по подразбиране</div>
     <select id="set-role" className="inp auto" value={S.role} onChange={(e) => set("role", e.target.value)}>{ROLES.map((r) => <option key={r.id} value={r.id}>{r.em} {r.name}</option>)}</select>
   </>;
@@ -160,8 +161,8 @@ function AboutPane({ onConn }) {
     setCheck(r && r.ok ? { status: "ok", text: "Сървърът на Тед отговори за " + (Date.now() - t0) + " ms · " + (Array.isArray(r.models) ? r.models.length : 0) + " модела." } : { status: "bad", text: (r && r.error) || "Няма връзка със сървъра." });
   }
   return <>
-    <H k="about" lead={PRODUCT + " – програмата на „Имоти Надежда“. Работи със същия сървър и права като Тед в сайта."} />
-    <dl className="kv about-kv"><dt>Версия</dt><dd data-testid="app-version">{info ? info.version : "…"}</dd><dt>Издание</dt><dd>{info ? (info.packaged ? "инсталирана програма" : "версия за разработка") : "…"}</dd></dl>
+    <H k="about" lead={(ted.web ? "Уеб версия на Тед" : PRODUCT) + " – програмата на „Имоти Надежда“. Работи със същия сървър и права като Тед в сайта."} />
+    <dl className="kv about-kv"><dt>Версия</dt><dd data-testid="app-version">{info ? info.version : "…"}</dd><dt>Издание</dt><dd>{info ? info.web ? "уеб приложение" : info.packaged ? "инсталирана програма" : "версия за разработка" : "…"}</dd></dl>
     <Opt title="Проверка на връзката" sub="Заявка за списъка с модели към сървъра на Тед"><button className="b" onClick={verify} disabled={check && check.status === "loading"}>{check && check.status === "loading" ? <i className="spin" /> : <Icon n="refresh" />}Провери</button></Opt>
     {check && check.status === "ok" ? <div className="verify" data-testid="conn-ok"><Icon n="check" /><span>{check.text}</span></div> : null}
     {check && check.status === "bad" ? <div className="err" role="alert">⚠️ {check.text}</div> : null}
@@ -209,13 +210,13 @@ function StoragePane({ toast }) {
   async function clearLib() { const r = await call(() => ted.library.clear()); if (r && r.ok) { toast("Библиотеката е изчистена."); load(); } else if (r && !r.canceled) toast(r.error || "Библиотеката не беше изчистена."); }
   async function clearTemp() { const r = await call(() => ted.app.clearTemp()); if (r && r.ok) { toast("Временните файлове са изтрити."); load(); } else toast((r && r.error) || "Временните файлове не бяха изтрити."); }
   return <>
-    <H k="storage" lead="Какво пази програмата на този компютър." />
+    <H k="storage" lead={ted.web ? "Какво се пази в този браузър." : "Какво пази програмата на този компютър."} />
     {!st ? <div className="empty"><i className="spin" /> Изчислявам…</div> : st.ok === false ? <div className="err">⚠️ {st.error}</div> : (
       <dl className="kv"><dt>Чатове</dt><dd>{fmtSize(st.chatsBytes || 0)}</dd><dt>Библиотека</dt><dd>{(st.libraryCount || 0) + " файла · " + fmtSize(st.libraryBytes || 0)}</dd><dt>Временни файлове</dt><dd>{fmtSize(st.tempBytes || 0)}</dd></dl>
     )}
     <Opt title="Изчисти библиотеката" sub="Изтрива всички файлове от Библиотеката (след потвърждение). Чатовете остават."><button className="b" onClick={clearLib}><Icon n="trash" />Изчисти</button></Opt>
-    <Opt title="Изчисти временните файлове" sub="Копията, отворени с „Отвори“, в папката за временни файлове"><button className="b" onClick={clearTemp}><Icon n="trash" />Изчисти</button></Opt>
-    <div className="info">Чатовете и Библиотеката са шифровани за вашия потребител в {OS}. Изтриването тук не променя CRM и паметта на Тед на сървъра.</div>
+    <Opt title="Изчисти временните файлове" sub={ted.web ? "Файловете за временни разговори в текущия прозорец" : "Копията, отворени с „Отвори“, в папката за временни файлове"}><button className="b" onClick={clearTemp}><Icon n="trash" />Изчисти</button></Opt>
+    <div className="info">{ted.web ? "Чатовете и Библиотеката се пазят локално в браузъра." : <>Чатовете и Библиотеката са шифровани за вашия потребител в {OS}.</>} Изтриването тук не променя CRM и паметта на Тед на сървъра.</div>
   </>;
 }
 
@@ -227,7 +228,7 @@ export default function SettingsView(p) {
   const [boot, setBoot] = useState(null);
   const login = user.email || user.phoneMasked || "—";
   const notify = { ...NOTIFY_DEF, ...(S.notify && typeof S.notify === "object" ? S.notify : {}) };
-  useEffect(() => { let off = false; ted.app.getLaunchAtLogin().then((r) => { if (!off) setBoot(!!(r && r.enabled)); }).catch(() => {}); return () => { off = true; }; }, []);
+  useEffect(() => { if (ted.web) return undefined; let off = false; ted.app.getLaunchAtLogin().then((r) => { if (!off) setBoot(!!(r && r.enabled)); }).catch(() => {}); return () => { off = true; }; }, []);
   async function setLaunch(on) { const r = await call(() => ted.app.setLaunchAtLogin(on)); setBoot(!!(r && r.enabled)); if (!r || !r.ok) toast((r && r.error) || "Настройката не можа да се промени."); }
   async function setCompact(on) { const r = await call(() => ted.app.setCompact(on)); if (r && r.ok) set("compact", on); else toast("Размерът на прозореца не можа да се смени."); }
   async function report() {
@@ -273,6 +274,7 @@ export default function SettingsView(p) {
         <button className={"radio" + (S.engine === "server" && !S.model ? " on" : "")} onClick={() => patch({ engine: "server", model: "" })}><span className="rd" /><span className="tx"><b>По подразбиране</b><small>моделът, който сървърът на Тед избира сам</small></span></button>
         {models.map((m) => <button key={m.id} className={"radio" + (S.engine === "server" && S.model === m.id ? " on" : "")} onClick={() => patch({ engine: "server", model: m.id })}><span className="rd" /><span className="tx"><b>{m.name}</b><small>{[m.note, m.vision ? "снимки" : "без снимки", m.pdf ? "PDF" : "без PDF"].filter(Boolean).join(" · ")}</small></span><span className="prov">{provEm(m.provider)} {m.provider}</span></button>)}
         {modelsErr ? <div className="err" role="alert">⚠️ Списъкът с модели не се зареди: {modelsErr} <button className="b" onClick={refreshModels}><Icon n="refresh" />Опитай отново</button></div> : null}
+        {ted.web ? null : <>
         <div className="sec-h mt">🔗 Real GPT <small>вашият ChatGPT план</small></div>
         {!rg.connected ? <button className="radio" onClick={openRealGpt}><span className="rd" /><span className="tx"><b>🔗 Продължи с ChatGPT</b><small>Не е свързан · вход в браузъра с Google, Apple, Microsoft или имейл</small></span><span className="prov">ChatGPT план</span></button> : <>
           {rg.planEnabled === false
@@ -285,6 +287,7 @@ export default function SettingsView(p) {
           <Opt title={rg.email || "ChatGPT акаунт"} sub="Свързан акаунт"><button className="b" onClick={openRealGpt}>Смени акаунта</button><button className="b" onClick={rgSignOut}>Прекъсни връзката</button></Opt>
         </>}
         <div className="rg-na"><span>ℹ️</span><span>{RG_LIMITS}</span></div>
+        </>}
       </>}
       {tab === "theme" && <>
         <H k="theme" lead="Визията на програмата е тази на „Имоти Надежда“." />
@@ -299,8 +302,10 @@ export default function SettingsView(p) {
       {tab === "general" && <>
         <H k="general" lead="Как изглежда и се държи програмата." />
         <Opt title="Език" sub="Езикът на програмата"><span className="meta">Български</span></Opt>
-        <Opt title={"Стартирай с " + OS} sub={"Тед се отваря при влизане в " + OS}><Sw id="sw-boot" on={!!boot} dis={boot === null} set={setLaunch} /></Opt>
-        <Opt title="Компактен прозорец" sub="Тесен прозорец с подредба като на телефон"><Sw id="sw-compact" on={!!S.compact} set={setCompact} /></Opt>
+        {ted.web ? null : <>
+          <Opt title={"Стартирай с " + OS} sub={"Тед се отваря при влизане в " + OS}><Sw id="sw-boot" on={!!boot} dis={boot === null} set={setLaunch} /></Opt>
+          <Opt title="Компактен прозорец" sub="Тесен прозорец с подредба като на телефон"><Sw id="sw-compact" on={!!S.compact} set={setCompact} /></Opt>
+        </>}
         <Opt title="По-едри букви"><Sw id="sw-big" on={S.big} set={(v) => set("big", v)} /></Opt>
         <Opt title="Enter изпраща" sub="Shift + Enter за нов ред"><Sw id="sw-enter" on={S.enterSend} set={(v) => set("enterSend", v)} /></Opt>
         <Opt title="Показвай действията" sub="Стъпките на Тед под всеки отговор. Неуспешните стъпки и промените в CRM се показват винаги."><Sw id="sw-acts" on={S.showActs} set={(v) => set("showActs", v)} /></Opt>
@@ -308,7 +313,7 @@ export default function SettingsView(p) {
       </>}
       {tab === "notify" && <>
         <H k="notify" lead="Кога програмата да ви известява." />
-        <Opt title="Планирани задачи" sub={"Известие на " + OS + ", когато дойде време за напомняне или задача (задачите се изпълняват и без него)"}><Sw id="sw-n-sched" on={notify.scheduled} set={(v) => patch({ notify: { ...notify, scheduled: v } })} /></Opt>
+        {ted.web ? <p className="info">Планираните задачи се показват, докато Тед е отворен в този браузър.</p> : <Opt title="Планирани задачи" sub={"Известие на " + OS + ", когато дойде време за напомняне или задача (задачите се изпълняват и без него)"}><Sw id="sw-n-sched" on={notify.scheduled} set={(v) => patch({ notify: { ...notify, scheduled: v } })} /></Opt>}
         <Opt title="Нова версия" sub="Лента в прозореца, когато новата версия е изтеглена и готова"><Sw id="sw-n-upd" on={notify.updates} set={(v) => patch({ notify: { ...notify, updates: v } })} /></Opt>
       </>}
       {tab === "voice" && <>
@@ -341,10 +346,11 @@ export default function SettingsView(p) {
       </>}
       {tab === "security" && <>
         <H k="security" lead="Входът на този компютър." />
-        <dl className="kv"><dt>Сесия в CRM</dt><dd>{remembered === false ? "само до затваряне на програмата" : "запазена шифровано за вашия потребител в " + OS}</dd><dt>ChatGPT</dt><dd>{rg.connected ? "свързан · " + (rg.email || "акаунт") : "не е свързан"}</dd></dl>
-        {remembered === false ? <div className="err" role="note">🔐 {SESSION_NOTE}</div> : null}
-        <div className="hrow mt"><button className="b wine" onClick={signOutAll}><Icon n="logout" />Изход от CRM и ChatGPT на този компютър</button></div>
-        <div className="info">Паролата не се пази никъде. Токените за CRM и ChatGPT са шифровани със защитата на {OS} и никога не стигат до прозореца на програмата.</div>
+        <dl className="kv"><dt>Сесия в CRM</dt><dd>{ted.web ? remembered === false ? "само в този прозорец" : "запазена в този браузър" : remembered === false ? "само до затваряне на програмата" : "запазена шифровано за вашия потребител в " + OS}</dd>
+          {ted.web ? null : <><dt>ChatGPT</dt><dd>{rg.connected ? "свързан · " + (rg.email || "акаунт") : "не е свързан"}</dd></>}</dl>
+        {remembered === false ? <div className="err" role="note">🔐 {ted.web ? "Браузърът не успя да запази сесията. При следващо отваряне ще се наложи да влезете отново." : SESSION_NOTE}</div> : null}
+        <div className="hrow mt"><button className="b wine" onClick={ted.web ? logout : signOutAll}><Icon n="logout" />{ted.web ? "Изход от CRM в този браузър" : "Изход от CRM и ChatGPT на този компютър"}</button></div>
+        <div className="info">Паролата не се пази никъде. {ted.web ? "На споделен компютър излезте от профила след работа." : <>Токените за CRM и ChatGPT са шифровани със защитата на {OS} и никога не стигат до прозореца на програмата.</>}</div>
       </>}
       {tab === "browser" && <BrowserPane S={S} patch={patch} toast={toast} />}
       {tab === "storage" && <StoragePane toast={toast} />}
@@ -357,13 +363,13 @@ export default function SettingsView(p) {
         <Opt title="🗃️ Архивирай всички чатове"><button className="b" onClick={() => setConfirm({ title: "Архивиране на всички чатове?", text: "Всички чатове ще отидат в архива. Можете да ги върнете оттук.", ok: () => setChats((x) => x.map((y) => ({ ...y, archived: true }))) })}>Архивирай</button></Opt>
         <Opt title="Изтрий данните на този компютър" sub="Всички запазени тук чатове на вашия профил"><button className="b" onClick={clearLocal}><Icon n="trash" />Изтрий</button></Opt>
         {rg.connected && consent === "all" ? <Opt title="Отмени съгласието за инструменти" sub="Real GPT отново отговаря само с текст – без CRM, интернет и файлове"><button className="b" onClick={() => setConsent("text")}>Отмени</button></Opt> : null}
-        <div className="info">Чатовете се пазят шифровано само на този компютър. Изтриването им тук не променя CRM и паметта на Тед на сървъра – там разговорите остават, както в сайта.</div>
+        <div className="info">{ted.web ? "Запазените чатове са в този браузър." : "Чатовете се пазят шифровано само на този компютър."} Изтриването им тук не променя CRM и паметта на Тед на сървъра.</div>
       </>}
       {tab === "report" && <>
         <H k="report" lead="Нещо не работи както трябва?" />
-        <p className="help-p">Натиснете бутона: ще се отвори папката с техническите записи (без текста на разговорите, паролите и токените) и нов имейл с версията на програмата. Опишете какво направихте и прикачете файла main.log.</p>
+        <p className="help-p">{ted.web ? "Отворете нов имейл и опишете какво направихте и какво очаквахте." : "Натиснете бутона: ще се отвори папката с техническите записи (без текста на разговорите, паролите и токените) и нов имейл с версията на програмата. Опишете какво направихте и прикачете файла main.log."}</p>
         <div className="hrow"><button className="b wine" onClick={report}><Icon n="flag" />Съобщи за проблем</button>
-          <button className="b" onClick={openLogs}><Icon n="folder" />Папка с логове</button></div>
+          {ted.web ? null : <button className="b" onClick={openLogs}><Icon n="folder" />Папка с логове</button>}</div>
       </>}
       {tab === "helpc" && <>
         <H k="helpc" lead="Ръководството и клавишните комбинации." />
@@ -376,10 +382,16 @@ export default function SettingsView(p) {
         <H k="privacy" lead="Какво пази програмата и с кого говори." />
         <ul className="set-ul">
           <li><b>Паролата</b> се изпраща само към входа на imotinadezhda.bg и не се записва никъде.</li>
-          <li><b>Сесиите</b> за CRM и ChatGPT са шифровани със защитата на {OS} за вашия потребител.</li>
-          <li><b>Чатовете и Библиотеката</b> са шифровани на този компютър и разделени по профил.</li>
-          <li><b>Мрежа:</b> imotinadezhda.bg и услугата за вход на сайта; при Real GPT – OpenAI (auth.openai.com, api.openai.com); интернетът на Real GPT – без пароли и бисквитки; обновленията – само от GitHub.</li>
-          <li><b>Логове:</b> само технически събития – без текста на съобщенията, файловете и токените.</li>
+          {ted.web ? <>
+            <li><b>Сесията в CRM</b> се пази в този браузър до изход или изтичане.</li>
+            <li><b>Локалните чатове и файлове</b> се пазят в този браузър по CRM профил. Паметта на Тед е на сървъра.</li>
+            <li><b>Мрежа:</b> сайтът и услугата му за вход. Връзката към ChatGPT се отваря в отделен раздел.</li>
+          </> : <>
+            <li><b>Сесиите</b> за CRM и ChatGPT са шифровани със защитата на {OS} за вашия потребител.</li>
+            <li><b>Чатовете и Библиотеката</b> са шифровани на този компютър и разделени по профил.</li>
+            <li><b>Мрежа:</b> imotinadezhda.bg и услугата за вход на сайта; при Real GPT – OpenAI (auth.openai.com, api.openai.com); интернетът на Real GPT – без пароли и бисквитки; обновленията – само от GitHub.</li>
+            <li><b>Логове:</b> само технически събития – без текста на съобщенията, файловете и токените.</li>
+          </>}
           <li>Няма реклами, статистики за употреба и изпращане на сривове.</li>
         </ul>
         <button className="b" onClick={() => Promise.resolve(ted.app.openExternal(README_URL)).catch(() => {})}><Icon n="external" />Пълният текст в ръководството</button>
@@ -394,7 +406,7 @@ export default function SettingsView(p) {
       {SET_GROUPS.map((g) => (
         <div className="set-grp" key={g.name} role="group" aria-label={g.name}>
           <div className="set-grp-h">{g.name}</div>
-          {g.rows.map(([k, ic, l]) => (
+          {g.rows.filter(([k]) => !ted.web || !DESKTOP_ROWS.has(k)).map(([k, ic, l]) => (
             <button key={k} className={"set-row" + (!phone && tab === k ? " on" : "")} aria-current={!phone && tab === k ? "page" : undefined} data-row={k} onClick={() => { setTab(k); setPtab(k); }}>
               <Icon n={ic} /><span className="tx">{l}</span>{value[k] ? <small className="set-val">{value[k]}</small> : null}{phone ? <Icon n="chevR" /> : null}
             </button>

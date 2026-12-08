@@ -50,7 +50,7 @@ export default function LibraryPage({ chats, openChat, toast, cases }) {
     && (proj === "all" || (proj === "none" ? !f.caseId : f.caseId === proj)));
   return (
     <div className="page"><div className="page-in" data-testid="library-page">
-      <div className="page-h"><h1>Библиотека</h1><p>Снимките, документите и видеата, които Тед направи или вие прикачихте. Пазят се шифровано на този компютър, заедно с чата, от който са.</p></div>
+      <div className="page-h"><h1>Библиотека</h1><p>Снимките, документите и видеата, които Тед направи или вие прикачихте. {ted.web ? "Пазят се в този браузър и са свързани с чата и проекта." : "Пазят се шифровано на този компютър, заедно с чата, от който са."}</p></div>
       <div className="hrow">
         <div className="seg">{FILTERS.map(([k, l]) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l}</button>)}</div>
         <input id="lib-q" className="inp grow lib-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Търси по име…" />

@@ -1,0 +1,54 @@
+/* Browser workspace: keep the agency palette and make operational text easy to scan. */
+.ted-web .login-card{width:min(100%,460px)}
+.ted-web .login-sub,.ted-web .login-note,.ted-web .pane .lead,.ted-web .pane .info{
+  font-size:15px;
+  line-height:1.55;
+}
+.ted-web .fld label,.ted-web .pane .opt .tx b,.ted-web .pane .conn .tx b,.ted-web .page .conn .tx b{
+  font-size:16px;
+  font-weight:700;
+}
+.ted-web .inp,.ted-web #composer{font-size:17px}
+.ted-web .inp{min-height:44px}
+.ted-web .login-btn{min-height:46px;font-size:17px}
+.ted-web .b,.ted-web .nav,.ted-web .set-row{font-size:16px}
+.ted-web .pane .opt .tx small,.ted-web .page .conn .tx small,.ted-web .pane .conn .tx small,
+.ted-web .page .task .tx small,.ted-web .page .note,.ted-web .setv .set-val{
+  font-size:14px;
+  line-height:1.4;
+}
+.ted-web .ans .md,.ted-web .shell.phone .ans .md{font-size:17px;line-height:1.65}
+.ted-web .ans .md .mdt table{font-size:16px;line-height:1.45}
+.ted-web .ans .md .mdt th,.ted-web .ans .md .mdt td{padding:10px 14px}
+.ted-web .shell.phone .ans .md .mdt table{min-width:100%}
+.ted-web .shell.phone .ans .md .mdt th,.ted-web .shell.phone .ans .md .mdt td{min-width:5.5em}
+.ted-web .err{font-size:16px;font-weight:700;line-height:1.38;border:1px solid currentColor}
+.ted-web .err .err-w{font-size:14px;font-weight:400}
+.ted-web .toast{font-size:16px}
+
+/* Keep related project and connection rows in one group with readable separators. */
+.ted-web .ted-connection-list{
+  background:#fffdf9;
+  border:1px solid var(--p-hair);
+  border-radius:var(--p-r-md);
+}
+.ted-web .ted-connection-list .conn,.ted-web .ted-section-list .task{
+  margin:0;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  background:none;
+}
+.ted-web .ted-connection-list .conn+.conn,.ted-web .ted-section-list .task+.task{
+  border-top:1px solid var(--p-hair);
+}
+.ted-web .ted-section-list .task .tx b{font-size:17px}
+.ted-web .ted-section-list .task .acts{min-width:0;flex-wrap:wrap}
+.ted-web .ted-connection-list .tx,.ted-web .ted-section-list .tx{overflow-wrap:anywhere}
+
+@media (max-width:640px){
+  .ted-web .login-card{max-width:calc(100vw - 32px)}
+  .ted-web .pane .hrow{flex-wrap:wrap}
+  .ted-web .pane .hrow>.grow{flex-basis:10em;min-width:0}
+  .ted-web .ted-section-list .task .acts{width:100%;margin-left:0}
+}
