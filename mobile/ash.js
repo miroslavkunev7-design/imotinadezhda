@@ -53,7 +53,7 @@
     ".nda-sb{flex:1;overflow:auto;padding:12px 12px 16px}.nda-sec{margin:0 0 12px;padding:12px;border-radius:18px;background:linear-gradient(160deg,rgba(255,251,247,.98),rgba(251,236,224,.95));box-shadow:0 0 0 1px rgba(237,196,122,.85),0 0 14px rgba(255,214,160,.7)}.nda-sec h4{margin:0 0 8px;font:700 15px Georgia,'PT Serif Local',serif;color:#7a0f22;display:flex;align-items:center;gap:8px}.nda-sec h4 svg{width:16px;height:16px}.nda-sec p{margin:0 0 8px;font:400 13px/1.4 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#5a3a33}" +
     ".nda-opt{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;margin:0 0 6px;border:0;border-radius:14px;background:rgba(255,255,255,.65);color:#2b1414;text-align:left;cursor:pointer;font:700 15px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;box-shadow:inset 0 0 0 1px rgba(227,178,94,.5)}.nda-opt small{display:block;font-weight:400;font-size:12.5px;color:#6b4a40;margin-top:1px}.nda-opt .d{flex:1;min-width:0}.nda-opt.nda-pc{text-decoration:none;box-sizing:border-box;background:linear-gradient(180deg,#a3213a,#55071a);color:#fff3dc;box-shadow:0 0 0 1px #edc47a,0 0 12px rgba(255,214,160,.8)}.nda-opt.nda-pc small{color:#f3cf86}.nda-opt.nda-pc em{background:linear-gradient(180deg,#fff7df,#f1d08a);color:#650c27}.nda-opt i{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px #c9a060;background:#fff}.nda-opt.on{background:linear-gradient(180deg,#fffdf9,#fbefe5);box-shadow:0 0 0 1.5px #edc47a,0 0 12px rgba(255,214,160,.8)}.nda-opt.on i{background:radial-gradient(circle at 40% 35%,#ffd36a,#a3213a 60%);box-shadow:0 0 0 2px #edc47a}" +
     ".nda-opt em{font:700 11px/1.5 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;font-style:normal;padding:1px 7px;border-radius:9px;color:#fff3dc;background:linear-gradient(180deg,#a3213a,#55071a);flex:none}.nda-opt .pl{flex:none;width:34px;height:34px;border-radius:50%;border:1.5px solid #edc47a;background:#fff;color:#7a0f22;display:grid;place-items:center;cursor:pointer}.nda-opt .pl svg{width:16px;height:16px}" +
-    ".nda-sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:0 0 6px;border-radius:14px;background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px rgba(227,178,94,.5);font:700 15px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#2b1414;cursor:pointer}.nda-sw small{display:block;font-weight:400;font-size:12.5px;color:#6b4a40}.nda-sw .tg{flex:none;width:46px;height:26px;border-radius:13px;background:#d9c7b8;position:relative;transition:background .2s}.nda-sw .tg:after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}.nda-sw.on .tg{background:linear-gradient(180deg,#a3213a,#55071a)}.nda-sw.on .tg:after{left:23px;background:#f3cf86}" +
+    ".nda-sw{display:flex;width:100%;border:0;text-align:left;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:0 0 6px;border-radius:14px;background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px rgba(227,178,94,.5);font:700 15px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#2b1414;cursor:pointer}.nda-sw small{display:block;font-weight:400;font-size:12.5px;color:#6b4a40}.nda-sw .tg{flex:none;width:46px;height:26px;border-radius:13px;background:#d9c7b8;position:relative;transition:background .2s}.nda-sw .tg:after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}.nda-sw.on .tg{background:linear-gradient(180deg,#a3213a,#55071a)}.nda-sw.on .tg:after{left:23px;background:#f3cf86}" +
     ".nda-sub{margin:4px 0 8px 28px}.nda-sub .nda-opt{padding:7px 10px;font-size:14px}" +
     ".nda-win.big .nda-m{font-size:17px}.nda-win.big .nda-c textarea{font-size:17px}" +
     ".nda-x{flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid #edc47a;background:radial-gradient(circle at 35% 28%,#fffbe6,#f6d68c 55%,#e3b25e);color:#6b0a1c;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:inset 0 -2px 4px rgba(150,85,10,.25),inset 0 1px 2px #fff,0 0 12px rgba(255,214,150,.6);transition:transform .25s,box-shadow .25s}.nda-x svg{width:18px;height:18px}" +
@@ -195,7 +195,7 @@
     var sb = win.querySelector(".nda-set"), PROV = { gemini: "Google", openai: "OpenAI", anthropic: "Anthropic", openrouter: "OpenRouter", ollama: "Ollama", n8n: "n8n" };
     var TABS = [["voice", "Глас", I.spk], ["model", "Модел", "🧠"], ["chat", "Чат", "💬"], ["dict", "Диктовка", "🎤"]];
     if (inCrmPath()) TABS.push(["pc", "Пълна версия", "💻"]);
-    var sw = function (k, t, sub) { return '<div class="nda-sw' + (prefs[k] ? " on" : "") + '" data-sw="' + k + '" role="switch" aria-checked="' + !!prefs[k] + '"><div>' + t + (sub ? "<small>" + sub + "</small>" : "") + '</div><span class="tg"></span></div>'; };
+    var sw = function (k, t, sub) { return '<button type="button" class="nda-sw' + (prefs[k] ? " on" : "") + '" data-sw="' + k + '" role="switch" aria-checked="' + !!prefs[k] + '"><span>' + t + (sub ? "<small>" + sub + "</small>" : "") + '</span><span class="tg" aria-hidden="true"></span></button>'; };
     var html = '<div class="sh"><b>Настройки на чата</b><button type="button" class="nda-x" data-sx aria-label="Затвори настройките">' + I.x + "</button></div>" +
       '<div class="nda-tabs">' + TABS.map(function (t) { return '<button type="button" data-st="' + t[0] + '"' + (setTab === t[0] ? ' class="on"' : "") + ">" + (t[2].length > 2 ? t[2] : "<span>" + t[2] + "</span>") + t[1] + "</button>"; }).join("") + "</div><div class=\"nda-sb\">";
     if (setTab === "voice") {
@@ -216,7 +216,7 @@
         }).join("") + "</div>";
     } else if (setTab === "chat") {
       html += '<div class="nda-sec"><h4>Чат</h4>' + sw("big", "По-едри букви", "по-четливо на телефон") + sw("enterSend", "Enter изпраща", "Shift+Enter – нов ред") + sw("showActions", "Показвай какво е направил", "списък с изпълнените действия под отговора") + sw("keepHist", "Помни разговора между страниците", "историята се пази за сесията") + "</div>" +
-        '<div class="nda-sec"><h4>История</h4><button type="button" class="nda-opt" data-clear><i></i><span class="d">Изчисти разговора<small>започва на чисто</small></span></button></div>';
+        '<div class="nda-sec"><h4>История</h4><button type="button" class="nda-opt" data-clear><i></i><span class="d">Нов локален разговор<small>Запазените казуси остават в CRM</small></span></button></div>';
     } else if (setTab === "pc") {
       /* „Тед за Windows“ и (0.1.8) „Тед за Mac“ – отделна програма; влиза се със същия акаунт като в CRM. Връзките сочат към последната издадена версия. */
       var ua = navigator.userAgent, isWin = /Windows/i.test(ua), isMac = /Macintosh|Mac OS X/i.test(ua) && !(navigator.maxTouchPoints > 1);
@@ -243,8 +243,8 @@
       if ((t = e.target.closest("[data-auto]"))) { prefs.autoSpeak = t.getAttribute("data-auto"); savePrefs(); renderSettings(); return; }
       if ((t = e.target.closest("[data-n8nm]"))) { pickN8nModel(t.getAttribute("data-n8nm")); renderSettings(); return; }
       if ((t = e.target.closest("[data-m]"))) { setModel(t.getAttribute("data-m"), true); renderSettings(); return; }
-      if ((t = e.target.closest("[data-sw]"))) { var k = t.getAttribute("data-sw"); prefs[k] = !prefs[k]; savePrefs(); applyPrefs(); renderSettings(); return; }
-      if (e.target.closest("[data-clear]")) { hist = []; save(); try { N8N_SID = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("nd-ted-n8n-sid", N8N_SID); } catch (x) {} list.innerHTML = ""; sb.hidden = true; win.querySelector(".nda-gear").classList.remove("on"); add("bot", "Разговорът е изчистен."); return; }
+      if ((t = e.target.closest("[data-sw]"))) { var k = t.getAttribute("data-sw"); prefs[k] = !prefs[k]; savePrefs(); if (k === "keepHist") save(); applyPrefs(); t.classList.toggle("on", prefs[k]); t.setAttribute("aria-checked", String(prefs[k])); return; }
+      if (e.target.closest("[data-clear]")) { hist = []; save(); setCase(null); renderCaseBar(); try { N8N_SID = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("nd-ted-n8n-sid", N8N_SID); } catch (x) {} list.innerHTML = ""; sb.hidden = true; win.querySelector(".nda-gear").classList.remove("on"); add("bot", "Започнахте нов локален разговор. Запазените казуси са достъпни в CRM."); return; }
     };
   }
   function voiceOf(id) { return VOICES.filter(function (v) { return v.id === id; })[0] || VOICES[0]; }
@@ -355,16 +355,18 @@
       .catch(function (e) { return { ok: false, status: 0, error: String((e && e.message) || e) }; })
       .then(function (j) { clearTimeout(tm); return j; });
   }
-  /* грешка, която служителят може да оправи сам (няма такъв клиент, няколко клиенти, негоден файл) → показва се; всичко друго → агентът */
+  var CHECK_CRM = "Не получихме потвърден резултат за действието. Проверете в CRM, преди да го поискате отново.";
+  /* Грешка, която служителят може да поправи, се показва вместо повторно изпълнение. */
   function fcUserError(j) { return j && !j.ok && (j.status === 400 || j.status === 404 || j.status === 409) && j.error && !/Unknown tool|Invalid input/i.test(j.error); }
+  function unclearResult(text) { return { ok: false, error: (text ? text + " " : "") + CHECK_CRM, maybe_executed: true }; }
   function fcDone(text, tools, bad) { return { ok: true, text: text, actions: tools.map(function (x) { return x + (bad ? " ✗" : ""); }), model: "n8n", model_name: "Тед" }; }
   function fcSkipped(sk) { return sk && sk.length ? "\nПропуснати: " + sk.map(function (x) { return x.name + " – " + x.reason; }).join("; ") : ""; }
   function runFileCommand(tok, cmd, signal) {
     var where = function (x) { return x && x.saved_to ? x.saved_to : ""; };
     if (cmd.kind === "pdf") {
       return toolCall(tok, "files.to_pdf", { files: cmd.files, title: cmd.title, group_by_type: !!cmd.group, client_name: cmd.client_name, property_code: cmd.property_code }, cmd.group ? 85000 : 60000, signal).then(function (j) {
-        if (!j.ok) return fcUserError(j) ? fcDone("Не направих файла: " + j.error, ["files.to_pdf"], true) : null;
-        var x = j.result || {}, fs = x.files || []; if (!fs.length) return null;
+        if (!j.ok) return fcUserError(j) ? fcDone("Не направих файла: " + j.error, ["files.to_pdf"], true) : unclearResult();
+        var x = j.result || {}, fs = x.files || []; if (!fs.length) return unclearResult();
         rememberFiles(fs.map(function (f) { return { kind: "pdf", name: f.name, mime: "application/pdf", path: f.path }; }));
         var head = fs.length === 1 ? "✔ Направих един PDF от " + fs[0].parts.length + (fs[0].parts.length === 1 ? " файл" : " файла") + " (" + fs[0].pages + " стр.)" : "✔ Групирах файловете по вид документ – " + fs.length + " PDF файла";
         var tail = x.client || x.property ? " и го записах при " + where(x) + "." : ". Не е записан при клиент – напишете „добави го към клиент <име>“.";
@@ -375,7 +377,7 @@
     if (cmd.kind === "attach") {
       var done = [], fail = [], hard = false, stop = null, i = 0;
       var next = function () {
-        if (i >= cmd.files.length || stop) return Promise.resolve();
+        if (i >= cmd.files.length || stop || hard) return Promise.resolve();
         var f = cmd.files[i++];
         return toolCall(tok, "files.attach", { path: f.path, name: f.name, mime: f.mime, client_name: cmd.client_name, property_code: cmd.property_code }, 45000, signal).then(function (j) {
           if (j.ok && j.result && j.result.attached) done.push({ f: f, r: j.result });
@@ -386,52 +388,34 @@
       };
       return next().then(function () {
         if (stop && !done.length) return fcDone("Не го добавих: " + stop, ["files.attach"], true);
-        if (!done.length) return hard || !fail.length ? null : fcDone("Не го добавих: " + fail.join("; "), ["files.attach"], true);
+        if (!done.length) return hard ? unclearResult() : fcDone("Не го добавих: " + fail.join("; "), ["files.attach"], true);
         var r0 = done[0].r, to = [r0.client ? "клиент " + r0.client.name + " (Документи → Чат)" : "", r0.property ? "имот " + (r0.property.code || r0.property.title || "") + " (документи)" : ""].filter(Boolean).join(" и ");
         var lines = done.map(function (d) { var c = d.r.client; return c && c.download_url ? "[" + (c.file || d.f.name) + "](" + c.download_url + ")" + (c.already ? " – вече беше добавен" : "") : "• " + d.f.name; });
-        return fcDone("✔ Добавих " + done.length + (done.length === 1 ? " файл" : " файла") + " към " + to + ".\n" + lines.join("\n") + (fail.length || hard ? "\nНе се добавиха: " + (fail.join("; ") || "останалите файлове – опитайте отново") : ""), ["files.attach"]);
+        return fcDone("✔ Добавих " + done.length + (done.length === 1 ? " файл" : " файла") + " към " + to + ".\n" + lines.join("\n") + (fail.length ? "\nНе се добавиха: " + fail.join("; ") : "") + (hard ? "\n" + CHECK_CRM : ""), ["files.attach"]);
       });
     }
     if (cmd.kind === "translate") {
       var ok = [], bad = [], hard2 = false, stop2 = null, k = 0;
       var nx = function () {
-        if (k >= cmd.files.length || stop2) return Promise.resolve();
+        if (k >= cmd.files.length || stop2 || hard2) return Promise.resolve();
         var f = cmd.files[k++];
         return toolCall(tok, "documents.translate", { path: f.path, name: f.name, mime: f.mime, target: cmd.target, append_original: !!cmd.orig, client_name: cmd.client_name }, 85000, signal).then(function (j) {
           if (j.ok && j.result && j.result.download_url) ok.push(j.result);
           else if (fcUserError(j)) { if (j.status === 404 || j.status === 409) stop2 = j.error; else bad.push(f.name + " – " + j.error); }
-          else if (j.status === 429 || j.status === 502) bad.push(f.name + " – " + (j.error || "AI не отговори"));
           else hard2 = true;
           return nx();
         });
       };
       return nx().then(function () {
         if (stop2 && !ok.length) return fcDone("Не го преведох: " + stop2, ["documents.translate"], true);
-        if (!ok.length) return hard2 || !bad.length ? null : fcDone("Преводът не се получи: " + bad.join("; "), ["documents.translate"], true);
+        if (!ok.length) return hard2 ? unclearResult() : fcDone("Преводът не се получи: " + bad.join("; "), ["documents.translate"], true);
         rememberFiles(ok.map(function (r) { return { kind: "pdf", name: r.name, mime: "application/pdf", path: r.path }; }));
         var cl = ok[0].client;
         return fcDone("✔ Преведох " + ok.length + (ok.length === 1 ? " файл" : " файла") + (cl ? " и записах превода при клиент " + cl.name + " (Документи → Преводи)." : ". Преводът не е записан при клиент – напишете „добави го към клиент <име>“.") +
-          "\n" + ok.map(function (r) { return "[" + r.name + "](" + r.download_url + ")"; }).join("\n") + "\nАвтоматичен превод – за преглед, не е заверен." + (bad.length || hard2 ? "\nНе се преведоха: " + (bad.join("; ") || "останалите файлове – опитайте отново") : ""), ["documents.translate"]);
+          "\n" + ok.map(function (r) { return "[" + r.name + "](" + r.download_url + ")"; }).join("\n") + "\nАвтоматичен превод – за преглед, не е заверен." + (bad.length ? "\nНе се преведоха: " + bad.join("; ") : "") + (hard2 ? "\n" + CHECK_CRM : ""), ["documents.translate"]);
       });
     }
     return Promise.resolve(null);
-  }
-  /* „Да“ след подготвен имейл → изпраща се веднага (както в Тед на сайта): без AI, точно показаното – email.send {confirm:true} */
-  var N8N_AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
-  function lastAssistantText(history) {
-    var a = history.slice(0, -1).filter(function (m) { return m && m.role === "assistant"; }).slice(-1)[0]; if (a && a.text) return a.text;
-    var el = list ? [].slice.call(list.querySelectorAll(".nda-m.a")).filter(function (x) { return !x.classList.contains("wait"); }).pop() : null;
-    return el ? el.textContent : "";
-  }
-  function sendDraft(tok) {
-    return fetch("/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ tool: "email.send", input: { confirm: true } }) })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }); })
-      .then(function (j) {
-        var x = j && j.ok && j.result ? j.result : null;
-        var out = x && x.sent ? "✔ Изпратено до " + (x.to_name ? x.to_name + " <" + x.to + ">" : x.to) + " от " + x.from + (x.via && /агенцията/.test(x.via) ? " (" + x.via + ")" : "") + ".\nТема: " + x.subject + (x.attachments && x.attachments.length ? "\nПрикачени: " + x.attachments.join(", ") : "")
-          : x && x.need_setup ? x.reason + (x.mailto ? "\n[Изпрати от моята поща](" + x.mailto + ")" : "") : "Имейлът не е изпратен: " + ((j && j.error) || "грешка");
-        return { ok: true, text: out, actions: ["email.send" + (x && x.sent ? "" : " ✗")], model: "n8n", model_name: "n8n Agent", ui: x && x.need_setup ? { panel: "mail" } : undefined };
-      });
   }
   /* глас → български текст (/api/transcribe) с краен срок; празен резултат не оставя чата да чака */
   function hear(tok, f, signal) {
@@ -453,7 +437,7 @@
   function askN8n(history, extra) {
     extra = extra || {};
     var last = history[history.length - 1] || {}, text = String(last.text || "").trim(), fl = (last.files || []).filter(function (f) { return f && f.data; });
-    var ctrl = new AbortController(), timer = null, heard = "";
+    var ctrl = new AbortController(), timer = null, heard = "", dispatched = false;
     return token().then(function (tok) {
       var att = [];
       if (!tok) { /* посетител без вход: както досега – само текст */
@@ -461,7 +445,6 @@
         text += fl.length ? "\n(прикачени файлове: " + fl.map(function (f) { return f.name || f.mime; }).join(", ") + ")" : "";
         return [tok, text, att];
       }
-      if (!fl.length && N8N_AFFIRM.test(text) && /изпратя ли/i.test(lastAssistantText(history))) return sendDraft(tok).then(function (r) { return { done: r }; });
       if (!text && !fl.length) throw uErr("Напишете съобщение или прикачете файл.");
       var aud = fl.filter(function (f) { return /^audio\//.test(String(f.mime)); });
       return Promise.all(aud.map(function (f) { return hear(tok, f, extra.signal); })).then(function (tx) {
@@ -489,7 +472,7 @@
           var cmd = fileCommand(text, att);
           if (att.length) rememberFiles(att);
           if (!cmd) return toAgent();
-          return runFileCommand(tok, cmd, extra.signal).then(function (r) { return r ? { done: r } : toAgent(); }, function () { return toAgent(); });
+          return runFileCommand(tok, cmd, extra.signal).then(function (r) { return r ? { done: r } : toAgent(); }, function () { return { done: unclearResult() }; });
         });
       });
     }).then(function (x) {
@@ -497,8 +480,9 @@
       var att = x[2];
       if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
       timer = setTimeout(function () { ctrl.abort(); }, att.length ? 80000 : 40000);
+      dispatched = !!x[0];
       return fetch(N8N_URL || N8N_DEFAULT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: x[1], sessionId: N8N_SID, accessToken: x[0] || null, toolsUrl: location.origin + "/api/tools", model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined }), signal: ctrl.signal });
-    }).then(function (r) { if (r && r.done) return r; if (!r.ok) { var he = new Error("агентът върна HTTP " + r.status); if (r.status >= 500) he.n8nDown = true; throw he; } return r.json(); })
+    }).then(function (r) { if (r && r.done) return r; if (!r.ok) throw new Error("агентът върна HTTP " + r.status); return r.json(); })
       .then(function (d) {
         if (d && d.done) return d.done;
         if (Array.isArray(d)) d = d[0]; var out = d && (d.output || d.text || d.answer); if (typeof out === "string") out = out.replace(ATT_RE, "\n").trim(); if (typeof out !== "string" || !out) throw new Error("невалиден отговор от агента");
@@ -508,10 +492,8 @@
           transcript: heard || (d && typeof d.transcript === "string" && d.transcript.trim() ? d.transcript.trim() : undefined) };
       })
       .catch(function (e) {
-        /* агентът в n8n не е приел задачата (напр. изчерпан лимит на изпълненията → HTTP 500, или няма връзка) → отговаря вграденият Тед със същите CRM инструменти */
-        if (e && !e.user && e.name !== "AbortError" && !(extra.signal && extra.signal.aborted) && (e.n8nDown || e.name === "TypeError")) {
-          return askSite(history, extra).then(function (j) { if (j && heard && !j.transcript) j.transcript = heard; return j; });
-        }
+        // A failed response does not prove that the external agent did not run a CRM write.
+        if (dispatched) return Object.assign(unclearResult("Агентът в n8n не потвърди резултата."), { transcript: heard || undefined });
         return { ok: false, transcript: heard || undefined, error: e && e.user ? e.message : e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Натиснете за нов опит." : "Агент n8n: " + ((e && e.message) || e) }; })
       .then(function (j) { clearTimeout(timer); return j; });
   }
@@ -563,12 +545,14 @@
   }
   function askSite(history, extra) {
     extra = extra || {};
-    var mid = modelId === "n8n" ? undefined : modelId || undefined;   /* при резервен път от n8n – моделът по подразбиране на сайта */
+    var mid = modelId === "n8n" ? undefined : modelId || undefined;
+    var dispatched = false;
     return token().then(function (tok) {
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
+      dispatched = !!tok;
       return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined }), signal: extra.signal });
-    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }); })
-      .catch(function (e) { return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Опитайте отново." : "Няма връзка (" + ((e && e.message) || e) + ")" }; });
+    }).then(function (r) { return r.json().catch(function () { return dispatched ? unclearResult() : { ok: false, error: "HTTP " + r.status }; }); })
+      .catch(function (e) { return dispatched ? unclearResult() : { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго." : "Няма връзка (" + ((e && e.message) || e) + ")" }; });
   }
 
   /* ---- казуси (проекти с безкрайна памет): активният казус се пази за брокера; историята му идва от сървъра ---- */
@@ -635,8 +619,13 @@
     fitChatViewport();
   }
   var STORE = "nd-ash-chat";
-  try { hist = JSON.parse(sessionStorage.getItem(STORE) || "[]") || []; } catch (e) { hist = []; }
-  function save() { try { sessionStorage.setItem(STORE, JSON.stringify(hist.slice(-30).map(function (m) { return { role: m.role, text: m.text, files: (m.files || []).slice(0,6) }; }))); } catch (e) {} }
+  try { hist = prefs.keepHist ? JSON.parse(sessionStorage.getItem(STORE) || "[]") || [] : []; if (!prefs.keepHist) sessionStorage.removeItem(STORE); } catch (e) { hist = []; }
+  function save() {
+    try {
+      if (!prefs.keepHist || !hist.length) sessionStorage.removeItem(STORE);
+      else sessionStorage.setItem(STORE, JSON.stringify(hist.slice(-30).map(function (m) { return { role: m.role, text: m.text, files: (m.files || []).slice(0,6) }; })));
+    } catch (e) {}
+  }
   /* Преглед на файл от чата в карта в самия прозорец на Тед (снимка, PDF, Word/Excel през вграден визуализатор) – без нова страница */
   function isFileUrl(u) { return /imotinadezhda\.bg\/f\/|\/storage\/v1\/object\/(sign|public)\/|\/webhook\/ted-media\?|\.(pdf|jpe?g|png|webp|gif|heic|docx?|xlsx?|pptx?|txt|csv)(\?|#|&|$)/i.test(String(u || "")); }
   function fileKind(u, name) { var s = (String(name || "") + " " + String(u || "").split("#")[0]).toLowerCase(); if (/\.(jpe?g|png|webp|gif|heic)(\b|$)/.test(s)) return "img"; if (/\.pdf(\b|$)/.test(s)) return "pdf"; if (/\.(docx?|xlsx?|pptx?)(\b|$)/.test(s)) return "doc"; return "other"; }
@@ -868,14 +857,34 @@
     };
   }
   /* преглед на подготвения имейл: получател, тема, текст, PDF файлове и бутони „Да, изпрати“ / „Промени“ */
-  function emailCard(w, e, onYes, onEdit) {
+  function emailCard(w, e, onEdit) {
     var c = document.createElement("div"); c.className = "nda-mc";
+    var canSend = !!e.can_send && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(e.draft_id || "");
     c.innerHTML = '<dl><dt>До</dt><dd>' + esc((e.to && e.to.name ? e.to.name + " " : "") + "<" + (e.to && e.to.email || "") + ">") + "</dd><dt>Тема</dt><dd>" + esc(e.subject || "") + "</dd>" + (e.property && e.property.code ? "<dt>Имот</dt><dd>" + esc(e.property.code + (e.property.title ? " – " + e.property.title : "")) + "</dd>" : "") + "</dl>" +
       "<pre>" + esc(e.body || "") + "</pre>" +
       ((e.attachments || []).length ? '<div class="fl">' + e.attachments.map(function (a) { return a.download_url ? '<a class="nda-dl" href="' + esc(a.download_url) + '" target="_blank" rel="noopener">📄 ' + esc(a.name) + (a.pages ? " · " + a.pages + " стр." : "") + " · " + (a.size_kb >= 1024 ? (a.size_kb / 1024).toFixed(1) + " MB" : a.size_kb + " KB") + "</a>" : "<span>📄 " + esc(a.name) + "</span>"; }).join("") + "</div>" : "") +
       '<div class="snd-from">' + (e.can_send ? "Изпраща се от <b>" + esc(e.from || "") + "</b>" + (e.sender === "agency" && e.reply_to ? " · отговорите идват на " + esc(e.reply_to) : "") : "Няма поща за изпращане – попълнете я веднъж по-долу.") + "</div>" +
-      '<div class="row"><button type="button" class="pri" data-y' + (e.can_send ? "" : " disabled") + '>✅ Да, изпрати</button><button type="button" data-e>✏️ Промени</button></div>';
-    c.querySelector("[data-y]").onclick = function () { [].forEach.call(c.querySelectorAll("button"), function (b) { b.disabled = true; }); onYes(); };
+      '<div class="row"><button type="button" class="pri" data-y' + (canSend ? "" : " disabled") + '>✅ Да, изпрати</button><button type="button" data-e>✏️ Промени</button></div>' +
+      '<p role="status">' + (e.can_send && !canSend ? "Подгответе нов преглед на имейла, за да го потвърдите." : "") + '</p>';
+    c.querySelector("[data-y]").onclick = function () {
+      this.disabled = true;
+      var status = c.querySelector("[role=status]");
+      status.textContent = "Изпращам…";
+      tool("email.send", { draft_id: e.draft_id, confirm: true }).then(function (j) {
+        var result = j && j.ok && j.result;
+        if (result && result.sent) {
+          status.textContent = "Изпратено до " + result.to + " · " + result.subject;
+          window.dispatchEvent(new CustomEvent("nd-data-changed"));
+        } else if (result && result.need_setup) {
+          status.textContent = result.reason;
+          openUi("mail");
+        } else {
+          status.textContent = (j && j.error) || "Не получихме потвърждение. Проверете в „Изпратени“.";
+        }
+      }).catch(function () {
+        status.textContent = "Връзката прекъсна. Проверете в „Изпратени“, преди да подготвите нов имейл.";
+      });
+    };
     c.querySelector("[data-e]").onclick = function () { onEdit(); };
     var sb = w.querySelector(".nda-say"); w.insertBefore(c, sb || null);
   }
@@ -994,12 +1003,12 @@
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
         var w = api.add("a", voice ? "Слушам" : "Мисля", "wait");
         var anyF = isN8n();
-        var ctrl = new AbortController(), settled = false;
-        var killer = setTimeout(function () { ctrl.abort(); fail("Заявката спря по време. Опитайте отново."); }, voice ? 50000 : 90000);
-        function fail(msg, transcript) {
+        var ctrl = new AbortController(), settled = false, started = false;
+        var killer = setTimeout(function () { ctrl.abort(); fail(started ? CHECK_CRM : "Заявката спря по време.", null, started); }, voice ? 50000 : 90000);
+        function fail(msg, transcript, maybeExecuted) {
           if (settled) return; settled = true; clearTimeout(killer);
           if (transcript) ub.innerHTML = "🎤 „" + esc(transcript) + "“";
-          finishWait(w, esc((transcript ? "Чух: „" + transcript + "“. " : "") + (msg || "Грешка")) + retryHtml());
+          finishWait(w, esc((transcript ? "Чух: „" + transcript + "“. " : "") + (msg || "Грешка")) + (maybeExecuted ? "" : retryHtml()));
           var b = w.querySelector("[data-retry]"); if (b) b.onclick = function () { if (!lastTry || busy) return; if (lastTry.voice) go(lastTry.voice); else { ta.value = lastTry.text; files = lastTry.files.slice(); showFiles(); go(); } };
         }
         Promise.all(fs.map(function (f) { return fileData(f, anyF); })).then(function (fd) {
@@ -1009,10 +1018,10 @@
           var cur = { role: "user", text: voice ? "(гласово съобщение)" : (text || "Анализирай прикачените файлове."), files: fd.filter(Boolean).concat(voice ? [{ mime: voice.mime, data: voice.data }] : []) };
           /* в казус историята идва от паметта на сървъра – пращаме само текущото съобщение */
           var send = (curCase ? [] : hist.slice(-14).map(function (m) { return { role: m.role, text: m.text }; })).concat([cur]);
-          return previewPromise.then(function(){return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal });}).then(function (j) {
+          return previewPromise.then(function(){if (settled) return null; started = true; return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal });}).then(function (j) {
             if (settled) return;
             clearTimeout(killer);
-            if (!j || !j.ok) { fail((j && j.error) || "Грешка", j && j.transcript); return; }
+            if (!j || !j.ok) { fail((j && j.error) || CHECK_CRM, j && j.transcript, !j || j.maybe_executed); return; }
             settled = true;
             w.classList.remove("wait"); busy = false;
             var rl = !curMode && j.mode && MODE_BY[j.mode] ? MODE_BY[j.mode][4] + " " + MODE_BY[j.mode][1].split(" – ")[0] : "";
@@ -1022,10 +1031,10 @@
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */
             if (j.actions && j.actions.some(function (a) { return !/search|list|get|calc|rates|summary|match|✗/.test(a); })) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
             if (j.video && window.NDVideo) try { window.NDVideo.fromChat(j.video, fs); } catch (e) {} /* „направи видео на обява #…“ → умението „AI Видео на имот“ */
-            if (j.email) { emailCard(w, j.email, function () { ta.value = "Да"; go(); }, function () { ta.value = "Промени имейла: "; ta.focus(); }); list.scrollTop = list.scrollHeight; }
+            if (j.email) { emailCard(w, j.email, function () { ta.value = "Промени имейла: "; ta.focus(); }); list.scrollTop = list.scrollHeight; }
             if (j.ui && j.ui.panel && !j.video) openUi(j.ui.panel); /* вградените умения се отварят тук, в чата */
           });
-        }).catch(function (e) { fail(e && e.name === "AbortError" ? "Заявката спря по време. Опитайте отново." : ((e && e.message) || "Грешка")); });
+        }).catch(function (e) { fail(started ? CHECK_CRM : ((e && e.message) || "Грешка"), null, started); });
       }
       el.querySelector(".snd").onclick = function () { if (prefs.autoSpeak === "always") unlockAudio(); go(); };
       /* ---- voice message: tap the microphone, speak, tap again to send ---- */
@@ -1190,7 +1199,7 @@
         [].forEach.call(d.querySelectorAll(".row button"), function (x) { x.disabled = false; });
         if (!r.ok) { st.innerHTML = '<span class="er">' + esc(r.error || "Неуспешно") + "</span>"; return; }
         q("pass").value = "";
-        st.innerHTML = r.warning ? "⚠️ Ключът е приет" + (a === "save" ? " и запазен" : "") + ". " + esc(r.warning) : a === "save" ? "✅ Запазено. Тед изпраща от <b>" + esc(r.settings.email) + "</b>. Напишете „изпрати“, за да тръгне имейлът." : "✅ Работи! Изпратих тестов имейл до <b>" + esc(r.sent_to || r.settings.email) + "</b> – проверете пощата. Натиснете „Запази“.";
+        st.innerHTML = r.warning ? "⚠️ Ключът е приет" + (a === "save" ? " и запазен" : "") + ". " + esc(r.warning) : a === "save" ? "✅ Запазено. Тед изпраща от <b>" + esc(r.settings.email) + "</b>. Подгответе преглед и потвърдете от картата." : "✅ Работи! Изпратих тестов имейл до <b>" + esc(r.sent_to || r.settings.email) + "</b> – проверете пощата. Натиснете „Запази“.";
       });
     };
   }

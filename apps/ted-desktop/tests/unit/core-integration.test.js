@@ -66,7 +66,8 @@ describe("backend chain over a real socket", () => {
 
     expect(await tools.read("cases.list", { status: "open" })).toEqual({ ok: true, result: { cases: [] } });
     expect(await tools.read("clients.delete", { id: "1", confirm: true })).toMatchObject({ ok: false, code: "forbidden" });
-    expect(await email.confirmSend({ to: { email: "a@example.com" }, subject: "Тема", attachments: [] })).toEqual({ ok: true, result: { sent: true, to: "a@example.com" } });
+    const draftId = "2ddbabe3-6690-4901-883b-bc05b56c0a1a";
+    expect(await email.confirmSend({ draft_id: draftId, to: { email: "a@example.com" }, subject: "Тема", attachments: [] })).toEqual({ ok: true, result: { sent: true, to: "a@example.com" } });
 
     const tts = await voice.tts({ text: "Здравейте", voice: "Puck", style: "brief" });
     expect(Buffer.from(tts.wav).equals(WAV)).toBe(true);
@@ -104,7 +105,7 @@ describe("backend chain over a real socket", () => {
     const toolCalls = of("/api/tools").map((r) => JSON.parse(r.body));
     expect(toolCalls).toEqual([
       { tool: "cases.list", input: { status: "open" } },
-      { tool: "email.send", input: { confirm: true } },
+      { tool: "email.send", input: { draft_id: draftId, confirm: true } },
       { tool: "cases.list", input: {} }, // rejected with 401 (old token)
       { tool: "cases.list", input: {} }, // the single retry with the refreshed token
     ]);

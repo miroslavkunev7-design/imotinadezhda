@@ -289,8 +289,15 @@ export function createMockBridge() {
   const approvals = new Map(); // approvalId -> {requestId, finish, approval}
   const emittedImages = new Set(); // picture addresses the mock agent emitted as `images` (MAIN's provenance)
   const webChats = new Map(); // chatId -> {hosts, private, sens}: allowed sites, CRM data seen, sensitive values (as MAIN's chat memory)
+  const emailDrafts = new Map();
+  function prepareEmail() {
+    const draft = { ...clone(EMAIL_DRAFT), draft_id: crypto.randomUUID() };
+    emailDrafts.set(draft.draft_id, draft);
+    calls.emailPreviews.push(draft.draft_id);
+    return draft;
+  }
   const calls = {
-    chat: [], confirmSend: 0, tts: [], transcribe: 0, openExternal: [], openInChatGpt: [], browseImageClicked: [], copy: [], saveFile: [], rgSend: [], rgSignIn: [], casesCreate: [], remember: [], forget: [], read: [],
+    chat: [], confirmSend: 0, emailPreviews: [], emailSends: [], tts: [], transcribe: 0, openExternal: [], openInChatGpt: [], browseImageClicked: [], copy: [], saveFile: [], rgSend: [], rgSignIn: [], casesCreate: [], remember: [], forget: [], read: [],
     consent: [], approve: [], filesAdd: [], projAssign: [], projAnswer: [], projZip: [], projCrm: [], filesRead: [], filesOpen: [], filesSave: [], filesExtract: [], filesForget: [], browseTest: [], browseImage: [],
     videoPrepare: [], videoStart: [], videoCancel: [], videoFinish: [], libRemove: [], libClear: 0, schedSave: [], schedRemove: [],
     updCheck: 0, updAuto: [], updDownload: 0, updInstall: 0, storage: 0, clearTemp: 0, reportProblem: 0,
@@ -607,7 +614,7 @@ export function createMockBridge() {
       return result("Подготвих тестова чернова на имейл до клиента. Да я изпратя ли?" + inCase, {
         ...base,
         actions: [step("clients.search", "Търсене на клиент", true), step("email.preview", "Чернова на имейл", true)],
-        email: clone(EMAIL_DRAFT),
+        email: prepareEmail(),
       });
     }
     if (low.includes("неуспех")) {
@@ -965,7 +972,7 @@ export function createMockBridge() {
       if (/имейл/.test(low)) {
         const s = mkStep("crm", "CRM: имейл.чернова", { tool: "email.preview" });
         if (await pause()) return stopped();
-        ev({ type: "email", email: clone(EMAIL_DRAFT) });
+        ev({ type: "email", email: prepareEmail() });
         s.ok();
         return finishText("Подготвих тестова чернова на имейл. Изпраща се само с бутона в картата и потвърждение – нищо не е изпратено.");
       }
@@ -1122,10 +1129,13 @@ export function createMockBridge() {
         calls.confirmSend += 1; site("email.send");
         await sleep(150);
         if (!confirmAnswer) return { ok: false, canceled: true };
-        const to = a.to && typeof a.to === "object" ? a.to : { email: String(a.to || "") };
+        const draft = emailDrafts.get(a.draft_id);
+        if (!draft) return { ok: false, error: "Няма чернова с този номер (тест)." };
+        calls.emailSends.push(a.draft_id);
+        const to = draft.to;
         if (emailOutcome === "setup") return { ok: true, result: { sent: false, need_setup: true, reason: "Няма настроена поща за изпращане (тест).", mailto: "mailto:" + (to.email || "") } };
         if (emailOutcome === "unknown") return { ok: false, error: "Не е ясно дали имейлът е изпратен (тест). Проверете, преди да опитате отново.", maybeExecuted: true };
-        return { ok: true, result: { sent: true, to: to.email, to_name: to.name || "", from: "agent@example.test", via: "тестова поща", subject: a.subject || "", attachments: a.attachments || [] } };
+        return { ok: true, result: { sent: true, to: to.email, to_name: to.name || "", from: "agent@example.test", via: "тестова поща", subject: draft.subject, attachments: draft.attachments } };
       },
     },
     voice: {

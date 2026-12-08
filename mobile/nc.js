@@ -107,8 +107,17 @@
   function send(f, p, kind) {
     var m = NC.model(), u = F.unit(f.querySelector("#" + p + "-unit").value), prop = (m.project.title || "Ново строителство") + (u ? " · " + u.code : "");
     var msg = kind === "viewing" ? "Дата за оглед: " + f.querySelector("#w-date").value.split("-").reverse().join(".") : (f.querySelector("#q-msg").value || "").trim();
-    return rpc("nd_public_inquiry", { p: { kind: kind, name: f.querySelector("#" + p + "-name").value.trim().slice(0, 200), phone: f.querySelector("#" + p + "-phone").value.trim().slice(0, 40), email: f.querySelector("#" + p + "-email").value.trim().slice(0, 200),
-      property: ("Ново строителство: " + prop).slice(0, 300), message: msg.slice(0, 1800), city: m.project.city || "", hood: m.project.hood || "", deal: "sale", type: "Апартамент" } })
+    var payload = { kind: kind, name: f.querySelector("#" + p + "-name").value.trim().slice(0, 200),
+      phone: f.querySelector("#" + p + "-phone").value.trim().slice(0, 40), email: f.querySelector("#" + p + "-email").value.trim().slice(0, 200),
+      property: ("Ново строителство: " + prop).slice(0, 300), project_id: m.project.id, project_slug: m.project.slug,
+      unit_id: u ? u.id : null, viewing_date: kind === "viewing" ? f.querySelector("#w-date").value : "",
+      message: msg.slice(0, 1800), city: m.project.city || "", hood: m.project.hood || "", deal: "sale", type: "Апартамент" };
+    var signature = JSON.stringify(payload);
+    if (f.ndRequestSignature !== signature) {
+      f.ndRequestSignature = signature;
+      f.ndRequestId = window.crypto && crypto.randomUUID ? crypto.randomUUID() : undefined;
+    }
+    return rpc("nd_public_inquiry", { p: Object.assign(payload, { request_id: f.ndRequestId }) })
       .then(function () { return kind === "viewing" ? "Заявката за оглед е изпратена. Наш консултант ще се свърже с вас за потвърждение." : "Запитването е изпратено. Наш консултант ще се свърже с вас."; },
         function (e) { throw new Error(/Твърде много/.test(e.message) ? "Твърде много запитвания в момента – опитайте след няколко минути." : /телефон или имейл/.test(e.message) ? "Въведете телефон или имейл." : e.message || "Неуспешно изпращане – опитайте отново."); });
   }

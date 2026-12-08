@@ -1,13 +1,13 @@
 {
- "version": "0.1.13-web",
+ "version": "0.1.13.1-web",
  "files": [
   {
    "path": "assets/avatar-DwwV80Pj.webp",
    "size": 22324
   },
   {
-   "path": "assets/bridge.web-B-Q_ofHW.js",
-   "size": 50645
+   "path": "assets/bridge.web-CYRiePfm.js",
+   "size": 48343
   },
   {
    "path": "assets/house-kA3kMyAG.webp",
@@ -18,8 +18,8 @@
    "size": 158757
   },
   {
-   "path": "assets/index-C48CqQCa.js",
-   "size": 533700
+   "path": "assets/index-C5ryTjs0.js",
+   "size": 532591
   },
   {
    "path": "assets/logo-BZhz9VFg.png",

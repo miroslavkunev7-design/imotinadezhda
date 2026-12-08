@@ -239,7 +239,11 @@ module.exports.configFor = (userId) => (userId === "agency" ? agencyCfg() : SR()
 module.exports.publicConfig = pub;
 module.exports.friendly = friendly;
 module.exports.sendAs = async (cfg, m) => {
-  const info = await sendAny(cfg, { from: cfg.name ? '"' + cfg.name.replace(/"/g, "") + '" <' + cfg.email + ">" : cfg.email, to: m.toName ? '"' + String(m.toName).replace(/"/g, "") + '" <' + m.to + ">" : m.to, replyTo: m.replyTo || cfg.reply_to || cfg.email, cc: m.cc || undefined, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments || [] });
+  const message = { from: cfg.name ? '"' + cfg.name.replace(/"/g, "") + '" <' + cfg.email + ">" : cfg.email, to: m.toName ? '"' + String(m.toName).replace(/"/g, "") + '" <' + m.to + ">" : m.to, replyTo: m.replyTo || cfg.reply_to || cfg.email, cc: m.cc || undefined, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments || [] };
+  // Find an available SMTP port before attempting delivery. A disconnect during
+  // sendMail is ambiguous, so do not resend a confirmed draft on another port.
+  const info = isDomain(cfg) ? await domainSend(cfg, message)
+    : await transport(variants(cfg).length > 1 ? await verifyAny(cfg) : cfg).sendMail(message);
   return { message_id: info.messageId || null, accepted: info.accepted || [], rejected: info.rejected || [] };
 };
 module.exports.PROVIDERS = PROVIDERS;

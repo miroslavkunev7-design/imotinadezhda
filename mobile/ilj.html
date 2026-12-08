@@ -266,6 +266,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)go()
 @media(max-width:768px){.neighborhood-meta .nd-cntw{font-size:15px;gap:5px}.neighborhood-meta .nd-cnt{font-size:24px}}
 </style>
 <script src="/mobile/places.js"></script>
+<script src="/mobile/site-search.js" defer></script>
 <script src="/mobile/nd-visit.js" defer></script>
 <script src="/mobile/site-data.js"></script>
 
@@ -274,5 +275,33 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)go()
 <script src="/mobile/nd-hscroll.js" defer></script>
 <script src="/mobile/nd-gold-ribbon.js" defer></script>
 <script src="/mobile/nc-nav.js" defer></script>
-<script src="/mobile/ilj-app.js?v=7c7588d429?v=nc1112" defer></script>
+<style>
+.catalog-page{min-height:100vh;background:#f8eee4;color:#50191c}
+.catalog-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px max(16px,calc((100vw - 1200px)/2));background:#620c23;color:#fff4e8}
+.catalog-brand{font-size:clamp(22px,3vw,31px);font-weight:bold;white-space:nowrap}
+.catalog-nav{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;font-size:16px}
+.catalog-nav a,.catalog-nav button{padding:8px 0;background:none;color:inherit;border:0;cursor:pointer}
+.catalog-nav .account-button .icon{width:24px;height:24px}
+.catalog-content{max-width:1232px;margin:0 auto;padding:24px 16px 40px}
+.catalog-content h1{margin-bottom:20px;font-size:clamp(30px,5vw,47px);line-height:1.08}
+.catalog-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:16px;border:1px solid #d6bd94;border-radius:20px;background:#fff9f1}
+.catalog-filters label{display:grid;gap:4px;align-content:start;font-size:15px}
+.catalog-filters select,.catalog-filters input,.catalog-count select{min-width:0;max-width:100%;min-height:42px;padding:6px 8px;border:1px solid #b68b73;border-radius:8px;background:#fffdf9;color:inherit;font:inherit}
+.catalog-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;grid-column:1/-1}
+.catalog-actions a,.catalog-content> a{text-decoration:underline;text-underline-offset:3px}
+.catalog-error{grid-column:1/-1;color:#8e1534}
+.catalog-count{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:20px 0 12px}
+.catalog-content .property-grid{grid-template-columns:repeat(auto-fill,minmax(min(223px,100%),1fr))}
+.nav .favorite-link{white-space:nowrap}
+.reference-header nav a{white-space:nowrap}
+.mobile-public-menu{display:none;position:relative}
+.mobile-public-menu summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 6px;list-style:none}
+.mobile-public-menu summary::-webkit-details-marker{display:none}
+.mobile-public-links{position:absolute;top:100%;right:0;min-width:170px;padding:5px 8px;border:1px solid #d6bd94;border-radius:12px;background:#fff9f1;color:#50191c;box-shadow:0 5px 16px #2c0f1a40;font-size:15px}
+.mobile-public-links a,.nav .mobile-public-links button{display:flex;align-items:center;width:100%;min-height:44px;padding:0 8px;text-align:left;white-space:nowrap}
+.mobile-public-links :focus-visible,.mobile-public-menu summary:focus-visible{outline:2px solid currentColor;outline-offset:1px;border-radius:4px}
+@media (max-width:768px){.home-hero .nav .public-deal,.terrace-hero .nav .public-deal{display:none}.mobile-public-menu{display:block}.catalog-nav{font-size:14px;gap:2px 14px}}
+@media (max-width:360px){.catalog-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:9px}}
+</style>
+<script src="/mobile/ilj-app.js?v=fb7820a196" defer></script>
 </body></html>

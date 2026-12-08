@@ -269,7 +269,7 @@ describe("main.js", () => {
     const s = await boot();
     s.dialogResponse = 1; // "Отказ"
     expect(await s.ipc.get("ted:memory.forget")(fromApp, { id: "m1", preview: "факт" })).toEqual({ ok: false, canceled: true });
-    expect(await s.ipc.get("ted:email.confirmSend")(fromApp, { to: { email: "a@example.com", name: "А" }, subject: "Тема", attachments: [] })).toEqual({ ok: false, canceled: true });
+    expect(await s.ipc.get("ted:email.confirmSend")(fromApp, { draft_id: "2ddbabe3-6690-4901-883b-bc05b56c0a1a", to: { email: "a@example.com", name: "А" }, subject: "Тема", attachments: [] })).toEqual({ ok: false, canceled: true });
     expect(await s.ipc.get("ted:store.clearLocal")(fromApp)).toEqual({ ok: false, canceled: true });
     expect(s.dialogs).toHaveLength(3);
     const [win, options] = s.dialogs[1];

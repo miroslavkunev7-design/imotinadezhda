@@ -255,7 +255,7 @@ export function createHandlers({ appApi, session, assistant, tools, email, voice
     },
 
     "ted:email.confirmSend": (args) => (isObj(args) && size(args) <= 256 * KB
-      ? email.confirmSend({ to: args.to, subject: args.subject, attachments: args.attachments })
+      ? email.confirmSend({ draft_id: args.draft_id, to: args.to, subject: args.subject, attachments: args.attachments })
       : bad()),
 
     "ted:voice.tts": (args) => (isObj(args) && size(args) <= 16 * KB ? voice.tts({ text: args.text, voice: args.voice, style: args.style }) : bad()),

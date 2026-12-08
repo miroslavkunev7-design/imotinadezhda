@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#4a0f18">
+  <meta name="robots" content="noindex">
+  <title>Любими имоти · Имоти Надежда</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <style>
+    :root{color:#34171a;background:#faf0e4;font:1rem/1.45 system-ui,sans-serif;--wine:#651329;--rule:#ddc8b7}
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{margin:0}
+    a{color:inherit;text-underline-offset:.2em}
+    :focus-visible{outline:2px solid #944564;outline-offset:3px}
+    header{background:#4a0f18;color:#fff4e5}
+    nav,main{max-width:68rem;margin:auto;padding-inline:clamp(1rem,4vw,2.5rem)}
+    nav{min-height:4rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap}
+    nav a{padding:.75rem 0}
+    nav a:first-child{font-family:Georgia,serif;font-weight:700;text-decoration:none}
+    main{padding-block:clamp(1.75rem,6vw,4rem)}
+    h1,h2{font-family:Georgia,serif;color:var(--wine)}
+    h1{font-size:clamp(2rem,4vw,3rem);margin:0 0 .4rem}
+    h2{margin:0 0 .65rem;font-size:1.35rem}
+    p{margin:0 0 1rem}
+    #fav-status{color:#624a45}
+    section{margin-top:1.9rem}
+    ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}
+    .fav-row{display:flex;gap:.75rem 1rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);padding:.75rem 0}
+    .fav-row img{width:clamp(3.75rem,10vw,6rem);aspect-ratio:4/3;object-fit:cover;border-radius:.4rem}
+    .fav-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+    .fav-copy a,.fav-copy strong{display:block;color:var(--wine);font-weight:700}
+    .fav-meta{color:#624a45;margin-top:.15rem;font-size:.95rem}
+    .fav-controls{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}
+    button,.fav-browse{display:inline-flex;align-items:center;padding:.5rem .85rem;min-height:2.75rem;border-radius:.4rem;font:inherit;cursor:pointer}
+    button{color:var(--wine);background:transparent;border:1px solid #a87b80}
+    button:hover{background:#f1dfdb}
+    .fav-browse{color:#fff4e5;background:var(--wine);text-decoration:none}
+    @media(max-width:425px){.fav-row{flex-wrap:wrap}.fav-row .fav-copy{min-width:8rem}.fav-row button{margin-left:auto}}
+  </style>
+  <script defer src="/mobile/places.js"></script>
+  <script defer src="/mobile/site-data.js"></script>
+  <script defer src="/mobile/nd-favorites.js"></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="Навигация">
+      <a href="/" aria-label="Имоти Надежда — към началото">Имоти Надежда</a>
+    </nav>
+  </header>
+  <main>
+    <h1 id="fav-title" tabindex="-1">Любими имоти</h1>
+    <p id="fav-status" role="status">Зареждаме запазените имоти…</p>
+    <noscript><p>За списъка с любими е нужен JavaScript.</p></noscript>
+    <div class="fav-controls">
+      <a class="fav-browse" href="/mobile/ilj.html#/search">Разгледай имотите</a>
+      <button id="fav-retry" type="button" hidden>Зареди отново</button>
+    </div>
+    <section id="fav-listing-section" aria-labelledby="fav-listing-title" hidden>
+      <h2 id="fav-listing-title">Обяви</h2>
+      <ul id="fav-listing-list"></ul>
+    </section>
+    <section id="fav-unit-section" aria-labelledby="fav-unit-title" hidden>
+      <h2 id="fav-unit-title">Ново строителство</h2>
+      <ul id="fav-unit-list"></ul>
+    </section>
+  </main>
+</body>
+</html>

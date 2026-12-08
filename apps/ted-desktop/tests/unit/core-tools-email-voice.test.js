@@ -91,7 +91,8 @@ describe("labels", () => {
 });
 
 describe("email.confirmSend", () => {
-  const card = { to: { email: "kalina@example.com", name: "Калина" }, subject: "Документи за имота", attachments: [{ name: "Скица.pdf", pages: 2 }, { name: "Нотариален акт.pdf" }] };
+  const draftId = "2ddbabe3-6690-4901-883b-bc05b56c0a1a";
+  const card = { draft_id: draftId, to: { email: "kalina@example.com", name: "Калина" }, subject: "Документи за имота", attachments: [{ name: "Скица.pdf", pages: 2 }, { name: "Нотариален акт.pdf" }] };
   const sent = { sent: true, from: "broker@example.com", to: "kalina@example.com", to_name: "Калина", subject: "Документи за имота", attachments: ["Скица.pdf"], via: "вашата поща" };
   const setup = ({ answer = true, handler = () => reply(200, { ok: true, result: sent }) } = {}) => {
     const s = fakeSession(handler);
@@ -107,26 +108,42 @@ describe("email.confirmSend", () => {
     expect(s.calls).toHaveLength(0);
   });
 
-  it("OK -> exactly one POST {tool:'email.send', input:{confirm:true}}", async () => {
+  it("sends the displayed draft ID exactly once after confirmation", async () => {
     const { s, dialogs, email } = setup();
     expect(await email.confirmSend(card)).toEqual({ ok: true, result: sent });
     expect(s.calls).toHaveLength(1);
     expect(s.calls[0].url).toBe(SITE + "/api/tools");
     expect(s.calls[0].method).toBe("POST");
-    expect(s.calls[0].json).toEqual({ tool: "email.send", input: { confirm: true } });
+    expect(s.calls[0].json).toEqual({ tool: "email.send", input: { draft_id: draftId, confirm: true } });
     // The dialog shows who gets what, in Bulgarian, with explicit buttons.
     expect(dialogs[0].message).toBe("Изпращане на имейл");
     expect(dialogs[0].detail).toContain("Калина <kalina@example.com>");
     expect(dialogs[0].detail).toContain("„Документи за имота“");
     expect(dialogs[0].detail).toContain("Прикачени файлове (2): Скица.pdf, Нотариален акт.pdf");
-    expect(dialogs[0].detail).toContain("последната подготвена чернова");
+    expect(dialogs[0].detail).toContain("Потвърждавате изпращането на тази чернова.");
     expect(dialogs[0].opts).toEqual({ okLabel: "Изпрати", cancelLabel: "Отказ" });
   });
 
   it("nothing the renderer passes can change what is sent", async () => {
     const { s, email } = setup();
     await email.confirmSend({ ...card, to_email: "evil@example.com", body: "x", confirm: false, input: { to_email: "evil@example.com" }, tool: "clients.delete" });
-    expect(s.calls[0].json).toEqual({ tool: "email.send", input: { confirm: true } });
+    expect(s.calls[0].json).toEqual({ tool: "email.send", input: { draft_id: draftId, confirm: true } });
+  });
+
+  it("refuses legacy and malformed draft IDs without showing the dialog or sending", async () => {
+    const { email, dialogs, s } = setup();
+    for (const draft_id of [undefined, "latest"]) {
+      expect(await email.confirmSend({ ...card, draft_id })).toMatchObject({ ok: false });
+    }
+    expect(dialogs).toHaveLength(0);
+    expect(s.calls).toHaveLength(0);
+  });
+
+  it("reports a conflict as an uncertain delivery and does not retry", async () => {
+    const error = "Черновата вече се изпраща. Проверете изпратените писма.";
+    const { email, s } = setup({ handler: () => reply(409, { ok: false, error }) });
+    expect(await email.confirmSend(card)).toEqual({ ok: false, error, code: "http", maybeExecuted: true });
+    expect(s.calls).toHaveLength(1);
   });
 
   it("passes a need_setup result through as a real (not sent) result", async () => {

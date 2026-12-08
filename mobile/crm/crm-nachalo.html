@@ -335,12 +335,13 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
   <!-- ============ OVERVIEW ============ -->
   <section class="abs panel" data-row="4" style="top:1016px;height:156px" aria-label="Обзор днес">
     <h2 class="ptitle" style="left:32px;top:12px"><svg class="i"><use href="#chart"/></svg>Обзор днес</h2>
-    <button class="datepill" data-msg="Избор на дата"><svg class="i"><use href="#calendar-days"/></svg><span id="today">03.11.2026 г.</span><svg class="i dn"><use href="#chev-d"/></svg></button>
+    <button type="button" class="pillbtn" style="right:272px!important" data-msg="Отчети"><svg class="i"><use href="#chart"/></svg>Отчети</button>
+    <button class="datepill" data-msg="Избор на дата"><svg class="i"><use href="#calendar-days"/></svg><span id="today">…</span><svg class="i dn"><use href="#chev-d"/></svg></button>
     <div class="metrics">
-      <div class="metric"><svg class="i"><use href="#house"/></svg><b>850+</b><span>Активни имота</span></div>
-      <div class="metric"><svg class="i"><use href="#users"/></svg><b>1 240+</b><span>Клиенти</span></div>
-      <div class="metric"><svg class="i"><use href="#handshake"/></svg><b>460+</b><span>Сделки</span></div>
-      <div class="metric"><svg class="i"><use href="#chart"/></svg><b>98%</b><span>Успеваемост</span></div>
+      <div class="metric"><svg class="i"><use href="#house"/></svg><b>…</b><span>Активни имота</span></div>
+      <div class="metric"><svg class="i"><use href="#users"/></svg><b>…</b><span>Клиенти</span></div>
+      <div class="metric"><svg class="i"><use href="#handshake"/></svg><b>…</b><span>Сделки</span></div>
+      <div class="metric"><svg class="i"><use href="#chart"/></svg><b>…</b><span>Успеваемост</span></div>
     </div>
   </section>
 
@@ -355,8 +356,8 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
     <button class="pillbtn" data-href="crm-kalendar.html"><svg class="i"><use href="#calendar-days"/></svg>Виж календара</button>
     <div class="daycard"><span class="d1" id="dw">Вт</span><span class="d2" id="dd">03</span><span class="d3" id="dm">Ноем</span></div>
     <div class="tl"><i></i><i></i></div>
-    <button class="ev" style="top:57px" data-msg="Оглед – апартамент, Лазур"><span class="t">10:00</span><span class="n">Оглед – апартамент, Лазур</span><span class="c"><svg class="i"><use href="#pin"/></svg>Бургас</span><span class="ch"><svg class="i"><use href="#chev-r"/></svg></span></button>
-    <button class="ev" style="top:100px" data-msg="Среща с клиент – покупка"><span class="t">12:30</span><span class="n">Среща с клиент – покупка</span><span class="c"><svg class="i"><use href="#pin"/></svg>София</span><span class="ch"><svg class="i"><use href="#chev-r"/></svg></span></button>
+      <button class="ev" style="top:57px;visibility:hidden"><span class="t"></span><span class="n"></span><span class="c"></span><span class="ch"><svg class="i"><use href="#chev-r"/></svg></span></button>
+      <button class="ev" style="top:100px;visibility:hidden"><span class="t"></span><span class="n"></span><span class="c"></span><span class="ch"><svg class="i"><use href="#chev-r"/></svg></span></button>
   </section>
 
   <!-- ============ LATEST ACTIVITY ============ -->
@@ -561,7 +562,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
     acts.forEach(function(b,i){var a=all[i];b.style.visibility='';
       if(!a){if(i===0){b.querySelector('.tx b').textContent='Още няма дейности';b.querySelector('.tx span').textContent='Добавете клиент или имот';b.querySelector('.tm').textContent='';link(b,'crm-klienti.html#new')}else b.style.visibility='hidden';return}
       b.querySelector('.tx b').textContent=a.b;b.querySelector('.tx span').textContent=a.s;b.querySelector('.tm').textContent=ago(a.t);b.removeAttribute('data-href');link(b,a.go)});
-  }).catch(function(e){ND.say('Грешка при зареждане: '+(e&&e.message||e))});
+  }).catch(function(e){mets.forEach(function(b){b.textContent='—';b.title='Данните не се заредиха'});ND.say('Грешка при зареждане: '+(e&&e.message||e))});
 })();
 </script>
 <script>

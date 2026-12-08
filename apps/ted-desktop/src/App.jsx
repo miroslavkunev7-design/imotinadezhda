@@ -40,7 +40,7 @@ import { answerMedia, fmtDur, limitText } from "./lib/agent.js";
 import { DEF_SETTINGS, GROUPS, NOTIFY_DEF, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_NOTE, WRITE_EX, effortName, hintOf, modeOf, roleOf } from "./lib/consts.js";
 import { dayGroup, extOf, firstName, fmtDate, fmtSize, initials, now, uid } from "./lib/format.js";
 import { LIMITS, addFiles, chipOf, composeText, engineProblem, libItem } from "./lib/files.js";
-import { affirmGuard, answerChanged, chatMarkdown, cleanChats, unfinished, emailBlock, emailResult, histText, markFromReply, newestEmailId, newestInterrupted, raiseMark, readMark, rgHistory, safeFileName, serverHistory } from "./lib/chat.js";
+import { affirmGuard, answerChanged, chatMarkdown, cleanChats, unfinished, emailBlock, emailResult, histText, rgHistory, safeFileName, serverHistory } from "./lib/chat.js";
 import { createSpeaker, startRecorder } from "./lib/voice.js";
 import { createStore } from "./lib/store.js";
 import ProjectFolder, { SaveToCrmModal } from "./components/layout/ProjectFolder.jsx";
@@ -496,17 +496,6 @@ function App({ user, remembered, onLogout }) {
   const manageUsage = () => { Promise.resolve(ted.app.openExternal(RG_USAGE_URL)).catch(() => {}); closePop(); };
   const patch = useCallback((obj) => { setS((s) => ({ ...s, ...obj })); Promise.resolve(ted.store.setSettings(obj)).catch(() => {}); }, []);
   const set = (k, v) => patch({ [k]: v });
-  // E-mail watermark of this profile (see lib/chat.js readMark); stored in settings under the CRM user id.
-  const markOf = (st) => readMark(st && st.emailMarks && typeof st.emailMarks === "object" ? st.emailMarks[user.id] : null);
-  function bumpMark(fields) {
-    const cur = markOf(SRef.current);
-    const next = raiseMark(cur, fields);
-    if (Object.keys(next).every((k) => next[k] === cur[k])) return;
-    const all = SRef.current.emailMarks && typeof SRef.current.emailMarks === "object" ? SRef.current.emailMarks : {};
-    const emailMarks = { ...all, [user.id]: next };
-    SRef.current = { ...SRef.current, emailMarks }; // visible to the next event before React re-renders
-    patch({ emailMarks });
-  }
   const focusComposer = () => setTimeout(() => taRef.current && taRef.current.focus(), 30);
   const focusAfterSwitch = useRef(false); // set when the first message of a chat leaves the Home composer
   useEffect(() => {
@@ -541,9 +530,6 @@ function App({ user, remembered, onLogout }) {
       sessionCuts.delete(user.id);
       setS(nextS); SRef.current = nextS;
       setChats(list);
-      // An interrupted request may have prepared a draft that no card shows: older cards must not send.
-      const cut = newestInterrupted(list);
-      if (cut) bumpMark({ unsureAt: cut });
       setLoaded(true);
     })();
     return () => { off = true; };
@@ -777,8 +763,6 @@ function App({ user, remembered, onLogout }) {
   const rgOn = S.engine === "realgpt";
   const rgTools = rgOn && rg.connected && rgConsent === "all";
   const modelLabel = rgOn ? "Real GPT" + (rgLabel ? " · " + rgLabel : "") : serverModel ? serverModel.name : "Тед";
-  const newestEmail = useMemo(() => newestEmailId(chats), [chats]);
-  const mark = markOf(S);
   const visible = chats.filter((c) => !c.archived && !c.temporary);
   const pinned = visible.filter((c) => c.pinned).sort((a, b) => b.updatedAt - a.updatedAt);
   const recentChats = visible.filter((c) => !c.pinned).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, CHATS_SHOWN);
@@ -1123,7 +1107,7 @@ function App({ user, remembered, onLogout }) {
     const addUser = (extra) => updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: [...(o.replaceFrom != null ? c.messages.slice(0, o.replaceFrom) : c.messages), ...extra] }));
 
     // A typed confirmation must never reach the server as a silent "send the e-mail" (see affirmGuard).
-    const guard = affirmGuard({ text, hasFiles: useFiles.length > 0, prior, inCase: !!sendCase, newestId: newestEmail, mark: markOf(SRef.current), realgpt: engine === "realgpt" });
+    const guard = affirmGuard({ text, hasFiles: useFiles.length > 0, prior, realgpt: engine === "realgpt" });
     if (guard) {
       const localUser = { ...userMsg, local: true };
       if (guard.kind === "confirm") { addUser([localUser]); confirmEmail(cid, guard.id); }
@@ -1236,8 +1220,6 @@ function App({ user, remembered, onLogout }) {
       const extra = { ...(agent ? { agent } : {}), ...(agent && agent.email ? { email: agent.email } : {}) };
       if (r && r.ok) {
         updMsg(cid, mid, (m) => ({ ...m, text: r.text, streaming: false, ...extra, ...(r.incomplete ? { incomplete: true } : {}), ...(r.effortIgnored ? { effortIgnored: true } : {}), ...(r.toolsOff ? { toolsOff: true } : {}) }));
-        // The newest draft is this answer's (time t0); a later previewAt would disable its own „Да, изпрати“.
-        if (agent && agent.email) bumpMark({ previewAt: t0 });
         if (steps.some((x) => x.mutating && x.status === "ok")) refreshCases();
         finish(r.text, mid);
       } else {
@@ -1274,7 +1256,6 @@ function App({ user, remembered, onLogout }) {
     setBusy(null); track(r);
     const mid = uid("m_");
     const at = now();
-    bumpMark(markFromReply(r, at));
     if (r && r.ok) {
       // 0.1.7: the server's picture tool failed (free limit, no credits, any error) -> the card „Направи снимката в ChatGPT“.
       const imgCard = serverImageHandoff(r.actions, payload.text);
@@ -1283,13 +1264,9 @@ function App({ user, remembered, onLogout }) {
         ...(r.email ? { email: r.email } : {}), ...(r.mode ? { mode: r.mode } : {}), ...(r.modelName ? { modelName: r.modelName } : {}), ...(r.fallback ? { fallback: r.fallback } : {}),
         ...(r.uiPanel ? { panel: r.uiPanel } : {}), ...(r.video ? { video: serverVideo(r.video) } : {}), ...(r.listings && r.listings.length ? { listings: r.listings } : {}),
       };
-      // Ted on the server sent the latest draft itself (email.send in this reply): its card is no longer sendable. When
-      // this reply prepared its own draft too, that NEW card is the one sent (not an older card).
-      const sentNow = am.actions.some((a) => a.ok && a.tool === "email.send");
-      if (sentNow && am.email) am.emailState = "sent";
-      const sentBy = sentNow && !am.email ? newestEmailId(chatsRef.current) : null;
+      // Older server replies may say that the draft in the same response was already sent.
+      if (am.email && am.actions.some((a) => a.ok && a.tool === "email.send")) am.emailState = "sent";
       updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: under(unpend(c.messages), am) }));
-      if (sentBy) setChats((cs) => cs.map((c) => (c.messages.some((x) => x.id === sentBy) ? { ...c, messages: c.messages.map((x) => (x.id === sentBy && x.time < at ? { ...x, emailState: "sent" } : x)) } : c)));
       if (am.actions.some((a) => a.ok && a.mutating)) refreshCases();
       finish(am.text, mid);
     } else {
@@ -1376,25 +1353,21 @@ function App({ user, remembered, onLogout }) {
     else go();
   }
 
-  // How this program sends an e-mail: the card button or a short typed confirmation -> native confirmation in
-  // MAIN -> the server tool. (Ted on the server can still send mail when explicitly asked in other words; the
-  // server's own rules apply then - a hard gate would need a server change.)
+  // Both the card button and a short reply under the card confirm that exact draft.
   async function confirmEmail(cid, mid) {
     if (live.current.emailBusy) return;
     const c = chatsRef.current.find((x) => x.id === cid);
     const m = c && c.messages.find((x) => x.id === mid);
     if (!m || !m.email) return;
-    const block = emailBlock(m, newestEmailId(chatsRef.current), Date.now(), markOf(SRef.current));
+    const block = emailBlock(m);
     if (block) { toast("Нищо не е изпратено. " + block); return; }
     live.current.emailBusy = true; setEmailBusy(mid);
     let r;
-    try { r = await ted.email.confirmSend({ to: m.email.to, subject: m.email.subject || "", attachments: Array.isArray(m.email.attachments) ? m.email.attachments : [] }); }
+    try { r = await ted.email.confirmSend({ draft_id: m.email.draft_id, to: m.email.to, subject: m.email.subject || "", attachments: m.email.attachments }); }
     catch { r = { ok: false, error: "Не е ясно дали имейлът е изпратен (вътрешна грешка в програмата). Проверете, преди да опитате отново.", maybeExecuted: true }; }
     live.current.emailBusy = false; setEmailBusy(null);
     if (r && r.canceled) { toast("Отказано – нищо не е изпратено."); return; }
     const out = emailResult(r);
-    if (out.state === "sent") bumpMark({ sentAt: now() });
-    else if (out.state === "unknown") bumpMark({ unsureAt: now() });
     const step = out.state === "unknown" ? [] : [{ raw: "email.send" + (out.state === "sent" ? "" : " ✗"), kind: "tool", tool: "email.send", label: "Изпращане на имейл", ok: out.state === "sent", mutating: true }];
     updChat(cid, (ch) => ({
       ...ch, updatedAt: now(),
@@ -1637,7 +1610,7 @@ function App({ user, remembered, onLogout }) {
             <AnswerRow key={m.id} m={m} act={act} busy={!!busy} isLast={!!lastA && lastA.id === m.id} speaking={speaking === m.id} showActs={!!S.showActs}
               agent={rgA} pending={live ? (approvals[m.requestId] || NONE) : NONE} approvalBusy={live ? approvalBusy : null}
               videoJob={rgA && rgA.video ? (videoJobs[rgA.video.jobId] || null) : null} media={rgA ? mediaOf(rgA) : null}
-              emailBusy={emailBusy === m.id} emailBlockText={m.email ? emailBlock(m, newestEmail, Date.now(), mark) : null} inProject={!!chat.caseId && !chat.temporary} rgOn={rgOn && !!(m.panel || m.video)} />
+              emailBusy={emailBusy === m.id} emailBlockText={m.email ? emailBlock(m) : null} inProject={!!chat.caseId && !chat.temporary} rgOn={rgOn && !!(m.panel || m.video)} />
           );
         })()))}
         {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} onStop={stop} /> : null}

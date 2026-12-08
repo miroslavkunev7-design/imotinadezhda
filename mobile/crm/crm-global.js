@@ -361,7 +361,7 @@
 
   var NAV = { "Сделки": deals, "Документи": documents, "Договори": function () { location.href = "crm-dogovori.html"; }, "Отчети": reports };
   function profile() { settings(true); }
-  var MSG = { "Моят профил": profile, "Известия": notifications, "Търсене": search, "Настройки": settings, "Сделки": deals, "Нова сделка": function () { deals({ focusNew: true }); }, "Калкулатор": function () { deals({ focusCalc: true }); }, "Документи": documents, "Всички дейности": activities, "Банка": function () { U.bank({}); } };
+  var MSG = { "Моят профил": profile, "Известия": notifications, "Търсене": search, "Настройки": settings, "Сделки": deals, "Нова сделка": function () { deals({ focusNew: true }); }, "Калкулатор": function () { deals({ focusCalc: true }); }, "Документи": documents, "Отчети": reports, "Всички дейности": activities, "Банка": function () { U.bank({}); } };
   document.addEventListener("click", function (e) {
     if (!e.target.closest) return;
     var n = e.target.closest("[data-nav]");

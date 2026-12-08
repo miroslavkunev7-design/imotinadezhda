@@ -4,6 +4,7 @@
 // Всичко минава през същия bearer token на служителя: Supabase RLS важи, нищо не се изпълнява без права.
 "use strict";
 const fs = require("fs"), path = require("path");
+const { randomUUID } = require("node:crypto");
 const PDFLib = require("./_vendor/pdf-lib.min.js");
 const fontkit = require("./_vendor/fontkit.umd.min.js");
 const WEB = require("./_web.js");
@@ -239,7 +240,32 @@ async function groupToFiles(ctx, client, title, docs) {
   if (merged) { const buf = Buffer.from(await out.save()), name = safeName(title) + ".pdf", p0 = artPath(client, name); await upload(ctx, p0, buf, "application/pdf"); files.unshift({ name, path: p0, size: buf.length, mime: "application/pdf", pages: out.getPageCount(), parts: merged }); }
   return files;
 }
-const DRAFT = (ctx) => "maildraft:" + (ctx.userId || (ctx.user && ctx.user.id));
+const mailDraftKey = (ctx, id) => "maildraft:" + (ctx.userId || (ctx.user && ctx.user.id)) + ":" + id;
+const mailDraftId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const checkSent = "Няма потвърден резултат за изпращането. Проверете папка „Изпратени“, преди да подготвите нов имейл.";
+
+async function loadMailDraft(ctx, key) {
+  const { data, error } = await ctx.sb.from(T.prefs).select("data").eq("id", key).maybeSingle();
+  if (error) throw new ToolError("Черновата не се зареди. Можете да проверите същата карта отново.", 502);
+  return data && data.data && data.data.kind === "maildraft" ? data.data : null;
+}
+
+async function updateMailDraft(ctx, key, expected, draft) {
+  const { data, error } = await ctx.sb.from(T.prefs).update({ data: draft }).eq("id", key)
+    .eq("data->>status", expected).select("id").maybeSingle();
+  if (error) throw new ToolError(checkSent, 502);
+  return !!data;
+}
+
+function existingMailResult(draft) {
+  if (!draft) throw new ToolError("Картата не е активна. Подгответе нов преглед на имейла.", 404);
+  if (draft.status === "sent" && draft.result) return draft.result;
+  if (draft.status !== "pending") throw new ToolError(checkSent, 409);
+  if (!Number.isFinite(Date.parse(draft.at)) || Date.now() - Date.parse(draft.at) > 6 * 3600000) {
+    throw new ToolError("Черновата е по-стара от 6 часа. Подгответе нов преглед.", 409);
+  }
+  return null;
+}
 async function senderOf(ctx) {
   const own = await mailbox(ctx);
   if (own) return { cfg: own, kind: "own", from: own.email, reply_to: own.reply_to || undefined }; /* поща на домейна: отговорите – на личния имейл на брокера */
@@ -964,7 +990,7 @@ const tools = {
     run: async (ctx, i) => { const r = await resolveContacts(ctx, i.query); return { candidates: r.candidates, unambiguous: r.unambiguous && r.unambiguous.email ? r.unambiguous : null, note: r.best.length > 1 ? "Няколко съвпадения – покажи ги и попитай кой." : (!r.candidates.length ? "Няма съвпадение в Компании и Клиенти." : (!r.best[0].email ? "Намерен е контакт, но без имейл – поискай имейл." : "")) }; }
   },
   "email.preview": {
-    description: "Подготвя имейл и го показва в чата (нищо не се изпраща). Получател: to_email (точен адрес – abv.bg, gmail и всеки друг) или to_query (напр. „Калина ИнвестБанк“ – търси в Компании/служители и Клиенти). Документи: doc_ids и/или client_name/client_id + include_client_docs=true и/или property_code / include_property_docs=true (свързаният с клиента имот с капаро/депозит се намира сам). По подразбиране се прикачват самите файлове с истинските им имена; merge=true ги обединява в PDF „Документи на имота …“ / „Документи на клиента …“ само ако служителят го поиска. Преводите и другите файлове, направени от Тед, не се прикачват, освен при include_generated=true или doc_filter. Запазва черновата – след „да“ се праща с email.send {confirm:true}.",
+    description: "Подготвя имейл и го показва в чата (нищо не се изпраща). Получател: to_email (точен адрес – abv.bg, gmail и всеки друг) или to_query (напр. „Калина ИнвестБанк“ – търси в Компании/служители и Клиенти). Документи: doc_ids и/или client_name/client_id + include_client_docs=true и/или property_code / include_property_docs=true (свързаният с клиента имот с капаро/депозит се намира сам). По подразбиране се прикачват самите файлове с истинските им имена; merge=true ги обединява в PDF „Документи на имота …“ / „Документи на клиента …“ само ако служителят го поиска. Преводите и другите файлове, направени от Тед, не се прикачват, освен при include_generated=true или doc_filter. Връща draft_id за бутона за потвърждение на тази карта.",
     input: schema({ to_email: S("string", { max: 160 }), to_query: S("string", { max: 160 }), to_name: S("string", { max: 120 }), subject: S("string", { required: true, max: 200 }), body: S("string", { required: true, max: 8000 }), doc_ids: S("array", { max: 15, default: [] }), client_id: S("string"), client_name: S("string", { max: 120 }), property_code: S("string", { max: 40 }), include_client_docs: S("boolean", { default: false }), include_property_docs: S("boolean", { default: false }), doc_filter: S("string", { max: 80 }), merge: S("boolean", { default: false }), include_generated: S("boolean", { default: false }) }),
     run: async (ctx, i) => {
       /* 1) получател */
@@ -996,29 +1022,24 @@ const tools = {
       if (total > 25 * 1048576) throw new ToolError("Документите са " + Math.round(total / 1048576) + " MB – над 25 MB. Ограничи ги (doc_filter) или изпрати на части.");
       /* 3) подател и чернова */
       const snd = await senderOf(ctx);
-      const draft = { kind: "maildraft", to, subject: i.subject, body: i.body, attachments: atts, client_id: client ? client.id : null, client: client ? client.name : "", property: prop ? prop.code || prop.id : null, at: new Date().toISOString() };
-      await put(ctx, "prefs", draft, DRAFT(ctx));
+      const draftId = randomUUID();
+      const draft = { kind: "maildraft", status: "pending", to, subject: i.subject, body: i.body, attachments: atts, from: snd.from, sender: snd.kind, reply_to: snd.reply_to || null, client_id: client ? client.id : null, at: new Date().toISOString() };
+      await put(ctx, "prefs", draft, mailDraftKey(ctx, draftId));
       const shown = [];
       for (const x of atts) shown.push({ name: x.name, pages: x.pages, size_kb: Math.round((x.size || 0) / 1024), download_url: shortLink(x) || await signed(ctx, x.path).catch(() => null) });
-      return { draft_saved: true, to, subject: i.subject, body: i.body, attachments: shown, total_kb: Math.round(total / 1024), property: prop ? { code: prop.code, title: prop.title, deal: prop._deal || undefined } : null, from: snd.from, sender: snd.kind, reply_to: snd.reply_to || undefined, can_send: !!snd.cfg,
-        ask: "Да го изпратя ли?", note: snd.cfg ? "Покажи прегледа и попитай „Да го изпратя ли?“. При „да“ → email.send {confirm:true} без други полета." : "Няма поща за изпращане – извикай open_panel {panel:\"mail\"} (еднократно: само паролата на пощата, или обща поща на агенцията)." };
+      return { draft_saved: true, draft_id: draftId, to, subject: i.subject, body: i.body, attachments: shown, total_kb: Math.round(total / 1024), property: prop ? { code: prop.code, title: prop.title, deal: prop._deal || undefined } : null, from: snd.from, sender: snd.kind, reply_to: snd.reply_to || undefined, can_send: !!snd.cfg,
+        ask: "Потвърдете с бутона „Да, изпрати“ на картата.", note: snd.cfg ? "Покажи прегледа. Служителят потвърждава с бутона на картата." : "Няма поща за изпращане – отвори панела „Моята поща“." };
     }
   },
   "email.send": {
-    description: "Изпраща подготвения с email.preview имейл (черновата се пази) – само confirm=true след „да“ от служителя; други полета не са нужни. Праща от пощата на служителя, а ако няма – от общата поща на агенцията с отговор към служителя. Записва активност при клиента.",
-    input: schema({ confirm: S("boolean", { default: false }), to_email: S("string", { max: 160 }), to_name: S("string", { max: 120 }), subject: S("string", { max: 200 }), body: S("string", { max: 8000 }), doc_ids: S("array", { max: 15, default: [] }), client_id: S("string") }),
+    description: "Потвърждение през бутона в приложението: изпраща точно черновата от email.preview с draft_id и confirm=true. Автоматичният агент само подготвя прегледа.",
+    input: schema({ confirm: S("boolean", { default: false }), draft_id: S("string", { max: 36 }) }),
     run: async (ctx, i) => {
-      if (!i.confirm) throw new ToolError("Изпращането изисква потвърждение (confirm=true) след изрично „да“ от служителя", 412);
-      let d = null;
-      if (!i.to_email) {
-        const { data } = await ctx.sb.from("nd_prefs").select("id,data,updated_at").eq("id", DRAFT(ctx)).maybeSingle();
-        d = data && data.data && data.data.kind === "maildraft" && !data.data.sent ? data.data : null;
-        if (!d) throw new ToolError("Няма подготвен имейл – първо email.preview.");
-        if (Date.now() - Date.parse(d.at || 0) > 6 * 3600000) throw new ToolError("Черновата е по-стара от 6 часа – подготви я отново (email.preview).");
-      } else {
-        d = { to: { email: i.to_email, name: i.to_name || "" }, subject: i.subject || "", body: i.body || "", attachments: [], client_id: i.client_id || null };
-        for (const id of i.doc_ids) { const doc = await row(ctx, "documents", id); d.attachments.push({ name: doc.name, path: doc.path, mime: doc.mime }); }
-      }
+      if (!i.confirm || !mailDraftId.test(i.draft_id || "")) throw new ToolError("Отворете актуалната карта на черновата и натиснете „Да, изпрати“.", 412);
+      const key = mailDraftKey(ctx, i.draft_id);
+      const d = await loadMailDraft(ctx, key);
+      const existing = existingMailResult(d);
+      if (existing) return existing;
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.to.email)) throw new ToolError("Невалиден имейл");
       const atts = []; let total = 0;
       for (const a of d.attachments || []) { const buf = await download(ctx, a.path); total += buf.length; atts.push({ filename: a.name, content: buf }); }
@@ -1029,13 +1050,27 @@ const tools = {
         const body = d.body + (links.length ? "\n\nДокументи (линкове, валидни 7 дни):\n" + links.map((l) => "• " + l.name + ": " + l.url).join("\n") : "");
         return { sent: false, need_setup: true, reason: "Няма поща за изпращане. Еднократно: въведете паролата на пощата си (или общата поща на агенцията) в панела „Моята поща“ тук в чата.", mailto: "mailto:" + encodeURIComponent(d.to.email) + "?subject=" + encodeURIComponent(d.subject) + "&body=" + encodeURIComponent(body).slice(0, 6000), links };
       }
+      if (snd.from !== d.from || snd.kind !== d.sender || (snd.reply_to || null) !== d.reply_to) {
+        throw new ToolError("Подателят се промени. Подгответе нов преглед на имейла, преди да го изпратите.", 412);
+      }
+      // Claim the draft before starting SMTP. A missing SMTP response may still mean delivery.
+      const claimed = await updateMailDraft(ctx, key, "pending", { ...d, status: "sending" });
+      if (!claimed) {
+        const result = existingMailResult(await loadMailDraft(ctx, key));
+        if (result) return result;
+        throw new ToolError(checkSent, 409);
+      }
       let j;
       try { j = await MAIL.sendAs(snd.cfg, { to: d.to.email, toName: d.to.name || "", subject: d.subject, text: d.body, attachments: atts, replyTo: snd.reply_to, cc: snd.kind === "agency" ? snd.reply_to : undefined }); }
-      catch (e) { throw new ToolError("Имейлът не е изпратен от " + snd.from + ": " + MAIL.friendly(e), 502); }
+      catch (e) {
+        await updateMailDraft(ctx, key, "sending", { ...d, status: "unknown" }).catch(() => null);
+        throw new ToolError(checkSent, 409);
+      }
+      const result = { sent: true, from: snd.from, via: snd.kind === "agency" ? "общата поща на агенцията (отговорите идват при вас, копие до " + snd.reply_to + ")" : "вашата поща", to: d.to.email, to_name: d.to.name, subject: d.subject, attachments: atts.map((a) => a.filename), message_id: j.message_id };
+      await updateMailDraft(ctx, key, "sending", { kind: "maildraft", status: "sent", at: d.at, result }).catch(() => null);
       const client = d.client_id ? await row(ctx, "clients", d.client_id).catch(() => null) : null;
       if (client) await put(ctx, "activities", { client_id: client.id, client: client.name, icon: "mail", text: "Изпратен имейл от " + snd.from + " до " + d.to.email + ": " + d.subject + (atts.length ? " (" + atts.length + " файла: " + atts.map((a) => a.filename).join(", ") + ")" : ""), at: new Date().toISOString() }).catch(() => null);
-      if (!i.to_email) await put(ctx, "prefs", Object.assign({}, d, { sent: true, sent_at: new Date().toISOString() }), DRAFT(ctx)).catch(() => null);
-      return { sent: true, from: snd.from, via: snd.kind === "agency" ? "общата поща на агенцията (отговорите идват при вас, копие до " + snd.reply_to + ")" : "вашата поща", to: d.to.email, to_name: d.to.name, subject: d.subject, attachments: atts.map((a) => a.filename), message_id: j.message_id };
+      return result;
     }
   },
   "contracts.generate": {

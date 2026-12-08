@@ -1,6 +1,6 @@
-// Sending a prepared e-mail. The only path: native confirmation in MAIN, then exactly
-// POST /api/tools {tool:"email.send", input:{confirm:true}} - the same call the website makes after "да".
-// The server sends the employee's LATEST saved draft, so the dialog says so.
+// The confirmation accepts one immutable server draft, identified by the preview card.
+
+export const isEmailDraftId = (id) => typeof id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
 
 const clip = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -26,6 +26,8 @@ export function createEmail({ tools, confirm }) {
 
   async function confirmSend(args) {
     const a = args && typeof args === "object" ? args : {};
+    const draftId = a.draft_id;
+    if (!isEmailDraftId(draftId)) return { ok: false, error: "Черновата няма валиден номер. Помолете Тед да я подготви отново." };
     const to = recipient(a.to);
     if (!to) return { ok: false, error: "Липсва получател на имейла." };
     if (sending) return { ok: false, error: "Имейлът вече се изпраща – изчакайте." };
@@ -36,15 +38,15 @@ export function createEmail({ tools, confirm }) {
         `Тема: „${clip(a.subject, 200) || "(без тема)"}“`,
         attachmentLine(a.attachments),
         "",
-        "Ще бъде изпратена последната подготвена чернова, запазена на сървъра на Тед. " +
-          "Ако междувременно е подготвен по-нов имейл (в тази програма, в друг чат, в сайта или на телефона), ще бъде изпратен той, а не показаният тук.",
+        "Потвърждавате изпращането на тази чернова.",
       ].join("\n");
       const yes = await confirm("Изпращане на имейл", detail, { okLabel: "Изпрати", cancelLabel: "Отказ" });
       if (!yes) return { ok: false, canceled: true }; // no network call at all
 
-      const r = await tools.call("email.send", { confirm: true });
+      const r = await tools.call("email.send", { draft_id: draftId, confirm: true });
       if (r.ok) return { ok: true, result: r.result };
       // maybeExecuted: the request left this computer and its outcome is unknown - the e-mail may have been sent.
+      if (r.status === 409) return { ok: false, error: r.error, code: r.code, maybeExecuted: true };
       const error = !r.maybeExecuted
         ? /^Имейлът не е изпратен/.test(r.error || "") ? r.error : `Имейлът не е изпратен: ${r.error || "грешка"}`
         : r.code === "http"

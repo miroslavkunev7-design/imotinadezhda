@@ -1,5 +1,6 @@
 // Pure conversation logic: what is sent, how real results are summarised, when an e-mail card is live.
 import { AFFIRM, AFFIRM_START, ASKS_TO_SEND, DRAFT_TTL_MS, INTERRUPTED_TEXT, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT } from "./consts.js";
+import { isEmailDraftId } from "../../electron/backend/email.js";
 
 const cap = (t, n) => String(t || "").slice(0, n);
 
@@ -90,65 +91,23 @@ export function actionsSummary(actions) {
   return { status, label, changed: actions.some((a) => a.ok && a.mutating) };
 }
 
-// The newest e-mail preview over all local chats: only that one can be the server's current draft.
-export function newestEmailId(chats) {
-  let best = null;
-  for (const c of chats) for (const m of c.messages) if (m.email && (!best || m.time > best.time)) best = m;
-  return best ? best.id : null;
-}
-
-// Per-profile e-mail watermark (kept in settings, so deleted or temporary chats cannot bring an old card back):
-// previewAt = newest reply that prepared a draft, sentAt = newest send, unsureAt = newest server request that
-// ended without a clear result (it may have prepared a draft that no card shows).
-export const EMPTY_MARK = { previewAt: 0, sentAt: 0, unsureAt: 0 };
-export function readMark(v) {
-  const o = v && typeof v === "object" ? v : {};
-  const n = (x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 0);
-  return { previewAt: n(o.previewAt), sentAt: n(o.sentAt), unsureAt: n(o.unsureAt) };
-}
-// Watermark fields raised by one server reply (ok or failed) that arrived at `at`.
-export function markFromReply(r, at) {
-  if (!r || !r.ok) return r && r.maybeExecuted ? { unsureAt: at } : {};
-  const acts = Array.isArray(r.actions) ? r.actions : [];
-  const out = {};
-  if (r.email || acts.some((a) => a && a.ok && a.tool === "email.preview")) out.previewAt = at;
-  if (acts.some((a) => a && a.ok && a.tool === "email.send")) out.sentAt = at;
-  return out;
-}
-export const raiseMark = (mark, fields) => {
-  const m = readMark(mark);
-  for (const k of Object.keys(EMPTY_MARK)) if (fields && Number(fields[k]) > m[k]) m[k] = Number(fields[k]);
-  return m;
-};
-
 // null when the card may be sent, otherwise the Bulgarian reason why its button is off.
-export function emailBlock(m, newestId, at = Date.now(), mark = EMPTY_MARK) {
-  const w = readMark(mark);
+export function emailBlock(m, at = Date.now()) {
   if (m.emailState === "sent") return "Имейлът вече е изпратен.";
   if (m.emailState === "unknown") return "Не е ясно дали имейлът е изпратен. Проверете изпратените си писма, преди да опитате отново с нова чернова.";
-  if (!m.email || !m.email.can_send) return "Няма настроена поща за изпращане.";
-  if (m.id !== newestId || m.time < w.previewAt) return "Има по-нова чернова. Изпраща се само последната подготвена.";
-  if (m.time < w.sentAt) return "След тази чернова Тед вече изпрати имейл. Помолете Тед да подготви писмото отново.";
-  if (m.time < w.unsureAt) return "След тази чернова заявка към Тед завърши без ясен резултат и може да е подготвила друга чернова. Помолете Тед да покаже черновата отново.";
-  if (at - m.time > DRAFT_TTL_MS) return "Черновата е по-стара от 6 часа и вече не се пази на сървъра. Помолете Тед да я подготви отново.";
+  if (!isEmailDraftId(m.email?.draft_id)) return "Черновата няма валиден номер. Помолете Тед да я подготви отново.";
+  if (!m.email.can_send) return "Няма настроена поща за изпращане.";
+  if (at - m.time > DRAFT_TTL_MS) return "Черновата е по-стара от 6 часа. Помолете Тед да я подготви отново.";
   return null;
 }
 
-// A typed reply that the server could take as "send the e-mail" never goes to the server.
-// The server sends the latest draft on a bare "да" after a question „…изпратя ли?“ (fast path), and its model may
-// call email.send on any other confirmation. In a case chat the server rebuilds the history from case memory
-// (every chat, device and user of that case), so the local last message proves nothing there.
+// Route a short confirmation under an e-mail preview through the same explicit confirmation as the card button.
 // -> null (send normally) | {kind:"confirm", id} (native confirmation of that card) | {kind:"block", text}.
-export const AFFIRM_BLOCK_TEXT = "Това съобщение не е изпратено към Тед: отговор, който започва с потвърждение („да“, „ок“, „изпрати“…), " +
-  "сървърът може да приеме като „изпрати имейла“ и да изпрати последната подготвена чернова без прозореца за потвърждение. " +
-  "За да изпратите черновата, натиснете „✅ Да, изпрати“ под нея (ако я няма, помолете Тед да покаже черновата). " +
-  "За промени напишете какво да се промени, без „да“ в началото (напр. „Смени темата на …“).";
-export const AFFIRM_CASE_TEXT = "Това съобщение не е изпратено към Тед: в казус Тед вижда разговорите по казуса от всички чатове, устройства и колеги, " +
-  "затова кратко потвърждение („да“, „ок“, „изпрати“…) може да бъде прието като „изпрати имейла“ за чернова, подготвена другаде. " +
-  "Напишете изцяло какво искате, без „да“ в началото (напр. „Добави бележката към клиента“). Имейл се изпраща само с бутона „✅ Да, изпрати“ под черновата.";
+export const AFFIRM_BLOCK_TEXT = "Това съобщение не е изпратено към Тед. За изпращане натиснете „✅ Да, изпрати“ под черновата. " +
+  "За промяна напишете какво да се промени, например „Смени темата на …“.";
 // realgpt: the message goes to Real GPT, which has no CRM and cannot send mail; only a bare "да" under an e-mail
 // card is still taken as "send this card" (through the native confirmation).
-export function affirmGuard({ text, hasFiles = false, prior = [], inCase = false, newestId = null, mark = EMPTY_MARK, at = Date.now(), realgpt = false }) {
+export function affirmGuard({ text, hasFiles = false, prior = [], at = Date.now(), realgpt = false }) {
   const t = String(text || "");
   const strict = AFFIRM.test(t);
   if (!strict && (realgpt || !AFFIRM_START.test(t))) return null;
@@ -158,12 +117,12 @@ export function affirmGuard({ text, hasFiles = false, prior = [], inCase = false
   }
   const lastA = lastAssistant(prior);
   const emailCtx = !!lastA && (!!lastA.email || ASKS_TO_SEND.test(lastA.text || ""));
-  if (!emailCtx && !inCase) return null;
+  if (!emailCtx) return null;
   if (strict && !hasFiles && lastA && lastA.email) {
-    const block = emailBlock(lastA, newestId, at, mark);
+    const block = emailBlock(lastA, at);
     return block ? { kind: "block", text: "Нищо не е изпратено. " + block } : { kind: "confirm", id: lastA.id };
   }
-  return { kind: "block", text: emailCtx ? AFFIRM_BLOCK_TEXT : AFFIRM_CASE_TEXT };
+  return { kind: "block", text: AFFIRM_BLOCK_TEXT };
 }
 
 // Follow-up message after ted.email.confirmSend, built ONLY from the returned result.
@@ -250,6 +209,3 @@ export function cleanChats(list, opts) {
     return { ...c, title: String(c.title || "Чат"), updatedAt: Number(c.updatedAt) || 0, messages };
   });
 }
-
-// Newest time of an interrupted answer (0 if none): such a request may have prepared an e-mail draft.
-export const newestInterrupted = (chats) => chats.reduce((t, c) => c.messages.reduce((u, m) => (m.interrupted && m.time > u ? m.time : u), t), 0);
