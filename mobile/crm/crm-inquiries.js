@@ -174,8 +174,9 @@
       return '<tr><th scope="row" style="padding:5px 10px 5px 0;color:#8d1530;text-align:left;vertical-align:top">' + esc(row[0]) + '</th><td style="padding:5px 0;white-space:pre-wrap"><b>' + esc(row[1]) + "</b></td></tr>";
     }).join("") + "</table>";
   }
-  function relatedLinks(row) {
+  function relatedLinks(row, historical) {
     var destinations = [];
+    if (!historical && row.kind === "viewing" && row.id && row.source === "site") destinations.push(["Планирай оглед", "crm-kalendar.html#viewing=" + encodeURIComponent(row.id)]);
     if (row.client_id) destinations.push(["Отвори клиента", "crm-klienti.html#" + encodeURIComponent(row.client_id)]);
     var prop = row.property_id || (row.property && row.property.id);
     if (prop) destinations.push(["Отвори имота", "crm-imoti.html#" + encodeURIComponent(prop)]);
@@ -193,7 +194,10 @@
   function followLink(e) {
     var link = e.target.closest("[data-inquiry-link]");
     if (!link) return;
-    U.close(); go(link.getAttribute("data-inquiry-link"));
+    var href = link.getAttribute("data-inquiry-link");
+    U.close();
+    if (location.pathname.endsWith("/crm-kalendar.html") && href.startsWith("crm-kalendar.html#viewing=")) location.hash = href.slice(href.indexOf("#"));
+    else go(href);
   }
   function requestCard(row, historical) {
     if (!row) return;
@@ -203,7 +207,7 @@
       ["Подадено", when(row.at || row._created)], ["Статус", row.status]];
     var canReview = !historical && row.status === "Ново";
     var x = U.open({ title: title, icon: "mail", photo: "nd/ph13.jpg", inline: null, view: true, noSave: !canReview, stayAfterSave: false,
-      html: '<div class="ndg noimg one"><div class="ndg-f">' + detailTable(details) + relatedLinks(row) + "</div></div>",
+      html: '<div class="ndg noimg one"><div class="ndg-f">' + detailTable(details) + relatedLinks(row, historical) + "</div></div>",
       saveText: "Отбележи като разгледано", cancelText: "Затвори",
       onSave: function () {
         return D.sb().rpc("nd_review_site_inquiry", { p_inquiry_id: row.id }).then(function (r) {

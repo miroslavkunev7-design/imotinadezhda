@@ -1223,8 +1223,6 @@ html.desk .ewin .mscroll{overflow:hidden}
   var FIELDS=window.NDKT.fields;
   var typeOf=function(id){return TYPES.filter(function(x){return x.id===id})[0]||TYPES.filter(function(x){return x.id==='other'})[0]};
   var EMO=function(t){return '<span class="kemo" aria-hidden="true">'+t.emo+'</span>'};
-  var CLIENTS=[];
-  var PROPS=[];
   var BROKERS=[];
   /* филтри (Вариант 3): вид събитие, брокер и период за списъка „Предстоящи“ */
   var kF={type:'',broker:'',range:'week'};
@@ -1395,11 +1393,13 @@ html.desk .ewin .mscroll{overflow:hidden}
 
   /* ---------- event window ---------- */
   var ewin=$('ewin'),eback=$('eback'),evcv=$('evcv'),escroll=$('escroll'),efull=false,elast=null,editId=null,selType=null,pendingVals=null;
+  var viewingDraft=null,calendarReady=false,activeViewingHash=null,savingViewing=false;
   var times=[];for(var hh=7;hh<=21;hh++){times.push(pad(hh)+':00');times.push(pad(hh)+':30')}
-  $('ev-from').innerHTML=times.map(function(x){return '<option>'+x+'</option>'}).join('');
-  $('ev-to').innerHTML=times.map(function(x){return '<option>'+x+'</option>'}).join('');
-  $('ev-client').innerHTML='<option value="">Избери клиент…</option>'+CLIENTS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
-  $('ev-prop').innerHTML='<option value="">Избери имот…</option>'+PROPS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
+  var timeOptions='<option value="">Избери час…</option>'+times.map(function(x){return '<option>'+x+'</option>'}).join('');
+  $('ev-from').innerHTML=timeOptions;
+  $('ev-to').innerHTML=timeOptions;
+  $('ev-client').add(new Option('Избери клиент…',''));
+  $('ev-prop').add(new Option('Избери имот…',''));
   function fillBrokers(){$('ev-broker').innerHTML='<option value="">Избери брокер…</option>'+BROKERS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('')}
   fillBrokers();
   $('ev-tlist').innerHTML=TYPES.map(function(x){return '<li role="option" tabindex="0" data-t="'+x.id+'"><span class="e">'+x.emo+'</span><span>'+esc(x.label)+'</span><i style="background-image:url('+img(x.photo)+')"></i></li>'}).join('');
@@ -1424,11 +1424,23 @@ html.desk .ewin .mscroll{overflow:hidden}
   function dynVals(){var o={};var x=$('ev-extra').value.trim();if(selType){var k0=typeOf(selType).fields[0];if(k0&&x)o[k0]=x}
     [].forEach.call($('ev-dyn').querySelectorAll('[data-f]'),function(el){var v=el.value.trim();if(v)o[el.dataset.f]=v});return o}
   /* избран имот / клиент → попълва празните графи (цена, собственик, телефони, адрес) */
-  var PMAP={},CMAP={},BUID={};
+  var PMAP=new Map(),CMAP=new Map(),BUID={};
+  function addRecord(select,map,row){
+    if(!row||map.has(row.id))return;
+    var label=select==='ev-client'?row.name:(row.code||row.id)+' · '+(row.title||'')+(row.city?', '+row.city:'');
+    if(!label)return;
+    var option=new Option(label,label);
+    option.dataset.recordId=row.id;$(select).add(option);map.set(row.id,row);
+  }
+  function selectedId(select){var option=$(select).selectedOptions[0];return option&&option.dataset.recordId||''}
+  function selectRecord(select,id,label){
+    var el=$(select), exact=Array.from(el.options).find(function(o){return id&&o.dataset.recordId===id});
+    if(exact)exact.selected=true;else el.value=label||'';
+  }
   function fillDyn(map){var k0=selType?typeOf(selType).fields[0]:'';Object.keys(map).forEach(function(k){var v=map[k];if(v==null||v==='')return;
     var el=k===k0?$('ev-extra'):$('ev-dyn').querySelector('[data-f="'+k+'"]');if(el&&!el.value)el.value=String(v)})}
-  $('ev-prop').addEventListener('change',function(){var p=PMAP[this.value];if(!p)return;fillDyn({price:p.ownerPrice||p.price,client_price:p.price,owner_name:p.client||p.owner,owner_phone:p.ownerPhone,address:[p.address,p.hood,p.city].filter(Boolean).join(', '),area_m2:p.area,rooms:p.rooms?p.rooms+' стаи':'',listing_code:p.code,rent:p.deal==='rent'?p.price:''})});
-  $('ev-client').addEventListener('change',function(){var c=CMAP[this.value];if(!c)return;fillDyn({client_phone:c.phone,phone:c.phone,budget:c.budget,tenant:c.cat==='rent'?c.name:'',tenant_phone:c.cat==='rent'?c.phone:'',buyer:c.cat!=='rent'?c.name:'',investor:''})});
+  $('ev-prop').addEventListener('change',function(){var p=PMAP.get(selectedId('ev-prop'));if(!p)return;fillDyn({price:p.ownerPrice||p.price,client_price:p.price,owner_name:p.client||p.owner,owner_phone:p.ownerPhone,address:[p.address,p.hood,p.city].filter(Boolean).join(', '),area_m2:p.area,rooms:p.rooms?p.rooms+' стаи':'',listing_code:p.code,rent:p.deal==='rent'?p.price:''})});
+  $('ev-client').addEventListener('change',function(){var c=CMAP.get(selectedId('ev-client'));if(!c)return;fillDyn({client_phone:c.phone,phone:c.phone,budget:c.budget,tenant:c.cat==='rent'?c.name:'',tenant_phone:c.cat==='rent'?c.phone:'',buyer:c.cat!=='rent'?c.name:'',investor:''})});
   function pickType(id){
     selType=id;var ty=typeOf(id);
     $('ev-tlabel').innerHTML='<span style="font-family:\'Apple Color Emoji\',\'Segoe UI Emoji\',\'Noto Color Emoji\'">'+ty.emo+'</span>&nbsp; '+esc(ty.label);
@@ -1442,24 +1454,61 @@ html.desk .ewin .mscroll{overflow:hidden}
   $('ev-tlist').addEventListener('click',function(e){var li=e.target.closest('li');if(li){pickType(li.dataset.t);if(!$('ev-name').value)$('ev-name').focus()}});
   $('ev-tlist').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}});
   $('ev-from').addEventListener('change',function(){var i=times.indexOf(this.value);if(mins($('ev-to').value)<=mins(this.value))$('ev-to').value=times[Math.min(i+2,times.length-1)]});
+  function loadLinkedRecord(select,map,table,id){
+    if(!id||map.has(id))return Promise.resolve();
+    return ND.sb().from(table).select('id,data').eq('id',id).maybeSingle().then(function(r){
+      if(r.data)addRecord(select,map,Object.assign({},r.data.data,{id:r.data.id}));
+    });
+  }
+  function openViewingFromHash(){
+    var match=/^#viewing=([a-z0-9_-]{1,80})$/i.exec(location.hash);
+    if(!calendarReady||!match||savingViewing||activeViewingHash===match[0])return;
+    var hash=match[0],id=match[1];
+    activeViewingHash=hash;
+    ND.sb().from('nd_inquiries').select('data').eq('id',id).maybeSingle().then(function(r){
+      if(r.error)throw r.error;
+      var row=r.data&&r.data.data;
+      if(!row||row.kind!=='viewing'||row.source!=='site')throw new Error('Заявката за оглед не е налична.');
+      return Promise.all([loadLinkedRecord('ev-client',CMAP,'nd_clients',row.client_id),loadLinkedRecord('ev-prop',PMAP,'nd_properties',row.property_id)]).then(function(){return row});
+    }).then(function(row){
+      if(location.hash!==hash)return;
+      history.replaceState(null,'',location.pathname+location.search);
+      var existing=events.find(function(e){return e.inquiry_id===id});
+      if(existing){cur=monday(parse(existing.date));render();openE(existing.id);return}
+      var date=row.viewing_date;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||iso(parse(date))!==date)date='';
+      if(date){cur=monday(parse(date));render()}
+      var property=PMAP.get(row.property_id), type=row.project_slug?'nc_view':property&&property.deal==='rent'?'viewing_rent':'viewing';
+      var notes=['Заявка от сайта. Уточнете часа с клиента.',row.viewing_time?'Предпочитан час: '+row.viewing_time:'',!property&&row.property?row.property:'',row.message].filter(Boolean).join('\n');
+      openE(null,{type:type,title:('Оглед'+(row.property?' – '+row.property:'')).slice(0,240),date:date,desc:notes,clientId:row.client_id,propertyId:row.property_id,
+        inquiry:{id:id,project_id:row.project_id,project_slug:row.project_slug,unit_id:row.unit_id,unit_number:row.unit_number}});
+    }).catch(function(e){if(location.hash===hash){history.replaceState(null,'',location.pathname+location.search);say(e.message||'Заявката за оглед не се зареди.')}})
+      .finally(function(){if(activeViewingHash===hash)activeViewingHash=null});
+  }
   function openE(id,preset,from){
+    if(savingViewing)return;
     elast=from||document.activeElement;editId=id;var e=id?events.filter(function(x){return x.id===id})[0]:null;preset=preset||{};
+    viewingDraft=e?null:preset.inquiry||null;
     $('ev-title').textContent=e?'Редакция на събитие':'Ново събитие / Задача';
     $('ev-del').hidden=!e;$('ev-err').textContent='';
     [].forEach.call(evcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
-    $('ev-name').value=e?e.title:'';$('ev-desc').value=e?e.desc:'';$('ev-extra').value=e?(e.fields&&e.fields[typeOf(e.type).fields[0]])||e.extra||'':'';$('ev-dyn').innerHTML='';selType=null;pendingVals=e&&e.fields||null;
-    $('ev-date').value=e?e.date:(preset.date||iso(today));
-    $('ev-from').value=e?e.from:(preset.from||'10:00');
-    var fi=times.indexOf($('ev-from').value);$('ev-to').value=e?e.to:times[Math.min(fi+2,times.length-1)];
-    $('ev-client').value=e?e.client:'';$('ev-prop').value=e?e.prop:'';$('ev-broker').value=e&&e.broker||'';
+    $('ev-name').value=e?e.title:(preset.title||'');$('ev-desc').value=e?e.desc:(preset.desc||'');$('ev-extra').value=e?(e.fields&&e.fields[typeOf(e.type).fields[0]])||e.extra||'':'';$('ev-dyn').innerHTML='';selType=null;pendingVals=e&&e.fields||null;
+    $('ev-date').value=e?e.date:(preset.date||(viewingDraft?'':iso(today)));
+    $('ev-from').value=e?e.from:(preset.from||(viewingDraft?'':'10:00'));
+    var fi=times.indexOf($('ev-from').value);$('ev-to').value=e?e.to:(viewingDraft?'':times[Math.min(fi+2,times.length-1)]);
+    selectRecord('ev-client',e?e.client_id:preset.clientId,e&&e.client);
+    selectRecord('ev-prop',e?e.property_id:preset.propertyId,e&&e.prop);
+    $('ev-broker').value=e&&e.broker||'';
     var ty=e?e.type:preset.type;
     if(ty)pickType(ty);else{selType=null;$('ev-tlabel').textContent='Избери ангажимент…';[].forEach.call($('ev-tlist').children,function(li){li.classList.remove('on')});$('ev-tcard').hidden=true;setTimeout(function(){listOpen(true)},120)}
+    if(viewingDraft){$('ev-client').dispatchEvent(new Event('change'));$('ev-prop').dispatchEvent(new Event('change'))}
     eback.hidden=false;ewin.hidden=false;root.classList.add('locked');
     fitE();escroll.scrollTop=0;
     requestAnimationFrame(function(){eback.classList.add('show');ewin.classList.add('show')});
     if(ty)setTimeout(function(){$('ev-name').focus({preventScroll:true})},80);
   }
   function closeE(){
+    if(savingViewing)return;
     tpick.hidden=true;
     ewin.classList.remove('show');eback.classList.remove('show');root.classList.remove('locked');
     setTimeout(function(){ewin.hidden=true;eback.hidden=true;setEFull(false)},230);
@@ -1477,11 +1526,14 @@ html.desk .ewin .mscroll{overflow:hidden}
   }
   evcv.addEventListener('submit',function(ev){
     ev.preventDefault();
+    if(savingViewing)return;
     var errs=[];[].forEach.call(evcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
     if(!selType){errs.push('изберете тип');$('ev-tsel').classList.add('bad')}
     if(!$('ev-name').value.trim()){errs.push('въведете заглавие');$('ev-name').classList.add('bad')}
     if(!$('ev-date').value){errs.push('изберете дата');$('ev-date').classList.add('bad')}
-    if(mins($('ev-to').value)<=mins($('ev-from').value)){errs.push('крайният час трябва да е след началния');$('ev-to').classList.add('bad')}
+    if(viewingDraft&&$('ev-date').value&&$('ev-date').value<iso(today)){errs.push('изберете дата от днес нататък');$('ev-date').classList.add('bad')}
+    if(!$('ev-from').value||!$('ev-to').value){errs.push('изберете начален и краен час');$('ev-from').classList.add('bad');$('ev-to').classList.add('bad')}
+    else if(mins($('ev-to').value)<=mins($('ev-from').value)){errs.push('крайният час трябва да е след началния');$('ev-to').classList.add('bad')}
     if(errs.length){$('ev-err').textContent='Моля, '+errs.join(', ')+'.';return}
     var old=editId?events.filter(function(x){return x.id===editId})[0]||{}:{},fv=dynVals(),bk=$('ev-broker').value,me=window.ND&&ND.user&&ND.user.id;
     /* всички останали полета на събитието (напр. възложено на брокер от Тед) се пазят */
@@ -1489,12 +1541,27 @@ html.desk .ewin .mscroll{overflow:hidden}
       client:$('ev-client').value,prop:$('ev-prop').value,broker:bk,desc:$('ev-desc').value.trim(),extra:$('ev-extra').value.trim(),fields:fv});
     /* избран друг брокер → задачата се възлага на него и я вижда и той (иначе я вижда само авторът) */
     if(bk&&BUID[bk]&&BUID[bk]!==me){rec.assignee=BUID[bk];rec.assignee_name=bk}else if(!bk||BUID[bk]===me){delete rec.assignee;delete rec.assignee_name}
-    if(editId){events=events.map(function(x){return x.id===editId?rec:x})}else events.push(rec);
-    persist();
-    var d=parse(rec.date);if(d<cur||d>=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+7))cur=monday(d);
-    kFill();render();closeE();say(editId?'Събитието е обновено':'Събитието е запазено в календара');
+    if(viewingDraft||old.inquiry_id){rec.client_id=selectedId('ev-client')||null;rec.property_id=selectedId('ev-prop')||null}
+    function saved(){
+      if(editId){events=events.map(function(x){return x.id===editId?rec:x})}else events.push(rec);
+      if(!rec.inquiry_id)persist();
+      var d=parse(rec.date);if(d<cur||d>=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+7))cur=monday(d);
+      kFill();render();closeE();say(editId?'Събитието е обновено':'Събитието е запазено в календара');
+    }
+    if(!viewingDraft&&!old.inquiry_id){saved();return}
+    if(viewingDraft){
+      rec.id='viewing-'+viewingDraft.id;
+      rec.inquiry_id=viewingDraft.id;
+      rec.project_id=viewingDraft.project_id;rec.project_slug=viewingDraft.project_slug;
+      rec.unit_id=viewingDraft.unit_id;rec.unit_number=viewingDraft.unit_number;
+    }
+    savingViewing=true;$('ev-save').disabled=true;
+    ND.put('events',rec,{insertOnly:!!viewingDraft}).then(function(){savingViewing=false;saved()}).catch(function(e){
+      $('ev-err').textContent=e.code==='23505'?'Тази заявка вече е записана в календара. Обновете страницата.':(e.message||'Огледът не беше записан. Опитайте отново.');
+    }).finally(function(){savingViewing=false;$('ev-save').disabled=false});
   });
   $('ev-del').addEventListener('click',function(){
+    if(savingViewing)return;
     var b=this;if(!b.dataset.ok){b.dataset.ok='1';b.lastChild.textContent='Потвърди';setTimeout(function(){delete b.dataset.ok;b.lastChild.textContent='Изтрий'},2500);return}
     delete b.dataset.ok;b.lastChild.textContent='Изтрий';
     events=events.filter(function(x){return x.id!==editId});persist();render();closeE();say('Събитието е изтрито')});
@@ -1521,18 +1588,17 @@ html.desk .ewin .mscroll{overflow:hidden}
   ND.ready().then(function(){return Promise.all([ND.load('events'),ND.load('clients'),ND.load('properties'),ND.load('brokers').catch(function(){return []})])}).then(function(r){
     ND.busy(0);events=r[0];
     var hm=/^#d=(\d{4}-\d\d-\d\d)$/.exec(location.hash||'');if(hm){var dd=new Date(hm[1]+'T00:00');if(!isNaN(dd))cur=monday(dd)}
-    CLIENTS.length=0;r[1].forEach(function(c){if(c.name){CLIENTS.push(c.name);CMAP[c.name]=c}});
-    PROPS.length=0;r[2].forEach(function(p){var l=(p.code||p.id)+' · '+(p.title||'')+(p.city?', '+p.city:'');PROPS.push(l);PMAP[l]=p});
+    r[1].forEach(function(c){addRecord('ev-client',CMAP,c)});
+    r[2].forEach(function(p){addRecord('ev-prop',PMAP,p)});
     BROKERS.length=0;(r[3]||[]).forEach(function(b){if(b.name){BROKERS.push(b.name);if(b.user_id)BUID[b.name]=b.user_id}});
     var meId=window.ND&&ND.user&&ND.user.id;SEEALL=!!meId&&(r[3]||[]).some(function(b){return b.user_id===meId&&(b.seeAllEvents===true||b.seeAllEvents==='true')});
     if(SEEALL){var mine=(r[3]||[]).filter(function(b){return b.user_id===meId})[0];if(mine&&mine.name&&!kF.broker)kF.broker=mine.name;
       try{Promise.resolve(ND.sb().from('nd_events').select('id,created_by').limit(5000)).then(function(q){(q&&q.data||[]).forEach(function(x){CREATOR[x.id]=x.created_by});kFill();render()},function(){})}catch(x){}}
     fillBrokers();kFill();
-    /* списъците „Свързан клиент“ / „Свързан имот“ се попълват след зареждането на данните */
-    $('ev-client').innerHTML='<option value="">Избери клиент…</option>'+CLIENTS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
-    $('ev-prop').innerHTML='<option value="">Избери имот…</option>'+PROPS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
     render();
+    calendarReady=true;openViewingFromHash();
   }).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
+  window.addEventListener('hashchange',openViewingFromHash);
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>

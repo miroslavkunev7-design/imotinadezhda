@@ -310,12 +310,13 @@
         return list;
       });
     },
-    put: function (kind, obj) {
+    put: function (kind, obj, opts) {
       var data = JSON.parse(clean(obj));
       var row = { data: data };
       if (obj.id) row.id = String(obj.id);
-      return client().from(TABLE[kind]).upsert(row).select("id,created_at").single().then(function (r) {
-        if (r.error) { say("Не е записано: " + r.error.message); throw r.error; }
+      var table = client().from(TABLE[kind]), insertOnly = opts && opts.insertOnly;
+      return (insertOnly ? table.insert(row) : table.upsert(row)).select("id,created_at").single().then(function (r) {
+        if (r.error) { if (!insertOnly) say("Не е записано: " + r.error.message); throw r.error; }
         obj.id = r.data.id;
         (snap[kind] = snap[kind] || {})[obj.id] = clean(obj);
         return obj;
