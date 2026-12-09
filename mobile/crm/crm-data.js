@@ -26,8 +26,52 @@
       })(0);
     });
   }
+  /* ---------- сесията никога не „изтича“ на екрана (09.12.2026) ----------
+     Supabase решава дали ключът за влизане още важи по часовника на компютъра. Ако той изостава,
+     ключът изтича на сървъра, без браузърът да го поднови → „JWT expired“ и празни страници.
+     1) разликата сървър–компютър се смята от „iat“ на всеки нов ключ;
+     2) ключът се подновява навреме по часа на сървъра (всяка минута и при връщане към страницата);
+     3) ако все пак базата откаже с „JWT expired“, взима се нов ключ и заявката се повтаря веднъж. */
+  var skew = 0, refreshing = null;
+  try { skew = +localStorage.getItem("nd-clock-skew") || 0; } catch (e) {}
+  function jwtClaims(t) { try { var p = String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); while (p.length % 4) p += "="; return JSON.parse(decodeURIComponent(escape(atob(p)))); } catch (e) { return null; } }
+  /* само за току-що издаден ключ (подновяване) – тогава „iat“ е часът на сървъра в момента */
+  function learnSkew(s) { var c = s && jwtClaims(s.access_token); if (c && c.iat) { var d = c.iat * 1000 - Date.now(); skew = Math.abs(d) > 5000 ? d : 0; try { localStorage.setItem("nd-clock-skew", String(skew)); } catch (e) {} } }
+  function serverNow() { return Date.now() + skew; }
+  function forceRefresh() {
+    if (!sb) return Promise.resolve(null);
+    if (!refreshing) refreshing = sb.auth.refreshSession().then(function (r) { refreshing = null; var s = r && r.data && r.data.session; if (s) learnSkew(s); return s || null; }, function () { refreshing = null; return null; });
+    return refreshing;
+  }
+  function staleSoon(s) { var c = s && jwtClaims(s.access_token); return !!(c && c.exp && c.exp * 1000 - serverNow() < 120000); }
+  function keepFresh() {
+    if (!sb) return Promise.resolve(null);
+    return sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; if (!s) return null; return staleSoon(s) ? forceRefresh().then(function (n) { return n || s; }) : s; }, function () { return null; });
+  }
+  var JWT_BAD = /jwt expired|token is expired|invalid claims|PGRST30[13]|InvalidJWT|"exp" claim/i;
+  function ndFetch(input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    return fetch(input, init).then(function (res) {
+      if ((res.status !== 401 && res.status !== 403) || /\/auth\/v1\//.test(url) || !sb) return res;
+      return res.clone().text().then(function (t) {
+        if (!JWT_BAD.test(t)) return res;
+        return forceRefresh().then(function (s) {
+          if (!s || !s.access_token) return res;
+          var h = new Headers((init && init.headers) || (input && input.headers) || {});
+          h.set("Authorization", "Bearer " + s.access_token);
+          return fetch(typeof input === "string" ? input : input.url, Object.assign({}, init || {}, { headers: h }));
+        });
+      }, function () { return res; });
+    });
+  }
   function client() {
-    if (!sb) sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "nd-crm-auth" } });
+    if (!sb) {
+      sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "nd-crm-auth" }, global: { fetch: ndFetch } });
+      sb.auth.onAuthStateChange(function (ev, s) { if (s && ev === "TOKEN_REFRESHED") learnSkew(s); });
+      setInterval(keepFresh, 60000);
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) keepFresh(); });
+      window.addEventListener("focus", function () { keepFresh(); });
+    }
     return sb;
   }
 
@@ -264,6 +308,8 @@
         return client().auth.getSession();
       }).then(function (r) {
         session = r.data && r.data.session;
+        /* при отваряне: ако ключът вече е изтекъл по часа на сървъра, подновява се преди първата заявка */
+        if (session) { if (staleSoon(session)) return forceRefresh().then(function (n) { session = n || session; return session; }); }
         return session || waitLogin();
       }).then(checkStaff).then(function (s) {
         ND.user = s && s.user;
@@ -292,7 +338,7 @@
       return client().from("nd_prefs").upsert({ id: key, data: data }).then(function (r) { if (r.error) throw r.error; return data; });
     },
     token: function () {
-      return client().auth.getSession().then(function (r) { return r.data.session ? r.data.session.access_token : null; });
+      return keepFresh().then(function (s) { return s ? s.access_token : null; });
     },
     /* rows -> page objects ({...data, id}) */
     load: function (kind, opts) {
