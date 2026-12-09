@@ -1744,9 +1744,26 @@ ted.chatgpt.close()                 -> {ok:true}                        // hides
 ted.chatgpt.clipboardImage()        -> {ok:true, name, mime:"image/png", size, width, height, data:ArrayBuffer} | {ok:false, error, code:"empty"|"too_large"}
 ted.chatgpt.onState(cb(PanelState)) -> unsubscribe                     // push ted:chatgpt.state
 PanelState = {open, visible, loading, host:string|null, error:string|null,
-              blocked:{host, external:boolean, canOpen:boolean, download?:true}|null}
+              blocked:{host, external:boolean, canOpen:boolean, download?:true, google?:true}|null}
               // external: MAIN opened it in the browser; canOpen: the note's button would open it; download: a refused download
+              // google (0.2.2): Google's sign-in was stopped in the panel (see „Google sign-in“ below)
 ```
+
+**Google sign-in (0.2.2)**: Google refuses to sign in inside an embedded window of a program („Couldn't sign you in – This
+browser or app may not be secure“), whatever the user agent – the account is fine. So MAIN stops every way to Google's
+sign-in in the panel's partition (`EMBED_REFUSED_HOSTS` = `accounts.google.com`, `accounts.google.bg`, https only, exact
+hostnames; `embedRefused(url)`): a navigation of the view or a sign-in pop-up (prevented), a redirect of the main frame
+(prevented) and a pop-up to it (denied); a pop-up that is sent there is closed. Nothing is handed to the browser by
+itself. The state is `blocked:{host, google:true, external:false, canOpen:false}`; the renderer shows Ted's own note
+(`chatgpt-blocked`: why, and that the account is fine) with the button „Свържи ChatGPT с Тед“ (`chatgpt-google-connect`,
+the panel closes and the Real GPT connect opens – sign-in in the employee's browser, where Google works). Apple and
+Microsoft sign-in stay as before. In the mock: `__tedMock.panelBlocked({host, google:true})`.
+
+**„ChatGPT ↗“ in the top bar (0.2.2)**: on the desktop it opens the small Real GPT connect (`RealGptConnect`, the modal
+„Real GPT“: sign-in with ChatGPT in the browser, the plan's models, the thinking levels and Ted's agent with the plan); the
+chatgpt.com page in the panel is its secondary link „Отвори сайта chatgpt.com в панела“ (`rg-open-panel`, the employee's
+click). Web Ted (`ted.web`) keeps the 0.1.7 behaviour (the button opens the panel/chatgpt.com). The title of the button
+says which it does. ChatGPT's own agents, GPTs and Agent mode are not given to external programs – the connect says so.
 
 Subscriptions in preload: `chatgpt.onState` (channel `ted:chatgpt.state`).
 
@@ -1848,7 +1865,8 @@ and could not call them anyway. Without a controller every channel answers `unav
   browser tab or window, not in web Ted, not in the CRM site's Тед (`mobile/ash.js` „Real ChatGPT“: ➤ keeps the request in
   the chat with „Отвори в ChatGPT ↗“ and „Копирай заявката“; chatgpt.com opens only from that button). The answer and
   its card stay in Ted's chat with the ready prompt to copy; the top-bar „ChatGPT ↗“ and the card buttons are the only
-  ways in. The agent keeps research, analysis, text and documents in Ted; `open_in_chatgpt` is only for pictures and
+  ways in (from 0.2.2 on the desktop „ChatGPT ↗“ opens the Real GPT connect, whose link „Отвори сайта chatgpt.com в панела“
+  opens the panel). The agent keeps research, analysis, text and documents in Ted; `open_in_chatgpt` is only for pictures and
   video (§9.5) and its card never opens itself.
 - (a) `OpenInChatGptCard` (Real GPT `open_in_chatgpt`, §9.6): the main button „Отвори в ChatGPT ↗“ (`chatgpt-open`; also
   on the cards `from:"server"`/`"local"`, „Копирай и отвори ChatGPT ↗“ when the prompt is too long for a link) →

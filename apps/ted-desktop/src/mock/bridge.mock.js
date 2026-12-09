@@ -1564,7 +1564,7 @@ export function createMockBridge() {
     setClip: (v) => { panel.clip = v; },
     // What MAIN reports when the page went to a site outside the panel's list (a script, a frame, a link nobody clicked):
     // {host, external, canOpen[, download]}; null clears it (the employee moved on in ChatGPT).
-    panelBlocked: (b) => { panel.blocked = b && typeof b === "object" ? { host: String(b.host || ""), external: !!b.external, canOpen: !!b.canOpen, ...(b.download ? { download: true } : {}) } : null; emitPanel(); },
+    panelBlocked: (b) => { panel.blocked = b && typeof b === "object" ? { host: String(b.host || ""), external: !!b.external, canOpen: !!b.canOpen, ...(b.download ? { download: true } : {}), ...(b.google ? { google: true } : {}) } : null; emitPanel(); },
   };
   return bridge;
 }

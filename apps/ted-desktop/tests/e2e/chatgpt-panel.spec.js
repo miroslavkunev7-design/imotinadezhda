@@ -449,3 +449,35 @@ test("the note about a page outside the panel: „Отвори в браузър
   await expectOver(page);
   await g.check();
 });
+
+// 0.2.2: „ChatGPT ↗“ is the small „Свържи“ of Real GPT (sign-in in the employee's browser), not the page; Google's
+// refusal inside the panel becomes the panel's own note with „Свържи ChatGPT с Тед“.
+test("„ChatGPT ↗“ opens the small Real GPT connect (browser sign-in); the panel is a secondary link; Google in the panel → Свържи", async ({ page }) => {
+  const g = guard(page);
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await login(page, SERVER);
+  await page.getByTestId("top-chatgpt").click();
+  const modal = page.locator(".modal");
+  await expect(modal.locator(".mh h2")).toHaveText("Real GPT");
+  await expect(modal).toContainText("във вашия браузър");
+  await expect(modal).toContainText("Агентът на Тед с вашия план");
+  await expect(modal.getByTestId("rg-continue")).toHaveText(/Продължи с ChatGPT/);
+  await expect(page.getByTestId("chatgpt-panel")).toHaveCount(0);       // no page window for connecting
+  expect((await mockCalls(page)).chatgptOpen).toHaveLength(0);
+  // the panel is still there for pictures and video – as a secondary link
+  await modal.getByTestId("rg-open-panel").click();
+  await expect(page.locator(".modal")).toHaveCount(0);
+  await expectOver(page);
+  const panel = page.getByTestId("chatgpt-panel");
+  await page.evaluate(() => window.__tedMock.panelBlocked({ host: "accounts.google.com", google: true }));
+  const note = panel.getByTestId("chatgpt-blocked");
+  await expect(note).toContainText("Google не позволява вход с Google акаунт във вграден прозорец");
+  await expect(note.getByTestId("chatgpt-blocked-open")).toHaveCount(0);  // never handed to the browser
+  await shot(page, "panel-google-note.png");
+  await note.getByTestId("chatgpt-google-connect").click();
+  await expect(page.getByTestId("chatgpt-panel")).toHaveCount(0);
+  await expect(page.locator(".modal .mh h2")).toHaveText("Real GPT");
+  await page.locator(".modal").getByTestId("rg-continue").click();
+  await expect(page.getByTestId("rg-connected")).toBeVisible({ timeout: 15000 });
+  await g.check();
+});

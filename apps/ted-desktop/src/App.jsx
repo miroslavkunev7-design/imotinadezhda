@@ -1780,7 +1780,7 @@ function App({ user, remembered, onLogout }) {
       mode={S.mode} setMode={setModeHome} rgOn={rgOn} manageUsage={manageUsage} onMenu={() => setDrawer(true)}
       onNewChat={() => newChat()} onChatMenu={(e) => { if (chat) { setSub(null); openPop("chat-" + chat.id, e, chat); } }} chatMenuOpen={!!(pop && chat && pop.id === "chat-" + chat.id)} social={socDots}
       onVoice={() => voiceGate(() => setVoice(true))} unread={dotNew} onBack={() => navGo(-1)} onFwd={() => navGo(1)} canBack={navPos.i > 0} canFwd={navPos.i < navPos.n - 1}
-      onChatGpt={() => openPanel({ bare: true })} />
+      onChatGpt={() => (ted.web ? openPanel({ bare: true }) : setModal("realgpt"))} />
   );
 
   const fillExample = (ex) => { closeAll(); setInput(ex); focusComposer(); };
@@ -2144,7 +2144,7 @@ function App({ user, remembered, onLogout }) {
         </div>
       </Modal>
     );
-    if (modal === "realgpt") return <RealGptConnect close={close} rg={rg} onStatus={applyRg} onSignOut={rgSignOut} onManage={manageUsage} />;
+    if (modal === "realgpt") return <RealGptConnect close={close} rg={rg} onStatus={applyRg} onSignOut={rgSignOut} onManage={manageUsage} onPanel={ted.web ? null : () => { close(); openPanel({ bare: true }); }} />;
     // „Свържи“ в менюто с модели: същите частни форми като в Плъгини → Конектори (ключът отива само към сървъра).
     if (modal === "oaikey" || modal === "oaikey-change" || modal === "antkey" || modal === "antkey-change") {
       const KeyModal = modal.startsWith("ant") ? AntModal : OaiModal;
@@ -2199,7 +2199,7 @@ function App({ user, remembered, onLogout }) {
             {/* While the ChatGPT panel is on screen the Canvas stays mounted but hidden (its unsaved typing is kept). */}
             {canvas ? <div className="cv-slot" style={{ display: cgpShown || socShown ? "none" : "contents" }}><Canvas key={canvas.uid || "cv"} draft={canvasDraft} cv={canvas} setCv={setCanvas} toast={toast} copy={copy} onExport={exportCanvas} /></div> : null}
             {socShown ? <SocialPanel phone={cgpNarrow} st={socSt} onSite={openSocial} onClose={closeSocial} toast={toast} /> : null}
-            {cgpShown ? <ChatGptPanel phone={cgpNarrow} st={cgpSt} onClose={closePanel} onAddImage={addPanelImage} adding={cgpAdding} onRect={(b) => { cgpRect.current = b; }} toast={toast} notice={cgpNarrow ? toastMsg : null} /> : null}
+            {cgpShown ? <ChatGptPanel phone={cgpNarrow} st={cgpSt} onClose={closePanel} onAddImage={addPanelImage} adding={cgpAdding} onRect={(b) => { cgpRect.current = b; }} toast={toast} notice={cgpNarrow ? toastMsg : null} onConnect={() => { closePanel(); setModal("realgpt"); }} /> : null}
           </div>
           {phone ? <TabBar tab={tabNow} mode={S.mode} pins={pins} dotNew={dotNew} onHome={() => { setMoreOpen(false); if (S.mode === "work") set("mode", "chat"); newChat(); }}
             onWork={() => { setMoreOpen(false); if (S.mode !== "work") set("mode", "work"); newChat(); }}

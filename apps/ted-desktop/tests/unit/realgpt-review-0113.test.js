@@ -50,9 +50,10 @@ describe("Real GPT review fixes in the window (src/App.jsx)", () => {
 describe("„Без препращане“: ChatGPT opens only on the employee's click", () => {
   it("the window opens the ChatGPT panel only from the top-bar button and the card's buttons", () => {
     const calls = [...app.matchAll(/^.*openPanel\(.*$/gm)].map((m) => m[0].trim());
-    expect(calls.length).toBe(4);
+    // 0.2.2: on the desktop „ChatGPT ↗“ opens the small Real GPT connect; the panel is its link (a click there too)
+    expect(calls.length).toBe(5);
     for (const line of calls) {
-      expect(line, line).toMatch(/async function openPanel\(args\)|onPanel=\{\(args\) => a\(\)\.openPanel\(args\)\}|onChatGpt=\{\(\) => openPanel\(\{ bare: true \}\)\}/);
+      expect(line, line).toMatch(/async function openPanel\(args\)|onPanel=\{\(args\) => a\(\)\.openPanel\(args\)\}|onChatGpt=\{\(\) => \(ted\.web \? openPanel\(\{ bare: true \}\) : setModal\("realgpt"\)\)\}|onPanel=\{ted\.web \? null : \(\) => \{ close\(\); openPanel\(\{ bare: true \}\); \}\}/);
     }
     // No other path of the renderer calls the panel or the browser link of ChatGPT.
     const src = fs.readdirSync(path.join(root, "src"), { recursive: true }).map(String)

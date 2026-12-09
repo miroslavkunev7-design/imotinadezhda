@@ -1,3 +1,4 @@
+import { ted } from "../../bridge.js";
 import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
 import { MODES } from "../../lib/consts.js";
@@ -85,7 +86,7 @@ export default function TopBar({ phone, chat, view, temp, setTemp, modelLabel, o
       <div className="top-r">
         {rgOn ? <span className="chip rg-ind" data-testid="rg-ind">Използва вашия ChatGPT план<button className="lnk" onClick={manageUsage}>Управление на лимита</button></span> : null}
         {!chat && view === "chat" ? <button className={"tmp ghost" + (temp ? " on" : "")} onClick={() => setTemp(!temp)} title={TEMP_TITLE} aria-pressed={temp}>◌<span>Временен</span></button> : null}
-        {onChatGpt ? <button className="ghost gx-cg" onClick={onChatGpt} title="Отваря официалния ChatGPT" data-testid="top-chatgpt">ChatGPT ↗</button> : null}
+        {onChatGpt ? <button className="ghost gx-cg" onClick={onChatGpt} title={ted.web ? "Отваря официалния ChatGPT" : rgOn ? "Вашият ChatGPT план в Тед – състояние на връзката" : "Свържи своя ChatGPT план с Тед – вход във вашия браузър"} data-testid="top-chatgpt">ChatGPT ↗</button> : null}
         {social && socRight ? social : null}
         <button className="ibtn newc" onClick={onNewChat} aria-label="Нов чат"><Icon n="newchat" /></button>
       </div>

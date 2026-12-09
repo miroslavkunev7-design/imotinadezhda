@@ -26,7 +26,7 @@ export function usePanelNarrow() {
   return m;
 }
 
-export default function ChatGptPanel({ phone, st, onClose, onAddImage, adding, onRect, toast, notice }) {
+export default function ChatGptPanel({ phone, st, onClose, onAddImage, adding, onRect, toast, notice, onConnect }) {
   const hostRef = useRef(null);
   const rectCb = useRef(onRect); rectCb.current = onRect;
 
@@ -102,7 +102,10 @@ export default function ChatGptPanel({ phone, st, onClose, onAddImage, adding, o
       {host ? <div className="cgp-note signin" data-testid="chatgpt-host">Вход през {host} – страницата на доставчика на входа, в панела на ChatGPT.</div> : null}
       {blocked ? (
         <div className="cgp-note" role="status" data-testid="chatgpt-blocked">
-          {blocked.download
+          {blocked.google
+            ? <>Google не позволява вход с Google акаунт във вграден прозорец на програма – затова „Couldn't sign you in“; акаунтът ви е наред. За да ползвате своя ChatGPT план в Тед, свържете го: входът става във вашия браузър, където Google работи.{" "}
+              {onConnect ? <button className="b wine cgp-nb" data-testid="chatgpt-google-connect" onClick={onConnect}>Свържи ChatGPT с Тед</button> : null}</>
+            : blocked.download
             ? <>Изтеглянето от „{blocked.host}“ е спряно – от панела се запазват само снимки и документи от ChatGPT, след ваше натискане. Ако файлът ви трябва, отворете ChatGPT в браузъра.</>
             : blocked.external
               ? <>„{blocked.host}“ не се отваря в панела – отворих го във вашия браузър.</>

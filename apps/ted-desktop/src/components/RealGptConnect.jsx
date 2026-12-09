@@ -6,7 +6,7 @@ import { RG_LIMITS, RG_NEW_ACCOUNT_CODES } from "../lib/consts.js";
 
 // "Sign in with ChatGPT": the sign-in itself happens in the system browser; MAIN waits for the
 // callback. This dialog only starts it, waits, and shows the real result.
-export default function RealGptConnect({ close, rg, onStatus, onSignOut, onManage }) {
+export default function RealGptConnect({ close, rg, onStatus, onSignOut, onManage, onPanel }) {
   const [step, setStep] = useState(rg.connected ? "done" : "intro");
   const [error, setError] = useState("");
   const [errCode, setErrCode] = useState("");
@@ -41,14 +41,15 @@ export default function RealGptConnect({ close, rg, onStatus, onSignOut, onManag
     <Modal title={title} onClose={close} size="sm" foot={foot}>
       <div className="mb">
         {step === "intro" && <>
-          <p className="p0">Използвайте платения си ChatGPT абонамент в Тед. Входът става на страницата на OpenAI в браузъра ви – с Google, Apple, Microsoft или имейл, както влизате в ChatGPT. Тед не вижда паролата ви.</p>
+          <p className="p0">Използвайте платения си ChatGPT абонамент в Тед – без да отваряте ChatGPT. Входът става на страницата на OpenAI във вашия браузър (Chrome, Edge…) – с Google, Apple, Microsoft или имейл, както влизате в ChatGPT; там входът с Google работи. Тед не вижда паролата ви.</p>
           {error ? <div className="err" role="alert">⚠️ {error}</div> : null}
           {fixable ? otherAccount("Вход с друг ChatGPT акаунт или нова регистрация") : null}
           <div className="mem"><Icon n="check" /><div className="tx"><b>Какво получава Тед</b><small>име, имейл и право да ползва плана ви за отговори</small></div></div>
           <div className="mem"><Icon n="lock" /><div className="tx"><b>Какво НЕ получава</b><small>историята, паметта, файловете и GPT-тата ви в ChatGPT</small></div></div>
-          <div className="mem"><Icon n="info" /><div className="tx"><b>Само разговор</b><small>Real GPT не вижда и не променя CRM, казусите и паметта на Тед. Каквото напишете или прикачите, се изпраща към OpenAI през вашия акаунт.</small></div></div>
+          <div className="mem"><Icon n="info" /><div className="tx"><b>Агентът на Тед с вашия план</b><small>моделите и нивата на мислене на плана ви; с ваше разрешение – CRM, интернет и файловете на този компютър (промени и записи само с потвърждение). Каквото напишете или прикачите, се изпраща към OpenAI през вашия акаунт. Агентите и GPT-тата вътре в ChatGPT OpenAI не дава на външни програми.</small></div></div>
           <div className="mem"><Icon n="shield" /><div className="tx"><b>Лимит</b><small>отговорите се броят от лимита на абонамента ви; при изчерпване спират</small></div></div>
           <div className="info">{RG_LIMITS} Входът с ChatGPT за външни програми е в предварителна версия на OpenAI и може да се промени.</div>
+          {onPanel ? <p className="p0 rg-panel-link"><button className="lnk" onClick={onPanel} data-testid="rg-open-panel">Отвори сайта chatgpt.com в панела</button> – само за снимки и видео в ChatGPT; там входът с Google не работи.</p> : null}
         </>}
         {step === "wait" && <div className="rg-wait"><i className="spin" /><div><b>Чакаме входа в браузъра…</b><div className="meta">Страницата за вход на OpenAI е отворена в браузъра ви – изберете „Continue with Google“, „Continue with Apple“ или друг начин, както обикновено. Програмата чака до 5 минути.</div></div></div>}
         {step === "done" && <>
@@ -60,6 +61,7 @@ export default function RealGptConnect({ close, rg, onStatus, onSignOut, onManag
           {!planOff && onManage ? <p className="p0"><button className="lnk" onClick={onManage}>Управление на лимита</button> – страницата за използването на плана в ChatGPT.</p> : null}
           {otherAccount("Смени ChatGPT акаунта")}
           <div className="info">{RG_LIMITS}</div>
+          {onPanel ? <p className="p0 rg-panel-link"><button className="lnk" onClick={onPanel} data-testid="rg-open-panel">Отвори сайта chatgpt.com в панела</button> – за снимки и видео в ChatGPT.</p> : null}
         </>}
       </div>
     </Modal>

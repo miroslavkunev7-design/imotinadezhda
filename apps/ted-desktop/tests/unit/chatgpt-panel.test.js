@@ -1,9 +1,9 @@
 // 0.1.7 „ChatGPT панел“ (docs/CONTRACT.md §23): the panel controller with plain fakes (no Electron binary, no network).
 import { describe, it, expect } from "vitest";
 import {
-  BLANK_CHILD_MS, CLIPBOARD_MAX, EXTERNAL_GAP_MS, GESTURE_MS, MAX_CHILDREN, PANEL_PARTITION_PREFIX, SIGNIN_HOSTS, TITLE_BAR,
+  BLANK_CHILD_MS, CLIPBOARD_MAX, EMBED_REFUSED_HOSTS, EXTERNAL_GAP_MS, GESTURE_MS, MAX_CHILDREN, PANEL_PARTITION_PREFIX, SIGNIN_HOSTS, TITLE_BAR,
   acceptLanguages, bootstrapUrl, childShape, chromeUserAgent, cleanBounds, clientHints, createChatGptPanel, downloadAllowed,
-  downloadSource, frameUrlAllowed, hostAllowed, pageUrl, panelPartition, panelPermission, panelWebPreferences, popupKind,
+  downloadSource, embedRefused, frameUrlAllowed, hostAllowed, pageUrl, panelPartition, panelPermission, panelWebPreferences, popupKind,
   readClipboardImage, withClientHints,
 } from "../../electron/chatgpt-panel.js";
 import { RUNNABLE as APP_RUNNABLE } from "../../electron/files.js";
@@ -355,7 +355,7 @@ describe("navigation of the panel's pages", () => {
     const nav = (url, initiator = TOP) => { const e = event({ url, initiator }); wc.fire("will-navigate", e, url); return e.prevented; };
     expect(nav("https://chatgpt.com/c/1")).toBe(false);
     expect(nav("https://auth.openai.com/log-in")).toBe(false);
-    expect(nav("https://accounts.google.com/v3/signin/identifier")).toBe(false);
+    expect(nav("https://login.live.com/oauth20_authorize.srf")).toBe(false);
     // A script / timer of the page with no click (finding: location.href pushed pages into the browser): only the note.
     expect(nav("https://example.org/a?n=1")).toBe(true);
     expect(r.opened).toEqual([]);
@@ -431,7 +431,7 @@ describe("navigation of the panel's pages", () => {
     r.panel.open({});
     const wc = r.wc();
     const red = (url, isMainFrame) => { const e = event({ url, isMainFrame }); wc.fire("will-redirect", e, url, false, isMainFrame); return e.prevented; };
-    expect(red("https://accounts.google.com/signin", true)).toBe(false);
+    expect(red("https://appleid.apple.com/auth/authorize", true)).toBe(false);
     click(wc);
     expect(red("https://evil.example/phish", true)).toBe(true);
     expect(r.opened).toEqual([]);
@@ -448,11 +448,48 @@ describe("navigation of the panel's pages", () => {
     expect(wv.prevented).toBe(true);
   });
 
+  it("0.2.2: Google sign-in is stopped in the panel (Google refuses embedded windows) – the panel's own note, never the browser", () => {
+    const r = rig();
+    r.panel.open({});
+    const wc = r.wc();
+    wc.url = "https://auth.openai.com/log-in";
+    const GOOGLE = { host: "accounts.google.com", google: true, external: false, canOpen: false };
+    // „Continue with Google“ on OpenAI's page, even with the employee's click: stopped, nothing handed to the browser
+    click(wc);
+    const e = event({ url: "https://accounts.google.com/o/oauth2/v2/auth?client_id=x", initiator: TOP });
+    wc.fire("will-navigate", e, e.url);
+    expect(e.prevented).toBe(true);
+    expect(r.opened).toEqual([]);
+    expect(r.states.at(-1).blocked).toEqual(GOOGLE);
+    // a redirect of the main frame there, and the Bulgarian host
+    const red = event({ url: "https://accounts.google.bg/signin", isMainFrame: true });
+    wc.fire("will-redirect", red, red.url, false, true);
+    expect(red.prevented).toBe(true);
+    expect(r.states.at(-1).blocked).toEqual({ ...GOOGLE, host: "accounts.google.bg" });
+    // a pop-up of Google: denied, the note; a sign-in window that is sent to Google is closed
+    expect(wc.openHandler({ url: "https://accounts.google.com/gsi/select?client_id=x", referrer: { url: "https://chatgpt.com/" } })).toEqual({ action: "deny" });
+    expect(r.states.at(-1).blocked).toEqual(GOOGLE);
+    const w = r.popup(wc, { url: "https://auth.openai.com/authorize" });
+    const e2 = event({ url: "https://accounts.google.com/x", initiator: { url: "https://auth.openai.com/authorize", parent: null } });
+    w.guest.fire("will-navigate", e2, e2.url);
+    expect(e2.prevented).toBe(true);
+    expect(w.win.destroyed).toBe(true);
+    expect(r.opened).toEqual([]);
+    // look-alikes are not Google's sign-in: the usual rules
+    expect(embedRefused("https://accounts.google.com.evil.example/")).toBe(false);
+    expect(embedRefused("http://accounts.google.com/")).toBe(false);
+    expect(EMBED_REFUSED_HOSTS).toEqual(["accounts.google.com", "accounts.google.bg"]);
+    // Apple and Microsoft sign-in still load
+    const ms = event({ url: "https://login.live.com/oauth20_authorize.srf", initiator: TOP });
+    wc.fire("will-navigate", ms, ms.url);
+    expect(ms.prevented).toBe(false);
+  });
+
   it("pop-ups: sign-in windows of a FIXED shape (the page's features ignored), at most two, closed with the panel", () => {
     const r = rig();
     r.panel.open({});
     const wc = r.wc();
-    const g = r.popup(wc, { url: "https://accounts.google.com/gsi/select?client_id=x", features: "frame=no,transparent=yes,alwaysOnTop=yes,x=0,y=0", referrer: { url: "https://chatgpt.com/", policy: "strict-origin-when-cross-origin" } });
+    const g = r.popup(wc, { url: "https://appleid.apple.com/auth/authorize?client_id=x", features: "frame=no,transparent=yes,alwaysOnTop=yes,x=0,y=0", referrer: { url: "https://chatgpt.com/", policy: "strict-origin-when-cross-origin" } });
     expect(g.res.action).toBe("allow");
     expect(g.res.overrideBrowserWindowOptions.webPreferences).not.toHaveProperty("preload");
     expect(g.res.overrideBrowserWindowOptions.webPreferences).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, devTools: false });
@@ -476,11 +513,11 @@ describe("navigation of the panel's pages", () => {
     expect(g.win.destroyed).toBe(true);
     expect(r.panel.children()).toEqual([]);
     // A closed panel's page opens nothing.
-    expect(r.popup(wc, { url: "https://accounts.google.com/x" }).res).toEqual({ action: "deny" });
+    expect(r.popup(wc, { url: "https://appleid.apple.com/x" }).res).toEqual({ action: "deny" });
     // Without an injected BrowserWindow (fixed shape impossible) nothing opens.
     const nb = rig({ withBrowserWindow: false });
     nb.panel.open({});
-    expect(nb.wc().openHandler({ url: "https://accounts.google.com/x" })).toEqual({ action: "deny" });
+    expect(nb.wc().openHandler({ url: "https://appleid.apple.com/x" })).toEqual({ action: "deny" });
   });
 
   it("a blank pop-up stays invisible until it reaches an allowed page; sent elsewhere or left blank it is destroyed", () => {
@@ -493,7 +530,7 @@ describe("navigation of the panel's pages", () => {
     expect(a.win.visible).toBe(false);
     a.guest.fire("did-navigate", event(), "about:blank");
     expect(a.win.visible).toBe(false);
-    a.guest.fire("did-navigate", event(), "https://accounts.google.com/o/oauth2/v2/auth?x=1");
+    a.guest.fire("did-navigate", event(), "https://login.live.com/oauth20_authorize.srf?x=1");
     expect(a.win.visible).toBe(true);
     // The bubble hides it with the panel, the normal window brings it back.
     r.panel.setWindowMode("bubble");
@@ -517,8 +554,8 @@ describe("navigation of the panel's pages", () => {
     expect(c.win.destroyed).toBe(true);
     expect(r.opened).toEqual(["https://example.org/billing"]);
     // A sign-in window that already shows its provider stays when one of its links is refused.
-    const d = r.popup(wc, { url: "https://accounts.google.com/x" });
-    const e3 = event({ url: "https://example.org/help", initiator: { url: "https://accounts.google.com/x", parent: null } });
+    const d = r.popup(wc, { url: "https://appleid.apple.com/x" });
+    const e3 = event({ url: "https://example.org/help", initiator: { url: "https://appleid.apple.com/x", parent: null } });
     d.guest.fire("will-navigate", e3, e3.url);
     expect(e3.prevented).toBe(true);
     expect(d.win.destroyed).toBe(false);

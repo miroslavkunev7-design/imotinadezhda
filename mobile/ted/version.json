@@ -1,12 +1,12 @@
 {
- "version": "0.2.1-web",
+ "version": "0.2.2-web",
  "files": [
   {
    "path": "assets/avatar-DwwV80Pj.webp",
    "size": 22324
   },
   {
-   "path": "assets/bridge.web-CY6g4eka.js",
+   "path": "assets/bridge.web-n70Jr0So.js",
    "size": 61717
   },
   {
@@ -14,8 +14,8 @@
    "size": 166040
   },
   {
-   "path": "assets/index-C5XRyY1n.js",
-   "size": 741255
+   "path": "assets/index-D8zOaPYU.js",
+   "size": 743124
   },
   {
    "path": "assets/index-DLjGLm9Q.css",

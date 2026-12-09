@@ -41,6 +41,13 @@ export const SIGNIN_HOSTS = [
   "appleid.apple.com", "idmsa.apple.com", // Sign in with Apple
   "login.microsoftonline.com", "login.live.com", "login.microsoft.com", "account.live.com", // Microsoft
 ];
+// 0.2.2: Google refuses sign-in with a Google account inside a program's embedded window („Couldn't sign you in – This
+// browser or app may not be secure“), whatever the user agent says. The panel stops before Google's dead end and shows
+// its own note with the real connection instead: „Свържи ChatGPT с Тед“ (Real GPT – sign-in in the employee's own
+// browser, where Google works). The address is never handed to the system browser (that would sign in the browser, not
+// the panel). Apple and Microsoft sign-in stay allowed.
+export const EMBED_REFUSED_HOSTS = ["accounts.google.com", "accounts.google.bg"];
+export const embedRefused = (url) => { try { const u = new URL(String(url || "")); return u.protocol === "https:" && EMBED_REFUSED_HOSTS.includes(u.hostname); } catch { return false; } };
 // Pop-ups that open as a child window of the panel (sign-in); every other pop-up goes to the system browser.
 export const POPUP_HOSTS = [...SIGNIN_HOSTS, "auth.openai.com"];
 // The only permission the page gets: ChatGPT's own „copy“ button (writing a picture or text to the clipboard).
@@ -378,6 +385,17 @@ export function createChatGptPanel({
     if (from) dropBlankChild(from);
     push();
   }
+  // Google's sign-in inside the panel (0.2.2): stopped, with the panel's own note and „Свържи ChatGPT с Тед“; a sign-in
+  // window that was sent there is closed (it would only show Google's refusal).
+  function signinRefused(url, from) {
+    warn("chatgpt_panel.google_signin_refused", {});
+    pending = null;
+    st.blocked = { host: hostOf(url) || "accounts.google.com", google: true, external: false, canOpen: false };
+    blockedOn = pageNoHash();
+    const r = from ? childOf(from) : null;
+    if (r) destroyChild(r);
+    push();
+  }
   // The note goes away once the employee moves on in ChatGPT (another page or conversation).
   function clearBlocked(url, sameDocument) {
     if (!st.blocked) return false;
@@ -466,6 +484,7 @@ export function createChatGptPanel({
     contents.on("input-event", (_event, input) => noteInput(input));
     contents.on("will-navigate", (event, url) => {
       const target = (event && event.url) || url;
+      if (embedRefused(target)) { event.preventDefault(); signinRefused(target, contents); return; }
       if (pageUrl(target)) return;
       event.preventDefault();
       refused(target, { user: byAllowedPage(event && event.initiator) && takeGesture(), from: contents });
@@ -473,6 +492,7 @@ export function createChatGptPanel({
     contents.on("will-redirect", (event, url, _inPlace, isMainFrame) => {
       const target = (event && event.url) || url;
       const main = event && typeof event.isMainFrame === "boolean" ? event.isMainFrame : isMainFrame !== false;
+      if (main && embedRefused(target)) { event.preventDefault(); signinRefused(target, contents); return; }
       if (main ? !pageUrl(target) : !frameUrlAllowed(target)) { event.preventDefault(); if (main) refused(target, { from: contents }); }
     });
     contents.on("will-frame-navigate", (event) => {
@@ -482,6 +502,7 @@ export function createChatGptPanel({
     contents.setWindowOpenHandler((details) => {
       const d = details && typeof details === "object" ? details : {};
       const url = str(d.url);
+      if (embedRefused(url)) { signinRefused(url, null); return { action: "deny" }; }
       const kind = popupKind(url);
       if (kind === "child") {
         if (typeof BrowserWindow !== "function") { warn("chatgpt_panel.popup_denied", { scheme: "child" }); return { action: "deny" }; }
