@@ -1,22 +1,13 @@
 import React from "react";
 import Icon from "../Icon.jsx";
 
-// Home chips: ChatGPT's three (Създай изображение, Пиши или редактирай, Потърси нещо) + Тед's own (Намери имот,
-// Прегледай документи, Прикачи имот) + „Още ▾“ (the six example groups). A chip only fills or arms the composer –
-// nothing is sent.
-export function HomeChips({ c, phone }) {
-  const chips = [
-    ["image", "Създай изображение", c.image, "hint-chip"],
-    ["pencil", "Пиши или редактирай", c.write, ""],
-    ["globe", "Потърси нещо", c.search, "hint-chip"],
-    ["home", "Намери имот", c.findProp, ""],
-    ["doc", "Прегледай документи", c.docs, ""],
-    ["clip", "Прикачи имот", c.attachProp, ""],
-  ];
+// Home suggestions (0.1.13.5, артефактът „Тед – нова подредба“): Чат – Намери имот · Прегледай досие · Напиши обява ·
+// Справка за клиент; Работа – Създай файл › · Проучи и планирай › · Автоматизирай ›. A suggestion only fills the
+// composer or opens a small menu – nothing is sent.
+export function HomeChips({ items, phone }) {
   return (
-    <div className={"chips home-chips" + (phone ? " ph" : "")} data-testid="home-chips" aria-label="Предложения">
-      {chips.map(([ic, t, fn, cls]) => <button key={t} className={"chip chip-s " + cls} onClick={fn}><Icon n={ic} />{t}</button>)}
-      <button className="chip chip-s" onClick={c.more} aria-haspopup="menu"><Icon n="dots" />Още<Icon n="chev" cls="sm14" /></button>
+    <div className={"chips home-chips sugg" + (phone ? " ph" : "")} data-testid="home-chips" aria-label="Предложения">
+      {items.map(([t, fn, menu]) => <button key={t} className="chip chip-s" onClick={fn} aria-haspopup={menu ? "menu" : undefined}>{t}</button>)}
     </div>
   );
 }
@@ -37,19 +28,20 @@ export function HomePlugins({ rows }) {
   );
 }
 
-// Centred greeting (ChatGPT „Hey, Alvin. Ready to dive in?“ / „What would you like to work on?“), the composer in the
-// middle (desktop), chips; Работа adds the plugin list. Phone keeps the composer at the bottom (ChatGPT phone app).
-export default function Home({ phone, title, sub, caseBanner, sessNote, composer, chips, plugins, disc }) {
+// Centred greeting: phone – two lines over the house photo („Здравей отново, Мирослав ✨“ / „Какво е на дневен ред?“),
+// the composer stays at the bottom; desktop – „С какво да помогна, Мирослав?“, the composer in the middle, suggestions.
+// Работа adds the plugin list.
+export default function Home({ phone, title, title2, sub, caseBanner, sessNote, composer, chips, plugins, disc }) {
   if (phone) return (
-    <div className="home ph cg">
+    <div className="home ph cg gx">
       {caseBanner}
-      <h1>{title}</h1>
+      <h1 className="gx-greet"><b>{title}</b>{title2 ? <span>{title2}</span> : null}</h1>
       {sub ? <p className="sub">{sub}</p> : null}
       {sessNote}
     </div>
   );
   return (
-    <div className="home cg">
+    <div className="home cg gx">
       {caseBanner}
       <h1>{title}</h1>
       {sub ? <p className="sub">{sub}</p> : null}

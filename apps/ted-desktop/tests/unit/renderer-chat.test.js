@@ -168,7 +168,8 @@ describe("0.1.3 layout constants", () => {
   it("Чат | Работа with the ChatGPT greetings and placeholders", () => {
     expect(MODES.map((m) => [m.id, m.name])).toEqual([["chat", "Чат"], ["work", "Работа"]]);
     expect(modeOf("work").hello).toBe("Върху какво ще работим?");
-    expect(modeOf("chat").ph).toBe("Попитайте каквото и да е");
+    expect(modeOf("chat").ph).toBe("Попитайте Тед");
+    expect(modeOf("chat").hello).toBe("С какво да помогна?");
     expect(modeOf("work").ph).toBe("Направете каквото и да е");
     expect(modeOf("x").id).toBe("chat");
   });

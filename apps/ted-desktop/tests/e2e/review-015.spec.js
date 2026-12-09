@@ -1,15 +1,10 @@
 // 0.1.5 review fixes (purity, honesty, UX). One test per finding that the renderer can show; MAIN findings are pinned
 // in tests/unit/review-015.test.js.
 import { test, expect } from "@playwright/test";
-import { guard, login, mockCalls, send } from "./helpers.js";
+import { guard, login, mockCalls, openModelMenu, pickRgModel, send } from "./helpers.js";
 
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
 
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
-}
 
 test("H1: a lost ChatGPT connection never switches to Ted's server – sending stays blocked until the employee chooses", async ({ page }) => {
   const g = guard(page);
@@ -166,7 +161,7 @@ test("L1: with Real GPT nothing goes to /api/assistant at start; the server mode
   await page.waitForTimeout(600);
   const site = async () => (await mockCalls(page)).site.map((c) => c.fn);
   expect((await site()).filter((f) => f === "api.models")).toEqual([]);
-  await page.getByTestId("model-btn").click();
+  await openModelMenu(page);
   await expect.poll(async () => (await site()).filter((f) => f === "api.models").length).toBe(1);
   await g.check();
 });
@@ -182,7 +177,7 @@ for (const vp of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { 
       const items = [...pop.querySelectorAll('[role="menuitem"]')].map((x) => { const q = x.getBoundingClientRect(); return { t: x.textContent.trim().slice(0, 30), in: q.top >= b.top - 1 && q.bottom <= b.bottom + 1 && q.bottom <= innerHeight }; });
       return { scroll: pop.scrollHeight > pop.clientHeight + 1, out: items.filter((x) => !x.in).map((x) => x.t), n: items.length, top: b.top, topBar: document.querySelector(".shell .top").getBoundingClientRect().bottom };
     });
-    expect(r.n).toBe(8);
+    expect(r.n).toBe(12); // 0.1.13.5: „Добави“ (4) + „Плъгини“ (8) като в новия ChatGPT
     expect(r.out).toEqual([]);
     expect(r.scroll).toBe(false);
     expect(r.top).toBeGreaterThanOrEqual(r.topBar); // never over the top bar (Чат | Работа)
@@ -190,7 +185,7 @@ for (const vp of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { 
   });
 }
 
-test("keyboard: + → Enter opens with the focus inside; ↓↓ Enter = „Създай изображение“; Tab stays in the menu; Esc returns to +", async ({ page }) => {
+test("keyboard: + → Enter opens with the focus inside; ↓↓↓↓ Enter = „Създай изображение“; Tab stays in the menu; Esc returns to +", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=50");
   await page.locator(".c-plus").focus();
@@ -200,8 +195,7 @@ test("keyboard: + → Enter opens with the focus inside; ↓↓ Enter = „Съ�
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => !!document.activeElement.closest(".pop"))).toBe(true);
   await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown"); // Библиотека › · Проект › · Проучване · Създай изображение
   await expect.poll(() => page.evaluate(() => document.activeElement.textContent)).toMatch(/^Създай изображение/);
   await page.keyboard.press("Enter");
   await expect(page.locator(".pop")).toHaveCount(0);
@@ -213,7 +207,7 @@ test("keyboard: + → Enter opens with the focus inside; ↓↓ Enter = „Съ�
   await page.keyboard.press("Enter");
   await expect(page.locator(".pop")).toBeVisible();
   await page.keyboard.press("End");
-  await expect.poll(() => page.evaluate(() => document.activeElement.textContent)).toMatch(/^Проекти/);
+  await expect.poll(() => page.evaluate(() => document.activeElement.textContent)).toMatch(/^Още/);
   await page.keyboard.press("Escape");
   await expect(page.locator(".pop")).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement.classList.contains("c-plus"))).toBe(true);
@@ -237,8 +231,7 @@ test("phone: the failure count of the collapsed activity line is never cut off",
   const g = guard(page);
   await page.setViewportSize({ width: 400, height: 860 });
   await login(page, AGENT);
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /Тест GPT А/ }).click();
+  await pickRgModel(page); // phone: „Още“ → „Модел“
   await send(page, "Намери обяви за двустаен в Тестоград");
   const a = rgAnswer(page);
   await finished(a);

@@ -3,16 +3,11 @@
 // its side, „Мислене“ raises a low effort, the light segmented control, the phone Плъгини rows, the Library link to
 // the chat of an agent-made file, and small arrangement polish. Mock build only; every value is fictional.
 import { test, expect } from "@playwright/test";
-import { PHONE, guard, login, mockCalls, openSettings, send, shot } from "./helpers.js";
+import { PHONE, guard, login, mockCalls, openModelMenu, openSettings, pickRgModel, send, shot } from "./helpers.js";
 
 const AGENT = "lat=200&rg=1&consent=all&agent=1&rgStep=12&agentStep=60";
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
 const finished = (a) => expect(a.locator(".macts")).toBeVisible({ timeout: 15000 });
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
-}
 async function openCanvasFromPlus(page) {
   await page.locator(".c-plus").click();
   await page.locator(".pop").getByRole("menuitem", { name: /^Още/ }).click();
@@ -136,7 +131,7 @@ test("Чат | Работа on a page opens that mode's start screen; arrow keys
   await page.keyboard.press("ArrowLeft");
   await expect(chat).toHaveAttribute("aria-selected", "true");
   await expect.poll(active).toBe(await chat.getAttribute("id"));
-  await expect(page.locator(".home h1")).toContainText("Готови ли сте?");
+  await expect(page.locator(".home h1")).toContainText(/С какво да помогна|Здравей отново/);
   await g.check();
 });
 
@@ -146,8 +141,9 @@ test("the Real GPT model stays readable at 1024 px; the „+“ menu never cover
   await login(page, AGENT);
   await pickRgModel(page);
   const btn = page.getByTestId("model-btn");
-  await expect(btn.locator(".ml-pfx")).toBeHidden();
-  await expect(btn).toHaveAttribute("title", "Real GPT · Тест GPT А");
+  // 0.1.13.5: the composer's level button „Real GPT · модел · мислене ▾“; its title names the engine.
+  await expect(btn).toContainText("Real GPT · Тест GPT А");
+  await expect(btn).toHaveAttribute("title", /^Real GPT – /);
   const span = btn.locator("span").first();
   expect(await span.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true); // not cut with „…“
 
@@ -159,12 +155,14 @@ test("the Real GPT model stays readable at 1024 px; the „+“ menu never cover
   const root = await placed();
   expect(root.y).toBeGreaterThanOrEqual(topBottom);
   const plus = await page.locator(".c-plus").boundingBox();
-  const below = root.y > plus.y;
-  for (const name of [/^Последни файлове/, /^Проекти/]) {
+  // The side by the bottom edge: a tall „below“ menu is pushed up to fit (its top may be above „+“), its bottom never is.
+  const isBelow = (b) => b.y + b.height > plus.y + plus.height;
+  const below = isBelow(root);
+  for (const name of [/^Добави от Библиотеката/, /^Работи в проект/]) {
     await pop.getByRole("menuitem", { name }).click();
     const box = await placed();
     expect(box.y).toBeGreaterThanOrEqual(topBottom);
-    expect(box.y > plus.y).toBe(below); // the same side as the first level
+    expect(isBelow(box)).toBe(below); // the same side as the first level
     await pop.getByRole("menuitem", { name: /^Назад/ }).click();
   }
   await g.check();
@@ -174,11 +172,15 @@ test("„Мислене“ raises an explicit „Мигновено“ effort to
   const g = guard(page);
   await login(page, AGENT);
   await pickRgModel(page);
-  await page.getByTestId("effort-pill").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /^Усилие/ }).click();
+  // 0.1.13.5: the effort is in the model menu (slider; „Разширени ›“ lists every level); „Мислене“ is under „+“ › „Още ›“.
+  await openModelMenu(page);
+  await page.locator(".pop").getByRole("menuitem", { name: /^Разширени/ }).click();
   await page.locator(".pop").getByRole("menuitem", { name: /Мигновено/ }).click();
+  await expect(page.getByTestId("model-btn")).toContainText("· Мигновено");
   await page.locator(".c-plus").click();
+  await page.locator(".pop").getByRole("menuitem", { name: /^Още/ }).click();
   await page.locator(".pop").getByRole("menuitem", { name: /^Мислене/ }).click();
+  await expect(page.getByTestId("hint-thinking")).toBeVisible();
   await send(page, "Сравни два тестови имота");
   await rgAnswer(page).getByTestId("approval-card").getByRole("button", { name: "Откажи" }).click();
   await finished(rgAnswer(page));
@@ -201,8 +203,9 @@ test("light sheets: the unselected „Въпрос към Тед“ is readable;
   expect(color).toBe("rgb(59, 15, 29)"); // --ink (premium.css, palette 0.2: #3b0f1d), not the cream text of the dark bar
 
   await page.setViewportSize(PHONE);
-  await page.locator(".burger").first().click();
-  await page.getByTestId("side-plugins").click();
+  // 0.1.13.5: on the phone the pages open from the „Още“ tab of the bottom bar.
+  await page.getByTestId("tab-more").click();
+  await page.getByTestId("more-plugins").click();
   const crm = page.locator('.conn[data-plugin="crm"] .tx b');
   const lh = await crm.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 20);
   expect((await crm.boundingBox()).height).toBeLessThan(lh * 1.6); // one line, not „CRM / „Имоти / Надежда““
@@ -225,7 +228,7 @@ test("an agent-made file in Библиотека opens its chat", async ({ page 
   await g.check();
 });
 
-test("arrangement polish: disclaimer under the chips, Модел with the app settings, phone drawer logo, no repeated title", async ({ page }) => {
+test("arrangement polish: disclaimer under the chips, Модел with the app settings, phone drawer foot, no repeated title", async ({ page }) => {
   const g = guard(page);
   await page.setViewportSize({ width: 1366, height: 820 });
   await login(page, "lat=200");
@@ -240,7 +243,9 @@ test("arrangement polish: disclaimer under the chips, Модел with the app se
 
   await page.setViewportSize(PHONE);
   await page.locator(".burger").first().click();
-  await expect(page.locator(".ph-drawer .drawer-head .logo-tile img")).toBeVisible();
+  // 0.1.13.5 (the artifact): no logo header in the drawer – the gold „Нов“ and the search/settings pill at the bottom.
+  await expect(page.locator(".ph-drawer .drawer-foot").getByTestId("drawer-new")).toBeVisible();
+  await expect(page.locator(".ph-drawer .drawer-foot").getByTestId("side-search")).toBeVisible();
   await page.locator(".ph-drawer").getByTestId("me-btn").click();
   await page.locator(".pop").getByRole("menuitem", { name: /^Настройки/ }).click();
   await page.locator('.set-row[data-row="general"]').click();

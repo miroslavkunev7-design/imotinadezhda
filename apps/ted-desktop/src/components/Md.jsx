@@ -4,6 +4,7 @@ import Icon from "./Icon.jsx";
 import { ted } from "../bridge.js";
 import { domainOf, parseBlocks, safeHref } from "../lib/md.js";
 import { loadFileImage, loadWebImage } from "../lib/images.js";
+import { PlanCard, detectPlans } from "./PlanCards.jsx";
 
 // Markdown like ChatGPT (docs/CONTRACT.md §16 „Markdown“). Safe: src/lib/md.js builds a plain tree and this file turns
 // it into React nodes – never HTML. Links are limited to https: and mailto: and always leave through the main process
@@ -134,6 +135,8 @@ function blocks(list, kp, extra) {
       case "p": return <p key={key}>{inline(n.c, key)}</p>;
       case "h": return React.createElement("h" + (n.level + 2), { key, className: "mdh l" + n.level }, inline(n.c, key));
       case "hr": return <hr key={key} />;
+      // 0.1.13.5: a plan, checklist, stages or stats section (PlanCards.jsx detectPlans) – a rich card.
+      case "plan": return <PlanCard key={key} plan={n.plan} inline={(c, k) => inline(c, key + k)} blocks={(c, k) => blocks(c, key + k, extra)} Link={ExtLink} />;
       case "code": return <CodeBlock key={key} lang={n.lang} code={n.code} onCanvas={extra && extra.onCanvas} copy={extra && extra.copy} />;
       case "quote": return <blockquote key={key}>{blocks(n.c, key, extra)}</blockquote>;
       case "gallery": return <div key={key} className={"md-gallery n" + Math.min(4, n.c.length)} data-testid="md-gallery">{n.c.map((im, q) => <MdImg key={q} src={im.src} alt={im.alt} />)}</div>;
@@ -164,7 +167,7 @@ function blocks(list, kp, extra) {
 
 // media = {allowed:Set<url>, bySource:Map<url,fileId>, ids:Set<fileId>} (lib/agent.js answerMedia) or nothing.
 export default function Md({ text, onCanvas, copy, media }) {
-  const tree = useMemo(() => parseBlocks(String(text || "")), [text]);
+  const tree = useMemo(() => detectPlans(parseBlocks(String(text || ""))), [text]);
   return <Media.Provider value={media || null}><div className="md">{blocks(tree, "b", { onCanvas, copy })}</div></Media.Provider>;
 }
 

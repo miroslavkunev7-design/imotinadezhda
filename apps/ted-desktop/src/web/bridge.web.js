@@ -9,6 +9,7 @@ import { createAssistant } from "../../electron/backend/assistant.js";
 import { createTools } from "../../electron/backend/tools.js";
 import { createVoice } from "../../electron/backend/voice.js";
 import { createCloud } from "../../electron/backend/cloud.js";
+import { createConnectors } from "../../electron/backend/connectors.js";
 import { createEmail } from "../../electron/backend/email.js";
 
 const VERSION = typeof __TED_VERSION__ !== "undefined" ? __TED_VERSION__ : "web";
@@ -144,6 +145,8 @@ export function createWebBridge() {
   const voice = createVoice({ session });
   /* облачният браузър: криптираната сесия (бисквитките на сайтовете) се пази в този браузър, за влезлия служител */
   const cloud = createCloud({ session, store: { get: (u) => LS.get("cloud:" + u, null), set: (u, v) => (v ? LS.set("cloud:" + u, v) : LS.del("cloud:" + u)) } });
+  /* конекторите (§24.2): Моята поща, Meta, n8n, Telegram, MCP, сайтове с вход – истински заявки към сайта */
+  const connectors = createConnectors({ session, cloud });
   const email = createEmail({ tools, confirm: ask });
   const written = (r) => (r.ok ? { ok: true, result: r.result } : { ok: false, error: r.error, ...(r.maybeExecuted ? { maybeExecuted: true } : {}) });
   const uid = () => { const s = session.state(); return s.status === "signedIn" ? s.user.id : "anon"; };
@@ -303,6 +306,7 @@ export function createWebBridge() {
     email: { confirmSend: (args) => email.confirmSend(args || {}) },
     voice: { tts: (args) => voice.tts(args || {}), transcribe: (args) => voice.transcribe(args || {}) },
     cloud: { call: (args) => cloud.call(args || {}) },
+    connectors: { call: (args) => connectors.call(args || {}) },
     store: {
       getSettings: async () => LS.get("settings", {}),
       setSettings: async (patch) => {

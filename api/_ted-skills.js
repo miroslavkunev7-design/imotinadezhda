@@ -1215,8 +1215,94 @@ const tools = {
       }
       return { found: items.length, saved_to_collected: saved, skipped: j.skipped || {}, items: items.slice(0, 20).map((x) => ({ kind: x.kind, title: x.title, price: x.price, city: x.city, hood: x.hood, phone: x.phone, name: x.name, link: x.link, wants: x.wants || undefined })), note: "Записани са в „Събрани“; оттам „Запамети в архив“ ги прехвърля в Имоти/Клиенти." };
     }
+  },
+  /* ---------- конектори (Плъгини → Конектори; api/_connectors.js) ----------
+     Четенето върви направо. Всичко, което праща/публикува/пуска навън: първо без confirm → чернова + преглед и въпрос,
+     после същият инструмент с confirm=true изпълнява ТОЧНО черновата (като email.preview → email.send). */
+  "connectors.list": {
+    description: "Показва свързаните конектори на служителя и състоянието им (само маскирани данни): Моята поща, Meta (Facebook страница + Instagram), n8n автоматизации (имена), Telegram бот, MCP сървъри (имена и инструменти). Ако нещо не е свързано – кажи да го свърже от Плъгини → Конектори (там се въвеждат ключовете; никога не ги искай в чата).",
+    input: schema({}),
+    run: async (ctx) => conn().listFor(ctx.userId)
+  },
+  "automation.run": {
+    description: "Пуска n8n автоматизация (webhook) на служителя по име или id (от connectors.list) с данни payload_json (JSON обект). Без confirm → само подготвя и връща преглед: покажи го и попитай „Да я пусна ли?“. При „да“ → automation.run {confirm:true} без други полета.",
+    input: schema({ hook: S("string", { max: 80 }), payload_json: S("string", { max: 20000 }), confirm: S("boolean", { default: false }) }),
+    run: async (ctx, i) => {
+      const C = conn();
+      if (i.confirm) { const d = await C.draftTake(ctx.userId, "automation.run"); return C.hooksCall(ctx.userId, d.hook, d.payload, false); }
+      const o = await C.hooksOf(ctx.userId), h = C.findHook(o, i.hook || (o.items.length === 1 ? o.items[0].id : ""));
+      if (!h) throw new ToolError(o.items.length ? "Няма автоматизация „" + (i.hook || "") + "“. Налични: " + o.items.map((x) => x.name).join(", ") : "Няма добавени автоматизации – Плъгини → Конектори → n8n.", 404);
+      let payload = {}; if (i.payload_json) { try { payload = JSON.parse(i.payload_json); } catch (e) { throw new ToolError("payload_json не е валиден JSON"); } }
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new ToolError("payload_json трябва да е JSON обект");
+      await C.draftSave(ctx.userId, { tool: "automation.run", hook: h.id, payload });
+      return { draft_saved: true, automation: h.name, target: C.pubHook(h).target, payload, ask: "Да я пусна ли?", note: "Покажи прегледа и попитай „Да я пусна ли?“. При „да“ → automation.run {confirm:true}." };
+    }
+  },
+  "telegram.send": {
+    description: "Праща съобщение от Telegram бота на служителя до свързания чат. Без confirm → само преглед: покажи текста и попитай „Да го пратя ли в Telegram?“ (не пиши „изпратя ли“). При „да“ → telegram.send {confirm:true} без други полета.",
+    input: schema({ text: S("string", { max: 4096 }), confirm: S("boolean", { default: false }) }),
+    run: async (ctx, i) => {
+      const C = conn();
+      if (i.confirm) { const d = await C.draftTake(ctx.userId, "telegram.send"); return C.tgSend(ctx.userId, d.text); }
+      if (!i.text || !i.text.trim()) throw new ToolError("Липсва текст на съобщението");
+      const o = await C.tgOf(ctx.userId);
+      if (!o.chat) throw new ToolError("Ботът още не знае чата – служителят да пише /start на бота и да натисне „Намери чата“ в Плъгини → Telegram.");
+      await C.draftSave(ctx.userId, { tool: "telegram.send", text: i.text.trim() });
+      return { draft_saved: true, bot: "@" + o.bot.username, chat: o.chat.title, text: i.text.trim(), ask: "Да го пратя ли в Telegram?", note: "Покажи текста и попитай „Да го пратя ли в Telegram?“. При „да“ → telegram.send {confirm:true}." };
+    }
+  },
+  "meta.posts": {
+    description: "Последните публикации на свързаната Facebook страница на служителя (текст, дата, линк) и последните коментари под тях. Само четене.",
+    input: schema({ limit: S("number", { min: 1, max: 10, default: 5 }) }),
+    run: async (ctx, i) => conn().metaPosts(ctx.userId, i.limit)
+  },
+  "meta.post": {
+    description: "Публикува на свързаната Facebook страница (target facebook), в свързания Instagram Business (instagram – задължително photo_url) или и на двете (both): message и по желание photo_url (https линк към снимка). Без confirm → само преглед: покажи го и попитай „Да го публикувам ли?“. При „да“ → meta.post {confirm:true} без други полета.",
+    input: schema({ message: S("string", { max: 5000 }), photo_url: S("string", { max: 2000 }), target: S("string", { enum: ["facebook", "instagram", "both"], default: "facebook" }), confirm: S("boolean", { default: false }) }),
+    run: async (ctx, i) => {
+      const C = conn();
+      if (i.confirm) { const d = await C.draftTake(ctx.userId, "meta.post"); return C.metaPublish(ctx.userId, d.post); }
+      if (!i.message && !i.photo_url) throw new ToolError("Липсва текст или снимка");
+      if (i.photo_url && !/^https:\/\//i.test(i.photo_url)) throw new ToolError("photo_url трябва да е https линк");
+      if (i.target !== "facebook" && !i.photo_url) throw new ToolError("Instagram изисква снимка (photo_url)");
+      const p = await C.metaPage(ctx.userId);
+      if (i.target !== "facebook" && !p.ig) throw new ToolError("Към страницата няма свързан Instagram Business профил");
+      const post = { message: i.message || "", photo_url: i.photo_url || "", target: i.target };
+      await C.draftSave(ctx.userId, { tool: "meta.post", post });
+      return { draft_saved: true, page: p.name, instagram: p.ig ? "@" + p.ig.username : null, post, ask: "Да го публикувам ли?", note: "Покажи прегледа и попитай „Да го публикувам ли?“. При „да“ → meta.post {confirm:true}." };
+    }
+  },
+  "mcp.tools": {
+    description: "Инструментите на свързан MCP сървър (по име или id от connectors.list): име, описание, входна схема, дали е само за четене. refresh=true ги взима наново от сървъра.",
+    input: schema({ server: S("string", { max: 80 }), refresh: S("boolean", { default: false }) }),
+    run: async (ctx, i) => {
+      const C = conn();
+      if (i.refresh) return C.mcpRefresh(ctx.userId, i.server || "");
+      const o = await C.mcpOf(ctx.userId), m = C.findMcp(o, i.server || "");
+      if (!m) throw new ToolError(o.items.length ? "Няма MCP сървър „" + (i.server || "") + "“. Налични: " + o.items.map((x) => x.name).join(", ") : "Няма свързани MCP сървъри – Плъгини → Конектори → MCP.", 404);
+      return { server: C.pubMcp(m) };
+    }
+  },
+  "mcp.call": {
+    description: "Извиква инструмент на свързан MCP сървър: server (име/id), tool, args_json (JSON обект по схемата от mcp.tools). Инструменти, обявени от сървъра като само за четене (readOnly), се изпълняват веднага. Всички други – без confirm само преглед и въпрос „Да изпълня ли инструмента?“; при „да“ → mcp.call {confirm:true}.",
+    input: schema({ server: S("string", { max: 80 }), tool: S("string", { max: 120 }), args_json: S("string", { max: 20000 }), confirm: S("boolean", { default: false }) }),
+    run: async (ctx, i) => {
+      const C = conn();
+      if (i.confirm) { const d = await C.draftTake(ctx.userId, "mcp.call"); return C.mcpCall(ctx.userId, d.server, d.tool_name, d.args); }
+      const o = await C.mcpOf(ctx.userId), m = C.findMcp(o, i.server || "");
+      if (!m) throw new ToolError("Няма такъв MCP сървър – виж connectors.list.", 404);
+      if (!i.tool) throw new ToolError("Липсва tool");
+      let args = {}; if (i.args_json) { try { args = JSON.parse(i.args_json); } catch (e) { throw new ToolError("args_json не е валиден JSON"); } }
+      if (!args || typeof args !== "object" || Array.isArray(args)) throw new ToolError("args_json трябва да е JSON обект");
+      const info = C.mcpToolInfo(o, m.id, i.tool);
+      if (info && info.readOnly) return C.mcpCall(ctx.userId, m.id, i.tool, args);
+      await C.draftSave(ctx.userId, { tool: "mcp.call", server: m.id, tool_name: i.tool, args });
+      return { draft_saved: true, server: m.name, tool: i.tool, description: info ? info.description : "(инструментът не е в последния списък)", args, ask: "Да изпълня ли инструмента?", note: "Покажи какво ще се изпълни и попитай „Да изпълня ли инструмента?“. При „да“ → mcp.call {confirm:true}." };
+    }
   }
 };
+/* конекторите се зареждат само при нужда (грешките им идват като ToolError със статус) */
+function conn() { return require("./_connectors.js").core; }
 
 /* audit: every gateway call (success or failure) */
 async function audit(sb, user, tool, ok, ms, summary) {

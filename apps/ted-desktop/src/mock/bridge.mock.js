@@ -38,6 +38,7 @@
 //   anything else -> web_search → read_page → CRM properties.search → create_document + approval calendar.create.
 
 import { createSensitive, hostOf, typedView, urlHaystack } from "../../electron/agent/provenance.js";
+import { createMockConnectors } from "./connectors.mock.js";
 
 const params = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
 const num = (v, d) => (v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
@@ -238,6 +239,15 @@ const LISTINGS_ANSWER = "Намерих 2 тестови обяви за дву�
   "### Недостъпни\n\n- Тестова обява 103 – страницата върна грешка 404.\n\n" +
   "**Следващи стъпки:**\n1. Мога да проверя кои обяви са от собственици.\n2. Мога да запиша избраните в CRM (с вашето разрешение).\n\n" +
   "Търсене: https://example.test/tarsene/dvustaen-testograd?sort=price&page=1&filter=nov-stroitelstvo-tuhla-etazh-2-5-nov-stroitelstvo-tuhla-etazh-2-5-nov-stroitelstvo-tuhla-etazh-2-5-nov-stroitelstvo-tuhla-etazh-2-5-nov-stroitelstvo-tuhla-etazh-2-5-nov-stroitelstvo-tuhla-etazh-2-5-end\n\n*Данните от интернет са непроверени.*";
+
+// 0.1.13.5: тестов план – етапи с отметки, чеклист и обобщение с числа (картите на PlanCards.jsx); всичко е измислено.
+const PLAN_TEXT = "Ето тестовия план за деня (измислени данни).\n\n## Тестов план за деня\n\n" +
+  "### Етап 1 — Сутрешна подготовка\n- [x] Прегледай тестовите запитвания\n- [x] Потвърди огледа на ТЕСТ-101\n- [x] Подготви тестовата оферта\n\n" +
+  "### Етап 2 — Огледи и срещи\n- [x] Оглед на ТЕСТ-101 в 10:30\n- [ ] Среща с Тестов Клиент А в 13:00\n- [ ] Оглед на ТЕСТ-102 в 15:00\n\n" +
+  "### Етап 3 — Документи\n- [ ] Тестов предварителен договор\n- [ ] Тестово пълномощно\n\n" +
+  "### Чеклист преди огледа\n- [x] Ключове от собственика\n- [x] Тестов маршрут в навигацията\n- [ ] Разпечатана тестова оферта\n\n" +
+  "### Тестово обобщение\n**Огледи днес:** 2\n**Срещи:** 1\n**Нови запитвания:** 3\n**Очаквана комисиона:** 2 970 €\n\n[Отвори тестовия календар](https://example.test/kalendar)\n\n" +
+  "Следваща стъпка: потвърдете срещата с Тестов Клиент А.";
 
 const CANVAS_TEXT = "# Тестов договор за наем\n\n**Наемодател:** Тестов Клиент А  \n**Наемател:** Тестов Клиент Б\n\n" +
   "1. Предмет: измислен двустаен апартамент ТЕСТ-101, гр. Тестоград.\n2. Наем: 450 € месечно.\n3. Срок: 12 месеца.\n\n" +
@@ -621,6 +631,8 @@ export function createMockBridge() {
       });
     }
     if (low.includes("дълъг")) return result(LONG + inCase, { ...base, actions: [] });
+    // 0.1.13.5 „Карти на плана“: думата „план“ (цялата дума) → етапи + чеклист + обобщение с числа (PlanCards.jsx).
+    if (/(^|[^а-яё])план([^а-яё]|$)/.test(low)) return result(PLAN_TEXT + inCase, { ...base, actions: [step("calendar.list", "Календар", true)] });
     // 0.1.7: the server's picture tool fails like on the live site (free limit used up, no gateway credits).
     if (/^създай изображение/.test(low.trim())) {
       return result("Снимката не е генерирана: безплатният лимит за снимки е изчерпан за днес; резервният модел: няма кредити във Vercel AI Gateway (тест)." + inCase, {
@@ -664,6 +676,17 @@ export function createMockBridge() {
       return { ok: true, result: { properties: clone(list) } };
     }
     if (tool === "documents.list") return { ok: true, result: { documents: clone(DOCS) } };
+    // 0.1.13.5 – раздел „CRM“ на Дот (измислени данни)
+    if (tool === "reports.summary") return { ok: true, result: { clients: 128, clients_sales: 80, clients_rent: 48, properties_active: 64, properties_published: 51, deals_open: 9, deals_closed: 23, commission_expected: 18450, commission_realised: 9200, events_upcoming: 4 } };
+    if (tool === "calendar.list") return { ok: true, result: [
+      { id: "ev1", date: i.from || "2026-12-09", from: "10:30", title: "Оглед – Тестов двустаен", type: "оглед", client: "Тестов Клиент А" },
+      { id: "ev2", date: i.from || "2026-12-09", from: "15:00", title: "Среща с собственик", type: "среща", client: "Тестов Клиент Б" },
+    ] };
+    if (tool === "inquiries.list") return { ok: true, result: { count: 3, new: 2, inquiries: [
+      { id: "inq1", kind: "купува", status: "Ново", name: "Тестов Запитващ 1", phone: "0888 000 001", property: "ТЕСТ-101" },
+      { id: "inq2", kind: "наем", status: "Ново", name: "Тестов Запитващ 2", email: "zapitvasht@example.test" },
+      { id: "inq3", kind: "купува", status: "Отговорено", name: "Тестов Запитващ 3" },
+    ] } };
     return { ok: true, result: {} };
   }
 
@@ -1041,6 +1064,7 @@ export function createMockBridge() {
     return { ok: true, text: s.text, model: args.model, ...(tools ? {} : { toolsOff: true }) };
   }
 
+  const mockConnectors = createMockConnectors({ onCall: (action) => { calls.connectors = calls.connectors || []; calls.connectors.push(action); site("connectors.call"); } });
   const bridge = {
     app: {
       info: async () => ({ version: "0.1.0-mock", platform: "win32", packaged: false }),
@@ -1155,6 +1179,8 @@ export function createMockBridge() {
         return { ...base, status: "done", answer: "Намерих 3 обяви в Шумен до 90 000 € (тестов отговор).", steps: [{ action: "done", say: "Готово" }] };
       },
     },
+    // Плъгини → Конектори (§24.2): тестови данни (?conn=all – всичко свързано), нищо не излиза в мрежата
+    connectors: { call: (args) => mockConnectors.call(args) },
     store: {
       getSettings: async () => clone(settings),
       setSettings: async (patch) => { settings = { ...settings, ...(patch || {}) }; return clone(settings); },

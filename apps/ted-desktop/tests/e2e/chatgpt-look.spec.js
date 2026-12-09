@@ -4,7 +4,7 @@
 // results (bytes through MAIN – ted.browse.image / ted.files.read), foreign pictures as chips, phone width, and the
 // full-colour icons of the „+“ menu, the sidebar and the account menu. Mock build only; fictional data; no network.
 import { test, expect } from "@playwright/test";
-import { PHONE, guard, login, mockCalls, noHorizontalScroll, openActivity, send, shot } from "./helpers.js";
+import { PHONE, guard, login, mockCalls, noHorizontalScroll, openActivity, openModelMenu, pickRgModel, send, shot } from "./helpers.js";
 
 const LOOK = { width: 1366, height: 820 };
 const AGENT = "lat=200&rg=1&consent=all&agent=1&rgStep=8&agentStep=120";
@@ -15,14 +15,9 @@ const LONG_URL = "https://example.test/tarsene/dvustaen-testograd?sort=price&pag
 
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
 const finished = (a) => expect(a.locator(".macts")).toBeVisible({ timeout: 20000 });
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText(name);
-}
 const toTop = (loc) => loc.evaluate((el) => el.scrollIntoView({ block: "start" }));
 
-test("answers have no bubble: text on the readable thread panel; questions stay right-aligned bubbles; the action row", async ({ page }) => {
+test("answers in one premium cream card (no chat bubble); questions stay right-aligned bubbles; the action row", async ({ page }) => {
   const g = guard(page);
   await page.setViewportSize(LOOK);
   await login(page, AGENT);
@@ -31,16 +26,22 @@ test("answers have no bubble: text on the readable thread panel; questions stay 
   const a = rgAnswer(page);
   await finished(a);
   await expect(page.locator(".msg.a .bub")).toHaveCount(0);
-  const look = await a.locator(".ans").evaluate((el) => {
+  // 0.1.13.5 (the owner's artifact): the answer sits in ONE premium cream card with a gold border (not a chat bubble);
+  // the column itself has no panel any more; the question stays a right-aligned bubble.
+  const look = await a.locator(".mbody").evaluate((el) => {
     const s = getComputedStyle(el);
     const col = el.closest(".cg-col");
     const cs = getComputedStyle(col);
     const u = document.querySelector(".msg.u .bub").getBoundingClientRect();
     const c = col.getBoundingClientRect();
-    return { bg: s.backgroundColor, img: s.backgroundImage, border: s.borderTopWidth, shadow: s.boxShadow, panel: cs.backgroundImage, uRight: c.right - u.right, uLeft: u.left - c.left, colW: c.width };
+    const rgb = (s.color.match(/\d+/g) || []).slice(0, 3).map(Number);
+    return { img: s.backgroundImage, border: parseFloat(s.borderTopWidth), radius: parseFloat(s.borderTopLeftRadius), ink: rgb.reduce((x, y) => x + y, 0), panel: cs.backgroundImage, uRight: c.right - u.right, uLeft: u.left - c.left, colW: c.width };
   });
-  expect(look).toMatchObject({ bg: "rgba(0, 0, 0, 0)", img: "none", border: "0px", shadow: "none" });
-  expect(look.panel).toContain("linear-gradient");          // ONE readable panel for the whole column
+  expect(look.img).toContain("gradient");                   // cream fill + gold border (border-box gradient)
+  expect(look.border).toBeGreaterThan(0);
+  expect(look.radius).toBeGreaterThanOrEqual(16);
+  expect(look.ink).toBeLessThan(200);                       // dark ink on the cream card – readable
+  expect(look.panel).toBe("none");
   expect(look.uRight).toBeLessThan(40);                     // the question hugs the right edge…
   expect(look.uLeft).toBeGreaterThan(look.colW * 0.4);      // …as a bubble, not a full-width card
   await expect(a.locator(".mav")).toBeHidden();
@@ -245,8 +246,11 @@ test("photos fetched into the store (fetch_image) are shown inline from the stor
 });
 
 /* ---------- full-colour icons (owner: „цветни, реални иконки като в ChatGPT“) ---------- */
-const ROOT = { "Добави снимки и файлове": "clip", "Последни файлове": "recent", "Създай изображение": "image", "Мислене": "bulb", "Задълбочено проучване": "telescope", "Търсене в мрежата": "globe", "Още": "more", "Проекти": "folder" };
-const MORE = { "Назад": "back", "Canvas": "palette", "Видео": "film", "Документи от CRM": "doc", "Имот от CRM": "house", "Нов проект": "folderPlus", "Умения и роли": "bot", "Свързани услуги": "plug" };
+// 0.1.13.5: the Чат root has two groups „Добави“ and „Плъгини“ (Real GPT: „Създай изображение ↗“); „Мислене“ moved to „Още ›“.
+const ROOT = { "Добави снимки и файлове": "clip", "Добави от Библиотеката": "library", "Работи в проект": "folder", "Задълбочено проучване": "telescope",
+  "Създай изображение ↗": "image", "Търсене в мрежата": "globe", "Документ (пишем заедно)": "palette", "Имот от CRM": "house", "Документи от CRM": "doc",
+  "Имейл чернова": "chat", "Управлявай плъгините": "plug", "Още": "more" };
+const MORE = { "Назад": "back", "Мислене": "bulb", "Canvas": "palette", "Видео": "film", "Документи от CRM": "doc", "Имот от CRM": "house", "Нов проект": "folderPlus", "Умения и роли": "bot", "Свързани услуги": "plug" };
 async function menuIcons(page) {
   return page.locator(".pop .it").evaluateAll((items) => items.map((it) => {
     const svg = it.querySelector(":scope > .em.ci-tile > svg.ci");
@@ -272,22 +276,22 @@ test("coloured icons: every „+“ menu item (all levels), sidebar row and acco
   for (const x of items) expect(x.colours, x.title).toBeGreaterThanOrEqual(2);
   await shot(page, "icons-desktop-more.png");
   await page.locator(".pop").getByRole("menuitem", { name: "Назад" }).click();
-  await page.locator(".pop").getByRole("menuitem", { name: /^Последни файлове/ }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /^Добави от Библиотеката/ }).click();
   await expect(page.locator(".pop .it")).toHaveCount(4);
   items = await menuIcons(page);
   expect(items[0].ci).toBe("back");
   expect(items.slice(1).map((x) => x.ci).sort()).toEqual(["doc", "doc", "image"]); // the 3 library test files, newest first
   await page.locator(".pop").getByRole("menuitem", { name: "Назад" }).click();
-  await page.locator(".pop").getByRole("menuitem", { name: /^Проекти/ }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /^Работи в проект/ }).click();
   items = await menuIcons(page);
   expect(items.map((x) => x.ci)).toEqual(["back", "chat", ...items.slice(2, -1).map(() => "folder"), "folderPlus"]);
   expect(items.length).toBeGreaterThan(3);
   await page.keyboard.press("Escape");
 
-  // Sidebar: same labels and order as 0.1.3, only the art is in colour.
+  // Sidebar (0.1.13.5 order of the new ChatGPT): every row keeps its full-colour art.
   const side = page.locator("aside.side");
-  const rows = { "side-new": ["Нов чат", "newchat"], "side-search": ["Търсене в чатовете", "search"], "side-projects": ["Проекти", "folder"], "side-scheduled": ["Планирани", "clock"],
-    "side-library": ["Библиотека", "library"], "side-plugins": ["Плъгини", "plug"], "side-agents": ["Агенти", "bot"] };
+  const rows = { "side-new": ["Нов чат", "newchat"], "side-search": ["Търсене", "search"], "side-projects": ["Проекти", "folder"], "side-scheduled": ["Планирани", "clock"],
+    "side-library": ["Библиотека", "library"], "side-plugins": ["Плъгини", "plug"], "side-agents": ["Агенти", "bot"], "side-images": ["Изображения", "image"], "side-more": ["Още", "more"] };
   for (const [tid, [label, ci]] of Object.entries(rows)) {
     const b = side.getByTestId(tid);
     await expect(b.locator("span").first()).toHaveText(label);
@@ -306,17 +310,18 @@ test("coloured icons: every „+“ menu item (all levels), sidebar row and acco
   await g.check();
 });
 
-test("coloured icons on the phone: drawer rows, „Персонализиране“, the „Чат“ pill and the „+“ sheet", async ({ page }) => {
+test("coloured icons on the phone: the „Още“ tiles (tools, „Персонализиране“) and the „+“ sheet", async ({ page }) => {
   const g = guard(page);
   await page.setViewportSize(PHONE);
   await login(page, "lat=200&rg=1&consent=all");
-  await page.locator(".top.ph").getByRole("button", { name: "Меню" }).click();
-  const d = page.locator(".side.open");
-  const want = { "side-scheduled": "clock", "side-projects": "folder", "side-library": "library", "side-plugins": "plug", "side-agents": "bot", "side-personal": "sliders", "drawer-new": "newchat", "side-search": "search" };
+  // 0.1.13.5: the tools moved from the drawer to the „Още“ tab of the bottom bar; their tiles keep the full-colour art.
+  await page.getByTestId("tab-more").click();
+  const d = page.getByTestId("more-sheet");
+  const want = { "more-projects": "folder", "more-scheduled": "clock", "more-library": "library", "more-images": "image", "more-plugins": "plug", "more-agents": "bot", "more-research": "telescope", "more-personal": "sliders" };
   for (const [tid, ci] of Object.entries(want)) await expect(d.getByTestId(tid).locator("svg.ci")).toHaveAttribute("data-ci", ci);
   await shot(page, "icons-phone-drawer.png");
-  await d.getByTestId("drawer-new").click();
-  await expect(page.locator(".side.open")).toHaveCount(0);
+  await d.getByRole("button", { name: "Затвори" }).click();
+  await expect(d).toHaveCount(0);
   await page.locator(".c-plus").first().click();
   const items = await menuIcons(page);
   expect(items.map((x) => x.ci)).toEqual(Object.values(ROOT));

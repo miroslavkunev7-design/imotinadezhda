@@ -11,8 +11,8 @@ const DOC_KINDS = ["pdf", "docx", "xlsx", "csv", "text", "other"];
 
 // Библиотека (ChatGPT Library): every image, document and video Ted made or the user attached, kept encrypted on
 // this computer with the chat it came from (docs/CONTRACT.md §8.6, §11).
-export default function LibraryPage({ chats, openChat, toast, cases }) {
-  const [filter, setFilter] = useState("all");
+export default function LibraryPage({ chats, openChat, toast, cases, initial }) {
+  const [filter, setFilter] = useState(initial || "all");
   const [proj, setProj] = useState("all");      // 0.1.5 project folders: all | none | <caseId>
   const [assignFor, setAssignFor] = useState(null);
   const caseList = cases && Array.isArray(cases.items) ? cases.items : [];

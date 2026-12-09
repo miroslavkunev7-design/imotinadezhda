@@ -40,17 +40,19 @@ export function CaseList({ cases, caseView, view, openCase, newCase, onCaseMenu,
 
 // Pinned chats and the newest chats (ChatGPT „Recents“) with „Вижте всички…“.
 export function ChatSections({ pinned, recent, total, chatRow, fold, setFold, onAll, phone }) {
+  // 0.1.13.5 (артефактът): компютър – „Закачени“ · „Последни“ · „Покажи още“
+  const recentT = phone ? "Чатове" : "Последни";
   return <>
     {pinned.length ? <>
       <div className="sec" data-testid="side-pinned"><button className="sec-t" onClick={() => setFold((f) => ({ ...f, pinned: !f.pinned }))} aria-expanded={!fold.pinned}>{phone ? "Закачено" : "Закачени"}{chev(fold.pinned)}</button></div>
       {!fold.pinned ? <div className="side-list">{pinned.map(chatRow)}</div> : null}
     </> : null}
-    <div className="sec" data-testid="side-chats"><button className="sec-t" onClick={() => setFold((f) => ({ ...f, chats: !f.chats }))} aria-expanded={!fold.chats}>Чатове{chev(fold.chats)}</button></div>
+    <div className="sec" data-testid="side-chats"><button className="sec-t" onClick={() => setFold((f) => ({ ...f, chats: !f.chats }))} aria-expanded={!fold.chats}>{recentT}{chev(fold.chats)}</button></div>
     {!fold.chats ? (
       <div className="side-list">
         {recent.map(chatRow)}
         {!total ? <div className="grp-day">Още няма чатове на този компютър.</div> : null}
-        {total ? <div className="row"><button className="t row-ic all-b" onClick={onAll} data-testid="side-all"><ColorIcon n="search" />Вижте всички…</button></div> : null}
+        {total ? <div className="row"><button className="t row-ic all-b" onClick={onAll} data-testid="side-all"><ColorIcon n="search" />{phone ? "Вижте всички…" : "Покажи още"}</button></div> : null}
       </div>
     ) : null}
   </>;
@@ -60,7 +62,7 @@ export function ChatSections({ pinned, recent, total, chatRow, fold, setFold, on
 // Плъгини · Агенти · Закачени · Чатове · профил. Collapsed = icon rail of the same rows.
 export default function Sidebar(p) {
   const { S, setMini, drawer, setDrawer, view, active, me, onMe, meOpen, onNew, onSearch, openView, cases, caseView, openCase, newCase, onCaseMenu, refreshCases,
-    pinned, recent, total, chatRow, fold, setFold, dot, onDot, dotOn } = p;
+    pinned, recent, total, chatRow, fold, setFold, dot, onDot, dotOn, onImages, imagesOn, onMore, moreOn } = p;
   const on = (v) => (view === v || (v === "projects" && view === "case") ? " on" : "");
   return (
     <aside className={"side cg" + (S.mini ? " min" : "") + (drawer ? " open" : "")} aria-label="Странична лента">
@@ -73,7 +75,7 @@ export default function Sidebar(p) {
       </div>
       <nav className="side-nav">
         <button className={"nav n-new" + (view === "chat" && !active ? " on" : "")} onClick={onNew} data-testid="side-new" title="Нов чат"><ColorIcon n="newchat" /><span>Нов чат</span><kbd>{kb("Ctrl ⇧ O")}</kbd></button>
-        <button className="nav n-search" onClick={onSearch} data-testid="side-search" title="Търсене в чатовете"><ColorIcon n="search" /><span>Търсене в чатовете</span><kbd>{kb("Ctrl K")}</kbd></button>
+        <button className="nav n-search" onClick={onSearch} data-testid="side-search" title="Търсене в чатовете"><ColorIcon n="search" /><span>Търсене</span><kbd>{kb("Ctrl K")}</kbd></button>
       </nav>
       <div className="side-scroll">
         <nav className="side-nav flat">
@@ -84,6 +86,8 @@ export default function Sidebar(p) {
           {NAV.slice(1).map((n) => <button key={n.v} className={"nav" + on(n.v)} onClick={() => openView(n.v)} data-testid={n.tid} title={n.title}><ColorIcon n={n.icon} /><span>{n.name}</span></button>)}
           {onDot ? <button className={"nav n-dot" + (dotOn ? " on" : "")} onClick={onDot} data-testid="side-dot" title="Постоянният агент на Тед – работи сам, със свой облачен компютър">
             <span className="nav-dot">{dot && dot.look ? <DotChar look={dot.look} size={22} paused={!!dot.paused} /> : <img src={avatar} alt="" />}</span><span>{(dot && dot.name) || "Дот"}</span></button> : null}
+          {onImages ? <button className={"nav" + (imagesOn ? " on" : "")} onClick={onImages} data-testid="side-images" title="Снимките от Библиотеката"><ColorIcon n="image" /><span>Изображения</span></button> : null}
+          {onMore ? <button className={"nav n-more" + (moreOn ? " on" : "")} onClick={onMore} aria-haspopup="menu" aria-expanded={!!moreOn} data-testid="side-more" title="Още"><ColorIcon n="more" /><span>Още</span><kbd>›</kbd></button> : null}
         </nav>
         <ChatSections pinned={pinned} recent={recent} total={total} chatRow={chatRow} fold={fold} setFold={setFold} onAll={onSearch} />
       </div>

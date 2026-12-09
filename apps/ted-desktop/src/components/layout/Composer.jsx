@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
 import { hintOf } from "../../lib/consts.js";
 import { extOf, fmtClock, fmtSize, now } from "../../lib/format.js";
-import { EffortPill } from "./ModelEffortPill.jsx";
 import { useStore } from "../../lib/store.js";
 
 function RecBar({ rec }) {
@@ -17,8 +16,10 @@ const fileSub = (f) => (f.kind === "ref" ? "препратка към CRM" : f.k
   : f.kind === "lib" ? "от Библиотеката" : f.kind === "doc" && f.text != null ? fmtSize(f.size) + " · текст " + f.text.length + " знака" : fmtSize(f.size));
 const fileTag = (f) => (f.kind === "ref" ? "CRM" : (extOf(f.name) || "file").slice(0, 4).toUpperCase());
 
-// ChatGPT composer: tags above the text (armed hints, Проект, Агент), the text, then „+“ · pill „модел · усилие“ ·
-// mic · round button (voice mode when empty, send with text/files, stop while busy).
+// ChatGPT composer (0.1.13.5, артефактът „Тед – нова подредба“): tags above the text (armed hints, Проект, Агент).
+// Desktop: the text, then „+“ · „модел · мислене ▾“ (the level button opens Мислене / Избери модел) · mic · round button.
+// Phone: one row „+“ · text · mic · round button (the model sits in the top bar). The round button is voice mode when
+// empty, send with text/files, stop while busy.
 export default function Composer(p) {
   const { phone, S, mode, inputStore, files, setFiles, taRef, rec, busy, onSend, onStop, onMic, onVoice, onPlus, plusOpen, onDropFiles,
     hints, dropHint, curCase, dropCase, role, dropRole, pill, disc, home, above, canvasTag } = p;
@@ -45,21 +46,40 @@ export default function Composer(p) {
           {role ? <span className="ctag" data-testid="role-pill">{role.em} {role.short}<button onClick={dropRole} aria-label="Махни ролята">×</button></span> : null}
           {canvasTag ? <span className="ctag" data-testid="canvas-pill" title="Текстът на Canvas отива с въпроса към Real GPT"><Icon n="pencil" cls="sm14" />Canvas: {canvasTag.title}<button onClick={canvasTag.drop} aria-label="Затвори Canvas">×</button></span> : null}
         </div> : null}
-        {rec ? <RecBar rec={rec} /> : (
-          <textarea id="composer" ref={taRef} rows={1} value={input} placeholder={mode.ph} onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && S.enterSend && !e.nativeEvent.isComposing) { e.preventDefault(); onSend(); } }}
-            onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); onDropFiles(e.clipboardData.files); } }} />
-        )}
-        <div className="crow">
-          <button className="cbtn c-plus" onClick={onPlus} aria-label="Добави" aria-expanded={!!plusOpen} title="Добави снимки и файлове, инструменти, проект"><Icon n="plus" /></button>
-          <span className="spacer" />
-          <EffortPill label={pill.label} effort={pill.effort} onClick={pill.onClick} open={pill.open} engine={pill.engine} />
-          <button className={"cbtn c-mic" + (rec ? " rec" : "")} onClick={onMic} disabled={rec === "busy"} aria-label={rec ? "Спри диктовката" : "Диктовка"} title="Диктовка">{rec ? <Icon n="stopsq" fill="currentColor" /> : <Icon n="mic" />}</button>
+        {(() => {
+          const ta = rec ? <RecBar rec={rec} /> : (
+            <textarea id="composer" ref={taRef} rows={1} value={input} placeholder={mode.ph} onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && S.enterSend && !e.nativeEvent.isComposing) { e.preventDefault(); onSend(); } }}
+              onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); onDropFiles(e.clipboardData.files); } }} />
+          );
+          const plus = <button className="cbtn c-plus" onClick={onPlus} aria-label="Добави" aria-expanded={!!plusOpen} title="Добави снимки и файлове, плъгини, проект"><Icon n="plus" /></button>;
+          const mic = <button className={"cbtn c-mic" + (rec ? " rec" : "")} onClick={onMic} disabled={rec === "busy"} aria-label={rec ? "Спри диктовката" : "Диктовка"} title="Диктовка">{rec ? <Icon n="stopsq" fill="currentColor" /> : <Icon n="mic" />}</button>;
           {/* The second click of a double-click on "Изпрати" lands here (the button swaps while busy): it must not stop the request. */}
-          {busy ? <button className="snd" onClick={(e) => { if (e.detail > 1) return; onStop(); }} aria-label="Спри" title="Спри"><Icon n="stopsq" fill="currentColor" /></button>
+          const snd = busy ? <button className="snd" onClick={(e) => { if (e.detail > 1) return; onStop(); }} aria-label="Спри" title="Спри"><Icon n="stopsq" fill="currentColor" /></button>
             : (input.trim() || files.length) ? <button className="snd" onClick={() => onSend()} aria-label="Изпрати"><Icon n="up" /></button>
-              : <button className="snd" onClick={onVoice} aria-label="Гласов режим" title="Гласов режим"><Icon n="wave" /></button>}
-        </div>
+              : <button className="snd" onClick={onVoice} aria-label="Гласов режим" title="Гласов режим"><Icon n="wave" /></button>;
+          // Телефон: празно – един ред „+“ · текст · микрофон · глас (артефактът); с текст – като ChatGPT: текстът горе,
+          // долу „+“ · модел ▾ · микрофон · изпрати. Едни и същи елементи (полето не се пресъздава и не губи фокуса).
+          if (phone) {
+            const ex = !!(input.trim() || files.length || input.includes("\n"));
+            return <div className={"crow one" + (ex ? " ex" : "")}>{plus}{ta}
+              <button className={"lvl ph-lvl" + (pill.engine === "realgpt" ? " eng-rg" : "")} onClick={pill.onClick} aria-haspopup="menu" aria-expanded={!!pill.open} data-testid="model-btn" data-engine={pill.engine} title={pill.title} tabIndex={ex ? 0 : -1} aria-hidden={ex ? undefined : true}>
+                <span>{pill.label}</span><Icon n="chev" cls="sm14" />
+              </button>{mic}{snd}</div>;
+          }
+          return <>
+            {ta}
+            <div className="crow">
+              {plus}
+              {pill.chip || null}
+              <span className="spacer" />
+              <button className={"lvl" + (pill.engine === "realgpt" ? " eng-rg" : "")} onClick={pill.onClick} aria-haspopup="menu" aria-expanded={!!pill.open} data-testid="model-btn" data-engine={pill.engine} title={pill.title}>
+                <span>{pill.label}</span><Icon n="chev" cls="sm14" />
+              </button>
+              {mic}{snd}
+            </div>
+          </>;
+        })()}
       </div>
       {disc}
     </div>

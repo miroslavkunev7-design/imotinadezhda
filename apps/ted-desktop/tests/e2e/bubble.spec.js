@@ -97,13 +97,15 @@ test("mini chat: header with „Нормален прозорец“ and one „
   // The chat itself: the phone layout with the composer and the model pill.
   await expect(page.locator("#composer")).toBeVisible();
   await expect(page.locator("#composer")).toBeFocused();
-  await expect(page.getByTestId("effort-pill")).toBeVisible();
+  // 0.1.13.5 phone composer: the model button sits next to „+“ only while there is text (hidden when empty).
+  await expect(page.getByTestId("model-btn")).toBeHidden();
   const h = await bar.evaluate((el) => ({ h: el.getBoundingClientRect().height, region: getComputedStyle(el).getPropertyValue("-webkit-app-region"), pad: parseFloat(getComputedStyle(el).paddingRight), right: el.querySelector('[data-testid="mini-bubble"]').getBoundingClientRect().right }));
   expect(h).toMatchObject({ h: 36, region: "drag" });
   expect(h.right).toBeLessThanOrEqual(400 - h.pad + 1);
   expect(h.right).toBeLessThanOrEqual(400);
   await noHorizontalScroll(page);
   await page.fill("#composer", "Незавършен тестов въпрос");
+  await expect(page.getByTestId("model-btn")).toBeVisible();
   await shot(page, "bubble-mini-chat.png");
   await page.screenshot({ path: "test-results/shots/bubble-mini-header.png", clip: { x: 0, y: 0, width: 400, height: 36 } });
 

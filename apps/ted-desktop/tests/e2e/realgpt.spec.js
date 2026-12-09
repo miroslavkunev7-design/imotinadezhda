@@ -1,15 +1,10 @@
 // Real GPT (Sign in with ChatGPT): connect, plan indicator, streamed answer and the result codes.
 import { test, expect } from "@playwright/test";
-import { answerConsent, guard, login, mockCalls, send, shot } from "./helpers.js";
+import { answerConsent, guard, login, mockCalls, openModelMenu, pickRgModel, send, shot } from "./helpers.js";
 
 const USAGE = "https://chatgpt.com/settings/usage";
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
 
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
-}
 
 test("Продължи с ChatGPT → plan indicator → streamed answer without CRM history", async ({ page }) => {
   const g = guard(page);

@@ -38,7 +38,42 @@ export async function login(page, query = "lat=600") {
   await page.fill("#lg-id", "sluzhitel@example.test");
   await page.fill("#lg-pw", "test");
   await page.click(".login-btn");
-  await expect(page.locator(".home h1")).toContainText("Готови ли сте?");
+  await expect(page.locator(".home h1")).toContainText(/С какво да помогна|Здравей отново|Върху какво ще работим/);
+}
+
+// The phone layout (≤ 640 px; the class follows the viewport after a resize).
+export const isPhone = (page) => { const vp = page.viewportSize(); return !!vp && vp.width <= 640; };
+
+// 0.1.13.5: the model menu („pop-lvl“: Мислене/Сила, Избери модел). Desktop: the level button in the composer.
+// Phone: the same button sits next to „+“ only while there is text; otherwise „Още“ → „Модел · …“.
+export async function openModelMenu(page) {
+  const btn = page.getByTestId("model-btn");
+  if (isPhone(page) && (!(await btn.count()) || (await btn.getAttribute("aria-hidden")) === "true" || !(await btn.isVisible()))) {
+    await page.getByTestId("tab-more").click();
+    await page.getByTestId("more-model").click();
+  } else await btn.click();
+  await expect(page.locator(".pop.pop-lvl")).toBeVisible();
+}
+
+// Picks a model from the model menu (Real GPT models need ?rg=1) and waits until the composer shows it.
+export async function pickModel(page, name, label = name) {
+  await openModelMenu(page);
+  await page.locator(".pop").getByRole("menuitem", { name: name instanceof RegExp ? name : new RegExp(name) }).click();
+  await expect(page.locator(".pop.pop-lvl")).toHaveCount(0);
+  // On a page without the composer (Проекти, a folder…) there is no level button to check.
+  if (label && (await page.getByTestId("model-btn").count())) await expect(page.getByTestId("model-btn")).toContainText(label);
+}
+export const pickRgModel = (page, name = "Тест GPT А") => pickModel(page, name, "Real GPT · " + name);
+
+// Чат | Работа. Desktop: the centred toggle in the top bar. Phone: „Още“ → the mode tile (it also opens a new chat).
+export async function setMode(page, mode) {
+  const name = mode === "work" ? "Работа" : "Чат";
+  if (isPhone(page)) {
+    await page.getByTestId("tab-more").click();
+    const tile = page.getByTestId("more-mode");
+    if ((await tile.innerText()).trim() === name) await tile.click();
+    else await page.getByTestId("more-sheet").getByRole("button", { name: "Затвори" }).click();
+  } else await page.getByTestId("mode-toggle").getByRole("tab", { name }).click();
 }
 
 // Settings open from the account menu (avatar at the bottom of the sidebar / phone drawer), like in ChatGPT.

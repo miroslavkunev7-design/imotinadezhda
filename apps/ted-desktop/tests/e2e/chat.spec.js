@@ -13,7 +13,7 @@ test("wrong password shows the server message; login opens home with the profile
   await expect(page.locator("#lg-pw")).toHaveValue(""); // the password never stays in the form
   await page.fill("#lg-pw", "test");
   await page.click(".login-btn");
-  await expect(page.locator(".home h1")).toHaveText("Здравейте, Тест. Готови ли сте?");
+  await expect(page.locator(".home h1")).toHaveText("С какво да помогна, Тест?");
   await expect(page.locator(".me .ini")).toHaveText("ТС");
   await expect(page.locator(".me-txt")).toContainText("Тест Служител");
   await expect(page.getByTestId("conn")).toContainText("Свързан с imotinadezhda.bg");

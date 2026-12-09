@@ -170,7 +170,7 @@ export function cleanSettingsPatch(patch) {
 }
 
 const TAB_TOOLS = ["projects", "library", "scheduled", "plugins", "agents"];
-const LOOK_KEYS = ["shape", "color", "eyes", "mouth", "glasses", "acc", "hat", "bg", "motion"];
+const LOOK_KEYS = ["kind", "shape", "pet", "color", "eyes", "mouth", "glasses", "acc", "hat", "finish", "bg", "motion"];
 const RULE_KINDS = ["auto", "say", "ask", "you"];
 function cleanDot(d) {
   if (!isObj(d)) return null;
@@ -214,7 +214,7 @@ const NO_SOCIAL_ERR = { ok: false, code: "unavailable", error: "Чатовете
 const NO_SOCIAL = { open: () => NO_SOCIAL_ERR, setBounds: () => ({ ok: false, code: "unavailable" }), reload: () => NO_SOCIAL_ERR, openInBrowser: () => NO_SOCIAL_ERR, close: () => ({ ok: true }) };
 const panelResult = (r) => (r && r.ok ? { ok: true } : { ok: false, code: String((r && r.code) || "error"), ...(r && r.error ? { error: String(r.error) } : {}) });
 
-export function createHandlers({ appApi, session, assistant, tools, email, voice, cloud, settings, chats, realgpt, confirm, files, video, scheduled, updater, browser, pages, projects, imageProvenance, windowApi, chatgptPanel, socialPanel }) {
+export function createHandlers({ appApi, session, assistant, tools, email, voice, cloud, connectors, settings, chats, realgpt, confirm, files, video, scheduled, updater, browser, pages, projects, imageProvenance, windowApi, chatgptPanel, socialPanel }) {
   // Pictures MAIN itself handed to the window (browse/provenance.js); without one nothing loads without a click.
   const imgProv = imageProvenance || createImageProvenance();
   const win = windowApi || NO_WINDOW;
@@ -285,6 +285,7 @@ export function createHandlers({ appApi, session, assistant, tools, email, voice
     "ted:voice.tts": (args) => (isObj(args) && size(args) <= 16 * KB ? voice.tts({ text: args.text, voice: args.voice, style: args.style }) : bad()),
     "ted:voice.transcribe": (args) => (isObj(args) && isStr(args.mime, 100) && isStr(args.data, 4 * MB) ? voice.transcribe({ mime: args.mime, data: args.data }) : bad()),
     "ted:cloud.call": (args) => (isObj(args) && size(args) <= 64 * KB && cloud ? cloud.call(args) : bad()),
+    "ted:connectors.call": (args) => (isObj(args) && size(args) <= 128 * KB && connectors ? connectors.call(args) : bad()), // §24.2
 
     "ted:store.getSettings": () => settings.get(),
     "ted:store.setSettings": (patch) => (isObj(patch) && size(patch) <= 64 * KB ? settings.set(cleanSettingsPatch(patch)) : settings.get()),

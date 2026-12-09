@@ -2,7 +2,7 @@
 // home chips, the „+“ menu, the model/effort pill, settings in the ChatGPT order (incl. Обновления), the phone drawer,
 // pages, regenerate and inline edit. Mock build only; every value is fictional.
 import { test, expect } from "@playwright/test";
-import { DESKTOP, PHONE, answerConsent, guard, lastAnswer, login, mockCalls, noHorizontalScroll, openSettings, send, shot } from "./helpers.js";
+import { DESKTOP, PHONE, answerConsent, guard, lastAnswer, login, mockCalls, noHorizontalScroll, openModelMenu, openSettings, pickRgModel, send, setMode, shot } from "./helpers.js";
 
 const testIds = (loc) => loc.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
 
@@ -13,20 +13,26 @@ test("sidebar: ChatGPT order with our sections; collapse to an icon rail and bac
   const side = page.locator("aside.side");
   await expect(side.getByTestId("side-search-ic")).toBeVisible();
   await expect(side.getByTestId("side-toggle")).toBeVisible();
-  // Нов чат · Търсене · Проекти (+ казуси) · Планирани · Библиотека · Плъгини · Агенти · Дот (0.1.13.4) · Чатове · профил
+  // 0.1.13.5 (new ChatGPT): Нов чат · Търсене · Проекти (+ казуси) · Планирани · Библиотека · Плъгини · Агенти · Дот ·
+  // Изображения · Още › · Последни · профил
   const order = await testIds(side.locator("[data-testid^='side-'], [data-testid='case-list'], [data-testid='me-btn']"));
   expect(order.filter((x) => !["side-search-ic", "side-toggle"].includes(x))).toEqual(
-    ["side-new", "side-search", "side-projects", "case-list", "side-scheduled", "side-library", "side-plugins", "side-agents", "side-dot", "side-chats", "me-btn"]);
-  for (const [id, name] of [["side-new", "Нов чат"], ["side-search", "Търсене в чатовете"], ["side-projects", "Проекти"], ["side-scheduled", "Планирани"], ["side-library", "Библиотека"], ["side-plugins", "Плъгини"], ["side-agents", "Агенти"]]) {
+    ["side-new", "side-search", "side-projects", "case-list", "side-scheduled", "side-library", "side-plugins", "side-agents", "side-dot", "side-images", "side-more", "side-chats", "me-btn"]);
+  for (const [id, name] of [["side-new", "Нов чат"], ["side-search", "Търсене"], ["side-projects", "Проекти"], ["side-scheduled", "Планирани"], ["side-library", "Библиотека"], ["side-plugins", "Плъгини"], ["side-agents", "Агенти"], ["side-images", "Изображения"], ["side-more", "Още"], ["side-chats", "Последни"]]) {
     await expect(side.getByTestId(id)).toContainText(name);
   }
+  // „Още ›“ opens the rest: Задълбочено проучване, Изображения, Глас, Плъгини (↗) and Персонализирай.
+  await side.getByTestId("side-more").click();
+  await expect(page.locator(".pop").getByRole("menuitem")).toHaveText([/^Задълбочено проучване/, /^Изображения/, /^Глас/, /^Плъгини/, /^Персонализирай/]);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pop")).toHaveCount(0);
   await expect(side.getByTestId("case-list")).toContainText("Тестов казус · продажба");
   await expect(side.getByTestId("case-list")).toContainText("Нов проект…");
   await expect(side.getByTestId("me-btn")).toContainText("Тест Служител");
   // Nothing of ChatGPT without an honest equivalent.
   for (const absent of ["Sites", "GPTs", "Codex", "Sora", "Upgrade"]) await expect(side).not.toContainText(absent);
 
-  // Chats: the newest under „Чатове“, pinned ones under „Закачени“, „Вижте всички…“ opens the search.
+  // Chats: the newest under „Последни“, pinned ones under „Закачени“, „Покажи още“ opens the search.
   await send(page, "Първи тестов въпрос");
   await expect(lastAnswer(page)).toContainText("Тестов отговор");
   await expect(side.getByTestId("side-chats")).toBeVisible();
@@ -62,8 +68,8 @@ test("top bar: model button, centred Чат | Работа; the home follows the
   const seg = await toggle.boundingBox();
   expect(Math.abs(seg.x + seg.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(40);
 
-  await expect(page.locator(".home h1")).toHaveText("Здравейте, Тест. Готови ли сте?");
-  await expect(page.locator("#composer")).toHaveAttribute("placeholder", "Попитайте каквото и да е");
+  await expect(page.locator(".home h1")).toHaveText("С какво да помогна, Тест?");
+  await expect(page.locator("#composer")).toHaveAttribute("placeholder", "Попитайте Тед");
   await expect(page.getByTestId("home-plugins")).toHaveCount(0);
   await shot(page, "shell-desktop-home-chat.png");
 
@@ -83,97 +89,154 @@ test("top bar: model button, centred Чат | Работа; the home follows the
   await g.check();
 });
 
-test("home chips fill or arm the composer and never send", async ({ page }) => {
+test("home chips fill the composer or open a small menu and never send", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=200");
   const chips = page.getByTestId("home-chips");
-  await expect(chips.getByRole("button")).toHaveText(["Създай изображение", "Пиши или редактирай", "Потърси нещо", "Намери имот", "Прегледай документи", "Прикачи имот", "Още"]);
-  // Тед (сървър): the hint is a visible prefix of the question.
-  await chips.getByRole("button", { name: "Създай изображение" }).click();
-  await expect(page.locator("#composer")).toHaveValue("Създай изображение: ");
-  await page.fill("#composer", "");
-  await chips.getByRole("button", { name: "Пиши или редактирай" }).click();
-  await page.locator(".pop").getByRole("menuitem", { name: /Договор от нулата/ }).click();
-  await expect(page.locator("#composer")).toHaveValue(/^Напиши договор за наем/);
-  await chips.getByRole("button", { name: "Още" }).click();
-  for (const t of ["Имоти и клиенти", "Календар и огледи", "Документи и преводи", "Сметки и лихви", "Текстове и писма", "Справки"]) await expect(page.locator(".pop")).toContainText(t);
-  await page.locator(".pop").getByRole("menuitem", { name: /Сметки и лихви/ }).click();
-  await expect(page.locator("#composer")).toHaveValue(/ипотека/);
+  // 0.1.13.5 (the owner's artifact) – Чат: four suggestions.
+  await expect(chips.getByRole("button")).toHaveText(["Намери имот", "Прегледай досие", "Напиши обява", "Справка за клиент"]);
+  await chips.getByRole("button", { name: "Прегледай досие" }).click();
+  await expect(page.locator("#composer")).toHaveValue("Прегледай досието на клиент: ");
+  await expect(page.locator("#composer")).toBeFocused();
+  await chips.getByRole("button", { name: "Напиши обява" }).click();
+  await expect(page.locator("#composer")).toHaveValue("Напиши обява за имот: ");
+  await chips.getByRole("button", { name: "Справка за клиент" }).click();
+  await expect(page.locator("#composer")).toHaveValue("Дай ми справка за клиент: ");
   await chips.getByRole("button", { name: "Намери имот" }).click();
   await expect(page.locator(".modal")).toContainText("Прикачи имот");
   await page.keyboard.press("Escape");
-  await chips.getByRole("button", { name: "Прегледай документи" }).click();
-  await expect(page.locator(".modal")).toContainText("Документи");
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".modal")).toHaveCount(0);
+
+  // Работа: three chips that open a menu of examples (Пиши или редактирай, Още предложения, Автоматизирай).
+  await page.getByTestId("mode-toggle").getByRole("tab", { name: "Работа" }).click();
+  await expect(chips.getByRole("button")).toHaveText(["Създай файл ›", "Проучи и планирай ›", "Автоматизирай ›"]);
+  await page.fill("#composer", "");
+  await chips.getByRole("button", { name: "Създай файл ›" }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /Договор от нулата/ }).click();
+  await expect(page.locator("#composer")).toHaveValue(/^Напиши договор за наем/);
+  await chips.getByRole("button", { name: "Проучи и планирай ›" }).click();
+  for (const t of ["Имоти и клиенти", "Календар и огледи", "Документи и преводи", "Сметки и лихви", "Текстове и писма", "Справки"]) await expect(page.locator(".pop")).toContainText(t);
+  await page.locator(".pop").getByRole("menuitem", { name: /Сметки и лихви/ }).click();
+  await expect(page.locator("#composer")).toHaveValue(/ипотека/);
+  await chips.getByRole("button", { name: "Автоматизирай ›" }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /Седмична справка/ }).click();
+  await expect(page.locator("#composer")).toHaveValue("Всеки понеделник ми давай справка за ");
+  await chips.getByRole("button", { name: "Автоматизирай ›" }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /Напомняне по график/ }).click();
+  await expect(page.getByRole("heading", { name: "Планирани" }).first()).toBeVisible();
   expect((await mockCalls(page)).chat).toHaveLength(0);
   await g.check();
 });
 
-test("„+“ menu: ChatGPT items, submenus Още › and Проекти ›; picking a project tags the composer", async ({ page }) => {
+test("„+“ menu: Добави / Плъгини groups for Чат and Работа, submenus Още ›, Библиотека › and Проекти ›; picking a project tags the composer", async ({ page }) => {
   const g = guard(page);
   await page.setViewportSize({ width: 1366, height: 820 });
   await login(page, "lat=200");
   await page.locator(".c-plus").click();
   const pop = page.locator(".pop");
-  await expect(pop.getByRole("menuitem")).toHaveText([/^Добави снимки и файлове/, /^Последни файлове/, /^Създай изображение/, /^Мислене/, /^Задълбочено проучване/, /^Търсене в мрежата/, /^Още/, /^Проекти/]);
+  // 0.1.13.5 (the owner's artifact): Чат root = „Добави“ + „Плъгини“; the compact Home menu has no luxury header.
+  await expect(pop.getByRole("menuitem")).toHaveText([/^Добави снимки и файлове/, /^Добави от Библиотеката/, /^Работи в проект/, /^Задълбочено проучване/,
+    /^Създай изображение/, /^Търсене в мрежата/, /^Документ \(пишем заедно\)/, /^Имот от CRM/, /^Документи от CRM/, /^Имейл чернова/, /^Управлявай плъгините/, /^Още/]);
+  await expect(pop.locator(".lux-h")).toHaveCount(0);
   await shot(page, "shell-desktop-plus.png");
   await pop.getByRole("menuitem", { name: /^Още/ }).click();
-  await expect(pop.getByRole("menuitem")).toHaveText([/^Назад/, /^Canvas/, /^Видео на имот/, /^Документи от CRM/, /^Имот от CRM/, /^Нов проект/, /^Умения и роли/, /^Свързани услуги/]);
+  await expect(pop.getByRole("menuitem")).toHaveText([/^Назад/, /^Мислене/, /^Canvas/, /^Видео на имот/, /^Документи от CRM/, /^Имот от CRM/, /^Нов проект/, /^Умения и роли/, /^Свързани услуги/]);
   await pop.getByRole("menuitem", { name: /^Назад/ }).click();
-  await pop.getByRole("menuitem", { name: /^Последни файлове/ }).click();
+  await pop.getByRole("menuitem", { name: /^Добави от Библиотеката/ }).click();
   await expect(pop).toContainText("Последни файлове");
   await pop.getByRole("menuitem", { name: /^Назад/ }).click();
-  await pop.getByRole("menuitem", { name: /^Проекти/ }).click();
+  await pop.getByRole("menuitem", { name: /^Работи в проект/ }).click();
   await expect(pop).toContainText("Общ разговор");
   await expect(pop).toContainText("Нов проект…");
   await pop.getByRole("menuitem", { name: /Тестов казус · наем/ }).click();
   await expect(page.getByTestId("case-pill")).toContainText("Казус: Тестов казус · наем");
   await page.getByTestId("case-pill").getByRole("button", { name: "Махни казуса" }).click();
   await expect(page.getByTestId("case-pill")).toHaveCount(0);
-  // Още › Canvas opens an empty document beside the chat.
+  // „Имейл чернова“ only fills the composer.
+  await page.locator(".c-plus").click();
+  await pop.getByRole("menuitem", { name: /^Имейл чернова/ }).click();
+  await expect(page.locator("#composer")).toHaveValue("Напиши имейл чернова до ");
+  await page.fill("#composer", "");
+  // „Документ (пишем заедно)“ opens an empty Canvas beside the chat (also under Още › Canvas).
+  await page.locator(".c-plus").click();
+  await pop.getByRole("menuitem", { name: /^Документ \(пишем заедно\)/ }).click();
+  await expect(page.locator(".canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Затвори Canvas" }).click();
   await page.locator(".c-plus").click();
   await pop.getByRole("menuitem", { name: /^Още/ }).click();
   await pop.getByRole("menuitem", { name: /^Canvas/ }).click();
   await expect(page.locator(".canvas")).toBeVisible();
   await page.getByRole("button", { name: "Затвори Canvas" }).click();
-  // Още › Умения и роли = the Агенти page.
+
+  // Работа root: files and the „План“ mode; document plugins.
+  await page.getByTestId("mode-toggle").getByRole("tab", { name: "Работа" }).click();
   await page.locator(".c-plus").click();
+  await expect(pop.getByRole("menuitem")).toHaveText([/^Файлове и папки/, /^Добави от Библиотеката/, /^Работи в проект/, /^Режим „План“/,
+    /^Документи \(Word\)/, /^PDF/, /^Таблици \(Excel \/ CSV\)/, /^Шаблони/, /^Сканирай лична карта/, /^Качи имот от папка/, /^Още/]); // the last two: desktop app only
+  // Тед (сървър): the hint is a visible prefix of the question (Real GPT: a removable tag).
+  await pop.getByRole("menuitem", { name: /^Режим „План“/ }).click();
+  await expect(page.locator("#composer")).toHaveValue(/^Първо направи план стъпка по стъпка/);
+  await page.fill("#composer", "");
+  await page.getByTestId("mode-toggle").getByRole("tab", { name: "Чат" }).click();
+
+  // In a chat the root has the luxury header „Възможности с Тед“; Още › Умения и роли = the Агенти page.
+  await send(page, "Тестов въпрос за менюто");
+  await expect(lastAnswer(page)).toContainText("Тестов отговор");
+  await page.locator(".c-plus").click();
+  await expect(pop.locator(".lux-h")).toContainText("Възможности с Тед");
   await pop.getByRole("menuitem", { name: /^Още/ }).click();
   await pop.getByRole("menuitem", { name: /^Умения и роли/ }).click();
   await expect(page.getByTestId("agents-page")).toContainText("Роля на Тед");
   await g.check();
 });
 
-test("model + effort pill: Разширени → Модел › / Усилие ›; effort only for Real GPT; a hint arms the question", async ({ page }) => {
+test("model menu: Мислене slider + Разширени › (effort only for Real GPT), Избери модел; a hint arms the question", async ({ page }) => {
   const g = guard(page);
   await page.setViewportSize({ width: 1366, height: 820 });
   await login(page, "lat=200&rg=1&rgStep=20");
-  const pill = page.getByTestId("effort-pill");
-  await expect(pill).toHaveText(/Тед Асистент · сървър/);
-  await pill.click();
-  const pop = page.locator(".pop");
-  await expect(pop.getByRole("menuitem")).toHaveText([/^Модел/, /^Усилие.*само за Real GPT/]);
-  await pop.getByRole("menuitem", { name: /^Усилие/ }).click();
-  await expect(pop.getByRole("menuitem", { name: /Усилие/ })).toHaveAttribute("aria-disabled", "true");
-  await pop.getByRole("menuitem", { name: /^Назад/ }).click();
-  await pop.getByRole("menuitem", { name: /^Модел/ }).click();
+  // 0.1.13.5: ONE level button in the composer („модел · мислене ▾“) instead of the effort pill.
+  const btn = page.getByTestId("model-btn");
+  await expect(page.getByTestId("effort-pill")).toHaveCount(0);
+  await expect(btn).toHaveText(/^Тед · /);
+  await expect(btn).toHaveAttribute("data-engine", "server");
+  await btn.click();
+  const pop = page.locator(".pop.pop-lvl");
+  await expect(pop).toBeVisible();
+  await expect(pop.locator(".hd").first()).toContainText("Мислене");
+  await expect(pop.locator(".hd").first()).toContainText("само за Real GPT");
+  await expect(page.getByTestId("lvl-range")).toBeDisabled();            // Ted's server picks the effort itself
+  await expect(pop.getByRole("menuitem", { name: /^Разширени/ })).toHaveCount(0);
+  await expect(pop).toContainText("Избери модел");
   await expect(pop).toContainText("Тед Асистент · Сървър");
+  await expect(pop.locator(".foot")).toContainText("Тед Асистент");
   await pop.getByRole("menuitem", { name: /Тест GPT А/ }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · Тест GPT А");
-  await expect(pill).toHaveText(/Тест GPT А · Стандартно/);
-  await pill.click();
-  await pop.getByRole("menuitem", { name: /^Усилие/ }).click();
-  await expect(pop.getByRole("menuitem")).toHaveText([/Назад/, /Стандартно/, /Мигновено/, /Ниско/, /Средно/, /Високо/, /Много високо/]);
+  await expect(btn).toContainText("Real GPT · Тест GPT А · Стандартно");
+  await expect(btn).toHaveAttribute("data-engine", "realgpt");
+  // Real GPT: the slider works (Мигновено · Средно · Високо · Много високо) …
+  await btn.click();
+  const range = page.getByTestId("lvl-range");
+  await expect(range).toBeEnabled();
+  await expect(pop.locator(".foot")).toContainText("Използва вашия ChatGPT план");
+  await range.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(btn).toContainText("Тест GPT А · Високо");
+  await expect(range).toHaveAttribute("aria-valuetext", "Високо");
+  // … and „Разширени ›“ lists every effort, incl. „Стандартно“.
+  await pop.getByRole("menuitem", { name: /^Разширени/ }).click();
+  const sub = page.locator(".pop");
+  await expect(sub.getByRole("menuitem")).toHaveText([/Назад/, /Стандартно/, /Мигновено/, /Ниско/, /Средно/, /Високо/, /Много високо/]);
   await shot(page, "shell-desktop-effort.png");
-  await pop.getByRole("menuitem", { name: /Ниско/ }).click();
-  await expect(pill).toHaveText(/Тест GPT А · Ниско/);
+  await sub.getByRole("menuitem", { name: /Ниско/ }).click();
+  await expect(btn).toContainText("Тест GPT А · Ниско");
+  const pop2 = page.locator(".pop");
 
-  // „Мислене“ from the „+“ menu: a removable tag; the question is sent with it (a lower chosen effort becomes high).
+  // „Мислене“ from „+“ › „Още ›“: a removable tag; the question is sent with it (a lower chosen effort becomes high).
   await page.locator(".c-plus").click();
-  await pop.getByRole("menuitem", { name: /^Мислене/ }).click();
+  await pop2.getByRole("menuitem", { name: /^Още/ }).click();
+  await pop2.getByRole("menuitem", { name: /^Мислене/ }).click();
   await expect(page.getByTestId("hint-thinking")).toContainText("Мислене");
   await page.locator(".c-plus").click();
-  await pop.getByRole("menuitem", { name: /^Търсене в мрежата/ }).click();
+  await pop2.getByRole("menuitem", { name: /^Търсене в мрежата/ }).click();
   await page.getByTestId("hint-search").getByRole("button").click();
   await expect(page.getByTestId("hint-search")).toHaveCount(0);
   await send(page, "Тестов въпрос с мислене");
@@ -216,7 +279,7 @@ test("settings: the ChatGPT groups and rows, Обновления in Общи, r
   await page.locator('.pane[data-pane="personal"]').getByRole("button", { name: "Запази" }).click();
   await expect(page.locator(".toast")).toContainText("Запазено");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".home h1")).toHaveText("Здравейте, Тести. Готови ли сте?");
+  await expect(page.locator(".home h1")).toHaveText("С какво да помогна, Тести?");
   // The red row signs out of the CRM.
   await openSettings(page);
   await list.locator('.set-row[data-row="logout"]').click();
@@ -302,8 +365,14 @@ test("phone: drawer like the ChatGPT app, mode in the model menu, settings full 
   await page.setViewportSize(PHONE);
   await login(page, "lat=200");
   await expect(page.locator(".top.ph")).toBeVisible();
-  await expect(page.locator(".home h1")).toHaveText("Здравейте, Тест. Готови ли сте?");
-  await expect(page.getByTestId("home-chips")).toBeVisible();
+  await expect(page.locator(".home h1")).toContainText("Здравей отново, Тест");
+  await expect(page.locator(".home h1")).toContainText("Какво е на дневен ред?");
+  // 0.1.13.5 (the artifact): the phone top bar is only „Меню“ and „Гласов режим“; no chips; the bar = Начало · Дот · Още.
+  await expect(page.locator(".top.ph button")).toHaveCount(2);
+  await expect(page.locator(".top.ph").getByRole("button", { name: "Гласов режим" })).toBeVisible();
+  await expect(page.getByTestId("home-chips")).toBeHidden();
+  await expect(page.getByTestId("model-btn")).toBeHidden();               // shows next to „+“ only while there is text
+  expect(await testIds(page.locator("[data-testid=tabbar] [data-testid^='tab-']"))).toEqual(["tab-home", "tab-dot", "tab-more"]);
   await noHorizontalScroll(page);
   await shot(page, "shell-phone-home.png");
   await send(page, "Тестов въпрос от телефона");
@@ -314,14 +383,14 @@ test("phone: drawer like the ChatGPT app, mode in the model menu, settings full 
   await page.locator(".top.ph").getByRole("button", { name: "Меню" }).click();
   const drawer = page.locator(".side.open");
   await expect(drawer).toBeVisible();
-  await expect(drawer.locator(".side-name")).toHaveText("Тед");
   await expect(drawer.getByTestId("side-search")).toBeVisible();
-  const order = await testIds(drawer.locator(".nav[data-testid]"));
-  expect(order).toEqual(["side-scheduled", "side-projects", "side-library", "side-plugins", "side-agents", "side-personal"]);
+  // As in the new ChatGPT app: „Закачено“ (chats + projects) and „Чатове“; the pages live in the „Още“ tab.
   await expect(drawer.getByTestId("side-pinned")).toHaveText("Закачено");
+  await expect(drawer.getByTestId("side-chats")).toHaveText("Чатове");
+  await expect(drawer.getByTestId("side-projects")).toBeVisible();
   await expect(drawer).toContainText("Тестов въпрос от телефона");
   await expect(drawer.getByTestId("side-all")).toContainText("Вижте всички…");
-  await expect(drawer.getByTestId("drawer-new")).toHaveText("Чат");
+  await expect(drawer.getByTestId("drawer-new")).toHaveText("Нов");
   await expect(drawer.getByTestId("me-btn")).toBeVisible();
   await noHorizontalScroll(page);
   await shot(page, "shell-phone-drawer.png");
@@ -329,17 +398,19 @@ test("phone: drawer like the ChatGPT app, mode in the model menu, settings full 
   await expect(page.locator(".side.open")).toHaveCount(0);
   await expect(page.locator(".home h1")).toBeVisible();
 
-  // Чат | Работа sits in the model menu on the phone (as in the ChatGPT app).
-  await page.getByTestId("model-btn").click();
+  // Чат | Работа sits in the model menu on the phone (as in the ChatGPT app); the menu opens from „Още“ → „Модел“.
+  await openModelMenu(page);
   await page.locator(".pop").getByTestId("mode-toggle").getByRole("tab", { name: "Работа" }).click();
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".home h1")).toHaveText("Върху какво ще работим?");
+  await expect(page.locator(".pop")).toHaveCount(0);
+  await expect(page.locator(".home h1")).toContainText("Върху какво ще работим?");
+  await expect(page.locator(".home h1")).toContainText("Изберете проект или започнете");
   await expect(page.getByTestId("home-plugins")).toBeVisible();
   await noHorizontalScroll(page);
   await shot(page, "shell-phone-home-work.png");
 
   await page.locator(".c-plus").click();
-  await expect(page.locator(".pop")).toContainText("Добави снимки и файлове");
+  await expect(page.locator(".pop .lux-h")).toContainText("Възможности с Тед"); // the phone sheet keeps the header
+  await expect(page.locator(".pop")).toContainText("Файлове и папки");          // the Работа root
   await shot(page, "shell-phone-plus.png");
   await page.keyboard.press("Escape");
 
@@ -352,10 +423,14 @@ test("phone: drawer like the ChatGPT app, mode in the model menu, settings full 
   await expect(page.locator(".modal .set-list")).toBeVisible();
   await page.locator(".modal .mh").getByRole("button", { name: "Затвори" }).click();
 
-  // Персонализиране from the drawer opens that settings page directly.
-  await page.locator(".top.ph").getByRole("button", { name: "Меню" }).click();
-  await page.locator(".side.open").getByTestId("side-personal").click();
+  // Персонализиране from the „Още“ tab opens that settings page directly.
+  await page.getByTestId("tab-more").click();
+  await page.getByTestId("more-personal").click();
   await expect(page.locator('.pane[data-pane="personal"] h3')).toHaveText("Персонализиране");
+  await page.locator(".modal .mh").getByRole("button", { name: "Затвори" }).click();
+  // … and its first tile switches back to Чат (a new chat).
+  await setMode(page, "chat");
+  await expect(page.locator(".home h1")).toContainText("Здравей отново, Тест");
   await g.check();
 });
 
@@ -365,8 +440,7 @@ test("desktop reference screenshot at 1366x820 with a finished chat and the Real
   await login(page, "lat=150&rg=1");
   await send(page, "Намери имоти и запиши оглед");
   await expect(lastAnswer(page).getByTestId("actions-card")).toBeVisible();
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /Тест GPT А/ }).click();
+  await pickRgModel(page);
   await expect(page.getByTestId("rg-ind")).toContainText("Използва вашия ChatGPT план");
   await shot(page, "shell-desktop-chat.png");
   await page.setViewportSize(DESKTOP);

@@ -64,7 +64,7 @@ export const ENGINE_NOTE = {
 
 // Чат | Работа (ChatGPT Chat | Work). Both have every capability; Работа allows longer multi-step work.
 export const MODES = [
-  { id: "chat", name: "Чат", hello: "Готови ли сте?", ph: "Попитайте каквото и да е" },
+  { id: "chat", name: "Чат", hello: "С какво да помогна?", ph: "Попитайте Тед" },
   { id: "work", name: "Работа", hello: "Върху какво ще работим?", ph: "Направете каквото и да е" },
 ];
 export const modeOf = (id) => MODES.find((m) => m.id === id) || MODES[0];
@@ -80,6 +80,7 @@ export const HINTS = [
 // Hints armed from elsewhere (not in the root „+“ list): „Още › Видео“ with Real GPT.
 export const EXTRA_HINTS = [
   { id: "video", icon: "film", name: "Видео", prefix: "Направи видео: " },
+  { id: "plan", icon: "bulb", name: "Режим „План“", prefix: "Първо направи план стъпка по стъпка, после го изпълни: " },
 ];
 export const hintOf = (id) => HINTS.find((h) => h.id === id) || EXTRA_HINTS.find((h) => h.id === id) || null;
 

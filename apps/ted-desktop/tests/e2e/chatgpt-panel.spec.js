@@ -1,7 +1,7 @@
 // 0.1.7 „ChatGPT панел“ (docs/CONTRACT.md §23) against the mock: the mock bridge draws a FAKE page (#mock-chatgpt-view,
 // no network) above everything over the rectangle the renderer reports – exactly where MAIN puts its native view.
 import { test, expect } from "@playwright/test";
-import { PHONE, guard, lastAnswer, login, mockCalls, noHorizontalScroll, send, shot } from "./helpers.js";
+import { PHONE, guard, lastAnswer, login, mockCalls, noHorizontalScroll, openModelMenu, pickRgModel, send, shot } from "./helpers.js";
 
 const AGENT = "lat=200&rg=1&consent=all&agent=1&rgStep=12&agentStep=120";
 const SERVER = "lat=200";
@@ -11,11 +11,6 @@ const fake = (page) => page.getByTestId("mock-chatgpt-view");
 const rectOf = (loc) => loc.evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
 const PROMPT = "фасада на къща вечер, топла светлина";
 
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
-}
 // The fake page lies exactly over the placeholder (±1 px for sub-pixel layout).
 async function expectOver(page) {
   await expect(fake(page)).toBeVisible();
@@ -204,9 +199,15 @@ test("overlays hide the native page: Settings, search, a menu over it, the pictu
   await expect(fake(page)).toBeHidden();
   await page.keyboard.press("Escape");
   await expectOver(page);
-  // The chat's „…“ menu drops down over the panel.
-  await page.locator(".top").getByRole("button", { name: "Опции на разговора" }).click();
+  // 0.1.13.5: the chat's menu drops down from the title at the left of the top bar – beside the panel, the page stays.
+  await page.getByTestId("chat-title").click();
   await expect(page.locator(".pop")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(fake(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pop")).toHaveCount(0);
+  // The composer's model menu reaches over the panel: the native page hides while it is open.
+  await openModelMenu(page);
   await expect(fake(page)).toBeHidden();
   await page.keyboard.press("Escape");
   await expectOver(page);

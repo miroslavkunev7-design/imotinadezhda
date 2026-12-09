@@ -2,15 +2,10 @@
 // window.__tedMock.bridge lets a test replace ONE bridge method with the exact shape MAIN returns;
 // window.__tedMock.agentEvent(ev) pushes an AgentEvent as MAIN would.
 import { test, expect } from "@playwright/test";
-import { guard, lastAnswer, login, mockCalls, openActivity, openSettings, send } from "./helpers.js";
+import { guard, lastAnswer, login, mockCalls, openActivity, openModelMenu, openSettings, pickRgModel, send } from "./helpers.js";
 
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
 const idle = (page) => expect(page.locator(".snd")).not.toHaveAttribute("aria-label", "Спри", { timeout: 15000 });
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
-}
 const order = (page) => page.evaluate(() => [...document.querySelectorAll(".thread .msg")].map((m) => (m.classList.contains("u") ? "U:" : "A:") + (m.querySelector(".bub, .ans") || m).innerText.replace(/\s+/g, " ").trim().slice(0, 40)));
 
 test("„Нов проект“ after a timeout: the outcome is unknown – said so, and the list is reloaded (no duplicate by a second click)", async ({ page }) => {
@@ -182,7 +177,7 @@ test("an inline edit left open on an older question closes when a new question i
   await g.check();
 });
 
-test("„+ → Проекти › <проект>“ inside a chat keeps the typed text and the attachment", async ({ page }) => {
+test("„+ → Работи в проект › <проект>“ inside a chat keeps the typed text and the attachment", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=200");
   await send(page, "Първи въпрос");
@@ -191,7 +186,7 @@ test("„+ → Проекти › <проект>“ inside a chat keeps the type
   await page.setInputFiles('[data-testid="files-in"]', { name: "oferta.txt", mimeType: "text/plain", buffer: Buffer.from("тест") });
   await expect(page.locator(".cfile")).toHaveCount(1);
   await page.locator(".c-plus").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /Проекти/ }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /^Работи в проект/ }).click(); // 0.1.13.5 (was „Проекти ›“)
   await page.locator(".pop").getByRole("menuitem", { name: /Тестов казус · продажба/ }).click();
   await expect(page.locator(".toast")).toHaveText("Нов чат в избрания казус.");
   await expect(page.locator("#composer")).toHaveValue("Събери офертите за клиента в този проект");

@@ -1,6 +1,6 @@
 // Window frame, phone layout and the reference screenshots (desktop 1366x860, phone 400x860).
 import { test, expect } from "@playwright/test";
-import { DESKTOP, PHONE, guard, lastAnswer, login, noHorizontalScroll, open, openSettings, send, shot } from "./helpers.js";
+import { DESKTOP, PHONE, guard, lastAnswer, login, noHorizontalScroll, open, openModelMenu, openSettings, send, shot } from "./helpers.js";
 
 for (const [kind, size] of [["desktop", DESKTOP], ["phone", PHONE]]) {
   test(`screenshots and layout · ${kind}`, async ({ page }) => {
@@ -27,8 +27,7 @@ for (const [kind, size] of [["desktop", DESKTOP], ["phone", PHONE]]) {
     await shot(page, `real-${kind}-chat.png`);
     if (kind === "phone") await noHorizontalScroll(page);
 
-    await page.getByTestId("model-btn").click();
-    await expect(page.locator(".pop")).toBeVisible();
+    await openModelMenu(page); // phone: „Още“ → „Модел“ (the level button shows next to „+“ only while there is text)
     await shot(page, `real-${kind}-model.png`);
     await page.keyboard.press("Escape");
     await expect(page.locator(".pop")).toHaveCount(0);
@@ -38,7 +37,9 @@ for (const [kind, size] of [["desktop", DESKTOP], ["phone", PHONE]]) {
       await expect(page.locator(".side.open")).toBeVisible();
       await noHorizontalScroll(page);
       await shot(page, `real-${kind}-drawer.png`);
-      await page.locator(".scrim").click({ position: { x: 380, y: 400 } });
+      // 0.1.13.5: the drawer covers the whole width (as in the ChatGPT app) – it closes with Esc (or a row / „Нов“).
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".side.open")).toHaveCount(0);
       await page.getByRole("button", { name: "Опции на разговора" }).first().waitFor();
     }
     await openSettings(page, "model");

@@ -45,36 +45,49 @@ function useSocRight() {
   return m;
 }
 
-export default function TopBar({ phone, mini, chat, view, temp, setTemp, modelLabel, onModel, modelOpen, mode, setMode, rgOn, manageUsage, onMenu, onExpand, onNewChat, onChatMenu, social }) {
+const Bars = () => <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><path d="M4 8h12M4 15h9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
+const Wave = () => <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><path d="M6 10v4M10 6v12M14 9v6M18 11v2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
+
+// 0.1.13.5 – като новия ChatGPT (артефактът „Тед – нова подредба“).
+// Телефон: кръгли бутони върху снимката – „Меню“ (две линии, златна точка при нещо ново) · модел ▾ · кръгчетата за
+// съобщения · ⏳ / „…“ · „Гласов режим“. Компютър: ← → · заглавието на чата ▾ (действия с чата) ···· Чат | Работа ····
+// ChatGPT план · ◌ Временен · ChatGPT ↗ · нов чат. Моделът и мисленето са в полето за писане („Средно ▾“).
+export default function TopBar({ phone, chat, view, temp, setTemp, modelLabel, onModel, modelOpen, mode, setMode, rgOn, manageUsage, onMenu, onNewChat, onChatMenu, chatMenuOpen, social, onVoice, unread, onBack, onFwd, canBack, canFwd, onChatGpt }) {
   const socRight = useSocRight();
+  // Телефон – точно като артефакта: „Меню“ (златна точка при нещо ново) вляво, „Гласов режим“ вдясно.
+  // В разговор вдясно е хапчето [глас | …] като в приложението ChatGPT. Моделът е в полето за писане (при текст)
+  // и в „Още“; временният чат, Чат | Работа и съобщенията – също в „Още“.
   if (phone) return (
-    <header className="top ph">
-      <button className="ibtn burger" onClick={onMenu} aria-label="Меню"><Icon n="menu" /></button>
-      <button className="mtitle" onClick={onModel} aria-haspopup="menu" aria-expanded={!!modelOpen} data-testid="model-btn">{chat && chat.temporary ? "⏳ " : ""}<span>{modelLabel}</span><Icon n="chev" cls="sm16" /></button>
-      {social || null}
+    <header className="top ph gx">
+      <button className="rb burger" onClick={onMenu} aria-label="Меню"><Bars />{unread ? <span className="rb-dot" aria-hidden="true" /> : null}</button>
       <span className="spacer" />
-      {!chat && view === "chat" ? <button className={"ibtn tmp-i" + (temp ? " on" : "")} onClick={() => setTemp(!temp)} aria-label="Временен чат" aria-pressed={temp} title={TEMP_TITLE}>⏳</button> : null}
-      <button className="ibtn" onClick={onNewChat} aria-label="Нов чат"><Icon n="newchat" /></button>
-      {chat ? <button className="ibtn" onClick={onChatMenu} aria-label="Опции на разговора"><Icon n="dots" /></button> : null}
+      {chat && chat.temporary ? <span className="rb-tmp" title={TEMP_TITLE}>⏳</span> : null}
+      {chat ? (
+        <div className="rb-pill">
+          {onVoice ? <button className="rb" onClick={onVoice} aria-label="Гласов режим" title="Гласов режим"><Wave /></button> : null}
+          <button className="rb" onClick={onChatMenu} aria-label="Опции на разговора" aria-haspopup="menu" aria-expanded={!!chatMenuOpen}><Icon n="dots" /></button>
+        </div>
+      ) : onVoice ? <button className="rb" onClick={onVoice} aria-label="Гласов режим" title="Гласов режим"><Wave /></button> : null}
     </header>
   );
+  const title = chat ? chat.title || "Чат" : temp ? "⏳ Временен чат" : "Нов чат";
   return (
-    <header className="top cg">
+    <header className="top cg gx">
       <div className="top-l">
         <button className="ibtn burger" onClick={onMenu} aria-label="Меню"><Icon n="menu" /></button>
-        {/* No sidebar toggle here: the collapsed sidebar (rail) shows its own, ChatGPT has only one. */}
-        {/* Narrow windows drop the „Real GPT · “ prefix so the model itself stays readable (the full name is the title). */}
-        <button className="mtitle top-model" onClick={onModel} aria-haspopup="menu" aria-expanded={!!modelOpen} data-testid="model-btn" title={modelLabel}>{chat && chat.temporary ? "⏳ " : ""}<span>{String(modelLabel).startsWith("Real GPT · ") ? <><i className="ml-pfx">Real GPT · </i>{String(modelLabel).slice(11)}</> : modelLabel}</span><Icon n="chev" cls="sm16" /></button>
+        <button className="ghost nav-b" onClick={onBack} disabled={!canBack} aria-label="Назад" title="Назад">←</button>
+        <button className="ghost nav-b" onClick={onFwd} disabled={!canFwd} aria-label="Напред" title="Напред">→</button>
+        {chat ? <button className="ghost gx-title" onClick={onChatMenu} aria-haspopup="menu" aria-expanded={!!chatMenuOpen} aria-label={"Опции на разговора – " + title} data-testid="chat-title" title={title}>{chat.temporary ? "⏳ " : ""}<span>{title}</span><Icon n="chev" cls="sm16" /></button>
+          : <span className="ghost gx-title static" data-testid="chat-title">{title}</span>}
         {social && !socRight ? social : null}
       </div>
       <ModeToggle mode={mode} setMode={setMode} />
       <div className="top-r">
-        {chat && chat.temporary ? <span className="tmp-tag">⏳ Временен чат</span> : null}
-        {!chat && view === "chat" ? <button className={"tmp" + (temp ? " on" : "")} onClick={() => setTemp(!temp)} title={TEMP_TITLE} aria-pressed={temp}>⏳<span>Временен</span></button> : null}
+        {rgOn ? <span className="chip rg-ind" data-testid="rg-ind">Използва вашия ChatGPT план<button className="lnk" onClick={manageUsage}>Управление на лимита</button></span> : null}
+        {!chat && view === "chat" ? <button className={"tmp ghost" + (temp ? " on" : "")} onClick={() => setTemp(!temp)} title={TEMP_TITLE} aria-pressed={temp}>◌<span>Временен</span></button> : null}
+        {onChatGpt ? <button className="ghost gx-cg" onClick={onChatGpt} title="Отваря официалния ChatGPT" data-testid="top-chatgpt">ChatGPT ↗</button> : null}
         {social && socRight ? social : null}
-        {chat ? <button className="ibtn" onClick={onChatMenu} aria-label="Опции на разговора"><Icon n="dots" /></button> : null}
         <button className="ibtn newc" onClick={onNewChat} aria-label="Нов чат"><Icon n="newchat" /></button>
-        {rgOn ? <span className="rg-ind" data-testid="rg-ind">Използва вашия ChatGPT план<button className="lnk" onClick={manageUsage}>Управление на лимита</button></span> : null}
       </div>
     </header>
   );

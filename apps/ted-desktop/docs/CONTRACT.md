@@ -1923,3 +1923,34 @@ ted.cloud.call({action, device?:"phone"|"desktop", ...}) -> CloudResult | {ok:fa
 CloudResult = {ok:true, shot:"data:image/jpeg;base64,…", w, h, url, title, persist, status?:"running"|"done"|"confirm"|"login"|"ask",
                answer?, steps?:[{action, say, url?, i?, error?}], pending?:{action:"click", i, x, y, say, label}, login?:{domain, fields:[{i,label,secret}], submit}}
 ```
+
+### 24.2 Плъгини → „Конектори“ (0.1.13.5)
+
+Why: the owner wants real plugins for the business, not an imitation: his own mailbox (Gmail with an app password, ABV…),
+the agency's Facebook page and Instagram, full automation through n8n, a Telegram bot, an MCP server by link, and sites
+with a login that are connected once and then used. Server: `api/_connectors.js`, reached as `/api/voice?fn=connectors`
+(no new function – the Hobby plan allows 12). Staff only (CRM bearer + `nd_is_staff`). Keys, tokens and passwords go only
+to the server, are stored in `nd_secrets` (service role) sealed with AES-256-GCM (key derived like the cloud browser's,
+bound to the CRM user) and are never returned – answers carry masked data only. Webhook and MCP addresses: https only,
+DNS-checked (private, loopback, link-local and metadata addresses refused), redirects not followed, 25 s timeout.
+„Моята поща“ uses `/api/email` unchanged (`email.*` maps to its actions; `email.test` sends a real test e-mail).
+„Сайтове с вход“ reads the cloud browser's sealed session (§24.1) on the server and returns only the domains; `forget`
+returns a new sealed session and closes the warm server tab. Status is read when the section opens or on „Провери“ –
+no timers, no polling, no webhooks. Ted's server agent gets the same connectors as tools (`connectors.list`,
+`automation.run`, `telegram.send`, `meta.posts`, `meta.post`, `mcp.tools`, `mcp.call`); everything that sends, publishes
+or runs something outside first returns a draft and runs only with `confirm:true` after the employee's „да“
+(the `email.preview` → `email.send` pattern); MCP tools the server marks `readOnlyHint` run directly.
+
+```
+ted.connectors.call({action, ...}) -> {ok:true, ...} | {ok:false, code, error, maybeExecuted?}
+  action "list"                                   -> {email, meta, telegram, hooks, mcp}  (status "connected"|"off"|"choose"|"error", masked)
+  action "check" {id:"meta"|"telegram"|"mcp", item?} -> a live check of that connector
+  action "email.providers"|"email.get"|"email.set"|"email.test"|"email.delete"  -> /api/email
+  action "meta.connect" {token} | "meta.select" {page_id} | "meta.posts" {limit?} | "meta.publish" {message, photo_url?, target?} | "meta.disconnect"
+  action "tg.connect" {token} | "tg.find_chat" | "tg.send" {text} | "tg.disconnect"
+  action "hooks.add" {name, url} | "hooks.remove" {id} | "hooks.test" {id} | "hooks.run" {id, payload?}
+  action "mcp.add" {url, name?, token? | header_name+header_value} | "mcp.remove" {id} | "mcp.refresh" {id} | "mcp.call" {id, tool, args?}
+  action "sites.list" | "sites.forget" {domain}   -> the cloud browser's saved sign-ins (domains only)
+```
+
+The mock bridge answers with clearly marked test data („Тестов бот“, „Тестова страница“, example.test addresses).

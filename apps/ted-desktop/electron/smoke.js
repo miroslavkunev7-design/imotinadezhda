@@ -23,6 +23,7 @@ export const TED_SURFACE = {
   email: ["confirmSend"],
   voice: ["tts", "transcribe"],
   cloud: ["call"], // „Компютърът на Дот“ (§24.1)
+  connectors: ["call"], // Плъгини → Конектори (§24.2)
   store: ["getSettings", "setSettings", "loadChats", "saveChats", "clearLocal"],
   realgpt: ["status", "signIn", "cancelSignIn", "signOut", "models", "send", "cancel", "onDelta", "consent", "setConsent", "approve", "onEvent", "openInChatGpt"],
   files: ["add", "read", "extract", "open", "save", "forget"],

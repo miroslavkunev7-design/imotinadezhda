@@ -33,7 +33,7 @@ test.describe("Дот на телефона", () => {
     await page.getByTestId("ds-cat-hat").click();
     await page.getByTestId("ds-hat-hard").click();
     await page.getByTestId("ds-cat-color").click();
-    await expect(page.locator(".ds-grid.colors .ds-opt")).toHaveCount(16);
+    await expect(page.locator(".ds-grid.colors .ds-opt")).toHaveCount(20);
     await shot(page, "3-look");
     await page.getByTestId("dsu-next").click();
     await page.getByTestId("dsu-create").click();

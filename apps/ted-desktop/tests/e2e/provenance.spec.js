@@ -3,7 +3,7 @@
 // strict card (only „Разреши“/„Откажи“); otherwise a model-built address asks only in a chat with CRM data – once per
 // site, „Разреши за този сайт“ holds for the rest of the chat. Mock build only; every value is fictional; no network.
 import { test, expect } from "@playwright/test";
-import { guard, login, mockCalls, send } from "./helpers.js";
+import { guard, login, mockCalls, openModelMenu, pickRgModel, send } from "./helpers.js";
 
 const AGENT = "lat=200&rg=1&consent=all&agent=1&rgStep=12&agentStep=80";
 const SITES = ["imot.bg", "olx.bg", "bazar.bg", "alo.bg"];
@@ -12,11 +12,6 @@ const rgAnswer = (page) => rgAnswers(page).last();
 const finished = (a) => expect(a.locator(".macts")).toBeVisible({ timeout: 15000 });
 const webCards = (page) => page.locator('[data-testid="approval-card"][data-kind="web"]');
 
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
-}
 // Counts every „web“ card that ever appears (cards leave the page once decided).
 async function countWebCards(page) {
   const seen = { all: 0, strict: 0 };

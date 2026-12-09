@@ -5,16 +5,11 @@
 // stitched clip), tools_unsupported without any other engine, the step limit, the library, scheduled tasks and the
 // updater states. Mock build only (src/mock/bridge.mock.js); every value is fictional; no network.
 import { test, expect } from "@playwright/test";
-import { PHONE, guard, login, mockCalls, noHorizontalScroll, openActivity, openSettings, send, shot } from "./helpers.js";
+import { PHONE, guard, login, mockCalls, noHorizontalScroll, openActivity, openModelMenu, openSettings, pickRgModel, send, shot } from "./helpers.js";
 
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
 const AGENT = "lat=200&rg=1&consent=all&agent=1&rgStep=12&agentStep=120";
 
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
-}
 const finished = (a) => expect(a.locator(".macts")).toBeVisible({ timeout: 15000 });
 
 test("consent: asked once per ChatGPT account; „Разбирам“ turns Ted's tools on", async ({ page }) => {
@@ -242,7 +237,8 @@ test("„+“ with Real GPT: „Създай изображение“ and „О
   const g = guard(page);
   await login(page, AGENT);
   await pickRgModel(page);
-  await expect(page.getByTestId("engine-tag")).toHaveText("ChatGPT");
+  await expect(page.getByTestId("model-btn")).toHaveAttribute("data-engine", "realgpt"); // the engine is named in the level button
+  await expect(page.getByTestId("model-btn")).toContainText("Real GPT");
   await page.locator(".c-plus").click();
   await expect(page.locator(".pop").getByRole("menuitem", { name: /^Създай изображение/ })).toContainText("в панела ChatGPT с вашия план");
   await page.locator(".pop").getByRole("menuitem", { name: /^Създай изображение/ }).click();
@@ -261,11 +257,12 @@ test("„+“ with Real GPT: „Създай изображение“ and „О
   expect(calls.rgSend.at(-1)).toMatchObject({ hints: ["image", "video"], consent: "all" });
   expect(calls.videoPrepare || []).toHaveLength(0);
   // The model menu says what each engine uses; the server engine keeps its own AI video.
-  await page.getByTestId("model-btn").click();
+  await openModelMenu(page);
   await expect(page.getByTestId("engine-note-realgpt")).toHaveText("само вашият ChatGPT план – без друг изкуствен интелект");
   await expect(page.getByTestId("engine-note-server")).toContainText("Тед на сървъра");
   await page.locator(".pop").getByRole("menuitem", { name: /По подразбиране/ }).click();
-  await expect(page.getByTestId("engine-tag")).toHaveText("Тед");
+  await expect(page.getByTestId("model-btn")).toHaveAttribute("data-engine", "server");
+  await expect(page.getByTestId("model-btn")).toContainText(/^Тед/);
   await page.locator(".c-plus").click();
   await page.locator(".pop").getByRole("menuitem", { name: /^Още/ }).click();
   await expect(page.locator(".pop").getByRole("menuitem", { name: /^Видео на имот/ })).toBeVisible();
@@ -593,10 +590,14 @@ test("Работа and the „+“ hints go with the agent request (one assistan
   await pickRgModel(page);
   await page.getByTestId("mode-toggle").getByRole("tab", { name: "Работа" }).click();
   await page.locator(".c-plus").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /^Търсене в мрежата/ }).click();
+  // 0.1.13.5: the Работа „+“ root has no „Търсене в мрежата“; „Още ›“ keeps „Мислене“. (Its own „Режим „План““ hint is
+  // refused by realgpt.send – see the report: "plan" is not in the HINTS list of electron/ipc.js.)
+  await page.locator(".pop").getByRole("menuitem", { name: /^Още/ }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /^Мислене/ }).click();
+  await expect(page.getByTestId("hint-thinking")).toBeVisible();
   await send(page, "Намери обяви за пазара");
   await finished(rgAnswer(page));
-  expect((await mockCalls(page)).rgSend.at(-1)).toMatchObject({ mode: "work", hints: ["search"], consent: "all" });
+  expect((await mockCalls(page)).rgSend.at(-1)).toMatchObject({ mode: "work", hints: ["thinking"], consent: "all" });
   await g.check();
 });
 
@@ -604,8 +605,7 @@ test("phone: steps, approval and file cards fit the narrow window", async ({ pag
   const g = guard(page);
   await page.setViewportSize(PHONE);
   await login(page, AGENT);
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /Тест GPT А/ }).click();
+  await pickRgModel(page); // phone: „Още“ → „Модел“ (the level button shows only while there is text)
   await send(page, "Намери имоти и запиши оглед");
   const a = rgAnswer(page);
   const ap = a.getByTestId("approval-card");

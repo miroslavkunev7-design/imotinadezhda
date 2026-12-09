@@ -1,0 +1,147 @@
+// Тестови конектори (§24.2) за мок моста: същите отговори като api/_connectors.js, но с измислени и ясно маркирани
+// данни („Тестов бот“, „Тестова страница“, адреси в example.test). Нищо не излиза в мрежата. Пази състояние в паметта.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const ACTIONS = ["list", "check", "email.providers", "email.get", "email.set", "email.test", "email.delete", "meta.connect", "meta.select", "meta.posts", "meta.publish", "meta.disconnect",
+  "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "sites.list", "sites.forget"];
+const PROVIDERS = [
+  { id: "gmail", name: "Gmail", hint: "Нужна е „Парола за приложение“ (Google акаунт → Сигурност → Потвърждаване в 2 стъпки → Пароли за приложения). Обикновената парола не работи." },
+  { id: "abv", name: "ABV.bg", hint: "Паролата на пощата. Ако имате двустепенна защита – парола за приложения от настройките на ABV." },
+  { id: "mailbg", name: "Mail.bg", hint: "Паролата на пощата в Mail.bg." },
+  { id: "outlook", name: "Outlook / Hotmail", hint: "Парола за приложение от Microsoft акаунта." },
+  { id: "yahoo", name: "Yahoo", hint: "Парола за приложение от Yahoo." },
+  { id: "icloud", name: "iCloud", hint: "App-specific password от appleid.apple.com." },
+  { id: "domain", name: "Поща на домейна (@imotinadezhda.bg)", hint: "API ключ от resend.com (тест)." },
+  { id: "custom", name: "Друг (ръчно)", hint: "Данните за SMTP от вашия доставчик." },
+];
+const maskEmail = (e) => { const m = /^([^@]*)@(.+)$/.exec(String(e || "")); return m ? m[1].slice(0, 2) + "•••@" + m[2] : ""; };
+const maskUrl = (u) => { try { const x = new URL(u); const p = x.pathname.length > 18 ? x.pathname.slice(0, 9) + "…" + x.pathname.slice(-4) : x.pathname; return x.hostname + (p === "/" ? "" : p); } catch { return ""; } };
+const TOOLS = [
+  { name: "search_listings", title: "Търси обяви (тест)", description: "Тестов инструмент: търси измислени обяви по град.", schema: { type: "object", properties: { city: { type: "string" } } }, readOnly: true, destructive: false },
+  { name: "create_lead", title: "Ново запитване (тест)", description: "Тестов инструмент: създава измислено запитване.", schema: { type: "object", properties: { name: { type: "string" }, phone: { type: "string" } } }, readOnly: false, destructive: false },
+];
+
+export function createMockConnectors({ onCall } = {}) {
+  // ?conn=all – всичко свързано (за екранни снимки и тестове); по подразбиране: нищо не е свързано
+  let all = false;
+  try { all = typeof location !== "undefined" && new URLSearchParams(location.search).get("conn") === "all"; } catch { all = false; }
+  const st = {
+    email: all ? { provider: "gmail", email: "test.broker@example.test", at: "2026-12-01T09:00:00.000Z" } : null,
+    meta: all ? { page: { id: "1000", name: "Тестова страница · Имоти", link: "https://example.test/fb/1000", instagram: { username: "test_imoti" } } } : null,
+    metaPending: null,
+    tg: all ? { bot: { id: 1, username: "test_imoti_bot", name: "Тестов бот" }, chat: { title: "Тестов Брокер", type: "private" } } : null,
+    hooks: all ? [{ id: "h1", name: "Нов клиент → n8n (тест)", url: "https://n8n.example.test/webhook/0f9a1c2b3d4e5f60718293a4b5c6d7e8", at: Date.now(), last: null }] : [],
+    mcp: all ? [{ id: "m1", name: "Тестов MCP", url: "https://mcp.example.test/mcp", auth: "Bearer ••••1234", server: { name: "test-mcp", version: "1.0.0", protocol: "2025-06-18" }, tools: clone(TOOLS), at: Date.now(), checked: Date.now() }] : [],
+    sites: all ? [{ domain: "imot.bg", cookies: 6, current: true }, { domain: "olx.bg", cookies: 3, current: false }] : [],
+  };
+  const pubHook = (h) => ({ id: h.id, name: h.name, target: maskUrl(h.url), at: h.at, last: h.last });
+  const pubMcp = (m) => ({ id: m.id, name: m.name, target: maskUrl(m.url), auth: m.auth, server: m.server, tools: m.tools, at: m.at, checked: m.checked });
+  const no = (error, code = "rejected") => ({ ok: false, error, code });
+  const list = () => ({
+    ok: true,
+    email: st.email ? { status: "connected", account: maskEmail(st.email.email), provider: st.email.provider, at: st.email.at, agency: true } : { status: "off", agency: true },
+    meta: st.meta ? { status: "connected", page: clone(st.meta.page), account: st.meta.page.name, fb_app: false } : st.metaPending ? { status: "choose", choose: clone(st.metaPending), fb_app: false } : { status: "off", fb_app: false },
+    telegram: st.tg ? { status: "connected", bot: clone(st.tg.bot), account: "@" + st.tg.bot.username, chat: st.tg.chat ? clone(st.tg.chat) : null } : { status: "off" },
+    hooks: { status: st.hooks.length ? "connected" : "off", items: st.hooks.map(pubHook) },
+    mcp: { status: st.mcp.length ? "connected" : "off", items: st.mcp.map(pubMcp) },
+  });
+
+  async function call(args) {
+    const a = args && typeof args === "object" ? args : {};
+    if (onCall) onCall(a.action);
+    if (!ACTIONS.includes(a.action)) return no("Невалидно действие за конекторите.", "invalid");
+    await sleep(80);
+    const https = (u) => { try { return new URL(String(u)).protocol === "https:"; } catch { return false; } };
+    switch (a.action) {
+      case "list": return list();
+      case "check":
+        if (a.id === "meta") return st.meta ? { ok: true, page: { ...clone(st.meta.page), fans: 1234, followers: 1300 } } : no("Няма свързана Facebook страница (тест).");
+        if (a.id === "telegram") return st.tg ? { ok: true, bot: clone(st.tg.bot), chat: st.tg.chat } : no("Няма свързан Telegram бот (тест).");
+        if (a.id === "mcp") { const m = st.mcp.find((x) => x.id === a.item); if (!m) return no("Няма такъв MCP сървър."); m.checked = Date.now(); return { ok: true, server: pubMcp(m) }; }
+        return no("Непознат конектор.", "invalid");
+      case "email.providers": return { ok: true, providers: clone(PROVIDERS) };
+      case "email.get": return { ok: true, settings: st.email ? { provider: st.email.provider, email: st.email.email, at: st.email.at } : null, agency: { provider: "domain", email: "office@example.test" }, admin: false, account_email: "test.broker@example.test" };
+      case "email.set": case "email.test": {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(a.email || ""))) return { ok: false, error: "Невалиден имейл адрес", code: "http", status: 400 };
+        if (!a.password && !(st.email && st.email.email === a.email)) return { ok: false, error: "Въведете паролата (за приложения) на пощата", code: "http", status: 400 };
+        if (a.password === "грешна") return no("Пощата отказа входа – проверете адреса и паролата (тест).");
+        const cfg = { provider: a.provider || "custom", email: a.email, at: new Date().toISOString() };
+        if (a.action === "email.set") st.email = cfg;
+        return { ok: true, settings: cfg, verified: true, sent_to: a.action === "email.test" ? a.email : null };
+      }
+      case "email.delete": st.email = null; return { ok: true };
+      case "meta.connect": {
+        const t = String(a.token || "");
+        if (t.length < 20) return { ok: false, error: "Поставете ключа за достъп (access token) от Meta – дълъг низ без интервали.", code: "http", status: 400 };
+        if (/BAD/.test(t)) return no("Ключът за Facebook е невалиден или изтекъл – създайте нов и свържете отново (тест).");
+        if (/USER/.test(t)) { st.metaPending = [{ id: "1000", name: "Тестова страница · Имоти", instagram: "test_imoti", canPost: true }, { id: "2000", name: "Втора тестова страница", instagram: null, canPost: true }]; return { ok: true, connected: false, choose: clone(st.metaPending) }; }
+        st.meta = { page: { id: "1000", name: "Тестова страница · Имоти", link: "https://example.test/fb/1000", instagram: { username: "test_imoti" } } };
+        return { ok: true, connected: true, page: clone(st.meta.page) };
+      }
+      case "meta.select": {
+        const p = (st.metaPending || []).find((x) => x.id === a.page_id); if (!p) return no("Страницата не е намерена – свържете отново.");
+        st.meta = { page: { id: p.id, name: p.name, link: "https://example.test/fb/" + p.id, instagram: p.instagram ? { username: p.instagram } : null } }; st.metaPending = null;
+        return { ok: true, connected: true, page: clone(st.meta.page) };
+      }
+      case "meta.posts": if (!st.meta) return no("Няма свързана Facebook страница (тест).");
+        return { ok: true, page: clone(st.meta.page), posts: [
+          { id: "1000_1", text: "Тестова публикация: двустаен в Тестоград, 89 000 €.", at: "2026-12-08T10:00:00+0000", link: "https://example.test/fb/1000_1", picture: null, comments_total: 2, comments: [{ from: "Тестов Коментиращ", text: "Каква е квадратурата?", at: "2026-12-08T11:00:00+0000" }, { from: "Тестов Клиент", text: "Свободен ли е още?", at: "2026-12-08T12:00:00+0000" }] },
+          { id: "1000_2", text: "Тестова публикация: къща с двор (измислена).", at: "2026-12-05T09:00:00+0000", link: "https://example.test/fb/1000_2", picture: null, comments_total: 0, comments: [] },
+        ] };
+      case "meta.publish": {
+        if (!st.meta) return no("Няма свързана Facebook страница (тест).");
+        if (!a.message && !a.photo_url) return { ok: false, error: "Напишете текст или дайте линк към снимка.", code: "http", status: 400 };
+        if (a.photo_url && !https(a.photo_url)) return { ok: false, error: "Линкът към снимката трябва да е https://", code: "http", status: 400 };
+        if (a.target && a.target !== "facebook" && !a.photo_url) return { ok: false, error: "Instagram изисква снимка – дайте https линк към снимка.", code: "http", status: 400 };
+        const out = { ok: true, page: clone(st.meta.page) };
+        if (a.target !== "instagram") out.facebook = { id: "1000_99", link: "https://example.test/fb/1000_99" };
+        if (a.target === "instagram" || a.target === "both") out.instagram = { id: "ig_99", link: "https://example.test/ig/99" };
+        return out;
+      }
+      case "meta.disconnect": st.meta = null; st.metaPending = null; return { ok: true, disconnected: true };
+      case "tg.connect":
+        if (!/^\d{5,15}:[A-Za-z0-9_-]{30,64}$/.test(String(a.token || ""))) return { ok: false, error: "Ключът на бота изглежда като 123456789:AA… – копирайте го от @BotFather.", code: "http", status: 400 };
+        st.tg = { bot: { id: 1, username: "test_imoti_bot", name: "Тестов бот" }, chat: null };
+        return { ok: true, connected: true, bot: clone(st.tg.bot), chat: null };
+      case "tg.find_chat": if (!st.tg) return no("Няма свързан Telegram бот (тест).");
+        st.tg.chat = { title: "Тестов Брокер", type: "private" }; return { ok: true, chat: clone(st.tg.chat), bot: clone(st.tg.bot) };
+      case "tg.send": if (!st.tg) return no("Няма свързан Telegram бот (тест).");
+        if (!st.tg.chat) return no("Ботът още не знае до кой чат да праща – пишете /start на бота и натиснете „Намери чата“.");
+        if (!String(a.text || "").trim()) return { ok: false, error: "Напишете текст на съобщението.", code: "http", status: 400 };
+        return { ok: true, sent: true, message_id: 101, chat: clone(st.tg.chat), bot: clone(st.tg.bot) };
+      case "tg.disconnect": st.tg = null; return { ok: true, disconnected: true };
+      case "hooks.add": {
+        if (!String(a.name || "").trim()) return { ok: false, error: "Дайте име на автоматизацията.", code: "http", status: 400 };
+        if (!https(a.url)) return { ok: false, error: "Адресът трябва да започва с https://", code: "http", status: 400 };
+        if (/\/\/(localhost|127\.|10\.|192\.168\.)/.test(String(a.url))) return { ok: false, error: "Вътрешни адреси не са разрешени.", code: "http", status: 400 };
+        const h = { id: "h" + (st.hooks.length + 1) + Date.now().toString(36), name: String(a.name).trim(), url: String(a.url), at: Date.now(), last: null };
+        st.hooks.push(h); return { ok: true, hook: pubHook(h), items: st.hooks.map(pubHook) };
+      }
+      case "hooks.remove": st.hooks = st.hooks.filter((h) => h.id !== a.id); return { ok: true, items: st.hooks.map(pubHook) };
+      case "hooks.test": case "hooks.run": {
+        const h = st.hooks.find((x) => x.id === a.id); if (!h) return no("Няма такава автоматизация.");
+        if (a.action === "hooks.run" && typeof a.payload === "string" && a.payload.trim()) { try { JSON.parse(a.payload); } catch { return { ok: false, error: "Данните не са валиден JSON.", code: "http", status: 400 }; } }
+        h.last = { status: 200, success: true, at: Date.now(), test: a.action === "hooks.test" };
+        return { ok: true, name: h.name, status: 200, success: true, ms: 312, content_type: "application/json", response: '{"message":"Workflow was started (тест)"}', truncated: false };
+      }
+      case "mcp.add": {
+        if (!https(a.url)) return { ok: false, error: "Адресът трябва да започва с https://", code: "http", status: 400 };
+        if (/fail/.test(String(a.url))) return no("MCP сървърът отказа достъпа (HTTP 401) – проверете ключа/заглавката.");
+        const m = { id: "m" + Date.now().toString(36), name: String(a.name || "").trim() || "Тестов MCP", url: String(a.url), auth: a.token ? "Bearer ••••" + String(a.token).slice(-4) : a.header_name ? a.header_name + ": ••••" + String(a.header_value || "").slice(-4) : "без ключ", server: { name: "test-mcp", version: "1.0.0", protocol: "2025-06-18" }, tools: clone(TOOLS), at: Date.now(), checked: Date.now() };
+        st.mcp.push(m); return { ok: true, server: pubMcp(m), items: st.mcp.map(pubMcp) };
+      }
+      case "mcp.remove": st.mcp = st.mcp.filter((m) => m.id !== a.id); return { ok: true, items: st.mcp.map(pubMcp) };
+      case "mcp.refresh": { const m = st.mcp.find((x) => x.id === a.id); if (!m) return no("Няма такъв MCP сървър."); m.checked = Date.now(); return { ok: true, server: pubMcp(m) }; }
+      case "mcp.call": {
+        const m = st.mcp.find((x) => x.id === a.id); if (!m) return no("Няма такъв MCP сървър.");
+        let args = a.args || {};
+        if (typeof args === "string") { try { args = args.trim() ? JSON.parse(args) : {}; } catch { return { ok: false, error: "Аргументите не са валиден JSON.", code: "http", status: 400 }; } }
+        return { ok: true, server: m.name, tool: a.tool, is_error: false, text: "Тестов резултат от „" + a.tool + "“ с " + JSON.stringify(args) + " (измислени данни).", truncated: false };
+      }
+      case "sites.list": return { ok: true, sites: clone(st.sites), url: st.sites[0] ? st.sites[0].domain : "" };
+      case "sites.forget": st.sites = st.sites.filter((s) => s.domain !== a.domain); return { ok: true, sites: clone(st.sites), forgot: a.domain };
+      default: return no("Невалидно действие.", "invalid");
+    }
+  }
+  return { call };
+}

@@ -1,6 +1,6 @@
 // Voice fixes of the 0.1.11 agent debugging round: Chromium's fake microphone, mock build only, no network.
 import { test, expect } from "@playwright/test";
-import { guard, login, mockCalls, open, send } from "./helpers.js";
+import { guard, login, mockCalls, open, openModelMenu, pickRgModel, send } from "./helpers.js";
 
 test.use({
   permissions: ["microphone"],
@@ -21,11 +21,6 @@ async function speakInVoiceMode(page, said) {
   await page.waitForTimeout(900);
   await voice.getByRole("button", { name: "Микрофон" }).click();
   return voice;
-}
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
 }
 
 test("voice mode: a failed answer (HTTP 502, may have run) is shown in the overlay, which covers the thread", async ({ page }) => {

@@ -68,7 +68,71 @@ export function dotItems(chats, busy) {
   return out.sort((a, b) => b.at - a.at);
 }
 
-export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onComputer, openChat, openView, onPersonal, onDelete, toast }) {
+/* 0.1.13.5 – „CRM“: истински данни от CRM базата на агенцията (само четене, по заявка – когато отворите раздела или
+   натиснете „Обнови“; никакви таймери). Всеки ред има „Възложи на {име}“ – задачата отива в разговора с Дот, а той
+   работи с инструментите на CRM на сървъра на Тед (записи – само с одобрение). */
+const todayISO = (add = 0) => { const d = new Date(); d.setDate(d.getDate() + add); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const money = (n) => (typeof n === "number" && isFinite(n) ? Math.round(n).toLocaleString("bg-BG") + " €" : "—");
+const arr = (x, k) => (Array.isArray(x) ? x : x && Array.isArray(x[k]) ? x[k] : []);
+async function crmRead(tool, input) {
+  const r = await call(() => ted.crm.read(tool, input || {}));
+  return r && r.ok ? { ok: true, data: r.result } : { ok: false, error: (r && r.error) || "CRM не отговори." };
+}
+export function DotCrm({ nm, onAssign }) {
+  const [st, setSt] = useState({ status: "loading" });
+  async function load() {
+    setSt((x) => ({ ...x, status: "loading" }));
+    const [sum, cal, inq] = await Promise.all([
+      crmRead("reports.summary", {}),
+      crmRead("calendar.list", { from: todayISO(0), to: todayISO(7) }),
+      crmRead("inquiries.list", {}),
+    ]);
+    setSt({ status: "ok", sum, cal, inq });
+  }
+  useEffect(() => { load(); }, []);
+  const as = (text) => onAssign(text);
+  const Assign = ({ text, label }) => <button className="b dot-assign" onClick={() => as(text)} title={"Възложи на " + nm}><Icon n="sparkle" />{label || "Възложи на " + nm}</button>;
+  const Err = ({ r }) => <div className="dot-empty err-t">Не се зареди: {r.error} <button className="lnk" onClick={load}>Опитай отново</button></div>;
+  if (st.status === "loading" && !st.sum) return <div className="dot-crm" data-testid="dot-crm"><div className="dot-empty"><i className="spin" /> Чета от CRM…</div></div>;
+  const s = st.sum && st.sum.ok ? st.sum.data || {} : null;
+  const ev = st.cal && st.cal.ok ? arr(st.cal.data, "events") : [];
+  const inqAll = st.inq && st.inq.ok ? arr(st.inq.data, "inquiries") : [];
+  const inq = inqAll.filter((q) => !q.status || /ново/i.test(String(q.status))).slice(0, 8);
+  const tiles = s ? [
+    ["Клиенти", s.clients], ["Активни имоти", s.properties_active], ["Публикувани", s.properties_published],
+    ["Отворени сделки", s.deals_open], ["Предстоящи събития", s.events_upcoming], ["Очаквана комисиона", money(s.commission_expected)],
+  ] : [];
+  return (
+    <div className="dot-crm" data-testid="dot-crm">
+      <div className="dot-crm-h"><span className="dot-live"><i />Свързан с CRM на агенцията · само четене</span>
+        <button className="b dot-assign" onClick={load} disabled={st.status === "loading"} data-testid="dot-crm-refresh"><Icon n="refresh" />{st.status === "loading" ? "Обновявам…" : "Обнови"}</button></div>
+
+      <div className="sec-h">Обобщение</div>
+      {s ? <div className="dot-tiles">{tiles.map(([t, v]) => <div key={t} className="dot-tile"><b>{v == null ? "—" : v}</b><small>{t}</small></div>)}</div> : <Err r={st.sum} />}
+      {s ? <div className="dot-crm-acts">
+        <Assign label="План за деня" text="Направи ми план за деня от CRM: огледите и срещите днес, новите запитвания и кои три неща да свърша първо." />
+        <Assign label="Отворени сделки" text="Прегледай отворените сделки в CRM и ми кажи кои са застинали и какво да предприема за всяка." />
+      </div> : null}
+
+      <div className="sec-h mt">Календар · следващите 7 дни</div>
+      {st.cal && !st.cal.ok ? <Err r={st.cal} /> : ev.length ? ev.slice(0, 10).map((e, i) => (
+        <div key={e.id || i} className="dot-row"><Icon n="calendar" /><span className="tx"><b>{e.title || e.type || "Събитие"}</b>
+          <small>{[e.date, e.from, e.client, e.type].filter(Boolean).join(" · ")}</small></span>
+          <Assign text={"Подготви ме за „" + (e.title || "събитието") + "“ на " + [e.date, e.from].filter(Boolean).join(" ") + (e.client ? " с " + e.client : "") + ": досие на клиента, имота и какво да предложа."} label="Подготви ме" /></div>
+      )) : <div className="dot-empty">Няма събития през следващите 7 дни.</div>}
+
+      <div className="sec-h mt">Нови запитвания</div>
+      {st.inq && !st.inq.ok ? <Err r={st.inq} /> : inq.length ? inq.map((q, i) => (
+        <div key={q.id || i} className="dot-row"><Icon n="mail" /><span className="tx"><b>{q.name || "Запитване"}{q.kind ? " · " + q.kind : ""}</b>
+          <small>{[q.property, q.phone, q.email].filter(Boolean).join(" · ") || "без данни за контакт"}</small></span>
+          <Assign text={"Обработи новото запитване от " + (q.name || "клиент") + (q.property ? " за " + q.property : "") + (q.id ? " (запитване " + q.id + ")" : "") + ": провери в CRM дали е наш клиент, намери подходящи имоти и подготви чернова на отговор за одобрение."} label="Обработи" /></div>
+      )) : <div className="dot-empty">Няма нови запитвания.</div>}
+      <p className="dot-note">Данните са от CRM по правата на вашия акаунт и се четат само когато отворите този раздел или натиснете „Обнови“.</p>
+    </div>
+  );
+}
+
+export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onComputer, openChat, openView, onPersonal, onDelete, toast, onAssign }) {
   const d = dot || {};
   const nm = d.name || "Дот";
   const [tab, setTab] = useState("activity");
@@ -129,7 +193,7 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
       </div>
 
       <div className="seg dot-seg" role="tablist">
-        {[["activity", "Активност"], ["sched", "Планирани"], ["custom", "Персонализирай"], ["look", "Външен вид"]].map(([k, t]) => (
+        {[["activity", "Активност"], ["crm", "CRM"], ["sched", "Планирани"], ["custom", "Персонализирай"], ["look", "Външен вид"]].map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)} data-testid={"dot-tab-" + k}>{t}</button>
         ))}
       </div>
@@ -148,6 +212,8 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
           <div className="sec-h mt">Готово</div>
           {done.length ? done.map(row) : <div className="dot-empty">Задачите, които {nm} свърши, ще са тук.</div>}
         </div>
+      ) : tab === "crm" ? (
+        <DotCrm nm={nm} onAssign={onAssign || (() => {})} />
       ) : tab === "sched" ? (
         <div className="dot-custom">
           <div className="sec-h">Планирани задачи</div>

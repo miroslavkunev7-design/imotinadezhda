@@ -61,5 +61,36 @@ export function createCloud({ session, store }) {
     if (typeof rest.shot === "string" && !rest.shot.startsWith("data:image/jpeg;base64,")) delete rest.shot;
     return { ok: true, ...rest };
   }
-  return { call };
+
+  /* „Сайтове с вход“ (§24.2): сървърът разчита пазената сесия и връща само домейните (без бисквитките) */
+  async function connectorsPost(json) {
+    try {
+      const res = await session.authed({ url: SITE + "/api/voice?fn=connectors", method: "POST", json, timeoutMs: 20000 });
+      const j = res.json || {};
+      return res.ok && j.ok ? { ok: true, j } : fail(res.status === 401 ? "auth" : "http", (typeof j.error === "string" && j.error) || "Сървърът върна грешка (HTTP " + res.status + ").", res.ok ? undefined : res.status);
+    } catch (e) {
+      return e.code === "auth" ? fail("auth", "Сесията е изтекла – влезте отново.") : fail(e.code === "timeout" ? "timeout" : "network", "Няма връзка със сървъра.");
+    }
+  }
+  async function sites() {
+    const user = uid();
+    if (!user) return fail("auth", "Влезте в Тед.");
+    const blob = st.get(user);
+    if (!blob) return { ok: true, sites: [], url: "" };
+    const r = await connectorsPost({ action: "sites.list", session: blob });
+    return r.ok ? { ok: true, sites: Array.isArray(r.j.sites) ? r.j.sites : [], url: typeof r.j.url === "string" ? r.j.url : "" } : r;
+  }
+  async function forget(domain) {
+    const user = uid();
+    if (!user) return fail("auth", "Влезте в Тед.");
+    const blob = st.get(user);
+    if (!blob) return { ok: true, sites: [] };
+    const r = await connectorsPost({ action: "sites.forget", session: blob, domain: String(domain || "").slice(0, 253) });
+    if (!r.ok) return r;
+    // отвореният на сървъра раздел още държи старите бисквитки – затваря се, за да не ги запише обратно
+    try { await session.authed({ url: SITE + "/api/voice?fn=browser", method: "POST", json: { action: "reset" }, timeoutMs: 15000 }); } catch { /* следващото отваряне пак ползва новата сесия */ }
+    if (typeof r.j.session === "string" && r.j.session.startsWith("v1.")) st.set(user, r.j.session);
+    return { ok: true, sites: Array.isArray(r.j.sites) ? r.j.sites : [], forgot: r.j.forgot };
+  }
+  return { call, sites, forget };
 }

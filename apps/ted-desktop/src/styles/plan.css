@@ -1,0 +1,113 @@
+/* 0.1.13.5 „Карти на плана“ (src/components/PlanCards.jsx): план, чеклист, етапи и обобщение с числа като богата карта.
+   Windows/по подразбиране: дълбоко бордо с тънка златна рамка, кремав текст, зелено за напредъка (≥4.5:1 върху картата).
+   Mac (html.os-mac): тъмен графит с червен акцент. Всичко е под .plan-card, за да не пипа останалия Markdown. */
+.plan-card{
+  --pc-bg:linear-gradient(160deg,#2a0d16 0%,#1d0a10 58%,#160609 100%);
+  --pc-line:rgba(233,179,60,.55);--pc-line-2:rgba(233,179,60,.18);
+  --pc-ink:#fbeedb;--pc-muted:#d3b89c;--pc-gold:#f2c35f;--pc-green:#4ade80;--pc-green-2:#22c55e;
+  --pc-track:rgba(255,236,210,.1);--pc-row:rgba(255,236,210,.045);--pc-row-h:rgba(255,236,210,.085);
+  position:relative;margin:10px 0 16px;padding:20px 20px 18px;border-radius:18px;
+  background:var(--pc-bg);border:1px solid var(--pc-line);color:var(--pc-ink);
+  box-shadow:inset 0 1px 0 rgba(255,233,190,.12),0 18px 38px -18px rgba(20,0,6,.75),0 2px 6px rgba(20,0,6,.25);
+  font:400 15.5px/1.5 var(--f-text);overflow:hidden;max-width:640px;isolation:isolate
+}
+.plan-card::before{content:"";position:absolute;inset:0 0 auto 0;height:1px;z-index:-1;
+  background:linear-gradient(90deg,transparent,rgba(253,207,112,.75) 30%,rgba(255,244,210,.9) 50%,rgba(253,207,112,.75) 70%,transparent)}
+.plan-card::after{content:"";position:absolute;right:-60px;top:-80px;width:220px;height:220px;border-radius:50%;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle,rgba(233,179,60,.12),transparent 70%)}
+
+/* the same Markdown inside the card, recoloured for the dark ground */
+.md .plan-card b,.ans .md .plan-card b{color:inherit}
+.md .plan-card a.md-a,.ans .md .plan-card a.md-a{color:var(--pc-gold);text-decoration-color:rgba(242,195,95,.45)}
+.md .plan-card code.ic{background:rgba(255,236,210,.1);color:var(--pc-ink);border-color:transparent}
+.md .plan-card ul,.md .plan-card ol{color:inherit}
+
+.plan-card .pc-head{display:flex;flex-direction:column;gap:3px;margin:0 0 12px}
+.plan-card .pc-eye{font:700 11.5px/1.2 var(--f-text);letter-spacing:.14em;text-transform:uppercase;color:var(--pc-gold)}
+.plan-card .pc-title,.ans .md .plan-card .pc-title{margin:0;font:700 22px/1.22 var(--f-title);color:var(--pc-ink);letter-spacing:.005em;overflow-wrap:anywhere}
+
+/* score: big green fraction + percent */
+.plan-card .pc-score{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 10px}
+.plan-card .pc-frac,.ans .md .plan-card .pc-frac{font:700 34px/1 var(--f-title);color:var(--pc-ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.plan-card .pc-frac.pc-full,.ans .md .plan-card .pc-frac.pc-full{color:var(--pc-green)}
+.plan-card .pc-pct{font:600 14.5px/1.3 var(--f-text);color:var(--pc-muted)}
+
+.plan-card .pc-bar{height:8px;border-radius:999px;background:var(--pc-track);overflow:hidden;margin:0 0 14px;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.plan-card .pc-bar i{display:block;height:100%;border-radius:inherit;min-width:0;
+  background:linear-gradient(90deg,var(--pc-green-2),var(--pc-green));box-shadow:0 0 12px rgba(74,222,128,.45);transition:width .5s ease}
+
+/* checklist */
+.md .plan-card ul.pc-items,.ans .md .plan-card ul.pc-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.md .plan-card .pc-items>li,.ans .md .plan-card .pc-items>li{display:flex;align-items:flex-start;gap:12px;margin:0;padding:7px 2px;border-top:1px solid rgba(255,236,210,.07)}
+.md .plan-card .pc-items>li:first-child{border-top:0}
+.md .plan-card .pc-items>li::marker{content:none}
+.plan-card .pc-dot{flex:none;width:22px;height:22px;margin-top:0;border-radius:50%;display:grid;place-items:center;
+  border:1.5px solid rgba(211,184,156,.55);background:transparent;color:#0d2a17}
+.plan-card li.pc-on .pc-dot{border-color:var(--pc-green);background:var(--pc-green);box-shadow:0 0 0 3px rgba(74,222,128,.14)}
+.plan-card li.pc-wait .pc-dot{border-color:var(--pc-gold);border-style:dashed}
+.plan-card .pc-dot svg.i{width:13px;height:13px;stroke-width:3.2}
+.plan-card .pc-it{min-width:0;flex:1;overflow-wrap:anywhere;padding-top:1px}
+.plan-card li:not(.pc-on) .pc-it{color:var(--pc-ink)}
+.plan-card .pc-it>ul,.plan-card .pc-it>ol{margin:4px 0 0;padding-left:20px}
+.plan-card .pc-it p{margin:4px 0 0}
+
+/* stages: collapsible rows with X/Y */
+.plan-card .pc-stages{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.plan-card .pc-stage{border-radius:14px;background:var(--pc-row);border:1px solid var(--pc-line-2);transition:background .15s ease,border-color .15s ease}
+.plan-card .pc-stage.pc-open{background:rgba(255,236,210,.06);border-color:rgba(233,179,60,.38)}
+.plan-card .pc-row{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer;border-radius:14px;color:var(--pc-ink)}
+.plan-card .pc-row:hover:not(:disabled){background:var(--pc-row-h)}
+.plan-card .pc-row:focus-visible{outline:2px solid var(--pc-gold);outline-offset:2px}
+.plan-card .pc-row:disabled{cursor:default}
+.plan-card .pc-rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.plan-card .pc-rn{font:700 16px/1.3 var(--f-title);overflow-wrap:anywhere}
+.plan-card .pc-frac.pc-sm,.ans .md .plan-card .pc-frac.pc-sm{font-size:24px;flex:none}
+.plan-card .pc-frac.pc-part,.ans .md .plan-card .pc-frac.pc-part{color:var(--pc-gold)}
+.plan-card .pc-frac.pc-zero,.ans .md .plan-card .pc-frac.pc-zero{color:var(--pc-muted)}
+.plan-card .pc-chev{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--pc-muted);transition:transform .2s ease}
+.plan-card .pc-stage.pc-open .pc-chev{transform:rotate(180deg);color:var(--pc-gold)}
+.plan-card .pc-chev svg.i{width:18px;height:18px}
+.plan-card .pc-panel{padding:0 14px 8px 14px}
+
+/* stats: label + big value grid, pill button, footer */
+.md .plan-card dl.pc-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px;margin:4px 0 16px}
+.plan-card .pc-stat{min-width:0;padding:0 0 0 12px;border-left:2px solid rgba(233,179,60,.4)}
+.plan-card .pc-stat dt{margin:0 0 3px;font:600 13px/1.3 var(--f-text);color:var(--pc-muted);overflow-wrap:anywhere}
+.plan-card .pc-stat dd{margin:0;font:700 21px/1.2 var(--f-title);color:var(--pc-ink);overflow-wrap:anywhere}
+.plan-card .pc-stat dd.pc-good{color:var(--pc-green)}
+.md .plan-card a.pc-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;box-sizing:border-box;min-height:46px;padding:11px 18px;margin:2px 0 0;
+  border-radius:999px;background:linear-gradient(180deg,#fffdf8,#f6e9d6);color:#2a0710;font:700 16px/1.2 var(--f-text);text-decoration:none;cursor:pointer;
+  box-shadow:inset 0 1px 0 #fff,0 6px 18px -8px rgba(0,0,0,.6);transition:transform .12s ease,box-shadow .12s ease}
+.md .plan-card a.pc-btn:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 #fff,0 10px 22px -8px rgba(0,0,0,.7)}
+.md .plan-card a.pc-btn:focus-visible{outline:2px solid var(--pc-gold);outline-offset:3px}
+.plan-card .pc-btn svg.i{width:18px;height:18px}
+.md .plan-card p.pc-foot{margin:14px 0 0;font:400 13px/1.45 var(--f-text);color:var(--pc-muted);overflow-wrap:anywhere}
+
+@media (max-width:460px){
+  .plan-card{padding:16px 15px 14px;border-radius:16px}
+  .plan-card .pc-title,.ans .md .plan-card .pc-title{font-size:19.5px}
+  .plan-card .pc-frac,.ans .md .plan-card .pc-frac{font-size:30px}
+  .plan-card .pc-frac.pc-sm,.ans .md .plan-card .pc-frac.pc-sm{font-size:21px}
+  .plan-card .pc-row{padding:12px 11px;gap:10px}
+  .plan-card .pc-panel{padding:0 10px 6px}
+  .md .plan-card dl.pc-stats{gap:14px 12px}
+  .plan-card .pc-stat dd{font-size:18.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .plan-card .pc-bar i,.plan-card .pc-chev,.md .plan-card a.pc-btn{transition:none}
+}
+
+/* Mac: тъмен графит с червен акцент */
+html.os-mac .plan-card{
+  --pc-bg:linear-gradient(160deg,#2c2c2e 0%,#1f1f21 60%,#18181a 100%);
+  --pc-line:rgba(255,255,255,.14);--pc-line-2:rgba(255,255,255,.08);
+  --pc-ink:#f5f5f7;--pc-muted:#b4b4bb;--pc-gold:#ff6b7f;
+  --pc-track:rgba(255,255,255,.1);--pc-row:rgba(255,255,255,.04);--pc-row-h:rgba(255,255,255,.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 34px -18px rgba(0,0,0,.55)
+}
+html.os-mac .plan-card::before{background:linear-gradient(90deg,transparent,rgba(255,255,255,.35) 50%,transparent)}
+html.os-mac .plan-card::after{background:radial-gradient(circle,rgba(255,59,92,.12),transparent 70%)}
+html.os-mac .plan-card .pc-stat{border-left-color:rgba(255,107,127,.45)}
+html.os-mac .plan-card .pc-stage.pc-open{border-color:rgba(255,107,127,.38)}
+html.os-mac .md .plan-card a.pc-btn{background:linear-gradient(180deg,#ffffff,#ececf0);color:#1c1c1e}
+html.os-mac .plan-card .pc-frac.pc-part,html.os-mac .ans .md .plan-card .pc-frac.pc-part{color:var(--pc-ink)}

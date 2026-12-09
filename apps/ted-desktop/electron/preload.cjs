@@ -59,6 +59,9 @@ contextBridge.exposeInMainWorld("ted", {
   cloud: {
     call: (args) => invoke("ted:cloud.call", args), // „Компютърът на Дот“ – облачният браузър (§24.1)
   },
+  connectors: {
+    call: (args) => invoke("ted:connectors.call", args), // Плъгини → Конектори (§24.2)
+  },
   store: {
     getSettings: () => invoke("ted:store.getSettings"),
     setSettings: (patch) => invoke("ted:store.setSettings", patch),

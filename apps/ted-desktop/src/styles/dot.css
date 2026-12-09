@@ -51,9 +51,9 @@
 .dot-ask .snd{flex:none}
 .dot-ask .snd:disabled{opacity:.45}
 .dot-seg{margin:0 0 12px}
-.dot-act,.dot-custom{background:var(--cream);color:var(--ink);border-radius:20px;padding:12px 14px 14px;border:1px solid rgba(233,179,60,.5)}
-.dot-act .sec-h,.dot-custom .sec-h{font-size:17px;color:var(--ink);margin:4px 0 8px}
-.dot-act .sec-h.mt,.dot-custom .sec-h.mt{margin-top:16px}
+.dot-act,.dot-custom,.dot-crm{background:var(--cream);color:var(--ink);border-radius:20px;padding:12px 14px 14px;border:1px solid rgba(233,179,60,.5)}
+.dot-act .sec-h,.dot-custom .sec-h,.dot-crm .sec-h{font-size:17px;color:var(--ink);margin:4px 0 8px}
+.dot-act .sec-h.mt,.dot-custom .sec-h.mt,.dot-crm .sec-h.mt{margin-top:16px}
 .dot-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:9px 10px;margin:0 0 6px;border-radius:14px;background:#fff;border:1px solid rgba(233,179,60,.4);color:var(--ink);text-align:left;font:15px/1.3 var(--f-text)}
 button.dot-row{cursor:pointer}
 .dot-row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -90,6 +90,13 @@ html.os-mac .more-tile .mt-pin.on{background:linear-gradient(135deg,var(--m-ruby
 .dot-char.dc-breathe .dc-body{animation:dcBreathe 3.6s ease-in-out infinite}
 .dot-char.dc-bounce .dc-body{animation:dcBounce 1.9s cubic-bezier(.3,.7,.4,1) infinite}
 .dot-char.dc-float .dc-body{animation:dcFloat 4.2s ease-in-out infinite}
+.dot-char.dc-wobble .dc-body{animation:dcWobble 2.6s ease-in-out infinite}
+.dot-char .dc-pulse{transform-origin:60px 62px;transform-box:view-box;animation:dcPulse 2.8s ease-in-out infinite}
+.dot-char.dc-ringkind.dc-breathe .dc-body,.dot-char.dc-ringkind.dc-bounce .dc-body{animation-duration:4.2s}
+.dot-char .dc-blinky{animation:dcBlinky 1.6s steps(2,end) infinite}
+@keyframes dcWobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@keyframes dcPulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.12);opacity:.35}}
+@keyframes dcBlinky{to{opacity:.35}}
 .dot-char .dc-eyes{transform-origin:60px 50px;transform-box:view-box;animation:dcBlink 5.5s infinite}
 .dot-char .dc-ring{transform-origin:60px 62px;transform-box:view-box;animation:dcSpin 1.4s linear infinite}
 @keyframes dcBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035,.975)}}
@@ -97,7 +104,7 @@ html.os-mac .more-tile .mt-pin.on{background:linear-gradient(135deg,var(--m-ruby
 @keyframes dcFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(-2deg)}}
 @keyframes dcBlink{0%,93%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
 @keyframes dcSpin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.dot-char .dc-body,.dot-char .dc-eyes,.dot-char .dc-ring{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.dot-char .dc-body,.dot-char .dc-eyes,.dot-char .dc-ring,.dot-char .dc-pulse,.dot-char .dc-blinky{animation:none!important}}
 .tb-dot-av.char{padding:0;background:none;box-shadow:none;width:40px;height:40px;margin-top:-18px}
 .tb-dot-av.char .dot-char{width:40px;height:40px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
 .msg .mav.dotmav{background:none;box-shadow:none}
@@ -219,3 +226,116 @@ html.os-mac .dsu-steps i.on{background:var(--m-ruby)}
 .dot-custom .seg{background:#faf1e3;border-color:var(--gold-3);box-shadow:none}
 .dot-custom .seg button{color:var(--ink)}
 .dot-custom .seg button.on{background:linear-gradient(180deg,#fff7e2,#fdd06f);color:#52001c}
+/* 0.1.13.5 – раздел „CRM“ на Дот */
+.dot-crm{display:flex;flex-direction:column;gap:6px}
+.dot-crm>.sec-h{margin-bottom:2px}
+.dot-crm-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dot-live{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--ink-2,#5a2a22)}
+.dot-live i{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.18)}
+.dot-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dot-tile{background:#fff;border:1px solid #e7bf6a66;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.dot-tile b{font:700 20px/1.1 var(--f-title);color:#7a1226;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot-tile small{font-size:12px;color:#7b5a4e}
+.dot-crm-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.dot-crm .dot-row .dot-assign{flex:none;margin-left:auto}
+.dot-crm .err-t{color:#9f1239}
+.dot-note{font-size:12px;color:#7b5a4e;margin:8px 0 0}
+@media (max-width:520px){.dot-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.dot-crm .dot-row{flex-wrap:wrap}}
+html.os-mac .dot-tile b{color:var(--m-ruby)}
+.dot-live{color:var(--ink);font-weight:600}
+.dot-crm .dot-assign{flex:none;min-height:34px;padding:5px 12px;font-size:13px}
+
+/* ---------- 0.1.13.6 – „Реалистичен“: физично правдоподобно движение ----------
+   Тялото „диша“ около долния център (свиване/разтягане), леко се поклаща, сянката на земята следва движението,
+   клепачите мигат (понякога двойно), зениците се оглеждат. Забавянето е различно за всеки герой (--dcd). */
+.dot-char .dc-hop,.dot-char .dc-sway{transform-box:view-box;transform-origin:60px 104px}
+.dot-char .dc-shadow,.dot-char .dc-shh{transform-box:view-box}
+.dot-char.dc-tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dot-char.dc-hop1 .dc-hop{animation:dcHopA .66s cubic-bezier(.3,.7,.4,1)}
+.dot-char.dc-hop2 .dc-hop{animation:dcHopB .66s cubic-bezier(.3,.7,.4,1)}
+.dot-char.dc-hop1 .dc-shh,.dot-char.dc-hop2 .dc-shh{transform-origin:60px 106px;animation:dcHopSh .66s cubic-bezier(.3,.7,.4,1)}
+@keyframes dcHopA{0%{transform:none}14%{transform:scale(1.08,.9)}36%{transform:translateY(-11px) scale(.94,1.07)}52%{transform:translateY(-12px) scale(1,1)}70%{transform:translateY(0) scale(1.09,.9)}84%{transform:scale(.97,1.03)}100%{transform:none}}
+@keyframes dcHopB{0%{transform:none}14%{transform:scale(1.08,.9)}36%{transform:translateY(-11px) scale(.94,1.07)}52%{transform:translateY(-12px) scale(1,1)}70%{transform:translateY(0) scale(1.09,.9)}84%{transform:scale(.97,1.03)}100%{transform:none}}
+@keyframes dcHopSh{0%,100%{transform:none;opacity:1}14%{transform:scale(1.06,1)}45%{transform:scale(.72,.8);opacity:.55}70%{transform:scale(1.08,1);opacity:1}}
+
+.dot-char.dc-real .dc-body{animation:none}
+.dot-char.dc-real .dc-sway{animation:dcRSway 7.6s cubic-bezier(.45,0,.55,1) infinite;animation-delay:var(--dcd,0s)}
+.dot-char.dc-real.dc-still .dc-sway{animation:none}
+.dot-char.dc-real.dc-breathe .dc-body{animation:dcRBreathe 4.4s cubic-bezier(.45,0,.55,1) infinite;animation-delay:var(--dcd,0s)}
+.dot-char.dc-real.dc-breathe .dc-shadow{animation:dcRShBreathe 4.4s cubic-bezier(.45,0,.55,1) infinite;animation-delay:var(--dcd,0s)}
+.dot-char.dc-real.dc-bounce .dc-body{animation:dcRBounce 2.3s infinite}
+.dot-char.dc-real.dc-bounce .dc-shadow{animation:dcRShBounce 2.3s infinite}
+.dot-char.dc-real.dc-float .dc-body{animation:dcRFloat 5.2s cubic-bezier(.45,0,.55,1) infinite}
+.dot-char.dc-real.dc-float .dc-shadow{animation:dcRShFloat 5.2s cubic-bezier(.45,0,.55,1) infinite}
+.dot-char.dc-real.dc-wobble .dc-body{animation:dcRWobble 3.4s cubic-bezier(.4,0,.6,1) infinite}
+.dot-char.dc-real.dc-wobble .dc-shadow{animation:dcRShWobble 3.4s cubic-bezier(.4,0,.6,1) infinite}
+.dot-char.dc-real.dc-bounce .dc-sway,.dot-char.dc-real.dc-wobble .dc-sway{animation:none}
+.dot-char.dc-real.dc-ringkind .dc-body{animation-duration:5.2s}
+.dot-char.dc-real .dc-pulse{animation:dcRPulse 3.4s cubic-bezier(.45,0,.55,1) infinite}
+/* клепачи и поглед (само за по-големия герой; малките мигат с целите очи) */
+.dot-char.dc-lids .dc-eyes{animation:none}
+.dot-char .dc-lid{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0)}
+.dot-char.dc-lids .dc-lid{animation:dcLid 7.3s infinite;animation-delay:var(--dcd,0s)}
+.dot-char.dc-lids .dc-gaze{transform-box:view-box;animation:dcGaze 11.5s cubic-bezier(.5,0,.3,1) infinite;animation-delay:var(--dcd,0s)}
+.dot-char.dc-lids .dc-gaze-s{transform-box:view-box;animation:dcGazeS 11.5s cubic-bezier(.5,0,.3,1) infinite;animation-delay:var(--dcd,0s)}
+.dot-char.dc-real:not(.dc-lids) .dc-eyes{animation:dcBlink 6.2s infinite;animation-delay:var(--dcd,0s)}
+
+@keyframes dcRSway{0%,100%{transform:rotate(0)}25%{transform:rotate(-1.4deg) translateX(-.4px)}50%{transform:rotate(.2deg)}75%{transform:rotate(1.2deg) translateX(.4px)}}
+@keyframes dcRBreathe{0%,100%{transform:scale(1,1)}38%{transform:scale(.985,1.032)}52%{transform:scale(.988,1.027)}84%{transform:scale(1.012,.988)}}
+@keyframes dcRShBreathe{0%,100%{transform:scale(1,1);opacity:1}38%{transform:scale(.97,1);opacity:.92}84%{transform:scale(1.02,1);opacity:1}}
+@keyframes dcRBounce{
+  0%{transform:translateY(0) scale(1,1);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+  12%{transform:translateY(0) scale(1.08,.9);animation-timing-function:cubic-bezier(.3,0,.6,1)}
+  22%{transform:translateY(-9px) scale(.93,1.08);animation-timing-function:cubic-bezier(.2,.6,.4,1)}
+  34%{transform:translateY(-16px) scale(.99,1.01);animation-timing-function:cubic-bezier(.6,0,.8,.4)}
+  46%{transform:translateY(-6px) scale(.95,1.06);animation-timing-function:cubic-bezier(.6,0,.9,.5)}
+  51%{transform:translateY(0) scale(1.12,.86);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+  60%{transform:translateY(0) scale(.95,1.05);animation-timing-function:ease-in-out}
+  69%{transform:translateY(0) scale(1.025,.98);animation-timing-function:ease-in-out}
+  78%,100%{transform:translateY(0) scale(1,1)}}
+@keyframes dcRShBounce{
+  0%,78%,100%{transform:scale(1,1);opacity:1}
+  12%{transform:scale(1.07,1);opacity:1;animation-timing-function:cubic-bezier(.2,.6,.4,1)}
+  34%{transform:scale(.62,.75);opacity:.42;animation-timing-function:cubic-bezier(.6,0,.8,.4)}
+  51%{transform:scale(1.1,1);opacity:1}
+  60%{transform:scale(.97,1)}}
+@keyframes dcRFloat{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-5px) rotate(-1.6deg)}55%{transform:translateY(-7px) rotate(.4deg)}80%{transform:translateY(-2px) rotate(1.2deg)}}
+@keyframes dcRShFloat{0%,100%{transform:scale(1);opacity:1}30%{transform:scale(.86);opacity:.7}55%{transform:scale(.8);opacity:.6}80%{transform:scale(.94);opacity:.88}}
+@keyframes dcRWobble{0%,72%,100%{transform:rotate(0) scale(1,1)}8%{transform:rotate(-7deg) scale(1.02,.98)}17%{transform:rotate(5.5deg) scale(.99,1.01)}26%{transform:rotate(-3.6deg)}35%{transform:rotate(2.2deg)}44%{transform:rotate(-1.2deg)}53%{transform:rotate(.6deg)}62%{transform:rotate(-.2deg)}}
+@keyframes dcRShWobble{0%,72%,100%{transform:translateX(0) scale(1)}8%{transform:translateX(-3px) scale(.96,1)}17%{transform:translateX(2.4px) scale(.97,1)}26%{transform:translateX(-1.6px)}35%{transform:translateX(1px)}44%{transform:translateX(-.5px)}}
+@keyframes dcRPulse{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.09);opacity:.3}}
+/* мигане: бързо затваряне (ease-in), по-бавно отваряне; веднъж единично, веднъж двойно */
+@keyframes dcLid{
+  0%,40%{transform:scaleY(0);animation-timing-function:cubic-bezier(.5,0,1,1)}
+  41.3%{transform:scaleY(1);animation-timing-function:cubic-bezier(0,0,.4,1)}
+  43.8%,84%{transform:scaleY(0);animation-timing-function:cubic-bezier(.5,0,1,1)}
+  85.2%{transform:scaleY(1);animation-timing-function:cubic-bezier(0,0,.4,1)}
+  87.2%{transform:scaleY(0);animation-timing-function:cubic-bezier(.5,0,1,1)}
+  88.6%{transform:scaleY(.9);animation-timing-function:cubic-bezier(0,0,.4,1)}
+  91%,100%{transform:scaleY(0)}}
+@keyframes dcGaze{0%,24%,100%{transform:translate(0,0)}27%,40%{transform:translate(1.7px,-.3px)}43%,58%{transform:translate(0,0)}61%,70%{transform:translate(-1.6px,.4px)}73%,82%{transform:translate(-.4px,-.9px)}85%{transform:translate(0,0)}}
+@keyframes dcGazeS{0%,24%,100%{transform:translate(0,0)}27%,40%{transform:translate(.8px,-.2px)}43%,58%{transform:translate(0,0)}61%,70%{transform:translate(-.8px,.2px)}73%,82%{transform:translate(-.2px,-.5px)}85%{transform:translate(0,0)}}
+@media (prefers-reduced-motion:reduce){
+  .dot-char .dc-hop,.dot-char .dc-sway,.dot-char .dc-shadow,.dot-char .dc-shh,.dot-char .dc-lid,.dot-char .dc-gaze,.dot-char .dc-gaze-s{animation:none!important}
+}
+
+/* превключвател „Реалистичен“ върху прегледа */
+.ds-prev-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.ds-real{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:5px 8px 5px 12px;border-radius:18px;cursor:pointer;
+  border:1px solid rgba(155,3,57,.35);background:linear-gradient(180deg,#ffffff,#fbf1e2);color:#52001c;font:700 14px var(--f-text);
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 2px 8px rgba(60,0,15,.12);white-space:nowrap}
+.ds-real-ic{width:16px;height:16px;fill:#b07a10;flex:none}
+.ds-real-sw{position:relative;display:inline-block;width:30px;height:18px;border-radius:9px;background:rgba(82,0,28,.18);box-shadow:inset 0 1px 2px rgba(0,0,0,.2);transition:background .2s}
+.ds-real-sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:linear-gradient(180deg,#fff,#eadfce);box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
+.ds-real.on{background:linear-gradient(135deg,#9b0339,#5b0118);color:#fff3dd;border-color:transparent;box-shadow:0 0 0 3px rgba(253,207,112,.35),0 4px 14px rgba(90,0,25,.35)}
+.ds-real.on .ds-real-ic{fill:#ffd36b}
+.ds-real.on .ds-real-sw{background:linear-gradient(90deg,#e9b33c,#ffd36b)}
+.ds-real.on .ds-real-sw::after{transform:translateX(12px)}
+.ds-real:focus-visible{outline:2px solid var(--ruby,#b10539);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.ds-real-sw,.ds-real-sw::after{transition:none}}
+html.os-mac .ds-real{background:#fff;color:var(--m-ink);border-color:var(--m-line-2)}
+html.os-mac .ds-real-ic{fill:var(--m-ruby)}
+html.os-mac .ds-real-sw{background:rgba(195,5,61,.14)}
+html.os-mac .ds-real.on{background:linear-gradient(135deg,var(--m-ruby),var(--m-wine));color:#fff;box-shadow:0 0 0 3px rgba(195,5,61,.18),0 4px 12px rgba(124,4,32,.25)}
+html.os-mac .ds-real.on .ds-real-ic{fill:#fff}
+html.os-mac .ds-real.on .ds-real-sw{background:rgba(255,255,255,.35)}

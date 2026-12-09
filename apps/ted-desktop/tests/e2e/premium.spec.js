@@ -3,17 +3,12 @@
 // chat (data + photos → card → created → photos into the gallery) and the CRM skills done in the program.
 // Mock build only; all data is fictional; screenshots go to $TED_SHOTS_DIR.
 import { test, expect } from "@playwright/test";
-import { PHONE, guard, login, mockCalls, noHorizontalScroll, openSettings, send, shot } from "./helpers.js";
+import { PHONE, guard, login, mockCalls, noHorizontalScroll, openModelMenu, openSettings, pickRgModel, send, shot } from "./helpers.js";
 
 const AGENT = "lat=120&rg=1&consent=all&agent=1&rgStep=10&agentStep=60";
 const SHOT_DESKTOP = { width: 1366, height: 820 }; // the owner's screenshots: desktop 1366×820, phone 400×860
 test.use({ viewport: SHOT_DESKTOP });
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
-async function pickRgModel(page, name = "Тест GPT А") {
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · " + name);
-}
 
 // WCAG contrast of every visible text in `selector` against the opaque background behind it (computed colours; a
 // gradient counts with its worst stop). -> [{text, ratio, need}] of the failures.
@@ -60,18 +55,20 @@ async function contrastFailures(page, selector) {
 test("menus and settings pages: solid sheets (no blur) with readable text – WCAG AA on computed colours", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=50&rg=1&consent=all");
-  // The „+“ menu: an opaque ivory sheet, clearly above the dark window.
+  // The „+“ menu: an opaque cream sheet (0.1.13.5: with the blended house picture), clearly above the dark window.
   await page.locator(".c-plus").click();
   const pop = page.locator(".pop");
   await expect(pop).toBeVisible();
   const look = await pop.evaluate((el) => { const cs = getComputedStyle(el); return { bf: cs.backdropFilter, bg: cs.backgroundImage, border: cs.borderTopColor }; });
   expect(look.bf).toBe("none");
-  expect(look.bg).toMatch(/rgb\(255, 253, 248\)/);
+  expect(look.bg).toMatch(/rgb\(255, 250, 241\)/);                       // cream …
+  expect(look.bg).toMatch(/url\(.*house/);                               // … with the house picture blended in
+  expect(look.bg).toMatch(/linear-gradient\(rgb\([^)]*\) 0%, rgb\([^)]*\) 55%, rgb\([^)]*\) 100%\)$/); // an opaque base layer under it
   expect(await contrastFailures(page, ".pop")).toEqual([]);
   await shot(page, "c-desktop-plus.png");
   await page.keyboard.press("Escape");
   // The model menu (groups, engine notes, the selected row).
-  await page.getByTestId("model-btn").click();
+  await openModelMenu(page);
   await expect(page.locator(".pop .grp").first()).toBeVisible();
   expect(await contrastFailures(page, ".pop")).toEqual([]);
   await page.keyboard.press("Escape");
@@ -128,7 +125,7 @@ test("typography: the bundled fonts only, larger titles, crisp text; no blur lay
       serif: document.fonts.check('700 24px "PT Serif Local"', "Здравейте"), text: document.fonts.check('400 16px TedText', "Тест"),
     };
   });
-  expect(t.h1.size).toBeGreaterThanOrEqual(40); // clamp(32px, 4.3vw, 50px) at 1366 px
+  expect(t.h1.size).toBeGreaterThanOrEqual(36); // 0.1.13.5 (the artifact): clamp(28px, 3vw, 38px) – 38 px at 1366 px
   expect(t.h1.family).toMatch(/^"?PT Serif Local/);
   expect(t.h1.weight).toBe("700");
   expect(t.body.family).toMatch(/^TedText/);
@@ -342,10 +339,10 @@ test("phone 400×860: menu, settings page, project folder and the property card 
   await expect(page.getByTestId("folder-item")).toHaveCount(1);
   await noHorizontalScroll(page);
   await shot(page, "c-phone-folder.png");
-  await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /Тест GPT А/ }).click();
+  await pickRgModel(page); // phone: „Още“ → „Модел“
   await page.locator(".top.ph").getByRole("button", { name: "Меню" }).click();
   await page.getByTestId("drawer-new").click();
+  await expect(page.getByTestId("model-btn")).toContainText("Real GPT · Тест GPT А");
   await send(page, "Качи нов имот: двустаен в Тестоград, 65 м², 99 000 €, продажба");
   await expect(rgAnswer(page).getByTestId("approval-card")).toBeVisible({ timeout: 15000 });
   await noHorizontalScroll(page);

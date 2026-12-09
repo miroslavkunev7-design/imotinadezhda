@@ -42,6 +42,7 @@ const SURFACE = {
   chatgpt: ["open", "setBounds", "reload", "openInBrowser", "close", "clipboardImage", "onState"],
   social: ["open", "setBounds", "reload", "openInBrowser", "close", "onState"],
   cloud: ["call"], // 0.1.13.4 „Компютърът на Дот“ (§24.1)
+  connectors: ["call"], // 0.1.13.5 Плъгини → Конектори (§24.2)
 };
 const SUBSCRIPTIONS = {
   "auth.onChange": "ted:auth.changed", "realgpt.onDelta": "ted:realgpt.delta", "realgpt.onEvent": "ted:realgpt.event",
@@ -168,7 +169,7 @@ describe("ipc registration", () => {
 
   it("registers one handler per channel, all named ted:<group>.<fn>", () => {
     const { handlers, channels } = register();
-    expect(channels).toHaveLength(83); // 93 window.ted functions minus the 10 subscriptions (0.1.5: + browse.image, + 4 projects; 0.1.6: + 4 window; 0.1.7: + 6 chatgpt; 0.1.9: + 5 social; 0.1.13.4: + cloud.call)
+    expect(channels).toHaveLength(84); // 94 window.ted functions minus the 10 subscriptions (0.1.5: + browse.image, + 4 projects; 0.1.6: + 4 window; 0.1.7: + 6 chatgpt; 0.1.9: + 5 social; 0.1.13.4: + cloud.call; 0.1.13.5: + connectors.call)
     expect([...handlers.keys()]).toEqual(channels);
     for (const c of channels) expect(c).toMatch(/^ted:[a-z]+\.[A-Za-z]+$/);
   });

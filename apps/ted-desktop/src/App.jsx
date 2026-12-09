@@ -17,7 +17,7 @@ import TopBar, { ModeToggle } from "./components/layout/TopBar.jsx";
 import Home, { HomeChips, HomePlugins } from "./components/layout/Home.jsx";
 import Composer from "./components/layout/Composer.jsx";
 import PlusMenu from "./components/layout/PlusMenu.jsx";
-import { AdvancedPop, ModelItems } from "./components/layout/ModelEffortPill.jsx";
+import { EffortItems, ModelItems } from "./components/layout/ModelEffortPill.jsx";
 import SettingsView, { SHORTCUTS } from "./components/layout/SettingsView.jsx";
 import ProjectsPage from "./components/layout/ProjectsPage.jsx";
 import ScheduledPage from "./components/layout/ScheduledPage.jsx";
@@ -37,7 +37,7 @@ import OpenInChatGptCard from "./components/agent/OpenInChatGptCard.jsx";
 import VideoCard from "./components/agent/VideoCard.jsx";
 import { agentSnapshot, useAgentEvents } from "./lib/agent.js";
 import { answerMedia, fmtDur, limitText } from "./lib/agent.js";
-import { DEF_SETTINGS, GROUPS, NOTIFY_DEF, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_NOTE, WRITE_EX, effortName, hintOf, modeOf, roleOf } from "./lib/consts.js";
+import { DEF_SETTINGS, ENGINE_NOTE, GROUPS, NOTIFY_DEF, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_NOTE, WRITE_EX, effortName, hintOf, modeOf, roleOf } from "./lib/consts.js";
 import { dayGroup, extOf, firstName, fmtDate, fmtSize, initials, now, uid } from "./lib/format.js";
 import { LIMITS, addFiles, chipOf, composeText, engineProblem, libItem } from "./lib/files.js";
 import { affirmGuard, answerChanged, chatMarkdown, cleanChats, unfinished, emailBlock, emailResult, histText, markFromReply, newestEmailId, newestInterrupted, raiseMark, readMark, rgHistory, safeFileName, serverHistory } from "./lib/chat.js";
@@ -412,6 +412,8 @@ function App({ user, remembered, onLogout }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [dotSeen, setDotSeen] = useState(() => Date.now());
   const [pc, setPc] = useState(null); // {cid, mid, control} – отвореният облачен компютър
+  const navRef = useRef({ list: [], i: -1 });
+  const [navPos, setNavPos] = useState({ i: 0, n: 0 });
   const cloudRun = useRef(null);      // {cid, mid, requestId, takeover} – текущата облачна задача
   const [active, setActive] = useState(null);
   const [caseView, setCaseView] = useState(null);
@@ -801,6 +803,24 @@ function App({ user, remembered, onLogout }) {
   // 0.1.13.4 Дот: създаденият агент (null → „Дот“ отваря настройката), неговият разговор и долната лента
   const dotS = S.dot && typeof S.dot === "object" && S.dot.created ? S.dot : null;
   const inDot = !!(dotS && chat && chat.dot === "main" && view === "chat");
+  // ← → в горната лента (0.1.13.5, като в ChatGPT): история на местата в програмата (чатове, страници, казуси).
+  const navKey = view + "|" + (view === "chat" ? active || "" : view === "case" && caseView ? caseView.id : "");
+  useEffect(() => {
+    const h = navRef.current;
+    if (h.list[h.i] && h.list[h.i].k === navKey) return;
+    h.list = h.list.slice(0, h.i + 1).concat({ k: navKey, view, active, caseId: caseView ? caseView.id : null });
+    if (h.list.length > 50) h.list.shift();
+    h.i = h.list.length - 1;
+    setNavPos({ i: h.i, n: h.list.length });
+  }, [navKey]);
+  function navGo(d) {
+    const h = navRef.current, e = h.list[h.i + d];
+    if (!e) return;
+    h.i += d; setNavPos({ i: h.i, n: h.list.length });
+    if (e.view === "chat") { if (e.active && chatsRef.current.some((c) => c.id === e.active && !c.archived)) openChat(e.active); else newChat(); }
+    else if (e.view === "case" && e.caseId) openCase(e.caseId);
+    else openView(e.view);
+  }
   const pins = Array.isArray(S.tabPins) ? S.tabPins.filter((v) => TOOLS.some((t) => t.v === v)).slice(0, MAX_PINS) : DEF_PINS;
   const tabNow = view === "dot" || view === "dotsetup" || inDot ? "dot" : view !== "chat" && pins.includes(view) ? view : view === "chat" && !moreOpen ? "home" : "";
   const dotBusy = !!(busy && chats.some((c) => c.dot && c.id === busy.chatId));
@@ -871,6 +891,16 @@ function App({ user, remembered, onLogout }) {
   async function copy(text) {
     let r; try { r = await ted.app.copy(String(text || "")); } catch { r = null; }
     toast(r && r.ok ? "📋 Копирано" : "Копирането не успя. Маркирайте текста ръчно.");
+  }
+  // „Разклони чата“ (0.1.13.5): копие на разговора, което продължава отделно (оригиналът не се променя).
+  function forkChat(id) {
+    const c = chatsRef.current.find((x) => x.id === id);
+    if (!c) return;
+    const nid = uid("c_");
+    const msgs = (c.messages || []).filter((m) => !m.streaming).map((m) => ({ ...m, id: uid("m_") }));
+    setChats((cs) => [{ ...c, id: nid, title: String(c.title || "Чат").slice(0, 70) + " (разклонение)", dot: undefined, pinned: false, temporary: false, archived: false, updatedAt: now(), messages: msgs }, ...cs]);
+    openChat(nid);
+    toast("Разклонението е отделен чат – оригиналът не се променя.");
   }
   async function exportChat(id) {
     const c = chatsRef.current.find((x) => x.id === id);
@@ -1016,7 +1046,8 @@ function App({ user, remembered, onLogout }) {
     const h = hintOf(id);
     if (!h) return;
     if (hints.includes(id)) { setHints((x) => x.filter((y) => y !== id)); focusComposer(); return; }
-    if (SRef.current.engine !== "realgpt") { setInput((v) => (v.startsWith(h.prefix) ? v : h.prefix + v)); focusComposer(); return; }
+    // „Режим „План““ is always a text prefix (Real GPT has no „plan“ hint tag).
+    if (SRef.current.engine !== "realgpt" || id === "plan") { setInput((v) => (v.startsWith(h.prefix) ? v : h.prefix + v)); focusComposer(); return; }
     setHints((x) => [...x, id]);
     focusComposer();
   }
@@ -1120,6 +1151,20 @@ function App({ user, remembered, onLogout }) {
     setChats((cs) => [{ id, title: dotS.name, dot: "main", caseId: null, caseTitle: null, updatedAt: t, archived: false, pinned: true, temporary: false, messages: [{ id: uid("m_"), role: "assistant", text: intro, time: t, dotIntro: true }] }, ...cs]);
     switchCanvas(id); setActive(id); setView("chat");
   }
+  // „Възложи на Дот“ (0.1.13.5, раздел CRM): отваря разговора с Дот и изпраща задачата там.
+  const dotTask = useRef(null);
+  function assignDot(text) {
+    if (!dotS || dotS.paused) { toast(dotS ? dotS.name + " е на пауза – пуснете го от профила." : "Първо създайте Дот."); return; }
+    if (busyRef.current) { toast("Изчакайте текущия отговор да свърши."); return; }
+    dotTask.current = String(text || "").slice(0, 2000);
+    goDot();
+  }
+  useEffect(() => {
+    const t = dotTask.current;
+    if (!t || !inDot || busyRef.current) return;
+    dotTask.current = null;
+    send(t);
+  }, [inDot, active]);
   function createDot(v) {
     patch({ dot: { name: v.name, look: cleanLook(v.look), handle: v.handle, created: now(), behavior: "", rules: [], computer: "auto", device: "phone", paused: false } }).then(() => {});
     toast(v.name + " е създаден.");
@@ -1694,6 +1739,7 @@ function App({ user, remembered, onLogout }) {
     cases, caseView, openCase, newCase: () => { closeAll(); setDrawer(false); setModal("newCase"); }, onCaseMenu: (e, cs) => openPop("case-" + cs.id, e, cs), refreshCases,
     pinned, recent: recentChats, total: visible.length, chatRow, fold, setFold,
     dot: dotS, onDot: goDot, dotOn: tabNow === "dot",
+    onImages: () => openView("images"), imagesOn: view === "images", onMore: (e) => openPop("side-more", e), moreOn: !!(pop && pop.id === "side-more"),
   };
 
   // Чат | Работа: on a page (Проекти, Библиотека…) the toggle opens that mode's start screen, as in ChatGPT.
@@ -1701,9 +1747,11 @@ function App({ user, remembered, onLogout }) {
   // Уеб версията на сайта е без кръгчетата Messenger/Instagram/WhatsApp (браузърът не ги показва вътре); остават само в програмата.
   const socDots = import.meta.env.MODE === "web" ? null : <SocialDots unread={socSt.unread} active={soc && winMode === "normal" && !cgp ? socSt.site : null} onSite={openSocial} />;
   const Top = (
-    <TopBar phone={phone} mini={S.mini} chat={chat} view={view} temp={temp} setTemp={setTemp} modelLabel={modelLabel} modelOpen={pop && pop.id === "model"} onModel={(e) => openPop("model", e)}
-      mode={S.mode} setMode={setModeHome} rgOn={rgOn} manageUsage={manageUsage} onMenu={() => setDrawer(true)} onExpand={() => set("mini", false)}
-      onNewChat={() => newChat()} onChatMenu={(e) => chat && openPop("chat-" + chat.id, e, chat)} social={socDots} />
+    <TopBar phone={phone} chat={chat} view={view} temp={temp} setTemp={setTemp} modelLabel={modelLabel} modelOpen={pop && pop.id === "model"} onModel={(e) => { setSub(null); openPop("model", e); }}
+      mode={S.mode} setMode={setModeHome} rgOn={rgOn} manageUsage={manageUsage} onMenu={() => setDrawer(true)}
+      onNewChat={() => newChat()} onChatMenu={(e) => { if (chat) { setSub(null); openPop("chat-" + chat.id, e, chat); } }} chatMenuOpen={!!(pop && chat && pop.id === "chat-" + chat.id)} social={socDots}
+      onVoice={() => voiceGate(() => setVoice(true))} unread={dotNew} onBack={() => navGo(-1)} onFwd={() => navGo(1)} canBack={navPos.i > 0} canFwd={navPos.i < navPos.n - 1}
+      onChatGpt={() => openPanel({ bare: true })} />
   );
 
   const fillExample = (ex) => { closeAll(); setInput(ex); focusComposer(); };
@@ -1713,12 +1761,18 @@ function App({ user, remembered, onLogout }) {
       : phone ? "Само ChatGPT, без CRM. Може да греши." : "Real GPT отговаря само през вашия ChatGPT план, без достъп до CRM, казусите и паметта на Тед. Може да греши – проверявайте важното."
     : phone ? "Тед може да греши. Проверявайте важното." : "Тед работи с реалните данни в CRM според правата на вашия акаунт. Може да греши – проверявайте важното.";
   const discEl = <div className="disc">{rgOn ? <span className="rg-ind-d" data-testid="rg-ind-narrow">Използва вашия ChatGPT план · <button className="lnk" onClick={manageUsage}>Управление на лимита</button> · </span> : null}{disc}</div>;
-  const chips = {
-    image: () => toggleHint("image"), search: () => toggleHint("search"),
-    write: (e) => openPop("write", e), more: (e) => openPop("more-ex", e),
-    findProp: () => setModal("attachProp"), docs: () => setModal("docs"), attachProp: () => setModal("attachProp"),
-  };
-  const homeChips = <HomeChips c={chips} phone={phone} />;
+  // 0.1.13.5 – подсказките от артефакта; само попълват полето или отварят малко меню, нищо не се изпраща.
+  const chipItems = S.mode === "work" ? [
+    ["Създай файл ›", (e) => openPop("write", e), true],
+    ["Проучи и планирай ›", (e) => openPop("more-ex", e), true],
+    ["Автоматизирай ›", (e) => openPop("auto-ex", e), true],
+  ] : [
+    ["Намери имот", () => setModal("attachProp")],
+    ["Прегледай досие", () => fillExample("Прегледай досието на клиент: ")],
+    ["Напиши обява", () => fillExample("Напиши обява за имот: ")],
+    ["Справка за клиент", () => fillExample("Дай ми справка за клиент: ")],
+  ];
+  const homeChips = <HomeChips items={chipItems} phone={phone} />;
   const homePlugins = S.mode === "work" ? <HomePlugins rows={pluginRows(pl)} /> : null;
   // Real GPT chosen but the ChatGPT connection is gone: say so and block sending. The engine never changes by itself.
   const rgOff = rgOn && rgKnown && (!rg.connected || rg.planEnabled === false);
@@ -1736,9 +1790,12 @@ function App({ user, remembered, onLogout }) {
       onSend={() => send()} onStop={stop} onMic={toggleRec} onVoice={() => voiceGate(() => setVoice(true))} onPlus={(e) => { setSub(null); openPop("plus", e); }} plusOpen={pop && pop.id === "plus"} onDropFiles={attach}
       hints={hints} dropHint={(h) => setHints((x) => x.filter((y) => y !== h))} curCase={curCase} dropCase={!chat ? () => setDraftCase(null) : null}
       role={S.role !== "auto" ? role : null} dropRole={() => set("role", "auto")}
-      pill={{ label: rgOn ? rgLabel || "Real GPT" : serverModel ? serverModel.name : "Тед Асистент", effort: rgOn ? effortName(S.rgEffort) : "сървър", engine: rgOn ? "realgpt" : "server", open: pop && pop.id === "adv", onClick: (e) => { setSub(null); openPop("adv", e); } }}
+      pill={{ label: rgOn ? modelLabel + " · " + effortName(S.rgEffort) : "Тед · " + (serverModel ? serverModel.name : "Асистент"), engine: rgOn ? "realgpt" : "server", open: pop && pop.id === "model",
+        title: (rgOn ? "Real GPT – " + ENGINE_NOTE.realgpt : "Тед Асистент – " + ENGINE_NOTE.server) + ". Мислене и модел",
+        onClick: (e) => { setSub(null); openPop("model", e); },
+        chip: S.mode === "work" && !chat ? <button className="tchip-b" onClick={(e) => { setSub("projects"); openPop("plus", e); }} data-testid="proj-chip-btn">{curCase ? "Казус: " + curCase.title : "Избери проект"} ▾</button> : null }}
       canvasTag={canvas && rgTools && (!canvas.chatId || canvas.chatId === active) ? { title: String(canvas.title || "Документ").slice(0, 40), drop: () => setCanvas(null) } : null}
-      disc={home && !phone ? null : discEl} home={home} above={home ? rgBanner : !chat && phone ? <>{rgBanner}{homePlugins}{homeChips}</> : rgBanner} />
+      disc={home && !phone ? null : discEl} home={home} above={home ? rgBanner : !chat && phone ? <>{rgBanner}{homePlugins}</> : rgBanner} />
   );
 
   // Pictures an answer may show without a click (tool results of the same answer), cached per agent object so the
@@ -1812,9 +1869,11 @@ function App({ user, remembered, onLogout }) {
     ? "Този чат не се пази на този компютър. Разговорът минава през вашия ChatGPT акаунт."
     : "Този чат не се пази на този компютър. Сървърът на Тед все пак записва разговора в паметта си, както в сайта.";
   const sessNote = remembered ? null : <div className="sess-note" role="note" data-testid="session-note">🔐 {SESSION_NOTE}</div>;
-  const homeTitle = temp ? "⏳ Временен чат" : S.mode === "work" ? mode.hello : hello ? "Здравейте, " + hello + ". " + mode.hello : "Здравейте! " + mode.hello;
+  // 0.1.13.5 – поздравът от артефакта: телефон – два реда, компютър – „С какво да помогна, …?“
+  const homeTitle = temp ? "⏳ Временен чат" : S.mode === "work" ? mode.hello : phone ? (hello ? "Здравей отново, " + hello + " ✨" : "Здравей отново ✨") : hello ? "С какво да помогна, " + hello + "?" : "С какво да помогна?";
+  const homeTitle2 = temp || !phone ? "" : S.mode === "work" ? "Изберете проект или започнете" : "Какво е на дневен ред?";
   const caseBanner = draftCase && curCase ? <span className="case-banner"><Icon n="folder" cls="sm16" />{phone ? "Казус „" + curCase.title + "“" : "Нов чат в казус „" + curCase.title + "“"}</span> : null;
-  const HomeView = <Home phone={phone} title={homeTitle} sub={temp ? tempSub : ""} caseBanner={caseBanner} sessNote={sessNote} composer={composerEl(true)} chips={homeChips} plugins={homePlugins} disc={phone ? null : discEl} />;
+  const HomeView = <Home phone={phone} title={homeTitle} title2={homeTitle2} sub={temp ? tempSub : ""} caseBanner={caseBanner} sessNote={sessNote} composer={composerEl(true)} chips={homeChips} plugins={homePlugins} disc={phone ? null : discEl} />;
 
   /* ---- Pages ---- */
   const cv = caseView;
@@ -1864,16 +1923,55 @@ function App({ user, remembered, onLogout }) {
   function popContent() {
     if (!pop) return null;
     const id = pop.id;
-    if (id === "model") return (
-      <Pop pop={pop} onClose={closeAll} width={390}>
-        <div className="hd">Модел<small>кой отговаря</small></div>
-        {phone ? <div className="pop-mode"><ModeToggle mode={S.mode} setMode={(x) => { closeAll(); setModeHome(x); }} cls="in-pop" /></div> : null}
-        <ModelItems m={modelBag} close={closeAll} />
+    // 0.1.13.5 – „Средно ▾“ от артефакта: Мислене (Сила в Работа) с плъзгач · Избери модел · Разширени · бележка за плана.
+    if (id === "model") {
+      const LV = ["none", "medium", "high", "xhigh"];
+      const lv = Math.max(0, LV.indexOf(S.rgEffort));
+      if (sub === "effort") return (
+        <Pop key="effort" pop={pop} onClose={closeAll} width={360}>
+          <It icon="chevL" title="Назад" onClick={() => setSub(null)} />
+          <div className="hd">Усилие<small>колко да мисли моделът</small></div>
+          <EffortItems S={S} set={set} rgOn={rgOn} close={closeAll} />
+        </Pop>
+      );
+      return (
+        <Pop key="lvl" pop={pop} onClose={closeAll} width={360} className="pop-lvl">
+          {phone ? <div className="pop-mode"><ModeToggle mode={S.mode} setMode={(x) => { closeAll(); setModeHome(x); }} cls="in-pop" /></div> : null}
+          {ted.web ? null : <>
+            <div className="hd">{S.mode === "work" ? "Сила" : "Мислене"}<small>{rgOn ? effortName(S.rgEffort) : "само за Real GPT – сървърът на Тед избира сам"}</small></div>
+            <div className="sl" aria-hidden="true"><span>Мигновено</span><span>Средно</span><span>Високо</span><span>Много високо</span></div>
+            <input className="rng" type="range" min="0" max="3" step="1" value={S.rgEffort ? lv : 1} disabled={!rgOn} aria-label={S.mode === "work" ? "Сила" : "Мислене"} data-testid="lvl-range"
+              aria-valuetext={rgOn ? effortName(S.rgEffort) : "само за Real GPT"} onChange={(e) => set("rgEffort", LV[+e.target.value] || "")} />
+            {rgOn ? <It icon="bulb" title="Разширени" sub="всички нива, вкл. „Стандартно“" right={<Icon n="chevR" />} onClick={() => setSub("effort")} /> : null}
+            <div className="sep" />
+          </>}
+          <div className="hd">Избери модел<small>кой отговаря</small></div>
+          <ModelItems m={modelBag} close={closeAll} />
+          <div className="foot">{rgOn ? <>Използва вашия ChatGPT план · <button className="lnk" onClick={manageUsage}>Управление на използването ↗</button></> : "Тед Асистент · моделите на сървъра на Тед"}</div>
+        </Pop>
+      );
+    }
+    if (id === "auto-ex") return (
+      <Pop pop={pop} onClose={closeAll} width={340}>
+        <div className="hd">Автоматизирай<small>попълват полето, нищо не се изпраща</small></div>
+        <It em="⏰" title="Напомняне по график" sub="Планирани задачи" onClick={() => { closeAll(); openView("scheduled"); }} />
+        <It em="📅" title="Оглед в календара" sub="Запиши оглед за …" onClick={() => fillExample("Запиши оглед в календара за ")} />
+        <It em="🔁" title="Седмична справка" sub="Всеки понеделник ми давай справка за …" onClick={() => fillExample("Всеки понеделник ми давай справка за ")} />
+        <It em="✉️" title="Отговор на запитване" sub="Подготви отговор на новите запитвания" onClick={() => fillExample("Подготви отговори на новите запитвания от сайта")} />
       </Pop>
     );
-    if (id === "adv") return <AdvancedPop key={sub || "root"} pop={pop} onClose={closeAll} sub={sub} setSub={setSub} m={modelBag} rgOn={rgOn} modelLabel={modelLabel} />;
+    if (id === "side-more") return (
+      <Pop pop={pop} onClose={closeAll} width={300}>
+        <div className="hd">Разгледай</div>
+        <It ci="telescope" title="Задълбочено проучване" right="↗" onClick={() => { closeAll(); newChat(); setTimeout(() => toggleHint("research"), 0); }} />
+        <It ci="image" title="Изображения" right="↗" onClick={() => openView("images")} />
+        <It icon="mic" title="Глас" right="↗" onClick={() => { closeAll(); voiceGate(() => setVoice(true)); }} />
+        <It ci="plug" title="Плъгини" right="↗" onClick={() => openView("plugins")} />
+        <It ci="sliders" title="Персонализирай" onClick={() => { closeAll(); openSettings("personal"); }} />
+      </Pop>
+    );
     if (id === "plus") return (
-      <PlusMenu pop={pop} onClose={closeAll} phone={phone} compact={!chat} sub={sub} setSub={(x) => { if (x === "recent") loadRecent(); setSub(x); }} hints={hints} onHint={toggleHint} rgOn={rgOn}
+      <PlusMenu pop={pop} onClose={closeAll} phone={phone} compact={!chat} sub={sub} mode={S.mode} setSub={(x) => { if (x === "recent") loadRecent(); setSub(x); }} hints={hints} onHint={toggleHint} rgOn={rgOn}
         recent={recent} onRecent={pickRecent} cases={cases} curCase={curCase} onCase={pickCase}
         a={{
           files: () => { closeAll(); filesInRef.current.click(); },
@@ -1884,6 +1982,11 @@ function App({ user, remembered, onLogout }) {
           newCase: () => { closeAll(); setModal("newCase"); },
           agents: () => openView("agents"),
           plugins: () => openView("plugins"),
+          write: (e) => { setSub(null); openPop("write", e); },
+          templates: (e) => { setSub(null); openPop("more-ex", e); },
+          email: () => fillExample("Напиши имейл чернова до "),
+          upload: ted.web ? null : () => { closeAll(); startPropertyUpload(); },
+          scan: ted.web ? null : () => { closeAll(); collectHere(); },
         }} />
     );
     if (id === "write") return (
@@ -1916,11 +2019,23 @@ function App({ user, remembered, onLogout }) {
     );
     if (id.startsWith("chat-")) {
       const c = pop.data;
+      if (sub === "move") return (
+        <Pop key="move" pop={pop} onClose={closeAll} align="right" width={280}>
+          <It icon="chevL" title="Назад" onClick={() => setSub(null)} />
+          <div className="hd">Премести в проект<small>следващите въпроси вървят с паметта на казуса</small></div>
+          <It ci="chat" title="Без проект" check={!c.caseId} onClick={() => { updChat(c.id, (x) => ({ ...x, caseId: null, caseTitle: null })); closeAll(); toast("Чатът е без проект."); }} />
+          {cases.items.map((cs) => <It key={cs.id} ci="folder" title={cs.title} sub={cs.client || undefined} check={c.caseId === cs.id} onClick={() => { updChat(c.id, (x) => ({ ...x, caseId: cs.id, caseTitle: cs.title })); closeAll(); toast("Преместен в „" + cs.title + "“."); }} />)}
+          {cases.status === "error" ? <div className="info pop-info">Казусите не се заредиха: {cases.error}</div> : null}
+        </Pop>
+      );
       return (
         <Pop pop={pop} onClose={closeAll} align="right" width={250}>
           <It icon="pencil" title="Преименувай" onClick={() => { closeAll(); setRenaming(c.id); if (S.mini) set("mini", false); if (window.innerWidth < 900) setDrawer(true); }} />
           <It icon="pin" title={c.pinned ? "Откачи" : "Закачи"} onClick={() => { updChat(c.id, (x) => ({ ...x, pinned: !x.pinned })); closeAll(); }} />
-          <It icon="download" title="Експорт (Markdown)" sub="запис като файл" onClick={() => { closeAll(); exportChat(c.id); }} />
+          <It icon="download" title="Експортирай" sub="запис като файл (Markdown)" onClick={() => { closeAll(); exportChat(c.id); }} />
+          {!c.dot && !c.temporary ? <It icon="folder" title="Премести в проект" right={<Icon n="chevR" />} onClick={() => setSub("move")} /> : null}
+          <It icon="copy" title="Разклони чата" sub="копие, което продължавате отделно" onClick={() => { closeAll(); forkChat(c.id); }} />
+          {S.mode !== "work" ? <It icon="bot" title="Продължи в „Работа“" onClick={() => { closeAll(); set("mode", "work"); openChat(c.id); }} /> : null}
           <It icon="archive" title="Архивирай" onClick={() => { updChat(c.id, (x) => ({ ...x, archived: true })); if (active === c.id) setActive(null); closeAll(); toast("Архивирано. Виж Настройки → Контрол на данните."); }} />
           <div className="sep" />
           <It icon="trash" title="Изтрий" danger onClick={() => { closeAll(); askDelete(c); }} />
@@ -2018,12 +2133,12 @@ function App({ user, remembered, onLogout }) {
   const bodyMain = view === "agents" ? <AgentsPage S={S} setRole={(r) => { set("role", r.id); toast("Роля: " + r.name); }} openSkill={(sid) => setModal("skill-" + sid)} />
     : view === "projects" ? <ProjectsPage cases={cases} chats={chats} openCase={openCase} newCase={() => setModal("newCase")} newChatIn={(id) => newChat(id)} refreshCases={refreshCases} />
       : view === "scheduled" ? <ScheduledPage read={read} toast={toast} missed={missed} onRunNow={(t) => { setMissed((x) => x.filter((y) => y.id !== t.id)); runTask(t); }} onDismissMissed={(tid) => setMissed((x) => x.filter((y) => y.id !== tid))} rgReady={rg.connected && rg.planEnabled !== false} />
-        : view === "library" ? <LibraryPage chats={chats} openChat={openChat} toast={toast} cases={cases} />
+        : view === "library" || view === "images" ? <LibraryPage key={view} initial={view === "images" ? "image" : "all"} chats={chats} openChat={openChat} toast={toast} cases={cases} />
           : view === "plugins" ? <PluginsPage pl={pl} />
             : view === "case" ? CasePage
               : view === "dotsetup" ? <DotSetup owner={firstName(user.name) || ""} onDone={createDot} onPlugins={() => openView("plugins")} />
                 : view === "dot" && dotS ? <DotPage dot={dotS} chats={chats} busy={busy} onUpdate={updateDot} onMessage={goDot} onComputer={() => setPc({ control: false })}
-                    openChat={(id) => openChat(id)} openView={openView} onPersonal={sideProps.onPersonal} onDelete={deleteDot} toast={toast} />
+                    openChat={(id) => openChat(id)} openView={openView} onPersonal={sideProps.onPersonal} onDelete={deleteDot} toast={toast} onAssign={assignDot} />
                   : (chat ? (inDot ? <>{DotBar}{Thread}</> : Thread) : HomeView);
   const notify = { ...NOTIFY_DEF, ...(S.notify && typeof S.notify === "object" ? S.notify : {}) };
   // The ChatGPT panel: never in the bubble or the mini chat (§22) – it comes back with the normal window.
@@ -2052,11 +2167,15 @@ function App({ user, remembered, onLogout }) {
             {socShown ? <SocialPanel phone={cgpNarrow} st={socSt} onSite={openSocial} onClose={closeSocial} toast={toast} /> : null}
             {cgpShown ? <ChatGptPanel phone={cgpNarrow} st={cgpSt} onClose={closePanel} onAddImage={addPanelImage} adding={cgpAdding} onRect={(b) => { cgpRect.current = b; }} toast={toast} notice={cgpNarrow ? toastMsg : null} /> : null}
           </div>
-          {phone ? <TabBar tab={tabNow} pins={pins} dot={dotS} dotBusy={dotBusy} dotNew={dotNew} onHome={() => { setMoreOpen(false); newChat(); }} onDot={goDot}
+          {phone ? <TabBar tab={tabNow} mode={S.mode} pins={pins} dot={dotS} dotBusy={dotBusy} dotNew={dotNew} onHome={() => { setMoreOpen(false); newChat(); }} onDot={goDot}
             onTool={(v) => { setMoreOpen(false); openView(v); }} onMore={() => setMoreOpen((o) => !o)} moreOpen={moreOpen} /> : null}
         </main>
         {moreOpen ? <MoreSheet pins={pins} onOpen={(v) => { setMoreOpen(false); openView(v); }} onPin={pinTool} onSettings={() => { setMoreOpen(false); openSettings("general"); }}
-          onPersonal={() => { setMoreOpen(false); openSettings("personal"); }} onClose={() => setMoreOpen(false)} /> : null}
+          onPersonal={() => { setMoreOpen(false); openSettings("personal"); }} onImages={() => { setMoreOpen(false); openView("images"); }}
+          onResearch={() => { setMoreOpen(false); newChat(); setTimeout(() => toggleHint("research"), 0); }} onVoice={() => { setMoreOpen(false); voiceGate(() => setVoice(true)); }} onClose={() => setMoreOpen(false)}
+          mode={S.mode} onMode={() => { setMoreOpen(false); set("mode", S.mode === "work" ? "chat" : "work"); newChat(); }}
+          modelLabel={modelLabel} onModel={(e) => { setMoreOpen(false); setSub(null); openPop("model", e); }}
+          temp={temp} onTemp={() => { setMoreOpen(false); if (view !== "chat" || chat) newChat(); setTemp(!temp); }} social={socDots} /> : null}
         {pc ? <CloudComputer name={dotS ? dotS.name : "Дот"} device={dotS ? dotS.device : "phone"} controlling={!!pc.control} live={pcLive} toast={toast}
           onTakeover={() => { if (pc.mid) { const mm = pcMsg; if (mm) cloudAct("takeover", mm); else setPc({ ...pc, control: true }); } else setPc({ ...pc, control: true }); }}
           onReturn={() => { if (pc.mid && pcMsg && pcMsg.cloud && pcMsg.cloud.status === "user") cloudAct("return", pcMsg); else setPc({ ...pc, control: false }); }}
