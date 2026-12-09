@@ -125,6 +125,36 @@
   var IC = "assets/lux/ic/";
   var MAP = { "Начало": "home", "Имоти": "properties", "Клиенти": "clients", "Брокери": "brokers", "Календар": "calendar", "Компании": "companies", "Сделки": "deals", "Договори": "contracts", "Запитвания": "inquiries" };
   var BAND = "M-4 171 C46 158 96 160 140 173 L153 177";
+  /* червеното в хедъра като в референцията: сатенен блясък под златната лента, тъмна гънка точно под нея.
+     Слоят е в самия хедър (под заглавието), а мястото му се взима от табелата в панела – линията съвпада точно. */
+  var SH = 460;
+  var satin = function (logo) {
+    var top = document.querySelector("#canvas > .top, #top"); if (!top || top.querySelector(".lx-satin")) return;
+    var w = document.createElement("div"); w.className = "lx-satin"; w.setAttribute("aria-hidden", "true");
+    var C = "M582 -3 C541 10 500 38 470 67 C444 93 432 128 402 153 C370 179 334 195 280 197 C226 199 186 187 140 173 C96 160 46 158 -4 171";
+    w.innerHTML = '<svg viewBox="0 0 640 ' + SH + '" preserveAspectRatio="none"><defs>' +
+      '<clipPath id="lxsc"><path d="' + C + ' L-4 470 L650 470 L650 -8 Z"/></clipPath>' +
+      '<linearGradient id="lxsg" gradientUnits="userSpaceOnUse" x1="151" y1="0" x2="640" y2="0"><stop offset="0" stop-color="#a8192c" stop-opacity=".3"/><stop offset=".3" stop-color="#b81f30" stop-opacity=".95"/><stop offset=".6" stop-color="#b41d2f"/><stop offset=".86" stop-color="#a0182a" stop-opacity=".5"/><stop offset="1" stop-color="#a0182a" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="lxsf" gradientUnits="userSpaceOnUse" x1="151" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#ff5e6e" stop-opacity="0"/><stop offset=".3" stop-color="#ff5e6e" stop-opacity=".5"/><stop offset=".55" stop-color="#ff7a84" stop-opacity=".85"/><stop offset=".8" stop-color="#ff5e6e" stop-opacity=".3"/><stop offset="1" stop-color="#ff5e6e" stop-opacity="0"/></linearGradient>' +
+      '<filter id="lxsb1" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="16"/></filter>' +
+      '<filter id="lxsb2" x="-10%" y="-80%" width="120%" height="260%"><feGaussianBlur stdDeviation="2.2"/></filter>' +
+      '<filter id="lxsb3" x="-10%" y="-80%" width="120%" height="260%"><feGaussianBlur stdDeviation="5"/></filter></defs>' +
+      '<g clip-path="url(#lxsc)">' +
+      '<path d="' + C + '" fill="none" stroke="url(#lxsg)" stroke-width="66" opacity=".62" filter="url(#lxsb1)" transform="translate(0 46)"/>' +
+      '<path d="' + C + '" fill="none" stroke="url(#lxsf)" stroke-width="3.4" filter="url(#lxsb2)" transform="translate(0 36)"/>' +
+      '<path d="' + C + '" fill="none" stroke="#160003" stroke-width="18" opacity=".72" filter="url(#lxsb3)" transform="translate(0 12)"/></g></svg>';
+    var sh = top.querySelector(".shade"); top.insertBefore(w, sh ? sh.nextSibling : top.firstChild);
+    var place = function () {
+      var ls = logo.querySelector("svg"); if (!ls || !document.documentElement.classList.contains("rail")) return;
+      var a = ls.getBoundingClientRect(), t = top.getBoundingClientRect(), cw = parseFloat(getComputedStyle(top).width) || t.width, k = (t.width / cw) || 1;
+      if (!a.width || !t.width) return;
+      w.style.left = (a.left - t.left) / k + "px"; w.style.top = (a.top - t.top) / k + "px";
+      w.style.width = a.width / k + "px"; w.style.height = a.height * SH / 206 / k + "px";
+    };
+    place(); setTimeout(place, 250); setTimeout(place, 1200); setTimeout(place, 3000);
+    addEventListener("resize", function () { setTimeout(place, 120); });
+    if (window.ResizeObserver) new ResizeObserver(place).observe(top);
+  };
   window.NDLux.rail = function (side) {
     if (!side || side.__lx) return; side.__lx = 1; side.classList.add("lx-rail");
     [].forEach.call(side.querySelectorAll(".nv"), function (b) {
@@ -137,15 +167,24 @@
     /* едно лого: големият бял панел със златната дъга (същата линия като в отворените карти) излиза над хедъра на страницата */
     var ONE = "M582 -3 C541 10 500 38 470 67 C444 93 432 128 402 153 C370 179 334 195 280 197 C226 199 186 187 140 173 C96 160 46 158 -4 171";
     if (logo) { logo.classList.add("one"); document.documentElement.classList.add("nd-one"); logo.innerHTML = '<svg viewBox="0 0 640 206" preserveAspectRatio="none" aria-hidden="true"><defs>' +
-      '<linearGradient id="lxow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#fffaf3"/><stop offset="1" stop-color="#f7e8d6"/></linearGradient>' +
-      '<linearGradient id="lxog" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d59a22"/><stop offset=".16" stop-color="#ffe9a0"/><stop offset=".36" stop-color="#eaa92c"/><stop offset=".58" stop-color="#fff3bb"/><stop offset=".8" stop-color="#d7961f"/><stop offset="1" stop-color="#f9d568"/></linearGradient>' +
-      '<filter id="lxos" x="-10%" y="-30%" width="120%" height="170%"><feGaussianBlur stdDeviation="4.5"/></filter></defs>' +
-      '<path d="' + ONE + '" fill="none" stroke="rgba(70,20,0,.5)" stroke-width="13" filter="url(#lxos)" transform="translate(1 6)"/>' +
+      /* топла слонова кост като в референцията: светла в средата, по-топла към ръба и ъглите */
+      '<radialGradient id="lxow" gradientUnits="userSpaceOnUse" cx="235" cy="66" r="370"><stop offset="0" stop-color="#fdf6ec"/><stop offset=".42" stop-color="#faeddd"/><stop offset=".76" stop-color="#f2dcc0"/><stop offset="1" stop-color="#e8caa6"/></radialGradient>' +
+      '<linearGradient id="lxog" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#c98a1e"/><stop offset=".16" stop-color="#ffe7a0"/><stop offset=".36" stop-color="#e3a332"/><stop offset=".58" stop-color="#fff1b8"/><stop offset=".8" stop-color="#d39424"/><stop offset="1" stop-color="#f7d36a"/></linearGradient>' +
+      '<clipPath id="lxpc"><path d="' + ONE + ' L-4 -8 L582 -8 Z"/></clipPath>' +
+      '<filter id="lxos" x="-10%" y="-30%" width="120%" height="170%"><feGaussianBlur stdDeviation="4.5"/></filter>' +
+      '<filter id="lxob" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>' +
+      '<filter id="lxoh" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>' +
+      '<path d="' + ONE + '" fill="none" stroke="rgba(22,0,4,.62)" stroke-width="13" filter="url(#lxos)" transform="translate(0 7)"/>' +
       '<path d="' + ONE + ' L-4 -8 L582 -8 Z" fill="url(#lxow)"/>' +
-      '<path d="' + ONE + '" fill="none" stroke="url(#lxog)" stroke-width="10" stroke-linecap="round"/>' +
-      '<path d="' + ONE + '" fill="none" stroke="#fff8d6" stroke-width="2.2" stroke-linecap="round" opacity=".85" transform="translate(-1 -2.6)"/>' +
-      '<path d="' + ONE + '" fill="none" stroke="#a8690c" stroke-width="1.4" stroke-linecap="round" opacity=".55" transform="translate(1 4)"/></svg>' +
-      '<img src="' + IC + 'logo-full.webp" alt="Недвижими имоти Надежда" decoding="async">'; }
+      /* обем на табелата: леко по-тъмен топъл ръб и златист ореол точно до лентата */
+      '<g clip-path="url(#lxpc)"><path d="' + ONE + '" fill="none" stroke="#c4925a" stroke-width="30" opacity=".34" filter="url(#lxob)"/>' +
+      '<path d="' + ONE + '" fill="none" stroke="#ffcf5e" stroke-width="10" opacity=".55" filter="url(#lxoh)"/></g>' +
+      /* златната лента: светъл горен ръб, злато, бронзов долен ръб */
+      '<path d="' + ONE + '" fill="none" stroke="url(#lxog)" stroke-width="9.5" stroke-linecap="round"/>' +
+      '<path d="' + ONE + '" fill="none" stroke="#fffbe0" stroke-width="2.6" stroke-linecap="round" opacity=".95" transform="translate(-.6 -2.4)"/>' +
+      '<path d="' + ONE + '" fill="none" stroke="#5e3409" stroke-width="1.7" stroke-linecap="round" opacity=".78" transform="translate(.6 4)"/></svg>' +
+      '<img src="' + IC + 'logo-full.webp" alt="Недвижими имоти Надежда" decoding="async">';
+      satin(logo); }
     if (logo && !logo.classList.contains("one")) logo.innerHTML = '<svg viewBox="0 0 151 190" aria-hidden="true"><defs>' +
       '<linearGradient id="lxrw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fdf3e6"/></linearGradient>' +
       '<linearGradient id="lxrg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d59a22"/><stop offset=".3" stop-color="#ffe9a0"/><stop offset=".62" stop-color="#eaa92c"/><stop offset="1" stop-color="#fff3bb"/></linearGradient>' +
