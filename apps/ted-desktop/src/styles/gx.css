@@ -299,3 +299,69 @@ html.os-mac .pop.pop-compact .it{background:linear-gradient(90deg,#fff 0%,#fffff
    вашият OpenAI ключ, полето „Попитайте Тед“ е със златен ореол вместо бордо – ясно се вижда кой ще отговори. */
 .compose.eng-rg,.compose.eng-oai{border-color:#e2b55a!important;box-shadow:0 0 0 1.5px #e2b55a,0 0 26px -6px #e2b55acc,0 12px 30px -16px #000a!important}
 .compose.eng-rg .snd,.compose.eng-oai .snd{background:linear-gradient(145deg,#f3d27a,#c9952f 60%,#9a6d1c)!important;color:#3a0a14!important}
+/* 0.2.1 – менюто с модели по групи (собственикът: „като цъкнеш Llama да пада меню … Real GPT и Real Claude … да светне
+   зелено, ако реално е конектнато“): падащи групи в самото меню, зелена точка само при реална връзка, „Свържи“. */
+.pop .acc-h .acc-t{display:inline-flex;align-items:center;gap:7px}
+.pop .acc-h .acc-chev{transition:transform .18s ease}
+.pop .acc.open>.acc-h .acc-chev{transform:rotate(90deg)}
+.pop .acc-b{margin:2px 0 6px 20px;padding-left:8px;border-left:1.5px solid #e3c88f;display:flex;flex-direction:column;gap:2px}
+.pop .acc-b .grp-note{padding:2px 6px 6px}
+.pop .live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;background:transparent;border:1.5px solid #b59a83}
+.pop .live-dot.on{background:#14b35f;border-color:#14b35f;box-shadow:0 0 0 3px rgba(20,179,95,.2),0 0 8px rgba(20,179,95,.6)}
+.pop .live-dot.warn{background:#f0b429;border-color:#f0b429;box-shadow:0 0 0 3px rgba(240,180,41,.2)}
+.pop .it .prov.conn-go{color:#3a0a14;background:linear-gradient(145deg,#f6dc8c,#e2b54f 60%,#c9952f);border-color:#f3d27a}
+.pop .it .prov.conn-on{color:#0b6b3a;background:#e3f6ea;border-color:#9fdcbc}
+html.os-mac .pop .acc-b{border-left-color:#ecd3d8}
+html.os-mac .pop .live-dot{border-color:#c9b4b8}
+html.os-mac .pop .live-dot.on{background:#11a75a;border-color:#11a75a}
+html.os-mac .pop .it .prov.conn-go{color:#fff;background:linear-gradient(135deg,#d01446,#a0042f);border-color:#f2b8c6}
+html.os-mac .pop .it .prov.conn-on{color:#0b7a40;background:#e6f7ee;border-color:#9fdcbc}
+/* 0.2.1 – телефонът точно като артефакта „Тед – нова подредба“ (собственикът, 9 дек.: „точно както съм ти го изпратил“):
+   без горната лента на прозореца в уеб версията (iPhone), снимката стига до горе, кръгли бутони 46 px, менюто – две линии
+   и златна точка, поздравът се пренася като в артефакта, полето за писане без тъмен ореол, долна лента Начало · Работа · Още. */
+html.ted-web .shell.phone .winbar{display:none}
+html.ted-web .shell.phone .top.ph.gx{padding-top:max(12px,env(safe-area-inset-top,0px))}
+.shell.phone .top.ph.gx{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.shell.phone .top.ph.gx .rb{width:46px;height:46px}
+.shell.phone .top.ph.gx .rb .ico,.shell.phone .top.ph.gx .rb svg{width:22px;height:22px}
+.shell.phone .top.ph.gx .rb-dot{top:8px;right:8px}
+.shell.phone .top.ph.gx .rb-dot.new{animation:rbNew 1.8s ease-in-out infinite}
+@keyframes rbNew{0%,100%{box-shadow:0 0 0 2px #2a0610,0 0 0 0 rgba(231,191,106,.7)}50%{box-shadow:0 0 0 2px #2a0610,0 0 0 6px rgba(231,191,106,0)}}
+@media (prefers-reduced-motion:reduce){.shell.phone .top.ph.gx .rb-dot.new{animation:none}}
+.home.ph.gx .gx-greet{max-width:322px;margin-left:auto;margin-right:auto;letter-spacing:normal;text-wrap:wrap}
+.home.ph.gx .gx-greet b,.home.ph.gx .gx-greet span{letter-spacing:normal;text-wrap:wrap}
+.shell.phone .compose:not(.eng-rg):not(.eng-oai){box-shadow:none}
+.shell.phone .tabbar.gx{padding:12px 30px max(22px,calc(8px + env(safe-area-inset-bottom,0px)))}
+.tabbar.gx .tb{position:relative}
+.tabbar.gx .tb>.tb-new{position:absolute;top:6px;right:calc(50% - 20px)}
+.more-sheet .mt-dot .tb-dot-av{margin:0;width:30px;height:30px;display:grid;place-items:center}
+.more-sheet .mt-dot .tb-dot-av.char{width:32px;height:32px;margin:0}
+.more-sheet .mt-dot .tb-dot-av.char .dot-char{width:32px;height:32px}
+.more-sheet .mt-dot .tb-dot-av.face .ico{width:22px;height:22px}
+.more-sheet .mt-dot .tb-new{top:-2px;right:-2px}
+html.os-mac .shell.phone .top.ph.gx .rb-dot.new{animation:none}
+/* Мерките на артефакта (екран 322 px) растат с ширината на телефона – точно както на картинката на собственика:
+   --u = 1 px от артефакта (≈1.22 px на iPhone 15/16 Pro, ≈1.33 px на Pro Max), най-много 1.4 px. */
+.shell.phone{--u:min(calc(100vw / 322),1.4px)}
+.shell.phone .top.ph.gx{padding:calc(12 * var(--u)) max(calc(16 * var(--u)),env(safe-area-inset-right,0px)) calc(8 * var(--u)) max(calc(16 * var(--u)),env(safe-area-inset-left,0px))}
+html.ted-web .shell.phone .top.ph.gx{padding-top:max(calc(12 * var(--u)),env(safe-area-inset-top,0px))}
+.shell.phone .top.ph.gx .rb{width:calc(46 * var(--u));height:calc(46 * var(--u))}
+.shell.phone .top.ph.gx .rb .ico,.shell.phone .top.ph.gx .rb svg{width:calc(22 * var(--u));height:calc(22 * var(--u))}
+.shell.phone .top.ph.gx .rb-dot{top:calc(8 * var(--u));right:calc(8 * var(--u));width:calc(10 * var(--u));height:calc(10 * var(--u))}
+.home.ph.gx{padding:0 calc(24 * var(--u))}
+.home.ph.gx .gx-greet{max-width:none;gap:calc(4 * var(--u))}
+.home.ph.gx .gx-greet b{font-size:calc(30 * var(--u));line-height:1.15}
+.home.ph.gx .gx-greet span{font-size:calc(26 * var(--u));line-height:1.2}
+.shell.phone .dock{padding-left:calc(14 * var(--u));padding-right:calc(14 * var(--u))}
+.shell.phone .compose{border-radius:calc(30 * var(--u))!important;padding:calc(7 * var(--u))!important}
+.shell.phone .compose .crow.one{gap:calc(8 * var(--u))}
+.shell.phone .compose .cbtn,.shell.phone .compose .snd{width:calc(40 * var(--u));height:calc(40 * var(--u))}
+.shell.phone .compose .cbtn svg,.shell.phone .compose .snd svg,.shell.phone .compose .cbtn .ico,.shell.phone .compose .snd .ico{width:calc(22 * var(--u));height:calc(22 * var(--u))}
+.shell.phone .compose .crow.one textarea,.ted-web .shell.phone #composer{font-size:max(16px,calc(16 * var(--u)))}
+.shell.phone .dock .disc{font-size:calc(11 * var(--u));padding-top:calc(6 * var(--u))}
+.shell.phone .tabbar.gx{padding:calc(12 * var(--u)) calc(30 * var(--u)) max(calc(22 * var(--u)),calc(8px + env(safe-area-inset-bottom,0px)))}
+.tabbar.gx .tb{flex:0 1 calc(76 * var(--u,1px));height:calc(46 * var(--u,1px));min-height:calc(46 * var(--u,1px));border-radius:calc(24 * var(--u,1px))}
+.tabbar.gx .tb .ico,.tabbar.gx .tb svg{width:calc(26 * var(--u,1px));height:calc(26 * var(--u,1px))}
+/* поздравът – плътни цветове като в артефакта: златно заглавие, приглушен беж за втория ред (без общия златен преход) */
+.home.ph.gx .gx-greet{background:none!important;-webkit-text-fill-color:currentColor!important}
+.home.ph.gx .gx-greet b,.home.ph.gx .gx-greet span{-webkit-text-fill-color:currentColor!important}

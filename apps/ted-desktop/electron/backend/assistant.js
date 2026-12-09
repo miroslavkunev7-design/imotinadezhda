@@ -51,7 +51,7 @@ function cleanFiles(files) {
 }
 
 // Builds the request body or throws {code:"invalid", message}. Pure: no network, no state.
-export function buildBody({ messages, model, mode, caseId } = {}) {
+export function buildBody({ messages, model, mode, caseId, session } = {}) {
   if (!Array.isArray(messages) || !messages.length) throw invalid("Празно съобщение.");
   const case_id = optionalId(caseId, 64, "казус");
   // Inside a case the server rebuilds the history itself: only the current message is sent.
@@ -84,6 +84,9 @@ export function buildBody({ messages, model, mode, caseId } = {}) {
   if (m1) body.model = m1;
   if (m2) body.mode = m2;
   if (case_id) body.case_id = case_id;
+  // „Тед (n8n)“ помни разговора по чата: само идентификаторът на чата в програмата (сървърът го хешира).
+  const sid = optionalId(session, 100, "чат");
+  if (sid) body.session = sid;
   return body;
 }
 
@@ -263,12 +266,16 @@ export function createAssistant({ session, log, now = Date.now }) {
       return { ok: false, error: serverText(j) || `Сървърът върна грешка (HTTP ${res.status}).`, code: "http" };
     }
     const str = (v) => (v == null ? "" : String(v));
+    const one = (m) => ({ id: str(m.id), name: str(m.name), note: str(m.note), provider: str(m.provider), vision: !!m.vision, pdf: !!m.pdf, ...(m.group ? { group: str(m.group) } : {}) });
+    // „Тед (n8n)“ (n8n_models) идва в отделно поле на сървъра; тук влиза в общия списък, за да се избира като всеки модел.
+    const n8n = Array.isArray(j.n8n_models) ? j.n8n_models.filter((m) => m && m.id && /^n8n:/.test(String(m.id))) : [];
+    const key = (v) => (v === "connected" || v === "error" ? v : "off");
     return {
       ok: true,
-      models: j.models.filter((m) => m && m.id).map((m) => ({
-        id: str(m.id), name: str(m.name), note: str(m.note), provider: str(m.provider), vision: !!m.vision, pdf: !!m.pdf,
-      })),
+      models: j.models.filter((m) => m && m.id).map(one).concat(n8n.map(one)),
       modes: (Array.isArray(j.modes) ? j.modes : []).filter((m) => m && m.id).map((m) => ({ id: str(m.id), name: str(m.name) })),
+      // зелената точка до „Real GPT“ / „Real Claude“: ключът е свързан и проверен на сървъра
+      keys: { openai: key(j.keys && j.keys.openai), anthropic: key(j.keys && j.keys.anthropic) },
     };
   }
 

@@ -30,11 +30,17 @@ export const DotFaceIc = () => (
     <path d="M9.6 10.6v.6M14.4 10.6v.6" strokeWidth="2.2" /><path d="M9.3 14.2c.8.8 1.7 1.2 2.7 1.2s1.9-.4 2.7-1.2" /></g></svg>
 );
 
-// Долната лента – точно като артефакта: „Начало“ · Дот (в средата) · „Още“. Закачените инструменти (до 2) застават
-// от двете страни на Дот, така че той винаги е в средата. „Работа“ е в „Още“ (и в Чат | Работа на компютъра).
-export default function TabBar({ tab, mode, pins, dot, dotBusy, dotNew, onHome, onDot, onTool, onMore, moreOpen }) {
+const CaseIc = () => (
+  <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.8">
+    <rect x="3" y="7" width="18" height="13" rx="3" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" /></g></svg>
+);
+
+// Долната лента – точно като артефакта „Тед – нова подредба“ (собственикът, 9 дек.: „точно както съм ти го изпратил“):
+// „Начало“ (чат) · „Работа“ (куфарчето) · „Още“ (четири кръгчета). Закачените инструменти (до 2) застават от двете
+// страни на „Работа“. Дот е в „Още“ (плочката „Дот“); при нещо ново от него „Още“ има златна точка.
+export default function TabBar({ tab, mode, pins, dotNew, onHome, onWork, onTool, onMore, moreOpen }) {
   const shown = (pins || []).map(toolOf).filter(Boolean).slice(0, MAX_PINS);
-  const home = tab === "home";
+  const home = tab === "home" && mode !== "work", work = tab === "home" && mode === "work";
   const pinBtn = (t) => (
     <button key={t.v} className={"tb" + (tab === t.v ? " on" : "")} onClick={() => onTool(t.v)} aria-current={tab === t.v ? "page" : undefined} data-testid={"tab-" + t.v} title={t.name}>
       <ColorIcon n={t.icon} /><span className="sr">{t.name}</span>
@@ -42,16 +48,16 @@ export default function TabBar({ tab, mode, pins, dot, dotBusy, dotNew, onHome, 
   );
   return (
     <nav className="tabbar gx" aria-label="Долна лента" data-testid="tabbar">
-      <button className={"tb" + (home ? " on" : "")} onClick={onHome} aria-current={home ? "page" : undefined} data-testid="tab-home" title={mode === "work" ? "Начало · Работа" : "Начало"}>
+      <button className={"tb" + (home ? " on" : "")} onClick={onHome} aria-current={home ? "page" : undefined} data-testid="tab-home" title="Начало">
         <HomeIc /><span className="sr">Начало</span>
       </button>
       {shown[0] ? pinBtn(shown[0]) : null}
-      <button className={"tb tb-dot" + (tab === "dot" ? " on" : "")} onClick={onDot} aria-current={tab === "dot" ? "page" : undefined} data-testid="tab-dot" title={(dot && dot.name) || "Дот"}>
-        <span className={"tb-dot-av" + (dotBusy ? " busy" : "") + (dot && dot.look ? " char" : " face")}>{dot && dot.look ? <DotChar look={dot.look} size={34} paused={!!dot.paused} /> : <DotFaceIc />}{dotNew ? <i className="tb-new" aria-label="ново" /> : null}</span><span className="sr">{(dot && dot.name) || "Дот"}</span>
+      <button className={"tb" + (work ? " on" : "")} onClick={onWork} aria-current={work ? "page" : undefined} data-testid="tab-work" title="Работа">
+        <CaseIc /><span className="sr">Работа</span>
       </button>
       {shown[1] ? pinBtn(shown[1]) : null}
-      <button className={"tb" + (moreOpen ? " on" : "")} onClick={onMore} aria-haspopup="dialog" aria-expanded={!!moreOpen} data-testid="tab-more" title="Още">
-        <FourCircles /><span className="sr">Още</span>
+      <button className={"tb" + (moreOpen || tab === "dot" ? " on" : "")} onClick={onMore} aria-haspopup="dialog" aria-expanded={!!moreOpen} data-testid="tab-more" title="Още">
+        <FourCircles /><span className="sr">Още</span>{dotNew ? <i className="tb-new" aria-label="ново от Дот" /> : null}
       </button>
     </nav>
   );
@@ -60,7 +66,7 @@ export default function TabBar({ tab, mode, pins, dot, dotBusy, dotNew, onHome, 
 // „Още“: the tools as tiles + Настройки / Персонализиране. A tile opens its page; the pin button pins or unpins it.
 // „Още“ (артефактът): Проекти · Планирани · Библиотека · Изображения · Плъгини · Агенти · Проучване ↗ · Глас ↗ ·
 // Настройки (+ Персонализиране). A tile opens its page; the pin button pins or unpins a tool in the bar.
-export function MoreSheet({ pins, onOpen, onPin, onSettings, onPersonal, onImages, onResearch, onVoice, onClose, mode, onMode, onModel, modelLabel, temp, onTemp, social }) {
+export function MoreSheet({ pins, onOpen, onPin, onSettings, onPersonal, onImages, onResearch, onVoice, onClose, mode, onMode, onModel, modelLabel, temp, onTemp, social, dot, dotBusy, dotNew, onDot }) {
   const ref = useRef(null);
   useEffect(() => {
     const first = ref.current && ref.current.querySelector("button");
@@ -84,7 +90,10 @@ export function MoreSheet({ pins, onOpen, onPin, onSettings, onPersonal, onImage
       <div className="more-sheet" ref={ref} role="dialog" aria-label="Още" data-testid="more-sheet">
         <div className="more-grab" aria-hidden="true" />
         <div className="more-h"><b>Още</b><button className="ib" onClick={onClose} aria-label="Затвори"><Icon n="x" /></button></div>
-        {onMode || onModel || onTemp ? <div className="more-grid more-top">
+        {onMode || onModel || onTemp || onDot ? <div className="more-grid more-top">
+          {onDot ? <div className="more-tile" key="dot"><button className="mt-open mt-dot" onClick={onDot} data-testid="more-dot">
+            <span className={"tb-dot-av" + (dotBusy ? " busy" : "") + (dot && dot.look ? " char" : " face")}>{dot && dot.look ? <DotChar look={dot.look} size={30} paused={!!dot.paused} /> : <DotFaceIc />}{dotNew ? <i className="tb-new" aria-label="ново" /> : null}</span>
+            <span>{(dot && dot.name) || "Дот"}</span></button></div> : null}
           {onMode ? plain("mode", <Emo n={mode === "work" ? "chat" : "briefcase"} />, mode === "work" ? "Чат" : "Работа", onMode, "more-mode") : null}
           {onModel ? plain("model", <Emo n="brain" />, modelLabel ? "Модел · " + modelLabel : "Модел и мислене", onModel, "more-model") : null}
           {onTemp ? plain("temp", <Emo n="hourglass" />, temp ? "Временен чат ✓" : "Временен чат", onTemp, "more-temp") : null}

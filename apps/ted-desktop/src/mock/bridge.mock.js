@@ -47,6 +47,9 @@ const OPT = {
   signedIn: params.get("signedIn") === "1",
   remembered: params.get("remembered") !== "0",
   rgConnected: params.get("rg") === "1",
+  // 0.2.1: ?n8n=0 скрива „Тед (n8n)“ (по подразбиране е включен, както на сървъра); ?ollama=1 – три тестови модела на Ollama
+  n8n: params.get("n8n") !== "0",
+  ollama: params.get("ollama") === "1",
   rgPlan: params.get("rgPlan") !== "0",
   revoked: params.get("revoked") !== "0",
   rgStep: num(params.get("rgStep"), 70),
@@ -79,6 +82,12 @@ const MODELS = [
   { id: "test-model-a", name: "Тестов модел А", note: "измислен модел за проверка", provider: "gemini", vision: true, pdf: true },
   { id: "test-model-b", name: "Тестов модел Б", note: "измислен · само текст", provider: "openai", vision: false, pdf: false },
 ];
+// „Тед (n8n)“ – същите подмодели като api/_n8n-agent.js (бележките – тест); тестовите модели на Ollama – измислени.
+const N8N_MODELS = [["groq-llama", "Groq Qwen 3.8", "безплатен · по подразбиране"], ["groq", "Groq GPT-OSS 120B", "безплатен"], ["gemini", "Gemini", "безплатен"], ["gpt", "ChatGPT", "платен · кредитите в n8n"], ["claude", "Claude", "платен · кредитите в n8n"]]
+  .map(([sub, name, note]) => ({ id: "n8n:" + sub, name, note: note + " · агентът на Тед в n8n (тест)", provider: "n8n", vision: true, pdf: true, group: "Тед (n8n)" }));
+const OLLAMA_MODELS = [["test-llama-a", "Тестова Лама А"], ["test-llama-b", "Тестова Лама Б"], ["test-qwen-c", "Тестов Qwen В"]]
+  .map(([id, name]) => ({ id, name, note: "измислен модел на Ollama", provider: "ollama", vision: false, pdf: false }));
+const allModels = (conn) => MODELS.concat(OPT.ollama ? OLLAMA_MODELS : [], conn.models(), OPT.n8n ? N8N_MODELS : []);
 const MODES = [
   { id: "lawyer", name: "Юрист" }, { id: "secretary", name: "Секретар" }, { id: "senior", name: "Старши брокер" },
   { id: "analyst", name: "Анализатор" }, { id: "sales", name: "Търговец" }, { id: "opener", name: "Започни разговор" }, { id: "inquiry", name: "Запитване" },
@@ -606,8 +615,9 @@ export function createMockBridge() {
     if (bad) return { ok: false, error: bad, code: "invalid", maybeExecuted: false };
     const t0 = Date.now();
     if (await delay(OPT.lat, a.requestId)) return { ok: false, error: "Изчакването на отговора е спряно.", code: "aborted", maybeExecuted: true };
-    const model = MODELS.concat(mockConnectors.models()).find((m) => m.id === a.model) || MODELS[0];
-    const base = { mode: a.mode || "analyst", model: model.id, modelName: model.name, durationMs: Date.now() - t0 };
+    const model = allModels(mockConnectors).find((m) => m.id === a.model) || MODELS[0];
+    calls.chat[calls.chat.length - 1].session = a.session;
+    const base = { mode: a.mode || "analyst", model: model.id, modelName: model.provider === "n8n" ? "Тед (n8n) · " + model.name : model.name, durationMs: Date.now() - t0 };
     const low = last.toLowerCase();
     const inCase = a.caseId ? `\n\n_(Казус ${a.caseId} – тестов отговор)_` : "";
 
@@ -1106,7 +1116,7 @@ export function createMockBridge() {
       onChange: (cb) => sub(authSubs, cb),
     },
     api: {
-      models: async () => { site("api.models"); await sleep(80); return { ok: true, models: clone(MODELS).concat(mockConnectors.models()), modes: clone(MODES) }; },
+      models: async () => { site("api.models"); await sleep(80); return { ok: true, models: clone(allModels(mockConnectors)), modes: clone(MODES), keys: mockConnectors.keys() }; },
       chat,
       cancel: async (requestId) => abort(requestId),
     },

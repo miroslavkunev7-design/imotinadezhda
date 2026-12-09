@@ -55,7 +55,7 @@ describe("backend chain over a real socket", () => {
     const login = await session.login({ identifier: "0888000111", password: "парола-1" });
     expect(login).toEqual({ ok: true, user: { id: "user-1", name: "Тест Брокер", email: "", phoneMasked: "+359 •••••• 111" } });
 
-    expect(await assistant.models()).toEqual({ ok: true, models: [{ id: "m1", name: "Модел", note: "", provider: "gemini", vision: true, pdf: true }], modes: [{ id: "lawyer", name: "Юрист" }] });
+    expect(await assistant.models()).toEqual({ ok: true, models: [{ id: "m1", name: "Модел", note: "", provider: "gemini", vision: true, pdf: true }], modes: [{ id: "lawyer", name: "Юрист" }], keys: { openai: "off", anthropic: "off" } });
 
     const chat = await assistant.chat({ requestId: "r1", messages: [{ role: "user", text: "какво имам утре?", files: [{ name: "a.png", mime: "image/png", data: "AAAA" }] }], mode: "secretary" });
     expect(chat).toMatchObject({ ok: true, text: "Утре имате един оглед.", transcript: null, mode: "secretary", model: "m1", modelName: "Модел", fallback: null, email: null, listings: null, video: null, uiPanel: null });

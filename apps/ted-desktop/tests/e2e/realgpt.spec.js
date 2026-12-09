@@ -1,6 +1,6 @@
 // Real GPT (Sign in with ChatGPT): connect, plan indicator, streamed answer and the result codes.
 import { test, expect } from "@playwright/test";
-import { answerConsent, guard, login, mockCalls, openModelMenu, pickRgModel, send, shot } from "./helpers.js";
+import { answerConsent, expandModelGroups, guard, login, mockCalls, openModelMenu, pickRgModel, send, shot } from "./helpers.js";
 
 const USAGE = "https://chatgpt.com/settings/usage";
 const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
@@ -20,6 +20,8 @@ test("Продължи с ChatGPT → plan indicator → streamed answer without
   await page.getByTestId("model-btn").click();
   const pop = page.locator(".pop");
   await expect(pop).toContainText("chatgpt.test@example.test");
+  await expect(pop.getByTestId("dot-realgpt")).toHaveClass(/\bon\b/);   // зелено: реално свързан
+  await pop.getByTestId("acc-realgpt").click();
   await expect(pop.getByTestId("rg-use")).toContainText("Използва вашия ChatGPT план");
   await pop.getByRole("menuitem", { name: /Тест GPT А/ }).click();
   const ind = page.getByTestId("rg-ind");
@@ -87,10 +89,12 @@ test("a sign-out that cannot remove the saved tokens is reported, and the connec
   const g = guard(page);
   await login(page, "lat=200&rg=1&rgOutFail=1");
   await page.getByTestId("model-btn").click();
+  await expandModelGroups(page);
   await page.locator(".pop").getByRole("menuitem", { name: /Прекъсни връзката/ }).click();
   await expect(page.locator(".toast")).toContainText("Връзката с Real GPT не беше премахната: Защитеното хранилище на Windows не е достъпно (тест)");
   await expect(page.locator(".toast")).not.toContainText("премахната от този компютър");
   await page.getByTestId("model-btn").click();
+  await expandModelGroups(page);
   await expect(page.locator(".pop").getByRole("menuitem", { name: /Прекъсни връзката/ })).toBeVisible();
   await g.check();
 });

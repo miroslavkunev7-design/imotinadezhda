@@ -6,7 +6,7 @@ import { CloudComputer } from "../dot/Cloud.jsx";
 import { markModelsStale } from "../../lib/ownModels.js";
 import "../../styles/connectors.css";
 
-// Плъгини → „Конектори“ (§24.2): истинските връзки на служителя – OpenAI · ChatGPT Pro кредити, Моята поща, Meta
+// Плъгини → „Конектори“ (§24.2): истинските връзки на служителя – OpenAI · ChatGPT Pro кредити, Real Claude (Anthropic), Моята поща, Meta
 // (Facebook + Instagram), n8n, Telegram бот, MCP по линк, сайтове с вход (облачния браузър на Дот). Състоянието идва от сървъра при отваряне на
 // раздела или при „Провери“ – без таймери. Ключовете се въвеждат само в частните форми и не се връщат обратно.
 const call = async (a) => { try { return (await ted.connectors.call(a)) || { ok: false, error: "Няма отговор." }; } catch { return { ok: false, error: "Вътрешна грешка." }; } };
@@ -64,7 +64,7 @@ function Confirm({ text, okLabel, onYes, onClose }) {
 const CREDITS = { ok: "има кредити", empty: "кредитите за месеца свършиха", none: "няма заявени API кредити", unknown: "кредитите не са проверени" };
 const oaiLine = (o) => [o.key, CREDITS[o.credits] || CREDITS.unknown].filter(Boolean).join(" · ");
 const oaiText = (o) => "Модели: " + ((o.models || []).join(", ") || "—") + ((o.image || []).length ? " · снимки: " + o.image[0] : "") + " · " + (CREDITS[o.credits] || CREDITS.unknown) + "." + (o.credits !== "ok" && o.note ? " " + o.note : "");
-function OaiModal({ change, onClose, onDone }) {
+export function OaiModal({ change, onClose, onDone }) {
   const [key, setKey] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   async function submit() {
     setBusy(true); setErr("");
@@ -73,7 +73,7 @@ function OaiModal({ change, onClose, onDone }) {
     if (!r.ok) return setErr(errText(r));
     markModelsStale();
     const o = r.openai || {};
-    onDone("Свързано · " + oaiText(o) + (o.credits === "ok" ? " Изберете модел от групата „Вашият ChatGPT Pro (API)“ в менюто с модели." : ""), "", o.credits === "ok");
+    onDone("Свързано · " + oaiText(o) + (o.credits === "ok" ? " Изберете модел от „Real GPT“ в менюто с модели." : ""), "", o.credits === "ok");
   }
   return (
     <Form title={change ? "Смени OpenAI ключа" : "Свържи OpenAI · ChatGPT Pro кредити"} onClose={onClose} onSubmit={submit} busy={busy} err={err} okLabel="Провери и свържи">
@@ -84,6 +84,34 @@ function OaiModal({ change, onClose, onDone }) {
       </ol>
       <div className="info">Ключът е само ваш: пази се криптиран на сървъра, не се показва повече и не се пише в чата. Тед отговаря с него в своя чат и прави снимки – разговорите не влизат в историята на chatgpt.com и Тед не вижда паметта и проектите от ChatGPT.</div>
       <Fld id="cn-ok" label="OpenAI API ключ" hint="Пази се криптиран само на сървъра и не се показва повече."><input id="cn-ok" className="inp" type="password" autoComplete="new-password" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-proj-…" required /></Fld>
+    </Form>
+  );
+}
+
+/* ---------- Anthropic · Real Claude (api/_connectors.js → api/_anthropic.js) ---------- */
+const antLine = (o) => [o.key, CREDITS[o.credits] || CREDITS.unknown].filter(Boolean).join(" · ");
+const antText = (o) => "Модели: " + ((o.models || []).join(", ") || "—") + " · " + (CREDITS[o.credits] || CREDITS.unknown) + "." + (o.credits !== "ok" && o.note ? " " + o.note : "");
+export function AntModal({ change, onClose, onDone }) {
+  const [key, setKey] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  async function submit() {
+    setBusy(true); setErr("");
+    const r = await call({ action: "ant.connect", key: key.trim() });
+    setBusy(false); setKey("");
+    if (!r.ok) return setErr(errText(r));
+    markModelsStale();
+    const o = r.anthropic || {};
+    onDone("Свързано · " + antText(o) + (o.credits === "ok" ? " Изберете модел от „Real Claude“ в менюто с модели." : ""), "", o.credits === "ok");
+  }
+  return (
+    <Form title={change ? "Смени ключа на Claude" : "Свържи Real Claude"} onClose={onClose} onSubmit={submit} busy={busy} err={err} okLabel="Провери и свържи">
+      <div className="info" data-testid="conn-ant-plan">Абонаментът Claude Pro/Max (claude.ai) не може да се свърже с външни програми – Anthropic не позволява вход с него извън своите приложения. Тед се свързва с <b>API ключ</b> от Claude Console; той се плаща отделно от абонамента (кредити в console.anthropic.com → Billing).</div>
+      <ol className="cn-steps" data-testid="conn-ant-howto">
+        <li>Влезте в <b>console.anthropic.com</b> (може със същия имейл като в claude.ai) и добавете кредити в <b>Billing</b>.</li>
+        <li>В <b>API keys</b> натиснете „Create Key“ – ключ <code>sk-ant-api…</code>. Препоръка: месечен лимит на разходите в Limits.</li>
+        <li>Поставете ключа тук. Сървърът го проверява с истинска заявка към Anthropic, показва моделите, до които имате достъп, и дали има кредити.</li>
+      </ol>
+      <div className="info">Ключът е само ваш: пази се криптиран на сървъра, не се показва повече и не се пише в чата. Тед отговаря с него в своя чат със същите инструменти за CRM – разговорите не влизат в историята на claude.ai.</div>
+      <Fld id="cn-ak" label="Anthropic API ключ" hint="Пази се криптиран само на сървъра и не се показва повече."><input id="cn-ak" className="inp" type="password" autoComplete="new-password" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-api03-…" required /></Fld>
     </Form>
   );
 }
@@ -358,8 +386,9 @@ export default function Connectors() {
   }
   const loading = !!L.loading && !L.email;
   const S = (k) => (loading ? { loading: true } : L[k] || { status: "off" });
-  const em = S("email"), meta = S("meta"), tg = S("telegram"), hk = S("hooks"), mc = S("mcp"), oa = S("openai");
+  const em = S("email"), meta = S("meta"), tg = S("telegram"), hk = S("hooks"), mc = S("mcp"), oa = S("openai"), an = S("anthropic");
   const oaOn = oa.status === "connected" || (oa.status === "error" && !!oa.key);
+  const anOn = an.status === "connected" || (an.status === "error" && !!an.key);
 
   return (
     <section className="cn-sec" data-testid="connectors">
@@ -376,6 +405,16 @@ export default function Connectors() {
             <button className="b ghost" onClick={() => setAsk({ text: "Да прекъсна ли OpenAI? Ключът се изтрива от сървъра, а моделите „Вашият ChatGPT Pro (API)“ изчезват от менюто.", ok: "Прекъсни", fn: async () => { await run("oai", "Прекъсвам…", { action: "oai.disconnect" }, () => ({ text: "OpenAI е прекъснат – ключът е изтрит от сървъра." })); markModelsStale(); load(); } })} data-testid="conn-oai-disconnect">Прекъсни</button></>}>
           {oa.status === "connected" ? <div className={"cn-oai" + (oa.credits === "ok" ? "" : " warn")} data-testid="conn-oai-info"><span>{(oa.models || []).length ? "Модели: " + oa.models.join(", ") : "Моделите се показват след проверка"}</span>{(oa.image || []).length ? <span>Снимки: {oa.image[0]}</span> : null}{oa.credits !== "ok" ? <span className="cn-oai-w">{oa.note || CREDITS[oa.credits] || CREDITS.unknown}</span> : null}</div> : null}
           <Out r={out.oai} />
+        </Card>
+
+        <Card id="anthropic" icon="sparkle" name="Anthropic · Real Claude" s={an} account={antLine(an)}
+          desc="Claude в чата на Тед с вашия API ключ от Claude Console – моделите, до които има достъп вашият ключ, със същите инструменти за CRM."
+          acts={!anOn ? <button className="b wine" onClick={() => setModal({ k: "ant" })} data-testid="conn-ant-connect">Свържи</button> : <>
+            <button className="b" onClick={() => run("ant", "Проверявам ключа и кредитите в Anthropic…", { action: "check", id: "anthropic" }, (x) => ({ ok: x.anthropic.credits === "ok", text: (x.anthropic.credits === "ok" ? "Работи · " : "Ключът е валиден, но ") + antText(x.anthropic) })).then(() => { markModelsStale(); load(); })} data-testid="conn-ant-check"><Icon n="refresh" />Провери</button>
+            <button className="b" onClick={() => setModal({ k: "ant", change: true })} data-testid="conn-ant-change">Смени ключа</button>
+            <button className="b ghost" onClick={() => setAsk({ text: "Да прекъсна ли Real Claude? Ключът се изтрива от сървъра, а моделите на Claude изчезват от менюто.", ok: "Прекъсни", fn: async () => { await run("ant", "Прекъсвам…", { action: "ant.disconnect" }, () => ({ text: "Real Claude е прекъснат – ключът е изтрит от сървъра." })); markModelsStale(); load(); } })} data-testid="conn-ant-disconnect">Прекъсни</button></>}>
+          {an.status === "connected" ? <div className={"cn-oai" + (an.credits === "ok" ? "" : " warn")} data-testid="conn-ant-info"><span>{(an.models || []).length ? "Модели: " + an.models.join(", ") : "Моделите се показват след проверка"}</span>{an.credits !== "ok" ? <span className="cn-oai-w">{an.note || CREDITS[an.credits] || CREDITS.unknown}</span> : null}</div> : null}
+          <Out r={out.ant} />
         </Card>
 
         <Card id="email" icon="mail" name="Моята поща (Gmail, ABV…)" s={em} account={(em.account || "") + (em.provider ? " · " + em.provider : "")}
@@ -464,6 +503,7 @@ export default function Connectors() {
       </div>
 
       {modal && modal.k === "oai" ? <OaiModal change={!!modal.change} onClose={() => setModal(null)} onDone={done("oai")} /> : null}
+      {modal && modal.k === "ant" ? <AntModal change={!!modal.change} onClose={() => setModal(null)} onDone={done("ant")} /> : null}
       {modal && modal.k === "email" ? <EmailModal onClose={() => setModal(null)} onDone={done("email")} /> : null}
       {modal && modal.k === "meta" ? <MetaModal fbApp={!!meta.fb_app} onClose={() => { setModal(null); load(); }} onDone={done("meta")} /> : null}
       {modal && modal.k === "metapost" ? <MetaPostModal page={meta.page} onClose={() => setModal(null)} onDone={done("meta")} /> : null}

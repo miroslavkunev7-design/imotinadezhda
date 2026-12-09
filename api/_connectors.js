@@ -11,12 +11,15 @@
 //  - Моята поща (Gmail, ABV…): само статус тук – свързването, проверката и изтриването са в /api/email (непроменен).
 //  - OpenAI · ChatGPT Pro кредити: API ключ на проект от platform.openai.com → проверка с GET /v1/models + заявка от 16 токена
 //    (има ли кредити). Ключът се чете от /api/assistant (моделите „Вашият ChatGPT Pro“) и от images.generate (api/_openai.js).
+//  - Anthropic · Real Claude: API ключ от console.anthropic.com → проверка с GET /v1/models (живият списък с модели) +
+//    заявка от 16 токена (има ли кредити). Ключът се чете от /api/assistant (моделите „Real Claude“, api/_anthropic.js).
 // Само служители (Bearer токен от CRM + nd_is_staff). Всичко се пази в nd_secrets (service role), криптирано с AES-256-GCM
 // с ключ, изведен като в _cloud-browser.js (sha256 от етикет + сървърен ключ + id на служителя). Ключове и пароли никога не се
 // връщат на клиента и не се пишат в логовете – само маскирани данни.
 "use strict";
 const crypto = require("crypto"), zlib = require("zlib"), dns = require("dns").promises, net = require("net");
 const OAI = require("./_openai.js");
+const ANT = require("./_anthropic.js");
 
 const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
 const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
@@ -81,7 +84,7 @@ function unsealWith(k, blob) {
     return JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString("utf8"));
   } catch (e) { return null; }
 }
-const KINDS = ["meta", "tg", "hooks", "mcp", "draft", "oai"];
+const KINDS = ["meta", "tg", "hooks", "mcp", "draft", "oai", "ant"];
 const skey = (uid, kind) => "conn:" + kind + ":" + uid;
 /* null = не е свързан; {broken:true} = има запис, но не се разчита (сменен сървърен ключ) */
 async function load(uid, kind) {
@@ -486,7 +489,7 @@ async function oaiConnect(uid, raw) {
   if (/^sk-admin-/.test(key)) throw new CErr("Това е административен ключ (sk-admin-…) – той не работи за модели. Създайте ключ на проект: platform.openai.com → API keys → „Create new secret key“.", 400);
   if (!OAI_KEY.test(key)) throw new CErr("Поставете API ключа от platform.openai.com → API keys – започва със sk-proj- (или sk-) и е без интервали.", 400);
   const info = await oaiInspect(key);
-  const o = { key, models: { text: info.text, image: info.image }, credits: info.credits, note: info.note, at: Date.now(), checked: Date.now() };
+  const o = { key, models: { text: info.text, all: info.all, image: info.image }, credits: info.credits, note: info.note, at: Date.now(), checked: Date.now() };
   await save(uid, "oai", o);
   return { connected: true, openai: pubOai(o) };
 }
@@ -499,7 +502,7 @@ async function oaiCheck(uid) {
   const o = await oaiRec(uid);
   try {
     const info = await oaiInspect(o.key);
-    Object.assign(o, { models: { text: info.text, image: info.image }, credits: info.credits, note: info.note, checked: Date.now() }); delete o.error;
+    Object.assign(o, { models: { text: info.text, all: info.all, image: info.image }, credits: info.credits, note: info.note, checked: Date.now() }); delete o.error;
     await save(uid, "oai", o);
     return { openai: pubOai(o) };
   } catch (e) {
@@ -510,6 +513,56 @@ async function oaiCheck(uid) {
 }
 /* за /api/assistant и images.generate: разчетеният запис или null (без грешка) */
 async function oaiOf(uid) { if (!uid) return null; const o = await load(uid, "oai"); return ok(o) && o.key ? o : null; }
+
+/* живият списък с модели се опреснява сам най-много веднъж на 12 часа, когато служителят отвори менюто с модели:
+   само GET /v1/models (безплатно, без заявка към модел); при грешка остава старият списък. */
+const LIVE_MS = 12 * 3600000;
+const stale = (o) => !o.checked || Date.now() - o.checked > LIVE_MS;
+async function oaiLive(uid, o) {
+  if (!o || !stale(o)) return o;
+  try { const ids = await OAI.listModels(o.key, { fetch: fx }); o.models = Object.assign({}, o.models, { text: OAI.TEXT.filter((m) => ids.includes(m.id)).map((m) => m.id), all: OAI.liveText(ids), image: OAI.IMAGE.filter((m) => ids.includes(m)) }); o.checked = Date.now(); delete o.error; await save(uid, "oai", o); }
+  catch (e) { if (e instanceof OAI.OaiError && e.code === "invalid_api_key") { o.error = e.message; o.checked = Date.now(); await save(uid, "oai", o).catch(() => null); } }
+  return o;
+}
+
+/* ============================================================ Anthropic · Real Claude (API ключ от console.anthropic.com) */
+const ANT_KEY = /^sk-ant-[A-Za-z0-9_-]{20,300}$/;
+const maskAnt = (k) => { const m = /^sk-ant-[a-z]+\d*-/.exec(String(k || "")); return (m ? m[0] : "sk-ant-") + "••••" + String(k || "").slice(-4); };
+const pubAnt = (o) => ({ key: maskAnt(o.key), models: (o.models || []).map((m) => m.name || m.id), credits: o.credits || "unknown", note: o.note || "", at: o.at, checked: o.checked || o.at });
+async function antInspect(key) {
+  try { return await ANT.inspect(key, { fetch: fx }); }
+  catch (e) { if (e instanceof ANT.AntError) throw Object.assign(new CErr(e.message, 200), { ant: e.code }); throw e; }
+}
+async function antConnect(uid, raw) {
+  const key = String(raw || "").trim().replace(/^Bearer\s+/i, "");
+  if (/^sk-ant-(oat|ort)\d*-/.test(key)) throw new CErr("Това е токен от абонамент Claude Pro/Max (sk-ant-oat…). Anthropic не позволява абонаментът да се ползва от външни програми – нужен е API ключ от console.anthropic.com → API keys (sk-ant-api…), с кредити, които се плащат отделно от абонамента.", 400);
+  if (/^sk-ant-admin/.test(key)) throw new CErr("Това е административен ключ (sk-ant-admin…) – той не работи за модели. Създайте обикновен ключ: console.anthropic.com → API keys → „Create Key“.", 400);
+  if (!ANT_KEY.test(key)) throw new CErr("Поставете API ключа от console.anthropic.com → API keys – започва със sk-ant-api и е без интервали.", 400);
+  const info = await antInspect(key);
+  const o = { key, models: info.models, credits: info.credits, note: info.note, at: Date.now(), checked: Date.now() };
+  await save(uid, "ant", o);
+  return { connected: true, anthropic: pubAnt(o) };
+}
+async function antCheck(uid) {
+  const o = await load(uid, "ant");
+  if (!ok(o) || !o.key) throw new CErr(o && o.broken ? "Връзката с Anthropic не се разчита – свържете отново." : "Няма свързан Anthropic ключ (Плъгини → Конектори → Real Claude).", 200);
+  try {
+    const info = await antInspect(o.key);
+    Object.assign(o, { models: info.models, credits: info.credits, note: info.note, checked: Date.now() }); delete o.error;
+    await save(uid, "ant", o);
+    return { anthropic: pubAnt(o) };
+  } catch (e) {
+    if (e instanceof CErr && e.ant === "invalid_api_key") { o.error = e.message; o.checked = Date.now(); await save(uid, "ant", o).catch(() => null); }
+    throw e;
+  }
+}
+async function antOf(uid) { if (!uid) return null; const o = await load(uid, "ant"); return ok(o) && o.key ? o : null; }
+async function antLive(uid, o) {
+  if (!o || !stale(o)) return o;
+  try { o.models = await ANT.listModels(o.key, { fetch: fx }); o.checked = Date.now(); delete o.error; await save(uid, "ant", o); }
+  catch (e) { if (e instanceof ANT.AntError && e.code === "invalid_api_key") { o.error = e.message; o.checked = Date.now(); await save(uid, "ant", o).catch(() => null); } }
+  return o;
+}
 
 /* ============================================================ Сайтове с вход (сесията на облачния браузър на Дот) */
 const MULTI = /^(co|com|org|net|gov|ac|edu)$/;
@@ -547,7 +600,7 @@ async function emailStatus(uid) {
   return { status: "connected", account: maskEmail(own.email), provider: own.provider || "custom", at: own.at || null, agency };
 }
 async function listFor(uid) {
-  const [email, meta, tg, hooks, mcp, oai] = await Promise.all([emailStatus(uid), load(uid, "meta"), load(uid, "tg"), load(uid, "hooks"), load(uid, "mcp"), load(uid, "oai")]);
+  const [email, meta, tg, hooks, mcp, oai, ant] = await Promise.all([emailStatus(uid), load(uid, "meta"), load(uid, "tg"), load(uid, "hooks"), load(uid, "mcp"), load(uid, "oai"), load(uid, "ant")]);
   const broken = (o, what) => ({ status: "error", error: what + " не се разчита (сменен сървърен ключ) – свържете отново." });
   return {
     email,
@@ -557,6 +610,7 @@ async function listFor(uid) {
     hooks: hooks && hooks.broken ? broken(hooks, "Списъкът") : { status: hooks && hooks.items && hooks.items.length ? "connected" : "off", items: (hooks && hooks.items || []).map(pubHook) },
     mcp: mcp && mcp.broken ? broken(mcp, "Списъкът") : { status: mcp && mcp.items && mcp.items.length ? "connected" : "off", items: (mcp && mcp.items || []).map(pubMcp) },
     openai: oai && oai.broken ? broken(oai, "Връзката") : oai && oai.key ? Object.assign(pubOai(oai), oai.error ? { status: "error", error: oai.error } : { status: "connected" }, { account: maskKey(oai.key) }) : { status: "off" },
+    anthropic: ant && ant.broken ? broken(ant, "Връзката") : ant && ant.key ? Object.assign(pubAnt(ant), ant.error ? { status: "error", error: ant.error } : { status: "connected" }, { account: maskAnt(ant.key) }) : { status: "off" },
   };
 }
 
@@ -581,6 +635,7 @@ async function handle(uid, b) {
       if (b.id === "telegram") { const o = await tgOf(uid); const me = await tgApi(o.token, "getMe"); return { bot: { id: me.id, username: me.username, name: me.first_name }, chat: pubChat(o.chat) }; }
       if (b.id === "mcp") return mcpRefresh(uid, b.item);
       if (b.id === "openai") return oaiCheck(uid);
+      if (b.id === "anthropic") return antCheck(uid);
       throw new CErr("Непознат конектор.", 400);
     }
     case "meta.connect": return metaConnect(uid, b.token);
@@ -602,6 +657,8 @@ async function handle(uid, b) {
     case "mcp.call": return mcpCall(uid, String(b.id || ""), b.tool, b.args);
     case "oai.connect": return oaiConnect(uid, b.key);
     case "oai.disconnect": await drop(uid, "oai"); return { disconnected: true };
+    case "ant.connect": return antConnect(uid, b.key);
+    case "ant.disconnect": await drop(uid, "ant"); return { disconnected: true };
     case "sites.list": return sitesList(uid, b.session);
     case "sites.forget": return sitesForget(uid, b.session, b.domain);
     default: throw new CErr("Непознато действие.", 400);
@@ -624,5 +681,5 @@ module.exports = async (req, res) => {
   }
 };
 /* за Тед (api/_ted-skills.js) – същите функции, без HTTP */
-module.exports.core = { listFor, hooksOf, findHook, hooksCall, tgOf, tgSend, metaPage, metaPosts, metaPublish, mcpOf, findMcp, mcpRefresh, mcpCall, mcpToolInfo, pubMcp, pubHook, draftSave, draftTake, oaiOf, CErr };
-module.exports._test = { deps, privateIp, safeUrl, safeFetch, readSse, mcpRpc, mcpSession, sealWith, unsealWith, connKey, cloudKey, siteOf, sitesList, sitesForget, maskEmail, maskUrl, maskKey, handle, KINDS };
+module.exports.core = { listFor, hooksOf, findHook, hooksCall, tgOf, tgSend, metaPage, metaPosts, metaPublish, mcpOf, findMcp, mcpRefresh, mcpCall, mcpToolInfo, pubMcp, pubHook, draftSave, draftTake, oaiOf, oaiLive, antOf, antLive, CErr };
+module.exports._test = { deps, privateIp, safeUrl, safeFetch, readSse, mcpRpc, mcpSession, sealWith, unsealWith, connKey, cloudKey, siteOf, sitesList, sitesForget, maskEmail, maskUrl, maskKey, maskAnt, handle, KINDS };

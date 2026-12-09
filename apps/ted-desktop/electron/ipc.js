@@ -248,7 +248,7 @@ export function createHandlers({ appApi, session, assistant, tools, email, voice
     "ted:api.models": (opts) => (opts != null && (!isObj(opts) || (opts.fresh != null && typeof opts.fresh !== "boolean")) ? bad() : assistant.models({ fresh: !!(opts && opts.fresh) })),
     "ted:api.chat": (args) => {
       if (!isObj(args) || size(args) > 6 * MB) return chatInvalid("Заявката е невалидна или твърде голяма.");
-      return assistant.chat({ requestId: args.requestId, messages: args.messages, model: args.model, mode: args.mode, caseId: args.caseId });
+      return assistant.chat({ requestId: args.requestId, messages: args.messages, model: args.model, mode: args.mode, caseId: args.caseId, session: args.session });
     },
     "ted:api.cancel": (requestId) => (isStr(requestId, 100, 1) ? assistant.cancel(requestId) : bad()),
 

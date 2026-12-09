@@ -10,6 +10,7 @@ import ChatGptPanel, { usePanelNarrow } from "./components/ChatGptPanel.jsx";
 import SocialPanel, { SocialDots } from "./components/SocialPanel.jsx";
 import VoiceMode from "./components/VoiceMode.jsx";
 import RealGptConnect from "./components/RealGptConnect.jsx";
+import { AntModal, OaiModal } from "./components/layout/Connectors.jsx";
 import { AttachProp, DocsModal, propFile } from "./components/Attach.jsx";
 import Sidebar from "./components/layout/Sidebar.jsx";
 import PhoneDrawer from "./components/layout/PhoneDrawer.jsx";
@@ -409,6 +410,8 @@ function App({ user, remembered, onLogout }) {
   const [cases, setCases] = useState({ status: "loading", items: [], error: "" });
   const [models, setModels] = useState([]);
   const [modelsErr, setModelsErr] = useState("");
+  // Real GPT / Real Claude: състоянието на ключовете от сървъра („connected“ | „error“ | „off“) – зелената точка в менюто.
+  const [modelKeys, setModelKeys] = useState({});
   const [rg, setRg] = useState({ connected: false });
   const [rgKnown, setRgKnown] = useState(false); // the first status read has finished (no banner flash at start)
   const [rgModels, setRgModels] = useState([]);
@@ -708,7 +711,7 @@ function App({ user, remembered, onLogout }) {
   // because the menus use refreshModels as a click handler (the click event is not a request for a fresh list).
   async function refreshModels(fresh) {
     let r; try { r = track(await ted.api.models(fresh === true ? { fresh: true } : undefined)); } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
-    if (r && r.ok) { setModels(Array.isArray(r.models) ? r.models : []); setModelsErr(""); }
+    if (r && r.ok) { setModels(Array.isArray(r.models) ? r.models : []); setModelKeys(r.keys && typeof r.keys === "object" ? r.keys : {}); setModelsErr(""); }
     else setModelsErr((r && r.error) || "Няма връзка със сървъра.");
     return r;
   }
@@ -811,7 +814,9 @@ function App({ user, remembered, onLogout }) {
   const serverModel = models.find((m) => m.id === S.model);
   const rgOn = S.engine === "realgpt";
   const rgTools = rgOn && rg.connected && rgConsent === "all";
-  const modelLabel = rgOn ? "Real GPT" + (rgLabel ? " · " + rgLabel : "") : serverModel ? serverModel.name : "Тед";
+  // Кой отговаря, на бутона: агентът на Тед в n8n, вашият Claude ключ или вашият OpenAI ключ се казват направо.
+  const serverLabel = !serverModel ? "Тед" : /^n8n:/.test(serverModel.id) ? "Тед (n8n) · " + serverModel.name : /^ant:/.test(serverModel.id) ? "Real Claude · " + serverModel.name : /^oai:/.test(serverModel.id) ? "Real GPT · " + serverModel.name : serverModel.name;
+  const modelLabel = rgOn ? "Real GPT" + (rgLabel ? " · " + rgLabel : "") : serverLabel;
   // 0.1.13.4 Дот: създаденият агент (null → „Дот“ отваря настройката), неговият разговор и долната лента
   const dotS = S.dot && typeof S.dot === "object" && S.dot.created ? S.dot : null;
   const inDot = !!(dotS && chat && chat.dot === "main" && view === "chat");
@@ -1478,7 +1483,7 @@ function App({ user, remembered, onLogout }) {
     const messages = o.caseId ? [] : serverHistory(prior);
     messages.push(prep.files.length ? { role: "user", text: prep.text, files: prep.files } : { role: "user", text: prep.text });
     let r;
-    try { r = await ted.api.chat({ requestId, messages, ...(s.model ? { model: s.model } : {}), ...(s.role !== "auto" ? { mode: s.role } : {}), ...(o.caseId ? { caseId: o.caseId } : {}) }); }
+    try { r = await ted.api.chat({ requestId, messages, ...(s.model ? { model: s.model } : {}), ...(s.role !== "auto" ? { mode: s.role } : {}), ...(o.caseId ? { caseId: o.caseId } : {}), ...(/^n8n:/.test(s.model || "") ? { session: cid } : {}) }); }
     catch { r = { ok: false, error: "Вътрешна грешка в програмата. Не е ясно дали заявката е изпълнена.", code: "internal", maybeExecuted: true }; }
     setBusy(null); track(r);
     const mid = uid("m_");
@@ -1746,7 +1751,8 @@ function App({ user, remembered, onLogout }) {
   /* ---- Parts of the interface ---- */
   const me = <><Avatar text={initials(user.name, user.email)} /><span className="me-txt"><b>{user.name || "Профил"}</b><small>{user.email || user.phoneMasked || "Имоти Надежда"}</small></span></>;
   const pl = { user, conn, checkConn, rg, consent: rgConsent, openRealGpt: () => setModal("realgpt"), rgSignOut, S, patch, cal, checkCal, openBrowser: () => openSettings("browser") };
-  const modelBag = { S, patch, set, models, modelsErr, refreshModels, rg, rgModels, rgErr, loadRgModels, openRealGpt: () => setModal("realgpt"), rgSignOut, manageUsage };
+  const modelBag = { S, patch, set, models, modelsErr, refreshModels, rg, rgModels, rgErr, loadRgModels, openRealGpt: () => setModal("realgpt"), rgSignOut, manageUsage,
+    modelKeys, connectKey: (kind, change) => setModal((kind === "ant" ? "antkey" : "oaikey") + (change ? "-change" : "")) };
 
   const chatRow = (c) => (
     <div key={c.id} className={"row" + (c.id === active && view === "chat" ? " on" : "")}>
@@ -1813,7 +1819,7 @@ function App({ user, remembered, onLogout }) {
       onSend={() => send()} onStop={stop} onMic={toggleRec} onVoice={() => voiceGate(() => setVoice(true))} onPlus={(e) => { setSub(null); openPop("plus", e); }} plusOpen={pop && pop.id === "plus"} onDropFiles={attach}
       hints={hints} dropHint={(h) => setHints((x) => x.filter((y) => y !== h))} curCase={curCase} dropCase={!chat ? () => setDraftCase(null) : null}
       role={S.role !== "auto" ? role : null} dropRole={() => set("role", "auto")}
-      pill={{ label: rgOn ? modelLabel + " · " + effortName(S.rgEffort) : "Тед · " + (serverModel ? serverModel.name : "Асистент"), engine: rgOn ? "realgpt" : "server", open: pop && pop.id === "model",
+      pill={{ label: rgOn ? modelLabel + " · " + effortName(S.rgEffort) : serverModel && /^(n8n|ant|oai):/.test(serverModel.id) ? serverLabel : "Тед · " + (serverModel ? serverModel.name : "Асистент"), engine: rgOn ? "realgpt" : "server", open: pop && pop.id === "model",
         title: (rgOn ? "Real GPT – " + ENGINE_NOTE.realgpt : "Тед Асистент – " + ENGINE_NOTE.server) + ". Мислене и модел",
         onClick: (e) => { setSub(null); openPop("model", e); },
         chip: S.mode === "work" && !chat ? <button className="tchip-b" onClick={(e) => { setSub("projects"); openPop("plus", e); }} data-testid="proj-chip-btn">{curCase ? "Казус: " + curCase.title : "Избери проект"} ▾</button> : null }}
@@ -1893,7 +1899,7 @@ function App({ user, remembered, onLogout }) {
     : "Този чат не се пази на този компютър. Сървърът на Тед все пак записва разговора в паметта си, както в сайта.";
   const sessNote = remembered ? null : <div className="sess-note" role="note" data-testid="session-note">🔐 {SESSION_NOTE}</div>;
   // 0.1.13.5 – поздравът от артефакта: телефон – два реда, компютър – „С какво да помогна, …?“
-  const homeTitle = temp ? "⏳ Временен чат" : S.mode === "work" ? mode.hello : phone ? (hello ? "Здравей отново, " + hello + " ✨" : "Здравей отново ✨") : hello ? "С какво да помогна, " + hello + "?" : "С какво да помогна?";
+  const homeTitle = temp ? "⏳ Временен чат" : S.mode === "work" ? mode.hello : phone ? (hello ? "Здравей отново, " + hello + "\u00a0✨" : "Здравей отново\u00a0✨") : hello ? "С какво да помогна, " + hello + "?" : "С какво да помогна?";
   const homeTitle2 = temp || !phone ? "" : S.mode === "work" ? "Изберете проект или започнете" : "Какво е на дневен ред?";
   const caseBanner = draftCase && curCase ? <span className="case-banner"><Icon n="folder" cls="sm16" />{phone ? "Казус „" + curCase.title + "“" : "Нов чат в казус „" + curCase.title + "“"}</span> : null;
   const HomeView = <Home phone={phone} title={homeTitle} title2={homeTitle2} sub={temp ? tempSub : ""} caseBanner={caseBanner} sessNote={sessNote} composer={composerEl(true)} chips={homeChips} plugins={homePlugins} disc={phone ? null : discEl} />;
@@ -2139,6 +2145,11 @@ function App({ user, remembered, onLogout }) {
       </Modal>
     );
     if (modal === "realgpt") return <RealGptConnect close={close} rg={rg} onStatus={applyRg} onSignOut={rgSignOut} onManage={manageUsage} />;
+    // „Свържи“ в менюто с модели: същите частни форми като в Плъгини → Конектори (ключът отива само към сървъра).
+    if (modal === "oaikey" || modal === "oaikey-change" || modal === "antkey" || modal === "antkey-change") {
+      const KeyModal = modal.startsWith("ant") ? AntModal : OaiModal;
+      return <KeyModal change={modal.endsWith("-change")} onClose={close} onDone={(text, pre, ok) => { close(); refreshModels(true); toast((ok ? "✅ " : "⚠️ ") + text); }} />;
+    }
     if (typeof modal === "string" && modal.startsWith("skill-")) return <SkillPanel id={modal.slice(6)} close={close} rgOn={rgOn} onStart={(sid) => (sid === "upload" ? startPropertyUpload() : sid === "video" ? openVideo() : collectHere())} />;
     return null;
   }
@@ -2190,7 +2201,8 @@ function App({ user, remembered, onLogout }) {
             {socShown ? <SocialPanel phone={cgpNarrow} st={socSt} onSite={openSocial} onClose={closeSocial} toast={toast} /> : null}
             {cgpShown ? <ChatGptPanel phone={cgpNarrow} st={cgpSt} onClose={closePanel} onAddImage={addPanelImage} adding={cgpAdding} onRect={(b) => { cgpRect.current = b; }} toast={toast} notice={cgpNarrow ? toastMsg : null} /> : null}
           </div>
-          {phone ? <TabBar tab={tabNow} mode={S.mode} pins={pins} dot={dotS} dotBusy={dotBusy} dotNew={dotNew} onHome={() => { setMoreOpen(false); newChat(); }} onDot={goDot}
+          {phone ? <TabBar tab={tabNow} mode={S.mode} pins={pins} dotNew={dotNew} onHome={() => { setMoreOpen(false); if (S.mode === "work") set("mode", "chat"); newChat(); }}
+            onWork={() => { setMoreOpen(false); if (S.mode !== "work") set("mode", "work"); newChat(); }}
             onTool={(v) => { setMoreOpen(false); openView(v); }} onMore={() => setMoreOpen((o) => !o)} moreOpen={moreOpen} /> : null}
         </main>
         {moreOpen ? <MoreSheet pins={pins} onOpen={(v) => { setMoreOpen(false); openView(v); }} onPin={pinTool} onSettings={() => { setMoreOpen(false); openSettings("general"); }}
@@ -2198,7 +2210,8 @@ function App({ user, remembered, onLogout }) {
           onResearch={() => { setMoreOpen(false); newChat(); setTimeout(() => toggleHint("research"), 0); }} onVoice={() => { setMoreOpen(false); voiceGate(() => setVoice(true)); }} onClose={() => setMoreOpen(false)}
           mode={S.mode} onMode={() => { setMoreOpen(false); set("mode", S.mode === "work" ? "chat" : "work"); newChat(); }}
           modelLabel={modelLabel} onModel={(e) => { setMoreOpen(false); setSub(null); openPop("model", e); }}
-          temp={temp} onTemp={() => { setMoreOpen(false); if (view !== "chat" || chat) newChat(); setTemp(!temp); }} social={socDots} /> : null}
+          temp={temp} onTemp={() => { setMoreOpen(false); if (view !== "chat" || chat) newChat(); setTemp(!temp); }} social={socDots}
+          dot={dotS} dotBusy={dotBusy} dotNew={dotNew} onDot={() => { setMoreOpen(false); goDot(); }} /> : null}
         {pc ? <CloudComputer name={dotS ? dotS.name : "Дот"} device={dotS ? dotS.device : "phone"} controlling={!!pc.control} live={pcLive} toast={toast}
           onTakeover={() => { if (pc.mid) { const mm = pcMsg; if (mm) cloudAct("takeover", mm); else setPc({ ...pc, control: true }); } else setPc({ ...pc, control: true }); }}
           onReturn={() => { if (pc.mid && pcMsg && pcMsg.cloud && pcMsg.cloud.status === "user") cloudAct("return", pcMsg); else setPc({ ...pc, control: false }); }}

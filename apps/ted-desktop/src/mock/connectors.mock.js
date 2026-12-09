@@ -3,7 +3,7 @@
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const ACTIONS = ["list", "check", "email.providers", "email.get", "email.set", "email.test", "email.delete", "meta.connect", "meta.select", "meta.posts", "meta.publish", "meta.disconnect",
-  "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "oai.connect", "oai.disconnect", "sites.list", "sites.forget"];
+  "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "oai.connect", "oai.disconnect", "ant.connect", "ant.disconnect", "sites.list", "sites.forget"];
 const PROVIDERS = [
   { id: "gmail", name: "Gmail", hint: "Нужна е „Парола за приложение“ (Google акаунт → Сигурност → Потвърждаване в 2 стъпки → Пароли за приложения). Обикновената парола не работи." },
   { id: "abv", name: "ABV.bg", hint: "Паролата на пощата. Ако имате двустепенна защита – парола за приложения от настройките на ABV." },
@@ -30,6 +30,14 @@ const OAI_MODELS = [
   { id: "gpt-6-luna", name: "GPT-6 Luna", note: "тест · най-евтин" },
 ];
 const OAI_NOTE = { empty: "Кредитите за месеца свършиха (OpenAI: credit_balance_exhausted) – тест.", none: "В организацията на ключа няма кредити (OpenAI: insufficient_quota) – заявете ги от ChatGPT → Settings → Billing (тест)." };
+// Real Claude (тест): ключ „sk-ant-api…“; „sk-ant-oat…“ (абонамент) и „sk-ant-admin…“ се отказват, „BAD“ → невалиден,
+// „EMPTY“ → няма кредити. Моделите са измислени (живият списък идва от api.anthropic.com на сървъра).
+const ANT_MODELS = [
+  { id: "claude-test-opus", name: "Тест Claude Opus", note: "тест · най-силният" },
+  { id: "claude-test-sonnet", name: "Тест Claude Sonnet", note: "тест · баланс" },
+  { id: "claude-test-haiku", name: "Тест Claude Haiku", note: "тест · бърз" },
+];
+const maskAnt = (k) => "sk-ant-••••" + String(k || "").slice(-4);
 const maskKey = (k) => { const m = /^sk-(proj|svcacct)-/.exec(String(k || "")); return (m ? m[0] : "sk-") + "••••" + String(k || "").slice(-4); };
 
 export function createMockConnectors({ onCall } = {}) {
@@ -45,7 +53,9 @@ export function createMockConnectors({ onCall } = {}) {
     mcp: all ? [{ id: "m1", name: "Тестов MCP", url: "https://mcp.example.test/mcp", auth: "Bearer ••••1234", server: { name: "test-mcp", version: "1.0.0", protocol: "2025-06-18" }, tools: clone(TOOLS), at: Date.now(), checked: Date.now() }] : [],
     sites: all ? [{ domain: "imot.bg", cookies: 6, current: true }, { domain: "olx.bg", cookies: 3, current: false }] : [],
     oai: all ? { key: "sk-proj-TESTtestTESTtest0000test1234", credits: "ok", at: Date.now() } : null,
+    ant: all ? { key: "sk-ant-api03-TESTtestTESTtest0000test5678", credits: "ok", at: Date.now() } : null,
   };
+  const pubAnt = (o) => ({ key: maskAnt(o.key), models: ANT_MODELS.map((m) => m.name), credits: o.credits, note: o.credits === "empty" ? "В организацията на ключа няма кредити (Anthropic: credit balance too low) – тест." : "", at: o.at, checked: o.at });
   const pubOai = (o) => ({ key: maskKey(o.key), models: OAI_MODELS.map((m) => m.name), image: ["gpt-image-2.6-flare"], credits: o.credits, note: OAI_NOTE[o.credits] || "", at: o.at, checked: o.at });
   const pubHook = (h) => ({ id: h.id, name: h.name, target: maskUrl(h.url), at: h.at, last: h.last });
   const pubMcp = (m) => ({ id: m.id, name: m.name, target: maskUrl(m.url), auth: m.auth, server: m.server, tools: m.tools, at: m.at, checked: m.checked });
@@ -58,6 +68,7 @@ export function createMockConnectors({ onCall } = {}) {
     hooks: { status: st.hooks.length ? "connected" : "off", items: st.hooks.map(pubHook) },
     mcp: { status: st.mcp.length ? "connected" : "off", items: st.mcp.map(pubMcp) },
     openai: st.oai ? { status: "connected", account: maskKey(st.oai.key), ...pubOai(st.oai) } : { status: "off" },
+    anthropic: st.ant ? { status: "connected", account: maskAnt(st.ant.key), ...pubAnt(st.ant) } : { status: "off" },
   });
 
   async function call(args) {
@@ -73,6 +84,7 @@ export function createMockConnectors({ onCall } = {}) {
         if (a.id === "telegram") return st.tg ? { ok: true, bot: clone(st.tg.bot), chat: st.tg.chat } : no("Няма свързан Telegram бот (тест).");
         if (a.id === "mcp") { const m = st.mcp.find((x) => x.id === a.item); if (!m) return no("Няма такъв MCP сървър."); m.checked = Date.now(); return { ok: true, server: pubMcp(m) }; }
         if (a.id === "openai") return st.oai ? { ok: true, openai: pubOai(st.oai) } : no("Няма свързан OpenAI ключ (тест).");
+        if (a.id === "anthropic") return st.ant ? { ok: true, anthropic: pubAnt(st.ant) } : no("Няма свързан ключ на Claude (тест).");
         return no("Непознат конектор.", "invalid");
       case "email.providers": return { ok: true, providers: clone(PROVIDERS) };
       case "email.get": return { ok: true, settings: st.email ? { provider: st.email.provider, email: st.email.email, at: st.email.at } : null, agency: { provider: "domain", email: "office@example.test" }, admin: false, account_email: "test.broker@example.test" };
@@ -163,12 +175,25 @@ export function createMockConnectors({ onCall } = {}) {
         return { ok: true, connected: true, openai: pubOai(st.oai) };
       }
       case "oai.disconnect": st.oai = null; return { ok: true, disconnected: true };
+      case "ant.connect": {
+        const k = String(a.key || "").trim();
+        if (/^sk-ant-(oat|ort)/.test(k)) return { ok: false, error: "Това е вход от абонамента Claude Pro/Max (sk-ant-oat…) – Anthropic не позволява да се ползва извън своите приложения. Създайте API ключ в console.anthropic.com → API keys (тест).", code: "http", status: 400 };
+        if (/^sk-ant-admin/.test(k)) return { ok: false, error: "Това е административен ключ (sk-ant-admin…) – той не работи за модели (тест).", code: "http", status: 400 };
+        if (!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(k)) return { ok: false, error: "Поставете API ключа от console.anthropic.com → API keys – започва със sk-ant-api и е без интервали.", code: "http", status: 400 };
+        if (/BAD/.test(k)) return no("Anthropic отказа ключа – невалиден, изтрит или изтекъл (тест).");
+        st.ant = { key: k, credits: /EMPTY/.test(k) ? "empty" : "ok", at: Date.now() };
+        return { ok: true, connected: true, anthropic: pubAnt(st.ant) };
+      }
+      case "ant.disconnect": st.ant = null; return { ok: true, disconnected: true };
       case "sites.list": return { ok: true, sites: clone(st.sites), url: st.sites[0] ? st.sites[0].domain : "" };
       case "sites.forget": st.sites = st.sites.filter((s) => s.domain !== a.domain); return { ok: true, sites: clone(st.sites), forgot: a.domain };
       default: return no("Невалидно действие.", "invalid");
     }
   }
   // моделите „Вашият ChatGPT Pro (API)“ за мок моста (api.models) – само докато има тестов ключ
-  const models = () => (st.oai ? OAI_MODELS.map((m) => ({ id: "oai:" + m.id, name: m.name, note: m.note, provider: "openai_key", vision: true, pdf: false })) : []);
-  return { call, models };
+  const models = () => (st.oai ? OAI_MODELS.map((m) => ({ id: "oai:" + m.id, name: m.name, note: m.note, provider: "openai_key", vision: true, pdf: false, group: "Вашият ChatGPT Pro (API)" })) : [])
+    .concat(st.ant ? ANT_MODELS.map((m) => ({ id: "ant:" + m.id, name: m.name, note: m.note + " · от вашия Anthropic ключ", provider: "anthropic_key", vision: true, pdf: true, group: "Real Claude" })) : []);
+  // зелената точка в менюто с модели: същото като keys в /api/assistant {action:"models"}
+  const keys = () => ({ openai: st.oai ? "connected" : "off", anthropic: st.ant ? "connected" : "off" });
+  return { call, models, keys };
 }

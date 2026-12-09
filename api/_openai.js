@@ -86,17 +86,33 @@ async function probe(key, ids, opts) {
     return { credits: "unknown", text: "Кредитите не можаха да се проверят: " + e.message };
   }
 }
-/* проверка при свързване и при „Провери“: кои от моделите на Тед вижда ключът + има ли кредити */
+/* живият списък: всички текстови чат модели, които ключът вижда в GET /v1/models (без снимки, глас, вграждания,
+   модерация и датирани копия „-2025-08-07“) – за „Real GPT ›“ в менюто */
+const NOT_TEXT = /(audio|realtime|tts|transcribe|whisper|embedding|image|dall-e|moderation|search|instruct|computer-use|babbage|davinci|sora)/;
+function liveText(ids) {
+  return (ids || []).filter((id) => /^(gpt-|o\d|chatgpt-)/.test(id) && !NOT_TEXT.test(id) && !/-\d{4}-\d{2}-\d{2}$|-\d{4}$/.test(id)).slice(0, 80);
+}
+/* GPT-4.1-mini → „GPT-4.1 mini“, o4-mini → „o4 mini“ */
+function prettyName(id) {
+  const t = TEXT.find((m) => m.id === id);
+  if (t) return t.name;
+  return String(id).replace(/^gpt-/, "GPT-").replace(/^chatgpt-/, "ChatGPT-").replace(/-(mini|nano|pro|latest|codex|chat)/g, " $1").replace(/-([a-z]+)$/, (x, w) => " " + w.charAt(0).toUpperCase() + w.slice(1));
+}
+/* проверка при свързване и при „Провери“: кои от моделите на Тед вижда ключът (+ целият жив списък) + има ли кредити */
 async function inspect(key, opts) {
   const ids = await listModels(key, opts);
   const pr = await probe(key, ids, opts);
-  return { text: TEXT.filter((m) => ids.includes(m.id)).map((m) => m.id), image: IMAGE.filter((m) => ids.includes(m)), credits: pr.credits, note: pr.text, total: ids.length };
+  return { text: TEXT.filter((m) => ids.includes(m.id)).map((m) => m.id), all: liveText(ids), image: IMAGE.filter((m) => ids.includes(m)), credits: pr.credits, note: pr.text, total: ids.length };
 }
 
-/* моделите за менюто (само за служител със свързан ключ); при празен списък от /models – всичките (OpenAI ще каже честно) */
+/* моделите за менюто (само за служител със свързан ключ): първо флагманите с бележки, после останалите живи модели от
+   акаунта; при празен списък от /models – флагманите (OpenAI ще каже честно) */
 function catalogFor(rec) {
   const have = rec && rec.models && Array.isArray(rec.models.text) && rec.models.text.length ? rec.models.text : TEXT.map((m) => m.id);
-  return TEXT.filter((m) => have.includes(m.id)).map((m) => ({ id: PREFIX + m.id, api: m.id, name: m.name, note: m.note + " · от кредитите на вашия ChatGPT Pro" }));
+  const main = TEXT.filter((m) => have.includes(m.id)).map((m) => ({ id: PREFIX + m.id, api: m.id, name: m.name, note: m.note + " · от кредитите на вашия ChatGPT Pro" }));
+  const more = (rec && rec.models && Array.isArray(rec.models.all) ? rec.models.all : []).filter((id) => !TEXT.some((m) => m.id === id))
+    .map((id) => ({ id: PREFIX + id, api: id, name: prettyName(id), note: "от вашия OpenAI акаунт" }));
+  return main.concat(more);
 }
 
 const sniff = (b) => (b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b.slice(0, 4).toString("latin1") === "RIFF" ? "image/webp" : "image/jpeg");
@@ -137,5 +153,5 @@ async function image(key, o) {
   throw last || new OaiError({ code: "timeout", text: "Няма достатъчно време за снимка с OpenAI." });
 }
 
-module.exports = { BASE, PROVIDER, PREFIX, GROUP, TEXT, IMAGE, OaiError, errorInfo, call, listModels, probe, inspect, catalogFor, image, safetyId, clip };
+module.exports = { BASE, PROVIDER, PREFIX, GROUP, TEXT, IMAGE, OaiError, errorInfo, call, listModels, probe, inspect, catalogFor, image, safetyId, clip, liveText, prettyName };
 module.exports._test = { deps, sniff, SIZE, PROBE };

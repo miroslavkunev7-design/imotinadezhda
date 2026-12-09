@@ -44,7 +44,7 @@ test("model menu lists the server models and the Real GPT group; the choice is s
   await login(page, "lat=200");
   await page.getByTestId("model-btn").click();
   const pop = page.locator(".pop");
-  for (const t of ["По подразбиране", "Тестов модел А", "Тестов модел Б", "Real GPT · вашият ChatGPT план", "Продължи с ChatGPT"]) await expect(pop).toContainText(t);
+  for (const t of ["По подразбиране", "Тестов модел А", "Тестов модел Б", "Real GPT", "Продължи с ChatGPT"]) await expect(pop).toContainText(t);
   await pop.getByRole("menuitem", { name: /Тестов модел Б/ }).click();
   await expect(page.getByTestId("model-btn")).toContainText("Тестов модел Б");
   await send(page, "Кратък въпрос");
@@ -68,7 +68,7 @@ test("settings: every section opens; memory search, remember and forget go throu
   }
   await expect(page.getByTestId("app-version")).toHaveText("0.1.0-mock");
   await page.getByRole("button", { name: "Провери" }).click();
-  await expect(page.getByTestId("conn-ok")).toContainText("2 модела");
+  await expect(page.getByTestId("conn-ok")).toContainText("7 модела");   // 2 on the server + 5 „Тед (n8n)“ (0.2.1)
 
   await page.locator('.modal .set-row[data-row="memory"]').click();
   await page.fill("#mem-q", "кратки");

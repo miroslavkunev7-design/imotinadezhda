@@ -54,12 +54,12 @@ const Wave = () => <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><
 // ChatGPT план · ◌ Временен · ChatGPT ↗ · нов чат. Моделът и мисленето са в полето за писане („Средно ▾“).
 export default function TopBar({ phone, chat, view, temp, setTemp, modelLabel, onModel, modelOpen, mode, setMode, rgOn, manageUsage, onMenu, onNewChat, onChatMenu, chatMenuOpen, social, onVoice, unread, onBack, onFwd, canBack, canFwd, onChatGpt }) {
   const socRight = useSocRight();
-  // Телефон – точно като артефакта: „Меню“ (златна точка при нещо ново) вляво, „Гласов режим“ вдясно.
+  // Телефон – точно като артефакта: „Меню“ (две линии и златната точка; при нещо ново точката свети) вляво, „Гласов режим“ вдясно.
   // В разговор вдясно е хапчето [глас | …] като в приложението ChatGPT. Моделът е в полето за писане (при текст)
   // и в „Още“; временният чат, Чат | Работа и съобщенията – също в „Още“.
   if (phone) return (
     <header className="top ph gx">
-      <button className="rb burger" onClick={onMenu} aria-label="Меню"><Bars />{unread ? <span className="rb-dot" aria-hidden="true" /> : null}</button>
+      <button className="rb burger" onClick={onMenu} aria-label={unread ? "Меню – има ново" : "Меню"}><Bars /><span className={"rb-dot" + (unread ? " new" : "")} aria-hidden="true" /></button>
       <span className="spacer" />
       {chat && chat.temporary ? <span className="rb-tmp" title={TEMP_TITLE}>⏳</span> : null}
       {chat ? (

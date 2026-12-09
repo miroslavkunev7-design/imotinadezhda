@@ -24,8 +24,9 @@ test.describe("Дот на телефона", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("tab-library")).toBeVisible();
 
-    // Дот още няма → настройка в 3 стъпки
-    await page.getByTestId("tab-dot").click();
+    // Дот още няма → настройка в 3 стъпки (0.2.1: Дот е в „Още“ – долната лента е Начало · Работа · Още като артефакта)
+    await page.getByTestId("tab-more").click();
+    await page.getByTestId("more-dot").click();
     await expect(page.getByTestId("dot-setup")).toBeVisible();
     await shot(page, "2-setup");
     await page.getByTestId("dsu-start").click();
@@ -41,8 +42,10 @@ test.describe("Дот на телефона", () => {
     // разговорът на Дот
     await expect(page.getByTestId("dotbar")).toBeVisible();
     await expect(page.getByTestId("dotbar")).toContainText("Надя");
-    await expect(page.getByTestId("tab-dot")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByTestId("tab-dot")).toContainText("Надя");
+    await expect(page.getByTestId("tab-more")).toHaveClass(/\bon\b/);
+    await page.getByTestId("tab-more").click();
+    await expect(page.getByTestId("more-dot")).toContainText("Надя");
+    await page.keyboard.press("Escape");
 
     // задача за сайт → облачният браузър (2 стъпки и „готово“ в mock)
     await send(page, "Отвори imot.bg и намери тристаен в Шумен до 90000 евро");

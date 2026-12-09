@@ -6,10 +6,14 @@
 // Ключовете са само във Vercel. Списъкът с модели може да се настрои с *_MODELS (запетая: id|Име|описание).
 // Отделно: „Вашият ChatGPT Pro (API)“ – OpenAI с ключа на самия служител (Плъгини → Конектори), само за него и само по
 // негов избор: userModels(uid) чете криптирания ключ при всяка заявка; отговорите са през Responses API (api/_openai.js).
+// Отделно: „Real Claude“ – Claude с API ключа на самия служител (Плъгини → Конектори → Anthropic), моделите са живият
+// списък на неговия ключ (api/_anthropic.js); цикълът е същият като за ANTHROPIC_API_KEY, но без temperature (новите
+// модели не я приемат) и с резервен модел при отказ по съдържание, където Anthropic го поддържа.
 "use strict";
 const E = (k) => process.env[k] || "";
 const GEM = require("./_gem.js");
 const OAI = require("./_openai.js");
+const ANT = require("./_anthropic.js");
 /* Vercel AI Gateway (кредити във Vercel): OpenAI-съвместим адрес, модели "anthropic/…", "openai/…" */
 /* официалното име е AI_GATEWAY_API_KEY; AI_GATEWAY_KEY/AI_GATEWAY_URL може да са останали от старата Lovable връзка – ползват се последни и само към vercel.sh */
 /* във Vercel функциите ключ не е нужен: AI Gateway приема OIDC токена на проекта (x-vercel-oidc-token / VERCEL_OIDC_TOKEN) */
@@ -35,12 +39,21 @@ function catalog() {
 function pick(id) { const c = catalog(); return c.find((m) => m.id === id) || c[0] || null; }
 /* моделите „Вашият ChatGPT Pro (API)“ на служителя: само ако е свързал свой OpenAI ключ. Ключът е неизброимо поле –
    JSON.stringify / Object.assign никога не го пренасят (не стига до клиента, паметта или логовете). */
-async function userModels(uid) {
+/* + „Real Claude“ (ключ от console.anthropic.com). live:true (само менюто с модели) → живият списък се опреснява,
+   ако е по-стар от 12 часа (GET /v1/models, без заявка към модел). keys: състоянието на двата ключа за зелената точка. */
+async function userModels(uid, opts) {
   if (!uid) return [];
-  let rec = null;
-  try { rec = await require("./_connectors.js").core.oaiOf(uid); } catch (e) { rec = null; }
-  if (!rec || !rec.key) return [];
-  return OAI.catalogFor(rec).map((m) => { const x = Object.assign({ provider: OAI.PROVIDER, vision: true, pdf: false, group: OAI.GROUP }, m); Object.defineProperty(x, "key", { value: rec.key, enumerable: false }); return x; });
+  const o = opts || {};
+  let C = null;
+  try { C = require("./_connectors.js").core; } catch (e) { return []; }
+  let [oai, ant] = await Promise.all([C.oaiOf(uid).catch(() => null), C.antOf(uid).catch(() => null)]);
+  if (o.live) [oai, ant] = await Promise.all([oai ? C.oaiLive(uid, oai).catch(() => oai) : null, ant ? C.antLive(uid, ant).catch(() => ant) : null]);
+  if (o.keys) { o.keys.openai = oai ? (oai.error ? "error" : "connected") : "off"; o.keys.anthropic = ant ? (ant.error ? "error" : "connected") : "off"; }
+  const withKey = (x, key) => { Object.defineProperty(x, "key", { value: key, enumerable: false }); return x; };
+  const out = [];
+  if (oai && oai.key) OAI.catalogFor(oai).forEach((m) => out.push(withKey(Object.assign({ provider: OAI.PROVIDER, vision: true, pdf: false, group: OAI.GROUP }, m), oai.key)));
+  if (ant && ant.key) ANT.catalogFor(ant).forEach((m) => out.push(withKey(Object.assign({ provider: ANT.PROVIDER, vision: true, pdf: true, group: ANT.GROUP }, m), ant.key)));
+  return out;
 }
 
 /* ---- схема на инструментите: от Gemini-формата (OBJECT/STRING) към JSON Schema ---- */
@@ -53,6 +66,8 @@ function toSchema(p) {
   return o;
 }
 const dataUrl = (f) => "data:" + f.mime + ";base64," + f.data;
+/* съобщенията във формата на Anthropic (снимки и PDF като блокове) */
+const antConv = (msgs) => msgs.map((m) => { const c = []; (m.files || []).forEach((f) => { if (/^image\/(jpeg|png|webp|gif)$/.test(f.mime)) c.push({ type: "image", source: { type: "base64", media_type: f.mime, data: f.data } }); else if (f.mime === "application/pdf") c.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data } }); }); c.push({ type: "text", text: m.text || "(без текст)" }); return { role: m.role === "assistant" ? "assistant" : "user", content: c }; });
 
 /* ---- общ цикъл. msgs: [{role:'user'|'assistant', text, files:[{mime,data}]}], tools: Gemini declarations, run(call{name,args}) → резултат ---- */
 async function chat(model, opts) {
@@ -125,9 +140,32 @@ async function chat(model, opts) {
     }
     return null;
   }
+  if (model.provider === ANT.PROVIDER) {
+    /* Real Claude: Messages API с ключа на служителя. Без temperature (новите модели връщат 400 за нея); блоковете с
+       размисъл и резервния модел се връщат обратно непроменени (така ги изисква Anthropic). */
+    if (!model.key) throw new Error("Няма свързан Anthropic ключ.");
+    const deadline = t0 + budgetMs + 15000;
+    const conv = antConv(msgs);
+    const atools = tools.map((t) => ({ name: t.name, description: t.description, input_schema: toSchema(t.parameters) || { type: "object", properties: {} } }));
+    let noFb = false;
+    for (let step = 0; step < maxSteps; step++) {
+      const last = stop(step) && step > 0; if (last) conv[conv.length - 1].content.push({ type: "text", text: STOP });
+      let j;
+      try { j = await ANT.message(model.key, model.api || model.id, Object.assign({ max_tokens: 16000, system, messages: conv }, last || !atools.length ? {} : { tools: atools }), { fetch: opts.fetch, timeoutMs: Math.max(5000, deadline - Date.now()), what: model.name, noFallback: noFb, onNoFallback: () => { noFb = true; } }); }
+      catch (e) { const er = new Error(e.message); er.quota = !!e.quota; er.oai = e.code || "error"; throw er; }
+      opts.onModel && opts.onModel(model.id);
+      if (j.stop_reason === "refusal") return ANT.refusalText(j);
+      const content = Array.isArray(j.content) ? j.content : [], uses = content.filter((c) => c.type === "tool_use");
+      if (!uses.length || j.stop_reason !== "tool_use") return content.filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+      conv.push({ role: "assistant", content });
+      const results = await Promise.all(uses.map(async (u) => ({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(await run({ name: u.name, args: u.input || {} })).slice(0, 60000) })));
+      conv.push({ role: "user", content: results });
+    }
+    return null;
+  }
   if (model.provider === "anthropic") {
     const key = E("ANTHROPIC_API_KEY");
-    const conv = msgs.map((m) => { const c = []; (m.files || []).forEach((f) => { if (/^image\/(jpeg|png|webp|gif)$/.test(f.mime)) c.push({ type: "image", source: { type: "base64", media_type: f.mime, data: f.data } }); else if (f.mime === "application/pdf") c.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data } }); }); c.push({ type: "text", text: m.text || "(без текст)" }); return { role: m.role === "assistant" ? "assistant" : "user", content: c }; });
+    const conv = antConv(msgs);
     const atools = tools.map((t) => ({ name: t.name, description: t.description, input_schema: toSchema(t.parameters) || { type: "object", properties: {} } }));
     for (let step = 0; step < maxSteps; step++) {
       const last = stop(step) && step > 0; if (last) conv[conv.length - 1].content.push({ type: "text", text: STOP });

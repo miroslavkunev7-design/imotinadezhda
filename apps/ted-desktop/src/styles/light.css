@@ -470,6 +470,26 @@ html.theme-light:not(.os-mac) .cg-col .msg.a .mbody :is(h1,h2,h3,h4), html.theme
 html.theme-light:not(.os-mac) .pop.pop-compact .it {
     background: linear-gradient(90deg,#fffdf8 0%,#fffffff5 45%,#ffffffc4 72%,#ffffff99 100%) !important
 }
+html.theme-light:not(.os-mac) .pop .acc-b {
+    border-left-color: #e8d3a6
+}
+html.theme-light:not(.os-mac) .pop .live-dot {
+    border-color: #c9b4b8
+}
+html.theme-light:not(.os-mac) .pop .live-dot.on {
+    background: #11a75a;
+    border-color: #11a75a
+}
+html.theme-light:not(.os-mac) .pop .it .prov.conn-go {
+    color: #fffdf8;
+    background: linear-gradient(135deg,#9c1a38,#6b0a1f);
+    border-color: #e0b866
+}
+html.theme-light:not(.os-mac) .pop .it .prov.conn-on {
+    color: #0b7a40;
+    background: #e6f7ee;
+    border-color: #9fdcbc
+}
 html.theme-light:not(.os-mac) .cn-item, html.theme-light:not(.os-mac) .cn-posts>li, html.theme-light:not(.os-mac) .cn-tools>li, html.theme-light:not(.os-mac) .cn-oai>span:not(.cn-oai-w) {
     background: #fffdf8;
     border-color: var(--m-line)

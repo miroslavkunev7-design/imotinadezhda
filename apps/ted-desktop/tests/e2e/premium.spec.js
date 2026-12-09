@@ -234,7 +234,8 @@ test("Real GPT in a Проект: attachments and Ted's files go into the folder
   const a = rgAnswer(page);
   await expect(a.getByTestId("file-card").filter({ hasText: ".zip" })).toBeVisible({ timeout: 15000 });
   await expect(a.getByTestId("file-card").filter({ hasText: ".zip" }).getByRole("button", { name: "Отвори" })).toHaveCount(0);
-  // A new project from the chat: a card for cases.create first.
+  // A new project from the chat: a card for cases.create first (after the ZIP answer has fully finished).
+  await expect(page.getByRole("button", { name: "Спри" })).toHaveCount(0, { timeout: 15000 });
   await page.getByTestId("side-new").click();
   await send(page, "Събирай всичко за Тестов Клиент В в папка");
   const b = rgAnswer(page);

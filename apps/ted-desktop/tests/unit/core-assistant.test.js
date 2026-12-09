@@ -23,6 +23,12 @@ describe("buildBody", () => {
     expect(Object.keys(body)).toEqual(["messages", "page"]); // model, mode and case_id are omitted when not chosen
   });
 
+  it("0.2.1: session (the chat id, for „Тед (n8n)“ memory) only when given, length-checked", () => {
+    expect(buildBody({ messages: [user("x")], model: "n8n:groq", session: "chat-123" })).toMatchObject({ model: "n8n:groq", session: "chat-123" });
+    for (const empty of [undefined, null, ""]) expect(buildBody({ messages: [user("x")], session: empty }).session).toBeUndefined();
+    expect(invalid({ messages: [user("x")], session: "x".repeat(101) })).toBeTruthy();
+  });
+
   it("adds model, mode and case_id only when given", () => {
     const body = buildBody({ messages: [user("x")], model: "gemini-pro", mode: "lawyer", caseId: "case-1" });
     expect(body).toMatchObject({ model: "gemini-pro", mode: "lawyer", case_id: "case-1" });
@@ -371,8 +377,26 @@ describe("models", () => {
       ok: true,
       models: [{ id: "g1", name: "Gemini", note: "бърз", provider: "gemini", vision: true, pdf: true }],
       modes: [{ id: "lawyer", name: "Юрист" }],
+      keys: { openai: "off", anthropic: "off" },
     });
     expect(s.calls[0]).toMatchObject({ url: SITE + "/api/assistant", method: "POST", json: { action: "models" } });
+  });
+
+  it("0.2.1: „Тед (n8n)“ from n8n_models joins the list; keys say which own account is really connected", async () => {
+    const s = fakeSession(() => reply(200, {
+      ok: true,
+      models: [{ id: "g1", name: "Gemini", provider: "gemini" }, { id: "ant:claude-x", name: "Claude X", provider: "anthropic_key", group: "Real Claude" }],
+      n8n_models: [{ id: "n8n:groq", name: "Groq GPT-OSS 120B", provider: "n8n", group: "Тед (n8n)" }, { id: "evil", name: "не е n8n" }, null],
+      modes: [],
+      keys: { openai: "connected", anthropic: "error" },
+    }));
+    const out = await createAssistant({ session: s }).models();
+    expect(out.models.map((m) => m.id)).toEqual(["g1", "ant:claude-x", "n8n:groq"]);
+    expect(out.models[2]).toEqual({ id: "n8n:groq", name: "Groq GPT-OSS 120B", note: "", provider: "n8n", vision: false, pdf: false, group: "Тед (n8n)" });
+    expect(out.keys).toEqual({ openai: "connected", anthropic: "error" });
+    // anything else from the server is "off" (the dot never lights up on a guess)
+    const s2 = fakeSession(() => reply(200, { ok: true, models: [], keys: { openai: "yes", anthropic: 1 } }));
+    expect((await createAssistant({ session: s2 }).models()).keys).toEqual({ openai: "off", anthropic: "off" });
   });
 
   it("maps failures to {ok:false, error, code}", async () => {

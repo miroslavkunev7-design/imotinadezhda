@@ -50,7 +50,7 @@ test("OpenAI card: private key form with the how-to, honest errors, masked statu
   await expect(oa).toContainText("sk-proj-••••wxyz · има кредити");
   await expect(oa.getByTestId("conn-oai-info")).toContainText("GPT-6.2 Sol");
   await expect(oa.getByTestId("conn-oai-info")).toContainText("gpt-image-2.6-flare");
-  await expect(oa.getByTestId("conn-out")).toContainText("Вашият ChatGPT Pro (API)");
+  await expect(oa.getByTestId("conn-out")).toContainText("„Real GPT“ в менюто с модели");
   expect(await page.locator("body").innerText()).not.toContain("TestKeyForE2eOnly");
   await oa.getByTestId("conn-oai-check").click();
   await expect(oa.getByTestId("conn-out")).toContainText("Работи · Модели: GPT-6.2 Sol");
@@ -58,11 +58,12 @@ test("OpenAI card: private key form with the how-to, honest errors, masked statu
   await g.check();
 });
 
-test("the model menu shows „Вашият ChatGPT Pro (API)“ after connecting; the chat goes with oai:gpt-6.2-sol", async ({ page }) => {
+test("the model menu: Real GPT turns green after connecting the key and opens its models; the chat goes with oai:gpt-6.2-sol", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=150");
   await openModelMenu(page);
-  await expect(page.getByTestId("grp-own")).toHaveCount(0);
+  await expect(page.getByTestId("realgpt-connect")).toHaveText("Свържи");
+  await expect(page.getByTestId("dot-realgpt")).not.toHaveClass(/\bon\b/);
   await page.keyboard.press("Escape");
   const sec = await openPlugins(page);
   await connect(page, sec, KEY);
@@ -70,7 +71,9 @@ test("the model menu shows „Вашият ChatGPT Pro (API)“ after connecting
   await page.getByTestId("side-new").click();
   await openModelMenu(page);
   const pop = page.locator(".pop.pop-lvl");
-  await expect(pop.getByTestId("grp-own")).toHaveText("🔑 Вашият ChatGPT Pro (API)");
+  await expect(pop.getByTestId("dot-realgpt")).toHaveClass(/\bon\b/);
+  await expect(pop.getByTestId("acc-realgpt")).toContainText("Свързан");
+  await pop.getByTestId("acc-realgpt").click();
   await expect(pop.getByTestId("engine-note-own")).toContainText("без пренасочване");
   await expect(pop.getByRole("menuitem", { name: /GPT-6\.2 Astra/ })).toBeVisible();
   await pop.getByRole("menuitem", { name: /GPT-6\.2 Sol/ }).click();
@@ -94,7 +97,7 @@ test("credits used up: the card says so; Прекъсни deletes the key and th
   await expect(oa.getByTestId("conn-out")).toHaveClass(/bad/);
   await page.getByTestId("side-new").click();
   await openModelMenu(page);
-  await expect(page.getByTestId("grp-own")).toBeVisible();
+  await expect(page.getByTestId("dot-realgpt")).toHaveClass(/\bon\b/);
   await page.keyboard.press("Escape");
   const sec2 = await openPlugins(page);
   const oa2 = sec2.locator('[data-conn="openai"]');
@@ -105,7 +108,7 @@ test("credits used up: the card says so; Прекъсни deletes the key and th
   await page.getByTestId("side-new").click();
   await openModelMenu(page);
   await expect(page.locator(".pop.pop-lvl").getByRole("menuitem", { name: /По подразбиране/ })).toBeVisible();
-  await expect(page.getByTestId("grp-own")).toHaveCount(0);
+  await expect(page.getByTestId("realgpt-connect")).toBeVisible();
   await g.check();
 });
 

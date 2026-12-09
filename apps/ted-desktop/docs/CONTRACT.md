@@ -40,7 +40,9 @@ Rules:
 - Refresh: `POST {SB_URL}/auth/v1/token?grant_type=refresh_token`, header `apikey`, JSON `{refresh_token}`.
   Refresh tokens rotate: single-flight only. Expiry comes from the JWT `exp` claim (decode only).
 - Logout: `POST {SB_URL}/auth/v1/logout?scope=local` with `apikey` + Bearer.
-- Chat: `POST {SITE}/api/assistant` (Bearer, JSON) `{messages, page, model?, mode?, case_id?}`.
+- Chat: `POST {SITE}/api/assistant` (Bearer, JSON) `{messages, page, model?, mode?, case_id?, session?}`.
+  `session` (0.2.1, ≤ 100 chars) = the app's chat id, sent so „Тед (n8n)“ (`model` = `n8n:…`) keeps the conversation;
+  the server hashes it together with the user id. `model` = `ant:…` = Real Claude (the employee's Anthropic key).
   `messages[i] = {role:"user"|"assistant", text, files?:[{name,mime,data(base64)}]}`. Server keeps the last 16 messages,
   ≤ 8000 chars each, ≤ 3 files on a message (image/jpeg|png|webp, application/pdf), files only on the last message.
   Inside a case send ONLY the current message (the server rebuilds history). Non-streaming, up to ~108 s.
@@ -48,7 +50,11 @@ Rules:
   (`FILES_ONLY_TEXT` in `assistant.js`; otherwise the server shows the model "(без текст)" and stores an empty question).
   Reply `{ok:true, text, transcript, actions[], staff, listings, video, ui:{panel}, email, mode, model, model_name, fallback}`
   or `{ok:false, error, quota?}`.
-- Models: `POST {SITE}/api/assistant {action:"models"}` → `{ok, models:[{id,name,note,provider,vision,pdf}], modes:[{id,name}], n8n}`.
+- Models: `POST {SITE}/api/assistant {action:"models"}` → `{ok, models:[{id,name,note,provider,vision,pdf,group?}], modes:[{id,name}], n8n,
+  n8n_models:[…same shape, id "n8n:…"], keys:{openai, anthropic}}` (0.2.1). `keys.*` = `"connected"|"error"|"off"` – the only
+  source of the green dot next to „Real GPT“ / „Real Claude“; MAIN turns anything else into `"off"`. MAIN appends
+  `n8n_models` to `models` (the CRM chat on the site keeps its own `n8n` field, unchanged). This call (only when a model menu
+  opens) refreshes the live model list of a connected OpenAI/Anthropic key at most once per 12 h.
 - Tools: `POST {SITE}/api/tools {tool, input}` → `{ok:true, result}` | `{ok:false, error}` (HTTP 400/404/409/412/500).
 - Voice: `POST {SITE}/api/voice?fn=tts {text(≤1200), voice, style}` → `audio/wav`;
   `POST {SITE}/api/voice?fn=transcribe {mime, data}` → `{ok, text}`. Exhausted quota: transcribe HTTP 429,

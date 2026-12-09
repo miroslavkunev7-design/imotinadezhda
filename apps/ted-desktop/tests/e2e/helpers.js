@@ -55,10 +55,19 @@ export async function openModelMenu(page) {
   await expect(page.locator(".pop.pop-lvl")).toBeVisible();
 }
 
+// Opens every closed group of the model menu (a connected Real GPT / Real Claude, a family with 2+ models, Тед (n8n)).
+export async function expandModelGroups(page) {
+  const closed = page.locator('.pop [data-acc] > .acc-h[aria-expanded="false"]');
+  while (await closed.count()) await closed.first().click();
+}
+
 // Picks a model from the model menu (Real GPT models need ?rg=1) and waits until the composer shows it.
 export async function pickModel(page, name, label = name) {
   await openModelMenu(page);
-  await page.locator(".pop").getByRole("menuitem", { name: name instanceof RegExp ? name : new RegExp(name) }).click();
+  const item = page.locator(".pop").getByRole("menuitem", { name: name instanceof RegExp ? name : new RegExp(name) });
+  // 0.2.1: models sit in groups that open in place (Ollama ›, Тед (n8n) ›, Real GPT ›, Real Claude ›)
+  if (!(await item.count())) await expandModelGroups(page);
+  await item.click();
   await expect(page.locator(".pop.pop-lvl")).toHaveCount(0);
   // On a page without the composer (Проекти, a folder…) there is no level button to check.
   if (label && (await page.getByTestId("model-btn").count())) await expect(page.getByTestId("model-btn")).toContainText(label);

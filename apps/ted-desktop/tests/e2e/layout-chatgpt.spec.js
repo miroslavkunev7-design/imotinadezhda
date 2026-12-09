@@ -209,6 +209,8 @@ test("model menu: Мислене slider + Разширени › (effort only fo
   await expect(pop).toContainText("Избери модел");
   await expect(pop).toContainText("Тед Асистент · Сървър");
   await expect(pop.locator(".foot")).toContainText("Тед Асистент");
+  await expect(pop.getByTestId("dot-realgpt")).toHaveClass(/\bon\b/);   // 0.2.1: the green dot, the models under „Real GPT ›“
+  await pop.getByTestId("acc-realgpt").click();
   await pop.getByRole("menuitem", { name: /Тест GPT А/ }).click();
   await expect(btn).toContainText("Real GPT · Тест GPT А · Стандартно");
   await expect(btn).toHaveAttribute("data-engine", "realgpt");
@@ -367,12 +369,12 @@ test("phone: drawer like the ChatGPT app, mode in the model menu, settings full 
   await expect(page.locator(".top.ph")).toBeVisible();
   await expect(page.locator(".home h1")).toContainText("Здравей отново, Тест");
   await expect(page.locator(".home h1")).toContainText("Какво е на дневен ред?");
-  // 0.1.13.5 (the artifact): the phone top bar is only „Меню“ and „Гласов режим“; no chips; the bar = Начало · Дот · Още.
+  // The artifact: the phone top bar is only „Меню“ and „Гласов режим“; no chips; the bar = Начало · Работа · Още (0.2.1).
   await expect(page.locator(".top.ph button")).toHaveCount(2);
   await expect(page.locator(".top.ph").getByRole("button", { name: "Гласов режим" })).toBeVisible();
   await expect(page.getByTestId("home-chips")).toBeHidden();
   await expect(page.getByTestId("model-btn")).toBeHidden();               // shows next to „+“ only while there is text
-  expect(await testIds(page.locator("[data-testid=tabbar] [data-testid^='tab-']"))).toEqual(["tab-home", "tab-dot", "tab-more"]);
+  expect(await testIds(page.locator("[data-testid=tabbar] [data-testid^='tab-']"))).toEqual(["tab-home", "tab-work", "tab-more"]);
   await noHorizontalScroll(page);
   await shot(page, "shell-phone-home.png");
   await send(page, "Тестов въпрос от телефона");
