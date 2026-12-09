@@ -243,7 +243,8 @@ test("Тед (n8n): the turn goes to the n8n agent with the same body as the CRM
   n8n = (b) => { seen = b; return json([{ output: "Готово от n8n.", actions: ["clients.search", "calendar.create ✗"], model_name: "Groq GPT-OSS 120B", mode: "secretary" }]); };
   const r = await ask({ messages: [{ role: "user", text: "Покажи огледите" }], model: "n8n:groq", session: "chat_123", page: "Тед за Windows" });
   assert.strictEqual(r.body.ok, true, JSON.stringify(r.body));
-  assert.strictEqual(r.body.text, "Готово от n8n.");
+  assert.match(r.body.text, /неуспешни действия: calendar\.create/);
+  assert.match(r.body.text, /Готово от n8n/);
   assert.deepStrictEqual(r.body.actions, ["clients.search", "calendar.create ✗"]);
   assert.strictEqual(r.body.model, "n8n:groq"); assert.strictEqual(r.body.model_name, "Тед (n8n) · Groq GPT-OSS 120B");
   assert.strictEqual(seen.message, "Покажи огледите"); assert.strictEqual(seen.model, "groq"); assert.strictEqual(seen.accessToken, "staff-token");
@@ -273,15 +274,72 @@ test("Тед (n8n): files are uploaded to nd-files/ted-chat with the employee's 
   assert.match(seen.message, /\[ATTACHMENTS\][\s\S]*\[\/ATTACHMENTS\]/);
 });
 
-test("Тед (n8n): n8n down (HTTP 500) → the built-in Ted answers with a note; a timeout is reported, never repeated", async () => {
+test("Тед (n8n): a transport failure after dispatch never replays the operation", async () => {
   gemini = 0;
-  n8n = () => json({ message: "Workflow execution limit" }, 500);
-  const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:groq-llama" });
-  assert.strictEqual(r.body.ok, true); assert.match(r.body.fallback, /Агентът в n8n не отговори \(n8n върна HTTP 500\)/); assert.ok(gemini > 0);
   let hits = 0;
-  n8n = () => { hits++; throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }); };
-  const t = await ask({ messages: [{ role: "user", text: "Създай клиент" }], model: "n8n:groq-llama" });
-  assert.strictEqual(t.body.ok, false); assert.match(t.body.error, /не отговори навреме/); assert.strictEqual(hits, 1);
+  const message = { messages: [{ role: "user", text: "Създай клиент" }], model: "n8n:groq-llama" };
+  const faults = [
+    () => json({ message: "Failed after writing" }, 500),
+    () => json({ code: 404, message: "Record not found" }, 404),
+    () => { throw new TypeError("fetch failed"); },
+    () => { throw Object.assign(new Error("Request timeout"), { name: "TimeoutError" }); },
+    () => ({ status: 200, ok: true, json: async () => { throw Object.assign(new Error("Aborted body"), { name: "AbortError" }); } }),
+  ];
+  for (const [i, fault] of faults.entries()) {
+    n8n = () => { hits++; return fault(); };
+    const r = await ask(message);
+    assert.strictEqual(r.body.ok, false);
+    assert.strictEqual(r.status, i >= 3 ? 504 : 502);
+    assert.match(r.body.error, /преди нов опит/);
+    assert.strictEqual(hits, i + 1);
+    assert.strictEqual(gemini, 0);
+  }
+});
+
+test("Тед (n8n): an explicit failure overrides HTTP 200 and a misleading answer", async () => {
+  gemini = 0;
+  const failures = [{ ok: false }, { success: false }, { error: { message: "private debug details" } }, { status: "failed" }];
+  for (const failure of failures) {
+    n8n = () => json([{ output: "Готово", ...failure }]);
+    const r = await ask({ messages: [{ role: "user", text: "Създай клиент" }], model: "n8n:gemini" });
+    assert.strictEqual(r.status, 502);
+    assert.strictEqual(r.body.ok, false);
+    assert.match(r.body.error, /съобщи грешка/);
+    assert.ok(!r.raw.includes("private debug details"));
+    assert.strictEqual(gemini, 0);
+  }
+});
+
+test("Тед (n8n): accepted work is displayed as pending without completed actions", async () => {
+  const pending = [
+    () => new Response(null, { status: 202 }),
+    () => json({ message: "Workflow was started" }),
+    () => json({ output: "Workflow was started" }),
+    () => json({ execution_status: "waiting_for_input" }),
+    () => json({ status: "queued", output: "Готово", actions: ["clients.create"] }),
+  ];
+  for (const response of pending) {
+    n8n = response;
+    const r = await ask({ messages: [{ role: "user", text: "Създай клиент" }], model: "n8n:gemini" });
+    assert.strictEqual(r.status, 202);
+    assert.strictEqual(r.body.execution_status, "pending");
+    assert.deepStrictEqual(r.body.actions, []);
+    assert.match(r.body.text, /още не е потвърдено/);
+    assert.ok(!r.body.text.includes("Готово"));
+  }
+});
+
+test("Тед (n8n): selected n8n works with no built-in provider configured", async () => {
+  const key = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    n8n = () => json({ output: "Само n8n" });
+    const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:groq" });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.text, "Само n8n");
+  } finally {
+    process.env.GEMINI_API_KEY = key;
+  }
 });
 
 test("Тед (n8n): „Да“ after a prepared e-mail is sent at once, not passed to n8n", async () => {

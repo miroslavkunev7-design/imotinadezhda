@@ -61,18 +61,41 @@ function scrub(s) {
     .replace(/\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g, "\n");
 }
 async function save(token, userId, caseId, userText, answer, opts) {
+  const rows = [];
+  if (userText) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "user", content: scrub(userText).slice(0, 8000), meta: opts && opts.meta || null });
+  if (answer) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "assistant", content: scrub(answer).slice(0, 12000), meta: opts && opts.meta || null });
+  if (!rows.length) return { saved: false };
+
+  let inserted;
   try {
-    const rows = [];
-    if (userText) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "user", content: scrub(userText).slice(0, 8000), meta: opts && opts.meta || null });
-    if (answer) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "assistant", content: scrub(answer).slice(0, 12000), meta: opts && opts.meta || null });
-    if (rows.length) await q(token, "nd_ted_memory", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) });
-    if (caseId) {
-      await q(token, "nd_ted_cases?id=eq." + enc(caseId), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ updated_at: new Date().toISOString(), last_message: String(userText || "").slice(0, 200) }) });
-      const cnt = await q(token, "nd_ted_memory?select=id&kind=eq.message&case_id=eq." + enc(caseId), { headers: { Prefer: "count=exact", Range: "0-0" } }).catch(() => null);
-      return { count: Array.isArray(cnt) ? null : null };
+    inserted = await q(token, "nd_ted_memory?select=role", {
+      method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(rows)
+    });
+  } catch (e) {
+    // A lost response can arrive after the transaction committed. Never replay the INSERT here.
+    if (e.status >= 400 && e.status < 500) {
+      throw Object.assign(new Error("Базата данни отказа записа на разговора (HTTP " + e.status + ")."), { status: e.status });
     }
-  } catch (e) { if (!missing(e)) console.error("ted memory save", e.message); }
-  return null;
+  }
+  if (!Array.isArray(inserted) || inserted.length !== rows.length ||
+      !rows.every((row) => inserted.some((item) => item && item.role === row.role))) {
+    throw Object.assign(new Error("Записът на разговора не е потвърден. Проверете историята преди повторен опит."), { status: 502 });
+  }
+
+  const result = { saved: true, case_id: caseId || null };
+  if (!caseId) return result;
+  // The messages are committed. Report the case update separately to avoid replaying the turn.
+  try {
+    const changed = await q(token, "nd_ted_cases?id=eq." + enc(caseId) + "&select=id", {
+      method: "PATCH", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ updated_at: new Date().toISOString(), last_message: scrub(userText).slice(0, 200) })
+    });
+    result.case_updated = Array.isArray(changed) && changed.length === 1 && String(changed[0].id) === String(caseId);
+  } catch {
+    result.case_updated = false;
+  }
+  if (!result.case_updated) result.warning = "Разговорът е записан. Обновяването на последната активност по казуса не е потвърдено. Не повтаряйте записа на разговора.";
+  return result;
 }
 /* автоматично резюме на казуса на всеки SUMMARY_EVERY съобщения (един евтин LLM разговор) */
 async function maybeSummarize(token, caseId, LLM) {

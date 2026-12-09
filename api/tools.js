@@ -26319,19 +26319,40 @@ async function put2(ctx, kind, data, id) {
   if (error) throw new ToolError(error.message);
   return { id: r.id, ...r.data };
 }
-async function patch(ctx, kind, id, fields) {
+async function patch(ctx, kind, id, fields, validate) {
+  const changes = Object.entries(fields).filter(([, value]) => value !== void 0);
+  if (!changes.length) throw new ToolError("Посочете поне едно поле за промяна.");
   const cur = await one(ctx, kind, id);
-  const next = { ...cur.data };
-  Object.keys(fields).forEach((k) => {
-    if (fields[k] !== void 0) next[k] = fields[k];
-  });
-  return put2(ctx, kind, next, id);
+  const next = { ...cur.data, ...Object.fromEntries(changes) };
+  if (validate) validate(next);
+  let update = ctx.sb.from(T[kind]).update({ data: next }).eq("id", id);
+  update = cur.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", cur.updated_at);
+  const { data: row, error } = await update.select("id,data").maybeSingle();
+  if (error) throw new ToolError(error.message);
+  if (!row) throw new ToolError("Записът е премахнат или променен. Заредете го отново.", 409);
+  return { ...row.data, id: row.id };
 }
-async function logAct(ctx, client, icon, text) {
-  await put2(ctx, "activities", { client_id: client.id, client: client.name || "", icon, text, at: (/* @__PURE__ */ new Date()).toISOString() }).catch(() => null);
+function saveActivity(ctx, client, icon, text) {
+  return put2(ctx, "activities", { client_id: client.id, client: client.name || "", icon, text, at: new Date().toISOString() });
+}
+function logAct(ctx, client, icon, text) {
+  return saveActivity(ctx, client, icon, text).catch(() => null);
 }
 var has = (o, q, ks) => ks.some((k) => String(o[k] ?? "").toLocaleLowerCase("bg").includes(q));
 var dateRe = /^\d{4}-\d{2}-\d{2}$/;
+const calendarClock = external_exports.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "Въведете час във формат HH:MM.");
+const calendarDate = external_exports.string().regex(dateRe).refine((value) => {
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, "Невалидна календарна дата.");
+function checkTimeRange({ from, to }) {
+  if (!from || !to || to <= from) throw new ToolError("Крайният час трябва да е след началния в същия ден.");
+}
+function defaultEndTime(from) {
+  const [hour, minute] = from.split(":");
+  if (Number(hour) === 23) throw new ToolError("Посочете краен час в същия ден.");
+  return String(Number(hour) + 1).padStart(2, "0") + ":" + minute;
+}
 var clientFields = {
   name: external_exports.string().min(1).max(200),
   phone: external_exports.string().max(40).optional(),
@@ -26360,6 +26381,8 @@ var propFields = {
   hood: external_exports.string().max(80).optional(),
   address: external_exports.string().max(300).optional(),
   client: external_exports.string().max(200).optional(),
+  ownerPhone: external_exports.string().max(160).optional(),
+  ownerPrice: external_exports.number().nonnegative().optional(),
   desc: external_exports.string().max(1e4).optional(),
   cond: external_exports.string().max(60).optional()
 };
@@ -26426,7 +26449,7 @@ var tools = {
   },
   "clients.update": {
     description: "Update client fields.",
-    input: external_exports.object({ id: external_exports.string().min(1), ...Object.fromEntries(Object.entries(clientFields).map(([k, v]) => [k, v.optional()])) }),
+    input: external_exports.object({ id: external_exports.string().min(1), ...Object.fromEntries(Object.entries(clientFields).map(([k, v]) => [k, v.optional()])) }).strict(),
     run: async (ctx, { id, ...rest }) => {
       const c = await patch(ctx, "clients", id, rest);
       await logAct(ctx, c, "square-pen", "\u041E\u0431\u043D\u043E\u0432\u0435\u043D\u0438 \u0434\u0430\u043D\u043D\u0438 (\u0430\u0441\u0438\u0441\u0442\u0435\u043D\u0442)");
@@ -26447,9 +26470,13 @@ var tools = {
     input: external_exports.object({ client_id: external_exports.string().min(1), body: external_exports.string().min(1).max(5e3), kind: external_exports.enum(["phone", "mail", "users", "file-text", "pencil"]).default("pencil") }),
     run: async (ctx, { client_id, body, kind }) => {
       const c = await one(ctx, "clients", client_id);
-      await logAct(ctx, { id: client_id, name: c.data.name }, kind, body);
-      await patch(ctx, "clients", client_id, { contact_at: (/* @__PURE__ */ new Date()).toISOString() });
-      return { ok: true };
+      const note = await saveActivity(ctx, { id: client_id, name: c.data.name }, kind, body);
+      try {
+        await patch(ctx, "clients", client_id, { contact_at: note.at });
+      } catch {
+        return { ok: true, activity_id: note.id, contact_updated: false, warning: "Бележката е записана, но датата на последния контакт не е обновена." };
+      }
+      return { ok: true, activity_id: note.id, contact_updated: true };
     }
   },
   "properties.search": {
@@ -26459,7 +26486,7 @@ var tools = {
   },
   "properties.create": {
     description: "Create a property (status \u0427\u0435\u0440\u043D\u043E\u0432\u0430). Code P-#### is assigned automatically.",
-    input: external_exports.object(propFields),
+    input: external_exports.object(propFields).strict(),
     run: async (ctx, i) => {
       const list = await all(ctx, "properties");
       let max = 1e3;
@@ -26471,8 +26498,8 @@ var tools = {
     }
   },
   "properties.update": {
-    description: "Edit property fields.",
-    input: external_exports.object({ id: external_exports.string().min(1), ...Object.fromEntries(Object.entries(propFields).map(([k, v]) => [k, v.optional()])) }),
+    description: "Edit property fields, including ownerPhone (owner contact number) and ownerPrice (price to owner, EUR). Use properties.set_status for status changes.",
+    input: external_exports.object({ id: external_exports.string().min(1), ...Object.fromEntries(Object.entries(propFields).map(([k, v]) => [k, v.optional()])) }).strict(),
     run: async (ctx, { id, ...rest }) => patch(ctx, "properties", id, rest)
   },
   "properties.set_status": {
@@ -26528,19 +26555,21 @@ var tools = {
   },
   "calendar.create": {
     description: "Create a calendar event (shown in \u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440 and on the client card). date YYYY-MM-DD, from/to HH:MM.",
-    input: external_exports.object({ type: external_exports.enum(["meeting", "viewing", "bank", "documents", "deal", "team", "task"]), title: external_exports.string().min(1).max(200), date: external_exports.string().regex(dateRe), from: external_exports.string().regex(/^\d\d:\d\d$/).default("10:00"), to: external_exports.string().regex(/^\d\d:\d\d$/).default("11:00"), client_id: external_exports.string().optional(), prop: external_exports.string().max(200).optional(), desc: external_exports.string().max(2e3).optional() }),
+    input: external_exports.object({ type: external_exports.enum(["meeting", "viewing", "bank", "documents", "deal", "team", "task"]), title: external_exports.string().min(1).max(200), date: calendarDate, from: calendarClock.default("10:00"), to: calendarClock.optional(), client_id: external_exports.string().optional(), prop: external_exports.string().max(200).optional(), desc: external_exports.string().max(2e3).optional() }),
     run: async (ctx, i) => {
+      const to = i.to ?? defaultEndTime(i.from);
+      checkTimeRange({ from: i.from, to });
       let client = "";
       if (i.client_id) client = (await one(ctx, "clients", i.client_id)).data.name;
-      const e = await put2(ctx, "events", { type: i.type, title: i.title, date: i.date, from: i.from, to: i.to, client, client_id: i.client_id || null, prop: i.prop || "", desc: i.desc || "", extra: "" });
+      const e = await put2(ctx, "events", { type: i.type, title: i.title, date: i.date, from: i.from, to, client, client_id: i.client_id || null, prop: i.prop || "", desc: i.desc || "", extra: "" });
       if (i.client_id) await logAct(ctx, { id: i.client_id, name: client }, "calendar-check", "\u0423\u0433\u043E\u0432\u043E\u0440\u0435\u043D\u0430: " + i.title + " \u2013 " + i.date + " " + i.from);
       return e;
     }
   },
   "calendar.update": {
     description: "Update or move an event.",
-    input: external_exports.object({ id: external_exports.string().min(1), title: external_exports.string().max(200).optional(), date: external_exports.string().regex(dateRe).optional(), from: external_exports.string().optional(), to: external_exports.string().optional(), desc: external_exports.string().optional() }),
-    run: async (ctx, { id, ...rest }) => patch(ctx, "events", id, rest)
+    input: external_exports.object({ id: external_exports.string().min(1), title: external_exports.string().max(200).optional(), date: calendarDate.optional(), from: calendarClock.optional(), to: calendarClock.optional(), desc: external_exports.string().optional() }).strict(),
+    run: async (ctx, { id, ...rest }) => patch(ctx, "events", id, rest, rest.from || rest.to ? checkTimeRange : undefined)
   },
   "calendar.delete": {
     description: "Delete an event (requires confirm=true).",

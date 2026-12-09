@@ -64,6 +64,14 @@ module.exports = async (req, res) => {
 
   const keywords = (Array.isArray(b.keywords) ? b.keywords : String(b.keywords || "").split(/[,;\n]/)).map((k) => String(k).trim().toLowerCase()).filter(Boolean);
   if (!keywords.length) return send(res, 400, { ok: false, error: "Въведете поне една ключова дума (напр. „без посредник“, „от собственик“)." });
+  let postLink = "";
+  if (b.post_link) {
+    try {
+      const url = new URL(b.post_link);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.href.length > 4096) throw new Error();
+      postLink = url.href;
+    } catch { return send(res, 400, { ok: false, error: "Въведете пълен http или https линк към поста." }); }
+  }
   const want = { property: b.properties !== false, wanted: b.clients !== false };
 
   let page = { url: b.url || "", title: "", text: String(b.text || "").slice(0, 40000), images: [], links: [] };
@@ -81,10 +89,11 @@ module.exports = async (req, res) => {
     const g = await GEM.generate({ parts, json: true, temperature: 0.1, kind: b.model === "strong" ? "chat" : "fast", budgetMs: 45000 });
     ai = g.data || {};
   } catch (e) { return send(res, 502, { ok: false, error: "Анализът не успя: " + String(e.message || e) }); }
+  if (!Array.isArray(ai.items)) return send(res, 502, { ok: false, error: "Анализът не върна списък с обяви." });
 
   const src = b.source || site(page.url || "");
   const accepted = [], skipped = { agency: 0, noPhone: 0, noPhoto: 0, noKeyword: 0, other: 0 };
-  for (const it of (ai.items || [])) {
+  for (const it of ai.items) {
     const text = String(it.text || "") + " " + String(it.title || "") + " " + String(it.wants || "");
     const phones = [...new Set([].concat(it.phones || []).concat(text.match(PHONE) || []).map(normPhone).filter((p) => p.length >= 9 && p.length <= 11))];
     const kind = it.kind === "wanted" ? "wanted" : "property";
@@ -100,8 +109,13 @@ module.exports = async (req, res) => {
     accepted.push({
       kind: k2, deal: it.deal === "rent" ? "rent" : "sale", title: it.title || "", type: it.type || "", rooms: it.rooms || null, city: it.city || "", hood: it.hood || "",
       area: Number(it.area) || null, floor: it.floor || "", price: Number(it.price) || null, phone: phones.join(", "), name: it.name || "", text: String(it.text || "").slice(0, 3000),
-      wants: it.wants || "", photos, link: it.link || page.url || "", source: src, posted: it.posted || "", collected_at: new Date().toISOString()
+      wants: it.wants || "", photos, link: it.link || page.url || postLink, source: src, posted: it.posted || "", collected_at: new Date().toISOString()
     });
   }
-  return send(res, 200, { ok: true, url: page.url, title: page.title, items: accepted, skipped, detailLinks: (ai.detailLinks || []).filter((x) => /^https?:/.test(x)).slice(0, 25), nextPage: ai.nextPage && /^https?:/.test(ai.nextPage) ? ai.nextPage : null });
+  let receipt;
+  if (b.save_to_collected === true) {
+    try { receipt = await require("./_collected.js").saveCollected(token, accepted); }
+    catch (e) { return send(res, 502, { ok: false, error: String(e.message || e) }); }
+  }
+  return send(res, 200, { ok: true, ...receipt, url: page.url, title: page.title, items: accepted, skipped, detailLinks: (ai.detailLinks || []).filter((x) => /^https?:/.test(x)).slice(0, 25), nextPage: ai.nextPage && /^https?:/.test(ai.nextPage) ? ai.nextPage : null });
 };
