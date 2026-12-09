@@ -269,10 +269,10 @@ test("settings: the ChatGPT groups and rows, Обновления in Общи, r
   await expect(upd).toContainText("Обновления");
   await expect(upd).toContainText(/само в инсталираната програма|последната версия|Още не е проверявано/);
   await shot(page, "shell-desktop-settings.png");
-  // Тема: only our palette, said plainly.
+  // Тема (0.2.0): our dark burgundy, our light and „Като системата“ – all in the agency's colours.
   await list.locator('.set-row[data-row="theme"]').click();
   await expect(page.locator('.pane[data-pane="theme"]')).toContainText("Имоти Надежда");
-  await expect(page.locator('.pane[data-pane="theme"]')).toContainText("не са направени");
+  await expect(page.locator('.pane[data-pane="theme"] .radio')).toHaveText([/Тъмна · бордо/, /Светла/, /Като системата/]);
   // Персонализиране is saved to settings and goes with Real GPT questions.
   await list.locator('.set-row[data-row="personal"]').click();
   await page.fill("#set-nick", "Тести");

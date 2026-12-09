@@ -11,6 +11,7 @@ import "./styles/web.css";
 import "./styles/dot.css"; // 0.1.13.4: долната лента, Дот и облачният компютър
 import "./styles/gx.css"; // 0.1.13.5: новата подредба като ChatGPT (артефактът „Тед – нова подредба“)
 import "./styles/plan.css"; // 0.1.13.5: карти на плана (PlanCards.jsx) – напредък, етапи, обобщение с числа
+import "./styles/light.css"; // 0.1.13.7: „Светла“ тема (Настройки › Тема) – генерирана от scripts/gen-light.mjs, само извън Mac
 import { initBridge } from "./bridge.js";
 import App from "./App.jsx";
 

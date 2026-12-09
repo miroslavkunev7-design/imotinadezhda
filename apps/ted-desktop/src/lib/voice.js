@@ -77,6 +77,8 @@ export function createSpeaker() {
   return { speak, stop };
 }
 
+const MIC_AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+
 const MIC_ERRORS = {
   NotAllowedError: "Микрофонът не е разрешен. Разрешете достъпа в Windows: Настройки → Поверителност и защита → Микрофон.",
   SecurityError: "Микрофонът не е разрешен за програмата.",
@@ -88,11 +90,19 @@ const MIC_ERRORS = {
 export async function startRecorder({ maxMs = 120000, onLimit } = {}) {
   if (!navigator.mediaDevices || !window.MediaRecorder) return { ok: false, error: "Записът от микрофона не е наличен." };
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { return { ok: false, error: MIC_ERRORS[e && e.name] || "Микрофонът не стартира." }; }
+  // Clean speech for the transcriber (owner, 8 Dec: „да разчита перфектно микрофона“): echo and noise suppression,
+  // automatic gain, one channel; a device that refuses these gets the plain microphone.
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: MIC_AUDIO }); }
+  catch (e) {
+    if (e && (e.name === "OverconstrainedError" || e.name === "TypeError")) {
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e2) { return { ok: false, error: MIC_ERRORS[e2 && e2.name] || "Микрофонът не стартира." }; }
+    } else return { ok: false, error: MIC_ERRORS[e && e.name] || "Микрофонът не стартира." };
+  }
   const type = ["audio/webm;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t));
   let rec;
-  try { rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined); }
+  // 64 kbit/s Opus: clear consonants for Bulgarian, still small (2 min ≈ 1 MB).
+  try { rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 64000 } : { audioBitsPerSecond: 64000 }); }
   catch { stream.getTracks().forEach((t) => t.stop()); return { ok: false, error: "Записът от микрофона не стартира." }; }
   const chunks = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };

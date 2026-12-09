@@ -396,6 +396,16 @@ function App({ user, remembered, onLogout }) {
   const [loaded, setLoaded] = useState(false);
   const [chats, setChats] = useState([]);
   const [S, setS] = useState(DEF_SETTINGS);
+  // Тема (Настройки › Тема): „ted“ = тъмна бордо (както досега), „light“ = светла, „system“ = като Windows. На Mac – винаги бяло/червено.
+  useEffect(() => {
+    const el = document.documentElement;
+    const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+    const apply = () => el.classList.toggle("theme-light", S.theme === "light" || (S.theme === "system" && !!mq && mq.matches));
+    apply();
+    if (S.theme !== "system" || !mq || !mq.addEventListener) return undefined;
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [S.theme]);
   const [cases, setCases] = useState({ status: "loading", items: [], error: "" });
   const [models, setModels] = useState([]);
   const [modelsErr, setModelsErr] = useState("");

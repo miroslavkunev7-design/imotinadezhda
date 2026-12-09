@@ -8,6 +8,13 @@ import { openCrm } from "../Cards.jsx";
 import { PluginList } from "./PluginsPage.jsx";
 import { IS_MAC, OS, PRODUCT, kb } from "../../lib/os.js";
 
+// Тема (собственикът, 8 дек.: „нека работи светлата версия … с нашите цветове“). Mac остава бял с червено (html.os-mac).
+const THEMES = [
+  ["ted", "Тъмна · бордо", "бордо стъкло, злато и снимката на дома (както досега)"],
+  ["light", "Светла", "кремаво и бяло с бордо и злато; синьото балонче остава"],
+  ["system", "Като системата", "светла или тъмна според Windows"],
+];
+
 // Settings in the order of the ChatGPT app (refs 08–12). Every 0.1.2 pane keeps its data-pane key; new ones are added.
 export const SET_GROUPS = [
   { name: "Направете Тед по ваш избор", rows: [["personal", "sliders", "Персонализиране"], ["memory", "bookmark", "Памет"], ["apps", "plug", "Плъгини"]] },
@@ -237,7 +244,7 @@ export default function SettingsView(p) {
   async function openLogs() {
     const r = await call(() => ted.app.openLogs()); if (!r || !r.ok) toast((r && r.error) || "Папката с логове не можа да се отвори.");
   }
-  const value = { account: login, chatgpt: rg.connected ? rg.email || "свързан" : "не е свързан", theme: "Имоти Надежда", accent: "Бордо и злато", general: "Български" };
+  const value = { account: login, chatgpt: rg.connected ? rg.email || "свързан" : "не е свързан", theme: IS_MAC ? "Имоти Надежда" : (THEMES.find((t) => t[0] === (S.theme || "ted")) || THEMES[0])[1], accent: "Бордо и злато", general: "Български" };
 
   const pane = (
     <div className="pane" data-pane={tab}>
@@ -291,8 +298,13 @@ export default function SettingsView(p) {
       </>}
       {tab === "theme" && <>
         <H k="theme" lead="Визията на програмата е тази на „Имоти Надежда“." />
-        <button className="radio on" aria-pressed="true"><span className="rd" /><span className="tx"><b>Имоти Надежда</b><small>бордо стъкло, злато и снимката на дома</small></span></button>
-        <div className="info">Светла и тъмна тема с цветовете на агенцията не са направени, затова няма избор „Система/Светла/Тъмна“.</div>
+        {IS_MAC ? <>
+          <button className="radio on" aria-pressed="true"><span className="rd" /><span className="tx"><b>Имоти Надежда за Mac</b><small>бяло с червени елементи и снимката на дома</small></span></button>
+          <div className="info">На Mac програмата е винаги в бяло и червено.</div>
+        </> : THEMES.map(([id, name, sub]) => {
+          const on = (S.theme || "ted") === id;
+          return <button key={id} className={"radio" + (on ? " on" : "")} aria-pressed={on} onClick={() => set("theme", id)} data-testid={"theme-" + id}><span className="rd" /><span className="tx"><b>{name}</b><small>{sub}</small></span></button>;
+        })}
       </>}
       {tab === "accent" && <>
         <H k="accent" lead="Акцентният цвят на бутоните и рамките." />

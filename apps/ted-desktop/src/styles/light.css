@@ -1,0 +1,483 @@
+/*  ГЕНЕРИРАН ФАЙЛ (scripts/gen-light.mjs) – не се редактира на ръка. „Светла“ тема: html.theme-light (само извън Mac).  */
+html.theme-light:not(.os-mac) .msg.u .bub {
+    color: #fffdf8 !important;
+    background: linear-gradient(135deg,#2e63e4 0%,#1a43b8 46%,#0c2a86 100%) !important;
+    border: 1.5px solid rgba(176,205,255,.92) !important;
+    box-shadow: inset 0 1px 2px rgba(214,232,255,.75),inset 0 -7px 14px rgba(4,16,70,.4),0 0 16px rgba(64,124,255,.6),0 6px 16px rgba(8,18,70,.55) !important;
+    text-shadow: 0 1px 1px rgba(2,10,50,.5)
+}
+html.theme-light:not(.os-mac) {
+    --m-bg: #fffdf8;
+    --m-bg-2: #fbf4e6;
+    --m-bg-3: #f5e8cf;
+    --m-wine: #5a0f22;
+    --m-wine-2: #7a1226;
+    --m-ruby: #8c1530;
+    --m-ink: #2b0a12;
+    --m-muted: #6b4a3e;
+    --m-line: rgba(122,18,38,.216);
+    --m-line-2: rgba(122,18,38,.432);
+    --m-jewel: linear-gradient(180deg,#9c1a38 0%,#7a1226 52%,#4a0614 100%);
+    --m-title: linear-gradient(180deg,#8c1530 0%,#6b0a1f 55%,#4a0614 100%);
+    --on-wine: var(--m-ink);
+    --title: var(--m-wine);
+    --gold-ink: var(--m-wine);
+    --label: var(--m-wine-2);
+    --muted: var(--m-muted);
+    --ph: #84645b;
+    --gold-text: var(--m-title);
+    color-scheme: light
+}
+html.theme-light:not(.os-mac) body {
+    background: var(--m-bg)
+}
+html.theme-light:not(.os-mac) .shell, html.theme-light:not(.os-mac) .shell.tedwin {
+    background: radial-gradient(55% 45% at 0 0,rgba(201,149,47,.06),transparent 70%),linear-gradient(180deg,#fffdf8,#fbf4e6) !important;
+    color: var(--m-ink)
+}
+html.theme-light:not(.os-mac) .winbar {
+    background: linear-gradient(180deg,#fffdf8,#fdf7ec) !important;
+    color: var(--m-wine);
+    border-bottom: 1px solid var(--m-line);
+    box-shadow: none !important
+}
+html.theme-light:not(.os-mac) .winbar b {
+    color: var(--m-wine) !important;
+    -webkit-text-fill-color: var(--m-wine)
+}
+html.theme-light:not(.os-mac) .winbar .wb-sub {
+    color: var(--m-muted) !important
+}
+html.theme-light:not(.os-mac) .winbar .wb-st {
+    background: #fffdf8 !important;
+    color: var(--m-wine) !important;
+    border-color: var(--m-line-2) !important
+}
+html.theme-light:not(.os-mac) .winbar .wbtn {
+    color: var(--m-wine) !important
+}
+html.theme-light:not(.os-mac) .winbar .wbtn:hover {
+    background: rgba(122,18,38,.07) !important
+}
+html.theme-light:not(.os-mac) .side {
+    background: linear-gradient(180deg,#fffdf8 0%,#fef8ee 60%,#fbf1de 100%) !important;
+    color: var(--m-ink) !important;
+    box-shadow: none !important
+}
+html.theme-light:not(.os-mac) .side:after {
+    background: linear-gradient(180deg,rgba(201,149,47,0),rgba(201,149,47,.35) 30%,rgba(122,18,38,.25) 70%,rgba(201,149,47,0)) !important;
+    box-shadow: none !important
+}
+html.theme-light:not(.os-mac) .side .nav, html.theme-light:not(.os-mac) .side .nav span, html.theme-light:not(.os-mac) .side .row, html.theme-light:not(.os-mac) .side .row .t, html.theme-light:not(.os-mac) .side .me, html.theme-light:not(.os-mac) .side .me-txt, html.theme-light:not(.os-mac) .side .me-txt b {
+    color: var(--m-ink) !important
+}
+html.theme-light:not(.os-mac) .side .me-txt small, html.theme-light:not(.os-mac) .side kbd, html.theme-light:not(.os-mac) .side .grp-day, html.theme-light:not(.os-mac) .side .empty, html.theme-light:not(.os-mac) .side .side-empty {
+    color: var(--m-muted) !important
+}
+html.theme-light:not(.os-mac) .side kbd {
+    background: #fffdf8 !important;
+    border-color: var(--m-line) !important
+}
+html.theme-light:not(.os-mac) .side .sec, html.theme-light:not(.os-mac) .side .sec-t, html.theme-light:not(.os-mac) .side .row .all-b {
+    color: var(--m-wine-2) !important
+}
+html.theme-light:not(.os-mac) .side .ibtn, html.theme-light:not(.os-mac) .side-head .ibtn {
+    color: var(--m-wine-2) !important
+}
+html.theme-light:not(.os-mac) .side-name {
+    background: var(--m-title) !important;
+    background-clip: text !important;
+    color: transparent !important
+}
+html.theme-light:not(.os-mac) .side .nav:hover, html.theme-light:not(.os-mac) .side .row:hover {
+    background: rgba(122,18,38,.06) !important
+}
+html.theme-light:not(.os-mac) .side-list.sub {
+    border-left-color: var(--m-line-2) !important
+}
+html.theme-light:not(.os-mac) .side .row.on {
+    background: var(--m-jewel) !important;
+    border-color: transparent !important;
+    box-shadow: 0 4px 12px -4px rgba(122,18,38,.55) !important
+}
+html.theme-light:not(.os-mac) .side .row.on, html.theme-light:not(.os-mac) .side .row.on .t, html.theme-light:not(.os-mac) .side .row.on button {
+    color: #fffdf8 !important
+}
+html.theme-light:not(.os-mac) .side .nav.n-new {
+    background: #fffdf8 !important;
+    border: 1.5px solid var(--m-line-2) !important;
+    box-shadow: 0 2px 8px -4px rgba(122,18,38,.35) !important;
+    color: var(--m-wine) !important
+}
+html.theme-light:not(.os-mac) .side .nav.n-new span {
+    color: var(--m-wine) !important
+}
+html.theme-light:not(.os-mac) .side .me {
+    background: #fffdf8 !important;
+    border: 1px solid var(--m-line) !important;
+    box-shadow: 0 2px 10px -6px rgba(122,18,38,.35) !important
+}
+html.theme-light:not(.os-mac) .logo-tile {
+    border-color: var(--m-line-2) !important;
+    box-shadow: 0 2px 8px -4px rgba(122,18,38,.3) !important
+}
+html.theme-light:not(.os-mac) .main {
+    background: linear-gradient(0deg,rgba(255,255,255,.97) 0%,rgba(255,255,255,.9) 30%,rgba(255,252,250,.8) 60%,rgba(255,250,247,.74) 100%),url('../assets/house.webp') center 30%/cover no-repeat,#fffdf8 !important
+}
+html.theme-light:not(.os-mac) .center {
+    background: radial-gradient(70% 38% at 50% 108%,rgba(201,149,47,.08),transparent 70%) !important
+}
+html.theme-light:not(.os-mac) .top, html.theme-light:not(.os-mac) header.top {
+    background: linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.86)) !important;
+    color: var(--m-wine) !important;
+    border-bottom: 1px solid var(--m-line) !important;
+    box-shadow: none !important
+}
+html.theme-light:not(.os-mac) .top .ibtn, html.theme-light:not(.os-mac) .top button {
+    color: var(--m-wine)
+}
+html.theme-light:not(.os-mac) .mtitle, html.theme-light:not(.os-mac) .mtitle span, html.theme-light:not(.os-mac) .top-model span {
+    background: var(--m-title) !important;
+    background-clip: text !important;
+    color: transparent !important;
+    text-shadow: none !important
+}
+html.theme-light:not(.os-mac) .mtitle svg, html.theme-light:not(.os-mac) .top-model svg {
+    color: var(--m-wine) !important
+}
+html.theme-light:not(.os-mac) .seg, html.theme-light:not(.os-mac) .mode-seg {
+    background: #fffdf8 !important;
+    border: 1.5px solid var(--m-line-2) !important;
+    box-shadow: inset 0 1px 2px rgba(122,18,38,.08) !important
+}
+html.theme-light:not(.os-mac) .seg button {
+    color: var(--m-wine) !important
+}
+html.theme-light:not(.os-mac) .seg button.on {
+    background: var(--m-jewel) !important;
+    color: #fffdf8 !important;
+    box-shadow: 0 3px 10px -3px rgba(122,18,38,.6) !important;
+    text-shadow: none !important
+}
+html.theme-light:not(.os-mac) .top .tmp, html.theme-light:not(.os-mac) .top .tmp span {
+    color: var(--m-wine) !important
+}
+html.theme-light:not(.os-mac) .home h1 {
+    background: var(--m-title) !important;
+    background-clip: text !important;
+    color: transparent !important;
+    text-shadow: none !important
+}
+html.theme-light:not(.os-mac) .disc, html.theme-light:not(.os-mac) .home .disc {
+    color: var(--m-muted) !important;
+    text-shadow: none !important
+}
+html.theme-light:not(.os-mac) .msg.u .bub::selection, html.theme-light:not(.os-mac) .msg.u .bub ::selection {
+    background: rgba(255,255,255,.35)
+}
+html.theme-light:not(.os-mac) .compose {
+    border-color: var(--m-line-2) !important;
+    box-shadow: 0 10px 30px -14px rgba(122,18,38,.35),0 0 0 1px rgba(122,18,38,.1) !important
+}
+html.theme-light:not(.os-mac) .login {
+    background: linear-gradient(0deg,rgba(255,255,255,.97) 0%,rgba(255,255,255,.9) 30%,rgba(255,252,250,.8) 60%,rgba(255,250,247,.74) 100%),url('../assets/house.webp') center 30%/cover no-repeat,#fffdf8 !important
+}
+html.theme-light:not(.os-mac) .top.ph {
+    background: linear-gradient(180deg,#fffdf8,#fdf7ec) !important;
+    color: var(--m-wine) !important
+}
+@media (max-width:899px) {
+    html.theme-light:not(.os-mac) .side {
+        background: linear-gradient(180deg,#fffdf8,#fbf1de) !important
+    }
+}
+html.theme-light:not(.os-mac) .side-scroll {
+    scrollbar-color: rgba(122,18,38,.35) transparent
+}
+html.theme-light:not(.os-mac) .home .chip, html.theme-light:not(.os-mac) .chips button, html.theme-light:not(.os-mac) .sugg button, html.theme-light:not(.os-mac) .cpill, html.theme-light:not(.os-mac) .tag, html.theme-light:not(.os-mac) .act-tag, html.theme-light:not(.os-mac) .mode-tag, html.theme-light:not(.os-mac) .meta-pill {
+    border-color: rgba(122,18,38,.378) !important
+}
+html.theme-light:not(.os-mac) .cg-col, html.theme-light:not(.os-mac) .col.cg-col {
+    border-color: rgba(122,18,38,.27) !important;
+    box-shadow: 0 18px 40px -20px rgba(122,18,38,.35),0 0 0 1px rgba(122,18,38,.08) !important
+}
+html.theme-light:not(.os-mac) .rg-ind {
+    color: #0b6b3a !important;
+    border-color: rgba(10,140,70,.5) !important;
+    background: rgba(25,194,106,.12) !important
+}
+html.theme-light:not(.os-mac) .page-h p, html.theme-light:not(.os-mac) .case-sub {
+    color: #5e3f39 !important;
+    text-shadow: 0 1px 2px rgba(255,255,255,.8) !important
+}
+html.theme-light:not(.os-mac) .page-h h1, html.theme-light:not(.os-mac) .case-h h1 {
+    background: var(--m-title) !important;
+    background-clip: text !important;
+    color: transparent !important;
+    text-shadow: none !important
+}
+html.theme-light:not(.os-mac) .voice h2 {
+    color: #fff2d5 !important
+}
+html.theme-light:not(.os-mac) .mh .ibtn {
+    color: #fff2d5 !important
+}
+html.theme-light:not(.os-mac) .cbtn:not(.rec):hover {
+    background: linear-gradient(180deg,#fffaf0,#f7dca6)
+}
+html.theme-light:not(.os-mac) .shell.phone .compose .c-mic {
+    background: none
+}
+html.theme-light:not(.os-mac) .col.cg-col {
+    background: var(--noise),linear-gradient(180deg,rgba(255,253,249,.96),rgba(252,240,225,.93))
+}
+html.theme-light:not(.os-mac) .shell.phone .tabbar {
+    background: #fffdf8;
+    border-top: 1px solid var(--m-line);
+    box-shadow: 0 -6px 18px rgba(90,15,34,.08)
+}
+html.theme-light:not(.os-mac) .tabbar .tb {
+    color: var(--m-muted)
+}
+html.theme-light:not(.os-mac) .tabbar .tb.on {
+    color: var(--m-ruby);
+    background: rgba(140,21,48,.08)
+}
+html.theme-light:not(.os-mac) .tb-dot-av {
+    box-shadow: 0 4px 12px rgba(90,15,34,.25),0 0 0 3px #fffdf8
+}
+html.theme-light:not(.os-mac) .tb-new {
+    background: var(--m-ruby);
+    box-shadow: 0 0 0 2px #fffdf8
+}
+html.theme-light:not(.os-mac) .dot-ht h1 {
+    color: var(--m-ink)
+}
+html.theme-light:not(.os-mac) .dot-ht p {
+    color: var(--m-muted)
+}
+html.theme-light:not(.os-mac) .more-tile .mt-pin.on {
+    background: linear-gradient(135deg,var(--m-ruby),var(--m-wine))
+}
+html.theme-light:not(.os-mac) .dotbar, html.theme-light:not(.os-mac) .ds-prev {
+    background: #fffdf8;
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .ds-cats button.on {
+    background: linear-gradient(135deg,var(--m-ruby),var(--m-wine))
+}
+html.theme-light:not(.os-mac) .dsu-card, html.theme-light:not(.os-mac) .cl-pc {
+    background: #fffdf8;
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .dsu-steps i {
+    background: rgba(140,21,48,.15)
+}
+html.theme-light:not(.os-mac) .dsu-steps i.on {
+    background: var(--m-ruby)
+}
+html.theme-light:not(.os-mac) .dot-tile b {
+    color: var(--m-ruby)
+}
+html.theme-light:not(.os-mac) .ds-real {
+    background: #fffdf8;
+    color: var(--m-ink);
+    border-color: var(--m-line-2)
+}
+html.theme-light:not(.os-mac) .ds-real-ic {
+    fill: var(--m-ruby)
+}
+html.theme-light:not(.os-mac) .ds-real-sw {
+    background: rgba(140,21,48,.14)
+}
+html.theme-light:not(.os-mac) .ds-real.on {
+    background: linear-gradient(135deg,var(--m-ruby),var(--m-wine));
+    color: #fffdf8;
+    box-shadow: 0 0 0 3px rgba(140,21,48,.18),0 4px 12px rgba(90,15,34,.25)
+}
+html.theme-light:not(.os-mac) .ds-real.on .ds-real-ic {
+    fill: #fffdf8
+}
+html.theme-light:not(.os-mac) .ds-real.on .ds-real-sw {
+    background: rgba(255,255,255,.35)
+}
+html.theme-light:not(.os-mac) .shell .main {
+    background: linear-gradient(0deg,rgba(255,255,255,.97) 0%,rgba(255,255,255,.9) 30%,rgba(255,252,250,.8) 60%,rgba(255,250,247,.74) 100%),url('../assets/house.webp') center 30%/cover no-repeat,#fffdf8 !important
+}
+html.theme-light:not(.os-mac) .top.gx {
+    background: none !important;
+    border-bottom: 0 !important
+}
+html.theme-light:not(.os-mac) .rb, html.theme-light:not(.os-mac) .top.ph.gx .gx-model {
+    background: #ffffffd9;
+    color: var(--m-wine);
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .rb-dot {
+    background: var(--m-ruby);
+    box-shadow: 0 0 0 2px #fffdf8
+}
+html.theme-light:not(.os-mac) .top.cg.gx .ghost {
+    color: var(--m-wine)
+}
+html.theme-light:not(.os-mac) .top.cg.gx .ghost:hover:not(:disabled) {
+    background: rgba(122,18,38,.08)
+}
+html.theme-light:not(.os-mac) .top.cg.gx .gx-title {
+    color: var(--m-wine)
+}
+html.theme-light:not(.os-mac) .top.cg.gx .mode-seg {
+    background: #fffdf8;
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .top.cg.gx .mode-seg button.on {
+    background: var(--m-ruby);
+    color: #fffdf8
+}
+html.theme-light:not(.os-mac) .top.cg.gx .rg-ind {
+    color: var(--m-muted);
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .home.ph.gx .gx-greet b {
+    color: var(--m-wine);
+    text-shadow: none
+}
+html.theme-light:not(.os-mac) .home.ph.gx .gx-greet span {
+    color: var(--m-muted);
+    text-shadow: none
+}
+html.theme-light:not(.os-mac) .home.cg.gx:not(.ph) h1 {
+    text-shadow: none
+}
+html.theme-light:not(.os-mac) .home.gx .sugg .chip {
+    background: #fffdf8;
+    color: var(--m-wine);
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .compose {
+    background: #fffdf8 !important
+}
+html.theme-light:not(.os-mac) .compose .snd {
+    background: linear-gradient(145deg,var(--m-ruby),var(--m-wine));
+    box-shadow: none
+}
+html.theme-light:not(.os-mac) .shell.phone .dock .disc {
+    color: var(--m-muted)
+}
+html.theme-light:not(.os-mac) .tabbar.gx .tb {
+    color: var(--m-muted)
+}
+html.theme-light:not(.os-mac) .tabbar.gx .tb.on {
+    background: rgba(140,21,48,.08);
+    color: var(--m-ruby)
+}
+html.theme-light:not(.os-mac) .shell.phone .side.ph-drawer.gx {
+    background: #fffdf8 !important
+}
+html.theme-light:not(.os-mac) .ph-drawer.gx .dh, html.theme-light:not(.os-mac) .ph-drawer.gx .side-list .row .t {
+    color: var(--m-wine)
+}
+html.theme-light:not(.os-mac) .ph-drawer.gx .side-list .row .t svg {
+    color: var(--m-ruby)
+}
+html.theme-light:not(.os-mac) .ph-drawer.gx .new {
+    background: var(--m-ruby);
+    color: #fffdf8
+}
+html.theme-light:not(.os-mac) .ph-drawer.gx .pill {
+    background: #fffdf8;
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .ph-drawer.gx .pill .ib {
+    color: var(--m-wine)
+}
+html.theme-light:not(.os-mac) .shell.phone .pop {
+    background: #fffdf8 !important
+}
+html.theme-light:not(.os-mac) .col.cg-col {
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important
+}
+html.theme-light:not(.os-mac) .cg-col .msg.a .mbody {
+    background: #fffdf8;
+    border-color: rgba(122,18,38,.22);
+    box-shadow: 0 12px 30px -18px rgba(122,18,38,.35)
+}
+html.theme-light:not(.os-mac) .cg-col .uacts {
+    color: var(--m-muted)
+}
+html.theme-light:not(.os-mac) .more-sheet {
+    background: linear-gradient(180deg,#fffdf8 0%,#fdf6ea 100%) !important
+}
+html.theme-light:not(.os-mac) .pop, html.theme-light:not(.os-mac) .shell.phone .pop {
+    background: linear-gradient(180deg,#fff0 0,#fff0 60px,#fffdf8 170px) top/100% 170px no-repeat,linear-gradient(90deg,#fffdf8 0%,#fffffff0 30%,#ffffff80 55%,#fff0 85%) top/100% 170px no-repeat,url('../assets/house.webp') right top/auto 170px no-repeat,linear-gradient(180deg,#fffdf8 0%,#fdf6ea 100%) !important;
+    background-attachment: local,local,local,scroll !important
+}
+html.theme-light:not(.os-mac) .pop, html.theme-light:not(.os-mac) .shell.phone .pop, html.theme-light:not(.os-mac) .more-sheet {
+    border-color: #e3c88f !important;
+    box-shadow: 0 0 0 1px #fffdf8 inset,0 18px 40px #3a0a1433 !important
+}
+html.theme-light:not(.os-mac) .pop .lux-h b, html.theme-light:not(.os-mac) .pop .hd, html.theme-light:not(.os-mac) .more-sheet .more-h b {
+    color: var(--m-wine) !important
+}
+html.theme-light:not(.os-mac) .pop .lux-h b::after {
+    background: linear-gradient(90deg,var(--m-ruby),#e3c88f)
+}
+html.theme-light:not(.os-mac) .pop .hd::before {
+    color: var(--m-ruby)
+}
+html.theme-light:not(.os-mac) .pop .hd::after {
+    background: linear-gradient(90deg,#e3c88f,#fff0)
+}
+html.theme-light:not(.os-mac) .pop .it, html.theme-light:not(.os-mac) .more-grid .more-tile .mt-open {
+    background: linear-gradient(180deg,#fffdf8,#f8eedb) !important;
+    border-color: #e8d3a6 !important;
+    box-shadow: 0 1px 3px #3a0a1414 !important
+}
+html.theme-light:not(.os-mac) .pop .it .em.ci-tile {
+    background: linear-gradient(145deg,#fffdf8,#f6ecd9) !important
+}
+html.theme-light:not(.os-mac) .pop .it .tx, html.theme-light:not(.os-mac) .more-grid .more-tile .mt-open span {
+    color: var(--m-wine) !important
+}
+html.theme-light:not(.os-mac) .pop.pop-root.pop-plus .lux-h+.hd+.it {
+    background: linear-gradient(135deg,#9c1a38,#6b0a1f) !important;
+    border-color: #e0b866 !important
+}
+html.theme-light:not(.os-mac) .pop .it>.ico:last-child:not(.chk), html.theme-light:not(.os-mac) .pop .it>svg:last-child:not(.chk) {
+    border-color: #e8d3a6;
+    background: #fffdf8;
+    color: var(--m-ruby)
+}
+html.theme-light:not(.os-mac) .top.ph.gx .rb-pill {
+    background: #ffffffd9;
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .more-soc {
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .cg-col .msg.a .mbody {
+    background: linear-gradient(180deg,#fffdf8 0%,#fffaf0 100%) padding-box,linear-gradient(135deg,#e0b866,#8c1530 45%,#e0b866) border-box !important;
+    box-shadow: 0 14px 32px -16px rgba(122,18,38,.4) !important
+}
+html.theme-light:not(.os-mac) .cg-col .msg.a .mbody::before {
+    border-color: #f2b8c64d
+}
+html.theme-light:not(.os-mac) .cg-col .msg.a .mbody :is(h1,h2,h3,h4), html.theme-light:not(.os-mac) .cg-col .msg.a .mbody strong {
+    color: var(--m-wine)
+}
+html.theme-light:not(.os-mac) .pop.pop-compact .it {
+    background: linear-gradient(90deg,#fffdf8 0%,#fffffff5 45%,#ffffffc4 72%,#ffffff99 100%) !important
+}
+html.theme-light:not(.os-mac) .cn-item, html.theme-light:not(.os-mac) .cn-posts>li, html.theme-light:not(.os-mac) .cn-tools>li, html.theme-light:not(.os-mac) .cn-oai>span:not(.cn-oai-w) {
+    background: #fffdf8;
+    border-color: var(--m-line)
+}
+html.theme-light:not(.os-mac) .cn-pick, html.theme-light:not(.os-mac) .cn-login, html.theme-light:not(.os-mac) .cn-shot {
+    background: #fffdf8;
+    border-color: var(--m-line-2)
+}
+html.theme-light:not(.os-mac) .cn-h h2 {
+    color: var(--m-wine)
+}

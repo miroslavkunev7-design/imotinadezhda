@@ -1,8 +1,8 @@
 {
   "name": "ted-desktop",
   "productName": "Ted Imoti Nadezhda",
-  "version": "0.1.13",
-  "webPatch": 6,
+  "version": "0.2.0",
+  "webPatch": 0,
   "description": "Ted - the AI assistant of Imoti Nadezhda as a desktop program for Windows and Mac",
   "license": "MIT",
   "private": true,

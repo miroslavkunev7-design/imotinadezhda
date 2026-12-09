@@ -295,3 +295,7 @@ html.os-mac .pop.pop-compact .it{background:linear-gradient(90deg,#fff 0%,#fffff
 .emo::before{content:attr(data-e)}
 /* the collapsed rail hides the labels (spans), never the emoji */
 .side.min .nav span.emo{display:inline-grid}
+/* 0.2.0 – премиум поле (собственикът: „по премиум чат друг цвят“): когато отговаря вашият ChatGPT план (Real GPT) или
+   вашият OpenAI ключ, полето „Попитайте Тед“ е със златен ореол вместо бордо – ясно се вижда кой ще отговори. */
+.compose.eng-rg,.compose.eng-oai{border-color:#e2b55a!important;box-shadow:0 0 0 1.5px #e2b55a,0 0 26px -6px #e2b55acc,0 12px 30px -16px #000a!important}
+.compose.eng-rg .snd,.compose.eng-oai .snd{background:linear-gradient(145deg,#f3d27a,#c9952f 60%,#9a6d1c)!important;color:#3a0a14!important}

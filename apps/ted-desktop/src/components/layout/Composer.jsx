@@ -31,7 +31,7 @@ export default function Composer(p) {
   return (
     <div className={"dock" + (home ? " in-home" : "")}>
       {above}
-      <div className="compose" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDropFiles(e.dataTransfer.files); }}>
+      <div className={"compose" + (pill && pill.engine === "realgpt" ? " eng-rg" : /^oai:/.test(String((S && S.model) || "")) && !(pill && pill.engine === "realgpt") ? " eng-oai" : "")} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDropFiles(e.dataTransfer.files); }}>
         {files.length ? (
           <div className="cfiles">{files.map((f) => (
             <div className="cfile" key={f.id}>
