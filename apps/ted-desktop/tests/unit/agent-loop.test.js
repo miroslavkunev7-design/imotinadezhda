@@ -172,8 +172,11 @@ describe("rounds and echo", () => {
     const second = e.bodies[1].input;
     const types = second.map((x) => x.type);
     expect(types).toEqual(["message", "reasoning", "message", "function_call", "function_call", "function_call_output", "function_call_output"]);
-    expect(second[1]).toEqual({ type: "reasoning", id: "rs_1", summary: [], encrypted_content: "ENC" });
-    expect(second[3]).toMatchObject({ id: "fc_0", call_id: "call_0", namespace: "ted", name: "web_search" });
+    // Review F1: the model's own items go back WITHOUT their ids from the first round (store:false, no reasoning item to
+    // link them to); call_id ties each output to its call.
+    expect(second[1]).toEqual({ type: "reasoning", summary: [], encrypted_content: "ENC" });
+    expect(second[3]).toMatchObject({ call_id: "call_0", namespace: "ted", name: "web_search" });
+    expect(second[3]).not.toHaveProperty("id");
     const out0 = JSON.parse(second[5].output);
     expect(out0).toMatchObject({ untrusted: true, source: "web", ok: true, results: [{ url: "https://imoti.example.com/1" }] });
     expect(second[5].call_id).toBe("call_0");
@@ -251,18 +254,18 @@ describe("corrective resends", () => {
     expect(e.bodies).toHaveLength(2);
   });
 
-  it("echoed items refused -> one resend without ids; effort refused -> dropped and labelled", async () => {
+  it("echoed items never carry ids (review F1), so round 2 needs no resend; effort refused -> dropped and labelled", async () => {
     const e = env({
       rounds: [
         await round({ calls: [{ name: "crm", args: { tool: "rates.live", input: {} } }] }),
-        unsupported("input[2].id"),
         await round({ text: "Курсът е 1,95583." }),
       ],
     });
     const r = await e.run();
     expect(r.ok).toBe(true);
-    expect(JSON.stringify(e.bodies[1].input)).toMatch(/"id":"fc_0"/);
-    expect(JSON.stringify(e.bodies[2].input)).not.toMatch(/"id":/);
+    expect(e.bodies).toHaveLength(2);
+    expect(JSON.stringify(e.bodies[1].input)).not.toMatch(/"id":/);
+    expect(JSON.stringify(e.bodies[1].input)).toMatch(/"call_id":"call_0"/);
     const e2 = env({ rounds: [unsupported("reasoning.effort"), await round({ text: "ок" })] });
     const r2 = await e2.run({ effort: "xhigh" });
     expect(r2).toMatchObject({ ok: true, effortIgnored: true });
@@ -1019,6 +1022,19 @@ describe("only the ChatGPT plan (no other AI)", () => {
     expect(out[2].docs).toBeUndefined();
     expect(out[2].text).toContain("огромен.pdf · PDF · ");
     expect(out[2].text).toContain("· не е приложен (над лимита за размер или брой) – прочети го с read_document]");
+  });
+
+  it("review F1: a 400 on a bare `input` (not the file) keeps the attached PDF – PDFs are not switched off for the model", async () => {
+    const files = fakeFiles();
+    files.add({ name: "акт.pdf", mime: "application/pdf", data: Buffer.from("%PDF-1.4") });
+    const bare = { ok: false, status: 400, error: { error: { code: "invalid_request_error", param: "input", message: "Item 'fc_1' of type 'function_call' was provided without its required 'reasoning' item: 'rs_1'." } } };
+    const e = env({ fileStore: files, rounds: [bare, await round({ text: "Прочетох го." })] });
+    const r = await e.run({ messages: [{ role: "user", text: "Прочети акта", files: ["file000001"] }] });
+    expect(r.ok).toBe(false); // reported as it is, no resend without the PDF
+    expect(e.bodies).toHaveLength(1);
+    const r2 = await e.run({ messages: [{ role: "user", text: "Пак", files: ["file000001"] }] });
+    expect(r2.ok).toBe(true);
+    expect(e.bodies[1].input[0].content.map((c) => c.type)).toEqual(["input_text", "input_file"]); // still sent as a file
   });
 
   it("a refused input_file -> one resend with the PDF as a read_document note, remembered for the model", async () => {

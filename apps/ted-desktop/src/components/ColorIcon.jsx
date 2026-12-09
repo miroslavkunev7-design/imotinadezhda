@@ -188,11 +188,44 @@ const ART = {
     <circle cx="15.5" cy="12" r="2.5" fill="#ffcf33" stroke="#fff" strokeWidth="1" />
     <circle cx="7.5" cy="17.5" r="2.5" fill="#3e8bff" stroke="#fff" strokeWidth="1" />
   </>,
+  // „Още“ in the option menus: four glossy tiles (no single emoji draws this)
+  tiles: <>
+    <rect x="2.5" y="2.5" width="8.6" height="8.6" rx="2.4" fill="#3e8bff" stroke="#1f5fd0" strokeWidth=".7" />
+    <rect x="12.9" y="2.5" width="8.6" height="8.6" rx="2.4" fill="#ff4b4b" stroke="#c42424" strokeWidth=".7" />
+    <rect x="2.5" y="12.9" width="8.6" height="8.6" rx="2.4" fill="#2fbf5b" stroke="#178a3c" strokeWidth=".7" />
+    <rect x="12.9" y="12.9" width="8.6" height="8.6" rx="2.4" fill="#ffc21a" stroke="#d29400" strokeWidth=".7" />
+    <path d="M4.2 4.6h4.8M14.6 4.6h4.8M4.2 15h4.8M14.6 15h4.8" stroke="#fff" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" />
+  </>,
 };
 // The monochrome names of Icon.jsx that have a colour art here (used by the sidebar rows).
 export const COLOR_OF = { folder: "folder", clock: "clock", library: "library", plug: "plug", bot: "bot", newchat: "newchat", search: "search", folderPlus: "folderPlus", dots: "more", sliders: "sliders" };
 
 export const COLOR_ICONS = Object.keys(ART);
+
+// Option menus, sheets, the side menu and Dot's option rows (owner, 9 Dec: „прелята снимка и емоджита“): the same names
+// drawn as real emoji (Apple / Segoe / Noto colour emoji of the device). Only emoji from Unicode ≤ 11 so Windows 10
+// draws them too; names without an emoji keep their colour art. data-ci stays on the element for the tests.
+export const CI_EMOJI = {
+  clip: "📎", recent: "🗂️", image: "🖼️", bulb: "💡", telescope: "🔭", globe: "🌍", folder: "📁", folderPlus: "📂",
+  palette: "🎨", film: "🎬", doc: "📄", file: "📑", house: "🏠", bot: "🤖", plug: "🔌", chat: "💬", back: "↩️",
+  newchat: "📝", search: "🔍", clock: "⏰", library: "📚", gear: "⚙️", help: "❓", monitor: "🖥️", logout: "🚪",
+  bubble: "💭", sliders: "🎛️",
+  pencil: "✏️", pin: "📌", download: "📥", branch: "🔀", briefcase: "💼", archive: "🗄️", trash: "🗑️", mic: "🎙️",
+  brain: "🧠", hourglass: "⏳",
+};
+// The monochrome menu icons (Icon.jsx names) that a menu row draws as emoji instead – the chat „⋯“ menu, the case menu,
+// search, „Глас“, „Назад“ … Names not listed here (check, chevrons, x) stay line icons.
+export const ICON_EMOJI = {
+  pencil: "pencil", pin: "pin", download: "download", folder: "folder", copy: "branch", bot: "bot", archive: "archive",
+  trash: "trash", newchat: "newchat", chat: "chat", mic: "mic", bulb: "bulb", logout: "logout", chevL: "back", gear: "gear",
+  search: "search", sparkle: "brain",
+};
+export function Emo({ n, cls }) {
+  const e = CI_EMOJI[n];
+  if (!e) return <ColorIcon n={n === "more" ? "tiles" : n} cls={"emo-svg" + (cls ? " " + cls : "")} />;
+  // Drawn by CSS (::before from data-e) so the emoji is never part of the row's text (copy, search, screen readers).
+  return <span className={"emo" + (cls ? " " + cls : "")} data-ci={n} data-e={e} aria-hidden="true" />;
+}
 
 export default function ColorIcon({ n, cls }) {
   const art = ART[n];

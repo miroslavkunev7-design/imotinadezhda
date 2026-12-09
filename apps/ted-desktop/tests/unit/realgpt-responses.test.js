@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { RgError, fail, mapApiError, messageFor, toFailure } from '../../electron/realgpt/errors.js';
 import {
   ALLOWED_KEYS, CUSTOM_HEADING, DEFAULT_INSTRUCTIONS, FORBIDDEN_KEYS, RESPONSES_URL, assertRequest, buildInput, buildRequest,
-  consumeStream, createSseParser, outputText, rejectsEffort, resultOf, withoutReasoning,
+  consumeStream, createSseParser, namesReasoning, outputText, rejectsEffort, resultOf, withoutReasoning,
 } from '../../electron/realgpt/responses.js';
 
 const enc = new TextEncoder();
@@ -154,6 +154,14 @@ describe('request builder', () => {
     expect(rejectsEffort({ error: { code: 'invalid_request_error', param: 'reasoning.effort' } })).toBe(false);
     expect(rejectsEffort({ detail: 'nope' })).toBe(false);
     expect(rejectsEffort(null)).toBe(false);
+  });
+
+  it('review F2: any 400 whose param names reasoning (e.g. unsupported_value) counts as an effort refusal', () => {
+    expect(namesReasoning({ error: { code: 'unsupported_value', param: 'reasoning.effort' } })).toBe(true);
+    expect(namesReasoning({ error: { code: 'invalid_request_error', param: 'reasoning' } })).toBe(true);
+    expect(namesReasoning({ error: { code: 'unsupported_value', param: 'model' } })).toBe(false);
+    expect(namesReasoning({ error: { code: 'unsupported_value' } })).toBe(false);
+    expect(namesReasoning(null)).toBe(false);
   });
 });
 
@@ -355,9 +363,13 @@ describe('error map', () => {
     expect(mapApiError(503, { detail: 'Direct routing unavailable' }).code).toBe('unavailable');
     expect(mapApiError(502, null).code).toBe('unavailable');
     expect(mapApiError(429, body('rate_limit_exceeded')).code).toBe('rate_limit');
-    const other = mapApiError(400, body('model_not_found'));
+    const other = mapApiError(400, body('unknown_parameter'));
     expect(other.code).toBe('http');
-    expect(fail(other.code, other.detail).error).toBe('ChatGPT върна грешка (HTTP 400, model_not_found).');
+    expect(fail(other.code, other.detail).error).toBe('ChatGPT върна грешка (HTTP 400, unknown_parameter).');
+    // Review F3: a model the account no longer has says so and points to the „Модел“ menu.
+    const gone = mapApiError(400, body('model_not_found'));
+    expect(gone.code).toBe('model');
+    expect(fail(gone.code, gone.detail).error).toMatch(/^Този модел не е наличен за вашата ChatGPT връзка\. Изберете друг от менюто „Модел“/);
     expect(mapApiError(400, { error: 'invalid_request' })).toMatchObject({ code: 'http', serverCode: 'invalid_request' });
   });
 

@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import {
   AFFIRM_BLOCK_TEXT, AFFIRM_CASE_TEXT, affirmGuard, answerChanged, cleanChats, unfinished, emailBlock, lastAssistant, markFromReply, newestEmailId,
   newestInterrupted, raiseMark, readMark, rgHistory, safeFileName, serverHistory, UNANSWERED_NOTE,
+  RG_HISTORY_IMAGES, RG_HISTORY_IMAGE_CHARS, RG_NO_MODELS, retryOffered, rgModelGone, rgModelsView,
 } from "../../src/lib/chat.js";
 import { AFFIRM, AFFIRM_START, DEF_SETTINGS, EFFORTS, HINTS, INTERRUPTED_TEXT, MODES, RG_NEW_ACCOUNT_CODES, effortName, modeOf } from "../../src/lib/consts.js";
 import { LIMITS, chipOf, composeText, engineProblem, libItem } from "../../src/lib/files.js";
@@ -209,6 +210,12 @@ describe("attachments per engine", () => {
     expect(engineProblem("realgpt", [pdf, other, lib], true)).toBeNull();
     expect(engineProblem("realgpt", Array.from({ length: LIMITS.rgFiles + 1 }, (_, i) => ({ ...other, id: "o" + i })), true)).toMatch(/10 файла/);
   });
+  it("review F7: without the tools more than 8 photos are refused before sending, with the limit named", () => {
+    const photos = (n) => Array.from({ length: n }, (_, i) => ({ ...img, id: "p" + i }));
+    expect(engineProblem("realgpt", photos(8), false)).toBeNull();
+    expect(engineProblem("realgpt", photos(9), false)).toMatch(/до 8 снимки на съобщение/);
+    expect(engineProblem("realgpt", photos(9), true)).toBeNull(); // with the tools photos go through the file store
+  });
   it("Word text is inlined for the server (8000 limit) and left out when Real GPT reads the file itself", () => {
     expect(composeText("Обобщи", [doc], LIMITS.serverText).text).toBe("Обобщи\n\n[Прикачен файл „c.docx“ – съдържание:]\nТекст от Word");
     expect(composeText("Обобщи", [doc], 0, false).text).toBe("Обобщи");
@@ -230,6 +237,65 @@ describe("Real GPT history and answer changes", () => {
       user("u2", "справка"), ted("a2", "CRM данни"),
     ];
     expect(rgHistory(prior)).toEqual([{ role: "user", text: "преведи", files: ["file-1"] }, { role: "assistant", text: "Готово" }]);
+  });
+  it("review F6: text-only mode re-sends the photos of earlier questions, newest first, within the count and size budget", () => {
+    const rgA = (id, text) => ({ id, role: "assistant", engine: "realgpt", text, time: T });
+    const prior = [
+      user("u1", "какво виждаш?"), rgA("a1", "Хол."),
+      user("u2", "а тази?"), rgA("a2", "Кухня."),
+      user("u3", "справка"), ted("a3", "CRM данни"), // a server answer: its question never goes to OpenAI
+    ];
+    const held = {
+      u1: [{ mime: "image/jpeg", data: "A".repeat(10) }],
+      u2: [{ mime: "image/png", data: "B".repeat(10) }, { mime: "image/png", data: "" }],
+      u3: [{ mime: "image/jpeg", data: "C".repeat(10) }],
+    };
+    const of = (m) => held[m.id];
+    const out = rgHistory(prior, 20, of);
+    expect(out).toEqual([
+      { role: "user", text: "какво виждаш?", images: [{ mime: "image/jpeg", data: "A".repeat(10) }] },
+      { role: "assistant", text: "Хол." },
+      { role: "user", text: "а тази?", images: [{ mime: "image/png", data: "B".repeat(10) }] },
+      { role: "assistant", text: "Кухня." },
+    ]);
+    // Budget: the current question's own photos count; the newest earlier photo goes first.
+    const tight = rgHistory(prior, 20, of, 24 * 1024 * 1024 - 15);
+    expect(tight[0]).not.toHaveProperty("images");
+    expect(tight[2].images).toHaveLength(1);
+    // Count: never more than RG_HISTORY_IMAGES in all.
+    const many = { u1: Array.from({ length: 6 }, () => ({ mime: "image/jpeg", data: "x" })), u2: Array.from({ length: 6 }, () => ({ mime: "image/jpeg", data: "y" })) };
+    const capped = rgHistory(prior, 20, (m) => many[m.id]);
+    expect(capped[2].images).toHaveLength(6);
+    expect(capped[0].images).toHaveLength(RG_HISTORY_IMAGES - 6);
+    expect(RG_HISTORY_IMAGE_CHARS).toBeLessThanOrEqual(16 * 1024 * 1024);
+    // No source (Ted's tools on, or a restart: nothing held) -> the history is text only, as before.
+    expect(rgHistory(prior)).toEqual(out.map(({ images, ...m }) => m)); // eslint-disable-line no-unused-vars
+  });
+  it("review F4/F9: the model menu says an empty list plainly; a sign-in failure refreshes the status once", () => {
+    expect(rgModelsView({ ok: true, models: [{ slug: "a", displayName: "A" }] })).toEqual({ models: [{ slug: "a", displayName: "A" }], err: "", refresh: false });
+    expect(rgModelsView({ ok: true, models: [] })).toEqual({ models: [], err: RG_NO_MODELS, refresh: false });
+    expect(rgModelsView({ ok: false, error: "Влезте отново", code: "reauth" })).toEqual({ models: [], err: "Влезте отново", refresh: true });
+    expect(rgModelsView({ ok: false, error: "x", code: "plan_disabled" }).refresh).toBe(true);
+    expect(rgModelsView({ ok: false, error: "x", code: "reauth" }, true).refresh).toBe(false); // never a loop
+    expect(rgModelsView({ ok: false, error: "x", code: "network" }).refresh).toBe(false);
+    expect(rgModelsView(null)).toEqual({ models: [], err: "Моделите на Real GPT не се заредиха.", refresh: false });
+  });
+  it("review F3: a chosen model missing from a loaded list blocks the send; an empty list never does", () => {
+    const list = [{ slug: "a" }, { slug: "b" }];
+    expect(rgModelGone(list, "c")).toBe(true);
+    expect(rgModelGone(list, "a")).toBe(false);
+    expect(rgModelGone([], "c")).toBe(false);
+    expect(rgModelGone(list, "")).toBe(false);
+  });
+  it("review F19: Real GPT refusals a retry cannot change offer no „Опитай отново“", () => {
+    const rgErr = (code) => ({ id: "a", role: "assistant", engine: "realgpt", retry: "u", error: { text: "x", code } });
+    for (const code of ["not_eligible", "config", "forbidden", "usage_limit", "tools_unsupported", "reauth", "not_connected", "plan_disabled", "invalid"]) {
+      expect(retryOffered(rgErr(code)), code).toBe(false);
+    }
+    for (const code of ["network", "timeout", "unavailable", "auth", "model", "session_cut", "http"]) expect(retryOffered(rgErr(code)), code).toBe(true);
+    expect(retryOffered({ ...ted("a", ""), retry: "u", error: { text: "x", code: "auth" } })).toBe(false); // the CRM session
+    expect(retryOffered({ ...ted("a", ""), retry: "u", error: { text: "x", code: "forbidden" } })).toBe(true); // server: unchanged
+    expect(retryOffered({ ...rgErr("network"), retry: undefined })).toBe(false);
   });
   it("regenerate/edit ask first only after a real CRM change", () => {
     expect(answerChanged(ted("a", "x", { actions: [{ ok: true, mutating: false }] }))).toBe(false);

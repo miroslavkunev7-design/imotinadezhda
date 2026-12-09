@@ -1,17 +1,27 @@
-import React from "react";
+import React, { useEffect } from "react";
 import Icon from "../Icon.jsx";
 import { It, Pop } from "../ui.jsx";
 import { ted } from "../../bridge.js";
 import { EFFORTS, ENGINE_NOTE, RG_LIMITS, effortName, provEm } from "../../lib/consts.js";
+import { OWN_GROUP, OWN_NOTE, isOwn, takeModelsStale } from "../../lib/ownModels.js";
 
 // The model list: shared by the top-bar model button („Тед ▾“ / „Real GPT · … ▾“) and „Разширени → Модел ›“.
 export function ModelItems({ m, close }) {
   const { S, patch, models, modelsErr, refreshModels, rg, rgModels, rgErr, loadRgModels, openRealGpt, rgSignOut, manageUsage } = m;
+  // OpenAI ключът е свързан/прекъснат в Плъгини → Конектори: веднъж нов списък от сървъра (без кеша на MAIN).
+  useEffect(() => { if (takeModelsStale() && refreshModels) refreshModels(true); }, []);
+  const own = models.filter(isOwn), base = models.filter((x) => !isOwn(x));
+  const item = (x) => <It key={x.id} em={provEm(x.provider)} title={x.name} sub={[x.note, x.vision ? "снимки" : "", x.pdf ? "PDF" : ""].filter(Boolean).join(" · ")} prov={isOwn(x) ? "ваш ключ" : x.provider} check={S.engine === "server" && S.model === x.id} onClick={() => { patch({ engine: "server", model: x.id }); close(); }} />;
   return <>
     <div className="grp">Тед Асистент · Сървър</div>
     <div className="grp-note" data-testid="engine-note-server">{ENGINE_NOTE.server}</div>
     <It em="🤖" title="По подразбиране" sub="моделът, който сървърът на Тед избира сам" check={S.engine === "server" && !S.model} onClick={() => { patch({ engine: "server", model: "" }); close(); }} />
-    {models.map((x) => <It key={x.id} em={provEm(x.provider)} title={x.name} sub={[x.note, x.vision ? "снимки" : "", x.pdf ? "PDF" : ""].filter(Boolean).join(" · ")} prov={x.provider} check={S.engine === "server" && S.model === x.id} onClick={() => { patch({ engine: "server", model: x.id }); close(); }} />)}
+    {base.map(item)}
+    {own.length ? <>
+      <div className="grp" data-testid="grp-own">🔑 {OWN_GROUP}</div>
+      <div className="grp-note" data-testid="engine-note-own">{OWN_NOTE}</div>
+      {own.map(item)}
+    </> : null}
     {modelsErr ? <div className="info pop-info">Списъкът с модели не се зареди: {modelsErr} <button className="lnk" onClick={refreshModels}>Опитай отново</button></div> : null}
     {ted.web ? null : <>
     <div className="grp">🔗 Real GPT · вашият ChatGPT план</div>

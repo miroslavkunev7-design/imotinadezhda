@@ -47,8 +47,8 @@ test("sidebar: ChatGPT order with our sections; collapse to an icon rail and bac
   // Collapse: the same rows as icons; ONE toggle (the rail's), none duplicated in the top bar.
   await side.getByTestId("side-toggle").click();
   await expect(side).toHaveClass(/\bmin\b/);
-  await expect(side.getByTestId("side-library").locator("span")).toBeHidden();
-  await expect(side.getByTestId("side-library").locator("svg")).toBeVisible();
+  await expect(side.getByTestId("side-library").locator("span:not(.emo)")).toBeHidden();
+  await expect(side.getByTestId("side-library").locator(".emo")).toBeVisible();
   await expect(page.locator(".top").getByRole("button", { name: "Отвори лентата" })).toHaveCount(0);
   await side.getByTestId("side-toggle").click();
   await expect(side).not.toHaveClass(/\bmin\b/);

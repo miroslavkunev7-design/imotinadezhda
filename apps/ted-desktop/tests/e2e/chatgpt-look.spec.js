@@ -253,10 +253,13 @@ const ROOT = { "Добави снимки и файлове": "clip", "Доба�
 const MORE = { "Назад": "back", "Мислене": "bulb", "Canvas": "palette", "Видео": "film", "Документи от CRM": "doc", "Имот от CRM": "house", "Нов проект": "folderPlus", "Умения и роли": "bot", "Свързани услуги": "plug" };
 async function menuIcons(page) {
   return page.locator(".pop .it").evaluateAll((items) => items.map((it) => {
-    const svg = it.querySelector(":scope > .em.ci-tile > svg.ci");
-    // Distinct colours of the art (fills and strokes): a full-colour icon has at least two.
+    // 0.1.13.6: the tile holds a colour emoji (span.emo, drawn from data-e) or, for names without one, the colour art.
+    const tile = it.querySelector(":scope > .em.ci-tile[data-ci]");
+    const emo = tile && tile.querySelector(":scope > .emo[data-e]");
+    const svg = tile && tile.querySelector(":scope > svg.ci");
+    // Distinct colours of the art (fills and strokes): a full-colour icon has at least two; a colour emoji counts as full colour.
     const fills = svg ? new Set([...svg.querySelectorAll("[fill],[stroke]")].flatMap((e) => [e.getAttribute("fill"), e.getAttribute("stroke")]).filter((f) => f && f !== "none")) : new Set();
-    return { title: it.querySelector(".tx").childNodes[0].textContent.trim(), ci: svg ? svg.getAttribute("data-ci") : "", colours: fills.size };
+    return { title: it.querySelector(".tx").childNodes[0].textContent.trim(), ci: tile ? tile.getAttribute("data-ci") : "", colours: emo && emo.getAttribute("data-e") ? 2 : fills.size };
   }));
 }
 
@@ -294,12 +297,12 @@ test("coloured icons: every „+“ menu item (all levels), sidebar row and acco
     "side-library": ["Библиотека", "library"], "side-plugins": ["Плъгини", "plug"], "side-agents": ["Агенти", "bot"], "side-images": ["Изображения", "image"], "side-more": ["Още", "more"] };
   for (const [tid, [label, ci]] of Object.entries(rows)) {
     const b = side.getByTestId(tid);
-    await expect(b.locator("span").first()).toHaveText(label);
-    await expect(b.locator("svg.ci")).toHaveAttribute("data-ci", ci);
+    await expect(b.locator("span:not(.emo)").first()).toHaveText(label);
+    await expect(b.locator("[data-ci]").first()).toHaveAttribute("data-ci", ci === "more" ? "tiles" : ci);
   }
-  await expect(side.getByTestId("side-search-ic").locator("svg.ci")).toHaveAttribute("data-ci", "search");
+  await expect(side.getByTestId("side-search-ic").locator("[data-ci]")).toHaveAttribute("data-ci", "search");
   const cases = side.getByTestId("case-list");
-  const caseIcons = await cases.locator(".row .t svg.ci").evaluateAll((l) => l.map((s) => s.getAttribute("data-ci")));
+  const caseIcons = await cases.locator(".row .t [data-ci]").evaluateAll((l) => l.map((s) => s.getAttribute("data-ci")));
   expect(caseIcons.at(-1)).toBe("folderPlus");
   expect(caseIcons.slice(0, -1).every((c) => c === "folder")).toBe(true);
   expect(caseIcons.length).toBeGreaterThan(1);
@@ -318,7 +321,7 @@ test("coloured icons on the phone: the „Още“ tiles (tools, „Персо�
   await page.getByTestId("tab-more").click();
   const d = page.getByTestId("more-sheet");
   const want = { "more-projects": "folder", "more-scheduled": "clock", "more-library": "library", "more-images": "image", "more-plugins": "plug", "more-agents": "bot", "more-research": "telescope", "more-personal": "sliders" };
-  for (const [tid, ci] of Object.entries(want)) await expect(d.getByTestId(tid).locator("svg.ci")).toHaveAttribute("data-ci", ci);
+  for (const [tid, ci] of Object.entries(want)) await expect(d.getByTestId(tid).locator("[data-ci]")).toHaveAttribute("data-ci", ci);
   await shot(page, "icons-phone-drawer.png");
   await d.getByRole("button", { name: "Затвори" }).click();
   await expect(d).toHaveCount(0);

@@ -66,7 +66,7 @@ test("phone / narrow layout: the button stays in the bar, also in the profile me
   await page.getByTestId("me-btn").click();
   const item = page.locator(".pop").getByRole("menuitem", { name: /Балонче/ });
   await expect(item).toBeVisible();
-  await expect(item.locator("svg.ci[data-ci='bubble']")).toHaveCount(1);
+  await expect(item.locator(".emo[data-ci='bubble']")).toHaveCount(1);
   await item.click();
   expect(await winCalls(page)).toEqual(["bubble"]);
   // The narrowest window (360 px): only the icon, still clickable.

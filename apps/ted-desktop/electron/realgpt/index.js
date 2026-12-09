@@ -4,16 +4,19 @@
 
 import {
   applyRefresh, buildRecord, clearTokens, createCredentials, expiresAtMs, planEnabled, publicStatus, refreshDue,
+  storeAvailable,
 } from './credentials.js';
 import { RgError, fail, mapApiError, toFailure } from './errors.js';
 import { getHostId } from './hostid.js';
 import { remoteJwks, verifyIdToken } from './idtoken.js';
-import { MODELS_URL, pickModels } from './models.js';
+import { MODELS_URL, noVisibility, pickModels } from './models.js';
 import {
   CALLBACK_TIMEOUT_MS, DYNAMIC_CLIENT_ID, buildAuthorizeUrl, exchangeCode, pkceChallenge, randomToken, refreshTokens,
   revokeToken, startLoopback,
 } from './oauth.js';
-import { EFFORTS, RESPONSES_URL, buildRequest, consumeStream, rejectsEffort, resultOf, withoutReasoning } from './responses.js';
+import {
+  EFFORTS, RESPONSES_URL, buildRequest, consumeStream, namesReasoning, rejectsEffort, resultOf, withoutReasoning,
+} from './responses.js';
 import { discard, parseJson, readText, requestIdOf } from './wire.js';
 
 const noop = () => {};
@@ -86,12 +89,15 @@ export function createRealGpt({
   const cancelledEarly = new Map(); // requestId -> time
   const noEffort = new Set(); // models for which the route rejected reasoning.effort in this session
   let pending = null; // current sign-in attempt
-  let refreshing = null; // single-flight refresh promise
+  // Single-flight refresh promise PER CRM user (review F18): a refresh of one user never answers another user's call.
+  const refreshing = new Map(); // slot -> promise
   let hostIdPromise = null;
 
+  // The host id file could not be written (disk, antivirus): a storage failure, not „Неочаквана грешка“ (review F17).
   const hostId = () => (hostIdPromise ??= getHostId(dataDir).catch((e) => {
     hostIdPromise = null;
-    throw e;
+    log.warn('realgpt.hostid_failed', { code: typeof e?.code === 'string' ? e.code : undefined });
+    throw e instanceof RgError ? e : new RgError('storage');
   }));
 
   async function load(slot) {
@@ -103,8 +109,12 @@ export function createRealGpt({
     }
   }
 
+  // storage:false (review F8): no connection because Windows cannot decrypt the saved sign-in right now – the window
+  // says so instead of a bare „ChatGPT не е свързан“.
   async function status() {
-    return publicStatus(await load());
+    const st = publicStatus(await load(), now());
+    if (!st.connected && creds.slot() && !(await storeAvailable(secureStore))) st.storage = false;
+    return st;
   }
 
   // ---- consent (CONTRACT §8.2/§8.4): per CRM user and per ChatGPT account, only in MAIN's secure store --------
@@ -180,13 +190,15 @@ export function createRealGpt({
     let pageKey = 'failed';
     let issuedForNew = null;
     let saved = null;
+    let previous = null; // the connection a „new account“ sign-in replaces: revoked once the new one is saved
     let host = null;
     const slot = creds.slot(); // the CRM user this sign-in belongs to, fixed for the whole attempt
     try {
       if (!slot) throw new RgError('signed_out');
       if (!(await secureStore.available())) throw new RgError('storage');
       host = await hostId();
-      saved = newAccount ? null : await load(slot);
+      if (newAccount) previous = await load(slot);
+      else saved = await load(slot);
       alive();
 
       const state = randomToken();
@@ -244,11 +256,22 @@ export function createRealGpt({
       if (saved?.subject && saved.subject !== identity.subject) throw new RgError('account_mismatch');
       alive();
 
-      const record = buildRecord({ tokens, identity, clientId, hostId: host, nowMs: now() });
+      // A token response without `scope` (OAuth allows it when the grant equals the request): the scope the callback
+      // named is the grant (review F5); the token endpoint's own value always wins.
+      const granted = typeof tokens.scope !== 'string' && typeof cb.scope === 'string' && cb.scope ? { ...tokens, scope: cb.scope } : tokens;
+      const record = buildRecord({ tokens: granted, identity, clientId, hostId: host, nowMs: now() });
       await creds.save(record, slot);
       pageKey = 'done';
       log.info('realgpt.signin_done', { planEnabled: planEnabled(record) });
-      return { ok: true, status: publicStatus(record) };
+      // A new registration replaced the old one: its refresh token is revoked, so no dead „Ted“ login stays behind
+      // in ChatGPT (review F10). Best effort: the new connection is already saved and works either way.
+      if (previous?.refresh_token && previous.refresh_token !== record.refresh_token) {
+        const revoked = await revokeToken(http, {
+          clientId: previous.client_id, refreshToken: previous.refresh_token, sleep,
+        }).catch(() => false);
+        log.info('realgpt.signin_previous_revoked', { revoked });
+      }
+      return { ok: true, status: publicStatus(record, now()) };
     } catch (e) {
       // A registration that was issued but not completed is kept, so the next attempt does not create another.
       if (issuedForNew && slot && !(await load(slot)) && !(e instanceof RgError && e.code === 'storage')) {
@@ -266,8 +289,8 @@ export function createRealGpt({
 
   // ---- tokens ----------------------------------------------------------------------------------------------
 
-  async function doRefresh() {
-    const slot = creds.slot();
+  // `slot` comes from the caller (the user whose token is renewed), never from whoever is signed in by the time it runs.
+  async function doRefresh(slot) {
     const before = await load(slot);
     if (!before?.refresh_token) throw new RgError('reauth');
     const out = await refreshTokens(http, { clientId: before.client_id, refreshToken: before.refresh_token });
@@ -290,16 +313,17 @@ export function createRealGpt({
     throw new RgError(code, detail);
   }
 
-  // Refresh tokens rotate, so concurrent callers share one request.
-  function refresh() {
-    refreshing ??= doRefresh().finally(() => {
-      refreshing = null;
-    });
-    return refreshing;
+  // Refresh tokens rotate, so concurrent callers of the same user share one request.
+  function refresh(slot) {
+    if (!refreshing.has(slot)) {
+      refreshing.set(slot, doRefresh(slot).finally(() => {
+        refreshing.delete(slot);
+      }));
+    }
+    return refreshing.get(slot);
   }
 
-  async function accessToken() {
-    const slot = creds.slot();
+  async function accessToken(slot = creds.slot()) {
     const record = await load(slot);
     if (!record?.access_token) throw new RgError('not_connected');
     if (!refreshDue(record, now())) return record.access_token;
@@ -310,7 +334,7 @@ export function createRealGpt({
       throw new RgError('reauth');
     }
     try {
-      return (await refresh()).access_token;
+      return (await refresh(slot)).access_token;
     } catch (e) {
       // A temporary failure must not block a token that is still valid.
       if (!(e instanceof RgError && (e.code === 'reauth' || e.code === 'not_connected')) && now() < expiresAtMs(record)) {
@@ -322,14 +346,15 @@ export function createRealGpt({
 
   // Runs request(token); on HTTP 401 refreshes once and retries once.
   async function authed(request) {
-    const token = await accessToken();
+    const slot = creds.slot(); // the user this request belongs to, fixed for its retry too
+    const token = await accessToken(slot);
     const res = await request(token);
     if (res.status !== 401) return res;
     await discard(res);
     // Another caller may have rotated the tokens already; then its result is used instead of a second refresh.
-    const current = await load();
+    const current = await load(slot);
     const rotated = current?.access_token && current.access_token !== token;
-    return request(rotated ? current.access_token : (await refresh()).access_token);
+    return request(rotated ? current.access_token : (await refresh(slot)).access_token);
   }
 
   async function usableRecord() {
@@ -345,8 +370,8 @@ export function createRealGpt({
   async function signOut() {
     cancelSignIn();
     for (const job of active.values()) abortJob(job, 'cancel');
-    if (refreshing) await refreshing.catch(noop); // revoke the latest rotation, not a stale token
     const slot = creds.slot();
+    if (refreshing.has(slot)) await refreshing.get(slot).catch(noop); // revoke the latest rotation, not a stale token
     if (!slot) return { ok: true, revoked: false }; // no CRM user: there is no connection to remove
     const record = await load(slot);
     let revoked = false;
@@ -372,7 +397,8 @@ export function createRealGpt({
   // decrypted credentials from memory. The encrypted record stays for that user's next CRM sign-in.
   function detach() {
     cancelSignIn();
-    for (const job of active.values()) abortJob(job, 'cancel');
+    // 'detached', not 'cancel' (review F13): the answer reports the end of the session, never „Спряно от вас“.
+    for (const job of active.values()) abortJob(job, 'detached');
     creds.forget();
     return { ok: true };
   }
@@ -396,6 +422,7 @@ export function createRealGpt({
         return fail(mapped.code, mapped.detail);
       }
       const list = pickModels(body);
+      if (list && list.length && noVisibility(body)) log.warn('realgpt.models_no_visibility', { n: list.length });
       return list ? { ok: true, models: list } : fail('http', 'неочакван отговор');
     } catch (e) {
       return toFailure(e);
@@ -408,6 +435,8 @@ export function createRealGpt({
     job.why ??= why;
     job.ctl.abort();
   }
+  // Why a job was stopped -> the result code: „Спри“, the end of the CRM session (detach) or a timer.
+  const stoppedCode = (why) => (why === 'cancel' ? 'aborted' : why === 'detached' ? 'session_cut' : 'timeout');
 
   async function guarded(job, ms, fn) {
     const timer = setTimeout(() => abortJob(job, 'timeout'), ms);
@@ -524,7 +553,7 @@ export function createRealGpt({
       // The text the window already showed of the round that was stopped (job.text = earlier rounds + this one) is
       // kept; the loop's own partial result has only the finished rounds.
       const shown = typeof job.text === 'string' && job.text.length > String(result.text || '').length ? { text: job.text } : {};
-      return { ...result, ...shown, ...fail(job.why === 'cancel' ? 'aborted' : 'timeout') };
+      return { ...result, ...shown, ...fail(stoppedCode(job.why)) };
     }
     return result;
   }
@@ -538,8 +567,9 @@ export function createRealGpt({
       effortIgnored = true;
     }
     let opened = await openStream(body, job);
-    // The one corrective retry: the route named reasoning as unsupported, so it is removed (never the same body).
-    if (opened.res.status === 400 && body.reasoning && rejectsEffort(opened.error)) {
+    // The one corrective retry: the route named reasoning as unsupported (the sharing code, or any 400 whose param is
+    // reasoning – review F2), so it is removed (never the same body).
+    if (opened.res.status === 400 && body.reasoning && (rejectsEffort(opened.error) || namesReasoning(opened.error))) {
       noEffort.add(body.model);
       body = withoutReasoning(body);
       effortIgnored = true;
@@ -617,7 +647,7 @@ export function createRealGpt({
       if (result && result.ok && agent && !useAgent) result.toolsOff = true;
     } catch (e) {
       const partial = job.text ? { text: job.text } : undefined;
-      if (job.why) result = fail(job.why === 'cancel' ? 'aborted' : 'timeout', null, partial);
+      if (job.why) result = fail(stoppedCode(job.why), null, partial);
       else {
         result = toFailure(e, partial);
         if (result.code === 'internal') log.error('realgpt.send_error', { requestId, error: String(e?.message || e) });

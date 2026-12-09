@@ -1,6 +1,6 @@
 import React from "react";
 import Icon from "../Icon.jsx";
-import ColorIcon from "../ColorIcon.jsx";
+import { Emo } from "../ColorIcon.jsx";
 import logo from "../../assets/logo.png";
 import { kb } from "../../lib/os.js";
 import DotChar from "../dot/DotChar.jsx";
@@ -26,12 +26,12 @@ export function CaseList({ cases, caseView, view, openCase, newCase, onCaseMenu,
     <div className="side-list sub" data-testid="case-list">
       {shown.map((cs) => (
         <div key={cs.id} className={"row" + (view === "case" && caseView && caseView.id === cs.id ? " on" : "")}>
-          <button className="t row-ic" onClick={() => openCase(cs.id)} title={cs.title}><ColorIcon n="folder" /><span className="ell">{cs.title}</span></button>
+          <button className="t row-ic" onClick={() => openCase(cs.id)} title={cs.title}><Emo n="folder" /><span className="ell">{cs.title}</span></button>
           <button className="more" aria-label="Опции на казуса" onClick={(e) => onCaseMenu(e, cs)}><Icon n="dots" /></button>
         </div>
       ))}
-      {cases.items.length > CASES_SHOWN ? <div className="row"><button className="t row-ic" onClick={onAll}><ColorIcon n="more" />Всички проекти ({cases.items.length})</button></div> : null}
-      <div className="row"><button className="t row-ic" onClick={newCase}><ColorIcon n="folderPlus" />Нов проект…</button></div>
+      {cases.items.length > CASES_SHOWN ? <div className="row"><button className="t row-ic" onClick={onAll}><Emo n="more" />Всички проекти ({cases.items.length})</button></div> : null}
+      <div className="row"><button className="t row-ic" onClick={newCase}><Emo n="folderPlus" />Нов проект…</button></div>
       {cases.status === "loading" ? <div className="grp-day">Зареждам казусите…</div> : null}
       {cases.status === "error" ? <div className="grp-day side-err">Казусите не се заредиха. <button className="lnk" onClick={refreshCases}>Опитай отново</button></div> : null}
     </div>
@@ -52,7 +52,7 @@ export function ChatSections({ pinned, recent, total, chatRow, fold, setFold, on
       <div className="side-list">
         {recent.map(chatRow)}
         {!total ? <div className="grp-day">Още няма чатове на този компютър.</div> : null}
-        {total ? <div className="row"><button className="t row-ic all-b" onClick={onAll} data-testid="side-all"><ColorIcon n="search" />{phone ? "Вижте всички…" : "Покажи още"}</button></div> : null}
+        {total ? <div className="row"><button className="t row-ic all-b" onClick={onAll} data-testid="side-all"><Emo n="search" />{phone ? "Вижте всички…" : "Покажи още"}</button></div> : null}
       </div>
     ) : null}
   </>;
@@ -69,25 +69,25 @@ export default function Sidebar(p) {
       <div className="side-top side-head">
         <div className="logo-tile sm"><img src={logo} alt="Имоти Надежда" /></div>
         <b className="side-name">Тед</b>
-        <button className="ibtn" onClick={onSearch} aria-label="Търсене в чатовете" title={kb("Търсене (Ctrl K)")} data-testid="side-search-ic"><ColorIcon n="search" /></button>
+        <button className="ibtn" onClick={onSearch} aria-label="Търсене в чатовете" title={kb("Търсене (Ctrl K)")} data-testid="side-search-ic"><Emo n="search" /></button>
         <button className="ibtn collapse-btn" onClick={() => setMini(!S.mini)} aria-label={S.mini ? "Отвори лентата" : "Затвори лентата"} title={kb("Ctrl+Shift+S")} data-testid="side-toggle"><Icon n="sidebar" /></button>
         {drawer ? <button className="ibtn" onClick={() => setDrawer(false)} aria-label="Затвори"><Icon n="x" /></button> : null}
       </div>
       <nav className="side-nav">
-        <button className={"nav n-new" + (view === "chat" && !active ? " on" : "")} onClick={onNew} data-testid="side-new" title="Нов чат"><ColorIcon n="newchat" /><span>Нов чат</span><kbd>{kb("Ctrl ⇧ O")}</kbd></button>
-        <button className="nav n-search" onClick={onSearch} data-testid="side-search" title="Търсене в чатовете"><ColorIcon n="search" /><span>Търсене</span><kbd>{kb("Ctrl K")}</kbd></button>
+        <button className={"nav n-new" + (view === "chat" && !active ? " on" : "")} onClick={onNew} data-testid="side-new" title="Нов чат"><Emo n="newchat" /><span>Нов чат</span><kbd>{kb("Ctrl ⇧ O")}</kbd></button>
+        <button className="nav n-search" onClick={onSearch} data-testid="side-search" title="Търсене в чатовете"><Emo n="search" /><span>Търсене</span><kbd>{kb("Ctrl K")}</kbd></button>
       </nav>
       <div className="side-scroll">
         <nav className="side-nav flat">
-          {NAV.slice(0, 1).map((n) => <button key={n.v} className={"nav" + on(n.v)} onClick={() => openView(n.v)} data-testid={n.tid} title={n.title}><ColorIcon n={n.icon} /><span>{n.name}</span></button>)}
+          {NAV.slice(0, 1).map((n) => <button key={n.v} className={"nav" + on(n.v)} onClick={() => openView(n.v)} data-testid={n.tid} title={n.title}><Emo n={n.icon} /><span>{n.name}</span></button>)}
         </nav>
         {!S.mini ? <CaseList cases={cases} caseView={caseView} view={view} openCase={openCase} newCase={newCase} onCaseMenu={onCaseMenu} refreshCases={refreshCases} onAll={() => openView("projects")} /> : null}
         <nav className="side-nav flat">
-          {NAV.slice(1).map((n) => <button key={n.v} className={"nav" + on(n.v)} onClick={() => openView(n.v)} data-testid={n.tid} title={n.title}><ColorIcon n={n.icon} /><span>{n.name}</span></button>)}
+          {NAV.slice(1).map((n) => <button key={n.v} className={"nav" + on(n.v)} onClick={() => openView(n.v)} data-testid={n.tid} title={n.title}><Emo n={n.icon} /><span>{n.name}</span></button>)}
           {onDot ? <button className={"nav n-dot" + (dotOn ? " on" : "")} onClick={onDot} data-testid="side-dot" title="Постоянният агент на Тед – работи сам, със свой облачен компютър">
             <span className="nav-dot">{dot && dot.look ? <DotChar look={dot.look} size={22} paused={!!dot.paused} /> : <img src={avatar} alt="" />}</span><span>{(dot && dot.name) || "Дот"}</span></button> : null}
-          {onImages ? <button className={"nav" + (imagesOn ? " on" : "")} onClick={onImages} data-testid="side-images" title="Снимките от Библиотеката"><ColorIcon n="image" /><span>Изображения</span></button> : null}
-          {onMore ? <button className={"nav n-more" + (moreOn ? " on" : "")} onClick={onMore} aria-haspopup="menu" aria-expanded={!!moreOn} data-testid="side-more" title="Още"><ColorIcon n="more" /><span>Още</span><kbd>›</kbd></button> : null}
+          {onImages ? <button className={"nav" + (imagesOn ? " on" : "")} onClick={onImages} data-testid="side-images" title="Снимките от Библиотеката"><Emo n="image" /><span>Изображения</span></button> : null}
+          {onMore ? <button className={"nav n-more" + (moreOn ? " on" : "")} onClick={onMore} aria-haspopup="menu" aria-expanded={!!moreOn} data-testid="side-more" title="Още"><Emo n="more" /><span>Още</span><kbd>›</kbd></button> : null}
         </nav>
         <ChatSections pinned={pinned} recent={recent} total={total} chatRow={chatRow} fold={fold} setFold={setFold} onAll={onSearch} />
       </div>

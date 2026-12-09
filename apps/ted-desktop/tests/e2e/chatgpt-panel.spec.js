@@ -91,7 +91,8 @@ test("Ted server: a failed images.generate (free limit, no credits) shows „Н�
   await expect(card.locator("h4")).toHaveText("Направи снимката в ChatGPT");
   await expect(card).toContainText("Сървърът на Тед не можа да направи снимката");
   await expect(card.getByTestId("chatgpt-prompt")).toHaveValue(PROMPT); // the „Създай изображение: “ prefix is not part of it
-  await expect(card.getByTestId("chatgpt-open")).toHaveText(/Направи снимката в ChatGPT/);
+  // „Без препращане“: the card waits in the chat with the manual button; nothing opens until it is pressed.
+  await expect(card.getByTestId("chatgpt-open")).toHaveText(/Отвори в ChatGPT ↗/);
   expect((await mockCalls(page)).chatgptOpen).toEqual([]); // only on the click
   await card.getByTestId("chatgpt-open").click();
   await expectOver(page);

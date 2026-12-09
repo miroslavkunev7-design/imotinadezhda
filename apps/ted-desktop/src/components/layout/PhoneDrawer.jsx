@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from "react";
 import Icon from "../Icon.jsx";
+import { Emo } from "../ColorIcon.jsx";
 
 // 0.1.13.5 – the ChatGPT phone drawer (артефактът „Тед – нова подредба“): full screen, „Закачено“ (pinned chats and the
 // projects as folders) · „Вижте всички“ · „Чатове“ · at the bottom the gold „Нов“ pill and a pill with Търсене and
 // Профил и настройки. The tools (Проекти, Библиотека, Планирани…) are in „Още“ in the bottom bar.
 const CASES_SHOWN = 3;
-const Folder = () => <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>;
 const Pen = () => <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>;
 
 export default function PhoneDrawer(p) {
@@ -36,11 +36,11 @@ export default function PhoneDrawer(p) {
         <div className="side-list" data-testid="case-list">
           {items.map((cs) => (
             <div key={cs.id} className={"row drow" + (view === "case" && caseView && caseView.id === cs.id ? " on" : "")}>
-              <button className="t row-ic" onClick={() => openCase(cs.id)} title={cs.title}><Folder /><span className="ell">{cs.title}{cs.client ? " · " + cs.client : ""}</span></button>
+              <button className="t row-ic" onClick={() => openCase(cs.id)} title={cs.title}><Emo n="folder" /><span className="ell">{cs.title}{cs.client ? " · " + cs.client : ""}</span></button>
               <button className="more" aria-label="Опции на казуса" onClick={(e) => onCaseMenu(e, cs)}><Icon n="dots" /></button>
             </div>
           ))}
-          <div className="row drow mut"><button className="t row-ic" onClick={newCase}><Icon n="plus" />Нов проект…</button></div>
+          <div className="row drow mut"><button className="t row-ic" onClick={newCase}><Emo n="folderPlus" />Нов проект…</button></div>
           <div className="row drow mut"><button className="t row-ic" onClick={() => openView("projects")} data-testid="side-projects"><Icon n="chev" />Вижте всички</button></div>
           {cases.status === "loading" ? <div className="grp-day">Зареждам проектите…</div> : null}
           {cases.status === "error" ? <div className="grp-day side-err">Проектите не се заредиха. <button className="lnk" onClick={refreshCases}>Опитай отново</button></div> : null}

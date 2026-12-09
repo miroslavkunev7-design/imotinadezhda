@@ -121,7 +121,10 @@ ChatResult = {ok:true, text, transcript, actions:Action[], mode, model, modelNam
 Action     = {raw, kind:"tool"|"info", tool?, label, ok:boolean, mutating:boolean, prompt?}
              // prompt (0.1.7, §23): the picture prompt of an image tool when the server sends the action as an object
              //   {tool, ok, input:{prompt}} (today's server sends strings – then the renderer takes the employee's question)
-RgStatus   = {connected:boolean, email?:string, planEnabled?:boolean}
+RgStatus   = {connected:boolean, email?:string, planEnabled?:boolean, storage?:false}
+             // storage:false (0.1.13 review F8): not connected because Windows encryption (DPAPI) is unavailable right
+             //   now – the saved sign-in cannot be read; the banner says so. The empty read is never remembered.
+             // connected is false for a record whose access token expired and that has no refresh token (F18).
 RgResult   = {ok:true, text, model, incomplete?:boolean, effortIgnored?:boolean}   // effort dropped by the route
            | {ok:false, error, code, text?}      // text = partial answer already streamed, if any
 // The ChatGPT connection belongs to the signed-in CRM user (secure store "realgpt-<CRM user id>"); every CRM
@@ -132,7 +135,10 @@ RgResult   = {ok:true, text, model, incomplete?:boolean, effortIgnored?:boolean}
 // RgResult/sign-in codes: signed_out, invalid, not_connected, plan_disabled, reauth, storage, internal, access_denied, cancelled,
 //   signin_timeout, browser, oauth, registration, id_token, account_mismatch, auth, not_eligible, usage_limit,
 //   unavailable, unsupported, config, forbidden, rate_limit, http, failed, incomplete, empty, stream_interrupted,
-//   network, timeout, aborted, host. UI: usage_limit -> "Управление на лимита" (no retry); plan_disabled, reauth,
+//   network, timeout, aborted, host, model, session_cut. UI: usage_limit -> "Управление на лимита" (no retry);
+//   model (0.1.13 review F3: 400 model_not_found) -> „Избери друг модел“ (opens the „Модел“ menu) + retry;
+//   session_cut (F13: the CRM session ended while ChatGPT answered; never „Спряно от вас“) -> the session text +
+//   retry; not_eligible, config, forbidden -> no retry (F19); plan_disabled, reauth,
 //   not_connected -> sign in again; registration, account_mismatch, oauth, id_token, signin_timeout -> signIn({newAccount:true})
 //   (signin_timeout: a saved issued client id OpenAI no longer knows gets a 400 page in the browser and never calls back).
 // realgpt.onDelta: `text` is the full answer so far (authoritative); `delta` may join several server deltas.
@@ -222,11 +228,21 @@ Every handler checks `event.senderFrame.url` starts with `app://ted/` and valida
 - ID token verified with `jose` (issuer, audience = issued client id, nonce). Plan usage needs the
   `chatgpt.tokens.use.direct` scope to be granted (`planEnabled`).
 - Models: `GET https://api.openai.com/v1/models` → keep `visibility == "list"`, show `display_name`, send `slug`.
+  0.1.13 review F4: a catalogue in which NO entry carries `visibility` keeps every entry with a slug (logged
+  `realgpt.models_no_visibility`); an empty list is shown as „Акаунтът не върна модели за външни програми.“ with
+  „Опитай отново“; a models call that answers reauth/not_connected/plan_disabled refreshes the status once (F9).
+  A chosen model missing from a loaded list blocks sending with a toast (F3) – the program never switches models.
 - Inference: `POST https://api.openai.com/v1/responses` `{model, instructions, input, store:false, stream:true}` (SSE).
   Never send a `system` role item or any of: `temperature, top_p, max_output_tokens, max_tool_calls, metadata, background,
   conversation, moderation, prompt, prompt_cache_retention, safety_identifier, top_logprobs, truncation, user,
   service_tier, previous_response_id`. `reasoning.effort` only when the caller passes `effort`; on HTTP 400
-  `subscription_sharing_unsupported_capability` naming it, drop it and retry once.
+  `subscription_sharing_unsupported_capability` naming it – or (0.1.13 review F2) any 400 whose `error.param` starts
+  with `reasoning` (e.g. `unsupported_value`) – drop it and retry once.
+- Sign-in (0.1.13 review): a token response without `scope` takes the scope the callback named (F5; the token
+  endpoint's own value always wins); a stray callback (wrong `state`) gets a page that says to press „Продължи с
+  ChatGPT“ again (F16); `signIn({newAccount:true})` revokes the replaced refresh token after the new connection is saved
+  (F10, best effort, logged); the host id file is written like the secure store (`writeAtomic`) and a failure is
+  `code:"storage"` (F17); the refresh single-flight is per CRM user (F18).
 - No OpenAI DevKit code. Credentials are stored encrypted (safeStorage) and never sent to the renderer.
 
 ## 5. Honesty rules (apply to every area)
@@ -337,6 +353,10 @@ ted.realgpt.openInChatGpt({prompt} | {bare:true}) -> {ok:true} | {ok:false, erro
 - `messages[i] = {role:"user"|"assistant", text, images?:[{mime,data}], files?:[fileId]}` – `files` only on user messages,
   ≤ 10 per message; MAIN resolves ids (images → `input_image`, others → a text line
   `[Прикачен файл: <name> · <kind> · <size> · file:<id>]` so the model decides to call `read_document`).
+- Without Ted's tools (0.1.13 review F6/F7): earlier questions of the history carry their photos again as `images`
+  (newest first, ≤ 8 in all, ≤ 16 MB base64 and ≤ 24 MB together with the current question's photos; only photos this
+  window still holds – nothing after a restart), so a follow-up question still sees them. More than 8 photos in one
+  message is refused in the window before sending, with the limit named.
 - `instructions` CHANGES §2: it no longer replaces the default; it is the user's own text from Настройки → Персонализиране
   (≤ 1500 chars) and MAIN appends it under „Указания от служителя“ after its own rules, which it can never override.
 - `mode` = `"chat"` (default) | `"work"` (limits §9.4). `hints` ⊆ `["image","search","research","thinking","canvas","video"]`
@@ -571,18 +591,20 @@ ted.projects.saveToCrm({caseId, caseTitle?, fileIds?, target:{clientId?, clientN
   Function definitions use `strict:false`; MAIN validates every argument itself.
 - Each round: stream as today; on `response.completed` take `response.output` (all items). Text deltas of every round go
   to `realgpt.delta` (`text` = the whole answer so far, rounds joined with a blank line).
-- Echo: the received output items are appended to `input` exactly as received (full objects, with ids and
-  `encrypted_content`), followed by one `{type:"function_call_output", call_id, output}` per call (`output` = JSON string
-  ≤ 20 000 chars, cut with `"…(съкратено)"`). Reasoning items without `encrypted_content` are dropped.
+- Echo: the received output items are appended to `input` as received but WITHOUT their `id` (0.1.13 review F1:
+  under `store:false` without `include` there is no reasoning item to link an `fc_…`/`msg_…` id to – like the Codex
+  client, ids are never sent), followed by one `{type:"function_call_output", call_id, output}` per call (`output` =
+  JSON string ≤ 20 000 chars, cut with `"…(съкратено)"`). Reasoning items without `encrypted_content` are dropped.
 - Function call name: accept `name` with the separate `namespace:"ted"` field (as the open-source Codex client models it)
   and also a dotted `ted.<name>` or a bare `<name>`; anything else → output `{ok:false, error:"Непознат инструмент"}`.
 - Corrective resends (each at most once per request, never the same body): 400
   `subscription_sharing_unsupported_capability` with `error.param` naming (a) `reasoning…` → drop effort (as today);
   (b) `tools…` / `namespace` → resend once with the same functions as top-level `{type:"function"}` tools; if that is
-  refused too → `code:"tools_unsupported"`; (c) `input[…]` on an echoed item → resend once with `id` removed from echoed
-  items; then fail with the server's code. (d, 0.1.5) a 400 naming `input…` (or a message about `input_file`) while the
-  input carries `input_file` parts → resend once with every attached PDF replaced by a note (read_document); tried
-  before (c). Remember (per model, in memory) what was dropped.
+  refused too → `code:"tools_unsupported"`; (c) ids are not echoed from the start (F1), so this step no longer
+  applies; then fail with the server's code. (d, 0.1.5) a 400 that names the file (`input_file`, `file_data` or `file`
+  in `error.param` or the message – 0.1.13 review F1: never a bare `input`) while the input carries `input_file`
+  parts → resend once with every attached PDF replaced by a note (read_document). Remember (per model, in memory)
+  what was dropped.
 - Unverified on the live route (verify on the owner's PC, fallbacks above are mandatory): namespace acceptance, echo of
   function_call/reasoning items under `store:false`, `namespace` field on `function_call` items.
 
@@ -1406,6 +1428,14 @@ names; no network.
   the bundled fonts, no blur layer, reduced motion, the Папка tab with ZIP and „Запази в сайта“, Real GPT in a Проект,
   the property upload e2e, the CRM skill texts, phone 400×860), `tests/e2e/perf.spec.js` (§21 numbers + budgets).
 
+- 0.1.13 Real GPT review + „Без препращане“: `agent-loop.test.js` (F1: no ids echoed, a bare `input` 400 keeps the PDF),
+  `realgpt-index.test.js` (F2 unsupported_value effort retry, F3 `model`, F4, F5, F8, F10 revoke on a new account,
+  F13 `session_cut`, F17, F18 per-user refresh), `realgpt-oauth.test.js` (F5 callback scope, F16 stray page),
+  `realgpt-responses.test.js` (F2 `namesReasoning`, F3 map), `realgpt-credentials.test.js` (F4, F17, F18),
+  `main-ipc.test.js` (F8 `storage:false`), `renderer-chat.test.js` (F3, F4/F9, F6 history photos, F7, F19),
+  `realgpt-review-0113.test.js` (the window's wiring of F3/F6/F8/F9/F13/F19/F20 and „Без препращане“ in the window, the
+  agent's rules and `mobile/ash.js`).
+
 ## 19. Honesty additions
 
 - Never show „готово/изпратено/записано“ for a file, e-mail, video or CRM change unless the result says so; a 5xx/network
@@ -1808,7 +1838,14 @@ and could not call them anyway. Without a controller every channel answers `unav
   leaves the app's rules on it.
 
 **Opening it** (only on the employee's click; nothing opens by itself):
-- (a) `OpenInChatGptCard` (Real GPT `open_in_chatgpt`, §9.6): the main button „Отвори в ChatGPT“ (`chatgpt-open`) →
+- „Без препращане“ (owner, 0.1.13): no answer, card, fallback, hint or failed picture opens ChatGPT – not the panel, not a
+  browser tab or window, not in web Ted, not in the CRM site's Тед (`mobile/ash.js` „Real ChatGPT“: ➤ keeps the request in
+  the chat with „Отвори в ChatGPT ↗“ and „Копирай заявката“; chatgpt.com opens only from that button). The answer and
+  its card stay in Ted's chat with the ready prompt to copy; the top-bar „ChatGPT ↗“ and the card buttons are the only
+  ways in. The agent keeps research, analysis, text and documents in Ted; `open_in_chatgpt` is only for pictures and
+  video (§9.5) and its card never opens itself.
+- (a) `OpenInChatGptCard` (Real GPT `open_in_chatgpt`, §9.6): the main button „Отвори в ChatGPT ↗“ (`chatgpt-open`; also
+  on the cards `from:"server"`/`"local"`, „Копирай и отвори ChatGPT ↗“ when the prompt is too long for a link) →
   `ted.chatgpt.open({prompt})` (too long for a link: the prompt is copied and `{bare:true}`); „Отвори в браузъра“
   (`chatgpt-open-browser`, a secondary link) keeps the 0.1.5 way (`ted.realgpt.openInChatGpt`).
 - (b) Ted server engine: an answer whose image tool (`images.generate|edit|create`) is `ok:false` gets
@@ -1817,8 +1854,8 @@ and could not call them anyway. Without a controller every channel answers `unav
   „Направи снимката в ChatGPT“ (`data-from="server"`), persisted with the answer.
 - (c) „+ → Създай изображение“ works as before in both engines; when the engine cannot make the picture – Real GPT text only,
   or a Real GPT answer to the image hint without any card of its own – the answer gets the card with the question
-  (`localImageHandoff`, `from:"local"`). The „+“ item's subtitle with Real GPT: „в панела ChatGPT с вашия план – Тед подготвя
-  заявката“.
+  (`localImageHandoff`, `from:"local"`). The „+“ item's subtitle with Real GPT: „в ChatGPT с вашия план – Тед подготвя
+  заявката, отваряте я с бутон“.
 
 **Mock** (`src/mock/bridge.mock.js`): `ted.chatgpt.*` drive a FAKE panel – `#mock-chatgpt-view` (`data-testid="mock-chatgpt-view"`),
 a placeholder page drawn with the DOM above everything over the reported rectangle (like the native view; hidden for

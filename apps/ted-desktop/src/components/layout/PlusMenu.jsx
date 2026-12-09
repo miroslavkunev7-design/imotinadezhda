@@ -35,14 +35,14 @@ export default function PlusMenu({ pop, onClose, phone, sub, setSub, hints, onHi
       <It ci="bulb" title="Мислене" sub="добавя се като начало на въпроса" check={hints.includes("thinking")} onClick={() => onHint("thinking")} />
       {/* Работа: search and image stay reachable from „+“ (they are in the Чат root). */}
       {mode === "work" ? <>
-        <It ci="image" title={HINTS.find((h) => h.id === "image").name + (rgOn ? " ↗" : "")} sub={rgOn ? "в панела ChatGPT с вашия план – Тед подготвя заявката" : undefined} check={hints.includes("image")} onClick={() => onHint("image")} />
+        <It ci="image" title={HINTS.find((h) => h.id === "image").name + (rgOn ? " ↗" : "")} sub={rgOn ? "в ChatGPT с вашия план – Тед подготвя заявката, отваряте я с бутон" : undefined} check={hints.includes("image")} onClick={() => onHint("image")} />
         <It ci="globe" title="Търсене в мрежата" check={hints.includes("search")} onClick={() => onHint("search")} />
         <It ci="telescope" title="Задълбочено проучване" sub="Получете подробен доклад" check={hints.includes("research")} onClick={() => onHint("research")} />
       </> : null}
       <It ci="palette" title="Canvas" sub="празен документ встрани от чата" onClick={a.canvas} />
       {/* Real GPT has no AI video of its own (docs/CONTRACT.md §9.6): the hint asks GPT for a prompt to open in ChatGPT. */}
       {rgOn
-        ? <It ci="film" title="Видео" sub="в приложението ChatGPT (Sora) с вашия план – Тед подготвя заявката" check={hints.includes("video")} onClick={() => onHint("video")} />
+        ? <It ci="film" title="Видео" sub="в ChatGPT (Sora) с вашия план – Тед подготвя заявката, отваряте я с бутон" check={hints.includes("video")} onClick={() => onHint("video")} />
         : <It ci="film" title="Видео на имот" sub={ted.web ? "Отвори CRM за AI разходка от снимките" : "AI разходка от снимките на обявата · платено, с потвърждение"} onClick={a.video} />}
       <It ci="doc" title="Документи от CRM" sub="прикачва се препратка, не файлът" onClick={a.docs} />
       <It ci="house" title="Имот от CRM" sub="търсене в имотите на агенцията" onClick={a.prop} />
@@ -85,7 +85,7 @@ export default function PlusMenu({ pop, onClose, phone, sub, setSub, hints, onHi
       <It ci="telescope" title="Задълбочено проучване" sub="Получете подробен доклад" check={hints.includes("research")} onClick={() => onHint("research")} />
       <div className="sep" />
       <div className="hd">Плъгини</div>
-      <It ci="image" title={hint("image").name + (rgOn ? " ↗" : "")} sub={rgOn ? "в панела ChatGPT с вашия план – Тед подготвя заявката" : undefined} check={hints.includes("image")} onClick={() => onHint("image")} />
+      <It ci="image" title={hint("image").name + (rgOn ? " ↗" : "")} sub={rgOn ? "в ChatGPT с вашия план – Тед подготвя заявката, отваряте я с бутон" : undefined} check={hints.includes("image")} onClick={() => onHint("image")} />
       <It ci="globe" title="Търсене в мрежата" check={hints.includes("search")} onClick={() => onHint("search")} />
       <It ci="palette" title="Документ (пишем заедно)" sub="Canvas встрани от чата" onClick={a.canvas} />
       <It ci="house" title="Имот от CRM" onClick={a.prop} />

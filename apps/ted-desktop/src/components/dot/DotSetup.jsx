@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import Icon from "../Icon.jsx";
-import ColorIcon from "../ColorIcon.jsx";
+import { Emo } from "../ColorIcon.jsx";
 import DotChar, { DOT_DEFAULT, cleanLook } from "./DotChar.jsx";
 import DotStyle from "./DotStyle.jsx";
 
@@ -44,9 +44,9 @@ export default function DotSetup({ owner, onDone, onPlugins }) {
         <div className="dsu-card">
           <DotChar look={look} size={110} />
           <h2>Какво може да ползва {nm}</h2>
-          <button className="dot-row" onClick={onPlugins}><ColorIcon n="plug" /><span className="tx"><b>Плъгини</b><small>Поща, календар, CRM, документи – свържете ги сега или по-късно</small></span><Icon n="chevR" /></button>
-          <div className="dot-row"><ColorIcon n="monitor" /><span className="tx"><b>Облачен компютър</b><small>Готов е – {nm} има свой браузър на сървъра на сайта. Влизане в сайтове – само през частна форма или като поемете управлението.</small></span><Icon n="check" /></div>
-          <div className="dot-row"><ColorIcon n="sliders" /><span className="tx"><b>Памет</b><small>{nm} ползва паметта на Тед и инструкциите ви от „Персонализиране“</small></span><Icon n="check" /></div>
+          <button className="dot-row" onClick={onPlugins}><Emo n="plug" /><span className="tx"><b>Плъгини</b><small>Поща, календар, CRM, документи – свържете ги сега или по-късно</small></span><Icon n="chevR" /></button>
+          <div className="dot-row"><Emo n="monitor" /><span className="tx"><b>Облачен компютър</b><small>Готов е – {nm} има свой браузър на сървъра на сайта. Влизане в сайтове – само през частна форма или като поемете управлението.</small></span><Icon n="check" /></div>
+          <div className="dot-row"><Emo n="sliders" /><span className="tx"><b>Памет</b><small>{nm} ползва паметта на Тед и инструкциите ви от „Персонализиране“</small></span><Icon n="check" /></div>
           <div className="dsu-nav"><button className="b ghost" onClick={() => setStep(1)}>Назад</button>
             <button className="b wine" onClick={() => onDone({ name: nm, look: cleanLook(look), handle: handleOf(owner, nm) })} data-testid="dsu-create">Създай {nm}</button></div>
         </div>

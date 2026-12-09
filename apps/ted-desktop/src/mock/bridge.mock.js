@@ -606,7 +606,7 @@ export function createMockBridge() {
     if (bad) return { ok: false, error: bad, code: "invalid", maybeExecuted: false };
     const t0 = Date.now();
     if (await delay(OPT.lat, a.requestId)) return { ok: false, error: "Изчакването на отговора е спряно.", code: "aborted", maybeExecuted: true };
-    const model = MODELS.find((m) => m.id === a.model) || MODELS[0];
+    const model = MODELS.concat(mockConnectors.models()).find((m) => m.id === a.model) || MODELS[0];
     const base = { mode: a.mode || "analyst", model: model.id, modelName: model.name, durationMs: Date.now() - t0 };
     const low = last.toLowerCase();
     const inCase = a.caseId ? `\n\n_(Казус ${a.caseId} – тестов отговор)_` : "";
@@ -1106,7 +1106,7 @@ export function createMockBridge() {
       onChange: (cb) => sub(authSubs, cb),
     },
     api: {
-      models: async () => { site("api.models"); await sleep(80); return { ok: true, models: clone(MODELS), modes: clone(MODES) }; },
+      models: async () => { site("api.models"); await sleep(80); return { ok: true, models: clone(MODELS).concat(mockConnectors.models()), modes: clone(MODES) }; },
       chat,
       cancel: async (requestId) => abort(requestId),
     },

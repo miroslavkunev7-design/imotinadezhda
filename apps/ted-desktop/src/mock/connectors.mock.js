@@ -3,7 +3,7 @@
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const ACTIONS = ["list", "check", "email.providers", "email.get", "email.set", "email.test", "email.delete", "meta.connect", "meta.select", "meta.posts", "meta.publish", "meta.disconnect",
-  "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "sites.list", "sites.forget"];
+  "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "oai.connect", "oai.disconnect", "sites.list", "sites.forget"];
 const PROVIDERS = [
   { id: "gmail", name: "Gmail", hint: "Нужна е „Парола за приложение“ (Google акаунт → Сигурност → Потвърждаване в 2 стъпки → Пароли за приложения). Обикновената парола не работи." },
   { id: "abv", name: "ABV.bg", hint: "Паролата на пощата. Ако имате двустепенна защита – парола за приложения от настройките на ABV." },
@@ -21,6 +21,17 @@ const TOOLS = [
   { name: "create_lead", title: "Ново запитване (тест)", description: "Тестов инструмент: създава измислено запитване.", schema: { type: "object", properties: { name: { type: "string" }, phone: { type: "string" } } }, readOnly: false, destructive: false },
 ];
 
+// OpenAI · ChatGPT Pro кредити (тест): ключ „sk-proj-…“; в ключа „BAD“ → невалиден, „EMPTY“ → кредитите свършиха,
+// „NOCREDIT“ → няма заявени кредити, „COUNTRY“ → неподдържана държава. Моделите са тези от api/_openai.js (бележките – тест).
+const OAI_MODELS = [
+  { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", note: "тест · като „Latest“ в ChatGPT" },
+  { id: "gpt-6.2-astra", name: "GPT-6.2 Astra", note: "тест · най-силният" },
+  { id: "gpt-6.1-terra", name: "GPT-6.1 Terra", note: "тест · бърз и евтин" },
+  { id: "gpt-6-luna", name: "GPT-6 Luna", note: "тест · най-евтин" },
+];
+const OAI_NOTE = { empty: "Кредитите за месеца свършиха (OpenAI: credit_balance_exhausted) – тест.", none: "В организацията на ключа няма кредити (OpenAI: insufficient_quota) – заявете ги от ChatGPT → Settings → Billing (тест)." };
+const maskKey = (k) => { const m = /^sk-(proj|svcacct)-/.exec(String(k || "")); return (m ? m[0] : "sk-") + "••••" + String(k || "").slice(-4); };
+
 export function createMockConnectors({ onCall } = {}) {
   // ?conn=all – всичко свързано (за екранни снимки и тестове); по подразбиране: нищо не е свързано
   let all = false;
@@ -33,7 +44,9 @@ export function createMockConnectors({ onCall } = {}) {
     hooks: all ? [{ id: "h1", name: "Нов клиент → n8n (тест)", url: "https://n8n.example.test/webhook/0f9a1c2b3d4e5f60718293a4b5c6d7e8", at: Date.now(), last: null }] : [],
     mcp: all ? [{ id: "m1", name: "Тестов MCP", url: "https://mcp.example.test/mcp", auth: "Bearer ••••1234", server: { name: "test-mcp", version: "1.0.0", protocol: "2025-06-18" }, tools: clone(TOOLS), at: Date.now(), checked: Date.now() }] : [],
     sites: all ? [{ domain: "imot.bg", cookies: 6, current: true }, { domain: "olx.bg", cookies: 3, current: false }] : [],
+    oai: all ? { key: "sk-proj-TESTtestTESTtest0000test1234", credits: "ok", at: Date.now() } : null,
   };
+  const pubOai = (o) => ({ key: maskKey(o.key), models: OAI_MODELS.map((m) => m.name), image: ["gpt-image-2.6-flare"], credits: o.credits, note: OAI_NOTE[o.credits] || "", at: o.at, checked: o.at });
   const pubHook = (h) => ({ id: h.id, name: h.name, target: maskUrl(h.url), at: h.at, last: h.last });
   const pubMcp = (m) => ({ id: m.id, name: m.name, target: maskUrl(m.url), auth: m.auth, server: m.server, tools: m.tools, at: m.at, checked: m.checked });
   const no = (error, code = "rejected") => ({ ok: false, error, code });
@@ -44,6 +57,7 @@ export function createMockConnectors({ onCall } = {}) {
     telegram: st.tg ? { status: "connected", bot: clone(st.tg.bot), account: "@" + st.tg.bot.username, chat: st.tg.chat ? clone(st.tg.chat) : null } : { status: "off" },
     hooks: { status: st.hooks.length ? "connected" : "off", items: st.hooks.map(pubHook) },
     mcp: { status: st.mcp.length ? "connected" : "off", items: st.mcp.map(pubMcp) },
+    openai: st.oai ? { status: "connected", account: maskKey(st.oai.key), ...pubOai(st.oai) } : { status: "off" },
   });
 
   async function call(args) {
@@ -58,6 +72,7 @@ export function createMockConnectors({ onCall } = {}) {
         if (a.id === "meta") return st.meta ? { ok: true, page: { ...clone(st.meta.page), fans: 1234, followers: 1300 } } : no("Няма свързана Facebook страница (тест).");
         if (a.id === "telegram") return st.tg ? { ok: true, bot: clone(st.tg.bot), chat: st.tg.chat } : no("Няма свързан Telegram бот (тест).");
         if (a.id === "mcp") { const m = st.mcp.find((x) => x.id === a.item); if (!m) return no("Няма такъв MCP сървър."); m.checked = Date.now(); return { ok: true, server: pubMcp(m) }; }
+        if (a.id === "openai") return st.oai ? { ok: true, openai: pubOai(st.oai) } : no("Няма свързан OpenAI ключ (тест).");
         return no("Непознат конектор.", "invalid");
       case "email.providers": return { ok: true, providers: clone(PROVIDERS) };
       case "email.get": return { ok: true, settings: st.email ? { provider: st.email.provider, email: st.email.email, at: st.email.at } : null, agency: { provider: "domain", email: "office@example.test" }, admin: false, account_email: "test.broker@example.test" };
@@ -138,10 +153,22 @@ export function createMockConnectors({ onCall } = {}) {
         if (typeof args === "string") { try { args = args.trim() ? JSON.parse(args) : {}; } catch { return { ok: false, error: "Аргументите не са валиден JSON.", code: "http", status: 400 }; } }
         return { ok: true, server: m.name, tool: a.tool, is_error: false, text: "Тестов резултат от „" + a.tool + "“ с " + JSON.stringify(args) + " (измислени данни).", truncated: false };
       }
+      case "oai.connect": {
+        const k = String(a.key || "").trim();
+        if (/^sk-admin-/.test(k)) return { ok: false, error: "Това е административен ключ (sk-admin-…) – той не работи за модели (тест).", code: "http", status: 400 };
+        if (!/^sk-[A-Za-z0-9_-]{20,300}$/.test(k)) return { ok: false, error: "Поставете API ключа от platform.openai.com → API keys – започва със sk-proj- (или sk-) и е без интервали.", code: "http", status: 400 };
+        if (/BAD/.test(k)) return no("OpenAI отказа ключа – невалиден, изтрит или изтекъл (тест).");
+        if (/COUNTRY/.test(k)) return no("OpenAI не приема заявки от тази държава/регион (unsupported_country_region_territory) – тест.");
+        st.oai = { key: k, credits: /EMPTY/.test(k) ? "empty" : /NOCREDIT/.test(k) ? "none" : "ok", at: Date.now() };
+        return { ok: true, connected: true, openai: pubOai(st.oai) };
+      }
+      case "oai.disconnect": st.oai = null; return { ok: true, disconnected: true };
       case "sites.list": return { ok: true, sites: clone(st.sites), url: st.sites[0] ? st.sites[0].domain : "" };
       case "sites.forget": st.sites = st.sites.filter((s) => s.domain !== a.domain); return { ok: true, sites: clone(st.sites), forgot: a.domain };
       default: return no("Невалидно действие.", "invalid");
     }
   }
-  return { call };
+  // моделите „Вашият ChatGPT Pro (API)“ за мок моста (api.models) – само докато има тестов ключ
+  const models = () => (st.oai ? OAI_MODELS.map((m) => ({ id: "oai:" + m.id, name: m.name, note: m.note, provider: "openai_key", vision: true, pdf: false })) : []);
+  return { call, models };
 }

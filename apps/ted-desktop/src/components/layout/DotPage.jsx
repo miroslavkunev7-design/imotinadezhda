@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
-import ColorIcon from "../ColorIcon.jsx";
+import { Emo } from "../ColorIcon.jsx";
 import { ted } from "../../bridge.js";
 import { fmtDate } from "../../lib/format.js";
 import DotChar from "../dot/DotChar.jsx";
@@ -253,8 +253,8 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
           <div className="seg sm mt8">{[["phone", "Като телефон"], ["desktop", "Като компютър"]].map(([k, t]) => <button key={k} className={(d.device || "phone") === k ? "on" : ""} onClick={() => onUpdate({ device: k })}>{t}</button>)}</div>
 
           <div className="sec-h mt">Памет и плъгини</div>
-          <button className="dot-row" onClick={onPersonal}><ColorIcon n="sliders" /><span className="tx"><b>Памет и инструкции</b><small>Какво Тед и {nm} помнят за вас</small></span><Icon n="chevR" /></button>
-          <button className="dot-row" onClick={() => openView("plugins")}><ColorIcon n="plug" /><span className="tx"><b>Плъгини</b><small>Услугите, които {nm} може да ползва</small></span><Icon n="chevR" /></button>
+          <button className="dot-row" onClick={onPersonal}><Emo n="sliders" /><span className="tx"><b>Памет и инструкции</b><small>Какво Тед и {nm} помнят за вас</small></span><Icon n="chevR" /></button>
+          <button className="dot-row" onClick={() => openView("plugins")}><Emo n="plug" /><span className="tx"><b>Плъгини</b><small>Услугите, които {nm} може да ползва</small></span><Icon n="chevR" /></button>
 
           <div className="sec-h mt">Изтриване</div>
           {askDel ? (

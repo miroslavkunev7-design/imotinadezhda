@@ -8,7 +8,7 @@ import {
   refreshDue,
 } from '../../electron/realgpt/credentials.js';
 import { HOST_FILE, getHostId } from '../../electron/realgpt/hostid.js';
-import { MODELS_URL, pickModels } from '../../electron/realgpt/models.js';
+import { MODELS_URL, noVisibility, pickModels } from '../../electron/realgpt/models.js';
 
 const T0 = Date.parse('2026-01-01T10:00:00.000Z');
 const FULL_SCOPE = 'chatgpt.tokens.use.direct email offline_access openid profile resource.invoke';
@@ -45,6 +45,15 @@ describe('host id', () => {
     expect(next).toMatch(/^urn:uuid:/);
     expect(await getHostId(dir)).toBe(next);
   });
+
+  it('review F17: written like the secure store (atomic, no temp left); a path that cannot hold it throws', async () => {
+    const id = await getHostId(dir);
+    expect(await readdir(dir)).toEqual([HOST_FILE]);
+    expect(await getHostId(dir)).toBe(id);
+    const file = path.join(dir, 'plain-file');
+    await writeFile(file, 'x');
+    await expect(getHostId(path.join(file, 'data'))).rejects.toThrow();
+  });
 });
 
 describe('credential record', () => {
@@ -78,6 +87,13 @@ describe('credential record', () => {
     expect(publicStatus(record({ scope: 'openid' }))).toEqual({ connected: true, email: 'user@example.com', planEnabled: false });
     expect(publicStatus(null)).toEqual({ connected: false });
     expect(publicStatus(clearTokens(record()))).toEqual({ connected: false });
+  });
+
+  it('review F18: an expired access token with no refresh token is not „connected“', () => {
+    const noRefresh = { ...record(), refresh_token: undefined };
+    expect(publicStatus(noRefresh, T0 + 10 * 60 * 1000)).toMatchObject({ connected: true }); // still valid
+    expect(publicStatus(noRefresh, T0 + 3600 * 1000 + 1)).toEqual({ connected: false });
+    expect(publicStatus(record(), T0 + 3600 * 1000 + 1)).toMatchObject({ connected: true }); // refreshable
   });
 
   it('rotation replaces access token, refresh token, expiry and scopes together', () => {
@@ -173,5 +189,15 @@ describe('models', () => {
     expect(pickModels({ object: 'list', data: [{ id: 'x' }] })).toBeNull();
     expect(pickModels(null)).toBeNull();
     expect(pickModels({ models: [] })).toEqual([]);
+  });
+
+  it('review F4: a catalogue where no entry has `visibility` keeps every slug; any marked entry keeps the old rule', () => {
+    const bare = { models: [{ slug: 'gpt-x', display_name: 'GPT X' }, { slug: 'gpt-y' }, { display_name: 'no slug' }] };
+    expect(noVisibility(bare)).toBe(true);
+    expect(pickModels(bare)).toEqual([{ slug: 'gpt-x', displayName: 'GPT X' }, { slug: 'gpt-y', displayName: 'gpt-y' }]);
+    const hidden = { models: [{ slug: 'gpt-x', visibility: 'hide' }, { slug: 'gpt-y' }] };
+    expect(noVisibility(hidden)).toBe(false);
+    expect(pickModels(hidden)).toEqual([]);
+    expect(noVisibility({ models: [] })).toBe(false);
   });
 });

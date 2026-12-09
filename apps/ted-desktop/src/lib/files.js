@@ -153,12 +153,19 @@ export async function addFiles(fileList, current, opts) {
 
 // Why these attachments cannot go with the chosen engine right now (null = they can). `tools` = Real GPT may read
 // files (consent "all" and a 0.1.3 bridge).
+// Photos sent inline (Real GPT without Ted's tools): MAIN accepts at most this many per message (electron/ipc.js
+// rgMessages, electron/realgpt/responses.js MAX_IMAGES). Said here, before sending (review F7).
+const RG_INLINE_IMAGES = 8;
+
 export function engineProblem(engine, list, tools) {
   const up = uploaded(list);
   if (engine === "realgpt") {
     if (up.length > LIMITS.rgFiles) return `Най-много ${LIMITS.rgFiles} файла на съобщение.`;
     if (!tools && up.some((f) => f.kind !== "image" && f.kind !== "text" && !(f.kind === "doc" && f.text != null))) {
       return "Без инструментите на Тед Real GPT вижда само снимки и текст. За PDF и други файлове разрешете инструментите (Настройки → Безопасност) или махнете файла.";
+    }
+    if (!tools && up.filter((f) => f.kind === "image").length > RG_INLINE_IMAGES) {
+      return `Без инструментите на Тед Real GPT приема до ${RG_INLINE_IMAGES} снимки на съобщение – махнете излишните или разрешете инструментите (Настройки → Безопасност).`;
     }
     return null;
   }

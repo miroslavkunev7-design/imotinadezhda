@@ -79,12 +79,23 @@ export function refreshDue(record, nowMs) {
 
 export const planEnabled = (record) => Array.isArray(record?.scopes) && record.scopes.includes(PLAN_SCOPE);
 
-// The only view of the credentials that may cross IPC.
-export function publicStatus(record) {
+// The only view of the credentials that may cross IPC. An access token that has expired with nothing to renew it with
+// is no connection any more (review F18): the window offers „Продължи с ChatGPT“ before the first send fails.
+export function publicStatus(record, nowMs = Date.now()) {
   if (!record?.access_token) return { connected: false };
+  if (!record.refresh_token && !(nowMs < expiresAtMs(record))) return { connected: false };
   const status = { connected: true, planEnabled: planEnabled(record) };
   if (record.email) status.email = record.email;
   return status;
+}
+
+// secureStore.available() – false (or a throw) while Windows cannot encrypt or decrypt for this user.
+export async function storeAvailable(secureStore) {
+  try {
+    return !!(await secureStore.available());
+  } catch {
+    return false;
+  }
 }
 
 const usable = (record) =>
@@ -108,7 +119,13 @@ export function createCredentials(secureStore, owner) {
     slot,
     async load(name = slot()) {
       if (!name) return null;
-      if (!cache.has(name)) cache.set(name, usable(await secureStore.read(name)));
+      if (!cache.has(name)) {
+        const record = usable(await secureStore.read(name));
+        // Encryption unavailable right now (Windows DPAPI): the file could not be read and the empty result is NOT
+        // remembered – the next call reads again once Windows allows it (review F8).
+        if (!record && !(await storeAvailable(secureStore))) return null;
+        cache.set(name, record);
+      }
       return cache.get(name);
     },
     // The secure store reports "encryption unavailable" by returning false; nothing is ever kept unencrypted.

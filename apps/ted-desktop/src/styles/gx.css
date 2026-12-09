@@ -261,3 +261,37 @@ html.os-mac .cg-col .msg.a .mbody::before{border-color:#f2b8c64d}
 html.os-mac .cg-col .msg.a .mbody :is(h1,h2,h3,h4),html.os-mac .cg-col .msg.a .mbody strong{color:var(--m-wine)}
 .pop.pop-compact>.hd{display:none!important}
 .pop.pop-compact .it{min-height:38px;margin:2px 4px!important}
+
+/* ---- 0.1.13.6 – emoji in every option menu, sheet, side menu and Dot option row (owner's reference, 9 Dec):
+   real colour emoji of the device instead of the flat art; the menu tile itself goes transparent so the emoji
+   stands on the cream like in the reference; the first „+“ row keeps a white tile. Bottom bar and top bar unchanged. */
+.emo{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Segoe UI Symbol",sans-serif;font-style:normal;font-weight:400;line-height:1;display:inline-grid;place-items:center;flex:none;text-align:center;filter:drop-shadow(0 2px 2px rgba(70,18,8,.30))}
+svg.ci.emo-svg{filter:drop-shadow(0 2px 2px rgba(70,18,8,.30))}
+.pop .it .em.ci-tile.emo-tile{width:46px;height:44px;background:none!important;box-shadow:none!important;border:0!important}
+.pop .it .em.ci-tile.emo-tile .emo{font-size:31px;width:44px;height:44px}
+.pop .it .em.ci-tile.emo-tile svg.ci{width:31px;height:31px}
+.pop .it:has(>.chk) .em.ci-tile.emo-tile{background:none!important}
+.pop.pop-root.pop-plus .lux-h+.hd+.it .em.ci-tile.emo-tile{width:50px;height:46px;border-radius:13px;background:linear-gradient(150deg,#ffffff,#f4e6cc)!important;box-shadow:inset 0 1px 0 #fff,0 3px 9px #2a020c66!important}
+.pop.pop-root.pop-plus .lux-h+.hd+.it .em.ci-tile.emo-tile .emo{font-size:28px}
+.pop.pop-compact .it .em.ci-tile.emo-tile{width:34px;height:32px}
+.pop.pop-compact .it .em.ci-tile.emo-tile .emo{font-size:22px;width:32px;height:32px}
+.pop.pop-compact .it .em.ci-tile.emo-tile svg.ci{width:22px;height:22px}
+.nav .emo,.nav svg.ci.emo-svg{font-size:19px;width:22px;height:22px}
+.row .emo,.row svg.ci.emo-svg{font-size:17px;width:20px;height:20px}
+.ph-drawer .row .emo{font-size:20px;width:24px;height:24px}
+.more-sheet .mt-open .emo{font-size:30px;width:36px;height:36px}
+.more-sheet .mt-open svg.ci.emo-svg{width:30px;height:30px}
+.dot-row .emo{font-size:24px;width:30px;height:30px}
+/* „Още“: the tile label rule (font shorthand, 13px) must not shrink the emoji */
+.more-grid .more-tile .mt-open span.emo{font:400 30px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Segoe UI Symbol",sans-serif;width:36px;height:36px;color:initial}
+.more-grid .more-tile .mt-open svg.ci.emo-svg{width:30px;height:30px}
+/* the phone drawer: the dusk photo blends in stronger on the dark wine, like the sheets */
+.shell.phone .side.ph-drawer.gx::before{height:300px;opacity:.78}
+html.os-mac .shell.phone .side.ph-drawer.gx::before{opacity:.5}
+/* compact menus (desktop „+“ on the start page): the rows let the blended photo through on their right side */
+.pop.pop-compact .it{background:linear-gradient(90deg,#fffdf8 0%,#fffdf8f5 45%,#fffdf8c4 72%,#fffdf899 100%)!important}
+.pop.pop-compact .it:hover,.pop.pop-compact .it:focus-visible{background:linear-gradient(90deg,#fff 0%,#fffaf0f2 50%,#f4e0bbcc 100%)!important}
+html.os-mac .pop.pop-compact .it{background:linear-gradient(90deg,#fff 0%,#fffffff5 45%,#ffffffc4 72%,#ffffff99 100%)!important}
+.emo::before{content:attr(data-e)}
+/* the collapsed rail hides the labels (spans), never the emoji */
+.side.min .nav span.emo{display:inline-grid}

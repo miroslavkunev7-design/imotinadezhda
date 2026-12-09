@@ -9,6 +9,7 @@ const fontkit = require("./_vendor/fontkit.umd.min.js");
 const WEB = require("./_web.js");
 const GEM = require("./_gem.js");
 const WM = require("./_wm.js");
+const OAI = require("./_openai.js");
 let MAIL = null; try { MAIL = require("./email.js"); } catch (e) { MAIL = { configFor: async () => null, sendAs: async () => { throw new Error("email module missing"); }, friendly: (e) => String(e && e.message || e) }; }
 // пощата на текущия служител (пази се само на сървъра: nd_secrets smtp:<userId>)
 const mailbox = (ctx) => MAIL.configFor(ctx.userId || (ctx.user && ctx.user.id)).catch(() => null);
@@ -897,17 +898,28 @@ const tools = {
     }
   },
   "images.generate": {
-    description: "Генерира нова снимка или редактира съществуваща с AI (Gemini; при изчерпан безплатен лимит – GPT Image 2 през Vercel AI Gateway): prompt = какво да се направи (напр. „виртуално обзаведен хол в светли тонове“, „махни логото на агенцията“, „направи снимката по-светла“, „празен парцел без къщата“). За редакция подай property_code + photo_index (1 = първата снимка на имота) или source_path. save_to_property=true добавя резултата към снимките на имота; иначе към клиента или в папка „Тед“. aspect: 1:1, 4:3, 3:4, 16:9, 9:16. Резултатът е AI визуализация.",
+    description: "Генерира нова снимка или редактира съществуваща с AI (ако служителят е свързал свой OpenAI ключ в Плъгини → Конектори – първо с неговия ChatGPT Pro, GPT Image 2.6; иначе Gemini, а при изчерпан безплатен лимит – GPT Image 2 през Vercel AI Gateway): prompt = какво да се направи (напр. „виртуално обзаведен хол в светли тонове“, „махни логото на агенцията“, „направи снимката по-светла“, „празен парцел без къщата“). За редакция подай property_code + photo_index (1 = първата снимка на имота) или source_path. save_to_property=true добавя резултата към снимките на имота; иначе към клиента или в папка „Тед“. aspect: 1:1, 4:3, 3:4, 16:9, 9:16. Резултатът е AI визуализация.",
     input: schema({ prompt: S("string", { required: true, max: 2000 }), property_code: S("string", { max: 40 }), photo_index: S("number", { min: 1, max: 100, default: 1 }), source_path: S("string", { max: 400 }), save_to_property: S("boolean", { default: false }), client_id: S("string"), client_name: S("string", { max: 120 }), aspect: S("string", { enum: ["1:1", "4:3", "3:4", "16:9", "9:16"] }) }),
     run: async (ctx, i) => {
       const T0 = Date.now(), DEADLINE = T0 + 110000; /* функцията има 120 s */
-      if (!GEMINI() && !gwTokens().length) throw new ToolError("Няма ключ за снимки на сървъра (GEMINI_API_KEY или Vercel AI Gateway)", 500);
+      /* OpenAI ключът на служителя (Плъгини → Конектори): чете се сега, при всяка заявка */
+      const own = await conn().oaiOf(ctx.userId).catch(() => null);
+      if (!own && !GEMINI() && !gwTokens().length) throw new ToolError("Няма ключ за снимки на сървъра (GEMINI_API_KEY или Vercel AI Gateway)", 500);
       let src = null, prop = null;
       if (i.source_path) src = { buf: await download(ctx, i.source_path), path: i.source_path };
       else if (i.property_code) { prop = await propByCode(ctx, i.property_code); const pth = (prop.pics || [])[(i.photo_index || 1) - 1]; if (pth) src = { buf: await download(ctx, pth), path: pth }; else if (!/нов|генерирай|създай/i.test(i.prompt)) throw new ToolError("Имот " + (prop.code || prop.id) + " няма снимка №" + (i.photo_index || 1)); }
       const parts = [{ text: (src ? "Редактирай прикачената снимка на имот: " : "Създай реалистична снимка за агенция за недвижими имоти: ") + i.prompt + (src ? " Запази всичко останало непроменено (кадър, перспектива, светлина, размери), освен ако не е поискано друго. Махни всички лога и водни знаци, включително бледото лого в средата – логото на агенцията се добавя отново автоматично." : "") + " Без надписи, лога и водни знаци." }];
       if (src) parts.push({ inline_data: { mime_type: /\.png$/i.test(src.path) ? "image/png" : /\.webp$/i.test(src.path) ? "image/webp" : "image/jpeg", data: src.buf.toString("base64") } });
-      const ids = GEMINI() && Date.now() >= gemImgBlockedUntil ? await GEM.models("image") : []; let last = GEMINI() ? "безплатният лимит за снимки е изчерпан за днес" : "", img = null, used = null, daily = false;
+      /* 1) с ключа на служителя – Images API (gpt-image-2.6-flare → 2.5-flare → gpt-image-2); не стане ли – досегашният път */
+      let img = null, used = null, ownErr = "", ownOk = false;
+      if (own) {
+        try {
+          const g = await OAI.image(own.key, { prompt: parts[0].text, src: src ? { buf: src.buf, mime: parts[1].inline_data.mime_type } : null, aspect: i.aspect, timeoutMs: Math.min(80000, DEADLINE - Date.now() - 8000), models: own.models && own.models.image, uid: ctx.userId });
+          img = { buf: g.buf, mime: g.mime }; used = g.model; ownOk = true;
+        } catch (e) { ownErr = String((e && e.message) || e).slice(0, 300); }
+      }
+      const noTime = !img && !!ownErr && DEADLINE - Date.now() < 60000; /* опитът с ключа изяде времето – резервата не се пуска */
+      const ids = !img && !noTime && GEMINI() && Date.now() >= gemImgBlockedUntil ? await GEM.models("image") : []; let last = GEMINI() ? "безплатният лимит за снимки е изчерпан за днес" : "", daily = false;
       for (const m of ids.slice(0, 4)) {
         if (DEADLINE - Date.now() < 60000) break; /* оставяме време за резервния модел */
         let gc = Object.assign({ responseModalities: ["IMAGE", "TEXT"] }, i.aspect ? { imageConfig: { aspectRatio: i.aspect } } : {});
@@ -922,15 +934,17 @@ const tools = {
       }
       if (daily) gemImgBlockedUntil = Date.now() + 60 * 60000;
       let via = null;
-      if (!img && gwTokens().length) {
+      if (!img && !noTime && gwTokens().length) {
         const gwPrompt = parts[0].text;
         const g = await gwImage(gwPrompt, src ? { buf: src.buf, mime: parts[1] ? parts[1].inline_data.mime_type : "image/jpeg" } : null, i.aspect, DEADLINE);
         if (g.ok) { img = g.img; used = g.model; via = "Vercel AI Gateway (кредити)"; }
         else last = (last ? last + "; " : "") + "резервният модел: " + g.err;
       }
-      if (!img) throw new ToolError("Снимката не е генерирана: " + last, /лимит|кредити/.test(last) ? 429 : 502);
+      if (!img) { if (ownErr) last = "с вашия OpenAI ключ: " + ownErr + (!noTime && last ? "; резервата: " + last : ""); throw new ToolError("Снимката не е генерирана: " + last, /лимит|кредити/i.test(last) ? 429 : 502); }
+      if (ownOk) via = "вашия OpenAI ключ (кредитите на ChatGPT Pro)";
       const target = Object.assign({}, i, { property_code: i.save_to_property && (prop || i.property_code) ? (prop ? prop.code || prop.id : i.property_code) : undefined });
-      return Object.assign({ model: used, edited: !!src, note: "AI визуализация – при публикуване я обозначете като такава." + (via ? " Безплатният лимит на Gemini беше изчерпан – снимката е направена с " + used + " през " + via + "." : "") }, via ? { via } : {}, await saveImages(ctx, [img], target, src ? "AI редакция" : "AI снимка"));
+      const how = ownOk ? " Снимката е направена с " + used + " с вашия OpenAI ключ (от кредитите на ChatGPT Pro) – направо тук, без ChatGPT." : (ownErr ? " С вашия OpenAI ключ не стана (" + ownErr + ") – направена е с " + used + (via ? " през " + via : "") + "." : via ? " Безплатният лимит на Gemini беше изчерпан – снимката е направена с " + used + " през " + via + "." : "");
+      return Object.assign({ model: used, edited: !!src, note: "AI визуализация – при публикуване я обозначете като такава." + how }, via ? { via } : {}, await saveImages(ctx, [img], target, src ? "AI редакция" : "AI снимка"));
     }
   },
   "analyze_image": {

@@ -107,6 +107,13 @@ describe("validation before any service", () => {
     expect(await fail.h["ted:realgpt.send"]({ requestId: "r", model: "m", messages: [user("x")] })).toEqual({ ok: false, error: "x", code: "tools_unsupported", text: "част", steps: [], files: [] });
   });
 
+  it("realgpt.status: „encryption unavailable“ (storage:false) reaches the window, nothing else is added (review F8)", async () => {
+    const off = setup({ realgpt: { status: async () => ({ connected: false, storage: false, access_token: "LEAK" }) } });
+    expect(await off.h["ted:realgpt.status"]()).toEqual({ connected: false, storage: false });
+    const on = setup({ realgpt: { status: async () => ({ connected: true, email: "a@example.com", planEnabled: true, storage: true }) } });
+    expect(await on.h["ted:realgpt.status"]()).toEqual({ connected: true, email: "a@example.com", planEnabled: true });
+  });
+
   it("browse.test reports status and title only", async () => {
     const { h } = setup();
     expect(await h["ted:browse.test"]({ url: "https://imoti.example.com/" })).toEqual({ ok: true, status: 200, title: "Обяви за имоти" });

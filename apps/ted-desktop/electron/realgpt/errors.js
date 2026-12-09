@@ -35,6 +35,8 @@ const MESSAGES = {
   config: 'ChatGPT отказа заявката заради настройките на връзката. Прекъснете връзката и влезте отново',
   forbidden: 'ChatGPT отказа заявката заради ограничение на достъпа',
   rate_limit: 'Твърде много заявки към ChatGPT. Изчакайте малко и опитайте отново',
+  // model_not_found (review F3): a slug the account no longer lists (another account, a renamed model).
+  model: 'Този модел не е наличен за вашата ChatGPT връзка. Изберете друг от менюто „Модел“',
   http: 'ChatGPT върна грешка',
   // Stream outcomes.
   failed: 'ChatGPT не успя да завърши отговора',
@@ -51,6 +53,8 @@ const MESSAGES = {
   timeout: 'ChatGPT не отговори навреме. Опитайте отново',
   aborted: 'Заявката е спряна',
   host: 'Заявката е блокирана: адресът не е в списъка с разрешени',
+  // detach() (review F13): the CRM session ended or another CRM user signed in – nobody pressed „Спри“.
+  session_cut: 'Сесията в CRM приключи, докато ChatGPT отговаряше – отговорът спря',
 };
 
 // Documented server codes -> module codes.
@@ -64,6 +68,7 @@ const SERVER_CODES = {
   subscription_sharing_invalid_user: 'auth',
   chatpass_v2_scope_not_authorized: 'config',
   chatpass_v2_invalid_authorization_context: 'config',
+  model_not_found: 'model',
 };
 
 // Codes of an in-stream `error` event / response.failed (status 0): the same plain advice as their HTTP statuses.

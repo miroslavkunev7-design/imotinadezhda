@@ -2,8 +2,10 @@
 // Persistent agent host id (ext_agent_host_id). Opaque, contains no user data, is not a credential.
 
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+
+import { writeAtomic } from '../store/secure-file.js';
 
 export const HOST_FILE = 'realgpt-host.json';
 const VALID = /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -26,11 +28,8 @@ export async function getHostId(dataDir) {
     }
   }
   const id = `urn:uuid:${randomUUID()}`;
-  await mkdir(dataDir, { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify({ ext_agent_host_id: id, created_at: new Date().toISOString() }), {
-    mode: 0o600,
-  });
-  await rename(tmp, file);
+  // Same write as the secure store (review F17): unique temp name, rename retried while antivirus or the indexer
+  // holds the file on Windows, temp file removed on failure.
+  writeAtomic(file, JSON.stringify({ ext_agent_host_id: id, created_at: new Date().toISOString() }), { mode: 0o600 });
   return id;
 }

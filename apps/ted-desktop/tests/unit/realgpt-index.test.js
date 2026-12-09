@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // End-to-end tests of createRealGpt with a fake http, an in-memory secure store, a real loopback callback on
 // 127.0.0.1 and locally signed ID tokens. Nothing leaves the machine.
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -652,7 +652,7 @@ describe('send', () => {
     [403, { error: { code: 'subscription_sharing_route_not_supported' } }, 'config'],
     [503, { detail: 'Direct routing is not enabled' }, 'unavailable'],
     [403, { detail: 'Region is not supported' }, 'forbidden'],
-    [400, { error: { code: 'model_not_found', message: 'no such model' } }, 'http'],
+    [400, { error: { code: 'model_not_found', message: 'no such model' } }, 'model'], // review F3: „Модел“ menu
   ])('HTTP %i is reported once, in Bulgarian, with no retry and no other model', async (status, body, code) => {
     const env = await signedIn();
     env.onResponses = () => errorRes(status, body);
@@ -865,7 +865,10 @@ describe('the connection belongs to the signed-in CRM user', () => {
     const pending = env.rg.send({ requestId: 'r1', messages: hello, model: 'model-a' });
     await waitFor(() => env.callsTo(RESPONSES_URL).length === 1);
     env.rg.detach();
-    expect(await pending).toMatchObject({ ok: false, code: 'aborted' });
+    // Review F13: the end of the CRM session is said as such, never as „Спряно от вас“.
+    const cut = await pending;
+    expect(cut).toMatchObject({ ok: false, code: 'session_cut' });
+    expect(cut.error).toMatch(/^Сесията в CRM приключи/);
 
     env.onOpen = () => {}; // the browser never comes back
     const signIn = env.rg.signIn({ newAccount: true });
@@ -891,5 +894,115 @@ describe('the ChatGPT token goes only to api.openai.com', () => {
     expect(seen).toEqual([]);
     await bearerRequest(http, 'at-x', { url: 'https://api.openai.com/v1/models', headers: { Accept: 'application/json' } });
     expect(seen[0].headers).toEqual({ Accept: 'application/json', Authorization: 'Bearer at-x' });
+  });
+});
+
+describe('0.1.13 Real GPT review fixes', () => {
+  it('F2: an effort refused as unsupported_value (param reasoning.*) gets the same one corrected retry', async () => {
+    const env = await signedIn();
+    env.onResponses = (opts) => (JSON.parse(opts.body).reasoning
+      ? errorRes(400, { error: { code: 'unsupported_value', param: 'reasoning.effort', message: 'Unsupported value: none' } })
+      : streamRes(200, [delta('Да.'), completed()]));
+    const result = await env.rg.send({ requestId: 'r1', messages: hello, model: 'model-a', effort: 'none' });
+    expect(result).toEqual({ ok: true, text: 'Да.', model: 'srv-model', effortIgnored: true });
+    expect(env.callsTo(RESPONSES_URL)).toHaveLength(2);
+    expect(JSON.parse(env.callsTo(RESPONSES_URL)[1].body).model).toBe('model-a'); // never another model
+  });
+
+  it('F4: a list without any visibility field is shown whole (logged); an all-hidden list stays empty', async () => {
+    const env = await signedIn();
+    env.onModels = () => textRes(200, { models: [{ slug: 'gpt-x', display_name: 'GPT X' }, { slug: 'gpt-y' }] });
+    expect(await env.rg.models()).toEqual({ ok: true, models: [{ slug: 'gpt-x', displayName: 'GPT X' }, { slug: 'gpt-y', displayName: 'gpt-y' }] });
+    expect(env.logs.some(([, event]) => event === 'realgpt.models_no_visibility')).toBe(true);
+    env.onModels = () => textRes(200, { models: [{ slug: 'gpt-x', visibility: 'hide' }] });
+    expect(await env.rg.models()).toEqual({ ok: true, models: [] });
+  });
+
+  it('F5: a token response without `scope` takes the scope the callback named – plan use is enabled', async () => {
+    const env = await makeEnv();
+    env.scope = undefined; // OAuth allows omitting it when the grant equals the request
+    expect(await env.rg.signIn()).toEqual({ ok: true, status: { connected: true, email: 'user@example.com', planEnabled: true } });
+    expect(env.record().scopes).toContain('chatgpt.tokens.use.direct');
+    expect((await env.rg.send({ requestId: 'r1', messages: hello, model: 'model-a' })).ok).toBe(true);
+  });
+
+  it('F8: Windows encryption unavailable -> status says so; the empty read is not remembered', async () => {
+    const env = await signedIn();
+    const record = env.record();
+    env.rg.detach(); // the decrypted copy leaves memory (as after a restart)
+    env.available = false;
+    env.store.delete('realgpt'); // secure-file.js reads nothing while DPAPI is unavailable
+    expect(await env.rg.status()).toEqual({ connected: false, storage: false });
+    env.available = true;
+    env.store.set('realgpt', record);
+    expect(await env.rg.status()).toEqual({ connected: true, email: 'user@example.com', planEnabled: true });
+  });
+
+  it('F10: a „new account“ sign-in revokes the replaced connection once the new one is saved', async () => {
+    const env = await signedIn();
+    const exchange = env.onToken;
+    env.onToken = async (opts) => {
+      const res = await exchange(opts);
+      return textRes(res.status, { ...JSON.parse(res.text), refresh_token: 'rt-new' });
+    };
+    env.identity = { sub: 'sub-2', email: 'other@example.com' };
+    env.callbackParams = { ...env.callbackParams, client_id: 'oaiapp_issued_2' };
+    expect(await env.rg.signIn({ newAccount: true })).toMatchObject({ ok: true, status: { email: 'other@example.com' } });
+    const revokes = env.callsTo(REVOKE_URL);
+    expect(revokes).toHaveLength(1);
+    expect(form(revokes[0])).toEqual({ token: 'rt-1', token_type_hint: 'refresh_token', client_id: 'oaiapp_issued_1' });
+    expect(env.record()).toMatchObject({ client_id: 'oaiapp_issued_2', refresh_token: 'rt-new', subject: 'sub-2' });
+    expect(env.logs.some(([, event, f]) => event === 'realgpt.signin_previous_revoked' && f.revoked === true)).toBe(true);
+  });
+
+  it('F10: a failed or refused „new account“ sign-in keeps the old connection and revokes nothing', async () => {
+    const env = await signedIn();
+    env.callbackParams = { error: 'access_denied' };
+    expect(await env.rg.signIn({ newAccount: true })).toMatchObject({ ok: false, code: 'access_denied' });
+    expect(env.callsTo(REVOKE_URL)).toHaveLength(0);
+    expect(env.record()).toMatchObject({ refresh_token: 'rt-1', client_id: 'oaiapp_issued_1' });
+    expect(await env.rg.status()).toMatchObject({ connected: true });
+  });
+
+  it('F17: a host id that cannot be written is a storage failure, not „Неочаквана грешка“', async () => {
+    const blocker = path.join(await mkdtemp(path.join(tmpdir(), 'rg-host-')), 'not-a-dir');
+    dirs.push(path.dirname(blocker));
+    await writeFile(blocker, 'x');
+    const env = await makeEnv({ dataDir: path.join(blocker, 'data') });
+    expect(await env.rg.signIn()).toMatchObject({ ok: false, code: 'storage' });
+    expect(env.opened).toHaveLength(0);
+    expect(env.logs.some(([, event]) => event === 'realgpt.hostid_failed')).toBe(true);
+  });
+
+  it('F18: a refresh of one CRM user never answers another user\'s request', async () => {
+    let crm = 'crm-a';
+    const env = await makeEnv({ owner: () => crm });
+    expect(await env.rg.signIn()).toMatchObject({ ok: true });
+    env.rg.detach();
+    crm = 'crm-b';
+    env.identity = { sub: 'sub-2', email: 'other@example.com' };
+    env.callbackParams = { ...env.callbackParams, client_id: 'oaiapp_issued_2' };
+    expect(await env.rg.signIn()).toMatchObject({ ok: true });
+    crm = 'crm-a';
+    env.now += HOUR + 1000; // both access tokens expired
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    env.onToken = async (opts) => {
+      const f = form(opts);
+      if (f.client_id === 'oaiapp_issued_1') await gate; // user A's refresh is slow
+      return textRes(200, { access_token: `at-${f.client_id}`, refresh_token: `rt-${f.client_id}`, token_type: 'Bearer', expires_in: 3600, scope: FULL_SCOPE });
+    };
+    const forA = env.rg.models();
+    await waitFor(() => env.callsTo(TOKEN_URL).some((c) => form(c).client_id === 'oaiapp_issued_1' && form(c).grant_type === 'refresh_token'));
+    env.rg.detach();
+    crm = 'crm-b';
+    expect(await env.rg.models()).toMatchObject({ ok: true });
+    release();
+    await forA;
+    const bCall = env.callsTo(MODELS_URL).find((c) => c.headers.Authorization === 'Bearer at-oaiapp_issued_2');
+    expect(bCall).toBeTruthy(); // B used its own renewed token
+    expect(env.callsTo(MODELS_URL)[0].headers.Authorization).toBe('Bearer at-oaiapp_issued_2'); // before A's refresh ended
+    expect(env.store.get('realgpt-crm-b')).toMatchObject({ access_token: 'at-oaiapp_issued_2' });
+    expect(env.store.get('realgpt-crm-a')).toMatchObject({ access_token: 'at-oaiapp_issued_1' });
   });
 });

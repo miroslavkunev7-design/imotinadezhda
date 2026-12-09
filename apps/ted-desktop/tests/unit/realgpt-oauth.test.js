@@ -150,6 +150,9 @@ describe('loopback callback listener', () => {
       const wrong = await call(`${loop.redirectUri}?state=wrong&code=evil`);
       expect(wrong.status).toBe(400);
       expect(wrong.body).not.toContain('evil');
+      // Review F16: a stray link (an old tab, a second attempt) says what to do instead of a bare error.
+      expect(wrong.body).toContain('Този линк за вход не е от текущия опит');
+      expect(wrong.body).toContain('„Продължи с ChatGPT“');
       expect((await call(loop.redirectUri)).status).toBe(400); // no state at all
       expect(await settledWithin(loop.callback, 30)).toBe('pending');
     } finally {
@@ -160,7 +163,8 @@ describe('loopback callback listener', () => {
   it('accepts the genuine callback once and answers the browser only when the outcome is known', async () => {
     const loop = await startLoopback({ state: 'st' });
     const browser = call(`${loop.redirectUri}?code=the-code&state=st&client_id=oaiapp_issued&scope=openid`);
-    expect(await loop.callback).toEqual({ code: 'the-code', error: null, clientId: 'oaiapp_issued' });
+    // Review F5: the granted scope named by the callback is kept (the token response may omit it).
+    expect(await loop.callback).toEqual({ code: 'the-code', error: null, clientId: 'oaiapp_issued', scope: 'openid' });
     expect(await settledWithin(browser, 40)).toBe('pending'); // held during the token exchange
     expect((await call(`${loop.redirectUri}?code=again&state=st`)).status).toBe(409);
     loop.finish('done');
@@ -177,7 +181,7 @@ describe('loopback callback listener', () => {
   it('reports access_denied without a code and shows the refusal page', async () => {
     const loop = await startLoopback({ state: 'st' });
     const browser = call(`${loop.redirectUri}?error=access_denied&state=st`);
-    expect(await loop.callback).toEqual({ code: null, error: 'access_denied', clientId: null });
+    expect(await loop.callback).toEqual({ code: null, error: 'access_denied', clientId: null, scope: null });
     loop.finish('denied');
     const page = await browser;
     expect(page.status).toBe(400);

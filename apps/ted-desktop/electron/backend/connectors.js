@@ -1,4 +1,5 @@
 // Конекторите на Тед (§24.2): Моята поща, Meta (Facebook + Instagram), n8n автоматизации, Telegram бот, MCP по линк,
+// OpenAI · ChatGPT Pro кредити (ключ на проект – моделите „Вашият ChatGPT Pro (API)“ и снимките с него),
 // сайтове с вход (облачния браузър на Дот). Всичко минава през сайта със служебния вход в CRM:
 //   /api/voice?fn=connectors (api/_connectors.js) · /api/email (Моята поща – същият път като в CRM).
 // Ключове/пароли отиват само към сървъра (там се пазят криптирани) и никога не се връщат – отговорите са маскирани.
@@ -13,7 +14,7 @@ const json = (max) => (v) => { if (v == null || v === "") return undefined; if (
 // действие → позволените полета (всичко друго се изхвърля, преди да тръгне)
 const SPEC = {
   "list": {},
-  "check": { id: (v) => (["meta", "telegram", "mcp"].includes(v) ? v : undefined), item: id },
+  "check": { id: (v) => (["meta", "telegram", "mcp", "openai"].includes(v) ? v : undefined), item: id },
   "email.providers": {}, "email.get": {}, "email.delete": {},
   "email.set": { provider: S(20), email: S(160), password: secret, name, user: S(160), host: S(200), port: (v) => (Number.isFinite(Number(v)) ? Number(v) : undefined), secure: (v) => (typeof v === "boolean" ? v : undefined) },
   "email.test": { provider: S(20), email: S(160), password: secret, name, user: S(160), host: S(200), port: (v) => (Number.isFinite(Number(v)) ? Number(v) : undefined), secure: (v) => (typeof v === "boolean" ? v : undefined), test_to: S(160) },
@@ -23,12 +24,13 @@ const SPEC = {
   "hooks.add": { name: S(60), url }, "hooks.remove": { id }, "hooks.test": { id }, "hooks.run": { id, payload: json(50000) },
   "mcp.add": { name: S(60), url, token: secret, header_name: S(40), header_value: S(2000) }, "mcp.remove": { id }, "mcp.refresh": { id },
   "mcp.call": { id, tool: S(120), args: json(50000) },
+  "oai.connect": { key: (v) => (typeof v === "string" ? (v.length <= 400 ? v : null) : undefined) }, "oai.disconnect": {}, // ключът не се реже: по-дълъг → отказ
   "sites.list": {}, "sites.forget": { domain: S(253) },
 };
 export const CONNECTOR_ACTIONS = Object.keys(SPEC);
 // действия, които правят нещо навън: ако връзката прекъсне след изпращане, не е ясно дали са изпълнени
 const OUTWARD = new Set(["email.test", "meta.publish", "tg.send", "hooks.test", "hooks.run", "mcp.call"]);
-const REQUIRED = { "meta.connect": ["token"], "meta.select": ["page_id"], "tg.connect": ["token"], "tg.send": ["text"], "hooks.add": ["name", "url"], "hooks.remove": ["id"], "hooks.test": ["id"], "hooks.run": ["id"], "mcp.add": ["url"], "mcp.remove": ["id"], "mcp.refresh": ["id"], "mcp.call": ["id", "tool"], "sites.forget": ["domain"], "email.set": ["provider", "email"], "email.test": ["provider", "email"], "check": ["id"] };
+const REQUIRED = { "meta.connect": ["token"], "meta.select": ["page_id"], "tg.connect": ["token"], "tg.send": ["text"], "hooks.add": ["name", "url"], "hooks.remove": ["id"], "hooks.test": ["id"], "hooks.run": ["id"], "mcp.add": ["url"], "mcp.remove": ["id"], "mcp.refresh": ["id"], "mcp.call": ["id", "tool"], "oai.connect": ["key"], "sites.forget": ["domain"], "email.set": ["provider", "email"], "email.test": ["provider", "email"], "check": ["id"] };
 
 export function cleanConnectorArgs(a) {
   if (!isObj(a) || !Object.prototype.hasOwnProperty.call(SPEC, a.action)) return null;
@@ -75,7 +77,7 @@ export function createConnectors({ session, cloud }) {
     }
     if (a.action === "sites.list") return cloud && cloud.sites ? cloud.sites() : fail("unavailable", "Облачният браузър не е наличен.");
     if (a.action === "sites.forget") return cloud && cloud.forget ? cloud.forget(a.domain) : fail("unavailable", "Облачният браузър не е наличен.");
-    const slow = /^(hooks\.(test|run)|mcp\.|meta\.(connect|publish|posts)|check)/.test(a.action);
+    const slow = /^(hooks\.(test|run)|mcp\.|meta\.(connect|publish|posts)|oai\.connect|check)/.test(a.action);
     return post("/api/voice?fn=connectors", a, slow ? 40000 : 20000, outward);
   }
   return { call };

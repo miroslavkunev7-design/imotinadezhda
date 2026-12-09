@@ -1019,10 +1019,24 @@
           if (voice) { api.add("a", "Real ChatGPT приема текст оттук. За гласов разговор натиснете микрофона в самия ChatGPT."); return; }
           var gf = files; ta.value = ""; ta.style.height = ""; files = []; showFiles();
           api.add("u", fmt(text || "Прикачени файлове") + (gf.length ? "\n📎 " + gf.map(function (f) { return esc(f.name); }).join(", ") : ""));
-          if (!text) { var g0 = openGpt(""); api.add("a", "Файловете се прикачват направо в ChatGPT (кламерът там). " + (g0.ok ? "Отворих chatgpt.com." : '<a class="nda-dl" href="https://chatgpt.com/" target="_blank" rel="noopener">🔗 Отвори ChatGPT</a>')); return; }
-          var g = openGpt(text); agentBump("chatgpt"); agentDone("chatgpt"); agentUse("chatgpt");
-          api.add("a", (g.ok ? (g.long ? "Заявката е дълга – копирах я. Отворих ChatGPT: поставете я там (Ctrl+V / ⌘V)." : "Отворих Real ChatGPT със заявката – отговорът е там.") : "Браузърът спря прозореца.") +
-            (gf.length ? "\nФайловете прикачете в ChatGPT (кламерът там)." : "") + '\n<a class="nda-dl" href="' + esc(g.url) + '" target="_blank" rel="noopener">🔗 Отвори в ChatGPT</a>');
+          /* „Без препращане“ (собственикът): ➤ не отваря ChatGPT само – заявката остава тук с бутон „Отвори в ChatGPT ↗“ и „Копирай“ */
+          if (text) { agentBump("chatgpt"); agentDone("chatgpt"); agentUse("chatgpt"); }
+          var gm = api.add("a", (text ? "Заявката е готова. ChatGPT се отваря само с бутона „Отвори в ChatGPT ↗“ – или я копирайте." : "Файловете се прикачват направо в ChatGPT (кламерът там) – отваря се с бутона.") +
+            (text && gf.length ? "\nФайловете прикачете в ChatGPT (кламерът там)." : ""));
+          var gr = document.createElement("div"); gr.className = "nda-ch";
+          var gob = document.createElement("button"); gob.type = "button"; gob.textContent = "Отвори в ChatGPT ↗";
+          gob.onclick = function () {
+            var g = openGpt(text);
+            if (!g.ok) api.add("a", 'Браузърът спря прозореца. <a class="nda-dl" href="' + esc(g.url) + '" target="_blank" rel="noopener">🔗 Отвори в ChatGPT</a>');
+            else if (g.long) api.add("a", "Заявката е дълга – копирах я. Поставете я в ChatGPT (Ctrl+V / ⌘V).");
+          };
+          gr.appendChild(gob);
+          if (text) {
+            var gcb = document.createElement("button"); gcb.type = "button"; gcb.textContent = "Копирай заявката";
+            gcb.onclick = function () { try { navigator.clipboard.writeText(text).then(function () { gcb.textContent = "Копирано ✓"; }, function () { gcb.textContent = "Не успях да копирам"; }); } catch (e) { gcb.textContent = "Не успях да копирам"; } };
+            gr.appendChild(gcb);
+          }
+          gm.appendChild(gr);
           return;
         }
         lastTry = voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
@@ -1136,10 +1150,10 @@
   };
   skills.push(n8nSkill);
   /* „Real ChatGPT“ (само в CRM): собственият ChatGPT акаунт на служителя – като ChatGPT панела в пълната версия на Тед.
-     Написаното отива в chatgpt.com като попълнена заявка; снимки, видео и файлове се правят направо там. */
+     Написаното става заявка с бутон „Отвори в ChatGPT ↗“ (нищо не се отваря само); снимки, видео и файлове се правят направо там. */
   var gptSkill = Object.create(chatSkill);
   gptSkill.id = "chatgpt"; gptSkill.name = "Real ChatGPT"; gptSkill.sub = "Вашият ChatGPT акаунт"; gptSkill.placeholder = "Задача за ChatGPT…"; gptSkill.crmOnly = true;
-  gptSkill.intro = function (api) { api.add("a", "<b>Real ChatGPT</b> – вашият собствен ChatGPT акаунт.\nНапишете задачата и натиснете ➤ – отваря се chatgpt.com с нея до CRM (първия път влизате с профила си). Снимки, видео, файлове и гласов режим се правят направо в ChatGPT.\nЗа клиенти, имоти и документи от CRM изберете горе „Безплатни агенти“ или „Агенти n8n“."); };
+  gptSkill.intro = function (api) { api.add("a", "<b>Real ChatGPT</b> – вашият собствен ChatGPT акаунт.\nНапишете задачата и натиснете ➤ – заявката остава тук с бутон „Отвори в ChatGPT ↗“; chatgpt.com се отваря до CRM само когато го натиснете (първия път влизате с профила си). Снимки, видео, файлове и гласов режим се правят направо в ChatGPT.\nЗа клиенти, имоти и документи от CRM изберете горе „Безплатни агенти“ или „Агенти n8n“."); };
   skills.push(gptSkill);
   /* експертните роли са вградени в „Чат с Тед“ (бутон „Роля“ до казуса); без избор Тед разпознава ролята от въпроса (api/_ted-modes.js) */
   var MODES = [

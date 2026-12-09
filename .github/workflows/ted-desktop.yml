@@ -268,7 +268,10 @@ jobs:
             local label="$1"; shift
             local report="$RUNNER_TEMP/smoke-$label.json"; rm -f "$report"
             "$@" "$exe" --smoke-test "--smoke-report=$report" & local pid=$!
-            ( sleep 150; kill -9 "$pid" 2>/dev/null || true ) & local watch=$!
+            # Rosetta (x86_64) needs ~2 min just to translate and start Electron on the hosted runner (135 s on
+            # 2026-12-08, over 150 s on 2026-12-09), so the Intel half gets a longer watchdog than Apple Silicon.
+            local limit=150; [ "$label" = "x86_64" ] && limit=420
+            ( sleep "$limit"; kill -9 "$pid" 2>/dev/null || true ) & local watch=$!
             local code=0; wait "$pid" || code=$?
             kill "$watch" 2>/dev/null || true
             [ -f "$report" ] || { echo "::error::No smoke report ($label, exit $code)"; exit 1; }

@@ -9,6 +9,8 @@ import { kb } from "../../lib/os.js";
 // address; only on the click); „Отвори в браузъра“ keeps the 0.1.5 way (ted.realgpt.openInChatGpt). The prompt is only
 // filled in – the employee sends it in ChatGPT himself. The same card appears when Ted's server could not make a
 // picture (from:"server") or Real GPT gave no card for a picture request (from:"local"): „Направи снимката в ChatGPT“.
+// „Без препращане“ (owner): the card never opens anything by itself – the panel or the browser opens only on the
+// employee's click of „Отвори в ChatGPT ↗“ / „Отвори в браузъра“; the prompt stays here to copy.
 export const PROMPT_MAX = 4000;
 // The link (https://chatgpt.com/?q=…) may be at most 8000 characters: a Cyrillic letter takes 6 of them, so about
 // 1 300 Bulgarian letters fit (= electron/agent/chatgpt-link.js CHATGPT_URL_MAX, review F5).
@@ -101,7 +103,7 @@ export default function OpenInChatGptCard({ handoff, onToast, onPanel }) {
         <small>{fits ? `${text.length} знака · линкът е ${used}% от допустимото` : "Твърде дълга за линк (кирилицата заема повече място) – ще я копирам, а вие я поставете в ChatGPT."}</small>
       </div>
       <div className="acts">
-        <button className="b wine" onClick={open} disabled={empty || busy} data-testid="chatgpt-open"><Icon n={kind === "image" ? "image" : "external"} />{fits ? (from ? MAKE : "Отвори в ChatGPT") : "Копирай и отвори ChatGPT"}</button>
+        <button className="b wine" onClick={open} disabled={empty || busy} data-testid="chatgpt-open"><Icon n={kind === "image" ? "image" : "external"} />{fits ? "Отвори в ChatGPT ↗" : "Копирай и отвори ChatGPT ↗"}</button>
         <button className="b" onClick={copy} disabled={empty} data-testid="chatgpt-copy"><Icon n="copy" />Копирай заявката</button>
         <button className="lnk cg-br" onClick={browser} disabled={empty || busy} data-testid="chatgpt-open-browser" title="Отваря chatgpt.com във вашия браузър (както досега)">Отвори в браузъра</button>
       </div>

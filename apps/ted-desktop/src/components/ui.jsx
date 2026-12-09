@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import Icon from "./Icon.jsx";
-import ColorIcon from "./ColorIcon.jsx";
+import ColorIcon, { Emo, ICON_EMOJI } from "./ColorIcon.jsx";
 
 // Phone layout is the same breakpoint as the prototype; the window can be narrowed to it ("Компактен прозорец").
 export function usePhone() {
@@ -95,7 +95,7 @@ export function Pop({ pop, onClose, children, align, width, side, minTop, onPlac
 export function It({ icon, ci, em, title, sub, onClick, check, danger, prov, right, disabled }) {
   return (
     <button className={"it" + (danger ? " danger" : "") + (disabled ? " dis" : "")} role="menuitem" onClick={disabled ? undefined : onClick} aria-disabled={disabled || undefined} title={typeof sub === "string" ? sub : undefined}>
-      {ci ? <span className="em ci-tile" data-ci={ci}><ColorIcon n={ci} /></span> : em ? <span className="em">{em}</span> : icon ? <Icon n={icon} /> : null}
+      {ci || ICON_EMOJI[icon] ? <span className="em ci-tile emo-tile" data-ci={ci || ICON_EMOJI[icon]} data-icon={ci ? undefined : icon}><Emo n={ci || ICON_EMOJI[icon]} /></span> : em ? <span className="em">{em}</span> : icon ? <Icon n={icon} /> : null}
       <span className="tx">{title}{sub ? <small>{sub}</small> : null}</span>
       {prov ? <span className="prov">{prov}</span> : null}
       {right}

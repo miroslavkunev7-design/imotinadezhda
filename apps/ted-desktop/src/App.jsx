@@ -37,10 +37,10 @@ import OpenInChatGptCard from "./components/agent/OpenInChatGptCard.jsx";
 import VideoCard from "./components/agent/VideoCard.jsx";
 import { agentSnapshot, useAgentEvents } from "./lib/agent.js";
 import { answerMedia, fmtDur, limitText } from "./lib/agent.js";
-import { DEF_SETTINGS, ENGINE_NOTE, GROUPS, NOTIFY_DEF, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_NOTE, WRITE_EX, effortName, hintOf, modeOf, roleOf } from "./lib/consts.js";
+import { DEF_SETTINGS, ENGINE_NOTE, GROUPS, NOTIFY_DEF, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT, SESSION_NOTE, WRITE_EX, effortName, hintOf, modeOf, roleOf } from "./lib/consts.js";
 import { dayGroup, extOf, firstName, fmtDate, fmtSize, initials, now, uid } from "./lib/format.js";
 import { LIMITS, addFiles, chipOf, composeText, engineProblem, libItem } from "./lib/files.js";
-import { affirmGuard, answerChanged, chatMarkdown, cleanChats, unfinished, emailBlock, emailResult, histText, markFromReply, newestEmailId, newestInterrupted, raiseMark, readMark, rgHistory, safeFileName, serverHistory } from "./lib/chat.js";
+import { affirmGuard, answerChanged, chatMarkdown, cleanChats, unfinished, emailBlock, emailResult, histText, markFromReply, newestEmailId, newestInterrupted, raiseMark, readMark, retryOffered, rgHistory, rgModelGone, rgModelsView, safeFileName, serverHistory } from "./lib/chat.js";
 import { createSpeaker, startRecorder } from "./lib/voice.js";
 import { createStore } from "./lib/store.js";
 import ProjectFolder, { SaveToCrmModal } from "./components/layout/ProjectFolder.jsx";
@@ -320,9 +320,8 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
   if (e) {
     const rgLimit = m.engine === "realgpt" && e.code === "usage_limit";
     const rgSignIn = m.engine === "realgpt" && RG_SIGNIN_CODES.includes(e.code);
-    const toolsNo = m.engine === "realgpt" && e.code === "tools_unsupported";
-    // "auth" of Ted's server = the CRM session (sign in again); Real GPT's "auth" says „Опитайте отново“ – it gets the button.
-    const canRetry = !!m.retry && e.code !== "invalid" && (e.code !== "auth" || m.engine === "realgpt") && !rgLimit && !rgSignIn && !toolsNo;
+    // No „Опитай отново“ where a second identical try cannot help (src/lib/chat.js retryOffered).
+    const canRetry = retryOffered(m);
     const quota = e.code === "quota" || rgLimit;
     errorBox = (
       <div className={"err" + (quota ? " quota" : "")} role="alert" data-testid={quota ? "quota-banner" : "error-banner"}>
@@ -332,7 +331,7 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
         {rgLimit ? <button className="b wine" onClick={() => a().manageUsage()}><Icon n="external" />Управление на лимита</button> : null}
         {rgSignIn ? <button className="b wine" onClick={() => a().openRealGpt()}><Icon n="external" />Продължи с ChatGPT</button> : null}
         {canRetry ? <button className="b" onClick={() => a().retry(m)} disabled={busy}><Icon n="refresh" />Опитай отново</button> : null}
-        {e.code === "quota" ? <button className="b" onClick={(ev) => a().openPop("model", ev)}>Избери друг модел</button> : null}
+        {e.code === "quota" || (m.engine === "realgpt" && e.code === "model") ? <button className="b" onClick={(ev) => a().openPop("model", ev)}>Избери друг модел</button> : null}
       </div>
     );
   }
@@ -721,9 +720,12 @@ function App({ user, remembered, onLogout }) {
     const list = Array.isArray(x) ? x : Array.isArray(x.events) ? x.events : Array.isArray(x.items) ? x.items : [];
     setCal({ status: "ok", at: now(), text: list.length ? list.length + " събития в следващите 14 дни" : "Няма събития в следващите 14 дни" });
   }
-  async function loadRgModels() {
+  // `again === true`: this load follows a status refresh it asked for itself (never a click's event object).
+  async function loadRgModels(again) {
     let r; try { r = await ted.realgpt.models(); } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
-    if (r && r.ok) { setRgModels(r.models || []); setRgErr(""); } else { setRgModels([]); setRgErr((r && r.error) || "Моделите на Real GPT не се заредиха."); }
+    const v = rgModelsView(r, again === true);
+    setRgModels(v.models); setRgErr(v.err);
+    if (v.refresh) refreshRg(true); // the connection ended meanwhile: the banner shows „Продължи с ChatGPT“ (review F9)
   }
   async function loadConsent() {
     let r; try { r = await ted.realgpt.consent(); } catch { r = null; }
@@ -735,20 +737,20 @@ function App({ user, remembered, onLogout }) {
     toast((r && r.error) || "Изборът не беше записан.");
     return false;
   }
-  function applyRg(st) {
-    const s = st && st.connected ? st : { connected: false };
+  function applyRg(st, again) {
+    const s = st && st.connected ? st : { connected: false, ...(st && st.storage === false ? { storage: false } : {}) };
     setRg(s);
     // Disconnected: the last list stays, so the chosen model keeps its name next to the „ChatGPT не е свързан“ banner
     // (the menu offers only „Продължи с ChatGPT“ until the next sign-in reloads it).
-    if (s.connected && s.planEnabled !== false) loadRgModels();
+    if (s.connected && s.planEnabled !== false) loadRgModels(again === true);
     if (s.connected) loadConsent(); else setRgConsent(null);
     // 0.1.5 (owner: nothing may silently switch to another AI): a lost ChatGPT connection never changes the engine.
     // Sending stays blocked with „Продължи с ChatGPT“ (the composer banner) until the employee signs in again or
     // picks „Тед Асистент · Сървър“ himself from the model menu.
   }
-  async function refreshRg() {
+  async function refreshRg(again) {
     let st; try { st = await ted.realgpt.status(); } catch { st = null; }
-    applyRg(st);
+    applyRg(st, again === true);
     setRgKnown(true);
   }
   async function rgSignOut() {
@@ -1271,6 +1273,7 @@ function App({ user, remembered, onLogout }) {
       if (!rg.connected) { toast("Real GPT не е свързан."); setModal("realgpt"); done(""); return; }
       if (rg.planEnabled === false) { toast("Използването на ChatGPT плана не е разрешено – влезте отново с ChatGPT."); done(""); return; }
       if (!S.rgModel) { toast("Изберете модел на Real GPT от менюто „Модел“."); done(""); return; }
+      if (rgModelGone(rgModels, S.rgModel)) { toast("Избраният модел вече не е наличен за вашата ChatGPT връзка – изберете друг от менюто „Модел“."); done(""); return; }
       // One question per ChatGPT account (kept by MAIN): tools for CRM, internet and files, or text only.
       if (consentRef.current === null) {
         setConsentAsk({ textArg: fromInput ? null : textArg, opts: o });
@@ -1383,7 +1386,10 @@ function App({ user, remembered, onLogout }) {
       }
       if (stoppedEarly()) return;
       if (ids.length) updMsg(cid, userMsg.id, (m) => ({ ...m, files: (m.files || []).map((ch) => { const it = payload.items.find((x) => x.id === ch.id); return it && it.fileId ? { ...ch, fileId: it.fileId } : ch; }) }));
-      const messages = rgHistory(prior);
+      // Without Ted's tools the photos of earlier questions go again (they have no store id), so a follow-up question
+      // still sees them (review F6). Only photos still held by this window: payloads of this run of the program.
+      const imagesOf = tools ? null : (m) => ((payloads.current.get(m.id) || {}).items || []).filter((f) => f.kind === "image" && f.data).map((f) => ({ mime: f.mime, data: f.data }));
+      const messages = rgHistory(prior, 20, imagesOf, prep.images.reduce((n, im) => n + String(im.data || "").length, 0));
       const curMsg = { role: "user", text: prep.text };
       if (prep.images.length) curMsg.images = prep.images;
       if (ids.length) curMsg.files = ids.slice(0, 10);
@@ -1433,8 +1439,10 @@ function App({ user, remembered, onLogout }) {
         finish(r.text, mid);
       } else {
         const stopped = !!r && r.code === "aborted";
+        // The CRM session ended while ChatGPT answered (review F13): said as such, never „Спряно от вас“.
+        const cutText = r && r.code === "session_cut" ? (tools ? SESSION_CUT_TEXT : SESSION_CUT_PLAIN_TEXT) : null;
         const refused = r && r.code === "tools_unsupported" && r.refused && typeof r.refused === "object" ? { refused: r.refused } : {};
-        updMsg(cid, mid, (m) => ({ ...m, text: (r && r.text) || m.text || "", streaming: false, retry: userMsg.id, ...extra, ...(stopped ? { stopped: true } : { error: { text: (r && r.error) || "Грешка в Real GPT.", code: (r && r.code) || "error", ...refused } }) }));
+        updMsg(cid, mid, (m) => ({ ...m, text: (r && r.text) || m.text || "", streaming: false, retry: userMsg.id, ...extra, ...(stopped ? { stopped: true } : { error: { text: cutText || (r && r.error) || "Грешка в Real GPT.", code: (r && r.code) || "error", ...refused } }) }));
         if (r && ["reauth", "not_connected", "plan_disabled"].includes(r.code)) refreshRg();
         finish("", null, stopped ? "" : (r && r.error) || "Грешка в Real GPT.");
       }
@@ -1711,7 +1719,12 @@ function App({ user, remembered, onLogout }) {
       if (!cur || ["idle", "none", "error"].includes(cur.status)) { try { cur = await ted.updates.check(); } catch { cur = null; } if (cur && typeof cur === "object") setUpd(cur); }
       if (cur && cur.status === "available") { let r; try { r = await ted.updates.download(); } catch { r = null; } if (!r || !r.ok) toast((r && r.error) || "Изтеглянето не можа да започне."); }
     },
-    install: async () => { setUpdBusy(true); let r; try { r = await ted.updates.install(); } catch { r = null; } setUpdBusy(false); if (!r || !r.ok) toast((r && r.error) || "Обновяването не можа да започне."); },
+    install: async () => {
+      const go = async () => { setUpdBusy(true); let r; try { r = await ted.updates.install(); } catch { r = null; } setUpdBusy(false); if (!r || !r.ok) toast((r && r.error) || "Обновяването не можа да започне."); };
+      // An answer is running (review F20): the restart would cut it – asked first, never silently.
+      if (busyRef.current) setConfirm({ title: "Тед още отговаря", text: "Рестартът ще спре текущия отговор. Ако Тед изпълнява действия, проверете в CRM кои са завършени. Да рестартирам ли сега?", okLabel: "Рестартирай", ok: go });
+      else go();
+    },
   };
 
   live.current.send = send; live.current.toggleRec = toggleRec; live.current.newChat = newChat; live.current.copy = copy;
@@ -1778,7 +1791,7 @@ function App({ user, remembered, onLogout }) {
   const rgOff = rgOn && rgKnown && (!rg.connected || rg.planEnabled === false);
   const rgBanner = rgOff ? (
     <div className="err rg-off" role="alert" data-testid="rg-off">
-      <span>🔌 {rg.connected ? "Използването на ChatGPT плана не е разрешено." : "ChatGPT не е свързан."} Real GPT не отговаря, докато не влезете отново – Тед не превключва сам към друг AI.</span>
+      <span>🔌 {rg.connected ? "Използването на ChatGPT плана не е разрешено." : rg.storage === false ? "Защитеното хранилище на Windows не е достъпно – запазеният вход с ChatGPT не може да се прочете." : "ChatGPT не е свързан."} Real GPT не отговаря, докато не влезете отново – Тед не превключва сам към друг AI.</span>
       <span className="rg-off-b">
         <button className="b wine" onClick={() => setModal("realgpt")}><Icon n="external" />Продължи с ChatGPT</button>
         <button className="b" data-testid="rg-off-server" onClick={() => { patch({ engine: "server" }); toast("Двигател: Тед Асистент · Сървър (избран от вас)."); }}>Премини към Тед (сървър)</button>
@@ -2035,7 +2048,7 @@ function App({ user, remembered, onLogout }) {
           <It icon="download" title="Експортирай" sub="запис като файл (Markdown)" onClick={() => { closeAll(); exportChat(c.id); }} />
           {!c.dot && !c.temporary ? <It icon="folder" title="Премести в проект" right={<Icon n="chevR" />} onClick={() => setSub("move")} /> : null}
           <It icon="copy" title="Разклони чата" sub="копие, което продължавате отделно" onClick={() => { closeAll(); forkChat(c.id); }} />
-          {S.mode !== "work" ? <It icon="bot" title="Продължи в „Работа“" onClick={() => { closeAll(); set("mode", "work"); openChat(c.id); }} /> : null}
+          {S.mode !== "work" ? <It ci="briefcase" title="Продължи в „Работа“" onClick={() => { closeAll(); set("mode", "work"); openChat(c.id); }} /> : null}
           <It icon="archive" title="Архивирай" onClick={() => { updChat(c.id, (x) => ({ ...x, archived: true })); if (active === c.id) setActive(null); closeAll(); toast("Архивирано. Виж Настройки → Контрол на данните."); }} />
           <div className="sep" />
           <It icon="trash" title="Изтрий" danger onClick={() => { closeAll(); askDelete(c); }} />

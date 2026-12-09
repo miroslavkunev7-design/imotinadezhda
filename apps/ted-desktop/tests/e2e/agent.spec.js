@@ -240,7 +240,7 @@ test("„+“ with Real GPT: „Създай изображение“ and „О
   await expect(page.getByTestId("model-btn")).toHaveAttribute("data-engine", "realgpt"); // the engine is named in the level button
   await expect(page.getByTestId("model-btn")).toContainText("Real GPT");
   await page.locator(".c-plus").click();
-  await expect(page.locator(".pop").getByRole("menuitem", { name: /^Създай изображение/ })).toContainText("в панела ChatGPT с вашия план");
+  await expect(page.locator(".pop").getByRole("menuitem", { name: /^Създай изображение/ })).toContainText("в ChatGPT с вашия план – Тед подготвя заявката, отваряте я с бутон");
   await page.locator(".pop").getByRole("menuitem", { name: /^Създай изображение/ }).click();
   await expect(page.getByTestId("hint-image")).toBeVisible();
   await page.locator(".c-plus").click();

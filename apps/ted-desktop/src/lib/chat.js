@@ -1,5 +1,5 @@
 // Pure conversation logic: what is sent, how real results are summarised, when an e-mail card is live.
-import { AFFIRM, AFFIRM_START, ASKS_TO_SEND, DRAFT_TTL_MS, INTERRUPTED_TEXT, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT } from "./consts.js";
+import { AFFIRM, AFFIRM_START, ASKS_TO_SEND, DRAFT_TTL_MS, INTERRUPTED_TEXT, RG_SIGNIN_CODES, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT } from "./consts.js";
 
 const cap = (t, n) => String(t || "").slice(0, n);
 
@@ -50,23 +50,84 @@ export function doneNote(m) {
   return (done.length ? `\n\n[Изпълнено в този отговор: ${list(done)}]` : "") + (maybe.length ? `\n\n[Може да е изпълнено (неясен резултат): ${list(maybe)}]` : "");
 }
 
+// Photos of earlier questions re-sent in „само текст“ mode (review F6): at most this many in all, and this many base64
+// characters next to the current question's own photos (MAIN refuses more than 28 MB of images in one request).
+export const RG_HISTORY_IMAGES = 8;
+export const RG_HISTORY_IMAGE_CHARS = 16 * 1024 * 1024;
+const RG_IMAGE_CHARS_TOTAL = 24 * 1024 * 1024;
+
 // Earlier turns for Real GPT: only exchanges answered by Real GPT itself. Answers of Ted's server can
 // hold CRM data, which must not be forwarded to OpenAI just because the engine was switched mid-chat.
-export function rgHistory(prior, max = 20) {
+// `imagesOf(userMessage)` (text-only mode, review F6) gives the photos of an earlier question still held by this window
+// ([{mime, data}]); they go with the newest questions first, so „а колко стаи има?“ still sees the photo of the question
+// before. `usedChars`: base64 characters of the current question's own photos (they count toward the same limit).
+export function rgHistory(prior, max = 20, imagesOf = null, usedChars = 0) {
   const out = [];
+  const src = []; // the user message behind each entry (null for answers)
   for (let i = 0; i < prior.length; i++) {
     const m = prior[i];
     if (m.local || m.error || m.streaming || !String(histText(m)).trim()) continue;
-    if (m.role === "assistant") { if (m.engine === "realgpt") out.push({ role: "assistant", text: histText(m) + doneNote(m) }); continue; }
+    if (m.role === "assistant") { if (m.engine === "realgpt") { out.push({ role: "assistant", text: histText(m) + doneNote(m) }); src.push(null); } continue; }
     const next = answerOf(prior, i);
     if (next && next.engine === "realgpt") {
       const text = (answeredCleanly(next) ? "" : UNANSWERED_NOTE) + histText(m);
       // Files of earlier questions stay reachable by their store id (docs/CONTRACT.md §8.2), never by content.
       const ids = (m.files || []).map((f) => f && f.fileId).filter((id) => typeof id === "string").slice(0, 10);
       out.push(ids.length ? { role: "user", text, files: ids } : { role: "user", text });
+      src.push(m);
     }
   }
-  return out.slice(-max);
+  const keep = out.slice(-max);
+  if (typeof imagesOf !== "function") return keep;
+  const from = src.slice(-max);
+  let left = Math.min(RG_HISTORY_IMAGE_CHARS, RG_IMAGE_CHARS_TOTAL - (Number(usedChars) || 0));
+  let n = RG_HISTORY_IMAGES;
+  for (let i = keep.length - 1; i >= 0 && n > 0 && left > 0; i--) {
+    if (!from[i]) continue;
+    const list = imagesOf(from[i]);
+    const images = [];
+    for (const im of Array.isArray(list) ? list : []) {
+      const data = im && typeof im.data === "string" ? im.data : "";
+      if (n <= 0) break;
+      if (!data || typeof im.mime !== "string" || data.length > left) continue;
+      images.push({ mime: im.mime, data });
+      left -= data.length; n -= 1;
+    }
+    if (images.length) keep[i] = { ...keep[i], images };
+  }
+  return keep;
+}
+
+// What the „Модел“ menu shows after ted.realgpt.models(). An empty list is said plainly instead of an empty menu
+// (review F4); a sign-in failure (token expired or revoked, plan use switched off) asks for the connection status once,
+// so the composer shows „Продължи с ChatGPT“ (review F9). `again`: this load already followed such a refresh.
+export const RG_NO_MODELS = "Акаунтът не върна модели за външни програми.";
+export function rgModelsView(r, again) {
+  if (r && r.ok) {
+    const models = Array.isArray(r.models) ? r.models : [];
+    return { models, err: models.length ? "" : RG_NO_MODELS, refresh: false };
+  }
+  return { models: [], err: (r && r.error) || "Моделите на Real GPT не се заредиха.", refresh: again !== true && !!r && RG_SIGNIN_CODES.includes(r.code) };
+}
+
+// The chosen model is no longer in the account's list (plan changed, model retired): sending would only fail with
+// „модел не е наличен“ (review F3). An empty or unloaded list proves nothing, so it never blocks.
+export const rgModelGone = (models, slug) =>
+  Array.isArray(models) && models.length > 0 && !!slug && !models.some((m) => m && m.slug === slug);
+
+// Real GPT refusals that a second identical try cannot change (review F19): the account is not eligible, the
+// connection's settings were refused, access is restricted.
+export const RG_NO_RETRY_CODES = ["not_eligible", "config", "forbidden"];
+
+// Whether a failed answer offers „Опитай отново“.
+export function retryOffered(m) {
+  const e = m && m.error;
+  if (!e || !m.retry || e.code === "invalid") return false;
+  const rg = m.engine === "realgpt";
+  // "auth" of Ted's server = the CRM session (sign in again); Real GPT's "auth" says „Опитайте отново“ – it gets the button.
+  if (e.code === "auth" && !rg) return false;
+  if (rg && (e.code === "usage_limit" || e.code === "tools_unsupported" || RG_SIGNIN_CODES.includes(e.code) || RG_NO_RETRY_CODES.includes(e.code))) return false;
+  return true;
 }
 
 // True when an answer changed CRM data (a successful mutating server action or an approved/finished agent write):

@@ -49,12 +49,16 @@
 .cn-login b{display:flex;align-items:center;gap:6px}
 .cn-login .fld{margin-bottom:4px}
 .cn-login .fld span{font:700 13.5px var(--f-text);color:var(--ink-2)}
+/* OpenAI · ChatGPT Pro кредити: модели, модел за снимки и предупреждение за кредитите */
+.cn-oai{display:flex;flex-wrap:wrap;gap:6px 8px;font-size:13px;color:var(--ink-2,var(--ink))}
+.cn-oai>span{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid var(--p-hair,#f2b1357a);overflow-wrap:anywhere;max-width:100%}
+.cn-oai>.cn-oai-w{flex-basis:100%;border-radius:12px;background:var(--bad-bg);color:var(--bad);border-color:transparent}
 .shell.phone .cn-acts,.shell.phone .cn-body{padding-left:0}
 .shell.phone .conn.cn>.status{margin-left:52px}
 .shell.phone .cn-h{flex-direction:column}
 .shell.phone .cn-row{grid-template-columns:1fr}
 @media (max-width:560px){.cn-acts,.cn-body{padding-left:0}.cn-row{grid-template-columns:1fr}}
 /* Mac: бяло и винено */
-html.os-mac .cn-item,html.os-mac .cn-posts>li,html.os-mac .cn-tools>li{background:#fff;border-color:var(--m-line)}
+html.os-mac .cn-item,html.os-mac .cn-posts>li,html.os-mac .cn-tools>li,html.os-mac .cn-oai>span:not(.cn-oai-w){background:#fff;border-color:var(--m-line)}
 html.os-mac .cn-pick,html.os-mac .cn-login,html.os-mac .cn-shot{background:#fff;border-color:var(--m-line-2)}
 html.os-mac .cn-h h2{color:var(--m-wine)}

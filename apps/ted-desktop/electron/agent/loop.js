@@ -331,8 +331,11 @@ export function createAgent({
     return c;
   }
 
+  // noIds starts true (0.1.13 Real GPT review F1): with store:false the echoed items go WITHOUT their ids (as Codex
+  // sends them) – a function_call echoed with its id but without its reasoning item (never carried: `include` is not
+  // sent) is refused by reasoning models with HTTP 400 on the second round.
   function memo(model) {
-    if (!remembered.has(model)) remembered.set(model, { noEffort: false, flat: false, noIds: false, noDocs: false });
+    if (!remembered.has(model)) remembered.set(model, { noEffort: false, flat: false, noIds: true, noDocs: false });
     return remembered.get(model);
   }
 
@@ -1296,7 +1299,10 @@ export function createAgent({
           return { ok: false, toolsUnsupported: true, status: 400, error: r.error };
         }
         // An attached PDF (input_file) the route does not take: once without it – GPT then reads it with read_document.
-        const filesIssue = (p.startsWith("input") || /input_file|file_data|\bfile/i.test(message)) && hasDocs(body.input);
+        // Only when the refusal names the file (review F1): a bare `input` (an echoed item, a missing reasoning item)
+        // must not switch PDFs off for this model.
+        const namesFile = /input_file|file_data|\bfile/i;
+        const filesIssue = (namesFile.test(p) || namesFile.test(message)) && hasDocs(body.input);
         if (filesIssue && !tried.docs && !m.noDocs) { tried.docs = true; m.noDocs = true; continue; }
         if (p.startsWith("input") && !tried.ids && !m.noIds) { tried.ids = true; m.noIds = true; continue; }
         return r;
@@ -1348,7 +1354,7 @@ export function createAgent({
         };
       }
 
-      // Echo the model's own items verbatim, then one output per call.
+      // Echo the model's own items (bodyFor sends them without their ids, memo F1), then one output per call.
       for (const it of items) {
         if (it.type === "function_call" || (it.type === "message" && it.role === "assistant")) base.input.push(it);
         else if (it.type === "reasoning" && it.encrypted_content) base.input.push(it);

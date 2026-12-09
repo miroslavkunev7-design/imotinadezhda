@@ -9,11 +9,14 @@
 //    отговор като application/json или text/event-stream; Mcp-Session-Id се пази между заявките в рамките на едно извикване).
 //  - Сайтове с вход: списък/забравяне на сайтовете в криптираната сесия на облачния браузър на Дот (api/_cloud-browser.js).
 //  - Моята поща (Gmail, ABV…): само статус тук – свързването, проверката и изтриването са в /api/email (непроменен).
+//  - OpenAI · ChatGPT Pro кредити: API ключ на проект от platform.openai.com → проверка с GET /v1/models + заявка от 16 токена
+//    (има ли кредити). Ключът се чете от /api/assistant (моделите „Вашият ChatGPT Pro“) и от images.generate (api/_openai.js).
 // Само служители (Bearer токен от CRM + nd_is_staff). Всичко се пази в nd_secrets (service role), криптирано с AES-256-GCM
 // с ключ, изведен като в _cloud-browser.js (sha256 от етикет + сървърен ключ + id на служителя). Ключове и пароли никога не се
 // връщат на клиента и не се пишат в логовете – само маскирани данни.
 "use strict";
 const crypto = require("crypto"), zlib = require("zlib"), dns = require("dns").promises, net = require("net");
+const OAI = require("./_openai.js");
 
 const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
 const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
@@ -78,7 +81,7 @@ function unsealWith(k, blob) {
     return JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString("utf8"));
   } catch (e) { return null; }
 }
-const KINDS = ["meta", "tg", "hooks", "mcp", "draft"];
+const KINDS = ["meta", "tg", "hooks", "mcp", "draft", "oai"];
 const skey = (uid, kind) => "conn:" + kind + ":" + uid;
 /* null = не е свързан; {broken:true} = има запис, но не се разчита (сменен сървърен ключ) */
 async function load(uid, kind) {
@@ -469,6 +472,45 @@ async function mcpCall(uid, key, tool, args) {
 }
 function mcpToolInfo(o, key, tool) { const m = findMcp(o, key); return m ? (m.tools || []).find((t) => t.name === tool) || null : null; }
 
+/* ============================================================ OpenAI · ChatGPT Pro кредити (ключ на проект) */
+const OAI_KEY = /^sk-[A-Za-z0-9_-]{20,300}$/;
+const maskKey = (k) => { const m = /^sk-(proj|svcacct)-/.exec(String(k || "")); return (m ? m[0] : "sk-") + "••••" + String(k || "").slice(-4); };
+const oaiName = (id) => { const t = OAI.TEXT.find((m) => m.id === id); return t ? t.name : id; };
+const pubOai = (o) => ({ key: maskKey(o.key), models: (o.models && o.models.text || []).map(oaiName), image: (o.models && o.models.image) || [], credits: o.credits || "unknown", note: o.note || "", at: o.at, checked: o.checked || o.at });
+async function oaiInspect(key) {
+  try { return await OAI.inspect(key, { fetch: fx }); }
+  catch (e) { if (e instanceof OAI.OaiError) throw Object.assign(new CErr(e.message, 200), { oai: e.code }); throw e; }
+}
+async function oaiConnect(uid, raw) {
+  const key = String(raw || "").trim().replace(/^Bearer\s+/i, "");
+  if (/^sk-admin-/.test(key)) throw new CErr("Това е административен ключ (sk-admin-…) – той не работи за модели. Създайте ключ на проект: platform.openai.com → API keys → „Create new secret key“.", 400);
+  if (!OAI_KEY.test(key)) throw new CErr("Поставете API ключа от platform.openai.com → API keys – започва със sk-proj- (или sk-) и е без интервали.", 400);
+  const info = await oaiInspect(key);
+  const o = { key, models: { text: info.text, image: info.image }, credits: info.credits, note: info.note, at: Date.now(), checked: Date.now() };
+  await save(uid, "oai", o);
+  return { connected: true, openai: pubOai(o) };
+}
+async function oaiRec(uid) {
+  const o = await load(uid, "oai");
+  if (!ok(o) || !o.key) throw new CErr(o && o.broken ? "Връзката с OpenAI не се разчита – свържете отново." : "Няма свързан OpenAI ключ (Плъгини → Конектори → OpenAI · ChatGPT Pro кредити).", 200);
+  return o;
+}
+async function oaiCheck(uid) {
+  const o = await oaiRec(uid);
+  try {
+    const info = await oaiInspect(o.key);
+    Object.assign(o, { models: { text: info.text, image: info.image }, credits: info.credits, note: info.note, checked: Date.now() }); delete o.error;
+    await save(uid, "oai", o);
+    return { openai: pubOai(o) };
+  } catch (e) {
+    /* ключът вече не става (изтрит/изтекъл/друга държава) – записът остава, но картата показва грешката */
+    if (e instanceof CErr && (e.oai === "invalid_api_key" || e.oai === "unsupported_country")) { o.error = e.message; o.checked = Date.now(); await save(uid, "oai", o).catch(() => null); }
+    throw e;
+  }
+}
+/* за /api/assistant и images.generate: разчетеният запис или null (без грешка) */
+async function oaiOf(uid) { if (!uid) return null; const o = await load(uid, "oai"); return ok(o) && o.key ? o : null; }
+
 /* ============================================================ Сайтове с вход (сесията на облачния браузър на Дот) */
 const MULTI = /^(co|com|org|net|gov|ac|edu)$/;
 function siteOf(domain) {
@@ -505,7 +547,7 @@ async function emailStatus(uid) {
   return { status: "connected", account: maskEmail(own.email), provider: own.provider || "custom", at: own.at || null, agency };
 }
 async function listFor(uid) {
-  const [email, meta, tg, hooks, mcp] = await Promise.all([emailStatus(uid), load(uid, "meta"), load(uid, "tg"), load(uid, "hooks"), load(uid, "mcp")]);
+  const [email, meta, tg, hooks, mcp, oai] = await Promise.all([emailStatus(uid), load(uid, "meta"), load(uid, "tg"), load(uid, "hooks"), load(uid, "mcp"), load(uid, "oai")]);
   const broken = (o, what) => ({ status: "error", error: what + " не се разчита (сменен сървърен ключ) – свържете отново." });
   return {
     email,
@@ -514,6 +556,7 @@ async function listFor(uid) {
     telegram: tg && tg.broken ? broken(tg, "Връзката") : tg && tg.bot ? { status: "connected", bot: tg.bot, account: "@" + tg.bot.username, chat: pubChat(tg.chat) } : { status: "off" },
     hooks: hooks && hooks.broken ? broken(hooks, "Списъкът") : { status: hooks && hooks.items && hooks.items.length ? "connected" : "off", items: (hooks && hooks.items || []).map(pubHook) },
     mcp: mcp && mcp.broken ? broken(mcp, "Списъкът") : { status: mcp && mcp.items && mcp.items.length ? "connected" : "off", items: (mcp && mcp.items || []).map(pubMcp) },
+    openai: oai && oai.broken ? broken(oai, "Връзката") : oai && oai.key ? Object.assign(pubOai(oai), oai.error ? { status: "error", error: oai.error } : { status: "connected" }, { account: maskKey(oai.key) }) : { status: "off" },
   };
 }
 
@@ -537,6 +580,7 @@ async function handle(uid, b) {
       if (b.id === "meta") return metaCheck(uid);
       if (b.id === "telegram") { const o = await tgOf(uid); const me = await tgApi(o.token, "getMe"); return { bot: { id: me.id, username: me.username, name: me.first_name }, chat: pubChat(o.chat) }; }
       if (b.id === "mcp") return mcpRefresh(uid, b.item);
+      if (b.id === "openai") return oaiCheck(uid);
       throw new CErr("Непознат конектор.", 400);
     }
     case "meta.connect": return metaConnect(uid, b.token);
@@ -556,6 +600,8 @@ async function handle(uid, b) {
     case "mcp.remove": return mcpRemove(uid, String(b.id || ""));
     case "mcp.refresh": return mcpRefresh(uid, String(b.id || ""));
     case "mcp.call": return mcpCall(uid, String(b.id || ""), b.tool, b.args);
+    case "oai.connect": return oaiConnect(uid, b.key);
+    case "oai.disconnect": await drop(uid, "oai"); return { disconnected: true };
     case "sites.list": return sitesList(uid, b.session);
     case "sites.forget": return sitesForget(uid, b.session, b.domain);
     default: throw new CErr("Непознато действие.", 400);
@@ -578,5 +624,5 @@ module.exports = async (req, res) => {
   }
 };
 /* за Тед (api/_ted-skills.js) – същите функции, без HTTP */
-module.exports.core = { listFor, hooksOf, findHook, hooksCall, tgOf, tgSend, metaPage, metaPosts, metaPublish, mcpOf, findMcp, mcpRefresh, mcpCall, mcpToolInfo, pubMcp, pubHook, draftSave, draftTake, CErr };
-module.exports._test = { deps, privateIp, safeUrl, safeFetch, readSse, mcpRpc, mcpSession, sealWith, unsealWith, connKey, cloudKey, siteOf, sitesList, sitesForget, maskEmail, maskUrl, handle, KINDS };
+module.exports.core = { listFor, hooksOf, findHook, hooksCall, tgOf, tgSend, metaPage, metaPosts, metaPublish, mcpOf, findMcp, mcpRefresh, mcpCall, mcpToolInfo, pubMcp, pubHook, draftSave, draftTake, oaiOf, CErr };
+module.exports._test = { deps, privateIp, safeUrl, safeFetch, readSse, mcpRpc, mcpSession, sealWith, unsealWith, connKey, cloudKey, siteOf, sitesList, sitesForget, maskEmail, maskUrl, maskKey, handle, KINDS };

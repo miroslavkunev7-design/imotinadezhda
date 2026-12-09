@@ -95,6 +95,7 @@ const rgStatus = (s) => {
   const out = { connected: !!(s && s.connected) };
   if (s && typeof s.email === "string") out.email = s.email;
   if (s && typeof s.planEnabled === "boolean") out.planEnabled = s.planEnabled;
+  if (s && s.storage === false) out.storage = false; // the saved sign-in cannot be read (review F8)
   return out;
 };
 const rgError = (r, extra = {}) => ({ ok: false, error: String((r && r.error) || "Грешка в Real GPT."), code: String((r && r.code) || "error"), ...extra });

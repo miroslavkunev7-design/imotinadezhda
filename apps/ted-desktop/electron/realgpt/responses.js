@@ -165,6 +165,14 @@ export function rejectsEffort(errorBody) {
   return code === 'subscription_sharing_unsupported_capability' && typeof param === 'string' && param.startsWith('reasoning');
 }
 
+// True when a 400 body names the reasoning parameter with ANY code (unsupported_value, invalid_value, …): the same rule
+// as the agent loop's corrective resend, so „Мигновено“ / „Много високо“ on a model without that effort is retried
+// once without it in the text-only request too (0.1.13 Real GPT review F2).
+export function namesReasoning(errorBody) {
+  const { param } = serverError(errorBody);
+  return typeof param === 'string' && param.startsWith('reasoning');
+}
+
 // Incremental Server-Sent Events parser. Accepts text split at any position (also between CR and LF).
 export function createSseParser(onEvent) {
   let buffer = '';

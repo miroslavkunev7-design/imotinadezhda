@@ -104,7 +104,7 @@ export const RG_SIGNIN_CODES = ["plan_disabled", "reauth", "not_connected"];
 // and never redirects back, so the only way out is a new registration.
 export const RG_NEW_ACCOUNT_CODES = ["registration", "account_mismatch", "oauth", "id_token", "signin_timeout"];
 
-const PROV = { google: "🔷", gemini: "🔷", openai: "⚪", anthropic: "🟠", claude: "🟠", openrouter: "🛰️", ollama: "🦙", gateway: "🌐" };
+const PROV = { google: "🔷", gemini: "🔷", openai: "⚪", openai_key: "🔑", anthropic: "🟠", claude: "🟠", openrouter: "🛰️", ollama: "🦙", gateway: "🌐" };
 export const provEm = (p) => PROV[String(p || "").toLowerCase()] || "🤖";
 
 export const DEF_SETTINGS = {

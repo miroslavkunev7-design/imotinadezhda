@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import Icon from "../Icon.jsx";
-import ColorIcon from "../ColorIcon.jsx";
+import ColorIcon, { Emo } from "../ColorIcon.jsx";
 import DotChar from "../dot/DotChar.jsx";
 
 // 0.1.13.5 – the new ChatGPT phone layout (артефактът „Тед – нова подредба“): round tabs with icons only
@@ -18,7 +18,6 @@ export const DEF_PINS = [];
 const toolOf = (v) => TOOLS.find((t) => t.v === v);
 
 const HomeIc = () => <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><path d="M12 3 3 10.5V21h6v-6h6v6h6V10.5z" fill="currentColor" /></svg>;
-const WorkIc = () => <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="7" width="18" height="13" rx="3" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" /></g></svg>;
 const FourCircles = () => (
   <svg viewBox="0 0 24 24" className="ico" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.9">
     <circle cx="7" cy="7" r="3.2" /><circle cx="17" cy="7" r="3.2" /><circle cx="7" cy="17" r="3.2" /><circle cx="17" cy="17" r="3.2" /></g></svg>
@@ -74,7 +73,7 @@ export function MoreSheet({ pins, onOpen, onPin, onSettings, onPersonal, onImage
     const t = toolOf(v), on = (pins || []).includes(v);
     return (
       <div className="more-tile" key={v}>
-        <button className="mt-open" onClick={() => onOpen(v)} data-testid={"more-" + v}><ColorIcon n={t.icon} /><span>{t.name}</span></button>
+        <button className="mt-open" onClick={() => onOpen(v)} data-testid={"more-" + v}><Emo n={t.icon} /><span>{t.name}</span></button>
         <button className={"mt-pin" + (on ? " on" : "")} onClick={() => onPin(v)} aria-pressed={on} aria-label={(on ? "Откачи " : "Закачи ") + t.name + (on ? " от лентата" : " в лентата")} title={on ? "Откачи от лентата" : "Закачи в лентата"}><Icon n="pin" /></button>
       </div>
     );
@@ -86,19 +85,19 @@ export function MoreSheet({ pins, onOpen, onPin, onSettings, onPersonal, onImage
         <div className="more-grab" aria-hidden="true" />
         <div className="more-h"><b>Още</b><button className="ib" onClick={onClose} aria-label="Затвори"><Icon n="x" /></button></div>
         {onMode || onModel || onTemp ? <div className="more-grid more-top">
-          {onMode ? plain("mode", mode === "work" ? <HomeIc /> : <WorkIc />, mode === "work" ? "Чат" : "Работа", onMode, "more-mode") : null}
-          {onModel ? plain("model", <Icon n="sparkle" />, modelLabel ? "Модел · " + modelLabel : "Модел и мислене", onModel, "more-model") : null}
-          {onTemp ? plain("temp", <span className="mt-em" aria-hidden="true">⏳</span>, temp ? "Временен чат ✓" : "Временен чат", onTemp, "more-temp") : null}
+          {onMode ? plain("mode", <Emo n={mode === "work" ? "chat" : "briefcase"} />, mode === "work" ? "Чат" : "Работа", onMode, "more-mode") : null}
+          {onModel ? plain("model", <Emo n="brain" />, modelLabel ? "Модел · " + modelLabel : "Модел и мислене", onModel, "more-model") : null}
+          {onTemp ? plain("temp", <Emo n="hourglass" />, temp ? "Временен чат ✓" : "Временен чат", onTemp, "more-temp") : null}
         </div> : null}
         {social ? <div className="more-soc"><span>Съобщения</span>{social}</div> : null}
         <div className="more-grid">
           {tool("projects")}{tool("scheduled")}{tool("library")}
-          {plain("images", <ColorIcon n="image" />, "Изображения", onImages, "more-images")}
+          {plain("images", <Emo n="image" />, "Изображения", onImages, "more-images")}
           {tool("plugins")}{tool("agents")}
-          {plain("research", <ColorIcon n="telescope" />, "Проучване ↗", onResearch, "more-research")}
-          {plain("voice", <Icon n="mic" />, "Глас ↗", onVoice, "more-voice")}
-          {plain("settings", <Icon n="gear" />, "Настройки", onSettings, "more-settings")}
-          {plain("personal", <ColorIcon n="sliders" />, "Персонализиране", onPersonal, "more-personal")}
+          {plain("research", <Emo n="telescope" />, "Проучване ↗", onResearch, "more-research")}
+          {plain("voice", <Emo n="mic" />, "Глас ↗", onVoice, "more-voice")}
+          {plain("settings", <Emo n="gear" />, "Настройки", onSettings, "more-settings")}
+          {plain("personal", <Emo n="sliders" />, "Персонализиране", onPersonal, "more-personal")}
         </div>
         <p className="more-note">Закачете до {MAX_PINS} инструмента в долната лента с <Icon n="pin" cls="sm14" />.</p>
       </div>

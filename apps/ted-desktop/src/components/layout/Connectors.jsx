@@ -3,10 +3,11 @@ import Icon from "../Icon.jsx";
 import { Modal } from "../ui.jsx";
 import { ted } from "../../bridge.js";
 import { CloudComputer } from "../dot/Cloud.jsx";
+import { markModelsStale } from "../../lib/ownModels.js";
 import "../../styles/connectors.css";
 
-// Плъгини → „Конектори“ (§24.2): истинските връзки на служителя – Моята поща, Meta (Facebook + Instagram), n8n,
-// Telegram бот, MCP по линк, сайтове с вход (облачния браузър на Дот). Състоянието идва от сървъра при отваряне на
+// Плъгини → „Конектори“ (§24.2): истинските връзки на служителя – OpenAI · ChatGPT Pro кредити, Моята поща, Meta
+// (Facebook + Instagram), n8n, Telegram бот, MCP по линк, сайтове с вход (облачния браузър на Дот). Състоянието идва от сървъра при отваряне на
 // раздела или при „Провери“ – без таймери. Ключовете се въвеждат само в частните форми и не се връщат обратно.
 const call = async (a) => { try { return (await ted.connectors.call(a)) || { ok: false, error: "Няма отговор." }; } catch { return { ok: false, error: "Вътрешна грешка." }; } };
 const cloud = async (a) => { try { return (await ted.cloud.call(a)) || { ok: false, error: "Няма отговор." }; } catch { return { ok: false, error: "Вътрешна грешка." }; } };
@@ -56,6 +57,34 @@ function Confirm({ text, okLabel, onYes, onClose }) {
     <Modal title="Потвърждение" onClose={onClose} size="sm" foot={<><button className="b" onClick={onClose}>Отказ</button><button className="b wine" data-testid="conn-confirm" onClick={() => { onClose(); onYes(); }}>{okLabel || "Да"}</button></>}>
       <div className="mb"><p className="p0">{text}</p></div>
     </Modal>
+  );
+}
+
+/* ---------- OpenAI · ChatGPT Pro кредити (api/_connectors.js → api/_openai.js) ---------- */
+const CREDITS = { ok: "има кредити", empty: "кредитите за месеца свършиха", none: "няма заявени API кредити", unknown: "кредитите не са проверени" };
+const oaiLine = (o) => [o.key, CREDITS[o.credits] || CREDITS.unknown].filter(Boolean).join(" · ");
+const oaiText = (o) => "Модели: " + ((o.models || []).join(", ") || "—") + ((o.image || []).length ? " · снимки: " + o.image[0] : "") + " · " + (CREDITS[o.credits] || CREDITS.unknown) + "." + (o.credits !== "ok" && o.note ? " " + o.note : "");
+function OaiModal({ change, onClose, onDone }) {
+  const [key, setKey] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  async function submit() {
+    setBusy(true); setErr("");
+    const r = await call({ action: "oai.connect", key: key.trim() });
+    setBusy(false); setKey("");
+    if (!r.ok) return setErr(errText(r));
+    markModelsStale();
+    const o = r.openai || {};
+    onDone("Свързано · " + oaiText(o) + (o.credits === "ok" ? " Изберете модел от групата „Вашият ChatGPT Pro (API)“ в менюто с модели." : ""), "", o.credits === "ok");
+  }
+  return (
+    <Form title={change ? "Смени OpenAI ключа" : "Свържи OpenAI · ChatGPT Pro кредити"} onClose={onClose} onSubmit={submit} busy={busy} err={err} okLabel="Провери и свържи">
+      <ol className="cn-steps" data-testid="conn-oai-howto">
+        <li>Заявете API кредитите: в <b>ChatGPT → Settings → Billing</b> („API credits“) със същия имейл като абонамента Pro изберете API организацията и потвърдете. Абонаментът трябва да е платен поне 7 дни; първият месец е пропорционален, неизползваното не се прехвърля.</li>
+        <li>В <b>platform.openai.com → API keys</b> (същата организация) натиснете „Create new secret key“ – ключ на проект <code>sk-proj-…</code>. Препоръка: срок на валидност и месечен лимит на разходите.</li>
+        <li>Поставете ключа тук. Сървърът го проверява с истинска заявка към OpenAI и казва дали има кредити.</li>
+      </ol>
+      <div className="info">Ключът е само ваш: пази се криптиран на сървъра, не се показва повече и не се пише в чата. Тед отговаря с него в своя чат и прави снимки – разговорите не влизат в историята на chatgpt.com и Тед не вижда паметта и проектите от ChatGPT.</div>
+      <Fld id="cn-ok" label="OpenAI API ключ" hint="Пази се криптиран само на сървъра и не се показва повече."><input id="cn-ok" className="inp" type="password" autoComplete="new-password" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-proj-…" required /></Fld>
+    </Form>
   );
 }
 
@@ -320,7 +349,7 @@ export default function Connectors() {
   }
   useEffect(() => { load(); loadSites(); }, []);
   const put = (k, v) => setOut((o) => ({ ...o, [k]: v }));
-  const done = (k) => (text, pre) => { setModal(null); if (text) put(k, { ok: true, text, pre }); load(); };
+  const done = (k) => (text, pre, good) => { setModal(null); if (text) put(k, { ok: good !== false, text, pre }); load(); };
   async function run(k, busyText, a, ok) {
     put(k, { busy: busyText });
     const r = await call(a);
@@ -329,7 +358,8 @@ export default function Connectors() {
   }
   const loading = !!L.loading && !L.email;
   const S = (k) => (loading ? { loading: true } : L[k] || { status: "off" });
-  const em = S("email"), meta = S("meta"), tg = S("telegram"), hk = S("hooks"), mc = S("mcp");
+  const em = S("email"), meta = S("meta"), tg = S("telegram"), hk = S("hooks"), mc = S("mcp"), oa = S("openai");
+  const oaOn = oa.status === "connected" || (oa.status === "error" && !!oa.key);
 
   return (
     <section className="cn-sec" data-testid="connectors">
@@ -337,6 +367,16 @@ export default function Connectors() {
         <button className="b" onClick={() => { load(); loadSites(); }} disabled={!!L.loading} data-testid="conn-refresh">{L.loading ? <i className="spin" /> : <Icon n="refresh" />}Обнови</button></div>
       {L.error ? <div className="err" role="alert"><span>⚠️ {L.error}</span><button className="b" onClick={load}><Icon n="refresh" />Опитай пак</button></div> : null}
       <div className="ted-connection-list">
+
+        <Card id="openai" icon="sparkle" name="OpenAI · ChatGPT Pro кредити" s={oa} account={oaiLine(oa)}
+          desc="Вашият ChatGPT Pro направо в Тед: месечните API кредити ($100 при Pro 100) за отговори с GPT-6.2 и снимки с GPT Image – без пренасочване към ChatGPT."
+          acts={!oaOn ? <button className="b wine" onClick={() => setModal({ k: "oai" })} data-testid="conn-oai-connect">Свържи</button> : <>
+            <button className="b" onClick={() => run("oai", "Проверявам ключа и кредитите в OpenAI…", { action: "check", id: "openai" }, (x) => ({ ok: x.openai.credits === "ok", text: (x.openai.credits === "ok" ? "Работи · " : "Ключът е валиден, но ") + oaiText(x.openai) })).then(load)} data-testid="conn-oai-check"><Icon n="refresh" />Провери</button>
+            <button className="b" onClick={() => setModal({ k: "oai", change: true })} data-testid="conn-oai-change">Смени ключа</button>
+            <button className="b ghost" onClick={() => setAsk({ text: "Да прекъсна ли OpenAI? Ключът се изтрива от сървъра, а моделите „Вашият ChatGPT Pro (API)“ изчезват от менюто.", ok: "Прекъсни", fn: async () => { await run("oai", "Прекъсвам…", { action: "oai.disconnect" }, () => ({ text: "OpenAI е прекъснат – ключът е изтрит от сървъра." })); markModelsStale(); load(); } })} data-testid="conn-oai-disconnect">Прекъсни</button></>}>
+          {oa.status === "connected" ? <div className={"cn-oai" + (oa.credits === "ok" ? "" : " warn")} data-testid="conn-oai-info"><span>{(oa.models || []).length ? "Модели: " + oa.models.join(", ") : "Моделите се показват след проверка"}</span>{(oa.image || []).length ? <span>Снимки: {oa.image[0]}</span> : null}{oa.credits !== "ok" ? <span className="cn-oai-w">{oa.note || CREDITS[oa.credits] || CREDITS.unknown}</span> : null}</div> : null}
+          <Out r={out.oai} />
+        </Card>
 
         <Card id="email" icon="mail" name="Моята поща (Gmail, ABV…)" s={em} account={(em.account || "") + (em.provider ? " · " + em.provider : "")}
           desc={"Изпращане от вашата поща – Тед праща имейли с документи след вашето „Да“." + (em.agency ? " Без своя поща праща от общата поща на агенцията." : "")}
@@ -423,6 +463,7 @@ export default function Connectors() {
         </Card>
       </div>
 
+      {modal && modal.k === "oai" ? <OaiModal change={!!modal.change} onClose={() => setModal(null)} onDone={done("oai")} /> : null}
       {modal && modal.k === "email" ? <EmailModal onClose={() => setModal(null)} onDone={done("email")} /> : null}
       {modal && modal.k === "meta" ? <MetaModal fbApp={!!meta.fb_app} onClose={() => { setModal(null); load(); }} onDone={done("meta")} /> : null}
       {modal && modal.k === "metapost" ? <MetaPostModal page={meta.page} onClose={() => setModal(null)} onDone={done("meta")} /> : null}

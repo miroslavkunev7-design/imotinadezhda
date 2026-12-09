@@ -75,6 +75,8 @@ const PAGES = {
   denied: 'Входът беше отказан. Можете да затворите този раздел.',
   failed: 'Входът не беше завършен. Върнете се в Тед и опитайте отново.',
   invalid: 'Невалидна заявка.',
+  // A callback of another (older) attempt – review F16: the employee learns what to do instead of a bare error.
+  stray: 'Този линк за вход не е от текущия опит. Върнете се в Тед и натиснете „Продължи с ChatGPT“ отново.',
   used: 'Този вход вече е обработен.',
   notfound: 'Страницата не е намерена.',
   method: 'Методът не е позволен.',
@@ -101,7 +103,8 @@ function sendPage(res, status, key) {
 }
 
 // Loopback listener on 127.0.0.1 with an ephemeral port. `callback` resolves once with
-// {code, error, clientId} | {timeout:true} | {cancelled:true}. The browser response of the accepted callback is
+// {code, error, clientId, scope} | {timeout:true} | {cancelled:true} (`scope` = the granted scope the callback names,
+// used only when the token response leaves it out – review F5). The browser response of the accepted callback is
 // held until finish(key), so the page reports the real outcome of the token exchange.
 export async function startLoopback({ state, timeoutMs = CALLBACK_TIMEOUT_MS }) {
   // node:http only when a sign-in starts (0.1.5: not at every start of the program).
@@ -128,12 +131,12 @@ export async function startLoopback({ state, timeoutMs = CALLBACK_TIMEOUT_MS }) 
     }
     const q = url.searchParams;
     // A wrong state never ends the attempt: the genuine callback may still arrive.
-    if (!safeEqual(q.get('state') ?? '', state)) return sendPage(res, 400, 'invalid');
+    if (!safeEqual(q.get('state') ?? '', state)) return sendPage(res, 400, 'stray');
     if (settled) return sendPage(res, 409, 'used');
     settled = true;
     held = res;
     clearTimeout(timer);
-    return settle({ code: q.get('code'), error: q.get('error'), clientId: q.get('client_id') });
+    return settle({ code: q.get('code'), error: q.get('error'), clientId: q.get('client_id'), scope: q.get('scope') });
   });
 
   await new Promise((resolve, reject) => {

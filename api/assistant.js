@@ -168,9 +168,17 @@ module.exports = async (req, res) => {
   if (!user) return send(res, 401, { ok: false, error: "Тед Асистент работи само в CRM – влезте в профила си." });
   /* списък с моделите, за които има ключ (за менюто в чата) */
   if (b.action === "owners") { /* проверка на инструмента без чат */ return send(res, 200, await OWNERS.findOwners({ token, staff: true, origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") }, b)); }
-  if (b.action === "models") return send(res, 200, { ok: true, models: LLM.catalog().map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf })), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL ? String(process.env.N8N_AGENT_URL) : null });
+  /* + „Вашият ChatGPT Pro (API)“: моделите с OpenAI ключа на служителя, само ако го е свързал (Плъгини → Конектори) */
+  if (b.action === "models") { const own = await LLM.userModels(user.id).catch(() => []); return send(res, 200, { ok: true, models: LLM.catalog().map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf })).concat(own.map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf, group: m.group }))), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL ? String(process.env.N8N_AGENT_URL) : null }); }
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  const chosen = LLM.pick(String(b.model || ""));
+  /* избран модел „oai:…“ → ключът на служителя се чете сега (при всяка заявка); няма ли го – моделът по подразбиране с бележка */
+  let chosen = null, ownNote = null;
+  if (/^oai:/.test(String(b.model || ""))) {
+    const own = await LLM.userModels(user.id).catch(() => []);
+    chosen = own.find((m) => m.id === String(b.model)) || null;
+    if (!chosen) ownNote = own.length ? "Моделът " + String(b.model).slice(4, 40) + " не е достъпен с вашия OpenAI ключ" : "Вашият OpenAI ключ не е свързан (Плъгини → Конектори → OpenAI)";
+  }
+  if (!chosen) chosen = LLM.pick(String(b.model || ""));
   if (!chosen) return send(res, 500, { ok: false, error: "Няма настроен ключ за AI (GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY…)." });
   const ctx = { staff: !!user, token, actions: [], origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") };
   const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-16);
@@ -219,12 +227,12 @@ module.exports = async (req, res) => {
   /* действия, които променят данни: след тях не сменяме модела (за да не се повтори запис или изпращане) */
   const MUTATING = /\.(create|update|delete|set_status|add_note|send|generate|merge|split|translate|bank_statements_pack|create_pdf|assign|remember|mark_paid|add_employee|attach)$|^video\.|^събиране/;
   const T_END = T0 + 108000; /* лимитът на функцията е 120 s */
-  let lastErr = "", quota = false;
+  let lastErr = "", quota = false, ownErr = "", ownQuota = false;
   for (const model of order) {
     const left = T_END - Date.now(); if (left < 8000) break;
     let real = null;
     try {
-      const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(80000, left - 6000), onModel: (id) => { real = id; } });
+      const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(80000, left - 6000), onModel: (id) => { real = id; }, uid: user.id });
       if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки.", actions: ctx.actions, staff: ctx.staff, model: model.id, ui: ctx.ui || null });
       const out = text || "Не успях да формулирам отговор – опитайте отново.";
       /* няколко клиента със същото име и моделът пита „кой“ без бутони → бутоните се правят тук, от реалния резултат */
@@ -234,10 +242,12 @@ module.exports = async (req, res) => {
       }
       if (ctx.staff && mem.enabled && lastUser) { await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { mode: mode || null, model: real || model.id } }).catch(() => null); if (caseId && mem.kase) await MEM.maybeSummarize(ctx.token, caseId, LLM).catch(() => null); }
       /* бележка под отговора само когато наистина е отговорил друг доставчик (напр. лимитът на Gemini е изчерпан) */
-      const note = model.provider !== chosen.provider ? (quota ? "Лимитът на " + chosen.name + " е изчерпан – отговори " + model.name : chosen.name + " не отговори – отговори " + model.name) : null;
+      const note = ownNote ? ownNote + " – отговори " + model.name : model.provider !== chosen.provider ? (ownErr ? chosen.name + ": " + ownErr + " Отговори " + model.name + "." : quota ? "Лимитът на " + chosen.name + " е изчерпан – отговори " + model.name : chosen.name + " не отговори – отговори " + model.name) : null;
       return send(res, 200, { ok: true, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: real || model.id, model_name: model.name, fallback: note });
-    } catch (e) { lastErr = String(e.message || e); if (e.quota) quota = true; if (ctx.actions.some((a) => MUTATING.test(String(a).replace(/ ✗$/, "")))) break; }
+    } catch (e) { lastErr = String(e.message || e); if (e.quota) quota = true; if (model === chosen && e.oai) { ownErr = lastErr; ownQuota = !!e.quota; } if (ctx.actions.some((a) => MUTATING.test(String(a).replace(/ ✗$/, "")))) break; }
   }
+  /* OpenAI с ключа на служителя: честната причина от OpenAI (свършили кредити, невалиден ключ…), не текстът за Gemini */
+  if (ownErr) return send(res, ownQuota ? 200 : 502, ownQuota ? { ok: false, quota: true, error: ownErr } : { ok: false, error: ownErr });
   /* безплатен лимит: презарежда се сам – без съобщения за плащане */
   if (quota || /credit|billing|payment|funds|purchase|quota|exhaust|limit|кредит/i.test(lastErr)) return send(res, 200, { ok: false, quota: true, error: "Безплатният лимит на Gemini за момента е изчерпан – презарежда се автоматично. Опитайте отново след минута." });
   await require("./_monitor.js").report({ event: "assistant_error", errorCode: "assistant_failed", endpoint: "/api/assistant", requestId: String(req.headers["x-vercel-id"] || "") }).catch(() => null);

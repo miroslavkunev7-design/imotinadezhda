@@ -4,9 +4,12 @@
 //  - OpenRouter (OPENROUTER_API_KEY – има и безплатни модели „:free“)
 //  - Vercel AI Gateway (AI_GATEWAY_KEY / VERCEL_AI_GATEWAY_KEY – Claude, ChatGPT и др. с кредитите във Vercel)
 // Ключовете са само във Vercel. Списъкът с модели може да се настрои с *_MODELS (запетая: id|Име|описание).
+// Отделно: „Вашият ChatGPT Pro (API)“ – OpenAI с ключа на самия служител (Плъгини → Конектори), само за него и само по
+// негов избор: userModels(uid) чете криптирания ключ при всяка заявка; отговорите са през Responses API (api/_openai.js).
 "use strict";
 const E = (k) => process.env[k] || "";
 const GEM = require("./_gem.js");
+const OAI = require("./_openai.js");
 /* Vercel AI Gateway (кредити във Vercel): OpenAI-съвместим адрес, модели "anthropic/…", "openai/…" */
 /* официалното име е AI_GATEWAY_API_KEY; AI_GATEWAY_KEY/AI_GATEWAY_URL може да са останали от старата Lovable връзка – ползват се последни и само към vercel.sh */
 /* във Vercel функциите ключ не е нужен: AI Gateway приема OIDC токена на проекта (x-vercel-oidc-token / VERCEL_OIDC_TOKEN) */
@@ -30,6 +33,15 @@ function catalog() {
   return out;
 }
 function pick(id) { const c = catalog(); return c.find((m) => m.id === id) || c[0] || null; }
+/* моделите „Вашият ChatGPT Pro (API)“ на служителя: само ако е свързал свой OpenAI ключ. Ключът е неизброимо поле –
+   JSON.stringify / Object.assign никога не го пренасят (не стига до клиента, паметта или логовете). */
+async function userModels(uid) {
+  if (!uid) return [];
+  let rec = null;
+  try { rec = await require("./_connectors.js").core.oaiOf(uid); } catch (e) { rec = null; }
+  if (!rec || !rec.key) return [];
+  return OAI.catalogFor(rec).map((m) => { const x = Object.assign({ provider: OAI.PROVIDER, vision: true, pdf: false, group: OAI.GROUP }, m); Object.defineProperty(x, "key", { value: rec.key, enumerable: false }); return x; });
+}
 
 /* ---- схема на инструментите: от Gemini-формата (OBJECT/STRING) към JSON Schema ---- */
 function toSchema(p) {
@@ -81,6 +93,38 @@ async function chat(model, opts) {
     }
     return null;
   }
+  if (model.provider === OAI.PROVIDER) {
+    /* Responses API с ключа на служителя (store:false – нищо не остава при OpenAI 30 дни; разсъжденията се връщат
+       криптирани и се подават обратно в следващата стъпка). Същите инструменти на Тед като function tools (strict:false,
+       защото схемите им имат незадължителни полета). Без temperature: моделите с разсъждения не я приемат. */
+    if (!model.key) throw new Error("Няма свързан OpenAI ключ.");
+    const deadline = t0 + budgetMs + 15000;
+    const input = msgs.map((m) => {
+      if (m.role === "assistant") return { role: "assistant", content: m.text || "(без текст)" };
+      const imgs = (m.files || []).filter((f) => /^image\/(jpeg|png|webp|gif)$/.test(f.mime)), pdfs = (m.files || []).filter((f) => f.mime === "application/pdf");
+      let text = m.text || "(без текст)"; if (pdfs.length) text += "\n(прикачен PDF – този модел не го чете тук; за PDF ползвайте analyze_image или Gemini)";
+      return { role: "user", content: [{ type: "input_text", text }].concat(imgs.map((f) => ({ type: "input_image", image_url: dataUrl(f) }))) };
+    });
+    const otools = tools.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: toSchema(t.parameters) || { type: "object", properties: {} }, strict: false }));
+    const sid = opts.uid ? OAI.safetyId(opts.uid) : "";
+    for (let step = 0; step < maxSteps; step++) {
+      const last = stop(step) && step > 0; if (last) input.push({ role: "user", content: STOP });
+      const body = Object.assign({ model: model.api || model.id, instructions: system, input, store: false, include: ["reasoning.encrypted_content"], reasoning: { effort: model.effort || "low" }, max_output_tokens: 8000 }, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }, sid ? { safety_identifier: sid } : {});
+      let j;
+      try { j = await OAI.call(model.key, "/responses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: Math.max(5000, deadline - Date.now()), what: model.name, fetch: opts.fetch }); }
+      catch (e) { const er = new Error(e.message); er.quota = !!e.quota; er.oai = e.code || "error"; throw er; }
+      opts.onModel && opts.onModel(model.id);
+      const out = Array.isArray(j.output) ? j.output : [];
+      const calls = out.filter((o) => o && o.type === "function_call");
+      if (!calls.length) {
+        const text = typeof j.output_text === "string" && j.output_text ? j.output_text : out.filter((o) => o && o.type === "message").map((o) => (o.content || []).map((c) => (c.type === "output_text" ? c.text || "" : c.type === "refusal" ? c.refusal || "" : "")).join("")).join("");
+        return String(text || "").trim();
+      }
+      out.forEach((o) => input.push(o));
+      for (const c of calls) { let args = {}; try { args = JSON.parse(c.arguments || "{}"); } catch (e) {} const res = await run({ name: c.name, args }); input.push({ type: "function_call_output", call_id: c.call_id, output: JSON.stringify(res).slice(0, 60000) }); }
+    }
+    return null;
+  }
   if (model.provider === "anthropic") {
     const key = E("ANTHROPIC_API_KEY");
     const conv = msgs.map((m) => { const c = []; (m.files || []).forEach((f) => { if (/^image\/(jpeg|png|webp|gif)$/.test(f.mime)) c.push({ type: "image", source: { type: "base64", media_type: f.mime, data: f.data } }); else if (f.mime === "application/pdf") c.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data } }); }); c.push({ type: "text", text: m.text || "(без текст)" }); return { role: m.role === "assistant" ? "assistant" : "user", content: c }; });
@@ -122,4 +166,4 @@ async function chat(model, opts) {
   }
   return null;
 }
-module.exports = { catalog, pick, chat, toSchema };
+module.exports = { catalog, pick, chat, toSchema, userModels };

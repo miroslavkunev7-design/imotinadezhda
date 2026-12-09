@@ -19,7 +19,7 @@ export const SERVER_AI = new Map([
   ["documents.extract_text", "Прочети файла сам: прикачените снимки и PDF са приложени към съобщението, а Word/Excel/CSV/текст – с read_document. Документ от CRM: documents.download_link, после read_document."],
   ["documents.translate", "Преведи текста сам (прочети го с read_document или от приложения PDF/снимка) и върни превода с create_document."],
   ["documents.bank_statements_pack", "Намери извлеченията с documents.find, провери периодите сам (documents.download_link + read_document) и ги обедини с documents.merge."],
-  ["images.generate", "Снимки не се правят оттук: подготви точна заявка и я покажи с open_in_chatgpt (kind:\"image\") – служителят я отваря в ChatGPT със своя план."],
+  ["images.generate", "Снимки не се правят оттук: подготви точна заявка и я покажи с open_in_chatgpt (kind:\"image\") – служителят сам решава дали да я отвори в ChatGPT със своя план (бутон в картата)."],
   ["analyze_image", "Разгледай снимката сам – прикачените снимки са приложени към съобщението."],
   ["analyze_document", "Прочети документа сам – прикачените PDF и снимки са приложени към съобщението, другите файлове се четат с read_document."],
   ["listings.find_owners", "Търси сам: web_search и read_page в страниците с обяви (imot.bg, olx.bg, alo.bg …) и прецени по текста кои са от собственици."],
