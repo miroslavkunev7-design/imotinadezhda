@@ -56,6 +56,9 @@ contextBridge.exposeInMainWorld("ted", {
     tts: (args) => invoke("ted:voice.tts", args),
     transcribe: (args) => invoke("ted:voice.transcribe", args),
   },
+  cloud: {
+    call: (args) => invoke("ted:cloud.call", args), // „Компютърът на Дот“ – облачният браузър (§24.1)
+  },
   store: {
     getSettings: () => invoke("ted:store.getSettings"),
     setSettings: (patch) => invoke("ted:store.setSettings", patch),

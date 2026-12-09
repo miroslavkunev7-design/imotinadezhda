@@ -1,0 +1,65 @@
+// „Компютърът на Дот“ – облачният браузър на сайта (/api/voice?fn=browser, api/_cloud-browser.js).
+// Сървърът връща снимка на екрана и криптирана сесия (бисквитките на сайтовете); тук сесията само се пази и се връща обратно –
+// не се чете и не се показва. Никога не се повтаря автоматично (всяка стъпка на агента харчи AI квота и може да е запис).
+import { SITE } from "./config.js";
+
+export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset"];
+const KEYS = ["Enter", "Tab", "Backspace", "Escape", "ArrowDown", "ArrowUp", "PageDown", "PageUp"];
+const fail = (code, error, status) => ({ ok: false, error, code, ...(status ? { status } : {}) });
+const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : undefined);
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+/* само познатите полета, с граници – нищо друго не стига до сървъра */
+export function cleanCloudArgs(a) {
+  if (!a || typeof a !== "object" || !CLOUD_ACTIONS.includes(a.action)) return null;
+  const o = { action: a.action, device: a.device === "desktop" ? "desktop" : "phone" };
+  if (a.action === "agent") {
+    o.goal = str(a.goal, 2000); if (!o.goal || !o.goal.trim()) return null;
+    o.behavior = str(a.behavior, 1500); o.url = str(a.url, 2000);
+    if (Array.isArray(a.history)) o.history = a.history.slice(-30).map((s) => ({ action: str(s && s.action, 20), i: num(s && s.i), url: str(s && s.url, 500), text: str(s && s.text, 200), say: str(s && s.say, 300) }));
+    if (a.approved && typeof a.approved === "object") o.approved = { action: "click", i: num(a.approved.i), x: num(a.approved.x), y: num(a.approved.y), say: str(a.approved.say, 200) };
+  }
+  if (a.action === "goto") { o.url = str(a.url, 2000); if (!o.url) return null; }
+  if (a.action === "click") { o.i = num(a.i); o.x = num(a.x); o.y = num(a.y); if (o.i == null && (o.x == null || o.y == null)) return null; }
+  if (a.action === "type") { o.text = str(a.text, 4000); if (o.text == null) return null; o.i = num(a.i); o.enter = !!a.enter; o.clear = a.clear === false ? false : undefined; }
+  if (a.action === "key") { if (!KEYS.includes(a.key)) return null; o.key = a.key; }
+  if (a.action === "scroll") o.dy = Math.max(-4000, Math.min(4000, num(a.dy) || 600));
+  if (a.action === "wait") o.ms = Math.min(5000, num(a.ms) || 1500);
+  if (a.action === "signin") {
+    if (!Array.isArray(a.fields) || !a.fields.length) return null;
+    o.fields = a.fields.slice(0, 6).map((f) => ({ i: num(f && f.i), value: str(f && f.value, 500) || "" })).filter((f) => f.i != null);
+    o.submit = num(a.submit);
+  }
+  return o;
+}
+
+export function createCloud({ session, store }) {
+  // store: { get(uid) -> blob|null, set(uid, blob|null) } – web: localStorage; програмата: в паметта на MAIN
+  const mem = new Map();
+  const st = store || { get: (u) => mem.get(u) || null, set: (u, v) => (v ? mem.set(u, v) : mem.delete(u)) };
+  const uid = () => { const s = session.state(); return s && s.status === "signedIn" ? s.user.id : ""; };
+
+  async function call(args) {
+    const a = cleanCloudArgs(args);
+    if (!a) return fail("invalid", "Невалидно действие за облачния браузър.");
+    const user = uid();
+    if (!user) return fail("auth", "Влезте в Тед, за да ползвате облачния браузър.");
+    if (a.action !== "reset") { const blob = st.get(user); if (blob) a.session = blob; }
+    let res;
+    try {
+      res = await session.authed({ url: SITE + "/api/voice?fn=browser", method: "POST", json: a, timeoutMs: a.action === "agent" ? 70000 : 45000 });
+    } catch (e) {
+      if (e.code === "auth") return fail("auth", "Сесията е изтекла – влезте отново.");
+      if (e.code === "timeout") return fail("timeout", "Облачният браузър не отговори навреме – опитайте пак.");
+      return fail("network", "Няма връзка със сървъра.");
+    }
+    const j = res.json || {};
+    if (!res.ok) return fail(res.status === 401 ? "auth" : "http", (typeof j.error === "string" && j.error) || "Облачният браузър върна грешка (HTTP " + res.status + ").", res.status);
+    if (a.action === "reset") st.set(user, null);
+    else if (typeof j.session === "string" && j.session.startsWith("v1.")) st.set(user, j.session);
+    const { session: _drop, ...rest } = j;
+    if (typeof rest.shot === "string" && !rest.shot.startsWith("data:image/jpeg;base64,")) delete rest.shot;
+    return { ok: true, ...rest };
+  }
+  return { call };
+}

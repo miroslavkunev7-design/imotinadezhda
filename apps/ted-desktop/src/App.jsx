@@ -47,6 +47,11 @@ import ProjectFolder, { SaveToCrmModal } from "./components/layout/ProjectFolder
 import { createMiniGuard } from "./bubble/gesture.js";
 import { clipFile, localImageHandoff, serverImageHandoff } from "./lib/panel.js";
 import avatar from "./assets/avatar.webp";
+import TabBar, { MoreSheet, DEF_PINS, MAX_PINS, TOOLS } from "./components/layout/TabBar.jsx";
+import DotPage, { DOT_LEAD } from "./components/layout/DotPage.jsx";
+import DotSetup from "./components/dot/DotSetup.jsx";
+import DotChar, { cleanLook } from "./components/dot/DotChar.jsx";
+import { CloudCard, CloudComputer } from "./components/dot/Cloud.jsx";
 import { PRODUCT, kb } from "./lib/os.js";
 
 const STOP_NOTE = "Спряно изчакването. Ако Тед вече е започнал действие на сървъра, то може да бъде довършено – проверете в CRM.";
@@ -289,7 +294,7 @@ const UserRow = React.memo(function UserRow({ m, act, busy, isLast, editing }) {
 
 // One answer (Тед на сървъра or Real GPT), laid out like ChatGPT: the activity line and the approvals that wait for the
 // employee ABOVE the text (never folded away), the answer, then its results (cards), errors and notes. Memoised.
-const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking, showActs, agent, pending, approvalBusy, videoJob, media, emailBusy, emailBlockText, inProject, rgOn }) {
+const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking, showActs, agent, pending, approvalBusy, videoJob, media, emailBusy, emailBlockText, inProject, rgOn, dot }) {
   const a = () => act.current;
   const rgA = agent;
   const acts = m.actions || [];
@@ -333,10 +338,11 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
   }
   return (
     <div className="msg a" data-engine={m.engine || "local"}>
-      <span className="mav"><img src={avatar} alt="" /></span>
+      <span className={"mav" + (dot ? " dotmav" : "")}>{dot ? <DotChar look={dot.look} size={30} /> : <img src={avatar} alt="" />}</span>
       <div className="mbody">
         <div className="ans">
           {top}
+          {m.cloud ? <CloudCard m={m} name={dot ? dot.name : "Дот"} onAct={(k, mm, x) => a().cloud(k, mm, x)} /> : null}
           {showActsNow ? <ActionsCard actions={acts} /> : null}
           {m.text ? <AnswerMd text={m.text} onCanvas={(b) => a().openCanvas(b)} copy={(t) => a().copy(t)} media={media} />
             : m.streaming && !(m.engine === "realgpt" && m.agentOn) ? <ThinkingLine since={m.time} /> : null}
@@ -402,6 +408,11 @@ function App({ user, remembered, onLogout }) {
   const [consentAsk, setConsentAsk] = useState(null);
   const [conn, setConn] = useState("wait");
   const [view, setView] = useState("chat");
+  // 0.1.13.4: долната лента (телефон), „Още“, Дот и „Компютърът на Дот“
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [dotSeen, setDotSeen] = useState(() => Date.now());
+  const [pc, setPc] = useState(null); // {cid, mid, control} – отвореният облачен компютър
+  const cloudRun = useRef(null);      // {cid, mid, requestId, takeover} – текущата облачна задача
   const [active, setActive] = useState(null);
   const [caseView, setCaseView] = useState(null);
   const [draftCase, setDraftCase] = useState(null);
@@ -787,6 +798,23 @@ function App({ user, remembered, onLogout }) {
   const rgOn = S.engine === "realgpt";
   const rgTools = rgOn && rg.connected && rgConsent === "all";
   const modelLabel = rgOn ? "Real GPT" + (rgLabel ? " · " + rgLabel : "") : serverModel ? serverModel.name : "Тед";
+  // 0.1.13.4 Дот: създаденият агент (null → „Дот“ отваря настройката), неговият разговор и долната лента
+  const dotS = S.dot && typeof S.dot === "object" && S.dot.created ? S.dot : null;
+  const inDot = !!(dotS && chat && chat.dot === "main" && view === "chat");
+  const pins = Array.isArray(S.tabPins) ? S.tabPins.filter((v) => TOOLS.some((t) => t.v === v)).slice(0, MAX_PINS) : DEF_PINS;
+  const tabNow = view === "dot" || view === "dotsetup" || inDot ? "dot" : view !== "chat" && pins.includes(view) ? view : view === "chat" && !moreOpen ? "home" : "";
+  const dotBusy = !!(busy && chats.some((c) => c.dot && c.id === busy.chatId));
+  const dotNew = !!(dotS && !inDot && chats.some((c) => c.dot === "main" && (c.updatedAt || 0) > dotSeen && (c.messages || []).some((m) => m.cloud && ["confirm", "login", "user"].includes(m.cloud.status))));
+  function pinTool(v) {
+    const on = pins.includes(v);
+    const next = on ? pins.filter((x) => x !== v) : [...pins, v].slice(-MAX_PINS);
+    patch({ tabPins: next });
+    toast(on ? "Откачено от лентата." : "Закачено в лентата.");
+  }
+  const goDotRef = useRef(null); goDotRef.current = () => goDot();
+  const pcChat = pc && pc.cid ? chats.find((c) => c.id === pc.cid) : null;
+  const pcMsg = pcChat && pc.mid ? (pcChat.messages || []).find((m) => m.id === pc.mid) || null : null;
+  const pcLive = pcMsg && pcMsg.cloud && pcMsg.cloud.status === "running" ? { shot: pcMsg.cloud.shot, url: pcMsg.cloud.url, title: pcMsg.cloud.title, w: pcMsg.cloud.w, h: pcMsg.cloud.h } : null;
   const newestEmail = useMemo(() => newestEmailId(chats), [chats]);
   const mark = markOf(S);
   const visible = chats.filter((c) => !c.archived && !c.temporary);
@@ -1074,6 +1102,105 @@ function App({ user, remembered, onLogout }) {
     return { ok: true, text: c.text, cut: c.cut, files: items.filter((f) => (f.kind === "image" || f.kind === "pdf") && f.data).map((f) => ({ name: f.name, mime: f.mime, data: f.data })) };
   }
 
+  /* ---------- Дот (0.1.13.4) ---------- */
+  function wantsComputer(text, mode) {
+    if (mode === "on") return true;
+    if (mode === "off") return false;
+    return /https?:\/\/|www\.|\b[a-z0-9-]+\.(bg|com|net|eu|org|io)\b|сайт|браузър|облачния компютър|отвори (страницата|сайта|линка)|влез в|попълни|резервирай|регистрирай|запиши ме|онлайн форм|в интернет страница/i.test(text);
+  }
+  function goDot() {
+    setMoreOpen(false); setDrawer(false); closeAll();
+    if (!dotS) { setView("dotsetup"); return; }
+    setDotSeen(Date.now());
+    const c = chats.find((x) => x.dot === "main");
+    if (c) { openChat(c.id); return; }
+    const id = uid("c_"), t = now();
+    const intro = "Здравейте! Аз съм **" + dotS.name + "** – вашият постоянен агент в Тед. Кажете ми какво да следя или свърша: клиенти, огледи, имоти, поща, справки в сайтове. " +
+      "Работя стъпка по стъпка, имам свой облачен браузър и ви питам преди да изпратя, платя, публикувам или изтрия нещо. Профилът ми (Активност, Планирани, Персонализирай) е горе в лентата.";
+    setChats((cs) => [{ id, title: dotS.name, dot: "main", caseId: null, caseTitle: null, updatedAt: t, archived: false, pinned: true, temporary: false, messages: [{ id: uid("m_"), role: "assistant", text: intro, time: t, dotIntro: true }] }, ...cs]);
+    switchCanvas(id); setActive(id); setView("chat");
+  }
+  function createDot(v) {
+    patch({ dot: { name: v.name, look: cleanLook(v.look), handle: v.handle, created: now(), behavior: "", rules: [], computer: "auto", device: "phone", paused: false } }).then(() => {});
+    toast(v.name + " е създаден.");
+    setTimeout(() => goDotRef.current(), 0);
+  }
+  function updateDot(obj, kind) {
+    const cur = SRef.current.dot || {};
+    const next = { ...cur, ...obj };
+    if (kind === "rename") { next.handle = (cur.handle || "@dot").replace(/-[^-]*$|$/, "-" + (String(obj.name).toLowerCase().replace(/[^a-z0-9а-я]+/gi, "").slice(0, 20) || "dot")); setChats((cs) => cs.map((c) => (c.dot === "main" ? { ...c, title: obj.name } : c))); }
+    if (kind === "pause" && busyRef.current && busyRef.current.engine === "cloud") stop();
+    patch({ dot: next });
+  }
+  function deleteDot() {
+    const nm = (SRef.current.dot || {}).name || "Дот";
+    patch({ dot: null });
+    setChats((cs) => cs.map((c) => (c.dot ? { ...c, dot: undefined, pinned: false } : c)));
+    Promise.resolve(ted.cloud.call({ action: "reset" })).catch(() => {});
+    newChat();
+    toast(nm + " е изтрит. Разговорите останаха в чатовете.");
+  }
+  // Облачна задача в разговора с Дот: всяко извикване прави до ~8 стъпки; до 6 извиквания (после „Продължи“).
+  function runCloud(cid, userMsg, goal) {
+    const mid = uid("m_"), t0 = now();
+    updChat(cid, (c) => ({ ...c, updatedAt: t0, messages: [...c.messages, { id: mid, role: "assistant", engine: "cloud", text: "", time: t0, retry: userMsg.id, cloud: { goal, status: "running", steps: [], history: [] } }] }));
+    cloudLoop(cid, mid, goal, [], null);
+  }
+  async function cloudLoop(cid, mid, goal, history, extra) {
+    const d = SRef.current.dot || {};
+    const requestId = uid("r_");
+    cloudRun.current = { cid, mid, requestId, takeover: false };
+    setBusy({ chatId: cid, requestId, engine: "cloud", t0: now(), cut: mid });
+    updMsg(cid, mid, (m) => ({ ...m, cloud: { ...(m.cloud || {}), status: "running", pending: null, login: null, error: "" } }));
+    let hist = history || [];
+    for (let round = 0; round < 6; round++) {
+      let r;
+      try { r = await ted.cloud.call({ action: "agent", goal, behavior: [d.behavior, (d.rules || []).map((x) => x.text + " → " + x.kind).join("; ")].filter(Boolean).join(" | "), history: hist, device: d.device || "phone", ...(extra || {}) }); }
+      catch { r = { ok: false, error: "Вътрешна грешка." }; }
+      extra = null;
+      const stopped = stopReq.current.delete(requestId);
+      const take = cloudRun.current && cloudRun.current.takeover;
+      if (!r || !r.ok) { updMsg(cid, mid, (m) => ({ ...m, cloud: { ...m.cloud, status: "error", error: (r && r.error) || "Облачният браузър не отговори." } })); break; }
+      const steps = Array.isArray(r.steps) ? r.steps : [];
+      hist = hist.concat(steps.filter((x) => !["done", "ask", "confirm", "login"].includes(x.action)).map((x) => ({ action: x.action, i: x.i, url: x.url, text: x.text, say: x.say }))).slice(-30);
+      let status = r.status || "done";
+      if (status === "running" && take) status = "user";
+      else if (status === "running" && (stopped || round === 5)) status = "paused";
+      const fin = status === "done" || status === "ask";
+      updMsg(cid, mid, (m) => ({ ...m, text: fin ? (r.answer || m.text || "") : m.text,
+        cloud: { ...m.cloud, status, steps: [...(m.cloud.steps || []), ...steps].slice(-80), history: hist, shot: r.shot || m.cloud.shot, url: r.url || m.cloud.url, title: r.title || "", w: r.w, h: r.h, pending: r.pending || null, login: r.login || null, persist: r.persist } }));
+      if (status !== "running") break;
+    }
+    if (cloudRun.current && cloudRun.current.requestId === requestId) cloudRun.current = null;
+    setBusy((b) => (b && b.requestId === requestId ? null : b));
+    updChat(cid, (c) => ({ ...c, updatedAt: now() }));
+  }
+  async function cloudAct(kind, m, x) {
+    const cid = activeRef.current;
+    const c = m.cloud || {};
+    const hist = c.history || [];
+    if (kind === "open") { setPc({ cid, mid: m.id, control: c.status === "user" }); return; }
+    if (kind === "stop") { stop(); return; }
+    if (busyRef.current && kind !== "takeover") { toast("Тед още работи – изчакайте или натиснете „Спри“."); return; }
+    if (kind === "approve") { cloudLoop(cid, m.id, c.goal, hist.concat({ action: "approved", say: "Служителят одобри: " + (c.pending && c.pending.say || "") }), { approved: c.pending }); return; }
+    if (kind === "deny") { updMsg(cid, m.id, (mm) => ({ ...mm, cloud: { ...mm.cloud, status: "denied", pending: null, login: null } })); return; }
+    if (kind === "continue") { cloudLoop(cid, m.id, c.goal, hist, null); return; }
+    if (kind === "takeover") {
+      if (cloudRun.current && cloudRun.current.mid === m.id) cloudRun.current.takeover = true;
+      else updMsg(cid, m.id, (mm) => ({ ...mm, cloud: { ...mm.cloud, status: "user", pending: null, login: null } }));
+      setPc({ cid, mid: m.id, control: true }); return;
+    }
+    if (kind === "return") { setPc(null); cloudLoop(cid, m.id, c.goal, hist.concat({ action: "user", say: "Служителят пое управлението и го върна – продължи от текущата страница" }), null); return; }
+    if (kind === "signin") {
+      const d = SRef.current.dot || {};
+      setBusy({ chatId: cid, requestId: uid("r_"), engine: "cloud", t0: now(), cut: m.id });
+      let r; try { r = await ted.cloud.call({ action: "signin", fields: x, submit: c.login && c.login.submit, device: d.device || "phone" }); } catch { r = { ok: false, error: "Вътрешна грешка." }; }
+      setBusy(null);
+      if (!r || !r.ok) { updMsg(cid, m.id, (mm) => ({ ...mm, cloud: { ...mm.cloud, status: "error", error: (r && r.error) || "Входът не успя." } })); return; }
+      cloudLoop(cid, m.id, c.goal, hist.concat({ action: "login", say: "Служителят въведе данните за вход в " + ((c.login && c.login.domain) || "сайта") }), null);
+    }
+  }
+
   function send(textArg, opts) {
     const o = opts || {};
     const fromInput = textArg == null;
@@ -1088,6 +1215,9 @@ function App({ user, remembered, onLogout }) {
     const cur = o.fresh ? null : chat;
     const sendCase = cur ? cur.caseId : (o.fresh ? null : draftCase);
     const prior = cur ? (o.replaceFrom != null ? cur.messages.slice(0, o.replaceFrom) : cur.messages) : [];
+    // 0.1.13.4: разговорът с Дот – скрит увод (име, поведение, правила) към сървъра; задача за сайт → облачния браузър
+    const dotNow = cur && cur.dot === "main" && dotS ? dotS : null;
+    const lead = dotNow && engine !== "realgpt" ? DOT_LEAD(dotNow) : "";
     // Hints armed for Real GPT and then sent to the server become the same visible prefix the server path uses.
     const text = engine === "realgpt" ? typed : useHints.map((h) => (hintOf(h) || {}).prefix || "").filter((p) => p && !typed.startsWith(p)).join("") + typed;
 
@@ -1108,7 +1238,7 @@ function App({ user, remembered, onLogout }) {
       const pdfs = useFiles.filter((f) => f.kind === "pdf");
       if (serverModel && imgs.length && !serverModel.vision) { toast("Избраният модел не приема снимки – изберете друг модел или махнете снимката."); done(""); return; }
       if (serverModel && pdfs.length && !serverModel.pdf) { toast("Избраният модел не приема PDF – изберете друг модел или махнете файла."); done(""); return; }
-      if (text.length > LIMITS.serverText) { toast("Съобщението е твърде дълго (над 8000 знака)."); done(""); return; }
+      if (text.length + lead.length > LIMITS.serverText) { toast("Съобщението е твърде дълго (над 8000 знака)."); done(""); return; }
     }
     const prep = prepare(engine, text, useFiles);
     if (!prep.ok) { toast(prep.error); done(""); return; }
@@ -1116,7 +1246,7 @@ function App({ user, remembered, onLogout }) {
     const names = useFiles.filter((f) => f.kind !== "ref").map((f) => "[Прикачен файл: " + f.name + "]");
     const refs = useFiles.filter((f) => f.kind === "ref").map((f) => f.line);
     const userMsg = { id: uid("m_"), role: "user", text, files: useFiles.map(chipOf), hist: [text, ...refs, ...names].filter(Boolean).join("\n"), time: now(), ...(o.voice ? { voice: true } : {}), ...(engine === "realgpt" && useHints.length ? { hints: useHints } : {}) };
-    payloads.current.set(userMsg.id, { text, items: useFiles });
+    payloads.current.set(userMsg.id, { text: lead + text, items: useFiles });
 
     let cid = cur ? cur.id : null;
     if (!cid) {
@@ -1147,6 +1277,7 @@ function App({ user, remembered, onLogout }) {
     }
 
     addUser([userMsg]);
+    if (dotNow && engine !== "realgpt" && !useFiles.length && wantsComputer(text, dotNow.computer)) { runCloud(cid, userMsg, text); return; }
     if (engine !== "realgpt" || consentRef.current !== "all") { if (sendCase && !(o.fresh ? false : (cur ? cur.temporary : temp))) intoFolder(useFiles, cid, sendCase); }
     run(cid, prior, userMsg, { engine, caseId: sendCase, onDone: o.onDone, voice: !!o.voice, hints: useHints, temporary: o.fresh ? false : (cur ? !!cur.temporary : temp) });
   }
@@ -1319,6 +1450,7 @@ function App({ user, remembered, onLogout }) {
   function stop() {
     const b = busyRef.current;
     if (!b) return;
+    if (b.engine === "cloud") { stopReq.current.add(b.requestId); toast("Спира след текущата стъпка в облачния браузър…"); return; }
     if (b.engine === "realgpt") stopReq.current.add(b.requestId);
     Promise.resolve(b.engine === "realgpt" ? ted.realgpt.cancel(b.requestId) : ted.api.cancel(b.requestId)).catch(() => {});
   }
@@ -1561,6 +1693,7 @@ function App({ user, remembered, onLogout }) {
     onNew: () => newChat(), onSearch: () => { setModal("search"); setDrawer(false); }, openView, onPersonal: () => openSettings("personal"),
     cases, caseView, openCase, newCase: () => { closeAll(); setDrawer(false); setModal("newCase"); }, onCaseMenu: (e, cs) => openPop("case-" + cs.id, e, cs), refreshCases,
     pinned, recent: recentChats, total: visible.length, chatRow, fold, setFold,
+    dot: dotS, onDot: goDot, dotOn: tabNow === "dot",
   };
 
   // Чат | Работа: on a page (Проекти, Библиотека…) the toggle opens that mode's start screen, as in ChatGPT.
@@ -1623,6 +1756,7 @@ function App({ user, remembered, onLogout }) {
     copy, setInput, focusComposer, setEditing, resendEdited, setLb, toggleSpeak, openCanvas, regenerate, retry, textOnly, toast, manageUsage,
     send: (t, o) => send(t, o), confirmEmail: (mid) => chat && confirmEmail(chat.id, mid), decide, attachRefs, openPop, openRealGpt: () => setModal("realgpt"),
     saveToFolder, openVideo: (v) => openVideo(v), uploadHere: startPropertyUpload, collectHere, openPanel, cont,
+    cloud: (k, m, x) => cloudAct(k, m, x),
   };
 
   const lastA = chat ? [...chat.messages].reverse().find((x) => x.role === "assistant") : null;
@@ -1637,6 +1771,17 @@ function App({ user, remembered, onLogout }) {
     const next = { id: chat.id, n: shownN + THREAD_STEP };
     startTransition(() => setWin(next));
   }
+  // Разговорът с Дот: лента с героя, името, @handle, състоянието, „Компютър“ и „Профил“ (Активност · Персонализирай)
+  const DotBar = inDot ? (
+    <div className="dotbar" data-testid="dotbar">
+      <button className="dotbar-who" onClick={() => setView("dot")} aria-label={"Профил на " + dotS.name}>
+        <DotChar look={dotS.look} size={36} busy={dotBusy} paused={!!dotS.paused} />
+        <span className="tx"><b>{dotS.name}</b><small>{dotS.handle || "@dot"} · {dotS.paused ? "На пауза" : dotBusy ? "Работи…" : "Готов"}</small></span>
+      </button>
+      <button className="b sm" onClick={() => setPc({ control: false })} data-testid="dotbar-computer"><Icon n="monitor" />Компютър</button>
+      <button className="b sm" onClick={() => setView("dot")} data-testid="dotbar-profile"><Icon n="clock" />Активност</button>
+    </div>
+  ) : null;
   const Thread = chat ? (
     <div className="thread cg-thread" ref={threadRef} onScroll={(e) => {
       const el = e.currentTarget; const b2 = el.scrollHeight - el.scrollTop - el.clientHeight < 90; if (b2 !== atBottom) setAtBottom(b2);
@@ -1653,7 +1798,7 @@ function App({ user, remembered, onLogout }) {
             <AnswerRow key={m.id} m={m} act={act} busy={!!busy} isLast={!!lastA && lastA.id === m.id} speaking={speaking === m.id} showActs={!!S.showActs}
               agent={rgA} pending={live ? (approvals[m.requestId] || NONE) : NONE} approvalBusy={live ? approvalBusy : null}
               videoJob={rgA && rgA.video ? (videoJobs[rgA.video.jobId] || null) : null} media={rgA ? mediaOf(rgA) : null}
-              emailBusy={emailBusy === m.id} emailBlockText={m.email ? emailBlock(m, newestEmail, Date.now(), mark) : null} inProject={!!chat.caseId && !chat.temporary} rgOn={rgOn && !!(m.panel || m.video)} />
+              emailBusy={emailBusy === m.id} emailBlockText={m.email ? emailBlock(m, newestEmail, Date.now(), mark) : null} inProject={!!chat.caseId && !chat.temporary} rgOn={rgOn && !!(m.panel || m.video)} dot={chat.dot === "main" ? dotS : null} />
           );
         })()))}
         {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} onStop={stop} /> : null}
@@ -1875,7 +2020,11 @@ function App({ user, remembered, onLogout }) {
       : view === "scheduled" ? <ScheduledPage read={read} toast={toast} missed={missed} onRunNow={(t) => { setMissed((x) => x.filter((y) => y.id !== t.id)); runTask(t); }} onDismissMissed={(tid) => setMissed((x) => x.filter((y) => y.id !== tid))} rgReady={rg.connected && rg.planEnabled !== false} />
         : view === "library" ? <LibraryPage chats={chats} openChat={openChat} toast={toast} cases={cases} />
           : view === "plugins" ? <PluginsPage pl={pl} />
-            : view === "case" ? CasePage : (chat ? Thread : HomeView);
+            : view === "case" ? CasePage
+              : view === "dotsetup" ? <DotSetup owner={firstName(user.name) || ""} onDone={createDot} onPlugins={() => openView("plugins")} />
+                : view === "dot" && dotS ? <DotPage dot={dotS} chats={chats} busy={busy} onUpdate={updateDot} onMessage={goDot} onComputer={() => setPc({ control: false })}
+                    openChat={(id) => openChat(id)} openView={openView} onPersonal={sideProps.onPersonal} onDelete={deleteDot} toast={toast} />
+                  : (chat ? (inDot ? <>{DotBar}{Thread}</> : Thread) : HomeView);
   const notify = { ...NOTIFY_DEF, ...(S.notify && typeof S.notify === "object" ? S.notify : {}) };
   // The ChatGPT panel: never in the bubble or the mini chat (§22) – it comes back with the normal window.
   const cgpShown = cgp && winMode === "normal";
@@ -1903,7 +2052,15 @@ function App({ user, remembered, onLogout }) {
             {socShown ? <SocialPanel phone={cgpNarrow} st={socSt} onSite={openSocial} onClose={closeSocial} toast={toast} /> : null}
             {cgpShown ? <ChatGptPanel phone={cgpNarrow} st={cgpSt} onClose={closePanel} onAddImage={addPanelImage} adding={cgpAdding} onRect={(b) => { cgpRect.current = b; }} toast={toast} notice={cgpNarrow ? toastMsg : null} /> : null}
           </div>
+          {phone ? <TabBar tab={tabNow} pins={pins} dot={dotS} dotBusy={dotBusy} dotNew={dotNew} onHome={() => { setMoreOpen(false); newChat(); }} onDot={goDot}
+            onTool={(v) => { setMoreOpen(false); openView(v); }} onMore={() => setMoreOpen((o) => !o)} moreOpen={moreOpen} /> : null}
         </main>
+        {moreOpen ? <MoreSheet pins={pins} onOpen={(v) => { setMoreOpen(false); openView(v); }} onPin={pinTool} onSettings={() => { setMoreOpen(false); openSettings("general"); }}
+          onPersonal={() => { setMoreOpen(false); openSettings("personal"); }} onClose={() => setMoreOpen(false)} /> : null}
+        {pc ? <CloudComputer name={dotS ? dotS.name : "Дот"} device={dotS ? dotS.device : "phone"} controlling={!!pc.control} live={pcLive} toast={toast}
+          onTakeover={() => { if (pc.mid) { const mm = pcMsg; if (mm) cloudAct("takeover", mm); else setPc({ ...pc, control: true }); } else setPc({ ...pc, control: true }); }}
+          onReturn={() => { if (pc.mid && pcMsg && pcMsg.cloud && pcMsg.cloud.status === "user") cloudAct("return", pcMsg); else setPc({ ...pc, control: false }); }}
+          onClose={() => setPc(null)} /> : null}
         <input ref={filesInRef} className="file-in" data-testid="files-in" type="file" multiple onChange={(e) => { attach(Array.from(e.target.files)); e.target.value = ""; }} />
         {popContent()}
         {modalContent()}

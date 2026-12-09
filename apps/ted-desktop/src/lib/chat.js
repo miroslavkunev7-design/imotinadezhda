@@ -245,6 +245,8 @@ export function cleanChats(list, opts) {
         const { stopped, ...rest } = m; // eslint-disable-line no-unused-vars
         messages.push({ ...rest, interrupted: true, error: { text: SESSION_CUT_PLAIN_TEXT, code: "interrupted" } });
       }
+      // 0.1.13.4: a cloud-browser task of Дот that was running when Ted closed waits with „Продължи“.
+      else if (m.cloud && m.cloud.status === "running") messages.push({ ...m, cloud: { ...m.cloud, status: "paused" } });
       else messages.push(m);
     }
     return { ...c, title: String(c.title || "Чат"), updatedAt: Number(c.updatedAt) || 0, messages };

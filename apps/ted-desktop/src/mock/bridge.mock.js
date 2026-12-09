@@ -1138,6 +1138,23 @@ export function createMockBridge() {
       },
       transcribe: async () => { calls.transcribe += 1; site("voice.transcribe"); await sleep(120); return { ok: true, text: "Тестова диктовка" }; },
     },
+    cloud: {
+      // „Компютърът на Дот“ (§24.1): тестов облачен браузър – снимка-заместител, агент с 2 стъпки и после „готово“
+      call: async (args) => {
+        const a = args || {}; calls.cloud = calls.cloud || []; calls.cloud.push(a.action); site("cloud.call");
+        if (!["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset"].includes(a.action)) return { ok: false, error: "Невалидно действие за облачния браузър.", code: "invalid" };
+        await sleep(60);
+        if (a.action === "reset") return { ok: true };
+        const shot = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
+        const base = { ok: true, shot, w: 412, h: 800, url: a.url || "https://www.imot.bg/", title: "Тестова страница", persist: true };
+        if (a.action !== "agent") return base;
+        const n = (a.history || []).length;
+        if (/вход|login/i.test(a.goal)) return { ...base, status: "login", answer: "Сайтът иска вход.", steps: [{ action: "login", say: "Сайтът иска вход" }], login: { domain: "www.imot.bg", fields: [{ i: 1, label: "Имейл", secret: false }, { i: 2, label: "Парола", secret: true }], submit: 3 } };
+        if (/изпрати|send/i.test(a.goal) && !a.approved && !(a.history || []).some((h) => h && h.action === "approved")) return { ...base, status: "confirm", answer: "Ще натисна „Изпрати запитване“ към собственика.", steps: [{ action: "confirm", say: "Чакам одобрение" }], pending: { action: "click", i: 4, x: 200, y: 600, say: "Изпращам запитването", label: "Изпрати" } };
+        if (n < 2) return { ...base, status: "running", steps: [{ action: "goto", url: "https://www.imot.bg/", say: "Отварям imot.bg" }] };
+        return { ...base, status: "done", answer: "Намерих 3 обяви в Шумен до 90 000 € (тестов отговор).", steps: [{ action: "done", say: "Готово" }] };
+      },
+    },
     store: {
       getSettings: async () => clone(settings),
       setSettings: async (patch) => { settings = { ...settings, ...(patch || {}) }; return clone(settings); },

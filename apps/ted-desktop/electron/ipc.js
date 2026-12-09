@@ -163,7 +163,31 @@ export function cleanSettingsPatch(patch) {
   if ("instructions" in p) p.instructions = typeof p.instructions === "string" ? p.instructions.slice(0, 1500) : "";
   if ("mode" in p && p.mode !== "chat" && p.mode !== "work") p.mode = "chat";
   if ("notify" in p) p.notify = { scheduled: !(isObj(p.notify) && p.notify.scheduled === false), updates: !(isObj(p.notify) && p.notify.updates === false) };
+  // 0.1.13.4: закачените инструменти в долната лента и Дот (името, външният вид, поведението, правилата)
+  if ("tabPins" in p) p.tabPins = Array.isArray(p.tabPins) ? [...new Set(p.tabPins.filter((v) => TAB_TOOLS.includes(v)))].slice(0, 2) : ["projects"];
+  if ("dot" in p) p.dot = cleanDot(p.dot);
   return p;
+}
+
+const TAB_TOOLS = ["projects", "library", "scheduled", "plugins", "agents"];
+const LOOK_KEYS = ["shape", "color", "eyes", "mouth", "glasses", "acc", "hat", "bg", "motion"];
+const RULE_KINDS = ["auto", "say", "ask", "you"];
+function cleanDot(d) {
+  if (!isObj(d)) return null;
+  const str = (v, n) => (typeof v === "string" ? v.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim().slice(0, n) : "");
+  const look = {};
+  if (isObj(d.look)) for (const k of LOOK_KEYS) if (typeof d.look[k] === "string" && /^#?[a-z0-9-]{1,24}$/i.test(d.look[k])) look[k] = d.look[k];
+  return {
+    name: str(d.name, 24) || "Дот",
+    handle: /^@[a-z0-9а-я-]{1,60}$/i.test(String(d.handle || "")) ? d.handle : "@dot",
+    look,
+    behavior: str(d.behavior, 1500),
+    rules: (Array.isArray(d.rules) ? d.rules : []).filter((r) => isObj(r) && str(r.text, 160)).slice(0, 20).map((r) => ({ text: str(r.text, 160), kind: RULE_KINDS.includes(r.kind) ? r.kind : "ask" })),
+    computer: ["auto", "on", "off"].includes(d.computer) ? d.computer : "auto",
+    device: d.device === "desktop" ? "desktop" : "phone",
+    paused: d.paused === true,
+    created: Number.isFinite(d.created) && d.created > 0 ? d.created : Date.now(),
+  };
 }
 
 function decodeBase64(data, maxChars) {
@@ -190,7 +214,7 @@ const NO_SOCIAL_ERR = { ok: false, code: "unavailable", error: "Чатовете
 const NO_SOCIAL = { open: () => NO_SOCIAL_ERR, setBounds: () => ({ ok: false, code: "unavailable" }), reload: () => NO_SOCIAL_ERR, openInBrowser: () => NO_SOCIAL_ERR, close: () => ({ ok: true }) };
 const panelResult = (r) => (r && r.ok ? { ok: true } : { ok: false, code: String((r && r.code) || "error"), ...(r && r.error ? { error: String(r.error) } : {}) });
 
-export function createHandlers({ appApi, session, assistant, tools, email, voice, settings, chats, realgpt, confirm, files, video, scheduled, updater, browser, pages, projects, imageProvenance, windowApi, chatgptPanel, socialPanel }) {
+export function createHandlers({ appApi, session, assistant, tools, email, voice, cloud, settings, chats, realgpt, confirm, files, video, scheduled, updater, browser, pages, projects, imageProvenance, windowApi, chatgptPanel, socialPanel }) {
   // Pictures MAIN itself handed to the window (browse/provenance.js); without one nothing loads without a click.
   const imgProv = imageProvenance || createImageProvenance();
   const win = windowApi || NO_WINDOW;
@@ -260,6 +284,7 @@ export function createHandlers({ appApi, session, assistant, tools, email, voice
 
     "ted:voice.tts": (args) => (isObj(args) && size(args) <= 16 * KB ? voice.tts({ text: args.text, voice: args.voice, style: args.style }) : bad()),
     "ted:voice.transcribe": (args) => (isObj(args) && isStr(args.mime, 100) && isStr(args.data, 4 * MB) ? voice.transcribe({ mime: args.mime, data: args.data }) : bad()),
+    "ted:cloud.call": (args) => (isObj(args) && size(args) <= 64 * KB && cloud ? cloud.call(args) : bad()),
 
     "ted:store.getSettings": () => settings.get(),
     "ted:store.setSettings": (patch) => (isObj(patch) && size(patch) <= 64 * KB ? settings.set(cleanSettingsPatch(patch)) : settings.get()),

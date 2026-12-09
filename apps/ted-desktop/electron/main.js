@@ -14,6 +14,7 @@ import { createAssistant } from "./backend/assistant.js";
 import { createTools } from "./backend/tools.js";
 import { createEmail } from "./backend/email.js";
 import { createVoice } from "./backend/voice.js";
+import { createCloud } from "./backend/cloud.js";
 import { createRealGpt } from "./realgpt/index.js";
 import { createLibrary } from "./library.js";
 import { createFiles } from "./files.js";
@@ -162,6 +163,7 @@ function start() {
     // http: the public GETs of the tool manifest and role prompts (no token is attached there).
     const tools = createTools({ session, log, http });
     const voice = createVoice({ session });
+    const cloud = createCloud({ session }); // сесиите на облачния браузър – само в паметта (криптирани от сървъра)
     const chats = createChats({ secureStore, userId: crmUserId });
 
     // Native confirmation for anything that sends or deletes. "Cancel" is the default button.
@@ -322,7 +324,7 @@ function start() {
       if (channel === "ted:realgpt.approve") { bubble.decided(); return null; } // „!“ off: the employee decided
       return channel === "ted:api.chat" || channel === "ted:realgpt.send" ? bubble.track() : null;
     };
-    registerIpc({ ipcMain, isTrusted: security.isApp, isMainSender, observe, log, appApi, session, assistant, tools, email, voice, settings, chats, realgpt, confirm, files, video, scheduled, updater, browser, pages, projects, imageProvenance, windowApi, chatgptPanel: panel, socialPanel: social });
+    registerIpc({ ipcMain, isTrusted: security.isApp, isMainSender, observe, log, appApi, session, assistant, tools, email, voice, cloud, settings, chats, realgpt, confirm, files, video, scheduled, updater, browser, pages, projects, imageProvenance, windowApi, chatgptPanel: panel, socialPanel: social });
 
     registerAppProtocol({ protocol, root: path.join(app.getAppPath(), "dist") });
     session.init();

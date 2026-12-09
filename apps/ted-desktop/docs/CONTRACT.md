@@ -1899,3 +1899,27 @@ Subscriptions in preload: `social.onState` (channel `ted:social.state`).
 IPC (`ipc.js`): `ted:social.open` accepts only `{site}` with one of the three names (MAIN knows each address itself);
 `setBounds` and `openInBrowser` as §23. Without a controller every channel answers `unavailable`. The web build (Chrome)
 cannot show these sites inside a page: `open` opens a small window next to Ted and answers `{ok:false, code:"external"}`.
+
+### 24.1 „Компютърът на Дот“ – облачният браузър (0.1.13.4)
+
+Why: Dots of ChatGPT have „their own computer and browser in the cloud“ with **Take over** / **Return control** and a
+private sign-in form. Тед's Дот gets the same: a real Chromium on the site's server (`api/_cloud-browser.js`, reached as
+`/api/voice?fn=browser` – the Hobby plan allows 12 functions, so it is not a new function), driven over the Chrome DevTools
+Protocol with Node's built-in WebSocket (no npm packages; the MIT serverless Chromium build is downloaded once into `/tmp`).
+Staff only (CRM bearer + `nd_is_staff`). Top-level navigations only to public http(s) hosts (DNS checked; private, loopback,
+link-local and metadata addresses are refused). The agent step (a model looks at the screenshot and the numbered elements)
+stops with `confirm` before anything that sends, buys, pays, publishes, deletes, subscribes or registers, and with `login`
+for a sign-in; passwords are typed only from the private form, never by the model, never logged or returned. Site sessions
+(cookies + address) come back only sealed (AES-256-GCM, server key, bound to the CRM user); MAIN keeps them in memory, the
+web build in localStorage – neither reads them.
+
+```
+ted.cloud.call({action, device?:"phone"|"desktop", ...}) -> CloudResult | {ok:false, code, error}
+  action "status"|"look"                       -> current screenshot
+  action "agent"  {goal, behavior?, url?, history?, approved?:{i,x,y,say}}  -> up to ~8 steps in one call
+  action "goto" {url} | "click" {i}|{x,y} | "type" {text, i?, enter?} | "key" {key} | "scroll" {dy} | "back" | "wait"  (take-over)
+  action "signin" {fields:[{i, value}], submit?} -> the private sign-in form (values are not stored or returned)
+  action "reset"                               -> forgets the cloud browser's sessions
+CloudResult = {ok:true, shot:"data:image/jpeg;base64,…", w, h, url, title, persist, status?:"running"|"done"|"confirm"|"login"|"ask",
+               answer?, steps?:[{action, say, url?, i?, error?}], pending?:{action:"click", i, x, y, say, label}, login?:{domain, fields:[{i,label,secret}], submit}}
+```

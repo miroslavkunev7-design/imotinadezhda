@@ -3,6 +3,8 @@ import Icon from "../Icon.jsx";
 import ColorIcon from "../ColorIcon.jsx";
 import logo from "../../assets/logo.png";
 import { kb } from "../../lib/os.js";
+import DotChar from "../dot/DotChar.jsx";
+import avatar from "../../assets/avatar.webp";
 
 // Rows shared by the desktop sidebar and the phone drawer (ChatGPT desktop order: Проекти, Планирани, Библиотека,
 // Плъгини, Агенти). `view` ids of App.jsx. `icon` names a full-colour art of ColorIcon.jsx (0.1.5).
@@ -58,7 +60,7 @@ export function ChatSections({ pinned, recent, total, chatRow, fold, setFold, on
 // Плъгини · Агенти · Закачени · Чатове · профил. Collapsed = icon rail of the same rows.
 export default function Sidebar(p) {
   const { S, setMini, drawer, setDrawer, view, active, me, onMe, meOpen, onNew, onSearch, openView, cases, caseView, openCase, newCase, onCaseMenu, refreshCases,
-    pinned, recent, total, chatRow, fold, setFold } = p;
+    pinned, recent, total, chatRow, fold, setFold, dot, onDot, dotOn } = p;
   const on = (v) => (view === v || (v === "projects" && view === "case") ? " on" : "");
   return (
     <aside className={"side cg" + (S.mini ? " min" : "") + (drawer ? " open" : "")} aria-label="Странична лента">
@@ -80,6 +82,8 @@ export default function Sidebar(p) {
         {!S.mini ? <CaseList cases={cases} caseView={caseView} view={view} openCase={openCase} newCase={newCase} onCaseMenu={onCaseMenu} refreshCases={refreshCases} onAll={() => openView("projects")} /> : null}
         <nav className="side-nav flat">
           {NAV.slice(1).map((n) => <button key={n.v} className={"nav" + on(n.v)} onClick={() => openView(n.v)} data-testid={n.tid} title={n.title}><ColorIcon n={n.icon} /><span>{n.name}</span></button>)}
+          {onDot ? <button className={"nav n-dot" + (dotOn ? " on" : "")} onClick={onDot} data-testid="side-dot" title="Постоянният агент на Тед – работи сам, със свой облачен компютър">
+            <span className="nav-dot">{dot && dot.look ? <DotChar look={dot.look} size={22} paused={!!dot.paused} /> : <img src={avatar} alt="" />}</span><span>{(dot && dot.name) || "Дот"}</span></button> : null}
         </nav>
         <ChatSections pinned={pinned} recent={recent} total={total} chatRow={chatRow} fold={fold} setFold={setFold} onAll={onSearch} />
       </div>

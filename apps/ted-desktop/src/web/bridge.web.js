@@ -8,6 +8,7 @@ import { createSession } from "../../electron/backend/session.js";
 import { createAssistant } from "../../electron/backend/assistant.js";
 import { createTools } from "../../electron/backend/tools.js";
 import { createVoice } from "../../electron/backend/voice.js";
+import { createCloud } from "../../electron/backend/cloud.js";
 import { createEmail } from "../../electron/backend/email.js";
 
 const VERSION = typeof __TED_VERSION__ !== "undefined" ? __TED_VERSION__ : "web";
@@ -141,6 +142,8 @@ export function createWebBridge() {
   const assistant = createAssistant({ session, log });
   const tools = createTools({ session, log, http });
   const voice = createVoice({ session });
+  /* облачният браузър: криптираната сесия (бисквитките на сайтовете) се пази в този браузър, за влезлия служител */
+  const cloud = createCloud({ session, store: { get: (u) => LS.get("cloud:" + u, null), set: (u, v) => (v ? LS.set("cloud:" + u, v) : LS.del("cloud:" + u)) } });
   const email = createEmail({ tools, confirm: ask });
   const written = (r) => (r.ok ? { ok: true, result: r.result } : { ok: false, error: r.error, ...(r.maybeExecuted ? { maybeExecuted: true } : {}) });
   const uid = () => { const s = session.state(); return s.status === "signedIn" ? s.user.id : "anon"; };
@@ -197,11 +200,36 @@ export function createWebBridge() {
   /* ---- планирани задачи: проверка всяка минута, докато прозорецът е отворен ---- */
   const schedKey = () => "sched:" + uid();
   const schedList = () => LS.get(schedKey(), []);
-  setInterval(() => {
+  // 0.1.13.4: „at“ is an ISO string (Number() of it was NaN – nothing ever fired); a repeating task moves on to its next
+  // run (Всеки ден / В делнични дни / Всяка седмица / Всеки месец) instead of firing once.
+  const whenOf = (t) => { const v = t.nextAt || t.at; const n = typeof v === "number" ? v : Date.parse(v || ""); return Number.isFinite(n) ? n : 0; };
+  const nextAfter = (from, repeat, now) => {
+    const d = new Date(from);
+    const step = () => {
+      if (repeat === "daily") d.setDate(d.getDate() + 1);
+      else if (repeat === "weekdays") { do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6); }
+      else if (repeat === "weekly") d.setDate(d.getDate() + 7);
+      else if (repeat === "monthly") d.setMonth(d.getMonth() + 1);
+      else return false;
+      return true;
+    };
+    for (let i = 0; i < 4000; i++) { if (!step()) return 0; if (d.getTime() > now) return d.getTime(); }
+    return 0;
+  };
+  const schedTick = () => {
     const now = Date.now(); const items = schedList(); let changed = false;
-    items.forEach((t) => { const due = Number(t.nextAt || t.at || 0); if (t.enabled !== false && due && due <= now && !t.firedAt) { t.firedAt = now; changed = true; dueHub.emit({ task: t, missed: now - due > 5 * 60000 }); } });
+    items.forEach((t) => {
+      const due = whenOf(t);
+      if (t.enabled === false || !due || due > now || t.firedAt) return;
+      changed = true;
+      dueHub.emit({ task: { ...t }, missed: now - due > 5 * 60000 });
+      const nx = t.repeat && t.repeat !== "none" ? nextAfter(due, t.repeat, now) : 0;
+      if (nx) { t.nextAt = nx; t.nextRun = new Date(nx).toISOString(); delete t.firedAt; } else t.firedAt = now;
+    });
     if (changed) LS.set(schedKey(), items);
-  }, 60000);
+  };
+  setInterval(schedTick, 60000);
+  setTimeout(schedTick, 4000);
 
   function openWin(url) {
     if (url.startsWith("mailto:")) {
@@ -274,6 +302,7 @@ export function createWebBridge() {
     },
     email: { confirmSend: (args) => email.confirmSend(args || {}) },
     voice: { tts: (args) => voice.tts(args || {}), transcribe: (args) => voice.transcribe(args || {}) },
+    cloud: { call: (args) => cloud.call(args || {}) },
     store: {
       getSettings: async () => LS.get("settings", {}),
       setSettings: async (patch) => {
@@ -391,7 +420,7 @@ export function createWebBridge() {
     },
     scheduled: {
       list: async () => ({ ok: true, items: schedList() }),
-      save: async (task) => { if (!task || typeof task !== "object") return { ok: false, error: "Невалидна задача.", code: "invalid" }; const items = schedList(); const item = { ...task, id: task.id || rid("t_") }; delete item.firedAt; const i = items.findIndex((x) => x.id === item.id); if (i >= 0) items[i] = item; else items.push(item); LS.set(schedKey(), items); return { ok: true, item }; },
+      save: async (task) => { if (!task || typeof task !== "object") return { ok: false, error: "Невалидна задача.", code: "invalid" }; const items = schedList(); const item = { ...task, id: task.id || rid("t_") }; delete item.firedAt; delete item.nextAt; delete item.nextRun; { const at = Date.parse(item.at || ""); const nowT = Date.now(); if (Number.isFinite(at) && at <= nowT && item.repeat && item.repeat !== "none") { const nx = nextAfter(at, item.repeat, nowT); if (nx) { item.nextAt = nx; item.nextRun = new Date(nx).toISOString(); } } } const i = items.findIndex((x) => x.id === item.id); if (i >= 0) items[i] = item; else items.push(item); LS.set(schedKey(), items); return { ok: true, item }; },
       remove: async (id) => { LS.set(schedKey(), schedList().filter((x) => x.id !== id)); return { ok: true }; },
       onDue: (cb) => dueHub.on(cb),
     },

@@ -13,10 +13,10 @@ test("sidebar: ChatGPT order with our sections; collapse to an icon rail and bac
   const side = page.locator("aside.side");
   await expect(side.getByTestId("side-search-ic")).toBeVisible();
   await expect(side.getByTestId("side-toggle")).toBeVisible();
-  // Нов чат · Търсене · Проекти (+ казуси) · Планирани · Библиотека · Плъгини · Агенти · Чатове · профил
+  // Нов чат · Търсене · Проекти (+ казуси) · Планирани · Библиотека · Плъгини · Агенти · Дот (0.1.13.4) · Чатове · профил
   const order = await testIds(side.locator("[data-testid^='side-'], [data-testid='case-list'], [data-testid='me-btn']"));
   expect(order.filter((x) => !["side-search-ic", "side-toggle"].includes(x))).toEqual(
-    ["side-new", "side-search", "side-projects", "case-list", "side-scheduled", "side-library", "side-plugins", "side-agents", "side-chats", "me-btn"]);
+    ["side-new", "side-search", "side-projects", "case-list", "side-scheduled", "side-library", "side-plugins", "side-agents", "side-dot", "side-chats", "me-btn"]);
   for (const [id, name] of [["side-new", "Нов чат"], ["side-search", "Търсене в чатовете"], ["side-projects", "Проекти"], ["side-scheduled", "Планирани"], ["side-library", "Библиотека"], ["side-plugins", "Плъгини"], ["side-agents", "Агенти"]]) {
     await expect(side.getByTestId(id)).toContainText(name);
   }
