@@ -13,6 +13,15 @@ html.rail #ndside.lx-rail::before,html.rail #ndside.lx-rail::after{display:none}
 #ndside.lx-rail .sb-logo svg{position:absolute;left:0;top:0;width:151u;height:190u;overflow:visible}
 #ndside.lx-rail .sb-logo img{position:absolute;left:8u;top:44u;width:135u;height:58u;object-fit:contain}
 
+/* ЕДНО лого (референция „CRM Начало“): белият панел с логото е горе вляво и от него тръгва хедърът.
+   Панелът излиза над хедъра на страницата (640×206u, като в отворените карти); страничният панел под него остава същият. */
+#ndside.lx-rail .sb-logo.one{z-index:2;pointer-events:none}
+#ndside.lx-rail .sb-logo.one svg{width:640u;height:180u;pointer-events:none}
+#ndside.lx-rail .sb-logo.one img{left:48u;top:4u;width:312u;height:128u;pointer-events:auto;filter:drop-shadow(0 2u 3u rgba(120,40,10,.18))}
+/* хедърът на всяка страница вече няма собствено лого и собствен бял панел – само залезът, сатенът и заглавието */
+html.rail.nd-one #canvas .top .logo-img,html.rail.nd-one #canvas .top img.logo,html.rail.nd-one #top img.logo{display:none!important}
+html.rail.nd-one #canvas .swoosh path[fill="url(#creamg)"],html.rail.nd-one #canvas .swoosh path[stroke-width="4"],html.rail.nd-one #canvas .swoosh path[stroke="#fff6d6"]{display:none}
+
 #ndside.lx-rail .sb-nav{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:0;width:100%;padding:9u 12u 0 13u;overflow:visible}
 #ndside.lx-rail .sb-nav>.nv:first-child,#ndside.lx-rail .sb-nav>.nv:last-child{margin-top:0;margin-bottom:0}
 #ndside.lx-rail .sb-grp{flex:1 1 0;min-height:0;max-height:95u;display:flex;flex-direction:column;gap:0}

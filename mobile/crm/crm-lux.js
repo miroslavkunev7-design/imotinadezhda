@@ -134,7 +134,19 @@
     });
     var ted = side.querySelector(".sb-ted img"); if (ted) ted.src = IC + "sidebar-ted.webp";
     var logo = side.querySelector(".sb-logo");
-    if (logo) logo.innerHTML = '<svg viewBox="0 0 151 190" aria-hidden="true"><defs>' +
+    /* едно лого: големият бял панел със златната дъга (същата линия като в отворените карти) излиза над хедъра на страницата */
+    var ONE = "M582 -3 C541 10 500 38 470 67 C444 93 432 128 402 153 C370 179 334 195 280 197 C226 199 186 187 140 173 C96 160 46 158 -4 171";
+    if (logo) { logo.classList.add("one"); document.documentElement.classList.add("nd-one"); logo.innerHTML = '<svg viewBox="0 0 640 206" preserveAspectRatio="none" aria-hidden="true"><defs>' +
+      '<linearGradient id="lxow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#fffaf3"/><stop offset="1" stop-color="#f7e8d6"/></linearGradient>' +
+      '<linearGradient id="lxog" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d59a22"/><stop offset=".16" stop-color="#ffe9a0"/><stop offset=".36" stop-color="#eaa92c"/><stop offset=".58" stop-color="#fff3bb"/><stop offset=".8" stop-color="#d7961f"/><stop offset="1" stop-color="#f9d568"/></linearGradient>' +
+      '<filter id="lxos" x="-10%" y="-30%" width="120%" height="170%"><feGaussianBlur stdDeviation="4.5"/></filter></defs>' +
+      '<path d="' + ONE + '" fill="none" stroke="rgba(70,20,0,.5)" stroke-width="13" filter="url(#lxos)" transform="translate(1 6)"/>' +
+      '<path d="' + ONE + ' L-4 -8 L582 -8 Z" fill="url(#lxow)"/>' +
+      '<path d="' + ONE + '" fill="none" stroke="url(#lxog)" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="' + ONE + '" fill="none" stroke="#fff8d6" stroke-width="2.2" stroke-linecap="round" opacity=".85" transform="translate(-1 -2.6)"/>' +
+      '<path d="' + ONE + '" fill="none" stroke="#a8690c" stroke-width="1.4" stroke-linecap="round" opacity=".55" transform="translate(1 4)"/></svg>' +
+      '<img src="' + IC + 'logo-full.webp" alt="Недвижими имоти Надежда" decoding="async">'; }
+    if (logo && !logo.classList.contains("one")) logo.innerHTML = '<svg viewBox="0 0 151 190" aria-hidden="true"><defs>' +
       '<linearGradient id="lxrw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fdf3e6"/></linearGradient>' +
       '<linearGradient id="lxrg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d59a22"/><stop offset=".3" stop-color="#ffe9a0"/><stop offset=".62" stop-color="#eaa92c"/><stop offset="1" stop-color="#fff3bb"/></linearGradient>' +
       '<filter id="lxrs" x="-10%" y="-30%" width="120%" height="170%"><feGaussianBlur stdDeviation="4"/></filter></defs>' +

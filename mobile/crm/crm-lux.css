@@ -65,6 +65,11 @@ html.rail #ndside.lx-rail::before,html.rail #ndside.lx-rail::after{display:none}
 #ndside.lx-rail .sb-logo{position:relative;flex:none;display:block;width:100%;height:calc(var(--u)*174);margin:0;border-radius:0;background:none;box-shadow:none;overflow:visible;transform:none!important}
 #ndside.lx-rail .sb-logo svg{position:absolute;left:0;top:0;width:calc(var(--u)*151);height:calc(var(--u)*190);overflow:visible}
 #ndside.lx-rail .sb-logo img{position:absolute;left:calc(var(--u)*8);top:calc(var(--u)*44);width:calc(var(--u)*135);height:calc(var(--u)*58);object-fit:contain}
+#ndside.lx-rail .sb-logo.one{z-index:2;pointer-events:none}
+#ndside.lx-rail .sb-logo.one svg{width:calc(var(--u)*640);height:calc(var(--u)*180);pointer-events:none}
+#ndside.lx-rail .sb-logo.one img{left:calc(var(--u)*48);top:calc(var(--u)*4);width:calc(var(--u)*312);height:calc(var(--u)*128);pointer-events:auto;filter:drop-shadow(0 calc(var(--u)*2) calc(var(--u)*3) rgba(120,40,10,.18))}
+html.rail.nd-one #canvas .top .logo-img,html.rail.nd-one #canvas .top img.logo,html.rail.nd-one #top img.logo{display:none!important}
+html.rail.nd-one #canvas .swoosh path[fill="url(#creamg)"],html.rail.nd-one #canvas .swoosh path[stroke-width="4"],html.rail.nd-one #canvas .swoosh path[stroke="#fff6d6"]{display:none}
 #ndside.lx-rail .sb-nav{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:0;width:100%;padding:calc(var(--u)*9) calc(var(--u)*12) 0 calc(var(--u)*13);overflow:visible}
 #ndside.lx-rail .sb-nav>.nv:first-child,#ndside.lx-rail .sb-nav>.nv:last-child{margin-top:0;margin-bottom:0}
 #ndside.lx-rail .sb-grp{flex:1 1 0;min-height:0;max-height:calc(var(--u)*95);display:flex;flex-direction:column;gap:0}
