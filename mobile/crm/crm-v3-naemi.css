@@ -723,10 +723,10 @@ html:not(.desk) #olist .oc .r-mon{max-width:74%}
   color:#fff!important;font-size:30px;letter-spacing:.02em;
   text-shadow:0 0 6px rgba(255,255,255,.85),0 0 16px rgba(255,214,226,.6),0 2px 4px rgba(30,0,8,.8)!important
 }
-/* телефон и таблет: картата се смалява, затова числото е по-едро и стои по-високо – не под бутона на Тед */
+/* телефон и таблет: картата се смалява, затова числото е по-едро; стои в долния десен ъгъл */
 html:not(.desk) #olist .oc .r-amt{font-size:124px!important}
 html:not(.desk) #olist .oc .r-amt.is-long{font-size:100px!important}
-html:not(.desk) #olist .oc .r-fee{right:40px;bottom:118px;gap:10px}
+html:not(.desk) #olist .oc .r-fee{right:30px;bottom:24px;gap:6px}
 html:not(.desk) #olist .oc .r-fee-l{font-size:34px}
 /* компютър: дълги суми (напр. „1 200 €“) не влизат в колоната с текста */
 html.desk #olist .oc .r-amt.is-long{font-size:96px!important}

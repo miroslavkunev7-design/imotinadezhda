@@ -274,14 +274,37 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)go()
 <script src="/mobile/nd-hscroll.js" defer></script>
 <script src="/mobile/nd-gold-ribbon.js" defer></script>
 <script src="/mobile/nc-nav.js" defer></script>
-<style id="nd-neon-white">
-/* 10.12.2026 – страницата на града: жълтите надписи („ЗА ГРАДА“, името на града, „Област …“) в неоново бяло – телефон, таблет и компютър */
-.home-city .eyebrow,.home-city h1,.region-wide-card strong{
-  color:#fff!important;-webkit-text-fill-color:#fff!important;
-  text-shadow:0 0 2px #fff,0 0 8px rgba(255,255,255,.9),0 0 18px rgba(255,255,255,.7),0 0 34px rgba(255,214,226,.55),0 2px 4px rgba(30,0,8,.6)
-}
-.home-city .eyebrow{letter-spacing:1.2px}
-.region-wide-card small{color:#fff!important;text-shadow:0 0 6px rgba(255,255,255,.55),0 1px 2px rgba(30,0,8,.6)}
+<style id="nd-ice-white">
+/* 10.12.2026 – страницата на града (Шумен, Варна, Бургас): всичко жълто/златно е в ледено бяло, без светене –
+   надписите, иконите, линиите и рамките; телефон, таблет и компютър */
+.home-shell:has(.home-city){--nd-ice:#f2f8ff;--nd-ice-line:rgba(242,248,255,.85)}
+.home-shell:has(.home-city) .home-city .eyebrow,.home-shell:has(.home-city) .home-city h1,
+.home-shell:has(.home-city) .region-wide-card strong,.home-shell:has(.home-city) .region-wide-card small{
+  color:var(--nd-ice)!important;-webkit-text-fill-color:var(--nd-ice)!important;text-shadow:0 1px 2px rgba(20,0,6,.45)!important}
+.home-shell:has(.home-city) .home-city .eyebrow{letter-spacing:1.2px}
+/* икони */
+.home-shell:has(.home-city) .account-button .icon,.home-shell:has(.home-city) .city-stat .icon,
+.home-shell:has(.home-city) .search-field .icon,.home-shell:has(.home-city) .select-wrap .icon,
+.home-shell:has(.home-city) .outline-button .icon,.home-shell:has(.home-city) .wine-button .icon,
+.home-shell:has(.home-city) .region-wide-card .icon{
+  color:var(--nd-ice)!important}
+/* линии и рамки */
+.home-shell:has(.home-city) .city-stats{border-top-color:var(--nd-ice-line)!important}
+.home-shell:has(.home-city) .city-stat{border-color:rgba(242,248,255,.35)!important}
+.home-shell:has(.home-city) .search-bar,.home-shell:has(.home-city) .outline-button,
+.home-shell:has(.home-city) .neighborhood-intro .wine-button,.home-shell:has(.home-city) .region-wide-card{border-color:var(--nd-ice-line)!important}
+/* стрелките ‹ › за превъртане на кварталите (слой в края на страницата) */
+body:has(.home-city) #nd-hs .nd-hs-b{color:#f2f8ff!important;border-color:rgba(242,248,255,.85)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -6px 12px rgba(30,0,8,.45),0 6px 18px rgba(45,4,14,.5)!important}
+body:has(.home-city) #nd-hs .nd-hs-b svg{filter:none!important}
+.home-shell:has(.home-city) .home-hero{border-color:var(--nd-ice-line)!important}
+.home-shell:has(.home-city) .neighborhood-panel{border-color:var(--nd-ice)!important}
+.home-shell:has(.home-city) .neighborhood-card{border-color:var(--nd-ice)!important;box-shadow:0 7px 13px rgba(98,58,36,.235),0 0 0 1px rgba(255,255,255,.9)!important}
+/* бутонът за профил и малките искри в ъгъла на картите на кварталите */
+.home-shell:has(.home-city) .account-button{color:var(--nd-ice)!important;outline-color:var(--nd-ice)!important}
+.home-shell:has(.home-city) .gold-sparkles{filter:grayscale(1) brightness(1.7)}
+/* стрелката в кръгчето е на светъл фон – бяла рамка, бордо стрелка (бяла не би се виждала) */
+.home-shell:has(.home-city) .round-arrow{border-color:var(--nd-ice)!important;color:#6b0a1c!important;background-color:rgba(255,255,255,.75)}
 </style>
 <script src="/mobile/ilj-app.js?v=7c7588d429?v=nc1112" defer></script>
 </body></html>
