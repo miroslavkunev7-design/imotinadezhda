@@ -1459,7 +1459,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
           '<div class="r-ten"><span class="r-lab">'+ic('user')+'Наемател</span><b>'+esc(r.tenant||'—')+'</b></div>'+
           '<div class="r-per"><span class="r-lab">'+ic('calendar')+'Период на договора</span><b>'+esc(per||'—')+'</b></div>'+
           '<div class="r-got" data-act="paid" role="button" tabindex="0"><span class="r-lab">'+ic('mail')+'Получено до момента</span><b class="r-got-n" data-t="'+esc(got)+'">'+esc(got)+'</b><small>'+paid.n+' платени наема · остатък '+esc(eurCard(rem.remain))+'</small></div>'+
-          '<div class="r-fee"><b class="r-amt" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span></div>'+
+          '<div class="r-fee"><b class="r-amt'+(amt.length>6?' is-long':'')+'" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span></div>'+
         '</div>'+
         '<span class="ar">Отвори пълната карта'+ic('arrow-r')+'</span></article>'}).join('')
       :'<div class="empty" role="status">'+(rentalState==='loading'?'Зареждане на наемите…':rentalState==='error'?'Наемите не се заредиха. Обновете страницата и опитайте отново.':rents.length?'Няма наеми по избраните критерии.':'Все още няма добавени наеми. Натиснете „Нов наем“.')+'</div>';
