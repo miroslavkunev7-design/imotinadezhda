@@ -138,7 +138,7 @@
       box = document.createElement("div");
       box.className = "nd-auth"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Вход в CRM");
       box.innerHTML =
-        '<form class="nd-card" novalidate><img src="assets/logo.png" width="560" height="296" alt="Недвижими имоти Надежда"><h2>Вход в CRM</h2><p class="s">Влезте с телефона (или имейла) и паролата си</p>' +
+        '<form class="nd-card" novalidate><img src="assets/logo-v2.png" width="1174" height="610" alt="Недвижими имоти Надежда"><h2>Вход в CRM</h2><p class="s">Влезте с телефона (или имейла) и паролата си</p>' +
         '<label for="nd-em">Телефон или имейл</label><input id="nd-em" type="text" inputmode="email" autocomplete="username" placeholder="0888 123 456" required>' +
         '<label for="nd-pw">Парола</label><input id="nd-pw" type="password" autocomplete="current-password" required>' +
         '<div class="nd-apps"><span>Изтегли приложението</span><div class="row">' +

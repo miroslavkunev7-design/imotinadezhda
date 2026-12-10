@@ -97,7 +97,8 @@
   }
   window.NDResults = { open: results, about: about };
   if (MODE === "results") return;
-  if (!ILJ && !/\/mobile\/favorites(\.html)?$/.test(location.pathname)) return;
+  var FAV = /\/mobile\/favorites(\.html)?$/.test(location.pathname), NCS = /\/mobile\/nc-shumen(\.html)?$/.test(location.pathname), NCL = /\/mobile\/nc(\.html)?$/.test(location.pathname);
+  if (!ILJ && !FAV && !NCS && !NCL) return;
 
   /* ---------- шапка и панел ---------- */
   fonts();
@@ -112,6 +113,10 @@
     "html.ndc-on #root .home-video-slot{-webkit-mask-image:linear-gradient(#000 74%,transparent)!important;mask-image:linear-gradient(#000 74%,transparent)!important;-webkit-mask-composite:source-over!important;mask-composite:add!important}" +
     "html.ndc-on #root .brand-panel,html.ndc-on #root nav.nav,html.ndc-on #root .detail-search-toggle{display:none!important}" +
     "html.ndc-fav body>header{display:none!important}html.ndc-fav main{padding-top:calc(var(--ndc-hh,80px) + 1.25rem)!important}" +
+    /* ново строителство – проектът: остава лентата с търсене в проекта, без старото лого */
+    "html.ndc-ncs body{padding-top:var(--ndc-hb,80px)!important}html.ndc-ncs .hdr .logo-plate{display:none!important}" +
+    /* ново строителство – списък: без старата златна извивка, логото и „Любими“ от снимката */
+    "html.ndc-ncl #stage{margin-top:calc(var(--ndc-hh,80px) * .62)!important}html.ndc-ncl .nctop .swoosh,html.ndc-ncl .nctop .logo-link,html.ndc-ncl .nctop .nc-home{display:none!important}" +
     "html.ndc-on.ndc-hm #root .terrace-hero,html.ndc-on.ndc-hm #root .home-hero{margin-bottom:var(--ndc-hmb)!important}.ndc-cv svg.ncv{display:inline-block;vertical-align:middle}" +
     "html.ndc-on #root .search-bar{visibility:hidden!important;height:var(--ndc-sbh,0px)!important;min-height:0!important;padding:0!important;overflow:hidden!important;border:0!important;box-shadow:none!important}" +
     ".ndc-h,.ndc-s{position:absolute;left:0;width:100%;overflow:visible;z-index:60;pointer-events:none}.ndc-h{top:0}" +
@@ -154,7 +159,8 @@
     ".ndc-dk{--serif:'Bitter',Georgia,serif;--gold-l:#ffe17a}" +
     ".ndc-dk .hdr{left:0;top:0;width:1672px;height:198px;filter:drop-shadow(0 4px 8px rgba(40,0,10,.35))}.ndc-dk .hdr::before{content:\"\";position:absolute;left:0;top:0;width:1672px;height:310px;background:url(/desktop-home-assets/header-desktop2.svg) 0 0/100% 100% no-repeat;z-index:-1;pointer-events:none}" +
     ".ndc-dk .logo{left:150px;top:6px;width:290px;height:124px;display:block}.ndc-dk .logo img{width:100%;height:100%;object-fit:contain}" +
-    ".ndc-dk .nav{right:80px;top:42px;height:72px;display:flex;align-items:center;gap:0}" +
+    ".ndc-dk .nav{left:auto;width:auto;right:80px;top:42px;height:72px;display:flex;align-items:center;gap:0;border:0;border-radius:0;background:none;box-shadow:none;padding:0;margin:0}" +
+    ".ndc-dk .hdr{overflow:visible;border:0;background:none;box-shadow:none;margin:0;padding:0}" +
     ".ndc-dk .nav a,.ndc-dk .nav button{font:600 27px/1 var(--serif);color:#fff3e2;padding:12px 24px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35);transition:color .25s,text-shadow .25s}" +
     ".ndc-dk .nav a:hover,.ndc-dk .nav button:hover{color:var(--gold-l);text-shadow:0 0 14px rgba(255,214,120,.8)}" +
     ".ndc-dk .nav i{width:3px;height:46px;border-radius:2px;background:linear-gradient(#ffe17a,#d69a1e)}" +
@@ -247,7 +253,8 @@
   function layout() {
     var k = vw() / CW;
     [hdr, srch].forEach(function (el) { if (!el) return; var cv = el.firstChild; cv.style.transform = "scale(" + k + ")"; el.style.height = (parseFloat(cv.style.height) * k) + "px"; });
-    if (hdr) document.documentElement.style.setProperty("--ndc-hh", hdr.getBoundingClientRect().height + "px");
+    /* височината, която шапката заема на екрана заедно с лентата (лентата слиза под винената част) */
+    if (hdr) { document.documentElement.style.setProperty("--ndc-hh", ((PH ? 255 : 300) * k) + "px"); document.documentElement.style.setProperty("--ndc-hb", ((PH ? 232 : 200) * k) + "px"); }
     if (!srch) return;
     var sb = document.querySelector("#root .search-bar");
     var barH = (PH ? 203 : 170) * k;
@@ -271,7 +278,9 @@
     if (PH && !document.querySelector('link[href="/mobile/nd-header.css"]')) { var hl = document.createElement("link"); hl.rel = "stylesheet"; hl.href = "/mobile/nd-header.css"; document.head.appendChild(hl); }
     addCss(cssCommon + (PH ? cssPhone : cssDesk));
     document.documentElement.classList.add("ndc-on");
-    if (!ILJ) document.documentElement.classList.add("ndc-fav");
+    if (FAV) document.documentElement.classList.add("ndc-fav");
+    if (NCS) document.documentElement.classList.add("ndc-ncs");
+    if (NCL) document.documentElement.classList.add("ndc-ncl");
     var cls = "ndc " + (PH ? "ndc-ph" : "ndc-dk");
     hdr = document.createElement("div"); hdr.className = "ndc-h " + cls; hdr.innerHTML = headerHtml(); document.body.insertBefore(hdr, document.body.firstChild);
     /* вътре в прозореца на града връзките от шапката водят целия прозорец */

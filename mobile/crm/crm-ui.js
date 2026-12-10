@@ -589,7 +589,7 @@
       side = document.createElement("aside"); side.id = "ndside"; side.setAttribute("aria-label", "Меню");
       var logo = document.querySelector(".logo-img, img.logo") || null;
       var top = document.createElement("a"); top.className = "sb-logo"; top.href = "/"; top.title = "Към сайта";
-      top.innerHTML = '<img src="' + (logo ? logo.getAttribute("src") : "assets/logo.png") + '" alt="Недвижими Имоти Надежда">';
+      top.innerHTML = '<img src="' + (logo ? logo.getAttribute("src") : "assets/logo-v2.png") + '" alt="Недвижими Имоти Надежда">';
       side.appendChild(top);
       var nav = document.createElement("nav"); nav.className = "sb-nav"; nav.setAttribute("aria-label", "Основна навигация");
       [].forEach.call(dock.querySelectorAll(".nv"), function (b) {

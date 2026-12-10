@@ -67,7 +67,7 @@ html.rail #ndside.lx-rail::before,html.rail #ndside.lx-rail::after{display:none}
 #ndside.lx-rail .sb-logo img{position:absolute;left:calc(var(--u)*8);top:calc(var(--u)*44);width:calc(var(--u)*135);height:calc(var(--u)*58);object-fit:contain}
 #ndside.lx-rail .sb-logo.one{z-index:2;pointer-events:none}
 #ndside.lx-rail .sb-logo.one svg{width:calc(var(--u)*640);height:calc(var(--u)*180);pointer-events:none}
-#ndside.lx-rail .sb-logo.one img{left:calc(var(--u)*48);top:calc(var(--u)*4);width:calc(var(--u)*312);height:calc(var(--u)*128);pointer-events:auto;clip-path:polygon(0 0,100% 0,100% 92%,95% 92%,95% 100%,0 100%);filter:drop-shadow(0 calc(var(--u)*2) calc(var(--u)*3) rgba(120,40,10,.18))}
+#ndside.lx-rail .sb-logo.one img{left:calc(var(--u)*48);top:calc(var(--u)*4);width:calc(var(--u)*312);height:calc(var(--u)*128);object-fit:contain;pointer-events:auto;clip-path:polygon(0 0,100% 0,100% 92%,95% 92%,95% 100%,0 100%);filter:drop-shadow(0 calc(var(--u)*2) calc(var(--u)*3) rgba(120,40,10,.18))}
 html.rail.nd-one #canvas .top .logo-img,html.rail.nd-one #canvas .top img.logo,html.rail.nd-one #top img.logo{display:none!important}
 html.rail.nd-one #canvas .top .swoosh{display:none!important}
 html.rail.nd-one #canvas > .top{background:linear-gradient(180deg,#4a070e 0%,#42060b 55%,#360408 100%)!important}
