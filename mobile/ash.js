@@ -504,7 +504,7 @@
       if (x && x.done) return x;
       var att = x[2];
       if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
-      timer = setTimeout(function () { ctrl.abort(); }, att.length ? 80000 : 40000);
+      timer = null; /* без лимит – простото е бързо, сложното има нужното време; при затворен прозорец готовият отговор идва в ted_inbox */
       return fetch(N8N_URL || N8N_DEFAULT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: x[1], sessionId: N8N_SID, accessToken: x[0] || null, toolsUrl: location.origin + "/api/tools", model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined }), signal: ctrl.signal });
     }).then(function (r) { if (r && r.done) return r; if (!r.ok) { var he = new Error("агентът върна HTTP " + r.status); if (r.status >= 500) he.n8nDown = true; throw he; } return r.json(); })
       .then(function (d) {
@@ -1045,7 +1045,7 @@
         var w = api.add("a", voice ? "Слушам" : "Мисля", "wait");
         var anyF = isN8n();
         var ctrl = new AbortController(), settled = false;
-        var killer = setTimeout(function () { ctrl.abort(); fail("Заявката спря по време. Опитайте отново."); }, voice ? 50000 : 90000);
+        var killer = null; /* без лимит за времето на отговора */
         function fail(msg, transcript) {
           if (settled) return; settled = true; clearTimeout(killer);
           if (transcript) ub.innerHTML = "🎤 „" + esc(transcript) + "“";
