@@ -131,16 +131,16 @@
   var satin = function (logo) {
     var top = document.querySelector("#canvas > .top, #top"); if (!top || top.querySelector(".lx-satin")) return;
     var w = document.createElement("div"); w.className = "lx-satin"; w.setAttribute("aria-hidden", "true");
-    var C = "M582 -3 C541 10 500 38 470 67 C444 93 432 128 402 153 C370 179 334 195 280 197 C226 199 186 187 140 173 C96 160 46 158 -4 171";
+    var C = "M647.1 0.6 C642.4 1.2 628 3.7 618.8 4.6 C609.5 5.4 600.2 5.1 591.5 5.7 C582.7 6.4 574.6 7.2 566.2 8.6 C557.8 10 549.3 11.7 540.9 14.3 C532.5 16.9 524.1 19.6 515.6 24 C507.2 28.5 498.8 35.6 490.4 41.2 C481.9 46.8 473.5 50.7 465.1 57.8 C456.7 64.9 448.2 73.5 439.8 83.5 C431.4 93.6 423 108.1 414.5 117.9 C406.1 127.7 397.7 135 389.3 142.5 C380.8 149.9 372.4 156.9 364 162.5 C355.6 168.1 347.1 172.3 338.7 176.2 C330.3 180.2 321.9 183.3 313.4 186 C305 188.6 296.6 190.6 288.2 192.3 C279.7 193.9 271.3 194.9 262.9 195.7 C254.4 196.5 246 196.9 237.6 196.8 C229.2 196.7 220.7 196.1 212.3 195.1 C203.9 194.2 195.5 192.6 187 191.1 C178.6 189.7 170.2 188.3 161.8 186.5 C153.3 184.8 144.9 182.6 136.5 180.8 C128.1 179 119.6 177.1 111.2 175.7 C102.8 174.2 94.4 172.8 85.9 172.2 C77.5 171.7 69.1 171.6 60.7 172.2 C52.2 172.9 43.8 173.9 35.4 176.2 C27 178.6 17 183.8 10.1 186.5 C3.2 189.3 -3.4 191.8 -6.1 192.8";
     w.innerHTML = '<svg viewBox="0 0 640 ' + SH + '" preserveAspectRatio="none"><defs>' +
-      '<clipPath id="lxsc"><path d="' + C + ' L-4 470 L650 470 L650 -8 Z"/></clipPath>' +
-      '<linearGradient id="lxsg" gradientUnits="userSpaceOnUse" x1="151" y1="0" x2="640" y2="0"><stop offset="0" stop-color="#a8192c" stop-opacity=".3"/><stop offset=".3" stop-color="#b81f30" stop-opacity=".95"/><stop offset=".6" stop-color="#b41d2f"/><stop offset=".86" stop-color="#a0182a" stop-opacity=".5"/><stop offset="1" stop-color="#a0182a" stop-opacity="0"/></linearGradient>' +
-      '<linearGradient id="lxsf" gradientUnits="userSpaceOnUse" x1="151" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#ff5e6e" stop-opacity="0"/><stop offset=".3" stop-color="#ff5e6e" stop-opacity=".5"/><stop offset=".55" stop-color="#ff7a84" stop-opacity=".85"/><stop offset=".8" stop-color="#ff5e6e" stop-opacity=".3"/><stop offset="1" stop-color="#ff5e6e" stop-opacity="0"/></linearGradient>' +
+      '<clipPath id="lxsc"><path d="' + C + ' L-8 470 L655 470 L655 -8 Z"/></clipPath>' +
+      '<linearGradient id="lxsg" gradientUnits="userSpaceOnUse" x1="151" y1="0" x2="640" y2="0"><stop offset="0" stop-color="#a8192c" stop-opacity=".3"/><stop offset=".3" stop-color="#b62230" stop-opacity=".95"/><stop offset=".6" stop-color="#b2202e"/><stop offset=".86" stop-color="#a0182a" stop-opacity=".5"/><stop offset="1" stop-color="#a0182a" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="lxsf" gradientUnits="userSpaceOnUse" x1="151" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#ff4058" stop-opacity="0"/><stop offset=".3" stop-color="#ff4058" stop-opacity=".5"/><stop offset=".55" stop-color="#ff5a62" stop-opacity=".85"/><stop offset=".8" stop-color="#ff4058" stop-opacity=".3"/><stop offset="1" stop-color="#ff4058" stop-opacity="0"/></linearGradient>' +
       '<filter id="lxsb1" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="16"/></filter>' +
       '<filter id="lxsb2" x="-10%" y="-80%" width="120%" height="260%"><feGaussianBlur stdDeviation="2.2"/></filter>' +
       '<filter id="lxsb3" x="-10%" y="-80%" width="120%" height="260%"><feGaussianBlur stdDeviation="5"/></filter></defs>' +
       '<g clip-path="url(#lxsc)">' +
-      '<path d="' + C + '" fill="none" stroke="url(#lxsg)" stroke-width="66" opacity=".62" filter="url(#lxsb1)" transform="translate(0 46)"/>' +
+      '<path d="' + C + '" fill="none" stroke="url(#lxsg)" stroke-width="66" opacity=".48" filter="url(#lxsb1)" transform="translate(0 46)"/>' +
       '<path d="' + C + '" fill="none" stroke="url(#lxsf)" stroke-width="3.4" filter="url(#lxsb2)" transform="translate(0 36)"/>' +
       '<path d="' + C + '" fill="none" stroke="#160003" stroke-width="18" opacity=".72" filter="url(#lxsb3)" transform="translate(0 12)"/></g></svg>';
     var sh = top.querySelector(".shade"); top.insertBefore(w, sh ? sh.nextSibling : top.firstChild);
@@ -165,24 +165,24 @@
     var ted = side.querySelector(".sb-ted img"); if (ted) ted.src = IC + "sidebar-ted.webp";
     var logo = side.querySelector(".sb-logo");
     /* едно лого: големият бял панел със златната дъга (същата линия като в отворените карти) излиза над хедъра на страницата */
-    var ONE = "M582 -3 C541 10 500 38 470 67 C444 93 432 128 402 153 C370 179 334 195 280 197 C226 199 186 187 140 173 C96 160 46 158 -4 171";
+    var ONE = "M647.1 0.6 C642.4 1.2 628 3.7 618.8 4.6 C609.5 5.4 600.2 5.1 591.5 5.7 C582.7 6.4 574.6 7.2 566.2 8.6 C557.8 10 549.3 11.7 540.9 14.3 C532.5 16.9 524.1 19.6 515.6 24 C507.2 28.5 498.8 35.6 490.4 41.2 C481.9 46.8 473.5 50.7 465.1 57.8 C456.7 64.9 448.2 73.5 439.8 83.5 C431.4 93.6 423 108.1 414.5 117.9 C406.1 127.7 397.7 135 389.3 142.5 C380.8 149.9 372.4 156.9 364 162.5 C355.6 168.1 347.1 172.3 338.7 176.2 C330.3 180.2 321.9 183.3 313.4 186 C305 188.6 296.6 190.6 288.2 192.3 C279.7 193.9 271.3 194.9 262.9 195.7 C254.4 196.5 246 196.9 237.6 196.8 C229.2 196.7 220.7 196.1 212.3 195.1 C203.9 194.2 195.5 192.6 187 191.1 C178.6 189.7 170.2 188.3 161.8 186.5 C153.3 184.8 144.9 182.6 136.5 180.8 C128.1 179 119.6 177.1 111.2 175.7 C102.8 174.2 94.4 172.8 85.9 172.2 C77.5 171.7 69.1 171.6 60.7 172.2 C52.2 172.9 43.8 173.9 35.4 176.2 C27 178.6 17 183.8 10.1 186.5 C3.2 189.3 -3.4 191.8 -6.1 192.8";
     if (logo) { logo.classList.add("one"); document.documentElement.classList.add("nd-one"); logo.innerHTML = '<svg viewBox="0 0 640 206" preserveAspectRatio="none" aria-hidden="true"><defs>' +
       /* топла слонова кост като в референцията: светла в средата, по-топла към ръба и ъглите */
-      '<radialGradient id="lxow" gradientUnits="userSpaceOnUse" cx="235" cy="66" r="370"><stop offset="0" stop-color="#fdf6ec"/><stop offset=".42" stop-color="#faeddd"/><stop offset=".76" stop-color="#f2dcc0"/><stop offset="1" stop-color="#e8caa6"/></radialGradient>' +
-      '<linearGradient id="lxog" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#c98a1e"/><stop offset=".16" stop-color="#ffe7a0"/><stop offset=".36" stop-color="#e3a332"/><stop offset=".58" stop-color="#fff1b8"/><stop offset=".8" stop-color="#d39424"/><stop offset="1" stop-color="#f7d36a"/></linearGradient>' +
-      '<clipPath id="lxpc"><path d="' + ONE + ' L-4 -8 L582 -8 Z"/></clipPath>' +
+      '<radialGradient id="lxow" gradientUnits="userSpaceOnUse" cx="235" cy="66" r="300"><stop offset="0" stop-color="#fcf3e7"/><stop offset=".35" stop-color="#f9ecdb"/><stop offset=".62" stop-color="#efdbc0"/><stop offset=".85" stop-color="#e6cba8"/><stop offset="1" stop-color="#dfc09a"/></radialGradient>' +
+      '<linearGradient id="lxog" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="620" y2="0"><stop offset="0" stop-color="#b9823c"/><stop offset=".06" stop-color="#d9aa55"/><stop offset=".12" stop-color="#e6cb78"/><stop offset=".3" stop-color="#d9b062"/><stop offset=".55" stop-color="#c8954f"/><stop offset=".64" stop-color="#bd8844"/><stop offset=".69" stop-color="#a87333"/><stop offset=".74" stop-color="#c79446"/><stop offset=".78" stop-color="#e6c870"/><stop offset=".83" stop-color="#cfa262"/><stop offset=".88" stop-color="#d6a75a"/><stop offset=".94" stop-color="#c8954e"/><stop offset="1" stop-color="#dab456"/></linearGradient>' +
+      '<clipPath id="lxpc"><path d="' + ONE + ' L-8 -8 L650 -8 Z"/></clipPath>' +
       '<filter id="lxos" x="-10%" y="-30%" width="120%" height="170%"><feGaussianBlur stdDeviation="4.5"/></filter>' +
       '<filter id="lxob" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>' +
       '<filter id="lxoh" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>' +
       '<path d="' + ONE + '" fill="none" stroke="rgba(22,0,4,.62)" stroke-width="13" filter="url(#lxos)" transform="translate(0 7)"/>' +
-      '<path d="' + ONE + ' L-4 -8 L582 -8 Z" fill="url(#lxow)"/>' +
+      '<path d="' + ONE + ' L-8 -8 L650 -8 Z" fill="url(#lxow)"/>' +
       /* обем на табелата: леко по-тъмен топъл ръб и златист ореол точно до лентата */
-      '<g clip-path="url(#lxpc)"><path d="' + ONE + '" fill="none" stroke="#c4925a" stroke-width="30" opacity=".34" filter="url(#lxob)"/>' +
-      '<path d="' + ONE + '" fill="none" stroke="#ffcf5e" stroke-width="10" opacity=".55" filter="url(#lxoh)"/></g>' +
+      '<g clip-path="url(#lxpc)"><path d="' + ONE + '" fill="none" stroke="#fff3b4" stroke-width="13" opacity=".85" filter="url(#lxoh)"/></g>' +
       /* златната лента: светъл горен ръб, злато, бронзов долен ръб */
       '<path d="' + ONE + '" fill="none" stroke="url(#lxog)" stroke-width="9.5" stroke-linecap="round"/>' +
-      '<path d="' + ONE + '" fill="none" stroke="#fffbe0" stroke-width="2.6" stroke-linecap="round" opacity=".95" transform="translate(-.6 -2.4)"/>' +
-      '<path d="' + ONE + '" fill="none" stroke="#5e3409" stroke-width="1.7" stroke-linecap="round" opacity=".78" transform="translate(.6 4)"/></svg>' +
+      '<path d="' + ONE + '" fill="none" stroke="#a97636" stroke-width="1.3" stroke-linecap="round" opacity=".55" transform="translate(-.4 -3.9)"/>' +
+      '<path d="' + ONE + '" fill="none" stroke="#fff0b0" stroke-width="1.9" stroke-linecap="round" opacity=".9" transform="translate(.2 .9)"/>' +
+      '<path d="' + ONE + '" fill="none" stroke="#6b4216" stroke-width="1.8" stroke-linecap="round" opacity=".85" transform="translate(.5 3.9)"/></svg>' +
       '<img src="' + IC + 'logo-full.webp" alt="Недвижими имоти Надежда" decoding="async">';
       satin(logo); }
     if (logo && !logo.classList.contains("one")) logo.innerHTML = '<svg viewBox="0 0 151 190" aria-hidden="true"><defs>' +
