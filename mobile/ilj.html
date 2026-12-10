@@ -274,6 +274,23 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)go()
 <script src="/mobile/nd-hscroll.js" defer></script>
 <script src="/mobile/nd-gold-ribbon.js" defer></script>
 <script src="/mobile/nc-nav.js" defer></script>
+<style id="nd-mobile-menu">
+/* 10.12.2026 – менюто горе вдясно на телефон и таблет отново като преди: „Меню“ (падащо) · „Любими“ · профил в бордо панел */
+.nav .favorite-link{white-space:nowrap}
+.mobile-public-menu{display:none;position:relative}
+.mobile-public-menu summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 6px;list-style:none}
+.mobile-public-menu summary::-webkit-details-marker{display:none}
+.mobile-public-links{position:absolute;top:100%;right:0;min-width:170px;padding:5px 8px;border:1px solid #d6bd94;border-radius:12px;background:#fff9f1;color:#50191c;box-shadow:0 5px 16px #2c0f1a40;font-size:15px;z-index:20}
+.mobile-public-links a,.nav .mobile-public-links button{display:flex!important;align-items:center;width:100%;min-height:44px;padding:0 8px;text-align:left;white-space:nowrap;color:#50191c}
+.mobile-public-links :focus-visible,.mobile-public-menu summary:focus-visible{outline:2px solid currentColor;outline-offset:1px;border-radius:4px}
+@media (min-width:769px){.nav .favorite-link{display:none}}
+@media (max-width:768px){.nav .public-deal{display:none}.mobile-public-menu{display:block}}
+@media (max-width:680px){
+  .terrace-hero.detail-hero .nav,.home-hero .nav{gap:8px;padding:5px 10px;background:#580b20;color:#fff4e8;border:1px solid #d6a559;border-radius:12px;box-shadow:0 2px 8px #27051055}
+  .home-hero .nav .favorite-link,.terrace-hero.detail-hero .favorite-link{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+}
+.home-shell:has(.home-city) .home-hero .nav{border-color:rgba(242,248,255,.85)}
+</style>
 <style id="nd-ice-white">
 /* 10.12.2026 – страницата на града (Шумен, Варна, Бургас): всичко жълто/златно е в ледено бяло, без светене –
    надписите, иконите, линиите и рамките; телефон, таблет и компютър */
@@ -331,5 +348,5 @@ body:has(.home-city) #nd-hs .nd-hs-b svg{filter:none!important}
 .view-switch button{border-color:rgba(107,10,28,.45)!important;color:#6b0a1c!important}
 .view-switch button.active{color:#f2f8ff!important}
 </style>
-<script src="/mobile/ilj-app.js?v=7c7588d429?v=nc1112" defer></script>
+<script src="/mobile/ilj-app.js?v=d52c5787ef?v=nc1112" defer></script>
 </body></html>
