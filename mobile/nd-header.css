@@ -1,0 +1,14 @@
+/* ИМОТИ НАДЕЖДА · 10.12.2026 · шапка за телефон – жива (бял панел с логото, червената лента, винено меню като код).
+   Платно 865 px, мащабира се заедно със страницата. Ползва се на началната страница и на всички вътрешни страници. */
+.ndh{position:absolute;left:0;top:0;width:865px;height:260px;pointer-events:none}
+.ndh a,.ndh a:visited{pointer-events:auto;text-decoration:none}
+.ndh-bg{position:absolute;left:0;top:0;width:865px;height:260px;filter:drop-shadow(0 6px 4px rgba(35,10,8,.45))}
+.ndh-w{position:absolute;left:0;top:0;width:865px;height:161px;box-sizing:content-box!important;background:linear-gradient(180deg,#4b0110,#560312 60%,#5b0415);border-bottom:2.5px solid #e2c8a3}
+.ndh-p{position:absolute;left:0;top:0;width:865px;height:260px;display:block}
+.ndh-r{position:absolute;left:0;top:0;width:798.75px;height:249.09px;max-width:none}
+.ndh-logo{position:absolute;left:30px;top:12px;width:265px;height:138px;display:block}
+.ndh-logo img{width:100%;height:100%;object-fit:contain;display:block;max-width:none}
+.ndh .ndh-nav a{position:absolute;top:96px;height:44px;text-align:center;color:#fff8f1;font:700 20.6px/44px Bitter,Georgia,serif;white-space:nowrap}
+.ndh .ndh-nav i{position:absolute;top:105px;width:2px;height:30px;background:#f6ba37}
+.ndh .ndh-nav .me{left:802px;top:94px;width:50px;height:48px;display:flex;align-items:center;justify-content:center;color:#f2b632}
+.ndh .ndh-nav .me svg{width:44px;height:44px;display:block}

@@ -701,3 +701,39 @@ html:not(.desk) #olist .oc .r-mon{max-width:74%}
 .od-card .r-res .rr.tot{background:linear-gradient(135deg,#a3213a 0%,#7a0f22 50%,#540516 100%);border-radius:18px;padding-left:14px;padding-right:14px;margin-top:6px}
 .od-card .od-h>.rpill,.od-card .od-h>.v3-edit,.od-card .od-h>button{flex:none}
 .od-card .od-h>.rpill{width:auto;height:44px;padding:0 18px 0 14px;border-radius:22px;font:700 23px/1 var(--cond)}
+
+/* ============================================================
+   10.12.2026 – „Месечен наем“ на картата: голямо неоново бяло число
+   (телефон, таблет и компютър) + числата вече не се изрязват отдолу
+   ============================================================ */
+/* мек тъмен ореол зад сумата, за да свети и върху светла снимка */
+#olist .oc .r-fee{isolation:isolate}
+#olist .oc .r-fee:before{content:'';position:absolute;z-index:-1;inset:-18% -10% -14% -22%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(38,4,12,.62) 0%,rgba(38,4,12,.38) 55%,rgba(38,4,12,0) 100%)}
+#olist .oc .r-amt,#olist .oc .r-amt span{
+  color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important;
+  -webkit-background-clip:border-box!important;background-clip:border-box!important
+}
+#olist .oc .r-amt span{font:inherit!important;letter-spacing:inherit!important;text-shadow:inherit!important}
+#olist .oc .r-amt{
+  line-height:1!important;letter-spacing:-.02em;
+  text-shadow:0 0 2px #fff,0 0 8px rgba(255,255,255,.95),0 0 18px rgba(255,255,255,.8),0 0 34px rgba(255,214,226,.7),0 0 60px rgba(255,170,195,.5),0 3px 6px rgba(30,0,8,.7)
+}
+#olist .oc .r-fee-l{
+  color:#fff!important;font-size:30px;letter-spacing:.02em;
+  text-shadow:0 0 6px rgba(255,255,255,.85),0 0 16px rgba(255,214,226,.6),0 2px 4px rgba(30,0,8,.8)!important
+}
+/* телефон и таблет: картата се смалява, затова числото е по-едро; стои в долния десен ъгъл */
+html:not(.desk) #olist .oc .r-amt{font-size:124px!important}
+html:not(.desk) #olist .oc .r-amt.is-long{font-size:100px!important}
+html:not(.desk) #olist .oc .r-fee{right:30px;bottom:24px;gap:6px}
+html:not(.desk) #olist .oc .r-fee-l{font-size:34px}
+/* компютър: дълги суми (напр. „1 200 €“) не влизат в колоната с текста */
+html.desk #olist .oc .r-amt.is-long{font-size:96px!important}
+/* дни до плащане и получена сума: плътно бордо вместо преливка, изрязана по текста –
+   Safari на iPhone изрязваше долната част на цифрите (напр. „5“) при преливката */
+#olist .oc .r-days,#olist .oc .r-got-n,.od-card .r-got-n{
+  background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;
+  color:#6b0a1c!important;-webkit-text-fill-color:#6b0a1c!important;overflow:visible!important;
+  text-shadow:0 1px 0 rgba(255,255,255,.55),0 2px 4px rgba(92,12,22,.18)
+}

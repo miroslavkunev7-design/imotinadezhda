@@ -316,7 +316,7 @@
   /* Всяка нова снимка на имот: 1) агентът търси чужди логота/стикери/надписи и ги премахва (Gemini; при неуспех – изрязва ръба
      или замазва мястото), 2) нашето лого – бледо, в средата на снимката, 3) до 2000 px. Работи на опашка по 3 снимки. */
   var logoP = null;
-  function logo() { return logoP || (logoP = new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = "/mobile/crm/assets/logo.png"; })); }
+  function logo() { return logoP || (logoP = new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = "/mobile/crm/assets/logo-v2.png"; })); }
   function loadImg(src) { return new Promise(function (ok, bad) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = bad; im.src = src; }); }
   function scanApi(body) { return D.token().then(function (tok) { return fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify(body) }); }).then(function (r) { return r.json(); }); }
   function small(c, max) { var k = Math.min(1, max / Math.max(c.width, c.height)), s = document.createElement("canvas"); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); s.getContext("2d").drawImage(c, 0, 0, s.width, s.height); return s.toDataURL("image/jpeg", 0.85).split(",")[1]; }
@@ -369,7 +369,7 @@
           return cleanLogos(c).then(function (c) {
             var W = c.width, H = c.height, g = c.getContext("2d");
             /* нашето лого – бледо, в средата на снимката */
-            var lw = Math.min(W * 0.42, H * 0.42 * 560 / 296), lh = lw * 296 / 560, x = (W - lw) / 2, y = (H - lh) / 2, u = Math.max(W, H) / 1000;
+            var lw = Math.min(W * 0.42, H * 0.42 * 1174 / 610), lh = lw * 610 / 1174, x = (W - lw) / 2, y = (H - lh) / 2, u = Math.max(W, H) / 1000;
             if (r[1]) {
               g.save(); g.globalAlpha = 0.22; g.shadowColor = "rgba(255,255,255,.95)"; g.shadowBlur = 18 * u;
               g.drawImage(r[1], x, y, lw, lh); g.globalAlpha = 0.3; g.shadowBlur = 0; g.drawImage(r[1], x, y, lw, lh); g.restore();

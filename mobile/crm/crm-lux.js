@@ -51,7 +51,7 @@
     win.__lx = 1;
     hdr.innerHTML = '<img class="hp" src="assets/lux/hdr-photo.webp" alt="" decoding="async"><div class="hlow"></div>';
     var hw = document.createElement("div"); hw.className = "lx-hw";
-    hw.innerHTML = panelSvg() + '<img class="hlogo" src="' + IC + 'logo-full.webp" alt="Недвижими имоти Надежда" decoding="async">';
+    hw.innerHTML = panelSvg() + '<img class="hlogo" src="assets/logo-v2.png" alt="Недвижими имоти Надежда" decoding="async">';
     var act = document.createElement("div"); act.className = "hact";
     act.innerHTML =
       '<button type="button" class="hb" data-h="bell" aria-label="Известия" title="Известия"><img src="' + IC + 'header-bell.webp" alt=""><b hidden></b></button>' +
@@ -183,7 +183,7 @@
       '<path d="' + ONE + '" fill="none" stroke="url(#lxog)" stroke-width="9.5" stroke-linecap="round"/>' +
       '<path d="' + ONE + '" fill="none" stroke="#fffbe0" stroke-width="2.6" stroke-linecap="round" opacity=".95" transform="translate(-.6 -2.4)"/>' +
       '<path d="' + ONE + '" fill="none" stroke="#5e3409" stroke-width="1.7" stroke-linecap="round" opacity=".78" transform="translate(.6 4)"/></svg>' +
-      '<img src="' + IC + 'logo-full.webp" alt="Недвижими имоти Надежда" decoding="async">';
+      '<img src="assets/logo-v2.png" alt="Недвижими имоти Надежда" decoding="async">';
       satin(logo); }
     if (logo && !logo.classList.contains("one")) logo.innerHTML = '<svg viewBox="0 0 151 190" aria-hidden="true"><defs>' +
       '<linearGradient id="lxrw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fdf3e6"/></linearGradient>' +
@@ -193,7 +193,7 @@
       '<path d="' + BAND + ' L153 -8 L-4 -8 Z" fill="url(#lxrw)"/>' +
       '<path d="' + BAND + '" fill="none" stroke="url(#lxrg)" stroke-width="10" stroke-linecap="round"/>' +
       '<path d="' + BAND + '" fill="none" stroke="#fff8d6" stroke-width="2.2" opacity=".85" transform="translate(0 -2.6)"/></svg>' +
-      '<img src="' + IC + 'logo-full.webp" alt="Недвижими имоти Надежда" decoding="async">';
+      '<img src="assets/logo-v2.png" alt="Недвижими имоти Надежда" decoding="async">';
     var dd = side.querySelector(".sb-dd"), sub = side.querySelector(".sb-sub");
     if (dd && sub) {
       var shut = function () { sub.hidden = true; dd.setAttribute("aria-expanded", "false"); };

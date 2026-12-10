@@ -1078,7 +1078,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       <path d="M0 74 C 0 56 10 47 30 46 L 438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236 Z" fill="url(#creamg)"/>
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo.png" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
     <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
@@ -1459,7 +1459,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
           '<div class="r-ten"><span class="r-lab">'+ic('user')+'Наемател</span><b>'+esc(r.tenant||'—')+'</b></div>'+
           '<div class="r-per"><span class="r-lab">'+ic('calendar')+'Период на договора</span><b>'+esc(per||'—')+'</b></div>'+
           '<div class="r-got" data-act="paid" role="button" tabindex="0"><span class="r-lab">'+ic('mail')+'Получено до момента</span><b class="r-got-n" data-t="'+esc(got)+'">'+esc(got)+'</b><small>'+paid.n+' платени наема · остатък '+esc(eurCard(rem.remain))+'</small></div>'+
-          '<div class="r-fee"><b class="r-amt" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span></div>'+
+          '<div class="r-fee"><b class="r-amt'+(amt.length>6?' is-long':'')+'" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span></div>'+
         '</div>'+
         '<span class="ar">Отвори пълната карта'+ic('arrow-r')+'</span></article>'}).join('')
       :'<div class="empty" role="status">'+(rentalState==='loading'?'Зареждане на наемите…':rentalState==='error'?'Наемите не се заредиха. Обновете страницата и опитайте отново.':rents.length?'Няма наеми по избраните критерии.':'Все още няма добавени наеми. Натиснете „Нов наем“.')+'</div>';
@@ -1649,7 +1649,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       '.bar{position:fixed;right:18px;bottom:18px}.bar button{font:700 15px Arial;color:#fff;background:linear-gradient(180deg,#a3213a,#55071a);border:2px solid #edc47a;border-radius:22px;padding:10px 22px;cursor:pointer;box-shadow:0 0 14px rgba(255,190,120,.7)}'+
       '@media print{.bar{display:none}body{margin:0}}</style></head><body>'+
       '<div class="bar"><button onclick="print()">Печат / PDF</button></div>'+
-      '<div class="hd"><img src="'+location.origin+'/mobile/crm/assets/logo.png" alt="Недвижими имоти Надежда"><span>Недвижими имоти „Надежда“<br>imotinadezhda.bg</span></div>'+
+      '<div class="hd"><img src="'+location.origin+'/mobile/crm/assets/logo-v2.png" alt="Недвижими имоти Надежда"><span>Недвижими имоти „Надежда“<br>imotinadezhda.bg</span></div>'+
       '<h1>'+ttl+'</h1><div class="no">№ '+code+' / '+d+' г.</div>'+body+
       '<div class="sig"><div>'+(kind==='handover'?'Предал (наемодател)':'Получил')+'<br>'+esc(kind==='handover'?(r.owner||''):(kind==='deprel'?r.tenant:r.owner)||'')+'</div><div>'+(kind==='handover'?'Приел (наемател)':'Предал')+'<br>'+esc(kind==='handover'?(r.tenant||''):(kind==='deprel'?r.owner:r.tenant)||'')+'</div></div></body></html>';
     var w=window.open('','_blank');

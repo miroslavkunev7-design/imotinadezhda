@@ -317,7 +317,7 @@
   function docHtml(title, body, cls) {
     return "<!doctype html><html lang=\"bg\"><head><meta charset=\"utf-8\"><title>" + esc(title) + "</title><style>" + CSS + "</style></head><body class=\"" + (cls || "t0") + "\">" + body + "</body></html>";
   }
-  function logoUrl() { return (IS_NODE ? "https://imotinadezhda.bg" : location.origin) + "/mobile/crm/assets/logo.png"; }
+  function logoUrl() { return (IS_NODE ? "https://imotinadezhda.bg" : location.origin) + "/mobile/crm/assets/logo-v2.png"; }
   /* разпределя абзаците по страници А4; на всяка страница логото е отгоре по средата */
   function paginate(doc) {
     var body = doc.body, nodes = [].slice.call(body.children), cur = null, n = 0;

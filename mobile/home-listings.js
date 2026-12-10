@@ -21,7 +21,6 @@
     "background:linear-gradient(180deg,rgba(255,253,249,.96),rgba(253,244,234,.96));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);" +
     "box-shadow:0 0 0 1.5px #e5b453,0 0 0 3.5px rgba(255,240,200,.55),0 8px 16px rgba(60,10,15,.18);transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s}" +
     ".ndhl-c:hover{transform:translateY(-4px);box-shadow:0 0 0 1.5px #f6cf6c,0 0 22px rgba(255,214,130,.85),0 12px 22px rgba(60,10,15,.25)}" +
-    ".ndhl-c:focus-within{outline:2px solid #6a001b;outline-offset:3px}.ndhl-link{color:inherit;text-decoration:none}.ndhl-link:after{content:'';position:absolute;inset:0;z-index:2}" +
     ".ndhl-p{position:relative;flex:0 0 52%;overflow:hidden;background:#ead9c4}" +
     ".ndhl-p img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s}" +
     ".ndhl-c:hover .ndhl-p img{transform:scale(1.05)}" +
@@ -29,7 +28,7 @@
     ".ndhl-b{position:absolute;left:12px;top:12px;z-index:1;padding:6px 14px;border-radius:16px;font:700 clamp(13px,1.1vw,16px)/1 'Bitter',Georgia,serif;color:#fff3dc;" +
     "background:linear-gradient(180deg,#b42446,#7a0f22 55%,#4f0716);box-shadow:0 0 0 1.5px #f2c56a,0 0 12px rgba(255,190,110,.6)}" +
     ".ndhl-b.gd{color:#5a0718;background:linear-gradient(180deg,#ffe9a3,#f6c45a 50%,#e7a32f);box-shadow:0 0 0 1.5px #fff1b8,0 0 12px rgba(255,200,90,.7)}" +
-    ".ndhl-f{position:absolute;right:10px;top:10px;z-index:3;width:40px;height:40px;border:0;border-radius:50%;padding:0;display:grid;place-items:center;cursor:pointer;background:rgba(255,250,242,.22);" +
+    ".ndhl-f{position:absolute;right:10px;top:10px;z-index:1;width:40px;height:40px;border:0;border-radius:50%;padding:0;display:grid;place-items:center;cursor:pointer;background:rgba(255,250,242,.22);" +
     "-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#fff;transition:transform .2s}" +
     ".ndhl-f:hover{transform:scale(1.1)}.ndhl-f svg{width:28px;height:28px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}.ndhl-f.on{color:#ff5d7d}.ndhl-f.on svg path{fill:currentColor}" +
     ".ndhl-v{position:absolute;left:12px;bottom:12px;z-index:1;display:flex;align-items:center;gap:8px;font:700 clamp(13px,1.1vw,16px)/1 'Bitter',Georgia,serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}" +
@@ -80,11 +79,11 @@
     var beds = p.beds || p.rooms;
     var spec = (p.area ? "<span>" + IC.area + money(p.area) + " м²</span>" : "") + (beds ? "<span>" + IC.bed + beds + "</span>" : "") + (p.baths ? "<span>" + IC.bath + p.baths + "</span>" : "");
     var img = p.img || "/mobile/home-assets/card-shumen.webp";
-    return '<article class="ndhl-c"><span class="ndhl-p"><img src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' + badge(p) +
-      '<button type="button" class="ndhl-f' + (fav ? " on" : "") + '" data-fav="' + esc(p.id) + '" aria-label="Любими: ' + esc(p.title || p.type || "Имот") + '" aria-pressed="' + (fav ? "true" : "false") + '">' + IC.heart + "</button>" +
+    return '<a class="ndhl-c" href="' + href + '"><span class="ndhl-p"><img src="' + esc(img) + '" alt="' + esc(p.title) + '" loading="lazy" decoding="async">' + badge(p) +
+      '<button type="button" class="ndhl-f' + (fav ? " on" : "") + '" data-fav="' + esc(p.id) + '" aria-label="Добави в любими" aria-pressed="' + (fav ? "true" : "false") + '">' + IC.heart + "</button>" +
       (p.tour ? '<span class="ndhl-v">' + IC.play + "Видео обиколка</span>" : "") + "</span>" +
-      '<div class="ndhl-t"><h3><a class="ndhl-link" href="' + href + '">' + esc(p.title || p.type || "Имот") + '</a></h3><span class="ndhl-l">' + IC.pin + esc(loc) + "</span>" + (spec ? '<span class="ndhl-s">' + spec + "</span>" : "") +
-      '<span class="ndhl-pr">' + (p.price > 0 ? "€ " + money(p.price) + (p.deal === "rent" ? "<small>/ мес.</small>" : "") : "По договаряне") + "</span></div></article>";
+      '<span class="ndhl-t"><h3>' + esc(p.title || p.type || "Имот") + '</h3><span class="ndhl-l">' + IC.pin + esc(loc) + "</span>" + (spec ? '<span class="ndhl-s">' + spec + "</span>" : "") +
+      '<span class="ndhl-pr">' + (p.price > 0 ? "€ " + money(p.price) + (p.deal === "rent" ? "<small>/ мес.</small>" : "") : "По договаряне") + "</span></span></a>";
   }
   function mount() {
     var stage = document.getElementById("stage"); if (!stage || document.getElementById("ndhl")) return;
@@ -98,15 +97,6 @@
       e.preventDefault(); e.stopPropagation();
       var on = !b.classList.contains("on"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); setFav(b.getAttribute("data-fav"), on);
     });
-    function syncFavorites() {
-      var selected = favs();
-      sec.querySelectorAll("[data-fav]").forEach(function (b) {
-        var on = selected.indexOf(b.getAttribute("data-fav")) >= 0;
-        b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
-      });
-    }
-    window.addEventListener("pageshow", syncFavorites);
-    window.addEventListener("storage", function (e) { if (!e.key || e.key === FAV) syncFavorites(); });
     (window.__ND_READY || Promise.resolve()).then(function () {
       var list = (window.__ND_LISTINGS || []).filter(function (p) { return cityOf(p) === "Шумен"; });
       if (!list.length) return;
