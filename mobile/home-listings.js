@@ -52,7 +52,30 @@
     ".ndhl-c{min-height:140px;border-radius:18px}.ndhl-p{flex-basis:44%}.ndhl-b{left:8px;top:8px;padding:5px 10px}.ndhl-f{right:6px;top:6px;width:34px;height:34px}.ndhl-f svg{width:24px;height:24px}" +
     ".ndhl-v{left:8px;bottom:8px;font-size:12px;gap:5px}.ndhl-v svg{width:24px;height:24px}.ndhl-t{padding:10px 10px 10px 12px;gap:6px}.ndhl-s{gap:4px 10px}.ndhl-s svg{width:20px;height:20px}" +
     ".ndhl-pr{padding:8px 18px}}" +
-    "@media (prefers-reduced-motion:reduce){.ndhl-c,.ndhl-p img{transition:none}}";
+    "@media (prefers-reduced-motion:reduce){.ndhl-c,.ndhl-p img{transition:none}}" +
+    /* компютър (09.12.2026): картите на обявите по референцията – снимка горе, червен чип, сърце, заглавие, локация, цена, икони, кръгла стрелка */
+    "@media (min-width:769px){.ndhl-g.is-r{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}" +
+    ".ndhl-r{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:18px;overflow:hidden;color:#2a1214;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);" +
+    "box-shadow:0 0 0 1px rgba(255,255,255,.95),0 0 0 3px rgba(255,236,205,.35),0 0 20px rgba(255,214,150,.45),0 18px 32px -20px rgba(60,10,20,.6);transition:transform .2s ease,box-shadow .2s ease}" +
+    ".ndhl-r:hover{transform:translateY(-3px);box-shadow:0 0 0 1px #fff,0 0 0 3px rgba(255,226,170,.55),0 0 28px rgba(255,206,130,.7),0 24px 38px -20px rgba(60,10,20,.65)}" +
+    ".ndhl-r:focus-within{outline:2px solid #6a001b;outline-offset:3px}" +
+    ".ndhl-ri{position:relative;aspect-ratio:16/9.6;overflow:hidden;background:#efe6dc}" +
+    ".ndhl-ri img{display:block;width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(180deg,#000 68%,rgba(0,0,0,.25) 92%,transparent 100%);mask-image:linear-gradient(180deg,#000 68%,rgba(0,0,0,.25) 92%,transparent 100%);transition:transform .5s ease}" +
+    ".ndhl-r:hover .ndhl-ri img{transform:scale(1.03)}" +
+    ".ndhl-rc{position:absolute;top:12px;left:12px;z-index:3;display:flex;gap:6px}" +
+    ".ndhl-rc span{padding:5px 12px;border-radius:9px;font:600 13px/1.1 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#fff;background:linear-gradient(180deg,#d3324f,#a3102d);box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 12px rgba(211,50,79,.55),0 4px 10px -4px rgba(60,0,10,.6)}" +
+    ".ndhl-rc span.gd{color:#5a0c18;background:linear-gradient(180deg,#fff2bf,#f2c14e);box-shadow:0 0 0 1px #fff3c4,0 0 12px rgba(246,196,90,.7)}" +
+    ".ndhl-r .ndhl-f{right:8px;top:8px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}.ndhl-r .ndhl-f svg{width:26px;height:26px}" +
+    ".ndhl-rb{position:relative;margin-top:-30px;padding:0 64px 16px 16px;z-index:1}" +
+    ".ndhl-rb h3{margin:0 0 6px;font:700 17px/1.25 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#24100f;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}" +
+    ".ndhl-rl{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:400 14px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#5a4744;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".ndhl-rl svg{flex:none;width:16px;height:16px;color:#c0203c}" +
+    ".ndhl-rp{margin:0 0 10px;font:700 22px/1.1 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#c0203c}.ndhl-rp small{font-size:13px;font-weight:600;color:#8a5a55;margin-left:4px}" +
+    ".ndhl-rs{display:flex;flex-wrap:wrap;gap:8px 16px;margin-right:-48px;font:400 13px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#4c3b39}" +
+    ".ndhl-rs span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.ndhl-rs svg{width:17px;height:17px;color:#7a6560}" +
+    ".ndhl-rg{position:absolute;right:14px;top:6px;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#fff;color:#2a1214;box-shadow:0 0 0 1px rgba(0,0,0,.05),0 4px 12px rgba(60,20,20,.22);transition:transform .2s ease,box-shadow .2s ease}" +
+    ".ndhl-rg svg{width:20px;height:20px}.ndhl-r:hover .ndhl-rg{transform:translateX(2px);box-shadow:0 0 0 1px rgba(246,196,90,.6),0 0 14px rgba(246,196,90,.6),0 4px 12px rgba(60,20,20,.22)}}" +
+    "@media (min-width:769px) and (max-width:1100px){.ndhl-g.is-r{grid-template-columns:repeat(2,minmax(0,1fr))}}";
   var IC = {
     house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 11.25 12 3l9.5 8.25"/><path d="M5.5 9.3V21h13V9.3M10 21v-6h4v6"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>',
@@ -86,6 +109,28 @@
       '<div class="ndhl-t"><h3><a class="ndhl-link" href="' + href + '">' + esc(p.title || p.type || "Имот") + '</a></h3><span class="ndhl-l">' + IC.pin + esc(loc) + "</span>" + (spec ? '<span class="ndhl-s">' + spec + "</span>" : "") +
       '<span class="ndhl-pr">' + (p.price > 0 ? "€ " + money(p.price) + (p.deal === "rent" ? "<small>/ мес.</small>" : "") : "По договаряне") + "</span></div></article>";
   }
+  /* компютър: картата по референцията */
+  var IC2 = {
+    rooms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19v-8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8M3 15h18M6 9V6h12v3"/></svg>',
+    floor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2M10 21v-3h4v3"/></svg>'
+  };
+  var DESK = "(min-width:769px)";
+  function isDesk() { return !!(window.matchMedia && matchMedia(DESK).matches); }
+  function cardR(p, fav) {
+    var href = "/mobile/ilj.html#/property/" + encodeURIComponent(p.id) + "/shumen";
+    var loc = [p.hood, p.town || "Шумен"].filter(Boolean).join(", ");
+    var rooms = p.rooms || p.beds;
+    var fl = String(p.floor || "").replace(/\s*\/\s*(null|undefined)?\s*$/i, "").replace(/^(null|undefined)$/i, "").trim();
+    var spec = (p.area ? "<span>" + IC.area + money(p.area) + " м²</span>" : "") + (rooms ? "<span>" + IC2.rooms + rooms + (rooms === 1 ? " стая" : " стаи") + "</span>" : "") +
+      (p.baths ? "<span>" + IC.bath + p.baths + (p.baths === 1 ? " баня" : " бани") + "</span>" : "") + (fl ? "<span>" + IC2.floor + "Етаж " + esc(fl) + "</span>" : "");
+    var img = p.img || "/mobile/home-assets/card-shumen.webp";
+    var chips = (p.type ? "<span>" + esc(p.type) + "</span>" : "") + (p.badge ? '<span class="gd">Ново</span>' : "");
+    return '<article class="ndhl-r"><span class="ndhl-ri"><img src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' + (chips ? '<span class="ndhl-rc">' + chips + "</span>" : "") +
+      '<button type="button" class="ndhl-f' + (fav ? " on" : "") + '" data-fav="' + esc(p.id) + '" aria-label="Любими: ' + esc(p.title || p.type || "Имот") + '" aria-pressed="' + (fav ? "true" : "false") + '">' + IC.heart + "</button></span>" +
+      '<div class="ndhl-rb"><h3><a class="ndhl-link" href="' + href + '">' + esc(p.title || p.type || "Имот") + '</a></h3><span class="ndhl-rl">' + IC.pin + esc(loc) + "</span>" +
+      '<div class="ndhl-rp">' + (p.price > 0 ? "€ " + money(p.price) + (p.deal === "rent" ? "<small>/ мес.</small>" : "") : "По договаряне") + "</div>" + (spec ? '<span class="ndhl-rs">' + spec + "</span>" : "") +
+      '<span class="ndhl-rg" aria-hidden="true">' + IC.arrow + "</span></div></article>";
+  }
   function mount() {
     var stage = document.getElementById("stage"); if (!stage || document.getElementById("ndhl")) return;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
@@ -110,8 +155,14 @@
     (window.__ND_READY || Promise.resolve()).then(function () {
       var list = (window.__ND_LISTINGS || []).filter(function (p) { return cityOf(p) === "Шумен"; });
       if (!list.length) return;
-      var f = favs();
-      document.getElementById("ndhl-g").innerHTML = list.map(function (p) { return card(p, f.indexOf(String(p.id)) >= 0); }).join("");
+      var g = document.getElementById("ndhl-g");
+      function draw() {
+        var f = favs(), d = isDesk();
+        g.classList.toggle("is-r", d);
+        g.innerHTML = list.map(function (p) { return (d ? cardR : card)(p, f.indexOf(String(p.id)) >= 0); }).join("");
+      }
+      draw();
+      if (window.matchMedia) { var mq = matchMedia(DESK), h = function () { draw(); }; if (mq.addEventListener) mq.addEventListener("change", h); else if (mq.addListener) mq.addListener(h); }
       document.getElementById("ndhl-n").textContent = " (" + list.length + ")";
       sec.hidden = false;
     });

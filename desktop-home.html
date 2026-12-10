@@ -125,9 +125,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
     <nav class="abs nav" aria-label="Основна навигация">
       <a href="/mobile/ilj.html#/search?deal=sale">За продажба</a><i></i>
       <a href="/mobile/ilj.html#/search?deal=rent">Под наем</a><i></i>
-      <button type="button" id="aboutBtn">За нас</button><i></i>
       <a href="/mobile/nc-shumen.html" class="nc-link" data-ncnav aria-haspopup="listbox">Ново строителство<svg class="ncv" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><i></i>
-      <a href="/mobile/favorites.html">Любими</a><i></i>
       <a class="acc" href="/mobile/crm/crm-nachalo.html" aria-label="Вход за служители"><svg><use href="#user"/></svg></a>
     </nav>
   </header>
@@ -193,8 +191,8 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   if(window.matchMedia){['(display-mode: standalone)','(display-mode: fullscreen)','(display-mode: minimal-ui)'].forEach(function(q){var m=matchMedia(q);if(m.addEventListener)m.addEventListener('change',fit);else if(m.addListener)m.addListener(fit);});}
   function $(id){return document.getElementById(id)}
   NDSearch.bindHome($('sf'));
-  function closeAbout(){st.inert=false;$('about').classList.remove('on');$('aboutBtn').focus()}
-  $('aboutBtn').onclick=function(){st.inert=true;$('about').classList.add('on');$('abX').focus()};
+  function closeAbout(){st.inert=false;$('about').classList.remove('on');if($('aboutBtn'))$('aboutBtn').focus()}
+  if($('aboutBtn'))$('aboutBtn').onclick=function(){st.inert=true;$('about').classList.add('on');$('abX').focus()};
   $('abX').onclick=closeAbout;
   $('about').onclick=function(e){if(e.target===this)closeAbout()};
   addEventListener('keydown',function(e){if(e.key==='Escape'&&$('about').classList.contains('on'))closeAbout()});
