@@ -96,7 +96,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
 .sh-h h2{flex:1;font-size:19px;color:#600011}
 .sh-h small{display:block;font:400 13px/1.3 Georgia,serif;color:#7a5a4a;margin-top:2px}
 .sh-x{width:38px;height:38px;border-radius:50%;border:1.5px solid #e2a33b;background:#fff;color:#600011;font-size:20px;line-height:1}
-.sh-list{overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;gap:12px;padding:2px}
+.sh-list{overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;gap:12px;padding:2px;grid-auto-rows:max-content;align-content:start}
 .pc{display:flex;gap:12px;align-items:stretch;border-radius:18px;background:#fffdf9;border:1.5px solid rgba(226,163,59,.7);box-shadow:0 4px 10px rgba(60,20,10,.15);overflow:hidden;color:#4e0912}
 .pc img{width:120px;min-height:96px;object-fit:cover;flex:none;background:#f1e2d2}
 .pc .tx{padding:10px 10px 10px 0;min-width:0;display:flex;flex-direction:column;justify-content:center}
@@ -161,8 +161,8 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
     <img src="/mobile/home-assets/header-shape.svg" alt="">
     <a class="abs brand" href="/" aria-label="Имоти Надежда – начало"><img src="/mobile/home-assets/logo-roofs.svg" alt=""><span>НЕДВИЖИМИ ИМОТИ</span><strong>• НАДЕЖДА •</strong></a>
     <nav class="abs nav" aria-label="Основна навигация">
-      <a href="/mobile/ilj.html#/search?deal=sale">За продажба</a><i></i>
-      <a href="/mobile/ilj.html#/search?deal=rent">Под наем</a><i></i>
+      <a href="#" data-deal="sale">За продажба</a><i></i>
+      <a href="#" data-deal="rent">Под наем</a><i></i>
       <a href="#" id="about">За нас</a><i></i>
       <a class="me" href="/mobile/crm/crm-nachalo.html" aria-label="Вход за брокери"><img src="/mobile/home-assets/user.svg" alt=""></a>
     </nav>
@@ -172,16 +172,16 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
   <form class="abs sp" id="sp" aria-label="Търсене на имот">
     <img class="shape" src="/mobile/home-assets/search-shape.svg" alt="">
     <span class="abs div1"></span><span class="abs div2"></span><span class="abs div3"></span>
-    <label class="fs f-city"><img src="/mobile/home-assets/pin.svg" alt=""><span class="t"><small>Град</small><span class="v"><b id="v-city"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-city" name="city" aria-label="Град"></select></label>
-    <label class="fs f-hood"><img src="/mobile/home-assets/house.svg" alt=""><span class="t"><small>Квартал</small><span class="v"><b id="v-hood"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-hood" name="hood" aria-label="Квартал"></select></label>
-    <div class="fs f-price"><img src="/mobile/home-assets/tag.svg" alt=""><span class="t"><small>Цена</small><span class="v" id="v-price"><span class="rg"><b>от</b><input class="num" id="p-min" name="priceMin" inputmode="numeric" autocomplete="off" aria-label="Цена от, в евро"><b>€</b></span><span class="rg"><b>до</b><input class="num" id="p-max" name="priceMax" inputmode="numeric" autocomplete="off" aria-label="Цена до, в евро"><b>€</b></span></span></span></div>
-    <div class="fs f-area"><img src="/mobile/home-assets/area.svg" alt=""><span class="t"><small>Площ</small><span class="v" id="v-area"><span class="rg"><b>от</b><input class="num" id="a-min" name="areaMin" inputmode="decimal" autocomplete="off" aria-label="Площ от, в квадратни метри"><b>м²</b></span><span class="rg"><b>до</b><input class="num" id="a-max" name="areaMax" inputmode="decimal" autocomplete="off" aria-label="Площ до, в квадратни метри"><b>м²</b></span></span></span></div>
-    <label class="fs f-type"><img src="/mobile/home-assets/briefcase.svg" alt=""><span class="t"><small>Вид имот</small><span class="v"><b id="v-type"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-type" name="type" aria-label="Вид имот"></select></label>
-    <button type="button" class="abs adv" id="adv" aria-controls="advp" aria-expanded="false"><img src="/mobile/home-assets/sliders.svg" alt="">Филтри</button>
+    <label class="fs f-city"><img src="/mobile/home-assets/pin.svg" alt=""><span class="t"><small>Град</small><span class="v"><b id="v-city"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-city" aria-label="Град"></select></label>
+    <label class="fs f-hood"><img src="/mobile/home-assets/house.svg" alt=""><span class="t"><small>Квартал</small><span class="v"><b id="v-hood"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-hood" aria-label="Квартал"></select></label>
+    <div class="fs f-price"><img src="/mobile/home-assets/tag.svg" alt=""><span class="t"><small>Цена</small><span class="v" id="v-price"><span class="rg"><b>от</b><input class="num" id="p-min" inputmode="numeric" autocomplete="off" aria-label="Цена от, в евро"><b>€</b></span><span class="rg"><b>до</b><input class="num" id="p-max" inputmode="numeric" autocomplete="off" aria-label="Цена до, в евро"><b>€</b></span></span></span></div>
+    <div class="fs f-area"><img src="/mobile/home-assets/area.svg" alt=""><span class="t"><small>Площ</small><span class="v" id="v-area"><span class="rg"><b>от</b><input class="num" id="a-min" inputmode="numeric" autocomplete="off" aria-label="Площ от, в квадратни метри"><b>м²</b></span><span class="rg"><b>до</b><input class="num" id="a-max" inputmode="numeric" autocomplete="off" aria-label="Площ до, в квадратни метри"><b>м²</b></span></span></span></div>
+    <label class="fs f-type"><img src="/mobile/home-assets/briefcase.svg" alt=""><span class="t"><small>Вид имот</small><span class="v"><b id="v-type"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-type" aria-label="Вид имот"></select></label>
+    <button type="button" class="abs adv" id="adv" aria-expanded="false"><img src="/mobile/home-assets/sliders.svg" alt="">Филтри</button>
     <button type="submit" class="abs go"><img src="/mobile/home-assets/search.svg" alt="">Търси</button>
     <div class="abs advp" id="advp" hidden>
-      <label for="s-deal">Сделка</label><select id="s-deal" name="deal"><option value="">Продажба и наем</option><option value="sale">Продажба</option><option value="rent">Под наем</option></select>
-      <label for="s-rooms">Стаи</label><select id="s-rooms" name="rooms"><option value="">Без значение</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select>
+      <label for="s-deal">Сделка</label><select id="s-deal"><option value="">Продажба и наем</option><option value="sale">Продажба</option><option value="rent">Под наем</option></select>
+      <label for="s-rooms">Стаи</label><select id="s-rooms"><option value="">Без значение</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select>
     </div>
   </form>
 
@@ -197,7 +197,6 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
 </div>
 
 <script src="/mobile/places.js"></script>
-<script src="/mobile/site-search.js"></script>
 <script src="/mobile/nd-visit.js" defer></script>
 <script src="/mobile/nd-menu.js"></script>
 <script src="/mobile/nc-nav.js"></script>
@@ -246,17 +245,73 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
   }
   fit();
 
-  NDSearch.bindHome($("sp"));
-  function closeAbout() { st.inert = false; $("sheet").hidden = true; $("about").focus(); }
+  var CITIES = { "Шумен": "shumen", "Бургас": "burgas", "Варна": "varna" };
+  var HOODS = window.NDPlaces ? { "Бургас": NDPlaces.PLACES["Бургас"], "Шумен": NDPlaces.PLACES["Шумен"], "Варна": NDPlaces.PLACES["Варна"] } : {
+    "Бургас": ["Лазур", "Славейков", "Изгрев", "Възраждане", "Център", "Братя Миладинови", "Зорница", "Меден рудник", "Сарафово", "Крайморие", "Победа"],
+    "Шумен": ["Център", "Тракия", "Боян Българанов 1", "Боян Българанов 2", "Добруджански", "Еверест", "Гривица", "Пети полк", "Дивдядово"],
+    "Варна": ["Център", "Чайка", "Левски", "Бриз", "Възраждане", "Трошево", "Аспарухово", "Галата", "Владислав Варненчик", "Изгрев"]
+  };
+  var PRICES = [["", "Без значение"], ["0-100000", "до 100 000 €"], ["100000-200000", "от 100 000 €|до 200 000 €"], ["200000-500000", "от 200 000 €|до 500 000 €"], ["500000-", "от 500 000 €"]];
+  var AREAS = [["", "Без значение"], ["0-60", "до 60 м²"], ["60-100", "от 60 м²|до 100 м²"], ["100-200", "от 100 м²|до 200 м²"], ["200-", "от 200 м²"]];
+  var TYPES = ["Всички", "Апартамент", "Мезонет", "Ателие / Таван", "Къща", "Етаж от къща", "Вила", "Парцел", "Земеделска земя", "Офис", "Магазин", "Заведение", "Склад", "Гараж", "Паркомясто", "Хотел", "Промишлен имот"];
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  function fill(sel, opts, val) { sel.innerHTML = opts.map(function (o) { var v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(v) + '"' + (v === val ? " selected" : "") + ">" + esc(t.replace("|", " ")) + "</option>"; }).join(""); }
+  var chev = '<img src="/mobile/home-assets/chevron-down.svg" alt="">';
+  function show() {
+    $("v-city").textContent = $("s-city").value || "Всички"; $("v-hood").textContent = $("s-hood").value || "Всички"; $("v-type").textContent = $("s-type").value;
+  }
+  /* 12.11: без зададен град, цена и площ; наличните градове са Шумен, Бургас и Варна */
+  fill($("s-city"), [["", "Всички градове"]].concat(Object.keys(CITIES)), "");
+  function hoods() { var c = $("s-city").value; fill($("s-hood"), [["", "Всички"]].concat(c ? HOODS[c] || [] : []), ""); }
+  hoods();
+  fill($("s-type"), TYPES, "Всички");
+  $("s-city").onchange = function () { hoods(); show(); };
+  ["s-hood", "s-type"].forEach(function (id) { $(id).onchange = show; });
+  ["p-min", "p-max", "a-min", "a-max"].forEach(function (id) { var el = $(id), ar = id.charAt(0) === "a"; el.addEventListener("input", function () { var d = el.value.replace(/\D/g, ""); el.value = ar ? d.slice(0, 4) : d.slice(0, 9).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }); });
+  function typed(a, b) { var x = $(a).value.replace(/\D/g, ""), y = $(b).value.replace(/\D/g, ""); return x || y ? [x ? Number(x) : 0, y ? Number(y) : Infinity] : null; }
+  function typedTxt(r, unit) { return r ? (r[0] ? "от " + new Intl.NumberFormat("bg-BG").format(r[0]) + " " : "") + (r[1] !== Infinity ? "до " + new Intl.NumberFormat("bg-BG").format(r[1]) + " " : "") + unit : ""; }
+  show();
+  $("adv").onclick = function () { var p = $("advp"); p.hidden = !p.hidden; this.setAttribute("aria-expanded", !p.hidden); };
+
+  /* real search over the published listings from the CRM */
+  function range(v) { if (!v) return null; var p = v.split("-"); return [Number(p[0]) || 0, p[1] ? Number(p[1]) : Infinity]; }
+  function search(o) {
+    o = o || {};
+    var city = o.city || $("s-city").value, hood = o.all ? "" : $("s-hood").value, type = o.all ? "Всички" : $("s-type").value;
+    var pr = o.all ? null : typed("p-min", "p-max"), ar = o.all ? null : typed("a-min", "a-max"), deal = o.deal || (o.all ? "" : $("s-deal").value), rooms = o.all ? 0 : Number($("s-rooms").value || 0);
+    $("sh-list").innerHTML = '<div class="empty">Зареждане…</div>'; $("sheet").hidden = false;
+    $("sh-t").firstChild.nodeValue = (deal === "rent" ? "Под наем" : deal === "sale" ? "За продажба" : "Имоти") + " – " + (city || "всички градове");
+    $("sh-s").textContent = [hood, type !== "Всички" ? type : "", typedTxt(pr, "€"), typedTxt(ar, "м²")].filter(Boolean).join(" · ");
+    (window.__ND_READY || Promise.resolve()).then(function () {
+      var list = (window.__ND_LISTINGS || []).filter(function (p) {
+        if (city && (window.NDPlaces ? NDPlaces.city(p.city) : p.city) !== (window.NDPlaces ? NDPlaces.city(city) : city)) return false;
+        if (hood && p.hood && p.hood !== hood) return false;
+        if (type !== "Всички" && p.type && p.type !== type) return false;
+        if (deal && p.deal !== deal) return false;
+        if (pr && (p.price < pr[0] || p.price > pr[1])) return false;
+        if (ar && p.area && (p.area < ar[0] || p.area > ar[1])) return false;
+        if (rooms && p.rooms && p.rooms < rooms) return false;
+        return true;
+      });
+      var slug = CITIES[city] || "shumen", slugOf = function (p) { return CITIES[window.NDPlaces ? NDPlaces.city(p.city) : p.city] || slug; };
+      $("sh-list").innerHTML = list.length ? list.map(function (p) {
+        return '<a class="pc" href="/mobile/ilj.html#/property/' + encodeURIComponent(p.id) + "/" + slugOf(p) + '"><img src="' + esc(p.img || "/mobile/home-assets/city-" + slugOf(p) + ".webp") + '" alt="" loading="lazy"><span class="tx"><b>' + esc(p.title) + "</b><span>" +
+          esc([p.city, p.hood].filter(Boolean).join(", ")) + (p.area ? " · " + p.area + " м²" : "") + (p.rooms ? " · " + p.rooms + " стаи" : "") + "</span><em>" + new Intl.NumberFormat("bg-BG").format(p.price) + " €" + (p.deal === "rent" ? " / мес." : "") + "</em></span></a>";
+      }).join("") : '<div class="empty">Няма публикувани имоти по тези критерии.<br>Опитайте с по-широко търсене или вижте целия град.<br><a href="/mobile/ilj.html#/city/' + slug + '">Виж ' + esc(city || "Шумен") + "</a></div>";
+    });
+  }
   $("about").onclick = function (e) {
-    e.preventDefault(); st.inert = true; $("sheet").hidden = false; $("sh-t").firstChild.nodeValue = "Имоти Надежда"; $("sh-s").textContent = "Недвижими имоти · Шумен · Варна · Бургас";
+    e.preventDefault(); $("sheet").hidden = false; $("sh-t").firstChild.nodeValue = "Имоти Надежда"; $("sh-s").textContent = "Недвижими имоти · Шумен · Варна · Бургас";
     $("sh-list").innerHTML = '<div class="empty" style="text-align:left">Вашият надежден партньор в недвижимите имоти. Помагаме Ви да купите, продадете или наемете имот – с лично отношение, познаване на местния пазар и внимание към всеки детайл, от първия оглед до финализирането на сделката.<br><a href="/mobile/ilj.html#/city/shumen">Разгледай имотите</a></div>';
   };
-  $("sh-x").onclick = closeAbout;
-  $("sheet").onclick = function (e) { if (e.target === this) closeAbout(); };
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("sheet").hidden) closeAbout(); });
+  $("sp").onsubmit = function (e) { e.preventDefault(); $("advp").hidden = true; search(); };
+  $("sh-x").onclick = function () { $("sheet").hidden = true; };
+  $("sheet").onclick = function (e) { if (e.target === this) this.hidden = true; };
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { $("sheet").hidden = true; $("advp").hidden = true; } });
+  [].forEach.call(document.querySelectorAll("[data-deal]"), function (a) { a.onclick = function (e) { e.preventDefault(); search({ deal: a.getAttribute("data-deal"), all: true }); }; });
   /* картите на градовете водят направо към страницата на града (без междинен прозорец) */
-  function openCity(slug) { if (["shumen", "varna", "burgas", "novi-pazar"].indexOf(slug) >= 0) location.href = "/mobile/ilj.html#/city/" + slug; }
+  var NAMES = { shumen: "Шумен", varna: "Варна", burgas: "Бургас" };
+  function openCity(slug) { if (slug === "novi-pazar") slug = "shumen"; if (!NAMES[slug]) return; location.href = "/mobile/ilj.html#/city/" + slug; }
   [].forEach.call(document.querySelectorAll(".city"), function (b) { b.onclick = function () { openCity(b.getAttribute("data-city")); }; });
   var m0 = /^#\/city\/([\w-]+)/.exec(location.hash); if (m0) openCity(m0[1]);
 })();
