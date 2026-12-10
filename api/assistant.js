@@ -243,13 +243,19 @@ module.exports = async (req, res) => {
   LLM.catalog().filter((m) => m.provider !== "gemini" && m.id !== chosen.id && !order.some((o) => o.id === m.id)).forEach((m) => order.push(m));
   /* действия, които променят данни: след тях не сменяме модела (за да не се повтори запис или изпращане) */
   const MUTATING = /\.(create|update|delete|set_status|add_note|send|generate|merge|split|translate|bank_statements_pack|create_pdf|assign|remember|mark_paid|add_employee|attach)$|^video\.|^събиране/;
-  const T_END = T0 + 108000; /* лимитът на функцията е 120 s */
+  /* Трудност на задачата: простото се отговаря бързо (минимално мислене, малко стъпки); сложното (договори, шаблони, анализи, файлове, дълги заявки)
+     получава дълбоко мислене, много стъпки и цялото време на функцията – без изкуствен лимит. */
+  const ltxt = String((lastUser && lastUser.text) || "").toLowerCase(), lwords = ltxt.split(/\s+/).filter(Boolean).length;
+  const HEAVY = /(договор|шаблон|анализ|сравн|изготви|подготви|генерирай|състави|обобщ|справк|отчет|подробн|стъпка по стъпка|стратеги|юридич|изчисл|данък|нотариал|декларац|презентац|докумен|протокол|споразумен|пълномощно|за всеки|всички|след това|после|проучи|намери и)/;
+  const complex = !!((lastUser && (lastUser.files || []).length) || lwords > 40 || (HEAVY.test(ltxt) && lwords > 4));
+  const EFFORT = complex ? { thinking: "high", effort: "high", maxSteps: 40, budgetMs: 280000 } : { thinking: "minimal", maxSteps: 8, budgetMs: 45000 };
+  const T_END = T0 + 288000; /* лимитът на функцията е 300 s (vercel.json) – за сложна задача се ползва цялото време */
   let lastErr = "", quota = false, ownErr = "", ownQuota = false;
   for (const model of order) {
     const left = T_END - Date.now(); if (left < 8000) break;
     let real = null;
     try {
-      const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(80000, left - 6000), onModel: (id) => { real = id; }, uid: user.id });
+      const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(EFFORT.budgetMs, left - 6000), maxSteps: EFFORT.maxSteps, thinking: EFFORT.thinking, effort: EFFORT.effort, onModel: (id) => { real = id; }, uid: user.id });
       if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки.", actions: ctx.actions, staff: ctx.staff, model: model.id, ui: ctx.ui || null });
       const out = text || "Не успях да формулирам отговор – опитайте отново.";
       /* няколко клиента със същото име и моделът пита „кой“ без бутони → бутоните се правят тук, от реалния резултат */
