@@ -256,7 +256,7 @@
    Лентата е новата червена (като в шапката на началната страница, без промяна по нея), логото е новото на бял фон.
    --rb = височината на лентата; подбрана е за всяка ширина така, че лентата да не минава под менюто горе вдясно. */
 .home-hero .brand-panel.nd-rb{--rb:280px;top:-1px;left:-1px;width:calc(100% + 2px);height:calc(var(--rb) + 16px);overflow:hidden;border-radius:44px 44px 0 0;pointer-events:none;z-index:6}
-.home-hero .nd-rb .brand-curve{inset:auto;left:0;top:0;width:calc(var(--rb) * 3.75);height:var(--rb);overflow:hidden;filter:drop-shadow(0 5px 4px rgba(35,10,8,.42))}
+.home-hero .nd-rb .brand-curve{inset:auto;left:0;top:calc(var(--rb) * -.20333);width:calc(var(--rb) * 3.75);height:calc(var(--rb) * 1.20333);overflow:hidden;filter:drop-shadow(0 5px 4px rgba(35,10,8,.42))}
 .home-hero .nd-rb .brand-logo{left:calc(var(--rb) * .125);top:calc(var(--rb) * .115);width:calc(var(--rb) * .72);mix-blend-mode:normal;filter:none}
 .home-hero .nd-rb .brand-home-link{inset:auto;left:0;top:0;width:calc(var(--rb) * 1.15);height:calc(var(--rb) * .62);clip-path:none;pointer-events:auto}
 @media(min-width:1251px){.home-hero .brand-panel.nd-rb{--rb:clamp(205px,calc(39vw - 285px),295px)}}
@@ -266,17 +266,26 @@
 .home-hero.has-city-video .home-video-slot{-webkit-mask-image:linear-gradient(90deg,#000 65%,transparent 100%)!important;mask-image:linear-gradient(90deg,#000 65%,transparent 100%)!important;-webkit-mask-size:100% 100%!important;mask-size:100% 100%!important;-webkit-mask-composite:source-over!important;mask-composite:add!important}
 @media(max-width:768px){.home-hero.has-city-video .home-video-slot{-webkit-mask-image:linear-gradient(#000 74%,transparent 100%)!important;mask-image:linear-gradient(#000 74%,transparent 100%)!important}}
 
-/* 10.12.2026 · Телефон: менюто на картата като на компютъра – опциите са директно върху снимката (без бордо панела
-   „Меню · Любими“), на един ред точно под лентата */
+/* 10.12.2026 · Телефон: картата като на компютъра – логото горе вляво, опциите горе вдясно на нивото на логото,
+   директно върху снимката (без бордо панела „Меню · Любими“). Лентата е цялата и минава през цялата ширина на картата
+   (както в шапката на началната страница), за да остане място за опциите. --rw = ширината на лентата. */
 @media(max-width:768px){
-  .home-hero{--rbp:min(calc((100vw - 24px) * .41),200px)}
-  .home-hero .nav{left:6px!important;right:6px!important;top:calc(var(--rbp) + 4px)!important;display:flex!important;justify-content:stretch;align-items:center;gap:0!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;font-size:clamp(11.5px,3.3vw,14.5px)!important;color:#fff!important;z-index:8}
+  .home-hero{--rw:min(calc(100vw - 24px),562px)}
+  .home-hero .brand-panel.nd-rb{height:calc(var(--rw) * .3209 + 16px)}
+  .home-hero .nd-rb .brand-curve{top:0;width:var(--rw);height:calc(var(--rw) * .3209);-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .home-hero .nd-rb .brand-logo{left:calc(var(--rw) * .033);top:calc(var(--rw) * .022);width:calc(var(--rw) * .30)}
+  .home-hero .nd-rb .brand-home-link{width:calc(var(--rw) * .37);height:calc(var(--rw) * .2)}
+  .home-hero .nav{left:auto!important;right:6px!important;top:calc(var(--rw) * .072)!important;width:auto!important;display:grid!important;grid-template-columns:auto auto auto;justify-content:end;align-items:center;row-gap:2px;gap:2px 0!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;font-size:clamp(12px,3.35vw,13.5px)!important;color:#fff!important;z-index:8}
   .home-hero .nav .mobile-public-menu,.home-hero .nav .favorite-link{display:none!important}
-  .home-hero .nav>button{display:inline-flex!important;flex:1 1 auto;justify-content:center;position:relative;align-items:center;min-height:42px;padding:0 3px!important;margin:0!important;color:#fff!important;font-weight:400;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.6)}
+  .home-hero .nav>button{display:inline-flex!important;justify-content:center;align-items:center;position:relative;min-height:26px;padding:0 7px!important;margin:0!important;color:#fff!important;font-weight:400;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.6)}
+  .home-hero .nav>button:nth-of-type(1){grid-area:1/1}
+  .home-hero .nav>button:nth-of-type(2){grid-area:1/2}
+  .home-hero .nav>button:nth-of-type(3){grid-area:1/3}
+  .home-hero .nav>button[data-ncnav]{grid-area:2/1/3/3;justify-self:end}
+  .home-hero .nav>.account-button{grid-area:2/3;justify-self:stretch}
+  .home-hero .nav>button:nth-of-type(2)::before,.home-hero .nav>button:nth-of-type(3)::before,.home-hero .nav>.account-button::before{content:"";position:absolute;left:0;top:50%;width:1px;height:15px;margin-top:-7.5px;background:rgba(255,255,255,.75);box-shadow:0 0 3px rgba(0,0,0,.6)}
   .home-hero .nav>button svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
-  .home-hero .nav>button:not(:first-of-type)::before{content:"";position:absolute;left:0;top:50%;width:1px;height:15px;margin-top:-7.5px;background:rgba(255,255,255,.7);box-shadow:0 0 3px rgba(0,0,0,.6)}
-  .home-hero .nav .account-button{flex:0 0 auto;padding:0 2px 0 8px!important}
-  .home-hero .nav .account-button .icon{width:24px!important;height:24px!important;color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
+  .home-hero .nav .account-button .icon{width:23px!important;height:23px!important;color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
 }
 /* 10.12.2026 · Тънката търсачка в картата на града – същото устройство, по-изчистен вид и шрифт */
 .home-hero>.search-bar{border:1px solid rgba(242,248,255,.72)!important;background-color:#46060f;background-image:linear-gradient(180deg,rgba(128,18,40,.5),rgba(34,1,8,.42)),linear-gradient(90deg,#3c020965,#34030866),var(--redmarble);box-shadow:0 18px 40px rgba(22,1,6,.5),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.28)}
@@ -421,5 +430,5 @@ body:has(.home-city) #nd-hs .nd-hs-b svg{filter:none!important}
 .view-switch button{border-color:rgba(107,10,28,.45)!important;color:#6b0a1c!important}
 .view-switch button.active{color:#f2f8ff!important}
 </style>
-<script src="/mobile/ilj-app.js?v=09214e8743?v=nc1112" defer></script>
+<script src="/mobile/ilj-app.js?v=bbaf152f66?v=nc1112" defer></script>
 </body></html>
