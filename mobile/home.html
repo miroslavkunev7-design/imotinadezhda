@@ -206,6 +206,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
 <script src="/mobile/nc-nav.js"></script>
 <script src="/mobile/site-data.js"></script>
 <script src="/mobile/home-listings.js" defer></script>
+<script src="/mobile/nd-cityov.js"></script>
 <script>
 (function () {
   "use strict";
@@ -301,12 +302,12 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
       $("sh-list").innerHTML = list.length ? list.map(function (p) {
         return '<a class="pc" href="/mobile/ilj.html#/property/' + encodeURIComponent(p.id) + "/" + slugOf(p) + '"><img src="' + esc(p.img || "/mobile/home-assets/city-" + slugOf(p) + ".webp") + '" alt="" loading="lazy"><span class="tx"><b>' + esc(p.title) + "</b><span>" +
           esc([p.city, p.hood].filter(Boolean).join(", ")) + (p.area ? " · " + p.area + " м²" : "") + (p.rooms ? " · " + p.rooms + " стаи" : "") + "</span><em>" + new Intl.NumberFormat("bg-BG").format(p.price) + " €" + (p.deal === "rent" ? " / мес." : "") + "</em></span></a>";
-      }).join("") : '<div class="empty">Няма публикувани имоти по тези критерии.<br>Опитайте с по-широко търсене или вижте целия град.<br><a href="/mobile/ilj.html#/city/' + slug + '">Виж ' + esc(city || "Шумен") + "</a></div>";
+      }).join("") : '<div class="empty">Няма публикувани имоти по тези критерии.<br>Опитайте с по-широко търсене или вижте целия град.<br><a href="/#/city/' + slug + '">Виж ' + esc(city || "Шумен") + "</a></div>";
     });
   }
   $("about").onclick = function (e) {
     e.preventDefault(); $("sheet").hidden = false; $("sh-t").firstChild.nodeValue = "Имоти Надежда"; $("sh-s").textContent = "Недвижими имоти · Шумен · Варна · Бургас";
-    $("sh-list").innerHTML = '<div class="empty" style="text-align:left">Вашият надежден партньор в недвижимите имоти. Помагаме Ви да купите, продадете или наемете имот – с лично отношение, познаване на местния пазар и внимание към всеки детайл, от първия оглед до финализирането на сделката.<br><a href="/mobile/ilj.html#/city/shumen">Разгледай имотите</a></div>';
+    $("sh-list").innerHTML = '<div class="empty" style="text-align:left">Вашият надежден партньор в недвижимите имоти. Помагаме Ви да купите, продадете или наемете имот – с лично отношение, познаване на местния пазар и внимание към всеки детайл, от първия оглед до финализирането на сделката.<br><a href="/#/city/shumen">Разгледай имотите</a></div>';
   };
   $("sp").onsubmit = function (e) { e.preventDefault(); $("advp").hidden = true; search(); };
   $("sh-x").onclick = function () { $("sheet").hidden = true; };
@@ -315,9 +316,9 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
   [].forEach.call(document.querySelectorAll("[data-deal]"), function (a) { a.onclick = function (e) { e.preventDefault(); search({ deal: a.getAttribute("data-deal"), all: true }); }; });
   /* картите на градовете водят направо към страницата на града (без междинен прозорец) */
   var NAMES = { shumen: "Шумен", varna: "Варна", burgas: "Бургас" };
-  function openCity(slug) { if (slug === "novi-pazar") slug = "shumen"; if (!NAMES[slug]) return; location.href = "/mobile/ilj.html#/city/" + slug; }
+  /* 10.12.2026: градът се отваря като карта върху началната страница (mobile/nd-cityov.js), не като отделна страница */
+  function openCity(slug) { if (slug === "novi-pazar") slug = "shumen"; if (!NAMES[slug]) return; if (window.NDCityOv) NDCityOv.open(slug); else location.href = "/mobile/ilj.html?embed=1#/city/" + slug; }
   [].forEach.call(document.querySelectorAll(".city"), function (b) { b.onclick = function () { openCity(b.getAttribute("data-city")); }; });
-  var m0 = /^#\/city\/([\w-]+)/.exec(location.hash); if (m0) openCity(m0[1]);
 })();
 </script>
 <script>/* TASK-005: poster until in view; IntersectionObserver sets src and plays (also on mobile). */

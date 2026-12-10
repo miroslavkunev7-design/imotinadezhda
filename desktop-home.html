@@ -167,6 +167,8 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 <script src="/mobile/nc-nav.js"></script>
 <script src="/mobile/site-data.js"></script>
 <script src="/mobile/home-listings.js" defer></script>
+<script src="/mobile/nd-cityov.js"></script>
+<script src="/mobile/nd-chrome.js" data-mode="results"></script>
 <script>
 (function(){
   var W=1672,H=941,UP=226,cv=document.getElementById('cv'),st=document.getElementById('stage'),bg=cv.querySelector('.bg');
@@ -206,11 +208,15 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   function rng(a,b){var x=$(a).value.replace(/\D/g,''),y=$(b).value.replace(/\D/g,'');return x||y?x+'-'+y:''}
   function go(deal){var c=$('s-city').value;
     if(!c&&!deal){try{$('s-city').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))}catch(e){}return}
-    try{sessionStorage.setItem('nd-search',JSON.stringify({city:c,hood:$('s-hood').value,price:rng('p-min','p-max'),area:rng('a-min','a-max'),type:$('s-type').value==='Всички'?'':$('s-type').value,deal:deal||'sale'}))}catch(e){}
-    location.href='/mobile/ilj.html#/city/'+(CITY[c]||'shumen')}
+    /* 10.12.2026: резултатите се показват в прозореца на началната страница (mobile/nd-chrome.js), както на телефона */
+    var R=function(a,b){var x=$(a).value.replace(/\D/g,''),y=$(b).value.replace(/\D/g,'');return x||y?[x?Number(x):0,y?Number(y):Infinity]:null};
+    if(window.NDResults){NDResults.open(deal?{deal:deal}:{city:c,hood:$('s-hood').value,type:$('s-type').value,price:R('p-min','p-max'),area:R('a-min','a-max')});return}
+    location.href='/#/city/'+(CITY[c]||'shumen')}
   $('sf').onsubmit=function(e){e.preventDefault();go()};
   $('filt').onclick=function(){go()};
   [].forEach.call(document.querySelectorAll('[data-deal]'),function(a){a.onclick=function(e){e.preventDefault();go(a.getAttribute('data-deal'))}});
+  /* 10.12.2026: картите на градовете отварят града като карта върху началната страница (mobile/nd-cityov.js) */
+  [].forEach.call(document.querySelectorAll('a.card[href*="#/city/"]'),function(a){var s=a.getAttribute('href').split('#/city/')[1];a.setAttribute('href','/#/city/'+s);a.onclick=function(e){if(window.NDCityOv&&!e.metaKey&&!e.ctrlKey){e.preventDefault();NDCityOv.open(s)}}});
   $('aboutBtn').onclick=function(){$('about').classList.add('on');$('abX').focus()};
   $('abX').onclick=function(){$('about').classList.remove('on')};
   $('about').onclick=function(e){if(e.target===this)this.classList.remove('on')};
