@@ -109,7 +109,8 @@
   var hdr, srch;
 
   var cssCommon =
-    (EMBED ? "" : "html.ndc-on #root .brand-panel,") + "html.ndc-on #root nav.nav,html.ndc-on #root .detail-search-toggle{display:none!important}" +
+    "html.ndc-on #root .home-video-slot{-webkit-mask-image:linear-gradient(#000 74%,transparent)!important;mask-image:linear-gradient(#000 74%,transparent)!important;-webkit-mask-composite:source-over!important;mask-composite:add!important}" +
+    "html.ndc-on #root .brand-panel,html.ndc-on #root nav.nav,html.ndc-on #root .detail-search-toggle{display:none!important}" +
     "html.ndc-fav body>header{display:none!important}html.ndc-fav main{padding-top:calc(var(--ndc-hh,80px) + 1.25rem)!important}" +
     "html.ndc-on.ndc-hm #root .terrace-hero,html.ndc-on.ndc-hm #root .home-hero{margin-bottom:var(--ndc-hmb)!important}.ndc-cv svg.ncv{display:inline-block;vertical-align:middle}" +
     "html.ndc-on #root .search-bar{visibility:hidden!important;height:var(--ndc-sbh,0px)!important;min-height:0!important;padding:0!important;overflow:hidden!important;border:0!important;box-shadow:none!important}" +
@@ -120,7 +121,7 @@
 
   var cssPhone =
     /* шапка – изрязана 1:1 от картината на началната страница; надписите са в картината, отгоре са само зоните за натискане */
-    ".ndc-ph .hcut{position:absolute;left:0;top:0;width:865px;height:218px;filter:drop-shadow(0 6px 4px rgba(35,10,8,.45))}" +
+    ".ndc-ph .hcut{position:absolute;left:0;top:0;width:865px;height:280px;filter:drop-shadow(0 6px 4px rgba(35,10,8,.45))}" +
     ".ndc-ph .brand{left:28px;top:8px;width:270px;height:150px}" +
     ".ndc-ph .nav{left:376px;top:96px;right:30px;height:44px;display:flex;align-items:center;justify-content:space-between;color:transparent;font:400 21.5px/1 Arial,'Helvetica Neue',sans-serif;white-space:nowrap}" +
     ".ndc-ph .nav a{padding:6px 2px}.ndc-ph .nav i{display:block;width:1.5px;height:30px}.ndc-ph .nav .me{width:56px;height:44px}" +
@@ -151,7 +152,7 @@
 
   var cssDesk =
     ".ndc-dk{--serif:'Bitter',Georgia,serif;--gold-l:#ffe17a}" +
-    ".ndc-dk .hdr{left:0;top:0;width:1672px;height:198px;background:url(/desktop-home-assets/header-desktop.svg) 0 0/100% 100% no-repeat;filter:drop-shadow(0 4px 8px rgba(40,0,10,.35))}" +
+    ".ndc-dk .hdr{left:0;top:0;width:1672px;height:198px;filter:drop-shadow(0 4px 8px rgba(40,0,10,.35))}.ndc-dk .hdr::before{content:\"\";position:absolute;left:0;top:0;width:1672px;height:310px;background:url(/desktop-home-assets/header-desktop2.svg) 0 0/100% 100% no-repeat;z-index:-1;pointer-events:none}" +
     ".ndc-dk .logo{left:150px;top:6px;width:290px;height:124px;display:block}.ndc-dk .logo img{width:100%;height:100%;object-fit:contain}" +
     ".ndc-dk .nav{right:80px;top:42px;height:72px;display:flex;align-items:center;gap:0}" +
     ".ndc-dk .nav a,.ndc-dk .nav button{font:600 27px/1 var(--serif);color:#fff3e2;padding:12px 24px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35);transition:color .25s,text-shadow .25s}" +
@@ -195,11 +196,9 @@
     '<label>Стаи<select data-k="rooms"><option value="">Без значение</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select></label></div>';
 
   function headerHtml() {
-    if (PH) return '<div class="ndc-cv" style="width:865px;height:236px"><img class="hcut" src="/mobile/home-assets/header-cut.webp" alt="" width="865" height="218">' +
-      '<a class="abs brand" href="/" aria-label="Имоти Надежда – начало"></a>' +
-      '<nav class="abs nav" aria-label="Основна навигация"><a href="#" data-deal="sale">За продажба</a><i></i><a href="#" data-deal="rent">Под наем</a><i></i><a href="#" data-about>За нас</a><i></i><a class="me" href="/mobile/crm/crm-nachalo.html" aria-label="Вход за брокери"></a></nav>' +
+    if (PH) return '<div class="ndc-cv" style="width:865px;height:260px"><div class="ndh"><div class="ndh-bg"><i class="ndh-w"></i><svg class="ndh-p" viewBox="0 0 865 260" aria-hidden="true"><path fill="#fff" d="M0 0H795.2 L795.2 2.4 L791.6 2.8 L788.1 3.1 L784.5 3.1 L781.0 3.1 L777.4 3.4 L773.9 3.8 L770.3 3.8 L766.8 4.1 L763.2 4.1 L759.7 4.5 L756.1 4.5 L752.6 4.8 L749.0 5.2 L745.5 5.2 L741.9 5.5 L738.4 5.9 L734.8 5.9 L731.3 6.2 L727.8 6.6 L724.2 6.6 L720.6 6.9 L717.1 6.9 L713.5 7.2 L710.0 7.2 L706.4 7.6 L702.9 7.9 L699.3 7.9 L695.8 8.3 L692.2 8.6 L688.7 8.6 L685.1 9.0 L681.6 9.3 L678.0 9.3 L674.5 9.7 L670.9 10.0 L667.4 10.3 L663.9 10.7 L660.3 10.7 L656.8 11.0 L653.2 11.4 L649.6 11.7 L646.1 12.1 L642.5 12.1 L639.0 12.4 L635.4 12.8 L631.9 13.1 L628.4 13.5 L624.8 13.8 L621.2 14.1 L617.7 14.5 L614.1 14.8 L610.6 15.2 L607.0 15.5 L603.5 15.9 L599.9 16.2 L596.4 16.6 L592.9 16.9 L589.3 17.2 L585.8 17.6 L582.2 18.3 L578.6 18.6 L575.1 19.0 L571.5 19.3 L568.0 19.7 L564.4 20.4 L560.9 20.7 L557.4 21.0 L553.8 21.7 L550.2 22.1 L546.7 22.4 L543.1 23.1 L539.6 23.8 L536.0 24.1 L532.5 24.8 L528.9 25.2 L525.4 25.9 L521.9 26.6 L518.3 27.3 L514.8 27.6 L511.2 27.9 L507.6 29.0 L504.1 29.3 L500.5 30.4 L497.0 30.7 L493.4 31.4 L489.9 32.1 L486.3 32.8 L482.8 33.5 L479.2 34.2 L475.7 34.8 L472.1 35.5 L468.6 36.6 L465.0 36.9 L461.5 37.6 L457.9 38.6 L454.4 40.0 L450.8 41.1 L447.3 42.4 L443.8 43.5 L440.2 44.8 L436.6 46.2 L433.1 47.6 L429.5 49.0 L426.0 50.7 L422.4 52.4 L418.9 53.8 L415.3 55.9 L411.8 57.6 L408.2 59.3 L404.7 61.4 L401.1 63.5 L397.6 65.9 L394.0 68.3 L390.5 70.4 L386.9 72.8 L383.4 75.6 L379.8 78.0 L376.3 81.1 L372.8 83.8 L369.2 86.6 L365.6 89.4 L362.1 92.5 L358.5 95.6 L355.0 98.7 L351.4 101.8 L347.9 105.2 L344.3 108.7 L340.8 112.1 L337.2 115.6 L333.7 119.0 L330.1 122.8 L326.6 125.9 L323.1 129.4 L319.5 132.8 L315.9 135.9 L312.4 139.4 L308.8 142.5 L305.3 145.6 L301.8 148.3 L298.2 151.1 L294.6 153.5 L291.1 155.9 L287.6 158.0 L284.0 159.7 L280.4 161.8 L276.9 163.5 L273.3 165.3 L269.8 166.6 L266.2 168.0 L262.7 169.0 L259.1 170.4 L255.6 171.5 L252.0 172.5 L248.5 173.2 L244.9 173.9 L241.4 174.6 L237.8 175.6 L234.3 176.3 L230.8 177.0 L227.2 177.3 L223.6 178.0 L220.1 178.4 L216.5 179.1 L213.0 179.4 L209.4 179.7 L205.9 180.1 L202.3 180.4 L198.8 180.8 L195.2 181.5 L191.7 181.8 L188.1 181.8 L184.6 182.5 L181.0 182.8 L177.5 183.2 L173.9 183.5 L170.4 183.5 L166.8 184.2 L163.3 184.6 L159.8 185.3 L156.2 185.3 L152.7 186.0 L149.1 186.3 L145.5 186.6 L142.0 187.0 L138.4 187.7 L134.9 188.0 L131.3 188.7 L127.8 189.1 L124.2 189.4 L120.7 190.1 L117.1 190.8 L113.6 191.5 L110.0 191.5 L106.5 192.2 L102.9 192.9 L99.4 193.5 L95.8 194.6 L92.3 195.3 L88.8 196.3 L85.2 197.0 L81.6 198.0 L78.1 199.1 L74.5 200.1 L71.0 200.8 L67.5 201.8 L63.9 203.2 L60.3 204.2 L56.8 205.3 L53.2 206.3 L49.7 207.7 L46.1 208.7 L42.6 210.1 L39.0 211.5 L35.5 213.2 L31.9 214.6 L28.4 216.3 L24.8 218.0 L21.3 219.8 L17.8 222.2 L14.2 224.2 L10.6 226.7 L7.1 228.7 L3.5 230.8 L0.0 233.2Z"/></svg><img class="ndh-r" src="/mobile/home-assets/ribbon-crimson.png" alt="" width="799" height="249"></div><a class="ndh-logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/home-assets/logo-nadezhda-red.png" alt="Недвижими Имоти Надежда" width="265" height="138"></a><nav class="ndh-nav" aria-label="Основна навигация"><a href="#" data-deal="sale" style="left:382px;width:134px">За продажба</a><i style="left:530px"></i><a href="#" data-deal="rent" style="left:554px;width:102px">Под наем</a><i style="left:674px"></i><a href="#" data-about style="left:700px;width:70px">За нас</a><i style="left:786px"></i><a class="me" href="/mobile/crm/crm-nachalo.html" aria-label="Вход за брокери"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="4.3"/><path d="M3 22v-3.1a9 9 0 0 1 18 0V22Z"/></svg></a></nav></div>' +
       '<a class="abs nc-pill" href="/mobile/nc-shumen.html" data-ncnav aria-haspopup="listbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l6-4v17M10 21V11h10v10M2 21h20M7 9v.01M7 13v.01M7 17v.01M14 14v.01M17 14v.01M14 18v.01M17 18v.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ново строителство' + CHEV + "</a></div>";
-    return '<div class="ndc-cv" style="width:1672px;height:198px"><div class="abs hdr"><a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/crm/assets/logo.png" width="560" height="296" alt="Недвижими Имоти Надежда"></a>' +
+    return '<div class="ndc-cv" style="width:1672px;height:198px"><div class="abs hdr"><a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/home-assets/logo-nadezhda-red.png" width="1174" height="610" alt="Недвижими Имоти Надежда"></a>' +
       '<nav class="abs nav" aria-label="Основна навигация"><a href="#" data-deal="sale">За продажба</a><i></i><a href="#" data-deal="rent">Под наем</a><i></i><button type="button" data-about>За нас</button><i></i>' +
       '<a href="/mobile/nc-shumen.html" data-ncnav aria-haspopup="listbox">Ново строителство' + CHEV + '</a><i></i><a class="acc" href="/mobile/crm/crm-nachalo.html" aria-label="Вход за служители"><svg><use href="#ndc-user"/></svg></a></nav></div></div>';
   }
@@ -269,11 +268,14 @@
   var raf = 0; function later() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; layout(); }); }
 
   function init() {
+    if (PH && !document.querySelector('link[href="/mobile/nd-header.css"]')) { var hl = document.createElement("link"); hl.rel = "stylesheet"; hl.href = "/mobile/nd-header.css"; document.head.appendChild(hl); }
     addCss(cssCommon + (PH ? cssPhone : cssDesk));
     document.documentElement.classList.add("ndc-on");
     if (!ILJ) document.documentElement.classList.add("ndc-fav");
     var cls = "ndc " + (PH ? "ndc-ph" : "ndc-dk");
-    if (!EMBED) { hdr = document.createElement("div"); hdr.className = "ndc-h " + cls; hdr.innerHTML = headerHtml(); document.body.insertBefore(hdr, document.body.firstChild); }
+    hdr = document.createElement("div"); hdr.className = "ndc-h " + cls; hdr.innerHTML = headerHtml(); document.body.insertBefore(hdr, document.body.firstChild);
+    /* вътре в прозореца на града връзките от шапката водят целия прозорец */
+    if (EMBED) [].forEach.call(hdr.querySelectorAll('a[href]:not([href="#"])'), function (a) { a.target = "_top"; });
     if (ILJ) { srch = document.createElement("form"); srch.className = "ndc-s " + cls; srch.setAttribute("role", "search"); srch.setAttribute("aria-label", "Търсене на имот"); srch.innerHTML = searchHtml(); document.body.appendChild(srch); wireSearch(srch); }
     [hdr].forEach(function (h) {
       if (!h) return;
