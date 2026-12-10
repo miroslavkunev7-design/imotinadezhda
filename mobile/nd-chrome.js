@@ -99,6 +99,16 @@
   if (MODE === "results") return;
   var FAV = /\/mobile\/favorites(\.html)?$/.test(location.pathname), NCS = /\/mobile\/nc-shumen(\.html)?$/.test(location.pathname), NCL = /\/mobile\/nc(\.html)?$/.test(location.pathname);
   if (!ILJ && !FAV && !NCS && !NCL) return;
+  /* картата на града (ilj.html?embed=1) пази собствения си вид: лого горе вляво, меню в картата и тънката търсачка (v4).
+     Тук само връзките водят целия прозорец, а не картата. */
+  if (EMBED) {
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest && e.target.closest("a[href]"); if (!a || a.target) return;
+      var h = a.getAttribute("href") || ""; if (!h || h.charAt(0) === "#" || /^(mailto|tel|javascript):/i.test(h)) return;
+      a.target = "_top";
+    }, true);
+    return;
+  }
 
   /* ---------- шапка и панел ---------- */
   fonts();

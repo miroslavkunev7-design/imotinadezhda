@@ -251,11 +251,72 @@
 .terrace-hero.detail-hero .nav{color:#f7e7bc}
 /* 11.11 TASK-004: значката „НОВО“ върху снимката на имот – кремав текст върху златно (1.8:1) → тъмният текст на същата значка .badge (#52230d) */
 .property-image .badge{color:#52230d}
+
+/* 10.12.2026 · Картата на града – отново старият вид (v4): лого горе вляво, меню в картата и тънката търсачка.
+   Лентата е новата червена (като в шапката на началната страница, без промяна по нея), логото е новото на бял фон.
+   --rb = височината на лентата; подбрана е за всяка ширина така, че лентата да не минава под менюто горе вдясно. */
+.home-hero .brand-panel.nd-rb{--rb:280px;top:-1px;left:-1px;width:calc(100% + 2px);height:calc(var(--rb) + 16px);overflow:hidden;border-radius:44px 44px 0 0;pointer-events:none;z-index:6}
+.home-hero .nd-rb .brand-curve{inset:auto;left:0;top:0;width:calc(var(--rb) * 3.75);height:var(--rb);overflow:hidden;filter:drop-shadow(0 5px 4px rgba(35,10,8,.42))}
+.home-hero .nd-rb .brand-logo{left:calc(var(--rb) * .125);top:calc(var(--rb) * .115);width:calc(var(--rb) * .72);mix-blend-mode:normal;filter:none}
+.home-hero .nd-rb .brand-home-link{inset:auto;left:0;top:0;width:calc(var(--rb) * 1.15);height:calc(var(--rb) * .62);clip-path:none;pointer-events:auto}
+@media(min-width:1251px){.home-hero .brand-panel.nd-rb{--rb:clamp(205px,calc(39vw - 285px),295px)}}
+@media(min-width:769px) and (max-width:1250px){.home-hero .brand-panel.nd-rb{--rb:clamp(110px,calc(39vw - 230px),258px)}}
+@media(max-width:768px){.home-hero .brand-panel.nd-rb{--rb:min(calc((100vw - 24px) * .41),200px);border-radius:29px 29px 0 0}.home-hero .nd-rb .brand-logo{left:calc(var(--rb) * .11);top:calc(var(--rb) * .1);width:calc(var(--rb) * .8)}}
+/* клипът под лентата – само мекото преливане (старата златна форма вече не се изрязва) */
+.home-hero.has-city-video .home-video-slot{-webkit-mask-image:linear-gradient(90deg,#000 65%,transparent 100%)!important;mask-image:linear-gradient(90deg,#000 65%,transparent 100%)!important;-webkit-mask-size:100% 100%!important;mask-size:100% 100%!important;-webkit-mask-composite:source-over!important;mask-composite:add!important}
+@media(max-width:768px){.home-hero.has-city-video .home-video-slot{-webkit-mask-image:linear-gradient(#000 74%,transparent 100%)!important;mask-image:linear-gradient(#000 74%,transparent 100%)!important}}
+
+/* 10.12.2026 · Тънката търсачка в картата на града – същото устройство, по-изчистен вид и шрифт */
+.home-hero>.search-bar{border:1px solid rgba(242,248,255,.72)!important;background-color:#46060f;background-image:linear-gradient(180deg,rgba(128,18,40,.5),rgba(34,1,8,.42)),linear-gradient(90deg,#3c020965,#34030866),var(--redmarble);box-shadow:0 18px 40px rgba(22,1,6,.5),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.28)}
+.home-hero>.search-bar .field-content label{font:800 11.5px/1.2 Manrope,system-ui,sans-serif!important;letter-spacing:.15em;text-transform:uppercase;color:rgba(242,248,255,.7);margin-bottom:7px}
+.home-hero>.search-bar,.home-hero>.search-bar select,.home-hero>.search-bar button{font-feature-settings:"locl" 0}
+.home-hero>.search-bar .search-field select{font-family:Bitter,Georgia,serif;font-weight:600;color:#fff;letter-spacing:.01em}
+.home-hero>.search-bar .search-field>.icon{stroke-width:1.25;filter:drop-shadow(0 0 6px rgba(242,248,255,.22))}
+.home-hero>.search-bar .search-actions button{font-family:Manrope,system-ui,sans-serif;font-weight:700;letter-spacing:.02em;border-radius:999px;transition:transform .15s ease,box-shadow .15s ease,background-color .15s ease}
+.home-hero>.search-bar .search-actions button:first-child{background:rgba(242,248,255,.07)}
+.home-hero>.search-bar .search-actions button:last-child{background:linear-gradient(180deg,#ffffff,#f2f8ff 55%,#dde8f3)!important;border-color:#f2f8ff!important;color:#6b0a1c!important;box-shadow:0 6px 16px rgba(20,0,6,.38),inset 0 1px 0 #fff}
+.home-hero>.search-bar .search-actions button:last-child .icon,.home-hero>.search-bar .search-actions button:last-child svg{color:#6b0a1c!important}
+.home-hero>.search-bar .search-actions button:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(20,0,6,.42)}
+@media(min-width:769px){
+  .home-hero>.search-bar{border-radius:32px}
+  .home-hero>.search-bar .search-field{position:relative;border-right:0!important}
+  .home-hero>.search-bar .search-field+.search-field::before{content:"";position:absolute;left:0;top:6%;bottom:6%;width:1px;background:linear-gradient(rgba(242,248,255,0),rgba(242,248,255,.5),rgba(242,248,255,0))}
+  .home-hero>.search-bar .search-actions{position:relative}
+  .home-hero>.search-bar .search-actions::before{content:"";position:absolute;left:0;top:6%;bottom:6%;width:1px;background:linear-gradient(rgba(242,248,255,0),rgba(242,248,255,.5),rgba(242,248,255,0))}
+  .home-hero>.search-bar .search-actions button{padding-left:22px;padding-right:22px}
+}
+@media(min-width:769px) and (max-width:1250px){
+  .home-hero .nd-rb .brand-logo{left:calc(var(--rb) * .11);top:calc(var(--rb) * .1);width:calc(var(--rb) * .82)}
+  .home-hero>.search-bar{padding-left:16px!important;padding-right:14px!important}
+  .home-hero>.search-bar .search-field{padding-left:10px!important;padding-right:8px!important;gap:8px!important}
+  .home-hero>.search-bar .search-field:first-child{padding-left:2px!important}
+  .home-hero>.search-bar .search-field>.icon{width:22px!important;height:26px!important}
+  .home-hero>.search-bar .search-field select{font-size:15px!important;padding-right:16px!important;text-overflow:ellipsis}
+  .home-hero>.search-bar .select-wrap>.icon{width:13px;height:13px}
+  .home-hero>.search-bar .field-content label{font-size:10.5px!important;letter-spacing:.12em}
+  .home-hero>.search-bar .search-actions{gap:7px!important;padding-left:12px}
+  .home-hero>.search-bar .search-actions button{font-size:15px!important;padding:11px 14px!important;gap:8px}
+  .home-hero>.search-bar .search-actions .icon{width:21px;height:21px}
+}
+@media(min-width:769px) and (max-width:1100px){
+  .home-hero>.search-bar .search-field{gap:6px!important;padding-right:6px!important}
+  .home-hero>.search-bar .search-field>.icon{width:20px!important;height:24px!important}
+  .home-hero>.search-bar .search-field select{font-size:14px!important;letter-spacing:0;padding-right:14px!important}
+  .home-hero>.search-bar .select-wrap>.icon{width:12px;height:12px}
+  .home-hero>.search-bar .search-actions button{font-size:14px!important;padding:10px 12px!important;gap:7px}
+  .home-hero>.search-bar .search-actions .icon{width:19px;height:19px}
+}
+@media(max-width:768px){
+  .home-hero>.search-bar{border-radius:22px}
+  .home-hero>.search-bar .field-content label{font-size:9.5px!important;letter-spacing:.13em;margin-bottom:4px}
+  .home-hero>.search-bar .search-field select{font-size:13.5px!important}
+}
 </style>
 <script>/* видеото на града: пускане и след докосване (iPhone в режим на ниска батерия спира autoplay) и при връщане към таба */
 (function(){function go(){[].forEach.call(document.querySelectorAll('video.home-video'),function(v){v.muted=true;if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}})}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)go()});window.addEventListener('pageshow',go);
 ['touchstart','pointerdown'].forEach(function(e){window.addEventListener(e,go,{passive:true})});window.addEventListener('scroll',go,{passive:true,once:true});})();</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&display=swap">
 </head>
 <body><div id="root"></div>
 <style id="nd-cards-count">/* 26.11: броят имоти във всяка карта (квартал, село, град) – с едри цифри и букви */
@@ -348,5 +409,5 @@ body:has(.home-city) #nd-hs .nd-hs-b svg{filter:none!important}
 .view-switch button{border-color:rgba(107,10,28,.45)!important;color:#6b0a1c!important}
 .view-switch button.active{color:#f2f8ff!important}
 </style>
-<script src="/mobile/ilj-app.js?v=d52c5787ef?v=nc1112" defer></script>
+<script src="/mobile/ilj-app.js?v=09214e8743?v=nc1112" defer></script>
 </body></html>
