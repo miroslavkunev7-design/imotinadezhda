@@ -12,7 +12,7 @@ const MEM = require("./_ted-memory.js");
 const N8N = require("./_n8n-agent.js");
 /* „Да“ след подготвен имейл (същото като AFFIRM по-долу) – тогава изборът „Тед (n8n)“ не тръгва към n8n, а изпраща веднага */
 const N8N_AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
-const TOOLSPEC = "- clients.search: Search CRM clients by name/phone/email/city/notes – every word must match, small spelling differences are tolerated (Румяна = Румена). Returns id, name, phone, email, cat, type, city, hood, budget, status, last_contact, next_contact, notes. sort=\"stale\" → клиентите, с които не е говорено най-дълго, първи. Input: { query: string, cat: [\"sales\", \"rent\"], limit: number, sort: [\"recent\", \"stale\"] }\n- clients.get: One client with activity, meetings (events), deals and documents. Input: { id: string }\n- clients.create: Create a client (cat: sales = търси покупка, rent = търси наем). Input: { name (задължително), phone, email, cat: \"sales\"|\"rent\", type, city, hood, budget (число), status, source, notes }\n- clients.update: Update client fields. Input: { id: string, и всяко поле от clients.create (по избор) }\n- clients.delete: Delete a client (requires confirm=true). Input: { id: string, confirm: true }\n- clients.add_note: Add an activity note to a client. Input: { client_id: string, body: string, kind: [\"phone\", \"mail\", \"users\", \"file-text\", \"pencil\"] }\n- properties.search: Search properties. Filters: text (title/code/city/hood/owner), city, deal (sale|rent), status, max_price, min_rooms. Input: { text: string, city: string, deal: [\"sale\", \"rent\"], status: string, max_price: number, min_rooms: number }\n- properties.create: Create a property (status Чернова). Code P-#### is assigned automatically. Input: { title (задължително), deal: \"sale\"|\"rent\", type, price, area, rooms, beds, baths, floor, region, city, hood, address, client, desc, cond }\n- properties.update: Edit property fields. Input: { id: string, и всяко поле от properties.create (по избор) }\n- properties.set_status: Set property status: Чернова, Активен, Публикуван, Резервиран, Продаден, Архивиран (requires confirm=true). Input: { id: string, status: [\"Чернова\", \"Активен\", \"Публикуван\", \"Резервиран\", \"Продаден\", \"Архивиран\"], confirm: true }\n- properties.match: Match properties to a client's needs (city, budget, deal, min_rooms) ranked by fit. Pass client_id to use that client's criteria. Input: { client_id: string, city: string, budget: number, deal: [\"sale\", \"rent\"], min_rooms: number }\n- calendar.list: List calendar events between from and to (YYYY-MM-DD). Types: meeting, viewing, bank, documents, deal, team, task. Input: { from: string, to: string, type: string }\n- calendar.create: Create a calendar event (shown in Календар and on the client card). date YYYY-MM-DD, from/to HH:MM. Input: { type: [\"meeting\", \"viewing\", \"bank\", \"documents\", \"deal\", \"team\", \"task\"], title: string, date: string, from: string, to: string, client_id: string, prop: string, desc: string }\n- calendar.update: Update or move an event. Input: { id: string, title: string, date: string, from: string, to: string, desc: string }\n- calendar.delete: Delete an event (requires confirm=true). Input: { id: string, confirm: true }\n- deals.list: List deals, optional stage (Нова, Оглед, Оферта, Предварителен договор, Нотариус, Приключена, Отказана) or client_id. Input: { stage: string, client_id: string }\n- deals.create: Create a deal for a client. Input: { title: string, client_id: string, property: string, stage: string, amount: number, commission_pct: number, deadline: string, note: string }\n- deals.update: Update a deal (stage, amount, paid, deadline…). Input: { id: string, title: string, stage: string, amount: number, commission_pct: number, paid: number, deadline: string, note: string }\n- companies.search: Search partner companies (banks, builders…) and their employees. Input: { query: string }\n- brokers.list: List brokers (team). Input: {}\n- documents.list: List documents (optional client_id). Input: { client_id: string }\n- documents.download_link: Signed download link (10 minutes) for a document id. Input: { id: string }\n- calc.mortgage: Annuity mortgage. annual_rate_pct must come from the user or the live rate (/api/rates) — never invented. Input: { principal: number, years: number, annual_rate_pct: number }\n- calc.commission: Commission with optional VAT %. Input: { price: number, commission_pct: number, vat_pct: number }\n- calc.yield: Gross/net rental yield. Input: { price: number, monthly_rent: number, annual_costs: number }\n- rates.live: Live ECB reference rates (6M EURIBOR, 3M EURIBOR, €STR). Input: {}\n- reports.summary: Totals: clients, active/published properties, open/closed deals, expected and realised commission, upcoming events. Input: {}";
+const TOOLSPEC = "- clients.search: Search CRM clients by name/phone/email/city/notes – every word must match, small spelling differences are tolerated (Румяна = Румена). Returns id, name, phone, email, cat, type, city, hood, budget, status, last_contact, next_contact, notes. sort=\"stale\" → клиентите, с които не е говорено най-дълго, първи. Input: { query: string, cat: [\"sales\", \"rent\"], limit: number, sort: [\"recent\", \"stale\"] }\n- clients.get: One client with activity, meetings (events), deals and documents. Input: { id: string }\n- clients.create: Create a client (cat: sales = търси покупка, rent = търси наем). Input: { name (задължително), phone, email, cat: \"sales\"|\"rent\", type, city, hood, budget (число), status, source, notes }\n- clients.update: Update client fields. Input: { id: string, и всяко поле от clients.create (по избор) }\n- clients.delete: Delete a client (requires confirm=true). Input: { id: string, confirm: true }\n- clients.add_note: Add an activity note to a client. Input: { client_id: string, body: string, kind: [\"phone\", \"mail\", \"users\", \"file-text\", \"pencil\"] }\n- properties.search: Search properties. Filters: text (title/code/city/hood/owner), city, deal (sale|rent), status, max_price, min_rooms. Input: { text: string, city: string, deal: [\"sale\", \"rent\"], status: string, max_price: number, min_rooms: number }\n- properties.create: Create a property (status Чернова). Code P-#### is assigned automatically. Input: { title (задължително), deal: \"sale\"|\"rent\", type, price, area, rooms, beds, baths, floor, region, city, hood, address, client, ownerPhone, ownerPrice, desc, cond }\n- properties.update: Edit property fields. Input: { id: string, и всяко поле от properties.create (по избор) }\n- properties.set_status: Set property status: Чернова, Активен, Публикуван, Резервиран, Продаден, Архивиран (requires confirm=true). Input: { id: string, status: [\"Чернова\", \"Активен\", \"Публикуван\", \"Резервиран\", \"Продаден\", \"Архивиран\"], confirm: true }\n- properties.match: Match properties to a client's needs (city, budget, deal, min_rooms) ranked by fit. Pass client_id to use that client's criteria. Input: { client_id: string, city: string, budget: number, deal: [\"sale\", \"rent\"], min_rooms: number }\n- calendar.list: List calendar events between from and to (YYYY-MM-DD). Types: meeting, viewing, bank, documents, deal, team, task. Input: { from: string, to: string, type: string }\n- calendar.create: Create a calendar event (shown in Календар and on the client card). date YYYY-MM-DD, from/to HH:MM. Input: { type: [\"meeting\", \"viewing\", \"bank\", \"documents\", \"deal\", \"team\", \"task\"], title: string, date: string, from: string, to: string, client_id: string, prop: string, desc: string }\n- calendar.update: Update or move an event. Input: { id: string, title: string, date: string, from: string, to: string, desc: string }\n- calendar.delete: Delete an event (requires confirm=true). Input: { id: string, confirm: true }\n- deals.list: List deals, optional stage (Нова, Оглед, Оферта, Предварителен договор, Нотариус, Приключена, Отказана) or client_id. Input: { stage: string, client_id: string }\n- deals.create: Create a deal for a client. Input: { title: string, client_id: string, property: string, stage: string, amount: number, commission_pct: number, deadline: string, note: string }\n- deals.update: Update a deal (stage, amount, paid, deadline…). Input: { id: string, title: string, stage: string, amount: number, commission_pct: number, paid: number, deadline: string, note: string }\n- companies.search: Search partner companies (banks, builders…) and their employees. Input: { query: string }\n- brokers.list: List brokers (team). Input: {}\n- documents.list: List documents (optional client_id). Input: { client_id: string }\n- documents.download_link: Signed download link (10 minutes) for a document id. Input: { id: string }\n- calc.mortgage: Annuity mortgage. annual_rate_pct must come from the user or the live rate (/api/rates) — never invented. Input: { principal: number, years: number, annual_rate_pct: number }\n- calc.commission: Commission with optional VAT %. Input: { price: number, commission_pct: number, vat_pct: number }\n- calc.yield: Gross/net rental yield. Input: { price: number, monthly_rent: number, annual_costs: number }\n- rates.live: Live ECB reference rates (6M EURIBOR, 3M EURIBOR, €STR). Input: {}\n- reports.summary: Totals: clients, active/published properties, open/closed deals, expected and realised commission, upcoming events. Input: {}";
 const TED = (() => { try { return require("./_ted-skills.js"); } catch (e) { return { names: [], SPEC: "" }; } })();
 const STAFF_TOOLS = ["clients.search", "clients.get", "clients.create", "clients.update", "clients.delete", "clients.add_note", "properties.search", "properties.create", "properties.update", "properties.set_status", "properties.match", "calendar.list", "calendar.create", "calendar.update", "calendar.delete", "deals.list", "deals.create", "deals.update", "companies.search", "brokers.list", "documents.list", "documents.download_link", "calc.mortgage", "calc.commission", "calc.yield", "rates.live", "reports.summary"];
 STAFF_TOOLS.push(...TED.names.filter((n) => !STAFF_TOOLS.includes(n)));
@@ -115,22 +115,10 @@ async function runTool(call, ctx) {
     if (call.name === "collect_page") {
       if (!ctx.staff) return { ok: false, error: "Само за служители" };
       if (!a.url && !a.text) return { ok: false, error: "Дай линк (url) или текст на поста (text)." };
-      const r = await fetch(ctx.origin + "/api/collect", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ctx.token }, body: JSON.stringify({ url: a.url || "", text: a.text || "", source: a.source || "", keywords: a.keywords || "без посредник, от собственик, без комисионна, лично", properties: true, clients: true }) });
-      const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status }));
       ctx.actions.push("събиране: " + String(a.url || a.source || "пост").replace(/^https?:\/\//, "").slice(0, 40));
-      let saved = 0;
-      if (j && j.ok && Array.isArray(j.items) && j.items.length) {
-        /* запис в „Събрани“ (nd_collected) без дубликати – същият ключ като в умението: телефон + текст */
-        try {
-          const nk = (x) => String(x.phone || "").split(",")[0].trim() + "|" + String(x.text || x.title || "").toLowerCase().replace(/[^a-zа-я0-9]+/gi, " ").trim().slice(0, 120);
-          const ex = await fetch(SB_URL + "/rest/v1/nd_collected?select=data", { headers: { apikey: SB_KEY, Authorization: "Bearer " + ctx.token } }).then((r2) => r2.ok ? r2.json() : []);
-          const have = new Set((ex || []).map((r2) => nk(r2.data || {})));
-          const rows = j.items.filter((x) => !have.has(nk(x))).map((x) => ({ name: x.title || x.name || "Обява", data: Object.assign({}, x, { source: a.source || x.source || "", found_by: "Тед" }) }));
-          if (rows.length) { const w = await fetch(SB_URL + "/rest/v1/nd_collected", { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + ctx.token, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(rows) }); if (w.ok) saved = rows.length; }
-        } catch (e) {}
-        if (!ctx.ui) ctx.ui = { panel: "collect" };
-      }
-      return j && j.ok ? { ok: true, found: (j.items || []).length, saved_to_collected: saved, skipped: j.skipped || {}, items: (j.items || []).slice(0, 20).map((x) => ({ kind: x.kind, title: x.title, price: x.price, city: x.city, hood: x.hood, phone: x.phone, name: x.name, link: x.link, wants: x.wants || undefined })), note: "Записани са в „Събрани“; оттам „Запамети в архив“ ги прехвърля в Имоти/Клиенти. Панелът „Събиране“ се показва под отговора." } : j;
+      const result = await require("./_ted-skills.js").tools["listings.collect_page"].run(ctx, a);
+      if (result.found && !ctx.ui) ctx.ui = { panel: "collect" };
+      return { ok: true, ...result };
     }
     if (call.name === "web_search") { const r = await WEB.webSearch(a.query || ""); ctx.actions.push("интернет: " + String(a.query || "").slice(0, 40)); (ctx.sources = ctx.sources || []).push(...r.sources); return { ok: true, ...r }; }
     if (call.name === "find_owner_listings") { if (!ctx.staff) return { ok: false, error: "Само за служители" }; const r = await OWNERS.findOwners(ctx, a); ctx.actions.push("обяви от собственици: " + [a.place, a.region].filter(Boolean).join(", ").slice(0, 40)); (r.items || []).slice(0, 8).forEach((x) => { if (x.link) (ctx.sources = ctx.sources || []).push({ title: x.title || x.source, url: x.link }); }); return r; }
@@ -184,14 +172,29 @@ module.exports = async (req, res) => {
     if (!chosen) ownNote = own.length ? "Моделът " + String(b.model).slice(4, 40) + " не е достъпен с вашия " + (isAnt ? "Anthropic" : "OpenAI") + " ключ" : isAnt ? "Вашият Anthropic ключ не е свързан (Плъгини → Конектори → Real Claude)" : "Вашият OpenAI ключ не е свързан (Плъгини → Конектори → OpenAI)";
   }
   if (!chosen) chosen = LLM.pick(String(b.model || ""));
-  if (!chosen) return send(res, 500, { ok: false, error: "Няма настроен ключ за AI (GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY…)." });
   const ctx = { staff: !!user, token, actions: [], origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") };
   const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-16);
   /* voice message: transcribe it first (Bulgarian), then it is handled like a typed message */
   let transcript = null;
   const lastMsg = msgs[msgs.length - 1];
   const AUDIO = /^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|m4a|x-m4a|3gpp|flac)$/;
-  const audio = lastMsg && Array.isArray(lastMsg.files) ? lastMsg.files.find((f) => f && f.data && AUDIO.test(String(f.mime))) : null;
+  const DOC = /^(image\/(jpeg|png|webp)|application\/pdf)$/;
+  const mimeOf = (f) => String(f && f.mime || "").split(";")[0].trim().toLowerCase();
+  const currentFiles = (lastMsg && lastMsg.files) || [];
+  if (!Array.isArray(currentFiles)) return send(res, 400, { ok: false, error: "Невалиден списък с файлове." });
+  for (const f of currentFiles) {
+    if (!f || (!DOC.test(mimeOf(f)) && !AUDIO.test(mimeOf(f)))) {
+      return send(res, 400, { ok: false, error: "Неподдържан файл: " + String(f && (f.name || f.mime) || "без име").slice(0, 120) + ". Изпратете снимка JPEG/PNG/WebP, PDF или гласов запис." });
+    }
+    if (typeof f.data !== "string" || !f.data || !/^[A-Za-z0-9+/]+={0,2}$/.test(f.data)) {
+      return send(res, 400, { ok: false, error: "Празен или повреден файл: " + String(f.name || f.mime).slice(0, 120) });
+    }
+  }
+  const recordings = currentFiles.filter((f) => AUDIO.test(mimeOf(f)));
+  if (currentFiles.length - recordings.length > 3 || recordings.length > 1) {
+    return send(res, 400, { ok: false, error: "Изпратете до три снимки или PDF и един гласов запис наведнъж." });
+  }
+  const audio = recordings[0];
   if (audio && !key) return send(res, 200, { ok: true, text: "Гласовите съобщения се разпознават с Gemini – няма настроен GEMINI_API_KEY.", transcript: "", actions: [], staff: ctx.staff });
   let voiceErr = "";
   if (audio) {
@@ -201,8 +204,12 @@ module.exports = async (req, res) => {
     lastMsg.text = transcript + (lastMsg.text && lastMsg.text !== "(гласово съобщение)" ? "\n" + lastMsg.text : "");
     lastMsg.files = lastMsg.files.filter((f) => f !== audio);
   }
-  const clean = msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 8000), files: (Array.isArray(m.files) ? m.files : []).slice(0, 3).filter((f) => f && f.data && /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.mime)).map((f) => ({ mime: f.mime, data: f.data })) }))
-    .filter((c, i0) => !(i0 === 0 && c.role === "assistant"));
+  const clean = msgs.map((m) => ({
+    role: m.role === "assistant" ? "assistant" : "user",
+    text: String(m.text || "").slice(0, 8000),
+    files: (Array.isArray(m.files) ? m.files : []).filter((f) => f && f.data && DOC.test(mimeOf(f))).slice(0, 3)
+      .map((f) => ({ name: String(f.name || "").slice(0, 120), mime: mimeOf(f), data: f.data }))
+  })).filter((c, i0) => !(i0 === 0 && c.role === "assistant"));
   if (!clean.length) return send(res, 400, { ok: false, error: "Празно съобщение" });
   /* „Тед (n8n)“: ходът отива към агента в n8n (същото тяло като чата в CRM); при отказ на n8n отговаря вграденият Тед */
   let n8nNote = null;
@@ -211,7 +218,7 @@ module.exports = async (req, res) => {
     const affirm = lu && N8N_AFFIRM.test(lu.text || "") && !(lu.files || []).length && pa && /изпратя ли/i.test(pa.text || "");
     if (!affirm) {
       const r = await N8N.ask({ msgs: clean, token, uid: user.id, session: typeof b.session === "string" ? b.session.slice(0, 100) : "", model: String(b.model), mode: String(b.mode || "").slice(0, 32), caseId: b.case_id ? String(b.case_id).slice(0, 64) : null, page: String(b.page || "").slice(0, 80), origin: ctx.origin, timeoutMs: Math.min(90000, T0 + 108000 - Date.now() - 3000) });
-      if (r.ok) { await N8N.count(token); return send(res, 200, Object.assign(r.body, { transcript })); }
+      if (r.ok) { await N8N.count(token); return send(res, r.status || 200, Object.assign(r.body, { transcript })); }
       if (!r.down) return send(res, r.status || 502, { ok: false, error: r.error, transcript });
       n8nNote = "Агентът в n8n не отговори (" + r.error + ")";
     }
@@ -238,6 +245,7 @@ module.exports = async (req, res) => {
     return send(res, 200, { ok: true, text: out, transcript, actions: ["email.send" + (res2 && res2.sent ? "" : " ✗")], staff: true, ui: res2 && res2.need_setup ? { panel: "mail" } : null });
   }
   /* избраният модел (Gemini сам минава по всички живи Gemini модели), после другите доставчици с ключ: при изчерпан лимит Тед не спира */
+  if (!chosen) return send(res, 500, { ok: false, error: (n8nNote ? n8nNote + ". " : "") + "Няма настроен ключ за вградения Тед (GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY…)." });
   const order = [chosen];
   if (chosen.provider !== "gemini") { const g = LLM.catalog().find((m) => m.provider === "gemini"); if (g) order.push(g); }
   LLM.catalog().filter((m) => m.provider !== "gemini" && m.id !== chosen.id && !order.some((o) => o.id === m.id)).forEach((m) => order.push(m));

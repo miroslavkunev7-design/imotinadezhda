@@ -4,8 +4,7 @@
 // Резултатите се записват в „Събрани“ (nd_collected) с източник и дата (проследимост, GDPR).
 // Bazar.bg и OLX крият телефона зад бутон (OLX го забранява и в robots.txt) – за тях се дават само линкове за търсене.
 "use strict";
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const { saveCollected } = require("./_collected.js");
 const UA = "Mozilla/5.0 (compatible; ImotiNadezhdaBot/1.0; +https://imotinadezhda.bg)";
 const TR = { а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sht", ъ: "a", ь: "y", ю: "yu", я: "ya" };
 const slug = (s) => String(s || "").toLocaleLowerCase("bg").replace(/^(с\.|гр\.|село|град|област|обл\.)\s*/g, "").replace(/\s*област$/, "").trim().split("").map((c) => TR[c] !== undefined ? TR[c] : c).join("").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -105,11 +104,13 @@ async function findOwners(ctx, a) {
   const lists = listUrls(a), plKey = String(a.place || "").toLocaleLowerCase("bg").replace(/^(с\.|гр\.|село|град)\s*/, "").trim();
   /* 1) страници със списъци (по 2 страници на адрес) */
   const adLinks = [], usedLists = [];
+  let readableLists = 0;
   for (const L of lists) {
     if (left() < 15000 || adLinks.length >= 60) break;
     for (const page of [L, L + "/p-2"]) {
       const r = await get(page, 10000).catch(() => ({ status: 0, html: "" }));
       if (r.status !== 200) break;
+      readableLists++;
       const links = [...new Set((r.html.match(/\/\/www\.imot\.bg\/obiava-[a-z0-9]+-[^"'\s<>]*/gi) || []).map((x) => "https:" + x))];
       if (!links.length) break;
       usedLists.push(page); links.forEach((x) => { if (!adLinks.includes(x)) adLinks.push(x); });
@@ -125,6 +126,9 @@ async function findOwners(ctx, a) {
     const rs = await Promise.all(batch.map((u) => get(u, Math.min(9000, left() - 1000)).then((r) => r.status === 200 ? parseAd(u, r.html) : null).catch(() => null)));
     rs.forEach((x) => x && ads.push(x));
   }
+  if (!readableLists || (adLinks.length && !ads.length)) {
+    return { ok: false, error: "Не успях да проверя обявите в imot.bg. Няма потвърден резултат от търсенето.", searched: usedLists };
+  }
   const maxP = Number(a.max_price) || 0;
   /* правило от SPEC-2: телефон в повече от 3 обяви = брокер; в 2–3 обяви – маркира се „възможно брокер“ */
   const cnt = {}; ads.forEach((x) => String(x.phone || "").split(", ").filter(Boolean).forEach((p) => { cnt[p] = (cnt[p] || 0) + 1; }));
@@ -137,24 +141,25 @@ async function findOwners(ctx, a) {
   owners = owners.filter((x) => x.seller === "private");
   owners.forEach((x) => { if (plKey && !String(x.city + " " + x.title).toLocaleLowerCase("bg").includes(plKey)) x.place_unsure = true; });
   /* 3) запис в „Събрани“ (без дубликати) */
-  let saved = 0;
-  if (a.save !== false && owners.length && ctx.token) {
-    try {
-      const ex = await fetch(SB_URL + "/rest/v1/nd_collected?select=data", { headers: { apikey: SB_KEY, Authorization: "Bearer " + ctx.token } }).then((r) => r.ok ? r.json() : []);
-      const have = new Set((ex || []).map((r) => (r.data || {}).link).filter(Boolean));
-      const now = new Date().toISOString();
-      const rows = owners.filter((x) => !have.has(x.link)).map((x) => ({ name: x.title, data: { kind: "property", deal: a.deal === "rent" ? "rent" : "sale", title: x.title, type: x.type, city: x.city, hood: "", area: x.area, price: x.price, phone: x.phone, name: x.name, text: x.title + " · " + x.city + (x.region ? ", " + x.region : ""), photos: [], link: x.link, source: "imot.bg", collected_at: now, found_by: "Тед" } }));
-      if (rows.length) { const r = await fetch(SB_URL + "/rest/v1/nd_collected", { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + ctx.token, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(rows) }); if (r.ok) saved = rows.length; }
-    } catch (e) {}
+  let saved = null;
+  if (a.save !== false && ctx.token) {
+    const collectedAt = new Date().toISOString();
+    const items = owners.map((x) => ({
+      kind: "property", deal: a.deal === "rent" ? "rent" : "sale", title: x.title, type: x.type,
+      city: x.city, hood: "", area: x.area, price: x.price, phone: x.phone, name: x.name,
+      text: x.title + " · " + x.city + (x.region ? ", " + x.region : ""),
+      photos: x.photo ? [x.photo] : [], link: x.link, source: "imot.bg", collected_at: collectedAt, found_by: "Тед"
+    }));
+    saved = await saveCollected(ctx.token, items);
   }
   const q = encodeURIComponent([a.type || "имот", a.place, a.region].filter(Boolean).join(" "));
   return {
     ok: true, place: a.place || "", region: a.region || "", checked_ads: ads.length, agencies_skipped: ads.filter((x) => x.seller !== "private").length, ai_checked: ai.ok ? (ai.model || "gemini") : "не (резервни правила)" + (ai.err ? " – " + ai.err : ""), skipped_examples: ads.filter((x) => x.seller !== "private").slice(0, 6).map((x) => ({ title: x.title, why: x.why || "агенция" })),
-    count: owners.length, saved_to_collected: saved,
+    count: owners.length, saved_to_collected: saved ? saved.saved_to_collected : 0,
     items: owners.slice(0, 30).map((x) => ({ title: x.title, place: x.city, region: x.region, area_m2: x.area, price_eur: x.price, phone: x.phone, name: x.name || undefined, link: x.link, place_unsure: x.place_unsure || undefined, maybe_broker: x.repeat >= 2 ? "същият телефон в " + x.repeat + " обяви – възможно брокер" : undefined })),
     searched: usedLists.slice(0, 4),
     also_check: { "Bazar.bg (телефонът е зад бутон)": "https://bazar.bg/obiavi/imoti?q=" + q, "OLX (частни, телефонът е зад бутон)": "https://www.olx.bg/nedvizhimi-imoti/q-" + q.replace(/%20/g, "-") + "/?search%5Bprivate_business%5D=private" },
-    note: owners.length ? "Само частни лица; телефоните са публикувани от собствениците в обявите. Записани в „Събрани“." : (ads.length ? "Намерени " + ads.length + " обяви, но всички са от агенции." : "imot.bg няма обяви за това място и вид имот – вижте линковете за Bazar.bg и OLX.")
+    note: owners.length ? (saved ? saved.note : "Показани са намерените обяви без запис в „Събрани“.") : (ads.length ? "От " + ads.length + " проверени обяви няма потвърдено съвпадение по зададените критерии." : "Не открих линкове към обяви на проверените страници в imot.bg.")
   };
 }
 module.exports = { findOwners, listUrls, parseAd };

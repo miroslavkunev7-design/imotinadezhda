@@ -28,13 +28,11 @@
     list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>'
   };
   function n(v) { return v == null || v === "" ? "" : new Intl.NumberFormat("bg-BG").format(v); }
-  function norm(t) { return String(t || "").toLowerCase().replace(/[^a-zа-я0-9]+/gi, " ").trim().slice(0, 120); }
-  function dupKey(x) { return String(x.phone || "").split(",")[0].trim() + "|" + norm(x.text || x.title); }
   function loadAll() {
     return D.ready().then(function () { return D.load("collected"); }).then(function (l) {
       var s = l.filter(function (x) { return x.kind === "settings"; })[0]; if (s) settings = Object.assign(settings, s);
       items = l.filter(function (x) { return x.kind !== "settings"; }).sort(function (a, b) { return String(b.collected_at).localeCompare(String(a.collected_at)); });
-    }).catch(function () {});
+    }).catch(function () { D.say("Списъкът „Събрани“ не се обнови. Отворете го отново."); });
   }
   function saveSettings() { settings.kind = "settings"; settings.id = "settings"; return D.put("collected", settings).catch(function () {}); }
   function tok() { return D.token(); }
@@ -110,10 +108,12 @@
     }
     p.catch(function (e) { btn.disabled = false; btn.textContent = "Запамети в архив"; D.say("Грешка: " + ((e && e.message) || e)); });
   }
-  function addFound(api, list) {
-    var keys = {}; items.forEach(function (x) { keys[dupKey(x)] = 1; });
-    var fresh = list.filter(function (x) { var k = dupKey(x); if (keys[k]) return false; keys[k] = 1; return true; });
-    return fresh.reduce(function (pr, x) { return pr.then(function () { return D.put("collected", x).then(function (s) { items.unshift(s); }); }); }, Promise.resolve()).then(function () { return fresh.length; });
+  function savedCount(result) {
+    var count = result.saved_to_collected;
+    if (!Array.isArray(result.items) || !Number.isSafeInteger(count) || count < 0 || count > result.items.length) {
+      throw new Error("CRM не потвърди броя на новите записи. Проверете в „Събрани“.");
+    }
+    return count;
   }
   function runAll(api, startBtn) {
     var kw = (settings.keywords || "").split(/[,;\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
@@ -122,27 +122,55 @@
     if (!urls.length) { api.add("a", "⚠ Добавете поне един линк към сайт с обяви или група (по един на ред). За пост от Facebook използвайте „Постави пост“."); return; }
     running = true; stopFlag = false; startBtn.disabled = true;
     var queue = urls.map(function (u) { return { url: u, depth: 0, root: u }; }), seen = {}, perRoot = {}, total = 0, log = api.add("a", "▶ Събиране… 0 страници", "wait");
-    var pages = 0;
+    var pages = 0, failed = 0;
     function next() {
       if (stopFlag || !queue.length || pages >= 60) {
         running = false; startBtn.disabled = false; log.classList.remove("wait");
-        log.textContent = (stopFlag ? "■ Спряно." : "✔ Готово.") + " Прегледани страници: " + pages + ", нови записи: " + total + ".";
-        showList(api); return;
+        log.textContent = (stopFlag ? "■ Спряно." : failed ? "Приключи с грешки." : "✔ Готово.") + " Проверени страници: " + (pages - failed) + ", неуспешни: " + failed + ", потвърдени нови записи: " + total + ".";
+        loadAll().then(function () { showList(api); }); return;
       }
       var q = queue.shift(); if (seen[q.url]) return next(); seen[q.url] = 1; pages++;
       log.textContent = "▶ " + pages + ": " + q.url.replace(/^https?:\/\//, "").slice(0, 60) + "…";
-      call({ url: q.url, keywords: kw, properties: settings.props, clients: settings.clients }).then(function (r) {
-        if (!r.ok) { api.add("a", "• " + esc(q.url.replace(/^https?:\/\//, "").slice(0, 50)) + ": " + esc(r.reason || r.error || "грешка")); return; }
+      call({ url: q.url, keywords: kw, properties: settings.props, clients: settings.clients, save_to_collected: true }).then(function (r) {
+        if (!r.ok) throw new Error(r.reason || r.error || "Грешка при проверката.");
+        var k = savedCount(r);
+        total += k;
         perRoot[q.root] = (perRoot[q.root] || 0) + 1;
         var host = ""; try { host = new URL(q.root).hostname; } catch (e) {}
         if (q.depth === 0) {
           (r.detailLinks || []).slice(0, 20).forEach(function (u) { try { if (new URL(u).hostname === host) queue.push({ url: u, depth: 1, root: q.root }); } catch (e) {} });
           if (r.nextPage && (perRoot[q.root + "#p"] = (perRoot[q.root + "#p"] || 0) + 1) <= 3) queue.push({ url: r.nextPage, depth: 0, root: q.root });
         }
-        return addFound(api, r.items || []).then(function (k) { total += k; if (k) api.add("a", "• " + esc(r.title || q.url).slice(0, 70) + ": +" + k + " (агенции пропуснати: " + ((r.skipped || {}).agency || 0) + ", без телефон: " + ((r.skipped || {}).noPhone || 0) + ")"); });
-      }).catch(function (e) { api.add("a", "• Грешка: " + esc((e && e.message) || e)); }).then(function () { setTimeout(next, 400); });
+        if (k) api.add("a", "• " + esc(r.title || q.url).slice(0, 70) + ": +" + k + " (агенции пропуснати: " + ((r.skipped || {}).agency || 0) + ", без телефон: " + ((r.skipped || {}).noPhone || 0) + ")");
+      }).catch(function (e) { failed++; api.add("a", "• " + esc(q.url) + ": " + esc((e && e.message) || e)); }).then(function () { setTimeout(next, 400); });
     }
     next();
+  }
+  function readScreenshot(file) {
+    return new Promise(function (resolve, reject) {
+      function fail() { reject(new Error("Снимката „" + file.name + "“ не може да бъде прочетена. Изберете я отново.")); }
+      var reader = new FileReader();
+      reader.onerror = reader.onabort = fail;
+      reader.onload = function () {
+        var image = new Image();
+        image.onerror = fail;
+        image.onload = function () {
+          try {
+            if (!image.width || !image.height) return fail();
+            var scale = Math.min(1, 1400 / Math.max(image.width, image.height));
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(image.width * scale));
+            canvas.height = Math.max(1, Math.round(image.height * scale));
+            canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+            var data = canvas.toDataURL("image/jpeg", .85).split(",")[1];
+            if (!data) return fail();
+            resolve({ mime: "image/jpeg", data: data });
+          } catch (e) { fail(); }
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
   function paste(api) {
     if (A.hide) A.hide();
@@ -155,16 +183,21 @@
         U.filebox("p-shots", "Снимки на екрана (по избор)", "до 4 снимки на поста", { icon: "image", accept: "image/*" }), { one: true, lw: 150 }),
       onSave: function (g) {
         if (!kw.length) { D.say("Въведете ключова дума в настройките"); return false; }
-        var fl = document.getElementById("p-shots"), files = fl && fl.files ? [].slice.call(fl.files, 0, 4) : [];
-        return Promise.all(files.map(function (f) { return new Promise(function (ok) { var r = new FileReader(); r.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); }; im.onerror = function () { ok(null); }; im.src = r.result; }; r.readAsDataURL(f); }); }))
+        var fl = document.getElementById("p-shots"), files = Array.from(fl && fl.files || []);
+        var postText = g("p-text"), postLink = (g("p-link") || "").trim(), source = g("p-src") || "Facebook";
+        if (files.length > 4) throw new Error("Избрани са " + files.length + " снимки. Прикачете до 4 наведнъж.");
+        if (!String(postText || "").trim() && !files.length) throw new Error("Поставете текста на поста или прикачете снимка на екрана.");
+        return Promise.all(files.map(readScreenshot))
           .then(function (shots) {
-            if (A.show) A.show(); var w = api.add("a", "Анализирам поста", "wait");
-            return call({ text: g("p-text"), url: "", shots: shots.filter(Boolean), keywords: kw, source: g("p-src") || "Facebook", properties: settings.props, clients: settings.clients }).then(function (r) {
+            var w = api.add("a", "Анализирам поста", "wait");
+            return call({ text: postText, post_link: postLink, shots: shots, keywords: kw, source: source, properties: settings.props, clients: settings.clients, save_to_collected: true }).then(function (r) {
               w.classList.remove("wait");
-              if (!r.ok) { w.textContent = r.error || "Грешка"; return; }
-              (r.items || []).forEach(function (x) { if (g("p-link")) x.link = g("p-link"); x.source = g("p-src") || "Facebook"; });
-              return addFound(api, r.items || []).then(function (k) { w.textContent = "✔ Намерени нови: " + k + " (агенции пропуснати: " + ((r.skipped || {}).agency || 0) + ", без телефон: " + ((r.skipped || {}).noPhone || 0) + ", без ключова дума: " + ((r.skipped || {}).noKeyword || 0) + ")"; showList(api); });
-            });
+              if (!r.ok) throw new Error(r.reason || r.error || "Грешка при проверката.");
+              var k = savedCount(r);
+              if (A.show) A.show();
+              w.textContent = "✔ Нови записи в „Събрани“: " + k + " (агенции пропуснати: " + ((r.skipped || {}).agency || 0) + ", без телефон: " + ((r.skipped || {}).noPhone || 0) + ", без ключова дума: " + ((r.skipped || {}).noKeyword || 0) + ")";
+              return loadAll().then(function () { showList(api); });
+            }).catch(function (e) { w.classList.remove("wait"); w.textContent = "Грешка: " + ((e && e.message) || e); throw e; });
           });
       } });
   }
