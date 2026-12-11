@@ -290,6 +290,15 @@
   .home-hero .mobile-public-links .nd-mm-h{padding:10px 14px 2px;font:800 10.5px/1.2 Manrope,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(96,0,17,.55);font-feature-settings:"locl" 0}
   .home-hero .mobile-public-links .nd-mm-sub{padding-left:26px!important;font-weight:500!important}
 }
+/* 11.12.2026 · Телефон: търсачката стъпва наполовина върху бордо картата и наполовина върху светлата секция с кварталите;
+   светлата секция започва със заоблени горни ъгли и покрива квадратния долен край на картата */
+@media(max-width:768px){
+  .home-shell{--sbo:74px}
+  .home-hero.has-city-video>.search-bar{margin-bottom:calc(-1 * var(--sbo))!important;box-shadow:0 12px 28px rgba(40,4,12,.38),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.28)}
+  .home-hero:not(.has-city-video)>.search-bar{bottom:calc(-1 * var(--sbo) - 28px)!important}
+  .home-shell:has(.home-city) .neighborhood-panel{margin-top:-28px;padding-top:calc(var(--sbo) + 28px + 50px);border-radius:30px 30px 27px 27px}
+}
+@media(max-width:374px){.home-hero>.search-bar .search-field select{font-size:12.5px!important;letter-spacing:0}}
 .nd-burger{display:block}.nd-burger-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* 10.12.2026 · Тънката търсачка в картата на града – същото устройство, по-изчистен вид и шрифт */
 .home-hero>.search-bar{border:1px solid rgba(242,248,255,.72)!important;background-color:#46060f;background-image:linear-gradient(180deg,rgba(128,18,40,.5),rgba(34,1,8,.42)),linear-gradient(90deg,#3c020965,#34030866),var(--redmarble);box-shadow:0 18px 40px rgba(22,1,6,.5),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.28)}
