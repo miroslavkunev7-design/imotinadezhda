@@ -16,7 +16,7 @@
 <script>/* снимка от външен сървър не се зарежда -> наша снимка на града */document.addEventListener('error',function(e){var t=e.target;if(!t||t.tagName!=='IMG'||t.dataset.ndfb||!/screenshottocode\.com/.test(t.currentSrc||t.src))return;t.dataset.ndfb='1';var m=/\/(?:city|neighborhood|property\/[^/]+)\/(burgas|varna|shumen|novi-pazar)/.exec(location.hash),c=m?m[1]:'burgas';t.src='/desktop-home-assets/city-'+c+'.webp'},true)</script>
 <script src="/mobile/vendor/react-18.0.0.production.min.js" defer></script>
 <script src="/mobile/vendor/react-dom-18.0.0.production.min.js" defer></script>
-<link rel="stylesheet" href="/mobile/ilj-tw.css?v=00a363f1dc"/>
+<link rel="stylesheet" href="/mobile/ilj-tw.css?v=f39c0459b9"/>
 <link rel="stylesheet" href="/mobile/nd-gold-ribbon.css"/>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/><noscript><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"/></noscript>
 <style>
@@ -275,18 +275,22 @@
   .home-hero .nd-rb .brand-curve{top:0;width:var(--rw);height:calc(var(--rw) * .3209);-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
   .home-hero .nd-rb .brand-logo{left:calc(var(--rw) * .033);top:calc(var(--rw) * .022);width:calc(var(--rw) * .30)}
   .home-hero .nd-rb .brand-home-link{width:calc(var(--rw) * .37);height:calc(var(--rw) * .2)}
-  .home-hero .nav{left:auto!important;right:6px!important;top:calc(var(--rw) * .072)!important;width:auto!important;display:grid!important;grid-template-columns:auto auto auto;justify-content:end;align-items:center;row-gap:2px;gap:2px 0!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;font-size:clamp(12px,3.35vw,13.5px)!important;color:#fff!important;z-index:8}
-  .home-hero .nav .mobile-public-menu,.home-hero .nav .favorite-link{display:none!important}
-  .home-hero .nav>button{display:inline-flex!important;justify-content:center;align-items:center;position:relative;min-height:26px;padding:0 7px!important;margin:0!important;color:#fff!important;font-weight:400;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.6)}
-  .home-hero .nav>button:nth-of-type(1){grid-area:1/1}
-  .home-hero .nav>button:nth-of-type(2){grid-area:1/2}
-  .home-hero .nav>button:nth-of-type(3){grid-area:1/3}
-  .home-hero .nav>button[data-ncnav]{grid-area:2/1/3/3;justify-self:end}
-  .home-hero .nav>.account-button{grid-area:2/3;justify-self:stretch}
-  .home-hero .nav>button:nth-of-type(2)::before,.home-hero .nav>button:nth-of-type(3)::before,.home-hero .nav>.account-button::before{content:"";position:absolute;left:0;top:50%;width:1px;height:15px;margin-top:-7.5px;background:rgba(255,255,255,.75);box-shadow:0 0 3px rgba(0,0,0,.6)}
-  .home-hero .nav>button svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
-  .home-hero .nav .account-button .icon{width:23px!important;height:23px!important;color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
+  /* 11.12.2026: горе вдясно на нивото на логото – три чертички (менюто пада надолу) и до тях човечето за вход */
+  .home-hero .nav{left:auto!important;right:8px!important;top:calc(var(--rw) * .1 - 23px)!important;width:auto!important;display:flex!important;align-items:center;gap:4px!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;color:#fff!important;z-index:9}
+  .home-hero .nav>button:not(.account-button),.home-hero .nav>a{display:none!important}
+  .home-hero .nav .mobile-public-menu{display:block!important;position:relative}
+  .home-hero .nav .mobile-public-menu summary,.home-hero .nav .account-button{display:flex!important;align-items:center;justify-content:center;width:46px;height:46px;min-height:0;padding:0!important;margin:0!important;border-radius:14px;color:#fff!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85)) drop-shadow(0 0 7px rgba(0,0,0,.45));-webkit-tap-highlight-color:transparent}
+  .home-hero .nav .mobile-public-menu[open] summary{background:rgba(40,4,12,.38)}
+  .home-hero .nav .nd-burger{width:31px;height:31px}
+  .home-hero .nav .account-button .icon{width:28px!important;height:28px!important;color:#fff!important}
+  .home-hero .mobile-public-links{position:absolute;top:calc(100% + 8px);right:-50px;min-width:236px;padding:8px;border:1.5px solid rgba(255,255,255,.95);border-radius:20px;background:linear-gradient(180deg,#fffaf3,#fbeee0);box-shadow:0 18px 38px rgba(20,0,6,.5);color:#600011;filter:none;z-index:30;display:flex;flex-direction:column;font-feature-settings:"locl" 0}
+  .home-hero .mobile-public-links>button,.home-hero .mobile-public-links>a{min-height:46px!important;padding:0 14px!important;border-radius:0;font:600 16.5px/1.2 Bitter,Georgia,serif;font-feature-settings:"locl" 0;color:#600011!important;text-shadow:none!important;border-bottom:1px solid rgba(96,0,17,.09)}
+  .home-hero .mobile-public-links>:last-child{border-bottom:0}
+  .home-hero .mobile-public-links>button:active,.home-hero .mobile-public-links>a:active{background:rgba(96,0,17,.07)}
+  .home-hero .mobile-public-links .nd-mm-h{padding:10px 14px 2px;font:800 10.5px/1.2 Manrope,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(96,0,17,.55);font-feature-settings:"locl" 0}
+  .home-hero .mobile-public-links .nd-mm-sub{padding-left:26px!important;font-weight:500!important}
 }
+.nd-burger{display:block}.nd-burger-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* 10.12.2026 · Тънката търсачка в картата на града – същото устройство, по-изчистен вид и шрифт */
 .home-hero>.search-bar{border:1px solid rgba(242,248,255,.72)!important;background-color:#46060f;background-image:linear-gradient(180deg,rgba(128,18,40,.5),rgba(34,1,8,.42)),linear-gradient(90deg,#3c020965,#34030866),var(--redmarble);box-shadow:0 18px 40px rgba(22,1,6,.5),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.28)}
 .home-hero>.search-bar .field-content label{font:800 11.5px/1.2 Manrope,system-ui,sans-serif!important;letter-spacing:.15em;text-transform:uppercase;color:rgba(242,248,255,.7);margin-bottom:7px}
@@ -338,6 +342,8 @@
 document.addEventListener('visibilitychange',function(){if(!document.hidden)go()});window.addEventListener('pageshow',go);
 ['touchstart','pointerdown'].forEach(function(e){window.addEventListener(e,go,{passive:true})});window.addEventListener('scroll',go,{passive:true,once:true});})();</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&display=swap">
+<script>/* 11.12.2026: менюто с трите чертички се затваря при докосване извън него */
+document.addEventListener("click",function(e){[].forEach.call(document.querySelectorAll("details.mobile-public-menu[open]"),function(d){if(!d.contains(e.target))d.open=false})},true);</script>
 </head>
 <body><div id="root"></div>
 <style id="nd-cards-count">/* 26.11: броят имоти във всяка карта (квартал, село, град) – с едри цифри и букви */
@@ -430,5 +436,5 @@ body:has(.home-city) #nd-hs .nd-hs-b svg{filter:none!important}
 .view-switch button{border-color:rgba(107,10,28,.45)!important;color:#6b0a1c!important}
 .view-switch button.active{color:#f2f8ff!important}
 </style>
-<script src="/mobile/ilj-app.js?v=bbaf152f66?v=nc1112" defer></script>
+<script src="/mobile/ilj-app.js?v=0332eac397?v=nc1112" defer></script>
 </body></html>
