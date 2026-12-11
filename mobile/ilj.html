@@ -299,6 +299,119 @@
   .home-shell:has(.home-city) .neighborhood-panel{margin-top:-28px;padding-top:calc(var(--sbo) + 28px + 50px);border-radius:30px 30px 27px 27px}
 }
 @media(max-width:374px){.home-hero>.search-bar .search-field select{font-size:12.5px!important;letter-spacing:0}}
+/* 11.12.2026 · Картата на града (телефон, таблет, компютър): белият текст и иконите до него – по-плътни и малко по-големи
+   (менюто, данните за града, търсачката, „Виж всички квартали“, „Област …“ – „Градове и села“) */
+.home-shell:has(.home-city) .home-city .eyebrow{font-weight:700}
+.home-shell:has(.home-city) .home-city .city-description{font-family:Manrope,system-ui,sans-serif;font-weight:600}
+.home-shell:has(.home-city) .city-stat span{font-weight:600}
+.home-shell:has(.home-city) .city-stat span:nth-of-type(1){font-weight:800}
+.home-shell:has(.home-city) .city-stat .icon{stroke-width:1.75}
+.home-shell:has(.home-city) .home-hero .nav>button{font-weight:700}
+.home-shell:has(.home-city) .home-hero .nav .account-button .icon{stroke-width:2}
+.home-hero>.search-bar .field-content label{color:rgba(242,248,255,.9)!important}
+.home-shell .home-hero>.search-bar .search-field select{font-weight:700!important}
+.home-hero>.search-bar .search-field>.icon{stroke-width:1.8!important}
+.home-hero>.search-bar .select-wrap>.icon{stroke-width:2.4}
+.home-hero>.search-bar .search-actions button{font-weight:800!important}
+.home-hero>.search-bar .search-actions .icon{stroke-width:2.2}
+.home-shell:has(.home-city) .neighborhood-intro .wine-button{font-weight:700}
+.home-shell:has(.home-city) .neighborhood-intro .wine-button .icon,.home-shell:has(.home-city) .region-wide-card .icon{stroke-width:2.2}
+.home-shell:has(.home-city) .region-wide-card small{font-weight:700}
+@media(max-width:768px){
+  .home-shell:has(.home-city) .home-city .eyebrow{font-size:14px}
+  .home-shell:has(.home-city) .home-city .city-description{font-size:17.5px}
+  .home-shell:has(.home-city) .city-stat span{font-size:12.5px}
+  .home-shell:has(.home-city) .city-stat .icon{width:34px;height:34px}
+  .home-hero>.search-bar .field-content label{font-size:10.5px!important}
+  .home-shell .home-hero>.search-bar .search-field select{font-size:clamp(13px,3.65vw,14.5px)!important;letter-spacing:0!important;padding-right:11px!important}
+  .home-hero>.search-bar .search-field>.icon{width:23px!important;height:28px!important}
+  .home-hero>.search-bar .search-actions button{font-size:15px!important}
+  .home-hero>.search-bar .search-actions .icon{width:22px;height:22px}
+  .home-shell:has(.home-city) .neighborhood-intro .wine-button{font-size:15px}
+  .home-shell:has(.home-city) .region-wide-card small{font-size:15px}
+  .home-shell:has(.home-city) .region-wide-card .icon{width:36px;height:36px}
+}
+@media(max-width:374px){.home-shell:has(.home-city) .city-stat span{font-size:11.5px}.home-shell .home-hero>.search-bar .search-field select{font-size:12.5px!important;letter-spacing:0!important;padding-right:11px!important}}
+@media(min-width:769px){
+  .home-shell:has(.home-city) .home-city .eyebrow{font-size:19px}
+  .home-shell:has(.home-city) .city-stat span{font-size:18px}
+  .home-shell:has(.home-city) .city-stat .icon{width:41px;height:41px}
+  .home-shell:has(.home-city) .home-hero .nav{font-size:18px;gap:20px}
+  .home-hero>.search-bar .field-content label{font-size:11.5px!important}
+  .home-shell:has(.home-city) .neighborhood-intro .wine-button{font-size:18px}
+  .home-shell:has(.home-city) .region-wide-card small{font-size:18px}
+  .home-shell:has(.home-city) .region-wide-card .icon{width:36px;height:36px}
+}
+@media(min-width:1251px){
+  .home-shell:has(.home-city) .city-stat span{font-size:20px}
+  .home-shell:has(.home-city) .city-stat .icon{width:46px;height:46px}
+  .home-shell:has(.home-city) .home-hero .nav{font-size:20px;gap:30px}
+  .home-hero>.search-bar .field-content label{font-size:12.5px!important}
+  .home-shell:has(.home-city) .neighborhood-intro .wine-button{font-size:20px}
+}
+@media(min-width:1351px){
+  .home-shell .home-hero>.search-bar .search-field select{font-size:18px!important}
+  .home-hero>.search-bar .search-field>.icon{width:30px!important;height:34px!important}
+  .home-hero>.search-bar .search-actions button{font-size:20px!important}
+  .home-hero>.search-bar .search-actions .icon{width:28px;height:28px}
+}
+/* компютър: по-плътното описание е по-широко → по-стегнати отстояния, за да не опират данните в търсачката */
+@media(min-width:769px){
+  .home-shell:has(.home-city) .home-city .city-description{font-size:clamp(18px,1.68vw,25px);line-height:1.5;letter-spacing:-.3px}
+}
+@media(min-width:1251px){
+  .home-shell:has(.home-city) .city-stats{margin-top:20px;padding-top:21px}
+  .home-shell:has(.home-city) .city-stat{line-height:1.5}
+  .home-shell:has(.home-city) .city-stat .icon{margin-bottom:11px}
+}
+/* таблет 769–1250: по-плътните данни за града не бива да излизат от картата */
+@media(min-width:769px) and (max-width:1250px){
+  .home-shell:has(.home-city) .city-stat span{font-size:clamp(14.5px,1.42vw,17px)}
+  .home-shell:has(.home-city) .city-stat .icon{width:clamp(34px,3.3vw,40px);height:clamp(34px,3.3vw,40px)}
+  .home-shell:has(.home-city) .city-stat{padding:0 4px}
+  .home-shell:has(.home-city) .neighborhood-intro .wine-button{font-size:clamp(15.5px,1.5vw,18px)}
+  .home-shell:has(.home-city) .region-wide-card small{font-size:clamp(15.5px,1.5vw,18px)}
+}
+/* таблет 769–1000 (напр. iPad изправен): тясна колона → данните 2×2 вместо 4 в ред (преди излизаха извън картата);
+   „Филтри“ и „Търси“ стават кръгли бутони с икона, за да се чете „Без значение“ изцяло */
+@media(min-width:769px) and (max-width:1000px){
+  .home-hero{min-height:676px}
+  .home-shell:has(.home-city) .city-stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px;padding-top:20px;margin-top:20px}
+  .home-shell:has(.home-city) .city-stat{line-height:1.45}
+  .home-shell:has(.home-city) .city-stat:nth-child(2n+1){border-left:0!important}
+  .home-shell:has(.home-city) .city-stat span{font-size:15.5px}
+  .home-shell:has(.home-city) .city-stat .icon{width:34px;height:34px;margin-bottom:8px}
+  .home-shell .home-hero>.search-bar .search-actions{gap:8px!important;padding-left:8px!important}
+  .home-shell .home-hero>.search-bar .search-actions button{font-size:0!important;gap:0!important;width:48px;height:48px;padding:0!important;justify-content:center;border-radius:50%!important;flex:0 0 48px}
+  .home-shell .home-hero>.search-bar .search-actions .icon{width:23px!important;height:23px!important}
+  .home-shell .home-hero>.search-bar .search-field select{letter-spacing:0!important;padding-right:15px!important}
+  .home-hero>.search-bar .search-field:nth-child(3),.home-hero>.search-bar .search-field:nth-child(4){flex-grow:1.28!important}
+  .home-hero>.search-bar .search-field:not(:first-child){padding-left:8px!important}
+}
+@media(min-width:769px) and (max-width:900px){.home-shell .home-hero>.search-bar .search-field select{font-size:13.5px!important}}
+@media(min-width:769px) and (max-width:800px){.home-shell .home-hero>.search-bar .search-field select{font-size:13px!important}}
+
+/* лаптоп 1251–1500: „Без значение“ да се събира изцяло */
+@media(min-width:1251px) and (max-width:1500px){
+  .home-hero>.search-bar .search-field{padding-left:11px!important;padding-right:11px!important;gap:10px!important}
+  .home-hero>.search-bar .search-field:first-child{padding-left:3px!important}
+  .home-shell .home-hero>.search-bar .search-field select{letter-spacing:0!important;padding-right:19px!important}
+  .home-hero>.search-bar .search-actions{gap:8px!important}
+  .home-hero>.search-bar .search-actions button{padding-left:15px!important;padding-right:15px!important;gap:9px!important}
+}
+@media(min-width:1251px) and (max-width:1350px){
+  .home-shell:has(.home-city) .city-stat span{font-size:16.5px}
+  .home-shell:has(.home-city) .city-stat .icon{width:42px;height:42px}
+  .home-shell .home-hero>.search-bar .search-field select{font-size:16px!important}
+  .home-hero>.search-bar .search-field>.icon{width:25px!important;height:30px!important}
+  .home-hero>.search-bar .search-actions button{font-size:16.5px!important}
+}
+@media(min-width:1351px) and (max-width:1500px){
+  .home-shell:has(.home-city) .city-stat span{font-size:18px}
+  .home-shell:has(.home-city) .city-stat .icon{width:44px;height:44px}
+  .home-shell .home-hero>.search-bar .search-field select{font-size:17px!important}
+  .home-hero>.search-bar .search-actions button{font-size:18.5px!important}
+}
 .nd-burger{display:block}.nd-burger-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* 10.12.2026 · Тънката търсачка в картата на града – същото устройство, по-изчистен вид и шрифт */
 .home-hero>.search-bar{border:1px solid rgba(242,248,255,.72)!important;background-color:#46060f;background-image:linear-gradient(180deg,rgba(128,18,40,.5),rgba(34,1,8,.42)),linear-gradient(90deg,#3c020965,#34030866),var(--redmarble);box-shadow:0 18px 40px rgba(22,1,6,.5),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.28)}
