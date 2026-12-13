@@ -253,7 +253,7 @@
     var adv = q(".adv"), advp = q(".advp");
     adv.onclick = function () { advp.hidden = !advp.hidden; adv.setAttribute("aria-expanded", String(!advp.hidden)); };
     f.onsubmit = function (e) {
-      e.preventDefault(); advp.hidden = true;
+      e.preventDefault(); advp.hidden = true; adv.setAttribute("aria-expanded", "false");
       results({ city: sel("city").value, hood: sel("hood").value, type: sel("type").value, price: rng("pmin", "pmax"), area: rng("amin", "amax"), deal: q('select[data-k="deal"]').value, rooms: q('select[data-k="rooms"]').value });
     };
     addEventListener("hashchange", function () { var c = routeCity(); if (c && c !== sel("city").value) { sel("city").value = c; hoods(); show(); } });

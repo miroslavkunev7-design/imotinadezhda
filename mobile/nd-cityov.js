@@ -22,7 +22,19 @@
     ov.innerHTML = '<div class="ndcov-card"><button type="button" class="ndcov-x" aria-label="Затвори">×</button><iframe title="Град" allow="autoplay; fullscreen"></iframe></div>';
     document.body.appendChild(ov);
     fr = ov.querySelector("iframe");
-    ov.querySelector(".ndcov-x").onclick = function () { close(); };
+    var x = ov.querySelector(".ndcov-x"), observer;
+    x.onclick = function () { close(); };
+    // A dialog in the embedded city has its own close button.
+    fr.addEventListener("load", function () {
+      if (observer) observer.disconnect();
+      x.hidden = false;
+      var doc = fr.contentDocument, root = doc && doc.getElementById("root");
+      if (!root || !window.MutationObserver) return;
+      var sync = function () { x.hidden = !!root.querySelector('[role="dialog"][aria-modal="true"]'); };
+      observer = new MutationObserver(sync);
+      observer.observe(root, {childList:true});
+      sync();
+    });
     ov.onclick = function (e) { if (e.target === ov) close(); };
     addEventListener("keydown", function (e) { if (e.key === "Escape" && cur) close(); });
   }

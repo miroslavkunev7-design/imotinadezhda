@@ -1,4 +1,4 @@
-@import url("./nd-chrome-visual.css?v=20261213b");
+@import url("./nd-chrome-visual.css?v=20261213c");
 /* Живите полета следват размерите на одобрената композиция. */
 .nd-home { --wine:#6b001e; --nd-face:Arial,"Helvetica Neue",sans-serif; background:#fff; font-family:var(--nd-face); }
 .nd-home #stage, .nd-home #cv { background:#fff; }
@@ -67,50 +67,6 @@
 .nd-home-mobile .nd-cities .vc {display:inline-block; margin-top:17px; font:600 29px/1.2 var(--nd-face); letter-spacing:-.5px; padding-bottom:7px; color:var(--wine); border-bottom:3px solid currentColor}
 .nd-home-mobile .nd-cities .vc::after {content:""; display:inline-block; width:24px; height:24px; background:url(nd-visual/northeast.svg) center/contain no-repeat; margin-left:12px}
 .nd-home-mobile .nd-cities .nm img,.nd-home-mobile .nd-cities .ar {display:none}
-/* По-широката композиция запазва всички полета в същата последователност. */
-.nd-home-desktop #stage {height:calc(100vw * 992 / 1672)!important; min-height:0!important; background:white}
-.nd-home-desktop #cv {height:992px!important}
-.nd-home-desktop .bg {height:615px!important; background:linear-gradient(90deg,rgba(26,3,7,.55),transparent 51%),url(nd-visual/hero-shumen.webp) center 46% / cover no-repeat}
-.nd-home-desktop .hdr {height:166px; filter:drop-shadow(0 3px 4px #1c05143d); z-index:4}
-.nd-home-desktop .hdr::before {height:158px; background:linear-gradient(123deg,transparent 58%,#b11b3a23 58%,transparent 71%),linear-gradient(162deg,transparent 74%,#21000c56 74%),linear-gradient(104deg,#32000e,#78031f 71%,#480012); clip-path:polygon(0 0,100% 0,100% 81%,83% 100%,30% 73%,0 100%)}
-.nd-home-desktop .logo {isolation:isolate; left:0; top:0; width:505px; height:179px; padding:9px 95px 33px 47px; background:linear-gradient(123deg,#b77d39 65%,#fce9aa 70%,#965528 78%,#f6d990 83%); clip-path:polygon(0 0,100% 0,82% 100%,0 85%)}
-.nd-home-desktop .logo::before {position:absolute; content:""; z-index:-1; inset:0; background:linear-gradient(114deg,white 56%,#faf6ef); clip-path:polygon(0 0,98% 0,80% 100%,0 85%)}
-.nd-home-desktop .nav {right:65px; left:553px; height:85px; top:20px; justify-content:space-between}
-.nd-home-desktop .nav :is(a,button) {color:white; font:600 27px/1.1 var(--nd-face); text-shadow:none; padding:16px 21px}
-.nd-home-desktop .nav i {width:1px; background:#fff8}
-.nd-home-desktop .nav :is(a,button):hover {color:#ffe7b3; text-shadow:none}
-.nd-home-desktop .nav .acc svg {width:44px; height:44px}
-.nd-home-desktop .nav .nc-link::before {content:""; display:inline-block; width:39px; height:33px; vertical-align:-6px; margin-right:12px; background:url(nd-visual/buildings.svg) center/contain no-repeat}
-.nd-home-desktop .nd-slogan {left:75px; top:205px; font-size:76px; letter-spacing:-2.2px}
-.nd-home-desktop .search {left:70px; top:425px; width:1532px; height:206px; background:linear-gradient(132deg,transparent 0 42%,#b7193e1a 42%,transparent 65%),linear-gradient(16deg,transparent 45%,#bf133115 45%,transparent 86%),linear-gradient(115deg,#4c0616,#70001c 71%,#440214); border:0; clip-path:polygon(2% 0,100% 0,100% 100%,0 100%,0 14%); box-shadow:inset 0 4px 1px #be44636b; filter:none; color:white; z-index:2}
-.nd-home-desktop .search::before,.nd-home-desktop .search::after {position:absolute; content:""; inset:0; pointer-events:none; background:linear-gradient(132deg,#a77538 75%,#ffe4a0 82%,#ae7231 87%,#f5d897 92%); clip-path:polygon(87% 0,100% 0,100% 100%,77% 100%)}
-.nd-home-desktop .search::after {background:linear-gradient(120deg,#f0e2d4 66%,#fffcf7); clip-path:polygon(87.65% 0,100% 0,100% 100%,77.65% 100%)}
-.nd-home-desktop .search .f {height:86px; gap:22px; left:56px!important; width:345px; top:11px!important}
-.nd-home-desktop .search .f:has(#s-hood),.nd-home-desktop .search .f.ar {left:456px!important}
-.nd-home-desktop .search .f.dark {left:853px!important; width:400px}
-.nd-home-desktop .search .f.fnum {top:110px!important; align-items:center}
-.nd-home-desktop .search .f .t {min-width:0}
-.nd-home-desktop .search .f :is(b,small,em) {font:600 21px/1.12 var(--nd-face); color:white}
-.nd-home-desktop .search .f label,.nd-home-desktop .search label.f b {font-weight:700; font-size:29px; text-overflow:ellipsis; overflow:hidden}
-.nd-home-desktop .search .f .rg {font-size:20px; gap:10px}
-.nd-home-desktop .search .f input.num {border-bottom:1px solid #fff9; width:169px; height:25px}
-.nd-home-desktop .search .f svg.i,.nd-home-desktop .filt svg {color:white}
-.nd-home-desktop .search .f select {width:100%; height:100%}
-.nd-home-desktop .search .vl {height:164px; top:22px!important; background:#ffffff75; width:1px; left:411px!important}
-.nd-home-desktop .search .hl+.vl {left:809px!important}
-.nd-home-desktop .search .hl {top:103px!important; width:1155px!important; height:1px; background:#ffffff75}
-.nd-home-desktop .search .hl.g {display:none}
-.nd-home-desktop .search .filt {top:115px; left:848px; height:68px; color:white; font:700 29px/1 var(--nd-face)}
-.nd-home-desktop .search .go {left:auto; top:24px; right:6px; width:210px; height:166px; border-radius:0; z-index:1; flex-direction:column; font:700 39px/1 var(--nd-face); background:none; color:var(--wine); box-shadow:none}
-.nd-home-desktop .go svg {width:54px; height:54px}
-.nd-home-desktop .nd-citytitle {position:absolute; left:70px; top:655px; margin:0; font:700 43px/1.05 var(--nd-face); color:var(--wine); letter-spacing:-1.3px}
-.nd-home-desktop .card {top:723px; height:244px; border-radius:5px; background:white; box-shadow:0 2px 9px #54122519,0 0 0 1px #d8c4ab90}
-.nd-home-desktop .card .fd {top:0; background:linear-gradient(119deg,transparent 0 88%,#bb8447 88%,#f6dfac 89%,white 89.2%),linear-gradient(90deg,white 0%,#fffffff2 18%,#ffffffc0 34%,transparent 65%)}
-.nd-home-desktop .card h3 {top:41%; left:24px; font:700 44px/1 var(--nd-face); letter-spacing:-1px}
-.nd-home-desktop .card span {top:65%; left:24px; font:600 21px/1.2 var(--nd-face); color:var(--wine); padding-bottom:6px; border-bottom:2px solid currentColor}
-.nd-home-desktop .card span::after {content:""; display:inline-block; width:17px; height:17px; background:url(nd-visual/northeast.svg) center/contain no-repeat; margin-left:9px}
-.nd-home-desktop .card :is(.pin,.ar) {display:none}
-.nd-home-desktop .card:hover {box-shadow:0 6px 12px #42061720,0 0 0 1px #caa365}
 .nd-home .sh-in,.nd-home .ab div {background:linear-gradient(117deg,white,#fff8f1); border-radius:14px; color:#30121c; box-shadow:0 8px 26px #25010c33}
 .nd-home .ndmenu {background:#fffaf6; color:var(--wine); border-radius:12px; font-family:var(--nd-face)}
 .nd-home #ndhl::before {background:#fff; box-shadow:none; border:none}
@@ -121,103 +77,6 @@
 .nd-home #ndhl .ndhl-p::before {content:""; position:absolute; pointer-events:none; z-index:1; top:0; bottom:0; right:-1px; width:18%; background:linear-gradient(90deg,transparent,#fbf7f1)}
 .nd-home #ndhl .ndhl-c:hover img {transform:none}
 .nd-home #ndhl :is(.ndhl-pr,.ndhl-b,.ndhl-m) {background:linear-gradient(145deg,#8a0929,#520117); color:white; box-shadow:none; border-radius:5px}
-@media (max-width:1000px) {
-  .nd-home-desktop #cv {width:100%; transform:none!important; height:auto!important; position:relative; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:0 14px 20px}
-  .nd-home-desktop #stage {height:auto!important; min-height:0!important}
-  .nd-home-desktop .hdr {width:100%; height:15vw}
-  .nd-home-desktop .hdr::before {width:100%; height:100%}
-  .nd-home-desktop .logo {width:33vw; height:14vw; padding:1vw 6vw 2.6vw 1.5vw}
-  .nd-home-desktop .nav {left:33%; right:2%; height:8vw; top:1.6vw}
-  .nd-home-desktop .nav :is(a,button) {padding:1vw; font-size:1.9vw}
-  .nd-home-desktop .nav :is(.ncv,.acc svg) {width:3.3vw; height:3.3vw}
-  .nd-home-desktop .nav .nc-link::before {display:none}
-  .nd-home-desktop .nav i {height:3.8vw}
-  .nd-home-desktop .bg {width:100%; height:53vw!important}
-  .nd-home-desktop .nd-slogan {top:19vw; font-size:6.4vw; left:5vw}
-  .nd-home-desktop .search {grid-column:1/-1; position:relative; inset:auto; margin:40vw 0 0; width:100%; height:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:12px 12px 0}
-  .nd-home-desktop .search .f,.nd-home-desktop .search .filt,.nd-home-desktop .search .go {position:relative; inset:auto!important; width:auto!important; height:auto; min-height:73px; gap:8px; padding:7px 10px}
-  .nd-home-desktop .search .f.dark {grid-area:1/3}
-  .nd-home-desktop .search .vl,.nd-home-desktop .search .hl,.nd-home-desktop .search::before,.nd-home-desktop .search::after {display:none}
-  .nd-home-desktop .search .f svg.i,.nd-home-desktop .filt svg {width:27px; height:27px}
-  .nd-home-desktop .search label.f b,.nd-home-desktop .search .filt {font-size:18px}
-  .nd-home-desktop .search .f :is(small,.rg) {font-size:16px}
-  .nd-home-desktop .search .f input.num {width:90px; height:24px}
-  .nd-home-desktop .search .go {grid-column:1/-1; background:#fffbf5; border-top:2px solid #d5b275; flex-direction:row; width:auto; font-size:24px; min-height:55px; margin:6px -12px 0}
-  .nd-home-desktop .go svg {width:28px; height:28px}
-  .nd-home-desktop .nd-citytitle {grid-column:1/-1; position:static; font-size:29px; margin:10px 0}
-  .nd-home-desktop .card {position:relative; inset:auto!important; width:auto!important; height:180px}
-  .nd-home-desktop .card .fd {background:linear-gradient(0deg,#fff 8%,#ffffffe6 35%,transparent 72%)}
-  .nd-home-desktop .card h3 {top:auto; bottom:38px; font-size:26px; left:10px}
-  .nd-home-desktop .card span {top:auto; bottom:8px; font-size:15px; left:10px}
-}
-@media (max-width:640px) {
-  .nd-home-desktop #cv {grid-template-columns:1fr}
-  .nd-home-desktop .hdr {height:24vw}
-  .nd-home-desktop .logo {width:43vw; height:23vw}
-  .nd-home-desktop .nav {left:42%; top:1vw; height:18vw; flex-wrap:wrap; justify-content:center; gap:1vw}
-  .nd-home-desktop .nav :is(a,button) {font-size:2.7vw}
-  .nd-home-desktop .nav i {display:none}
-  .nd-home-desktop .nd-slogan {top:30vw; font-size:8vw}
-  .nd-home-desktop .bg {height:70vw!important}
-  .nd-home-desktop .search {grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:60vw; padding:12px 4px 0}
-  .nd-home-desktop .search .f.dark {grid-area:2/1}
-  .nd-home-desktop .search .filt {grid-area:2/2}
-  .nd-home-desktop .search .f {padding:6px; gap:5px}
-  .nd-home-desktop .search .f.fnum svg {display:none}
-  .nd-home-desktop .search .f input.num {width:76px}
-}
-@media (max-width:1000px) {
-  .nd-home-desktop #cv #sf.search > .f {left:auto!important; top:auto!important; right:auto!important; bottom:auto!important}
-  .nd-home-desktop #cv #sf.search > .f:nth-of-type(2) {border-inline-start:1px solid #fff4}
-  .nd-home-desktop #cv #sf.search {row-gap:2px}
-}
-/* Същата двуредна навигация и златен диагонал при широко платно. */
-@media (min-width:1001px) {
-  .nd-home-desktop #cv .hdr {height:212px}
-  .nd-home-desktop #cv .hdr::before {height:212px; background:url(nd-visual/header-wide.svg) left top/100% 100% no-repeat; clip-path:none}
-  .nd-home-desktop #cv .logo {left:73px; top:12px; width:344px; height:166px; padding:0; clip-path:none; background:none}
-  .nd-home-desktop #cv .logo::before {display:none}
-  .nd-home-desktop #cv .nav {inset:0; height:204px; display:block; pointer-events:none}
-  .nd-home-desktop #cv .nav i {display:none}
-  .nd-home-desktop #cv .nav :is(a,button) {position:absolute; top:14px; display:flex; align-items:center; justify-content:center; height:82px; padding:0; font:600 30px/1.1 var(--nd-face); letter-spacing:-.7px; pointer-events:auto}
-  .nd-home-desktop #cv .nav [data-deal=sale] {left:661px; width:296px}
-  .nd-home-desktop #cv .nav [data-deal=rent] {left:957px; width:253px}
-  .nd-home-desktop #cv .nav #aboutBtn {left:1210px; width:218px}
-  .nd-home-desktop #cv .nav .acc {left:1428px; width:180px}
-  .nd-home-desktop #cv .nav .nc-link {left:823px; top:105px; width:506px; height:73px}
-  .nd-home-desktop .nd-slogan {top:235px; font-size:73px}
-  .nd-home-desktop .search {left:0; width:1672px; padding-left:70px}
-  .nd-home-desktop .search > :is(.f,.filt,.go,.vl,.hl) {translate:40px 0}
-  .nd-home-desktop .search .go {right:62px}
-  .nd-home-desktop .search::before {clip-path:polygon(84% 0,100% 0,100% 100%,74% 100%)}
-  .nd-home-desktop .search::after {clip-path:polygon(84.65% 0,100% 0,100% 100%,74.65% 100%)}
-  .nd-home-desktop .card .fd {background:linear-gradient(124deg,transparent 0 88%,#bb8447 88%,#f6dfac 89%,white 89.2%),linear-gradient(90deg,white 0%,#fffffff2 18%,#ffffffc0 34%,transparent 65%)}
-}
-@media (max-width:1000px) {
-  .nd-home-desktop #cv .hdr {height:15.5vw}
-  .nd-home-desktop #cv .hdr::before {background:url(nd-visual/header-wide.svg) center top / 100% 100% no-repeat; clip-path:none}
-  .nd-home-desktop #cv .logo {inset:0 auto auto 2vw; width:25vw; height:13.6vw; background:none; padding:0; clip-path:none}
-  .nd-home-desktop #cv .logo::before,.nd-home-desktop #cv .nav i {display:none}
-  .nd-home-desktop #cv .nav {inset:0; height:15vw; display:block; pointer-events:none}
-  .nd-home-desktop #cv .nav :is(a,button) {position:absolute; top:.65vw; height:6.5vw; padding:0; display:flex; align-items:center; justify-content:center; font-size:2.01vw; letter-spacing:-.05vw; pointer-events:auto}
-  .nd-home-desktop #cv .nav [data-deal=sale] {left:39.7%; width:17.5%}
-  .nd-home-desktop #cv .nav [data-deal=rent] {left:57.2%; width:15.2%}
-  .nd-home-desktop #cv .nav #aboutBtn {left:72.4%; width:13%}
-  .nd-home-desktop #cv .nav .acc {left:85.4%; width:11%}
-  .nd-home-desktop #cv .nav .nc-link {left:44%; top:7.6vw; width:41%; height:5.6vw}
-  .nd-home-desktop #cv .nav .nc-link::before {display:inline-block; width:3.5vw; height:2.8vw; margin-right:1vw}
-}
-@media (min-width:641px) and (max-width:1000px) {
-  .nd-home-desktop #cv .search {grid-template-columns:repeat(3,minmax(0,1fr)) 19%; grid-template-rows:1fr 1.15fr; padding:0; margin-inline:-14px; clip-path:polygon(3% 0,100% 0,100% 100%,0 100%,0 13%)}
-  .nd-home-desktop #cv .search > :is(.f,.filt) {padding:8px 13px; border-bottom:1px solid #fff4; gap:7px}
-  .nd-home-desktop #cv .search > .go {grid-column:4; grid-row:1/3; margin:0; flex-direction:column; padding:35px 0 0 22px; background:linear-gradient(127deg,#78012000 0% 38%,#e0b768 38.3%,#fae7ad 39.9%,#fffdfa 40.2%); border:none}
-  .nd-home-desktop #cv .search > .go svg {margin-left:28px; width:35px; height:35px}
-  .nd-home-desktop #cv .search .f input.num {width:min(11vw,100px)}
-  .nd-home-desktop #cv .search .f svg.i {width:23px}
-  .nd-home-desktop #cv .search .f small {font-size:15px}
-  .nd-home-desktop #cv .search label.f b {font-size:17px}
-  .nd-home-desktop #cv .card .fd {background:linear-gradient(123deg,transparent 88%,#ca934a 88.4%,#eec982 89%,#fff 89.4%),linear-gradient(90deg,#fff,#fffffff0 25%,#ffffff9a 47%,transparent 78%)}
-}
 .nd-home .ab > div,.nd-home .sp .advp,.ndc .ndc-cv .advp {
   background:linear-gradient(92deg,#fff 8%,#fffffff7 38%,#ffffffe3 58%,#ffffff5c 95%),url(nd-visual/shumen-office.webp) center / cover no-repeat;
   border-radius:4px; border-color:#d6b77c;
@@ -245,9 +104,139 @@
   .nd-home #ndhl .ndhl-h a {margin-left:auto}
 }
 .nd-home #sheet {backdrop-filter:none; -webkit-backdrop-filter:none; background:#230710a8}
-@media(min-width:1001px){
- .nd-home-desktop .bg{background-position:center,center 43%}
+/* Извън реда с кварталите, за да останат достъпни и двете стрелки. */
+body.nd-home #ndcov .ndcov-card .ndcov-x {
+  top:max(10px,env(safe-area-inset-top)); bottom:auto; right:max(19px,env(safe-area-inset-right));
+  width:44px; height:44px; background:#530018eb; border:1px solid #dfb879; border-radius:2px;
+  font:500 27px/1 Arial,sans-serif; box-shadow:0 2px 6px #27000e33;
 }
-@media(min-width:641px) and (max-width:1000px){
- .nd-home-desktop #cv #sf.search {width:calc(100% + 28px); margin-right:0}
+@media(max-width:1250px){
+  body.nd-home #ndcov .ndcov-card .ndcov-x {top:calc(12.68vw + 10px);right:18px}
+}
+@media(max-width:768px){
+  body.nd-home #ndcov .ndcov-card .ndcov-x {top:calc(25.32vw + 9px);right:16px}
+}
+
+/* Широк екран. Същите два SVG панела от телефона с отделни живи контроли.
+   Променя се само височината на декоративния слой. Снимките запазват пропорциите си. */
+.nd-home-desktop #stage,.nd-home-desktop #cv {
+  position:relative;display:block;width:100%;height:auto;min-height:0;
+  background:#fff;transform:none; container-type:inline-size;
+}
+.nd-home-desktop #cv {--head-scale:.63;--search-scale:.54}
+.nd-home-desktop #cv .bg {
+  position:relative;width:100%;height:62vw;height:62cqw;
+  background:linear-gradient(100deg,#1d080d4a 8%,transparent 53%),url(nd-visual/hero-shumen.webp) center 49% / cover no-repeat;
+}
+.nd-home-desktop .hdr {inset:0 auto auto 0;width:100%;height:16vw;height:calc(25.2315cqw * var(--head-scale)); z-index:4;filter:drop-shadow(0 3px 4px #21070b54)}
+.nd-home-desktop .hdr::before {
+  content:""; position:absolute; inset:0 0 auto; width:100%; height:auto; aspect-ratio:864/218;
+  background:url(nd-visual/header-complete.svg) center top / 100% auto no-repeat; clip-path:none;
+  transform-origin:top left; transform:scaleY(var(--head-scale));pointer-events:none;
+}
+.nd-home-desktop .hdr .logo {left:2.08%; top:4.1%; width:36.35%; height:69.73%; display:flex;align-items:center;justify-content:center}
+.nd-home-desktop .hdr .logo img {object-fit:contain;display:block;width:100%;height:100%}
+.nd-home-desktop .hdr .nav {inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.nd-home-desktop .hdr .nav :is(a,button) {
+  position:absolute; top:7.3%; height:42%; display:flex;align-items:center;justify-content:center;gap:1vw;
+  font:600 1.94vw/1.1 var(--nd-face);letter-spacing:-.03em;pointer-events:auto;
+  padding:0;white-space:nowrap;color:white;text-shadow:none;background:none;border:0;
+}
+.nd-home-desktop .hdr .nav i,.nd-home-desktop .hdr .nav .acc svg {display:none}
+.nd-home-desktop .hdr .nav [data-deal=sale] {left:45.9%;width:18.15%}
+.nd-home-desktop .hdr .nav [data-deal=rent] {left:64.3%;width:15.72%}
+.nd-home-desktop .hdr .nav #aboutBtn {left:80.25%;width:11.1%}
+.nd-home-desktop .hdr .nav .acc {left:91.55%;width:8.45%;background:url(nd-visual/profile.svg) 47% center / auto 50% no-repeat}
+.nd-home-desktop .hdr .nav .nc-link {top:49.8%;height:31%;left:51.6%;width:42%;font-size:2.06vw}
+.nd-home-desktop .hdr .nav .nc-link::before {content:"";width:1.75em;height:1.5em;background:url(nd-visual/buildings.svg) center/contain no-repeat}
+.nd-home-desktop .hdr .nav .ncv {width:1em;height:1em;margin:0}
+.nd-home-desktop .hdr .nav :is(a,button):hover {color:#ffe8b6}
+.nd-home-desktop .nd-slogan {left:4.05%;top:17.2vw;font:700 5.05vw/1.02 var(--nd-face);letter-spacing:-.035em;z-index:1}
+.nd-home-desktop #cv .search {
+  position:relative;inset:auto; margin:-1.6vw 0 0;width:100%;height:19vw;height:calc(34.9537cqw * var(--search-scale));
+  color:white;background:none;filter:none;border:0;box-shadow:none;z-index:2;
+}
+.nd-home-desktop #cv .search::before {
+  position:absolute;content:"";inset:0 auto auto 0;width:100%;aspect-ratio:864/302;
+  transform:scaleY(var(--search-scale));transform-origin:top left;pointer-events:none;
+  background:url(nd-visual/search-complete.svg) center top/100% auto no-repeat;
+}
+.nd-home-desktop .search :is(.vl,.hl) {display:none}
+.nd-home-desktop .search :is(.f,.filt,.go) {
+  display:flex; gap:1.35vw;position:absolute;align-items:center;justify-content:flex-start;
+  margin:0;padding:0; color:white;background:none;filter:none;border:0;box-shadow:none;transform:none;
+}
+.nd-home-desktop .search .f {top:7%!important; height:36.5%;left:4.05%!important;width:26.3%;--ico:url(nd-visual/pin.svg)}
+.nd-home-desktop .search .f:has(#s-hood) {left:36.1%!important; width:25.5%;--ico:url(nd-visual/layers.svg)}
+.nd-home-desktop .search .f.dark {left:66.8%!important;width:26%;--ico:url(nd-visual/house.svg)}
+.nd-home-desktop .search .f .t {min-width:0;display:flex;flex-direction:column;gap:.22vw;flex:1}
+.nd-home-desktop .search .f :is(b,small,em) {font:600 1.62vw/1.1 var(--nd-face);letter-spacing:-.02em;color:white}
+.nd-home-desktop .search label.f b {font-weight:700;font-size:2.11vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-home-desktop .search label.f b::after {width:.46em;height:.46em;transform:translateY(-.1em) rotate(45deg);border:solid white;border-width:0 .105em .105em 0;vertical-align:middle;margin-left:.68em}
+.nd-home-desktop .search .f.fnum {left:2.9%!important;top:50%!important; height:41%;width:22.3%;--ico:url(nd-visual/coins.svg)}
+.nd-home-desktop .search .f.fnum.ar {left:30.3%!important; width:21.5%;--ico:url(nd-visual/area.svg)}
+.nd-home-desktop .search .f.fnum :is(.rg,input.num) {color:white;font:600 1.4vw/1.08 var(--nd-face);gap:.68vw;min-width:0}
+.nd-home-desktop .search .f.fnum input.num {height:1.25em;flex:1;width:0;border-bottom:1px solid #ffffffac}
+.nd-home-desktop .search .filt {left:57.05%;width:20.9%;top:52.3%;height:31.5%;font:700 2.08vw/1 var(--nd-face);--ico:url(nd-visual/sliders.svg)}
+.nd-home-desktop .search .go {
+  left:83.95%;top:53.7%;width:14%;height:38%;gap:.28vw;flex-direction:column;justify-content:center;
+  font:700 2.75vw/1 var(--nd-face);color:#6b001e;--ico:url(nd-visual/search.svg);border-radius:0;
+}
+.nd-home-desktop .search :is(.f,.go,.filt) svg {flex:none;width:3.85vw;height:3.85vw;background:var(--ico) center/contain no-repeat}
+.nd-home-desktop .search .go svg {width:4vw;height:4vw}
+.nd-home-desktop .search svg use {visibility:hidden}
+.nd-home-desktop #cv .nd-citybar {position:relative;inset:auto;width:100%;height:auto;min-height:7.6vw; padding:.55vw 3.2vw .4vw 4%;gap:1vw}
+.nd-home-desktop #cv .nd-citytitle {margin:0 auto 0 0;font:700 3.52vw/1.08 var(--nd-face);letter-spacing:-.033em}
+.nd-home-desktop .nd-citybar button {margin:0;width:max(44px,4.4vw);height:max(44px,4.4vw);cursor:pointer;background:none;border:0}
+.nd-home-desktop .nd-citybar button::before {width:max(33px,4vw);height:max(31px,3.8vw);background-size:auto 50%,cover}
+.nd-home-desktop .nd-cities {position:relative;inset:auto;width:100%;display:grid;grid-template-columns:100%;gap:2px;background:#eee1cd}
+.nd-home-desktop #cv .card {
+  width:100%!important;position:relative;inset:auto!important;display:block;height:26vw;
+  border-radius:0;background:#fffcf8;box-shadow:none;transform:none;color:var(--wine);
+}
+.nd-home-desktop #cv .card .ph {object-fit:cover;filter:none;transform:none}
+.nd-home-desktop #cv .card .fd {inset:0;background:url(nd-visual/city-overlay.svg) center / cover no-repeat}
+.nd-home-desktop #cv .card h3 {top:auto;bottom:45%;left:4%;font:700 5vw/1.08 var(--nd-face);letter-spacing:-.03em}
+.nd-home-desktop #cv .card span {top:auto;bottom:19.8%;left:4%;color:var(--wine);font:600 2.22vw/1.17 var(--nd-face);letter-spacing:-.02em;border-bottom:.18vw solid currentColor;padding-bottom:.42vw}
+.nd-home-desktop #cv .card span::after {display:inline-block;content:"";width:.88em;height:.88em;background:url(nd-visual/northeast.svg) center/contain no-repeat;margin-left:.4em}
+.nd-home-desktop .card :is(.pin,.ar) {display:none}
+.nd-home-desktop #cv .card:hover span {color:#9e0a33}
+.nd-home-desktop #cv .card:focus-visible {outline-offset:-4px}
+.nd-home #ndhl :is(.ndhl-c,.ndhl-f) {backdrop-filter:none;-webkit-backdrop-filter:none}
+.nd-home #ndhl .ndhl-c:hover {transform:none}
+@media(max-width:1000px) {
+  .nd-home-desktop #cv {--head-scale:.8;--search-scale:.72}
+  .nd-home-desktop #cv .bg {height:78vw;background-position:center,center 32%}
+  .nd-home-desktop .nd-slogan {top:22vw;font-size:6.25vw}
+  .nd-home-desktop .hdr .nav :is(a,button) {font-size:2.38vw}
+  .nd-home-desktop .hdr .nav .nc-link {font-size:2.6vw}
+  .nd-home-desktop .search .f :is(b,small,em) {font-size:1.94vw}
+  .nd-home-desktop .search .f.fnum :is(.rg,input.num) {font-size:1.85vw}
+  .nd-home-desktop .search label.f b {font-size:2.75vw}
+  .nd-home-desktop .search :is(.f,.go,.filt) svg {width:4.8vw;height:4.8vw}
+  .nd-home-desktop .search .go {font-size:3.65vw}
+  .nd-home-desktop .search .filt {font-size:2.65vw}
+  .nd-home-desktop #cv .nd-citybar {min-height:10vw}
+  .nd-home-desktop #cv .nd-citytitle {font-size:4.62vw}
+  .nd-home-desktop #cv .card {height:29.5vw}
+  .nd-home-desktop #cv .card h3 {font-size:6vw}
+  .nd-home-desktop #cv .card span {font-size:3vw}
+}
+@media(max-width:640px) {
+  .nd-home-desktop #cv {--head-scale:1;--search-scale:1}
+  .nd-home-desktop #cv .bg {height:104vw;background-position:center,center 12vw;background-size:auto,100% auto;background-color:#795744}
+  .nd-home-desktop .nd-slogan {top:26.36vw;font-size:7.17vw}
+  .nd-home-desktop .hdr .nav :is(a,button) {font-size:2.6vw}
+  .nd-home-desktop .hdr .nav .nc-link {font-size:2.8vw}
+  .nd-home-desktop .search .f :is(b,small,em) {font-size:2.75vw}
+  .nd-home-desktop .search .f.fnum :is(.rg,input.num) {font-size:2.46vw}
+  .nd-home-desktop .search label.f b {font-size:3.55vw}
+  .nd-home-desktop .search :is(.f,.go,.filt) svg {width:5.76vw;height:5.76vw}
+  .nd-home-desktop .search .go svg {width:6.9vw;height:6.9vw}
+  .nd-home-desktop .search .go {font-size:4.55vw}
+  .nd-home-desktop .search .filt {font-size:3.17vw}
+  .nd-home-desktop #cv .nd-citybar {min-height:11.2vw}
+  .nd-home-desktop #cv .nd-citytitle {font-size:5.62vw}
+  .nd-home-desktop #cv .card h3 {font-size:7.48vw}
+  .nd-home-desktop #cv .card span {font-size:3.38vw}
 }

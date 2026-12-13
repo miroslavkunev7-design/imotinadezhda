@@ -809,3 +809,20 @@
   html:not(.ndc-on) #root :is(.home-hero,.terrace-hero) > .search-bar .search-actions button {flex-direction:column; gap:3px!important}
   html:not(.ndc-on) #root :is(.home-hero,.terrace-hero) > .search-bar .search-field:has([aria-label="Цена"], [aria-label="Площ"]) > .icon {display:none}
 }
+
+/* Референция от телефона. Двата реда на „Ново строителство“ имат светъл фон. */
+@media screen {
+  html body:has(> #nd-ncnav.ndm-open) > .ndmenu[role=listbox] {
+    background:#fffaf6; border:1px solid #d5ad68; border-radius:14px; padding:6px;
+    box-shadow:0 6px 22px #44220530,0 0 11px #ffd06754;
+  }
+  html body:has(> #nd-ncnav.ndm-open) > .ndmenu[role=listbox] button[data-i] {
+    min-height:46px; padding:8px 15px; border:none; border-radius:16px;
+    color:#2b1517; font:400 clamp(18px,1.48vw,24px)/1.21 Arial,sans-serif;
+    background:transparent; transform:none; box-shadow:none; text-shadow:none;
+  }
+  html body:has(> #nd-ncnav.ndm-open) > .ndmenu[role=listbox] button[data-i]:is(:focus,.hl,:hover) {
+    outline:3px solid #ffcd4d; outline-offset:0;
+  }
+  html body:has(> #nd-ncnav.ndm-open) > .ndmenu[role=listbox] .ndm-l:has(button:hover) button:not(:hover) {outline:0}
+}

@@ -1,4 +1,4 @@
-@import url("./nd-chrome-visual.css?v=20261213b");
+@import url("./nd-chrome-visual.css?v=20261213c");
 /*
  * Public city, search, property and account views in ilj.html.
  * The application owns the header replacement, map, rails, layout and dialog states.
@@ -1138,4 +1138,23 @@
 @media screen and (max-width:355px) {
   #root .lightbox.nd-viewer::before {width:72px}
   #root .nd-viewer .nd-frame-mode {font-size:13px;padding:7px 9px}
+}
+
+@media screen and (min-width:951px) {
+  /* Предимство пред стария вертикален градиент на общия хедър. */
+  html.ndc-on #root .terrace-hero.nd-neighborhood .nd-local-film > .home-video-slot {
+    -webkit-mask-image:linear-gradient(90deg,black 74%,transparent)!important;
+    mask-image:linear-gradient(90deg,black 74%,transparent)!important;
+  }
+  #root .nd-local-title strong {font-size:clamp(35px,3.55vw,64px);text-wrap:balance}
+  #root .nd-local-title {padding-inline:1vw 3vw}
+  #root .home-shell .home-city h1 {text-wrap:balance}
+  body:has(.home-city) #root .home-shell .neighborhood-panel {padding-inline:64px!important;scroll-padding-inline:64px}
+}
+@media screen and (min-width:821px) and (pointer:fine) {
+  #root .lightbox.nd-viewer > img {position:relative;inset:auto;width:auto;height:auto;max-height:100%!important;max-width:100%!important}
+}
+@media screen {
+  #root .home-shell .home-hero .city-stat span {hyphens:auto}
+  #root .nd-local-title strong {text-wrap:balance}
 }
