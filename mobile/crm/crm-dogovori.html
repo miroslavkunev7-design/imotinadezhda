@@ -858,8 +858,8 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-v3-dogovori.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261213a">
-<link rel="stylesheet" href="ted-page.css?v=1">
-<link rel="stylesheet" href="ted-draft.css?v=1">
+<link rel="stylesheet" href="ted-page.css?v=20261214a">
+<link rel="stylesheet" href="ted-draft.css?v=20261214a">
 </head>
 <body class="nd-agreements">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -974,7 +974,7 @@ html.desk .fwin .mscroll{overflow:hidden}
       <path d="M0 74 C 0 56 10 47 30 46 L 438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236 Z" fill="url(#creamg)"/>
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="../nd-visual/brand.svg" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
     <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
@@ -989,7 +989,7 @@ html.desk .fwin .mscroll{overflow:hidden}
   <div class="oflow">
     <div class="otools">
       <button class="o-new" id="o-new"><svg class="i"><use href="#file-pen"/></svg>Нов договор</button>
-      <label class="fld o-q"><svg class="i"><use href="#search"/></svg><input id="o-q" type="search" placeholder="Търси сделка, клиент, имот…" autocomplete="off" aria-label="Търси сделка"></label>
+      <label class="fld o-q"><svg class="i"><use href="#search"/></svg><input id="o-q" type="search" placeholder="Клиент или имот" autocomplete="off" aria-label="Търси клиент, собственик или имот"></label>
     </div>
     <div class="dhost" id="dhost"></div>
   </div>
@@ -1083,7 +1083,7 @@ html.desk .fwin .mscroll{overflow:hidden}
     }
   }
   addEventListener('resize',fit);addEventListener('orientationchange',fit);fit();
-  /* the deals screen lives in the page itself; the search box filters its list */
+  /* Формата се създава отново при смяна на вида или на участник. */
   function start(){
     if(!window.NDContracts||!window.ND){setTimeout(start,60);return}
     var qs=new URLSearchParams(location.hash.replace(/^#\??/,''));window.NDContracts.open({inline:$('dhost'),client_id:qs.get('client')||'',prop_id:qs.get('prop')||'',kind:qs.get('kind')||'pre'});
@@ -1093,7 +1093,45 @@ html.desk .fwin .mscroll{overflow:hidden}
   $('o-new').addEventListener('click',function(){
     if (window.TedDraft) { window.TedDraft.open($('dhost')); return; }
     var t=document.getElementById('ct-kind');if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}});
-  $('o-q').addEventListener('input',function(){var q=this.value.trim().toLowerCase();['ct-client','ct-seller','ct-prop'].forEach(function(id){var sel=document.getElementById(id);if(!sel)return;[].forEach.call(sel.options,function(o){o.hidden=!!q&&o.value&&o.textContent.toLowerCase().indexOf(q)<0})})});
+  function filterContractOptions(){
+    var host=$('dhost'), property=host.querySelector('.ct-sec[data-section="Имот"]'),
+        parties=host.querySelector('.ct-sec[data-section="Страни"]');
+    if(property&&parties&&property.previousElementSibling===parties){
+      parties.parentNode.insertBefore(property,parties);
+    }
+    ['ct-kind','ct-variant'].forEach(function(id){
+      var field=$(id);if(!field||field.selectedIndex<0)return;
+      var wrapper=field.closest('.selw');if(!wrapper)return;
+      var label=wrapper.querySelector('.ct-full-title');
+      if(!label){
+        label=document.createElement('span');
+        label.className='ct-full-title';
+        label.setAttribute('aria-hidden','true');
+        wrapper.appendChild(label);
+      }
+      var title=field.options[field.selectedIndex].textContent;
+      if(label.textContent!==title)label.textContent=title;
+    });
+    var query=$('o-q').value.trim().toLocaleLowerCase('bg');
+    ['ct-client','ct-seller','ct-prop'].forEach(function(id){
+      var select=$(id);if(!select)return;
+      Array.prototype.forEach.call(select.options,function(o){
+        o.hidden=!!(query&&o.value&&o.textContent.toLocaleLowerCase('bg').indexOf(query)<0);
+      });
+    });
+  }
+  $('o-q').addEventListener('input',filterContractOptions);
+  $('dhost').addEventListener('change',function(e){
+    if(e.target.matches('#ct-kind,#ct-variant'))filterContractOptions();
+  });
+  new MutationObserver(function(records){
+    if(records.some(function(m){
+      return Array.prototype.some.call(m.addedNodes,function(node){
+        return node.nodeType===1&&(node.matches('#ct-kind,#ct-client,#ct-seller,#ct-prop')||node.querySelector('#ct-kind,#ct-client,#ct-seller,#ct-prop'));
+      });
+    }))filterContractOptions();
+  }).observe($('dhost'),{childList:true,subtree:true});
+  filterContractOptions();
 })();
 </script>
 <style>
@@ -1118,7 +1156,7 @@ html.desk #nd-fwin.inline #g-deals{grid-column:1/-1}
 
 <script>/* Вариант 3: подредба на договора (само как изглежда – стойностите, id-тата и функциите са същите)
    1) видовете договори в падащото меню са групирани по предназначение;
-   2) полетата са в раздели: Договор → Страни → Имот → Суми → Срокове → Особени условия (празни раздели не се показват);
+   2) полетата са в раздели: Договор → Имот → Страни → Суми → Срокове → Особени условия (празни раздели не се показват);
    3) празните полета показват „+ добави“. */
 (function(){var h=document.getElementById('dhost');if(!h||!window.MutationObserver)return;
   var KG=[['Продажба',['pre','deposit']],['Наем',['rent']],['Посредничество',['broker-seller','broker-buyer']],['Пълномощни',['power']],['Огледи',['viewing']]];

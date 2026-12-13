@@ -251,3 +251,17 @@ html.td-lock {overflow:hidden!important;overscroll-behavior:none}
  #ted-draft .td-choices button img {height:80px}
 }
 
+
+@media screen {
+  #ted-draft .td-log {
+    background:linear-gradient(120deg,#fffcf8 24%,#fffcf8ea 51%,#fffcf87a),
+      url(assets/lux/hdr-photo.webp) center / cover no-repeat;
+  }
+  #ted-draft .td-compose {
+    background:linear-gradient(104deg,#fffcf8 43%,#fffcf8b8),url(assets/lux/ov-photo.webp) center / cover no-repeat;
+  }
+  #ted-draft .td-choices button img {
+    mask-image:linear-gradient(90deg,black 55%,transparent 100%);
+    -webkit-mask-image:linear-gradient(90deg,black 55%,transparent 100%);
+  }
+}
