@@ -436,7 +436,7 @@
     /* ---- формата: един цял блок, вътре разграфен на раздели ---- */
     function ef(o, cls) { var h = fld(o); return cls ? h.replace('class="ef', 'class="ef ' + cls) : h; }
     function row(x, cls) { return ef({ id: "ct-" + x[0], label: x[1], icon: x[2] === "date" ? "calendar" : x[2] === "number" ? "coins" : "pencil", type: x[2] === "select" ? "select" : x[2] || "text", value: f[x[0]], options: x[3], ph: x[4] || "", wide: x[2] === "ta" }, cls); }
-    function sec(title, icon, inner, cls) { return inner ? '<div class="ct-sec' + (cls ? " " + cls : "") + '"><div class="ct-sub">' + U.ic(icon) + "<span>" + esc(title) + '</span></div><div class="ct-grid">' + inner + "</div></div>" : ""; }
+    function sec(title, icon, inner, cls) { return inner ? '<div data-section="' + esc(title) + '" class="ct-sec' + (cls ? " " + cls : "") + '"><div class="ct-sub">' + U.ic(icon) + "<span>" + esc(title) + '</span></div><div class="ct-grid">' + inner + "</div></div>" : ""; }
     function kindSelect() {
       var h = '<div class="ef wide"><label class="el" for="ct-kind">' + U.ic("file-text") + 'Вид договор</label><span class="selw"><select class="in" id="ct-kind" data-nosearch>';
       MENU.forEach(function (g) {
@@ -589,6 +589,28 @@
           if (!pick(f.client_id)) f.client_id = ""; if (!propOf()) f.prop_id = "";
           if (f.prop_id) setProp(f.prop_id); if (f.client_id) setParty("client", f.client_id);
           render();
+          if (opts.inline && opts.inline.id === "dhost" && document.body.classList.contains("nd-agreements")) {
+            opts.inline.contractSnapshot = function () {
+              read();
+              var c = person(PT.client), p = propOf(), s = person(PT.seller), current = pick(f.client_id);
+              if (current && current.budget) c.budget = current.budget;
+              var ff = Object.assign({}, f);
+              if (!has(ff.price) && priceFits(kind, p)) ff.price = p.price;
+              var tmp = document.createElement("template");
+              tmp.innerHTML = T[kind](ff, c, s, p);
+              tmp.content.querySelectorAll("br").forEach(function (b) { b.replaceWith("\n"); });
+              var text = Array.from(tmp.content.children, function (e) {
+                if (e.classList.contains("sg") || e.classList.contains("sg2"))
+                  return Array.from(e.children, function (x) { return x.textContent; }).join("     ") || e.textContent;
+                return e.textContent;
+              }).join("\n");
+              return {title:typeOf(kind)[1], text:text, meta:{
+                kind:kind, date:ff.date, client_id:current ? current.id : "", client:c.name,
+                seller_id:spec(kind, ff).seller && PT.seller.src === "crm" ? PT.seller.id : "", seller:spec(kind, ff).seller ? s.name : "",
+                prop_id:p ? p.id : "", prop:p ? p.title : "", prop_code:p ? p.code : ""
+              }};
+            };
+          }
         });
       },
       ready2: function () {

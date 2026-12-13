@@ -812,6 +812,7 @@
       place(anchor);
       var on = box.querySelector("button.on"); if (on) { hl = btns().indexOf(on); on.classList.add("hl"); on.scrollIntoView({ block: "center" }); }
       setTimeout(function () {
+        if (!box || sel !== s) return;
         var focusEl = qi || box.querySelector("button.hl, button.on, button");
         if (focusEl) try { focusEl.focus({ preventScroll: true }); } catch (err) { try { box.focus(); } catch (e2) {} }
         else try { box.focus({ preventScroll: true }); } catch (e3) {}
@@ -826,12 +827,42 @@
       }
     }
     var ANCH = ".fld, .selw, .dsw, .w, .ef, .ndl-sel > div, .input-wrap, .city-select, .chip, .v3-sel, .r-sel, .o-city, .fs, .f, .search-field, .has-display, .sort-control, .landing-search";
-    document.addEventListener("pointerdown", function (e) {
-      var s = e.target.closest && e.target.closest("select"); if (!s || skipNative(s)) return;
-      e.preventDefault();
-      var a = s.closest(ANCH) || s;
+    // A finger or pen can start a pan on the field. Only a completed tap opens it.
+    // Keep mouse and synthetic pointerdown (city search and construction menu) synchronous.
+    var tap = null;
+    function toggle(s) {
       if (box && sel === s) { closeMenu(); return; }
-      openMenu(s, a);
+      openMenu(s, s.closest(ANCH) || s);
+    }
+    function cancelTap() { tap = null; }
+    function moved(e) {
+      return Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8;
+    }
+    document.addEventListener("pointerdown", function (e) {
+      cancelTap(); // another contact, including a second finger outside the field
+      var s = e.target.closest && e.target.closest("select");
+      if (!s || skipNative(s) || e.button) return;
+      e.preventDefault(); // suppress the OS picker, not touch scrolling
+      if (e.pointerType === "touch" || e.pointerType === "pen") {
+        if (e.isPrimary !== false) tap = { id:e.pointerId, x:e.clientX, y:e.clientY, field:s };
+      } else toggle(s);
+    }, true);
+    document.addEventListener("pointermove", function (e) {
+      if (tap && e.pointerId === tap.id && moved(e)) cancelTap();
+    }, { capture:true, passive:true });
+    document.addEventListener("pointercancel", cancelTap, true);
+    window.addEventListener("scroll", cancelTap, { capture:true, passive:true });
+    window.addEventListener("blur", cancelTap);
+    document.addEventListener("pointerup", function (e) {
+      if (!tap || e.pointerId !== tap.id) return;
+      var s = tap.field, activate = !moved(e) && s.isConnected && !skipNative(s) && inside(s, e.target);
+      cancelTap();
+      if (activate) toggle(s);
+    }, true);
+    document.addEventListener("click", function (e) {
+      // WebKit can still emit a compatibility click after pointerup.
+      var s = e.target.closest && e.target.closest("select");
+      if (s && !skipNative(s) && e.detail > 0) e.preventDefault();
     }, true);
     document.addEventListener("keydown", function (e) {
       var s = document.activeElement;

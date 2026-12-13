@@ -858,8 +858,10 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-v3-dogovori.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261213a">
+<link rel="stylesheet" href="ted-page.css?v=1">
+<link rel="stylesheet" href="ted-draft.css?v=1">
 </head>
-<body>
+<body class="nd-agreements">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -1044,7 +1046,10 @@ html.desk .fwin .mscroll{overflow:hidden}
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
-<script src="crm-contracts.js"></script>
+<script src="crm-contracts.js?v=20261213"></script>
+<script src="ted-letter.js?v=1"></script>
+<script src="ted-store.js?v=1"></script>
+<script src="ted-draft.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -1085,7 +1090,9 @@ html.desk .fwin .mscroll{overflow:hidden}
     root.classList.add('ready');
   }
   start();
-  $('o-new').addEventListener('click',function(){var t=document.getElementById('ct-kind');if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}});
+  $('o-new').addEventListener('click',function(){
+    if (window.TedDraft) { window.TedDraft.open($('dhost')); return; }
+    var t=document.getElementById('ct-kind');if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}});
   $('o-q').addEventListener('input',function(){var q=this.value.trim().toLowerCase();['ct-client','ct-seller','ct-prop'].forEach(function(id){var sel=document.getElementById(id);if(!sel)return;[].forEach.call(sel.options,function(o){o.hidden=!!q&&o.value&&o.textContent.toLowerCase().indexOf(q)<0})})});
 })();
 </script>
