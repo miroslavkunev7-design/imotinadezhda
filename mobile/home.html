@@ -158,7 +158,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
 .fs input.num{border-bottom-color:rgba(107,10,28,.45)}
 .advp,.advp select{border-color:#6b0a1c}
 </style>
-<link rel="stylesheet" href="/mobile/nd-home-visual.css?v=20261213a">
+<link rel="stylesheet" href="/mobile/nd-home-visual.css?v=20261213b">
 </head>
 <body class="nd-home nd-home-mobile">
 <div id="stage"><div id="cv">
@@ -178,7 +178,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
     <div class="fs f-price"><img src="/mobile/nd-visual/coins.svg" alt=""><span class="t"><small>Цена</small><span class="v" id="v-price"><span class="rg"><b>от</b><input class="num" id="p-min" inputmode="numeric" autocomplete="off" aria-label="Цена от, в евро"><b>€</b></span><span class="rg"><b>до</b><input class="num" id="p-max" inputmode="numeric" autocomplete="off" aria-label="Цена до, в евро"><b>€</b></span></span></span></div>
     <div class="fs f-area"><img src="/mobile/nd-visual/area.svg" alt=""><span class="t"><small>Площ</small><span class="v" id="v-area"><span class="rg"><b>от</b><input class="num" id="a-min" inputmode="numeric" autocomplete="off" aria-label="Площ от, в квадратни метри"><b>м²</b></span><span class="rg"><b>до</b><input class="num" id="a-max" inputmode="numeric" autocomplete="off" aria-label="Площ до, в квадратни метри"><b>м²</b></span></span></span></div>
     <label class="fs f-type"><img src="/mobile/nd-visual/house.svg" alt=""><span class="t"><small>Вид имот</small><span class="v"><b id="v-type"></b><img src="/mobile/home-assets/chevron-down.svg" alt=""></span></span><select id="s-type" aria-label="Вид имот"></select></label>
-    <button type="button" class="abs adv" id="adv" aria-expanded="false"><img src="/mobile/nd-visual/sliders.svg" alt="">Филтри</button>
+    <button type="button" class="abs adv" id="adv" aria-controls="advp" aria-expanded="false"><img src="/mobile/nd-visual/sliders.svg" alt="">Филтри</button>
     <button type="submit" class="abs go"><img src="/mobile/nd-visual/search.svg" alt="">Търси</button>
     <div class="abs advp" id="advp" hidden>
       <label for="s-deal">Сделка</label><select id="s-deal"><option value="">Продажба и наем</option><option value="sale">Продажба</option><option value="rent">Под наем</option></select>
@@ -308,10 +308,10 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:
     e.preventDefault(); $("sheet").hidden = false; $("sh-t").firstChild.nodeValue = "Имоти Надежда"; $("sh-s").textContent = "Недвижими имоти · Шумен · Варна · Бургас";
     $("sh-list").innerHTML = '<div class="empty" style="text-align:left">Вашият надежден партньор в недвижимите имоти. Помагаме Ви да купите, продадете или наемете имот – с лично отношение, познаване на местния пазар и внимание към всеки детайл, от първия оглед до финализирането на сделката.<br><a href="/#/city/shumen">Разгледай имотите</a></div>';
   };
-  $("sp").onsubmit = function (e) { e.preventDefault(); $("advp").hidden = true; search(); };
+  $("sp").onsubmit = function (e) { e.preventDefault(); $("advp").hidden = true; $("adv").setAttribute("aria-expanded", "false"); search(); };
   $("sh-x").onclick = function () { $("sheet").hidden = true; };
   $("sheet").onclick = function (e) { if (e.target === this) this.hidden = true; };
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { $("sheet").hidden = true; $("advp").hidden = true; } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { $("sheet").hidden = true; $("advp").hidden = true; $("adv").setAttribute("aria-expanded", "false"); } });
   [].forEach.call(document.querySelectorAll("[data-deal]"), function (a) { a.onclick = function (e) { e.preventDefault(); search({ deal: a.getAttribute("data-deal"), all: true }); }; });
   /* картите на градовете водят направо към страницата на града (без междинен прозорец) */
   var NAMES = { shumen: "Шумен", varna: "Варна", burgas: "Бургас" };

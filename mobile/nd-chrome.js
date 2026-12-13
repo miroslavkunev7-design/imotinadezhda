@@ -11,7 +11,7 @@
   var me = document.currentScript, MODE = me && me.getAttribute("data-mode") || "full";
   var EMBED = /[?&]embed=1/.test(location.search);
   var ILJ = /\/mobile\/ilj(\.html)?$/.test(location.pathname);
-  var PH = /(iphone|ipod|android.*mobile|windows phone|blackberry|opera mini|iemobile|mobile safari)/i.test(navigator.userAgent);
+  var PH = /(iphone|ipod|android.*mobile|windows phone|blackberry|opera mini|iemobile|mobile safari)/i.test(navigator.userAgent) || (ILJ && window.innerWidth <= 640);
   var OK3 = { shumen: 1, varna: 1, burgas: 1 }, CSLUG = { "Шумен": "shumen", "Бургас": "burgas", "Варна": "varna" }, CNAME = { shumen: "Шумен", burgas: "Бургас", varna: "Варна", "novi-pazar": "Шумен" };
 
   /* страницата на града → началната страница с картата на града; вътре в картата – всичко друго се отваря на цял екран */

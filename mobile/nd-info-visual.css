@@ -277,3 +277,127 @@
     text-decoration-color: #ac7c7f;
   }
 }
+
+@media screen {
+  /* Saved listings and building units share a list. A building illustration is
+     only shown on its own unit rows, never instead of a real listing photo. */
+  html:has(#fav-title), body:has(> main > #fav-title) { background: white; }
+  body:has(> main > #fav-title) {
+    --wine: #6b001e;
+    --fav-edge: linear-gradient(126deg, transparent calc(100% - 23px), #bd8a42 calc(100% - 22px),
+      #f7dd9f calc(100% - 19px), #fff calc(100% - 18px));
+    --fav-wine: linear-gradient(135deg, transparent 53%, #3c001624 53.1%, transparent 85%),
+                linear-gradient(119deg, #510017, #860525 56%, #4a0016);
+    font-family: Arial, sans-serif;
+    color: #28151a;
+  }
+  body > main:has(> #fav-title) {
+    --fav-top: calc(var(--ndc-hh, 80px) * .55);
+    --fav-height: calc(225px + var(--ndc-hh, 80px) * .45);
+    background:
+      linear-gradient(122deg, transparent calc(100% - 31px), #af7638 calc(100% - 30px), #f9dfa5 calc(100% - 28px), white calc(100% - 27px))
+        right var(--fav-top) / 100% var(--fav-height) no-repeat,
+      linear-gradient(96deg, #fff 20%, #ffffffed 40%, #ffffffb8 61%, transparent 89%)
+        right var(--fav-top) / 100% var(--fav-height) no-repeat,
+      url("/mobile/nd-visual/villa.webp") right var(--fav-top) / auto max(var(--fav-height), min(64vw, 44rem)) no-repeat;
+  }
+  body > main:has(> #fav-title) > #fav-title {
+    width: min(60%, 30rem);
+    font-size: clamp(31px, 5vw, 50px);
+    line-height: 1.05;
+  }
+  body > main:has(> #fav-title) .fav-controls :is(a, button) {
+    color: #fff;
+    background: var(--fav-edge), var(--fav-wine);
+    border: 0;
+    border-radius: 0;
+    padding-inline: 1rem 2rem;
+    min-height: 46px;
+  }
+  body > main:has(> #fav-title) .fav-panel { margin-top: 72px; box-shadow: none; }
+  body > main:has(> #fav-title) .fav-panel h2 {
+    font: 700 clamp(22px, 3.2vw, 32px)/1.18 Arial, sans-serif;
+    margin-bottom: .7rem;
+    color: var(--wine);
+  }
+  body > main:has(> #fav-title) .fav-row {
+    background: #fff;
+    gap: .75rem;
+    border-bottom: 1px solid #d5bc98;
+  }
+  body > main:has(> #fav-title) .fav-row img {
+    width: 65%;
+    -webkit-mask-image: linear-gradient(96deg, transparent 0, #0002 22%, #000 65%);
+    mask-image: linear-gradient(96deg, transparent 0, #0002 22%, #000 65%);
+  }
+  body > main:has(> #fav-title) #fav-unit-section .fav-row {
+    background: linear-gradient(97deg, #fff 25%, #fffffff0 41%, #ffffffbd 56%, transparent 85%),
+                url("/mobile/nc-shumen/r-front.jpg") right 48% / 65% auto no-repeat, white;
+  }
+  body > main:has(> #fav-title) .fav-row .fav-copy { align-self: center; }
+  body > main:has(> #fav-title) .fav-copy :is(a,strong) {
+    font-size: clamp(18px, 2.4vw, 25px);
+    line-height: 1.12;
+    text-decoration: none;
+  }
+  body > main:has(> #fav-title) .fav-copy a:hover { text-decoration: underline; }
+  body > main:has(> #fav-title) .fav-copy .fav-price {
+    display: inline-block;
+    font-size: clamp(20px, 2.6vw, 28px);
+    margin-top: .5rem;
+    padding-top: .44rem;
+    border-top: 1px solid var(--wine);
+  }
+  body > main:has(> #fav-title) .fav-meta { color: #27161c; font-weight: 500; line-height: 1.32; }
+  body > main:has(> #fav-title) .fav-row button {
+    overflow-wrap: anywhere;
+    border-radius: 0;
+    padding-inline: .5rem;
+    border-color: #b99053;
+    min-height: 44px;
+    font-weight: 700;
+  }
+  body > main:has(> #fav-title) .fav-row button:hover { color: white; background: var(--fav-wine); }
+
+  /* Keep the policy and its section anchors fully readable and printable. */
+  body:has(> main > section.card):has(> header > a.brand) > header {
+    background: var(--ndi-fold), linear-gradient(98deg, #fff 18%, #fffffff2 36%, #ffffffc9 59%, transparent 87%),
+                url("/mobile/nd-visual/shumen-office.webp") right 52% / cover no-repeat, white;
+  }
+  body:has(> main > section.card):has(> header > a.brand) > header :is(h1, p) {
+    color: var(--ndi-wine);
+    text-shadow: none;
+  }
+  body:has(> main > section.card):has(> header > a.brand) > header h1 {
+    max-width: min(82%, 31rem);
+    font-size: clamp(1.37rem, 6vw, 2.9rem);
+    line-height: 1.14;
+  }
+  body:has(> main > section.card) > header > a.brand {
+    font-size: clamp(13px, 3.4vw, 16px);
+    padding: .6rem 1.9rem .6rem .7rem;
+    background: var(--ndi-fold), var(--ndi-satin);
+    color: white;
+    border: 0;
+    border-radius: 0;
+  }
+  body:has(> header > a.brand) > main > section.card > h2 {
+    padding-right: 2rem;
+    background: var(--ndi-fold), linear-gradient(92deg, white 30%, #fffffff4 54%, #ffffffe0 76%, #fffffff0),
+      url("/mobile/nd-visual/shumen-office.webp") right 54% / 52% auto no-repeat, #fff;
+  }
+  body:has(> header > a.brand) > main > section.card .btn { max-width: 100%; overflow-wrap: anywhere; }
+  @media (max-width: 500px) {
+    body:has(> header > a.brand) > main > section.card { padding-inline: .65rem; }
+    body:has(> header > a.brand) > main > section.card > h2 {
+      margin-inline: -.65rem;
+      padding-left: .65rem;
+      line-height: 1.22;
+    }
+  }
+}
+@media screen {
+  .calculator > #mortgage-form .fields {
+    background:linear-gradient(112deg,#fff 23%,#fffffffa 48%,#ffffffe8 71%,#fffcf599),url(/mobile/nd-visual/villa.webp) right bottom/cover no-repeat;
+  }
+}

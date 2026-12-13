@@ -1,4 +1,4 @@
-@import url("./nd-chrome-visual.css?v=20261213a");
+@import url("./nd-chrome-visual.css?v=20261213b");
 /*
  * Public city, search, property and account views in ilj.html.
  * The application owns the header replacement, map, rails, layout and dialog states.
@@ -965,4 +965,177 @@
   #root .modal.account-modal > .premium-modal-header .premium-header-copy h2 {
     font-size: clamp(19px, 5vw, 24px);
   }
+}
+
+/* Град и квартал. Пълният видеокадър запазва пропорциите на съответния оригинал. */
+@media screen {
+  body:has(#root > :is(.home-shell,.listing-layout,.nd-detail)) {background:#fff}
+  #root .home-shell:has(.home-city) {
+    display:block; margin:0; padding:0; min-height:100dvh; width:100%; max-width:none;
+    background:#fff; --nd-ice:#fff; --nd-ice-line:#e4c283;
+  }
+  html #root .home-shell .home-hero,html #root .terrace-hero {
+    position:relative; isolation:isolate; display:flex; flex-direction:column; align-items:stretch;
+    width:100%; min-width:0; max-width:none; height:auto!important; min-height:0!important; max-height:none!important;
+    padding:var(--nd-public-head,12.68vw) 0 0!important; margin:0; border:0!important;
+    border-radius:0; box-shadow:none; background:var(--nd-facets); overflow:visible;
+  }
+  html #root .home-shell .home-hero {display:grid; grid-template-columns:minmax(0,59fr) minmax(0,41fr); align-items:center}
+  html #root .home-shell .home-hero > .search-bar {grid-column:1/-1}
+  html #root :is(.home-hero,.terrace-hero)::before,html #root :is(.home-hero,.terrace-hero)::after {content:none}
+  html #root .nd-local-film {display:grid; grid-template-columns:minmax(0,59fr) minmax(0,41fr);align-items:center}
+  html #root :is(.home-hero,.nd-local-film) > .home-video-slot,
+  html #root :is(.home-hero,.nd-local-film) > img.home-photo {
+    position:relative!important; inset:auto!important; min-width:0; min-height:0!important;
+    padding:0; margin:0; width:100%!important; height:auto!important; max-height:none;
+    border:0; border-radius:0!important; opacity:1; transform:none!important;
+    box-shadow:none; background:#3d0013; grid-area:1/1; z-index:1; overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,black 77%,transparent)!important;
+    mask-image:linear-gradient(90deg,black 77%,transparent)!important;
+    -webkit-mask-size:100% 100%!important; mask-size:100% 100%!important;
+  }
+  html #root :is(.home-hero,.nd-local-film) .home-video-slot video.home-video {
+    display:block; position:relative; inset:auto; width:100%!important; height:auto!important;
+    object-fit:contain!important; max-height:none; transform:none!important; border:0;
+    background:transparent; filter:none; border-radius:0; margin:0; padding:0; opacity:1;
+  }
+  #root .home-video-slot .nd-play {
+    position:absolute; z-index:4; left:clamp(12px,2vw,34px); bottom:8%; display:grid;place-items:center;
+    width:44px; height:44px; color:white; background:#430115bf; border:1px solid #f8db9c;
+    border-radius:1px; cursor:pointer; padding:10px; pointer-events:auto;
+  }
+  #root .nd-play svg {width:22px;height:22px}
+  #root .nd-play:is(:hover,:focus-visible) {background:#670218}
+  html #root .home-shell .home-hero .home-city,#root .nd-local-title {
+    position:relative!important; inset:auto!important; grid-area:1/2; margin:0!important; transform:none;
+    z-index:2; width:auto; max-width:none; min-width:0; padding:22px clamp(19px,3vw,54px) 25px 0;
+    font-family:Arial,sans-serif; text-align:left; color:white; text-shadow:none;
+  }
+  #root .home-shell .home-city .eyebrow,#root .nd-local-title span {
+    display:flex; align-items:center; gap:12px; margin:0 0 10px; font:700 clamp(13px,1vw,17px)/1.2 Arial,sans-serif;
+    color:#f8dfae!important; text-transform:uppercase; letter-spacing:.13em; text-shadow:none;
+  }
+  #root .home-city .eyebrow::before,#root .nd-local-title span::before {content:""; width:43px; height:2px; background:#e4bc75}
+  #root .home-shell .home-city h1, #root .nd-local-title strong {
+    display:block; font:700 clamp(38px,4.35vw,76px)/1.06 Arial,sans-serif; letter-spacing:-.036em;
+    margin:0; color:white!important; overflow-wrap:anywhere; text-shadow:none;
+  }
+  #root .home-shell .home-city .city-description {font:500 clamp(16px,1.35vw,23px)/1.38 Arial,sans-serif; color:white; margin:13px 0}
+  #root .home-shell .home-city .city-stats {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:17px 0 0; gap:0;
+    border-top:1px solid #efd6ab99; padding:0; text-align:left;
+  }
+  #root .home-shell .home-city .city-stat {
+    display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; justify-items:start; gap:4px 10px;
+    color:white; padding:12px 6px; min-width:0; border:0; border-bottom:1px solid #efd6ab59;
+  }
+  #root .home-shell .home-city .city-stat:nth-child(even) {border-left:1px solid #efd6ab75; padding-left:1.2vw}
+  #root .home-shell .home-city .city-stat .icon {grid-row:1/3; margin:0; width:clamp(20px,2.1vw,32px); height:auto; color:#f6dfa8!important}
+  #root .home-shell .home-city .city-stat span {font:700 clamp(15px,1.4vw,24px)/1.12 Arial,sans-serif; color:white; margin:0; overflow-wrap:anywhere; white-space:normal}
+  #root .home-shell .home-city .city-stat span:last-child {font-size:clamp(14px,1.13vw,18px); font-weight:400; color:#fff5e3}
+  html #root .home-shell .neighborhood-panel {
+    width:100%; max-width:none; margin:0!important; padding:clamp(14px,2.2vw,38px) clamp(13px,2.8vw,52px)!important;
+    border:0!important; gap:1px; background:#fff; border-radius:0; box-shadow:none;
+    align-items:stretch; scroll-padding-inline:15px;
+  }
+  #root .home-shell .neighborhood-intro {padding:8px 18px 8px 0}
+  #root .home-shell .neighborhood-intro h2 {font-family:Arial,sans-serif; color:#69001e}
+  #root .home-shell .region-wide-card {
+    border:0!important; border-radius:0; background:var(--nd-edge),linear-gradient(115deg,#500015 14%,#68001de8 53%,#55001996),var(--nd-city-poster) center/cover no-repeat;
+  }
+  #root .home-shell .neighborhood-panel > .neighborhood-card {
+    display:flex; flex-direction:column; align-items:stretch; text-align:left; justify-content:flex-start;
+    border:0!important; border-inline-end:1px solid #ddbd86!important; border-radius:0; background:white;
+    box-shadow:none!important; transform:none!important; padding:0; height:auto; min-height:202px;
+  }
+  #root .neighborhood-panel > .neighborhood-card img {width:100%; height:clamp(130px,12.4vw,218px);object-fit:cover; transform:none!important; filter:none}
+  #root .neighborhood-panel > .neighborhood-card .neighborhood-info {padding:0 16px 14px; margin-top:-8px; flex:1; display:flex;flex-direction:column}
+  #root .neighborhood-card .neighborhood-info h3 {white-space:normal; overflow-wrap:anywhere}
+  #root .neighborhood-panel .neighborhood-meta {margin-top:auto}
+  #root .home-shell .neighborhood-card .round-arrow,body:has(.home-city) #nd-hs .nd-hs-b {
+    background:var(--nd-facets)!important; color:white!important; border-radius:1px; border:1px solid #ecd09f;
+    backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none!important
+  }
+  body:has(.home-city) #nd-hs .nd-hs-b {background:linear-gradient(110deg,#790127,#490013)!important}
+  #root .home-shell .neighborhood-card .gold-sparkles {background:var(--nd-edge); filter:none; pointer-events:none}
+  html.ndc-on #root .terrace-hero {padding-top:12.68vw!important}
+  html.ndc-on:has(body > .ndc-ph) #root .terrace-hero {padding-top:25.32vw!important}
+  html #root .terrace-hero.detail-hero {padding-top:clamp(136px,17vw,310px)!important}
+  html.ndc-on:has(body > .ndc-ph) #root .terrace-hero.detail-hero {padding-top:32vw!important}
+  #root .detail-hero .terrace-photo {width:100%;height:100%;object-fit:cover;object-position:center 48%;filter:none}
+  #root .nd-detail .gallery-main {border:0; border-radius:0; box-shadow:none; aspect-ratio:1.65}
+  #root .nd-detail .gallery-main > img {width:100%;height:100%;object-fit:cover;transform:none!important;filter:none}
+  #root .nd-detail .nd-detail-card, #root .nd-detail :is(.agent-card,.facts-card) {
+    border-radius:0; box-shadow:none; border-block:1px solid #ddc396;
+    background:var(--nd-edge),linear-gradient(112deg,#fff 17%,#fffdf9fa 49%,#fffdf9ee 78%,#fffdf9aa),url(nd-visual/villa.webp) right top/cover no-repeat;
+  }
+  #root .nd-detail .agent-card {background-image:var(--nd-edge),linear-gradient(103deg,#fff 23%,#fffffff2 62%,#ffffff95),url(nd-visual/shumen-office.webp)}
+  #root .listing-layout .quick-filters,#root .modal.account-modal .quick-filters {
+    border-radius:0; box-shadow:none; background:linear-gradient(148deg,#5b001a 8%,#68001efc 44%,#470016ea 76%,#41000ecf),url(nd-visual/villa.webp) 66% center /cover no-repeat;
+  }
+  #root .listing-layout .listing-main .property-card:hover img,#root .neighborhood-card:hover img {transform:none!important}
+  #root .listing-layout .listing-main .property-card,#root .modal-backdrop,#root .modal.account-modal {backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #root .listing-layout .listing-main .property-card {border-radius:0!important}
+  #root .listing-layout .empty-results {
+    background:var(--nd-edge),linear-gradient(106deg,white 13%,#fffffff5 40%,#fffcf6d9 61%,#fffcf657),url(nd-visual/coast.webp) center right/cover no-repeat;
+    border-radius:0;
+  }
+}
+@media screen and (max-width:950px) {
+  html #root .home-shell .home-hero,#root .nd-local-film {display:flex;flex-direction:column;align-items:stretch}
+  html #root :is(.home-hero,.nd-local-film) > :is(.home-video-slot,.home-photo) {
+    -webkit-mask-image:linear-gradient(#000 84%,transparent)!important; mask-image:linear-gradient(#000 84%,transparent)!important;
+  }
+  html #root .home-shell .home-hero .home-city,#root .nd-local-title {padding:0 4.4vw 16px; margin-top:-2vw!important}
+  #root .home-shell .home-city .city-stat {gap:3px 7px; padding:9px 5px}
+  #root .home-shell .home-city .city-stat:nth-child(even) {padding-left:12px}
+  #root .home-shell .home-city .city-stat span {font-size:clamp(14px,3.8vw,20px)}
+  #root .home-shell .home-city .city-stat span:last-child {font-size:14px}
+  #root .home-video-slot .nd-play {bottom:15%; width:40px;height:40px}
+  #root .home-shell .home-city .city-description {margin:9px 0}
+  #root .home-shell .home-city .city-stats {margin-top:11px}
+  #root .nd-local-title strong {font-size:clamp(27px,6.6vw,45px)}
+  #root .home-shell .home-city .eyebrow, #root .nd-local-title span {margin-bottom:5px}
+}
+@media screen and (max-width:768px) {
+  #root .nd-detail .gallery-main {width:100%;aspect-ratio:4/3}
+  #root .nd-detail .detail-main, #root .nd-detail .gallery-thumbs, #root .listing-main {min-width:0; max-width:100%}
+  #root .nd-detail .gallery-thumbs {border:0;border-radius:0}
+  #root .home-shell .neighborhood-intro {padding-inline:6px}
+}
+
+/* Снимка от край до край. Вторият режим показва и краищата на широкия кадър. */
+@media screen {
+  html:has(.nd-viewer),body:has(.nd-viewer) {overflow:hidden!important;overscroll-behavior:none}
+  #root .lightbox.nd-viewer[role="dialog"] {
+    position:fixed; inset:0; z-index:2147483000; margin:0; padding:0!important;
+    width:100%; height:100vh; height:100dvh; max-width:none; max-height:none; overflow:hidden;
+    background:#18090f; backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  #root .lightbox.nd-viewer > img {
+    display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none!important;max-height:none!important;
+    object-fit:contain; object-position:50% 50%; padding:0; margin:0; border:0; border-radius:0; box-shadow:none;
+    user-select:none; -webkit-user-select:none; touch-action:pinch-zoom; transform:none!important;
+  }
+  #root .lightbox.nd-viewer::before {z-index:2; pointer-events:none; border-radius:2px; left:max(12px,env(safe-area-inset-left)); top:max(13px,env(safe-area-inset-top))}
+  #root .lightbox.nd-viewer > :is(button,.gallery-count) {position:absolute; z-index:3; border-radius:2px; border:1px solid #e8c9969c; background:#420016dc; color:white; box-shadow:0 2px 6px #13000738}
+  #root .lightbox.nd-viewer .modal-close {top:max(13px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); width:44px; height:44px}
+  #root .nd-viewer .nd-frame-mode {display:none;right:calc(max(12px,env(safe-area-inset-right)) + 54px); top:max(13px,env(safe-area-inset-top)); min-height:44px; padding:7px 12px; font:700 15px/1.1 Arial,sans-serif}
+  #root .nd-viewer .gallery-count {bottom:max(18px,env(safe-area-inset-bottom));line-height:24px;padding:8px 14px}
+  #root .nd-viewer .gallery-arrow {min-width:46px;min-height:46px}
+  #root .nd-viewer .gallery-arrow.left {left:max(12px,env(safe-area-inset-left))}
+  #root .nd-viewer .gallery-arrow.right {right:max(12px,env(safe-area-inset-right))}
+}
+@media screen and (max-width:820px),screen and (pointer:coarse) {
+  #root .lightbox.nd-viewer:not(.nd-whole)>img {object-fit:cover}
+  #root .lightbox.nd-viewer .nd-frame-mode {display:block}
+  #root .lightbox.nd-viewer .gallery-arrow {top:auto;bottom:max(16px,env(safe-area-inset-bottom));transform:none}
+  #root .lightbox.nd-viewer[role="dialog"]::after {
+    content:""; position:absolute; pointer-events:none; inset:0; z-index:1;
+    background:linear-gradient(180deg,#24000e50,transparent 16%,transparent 84%,#24000e5c)
+  }
+}
+@media screen and (max-width:355px) {
+  #root .lightbox.nd-viewer::before {width:72px}
+  #root .nd-viewer .nd-frame-mode {font-size:13px;padding:7px 9px}
 }
