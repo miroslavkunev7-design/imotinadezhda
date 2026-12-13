@@ -183,20 +183,32 @@
     if (!best) { var m = k.match(/(?:кв\.?|квартал|ж\.?к\.?|жк)\s*([а-яa-z0-9 .\-]{3,30})/); if (m) best = P.hood(c || "Шумен", m[1].trim()); }
     return best;
   }
-  function pricesIn(t) {
-    var out = [], re = /(\d{1,3}(?:[ \u00a0.]\d{3})+|\d{4,7})(?:[,.](\d{1,2}))?\s*(?:€|eur|евро|e|лв\.?|лева|bgn|k|к|хил\.?)?/gi, m;
+  function folderNumber(v) {
+    if (typeof v === "number") return isFinite(v) && v > 0 ? v : null;
+    if (typeof v !== "string") return null;
+    var n = v.trim().replace(/\s*(?:€|eur|евро|м²|кв\.?\s*м\.?)$/i, "").trim();
+    if (!/^(?:\d+|\d{1,3}(?:[\s.,]\d{3})+)(?:[,.]\d{1,2})?$/.test(n)) return null;
+    var value = Number(n.replace(/[\s.,](?=\d{3}(?:\D|$))/g, "").replace(",", "."));
+    return isFinite(value) && value > 0 ? value : null;
+  }
+  function pricesIn(t, folder) {
+    var out = [], re = /(\d{1,3}(?:[ \u00a0.,]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(k|к|хил\.?)?\s*(€|eur|евро|e|лв\.?|лева|bgn)?(?![\dа-яa-z])/gi, m;
+    t = t.replace(PHONE_RE, function (match, pos) { return pos && /\d/.test(t[pos - 1]) ? match : " "; });
     while ((m = re.exec(t))) {
-      var raw = m[0], v = Number(m[1].replace(/[ \u00a0.]/g, ""));
-      if (/(k|к|хил)/i.test(raw.slice(m[1].length))) v *= 1000;
-      if (/(лв|лева|bgn)/i.test(raw)) v = Math.round(v / 1.95583);
-      if (v >= 3000 && v <= 5000000) out.push(v);
+      if (m.index && /\d/.test(t[m.index - 1])) continue;
+      var prefix = t.slice(0, m.index), next = t.slice(re.lastIndex).trimStart();
+      if (!m[4] && /^(?:кв\.?\s*м|м²|м2|дка|г\.)/i.test(next)) continue;
+      if (!folder && !m[3] && !m[4] && !/(?:цена|собственик(?:а|ът)?|продавач(?:а|ът)?)\s*[:–-]?\s*$/i.test(prefix) && t.trim() !== m[0].trim()) continue;
+      var v = Number(m[1].replace(/[ \u00a0.,]/g, "") + "." + (m[2] || "0"));
+      if (m[3]) v *= 1000;
+      if (!m[4] && v >= 1900 && v <= 2099) continue;
+      if (/лв|лева|bgn/i.test(m[4])) v = Math.round(v / 1.95583);
+      if (v >= (m[4] ? 1 : folder ? 1000 : 3000) && v <= 99999999) out.push(v);
     }
-    var re2 = /(?:^|[^\d])(\d{2,3})\s*(?:k|к|хил\.?)(?![\wа-я])/gi;
-    while ((m = re2.exec(t))) out.push(Number(m[1]) * 1000);
     return out;
   }
   function ownerPriceOf(text, official, aiOwner) {
-    var c = pricesIn(text || "").filter(function (v) { return !official || (v < official && v >= official * 0.5); });
+    var c = pricesIn(text || "").filter(function (v) { return official ? v < official && v >= official * 0.5 : /собственик|продавач/i.test(text); });
     var min = c.length ? Math.min.apply(null, c) : null, ai = Number(aiOwner) || null;
     if (ai && official && ai >= official) ai = null;
     if (ai && min) return Math.min(ai, min);
@@ -204,9 +216,8 @@
   }
   function phonesIn(t) { return (String(t || "").match(PHONE_RE) || []).map(function (x) { return x.replace(/[^\d+]/g, ""); }).filter(function (x, i, a) { return a.indexOf(x) === i && x.replace(/\D/g, "") !== AGENCY_PHONE.slice(1) && x !== AGENCY_PHONE; }); }
   function priceFromName(n) {
-    var s = String(n || "").replace(/\.(\w{2,4})$/, ""), best = 0, m, re = /(\d{1,3}(?:[ ., ]\d{3})+|\d+)\s*(к|k|хил\.?)?/gi;
-    while ((m = re.exec(s))) { var v = Number(m[1].replace(/[ ., ]/g, "")); if (m[2]) v *= 1000; if (v >= 1000 && v > best) best = v; }
-    return best || null;
+    var amounts = pricesIn(String(n || "").replace(/\.[a-z]{2,5}$/i, ""), true);
+    return amounts.length ? Math.max.apply(null, amounts) : null;
   }
   function loadScript(src) { return new Promise(function (ok, bad) { var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = function () { bad(new Error("Не успях да заредя " + src)); }; document.head.appendChild(s); }); }
   function docxText(file) {
@@ -295,20 +306,36 @@
       }, function (e) { return { ok: false, error: "Няма връзка за анализа (" + ((e && e.message) || e) + ")" }; }).then(function (j) {
         if (cancelled) return;
         hideOverlay();
-        var f = (j && j.ok && j.fields) || {};
-        if (!j.ok) D.say((j.error || "Анализът не успя") + " – попълнете ръчно");
+        var ok = j && j.ok === true && j.fields && typeof j.fields === "object" && !Array.isArray(j.fields);
+        var f = ok ? j.fields : {}, warnings = [];
+        ["title", "deal", "type", "city", "hood", "address", "ownerName", "client", "publicDesc"].forEach(function (k) {
+          f[k] = typeof f[k] === "string" ? f[k].trim() : "";
+        });
+        if (!ok) warnings.push("Анализът не успя. Прегледайте файловете и попълнете ръчно.");
+        ["price", "officialPrice", "ownerPrice", "area", "rooms", "beds", "baths", "year", "terraces"].forEach(function (k) { f[k] = folderNumber(f[k]); });
+        price = price || f.officialPrice || f.price;
         var phones = phonesIn(text).concat([].concat(f.ownerPhones || f.ownerPhone || []).map(String)).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
         var out = {
           title: f.title, deal: f.deal, type: f.type, area: f.area, rooms: f.rooms, beds: f.beds, baths: f.baths, floor: f.floor, year: f.year, build: f.build,
           region: f.region, city: f.city, hood: f.hood || hoodIn(text + " " + (folder || ""), f.city), address: f.address, client: f.ownerName || f.client,
           expo: f.expo, heat: f.heat, parking: f.parking, elevator: f.elevator, terraces: f.terraces, act: f.act, features: f.features, cond: f.cond,
-          price: price || f.officialPrice || f.price || null, ownerPrice: ownerPriceOf(text, price || f.officialPrice || f.price || null, f.ownerPrice),
-          desc: publicText(f.publicDesc || f.desc || ""), privDesc: text || f.privateDesc || "", ownerPhone: phones.join(", "),
+          price: price, ownerPrice: ownerPriceOf(text, price, f.ownerPrice),
+          desc: publicText(f.publicDesc || ""), privDesc: text || f.privateDesc || "", ownerPhone: phones.join(", "),
           summary: null
         };
+        var missing = [];
+        if (!String(out.title || "").trim()) missing.push("заглавие");
+        if (!out.price) missing.push("цена");
+        if (!String(out.city || "").trim()) missing.push("град");
+        if (missing.length) warnings.push("Попълнете преди запис: " + missing.join(", ") + ".");
+        if ([out.client, out.address].some(function (v) { return v && out.desc.toLowerCase().includes(String(v).trim().toLowerCase()); }) ||
+            (out.ownerPrice && pricesIn(out.desc).includes(out.ownerPrice))) {
+          out.desc = "";
+          warnings.push("Публичното описание съдържаше лични данни или цена към собственика. Въведете ново описание.");
+        }
         D.say("Папка: " + imgs.length + " снимки" + (vids.length ? ", " + vids.length + " видеа" : "") + (text || pdf ? ", опис прочетен" : "") +
           (allImgs.length > 100 ? " · взети първите 100 снимки" : "") + (allVids.length > 10 ? " · взети първите 10 видеа" : ""));
-        handlers.scanned(out, null, { pics: imgs, videos: vids, docs: docs, folder: folder });
+        handlers.scanned(out, null, { pics: imgs, videos: vids, docs: docs, folder: folder, warning: warnings.join(" ") });
       });
     }).catch(function (e) { hideOverlay(); if (!cancelled) folderFail("Грешка при папката: " + ((e && e.message) || e)); });
   }
@@ -316,7 +343,13 @@
   /* Всяка нова снимка на имот: 1) агентът търси чужди логота/стикери/надписи и ги премахва (Gemini; при неуспех – изрязва ръба
      или замазва мястото), 2) нашето лого – бледо, в средата на снимката, 3) до 2000 px. Работи на опашка по 3 снимки. */
   var logoP = null;
-  function logo() { return logoP || (logoP = new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = "/mobile/crm/assets/logo-v2.png"; })); }
+  function logo() {
+    if (!logoP) logoP = loadImg("/mobile/crm/assets/logo-v2.png").catch(function () {
+      logoP = null;
+      throw new Error("Логото на агенцията не се зареди. Опитайте отново.");
+    });
+    return logoP;
+  }
   function loadImg(src) { return new Promise(function (ok, bad) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = bad; im.src = src; }); }
   function scanApi(body) { return D.token().then(function (tok) { return fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify(body) }); }).then(function (r) { return r.json(); }); }
   function small(c, max) { var k = Math.min(1, max / Math.max(c.width, c.height)), s = document.createElement("canvas"); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); s.getContext("2d").drawImage(c, 0, 0, s.width, s.height); return s.toDataURL("image/jpeg", 0.85).split(",")[1]; }
@@ -359,7 +392,15 @@
     }).catch(function () { return c; });
   }
   var Q = [], running = 0;
-  function queue(job) { return new Promise(function (ok) { Q.push(function () { running++; job().then(ok, function () { ok(null); }).then(function () { running--; if (Q.length) Q.shift()(); }); }); if (running < 3) Q.shift()(); }); }
+  function queue(job) {
+    return new Promise(function (ok, bad) {
+      Q.push(function () {
+        running++;
+        Promise.resolve().then(job).then(ok, bad).then(function () { running--; if (Q.length) Q.shift()(); });
+      });
+      if (running < 3) Q.shift()();
+    });
+  }
   function watermark(file) {
     return queue(function () {
       return Promise.all([readAsDataURL(file), logo()]).then(function (r) {
@@ -370,17 +411,20 @@
             var W = c.width, H = c.height, g = c.getContext("2d");
             /* нашето лого – бледо, в средата на снимката */
             var lw = Math.min(W * 0.42, H * 0.42 * 1174 / 610), lh = lw * 610 / 1174, x = (W - lw) / 2, y = (H - lh) / 2, u = Math.max(W, H) / 1000;
-            if (r[1]) {
-              g.save(); g.globalAlpha = 0.22; g.shadowColor = "rgba(255,255,255,.95)"; g.shadowBlur = 18 * u;
-              g.drawImage(r[1], x, y, lw, lh); g.globalAlpha = 0.3; g.shadowBlur = 0; g.drawImage(r[1], x, y, lw, lh); g.restore();
-            } else {
-              g.save(); g.globalAlpha = 0.35; g.fillStyle = "#680019"; g.textBaseline = "middle"; g.textAlign = "center"; g.font = "700 " + Math.round(40 * u) + "px Georgia, serif";
-              g.shadowColor = "rgba(255,255,255,.9)"; g.shadowBlur = 10 * u; g.fillText("НЕДВИЖИМИ ИМОТИ НАДЕЖДА", W / 2, H / 2); g.restore();
-            }
-            return new Promise(function (ok) { c.toBlob(function (b) { ok(b ? new File([b], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file); }, "image/jpeg", 0.88); });
+            g.save(); g.globalAlpha = 0.22; g.shadowColor = "rgba(255,255,255,.95)"; g.shadowBlur = 18 * u;
+            g.drawImage(r[1], x, y, lw, lh); g.globalAlpha = 0.3; g.shadowBlur = 0; g.drawImage(r[1], x, y, lw, lh); g.restore();
+            return new Promise(function (ok, bad) {
+              c.toBlob(function (b) {
+                if (!b || !b.size) return bad(new Error("Неуспешна обработка на снимката с логото."));
+                ok(new File([b], (file.name || "photo").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }));
+              }, "image/jpeg", 0.88);
+            });
           });
         });
-      }).then(function (f) { return f || file; }, function () { return file; });
+      }).catch(function (err) {
+        if (err instanceof Error) throw err;
+        throw new Error("Снимката не се чете. Изберете JPG, PNG или WebP.");
+      });
     });
   }
   window.NDScan = { menu: menu, close: close, watermark: watermark, publicText: publicText, folder: function (files, h) { if (h) { handlers = h; ctxKind = "property"; } folderScan(files); } };

@@ -56,7 +56,7 @@
             ["Тип", f.type], ["Град", PL ? PL.city(f.city) : f.city], ["Квартал", PL ? PL.hood(f.city, f.hood) : f.hood],
             ["Площ", f.area ? f.area + " м²" : ""], ["Стаи", f.rooms], ["Етаж", f.floor], ["Собственик", f.client], ["Телефон", f.ownerPhone],
             ["Снимки", (bundle.pics || []).length], ["Видеа", (bundle.videos || []).length || ""]].filter(function (r) { return r[1] !== "" && r[1] != null; });
-          api.add("a", "Готово – попълних картата „Нов имот“. Прегледайте и натиснете „Запази“.<table>" + rows.map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>");
+          api.add("a", esc(bundle.warning || "Прегледайте данните за имота и натиснете „Запази“.") + "<table>" + rows.map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>");
           A.hide();
           window.NDProps.edit(null, f, null, bundle, function (saved, p) {
             A.show();

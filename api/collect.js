@@ -48,17 +48,20 @@ module.exports = async (req, res) => {
     const out = [];
     for (const [i, u] of (Array.isArray(b.urls) ? b.urls : []).slice(0, 30).entries()) {
       try {
-        const r = await fetch(u, { headers: { "User-Agent": WEB.UA }, signal: AbortSignal.timeout(12000) });
+        const r = await fetch(u, { headers: { "User-Agent": WEB.UA, "Accept": "image/jpeg, image/png" }, signal: AbortSignal.timeout(12000) });
         const ct = r.headers.get("content-type") || "";
         if (!r.ok || !/^image\//.test(ct)) continue;
         let buf = Buffer.from(await r.arrayBuffer()), ctype = ct.split(";")[0]; if (buf.length > 15e6) continue;
         /* логото на агенцията в средата (като при всички снимки на обяви) */
-        try { const st = WM.stamp(buf, ctype); buf = st.buf; ctype = st.mime; } catch (e) {}
-        const path = "properties/" + String(b.code || "collected").replace(/[^\w\-]/g, "_") + "/photos/" + Date.now() + "-" + i + "." + (/png/.test(ctype) ? "png" : /webp/.test(ctype) ? "webp" : "jpg");
+        const st = WM.stamp(buf, ctype);
+        if (!st || !st.stamped) continue;
+        buf = st.buf; ctype = st.mime;
+        const path = "properties/" + String(b.code || "collected").replace(/[^\w\-]/g, "_") + "/photos/" + Date.now() + "-" + i + ".jpg";
         const up = await fetch(SB_URL + "/storage/v1/object/nd-files/" + path, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + token, "Content-Type": ctype, "x-upsert": "true" }, body: buf });
         if (up.ok) out.push(path);
       } catch (e) {}
     }
+    if (!out.length && Array.isArray(b.urls) && b.urls.length) return send(res, 200, { ok: false, paths: [], error: "Няма качени снимки с лого. Проверете достъпа и формата (JPG или PNG)." });
     return send(res, 200, { ok: true, paths: out });
   }
 

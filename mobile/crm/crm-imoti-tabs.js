@@ -48,6 +48,7 @@
     ["price", "ownerPrice", "area", "rooms", "beds", "baths", "year"].forEach(function (k) { var v = n(f[k]); if (v != null) o[k] = v; });
     [["expo", EXPO], ["heat", HEAT], ["parking", PARK], ["act", ACT]].forEach(function (x) { var v = pickL(x[1], f[x[0]]); if (v) o[x[0]] = v; });
     var co = pickL(COND, f.cond); if (co) o.cond = co;
+    if (f.elevator === false) o.elevator = false;
     if (f.elevator === true || /^(да|yes|true)/i.test(String(f.elevator || ""))) o.elevator = true;
     var tr = n(f.terraces); if (tr) o.terraces = tr;
     if (t(f.features)) o.features = t(f.features);
@@ -58,20 +59,50 @@
   }
   function edit(p, scanned, scanFile, bundle, onSaved) {
     var isNew = !p, list = P.list(); loadBrokers();
-    p = p ? JSON.parse(JSON.stringify(stored(p))) : Object.assign({ code: nextCode(list), deal: "sale", type: TYPES[0], status: "Чернова", cond: COND[0], pics: [], docs: [], log: [] }, fromScan(scanned));
+    p = p ? JSON.parse(JSON.stringify(stored(p))) : Object.assign({ code: nextCode(list), deal: bundle ? "" : "sale", type: bundle ? "" : TYPES[0], status: "Чернова", cond: bundle ? "" : COND[0], pics: [], docs: [], log: [] }, fromScan(scanned));
     p.pics = p.pics || []; p.docs = p.docs || []; p.videos = p.videos || [];
     var pendingPics = [], pendingDocs = [], pendingVids = [], removed = [], ctx;
     /* one ordered gallery: saved photos and new ones together; the first is the main photo; drag to reorder */
     var gal = p.pics.map(function (path) { return { kind: "saved", path: path }; });
     if (p.cover > 0 && gal[p.cover]) gal.unshift(gal.splice(p.cover, 1)[0]);
     p.cover = 0;
-    function addNew(f, wm) { var o = { kind: "new", file: f, url: URL.createObjectURL(f), name: f.name || "photo.jpg", wm: !!wm }; if (o.wm && window.NDScan) o.wmP = window.NDScan.watermark(f); pendingPics.push(o); gal.push(o); }
+    var galleryClosed = false;
+    function releasePreview(g) {
+      if (g.url) { URL.revokeObjectURL(g.url); g.url = ""; }
+    }
+    function closeGallery() {
+      galleryClosed = true;
+      gal.forEach(releasePreview);
+    }
+    /* Предварителната обработка може да приключи преди натискане на „Запази“.
+       Запазваме резултата или грешката, без да качваме незащитения оригинал. */
+    function preparePhoto(o) {
+      return Promise.resolve().then(function () {
+        if (!window.NDScan || typeof window.NDScan.watermark !== "function") throw new Error("Модулът за лого не е зареден. Презаредете страницата.");
+        return window.NDScan.watermark(o.file);
+      }).then(function (file) {
+        if (!file || file === o.file || !file.size) throw new Error("Логото не е поставено.");
+        var i = gal.indexOf(o);
+        if (i !== -1 && !galleryClosed) {
+          var old = o.url; o.url = URL.createObjectURL(file); URL.revokeObjectURL(old);
+          var box = ctx && (!ctx.isCurrent || ctx.isCurrent()) && ctx.q("p-pics");
+          var tile = box && box.querySelector('[data-pi="' + i + '"]');
+          if (tile) tile.style.backgroundImage = "url(" + o.url + ")";
+        }
+        return { file: file };
+      }).catch(function (err) { return { error: (err && err.message) || "Логото не е поставено." }; });
+    }
+    function addNew(f) {
+      var o = { kind: "new", file: f, url: URL.createObjectURL(f), name: f.name || "photo.jpg" };
+      pendingPics.push(o); gal.push(o); o.wmP = preparePhoto(o);
+    }
     if (bundle) {
-      (bundle.pics || []).forEach(function (f) { addNew(f, true); });
+      (bundle.pics || []).forEach(function (f) { addNew(f); });
       (bundle.videos || []).forEach(function (f) { pendingVids.push({ file: f, name: f.name }); });
       (bundle.docs || []).forEach(function (f) { pendingDocs.push({ file: f, name: f.name }); });
     }
-    if (scanFile) { if (/^image\//.test(scanFile.type)) addNew(scanFile, true); else pendingDocs.push({ file: scanFile, name: scanFile.name || "scan.pdf" }); }
+    if (scanFile) { if (/^image\//.test(scanFile.type)) addNew(scanFile); else pendingDocs.push({ file: scanFile, name: scanFile.name || "scan.pdf" }); }
+    function choices(list) { return bundle ? [["", "Изберете"]].concat(list) : list; }
     var clientNames = P.clientNames();
     function syncPics() { p.pics = gal.filter(function (g) { return g.kind === "saved"; }).map(function (g) { return g.path; }); p.cover = 0; }
     /* press and drag a photo (mouse or finger) to move it; the list order is the gallery order */
@@ -118,10 +149,11 @@
     }
     function html() {
       var G = U.group;
-      return G("Основни данни", "house", "nd/ph07.jpg",
+      return (bundle && bundle.warning ? '<div class="wide" role="status">' + esc(bundle.warning) + "</div>" : "") +
+        G("Основни данни", "house", "nd/ph07.jpg",
           fld({ id: "p-title", label: "Заглавие", icon: "house", value: p.title, required: true, wide: true, ph: "напр. Тристаен апартамент" }) +
-          fld({ id: "p-deal", label: "Сделка", icon: "tag", type: "select", value: p.deal, options: [["sale", "Продажба"], ["rent", "Наем"]] }) +
-          fld({ id: "p-type", label: "Тип", icon: "house", type: "select", value: p.type, options: TYPES }) +
+          fld({ id: "p-deal", label: "Сделка", icon: "tag", type: "select", value: p.deal, options: choices([["sale", "Продажба"], ["rent", "Наем"]]) }) +
+          fld({ id: "p-type", label: "Тип", icon: "house", type: "select", value: p.type, options: choices(TYPES) }) +
           fld({ id: "p-price", label: "Официална цена €", icon: "coins", value: p.price, type: "number", required: true }) +
           fld({ id: "p-status", label: "Статус", icon: "megaphone", type: "select", value: p.status, options: STATUS }) +
           fld({ id: "p-broker", label: "Брокер (качил обявата)", icon: "user-round", type: "select", value: p.broker || myBroker(), options: brokerOpts(p.broker), wide: true }), { lw: 110 }) +
@@ -132,13 +164,13 @@
           fld({ id: "p-baths", label: "Бани", icon: "bath", value: p.baths, type: "number" }) +
           fld({ id: "p-floor", label: "Етаж", icon: "building-2", value: p.floor, ph: "напр. 3 / 6" }) +
           fld({ id: "p-year", label: "Година", icon: "calendar", value: p.year, type: "number" }) +
-          fld({ id: "p-build", label: "Строителство", icon: "brick-wall", type: "select", value: p.build || BUILD[0], options: BUILD }) +
-          fld({ id: "p-cond", label: "Състояние", icon: "sparkles", type: "select", value: p.cond, options: COND }), { lw: 130 }) +
+          fld({ id: "p-build", label: "Строителство", icon: "brick-wall", type: "select", value: p.build || (bundle ? "" : BUILD[0]), options: choices(BUILD) }) +
+          fld({ id: "p-cond", label: "Състояние", icon: "sparkles", type: "select", value: p.cond, options: choices(COND) }), { lw: 130 }) +
         G("Удобства и условия", "sparkles", "nd/ph09.jpg",
           fld({ id: "p-expo", label: "Изложение", icon: "sparkles", type: "select", value: p.expo || "", options: EXPO.map(function (x) { return [x, x || "—"]; }) }) +
           fld({ id: "p-heat", label: "Отопление", icon: "zap", type: "select", value: p.heat || "", options: HEAT.map(function (x) { return [x, x || "—"]; }) }) +
           fld({ id: "p-park", label: "Паркиране", icon: "key-round", type: "select", value: p.parking || "", options: PARK.map(function (x) { return [x, x || "—"]; }) }) +
-          fld({ id: "p-elev", label: "Асансьор", icon: "building-2", type: "select", value: p.elevator ? "1" : "", options: [["", "Не"], ["1", "Да"]] }) +
+          fld({ id: "p-elev", label: "Асансьор", icon: "building-2", type: "select", value: p.elevator ? "1" : bundle && p.elevator === false ? "0" : "", options: choices([[bundle ? "0" : "", "Не"], ["1", "Да"]]) }) +
           fld({ id: "p-terr", label: "Тераси", icon: "layout-grid", value: p.terraces, type: "number" }) +
           fld({ id: "p-act", label: "Акт", icon: "badge-check", type: "select", value: p.act || "", options: ACT.map(function (x) { return [x, x || "—"]; }) }) +
           fld({ id: "p-keys", label: "Ключ при нас", icon: "key-round", type: "select", value: p.keys ? "1" : "", options: [["", "Не"], ["1", "Да"]] }) +
@@ -162,7 +194,7 @@
           fld({ id: "p-excl", label: "Ексклузив", icon: "star", type: "select", value: p.exclusive ? "1" : "", options: [["", "Не"], ["1", "Да – ексклузивен договор"]] }) +
           fld({ id: "p-desc", label: "Описание (публично)", icon: "file-text", value: p.desc, type: "ta", wide: true }) +
           fld({ id: "p-priv", label: "Лично описание (не се публикува)", icon: "lock", value: p.privDesc, type: "ta", wide: true }), { lw: 130, one: true }) +
-        G("Снимки (" + (p.pics.length + pendingPics.length) + ")", "camera", null,
+        G("Снимки (" + gal.length + ")", "camera", null,
           picsHtml() + U.filebox("p-picin", "Добави снимки", "JPG / PNG · влачете снимките, за да смените реда; първата е основна", { icon: "image", accept: "image/*" }), { one: true }) +
         (p.videos.length || pendingVids.length ? '<div class="wide">' + section("Видеа (" + (p.videos.length + pendingVids.length) + ")", "camera", p.videos.map(function (v, i) {
           return row("camera", v.name, Math.max(1, Math.round((v.size || 0) / 1048576)) + " MB", U.bgDate(v.at), '<button type="button" class="rm" data-rmvid="' + i + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
@@ -177,7 +209,7 @@
       p.cond = g("p-cond"); p.status = g("p-status"); p.city = PL.city(g("p-city")); p.place = g("p-place") || p.city; p.hood = PL.hood(p.city, g("p-hood")); p.region = g("p-region") || (PL.regionOf ? PL.regionOf(p.city) : p.city);
       p.address = g("p-addr"); p.client = g("p-client"); p.desc = g("p-desc");
       if (ctx && ctx.q("p-broker") && g("p-broker")) p.broker = g("p-broker");
-      if (ctx && ctx.q("p-expo")) { p.expo = g("p-expo"); p.heat = g("p-heat"); p.parking = g("p-park"); p.elevator = g("p-elev") === "1"; p.terraces = n("p-terr"); p.act = g("p-act");
+      if (ctx && ctx.q("p-expo")) { p.expo = g("p-expo"); p.heat = g("p-heat"); p.parking = g("p-park"); p.elevator = bundle && !g("p-elev") ? null : g("p-elev") === "1"; p.terraces = n("p-terr"); p.act = g("p-act");
         p.keys = g("p-keys") === "1"; p.commission = n("p-comm"); p.freeFrom = g("p-free"); p.tour = g("p-tour"); p.features = g("p-feat"); }
       if (ctx && ctx.q("p-priv")) { p.privDesc = g("p-priv"); p.ownerPhone = g("p-ophone"); p.ownerPrice = n("p-oprice"); p.exclusive = g("p-excl") === "1"; }
       if (window.NDScan && p.desc) p.desc = window.NDScan.publicText(p.desc);
@@ -186,13 +218,13 @@
     function bind() {
       var pi = ctx.q("p-picin"), di = ctx.q("p-docin");
       var cs = ctx.q("p-city"), hl = ctx.q("p-hoods"); if (cs && hl) cs.onchange = function () { hl.innerHTML = hoodOpts(cs.value); var pl = ctx.q("p-places"), pi2 = ctx.q("p-place"); if (pl) pl.innerHTML = placeOpts(cs.value); if (pi2 && (!pi2.value || PL.cities.indexOf(pi2.value) >= 0)) pi2.value = cs.value; var h = ctx.q("p-hood"); if (h && h.value) h.value = PL.hood(cs.value, h.value); };
-      if (pi) pi.onchange = function () { [].forEach.call(pi.files, function (f) { addNew(f, true); }); rerender(); };
+      if (pi) pi.onchange = function () { [].forEach.call(pi.files, function (f) { addNew(f); }); rerender(); };
       if (di) di.onchange = function () { [].forEach.call(di.files, function (f) { pendingDocs.push({ file: f, name: f.name }); }); rerender(); };
       var ph = ctx.q("p-pics");
       if (ph) {
         ph.onclick = function (e) {
           var rm = e.target.closest("[data-rmpic]");
-          if (rm) { var i = +rm.getAttribute("data-rmpic"), g = gal[i]; if (!g) return; if (g.kind === "saved") removed.push(g.path); else pendingPics.splice(pendingPics.indexOf(g), 1); gal.splice(i, 1); syncPics(); rerender(); return; }
+          if (rm) { var i = +rm.getAttribute("data-rmpic"), g = gal[i]; if (!g) return; if (g.kind === "saved") removed.push(g.path); else pendingPics.splice(pendingPics.indexOf(g), 1); releasePreview(g); gal.splice(i, 1); syncPics(); rerender(); return; }
           if (ph._dragged) { ph._dragged = false; return; }
           var c = e.target.closest("[data-pi]"); if (c) { var k = +c.getAttribute("data-pi"); if (k > 0) { gal.unshift(gal.splice(k, 1)[0]); syncPics(); rerender(); P.say("Основна снимка сменена"); } }
         };
@@ -208,6 +240,7 @@
     }
     U.open({
       title: isNew ? (bundle ? "Имот от папка " : scanned ? "Сканиран имот " : "Нов имот ") + p.code : "Редакция – " + (p.title || p.code), icon: isNew ? "house-plus" : "square-pen", photo: "nd/ph17.jpg", html: html(),
+      onClose: closeGallery,
       required: ["p-title", "p-price", "p-city"],
       validate: function (g) { if (!(Number(g("p-price").replace(/\s/g, "").replace(",", ".")) >= 0)) return "Цената трябва да е число."; },
       ready: function (x) { ctx = x; bind(); if (!BRK) loadBrokers().then(function () { if (ctx && ctx.q("p-broker")) rerender(); }); }, ready2: bind,
@@ -215,36 +248,58 @@
         collect(g);
         var base = "properties/" + (p.code || D.newId()) + "/";
         var total = pendingPics.length, done = 0;
-        var up = gal.reduce(function (pr, g, idx) {
+        var photos = gal.slice();
+        var prepared = Promise.all(photos.map(function (g) {
+          return g.kind === "new" ? (g.wmP || (g.wmP = preparePhoto(g))) : null;
+        })).then(function (results) {
+          var error;
+          results.forEach(function (r, i) {
+            if (r && r.error) {
+              photos[i].wmP = null;
+              if (!error) error = "Снимка " + (i + 1) + " не е качена. " + r.error;
+            }
+          });
+          if (error) throw new Error(error);
+          if (photos.length !== gal.length || photos.some(function (g, i) { return g !== gal[i]; })) throw new Error("Снимките са променени. Запазете отново.");
+        });
+        var up = photos.reduce(function (pr, g, idx) {
           if (g.kind !== "new") return pr;
           return pr.then(function () {
-            return (g.wm && window.NDScan ? (g.wmP || window.NDScan.watermark(g.file)) : Promise.resolve(g.file)).then(function (file) {
+            return g.wmP.then(function (result) {
+              var file = result.file;
               var path = base + "photos/" + Date.now() + "-" + String(idx + 1).padStart(3, "0") + "-" + file.name.replace(/[^\w.\-]+/g, "_").slice(-60);
               return D.upload(path, file).then(function () { g.kind = "saved"; g.path = path; done++; if (total > 5 && done % 5 === 0) P.say("Качени снимки: " + done + " / " + total); });
             });
           });
-        }, Promise.resolve()).then(function () { syncPics(); });
+        }, prepared).then(function () { syncPics(); });
         up = pendingVids.reduce(function (pr, f) {
           return pr.then(function () {
             var path = base + "videos/" + Date.now() + "-" + f.name.replace(/[^\w.\-]+/g, "_").slice(-60);
-            return D.upload(path, f.file).then(function () { p.videos.push({ name: f.name, path: path, size: f.file.size, mime: f.file.type, at: new Date().toISOString() }); })
-              .catch(function () { P.say("Видеото „" + f.name + "“ не се качи (твърде голямо?)"); });
+            return D.upload(path, f.file).then(function () { p.videos.push({ name: f.name, path: path, size: f.file.size, mime: f.file.type, at: new Date().toISOString() }); if (bundle) pendingVids.splice(pendingVids.indexOf(f), 1); })
+              .catch(function () { if (bundle) throw new Error("Видеото „" + f.name + "“ не се качи. Опитайте отново."); P.say("Видеото „" + f.name + "“ не се качи (твърде голямо?)"); });
           });
         }, up);
         up = pendingDocs.reduce(function (pr, f) {
           return pr.then(function () {
             var path = base + "docs/" + Date.now() + "-" + f.name.replace(/[^\w.\-]+/g, "_").slice(-60);
-            return D.upload(path, f.file).then(function () { p.docs.push({ name: f.name, path: path, size: f.file.size, mime: f.file.type, at: new Date().toISOString() }); });
+            return D.upload(path, f.file).then(function () { p.docs.push({ name: f.name, path: path, size: f.file.size, mime: f.file.type, at: new Date().toISOString() }); if (bundle) pendingDocs.splice(pendingDocs.indexOf(f), 1); });
           });
         }, up);
         return up.then(function () {
-          if (removed.length) removed.forEach(function (x) { D.removeFile(x).catch(function () {}); });
-          addLog(p, isNew ? "pencil" : "square-pen", isNew ? "Създаден имот " + p.code + (bundle ? " от папка" + (bundle.folder ? " „" + bundle.folder + "“" : "") : "") : "Редакция на имота" + (pendingPics.length ? " · +" + pendingPics.length + " снимки" : ""));
-          return D.put("properties", p);
+          var toRemove = removed.slice();
+          if (!bundle || !p.log.length) addLog(p, isNew ? "pencil" : "square-pen", isNew ? "Създаден имот " + p.code + (bundle ? " от папка" + (bundle.folder ? " „" + bundle.folder + "“" : "") : "") : "Редакция на имота" + (pendingPics.length ? " · +" + pendingPics.length + " снимки" : ""));
+          return D.put("properties", p).then(function (saved) {
+            removed.splice(0, toRemove.length);
+            toRemove.forEach(function (x) { D.removeFile(x).catch(function () {}); });
+            return saved;
+          });
         }).then(function (s) {
           P.say(isNew ? "Имотът е добавен" : "Имотът е запазен");
           if (onSaved) try { onSaved(s, p); } catch (e) {}
-          return P.refresh().then(function () { P.reopen(s.id); });
+          return P.refresh().then(function () {
+            P.reopen(s.id);
+            if (ctx && ctx.isCurrent && !ctx.isCurrent()) closeGallery();
+          });
         });
       },
       onDelete: isNew ? null : function () {

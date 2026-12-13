@@ -93,14 +93,18 @@
   function archive(x, btn) {
     btn.disabled = true; btn.textContent = "Записване…";
     var P = window.NDPlaces, city = P ? P.city(x.city) : x.city, hood = P ? P.hood(city, x.hood) : x.hood;
-    var done = function (what) { x.saved = true; x.saved_as = what; return D.put("collected", x).then(function () { D.say(what === "property" ? "Имотът е в архива на Имоти" : "Клиентът е записан в Клиенти"); if (api0) showList(api0); }); };
+    var photoNote = "";
+    var done = function (what) { x.saved = true; x.saved_as = what; return D.put("collected", x).then(function () { D.say(what === "property" ? "Имотът е в архива на Имоти" + photoNote : "Клиентът е записан в Клиенти"); if (api0) showList(api0); }); };
     var p;
     if (x.kind === "property") {
       var code = "C-" + Date.now().toString(36).toUpperCase();
       p = call({ action: "photos", code: code, urls: x.photos || [] }).then(function (r) {
+        var expected = (x.photos || []).length;
+        if (!r || !r.ok || !Array.isArray(r.paths) || (expected && !r.paths.length)) throw new Error((r && r.error) || "Снимките с лого не са качени. Опитайте отново.");
+        if (r.paths.length < expected) photoNote = ". Качени с лого: " + r.paths.length + " от " + expected + " снимки. Добавете останалите ръчно.";
         return D.put("properties", { code: code, title: x.title || ((x.type || "Имот") + (city ? ", " + city : "")), deal: x.deal || "sale", type: x.type || "Апартамент", price: x.price, area: x.area, rooms: x.rooms, floor: x.floor,
           city: city, region: (window.NDPlaces && window.NDPlaces.regionOf ? window.NDPlaces.regionOf(city) : city), hood: hood, client: x.name || "", ownerPhone: x.phone, privDesc: (x.text || "") + (x.link ? "\nИзточник: " + x.link : ""), desc: "", status: "Архивиран",
-          source: x.source, sourceLink: x.link, pics: (r && r.paths) || [], docs: [], log: [{ icon: "archive", text: "Събран от " + (x.source || "интернет") + " (без посредник)", at: new Date().toISOString() }] });
+          source: x.source, sourceLink: x.link, pics: r.paths, docs: [], log: [{ icon: "archive", text: "Събран от " + (x.source || "интернет") + " (без посредник)", at: new Date().toISOString() }] });
       }).then(function () { return done("property"); });
     } else {
       p = D.put("clients", { name: x.name || ("Клиент – " + (x.source || "интернет")), phone: String(x.phone || "").split(",")[0].trim(), cat: x.deal === "rent" ? "rent" : "sales", type: x.type || "Апартамент", city: city, hood: hood, budget: x.kind === "wanted" ? x.price : null,
