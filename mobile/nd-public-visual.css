@@ -1,0 +1,968 @@
+@import url("./nd-chrome-visual.css?v=20261213a");
+/*
+ * Public city, search, property and account views in ilj.html.
+ * The application owns the header replacement, map, rails, layout and dialog states.
+ * All paint is scoped to the public React elements. Preserve the existing print view.
+ */
+@media screen {
+  #root {
+    --nd-type: Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    --nd-serif: Georgia, "Times New Roman", serif;
+    --nd-wine: #70031d;
+    --nd-deep: #490014;
+    --nd-ink: #271a1e;
+    --nd-soft: #58464b;
+    --nd-line: #e5d7cf;
+    --nd-gilt: #caa66d;
+    --nd-milk: #fcfaf8;
+    --nd-pearl: linear-gradient(118deg, #fff 42%, #f9f4ed 100%);
+    --nd-glass: 0 5px 16px #40061a13, inset 0 1px #ffffffbf;
+    --nd-facets:
+      linear-gradient(131deg, transparent 17%, #ff8eac0d 17.1%, transparent 29%),
+      linear-gradient(151deg, transparent 56%, #2d000e2e 56.15%, transparent 78%),
+      linear-gradient(104deg, transparent 77%, #f595aa0e 77.1%, transparent 92%),
+      linear-gradient(15deg, #2900101c 32%, transparent 32.1%),
+      linear-gradient(113deg, #570017 0%, #80011f 47%, #5b0119 82%, #430313 100%);
+    --nd-edge: linear-gradient(121deg, transparent calc(100% - 17px),
+      #b58b51 calc(100% - 16px), #f6dfb4 calc(100% - 14px), #fffaf3 calc(100% - 13px));
+  }
+
+  #root :where(.home-shell, .terrace-hero, .listing-main, .listing-layout > .quick-filters,
+    .nd-detail .detail-main, .nd-detail .agent-card, .nd-detail .facts-card,
+    .modal.account-modal:not(.map-modal), .lightbox, .toast) {
+    font-family: var(--nd-type);
+    font-kerning: normal;
+    font-variant-numeric: lining-nums;
+  }
+
+  #root :is(.home-shell, .listing-main, .nd-detail .detail-main, .nd-detail .agent-card,
+    .modal.account-modal:not(.map-modal), .lightbox) :is(button, a, select, input, textarea, summary):focus-visible,
+  #root .property-card:focus-visible {
+    outline: 2px solid #aa792e;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px white;
+  }
+
+  /* City image or video, then the existing district rail. */
+  #root .home-shell:has(.home-city) {
+    --nd-ice: #fff;
+    --nd-ice-line: #e5c597;
+    background-color: var(--nd-milk);
+    background-image: linear-gradient(#fffdfcef, #fffaf6f2), url('/mobile/home-assets/city-varna.webp');
+    color: var(--nd-wine);
+  }
+  #root .home-shell .home-hero {
+    background-color: var(--nd-deep);
+    background-image: var(--nd-facets);
+    border-radius: 6px 6px 0 0;
+    box-shadow: 0 8px 24px #35030f1c;
+  }
+  #root .home-hero :is(.brand-panel.nd-rb, .home-video-slot, .home-photo) {
+    border-top-left-radius: 5px;
+  }
+  #root .home-hero .brand-panel.nd-rb { border-top-right-radius: 5px; }
+  #root .home-hero .home-city { color: white; }
+  #root .home-hero .home-city h1 {
+    font-family: var(--nd-type);
+    font-weight: 800;
+    line-height: 1.07;
+    letter-spacing: -.036em;
+    overflow-wrap: anywhere;
+  }
+  #root .home-hero .eyebrow { font-weight: 800; }
+  #root .home-hero .city-description { color: #fffaf6; }
+  #root .home-hero .city-stat span { font-variant-numeric: tabular-nums; }
+  #root .home-hero .nav { color: white; }
+  #root .home-hero .nav .mobile-public-links {
+    color: var(--nd-wine);
+    background: var(--nd-pearl);
+    border-color: #e5d5be;
+    border-radius: 6px;
+    box-shadow: 0 10px 24px #27010e40;
+  }
+  #root .home-hero .nav .mobile-public-links > :is(a, button) {
+    font-family: var(--nd-type);
+    font-weight: 700;
+    letter-spacing: -.018em;
+  }
+  #root .home-hero .nav .mobile-public-links > :is(a, button):hover { background-color: #f3e7e5; }
+  #root .home-hero .nav .mobile-public-menu summary,
+  #root .home-hero .nav .account-button {
+    border-radius: 5px;
+    filter: drop-shadow(0 1px 2px #1e000e80);
+  }
+  #root :is(.home-hero, .terrace-hero) > .search-bar {
+    background-color: var(--nd-wine);
+    background-image: var(--nd-facets);
+    box-shadow: 0 6px 18px #3a07152b, inset 0 2px #ffffff2b, inset 0 -2px #4c001770;
+    color: white;
+    border-color: #ddbb87 !important;
+    border-radius: 6px;
+  }
+  #root :is(.home-hero, .terrace-hero) > .search-bar .field-content label {
+    font-family: var(--nd-type) !important;
+    color: white !important;
+    letter-spacing: .018em;
+    font-weight: 700 !important;
+    text-transform: none;
+  }
+  #root :is(.home-hero, .terrace-hero) > .search-bar .search-field select {
+    color: white;
+    font-family: var(--nd-type);
+    letter-spacing: -.02em;
+    font-weight: 700;
+    text-overflow: ellipsis;
+  }
+  #root :is(.home-hero, .terrace-hero) .search-bar select option {
+    color: var(--nd-deep);
+    background-color: white;
+  }
+  #root :is(.home-hero, .terrace-hero) .search-field > .icon { filter: none; }
+  #root :is(.home-hero, .terrace-hero) .search-actions button {
+    border-radius: 4px;
+    font-family: var(--nd-type);
+    letter-spacing: -.015em;
+    font-weight: 800;
+  }
+  #root :is(.home-hero, .terrace-hero) .search-actions button:first-child {
+    background: #ffffff10;
+    box-shadow: inset 0 1px #ffffff26;
+    border-color: #ffffff80 !important;
+  }
+  #root :is(.home-hero, .terrace-hero) .search-actions button:last-child,
+  #root .quick-filters > .gold-button, #root .nd-detail .agent-card > .gold-button {
+    background: linear-gradient(120deg, #eed4a1 2%, #fff 2.5%, #fffaf3 82%, #f8ecda) !important;
+    color: var(--nd-deep) !important;
+    border-color: #eed1a1 !important;
+    box-shadow: 0 3px 8px #2c000e2e !important;
+  }
+  #root .home-shell .neighborhood-panel {
+    border-radius: 7px;
+    background: #fff;
+    border-color: var(--nd-line) !important;
+    box-shadow: var(--nd-glass);
+    scrollbar-color: #92314b #f7f2ef;
+  }
+  #root .home-shell .neighborhood-intro h2 {
+    color: var(--nd-wine);
+    font-weight: 800;
+    letter-spacing: -.03em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #root .home-shell .neighborhood-intro h2 :is(small, .intro-line) {
+    font-size: .79em;
+    font-weight: 650;
+    color: var(--nd-ink);
+  }
+  #root .home-shell :is(.wine-button, .region-wide-card),
+  #root .listing-main .wine-button, #root .nd-detail .nd-mort-btn,
+  #root .nd-detail .description-card .gold-button,
+  #root .account-modal:not(.map-modal) :is(.wine-button, .form-submit:not(.outline-button)),
+  #root .account-modal .district-browser .gold-button {
+    background: var(--nd-edge), var(--nd-facets);
+    border-radius: 4px;
+    color: white;
+    border-color: #9a2640;
+    font-weight: 800;
+    letter-spacing: -.015em;
+    box-shadow: 0 3px 8px #42061920, inset 0 1px #ffffff29;
+  }
+  #root .home-shell .region-wide-card strong {
+    font-weight: 800;
+    letter-spacing: -.02em;
+  }
+  #root :is(.home-shell, .neighborhoods-browser) .neighborhood-card,
+  #root .listing-main .property-card {
+    border-radius: 5px;
+    background: #fff;
+    color: var(--nd-ink);
+    box-shadow: var(--nd-glass) !important;
+    border-color: var(--nd-line) !important;
+  }
+  #root :is(.home-shell, .neighborhoods-browser) .neighborhood-card img,
+  #root .listing-main .property-image > img {
+    -webkit-mask-image: linear-gradient(to bottom, #000 74%, #000e 82%, #0006 93%, transparent);
+    mask-image: linear-gradient(to bottom, #000 74%, #000e 82%, #0006 93%, transparent);
+  }
+  #root :is(.home-shell, .neighborhoods-browser) .neighborhood-info h3 {
+    color: var(--nd-wine);
+    font-weight: 800;
+    font-size: clamp(16px, 1.45vw, 21px);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    letter-spacing: -.026em;
+    margin-bottom: 6px;
+  }
+  #root :is(.home-shell, .neighborhoods-browser) .neighborhood-meta {
+    color: var(--nd-soft);
+    font-weight: 600;
+  }
+  #root .neighborhood-meta .nd-cntw { font-size: clamp(14px, 1.1vw, 17px); color: var(--nd-ink); }
+  #root .neighborhood-meta .nd-cnt { color: var(--nd-wine); font-size: 1.45em; font-weight: 800; }
+  #root .neighborhood-meta .nd-cntw .icon { color: var(--nd-wine); }
+  #root .neighborhood-card .round-arrow {
+    background: var(--nd-facets);
+    border-color: #8d092b !important;
+    color: white !important;
+    border-radius: 3px;
+  }
+  /* Reuse the decorative edge as the champagne diagonal of the reference. */
+  #root :is(.neighborhood-card, .property-card) .gold-sparkles {
+    background: var(--nd-edge);
+    filter: none;
+    opacity: 1;
+  }
+  #root :is(.neighborhood-card, .property-card) .gold-sparkles::before,
+  #root :is(.neighborhood-card, .property-card) .gold-sparkles::after { content: none; }
+
+  /* Listings. The React view exposes rental status with a monthly price suffix. */
+  #root .listing-layout, #root .detail-layout { background-color: white; }
+  #root .listing-main, #root .nd-detail .detail-main {
+    color: var(--nd-ink);
+    font-weight: 500;
+  }
+  #root :is(.listing-main, .nd-detail) .breadcrumb {
+    color: var(--nd-wine);
+    font-size: clamp(13px, 1.2vw, 16px);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    border-color: var(--nd-line);
+    border-radius: 3px;
+  }
+  #root :is(.listing-main, .nd-detail) .breadcrumb .icon { color: #8b6a48; }
+  #root .listing-title h1 {
+    color: var(--nd-wine);
+    font-size: clamp(25px, 2.6vw, 40px);
+    font-weight: 800;
+    letter-spacing: -.035em;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #root .listing-title p {
+    color: var(--nd-ink);
+    font-size: clamp(14px, 1.15vw, 17px);
+    line-height: 1.55;
+  }
+  #root .listing-badges > :is(.count-badge, .favorite-neighborhood) {
+    background: var(--nd-pearl);
+    border-color: var(--nd-line);
+    color: var(--nd-wine);
+    border-radius: 4px;
+    box-shadow: 0 2px 6px #4c06130e;
+    font-weight: 700;
+  }
+  #root .listing-badges .icon { color: var(--nd-wine); }
+  #root .listing-badges small { font-size: .89em; }
+  #root .listing-main .sort-bar {
+    background: var(--nd-pearl);
+    color: var(--nd-deep);
+    font-weight: 700;
+    border-radius: 4px;
+    border-color: var(--nd-line) !important;
+  }
+  #root .sort-control select, #root .view-switch button {
+    background-color: #fff;
+    border-radius: 3px;
+    color: var(--nd-wine) !important;
+    border-color: #dcc8bf !important;
+    font-weight: 700;
+  }
+  #root .view-switch button.active {
+    background: var(--nd-facets);
+    color: white !important;
+    box-shadow: inset 0 1px #ffffff30;
+    border-color: var(--nd-wine) !important;
+  }
+  #root .quick-filters.wine-surface {
+    background: var(--nd-facets);
+    color: white;
+    border-color: #c7a375 !important;
+    box-shadow: var(--nd-glass);
+    border-radius: 5px;
+    font-weight: 600;
+  }
+  #root .quick-filters h3 { font-size: 18px; font-weight: 800; }
+  #root .quick-filters h4 { color: #fff6e6; font-size: 16px; }
+  #root .quick-filters .price-row input {
+    border-radius: 3px;
+    color: white;
+    background: #26000e55;
+    font-variant-numeric: tabular-nums;
+  }
+  #root .quick-filters .price-row input::placeholder { color: #fff8f1; }
+  #root .quick-filters > .gold-button { border-radius: 3px; white-space: normal; font-size: 15px; }
+  #root .listing-main .property-image .badge,
+  #root .nd-detail .detail-title-block > .badge {
+    font-family: var(--nd-type);
+    font-weight: 800;
+    color: white;
+    background: var(--nd-facets);
+    border-radius: 3px;
+    box-shadow: 0 2px 6px #21000924;
+    letter-spacing: .015em;
+  }
+  #root .listing-main .property-image .badge { font-size: clamp(11px, .92vw, 13px); }
+  #root .listing-main .property-image .heart-button {
+    background: #500319d9;
+    color: white;
+    border-radius: 5px;
+    box-shadow: 0 2px 7px #28041024;
+    filter: none;
+  }
+  #root .property-card .heart-button.is-favorite .icon { color: #ffe4a8; fill: currentColor; }
+  #root .listing-main .property-copy { min-inline-size: 0; }
+  #root .listing-main .property-copy h3 {
+    color: var(--nd-wine);
+    font-size: clamp(16px, 1.14vw, 19px);
+    font-weight: 800;
+    letter-spacing: -.026em;
+    line-height: 1.22;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #root .listing-main :is(.property-location, .property-features) {
+    font-size: clamp(13px, .99vw, 16px);
+    font-weight: 600;
+    color: var(--nd-ink);
+    overflow-wrap: anywhere;
+  }
+  #root .listing-main .property-features {
+    gap: clamp(4px, .55vw, 10px);
+    flex-wrap: wrap;
+  }
+  #root .listing-main .property-copy .icon { color: var(--nd-wine); }
+  #root .listing-main .property-price {
+    font-size: clamp(20px, 1.6vw, 27px);
+    font-weight: 800;
+    color: var(--nd-wine);
+    line-height: 1.16;
+    letter-spacing: -.026em;
+    font-variant-numeric: lining-nums tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  #root .listing-main .empty-results {
+    background: var(--nd-pearl);
+    border-color: var(--nd-line);
+    border-radius: 5px;
+  }
+  #root .listing-main .empty-results h3 { color: var(--nd-wine); font-weight: 800; }
+  /* Rental cards retain the original grid and a side-by-side list. */
+  #root .listing-main .list-view .property-image { max-inline-size: 100%; }
+  #root .listing-main .list-view .property-card:has(.property-price > small) .property-image > img {
+    -webkit-mask-image: linear-gradient(100deg, #000 66%, #000d 75%, transparent 95%);
+    mask-image: linear-gradient(100deg, #000 66%, #000d 75%, transparent 95%);
+  }
+  #root .listing-main:has(.property-price > small) :is(.listing-title h1, .property-copy h3, .property-price) {
+    font-family: var(--nd-serif);
+    font-weight: 700;
+    letter-spacing: -.02em;
+  }
+  #root .listing-main:has(.property-price > small) .listing-title h1 {
+    font-weight: 500;
+    font-size: clamp(30px, 3.2vw, 48px);
+  }
+  #root .listing-main:has(.property-price > small) .sort-bar {
+    background: var(--nd-wine);
+    color: white;
+    border-radius: 0;
+  }
+  #root .listing-main:has(.property-price > small) .view-switch button.active {
+    border-color: #f4dfc2 !important;
+  }
+  #root .listing-main:has(.property-price > small) .property-card {
+    border-color: #f1e7e1 !important;
+    border-radius: 1px;
+    box-shadow: 0 2px 4px #4800160c !important;
+  }
+  #root .listing-main .property-price > small {
+    font-size: .73em !important;
+    font-weight: 700;
+    letter-spacing: -.015em;
+  }
+
+  /* Property photo rail and the existing full-screen viewer. */
+  #root .nd-detail .gallery-main {
+    border-radius: 5px;
+    border-color: #d7c3ac;
+    box-shadow: 0 4px 14px #36071719;
+  }
+  #root .nd-detail .gallery-thumbs {
+    border-radius: 4px;
+    background: var(--nd-pearl);
+    border-color: var(--nd-line);
+    box-shadow: none;
+  }
+  #root .nd-detail .gallery-thumbs > button:not(.thumb-arrow) {
+    border-color: transparent;
+    border-radius: 3px;
+    opacity: 1;
+  }
+  #root .nd-detail .gallery-thumbs > button:not(.thumb-arrow):hover,
+  #root .nd-detail .gallery-thumbs > button.active:not(.thumb-arrow) {
+    border-color: white;
+    box-shadow: 0 0 0 2px var(--nd-wine);
+  }
+  #root .nd-detail .gallery-thumbs .thumb-arrow { color: var(--nd-wine); }
+  #root :is(.gallery-main, .lightbox) :is(.gallery-arrow, .gallery-count, .modal-close) {
+    background: linear-gradient(130deg, #58001ce8, #380012e8);
+    color: white;
+    border-color: #ffffff45;
+    box-shadow: 0 3px 10px #1c000e2b, inset 0 1px #ffffff1a;
+    border-radius: 6px;
+  }
+  #root :is(.gallery-main, .lightbox) .gallery-count {
+    font-size: clamp(15px, 1.25vw, 18px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  #root .lightbox[role="dialog"] {
+    background: linear-gradient(180deg, #23040e 0%, #130b0f 31%, #16090e 66%, #4b0018 100%);
+    color: white;
+  }
+  #root .lightbox[role="dialog"]::before {
+    content: "";
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    width: clamp(88px, 22vw, 122px);
+    aspect-ratio: 2.45;
+    background: #fffaf4ee url('/mobile/nd-visual/brand.svg') center / auto 88% no-repeat;
+    border-radius: 12px;
+    box-shadow: inset 0 1px #fffc;
+  }
+  #root .lightbox > img {
+    border-color: transparent;
+    border-radius: 2px;
+    box-shadow: 0 14px 40px #16000766;
+  }
+  #root .lightbox .modal-close { border-radius: 7px; }
+  #root .lightbox .gallery-count { border-radius: 5px; background: #370111eb; }
+
+  /* One continuous panel with burgundy titles and fine internal rules. */
+  #root .nd-detail :is(.nd-detail-card, .agent-card, .facts-card) {
+    background: var(--nd-pearl);
+    border-color: var(--nd-line);
+    box-shadow: var(--nd-glass);
+    color: var(--nd-ink);
+    border-radius: 6px;
+  }
+  #root .nd-detail .nd-detail-card::before { background: var(--nd-edge); }
+  #root .nd-detail .property-title-row h1 {
+    color: var(--nd-wine);
+    font-weight: 800;
+    letter-spacing: -.03em;
+    overflow-wrap: anywhere;
+  }
+  #root .nd-detail .title-actions button { color: var(--nd-wine); font-weight: 700; }
+  #root .nd-detail .title-actions .icon,
+  #root .nd-detail .title-actions .is-favorite .icon { color: var(--nd-wine); }
+  #root .nd-detail .title-actions .is-favorite .icon { fill: currentColor; }
+  #root .nd-detail .property-subtitle { color: var(--nd-ink); font-weight: 650; }
+  #root .nd-detail .detail-stat { border-color: #dbcbbb; }
+  #root .nd-detail .detail-stat .stat-label,
+  #root .nd-detail .detail-stat .stat-value,
+  #root .nd-detail .detail-stat small {
+    color: var(--nd-ink);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-weight: 700;
+  }
+  #root .nd-detail .detail-stat .stat-value { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  #root .nd-detail .detail-stat .stat-value.price { color: var(--nd-wine); font-weight: 800; }
+  #root .nd-detail .detail-stat .stat-label, #root .nd-detail .detail-stat small { color: var(--nd-soft); }
+  #root .nd-detail .detail-stat .icon, #root .nd-detail .amenity .icon { color: var(--nd-wine) !important; }
+  #root .nd-detail .nd-detail-sep { background: linear-gradient(90deg, transparent, #bc975e 22%, #e1ccac 83%, transparent); }
+  #root .nd-detail .nd-detail-card .description-card h2,
+  #root .nd-detail .facts-card h2, #root .nd-detail .agent-profile h3 {
+    color: var(--nd-wine);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #root .nd-detail .nd-detail-card .description-card p { color: var(--nd-ink); overflow-wrap: anywhere; }
+  #root .nd-detail .nd-detail-card .amenities {
+    color: var(--nd-ink);
+    border-color: var(--nd-line);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  #root .nd-detail .agent-profile p, #root .nd-detail .agent-contact {
+    color: var(--nd-ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  #root .nd-detail .agent-contact .icon, #root .nd-detail .agent-card > button .icon { color: var(--nd-wine); }
+  #root .nd-detail .agent-profile img { border-color: var(--nd-gilt); box-shadow: 0 2px 8px #42001418; }
+  #root .nd-detail .agent-card > button { border-radius: 4px; font-weight: 800; }
+  #root .nd-detail .agent-card > .outline-button {
+    background: var(--nd-facets);
+    color: white;
+    border-color: var(--nd-wine);
+  }
+  #root .nd-detail .agent-card > .outline-button .icon { color: white; }
+  #root .nd-detail .facts-row { border-bottom: 1px solid var(--nd-line); }
+  #root .nd-detail .facts-row dt { color: var(--nd-soft); white-space: normal; overflow-wrap: anywhere; }
+  #root .nd-detail .facts-row dd { color: var(--nd-deep); font-weight: 700; overflow-wrap: anywhere; }
+  #root .nd-detail .facts-row:last-child { border-bottom: 0; }
+
+  /* Shared public dialog branding and fields. */
+  #root .modal.account-modal:not(.map-modal) {
+    border-color: #dfc59e;
+    border-radius: 8px;
+    box-shadow: 0 24px 70px #2404106b;
+    color: white;
+  }
+  #root .modal.account-modal:not(.map-modal) > .premium-modal-header {
+    background: var(--nd-facets);
+    border-radius: 7px 7px 0 0;
+    border-color: #d2ae76;
+    box-shadow: inset 0 -1px #ffe4b247, 0 4px 12px #28031320;
+  }
+  #root .account-modal:not(.map-modal) .premium-header-copy h2 {
+    font-family: var(--nd-type);
+    font-size: clamp(19px, 2.2vw, 30px);
+    font-weight: 800;
+    line-height: 1.14;
+    letter-spacing: -.026em;
+    color: white;
+    overflow-wrap: anywhere;
+  }
+  #root .account-modal:not(.map-modal) .premium-header-copy p {
+    font-family: var(--nd-type);
+    font-weight: 600;
+    color: #fff7eb;
+    overflow-wrap: anywhere;
+  }
+  #root .account-modal:not(.map-modal) .premium-header-controls button {
+    background: var(--nd-pearl);
+    border-radius: 5px;
+    border-color: #ead2aa;
+    box-shadow: 0 3px 8px #28000e29;
+  }
+  #root .account-modal:not(.map-modal) > h2 {
+    font-weight: 800;
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+    color: white;
+  }
+  #root .account-modal:not(.map-modal) .form-field {
+    font-size: clamp(16px, 1.45vw, 20px);
+    font-weight: 700;
+  }
+  #root .account-modal:not(.map-modal) .form-field :is(input, select, textarea),
+  #root .account-modal .district-browser .browser-search {
+    color: var(--nd-ink);
+    background: white;
+    border-color: #d6c6bd;
+    border-radius: 4px;
+    font-weight: 550;
+    font-size: clamp(16px, 1.38vw, 20px);
+  }
+  #root .account-modal .form-field :is(input, textarea)::placeholder,
+  #root .account-modal .district-browser .browser-search::placeholder { color: #675961; opacity: 1; }
+  #root .account-modal .form-submit { border-radius: 4px; font-size: clamp(17px, 1.55vw, 22px); }
+  #root .modal.account-modal:has(.modal-tabs, input[type="password"]) {
+    color: var(--nd-ink);
+    background: white;
+  }
+  #root .modal.account-modal:has(.modal-tabs, input[type="password"]) > h2 {
+    color: var(--nd-wine);
+    line-height: 1.17;
+  }
+  #root .account-modal :is(.modal-tabs, .role-options) { border-color: var(--nd-line); }
+  #root .account-modal :is(.modal-tabs, .role-options) button,
+  #root .account-modal .district-browser .browser-nav button,
+  #root .account-modal:has(.modal-tabs, input[type="password"]) .outline-button {
+    color: var(--nd-wine);
+    background: var(--nd-pearl);
+    border-color: var(--nd-line);
+    border-radius: 3px;
+    font-weight: 750;
+    font-size: clamp(14px, 1.42vw, 18px);
+    letter-spacing: -.018em;
+    box-shadow: none;
+    overflow-wrap: anywhere;
+  }
+  #root .account-modal :is(.modal-tabs, .role-options) button.active {
+    background: var(--nd-facets);
+    border-color: var(--nd-wine);
+    color: white;
+  }
+  #root .account-modal :is(.modal-tabs, .role-options) .icon { color: currentColor; }
+  #root .account-modal:has(.modal-tabs) .contract-actions > .gold-button {
+    background: var(--nd-pearl);
+    color: var(--nd-deep);
+    border-color: var(--nd-gilt);
+    border-radius: 4px;
+    font-weight: 700;
+  }
+  #root .account-modal .contract-preview, #root .account-modal .saved-contract { overflow-wrap: anywhere; }
+  #root .account-modal:has(.modal-tabs, input[type="password"]) :is(h3, .form-field, .account-favorite p) {
+    color: var(--nd-wine);
+    font-weight: 750;
+  }
+  #root .account-modal:has(.modal-tabs, input[type="password"]) :is(.profile-intro, .fine-print) {
+    color: var(--nd-soft);
+  }
+  #root .account-modal:has(.modal-tabs, input[type="password"]) [role="alert"] {
+    color: #99051c !important;
+    font-weight: 700;
+  }
+  #root .account-modal .account-favorite img { border-radius: 4px; }
+  #root .account-modal :is(.account-favorite, .saved-contract, .contract-preview) { border-color: var(--nd-line); }
+  #root .account-modal .district-browser .browser-caption,
+  #root .account-modal .district-browser .place-distance { color: white; }
+  #root .account-modal .district-browser .district-tile {
+    border-radius: 4px;
+    background: var(--nd-pearl);
+    color: var(--nd-wine);
+    border-color: #eed6b3;
+  }
+  #root .account-modal .district-browser .district-tile > svg { color: var(--nd-wine); }
+  #root .toast { background: var(--nd-facets); border-color: var(--nd-gilt); color: white; border-radius: 5px; }
+}
+
+@media screen and (max-width: 768px) {
+  #root .home-hero :is(.home-photo, .home-video-slot) { border-top-right-radius: 5px; }
+  #root .home-hero .nav :is(.mobile-public-menu summary, .account-button) {
+    background: linear-gradient(118deg, #76001ed9, #430013ed);
+    box-shadow: inset 0 1px #ffffff42, 0 2px 6px #2800111a;
+    filter: none;
+  }
+  #root .home-hero > .search-bar .field-content label { font-size: 12px !important; }
+  #root .home-shell .neighborhood-card .neighborhood-info h3 { font-size: clamp(16px, 4.35vw, 20px); }
+  #root .listing-main .listing-heading .listing-title h1 { font-size: clamp(24px, 6.7vw, 34px); }
+  #root .listing-main:has(.property-price > small) .listing-heading .listing-title h1 {
+    font-size: clamp(28px, 7.5vw, 40px);
+  }
+  #root .listing-main .property-copy h3 { font-size: clamp(15px, 4vw, 19px); }
+  #root .listing-main .property-price { font-size: clamp(20px, 5.25vw, 26px); }
+  #root .listing-main .sort-control select { min-width: 0; }
+  #root .nd-detail .property-title-row h1 { font-size: clamp(22px, 5.65vw, 28px); }
+  #root .nd-detail .title-actions button { font-size: clamp(11px, 3vw, 14px); }
+  #root .nd-detail .nd-detail-card .description-card p { font-size: 17px; line-height: 1.58; }
+  #root .lightbox .modal-close { top: max(17px, env(safe-area-inset-top)); }
+  #root .lightbox .gallery-arrow { bottom: max(25px, env(safe-area-inset-bottom)); }
+  #root .lightbox .gallery-count { bottom: max(26px, env(safe-area-inset-bottom)); }
+  #root .account-modal .modal-tabs button { font-size: clamp(14px, 3.7vw, 17px); }
+  #root .account-modal .modal-tabs:has(button:nth-child(3)) button {
+    font-size: clamp(12px, 3.45vw, 16px);
+    padding-inline: 3px;
+  }
+  #root .account-modal .role-options button { font-size: clamp(12px, 3.3vw, 15px); }
+}
+
+/* The sales view uses the listing's own photo. The price and all descriptive
+   text stay in normal flow, so a long address can make the card taller. */
+@media screen {
+  #root .listing-main .property-grid:not(:has(.property-price > small)) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 7px;
+  }
+  #root .listing-main .property-grid.list-view:not(:has(.property-price > small)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) {
+    --nd-copy-width: 46%;
+    --nd-photo-start: 34%;
+    --nd-photo-end: 56%;
+    min-block-size: 154px;
+    container-type: inline-size;
+    isolation: isolate;
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid #e8dfd8;
+    box-shadow: none !important;
+    background: white;
+  }
+  #root .listing-main .list-view .property-card:not(:has(.property-price > small)) {
+    --nd-copy-width: 49%;
+    --nd-photo-start: 37%;
+    --nd-photo-end: 60%;
+    min-block-size: 136px;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-image {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    aspect-ratio: auto;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-image > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 63% 50%;
+    -webkit-mask-image: linear-gradient(98deg, transparent 17%, #0001 var(--nd-photo-start), #0005 calc(var(--nd-copy-width) - 1%), #000 var(--nd-photo-end));
+    mask-image: linear-gradient(98deg, transparent 17%, #0001 var(--nd-photo-start), #0005 calc(var(--nd-copy-width) - 1%), #000 var(--nd-photo-end));
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-copy {
+    position: relative;
+    grid-column: 1 / -1;
+    width: var(--nd-copy-width);
+    padding: 13px 0 12px 12px;
+    padding: clamp(11px,3cqi,21px) 0 clamp(12px,3cqi,20px) clamp(9px,3.8cqi,26px);
+    align-self: center;
+    font-family: var(--nd-type);
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-copy h3 {
+    font-size: 19px;
+    font-size: clamp(16px,5.15cqi,29px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -.038em;
+    margin-bottom: 8px;
+    text-wrap: pretty;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-location,
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-features {
+    font-size: 14px;
+    font-size: clamp(12px,3.35cqi,17px);
+    line-height: 1.32;
+    letter-spacing: -.02em;
+    margin-top: 0;
+    margin-bottom: 6px;
+    font-weight: 650;
+    color: #281a1c;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-features {
+    color: #4a3f40;
+    column-gap: clamp(6px,2.1cqi,14px);
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-price {
+    padding-top: 9px;
+    margin-top: 9px;
+    background: linear-gradient(var(--nd-wine), var(--nd-wine)) left top / 48% 1px no-repeat;
+    font-size: 22px;
+    font-size: clamp(18px,5.6cqi,32px);
+    letter-spacing: -.04em;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .property-image .badge {
+    top: 8px;
+    right: 9px;
+    left: auto;
+    max-width: 40%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 2px;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .gold-sparkles {
+    /* The original non-interactive trim sits below the real favourite button. */
+    right: 0;
+    width: 84px;
+    height: 112px;
+    width: clamp(76px,16cqi,105px);
+    height: clamp(105px,22cqi,150px);
+    background: linear-gradient(124deg, transparent 48.5%, #ffebba 49%, #ba8846 51%, #fffaf3 51.5%, #fff 100%);
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .heart-button {
+    z-index: 1;
+    top: auto;
+    right: 1px;
+    bottom: 1px;
+    width: 42px;
+    height: 42px;
+    border-radius: 0;
+    color: var(--nd-wine);
+    background: transparent;
+    box-shadow: none;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .heart-button .icon {
+    color: currentColor;
+    width: 23px;
+    height: 23px;
+  }
+  #root .listing-main .property-card:not(:has(.property-price > small)) .heart-button.is-favorite .icon {
+    color: #9c0a32;
+    fill: currentColor;
+  }
+  #root .listing-main .sort-bar {
+    border-width: 0 0 1px;
+    border-radius: 0;
+    padding-inline: 0;
+    background: white;
+    color: var(--nd-wine);
+  }
+  #root .listing-main .sort-control select {
+    border-radius: 0;
+    font-weight: 800;
+  }
+  #root .listing-main:has(.property-price > small) .sort-bar {
+    background: var(--nd-wine);
+    padding-inline: 8px;
+  }
+  #root .listing-main .empty-results {
+    background:
+      linear-gradient(180deg, transparent 48px, white 105px),
+      #fff url('/mobile/nd-visual/hero-shumen.webp') center top / cover no-repeat;
+    padding-top: 116px;
+    border-radius: 0;
+  }
+  #root .listing-main .empty-results h3 {
+    font-size: clamp(19px, 1.5vw, 23px);
+    line-height: 1.25;
+  }
+}
+
+/* The photo strip belongs to the dialog header and is kept separate from
+   controls and text. It scrolls with the dialog and adapts to full screen. */
+@media screen {
+  #root .modal.account-modal {
+    --nd-window-photo: url('/mobile/nd-visual/shumen-office.webp');
+    --nd-window-floor: #3a0717;
+    --nd-photo-height: clamp(96px, 18vh, 173px);
+    --nd-logo-cut: 31%;
+  }
+  #root .modal.account-modal:not(.map-modal) {
+    background: linear-gradient(155deg, var(--nd-window-floor), #4a0016 40%, #310415);
+    border-radius: 5px;
+  }
+  #root .modal.account-modal:has(.modal-tabs, input[type="password"]) {
+    --nd-window-floor: #fff;
+    background: #fff;
+  }
+  #root .modal.account-modal:has(.quick-filters, .district-browser) {
+    --nd-window-photo: url('/mobile/nd-visual/hero-shumen.webp');
+  }
+  #root .modal.account-modal:has(.nd-mx, input[type="date"], .account-favorite, input[readonly]) {
+    --nd-window-photo: url('/mobile/nd-visual/villa.webp');
+  }
+  #root .modal.account-modal:has(textarea, .success-state):not(:has(input[type="date"])) {
+    --nd-window-photo: url('/mobile/nd-visual/coast.webp');
+  }
+  #root .modal.account-modal > .premium-modal-header,
+  #root .modal.account-modal:not(.map-modal) > .premium-modal-header {
+    padding-bottom: calc(var(--nd-photo-height) + 22px);
+    border-radius: 4px 4px 0 0;
+    background: var(--nd-facets);
+    box-shadow: none;
+    border-bottom: 0;
+  }
+  #root .modal.account-modal > .premium-modal-header::before {
+    top: auto;
+    height: calc(var(--nd-photo-height) + 15px);
+    opacity: 1;
+    background:
+      linear-gradient(180deg, #580018 0%, #5800184f 13%, transparent 28%, transparent 68%, var(--nd-window-floor) 100%),
+      var(--nd-window-photo) center 52% / cover no-repeat;
+  }
+  #root .modal.account-modal > .premium-modal-header .premium-header-copy h2 {
+    margin: 0 0 5px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  #root .modal.account-modal > .premium-modal-header .premium-header-copy p {
+    margin: 0;
+    font-weight: 600;
+    color: #fff9f3;
+    overflow-wrap: anywhere;
+  }
+  #root .modal.account-modal > .premium-modal-header .premium-brand-zone {
+    bottom: var(--nd-photo-height);
+    padding-bottom: 12px !important;
+  }
+  #root .modal.account-modal > .premium-modal-header .premium-header-curve,
+  #root .modal.account-modal > .premium-modal-header::after {
+    width: var(--nd-logo-cut);
+    height: calc(100% - var(--nd-photo-height));
+    clip-path: polygon(0 0,100% 0,80% 98%,0 85%);
+    filter: none;
+    background: linear-gradient(125deg,#fff 64%,#f8f2ed);
+  }
+  #root .modal.account-modal > .premium-modal-header .premium-header-curve > path {
+    stroke: none;
+    fill: none;
+  }
+  #root .modal.account-modal > .premium-modal-header::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: -1;
+    width: calc(var(--nd-logo-cut) + 4px);
+    background: linear-gradient(150deg,#93612d 8%,#f6d79a 35%,#ae8041 62%,#ffe8b7);
+  }
+  #root .modal.account-modal:not(.map-modal) > .premium-modal-header .premium-header-controls button {
+    border-radius: 3px;
+  }
+  #root .modal.account-modal.neighborhoods-browser > .premium-modal-header {
+    margin-top: -34px;
+    margin-inline: -34px;
+  }
+  #root .modal.account-modal .nd-q {
+    --nd-q-height: clamp(77px, 14vh, 125px);
+    padding-top: calc(var(--nd-q-height) + 8px);
+    color: white;
+    border-color: var(--nd-gilt);
+    border-radius: 5px;
+    box-shadow: 0 14px 48px #27010e73;
+    background:
+      linear-gradient(to bottom, transparent calc(var(--nd-q-height) * .46), #500218 var(--nd-q-height)),
+      #500218 url('/mobile/nd-visual/shumen-office.webp') center top / 100% auto no-repeat;
+  }
+  #root .nd-q .nd-q-step {
+    color: #fff4e5;
+    border-color: #e8c38b;
+    border-radius: 3px;
+    font-weight: 650;
+  }
+  #root .nd-q .nd-q-opt {
+    background: var(--nd-pearl);
+    color: var(--nd-wine);
+    border-color: var(--nd-line);
+    border-radius: 3px;
+    box-shadow: var(--nd-glass);
+  }
+  #root .nd-q .nd-q-opt small { color: var(--nd-soft); }
+  #root .nd-q .nd-q-opt.on {
+    background: var(--nd-facets);
+    color: white;
+    border-color: var(--nd-gilt);
+  }
+  #root .nd-q .nd-q-opt.on small { color: #fff4e5; }
+  #root .nd-q .nd-q-close { border-radius: 3px; }
+  #root .nd-mx .nd-mx-hero, #root .nd-mx .nd-mx-card {
+    border-radius: 4px;
+    border-color: #caa66d80;
+    box-shadow: 0 3px 10px #31011330;
+    background: var(--nd-facets);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #root .nd-mx .nd-mx-hero::before, #root .nd-mx .nd-mx-card::before { background: var(--nd-edge); }
+  #root .nd-mx .nd-mx-hero > img {
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-mask-image: linear-gradient(100deg, #000 65%, transparent);
+    mask-image: linear-gradient(100deg, #000 65%, transparent);
+  }
+  #root .nd-mx .nd-mx-ht { overflow-wrap: anywhere; }
+  #root .nd-mx .nd-mx-ht em { background: none; color: white; text-shadow: none; }
+  #root .nd-mx .nd-mx-tag, #root .nd-mx .nd-mx-steps li, #root .nd-mx .nd-mx-send {
+    border-radius: 3px !important;
+    box-shadow: none !important;
+  }
+  #root .account-modal .nd-apply .form-field input {
+    color: var(--nd-ink) !important;
+    background: #fff !important;
+    border-radius: 3px !important;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  #root .modal.account-modal { --nd-logo-cut: 36%; --nd-photo-height: clamp(82px, 15vh, 133px); }
+  #root .modal.account-modal.neighborhoods-browser > .premium-modal-header {
+    margin-top: -28px;
+    margin-inline: -18px;
+  }
+  #root .modal.account-modal > .premium-modal-header .premium-header-copy {
+    padding-right: 0;
+    padding-top: 40px;
+  }
+  #root .modal.account-modal > .premium-modal-header .premium-header-copy h2 {
+    font-size: clamp(19px, 5vw, 24px);
+  }
+}

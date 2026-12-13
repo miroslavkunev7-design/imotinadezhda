@@ -107,8 +107,9 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 .go{background:linear-gradient(180deg,#ffffff 0%,#f2f8ff 50%,#dce7f2 100%);box-shadow:0 0 0 2px #f2f8ff,0 4px 10px rgba(30,0,8,.35),inset 0 2px 2px rgba(255,255,255,.8)}
 .go:hover{box-shadow:0 0 0 2px #ffffff,0 6px 14px rgba(30,0,8,.42),inset 0 2px 2px rgba(255,255,255,.9)}
 </style>
+<link rel="stylesheet" href="/mobile/nd-home-visual.css?v=20261213a">
 </head>
-<body>
+<body class="nd-home nd-home-desktop">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M12 22S4 14.6 4 10a8 8 0 1 1 16 0c0 4.6-8 12-8 12Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
  <symbol id="house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M2.5 11.25 12 3l9.5 8.25"/><path d="M5.5 9.3V21h13V9.3M10 21v-7h4v7"/></symbol>
@@ -125,7 +126,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   <div class="bg" role="img" aria-label="Шумен – панорама с паметника Създатели на българската държава"></div>
 
   <header class="abs hdr">
-    <a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/home-assets/logo-nadezhda-red.png" width="1174" height="610" alt="Недвижими Имоти Надежда"></a>
+    <a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/nd-visual/brand.svg" width="1174" height="610" alt="Недвижими Имоти Надежда"></a>
     <nav class="abs nav" aria-label="Основна навигация">
       <a href="#" data-deal="sale">За продажба</a><i></i>
       <a href="#" data-deal="rent">Под наем</a><i></i>
@@ -134,6 +135,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
       <a class="acc" href="/mobile/crm/crm-nachalo.html" aria-label="Вход за служители"><svg><use href="#user"/></svg></a>
     </nav>
   </header>
+  <h1 class="nd-slogan">Вашият дом<br>в Шумен</h1>
 
   <form class="abs search" id="sf" role="search" aria-label="Търсене на имот">
     <label class="f" style="left:62px;top:22px"><svg class="i"><use href="#pin"/></svg><span class="t"><small>Град</small><b id="v-city">Всички</b></span><select id="s-city" aria-label="Град"></select></label>
@@ -149,9 +151,10 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
     <button type="submit" class="go"><svg><use href="#search"/></svg>Търси</button>
   </form>
 
-  <a class="abs card" style="left:70px;width:501px" href="/mobile/ilj.html#/city/shumen"><img class="ph ph-shumen" src="/mobile/home-assets/card-shumen.webp" alt="" width="1440" height="960" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Шумен</h3><span>ВИЖ ГРАДА</span><svg class="ar"><use href="#arrow"/></svg></a>
-  <a class="abs card" style="left:585px;width:501px" href="/mobile/ilj.html#/city/varna"><img class="ph ph-varna" src="/mobile/home-assets/card-varna.webp" alt="" width="1280" height="959" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Варна</h3><span>ВИЖ ГРАДА</span><svg class="ar"><use href="#arrow"/></svg></a>
-  <a class="abs card" style="left:1100px;width:501px" href="/mobile/ilj.html#/city/burgas"><img class="ph ph-burgas" src="/mobile/home-assets/card-burgas.webp" alt="" width="1024" height="682" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Бургас</h3><span>ВИЖ ГРАДА</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <h2 class="nd-citytitle">Имоти по градове</h2>
+  <a class="abs card" style="left:70px;width:501px" href="/mobile/ilj.html#/city/shumen"><img class="ph ph-shumen" src="/mobile/home-assets/card-shumen.webp" alt="" width="1440" height="960" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Шумен</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <a class="abs card" style="left:585px;width:501px" href="/mobile/ilj.html#/city/varna"><img class="ph ph-varna" src="/mobile/home-assets/card-varna.webp" alt="" width="1280" height="959" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Варна</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <a class="abs card" style="left:1100px;width:501px" href="/mobile/ilj.html#/city/burgas"><img class="ph ph-burgas" src="/mobile/home-assets/card-burgas.webp" alt="" width="1024" height="682" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Бургас</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
 </div></div>
 
 <div class="ab" id="about" role="dialog" aria-modal="true" aria-labelledby="ab-t"><div>

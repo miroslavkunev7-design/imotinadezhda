@@ -1,0 +1,824 @@
+/*
+ * Имоти Надежда · обща визуална тема за CRM
+ * Само представяне. Платната, позиционирането, състоянията и размерите
+ * на контролите се управляват от модулите и техните собствени скриптове.
+ */
+:root {
+  --ndv-wine:#64041b;
+  --ndv-ruby:#800c28;
+  --ndv-ink:#211418;
+  --ndv-muted:#594248;
+  --ndv-gold:#d4b37b;
+  --ndv-line:rgba(153,108,58,.32);
+  --ndv-type:'ND Lux','Roboto Condensed Local','Segoe UI',Arial,sans-serif;
+  --ndv-satin:linear-gradient(115deg,transparent 36%,rgba(255,244,234,.05) 51%,transparent 65%),
+    linear-gradient(175deg,#8b1c35 0%,#740d26 31%,#62041c 63%,#4f0316 100%);
+  --ndv-pearl:linear-gradient(175deg,#fff 0%,#fdfbf8 54%,#f8f2eb 100%);
+  --ndv-glass:linear-gradient(142deg,rgba(255,255,255,.97),rgba(255,252,248,.93) 46%,rgba(248,242,235,.96));
+  --ndv-edge:inset 0 1px 0 #fff,0 0 0 1px rgba(181,144,90,.5),0 3px 8px rgba(53,21,21,.11);
+  --ndv-bevel:inset 0 1px 0 rgba(255,255,255,.36),inset 0 -1px 0 rgba(72,3,17,.42),
+    0 0 0 1px rgba(221,185,132,.72),0 3px 8px rgba(55,7,17,.19);
+  --ndv-fade:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.14) 11%,rgba(0,0,0,.72) 36%,#000 58%);
+  --ndv-halo:0 1px 1px #fff,0 0 4px rgba(255,254,248,.94);
+}
+@media screen {
+  /* Токени за картите и динамично зарежданите форми. */
+  html body :is(.lx,.mwin,#nd-fwin,.odpop) {
+    --lx-wine:var(--ndv-ruby);
+    --lx-wine-hi:#92243d;
+    --lx-wine-deep:var(--ndv-wine);
+    --lx-wine-dark:#430516;
+    --lx-gold:#dabb88;
+    --lx-gold-hi:#fff0d3;
+    --lx-gold-deep:#976b33;
+    --lx-ink:var(--ndv-ink);
+    --lx-ink2:#39262c;
+    --lx-cream:#fffcf8;
+    --lx-btn:var(--ndv-satin);
+    --lx-tile:var(--ndv-pearl);
+    --iv:var(--ndv-ink);
+    --il:var(--ndv-wine);
+    --iadd:#751b34;
+    --ihalo:var(--ndv-halo);
+  }
+
+  #canvas.flowcv, .mwin, #nd-fwin, .odpop {
+    --v3cream:var(--ndv-glass);
+    --v3ring:var(--ndv-edge);
+    --v3tile:var(--ndv-pearl);
+    --v3tring:var(--ndv-edge);
+    --v3halo:var(--ndv-halo);
+    --v3wine:var(--ndv-satin);
+    --v3gold:linear-gradient(165deg,#fff1ce,#d6b17b);
+  }
+
+  /* Светлата основа избледнява към оригиналната снимка. */
+  #stage #canvas::before {
+    background:linear-gradient(180deg,#f9f6f1 0%,#efe9df 62%,rgba(249,245,238,0));
+  }
+  html #stage #canvas > .top {
+    --ndv-text-end:34%;
+    --ndv-clear:60%;
+    background:linear-gradient(140deg,#fffefa,#f6efe6 58%,#ece2d4)!important;
+  }
+  html #stage #canvas > :is(.otop,.nctop) { --ndv-text-end:49%; --ndv-clear:78%; }
+  html.desk #stage #canvas > .top { --ndv-text-end:25%; --ndv-clear:46%; }
+  html.desk #stage #canvas > :is(.otop,.nctop) { --ndv-text-end:33%; --ndv-clear:52%; }
+  html #stage #canvas > .top .shade {
+    background:
+      linear-gradient(180deg,rgba(255,253,248,.91),rgba(255,252,246,.72) 12%,transparent 34%),
+      linear-gradient(90deg,#fffdfa 1%,rgba(255,253,248,.95) var(--ndv-text-end),transparent var(--ndv-clear))!important;
+  }
+  #stage #canvas > .top .hero-title {
+    font-family:var(--ndv-type)!important;
+    font-weight:850!important;
+    font-stretch:88%;
+    letter-spacing:-.018em;
+    color:var(--ndv-wine);
+    text-shadow:none!important;
+    filter:none!important;
+    background-image:
+      linear-gradient(105deg,transparent 40%,rgba(255,236,205,.2) 50%,transparent 60%),
+      linear-gradient(177deg,#790d29,#5a0218)!important;
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+  }
+  #stage #canvas > .top .hero-sub,
+  #stage #canvas > .top .hero-sub :is(.nd-greet,.nd-date) {
+    color:#4d0b1c!important;
+    font-family:var(--ndv-type)!important;
+    font-stretch:82%;
+    font-weight:650;
+    text-shadow:var(--ndv-halo)!important;
+  }
+  #stage #canvas > .top .hero-line { background:linear-gradient(90deg,#9a7037,#e3c696 57%,transparent); }
+  #stage #canvas > .top :is(.o-ic,.k-ic,.hero-title svg.i,.status) {
+    color:var(--ndv-wine)!important;
+    filter:none;
+  }
+  #stage #canvas > .top .status :is(.bars i,.battery b,.battery i) { background-color:var(--ndv-wine); }
+  #stage #canvas > .top .status .battery b { color:#fff; }
+  #stage #canvas > .top .ctrl {
+    color:var(--ndv-wine)!important;
+    background:rgba(255,253,248,.95)!important;
+    border-radius:50%;
+    box-shadow:0 0 0 7px rgba(255,253,248,.95),0 0 0 8px var(--ndv-line),0 5px 14px #42151f2b;
+  }
+  #stage #canvas > .top .ctrl:not(:hover) { filter:none; }
+  #stage #canvas > .top .ctrl svg.i { color:inherit!important; stroke-width:2; }
+  #stage #canvas > .top .avatar {
+    background:linear-gradient(128deg,#a67837,#fff1ce 42%,#c19753 73%,#f9e6bf);
+    box-shadow:0 0 0 2px #fff9f0,0 4px 11px #4810213b;
+  }
+  #canvas > .top .photo,
+  #canvas .tile img.ph,
+  #canvas .panel[data-row]::before,
+  #canvas .pc .pp img,
+  #canvas .ccard .ph,
+  #canvas .ccard .pp img,
+  #canvas .kside .kp .kp-ph,
+  #mwin.lxw .dgrp::before,
+  #canvas .bk .pt img,
+  .mwin :is(.ndg-img,.bimg,.tc-ph,.f-photo,.ev-photo),
+  #nd-fwin .ndg-img,
+  #root .app-frame .credit-block .branch-photo { filter:none!important; }
+
+  /* Обща стъклена повърхност и навигация. Не се засяга докът при смяна на режима. */
+  #stage #canvas > :is(.v3-glass,.iflow) {
+    background:var(--ndv-glass)!important;
+    box-shadow:inset 0 0 0 2px #fffcf7,inset 0 0 0 4px var(--ndv-line),
+      inset 0 4px 24px rgba(255,255,255,.48),0 10px 24px #29051322!important;
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  #stage #canvas > :is(.flow,.bflow,.oflow,.kflow,.nc-flow) {
+    background:linear-gradient(123deg,rgba(117,31,53,.81),rgba(70,7,26,.88) 45%,rgba(49,4,19,.9))!important;
+    box-shadow:inset 0 1px 0 #fff1dcaf,inset 0 0 0 2px #d4b37b94,0 10px 26px #2b001228!important;
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  #stage #canvas > :is(.flow,.bflow,.oflow,.kflow,.nc-flow)::before {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  #dock #dockCanvas .nav,html.rail body #ndside.lx-rail {
+    background:var(--ndv-satin)!important;
+    border-color:var(--ndv-gold);
+  }
+  #dock #dockCanvas .nav>.nv,
+  html.rail #ndside.lx-rail .sb-nav .nv {
+    font-weight:700;
+    color:#fffdfa;
+    text-shadow:0 1px 1px #380511;
+  }
+  #dock #dockCanvas .nav>.nv.on,
+  html.rail #ndside.lx-rail .sb-nav .nv.on {
+    color:#fff6e3;
+    background:linear-gradient(180deg,#a8364d80,#57091e99);
+    box-shadow:inset 0 -3px 0 #eccf98,inset 0 1px 0 #ffffff45;
+  }
+  #dock #dockCanvas .nav>.nv.on svg.i,
+  html.rail #ndside.lx-rail .sb-nav .nv.on svg.i { color:#ffe8b9; }
+
+  /* Начало. Вътрешните краища на четирите плочки остават прави. */
+  #stage #canvas > .tile[data-row] {
+    background:var(--ndv-pearl)!important;
+    box-shadow:inset 0 1px 0 #fff,0 0 0 1.5px #d9c2a0,0 0 0 5px #fffdfa,
+      0 0 0 6px #ceb28688,0 6px 12px #37141a1f!important;
+  }
+  #canvas > .tile[data-row="1"] { border-radius:27px 5px 5px; }
+  #canvas > .tile[data-row="1"] + .tile[data-row="1"] { border-radius:5px 27px 5px 5px; }
+  #canvas > .tile[data-row="2"] { border-radius:5px 5px 5px 27px; }
+  #canvas > .tile[data-row="2"] + .tile[data-row="2"] { border-radius:5px 5px 27px; }
+  #stage #canvas > .tile .gloss { background:linear-gradient(180deg,#ffffff36,transparent 18%)!important; }
+  #stage #canvas > .tile .ph {
+    -webkit-mask-image:var(--ndv-fade);
+    mask-image:var(--ndv-fade);
+  }
+  #stage #canvas > .tile :is(h3,p) {
+    color:var(--ndv-wine)!important;
+    text-shadow:var(--ndv-halo)!important;
+  }
+  #stage #canvas > .tile h3,
+  #stage #canvas > .panel :is(.ptitle,.rtitle) {
+    font-family:var(--ndv-type)!important;
+    font-weight:800!important;
+    font-stretch:85%;
+    letter-spacing:-.015em;
+  }
+  #stage #canvas > .tile p { color:var(--ndv-ink)!important; }
+  #stage #canvas > .tile .ic {
+    color:var(--ndv-wine);
+    background:linear-gradient(145deg,#fff,#fbf6ef);
+    box-shadow:0 0 0 1.5px #cfb082,inset 0 0 0 2px #fff;
+  }
+  #stage #canvas > .tile .go,
+  #stage #canvas .ccard .go {
+    background:var(--ndv-glass)!important;
+    color:var(--ndv-wine)!important;
+    box-shadow:var(--ndv-edge)!important;
+  }
+  #stage #canvas > .panel[data-row] {
+    background:var(--ndv-glass)!important;
+    box-shadow:var(--ndv-edge)!important;
+  }
+  html:not(.desk) #stage #canvas > .panel .ptitle {
+    color:white!important;
+    background:var(--ndv-satin);
+    box-shadow:inset 0 -2px 0 #d9bd8f;
+  }
+  html.desk #stage #canvas > .panel :is(.ptitle,.rtitle) {
+    color:var(--ndv-wine)!important;
+    text-shadow:var(--ndv-halo)!important;
+  }
+  #stage #canvas .panel :is(.ptitle,.rtitle,.qa) svg.i { color:#fff4de!important; }
+  #stage #canvas .panel .qa svg.i,
+  html.desk #stage #canvas .panel :is(.ptitle,.rtitle) svg.i {
+    background:var(--ndv-satin);
+    box-shadow:inset 0 1px 0 #fff6,0 0 0 1px var(--ndv-gold);
+  }
+  #stage #canvas .panel :is(.qa,.pillbtn,.linkbtn,.datepill,.daycard,.metrics,.ev,.act) {
+    background:var(--ndv-pearl)!important;
+    box-shadow:var(--ndv-edge)!important;
+    color:var(--ndv-wine)!important;
+  }
+  #stage #canvas .panel :is(.qa,.datepill,.metric span,.ev .n,.act .tx b) {
+    font-weight:700!important;
+    text-shadow:none!important;
+  }
+  #stage #canvas .panel .metric b {
+    color:var(--ndv-wine)!important;
+    -webkit-text-fill-color:var(--ndv-wine)!important;
+    filter:none!important;
+    text-shadow:none!important;
+    font-variant-numeric:tabular-nums;
+  }
+  #stage #canvas .panel .metric svg.i {
+    color:var(--ndv-wine)!important;
+    background:var(--ndv-pearl);
+    box-shadow:0 0 0 1.5px #d0b48b;
+  }
+  #stage #canvas .panel .ev .t {
+    color:#fff!important;
+    background:var(--ndv-satin)!important;
+    box-shadow:var(--ndv-bevel)!important;
+  }
+
+  /* Филтри, преглед на резултатите и бутони за добавяне. */
+  #stage #canvas :is(.i-q,.b-q,.o-q,.f-q,.nc-q,.c-ta) {
+    background:var(--ndv-pearl)!important;
+    box-shadow:var(--ndv-edge)!important;
+    color:var(--ndv-wine)!important;
+  }
+  #stage #canvas :is(.i-q,.b-q,.o-q,.f-q,.nc-q) input {
+    color:var(--ndv-ink)!important;
+    font-weight:600!important;
+  }
+  #stage #canvas :is(.i-q,.b-q,.o-q,.f-q,.nc-q) input::placeholder,
+  #stage #canvas .c-ta::placeholder {
+    color:var(--ndv-muted)!important;
+    font-style:normal!important;
+  }
+  #stage #canvas :is(.i-q,.b-q,.o-q,.f-q,.nc-q) svg.i { color:var(--ndv-wine)!important; }
+  #stage #canvas :is(.i-q,.b-q,.o-q,.f-q,.nc-q,.c-ta):focus-within {
+    box-shadow:inset 0 0 0 3px var(--ndv-ruby),0 0 0 2px #f4dfb6!important;
+  }
+  #stage #canvas :is(.b-filt,.o-filt,.i-more,.i-clear,.f-more:not(.set),.c-filter-reset,.nd-ffold-btn,.v3-sel),
+  #stage #canvas :is(.iacts .ia,.kdeal .dl,.ipanel .dl,.bchips .bc,.vb,.nc-tab,.v3-sc,.v3-view button):not(.on,[aria-pressed=true],[aria-selected=true]) {
+    background:var(--ndv-pearl)!important;
+    color:var(--ndv-wine)!important;
+    box-shadow:var(--ndv-edge)!important;
+    border-color:var(--ndv-line)!important;
+    font-weight:700;
+  }
+  #stage #canvas :is(.nd-new,.o-new,.i-go,.c-send,.f-more.set,.kdeal .dl.on,.ipanel .dl.on,.bchips .bc.on,
+    .v3-sc[aria-pressed=true],.v3-view button.on,.nc-btn.hot,.nc-tab[aria-selected=true],.mail-folders li.on) {
+    background:var(--ndv-satin)!important;
+    color:#fff!important;
+    box-shadow:var(--ndv-bevel)!important;
+    border-color:var(--ndv-gold)!important;
+    text-shadow:0 1px 1px #440213;
+    font-weight:700;
+  }
+  #stage #canvas :is(.nd-new,.o-new,.i-go,.c-send,.f-more.set,.kdeal .dl.on,.ipanel .dl.on,.bchips .bc.on,
+    .v3-sc[aria-pressed=true],.v3-view button.on,.nc-btn.hot,.nc-tab[aria-selected=true]) svg.i { color:#fff9ed!important; }
+  #stage #canvas .iflow :is(.rbar .found,.found b,.isec-h button,.ipanel .ititle,.ish span,.isec-h svg.i) {
+    color:var(--ndv-wine)!important;
+    text-shadow:none!important;
+    font-weight:700;
+  }
+  #stage #canvas .iflow .isec { border-color:var(--ndv-line); }
+  #stage #canvas .iflow .isec-h button:is(:hover,:focus-visible) { color:#9d1438!important; }
+  #stage #canvas .iflow :is(.iacts .ia.on,.vb.on) {
+    background:linear-gradient(155deg,#fff3db,#eed4a9)!important;
+    color:#58142a!important;
+    box-shadow:inset 0 0 0 2px #bd914e,0 1px 4px #54251626!important;
+  }
+  #stage #canvas .ipanel .chips {
+    border-radius:20px;
+    background:var(--ndv-pearl);
+    box-shadow:var(--ndv-edge);
+  }
+  #stage #canvas .ipanel .chips .chip {
+    background:transparent!important;
+    border-radius:0;
+    border-color:transparent;
+    box-shadow:inset 1.5px 0 0 var(--ndv-line)!important;
+  }
+  html.desk #stage #canvas .ipanel .chips .chip:first-child,
+  html:not(.desk) #stage #canvas .ipanel .chips .chip:nth-child(3n+1) { box-shadow:none!important; }
+  html:not(.desk) #stage #canvas .ipanel .chips .chip:nth-child(n+4) {
+    background:linear-gradient(var(--ndv-line),var(--ndv-line)) top / 100% 1.5px no-repeat!important;
+  }
+  #stage #canvas .ipanel .chips .chip .flab,
+  #stage #canvas .v3-sel .v3-sl small {
+    color:#64152a!important;
+    font-weight:700!important;
+  }
+  #stage #canvas .ipanel .chips .chip .val,
+  #stage #canvas .v3-sel .val { color:var(--ndv-ink)!important; }
+  html #stage #canvas .ipanel .chips .chip:is(.set,:focus-within,:hover) {
+    box-shadow:inset 0 -3px 0 var(--ndv-ruby),inset 0 0 0 1px var(--ndv-line)!important;
+    background:#fbf0e4!important;
+  }
+  html:not(.desk) #stage #canvas .ipanel .chips .flab { font-size:24px; }
+  html.desk #stage #canvas .ipanel .chips .flab { font-size:20px; }
+
+  /* Карти на имоти. Преливането се рисува върху снимката само в изглед с големи карти. */
+  #stage #canvas.icv .pc,
+  #stage #canvas .ccard,
+  #stage #canvas .bk,
+  #stage #canvas .nc-pcard,
+  #stage #canvas .olist .oc:not(.on) {
+    background-color:#fffcf8;
+    border-color:#fffdf9;
+    box-shadow:inset 0 1px 0 #fff,0 0 0 1.5px #d5bd98,0 6px 15px rgba(43,13,22,.15)!important;
+  }
+  #stage #canvas.icv .pc { background:var(--ndv-pearl); }
+  #stage #canvas.icv :is(.plist,.fcards):not(.list) .pc .pp::after,
+  #stage #canvas .cgrid .ccard .pp::after {
+    background:linear-gradient(180deg,transparent 32%,rgba(255,253,250,.16) 39%,rgba(255,253,250,.73) 50%,
+      rgba(255,253,250,.94) 61%,#fffdfa 78%,#fbf7f2);
+    box-shadow:inset 0 0 0 1px #fff9;
+  }
+  #stage #canvas.icv .pc :is(.pid,.hrt),
+  #stage #canvas .cgrid .ccard :is(.pid,.hrt),
+  #pwin.lx .lx-cb {
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+  #stage #canvas.icv .pc .pid,
+  #stage #canvas .cgrid .ccard .pid {
+    background:var(--ndv-satin);
+    color:white;
+    box-shadow:var(--ndv-bevel);
+    border-color:#e4c997;
+  }
+  #stage #canvas.icv .pc :is(.tt,.lc,.sp),
+  #stage #canvas .cgrid .ccard :is(.tt,.lc,.sp) {
+    color:var(--ndv-ink)!important;
+    text-shadow:var(--ndv-halo)!important;
+  }
+  #stage #canvas.icv .pc .tt,
+  #stage #canvas .cgrid .ccard .tt {
+    font-family:var(--ndv-type)!important;
+    font-stretch:85%;
+    font-weight:800;
+    letter-spacing:-.012em;
+  }
+  #stage #canvas.icv .pc .pr,
+  #stage #canvas .cgrid .ccard .pr,
+  #pwin.lx .lx-price {
+    color:var(--ndv-ruby)!important;
+    font-variant-numeric:tabular-nums;
+    text-shadow:none;
+  }
+  #stage #canvas.icv .pc :is(.hrt,.tg,.cam,.mn),
+  #stage #canvas .cgrid .ccard :is(.hrt,.tg,.cam,.mn) {
+    background:var(--ndv-glass);
+    box-shadow:var(--ndv-edge);
+  }
+  #stage #canvas .ccard :is(.nm,.ph-n),
+  #stage #canvas .bk .nm,
+  #stage #canvas .nc-pcard h3,
+  #stage #canvas .olist .oc:not(.on) .on2 {
+    color:var(--ndv-wine)!important;
+    font-weight:800!important;
+    text-shadow:var(--ndv-halo)!important;
+  }
+  #stage #canvas .ccard .row,
+  #stage #canvas .olist .oc:not(.on) :is(.oca,.om) {
+    color:var(--ndv-ink);
+    font-weight:600;
+    text-shadow:var(--ndv-halo);
+  }
+  #stage #canvas .olist .oc.on { box-shadow:0 0 0 3px #d4ae6e,inset 5px 0 0 #841535,0 4px 12px #350d1a26!important; }
+
+  /* Обща рамка за картите и диалозите. Вградените табове наследяват своята рамка. */
+  html body .mwin.lxw:not(.inline),
+  html body #pwin.lx .lx-card,
+  html body .odpop {
+    background:var(--ndv-glass)!important;
+    border-color:#fffbf2!important;
+    box-shadow:0 0 0 1px #c5a06f,inset 0 0 0 1px #ead8b9,0 14px 42px #29051042!important;
+  }
+  html body .mwin.lxw > .mctl .mbtn,
+  #pwin.lx .lx-ctl .lx-cb {
+    background:linear-gradient(140deg,rgba(124,16,46,.95),rgba(70,4,22,.95))!important;
+    color:#fff!important;
+    box-shadow:var(--ndv-bevel)!important;
+  }
+  #pwin.lx :is(.lx-panel,.lx-tile,.lx-arr,.lx-fav),
+  #mwin.lxw :is(.mpanel,.v3-prof,.v3-hbtn),
+  html body :is(.mwin:not(.lx),#nd-fwin) :is(.bm-prof,.tcard,.ea:not(.hot),.ba:not(.hot),.bt:not(.on)) {
+    box-shadow:var(--ndv-edge)!important;
+    border-color:var(--ndv-line);
+  }
+  #pwin.lx .lx-panel { background:var(--ndv-glass); }
+  #pwin.lx :is(.lx-wine,.lx-act.lx-wine,.lx-tab.on,.lx-badge.wine,.lx-total),
+  #mwin.lxw :is(.v3-btn.pri,.nbtn.nsave,.ma.on),
+  html body :is(.mwin:not(.lx),#nd-fwin) :is(.ea.hot,.ba.hot,.bt.on) {
+    box-shadow:var(--ndv-bevel)!important;
+    background:var(--ndv-satin)!important;
+    color:#fff!important;
+  }
+  #pwin.lx :is(.lx-h,.lx-acc>button),
+  #mwin.lxw :is(.mtitle,.v3-wt,.m-name),
+  html body :is(.mwin:not(.lx),#nd-fwin) :is(.ndg-h,.bsh,.tc-h,.ndsec>h3),
+  html body :is(.mwin:not(.lx),#nd-fwin) :is(.f-bar,.ev-bar,.bm-bar) :is(h2,h3) {
+    color:var(--ndv-wine)!important;
+    text-shadow:var(--ndv-halo)!important;
+    font-weight:800!important;
+  }
+  #pwin.lx .lx-th.on {
+    border-color:var(--ndv-wine);
+    box-shadow:0 0 0 1px #e6ca96,0 2px 6px #43071940;
+  }
+  #pwin.lx .lx-cb { background-color:rgba(66,8,27,.88); }
+  #pwin.lx .lx-sum .sp {
+    -webkit-mask-image:var(--ndv-fade);
+    mask-image:var(--ndv-fade);
+  }
+  #pwin.lx :is(.lx-loc,.lx-psub,.lx-stat span,.lx-cell span,.lx-row span,.lx-acc .row) {
+    color:var(--ndv-ink);
+    font-weight:650;
+  }
+  #pwin.lx .lx-sum h3,
+  #pwin.lx .lx-ov .lx-desc { color:var(--ndv-ink); text-shadow:var(--ndv-halo); }
+  #pwin.lx :is(.lx-stat b,.lx-cell b,.lx-row b) { font-variant-numeric:tabular-nums; }
+  #pwin.lx .lx-stat span { font-size:calc(var(--u)*15); }
+  #pwin.lx .lx-cell span { font-size:calc(var(--u)*16); }
+
+  /* Вътрешни редове от едно цяло. Външните контейнери носят релефа,
+     а отворените и затворените секции запазват снимките си. */
+  #pwin.lx :is(.lx-accs,.lx-grid,.lx-stats),
+  #mwin.lxw :is(.v3-sgrp,#m-prefs:has(>.dgrp)),
+  #stage #canvas .oflow .v3-kpi,
+  #nd-fwin #nd-f-body:has(>.ndg+.ndg,>.ndsec+.ndsec),
+  #stage #canvas .nc-stats {
+    border-radius:14px;
+    background:var(--ndv-pearl)!important;
+    box-shadow:inset 0 0 0 1px var(--ndv-line),inset 0 1px 0 #fff,0 3px 8px #2c09150c!important;
+  }
+  :is(.odpop,#odet) .od-card .od-secs {
+    box-shadow:inset 0 1.5px 0 var(--ndv-line);
+  }
+  #pwin.lx .lx-accs>.lx-acc,
+  #mwin.lxw #m-prefs>.dgrp,
+  #mwin.lxw .dgrid>.dgrp,
+  :is(.odpop,#odet) .od-card .od-secs>.od-sec {
+    border-radius:0!important;
+    border-color:transparent;
+    background-color:transparent!important;
+    box-shadow:inset 0 1.5px 0 var(--ndv-line)!important;
+  }
+  #pwin.lx .lx-accs>.lx-acc { background:transparent; }
+  #pwin.lx .lx-accs>.lx-acc:first-child,
+  #mwin.lxw #m-prefs>.dgrp:first-child,
+  :is(.odpop,#odet) .od-card .od-secs>.od-sec:first-child {
+    border-radius:14px 14px 0 0!important;
+    box-shadow:none!important;
+  }
+  #pwin.lx .lx-accs>.lx-acc:last-child,
+  #mwin.lxw #m-prefs>.dgrp:last-child,
+  :is(.odpop,#odet) .od-card .od-secs>.od-sec:last-child { border-radius:0 0 14px 14px!important; }
+  #pwin.lx .lx-accs>.lx-acc.open>button,
+  #mwin.lxw .dgrp.open>.dgh {
+    color:var(--ndv-wine)!important;
+    box-shadow:inset 4px 0 0 var(--ndv-gold);
+  }
+  #pwin.lx .lx-grid>.lx-cell,
+  #pwin.lx .lx-stats>.lx-stat,
+  #mwin.lxw .v3-sgrp>.v3-spec,
+  #stage #canvas .oflow .v3-kpi>.v3-spec,
+  #stage #canvas .nc-stats>.nc-stat {
+    border-radius:0!important;
+    border-color:transparent!important;
+    background:transparent!important;
+    box-shadow:inset -1px 0 0 var(--ndv-line),inset 0 -1px 0 #b2906538!important;
+  }
+  #mwin.lxw .dgrp .dgh {
+    color:var(--ndv-wine)!important;
+    font-weight:800!important;
+    text-shadow:var(--ndv-halo)!important;
+  }
+  #mwin.lxw .dgrp .dgh em {
+    color:#fff!important;
+    background:var(--ndv-satin)!important;
+    box-shadow:var(--ndv-bevel)!important;
+    text-shadow:none!important;
+  }
+  #mwin.lxw :is(.m-data,.m-prefs) .ditem .dl,
+  html body :is(.mwin:not(.lx),#nd-fwin) :is(.el,.lb) {
+    color:var(--ndv-wine)!important;
+    font-weight:750!important;
+    text-shadow:var(--ndv-halo)!important;
+  }
+  #mwin.lxw :is(.m-data,.m-prefs) .dgrid .ditem.view .dvv:not(.emp),
+  html body :is(.mwin:not(.lx),#nd-fwin) .ef .vv:not(.emp) {
+    color:var(--ndv-ink)!important;
+    font-weight:750!important;
+    text-shadow:var(--ndv-halo)!important;
+  }
+  #mwin.lxw :is(.m-data,.m-prefs) .dgrid .ditem.view .dvv.emp,
+  html body :is(.mwin:not(.lx),#nd-fwin) .ef .vv.emp {
+    color:#742139!important;
+    font-style:normal!important;
+    font-weight:650!important;
+  }
+  #mwin.lxw .ditem.view,
+  #nd-fwin .ndg.view .ef,
+  .odpop .v3-rows .v3-kv { box-shadow:0 1px 0 var(--ndv-line); }
+  #nd-fwin #nd-f-body:has(>.ndg+.ndg,>.ndsec+.ndsec)>:is(.ndg,.ndsec),
+  html body .mwin.lxw .bmcv .bsec {
+    border-radius:0!important;
+    background-color:transparent!important;
+    box-shadow:inset 0 1.5px 0 var(--ndv-line)!important;
+  }
+  #nd-fwin #nd-f-body:has(>.ndg+.ndg,>.ndsec+.ndsec)>:is(.ndg,.ndsec):first-child {
+    border-radius:14px 14px 0 0!important;
+    box-shadow:none!important;
+  }
+  html body :is(.mwin:not(.lx),#nd-fwin) .ef .in:not(:focus,[aria-invalid=true],:disabled),
+  #mwin.lxw .ditem:not(.saved) .din:not(:focus,[aria-invalid=true],:disabled) {
+    background-color:#fffcf9!important;
+    color:var(--ndv-ink)!important;
+    box-shadow:inset 0 -2px 0 var(--ndv-line),inset 0 1px 0 #fff!important;
+  }
+  html body :is(.mwin:not(.lx),#nd-fwin) .ef .in:focus,
+  #mwin.lxw .ditem .din:focus {
+    box-shadow:inset 0 0 0 2px var(--ndv-ruby),0 0 0 2px #f3deba!important;
+  }
+
+  /* Наеми, компании, сделки, календар, поща, договори и ново строителство. */
+  #stage #canvas :is(.v3-ttl,.nc-lhead h2,.nc-load) {
+    color:#fffcf6!important;
+    text-shadow:0 1px 2px #3a0312;
+  }
+  #stage #canvas :is(.kp,.od-card,.v3-esec,.od-case,.nc-strip,.nc-sbar,.nbk,.c-comp) {
+    border-color:#dac4a7;
+    box-shadow:var(--ndv-edge);
+  }
+  #stage #canvas :is(.v3-kpi .v3-spec,.r-specs .v3-spec,.nc-stat,.bst) b,
+  .odpop :is(.r-amt,.r-st,.r-specs .v3-spec b),
+  #stage #canvas :is(.kg-t,.kev .kt,.v3-sc em) { font-variant-numeric:tabular-nums; }
+  #stage #canvas :is(.nc-strip,.c-send) { background:var(--ndv-satin); }
+  #stage #canvas .nc-row .k { color:var(--ndv-wine); font-weight:700; }
+  #stage #canvas .nc-row .v:not(.emp) { color:var(--ndv-ink); font-weight:750; }
+  #stage #canvas .nc-pcard .loc,
+  #stage #canvas .nc-pcard .meta { color:var(--ndv-muted); }
+  #stage #canvas :is(.mail-folders,.o-pop,.b-pop) {
+    background:var(--ndv-pearl);
+    box-shadow:var(--ndv-edge);
+  }
+  #stage #canvas :is(.v3-sc,.nc-tab,.kq,.v3-edit,.v3-sel,.v3-kpi .v3-spec) { text-shadow:none; }
+  #stage #canvas .oflow :is(.v4-tw,.v4-docs,.v4-step,.v4-dyn,.v4-col,.v4-s:not(.big,.neg)) {
+    box-shadow:var(--ndv-edge);
+    border-color:var(--ndv-line);
+  }
+  #stage #canvas .oflow .v4-tw>.v4-tr:not(.v4-th) {
+    box-shadow:inset 0 -1px 0 var(--ndv-line);
+    color:var(--ndv-ink);
+    font-weight:600;
+  }
+  #stage #canvas .oflow :is(.v4-s b,.v4-col b,.v4-tot b) { font-variant-numeric:tabular-nums; }
+  #stage #canvas .oflow #dhost .ndrow .tx b { color:var(--ndv-wine); font-weight:800; }
+  #stage #canvas .od-h h2 { font-weight:700; }
+  #stage #canvas .od-h:has(h2) { border-color:var(--ndv-gold); }
+  #stage #canvas .c-comp .c-ta { color:var(--ndv-ink)!important; }
+  #stage #canvas .c-comp .c-send { color:white!important; }
+
+  /* Банкови справки. Палитрата и логотипът на избраната банка се запазват. */
+  #root .app-frame {
+    border-color:#cfad77;
+    background:var(--ndv-glass);
+    box-shadow:inset 0 1px 0 white,0 12px 32px #29051033;
+  }
+  #root .app-frame :is(.top-ribbon,.section-ribbon)::before,
+  #root .app-frame .red-button {
+    background:var(--ndv-satin);
+    box-shadow:var(--ndv-bevel);
+    border-color:var(--ndv-gold);
+  }
+  #root .app-frame :is(.summary,.bank-selector,.client-docs,.cream-button:not(.red-button)) {
+    background:var(--ndv-pearl);
+    box-shadow:var(--ndv-edge);
+    border-color:var(--ndv-line);
+  }
+  #root .app-frame :is(.property-info h1,.summary-info h1,.summary-price,.property-price) {
+    color:var(--ndv-wine);
+    text-shadow:var(--ndv-halo);
+  }
+  #root .app-frame :is(.property-price,.summary-price,.fee-amount,.payment-number,.interest-number) {
+    font-variant-numeric:tabular-nums;
+  }
+  #root .app-frame .bank-tile.selected {
+    box-shadow:0 0 0 2px #e8c27d,0 3px 8px #3410172e;
+  }
+  #root .app-frame .property-documents { background:var(--ndv-pearl); box-shadow:var(--ndv-edge); }
+  #root .app-frame .doc-section .doc-row {
+    border-radius:0;
+    border-color:transparent;
+    box-shadow:inset 0 -1px 0 var(--ndv-line);
+  }
+}
+@media screen {
+  /* Матово стъкло зад логото и менюто. Всички действия са оригинални. */
+  html:not(.rail) #stage #canvas > .top .swoosh {
+    opacity:0;
+    pointer-events:none;
+  }
+  html:not(.rail) #stage #canvas > .top .shade {
+    background:
+      linear-gradient(180deg,#ffffffda 0,#fffdf5cd 154px,#d8bb80 156px,transparent 159px),
+      linear-gradient(90deg,#fffdfa 1%,rgba(255,253,248,.94) var(--ndv-text-end),transparent var(--ndv-clear))!important;
+  }
+  html:not(.rail) #stage #canvas > .top :is(.logo-link,img.logo) {
+    left:32px!important; top:27px!important; width:267px!important;
+  }
+  #stage #canvas > .top img:is(.logo,.logo-img),#canvas .v3-logo[src$="logo-v2.png"] {
+    content:url(../nd-visual/brand.svg);
+    object-fit:contain; mix-blend-mode:normal; height:auto;
+  }
+  #stage #canvas > .top .status[aria-hidden="true"] {visibility:hidden}
+  #stage #canvas > .top img.photo[src$="hero-villa.webp"],
+  #stage #canvas > .top img.photo[src$="hero-villa.jpg"] {
+    content:url(../nd-visual/shumen-office.webp); object-fit:cover; object-position:50% 50%;
+  }
+  #stage #canvas > .top:is(.itop,.nctop) img.photo[src$="hero-villa.jpg"] {
+    content:url(../nd-visual/hero-shumen.webp); object-fit:cover; object-position:center 55%;
+    height:100%!important;
+  }
+  html:not(.desk) #stage #canvas .tile h3 {font-weight:800; font-family:var(--ndv-type); letter-spacing:-.3px}
+  html:not(.desk) #stage #canvas > .top .hero-title {font-stretch:96%; font-weight:800!important}
+}
+
+@media screen {
+  /* Фотографски фон за формите. Прозрачността е само в снимката,
+     а не в текста, полетата или бутоните над нея. */
+  :root {
+    --ndv-office:url(../nd-visual/shumen-office.webp);
+    --ndv-home:url(../nd-visual/hero-shumen.webp);
+    --ndv-sea:url(../nd-visual/coast.webp);
+    --ndv-villa:url(../nd-visual/villa.webp);
+    --ndv-sweep:linear-gradient(90deg,#fffdfa 36%,rgba(255,253,250,.96) 44%,
+      rgba(255,253,250,.76) 53%,rgba(255,253,250,.2) 66%,transparent 77%);
+    --ndv-head-fade:linear-gradient(90deg,#fffdfa 38%,#fffdfaf2 51%,#fffdfa47 70%,transparent 81%);
+    --ndv-field-fade:linear-gradient(180deg,#000 0 25px,#000b 48px,#0003 88px,#0002 100%);
+    --ndv-bank-fade:linear-gradient(180deg,#fffdfa12,#fffdfac9 65px,#fffdfad9 65%,#fffdfa);
+  }
+
+  /* Самостоятелни прозорци и вградени форми. При налична отделна
+     снимка оставяме заглавието върху същата светла основа. */
+  html body :is(.mwin:not(.lx),#nd-fwin) :is(.f-bar,.ev-bar,.bm-bar) {
+    background:var(--ndv-head-fade),var(--ndv-office) right 49% / 65% auto no-repeat,#fffdfa!important;
+    box-shadow:inset 0 -1px 0 var(--ndv-line)!important;
+  }
+  html body #nd-fwin:not(.inline) .f-bar:has(+.f-photo[style*="url("]) {
+    background:var(--ndv-pearl)!important;
+    box-shadow:none!important;
+  }
+  html body #nd-fwin #nd-f-photo {
+    filter:none!important;
+    background-position:65% 54%;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0%,#0001 11%,#000a 42%,#000 69%),
+      linear-gradient(180deg,#000 52%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,transparent 0%,#0001 11%,#000a 42%,#000 69%),
+      linear-gradient(180deg,#000 52%,transparent 100%);
+    mask-composite:intersect;
+  }
+  html body #nd-fwin :is(.ndg,.ndsec)>.ndg-img,
+  html body .mwin.lxw .bmcv .bsec .bimg,
+  html body .mwin.lxw :is(.ev-left,.ev-right,.v3-fs)::after {
+    filter:none!important;
+    -webkit-mask-image:var(--ndv-fade),var(--ndv-field-fade)!important;
+    -webkit-mask-composite:source-in!important;
+    mask-image:var(--ndv-fade),var(--ndv-field-fade)!important;
+    mask-composite:intersect!important;
+  }
+  .mwin.lxw :is(.bmcv,.ev-left,.ev-right,.v3-fs) { --crm-scene:var(--ndv-office); }
+  .mwin.lxw .ev-right { --crm-scene:var(--ndv-home); }
+  .mwin.lxw :is(.ev-left,.ev-right,.v3-fs)::after {
+    --ndv-field-fade:linear-gradient(180deg,#000 0% 26%,#0008 53%,transparent 100%);
+  }
+  html body #nd-fwin :is(.ndg,.ndsec)>.ndg-img[style*="nd/ph"] {
+    background-image:var(--ndv-section-photo,var(--ndv-office))!important;
+    background-position:center 55%;
+    background-size:cover;
+  }
+  #nd-fwin #nd-f-body>:is(.ndg,.ndsec):nth-child(3n+2) { --ndv-section-photo:var(--ndv-home); }
+  #nd-fwin #nd-f-body>:is(.ndg,.ndsec):nth-child(3n) { --ndv-section-photo:var(--ndv-villa); }
+
+  /* Клиентски профил и секции с предпочитания. */
+  html #mwin.lxw #mcv :is(.v3-prof,.m-act,.m-notes,.m-data,.m-prefs,.v3-quick) {
+    --crm-scene:var(--ndv-office);
+  }
+  html #mwin.lxw #mcv :is(.m-data,.m-prefs) { --crm-scene:var(--ndv-villa); }
+  html #mwin.lxw #mcv .m-notes { --crm-scene:var(--ndv-home); }
+  html #mwin.lxw #mcv .v3-prof::before,
+  html #mwin.lxw #mcv :is(.m-data,.m-act,.m-notes,.m-prefs,.v3-quick)::after {
+    filter:none!important;
+    -webkit-mask-image:var(--ndv-fade)!important;
+    mask-image:var(--ndv-fade)!important;
+  }
+  html #mwin.lxw #mcv .m-data::after {
+    --ndv-fade:linear-gradient(90deg,transparent,#0001 21%,#0005 57%,#000a 96%);
+  }
+  html.desk #mwin.lxw #mcv .m-data::after {
+    --ndv-fade:linear-gradient(90deg,transparent,#0002 25%,#000b 57%,#000 89%);
+  }
+  html #mwin.lxw #mcv :is(.m-act,.m-notes,.m-prefs,.v3-quick)::after {
+    --ndv-fade:linear-gradient(90deg,transparent,#0002 30%,#0008 82%,#0009);
+  }
+  #mwin.lxw #m-prefs .dgrp[data-g="0"] { --ndv-choice:var(--ndv-villa); }
+  #mwin.lxw #m-prefs .dgrp[data-g="1"] { --ndv-choice:var(--ndv-sea); }
+  #mwin.lxw #m-prefs .dgrp>.dgh {
+    background:var(--ndv-head-fade),var(--ndv-choice,var(--ndv-office)) right 55% / 57% auto no-repeat,#fffdfa!important;
+    border-radius:inherit;
+  }
+  #mwin.lxw #m-prefs .dgrp:not(:first-child)>.dgh {
+    box-shadow:inset 0 1.5px 0 var(--ndv-line);
+  }
+  #mwin.lxw #m-prefs .dgrp.open>.dgh {
+    box-shadow:inset 4px 0 0 var(--ndv-gold),inset 0 1.5px 0 var(--ndv-line);
+  }
+  #mwin.lxw #m-prefs .dgh svg.i:last-child {
+    color:var(--ndv-wine);
+    background-color:#fffcf6eb;
+    border-radius:50%;
+    box-shadow:0 0 0 2px #fffcf6eb;
+    filter:none;
+  }
+  #mwin.lxw #mcv :is(.m-data,.m-prefs) .ditem.view :is(.dvv,.dro) {
+    text-shadow:0 0 2px white,0 0 5px white,0 0 9px white!important;
+  }
+
+  /* Калкулатори в бързите действия и сделките. Изчислените стойности
+     са на обща основа. Водещите резултати остават на отделни редове. */
+  #nd-fwin:has(#c-price) #nd-f-photo[style*="nd/ph"] { background-image:var(--ndv-home)!important; }
+  #nd-fwin #nd-f-body .ndg:has(#c-price,#k-res) { --ndv-section-photo:var(--ndv-office); }
+  #nd-fwin :is(#c-res,#k-res).ndres {
+    background:var(--ndv-pearl);
+    border-radius:16px;
+    box-shadow:var(--ndv-edge);
+  }
+  #nd-fwin :is(#c-res,#k-res).ndres>div:not(.big) {
+    background:transparent!important;
+    box-shadow:inset 0 -1px 0 var(--ndv-line);
+    border-radius:0;
+  }
+  #nd-fwin :is(#c-res,#k-res).ndres>div.big {
+    background:var(--ndv-sweep),var(--ndv-result-photo,var(--ndv-office)) right 55% / 62% auto no-repeat,#fffdfa!important;
+    border-radius:0;
+    box-shadow:inset 0 1px 0 var(--ndv-line),inset 0 -1px 0 var(--ndv-line)!important;
+  }
+  #nd-fwin :is(#c-res,#k-res).ndres>div.big~div.big { --ndv-result-photo:var(--ndv-villa); }
+  #nd-fwin :is(#c-res,#k-res).ndres>div :is(span,b) {
+    color:var(--ndv-ink)!important;
+    font-family:var(--ndv-type)!important;
+    font-weight:750;
+    font-variant-numeric:tabular-nums;
+    text-shadow:var(--ndv-halo);
+  }
+  #nd-fwin :is(#c-res,#k-res).ndres>div span,
+  #nd-fwin :is(#c-res,#k-res).ndres>div.big b { color:var(--ndv-wine)!important; }
+
+  /* Банкови справки и прозорци за заявки. Изключени са прегледите на
+     документи и снимки, галерията на имота и логото на банката. */
+  #root .app-frame .credit-block .calc-panel { --ndv-form-photo:var(--ndv-home); }
+  #root .app-frame .credit-block .note-card:first-child { --ndv-form-photo:var(--ndv-sea); }
+  #root .app-frame .credit-block .offer-pane { --ndv-form-photo:var(--ndv-villa); }
+  #root .app-frame .credit-block :is(.client-panel,.calc-panel,.note-card,.offer-pane),
+  #root .modal-overlay .modal-card:not(.modal-image,.modal-document) {
+    background:var(--ndv-bank-fade),var(--ndv-sweep),
+      var(--ndv-form-photo,var(--ndv-office)) center 50% / cover no-repeat,#fffdfa!important;
+    color:var(--ndv-ink)!important;
+    border-color:#ddc8aa!important;
+    box-shadow:var(--ndv-edge)!important;
+  }
+  #root .app-frame .credit-block :is(.green-panel,.note-card,.offer-pane) h2,
+  #root .modal-overlay .modal-card:not(.modal-image,.modal-document) h2,
+  #root :is(.credit-block,.modal-card) .form-field label {
+    color:var(--ndv-wine)!important;
+    font-weight:750;
+    text-shadow:var(--ndv-halo);
+  }
+  #root :is(.credit-block,.modal-card) .input-wrap:not(:focus-within) {
+    background:var(--ndv-pearl);
+    border-color:#cdbb9f;
+    box-shadow:inset 0 -1px 0 var(--ndv-line);
+  }
+  #root .app-frame .credit-block .payment-box {
+    background:linear-gradient(90deg,#fffdfa 45%,#fffdfae8 68%,#fffdfa66),
+      var(--ndv-villa) right 56% / 60% auto no-repeat,#fffdfa!important;
+    color:var(--ndv-wine)!important;
+    text-shadow:var(--ndv-halo);
+    box-shadow:var(--ndv-edge)!important;
+  }
+  #root .app-frame .credit-block :is(.payment-number,.interest-number,.loan-value) {
+    font-variant-numeric:tabular-nums;
+    text-shadow:var(--ndv-halo);
+  }
+}

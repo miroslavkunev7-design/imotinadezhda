@@ -1,0 +1,279 @@
+/* Public information and credit calculator. The original print rules stay independent. */
+@media screen {
+  body:has(> main.wrap > .calculator > #mortgage-form),
+  body:has(> main > section.card):has(> header > a.brand) {
+    --ndi-wine: #70001f;
+    --ndi-ink: #27161c;
+    --ndi-mute: #514249;
+    --ndi-edge: #d3b480;
+    --ndi-line: #e4d7c6;
+    --ndi-satin:
+      linear-gradient(124deg, transparent 31%, #39001446 31.2%, transparent 52%),
+      linear-gradient(143deg, transparent 65%, #fa77810f 65.2%, transparent 87%),
+      linear-gradient(113deg, #490016, #800321 53%, #510014);
+    --ndi-ivory: linear-gradient(145deg, #fff, #fffaf4);
+    --ndi-card: inset 0 1px 0 #fff, 0 7px 22px #42051c17;
+    --ndi-sheen: inset 0 1px 0 #ffffff45, 0 3px 8px #2c031429;
+    --ndi-fold: linear-gradient(125deg,
+      transparent calc(100% - var(--ndi-tip, 1.65rem) - 3px),
+      #ad7a37 calc(100% - var(--ndi-tip, 1.65rem) - 2.5px),
+      #f9e1aa calc(100% - var(--ndi-tip, 1.65rem) - 1px),
+      #fffaf3 calc(100% - var(--ndi-tip, 1.65rem)));
+    --ndi-face: Arial, "Helvetica Neue", sans-serif;
+    background: linear-gradient(150deg, #fff, #faf6f0);
+    color: var(--ndi-ink);
+    font-family: var(--ndi-face);
+  }
+
+  /* Same sloping logo plate and champagne inlay at both breakpoints. */
+  html:has(body > main.wrap > .calculator > #mortgage-form) { background: #faf6f0; }
+  body:has(> main.wrap > .calculator > #mortgage-form) > .site-header {
+    color: white;
+    background:
+      linear-gradient(90deg, #fff max(0px, calc(50% - 34rem)), transparent 0),
+      var(--ndi-satin);
+    border-bottom-color: var(--ndi-edge);
+    box-shadow: var(--ndi-sheen);
+  }
+  body:has(> main.wrap > .calculator > #mortgage-form) .site-header nav.wrap {
+    --ndi-cut: min(42%, 15.75rem);
+    width: min(100%, 68rem);
+    min-height: clamp(4.5rem, 19.5vw, 6.5rem);
+    padding-inline: clamp(.55rem, 3vw, 1.35rem);
+    background: linear-gradient(114deg, white calc(var(--ndi-cut) - 4px),
+      #f7dcaa calc(var(--ndi-cut) - 3px), #b78847 calc(var(--ndi-cut) - 1px),
+      transparent var(--ndi-cut));
+  }
+  body:has(> main.wrap > .calculator > #mortgage-form) .site-header .brand {
+    background: none;
+    padding: 0;
+  }
+  body:has(> main.wrap > .calculator > #mortgage-form) .site-header .brand img {
+    content: url("/mobile/nd-visual/brand.svg");
+    width: min(33vw, 11.5rem);
+    height: auto;
+  }
+  body:has(> main.wrap > .calculator > #mortgage-form) .site-header a:not(.brand) {
+    max-width: 53%;
+    font-size: clamp(.95rem, 3.9vw, 1.18rem);
+    line-height: 1.25;
+    text-align: right;
+    text-decoration: none;
+  }
+  body:has(> main.wrap > .calculator > #mortgage-form) .site-header a:not(.brand)::after {
+    content: ""; display:inline-block; margin-left:7px; width:15px; height:15px; background:url(/mobile/nd-visual/northeast.svg) center/contain no-repeat; filter:brightness(0) invert(1);
+    color: #ffe0ac;
+  }
+  main.wrap:has(> .calculator > #mortgage-form) {
+    width: min(100%, 68rem);
+    padding-block: 0 1.6rem;
+  }
+  main.wrap:has(> .calculator > #mortgage-form) .intro {
+    margin: 0;
+    padding: clamp(1.35rem, 5vw, 3.25rem) clamp(1rem, 4vw, 2rem);
+    min-height: clamp(12.5rem, 45vw, 19rem);
+    background:
+      linear-gradient(90deg, #1d0712ca, #18040e94 35%, #16061330 62%, transparent 84%),
+      linear-gradient(0deg, #2c061040, transparent 38%),
+      url("/mobile/nd-visual/villa.webp") 48% 54% / cover no-repeat, #491121;
+    color: white;
+    text-shadow: 0 1px 4px #180410b8;
+  }
+  main.wrap:has(> .calculator > #mortgage-form) .intro h1 {
+    font: 800 clamp(1.85rem, 5vw, 3.35rem)/1.04 var(--ndi-face);
+    letter-spacing: -.025em;
+    max-width: 12ch;
+    color: white;
+  }
+  main.wrap:has(> .calculator > #mortgage-form) .intro p {
+    max-width: min(24rem, 65%);
+    font-size: clamp(1rem, 2vw, 1.17rem);
+    font-weight: 600;
+    line-height: 1.32;
+  }
+
+  /* The form and live result are two parts of one surface. */
+  .calculator:has(> #mortgage-form) {
+    --ndi-pad: clamp(1rem, 3vw, 1.75rem);
+    border-color: var(--ndi-line);
+    border-top-color: var(--ndi-edge);
+    border-radius: 0;
+    background: var(--ndi-ivory);
+    box-shadow: var(--ndi-card);
+  }
+  .calculator > #mortgage-form, .calculator > #mortgage-form + .summary { padding: var(--ndi-pad); }
+  .calculator > #mortgage-form > h2,
+  .calculator > #mortgage-form + .summary #result-title {
+    font: 800 clamp(1.22rem, 2.4vw, 1.65rem)/1.17 var(--ndi-face);
+    letter-spacing: -.015em;
+    color: #fff;
+  }
+  .calculator > #mortgage-form > h2 {
+    margin: calc(-1 * var(--ndi-pad)) calc(-1 * var(--ndi-pad)) 0;
+    padding: .8rem 2.85rem .8rem var(--ndi-pad);
+    background: var(--ndi-fold), var(--ndi-satin);
+    border-bottom: 1px solid var(--ndi-edge);
+  }
+  .calculator > #mortgage-form .fields {
+    align-items: end;
+    background: linear-gradient(var(--ndi-line), var(--ndi-line)) center / 1px 100% no-repeat;
+    column-gap: 1.45rem;
+  }
+  .calculator > #mortgage-form .fields label {
+    color: var(--ndi-wine);
+    font-weight: 700;
+    line-height: 1.23;
+  }
+  .calculator > #mortgage-form .fields input {
+    color: var(--ndi-ink);
+    background: white;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 1.08rem;
+    border-radius: .24rem;
+    box-shadow: inset 0 2px 5px #30031109;
+  }
+  .calculator > #mortgage-form .fields input:not([aria-invalid="true"]) { border-color: #aa9481; }
+  .calculator > #mortgage-form .fields input[aria-invalid="true"] { background: #fff4f4; }
+  .calculator > #mortgage-form button[type="submit"],
+  body:has(> header > a.brand) > main > section.card .btn {
+    color: white;
+    background: var(--ndi-fold), var(--ndi-satin);
+    border-color: var(--ndi-edge);
+    border-radius: .17rem;
+    box-shadow: var(--ndi-sheen);
+    padding-inline: 1.15rem 2.6rem;
+  }
+  .calculator > #mortgage-form button[type="submit"]:hover,
+  body:has(> header > a.brand) > main > section.card .btn:hover {
+    background: var(--ndi-fold), #820626;
+  }
+  /* The image blends horizontally into the heading and vertically before financial data. */
+  .calculator > #mortgage-form + .summary {
+    --ndi-fade: linear-gradient(92deg, #500017 5%, #60051dfa 34%, #5b021eca 57%, transparent 84%);
+    color: white;
+    background:
+      var(--ndi-fold),
+      linear-gradient(0deg, #500017, #500017 calc(100% - 9.5rem), transparent calc(100% - 3.6rem)),
+      var(--ndi-fade),
+      url("/mobile/nd-visual/shumen-office.webp") right top / max(100%, 20rem) auto no-repeat, #500017;
+    border-color: var(--ndi-edge);
+    box-shadow: inset 0 1px 0 #ffffff38;
+  }
+  .calculator > #mortgage-form + .summary:has(> #result[hidden]) {
+    background:
+      var(--ndi-fold), var(--ndi-fade),
+      url("/mobile/nd-visual/shumen-office.webp") 59% 55% / cover no-repeat, #500017;
+    min-height: clamp(10rem, 32vw, 14rem);
+  }
+  .calculator > #mortgage-form + .summary :is(#result-title, #before-result, .monthly) {
+    max-width: 62%;
+    text-shadow: 0 1px 3px #370514a3;
+  }
+  .calculator > #mortgage-form + .summary :is(#before-result, #conditions, .terms) {
+    color: #fff9f3;
+    line-height: 1.42;
+  }
+  .calculator > #mortgage-form + .summary #conditions { max-width: 66%; }
+  .calculator > #mortgage-form + .summary .monthly {
+    color: #ffebc5;
+    font-variant-numeric: tabular-nums;
+  }
+  .calculator > #mortgage-form + .summary dl > div { border-color: #f1d6ac6b; }
+  .calculator > #mortgage-form + .summary #print-result {
+    background: var(--ndi-ivory);
+    color: var(--ndi-wine);
+    border-color: var(--ndi-edge);
+    border-radius: .2rem;
+    box-shadow: var(--ndi-sheen);
+  }
+  .calculator > #mortgage-form + .summary #print-result:hover { background: #fce8c5; }
+  .calculator > #mortgage-form + .summary :focus-visible,
+  body:has(> main.wrap > .calculator > #mortgage-form) .site-header a:not(.brand):focus-visible {
+    outline-color: #fff0cb;
+  }
+  main.wrap:has(> .calculator > #mortgage-form) .next-step {
+    padding-inline: clamp(1rem, 3vw, 1.75rem);
+    color: var(--ndi-mute);
+  }
+  @media (max-width: 350px) {
+    .calculator > #mortgage-form .fields { background: none; }
+  }
+  @media (max-width: 670px) {
+    main.wrap:has(> .calculator > #mortgage-form) .intro {
+      background:
+        linear-gradient(95deg, #190610cb, #23061194 39%, transparent 88%),
+        linear-gradient(0deg, #28051552, transparent 40%),
+        url("/mobile/nd-visual/villa.webp") 46% 52% / cover no-repeat, #491121;
+    }
+  }
+
+  /* Public policy. A single page of text, divided at each numbered section. */
+  body:has(> main > section.card):has(> header > a.brand) > header {
+    text-align: left;
+    padding: clamp(1.25rem, 3vw, 2.2rem) max(1.25rem, calc(50% - 26rem)) 3.25rem;
+    background:
+      var(--ndi-fold), linear-gradient(96deg, #4a0018 4%, #60031df5 34%, #4f0119d4 52%, transparent 85%),
+      url("/mobile/nd-visual/shumen-office.webp") right 55% / max(70%, 30rem) auto no-repeat, #4a0018;
+    border-bottom-color: var(--ndi-edge);
+    box-shadow: var(--ndi-sheen);
+  }
+  body:has(> main > section.card):has(> header > a.brand) > header::before {
+    background: none;
+    border-color: transparent;
+    filter: none;
+  }
+  body:has(> main > section.card) > header > a.brand {
+    background: var(--ndi-ivory);
+    box-shadow: var(--ndi-sheen);
+    color: var(--ndi-wine);
+    border-color: var(--ndi-edge);
+    border-radius: 2px;
+    font-family: var(--ndi-face);
+  }
+  body:has(> main > section.card):has(> header > a.brand) > header :is(h1, p) {
+    max-width: min(65%, 31rem);
+    color: #fff;
+    text-shadow: 0 1px 4px #360316aa;
+  }
+  body:has(> main > section.card):has(> header > a.brand) > header h1 {
+    background: none;
+    font: 800 clamp(1.48rem, 6.3vw, 2.9rem)/1.1 var(--ndi-face);
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+  body:has(> header > a.brand) > main:has(> section.card) {
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--ndi-line), var(--ndi-card);
+    border-radius: 2px;
+  }
+  body:has(> header > a.brand) > main > section.card {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body:has(> header > a.brand) > main > section.card > h2 {
+    color: var(--ndi-wine);
+    background: linear-gradient(125deg, transparent calc(100% - 1rem - 2px), #d9b469 calc(100% - 1rem), #65011f 0),
+                linear-gradient(90deg, #fbf5ec, #fff);
+    font-family: var(--ndi-face);
+    border-radius: 0;
+    border-bottom-color: var(--ndi-line);
+    box-shadow: inset 3px 0 0 var(--ndi-edge);
+  }
+  body:has(> header > a.brand) > main > section.card > h3 { color: var(--ndi-wine); }
+  body:has(> header > a.brand) > main > section.card :is(p:not(.meta), li) {
+    font-size: 1rem;
+    color: var(--ndi-ink);
+    overflow-wrap: anywhere;
+  }
+  body:has(> header > a.brand) > main > section.card .meta { color: var(--ndi-mute); }
+  body:has(> header > a.brand) > main > section.card a:not(.btn) {
+    color: var(--ndi-wine);
+    text-underline-offset: .17em;
+    text-decoration-color: #ac7c7f;
+  }
+}
