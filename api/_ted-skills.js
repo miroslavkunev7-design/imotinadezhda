@@ -1195,8 +1195,7 @@ const tools = {
       if (!ctx.token) throw new ToolError("Влезте в CRM.", 401);
       if (!i.user_text && !i.assistant_text) return { saved: false };
       const MEM = require("./_ted-memory.js");
-      await MEM.save(ctx.token, ctx.userId, i.case_id || null, i.user_text || "", i.assistant_text || "", { meta: { source: i.source || "n8n" } });
-      return { saved: true, case_id: i.case_id || null };
+      return MEM.save(ctx.token, ctx.userId, i.case_id || null, i.user_text || "", i.assistant_text || "", { meta: { source: i.source || "n8n" } });
     }
   },
   /* „Събиране на имоти и клиенти“ – същото като find_owner_listings / collect_page в чата на сайта, достъпно и за агента в n8n през /api/tools */
@@ -1206,7 +1205,9 @@ const tools = {
     run: async (ctx, i) => {
       if (!ctx.token) throw new ToolError("Влезте в CRM.", 401);
       const OWNERS = require("./_owners.js");
-      return OWNERS.findOwners({ token: ctx.token, staff: true }, Object.assign({ budget_ms: 45000 }, i));
+      const result = await OWNERS.findOwners({ token: ctx.token, staff: true }, Object.assign({ budget_ms: 45000 }, i));
+      if (!result.ok) throw new ToolError(result.error, i.place || i.region ? 502 : 400);
+      return result;
     }
   },
   "listings.collect_page": {
@@ -1215,19 +1216,13 @@ const tools = {
     run: async (ctx, i) => {
       if (!ctx.token) throw new ToolError("Влезте в CRM.", 401);
       if (!i.url && !i.text) throw new ToolError("Дай линк (url) или текст на поста (text).");
-      const r = await fetch("https://imotinadezhda.bg/api/collect", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ctx.token }, body: JSON.stringify({ url: i.url || "", text: i.text || "", source: i.source || "", keywords: i.keywords || "без посредник, от собственик, без комисионна, лично", properties: true, clients: true }) });
+      const r = await fetch((ctx.origin || "https://imotinadezhda.bg") + "/api/collect", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ctx.token }, body: JSON.stringify({ url: i.url || "", text: i.text || "", source: i.source || "", keywords: i.keywords || "без посредник, от собственик, без комисионна, лично", properties: true, clients: true }) });
       const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status }));
-      if (!j || !j.ok) throw new ToolError((j && j.error) || "Страницата не се прочете", 502);
+      if (!r.ok || !j || !j.ok) throw new ToolError((j && (j.error || j.reason)) || "Страницата не се прочете", 502);
       const items = Array.isArray(j.items) ? j.items : [];
-      let saved = 0;
-      if (items.length) {
-        const nk = (x) => String(x.phone || "").split(",")[0].trim() + "|" + String(x.text || x.title || "").toLowerCase().replace(/[^a-zа-я0-9]+/gi, " ").trim().slice(0, 120);
-        const { data: ex } = await ctx.sb.from("nd_collected").select("data");
-        const have = new Set((ex || []).map((r2) => nk(r2.data || {})));
-        const rows = items.filter((x) => !have.has(nk(x))).map((x) => ({ name: x.title || x.name || "Обява", data: Object.assign({}, x, { source: i.source || x.source || "", found_by: "Тед" }) }));
-        if (rows.length) { const { error } = await ctx.sb.from("nd_collected").insert(rows); if (!error) saved = rows.length; }
-      }
-      return { found: items.length, saved_to_collected: saved, skipped: j.skipped || {}, items: items.slice(0, 20).map((x) => ({ kind: x.kind, title: x.title, price: x.price, city: x.city, hood: x.hood, phone: x.phone, name: x.name, link: x.link, wants: x.wants || undefined })), note: "Записани са в „Събрани“; оттам „Запамети в архив“ ги прехвърля в Имоти/Клиенти." };
+      const records = items.map((item) => ({ ...item, source: i.source || item.source || "", found_by: "Тед" }));
+      const saved = await require("./_collected.js").saveCollected(ctx.token, records);
+      return { ...saved, found: items.length, skipped: j.skipped || {}, items: items.slice(0, 20).map((x) => ({ kind: x.kind, title: x.title, price: x.price, city: x.city, hood: x.hood, phone: x.phone, name: x.name, link: x.link, wants: x.wants || undefined })) };
     }
   },
   /* ---------- конектори (Плъгини → Конектори; api/_connectors.js) ----------

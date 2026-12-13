@@ -3,7 +3,7 @@
 // го препраща към N8N_AGENT_URL със същото тяло като чата в CRM (message, sessionId, accessToken, toolsUrl, model,
 // mode, case_id, page, attachments). n8n ползва /api/tools с токена на служителя – същите права и инструменти.
 // Прикачените файлове се качват в nd-files/ted-chat/<гггг-мм>/ с токена на служителя (както в чата на CRM).
-// Нищо не се повтаря: при отказ на n8n (HTTP 5xx / няма връзка) отговаря вграденият Тед, както в чата на CRM.
+// Само доказан отказ преди стартиране на webhook-а позволява изпълнение чрез вградения Тед.
 "use strict";
 const crypto = require("crypto");
 
@@ -63,6 +63,7 @@ async function upload(token, f) {
    → {ok:true, body} (отговорът във вида на /api/assistant) | {ok:false, down:true, error} (n8n не прие – да отговори
    вграденият Тед) | {ok:false, error, status} (честна грешка; може вече да е изпълнил стъпка – без повторение) */
 async function ask(o) {
+  const deadline = Date.now() + (Number.isFinite(o.timeoutMs) ? o.timeoutMs : 80000);
   const last = o.msgs[o.msgs.length - 1] || {};
   let text = String(last.text || "").trim();
   const files = (last.files || []).filter((f) => f && f.data && EXT[f.mime]);
@@ -72,21 +73,51 @@ async function ask(o) {
   if (!text) text = "Анализирай прикачените файлове.";
   if (att.length) text += "\n\n" + attHint(att) + "\n[ATTACHMENTS]\n" + JSON.stringify(att) + "\n[/ATTACHMENTS]";
   const body = { message: text, sessionId: sessionOf(o.uid, o.session), accessToken: o.token, toolsUrl: o.origin + "/api/tools", model: subOf(o.model), mode: o.mode || undefined, case_id: o.caseId || undefined, page: o.page || "Тед", attachments: att.length ? att : undefined };
-  let r;
-  try { r = await deps.fetch(url(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(5000, o.timeoutMs || 80000)) }); }
-  catch (e) {
-    if (/abort|timeout/i.test(String(e && (e.name + " " + e.message)))) return { ok: false, status: 504, error: "Агентът в n8n не отговори навреме. Ако вече е започнал действие, то може да е изпълнено – проверете в CRM." };
-    return { ok: false, down: true, error: "няма връзка с n8n" };
+  const remainingMs = deadline - Date.now();
+  if (remainingMs <= 0) return { ok: false, status: 504, error: "Времето за подготовка изтече преди заявката да бъде изпратена към n8n." };
+  let r, d;
+  try {
+    r = await deps.fetch(url(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal: AbortSignal.timeout(remainingMs),
+    });
+    try {
+      d = await r.json();
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+      d = null;
+    }
+  } catch (e) {
+    if (!r && /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|UND_ERR_CONNECT_TIMEOUT)$/.test(e?.cause?.code || e?.code || "")) {
+      return { ok: false, down: true, error: "не е установена връзка с n8n" };
+    }
+    const timeout = /abort|timeout/i.test(String(e && (e.name + " " + e.message)));
+    const why = timeout ? "Агентът в n8n не отговори навреме." : "Връзката с n8n прекъсна.";
+    return { ok: false, status: timeout ? 504 : 502, error: why + " Част от задачата може вече да е изпълнена. Проверете в CRM преди нов опит." };
   }
-  /* 5xx = n8n не прие; 404 = потокът е спрян в n8n (webhook-ът не е регистриран) – и в двата случая нищо не е изпълнено */
-  if (r.status >= 500 || r.status === 404) return { ok: false, down: true, error: r.status === 404 ? "потокът в n8n е спрян (HTTP 404)" : "n8n върна HTTP " + r.status };
-  if (!r.ok) return { ok: false, status: 502, error: "Агентът в n8n върна HTTP " + r.status + "." };
-  let d = await r.json().catch(() => null);
   if (Array.isArray(d)) d = d[0];
+  if (r.status === 404 && d?.code === 404 && /^The requested webhook(?: "[^"]*")? is not registered\.?$/i.test(d.message || "")) {
+    return { ok: false, down: true, error: "потокът в n8n е спрян (HTTP 404)" };
+  }
+  if (!r.ok) return { ok: false, status: r.status === 504 ? 504 : 502, error: "Агентът в n8n върна HTTP " + r.status + ". Проверете изпълнението в n8n и резултата в CRM преди нов опит." };
+
+  const status = String(d?.status || d?.state || d?.executionStatus || d?.execution_status || "").toLowerCase();
+  if (d?.ok === false || d?.success === false || d?.error || /^(error|failed|failure|crashed|canceled|cancelled|timedout|timed_out)$/.test(status)) {
+    return { ok: false, status: 502, error: "Агентът в n8n съобщи грешка. Проверете последното изпълнение в n8n и резултата в CRM преди нов опит." };
+  }
+  if (r.status === 202 || /^(new|accepted|queued|pending|running|waiting|started|waiting_for_input|waiting_for_dependency)$/.test(status) || [d?.message, d?.output, d?.text, d?.answer].some(v => typeof v === "string" && /^workflow (?:was |got )?started[.!]?$/i.test(v.trim()))) {
+    return { ok: true, status: 202, body: { ok: true, execution_status: "pending", text: "n8n прие задачата. Изпълнението още не е потвърдено. Проверете резултата преди нов опит.", actions: [], staff: true, model: PREFIX + subOf(o.model), model_name: "Тед (n8n) · " + nameOf(o.model) } };
+  }
   let out = d && (d.output || d.text || d.answer);
   if (typeof out === "string") out = out.replace(ATT_RE, "\n").trim();
-  if (typeof out !== "string" || !out) return { ok: false, status: 502, error: "Агентът в n8n върна празен или невалиден отговор." };
-  return { ok: true, body: { ok: true, text: out, actions: Array.isArray(d.actions) ? d.actions : [], staff: true, model: PREFIX + subOf(o.model), model_name: "Тед (n8n) · " + (typeof d.model_name === "string" && d.model_name && !/^n8n agent$/i.test(d.model_name) ? d.model_name : nameOf(o.model)), mode: typeof d.mode === "string" ? d.mode : null, email: d.email && typeof d.email === "object" ? d.email : null, ui: d.ui && typeof d.ui === "object" ? d.ui : null, video: d.video && typeof d.video === "object" ? d.video : null } };
+  if (typeof out !== "string" || !out) return { ok: false, status: 502, error: "Агентът в n8n върна празен или невалиден отговор. Проверете резултата в CRM преди нов опит." };
+  const actions = Array.isArray(d.actions) ? d.actions : [];
+  const failed = actions.filter((action) => typeof action === "string" && / ✗$/.test(action));
+  if (failed.length) out = "n8n отчете неуспешни действия: " + failed.join(", ") + ".\n\n" + out;
+  return { ok: true, body: { ok: true, text: out, actions, staff: true, model: PREFIX + subOf(o.model), model_name: "Тед (n8n) · " + (typeof d.model_name === "string" && d.model_name && !/^n8n agent$/i.test(d.model_name) ? d.model_name : nameOf(o.model)), mode: typeof d.mode === "string" ? d.mode : null, email: d.email && typeof d.email === "object" ? d.email : null, ui: d.ui && typeof d.ui === "object" ? d.ui : null, video: d.video && typeof d.video === "object" ? d.video : null } };
 }
 /* брояча „Агенти n8n“ (лимит / изразходвани) – както чатът в CRM (nd_agent_use), с токена на служителя */
 async function count(token) {

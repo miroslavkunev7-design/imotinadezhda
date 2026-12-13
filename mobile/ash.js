@@ -143,15 +143,33 @@
   }
   /* any=true (агентът в n8n): и други файлове (Word, Excel, аудио…) минават както са, вместо да се изпуснат */
   function fileData(f, any) {
-    return new Promise(function (ok) {
-      var r = new FileReader();
-      r.onload = function () {
-        var raw = { name: f.name, mime: f.type || "application/octet-stream", data: String(r.result).split(",")[1] };
-        if (f.type === "application/pdf" || (any && !/^image\//.test(f.type))) return ok(raw);
-        var im = new Image(); im.onload = function () { var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ name: f.name, mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); };
-        im.onerror = function () { ok(any ? raw : null); }; im.src = r.result;
+    return new Promise(function (ok, reject) {
+      function unreadable() { reject(uErr("Не мога да прочета файла „" + f.name + "“. Изберете го отново.")); }
+      var reader = new FileReader();
+      reader.onerror = reader.onabort = unreadable;
+      reader.onload = function () {
+        var mime = f.type || (/\.pdf$/i.test(f.name) ? "application/pdf" : "application/octet-stream");
+        var raw = { name: f.name, mime: mime, data: String(reader.result).split(",")[1] };
+        if (!raw.data) return unreadable();
+        if (mime === "application/pdf" || (any && !/^image\//.test(mime))) return ok(raw);
+        if (!any && !/^image\//.test(mime) && mime !== "application/octet-stream") {
+          return reject(uErr("Файлът „" + f.name + "“ не се поддържа от този модел. Изберете снимка или PDF."));
+        }
+        var image = new Image();
+        image.onerror = function () { if (any) ok(raw); else unreadable(); };
+        image.onload = function () {
+          try {
+            var k = Math.min(1, 1400 / Math.max(image.width, image.height)), c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(image.width * k)); c.height = Math.max(1, Math.round(image.height * k));
+            c.getContext("2d").drawImage(image, 0, 0, c.width, c.height);
+            var data = c.toDataURL("image/jpeg", .85).split(",")[1];
+            if (!data) return unreadable();
+            ok({ name: f.name, mime: "image/jpeg", data: data });
+          } catch (e) { unreadable(); }
+        };
+        image.src = reader.result;
       };
-      r.onerror = function () { ok(null); }; r.readAsDataURL(f);
+      reader.readAsDataURL(f);
     });
   }
   /* history: [{role:'user'|'assistant', text, files?}] -> {ok,text,actions,staff} */
@@ -311,7 +329,7 @@
   }
   /* ---- файлови команди без AI (както „Да“ за имейла): „направи ги на PDF“, „добави ги към клиент …“, „преведи го“, „групирай ги по вид“.
      Ясната команда върху качените файлове се изпълнява направо през /api/tools (същите умения, същият токен) и връща файла с линк.
-     Въпроси и всичко останало отиват при агента както досега; при неуспех на директния път съобщението също отива при агента. ---- */
+     Въпроси и всичко останало отиват при агента както досега; след опит за запис показваме резултата, за да не изпълним действието повторно. ---- */
   var LASTF_KEY = "nd-ted-lastfiles", LASTF_MS = 45 * 60000;
   function rememberFiles(a) {
     try {
@@ -339,7 +357,7 @@
   }
   function fileCommand(text, att) {
     var t = String(text || "").trim(); if (!t || t.length > 240 || AUTO_TXT.test(t)) return null;
-    var fresh = !!(att && att.length), files = (fresh ? att : recentFiles()).filter(function (a) { return a && a.path && (a.kind === "image" || a.kind === "pdf"); });
+    var fresh = !!(att && att.length), files = (fresh ? att : recentFiles()).filter(function (a) { return a && a.path; });
     if (!files.length) return null;
     var l = t.toLowerCase(); if (FC_ASK.test(l)) return null;                                     /* въпрос или друга задача → агентът */
     if (!fresh && !FC_REF.test(l)) return null;                                                   /* без нов файл командата трябва да сочи към файловете */
@@ -347,6 +365,7 @@
       pdfW = /pdf|пдф|(във?|на|един|общ|едно|единен)\s+файл|един\s+документ|общ\s+документ|направи\s+(го\s+|ги\s+)?файл|файл\s+от\s+(снимк|тях|тези)/.test(l), img = files.some(function (f) { return f.kind === "image"; }),
       grp = /по\s+(вид|видове|тип|типове|документ)/.test(l) && /групир|раздел|подреди|сортир|събери/.test(l),
       put = /прикач|добав|запиш|запаз|качи|сложи|вкарай|постав/.test(l), tg = fcTarget(t), fl = files.map(function (f) { return { path: f.path, name: f.name, mime: f.mime }; });
+    if ((tr || grp || join || (pdfW && (img || make))) && files.some(function (f) { return f.kind !== "image" && f.kind !== "pdf"; })) return null;
     if (tr) {
       if (files.length > 4 || (files.length > 1 && (join || /един|общ/.test(l)))) return null;   /* превод + обединяване на много файлове → агентът */
       var lm = /на\s+(английски|немски|руски|турски|румънски|гръцки|украински|италиански|френски|испански|български)/.exec(l), LG = { "английски": "en", "немски": "de", "руски": "ru", "турски": "tr", "румънски": "ro", "гръцки": "el", "украински": "uk", "италиански": "it", "френски": "fr", "испански": "es", "български": "bg" };
@@ -357,69 +376,83 @@
     return null;
   }
   function toolCall(tok, tool, input, ms, signal) {
-    var c = new AbortController(), tm = setTimeout(function () { c.abort(); }, ms || 60000); if (signal) signal.addEventListener("abort", function () { c.abort(); });
+    var c = new AbortController(), tm = setTimeout(function () { c.abort(); }, ms || 60000);
+    function cancel() { c.abort(); }
+    if (signal) { if (signal.aborted) cancel(); else signal.addEventListener("abort", cancel, { once: true }); }
     return fetch("/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ tool: tool, input: input }), signal: c.signal })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }).then(function (j) { j = j || { ok: false }; j.status = r.status; return j; }); })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }).then(function (j) { j = j || { ok: false }; if (!r.ok) j.ok = false; j.status = r.status; return j; }); })
       .catch(function (e) { return { ok: false, status: 0, error: String((e && e.message) || e) }; })
-      .then(function (j) { clearTimeout(tm); return j; });
+      .finally(function () { clearTimeout(tm); if (signal) signal.removeEventListener("abort", cancel); });
   }
-  /* грешка, която служителят може да оправи сам (няма такъв клиент, няколко клиенти, негоден файл) → показва се; всичко друго → агентът */
+  /* Валидиран отказ или неясен резултат след изпратена заявка. */
   function fcUserError(j) { return j && !j.ok && (j.status === 400 || j.status === 404 || j.status === 409) && j.error && !/Unknown tool|Invalid input/i.test(j.error); }
+  function fcProblem(j) {
+    if (fcUserError(j)) return j.error;
+    return "Изпълнението не е потвърдено" + (j && j.status ? " (HTTP " + j.status + ")" : "") + ". Проверете резултата в CRM преди нов опит.";
+  }
   function fcDone(text, tools, bad) { return { ok: true, text: text, actions: tools.map(function (x) { return x + (bad ? " ✗" : ""); }), model: "n8n", model_name: "Тед" }; }
   function fcSkipped(sk) { return sk && sk.length ? "\nПропуснати: " + sk.map(function (x) { return x.name + " – " + x.reason; }).join("; ") : ""; }
   function runFileCommand(tok, cmd, signal) {
     var where = function (x) { return x && x.saved_to ? x.saved_to : ""; };
     if (cmd.kind === "pdf") {
       return toolCall(tok, "files.to_pdf", { files: cmd.files, title: cmd.title, group_by_type: !!cmd.group, client_name: cmd.client_name, property_code: cmd.property_code }, cmd.group ? 85000 : 60000, signal).then(function (j) {
-        if (!j.ok) return fcUserError(j) ? fcDone("Не направих файла: " + j.error, ["files.to_pdf"], true) : null;
-        var x = j.result || {}, fs = x.files || []; if (!fs.length) return null;
+        var x = j.result || {}, fs = x.files || [];
+        if (!j.ok || !Array.isArray(fs) || !fs.length || !fs.every(function (f) { return f && f.download_url && f.path && Array.isArray(f.parts); })) {
+          return fcDone(fcProblem(j), ["files.to_pdf"], true);
+        }
         rememberFiles(fs.map(function (f) { return { kind: "pdf", name: f.name, mime: "application/pdf", path: f.path }; }));
         var head = fs.length === 1 ? "✔ Направих един PDF от " + fs[0].parts.length + (fs[0].parts.length === 1 ? " файл" : " файла") + " (" + fs[0].pages + " стр.)" : "✔ Групирах файловете по вид документ – " + fs.length + " PDF файла";
         var tail = x.client || x.property ? " и го записах при " + where(x) + "." : ". Не е записан при клиент – напишете „добави го към клиент <име>“.";
         if (fs.length > 1) tail = x.client || x.property ? " и ги записах при " + where(x) + "." : ". Не са записани при клиент – напишете „добави ги към клиент <име>“.";
-        return fcDone(head + tail + "\n" + fs.map(function (f) { return "[" + f.name + "](" + f.download_url + ")" + (fs.length > 1 ? " – " + f.pages + " стр." : ""); }).join("\n") + fcSkipped(x.skipped), ["files.to_pdf"]);
+        return fcDone(head + tail + "\n" + fs.map(function (f) { return "[" + f.name + "](" + f.download_url + ")" + (fs.length > 1 ? " – " + f.pages + " стр." : ""); }).join("\n") + fcSkipped(x.skipped), ["files.to_pdf"], !!(x.skipped && x.skipped.length));
       });
     }
     if (cmd.kind === "attach") {
-      var done = [], fail = [], hard = false, stop = null, i = 0;
+      var done = [], fail = [], i = 0, stopped = false;
       var next = function () {
-        if (i >= cmd.files.length || stop) return Promise.resolve();
+        if (i >= cmd.files.length || stopped) return Promise.resolve();
         var f = cmd.files[i++];
         return toolCall(tok, "files.attach", { path: f.path, name: f.name, mime: f.mime, client_name: cmd.client_name, property_code: cmd.property_code }, 45000, signal).then(function (j) {
-          if (j.ok && j.result && j.result.attached) done.push({ f: f, r: j.result });
-          else if (fcUserError(j)) { if (j.status === 404 || j.status === 409) stop = j.error; else fail.push(f.name + " – " + j.error); }
-          else hard = true;
+          var result = j.result;
+          if (j.ok && result && result.attached &&
+              (!cmd.client_name || (result.client && result.client.document_id)) &&
+              (!cmd.property_code || (result.property && result.property.path))) done.push({ f: f, r: result });
+          else {
+            fail.push(f.name + " – " + fcProblem(j));
+            stopped = !fcUserError(j) || j.status === 404 || j.status === 409;
+          }
           return next();
         });
       };
       return next().then(function () {
-        if (stop && !done.length) return fcDone("Не го добавих: " + stop, ["files.attach"], true);
-        if (!done.length) return hard || !fail.length ? null : fcDone("Не го добавих: " + fail.join("; "), ["files.attach"], true);
+        if (i < cmd.files.length) fail.push("Без опит за " + cmd.files.slice(i).map(function (f) { return f.name; }).join(", "));
+        if (!done.length) return fcDone(fail.join("; "), ["files.attach"], true);
         var r0 = done[0].r, to = [r0.client ? "клиент " + r0.client.name + " (Документи → Чат)" : "", r0.property ? "имот " + (r0.property.code || r0.property.title || "") + " (документи)" : ""].filter(Boolean).join(" и ");
         var lines = done.map(function (d) { var c = d.r.client; return c && c.download_url ? "[" + (c.file || d.f.name) + "](" + c.download_url + ")" + (c.already ? " – вече беше добавен" : "") : "• " + d.f.name; });
-        return fcDone("✔ Добавих " + done.length + (done.length === 1 ? " файл" : " файла") + " към " + to + ".\n" + lines.join("\n") + (fail.length || hard ? "\nНе се добавиха: " + (fail.join("; ") || "останалите файлове – опитайте отново") : ""), ["files.attach"]);
+        return fcDone("✔ Добавих " + done.length + (done.length === 1 ? " файл" : " файла") + " към " + to + ".\n" + lines.join("\n") + (fail.length ? "\n" + fail.join("; ") : ""), ["files.attach"], !!fail.length);
       });
     }
     if (cmd.kind === "translate") {
-      var ok = [], bad = [], hard2 = false, stop2 = null, k = 0;
+      var ok = [], bad = [], k = 0, stopTranslation = false;
       var nx = function () {
-        if (k >= cmd.files.length || stop2) return Promise.resolve();
+        if (k >= cmd.files.length || stopTranslation) return Promise.resolve();
         var f = cmd.files[k++];
         return toolCall(tok, "documents.translate", { path: f.path, name: f.name, mime: f.mime, target: cmd.target, append_original: !!cmd.orig, client_name: cmd.client_name }, 85000, signal).then(function (j) {
-          if (j.ok && j.result && j.result.download_url) ok.push(j.result);
-          else if (fcUserError(j)) { if (j.status === 404 || j.status === 409) stop2 = j.error; else bad.push(f.name + " – " + j.error); }
-          else if (j.status === 429 || j.status === 502) bad.push(f.name + " – " + (j.error || "AI не отговори"));
-          else hard2 = true;
+          if (j.ok && j.result && j.result.download_url && j.result.path) ok.push(j.result);
+          else {
+            bad.push(f.name + " – " + fcProblem(j));
+            stopTranslation = !fcUserError(j) || j.status === 404 || j.status === 409;
+          }
           return nx();
         });
       };
       return nx().then(function () {
-        if (stop2 && !ok.length) return fcDone("Не го преведох: " + stop2, ["documents.translate"], true);
-        if (!ok.length) return hard2 || !bad.length ? null : fcDone("Преводът не се получи: " + bad.join("; "), ["documents.translate"], true);
+        if (k < cmd.files.length) bad.push("Без опит за " + cmd.files.slice(k).map(function (f) { return f.name; }).join(", "));
+        if (!ok.length) return fcDone(bad.join("; "), ["documents.translate"], true);
         rememberFiles(ok.map(function (r) { return { kind: "pdf", name: r.name, mime: "application/pdf", path: r.path }; }));
         var cl = ok[0].client;
         return fcDone("✔ Преведох " + ok.length + (ok.length === 1 ? " файл" : " файла") + (cl ? " и записах превода при клиент " + cl.name + " (Документи → Преводи)." : ". Преводът не е записан при клиент – напишете „добави го към клиент <име>“.") +
-          "\n" + ok.map(function (r) { return "[" + r.name + "](" + r.download_url + ")"; }).join("\n") + "\nАвтоматичен превод – за преглед, не е заверен." + (bad.length || hard2 ? "\nНе се преведоха: " + (bad.join("; ") || "останалите файлове – опитайте отново") : ""), ["documents.translate"]);
+          "\n" + ok.map(function (r) { return "[" + r.name + "](" + r.download_url + ")"; }).join("\n") + "\nАвтоматичен превод – за преглед, не е заверен." + (bad.length ? "\n" + bad.join("; ") : ""), ["documents.translate"], !!bad.length);
       });
     }
     return Promise.resolve(null);
@@ -458,6 +491,15 @@
       .then(function (j) { return j && j.ok && j.result && Array.isArray(j.result.results) ? j.result.results : [{ ok: false, name: "файлове", error: (j && j.error) || "Разпознаването не върна резултат" }]; })
       .catch(function (e) { return [{ ok: false, name: "файлове", error: String((e && e.message) || e) }]; });
   }
+  function widgetActionLabel(action) {
+    if (typeof action === "string") return action;
+    if (!action || typeof action !== "object") return "";
+    var name = action.label || action.tool || action.name;
+    if (typeof name !== "string" || !name.trim()) return "";
+    if (action.ok === false || /^(failed|error|cancelled)$/.test(action.status || "")) return name + " ✗";
+    if (action.ok === true || action.status === "succeeded") return name + " ✓";
+    return name;
+  }
   function askN8n(history, extra) {
     extra = extra || {};
     var last = history[history.length - 1] || {}, text = String(last.text || "").trim(), fl = (last.files || []).filter(function (f) { return f && f.data; });
@@ -465,8 +507,8 @@
     return token().then(function (tok) {
       var att = [];
       if (!tok) { /* посетител без вход: както досега – само текст */
-        if (!text || (fl.length && AUTO_TXT.test(text))) throw uErr("Агентът в n8n приема текст – за снимки, файлове и глас изберете Gemini или друг модел.");
-        text += fl.length ? "\n(прикачени файлове: " + fl.map(function (f) { return f.name || f.mime; }).join(", ") + ")" : "";
+        if (fl.length) throw uErr("Влезте отново в CRM, за да изпратите файловете към Тед.");
+        if (!text) throw uErr("Напишете съобщение.");
         return [tok, text, att];
       }
       if (!fl.length && N8N_AFFIRM.test(text) && /изпратя ли/i.test(lastAssistantText(history))) return sendDraft(tok).then(function (r) { return { done: r }; });
@@ -497,30 +539,53 @@
           var cmd = fileCommand(text, att);
           if (att.length) rememberFiles(att);
           if (!cmd) return toAgent();
-          return runFileCommand(tok, cmd, extra.signal).then(function (r) { return r ? { done: r } : toAgent(); }, function () { return toAgent(); });
+          return runFileCommand(tok, cmd, extra.signal).then(function (r) {
+            if (!r) throw uErr(fcProblem(null));
+            return { done: r };
+          }, function () { throw uErr(fcProblem(null)); });
         });
       });
     }).then(function (x) {
       if (x && x.done) return x;
       var att = x[2];
-      if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
+      if (extra.signal) {
+        if (extra.signal.aborted) { ctrl.abort(); throw new Error("заявката беше отменена"); }
+        extra.signal.addEventListener("abort", function () { ctrl.abort(); }, { once: true });
+      }
       timer = setTimeout(function () { ctrl.abort(); }, att.length ? 80000 : 40000);
       return fetch(N8N_URL || N8N_DEFAULT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: x[1], sessionId: N8N_SID, accessToken: x[0] || null, toolsUrl: location.origin + "/api/tools", model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined }), signal: ctrl.signal });
-    }).then(function (r) { if (r && r.done) return r; if (!r.ok) { var he = new Error("агентът върна HTTP " + r.status); if (r.status >= 500) he.n8nDown = true; throw he; } return r.json(); })
-      .then(function (d) {
-        if (d && d.done) return d.done;
-        if (Array.isArray(d)) d = d[0]; var out = d && (d.output || d.text || d.answer); if (typeof out === "string") out = out.replace(ATT_RE, "\n").trim(); if (typeof out !== "string" || !out) throw new Error("невалиден отговор от агента");
-        /* имейл карта, панели, видео, действия и ролята идват от n8n в същия вид като от Тед на сайта */
-        return { ok: true, text: out, actions: Array.isArray(d.actions) ? d.actions : [], model: "n8n", model_name: d.model_name || "n8n Agent", mode: d.mode || undefined,
-          email: d.email && typeof d.email === "object" ? d.email : undefined, ui: d.ui && typeof d.ui === "object" ? d.ui : undefined, video: d.video || undefined,
-          transcript: heard || (d && typeof d.transcript === "string" && d.transcript.trim() ? d.transcript.trim() : undefined) };
-      })
-      .catch(function (e) {
-        /* агентът в n8n не е приел задачата (напр. изчерпан лимит на изпълненията → HTTP 500, или няма връзка) → отговаря вграденият Тед със същите CRM инструменти */
-        if (e && !e.user && e.name !== "AbortError" && !(extra.signal && extra.signal.aborted) && (e.n8nDown || e.name === "TypeError")) {
-          return askSite(history, extra).then(function (j) { if (j && heard && !j.transcript) j.transcript = heard; return j; });
+    }).then(function (r) {
+      if (r && r.done) return r.done;
+      return r.json().catch(function () { return null; }).then(function (body) {
+        var d = Array.isArray(body) ? body[0] : body;
+        var msg = d && (typeof d.error === "string" ? d.error : (d.error && d.error.message) || d.message);
+        // Only an explicitly unregistered webhook proves the workflow never ran.
+        if (r.status === 404 && d && d.code === 404 && typeof msg === "string" && /webhook.*not registered/i.test(msg) && !(extra.signal && extra.signal.aborted)) {
+          return askSite(history, extra).then(function (j) {
+            if (j && j.ok) j.fallback = ["n8n не прие задачата. Отговори вграденият Тед.", j.fallback].filter(Boolean).join(" ");
+            if (j && heard && !j.transcript) j.transcript = heard;
+            return j;
+          });
         }
-        return { ok: false, transcript: heard || undefined, error: e && e.user ? e.message : e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Натиснете за нов опит." : "Агент n8n: " + ((e && e.message) || e) }; })
+        var state = d && String(d.status || d.state || d.executionStatus || d.execution_status || "").toLowerCase();
+        if (!r.ok || (d && (d.ok === false || d.success === false || d.error || /^(error|failed|failure|cancelled|canceled|crashed|timedout|timed_out)$/.test(state)))) {
+          throw new Error(typeof msg === "string" && msg.trim() ? msg : (r.ok ? "изпълнението завърши с грешка" : "HTTP " + r.status));
+        }
+        var out = d && (d.output || d.text || d.answer);
+        if (r.status === 202 || /^(new|pending|accepted|queued|running|started|waiting|waiting_for_input|waiting_for_dependency)$/.test(state) || [out, msg].some(function (v) { return typeof v === "string" && /^workflow (?:was |got )?started[.!]?$/i.test(v.trim()); })) {
+          return { ok: true, execution_status: "pending", text: "n8n прие задачата. Крайният резултат още не е потвърден.", actions: [], model: "n8n", model_name: "n8n Agent", transcript: heard || undefined };
+        }
+        if (typeof out === "string") out = out.replace(ATT_RE, "\n").trim();
+        if (typeof out !== "string" || !out) throw new Error("невалиден отговор от агента");
+        return { ok: true, text: out, actions: Array.isArray(d.actions) ? d.actions.map(widgetActionLabel).filter(Boolean) : [], model: "n8n", model_name: d.model_name || "n8n Agent", mode: d.mode || undefined,
+          email: d.email && typeof d.email === "object" ? d.email : undefined, ui: d.ui && typeof d.ui === "object" ? d.ui : undefined, video: d.video || undefined,
+          transcript: heard || (typeof d.transcript === "string" && d.transcript.trim() ? d.transcript.trim() : undefined) };
+      });
+    }).catch(function (e) {
+      if (e && e.user) return { ok: false, error: e.message, transcript: heard || undefined };
+      var detail = e && e.name === "AbortError" ? "заявката беше прекъсната" : String((e && e.message) || e);
+      return { ok: false, error: "Агент n8n: " + detail + ". Проверете резултата в CRM преди повторение.", transcript: heard || undefined, retryable: false };
+    })
       .then(function (j) { clearTimeout(timer); return j; });
   }
   function ask(history, extra) {
@@ -986,7 +1051,6 @@
       renderCaseBar(); el.querySelector(".nda-case-btn").onclick = function (e) { e.stopPropagation(); openCases(api); };
       var rb = el.querySelector(".nda-case-btn.role"); rb.hidden = !staffCtx; renderRoleBtn(); rb.onclick = function (e) { e.stopPropagation(); openSkills(api); };
       if (me.placeholder) ta.placeholder = me.placeholder;
-      var lastTry = null;
       function showFiles() {
         fl.textContent = '';
         files.forEach(function(f,index){var item=document.createElement('div');item.className='ted-file';
@@ -1010,11 +1074,14 @@
         });
         box.appendChild(d);
       }
-      function go(voice) {
-        /* докато тече запис: „Изпрати“/Enter спира записа и праща гласа – никога текста „● Записвам…“ */
-        if (!voice && rec && rec.state === "recording") { mic.onclick(); return; }
-        var text = ta.value.trim(); if (!voice && /^●\s*Записвам/.test(text)) { ta.value = ""; return; }
-        if ((!text && !files.length && !voice) || busy) return;
+      function go(voice, retry) {
+        if (busy) return;
+        /* While recording, only the composer's own Send stops and submits the recording. */
+        if (rec && rec.state === "recording") { if (!voice && !retry) mic.onclick(); return; }
+        var text = retry ? retry.text : ta.value.trim();
+        var fs = retry ? retry.files : files.slice();
+        if (!voice && /^●\s*Записвам/.test(text)) { if (!retry) ta.value = ""; return; }
+        if (!text && !fs.length && !voice) return;
         if (me.id === "chatgpt") {
           if (voice) { api.add("a", "Real ChatGPT приема текст оттук. За гласов разговор натиснете микрофона в самия ChatGPT."); return; }
           var gf = files; ta.value = ""; ta.style.height = ""; files = []; showFiles();
@@ -1039,34 +1106,35 @@
           gm.appendChild(gr);
           return;
         }
-        lastTry = voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
-        busy = true; ta.value = ""; ta.style.height = ""; var fs = files; files = []; showFiles();
+        var attempt = retry || { voice: voice, files: fs, text: text };
+        busy = true;
+        if (!retry) { ta.value = ""; ta.style.height = ""; files = []; showFiles(); }
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
         var w = api.add("a", voice ? "Слушам" : "Мисля", "wait");
         var anyF = isN8n();
         var ctrl = new AbortController(), settled = false;
-        var killer = setTimeout(function () { ctrl.abort(); fail("Заявката спря по време. Опитайте отново."); }, voice ? 50000 : 90000);
-        function fail(msg, transcript) {
+        var killer = setTimeout(function () { ctrl.abort(); fail("Заявката спря по време. Проверете дали действието е изпълнено преди повторение.", null, false); }, voice ? 50000 : 90000);
+        function fail(msg, transcript, retryable) {
           if (settled) return; settled = true; clearTimeout(killer);
           if (transcript) ub.innerHTML = "🎤 „" + esc(transcript) + "“";
-          finishWait(w, esc((transcript ? "Чух: „" + transcript + "“. " : "") + (msg || "Грешка")) + retryHtml());
-          var b = w.querySelector("[data-retry]"); if (b) b.onclick = function () { if (!lastTry || busy) return; if (lastTry.voice) go(lastTry.voice); else { ta.value = lastTry.text; files = lastTry.files.slice(); showFiles(); go(); } };
+          finishWait(w, esc((transcript ? "Чух: „" + transcript + "“. " : "") + (msg || "Грешка")) + (retryable === false ? "" : retryHtml()));
+          var b = w.querySelector("[data-retry]"); if (b) b.onclick = function () { go(attempt.voice, attempt); };
         }
         Promise.all(fs.map(function (f) { return fileData(f, anyF); })).then(function (fd) {
           var previewFiles=[];
           fd.filter(function(f){return f && /^image\//.test(f.mime);}).forEach(function(f){var im=document.createElement('img');im.className='ted-chat-img';im.alt=f.name;im.src='data:'+f.mime+';base64,'+f.data;ub.appendChild(im);});
           var previewPromise=Promise.all(fs.filter(function(f){return /^image\//.test(f.type);}).map(function(f){return new Promise(function(resolve){var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve({name:f.name,preview:c.toDataURL('image/jpeg',.65)});};img.onerror=function(){URL.revokeObjectURL(url);resolve(null);};img.src=url;});})).then(function(items){previewFiles=items.filter(Boolean);});
-          var cur = { role: "user", text: voice ? "(гласово съобщение)" : (text || "Анализирай прикачените файлове."), files: fd.filter(Boolean).concat(voice ? [{ mime: voice.mime, data: voice.data }] : []) };
+          var cur = { role: "user", text: voice ? "(гласово съобщение)" : (text || "Анализирай прикачените файлове."), files: fd.concat(voice ? [{ mime: voice.mime, data: voice.data }] : []) };
           /* в казус историята идва от паметта на сървъра – пращаме само текущото съобщение */
           var send = (curCase ? [] : hist.slice(-14).map(function (m) { return { role: m.role, text: m.text }; })).concat([cur]);
-          return previewPromise.then(function(){return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal });}).then(function (j) {
+          return previewPromise.then(function(){if (ctrl.signal.aborted) return; return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal });}).then(function (j) {
             if (settled) return;
             clearTimeout(killer);
-            if (!j || !j.ok) { fail((j && j.error) || "Грешка", j && j.transcript); return; }
+            if (!j || !j.ok) { fail((j && j.error) || "Грешка", j && j.transcript, j && j.retryable); return; }
             settled = true;
             w.classList.remove("wait"); busy = false;
             var rl = !curMode && j.mode && MODE_BY[j.mode] ? MODE_BY[j.mode][4] + " " + MODE_BY[j.mode][1].split(" – ")[0] : "";
-            w.innerHTML = fmt(j.text) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); speaker(w); choicesUi(w, j.choices); followChat();
+            w.innerHTML = fmt(j.text) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); speaker(w); choicesUi(w, j.choices); followChat();
             if (voice && j.transcript) { ub.innerHTML = "🎤 „" + esc(j.transcript) + "“"; cur.text = j.transcript; }
             if ((!voice || j.transcript) && !curCase) { hist.push({ role: "user", text: cur.text, files: previewFiles }, { role: "assistant", text: j.text }); save(); }
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */
@@ -1121,7 +1189,15 @@
       function pickChat(mode) {
         var n8 = isN8n(); /* агентът в n8n: до 6 файла, и Word/Excel/аудио */
         var i = document.createElement("input"); i.type = "file"; i.multiple = true; i.accept = mode === "gallery" ? "image/*" : n8 ? "image/*,application/pdf,audio/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.odt,.ods,.rtf" : "image/*,application/pdf"; i.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(i);
-        i.onchange = function () { files = files.concat([].slice.call(i.files || [])).slice(0, n8 ? N8N_MAX_FILES : 3); i.remove(); showFiles(); }; i.click();
+        i.onchange = function () {
+          var selected = Array.from(i.files || []), limit = n8 ? N8N_MAX_FILES : 3;
+          i.remove();
+          if (files.length + selected.length > limit) {
+            api.add("a", "Избрани са общо " + (files.length + selected.length) + " файла. Можете да прикачите до " + limit + " наведнъж. Изберете по-малко файлове.");
+            return;
+          }
+          files = files.concat(selected); showFiles();
+        }; i.click();
       }
       el.querySelector(".att").onclick = function (e) {
         var up = embedded.filter(function (x) { return x.id === "upload"; })[0];
