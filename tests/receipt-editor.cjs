@@ -60,6 +60,33 @@ async function attach(page,labels){
   }
 }
 
+test('All 13 dotted fields allow typing and clearing and stay printable on A4',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1366,height:768}});
+  await open(page);
+  const fields=page.locator('.dc-layout [data-slot]');
+  assert.equal(await fields.count(),13);
+  const original=await page.inputValue('.td-text');
+  for(const field of await fields.all()){
+    const dots=()=>field.evaluate(el=>getComputedStyle(el,'::before').content.includes('.......'));
+    assert.ok(await dots());
+    await field.click();
+    await page.keyboard.insertText('17');
+    assert.equal(await field.textContent(),'17');
+    assert.equal(await dots(),false);
+    await page.keyboard.press('Control+a');await page.keyboard.press('Backspace');
+    assert.ok(await dots());
+    assert.equal(await page.inputValue('.td-text'),original);
+  }
+  const [print]=await Promise.all([page.waitForEvent('popup'),page.click('[data-b=print]')]);
+  await print.emulateMedia({media:'print'});
+  const visible=await print.locator('.dc-empty').evaluateAll(nodes=>nodes.filter(el=>getComputedStyle(el,'::before').content.includes('.......')).length);
+  assert.equal(visible,13);
+  const pdf=await print.pdf({preferCSSPageSize:true,printBackground:false});
+  assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length,1);
+});
+
 test('Read two synthetic images with the real local OCR worker, without uploading them',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   t.after(()=>browser.close());
