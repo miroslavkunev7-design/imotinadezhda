@@ -1742,3 +1742,26 @@ html body.nd-post #stage #canvas #odet .od-acts {background:linear-gradient(90de
 html body.nd-post #stage #canvas #odet .od-h {background:linear-gradient(90deg,#fffcfa 22%,#fffaf5f2 63%,#fffaf5bd),url(assets/agreements/02.webp) right center / 56% auto no-repeat,#fffcf8!important}html body.nd-post #fwin #f-body {background:var(--nd-silk),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
 html body.nd-post #fwin #f-files:not(:empty) {background:var(--nd-silk),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
 }
+
+@media screen {
+html body.nd-talk #stage #canvas #olist .oc.un{box-shadow:inset 9px 0 #7a0120!important}
+html body.nd-talk #canvas #olist .oc .oca{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+html body.nd-talk #canvas #olist .oc .om{min-width:0;flex-wrap:wrap;row-gap:5px}
+html body.nd-talk #canvas #olist .oc .cnt,html body.nd-talk #canvas #c-filt button.on,html body.nd-talk #canvas #crail .cpl.on{background:var(--ndv-satin)!important;color:white!important}
+html body.nd-talk #stage #canvas #olist .oc{background-position:right center!important}
+html body.nd-talk #stage #canvas #olist .oc:focus-visible{outline:4px solid #dcb987;outline-offset:-6px}
+@media(max-width:720px){
+html:not(.mini) body.nd-talk #stage #canvas .otools{gap:12px!important}
+html:not(.mini) body.nd-talk #stage #canvas .otools .o-q{height:94px!important}
+html:not(.mini) body.nd-talk #stage #canvas .otools #o-q{font-size:37px!important}
+html:not(.mini) body.nd-talk #stage #canvas #c-filt{height:86px}
+html:not(.mini) body.nd-talk #stage #canvas #crail{padding-top:12px!important}
+html:not(.mini) body.nd-talk #stage #canvas #crail .cpl{height:106px;gap:6px}
+}
+html body.nd-talk #stage #canvas .o-q {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf58f),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-talk #stage #canvas #c-filt button:not(.on) {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf58f),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-talk #stage #canvas #olist .oc:nth-child(3n+1) {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf58f),url(assets/nd/ph31.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-talk #stage #canvas #olist .oc:nth-child(3n+2) {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf58f),url(assets/nd/ph38.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-talk #stage #canvas #olist .oc:nth-child(3n) {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf58f),url(assets/nd/ph43.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-talk #stage #canvas #olist .empty {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf58f),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+}
