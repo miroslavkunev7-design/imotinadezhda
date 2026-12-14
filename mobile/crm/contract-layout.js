@@ -157,6 +157,8 @@ function applied(sheet,patches,source) {
   return text(result)===source?result:null;
 }
 
+// Generated punctuation stays out of editable text and prints with backgrounds off.
+const leader='.'.repeat(216);
 const printCSS=`
 .nd-doc{font:12pt/1.36 "Times New Roman",Times,"Liberation Serif",serif;color:#111;overflow-wrap:anywhere;white-space:normal;overflow:visible}
 .nd-doc p{margin:0 0 .45em;text-align:justify;orphans:2;widows:2;line-height:inherit;color:inherit;font:inherit}
@@ -164,7 +166,10 @@ const printCSS=`
 .nd-doc .dc-heading{text-align:center;margin:0 0 .85em;font:bold 1.24em/1.22 "Times New Roman",Times,serif;break-after:avoid}
 .nd-doc.deposit .dc-heading{letter-spacing:.08em;font-size:1.55em}
 .nd-doc .dc-value{font-weight:bold;white-space:pre-wrap;overflow-wrap:anywhere}
-.nd-doc .dc-empty{display:inline-block;vertical-align:baseline;line-height:1;height:1.06em;min-width:5.5em;max-width:100%;border-bottom:1pt dotted #333;box-sizing:border-box}
+.nd-doc .dc-empty{display:inline-block;vertical-align:baseline;line-height:1;height:1.06em;min-width:5.5em;max-width:100%;position:relative;box-sizing:border-box}
+.nd-doc .dc-empty::before,.nd-doc .dc-ink::before{content:"${leader}";position:absolute;bottom:-.18em;left:0;right:0;overflow:hidden;text-align:left;text-indent:0;font:normal 1em/1 "Times New Roman",Times,"Liberation Serif",serif;color:#242124;letter-spacing:.055em;white-space:nowrap;pointer-events:none;user-select:none}
+.nd-doc .dc-ink{position:relative;display:inline-block;width:7em;max-width:100%;height:1em;vertical-align:baseline}
+.nd-doc .dc-ink>span{display:none}
 .nd-doc .dc-signatures{break-inside:avoid;margin-top:1.5em}
 .nd-doc .dc-signatures p{display:grid;grid-template-columns:58% 42%;text-align:left;margin-bottom:1.52em;font-weight:700}
 .nd-doc.deposit .dc-indent{text-indent:2em}
@@ -181,7 +186,8 @@ const printCSS=`
 .nd-doc.deposit :is(.dc-depositWords,.dc-priceWords).dc-empty{width:40%}
 .nd-doc.deposit :is(.dc-deposit,.dc-price).dc-empty{width:20%}
 .nd-doc.deposit .dc-property{display:inline;box-sizing:border-box;text-align:justify;line-height:1.55;white-space:pre-wrap}
-.nd-doc.deposit .dc-property.dc-empty{display:inline-block;vertical-align:baseline;width:98%;height:13.6em;border:none;background:repeating-linear-gradient(transparent 0,transparent calc(1.7em - 1px),#666 calc(1.7em - 1px),#666 1.7em);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.nd-doc.deposit .dc-property.dc-empty{display:inline-block;vertical-align:baseline;width:98%;height:13.6em}
+.nd-doc.deposit .dc-property.dc-empty::before{content:"${leader.repeat(8)}";top:.18em;bottom:-.18em;white-space:normal;word-break:break-all;line-height:1.7}
 .nd-doc.deposit p.dc-indent{line-height:1.46;margin-top:.62em}
 .nd-doc.deposit .dc-signatures{margin-top:2.1em}
 .nd-doc .dc-empty.dc-line{display:block;width:99%;height:1.2em}
@@ -199,12 +205,13 @@ function markup(sheet,edit=false) {
       (['egn','price','deposit'].includes(key)?' inputmode="'+(key==='egn'?'numeric':'decimal')+'"':''):'';
     return '<span class="'+cls+'"'+attr+'>'+esc(f.value)+'</span>';
   }
-  let html=sheet.parts.map((p,i)=>p.key?cell(p,i):esc(p)).join('');
+  const printed=s=>esc(s).replace(/(\S)?(_{3,})/g,(_,prev,stroke)=>(prev||'')+(prev===':'?' ':'')+'<span class="dc-ink"><span>'+stroke+'</span></span>');
+  let html=sheet.parts.map((p,i)=>p.key?cell(p,i):printed(p)).join('');
   if(sheet.kind==='deposit'){
     const [brand,title,buyer,confirm,payment,terms,fee,ending,date,signature]=html.split('\n\n');
     if(!signature||!date.includes('\t')||!signature.includes('\t'))return '<div class="nd-doc">'+esc(text(sheet))+'</div>';
     const close=ending.split(' При отказ ');
-    const pair=row=>'<p>'+row.split('\t').map(s=>'<span>'+s.replace(':_',': _')+'</span>').join('')+'</p>';
+    const pair=row=>'<p>'+row.split('\t').map(s=>'<span>'+s+'</span>').join('')+'</p>';
     html='<p class="dc-brand">'+brand+'</p><p class="dc-heading">'+title+'</p>'+
       '<p class="dc-buyer">'+buyer.replace(/,\s*с постоянен/,',<br>с постоянен').replace(/, гр\s*</,',<br>гр <')+'</p>'+
       '<p class="dc-indent"><b>'+confirm+'</b></p>'+

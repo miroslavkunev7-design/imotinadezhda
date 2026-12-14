@@ -370,20 +370,24 @@
     async function request(url,body,ticket){
       if(ticket!==turn||!d.isConnected)throw Error('Заявката е прекратена.');
       const abort=new AbortController();pending=abort;
-      const timer=setTimeout(()=>abort.abort(),90000);
+      const timer=setTimeout(()=>abort.abort(),body.action==='contract_identity'?52000:90000);
       try{
         const token=await w.ND.token();
         if(ticket!==turn||!d.isConnected||abort.signal.aborted)throw Error('Заявката е прекратена.');
         if(!token)throw Error('Влез отново в CRM.');
         const response=await fetch(url,{method:'POST',signal:abort.signal,headers:{
           'Content-Type':'application/json',Authorization:'Bearer '+token
-        },body:JSON.stringify(body)});
+        },body:JSON.stringify(body)}).catch(e=>{
+          if(!abort.signal.aborted&&e instanceof TypeError)
+            throw Object.assign(Error('Връзката прекъсна. Опитай отново.'),{status:0});
+          throw e;
+        });
         const result=await response.json().catch(()=>null);
         if(!response.ok||!result||!result.ok)
-          throw Error(response.status===401?'Влез отново в CRM.':result&&result.error||'Услугата не отговори. Опитай отново.');
+          throw Object.assign(Error(response.status===401?'Влез отново в CRM.':result&&result.error||'Услугата не отговори. Опитай отново.'),{status:response.status});
         return result;
       }catch(e){
-        if(abort.signal.aborted)throw Error('Времето за отговор изтече. Опитай отново.');
+        if(abort.signal.aborted)throw Object.assign(Error('Времето за отговор изтече. Опитай отново.'),{status:408});
         throw e;
       }finally{clearTimeout(timer);if(pending===abort)pending=null;}
     }

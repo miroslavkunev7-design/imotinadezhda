@@ -30,7 +30,7 @@ const body=()=>`<section class="td-idcard" hidden aria-label="Попълване
     </div>
     <p class="dc-hint" role="status"></p>
     <button class="dc-fill" type="button">${glyph('m4 12 5 5L20 6')}<span>Попълни</span></button>
-    <small class="dc-privacy">С „Попълни“ изпращаш снимките до Gemini за разчитане. В договора се записват само въведените данни.</small>
+    <small class="dc-privacy">„Попълни“ изпраща снимките до Gemini. При прекъсване устройството опитва да ги разчете. Снимките не се записват в договора.</small>
    </div>
   </section>`;
 
@@ -48,7 +48,12 @@ function attach(dialog,ctx){
     w.NDScenes?.set(node,node.closest('.td-chat')?'people':node.closest('.td-idcard')?'files':'contract','--td-photo');
   }
   for(const entry of choices.children)w.NDScenes?.set(entry,'contract');
-  for(const node of sides)w.NDScenes?.set(node,'files');
+  // The face and back are generic illustrations. Never use an uploaded card as decoration.
+  for(const [selector,topic] of [
+    ['.td-idcard','work'],['.td-log','interior'],['.td-compose','work'],['.td-sample','files'],['.td-scroll','view'],['.td-modal','plans']
+  ])w.NDScenes?.set($(selector),topic);
+  const rotateTitle=()=>w.NDScenes?.set($('.td-title'),'home','--td-photo');
+  rotateTitle();
   const roleKey=()=>Object.keys(F.roles).find(k=>F.roles[k].toLowerCase()===role.value.trim().toLowerCase());
   function advice(message='',bad=false){
     notice=message;issue=bad;
@@ -108,6 +113,7 @@ function attach(dialog,ctx){
       if(s.sheet)clear();
       const names=F.faceRoles(sheet);
       role.value=names.length===1?F.roles[names[0]]:'';
+      rotateTitle();
       ctx.commit({text:blankText,title:F.kinds[kind],sheet,header:s.header,meta:{kind},parentId:''},'Натисни празно поле или попълни по лична карта.');
       ctx.identity();
       advice();
@@ -219,12 +225,34 @@ function attach(dialog,ctx){
     if(lock||!F.supports(sheet,selected)||!images.size)return;
     showRoles(false);
     ctx.run('identity','Разчитам личната карта…',async ticket=>{
-      const response=await ctx.request({action:'contract_identity',kind:sheet.kind,
-        images:['front','back'].filter(k=>images.has(k)).map(side=>({side,data:images.get(side)}))},ticket);
+      const files=['front','back'].filter(k=>images.has(k)).map(side=>({side,data:images.get(side)}));
+      let response,local=false;
+      try{
+        response=await ctx.request({action:'contract_identity',kind:sheet.kind,images:files},ticket);
+      }catch(error){
+        // No fallback after an auth error, a rejected image or a mismatch.
+        if(!ctx.valid(ticket)||signal.signal.aborted)return;
+        if(![0,408,500,502,503,504].includes(error.status)||!w.Worker||!w.WebAssembly||!w.createImageBitmap)throw error;
+        ctx.status('Услугата не отговаря. Разчитам на устройството…');
+        const scan=new AbortController();
+        const abort=()=>scan.abort();
+        signal.signal.addEventListener('abort',abort,{once:true});
+        const timer=setTimeout(abort,45000);
+        const stopped=new Promise((_,reject)=>scan.signal.addEventListener('abort',()=>reject(error),{once:true}));
+        let rows,reader;
+        try{
+          reader=await Promise.race([import('./contract-local.js?v=20261214g1'),stopped]);
+          rows=await Promise.race([reader.readLines(files,scan.signal),stopped]);
+        }catch{throw error}
+        finally{clearTimeout(timer);signal.signal.removeEventListener('abort',abort)}
+        if(!ctx.valid(ticket)||signal.signal.aborted)return;
+        response={fields:reader.pick(rows)};
+        local=true;
+      }
       if(!ctx.valid(ticket)||sheet!==ctx.current()||selected!==roleKey())return;
       const {sheet:updated,filled,kept,missing}=F.fill(sheet,selected,response.fields||{});
       if(!filled)throw Error(kept?'Въведените данни са запазени. Не са разчетени нови полета.':'Снимката не съдържа четими данни за този образец.');
-      const msg=F.roles[selected]+' · '+filled+' '+(filled===1?'попълнено поле':'попълнени полета')+'. '+(missing.length?'Допиши ръчно '+missing.join(', ')+'.':'Свери с личната карта.');
+      const msg=(local?'Разчетено на устройството. Свери данните. ':'')+F.roles[selected]+' · '+filled+' '+(filled===1?'попълнено поле':'попълнени полета')+'. '+(missing.length?'Допиши ръчно '+missing.join(', ')+'.':local?'':'Свери с личната карта.');
       ctx.commit({text:F.text(updated),sheet:updated},msg,false);
       clear();
       const others=F.faceRoles(updated).filter(k=>k!==selected);
