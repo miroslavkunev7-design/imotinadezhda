@@ -45,7 +45,7 @@ function sheets(d:Input){
    rows=[];remain=room;continued=true;
   }
   for(const raw of clean(p.text).split('\n')){
-   const bold=/^\s*(Операция|Салдо)(?!\p{L})/iu.test(raw);
+   const bold=/^\s*(Операция|Салдо|Общо с ДДС|Номер на фактура|Описание|Седмица)(?!\p{L})/iu.test(raw);
    const lines=wrap(raw,9.5,bold);
    if(bold&&remain<24&&rows.length)push();
    for(const text of lines){

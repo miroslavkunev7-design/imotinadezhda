@@ -66,7 +66,7 @@ function Workspace({docs,langs,dirty,task,refresh}:any){
   alive.current=true;
   const guard=(e:any)=>{if(dirty.current||op.current){e.preventDefault();e.returnValue=''}};
   w.addEventListener('beforeunload',guard);
-  D.load('clients').then((r:any)=>{if(alive.current)directory(r)}).catch(()=>{if(alive.current)warn('Списъкът с клиенти не е достъпен.')});
+  D.ready().then(()=>D.load('clients')).then((r:any)=>{if(alive.current)directory(r)}).catch(()=>{if(alive.current)warn('Списъкът с клиенти не е достъпен.')});
   return ()=>{alive.current=false;op.current?.abort();w.removeEventListener('beforeunload',guard)}
  },[]);
  effect(()=>{dirty.current=!!rows.length&&!saved},[rows,saved]);
