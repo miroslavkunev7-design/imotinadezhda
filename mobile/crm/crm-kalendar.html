@@ -921,9 +921,9 @@ html.desk .ewin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-kalendar.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-kal-planner.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261213a">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r28">
 </head>
-<body>
+<body class="nd-frame nd-calendar">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -1025,6 +1025,12 @@ html.desk .ewin .mscroll{overflow:hidden}
 <symbol id="link" viewBox="0 0 24 24"> <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
 <symbol id="globe" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10"/> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/> <path d="M2 12h20"/></symbol>
 <symbol id="funnel" viewBox="0 0 24 24"> <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"> <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="sheet" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 9v12M15 9v12"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
   </defs>
 </svg>
 <div id="stage">
@@ -1062,6 +1068,24 @@ html.desk .ewin .mscroll{overflow:hidden}
       <label class="v3-sel"><svg class="i"><use href="#tag"/></svg><span class="v3-sl"><small>Вид събитие</small><b class="val">Всички</b></span><svg class="i chev"><use href="#chev-d"/></svg><select id="k-type" aria-label="Вид събитие"></select></label>
       <label class="v3-sel"><svg class="i"><use href="#contact-round"/></svg><span class="v3-sl"><small>Брокер</small><b class="val">Всички</b></span><svg class="i chev"><use href="#chev-d"/></svg><select id="k-broker" aria-label="Брокер"></select></label>
     </div>
+    <div class="nd-day"><label for="nd-date">Програма за деня</label><input id="nd-date" type="date" aria-label="Избери ден"><button type="button" id="nd-day-open">Покажи деня</button></div>
+    <div class="kside">
+      <section class="kp kp-up" aria-labelledby="k-up-t">
+        <div class="kp-ph" style="background-image:url(assets/k-keys.jpg)"></div>
+        <div class="kp-h"><svg class="i"><use href="#eye"/></svg><h2 id="k-up-t">Предстоящи (0)</h2></div>
+        <div class="kp-list" id="k-up"></div>
+      </section>
+      <section class="kp kp-qa" aria-labelledby="k-qa-t">
+        <div class="kp-ph" style="background-image:url(assets/k-book.jpg)"></div>
+        <div class="kp-h"><svg class="i"><use href="#rocket"/></svg><h2 id="k-qa-t">Бързи действия</h2></div>
+        <div class="kqa">
+          <button class="kq" data-new="task"><svg class="i"><use href="#plus"/></svg>Нова задача</button>
+          <button class="kq" data-new="viewing"><svg class="i"><use href="#calendar-days"/></svg>Нов оглед</button>
+          <button class="kq" data-new="meeting"><svg class="i"><use href="#users"/></svg>Среща</button>
+          <button class="kq" data-new="documents"><svg class="i"><use href="#file-text"/></svg>Документ</button>
+        </div>
+      </section>
+    </div>
     <section class="nbk" aria-label="Седмичен график">
       <div class="rings" aria-hidden="true"></div>
       <div class="kpage" id="kpage">
@@ -1088,23 +1112,7 @@ html.desk .ewin .mscroll{overflow:hidden}
       </button>
     </section>
 
-    <div class="kside">
-      <section class="kp kp-up" aria-labelledby="k-up-t">
-        <div class="kp-ph" style="background-image:url(assets/k-keys.jpg)"></div>
-        <div class="kp-h"><svg class="i"><use href="#eye"/></svg><h2 id="k-up-t">Предстоящи (0)</h2></div>
-        <div class="kp-list" id="k-up"></div>
-      </section>
-      <section class="kp kp-qa" aria-labelledby="k-qa-t">
-        <div class="kp-ph" style="background-image:url(assets/k-book.jpg)"></div>
-        <div class="kp-h"><svg class="i"><use href="#rocket"/></svg><h2 id="k-qa-t">Бързи действия</h2></div>
-        <div class="kqa">
-          <button class="kq" data-new="task"><svg class="i"><use href="#plus"/></svg>Нова задача</button>
-          <button class="kq" data-new="viewing"><svg class="i"><use href="#calendar-days"/></svg>Нов оглед</button>
-          <button class="kq" data-new="meeting"><svg class="i"><use href="#users"/></svg>Среща</button>
-          <button class="kq" data-new="documents"><svg class="i"><use href="#file-text"/></svg>Документ</button>
-        </div>
-      </section>
-    </div>
+
   </div>
 </div>
 </div>
@@ -1359,21 +1367,29 @@ html.desk .ewin .mscroll{overflow:hidden}
     var b=e.target.closest('.kev');if(b){openE(b.dataset.id,null,b);return}
     var c=e.target.closest('.kg-c');if(c)openE(null,{date:c.dataset.date,from:c.dataset.h},c)});
 
+  var selectedDay=null;
+  function showDay(value){
+    var d=parse(value);if(!value||isNaN(d)||iso(d)!==value)return;
+    selectedDay=value;cur=monday(d);render()
+  }
+  $('nd-date').addEventListener('change',function(){showDay(this.value)});
+  $('nd-day-open').addEventListener('click',function(){showDay($('nd-date').value)});
   function upcoming(){
     var now=new Date(),nowIso=iso(today),nowM=now.getHours()*60+now.getMinutes();
     var wEnd=new Date(today);wEnd.setDate(wEnd.getDate()+6);var mEnd=new Date(today.getFullYear(),today.getMonth()+1,0);
     var lim={today:nowIso,week:iso(wEnd),month:iso(mEnd)};
-    var fut=events.filter(function(e){return kMatch(e)&&(e.date>nowIso||(e.date===nowIso&&mins(e.to)>nowM))})
-      .sort(function(a,b){return a.date===b.date?mins(a.from)-mins(b.from):a.date<b.date?-1:1});
-    [].forEach.call($('k-rng').querySelectorAll('[data-rng]'),function(bt){var r=bt.getAttribute('data-rng'),on=r===kF.range;bt.classList.toggle('on',on);bt.setAttribute('aria-pressed',on);
+    var filtered=events.filter(kMatch).sort(function(a,b){return a.date===b.date?mins(a.from)-mins(b.from):a.date<b.date?-1:1});
+    var fut=filtered.filter(function(e){return e.date>nowIso||(e.date===nowIso&&mins(e.to)>nowM)});
+    $('nd-date').value=selectedDay||nowIso;
+    [].forEach.call($('k-rng').querySelectorAll('[data-rng]'),function(bt){var r=bt.getAttribute('data-rng'),on=!selectedDay&&r===kF.range;bt.classList.toggle('on',on);bt.setAttribute('aria-pressed',on);
       bt.querySelector('em').textContent=fut.filter(function(e){return e.date<=lim[r]}).length});
-    var list=fut.filter(function(e){return e.date<=lim[kF.range]});
-    $('k-up-t').textContent=(kF.type==='viewing'?'Предстоящи огледи':'Предстоящи')+' ('+list.length+')';
-    $('k-up').innerHTML=list.length?list.slice(0,desk?7:4).map(function(e){var d=parse(e.date),ty=typeOf(e.type);
-      var when=e.date===nowIso?'днес':(d-today)/864e5===1?'утре':(d-today)/864e5<7?(DAYS[(d.getDay()+6)%7]||pad(d.getDate())+'.'+pad(d.getMonth()+1)):pad(d.getDate())+'.'+pad(d.getMonth()+1);
-      var place=e.type==='viewing'?(e.extra||e.title.replace(/^Оглед\s*[–-]?\s*/i,'')):e.title;
-      return '<button class="ku" data-id="'+e.id+'">'+EMO(ty)+'<b>'+e.from+'</b><span>'+esc(place)+'</span><small>'+esc(when)+'</small></button>'}).join('')
-      :'<p class="ku none">Няма предстоящи събития за избрания период.</p>';
+    var list=selectedDay?filtered.filter(function(e){return e.date===selectedDay}):fut.filter(function(e){return e.date<=lim[kF.range]});
+    $('k-up-t').textContent=(selectedDay?'Програма · '+selectedDay.split('-').reverse().join('.'):(kF.type==='viewing'?'Предстоящи огледи':'Предстоящи'))+' ('+list.length+')';
+    $('k-up').innerHTML=list.length?list.map(function(e){var d=parse(e.date),ty=typeOf(e.type);
+      var when=e.date===nowIso?'днес':pad(d.getDate())+'.'+pad(d.getMonth()+1);
+      var place=e.type==='viewing'?(e.extra||String(e.title||'').replace(/^Оглед\s*[–-]?\s*/i,'')):e.title;
+      return '<button class="ku" type="button" data-id="'+esc(e.id)+'">'+EMO(ty)+'<b>'+esc(e.from||'—')+'</b><span>'+esc(place||e.type||'Събитие')+'</span><small>'+esc(when)+'</small></button>'}).join('')
+      :'<p class="ku none">'+(selectedDay?'Няма събития за този ден.':'Няма предстоящи събития за избрания период.')+'</p>';
   }
   $('k-up').addEventListener('click',function(e){var b=e.target.closest('.ku[data-id]');if(b)openE(b.dataset.id,null,b)});
   function kSel(id,list,cur){var sl=$(id);sl.innerHTML='<option value="">Всички</option>'+list.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===cur?' selected':'')+'>'+esc(x[1])+'</option>'}).join('');
@@ -1391,10 +1407,10 @@ html.desk .ewin .mscroll{overflow:hidden}
   $('k-brk').addEventListener('click',function(e){var b=e.target.closest('[data-brk]');if(!b)return;kF.broker=b.getAttribute('data-brk');kFill();render()});
   $('k-type').addEventListener('change',function(){kF.type=this.value;kFill();render()});
   $('k-broker').addEventListener('change',function(){kF.broker=this.value;kFill();render()});
-  $('k-rng').addEventListener('click',function(e){var b=e.target.closest('[data-rng]');if(!b)return;kF.range=b.getAttribute('data-rng');
+  $('k-rng').addEventListener('click',function(e){var b=e.target.closest('[data-rng]');if(!b)return;selectedDay=null;kF.range=b.getAttribute('data-rng');
     if(kF.range==='today'&&monday(today).getTime()!==cur.getTime()){cur=monday(today);if(today.getDay()===0||today.getDay()===6)cur.setDate(cur.getDate()+7)}render()});
   kFill();
-  document.querySelectorAll('[data-new]').forEach(function(b){b.addEventListener('click',function(){openE(null,{type:b.getAttribute('data-new')},b)})});
+  document.querySelectorAll('[data-new]').forEach(function(b){b.addEventListener('click',function(){openE(null,{type:b.getAttribute('data-new'),date:selectedDay||iso(today)},b)})});
 
   /* ---------- event window ---------- */
   var ewin=$('ewin'),eback=$('eback'),evcv=$('evcv'),escroll=$('escroll'),efull=false,elast=null,editId=null,selType=null,pendingVals=null;
@@ -1523,7 +1539,12 @@ html.desk .ewin .mscroll{overflow:hidden}
   ND.busy(1);
   ND.ready().then(function(){return Promise.all([ND.load('events'),ND.load('clients'),ND.load('properties'),ND.load('brokers').catch(function(){return []})])}).then(function(r){
     ND.busy(0);events=r[0];
-    var hm=/^#d=(\d{4}-\d\d-\d\d)$/.exec(location.hash||'');if(hm){var dd=new Date(hm[1]+'T00:00');if(!isNaN(dd))cur=monday(dd)}
+    var anchor=location.hash.slice(1),query=new URLSearchParams(anchor),eid=query.get('id')||(anchor.indexOf('=')<0?anchor:'');
+    var targetEvent=events.find(function(ev){return ev.id===eid});
+    var dateParam=targetEvent?targetEvent.date:query.get('d');
+    if(/^\d{4}-\d\d-\d\d$/.test(dateParam||'')&&iso(parse(dateParam))===dateParam){
+      selectedDay=dateParam;cur=monday(parse(dateParam));kcover.hidden=true;
+    }
     CLIENTS.length=0;r[1].forEach(function(c){if(c.name){CLIENTS.push(c.name);CMAP[c.name]=c}});
     PROPS.length=0;r[2].forEach(function(p){var l=(p.code||p.id)+' · '+(p.title||'')+(p.city?', '+p.city:'');PROPS.push(l);PMAP[l]=p});
     BROKERS.length=0;(r[3]||[]).forEach(function(b){if(b.name){BROKERS.push(b.name);if(b.user_id)BUID[b.name]=b.user_id}});
@@ -1535,6 +1556,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     $('ev-client').innerHTML='<option value="">Избери клиент…</option>'+CLIENTS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
     $('ev-prop').innerHTML='<option value="">Избери имот…</option>'+PROPS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
     render();
+    if(targetEvent&&kMatch(targetEvent))openE(targetEvent.id,null,$('nd-date'));
   }).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
 })();
 </script>

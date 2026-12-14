@@ -1529,3 +1529,23 @@ html body.nd-team #bwin #bs-clients {background:var(--nd-silk),url(assets/agreem
 .nd-team #bwin #bm-clients .chipc button {flex:none}
 .nd-team #bwin #bm-addbox {border-radius:14px;padding:12px}
 }
+
+@media screen {
+body.nd-calendar #stage #canvas .nd-day {background:var(--nd-silk),url(assets/nd/ph33.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-calendar #stage #canvas .kqa .kq:nth-child(1) {background:var(--nd-silk),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-calendar #stage #canvas .kqa .kq:nth-child(2) {background:var(--nd-silk),url(assets/agreements/06.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-calendar #stage #canvas .kqa .kq:nth-child(3) {background:var(--nd-silk),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-calendar #stage #canvas .kqa .kq:nth-child(4) {background:var(--nd-silk),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-calendar #stage #canvas .nd-day {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;margin:0 18px 16px;box-shadow:var(--ndv-edge);border-radius:18px;font:700 29px/1.1 var(--ndv-type);color:#6b001e}
+body.nd-calendar #stage #canvas .nd-day :is(input,button){font:inherit;padding:12px 18px;min-width:0;border:1px solid #d6b77c;border-radius:12px}
+body.nd-calendar #stage #canvas .nd-day input {background:white;color:var(--ndv-wine)}
+body.nd-calendar #stage #canvas .nd-day button{background:var(--ndv-satin);color:white;cursor:pointer}
+body.nd-calendar #stage #canvas .kside{margin-bottom:20px}
+body.nd-calendar #stage #canvas #k-up {max-height:370px;overflow:auto;scrollbar-width:thin}
+body.nd-calendar #stage #canvas #k-up .ku{min-height:77px;max-width:100%;width:100%;height:auto;line-height:1.13}
+body.nd-calendar #stage #canvas #k-up .ku span{white-space:normal;overflow-wrap:anywhere;font-size:28px}
+body.nd-calendar #stage #canvas #k-up .ku b:after{content:''}
+body.nd-calendar #stage #canvas .kqa .kq {color:var(--ndv-wine)!important;box-shadow:var(--ndv-edge)}
+body.nd-calendar #stage #canvas .kqa .kq svg.i {color:inherit!important}
+body.nd-calendar #stage #canvas .kcover[hidden]{display:none!important}
+}
