@@ -17,9 +17,18 @@
   function deals(opts) {
     opts = opts || {};
     var list = [], clients = [], props = [], brokers = [], ctx, editing = null;
+    var selectedProperty = null;
+    function propertyLabel(p) {
+      return (p.num ? "И#" + p.num + " · " : "") + (p.code || "") + " · " + (p.title || "") + (p.city ? ", " + p.city : "");
+    }
     var DKIND = ["Продажба", "Покупка", "Наем", "Отдаване под наем", "Замяна", "Лизинг"];
     var DRISK = ["Няма", "Наследство", "Съсобственост", "Ипотека за заличаване", "Възбрана", "Пълномощник", "Купувач чужденец", "Продавач фирма", "Имот в строеж", "Отказ – задържано капаро", "Отказ – върнато капаро", "Съдебен спор", "Друго"];
     function form(d) {
+      if (!d && selectedProperty) {
+        var p = selectedProperty, kind = p.deal === "rent" ? "Наем" : "Продажба";
+        d = { stage: STAGES[0], commission_pct: p.commission == null ? 3 : p.commission, kind: kind,
+          property: propertyLabel(p), amount: p.price, title: kind + " · " + (p.title || p.code || p.id) };
+      }
       d = d || { stage: STAGES[0], commission_pct: 3 };
       var rows = list.slice().sort(function (a, b) { return String(b._updated).localeCompare(String(a._updated)); }).map(function (x) {
         var ct = U.commTotal(x), com = ct ? " · комисионна " + money(ct) + " €" : "";
@@ -35,7 +44,7 @@
         fld({ id: "s-seller", label: "Продавач / наемодател", icon: "user-round", value: d.seller, list: "s-clist" }) +
         '<datalist id="s-clist">' + clients.map(function (c) { return '<option value="' + esc(c.name) + '">'; }).join("") + "</datalist>" +
         fld({ id: "s-prop", label: "Имот", icon: "house", value: d.property, list: "s-plist", wide: true, ph: "изберете от имотите или въведете" }) +
-        '<datalist id="s-plist">' + props.map(function (p) { return '<option value="' + esc((p.num ? "И#" + p.num + " · " : "") + (p.code || "") + " · " + (p.title || "") + (p.city ? ", " + p.city : "")) + '">'; }).join("") + "</datalist>" +
+        '<datalist id="s-plist">' + props.map(function (p) { return '<option value="' + esc(propertyLabel(p)) + '">'; }).join("") + "</datalist>" +
         fld({ id: "s-broker", label: "Брокер", icon: "contact-round", type: "select", value: d.broker || "", options: [["", "—"]].concat(brokers.map(function (b) { return [b.name, b.name]; })) }), { lw: 140 }) +
         U.group("Финанси по сделката", "coins", "nd/ph16.jpg",
         fld({ id: "s-amount", label: "Цена по сделката (€)", icon: "coins", value: d.amount, type: "number" }) +
@@ -74,15 +83,19 @@
     }
     if (!opts.inline && !/crm-sdelki\.html/.test(location.pathname)) { location.href = "crm-sdelki.html" + (opts.focusNew ? "#new" : ""); return; }
     U.open({
-      inline: opts.inline || null,
+      inline: opts.inline || null, _tab: !!(opts.inline && opts.prop_id),
       title: "Сделки", icon: "handshake", photo: "nd/ph11.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true, required: ["s-title"],
-      ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("deals"), D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("brokers").catch(function () { return []; })]); }).then(function (r) { list = r[0]; clients = r[1]; props = r[2] || []; brokers = r[3] || []; x.rerender(form()); if (opts.focusNew) { var t = x.q("s-title"); if (t) t.scrollIntoView({ block: "center" }); }
+      ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("deals"), D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("brokers").catch(function () { return []; })]); }).then(function (r) { list = r[0]; clients = r[1]; props = r[2] || []; brokers = r[3] || [];
+        if (opts.prop_id) selectedProperty = props.find(function (p) { return p.id === opts.prop_id; }) || null;
+        x.rerender(form()); if (opts.focusNew) { var t = x.q("s-title"); if (t) t.scrollIntoView({ block: "center" }); }
         if (opts.focusCalc) { var k = x.q("cm-cb"); if (k) { k.closest(".ndg").scrollIntoView({ block: "start" }); var sc = document.getElementById("nd-fscroll"); if (sc) sc.scrollTop -= 140; } } }); },
       ready2: function () { bind(); if (ctx.q("cm-res")) U.commBind(ctx, "s-amount"); if (ctx.q("k-res")) U.calcBind(ctx, "s-amount", null); },
       onSave: function (g) {
         var n = function (id) { var v = g(id).replace(/\s/g, "").replace(",", "."); return v === "" ? null : Number(v); };
         var c = clients.filter(function (x) { return x.id === g("s-client"); })[0];
         var d = editing || {}, isNew = !editing;
+        if (isNew && selectedProperty && g("s-prop") === propertyLabel(selectedProperty).trim()) d.prop_id = selectedProperty.id;
+        if (!isNew && d.prop_id && g("s-prop") !== String(d.property || "").trim()) delete d.prop_id;
         Object.assign(d, { title: g("s-title"), client_id: c ? c.id : null, client: c ? c.name : "", property: g("s-prop"), stage: g("s-stage"), amount: n("s-amount"), deadline: g("s-dead"), note: g("s-note"),
           kind: g("s-kind"), seller: g("s-seller"), broker: g("s-broker"), deposit: n("s-dep"), payment: g("s-pay"), bank: g("s-bank"), loan: n("s-loan"),
           d_view: g("s-dview"), d_pre: g("s-dpre"), d_notary: g("s-dnot"), notary: g("s-notary"), keys: g("s-keys") === "1", risk: g("s-risk"), lost_reason: g("s-lost") }, U.commSave(ctx, n("s-amount")));

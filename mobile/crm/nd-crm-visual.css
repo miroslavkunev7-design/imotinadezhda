@@ -927,3 +927,69 @@ html.rail body.nd-frame #ndside.lx-rail .sb-logo.one img {
  html.desk body.nd-portfolio #stage #canvas .itop .hero-title {top:calc(var(--nd-band) + 2px)!important}
  body.nd-portfolio #stage #canvas .iflow .ia.on:not([data-view=new]) {box-shadow:inset 0 0 0 3px #bc8d46!important}
 }
+
+@media screen {
+ #pwin.lx .lx-hdr {background:#fffcf8!important;overflow:hidden}
+ #pwin.lx .lx-hdr .hp {inset:0 0 0 auto!important;width:72%!important;height:100%!important;
+    object-fit:cover;object-position:center;mask-image:linear-gradient(to right,transparent,#000 86%)}
+ #pwin.lx .lx-hdr::before {position:absolute;content:"";inset:0 0 auto;z-index:2;aspect-ratio:864/218;width:100%;
+    background:url(../nd-visual/header-complete.svg) center top / 100% auto no-repeat;transform:scaleY(.41);transform-origin:top;pointer-events:none}
+ #pwin.lx.lx-st .lx-hdr::before {transform:scaleY(.59)}
+ #pwin.lx .lx-hw svg,#pwin.lx .lx-hdr .hlow {display:none!important}
+ #pwin.lx .lx-hw .hlogo {content:url(../nd-visual/brand.svg);left:calc(var(--rail,0px) + 32*var(--u));height:calc(var(--u)*104);top:calc(var(--u)*4);object-fit:contain}
+ #pwin.lx.lx-st .lx-hw .hlogo {left:calc(30*var(--u));height:calc(var(--u)*118)}
+ #pwin.lx .hact .hb:not(.av) img {filter:brightness(0) invert(1)}
+ #pwin.lx .hact {top:0}
+ #pwin.lx .lx-card,#pwin.lx :is(.lx-panel,.lx-tile,.lx-tab,.lx-wine,.lx-hero,.lx-cb,.lx-acc) {border-radius:0!important}
+ #pwin.lx .lx-card {background:#fffcf8!important;box-shadow:0 0 0 1px #bc8d46!important}
+ #pwin.lx .lx-sum .sp {content:url(assets/agreements/15.webp);filter:none;mask-image:linear-gradient(90deg,transparent 11%,black 90%),linear-gradient(0deg,transparent,black 54%);mask-composite:intersect}
+ #pwin.lx .lx-ovw .op {content:url(assets/nd/ph38.webp);filter:none;mask-image:linear-gradient(90deg,transparent,#000 80%)}
+ #pwin.lx .lx-tabs {scrollbar-width:thin;scrollbar-color:#bc8d46 #fffcf8;scroll-snap-type:x proximity;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+ #pwin.lx .lx-tab {scroll-snap-align:start;white-space:nowrap;flex-shrink:0;color:#6b001e}
+ #pwin.lx .lx-tab.on {color:white!important;background:var(--ndv-satin)!important}
+ #pwin.lx .lx-cell {height:auto;min-height:calc(var(--u)*67)}
+ #pwin.lx .lx-cell :is(span,b),#pwin.lx .lx-stat :is(span,b) {white-space:normal!important;overflow-wrap:anywhere;line-height:1.04!important;text-overflow:clip}
+ #pwin.lx .lx-stat {gap:calc(var(--u)*4);padding-left:calc(var(--u)*5)}
+ #pwin.lx .lx-stat :is(.lx-ic,svg.i) {font-size:calc(var(--u)*27)!important}
+ #pwin.lx .lx-stat span {font-size:calc(var(--u)*14.5)}
+ #pwin.lx .lx-pr {--photo:url(assets/nd/ph35.webp)}
+ #pwin.lx .lx-qa {--photo:url(assets/agreements/18.webp)}
+ #pwin.lx :is(.lx-pr,.lx-qa,.lx-acc,.lx-host) {
+    background:linear-gradient(96deg,#fffcf8 21%,#fffcf8f2 54%,#fffcf8bd),var(--photo,url(assets/agreements/12.webp)) right center/60% auto no-repeat,#fffcf8!important
+ }
+ #pwin.lx .lx-acc[data-acc=docs] {--photo:url(assets/agreements/25.webp)}
+ #pwin.lx .lx-acc[data-acc=pdocs] {--photo:url(assets/agreements/24.webp)}
+ #pwin.lx .lx-acc[data-acc=fb] {--photo:url(assets/agreements/23.webp)}
+ #pwin.lx .lx-acc[data-acc=owner] {--photo:url(assets/agreements/16.webp)}
+ #pwin.lx .lx-acc[data-acc=others] {--photo:url(assets/nd/ph43.webp)}
+ #pwin.lx .lx-acc[data-acc=bank] {--photo:url(assets/nd/ph47.webp)}
+ #pwin.lx .lx-acc[data-acc=log] {--photo:url(assets/nd/ph33.webp)}
+ #pwin.lx .lx-acc[data-acc=location] {--photo:url(assets/nd/ph45.webp)}
+ #pwin.lx .lx-acc[data-acc=deal] {--photo:url(assets/nd/ph31.webp)}
+ #pwin.lx .lx-acc[data-acc=contract] {--photo:url(assets/agreements/21.webp)}
+ #pwin.lx .lx-acc .row {overflow-wrap:anywhere}
+ #pwin.lx .lx-acc .row>.r {white-space:normal}
+ #pwin.lx .lx-acc>.body {background:linear-gradient(90deg,#fffcf8ed,#fffcf877)}
+}
+
+@media screen {
+ #pwin.lx .lx-acc[data-acc=cost] {--photo:url(assets/nd/ph27.webp)}
+ #pwin.lx .lx-cell :is(span,b),#pwin.lx .lx-stat :is(span,b) {overflow-wrap:normal;word-break:normal}
+ #pwin.lx .lx-cell {padding-left:calc(6*var(--u));gap:calc(6*var(--u))}
+ #pwin.lx .lx-cell :is(.lx-ic,svg.i) {font-size:calc(33*var(--u))}
+ #pwin.lx #pm-specs .lx-stat:nth-child(5) span {font-stretch:72%}
+ #pwin.lx:not(.lx-st) #pm-specs {grid-template-columns:1fr .8fr .78fr .84fr 1.36fr 1.26fr!important}
+ #pwin.lx:not(.lx-st) .lx-tab {padding-inline:calc(var(--u)*9);gap:calc(var(--u)*6)}
+ #pwin.lx:not(.lx-st) .lx-tab :is(.lx-ic,svg.i) {font-size:calc(var(--u)*26)}
+ #pwin.lx .lx-tabs::-webkit-scrollbar {display:block;height:4px}
+ #pwin.lx .lx-tabs::-webkit-scrollbar-thumb {background:#bc8d46}
+ #pwin.lx:not(.lx-st) .lx-cv {grid-template-rows:calc(var(--u)*342) calc(var(--u)*56 + 6px) minmax(0,1fr)}
+ #pwin.lx .lx-acc .body a {overflow-wrap:anywhere}
+}
+
+@media screen {
+ #pwin.lx .lx-acc[data-acc=phone-match] {--photo:url(assets/agreements/23.webp)}
+ #pwin.lx .lx-acc[data-acc=fb] {--photo:url(assets/nd/ph36.webp)}
+ #pwin.lx .lx-acc .bankbtn {max-width:100%;height:auto;min-height:calc(var(--u)*50);white-space:normal}
+ #pwin.lx .lx-acc .body a.row {color:#6b001e}
+}
