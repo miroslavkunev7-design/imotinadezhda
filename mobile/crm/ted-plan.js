@@ -8,7 +8,7 @@ const pair=n=>String(n).padStart(2,'0');
 function Plan({data,uid}){
  const {version,chapters,proof}=data,key='nd-plan-'+uid+'-'+version;
  const [over,setOver]=useState(()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return {}}});
- const [warn,setWarn]=useState(false),[pending,setPending]=useState(false),[expanded,expand]=useState({9:true});
+ const [warn,setWarn]=useState(false),[pending,setPending]=useState(false),[expanded,expand]=useState({[chapters.length-1]:true});
  const checked=x=>typeof over[x.id]==='boolean'?over[x.id]:x.ok;
  function apply(next){setOver(next);try{localStorage.setItem(key,JSON.stringify(next));setWarn(false)}catch{setWarn(true)}}
  const change=(x,v)=>{const next={...over,[x.id]:v};if(x.ok===v)delete next[x.id];apply(next)};
