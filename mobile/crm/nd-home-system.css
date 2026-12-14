@@ -301,6 +301,43 @@ html body.nd-frame.crm-shell #stage #canvas {
    &>.om>span{display:inline-flex!important;align-items:center;gap:.3em;font:600 var(--t2)/1.18 var(--face)!important;overflow-wrap:anywhere;max-width:100%;white-space:normal!important}
    &>.om>i{display:none!important}
    &>.om svg.i,&>.bd .loc svg.i{color:var(--ch-wine)!important;flex:none;font-size:1.15em!important;width:1.15em;height:1.15em}
+   /* Keep the status action clear of the key on every screen. */
+   &:is(body.nd-rent #olist article.oc) {
+     &>.om>.r-fee {filter:none!important}
+     &>.ar>svg.i {background:none!important;box-shadow:none!important;padding:0!important;stroke:currentColor!important}
+     &:has(>.oi)>button.rpill {
+       right:calc(53 * var(--u1))!important;max-width:calc(46% - 58 * var(--u1))!important;
+       white-space:normal!important;text-align:center;overflow-wrap:anywhere!important;
+     }
+     @media (max-width:1023px) {
+       &:has(>.oi)>button.rpill {right:calc(9 * var(--u1))!important;max-width:42%!important}
+       &:has(>button.rpill)>.oi {top:calc(56 * var(--u1))!important}
+     }
+   }
+   @media (min-width:1024px) and (max-height:960px) {
+     &:is(html.desk:not(.mini) body.nd-rent #olist article.oc):not([hidden]) {
+       --t1:calc(21 * var(--u1));--t2:calc(15 * var(--u1));
+       --ch-fade:linear-gradient(92deg,#fff 10%,#fffefa 42%,#fffefaF5 56%,#fffefaE3 67%,#fffefa75 80%,transparent 95%);
+       display:grid!important;grid-template-columns:34% minmax(0,1fr) max(16%,calc(164 * var(--u1)))!important;
+       grid-template-rows:auto auto auto!important;align-content:center!important;align-items:center!important;
+       gap:calc(5 * var(--u1)) calc(15 * var(--u1))!important;
+       padding:calc(12 * var(--u1)) calc(16 * var(--u1))!important;min-height:calc(178 * var(--u1))!important;
+       &>:is(.on2,.oca,.r-mon,.om) {width:100%!important;padding:0!important;align-self:center!important}
+       &>.on2 {grid-area:1 / 1!important;align-self:end!important;text-wrap:pretty;line-height:1.13!important}
+       &>.oca {grid-area:2 / 1!important}
+       &>.r-mon {grid-area:3 / 1!important;align-self:start!important;display:flex!important;font-weight:700!important;color:var(--ch-wine)!important}
+       &>.r-mon.ok {color:#177344!important}
+       &>.om {
+         grid-area:1 / 2 / 4 / 3!important;display:grid!important;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)!important;
+         gap:calc(7 * var(--u1)) calc(14 * var(--u1))!important;
+         padding-left:calc(16 * var(--u1))!important;border-left:var(--u1) solid #d5bd98!important;
+       }
+       &>.om>.r-due {grid-column:1 / -1!important}
+       &>.om>:is(.r-got,.r-fee) {border-top:var(--u1) solid #dec8a4!important;padding-top:.36em!important}
+       &>.om>.r-got .r-got-n {font-weight:700!important}
+       &>.om>.r-got:focus-visible {outline:calc(2 * var(--u1)) solid #aa742e;outline-offset:var(--u1)}
+     }
+   }
    &.oc.on{box-shadow:inset 0 0 0 calc(2 * var(--u1)) #caa253!important}
    &.oc.un{box-shadow:inset calc(4 * var(--u1)) 0 var(--ch-wine)!important}
  }
@@ -753,5 +790,13 @@ html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{
     &>.cv.none::after {background:linear-gradient(90deg,white,transparent 55%)!important}
     &>.cv.none span {max-width:100%;white-space:normal!important;text-align:center}
     &>.cv.none :is(svg.i,span){position:relative;z-index:2}
+  }
+}
+
+/* Short laptop screens have room for a horizontal rental summary. */
+@media screen and (min-width:1024px) and (max-height:960px) {
+  html.desk:not(.mini) body.nd-frame.nd-rent.crm-shell #stage #canvas>.oflow>.ocols>#olist.olist {
+    grid-template-columns:minmax(0,1fr)!important;
+    padding-top:calc(6 * var(--cq))!important;
   }
 }
