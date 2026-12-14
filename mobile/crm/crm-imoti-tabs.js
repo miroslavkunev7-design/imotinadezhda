@@ -76,7 +76,25 @@
     }
     /* Предварителната обработка може да приключи преди натискане на „Запази“.
        Запазваме резултата или грешката, без да качваме незащитения оригинал. */
+    /* Само състояние за прегледа. Съобщението следва снимката и при пренареждане. */
+    function photoText(o, i) {
+      var text = o.kind === "saved" ? "" : o.wmState === "error" ? "Неуспешна обработка. " + o.wmReason :
+        o.wmState === "ready" ? "Логото е поставено" : "Поставяне на лого…";
+      return (i === 0 ? "Корица" + (text ? " · " : "") : "") + text;
+    }
+    function photoState(o, state, reason) {
+      o.wmState = state;
+      o.wmReason = reason || "";
+      var i = gal.indexOf(o);
+      if (i < 0 || galleryClosed || !ctx || (ctx.isCurrent && !ctx.isCurrent())) return;
+      var box = ctx.q("p-pics"), item = box && box.querySelector('[data-pi="' + i + '"]');
+      if (!item) return;
+      item.dataset.photoState = state;
+      var note = item.querySelector(".p-photo-status");
+      if (note) note.textContent = photoText(o, i);
+    }
     function preparePhoto(o) {
+      photoState(o, "pending");
       return Promise.resolve().then(function () {
         if (!window.NDScan || typeof window.NDScan.watermark !== "function") throw new Error("Модулът за лого не е зареден. Презаредете страницата.");
         return window.NDScan.watermark(o.file);
@@ -86,11 +104,16 @@
         if (i !== -1 && !galleryClosed) {
           var old = o.url; o.url = URL.createObjectURL(file); URL.revokeObjectURL(old);
           var box = ctx && (!ctx.isCurrent || ctx.isCurrent()) && ctx.q("p-pics");
-          var tile = box && box.querySelector('[data-pi="' + i + '"]');
+          var tile = box && box.querySelector('[data-pi="' + i + '"] .ph');
           if (tile) tile.style.backgroundImage = "url(" + o.url + ")";
         }
+        photoState(o, "ready");
         return { file: file };
-      }).catch(function (err) { return { error: (err && err.message) || "Логото не е поставено." }; });
+      }).catch(function (err) {
+        var message = (err && err.message) || (typeof err === "string" && err) || "Логото не е поставено.";
+        photoState(o, "error", message);
+        return { error: message };
+      });
     }
     function addNew(f) {
       var o = { kind: "new", file: f, url: URL.createObjectURL(f), name: f.name || "photo.jpg" };
@@ -115,7 +138,7 @@
       });
       box.addEventListener("pointermove", function (e) {
         if (!el) return;
-        if (!moved) { if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 8) return; moved = true; box._dragged = true; el.classList.add("drag"); ghost = el.cloneNode(true); ghost.className = "ph ghost"; ghost.style.width = el.offsetWidth + "px"; ghost.style.height = el.offsetHeight + "px"; document.body.appendChild(ghost); }
+        if (!moved) { if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 8) return; moved = true; box._dragged = true; el.classList.add("drag"); var image = el.querySelector(".ph"); ghost = image.cloneNode(true); ghost.className = "ph ghost"; ghost.setAttribute("aria-hidden", "true"); ghost.style.width = image.offsetWidth + "px"; ghost.style.height = image.offsetHeight + "px"; document.body.appendChild(ghost); }
         e.preventDefault();
         ghost.style.left = (e.clientX - ghost.offsetWidth / 2) + "px"; ghost.style.top = (e.clientY - ghost.offsetHeight / 2) + "px";
         var over = document.elementFromPoint(e.clientX, e.clientY), t = over && over.closest && over.closest("#p-pics [data-pi]");
@@ -136,9 +159,27 @@
       box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
     }
     function picsHtml() {
+      if (!document.getElementById("p-photo-styles")) {
+        var style = document.createElement("style");
+        style.id = "p-photo-styles";
+        style.textContent =
+          "#nd-fwin #p-pics{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));align-items:start}" +
+          "#p-pics .p-photo-item{min-width:0;touch-action:none}#p-pics .p-photo-item.drag{opacity:.35}" +
+          "#p-pics .p-photo-status{display:block;margin-top:8px;font:700 19px/1.26 var(--cond,Arial);color:#4d1423;overflow-wrap:anywhere;white-space:normal}" +
+          "#p-pics [data-photo-state=error] .p-photo-status{padding:8px 10px;background:#fff2ee;border-left:4px solid #6b001e;color:#6b001e}" +
+          "#p-pics .p-photo-status:empty{margin:0}" +
+          "@media(max-width:620px){#nd-fwin #p-pics{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}" +
+          "#p-pics .p-photo-status{font-size:28px;margin-top:12px}#nd-fwin #p-pics .ph button{width:72px;height:72px;font-size:36px}" +
+          "#nd-fwin #p-pics .ph-main,#nd-fwin #p-pics .ph-n,#nd-fwin #p-pics .ph.new::before{font-size:27px}}" +
+          "@media(max-width:440px){#p-pics .p-photo-status{font-size:34px}}";
+        document.head.appendChild(style);
+      }
       var cells = gal.map(function (g, i) {
-        return '<div class="ph' + (i === 0 ? " cover" : "") + (g.kind === "new" ? " new" : "") + '" data-pi="' + i + '" draggable="false" style="background-image:url(' + (g.kind === "saved" ? U.img(g.path) : g.url) + ')" title="Задръжте и влачете, за да смените реда; първата е основна">' +
-          (i === 0 ? '<span class="ph-main">Основна</span>' : '<span class="ph-n">' + (i + 1) + "</span>") + '<button type="button" data-rmpic="' + i + '" aria-label="Премахни снимката">' + ic("trash-2") + "</button></div>";
+        var label = "Снимка " + (i + 1), title = label + (g.name ? " · " + g.name : "");
+        return '<div class="p-photo-item" data-pi="' + i + '" data-photo-state="' + (g.kind === "saved" ? "saved" : g.wmState) + '" role="group" aria-label="' + esc(title) + '" draggable="false">' +
+          '<div class="ph' + (i === 0 ? " cover" : "") + (g.kind === "new" ? " new" : "") + '" style="background-image:url(' + esc(g.kind === "saved" ? U.img(g.path) : g.url) + ')" title="Задръжте и влачете, за да смените реда. Първата снимка е корица.">' +
+          (i === 0 ? '<span class="ph-main">Основна</span>' : '<span class="ph-n">' + (i + 1) + "</span>") + '<button type="button" data-rmpic="' + i + '" aria-label="Премахни снимка ' + (i + 1) + '">' + ic("trash-2") + "</button></div>" +
+          '<span class="p-photo-status" role="status" aria-live="polite" aria-label="' + label + '" aria-atomic="true">' + esc(photoText(g, i)) + "</span></div>";
       });
       return '<div class="ndphotos" id="p-pics">' + (cells.join("") || '<div class="ndempty" style="grid-column:1/-1">Няма качени снимки.</div>') + "</div>";
     }
@@ -174,7 +215,6 @@
           fld({ id: "p-terr", label: "Тераси", icon: "layout-grid", value: p.terraces, type: "number" }) +
           fld({ id: "p-act", label: "Акт", icon: "badge-check", type: "select", value: p.act || "", options: ACT.map(function (x) { return [x, x || "—"]; }) }) +
           fld({ id: "p-keys", label: "Ключ при нас", icon: "key-round", type: "select", value: p.keys ? "1" : "", options: [["", "Не"], ["1", "Да"]] }) +
-          fld({ id: "p-comm", label: "Комисионна %", icon: "circle-dollar-sign", value: p.commission, type: "number", step: "0.1" }) +
           fld({ id: "p-free", label: "Свободен от", icon: "calendar", value: p.freeFrom, ph: "напр. веднага / 01.02.2027" }) +
           fld({ id: "p-tour", label: "Видео / 3D тур", icon: "link", value: p.tour, ph: "линк" }) +
           fld({ id: "p-feat", label: "Предимства", icon: "star", value: p.features, wide: true, ph: "напр. гледка към морето, след ремонт, тиха улица" }), { lw: 120 }) +
@@ -186,16 +226,18 @@
           fld({ id: "p-hood", label: "Квартал", icon: "pin", value: p.hood, list: "p-hoods", ph: "изберете или въведете" }) +
           '<datalist id="p-hoods">' + hoodOpts(p.city) + "</datalist>" +
           fld({ id: "p-addr", label: "Адрес", icon: "map-pin-house", value: p.address }), { lw: 110 }) +
-        G("Собственик и описание", "user", "nd/ph14.jpg",
+        G("Собственик и служебни данни", "user", "nd/ph14.jpg",
           fld({ id: "p-client", label: "Собственик", icon: "user", value: p.client, list: "p-clients", wide: true }) +
           '<datalist id="p-clients">' + clientNames.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
           fld({ id: "p-ophone", label: "Телефон на собственика", icon: "phone", value: p.ownerPhone, ph: "само за агенцията" }) +
           fld({ id: "p-oprice", label: "Цена към собственика €", icon: "coins", value: p.ownerPrice, type: "number" }) +
           fld({ id: "p-excl", label: "Ексклузив", icon: "star", type: "select", value: p.exclusive ? "1" : "", options: [["", "Не"], ["1", "Да – ексклузивен договор"]] }) +
-          fld({ id: "p-desc", label: "Описание (публично)", icon: "file-text", value: p.desc, type: "ta", wide: true }) +
+          fld({ id: "p-comm", label: "Комисионна %", icon: "circle-dollar-sign", value: p.commission, type: "number", step: "0.1" }) +
           fld({ id: "p-priv", label: "Лично описание (не се публикува)", icon: "lock", value: p.privDesc, type: "ta", wide: true }), { lw: 130, one: true }) +
+        G("Описание за обявата", "file-text", "nd/ph04.jpg",
+          fld({ id: "p-desc", label: "Описание (публично)", icon: "file-text", value: p.desc, type: "ta", wide: true }), { one: true }) +
         G("Снимки (" + gal.length + ")", "camera", null,
-          picsHtml() + U.filebox("p-picin", "Добави снимки", "JPG / PNG · влачете снимките, за да смените реда; първата е основна", { icon: "image", accept: "image/*" }), { one: true }) +
+          picsHtml() + U.filebox("p-picin", "Добави снимки", "JPG, PNG или WebP · Плъзнете снимка на първо място за корица", { icon: "image", accept: "image/*" }), { one: true }) +
         (p.videos.length || pendingVids.length ? '<div class="wide">' + section("Видеа (" + (p.videos.length + pendingVids.length) + ")", "camera", p.videos.map(function (v, i) {
           return row("camera", v.name, Math.max(1, Math.round((v.size || 0) / 1048576)) + " MB", U.bgDate(v.at), '<button type="button" class="rm" data-rmvid="' + i + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
         }).concat(pendingVids.map(function (f) { return row("upload", f.name, "ще се качи при запис", ""); })), "") + "</div>" : "") +

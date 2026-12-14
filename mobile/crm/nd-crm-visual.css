@@ -993,3 +993,71 @@ html.rail body.nd-frame #ndside.lx-rail .sb-logo.one img {
  #pwin.lx .lx-acc .bankbtn {max-width:100%;height:auto;min-height:calc(var(--u)*50);white-space:normal}
  #pwin.lx .lx-acc .body a.row {color:#6b001e}
 }
+
+@media screen {
+/* Общ хедър за оригиналните плаващи форми. */
+body.nd-frame #lx-top .lx-hdr {background:#fffcf8;overflow:hidden}
+body.nd-frame #lx-top .lx-hdr .hp {inset:0 0 0 auto!important;width:72%!important;height:100%!important;
+    object-fit:cover;object-position:center;mask-image:linear-gradient(to right,transparent,#000 86%)}
+body.nd-frame #lx-top .lx-hdr::before {position:absolute;content:"";inset:0 0 auto;z-index:2;aspect-ratio:864/218;width:100%;
+  background:url(../nd-visual/header-complete.svg) center top / 100% auto no-repeat;transform:scaleY(.41);transform-origin:top;pointer-events:none}
+html.lx-st body.nd-frame #lx-top .lx-hdr::before {transform:scaleY(.59)}
+body.nd-frame #lx-top2 .lx-hw svg,body.nd-frame #lx-top .hlow {display:none!important}
+body.nd-frame #lx-top2 .lx-hw .hlogo {content:url(../nd-visual/brand.svg);left:calc(var(--rail,0px) + 32*var(--u));height:calc(var(--u)*104);top:calc(var(--u)*4);object-fit:contain}
+html.lx-st body.nd-frame #lx-top2 .lx-hw .hlogo {left:calc(30*var(--u));height:calc(var(--u)*118)}
+body.nd-frame #lx-top2 .hact .hb:not(.av) img {filter:brightness(0) invert(1)}
+body.nd-frame #lx-top2 .hact {top:0}
+body.nd-frame #nd-fwin:not(.inline) :is(.f-bar,.ndg,.ndsec,.ndfile,.f-foot,.f-cancel,.f-save),
+body.nd-frame #nd-fwin:not(.inline),body.nd-frame #nd-fwin:not(.inline) .ndg .in {border-radius:0!important}
+body.nd-frame #nd-fwin:not(.inline) .ndg {box-shadow:inset 0 1px 0 #d6b77c!important;margin-block:0!important}
+body.nd-frame #nd-fwin:not(.inline) .ndg-h {color:#6b001e!important;font-family:var(--ndv-type)!important}
+body.nd-frame #nd-fwin:not(.inline) .ndg .el {color:#381523!important;line-height:1.15!important;white-space:normal!important}
+body.nd-frame #nd-fwin:not(.inline) .ndg .in {background:#fffcf8eb!important}
+body.nd-frame .nds-pop {border-radius:0!important;border:1px solid #bc8d46!important;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;background:#fffcf8!important}
+body.nd-frame .nds-pop button {border-radius:0!important;color:#6b001e!important;box-shadow:inset 0 -1px #d6b77c!important;padding-inline:10px 24%!important}
+body.nd-frame .nds-pop button:is(:hover,:focus-visible) {outline:2px solid #6b001e!important;outline-offset:-2px!important}
+body.nd-frame .nds-pop button small {color:#391a21!important;font-size:13px!important}
+body.nd-frame .nds-pop button .ib {background:var(--ndv-satin)!important;box-shadow:none!important;border-radius:0!important;color:white!important}
+body.nd-frame .nds-pop button.back {background:#fffcf8;color:#6b001e}
+body.nd-frame .nds-pop button[data-a=manual] {background:linear-gradient(90deg,#fffcf8 40%,#fffcf8ec 65%,#fffcf828),url(assets/agreements/27.webp) right center / 48% auto no-repeat,#fffcf8!important}
+body.nd-frame .nds-pop button[data-a=scan] {background:linear-gradient(90deg,#fffcf8 40%,#fffcf8ec 65%,#fffcf828),url(assets/agreements/26.webp) right center / 48% auto no-repeat,#fffcf8!important}
+body.nd-frame .nds-pop button[data-a=projects] {background:linear-gradient(90deg,#fffcf8 40%,#fffcf8ec 65%,#fffcf828),url(assets/nd/ph43.webp) right center / 48% auto no-repeat,#fffcf8!important}
+body.nd-frame .nds-pop button[data-a=project-import] {background:linear-gradient(90deg,#fffcf8 40%,#fffcf8ec 65%,#fffcf828),url(assets/nd/ph42.webp) right center / 48% auto no-repeat,#fffcf8!important}
+body.nd-frame .nds-pop button[data-a=gallery] {background:linear-gradient(90deg,#fffcf8 40%,#fffcf8ec 65%,#fffcf828),url(assets/agreements/25.webp) right center / 48% auto no-repeat,#fffcf8!important}
+body.nd-frame .nds-pop button[data-a=file] {background:linear-gradient(90deg,#fffcf8 40%,#fffcf8ec 65%,#fffcf828),url(assets/agreements/24.webp) right center / 48% auto no-repeat,#fffcf8!important}
+body.nd-frame .nds-pop button[data-a=camera] {background:linear-gradient(90deg,#fffcf8 40%,#fffcf8ec 65%,#fffcf828),url(assets/agreements/23.webp) right center / 48% auto no-repeat,#fffcf8!important}
+body.nd-frame .nds-pop button[data-a=folder] {background:linear-gradient(90deg,#fffcf8 40%,#fffcf8ec 65%,#fffcf828),url(assets/agreements/02.webp) right center / 48% auto no-repeat,#fffcf8!important}
+html body #nd-fwin #nd-f-body .ndg:has(#p-title)>.ndg-img {--ndv-section-photo:url(assets/agreements/15.webp);background-image:url(assets/agreements/15.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#p-area)>.ndg-img {--ndv-section-photo:url(assets/nd/ph42.webp);background-image:url(assets/nd/ph42.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#p-expo)>.ndg-img {--ndv-section-photo:url(assets/agreements/09.webp);background-image:url(assets/agreements/09.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#p-region)>.ndg-img {--ndv-section-photo:url(assets/nd/ph45.webp);background-image:url(assets/nd/ph45.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#p-client)>.ndg-img {--ndv-section-photo:url(assets/agreements/16.webp);background-image:url(assets/agreements/16.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#p-desc)>.ndg-img {--ndv-section-photo:url(assets/agreements/27.webp);background-image:url(assets/agreements/27.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#p-pics)>.ndg-img {--ndv-section-photo:url(assets/agreements/25.webp);background-image:url(assets/agreements/25.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#p-docin)>.ndg-img {--ndv-section-photo:url(assets/agreements/24.webp);background-image:url(assets/agreements/24.webp)!important}
+body.nd-frame .nci-panel {background:linear-gradient(105deg,#fffcf8 10%,#fffcf8ee 58%,#fffcf8b5),url(assets/nd/ph22.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-frame .nci-note {background:linear-gradient(105deg,#fffcf8 10%,#fffcf8ee 58%,#fffcf8b5),url(assets/nd/ph24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-frame .nci-cf {background:linear-gradient(105deg,#fffcf8 10%,#fffcf8ee 58%,#fffcf8b5),url(assets/agreements/21.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-frame .nci-tw {background:linear-gradient(105deg,#fffcf8 10%,#fffcf8ee 58%,#fffcf8b5),url(assets/nd/ph35.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-frame .nci-list {background:linear-gradient(105deg,#fffcf8 10%,#fffcf8ee 58%,#fffcf8b5),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-frame .nci-drop {background:linear-gradient(105deg,#fffcf8 10%,#fffcf8ee 58%,#fffcf8b5),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-frame #nd-fwin .ndsec:has([data-rmvid]) {background:linear-gradient(105deg,#fffcf8 10%,#fffcf8ee 58%,#fffcf8b5),url(assets/nd/ph36.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-frame #nd-fwin .ndsec:has([data-rmdoc]) {background:linear-gradient(105deg,#fffcf8 10%,#fffcf8ee 58%,#fffcf8b5),url(assets/agreements/07.webp) right center / 56% auto no-repeat,#fffcf8!important}
+}
+
+@media screen {
+html body #nd-fwin #nd-f-body:has(#p-title) .ndg .ef {grid-template-columns:minmax(0,1fr);gap:5px}
+html body #nd-fwin #nd-f-body:has(#p-title) .ndg .el {font-weight:600!important;min-height:28px;display:flex}
+html body #nd-fwin #nd-f-body:has(#p-title) .ndg :is(.in,.selw) {min-width:0;max-width:100%}
+html body #nd-fwin #nd-f-body:has(#p-title) .ndg:has(#p-priv) {border-left:6px solid #6b001e}
+html body #nd-fwin #nd-f-body:has(#p-title) .ndg:has(#p-desc) {border-left:6px solid #d6b77c}
+@media (max-width:600px){
+ html body #nd-fwin #nd-f-body:has(#p-title) .ndg .el {font-size:35px!important}
+ html body #nd-fwin #nd-f-body:has(#p-title) .ndg .ef {gap:12px;padding:10px 0}
+ html body #nd-fwin #nd-f-body:has(#p-title) .ndg .in {min-height:105px;font-size:41px!important}
+ html body #nd-fwin #nd-f-body:has(#p-title) .ndg-h {font-size:42px!important;white-space:normal!important;line-height:1.15!important}
+ html body #nd-fwin #nd-f-body:has(#p-title) .ndg-f {gap:20px!important}
+ html body #nd-fwin #nd-f-body:has(#p-title) #p-pics {grid-template-columns:repeat(2,minmax(0,1fr))}
+ html body #nd-fwin #nd-f-body:has(#p-title) #p-pics .p-photo-status {font-size:34px}
+}
+}
