@@ -1061,3 +1061,11 @@ html body #nd-fwin #nd-f-body:has(#p-title) .ndg:has(#p-desc) {border-left:6px s
  html body #nd-fwin #nd-f-body:has(#p-title) #p-pics .p-photo-status {font-size:34px}
 }
 }
+
+@media screen {
+body.nd-portfolio.nd-archive #stage #canvas>.top.itop img.photo {content:url(assets/agreements/24.webp)!important;object-position:center 55%!important}
+body.nd-portfolio.nd-archive #stage #canvas>.top.itop .hero-sub {width:52%!important;white-space:normal!important}
+body.nd-portfolio.nd-archive #stage #canvas .iflow .ia[data-view="Архивиран"] {background:var(--ndv-satin)!important}
+body.nd-portfolio.nd-archive #stage #canvas .pc .st.drf,#pwin .lx-acts .nd-restore {background:var(--ndv-satin)!important;color:white!important}
+body.nd-portfolio.nd-archive #stage #canvas .irw {scroll-padding:8px}
+}
