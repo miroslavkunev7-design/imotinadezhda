@@ -79,17 +79,20 @@
   </dialog>`;
 
   let opening=false;
-  async function open(host){
+  async function open(host,opts={}){
     if(opening||document.getElementById('ted-draft')) return;
     opening=true;
     try {
       await w.ND.ready();
       if(!w.TedStore || !w.TedFiles) throw Error('Презареди страницата, за да се зареди целият редактор.');
-      workspace(host);
+      workspace(host,opts);
     } catch(e){w.ND.say(e.message || 'Редакторът не се зареди.');}
     finally{opening=false;}
   }
-  function workspace(host){
+  function workspace(host,opts){
+    const receipt=opts.section==='receipts', defaultName=receipt?'Нова разписка':'Нов договор';
+    const initial=opts.initial;
+    let lastSaved=null;
     const d=document.createElement('dialog');
     d.id='ted-draft'; d.setAttribute('aria-label','Нов договор');
     d.innerHTML=skeleton();document.body.appendChild(d);
@@ -97,9 +100,23 @@
     const doc=$('.td-text'),copy=$('.td-copy'),prompt=$('.td-prompt'),name=$('.td-title input'),pic=$('.td-paper img');
     const modal=$('.td-modal'),options=$('.td-options'),warn=$('.td-alert'),log=$('.td-log'),chips=$('.td-files');
     const before=[],after=[],attachments=[];
-    let header='',meta={},parentId='',clean,revision=0,job='',turn=0,rec=null,stream=null,stopTimer,pending=null;
+    const caption=initial?.parentId?(receipt?'Разписка':'Договор'):defaultName;
+    d.setAttribute('aria-label',caption);
+    $('.td-top strong').lastChild.textContent=' '+caption;
+    if(receipt){
+      name.setAttribute('aria-label','Име на разписката');name.placeholder='Име на разписката';
+      $('.td-main').setAttribute('aria-label','Редактор на разписката');
+      $('.td-chat .td-hero span').textContent='Асистент за разписки';
+    }
+    const fromForm=!!host?.contractSnapshot;
+    if(!fromForm){
+      const f=get('form'); f.title='Избери клиент';f.setAttribute('aria-label','Избери клиент');
+      f.querySelector('span').textContent='Клиент';
+      doc.placeholder=receipt?'Въведи текста на разписката…':'Пиши тук или постави готов текст…';
+    }
+    let header='',meta={kind:receipt?'receipt':'custom'},parentId='',clean,revision=0,job='',turn=0,rec=null,stream=null,stopTimer,pending=null;
     const snapshot=()=>({text:doc.value,title:name.value,header,meta,parentId});
-    function dirty(){return clean.text!==doc.value||clean.title!==name.value||clean.header!==header||clean.meta!==meta;}
+    function dirty(){return !!clean&&(clean.text!==doc.value||clean.title!==name.value||clean.header!==header||clean.meta!==meta);}
     function status(text,error=false){
       const el=$('.td-foot span');el.textContent=text;el.classList.toggle('td-error',error);
     }
@@ -192,15 +209,16 @@
       if(w.visualViewport)w.visualViewport.removeEventListener('resize',adjust);
       if(modal.open)modal.close();d.close();d.remove();
       document.documentElement.classList.remove('td-lock');
+      opts.onClose?.(lastSaved);
     }
     async function save(){
       if(job||!dirty()||!doc.value.trim())return;
       setJob('save','Записвам в регистъра…');
       try{
-        const data=snapshot();data.title=data.title.trim()||'Нов договор';
+        const data=snapshot();data.title=data.title.trim()||defaultName;
         const row=await w.TedStore.save(data);
-        parentId=row.id;name.value=data.title;clean=snapshot();
-        status(row.warning||'Договорът е записан. Можеш да продължиш с Тед.',!!row.warning);
+        parentId=row.id;name.value=data.title;clean=snapshot();lastSaved=row;opts.onSaved?.(row);
+        status(row.warning||'Записано в „'+(w.TedStore.section(row)==='receipts'?'Разписки':'Договори')+'“.',!!row.warning);
       }catch(e){status(e.message||'Записът не е потвърден. Текстът остава отворен.',true);}
       finally{setJob('');}
     }
@@ -212,9 +230,9 @@
     }
     async function library(){
       popup('Запазени версии','<p>Зареждам…</p>','library');
-      const rows=await w.TedStore.list();
+      const rows=await w.TedStore.list(receipt?'receipts':'contracts');
       if(!modal.open||modal.dataset.panel!=='library') return;
-      options.textContent=rows.length?'':'Все още няма записи от този редактор.';
+      options.textContent=rows.length?'':'Няма запазени документи в този раздел.';
       for(const r of rows){
         const el=document.createElement('button');el.type='button';
         const heading=document.createElement('b'),date=document.createElement('small');
@@ -238,7 +256,27 @@
         };options.appendChild(el);
       }
     }
-    function importForm(){
+    async function importForm(){
+      if(!fromForm){
+        popup('Свържи с клиент','<p>Зареждане…</p>','client');
+        const clients=await w.ND.load('clients');
+        if(!modal.open||modal.dataset.panel!=='client')return;
+        const select=document.createElement('select');select.setAttribute('aria-label','Клиент');
+        select.add(new Option('Без връзка с клиент',''));
+        clients.sort((a,b)=>String(a.name).localeCompare(String(b.name),'bg')).forEach(c=>{
+          select.add(new Option((c.num?'К#'+c.num+' · ':'')+(c.name||'Без име'),c.id));
+        });
+        select.value=meta.client_id||'';
+        options.innerHTML='<p>При запис новата версия ще се добави и в документите на избрания клиент.</p>'+b('apply-client','Приложи','save');
+        options.querySelector('p').after(select);
+        get('apply-client').onclick=()=>{
+          const c=clients.find(x=>x.id===select.value);
+          const change={...meta,client_id:c?.id||'',client:c?.name||''};
+          if(!c)change.seller_id='';
+          commit({meta:change},c?'Избран клиент • '+c.name:'Без прикачване към клиент.',false);
+          modal.close();
+        };return;
+      }
       if(!host.contractSnapshot)throw Error('Формата още се зарежда. Опитай пак след малко.');
       const item=host.contractSnapshot();
       popup('От формата','<p></p><small>Полетата от страницата ще станат редактируем текст. Можеш да отмениш промяната.</small>'+b('use','Използвай текста','doc'),'form');
@@ -537,7 +575,19 @@
     document.documentElement.classList.add('td-lock');
     pic.onload=resize;d.showModal();clean=snapshot();switchMode(false);refresh();adjust();
     bubble('Вмъкни образец или зареди попълнената форма. Изпрати номерирана подточка за дословно добавяне или ми кажи какво да редактирам.');
-    status('Прегледай договора преди запис.');
+    if(initial){
+      parentId=initial.parentId||'';
+      paint({...snapshot(),...initial,header:initial.header||''});
+      if(!opts.unsaved)clean=snapshot();
+      refresh();
+    }
+    if(opts.writing){
+      actions.expand();
+      get('expand').title='Покажи Тед и образците';get('expand').setAttribute('aria-label','Покажи Тед и образците');
+      doc.focus({preventScroll:true});
+    }
+    if(!fromForm)log.lastElementChild.textContent='Вмъкни образец или напиши какъв текст да подготвя. Можеш да прикачиш файл или да диктуваш.';
+    status(initial&&!opts.unsaved?'Промените се записват като нова версия.':receipt?'Прегледай разписката преди запис.':'Прегледай договора преди запис.');
   }
   w.TedDraft=Object.freeze({open});
 })(window);

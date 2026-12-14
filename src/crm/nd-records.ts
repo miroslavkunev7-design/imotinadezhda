@@ -57,7 +57,7 @@ function mount(x:any, mode:string, snapshot?:()=>Snapshot, last=0){
    client&&h('div',{className:'nr-caption'},'Данни за клиента'),
    h(Bar,{items:labels,active:page,onSelect:select}),
    !client&&snapshot&&(data?h(RecordView,{data,edit:()=>select(active),saved}):
-    h('div',{className:'nr-header'},h('strong',null,'Данни за договора'),h('button',{type:'button',onClick:()=>{show(active,snapshot());box.scrollIntoView({block:'nearest'})}},h(Glyph,{name:'eye'}),'Преглед на данните')))));
+    h('div',{className:'nr-header'},h('strong',null,/^deposit(?:-rent)?$/.test(host?.dataset.kind||'')?'Данни за разписката':'Данни за договора'),h('button',{type:'button',onClick:()=>{show(active,snapshot());box.scrollIntoView({block:'nearest'})}},h(Glyph,{name:'eye'}),'Преглед на данните')))));
   requestAnimationFrame(()=>{if(box.isConnected)x.refit?.()});
  }
  show(active);

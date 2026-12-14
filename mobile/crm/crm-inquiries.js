@@ -50,9 +50,9 @@
   var expandedMenu=false;
   var sections=[
     ['Наеми','house','naemi',6],['Ново строителство','building-2','nc','p43'],
-    ['Сделки','handshake','sdelki','p31'],['Договори','file-pen','dogovori',21],
+    ['Сделки','handshake','sdelki','p31'],['Документи','file-pen','dogovori',21],
     ['Брокери','contact-round','brokeri','p29'],['Компании','building-2','kompanii','p34'],
-    ['Запитвания','mail','inquiries',12],['Документи','file-text','documents',24],
+    ['Запитвания','mail','inquiries',12],['Файлове','file-text','documents',24],
     ['Поща','mail','poshta',2],['Чат','mail','chat','p29'],
     ['Банка','landmark','bank','p47'],['Отчети','chart','reports','p35'],
     ['Калкулатор','calculator','calculator',12],['Дейности','clock','activities','p33'],

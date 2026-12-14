@@ -83,7 +83,7 @@
       let doc;
       try {
         doc = await D.put('documents', {client_id:m.client_id || m.seller_id, client:m.client_id ? m.client : m.seller,
-          name, folder:'Договори', path:row.path, mime:file.type, size:file.size, at:row.at});
+          name, folder:section(row)==='receipts'?'Разписки':'Договори', path:row.path, mime:file.type, size:file.size, at:row.at});
       } catch (_) {
         return {...row, warning:'Запазено в регистъра. Няма потвърждение за добавяне към документите на клиента.'};
       }
@@ -95,11 +95,8 @@
     }
     return row;
   }
-  async function list() {
-    await w.ND.ready();
-    return (await w.ND.load('contracts')).filter(supported).sort((a,b) => String(b.at).localeCompare(String(a.at)));
-  }
-  async function load(row) {
+
+  async function loadEditor(row) {
     if (!supported(row)) failed();
     const D = w.ND;
     await D.ready();
@@ -116,5 +113,85 @@
     if (!t || !b) failed();
     return {title:decoded(t[1]), text:decoded(b[2]), header:validHeader(b[1]), meta:context(row), parentId:row.id};
   }
-  w.TedStore = Object.freeze({save,list,load,html});
+  function section(r) {
+    if (/^(deposit|deposit-rent|receipt)$/.test(r.kind)||/^разписк/i.test(r.folder||'')) return 'receipts';
+    if (/^(Преводи?|Легализиран превод|Оригинали за превод|ab_apost|fa_apost|s_poa_tr)$/i.test(r.folder||'')) return 'translations';
+    if (/^разписка(?=\s|[.№–-]|$)/i.test(String(r.title||r.name||'').trim())) return 'receipts';
+    return 'contracts';
+  }
+  async function records(table) {
+    const all=[], page=300;let offset=0;
+    for(;;) {
+      const {data,error}=await w.ND.sb().from(table).select('id,data,created_at').order('created_at',{ascending:false}).order('id').range(offset,offset+page-1);
+      if(error)throw Error('Неуспешно зареждане на документите.');
+      for(const row of data)all.push({...row.data,id:row.id,_created:row.created_at});
+      if(data.length<page)break;offset+=data.length;
+    }
+    return all;
+  }
+  function combine(contracts,docs){
+    const paths=new Set(),ids=new Set(),seen=new Set(),rows=[];
+    const append=(row,source)=>{
+      const key=source+'-'+row.id;
+      if(seen.has(key)||row.path&&paths.has(row.path))return;
+      seen.add(key);if(row.path)paths.add(row.path);
+      if(row.document_id)ids.add(row.document_id);
+      const title=String(row.title||row.name||'Без заглавие').replace(/\.(?:html?|pdf|docx?|txt|jpe?g|png)$/i,'');
+      rows.push({...row,key,source,title,at:row.at||row._created||row.date||'',section:section(row)});
+    };
+    contracts.forEach(r=>append(r,'contract'));
+    docs.forEach(r=>{
+      if(!r.path||ids.has(r.id))return;
+      if(!/^(Договори?|Разписк[аи]|Преводи?|Легализиран превод|Оригинали за превод|ab_apost|fa_apost|s_poa_tr)$/i.test(r.folder||''))return;
+      append({...r,document_id:r.id},'document');
+    });
+    return rows.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  }
+  async function archive(){
+    await w.ND.ready();
+    const [contracts,docs]=await Promise.all([records('nd_contracts'),records('nd_documents')]);
+    return {rows:combine(contracts,docs),docs};
+  }
+  async function list(scope='contracts'){
+    const {rows}=await archive();return rows.filter(r=>r.section===scope);
+  }
+  function ext(row) {
+    const match=/\.([a-z0-9]{2,6})$/i.exec(row.path||'')||/\.([a-z0-9]{2,6})$/i.exec(row.name||'');
+    return match?match[1].toLowerCase():({'application/pdf':'pdf','text/html':'html','text/plain':'txt','image/png':'png','image/jpeg':'jpg'})[row.mime]||'';
+  }
+  async function original(row){
+    if(!row.path||row.path.includes('..')||/^(?:\w+:|\/)/.test(row.path))throw Error('Липсва файл за този запис.');
+    await w.ND.ready();
+    const signed=await w.ND.fileUrl(row.path);
+    if(!signed||!/^https:\/\//i.test(signed))throw Error('Файлът не е достъпен.');
+    const res=await fetch(signed,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!res.ok)throw Error('Файлът не се зареди. Проверете достъпа си.');
+    if(Number(res.headers.get('content-length'))>52428800)throw Error('Файлът е над 50 MB.');
+    return res.blob();
+  }
+  // Inert template only. External markup is never attached to the live page.
+  function bodyText(markup){
+    if(markup.length>MAX_FILE)failed();
+    const t=document.createElement('template');t.innerHTML=markup;
+    const root=t.content;
+    root.querySelectorAll('style,title,link,meta,script,svg,iframe,object,embed,noscript,.lg,template').forEach(el=>el.remove());
+    root.querySelectorAll('br').forEach(el=>el.replaceWith('\n'));
+    const direct=root.querySelector('#contract');
+    if(direct)return direct.textContent;
+    for(const node of root.querySelectorAll('p,h1,h2,h3,h4,li,tr,div,section,td,th')){
+      if(node.classList.contains('ln'))node.append('_______________');
+      node.after(node.matches('td,th')?'   ':'\n');
+    }
+    return (root.textContent||'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  }
+  async function load(row,blob){
+    if(supported(row))return loadEditor(row);
+    const type=ext(row);
+    const f=blob||await original(row);
+    const text=type==='html'||type==='htm'?bodyText(await f.text()):await w.TedFiles.read(new File([f],'document.'+type,{type:f.type}));
+    if(!text.trim())throw Error('Документът няма четим текст.');
+    const m=context({...row,kind:row.kind||(section(row)==='receipts'?'receipt':'custom')});
+    return {title:row.title||row.name||'',text,header:'',meta:m,parentId:row.source==='document'?'':idOf(row.id)};
+  }
+  w.TedStore = Object.freeze({save,list,load,html,archive,combine,section,ext,original,supported});
 })(window);

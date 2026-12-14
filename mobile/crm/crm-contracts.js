@@ -369,6 +369,32 @@
   function open(opts) {
     opts = opts || {};
     var clients = [], props = [], docs = [], ctx, kind = typeOf(opts.kind) ? opts.kind : "pre", lastHtml = "", lastTitle = "", lastPages = 0, generated = false;
+    var receipts = opts.section === "receipts", contracts = opts.section === "contracts";
+    function isReceipt(k) { return k === "deposit" || k === "deposit-rent"; }
+    if (receipts && !isReceipt(kind)) kind = "deposit";
+    if (contracts && isReceipt(kind)) kind = "pre";
+    var saving = false, dirty = false, listeners = null, attempt = null, lastRaw = "", savedRaw = "";
+    function signal(name, value) {
+      if (typeof opts[name] === "function") {
+        try { opts[name](value); } catch (e) { D.say("Обновете списъка с документи."); }
+      }
+    }
+    function changed(value) {
+      if (dirty !== value) { dirty = value; signal("onDirty", value); }
+    }
+    function invalidate() {
+      if (generated) {
+        var pv = ctx.q("ct-prev");
+        if (pv) pv.innerHTML = '<div class="ndempty">Има промени. Генерирайте отново за актуален преглед.</div>';
+        ctx.body.querySelector("[data-print]").disabled = true;
+        ctx.body.querySelector("[data-save]").disabled = true;
+      }
+      generated = false; lastHtml = lastRaw = ""; lastPages = 0;
+    }
+    function markChanged(e) {
+      if (!ctx.isCurrent() || !/^ct-/.test(e.target.id || "")) return;
+      invalidate(); changed(true);
+    }
     var f = { date: new Date().toLocaleDateString("sv-SE"), place: AGENCY.city, commission: 3, copies: 3, variant: "1", term: 1, client_id: opts.client_id || "", prop_id: opts.prop_id || "", seller_id: "" };
     /* страните: данните им за договора (от картата, от личната карта или написани на ръка) */
     var PT = { client: {}, seller: {} }, scanned = {};
@@ -427,7 +453,7 @@
           var got = { egn: x.egn, idNo: x.idNo, idDate: x.idDate, idIssuer: x.idIssuer, address: x.address }, ch = false;
           Object.keys(got).forEach(function (k) { var v = String(got[k] || "").trim(); if (v && !has(k === "address" ? (c.address || c.addr) : c[k])) { c[k] = v; ch = true; } });
           if (!ch) return;
-          D.put("clients", c).catch(function () {});
+          /* OCR fills this working copy only. A preview never updates a client. */
           ["client", "seller"].forEach(function (w) { if (PT[w].src === "crm" && PT[w].id === c.id) { if (ctx && ctx.isCurrent()) read(); var n = fromClient(c), o = PT[w]; Object.keys(n).forEach(function (k) { if (!has(o[k])) o[k] = n[k]; }); } });
           D.say("Данните на " + c.name + " са попълнени от личната карта");
           if (ctx && ctx.isCurrent()) render();
@@ -438,10 +464,16 @@
     function row(x, cls) { return ef({ id: "ct-" + x[0], label: x[1], icon: x[2] === "date" ? "calendar" : x[2] === "number" ? "coins" : "pencil", type: x[2] === "select" ? "select" : x[2] || "text", value: f[x[0]], options: x[3], ph: x[4] || "", wide: x[2] === "ta" }, cls); }
     function sec(title, icon, inner, cls) { return inner ? '<div data-section="' + esc(title) + '" class="ct-sec' + (cls ? " " + cls : "") + '"><div class="ct-sub">' + U.ic(icon) + "<span>" + esc(title) + '</span></div><div class="ct-grid">' + inner + "</div></div>" : ""; }
     function kindSelect() {
-      var h = '<div class="ef wide"><label class="el" for="ct-kind">' + U.ic("file-text") + 'Вид договор</label><span class="selw"><select class="in" id="ct-kind" data-nosearch>';
-      MENU.forEach(function (g) {
+      var h = '<div class="ef wide"><label class="el" for="ct-kind">' + U.ic("file-text") + (receipts ? 'Вид разписка' : 'Вид договор') + '</label><span class="selw"><select class="in" id="ct-kind" data-nosearch>';
+      if (receipts) {
+        h += '<optgroup label="Разписки">';
+        [["deposit","Капаро при покупко-продажба"],["deposit-rent","Депозит при наем"]].forEach(function (item) {
+          h += '<option value="' + item[0] + '"' + (kind === item[0] ? ' selected' : '') + '>' + item[1] + '</option>';
+        });
+        h += '</optgroup>';
+      } else MENU.forEach(function (g) {
         h += '<optgroup label="' + esc(g[0]) + '">';
-        g[1].forEach(function (o) { var t = typeOf(o[0]); h += '<option value="' + o[0] + '"' + (o[0] === kind ? " selected" : "") + (o[1] ? ' data-sub="' + esc(o[1]) + '" data-label="' + esc(o[2]) + '"' : "") + ">" + esc(t[1]) + "</option>"; });
+        g[1].forEach(function (o) { if (contracts && isReceipt(o[0])) return; var t = typeOf(o[0]); h += '<option value="' + o[0] + '"' + (o[0] === kind ? " selected" : "") + (o[1] ? ' data-sub="' + esc(o[1]) + '" data-label="' + esc(o[2]) + '"' : "") + ">" + esc(t[1]) + "</option>"; });
         h += "</optgroup>";
       });
       return h + "</select>" + U.ic("chev-d") + "</span></div>";
@@ -499,8 +531,11 @@
           ef({ id: "ct-extra", label: "Допълнителни условия", icon: "file-text", value: f.extra, type: "ta", wide: true, ph: "Всеки ред е отделна подточка в договора" }) +
           '<div class="ef wide ct-ai-row"><button type="button" class="ct-btn ct-ai" data-ai>' + MIC + "<span>Дописване на асистента</span></button><small>Диктувате условието – асистентът го оформя и го вписва като подточка в договора.</small></div>");
       return '<div class="ndg ct-one" data-kind="' + esc(kind) + '" data-v3="one" style="--lw:170px"><div class="ndg-h">' + U.ic("file-pen") + 'Договор</div><div class="ndg-img" style="background-image:url(' + U.img("nd/ph17.jpg") + ')"></div><div class="ndg-f">' + inner + rentalPanel() + "</div></div>" +
-        '<div class="wide ct-acts"><button type="button" class="ct-btn" data-gen>' + U.ic("file-pen") + 'Генерирай договора</button><button type="button" class="ct-btn alt" data-print' + (generated ? "" : " disabled") + ">" + U.ic("printer") + 'Печат / PDF</button><button type="button" class="ct-btn alt" data-save' + (generated ? "" : " disabled") + ">" + U.ic("save") + 'Запази в документите на клиента</button></div>' +
-        '<div class="wide ct-prev" id="ct-prev"><div class="ndempty">Изберете договор, клиент и имот и натиснете „Генерирай договора“. Данните се взимат от картите им.</div></div>';
+        '<div class="wide ct-acts"><button type="button" class="ct-btn" data-gen>' + U.ic("file-pen") + (receipts ? 'Генерирай разписката' : 'Генерирай договора') + '</button>' +
+          (typeof opts.onEdit === "function" ? '<button type="button" class="ct-btn alt" data-ctedit>' + U.ic("pencil") + 'Редактирай текста</button>' : '') +
+          '<button type="button" class="ct-btn alt" data-print disabled>' + U.ic("printer") + 'Печат / PDF</button>' +
+          '<button type="button" class="ct-btn alt" data-save disabled>' + U.ic("save") + 'Запази в документи</button></div>' +
+        '<div class="wide ct-prev" id="ct-prev"><div class="ndempty">Попълнете данните и натиснете „' + (receipts ? 'Генерирай разписката' : 'Генерирай договора') + '“ за преглед.</div></div>';
     }
     var presentation, currentSection=0;
     function snapshot() {
@@ -521,11 +556,12 @@
       rows.push(who);
       ["prop","sums","terms","other","parties"].forEach(function(k){(sp[k]||[]).forEach(function(a){var v=f[a[0]];if(has(v)&&a[0]!=="price"&&a[0]!=="deposit")terms.push(cell(a[1],a[2]==="date"?bgDate(v):v))})});
       if(has(f.extra))terms.push(cell("Допълнителни условия",f.extra));
-      return {title:variant?"Предварителен договор":typeOf(kind)[1],subtitle:variant?"Покупко-продажба   •   "+variant[1]:"",rows:rows,extra:terms};
+      return {heading:receipts?"Данни за разписката":"Данни за договора",title:variant?"Предварителен договор":typeOf(kind)[1],subtitle:variant?"Покупко-продажба   •   "+variant[1]:"",rows:rows,extra:terms};
     }
     function render() {
+      if (!ctx.isCurrent()) return;
       if(presentation)presentation.dispose();
-      defaults(); generated = false; ctx.rerender(form());
+      defaults(); invalidate(); ctx.rerender(form());
       if(window.NDRecords && ctx.isCurrent()){
         ctx.onSelect=function(i){currentSection=i};
         presentation=window.NDRecords.mount(ctx,"contract",snapshot,currentSection);
@@ -541,8 +577,9 @@
       });
     }
     /* каквото е допълнено за клиент/собственик, се връща в картата му – следващия път договорът се попълва сам */
-    function saveBack() {
+    function saveBack(includeSeller) {
       ["client", "seller"].forEach(function (w) {
+        if (w === "seller" && !includeSeller) return;
         var o = PT[w];
         if (o.src === "crm") { var c = pick(o.id); if (!c) return; var ch = false; [["egn", "egn"], ["idNo", "idNo"], ["idDate", "idDate"], ["idIssuer", "idIssuer"], ["addr", "address"]].forEach(function (m) { var v = String(o[m[0]] || "").trim(); if (v && v !== String(c[m[1]] || (m[1] === "address" ? c.addr || "" : ""))) { c[m[1]] = v; ch = true; } }); if (ch) D.put("clients", c).catch(function () {}); }
         else if (o.src === "owner") { var p = props.filter(function (x) { return x.id === o.id; })[0]; if (!p) return; var ch2 = false; [["egn", "ownerEgn"], ["idNo", "ownerIdNo"], ["idDate", "ownerIdDate"], ["idIssuer", "ownerIdIssuer"], ["addr", "ownerAddr"], ["phone", "ownerPhone"]].forEach(function (m) { var v = String(o[m[0]] || "").trim(); if (v && v !== String(p[m[1]] || "")) { p[m[1]] = v; ch2 = true; } }); if (ch2) D.put("properties", p).catch(function () {}); }
@@ -550,6 +587,7 @@
     }
     function person(o) { return { name: o.name || "", egn: o.egn || "", idNo: o.idNo || "", idDate: o.idDate || "", idIssuer: o.idIssuer || "", addr: o.addr || "", phone: o.phone || "" }; }
     function gen() {
+      if (saving || !ctx.isCurrent()) return;
       read();
       var c = person(PT.client), p = propOf(), s = person(PT.seller), cc = pick(f.client_id);
       if (cc && cc.budget) c.budget = cc.budget;
@@ -557,56 +595,114 @@
       var t = typeOf(kind);
       lastTitle = t[1] + (c.name ? " – " + c.name : "") + (p && p.code ? " – " + p.code : "");
       var raw = docHtml(lastTitle, T[kind](f, c, s, p), tplClass(kind, f));
-      var pv = ctx.q("ct-prev"); pv.innerHTML = '<iframe title="Преглед на договора" sandbox="allow-same-origin"></iframe>';
+      var pv = ctx.q("ct-prev"); pv.innerHTML = '<iframe title="Преглед на ' + (receipts ? 'разписката' : 'договора') + '" sandbox="allow-same-origin"></iframe>';
       var ifr = pv.querySelector("iframe");
       ifr.addEventListener("load", function () {
-        var doc = ifr.contentDocument; if (!doc || !doc.body || doc.body.classList.contains("paged")) return;
+        if (!ctx.isCurrent() || !ifr.isConnected || lastRaw !== raw) return;
+        var doc = ifr.contentDocument; if (!doc || !doc.body || !doc.body.children.length || doc.body.classList.contains("paged")) return;
         lastPages = paginate(doc); lastHtml = "<!doctype html>" + doc.documentElement.outerHTML;
         /* на тесен екран страниците се смаляват, за да се вижда цялата ширина; височината следва броя страници */
         var w = doc.documentElement.clientWidth, pgw = doc.querySelector(".pg").offsetWidth + 20; if (w && w < pgw) doc.documentElement.style.zoom = w / pgw;
         ifr.style.height = Math.ceil(doc.documentElement.getBoundingClientRect().height || doc.documentElement.scrollHeight) + 4 + "px";
         setTimeout(function () { ifr.style.height = Math.ceil(Math.max(doc.documentElement.scrollHeight * (w && w < pgw ? w / pgw : 1), doc.body.getBoundingClientRect().height)) + 4 + "px"; if (ctx.refit) ctx.refit(); }, 80);
       });
-      lastHtml = raw; ifr.srcdoc = raw; generated = true;
-      ctx.body.querySelector("[data-print]").disabled = false; ctx.body.querySelector("[data-save]").disabled = false;
-      saveBack();
+      lastRaw = lastHtml = raw; lastPages = 0; generated = true; ifr.srcdoc = raw;
+      ctx.body.querySelector("[data-print]").disabled = false;
+      ctx.body.querySelector("[data-save]").disabled = raw === savedRaw;
+      changed(raw !== savedRaw);
       if (ctx.refit) setTimeout(ctx.refit, 60);
     }
     function print() { var w = window.open("", "_blank"); if (!w) { D.say("Разрешете изскачащите прозорци"); return; } w.document.open(); w.document.write(lastHtml.replace("</body>", "<script>setTimeout(function(){print()},400)<\/script></body>")); w.document.close(); }
-    function save() {
-      if (!lastHtml) return;
-      var view=presentation, values=snapshot();
-      var c = pick(f.client_id) || (PT.seller.src === "crm" ? pick(PT.seller.id) : null), p = propOf(), id = D.newId();
-      var name = lastTitle.replace(/[\\/:*?"<>|]+/g, "-") + ".html", file = new File([lastHtml], name, { type: "text/html" });
-      var path = (c ? "clients/" + c.id + "/contracts/" : "contracts/") + Date.now() + "-" + kind + "-" + id + ".html", at = new Date().toISOString();
-      var fields = {}; Object.keys(f).forEach(function (k) { if (has(f[k]) && !/_id$/.test(k)) fields[k] = f[k]; });
-      D.upload(path, file)
-        .then(function () { return c ? D.put("documents", { client_id: c.id, client: c.name, name: name, folder: "Договори", path: path, mime: "text/html", size: file.size, at: at }) : null; })
-        .then(function (doc) {
-          if (doc && doc.id) {
+    function prepareSave() {
+      var includeSeller = !!spec(kind, f).seller;
+      var c = pick(f.client_id) || (includeSeller && PT.seller.src === "crm" ? pick(PT.seller.id) : null);
+      var p = propOf(), id = D.newId(), now = new Date();
+      var name = lastTitle.replace(/[\\/:*?"<>|]+/g, "-") + ".html";
+      var file = new File([lastHtml], name, { type: "text/html" });
+      var path = (c ? "clients/" + c.id + "/contracts/" : "contracts/") + now.getTime() + "-" + kind + "-" + id + ".html";
+      var fields = {};
+      Object.keys(f).forEach(function (k) { if (has(f[k]) && !/_id$/.test(k)) fields[k] = f[k]; });
+      var row = {
+        id: id, kind: kind, title: lastTitle,
+        client_id: f.client_id && f.client_id !== MANUAL ? f.client_id : "", client: PT.client.name || "",
+        seller_id: includeSeller && PT.seller.src === "crm" ? PT.seller.id : "",
+        seller: includeSeller ? PT.seller.name || "" : "", prop_id: f.prop_id || "",
+        prop_code: p ? p.code || "" : "", prop: p ? p.title || "" : "",
+        date: f.date, pages: lastPages, fields: fields, path: path,
+        document_id: "", at: now.toISOString(), by: (D.user && D.user.email) || ""
+      };
+      return { raw: lastRaw, row: row, client: c, file: file, includeSeller: includeSeller };
+    }
+    async function save() {
+      if (saving || !ctx.isCurrent() || !generated || !lastHtml || lastRaw === savedRaw) return;
+      var view = presentation, values = snapshot(), done, warning = "";
+      // A retry after a missing response must use the same path and primary key.
+      if (!attempt || attempt.raw !== lastRaw) attempt = prepareSave();
+      var job = attempt, row = job.row, c = job.client, file = job.file;
+      saving = true;
+      ctx.body.querySelector("[data-save]").disabled = true;
+      signal("onBusy", true);
+      try {
+        if (!job.uploaded) { await D.upload(row.path, file); job.uploaded = true; }
+        var result = await D.put("contracts", row);
+        if (!result || result.id !== row.id) throw new Error("Регистърът не потвърди записа.");
+        done = true; savedRaw = job.raw; attempt = null;
+        if (c) {
+          try {
+            var doc = await D.put("documents", {
+              client_id: c.id, client: c.name, name: file.name,
+              folder: isReceipt(row.kind) ? "Разписки" : "Договори",
+              path: row.path, mime: file.type, size: file.size, at: row.at
+            });
+            if (!doc || !doc.id) throw new Error();
             docs = [doc].concat(docs.filter(function (old) { return old.id !== doc.id; }));
-            if (ctx && ctx.isCurrent() && (kind === "rent" || kind === "rent-mgmt")) {
-              var section = ctx.body.querySelector('.ct-sec[data-section="Документи"]');
-              if (section) {
-                section.outerHTML = rentalPanel();
-                if (ctx.refit) requestAnimationFrame(ctx.refit);
-              }
+            row.document_id = doc.id;
+            await D.put("contracts", row);
+          } catch (_) {
+            warning = row.document_id ? "Запазено в регистъра и при клиента. Връзката между записите не е потвърдена." :
+              "Запазено в регистъра. Добавянето към документите на клиента не е потвърдено.";
+          }
+          await D.put("activities", {client_id:c.id, client:c.name, icon:"file-pen", text:"Изготвен документ · " + row.title, at:row.at}).catch(function () {});
+        }
+        if (ctx.isCurrent() && lastRaw === job.raw) {
+          changed(false);
+          saveBack(job.includeSeller);
+          if (doc && doc.id && (kind === "rent" || kind === "rent-mgmt")) {
+            var panel = ctx.body.querySelector('.ct-sec[data-section="Документи"]');
+            if (panel) {
+              var temp = document.createElement("template"); temp.innerHTML = rentalPanel();
+              var related = temp.content.querySelector(".ct-docs"), previous = panel.querySelector(".ct-docs");
+              if (previous && related) previous.replaceWith(related);
+              if (ctx.refit) requestAnimationFrame(ctx.refit);
             }
           }
-          return D.put("contracts", { id: id, kind: kind, title: lastTitle, client_id: f.client_id && f.client_id !== MANUAL ? f.client_id : "", client: PT.client.name || "", seller_id: PT.seller.src === "crm" ? PT.seller.id : "", seller: PT.seller.name || "", prop_id: f.prop_id || "", prop_code: p ? p.code || "" : "", prop: p ? p.title || "" : "", date: f.date, pages: lastPages, fields: fields, path: path, document_id: doc ? doc.id : "", at: at, by: (D.user && D.user.email) || "" }); })
-        .then(function () { return c ? D.put("activities", { client_id: c.id, client: c.name, icon: "file-pen", text: "Изготвен договор: " + lastTitle, at: at }) : null; })
-        .then(function () { if(view && view===presentation && ctx.isCurrent() && JSON.stringify(values)===JSON.stringify(snapshot()))view.saved(values); D.say(c ? "Договорът е запазен при документите на " + c.name : "Договорът е запазен в регистъра на договорите"); }).catch(function (e) { D.say("Грешка: " + ((e && e.message) || e)); });
+          if (view && view === presentation) view.saved(values);
+        }
+        D.say(warning || (c ? "Запазено в регистъра и при " + c.name : "Документът е запазен в регистъра."));
+      } catch (e) {
+        D.say(done ? "Документът е запазен. Обновете списъка." :
+          "Записът не е потвърден. " + ((e && e.message) || "Опитайте отново."));
+      } finally {
+        saving = false;
+        if (ctx.isCurrent()) {
+          var button = ctx.body.querySelector("[data-save]");
+          if (button) button.disabled = !generated || lastRaw === savedRaw;
+          signal("onBusy", false);
+        }
+        if (done && lastRaw === job.raw) signal("onSaved",Object.assign({},row,{warning:warning}));
+      }
     }
     /* ---- „Дописване на асистента“: диктовка → оформена подточка в „Допълнителни условия“ ---- */
     var rec = null, recStream = null, recT0 = 0;
-    function aiBtn() { return ctx.body.querySelector("[data-ai]"); }
+    function aiBtn() { return ctx.isCurrent() ? ctx.body.querySelector("[data-ai]") : null; }
     function aiState(st) { var b = aiBtn(); if (!b) return; b.classList.toggle("rec", st === "rec"); b.classList.toggle("busy", st === "busy"); b.disabled = st === "busy"; b.innerHTML = (st === "rec" ? STOP : MIC) + "<span>" + (st === "rec" ? "Спри и допиши" : st === "busy" ? "Асистентът дописва…" : "Дописване на асистента") + "</span>"; }
     function addPoint(text) {
-      var ta = ctx.q("ct-extra"); if (!ta) return; text = String(text || "").replace(/\s*\n+\s*/g, " ").trim(); if (!text) return;
+      if (!ctx.isCurrent()) return;
+      var regenerate = generated, ta = ctx.q("ct-extra"); if (!ta) return; text = String(text || "").replace(/\s*\n+\s*/g, " ").trim(); if (!text) return;
       ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" : "") + text; f.extra = ta.value;
       ta.dispatchEvent(new Event("input", { bubbles: true })); ta.scrollTop = ta.scrollHeight;
       D.say("Добавена подточка " + points(ta.value).length + " в договора");
-      if (generated) gen();
+      if (regenerate) gen();
     }
     function clause(raw) {
       var t = typeOf(kind);
@@ -614,6 +710,7 @@
         .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok && j.text ? j.text : raw; }).catch(function () { return raw; });
     }
     function aiTyped() { /* без микрофон: последният ред от полето се оформя като подточка */
+      if (!ctx.isCurrent()) return;
       var ta = ctx.q("ct-extra"), lines = String(ta.value || "").split("\n"), last = "";
       while (lines.length && !last) last = lines.pop().trim();
       if (!last) { D.say("Разрешете микрофона или напишете условието в полето и натиснете отново"); return; }
@@ -624,11 +721,13 @@
       if (rec && rec.state === "recording") { rec.stop(); return; }
       if (!navigator.mediaDevices || !window.MediaRecorder) { aiTyped(); return; }
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (st) {
+        if (!ctx.isCurrent()) { st.getTracks().forEach(function (x) { x.stop(); }); return; }
         var types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"], type = types.filter(function (x) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x); })[0] || "", chunks = [];
         recStream = st; rec = type ? new MediaRecorder(st, { mimeType: type }) : new MediaRecorder(st);
         rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
         rec.onstop = function () {
           recStream.getTracks().forEach(function (x) { x.stop(); });
+          if (!ctx.isCurrent()) return;
           if (Date.now() - recT0 < 600 || !chunks.length) { aiState(""); return; }
           var mime = (rec.mimeType || type || "audio/webm").split(";")[0]; aiState("busy");
           toB64(new Blob(chunks, { type: mime })).then(function (b64) { return D.token().then(function (tok) { return fetch("/api/transcribe", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ mime: mime, data: b64 }) }); }); })
@@ -644,13 +743,24 @@
       inline: opts.inline || null, title: "Договори", icon: "file-pen", photo: "nd/ph04.jpg", html: '<div class="wide ndempty">Зареждане…</div>', noSave: true, cancelText: "Затвори",
       ready: function (x) {
         ctx = x;
+        if (ctx.body._ctListeners) ctx.body._ctListeners.abort();
+        listeners = new AbortController();
+        ctx.body._ctListeners = listeners;
+        listeners.signal.addEventListener("abort", function () {
+          if (presentation) presentation.dispose();
+          if (rec && rec.state === "recording") { rec.onstop = null; rec.stop(); }
+          if (recStream) recStream.getTracks().forEach(function (track) { track.stop(); });
+        }, {once:true});
+        if (opts.inline) delete opts.inline.contractSnapshot;
         D.ready().then(function () { return Promise.all([D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("documents").catch(function () { return []; })]); }).then(function (r) {
+          if (!ctx.isCurrent()) return;
           clients = r[0]; props = r[1] || []; docs = r[2] || [];
           if (!pick(f.client_id)) f.client_id = ""; if (!propOf()) f.prop_id = "";
           if (f.prop_id) setProp(f.prop_id); if (f.client_id) setParty("client", f.client_id);
           render();
-          if (opts.inline && opts.inline.id === "dhost" && document.body.classList.contains("nd-agreements")) {
+          if (opts.inline && (opts.section || (opts.inline.id === "dhost" && document.body.classList.contains("nd-agreements")))) {
             opts.inline.contractSnapshot = function () {
+              if (!ctx.isCurrent()) throw Error("Изберете отново образец.");
               read();
               var c = person(PT.client), p = propOf(), s = person(PT.seller), current = pick(f.client_id);
               if (current && current.budget) c.budget = current.budget;
@@ -671,11 +781,20 @@
               }};
             };
           }
+        }).catch(function () {
+          if (ctx.isCurrent()) ctx.rerender('<div class="wide ndempty" role="alert">Формата не се зареди. Проверете връзката и отворете образеца отново.</div>');
         });
       },
       ready2: function () {
-        var b = ctx.body; if (b._ct) return; b._ct = 1;
-        b.addEventListener("change", function (e) {
+        var b = ctx.body;
+        if (listeners.bound) return;
+        listeners.bound = true;
+        function listen(event, fn) {
+          b.addEventListener(event, function (e) { if (ctx.isCurrent()) fn(e); }, {signal:listeners.signal});
+        }
+        listen("input", markChanged);
+        listen("change", function (e) {
+          markChanged(e);
           var id = e.target.id;
           if (id === "ct-kind") { read(); kind = e.target.value; render(); }
           else if (id === "ct-variant") { read(); render(); }
@@ -683,12 +802,12 @@
           else if (id === "ct-prop") { read(); setProp(e.target.value); render(); }
         });
         /* името на страната може да се напише на ръка в полето за търсене на падащото меню */
-        b.addEventListener("nd-free", function (e) {
+        listen("nd-free", function (e) {
           var id = e.target.id, t = String((e.detail && e.detail.text) || "").trim(); if (!t || (id !== "ct-client" && id !== "ct-seller")) return;
-          read(); var who = id.slice(3); if (who === "client") f.client_id = ""; else f.seller_id = "";
+          markChanged(e); read(); var who = id.slice(3); if (who === "client") f.client_id = ""; else f.seller_id = "";
           PT[who] = { src: "manual", name: t, egn: "", idNo: "", idDate: "", idIssuer: "", addr: "", phone: "" }; render();
         });
-        b.addEventListener("click", function (e) {
+        listen("click", function (e) {
           var button = e.target.closest("[data-ctfile]");
           if (!button) return;
           var index = Number(button.dataset.ctfile);
@@ -696,7 +815,15 @@
             window.NDDocs.view(b.closest("#nd-fwin") || b, rentalFiles.slice(), index);
           } else D.say("Прегледът на документа не е достъпен.");
         });
-        b.addEventListener("click", function (e) { if (e.target.closest("[data-gen]")) gen(); else if (e.target.closest("[data-print]")) print(); else if (e.target.closest("[data-save]")) save(); else if (e.target.closest("[data-ai]")) ai(); });
+        listen("click", function (e) {
+          if (e.target.closest("[data-gen]")) gen();
+          else if (e.target.closest("[data-print]") && generated) print();
+          else if (e.target.closest("[data-save]")) save();
+          else if (e.target.closest("[data-ai]")) ai();
+          else if (e.target.closest("[data-ctedit]") && !saving && opts.inline && opts.inline.contractSnapshot) {
+            signal("onEdit", opts.inline.contractSnapshot());
+          }
+        });
       }
     });
   }

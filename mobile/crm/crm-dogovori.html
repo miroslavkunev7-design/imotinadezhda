@@ -8,7 +8,7 @@
 <link rel="expect" href="#page-ready" blocking="render">
 <style>html:not(.ready) #stage,html:not(.ready) #dock{opacity:0}html.ready #stage,html.ready #dock{transition:opacity .18s ease}#dock{z-index:60}
 </style>
-<title>Договори · Имоти Надежда</title>
+<title>Документи · Имоти Надежда</title>
 <link rel="prefetch" href="crm-nachalo.html"><link rel="prefetch" href="crm-klienti.html"><link rel="prefetch" href="crm-imoti.html"><link rel="prefetch" href="crm-brokeri.html"><link rel="prefetch" href="crm-kalendar.html"><link rel="prefetch" href="crm-kompanii.html"><link rel="prefetch" href="crm-sdelki.html">
 <style>
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -863,6 +863,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 <link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261214h2">
+<link rel="stylesheet" href="docs-hub.css?v=20261214docs1">
 </head>
 <body class="nd-agreements nd-frame crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -968,7 +969,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <div id="stage">
 <div id="canvas" class="flowcv ocv">
 
-  <section class="abs top ctop otop" aria-label="Договори">
+  <section class="abs top ctop otop" aria-label="Документи">
     <a class="nd-head-nc" href="crm-nc.html"><img src="/mobile/nd-visual/buildings.svg" alt="">Ново строителство<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
     <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" fetchpriority="high" decoding="async" alt="">
     <div class="abs shade"></div>
@@ -986,16 +987,13 @@ html.desk .fwin .mscroll{overflow:hidden}
     <button class="abs ctrl gear" aria-label="Настройки" data-msg="Настройки"><svg class="i"><use href="#settings"/></svg></button>
     <button class="abs avatar" aria-label="Моят профил" data-msg="Моят профил"><img src="assets/avatar-blank.svg" alt=""></button>
     <span class="abs o-ic" aria-hidden="true"><svg class="i"><use href="#file-pen"/></svg></span>
-    <h1 class="abs hero-title" style="left:160px;top:192px;font-size:62px">Договори</h1>
-    <p class="abs hero-sub" style="left:162px;top:256px;font-size:22px">Предварителен договор • Посредничество • Наем • Капаро • Пълномощно</p>
+    <h1 class="abs hero-title" style="left:160px;top:192px;font-size:62px">Документи</h1>
+    <p class="abs hero-sub" style="left:162px;top:256px;font-size:22px">Договори • Легализиран превод • Разписки</p>
   </section>
 
   <div class="oflow">
-    <div class="otools">
-      <button class="o-new" id="o-new"><svg class="i"><use href="#file-pen"/></svg>Нов договор</button>
-      <label class="fld o-q"><svg class="i"><use href="#search"/></svg><input id="o-q" type="search" placeholder="Клиент или имот" autocomplete="off" aria-label="Търси клиент, собственик или имот"></label>
-    </div>
-    <div class="dhost" id="dhost"></div>
+    <div id="doc-hub"></div>
+    <div class="dhost" id="dhost" hidden></div>
   </div>
 </div>
 </div>
@@ -1011,7 +1009,7 @@ html.desk .fwin .mscroll{overflow:hidden}
       <button class="nv" data-nav="Календар" data-href="crm-kalendar.html"><svg class="i"><use href="#calendar"/></svg><span>Календар</span></button>
       <button class="nv" data-nav="Компании" data-href="crm-kompanii.html"><svg class="i"><use href="#building-2"/></svg><span>Компании</span></button>
       <button class="nv" data-nav="Сделки" data-href="crm-sdelki.html"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span></button>
-      <button class="nv on" aria-current="page" data-nav="Договори"><svg class="i"><use href="#file-text"/></svg><span>Договори</span></button>
+      <button class="nv on" aria-current="page" data-nav="Договори"><svg class="i"><use href="#file-text"/></svg><span>Документи</span></button>
       <button class="nv chart" data-nav="Запитвания" aria-haspopup="menu" title="Запитвания и кандидатури"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Запитвания</span></button>
     </nav>
     <div class="home-ind" aria-hidden="true"></div>
@@ -1041,9 +1039,9 @@ html.desk .fwin .mscroll{overflow:hidden}
 <script src="crm-ui.js?v=20261214s2"></script>
 <script src="crm-lux.js?v=20261214s2"></script>
 <script src="crm-doclists.js"></script>
-<script src="crm-global.js?v=20261214s2"></script>
+<script src="crm-global.js?v=20261214docs1"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js?v=20261214h2"></script>
+<script src="crm-inquiries.js?v=20261214docs1"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js"></script>
 <script src="/mobile/ash.js"></script>
@@ -1051,11 +1049,12 @@ html.desk .fwin .mscroll{overflow:hidden}
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
 <script src="ted-react.js?v=20261214dw2"></script>
-<script src="nd-records.js?v=20261214dw2"></script>
-<script src="crm-contracts.js?v=20261214dw2"></script>
+<script src="nd-records.js?v=20261214docs1"></script>
+<script src="crm-contracts.js?v=20261214docs1"></script>
 <script src="ted-letter.js?v=1"></script>
-<script src="ted-store.js?v=1"></script>
-<script src="ted-draft.js?v=20261214h2"></script>
+<script src="ted-store.js?v=20261214docs1"></script>
+<script src="ted-draft.js?v=20261214docs1"></script>
+<script src="docs-hub.js?v=20261214docs1"></script>
 <script>
 (function(){
   'use strict';
@@ -1089,24 +1088,9 @@ html.desk .fwin .mscroll{overflow:hidden}
     }
   }
   addEventListener('resize',fit);addEventListener('orientationchange',fit);fit();
-  /* Формата се създава отново при смяна на вида или на участник. */
-  function start(){
-    if(!window.NDContracts||!window.ND){setTimeout(start,60);return}
-    var qs=new URLSearchParams(location.hash.replace(/^#\??/,''));window.NDContracts.open({inline:$('dhost'),client_id:qs.get('client')||'',prop_id:qs.get('prop')||'',kind:qs.get('kind')||'pre'});
-    root.classList.add('ready');
-  }
-  start();
-  $('o-new').addEventListener('click',function(){
-    if (window.TedDraft) { window.TedDraft.open($('dhost')); return; }
-    var t=document.getElementById('ct-kind');if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}});
-  var heading=top.querySelector('.hero-title'), headingText=heading.textContent;
-  var subtitle=top.querySelector('.hero-sub'), hint=subtitle.textContent;
-  top.querySelector('[data-focus="o-q"]').addEventListener('click',function(){ $('o-q').focus(); });
+  root.classList.add('ready');
+  top.querySelector('[data-focus="o-q"]').addEventListener('click',function(){ $('o-q')?.focus(); });
   function filterContractOptions(){
-    var rental=$('ct-kind')&&/^(rent|rent-mgmt)$/.test($('ct-kind').value);
-    heading.textContent=rental?'Договор за наем':headingText;
-    subtitle.textContent=rental?'Имот • Наемател и наемодател • Суми • Срокове • Документи':hint;
-    top.classList.toggle('ct-rental',!!rental);
     var host=$('dhost'), property=host.querySelector('.ct-sec[data-section="Имот"]'),
         parties=host.querySelector('.ct-sec[data-section="Страни"]');
     if(property&&parties&&property.previousElementSibling===parties){
@@ -1125,7 +1109,7 @@ html.desk .fwin .mscroll{overflow:hidden}
       var title=field.options[field.selectedIndex].textContent;
       if(label.textContent!==title)label.textContent=title;
     });
-    var query=$('o-q').value.trim().toLocaleLowerCase('bg');
+    var query=($('o-q')?.value||'').trim().toLocaleLowerCase('bg');
     ['ct-client','ct-seller','ct-prop'].forEach(function(id){
       var select=$(id);if(!select)return;
       Array.prototype.forEach.call(select.options,function(o){
@@ -1133,7 +1117,7 @@ html.desk .fwin .mscroll{overflow:hidden}
       });
     });
   }
-  $('o-q').addEventListener('input',filterContractOptions);
+  $('doc-hub').addEventListener('input',function(e){if(e.target.id==='o-q')filterContractOptions()});
   $('dhost').addEventListener('change',function(e){
     if(e.target.matches('#ct-kind,#ct-variant'))filterContractOptions();
   });
