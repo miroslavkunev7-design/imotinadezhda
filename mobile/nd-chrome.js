@@ -10,6 +10,7 @@
   if (window.__ndChrome) return; window.__ndChrome = 1;
   var me = document.currentScript, MODE = me && me.getAttribute("data-mode") || "full";
   var EMBED = /[?&]embed=1/.test(location.search);
+  if (MODE === 'standalone' && (EMBED || new URLSearchParams(location.search).get('inhost'))) return;
   var ILJ = /\/mobile\/ilj(\.html)?$/.test(location.pathname);
   var PH = /(iphone|ipod|android.*mobile|windows phone|blackberry|opera mini|iemobile|mobile safari)/i.test(navigator.userAgent) || (ILJ && window.innerWidth <= 640);
   var OK3 = { shumen: 1, varna: 1, burgas: 1 }, CSLUG = { "Шумен": "shumen", "Бургас": "burgas", "Варна": "varna" }, CNAME = { shumen: "Шумен", burgas: "Бургас", varna: "Варна", "novi-pazar": "Шумен" };
@@ -98,10 +99,32 @@
   window.NDResults = { open: results, about: about };
   if (MODE === "results") return;
   var FAV = /\/mobile\/favorites(\.html)?$/.test(location.pathname), NCS = /\/mobile\/nc-shumen(\.html)?$/.test(location.pathname), NCL = /\/mobile\/nc(\.html)?$/.test(location.pathname);
-  if (!ILJ && !FAV && !NCS && !NCL) return;
+  if (!ILJ && !FAV && !NCS && !NCL && MODE !== 'public' && MODE !== 'standalone') return;
+
+  // Match the exact plate geometry in nd-home-visual.css. Embedded city views
+  // own their React controls and keep their original city-specific handlers.
+  function sizeHeader() {
+    var de = document.documentElement;
+    var scale = PH ? 1 : matchMedia('(min-width:1001px)').matches ?
+      (matchMedia('(min-aspect-ratio:19/10)').matches ? .34 : .43) :
+      matchMedia('(max-width:640px)').matches ? 1 : .80;
+    var height = vw() * (PH ? 219 / 865 : .252315 * scale);
+    de.style.setProperty('--nd-hs', String(scale));
+    de.style.setProperty('--ndc-hh', height + 'px');
+    de.style.setProperty('--ndc-hb', height + 'px');
+    de.style.setProperty('--nd-public-head', height + 'px');
+    de.classList.toggle('ndh-handset', PH);
+    return height;
+  }
   /* картата на града (ilj.html?embed=1) пази собствения си вид: лого горе вляво, меню в картата и тънката търсачка (v4).
      Тук само връзките водят целия прозорец, а не картата. */
   if (EMBED) {
+    document.documentElement.classList.add('ndc-city');
+    sizeHeader();
+    addEventListener('resize', sizeHeader);
+    document.addEventListener('DOMContentLoaded', sizeHeader);
+    addEventListener('load', sizeHeader);
+    if (window.ResizeObserver) new ResizeObserver(sizeHeader).observe(document.documentElement);
     document.addEventListener("click", function (e) {
       var a = e.target && e.target.closest && e.target.closest("a[href]"); if (!a || a.target) return;
       var h = a.getAttribute("href") || ""; if (!h || h.charAt(0) === "#" || /^(mailto|tel|javascript):/i.test(h)) return;
@@ -262,9 +285,18 @@
   function vw() { return document.documentElement.clientWidth || innerWidth; }
   function layout() {
     var k = vw() / CW;
-    [hdr, srch].forEach(function (el) { if (!el) return; var cv = el.firstChild; cv.style.transform = "scale(" + k + ")"; el.style.height = (parseFloat(cv.style.height) * k) + "px"; });
-    /* височината, която шапката заема на екрана заедно с лентата (лентата слиза под винената част) */
-    if (hdr) { document.documentElement.style.setProperty("--ndc-hh", ((PH ? 255 : 300) * k) + "px"); document.documentElement.style.setProperty("--ndc-hb", ((PH ? 232 : 200) * k) + "px"); }
+    if (hdr) {
+      var hh = sizeHeader(), hc = hdr.firstChild;
+      hc.style.width = PH ? '865px' : '100%';
+      hc.style.height = PH ? '219px' : '100%';
+      hc.style.transform = PH ? 'scale(' + k + ')' : 'none';
+      hdr.style.height = hh + 'px';
+    }
+    if (srch) {
+      var sc = srch.firstChild;
+      sc.style.transform = 'scale(' + k + ')';
+      srch.style.height = (parseFloat(sc.style.height) * k) + 'px';
+    }
     if (!srch) return;
     var sb = document.querySelector("#root .search-bar");
     var barH = (PH ? 203 : 170) * k;
@@ -288,11 +320,12 @@
     if (PH && !document.querySelector('link[href="/mobile/nd-header.css"]')) { var hl = document.createElement("link"); hl.rel = "stylesheet"; hl.href = "/mobile/nd-header.css"; document.head.appendChild(hl); }
     addCss(cssCommon + (PH ? cssPhone : cssDesk));
     document.documentElement.classList.add("ndc-on");
+    if (MODE === 'public' || MODE === 'standalone') document.documentElement.classList.add('ndc-info');
     if (FAV) document.documentElement.classList.add("ndc-fav");
     if (NCS) document.documentElement.classList.add("ndc-ncs");
     if (NCL) document.documentElement.classList.add("ndc-ncl");
     var cls = "ndc " + (PH ? "ndc-ph" : "ndc-dk");
-    hdr = document.createElement("div"); hdr.className = "ndc-h " + cls; hdr.innerHTML = headerHtml(); document.body.insertBefore(hdr, document.body.firstChild);
+    hdr = document.createElement("div"); hdr.className = "ndc-h " + cls; hdr.setAttribute("role", "banner"); hdr.innerHTML = headerHtml(); document.body.insertBefore(hdr, document.body.firstChild);
     /* вътре в прозореца на града връзките от шапката водят целия прозорец */
     if (EMBED) [].forEach.call(hdr.querySelectorAll('a[href]:not([href="#"])'), function (a) { a.target = "_top"; });
     if (ILJ) { srch = document.createElement("form"); srch.className = "ndc-s " + cls; srch.setAttribute("role", "search"); srch.setAttribute("aria-label", "Търсене на имот"); srch.innerHTML = searchHtml(); document.body.appendChild(srch); wireSearch(srch); }

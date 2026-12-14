@@ -1,0 +1,110 @@
+/* Public navigation uses the home plate artwork in its original aspect ratio.
+   nd-chrome.js supplies the same size for full pages and the city's React hero. */
+@media screen {
+  html.ndc-info body > .ndc.ndc-h {position:relative;display:block}
+  html.ndc-info body:has(> .ndc-h) > .site-header,
+  html.ndc-info body:has(> .ndc-h) > header > .brand {display:none!important}
+  html.ndc-info body:has(> .ndc-h) .backdrop-top {visibility:hidden}
+  html.ndc-on body > .ndc.ndc-h, html.ndc-city {
+    --ndhd-font:Arial,"Helvetica Neue",sans-serif;
+    --ndhd-size:clamp(16px,1.52vw,3.2svh);
+    --ndhd-new:clamp(17px,1.62vw,3.4svh);
+  }
+  html.ndc-on body > .ndc.ndc-h {height:var(--ndc-hh);overflow:visible}
+  html.ndc-on body > .ndc.ndc-h .ndc-cv {line-height:normal}
+  html.ndc-on body > .ndc.ndc-h .ndc-cv :is(a,button) {text-decoration:none}
+  /* Keep the native mobile home artwork and controls on the 865px canvas. */
+  html.ndc-on body > .ndc.ndc-ph.ndc-h .ndh {height:219px}
+  html.ndc-on body > .ndc.ndc-ph.ndc-h .ndh-logo {background:url("/mobile/nd-visual/brand.svg") center/contain no-repeat}
+  html.ndc-on body > .ndc.ndc-ph.ndc-h .ndh-nav .me {top:16px;height:92px}
+  html.ndc-on body > .ndc.ndc-ph.ndc-h .nc-pill {font-family:var(--ndhd-font);white-space:nowrap}
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr,
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > .brand-panel.nd-rb {
+    position:absolute!important;inset:0 auto auto 0!important;
+    width:100%!important;height:100%!important;
+    isolation:isolate;overflow:visible!important;
+    filter:drop-shadow(0 3px 4px #21070b54)!important;
+    background:none!important;border:0!important;
+    pointer-events:none;box-shadow:none!important;
+  }
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > .brand-panel.nd-rb {
+    height:var(--ndc-hh)!important;
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr::before,
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > .brand-panel.nd-rb::before {
+    content:"";position:absolute;inset:0 0 auto;
+    width:100%;height:auto;aspect-ratio:864/218;
+    background:url("/mobile/nd-visual/header-complete.svg") center top/100% auto no-repeat;
+    transform-origin:top left;transform:scaleY(var(--nd-hs,1));
+    pointer-events:none;z-index:-1;
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .logo,
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > .brand-panel.nd-rb .brand-home-link {
+    position:absolute!important;left:2.08%!important;top:4.1%!important;
+    width:36.35%!important;height:69.73%!important;
+    display:flex;align-items:center;justify-content:center;pointer-events:auto;
+    background:url("/mobile/nd-visual/brand.svg") center/contain no-repeat;
+    clip-path:none;box-shadow:none!important;
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav,
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav {
+    inset:0!important;width:100%!important;height:var(--ndc-hh)!important;
+    position:absolute!important;display:block!important;pointer-events:none;
+    padding:0!important;margin:0!important;overflow:visible!important;
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > :is(a,button),
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > :is(button,a) {
+    position:absolute;top:7.3%;height:42%;min-height:0;
+    display:flex;align-items:center;justify-content:center;gap:1vw;
+    font:600 var(--ndhd-size)/1.1 var(--ndhd-font);letter-spacing:-.03em;
+    padding:0;margin:0;white-space:nowrap;color:white;pointer-events:auto;
+    text-shadow:none;background:none;border:0;box-shadow:none;
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > [data-deal="sale"],
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > button.public-deal:first-of-type {left:45.9%;width:18.15%}
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > [data-deal="rent"],
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > button.public-deal:nth-of-type(2) {left:64.3%;width:15.72%}
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > [data-about],
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > button:nth-of-type(3) {left:80.25%;width:11.1%}
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > .acc,
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > button.account-button {
+    left:91.55%;width:8.45%;background:url("/mobile/nd-visual/profile.svg") 47% center/auto 50% no-repeat;
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > .acc svg {display:none}
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > [data-ncnav],
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > button[data-ncnav] {
+    top:49.8%;height:31%;left:51.6%;width:42%;font-size:var(--ndhd-new);gap:1vw;
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > [data-ncnav]::before,
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > button[data-ncnav]::before {
+    content:"";width:1.75em;height:1.5em;margin:0;flex:none;
+    background:url("/mobile/nd-visual/buildings.svg") center/contain no-repeat;
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav [data-ncnav] .ncv {width:1em;height:1em;margin:0}
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > button[data-ncnav] span {gap:1vw}
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > button[data-ncnav] svg {margin:0!important}
+  html.ndc-city #root :is(.home-hero,.terrace-hero) > nav.nav > a.favorite-link {
+    left:40.45%;width:11%;height:31%;top:49.8%;font-size:min(1.6vw,var(--ndhd-size));
+  }
+  html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav > :is(a,button):hover {color:#ffe8b6}
+  html.ndc-on #root .terrace-hero:not(.detail-hero),
+  html.ndc-city #root .home-shell .home-hero {padding-top:var(--ndc-hh)!important}
+  html.ndc-on #root .terrace-hero.detail-hero {padding-top:max(var(--ndc-hh),clamp(136px,17vw,310px))!important}
+}
+@media screen and (max-width:1000px) {
+  html.ndc-on body > .ndc.ndc-h,html.ndc-city {--ndhd-size:2.38vw;--ndhd-new:2.6vw}
+}
+@media screen and (max-width:640px) {
+  html.ndc-on body > .ndc.ndc-h,html.ndc-city {--ndhd-size:2.6vw;--ndhd-new:2.8vw}
+}
+@media screen {
+  html.ndc-city.ndh-handset {--ndhd-size:2.54335vw;--ndhd-new:2.77457vw}
+  html.ndc-city.ndh-handset #root :is(.home-hero,.terrace-hero) > nav.nav > button {letter-spacing:-.075vw}
+  html.ndc-city.ndh-handset #root :is(.home-hero,.terrace-hero) > nav.nav > button[data-ncnav] {gap:1.96vw}
+  html.ndc-city.ndh-handset #root :is(.home-hero,.terrace-hero) > nav.nav > button[data-ncnav]::before {width:5.78vw;height:4.97vw}
+  html.ndc-city.ndh-handset #root :is(.home-hero,.terrace-hero) > nav.nav > button.account-button {background-size:4.05vw auto}
+  html.ndc-on.ndh-handset #root .terrace-hero.detail-hero {padding-top:32vw!important}
+}
+@media print {
+  html.ndc-on body > :is(.ndc-h,.ndc-s,.ndc-sheet,.ndmenu){display:none!important}
+}
