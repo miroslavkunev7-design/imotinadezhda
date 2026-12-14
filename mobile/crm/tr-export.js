@@ -1,8 +1,8 @@
 /* Browser-local exports for Documents > Translation. No remote scripts, fonts or data transfers. */
 ;(function(w    ){
 'use strict';
-                                                                                                                                                                  
-                                                                                   
+
+
 const xml=(value    )=>String(value??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 const clean=(value    )=>String(value??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g,'').replace(/\r\n?/g,'\n');
 const lang=(s       )=>clean(s).trim().toLocaleLowerCase('bg-BG');
@@ -11,14 +11,14 @@ const mark='Неофициален превод за преглед';
 const seg=typeof Intl.Segmenter==='function'?new Intl.Segmenter('bg',{granularity:'grapheme'}):null;
 const split=(s       )=>seg&&/[\p{M}\u200D\uD800-\uDBFF]/u.test(s)?Array.from(seg.segment(s),x=>x.segment):Array.from(s);
 const fontFace=(bold        )=>(bold?'bold ':'')+'120px Arial,sans-serif';
-                                             
-                                                                                
+
+
 function sheets(d      ){
  const ctx=typeof document==='undefined'?null:document.createElement('canvas').getContext('2d');
  const widths=new Map               (),out        =[];
- function wrap(s       ,size       ,bold=false){
+ function wrap(s       ,size       ,bold=false,room=488){
   if(ctx)ctx.font=fontFace(bold);
-  const a         =[],limit=488*120/size;
+  const a         =[],limit=room*120/size;
   function width(g       ){
    const key=(bold?'b':'n')+g;
    if(!widths.has(key))widths.set(key,ctx?.measureText(g).width??72);
@@ -26,7 +26,7 @@ function sheets(d      ){
   }
   let line='',n=0;
   function next(){a.push(line);n=0;line=''}
-  for(const word of s.replace(/\t/g,'    ').match(/\S+|\s+/gu)||[]){
+  for(const word of s.replace(/\t/g,'    ').match(/[€$£] +[\d.,]+|\S+|\s+/gu)||[]){
    const parts=split(word);
    if(n&&word.trim()&&n+parts.reduce((sum,g)=>sum+width(g),0)>limit)next();
    for(const g of parts){const size=width(g);if(n&&n+size>limit)next();n+=size;line+=g}
@@ -34,24 +34,36 @@ function sheets(d      ){
   next();return a;
  }
  for(const p of pages(d)){
-  const period=clean(p.period).trim(),name=clean(p.title||p.name||'Документ').replace(/\n/g,' ');
-  const head=wrap(period||'Превод на '+lang(d.to)+' език',16,true);
-  const sub=wrap('Превод от '+lang(p.from||d.from)+' език · '+name,10.5);
-  const room=700-head.length*20-sub.length*14;
-  if(room<40)throw Error('Съкрати заглавието на документа за печат.');
+  const period=clean(p.period).trim();
+  const language=clean(p.from||d.from).trim();
+  if(!language)throw Error('Посочи изходен език за всяка страница.');
+  const head=wrap('Превод от '+language[0].toLocaleUpperCase('bg-BG')+language.slice(1)+' език',16,true);
+  const room=690-head.length*20;
   let rows      =[],remain=room,continued=false;
   function push(){
-   out.push({head,sub,period,caption:'Оригинал, страница '+p.page+(continued?' · Продължение':''),rows});
+   out.push({head,period,caption:'Стр. '+p.page+(continued?' · Продължение':''),rows});
    rows=[];remain=room;continued=true;
   }
-  for(const raw of clean(p.text).split('\n')){
+  // The same wrapping drives all four views. Keep totals in a right-aligned
+  // column and fit the largest legible invoice size on the original sheet.
+  const source=clean(p.text).split('\n');
+  const layout=(size       )=>source.map(raw=>{
    const bold=/^\s*(Операция|Салдо|Общо с ДДС|Номер на фактура|Описание|Седмица)(?!\p{L})/iu.test(raw);
-   const lines=wrap(raw,9.5,bold);
-   if(bold&&remain<24&&rows.length)push();
-   for(const text of lines){
-    const h=text.trim()?12:7;
-    if(remain<h&&rows.length)push();
-    rows.push({text,bold,h});remain-=h;
+   const item=raw.match(/^(.+\S)[ \t]+((?:[€$£]|EUR|BGN|USD|GBP)\s*(?:[-−]?\s*[\d.,]+|[-−])|[-−]?[\d.,]+\s*(?:[€$£]|EUR|BGN|USD|GBP))\s*$/u)
+    ||raw.match(/^(Описание\s+•)\s+(Общо)$/u);
+   const cell=item&&wrap(item[2],size,bold,90).length===1?item:null;
+   const lines=cell?wrap(cell[1],size,bold,402):wrap(raw,size,bold);
+   return lines.map((text,i)=>({text,bold,size,h:text.trim()?(size===9.5?12:14):7,
+    amount:cell&&i===lines.length-1?cell[2]:undefined}));
+  });
+  let lines=layout(source.length<=52?10.5:9.5);
+  if(source.length<=52&&lines.flat().reduce((sum,r)=>sum+r.h,0)>room)lines=layout(9.5);
+  for(const group of lines){
+   const needed=group.reduce((sum,r)=>sum+r.h,0);
+   if(rows.length&&(group[0].bold&&remain<2*group[0].h||needed>remain&&needed<=room))push();
+   for(const row of group){
+    if(remain<row.h&&rows.length)push();
+    rows.push(row);remain-=row.h;
    }
   }
   if(rows.length)push();
@@ -59,10 +71,10 @@ function sheets(d      ){
  return out;
 }
 function sheetHTML(p      ,i       ){
- return '<article class="sheet"><h1>'+p.head.map(xml).join('<br>')+'</h1><header>'+p.sub.map(xml).join('<br>')+'</header>'+
-  '<div class="meta">'+xml(p.caption)+'</div><div class="body">'+
-  p.rows.map(r=>'<div class="'+(r.bold?'key':r.h===7?'gap':'')+'">'+xml(r.text)+'</div>').join('')+
-  '</div><footer><span>'+xml(p.period)+'</span><span>'+mark+'</span><span>Страница '+(i+1)+'</span></footer></article>';
+ return '<article class="sheet"><h1>'+p.head.map(xml).join('<br>')+'</h1><div class="body">'+
+  p.rows.map(r=>'<div class="'+(r.bold?'key':r.h===7?'gap':'')+(r.amount?' line-total':'')+(r.size>10?' roomy':'')+'">'+
+   (r.amount?'<span>'+xml(r.text)+'</span><span>'+xml(r.amount)+'</span>':xml(r.text))+'</div>').join('')+
+  '</div><footer><span>'+xml([p.caption,p.period].filter(Boolean).join(' · '))+'</span><span>'+mark+'</span><span>Страница '+(i+1)+'</span></footer></article>';
 }
 function pages(d      ){
  if(!d.pages?.length||d.pages.some(p=>!clean(p.text).trim()))throw Error('Попълни превода на всяка страница преди изтегляне.');
@@ -81,7 +93,7 @@ function invoiceHTML(d      ){
  return '<article><small>Проект за проверка</small><h1>Фактура № '+xml(d.number||'—')+'</h1><p>'+xml(date)+'</p>'+
   '<section>'+field('Доставчик',d.provider)+field('Получател',d.client)+'</section>'+
   '<table><thead><tr><th>Услуга</th><th>Страници</th><th>За страница</th><th>Сума</th></tr></thead>'+
-  '<tbody><tr><td>'+xml(title(d))+'</td><td>'+n+'</td><td>'+money(price)+'</td><td>'+money(price*n)+'</td></tr>'+
+  '<tbody><tr><td>'+xml(title(d))+(d.documents?' · '+xml(d.documents)+' док.':'')+'</td><td>'+n+'</td><td>'+money(price)+'</td><td>'+money(price*n)+'</td></tr>'+
   (adjustment?'<tr><td colspan="3">Корекция на сумата</td><td>'+money(adjustment)+'</td></tr>':'')+'</tbody></table>'+
   '<h2>Общо '+money(total)+'</h2>'+(d.details?field('Допълнителни данни',d.details):'')+
   '<footer>Проект за проверка. Фактурата не е издадена.</footer></article>';
@@ -96,16 +108,24 @@ function preview(d      ,invoice=false){
   'small{font-size:9pt;font-weight:bold;color:#7a092a}h1{font-size:16pt;margin:5px 0;color:#690924}header{font-size:10pt;border-bottom:1px solid #bc984d;padding-bottom:10px;margin-bottom:16px;color:#625455}'+
   '.body,p{white-space:pre-wrap;tab-size:4}.body{orphans:2;widows:2}section{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:20px 0;border-top:1px solid #bc984d}p{margin:3px 0 16px}'+
   'table{width:100%;border-collapse:collapse;font-size:10.5pt}th,td{text-align:right;border-bottom:1px solid #d5c6b8;padding:8px}th{color:#690924}th:first-child,td:first-child{text-align:left}h2{text-align:right;color:#690924;font-size:15pt}footer{margin-top:42px;border-top:1px solid #bc984d;padding-top:10px;color:#625455;font-size:10pt}'+
-  '.sheet{display:flex;flex-direction:column;min-height:297mm;color:#222b34;font:9.5pt/12pt Arial,sans-serif}.sheet h1{font-size:16pt;line-height:20pt;color:#153a60;margin:0}.sheet header{color:#24384e;border-color:#bac4ce;font-size:10.5pt;line-height:14pt;padding:2pt 0 7pt;margin:0 0 5pt}.meta{font-size:8.5pt;color:#657383;margin-bottom:8pt}'+
+  '.sheet{display:flex;flex-direction:column;min-height:297mm;color:#222b34;font:9.5pt/12pt Arial,sans-serif}.sheet h1{font-size:16pt;line-height:20pt;color:#153a60;margin:0 0 10pt;border-bottom:1px solid #bac4ce}.sheet header{color:#24384e;border-color:#bac4ce;font-size:10.5pt;line-height:14pt;padding:2pt 0 7pt;margin:0 0 5pt}.meta{font-size:8.5pt;color:#657383;margin-bottom:8pt}'+
   '.sheet .body{flex:1;white-space:pre-wrap;orphans:1;widows:1}.sheet .body>div{min-height:12pt}.sheet .body>.gap{min-height:7pt;line-height:7pt}.key{font-weight:bold;color:#153a60}.sheet footer{display:flex;justify-content:space-between;align-items:end;gap:6pt;color:#687584;border:0;border-bottom:1px solid #bac4ce;padding:8pt 0 4pt;margin:0;font:8pt/10pt Arial,sans-serif}'+
+  '.sheet .roomy:not(.gap){font-size:10.5pt;line-height:14pt}.line-total{display:flex;justify-content:space-between;align-items:baseline;gap:8pt;flex-wrap:wrap}.line-total span:last-child{margin-left:auto;font-variant-numeric:tabular-nums}'+
   '@media screen and (max-width:760px){.sheet{min-height:0}.sheet footer{flex-wrap:wrap}}'+
   '@media screen and (max-width:760px){article{padding:18px 14px;margin:0 auto 10px}h1{font-size:14pt}th,td{font-size:9pt;padding:5px 2px}section{grid-template-columns:1fr}}'+
+  '@media screen{body{padding:10px;background:linear-gradient(130deg,#e1c4c9,#fffcf8 48%,#e0c49d);min-height:100vh}article{border:1px solid #c8ae83;border-radius:6px;box-shadow:0 6px 24px #4e32272b}.sheet h1,.key{color:#6b001e}}'+
   '@media print{.sheet{min-height:269mm}body{background:white}article{padding:0;box-shadow:none;margin:0;max-width:none}}</style></head><body>'+contents+'</body></html>';
 }
 function print(d      ,invoice=false){
  const html=preview(d,invoice),tab=w.open('','_blank');
  if(!tab)throw Error('Разреши изскачащите прозорци за печат.');
- tab.opener=null;tab.document.open();tab.document.write(html);tab.document.close();tab.focus();tab.print();
+ tab.opener=null;tab.document.open();tab.document.write(html);tab.document.close();
+ const ribbon=tab.document.createElement('div');
+ ribbon.textContent=invoice?'Имоти Надежда · Проект на фактура':'Имоти Надежда · Легализиран превод';
+ const theme=tab.document.createElement('style');
+ theme.textContent='@media print{#tr-print{display:none}}#tr-print{max-width:210mm;margin:auto;border-radius:8px;padding:22px;box-sizing:border-box;font:bold 20px Arial;color:#fff4db;border-bottom:3px solid #d5b67c;background:linear-gradient(105deg,#430014,#7a0120 61%,#500014)}';
+ ribbon.id='tr-print';tab.document.head.append(theme);tab.document.body.prepend(ribbon);
+ tab.focus();tab.print();
 }
 function download(blob     ,name       ){
  const a=document.createElement('a'),url=URL.createObjectURL(blob);
@@ -113,22 +133,22 @@ function download(blob     ,name       ){
  finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 }
 // Store Open Packaging Convention parts without a remote ZIP dependency.
-function zip(entries                      ){
+function zip(entries                                 ,type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'){
  const utf8=new TextEncoder(),blocks           =[],dir           =[];
  const table=Uint32Array.from({length:256},(_,c)=>{for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);return c});
  const u16=(...ns         )=>new Uint8Array(ns.flatMap(n=>[n,n>>>8]));
  const u32=(...ns         )=>new Uint8Array(ns.flatMap(n=>[n,n>>>8,n>>>16,n>>>24]));
  let pos=0,bytes=0;
  for(const [name,s] of Object.entries(entries)){
-  const file=utf8.encode(name),data=utf8.encode(s);let crc=-1;
+  const file=utf8.encode(name),data=typeof s==='string'?utf8.encode(s):s;let crc=-1;
   for(const x of data)crc=(crc>>>8)^table[(crc^x)&255];
   const base=[u16(20,0x800,0,0,33),u32(~crc,data.length,data.length),u16(file.length,0)];
-  blocks.push(u32(0x04034b50),...base,file,data);
+  blocks.push(u32(0x04034b50),...base,file,data.buffer               );
   dir.push(u32(0x02014b50),u16(20),...base,u16(0,0,0),u32(0,pos),file);
   pos+=30+file.length+data.length;bytes+=46+file.length;
  }
  const n=Object.keys(entries).length;
- return new Blob([...blocks,...dir,u32(0x06054b50),u16(0,0,n,n),u32(bytes,pos),u16(0)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+ return new Blob([...blocks,...dir,u32(0x06054b50),u16(0,0,n,n),u32(bytes,pos),u16(0)],{type});
 }
 function docxBlob(d      ){
  const prolog='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/';
@@ -136,8 +156,9 @@ function docxBlob(d      ){
  const rule='<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="4" w:color="BAC4CE"/></w:pBdr>';
  const run=(text       ,size       ,color       ,bold=false)=>'<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>'+(bold?'<w:b/>':'')+
   '<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+xml(text)+'</w:t></w:r>';
- function para(text       ,size       ,color       ,h       ,bold=false,under=false,after=0,section=''){
-  return '<w:p><w:pPr><w:widowControl w:val="0"/>'+(under?rule:'')+'<w:wordWrap w:val="1"/><w:spacing w:before="0" w:after="'+after+'" w:line="'+(h*20)+'" w:lineRule="exact"/>'+section+'</w:pPr>'+run(text,size,color,bold)+'</w:p>';
+ function para(text       ,size       ,color       ,h       ,bold=false,under=false,after=0,section='',amount        ){
+  return '<w:p><w:pPr><w:widowControl w:val="0"/>'+(under?rule:'')+
+   (amount?'<w:tabs><w:tab w:val="right" w:pos="10400"/></w:tabs>':'')+'<w:wordWrap w:val="1"/><w:spacing w:before="0" w:after="'+after+'" w:line="'+(h*20)+'" w:lineRule="exact"/>'+section+'</w:pPr>'+run(text,size,color,bold)+(amount?'<w:r><w:tab/></w:r>'+run(amount,size,color,bold):'')+'</w:p>';
  }
  const files                      ={},periods=new Map               ();
  let types='',links='';
@@ -154,10 +175,10 @@ function docxBlob(d      ){
  }
  const list=sheets(d);
  const body=list.map((s,i)=>{
-  const sect='<w:sectPr><w:footerReference w:type="default" r:id="rId'+footer(s.period)+'"/><w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="737" w:right="737" w:bottom="1120" w:left="737" w:header="450" w:footer="737" w:gutter="0"/></w:sectPr>';
+  const sect='<w:sectPr><w:footerReference w:type="default" r:id="rId'+footer([s.caption,s.period].filter(Boolean).join(' · '))+'"/><w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="737" w:right="737" w:bottom="1120" w:left="737" w:header="450" w:footer="737" w:gutter="0"/></w:sectPr>';
   const last=i===list.length-1;
-  return s.head.map(t=>para(t,32,'153A60',20,true)).join('')+s.sub.map((t,j)=>para(t,21,'24384E',15,false,j===s.sub.length-1,j===s.sub.length-1?190:0)).join('')+
-   para(s.caption,17,'657383',12,false,false,150)+s.rows.map((r,j)=>para(r.text,19,r.bold?'153A60':'222B34',r.h,r.bold,false,0,!last&&j===s.rows.length-1?sect:'')).join('')+(last?sect:'');
+  return s.head.map(t=>para(t,32,'153A60',22,true,true,180)).join('')+
+   s.rows.map((r,j)=>para(r.text,2*r.size,r.bold?'153A60':'222B34',r.h,r.bold,false,0,!last&&j===s.rows.length-1?sect:'',r.amount)).join('')+(last?sect:'');
  }).join('');
  const relationships=prolog+'<Relationships xmlns="'+ns+'package/2006/relationships">';
  return zip({
@@ -180,7 +201,7 @@ async function pdfBlob(d      ){
  const stream=(s       )=>'<< /Length '+s.length+' >>\nstream\n'+s+'\nendstream';
  const hex=(n       )=>n.toString(16).padStart(2,'0');
  const unicode=(s       )=>s.split('').map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('');
-                                                                          
+
  const chars=new Map              (),fonts          =[];
  function glyph(text       ,bold        )      {
   const key=(bold?'b':'n')+text;
@@ -236,14 +257,20 @@ async function pdfBlob(d      ){
   const rule=(base       )=>{cmd+='.73 .77 .81 RG .55 w 37 '+base+' m 558 '+base+' l S\n'};
   y=791;
   for(const t of p.head){draw(tokenize(t,true),37,y,16,blue);y-=20}
-  for(const t of p.sub){draw(tokenize(t),37,y,10.5,'.14 .22 .305');y-=14}
-  rule(y+4);y-=10;draw(tokenize(p.caption),37,y,8.5,grey);y-=20;
+  rule(y+4);y-=12;
   for(const row of p.rows){
-   draw(tokenize(row.text,row.bold),37,y,9.5,row.bold?blue:'.13 .17 .20');y-=row.h;
+   const ink=row.bold?blue:'.13 .17 .20';
+   draw(tokenize(row.text,row.bold),37,y,row.size,ink);
+   if(row.amount){
+    const money=tokenize(row.amount,row.bold);
+    const width=money.reduce((sum,g)=>sum+g.width*row.size/120,0);
+    draw(money,558-width,y,row.size,ink);
+   }
+   y-=row.h;
   }
   const note=tokenize(mark),number=tokenize('Страница '+(streams.length+1));
   const size=(arr        )=>arr.reduce((a,g)=>a+g.width*8/120,0);
-  draw(tokenize(p.period),37,43,8,grey);draw(note,297.5-size(note)/2,43,8,grey);draw(number,558-size(number),43,8,grey);
+  draw(tokenize([p.caption,p.period].filter(Boolean).join(' · ')),37,43,8,grey);draw(note,297.5-size(note)/2,43,8,grey);draw(number,558-size(number),43,8,grey);
   rule(37);streams.push(cmd);cmd='';
   if(Date.now()-lastYield>45){await pause();lastYield=Date.now()}
  }
@@ -269,7 +296,24 @@ async function pdfBlob(d      ){
  chunks.push(xref+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+pos+'\n%%EOF\n');
  return new Blob(chunks,{type:'application/pdf'});
 }
-w.NDExport=Object.freeze({preview,print,docxBlob,pdfBlob,
+async function packageFiles(data      ,groups                 ,format       ,split        ,signal            ){
+ const entries                          ={};
+ const extension=format==='pdf'?'pdf':'docx';
+ let size=0;
+ for(const [i,pages] of groups.entries()){
+  signal.throwIfAborted();
+  const part={...data,pages};
+  const blob=extension==='pdf'?await pdfBlob(part):docxBlob(part);
+  if(!split)return {blob,name:'Превод за преглед.'+extension};
+  size+=blob.size;
+  if(size>160*1024*1024)throw Error('Раздели износа на по-малки групи.');
+  entries['Превод '+String(i+1).padStart(3,'0')+'.'+extension]=new Uint8Array(await blob.arrayBuffer());
+  if(i%4===0)await new Promise(r=>setTimeout(r,0));
+ }
+ signal.throwIfAborted();
+ return {blob:zip(entries,'application/zip'),name:'Преводи за преглед.zip'};
+}
+w.NDExport=Object.freeze({packageFiles,download,preview,print,docxBlob,pdfBlob,
  docx:(d      )=>download(docxBlob(d),title(d)+'.docx'),
  pdf:async(d      )=>download(await pdfBlob(d),title(d)+'.pdf')});
 })(window);

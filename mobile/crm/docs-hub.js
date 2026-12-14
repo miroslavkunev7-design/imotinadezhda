@@ -1,13 +1,15 @@
 /* Document library for the existing CRM. Authentication and file access stay with ND. */
-                                                  
-                                                                                                                                                          
-                                                                                                
+
+
+
  (function(w    ){
 'use strict';
 const {React:R,ReactDOM:DOM,ND:D,TedStore:Store}=w;
 const h=R.createElement,{useState:state,useEffect:effect,useRef:ref}=R;
 const host=document.getElementById('dhost')               ;
 const start=new URLSearchParams(location.hash.replace(/^#\??/,''));
+const queryStart=new URLSearchParams(location.search);
+if(!location.hash&&queryStart.has('translations'))start.set('translations','');
 const labels={contracts:'Договори',translations:'Легализиран превод',receipts:'Разписки'};
 const singles={contracts:'Нов договор',translations:'Нов превод',receipts:'Нова разписка'};
 const icons={contracts:'file-pen',translations:'languages',receipts:'coins'};
@@ -22,7 +24,7 @@ const byDate=(r              )=>{const d=new Date(r.at);return isNaN(d.getTime()
 const titleFor=(r              )=>r.title||r.name||'Без заглавие';
 const fileLabel=(r              )=>[r.client,r.seller,r.prop_code||r.prop].filter(Boolean).join(' · ');
 const ext=(r              )=>Store.ext(r);
-const typeLabel=(r              )=>r.section==='translations'?(r.folder==='Оригинали за превод'?'Оригинал':r.by==='ted'?'Автоматичен превод':'Качен документ'):r.parentId?'Нова версия':Store.supported(r)?'Текстов документ':r.kind==='deposit-rent'?'Наем':r.kind==='deposit'?'Покупко-продажба':r.kind?'По образец':'Качен документ';
+const typeLabel=(r              )=>r.section==='translations'?(r.folder==='Оригинали за превод'?'Оригинал':r.translation_version?'Превод · версия '+r.translation_version:r.by==='ted'?'Автоматичен превод':'Качен документ'):r.parentId?'Нова версия':Store.supported(r)?'Текстов документ':r.kind==='deposit-rent'?'Наем':r.kind==='deposit'?'Покупко-продажба':r.kind?'По образец':'Качен документ';
 function download(blob     ,name       ){
  const url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'-');document.body.appendChild(a);a.click();a.remove();
@@ -33,9 +35,10 @@ function printDraft(draft      ){
  page.opener=null;page.document.open();page.document.write(markup);page.document.close();
  Promise.all(Array.from(page.document.images,(im    )=>im.decode().catch(()=>{}))).then(()=>{page.focus();page.print()});
 }
-function Reader({row,back,edit}    ){
+function Reader({row,back,edit,translate}    ){
  const [draft,setDraft]=state(null),[warning,warn]=state(''),[loading,wait]=state(true),[file,setFile]=state(null),[url,setURL]=state(''),[source,original]=state(false);
  const t=ext(row),pdf=t==='pdf',image=/^(jpg|jpeg|png|webp)$/.test(t);
+ const savedTranslation=row.section==='translations'&&row.folder!=='Оригинали за превод'&&!row.translation_version&&row.path&&/^(pdf|jpe?g|png|docx|txt)$/.test(t);
  const [reading,scan]=state(false),[recognized,note]=state('');
  async function ocr(){
   if(reading||!row.document_id)return;
@@ -75,8 +78,10 @@ function Reader({row,back,edit}    ){
   })();return ()=>{alive=false;if(local)URL.revokeObjectURL(local)};
  },[row.key]);
  async function getFile(){try{download(file||await Store.original(row),titleFor(row)+(t?'.'+t:''))}catch(e){warn(e.message)}}
- return h('section',{className:'dh-reader','aria-label':'Преглед на документ'},
+ return h('section',{className:'dh-reader'+(row.section==='translations'?' tr-reader':''),'aria-label':'Преглед на документ'},
   h('div',{className:'dh-controls'},btn('Назад',back,'back'),
+   row.section==='translations'&&row.path&&/^(pdf|jpe?g|png|docx|txt)$/.test(t)&&btn(row.translation_version?'Отвори за редакция':'Добави за превод',()=>translate(false),'pen',{className:'dh-wine'}),
+   savedTranslation&&btn('Преведи на български',()=>translate(true),'languages',{className:'dh-wine'}),
    draft&&row.section!=='translations'&&btn(Store.supported(row)?'Редактирай':'Редактирай текста',()=>edit(draft),'pen',{className:'dh-wine'}),
    draft&&btn('Изтегли TXT',()=>download(new Blob(['\uFEFF',draft.text],{type:'text/plain;charset=utf-8'}),titleFor(row)+'.txt'),'download'),
    draft&&btn('Печат / PDF',()=>{try{printDraft(draft)}catch(e){warn(e.message)}},'printer'),
@@ -84,17 +89,18 @@ function Reader({row,back,edit}    ){
    !loading&&row.section!=='translations'&&row.document_id&&url&&(!draft||source)&&!recognized&&btn(reading?'Тед разчита…':'Разчети с Тед',ocr,'generate',{disabled:reading,className:draft?'':'dh-wine'}),
    row.path&&btn('Оригинал'+(t?' · '+t.toUpperCase():''),getFile,'download')),
   h('div',{className:'dh-caption'},h('h2',null,titleFor(row)),h('p',null,[typeLabel(row),byDate(row),fileLabel(row)].filter(Boolean).join(' · '))),
+  savedTranslation&&h('p',{className:'dh-note'},'Показан е запазеният файл. „Превод от“ посочва изходния език. За нов превод на целия текст избери „Преведи на български“. Запазеният файл остава непроменен.'),
   loading&&h('p',{role:'status'},'Отварям документа…'),warning&&h('p',{role:'alert'},warning),
   !loading&&url&&!warning&&!draft&&row.document_id&&row.section!=='translations'&&h('p',{className:'dh-note'},(image?'Изображение. ':'Сканиран документ. ')+'Натисни „Разчети с Тед“ за текстов преглед. Оригиналът се запазва.'),
   recognized&&h('p',{className:'dh-note'},recognized),
-  source&&url&&(pdf?h('iframe',{src:url,title:'Оригинален PDF',className:'dh-pdf'}):h('img',{src:url,alt:titleFor(row),className:'dh-picture'})),
+  source&&url&&(pdf&&row.section==='translations'&&w.NDTranslatePanel?.ArchivePDF?h(w.NDTranslatePanel.ArchivePDF,{file,url}):pdf?h('iframe',{src:url,title:'Оригинален PDF',className:'dh-pdf'}):h('img',{src:url,alt:titleFor(row),className:'dh-picture'})),
   !source&&draft&&h('article',{className:'dh-paper'},draft.header&&h('img',{src:draft.header,alt:'Шапка'}),h('div',null,draft.text)));
 }
 function Documents(){
- const deep=!!(start.get('client')||start.get('prop')||start.get('kind'));
+ const deep=!start.has('translations')&&!!(start.get('client')||start.get('prop')||start.get('kind'));
  const entry=start.has('translations')?'translations':start.has('receipts')||/^deposit(-rent)?$/.test(start.get('kind')||'')?'receipts':'contracts';
  const [area,select]=state(entry),[mode,change]=state(deep?'generate':'list'),[menu,open]=state(false),[query,search]=state(''),[data,set]=state({rows:[],docs:[]}),[loading,wait]=state(true),[error,fail]=state(''),[notice,tell]=state(''),[row,pick]=state(null),[busy,task]=state(false);
- const ticket=ref(0),dirty=ref(false),link=ref(deep),newButton=ref(null),dropdown=ref(null),returnTo=ref(0);
+ const translationPanel=ref(null),ticket=ref(0),dirty=ref(false),link=ref(deep),newButton=ref(null),dropdown=ref(null),returnTo=ref(0);
  const gen=mode==='generate',receipt=area==='receipts',translation=area==='translations';
  const port=document.getElementById('stage');
  function scroll(to=0){requestAnimationFrame(()=>{if(port)port.scrollTop=to})}
@@ -125,7 +131,10 @@ function Documents(){
  }
  function list(next        =area,notice='',restore=false){
   if((next!==area||!translation)&&!leave())return;
-  link.current=false;history.replaceState(null,'',location.pathname+location.search+(next==='contracts'?'':'#'+next));
+  link.current=false;
+  const params=new URLSearchParams(location.search);
+  params.delete('translations');
+  history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+(next==='contracts'?'':'#'+next));
   select(next);open(false);change('list');pick(null);tell(notice);if(!restore)search('');
   scroll(restore?returnTo.current:0);
  }
@@ -184,14 +193,14 @@ function Documents(){
   !loading&&!error&&!shown.length&&h('div',{className:'dh-empty'},icon('paper'),h('p',null,query.trim()?'Няма съвпадения.':'Няма запазени документи в този раздел.'),
    query.trim()&&btn('Изчисти търсенето',()=>search(''),'back')),
   h('div',{className:'dh-grid'},shown.map((r              )=>
-    h('button',{key:r.key,type:'button',className:'dh-item',onClick:()=>{if(busy)return;returnTo.current=port?.scrollTop||0;pick(r);change('reader');open(false);scroll()}},
+    h('button',{key:r.key,type:'button',className:'dh-item',onClick:()=>{if(busy)return;returnTo.current=port?.scrollTop||0;pick(r);change('reader');open(false);scroll();if(translation)requestAnimationFrame(()=>document.querySelector('.tr-reader')?.scrollIntoView({block:'start'}))}},
      h('span',{className:'dh-type'},icon('paper'),typeLabel(r)),
      h('strong',null,titleFor(r)),
      fileLabel(r)&&h('span',{className:'dh-details'},fileLabel(r)),
      h('span',{className:'dh-foot'},icon('calendar'),byDate(r),h('b',null,'Отвори',icon('right')))))));
  return h(R.Fragment,null,tabs,bar,error&&h('div',{role:'alert'},error,btn('Повтори',refresh,'refresh')),
-  translation&&w.NDTranslatePanel&&h('div',{hidden:mode!=='list'},h(w.NDTranslatePanel,{docs:data.docs,langs,dirty,task,refresh,icon})),
-  listing,mode==='reader'&&row&&h(Reader,{key:row.key,row,back:()=>list(area,'',true),edit:(d      )=>showEditor(d,!Store.supported(row))}),
+  translation&&w.NDTranslatePanel&&h('div',{hidden:mode!=='list'},h(w.NDTranslatePanel,{actions:translationPanel,docs:data.docs,langs,dirty,task,refresh,icon})),
+  listing,mode==='reader'&&row&&h(Reader,{key:row.key,row,translate:(bg        )=>{list(area,'',true);translationPanel.current?.(row,bg)},back:()=>list(area,'',true),edit:(d      )=>showEditor(d,!Store.supported(row))}),
   null);
 }
 DOM.flushSync(()=>DOM.createRoot(document.getElementById('doc-hub')).render(h(Documents)));

@@ -23,9 +23,9 @@ const countries:Record<string,string> = {
 };
 const countryRx = Object.entries(countries).map(([name,re])=>({name,re:new RegExp('(?:^|[^\\p{L}\\p{N}./@-])(?:'+re+')(?![\\p{L}\\p{N}/@-]|\\.\\p{L})','u')}));
 const languages:Record<string,string> = {
- nl:'factuur facturen factuurdatum factuurnummer factuurnr vervaldatum betaaltermijn betaling rekeningnummer omschrijving afschrift bedrag bedragen totaal btw kvk prijs aantal periode leverdatum gegevens loonstrook bankafschrift hierbij overeenkomst kamer koophandel nederland jaaroverzicht klanten klantnummer werkzaamheden verkoop eenheid waarde belastingdienst januari februari maart mei juni juli oktober december voor het van deze een uit belgië belgie verrichting verrichtingen valutadatum boekingsdatum overschrijving rekeninguittreksel uittreksel rekening zichtrekening bankrekening saldo tegoed doorlopende mededeling kaartbetaling bladzijde pagina vorig nieuw',
+ nl:'naam geboortedatum adres geboorteland nederlandse paspoort binnen dagen moet ontvangen factuur facturen factuurdatum factuurnummer factuurnr vervaldatum betaaltermijn betaling rekeningnummer omschrijving afschrift bedrag bedragen totaal btw kvk prijs aantal periode leverdatum gegevens loonstrook bankafschrift hierbij overeenkomst kamer koophandel nederland jaaroverzicht klanten klantnummer werkzaamheden verkoop eenheid waarde belastingdienst januari februari maart mei juni juli oktober december voor het van deze een uit belgië belgie verrichting verrichtingen valutadatum boekingsdatum overschrijving rekeninguittreksel uittreksel rekening zichtrekening bankrekening saldo tegoed doorlopende mededeling kaartbetaling bladzijde pagina vorig nieuw',
  bg:'фактура фактури номер дата период артикул количество цена сума общо данък години документ документите договор превод изплатени работа банково извлечение месец ддс сметка плащане стойност клиент данни българия във към този това за на от',
- en:'invoice invoices statement account total amount subtotal payment bank customer date description due quantity price tax receipt year certificate issued registration services agreement netherlands the from this for and your of',
+ en:'footer header confidential sign signature valid note notice details final payment certificate conditions contract please surname passport identity nationality birth authority expiry first signature issue number personal name address conditions terms page contact valid until should must payment pay within information important days card only above below footer section please all invoices stated goods supplier service received instructions written signature document documents invoice statement account total amount subtotal payment bank customer date description due quantity price tax receipt year certificate issued registration services agreement netherlands the from this for and your of',
  de:'rechnung rechnungsdatum rechnungsnummer rechnungsbetrag betrag gesamt preis zahlung konto kontoauszug fällig menge steuer mwst kundennummer leistung für und der die das von',
  fr:'facture montant relevé compte date paiement échéance prix quantité total client tva désignation contrat pour les des et une du extrait extraits belgique solde précédent nouveau opération opérations valeur débit crédit virement communication domiciliation bancaire carte compte titulaire bénéficiaire référence période clôture mouvement mouvements banque disponible au libellé versement prélevé retrait',
  es:'factura número fecha importe pago cuenta precio total cliente cantidad descripción de la una para el los',
@@ -41,7 +41,171 @@ const vocabulary = new Map<string,string[]>();
 for (const [lang, words] of Object.entries(languages)) for (const word of new Set(words.split(' '))) {
  const ids=vocabulary.get(word)||[]; ids.push(lang); vocabulary.set(word,ids);
 }
+// Fixed field captions are translatable even when all other text is a name,
+// number or machine-readable code. Never use an old document title as language.
+const identityHints:Record<string,RegExp>={
+ en:/\b(?:identity card|national id card|republic of bulgaria|id card|passport|surname|given names?|father['’]s name|date of birth|birth date|place of birth|nationality|personal no|date of issue|date of expiry|issuing authority|valid until)\b/gi,
+ nl:/\b(?:identiteitskaart|paspoort|achternaam|voornamen|geboortedatum|nationaliteit|geboorteplaats|geldig tot|documentnummer)\b/gi,
+ de:/\b(?:personalausweis|reisepass|geburtsdatum|geburtsort|staatsangehörigkeit|familienname|ausweisnummer)\b/gi,
+ fr:/\b(?:carte nationale d['’]identité|passeport|date de naissance|lieu de naissance|nationalité|prénoms?|date de délivrance)(?!\p{L})/giu,
+ tr:/(?:kimlik kartı|pasaport|soyadı|doğum tarihi|doğum yeri|uyruğu|geçerlilik tarihi)/giu,
+ bg:/(?:лична карта|паспорт|република българия|месторождение|фамилия|дата на раждане|гражданство|презиме|личен номер|издаден на)/giu
+};
+function identityLanguage(s:string){
+ const count=(l:string)=>new Set(s.toLowerCase().match(identityHints[l])||[]).size;
+ const scores=Object.keys(identityHints).map(lang=>({lang,n:count(lang)})).sort((a,b)=>b.n-a.n);
+ const foreign=scores.find(k=>k.lang!=='bg'&&k.n>=2);
+ return foreign?.lang||(scores[0].n>=2?scores[0].lang:'');
+}
+function cardKind(s:string){
+ if(/(?:\b(?:passport|paspoort|reisepass|passeport|pasaport)\b|паспорт)/iu.test(s))return 'Паспорт';
+ if(/(?:\b(?:identity card|id card|identiteitskaart|personalausweis)\b|carte (?:nationale )?d['’]identité|kimlik kartı|лична карта)/iu.test(s)||identityLanguage(s))return 'Лична карта';
+ return '';
+}
+const captions:Record<string,string>={
+ 'republic of bulgaria':'Република България','identity card':'Лична карта','national identity card':'Национална лична карта','id card':'Лична карта','passport':'Паспорт','european union':'Европейски съюз',
+ 'surname':'Фамилия','last name':'Фамилия','family name':'Фамилия','name':'Име','first name':'Собствено име','given name':'Собствено име','given names':'Собствени имена',
+ "father's name":'Бащино име','fathers name':'Бащино име','middle name':'Бащино име','patronymic':'Бащино име','full name':'Пълно име',
+ 'nationality':'Гражданство','citizenship':'Гражданство','date of birth':'Дата на раждане','birth date':'Дата на раждане','place of birth':'Място на раждане',
+ 'sex':'Пол','gender':'Пол','egn/personal no':'ЕГН / Личен номер','personal no':'Личен номер','personal number':'Личен номер','personal identification number':'Личен идентификационен номер',
+ 'document no':'Номер на документа','document number':'Номер на документа','identity card no':'Номер на личната карта','card no':'Номер на картата','passport no':'Номер на паспорта','id no':'Идентификационен номер',
+ 'date of issue':'Дата на издаване','issued on':'Издаден на','issued by':'Издаден от','valid from':'Валиден от','valid until':'Валиден до','date of expiry':'Дата на изтичане','valid through':'Валиден до','expiry date':'Дата на изтичане','expiration date':'Дата на изтичане',
+ 'authority':'Орган','issuing authority':'Издаващ орган','place of issue':'Място на издаване','address':'Адрес','permanent address':'Постоянен адрес','residence':'Местоживеене',
+ 'height':'Ръст','eyes':'Очи','colour of eyes':'Цвят на очите','eye color':'Цвят на очите','eye colour':'Цвят на очите','holder':'Притежател','signature':'Подпис','signature of holder':'Подпис на притежателя',"holder's signature":'Подпис на притежателя',
+ 'identity card number':'Номер на личната карта','validity':'Валидност','personal id number':'Личен идентификационен номер','permanent residence':'Постоянен адрес','id card no':'Номер на личната карта','personal identification no':'Личен идентификационен номер',
+ 'machine readable zone':'Зона за машинно четене','front side':'Лице','back side':'Гръб','front':'Лице','back':'Гръб','notes':'Бележки','note':'Бележка','remarks':'Забележки','page':'Страница','date':'Дата','country':'Държава','type':'Вид','code':'Код',
+ 'identiteitskaart':'Лична карта','paspoort':'Паспорт','achternaam':'Фамилия','naam':'Име','voornamen':'Собствени имена','geboortedatum':'Дата на раждане','nationaliteit':'Гражданство','geboorteplaats':'Място на раждане','geslacht':'Пол','geldig tot':'Валиден до','documentnummer':'Номер на документа','adres':'Адрес',
+ 'personalausweis':'Лична карта','reisepass':'Паспорт','familienname':'Фамилия','vorname':'Собствено име','geburtsdatum':'Дата на раждане','geburtsort':'Място на раждане','staatsangehörigkeit':'Гражданство','geschlecht':'Пол','gültig bis':'Валиден до','anschrift':'Адрес',
+ "carte nationale d'identité":'Национална лична карта',"carte d'identité":'Лична карта','passeport':'Паспорт','nom':'Фамилия','prénom':'Собствено име','prénoms':'Собствени имена','date de naissance':'Дата на раждане','lieu de naissance':'Място на раждане','nationalité':'Гражданство','sexe':'Пол','adresse':'Адрес','date de délivrance':'Дата на издаване',
+ 'kimlik kartı':'Лична карта','soyadı':'Фамилия','adı':'Собствено име','doğum tarihi':'Дата на раждане','doğum yeri':'Място на раждане','uyruğu':'Гражданство','cinsiyeti':'Пол',
+ 'the holder must sign below':'Притежателят трябва да се подпише по-долу','please sign here':'Моля, подпишете се тук','please read all conditions':'Моля, прочетете всички условия','terms':'Условия','conditions':'Условия','additional information':'Допълнителна информация','final note':'Заключителна бележка','contact details':'Данни за контакт','place and date':'Място и дата','confidential information':'Поверителна информация',
+ 'invoice':'Фактура','invoice number':'Номер на фактура','payment terms':'Условия за плащане','terms and conditions':'Общи условия','description':'Описание','amount':'Сума','total':'Общо','subtotal':'Междинна сума','vat':'ДДС','tax':'Данък','footer':'Долен колонтитул','header':'Горен колонтитул','confidential':'Поверително','important':'Важно','continued':'Продължение'
+};
+const valueWords:Record<string,string>={
+ 'republic of bulgaria':'Република България','bulgaria':'България','bulgarian':'българско','bulgarije':'България','bulgarien':'България','bulgarie':'България',
+ 'belgium':'Белгия','netherlands':'Нидерландия','belgian':'белгийско','dutch':'нидерландско','nederland':'Нидерландия','belgië':'Белгия',
+ 'male':'мъж','female':'жена','man':'мъж','vrouw':'жена','brown':'кафяви','blue':'сини','green':'зелени','hazel':'пъстри','grey':'сиви','gray':'сиви','black':'черни',
+ 'ministry of interior':'Министерство на вътрешните работи','ministry of the interior':'Министерство на вътрешните работи','ministry of internal affairs':'Министерство на вътрешните работи','police':'Полиция','cm':'см'
+};
+const keyOf=(s:string)=>clean(s).replace(/[’‘ʼ]/g,"'").replace(/\s*\/\s*/g,'/').replace(/\s+/g,' ').replace(/[.:]+$/,'').trim();
+const literalField=/^(?:Фамилия|Име|Собствено име|Собствени имена|Бащино име|Пълно име|Притежател|Лице за контакт|Адрес|Постоянен адрес|Местоживеене|Място на раждане|Място на издаване|Банка|Подпис на притежателя)$/iu;
+// Foreign alphabets, plus Cyrillic letters absent from Bulgarian.
+const foreignLetter=/[^\P{L}\p{Script=Cyrillic}]|[ыэёієїґ]/iu;
+const foreignCyrillic=/(?:^|[^\p{L}])(?:российская|россия|платежа|оплатить|оплаты|подпись|стоимость|количество|клиентах|примечание|условиям|сроки|должен|должна|пожалуйста|страница\s+\d+\s+из|україна|рахунок|платежу|умови|підпис|сторінка)(?!\p{L})/iu;
+const labelBoundary=new RegExp('(?:^|[ \\t]+)(?:'+Object.keys(captions).sort((a,b)=>b.length-a.length).join('|').replace(/'/g,"['’]")+')\\s*[:：]','giu');
+const codedValue=(label:string,v:string)=>/^[A-Z]{3}$/.test(v)&&/^(?:Гражданство|Държава|Код|Вид)$/iu.test(label)||
+ /^[MF]$/.test(v)&&label==='Пол'||/^(?:[A-Z]{1,4}[-0-9][A-Z0-9-]+)$/.test(v);
+
+const protectedLine=(s:string)=>/^(?:(?=[A-Z0-9<]*[<\d])[A-Z0-9<]{12,}|[A-Z0-9._%+-]+@[^ ]+|https?:\/\/\S+|\S+\.(?:pdf|docx|png|jpe?g|txt)|(?:IBAN|BIC|SWIFT)\s*[:#]\s*[A-Z\d ]{8,42})$/i.test(s.trim());
+function caption(s:string){
+ const key=keyOf(s);
+ if(Object.hasOwn(captions,key))return captions[key];
+ const parts=key.split('/');
+ if(parts.length===2&&/[\u0400-\u04ff]/.test(parts[0])&&Object.hasOwn(captions,parts[1]))return captions[parts[1]];
+ return '';
+}
+function fieldLine(line:string,card:boolean,following=''){
+ const text=line.trim();
+ if(!text||protectedLine(text))return {text:line,field:''};
+ const full=caption(text);
+ if(full)return {text:full+(/[.!?]$/.test(text)?text.slice(-1):''),field:full};
+ const page=text.match(/^(?:page|pagina|seite)\s+(\d+)\s+(?:of|van|von|sur|\/)\s*(\d+)$/i);
+ if(page)return {text:'Страница '+page[1]+' от '+page[2],field:''};
+ const pair=text.match(/^(.{1,56}?)\s*[:：]\s*(.*)$/u);
+ const field=pair&&(caption(pair[1])||(!foreignLetter.test(pair[1])?pair[1]:''));
+ const label=field||following,raw=pair&&field?pair[2]:text;
+ const prefix=field?field+': ':'';
+ if(label&&literalField.test(label))return {text:prefix+raw,field:raw?'':label};
+ if(!foreignLetter.test(raw)&&!foreignCyrillic.test(raw)||protectedLine(raw))return {text:prefix+raw,field:raw?'':label};
+ if(label&&caption(raw))return {text:prefix+caption(raw)+(/[.!?]$/.test(raw)?raw.slice(-1):''),field:''};
+ if(card||label){
+  const values=raw.split(/(\s*\/\s*|\s*[,;]\s*)/);
+  const known=values.map(v=>Object.hasOwn(valueWords,keyOf(v))?valueWords[keyOf(v)]:v);
+  if(values.every((v,i)=>!foreignLetter.test(v)||v!==known[i]||codedValue(label,v)))
+   return {text:prefix+known.join(''),field:''};
+  if(label==='Ръст'&&/^\d+\s*cm$/i.test(raw))return {text:prefix+raw.replace(/cm/i,'см'),field:''};
+ }
+ return null;
+}
+function fieldPlan(source:string,from:string){
+ const card=!!cardKind(source);
+ const archive=/^Превод от [^\n]+\n+Автоматичен превод с (?:AI|ИИ)/iu.test(source.trim());
+ let following='';
+ // A single text row in the PDF may contain several separate columns.
+ const unpacked=source.split('\n').flatMap(line=>line.includes(':')||line.includes('：')?line.replace(labelBoundary,(m,i)=>i?'\n'+m.trimStart():m).split('\n'):[line]);
+ return unpacked.map((raw,i)=>{
+  if(archive&&i===0)return {i,raw,text:'Заглавие на предходния файл — „'+raw.trim()+'“',lang:''};
+  if(archive&&/^Автоматичен превод с (?:AI|ИИ)/iu.test(raw))return {i,raw,text:raw.replace('с AI','с ИИ'),lang:''};
+  if(/^Превод от .+·.+·\s*стр\.\s*\d+\s*$/iu.test(raw))return {i,raw,text:'Колонтитул — '+raw,lang:''};
+  const cyrillic=from==='ru'||from==='uk';
+  const keep=cyrillic&&/[\u0400-\u04ff]/.test(raw)?null:fieldLine(raw,card,following);
+  if(raw.trim())following=keep?.field||'';
+  if(keep)return {i,raw,text:keep.text,lang:''};
+  const pair=raw.trim().match(/^(.{1,56}?)\s*[:：]\s*(.+)$/u);
+  const title=pair&&(caption(pair[1])||(!cyrillic&&!foreignLetter.test(pair[1])?pair[1]:''));
+  const part=pair&&title?pair[2]:raw;
+  const detected=language(clean(part));
+  const lang=detected&&detected!=='bg'?detected:from;
+  return {i,raw:part,prefix:title?title+': ':'',text:'',lang};
+ });
+}
+function remaining(source:string,output:string,to:string){
+ if(to!=='bg')return [];
+ const card=!!cardKind(source);
+ const invoice=kind(source)==='Фактура';
+ const lines=output.split('\n'),issues:number[]=[];
+ let captionBefore='';
+ lines.forEach((value,i)=>{
+  if(!value.trim())return;
+  const previous=captionBefore;
+  const pair=value.trim().match(/^([^:]{1,60}):\s*(.+)$/u);
+  captionBefore=value.trim().replace(/:$/,'');
+  if(!foreignLetter.test(value)&&!foreignCyrillic.test(value))return;
+  if(protectedLine(value)&&source.includes(value.trim()))return;
+  if(/^Автоматичен превод с ИИ .+Оригинал:/iu.test(value)||/^Колонтитул — Превод от .+·.+·/iu.test(value))return;
+  // Retain a name/address only when it is also present in the input.
+  if(pair&&literalField.test(pair[1])&&source.includes(pair[2].trim())&&!/[:：]/.test(pair[2]))return;
+  if(card&&literalField.test(previous)&&source.includes(value.trim()))return;
+  let line=value.replace(/\S+@\S+|https?:\/\/\S+|\b(?:IBAN|SWIFT|BIC|KvK|EUR|USD|GBP|BGN|CHF|RON|TRY|RUB|PLN)\b|[\p{L}\d._-]+\.(?:pdf|docx|png|jpe?g|txt)\b/gu,'')
+   .replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){6,30}\b|\b[A-Z]{1,4}[\d.]+[A-Z]\d+\b|\bNL[\d.]+(?:\.?[A-Z]\d+)?\b/g,'');
+  if(invoice){
+   if(/^.+ \((?:дружество с ограничена отговорност|Поддръжка на недвижими имоти|Фирма за ремонтни услуги)\)$/i.test(line)&&source.includes(line.slice(0,line.lastIndexOf(' (')).trim()))return;
+   if(/^(?:Банка|Лице за контакт):/.test(value)&&source.includes(value.split(':').slice(1).join(':').trim()))return;
+   if(/^\s*\d{4}\s+[A-Z]{2}\s+[\p{L} -]+$/u.test(line)||/\b\d{4}\s+[A-Z]{2}\b/.test(line))return;
+   if(/^\s*[\p{Lu}][\p{L}' \-]+\s+\d+[-A-Za-z]*\s*$/u.test(line)&&source.includes(line.trim()))return;
+   if(/^\s*\p{Lu}[\p{L}'-]{1,32}\s*$/u.test(line)&&source.includes(line.trim())&&/(?:klussenbedrijf|B\.V\.)/i.test(source))return;
+   // The location column may contain a project, customer or street name.
+   if(/ — (?:Договорена сума|Префактурирани|Извършени дейности|Разходи за материали)| Аванс,/.test(line)){
+    if(/^\p{Lu}[\p{L}'-]+ \d+(?: +[A-Z]{1,3},?)+ — /u.test(line)&&source.includes(line.split(' — ')[0]))line=line.split(' — ')[1];
+    line=line.replace(/^(?:Обект )?(?:[A-Z][\p{L}'&-]*|van|der|den)(?:\s+(?:[A-Z][\p{L}'&-]*|van|der|den))*/u,'')
+     .replace(/\((?:[A-Z][\p{L}'-]*|van|der|den)(?:\s+(?:[A-Z][\p{L}'-]*|van|der|den))*/gu,'(').replace(/\bXTR\b/g,'').replace(/^\s*\d+[A-Z]\s+(?=—)/,'');
+   }
+  }
+  if(card)line=line.replace(/\b(?:[MF]|[A-Z]{3}|[A-Z]{1,4}\d+[A-Z0-9-]*)\b/g,v=>source.includes(v)&&codedValue(pair?.[1]||previous,v)?'':v);
+  if(foreignLetter.test(line)||foreignCyrillic.test(line))issues.push(i+1);
+ });
+ return issues;
+}
+
 function language(s:string) {
+ // Cover text and footers in Bulgarian must not hide a foreign section.
+ if(/\p{Script=Cyrillic}/u.test(s)&&/[\p{Script=Latin}\p{Script=Greek}]/u.test(s)){
+  const other=language((s.match(/[\p{Script=Latin}\p{Script=Greek}]+/gu)||[]).join(' '));
+  if(other)return other;
+ }
+ const card=identityLanguage(s);
+ if(card)return card;
+ const heading=clean(s).trim();
+ if(/^(?:header|footer|important|signature|confidential|continued|terms and conditions|payment terms|terms|invoice|note|notes|page|passport|name|valid until|conditions|please sign here)[.!:]?$/iu.test(heading))return 'en';
+ if(/^(?:factuur|facturen|identiteitskaart|paspoort|geldig tot|betaling|geboortedatum|nationaliteit|achternaam|voornamen|totaal)[.!:]?$/iu.test(heading))return 'nl';
+ if(/^(?:rechnung|personalausweis|reisepass|geburtsdatum|geburtsort)[.!:]?$/iu.test(heading))return 'de';
+ if(/^(?:facture|passeport|nationalité|prénom|date de naissance)[.!:]?$/iu.test(heading))return 'fr';
+ if(/^(?:kimlik kartı|pasaport|soyadı|doğum tarihi)[.!:]?$/iu.test(heading))return 'tr';
+ if(/[ієїґ]/u.test(heading))return 'uk';
+ if(/[ыэё]/u.test(heading)||foreignCyrillic.test(heading))return 'ru';
+ if(/^(?:[а-яё]+[ ,.:;!?()-]*){2,}$/iu.test(heading)&&!/[ёыэієї]/u.test(heading)&&/(?:българ|личн|фамил|изда[дв]|име|документ|гражданство|срок)/u.test(heading))return 'bg';
+ if(/^(?:republic of bulgaria|identity card|personal number|date of expiry|date of birth|issued by|signature of holder|nationality|surname)$/u.test(heading))return 'en';
+ if(/^(?:лична карта|република българия|месторождение|фамилия)$/u.test(heading))return 'bg';
  const fr=/\b(?:ing\s+belgique|extrait\s+de\s+compte|op[ée]ration\s+(?:n[°o]\s*)?\d+\s+du|date\s+de\s+valeur|solde\s+(?:au|pr[ée]c[ée]dent))\b/u.test(s);
  const nl=/\b(?:ing\s+belgi[eë](?!\p{L})|rekeninguittreksel|verrichting\s+(?:nr\.?\s*)?\d+\s+van|vorig\s+saldo|nieuw\s+saldo)/u.test(s);
  if(fr!==nl)return fr?'fr':'nl';
@@ -128,7 +292,57 @@ function values(text:string) {
  return numbers.map(v=>v.replace(/[., '’](?=\d{3}(?!\d))/g,'').replace(',','.').replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')).sort().join('|');
 }
 function check(source:string,output:string) {
- return values(source)===values(output)?'':'Има разлика в числата. Свери сумите, датите и номерата с оригинала.';
+ const issues:string[]=[];
+ if(values(source)!==values(output))issues.push('Има разлика в числата. Свери сумите, датите и номерата с оригинала.');
+ const money=(s:string)=>(s.match(/[€$£¥₽₺%]|\b(?:EUR|USD|GBP|BGN|CHF|RON|TRY|RUB|PLN)\b/g)||[]).sort().join('|');
+ if(money(source)!==money(output))issues.push('Провери валутите и процентите.');
+ const codes=(s:string)=>(s.match(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){6,30}\b|\S+@\S+|https?:\/\/\S+/g)||[]).sort().join('|');
+ if(codes(source)!==codes(output))issues.push('Провери идентификаторите, сметките и връзките.');
+ const lines=(s:string)=>s.split('\n').filter(l=>l.trim()).length;
+ if(source.trim()&&(!output.trim()||output.length<source.length*.38||lines(output)<lines(source)))issues.push('Възможен пропуск в текста. Свери и броя на редовете.');
+ return issues.join(' ');
+}
+function kind(text:string){
+ const s=clean(text);
+ if(/factuurnummer|factuurdatum|\b(?:factuur|invoice|rechnung|facture|factura)\b|фактура/u.test(s))return 'Фактура';
+ const card=cardKind(s);if(card)return card;
+ if(/afschrift|uittreksel|relevé de compte|bank statement|банково извлечение|kontoauszug/u.test(s))return 'Банково извлечение';
+ if(/overeenkomst|contract|договор|vertrag|contrat/u.test(s))return 'Договор';
+ if(/receipt|разписка|quittance|kwitantie/u.test(s))return 'Разписка';
+ if(/certificate|certificaat|удостоверение|сертификат|certificat/u.test(s))return 'Удостоверение';
+ return 'Неопределен вид';
+}
+function review(source:string,translated:string,to:string,info:any={}){
+ const notes=[check(source,translated)];
+ const missing=remaining(source,translated,to);
+ if(missing.length)notes.push('Възможен непреведен текст на редове '+missing.slice(0,12).join(', ')+'. Свери и редактирай преди износ.');
+ if(info.ocr)notes.push('OCR'+(info.confidence?' · '+info.confidence+'%':'')+'. Свери имената и номерата с изображението.');
+ if(info.vat)notes.push('Свери ДДС номера. Разчетени са сходни символи по контурите.');
+ if(info.vector)notes.push('Възстановени векторни знаци за евро. Свери сумите.');
+ if(info.error)notes.push(info.error);
+ if(/\bNL(?!\d{9}B\d{2}\b)[0-9O]{9}[B8]\d{2}\b/.test(source.replace(/_/g,'')))notes.push('Съмнителен нидерландски ДДС номер (O/0 или B/8).');
+ if(source.trim()===translated.trim()&&/\p{L}/u.test(source))notes.push('Текстът съвпада с оригинала.');
+ else if(to==='bg'&&!missing.length&&/[a-zÀ-ö]{3,}/i.test(translated.replace(/\S+@\S+|https?:\/\/\S+/g,'')))notes.push('Свери имената, адресите и останалия текст на латиница.');
+ else if(to!=='bg'&&source.split('\n').some(l=>l.trim().length>16&&translated.includes(l)))notes.push('Провери непреведените редове.');
+ return notes.filter(Boolean).join(' ');
+}
+function gaps(pages:Scan[]){
+ const out:string[]=[];
+ const groups=new Map<string,number[]>();
+ function record(key:string,n:number){const a=groups.get(key)||[];a.push(n);groups.set(key,a)}
+ for(const p of pages){
+  const {invoice,number}=pageLabels(p);
+  const a=invoice.match(/^(.*?)(\d+)$/);
+  if(a&&a[2].length<=12)record('Фактури '+a[1],+a[2]);
+  if(number)record('Страници '+p.name+' · ',number);
+  const marker=p.source.match(/(?:страница|стр\.|page|pagina|seite)\s*(\d+)\s*(?:\/|от|of|van|sur)\s*(\d+)/iu);
+  if(marker&&+marker[2]>pages.filter(q=>q.id===p.id).length)out.push(p.name+' · проверете общо '+marker[2]+' стр.');
+ }
+ for(const [k,nums] of groups){
+  nums.sort((a,b)=>a-b);
+  for(let i=1;i<nums.length;i++)if(nums[i]!==nums[i-1]+1)out.push(k+nums[i-1]+' → '+nums[i]);
+ }
+ return [...new Set(out)];
 }
 // Longest literal match. Preserve unrecognised text for manual review.
 const dictionary = new Map<string,string>();
@@ -396,11 +610,11 @@ function order<T extends Scan>(pages:T[]) {
 }
 // Translate structured Dutch line items without paraphrasing names or identifiers.
 const tradeTerms:Record<string,string>={
- 'klussenbedrijf':'Фирма за ремонтни услуги','vastgoed onderhoud':'Поддръжка на недвижими имоти','onderhoud':'Поддръжка','vastgoed':'Недвижими имоти','b.v.':'дружество с ограничена отговорност (B.V.)',
+ 'klussenbedrijf':'Фирма за ремонтни услуги','vastgoed onderhoud':'Поддръжка на недвижими имоти','onderhoud':'Поддръжка','vastgoed':'Недвижими имоти','b.v.':'дружество с ограничена отговорност',
  'aanneemsom schilderwerk':'Договорена сума за бояджийски работи','aanneemsom schilderswerk':'Договорена сума за бояджийски работи',
  'aanneemsom stucwerk':'Договорена сума за мазилки и шпакловки','aanneemsom kluswerk':'Договорена сума за ремонтни дейности',
  'aanneemsom':'Договорена сума','schilderwerk':'Бояджийски работи','schilderswerk':'Бояджийски работи','kluswerk':'Ремонтни дейности','stucwerk':'Мазилки и шпакловки',
- 'binnen pasta':'вътрешно, с шпакловъчна паста','buiten daklijst':'външен покривен корниз','kaal maken':'премахване на старото покритие','meerwerk':'допълнителни работи',
+ 'binnen pasta':'вътрешно, със шпакловъчна паста','buiten daklijst':'външен покривен корниз','kaal maken':'премахване на старото покритие','meerwerk':'допълнителни работи',
  'extra werk':'допълнителна работа','xtr':'допълнително (XTR)','reparaties':'ремонти','project':'Обект','locatie':'Местоположение','werkzaamheden':'Дейности','verrichte werkzaamheden':'Извършени дейности',
  'kosten materialen':'Разходи за материали','materialen':'Материали','doorbelaste parkeerkosten':'Префактурирани разходи за паркиране','toeslagenaffaire':'скандалът с детските надбавки',
  'etage':'етаж','buiten':'отвън','km':'км','bg':'партер','kvk':'Търговска камара (KvK) №','bank':'Банка','silikon':'силикон','factuur nummer':'Номер на фактура',
@@ -411,20 +625,28 @@ function structured(source:string){
  if(!/\b(?:factuurnummer|factuurdatum|factuur|btw)\b/i.test(source))return null;
  const special=/\b(?:aanneemsom|klussenbedrijf|verrichte werkzaamheden|doorbelaste parkeerkosten)\b/i.test(source);
  const protectedTokens:string[]=[];
+ // Keep registered names verbatim. Translate descriptive suffixes separately.
+ const keep=(s:string)=>{protectedTokens.push(s);return String.fromCharCode(0xe000+protectedTokens.length-1)};
+ if(/[\ue000-\uf8ff]/.test(source))return null;
+ source=source.replace(/\bTotaal\s*(excl|incl)\.?\s*btw\b/gi,'Totaal $1 btw')
+   .replace(/\bWeek(?=\d)/gi,'Week ').replace(/(?:[~_]+\s*)(?=Aanneemsom|NL[A-Z0-9])/gi,'')
+   .replace(/[ \t]+_+$/gm,'').replace(/^(.*?\b(?:B\.V\.|vastgoed onderhoud|Klussenbedrijf))(?=\s+Datum\b|\s*$)/gim,
+    (_,name)=>keep(name)+' ('+name.match(/(?:B\.V\.|vastgoed onderhoud|Klussenbedrijf)$/i)[0].replace(termExp,(m:string)=>tradeTerms[m.toLowerCase()])+')');
  let text=source.replace(/\S+@\S+|https?:\/\/\S+|\bNL[\dA-Z.]+(?:\s[A-Z]{4}\s\d+)?/g,m=>{protectedTokens.push(m);return String.fromCharCode(0xe000+protectedTokens.length-1)});
  if(special)text=text.replace(/\bbinnen\b(?! pasta|\s+\d+\s+dagen)/gi,'отвътре')
    .replace(/\b(?:Locatie:?\s+Werkzaamheden:?)/gi,'Местоположение    •    Дейности')
    .replace(/\bBeschrijving\s+Totaal\b/gi,'Описание    •    Общо')
    .replace(/\b(BTW[ -]nummer|BTW verlegd|Totaal (?:excl|incl)\.? btw)\b/gi,m=>glossary(m).text)
-   .replace(/\s+(?=Aanneemsom|Doorbelaste parkeerkosten|Verrichte werkzaamheden|Kosten materialen)/gi,' — ');
+   .replace(/[ \t]+(?=Aanneemsom|Doorbelaste parkeerkosten|Verrichte werkzaamheden|Kosten materialen)/gi,' — ');
  text=glossary(text.replace(termExp,m=>tradeTerms[m.toLowerCase()])).text;
  if(!special&&/\p{Script=Latin}{2}/u.test(text))return null;
  // Only literal invoice fields, names and locations pass the fast path.
  if(special){
   const valid=text.split('\n').every(l=>!/[a-z]{2}/i.test(l)||/Дата|Номер на фактура|номер по ДДС|Лице за контакт|Договорена сума|Търговска камара|Банка|Поддръжка|Префактурирани|Аванс|Извършени дейности|Разходи за материали|Фирма за ремонтни услуги/.test(l)||/^[A-Z][\p{L}'-]{1,28}$/u.test(l.trim()));
-  if(!valid)return null;
+  if(!valid&&(!/Договорена сума|Префактурирани|Извършени дейности|Аванс/.test(text)||text.split('\n').some(l=>/\p{Script=Latin}{2}/u.test(l)&&!/[а-яА-Я]/u.test(l)&&!/^\s*[A-Z][\p{L}'-]{1,28}\s*$/u.test(l))))return null;
  }
  return text.replace(/[\ue000-\uf8ff]/g,t=>protectedTokens[t.charCodeAt(0)-0xe000]||t)
+  .replace(/(\d,\d\d)€|(-)€/g,'$1$2 €')
   .replace(/[ \t]+(Дата|Номер на фактура|Идентификационен номер по ДДС)(?=[:\s]|$)/gm,'\n$1')
   .replace(/^(Описание |Общо без ДДС|Местоположение|Лице за контакт)/gm,'\n$1')
   .replace(/^(.+)(?= — Договорена сума)/gm,'\n$1')
@@ -432,5 +654,106 @@ function structured(source:string){
   .replace(/(\d,\d\d)€/g,'$1 €').replace(/\n{3,}/g,'\n\n').trim()
 }
 
-w.NDTrStats=Object.freeze({analyze,check,glossary,order,structured});
+// Local, read-only commands. Every selector works on included pages only.
+// A file can contain many invoices. Keep numbered continuation sheets together.
+function documentSets(pages:Scan[],labels:Map<Scan,Label>){
+ const groups=new Map<string,Scan[]>(),last=new Map<string,string>();
+ for(const p of pages){
+  const l=labels.get(p)!;
+  let key=p.id;
+  if(l.invoice)key+=':invoice:'+l.invoice;
+  else if(l.statement)key+=':statement:'+l.statement;
+  else if(l.continuation||l.number>1)key=last.get(p.id)||key;
+  else if(l.number===1)key+=':start:'+p.page;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key)!.push(p);last.set(p.id,key);
+ }
+ return [...groups.values()];
+}
+function plan(instruction:string,pages:Scan[],fileIds?:string[]){
+ const q=clean(instruction).replace(/\s+/g,' ').trim();
+ const pdf=/pdf|пдф/.test(q),word=/word|docx|уърд|ворд/.test(q);
+ if(pdf&&word)throw Error('Избери един формат за задачата — Word или PDF.');
+ const format=pdf?'pdf':'docx';
+ const split=/раздел|отделн|поотделно|split|zip/.test(q);
+ const sort=/подред|сорти|sort|по дата|по номер|хронологи/.test(q);
+ const catalog=/какви|покажи|кой документ|кои документ|какъв документ|списък|опиши|разпознай|опис на/.test(q);
+ const byPage=/по страни|всяка страни|pages? separately/.test(q);
+ const byFile=/по файл|всеки файл|всеки входен/.test(q);
+ const byKind=/по вид|по тип/.test(q);
+ const range=q.match(/(?:страници(?:те)?|страница(?:та)?|стр\.?|pages?)\s*(?:от\s*|no\s*)?(\d+(?:\s*(?:-|до|to|,|и)\s*\d+)*)/);
+ const file=q.match(/(?:файл(?:а|ът)?|file)\s*(?:no|номер)?\s*(\d+)/);
+ const doc=q.match(/документ(?:а|ът)?\s*(?:no|номер)?\s*(\d+)/);
+ const invoice=q.match(/фактура(?:та)?\s*(?:no|номер)?\s*([a-z]*[-/]?\d[\da-z/-]*)/);
+ const types:[RegExp,string][]=[[/фактур/,'Фактура'],[/договор/,'Договор'],[/извлечени/,'Банково извлечение'],[/разписк/,'Разписка'],[/удостоверени|сертификат/,'Удостоверение']];
+ const filter=/само|избери|отдели |извади|извлечи/.test(q)?types.filter(([re])=>re.test(q)):[];
+ const recognized=split||sort||catalog||range||file||doc||invoice||filter.length||pdf||word||/прев[ео]|превърни|обедини|събери|общ файл|един файл|върни|translate|merge/.test(q);
+ const unsupported=q.replace(range?.[0]||'','').replace(file?.[0]||'','').replace(doc?.[0]||'','').replace(invoice?.[0]||'','');
+ if(q&&(!recognized||/изтри|изпрати|кач[ив]|запиш|без |изключ|премах|не превеж|отзад|обратен|низход|последн|първ|нечетн|четни|[0-9]/.test(unsupported)||
+     /само /.test(q)&&!(range||file||doc||invoice||filter.length)||filter.length>1||split&&/един (?:общ |word |pdf )?файл/.test(q)))
+  throw Error('Уточни задачата по един от примерите. Не са променени документи.');
+ const ids=fileIds||Array.from(new Set(pages.map(p=>p.id)));
+ let selected=pages.slice(),description='Всички включени страници';
+ // Avoid parsing each page again while the user is editing an ordinary single file.
+ if(!split&&!sort&&!catalog&&!range&&!file&&!doc&&!invoice&&!filter.length){
+  return {format,split,catalog,description,groups:[selected],selected,entries:[]};
+ }
+ const labels=new Map(pages.map(p=>[p,pageLabels(p)]));
+ if(file){
+  const id=ids[+file[1]-1];selected=selected.filter(p=>p.id===id);description='Файл '+file[1];
+ }
+ if(doc){
+  const part=documentSets(pages,labels)[+doc[1]-1];
+  selected=selected.filter(p=>part?.includes(p));description='Документ '+doc[1];
+ }
+ if(invoice||filter.length){
+  const parts=documentSets(selected,labels);
+  selected=parts.filter(rows=>invoice?labels.get(rows[0])!.invoice===invoice[1]:kind(rows[0].source)===filter[0][1]).flat();
+  description=invoice?'Фактура '+invoice[1]:filter[0][1];
+ }
+ if(range){
+  const spans=range[1].split(/\s*(?:,|и)\s*/);
+  const items=new Set<Scan>();
+  for(const span of spans){
+   const [a,b=a]=span.split(/\s*(?:-|до|to)\s*/).map(Number);
+   if(a<1||b<a||b>selected.length||span.split(/-|до|to/).length>2)throw Error('Диапазонът е извън включените страници.');
+   for(const p of selected.slice(a-1,b))items.add(p);
+  }
+  selected=[...items];description=(file||doc||invoice||filter.length?description+' · ':'')+'Стр. '+range[1].replace(/-/g,'–');
+ }
+ if(!selected.length)throw Error('Не намерих търсения документ или номер.');
+ let parts=documentSets(selected,labels);
+ if(sort){
+  const key=(group:Scan[])=>metrics(group.map(p=>labels.get(p)!));
+  const keyed=parts.map(group=>({group,k:key(group)}));
+  const numbers=/по номер/.test(q);
+  keyed.sort((a,b)=>numbers?natural.compare(a.k.invoice||a.k.statement||a.k.name,b.k.invoice||b.k.statement||b.k.name):compare(a.k,b.k));
+  parts=keyed.map(({group})=>group.slice().sort((a,b)=>{
+   const x=labels.get(a)!.number,y=labels.get(b)!.number;
+   return x&&y?x-y:a.page-b.page;
+  }));
+  selected=parts.flat();
+  description+=numbers?' · по номер':' · по дата и номер';
+ }
+ const entries=catalog?parts.map((group,i)=>{
+  const p=group[0],l=labels.get(p)!;
+  return {p,label:'Документ '+(i+1)+' · '+kind(p.source)+(l.invoice?' № '+l.invoice:'')+' · Файл '+(ids.indexOf(p.id)+1)+' · '+p.name+' · стр. '+group.map(s=>s.page).join(', ')};
+ }):[];
+ let groups=[selected];
+ if(split){
+  if(byPage)groups=selected.map(p=>[p]);
+  else if(byKind||byFile){
+   const map=new Map<string,Scan[]>();
+   for(const part of parts){
+    const key=byFile?part[0].id:kind(part[0].source);
+    if(!map.has(key))map.set(key,[]);
+    map.get(key)!.push(...part)
+   }
+   groups=[...map.values()];
+  }else groups=parts;
+  if(groups.length===1&&selected.length>1&&!byFile&&!byKind)throw Error('Не намирам отделни документи. Опитай „Раздели по страници“.');
+ }
+ return {format,split,catalog,description,groups,selected,entries};
+}
+w.NDTrStats=Object.freeze({fieldPlan,remaining,plan,analyze,check,glossary,order,structured,review,kind,gaps});
 })(window);

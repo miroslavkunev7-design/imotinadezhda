@@ -49,17 +49,44 @@ const pairs:Record<string,any>={
   'tr-en': { from: 'tr', to: 'en', architecture: 'tiny', revision: 'statmt_xxxxxxxxRxSxxxxxxxxxxA', bytes: 17140836, params: 16907062, comet: 0.8656, files: { model: 'model.tren.intgemm.alphas.bin', lex: 'lex.50.50.tren.s2t.bin', vocab: 'vocab.tren.spm' } },
   'uk-en': { from: 'uk', to: 'en', architecture: 'tiny', revision: 'spring-2024_WEPBsc-zQWSDn34b5KFscw', bytes: 17141051, params: 16907062, comet: 0.8463, files: { model: 'model.uken.intgemm.alphas.bin', lex: 'lex.50.50.uken.s2t.bin', vocab: 'vocab.uken.spm' } },
 };
-function parts(text:string){
- const result:string[]=[];
- for(let line of text.split(/(\r?\n+)/)){
-  while(line.length>700){
-   let end=line.slice(0,700).lastIndexOf(' ');
-   if(end<200)end=700;
-   result.push(line.slice(0,end));line=line.slice(end);
+// Keep literal fields out of both translation backends, including mixed
+// text/amount lines. Do not rely on a model copying placeholders verbatim.
+const literal=/(https?:\/\/\S+|\S+@\S+|\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){10,30}\b|\b[A-Z]{2}[\d.]{6,}[A-Z]\d{2}\b|\b(?=[\p{L}\d./_-]*\d)[\p{L}\d]+(?:[./_-][\p{L}\d]+)+\b|\b[A-Z]{2,}\d+[A-Z\d]*\b|\b(?:EUR|USD|GBP|BGN|CHF|RON|TRY|RUB|PLN)\b|[€$£¥₽₺%]|[+−-]?\d+(?:[.,:/\u00a0 -]\d+)*)/gu;
+function parts(text:string,keepBulgarian=false){
+ const result:{value:string,literal:boolean}[]=[];
+ const keep=(value:string)=>result.push({value,literal:true});
+ const segment=(value:string)=>{
+  // Do not feed translated headings back to an English or Dutch model.
+  if(keepBulgarian&&/\p{Script=Cyrillic}/u.test(value)){
+   value.split(/(\p{Script=Cyrillic}+(?:[ \t]+\p{Script=Cyrillic}+)*)/u).forEach((part,i)=>{
+    if(part)result.push({value:part,literal:i%2===1});
+   });
+  }else result.push({value,literal:false});
+ };
+ for(const line of text.split(/(\r?\n+)/)){
+  if(!line.trim()){keep(line);continue}
+  const named=line.match(/^(\s*(?:contactpersoon|naam|name|address|adres|anschrift|име|адрес|titular|nom|client|beneficiary|iban|bic|swift)\s*:\s*)(.+)$/iu);
+  if(named){
+   if(/^\s*(iban|bic|swift)\s*:/i.test(line))keep(line);
+   else{segment(named[1]);keep(named[2])}
+   continue;
   }
-  result.push(line)
+  // Short quantities need sentence context. Verify the digits after inference.
+  if(line.length<380&&/\p{L}{3}/u.test(line)&&/^([\p{L} ,.'’-]+\s+\d{1,4}\s+[\p{L} ,.'’!?-]+)$/u.test(line)){
+   segment(line);continue;
+  }
+  if(/^\s*(?:.*\b(?:B\.V\.|GmbH|Ltd\.?|LLC|ООД|ЕООД)|[\p{L} .'-]+(?:straat|laan|weg|straße|strasse|street|road)\s+\d+[\w-]*|\d{4}\s+[A-Z]{2}\s+[\p{L} -]+)\s*$/iu.test(line)){keep(line);continue}
+  line.split(literal).forEach((raw,i)=>{
+   if(i%2){keep(raw);return}
+   while(raw.length>450){
+    let end=raw.slice(0,450).lastIndexOf(' ');
+    if(end<100)end=/[\uD800-\uDBFF]/.test(raw[449])?449:450;
+    segment(raw.slice(0,end));raw=raw.slice(end);
+   }
+   if(raw)segment(raw);
+  });
  }
- return result
+ return result;
 }
 async function firefox(from:string,to:string,progress:any,signal:AbortSignal){
  const route=[from==='en'?'':from+'-en',to==='en'?'':'en-'+to].filter(Boolean);
@@ -119,18 +146,46 @@ async function create(from:string,to:string,progress:any,signal:AbortSignal){
  }
  if(!engine)engine=await firefox(from,to,progress,signal);
  return {destroy:engine.destroy,async page(text:string){
-  const blocks=parts(text);
-  const items=blocks.map((raw,i)=>({i,val:raw.trim()})).filter(({val})=>/\p{L}{2}/u.test(val)&&!/^(\S+@\S+|https?:\/\/\S+|[A-Z]{2}\d{2}[\dA-Z ]+)$/u.test(val));
+  const blocks=parts(text,to==='bg'&&from!=='ru'&&from!=='uk');
+  const items=blocks.map((raw,i)=>({i,val:raw.literal?'':raw.value.trim()})).filter(({val})=>/\p{L}{2}/u.test(val)&&!/^(\S+@\S+|https?:\/\/\S+|[A-Z]{2}\d{2}[\dA-Z ]+)$/u.test(val));
   for(let i=0;i<items.length;i+=8){
    signal.throwIfAborted();
    const batch=items.slice(i,i+8),values=await engine.batch(batch.map(b=>b.val));
    batch.forEach((b,j)=>{
     if(!values[j]?.trim())throw Error('Непълен превод.');
-    blocks[b.i]=blocks[b.i].replace(b.val,()=>values[j].trim())
+    if(String(b.val.match(/\d+/g))!==String(values[j].match(/\d+/g)))throw Error('Променени числа в превода.');
+    blocks[b.i].value=blocks[b.i].value.replace(b.val,()=>values[j].trim())
    });
   }
-  return blocks.join('')
+  return blocks.map(part=>part.value).join('')
  }}
 }
-w.NDLocalTranslate={create}
+// Route free text by its own language, regardless of cover captions in a
+// previously saved translation. Preserve the ordinal of every non-empty row.
+async function content(source:string,from:string,to:string,translate:(s:string,lang:string)=>Promise<string>){
+ const S=w.NDTrStats;
+ const terms=from==='nl'&&to==='bg'?S.structured(source):null;
+ if(terms&&!S.remaining(source,terms,to).length)return {text:terms,via:'Терминологичен речник'};
+ if(from===to)throw Error('same');
+ if(to!=='bg')return {text:await translate(source,from),via:'Машинен превод с ИИ'};
+ const rows=S.fieldPlan(source,from);
+ const groups=new Map<string,any[]>();
+ for(const row of rows){
+  if(row.lang){
+   const parts=groups.get(row.lang)||[];
+   parts.push(row);groups.set(row.lang,parts);
+  }
+ }
+ for(const [lang,parts] of groups){
+  // One batch per language and page. Fail closed if a model swallows a line.
+  const result=await translate(parts.map(p=>p.raw).join('\n'),lang);
+  const lines=result.split('\n');
+  if(lines.length!==parts.length||lines.some(s=>!s.trim()))throw Error('Непълен превод.');
+  parts.forEach((p,i)=>{p.text=(p.prefix||'')+lines[i]});
+ }
+ const text=rows.map((r:any)=>r.text).join('\n');
+ if(rows.some((r:any)=>r.raw.trim()&&!r.text.trim()))throw Error('Непълен превод.');
+ return {text,via:groups.size?'Машинен превод с ИИ':'Локален речник за полета'};
+}
+w.NDLocalTranslate={create,content}
 })(window);
