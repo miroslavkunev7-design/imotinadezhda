@@ -653,17 +653,18 @@ html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{
     height:calc(100% - var(--nd-foot-space))!important;min-height:0!important;
     box-sizing:border-box!important;
   }
-  html.desk:not(.mini) body:is(.nd-team,.nd-firms,.nd-talk,.nd-rent) #stage #canvas>:is(.bflow,.oflow) {
+  html.desk:not(.mini) body:is(.nd-firms,.nd-talk,.nd-rent) #stage #canvas>.oflow {
     display:flex!important;flex-direction:column;align-items:stretch;
   }
-  html.desk:not(.mini) body:is(.nd-team,.nd-firms,.nd-talk,.nd-rent) #stage #canvas>:is(.bflow,.oflow)>:not(.ocols,#bgrid){
+  html.desk:not(.mini) body:is(.nd-firms,.nd-talk,.nd-rent) #stage #canvas>.oflow>:not(.ocols){
     flex:none;
   }
-  html.desk:not(.mini) body:is(.nd-team,.nd-firms,.nd-talk,.nd-rent) #stage #canvas :is(.bflow>#bgrid,.oflow>.ocols) {
+  html.desk:not(.mini) body:is(.nd-firms,.nd-talk,.nd-rent) #stage #canvas>.oflow>.ocols {
     flex:1 1 0;min-height:0!important;min-width:0;align-self:stretch;
   }
   html.desk body.nd-team #stage #canvas>.bflow>#bgrid {
-    overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:#d6b77c transparent;
+    min-height:0!important;align-self:stretch;box-sizing:border-box;
+    overflow-y:auto!important;align-content:start;scrollbar-width:thin;scrollbar-color:#d6b77c transparent;
     padding-block:19px 8px;
   }
   html.desk:not(.mini) body:is(.nd-talk,.nd-firms,.nd-rent) #stage #canvas>.oflow>.ocols {
@@ -724,19 +725,33 @@ html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{
   html.desk body.nd-frame.crm-shell #stage #canvas :is(#bgrid .bk,#olist article.oc,#nc-main .nc-pcard,#dhost #nd-fwin #g-deals .ndsec .ndrow.v3d) {
     --t1:clamp(calc(18 * var(--u1)),4.36cqw,calc(25 * var(--u1)));
   }
-  html.desk body.nd-frame.crm-shell #stage #canvas #bgrid .bk>.pt {background-position:50% 27%!important}
-  html.desk body.nd-frame.crm-shell #stage #canvas #nc-main .nc-pcard .cv.none {
-    background:linear-gradient(120deg,#fffdf8,#f2e6d5 65%,#ebdcc9)!important;
-    align-items:center!important;justify-content:center;box-sizing:border-box;
-    padding:0 6% 0 37%!important;text-align:center;overflow-wrap:anywhere;
-  }
-  html.desk body.nd-frame.crm-shell #stage #canvas #nc-main .nc-pcard .cv.none span {max-width:100%;white-space:normal!important;text-align:center}
   html.desk body.nd-frame.crm-shell #ndq .ndq-l button.ndq-i:is([data-q],[data-c]) {
-    --wash:linear-gradient(93deg,#fff 10%,#fffefaFC 35%,#fffefaee 56%,#fffefac7 69%,#fffefa50 85%,transparent);
+    --wash:linear-gradient(93deg,#fff 10%,#fffefaFC 35%,#fffefaee 56%,#fffefac7 69%,#fffefa50 85%,transparent)!important;
   }
   html.desk body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv.on {
     background:linear-gradient(123deg,#430014,#7a0120 61%,#500014)!important;
     box-shadow:inset 0 0 0 1px #e0be81,0 2px 6px #39031521!important;
   }
   html.desk body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv:not(.on):hover {background:#f7ecdd!important;color:#6b001e!important}
+}
+
+/* Broker controls share a four-column row via display:contents. */
+@media screen and (min-width:821px) {
+  html.desk:not(.mini) body.nd-team #stage #canvas>.bflow {
+    display:grid!important;grid-template-rows:auto minmax(0,1fr)!important;
+  }
+  html.desk:not(.mini) body.nd-talk #stage #canvas>.oflow>.ocols>#olist {
+    max-height:calc(100% - 24px)!important;
+  }
+  html.desk body.nd-frame.crm-shell #stage #canvas :is(#bgrid .bk,#olist article.oc,#nc-main .nc-pcard,#dhost #nd-fwin #g-deals .ndsec .ndrow.v3d) {
+    &>.pt {background-position:50% 27%!important}
+    &>.cv.none {
+      background:linear-gradient(120deg,#fffdf8,#f2e6d5 65%,#ebdcc9)!important;
+      align-items:center!important;justify-content:center;box-sizing:border-box;
+      padding:0 6% 0 42%!important;text-align:center;overflow-wrap:anywhere;
+    }
+    &>.cv.none::after {background:linear-gradient(90deg,white,transparent 55%)!important}
+    &>.cv.none span {max-width:100%;white-space:normal!important;text-align:center}
+    &>.cv.none :is(svg.i,span){position:relative;z-index:2}
+  }
 }

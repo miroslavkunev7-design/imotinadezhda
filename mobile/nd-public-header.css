@@ -159,3 +159,17 @@
   html body #root .app-frame .banks-grid .bank-tile img {width:100%;height:100%;object-fit:cover;object-position:50% 45%}
   html body #root .app-frame .banks-grid .bank-tile .condition {font-size:12px;padding:4px 9px}
 }
+
+@media screen {
+  html.ndc-fav body>main:has(#fav-title) {
+    position:relative;isolation:isolate;background:#fff!important;
+  }
+  html.ndc-fav body>main:has(#fav-title)::before {
+    content:"";position:absolute;inset:0 0 auto;z-index:-1;pointer-events:none;
+    height:calc(var(--ndc-hh,80px) + 230px);
+    background:linear-gradient(0deg,#fff,transparent 11%),
+      linear-gradient(97deg,#fff 11%,#fffefaFA 27%,#fffefaDF 41%,#fffefa85 59%,#fffefa0d 82%,transparent),
+      url(nd-visual/villa.webp) center 45% / cover no-repeat;
+  }
+  html.ndc-fav body>main:has(#fav-title) #fav-status {text-wrap:pretty}
+}

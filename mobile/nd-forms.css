@@ -434,3 +434,30 @@ html body input.v4-in[type=number]{background:var(--nr-paper)!important;color:va
     outline:2px solid #7a0120!important;outline-offset:1px;
   }
 }
+
+/* Short laptop viewports. Keep fields and errors at their natural height. */
+@media screen and (min-width:821px) and (max-height:820px) {
+  html body .nd-auth[role=dialog] {padding-block:14px!important;overflow-y:auto}
+  html body .nd-auth form.nd-card {padding-block:17px!important}
+  html body .nd-auth form.nd-card>img:first-child {margin-bottom:5px!important}
+  html body .nd-auth form.nd-card>p.s {margin-bottom:12px!important}
+  html body .nd-auth form.nd-card>.nd-apps {margin-top:11px!important}
+  html body .nd-auth form.nd-card>.err:empty {min-height:0!important;height:0!important;margin:0!important}
+  html body .nd-auth form.nd-card>button.lnk {margin-top:3px!important}
+}
+@media screen and (min-width:1024px) and (max-height:820px) {
+  html.desk body.nd-clients #nd-fwin.lxw:not(.inline):has(.nr-client)>#nd-fscroll {padding-top:0!important}
+  html.desk body.nd-clients #nd-fwin:not(.inline) #nd-fcv:has(#nd-f-body>.nr-client) {
+    &>#nd-f-photo {
+      position:absolute!important;inset:0 0 auto auto!important;width:65%!important;height:88px!important;
+      pointer-events:none;z-index:0;mask-image:linear-gradient(90deg,transparent,#000 76%)!important;
+    }
+    &>.f-bar {
+      position:relative;min-height:88px!important;height:auto!important;z-index:1!important;
+      padding-right:170px!important;background:linear-gradient(100deg,#fffdfa 31%,#fffdfaef 47%,#fffdfa25 82%)!important;
+    }
+    &>#nd-f-err:empty {min-height:0!important}
+    &>#nd-f-body .nr-caption {min-height:2.18em;padding-block:.32em;font-size:1.32em;background:var(--nr-banner)}
+    &>.ev-acts {padding-top:14px}
+  }
+}
