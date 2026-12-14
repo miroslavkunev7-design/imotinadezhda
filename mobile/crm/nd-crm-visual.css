@@ -1513,3 +1513,19 @@ html:not(.desk) body.nd-team #stage #canvas #bgrid .bk .pt{width:178px;height:21
 html:not(.desk) body.nd-team #stage #canvas #bgrid .bk .nm{font-size:38px!important}
 html:not(.desk) body.nd-team #stage #canvas #bgrid .bk .acts .ab{min-height:74px;font-size:29px}
 }
+
+@media screen {
+html body.nd-team #bwin #bs-stats .bst:nth-child(1) {background:var(--nd-silk),url(assets/nd/ph31.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-team #bwin #bs-stats .bst:nth-child(2) {background:var(--nd-silk),url(assets/nd/ph43.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-team #bwin #bs-stats .bst:nth-child(3) {background:var(--nd-silk),url(assets/nd/ph35.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-team #bwin #bs-stats .bst:nth-child(4) {background:var(--nd-silk),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-team #bwin #bm-addbox {background:var(--nd-silk),url(assets/nd/ph34.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-team #bwin #bs-clients {background:var(--nd-silk),url(assets/agreements/06.webp) right center / 56% auto no-repeat,#fffcf8!important}
+.nd-team #bwin #bs-stats #bm-stats {max-width:none;gap:6px;margin:6px 12px}
+.nd-team #bwin #bs-stats #bm-stats .bst {padding:8px 4px;box-shadow:var(--ndv-edge);border-radius:16px}
+.nd-team #bwin #bs-stats #bm-stats .bst b {color:#6b001e!important}
+.nd-team #bwin #bm-clients .chipc {height:auto;min-height:64px;max-width:100%;padding-block:12px}
+.nd-team #bwin #bm-clients .chipc a {color:#6b001e;text-decoration:underline;text-underline-offset:5px;font-weight:700;overflow-wrap:anywhere}
+.nd-team #bwin #bm-clients .chipc button {flex:none}
+.nd-team #bwin #bm-addbox {border-radius:14px;padding:12px}
+}

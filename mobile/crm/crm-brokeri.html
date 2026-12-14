@@ -726,7 +726,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-brokeri.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r26">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r27">
 </head>
 <body class="nd-frame nd-team">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -911,6 +911,10 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
           <button class="bt" data-go="bs-stats"><svg class="i"><use href="#chart"/></svg>Статистика</button>
           <button class="bt" data-go="bs-clients"><svg class="i"><use href="#users"/></svg>Клиенти</button>
         </nav>
+        <section class="bsec" id="bs-stats">
+          <div class="bsh"><svg class="i"><use href="#chart"/></svg>Статистика</div>
+          <div class="bstats" id="bm-stats"></div>
+        </section>
         <section class="bsec" id="bs-info">
           <div class="bsh"><svg class="i"><use href="#user"/></svg>Основна информация</div>
           <div class="bimg" style="background-image:url(assets/b-primary.jpg)"></div>
@@ -944,10 +948,6 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
           <div class="bsh"><svg class="i"><use href="#lock"/></svg>Ограничения</div>
           <div class="bimg" style="background-image:url(assets/b-restr.jpg)"></div>
           <div class="cks two" id="bm-restr"></div>
-        </section>
-        <section class="bsec" id="bs-stats">
-          <div class="bsh"><svg class="i"><use href="#chart"/></svg>Статистика</div>
-          <div class="bstats" id="bm-stats"></div>
         </section>
         <section class="bsec" id="bs-clients">
           <div class="bsh"><svg class="i"><use href="#users"/></svg>Прикрепени клиенти <em>(само за този брокер)</em></div>
@@ -1035,7 +1035,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   var ROLES=window.NDPositions?NDPositions.names.slice():['Брокер','Старши брокер','Координатор','Офис мениджър','Администратор офис','Управител'];
   var PERMS=['Огледи','Клиенти','Публикации','Документи','Отчети'];
   var RESTR=[['own-clients','Само мои клиенти'],['no-finance','Без достъп до финансов модул'],['own-props','Само мои имоти'],['no-delete','Без изтриване на записи'],['lim-reports','Ограничен достъп до отчети'],['no-roles','Без промяна на роли']];
-  var CLIENTS=[];
+  var CLIENTS=[], profiles=[];
   var favs={};
   try{favs=JSON.parse(localStorage.getItem('crm-broker-favs')||'{}')||{}}catch(e){}
   var brokers=[];
@@ -1169,14 +1169,23 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     $('bm-perm').innerHTML=PERMS.map(function(p){return ck('perm',p,p,d.perms.indexOf(p)>=0)}).join('');
     $('bm-restr').innerHTML=RESTR.map(function(r){return ck('restr',r[0],r[1],d.restr.indexOf(r[0])>=0)}).join('');
     clients();
-    $('bm-stats').innerHTML=[['handshake',d.deals,'Сделки'],['house',d.listings,'Обяви'],['star',ratingOf(d.rating)===null?'—':ratingOf(d.rating).toFixed(1),'Рейтинг'],['users',d.clients.length,'Клиенти']].map(function(s){return '<div class="bst">'+ic(s[0])+'<b>'+s[1]+'</b><span>'+s[2]+'</span></div>'}).join('');
+    $('bm-stats').innerHTML=[['handshake',d.deals,'Сделки'],['house',d.listings,'Обяви'],['star',ratingOf(d.rating)===null?'—':ratingOf(d.rating).toFixed(1),'Рейтинг'],['users',d.clients.length,'Клиенти']].map(function(s){return '<div class="bst">'+ic(s[0])+'<b>'+esc(s[1]==null?'—':String(s[1]))+'</b><span>'+s[2]+'</span></div>'}).join('');
   }
   function clients(){
     var d=draft;
-    $('bm-clients').innerHTML=d.clients.length?d.clients.map(function(c){return '<span class="chipc">'+ic('user')+'<span>'+esc(c)+'</span><button data-rm="'+esc(c)+'" aria-label="Премахни '+esc(c)+'">'+ic('x')+'</button></span>'}).join('')
-      :'<p class="none">Няма прикрепени клиенти.</p>';
-    var free=CLIENTS.filter(function(c){return d.clients.indexOf(c)<0});
-    $('bm-addsel').innerHTML=free.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
+    var refs=Array.isArray(d.clientRefs)?d.clientRefs:[];
+    function linkId(name){
+      var ref=refs.find(function(r){return r&&r.name===name});
+      var choices=profiles.filter(function(c){return ref?c.id===ref.id:c.name===name});
+      return choices.length===1?choices[0]:null;
+    }
+    $('bm-clients').innerHTML=d.clients.length?d.clients.map(function(name){
+      var person=linkId(name);
+      var tag=person?'<a target="_blank" rel="noopener" href="crm-klienti.html#'+encodeURIComponent(person.id)+'">'+esc(person.name)+(person.num?' · К#'+esc(String(person.num)):'')+'</a>':'<span>'+esc(name)+' · без еднозначно досие</span>';
+      return '<span class="chipc">'+ic('user')+tag+'<button data-rm="'+esc(name)+'" aria-label="Премахни '+esc(name)+'">'+ic('x')+'</button></span>';
+    }).join(''):'<p class="none">Няма прикрепени клиенти.</p>';
+    var free=profiles.filter(function(c){return d.clients.indexOf(c.name)<0&&!refs.some(function(r){return r&&r.id===c.id})});
+    $('bm-addsel').innerHTML=free.map(function(c){return '<option value="'+esc(String(c.id))+'">'+esc(c.name+' · '+(c.num?'К#'+c.num:c.phone||c.id))+'</option>'}).join('');
     $('bm-add').disabled=!free.length;
     var st=$('bm-stats').querySelectorAll('.bst b');if(st[3])st[3].textContent=d.clients.length;
   }
@@ -1184,7 +1193,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     cur=brokers.filter(function(b){return b.id===id})[0];if(!cur)return;blast=from||document.activeElement;
     draft=JSON.parse(JSON.stringify(cur));paint();$('bm-addbox').hidden=true;
     bback.hidden=false;bwin.hidden=false;root.classList.add('locked');
-    fitB();bscroll.scrollTop=0;document.querySelector('.bm-right').scrollTop=0;setTab('bs-info');
+    fitB();bscroll.scrollTop=0;document.querySelector('.bm-left').scrollTop=0;document.querySelector('.bm-right').scrollTop=0;setTab('bs-info');
     requestAnimationFrame(function(){bback.classList.add('show');bwin.classList.add('show')});
     try{history.replaceState(null,'','#'+id)}catch(e){}
     setTimeout(function(){$('bm-close').focus({preventScroll:true})},60);
@@ -1211,6 +1220,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   function setTab(id){document.querySelectorAll('.bt').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-go')===id)})}
   document.querySelectorAll('.bt').forEach(function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-go');setTab(id);
     var el=$(id);if(desk&&el.closest('.bm-right')){var r=document.querySelector('.bm-right');r.scrollTo({top:el.offsetTop-(el.closest('.bpair')?el.closest('.bpair').offsetTop*0:0)-12,behavior:'smooth'})}
+    else if(desk&&el.closest('.bm-left'))el.closest('.bm-left').scrollTo({top:el.offsetTop-12,behavior:'smooth'});
     else if(!desk){bscroll.scrollTo({top:el.getBoundingClientRect().top-bmcv.getBoundingClientRect().top-20*(+bmcv.style.zoom||1),behavior:'smooth'})}
     el.animate&&el.animate([{boxShadow:'0 0 0 3px #e3b25e,0 0 26px rgba(255,190,110,.9)'},{boxShadow:'0 0 0 1px rgba(226,176,120,.45),0 0 18px rgba(255,230,204,.95)'}],{duration:900})})});
   /* edits go into a draft until "Запази промените" */
@@ -1227,9 +1237,12 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   $('bm-perm').addEventListener('change',function(){draft.perms=[].map.call(this.querySelectorAll('input:checked'),function(i){return i.value})});
   $('bm-restr').addEventListener('change',function(){draft.restr=[].map.call(this.querySelectorAll('input:checked'),function(i){return i.value})});
   $('bm-assign').addEventListener('change',function(){if(this.selectedIndex>0){say('Задача „'+this.value+'“ – назначена на '+draft.name+' при запис');draft.task=this.value}});
-  $('bm-clients').addEventListener('click',function(e){var b=e.target.closest('[data-rm]');if(!b)return;var n=b.getAttribute('data-rm');draft.clients=draft.clients.filter(function(c){return c!==n});clients()});
+  $('bm-clients').addEventListener('click',function(e){var b=e.target.closest('[data-rm]');if(!b)return;var n=b.getAttribute('data-rm');draft.clients=draft.clients.filter(function(c){return c!==n});if(Array.isArray(draft.clientRefs))draft.clientRefs=draft.clientRefs.filter(function(r){return r&&r.name!==n});clients()});
   $('bm-add').addEventListener('click',function(){var bx=$('bm-addbox');bx.hidden=!bx.hidden;if(!bx.hidden)$('bm-addsel').focus()});
-  $('bm-addok').addEventListener('click',function(){var v=$('bm-addsel').value;if(!v)return;draft.clients.push(v);clients();$('bm-addbox').hidden=true;say(v+' е прикрепен')});
+  $('bm-addok').addEventListener('click',function(){var entry=profiles.find(function(c){return String(c.id)===$('bm-addsel').value});if(!entry)return;
+    var v=entry.name;
+    if(!Array.isArray(draft.clientRefs))draft.clientRefs=[];
+    draft.clientRefs.push({id:entry.id,name:v});draft.clients.push(v);clients();$('bm-addbox').hidden=true;say(v+' е прикрепен')});
   function clearPhotoPreview(d){if(d&&d.photoURL)URL.revokeObjectURL(d.photoURL)}
   $('bm-file').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(!f)return;if(!/^image\//.test(f.type)){say('Изберете снимка');return}if(f.size>25*1024*1024){say('Снимката трябва да е до 25 MB');return}clearPhotoPreview(draft);draft.photoURL=URL.createObjectURL(f);draft._file=f;$('bm-photo').src=draft.photoURL;say('Снимката ще се запази при запис')});
   $('bm-cancel').addEventListener('click',function(){clearPhotoPreview(draft);draft=JSON.parse(JSON.stringify(cur));paint();say('Промените са отменени')});
@@ -1246,7 +1259,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
       if(draft===saving){cur=saved;draft=JSON.parse(JSON.stringify(saved));paint();clearPhotoPreview(saving)}
       render();say('Промените са запазени');window.dispatchEvent(new CustomEvent('nd-broker-updated',{detail:saved}));
       if(task){var t=new Date(),ds=t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2);
-        return ND.put('events',{type:'task',title:task+' – '+saved.name,date:ds,from:'09:00',to:'10:00',client:'',prop:'',desc:'Задача, назначена на '+saved.name,extra:'',broker:saved.name}).then(function(){say('Профилът и задачата са запазени')},function(){say('Профилът е запазен, но задачата не се записа. Добавете я отново.')})}
+        return ND.put('events',{type:'task',title:task+' – '+saved.name,date:ds,from:'09:00',to:'10:00',client:'',prop:'',desc:'Задача, назначена на '+saved.name,extra:'',broker:saved.name,broker_id:saved.id}).then(function(){say('Профилът и задачата са запазени')},function(){say('Профилът е запазен, но задачата не се записа. Добавете я отново.')})}
     }).catch(function(e){say('Промените не са запазени: '+(e&&e.message||'Опитайте отново.'))}).then(function(){btn.disabled=false;btn.removeAttribute('aria-busy')});
   });
   $('bm-full').addEventListener('click',function(){setBFull(!bfull)});
@@ -1283,7 +1296,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   ND.busy(1);
   ND.ready().then(function(){return ND.pref('favs-brokers',null)}).then(function(f){if(f&&typeof f==='object'){favs=f;try{localStorage.setItem('crm-broker-favs',JSON.stringify(favs))}catch(x){}}}).then(function(){return Promise.all([ND.load('brokers'),ND.load('clients')])}).then(function(r){
     ND.busy(0);
-    CLIENTS.length=0;r[1].forEach(function(c){if(c.name)CLIENTS.push(c.name)});
+    profiles=r[1].filter(function(c){return c.id&&c.name});CLIENTS.length=0;r[1].forEach(function(c){if(c.name)CLIENTS.push(c.name)});
     brokers=r[0];
     var paths=brokers.map(function(b){return b.photo}).filter(function(p){return p&&/^brokers\//.test(p)});
     return ND.fileUrls(paths).then(function(m){window.IMG=Object.assign(window.IMG||{},m)});
