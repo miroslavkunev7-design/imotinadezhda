@@ -1227,7 +1227,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   var monName=function(k){var p=String(k).split('-');return MON[(+p[1]||1)-1]+' '+p[0]};
   function status(r){
     if(r.listed==='free')return 'free';
-    if(r.end&&r.end<today())return 'end';
+    if(r.end&&r.end<today())return r.listed==='rented'?'rented':'end';
     if(!r.tenant&&r.listed!=='rented')return 'free';
     var gap=daysToPay(r);
     return gap!==null&&gap<=0?'due':'rented';
@@ -1290,7 +1290,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   function daysToPay(r){return deltaDays(nextDueDate(r))}
   function dueLabel(r){var due=nextDueDate(r);return due?due.toLocaleDateString('bg-BG',{day:'2-digit',month:'2-digit',year:'numeric'}):''}
   function dueSummary(r,s,days){
-    var active=s==='due'||s==='rented',valid=active&&days!==null,late=valid&&days<0;
+    var active=(s==='due'||s==='rented')&&!(r.end&&r.end<today()),valid=active&&days!==null,late=valid&&days<0;
     var label=!active?'Без падеж':!valid?'Платен срок':late?'дни просрочие':days===0?'Падеж днес':'дни до плащане';
     var d=valid?Math.abs(days):'—';
     return '<div class="r-due'+(late?' nd-over':valid?' nd-coming':'')+'"><b class="r-days" data-t="'+d+'">'+d+'</b><span class="r-due-copy"><span class="r-lab">'+ic('clock')+label+'</span><small>'+(valid?(late?'Падеж · ':'Следващ падеж · ')+esc(dueLabel(r)):active?'Всички месеци':ST_TXT[s])+'</small></span></div>';
@@ -1331,6 +1331,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   function isActive(r){var s=status(r);return s==='rented'||s==='due'}
   function monBadge(r){
     if(!isActive(r))return '';
+    if(r.end&&r.end<today())return '<p class="r-mon no">'+ic('calendar')+'Изтекъл срок · '+esc(bgd(r.end))+'</p>';
     if(r.start&&r.start>today())return '<p class="r-mon no">'+ic('calendar')+'От '+esc(bgd(r.start))+'</p>';
     var p=payNow(r);
     if(p.paid)return '<p class="r-mon ok">'+ic('circle-check')+'<span>Платено за '+monName(p.k)+(p.upto!==p.k?'<small>и напред до '+monName(p.upto)+'</small>':'')+'</span></p>';
@@ -1523,7 +1524,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     var kv=function(icn,lab,v,href){return '<div class="v3-kv">'+ic(icn)+'<span class="k">'+esc(lab)+'</span>'+
       (v?(href?'<a class="v" href="'+href+'">'+esc(v)+'</a>':'<span class="v">'+esc(v)+'</span>'):'<span class="v emp" data-edit role="button" tabindex="0">+ добави</span>')+'</div>'};
     var nextM=nextUnpaidMonth(r),pn=payNow(r),dd=thisDue(r);
-    var nowHtml=isActive(r)&&(!r.start||r.start<=today())?'<div class="r-now '+(pn.paid?'ok':'no')+'">'+ic(pn.paid?'circle-check':'circle-x')+'<div class="r-now-t"><b>'+(pn.paid?'Платено за ':'Не е платено за ')+monName(pn.k)+'</b><span>'+
+    var nowHtml=isActive(r)&&(!r.start||r.start<=today())&&(!r.end||r.end>=today())?'<div class="r-now '+(pn.paid?'ok':'no')+'">'+ic(pn.paid?'circle-check':'circle-x')+'<div class="r-now-t"><b>'+(pn.paid?'Платено за ':'Не е платено за ')+monName(pn.k)+'</b><span>'+
       (pn.paid?(pn.upto!==pn.k?'Платено е напред до '+monName(pn.upto):'Всичко е наред за този месец'):(dd.late?'Трябваше да плати на ':'Трябва да плати до ')+dd.txt)+'</span></div>'+
       (pn.paid?'':'<button type="button" class="r-now-b" data-paymon="'+pn.k+'">'+ic('check')+'Отбележи платено</button>')+'</div>':'';
     var mons=monthsOf(r),MST={ok:'платен',late:'неплатен',cur:'този месец',fut:'предстои'};
