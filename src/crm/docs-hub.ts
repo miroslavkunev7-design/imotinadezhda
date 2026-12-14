@@ -36,6 +36,23 @@ function printDraft(draft:Draft){
 function Reader({row,back,edit}:any){
  const [draft,setDraft]=state(null),[warning,warn]=state(''),[loading,wait]=state(true),[file,setFile]=state(null),[url,setURL]=state(''),[source,original]=state(false);
  const t=ext(row),pdf=t==='pdf',image=/^(jpg|jpeg|png|webp)$/.test(t);
+ const [reading,scan]=state(false),[recognized,note]=state('');
+ async function ocr(){
+  if(reading||!row.document_id)return;
+  if(!w.confirm('Да изпратя този документ за разчитане с AI от Тед? Резултатът е за преглед и няма да промени оригинала.'))return;
+  scan(true);warn('');
+  try{
+   const token=await D.token();
+   const res=await fetch('/api/tools',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({tool:'documents.extract_text',input:{doc_id:row.document_id}})});
+   const value=await res.json().catch(()=>null);
+   const text=value?.result?.text;
+   if(!res.ok||!value?.ok||value.result?.id!==row.document_id||!text?.trim())throw Error(value?.error||'Не е получен четим текст.');
+   setDraft({title:titleFor(row),text,header:'',parentId:row.source==='contract'?row.id:'',meta:{
+    client:row.client||'',client_id:row.client_id||'',seller:row.seller||'',seller_id:row.seller_id||'',prop:row.prop||'',prop_id:row.prop_id||'',prop_code:row.prop_code||'',date:row.date||'',kind:row.kind||(row.section==='receipts'?'receipt':'custom')
+   }});
+   original(false);note(text.length>=20000?'Достигнат е лимитът от 20 000 знака. Текстът може да е непълен. Сравнете го с оригинала.':'Тед разчете текста автоматично. Сверете го с оригинала преди запис.');
+  }catch(e){warn(e.message||'Неуспешен прочит.')}finally{scan(false)}
+ }
  effect(()=>{
   let alive=true,local='';
   (async()=>{
@@ -63,10 +80,12 @@ function Reader({row,back,edit}:any){
    draft&&row.section!=='translations'&&btn('Редактирай',()=>edit(draft),'pen',{className:'dh-wine'}),
    draft&&btn('Изтегли TXT',()=>download(new Blob(['\uFEFF',draft.text],{type:'text/plain;charset=utf-8'}),titleFor(row)+'.txt'),'download'),
    draft&&btn('Печат / PDF',()=>{try{printDraft(draft)}catch(e){warn(e.message)}},'printer'),
-   draft&&url&&btn(source?'Текст':'Виж PDF',()=>original(!source),'paper'),
+   draft&&url&&btn(source?'Текст':'Виж оригинала',()=>original(!source),'paper'),
+   !loading&&row.document_id&&url&&(!draft||source)&&!recognized&&btn(reading?'Тед разчита…':'Разчети с Тед',ocr,'generate',{disabled:reading}),
    row.path&&btn('Оригинал'+(t?' · '+t.toUpperCase():''),getFile,'download')),
   h('div',{className:'dh-caption'},h('h2',null,titleFor(row)),h('p',null,[typeLabel(row),byDate(row),fileLabel(row)].filter(Boolean).join(' · '))),
   loading&&h('p',{role:'status'},'Отварям документа…'),warning&&h('p',{role:'alert'},warning),
+  recognized&&h('p',{className:'dh-note'},recognized),
   source&&url&&(pdf?h('iframe',{src:url,title:'Оригинален PDF',className:'dh-pdf'}):h('img',{src:url,alt:titleFor(row),className:'dh-picture'})),
   !source&&draft&&h('article',{className:'dh-paper'},draft.header&&h('img',{src:draft.header,alt:'Шапка'}),h('div',null,draft.text)));
 }

@@ -116,7 +116,7 @@
   function section(r) {
     if (/^(deposit|deposit-rent|receipt)$/.test(r.kind)||/^разписк/i.test(r.folder||'')) return 'receipts';
     if (/^(Преводи?|Легализиран превод|Оригинали за превод|ab_apost|fa_apost|s_poa_tr)$/i.test(r.folder||'')) return 'translations';
-    if (/^разписка(?=\s|[.№–-]|$)/i.test(String(r.title||r.name||'').trim())) return 'receipts';
+    if (/^receipts?$/i.test(r.folder||'')||/(?:^|[^\p{L}])(?:разписк[аи]|receipt)(?![\p{L}])/iu.test(String(r.title||r.name||''))) return 'receipts';
     return 'contracts';
   }
   async function records(table) {
@@ -142,7 +142,9 @@
     contracts.forEach(r=>append(r,'contract'));
     docs.forEach(r=>{
       if(!r.path||ids.has(r.id))return;
-      if(!/^(Договори?|Разписк[аи]|Преводи?|Легализиран превод|Оригинали за превод|ab_apost|fa_apost|s_poa_tr)$/i.test(r.folder||''))return;
+      const category=/^(Договори?|Разписк[аи]|Преводи?|Легализиран превод|Оригинали за превод|ab_apost|fa_apost|s_poa_tr|contracts?|receipts?|prelim|s_lease)$/i.test(r.folder||'');
+      const named=/(?:^|[^\p{L}])(?:договор(?:и|ът|а)?|анекс(?:и)?|разписк[аи]|contract|receipt)(?![\p{L}])/iu.test(r.name||'');
+      if(!category&&!named)return;
       append({...r,document_id:r.id},'document');
     });
     return rows.sort((a,b)=>String(b.at).localeCompare(String(a.at)));

@@ -103,3 +103,11 @@ body.nd-agreements #stage #canvas #doc-hub #o-q{color:var(--ink)!important;backg
  #doc-hub #o-new>.dh-icon:first-child:not(:only-child){display:none}
  body.nd-agreements #stage #canvas #doc-hub .otools .o-q{padding:0 5px 0 0!important;gap:6px!important}
 }
+
+@media (max-width:760px) {
+  #ted-draft.td-expanded .td-tools [data-b=expand] svg{display:none}
+  #ted-draft.td-expanded .td-tools [data-b=expand]::after{padding:0;font:700 14px/1.1 Arial,sans-serif}
+}
+#doc-hub .dh-reader .dh-note{margin-top:12px}
+#doc-hub .dh-heading .dh-refresh{flex:none}
+#doc-hub .dh-reader .dh-caption p{overflow-wrap:anywhere}
