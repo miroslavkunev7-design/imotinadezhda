@@ -94,7 +94,21 @@
     var f = oflow(); if (f) f.classList.toggle("v4-tbon", v === "table");
     paint();
   }
-  function render(vl, all) { last.vl = vl || []; last.all = all || []; signPics(last.all); paint(); if (cur && !deal(cur.id)) close(); }
+  var pendingRoute=location.hash.slice(1), openedRoute='';
+  function enterDeal(){
+    if(!pendingRoute||pendingRoute==='new'||!last.all.length)return;
+    var route=pendingRoute, id=route.indexOf('id=')===0?new URLSearchParams(route).get('id'):route;
+    pendingRoute='';
+    if(!last.all.some(function(d){return d.id===id})||!Object.prototype.hasOwnProperty.call(A().map||{},id)){
+      say('Няма достъпна сделка с този номер.');return;
+    }
+    open(id);
+  }
+  window.addEventListener('hashchange',function(){
+    if(cur&&location.hash===openedRoute)return;
+    pendingRoute=location.hash.slice(1);enterDeal();
+  });
+  function render(vl, all) { last.vl = vl || []; last.all = all || []; signPics(last.all); paint(); if (cur && !deal(cur.id)) close(); enterDeal(); }
 
   function paint() {
     var box = $("v4-tbl"); if (!box) return;
@@ -144,11 +158,14 @@
   function open(id) {
     var d = deal(id); if (!d) return;
     cur = { id: id, x: draft(d), kind: d.kind || "Продажба", stage: d.stage || "Нова", date: d.d_deal || d.d_notary || d.d_pre || "", docs: false, add: false, edit: null };
+    openedRoute='#id='+encodeURIComponent(id);
+    history.replaceState(history.state,'',location.pathname+location.search+openedRoute);
     var f = oflow(); f.classList.add("v4-cardon"); card();
     setTimeout(function () { var h = $("v4-card"); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
   }
   function close() {
-    cur = null; var f = oflow(); if (f) f.classList.remove("v4-cardon"); var h = $("v4-card"); if (h) { h.hidden = true; h.innerHTML = ""; }
+    if(openedRoute&&location.hash===openedRoute)history.replaceState(history.state,'',location.pathname+location.search);
+    openedRoute='';cur = null; var f = oflow(); if (f) f.classList.remove("v4-cardon"); var h = $("v4-card"); if (h) { h.hidden = true; h.innerHTML = ""; }
     setTimeout(function () { var t = $("v4-tbl"); if (t && !t.hidden) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
   }
   function live() { var d = deal(cur.id) || {}; var o = Object.assign({}, d, { kind: cur.kind, stage: cur.stage }); return o; }
@@ -159,6 +176,26 @@
     return '<div class="v4-r' + (r.info ? " info" : "") + '"><span>' + esc(r.l) + (r.sub ? " <em>(" + esc(r.sub) + ")</em>" : "") + (r.info ? " <em>в т.ч.</em>" : "") + "</span>" + val +
       (r.ro ? '<i class="v4-pen ro"></i>' : '<button type="button" class="v4-pen" data-pen="' + esc(r.k) + '" aria-label="Промени ' + esc(r.l) + '" title="Промени">' + ic(ed ? "check" : "pencil") + "</button>") +
       (r.cust != null ? '<button type="button" class="v4-rx" data-rx="' + esc(r.k) + '" aria-label="Махни графата" title="Махни">' + ic("x") + "</button>" : "") + "</div>";
+  }
+  function relations(d,p){
+    var a=[];
+    function go(label,route,id){if(id)a.push('<a target="_blank" rel="noopener" href="crm-'+route+'.html#'+encodeURIComponent(id)+'">'+esc(label)+'</a>')}
+    go('Имот','imoti',p&&p.id);
+    go('Клиент','klienti',d.client_id);
+    go('Собственик','klienti',d.seller_id||d.owner_id||(p&&p.owner_id));
+    go('Брокер','brokeri',d.broker_id);
+    return '<div class="nd-deal-nav">'+a.join('')+'<button type="button" data-act="summary">Обобщение на цял екран</button></div>';
+  }
+  function fullSummary(){
+    var d=live(),k=calc(d,cur.x),win=document.createElement('dialog');
+    win.id='deal-overview';win.setAttribute('aria-labelledby','deal-title');
+    win.innerHTML='<header><button type="button" autofocus>Назад към сделката</button><h2 id="deal-title">'+esc(d.title||'Сделка')+'</h2><p>'+esc(loc(d,k.p))+' · '+esc(cur.stage)+'</p></header>'+
+      '<section class="deal-price">Финална сума<b>'+(k.P?m(k.P):'—')+'</b></section><div class="deal-parties">'+
+      COLS.map(function(c){return '<section><h3>'+esc(c[1])+'</h3>'+k.rows[c[0]].map(function(r){return '<p><span>'+esc(r.l)+(r.info?' (в т.ч.)':'')+'</span><b>'+m(r.v)+'</b></p>'}).join('')+'<p><span>'+esc(c[3])+'</span><b>'+m(k.tot[c[0]])+'</b></p></section>'}).join('')+
+      '</div><footer><p>Общи приходи <b>'+m(k.inc)+'</b></p><p>Удръжки и данъци <b>'+m(k.ded)+'</b></p><p>Нетен приход <b>'+m(k.net)+'</b></p></footer>';
+    win.querySelector('button').onclick=function(){win.close()};
+    win.addEventListener('close',function(){win.remove()},{once:true});
+    document.body.appendChild(win);win.showModal();
   }
   function card() {
     var h = $("v4-card"); if (!h || !cur) return; var d0 = deal(cur.id); if (!d0) { close(); return; }
@@ -175,10 +212,11 @@
       '<div class="v4-ch"><h3>' + ic("handshake") + "<span>Карта на сделка <em>№ " + pad(N[cur.id] || 1) + "</em></span></h3>" +
       '<label class="v4-kind">' + ic("tag") + '<span><small>Вид сделка</small><b>' + esc(cur.kind) + "</b></span>" + ic("chev-d") + '<select id="v4-kind" aria-label="Вид сделка">' + KINDS.map(function (x) { return '<option' + (x === cur.kind ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select></label>" +
       '<button type="button" class="v4-ib" data-act="full" title="Всички полета на сделката" aria-label="Всички полета на сделката">' + ic("square-pen") + '</button><button type="button" class="v4-ib v4-x" data-act="close" title="Затвори" aria-label="Затвори картата">' + ic("x") + "</button></div>" +
+      relations(d,p)+
       '<div class="v4-top"><section class="v4-hero"><div class="v4-hph" style="background-image:url(\'' + esc(photo(d, p, 0)) + '\')"></div>' +
       '<div class="v4-hin"><small>' + esc(d.title || "Сделка") + "</small><h4>" + esc(loc(d, p)) + "</h4>" + (meta.length ? '<p class="v4-meta">' + meta.join("<i>·</i>") + "</p>" : "") +
       '<span class="v4-pill s' + st + '"><i></i>' + STATUS[st] + "</span>" +
-      '<div class="v4-final"><span>Финален резултат от сделката</span><b>' + ms(k.net) + "</b></div></div>" +
+      '<div class="v4-final"><span>Финална сума · цена на имота</span><b>' + (k.P?ms(k.P):"—") + "</b></div></div>" +
       '<div class="v4-ks">' +
       chipC("coins", "Продажна цена", k.P ? m(k.P) : "—", k.P && k.area ? m(k.P / k.area) + "/м²" : "") +
       chipC("user-round", "Цена за собственика", k.oprice ? m(k.oprice) : "—", "") +
@@ -196,11 +234,11 @@
         '<button type="button" class="v4-btn hot" data-act="addok">' + ic("plus") + "Добави</button></div>"
         : '<div class="v4-addr"><button type="button" class="v4-add" data-act="add">' + ic("plus") + "Добави графа</button>" + (tpl && !hasCust ? '<button type="button" class="v4-add lt" data-act="tpl">' + ic("bookmark-plus") + "Приложи шаблон</button>" : "") + "</div>") +
       "</section>" +
-      '<section class="v4-step"><h4>' + ic("calendar-check") + "Етап на сделката</h4><ol class=\"v4-ol\">" +
+      '<section class="v4-step"><h4>' + ic("calendar-check") + 'Етап на сделката <button class="nd-fold" type="button" data-act="fold" aria-expanded="'+(!cur.fold)+'" aria-controls="nd-phase" aria-label="Свий или разгъни етапа">☰</button></h4><div id="nd-phase"'+(cur.fold?' hidden':'')+'><ol class="v4-ol">'  +
       PHASES.map(function (t, i) { return '<li class="' + (i < ph ? "done" : i === ph ? "on" : "") + '"><button type="button" data-ph="' + i + '"><i>' + (i < ph ? ic("check") : i + 1) + "</i><span>" + t + "</span></button></li>"; }).join("") + "</ol>" +
       '<div class="v4-sf"><label class="v4-f"><small>' + ic("calendar") + 'Дата на сделката</small><input id="v4-date" type="date" value="' + esc(cur.date) + '"></label>' +
       '<label class="v4-f"><small>' + ic("tag") + 'Статус</small><select id="v4-st">' + STATUS.map(function (t, i) { return '<option value="' + i + '"' + (i === st ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></label>" +
-      '<div class="v4-stg"><small>Етап в CRM</small>' + chip(cur.stage) + "</div></div></section>" +
+      '<div class="v4-stg"><small>Етап в CRM</small>' + chip(cur.stage) + "</div></div></div></section>" +
       (cur.docs ? '<section class="v4-docs"><h4>' + ic("file-text") + 'Документи по сделката</h4><div id="v4-dl" class="v4-dl"><p class="v4-mut">Зареждане…</p></div><label class="v4-btn up">' + ic("plus") + 'Прикачи документ<input id="v4-up" type="file" multiple hidden></label></section>' : "") +
       '<div class="v4-acts">' +
       '<button type="button" class="v4-btn" data-act="calc">' + ic("rotate-cw") + "Преизчисли</button>" +
@@ -305,6 +343,8 @@
     if (!act) return; var v = act.getAttribute("data-act");
     if (v === "close") { close(); return; }
     commitEdit();
+    if(v==='summary'){fullSummary();return}
+    if(v==='fold'){cur.fold=!cur.fold;$("nd-phase").hidden=cur.fold;act.setAttribute('aria-expanded',String(!cur.fold));return}
     if (v === "full") { var id = cur.id; close(); setView("cards"); setTimeout(function () { if (A().edit) A().edit(id); }, 60); return; }
     if (v === "add") { cur.add = true; card(); var l = $("v4-al"); if (l) l.focus(); return; }
     if (v === "addok") {

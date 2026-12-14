@@ -1656,3 +1656,46 @@ html body.nd-sales #canvas #v3-filt .v3-sel:nth-child(4) {background:linear-grad
 html body.nd-sales #canvas .v4-tot {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/nd/ph35.webp) right center / 56% auto no-repeat,#fffcf8!important}
 html body.nd-sales #canvas #v3-kpi {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
 }
+
+@media screen {
+html body.nd-sales #v4-card .v4-final{text-align:center}
+html body.nd-sales #v4-card .v4-final b{background:var(--ndv-satin)!important}
+html body.nd-sales #v4-card .nd-deal-nav{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+html body.nd-sales #v4-card .nd-deal-nav>*,html body.nd-sales #v4-card .nd-fold{padding:16px 24px;font:700 29px/1.2 var(--cond);color:var(--ndv-wine);border:1.6px solid #dcb987;border-radius:20px;cursor:pointer;background:#fffcfa}
+html body.nd-sales #v4-card .nd-deal-nav button,html body.nd-sales #v4-card .nd-fold{margin-left:auto;background:var(--ndv-satin);color:#fff}
+html body.nd-sales #v4-card .v4-step::before{width:53%;--v4ph:url(assets/agreements/21.webp)}
+html body.nd-sales #v4-card #nd-phase[hidden]{display:none!important}
+html body.nd-sales #v4-card :is(.c-a,.c-c){background:var(--ndv-satin)!important;color:#fff}
+html body.nd-sales #v4-card :is(.c-a,.c-c)::before{opacity:.23!important}
+html body.nd-sales #v4-card :is(.c-a,.c-c) :is(span,b,em){color:white!important;text-shadow:0 1px 3px #430014!important}
+html body.nd-sales #v4-card :is(.c-a,.c-c) b :is(small,i,em){color:#ffe09e!important}
+html body.nd-sales #v4-card .c-o{background:white!important}
+html body.nd-sales #v4-card .c-o :is(b,span){color:var(--ndv-wine)!important}
+html body.nd-sales #v4-card .v4-r :is(.v4-pen:not(.ro),.v4-rx){background:#fffcfa!important;color:var(--ndv-wine)!important}
+html body.nd-sales #v4-card .v4-ch{padding-top:12px}
+html body.nd-sales #deal-overview{position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:clamp(16px,3vw,54px);border:0;font:500 clamp(15px,1.3vw,21px)/1.4 var(--lx-font,sans-serif);color:var(--ndv-wine);background:#fffaf4}
+html body.nd-sales #deal-overview::backdrop{background:#430014}
+#deal-overview header,#deal-overview section,#deal-overview footer{padding:1em;border-radius:1em;border:1px solid #dcb987;overflow-wrap:anywhere;min-width:0}
+#deal-overview header button{padding:.75em 1em;color:white;background:var(--ndv-satin);border-radius:1em;border:0;font:inherit;cursor:pointer}
+#deal-overview .deal-price{text-align:center;font-weight:700;margin:1em 0}
+#deal-overview .deal-price b{display:block;font-size:2em}
+#deal-overview .deal-parties{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em}
+#deal-overview :is(section,footer) p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.45em;padding:.6em 0;border-bottom:1px solid #dcb98777}
+#deal-overview .deal-parties section:nth-child(odd){color:#fff}
+#deal-overview footer{margin-top:1em}
+@media(max-width:850px){#deal-overview .deal-parties{grid-template-columns:1fr}}
+html body.nd-sales #deal-overview header {background:var(--nd-silk),url(assets/agreements/21.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #deal-overview .deal-price {background:var(--nd-silk),url(assets/agreements/06.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #deal-overview .deal-parties section:nth-child(2) {background:var(--nd-silk),url(assets/nd/ph38.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #deal-overview footer {background:var(--nd-silk),url(assets/nd/ph35.webp) right center / 56% auto no-repeat,#fffcf8!important}html body.nd-sales #deal-overview .deal-parties section:first-child {background:linear-gradient(123deg,#430014,#7a0120ea 61%,#500014d9),url(assets/nd/ph31.webp) right center / cover no-repeat,#fffcf8!important}
+html body.nd-sales #deal-overview .deal-parties section:last-child {background:linear-gradient(123deg,#430014,#7a0120ea 61%,#500014d9),url(assets/nd/ph29.webp) right center / cover no-repeat,#fffcf8!important}
+}
+
+@media screen {
+html body.nd-sales #v4-card{scroll-margin-top:54px}
+html body.nd-sales #v4-card .v4-hin{max-width:100%!important}
+html body.nd-sales #v4-card .v4-hin :is(h4,.v4-meta){max-width:70%}
+html body.nd-sales #v4-card .v4-final span{width:fit-content;margin-inline:auto;border-radius:20px;padding:5px 16px;background:#fffcfaee}
+html body.nd-sales #v4-card :is(.v4-r,.v4-r.tot) b,html body.nd-sales #deal-overview p b{padding:3px 6px;border-radius:8px;background:#fffcfac9}
+html body.nd-sales #v4-card :is(.c-a,.c-c) .v4-r b,html body.nd-sales #deal-overview .deal-parties section:nth-child(odd) b{background:#43001499}
+}
