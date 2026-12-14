@@ -203,7 +203,7 @@
     go('Клиент','klienti',d.client_id);
     go('Собственик','klienti',d.seller_id||d.owner_id||(p&&p.owner_id));
     go('Брокер','brokeri',d.broker_id);
-    return '<div class="nd-deal-nav">'+a.join('')+'<button type="button" data-act="summary">Обобщение на цял екран</button></div>';
+    return '<div class="nd-deal-nav">'+a.join('')+(window.NDAsh?'<button class="dw-ask-ted" type="button" data-act="ask-ted">Тед</button>':'')+'<button type="button" data-act="summary">Обобщение на цял екран</button></div>';
   }
   function fullSummary(){
     var d=live(),k=calc(d,cur.x),win=document.createElement('dialog');
@@ -361,6 +361,7 @@
     if (doc) { var D = window.ND, path = doc.getAttribute("data-doc"); if (window.NDDocs && window.NDDocs.view) { window.NDDocs.view($("v4-card"), [{ path: path, name: doc.querySelector("b").textContent }], 0); return; } var w = window.open("", "_blank"); D.fileUrl(path).then(function (u) { if (w) w.location = u; }); return; }
     if (!act) return; var v = act.getAttribute("data-act");
     if (v === "close") { close(); return; }
+    if(v==='ask-ted'){window.NDAsh.open();return}
     commitEdit();
     if(v==='summary'){fullSummary();return}
     if(v==='fold'){cur.fold=!cur.fold;$("nd-phase").hidden=cur.fold;act.setAttribute('aria-expanded',String(!cur.fold));return}

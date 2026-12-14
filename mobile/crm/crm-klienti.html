@@ -538,7 +538,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 }
 </style>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
-<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214s2">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw1">
 </head>
 <body class="nd-frame nd-clients crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -890,8 +890,12 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
 <script src="../places.js"></script>
+<link rel="stylesheet" href="ted-ui.css?v=20261214dw1">
+<script src="ted-react.js?v=20261214dw1"></script>
+<script src="ted-core.js?v=20261214dw1"></script>
+<script src="ted-ui.js?v=20261214dw1"></script>
 <script src="crm-klienti-tabs.js?v=20261214r25"></script>
-<script src="crm-doclists.js"></script>
+<script src="crm-doclists.js?v=20261214dw1"></script>
 <script src="crm-scan.js"></script>
 <script>
 (function(){
@@ -1234,11 +1238,11 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     if(!cc)return;
     if(act==='Договор'){var note=document.getElementById('m-notes');if(note&&note.value!==(note.dataset.orig||'')&&!confirm('Има незапазани бележки. Да продължа ли към договор, без да ги запазя?'))return;location.href='crm-dogovori.html#kind='+(cc.cat==='rent'?'rent':'pre')+'&client='+encodeURIComponent(cc.id)+(cc.prop?'&prop='+encodeURIComponent(cc.prop):'');return}
     if(act==='Банка'){openBank(cc);return}
-    var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Документи':T.docs,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':T.deal,'Всички активности':T.acts};
+    var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Документи':T.docs,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':function(c){if(window.NDDealWorkspace&&window.NDAsh&&window.NDDealWorkspace.mount){window.NDDealWorkspace.mount(c,function(){T.deal(c)})}else T.deal(c)},'Всички активности':T.acts};
     if(map[act])tabOn(act,b.classList.contains('ma')?b:win.querySelector('.m-actions .ma[data-act="'+act+'"]'),function(){map[act](cc)});else say(act+' – '+(win.dataset.client||''))});
   /* табове в картата */
   var tabHost=document.getElementById('m-tabhost'),tabActive=null,tabRO=null;
-  function tabOff(){tabActive=null;mcv.classList.remove('tab');tabHost.hidden=true;[].forEach.call(win.querySelectorAll('.ma.on'),function(b){b.classList.remove('on')});window.NDUI.inlineHost(null);window.NDUI.detachInline();if(tabRO){tabRO.disconnect();tabRO=null}relayout()}
+  function tabOff(){if(window.NDDealWorkspace)window.NDDealWorkspace.unmount();tabActive=null;mcv.classList.remove('tab');tabHost.hidden=true;[].forEach.call(win.querySelectorAll('.ma.on'),function(b){b.classList.remove('on')});window.NDUI.inlineHost(null);window.NDUI.detachInline();if(tabRO){tabRO.disconnect();tabRO=null}relayout()}
   function tabOn(name,btn,opener){
     if(tabActive===name){tabOff();return}
     if(tabActive)tabOff();
@@ -1332,7 +1336,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   window.NDKTabs.init({say:say,list:function(){return clients},refresh:loadAll,reopen:function(id){if(!win.hidden&&win.dataset.id===id)open(id,lastFocus);},closeCard:function(){if(!win.hidden)close()}});
   document.querySelectorAll('[data-new]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();var cat=b.getAttribute('data-new');window.NDScan.menu(b,'client',{manual:function(){window.NDKTabs.edit(null,cat)},scanned:function(f,file){window.NDKTabs.edit(null,(f&&(f.cat==='rent'||f.cat==='sales'))?f.cat:cat,f,file)}})})});
   function afterList(){
-    var h=(location.hash||'').slice(1);if(h==='new'){try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('.cpanel:not([hidden]) [data-new]');if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){nb.click()},250)}},150)}else if(h){var client=clients.find(function(c){return c.id===h});if(client){document.querySelector('[data-kcat="'+(client.cat==='rent'?'rent':'sales')+'"]').click();open(h)}}
+    var h=(location.hash||'').slice(1);if(h==='new'){try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('.cpanel:not([hidden]) [data-new]');if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){nb.click()},250)}},150)}else if(h){var client=clients.find(function(c){return c.id===h});if(client){document.querySelector('[data-kcat="'+(client.cat==='rent'?'rent':'sales')+'"]').click();open(h);var dwid=new URLSearchParams(location.search).get('dwdoc');if(dwid&&window.NDDocs){ND.load('documents',{client_id:h}).then(function(dl){var hit=dl.find(function(d){return d.id===dwid});if(hit&&win.dataset.id===h)window.NDDocs.view(win,[hit],0);else say('Документът не е наличен')})}}}
   }
   ND.ready().then(loadAll).then(afterList).catch(function(){clientState='error';REF.sales();REF.rent()});
 })();

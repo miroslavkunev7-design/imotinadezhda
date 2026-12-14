@@ -253,6 +253,15 @@ module.exports = async (req, res) => {
   const auth = String(req.headers["authorization"] || ""); const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   const user = await staffOf(token).catch(() => null);
   if (!user) return send(res, 401, { ok: false, error: "Тед Асистент работи само в CRM – влезте в профила си." });
+  if (b.skill === "universal-interactive-card-manager") {
+    try {
+      const result = await require("./_dw.js").handle(b,{token,user,url:SB_URL,key:SB_KEY});
+      return send(res,200,result);
+    } catch (e) {
+      const error=e.message==="STALE"?"STALE":/^[А-Яа-я]/.test(e.message||"")?String(e.message).slice(0,170):"Операцията не е потвърдена. Проверете връзката и данните.";
+      return send(res,error==="STALE"?409:400,{ok:false,error});
+    }
+  }
   if (b.action === "contract_edit") return contractEdit(res, b);
   /* списък с моделите, за които има ключ (за менюто в чата) */
   if (b.action === "owners") { /* проверка на инструмента без чат */ return send(res, 200, await OWNERS.findOwners({ token, staff: true, origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") }, b)); }

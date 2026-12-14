@@ -293,3 +293,16 @@ html body.nd-sales #stage #canvas #v4-card .nd-deal-nav button{background:var(--
 html body.nd-sales #stage #canvas #v4-card .v4-ch .v4-kind{background:white;color:#6b001e!important;border:2px solid #d6b77c}
 html:not(.desk) body.nd-sales #stage #canvas #v4-card .v4-ks>.v4-k:nth-child(odd){border-left:0}
 }
+@media screen{
+html.rail .nd-deal-nav .dw-ask-ted{display:none!important}
+html:not(.rail) body.nd-sales:has(.oflow.v4-cardon .dw-ask-ted) .nda-fab{display:none!important}
+html body.nd-sales #v4-card .nd-deal-nav button.dw-ask-ted{margin-left:0}
+html body.nd-frame #ndq .ndq-all button{padding-inline:7px;gap:5px;font-size:clamp(13px,3.55vw,15px);overflow-wrap:normal}
+html body.nd-frame #ndq .ndq-all button:has(b){padding-inline:5px;gap:3px}
+html body.nd-frame #ndq .ndq-all button b{flex:none;padding:3px 4px}
+html body.nd-frame #nd-fcv .nd-report-card :is(.nd-period,.ndhint){font:650 29px/1.26 var(--ndv-type)!important}
+html body.nd-frame #nd-fcv .nd-report-card .nd-period input{font-size:1em!important}
+}
+@media screen and (max-width:365px){html body.nd-frame #ndq .ndq-all button:has(b){position:relative;padding-left:4px;padding-right:4px}
+html body.nd-frame #ndq .ndq-all button:has(b) svg{width:16px}
+html body.nd-frame #ndq .ndq-all button b{position:absolute;top:-3px;right:-2px;font-size:10px}}

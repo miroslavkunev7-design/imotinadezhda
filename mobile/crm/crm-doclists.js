@@ -403,7 +403,14 @@
     var guars = (cfg.guarantors || []).slice(), gOpen = false, gEdit = null, aiMsg = "";
     function rows() {
       var groups = cfg.rows(sel).concat(guars.map(function (g, i) { return ["Поръчител – " + g.name + (g.rel ? " (" + g.rel + ")" : ""), guarantorRows(g, i)]; })).concat(custom.length ? [["Добавени графи", custom.map(function (c) { return R(c.key, c.title, "Добавена графа", "folder", "nd/ph20.jpg"); })]] : []);
-      return groups;
+      var deals=new Map();
+      docs.forEach(function(doc){
+        if(!doc.deal_id||doc.source!=='ted_workspace'||!doc.folder)return;
+        if(!deals.has(doc.deal_id))deals.set(doc.deal_id,['Сделка · '+(doc.dealTitle||'Без заглавие')+' · '+String(doc.deal_id).slice(0,6),[]]);
+        var rows=deals.get(doc.deal_id)[1];
+        if(!rows.some(function(r){return r.key===doc.folder}))rows.push(R(doc.folder,doc.folderTitle||'Документи','Файловете се разпределят от таб „Сделка“.','folder','nd/ph20.jpg',true));
+      });
+      return Array.from(deals.values()).concat(groups);
     }
     function filesOf(key) { return docs.filter(function (d) { return d.folder === key; }); }
     function rowHtml(r) {
@@ -414,7 +421,7 @@
         '<span class="ndl-pills">' + (has ? '<span class="ndl-st ok">' + sv("check") + "Прикачен</span>" : r.opt ? '<span class="ndl-st opt">' + sv("info") + "При нужда</span>" : '<span class="ndl-st no">' + sv("info") + "Липсва</span>") +
         (has ? '<span class="ndl-st cnt">' + sv("clip") + fs.length + (fs.length === 1 ? " файл" : " файла") + "</span>" : "") + "</span></div>" +
         '<div class="ndl-b">' + (r.hint ? '<p class="ndl-hint">' + sv("info") + esc(r.hint) + "</p>" : "") + fs.map(function (d) {
-          return '<div class="ndl-f">' + sv("doc", "dlf") + "<span>" + esc(d.name) + "</span><em>" + U.bgDate(d.at) + " · " + Math.max(1, Math.round((d.size || 0) / 1024)) + ' KB</em><button type="button" data-open="' + esc(d.id) + '" aria-label="Отвори">' + sv("eye") + '</button><button type="button" class="rm" data-rm="' + esc(d.id) + '" aria-label="Изтрий">' + sv("trash") + "</button></div>";
+          return '<div class="ndl-f">' + sv("doc", "dlf") + "<span>" + esc(d.name) + (d.status?' · '+esc(d.status):'') + "</span><em>" + U.bgDate(d.at) + " · " + Math.max(1, Math.round((d.size || 0) / 1024)) + ' KB</em><button type="button" data-open="' + esc(d.id) + '" aria-label="Отвори">' + sv("eye") + '</button><button type="button" class="rm" data-rm="' + esc(d.id) + '" aria-label="Изтрий">' + sv("trash") + "</button></div>";
         }).join("") + '<label class="ndl-up">' + sv("up") + "Прикачи файл<small>PDF, снимка, Word · до 20 MB · може няколко</small>" + '<input type="file" multiple data-up accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt"></label>' +
         (custom.some(function (c) { return c.key === r.key; }) ? '<button type="button" class="ndl-x" data-delrow>Премахни графата</button>' : "") + "</div></div>";
     }
