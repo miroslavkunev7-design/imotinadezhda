@@ -47,9 +47,45 @@
     [].forEach.call(document.querySelectorAll('[data-nav="Запитвания"]'), function (b) { var q = b.querySelector(".nvq"); if (!q) { q = document.createElement("b"); q.className = "nvq"; b.appendChild(q); } q.textContent = n || ""; q.hidden = !n; });
   }
   function when(t) { return t ? U.bgDateTime(t) : ""; }
+  var expandedMenu=false;
+  var sections=[
+    ['Наеми','house','naemi',6],['Ново строителство','building-2','nc','p43'],
+    ['Сделки','handshake','sdelki','p31'],['Договори','file-pen','dogovori',21],
+    ['Брокери','contact-round','brokeri','p29'],['Компании','building-2','kompanii','p34'],
+    ['Запитвания','mail','inquiries',12],['Документи','file-text','documents',24],
+    ['Поща','mail','poshta',2],['Чат','mail','chat','p29'],
+    ['Банка','landmark','bank','p47'],['Отчети','chart','reports','p35'],
+    ['Калкулатор','calculator','calculator',12],['Дейности','clock','activities','p33'],
+    ['Моят профил','user-round','profile','p34'],['Настройки','settings','settings',6]
+  ];
+  function more(){expandedMenu=true;build();render();requestAnimationFrame(function(){box.classList.add('show')});load().then(render)}
+  function showSections(){
+    var html='<div class="ndq-h"><h3>'+MENU+'Още</h3><button type="button" class="x" aria-label="Затвори">✕</button></div><div class="ndq-l"><div class="ndq-all">';
+    sections.forEach(function(a,i){
+      var count=a[2]==='inquiries'?items.filter(function(x){return x.status==='Ново'}).length:a[2]==='poshta'?mailN:a[2]==='chat'?chatN:0;
+      var icon=document.getElementById(a[1])?a[1]:'chev-r';
+      html+='<button type="button" data-section="'+i+'">'+ic(icon)+'<span>'+a[0]+'</span>'+(count?'<b>'+count+'</b>':'')+'</button>';
+    });
+    box.innerHTML=html+'</div></div>';
+  }
+  function navigate(i){
+    var a=sections[i];if(!a)return;
+    var target=a[2];
+    if(target==='inquiries'){show();return}
+    hide();
+    if(target==='bank'){U.bank({});return}
+    if(window.NDGlobal&&typeof NDGlobal[target]==='function'){NDGlobal[target]();return}
+    if(['naemi','nc','sdelki','dogovori','brokeri','kompanii','poshta','chat'].indexOf(target)<0)return;
+    var url='crm-'+target+'.html';
+    if(location.pathname.endsWith('/'+url))return;
+    if(window.goTo)goTo(url);else location.href=url;
+  }
   function render() {
     if (!box) return;
-    var h = '<div class="ndq-h"><h3>' + MENU + "Запитвания</h3>" + (items.length ? '<span class="n">' + items.filter(function (i) { return i.status === "Ново"; }).length + " нови</span>" : "") + '<button type="button" class="x" aria-label="Затвори">✕</button></div><div class="ndq-l">';
+    box.setAttribute('aria-label',expandedMenu?'Още':'Запитвания');
+    box.classList.toggle('all-sections',expandedMenu);
+    if(expandedMenu){showSections();return}
+    var h = '<div class="ndq-h"><h3>' + MENU + "Запитвания</h3>" + (items.length ? '<span class="n">' + items.filter(function (i) { return i.status === "Ново"; }).length + " нови</span>" : "") + '<button type="button" class="ndq-more" data-all-sections>Още</button><button type="button" class="x" aria-label="Затвори">✕</button></div><div class="ndq-l">';
     h += '<div class="ndq-g">Поща</div><button type="button" class="ndq-i" data-mail><span class="ib">' + ic("mail") + '</span><span><b>Поща</b><span class="s">office@imotinadezhda.bg – входящи и изпратени</span></span><span class="st">' + (mailN ? '<em>' + mailN + (mailN === 1 ? " ново" : " нови") + "</em>" : ic("chev-r")) + "</span></button>";
     h += '<button type="button" class="ndq-i" data-chat><span class="ib">' + '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' + '</span><span><b>Чат</b><span class="s">WhatsApp · Messenger · Instagram – отговаряте ръчно</span></span><span class="st">' + (chatN ? "<em>" + chatN + (chatN === 1 ? " ново" : " нови") + "</em>" : ic("chev-r")) + "</span></button>";
     h += '<button type="button" class="ndq-i" data-n8n><span class="ib">' + '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>' + '</span><span><b>Чат с n8n Agent</b><span class="s">Самият агент от n8n – реалните данни в CRM</span></span><span class="st">' + ic("chev-r") + "</span></button>";
@@ -69,6 +105,8 @@
     box = document.createElement("section"); box.id = "ndq"; box.setAttribute("role", "menu"); box.setAttribute("aria-label", "Запитвания");
     document.body.appendChild(box);
     box.addEventListener("click", function (e) {
+      if(e.target.closest('[data-all-sections]')){more();return}
+      var action=e.target.closest('[data-section]');if(action){navigate(Number(action.dataset.section));return}
       if (e.target.closest(".x")) { hide(); return; }
       var q = e.target.closest("[data-q]"); if (q) { hide(); card(items[+q.getAttribute("data-q")]); return; }
       var c = e.target.closest("[data-c]"); if (c) { hide(); var id = c.getAttribute("data-c"); if (id) { if (window.goTo) goTo("crm-klienti.html#" + id); else location.href = "crm-klienti.html#" + id; } return; }
@@ -81,7 +119,7 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
     return box;
   }
-  function show() { build(); render(); requestAnimationFrame(function () { box.classList.add("show"); }); load(true).then(render); }
+  function show() { expandedMenu=false;build(); render(); requestAnimationFrame(function () { box.classList.add("show"); }); load(true).then(render); }
   function hide() { if (box) box.classList.remove("show"); }
   function toggle() { if (box && box.classList.contains("show")) hide(); else show(); }
 
@@ -119,7 +157,7 @@
   }
 
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest('[data-nav="Запитвания"]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
-  window.NDInquiries = { open: show, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
+  window.NDInquiries = { open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { load(); }); else load();
   window.addEventListener("nd-data-changed", function () { loadedAt = 0; });
 })();
