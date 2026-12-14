@@ -163,9 +163,19 @@ function Drive({mode,client,done,close}    ){
   }catch(e    ){err(e.message)}finally{if(gen===seq.current)wait(false)}
  }
  effect(()=>{search('');set([])},[cur.id]);
- effect(()=>{if(client&&driveToken)load()},[cur.id]);
+ effect(()=>{if(client&&driveToken&&mode!=='update')load()},[cur.id]);
  function browse(path    ){nav(path);search('')}
- async function finish(){wait(true);try{await done(mode==='save'?cur:await toFiles(picks));close()}catch(e    ){err(e.message)}finally{wait(false)}}
+ async function finish(){
+  if(busy)return;
+  wait(true);err('');
+  try{
+   if(mode==='update'||mode==='save')await authorize(client);
+   await done(mode==='update'?null:mode==='save'?cur:await toFiles(picks));close()
+  }catch(e    ){err(e.message)}finally{wait(false)}
+ }
+ if(mode==='update')return el('dw-drive',el('dw-row',h('strong',null,'Google Drive'),btn('Затвори',close,'',{disabled:busy})),
+  h('p',null,'Да обновя свързаното HTML копие в същата папка?'),problem&&el('dw-error',problem),
+  busy&&h('progress',{'aria-label':'Обновяване'}),btn('Обнови копието',finish,'dw-primary',{disabled:busy}));
  return el('dw-drive',el('dw-row',h('strong',null,'Google Drive'),btn('Затвори',close)),
   !client?el('dw-error','Не е настроен Google OAuth Client ID.'):h(R.Fragment,null,el('dw-row',trail.map((v    ,i       )=>btn(v.name,()=>browse(trail.slice(0,i+1)),'',{key:v.id}))),
    el('dw-row',h('input',{placeholder:'Търсене в Drive',value:query,onChange:(e    )=>search(e.target.value)}),btn(!driveToken?'Вход в Google':query?'Търси':'Покажи',()=>load())),
@@ -173,15 +183,31 @@ function Drive({mode,client,done,close}    ){
    token&&btn('Още',()=>load(token)),problem&&el('dw-error',problem),btn(mode==='save'?'Запиши в тази папка':'Прикачи ('+picks.length+')',finish,'dw-primary',{disabled:busy||!driveToken||mode!=='save'&&!picks.length})))
 }
 async function driveSave(blob     ,id       ,label       ,target    ,folderId       ){
- const update=!!target?.driveId;
- const form=new FormData(),name=label.replace(/[\\/:*?"<>|]/g,' ')+' – '+id.slice(0,7)+'.html';
- const meta    ={name,mimeType:'text/html',appProperties:{tedCard:id}};if(!update)meta.parents=[folderId];
- if(update){
-  const old=await (await google('/'+encodeURIComponent(target.driveId)+'?fields=id,appProperties,trashed')).json();
-  if(old.trashed||old.appProperties?.tedCard!==id)throw Error('Избраното копие не съвпада с картата.')
+ const key=/^[a-zA-Z0-9_-]{1,120}$/;
+ if(!key.test(id)||!key.test(folderId))throw Error('Невалидна карта или папка.');
+ let fileId=target?.driveId||'';
+ const name=label.replace(/[\\/:*?"<>|]/g,' ')+' – '+id.slice(0,7)+'.html';
+ const meta    ={name,mimeType:'text/html',appProperties:{tedCard:id}};
+ if(!fileId){
+  // If Drive accepted the upload but the CRM acknowledgment was lost, find that
+  // same app-owned copy in the chosen folder before creating anything else.
+  const q="trashed=false and '"+folderId+"' in parents and appProperties has { key='tedCard' and value='"+id+"' }";
+  const listing=await (await google('?'+new URLSearchParams({q,fields:'nextPageToken,incompleteSearch,files(id)',supportsAllDrives:'true',includeItemsFromAllDrives:'true',pageSize:'2'}))).json();
+  if(!Array.isArray(listing.files)||listing.incompleteSearch||listing.nextPageToken||listing.files.length>1)throw Error('Не може да се определи еднозначно копие на картата в тази папка.');
+  fileId=listing.files[0]?.id||''
  }
- form.append('metadata',new Blob([JSON.stringify(meta)],{type:'application/json'}));form.append('file',blob);
- const r=await google((update?'/'+encodeURIComponent(target.driveId):'')+'?uploadType=multipart&fields=id&supportsAllDrives=true',{method:update?'PATCH':'POST',body:form},true);return (await r.json()).id
+ if(fileId){
+  if(!key.test(fileId))throw Error('Невалиден файл от Google Drive.');
+  const old=await (await google('/'+encodeURIComponent(fileId)+'?fields=id,mimeType,appProperties,trashed&supportsAllDrives=true')).json();
+  if(old.id!==fileId||old.trashed||old.mimeType!=='text/html'||old.appProperties?.tedCard!==id)throw Error('Избраното копие не съвпада с картата.')
+ }else meta.parents=[folderId];
+ const boundary='ted_'+C.uid().replace(/-/g,''),mime='multipart/related; boundary='+boundary;
+ const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(meta),
+  '\r\n--'+boundary+'\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n'],{type:mime});
+ const r=await google((fileId?'/'+encodeURIComponent(fileId):'')+'?uploadType=multipart&fields=id&supportsAllDrives=true',{method:fileId?'PATCH':'POST',headers:{'Content-Type':mime},body},true);
+ const saved=await r.json();
+ if(typeof saved.id!=='string'||!key.test(saved.id)||fileId&&saved.id!==fileId)throw Error('Няма потвърждение от Google Drive.');
+ return saved.id
 }
 function safeJson(v    ){return JSON.stringify(v).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026')}
 async function exportHtml(node      ,client   ,deal   ){
@@ -201,7 +227,7 @@ function Offline({data}    ){
 }
 async function frames(file     ){
  const result         =[],video=file.type.startsWith('video/')||/\.(mp4|mov|webm|m4v)$/i.test(file.name);
- if(!video&&!/\.hei[cf]$/i.test(file.name)&&!(file.type.startsWith('image/')&&file.size>12e6))return result;
+ if(!video&&!/\.(?:hei[cf]|gif|avif)$/i.test(file.name)&&!(file.type.startsWith('image/')&&file.size>12e6))return result;
  const url=URL.createObjectURL(file),media    =document.createElement(video?'video':'img');media.muted=true;media.playsInline=true;
  const wait=(event       )=>new Promise      ((yes,no)=>{const timeout=setTimeout(()=>no(Error()),8000);media['on'+event]=()=>{clearTimeout(timeout);yes()};media.onerror=()=>{clearTimeout(timeout);no(Error())}});
  try{
@@ -214,19 +240,118 @@ async function frames(file     ){
  return result
 }
 
-const revision='20261214dw3';
+const revision='20261214dw4';
 async function request(client       ,deal       ,version       ,tool       ,args    ={})                   {
  const token=await D.token();if(!token)throw Error('Влезте отново в CRM.');
  const r=await fetch('/api/assistant',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({skill,client,deal,version,tool,args}),signal:AbortSignal.timeout(113000)});
- const data=await r.json().catch(()=>({}));if(!data.ok)throw Error(data.error||'Временна грешка в CRM. Опитайте отново.');return data
+ const data=await r.json().catch(()=>({}));if(!r.ok||!data.ok)throw Object.assign(Error(data.error||'Временна грешка в CRM. Опитайте отново.'),{status:!r.ok?r.status:data.error?0:503});return data
+}
+// Keep only the transient upload receipt in memory. Never persist files or tokens in browser storage.
+const receipts=new WeakMap            ();
+function transient(e    ){
+ if(e?.message==='STALE')return true;
+ const code=Number(e?.statusCode||e?.status||e?.originalError?.status);
+ return code?code===408||code===425||code===429||code>=500:
+  ['TimeoutError','AbortError','TypeError','StorageUnknownError'].includes(e?.name)||/network|timed? out|failed to fetch|connection lost/i.test(e?.message||'')
+}
+async function storagePut(bucket    ,t    ,f     ){
+ // The original path survives a lost ACK. A second PUT never overwrites an object.
+ const attempted=t.attempted;t.attempted=true;
+ let timer    ;
+ try{
+  const result    =await Promise.race([
+   bucket.upload(t.path,f,{upsert:false,contentType:f.type||'application/octet-stream'}),
+   new Promise((_,no)=>{timer=setTimeout(()=>no(Object.assign(Error('Времето за качване изтече.'),{name:'TimeoutError'})),120000)})
+  ]);
+  if(result?.error)throw result.error;
+  if(!result?.data)throw Object.assign(Error('Липсва потвърждение от хранилището.'),{status:503})
+ }catch(e    ){
+  const conflict=Number(e?.statusCode||e?.status)===409||/already exists|duplicate/i.test(e?.message||'');
+  if(!conflict||!attempted){if(!transient(e))t.attempted=false;throw e}
+  // A retried INSERT may hit its first successful upload. The server verifies the
+  // original bytes against SHA-256 before classification or commit.
+ }finally{clearTimeout(timer)}
+ t.uploaded=true
+}
+async function transfer(item    ,ctx    ){
+ const f=item.file,deal=ctx.current().deal,client=ctx.current().client,user=D.user.id;
+ const bucket=D.sb().storage.from('nd-files');
+ function active(){if(!ctx.active()||ctx.current().deal!==deal||ctx.current().client!==client||D.user?.id!==user)throw Error('Качването е прекратено поради промяна на сделката или профила.')}
+ let t=receipts.get(item);
+ if(!t){
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).map(i=>i.toString(16).padStart(2,'0')).join('');
+  active();
+  t={deal,client,user,hash,path:'workspaces/'+user+'/'+deal+'/'+C.uid()+'.'+f.name.split('.').pop().toLowerCase()};
+  receipts.set(item,t)
+ }
+ if(t.deal!==deal||t.client!==client||t.user!==user)throw Error('Изберете файла отново за тази сделка.');
+ const status=(s       )=>ctx.wait(s+' · '+f.name);
+ const existing=()=>ctx.current().docs.find((d    )=>d.sha256===t.hash);
+ async function cleanup(){
+  if(!t.uploaded||ctx.current().docs.some((d    )=>d.path===t.path))return;
+  active();
+  try{const r=await bucket.remove([t.path]);if(r.error)throw r.error;t.uploaded=false}
+  catch{throw Error('Остана временен файл. Повторете почистването.')}
+ }
+ for(let attempt=0;attempt<3;attempt++){
+  active();
+  try{
+   if(W.navigator?.onLine===false)throw Object.assign(Error('Няма връзка.'),{status:503});
+   if(t.rejected){await cleanup();ctx.notice(t.rejected);return true}
+   if(t.attempted||attempt){
+    status('Сверяване на записа');
+    await ctx.refresh(deal);active()
+   }
+   let doc=existing();
+   if(!doc){
+    if(!t.uploaded){
+     status('Качване');await storagePut(bucket,t,f);active()
+    }
+    status('Тед разчита');
+    const file={path:t.path,sha256:t.hash,original:f.name,mime:f.type,driveId:item.driveId||'',frames:await frames(f)};
+    active();
+    const res=await ctx.send(item.driveId?'import_google_drive_file':'analyze_uploaded_file',{file});
+    active();
+    if(res.result?.rejected){
+     t.rejected=res.result.notice||'Документът не отговаря на избрания клиент.';
+     await cleanup();ctx.notice(t.rejected);return true
+    }
+    doc=existing();
+    if(!doc||doc.docId!==res.result?.docId)throw Object.assign(Error('Непотвърден запис.'),{status:503})
+   }
+   if(doc.path!==t.path){
+    await cleanup();ctx.notice('Вече е прикачен • '+f.name);return true
+   }
+   const id=ctx.target;
+   if(id&&!doc.taskIds?.length&&!doc.choices?.length){
+    const node=C.locate(ctx.current().state.cards,id)?.n;
+    if(!node){ctx.notice('Документът е записан. Графата вече липсва.');return true}
+    if(!node.files?.some((q    )=>q.docId===doc.docId)){
+     status('Свързване с графата');
+     await ctx.send('attach_document_to_task',{docId:doc.docId,id});active();
+     if(!C.locate(ctx.current().state.cards,id)?.n.files?.some((q    )=>q.docId===doc.docId))throw Error('Документът е записан. Проверете връзката с графата.')
+    }
+   }
+   return true
+  }catch(e    ){
+   active();
+   if(!transient(e)){
+    if(!t.uploaded)throw Error('Хранилището не прие файла. Проверете правата и формата.');
+    throw e
+   }
+   if(attempt===2||W.navigator?.onLine===false)throw Error('Няма потвърждение за „'+f.name+'“. Файлът остава в опашката. След възстановяване на връзката натиснете „Повтори“.');
+   status('Повторен опит '+(attempt+1)+' от 2');
+   await new Promise      (yes=>setTimeout(yes,attempt?2600:850))
+  }
+ }
 }
 function App({client,form}    ){
- const [x,set]=state(null),latest=ref(null),[busy,wait]=state('Зареждане…'),[warn,notice]=state(''),[menu,toggle]=state(false),[queue,files]=state([]),[drive,picker]=state(null),[view,expand]=state({}),[focus,choose]=state(''),[panel,show]=state(''),[draft,typed]=state(''),[target,link]=state(''),[adding,add]=state(false),[progress,tell]=state(0);
+ const [failed,retry]=state(''),[x,set]=state(null),latest=ref(null),[busy,wait]=state('Зареждане…'),[warn,notice]=state(''),[menu,toggle]=state(false),[queue,files]=state([]),[drive,picker]=state(null),[view,expand]=state({}),[focus,choose]=state(''),[panel,show]=state(''),[draft,typed]=state(''),[target,link]=state(''),[adding,add]=state(false),[progress,tell]=state(0);
  const box=ref(null),feed=ref(null),selectors=ref({}),chain=ref(Promise.resolve()),active=ref(true),remote=ref(false),work=ref(0),dirty=ref(null),pending=ref(false);
  function apply(data          ,full=false){
   if(!active.current)return;const old=latest.current;if(!full&&old&&(old.deal!==data.deal||old.version>data.version))return;
   latest.current=data;set(data);if(full||!dirty.current)expand(data.state.expanded||{});
-  if(full){choose('');show('');link('');typed('');files([]);toggle(false);picker(null);if(box.current)box.current.value=''}
+  if(full){choose('');show('');link('');typed('');files([]);retry('');toggle(false);picker(null);if(box.current)box.current.value=''}
  }
  async function refresh(id       ,full=false){
   const res=await request(client.id,id,0,'open_deal');if(active.current&&(!work.current||full))apply(res,full)
@@ -241,8 +366,18 @@ function App({client,form}    ){
   const reload=()=>{if(!active.current||latest.current?.deal!==id)return;if(work.current){remote.current=true;return}refresh(id).catch(()=>notice('Без връзка. Опитайте повторно.'))};
   const chan=sb.channel('dw-'+id+'-'+C.uid()).on('postgres_changes',{event:'*',schema:'public',table:'nd_deal_spaces',filter:'deal_id=eq.'+id},(v    )=>{if(v.new.version>latest.current?.version)reload()}).on('postgres_changes',{event:'*',schema:'public',table:'nd_deals',filter:'client_id=eq.'+client.id},reload).subscribe();
   const onvis=()=>{if(document.visibilityState==='visible')reload()};
+  // The head revision also catches changes during an offline period or a missed socket event.
+  let checking=false;
+  const audit=setInterval(async()=>{
+   if(checking||document.visibilityState!=='visible'||!active.current||work.current||W.navigator?.onLine===false)return;
+   checking=true;
+   try{
+    const answer=await sb.from('nd_deal_spaces').select('version').eq('deal_id',id).eq('client_id',client.id).maybeSingle();
+    if(!answer.error&&answer.data&&answer.data.version>latest.current?.version)reload()
+   }catch{}finally{checking=false}
+  },30000);
   W.addEventListener('online',reload);document.addEventListener('visibilitychange',onvis);
-  return ()=>{sb.removeChannel(chan);W.removeEventListener('online',reload);document.removeEventListener('visibilitychange',onvis)}
+  return ()=>{clearInterval(audit);sb.removeChannel(chan);W.removeEventListener('online',reload);document.removeEventListener('visibilitychange',onvis)}
  },[x?.deal]);
  effect(()=>{if(box.current)W.NDDictate?.attach(box.current)},[!!x]);
  const jump=()=>requestAnimationFrame(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight});
@@ -285,29 +420,23 @@ function App({client,form}    ){
   files((prev      )=>[...prev,...keep.map(o=>({...o,key:C.uid()}))]);toggle(false)
  }
  async function upload(item    ){
-  const f=item.file,ext=f.name.split('.').pop().toLowerCase(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).map(i=>i.toString(16).padStart(2,'0')).join('');
-  if(latest.current.docs.some((d    )=>d.sha256===hash)){notice('Вече е прикачен • '+f.name);return true}
-  const bucket=D.sb().storage.from('nd-files'),filePath=item.path||'workspaces/'+D.user.id+'/'+latest.current.deal+'/'+C.uid()+'.'+ext;
-  if(!item.path){wait('Качване · '+f.name);const r=await bucket.upload(filePath,f,{upsert:false,contentType:f.type||'application/octet-stream'});if(r.error)throw Error('Неуспешно качване • '+f.name);item.path=filePath}
-  wait('Тед разчита · '+f.name);
-  const file={path:filePath,sha256:hash,original:f.name,mime:f.type,driveId:item.driveId||'',frames:await frames(f)};
-  const res=await send(item.driveId?'import_google_drive_file':'analyze_uploaded_file',{file});
-  if(target&&res.result?.docId&&!res.result?.duplicate&&!res.result?.rejected&&!res.result?.ids?.length){await send('attach_document_to_task',{docId:res.result.docId,id:target})}
-  if(res.result?.rejected||res.result?.duplicate){
-    if(!res.docs.some((d    )=>d.path===filePath)){const r=await bucket.remove([filePath]);if(r.error)throw Error('Няма връзка с клиента. Неуспешно почистване на временния файл.')}
-    notice(res.result.notice||'Файлът е качен по-рано.')
-  }
-  return true
+  return transfer(item,{active:()=>active.current,current:()=>latest.current,refresh:refreshNow,send,target,wait,notice})
  }
- async function submit(){
-  const text=(box.current?.value||'').trim();
+ async function submit(repeat=false){
+  const text=repeat===true?'':(box.current?.value||'').trim();
   if(pending.current||(!text&&!queue.length)||busy)return;pending.current=true;notice('');toggle(false);
   try{
-   if(text){const sent=await transact(()=>send('chat',{text,...(focus?{focus}:{})}),'Тед обработва командата…');if(!sent)return;if(box.current){box.current.value='';typed('')}}
+   if(text){const sent=await transact(()=>send('chat',{text,...(focus?{focus}:{})}),'Тед обработва командата…');if(!sent)return;if(box.current){box.current.value='';typed('')}
+    const operation=sent.result?.transfer;
+    if(operation&&active.current&&sent.deal===latest.current?.deal){
+      if(operation.mode==='export'||operation.mode==='save')await exportCard(operation.id,operation.mode==='save');
+      else if(['file','image','video'].includes(operation.mode))picker({mode:operation.mode,done:stage})
+    }
+   }
    let i=0;
    for(const item of queue){
     if(!active.current)break;
-    const complete=await transact(()=>upload(item),'Подготовка на файл…');if(!complete)break;
+    const complete=await transact(()=>upload(item),'Подготовка на файл…');if(!complete){retry(item.key);break}retry('');
     files((old      )=>old.filter(o=>o.key!==item.key));tell(++i/queue.length)
    }
   }finally{tell(0);pending.current=false}
@@ -323,8 +452,10 @@ function App({client,form}    ){
   try{
    const {node,target}=data.result,blob=await exportHtml(node,x.client,x.deal);
    if(!driveSaveMode){download(blob,node.label);return}
-   picker({mode:'save',done:async(folder    )=>{
-     const driveId=await driveSave(blob,id,node.label,target,folder.id);
+   picker({mode:target?.driveId?'update':'save',done:async(folder    )=>{
+     if(!active.current||latest.current?.deal!==x.deal)throw Error('Сделката е променена. Изберете картата отново.');
+     const driveId=await driveSave(blob,id,node.label,target,target?.folderId||folder?.id);
+     if(!active.current||latest.current?.deal!==x.deal)throw Error('Не е потвърдена връзката с тази сделка.');
      const saved=await run('set_drive_target',{id,driveId,folderId:target?.folderId||folder.id});
      if(!saved)throw Error('Файлът е качен, но CRM не потвърди връзката с него.');
      notice('HTML копието е записано в Google Drive.')
@@ -369,12 +500,12 @@ function App({client,form}    ){
    drive&&h(Drive,{...drive,client:x.driveClient,close:()=>picker(null)}),
    menu&&el('dw-menu',...['От устройството','От Google Drive'].map((source       ,i       )=>el('dw-source',h('strong',null,i&&!x.driveClient?'Google Drive · не е свързан':source),...['Файлове','Снимки','Видео'].map((label       ,j       )=>btn(label,()=>{if(i){picker({mode:['file','image','video'][j],done:stage});toggle(false)}else selectors.current[j].click()},'',{disabled:!!i&&!x.driveClient,'aria-label':'Прикачи '+label.toLowerCase()+' '+source.toLowerCase()}))))),
    ['','image/*,.heic,.heif','video/*,.mov,.mp4'].map((accept,i)=>h('input',{key:i,type:'file',multiple:true,accept,hidden:true,'data-nodictate':'',ref:(v    )=>selectors.current[i]=v,onChange:(e    )=>{stage([...e.target.files].map(file=>({file})));e.target.value=''}})),
-   !!queue.length&&el('dw-queue',...queue.map((q    )=>btn(q.file.name+' ×',()=>files(queue.filter((v    )=>v.key!==q.key)),'',{key:q.key,disabled:!!busy,'aria-label':'Премахни '+q.file.name}))),
+   !!queue.length&&el('dw-queue',!busy&&queue.some((q    )=>q.key===failed)&&btn('Повтори',()=>submit(true),'dw-primary',{'aria-label':'Повтори изпращането на файловете'}),...queue.map((q    )=>btn(q.file.name+' ×',()=>{files(queue.filter((v    )=>v.key!==q.key));if(q.key===failed){retry('');notice('')}},'',{key:q.key,disabled:!!busy,'aria-label':'Премахни '+q.file.name}))),
    docTarget&&btn('Към '+docTarget.label+' · ×',()=>link('')),
    focus&&C.locate(s.cards,focus)&&!docTarget&&btn('Избрано • '+C.locate(s.cards,focus).n.label+' ×',()=>choose(''),'dw-chip'),
    el('dw-input',btn('+',()=>{toggle(!menu);picker(null)},'dw-plus',{'aria-label':'Прикачи','aria-expanded':menu}),
     el('dw-text',h('textarea',{ref:box,rows:2,placeholder:'Съобщение до Тед…','aria-label':'Съобщение до Тед',maxLength:8000,onInput:(e    )=>typed(e.currentTarget.value),onKeyDown:(e    )=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}})),
-    btn('↑',submit,'dw-send',{'aria-label':'Изпрати',disabled:!!busy||!queue.length&&!draft.trim()})))
+    btn('↑',()=>submit(),'dw-send',{'aria-label':'Изпрати',disabled:!!busy||!queue.length&&!draft.trim()})))
  )
 }
 if(W.NDStandalone){W.ReactDOM.createRoot(document.getElementById('dw-print')).render(h(Offline,{data:W.NDStandalone}));return}
@@ -395,3 +526,4 @@ function mount(client    ,form    ){
 W.NDDealWorkspace={mount,unmount:()=>{mounted?.ob?.disconnect();unmount()},skill};
 if(W.NDAsh){W.NDAsh[skill]=W.NDDealWorkspace}
 })(window);
+
