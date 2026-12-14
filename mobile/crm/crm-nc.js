@@ -817,6 +817,10 @@
   function tDocs() {
     var files = M.files || [];
     var info = card("Документи на проекта", "file-text", PH.docs, '<p class="nc-note" style="max-width:62%">Публичните документи се виждат от всеки посетител. ' + (A.mode === "staff" ? "Документите „Само за екипа“ (оригинални планове) никога не стават публични и се отварят с кратък подписан линк." : "") + " Версия на документите още не се води в системата.</p>", "");
+    if(A.mode==="staff" && files.length){
+      var publicCount=files.filter(function(f){return f.access==="public"}).length;
+      info+='<div class="nd-file-count"><span>'+ic("file-text")+' Публични <b>'+publicCount+'</b></span><span>'+ic("lock")+' Само за екипа <b>'+(files.length-publicCount)+'</b></span></div>';
+    }
     var rows = files.length ? '<div class="nc-docs" role="list">' + files.map(function (f, i) {
       return '<div class="nc-doc" role="listitem">' + ic(f.access === "public" ? "file-text" : "lock") + '<div class="tx"><b>' + esc(f.title || "Документ") + "</b><span><span>Вид: " + esc(f.kindLabel || ftype(f.path || f.name)) + "</span><span>Версия: —</span><span>Дата: " + esc(f.date ? fdate(f.date) : "—") + '</span><span class="nc-acc ' + (f.access === "public" ? "pub" : "priv") + '">' + (f.access === "public" ? "Публичен" : "Само за екипа") + "</span></span></div>" +
         '<div class="bt">' + btn("docview", "eye", "Преглед", { cls: "sm", data: 'data-i="' + i + '"' }) + btn("docdl", "download", "Изтегли", { cls: "sm", data: 'data-i="' + i + '"' }) + "</div></div>";

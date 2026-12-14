@@ -1374,3 +1374,25 @@ html.desk body.nd-projects #stage #canvas #nc-main #nc-panel .nc-gi:only-child i
 body.nd-projects #nc-lb .bar {background:linear-gradient(115deg,#430014,#7a0120e1 60%,#500014af),url(assets/agreements/25.webp) right center/auto 220% no-repeat;border-bottom:1px solid #d6b77c}
 body.nd-projects #nc-lb :is(.nav,.bar) button {background:#fffaf6;color:#6b001e;box-shadow:0 0 0 1px #d6b77c}
 }
+
+@media screen {
+/* 2-21 docs */
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc:has(.priv) {background:var(--nd-silk),url(assets/nd/ph42.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc:has(.pub) {background:var(--nd-silk),url(assets/agreements/25.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-empty {background:var(--nd-silk),url(assets/agreements/24.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nd-file-count span:first-child {background:var(--nd-silk),url(assets/nd/ph43.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nd-file-count span:last-child {background:var(--nd-silk),url(assets/agreements/21.webp) right top / 54% auto no-repeat,#fffcf8!important}
+
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nd-file-count {display:flex;gap:14px;flex-wrap:wrap}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nd-file-count span {flex:auto;display:flex;align-items:center;gap:14px;padding:18px;border-radius:16px;box-shadow:var(--ndv-edge);font:700 29px/1.2 var(--ndv-type);color:var(--ndv-wine)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nd-file-count b{margin-left:auto;font-size:34px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc {gap:18px;padding:20px;box-shadow:var(--ndv-edge)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc .tx b{font:800 30px/1.2 var(--ndv-type)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc .tx span{font-size:24px;color:#422126}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc .tx .nc-acc {font-weight:800;padding:7px 18px;white-space:nowrap;display:inline-flex}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc .tx .nc-acc.priv {background:var(--ndv-satin);color:#fff!important;-webkit-text-fill-color:#fff}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc .tx .nc-acc.pub {background:#dff2d2;color:#13461f!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] .nc-doc .bt .nc-btn {min-height:70px;font-size:26px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] [data-act="docadd"] {background:var(--ndv-satin);color:white;min-height:78px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-docs"] [data-act="docadd"] svg.i {color:inherit}
+}
