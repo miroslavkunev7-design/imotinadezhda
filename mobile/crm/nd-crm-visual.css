@@ -1333,3 +1333,22 @@ html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-to
 html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec .ntrs-b:not(:disabled) {font-weight:700;min-height:64px}
 html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .nc-na-t h3{line-height:1.12;font-family:var(--ndv-type)}
 }
+
+@media screen {
+/* 2-19 build */
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nd-stage-actions {background:var(--nd-silk),url(assets/agreements/21.webp) right top / 54% auto no-repeat,#fffcf8!important}
+
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-steps {display:grid;grid-template-columns:1fr;gap:0;max-width:76%}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-step {position:relative;display:flex;flex-direction:row;align-items:center;text-align:left;justify-content:start;gap:22px;min-height:74px;padding:8px 18px;font:700 29px/1.2 var(--ndv-type);color:var(--ndv-wine)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-step:before {display:none}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-step:not(:first-child){border-top:1px solid #d6b77c}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-step.done i {background:var(--ndv-satin)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-step.cur{background:var(--ndv-satin);color:#fff;border-radius:12px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-step.cur:after{content:'В момента';margin-left:auto;font-size:23px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-steps i{flex:none}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-stage-ft {background:#fffaf2d9;padding:14px;border-inline-start:5px solid var(--ndv-wine);font-weight:600}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nd-stage-actions {display:flex;flex-wrap:wrap;gap:16px;padding:16px;border-radius:16px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nd-stage-actions button{flex:auto}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-note {line-height:1.28;color:#44232a;text-shadow:0 1px 3px #fff}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .ndg:has(.nc-note) .ndg-f {background:linear-gradient(90deg,#fffcf8c7,#fffcf89c)}
+}
