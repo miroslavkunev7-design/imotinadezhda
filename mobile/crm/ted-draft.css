@@ -332,3 +332,73 @@ html.td-lock {overflow:hidden!important;overscroll-behavior:none}
     -webkit-mask-image:linear-gradient(90deg,black 55%,transparent 100%);
   }
 }
+
+/* 2-03 · Източник и преглед на шапката. Самият документ запазва белия лист. */
+@media screen {
+  #ted-draft [data-panel=header] {--td-photo:url(assets/agreements/02.webp);--td-back:url(assets/agreements/14.webp)}
+  #ted-draft [data-panel=attach] {--td-photo:url(assets/agreements/07.webp);--td-back:url(assets/agreements/05.webp)}
+  #ted-draft [data-panel=crop] {--td-photo:url(assets/agreements/12.webp);--td-back:url(assets/agreements/06.webp)}
+  #ted-draft :is([data-panel=header],[data-panel=attach],[data-panel=crop]) .td-hero {
+    min-height:clamp(68px,10cqh,94px);padding:10px 12px 10px 18px;gap:8px;
+    border-bottom:2px solid var(--td-line);
+  }
+  #ted-draft :is([data-panel=header],[data-panel=attach],[data-panel=crop]) .td-hero::before {
+    left:31%;mask-image:linear-gradient(90deg,transparent 0%,#0001 21%,#000 85%);
+    -webkit-mask-image:linear-gradient(90deg,transparent 0%,#0001 21%,#000 85%);
+  }
+  #ted-draft :is([data-panel=header],[data-panel=attach],[data-panel=crop]) .td-hero strong {
+    font-size:clamp(20px,5.3vw,24px);text-wrap:balance;line-height:1.16;
+  }
+  #ted-draft :is([data-panel=header],[data-panel=attach],[data-panel=crop]) .td-options {
+    background:linear-gradient(112deg,#fffcf8 16%,#fffcf8eb 55%,#fffcf890),
+      var(--td-back) center / cover no-repeat,#fffcf8;
+    padding:clamp(10px,2.4vw,16px);
+  }
+  #ted-draft .td-choices {gap:8px;margin-bottom:12px}
+  #ted-draft .td-choices button {
+    --choice-size:clamp(76px,23vw,94px);
+    grid-template-columns:var(--choice-size) minmax(0,1fr) 22px;
+    min-height:calc(var(--choice-size) + 2px);gap:clamp(6px,2vw,14px);
+    background:var(--td-pearl);padding-right:clamp(7px,2vw,12px);
+  }
+  #ted-draft .td-choices button img {
+    width:var(--choice-size);height:var(--choice-size);object-fit:contain;
+    mask-image:linear-gradient(90deg,#000 51%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 51%,transparent);
+  }
+  #ted-draft .td-choices button span {padding-block:5px}
+  #ted-draft .td-choices button[aria-pressed=true] {
+    border-color:var(--td-wine);box-shadow:0 0 0 1px var(--td-wine),inset -3px 0 var(--td-line);
+  }
+  #ted-draft .td-choices button[aria-pressed=true] i {
+    display:grid;place-items:center;background:var(--td-panel);box-shadow:none;border:1px solid var(--td-wine);
+  }
+  #ted-draft .td-choices button[aria-pressed=true] i::after {
+    content:"";width:5px;height:9px;border:solid white;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg);
+  }
+  #ted-draft .td-crop {
+    display:grid;grid-template-rows:clamp(78px,24cqh,190px) auto;
+    border:1px solid var(--td-line);padding:0;margin-bottom:12px;background:white;
+  }
+  #ted-draft .td-crop img {
+    grid-area:1 / 1;place-self:center;object-fit:contain;
+    width:auto;height:auto;max-width:100%;max-height:100%;margin:0;
+  }
+  #ted-draft .td-crop label {
+    grid-area:2 / 1;display:grid;grid-template-columns:1fr auto;align-items:center;
+    padding:10px 12px 0;border-top:1px solid var(--td-line);font-weight:600;
+    background:linear-gradient(98deg,#fffcf8 40%,#fffcf8e6 70%,#fffcf8a6),url(assets/agreements/27.webp) right 60% / cover no-repeat;
+  }
+  #ted-draft .td-crop input {grid-column:1 / -1;accent-color:var(--td-wine);min-height:44px;cursor:pointer;background:transparent}
+  #ted-draft .td-crop output {font-variant-numeric:tabular-nums;color:var(--td-wine)}
+  #ted-draft .td-options>button:is([data-b=clear],[data-b=back]) {
+    background:var(--td-pearl);border:1px solid var(--td-line);margin-top:8px;justify-content:center;padding-block:10px;
+  }
+  #ted-draft .td-options>button:is([data-b=insert],[data-b=next]) {border-bottom:3px solid var(--td-line)}
+  #ted-draft .td-paper img:not([hidden]) {width:auto;max-width:100%;height:auto;max-height:45mm;object-fit:contain}
+}
+@container editor (max-height:565px) {
+  #ted-draft :is([data-panel=header],[data-panel=attach],[data-panel=crop]) .td-hero {min-height:54px;padding-block:4px}
+  #ted-draft .td-choices button {--choice-size:60px;font-size:15px}
+  #ted-draft .td-choices button small {font-size:13px;margin-top:3px}
+  #ted-draft .td-crop {grid-template-rows:clamp(55px,17cqh,90px) auto}
+}
