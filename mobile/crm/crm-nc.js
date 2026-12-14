@@ -378,7 +378,13 @@
       var val = cur ? opts.filter(function (y) { return y[0] === cur; })[0][1] : (k === "o" ? "По код" : "Всички");
       return '<label class="nc-f' + (cur && k !== "o" ? " set" : "") + '">' + ic(x[2]) + '<span class="ftx"><small class="flab">' + esc(x[1]) + '</small><span class="val">' + esc(val) + '</span></span><svg class="i chev" aria-hidden="true"><use href="#chev-d"/></svg>' +
         '<select data-flt="' + k + '" aria-label="' + esc(x[1]) + '"><option value="">' + (k === "o" ? "По код" : "Всички") + "</option>" + opts.map(function (y) { return '<option value="' + esc(y[0]) + '"' + (y[0] === cur ? " selected" : "") + ">" + esc(y[1]) + "</option>"; }).join("") + "</select></label>";
-    }).join("") + '<label class="nc-f">' + ic("search") + '<span class="ftx"><small class="flab">Код</small><input id="nc-uq" data-flt="q" type="search" value="' + esc(S.flt.q || "") + '" placeholder="напр. А1-02" aria-label="Търси по код на апартамент" style="border:0;background:transparent;font:700 25px/1 var(--cond);color:#22090d;outline:0;width:100%"></span></label></div>';
+    }).join("");
+    var searchBox = '<label class="nc-f">' + ic("search") + '<span class="ftx"><small class="flab">Код</small><input id="nc-uq" data-flt="q" type="search" value="' + esc(S.flt.q || "") + '" placeholder="напр. А1-02" aria-label="Търси по код на апартамент" style="border:0;background:transparent;font:700 25px/1 var(--cond);color:#22090d;outline:0;width:100%"></span></label>';
+    if(A.mode==="staff"){
+      var openFilter=$("#nc-panel .nd-filters[open]",root);
+      var used=FL.filter(function(x){return !!S.flt[x[0]]}).length;
+      fh='<div class="nd-find-unit">'+searchBox+'<details class="nd-filters"'+(openFilter?' open':'')+'><summary>'+ic("arrow-up-down")+' Филтри и ред'+(used?' ('+used+')':'')+ic("chev-d")+'</summary>'+fh+'</div></details></div>';
+    }else fh+=searchBox+'</div>';
     var list = filtered(), any = Object.keys(S.flt).some(function (k) { return k !== "o" && S.flt[k]; });
     var bar = '<div class="nc-fbar"><p class="nc-found" aria-live="polite">Намерени: <b>' + list.length + "</b> от " + M.units.length + "</p>" + (any ? btn("fclear", "x", "Изчисти филтрите", { cls: "sm" }) : "") +
       btn("compare", "columns-2", "Сравни" + (S.cmp.length ? " (" + S.cmp.length + ")" : ""), { cls: "sm" + (S.cmp.length >= 2 ? " hot" : ""), disabled: S.cmp.length < 2, title: S.cmp.length < 2 ? "Отбележете поне 2 апартамента" : "" }) + "</div>";
@@ -948,7 +954,7 @@
     if (t.matches('[data-act="bsel"]')) { var fl = floorsOf(t.value).slice().reverse(); var g = fl.filter(function (f) { return f.level >= 0; })[0] || fl[0]; if (g) selectFloor(g.id, true); else { S.b = t.value; S.f = null; S.u = null; refreshPanelFull(); sync(true); } return; }
     if (t.matches('[data-act="usel"]')) { selectUnit(t.value, true); return; }
   }
-  function onInput(e) { var t = e.target; if (t.id === "nc-uq") { clearTimeout(onInput._t); onInput._t = setTimeout(function () { var v = t.value.trim().slice(0, 40); if (v) S.flt.q = v; else delete S.flt.q; refreshUnits(); sync(false); }, 300); } }
+  function onInput(e) { var t = e.target; if (t.id === "nc-uq") { clearTimeout(onInput._t); onInput._t = setTimeout(function () { if(!root.contains(t)||S.tab!=="units")return; var v = t.value.trim().slice(0, 40); if (v) S.flt.q = v; else delete S.flt.q; refreshUnits(); sync(false); }, 300); } }
   function onKey(e) {
     var tb = e.target.closest && e.target.closest(".nc-tab"); if (!tb) return;
     var k = TABIDS.indexOf(tb.getAttribute("data-tab")), n = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: TABIDS.length - 1 }[e.key];
