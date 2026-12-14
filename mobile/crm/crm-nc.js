@@ -255,6 +255,8 @@
     var specs = [["bed-double", u.rooms != null ? u.rooms + (u.rooms === 1 ? " стая" : " стаи") : "—", u.beds != null ? u.beds + " спални" : ""], ["bath", u.baths != null ? u.baths + (u.baths === 1 ? " баня" : " бани") : "—", ""],
       ["umbrella", "Тераса", u.terrace_area != null ? m2(u.terrace_area) : "—"], ["sun", "Изложение", u.exposure || "—"]];
     var acts = "";
+    if(A.mode==="staff" && v!=="b3d" && (M.models||{})[u.building_id]) acts+='<button type="button" class="nc-btn" data-tab="b3d">'+ic("box")+'3D сграда</button>';
+    if(A.mode==="staff" && v!=="tour" && (M.tours||{})[u.id]) acts+='<button type="button" class="nc-btn" data-tab="tour">'+ic("r360")+'360° разходка</button>';
     if (v !== "plans") acts += btn("plan", "layers", "Виж разпределение", { cls: "hot" });
     if (A.mode === "public") acts += btn("viewing", "calendar-check", "Запази оглед") + btn("inquiry", "mail", "Изпрати запитване");
     else acts += btn("viewing", "calendar-check", "Запази оглед");

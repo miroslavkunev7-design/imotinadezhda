@@ -1291,3 +1291,21 @@ html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-pl
 html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-vw .lab{background:var(--ndv-satin);color:white;max-width:80%;font-size:23px}
 html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-vw .none {background:linear-gradient(95deg,#fffcf8 25%,#fffcf8bb),url(assets/nd/ph42.webp) center / cover}
 }
+
+@media screen {
+/* 2-17 b3d */
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .views3 {background:var(--nd-silk),url(assets/nd/ph43.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-ucodes {background:var(--nd-silk),url(assets/nd/ph38.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-empty {background:var(--nd-silk),url(assets/nd/ph42.webp) right top / 54% auto no-repeat,#fffcf8!important}
+
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .views3,html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-ucodes {gap:14px;padding:18px;border-radius:20px;box-shadow:var(--ndv-edge)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .views3 button {background:var(--ndv-satin);color:#fff;font-size:26px;min-height:70px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .views3 .only3 {font-weight:700;color:var(--ndv-wine)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-flist button,html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-ucodes button{min-height:72px;font-size:27px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] :is(.nc-flist,.nc-ucodes) button[aria-pressed=true]{color:#fff;background:var(--ndv-satin);box-shadow:0 0 0 2px var(--nd-line)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-na-t .tag{background:var(--ndv-satin);color:#fff;box-shadow:0 0 0 2px var(--nd-line)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-na-t h3 {font-family:var(--ndv-type);font-weight:800;line-height:1.13;color:white}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-na-t p {font-size:27px;line-height:1.3}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .ctl3 button:focus-visible {outline:4px solid var(--ndv-wine)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-3d {box-shadow:0 0 0 2px var(--nd-line)}
+}
