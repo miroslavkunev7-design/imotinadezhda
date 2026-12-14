@@ -821,7 +821,9 @@ module.exports = async (req, res) => {
   if (b.action === "contract_template") {
     const templates = require("./_contract-templates.js");
     if (typeof b.kind !== "string" || !Object.hasOwn(templates, b.kind)) return send(res, 404, {ok:false, error:"Липсва образец за избрания документ."});
-    return send(res, 200, {ok:true, text:templates[b.kind]});
+    // Staff may fill a receipt entirely on their device. Don't upload photos
+    // to an unconfigured identity provider just to discover that it is offline.
+    return send(res, 200, {ok:true, text:templates[b.kind], readOnDevice:!GEM.KEY()});
   }
   if (b.action === "contract_identity") {
     const result = await require("./_contract-identity.js").scan(b, GEM);

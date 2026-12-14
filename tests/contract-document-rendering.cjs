@@ -41,3 +41,20 @@ test('On-device reader rejects different or unverified sides, duplicates and bla
   assert.throws(()=>pick([a,face(...b.lines.slice(0,-1))]),/Не се потвърди/);
   assert.throws(()=>pick([face('Лична карта')]),/Не се разчетоха/);
 });
+
+test('Read bilingual numbers without changing OCR digits or filling a place of birth',async()=>{
+  const {pick}=await import('../mobile/crm/contract-local.js');
+  const ref='Ме на документа / ОоситепЕ Мо. 123456789';
+  const front=face('Имена: ПРИМЕР ОБРАЗЦОВ ТЕСТОВ','ЕГН / Рег5опа! Мо. 0041010002',ref);
+  const back=face('Място на раждане','гр. ВАРНА','Постоянен адрес','обл. ШУМЕН общ. ШУМЕН','гр. ШУМЕН ул. ТЕСТОВА Ме 1',ref);
+  const fields=pick([front,back]);
+  assert.equal(fields.name,'ПРИМЕР ОБРАЗЦОВ ТЕСТОВ');
+  assert.equal(fields.egn,'0041010002');
+  assert.equal(fields.town,'ШУМЕН');
+  assert.equal(fields.street,'ТЕСТОВА');
+  assert.equal(fields.number,'1');
+  assert.equal(pick([face('Имена: ПРИМЕР ОБРАЗЦОВ ТЕСТОВ','ЕГН / Рег5опа! Мо. 0041010003')]).egn,undefined);
+  assert.throws(()=>pick([front,face(...back.lines.slice(0,-1),ref.replace('789','788'))],()=>true),/не съвпадат/);
+  assert.throws(()=>pick([front,face(...back.lines.slice(0,-1))],()=>false),/Не се потвърди/);
+  assert.equal(pick([front,face(...back.lines.slice(0,-1))],()=>true).number,'1');
+});

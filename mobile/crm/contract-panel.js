@@ -30,7 +30,7 @@ const body=()=>`<section class="td-idcard" hidden aria-label="Попълване
     </div>
     <p class="dc-hint" role="status"></p>
     <button class="dc-fill" type="button">${glyph('m4 12 5 5L20 6')}<span>Попълни</span></button>
-    <small class="dc-privacy">„Попълни“ изпраща снимките до Gemini. При прекъсване устройството опитва да ги разчете. Снимките не се записват в договора.</small>
+    <small class="dc-privacy"></small>
    </div>
   </section>`;
 
@@ -42,6 +42,8 @@ function attach(dialog,ctx){
   const card=$('.td-idcard'), page=$('.dc-layout'), start=$('.dc-start'), choices=$('#dc-list');
   const role=$('#dc-person'), roles=$('#dc-roles'), fill=$('.dc-fill'), hint=$('.dc-hint');
   const sides=[...dialog.querySelectorAll('.dc-photo')], images=new Map();
+  // An archived receipt may be reopened without fetching its template.
+  let deviceReceipt=true;
   let active=-1,notice='',issue=false,lock=false,blankText='',defaultKind='',lastEdited=null;
   const signal=new AbortController();
   for(const node of dialog.querySelectorAll('.td-hero,.td-title')){
@@ -62,6 +64,11 @@ function attach(dialog,ctx){
   function refresh(busy=lock){
     lock=busy;
     const sheet=ctx.current(),selected=roleKey(),validRole=F.supports(sheet,selected);
+    const privacy=$('.dc-privacy');
+    const info=!sheet?'Снимките се разчитат само при натискане на „Попълни“.':sheet.kind==='deposit'&&deviceReceipt
+      ? 'Снимките се разчитат на това устройство. В разписката се записват само попълнените данни.'
+      : '„Попълни“ изпраща снимките до Gemini. При прекъсване устройството опитва да ги разчете. Снимките не се записват в договора.';
+    if(privacy.textContent!==info)privacy.textContent=info;
     const wrong=sheet&&role.value.trim()&&!validRole;
     const ready=!!sheet&&images.size>0&&validRole;
     const allowed=sheet&&F.faceRoles(sheet).map(k=>F.roles[k]).join(' или ');
@@ -106,8 +113,10 @@ function attach(dialog,ctx){
     const s=ctx.snapshot();
     if(s.text.trim()&&(s.text!==blankText||s.parentId)&&!w.confirm('Да заменя текущия текст с празен образец? Можеш да отмениш промяната.'))return;
     ctx.run('template','Зареждам образеца…',async ticket=>{
-      const sheet=kind==='deposit'?F.receipt((await ctx.request({action:'contract_template',kind},ticket)).text):F.fromCRM(kind,w.NDContracts);
+      const template=kind==='deposit'?await ctx.request({action:'contract_template',kind},ticket):null;
       if(!ctx.valid(ticket))return;
+      const sheet=template?F.receipt(template.text):F.fromCRM(kind,w.NDContracts);
+      if(template)deviceReceipt=template.readOnDevice===true;
       blankText=F.text(sheet);
       defaultKind=kind;
       if(s.sheet)clear();
@@ -203,7 +212,7 @@ function attach(dialog,ctx){
       ctx.run('photo','Подготвям снимката…',async ticket=>{
         if(!/^image\/(?:jpeg|png|webp|avif|heic|heif)$/i.test(file.type)&&!/\.(jpe?g|heic|heif|avif|webp|png)$/i.test(file.name))
           throw Error('Избери снимка на картата в JPG, PNG или WebP.');
-        const jpeg=await w.TedFiles.header(file,{percent:100});
+        const jpeg=await w.TedFiles.header(file,{percent:100,card:true});
         if(!ctx.valid(ticket))return;
         const data=jpeg.split(',')[1];
         const other=images.get(node.dataset.photo==='front'?'back':'front');
@@ -226,28 +235,38 @@ function attach(dialog,ctx){
     showRoles(false);
     ctx.run('identity','Разчитам личната карта…',async ticket=>{
       const files=['front','back'].filter(k=>images.has(k)).map(side=>({side,data:images.get(side)}));
-      let response,local=false;
-      try{
-        response=await ctx.request({action:'contract_identity',kind:sheet.kind,images:files},ticket);
-      }catch(error){
-        // No fallback after an auth error, a rejected image or a mismatch.
-        if(!ctx.valid(ticket)||signal.signal.aborted)return;
-        if(![0,408,500,502,503,504].includes(error.status)||!w.Worker||!w.WebAssembly||!w.createImageBitmap)throw error;
-        ctx.status('Услугата не отговаря. Разчитам на устройството…');
+      let response,local=sheet.kind==='deposit'&&deviceReceipt;
+      if(!local){
+        try{
+          response=await ctx.request({action:'contract_identity',kind:sheet.kind,images:files},ticket);
+        }catch(error){
+          // No fallback after an auth error, a rejected image or a mismatch.
+          if(!ctx.valid(ticket)||signal.signal.aborted)return;
+          if(![0,408,429,500,502,503,504].includes(error.status))throw error;
+          local=true;
+        }
+      }
+      if(local){
+        if(!w.Worker||!w.WebAssembly||!w.createImageBitmap)
+          throw Error('Този браузър не поддържа разчитане на устройството. Използвай актуален браузър или попълни полетата ръчно.');
+        ctx.status('Разчитам на устройството…');
         const scan=new AbortController();
         const abort=()=>scan.abort();
         signal.signal.addEventListener('abort',abort,{once:true});
         const timer=setTimeout(abort,45000);
-        const stopped=new Promise((_,reject)=>scan.signal.addEventListener('abort',()=>reject(error),{once:true}));
+        const stopped=new Promise((_,reject)=>scan.signal.addEventListener('abort',()=>reject(Error('Времето за разчитане изтече.')),{once:true}));
         let rows,reader;
         try{
-          reader=await Promise.race([import('./contract-local.js?v=20261214g1'),stopped]);
+          reader=await Promise.race([import('./contract-local.js?v=20261214r3'),stopped]);
           rows=await Promise.race([reader.readLines(files,scan.signal),stopped]);
-        }catch{throw error}
+        }catch{
+          throw Error(scan.signal.aborted?'Времето за разчитане изтече. Опитай пак.':'Разчитането на устройството не се зареди. Провери връзката и опитай пак.');
+        }
         finally{clearTimeout(timer);signal.signal.removeEventListener('abort',abort)}
         if(!ctx.valid(ticket)||signal.signal.aborted)return;
-        response={fields:reader.pick(rows)};
-        local=true;
+        response={fields:reader.pick(rows,sheet.kind==='deposit'?()=>w.confirm(
+          'Не се чете общ номер на двете снимки. Потвърди, че лицето и гърбът са от една и съща лична карта, за да попълниш разписката.'
+        ):null)};
       }
       if(!ctx.valid(ticket)||sheet!==ctx.current()||selected!==roleKey())return;
       const {sheet:updated,filled,kept,missing}=F.fill(sheet,selected,response.fields||{});
@@ -326,7 +345,7 @@ function attach(dialog,ctx){
     if(!slot||lock)return;
     const sheet=ctx.current(),p=sheet.parts[Number(slot.dataset.slot)];
     if(!p?.key)return;
-    const value=slot.textContent.replace(/[\n\r\t]/g,' ').replace(/\u00a0/g,' ');
+    const value=slot.textContent.trim()?slot.textContent.replace(/[\n\r\t\u00a0]/g,' '):'';
     const updated=F.set(sheet,p.key,value,w.NDContracts.words);
     if(F.text(updated).length>100000){
       slot.textContent=p.value;ctx.status('Максималната дължина е 100 000 знака.',true);return;

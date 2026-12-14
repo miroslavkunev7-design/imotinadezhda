@@ -167,7 +167,7 @@ const printCSS=`
 .nd-doc.deposit .dc-heading{letter-spacing:.08em;font-size:1.55em}
 .nd-doc .dc-value{font-weight:bold;white-space:pre-wrap;overflow-wrap:anywhere}
 .nd-doc .dc-empty{display:inline-block;vertical-align:baseline;line-height:1;height:1.06em;min-width:5.5em;max-width:100%;position:relative;box-sizing:border-box}
-.nd-doc .dc-empty::before,.nd-doc .dc-ink::before{content:"${leader}";position:absolute;bottom:-.18em;left:0;right:0;overflow:hidden;text-align:left;text-indent:0;font:normal 1em/1 "Times New Roman",Times,"Liberation Serif",serif;color:#242124;letter-spacing:.055em;white-space:nowrap;pointer-events:none;user-select:none}
+.nd-doc .dc-empty::before,.nd-doc .dc-ink::before{content:"${leader}";position:absolute;bottom:-.06em;left:0;right:0;overflow:hidden;text-align:left;text-indent:0;font:normal 1em/1 "Times New Roman",Times,"Liberation Serif",serif;color:#242124;letter-spacing:.11em;white-space:nowrap;pointer-events:none;user-select:none}
 .nd-doc .dc-ink{position:relative;display:inline-block;width:7em;max-width:100%;height:1em;vertical-align:baseline}
 .nd-doc .dc-ink>span{display:none}
 .nd-doc .dc-signatures{break-inside:avoid;margin-top:1.5em}

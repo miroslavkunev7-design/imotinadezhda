@@ -57,7 +57,7 @@
     return source;
   }
   // Draw only the selected fraction from the top, retaining the proportions of the visible area.
-  function encode(source, percent) {
+  function encode(source, percent, isCard=false) {
     const width = source.width, h = Math.max(1, Math.round(source.height * percent / 100));
     let scale = Math.min(1, 1800 / width, 1800 / h);
     for (let n = 0; n < 5; n++) {
@@ -66,10 +66,10 @@
       g.drawImage(source,0,0,width,h,0,0,c.width,c.height);
       const data = c.toDataURL('image/jpeg', n === 0 ? 0.94 : 0.87);
       c.width = c.height = 1;
-      if (data.startsWith('data:image/jpeg;base64,') && data.length <= 320000) return data;
+      if (data.startsWith('data:image/jpeg;base64,') && data.length <= (isCard?1400000:320000)) return data;
       scale *= 0.72;
     }
-    fail('Шапката е твърде голяма. Избери по-малка част от изображението.');
+    fail(isCard?'Избери по-малка снимка на картата.':'Шапката е твърде голяма. Избери по-малка част от изображението.');
   }
 
   // Browser-native, bounded ZIP reads. Only requested Word XML parts and embedded images are expanded.
@@ -240,7 +240,7 @@
     if (type==='pdf') return pdf(file,true,percent);
     if (type==='txt') fail('За шапка избери снимка, PDF или DOCX.');
     const src=type==='docx'?await wordHead(file):await image(file);
-    try { return encode(src,percent??100); }
+    try { return encode(src,percent??100,options.card===true); }
     finally { if (src.close) src.close(); }
   }
   async function read(file) {

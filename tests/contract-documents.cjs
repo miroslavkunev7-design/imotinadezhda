@@ -49,6 +49,21 @@ test('Every non-space character in the supplied deposit receipt is preserved',()
   assert.equal(squash(proof),squash(doc.deposit.replace(/[.…]{2,}/g,'')));
   assert.equal((proof.match(/Подпис: /g)||[]).length,2);
 });
+
+test('Only staff get the receipt OCR mode, no credentials or provider call are needed',async()=>{
+  const key=gem.KEY;
+  try{
+    for(const configured of [false,true]){
+      gem.KEY=()=>configured?'simulated-key':'';
+      const request={action:'contract_template',kind:'deposit'};
+      const {json,calls}=await ask(request);
+      assert.equal(json.readOnDevice,!configured);
+      assert.equal(calls.length,0);
+      assert.equal(JSON.stringify(json).includes('simulated-key'),false);
+      assert.equal((await ask(request,ok,false)).json.readOnDevice,undefined);
+    }
+  }finally{gem.KEY=key;}
+});
 test('Legacy Ted instructions also recognize the exact agency receipt spelling and spacing',async()=>{
   const instruction='депозита е в размер на 1000€ , имота е търговско помещение магазин , в гр.Шумен кв.Тракия 86 кв. м. цена 80 000€. ако нещо липсва го остааавя празно. Подреди абзаците като договор!';
   const input={action:'contract_edit',editVersion:2,document:doc.deposit, instruction,files:[],references:[],selection:''};
