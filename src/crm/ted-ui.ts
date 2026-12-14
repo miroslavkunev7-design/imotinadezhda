@@ -521,7 +521,9 @@ function mount(client:any,form:any){
  const ob=new ResizeObserver(size);ob.observe(document.getElementById('mwin')!);size();const teardown=unmount;
  const back=()=>{ob.disconnect();teardown();form()};
  mounted.ob=ob;root.render(h(App,{client,form:back}));
- requestAnimationFrame(()=>{if(host.isConnected)(document.documentElement.classList.contains('desk')?document.querySelector('#mwin .m-actions'):host)?.scrollIntoView({block:'start'})})
+ // Scroll just the client window. Keep its controls clear of the deal buttons.
+ const align=()=>{const frame=document.getElementById('mscroll');if(host.isConnected&&frame)frame.scrollTop+=host.getBoundingClientRect().top-frame.getBoundingClientRect().top};
+ requestAnimationFrame(()=>requestAnimationFrame(align))
 }
 W.NDDealWorkspace={mount,unmount:()=>{mounted?.ob?.disconnect();unmount()},skill};
 if(W.NDAsh){W.NDAsh[skill]=W.NDDealWorkspace}

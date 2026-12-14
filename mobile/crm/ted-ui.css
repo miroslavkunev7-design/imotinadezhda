@@ -136,3 +136,13 @@ html body .dw .dw-top .dw-row:not(.dw-strip) .dw-small{margin-right:1em}
 .dw .dw-rate{white-space:normal!important}
 .dw .dw-card>.dw-head .dw-title{flex-wrap:wrap}
 @media(max-width:600px){.dw .dw-card>.dw-head .dw-title .dw-rate{width:100%;margin-left:0}.dw .dw-card>.dw-head .dw-more{max-width:6.7em}.dw .dw-feed{overscroll-behavior:auto}.dw .dw-strip{scrollbar-width:none}.dw .dw-top .dw-row.dw-strip{flex-wrap:wrap;overflow-x:visible}}
+
+/* The window buttons float above the right edge of the first row. */
+#m-tabhost>.dw .dw-top>.dw-row:first-child{padding-inline-end:6.9em;min-height:3.25em}
+#m-tabhost>.dw .dw-top .dw-small{margin-right:0;white-space:nowrap;flex-shrink:0}
+.dw .dw-card>.dw-head .dw-more{max-width:none;flex:none;white-space:nowrap}
+@media(max-width:480px){
+ #m-tabhost>.dw .dw-top>.dw-row:first-child{padding-inline-end:7.15em}
+ #m-tabhost>.dw .dw-top strong{font-size:1.04em}
+ #m-tabhost>.dw .dw-top>.dw-row:first-child small{display:none}
+}
