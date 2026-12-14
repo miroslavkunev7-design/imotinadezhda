@@ -1765,3 +1765,21 @@ html body.nd-talk #stage #canvas #olist .oc:nth-child(3n+2) {background:linear-g
 html body.nd-talk #stage #canvas #olist .oc:nth-child(3n) {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf58f),url(assets/nd/ph43.webp) right center / 56% auto no-repeat,#fffcf8!important}
 html body.nd-talk #stage #canvas #olist .empty {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf58f),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
 }
+
+@media screen {
+html:not(.desk):not(.mini) body.nd-talk #stage #canvas .oflow:has(.ocols.reading) .otools{display:none!important}
+html:not(.desk):not(.mini) body.nd-talk #stage #canvas .ocols.reading #odet{height:var(--talk-height)!important;max-height:var(--talk-height)!important;overflow:hidden!important;display:flex!important;flex-direction:column;scroll-margin-top:12px}
+html body.nd-talk #stage #canvas #odet #c-msgs{min-height:0!important;flex:1 1 0;overflow-y:auto!important;scrollbar-width:thin}
+html body.nd-talk #stage #canvas #odet :is(.od-h,.c-info,#c-comp){flex:none;position:relative;inset:auto}
+html body.nd-talk #stage #canvas #odet #c-comp #c-text{font-weight:500;line-height:1.28!important}
+html body.nd-talk #stage #canvas #odet :is(.cb,.cb .att,.od-h h2){overflow-wrap:anywhere;min-width:0}
+html body.nd-talk #stage #canvas #odet :is(.cb.out,#c-send,[data-client]){background:var(--ndv-satin)!important;color:white!important}
+html body.nd-talk #stage #canvas #odet .cb.out .tm{color:#ffe8bc!important}
+html.mini body.nd-talk #stage #canvas #odet #c-text{min-height:76px!important}
+html.mini body.nd-talk #stage #canvas #odet .c-info :is(button,a){font-size:26px!important;height:58px!important;padding-inline:12px}
+html.mini body.nd-talk #stage #canvas .top{display:none!important}
+html body.nd-talk #stage #canvas #odet .c-info {background:linear-gradient(95deg,#fffcfa 15%,#fffcfae0 61%,#fffcfac4),url(assets/nd/ph29.webp) right center / cover no-repeat,#fffcf8!important}
+html body.nd-talk #stage #canvas #odet #c-msgs {background:linear-gradient(95deg,#fffcfa 15%,#fffcfae0 61%,#fffcfac4),url(assets/nd/ph38.webp) right center / cover no-repeat,#fffcf8!important}
+html body.nd-talk #stage #canvas #odet #c-comp {background:linear-gradient(95deg,#fffcfa 15%,#fffcfae0 61%,#fffcfac4),url(assets/agreements/12.webp) right center / cover no-repeat,#fffcf8!important}
+html body.nd-talk #stage #canvas #odet .od-h {background:linear-gradient(95deg,#fffcfa 15%,#fffcfae0 61%,#fffcfac4),url(assets/nd/ph31.webp) right center / cover no-repeat,#fffcf8!important}
+}

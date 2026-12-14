@@ -970,7 +970,7 @@ html.mini .cb{max-width:84%}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-chat.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r36">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r37">
 </head>
 <body class="nd-frame nd-talk">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1229,7 +1229,7 @@ html.mini .cb{max-width:84%}
       canvas.style.width=canvas.style.height=canvas.style.paddingTop='';top.style.height='';
       texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
       var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W,off=((root.clientWidth-(window.NDRAIL||0))-vw2)/2;
-      canvas.style.zoom=k2;canvas.style.marginLeft=(off/k2)+'px';
+      canvas.style.setProperty('--talk-height',Math.max(740,innerHeight/k2-DOCK-92)+'px');canvas.style.zoom=k2;canvas.style.marginLeft=(off/k2)+'px';
       dockC.style.transform='scale('+k2+')';dockC.style.left=off+'px';
       dock.style.height=(DOCK*k2)+'px';stage.style.paddingBottom=(DOCK*k2)+'px';root.style.setProperty('--dockH',(118*k2)+'px');
     }
@@ -1312,7 +1312,8 @@ html.mini .cb{max-width:84%}
       h+='<div class="cb '+(md.dir==='out'?'out':'in')+'">'+(md.text?esc(md.text):'')+(at.length?'<div class="att">'+at.map(attHtml).join('')+'</div>':'')+
         '<span class="tm">'+(md.dir==='out'&&md.by?esc(md.by)+' · ':'')+hm(m.at)+'</span></div>'});
     area.innerHTML=h||'<div class="c-empty">'+(loadedFor===c.id?'Още няма съобщения в този разговор.':'Зареждане…')+'</div>';
-    if((desk||MINI)&&nearEnd)area.scrollTop=area.scrollHeight;
+    if(nearEnd){area.scrollTop=area.scrollHeight;
+      area.querySelectorAll('img').forEach(function(im){im.addEventListener('load',function(){if(area.scrollHeight-area.scrollTop-area.clientHeight<Math.max(100,im.offsetHeight+40))area.scrollTop=area.scrollHeight},{once:true})})}
   }
   function renderDet(){
     var c=byId(sel),box=$('odet');
@@ -1328,7 +1329,7 @@ html.mini .cb{max-width:84%}
         (d.phone?'<a href="tel:'+esc(d.phone)+'">'+ic('phone')+esc(d.phone)+'</a>':'')+
         '<button type="button" class="realpill" data-real>'+ic('external-link')+'Отвори в '+esc(rlabel(c))+'</button></div>'+
       '<div class="c-msgs" id="c-msgs" aria-label="Съобщения"></div>'+
-      '<form class="c-comp" id="c-comp"><div class="c-err" id="c-err" role="alert"></div><span class="c-ta"><textarea id="c-text" rows="1" placeholder="Напишете отговор до '+esc(cname(c))+'…" aria-label="Отговор"></textarea></span>'+
+      '<form class="c-comp" id="c-comp"><div class="c-err" id="c-err" role="alert"></div><span class="c-ta"><textarea id="c-text" rows="1" placeholder="Отговор…" aria-label="Отговор"></textarea></span>'+
         '<button type="submit" class="c-send" id="c-send"'+(sending.has(c.id)?' disabled':'')+'>'+ic('arrow-r')+'Изпрати</button></form>';
     var ta=$('c-text');if(ta&&drafts[c.id]){ta.value=drafts[c.id];ta.style.height=Math.min(220,ta.scrollHeight)+'px'}
     if(errs[c.id])showErr(c);
@@ -1345,7 +1346,10 @@ html.mini .cb{max-width:84%}
     sel=id;msgs=[];loadedFor=null;renderList();renderDet();
     var c=byId(id);if(!c)return;
     loadMsgs(id).catch(function(e){say('Грешка: '+(e.message||e))});markRead(c);
-    if(!desk&&!MINI)window.scrollTo({top:0});
+    if(!MINI){
+      history.replaceState(null,'',location.pathname+location.search+'#'+encodeURIComponent(id));
+      if(!desk)requestAnimationFrame(function(){$('odet').scrollIntoView({block:'start',behavior:'instant'})});
+    }
     miniBar();
   }
   function renderAll(){renderRail();renderList();renderDet();if(sel)loadMsgs(sel).catch(function(){})}
@@ -1353,9 +1357,9 @@ html.mini .cb{max-width:84%}
   $('olist').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('oc')){e.preventDefault();e.target.click()}});
   $('o-q').addEventListener('input',renderList);
   $('odet').addEventListener('click',function(e){
-    if(e.target.closest('[data-back]')){var id=sel;sel=null;renderList();renderDet();var original=$('olist').querySelector('[data-id="'+CSS.escape(id)+'"]');if(original)original.focus({preventScroll:true});return}
+    if(e.target.closest('[data-back]')){if(!MINI)history.replaceState(null,'',location.pathname+location.search);var id=sel;sel=null;renderList();renderDet();var original=$('olist').querySelector('[data-id="'+CSS.escape(id)+'"]');if(original)original.focus({preventScroll:true});return}
     if(miniAct(e))return;
-    var cl=e.target.closest('[data-client]');if(cl){var u='crm-klienti.html#'+cl.getAttribute('data-client');if(MINI){try{(window.top.goTo||function(x){window.top.location.href=x})(u)}catch(x){window.open(u,'_top')}}else window.goTo(u);return}
+    var cl=e.target.closest('[data-client]');if(cl){var u='crm-klienti.html#'+encodeURIComponent(cl.getAttribute('data-client'));if(MINI){try{(window.top.goTo||function(x){window.top.location.href=x})(u)}catch(x){window.open(u,'_top')}}else window.goTo(u);return}
     var mn=e.target.closest('[data-manual]');if(mn){var mc=byId(sel);if(mc)manualSend(mc);return}
     var rl=e.target.closest('[data-real]');if(rl){var rc=byId(sel);if(rc&&window.NDRealChat&&!NDRealChat.open(rc))window.open(NDRealChat.url(rc),'_blank');return}
     var im=e.target.closest('[data-open]');if(im){window.open(im.getAttribute('data-open'),'_blank','noopener');return}
@@ -1421,9 +1425,15 @@ html.mini .cb{max-width:84%}
   ND.ready().then(loadChats).then(function(){
     ND.busy(0);
     var h=(location.hash||'').slice(1);
+    if(h&&!byId(h)){try{h=decodeURIComponent(h)}catch(e){}}
     if(h&&byId(h)){history.replaceState(null,'',location.pathname+location.search);if(MINI)plat=byId(h).platform;select(h)}
     else if(h){say('Разговорът не е сред достъпните съобщения.');renderAll()}
     else if(desk){var v=visible();if(v[0])select(v[0].id)}
+    window.addEventListener('hashchange',function(){
+      var key=location.hash.slice(1),target=chats.find(function(c){return c.id===key||encodeURIComponent(c.id)===key});
+      if(target&&sel!==target.id)select(target.id);
+      if(!target){sel=null;renderList();renderDet();if(key)say('Разговорът не е достъпен.')}
+    });
     live();
   }).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
   setInterval(function(){if(!document.hidden)loadChats().catch(function(){})},30000);
