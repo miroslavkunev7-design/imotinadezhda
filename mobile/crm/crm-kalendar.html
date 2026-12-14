@@ -1445,6 +1445,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     [].forEach.call($('ev-dyn').querySelectorAll('[data-f]'),function(el){var v=el.value.trim();if(v)o[el.dataset.f]=v});return o}
   /* избран имот / клиент → попълва празните графи (цена, собственик, телефони, адрес) */
   var PMAP=Object.create(null),CMAP=Object.create(null),BUID=Object.create(null),entities={},activeEvent;
+  var companyDraft=null;
   var linkInfo={client:['Клиент','klienti'],prop:['Имот','imoti'],broker:['Брокер','brokeri']};
   function eventChoices(e){
     activeEvent=e||{};
@@ -1476,8 +1477,9 @@ html.desk .ewin .mscroll{overflow:hidden}
       if(url){x.href=url;x.target='_blank';x.rel='noopener'}
       box.appendChild(x);
     }
-    var a=activeEvent||{},time=$('ev-from').value+' – '+$('ev-to').value;
+    var a=activeEvent||{},firm=companyDraft||{id:a.company_id,name:a.company_name},time=$('ev-from').value+' – '+$('ev-to').value;
     item(($('ev-date').value||'').split('-').reverse().join('.')+(a.done?' · Изпълнено':a.confirmed===true?' · Потвърдено':''),time);
+    if(firm.id)item('Компания',firm.name||firm.id,'crm-kompanii.html#'+encodeURIComponent(firm.id));
     ['prop','client','broker'].forEach(function(k){
       var r=related(k),t=linkInfo[k];item(t[0],$('ev-'+k).value,r&&'crm-'+t[1]+'.html#'+encodeURIComponent(r.id));
     });
@@ -1502,7 +1504,7 @@ html.desk .ewin .mscroll{overflow:hidden}
   $('ev-tlist').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}});
   $('ev-from').addEventListener('change',function(){var i=times.indexOf(this.value);if(mins($('ev-to').value)<=mins(this.value))$('ev-to').value=times[Math.min(i+2,times.length-1)]});
   function openE(id,preset,from){
-    elast=from||document.activeElement;editId=id;var e=id?events.filter(function(x){return x.id===id})[0]:null;preset=preset||{};
+    companyDraft=preset&&preset.company||null;elast=from||document.activeElement;editId=id;var e=id?events.filter(function(x){return x.id===id})[0]:null;preset=preset||{};
     $('ev-title').textContent=e?'Редакция на събитие':'Ново събитие / Задача';
     $('ev-del').hidden=!e;$('ev-err').textContent='';
     [].forEach.call(evcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
@@ -1511,6 +1513,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     $('ev-from').value=e?e.from:(preset.from||'10:00');
     var fi=times.indexOf($('ev-from').value);$('ev-to').value=e?e.to:times[Math.min(fi+2,times.length-1)];
     $('ev-client').value=e?e.client:'';$('ev-prop').value=e?e.prop:'';$('ev-broker').value=e&&e.broker||'';
+    if(companyDraft)$('ev-name').value='Среща · '+companyDraft.name;
     eventChoices(e);
     var ty=e?e.type:preset.type;
     if(ty)pickType(ty);else{selType=null;$('ev-tlabel').textContent='Избери ангажимент…';[].forEach.call($('ev-tlist').children,function(li){li.classList.remove('on')});$('ev-tcard').hidden=true;setTimeout(function(){listOpen(true)},120)}
@@ -1552,6 +1555,7 @@ html.desk .ewin .mscroll{overflow:hidden}
       var r=related(k),o=$('ev-'+k).selectedOptions[0];if(o&&o.dataset.legacy)return;
       if(r)rec[k+'_id']=r.id;else delete rec[k+'_id'];
     });
+    if(companyDraft){rec.company_id=companyDraft.id;rec.company_name=companyDraft.name}
     var agent=related('broker');
     if(agent&&agent.user_id&&agent.user_id!==me){rec.assignee=agent.user_id;rec.assignee_name=bk}
     else if(agent&&agent.user_id===me||old.broker!==bk||old.broker_id&&old.broker_id!==rec.broker_id){delete rec.assignee;delete rec.assignee_name}
@@ -1607,6 +1611,12 @@ html.desk .ewin .mscroll{overflow:hidden}
     $('ev-prop').innerHTML='<option value="">Избери имот…</option>'+PROPS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
     render();
     if(targetEvent&&kMatch(targetEvent))openE(targetEvent.id,null,$('nd-date'));
+    else if(query.get('company'))ND.load('companies').then(function(rows){
+      var co=rows.find(function(c){return c.id===query.get('company')});
+      if(!co)return say('Компанията не е достъпна.');
+      if(ewin.hidden){openE(null,{type:co.cat==='build'?'builder':'other',company:co},$('nd-date'));
+        fillDyn({builder:co.name,meet_place:co.address});}
+    }).catch(function(){say('Компанията не се зареди.')});
   }).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
 })();
 </script>

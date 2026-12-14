@@ -864,7 +864,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-kompanii.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r30">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r31">
 </head>
 <body class="nd-frame nd-firms">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1204,13 +1204,13 @@ html.desk .fwin .mscroll{overflow:hidden}
     box.innerHTML='<header class="od-h">'+ic(ct.icon)+'<h2>'+esc(c.name)+'</h2>'+
         '<button type="button" data-edit aria-label="Редактирай компанията" title="Редактирай">'+ic('pencil')+'</button>'+
         '<button type="button" data-collapse aria-label="Свий" title="Свий">'+ic('chevron-up')+'</button></header>'+
-      '<div class="od-case"><div class="od-info"><span class="od-ph" style="background-image:url('+img(c.cat==='bank'||c.cat==='invest'||c.cat==='service'?'co-desc.jpg':ct.photo)+')"></span>'+
-        '<div class="od-c"><h4 class="v3-st">'+ic('building-2')+'Данни за контакт</h4>'+row('tag',ct.label,'','Вид дейност')+row('pin',c.address,'','Адрес')+row('phone',c.phone,c.phone?'tel:'+c.phone.replace(/\s/g,''):'','Телефон')+row('mail',c.email,c.email?'mailto:'+c.email:'','Имейл')+
+      '<div class="od-case"><div class="firm-links"><a href="crm-kalendar.html#company='+encodeURIComponent(c.id)+'">Планирай среща</a><button type="button" data-fdocs>Всички документи</button><a href="crm-nc.html">Всички проекти</a></div><div class="od-info"><span class="od-ph" style="background-image:url('+img(c.cat==='bank'||c.cat==='invest'||c.cat==='service'?'co-desc.jpg':ct.photo)+')"></span>'+
+        '<div class="od-c"><h4 class="v3-st">'+ic('building-2')+'Данни за контакт</h4>'+row('tag',ct.label,'','Вид дейност')+row('pin',[c.city&&!(c.address||'').includes(c.city)?c.city:'',c.address].filter(Boolean).join(', '),'','Адрес')+row('phone',c.phone,c.phone?'tel:'+c.phone.replace(/\s/g,''):'','Телефон')+row('mail',c.email,c.email?'mailto:'+c.email:'','Имейл')+
           (c.web?'<a href="'+esc(web)+'" target="_blank" rel="noopener">'+ic('link')+'<i class="v3-l">Уебсайт:</i><b class="v3-v">'+esc(c.web)+'</b></a>':row('link','','','Уебсайт'))+'</div>'+
         '<div class="od-d">'+ic('file-text')+'<b>Описание</b><p>'+(c.desc?esc(c.desc):'<button type="button" class="v3-add" data-edit>+ добави</button>')+'</p></div></div>'+
       '<div class="v3-esec"><div class="od-eh">'+ic('users')+'<h3>Служители ('+c.emps.length+')</h3><button type="button" class="od-add" data-addemp>'+ic('plus')+'Добави служител</button></div>'+
       '<div class="od-emps">'+(c.emps.length?c.emps.map(function(e,i){
-        return '<button type="button" class="oe" data-emp="'+e.id+'"><span class="ep" style="background-image:url('+img('co-emp'+(i%3)+'.jpg')+')"></span>'+ic('user-round')+
+        return '<button type="button" class="oe" data-emp="'+esc(e.id)+'"><span class="ep" style="background-image:url('+img('co-emp'+(i%3)+'.jpg')+')"></span>'+ic('user-round')+
           '<span class="en"><b>'+esc(e.name)+'</b><span>'+esc(e.role||'—')+'</span></span><i class="sep"></i>'+
           '<span class="ek">'+(e.phone?'<span>'+ic('phone')+esc(e.phone)+'</span>':'')+(e.email?'<span>'+ic('mail')+esc(e.email)+'</span>':'')+(e.phone||e.email?'':'<span class="v3-add">+ добави контакт</span>')+'</span><span class="ar">'+ic('chev-r')+'</span></button>'}).join('')
         :'<p class="none">Няма добавени служители.</p>')+'</div></div></div>';
@@ -1222,6 +1222,7 @@ html.desk .fwin .mscroll{overflow:hidden}
   $('olist').addEventListener('click',function(e){var c=e.target.closest('.oc');if(c)select(c.dataset.id,true)});
   $('olist').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('oc')){e.preventDefault();e.target.click()}});
   $('odet').addEventListener('click',function(e){
+    if(e.target.closest('[data-fdocs]')){NDGlobal.documents();return}
     if(e.target.closest('[data-collapse]')){sel=null;renderList();renderDet();return}
     if(e.target.closest('[data-edit]')){openF('company',sel);return}
     if(e.target.closest('[data-addemp]')){openF('emp',null);return}
@@ -1316,12 +1317,13 @@ html.desk .fwin .mscroll{overflow:hidden}
     if(b.classList.contains('on')){if(!fwin.hidden)closeF();scrollTo({top:0,behavior:'smooth'});return}
     say(b.getAttribute('data-nav')+' – страницата предстои')})});
 
-  renderList();renderDet();fit();
+  renderList();fit();
   ND.busy(1);
   ND.ready().then(function(){return ND.load('companies')}).then(function(list){
     ND.busy(0);cos=list;cos.forEach(function(c){if(!Array.isArray(c.emps))c.emps=[]});
     var h=(location.hash||'').slice(1);sel=cos.some(function(c){return c.id===h})?h:null;
     renderList();renderDet();
+    if(h&&!sel)say('Няма достъпна компания с този номер.');
     if(sel&&!desk)requestAnimationFrame(function(){$('odet').scrollIntoView({block:'start'})});
     window.addEventListener('hashchange',function(){
       var key=location.hash.slice(1);sel=cos.some(function(c){return c.id===key})?key:null;

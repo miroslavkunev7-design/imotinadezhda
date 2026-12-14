@@ -1612,3 +1612,29 @@ html:not(.desk) body.nd-firms #canvas{min-height:var(--firm-min,100vh)!important
 html.desk body.nd-firms #canvas :is(#olist,#odet){max-height:calc(var(--lh,800px) - 102px)!important;overflow-y:auto!important}
 html body.nd-firms #canvas .otools .o-q input{font-size:30px!important}
 }
+
+@media screen {
+html body.nd-firms #odet .firm-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px}
+html body.nd-firms #odet .firm-links>*{display:grid;place-items:center;min-height:84px;font:700 29px/1.16 var(--lx-font,sans-serif);color:var(--ndv-wine);text-align:center;padding:8px;border:1px solid #dcb987;border-radius:12px}
+html body.nd-firms #odet :is(.od-h h2,.v3-v,.en b,.en span,.ek span,.od-d p),html body.nd-firms #fwin :is(#f-title,.vv){min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.26!important;text-overflow:clip!important;max-height:none!important;height:auto!important}
+html body.nd-firms #odet :is(.od-h,.oe,.ek,.en),html body.nd-firms #fwin :is(.f-bar,.ef){height:auto!important;min-height:104px;padding-block:12px}
+html body.nd-firms #odet .oe{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1.3fr) 56px;gap:14px;padding:20px;align-items:center}
+html body.nd-firms #odet .oe :is(.en,.ek){min-height:0;width:auto!important;min-width:0!important}
+html body.nd-firms #odet .oe .sep{display:none}
+html body.nd-firms #odet .oe .ek span{font-size:29px!important;display:flex}
+html body.nd-firms #fwin .f-bar #f-title{max-width:62%!important;font-size:39px!important}
+html body.nd-firms #fwin #f-body .ef{max-width:100%!important}
+html body.nd-firms #fwin #f-body .ef .vv{overflow:visible!important}
+html body.nd-firms #odet .od-case :is(.od-d,.v3-esec,.od-c){background-color:#fffcf8!important}
+html body.nd-firms #odet .od-case .firm-links a:first-child {background:var(--nd-silk),url(assets/nd/ph33.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #odet .od-case .firm-links button {background:var(--nd-silk),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #odet .od-case .firm-links a:last-child {background:var(--nd-silk),url(assets/nd/ph43.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #odet .od-case .od-d {background:var(--nd-silk),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #odet .od-case .v3-esec {background:var(--nd-silk),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #odet .od-case .od-c {background:var(--nd-silk),url(assets/nd/ph31.webp) right center / 56% auto no-repeat,#fffcf8!important}html body.nd-firms #fwin #f-body:has(#f-cat) {background:var(--nd-silk),url(assets/nd/ph43.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #fwin #f-body:has(#f-role) {background:var(--nd-silk),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+}
+
+@media screen {
+html body.nd-firms #fwin #f-body .ef .vv,html body.nd-firms #odet .v3-v{background:linear-gradient(95deg,#fffcfaec,#fffcfac9)!important;padding:4px 8px;border-radius:8px;box-decoration-break:clone}
+}
