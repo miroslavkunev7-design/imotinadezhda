@@ -923,7 +923,7 @@ html.desk .ewin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-kal-planner.css"/>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
-<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw3">
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 </head>
 <body class="nd-frame nd-calendar crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1130,6 +1130,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     <form class="evcv" id="evcv" novalidate>
       <header class="ev-bar"><svg class="i"><use href="#calendar-plus"/></svg><h2 id="ev-title">Ново събитие / Задача</h2></header>
       <div class="ev-photo" style="background-image:url(assets/k-notepad.jpg)"></div>
+      <div id="nr-event" class="nr-host"></div>
       <div id="ev-brief" aria-live="polite"></div>
       <div class="ev-body">
         <div class="ev-left">
@@ -1204,6 +1205,8 @@ html.desk .ewin .mscroll{overflow:hidden}
   });
 })();
 </script>
+<script src="ted-react.js?v=20261214dw2"></script>
+<script src="nd-records.js?v=20261214dw4"></script>
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js?v=20261214s2"></script>
@@ -1519,10 +1522,30 @@ html.desk .ewin .mscroll{overflow:hidden}
     eventChoices(e);
     var ty=e?e.type:preset.type;
     if(ty)pickType(ty);else{selType=null;$('ev-tlabel').textContent='Избери ангажимент…';[].forEach.call($('ev-tlist').children,function(li){li.classList.remove('on')});$('ev-tcard').hidden=true;setTimeout(function(){listOpen(true)},120)}
+    if(window.NDRecords&&NDRecords.summary){
+      var fields=[];
+      if(e){
+        $('ev-title').textContent='Събитие';
+        if(e.company_name)fields.push({label:'Компания',icon:'building-2',value:e.company_name});
+        fields.push({label:'Дата',icon:'calendar-days',value:String(e.date||'').split('-').reverse().join('.')},
+          {label:'Час',icon:'clock',value:[e.from,e.to].filter(Boolean).join(' – ')});
+        ['client','prop','broker','extra'].forEach(function(k){
+          var node=$('ev-'+k),label=evcv.querySelector('label[for="ev-'+k+'"]');
+          fields.push({label:label?label.textContent.trim():k,value:e[k]||node.value,icon:({client:'users',prop:'house',broker:'contact-round',extra:'pin'})[k]});
+        });
+        [].forEach.call($('ev-dyn').querySelectorAll('[data-f]'),function(n){
+          if(n.value)fields.push({label:n.closest('.ef').querySelector('label').textContent.trim(),value:n.value});
+        });
+        if(e.desc)fields.push({label:'Описание / Бележки',icon:'file-text',value:e.desc});
+      }
+      NDRecords.summary($('nr-event'),e?'Данни за събитието':'',e&&e.title||'Събитие',ty?typeOf(ty).label:'',fields,function(){
+        $('ev-title').textContent='Редакция на събитие';fitE();$('ev-name').focus({preventScroll:true});
+      });
+    }
     eback.hidden=false;ewin.hidden=false;root.classList.add('locked');
     fitE();escroll.scrollTop=0;
     requestAnimationFrame(function(){eback.classList.add('show');ewin.classList.add('show')});
-    if(ty)setTimeout(function(){$('ev-name').focus({preventScroll:true})},80);
+    if(ty&&!$('nr-event').firstChild)setTimeout(function(){$('ev-name').focus({preventScroll:true})},80);
   }
   function closeE(){
     tpick.hidden=true;
@@ -1541,7 +1564,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     }else{ewin.style.width=ewin.style.height=ewin.style.left=ewin.style.top='';var zz=ewin.clientWidth/1024;evcv.style.zoom=zz;ewin.style.setProperty('--ez',zz)}
   }
   evcv.addEventListener('submit',function(ev){
-    ev.preventDefault();
+    ev.preventDefault();if($('nr-event').firstChild)return;
     var errs=[];[].forEach.call(evcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
     if(!selType){errs.push('изберете тип');$('ev-tsel').classList.add('bad')}
     if(!$('ev-name').value.trim()){errs.push('въведете заглавие');$('ev-name').classList.add('bad')}

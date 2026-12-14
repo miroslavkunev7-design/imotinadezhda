@@ -866,7 +866,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-lux.css"/>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
-<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw3">
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 </head>
 <body class="nd-frame nd-firms crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1025,6 +1025,7 @@ html.desk .fwin .mscroll{overflow:hidden}
     <form class="fcv" id="fcv" novalidate>
       <header class="f-bar"><svg class="i" id="f-ic"><use href="#building-2"/></svg><h2 id="f-title">Нова компания</h2></header>
       <div class="f-photo" id="f-photo"></div>
+      <div class="nr-host nr-bar" id="nr-edit-host"></div>
       <div class="f-body" id="f-body"></div>
       <p class="ev-err" id="f-err" role="alert"></p>
       <div class="ev-acts">
@@ -1073,6 +1074,7 @@ html.desk .fwin .mscroll{overflow:hidden}
   });
 })();
 </script>
+<script src="ted-react.js?v=20261214dw2"></script>
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js?v=20261214s2"></script>
@@ -1262,8 +1264,18 @@ html.desk .fwin .mscroll{overflow:hidden}
     if(!id)setTimeout(function(){$('f-name').focus({preventScroll:true})},80);
   }
   /* режим преглед на формата: стойности с дебел шрифт; клик върху стойност отваря полето */
-  function fView(on){var b=$('f-body');b.classList.toggle('view',on);if(!on)return;
-    [].forEach.call(b.querySelectorAll('.ef'),function(ef){ef.classList.remove('editing');var t=window.NDUI&&window.NDUI.valText?window.NDUI.valText(ef):null;if(t===null)return;var v=ef.querySelector('.vv');if(!v){v=document.createElement('div');v.className='vv';ef.appendChild(v)}v.textContent=t||'+ добави';v.classList.toggle('emp',!t)})}
+  var nrEditRoot;
+  function fView(on){var b=$('f-body');
+    if($('f-title').textContent==='Редакция на компания'||$('f-title').textContent==='Данни за компанията')$('f-title').textContent=on?'Данни за компанията':'Редакция на компания';
+    if(window.ReactDOM&&window.React&&$('nr-edit-host')){
+      var h=React.createElement;
+      nrEditRoot=nrEditRoot||ReactDOM.createRoot($('nr-edit-host'));
+      ReactDOM.flushSync(function(){nrEditRoot.render(!on?null:h('button',{type:'button',onClick:function(){
+        fView(false);fitF();$('f-name').focus({preventScroll:true});
+      }},h('svg',{className:'i','aria-hidden':true},h('use',{href:'#pencil'})),'Редактирай'))});
+    }
+    b.classList.toggle('view',on);if(!on)return;
+    [].forEach.call(b.querySelectorAll('.ef'),function(ef){ef.classList.remove('editing');var t=window.NDUI&&window.NDUI.valText?window.NDUI.valText(ef):null;if(t===null)return;var v=ef.querySelector('.vv');if(!v){v=document.createElement('div');v.className='vv';v.tabIndex=0;v.setAttribute('role','button');v.setAttribute('aria-label','Редактирай '+ef.querySelector('.el').textContent.trim());v.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();v.click()}});ef.appendChild(v)}v.textContent=t||'+ добави';v.classList.toggle('emp',!t)})}
   $('f-body').addEventListener('click',function(e){var v=e.target.closest('.vv');if(!v)return;e.preventDefault();var ef=v.closest('.ef');ef.classList.add('editing');var c=ef.querySelector('.in');if(c)setTimeout(function(){c.focus({preventScroll:true})},20);fitF()});
   function closeF(){fwin.classList.remove('show');fback.classList.remove('show');root.classList.remove('locked');
     setTimeout(function(){fwin.hidden=true;fback.hidden=true;setFFull(false)},230);if(flast&&flast.focus&&document.contains(flast))flast.focus({preventScroll:true})}

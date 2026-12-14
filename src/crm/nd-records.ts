@@ -4,7 +4,7 @@ const R=w.React,DOM=w.ReactDOM;
 if (!R || !DOM) return;
 const h=R.createElement;
 type Pair={label:string,value:string,sub?:string,icon?:string,hero?:boolean};
-type Snapshot={title:string,subtitle:string,rows:Pair[][],extra:Pair[]};
+type Snapshot={heading?:string,title:string,subtitle:string,rows:Pair[][],extra:Pair[]};
 function Glyph({name}:any){
  if(!name)return null;
  return h('svg',{className:'i','aria-hidden':true},h('use',{href:'#'+name}));
@@ -18,7 +18,7 @@ function Columns({cells}:any){
 function RecordView({data,edit,saved}:any){
  const v:Snapshot=data;
  return h('article',{className:'nr-summary'},
-  h('header',null,h('strong',null,'Данни за договора'),h('small',null,saved?'Записан':'Преглед преди запис')),
+  h('header',null,h('strong',null,v.heading||'Данни за договора'),h('small',null,saved?'Записан':'Преглед преди запис')),
   h('div',{className:'nr-lead'},h('h2',null,v.title),h('button',{type:'button',onClick:edit},h(Glyph,{name:'pencil'}),'Редактирай')),
   v.subtitle&&h('div',{className:'nr-subtitle'},v.subtitle),
   ...v.rows.filter(row=>row.length>0).map((cells,i)=>h(Columns,{key:i,cells})),
@@ -71,5 +71,19 @@ function mount(x:any, mode:string, snapshot?:()=>Snapshot, last=0){
  }
  return {dispose:()=>root.unmount(),saved:(data:Snapshot)=>{show(0,data,true);box.scrollIntoView({block:'start'})}};
 }
-w.NDRecords={mount};
+
+// Reuse the same renderer for existing records. Editors remain owned by the CRM.
+const readers=new WeakMap<HTMLElement,any>();
+function summary(host:HTMLElement,heading:string,lead:string,subtitle:string,fields:Pair[],onEdit:()=>void){
+ if(!host)return;
+ let root=readers.get(host);
+ if(!root){root=DOM.createRoot(host);readers.set(host,root)}
+ const edit=()=>{root.render(null);requestAnimationFrame(onEdit)};
+ if(!heading){DOM.flushSync(()=>root.render(null));return}
+ const rows:Pair[][]=[];
+ for(let i=0;i<fields.length;i+=2)rows.push(fields.slice(i,i+2));
+ const data={heading,title:lead,subtitle,rows,extra:[]};
+ DOM.flushSync(()=>root.render(h(RecordView,{data,edit,saved:true})));
+}
+w.NDRecords={mount,summary};
 })(window);

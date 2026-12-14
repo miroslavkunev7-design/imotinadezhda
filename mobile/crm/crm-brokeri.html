@@ -728,7 +728,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 <link rel="stylesheet" href="crm-lux.css"/>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
-<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw3">
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 </head>
 <body class="nd-frame nd-team crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -920,6 +920,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
         <section class="bsec" id="bs-info">
           <div class="bsh"><svg class="i"><use href="#user"/></svg>Основна информация</div>
           <div class="bimg" style="background-image:url(assets/b-primary.jpg)"></div>
+          <div id="nr-broker" class="nr-host"></div>
           <div class="binfo">
             <label class="lb" for="bi-name"><svg class="i"><use href="#user-round"/></svg>Име:</label><input class="in" id="bi-name" placeholder="+ добави">
             <label class="lb" for="bi-pos"><svg class="i"><use href="#id-card"/></svg>Длъжност:</label><span class="selw"><select class="in" id="bi-pos"></select><svg class="i"><use href="#chev-d"/></svg></span>
@@ -1006,6 +1007,8 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   });
 })();
 </script>
+<script src="ted-react.js?v=20261214dw2"></script>
+<script src="nd-records.js?v=20261214dw4"></script>
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
 <script src="crm-ui.js?v=20261214s2"></script>
@@ -1165,6 +1168,10 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     $('bm-office-t').textContent=d.office?'Офис '+d.office:'Без посочен офис';
     $('bm-status').value=d.active?'Активен':'Неактивен';$('bm-stat-t').textContent=$('bm-status').value;$('bm-statw').classList.toggle('off',!d.active);
     roleChoices(d);$('bi-name').value=d.name;$('bi-pos').value=d.pos;$('bi-office').value=d.office;$('bi-phone').value=d.phone;$('bi-mail').value=d.email;
+    if(window.NDRecords&&NDRecords.summary)NDRecords.summary($('nr-broker'),'Основна информация',d.name||'Брокер',d.pos||d.role||'',[
+      {label:'Екип / Офис',icon:'pin',value:d.office},{label:'Телефон',icon:'phone',value:phone},
+      {label:'Имейл',icon:'mail',value:email}
+    ],function(){fitB();$('bi-name').focus({preventScroll:true})});
     $('bm-role-t').textContent=d.role;
     $('bm-role-search').value='';renderRoles();
     fill($('bm-assign'),['Назначи задача…','Оглед с клиент','Обаждане до клиент','Актуализирай обявите','Подготви документи']);

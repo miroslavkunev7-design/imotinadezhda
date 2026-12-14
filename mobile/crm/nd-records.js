@@ -18,7 +18,7 @@ function Columns({cells}    ){
 function RecordView({data,edit,saved}    ){
  const v         =data;
  return h('article',{className:'nr-summary'},
-  h('header',null,h('strong',null,'Данни за договора'),h('small',null,saved?'Записан':'Преглед преди запис')),
+  h('header',null,h('strong',null,v.heading||'Данни за договора'),h('small',null,saved?'Записан':'Преглед преди запис')),
   h('div',{className:'nr-lead'},h('h2',null,v.title),h('button',{type:'button',onClick:edit},h(Glyph,{name:'pencil'}),'Редактирай')),
   v.subtitle&&h('div',{className:'nr-subtitle'},v.subtitle),
   ...v.rows.filter(row=>row.length>0).map((cells,i)=>h(Columns,{key:i,cells})),
@@ -71,5 +71,19 @@ function mount(x    , mode       , snapshot              , last=0){
  }
  return {dispose:()=>root.unmount(),saved:(data         )=>{show(0,data,true);box.scrollIntoView({block:'start'})}};
 }
-w.NDRecords={mount};
+
+// Reuse the same renderer for existing records. Editors remain owned by the CRM.
+const readers=new WeakMap();
+function summary(host,heading,lead,subtitle,fields,onEdit){
+ if(!host)return;
+ let root=readers.get(host);
+ if(!root){root=DOM.createRoot(host);readers.set(host,root)}
+ const edit=()=>{root.render(null);requestAnimationFrame(onEdit)};
+ if(!heading){DOM.flushSync(()=>root.render(null));return}
+ const rows=[];
+ for(let i=0;i<fields.length;i+=2)rows.push(fields.slice(i,i+2));
+ const data={heading,title:lead,subtitle,rows,extra:[]};
+ DOM.flushSync(()=>root.render(h(RecordView,{data,edit,saved:true})));
+}
+w.NDRecords={mount,summary};
 })(window);
