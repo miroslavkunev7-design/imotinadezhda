@@ -167,3 +167,59 @@ test('Сверяване на неясен инициал само по един
   assert.equal(S.reconcile([bad,good,sample('same',text,true)])[0].source,bad.source);
   assert.ok(S.check(bad.source,bad.source));
 });
+test('Различава сходна кирилица и включва непреведения ред в проверката',()=>{
+  assert.equal(S.analyze('Настоящий документ действителен только при наличии печати.').lang,'ru');
+  assert.equal(S.analyze('Настоящият документ важи за срок от шест месеца.').lang,'bg');
+  assert.equal(S.analyze('Заяву прийнято на розгляд.').lang,'uk');
+  const source='CONFIDENTIAL\nРешение принято в соответствии с законом.\nSignature';
+  const lines=S.fieldPlan(source,'en');
+  assert.equal(lines[1].lang,'ru');
+  assert.deepEqual([...S.remaining(source,'Поверително\nРешение принято в соответствии с законом.\nПодпис','bg')],[2]);
+  assert.deepEqual([...S.remaining(source,'Поверително\nРешението е взето в съответствие със закона.\nПодпис','bg')],[]);
+});
+test('Не приема подзаглавие, последен ред или инструкция след поле за име като собствено име',()=>{
+  const text='Invoice\nTest B.V.\nFooter';
+  assert.deepEqual([...S.remaining(text,'Фактура\nTest B.V. (дружество с ограничена отговорност)\nFooter','bg')],[3]);
+  const raw='IDENTITY CARD\nSurname\nPlease keep this card in a safe place.';
+  assert.equal(S.fieldPlan(raw,'en').at(-1).lang,'en');
+  assert.deepEqual([...S.remaining(raw,'Лична карта\nФамилия\nPlease keep this card in a safe place.','bg')],[3]);
+  assert.deepEqual([...S.remaining('Name: EXAMPLE Footer','Име: EXAMPLE Footer','bg')],[1]);
+});
+test('Кратък остатък или липсваща дума на ред с числа се маркира дори при същия брой редове',()=>{
+  const raw='Payment due within 14 days of receipt.\nPlease contact the office before signing the form.\nPage 1 of 1';
+  const prefix='Плащането е дължимо до 14 дни от получаването.\n';
+  assert.match(S.check(raw,prefix+'Моля.\nСтраница 1 от 1'),/пропуск на редове 2/);
+  assert.match(S.check('Invoice\nTax 42,20\nTotal 212,50','Фактура\n42,20\nОбщо 212,50'),/пропуск на редове 2/);
+  assert.equal(S.check(raw,prefix+'Свържете се с офиса, преди да подпишете формуляра.\nСтраница 1 от 1'),'');
+});
+test('Изречение след надпис за подпис остава за превод дори без двоеточие',()=>{
+  const text='IDENTITY CARD\nHolder’s signature:\nThis card is the property of the issuing authority.';
+  const rows=S.fieldPlan(text,'en');
+  assert.equal(rows.at(-1).lang,'en');
+  assert.equal(rows[1].text,'Подпис на притежателя');
+  assert.deepEqual([...S.remaining(text,'Лична карта\nПодпис на притежателя\nThis card is the property of the issuing authority.','bg')],[3]);
+  assert.deepEqual([...S.remaining(text,'Лична карта\nПодпис на притежателя\nТази карта е собственост на издаващия орган.','bg')],[]);
+});
+test('Запазва имената и адреса на страните и забелязва промяна в код при запазени цифри',async()=>{
+  const src='Rental agreement\nLandlord: EXAMPLE SURNAME\nTenant: SAMPLE TENANT\nProperty address: TEST STREET 123';
+  const {text}=await translateText(src);
+  assert.equal(text,'Договор за наем\nНаемодател: EXAMPLE SURNAME\nНаемател: SAMPLE TENANT\nАдрес на имота: TEST STREET 123');
+  assert.equal(S.check(src,text),'');
+  assert.ok(S.check(src,text.replace('EXAMPLE','TEST')));
+  assert.deepEqual([...S.remaining(src,text,'bg')],[]);
+  const invoice='Tax invoice\nInvoice No: TEST-2030-0002\nVAT number: BG000000000\nCustomer: EXAMPLE LTD\nDescription Quantity Unit price Amount';
+  const {text:out}=await translateText(invoice);
+  assert.equal(out,'Данъчна фактура\nНомер на фактура: TEST-2030-0002\nИдентификационен номер по ДДС: BG000000000\nКлиент: EXAMPLE LTD\nОписание Количество Единична цена Сума');
+  assert.equal(S.check(invoice,out),'');
+  assert.ok(S.check(invoice,out.replace('TEST-','TST-')));
+  assert.deepEqual([...S.remaining(invoice,out,'bg')],[]);
+});
+test('При свободен текст във фактура от нидерландски запазва клетките, ДДС и клиента',()=>{
+  const a='Factuur\nKlant: EXAMPLE BV\nOmschrijving  Aantal  Bedrag\nSchilderwerk   2   € 500,00\nTotaal incl. btw € 500,00\nWilt u dit document zorgvuldig bewaren?';
+  const plan=S.fieldPlan(a,'nl');
+  assert.equal(plan[1].text,'Клиент: EXAMPLE BV');
+  assert.equal(plan[2].text,'Описание  Количество  Сума');
+  assert.equal(plan[3].text,'Бояджийски работи   2   € 500,00');
+  assert.equal(plan[4].text,'Общо с ДДС € 500,00');
+  assert.equal(plan[5].lang,'nl');
+});

@@ -185,9 +185,9 @@ async function resource(urls         ,signal             ,integrity        ){
 }
 // Pinned classic worker protocol. Supplying the core and trained data locally
 // avoids loading remote code in the DOM and allows termination mid-recognition.
-async function recognizer(lang       ,signal             ,bilingual=false){
+async function recognizer(lang       ,signal             ,mode                               ='normal'){
  if(lang!=='auto'&&!Object.hasOwn(languages,lang))fail('Избери изходния език за разчитане на снимката.');
- const codes=bilingual?['eng','bul']:lang==='auto'?['nld','fra','eng']:[languages[lang]];
+ const codes=mode==='bilingual'?['eng','bul']:mode==='scripts'?['bul','rus','ukr','ell']:lang==='auto'?['nld','fra','eng']:[languages[lang]];
  // Probe a tiny module with i8x16.splat before loading the faster SIMD build.
  const simd=typeof WebAssembly!=='undefined'&&WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,8,1,6,0,65,0,253,15,11]));
  const coreFile=simd?'tesseract-core-simd-lstm.wasm.js':'tesseract-core-lstm.wasm.js';
@@ -387,6 +387,23 @@ async function read(file     ,{only,forceOCR,onPage,lang='auto',maxPages:remaini
  const pages         =[],info           =[], warnings=new Set        ();
  let engine                                                 ,dual              ,disabled=false,total=0,failures=0;
  let meta         ={};
+ let secondary='',secondaryUnavailable=new Set        ();
+ // Keep at most one extra OCR worker alive, even on a multilingual PDF.
+ async function secondPass(key       ,c                  ){
+  if(secondaryUnavailable.has(key))throw Error(noOCR);
+  if(secondary!==key){
+   dual?.close();dual=undefined;secondary=key;
+  }
+  try{
+   if(!dual)dual=key==='bilingual'||key==='scripts'?await recognizer('auto',signal,key):await recognizer(key,signal);
+   const result=await dual.recognize(c);check(signal);
+   return result;
+  }catch(e){
+   if(!dual)secondaryUnavailable.add(key);
+   dual?.close();dual=undefined;throw e;
+  }
+ }
+ const lineCount=(s       )=>s.split('\n').filter(l=>l.trim()).length;
  function add(value       ,page=1,count=1){
   const text=validate(value);total+=text.length;if(total>maxChars)fail('Раздели документа на части до 4 000 000 знака.');
   if(!text)meta.error='Без четим текст';
@@ -407,11 +424,9 @@ async function read(file     ,{only,forceOCR,onPage,lang='auto',maxPages:remaini
     // attempts or accept a shorter pass that omits an entire row.
     try{
      progress('Проверявам двуезичните полета на '+label+'…');
-     if(!dual)dual=await recognizer('en',signal,true);
-     const again=await dual.recognize(c);check(signal);
+     const again=await secondPass('bilingual',c);
      const candidate=String(again?.text||'').trim();
-     const lines=(s       )=>s.split('\n').filter(l=>l.trim()).length;
-     if(/\p{Script=Cyrillic}{3}/u.test(candidate)&&lines(candidate)>=lines(text)&&again.confidence>=meta.confidence-3){
+     if(/\p{Script=Cyrillic}{3}/u.test(candidate)&&lineCount(candidate)>=lineCount(text)&&again.confidence>=meta.confidence-3){
       // An OCR lookalike inside the left caption of a bilingual pair is not
       // a number in the field. Check every digit elsewhere, including codes.
       const digits=(s       )=>s.split('\n').flatMap(line=>{
@@ -424,6 +439,38 @@ async function read(file     ,{only,forceOCR,onPage,lang='auto',maxPages:remaini
       text=candidate;meta.confidence=again.confidence;
      }
     }catch{check(signal);dual?.close();dual=undefined;meta.error='Неуспешна проверка на двуезичните полета. Свери оригинала.'}
+   }else if(lang==='auto'&&w.NDTrStats&&/\p{L}{3}/u.test(text)){
+    // The initial Latin pass can read Cyrillic or Greek as apparent Latin
+    // letters. A second script pass needs independent evidence and enough
+    // complete rows before it can replace the original reading.
+    const S=w.NDTrStats;
+    await S.prepareLanguage([text]);check(signal);
+    const first=S.analyze(text).lang;
+    const alternate=meta.confidence<78?'scripts':/^(?:de|es|it|tr|pl|ro)$/.test(first)?first:'';
+    if(alternate){
+     progress('Проверявам азбуката на '+label+'…');
+     try{
+      const data2=await secondPass(alternate,c);
+      const candidate=String(data2?.text||'').trim();
+      const different=alternate==='scripts';
+      const hasScript=/[\p{Script=Cyrillic}\p{Script=Greek}]{3}/u.test(candidate);
+      const moreReliable=data2.confidence>=meta.confidence+(different?8:1);
+      const substantial=candidate.replace(/\s/g,'').length>=text.replace(/\s/g,'').length*.75;
+      if(moreReliable&&substantial&&lineCount(candidate)>=lineCount(text)&&(!different||hasScript)){
+       const digits=(s       )=>(s.match(/\d+/g)||[]).join('|');
+       // Digits in the middle of initial garbage words (3aB...) are not
+       // trustworthy. Require manual review if any actual field may differ.
+       const onlyNumbers=(s       )=>digits(s.replace(/\S*\p{L}\S*/gu,''));
+       if(digits(text)!==digits(candidate)&&(!different||onlyNumbers(text)!==onlyNumbers(candidate))){
+        meta.error='Двете разчитания дават различни числа. Свери с оригинала.';
+       }
+       text=candidate;meta.confidence=data2.confidence;
+      }else if(!first&&different)meta.error='Провери азбуката и избери изходен език за повторно OCR.';
+     }catch{
+      check(signal);
+      meta.error='Второто разчитане не успя. Свери текста или избери изходния език за повторно OCR.';
+     }
+    }
    }
    warnings.add('Провери разчетения текст, особено имената, числата и датите.');
    if(!fallback)return text;

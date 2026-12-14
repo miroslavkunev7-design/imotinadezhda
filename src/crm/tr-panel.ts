@@ -212,6 +212,8 @@ function Workspace({actions,docs,langs,dirty,task,refresh}:any){
      signal.throwIfAborted();
      const input=cp.total?cp.pages:result.pages;
      if(!input.length||count+input.length>400)throw Error('Допустими са общо до 400 страници.');
+     if(from==='auto')await S.prepareLanguage(input,loading);
+     signal.throwIfAborted();
      const pages=input.map((source:string,i:number)=>({id,name:file.name,page:i+1,source,text:'',verified:false,skip:false,note:'',partial:false,info:cp.info[i]||result.info?.[i]||{}}));
      arranged.push(...(/\.pdf$/i.test(file.name)?S.reconcile(pages):pages));
      newFiles.push({id,name:file.name,file,estimated:result.estimated,warning:result.warning,owner:doc?ownerOf(doc):'',documentId:doc?.id});
@@ -246,6 +248,7 @@ function Workspace({actions,docs,langs,dirty,task,refresh}:any){
     const pages=targets.filter((p:Page)=>p.id===f.id);
     if(!pages.length||!/\.(?:pdf|jpe?g|png)$/i.test(f.name))continue;
     if(!f.file)throw Error('Оригиналът не е зареден в тази версия.');
+    if(from==='auto')await S.prepareLanguage([],loading);
     await w.NDIntake.read(f.file,{lang:from==='auto'&&single?current.lang||'auto':from,only:pages.map((p:Page)=>p.page),signal,forceOCR:single,progress:loading,
      onPage:(page:number,total:number,text:string,info:any)=>{
       const i=rows.findIndex((p:Page)=>p.id===f.id&&p.page===page);

@@ -168,6 +168,11 @@ async function content(source:string,from:string,to:string,translate:(s:string,l
  if(terms&&!S.remaining(source,terms,to).length)return {text:terms,via:'Терминологичен речник'};
  if(from===to)throw Error('same');
  if(to!=='bg')return {text:await translate(source,from),via:'Машинен превод с ИИ'};
+ // A known heading can otherwise mask a sentence in another language.
+ // Only load the additional language data for ambiguous prose, never for
+ // an already recognised structured invoice or a list of name fields.
+ const prose=source.split('\n').filter(line=>!line.includes(':')&&/\p{Ll}{2,}\s+\p{Ll}+\s+\p{Ll}{2,}/u.test(line));
+ if(prose.length)await S.prepareLanguage(prose);
  const rows=S.fieldPlan(source,from);
  const groups=new Map<string,any[]>();
  for(const row of rows){

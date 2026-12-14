@@ -26,7 +26,7 @@ async function check(browser) {
     if(address.protocol==='blob:')return route.continue();
     if(ocr&&req.method()==='GET'&&!address.search&&!req.postData()&&address.protocol==='https:'
        &&['cdn.jsdelivr.net','cdnjs.cloudflare.com','unpkg.com'].includes(address.hostname)
-       &&/(?:worker\.min\.js|tesseract-core-(?:simd-)?lstm\.wasm\.js|(?:bul|eng|nld|fra)\.traineddata\.gz)$/.test(address.pathname))return route.continue();
+       &&/(?:worker\.min\.js|tesseract-core-(?:simd-)?lstm\.wasm\.js|(?:bul|eng|nld|fra|rus|ukr|ell|deu|spa|ita|tur|pol|ron)\.traineddata\.gz)$/.test(address.pathname))return route.continue();
     if(req.method()!=='GET'||address.origin!==base) {
       failures.push('Unexpected request to '+address.origin);
       return route.abort();
@@ -117,6 +117,20 @@ async function check(browser) {
     for(const word of ['Република България','Лична карта','Фамилия: EXAMPLE','Име: TEST','Дата на раждане: 01.01.1900','Пол: M/M','Подпис на притежателя'])assert.ok(text.includes(word),text);
     await get('Изтегли готовия Word','PK');
     await click('Нова партида');
+    // Cyrillic rendered as a bitmap, with no text layer or language hint.
+    const extra=await page.evaluate(async()=>{
+      const rows=['Подтверждение','Решение принято в соответствии с законом.',
+        'Проверьте правильность указанных сведений.','Дата 12.02.2030'];
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      canvas.width=1520;canvas.height=570;
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.font='36px "DejaVu Sans"';ctx.fillStyle='black';
+      rows.forEach((v,i)=>ctx.fillText(v,70,95+i*94));
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+      const read=await NDIntake.read(new File([blob],'scan.png',{type:'image/png'}),{lang:'auto'});
+      return [NDTrStats.analyze(read.pages[0]).lang,read.pages[0].replace(/\s+/g,' ')===rows.join(' '),!!read.info[0].error];
+    });
+    assert.deepEqual(extra,['ru',true,false]);
   }
   await load(file('many',Array.from({length:400},(_,i)=>sample(i+1)).join('\f')));
   assert.equal(await sel.locator('option').count(),400);
@@ -125,6 +139,23 @@ async function check(browser) {
   await click('Нова партида');
   await load(file('too-many',Array.from({length:401},(_,i)=>sample(i+1)).join('\f')));
   assert.match(await page.locator('.tr-app [role=alert]').first().innerText(),/400/);
+  // Real local detector (including its packaged data), no network API.
+  const detected=await page.evaluate(async()=>{
+    const phrases=[
+      'Keep this letter in a safe place.','Bewaar deze brief zorgvuldig.',
+      'Bitte unterschreiben Sie auf der letzten Seite.','Merci de votre attention.',
+      'Bu belge elektronik olarak düzenlenmiştir ve imza gerektirmez.',
+      'Il presente documento è stato rilasciato su richiesta.','La solicitud ha sido aceptada.',
+      'Vă mulțumim pentru colaborare.','Dziękujemy za współpracę.',
+      'Решение принято в соответствии с законом.','Прохання зберегти цей лист.',
+      'Η αίτησή σας εγκρίθηκε.','Настоящият документ важи за срок от шест месеца.'
+    ];
+    await NDTrStats.prepareLanguage(phrases);
+    const mixed=NDTrStats.fieldPlan(phrases.slice(0,4).join('\n'),'en');
+    return [phrases.map(text=>NDTrStats.analyze(text).lang),mixed.map(row=>row.lang),
+      NDTrStats.analyze('2026 / 01 / 01').lang,NDTrStats.analyze('これは翻訳のテストです。').lang];
+  });
+  assert.deepEqual(detected,[['en','nl','de','fr','tr','it','es','ro','pl','ru','uk','el','bg'],['en','nl','de','fr'],'','']);
   assert.deepEqual(failures,[]);
 }
 (async()=>{
