@@ -240,3 +240,48 @@ body.nd-home #ndcov .ndcov-card .ndcov-x {
   .nd-home-desktop #cv .card h3 {font-size:7.48vw}
   .nd-home-desktop #cv .card span {font-size:3.38vw}
 }
+
+/* Десктоп: началната композиция завършва с трите града.
+   Обявите остават в нормалния поток, непосредствено след #stage. */
+@media (min-width:1001px) {
+  .nd-home-desktop #cv {
+    --head-scale:.43; --search-scale:.33;
+    --bar-h:clamp(52px,7.8svh,6.6vw);
+    --card-h:clamp(104px,19svh,16vw);
+    --overlap:1vw;
+    --form-h:calc(34.9537cqw * var(--search-scale));
+    --hero-h:calc(100svh - var(--form-h) - var(--bar-h) - var(--card-h) + var(--overlap));
+  }
+  .nd-home-desktop #cv .bg {
+    height:32vw;height:max(22vw,var(--hero-h));
+    background-position:center,center calc(50% + 10vw);
+  }
+  .nd-home-desktop .hdr .nav :is(a,button) {font-size:clamp(16px,1.52vw,3.2svh)}
+  .nd-home-desktop .hdr .nav .nc-link {font-size:clamp(17px,1.62vw,3.4svh)}
+  .nd-home-desktop .nd-slogan {top:max(11.9vw,calc(var(--hero-h)*.5 - 3.65vw));font-size:3.72vw}
+  .nd-home-desktop #cv .search {margin-top:calc(-1 * var(--overlap))}
+  .nd-home-desktop .search :is(.f,.filt,.go) {gap:1vw}
+  .nd-home-desktop .search .f :is(b,small,em) {font-size:max(13px,1.12vw)}
+  .nd-home-desktop .search .f .t {gap:.14vw}
+  .nd-home-desktop .search label.f b {font-size:max(16px,1.5vw)}
+  .nd-home-desktop .search .f.fnum :is(.rg,input.num) {font-size:max(13px,1.06vw)}
+  .nd-home-desktop .search .filt {font-size:max(16px,1.6vw)}
+  .nd-home-desktop .search :is(.f,.go,.filt) svg {width:2.6vw;height:2.6vw}
+  .nd-home-desktop .search .go {font-size:max(17px,1.7vw);gap:.12vw}
+  .nd-home-desktop .search .go svg {width:2.2vw;height:2.2vw}
+  .nd-home-desktop #cv .nd-citybar {height:var(--bar-h);min-height:0;padding:0 2.4vw 0 3vw;gap:.45vw}
+  .nd-home-desktop #cv .nd-citytitle {font-size:clamp(22px,2.1vw,4svh)}
+  .nd-home-desktop .nd-citybar button {width:max(44px,3.15vw);height:100%}
+  .nd-home-desktop .nd-citybar button::before {width:clamp(32px,2.75vw,5.6svh);height:clamp(30px,2.55vw,5.1svh)}
+  .nd-home-desktop #cv .nd-cities {grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+  .nd-home-desktop #cv .card {height:var(--card-h)}
+  .nd-home-desktop #cv .card .fd {background-position:left center}
+  .nd-home-desktop #cv .card h3 {left:6%;bottom:49%;font-size:clamp(21px,2.35vw,4.4svh)}
+  .nd-home-desktop #cv .card span {left:6%;bottom:23%;font-size:clamp(14px,1.18vw,2.3svh);border-width:1px;padding-bottom:.18em}
+}
+@media (min-width:1001px) and (min-aspect-ratio:19/10) {
+  .nd-home-desktop #cv {--head-scale:.34;--search-scale:.28}
+  .nd-home-desktop .nd-slogan {top:9.6vw;font-size:3.1vw}
+  .nd-home-desktop .search .go svg {width:1.75vw;height:1.75vw}
+  .nd-home-desktop .search .f :is(b,small,em),.nd-home-desktop .search .f.fnum :is(.rg,input.num) {font-size:max(12px,.94vw)}
+}
