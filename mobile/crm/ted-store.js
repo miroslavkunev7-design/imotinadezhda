@@ -4,7 +4,7 @@
   'use strict';
   const FORMAT = 'ted-contract-v1';
   const MAX_FILE = 2 * 1024 * 1024;
-  const keys = ['kind','date','client_id','client','seller_id','seller','prop_id','prop','prop_code'];
+  const keys = ['kind','date','client_id','client','seller_id','seller','prop_id','prop','prop_code','source_document_id'];
   const entities = {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;', '\r':'&#13;'};
   const escaped = s => s.replace(/[&<>"'\r]/g, c => entities[c]);
   const decoded = s => s.replace(/&(?:amp|lt|gt|quot|#39|#13);/g, a =>
@@ -192,7 +192,7 @@
     const f=blob||await original(row);
     const text=type==='html'||type==='htm'?bodyText(await f.text()):await w.TedFiles.read(new File([f],'document.'+type,{type:f.type}));
     if(!text.trim())throw Error('Документът няма четим текст.');
-    const m=context({...row,kind:row.kind||(section(row)==='receipts'?'receipt':'custom')});
+    const m=context({...row,source_document_id:row.source==='document'?row.id:row.source_document_id||'',kind:row.kind||(section(row)==='receipts'?'receipt':'custom')});
     return {title:row.title||row.name||'',text,header:'',meta:m,parentId:row.source==='document'?'':idOf(row.id)};
   }
   w.TedStore = Object.freeze({save,list,load,html,archive,combine,section,ext,original,supported});

@@ -48,7 +48,7 @@ function Reader({row,back,edit}:any){
    const text=value?.result?.text;
    if(!res.ok||!value?.ok||value.result?.id!==row.document_id||!text?.trim())throw Error(value?.error||'Не е получен четим текст.');
    setDraft({title:titleFor(row),text,header:'',parentId:row.source==='contract'?row.id:'',meta:{
-    client:row.client||'',client_id:row.client_id||'',seller:row.seller||'',seller_id:row.seller_id||'',prop:row.prop||'',prop_id:row.prop_id||'',prop_code:row.prop_code||'',date:row.date||'',kind:row.kind||(row.section==='receipts'?'receipt':'custom')
+    source_document_id:row.source==='document'?row.id:row.source_document_id||'',client:row.client||'',client_id:row.client_id||'',seller:row.seller||'',seller_id:row.seller_id||'',prop:row.prop||'',prop_id:row.prop_id||'',prop_code:row.prop_code||'',date:row.date||'',kind:row.kind||(row.section==='receipts'?'receipt':'custom')
    }});
    original(false);note(text.length>=20000?'Достигнат е лимитът от 20 000 знака. Текстът може да е непълен. Сравнете го с оригинала.':'Тед разчете текста автоматично. Сверете го с оригинала преди запис.');
   }catch(e){warn(e.message||'Неуспешен прочит.')}finally{scan(false)}
@@ -70,21 +70,22 @@ function Reader({row,back,edit}:any){
        const data=await Store.load(row,blob);
        if(alive)setDraft(data);
      }
-    }catch(e){if(alive){warn(e.message||'Неуспешен прочит.');original(!!local)}}
+    }catch(e){if(alive){if(!(local&&row.document_id&&row.section!=='translations'&&/^(Липсва четим текст|Документът няма четим текст)/i.test(e.message)))warn(e.message||'Неуспешен прочит.');original(!!local)}}
     finally{if(alive)wait(false)}
   })();return ()=>{alive=false;if(local)URL.revokeObjectURL(local)};
  },[row.key]);
  async function getFile(){try{download(file||await Store.original(row),titleFor(row)+(t?'.'+t:''))}catch(e){warn(e.message)}}
  return h('section',{className:'dh-reader','aria-label':'Преглед на документ'},
   h('div',{className:'dh-controls'},btn('Назад',back,'back'),
-   draft&&row.section!=='translations'&&btn('Редактирай',()=>edit(draft),'pen',{className:'dh-wine'}),
+   draft&&row.section!=='translations'&&btn(Store.supported(row)?'Редактирай':'Редактирай текста',()=>edit(draft),'pen',{className:'dh-wine'}),
    draft&&btn('Изтегли TXT',()=>download(new Blob(['\uFEFF',draft.text],{type:'text/plain;charset=utf-8'}),titleFor(row)+'.txt'),'download'),
    draft&&btn('Печат / PDF',()=>{try{printDraft(draft)}catch(e){warn(e.message)}},'printer'),
    draft&&url&&btn(source?'Текст':'Виж оригинала',()=>original(!source),'paper'),
-   !loading&&row.document_id&&url&&(!draft||source)&&!recognized&&btn(reading?'Тед разчита…':'Разчети с Тед',ocr,'generate',{disabled:reading}),
+   !loading&&row.document_id&&url&&(!draft||source)&&!recognized&&btn(reading?'Тед разчита…':'Разчети с Тед',ocr,'generate',{disabled:reading,className:draft?'':'dh-wine'}),
    row.path&&btn('Оригинал'+(t?' · '+t.toUpperCase():''),getFile,'download')),
   h('div',{className:'dh-caption'},h('h2',null,titleFor(row)),h('p',null,[typeLabel(row),byDate(row),fileLabel(row)].filter(Boolean).join(' · '))),
   loading&&h('p',{role:'status'},'Отварям документа…'),warning&&h('p',{role:'alert'},warning),
+  !loading&&url&&!warning&&!draft&&row.document_id&&row.section!=='translations'&&h('p',{className:'dh-note'},(image?'Изображение. ':'Сканиран документ. ')+'Натисни „Разчети с Тед“ за текстов преглед. Оригиналът се запазва.'),
   recognized&&h('p',{className:'dh-note'},recognized),
   source&&url&&(pdf?h('iframe',{src:url,title:'Оригинален PDF',className:'dh-pdf'}):h('img',{src:url,alt:titleFor(row),className:'dh-picture'})),
   !source&&draft&&h('article',{className:'dh-paper'},draft.header&&h('img',{src:draft.header,alt:'Шапка'}),h('div',null,draft.text)));
@@ -235,7 +236,7 @@ function Documents(){
      fileLabel(r)&&h('span',{className:'dh-details'},fileLabel(r)),
      h('span',{className:'dh-foot'},icon('calendar'),byDate(r),h('b',null,'Отвори',icon('right')))))));
  return h(R.Fragment,null,tabs,bar,error&&h('div',{role:'alert'},error,btn('Повтори',refresh,'refresh')),
-  listing,mode==='reader'&&row&&h(Reader,{key:row.key,row,back:()=>list(area,'',true),edit:(d:Draft)=>showEditor(d)}),
+  listing,mode==='reader'&&row&&h(Reader,{key:row.key,row,back:()=>list(area,'',true),edit:(d:Draft)=>showEditor(d,!Store.supported(row))}),
   (mode==='translate'||mode==='upload')&&h(Translation,{mode,task,docs:data.docs,cancel:()=>{list();refresh()},saved:(msg:string)=>{list(area,msg);refresh()}}));
 }
 DOM.flushSync(()=>DOM.createRoot(document.getElementById('doc-hub')).render(h(Documents)));
