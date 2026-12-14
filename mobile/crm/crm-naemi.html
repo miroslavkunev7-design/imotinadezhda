@@ -965,9 +965,9 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-naemi.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261213a">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r11">
 </head>
-<body>
+<body class="nd-frame nd-rent">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -1065,6 +1065,12 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <symbol id="link" viewBox="0 0 24 24"> <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
 <symbol id="globe" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10"/> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/> <path d="M2 12h20"/></symbol>
 <symbol id="funnel" viewBox="0 0 24 24"> <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"> <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/> <circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"> <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
   </defs>
 </svg>
 <div id="stage">
@@ -1221,12 +1227,10 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   var monName=function(k){var p=String(k).split('-');return MON[(+p[1]||1)-1]+' '+p[0]};
   function status(r){
     if(r.listed==='free')return 'free';
-    if(r.listed==='rented')return 'rented';
     if(r.end&&r.end<today())return 'end';
-    if(!r.tenant)return 'free';
-    var paid=(r.payments||[]).some(function(p){return p.month===ym()});
-    if(!paid&&new Date().getDate()>=(num(r.payDay)||1))return 'due';
-    return 'rented';
+    if(!r.tenant&&r.listed!=='rented')return 'free';
+    var gap=daysToPay(r);
+    return gap!==null&&gap<=0?'due':'rented';
   }
   var ST_TXT={rented:'Отдаден',due:'Чака плащане',free:'Свободен',end:'Изтекъл'};
   /* филтър по статус (Вариант 3): активен, изтича до 30 дни, приключил + чака плащане / свободен */
@@ -1272,15 +1276,25 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     while(s.length>3){out='\u00A0'+s.slice(-3)+out;s=s.slice(0,-3)}
     return (x<0?'-':'')+s+out+' €';
   }
-  function nextDueDate(r){
-    var day=Math.min(31,Math.max(1,num(r.payDay)||1)),now=new Date(),y=now.getFullYear(),m=now.getMonth(),d=now.getDate();
-    var due=new Date(y,m,day);if(due.getDate()!==day)due=new Date(y,m+1,0);
-    var t0=new Date(y,m,d);
-    if(due<t0){due=new Date(y,m+1,day);if(due.getDate()!==day)due=new Date(y,m+2,0)}
-    return due;
+  /* Преглед според отбелязаните месеци. Без промяна на вноски. */
+  function monthDue(r,k){
+    if(!k)return null;
+    var dt=new Date(k+'-01T00:00:00'),day=Math.max(1,Math.min(31,num(r.payDay)||1));
+    if(isNaN(dt))return null;
+    dt.setDate(Math.min(day,new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate()));
+    if(r.start&&k===String(r.start).slice(0,7))dt.setDate(Math.max(dt.getDate(),num(String(r.start).slice(8,10))));
+    return dt;
   }
-  function daysToPay(r){var due=nextDueDate(r),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());return Math.max(0,Math.round((due-t0)/864e5))}
-  function dueLabel(r){var due=nextDueDate(r);return String(due.getDate()).padStart(2,'0')+'.'+String(due.getMonth()+1).padStart(2,'0')+'.'+due.getFullYear()}
+  function deltaDays(dt){return dt?Math.round((dt-new Date(today()+'T00:00:00'))/864e5):null}
+  function nextDueDate(r){return monthDue(r,nextUnpaidMonth(r))}
+  function daysToPay(r){return deltaDays(nextDueDate(r))}
+  function dueLabel(r){var due=nextDueDate(r);return due?due.toLocaleDateString('bg-BG',{day:'2-digit',month:'2-digit',year:'numeric'}):''}
+  function dueSummary(r,s,days){
+    var active=s==='due'||s==='rented',valid=active&&days!==null,late=valid&&days<0;
+    var label=!active?'Без падеж':!valid?'Платен срок':late?'дни просрочие':days===0?'Падеж днес':'дни до плащане';
+    var d=valid?Math.abs(days):'—';
+    return '<div class="r-due'+(late?' nd-over':valid?' nd-coming':'')+'"><b class="r-days" data-t="'+d+'">'+d+'</b><span class="r-due-copy"><span class="r-lab">'+ic('clock')+label+'</span><small>'+(valid?(late?'Падеж · ':'Следващ падеж · ')+esc(dueLabel(r)):active?'Всички месеци':ST_TXT[s])+'</small></span></div>';
+  }
   function paidInfo(r){var ps=r.payments||[];return {n:ps.length,sum:ps.reduce(function(a,p){return a+num(p.amount||r.rent)},0)}}
   function remainInfo(r){
     var rent=num(r.rent),months=12;
@@ -1297,8 +1311,8 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(r.start){var p=String(r.start).split('-');d=new Date(+p[0],(+p[1]||1)-1,1)}
     else d=new Date(new Date().getFullYear(),new Date().getMonth(),1);
     if(r.end){var e=String(r.end).split('-');end=new Date(+e[0],(+e[1]||1)-1,1)}
-    else end=new Date(d.getFullYear()+2,d.getMonth(),1);
-    for(var i=0;i<48;i++){
+    else end=new Date(d.getFullYear(),d.getMonth()+Object.keys(have).length+1,1);
+    for(var i=0;i<=Object.keys(have).length;i++){
       if(d>end)return null;
       var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
       if(!have[k])return k;
@@ -1317,6 +1331,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   function isActive(r){var s=status(r);return s==='rented'||s==='due'}
   function monBadge(r){
     if(!isActive(r))return '';
+    if(r.start&&r.start>today())return '<p class="r-mon no">'+ic('calendar')+'От '+esc(bgd(r.start))+'</p>';
     var p=payNow(r);
     if(p.paid)return '<p class="r-mon ok">'+ic('circle-check')+'<span>Платено за '+monName(p.k)+(p.upto!==p.k?'<small>и напред до '+monName(p.upto)+'</small>':'')+'</span></p>';
     return '<p class="r-mon no">'+ic('circle-x')+'<span>Неплатено за '+monName(p.k)+(p.last?'<small>последно платено: '+monName(p.last)+'</small>':'')+'</span></p>';
@@ -1453,10 +1468,10 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     $('olist').innerHTML=list.length?list.map(function(r){var s=status(r),days=daysToPay(r),paid=paidInfo(r),rem=remainInfo(r),per=perLabel(r),amt=eurCard(r.rent),got=eurCard(paid.sum);
       return '<article class="oc'+(r.id===sel?' on':'')+'" tabindex="0" data-id="'+r.id+'" aria-expanded="'+(r.id===sel)+'" aria-label="'+esc(r.title)+'">'+
         '<span class="op" style="background-image:url('+photoOf(r)+')"></span><span class="oi">'+ic('key-round')+'</span>'+
-        '<h3 class="on2">'+titleHtml(r)+'</h3><button type="button" class="rpill '+s+'" data-toggle-status>'+ST_TXT[s]+'</button>'+
+        '<h3 class="on2">'+titleHtml(r)+'</h3><button type="button" class="rpill '+s+'" data-toggle-status>'+(s==='due'&&days<0?'Просрочен':ST_TXT[s])+'</button>'+
         '<p class="oca">'+esc(r.city||'')+'</p>'+monBadge(r)+
         '<div class="om">'+
-          '<div class="r-due"><b class="r-days" data-t="'+days+'">'+days+'</b><span class="r-due-copy"><span class="r-lab">'+ic('clock')+'дни до плащане</span><small>Следващ падеж: '+esc(dueLabel(r))+'</small></span></div>'+
+          dueSummary(r,s,days)+
           '<div class="r-ten"><span class="r-lab">'+ic('user')+'Наемател</span><b>'+esc(r.tenant||'—')+'</b></div>'+
           '<div class="r-per"><span class="r-lab">'+ic('calendar')+'Период на договора</span><b>'+esc(per||'—')+'</b></div>'+
           '<div class="r-got" data-act="paid" role="button" tabindex="0"><span class="r-lab">'+ic('mail')+'Получено до момента</span><b class="r-got-n" data-t="'+esc(got)+'">'+esc(got)+'</b><small>'+paid.n+' платени наема · остатък '+esc(eurCard(rem.remain))+'</small></div>'+

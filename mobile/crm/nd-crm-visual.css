@@ -1141,3 +1141,18 @@ html body.nd-dashboard #stage #canvas .panel .metric:nth-child(2) {background:li
 html body.nd-dashboard #stage #canvas .panel .metric:nth-child(3) {background:linear-gradient(110deg,#430014fb,#7a0120e1 60%,#500014ae),url(assets/agreements/21.webp) center / cover no-repeat,#6b001e!important}
 html body.nd-dashboard #stage #canvas .panel .metric:nth-child(4) {background:linear-gradient(110deg,#430014fb,#7a0120e1 60%,#500014ae),url(assets/nd/ph35.webp) center / cover no-repeat,#6b001e!important}
 }
+
+@media screen {
+html body.nd-rent #stage #canvas #r-stats .r-st:nth-child(1) {background:var(--nd-silk),url(assets/agreements/06.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-rent #stage #canvas #r-stats .r-st:nth-child(2) {background:var(--nd-silk),url(assets/nd/ph47.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-rent #stage #canvas #r-stats .r-st:nth-child(3) {background:var(--nd-silk),url(assets/nd/ph35.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-rent #stage #canvas #r-stats .r-st:nth-child(4) {background:var(--nd-silk),url(assets/nd/ph33.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-rent #stage #canvas #olist .empty {background:var(--nd-silk),url(assets/nd/ph38.webp) right center / 56% auto no-repeat,#fffcf8!important}
+.nd-rent #stage #canvas #r-stats .r-st {color:var(--ndv-wine)!important;box-shadow:var(--ndv-edge);border-radius:14px}
+.nd-rent #stage #canvas #olist .oc .rpill.rented,.nd-rent #stage #canvas #r-chips .v3-sc.on{background:var(--ndv-satin)!important;color:white!important}
+.nd-rent #stage #canvas #olist .r-due:is(.nd-over,.nd-coming) {border-inline-start:6px solid #d5a032;padding-left:9px}
+.nd-rent #stage #canvas #olist .r-due.nd-over{border-color:var(--ndv-ruby)}
+.nd-rent #stage #canvas #olist .r-due.nd-over .r-lab{color:var(--ndv-ruby)!important;font-weight:800!important}
+.nd-rent #stage #canvas #olist .oc:has(.nd-over) .rpill.due{background:var(--ndv-satin)!important;color:white!important}
+.nd-rent #stage #canvas #olist .oc .r-fee{filter:drop-shadow(0 1px 5px #3c0619ab)}
+}
