@@ -603,3 +603,22 @@ html body.nd-frame.crm-shell :is(
   &:is(.td-options>button)>small{border-top:1px solid var(--ch-wine);padding-top:.35em;font:600 13px/1.18 var(--face);color:#25181c}
 }
 }
+
+@media screen {
+html body.nd-sales.crm-shell #stage #canvas #dhost #nd-fwin #g-deals .ndsec .ndrow.v3d {
+  & button.nd-net{
+    grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)!important;
+    padding-inline-end:calc(53 * var(--cq))!important;
+  }
+  & button.nd-net span{text-align:left;justify-self:start}
+  & button.nd-net strong{width:100%;margin-inline-start:0;min-width:0;text-align:right}
+  & button.nd-net strong :is(small,b){
+    display:block;color:inherit!important;-webkit-text-fill-color:currentColor!important;
+    font:inherit!important;text-shadow:none!important;letter-spacing:normal
+  }
+  & button.nd-net strong small{font-size:calc(12 * var(--cq))!important;font-weight:500!important;margin-bottom:.17em}
+  @media(max-width:365px){
+    & .v3-specs{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:calc(10 * var(--cq))!important}
+  }
+}
+}

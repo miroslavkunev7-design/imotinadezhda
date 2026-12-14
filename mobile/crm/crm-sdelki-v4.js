@@ -136,12 +136,18 @@
       sum.hidden=view==="table";
       var total=0, values=Object.create(null);
       last.vl.forEach(function(d){
-        var k=calc(d);values[d.id]=refused(d)?"Отказана":"Очакван приход · "+m(k.net);
+        var k=calc(d);values[d.id]=refused(d)?"Отказана":m(k.net).replace(/ /g,"\u00a0");
         if(!refused(d))total+=k.net;
       });
       document.querySelectorAll('#g-deals .nd-net').forEach(function(b){
         var el=b.querySelector('strong'),v=values[b.dataset.deal];
-        if(v&&el.textContent!==v)el.textContent=v;
+        if(!v || !el) return;
+        if(v==="Отказана"){if(el.textContent!==v)el.textContent=v;return}
+        if(el.textContent==="Очакван приход "+v) return;
+        var label=document.createElement("small"), amount=document.createElement("b");
+        label.textContent="Очакван приход ";
+        amount.textContent=v;
+        el.replaceChildren(label,amount);
       });
       sum.innerHTML='<span>Общо очаквани приходи</span><b>'+m(total)+'</b>';
     }
