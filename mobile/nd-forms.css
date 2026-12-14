@@ -439,6 +439,9 @@ html body input.v4-in[type=number]{background:var(--nr-paper)!important;color:va
 @media screen and (min-width:821px) and (max-height:820px) {
   html body .nd-auth[role=dialog] {padding-block:14px!important;overflow-y:auto}
   html body .nd-auth form.nd-card {padding-block:17px!important}
+  html body .nd-auth form.nd-card::after {
+    background:linear-gradient(#2e06102e,#2e061061 128px,#fff8f2ed 182px,#fff7f0f3 300px,#fceee2f7)!important;
+  }
   html body .nd-auth form.nd-card>img:first-child {margin-bottom:5px!important}
   html body .nd-auth form.nd-card>p.s {margin-bottom:12px!important}
   html body .nd-auth form.nd-card>.nd-apps {margin-top:11px!important}

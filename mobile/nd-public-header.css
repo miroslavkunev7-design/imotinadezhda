@@ -156,7 +156,7 @@
   }
   html body #root .app-frame>.top-ribbon {padding-block:10px 11px;min-height:74px}
   html body #root .app-frame>.top-ribbon .ribbon-title {line-height:1.12}
-  html body #root .app-frame .banks-grid .bank-tile img {width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+  html body #root .app-frame .banks-grid .bank-tile img {width:100%;height:100%;object-fit:cover;object-position:50% 17%}
   html body #root .app-frame .banks-grid .bank-tile .condition {font-size:12px;padding:4px 9px}
 }
 
@@ -172,4 +172,66 @@
       url(nd-visual/villa.webp) center 45% / cover no-repeat;
   }
   html.ndc-fav body>main:has(#fav-title) #fav-status {text-wrap:pretty}
+}
+
+/* Let the listing title and its actions have a full row on narrow screens. */
+@media screen and (max-width:950px) {
+  html body #root .nd-detail .property-title-row {
+    flex-direction:column!important;align-items:stretch!important;gap:10px!important;
+  }
+  html body #root .nd-detail .property-title-row h1 {
+    width:100%;max-width:none;line-height:1.16;word-break:normal;text-wrap:pretty;overflow-wrap:anywhere;
+  }
+  html body #root .nd-detail .property-title-row .title-actions {
+    align-self:stretch;justify-content:flex-start;gap:clamp(8px,4vw,25px);flex-wrap:wrap;margin:0;
+  }
+  html body #root .nd-detail .property-title-row .title-actions button {
+    min-height:40px;font-size:clamp(12.5px,3.3vw,15px);gap:6px;
+  }
+  /* A narrow desktop or tablet still uses the wide template. Use its native
+     controls in a grid instead of shrinking the entire 1672px strip. */
+  html.ndc-on:not(.ndc-hm) body:has(.nd-detail):has(>.ndc-s.ndc-dk) {
+    --nd-detail-bar:138px;
+    & #root .detail-hero .search-bar, &>form.ndc-s.ndc-dk {height:var(--nd-detail-bar)!important}
+    &>form.ndc-s.ndc-dk>.ndc-cv {
+      width:100%!important;height:100%!important;transform:none!important;
+    }
+    &>form.ndc-s.ndc-dk .search {
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:52px 43px 43px;
+      inset:0!important;width:100%!important;height:100%!important;
+      &::before {clip-path:none;box-shadow:inset 0 1px #eac280,inset 0 -1px #bc8e52}
+      &::after,& .hl,& .vl {display:none}
+      & :is(.f,.filt,.go) {
+        position:relative!important;inset:auto!important;width:100%!important;height:100%!important;
+        gap:5px;padding:0 clamp(6px,1.8vw,16px);min-width:0;box-sizing:border-box;
+      }
+      & :is(.f,.filt,.go) svg {width:clamp(16px,4vw,24px);height:clamp(16px,4vw,24px)}
+      & .f {border-right:1px solid #fff5}
+      & .f .t {gap:2px;min-width:0}
+      & label.f {grid-row:1;border-bottom:1px solid #fff6}
+      & label.f .t {padding-right:11px}
+      & label.f .t::after {width:6px;height:6px;bottom:4px;right:0;border-width:0 1.5px 1.5px 0}
+      & .f small {font-size:clamp(11px,2.7vw,14px)}
+      & label.f b {font-size:clamp(13px,3.35vw,17px);white-space:nowrap;max-width:100%}
+      & .f.fnum {grid-row:2/4}
+      & .f.fnum .rg {font-size:12px;gap:3px}
+      & .f.fnum .rg span {min-width:15px}
+      & .f.fnum input.num {height:24px;width:0;min-width:0;font:600 14px/1.1 var(--ndc-face)}
+      & .filt,& .go {grid-column:3;flex-direction:row;justify-content:center;align-items:center;font-size:clamp(13px,3.4vw,17px)}
+      & .filt {grid-row:2}
+      & .go {grid-row:3;background:linear-gradient(130deg,#d4ad6d 8%,#fffdfa 9%,#f3e5d3);clip-path:polygon(12% 0,100% 0,100% 100%,0 100%)}
+      & .advp {inset:calc(100% + 3px) 6px auto auto;width:min(310px,95vw);padding:10px 14px}
+      & .advp label {font-size:15px}
+      & .advp select {height:42px;font-size:16px}
+    }
+  }
+}
+@media screen and (max-width:370px) {
+  html.ndc-on body>form.ndc-s.ndc-dk .search .f svg.i {display:none}
+}
+@media screen and (min-width:951px) {
+  html body #root .banks-grid .bank-tile[title="Postbank"]::before {
+    content:attr(title);position:absolute;inset:0 0 auto;padding:5px;background:#fffdf6ec;
+    color:#67001a;font:700 14px/1.12 Arial,sans-serif;pointer-events:none;z-index:1;
+  }
 }
