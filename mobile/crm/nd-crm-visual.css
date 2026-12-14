@@ -1876,3 +1876,35 @@ html body #ndq .ndq-all button:nth-child(16) {background:linear-gradient(95deg,#
 @media screen {
 html.desk body #ndq.all-sections{top:auto!important;bottom:16px!important;max-height:calc(100dvh - 32px)!important}
 }
+
+/* 2-40 to 2-50 */
+@media screen {
+html body #ndq [data-add-inquiry],html body #ndq [data-q],html body #ndq [data-c]{
+ background:linear-gradient(95deg,#fffcfa 20%,#fffaf5ed 65%,#fffaf59c),url(assets/nd/ph33.webp) right center/72% auto no-repeat,#fffcfa!important;
+ color:#610f23!important;min-height:54px;height:auto!important;white-space:normal;overflow-wrap:anywhere}
+html body #ndq [data-add-inquiry]{border:1px solid #c8a373!important;border-radius:14px}
+html body #ndq [data-c]{background-image:linear-gradient(95deg,#fffcfa 20%,#fffaf5ed 65%,#fffaf59c),url(assets/nd/ph34.webp)!important}
+html body .nd-period{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;font-weight:700;color:#630f23;padding:14px;background:#fff9f3;border-radius:16px}
+.nd-period input{padding:9px;font:inherit;max-width:100%;border:1px solid #c8a373;border-radius:10px;color:inherit;background:white}
+html body .nd-report-section th{text-align:left;overflow-wrap:anywhere}
+html body .nd-report-section td,html body #c-res b{font-variant-numeric:tabular-nums;text-align:right}
+html body :is(#g-res,#g-acts,#g-ntf,.nd-account) .ndrow{height:auto!important;min-height:58px;gap:8px;align-items:center}
+html body :is(#g-res,#g-acts,#g-ntf,.nd-account) .tx{min-width:0;flex:1}
+html body :is(#g-res,#g-acts,#g-ntf,.nd-account) .tx :is(b,span),html body .nd-account .big b{white-space:normal!important;overflow-wrap:anywhere;line-height:1.35!important}
+html body #g-ntf .nd-unread{border-inline-start:3px solid #8a1932;background:#fff6eb!important}
+html body #g-ntf button.nd-seen{display:block;width:auto!important;height:auto!important;padding:6px 10px!important;border-radius:12px;background:#f0e9e3!important;color:#5a2731!important;font-size:13px!important}
+html body #g-ntf .nd-unread button.nd-seen{background:#76132b!important;color:white!important}
+html body .nd-account{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+html body #c-res .big{border-inline-start:4px solid #c9a66c;padding-inline:12px}
+html body .nd-auth .nd-card input{font-size:16px;min-height:44px}
+html body .nd-auth .nd-card .err:not(:empty){padding:10px;background:#fff1ec;color:#76132b;border-left:3px solid #76132b;border-radius:8px}
+html body .nd-auth .nd-card button.lnk{min-height:44px;text-decoration:underline;text-underline-offset:4px}
+html body .nda-list,html body .ted-panel-body{background:linear-gradient(115deg,#fffaf7fa 12%,#fffaf7ee 55%,#fffaf7bb),url(assets/nd/ph33.webp) center/cover!important;color:#451523}
+html body .ted-panel-body{background-image:linear-gradient(115deg,#fffaf7fa 12%,#fffaf7ee 55%,#fffaf7bb),url(assets/nd/ph34.webp)!important}
+}
+@media screen and (max-width:600px){
+html body :is(#g-acts,#g-ntf) .ndrow{flex-wrap:wrap}
+html body :is(#g-acts,#g-ntf) .tm{order:5;flex:1 0 100%;text-align:left!important;padding-left:28px;white-space:normal}
+html body #c-res>div{flex-wrap:wrap;gap:5px}
+html body .nd-report-section table{width:100%;font-size:14px}
+}

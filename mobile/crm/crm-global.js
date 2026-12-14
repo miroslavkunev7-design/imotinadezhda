@@ -87,7 +87,20 @@
       title: "Сделки", icon: "handshake", photo: "nd/ph11.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true, required: ["s-title"],
       ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("deals"), D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("brokers").catch(function () { return []; })]); }).then(function (r) { list = r[0]; clients = r[1]; props = r[2] || []; brokers = r[3] || [];
         if (opts.prop_id) selectedProperty = props.find(function (p) { return p.id === opts.prop_id; }) || null;
-        x.rerender(form()); if (opts.focusNew) { var t = x.q("s-title"); if (t) t.scrollIntoView({ block: "center" }); }
+        x.rerender(form());
+        var target=location.hash.slice(1);
+        if(opts.inline&&/^deal=/.test(target)){
+          var chosen=list.find(function(d){return "deal="+encodeURIComponent(d.id)===target});
+          if(chosen){
+            history.replaceState(history.state,"",location.pathname+location.search);
+            setTimeout(function(){
+              if(window.NDDeals4&&window.NDDeals4.open)return window.NDDeals4.open(chosen.id);
+              var btn=Array.from(document.querySelectorAll("#g-deals button[data-ed]")).find(function(b){return b.dataset.ed===String(chosen.id)});
+              if(btn)btn.click()
+            },100)
+          }
+        }
+        if (opts.focusNew) { var t = x.q("s-title"); if (t) t.scrollIntoView({ block: "center" }); }
         if (opts.focusCalc) { var k = x.q("cm-cb"); if (k) { k.closest(".ndg").scrollIntoView({ block: "start" }); var sc = document.getElementById("nd-fscroll"); if (sc) sc.scrollTop -= 140; } } }); },
       ready2: function () { bind(); if (ctx.q("cm-res")) U.commBind(ctx, "s-amount"); if (ctx.q("k-res")) U.calcBind(ctx, "s-amount", null); },
       onSave: function (g) {
@@ -207,6 +220,7 @@
     return '<section class="nd-report-section"><h3>' + ic(icon) + esc(title) + '</h3>' + content + '</section>';
   }
   function reports() {
+    var period=iso().slice(0,7);
     U.open({
       title: "Отчети", icon: "chart", photo: "nd/ph18.jpg", html: '<div class="wide ndempty" role="status">Изчисляване…</div>', noSave: true,
       ready: function (x) {
@@ -214,8 +228,8 @@
           D.ready().then(function () { return Promise.all([D.load("clients"), D.load("properties"), D.load("deals"), D.load("events"), D.load("activities")]); }).then(function (r) {
             if (!x.isCurrent()) return;
             var cl = r[0], pr = r[1], dl = r[2], ev = r[3], ac = r[4];
-            var now = new Date(), m0 = iso(new Date(now.getFullYear(), now.getMonth(), 1)), today = iso(now);
-            var nextMonth = iso(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+            var now = new Date(), m0 = period+"-01", today = iso(now);
+            var nextMonth = iso(new Date(+period.slice(0,4), +period.slice(5), 1));
             var thisMonth = function (value) { var d = String(value || "").slice(0, 10); return d >= m0 && d < nextMonth; };
             var active = pr.filter(function (p) { return ["Архивиран", "Продаден"].indexOf(p.status) < 0; });
             var won = dl.filter(function (d) { return d.stage === "Приключена"; }), lost = dl.filter(function (d) { return d.stage === "Отказана"; });
@@ -232,9 +246,9 @@
               ["Реализирана комисионна", money(sum(won, expected)) + " €"],
               ["Платено по сделки", money(sum(dl, function (d) { return d.paid; })) + " €"],
               ["Успеваемост", won.length + lost.length ? Math.round(won.length * 100 / (won.length + lost.length)) + "%" : "—"],
-              ["Събития този месец", ev.filter(function (e) { return thisMonth(e.date); }).length],
+              ["Събития за периода", ev.filter(function (e) { return thisMonth(e.date); }).length],
               ["Предстоящи събития", ev.filter(function (e) { return e.date >= today; }).length],
-              ["Активности този месец", ac.filter(function (a) { return thisMonth(a.at); }).length]
+              ["Активности за периода", ac.filter(function (a) { return thisMonth(a.at); }).length]
             ];
             var stages = STAGES.map(function (stage) {
               var records = dl.filter(function (d) { return d.stage === stage; });
@@ -243,10 +257,12 @@
             var stat = {};
             pr.forEach(function (p) { var status = p.status || "Чернова"; stat[status] = (stat[status] || 0) + 1; });
             x.rerender('<article class="nd-report-card wide">' +
+              '<label class="nd-period">Месец за събития и активности <input id="report-month" type="month" value="'+period+'"></label><p class="ndhint">Останалите показатели обхващат всички записи.</p>'+
               reportSection("Обобщение", "chart", summary, "") +
               reportSection("Сделки по етапи", "handshake", stages, "Още няма сделки.") +
               reportSection("Имоти по статус", "house", Object.keys(stat).map(function (k) { return [k, stat[k] + " бр."]; }), "Още няма имоти.") +
               '</article>');
+            x.q("report-month").onchange=function(){if(/^\d{4}-(0[1-9]|1[0-2])$/.test(this.value)){period=this.value;load()}else this.value=period};
           }).catch(function () {
             if (!x.isCurrent()) return;
             x.rerender('<div class="wide ndempty" role="alert">Отчетите не се заредиха. <button type="button" class="nd-report-retry">Опитай отново</button></div>');
@@ -276,8 +292,25 @@
             section("Събития – следващите 7 дни", "calendar-check", ev.map(function (e) { return row("calendar-check", e.title, (e.client || "") + (e.prop ? " · " + e.prop : ""), (e.date === today ? "днес" : U.bgDate(e.date + "T00:00")) + " " + (e.from || ""), '<button type="button" data-go="crm-kalendar.html" aria-label="Към календара">' + ic("chev-r") + "</button>"); }), "Няма предстоящи събития.") +
             section("Срокове по сделки", "handshake", dl.map(function (d) { return row(d.deadline < today ? "circle-x" : "handshake", d.title, (d.client || "") + " · " + d.stage, (d.deadline < today ? "просрочен " : "до ") + U.bgDate(d.deadline + "T00:00")); }), "Няма наближаващи срокове.") +
             "</div>");
-          var b = x.q("g-ntf"); if (b) b.onclick = function (e) { var g = e.target.closest("[data-go]"); if (g) go(g.getAttribute("data-go")); };
-          [].forEach.call(document.querySelectorAll(".bell b"), function (el) { el.textContent = ev.length + dl.length || ""; el.hidden = !(ev.length + dl.length); });
+          var b = x.q("g-ntf");
+          if(!b)return;
+          var records=ev.concat(dl), unread=0;
+          function count(){document.querySelectorAll(".bell b").forEach(function(el){el.textContent=unread||"";el.hidden=!unread})}
+          b.querySelectorAll(".ndrow").forEach(function(row,index){
+            var record=records[index], key=seenKey(record,index<ev.length);
+            var toggle=document.createElement("button"),seen=false;
+            try{seen=localStorage.getItem(key)==="1"}catch(ignore){}
+            if(!seen)unread++;
+            function paint(){row.classList.toggle("nd-unread",!seen);toggle.textContent=seen?"Прочетено":"Ново";toggle.setAttribute("aria-label",seen?"Отбележи като ново":"Отбележи като прочетено")}
+            toggle.type="button";toggle.className="nd-seen";paint();
+            toggle.onclick=function(){seen=!seen;unread+=seen?-1:1;try{localStorage.setItem(key,seen?"1":"0")}catch(ignore){}paint();count()};
+            row.querySelector(".tx").appendChild(toggle);
+            if(index>=ev.length&&record.id){
+              var link=document.createElement("button");link.type="button";link.dataset.go="crm-sdelki.html#deal="+encodeURIComponent(record.id);link.setAttribute("aria-label","Отвори сделката");link.innerHTML=ic("chev-r");row.appendChild(link);
+            }
+          });count();
+          if (b) b.onclick = function (e) { var g = e.target.closest("[data-go]"); if (g) go(g.getAttribute("data-go")); };
+
         }).catch(function () { x.rerender('<div class="wide ndempty" role="alert">Известията не се заредиха. Затворете прозореца и опитайте отново.</div>'); });
       }
     });
@@ -291,12 +324,12 @@
       if (!data) return '<div class="ndempty">Зареждане…</div>';
       if (q.length < 2) return '<div class="ndempty">Въведете поне 2 символа.</div>';
       var has = function (o, ks) { return ks.some(function (k) { return String(o[k] || "").toLocaleLowerCase("bg").indexOf(q) >= 0; }); };
-      var hits = [];
+      var hits = [], groups=[]; function flush(title,icon){if(hits.length)groups.push(section(title+" ("+hits.length+")",icon,hits));hits=[]}
       data[0].filter(function (c) { return has(c, ["name", "phone", "email", "city", "hood"]); }).forEach(function (c) { hits.push(row("user", c.name, "Клиент · " + (c.phone || "") + (c.city ? " · " + c.city : ""), "", '<button type="button" data-go="crm-klienti.html#' + esc(c.id) + '">' + ic("chev-r") + "</button>")); });
-      data[1].filter(function (p) { return has(p, ["code", "title", "city", "hood", "client"]); }).forEach(function (p) { hits.push(row("house", p.title, "Имот " + (p.code || "") + " · " + (p.city || "") + (p.price ? " · " + money(p.price) + " €" : ""), "", '<button type="button" data-go="crm-imoti.html#' + esc(p.id) + '">' + ic("chev-r") + "</button>")); });
-      data[2].filter(function (c) { return has(c, ["name", "phone", "email"]) || (c.emps || []).some(function (e) { return has(e, ["name"]); }); }).forEach(function (c) { hits.push(row("building-2", c.name, "Компания" + (c.phone ? " · " + c.phone : ""), "", '<button type="button" data-go="crm-kompanii.html#' + esc(c.id) + '">' + ic("chev-r") + "</button>")); });
-      data[3].filter(function (b) { return has(b, ["name", "phone", "email"]); }).forEach(function (b) { hits.push(row("user-round", b.name, "Брокер · " + (b.phone || ""), "", '<button type="button" data-go="crm-brokeri.html#' + esc(b.id) + '">' + ic("chev-r") + "</button>")); });
-      return section("Резултати (" + hits.length + ")", "search", hits, "Няма намерени записи.");
+      flush("Клиенти","user");data[1].filter(function (p) { return has(p, ["code", "title", "city", "hood", "client"]); }).forEach(function (p) { hits.push(row("house", p.title, "Имот " + (p.code || "") + " · " + (p.city || "") + (p.price ? " · " + money(p.price) + " €" : ""), "", '<button type="button" data-go="crm-imoti.html#' + esc(p.id) + '">' + ic("chev-r") + "</button>")); });
+      flush("Имоти","house");data[2].filter(function (c) { return has(c, ["name", "phone", "email"]) || (c.emps || []).some(function (e) { return has(e, ["name"]); }); }).forEach(function (c) { hits.push(row("building-2", c.name, "Компания" + (c.phone ? " · " + c.phone : ""), "", '<button type="button" data-go="crm-kompanii.html#' + esc(c.id) + '">' + ic("chev-r") + "</button>")); });
+      flush("Компании","building-2");data[3].filter(function (b) { return has(b, ["name", "phone", "email"]); }).forEach(function (b) { hits.push(row("user-round", b.name, "Брокер · " + (b.phone || ""), "", '<button type="button" data-go="crm-brokeri.html#' + esc(b.id) + '">' + ic("chev-r") + "</button>")); });
+      flush("Брокери","user-round");return groups.join("")||section("Резултати","search",[],"Няма намерени записи.");
     }
     U.open({
       title: "Търсене", icon: "search", inline: false, photo: "nd/ph10.jpg", html: U.group("Търсене в CRM", "search", null, fld({ id: "g-q", label: "Търси", icon: "search", type: "search", wide: true, ph: "клиент, имот, компания, брокер, телефон…" }), { lw: 90, one: true }) + '<div class="wide" id="g-res"></div>', noSave: true,
@@ -389,14 +422,14 @@
           var details = profile === true ? section("Брокер", "user-round", [
             row("user-round", meta.full_name || meta.name || "Брокер", [u.phone || meta.phone, meta.office].filter(Boolean).join(" · "), "")
           ]) : "";
-          x.rerender(details +
+          x.rerender('<div class="wide nd-account">'+details +
           '<div class="ndres"><div class="big"><span>Влезли сте като</span><b>' + esc(u.email || "") + "</b></div></div>" +
           pushHtml() +
           mailHtml(u) +
           section("Акаунт", "user-round", [
             row("lock", "Смяна на парола", "Задайте нова парола за следващия вход", "", '<button type="button" data-a="pw" aria-label="Смени паролата">' + ic("lock") + "</button>"),
             row("x", "Изход от CRM", "Излизане от този акаунт на това устройство", "", '<button type="button" class="rm" data-a="out" aria-label="Изход">' + ic("x") + "</button>")
-          ]));
+          ])+'</div>');
           pushBind(x); mailBind(x);
           x.body.onclick = function (e) {
             var a = e.target.closest("[data-a]"); if (!a) return;
@@ -422,6 +455,8 @@
       var price = n("c-price"), comm = price * n("c-comm") / 100, cv = comm * n("c-vat") / 100;
       var L = price * (1 - n("c-down") / 100), i = n("c-rate") / 100 / 12, m = Math.round(n("c-years") * 12), pay = m > 0 ? (i === 0 ? L / m : L * i / (1 - Math.pow(1 + i, -m))) : 0;
       var res = ctx.q("c-res"); if (!res) return;
+      res.setAttribute("aria-live","polite");
+      if(["c-price","c-comm","c-vat","c-down","c-rate","c-years"].some(function(id){return !ctx.get(id)||!isFinite(ctx.num(id))||ctx.num(id)<0})||n("c-down")>100||m<1||!isFinite(pay)){res.textContent="Попълнете всички полета с неотрицателни числа. Самоучастието е до 100%, а срокът е поне един месец.";return}
       res.innerHTML = '<div><span>Комисионна без ДДС</span><b>' + money(r2(comm)) + ' €</b></div><div><span>ДДС</span><b>' + money(r2(cv)) + ' €</b></div><div class="big"><span>Комисионна с ДДС</span><b>' + money(r2(comm + cv)) + " €</b></div>" +
         '<div><span>Размер на кредита</span><b>' + money(r2(L)) + ' €</b></div><div><span>Самоучастие</span><b>' + money(r2(price - L)) + ' €</b></div><div class="big"><span>Месечна вноска</span><b>' + money(r2(pay)) + " €</b></div>" +
         '<div><span>Обща сума за връщане</span><b>' + money(r2(pay * m)) + ' €</b></div><div><span>Обща лихва</span><b>' + money(r2(pay * m - L)) + " €</b></div>";
@@ -436,8 +471,8 @@
       ready: function (x) {
         D.ready().then(function () { return D.load("activities"); }).then(function (l) {
           l.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
-          x.rerender('<div class="wide" id="g-acts">' + section("Всички дейности (" + l.length + ")", "clock", l.slice(0, 300).map(function (a) {
-            return row(a.icon || "clock", a.text, a.client || "", U.bgDateTime(a.at), a.client_id ? '<button type="button" data-go="crm-klienti.html#' + esc(a.client_id) + '">' + ic("chev-r") + "</button>" : "");
+          x.rerender('<div class="wide" id="g-acts">' + section("Всички дейности (" + l.length + ")", "clock", l.map(function (a) {
+            return row(a.icon || "clock", a.text, a.client || "", U.bgDateTime(a.at), a.client_id ? '<button aria-label="Отвори клиента" type="button" data-go="crm-klienti.html#' + esc(a.client_id) + '">' + ic("chev-r") + "</button>" : "");
           }), "Още няма записана активност.") + "</div>");
           x.q("g-acts").onclick = function (e) { var g = e.target.closest("[data-go]"); if (g) { U.close(); go(g.getAttribute("data-go")); } };
         });
@@ -458,9 +493,13 @@
 
   window.NDGlobal = { deals: deals, documents: documents, reports: reports, notifications: notifications, search: search, settings: settings, profile: profile, calculator: calculator, activities: activities };
 
-  /* badge on the bell: real count of today's events */
-  D.ready().then(function () { return D.load("events"); }).then(function (l) {
-    var t = iso(), n = l.filter(function (e) { return e.date === t; }).length;
+  function seenKey(record,event){
+    return "nd-seen:"+((D.user||{}).id||"")+":"+(event?"event":"deal")+":"+record.id+":"+(record.deadline||record.date)+":"+(record.from||record.stage||"");
+  }
+  D.ready().then(function(){return Promise.all([D.load("events"),D.load("deals")])}).then(function(r){
+    var t=iso(),end=iso(new Date(Date.now()+7*864e5));
+    function fresh(record,event){try{return localStorage.getItem(seenKey(record,event))!=="1"}catch(ignore){return true}}
+    var n=r[0].filter(function(e){return e.date>=t&&e.date<=end&&fresh(e,true)}).length+r[1].filter(function(d){return d.deadline&&d.deadline<=end&&["Приключена","Отказана"].indexOf(d.stage)<0&&fresh(d,false)}).length;
     [].forEach.call(document.querySelectorAll(".bell b"), function (el) { el.textContent = n || ""; el.hidden = !n; });
   }).catch(function () {});
 })();
