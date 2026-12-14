@@ -12,6 +12,12 @@
     var desk = document.documentElement.classList.contains('desk');
     var width = cv.clientWidth || 1024;
     var zoom = cv.getBoundingClientRect().width / width || 1;
+    var contracts = document.body.classList.contains('nd-agreements');
+    if (contracts) {
+      zoom=desk ? Math.min(width/2072,innerHeight/1173) : width/1024;
+      top.style.setProperty('zoom',zoom,'important');
+      width/=zoom;
+    }
     var room = innerHeight / zoom;
     var extra = Math.max(0,room - 1736);
     var bump = Math.min(extra*.45,140) + Math.min(120,Math.max(0,extra-140-7*82));
@@ -25,17 +31,16 @@
       line.className='abs hero-line'; line.setAttribute('aria-hidden','true'); top.appendChild(line);
     }
     function px(name,value){cv.style.setProperty('--crm-'+name,value+'px')}
-    px('image-w',desk?ph*1.777:790);px('image-h',ph);px('image-y',desk?30-.16*ph:76);
+    px('image-w',desk?ph*1.777:790);px('image-h',desk?ph*1.777*(490/790):490);px('image-y',desk?30-.16*ph:76);
     px('title-y',222+offset);
     var sy=222+offset+Math.max(64,title.offsetHeight+4);
     px('sub-y',sy);
     var lineY=sy+Math.max(desk?81:65,sub.offsetHeight+4);
     px('line-y',lineY);
     var height=Math.max(h,lineY+18);
-    px('height',height);px('start',height-(desk?26:0));
+    px('height',height);px('start',contracts ? height*zoom : height-(desk?26:0));
     cv.style.setProperty('--hh',height+'px');
-    var heroWidth = width*.66;
-    if(!desk && title.scrollWidth>heroWidth) title.style.setProperty('--crm-title-size','50px');
+    if (contracts) cv.style.setProperty('--ag-h',(height*zoom)+'px');
   }
   function run() {
     var cv = document.getElementById('canvas'), top = document.querySelector('#canvas > .top, #top');

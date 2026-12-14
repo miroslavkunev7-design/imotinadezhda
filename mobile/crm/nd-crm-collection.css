@@ -8,11 +8,11 @@ html body.nd-frame.crm-collection #stage #canvas > .top {
   overflow:hidden!important;background:linear-gradient(140deg,#fffefa,#f6efe6 58%,#ece2d4)!important
 }
 html body.nd-frame.crm-collection #stage #canvas > .top > img.photo {
-  content:normal!important;left:auto!important;right:-2px!important;top:var(--crm-image-y,76px)!important;
+  content:url(../nd-visual/shumen-office.webp)!important;display:block!important;left:auto!important;right:-2px!important;top:var(--crm-image-y,76px)!important;
   width:var(--crm-image-w,790px)!important;height:var(--crm-image-h,490px)!important;
   max-width:none!important;max-height:none!important;margin:0!important;transform:none!important;
   object-fit:cover!important;object-position:center!important;opacity:1!important;filter:none!important;
-  mask-image:linear-gradient(90deg,transparent 0,#0009 9%,#000 24%),linear-gradient(180deg,transparent 0,#000 13%)!important;
+  mask-image:linear-gradient(90deg,transparent 0,#000 15%),linear-gradient(180deg,transparent 0,#000 9%)!important;
   mask-composite:intersect!important;
 }
 html.desk body.nd-frame.crm-collection #stage #canvas > .top > img.photo{right:-20px!important}
@@ -215,4 +215,81 @@ html:not(.desk) body.nd-sales #stage #canvas #dhost #nd-fwin #g-deals .v3d .v3-p
 html:not(.desk) body.nd-sales #stage #canvas #dhost #nd-fwin #g-deals .v3d .v3-spec b{font-size:38px}
 html:not(.desk) body.nd-sales #stage #canvas #dhost #nd-fwin #g-deals .v3d .v3-spec>div>span{font-size:30px}
 html:not(.desk) body.nd-sales #stage #canvas #dhost #nd-fwin #g-deals .v3d .nd-net{font-size:31px!important}
+}
+
+@media screen {
+html.desk body.nd-frame.crm-collection #stage #canvas>.top h1.hero-title{font-stretch:88%!important}
+html.desk body.nd-frame.crm-collection #stage #canvas>.top .hero-line{width:390px!important;height:2px!important;background:linear-gradient(90deg,#fbe3a4 0%,#e0b05a 45%,#e0b05a59 75%,#e0b05a00 100%)!important}
+html:not(.desk) body.nd-frame.crm-collection #stage #canvas>.top .hero-line{background:linear-gradient(90deg,#9a7037,#e3c696 57%,transparent)!important}
+html body.nd-agreements.nd-frame.crm-collection #stage #canvas.ocv > .top.otop .shade{mask:none!important}
+html body.nd-agreements.nd-frame.crm-collection #stage #canvas.ocv > .top.otop::before{transform:scaleY(var(--nd-squash,.83))!important;z-index:5}
+html body.nd-agreements.nd-frame.crm-collection #stage #canvas.ocv > .top.otop .logo-link{
+  display:grid!important;left:2.2%!important;top:calc(var(--nd-band)*.04)!important;
+  width:var(--nd-brand)!important;height:calc(var(--nd-band)*.7)!important;z-index:6!important
+}
+html body.nd-agreements.nd-frame.crm-collection #stage #canvas.ocv > .top.otop :is(.ctrl,.avatar){
+  left:auto!important;right:calc(var(--nd-at,0)*var(--nd-button) + 2%)!important;z-index:7!important;
+  transform:none!important;font-size:46px!important;width:var(--nd-button)!important;height:calc(var(--nd-band)*.54)!important
+}
+html body.nd-agreements.nd-frame.crm-collection #stage #canvas.ocv > .top.otop .avatar img{width:65%!important;border:0}
+html body.nd-frame.crm-shell #ndq:not(.all-sections) .ndq-l{
+  display:flex!important;flex-direction:column;align-items:stretch;overflow-y:auto!important;overflow-x:hidden
+}
+html body.nd-frame.crm-shell #ndq .ndq-l>*{flex:0 0 auto!important;min-width:0}
+html body.nd-frame.crm-shell #ndq .ndq-l .ndq-i{
+  height:auto!important;grid-template-columns:40px minmax(0,1fr) auto;white-space:normal!important;
+  line-height:1.28;overflow-wrap:anywhere;align-content:center;
+}
+html body.nd-frame.crm-shell #ndq .ndq-l .ndq-i :is(b,.s,.st){min-width:0;height:auto!important;white-space:normal!important}
+html body.nd-frame.crm-shell #ndq .ndq-l .ndq-i:is([data-c],[data-q]) .st{
+  grid-column:2/-1;display:flex;align-items:center;justify-self:start;gap:8px;flex-wrap:wrap
+}
+html body.nd-frame.crm-shell #ndq .ndq-l .ndq-i:is([data-c],[data-q])>.ib{grid-row:1/3}
+html body.nd-frame.crm-shell #ndq .ndq-l .ndq-i:is([data-c],[data-q])>span:nth-child(2){grid-column:2/-1}
+html body.nd-frame.crm-shell #ndq .ndq-l .ndq-i>.s{max-width:100%}
+html body.nd-frame.crm-shell #ndq .ndq-l .ndq-i .st small{color:#654a3a}
+html body.nd-sales #stage #canvas #dhost #nd-fwin #g-deals .ndrow.v3d .nd-net{
+  display:grid!important;grid-template-columns:auto minmax(0,1fr);gap:12px;
+}
+html body.nd-sales #stage #canvas #dhost #nd-fwin #g-deals .ndrow.v3d .nd-net strong{
+  text-align:right;max-width:100%;overflow-wrap:anywhere
+}
+html body.nd-sales #stage #canvas #dhost #nd-fwin #g-deals .ndrow.v3d .nd-net span{
+  width:auto;white-space:nowrap;min-width:max-content
+}
+html body.nd-sales #stage #canvas #dhost #nd-fwin #g-deals .ndrow.v3d .nd-cover:has(img[hidden])::before{
+  content:"Илюстрация";position:absolute;top:22px;left:165px;font:650 21px/1.1 var(--ndv-type);
+  border-radius:9px;color:#4d1420;background:#fffaf0ed;padding:9px 13px
+}
+html body.nd-sales #stage #canvas>.oflow.v4-cardon{
+  background:linear-gradient(118deg,#fffcf8f2,#fff9f3e8),url(assets/agreements/15.webp) right top/auto 600px no-repeat,#fffcf8!important;
+  border:2px solid #fff!important;box-shadow:0 0 0 2px #ad916264!important
+}
+body.nd-sales #stage #canvas>.oflow.v4-cardon::before{display:none!important}
+html body.nd-sales #stage #canvas #v4-card :is(h3,h4,.v4-chd,.v4-final b,.v4-k,.v4-s,.v4-r,.v4-meta),
+html body.nd-sales #stage #canvas #v4-tbl :is(.v4-tr,.v4-ti,.v4-tot){font-family:var(--ndv-type)!important;font-stretch:85%!important}
+html body.nd-sales #stage #canvas #v4-card :is(.v4-hero,.v4-dyn,.v4-docs,.v4-step,.v4-s,.v4-col,.v4-k,.v4-final b){
+  border-radius:14px!important;box-shadow:0 0 0 2px #dfcfb9,0 4px 12px #5114210c!important
+}
+html body.nd-sales #stage #canvas #v4-card :is(.v4-k span,.v4-k b,.v4-k small,.v4-hin h4){
+  white-space:normal!important;overflow-wrap:anywhere;overflow:visible!important;display:block!important;line-height:1.18!important;
+}
+html body.nd-sales #stage #canvas #v4-card .v4-ks{background:linear-gradient(95deg,#fffcf8,#fffcf8d9);gap:0;padding:16px 12px}
+html body.nd-sales #stage #canvas #v4-card .v4-k{background:none!important;box-shadow:none!important;border-radius:0!important;align-items:flex-start}
+html body.nd-sales #stage #canvas #v4-card .v4-k>svg{background:var(--ndv-satin)!important;color:white!important;box-shadow:none!important}
+html body.nd-sales #stage #canvas #v4-card .v4-k span{font-size:23px}
+html body.nd-sales #stage #canvas #v4-card .v4-k b{font-size:30px}
+html body.nd-sales #stage #canvas #v4-card .v4-k small{font-size:22px}
+html body.nd-sales #stage #canvas #v4-card .v4-k+.v4-k{border-left:2px solid #d6b77c88}
+html body.nd-sales #stage #canvas #v4-card :is(.v4-hin h4,.v4-dyn h4,.v4-step h4,.v4-docs h4){color:#6b001e!important;font-weight:800!important}
+html body.nd-sales #stage #canvas #v4-card .v4-hin h4{max-width:83%;text-shadow:0 0 6px white,0 1px 3px white}
+html body.nd-sales #stage #canvas #v4-card .v4-ib{background:var(--ndv-satin);color:white;box-shadow:none}
+html body.nd-sales #stage #canvas #v4-card .v4-ch{color:#6b001e!important;text-shadow:none!important}
+html body.nd-sales #stage #canvas #v4-card .v4-ch :is(h3,span,em){color:#6b001e!important;text-shadow:none!important}
+html body.nd-sales #stage #canvas #v4-card .v4-ch button svg{color:inherit}
+html body.nd-sales #stage #canvas #v4-card .v4-ch :is(h3,span,em){font-family:var(--ndv-type)!important}
+html body.nd-sales #stage #canvas #v4-card .v4-r b{font-variant-numeric:tabular-nums}
+html body.nd-sales #stage #canvas #v4-card .nd-deal-nav button{background:var(--ndv-satin)!important;color:white!important}
+html body.nd-sales #stage #canvas #v4-card .v4-ch .v4-kind{background:white;color:#6b001e!important;border:2px solid #d6b77c}
+html:not(.desk) body.nd-sales #stage #canvas #v4-card .v4-ks>.v4-k:nth-child(odd){border-left:0}
 }
