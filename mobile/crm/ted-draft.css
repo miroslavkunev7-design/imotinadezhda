@@ -161,31 +161,77 @@ html.td-lock {overflow:hidden!important;overscroll-behavior:none}
 @media (hover:hover) {
   #ted-draft button:not(:disabled):hover {box-shadow:inset 0 0 0 2px #c88d31}
 }
-@media(max-width:1020px) {
-  #ted-draft .td-tools .td-compact span {display:none}
-  #ted-draft .td-tools .td-compact {width:44px;padding:0;flex:none}
+/* Лентите на редактора използват снимките на „Договори“. Листът остава бял. */
+@media screen {
+  #ted-draft .td-top strong {
+    width:clamp(285px,35vw,540px);
+    background:linear-gradient(98deg,#fffcf8 44%,#fffcf8e6 59%,#fffcf82b 89%),
+      url(assets/agreements/02.webp) right 67% / 56% auto no-repeat,#fffcf8;
+  }
+  #ted-draft nav {
+    background:linear-gradient(96deg,#fffcf8 37%,#fffcf8f2 67%,#fffcf873),
+      url(assets/agreements/12.webp) right 42% / 64% auto no-repeat,#fffcf8;
+  }
+  #ted-draft .td-tools {
+    background:linear-gradient(90deg,#fffcf8 23%,#fffcf8ef 34%,#fffcf8a3 53%,#fffcf8 77%),
+      url(assets/agreements/06.webp) center 55% / 55% auto no-repeat,#fffcf8;
+  }
+  #ted-draft .td-scroll {
+    background:linear-gradient(112deg,#eee7dc 20%,#eee7dcee 55%,#eee7dcb0),
+      url(assets/agreements/20.webp) center / cover no-repeat,#eee7dc;
+  }
+  #ted-draft .td-foot {
+    background:linear-gradient(90deg,#fffcf8 48%,#fffcf8ea 58%,#fffcf8bf 73%,#fffcf8 83%),
+      url(assets/agreements/27.webp) 74% 58% / 36% auto no-repeat,#fffcf8;
+  }
+  #ted-draft .td-sample {
+    background:linear-gradient(106deg,#fffcf8 48%,#fffcf8ed 66%,#fffcf8ba),
+      url(assets/agreements/24.webp) center / cover no-repeat;
+  }
+  #ted-draft .td-log p:last-child {margin-bottom:0}
+  #ted-draft .td-compose small {color:#423035}
+  #ted-draft .td-send:disabled {opacity:.72}
+  #ted-draft .td-tools [data-b=header] {border-left:3px solid var(--td-line)}
 }
-@media(max-width:760px) {
+/* Един ред инструменти с видими имена и място за четирите действия. */
+@media (min-width:761px) and (max-width:925px), (max-width:535px) {
+  #ted-draft .td-tools {
+    display:grid;grid-template-columns:1.08fr 1fr repeat(4,clamp(39px,11vw,44px));
+    gap:0;padding-inline:4px;
+    background-image:linear-gradient(90deg,#fffcf8 15%,#fffcf8f5 30%,#fffcf8ce 57%,#fffcf8 86%),url(assets/agreements/06.webp);
+    background-size:auto,cover;
+  }
+  #ted-draft .td-tools .td-gap {display:none}
+  #ted-draft .td-tools button {width:100%;padding:0 3px;gap:4px;font-size:14px}
+  #ted-draft .td-tools :is([data-b=header],[data-b=form]) svg {display:none}
+}
+@media (max-width:760px) {
   #ted-draft {--td-row:46px;--td-pad:12px}
-  #ted-draft .td-body {grid-template-columns:minmax(0,1fr);grid-template-rows:44% minmax(0,1fr)}
+  #ted-draft .td-body {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:max(350px,44%) minmax(0,1fr);
+  }
   #ted-draft .td-aside {border:0;border-bottom:2px solid var(--td-line)}
-  #ted-draft .td-top {gap:4px;padding-right:4px}
-  #ted-draft .td-top strong {font-size:18px;gap:5px;min-height:54px;padding:0 34px 0 10px}
-  #ted-draft .td-top .td-save {padding-inline:9px;min-height:40px;font-size:15px;gap:5px}
-  #ted-draft .td-top .td-compact span {display:none}
-  #ted-draft .td-top .td-compact {padding:0;width:40px}
-  #ted-draft .td-tools {padding-inline:5px;gap:0}
-  #ted-draft .td-tools button {flex:none;width:40px;padding:0;gap:5px}
-  #ted-draft .td-tools [data-b=header] {width:auto;padding:0 7px;font-size:14px;min-height:38px}
+  #ted-draft .td-top {gap:4px;padding-right:max(3px,env(safe-area-inset-right))}
+  #ted-draft .td-top strong {
+    width:auto;flex:1;min-width:0;font-size:18px;gap:5px;min-height:54px;
+    padding:0 32px 0 max(10px,env(safe-area-inset-left));
+    background-image:linear-gradient(98deg,#fffcf8 54%,#fffcf8ee 73%,#fffcf88e),url(assets/agreements/02.webp);
+  }
+  #ted-draft .td-top :is(.td-save,.td-compact) {
+    padding-inline:7px;min-height:44px;font-size:15px;gap:5px;flex:none;
+  }
+  #ted-draft .td-tools {gap:0}
   #ted-draft .td-aside .td-hero {flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;min-height:42px;padding:4px 12px}
   #ted-draft .td-aside .td-hero strong {font-size:19px}
   #ted-draft .td-aside .td-hero span {font-size:13px;margin:0}
   #ted-draft .td-log {padding:6px 12px;min-height:54px}
   #ted-draft .td-log p {font-size:15px;line-height:1.25;margin-bottom:6px;padding:6px 9px}
-  #ted-draft .td-compose {padding:7px 12px}
+  #ted-draft .td-log .td-answer:only-child {max-width:100%}
+  #ted-draft .td-compose {padding:6px 12px}
   #ted-draft .td-prompt {height:52px;padding:5px 8px;line-height:1.3}
   #ted-draft .td-buttons {gap:5px;margin-top:4px}
-  #ted-draft .td-buttons button {width:40px;min-height:40px}
+  #ted-draft .td-buttons button {width:44px;min-height:44px}
   #ted-draft .td-buttons .td-send {width:auto}
   #ted-draft .td-compose small,#ted-draft .td-sample small {font-size:12px;line-height:1.2;margin-top:5px}
   #ted-draft .td-sample small {padding:0 12px 8px}
@@ -198,35 +244,56 @@ html.td-lock {overflow:hidden!important;overscroll-behavior:none}
   #ted-draft .td-foot {font-size:13px;gap:4px;flex-wrap:wrap;min-height:28px;padding-block:4px max(4px,env(safe-area-inset-bottom))}
   #ted-draft .td-foot span:empty {display:none}
 }
-@media(max-width:375px) {
+@media (max-width:440px) {
   #ted-draft .td-top strong svg,#ted-draft .td-top .td-save svg {display:none}
-  #ted-draft .td-tools button {width:34px}
-  #ted-draft .td-tools [data-b=header] {padding-inline:4px;font-size:13px}
+  #ted-draft .td-top :is(.td-save,.td-compact) {padding-inline:6px;gap:4px}
 }
-/* Физическата клавиатура и екранната клавиатура променят различни размери на изгледа. */
+@media (max-width:389px) {
+  #ted-draft .td-tools :is([data-b=header],[data-b=form]) span {max-width:4.8em}
+}
+@media (max-width:359px) {
+  #ted-draft .td-top .td-compact svg {display:none}
+  #ted-draft .td-top :is(.td-save,.td-compact) {font-size:14px;padding-inline:5px}
+  #ted-draft .td-body {grid-template-rows:max(368px,46%) minmax(0,1fr)}
+}
+/* При намален видим прозорец мястото е за активния панел. */
 @container editor (max-height:700px) {
   #ted-draft .td-aside .td-hero {min-height:42px;padding-block:6px}
   #ted-draft .td-aside .td-hero strong {font-size:20px}
   #ted-draft .td-title {min-height:50px;padding-block:6px}
   #ted-draft .td-compose {padding-block:6px}
-  #ted-draft .td-prompt {height:54px;padding-block:5px}
+  #ted-draft .td-prompt {height:52px;padding-block:5px}
   #ted-draft .td-log {padding-block:5px}
 }
-@container editor (max-height:500px) {
+@container editor (max-height:620px) {
   #ted-draft .td-top strong {min-height:46px;font-size:17px}
   #ted-draft .td-aside .td-hero {display:none}
   #ted-draft :is(.td-tools,nav) {min-height:44px}
   #ted-draft .td-title {min-height:40px;padding-block:4px}
   #ted-draft .td-count {display:none}
   #ted-draft .td-foot {min-height:26px;font-size:12px;padding-block:4px;max-height:20cqh}
+}
+@container editor (max-height:500px) {
   #ted-draft .td-modal .td-hero {min-height:54px;padding-block:5px}
 }
-@container editor (max-height:500px) and (max-width:760px) {
-  #ted-draft .td-body {grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+@container editor (max-height:620px) and (max-width:760px) {
+  #ted-draft .td-body {grid-template-rows:max(300px,min(322px,65%)) minmax(120px,1fr);overflow-y:auto}
+  #ted-draft .td-log {padding:4px 8px}
+  #ted-draft .td-log p {font-size:14px;padding:4px 6px}
+}
+@container editor (max-height:510px) and (min-width:500px) and (max-width:760px) {
+  #ted-draft .td-body {grid-template-rows:min(236px,64%) minmax(108px,1fr)}
+  #ted-draft .td-compose {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
+  #ted-draft .td-compose :is(.td-files,small) {grid-column:1 / -1}
+  #ted-draft .td-buttons {margin:0}
+  #ted-draft .td-scroll {padding-block:4px}
+  #ted-draft .td-paper {padding-block:6px}
+}
+@container editor (max-height:620px) and (max-width:760px) {
   #ted-draft:not(.td-expanded) .td-body:has(.td-main :is(textarea,input):focus) {grid-template-rows:0 minmax(0,1fr)}
-  #ted-draft .td-body:has(.td-aside textarea:focus) {grid-template-rows:minmax(0,1fr) 0}
-  #ted-draft .td-body:has(:is(.td-text,.td-title input):focus) .td-aside,
-  #ted-draft .td-body:has(.td-aside textarea:focus) .td-main {visibility:hidden;overflow:hidden}
+  #ted-draft .td-body:has(.td-compose:focus-within,.td-copy:focus) {grid-template-rows:minmax(0,1fr) 0}
+  #ted-draft .td-body:has(.td-main :is(textarea,input):focus) .td-aside,
+  #ted-draft .td-body:has(.td-compose:focus-within,.td-copy:focus) .td-main {visibility:hidden;overflow:hidden}
 }
 
 #ted-draft [data-panel=crop] {--td-photo:url(assets/agreements/06.webp)}
@@ -255,10 +322,10 @@ html.td-lock {overflow:hidden!important;overscroll-behavior:none}
 @media screen {
   #ted-draft .td-log {
     background:linear-gradient(120deg,#fffcf8 24%,#fffcf8ea 51%,#fffcf87a),
-      url(assets/lux/hdr-photo.webp) center / cover no-repeat;
+      url(assets/agreements/10.webp) center / cover no-repeat;
   }
   #ted-draft .td-compose {
-    background:linear-gradient(104deg,#fffcf8 43%,#fffcf8b8),url(assets/lux/ov-photo.webp) center / cover no-repeat;
+    background:linear-gradient(104deg,#fffcf8 43%,#fffcf8b8),url(assets/agreements/03.webp) center / cover no-repeat;
   }
   #ted-draft .td-choices button img {
     mask-image:linear-gradient(90deg,black 55%,transparent 100%);
