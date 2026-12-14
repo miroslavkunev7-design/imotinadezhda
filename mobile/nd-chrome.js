@@ -12,7 +12,7 @@
   var EMBED = /[?&]embed=1/.test(location.search);
   if (MODE === 'standalone' && (EMBED || new URLSearchParams(location.search).get('inhost'))) return;
   var ILJ = /\/mobile\/ilj(\.html)?$/.test(location.pathname);
-  var PH = /(iphone|ipod|android.*mobile|windows phone|blackberry|opera mini|iemobile|mobile safari)/i.test(navigator.userAgent) || (ILJ && window.innerWidth <= 640);
+  var PH = /(iphone|ipod|android.*mobile|windows phone|blackberry|opera mini|iemobile|mobile safari)/i.test(navigator.userAgent);
   var OK3 = { shumen: 1, varna: 1, burgas: 1 }, CSLUG = { "Шумен": "shumen", "Бургас": "burgas", "Варна": "varna" }, CNAME = { shumen: "Шумен", burgas: "Бургас", varna: "Варна", "novi-pazar": "Шумен" };
 
   /* страницата на града → началната страница с картата на града; вътре в картата – всичко друго се отваря на цял екран */
@@ -103,13 +103,31 @@
 
   // Match the exact plate geometry in nd-home-visual.css. Embedded city views
   // own their React controls and keep their original city-specific handlers.
+  // The home document always scrolls vertically. Nested CRM panels and city
+  // overlays scroll internally. Account for the native gutter on non-overlay OSes.
+  var measuredGutter, gutterDpr;
+  function homeWidth(width) {
+    if (!document.body) return width;
+    if (measuredGutter == null || gutterDpr !== window.devicePixelRatio) {
+      var host = document.createElement('div');
+      host.style.cssText='position:fixed;inset:0 auto auto 0;visibility:hidden;pointer-events:none;contain:strict;width:80px;height:80px';
+      var ruler = document.createElement('div');
+      ruler.style.cssText='width:80px;height:80px;overflow:scroll;scrollbar-width:auto';
+      (host.attachShadow ? host.attachShadow({mode:'closed'}) : host).appendChild(ruler);
+      document.body.appendChild(host);
+      measuredGutter = ruler.offsetWidth - ruler.clientWidth;
+      gutterDpr = window.devicePixelRatio;
+      host.remove();
+    }
+    return Math.min(width, innerWidth - measuredGutter);
+  }
   function sizeHeader() {
     var de = document.documentElement;
     var scale = PH ? 1 : matchMedia('(min-width:1001px)').matches ?
       (matchMedia('(min-aspect-ratio:19/10)').matches ? .34 : .43) :
       matchMedia('(max-width:640px)').matches ? 1 : .80;
-    var height = vw() * (PH ? 219 / 865 : .252315 * scale);
-    de.style.setProperty('--nd-hs', String(scale));
+    var width=vw(), height=PH ? width*219/865 : homeWidth(width)*.252315*scale;
+    de.style.setProperty('--nd-hs', String(height/(width*218/864)));
     de.style.setProperty('--ndc-hh', height + 'px');
     de.style.setProperty('--ndc-hb', height + 'px');
     de.style.setProperty('--nd-public-head', height + 'px');

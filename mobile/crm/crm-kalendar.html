@@ -924,7 +924,7 @@ html.desk .ewin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
-<link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261214a">
+<link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261214h2">
 </head>
 <body class="nd-frame nd-calendar crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1216,7 +1216,7 @@ html.desk .ewin .mscroll{overflow:hidden}
 <script src="crm-doclists.js"></script>
 <script src="crm-global.js?v=20261214s2"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js?v=20261214s2"></script>
+<script src="crm-inquiries.js?v=20261214h2"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js"></script>
 <script src="crm-kal-types.js"></script>
@@ -1335,6 +1335,7 @@ html.desk .ewin .mscroll{overflow:hidden}
       var hr=Math.max(8,Math.min(18,Math.floor(mins(e.from)/60)));
       var cell=g.querySelector('.kg-c[data-date="'+e.date+'"][data-h="'+pad(hr)+':00"]');if(!cell)return;
       var ty=typeOf(e.type),b=document.createElement('button');b.type='button';b.className='kev mk-'+(ty.mk||'teal')+(e.done?' done':'');b.dataset.id=e.id;b.dataset.type=e.type;
+      b.style.setProperty('--event-photo','url("'+img(ty.photo)+'")');
       b.title=e.from+'–'+e.to+' · '+e.title;b.setAttribute('aria-label',DAYS[di]+' '+e.from+'–'+e.to+': '+e.title);
       b.innerHTML=EMO(ty)+'<span class="kt"><b>'+esc(e.title)+'</b><small>'+esc(e.from+' – '+e.to)+(e.client?' · '+esc(e.client):'')+'</small></span>'+
         /* отметка „изпълнена“ накрая: ✅ и задрасканата задача */
@@ -1396,7 +1397,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     $('k-up').innerHTML=list.length?list.map(function(e){var d=parse(e.date),ty=typeOf(e.type);
       var when=e.date===nowIso?'днес':pad(d.getDate())+'.'+pad(d.getMonth()+1);
       var place=e.type==='viewing'?(e.extra||String(e.title||'').replace(/^Оглед\s*[–-]?\s*/i,'')):e.title;
-      return '<button class="ku" type="button" data-id="'+esc(e.id)+'">'+EMO(ty)+'<b>'+esc(e.from||'—')+'</b><span>'+esc(place||e.type||'Събитие')+'</span><small>'+esc(when)+'</small></button>'}).join('')
+      return '<button class="ku" type="button" style="--event-photo:url(&quot;'+esc(img(ty.photo))+'&quot;)" data-id="'+esc(e.id)+'">'+EMO(ty)+'<b>'+esc(e.from||'—')+'</b><span>'+esc(place||e.type||'Събитие')+'</span><small>'+esc(when)+'</small></button>'}).join('')
       :'<p class="ku none">'+(selectedDay?'Няма събития за този ден.':'Няма предстоящи събития за избрания период.')+'</p>';
   }
   $('k-up').addEventListener('click',function(e){var b=e.target.closest('.ku[data-id]');if(b)openE(b.dataset.id,null,b)});
@@ -1649,6 +1650,6 @@ html.desk .ewin .mscroll{overflow:hidden}
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js?v=20261214a"></script>
+<script src="crm-v3-head.js?v=20261214h2"></script>
 </body>
 </html>

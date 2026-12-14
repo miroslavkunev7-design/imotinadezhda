@@ -217,7 +217,9 @@
       options.textContent=rows.length?'':'Все още няма записи от този редактор.';
       for(const r of rows){
         const el=document.createElement('button');el.type='button';
-        el.textContent=r.title+' · '+new Date(r.at).toLocaleString('bg-BG');
+        const heading=document.createElement('b'),date=document.createElement('small');
+        heading.textContent=r.title;date.textContent=new Date(r.at).toLocaleString('bg-BG');
+        el.append(heading,date);
         el.onclick=async()=>{
           if(job)return;
           if(dirty()||attachments.length||prompt.value.trim()){

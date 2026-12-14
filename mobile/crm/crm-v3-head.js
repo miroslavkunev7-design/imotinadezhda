@@ -14,15 +14,33 @@
   function put(el,k,v){
     if(el.style.getPropertyValue(k)!==v) el.style.setProperty(k,v);
   }
+  // The home document always scrolls vertically. Nested CRM panels and city
+  // overlays scroll internally. Account for the native gutter on non-overlay OSes.
+  var measuredGutter, gutterDpr;
+  function homeWidth(width) {
+    if (!document.body) return width;
+    if (measuredGutter == null || gutterDpr !== window.devicePixelRatio) {
+      var host = document.createElement('div');
+      host.style.cssText='position:fixed;inset:0 auto auto 0;visibility:hidden;pointer-events:none;contain:strict;width:80px;height:80px';
+      var ruler = document.createElement('div');
+      ruler.style.cssText='width:80px;height:80px;overflow:scroll;scrollbar-width:auto';
+      (host.attachShadow ? host.attachShadow({mode:'closed'}) : host).appendChild(ruler);
+      document.body.appendChild(host);
+      measuredGutter = ruler.offsetWidth - ruler.clientWidth;
+      gutterDpr = window.devicePixelRatio;
+      host.remove();
+    }
+    return Math.min(width, innerWidth - measuredGutter);
+  }
   function homeBand(top,zoom){
     var w=$root.clientWidth || innerWidth, r=top.getBoundingClientRect();
     var scale=phone||matchMedia('(max-width:640px)').matches ? 1 :
       matchMedia('(max-width:1000px)').matches ? .80 : matchMedia('(min-aspect-ratio:19/10)').matches ? .34 : .43;
-    var h=(phone?219/865:.252315)*w*scale;
+    var h=phone ? w*219/865 : .252315*homeWidth(w)*scale;
     var bw=w/zoom,bh=h/zoom;
     put(top,'--nh-w',bw+'px');put(top,'--nh-h',bh+'px');
     put(top,'--nh-x',-Math.max(0,r.left)/zoom+'px');
-    put(top,'--nh-ratio',String(scale));
+    put(top,'--nh-ratio',String(h/(w*218/864)));
     put(top,'--nh-unit',(1/zoom)+'px');
     put(top,'--nh-type',((w<=640||phone? .028*w : w<=1000?.026*w : Math.max(17,Math.min(.0162*w,.034*innerHeight)))/zoom)+'px');
     put($root,'--nh-edge',h+'px');
