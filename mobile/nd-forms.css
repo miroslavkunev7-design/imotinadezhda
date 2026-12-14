@@ -406,3 +406,61 @@ html body .nd-detail .facts-card dd{color:var(--nr-ink)!important;font-weight:80
 html body .nd-detail .facts-card .facts-row{border-bottom:1px solid var(--nr-line);padding-block:.47em;margin-block:0}
 html body .nd-detail .facts-card .facts-row:last-child{border-bottom:none}
 html body input.v4-in[type=number]{background:var(--nr-paper)!important;color:var(--nr-ink)!important;border:1px solid var(--nr-beige)!important;box-shadow:none!important;border-radius:.32em!important}
+
+/* One continuous fade per record. The photograph extends under the whole
+   gradient to avoid a visible seam where the original 65% layer started. */
+@media screen {
+  :root {
+    --nr-satin:linear-gradient(123deg,#430014,#7a0120 61%,#500014);
+    --nr-banner:linear-gradient(96deg,#fff 14%,#fffefcfe 30%,#fffefbf2 43%,#fffefbcc 54%,#fffefb70 69%,#fffefb24 85%,#fffefb0d),var(--nr-villa) right 39% / cover no-repeat,#fff;
+    --nr-record:linear-gradient(101deg,#fff 7%,#fffefdfc 35%,#fffefbf2 52%,#fffefbdc 68%,#fffefb9e 85%,#fffefb69),var(--nr-villa) right center / cover no-repeat,#fff;
+  }
+  html body #nd-fwin #nd-fcv #nd-f-body .ndg:not(.view)>.ndg-h {
+    border-radius:.4em .4em 0 0!important;box-shadow:inset 0 -1px #d6b77c8f!important;
+    line-height:1.18!important;overflow-wrap:anywhere;
+  }
+  html body :is(.nd-auth .nd-card,.dlg .form-fields,.nc-fl,.nc-form) :is(input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=number],input[type=password],select) {
+    background-position:.62em center,0 0!important;min-height:max(42px,2.7em);max-width:100%;box-sizing:border-box;
+  }
+  html body #root .nd-detail .facts-card {
+    background:linear-gradient(100deg,#fff 15%,#fffefbf7 48%,#fffefbe8 68%,#fffefbd0 87%,#fffefbc0),var(--nr-villa) center / cover no-repeat!important;
+  }
+}
+@media screen and (min-width:951px) {
+  html body.nd-frame #nd-fwin #nd-fcv #nd-f-body .ndg {
+    border-color:#d6c3a9!important;box-shadow:0 3px 12px #40001209!important;
+  }
+  html body.nd-frame #nd-fwin #nd-fcv #nd-f-body .ndg .ef :is(input,textarea,select):focus-visible {
+    outline:2px solid #7a0120!important;outline-offset:1px;
+  }
+}
+
+/* Short laptop viewports. Keep fields and errors at their natural height. */
+@media screen and (min-width:821px) and (max-height:820px) {
+  html body .nd-auth[role=dialog] {padding-block:14px!important;overflow-y:auto}
+  html body .nd-auth form.nd-card {padding-block:17px!important}
+  html body .nd-auth form.nd-card::after {
+    background:linear-gradient(#2e06102e,#2e061061 128px,#fff8f2ed 182px,#fff7f0f3 300px,#fceee2f7)!important;
+  }
+  html body .nd-auth form.nd-card>img:first-child {margin-bottom:5px!important}
+  html body .nd-auth form.nd-card>p.s {margin-bottom:12px!important}
+  html body .nd-auth form.nd-card>.nd-apps {margin-top:11px!important}
+  html body .nd-auth form.nd-card>.err:empty {min-height:0!important;height:0!important;margin:0!important}
+  html body .nd-auth form.nd-card>button.lnk {margin-top:3px!important}
+}
+@media screen and (min-width:1024px) and (max-height:820px) {
+  html.desk body.nd-clients #nd-fwin.lxw:not(.inline):has(.nr-client)>#nd-fscroll {padding-top:0!important}
+  html.desk body.nd-clients #nd-fwin:not(.inline) #nd-fcv:has(#nd-f-body>.nr-client) {
+    &>#nd-f-photo {
+      position:absolute!important;inset:0 0 auto auto!important;width:65%!important;height:88px!important;
+      pointer-events:none;z-index:0;mask-image:linear-gradient(90deg,transparent,#000 76%)!important;
+    }
+    &>.f-bar {
+      position:relative;min-height:88px!important;height:auto!important;z-index:1!important;
+      padding-right:170px!important;background:linear-gradient(100deg,#fffdfa 31%,#fffdfaef 47%,#fffdfa25 82%)!important;
+    }
+    &>#nd-f-err:empty {min-height:0!important}
+    &>#nd-f-body .nr-caption {min-height:2.18em;padding-block:.32em;font-size:1.32em;background:var(--nr-banner)}
+    &>.ev-acts {padding-top:14px}
+  }
+}

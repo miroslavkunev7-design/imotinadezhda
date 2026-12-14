@@ -108,3 +108,130 @@
 @media print {
   html.ndc-on body > :is(.ndc-h,.ndc-s,.ndc-sheet,.ndmenu){display:none!important}
 }
+
+/* Match the home navigation geometry. The favourites page's generic nav
+   max-width used to push its links over the light part of the crest. */
+@media screen {
+  html.ndc-on body>.ndc.ndc-h .hdr nav.nav {
+    max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box;
+  }
+  html.ndc-fav body>main:has(#fav-title) {margin-inline:auto}
+  html.ndc-on body>.ndc.ndc-dk .search::before {
+    background:linear-gradient(133deg,transparent 42%,#de3d5b19 42%,transparent 66%),
+      linear-gradient(16deg,transparent 45%,#da113d19 45%,transparent 86%),
+      linear-gradient(123deg,#430014fb,#7a0120f2 61%,#500014e8),url(nd-visual/villa.webp) center 52% / cover no-repeat;
+  }
+  html.ndc-on body>.ndc.ndc-dk .search .f.fnum input.num:focus-visible {
+    outline:none;box-shadow:0 2px 0 #f3d9a1;
+  }
+  body.nc-public .nctop>.photo {
+    mask-image:linear-gradient(90deg,transparent,#0002 9%,#0007 24%,#000d 40%,#000 57%)!important;
+  }
+  body.nc-public .nctop>.shade {
+    background:var(--ndp-fold),linear-gradient(100deg,#430014 0%,#72011ef0 35%,#62011cbe 52%,#51011541 71%,transparent 88%)!important;
+  }
+  html body #root .app-frame > .top-ribbon {
+    height:auto;min-height:64px;box-sizing:border-box;border-bottom:1px solid #d6b77c;
+  }
+  html body #root .app-frame>.top-ribbon::before {
+    inset:0!important;box-shadow:none!important;border:0!important;border-radius:inherit!important;
+    background:linear-gradient(119deg,transparent 46%,#ffffff0d 46.3%,transparent 71%)!important;
+  }
+  html body #root .app-frame>.top-ribbon .ribbon-sub {line-height:1.28;margin-top:3px}
+  html body #root .app-frame .bank-selector .banks-grid .bank-tile {
+    border:1px solid #d5bd98;background:#fffaf2;box-shadow:0 2px 6px #37100c17;
+  }
+  html body #root .app-frame .bank-selector .banks-grid .bank-tile.selected {
+    outline:2px solid #b78a42;outline-offset:1px;
+  }
+  html body #root .app-frame .bank-selector .bank-tile .condition {
+    background:linear-gradient(123deg,#430014,#7a0120 61%,#500014)!important;
+    color:white;text-shadow:none;box-shadow:0 1px 3px #37001430;
+  }
+}
+@media screen and (min-width:951px) {
+  html #root .home-shell .home-hero>:is(.home-video-slot,.home-photo),
+  html.ndc-on #root .terrace-hero.nd-neighborhood .nd-local-film>.home-video-slot {
+    mask-image:linear-gradient(90deg,#000 64%,#000000f9 69%,#000000dd 75%,#00000090 83%,#00000042 90%,#00000012 96%,transparent)!important;
+  }
+  html body #root .app-frame>.top-ribbon {padding-block:10px 11px;min-height:74px}
+  html body #root .app-frame>.top-ribbon .ribbon-title {line-height:1.12}
+  html body #root .app-frame .banks-grid .bank-tile img {width:100%;height:100%;object-fit:cover;object-position:50% 17%}
+  html body #root .app-frame .banks-grid .bank-tile .condition {font-size:12px;padding:4px 9px}
+}
+
+@media screen {
+  html.ndc-fav body>main:has(#fav-title) {
+    position:relative;isolation:isolate;background:#fff!important;
+  }
+  html.ndc-fav body>main:has(#fav-title)::before {
+    content:"";position:absolute;inset:0 0 auto;z-index:-1;pointer-events:none;
+    height:calc(var(--ndc-hh,80px) + 230px);
+    background:linear-gradient(0deg,#fff,transparent 11%),
+      linear-gradient(97deg,#fff 11%,#fffefaFA 27%,#fffefaDF 41%,#fffefa85 59%,#fffefa0d 82%,transparent),
+      url(nd-visual/villa.webp) center 45% / cover no-repeat;
+  }
+  html.ndc-fav body>main:has(#fav-title) #fav-status {text-wrap:pretty}
+}
+
+/* Let the listing title and its actions have a full row on narrow screens. */
+@media screen and (max-width:950px) {
+  html body #root .nd-detail .property-title-row {
+    flex-direction:column!important;align-items:stretch!important;gap:10px!important;
+  }
+  html body #root .nd-detail .property-title-row h1 {
+    width:100%;max-width:none;line-height:1.16;word-break:normal;text-wrap:pretty;overflow-wrap:anywhere;
+  }
+  html body #root .nd-detail .property-title-row .title-actions {
+    align-self:stretch;justify-content:flex-start;gap:clamp(8px,4vw,25px);flex-wrap:wrap;margin:0;
+  }
+  html body #root .nd-detail .property-title-row .title-actions button {
+    min-height:40px;font-size:clamp(12.5px,3.3vw,15px);gap:6px;
+  }
+  /* A narrow desktop or tablet still uses the wide template. Use its native
+     controls in a grid instead of shrinking the entire 1672px strip. */
+  html.ndc-on:not(.ndc-hm) body:has(.nd-detail):has(>.ndc-s.ndc-dk) {
+    --nd-detail-bar:138px;
+    & #root .detail-hero .search-bar, &>form.ndc-s.ndc-dk {height:var(--nd-detail-bar)!important}
+    &>form.ndc-s.ndc-dk>.ndc-cv {
+      width:100%!important;height:100%!important;transform:none!important;
+    }
+    &>form.ndc-s.ndc-dk .search {
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:52px 43px 43px;
+      inset:0!important;width:100%!important;height:100%!important;
+      &::before {clip-path:none;box-shadow:inset 0 1px #eac280,inset 0 -1px #bc8e52}
+      &::after,& .hl,& .vl {display:none}
+      & :is(.f,.filt,.go) {
+        position:relative!important;inset:auto!important;width:100%!important;height:100%!important;
+        gap:5px;padding:0 clamp(6px,1.8vw,16px);min-width:0;box-sizing:border-box;
+      }
+      & :is(.f,.filt,.go) svg {width:clamp(16px,4vw,24px);height:clamp(16px,4vw,24px)}
+      & .f {border-right:1px solid #fff5}
+      & .f .t {gap:2px;min-width:0}
+      & label.f {grid-row:1;border-bottom:1px solid #fff6}
+      & label.f .t {padding-right:11px}
+      & label.f .t::after {width:6px;height:6px;bottom:4px;right:0;border-width:0 1.5px 1.5px 0}
+      & .f small {font-size:clamp(11px,2.7vw,14px)}
+      & label.f b {font-size:clamp(13px,3.35vw,17px);white-space:nowrap;max-width:100%}
+      & .f.fnum {grid-row:2/4}
+      & .f.fnum .rg {font-size:12px;gap:3px}
+      & .f.fnum .rg span {min-width:15px}
+      & .f.fnum input.num {height:24px;width:0;min-width:0;font:600 14px/1.1 var(--ndc-face)}
+      & .filt,& .go {grid-column:3;flex-direction:row;justify-content:center;align-items:center;font-size:clamp(13px,3.4vw,17px)}
+      & .filt {grid-row:2}
+      & .go {grid-row:3;background:linear-gradient(130deg,#d4ad6d 8%,#fffdfa 9%,#f3e5d3);clip-path:polygon(12% 0,100% 0,100% 100%,0 100%)}
+      & .advp {inset:calc(100% + 3px) 6px auto auto;width:min(310px,95vw);padding:10px 14px}
+      & .advp label {font-size:15px}
+      & .advp select {height:42px;font-size:16px}
+    }
+  }
+}
+@media screen and (max-width:370px) {
+  html.ndc-on body>form.ndc-s.ndc-dk .search .f svg.i {display:none}
+}
+@media screen and (min-width:951px) {
+  html body #root .banks-grid .bank-tile[title="Postbank"]::before {
+    content:attr(title);position:absolute;inset:0 0 auto;padding:5px;background:#fffdf6ec;
+    color:#67001a;font:700 14px/1.12 Arial,sans-serif;pointer-events:none;z-index:1;
+  }
+}

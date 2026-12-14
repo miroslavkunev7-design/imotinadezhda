@@ -239,3 +239,19 @@
 #doc-hub .tr-reader .tr-archive>.tr-line select{max-width:10em;width:auto}
 #doc-hub .tr-reader .tr-archive>.tr-visual{display:block;width:100%;max-width:900px;height:auto;margin:auto;padding:0;border:1px solid var(--edge);background:#fff;cursor:zoom-in}
 #doc-hub .tr-reader .tr-archive>.tr-visual img{display:block;width:100%;height:auto}
+
+/* Keep the step labels and the calculator legible over the work area. */
+@media screen {
+  #doc-hub .tr-banner {
+    background:linear-gradient(100deg,#430014 0%,#73001feb 25%,#580018cb 40%,#48001777 55%,#48001718 70%,transparent 86%),url('assets/agreements/translation-0.webp') center 53%/cover;
+  }
+  #doc-hub .tr-banner p {text-shadow:0 1px 3px #29000899}
+  #doc-hub .tr-steps>div {min-width:0;line-height:1.18}
+  #doc-hub .tr-steps b {flex:none}
+  #doc-hub .tr-steps>div:not([aria-current]):not(.past) b {background:linear-gradient(145deg,#806556,#584944);color:#fff}
+  #doc-hub :is(.tr-stat,.tr-rate,.tr-value) {min-width:0;box-shadow:inset 0 0 0 1px #d8c6ae88;background:linear-gradient(125deg,#fff,#fcf8f2)}
+  #doc-hub :is(.tr-stat,.tr-rate,.tr-value)>div {min-width:0;overflow-wrap:anywhere}
+  #doc-hub :is(.tr-stat,.tr-value) small {line-height:1.21;color:#48232c}
+  #doc-hub :is(.tr-value,.tr-rate) input {min-width:0;max-width:100%;font-variant-numeric:tabular-nums}
+  #doc-hub :is(.tr-rate,.tr-value):focus-within {box-shadow:inset 0 0 0 1px #a37948}
+}
