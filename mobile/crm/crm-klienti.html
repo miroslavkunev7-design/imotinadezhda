@@ -1231,7 +1231,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   win.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;
     var act=b.getAttribute('data-act'),cc=clients.filter(function(x){return x.id===win.dataset.id})[0];
     if(!cc)return;
-    if(act==='Договор'){location.href='crm-dogovori.html#kind='+(cc.cat==='rent'?'rent':'pre')+'&client='+encodeURIComponent(cc.id)+(cc.prop?'&prop='+encodeURIComponent(cc.prop):'');return}
+    if(act==='Договор'){var note=document.getElementById('m-notes');if(note&&note.value!==(note.dataset.orig||'')&&!confirm('Има незапазани бележки. Да продължа ли към договор, без да ги запазя?'))return;location.href='crm-dogovori.html#kind='+(cc.cat==='rent'?'rent':'pre')+'&client='+encodeURIComponent(cc.id)+(cc.prop?'&prop='+encodeURIComponent(cc.prop):'');return}
     if(act==='Банка'){openBank(cc);return}
     var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Документи':T.docs,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':T.deal,'Всички активности':T.acts};
     if(map[act])tabOn(act,b.classList.contains('ma')?b:win.querySelector('.m-actions .ma[data-act="'+act+'"]'),function(){map[act](cc)});else say(act+' – '+(win.dataset.client||''))});

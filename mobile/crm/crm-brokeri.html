@@ -999,7 +999,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
   document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
   document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
+    var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target==='_blank'||e.metaKey||e.ctrlKey||e.shiftKey)return;
     var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
   });
 })();
@@ -1174,17 +1174,33 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   function clients(){
     var d=draft;
     var refs=Array.isArray(d.clientRefs)?d.clientRefs:[];
-    function linkId(name){
-      var ref=refs.find(function(r){return r&&r.name===name});
-      var choices=profiles.filter(function(c){return ref?c.id===ref.id:c.name===name});
-      return choices.length===1?choices[0]:null;
+    var byId=new Map(),byName=new Map(),linked=new Set(),pending=new Map();
+    profiles.forEach(function(c){
+      byId.set(String(c.id),c);
+      byName.set(c.name,byName.has(c.name)?null:c);
+    });
+    refs.forEach(function(r,i){
+      if(!r||!r.id)return;
+      linked.add(String(r.id));
+      if(!pending.has(r.name))pending.set(r.name,[]);
+      pending.get(r.name).push(i);
+    });
+    // Новите записи се добавят в края на двата списъка. Старите може да имат само име.
+    var rows=new Array(d.clients.length);
+    for(var i=d.clients.length-1;i>=0;i--){
+      var name=d.clients[i],ids=pending.get(name),ri=ids&&ids.length?ids.pop():-1;
+      var person=ri>=0?byId.get(String(refs[ri].id)):byName.get(name);
+      if(ri<0&&person&&linked.has(String(person.id)))person=null;
+      if(person)linked.add(String(person.id));
+      rows[i]={name:name,person:person,ref:ri};
     }
-    $('bm-clients').innerHTML=d.clients.length?d.clients.map(function(name){
-      var person=linkId(name);
-      var tag=person?'<a target="_blank" rel="noopener" href="crm-klienti.html#'+encodeURIComponent(person.id)+'">'+esc(person.name)+(person.num?' · К#'+esc(String(person.num)):'')+'</a>':'<span>'+esc(name)+' · без еднозначно досие</span>';
-      return '<span class="chipc">'+ic('user')+tag+'<button data-rm="'+esc(name)+'" aria-label="Премахни '+esc(name)+'">'+ic('x')+'</button></span>';
+    $('bm-clients').innerHTML=rows.length?rows.map(function(row,index){
+      var p=row.person;
+      var label=p?p.name+(p.num?' · К#'+p.num:byName.get(p.name)?'':' · '+(p.phone||p.id)):row.name+' · без еднозначно досие';
+      var tag=p?'<a target="_blank" rel="noopener" href="crm-klienti.html#'+encodeURIComponent(p.id)+'">'+esc(label)+'</a>':'<span>'+esc(label)+'</span>';
+      return '<span class="chipc">'+ic('user')+tag+'<button type="button" data-rm="'+index+'" data-ref="'+row.ref+'" aria-label="Премахни '+esc(label)+'">'+ic('x')+'</button></span>';
     }).join(''):'<p class="none">Няма прикрепени клиенти.</p>';
-    var free=profiles.filter(function(c){return d.clients.indexOf(c.name)<0&&!refs.some(function(r){return r&&r.id===c.id})});
+    var free=profiles.filter(function(c){return !linked.has(String(c.id))});
     $('bm-addsel').innerHTML=free.map(function(c){return '<option value="'+esc(String(c.id))+'">'+esc(c.name+' · '+(c.num?'К#'+c.num:c.phone||c.id))+'</option>'}).join('');
     $('bm-add').disabled=!free.length;
     var st=$('bm-stats').querySelectorAll('.bst b');if(st[3])st[3].textContent=d.clients.length;
@@ -1237,7 +1253,14 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   $('bm-perm').addEventListener('change',function(){draft.perms=[].map.call(this.querySelectorAll('input:checked'),function(i){return i.value})});
   $('bm-restr').addEventListener('change',function(){draft.restr=[].map.call(this.querySelectorAll('input:checked'),function(i){return i.value})});
   $('bm-assign').addEventListener('change',function(){if(this.selectedIndex>0){say('Задача „'+this.value+'“ – назначена на '+draft.name+' при запис');draft.task=this.value}});
-  $('bm-clients').addEventListener('click',function(e){var b=e.target.closest('[data-rm]');if(!b)return;var n=b.getAttribute('data-rm');draft.clients=draft.clients.filter(function(c){return c!==n});if(Array.isArray(draft.clientRefs))draft.clientRefs=draft.clientRefs.filter(function(r){return r&&r.name!==n});clients()});
+  $('bm-clients').addEventListener('click',function(e){
+    var b=e.target.closest('[data-rm]');if(!b)return;
+    var i=Number(b.getAttribute('data-rm')),ri=Number(b.getAttribute('data-ref'));
+    if(!Number.isInteger(i)||i<0||i>=draft.clients.length)return;
+    draft.clients.splice(i,1);
+    if(ri>=0&&Array.isArray(draft.clientRefs))draft.clientRefs.splice(ri,1);
+    clients();
+  });
   $('bm-add').addEventListener('click',function(){var bx=$('bm-addbox');bx.hidden=!bx.hidden;if(!bx.hidden)$('bm-addsel').focus()});
   $('bm-addok').addEventListener('click',function(){var entry=profiles.find(function(c){return String(c.id)===$('bm-addsel').value});if(!entry)return;
     var v=entry.name;

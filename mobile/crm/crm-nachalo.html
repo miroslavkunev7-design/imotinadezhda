@@ -568,7 +568,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
     evs.forEach(function(b,i){var e=list[i];b.style.visibility='';
       if(!e){if(i===0){b.querySelector('.t').textContent='';b.querySelector('.n').textContent='Няма събития днес';b.querySelector('.c').textContent='';link(b,'crm-kalendar.html')}else b.style.visibility='hidden';return}
       b.querySelector('.t').textContent=label?U.bgDate(e.date+'T00:00').slice(0,5):(e.from||'');b.querySelector('.n').textContent=e.title||'';
-      b.querySelector('.c').textContent=e.client||(e.prop||'').split('·').pop().trim();link(b,'crm-kalendar.html#d='+e.date)});
+      b.querySelector('.c').textContent=e.client||(e.prop||'').split('·').pop().trim();link(b,'crm-kalendar.html#d='+e.date+(e.id?'&id='+encodeURIComponent(e.id):''))});
     /* latest activity: client log + property log */
     var all=ac.map(function(a){return {t:a.at||a._created||a._updated,b:a.text,s:a.client||'',go:a.client_id?'crm-klienti.html#'+a.client_id:'crm-klienti.html'}});
     pr.forEach(function(p){(p.log||[]).forEach(function(l){all.push({t:l.at,b:l.text,s:(p.title||'')+(p.price?' – € '+new Intl.NumberFormat('fr-FR').format(p.price).replace(/\u202f|\u00a0/g,' '):''),go:'crm-imoti.html#'+p.id})})});

@@ -921,7 +921,7 @@ html.desk .ewin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-kalendar.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/><link rel="stylesheet" href="crm-kal-planner.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r28">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r29">
 </head>
 <body class="nd-frame nd-calendar">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1128,6 +1128,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     <form class="evcv" id="evcv" novalidate>
       <header class="ev-bar"><svg class="i"><use href="#calendar-plus"/></svg><h2 id="ev-title">Ново събитие / Задача</h2></header>
       <div class="ev-photo" style="background-image:url(assets/k-notepad.jpg)"></div>
+      <div id="ev-brief" aria-live="polite"></div>
       <div class="ev-body">
         <div class="ev-left">
           <h3 class="v3-st"><svg class="i"><use href="#pencil"/></svg>Детайли</h3>
@@ -1196,7 +1197,7 @@ html.desk .ewin .mscroll{overflow:hidden}
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
   document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
   document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
+    var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target==='_blank'||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey)return;
     var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
   });
 })();
@@ -1443,11 +1444,50 @@ html.desk .ewin .mscroll{overflow:hidden}
   function dynVals(){var o={};var x=$('ev-extra').value.trim();if(selType){var k0=typeOf(selType).fields[0];if(k0&&x)o[k0]=x}
     [].forEach.call($('ev-dyn').querySelectorAll('[data-f]'),function(el){var v=el.value.trim();if(v)o[el.dataset.f]=v});return o}
   /* избран имот / клиент → попълва празните графи (цена, собственик, телефони, адрес) */
-  var PMAP={},CMAP={},BUID={};
+  var PMAP=Object.create(null),CMAP=Object.create(null),BUID=Object.create(null),entities={},activeEvent;
+  var linkInfo={client:['Клиент','klienti'],prop:['Имот','imoti'],broker:['Брокер','brokeri']};
+  function eventChoices(e){
+    activeEvent=e||{};
+    Object.keys(linkInfo).forEach(function(k){
+      var s=$('ev-'+k),rows=entities[k]||[],id=activeEvent[k+'_id'],val=activeEvent[k]||'';
+      s.length=1;
+      var names=Object.create(null);
+      rows.forEach(function(r){names[r.label]=(names[r.label]||0)+1});
+      rows.forEach(function(r){
+        var opt=new Option(r.label+(names[r.label]>1?' · № '+r.id:''),r.label);
+        opt.dataset.ref=r.id;s.add(opt);
+        if(id?String(id)===String(r.id):val===r.label&&names[val]===1)opt.selected=true;
+      });
+      if(!s.selectedIndex&&(val||id)){
+        var missing=new Option(val||'№ '+id,val);missing.dataset.legacy='1';s.add(missing);missing.selected=true;
+      }
+    });
+    eventBrief();
+  }
+  function related(k){
+    var o=$('ev-'+k).selectedOptions[0];
+    return o&&o.dataset.ref&&(entities[k]||[]).find(function(r){return String(r.id)===o.dataset.ref});
+  }
+  function eventBrief(){
+    var box=$('ev-brief');box.textContent='';
+    function item(title,value,url){
+      var x=document.createElement(url?'a':'div'),t=document.createElement('small');t.textContent=title;x.appendChild(t);
+      x.appendChild(document.createTextNode(value||'—'));
+      if(url){x.href=url;x.target='_blank';x.rel='noopener'}
+      box.appendChild(x);
+    }
+    var a=activeEvent||{},time=$('ev-from').value+' – '+$('ev-to').value;
+    item(($('ev-date').value||'').split('-').reverse().join('.')+(a.done?' · Изпълнено':a.confirmed===true?' · Потвърдено':''),time);
+    ['prop','client','broker'].forEach(function(k){
+      var r=related(k),t=linkInfo[k];item(t[0],$('ev-'+k).value,r&&'crm-'+t[1]+'.html#'+encodeURIComponent(r.id));
+    });
+  }
+  evcv.addEventListener('change',eventBrief);
+  
   function fillDyn(map){var k0=selType?typeOf(selType).fields[0]:'';Object.keys(map).forEach(function(k){var v=map[k];if(v==null||v==='')return;
     var el=k===k0?$('ev-extra'):$('ev-dyn').querySelector('[data-f="'+k+'"]');if(el&&!el.value)el.value=String(v)})}
-  $('ev-prop').addEventListener('change',function(){var p=PMAP[this.value];if(!p)return;fillDyn({price:p.ownerPrice||p.price,client_price:p.price,owner_name:p.client||p.owner,owner_phone:p.ownerPhone,address:[p.address,p.hood,p.city].filter(Boolean).join(', '),area_m2:p.area,rooms:p.rooms?p.rooms+' стаи':'',listing_code:p.code,rent:p.deal==='rent'?p.price:''})});
-  $('ev-client').addEventListener('change',function(){var c=CMAP[this.value];if(!c)return;fillDyn({client_phone:c.phone,phone:c.phone,budget:c.budget,tenant:c.cat==='rent'?c.name:'',tenant_phone:c.cat==='rent'?c.phone:'',buyer:c.cat!=='rent'?c.name:'',investor:''})});
+  $('ev-prop').addEventListener('change',function(){var p=related("prop");if(!p)return;fillDyn({price:p.ownerPrice||p.price,client_price:p.price,owner_name:p.client||p.owner,owner_phone:p.ownerPhone,address:[p.address,p.hood,p.city].filter(Boolean).join(', '),area_m2:p.area,rooms:p.rooms?p.rooms+' стаи':'',listing_code:p.code,rent:p.deal==='rent'?p.price:''})});
+  $('ev-client').addEventListener('change',function(){var c=related("client");if(!c)return;fillDyn({client_phone:c.phone,phone:c.phone,budget:c.budget,tenant:c.cat==='rent'?c.name:'',tenant_phone:c.cat==='rent'?c.phone:'',buyer:c.cat!=='rent'?c.name:'',investor:''})});
   function pickType(id){
     selType=id;var ty=typeOf(id);
     $('ev-tlabel').innerHTML='<span style="font-family:\'Apple Color Emoji\',\'Segoe UI Emoji\',\'Noto Color Emoji\'">'+ty.emo+'</span>&nbsp; '+esc(ty.label);
@@ -1471,6 +1511,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     $('ev-from').value=e?e.from:(preset.from||'10:00');
     var fi=times.indexOf($('ev-from').value);$('ev-to').value=e?e.to:times[Math.min(fi+2,times.length-1)];
     $('ev-client').value=e?e.client:'';$('ev-prop').value=e?e.prop:'';$('ev-broker').value=e&&e.broker||'';
+    eventChoices(e);
     var ty=e?e.type:preset.type;
     if(ty)pickType(ty);else{selType=null;$('ev-tlabel').textContent='Избери ангажимент…';[].forEach.call($('ev-tlist').children,function(li){li.classList.remove('on')});$('ev-tcard').hidden=true;setTimeout(function(){listOpen(true)},120)}
     eback.hidden=false;ewin.hidden=false;root.classList.add('locked');
@@ -1507,7 +1548,13 @@ html.desk .ewin .mscroll{overflow:hidden}
     var rec=Object.assign({},old,{id:editId||('e'+Date.now()),type:selType,title:$('ev-name').value.trim(),date:$('ev-date').value,from:$('ev-from').value,to:$('ev-to').value,
       client:$('ev-client').value,prop:$('ev-prop').value,broker:bk,desc:$('ev-desc').value.trim(),extra:$('ev-extra').value.trim(),fields:fv});
     /* избран друг брокер → задачата се възлага на него и я вижда и той (иначе я вижда само авторът) */
-    if(bk&&BUID[bk]&&BUID[bk]!==me){rec.assignee=BUID[bk];rec.assignee_name=bk}else if(!bk||BUID[bk]===me){delete rec.assignee;delete rec.assignee_name}
+    Object.keys(linkInfo).forEach(function(k){
+      var r=related(k),o=$('ev-'+k).selectedOptions[0];if(o&&o.dataset.legacy)return;
+      if(r)rec[k+'_id']=r.id;else delete rec[k+'_id'];
+    });
+    var agent=related('broker');
+    if(agent&&agent.user_id&&agent.user_id!==me){rec.assignee=agent.user_id;rec.assignee_name=bk}
+    else if(agent&&agent.user_id===me||old.broker!==bk||old.broker_id&&old.broker_id!==rec.broker_id){delete rec.assignee;delete rec.assignee_name}
     if(editId){events=events.map(function(x){return x.id===editId?rec:x})}else events.push(rec);
     persist();
     var d=parse(rec.date);if(d<cur||d>=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+7))cur=monday(d);
@@ -1545,6 +1592,9 @@ html.desk .ewin .mscroll{overflow:hidden}
     if(/^\d{4}-\d\d-\d\d$/.test(dateParam||'')&&iso(parse(dateParam))===dateParam){
       selectedDay=dateParam;cur=monday(parse(dateParam));kcover.hidden=true;
     }
+    function byName(a){return a.filter(function(x){return x.name&&x.id}).map(function(x){return Object.assign({},x,{label:x.name})})}
+    entities.client=byName(r[1]);entities.broker=byName(r[3]||[]);
+    entities.prop=r[2].filter(function(x){return x.id}).map(function(p){return Object.assign({},p,{label:(p.code||p.id)+' · '+(p.title||'')+(p.city?', '+p.city:'')})});
     CLIENTS.length=0;r[1].forEach(function(c){if(c.name){CLIENTS.push(c.name);CMAP[c.name]=c}});
     PROPS.length=0;r[2].forEach(function(p){var l=(p.code||p.id)+' · '+(p.title||'')+(p.city?', '+p.city:'');PROPS.push(l);PMAP[l]=p});
     BROKERS.length=0;(r[3]||[]).forEach(function(b){if(b.name){BROKERS.push(b.name);if(b.user_id)BUID[b.name]=b.user_id}});
