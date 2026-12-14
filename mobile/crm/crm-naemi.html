@@ -965,7 +965,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-naemi.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r11">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r12">
 </head>
 <body class="nd-frame nd-rent">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1344,11 +1344,13 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(r.start){p=String(r.start).split('-');a=new Date(+p[0],(+p[1]||1)-1,1)}else a=new Date(cur.getFullYear(),cur.getMonth()-5,1);
     if(r.end){p=String(r.end).split('-');b=new Date(+p[0],(+p[1]||1)-1,1)}else{var m=a>cur?a:cur;b=new Date(m.getFullYear(),m.getMonth()+6,1)}
     if(b<a)b=new Date(a);
-    var n=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()+1;
-    if(n>24){var a2=new Date(cur.getFullYear(),cur.getMonth()-11,1);if(a2>a)a=a2;var b2=new Date(a.getFullYear(),a.getMonth()+23,1);if(b2<b)b=b2}
     var have={};(r.payments||[]).forEach(function(x){have[x.month]=1});
-    var out=[],d=new Date(a),ck=ym(cur);
-    for(var i=0;i<24&&d<=b;i++){var k=ym(d);out.push({k:k,m:MON[d.getMonth()],y:d.getFullYear(),st:have[k]?'ok':(k===ck?'cur':(k<ck?'late':'fut'))});d.setMonth(d.getMonth()+1)}
+    var out=[],d=new Date(a);
+    while(d<=b){
+      var k=ym(d),left=deltaDays(monthDue(r,k));
+      out.push({k:k,m:MON[d.getMonth()],y:d.getFullYear(),left:left,st:have[k]?'ok':left<0?'late':left===0?'cur':'fut'});
+      d.setMonth(d.getMonth()+1);
+    }
     return out;
   }
   function markMonth(r,k){
@@ -1521,10 +1523,14 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     var kv=function(icn,lab,v,href){return '<div class="v3-kv">'+ic(icn)+'<span class="k">'+esc(lab)+'</span>'+
       (v?(href?'<a class="v" href="'+href+'">'+esc(v)+'</a>':'<span class="v">'+esc(v)+'</span>'):'<span class="v emp" data-edit role="button" tabindex="0">+ добави</span>')+'</div>'};
     var nextM=nextUnpaidMonth(r),pn=payNow(r),dd=thisDue(r);
-    var nowHtml=isActive(r)?'<div class="r-now '+(pn.paid?'ok':'no')+'">'+ic(pn.paid?'circle-check':'circle-x')+'<div class="r-now-t"><b>'+(pn.paid?'Платено за ':'Не е платено за ')+monName(pn.k)+'</b><span>'+
+    var nowHtml=isActive(r)&&(!r.start||r.start<=today())?'<div class="r-now '+(pn.paid?'ok':'no')+'">'+ic(pn.paid?'circle-check':'circle-x')+'<div class="r-now-t"><b>'+(pn.paid?'Платено за ':'Не е платено за ')+monName(pn.k)+'</b><span>'+
       (pn.paid?(pn.upto!==pn.k?'Платено е напред до '+monName(pn.upto):'Всичко е наред за този месец'):(dd.late?'Трябваше да плати на ':'Трябва да плати до ')+dd.txt)+'</span></div>'+
       (pn.paid?'':'<button type="button" class="r-now-b" data-paymon="'+pn.k+'">'+ic('check')+'Отбележи платено</button>')+'</div>':'';
     var mons=monthsOf(r),MST={ok:'платен',late:'неплатен',cur:'този месец',fut:'предстои'};
+    var same=box.dataset.rent===String(r.id),docs=same&&box.querySelector('.nd-rdocs[open]'),months=same&&box.querySelector('.nd-rpay[open]');
+    box.dataset.rent=r.id;
+    var prop=r.prop?encodeURIComponent(String(r.prop)):'';
+    function caption(m){return m.st==='cur'?'днес':m.st==='fut'?'след '+m.left+(m.left===1?' ден':' дни'):MST[m.st]}
     box.innerHTML='<div class="od-card">'+
       '<span class="op" style="background-image:url('+photoOf(r)+')"></span>'+
       '<header class="od-h">'+ic('key-round')+'<h2>'+esc(r.title||'Наем')+'</h2>'+
@@ -1538,22 +1544,24 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
         kv('user','Собственик (наемодател)',r.owner)+kv('phone','Тел. собственик',r.ownerPhone,tel(r.ownerPhone))+
         kv('user-round','Наемател (живее в имота)',r.tenant)+kv('phone','Тел. наемател',r.tenantPhone,tel(r.tenantPhone))+
         kv('calendar-check','Плаща всеки месец на',num(r.payDay)?num(r.payDay)+'-о число':'')+'</div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('calculator')+'Кой колко получава</h3><div class="r-box" id="r-calc">'+calcHtml(r)+'</div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('file-text')+'Документи ('+files.length+')</h3><div class="r-box">'+
+      '<section class="od-sec nd-rfees"><h3 class="v3-st">'+ic('calculator')+'Кой колко получава</h3><div class="r-box" id="r-calc">'+calcHtml(r)+'</div></section>'+
+      '<details class="od-sec nd-rdocs"'+(docs?' open':'')+'><summary class="v3-st">'+ic('file-text')+'Документи ('+files.length+')</summary><div class="r-box">'+
+        '<div class="nd-routes">'+(prop?'<a href="crm-imoti.html#'+prop+'">'+ic('house')+' Към имота</a>':'')+'<a href="crm-dogovori.html#kind=rent'+(prop?'&amp;prop='+prop:'')+'">'+ic('file-pen')+' Проект на договор</a></div>'+
         '<div class="r-slots">'+['contract','rent','other'].map(function(k){return '<label class="r-slot">'+ic(FK[k].icon)+FK[k].label+'<small>Прикачи файл</small><input type="file" data-up="'+k+'" multiple></label>'}).join('')+'</div>'+
         '<div class="r-files">'+(files.length?files.map(function(f,i){var k=FK[f.kind]||FK.other;
           return '<div class="r-file">'+ic(k.icon)+'<span class="fn"><b>'+esc(f.name)+'</b><span>'+k.label+' • '+bgd(f.at)+'</span></span>'+
             '<button type="button" data-open="'+i+'" aria-label="Отвори" title="Отвори">'+ic('link')+'</button><button type="button" data-rm="'+i+'" aria-label="Премахни" title="Премахни">'+ic('trash-2')+'</button></div>'}).join('')
-          :'<p class="r-none">Няма прикачени документи.</p>')+'</div></div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('calendar-days')+'Плащания по месеци</h3><div class="r-box">'+
-        '<div class="r-months">'+mons.map(function(m){return '<button type="button" class="r-m '+m.st+'" data-mon="'+m.k+'" aria-label="'+esc(monName(m.k)+' – '+MST[m.st])+'"><b>'+m.m+'</b><small>'+m.y+'</small><em>'+ic(m.st==='ok'?'circle-check':(m.st==='late'?'circle-x':'clock'))+MST[m.st]+'</em></button>'}).join('')+'</div>'+
+          :'<p class="r-none">Няма прикачени документи.</p>')+'</div></div></details>'+
+      '<details class="od-sec nd-rpay"'+(months?' open':'')+'><summary class="v3-st">'+ic('calendar-days')+'Плащания по месеци</summary><div class="r-box">'+
+        '<div class="nd-period">'+esc(per||'Без посочен срок')+'</div>'+
+        '<div class="r-months">'+mons.map(function(m){return '<button type="button" class="r-m '+m.st+'" data-mon="'+m.k+'" aria-label="'+esc(monName(m.k)+' – '+caption(m))+'"><b>'+m.m+'</b><small>'+m.y+'</small><em>'+ic(m.st==='ok'?'circle-check':(m.st==='late'?'circle-x':'clock'))+caption(m)+'</em></button>'}).join('')+'</div>'+
         '<p class="r-mhint">Натиснете месец, за да го отбележите като платен.</p>'+
         '<div class="r-acts"><button type="button" class="ba hot" data-act="paid">'+ic('circle-check')+(nextM?'Платено за '+monName(nextM):'Всичко е платено')+'</button>'+
         '<button type="button" class="ba" data-act="rentrec">'+ic('file-text')+'Разписка за наем</button>'+
         '<button type="button" class="ba" data-act="deprec">'+ic('shield')+'Разписка за депозит</button>'+
         '<button type="button" class="ba" data-act="deprel">'+ic('coins')+'Връщане на депозит</button>'+
         '<button type="button" class="ba wide" data-act="handover">'+ic('key-round')+'Приемо-предавателен протокол</button></div>'+
-        '</div></section>'+
+        '</div></details>'+
       '</div>'+
       '<div class="r-fee od-fee"><b class="r-amt" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span><small class="r-rent-l">получено '+esc(got)+' · остатък '+esc(eurCard(rem.remain))+'</small></div>'+
       '</div>';
@@ -1574,6 +1582,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     opop.style.top=Math.max(20,(Hc-dh-Math.min(opop.offsetHeight,mh))/2)+'px';
     if(wasHidden)requestAnimationFrame(function(){oback.classList.add('show');opop.classList.add('show')});
   }
+  $('odet').addEventListener('toggle',function(e){if(e.target.matches('details.od-sec'))requestAnimationFrame(popOd)},true);
   function closeOd(){sel=null;renderList();renderDet()}
   oback.addEventListener('click',closeOd);
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!opop.hidden&&fwin.hidden){e.preventDefault();closeOd()}});
