@@ -223,7 +223,16 @@
     } catch (e) { if (window.console) console.warn("nc panel", e); return empty("triangle-alert", "Разделът не може да се покаже", "Опитайте да презаредите страницата.", btn("reload", "refresh-cw", "Презареди"), "err"); }
     return "";
   }
+  function activeTabInRail() {
+    var el=$('.nc-tab[aria-selected="true"]',root);
+    if(!el)return;
+    var rail=el.parentNode;
+    if(rail.scrollWidth<=rail.clientWidth)return;
+    var a=el.getBoundingClientRect(),b=rail.getBoundingClientRect();
+    if(b.width>0)rail.scrollLeft+=((a.left+a.right-b.left-b.right)/2)*rail.offsetWidth/b.width;
+  }
   function afterPanel() {
+    if(A.mode==="staff")requestAnimationFrame(activeTabInRail);
     destroy3();
     if (S.tab === "plans") mountPlan();
     if (S.tab === "b3d") mount3d();
@@ -280,7 +289,7 @@
     var info = card("Основна информация", "building-2", PH.info, '<div class="nc-rows">' +
       row("layout-grid", "Общо апартаменти:", esc(M.units.length)) + row("layers", "Етажи:", esc(M.floors.length)) + row("building-2", "Сгради:", esc(M.buildings.length)) +
       row("circle-check", "Свободни:", dot("free") + esc(c.free)) + row("lock", "Капарирани:", dot("reserved") + esc(c.reserved)) + row("tag", "Продадени:", dot("sold") + esc(c.sold)) +
-      (p.expected_completion ? row("calendar", "Завършване:", esc(p.expected_completion)) : "") + "</div>", "a-info");
+      (p.expected_completion ? row("calendar", "Завършване:", esc(p.expected_completion)) : "") + "</div>" + (A.mode==="staff"?'<div class="nd-inventory"><button type="button" class="nc-btn" data-tab="units">'+ic('layout-grid')+'Апартаменти</button><button type="button" class="nc-btn" data-tab="plans">'+ic('layers')+'Етажи и планове</button></div>':""), "a-info");
     var stage = card("Етап на завършване", "hard-hat", PH.stage, stepsHtml(p) + '<div class="nc-stage-ft">' + ic("calendar") + (p.expected_completion ? "<span>Очаквано завършване: <b>" + esc(p.expected_completion) + "</b></span>" : "<span>Очакваното завършване не е въведено.</span>") + "</div>", "a-stage");
     var adv = card("Предимства", "gem", PH.adv, (p.advantages && p.advantages.length ? '<ul class="nc-adv">' + p.advantages.map(function (a) { return "<li>" + ic("circle-check") + esc(a) + "</li>"; }).join("") + "</ul>" : '<p class="nc-note">Няма въведени предимства.</p>'), "a-adv");
     return '<div class="nc-ov">' + hero + '<div class="a-info">' + info + '</div><div class="a-unit">' + ucSlot("overview") + '</div><div class="a-stage">' + stage + '</div><div class="a-adv">' + adv + "</div>" + '<div class="a-acts">' + actsHtml() + "</div></div>";
