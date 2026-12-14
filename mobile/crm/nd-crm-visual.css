@@ -1638,3 +1638,21 @@ html body.nd-firms #fwin #f-body:has(#f-role) {background:var(--nd-silk),url(ass
 @media screen {
 html body.nd-firms #fwin #f-body .ef .vv,html body.nd-firms #odet .v3-v{background:linear-gradient(95deg,#fffcfaec,#fffcfac9)!important;padding:4px 8px;border-radius:8px;box-decoration-break:clone}
 }
+
+@media screen {
+html body.nd-sales #canvas #dhost #nd-fwin #g-deals .ndrow.v3d{grid-template-areas:"ic tx ed rm" "sp sp sp sp" "net net net net"!important;grid-template-rows:auto auto auto!important;height:auto!important}
+html body.nd-sales #canvas #dhost #nd-fwin #g-deals .nd-net,html body.nd-sales #canvas #net-total{grid-area:net;display:flex!important;align-items:center;justify-content:space-between;gap:14px;min-height:76px;width:100%!important;padding:13px 20px!important;color:#fff!important;background:var(--ndv-satin)!important;border:1.6px solid #e6bf5b!important;border-radius:20px!important;cursor:pointer;font:700 29px/1.26 var(--lx-font,sans-serif)!important;position:relative!important;inset:auto!important;flex-wrap:wrap}
+html body.nd-sales #canvas #dhost #g-deals .nd-net :is(span,strong){color:white!important;font:inherit!important}
+html body.nd-sales #canvas #net-total{margin-top:16px;cursor:default;font-size:34px!important}
+html body.nd-sales #canvas .oflow:is(.v4-tbon,.v4-cardon,.v3-open) #net-total,html body.nd-sales #canvas #net-total[hidden]{display:none!important}
+html body.nd-sales #canvas #v4-tbl [data-open]:focus-visible{outline:4px solid #dcb987;outline-offset:-5px}
+html body.nd-sales #canvas #v3-kpi .v3-spec{min-width:0}
+html body.nd-sales #canvas #o-new{background:var(--ndv-satin)!important}
+html body.nd-sales #canvas .o-q {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/nd/ph42.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #canvas #v3-filt .v3-sel:nth-child(1) {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/agreements/06.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #canvas #v3-filt .v3-sel:nth-child(2) {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #canvas #v3-filt .v3-sel:nth-child(3) {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/nd/ph35.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #canvas #v3-filt .v3-sel:nth-child(4) {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/nd/ph33.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #canvas .v4-tot {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/nd/ph35.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-sales #canvas #v3-kpi {background:linear-gradient(112deg,#fffcfa 35%,#fffcfae0 72%,#fffcfa80),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+}

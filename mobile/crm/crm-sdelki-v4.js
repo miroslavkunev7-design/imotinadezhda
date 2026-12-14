@@ -36,9 +36,13 @@
   }
   /* имотът на сделката от списъка с имоти (И#номер, код или заглавие) */
   function prop(d) {
-    var ps = A().props || [], t = String(d.property || ""); if (!t || !ps.length) return null;
+    var ps = A().props || [], t = String(d.property || "").trim();
+    if(d.prop_id)return ps.find(function(p){return p.id===d.prop_id})||null;
+    if (!t || !ps.length) return null;
     var mm = t.match(/И#\s*(\d+)/);
-    return ps.filter(function (p) { return mm ? String(p.num) === mm[1] : (p.code && t.indexOf(p.code) >= 0) || (p.title && t.indexOf(p.title) === 0); })[0] || null;
+    var pieces=t.split(/\s*·\s*/), found=ps.filter(function(p){return mm?String(p.num)===mm[1]:p.code&&pieces[0]===p.code});
+    if(!found.length&&!mm)found=ps.filter(function(p){return p.title&&(t===p.title||pieces[0]===p.title)});
+    return found.length===1?found[0]:null;
   }
   function loc(d, p) {
     if (p) { var l = [p.city, p.hood].filter(Boolean).join(", ") || p.address || p.title; if (l) return l; }
@@ -94,6 +98,20 @@
 
   function paint() {
     var box = $("v4-tbl"); if (!box) return;
+    var sum=$("net-total");
+    if(sum){
+      sum.hidden=view==="table";
+      var total=0, values=Object.create(null);
+      last.vl.forEach(function(d){
+        var k=calc(d);values[d.id]=refused(d)?"Отказана":"Очакван приход · "+m(k.net);
+        if(!refused(d))total+=k.net;
+      });
+      document.querySelectorAll('#g-deals .nd-net').forEach(function(b){
+        var el=b.querySelector('strong'),v=values[b.dataset.deal];
+        if(v&&el.textContent!==v)el.textContent=v;
+      });
+      sum.innerHTML='<span>Общо очаквани приходи</span><b>'+m(total)+'</b>';
+    }
     if (view !== "table") { box.hidden = true; return; }
     box.hidden = false;
     var N = nums(), list = last.vl, T = { inc: 0, ded: 0, net: 0 };
@@ -101,7 +119,7 @@
     var rows = list.map(function (d, i) {
       var k = calc(d), p = k.p, pct = k.P ? r2(k.inc / k.P * 100) : (k.c.cb || 0);
       if (!refused(d)) { T.inc += k.inc; T.ded += k.ded; T.net += k.net; }
-      return '<div class="v4-tr" data-open="' + esc(d.id) + '" data-stage="' + stCls(d.stage) + '">' +
+      return '<div class="v4-tr" role="button" tabindex="0" data-open="' + esc(d.id) + '" data-stage="' + stCls(d.stage) + '">' +
         '<span class="v4-no">' + pad(N[d.id] || i + 1) + "</span>" +
         '<span class="v4-th-img" style="background-image:url(\'' + esc(photo(d, p, i)) + '\')"></span>' +
         '<span class="v4-ti"><b>' + esc(d.title || "Сделка") + "</b><small>" + esc((d.kind || "Сделка") + (d.client ? " · " + d.client : "")) + "</small></span>" +
@@ -318,6 +336,7 @@
   function boot() {
     var vb = $("v3-view"), tb = $("v4-tbl"), cd = $("v4-card"); if (!vb || !tb || !cd) { setTimeout(boot, 80); return; }
     vb.addEventListener("click", function (e) { var b = e.target.closest("[data-view]"); if (b) { if (cur) close(); setView(b.getAttribute("data-view")); } });
+    tb.addEventListener('keydown',function(e){if(e.target.hasAttribute('data-open')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click()}});
     tb.addEventListener("click", function (e) { var r = e.target.closest("[data-open]"); if (r) open(r.getAttribute("data-open")); });
     cd.addEventListener("click", onClick); cd.addEventListener("change", onChange); cd.addEventListener("keydown", onKey);
     cd.addEventListener("focusout", function (e) { if (cur && cur.edit && e.target.matches && e.target.matches("[data-in]")) setTimeout(function () { if (cur && cur.edit && !(document.activeElement && document.activeElement.matches && document.activeElement.matches("[data-in]"))) { commitEdit(); card(); } }, 120); });
