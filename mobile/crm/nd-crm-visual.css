@@ -1272,3 +1272,22 @@ html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-un
 @media screen {
 body.nd-projects #nc-main .nd-filters::details-content{grid-column:1/-1}
 }
+
+@media screen {
+/* 2-16 plans */
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-plc {background:var(--nd-silk),url(assets/nd/ph42.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-dtools {background:var(--nd-silk),url(assets/agreements/26.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-ucodes {background:var(--nd-silk),url(assets/nd/ph38.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-empty {background:var(--nd-silk),url(assets/agreements/06.webp) right top / 54% auto no-repeat,#fffcf8!important}
+
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-plc .ndg-h{font-weight:800}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-pmode {gap:16px;margin-block:8px 18px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] :is(.nc-floors,.nc-pmode,.nc-ucodes) button {min-height:72px;padding-inline:24px;font:700 26px/1.12 var(--ndv-type);color:var(--ndv-wine)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] :is(.nc-floors,.nc-pmode,.nc-ucodes) button[aria-pressed=true]{background:var(--ndv-satin);color:#fff;box-shadow:0 0 0 2px var(--nd-line)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-pmode button svg.i{color:inherit}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-ucodes,html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-dtools {padding:16px;border-radius:16px;box-shadow:var(--ndv-edge)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-dtools:before {content:'За екипа';flex:1 0 100%;font:800 25px/1.2 var(--ndv-type);color:var(--ndv-wine)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-vw .ctl button{color:var(--ndv-wine);border:1px solid #bc975c}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-vw .lab{background:var(--ndv-satin);color:white;max-width:80%;font-size:23px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-plans"] .nc-vw .none {background:linear-gradient(95deg,#fffcf8 25%,#fffcf8bb),url(assets/nd/ph42.webp) center / cover}
+}
