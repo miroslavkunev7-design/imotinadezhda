@@ -537,9 +537,9 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   html:not(.desk) #canvas .c-filter-toggle{flex:1}
 }
 </style>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261213a">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r23">
 </head>
-<body>
+<body class="nd-frame nd-clients">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -612,6 +612,31 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <symbol id="v3-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
 <symbol id="v3-spark" viewBox="0 0 24 24"><path d="M9.94 14.06 4 12l5.94-2.06L12 4l2.06 5.94L20 12l-5.94 2.06L12 20z"/></symbol>
 <symbol id="v3-msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="archive" viewBox="0 0 24 24"> <rect width="20" height="5" x="2" y="3" rx="1"/> <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/> <path d="M10 12h4"/></symbol>
+    <symbol id="badge-check" viewBox="0 0 24 24"> <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/> <path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="bath" viewBox="0 0 24 24"> <path d="M10 4 8 6"/> <path d="M17 19v2"/> <path d="M2 12h20"/> <path d="M7 19v2"/> <path d="M9 5 7.621 3.621A2.121 2.121 0 0 0 4 5v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+    <symbol id="camera" viewBox="0 0 24 24"> <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/> <circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="circle-check" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10"/> <path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="circle-dollar-sign" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10"/> <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/> <path d="M12 18V6"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"> <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/> <circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"> <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="image" viewBox="0 0 24 24"> <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/> <circle cx="9" cy="9" r="2"/> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="layout-grid" viewBox="0 0 24 24"> <rect width="7" height="7" x="3" y="3" rx="1"/> <rect width="7" height="7" x="14" y="3" rx="1"/> <rect width="7" height="7" x="14" y="14" rx="1"/> <rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"> <path d="M3 12h.01"/> <path d="M3 18h.01"/> <path d="M3 6h.01"/> <path d="M8 12h13"/> <path d="M8 18h13"/> <path d="M8 6h13"/></symbol>
+    <symbol id="m2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M8 3v4M16 3v4"/><text x="12" y="17.2" font-size="8.5" text-anchor="middle" fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-weight="700">m²</text></symbol>
+    <symbol id="map" viewBox="0 0 24 24"> <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/> <path d="M15 5.764v15"/> <path d="M9 3.236v15"/></symbol>
+    <symbol id="map-pin-house" viewBox="0 0 24 24"> <path d="M15 22a1 1 0 0 1-1-1v-4a1 1 0 0 1 .445-.832l3-2a1 1 0 0 1 1.11 0l3 2A1 1 0 0 1 22 17v4a1 1 0 0 1-1 1z"/> <path d="M18 10a8 8 0 0 0-16 0c0 4.993 5.539 10.193 7.399 11.799a1 1 0 0 0 .601.2"/> <path d="M18 22v-3"/> <circle cx="10" cy="10" r="3"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"> <line x1="4" x2="20" y1="12" y2="12"/> <line x1="4" x2="20" y1="6" y2="6"/> <line x1="4" x2="20" y1="18" y2="18"/></symbol>
+    <symbol id="message-square" viewBox="0 0 24 24"> <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="pencil" viewBox="0 0 24 24"> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/> <path d="m15 5 4 4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"> <path d="M5 12h14"/> <path d="M12 5v14"/></symbol>
+    <symbol id="ruler" viewBox="0 0 24 24"> <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/> <path d="m14.5 12.5 2-2"/> <path d="m11.5 9.5 2-2"/> <path d="m8.5 6.5 2-2"/> <path d="m17.5 15.5 2-2"/></symbol>
+    <symbol id="share-2" viewBox="0 0 24 24"> <circle cx="18" cy="5" r="3"/> <circle cx="6" cy="12" r="3"/> <circle cx="18" cy="19" r="3"/> <line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/> <line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></symbol>
+    <symbol id="sparkles" viewBox="0 0 24 24"> <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/> <path d="M20 3v4"/> <path d="M22 5h-4"/> <path d="M4 17v2"/> <path d="M5 18H3"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
   </defs>
 </svg>
 <div id="stage">
@@ -639,9 +664,10 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   </section>
 
   <div class="flow">
-    <div class="kdeal deal" role="tablist" aria-label="Вид клиенти">
-      <button type="button" class="dl on" data-kcat="sales" role="tab" aria-selected="true" aria-pressed="true"><svg class="i"><use href="#house"/></svg>Клиенти купувачи</button>
-      <button type="button" class="dl" data-kcat="rent" role="tab" aria-selected="false" aria-pressed="false"><svg class="i"><use href="#key-round"/></svg>Клиенти наем</button>
+    <div class="nd-find-person"></div><div class="kdeal deal" role="tablist" aria-label="Вид клиенти">
+      <button type="button" class="dl" data-kcat="all" role="tab" aria-selected="false" aria-pressed="false">Всички</button>
+      <button type="button" class="dl on" data-kcat="sales" role="tab" aria-selected="true" aria-pressed="true"><svg class="i"><use href="#house"/></svg>Купувачи</button>
+      <button type="button" class="dl" data-kcat="rent" role="tab" aria-selected="false" aria-pressed="false"><svg class="i"><use href="#key-round"/></svg>Наематели</button>
     </div>
     <!-- ============ SALES ============ -->
     <section class="cpanel" data-cat="sales" aria-labelledby="t-sales">
@@ -1014,7 +1040,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     fillSelect(type,[ALLT,'Апартамент','Мезонет','Ателие / Таван','Къща','Етаж от къща','Вила','Парцел','Земеделска земя','Офис','Магазин','Заведение','Склад','Гараж','Паркомясто','Хотел','Промишлен имот'],ALLT);fillSelect(sort,sorts,'new');
     [city,hood,type,sort].forEach(showVal);
     function reset(){
-      q.value='';city.value=ALLC;hoods();type.value=ALLT;sort.value='new';MOREK[cat]=null;
+      q.value='';q.dispatchEvent(new Event('input'));city.value=ALLC;hoods();type.value=ALLT;sort.value='new';MOREK[cat]=null;
       more.classList.remove('set');[city,type,sort].forEach(showVal);render();toggle.focus();
     }
     panelReset.addEventListener('click',reset);
@@ -1044,7 +1070,16 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
       else grid.innerHTML=count?'<div class="empty">Няма клиенти по избраните критерии.<br><button type="button" data-reset>Изчисти филтрите</button></div>'
         :'<div class="empty">Все още няма клиенти в този раздел.</div>';
     }
-    q.addEventListener('input',render);
+    var label=q.closest('label');
+    document.querySelector('.nd-find-person').appendChild(label);
+    q.placeholder='Име, телефон или номер на клиент';
+    q.setAttribute('aria-label',q.placeholder);
+    q.addEventListener('input',function(){
+      render();
+      var other=cat==='sales'?'rent':'sales';
+      document.getElementById('q-'+other).value=q.value;
+      if(REF[other])REF[other]();
+    });
     city.addEventListener('change',function(){showVal(city);hoods();render()});   /* changing the city clears the district */
     [hood,type,sort].forEach(function(s){s.addEventListener('change',function(){showVal(s);render()})});
     grid.addEventListener('click',function(e){
@@ -1246,9 +1281,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   function say(s){t.textContent=s;t.classList.add('show');clearTimeout(timer);timer=setTimeout(function(){t.classList.remove('show')},2200)}
   document.querySelectorAll('[data-msg]').forEach(function(b){b.addEventListener('click',function(){say(b.getAttribute('data-msg'))})});
   document.querySelector('[data-focus="q-sales"]').addEventListener('click',function(){
-    var panel=document.querySelector('.cpanel:not([hidden])'),filters=panel.querySelector('.filters');
-    if(filters.hidden)panel.querySelector('.c-filter-toggle').click();
-    var search=filters.querySelector('input[type="search"]');
+    var search=document.querySelector('.nd-find-person label:not([hidden]) input');
     search.focus({preventScroll:true});
     search.scrollIntoView({block:'center'});
   });
@@ -1262,8 +1295,11 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   (function ktabs(){
     var tabs=[].slice.call(document.querySelectorAll('.kdeal [data-kcat]'));
     function show(cat){
+      document.getElementById('q-sales').closest('label').hidden=cat==='rent';
+      document.getElementById('q-rent').closest('label').hidden=cat!=='rent';
+      document.body.classList.toggle('nd-all-clients',cat==='all');
       document.querySelectorAll('.cpanel,.cgrid').forEach(function(el){
-        var on=(el.getAttribute('data-cat')||(el.id||'').replace('grid-',''))===cat;
+        var on=cat==='all'||(el.getAttribute('data-cat')||(el.id||'').replace('grid-',''))===cat;
         el.hidden=!on;
       });
       tabs.forEach(function(b){
@@ -1274,8 +1310,9 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
       fit();
     }
     tabs.forEach(function(b){b.addEventListener('click',function(){show(b.getAttribute('data-kcat'))})});
-    var saved='sales';try{saved=localStorage.getItem('nd-kcat')||'sales'}catch(e){}
-    if(saved!=='sales'&&saved!=='rent')saved='sales';
+    var saved='all';try{saved=localStorage.getItem('nd-kcat')||'all'}catch(e){}
+    if(saved!=='sales'&&saved!=='rent')saved='all';
+    var requested=clients.find(function(x){return x.id===location.hash.slice(1)});if(requested) saved=requested.cat;
     show(saved);
   })();
   fit();
@@ -1289,7 +1326,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   window.NDKTabs.init({say:say,list:function(){return clients},refresh:loadAll,reopen:function(id){if(!win.hidden&&win.dataset.id===id)open(id,lastFocus);},closeCard:function(){if(!win.hidden)close()}});
   document.querySelectorAll('[data-new]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();var cat=b.getAttribute('data-new');window.NDScan.menu(b,'client',{manual:function(){window.NDKTabs.edit(null,cat)},scanned:function(f,file){window.NDKTabs.edit(null,(f&&(f.cat==='rent'||f.cat==='sales'))?f.cat:cat,f,file)}})})});
   function afterList(){
-    var h=(location.hash||'').slice(1);if(h==='new'){try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('[data-new="sales"]');if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){nb.click()},250)}},150)}else if(h&&clients.some(function(c){return c.id===h}))open(h);
+    var h=(location.hash||'').slice(1);if(h==='new'){document.querySelector('[data-kcat="sales"]').click();try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('[data-new="sales"]');if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){nb.click()},250)}},150)}else if(h){var client=clients.find(function(c){return c.id===h});if(client){document.querySelector('[data-kcat="'+(client.cat==='rent'?'rent':'sales')+'"]').click();open(h)}}
   }
   ND.ready().then(loadAll).then(afterList).catch(function(){clientState='error';REF.sales();REF.rent()});
 })();

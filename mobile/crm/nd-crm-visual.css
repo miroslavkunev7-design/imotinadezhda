@@ -1415,3 +1415,32 @@ html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-co
 html:not(.desk) body.nd-projects #nc-panel[aria-labelledby="nc-t-contacts"] .nc-two>.side{display:contents}
 html:not(.desk) body.nd-projects #nc-panel[aria-labelledby="nc-t-contacts"] .nc-two>.side>.ndg:has(.nc-agency){order:-1}
 }
+
+@media screen {
+body.nd-clients #stage #canvas .nd-find-person {background:var(--nd-silk),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-clients #stage #canvas #filters-sales {background:var(--nd-silk),url(assets/nd/ph43.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-clients #stage #canvas #filters-rent {background:var(--nd-silk),url(assets/agreements/06.webp) right center / 56% auto no-repeat,#fffcf8!important}
+body.nd-clients #stage #canvas .cgrid .empty {background:var(--nd-silk),url(assets/nd/ph34.webp) right center / 56% auto no-repeat,#fffcf8!important}
+.nd-clients #stage #canvas .nd-find-person{position:relative;flex:none;margin-bottom:12px;padding:8px 18px;border-radius:20px;box-shadow:var(--ndv-edge)}
+.nd-clients #stage #canvas .nd-find-person .f-q:not([hidden]){display:flex;align-items:center;gap:14px;height:68px;position:relative;inset:auto;width:100%;margin:0;padding:0 12px;background:none!important;box-shadow:none!important}
+.nd-clients #stage #canvas .nd-find-person [hidden]{display:none!important}
+.nd-clients #stage #canvas .nd-find-person input{flex:1;min-width:0;background:transparent;border:0;color:#422126;font:600 30px/1.2 var(--ndv-type)}
+.nd-clients #stage #canvas .nd-find-person svg{width:34px;height:34px}
+.nd-clients #stage #canvas .kdeal{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.nd-clients #stage #canvas .kdeal .dl{width:auto!important;font-size:28px;gap:10px}
+.nd-clients #stage #canvas .cpanel .filters:not([hidden]){padding:10px;border-radius:16px}
+.nd-clients #stage #canvas .cgrid .ccard{height:384px!important;overflow:hidden;border-radius:24px}
+.nd-clients #stage #canvas .cgrid .ccard .pp{inset:0 0 0 36%;border-radius:0}
+.nd-clients #stage #canvas .cgrid .ccard .pp::after{background:linear-gradient(90deg,#fffcf8 0%,#fffcf8ed 25%,#fffcf89c 58%,transparent 100%)!important}
+.nd-clients #stage #canvas .cgrid .ccard .bd{inset:93px 25px 20px 36px;gap:14px}
+.nd-clients #stage #canvas .cgrid .ccard .bd :is(.lc,.sp,.ft){margin-top:0;max-width:85%}
+.nd-clients #stage #canvas .cgrid .ccard .tt{font-size:50px!important;line-height:1.13!important;max-width:84%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-clients #stage #canvas .cgrid .ccard .pr{font-size:49px}
+.nd-clients #stage #canvas .cgrid .ccard .sp{font-size:36px;gap:21px}
+.nd-clients #stage #canvas .cgrid .ccard .ex{bottom:22px;right:26px}
+.nd-clients #stage #canvas .cgrid .ccard :is(.pid,.st){top:20px}
+html.desk body.nd-clients #stage #canvas .cgrid:not(.off):not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:8px 18px 22px}
+html.desk body.nd-clients #stage #canvas .cgrid .ccard{width:100%;zoom:.85!important}
+html.desk body.nd-all-clients #stage #canvas .flow{overflow-y:auto!important}
+html.desk body.nd-all-clients #stage #canvas .cgrid:not(.off):not([hidden]){flex:none!important;overflow:visible!important}
+}
