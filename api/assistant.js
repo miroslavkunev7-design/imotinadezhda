@@ -7,6 +7,7 @@ const WEB = require("./_web.js");
 const OWNERS = require("./_owners.js");
 const LLM = require("./_llm.js");
 const GEM = require("./_gem.js");
+const ContractFields = require("./_contract-fields.js");
 const MODES = require("./_ted-modes.js");
 const MEM = require("./_ted-memory.js");
 const N8N = require("./_n8n-agent.js");
@@ -199,7 +200,29 @@ async function contractEdit(res, b) {
     if (!valid || raw.toString("base64") !== file.data) return fail(400, "Прикачете валиден PDF, JPEG, PNG или WebP файл.");
     media.push({ inline_data: { mime_type: file.mime, data: file.data } });
   }
+  const input = { document: doc, instruction, selection, files, references: refs };
+  const form = ContractFields.prepare(input);
   let result;
+  if (form) {
+    let unavailable = false;
+    if (form.provider) {
+      try {
+        const parts = [{ text: JSON.stringify(form.payload) }, ...media];
+        result = (await GEM.generate({ system: ContractFields.RULES, parts, kind: "chat", json: true, temperature: 0, maxTokens: 8192, budgetMs: 55000 })).data;
+      } catch { unavailable = true; }
+    }
+    const change = ContractFields.complete(form, input, result, unavailable);
+    if (!change.ok) return fail(413, change.error);
+    // Keep editors opened before this update usable. A legacy client only
+    // understands unique anchors. Its one replacement is composed here.
+    if (b.editVersion !== 2 && (change.patches.length || change.formatted)) {
+      const text = change.formatted || change.patches.reduce((s, p) =>
+        s.slice(0, p.start) + p.text + s.slice(p.start + p.anchor.length), doc);
+      change.patches = [{ op: "replace", anchor: doc, text }];
+      delete change.formatted;
+    }
+    return send(res, 200, change);
+  }
   try {
     const parts = [{ text: JSON.stringify({ instruction, document: doc, selection, references: refs }) }, ...media];
     result = (await GEM.generate({ system: EDIT_RULES, parts, kind: "chat", json: true, temperature: 0, maxTokens: 8192, budgetMs: 55000 })).data;
@@ -218,8 +241,11 @@ async function contractEdit(res, b) {
     const { op, anchor, text } = patch;
     if (op === "append" ? anchor !== "" : !anchor.trim()) return invalid();
     if (op !== "replace" && !text.trim()) return invalid();
-    const start = op === "append" ? doc.length : doc.indexOf(anchor), end = start + anchor.length;
-    if (start < 0 || (anchor && start !== doc.lastIndexOf(anchor)) ||
+    const selected = b.editVersion === 2 && op === "replace" && selection && anchor === selection &&
+      Number.isInteger(b.selectionStart) && b.selectionStart >= 0 && doc.startsWith(anchor, b.selectionStart);
+    const start = op === "append" ? doc.length : selected ? b.selectionStart : doc.indexOf(anchor);
+    const end = start + anchor.length;
+    if (start < 0 || (anchor && !selected && start !== doc.lastIndexOf(anchor)) ||
         ranges.some(r => start < r.end && end > r.start)) return invalid();
     const at = op === "after" ? end : start;
     if (positions.has(at)) return invalid();
@@ -233,7 +259,7 @@ async function contractEdit(res, b) {
             /(смен|замен|пренап|редакт|поправ|кориг|промен|изтри|премах|махни|залич|replace|rewrite|delete|remove)/i.test(instruction))) return invalid();
     }
     length += text.length - (op === "replace" ? anchor.length : 0);
-    patches.push({ op, anchor, text });
+    patches.push(selected ? { op, anchor, text, start } : { op, anchor, text });
   }
   if (length > 100000) return fail(413, "Промененият договор би надхвърлил 100 000 знака.");
   return send(res, 200, { ok: true, patches, message: result.message.trim() });

@@ -429,13 +429,16 @@
     }
     function applyPatches(source,patches){
       const invalid=()=>{throw Error('Няма еднозначна промяна. Маркирай точното място и опитай отново.');};
-      if(!Array.isArray(patches)||patches.length>20)invalid();
+      if(!Array.isArray(patches)||patches.length>150||
+          (patches.length>20&&patches.some(p=>!Number.isInteger(p?.start))))invalid();
       const edits=patches.map(p=>{
         if(!p||!['append','replace','before','after'].includes(p.op)||typeof p.anchor!=='string'||typeof p.text!=='string')invalid();
         const {op,anchor,text}=p;
         if(op==='append'?anchor!=='':!anchor.trim())invalid();
-        const start=op==='append'?source.length:source.indexOf(anchor),end=start+anchor.length;
-        if(start<0||(anchor&&source.lastIndexOf(anchor)!==start))invalid();
+        const indexed=p.start!==undefined;
+        if(indexed&&(op!=='replace'||!Number.isInteger(p.start)||p.start<0||!source.startsWith(anchor,p.start)))invalid();
+        const start=op==='append'?source.length:indexed?p.start:source.indexOf(anchor),end=start+anchor.length;
+        if(start<0||(anchor&&!indexed&&source.lastIndexOf(anchor)!==start))invalid();
         const at=op==='after'?end:start;
         return {start,end,at,until:op==='replace'?end:at,text};
       }).sort((a,b)=>b.at-a.at);
@@ -450,11 +453,11 @@
     async function send(){
       if(job||!prompt.value.trim())return;
       const instruction=prompt.value,source=doc.value,version=revision,ticket=++turn;
-      const selection=source.slice(doc.selectionStart,doc.selectionEnd);
+      const selectionStart=doc.selectionStart,selection=source.slice(selectionStart,doc.selectionEnd);
       const literal=!attachments.length&&literalPoint(instruction);
       setJob('send',literal?'Вмъквам подточката…':'Тед чете текущата версия…');
       try{
-        let text,message;
+        let text,message,retainSources=false;
         if(literal){
           text=insertPoint(source,instruction);
           message='Подточката е вмъкната дословно.';
@@ -462,15 +465,23 @@
           if(source.length>100000||instruction.length>8000)throw Error('Избери текст до 100 000 знака и указание до 8 000 знака.');
           const files=attachments.filter(f=>f.data).map(({mime,data})=>({mime,data}));
           const references=attachments.filter(f=>f.text).map(({name,text})=>({name,text}));
-          const result=await request('/api/assistant',{action:'contract_edit',document:source,instruction,selection,files,references},ticket);
+          const result=await request('/api/assistant',{action:'contract_edit',editVersion:2,document:source,instruction,selection,selectionStart,files,references},ticket);
           if(ticket!==turn||!d.isConnected)return;
           if(version!==revision||source!==doc.value)throw Error('Документът беше променен. Изпрати указанието за новата версия.');
-          text=applyPatches(source,result.patches);message=result.message;
+          text=applyPatches(source,result.patches);
+          if(result.formatted!==undefined){
+            if(typeof result.formatted!=='string'||result.formatted.replace(/\s/g,'')!==text.replace(/\s/g,'')){
+              throw Error('Текстът след оформяне се различава. Черновата е запазена без промяна.');
+            }
+            text=result.formatted;
+          }
+          message=result.message;
+          retainSources=!!result.retainSources;
         }
         if(text.length>100000&&!literal)throw Error('Промяната надхвърля 100 000 знака.');
-        if(text===source){bubble(message||'Уточни какво да променя.');status('Документът е непроменен. Уточни указанието.');return;}
+        if(text===source){bubble(message||'Уточни какво да променя.');status('Документът е непроменен.');return;}
         commit({text},'Провери промяната преди запис. Можеш да я отмениш.',false);
-        bubble(instruction,true);bubble(message||'Промяната е нанесена.');prompt.value='';clearFiles();
+        bubble(instruction,true);bubble(message||'Промяната е нанесена.');prompt.value='';if(!retainSources)clearFiles();
         let pos=0;while(pos<source.length&&source[pos]===text[pos])pos++;
         const sc=$('.td-scroll');
         sc.scrollTop=Math.max(0,doc.offsetTop-$('.td-paper').offsetTop+doc.scrollHeight*pos/Math.max(1,text.length)-sc.clientHeight/3);
