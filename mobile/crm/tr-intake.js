@@ -185,9 +185,9 @@ async function resource(urls         ,signal             ,integrity        ){
 }
 // Pinned classic worker protocol. Supplying the core and trained data locally
 // avoids loading remote code in the DOM and allows termination mid-recognition.
-async function recognizer(lang       ,signal             ){
+async function recognizer(lang       ,signal             ,bilingual=false){
  if(lang!=='auto'&&!Object.hasOwn(languages,lang))fail('Избери изходния език за разчитане на снимката.');
- const codes=lang==='auto'?['nld','fra','eng']:[languages[lang]];
+ const codes=bilingual?['eng','bul']:lang==='auto'?['nld','fra','eng']:[languages[lang]];
  // Probe a tiny module with i8x16.splat before loading the faster SIMD build.
  const simd=typeof WebAssembly!=='undefined'&&WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,8,1,6,0,65,0,253,15,11]));
  const coreFile=simd?'tesseract-core-simd-lstm.wasm.js':'tesseract-core-lstm.wasm.js';
@@ -202,8 +202,11 @@ async function recognizer(lang       ,signal             ){
  ]);
  check(signal);
  const url=URL.createObjectURL(new Blob([coreBytes,'\n;\n',workerBytes],{type:'text/javascript'}));
- let worker       ;try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
- const close=()=>worker.terminate();
+ // WebKit can fetch a blob worker after its constructor returns.
+ // Keep the URL alive until termination, including cancellation or failure.
+ let worker       ;
+ try{worker=new Worker(url)}catch(e){URL.revokeObjectURL(url);throw e}
+ const close=()=>{worker.terminate();URL.revokeObjectURL(url)};
  let id=0;
  function run(action       ,payload    )             {
   check(signal);
@@ -382,7 +385,7 @@ async function read(file     ,{only,forceOCR,onPage,lang='auto',maxPages:remaini
   return {pages,estimated:true,warning:'Приблизителен брой страници за TXT. Използвай PDF за точно броене.'};
  }
  const pages         =[],info           =[], warnings=new Set        ();
- let engine                                                 ,disabled=false,total=0,failures=0;
+ let engine                                                 ,dual              ,disabled=false,total=0,failures=0;
  let meta         ={};
  function add(value       ,page=1,count=1){
   const text=validate(value);total+=text.length;if(total>maxChars)fail('Раздели документа на части до 4 000 000 знака.');
@@ -396,7 +399,32 @@ async function read(file     ,{only,forceOCR,onPage,lang='auto',maxPages:remaini
    progress('Разчитам '+label+' на устройството…');
    const data=await engine.recognize(c);check(signal);failures=0;
    meta.confidence=Number(data?.confidence)||0;
-   const text=String(data?.text||'').trim();
+   let text=String(data?.text||'').trim();
+   const dualLabel=/\/\s*(?:surname|name|date of birth|issued by|signature|sex|personal no|nationality|identity card|republic of bulgaria|valid until|father['’]s name)\b/gi;
+   const bilingual=(text.match(dualLabel)||[]).length;
+   if((lang==='auto'||lang==='en')&&bilingual>=2){
+    // Re-read bilingual forms locally. Do not mix glyphs from separate
+    // attempts or accept a shorter pass that omits an entire row.
+    try{
+     progress('Проверявам двуезичните полета на '+label+'…');
+     if(!dual)dual=await recognizer('en',signal,true);
+     const again=await dual.recognize(c);check(signal);
+     const candidate=String(again?.text||'').trim();
+     const lines=(s       )=>s.split('\n').filter(l=>l.trim()).length;
+     if(/\p{Script=Cyrillic}{3}/u.test(candidate)&&lines(candidate)>=lines(text)&&again.confidence>=meta.confidence-3){
+      // An OCR lookalike inside the left caption of a bilingual pair is not
+      // a number in the field. Check every digit elsewhere, including codes.
+      const digits=(s       )=>s.split('\n').flatMap(line=>{
+       const pos=line.search(dualLabel);
+       const input=pos>=0&&/^[\p{L}\d ]+$/u.test(line.slice(0,pos))?
+        line.slice(0,pos).replace(/(?<=\p{L})\d(?=\p{L})/gu,'')+line.slice(pos):line;
+       return input.match(/\d+/g)||[];
+      }).join('|');
+      if(digits(text)!==digits(candidate))meta.error='Двете разчитания дават различни числа. Свери с оригинала.';
+      text=candidate;meta.confidence=again.confidence;
+     }
+    }catch{check(signal);dual?.close();dual=undefined;meta.error='Неуспешна проверка на двуезичните полета. Свери оригинала.'}
+   }
    warnings.add('Провери разчетения текст, особено имената, числата и датите.');
    if(!fallback)return text;
    // OCR a scanned body even if a PDF also has a selectable header or footer.
@@ -494,7 +522,7 @@ async function read(file     ,{only,forceOCR,onPage,lang='auto',maxPages:remaini
   const blank=pages.flatMap((v,i)=>v?[]:[i+1]);
   if(blank.length)warnings.add('Без четим текст на стр. '+blank.slice(0,8).join(', ')+(blank.length>8?'…':'.')+' Провери оригинала.');
   return {pages,info,estimated:false,warning:[...warnings].join(' ')};
- }finally{engine?.close()}
+ }finally{engine?.close();dual?.close()}
 }
 w.NDIntake=Object.freeze({read,renderPage});
 })(window);

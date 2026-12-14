@@ -92,7 +92,10 @@ const literalField=/^(?:Фамилия|Име|Собствено име|Собс
 // Foreign alphabets, plus Cyrillic letters absent from Bulgarian.
 const foreignLetter=/[^\P{L}\p{Script=Cyrillic}]|[ыэёієїґ]/iu;
 const foreignCyrillic=/(?:^|[^\p{L}])(?:российская|россия|платежа|оплатить|оплаты|подпись|стоимость|количество|клиентах|примечание|условиям|сроки|должен|должна|пожалуйста|страница\s+\d+\s+из|україна|рахунок|платежу|умови|підпис|сторінка)(?!\p{L})/iu;
-const labelBoundary=new RegExp('(?:^|[ \\t]+)(?:'+Object.keys(captions).sort((a,b)=>b.length-a.length).join('|').replace(/'/g,"['’]")+')\\s*[:：]','giu');
+const captionKeys=Object.keys(captions).sort((a,b)=>b.length-a.length);
+const flexible=(word       )=>word.replace(/'/g,"['’]").replace(/\//g,'\\s*/\\s*').replace(/ /g,'\\s+');
+const labelBoundary=new RegExp('(?:^|[ \\t]+)(?:'+captionKeys.map(flexible).join('|')+')\\.?\\s*[:：]','giu');
+const cardLabels=new RegExp('^('+captionKeys.filter(k=>/^(?:Фамилия|Име|Собствен|Бащино|Пълно|Гражданство|Пол$|Ръст$|Цвят|Очи$|Място|Валид|Изда|Дата|Личен|Номер|Идентификационен|ЕГН|Адрес|Постоянен|Местоживеене|Притежател|Орган$|Държава|Код$)/u.test(captions[k])).map(flexible).join('|')+')\\.?[ \\t]+(?:[-–—=][ \\t]+)?(.+)$','iu');
 const codedValue=(label       ,v       )=>/^[A-Z]{3}$/.test(v)&&/^(?:Гражданство|Държава|Код|Вид)$/iu.test(label)||
  /^[MF]$/.test(v)&&label==='Пол'||/^(?:[A-Z]{1,4}[-0-9][A-Z0-9-]+)$/.test(v);
 
@@ -101,7 +104,15 @@ function caption(s       ){
  const key=keyOf(s);
  if(Object.hasOwn(captions,key))return captions[key];
  const parts=key.split('/');
- if(parts.length===2&&/[\u0400-\u04ff]/.test(parts[0])&&Object.hasOwn(captions,parts[1]))return captions[parts[1]];
+ if(parts.length===2&&/[\u0400-\u04ff]/.test(parts[0])&&Object.hasOwn(captions,parts[1])){
+  const bg=captions[parts[1]];
+  if(parts[0]==='егн'&&bg==='Личен номер')return 'ЕГН / Личен номер';
+  // A bilingual caption can have isolated OCR lookalikes on its Bulgarian
+  // side. Fold only known equivalent headings. Keep other text for review.
+  const left=parts[0].replace(/(?<!\p{L})ha(?!\p{L})/gu,'на').replace(/(?<!\p{L})nme(?!\p{L})/gu,'име');
+  if(left===clean(bg)||left.replace(/^издадена /,'издаден ').replace(/^валидна /,'валиден ')===clean(bg))return bg;
+  if(!foreignLetter.test(parts[0]))return s.split('/')[0].trim()+' / '+bg;
+ }
  return '';
 }
 function fieldLine(line       ,card        ,following=''){
@@ -111,7 +122,7 @@ function fieldLine(line       ,card        ,following=''){
  if(full)return {text:full+(/[.!?]$/.test(text)?text.slice(-1):''),field:full};
  const page=text.match(/^(?:page|pagina|seite)\s+(\d+)\s+(?:of|van|von|sur|\/)\s*(\d+)$/i);
  if(page)return {text:'Страница '+page[1]+' от '+page[2],field:''};
- const pair=text.match(/^(.{1,56}?)\s*[:：]\s*(.*)$/u);
+ const pair=text.match(/^(.{1,80}?)\s*[:：]\s*(.*)$/u)||(card?text.match(cardLabels):null);
  const field=pair&&(caption(pair[1])||(!foreignLetter.test(pair[1])?pair[1]:''));
  const label=field||following,raw=pair&&field?pair[2]:text;
  const prefix=field?field+': ':'';
@@ -132,7 +143,7 @@ function fieldPlan(source       ,from       ){
  const archive=/^Превод от [^\n]+\n+Автоматичен превод с (?:AI|ИИ)/iu.test(source.trim());
  let following='';
  // A single text row in the PDF may contain several separate columns.
- const unpacked=source.split('\n').flatMap(line=>line.includes(':')||line.includes('：')?line.replace(labelBoundary,(m,i)=>i?'\n'+m.trimStart():m).split('\n'):[line]);
+ const unpacked=source.split('\n').flatMap(line=>line.includes(':')||line.includes('：')?line.replace(labelBoundary,(m,i)=>i&&/[:：]/.test(line.slice(0,i))&&!/\/\s*$/.test(line.slice(0,i))?'\n'+m.trimStart():m).split('\n'):[line]);
  return unpacked.map((raw,i)=>{
   if(archive&&i===0)return {i,raw,text:'Заглавие на предходния файл — „'+raw.trim()+'“',lang:''};
   if(archive&&/^Автоматичен превод с (?:AI|ИИ)/iu.test(raw))return {i,raw,text:raw.replace('с AI','с ИИ'),lang:''};
@@ -203,7 +214,7 @@ function language(s       ) {
  if(/^(?:kimlik kartı|pasaport|soyadı|doğum tarihi)[.!:]?$/iu.test(heading))return 'tr';
  if(/[ієїґ]/u.test(heading))return 'uk';
  if(/[ыэё]/u.test(heading)||foreignCyrillic.test(heading))return 'ru';
- if(/^(?:[а-яё]+[ ,.:;!?()-]*){2,}$/iu.test(heading)&&!/[ёыэієї]/u.test(heading)&&/(?:българ|личн|фамил|изда[дв]|име|документ|гражданство|срок)/u.test(heading))return 'bg';
+ if(/^[а-яё ,.:;!?()-]+$/iu.test(heading)&&!/[ёыэієї]/u.test(heading)&&/(?:българ|личн|фамил|изда[дв]|име|документ|гражданство|срок)/u.test(heading))return 'bg';
  if(/^(?:republic of bulgaria|identity card|personal number|date of expiry|date of birth|issued by|signature of holder|nationality|surname)$/u.test(heading))return 'en';
  if(/^(?:лична карта|република българия|месторождение|фамилия)$/u.test(heading))return 'bg';
  const fr=/\b(?:ing\s+belgique|extrait\s+de\s+compte|op[ée]ration\s+(?:n[°o]\s*)?\d+\s+du|date\s+de\s+valeur|solde\s+(?:au|pr[ée]c[ée]dent))\b/u.test(s);
@@ -283,6 +294,34 @@ function analyze(text       ,filename='') {
  const s=clean(text), names=countryRx.filter(c=>c.re.test(s));
  return {country:belgianING(s)?'Белгия':names.length===1?names[0].name:/\bnl\d{2}\s?[a-z]{4}\s?\d{6}/i.test(s)&&/\bkvk\b/i.test(s)?'Нидерландия':'',lang:language(s),period:inferPeriod(s)||inferPeriod(clean(filename).replace(/\.[a-z]{2,5}$/,'').replace(/_/g,' '),true)};
 }
+// In one PDF a repeated bank line can exist as both selectable text and
+// outlines. Resolve a vertical bar read in place of a letter only when
+// the entire line (including the account) matches repeated direct evidence.
+// Never borrow numbers or names from another file or a different account.
+function reconcile(pages                                     ){
+ if(!pages.some(p=>p.info?.ocr&&p.source.includes('|')))return pages;
+ const compact=(s       )=>s.replace(/[ \t]+/g,' ').trim();
+ const account=(s       )=>/\b[A-Z]{2}\d{2} *[A-Z]{4}(?: *\d){10,24}\b/.test(s);
+ const sources=new Map                    ();
+ pages.forEach(({id,source,info},i)=>{
+  if(info?.ocr||info?.error)return;
+  for(const row of source.split('\n')){
+   if(!account(row)||row.includes('|'))continue;
+   const key=id+'\n'+compact(row);
+   const seen=sources.get(key)||new Set        ();seen.add(i);sources.set(key,seen);
+  }
+ });
+ return pages.map(p=>{
+  if(!p.info?.ocr||!p.source.includes('|'))return p;
+  const source=p.source.split('\n').map(line=>{
+   if(!account(line)||!/\|(?=\.\p{Lu}\.)/u.test(line))return line;
+   const other=line.replace(/\|(?=\.\p{Lu}\.)/gu,'I');
+   const evidence=sources.get(p.id+'\n'+compact(other));
+   return evidence&&evidence.size>=2?other:line;
+  }).join('\n');
+  return source===p.source?p:{...p,source,info:{...p.info,repeated:true}};
+ });
+}
 // Compare the numeric multiset, retaining repeated values and minus signs.
 function values(text       ) {
  const s=clean(text)
@@ -293,11 +332,22 @@ function values(text       ) {
 }
 function check(source       ,output       ) {
  const issues         =[];
+ if(/\|(?=\.\p{Lu}\.)/u.test(output))issues.push('Неразпознат инициал. Провери оригинала.');
  if(values(source)!==values(output))issues.push('Има разлика в числата. Свери сумите, датите и номерата с оригинала.');
  const money=(s       )=>(s.match(/[€$£¥₽₺%]|\b(?:EUR|USD|GBP|BGN|CHF|RON|TRY|RUB|PLN)\b/g)||[]).sort().join('|');
  if(money(source)!==money(output))issues.push('Провери валутите и процентите.');
  const codes=(s       )=>(s.match(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){6,30}\b|\S+@\S+|https?:\/\/\S+/g)||[]).sort().join('|');
  if(codes(source)!==codes(output))issues.push('Провери идентификаторите, сметките и връзките.');
+ // A model or an edit may change a name without changing any digit.
+ if(cardKind(source)){
+  const fields=fieldPlan(source,'en');
+  for(const f of fields){
+   const pair=f.text.match(/^([^:]{1,60}):\s*(.+)$/u);
+   if(pair&&literalField.test(pair[1])&&source.includes(pair[2])&&!output.includes(pair[2])){
+    issues.push('Име или адрес се различава от оригинала. Свери преди износ.');break;
+   }
+  }
+ }
  const lines=(s       )=>s.split('\n').filter(l=>l.trim()).length;
  if(source.trim()&&(!output.trim()||output.length<source.length*.38||lines(output)<lines(source)))issues.push('Възможен пропуск в текста. Свери и броя на редовете.');
  return issues.join(' ');
@@ -317,6 +367,7 @@ function review(source       ,translated       ,to       ,info    ={}){
  const missing=remaining(source,translated,to);
  if(missing.length)notes.push('Възможен непреведен текст на редове '+missing.slice(0,12).join(', ')+'. Свери и редактирай преди износ.');
  if(info.ocr)notes.push('OCR'+(info.confidence?' · '+info.confidence+'%':'')+'. Свери имената и номерата с изображението.');
+ if(info.repeated)notes.push('Разчетеният инициал е сверен с повтарящия се банков ред в същия файл. Провери изписването.');
  if(info.vat)notes.push('Свери ДДС номера. Разчетени са сходни символи по контурите.');
  if(info.vector)notes.push('Възстановени векторни знаци за евро. Свери сумите.');
  if(info.error)notes.push(info.error);
@@ -755,5 +806,5 @@ function plan(instruction       ,pages       ,fileIds          ){
  }
  return {format,split,catalog,description,groups,selected,entries};
 }
-w.NDTrStats=Object.freeze({fieldPlan,remaining,plan,analyze,check,glossary,order,structured,review,kind,gaps});
+w.NDTrStats=Object.freeze({reconcile,fieldPlan,remaining,plan,analyze,check,glossary,order,structured,review,kind,gaps});
 })(window);

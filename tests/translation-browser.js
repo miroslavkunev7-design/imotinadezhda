@@ -1,9 +1,12 @@
 /*
  * Optional local browser check. Install Playwright and its Chromium or set
  * CHROMIUM_PATH. Run with node tests/translation-browser.js.
- * Uses synthetic documents only. No access to live accounts or network.
+ * Synthetic documents only. No live accounts. Offline by default.
+ * Use BROWSER=webkit for WebKit and TRANSLATION_OCR=1 to also check OCR
+ * with the same static libraries and language packs as the application.
  */
-const {chromium} = require('playwright');
+const {chromium,webkit} = require('playwright');
+const ocr = process.env.TRANSLATION_OCR==='1';
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -21,6 +24,9 @@ async function check(browser) {
   await page.route('**/*',async route=>{
     const req = route.request(), address = new URL(req.url());
     if(address.protocol==='blob:')return route.continue();
+    if(ocr&&req.method()==='GET'&&!address.search&&!req.postData()&&address.protocol==='https:'
+       &&['cdn.jsdelivr.net','cdnjs.cloudflare.com','unpkg.com'].includes(address.hostname)
+       &&/(?:worker\.min\.js|tesseract-core-(?:simd-)?lstm\.wasm\.js|(?:bul|eng|nld|fra)\.traineddata\.gz)$/.test(address.pathname))return route.continue();
     if(req.method()!=='GET'||address.origin!==base) {
       failures.push('Unexpected request to '+address.origin);
       return route.abort();
@@ -28,7 +34,7 @@ async function check(browser) {
     const filename=path.resolve(root,'.'+address.pathname);
     if(!filename.startsWith(root+path.sep))return route.abort();
     if(address.pathname.endsWith('.html')) {
-    if(address.pathname!=='/mobile/crm/crm-dogovori.html')return route.abort();
+      if(address.pathname!=='/mobile/crm/crm-dogovori.html')return route.abort();
       const source=await fs.readFile(filename,'utf8');
       const body=source.replace(/<script src="crm-data.js"><\/script>[\s\S]*?(?=<script src="ted-react)/,stub);
       assert.ok(body.includes(stub));
@@ -40,7 +46,7 @@ async function check(browser) {
   const click = name=>button(name).click();
   const load = async files=>{
     await page.locator('.tr-drop input').setInputFiles(files);
-    await page.waitForFunction(()=>!document.querySelector('.tr-status'));
+    await page.waitForFunction(()=>!document.querySelector('.tr-status'),null,{timeout:ocr?120000:30000});
   };
   const get = async (label,magic)=>{
     const [download]=await Promise.all([page.waitForEvent('download'),click(label)]);
@@ -93,6 +99,25 @@ async function check(browser) {
   assert.equal(await page.locator('.tr-result').count(),0);
   assert.equal(await page.locator('.tr-stat strong').nth(2).innerText(),'0 / 1');
   await click('Нова партида');
+  if(ocr) {
+    // A rendered fixture catches premature revocation of a worker URL in WebKit.
+    const picture=await page.evaluate(()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=1300;canvas.height=748;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,1300,748);
+      ctx.fillStyle='#000';ctx.font='36px "DejaVu Sans"';
+      ['РЕПУБЛИКА БЪЛГАРИЯ / REPUBLIC OF BULGARIA','ЛИЧНА КАРТА / IDENTITY CARD',
+       'Фамилия / Surname: EXAMPLE','Име / Name: TEST','Дата на раждане / Date of birth: 01.01.1900',
+       'Пол / Sex: M/M','Подпис на притежателя / Signature of holder'].forEach((v,i)=>ctx.fillText(v,70,95+i*94));
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await load({name:'fields.png',mimeType:'image/png',buffer:Buffer.from(picture,'base64')});
+    const text=await result.inputValue();
+    for(const word of ['Република България','Лична карта','Фамилия: EXAMPLE','Име: TEST','Дата на раждане: 01.01.1900','Пол: M/M','Подпис на притежателя'])assert.ok(text.includes(word),text);
+    await get('Изтегли готовия Word','PK');
+    await click('Нова партида');
+  }
   await load(file('many',Array.from({length:400},(_,i)=>sample(i+1)).join('\f')));
   assert.equal(await sel.locator('option').count(),400);
   assert.equal(await page.locator('.tr-stat strong').nth(2).innerText(),'400 / 400');
@@ -103,7 +128,9 @@ async function check(browser) {
   assert.deepEqual(failures,[]);
 }
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
-  try {await check(browser);console.log('Проверките на превода в Chromium преминаха успешно.')}
+  const engine=process.env.BROWSER==='webkit'?webkit:chromium;
+  const executablePath=engine===webkit?process.env.WEBKIT_PATH:process.env.CHROMIUM_PATH;
+  const browser=await engine.launch({executablePath});
+  try {await check(browser);console.log('Проверките на превода преминаха успешно в '+engine.name()+'.')}
   finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

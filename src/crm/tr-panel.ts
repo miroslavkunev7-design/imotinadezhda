@@ -213,7 +213,7 @@ function Workspace({actions,docs,langs,dirty,task,refresh}:any){
      const input=cp.total?cp.pages:result.pages;
      if(!input.length||count+input.length>400)throw Error('Допустими са общо до 400 страници.');
      const pages=input.map((source:string,i:number)=>({id,name:file.name,page:i+1,source,text:'',verified:false,skip:false,note:'',partial:false,info:cp.info[i]||result.info?.[i]||{}}));
-     arranged.push(...pages);
+     arranged.push(...(/\.pdf$/i.test(file.name)?S.reconcile(pages):pages));
      newFiles.push({id,name:file.name,file,estimated:result.estimated,warning:result.warning,owner:doc?ownerOf(doc):'',documentId:doc?.id});
      count+=pages.length;seen.add(id);
     }catch(e:any){

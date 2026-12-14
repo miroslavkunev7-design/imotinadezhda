@@ -144,3 +144,26 @@ test('Непълен резултат на модела спира превод�
   await assert.rejects(translateText(raw,async()=> 'Единствен ред.'),/Непълен превод/);
   await assert.rejects(translateText(raw,async()=> 'Един ред.\n '),/Непълен превод/);
 });
+test('Двуезични полета и липсващи разделители не променят имената',async()=>{
+  for(const raw of [
+    'IDENTITY CARD\nSurname TEST\nName SAMPLE\nDate of birth 01.01.1900\nEGN/Personal No. 0000000000\nSignature of holder',
+    'ЛИЧНА КАРТА / IDENTITY CARD\nФамилия / Surname: TEST\nИме / Name: SAMPLE\nДата на раждане / Date of birth: 01.01.1900\nЕГН / Personal No.: 0000000000\nПодпис на притежателя / Signature of holder'
+  ]){
+    const {text}=await translateText(raw);
+    assert.equal(text,'Лична карта\nФамилия: TEST\nИме: SAMPLE\nДата на раждане: 01.01.1900\nЕГН / Личен номер: 0000000000\nПодпис на притежателя');
+    assert.equal(S.check(raw,text),'');
+    assert.match(S.check(raw,text.replace('SAMPLE','XYZ')),/Име или адрес/);
+  }
+});
+test('Сверяване на неясен инициал само по един и същ банков ред от същия PDF',()=>{
+  const text='Bank: NL00 TEST 0000000000 I.B. EXAMPLE';
+  const sample=(id,source,ocr)=>({id,source,info:{ocr}});
+  const bad=sample('same',text.replace('I.B.','|.B.'),true);
+  const good=sample('same',text,false);
+  assert.equal(S.reconcile([bad,good,good])[0].source,text);
+  assert.equal(S.reconcile([bad,good])[0].source,bad.source);
+  assert.equal(S.reconcile([bad,good,sample('different',text,false)])[0].source,bad.source);
+  assert.equal(S.reconcile([bad,good,sample('same',text.replace('0000000000','1234567890'),false)])[0].source,bad.source);
+  assert.equal(S.reconcile([bad,good,sample('same',text,true)])[0].source,bad.source);
+  assert.ok(S.check(bad.source,bad.source));
+});
