@@ -257,6 +257,7 @@ html body.nd-frame.crm-shell #stage #canvas {
      background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;
      box-shadow:none!important;border:0!important;border-radius:0!important
    }
+   &>.pt{background-position:center 7%!important}
    &>:is(.op,.pt,.cv,.nd-cover)::after{
      content:"";display:block!important;position:absolute!important;inset:0!important;z-index:1;pointer-events:none;
      width:100%!important;height:100%!important;background:var(--ch-fade)!important;opacity:1!important;mask:none!important;border:0!important
@@ -304,7 +305,6 @@ html body.nd-frame.crm-shell #stage #canvas {
    &.oc.un{box-shadow:inset calc(4 * var(--u1)) 0 var(--ch-wine)!important}
  }
  & #bgrid .bk{
-   & .pt {background-position:50% 24%!important}
    & .rt{display:flex!important;gap:.4em;align-items:center;flex-wrap:wrap}
    & .rt .stars svg.i{font-size:1.05em!important}
    & .tags{display:flex!important;gap:calc(6 * var(--u1));flex-wrap:wrap;margin-left:calc(13 * var(--u1));width:54%;max-width:54%}
@@ -354,7 +354,7 @@ html body.nd-sales.crm-shell #stage #canvas #dhost #nd-fwin #g-deals .ndsec .ndr
   & .nd-cover .nd-listing-cover{width:100%!important;height:100%!important;object-fit:cover!important;opacity:1!important;filter:none!important}
   & .nd-listing-id{color:white!important;max-width:39%!important;font:700 calc(12 * var(--cq))/1.12 var(--face)!important;white-space:normal!important;text-align:center}
   &>button:is([data-ed],.rm){
-    position:absolute!important;z-index:4;grid-area:auto!important;inset:auto calc(7 * var(--cq)) calc(79 * var(--cq)) auto!important;
+    position:absolute!important;z-index:4;grid-area:auto!important;inset:calc(68 * var(--cq)) calc(8 * var(--cq)) auto auto!important;
     display:grid!important;place-items:center;min-height:0!important;margin:0!important;padding:0!important;transform:none!important;
     width:calc(35 * var(--cq))!important;height:calc(35 * var(--cq))!important;background:#fffdf9fa!important;
     box-shadow:none!important;border-radius:50%!important;font-size:calc(16 * var(--cq))!important;border:var(--cq) solid #d6bd91!important
@@ -386,8 +386,18 @@ html body.nd-sales.crm-shell #stage #canvas #dhost #nd-fwin #g-deals .ndsec .ndr
     background:#fff!important;box-shadow:none!important;border-radius:0!important;border:0!important;min-height:calc(41 * var(--cq))!important;
     color:var(--ch-wine)!important;padding:calc(6 * var(--cq)) calc(45 * var(--cq)) calc(8 * var(--cq)) calc(13 * var(--cq))!important;
     font:700 calc(14 * var(--cq))/1.12 var(--face)!important;gap:calc(6 * var(--cq));text-shadow:none!important}
-  & .nd-net span{font-size:.92em!important}
-  & .nd-net strong{font:700 clamp(calc(16 * var(--cq)),4.5cqw,calc(26 * var(--cq)))/1.14 var(--face)!important;
+  & .nd-net :is(span,strong){color:var(--ch-wine)!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}
+  & .nd-net span{font-size:.92em!important;white-space:normal!important;min-width:0!important;overflow-wrap:anywhere;max-width:12em}
+  & .nd-net{position:relative;align-items:center!important;grid-template-columns: minmax(0,1.1fr) minmax(0,1fr)!important}
+  & .nd-cover:has(img[hidden])::before {
+    position:absolute;inset:calc(39 * var(--cq)) calc(9 * var(--cq)) auto auto!important;z-index:2;
+    border-radius:calc(2 * var(--cq));background:#fffdf9eb;color:#6b001e;
+    padding:calc(4 * var(--cq)) calc(6 * var(--cq));font:600 calc(11 * var(--cq))/1.1 var(--face)
+  }
+  @container (max-width: 355px) {
+    & .v3-specs {grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:calc(10 * var(--cq))!important}
+  }
+  & .nd-net strong{font:700 clamp(calc(14 * var(--cq)),3.6cqw,calc(21 * var(--cq)))/1.14 var(--face)!important;
     border-top:var(--cq) solid var(--ch-wine);padding-top:.22em;text-align:right}
   &::after{z-index:3!important;transform:scale(.7)!important;transform-origin:bottom right}
 }
@@ -474,4 +484,15 @@ html body.nd-frame.crm-shell #stage #canvas .tile:focus-visible{outline:calc(2 *
 @media screen {
 html body.nd-sales.crm-shell #stage #canvas #dhost #nd-fwin #g-deals .ndsec .ndrow.v3d:is([hidden],[style*="display: none"],[style*="display:none"]),
 html body.nd-frame.crm-shell #stage #canvas :is(#bgrid .bk,#olist article.oc,#nc-main .nc-pcard,.cgrid .ccard,.plist .pc)[hidden] {display:none!important}
+}
+
+@media screen {
+html body.nd-frame.nd-clients.crm-shell #stage #canvas .cgrid>.ccard::after{
+  content:""!important;display:block!important;visibility:visible!important;
+  opacity:1!important;pointer-events:none;mask:none!important;border:0!important;border-radius:0!important
+}
+html body.nd-frame.nd-clients.crm-shell #stage #canvas .cgrid>.ccard .ex .mn{
+  background:none!important;box-shadow:none!important;border:none!important;border-radius:0!important;
+  display:grid!important;place-items:center!important;color:var(--tile-wine)!important
+}
 }
