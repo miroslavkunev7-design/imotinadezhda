@@ -176,7 +176,7 @@ function Drive({mode,client,done,close}:any){
  if(mode==='update')return el('dw-drive',el('dw-row',h('strong',null,'Google Drive'),btn('Затвори',close,'',{disabled:busy})),
   h('p',null,'Да обновя свързаното HTML копие в същата папка?'),problem&&el('dw-error',problem),
   busy&&h('progress',{'aria-label':'Обновяване'}),btn('Обнови копието',finish,'dw-primary',{disabled:busy}));
- return el('dw-drive',el('dw-row',h('strong',null,'Google Drive'),btn('Затвори',close)),
+ return el('dw-drive',el('dw-row',h('strong',null,'Google Drive'),btn('Затвори',close,'',{disabled:busy})),
   !client?el('dw-error','Не е настроен Google OAuth Client ID.'):h(R.Fragment,null,el('dw-row',trail.map((v:any,i:number)=>btn(v.name,()=>browse(trail.slice(0,i+1)),'',{key:v.id}))),
    el('dw-row',h('input',{placeholder:'Търсене в Drive',value:query,onChange:(e:any)=>search(e.target.value)}),btn(!driveToken?'Вход в Google':query?'Търси':'Покажи',()=>load())),
    busy&&h('progress',{'aria-label':'Зареждане'}),el('dw-files',list.map((v:any)=>v.mimeType===folder?btn('▸ '+v.name,()=>browse([...trail,v]),'',{key:v.id}):h('label',{key:v.id},h('input',{type:'checkbox',checked:picks.some((x:any)=>x.id===v.id),onChange:(e:any)=>select(e.target.checked?[...picks,v]:picks.filter((x:any)=>x.id!==v.id))}),v.name))),
@@ -379,7 +379,8 @@ function App({client,form}:any){
   W.addEventListener('online',reload);document.addEventListener('visibilitychange',onvis);
   return ()=>{clearInterval(audit);sb.removeChannel(chan);W.removeEventListener('online',reload);document.removeEventListener('visibilitychange',onvis)}
  },[x?.deal]);
- effect(()=>{if(box.current)W.NDDictate?.attach(box.current)},[!!x]);
+ effect(()=>{const field=box.current;if(!field)return;W.NDDictate?.attach(field);return ()=>W.NDDictate?.cancel?.(field)},[x?.deal]);
+ function voicePending(){if(!W.NDDictate?.pending?.(box.current))return false;notice('Спрете диктовката и изчакайте текста.');return true}
  const jump=()=>requestAnimationFrame(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight});
  effect(()=>{if(!x)return;const last=x.state.messages.at(-1);
   if(last?.role==='assistant'&&last.ids?.length){const node=feed.current?.querySelector('[data-node="'+last.ids[0]+'"]');if(node){const host=feed.current;host.scrollTop+=(node.getBoundingClientRect().top-host.getBoundingClientRect().top)/(host.getBoundingClientRect().width/host.offsetWidth)-10;return}}
@@ -409,12 +410,14 @@ function App({client,form}:any){
   dirty.current=setTimeout(()=>{dirty.current=null;run('save_view',{expanded:v})},450)
  }
  function switchDeal(id:string,create=false){
-  if(busy||!create&&x.deal===id)return;
+  if(busy||!create&&x.deal===id||voicePending())return;
+  if(drive)return notice('Затворете избора от Drive преди смяна на сделката.');
   if((queue.length||box.current?.value)&&!confirm('Да затворя незаписаното съобщение и прикачените файлове?'))return;
   clearTimeout(dirty.current);dirty.current=null;
   if(create)run('create_deal',{request:C.uid()});else read(id)
  }
  function stage(items:any[]){
+  if(!active.current||latest.current?.deal!==x.deal)return;
   const keep=items.filter(o=>o.file?.size>0&&o.file.size<=52428800&&/\.(pdf|docx?|xlsx?|pptx?|csv|rtf|txt|md|tsv|json|jpe?g|png|gif|webp|heic|heif|avif|mp4|m4v|mov|webm|zip)$/i.test(o.file.name));
   if(keep.length<items.length)notice('Пропуснат е празен файл, неподдържан формат или файл над 50 MB.');
   files((prev:any[])=>[...prev,...keep.map(o=>({...o,key:C.uid()}))]);toggle(false)
@@ -423,10 +426,11 @@ function App({client,form}:any){
   return transfer(item,{active:()=>active.current,current:()=>latest.current,refresh:refreshNow,send,target,wait,notice})
  }
  async function submit(repeat=false){
+  if(voicePending())return;
   const text=repeat===true?'':(box.current?.value||'').trim();
   if(pending.current||(!text&&!queue.length)||busy)return;pending.current=true;notice('');toggle(false);
   try{
-   if(text){const sent=await transact(()=>send('chat',{text,...(focus?{focus}:{})}),'Тед обработва командата…');if(!sent)return;if(box.current){box.current.value='';typed('')}
+   if(text){const sent=await transact(()=>send('chat',{text,...(focus?{focus}:{})}),'Тед обработва командата…');if(!sent)return;if(box.current?.value.trim()===text){box.current.value='';typed('')}
     const operation=sent.result?.transfer;
     if(operation&&active.current&&sent.deal===latest.current?.deal){
       if(operation.mode==='export'||operation.mode==='save')await exportCard(operation.id,operation.mode==='save');
@@ -451,6 +455,7 @@ function App({client,form}:any){
   const data=await run(driveSaveMode?'save_card_to_google_drive':'export_card',{id});if(!data)return;
   try{
    const {node,target}=data.result,blob=await exportHtml(node,x.client,x.deal);
+   if(!active.current||latest.current?.deal!==x.deal)return;
    if(!driveSaveMode){download(blob,node.label);return}
    picker({mode:target?.driveId?'update':'save',done:async(folder:any)=>{
      if(!active.current||latest.current?.deal!==x.deal)throw Error('Сделката е променена. Изберете картата отново.');
@@ -482,7 +487,7 @@ function App({client,form}:any){
  for(const n of s.cards)if(!linked.has(n.id))feedItems.push(h(NodeView,{n,ctx,key:n.id}));
  const short=(name:string)=>()=>show(panel===name?'':name);
  return h(R.Fragment,null,
-  el('dw-top',el('dw-row',h('strong',null,'Сделка с Тед'),h('small',null,'№ '+(x.deals.findIndex((v:any)=>v.id===x.deal)+1)+' от '+x.deals.length),btn('Формуляр',form,'dw-small')),
+  el('dw-top',el('dw-row',h('strong',null,'Сделка с Тед'),h('small',null,'№ '+(x.deals.findIndex((v:any)=>v.id===x.deal)+1)+' от '+x.deals.length),btn('Формуляр',()=>{if(!voicePending())form()},'dw-small')),
    el('dw-row',h('select',{'aria-label':'Сделка',disabled:!!busy,value:x.deal,onChange:(e:any)=>switchDeal(e.target.value)},x.deals.map((v:any,i:number)=>h('option',{key:v.id,value:v.id},(i+1)+'. '+(v.title||'Нова сделка')+' · '+v.stage))),btn('+ Сделка',()=>switchDeal('',true),'dw-primary',{disabled:!!busy})),
    el('dw-row dw-strip',btn('+ Нова карта',()=>add(!adding),'dw-primary'),btn('Карти · '+s.cards.length,short('cards')),btn('Файлове · '+x.docs.length,short('docs')),btn('История',short('history')),btn('↶',()=>run('undo_card_change'),'dw-more',{disabled:!s.undo||!!busy,title:'Отмени последната промяна','aria-label':'Отмени последната промяна'}),btn('↷',()=>run('redo_card_change'),'dw-more',{disabled:!s.redo||!!busy,title:'Върни','aria-label':'Върни'}))),
   adding&&h('form',{onSubmit:create,className:'dw-row dw-add'},h('input',{placeholder:'Име на картата',name:'name',autoFocus:true,required:true,maxLength:220}),h('button',{type:'submit'},'Създай'),btn('Отказ',()=>add(false))),
@@ -503,8 +508,8 @@ function App({client,form}:any){
    !!queue.length&&el('dw-queue',!busy&&queue.some((q:any)=>q.key===failed)&&btn('Повтори',()=>submit(true),'dw-primary',{'aria-label':'Повтори изпращането на файловете'}),...queue.map((q:any)=>btn(q.file.name+' ×',()=>{files(queue.filter((v:any)=>v.key!==q.key));if(q.key===failed){retry('');notice('')}},'',{key:q.key,disabled:!!busy,'aria-label':'Премахни '+q.file.name}))),
    docTarget&&btn('Към '+docTarget.label+' · ×',()=>link('')),
    focus&&C.locate(s.cards,focus)&&!docTarget&&btn('Избрано • '+C.locate(s.cards,focus).n.label+' ×',()=>choose(''),'dw-chip'),
-   el('dw-input',btn('+',()=>{toggle(!menu);picker(null)},'dw-plus',{'aria-label':'Прикачи','aria-expanded':menu}),
-    el('dw-text',h('textarea',{ref:box,rows:2,placeholder:'Съобщение до Тед…','aria-label':'Съобщение до Тед',maxLength:8000,onInput:(e:any)=>typed(e.currentTarget.value),onKeyDown:(e:any)=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}})),
+   el('dw-input',btn('+',()=>toggle(!menu),'dw-plus',{'aria-label':'Прикачи','aria-expanded':menu,disabled:!!drive}),
+    h('div',{className:'dw-text',key:x.deal},h('textarea',{ref:box,rows:2,placeholder:'Съобщение до Тед…','aria-label':'Съобщение до Тед',maxLength:8000,onInput:(e:any)=>typed(e.currentTarget.value),onKeyDown:(e:any)=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}})),
     btn('↑',()=>submit(),'dw-send',{'aria-label':'Изпрати',disabled:!!busy||!queue.length&&!draft.trim()})))
  )
 }
