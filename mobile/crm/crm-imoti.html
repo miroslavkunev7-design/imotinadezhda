@@ -958,7 +958,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 </script>
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
-<script src="crm-ui.js?v=20261214e"></script>
+<script src="crm-ui.js?v=20261214r38"></script>
 <script src="crm-lux.js"></script>
 <script src="crm-global.js?v=20261214f"></script>
 <script src="crm-push.js"></script>
@@ -1633,7 +1633,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
       return;
     }
     if(a==='owner'){var co=cur;tabOn('owner',b,function(){window.NDProps.owner(co)});return}
-    if(a==='bank'){var cov=(cur.pics&&cur.pics.length)?img(cur.pics[(cur.cover||0)]||cur.pics[0]):'';var pp=cur;window.NDUI.bank({prop_id:cur.id,client:cur.client,price:cur.deal==='sale'?cur.price:'',city:cur.city,hood:cur.hood,title:cur.title,code:cur.code,area:cur.area,rooms:cur.rooms,floor:cur.floor,photo:/^(https?:|blob:|data:)/.test(cov)?cov:'',ref:'property:'+(cur.code||cur.id)},{host:pwin,onOffer:function(o){var s=window.NDProps.stored(pp);s.log=(s.log||[]).slice(0,49);s.log.unshift({icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||''),at:new Date().toISOString()});pp.log=s.log;ND.put('properties',s).then(function(){say('Офертата е записана в картата на имота')}).catch(function(){});
+    if(a==='bank'){var cov=(cur.pics&&cur.pics.length)?img(cur.pics[(cur.cover||0)]||cur.pics[0]):'';var pp=cur;window.NDUI.bank({prop_id:cur.id,client_id:cur.owner_id||'',client:cur.client,price:cur.deal==='sale'?cur.price:'',city:cur.city,hood:cur.hood,title:cur.title,code:cur.code,area:cur.area,rooms:cur.rooms,floor:cur.floor,photo:/^(https?:|blob:|data:)/.test(cov)?cov:'',ref:'property:'+(cur.code||cur.id)},{host:pwin,onOffer:function(o){var s=window.NDProps.stored(pp);s.log=(s.log||[]).slice(0,49);s.log.unshift({icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||''),at:new Date().toISOString()});pp.log=s.log;ND.put('properties',s).then(function(){say('Офертата е записана в картата на имота')}).catch(function(){});
       /* офертата отива и при клиента, избран в банковия модул – заедно с имота */
       if(o.client)ND.load('clients').then(function(cl){var choices=(cl||[]).filter(function(x){return o.client_id?x.id===o.client_id:x.name===o.client});
         if(choices.length!==1){say('Изберете еднозначно досие за офертата.');return}var c=choices[0];c.offers=(c.offers||[]).slice(0,29);c.offers.unshift({at:new Date().toISOString(),bank:o.bank||'',price:o.price||null,down:o.down||null,loan:o.loan||null,years:o.years||null,rate:o.rate!=null?o.rate:null,payment:o.payment||'',prop:{id:pp.id,code:pp.code||'',title:pp.title||'',city:pp.city||'',hood:pp.hood||'',price:pp.price||null}});var cid=c.id;delete c.id;c.id=cid;return ND.put('clients',c).then(function(){return ND.put('activities',{client_id:cid,client:c.name,icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||'')+' · имот '+(pp.code||'')+' '+(pp.title||''),at:new Date().toISOString()})})}).catch(function(){})}});return}

@@ -1783,3 +1783,60 @@ html body.nd-talk #stage #canvas #odet #c-msgs {background:linear-gradient(95deg
 html body.nd-talk #stage #canvas #odet #c-comp {background:linear-gradient(95deg,#fffcfa 15%,#fffcfae0 61%,#fffcfac4),url(assets/agreements/12.webp) right center / cover no-repeat,#fffcf8!important}
 html body.nd-talk #stage #canvas #odet .od-h {background:linear-gradient(95deg,#fffcfa 15%,#fffcfae0 61%,#fffcfac4),url(assets/nd/ph31.webp) right center / cover no-repeat,#fffcf8!important}
 }
+
+@media screen {
+html body .app-frame .top-ribbon{background:linear-gradient(123deg,#430014,#7a0120 61%,#500014)!important}
+html body .app-frame .summary .summary-info h1{white-space:normal;overflow-wrap:anywhere;line-height:1.18}
+html body .app-frame .banks-grid{display:flex!important;flex-wrap:wrap;justify-content:center;gap:8px!important}
+html body .app-frame .banks-grid .bank-tile{width:calc((100% - 48px)/7);min-width:0;flex:none}
+html body .app-frame .credit-block .payment-box{box-shadow:0 0 0 2px #e6bf5b}
+html body .app-frame .photo-thumbnails{max-height:168px;overflow:auto}
+html body .app-frame .credit-block .input-wrap select{max-width:100%;text-overflow:ellipsis}
+@media(max-width:980px){html body .app-frame .banks-grid .bank-tile{width:calc((100% - 32px)/5)}}
+@media(max-width:620px){
+html body .app-frame .banks-grid .bank-tile{width:calc((100% - 16px)/3)}
+html.inhost body .app-frame .top-ribbon{padding:60px 12px 14px!important;height:auto!important;min-height:110px}
+html.inhost body .app-frame .ribbon-title{font-size:clamp(17px,5.6vw,23px)!important;white-space:normal!important}
+html.inhost body .app-frame .ribbon-sub{white-space:normal;line-height:1.24}
+}
+html body .app-frame .summary {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/nd/ph38.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body .app-frame .bank-selector {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/nd/ph47.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body .app-frame .credit-block .client-panel {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body .app-frame .credit-block .calc-grid {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/nd/ph35.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body .app-frame .credit-block .fees-panel {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body .app-frame .client-docs {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body .app-frame .property-documents {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/agreements/02.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body .app-frame .property-info {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/agreements/06.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body .app-frame .note-card {background:linear-gradient(95deg,#fffcfa 35%,#fffaf5f2 63%,#fffaf5d9),url(assets/nd/ph33.webp) right center / 56% auto no-repeat,#fffcf8!important}html body .modal-overlay .modal-card {background:linear-gradient(90deg,#fffcfa 35%,#fffcfaee 68%,#fffcfabb),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+}
+
+@media screen {
+html body .app-frame .nd-file-note{padding:10px 14px;overflow-wrap:anywhere;line-height:1.45;font-size:15px;color:#6b001e;background:#fffcf8de}
+html body .app-frame .nd-file-note a{font-weight:bold;text-decoration:underline}
+html body .app-frame .credit-block .fee-line{min-width:0;padding-right:6px;max-width:100%}
+html body .app-frame .credit-block .fee-line>*{min-width:0}
+html body .app-frame .credit-block .credit-brand{max-width:100%;overflow:hidden}
+html body .app-frame .bank-tile .selected-bank-check{right:4px!important;top:3px!important}
+html body .app-frame .banks-grid .bank-tile img{max-width:100%}
+}
+
+@media screen {
+html body .app-frame .credit-block button.fee-chevron{width:24px!important;height:28px!important;padding:0!important;transform:translateX(-6px);display:grid;place-items:center}
+html body .app-frame .credit-block button.fee-chevron svg{max-width:16px}
+@media(min-width:701px) and (max-width:1024px){
+html body .app-frame :is(.credit-main,.credit-right,.credit-panels,.green-panel,.calc-grid,.calc-grid>*,.client-docs,.client-docs .section-actions){min-width:0!important;max-width:100%}
+html body .app-frame .credit-panels{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body .app-frame .credit-aside{grid-column:1/-1}
+html body .app-frame .calc-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body .app-frame .client-docs :is(.section-topline,.section-actions){flex-wrap:wrap;height:auto;gap:8px}
+html body .app-frame .credit-block .green-button{white-space:normal!important;height:auto;min-height:44px;line-height:1.2;padding:6px;justify-content:center}
+html body .app-frame .credit-panels .calc-panel input{min-width:0;width:100%}
+}
+}
+
+@media screen {
+@media(min-width:701px) and (max-width:1024px){
+html body .app-frame .credit-block .credit-footer{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html body .app-frame .credit-block :is(.credit-main,.credit-footer,.credit-right,.credit-brand,.credit-tabs){box-sizing:border-box;width:100%;margin-inline:0}
+}
+}

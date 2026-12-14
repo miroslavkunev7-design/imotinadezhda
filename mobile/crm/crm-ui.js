@@ -463,7 +463,10 @@
         ".nd-bank .nd-bank-back{position:absolute;left:14px;top:12px;z-index:2;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border:0;border-radius:20px;cursor:pointer;font:700 16px/1 var(--cond,Arial);color:#fff3dc;background:linear-gradient(180deg,#b42446,#7a0f22 55%,#4f0716);box-shadow:0 0 0 1.5px #edc47a,0 0 10px rgba(255,190,120,.6)}.nd-bank .nd-bank-back svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2}";
       document.head.appendChild(st);
       addEventListener("message", function (e) {
-        if (!e.data) return;
+        if (!e.data || e.origin!==location.origin || !bankBox || bankBox.hidden) return;
+        var source=bankBox.querySelector("iframe");
+        if(!source || e.source!==source.contentWindow)return;
+        if(e.data.type==="crm-bank-offer" && (!e.data.offer||e.data.ref!==((source.ndBank||{}).ref||"")))return;
         if (e.data.type === "crm-bank-close") closeBank();
         if (e.data.type === "crm-bank-offer" && bankOnOffer) bankOnOffer(e.data.offer);
       });
@@ -478,11 +481,12 @@
       var bk = bankBox.querySelector(".nd-bank-back"); if (bk) bk.addEventListener("click", closeBank);
     }
     bankOnOffer = opts.onOffer || null;
-    var q = "embed=1" + (host ? "&inhost=1" : ""); Object.keys(params || {}).forEach(function (k) { if (params[k] != null && params[k] !== "") q += "&" + k + "=" + encodeURIComponent(params[k]); });
-    bankBox.querySelector("iframe").src = "bank.html?" + q; bankBox.hidden = false;
+    var frame=bankBox.querySelector('iframe');
+    frame.ndBank=Object.assign({},params||{});
+    frame.src='bank.html?embed=1&v=20261214r38'+(host?'&inhost=1':'');bankBox.hidden=false;
     requestAnimationFrame(function () { bankBox.classList.add("show"); });
   }
-  function closeBank() { if (!bankBox) return; bankBox.classList.remove("show"); setTimeout(function () { if (!bankBox) return; bankBox.hidden = true; bankBox.querySelector("iframe").src = "about:blank"; }, 220); }
+  function closeBank() { if (!bankBox) return; bankBox.classList.remove("show"); var closingBank=bankBox; setTimeout(function () { if (!bankBox||bankBox!==closingBank||bankBox.classList.contains("show")) return; bankBox.querySelector("iframe").ndBank=null; bankBox.hidden = true; bankBox.querySelector("iframe").src = "about:blank"; }, 220); }
   /* calculator block used inside the deal windows: price and commission come from the deal fields */
   function calcHtml(rent, noComm) {
     return group(noComm ? "Кредитен калкулатор" : "Калкулатор", "calculator", "nd/ph09.jpg",

@@ -877,7 +877,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 </script>
 <script src="crm-premium.js"></script><script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
-<script src="crm-ui.js"></script>
+<script src="crm-ui.js?v=20261214r38"></script>
 <script src="crm-lux.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>
@@ -1264,8 +1264,8 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   function openBank(c){
     var name=c.name;
     clientProperty(c).then(function(pr){
-      var params={client:name||'',price:c.budget&&c.cat!=='rent'?c.budget:'',city:c.city||'',ref:c.id?'client:'+c.id:''};
-      if(pr){var cov=(pr.pics&&pr.pics.length)?pr.pics[pr.cover||0]||pr.pics[0]:'';Object.assign(params,{price:pr.deal==='rent'?'':(pr.price||params.price),city:pr.city||c.city||'',hood:pr.hood||'',title:pr.title||'',code:pr.code||'',area:pr.area||'',rooms:pr.rooms||'',floor:pr.floor||''});
+      var params={client_id:c.id,client:name||'',price:c.budget&&c.cat!=='rent'?c.budget:'',city:c.city||'',ref:c.id?'client:'+c.id:''};
+      if(pr){var cov=(pr.pics&&pr.pics.length)?pr.pics[pr.cover||0]||pr.pics[0]:'';Object.assign(params,{prop_id:pr.id,price:pr.deal==='rent'?'':(pr.price||params.price),city:pr.city||c.city||'',hood:pr.hood||'',title:pr.title||'',code:pr.code||'',area:pr.area||'',rooms:pr.rooms||'',floor:pr.floor||''});
         var ready=cov?ND.fileUrl(cov).then(function(u){params.photo=u||'';}).catch(function(){}):Promise.resolve();
       }else ready=Promise.resolve();
       ready.then(function(){
