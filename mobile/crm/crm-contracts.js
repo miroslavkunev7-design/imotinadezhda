@@ -459,6 +459,26 @@
       if (o.src === "manual" || (sp.phone && who === "seller")) rows.push([k + "-phone", "Телефон", "phone", o.phone]);
       return rows.map(function (x) { return ef({ id: "ct-" + x[0], label: x[1], icon: x[2], value: x[3], type: x[4] || "text" }, cls); }).join("");
     }
+    // Files stay with their original record. Match by CRM ID only.
+    var rentalFiles = [];
+    function rentalPanel() {
+      rentalFiles = [];
+      if (kind !== "rent" && kind !== "rent-mgmt") return "";
+      var p = propOf(), c = pick(f.client_id);
+      function group(label, files) {
+        var buttons = files.filter(function (d) { return d && d.path; }).map(function (d) {
+          var index = rentalFiles.push(d) - 1;
+          return '<button type="button" class="ct-file" data-ctfile="' + index + '">' + U.ic("file-text") + '<span>' + esc(d.name || "Документ") + '</span></button>';
+        });
+        return '<div class="ct-related"><b>' + label + '</b>' + (buttons.join("") || '<span>Няма прикачени файлове</span>') + '</div>';
+      }
+      var files = p ? group("Към имота", Array.isArray(p.docs) ? p.docs : []) : "";
+      if (c && c.id) files += group("Договори на наемателя", docs.filter(function (d) {
+        return d.client_id === c.id && d.folder === "Договори";
+      }));
+      return sec("Документи", "file-text", '<div class="wide ct-docs">' +
+        (files || "Изберете имот или наемател, за да видите свързаните документи.") + '</div>');
+    }
     function form() {
       var sp = spec(kind, f), cl = clients.map(function (c) { return [c.id, (c.num ? "К#" + c.num + " · " : "") + c.name + (c.phone ? " · " + c.phone : "")]; });
       var pl = props.map(function (p) { return [p.id, (p.num ? "И#" + p.num + " · " : "") + (p.code || "") + " · " + (p.title || "") + (p.city ? ", " + p.city : "")]; });
@@ -478,7 +498,7 @@
         sec("Особени условия", "file-text", (sp.other || []).map(function (x) { return row(x); }).join("") +
           ef({ id: "ct-extra", label: "Допълнителни условия", icon: "file-text", value: f.extra, type: "ta", wide: true, ph: "Всеки ред е отделна подточка в договора" }) +
           '<div class="ef wide ct-ai-row"><button type="button" class="ct-btn ct-ai" data-ai>' + MIC + "<span>Дописване на асистента</span></button><small>Диктувате условието – асистентът го оформя и го вписва като подточка в договора.</small></div>");
-      return '<div class="ndg ct-one" data-v3="one" style="--lw:170px"><div class="ndg-h">' + U.ic("file-pen") + 'Договор</div><div class="ndg-img" style="background-image:url(' + U.img("nd/ph17.jpg") + ')"></div><div class="ndg-f">' + inner + "</div></div>" +
+      return '<div class="ndg ct-one" data-kind="' + esc(kind) + '" data-v3="one" style="--lw:170px"><div class="ndg-h">' + U.ic("file-pen") + 'Договор</div><div class="ndg-img" style="background-image:url(' + U.img("nd/ph17.jpg") + ')"></div><div class="ndg-f">' + inner + rentalPanel() + "</div></div>" +
         '<div class="wide ct-acts"><button type="button" class="ct-btn" data-gen>' + U.ic("file-pen") + 'Генерирай договора</button><button type="button" class="ct-btn alt" data-print' + (generated ? "" : " disabled") + ">" + U.ic("printer") + 'Печат / PDF</button><button type="button" class="ct-btn alt" data-save' + (generated ? "" : " disabled") + ">" + U.ic("save") + 'Запази в документите на клиента</button></div>' +
         '<div class="wide ct-prev" id="ct-prev"><div class="ndempty">Изберете договор, клиент и имот и натиснете „Генерирай договора“. Данните се взимат от картите им.</div></div>';
     }
@@ -627,6 +647,14 @@
           var id = e.target.id, t = String((e.detail && e.detail.text) || "").trim(); if (!t || (id !== "ct-client" && id !== "ct-seller")) return;
           read(); var who = id.slice(3); if (who === "client") f.client_id = ""; else f.seller_id = "";
           PT[who] = { src: "manual", name: t, egn: "", idNo: "", idDate: "", idIssuer: "", addr: "", phone: "" }; render();
+        });
+        b.addEventListener("click", function (e) {
+          var button = e.target.closest("[data-ctfile]");
+          if (!button) return;
+          var index = Number(button.dataset.ctfile);
+          if (window.NDDocs && rentalFiles[index]) {
+            window.NDDocs.view(b.closest("#nd-fwin") || b, rentalFiles.slice(), index);
+          } else D.say("Прегледът на документа не е достъпен.");
         });
         b.addEventListener("click", function (e) { if (e.target.closest("[data-gen]")) gen(); else if (e.target.closest("[data-print]")) print(); else if (e.target.closest("[data-save]")) save(); else if (e.target.closest("[data-ai]")) ai(); });
       }

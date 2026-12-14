@@ -858,7 +858,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-v3-dogovori.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261213a">
-<link rel="stylesheet" href="ted-page.css?v=20261214a">
+<link rel="stylesheet" href="ted-page.css?v=20261214d">
 <link rel="stylesheet" href="ted-draft.css?v=20261214c">
 </head>
 <body class="nd-agreements">
@@ -1046,7 +1046,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
-<script src="crm-contracts.js?v=20261213"></script>
+<script src="crm-contracts.js?v=20261214d"></script>
 <script src="ted-letter.js?v=1"></script>
 <script src="ted-store.js?v=1"></script>
 <script src="ted-draft.js?v=1"></script>
@@ -1093,7 +1093,14 @@ html.desk .fwin .mscroll{overflow:hidden}
   $('o-new').addEventListener('click',function(){
     if (window.TedDraft) { window.TedDraft.open($('dhost')); return; }
     var t=document.getElementById('ct-kind');if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}});
+  var heading=top.querySelector('.hero-title'), headingText=heading.textContent;
+  var subtitle=top.querySelector('.hero-sub'), hint=subtitle.textContent;
+  top.querySelector('[data-focus="o-q"]').addEventListener('click',function(){ $('o-q').focus(); });
   function filterContractOptions(){
+    var rental=$('ct-kind')&&/^(rent|rent-mgmt)$/.test($('ct-kind').value);
+    heading.textContent=rental?'Договор за наем':headingText;
+    subtitle.textContent=rental?'Имот • Наемател и наемодател • Суми • Срокове • Документи':hint;
+    top.classList.toggle('ct-rental',!!rental);
     var host=$('dhost'), property=host.querySelector('.ct-sec[data-section="Имот"]'),
         parties=host.querySelector('.ct-sec[data-section="Страни"]');
     if(property&&parties&&property.previousElementSibling===parties){
