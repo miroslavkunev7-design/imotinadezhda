@@ -1444,3 +1444,23 @@ html.desk body.nd-clients #stage #canvas .cgrid .ccard{width:100%;zoom:.85!impor
 html.desk body.nd-all-clients #stage #canvas .flow{overflow-y:auto!important}
 html.desk body.nd-all-clients #stage #canvas .cgrid:not(.off):not([hidden]){flex:none!important;overflow:visible!important}
 }
+
+@media screen {
+html body.nd-clients #mwin #mcv .v3-sgrp:first-child {background:var(--nd-silk),url(assets/nd/ph29.webp) right top / 48% auto no-repeat,#fffcf8!important}
+html body.nd-clients #mwin #mcv .v3-sgrp:nth-child(2) {background:var(--nd-silk),url(assets/nd/ph38.webp) right top / 48% auto no-repeat,#fffcf8!important}
+html body.nd-clients #mwin #mcv .m-actions {background:var(--nd-silk),url(assets/agreements/21.webp) right top / 48% auto no-repeat,#fffcf8!important}
+html body.nd-clients #mwin #mcv .m-act {background:var(--nd-silk),url(assets/nd/ph33.webp) right top / 48% auto no-repeat,#fffcf8!important}
+html body.nd-clients #mwin #mcv .m-notes {background:var(--nd-silk),url(assets/agreements/12.webp) right top / 48% auto no-repeat,#fffcf8!important}
+html body.nd-clients #mwin #mcv .v3-quick {background:var(--nd-silk),url(assets/agreements/06.webp) right top / 48% auto no-repeat,#fffcf8!important}
+.nd-clients #mwin #mcv #m-specs .v3-spec b {display:block;white-space:normal!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.16;max-height:none;overflow:visible}
+.nd-clients #mwin #mcv #m-specs :is(.v3-sgrp,.v3-spec) {height:auto;min-width:0}
+.nd-clients #mwin #mcv #m-specs .v3-spec {padding-block:calc(10*var(--u))}
+.nd-clients #mwin #mcv .v3-qa .v3-btn {height:auto;min-height:calc(42*var(--u));white-space:normal;line-height:1.1;gap:calc(5*var(--u))}
+.nd-clients #mwin #mcv .m-act .arow .at {white-space:normal;overflow-wrap:anywhere}
+.nd-clients #mwin #mcv .m-actions {border-top:1px solid #d6b77c;border-bottom:1px solid #d6b77c;padding-block:calc(8*var(--u))}
+.nd-clients #mwin #mcv .m-actions :is(.ma.on,.ma[aria-selected=true]){background:var(--ndv-satin)!important;color:#fff!important}
+}
+
+@media screen {
+.nd-clients #mwin #mcv .m-actions button[data-act="Договор"]{font-weight:800}
+}

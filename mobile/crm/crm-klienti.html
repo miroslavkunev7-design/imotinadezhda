@@ -537,7 +537,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   html:not(.desk) #canvas .c-filter-toggle{flex:1}
 }
 </style>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r23">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r24">
 </head>
 <body class="nd-frame nd-clients">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -763,6 +763,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
         <button class="ma" data-act="Редактирай"><svg class="i"><use href="#square-pen"/></svg>Редактирай</button>
         <button class="ma" data-act="Срещи"><svg class="i"><use href="#calendar-check"/></svg>Срещи</button>
         <button class="ma" data-act="Документи"><svg class="i"><use href="#file-text"/></svg>Документи</button>
+          <button type="button" class="ma" data-act="Договор"><svg class="i"><use href="#file-pen"/></svg>Договор</button>
         <button class="ma" data-act="Банка"><svg class="i"><use href="#landmark"/></svg>Банка</button>
         <button class="ma" data-act="Собственик"><svg class="i"><use href="#user-round"/></svg>Собственик</button>
         <button class="ma" data-act="Сделка"><svg class="i"><use href="#handshake"/></svg>Сделка</button>
@@ -825,6 +826,8 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
       <section class="mpanel v3-quick" aria-labelledby="m-quick-t">
         <h3 class="mtitle" id="m-quick-t"><svg class="i"><use href="#v3-spark"/></svg>Бързи действия</h3>
         <div class="v3-qa">
+
+
           <a class="v3-btn call" id="m-call" href="tel:"><svg class="i"><use href="#phone"/></svg>Обади се</a>
           <button type="button" class="v3-btn pri" data-act="Срещи"><svg class="i"><use href="#calendar-check"/></svg>Насрочи среща</button>
           <a class="v3-btn sec" id="m-qwa" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#v3-msg"/></svg>WhatsApp</a>
@@ -886,7 +889,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
 <script src="../places.js"></script>
-<script src="crm-klienti-tabs.js"></script>
+<script src="crm-klienti-tabs.js?v=20261214r24"></script>
 <script src="crm-doclists.js"></script>
 <script src="crm-scan.js"></script>
 <script>
@@ -1227,8 +1230,9 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   });
   win.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;
     var act=b.getAttribute('data-act'),cc=clients.filter(function(x){return x.id===win.dataset.id})[0];
-    if(act==='Банка'){openBank(win.dataset.client);return}
     if(!cc)return;
+    if(act==='Договор'){location.href='crm-dogovori.html#kind='+(cc.cat==='rent'?'rent':'pre')+'&client='+encodeURIComponent(cc.id)+(cc.prop?'&prop='+encodeURIComponent(cc.prop):'');return}
+    if(act==='Банка'){openBank(cc);return}
     var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Документи':T.docs,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':T.deal,'Всички активности':T.acts};
     if(map[act])tabOn(act,b.classList.contains('ma')?b:win.querySelector('.m-actions .ma[data-act="'+act+'"]'),function(){map[act](cc)});else say(act+' – '+(win.dataset.client||''))});
   /* табове в картата */
@@ -1249,22 +1253,23 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   /* Банка от картата на клиента: взима избрания имот на клиента (от сделката или полето „prop“) – цената/заглавието са реални; офертата се записва при клиента заедно с имота */
   function clientProperty(c){
     return ND.ready().then(function(){return Promise.all([ND.load('properties'),ND.load('deals')])}).then(function(r){
-      var props=r[0]||[],deals=(r[1]||[]).filter(function(d){return d.client_id===c.id||(c.name&&d.client===c.name)}).sort(function(a,b){return String(b.updated_at||'').localeCompare(String(a.updated_at||''))});
+      var props=r[0]||[],deals=(r[1]||[]).filter(function(d){return d.client_id?d.client_id===c.id:(c.name&&d.client===c.name&&clients.filter(function(x){return x.name===c.name}).length===1)}).sort(function(a,b){return String(b.updated_at||'').localeCompare(String(a.updated_at||''))});
       var byId=function(id){return props.filter(function(p){return p.id===id})[0]};
       var byCode=function(t){var m=/P-\d+/i.exec(t||'');if(!m)return null;return props.filter(function(p){return String(p.code||'').toUpperCase()===m[0].toUpperCase()})[0]||null};
       var p=(c.prop&&byId(c.prop))||null;
-      for(var i=0;i<deals.length&&!p;i++)p=byCode(deals[i].property);
+      for(var i=0;i<deals.length&&!p;i++)p=deals[i].prop_id?byId(deals[i].prop_id):byCode(deals[i].property);
       return p;
     }).catch(function(){return null});
   }
-  function openBank(name){
-    var c=clients.filter(function(x){return x.name===name})[0]||{};
+  function openBank(c){
+    var name=c.name;
     clientProperty(c).then(function(pr){
       var params={client:name||'',price:c.budget&&c.cat!=='rent'?c.budget:'',city:c.city||'',ref:c.id?'client:'+c.id:''};
       if(pr){var cov=(pr.pics&&pr.pics.length)?pr.pics[pr.cover||0]||pr.pics[0]:'';Object.assign(params,{price:pr.deal==='rent'?'':(pr.price||params.price),city:pr.city||c.city||'',hood:pr.hood||'',title:pr.title||'',code:pr.code||'',area:pr.area||'',rooms:pr.rooms||'',floor:pr.floor||''});
         var ready=cov?ND.fileUrl(cov).then(function(u){params.photo=u||'';}).catch(function(){}):Promise.resolve();
       }else ready=Promise.resolve();
       ready.then(function(){
+        if(win.hidden||win.dataset.id!==String(c.id))return;
         window.NDUI.bank(params,{host:win,onOffer:function(o){
           if(!c.id||!window.NDKTabs)return;
           var where=pr?' · имот '+(pr.code||'')+(pr.title?' '+pr.title:''):'';

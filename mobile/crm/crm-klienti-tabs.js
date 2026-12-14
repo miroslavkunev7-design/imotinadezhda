@@ -204,7 +204,7 @@
   function meetings(c) {
     var list = [], editing = null;
     function rows() {
-      var mine = list.filter(function (e) { return e.client_id === c.id || e.client === c.name; })
+      var mine = list.filter(function (e) { return e.client_id ? e.client_id === c.id : !!c.name && e.client === c.name && K.list().filter(function(x){return x.name===c.name}).length===1; })
         .sort(function (a, b) { return (a.date + a.from).localeCompare(b.date + b.from); });
       return section("Срещи и огледи", "calendar-check", mine.map(function (e) {
         var t = (EVT.filter(function (x) { return x[0] === e.type; })[0] || EVT[0])[1];
@@ -372,7 +372,7 @@
     var G = U.group, props = [], ctx;
     var due = function (o) { var a = Number(o.ownerPrice) || 0, b = Number(o.ownerPaid) || 0; return a ? money(Math.max(0, a - b)) + " €" : "—"; };
     function form() {
-      var mine = props.filter(function (p) { return (p.client || "") === c.name || (c.ownerProps || []).indexOf(p.code) >= 0; });
+      var mine = props.filter(function (p) { return p.owner_id ? p.owner_id===c.id : (c.ownerProps || []).indexOf(p.code)>=0 || (!!c.name && p.client===c.name && K.list().filter(function(x){return x.name===c.name}).length===1); });
       return '<div class="wide">' + section("Имоти на собственика (" + mine.length + ")", "house", mine.map(function (p) {
           return row("house", (p.num ? "И#" + p.num + " · " : "") + (p.title || p.code), [p.city, p.hood].filter(Boolean).join(", ") + (p.price ? " · " + money(p.price) + " €" : "") + (p.ownerPrice ? " · към собственика " + money(p.ownerPrice) + " €" : ""), p.status || "",
             '<a href="crm-imoti.html#' + esc(p.id) + '" aria-label="Отвори имота">' + ic("arrow-r") + "</a>");
