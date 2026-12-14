@@ -84,6 +84,7 @@
     opening=true;
     try {
       await w.ND.ready();
+      if(opts.active&&!opts.active())return;
       if(!w.TedStore || !w.TedFiles) throw Error('Презареди страницата, за да се зареди целият редактор.');
       workspace(host,opts);
     } catch(e){w.ND.say(e.message || 'Редакторът не се зареди.');}
@@ -95,12 +96,15 @@
     let lastSaved=null;
     const d=document.createElement('dialog');
     d.id='ted-draft'; d.setAttribute('aria-label','Нов договор');
-    d.innerHTML=skeleton();document.body.appendChild(d);
+    const inline=!!opts.inline;
+    d.innerHTML=skeleton();
+    d.classList.toggle('td-inline',inline);
+    (inline?opts.inline:document.body).appendChild(d);
     const $=s=>d.querySelector(s), get=id=>$('[data-b="'+id+'"]'), field=id=>$('[data-file="'+id+'"]');
     const doc=$('.td-text'),copy=$('.td-copy'),prompt=$('.td-prompt'),name=$('.td-title input'),pic=$('.td-paper img');
     const modal=$('.td-modal'),options=$('.td-options'),warn=$('.td-alert'),log=$('.td-log'),chips=$('.td-files');
     const before=[],after=[],attachments=[];
-    const caption=initial?.parentId?(receipt?'Разписка':'Договор'):defaultName;
+    const caption=inline?'Документи':initial?.parentId?(receipt?'Разписка':'Договор'):defaultName;
     d.setAttribute('aria-label',caption);
     $('.td-top strong').lastChild.textContent=' '+caption;
     if(receipt){
@@ -115,21 +119,29 @@
       doc.placeholder=receipt?'Въведи текста на разписката…':'Пиши тук или постави готов текст…';
     }
     let header='',meta={kind:receipt?'receipt':'custom'},parentId='',clean,revision=0,job='',turn=0,rec=null,stream=null,stopTimer,pending=null;
-    const snapshot=()=>({text:doc.value,title:name.value,header,meta,parentId});
+    let sheet=null,panel=null,ro=null,wide=false,closed=false;
+    const snapshot=()=>({text:doc.value,title:name.value,header,meta,parentId,sheet});
+    const pendingChanges=()=>!!(dirty()&&!panel?.pristine()||prompt.value.trim()||attachments.length||panel?.attached()||job);
     function dirty(){return !!clean&&(clean.text!==doc.value||clean.title!==name.value||clean.header!==header||clean.meta!==meta);}
     function status(text,error=false){
       const el=$('.td-foot span');el.textContent=text;el.classList.toggle('td-error',error);
     }
     function refresh(){
+      if(panel){
+        panel.refresh(!!job);
+        get('identity').disabled=!!job;
+        for(const button of d.querySelectorAll('[data-destination]'))button.disabled=!!job;
+      }
       get('undo').disabled=!before.length||!!job;
       get('redo').disabled=!after.length||!!job;
       get('save').disabled=!!job||!doc.value.trim()||!dirty();
       for(const id of ['sample','chat','attach','form','header','library','mic','send','print']){
+        if(!get(id))continue;
         get(id).disabled=!!job&&!(id==='mic'&&job==='record');
       }
       get('print').disabled=!!job||!doc.value.trim();
       get('send').disabled=!!job||!prompt.value.trim();
-      doc.readOnly=copy.readOnly=name.readOnly=job==='save'||job==='load';
+      doc.readOnly=copy.readOnly=name.readOnly=['save','load','identity','template'].includes(job);
       prompt.readOnly=job==='send';
       get('header').querySelector('span').textContent=header?'Шапка':'Добави шапка';
       $('.td-foot b').textContent=dirty()?'Незаписани промени':parentId?'Запазено':'Чернова';
@@ -139,6 +151,7 @@
     }
     function setJob(key,msg){job=key;refresh();if(msg)status(msg);}
     function size(){
+      if(!d.isConnected||doc.hidden)return;
       const sc=$('.td-scroll'), pos=sc.scrollTop;
       doc.style.height='1px';doc.style.height=Math.max(210,doc.scrollHeight+3)+'px';
       sc.scrollTop=pos;
@@ -146,6 +159,9 @@
     function resize(){w.requestAnimationFrame(size);}
     function paint(state,scroll=true){
       doc.value=copy.value=state.text;name.value=state.title;header=state.header;meta=state.meta;
+      sheet=state.sheet&&w.DocForms?.text(state.sheet)===state.text?state.sheet:null;
+      parentId=state.parentId||'';
+      if(panel)panel.draw();
       pic.hidden=!header;
       if(header) pic.src=header;else pic.removeAttribute('src');
       revision++;refresh();size();
@@ -162,6 +178,7 @@
       input.addEventListener('beforeinput',()=>{previous=snapshot();});
       input.addEventListener('input',()=>{
         if(previous)remember(previous);previous=null;
+        if(sheet&&input!==name){sheet=null;panel?.draw();}
         if(input===copy)doc.value=copy.value;
         if(input===doc)copy.value=doc.value;
         revision++;refresh();size();
@@ -187,29 +204,40 @@
       log.appendChild(p);log.scrollTop=log.scrollHeight;
     }
     function switchMode(asSample){
-      $('.td-chat').hidden=asSample;$('.td-sample').hidden=!asSample;
-      get('sample').setAttribute('aria-pressed',String(asSample));get('chat').setAttribute('aria-pressed',String(!asSample));
-      if(asSample){copy.value=doc.value;copy.focus({preventScroll:true});copy.select();}
+      const identity=asSample==='identity'&&!!panel;
+      $('.td-chat').hidden=!!asSample;$('.td-sample').hidden=asSample!==true;
+      get('sample').setAttribute('aria-pressed',String(asSample===true));get('chat').setAttribute('aria-pressed',String(!asSample));
+      if(panel){
+        panel.card.hidden=!identity;
+        panel.closeMenus();
+        get('identity').setAttribute('aria-pressed',String(identity));
+        if(identity&&d.classList.contains('td-expanded'))actions.expand();
+      }
+      if(asSample===true){copy.value=doc.value;copy.focus({preventScroll:true});if(sheet)copy.setSelectionRange(0,0);else copy.select();}
       resize();
     }
     function popup(title,body,kind){
       modal.dataset.panel=kind;$('#td-modal-name').textContent=title;options.innerHTML=body;
       warn.textContent='';if(!modal.open)modal.showModal();
     }
-    function close(){
+    let destination='';
+    function close(next){
+      destination=typeof next==='string'?next:'';
       if(job==='save'){status('Изчакай потвърждение за записа.');return;}
-      if(dirty()||prompt.value.trim()||attachments.length||job){
-        popup('Затваряне','<p>Ако затвориш, ще загубиш незапазените промени и приложенията към Тед.</p>'+b('continue','Продължи редакцията','pen')+b('discard','Затвори без запис','close'),'discard');
+      if(pendingChanges()){
+        popup('Затваряне','<p>Ако затвориш, ще загубиш незаписаните промени и прикачените файлове.</p>'+b('continue','Продължи редакцията','pen')+b('discard','Затвори без запис','close'),'discard');
       }else destroy();
     }
-    function beforeLeave(e){if(dirty()||job){e.preventDefault();e.returnValue='';}}
+    function beforeLeave(e){if(pendingChanges()){e.preventDefault();e.returnValue='';}}
     function destroy(){
-      turn++;if(pending)pending.abort();stopRecording();
-      w.removeEventListener('beforeunload',beforeLeave);w.removeEventListener('resize',resize);
+      if(closed)return;
+      closed=true;turn++;if(pending)pending.abort();stopRecording();
+      ro?.disconnect();panel?.destroy();
+      w.removeEventListener('beforeunload',beforeLeave);w.removeEventListener('resize',adjust);
       if(w.visualViewport)w.visualViewport.removeEventListener('resize',adjust);
       if(modal.open)modal.close();d.close();d.remove();
       document.documentElement.classList.remove('td-lock');
-      opts.onClose?.(lastSaved);
+      opts.onClose?.(lastSaved,destination);
     }
     async function save(){
       if(job||!dirty()||!doc.value.trim())return;
@@ -457,7 +485,7 @@
       const literal=!attachments.length&&literalPoint(instruction);
       setJob('send',literal?'Вмъквам подточката…':'Тед чете текущата версия…');
       try{
-        let text,message,retainSources=false;
+        let text,message,retainSources=false,updated=null;
         if(literal){
           text=insertPoint(source,instruction);
           message='Подточката е вмъкната дословно.';
@@ -475,12 +503,13 @@
             }
             text=result.formatted;
           }
+          updated=w.DocForms?.applied(sheet,result.patches,text)||null;
           message=result.message;
           retainSources=!!result.retainSources;
         }
         if(text.length>100000&&!literal)throw Error('Промяната надхвърля 100 000 знака.');
         if(text===source){bubble(message||'Уточни какво да променя.');status('Документът е непроменен.');return;}
-        commit({text},'Провери промяната преди запис. Можеш да я отмениш.',false);
+        commit({text,sheet:updated},'Провери промяната преди запис. Можеш да я отмениш.',false);
         bubble(instruction,true);bubble(message||'Промяната е нанесена.');prompt.value='';if(!retainSources)clearFiles();
         let pos=0;while(pos<source.length&&source[pos]===text[pos])pos++;
         const sc=$('.td-scroll');
@@ -550,6 +579,15 @@
       });
     }
     function adjust(){
+      if(inline&&!wide&&d.isConnected){
+        const zoom=opts.inline.getBoundingClientRect().width/Math.max(1,opts.inline.offsetWidth);
+        if(zoom>0.1&&zoom<4)d.style.zoom=String(1/zoom);
+        const stage=document.getElementById('stage');
+        const top=d.getBoundingClientRect().top+(stage?.scrollTop||0);
+        const dock=document.getElementById('dock')?.getBoundingClientRect();
+        const bottom=dock&&dock.width>innerWidth*.58&&dock.height&&dock.top>0?Math.min(innerHeight,dock.top):innerHeight;
+        d.style.setProperty('--td-available',Math.max(innerWidth<680?590:525,bottom-top-8)+'px');
+      }
       const viewport=w.visualViewport;
       if(viewport&&viewport.scale===1){
         d.style.setProperty('--td-height',viewport.height+'px');
@@ -558,10 +596,10 @@
       resize();
     }
     const actions={
-      chat:()=>switchMode(false),sample:()=>switchMode(true), save, library, print, form:importForm, mic, send,
+      identity:()=>switchMode('identity'),chat:()=>switchMode(false),sample:()=>switchMode(true), save, library, print, form:importForm, mic, send,
       undo:()=>historyStep(false),redo:()=>historyStep(true),exit:close,cancel:()=>modal.close(),
       header:()=>picker(true),attach:()=>picker(false),discard:destroy,continue:()=>modal.close(),
-      expand:()=>{const show=d.classList.toggle('td-expanded');const label=show?'Към двата панела':'Цял екран';
+      expand:()=>{const show=d.classList.toggle('td-expanded');const label=show?'Към двата панела':inline?'Скрий страничния панел':'Цял екран';
         get('expand').setAttribute('aria-pressed',String(show));get('expand').setAttribute('aria-label',label);
         get('expand').title=label;resize();}
     };
@@ -580,11 +618,74 @@
         e.preventDefault();get('save').click();
       }
     });
-    w.addEventListener('resize',resize);
+    w.addEventListener('resize',adjust);
+    d.addEventListener('cancel',e=>{
+      if(e.target===d&&wide){e.preventDefault();e.stopImmediatePropagation();get('screen').click();}
+    },true);
     w.addEventListener('beforeunload',beforeLeave);
     if(w.visualViewport)w.visualViewport.addEventListener('resize',adjust);
-    document.documentElement.classList.add('td-lock');
-    pic.onload=resize;d.showModal();clean=snapshot();switchMode(false);refresh();adjust();
+    if(w.ContractPanel&&w.DocForms){
+      d.classList.add('td-has-forms');
+      $('.td-aside nav').insertAdjacentHTML('afterbegin',b('identity','Лична карта','doc'));
+      get('sample').querySelector('span').textContent='Текст';
+      get('sample').setAttribute('aria-label','Редактирай текста или постави образец');
+      $('.td-sample .td-hero strong').textContent='Свободен текст';
+      $('.td-sample .td-hero span').textContent='Постави образец или редактирай';
+      $('.td-sample small').textContent='При ръчна промяна на основния текст листът преминава към свободна редакция. Избери „Отмени“, за да върнеш полетата.';
+      panel=w.ContractPanel.attach(d,{
+        snapshot,commit,status,undo:historyStep,current:()=>sheet,scanning:()=>job==='identity',
+        valid:ticket=>ticket===turn&&d.isConnected,request:(body,ticket)=>request('/api/assistant',body,ticket),
+        identity:()=>switchMode('identity'),
+        edit(updated,record){
+          if(record)remember(snapshot());
+          sheet=updated;doc.value=copy.value=w.DocForms.text(sheet);revision++;refresh();status('');
+        },
+        async run(key,title,fn,error){
+          if(job)return;
+          const id=++turn;
+          setJob(key,title);
+          try{await fn(id);}catch(e){
+            if(id!==turn||!d.isConnected)return;
+            const msg=e.name==='TypeError'?'Провери връзката и опитай отново. Текстът е запазен.':e.message||'Неуспешна операция.';
+            error(msg);status(msg,true);
+          }finally{if(id===turn)setJob('');}
+        }
+      });
+    }
+    if(inline){
+      const top=$('.td-top');
+      get('library').remove();
+      get('exit').remove();
+      get('expand').title='Скрий страничния панел';
+      get('expand').setAttribute('aria-label','Скрий страничния панел');
+      get('expand').querySelector('svg path').setAttribute('d','M3 4H21V20H3ZM9 4V20');
+
+      top.querySelector('strong').remove();
+      top.insertAdjacentHTML('afterbegin',[
+        ['archive','Архив','folder'],['generator','От CRM','form'],['translations','Превод','doc']
+      ].map(([to,title,key])=>b(to,title,key==='form'?'doc':key,'td-switch').replace('data-b=','data-destination=')).join('')+'<div class="td-gap"></div>');
+      top.querySelectorAll('[data-destination]').forEach(btn=>{btn.onclick=()=>close(btn.dataset.destination);});
+      top.insertAdjacentHTML('beforeend',b('screen','Цял екран','expand','td-icon'));
+      get('screen').onclick=()=>{
+        wide=!wide;d.close();
+        d.classList.toggle('td-inline',!wide);
+        document.documentElement.classList.toggle('td-lock',wide);
+        get('screen').setAttribute('aria-pressed',String(wide));
+        const title=wide?'Към страницата':'Цял екран';
+        get('screen').title=title;get('screen').setAttribute('aria-label',title);
+        if(wide){d.style.zoom='';document.body.appendChild(d);d.showModal();}
+        else{opts.inline.appendChild(d);d.open=true;}
+        adjust();
+      };
+      if(w.ResizeObserver){ro=new ResizeObserver(()=>adjust());ro.observe(opts.inline);
+        for(const target of [document.querySelector('.top'),document.getElementById('dock'),document.getElementById('stage')])if(target)ro.observe(target);
+        requestAnimationFrame(adjust);}
+      d.open=true;
+    }else{
+      document.documentElement.classList.add('td-lock');
+      d.showModal();
+    }
+    pic.onload=resize;clean=snapshot();switchMode(panel&&(inline||initial?.sheet||opts.writing&&!initial)?'identity':false);refresh();adjust();
     bubble('Вмъкни образец или зареди попълнената форма. Изпрати номерирана подточка за дословно добавяне или ми кажи какво да редактирам.');
     if(initial){
       parentId=initial.parentId||'';
@@ -592,13 +693,13 @@
       if(!opts.unsaved)clean=snapshot();
       refresh();
     }
-    if(opts.writing){
+    if(opts.writing&&!inline&&!(panel&&(!initial||initial.sheet))){
       actions.expand();
       get('expand').title='Покажи Тед и образците';get('expand').setAttribute('aria-label','Покажи Тед и образците');
       doc.focus({preventScroll:true});
     }
     if(!fromForm)log.lastElementChild.textContent='Вмъкни образец или напиши какъв текст да подготвя. Можеш да прикачиш файл или да диктуваш.';
-    status(initial&&opts.unsaved?'„Запази“ създава отделна текстова версия. Оригиналът се запазва.':initial?'Промените се записват като нова версия.':receipt?'Прегледай разписката преди запис.':'Прегледай договора преди запис.');
+    status(inline?'Избери „Създай“ или пиши директно върху листа.':initial&&opts.unsaved?'„Запази“ създава отделна текстова версия. Оригиналът се запазва.':initial?'Промените се записват като нова версия.':receipt?'Прегледай разписката преди запис.':'Прегледай договора преди запис.');
   }
   w.TedDraft=Object.freeze({open});
 })(window);

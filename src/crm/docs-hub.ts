@@ -1,7 +1,7 @@
 /* Document library for the existing CRM. Authentication and file access stay with ND. */
 type DocArea='contracts'|'translations'|'receipts'
 type SavedDocument={id:string,key:string,section:DocArea,title:string,at:string,path?:string,client?:string,client_id?:string,kind?:string,[k:string]:any}
-type Draft={title:string,text:string,header?:string,meta:Record<string,string>,parentId?:string}
+type Draft={title:string,text:string,header?:string,sheet?:any,meta:Record<string,string>,parentId?:string}
 ;(function(w:any){
 'use strict';
 const {React:R,ReactDOM:DOM,ND:D,TedStore:Store}=w;
@@ -94,14 +94,14 @@ function Reader({row,back,edit,translate}:any){
   !loading&&url&&!warning&&!draft&&row.document_id&&row.section!=='translations'&&h('p',{className:'dh-note'},(image?'Изображение. ':'Сканиран документ. ')+'Натисни „Разчети с Тед“ за текстов преглед. Оригиналът се запазва.'),
   recognized&&h('p',{className:'dh-note'},recognized),
   source&&url&&(pdf&&row.section==='translations'&&w.NDTranslatePanel?.ArchivePDF?h(w.NDTranslatePanel.ArchivePDF,{file,url}):pdf?h('iframe',{src:url,title:'Оригинален PDF',className:'dh-pdf'}):h('img',{src:url,alt:titleFor(row),className:'dh-picture'})),
-  !source&&draft&&h('article',{className:'dh-paper'},draft.header&&h('img',{src:draft.header,alt:'Шапка'}),h('div',null,draft.text)));
+  !source&&draft&&h('article',{className:'dh-paper'},draft.header&&h('img',{src:draft.header,alt:'Шапка'}),draft.sheet&&w.DocForms?h('div',{className:'dh-layout',dangerouslySetInnerHTML:{__html:w.DocForms.markup(draft.sheet)}}):h('div',null,draft.text)));
 }
 function Documents(){
  const deep=!start.has('translations')&&!!(start.get('client')||start.get('prop')||start.get('kind'));
  const entry=start.has('translations')?'translations':start.has('receipts')||/^deposit(-rent)?$/.test(start.get('kind')||'')?'receipts':'contracts';
- const [area,select]=state(entry),[mode,change]=state(deep?'generate':'list'),[menu,open]=state(false),[query,search]=state(''),[data,set]=state({rows:[],docs:[]}),[loading,wait]=state(true),[error,fail]=state(''),[notice,tell]=state(''),[row,pick]=state(null),[busy,task]=state(false);
+ const [area,select]=state(entry),[mode,change]=state(deep?'generate':!location.hash&&!queryStart.has('translations')?'draft':'list'),[menu,open]=state(false),[query,search]=state(''),[data,set]=state({rows:[],docs:[]}),[loading,wait]=state(true),[error,fail]=state(''),[notice,tell]=state(''),[row,pick]=state(null),[busy,task]=state(false);
  const translationPanel=ref(null),ticket=ref(0),dirty=ref(false),link=ref(deep),newButton=ref(null),dropdown=ref(null),returnTo=ref(0);
- const gen=mode==='generate',receipt=area==='receipts',translation=area==='translations';
+ const editing=mode==='draft',gen=mode==='generate',receipt=area==='receipts',translation=area==='translations';
  const port=document.getElementById('stage');
  function scroll(to=0){requestAnimationFrame(()=>{if(port)port.scrollTop=to})}
  async function refresh(){
@@ -111,11 +111,12 @@ function Documents(){
   finally{if(req===ticket.current)wait(false)}
  }
  effect(()=>{
+  if(editing)return;
   refresh();
   const onfocus=()=>{if(document.visibilityState==='visible'&&!document.getElementById('ted-draft'))refresh()};
   document.addEventListener('visibilitychange',onfocus);
   return ()=>{++ticket.current;document.removeEventListener('visibilitychange',onfocus)};
- },[]);
+ },[editing]);
  effect(()=>{
   if(!menu)return;
   const outside=(e:any)=>{if(!dropdown.current?.contains(e.target)&&!newButton.current?.contains(e.target))open(false)};
@@ -149,7 +150,20 @@ function Documents(){
    }});
  }
  effect(()=>{
-  host.hidden=!gen;
+  host.hidden=!(gen||editing);
+  if(editing){
+   let active=true;
+   host.classList.add('dh-editor');
+   w.TedDraft.open(null,{inline:host,active:()=>active,section:area,writing:true,
+    onClose:(saved:any,next:string)=>{
+     if(!active)return;
+     link.current=false;
+     if(next==='generator'){change('generate');scroll();return;}
+     const dest=next==='translations'?'translations':saved?Store.section(saved):area;
+     list(dest,saved?saved.warning||'Записано • '+saved.title:'');
+    }});
+   return ()=>{active=false;host.classList.remove('dh-editor');host.hidden=true;};
+  }
   if(!gen)return;
   let active=true;
   const qs=link.current?start:new URLSearchParams();
@@ -162,10 +176,10 @@ function Documents(){
   const protect=(e:any)=>{if(dirty.current){e.preventDefault();e.returnValue=''}};
   w.addEventListener('beforeunload',protect);
   return ()=>{active=false;w.removeEventListener('beforeunload',protect);if(host.querySelector('#nd-fwin')){const b=host.querySelector('#nd-f-body') as any;w.NDUI.detachInline();if(b?._ctListeners){const listener=b._ctListeners;queueMicrotask(()=>listener.abort())}}delete (host as any).contractSnapshot;host.hidden=true};
- },[gen,area]);
+ },[gen,area,editing]);
  function begin(next:string){
   open(false);tell('');search('');scroll();
-  if(next==='manual')showEditor();else change(next);
+  if(next==='manual')change('draft');else change(next);
  }
  const files=data.rows.filter((d:SavedDocument)=>d.section===area);
  const terms=norm(query).split(/\s+/);
@@ -183,7 +197,7 @@ function Documents(){
   searchbar,
   menu&&h('div',{className:'dh-create',id:'dh-create',ref:dropdown},
 
-    [btn('Ръчно писане',()=>begin('manual'),'pen',{key:1}),btn('Генериране',()=>begin('generate'),'generate',{key:2})]));
+    [btn('Създай от образец или празен лист',()=>begin('manual'),'pen',{key:1}),btn('Генериране',()=>begin('generate'),'generate',{key:2})]));
  const listing=mode==='list'&&h('div',{className:'dh-list'},
   h('div',{className:'dh-heading'},h('h2',null,translation?'Преводи и оригинали':receipt?'Запазени разписки':'Запазени договори'),
    h('span',null,loading?'…':shown.length),btn('Обнови',()=>{tell('');refresh()},'refresh',{className:'dh-refresh',disabled:loading})),
@@ -198,6 +212,7 @@ function Documents(){
      h('strong',null,titleFor(r)),
      fileLabel(r)&&h('span',{className:'dh-details'},fileLabel(r)),
      h('span',{className:'dh-foot'},icon('calendar'),byDate(r),h('b',null,'Отвори',icon('right')))))));
+ if(editing)return null;
  return h(R.Fragment,null,tabs,bar,error&&h('div',{role:'alert'},error,btn('Повтори',refresh,'refresh')),
   translation&&w.NDTranslatePanel&&h('div',{hidden:mode!=='list'},h(w.NDTranslatePanel,{actions:translationPanel,docs:data.docs,langs,dirty,task,refresh,icon})),
   listing,mode==='reader'&&row&&h(Reader,{key:row.key,row,translate:(bg:boolean)=>{list(area,'',true);translationPanel.current?.(row,bg)},back:()=>list(area,'',true),edit:(d:Draft)=>showEditor(d,!Store.supported(row))}),

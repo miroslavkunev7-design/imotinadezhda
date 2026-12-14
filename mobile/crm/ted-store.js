@@ -41,15 +41,23 @@
     '@media screen and (max-width:640px){body{margin:0;padding:16px}}',
     '@media print{html{background:white}body{max-width:none;min-height:0;margin:0;padding:0}}'
   ].join('');
-  function html({title = '', text, header = ''}) {
+  function html({title = '', text, header = '', sheet = null}) {
     if (typeof text !== 'string' || typeof title !== 'string' || text.length > 100000 || title.length > 512) {
       throw new Error('Максималната дължина е 100 000 знака за договора и 512 за името.');
     }
     if (text.includes('\0') || title.includes('\0')) throw new Error('В текста има недопустим нулев знак.');
     const img = header ? '<img alt="Шапка" src="' + validHeader(header) + '">' : '';
+    let form='', extra='', extraStyle='';
+    // Layout metadata contains only slot coordinates and labels. Keep the
+    // canonical plain-text representation so older drafts still open safely.
+    if(sheet&&w.DocForms&&w.DocForms.text(sheet)===text) {
+      form=w.DocForms.markup(sheet);
+      extra='<meta name="nd-contract-slots" content="'+escaped(w.DocForms.positions(sheet))+'">';
+      extraStyle=w.DocForms.printCSS+'#contract{display:none}';
+    }
     return '<!doctype html><html lang="bg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-      '<meta name="generator" content="' + FORMAT + '"><title>' + escaped(title) + '</title><style>' + style +
-      '</style></head><body>' + img + '<div id="contract">' + escaped(text) + '</div></body></html>';
+      '<meta name="generator" content="' + FORMAT + '"><title>' + escaped(title) + '</title>'+extra+'<style>' + style + extraStyle +
+      '</style></head><body>' + img + form + '<div id="contract">' + escaped(text) + '</div></body></html>';
   }
   const folder = m => (m.client_id || m.seller_id ? 'clients/' + (m.client_id || m.seller_id) + '/' : '') + 'contracts/';
   function supported(r) {
@@ -60,13 +68,13 @@
         && r.path.endsWith('-ted-' + r.id + '.html');
     } catch (_) { return false; }
   }
-  async function save({title, text, header = '', meta = {}, parentId = ''}) {
+  async function save({title, text, header = '', meta = {}, parentId = '', sheet = null}) {
     const D = w.ND;
     await D.ready();
     const m = context(meta), id = idOf(D.newId()), now = new Date();
     title = title || 'Нов договор';
     const name = title.replace(/[\\/:*?"<>|\x00-\x1F]+/g, '-').slice(0, 110) + '.html';
-    const file = new File([html({title,text,header})], name, {type:'text/html'});
+    const file = new File([html({title,text,header,sheet})], name, {type:'text/html'});
     if (file.size > MAX_FILE) throw new Error('Файлът е твърде голям. Изберете по-малка шапка.');
     const row = {...m, id, editor:FORMAT, parentId:idOf(parentId), title, at:now.toISOString(),
       date:m.date || now.toLocaleDateString('sv-SE'), kind:m.kind || 'custom',
@@ -109,9 +117,12 @@
     if (src.length > MAX_FILE) failed();
     // Read only literal text and the raster source. Never insert or execute remotely supplied HTML.
     const t = /<title>([^<]*)<\/title>/.exec(src);
-    const b = /<body>(?:<img alt="Шапка" src="([^"]+)">)?<div id="contract">([^<]*)<\/div><\/body><\/html>$/.exec(src);
-    if (!t || !b) failed();
-    return {title:decoded(t[1]), text:decoded(b[2]), header:validHeader(b[1]), meta:context(row), parentId:row.id};
+    const head = /<body>(?:<img alt="Шапка" src="([^"]+)">)?/.exec(src);
+    const b = /<div id="contract">([^<]*)<\/div><\/body><\/html>$/.exec(src);
+    if (!t || !b || !head) failed();
+    const text=decoded(b[1]), slots=/<meta name="nd-contract-slots" content="([^"]+)">/.exec(src);
+    const sheet=slots&&w.DocForms?.restore(text,decoded(slots[1]));
+    return {title:decoded(t[1]),text,sheet,header:validHeader(head[1]),meta:context(row),parentId:row.id};
   }
   function section(r) {
     if (/^(deposit|deposit-rent|receipt)$/.test(r.kind)||/^разписк/i.test(r.folder||'')) return 'receipts';

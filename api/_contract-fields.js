@@ -14,7 +14,7 @@ const RULES = [
   'Не измисляй факти, срокове, суми или дати. Посочвай кои места да се проверят, без лични данни. Не твърди, че си записал или изпратил документа.'
 ].join('\n');
 
-const blanks = /(?:[._…·][\t \u00a0]*){3,}[._…·]|…{2,}|_{3}|\{\{[^{}\r\n]{1,90}\}\}|\[(?:имена?|име и фамилия|егн|адрес|населено място|имот|описание на имота|цена|сума|дата|град|купувач|продавач|телефон|email|имейл)\]/giu;
+const blanks = /(?:[._…·][\t \u00a0]*){3,}[._…·]|…{2,}\.*|…\.{2,}|_{3}|\{\{[^{}\r\n]{1,90}\}\}|\[(?:имена?|име и фамилия|егн|адрес|населено място|имот|описание на имота|цена|сума|дата|град|купувач|продавач|телефон|email|имейл)\]/giu;
 const wantsLayout = s => /(?:оформ|подред|подравн|форматир|раздели|структурирай).{0,55}(?:абзац|текст|договор|документ|параграф|разписк)|(?:абзац|текст).{0,35}(?:оформ|подред|подравн|форматир)/iu.test(s);
 const short = s => s.replace(/\s+/g,' ').trim();
 const fold = s => short(s).toLowerCase();
@@ -46,10 +46,10 @@ function slots(document) {
     if (/(?:подпис(?:и|ал|ващ| на (?:купувача|продавача|страните))?|печат|съгласувал|получил|предал|брокер|касиер)$/u.test(left)) kind='locked';
     else if (/егн$/u.test(left)) kind='egn';
     else if (/(долуподписан(?:ият|ата|ото|ия)?(?:\/ата)?|три(?:те)? имена|име и фамилия)$/u.test(left)) kind='name';
-    else if (/(?:следния|описания|следния описан) (?:недвижим )?имот$|^(?:описание на )?(?:недвижим )?имот$/u.test(left)) kind='property';
+    else if (/(?:следният?|описаният?|следният? описан) (?:недвижим )?имот$|^(?:описание на )?(?:недвижим )?имот$/u.test(left)) kind='property';
     else if (/(?:платих|предадох|внесох|внасям|внесъл|получих)(?: (?:депозит|капаро))?(?: (?:в размер на|сумата(?: от)?))?$|(?:капаро(?:то)?|депозит(?:а|ът)?|задатък)(?: в размер на| от)?$/u.test(left)) kind='deposit';
     else if (/цен(?:а|ата)(?: на имота)?(?: е| от)?$/u.test(left) ||
-        (/за сумата от$/u.test(left) && fields.some(f=>f.kind==='property'))) kind='price';
+        (/за сумата от$/u.test(left) && (fields.some(f=>f.kind==='property')||/гаранция за сериозно намерение за закупуване/iu.test(document)))) kind='price';
     else if (prior && ['deposit','price'].includes(prior.kind) && /^(?:евро|eur|€)\s*[(\/:]?\s*(?:словом)?\s*[:/(]?$/iu.test(short(between))) kind=prior.kind+'Words';
     fields.push({id,start,end,anchor,kind,right});
     previous=end;
@@ -156,6 +156,18 @@ function prepare(input) {
     payload:{instruction,template, supplied:Object.fromEntries(supplied), references}};
 }
 
+// Reject OCR errors instead of guessing individual digits.
+function validEGN(value) {
+  if(typeof value !== 'string'||!/^\d{10}$/.test(value))return false;
+  const check=[2,4,8,5,10,9,7,3,6].reduce((n,k,i)=>n+k*Number(value[i]),0)%11;
+  if(check%10!==Number(value[9]))return false;
+  const month=Number(value.slice(2,4)), m=month%20, d=Number(value.slice(4,6));
+  if(month>52||m<1||m>12||d<1)return false;
+  const year=Number(value.slice(0,2))+(month>40?2000:month>20?1800:1900);
+  const date=new Date(Date.UTC(year,m-1,d));
+  return date.getUTCMonth()===m-1&&date.getUTCDate()===d;
+}
+
 function valueFor(field,value,input) {
   if(typeof value==='number' && Number.isFinite(value))value=String(value);
   if(typeof value!=='string')return '';
@@ -164,16 +176,7 @@ function valueFor(field,value,input) {
       /[\u0000-\u001f\u007f<>⟦⟧{}]|\.{4,}|…{2,}|_{3}|^(?:неизвест[а-я]*|няма(?: данни)?|празно|не е посочен[ао]?|липсва|n\/a|undefined|null|[-—–]+)$/iu.test(value))return '';
   if(field.kind==='locked')return '';
   if(field.kind==='name' && !/^[\p{L}\p{M} .–'’-]{2,130}$/u.test(value))return '';
-  if (field.kind==='egn') {
-    // A scan can read a 0 as an 8. An unverified EGN must stay blank.
-    if (!/^\d{10}$/.test(value))return '';
-    const mod=[2,4,8,5,10,9,7,3,6].reduce((n,k,i)=>n+k*Number(value[i]),0)%11;
-    if (mod%10!==Number(value[9]))return '';
-    const month=Number(value.slice(2,4));
-    const year=Number(value.slice(0,2))+(month>40?2000:month>20?1800:1900);
-    const date=new Date(Date.UTC(year,month%20-1,Number(value.slice(4,6))));
-    if (month>52||date.getUTCFullYear()!==year||date.getUTCMonth()!==month%20-1)return '';
-  }
+  if (field.kind==='egn' && !validEGN(value))return '';
   if (['deposit','price','depositWords','priceWords'].includes(field.kind)) {
     const role=field.kind.split('Words')[0];
     const cents=euros(input.instruction,role);
@@ -239,4 +242,4 @@ function complete(plan,input,answer,error) {
   return {ok:true,patches, ...(formatted!==text ? {formatted}:{}),message:notes.join(' '),retainSources:skipped||(!patches.length&&!!plan.fill)};
 }
 
-module.exports={RULES,prepare,complete,slots,formatParagraphs};
+module.exports={RULES,prepare,complete,slots,formatParagraphs,validEGN};

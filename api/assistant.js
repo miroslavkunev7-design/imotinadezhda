@@ -818,6 +818,15 @@ module.exports = async (req, res) => {
       return send(res,error==="STALE"?409:400,{ok:false,error});
     }
   }
+  if (b.action === "contract_template") {
+    const templates = require("./_contract-templates.js");
+    if (typeof b.kind !== "string" || !Object.hasOwn(templates, b.kind)) return send(res, 404, {ok:false, error:"Липсва образец за избрания документ."});
+    return send(res, 200, {ok:true, text:templates[b.kind]});
+  }
+  if (b.action === "contract_identity") {
+    const result = await require("./_contract-identity.js").scan(b, GEM);
+    return send(res, result.status, result.body);
+  }
   if (b.action === "contract_edit") return contractEdit(res, b);
   /* списък с моделите, за които има ключ (за менюто в чата) */
   if (b.action === "owners") { /* проверка на инструмента без чат */ return send(res, 200, await OWNERS.findOwners({ token, staff: true, origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") }, b)); }
