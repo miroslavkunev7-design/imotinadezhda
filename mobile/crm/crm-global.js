@@ -110,24 +110,71 @@
 
   /* ---------- Документи (all files) ---------- */
   function documents() {
-    var docs = [], props = [], ctx;
+    var docs = [], props = [], originals = [], ctx;
     function form() {
-      var all = docs.map(function (d) { return { name: d.name, sub: (d.folder || "Документ") + (d.client ? " · " + d.client : ""), at: d.at, path: d.path, id: d.id, kind: "doc" }; })
-        .concat([].concat.apply([], props.map(function (p) { return (p.docs || []).map(function (d) { return { name: d.name, sub: "Имот " + (p.code || "") + " · " + (p.title || ""), at: d.at, path: d.path }; }); })))
+      var all = docs.map(function (d) { return { name: d.name, sub: (d.folder || "Документ") + (d.client ? " · " + d.client : ""), at: d.at, path: d.path, mime:d.mime, clientId:d.client_id, id: d.id, kind: "doc" }; })
+        .concat([].concat.apply([], props.map(function (p) { return (p.docs || []).map(function (d) { return { name: d.name, sub: "Имот " + (p.code || "") + " · " + (p.title || ""), at: d.at, path: d.path, mime:d.mime, propId:p.id }; }); })))
         .sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
-      return '<div class="wide" id="g-docs">' + section("Всички документи (" + all.length + ")", "file-text", all.map(function (d, i) {
-        return row("file-text", d.name, d.sub, U.bgDate(d.at), '<button type="button" data-open="' + esc(d.path) + '" aria-label="Отвори">' + ic("eye") + "</button>" + (d.kind === "doc" ? '<button type="button" class="rm" data-rm="' + esc(d.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>" : ""));
-      }), "Още няма качени документи.") + "</div>" +
-        U.group("Прикачи файл", "upload", "nd/ph20.jpg",
+      originals=all;
+      function source(id,title,hint,checked){
+        return '<label class="nd-source-row"><input type="radio" name="nd-source" value="'+id+'" '+(checked?'checked':'')+'><span><b>'+title+'</b><small>'+hint+'</small></span></label>';
+      }
+      return '<div class="wide" id="g-docs">' +
+        '<div class="doc-query"><label>'+ic("search")+'<input type="search" id="d-query" aria-label="Търсене в документите" placeholder="Файл, клиент или имот"></label><button type="button" class="doc-add">+ Добави</button></div><div class="doc-miss" role="status" hidden>Няма съвпадения.</div>'+
+        section("Оригинални файлове (" + all.length + ")", "file-text", all.map(function (d, i) {
+          var href=d.propId?'crm-imoti.html#'+encodeURIComponent(d.propId):d.clientId?'crm-klienti.html#'+encodeURIComponent(d.clientId):'';
+          var link=href?'<a class="doc-link" href="'+esc(href)+'">'+(d.propId?'Имот':'Досие')+'</a>':'';
+          return row("file-text", d.name, d.sub, U.bgDate(d.at), link+'<button type="button" data-open="'+i+'" aria-label="Отвори оригинала">'+ic("eye")+'</button>' +
+            (d.kind === "doc" ? '<button type="button" class="rm" data-rm="' + esc(d.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>" : ""));
+        }), "Още няма качени документи.")+
+        '<div class="doc-guide"><b>Списъци с изисквания</b><span>Отворете „Документи“ в <a href="crm-klienti.html">досие на клиент</a> или <a href="crm-imoti.html">карта на имот</a>, за да видите кои документи липсват.</span></div></div>' +
+        U.group("Общ документ", "upload", "nd/ph20.jpg",
         fld({ id: "d-type", label: "Вид", icon: "tag", type: "select", value: "Друго", options: ["Договор", "Нотариален акт", "Скица", "Удостоверение", "Фактура", "Банкови документи", "Друго"], wide: true }) +
-        U.filebox("d-file", "Прикачи файл", "Плъзнете файл тук или изберете от устройството", { nameId: "d-fname" }), { lw: 110, one: true });
+        '<fieldset class="wide doc-sources"><legend>Източник на документа</legend>'+
+        source("gallery","От галерията","Снимки от устройството")+
+        source("camera","Снимай сега","Използвайте камерата")+
+        source("files","От файлове","PDF, документ или снимка",true)+'</fieldset>'+
+        U.filebox("d-file", "Продължи", "Изберете файл. „Качи“ го записва без връзка с досие.", { nameId: "d-fname" }), { lw: 110, one: true });
     }
     function bind() {
-      var f = ctx.q("d-file"); if (f) f.onchange = function () { ctx.q("d-fname").textContent = f.files.length ? [].map.call(f.files, function (x) { return x.name; }).join(", ") : "Изберете файл"; };
+      var f = ctx.q("d-file"), query=ctx.q("d-query");
+      if(f){
+        var group=f.closest(".ndg");
+        function update(){ctx.q("d-fname").textContent=f.files.length?Array.from(f.files,function(x){return x.name}).join(", "):"Продължи";}
+        f.onchange=update;
+        group.querySelectorAll('input[name=nd-source]').forEach(function(radio){
+          radio.onchange=function(){
+            if(!radio.checked)return;
+            f.value=""; f.removeAttribute("capture"); f.removeAttribute("accept");
+            f.multiple=radio.value!=="camera";
+            if(radio.value!=="files")f.accept="image/*";
+            if(radio.value==="camera")f.setAttribute("capture","environment");
+            update();
+          };
+        });
+      }
+      if(query)query.oninput=function(){
+        var v=query.value.trim().toLocaleLowerCase("bg");
+        box.querySelectorAll(".ndrow").forEach(function(el){el.hidden=!el.textContent.toLocaleLowerCase("bg").includes(v)});
+        box.querySelector(".doc-miss").hidden=!v||!!box.querySelector(".ndrow:not([hidden])");
+      };
       var box = ctx.q("g-docs"); if (!box) return;
+      box.querySelector(".doc-add").onclick=function(){
+        var choice=ctx.body.querySelector(".doc-sources input:checked");
+        choice.closest("fieldset").scrollIntoView({block:"center"});choice.focus({preventScroll:true});
+      };
       box.onclick = function (e) {
         var op = e.target.closest("[data-open]"), rm = e.target.closest("[data-rm]");
-        if (op) { if (window.NDDocs && window.NDDocs.view) { window.NDDocs.view(box.closest("#nd-fwin") || box.closest(".mwin") || box, [{ path: op.getAttribute("data-open"), name: (op.closest(".ndrow") && (op.closest(".ndrow").querySelector("b,.t") || {}).textContent) || "Документ" }], 0); return; } var w = window.open("", "_blank"); D.fileUrl(op.getAttribute("data-open")).then(function (u) { if (w) w.location = u; else location.href = u; }); }
+        if (op) {
+          var index=Number(op.dataset.open),item=originals[index];
+          if (!item || !item.path) { say("Липсва файл към записа.");return; }
+          if (window.NDDocs && window.NDDocs.view) {
+            window.NDDocs.view(box.closest("#nd-fwin") || box.closest(".mwin") || box,originals.slice(),index);return;
+          }
+          var w=window.open("", "_blank");
+          D.fileUrl(item.path).then(function(u){if(w){w.opener=null;w.location=u}}).catch(function(){if(w)w.close();say("Файлът не се отвори.")});
+          return;
+        }
         if (rm) confirmBtn(rm, function () {
           var d = docs.filter(function (x) { return x.id === rm.getAttribute("data-rm"); })[0];
           D.removeFile(d.path).then(function () { return D.del("documents", d.id); }).then(function () { docs = docs.filter(function (x) { return x.id !== d.id; }); say("Документът е изтрит"); ctx.rerender(form()); });
@@ -135,7 +182,7 @@
       };
     }
     U.open({
-      title: "Документи", icon: "file-text", photo: "nd/ph06.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
+      title: "Документи", icon: "file-text", photo: "nd/ph06.jpg", focus: false, html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
       ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("documents"), D.load("properties")]); }).then(function (r) { docs = r[0]; props = r[1]; x.rerender(form()); }); },
       ready2: bind,
       validate: function () { var f = ctx.q("d-file"); if (!f || !f.files.length) return "Изберете файл за качване."; },
