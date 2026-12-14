@@ -15,7 +15,7 @@ const eur=(n       ,u='€')=>Number(n||0).toLocaleString('bg-BG',{maximumFracti
 const fmt=(d       )=>new Date(d).toLocaleString('bg-BG',{dateStyle:'short',timeStyle:'short'});
 const control=(key       ,label       ,value    ,save    ,props    ={})=>h('input',{key:key+':'+String(value),defaultValue:value??'','aria-label':label,placeholder:label,onBlur:(e    )=>{if(e.target.value!==String(value??''))save(e.target.value)},onKeyDown:(e    )=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}},...props});
 function Progress({node}    ){
- const p=C.progress(node);return p.total?el('dw-rate',h('span',null,p.done+' / '+p.total+' · '+p.percent+'%'),h('progress',{value:p.done,max:p.total,'aria-label':'Напредък'})):null
+ const p=C.progress(node);return p.total?el('dw-rate',h('span',{title:'Остават '+p.left},p.done+' / '+p.total+' · '+p.percent+'%'+(node.type==='card'?' · остават '+p.left:'')),h('progress',{value:p.done,max:p.total,'aria-label':'Напредък'})):null
 }
 function Graph({n,all}    ){
  const root=n.sourceId?C.locate(all,n.sourceId)?.n:n,amounts=C.walk(root?.children||[]).filter((x    )=>x.type==='amount');
@@ -29,10 +29,24 @@ function Graph({n,all}    ){
  const max=Math.max(1,...values.map((v    )=>Math.abs(v[1])));
  return el('dw-chart',...values.map(([k,v]    ,i       )=>el('dw-bar',h('span',null,k),h('i',{'aria-hidden':true,style:{width:Math.abs(v)*100/max+'%'}}),h('b',null,eur(v,n.unit??(amounts.length?'€':''))))))
 }
-function Grid({n,update}    ){
+function Grid({n,update,edit}    ){
  const cols=n.columns?.length?n.columns:['Позиция','Сума'],rows=n.rows||[],save=(i       ,j       ,v       )=>{const a=rows.map((r    )=>[...r]);a[i][j]=v;update({rows:a})};
  let sum='';try{if(rows.length&&rows.every((r    )=>r.at(-1)!==''))sum=eur(C.finance(rows.map((r    )=>r.at(-1))),n.unit)}catch{}
- return el('dw-grid',h('table',null,h('thead',null,h('tr',null,cols.map((k       ,j       )=>h('th',{key:j},k)))),h('tbody',null,rows.map((r         ,i       )=>h('tr',{key:i},cols.map((k       ,j       )=>h('td',{key:j},control(i+'-'+j,k,r[j],(v       )=>save(i,j,v)))))))),el('dw-row',btn('+ Ред',()=>update({rows:[...rows,cols.map(()=>'')]})),sum&&h('b',null,'Общо '+sum)))
+ return el('dw-grid',h('table',null,h('thead',null,h('tr',null,cols.map((k       ,j       )=>h('th',{key:j},k)))),h('tbody',null,rows.map((r         ,i       )=>h('tr',{key:i},cols.map((k       ,j       )=>h('td',{key:j},edit?control(i+'-'+j,k,r[j],(v       )=>save(i,j,v)):r[j]||'—')))))),el('dw-row',edit&&btn('+ Ред',()=>update({rows:[...rows,cols.map(()=>'')]})),sum&&h('b',null,'Общо '+sum)))
+}
+function Schedule({n,all,choose}    ){
+ const root=n.sourceId?C.locate(all,n.sourceId)?.n:n;
+ const items=C.walk(root?[root]:[]).filter((k      )=>k.due).sort((a      ,b      )=>a.due.localeCompare(b.due));
+ const [month,selectMonth]=state((n.due||items[0]?.due||C.day()).slice(0,7)),[picked,pick]=state('');
+ const line=(k      )=>el('dw-track',h('b',null,k.due.split('-').reverse().join('.')),btn((k.done?'✓ ':'')+k.label,()=>choose(k.id)));
+ if(n.type==='timeline')return el('dw-timeline',...(items.length?items.map(line):['Добавете срок към графата или нейните задачи.']));
+ const start=new Date(month+'-01T12:00Z'),count=new Date(Date.parse(C.period(month,1)+'-01T12:00Z')-86400000).getUTCDate();
+ const jump=(step       )=>{selectMonth(C.period(month,step));pick('')};
+ return el('dw-calendar',el('dw-row',btn('‹',()=>jump(-1),'',{'aria-label':'Предишен месец'}),h('strong',null,C.bg(month)),btn('›',()=>jump(1),'',{'aria-label':'Следващ месец'})),
+   el('dw-days',...'Пн Вт Ср Чт Пт Сб Нд'.split(' ').map(s=>h('b',null,s)),...Array.from({length:(start.getUTCDay()+6)%7},()=>h('span')),
+    ...Array.from({length:count},(_,i)=>{const d=month+'-'+String(i+1).padStart(2,'0'),any=items.some((k      )=>k.due===d);
+    return btn(i+1,()=>pick(picked===d?'':d),any?'dw-primary':'',{'aria-label':d,'aria-pressed':picked===d,disabled:!any})})),
+   ...items.filter((k      )=>picked?k.due===picked:k.due.startsWith(month)).map(line));
 }
 function NodeView({n,ctx,parent,level=0}    ){
  const {run,view,setOpen,choose,selected,offline,attach,openDoc,exportCard,docs}=ctx;
@@ -69,13 +83,14 @@ function NodeView({n,ctx,parent,level=0}    ){
  const value=!edit&&!offline&&['amount','note','rule'].includes(type)?el('dw-read',money?eur(n.value||0,n.unit):n.value||'—'):money?el('dw-money',control(id,n.label,n.value||0,(v       )=>{try{update({value:C.num(v)})}catch{ctx.notice('Проверете сумата')}},{inputMode:'decimal'}),n.unit||'€'):
  type==='counter'?el('dw-row',btn('−',()=>update({value:Number(n.value||0)-1})),h('strong',null,n.value||0),btn('+',()=>update({value:Number(n.value||0)+1}))):
  type==='select'?h('select',{'aria-label':n.label,value:n.value||'',onChange:(e    )=>update({value:e.target.value})},['',...(n.options||[])].map((o       )=>h('option',{key:o,value:o},o||'Изберете'))):
- type==='table'?h(Grid,{n,update}):
+ type==='table'?h(Grid,{n,update,edit:edit||offline}):
  type==='button'?btn(n.value||'Отметни',()=>update({state:n.state==='done'?'upcoming':'done'}),n.state==='done'?'dw-primary':''):
  type==='link'&&/^https?:\/\//i.test(n.url)?h('a',{href:n.url,target:'_blank',rel:'noreferrer'},n.url):
  ['note','rule'].includes(type)?h('textarea',{key:id+n.value,defaultValue:n.value||'',rows:2,'data-nodictate':'','aria-label':n.label,placeholder:'Въведете текст…',onBlur:(e    )=>{if(e.target.value!==(n.value||''))update({value:e.target.value})}}):
  n.value!==undefined&&type!=='button'?h('p',null,n.value):null;
  const editor=edit&&el('dw-editor',
   h('label',null,'Име',control(id+'title','Име',n.label,(v       )=>{if(v.trim())update({label:v})})),
+  (task||type==='document')&&h('select',{'aria-label':'Статус на документа',value:n.status||'',onChange:(e    )=>update({status:e.target.value})},h('option',{value:''},'Без статус на документ'),C.statuses.map((t       )=>h('option',{key:t,value:t},t))),
   task&&h('select',{'aria-label':'Статус',value:n.state||'upcoming',onChange:(e    )=>op('set_task_status',{state:e.target.value})},Object.entries({upcoming:'Предстои',waiting:'Очакваме',working:'В процес',done:'Завършено'}).map(([v,t])=>h('option',{key:v,value:v},t))),
   task&&h('label',null,h('input',{type:'checkbox',checked:n.counted!==false,onChange:()=>update({counted:n.counted===false})}),' Участва в процента'),
   h('label',null,'Срок',control(id+'date','Срок',n.due||'',(v       )=>v?op('set_deadline',{due:v,remind:!!n.remind,time:n.time||'10:00'}):update({due:'',remind:false}),{type:'date'})),
@@ -91,6 +106,7 @@ function NodeView({n,ctx,parent,level=0}    ){
   (!nested||expanded)&&h(R.Fragment,null,!money&&value,n.status&&el('dw-tag',n.status),fileLinks,
    ['photo','document','video'].includes(type)&&!offline&&btn('Прикачи към графата',()=>attach(id)),
    n.children.map((child      )=>h(NodeView,{key:child.id,n:child,ctx,parent:n,level:level+1})),
+   ['calendar','timeline'].includes(type)&&h(Schedule,{n,all:ctx.cards,choose}),
    ['calculator','chart'].includes(type)&&h(Graph,{n,all:ctx.cards}),
    branch&&!offline&&el('dw-row dw-foot',btn(root?'+ Добави графа':'+ Добави подграфа',()=>showAdd('section')),btn(type==='calculator'?'+ Сума':'+ Елемент',()=>showAdd(type==='calculator'?'amount':'task')),root&&btn('Експортирай карта',()=>exportCard(id,false)),root&&btn('В Drive',()=>exportCard(id,true))),
    adding&&h('form',{className:'dw-editor',onSubmit:submit},h('select',{value:kind,'aria-label':'Компонент',onChange:(e    )=>setKind(e.target.value)},Object.entries(names).map(([v,t])=>h('option',{key:v,value:v},t))),
@@ -198,7 +214,7 @@ async function frames(file     ){
  return result
 }
 
-const revision='20261214dw2';
+const revision='20261214dw3';
 async function request(client       ,deal       ,version       ,tool       ,args    ={})                   {
  const token=await D.token();if(!token)throw Error('Влезте отново в CRM.');
  const r=await fetch('/api/assistant',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({skill,client,deal,version,tool,args}),signal:AbortSignal.timeout(113000)});
@@ -302,6 +318,7 @@ function App({client,form}    ){
   try{const r=await D.sb().storage.from('nd-files').createSignedUrl(d.path,120);if(!r.data?.signedUrl)throw Error();const a=document.createElement('a');a.target='_blank';a.rel='noopener noreferrer';a.href=r.data.signedUrl;a.click()}catch{notice('Файлът не е достъпен.')}
  }
  async function exportCard(id       ,driveSaveMode=false){
+  if(driveSaveMode&&!x.driveClient)return notice('Google Drive още не е свързан с CRM. Можете да изтеглите HTML копие.');
   const data=await run(driveSaveMode?'save_card_to_google_drive':'export_card',{id});if(!data)return;
   try{
    const {node,target}=data.result,blob=await exportHtml(node,x.client,x.deal);
@@ -373,7 +390,7 @@ function mount(client    ,form    ){
  const ob=new ResizeObserver(size);ob.observe(document.getElementById('mwin') );size();const teardown=unmount;
  const back=()=>{ob.disconnect();teardown();form()};
  mounted.ob=ob;root.render(h(App,{client,form:back}));
- requestAnimationFrame(()=>{if(host.isConnected&&document.documentElement.classList.contains('desk'))document.querySelector('#mwin .m-actions')?.scrollIntoView({block:'start'})})
+ requestAnimationFrame(()=>{if(host.isConnected)(document.documentElement.classList.contains('desk')?document.querySelector('#mwin .m-actions'):host)?.scrollIntoView({block:'start'})})
 }
 W.NDDealWorkspace={mount,unmount:()=>{mounted?.ob?.disconnect();unmount()},skill};
 if(W.NDAsh){W.NDAsh[skill]=W.NDDealWorkspace}

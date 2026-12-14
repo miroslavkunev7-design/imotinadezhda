@@ -74,11 +74,11 @@ function link(cards,doc,ids,reviewed=false){
  for(const id of ids){
   const n=C.locate(cards,id)?.n;ok(n,'Липсва графа');
   const links=n.files||(n.files=[]);
-  if(!links.some(x=>x.docId===doc.docId))links.push({docId:doc.docId,name:doc.name,side:doc.side||'',sha256:doc.sha256});
+  if(!links.some(x=>x.docId===doc.docId))links.push({docId:doc.docId,name:doc.name,side:doc.side||'',sha256:doc.sha256,manual:reviewed});
   if(n.type!=='task'||reviewed)continue;
-  const sides=links.map(x=>x.side),both=sides.includes('both')||sides.includes('front')&&sides.includes('back');
+  const sides=links.filter(x=>!x.manual).map(x=>x.side),both=sides.includes('both')||sides.includes('front')&&sides.includes('back');
   if(doc.kind==='id'&&n.sides!=='front'&&n.sides!=='back'&&!/(?:гръб|лице)(?:$|\s)/i.test(n.label)&&!both){n.status=doc.status='Непълен';continue}
-  n.done=true;n.state='done';n.status='Получен';changed.push(id)
+  if(!n.done)n.autoChecked=true;n.done=true;n.state='done';n.status='Получен';changed.push(id)
  }
  return changed
 }
@@ -114,4 +114,22 @@ function clean(raw){
  ranges:Array.isArray(raw.ranges)?raw.ranges.filter(r=>r&&C.validDate(r.from)&&C.validDate(r.to)&&r.full===true).slice(0,120):[]};
  return info
 }
-module.exports={sha,titles,docType,identity,periods,filename,match,link,extract,clean};
+// Recheck links on every read, including restored history. A manual tick stays independent.
+function reconcile(cards,docs){
+ const live=new Set(docs.map(x=>x.docId));
+ for(const n of C.walk(cards)){
+  if(!n.files?.length)continue;
+  const kept=n.files.filter(f=>live.has(f.docId));
+  if(kept.length===n.files.length)continue;
+  const prior=n.files.filter(f=>!f.manual),sides=kept.filter(f=>!f.manual).map(f=>f.side);
+  const two=n.sides==='both'||(prior.some(f=>f.side)&&n.sides!=='front'&&n.sides!=='back'&&!/(?:гръб|лице)(?:$|\s)/i.test(n.label));
+  if(!sides.length||two&&!sides.includes('both')&&!(sides.includes('front')&&sides.includes('back'))){
+   if(n.autoChecked||n.autoChecked===undefined&&n.status==='Получен'&&n.done&&prior.length){
+    n.done=false;n.state='waiting';delete n.autoChecked
+   }
+   if(n.status==='Получен'||n.status==='Непълен')n.status=sides.length?'Непълен':'Очаква се'
+  }
+  n.files=kept
+ }
+}
+module.exports={reconcile,sha,titles,docType,identity,periods,filename,match,link,extract,clean};

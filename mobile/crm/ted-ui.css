@@ -128,3 +128,11 @@ html body .dw .dw-top .dw-row:not(.dw-strip) .dw-small{margin-right:1em}
 .dw .dw-read{color:#140c0a;font-weight:750;white-space:pre-wrap;overflow-wrap:anywhere;max-width:65%;margin:.3em .2em}
 .dw .dw-card .dw-node{border-color:#d6af60a3}
 .dw .dw-editor :is(input,textarea,select){background:#faf6ef;border:1px solid #bba899;color:#130f10}
+
+.dw .dw-calendar .dw-days button[aria-pressed=true]{outline:2px solid #ca9509}
+.dw .dw-calendar,.dw .dw-timeline{padding:.35em;border-top:1px solid #e6ca8e}
+.dw .dw-calendar{max-width:29em;margin:auto}
+.dw .dw-grid td{padding:.35em;color:#140e10;font-weight:700}
+.dw .dw-rate{white-space:normal!important}
+.dw .dw-card>.dw-head .dw-title{flex-wrap:wrap}
+@media(max-width:600px){.dw .dw-card>.dw-head .dw-title .dw-rate{width:100%;margin-left:0}.dw .dw-card>.dw-head .dw-more{max-width:6.7em}.dw .dw-feed{overscroll-behavior:auto}.dw .dw-strip{scrollbar-width:none}.dw .dw-top .dw-row.dw-strip{flex-wrap:wrap;overflow-x:visible}}

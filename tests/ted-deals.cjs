@@ -21,6 +21,8 @@ const info={kind:'bank',clear:true,complete:true,ranges:[{from:'2026-10-01',to:'
 assert.equal(D.filename({...info,side:'front'},'pdf'),'Банково извлечение – Октомври 2026.pdf');
 const single=D.match([cc],info,'match');assert.deepEqual(single.ids,[cc.children[9].id]);D.link([cc],{kind:'bank',docId:'1'},single.ids);
 assert.deepEqual(C.progress(cc),{total:12,done:1,left:11,percent:8});
+const removed=structuredClone(cc); D.reconcile([removed],[]);assert.equal(C.progress(removed).done,0);
+const manual=structuredClone(cc); C.changes({cards:[manual]},'set_checkbox_status',{id:manual.children[9].id,done:true});D.reconcile([manual],[]);assert.equal(C.progress(manual).done,1);
 info.ranges=[{from:'2026-01-21',to:'2026-08-02',full:true}];const six=D.match([cc],info,'match');assert.equal(six.ids.length,6);
 assert.deepEqual(six.periods,['2026-02','2026-03','2026-04','2026-05','2026-06','2026-07']);
 cc.children.push({...cc.children[3],id:C.uid()});assert.equal(D.match([cc],info,'match').ids.length,0);

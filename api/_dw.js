@@ -67,6 +67,7 @@ async function load(ctx){
  ]);
  const d=ds.find(x=>x.id===deal);ok(d&&cs.length,'Клиентът и сделката не съвпадат');
  Object.assign(ctx,{ds:ds.map(summary),c:cs[0],d:summary(d),stamp:d.updated_at,state:ws[0]?.state||blank(),version:ws[0]?.version||0,docs:docs.map(o=>({...o.data,docId:o.id}))});
+ D.reconcile(ctx.state.cards,ctx.docs);
  C.check(ctx.state.cards)
 }
 const publicView=x=>({deal:x.deal,deals:x.ds,client:x.client,version:x.version,docs:x.docs,state:{...x.state,undo:x.state.undo.length,redo:x.state.redo.length},driveClient:process.env.GOOGLE_DRIVE_CLIENT_ID||process.env.GOOGLE_CLIENT_ID||''});
@@ -231,6 +232,7 @@ async function action(x,t,a){
  if(t==='update_deal'){Object.assign(x.patch,dealFields(a.patch));x.dirty=true;x.description='Промяна на сделката';return x.patch}
  if(writeOps.includes(t)){
   const id=changes(s,t,a);
+  if(/^(undo|redo)/.test(t))D.reconcile(s.cards,x.docs||[]);
   x.dirty=x.changed=true;x.undoing=/^(undo|redo)/.test(t);x.description=({undo_card_change:'Отмяна',redo_card_change:'Връщане',remove_card_component:'Премахване',save_card_template:'Нов шаблон'})[t]||locate(s.cards,id)?.n.label||'Редакция';
   if(id)x.ids.push(id);return {id,progress:progress(s.cards)}
  }

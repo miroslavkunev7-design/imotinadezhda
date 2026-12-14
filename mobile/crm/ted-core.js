@@ -106,8 +106,8 @@ function changes(state,op,a){
  case 'create_monthly_checklist':case 'create_yearly_checklist':
   n=target();const more=checklist(a.start,a.count,op==='create_yearly_checklist',a.docKind||n.docKind||'');
   n.children.push(...more.filter(x=>!n.children.some(y=>y.period===x.period)));break;
- case 'set_checkbox_status':n=target();ok(n.type==='task'&&typeof a.done==='boolean');n.done=a.done;n.state=a.done?'done':'upcoming';break;
- case 'set_task_status':n=target();ok(n.type==='task'&&a.state);n.state=props({state:a.state}).state;n.done=n.state==='done';break;
+ case 'set_checkbox_status':n=target();ok(n.type==='task'&&typeof a.done==='boolean');n.autoChecked=false;n.done=a.done;n.state=a.done?'done':'upcoming';break;
+ case 'set_task_status':n=target();ok(n.type==='task'&&a.state);n.autoChecked=false;n.state=props({state:a.state}).state;n.done=n.state==='done';break;
  case 'set_deadline':case 'create_reminder':
   n=target();ok(validDate(a.due));Object.assign(n,props({due:a.due,time:a.time||'10:00',remind:op==='create_reminder'||a.remind===true}));if(!n.done)n.state='waiting';break;
  case 'save_card_template':n=target();ok(n.type==='card');state.templates.push({id:uid(),label:a.label?str(a.label):n.label,node:cloneTemplate(n)});break;

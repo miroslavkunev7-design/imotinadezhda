@@ -230,3 +230,44 @@ html body :is(.new-client-tabs,.modal-tabs:has(button.active)){gap:0!important;b
 html body :is(.new-client-tabs,.modal-tabs:has(button.active)) button:not(.active){border-radius:0!important;background:transparent!important;color:#650019!important}
 html body :is(.new-client-tabs,.modal-tabs) button.active,html body #mortgage-form button[type=submit],html body .account-modal .form-submit{background:var(--nr-satin)!important;color:white!important;border:1px solid #e3b458!important}
 html body :is(.form-field,.new-client-card,#mortgage-form) :is(input,textarea,select):focus-visible{outline:2px solid var(--nr-wine);outline-offset:1px}
+
+/* Reflow when switching between the two zoomed CRM canvases. */
+html:not(.desk) body #mwin #mcv{height:auto!important;min-height:0!important}
+html:not(.desk) body #mwin #mcv :is(.mpanel,.v3-head,.v3-prof,.v3-specs,.m-tabhost,.m-actions){flex-shrink:0!important}
+html body #mwin #mcv .m-data #m-fields{max-width:none!important;width:100%!important;box-sizing:border-box}
+html.desk body #mwin #mcv.tab #m-tabhost:has(#nd-fwin.tabbed){grid-area:5/1/6/-1!important;width:auto!important}
+html.desk body #mwin #mcv.tab:has(#nd-fwin.tabbed) .m-act{grid-area:6/1/7/-1!important}
+html body #mwin #mcv #m-tabhost #nd-fwin:has(.nr-client) .f-bar{display:none!important}
+html body #mwin #mcv #m-tabhost #nd-fwin #nd-fcv #nd-f-body:has(.nr-client){margin:0!important}
+html body #nd-fwin #nd-fcv #nd-f-body .ndg .ef:has(> :is(#k-phone,#k-mail,#k-egn,#k-name)){grid-column:auto!important}
+html body #nd-fwin #nd-fcv #nd-f-body .ndg .ef:has(#k-city){grid-column:1/-1!important}
+html body #nd-fwin #nd-fcv #nd-f-body .ndg .ef:has(#k-hood){grid-column:1/-1!important}
+html.desk body #mwin #mcv #m-tabhost #nd-fwin #nd-fcv{--ft:clamp(23px,2.7vw,32px)}
+html.desk body #mwin #mcv{--u:clamp(1.6px,.176vw,2px)}
+html body #mwin #mcv .dgrid .ditem :is(.dvv,.dro){max-width:100%;word-break:break-word}
+html body #nd-fwin #nd-fcv #nd-f-body .nr-caption,html body #nd-fwin #nd-fcv #nd-f-body .nr-header{
+ background:linear-gradient(96deg,white 26%,#ffffffdf 48%,#ffffff00 77%),var(--nr-villa) right 39%/cover no-repeat,#fff
+}
+html body #nd-fwin #nd-fcv #nd-f-body .nr-summary{
+ background:linear-gradient(100deg,#fff 4%,#fffffff2 27%,#ffffffa1 68%,#ffffff00),linear-gradient(#fff0 9%,#ffffffb5 42%,#ffffff85 72%,#fff0),var(--nr-villa) 35% center/cover no-repeat,#fff
+}
+html body #nd-fwin #nd-fcv #nd-f-body .nr-lead button{box-shadow:none;background:#ffffffbb}
+html body #nd-fwin #nd-fcv #nd-f-body .nr-tabs button{font-weight:800}
+@media(max-width:600px){
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .ct-one .ct-grid{padding-top:0!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 .7em!important}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .ct-one .ct-sec :is(.ct-grid .ef.wide,.ct-grid .ef:has(textarea),.ct-grid .ef:has(#ct-kind,#ct-variant,#ct-prop,#ct-client,#ct-seller,#ct-payment)){grid-column:1/-1!important}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .ct-one .ct-sec .ct-grid .ef:has(#ct-date,#ct-place,#ct-price,#ct-deposit){grid-column:auto!important}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .ct-one .ct-sec .ct-grid .ef:has(#ct-date,#ct-place,#ct-price,#ct-deposit) .el{min-height:2.28em;align-items:end!important}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .ct-one .ct-sec.first .ct-grid .ef .el{min-height:0}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .ct-one .ct-sec.par .ct-grid .ef{grid-column:1/-1!important}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .ct-one .ct-sec{padding-inline:.68em!important}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .nr-summary header small{font-size:.7em}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .nr-lead{font-size:clamp(16px,4.52vw,22px);gap:.2em}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .nr-lead button{padding:.37em .18em;font-size:.76em}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .nr-header{font-size:1.14em}
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .nr-header button{max-width:39%}
+ html body #mwin #mcv .dgrid .ditem .din{font-size:calc(14*var(--u))}
+}
+@media(max-width:359px){
+ body.nd-agreements #dhost #nd-fwin #nd-fcv #nd-f-body .ct-one .ct-sec .ct-grid .ef{grid-column:1/-1!important}
+}
