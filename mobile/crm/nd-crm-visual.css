@@ -1581,3 +1581,34 @@ html body.nd-calendar #ewin #evcv .ev-right {background:linear-gradient(98deg,#f
 html body.nd-calendar #ewin #evcv .ev-body .ev-right{align-self:stretch}
 html body.nd-calendar #ewin #evcv .ev-body .v3-st{width:100%;font-size:32px!important}
 }
+
+@media screen {
+html body.nd-firms #canvas .otools{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px!important}
+html body.nd-firms #canvas .otools .o-q{grid-column:1/-1;grid-row:1;width:auto!important;max-width:none!important}
+html body.nd-firms #canvas .otools :is(.o-new,.o-city,.o-filt){width:100%!important;min-width:0!important;justify-content:center;gap:12px}
+html body.nd-firms #canvas .otools .o-new{background:var(--ndv-satin)!important}
+html body.nd-firms #canvas #o-pop{top:100%;margin-top:8px}
+html body.nd-firms #canvas #odet:empty{display:none!important}
+html.desk body.nd-firms #canvas .ocols:has(#odet:empty){grid-template-columns:minmax(0,1fr)!important}
+html.desk body.nd-firms #canvas .ocols:has(#odet:empty) #olist{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;padding:24px 12px!important}
+html body.nd-firms #canvas #olist .oc{display:flex;flex-direction:column;justify-content:center;min-height:180px;height:auto!important;gap:9px;padding:20px 21% 20px 132px;cursor:pointer;flex:none}
+html body.nd-firms #canvas #olist .oc:focus-visible{outline:5px solid #e6bf5b;outline-offset:-5px}
+html body.nd-firms #canvas #olist .oc .oi{left:28px;top:50%;font-size:76px;margin-top:-38px}
+html body.nd-firms #canvas #olist .oc :is(.on2,.oca,.om){position:static!important;margin:0;white-space:normal!important;overflow-wrap:anywhere;line-height:1.16!important;font-size:30px!important}
+html body.nd-firms #canvas #olist .oc .on2{font-size:38px!important;color:var(--ndv-wine)!important}
+html body.nd-firms #canvas #olist .oc .om{display:flex;flex-wrap:wrap;gap:12px 18px}
+html body.nd-firms #canvas #olist .oc .om span{display:inline-flex!important;white-space:normal;font-size:29px!important;align-items:center}
+html body.nd-firms #canvas #olist .oc .om i{display:none!important}
+html body.nd-firms #canvas #olist .oc .op{mask-image:linear-gradient(to right,transparent,#0003 52%,#000 85%)!important}
+html body.nd-firms #canvas #o-pop {background:var(--nd-silk),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #canvas .o-q {background:var(--nd-silk),url(assets/nd/ph43.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #canvas .o-city {background:var(--nd-silk),url(assets/nd/ph42.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #canvas .o-filt {background:var(--nd-silk),url(assets/nd/ph31.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-firms #canvas .olist .empty {background:var(--nd-silk),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+}
+
+@media screen {
+html:not(.desk) body.nd-firms #canvas{min-height:var(--firm-min,100vh)!important}
+html.desk body.nd-firms #canvas :is(#olist,#odet){max-height:calc(var(--lh,800px) - 102px)!important;overflow-y:auto!important}
+html body.nd-firms #canvas .otools .o-q input{font-size:30px!important}
+}
