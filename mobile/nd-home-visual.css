@@ -285,3 +285,23 @@ body.nd-home #ndcov .ndcov-card .ndcov-x {
   .nd-home-desktop .search .go svg {width:1.75vw;height:1.75vw}
   .nd-home-desktop .search .f :is(b,small,em),.nd-home-desktop .search .f.fnum :is(.rg,input.num) {font-size:max(12px,.94vw)}
 }
+
+/* Scale the fade with the card, independent of the photograph's crop. */
+@media screen and (min-width:1001px) {
+  .nd-home-desktop #cv .card .fd {
+    background:
+      linear-gradient(116deg,transparent calc(100% - 25px),#ae7f3e calc(100% - 24px),#f6dfaa calc(100% - 21px),#fffaf3 calc(100% - 20px)),
+      linear-gradient(97deg,#fff 8%,#fffefcfc 21%,#fffefbf2 31%,#fffefbd9 37%,#fffefb91 45%,#fffefb3a 53%,#fffefb0a 62%,transparent 69%);
+  }
+  .nd-home-desktop #cv .card {box-shadow:inset 0 -1px #cfb384}
+  .nd-home-desktop #cv .card h3 {color:#64021d;letter-spacing:-.02em}
+  .nd-home-desktop #cv .card span {border-color:#b78a49;color:#58001a}
+  .nd-home-desktop #cv .card:focus-visible {outline:2px solid #b38745;outline-offset:-3px}
+  .nd-home-desktop #cv .nd-cities {column-gap:clamp(3px,.48vw,9px);background:#fff}
+  .nd-home-desktop #cv .search .f.fnum .rg {line-height:1.16}
+  .nd-home-desktop #cv .search .f.fnum input.num {border-bottom-color:#fffaf5ce;font-variant-numeric:tabular-nums}
+  .nd-home-desktop #cv .search .f.fnum input.num:focus-visible {box-shadow:0 1px 0 #ffdf97}
+}
+@media screen and (min-width:1001px) and (max-width:1160px) and (min-aspect-ratio:19/10) {
+  .nd-home-desktop #cv {--search-scale:.33}
+}

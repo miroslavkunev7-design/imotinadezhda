@@ -108,3 +108,54 @@
 @media print {
   html.ndc-on body > :is(.ndc-h,.ndc-s,.ndc-sheet,.ndmenu){display:none!important}
 }
+
+/* Match the home navigation geometry. The favourites page's generic nav
+   max-width used to push its links over the light part of the crest. */
+@media screen {
+  html.ndc-on body>.ndc.ndc-h .hdr nav.nav {
+    max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box;
+  }
+  html.ndc-fav body>main:has(#fav-title) {margin-inline:auto}
+  html.ndc-on body>.ndc.ndc-dk .search::before {
+    background:linear-gradient(133deg,transparent 42%,#de3d5b19 42%,transparent 66%),
+      linear-gradient(16deg,transparent 45%,#da113d19 45%,transparent 86%),
+      linear-gradient(123deg,#430014fb,#7a0120f2 61%,#500014e8),url(nd-visual/villa.webp) center 52% / cover no-repeat;
+  }
+  html.ndc-on body>.ndc.ndc-dk .search .f.fnum input.num:focus-visible {
+    outline:none;box-shadow:0 2px 0 #f3d9a1;
+  }
+  body.nc-public .nctop>.photo {
+    mask-image:linear-gradient(90deg,transparent,#0002 9%,#0007 24%,#000d 40%,#000 57%)!important;
+  }
+  body.nc-public .nctop>.shade {
+    background:var(--ndp-fold),linear-gradient(100deg,#430014 0%,#72011ef0 35%,#62011cbe 52%,#51011541 71%,transparent 88%)!important;
+  }
+  html body #root .app-frame > .top-ribbon {
+    height:auto;min-height:64px;box-sizing:border-box;border-bottom:1px solid #d6b77c;
+  }
+  html body #root .app-frame>.top-ribbon::before {
+    inset:0!important;box-shadow:none!important;border:0!important;border-radius:inherit!important;
+    background:linear-gradient(119deg,transparent 46%,#ffffff0d 46.3%,transparent 71%)!important;
+  }
+  html body #root .app-frame>.top-ribbon .ribbon-sub {line-height:1.28;margin-top:3px}
+  html body #root .app-frame .bank-selector .banks-grid .bank-tile {
+    border:1px solid #d5bd98;background:#fffaf2;box-shadow:0 2px 6px #37100c17;
+  }
+  html body #root .app-frame .bank-selector .banks-grid .bank-tile.selected {
+    outline:2px solid #b78a42;outline-offset:1px;
+  }
+  html body #root .app-frame .bank-selector .bank-tile .condition {
+    background:linear-gradient(123deg,#430014,#7a0120 61%,#500014)!important;
+    color:white;text-shadow:none;box-shadow:0 1px 3px #37001430;
+  }
+}
+@media screen and (min-width:951px) {
+  html #root .home-shell .home-hero>:is(.home-video-slot,.home-photo),
+  html.ndc-on #root .terrace-hero.nd-neighborhood .nd-local-film>.home-video-slot {
+    mask-image:linear-gradient(90deg,#000 64%,#000000f9 69%,#000000dd 75%,#00000090 83%,#00000042 90%,#00000012 96%,transparent)!important;
+  }
+  html body #root .app-frame>.top-ribbon {padding-block:10px 11px;min-height:74px}
+  html body #root .app-frame>.top-ribbon .ribbon-title {line-height:1.12}
+  html body #root .app-frame .banks-grid .bank-tile img {width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+  html body #root .app-frame .banks-grid .bank-tile .condition {font-size:12px;padding:4px 9px}
+}

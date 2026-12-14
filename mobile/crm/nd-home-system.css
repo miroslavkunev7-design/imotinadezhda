@@ -623,3 +623,120 @@ html body.nd-sales.crm-shell #stage #canvas #dhost #nd-fwin #g-deals .ndsec .ndr
 }
 }
 html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{font-size:18px!important;line-height:1!important;display:inline-grid;place-items:center}
+
+/* Laptop workspace. The canvas is zoomed by each view. Keep the header and
+   navigation geometry, and size the scrollers from the remaining content box. */
+@media screen and (min-width: 821px) {
+  html.desk:not(.mini) body.nd-frame.crm-shell #stage #canvas {
+    --nd-foot-space: 170px;
+    --ch-fade: linear-gradient(94deg,#fff 1%,#fffefaFA 12%,#fffefaEF 24%,#fffefaCD 34%,#fffefa8c 43%,#fffefa41 52%,#fffefa10 63%,#fffefa00 72%);
+    --ch-ruby: linear-gradient(123deg,#430014,#7a0120 61%,#500014);
+  }
+  html.desk.rail:not(.mini) body.nd-frame.crm-shell #stage #canvas { --nd-foot-space: 34px }
+  html.desk body.nd-frame.crm-collection #stage #canvas>.top>img.photo {
+    width:max(var(--crm-image-w,1102px),64%)!important;
+    mask-image:linear-gradient(90deg,transparent 0%,#0000000a 8%,#00000048 20%,#00000099 31%,#000000e0 45%,#000 60%),linear-gradient(180deg,transparent,#000 11%)!important;
+    mask-composite:intersect!important;
+  }
+  html.desk body.nd-frame.crm-collection #stage #canvas>.top>.shade {
+    background:linear-gradient(94deg,#fffdf9 12%,#fffdf9f8 31%,#fffdf9d8 41%,#fffdf98c 50%,#fffdf932 62%,#fffdf900 76%)!important;
+  }
+  html.desk body.nd-frame.crm-shell #stage #canvas>.top>.hero-line {
+    background:linear-gradient(90deg,#af8441,#e8c98a 32%,#c39957a0 60%,#c3995700)!important;
+  }
+  html.desk body.nd-frame:not(.nd-sales) #stage #canvas>:is(.bflow,.oflow,.kflow,.nc-flow,.flow) {
+    background:linear-gradient(125deg,#4b0016f7,#780221ea 46%,#550019ef 73%,#3e0012fa)!important;
+    box-shadow:inset 0 0 0 1.6px #dcc298b0,0 6px 22px #36071814!important;
+    border-radius:24px!important;
+  }
+  html.desk:not(.mini) body:is(.nd-team,.nd-portfolio,.nd-firms,.nd-talk,.nd-rent) #stage #canvas>:is(.bflow,.iflow,.oflow) {
+    height:calc(100% - var(--nd-foot-space))!important;min-height:0!important;
+    box-sizing:border-box!important;
+  }
+  html.desk:not(.mini) body:is(.nd-team,.nd-firms,.nd-talk,.nd-rent) #stage #canvas>:is(.bflow,.oflow) {
+    display:flex!important;flex-direction:column;align-items:stretch;
+  }
+  html.desk:not(.mini) body:is(.nd-team,.nd-firms,.nd-talk,.nd-rent) #stage #canvas>:is(.bflow,.oflow)>:not(.ocols,#bgrid){
+    flex:none;
+  }
+  html.desk:not(.mini) body:is(.nd-team,.nd-firms,.nd-talk,.nd-rent) #stage #canvas :is(.bflow>#bgrid,.oflow>.ocols) {
+    flex:1 1 0;min-height:0!important;min-width:0;align-self:stretch;
+  }
+  html.desk body.nd-team #stage #canvas>.bflow>#bgrid {
+    overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:#d6b77c transparent;
+    padding-block:19px 8px;
+  }
+  html.desk:not(.mini) body:is(.nd-talk,.nd-firms,.nd-rent) #stage #canvas>.oflow>.ocols {
+    grid-template-rows:minmax(0,1fr);
+  }
+  html.desk:not(.mini) body:is(.nd-talk,.nd-firms,.nd-rent) #stage #canvas>.oflow>.ocols>#olist {
+    box-sizing:border-box;min-height:0!important;max-height:100%!important;
+    margin-inline:0!important;width:100%!important;min-width:0;overflow-y:auto!important;
+    scrollbar-width:thin;scrollbar-color:#d6b77c transparent;
+  }
+  html.desk:not(.mini) body:is(.nd-talk,.nd-firms,.nd-rent) #stage #canvas>.oflow>.ocols>#odet {
+    box-sizing:border-box;min-height:0!important;height:calc(100% - 24px)!important;
+    max-height:calc(100% - 24px)!important;min-width:0;
+  }
+  html.desk:not(.mini) body.nd-talk #stage #canvas>.oflow>.ocols>.crail {max-height:100%;overflow-y:auto;scrollbar-width:thin}
+  html.desk:not(.mini) body.nd-talk #stage #canvas>.oflow>.ocols>#odet .c-msgs {min-height:0;overflow-y:auto}
+  /* Use all the space available for the four figures. */
+  html.desk body.nd-dashboard #stage #canvas .panel .metrics {
+    width:100%!important;max-width:none!important;min-width:0;box-sizing:border-box;
+    padding:0!important;border-radius:12px!important;background:var(--ch-ruby)!important;
+  }
+  html.desk body.nd-dashboard #stage #canvas .panel .metrics .metric {
+    min-width:0;box-sizing:border-box;padding:10px 5px!important;border-radius:0!important;
+    column-gap:9px!important;row-gap:6px!important;font-variant-numeric:tabular-nums;
+  }
+  html.desk body.nd-dashboard #stage #canvas .panel .metrics .metric+.metric {box-shadow:inset 1.5px 0 #f1d49f7d!important}
+  html.desk body.nd-dashboard #stage #canvas .panel .metrics .metric span {font-size:23px!important;line-height:1.13!important}
+  html.desk body.nd-dashboard #stage #canvas .panel .metrics .metric b {font-size:42px!important;letter-spacing:0!important}
+  html.desk body.nd-dashboard #stage #canvas .panel .metrics .metric svg.i {width:44px!important;height:44px!important;padding:9px!important}
+  html.desk body.nd-dashboard #stage #canvas>.tile p {font-size:clamp(20px,5.1cqw,29px)!important;line-height:1.15!important}
+  /* Keep the native filter chooser on top of the larger text area. */
+  html.desk body.nd-portfolio #stage #canvas>.iflow {
+    grid-template-columns: minmax(870px,46%) minmax(0,1fr) 165px minmax(0,1fr) 196px;
+    border:1.5px solid #d5bd98!important;background-color:#fffdf9!important;
+  }
+  html.desk body.nd-portfolio #stage #canvas .ipanel .chips {
+    gap:0!important;grid-template-columns:1fr .95fr 1.1fr 1.02fr 1.1fr .94fr 1.05fr .95fr 1.26fr!important;
+    border-radius:12px!important;overflow:hidden;
+  }
+  html.desk body.nd-portfolio #stage #canvas .ipanel .chips .chip {
+    min-width:0;padding-inline:10px!important;gap:7px!important;
+  }
+  html.desk body.nd-portfolio #stage #canvas .ipanel .chips .chip>svg.i:first-child {font-size:26px!important}
+  html.desk body.nd-portfolio #stage #canvas .ipanel .chips .chip .chev {font-size:18px!important}
+  html.desk body.nd-portfolio #stage #canvas .ipanel .chips .chip .ftx {gap:4px!important;min-width:0}
+  html.desk body.nd-portfolio #stage #canvas .ipanel .chips .chip .val {font-size:25px!important;line-height:1.18!important}
+  html.desk body.nd-portfolio #stage #canvas .ipanel .chips .chip .flab {line-height:1.18!important}
+  html.desk body.nd-portfolio #stage #canvas .iacts .ia {min-width:0;padding-inline:4px;line-height:1.12}
+  html.desk body.nd-clients #stage #canvas .cpanel .filters .fld {min-height:72px}
+  html.desk body.nd-clients #stage #canvas .cpanel .filters .val {min-width:0}
+  html.desk body:is(.nd-portfolio,.nd-clients) #stage #canvas :is(.cgrid>.ccard,.plist:not(.list):not(.folders) .pc,.fcards:not(.list)>.pc)>.pp::after {
+    background:var(--ch-fade)!important;
+  }
+  html.desk body:is(.nd-portfolio,.nd-clients) #stage #canvas :is(.cgrid>.ccard,.plist:not(.list):not(.folders) .pc,.fcards:not(.list)>.pc)>.bd .tt {
+    font-size:clamp(calc(18 * var(--cq)),4cqw,calc(25 * var(--cq)))!important;
+    line-height:1.13!important;text-wrap:pretty;letter-spacing:-.012em!important;
+  }
+  html.desk body.nd-frame.crm-shell #stage #canvas :is(#bgrid .bk,#olist article.oc,#nc-main .nc-pcard,#dhost #nd-fwin #g-deals .ndsec .ndrow.v3d) {
+    --t1:clamp(calc(18 * var(--u1)),4.36cqw,calc(25 * var(--u1)));
+  }
+  html.desk body.nd-frame.crm-shell #stage #canvas #bgrid .bk>.pt {background-position:50% 27%!important}
+  html.desk body.nd-frame.crm-shell #stage #canvas #nc-main .nc-pcard .cv.none {
+    background:linear-gradient(120deg,#fffdf8,#f2e6d5 65%,#ebdcc9)!important;
+    align-items:center!important;justify-content:center;box-sizing:border-box;
+    padding:0 6% 0 37%!important;text-align:center;overflow-wrap:anywhere;
+  }
+  html.desk body.nd-frame.crm-shell #stage #canvas #nc-main .nc-pcard .cv.none span {max-width:100%;white-space:normal!important;text-align:center}
+  html.desk body.nd-frame.crm-shell #ndq .ndq-l button.ndq-i:is([data-q],[data-c]) {
+    --wash:linear-gradient(93deg,#fff 10%,#fffefaFC 35%,#fffefaee 56%,#fffefac7 69%,#fffefa50 85%,transparent);
+  }
+  html.desk body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv.on {
+    background:linear-gradient(123deg,#430014,#7a0120 61%,#500014)!important;
+    box-shadow:inset 0 0 0 1px #e0be81,0 2px 6px #39031521!important;
+  }
+  html.desk body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv:not(.on):hover {background:#f7ecdd!important;color:#6b001e!important}
+}
