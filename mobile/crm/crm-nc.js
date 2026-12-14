@@ -138,7 +138,7 @@
     setSub("Проекти, сгради и апартаменти");
     var staff = A.mode === "staff";
     var head = '<div class="nc-lhead"><h2>' + ic("building-2") + esc(A.listTitle || "Проекти – ново строителство") + "</h2>" +
-      '<label class="nc-q"><span class="sr" hidden>Търси проект</span>' + ic("search") + '<input id="nc-q" type="search" placeholder="Търси по име, град, квартал…" autocomplete="off" aria-label="Търси проект по име, град или квартал" value="' + esc(S.lq) + '"></label>' +
+      '<label class="nc-q"><span class="sr" hidden>Търси проект</span>' + ic("search") + '<input id="nc-q" type="search" placeholder="Име, град, квартал…" autocomplete="off" aria-label="Търси проект по име, град или квартал" value="' + esc(S.lq) + '"></label>' +
       (staff ? '<div class="nc-seg" role="group" aria-label="Статус на проекта">' + [["all", "Всички"], ["draft", "Чернови"], ["published", "Публикувани"], ["archived", "Архив"]].map(function (x) { return '<button type="button" data-act="lfilt" data-v="' + x[0] + '" aria-pressed="' + (S.lf === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" : "") +
       (A.listActs ? A.listActs() : "") + "</div>";
     if (LIST === null) { root.innerHTML = head + '<div class="nc-load" role="status"><span class="nc-spin" aria-hidden="true"></span>Зареждане на проектите…</div>'; return; }
@@ -162,7 +162,8 @@
       ((p.city || p.hood) ? '<span class="loc">' + ic("pin") + esc([p.city, p.hood].filter(Boolean).join(", ")) + "</span>" : "") +
       (c.reserved == null ? '<span class="cnt"><span><b>' + dot("free") + esc(c.free || 0) + "</b>Свободни</span><span><b>" + esc(c.units || 0) + "</b>Общо обекти</span></span>"
         : '<span class="cnt"><span><b>' + dot("free") + esc(c.free || 0) + "</b>Свободни</span><span><b>" + dot("reserved") + esc(c.reserved) + "</b>Капарирани</span><span><b>" + dot("sold") + esc(c.sold) + "</b>Продадени</span></span>") +
-      '<span class="meta">' + esc((c.units || 0) + " обекта" + (c.buildings != null ? " · " + c.buildings + " сгр. · " + c.floors + " ет." : "")) + "</span></span></button>";
+      '<span class="meta">' + esc((c.units || 0) + " обекта" + (c.buildings != null ? " · " + c.buildings + " сгр. · " + c.floors + " ет." : "")) + "</span>" +
+      (A.mode==="staff"?'<span class="nd-project-open">Сгради, етажи и апартаменти '+ic("arrow-r")+'</span>':'') + "</span></button>";
   }
 
   /* ---------------- проект: лента, броячи, табове ---------------- */
