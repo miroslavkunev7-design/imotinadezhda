@@ -980,7 +980,8 @@
     padding:var(--nd-public-head,12.68vw) 0 0!important; margin:0; border:0!important;
     border-radius:0; box-shadow:none; background:var(--nd-facets); overflow:visible;
   }
-  html #root .home-shell .home-hero {display:grid; grid-template-columns:minmax(0,59fr) minmax(0,41fr); align-items:center}
+  /* Маската на клипа прелива в бяло само в „За града“. */
+  html #root .home-shell .home-hero {display:grid; grid-template-columns:minmax(0,59fr) minmax(0,41fr); align-items:center; background:#fff}
   html #root .home-shell .home-hero > .search-bar {grid-column:1/-1}
   html #root :is(.home-hero,.terrace-hero)::before,html #root :is(.home-hero,.terrace-hero)::after {content:none}
   html #root .nd-local-film {display:grid; grid-template-columns:minmax(0,59fr) minmax(0,41fr);align-items:center}
@@ -1020,19 +1021,23 @@
     display:block; font:700 clamp(38px,4.35vw,76px)/1.06 Arial,sans-serif; letter-spacing:-.036em;
     margin:0; color:white!important; overflow-wrap:anywhere; text-shadow:none;
   }
-  #root .home-shell .home-city .city-description {font:500 clamp(16px,1.35vw,23px)/1.38 Arial,sans-serif; color:white; margin:13px 0}
+  html #root .home-shell .home-hero .home-city {color:#6b001e}
+  #root .home-shell .home-city :is(.eyebrow,h1,.city-stat .icon) {
+    color:inherit!important; -webkit-text-fill-color:currentColor!important; text-shadow:none!important;
+  }
+  #root .home-shell .home-city .city-description {font:500 clamp(16px,1.35vw,23px)/1.38 Arial,sans-serif; color:inherit; margin:13px 0}
   #root .home-shell .home-city .city-stats {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:17px 0 0; gap:0;
     border-top:1px solid #efd6ab99; padding:0; text-align:left;
   }
   #root .home-shell .home-city .city-stat {
     display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; justify-items:start; gap:4px 10px;
-    color:white; padding:12px 6px; min-width:0; border:0; border-bottom:1px solid #efd6ab59;
+    padding:12px 6px; min-width:0; border:0; border-bottom:1px solid; border-color:var(--nd-ice-line)!important;
   }
-  #root .home-shell .home-city .city-stat:nth-child(even) {border-left:1px solid #efd6ab75; padding-left:1.2vw}
-  #root .home-shell .home-city .city-stat .icon {grid-row:1/3; margin:0; width:clamp(20px,2.1vw,32px); height:auto; color:#f6dfa8!important}
-  #root .home-shell .home-city .city-stat span {font:700 clamp(15px,1.4vw,24px)/1.12 Arial,sans-serif; color:white; margin:0; overflow-wrap:anywhere; white-space:normal}
-  #root .home-shell .home-city .city-stat span:last-child {font-size:clamp(14px,1.13vw,18px); font-weight:400; color:#fff5e3}
+  #root .home-shell .home-city .city-stat:nth-child(even) {border-left:1px solid; padding-left:1.2vw}
+  #root .home-shell .home-city .city-stat .icon {grid-row:1/3; margin:0; width:clamp(20px,2.1vw,32px); height:auto}
+  #root .home-shell .home-city .city-stat span {font:700 clamp(15px,1.4vw,24px)/1.12 Arial,sans-serif; margin:0; overflow-wrap:anywhere; white-space:normal}
+  #root .home-shell .home-city .city-stat span:last-child {font-size:clamp(14px,1.13vw,18px); font-weight:400}
   html #root .home-shell .neighborhood-panel {
     width:100%; max-width:none; margin:0!important; padding:clamp(14px,2.2vw,38px) clamp(13px,2.8vw,52px)!important;
     border:0!important; gap:1px; background:#fff; border-radius:0; box-shadow:none;
