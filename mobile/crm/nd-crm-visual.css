@@ -1309,3 +1309,27 @@ html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3
 html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .ctl3 button:focus-visible {outline:4px solid var(--ndv-wine)}
 html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-b3d"] .nc-3d {box-shadow:0 0 0 2px var(--nd-line)}
 }
+
+@media screen {
+/* 2-18 tour */
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec:nth-of-type(1) {background:var(--nd-silk),url(assets/nd/ph42.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec:nth-of-type(3):not(:has(.ntrs-img)) {background:var(--nd-silk),url(assets/nd/ph38.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec:nth-of-type(4):not(:has(.ntrs-img)) {background:var(--nd-silk),url(assets/nd/ph36.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec:nth-of-type(5) {background:var(--nd-silk),url(assets/agreements/24.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-head {background:var(--nd-silk),url(assets/nd/ph43.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-room {background:var(--nd-silk),url(assets/nd/ph38.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .nc-empty {background:var(--nd-silk),url(assets/agreements/06.webp) right top / 54% auto no-repeat,#fffcf8!important}
+
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] #nc-t10 .ntr-strip {background:var(--ndv-satin);border-top:2px solid #d6b77c}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] #nc-t10 .ntr-th[aria-current=true]{outline:2px solid #fae1ab;outline-offset:-3px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] #nc-t10 .ntr-th:focus-visible {outline:3px solid white;outline-offset:-4px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] #nc-t10 .ntr-tools button {color:white;background:linear-gradient(123deg,#430014e6,#7a0120e1 60%,#500014e0);box-shadow:0 0 0 1px var(--nd-line)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] #nc-t10-side .nc-sel,html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .side .nc-sel {background:var(--ndv-satin);box-shadow:0 0 0 2px var(--nd-line);color:#fff;font-size:28px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] #nc-t10-staff {border-top:4px solid #c9a464;padding-top:10px;margin-top:22px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-head {padding:16px;border-radius:16px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec {border-radius:16px;border-block-start:2px solid #d6b77c}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec :is(h3,h4),html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-head h2 {font-family:var(--ndv-type)!important;font-weight:800;color:var(--ndv-wine)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec .ntrs-note {color:#45232b;font-size:24px;line-height:1.28}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .ntrs-sec .ntrs-b:not(:disabled) {font-weight:700;min-height:64px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-tour"] .nc-na-t h3{line-height:1.12;font-family:var(--ndv-type)}
+}

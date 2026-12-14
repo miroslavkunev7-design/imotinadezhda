@@ -228,6 +228,22 @@
   }
 
   var W, back, ctlFull, cv, scroll, cur = null, full = false, last = null, closeTimer = null;
+  // The form window is reused. Keep a preview local to the form that opened it.
+  function dismissDocument(restoreFocus) {
+    var view = W.querySelector(".ndl-view");
+    if (!view) return false;
+    var exit = view.querySelector("[data-vx]");
+    if (restoreFocus && exit) {
+      var selected = view.querySelector("[data-vi].on");
+      exit.click(); // NDDocs restores the original opener.
+      if (selected) {
+        var i = Number(selected.dataset.vi);
+        var row = W.querySelector('#g-docs .ndrow [data-open="' + i + '"], [data-ctfile="' + i + '"], #p-docs [data-opendoc="' + i + '"]');
+        if (row && row.getClientRects().length && !row.disabled) row.focus({ preventScroll: true });
+      }
+    } else view.remove();
+    return true;
+  }
   function build() {
     boot();
     back = document.createElement("div"); back.className = "mback"; back.id = "nd-fback"; back.hidden = true;
@@ -274,7 +290,11 @@
     });
     document.addEventListener("keydown", function (e) {
       if (W.hidden) return;
-      if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      if (e.key === "Escape") {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!dismissDocument(true)) close();
+        return;
+      }
       if (e.key === "Tab" && !inlineHost) {
         var items = [].filter.call(W.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]'), function (el) { return !el.disabled && !el.closest('[hidden]') && el.getClientRects().length; });
         var first = items[0], end = items[items.length - 1];
@@ -358,11 +378,13 @@
   function setInlineHost(el, onClose) { defaultInline = el || null; inlineCb = onClose || null; }
   function detachInline() {
     if (!W || !inlineHost) return;
+    dismissDocument(false);
     W.classList.remove("show"); W.hidden = true; cur = null;
     document.body.appendChild(W); W.classList.remove("inline"); W.classList.remove("tabbed"); W.setAttribute("role", "dialog"); W.setAttribute("aria-modal", "true"); inlineHost = null;
   }
   function open(o) {
     if (!W) build();
+    dismissDocument(false);
     clearTimeout(closeTimer);
     cur = o; last = document.activeElement;
     /* inline: the window lives inside a page element (the Сделки page) instead of floating over it */
@@ -395,6 +417,7 @@
   }
   function close() {
     if (!W || W.hidden) return;
+    dismissDocument(false);
     if (inlineHost) { var oi = cur; if (oi && oi._tab) { cur = null; W.classList.remove("show"); W.hidden = true; if (oi.onClose) oi.onClose(); if (inlineCb) inlineCb(); } else if (oi && oi.onClose) oi.onClose(); return; }
     W.classList.remove("show"); back.classList.remove("show");
     var o = cur; cur = null;
