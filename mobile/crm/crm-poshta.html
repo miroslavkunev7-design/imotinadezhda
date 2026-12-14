@@ -904,7 +904,7 @@ html.desk .ocols.reading .od-ph{display:none}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-poshta.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r34">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r35">
 </head>
 <body class="nd-frame nd-post">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1241,6 +1241,8 @@ html.desk .ocols.reading .od-ph{display:none}
   function renderDet(){
     var m=mails.filter(function(x){return x.id===sel})[0],box=$('odet');
     $('ocols').classList.toggle('reading',!!m);
+    var next=m?'#'+encodeURIComponent(m.id):'';
+    if(m||box.dataset.mail){box.dataset.mail=m?m.id:'';if(location.hash!==next)history.replaceState(null,'',location.pathname+location.search+next)}
     if(!m){box.innerHTML='';return}
     var row=function(icn,v,href){return v?(href?'<a href="'+esc(href)+'">'+ic(icn)+esc(v)+'</a>':'<span>'+ic(icn)+esc(v)+'</span>'):''};
     var files=(m.attachments||[]).filter(function(a){return !a.inline||!m.html});
@@ -1259,6 +1261,17 @@ html.desk .ocols.reading .od-ph{display:none}
       fr.onload=function(){try{var d=fr.contentDocument;if(!d)return;var fit=function(){var b=d.body;if(!b)return;fr.style.height=Math.max(260,Math.ceil((b.scrollHeight+30)*zz))+'px'};fit();[].forEach.call(d.images,function(im){im.addEventListener('load',fit)});setTimeout(fit,600)}catch(x){}};
       fr.srcdoc='<!doctype html><meta charset="utf-8"><base target="_blank"><style>html{zoom:'+zz.toFixed(3)+'}body{font:16px/1.55 Arial,sans-serif;color:#222;margin:14px;word-break:break-word}img{max-width:100%;height:auto}table{max-width:100%!important}</style>'+m.html}
     box._files=files;
+    var links=document.createElement('nav');links.className='mail-records';links.setAttribute('aria-label','Свързани записи');
+    function record(label,href,id){
+      if(!id||typeof id!=='string')return;
+      var a=document.createElement('a');a.textContent=label;a.target='_blank';a.rel='noopener';a.href=href+encodeURIComponent(id);links.appendChild(a);
+    }
+    record('В календара','crm-kalendar.html#id=',m.event_id);
+    record('Клиент','crm-klienti.html#',m.client_id);
+    record('Имот','crm-imoti.html#',m.prop_id);
+    record('Сделка','crm-sdelki.html#id=',m.deal_id);
+    if(links.childElementCount)box.querySelector('.od-mail').after(links);
+    
     if(m.folder==='in'&&!m.read){m.read=true;ND.put('mail',m).catch(function(){});renderList();badge()}
   }
   /* отваряне на писмо: заема цялата карта (списъкът се скрива), „‹“ връща към писмата */
@@ -1283,9 +1296,16 @@ html.desk .ocols.reading .od-ph{display:none}
   function load(){return ND.ready().then(function(){return ND.load('mail')}).then(function(l){
     mails=l.sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''))});
     if(sel&&!mails.some(function(m){return m.id===sel}))sel=null;
-    var h=(location.hash||'').slice(1);if(h&&mails.some(function(m){return m.id===h})){sel=h;history.replaceState(null,'',location.pathname)}
+    var h=(location.hash||'').slice(1);
+    if(h&&!$('odet').dataset.mail){var target=mails.find(function(m){return m.id===h||encodeURIComponent(m.id)===h});
+      sel=target?target.id:null;if(!target)say('Писмото не е намерено в тази поща.')}
     renderList();renderDet();badge();
   })}
+  window.addEventListener('hashchange',function(){
+    var h=location.hash.slice(1),target=mails.find(function(m){return m.id===h||encodeURIComponent(m.id)===h});
+    if(h&&!target)say('Писмото не е намерено в тази поща.');
+    select(target?target.id:null,true);
+  });
   var syncing=false;
   function sync(manual){
     if(syncing)return;syncing=true;if(manual)say('Проверявам за нови писма…');

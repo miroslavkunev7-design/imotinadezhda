@@ -1722,3 +1722,23 @@ html body.nd-post #canvas .mchip[data-f=att]:not(.on) {background:linear-gradien
 @media screen {
 html:not(.desk) body.nd-post #stage #canvas #o-pop{top:calc(100% + 6px)!important}
 }
+
+@media screen {
+html body.nd-post #stage #canvas #odet .od-h{height:auto!important;min-height:132px;padding-block:22px!important}
+html body.nd-post #stage #canvas #odet .od-h h2,html body.nd-post #odet .od-c :is(span,a),html body.nd-post :is(#fwin,#odet) .m-files span{white-space:normal!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.26!important;min-width:0!important;height:auto!important;max-height:none!important;-webkit-line-clamp:unset!important}
+html body.nd-post #odet .od-info :is(.od-c,.od-d){min-width:0;max-width:100%;height:auto;padding:20px!important}
+html body.nd-post #odet .m-files span{flex-wrap:wrap;gap:12px;padding-block:12px}
+html body.nd-post #odet .m-files button{flex:none;padding-inline:16px;min-height:60px}
+html body.nd-post #odet .od-mail .mtx{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.5!important}
+html body.nd-post #odet .mail-records{display:flex;flex-wrap:wrap;gap:16px;margin:12px 24px}
+html body.nd-post #odet .mail-records a{border:2px solid #dcb987;background:#fffaf6;font:700 33px/1.26 var(--cond);color:#6b001e;padding:12px;border-radius:20px}
+html body.nd-post #stage #canvas .otools{scroll-margin-block:110px}
+html body.nd-post #odet .od-acts .hot,html body.nd-post #fwin #f-save{background:var(--ndv-satin)!important;color:white!important}
+html body.nd-post #odet .od-h h2{text-shadow:0 1px 5px white!important}
+html body.nd-post #stage #canvas #odet .od-c {background:linear-gradient(90deg,#fffcfa 22%,#fffaf5f2 63%,#fffaf5bd),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #stage #canvas #odet .od-d {background:linear-gradient(90deg,#fffcfa 22%,#fffaf5f2 63%,#fffaf5bd),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #stage #canvas #odet .od-mail {background:linear-gradient(90deg,#fffcfa 22%,#fffaf5f2 63%,#fffaf5bd),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #stage #canvas #odet .od-acts {background:linear-gradient(90deg,#fffcfa 22%,#fffaf5f2 63%,#fffaf5bd),url(assets/agreements/21.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #stage #canvas #odet .od-h {background:linear-gradient(90deg,#fffcfa 22%,#fffaf5f2 63%,#fffaf5bd),url(assets/agreements/02.webp) right center / 56% auto no-repeat,#fffcf8!important}html body.nd-post #fwin #f-body {background:var(--nd-silk),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #fwin #f-files:not(:empty) {background:var(--nd-silk),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+}
