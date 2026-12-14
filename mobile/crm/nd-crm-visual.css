@@ -1699,3 +1699,26 @@ html body.nd-sales #v4-card .v4-final span{width:fit-content;margin-inline:auto;
 html body.nd-sales #v4-card :is(.v4-r,.v4-r.tot) b,html body.nd-sales #deal-overview p b{padding:3px 6px;border-radius:8px;background:#fffcfac9}
 html body.nd-sales #v4-card :is(.c-a,.c-c) .v4-r b,html body.nd-sales #deal-overview .deal-parties section:nth-child(odd) b{background:#43001499}
 }
+
+@media screen {
+html body.nd-post #stage #canvas #olist .oc{min-height:208px!important;padding-block:22px!important;height:auto!important;row-gap:8px}
+html body.nd-post #stage #canvas #olist .oc.un{box-shadow:inset 9px 0 #7a0120!important}
+html body.nd-post #canvas #olist .oc .oca{display:block!important;line-height:1.2!important;max-height:none!important;height:auto!important;overflow-wrap:anywhere;white-space:normal!important}
+html body.nd-post #canvas #olist .oc .mail-preview{display:block;max-width:100%;margin-top:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 28px/1.26 var(--cond);color:#4d3434}
+html body.nd-post #canvas #olist .oc .om{flex-wrap:wrap;row-gap:6px;min-width:0;max-width:100%}
+html body.nd-post #canvas #olist .oc .op{mask-image:linear-gradient(to right,transparent,#0002 32%,#000 85%)}
+html body.nd-post #canvas #m-chips .on,html body.nd-post #canvas #o-new{background:var(--ndv-satin)!important;color:white!important}
+html:not(.desk) body.nd-post #canvas .otools .o-q{order:-2!important;grid-row:1!important;grid-column:1/-1!important}
+html:not(.desk) body.nd-post #canvas .otools :is(#o-new,#o-filt){grid-row:2!important}
+html:not(.desk) body.nd-post #canvas #olist .oc .mail-preview{font-size:32px}
+html body.nd-post #canvas #o-pop {background:linear-gradient(95deg,#fffcfa 42%,#fffcfae0 76%,#fffcfa85),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #canvas .o-q {background:linear-gradient(95deg,#fffcfa 42%,#fffcfae0 76%,#fffcfa85),url(assets/agreements/12.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #canvas .mchip[data-f=in]:not(.on) {background:linear-gradient(95deg,#fffcfa 42%,#fffcfae0 76%,#fffcfa85),url(assets/agreements/24.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #canvas .mchip[data-f=sent]:not(.on) {background:linear-gradient(95deg,#fffcfa 42%,#fffcfae0 76%,#fffcfa85),url(assets/nd/ph31.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #canvas .mchip[data-f=unread]:not(.on) {background:linear-gradient(95deg,#fffcfa 42%,#fffcfae0 76%,#fffcfa85),url(assets/agreements/02.webp) right center / 56% auto no-repeat,#fffcf8!important}
+html body.nd-post #canvas .mchip[data-f=att]:not(.on) {background:linear-gradient(95deg,#fffcfa 42%,#fffcfae0 76%,#fffcfa85),url(assets/agreements/25.webp) right center / 56% auto no-repeat,#fffcf8!important}
+}
+
+@media screen {
+html:not(.desk) body.nd-post #stage #canvas #o-pop{top:calc(100% + 6px)!important}
+}
