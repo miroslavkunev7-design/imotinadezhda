@@ -1352,3 +1352,25 @@ html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-bu
 html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .nc-note {line-height:1.28;color:#44232a;text-shadow:0 1px 3px #fff}
 html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-build"] .ndg:has(.nc-note) .ndg-f {background:linear-gradient(90deg,#fffcf8c7,#fffcf89c)}
 }
+
+@media screen {
+/* 2-20 gallery */
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-seg {background:var(--nd-silk),url(assets/nd/ph43.webp) right top / 54% auto no-repeat,#fffcf8!important}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-empty {background:var(--nd-silk),url(assets/agreements/25.webp) right top / 54% auto no-repeat,#fffcf8!important}
+
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-seg {padding:16px;border-radius:20px;box-shadow:var(--ndv-edge)}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-seg button {font-size:26px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-seg button[aria-pressed=true] {background:var(--ndv-satin);color:#fff}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-gal {grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-gi {width:100%;min-width:0;align-self:start;border-radius:18px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-gi:first-child {grid-column:1/-1;aspect-ratio:16/9}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-gi .k {color:white;background:var(--ndv-satin);font-size:22px}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-gi .t {font:700 25px/1.17 var(--ndv-type);background:linear-gradient(transparent,#430014dc);overflow-wrap:anywhere}
+html body.nd-projects #stage #canvas #nc-main #nc-panel[aria-labelledby="nc-t-gallery"] .nc-gi:focus-visible {outline:5px solid #e8c67a;outline-offset:3px}
+html.desk body.nd-projects #stage #canvas #nc-main #nc-panel .nc-gal {grid-template-columns:repeat(4,minmax(0,1fr))}
+html.desk body.nd-projects #stage #canvas #nc-main #nc-panel .nc-gi:first-child {grid-area:1/1/3/3;height:100%;aspect-ratio:4/3}
+html.desk body.nd-projects #stage #canvas #nc-main #nc-panel .nc-gi:only-child {grid-column:1/-1;max-height:900px;background:#fffcf8}
+html.desk body.nd-projects #stage #canvas #nc-main #nc-panel .nc-gi:only-child img {object-fit:contain}
+body.nd-projects #nc-lb .bar {background:linear-gradient(115deg,#430014,#7a0120e1 60%,#500014af),url(assets/agreements/25.webp) right center/auto 220% no-repeat;border-bottom:1px solid #d6b77c}
+body.nd-projects #nc-lb :is(.nav,.bar) button {background:#fffaf6;color:#6b001e;box-shadow:0 0 0 1px #d6b77c}
+}

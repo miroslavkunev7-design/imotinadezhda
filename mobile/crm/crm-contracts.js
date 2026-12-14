@@ -553,7 +553,18 @@
       var fields = {}; Object.keys(f).forEach(function (k) { if (has(f[k]) && !/_id$/.test(k)) fields[k] = f[k]; });
       D.upload(path, file)
         .then(function () { return c ? D.put("documents", { client_id: c.id, client: c.name, name: name, folder: "Договори", path: path, mime: "text/html", size: file.size, at: at }) : null; })
-        .then(function (doc) { return D.put("contracts", { id: id, kind: kind, title: lastTitle, client_id: f.client_id && f.client_id !== MANUAL ? f.client_id : "", client: PT.client.name || "", seller_id: PT.seller.src === "crm" ? PT.seller.id : "", seller: PT.seller.name || "", prop_id: f.prop_id || "", prop_code: p ? p.code || "" : "", prop: p ? p.title || "" : "", date: f.date, pages: lastPages, fields: fields, path: path, document_id: doc ? doc.id : "", at: at, by: (D.user && D.user.email) || "" }).catch(function () { return null; }); })
+        .then(function (doc) {
+          if (doc && doc.id) {
+            docs = [doc].concat(docs.filter(function (old) { return old.id !== doc.id; }));
+            if (ctx && ctx.isCurrent() && (kind === "rent" || kind === "rent-mgmt")) {
+              var section = ctx.body.querySelector('.ct-sec[data-section="Документи"]');
+              if (section) {
+                section.outerHTML = rentalPanel();
+                if (ctx.refit) requestAnimationFrame(ctx.refit);
+              }
+            }
+          }
+          return D.put("contracts", { id: id, kind: kind, title: lastTitle, client_id: f.client_id && f.client_id !== MANUAL ? f.client_id : "", client: PT.client.name || "", seller_id: PT.seller.src === "crm" ? PT.seller.id : "", seller: PT.seller.name || "", prop_id: f.prop_id || "", prop_code: p ? p.code || "" : "", prop: p ? p.title || "" : "", date: f.date, pages: lastPages, fields: fields, path: path, document_id: doc ? doc.id : "", at: at, by: (D.user && D.user.email) || "" }).catch(function () { return null; }); })
         .then(function () { return c ? D.put("activities", { client_id: c.id, client: c.name, icon: "file-pen", text: "Изготвен договор: " + lastTitle, at: at }) : null; })
         .then(function () { D.say(c ? "Договорът е запазен при документите на " + c.name : "Договорът е запазен в регистъра на договорите"); }).catch(function (e) { D.say("Грешка: " + ((e && e.message) || e)); });
     }
