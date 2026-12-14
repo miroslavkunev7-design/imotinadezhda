@@ -30,13 +30,44 @@
   }
   function stored(p) {
     var o = {};
-    ["code", "title", "deal", "type", "price", "area", "rooms", "beds", "baths", "floor", "build", "year", "cond", "status", "region", "city", "hood", "address", "client", "desc", "ownerPrice", "ownerPhone", "privDesc", "exclusive", "videos", "ownerEmail", "ownerEgn", "ownerAddr", "ownerIban", "ownerShare", "coOwners", "ownerPaid", "ownerComm", "contractDate", "contractUntil", "ownerContact", "ownerNotes", "portals", "place", "num", "expo", "heat", "parking", "elevator", "terraces", "act", "keys", "commission", "freeFrom", "tour", "features", "docSituation", "docRows", "pics", "cover", "docs", "log", "broker", "stage", "archived", "fb"].forEach(function (k) { if (p[k] !== undefined) o[k] = p[k]; });
+    ["code", "title", "deal", "type", "price", "area", "rooms", "beds", "baths", "floor", "build", "year", "cond", "status", "region", "city", "hood", "address", "client", "owner_id", "client_id", "ownerIdNo", "ownerIdDate", "ownerIdIssuer", "desc", "ownerPrice", "ownerPhone", "privDesc", "exclusive", "videos", "ownerEmail", "ownerEgn", "ownerAddr", "ownerIban", "ownerShare", "coOwners", "ownerPaid", "ownerComm", "contractDate", "contractUntil", "ownerContact", "ownerNotes", "portals", "place", "num", "expo", "heat", "parking", "elevator", "terraces", "act", "keys", "commission", "freeFrom", "tour", "features", "docSituation", "docRows", "pics", "cover", "docs", "log", "broker", "stage", "archived", "fb"].forEach(function (k) { if (p[k] !== undefined) o[k] = p[k]; });
     if (p.id) o.id = p.id;
     return o;
   }
   function addLog(p, icon, text) {
     p.log = (p.log || []).slice(0, 49);
     p.log.unshift({ icon: icon, text: text, at: new Date().toISOString() });
+  }
+
+  // A name is editable text. Only an explicit choice links an owner to a dossier.
+  function ownerPicker(p, field, nameField) {
+    var records = new Map(), options = [["", "Без връзка с досие"]];
+    (P.ownerChoices ? P.ownerChoices() : []).forEach(function (c) {
+      if (!c.id || !c.name) return;
+      var id = String(c.id);
+      records.set(id, c);
+      options.push([id, [c.num ? "К#" + c.num : id, c.name, c.phone].filter(Boolean).join(" · ")]);
+    });
+    var saved = p.owner_id == null ? "" : String(p.owner_id);
+    if (saved && !records.has(saved)) options.push([saved, "Недостъпно досие · " + saved]);
+    function html() {
+      return fld({ id: field, label: "Досие на собственика", icon: "contact-round", type: "select",
+        value: p.owner_id, options: options, wide: true });
+    }
+    function bind(ctx) {
+      var select = ctx.q(field), name = ctx.q(nameField);
+      select.onchange = function () {
+        var client = records.get(select.value);
+        if (client) name.value = client.name;
+      };
+      name.oninput = function () { select.value = ""; };
+    }
+    function collect(get) {
+      var id = get(field), client = records.get(id);
+      if (client) p.owner_id = client.id;
+      else if (!id && p.owner_id) delete p.owner_id;
+    }
+    return { html: html, bind: bind, collect: collect };
   }
 
   function fromScan(f) {
@@ -126,7 +157,7 @@
     }
     if (scanFile) { if (/^image\//.test(scanFile.type)) addNew(scanFile); else pendingDocs.push({ file: scanFile, name: scanFile.name || "scan.pdf" }); }
     function choices(list) { return bundle ? [["", "Изберете"]].concat(list) : list; }
-    var clientNames = P.clientNames();
+    var clientNames = P.clientNames(), ownerLink = ownerPicker(p, "p-owner-id", "p-client");
     function syncPics() { p.pics = gal.filter(function (g) { return g.kind === "saved"; }).map(function (g) { return g.path; }); p.cover = 0; }
     /* press and drag a photo (mouse or finger) to move it; the list order is the gallery order */
     function dragSort(box) {
@@ -227,6 +258,7 @@
           '<datalist id="p-hoods">' + hoodOpts(p.city) + "</datalist>" +
           fld({ id: "p-addr", label: "Адрес", icon: "map-pin-house", value: p.address }), { lw: 110 }) +
         G("Собственик и служебни данни", "user", "nd/ph14.jpg",
+          ownerLink.html() +
           fld({ id: "p-client", label: "Собственик", icon: "user", value: p.client, list: "p-clients", wide: true }) +
           '<datalist id="p-clients">' + clientNames.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
           fld({ id: "p-ophone", label: "Телефон на собственика", icon: "phone", value: p.ownerPhone, ph: "само за агенцията" }) +
@@ -250,6 +282,7 @@
       p.rooms = n("p-rooms"); p.beds = n("p-beds"); p.baths = n("p-baths"); p.floor = g("p-floor"); p.build = g("p-build"); p.year = n("p-year");
       p.cond = g("p-cond"); p.status = g("p-status"); p.city = PL.city(g("p-city")); p.place = g("p-place") || p.city; p.hood = PL.hood(p.city, g("p-hood")); p.region = g("p-region") || (PL.regionOf ? PL.regionOf(p.city) : p.city);
       p.address = g("p-addr"); p.client = g("p-client"); p.desc = g("p-desc");
+      ownerLink.collect(g);
       if (ctx && ctx.q("p-broker") && g("p-broker")) p.broker = g("p-broker");
       if (ctx && ctx.q("p-expo")) { p.expo = g("p-expo"); p.heat = g("p-heat"); p.parking = g("p-park"); p.elevator = bundle && !g("p-elev") ? null : g("p-elev") === "1"; p.terraces = n("p-terr"); p.act = g("p-act");
         p.keys = g("p-keys") === "1"; p.commission = n("p-comm"); p.freeFrom = g("p-free"); p.tour = g("p-tour"); p.features = g("p-feat"); }
@@ -259,6 +292,7 @@
     function rerender() { collect(ctx.get); ctx.rerender(html()); }
     function bind() {
       var pi = ctx.q("p-picin"), di = ctx.q("p-docin");
+      ownerLink.bind(ctx);
       var cs = ctx.q("p-city"), hl = ctx.q("p-hoods"); if (cs && hl) cs.onchange = function () { hl.innerHTML = hoodOpts(cs.value); var pl = ctx.q("p-places"), pi2 = ctx.q("p-place"); if (pl) pl.innerHTML = placeOpts(cs.value); if (pi2 && (!pi2.value || PL.cities.indexOf(pi2.value) >= 0)) pi2.value = cs.value; var h = ctx.q("p-hood"); if (h && h.value) h.value = PL.hood(cs.value, h.value); };
       if (pi) pi.onchange = function () { [].forEach.call(pi.files, function (f) { addNew(f); }); rerender(); };
       if (di) di.onchange = function () { [].forEach.call(di.files, function (f) { pendingDocs.push({ file: f, name: f.name }); }); rerender(); };
@@ -420,9 +454,11 @@
   /* ---------- Собственик: owner data, the amount due to the owner, contract ---------- */
   function owner(p0) {
     var p = JSON.parse(JSON.stringify(stored(p0))), G = U.group, f = fld, names = P.clientNames();
+    var ownerLink = ownerPicker(p, "o-owner-id", "o-name");
     var due = function () { var a = Number(p.ownerPrice) || 0, b = Number(p.ownerPaid) || 0; return a ? U.money(Math.max(0, a - b)) + " €" : "—"; };
     var html =
       G("Собственик", "user", "nd/ph14.jpg",
+        ownerLink.html() +
         f({ id: "o-name", label: "Име", icon: "user", value: p.client, list: "o-cl", wide: true }) + '<datalist id="o-cl">' + names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
         f({ id: "o-phone", label: "Телефон", icon: "phone", value: p.ownerPhone, type: "tel" }) + f({ id: "o-mail", label: "Имейл", icon: "mail", value: p.ownerEmail, type: "email" }) +
         f({ id: "o-egn", label: "ЕГН", icon: "id-card", value: p.ownerEgn }) + f({ id: "o-share", label: "Дял от имота %", icon: "layout-grid", value: p.ownerShare, type: "number" }) +
@@ -443,11 +479,16 @@
         '<p class="wide" style="margin:0 0 10px;font:400 22px/1.35 var(--cond);color:#6b4a40">Текстът на описа, качен с имота. Вижда се само от нас – не се публикува.</p>' +
         f({ id: "o-priv", label: "Опис / лично описание", icon: "lock", value: p.privDesc, type: "ta", wide: true }), { lw: 150 });
     U.open({ title: "Собственик – " + (p.title || p.code), icon: "user", photo: "nd/ph13.jpg", html: html, saveText: "Запази",
-      ready: function (x) { var a = x.q("o-price"), b = x.q("o-paid"), d = x.q("o-due"); [a, b].forEach(function (e) { if (e) e.addEventListener("input", function () { p.ownerPrice = Number(a.value) || 0; p.ownerPaid = Number(b.value) || 0; d.textContent = due(); }); }); },
+      ready: function (x) {
+        ownerLink.bind(x);
+        var a = x.q("o-price"), b = x.q("o-paid"), d = x.q("o-due");
+        [a, b].forEach(function (e) { if (e) e.addEventListener("input", function () { p.ownerPrice = Number(a.value) || 0; p.ownerPaid = Number(b.value) || 0; d.textContent = due(); }); });
+      },
       onSave: function (g) {
         var n = function (id) { var v = g(id).replace(/\s/g, "").replace(",", "."); return v === "" ? null : Number(v); };
         Object.assign(p, { client: g("o-name"), ownerPhone: g("o-phone"), ownerEmail: g("o-mail"), ownerEgn: g("o-egn"), ownerShare: n("o-share"), ownerAddr: g("o-addr"), coOwners: g("o-co"), ownerContact: g("o-cpref"),
           ownerPrice: n("o-price"), ownerPaid: n("o-paid"), ownerComm: n("o-comm"), ownerIban: g("o-iban"), contractDate: g("o-cdate"), contractUntil: g("o-cuntil"), exclusive: g("o-excl") === "1", keys: g("o-keys") === "1", ownerNotes: g("o-notes"), privDesc: g("o-priv") });
+        ownerLink.collect(g);
         addLog(p, "user", "Обновени данни за собственика");
         return D.put("properties", p).then(function (s) { P.say("Данните за собственика са запазени"); return P.refresh().then(function () { P.reopen(s.id); }); });
       } });

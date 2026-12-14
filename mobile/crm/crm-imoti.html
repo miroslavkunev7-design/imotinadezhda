@@ -971,7 +971,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 <script src="crm-video.js"></script>
 <script src="crm-publish.js"></script>
 <script src="../places.js"></script>
-<script src="crm-imoti-tabs.js?v=20261214r7"></script>
+<script src="crm-imoti-tabs.js?v=20261214r7b"></script>
 <script src="crm-doclists.js"></script>
 <script src="crm-scan.js"></script>
 <script src="crm-nc-import.js"></script>
@@ -1197,12 +1197,22 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
           '<span class="cam" title="Снимки">'+ic('camera')+p.photos+'</span>'+
           '<button class="mn" data-menu="'+p.id+'" aria-label="Още действия">'+ic('ellipsis-vertical')+'</button></div></article>'}
 
-  $('i-go').addEventListener('click',function(){setView(null);render(current())});
-  $('i-q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();setView(null);render(current())}});
+  function syncArchiveAddress(archive){
+    var hash=archive?'#archive':'';
+    if(location.hash!==hash)history.replaceState(history.state,'',location.pathname+location.search+hash);
+    document.querySelectorAll('#ndside .sb-subi,#nd-mimo a').forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='crm-imoti.html'+hash)});
+  }
+  function applyFilters(){
+    var f=current(),archive=f.only==='Архивиран'||f.status==='Архивиран';
+    syncArchiveAddress(archive);setView(archive?'Архивиран':null);render(f);
+  }
+  $('i-go').addEventListener('click',applyFilters);
+  $('i-q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();applyFilters()}});
   $('i-clear').addEventListener('click',function(){
     $('i-q').value='';Object.keys(sel).forEach(function(k){sel[k].value=''});cities();hoods();Object.keys(sel).forEach(function(k){show(sel[k])});
     deal='sale';document.querySelectorAll('.dl').forEach(function(x){var on=x.getAttribute('data-deal')==='sale';x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
-    setView(null);render(null)});
+    var archive=document.body.classList.contains('nd-archive');
+    MORE=null;syncArchiveAddress(archive);showCollection(archive)});
   $('i-more').addEventListener('click',function(){window.NDProps.more(MORE,function(o){MORE=o;render(applied);say(o?'Допълнителните филтри са приложени':'Допълнителните филтри са изчистени')})});
   var MORE=null;
 
@@ -1215,10 +1225,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
       projectImport:function(){if(window.NCImport&&typeof window.NCImport.open==='function')window.NCImport.open({onDone:function(id){location.href='crm-nc.html'+(id?'?p='+encodeURIComponent(id):'')}});else say('Импортът на проекти не е наличен')},
       projects:function(){location.href='crm-nc.html'}
     });return}
-    if(v==='Архивиран'||location.hash==='#archive') {
-      history.replaceState(history.state,'',location.pathname+location.search+(v==='Архивиран'?'#archive':''));
-      document.querySelectorAll('#ndside .sb-subi').forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='crm-imoti.html'+location.hash)});
-    }
+    if(v==='Архивиран'||location.hash==='#archive')syncArchiveAddress(v==='Архивиран');
     setView(v);render(v==='all'?null:{only:v})})});
 
   document.querySelectorAll('.vb').forEach(function(b){b.addEventListener('click',function(){
@@ -1289,7 +1296,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
     markPhoto();
   }
   /* Досиета се свързват единствено по запазен идентификатор. */
-  function ownerId(p){return p.owner_id||p.client_id||''}
+  function ownerId(p){return p.owner_id?String(p.owner_id):''}
   function sameOwner(p){
     var id=ownerId(p);
     return id?props.filter(function(x){return x.id!==p.id&&ownerId(x)===id}):[];
@@ -1320,6 +1327,8 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
   function contactRows(p){
     var c=clientsById.get(ownerId(p)),name=p.client||(c&&c.name)||'Не е посочен',email=String(p.ownerEmail||(c&&c.email)||'').trim();
     var html=propLine('user','Собственик',name,c?'crm-klienti.html#'+encodeURIComponent(c.id):'');
+    var client=p.client_id&&clientsById.get(String(p.client_id));
+    if(client&&client!==c)html+=propLine('contact-round','Свързан клиент',client.name||client.id,'crm-klienti.html#'+encodeURIComponent(client.id));
     var nums=String(p.ownerPhone||(c&&c.phone)||'').split(/[,;\/\n]+/).map(function(v){return v.trim()}).filter(Boolean);
     if(!nums.length)html+=propLine('phone','Телефон','Няма данни');
     nums.forEach(function(n){var tel=n.replace(/[^\d+]/g,'');html+=propLine('phone','Телефон',n,/^\+?\d{3,15}$/.test(tel)?'tel:'+tel:'')});
@@ -1681,7 +1690,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
   function loadAll(){
     ND.sb().rpc('nd_visit_stats').then(function(x){var v=x&&x.data;if(v&&v.props){VIS=v;if(cur&&!pwin.hidden&&$('pm-views')){var n=Number(v.props[cur.id])||0;$('pm-views').hidden=false;$('pm-views').innerHTML=ic('globe')+'<b>'+money(n)+'</b>&nbsp;'+(n===1?'разглеждане':'разглеждания')}}},function(){});
     return Promise.all([ND.load('properties'),ND.load('clients')]).then(function(r){
-      CL={};clientsById.clear();r[1].forEach(function(c){if(c.id)clientsById.set(c.id,c);if(c.name)CL[c.name]=c});window.__ndClientNames=Object.keys(CL);
+      CL={};clientsById.clear();r[1].forEach(function(c){if(c.id)clientsById.set(String(c.id),c);if(c.name)CL[c.name]=c});window.__ndClientNames=Object.keys(CL);
       var paths=[];r[0].forEach(function(p){(p.pics||[]).concat(p.videos||[]).forEach(function(x){
         var path=mediaPath(x);if(path&&!directURL(path))paths.push(path);
       })});
@@ -1689,6 +1698,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
     });
   }
   window.NDProps.init({say:say,list:function(){return props},clientNames:function(){return Object.keys(CL)},refresh:loadAll,
+    ownerChoices:function(){return Array.from(clientsById.values())},
     reopen:function(id){if(!pwin.hidden&&cur&&cur.id===id)openProp(id,plast);else if(pwin.hidden)openProp(id)},closeCard:function(){if(!pwin.hidden)closeProp()}});
   ND.busy(1);
   ND.ready().then(function(){return ND.pref('favs-properties',null)}).then(function(f){if(f&&typeof f==='object'){favs=f;try{localStorage.setItem('imoti-favs',JSON.stringify(favs))}catch(x){}}}).then(loadAll).then(function(){ND.busy(0);var hh=(location.hash||'').slice(1);if(hh==='new'){try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('.ia[data-view="new"]');if(nb)nb.click()},250)}else if(det[hh])openProp(hh)}).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
