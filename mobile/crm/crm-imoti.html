@@ -616,9 +616,9 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-imoti.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261213a">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214e">
 </head>
-<body>
+<body class="nd-frame nd-portfolio">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -908,6 +908,12 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   var root=document.documentElement,vt=('onpagereveal' in window);
   if(!vt)root.classList.add('no-vt');
   window.goTo=function(url){
+    var target=new URL(url,location.href);
+    if(target.origin===location.origin && target.pathname===location.pathname && target.search===location.search && target.hash){
+      if(location.hash===target.hash)window.dispatchEvent(new Event('hashchange'));
+      else location.hash=target.hash;
+      return;
+    }
     if(vt){location.href=url;return}
     root.classList.add('leaving');setTimeout(function(){location.href=url},170);
   };
@@ -915,14 +921,14 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
   document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
   document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
+    var a=e.target.closest&&e.target.closest('a[href]');if(e.defaultPrevented||!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
     var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
   });
 })();
 </script>
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
-<script src="crm-ui.js"></script>
+<script src="crm-ui.js?v=20261214e"></script>
 <script src="crm-lux.js"></script>
 <script src="crm-global.js"></script>
 <script src="crm-push.js"></script>
@@ -1036,6 +1042,8 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
       var fl=parseInt(String(p.floor||''),10);if(MORE.floorMin!=null&&!(fl>=MORE.floorMin))return false;if(MORE.floorMax!=null&&!(fl<=MORE.floorMax))return false;
       if(MORE.areaMin!=null&&!(p.area>=MORE.areaMin))return false;if(MORE.areaMax!=null&&!(p.area<=MORE.areaMax))return false;
       if(MORE.yearMin!=null&&!(+p.year>=MORE.yearMin))return false}
+    var archive = p.archived || p.status==='Архивиран';
+    if (!!archive !== !!(f && (f.only==='Архивиран' || f.status==='Архивиран'))) return false;
     if(!f)return true;
     if(f.deal&&p.deal!==f.deal)return false;
     if(f.only){if(f.only==='Архивиран'){if(!(p.status==='Архивиран'||p.archived))return false}else if(p.status!==f.only)return false}
@@ -1122,7 +1130,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
         (has(p.baths)?'<span>'+ic('bath')+cnt(p.baths,'баня','бани')+'</span>':''));
       var cid=p.code&&p.code!==p.id?p.code:String(p.id).slice(0,8),loc=[p.city,p.hood].filter(Boolean).join(', ');
       return '<article class="pc" tabindex="0" data-id="'+p.id+'" aria-label="'+esc(p.title+(loc?', '+loc:''))+'">'+
-        '<div class="pp"><img src="'+esc(img(p.img))+'" alt="" loading="lazy" decoding="async"></div>'+
+        (p.photos?'<div class="pp"><img src="'+esc(img(p.img))+'" alt="" loading="lazy" decoding="async"></div>':'<div class="pp no-photo">Без снимки</div>')+
         '<span class="pid">ID: '+esc(cid)+'</span>'+
         ((p.status==='Публикуван'||p.stage)?'<button type="button" class="st '+st+'" data-stg="'+p.id+'" aria-haspopup="menu" title="Статус на сделката"><i></i>'+esc(p.stage||p.status)+'<span class="cv">▾</span></button>':'<span class="st '+st+'"><i></i>'+esc(p.stage||p.status)+'</span>')+
         (p.stage==='Депозиран'&&p.status==='Публикуван'?'<span class="st2"><i></i>Активен</span>':'')+
@@ -1154,6 +1162,10 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
       projectImport:function(){if(window.NCImport&&typeof window.NCImport.open==='function')window.NCImport.open({onDone:function(id){location.href='crm-nc.html'+(id?'?p='+encodeURIComponent(id):'')}});else say('Импортът на проекти не е наличен')},
       projects:function(){location.href='crm-nc.html'}
     });return}
+    if(v==='Архивиран'||location.hash==='#archive') {
+      history.replaceState(history.state,'',location.pathname+location.search+(v==='Архивиран'?'#archive':''));
+      document.querySelectorAll('#ndside .sb-subi').forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='crm-imoti.html'+location.hash)});
+    }
     setView(v);render(v==='all'?null:{only:v})})});
 
   document.querySelectorAll('.vb').forEach(function(b){b.addEventListener('click',function(){
@@ -1381,7 +1393,18 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
     if(e.key==='Tab'){var f=[].slice.call(pwin.querySelectorAll('button,a[href]')).filter(function(x){return x.offsetParent!==null&&!x.hidden});if(!f.length)return;
       var a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}
   });
-  var ARCH=location.hash==='#archive';if(ARCH)setView('Архивиран');render(ARCH?{only:'Архивиран'}:null);fit();
+  function showCollection(archive){
+    if(pwin && !pwin.hidden)closeProp();
+    setView(archive?'Архивиран':'all');
+    render(archive?{only:'Архивиран'}:null);
+  }
+  window.addEventListener('nd-property-view',function(e){showCollection(e.detail==='archive')});
+  window.addEventListener('hashchange',function(){
+    var hash=location.hash.slice(1);
+    if(!hash||hash==='archive') showCollection(hash==='archive');
+    else if(det[hash]) openProp(hash);
+  });
+  showCollection(location.hash==='#archive');fit();
   function refreshFilters(){fill(sel.region,'region',uniq(props.map(function(p){return p.region}).filter(Boolean)));cities();hoods();['region','city','hood'].forEach(function(k){show(sel[k])})}
   var VIS=null;
   function loadAll(){

@@ -568,6 +568,34 @@
     run(); return run;
   }
 
+  var propertyMenu = [
+    ["crm-imoti.html", "Всички имоти", "home"],
+    ["crm-naemi.html", "Управление на наеми", "key"],
+    ["crm-imoti.html#archive", "Архив имоти", "archive"],
+    ["crm-nc.html", "Ново строителство", "building"]
+  ];
+  function currentPropertyLink() {
+    var page = location.pathname.split("/").pop();
+    return page === "crm-imoti.html" && location.hash === "#archive" ? page + "#archive" : page;
+  }
+  function syncPropertyLinks() {
+    var current = currentPropertyLink();
+    document.querySelectorAll("#ndside .sb-subi, #nd-mimo a").forEach(function (a) {
+      a.classList.toggle("on", a.getAttribute("href") === current);
+    });
+  }
+  function changePropertyView(e, href) {
+    if (!/crm-imoti\.html$/.test(location.pathname) || (href !== "crm-imoti.html" && href !== "crm-imoti.html#archive")) return false;
+    e.preventDefault();
+    var archive = href === "crm-imoti.html#archive", hash = archive ? "#archive" : "";
+    if (location.hash !== hash) history.pushState(history.state, "", location.pathname + location.search + hash);
+    syncPropertyLinks();
+    window.dispatchEvent(new CustomEvent("nd-property-view", {detail: archive ? "archive" : "all"}));
+    return true;
+  }
+  window.addEventListener("popstate", syncPropertyLinks);
+  window.addEventListener("hashchange", syncPropertyLinks);
+
   /* ---------- desktop: the bottom menu becomes a side panel on the left ---------- */
   var RAIL = 112;
   function sideRail() {
@@ -594,19 +622,21 @@
       var nav = document.createElement("nav"); nav.className = "sb-nav"; nav.setAttribute("aria-label", "Основна навигация");
       [].forEach.call(dock.querySelectorAll(".nv"), function (b) {
         var c = b.cloneNode(true); c.classList.add("sb-i");
-        /* „Имоти“ е падащо меню: Всички имоти · Управление на наеми · Архив имоти */
+        /* „Имоти“ е падащо меню: Всички имоти · Управление на наеми · Архив имоти · Ново строителство */
         if (c.getAttribute("data-nav") === "Имоти" || /crm-imoti\.html/.test(c.getAttribute("data-href") || "")) {
           var grp = document.createElement("div"); grp.className = "sb-grp";
-          var here = /crm-(imoti|naemi)\.html/.test(location.pathname);
+          var here = /crm-(imoti|naemi|nc)\.html/.test(location.pathname);
           c.removeAttribute("data-href"); c.setAttribute("aria-expanded", here ? "true" : "false"); c.classList.add("sb-dd");
           c.insertAdjacentHTML("beforeend", '<svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>');
           var sub = document.createElement("div"); sub.className = "sb-sub"; sub.hidden = !here;
-          var cur = location.pathname.split("/").pop() + location.hash;
-          var SI = { home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>' };
-          [["crm-imoti.html", "Всички имоти", "home"], ["crm-naemi.html", "Управление на наеми", "key"], ["crm-imoti.html#archive", "Архив имоти", "archive"]].forEach(function (o) {
+          var cur = currentPropertyLink();
+          var SI = { building: '<path d="M3 21h18M5 21V3h10v18m0-14h4v14M8 7h1m2 0h1m-4 4h1m2 0h1m-4 4h1m2 0h1"/>', home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>' };
+          propertyMenu.forEach(function (o) {
             var a = document.createElement("a"); a.className = "sb-subi" + (cur === o[0] ? " on" : ""); a.href = o[0];
             a.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SI[o[2]] + "</svg><span>" + o[1] + "</span>";
-            if (o[0] === "crm-imoti.html#archive" && /crm-imoti\.html$/.test(location.pathname)) a.addEventListener("click", function () { setTimeout(function () { location.reload(); }, 0); });
+            a.addEventListener("click", function (e) {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) changePropertyView(e, o[0]);
+            });
             sub.appendChild(a);
           });
           c.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); var open = sub.hidden; sub.hidden = !open; c.setAttribute("aria-expanded", open ? "true" : "false"); }, true);
@@ -643,10 +673,10 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sideRail); else sideRail();
 
   /* ---------- телефон/таблет: „Имоти“ в долното меню отваря същото меню като на компютър
-     (Всички имоти · Управление на наеми · Архив имоти), вдигнато над дока ---------- */
+     (Всички имоти · Управление на наеми · Архив имоти · Ново строителство), вдигнато над дока ---------- */
   (function mobImoti() {
     var pop = null, back = null;
-    var SI = { home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>' };
+    var SI = { building: '<path d="M3 21h18M5 21V3h10v18m0-14h4v14M8 7h1m2 0h1m-4 4h1m2 0h1m-4 4h1m2 0h1"/>', home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>' };
     function css() {
       if (document.getElementById("nd-mimo-css")) return;
       var st = document.createElement("style"); st.id = "nd-mimo-css";
@@ -665,16 +695,16 @@
     function open() {
       css(); close();
       var dock = document.getElementById("dock"), r = dock ? dock.getBoundingClientRect() : { top: innerHeight };
-      var cur = location.pathname.split("/").pop() + location.hash;
+      var cur = currentPropertyLink();
       back = document.createElement("div"); back.id = "nd-mimo-back"; back.addEventListener("click", close);
       pop = document.createElement("nav"); pop.id = "nd-mimo"; pop.setAttribute("aria-label", "Имоти");
       pop.style.bottom = (Math.max(0, innerHeight - r.top) + 12) + "px";
-      [["crm-imoti.html", "Всички имоти", "home"], ["crm-naemi.html", "Управление на наеми", "key"], ["crm-imoti.html#archive", "Архив имоти", "archive"]].forEach(function (o) {
+      propertyMenu.forEach(function (o) {
         var a = document.createElement("a"); a.href = o[0]; if (cur === o[0]) a.className = "on";
         a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SI[o[2]] + "</svg><span>" + o[1] + "</span>";
         a.addEventListener("click", function (e) {
           e.preventDefault(); close();
-          if (o[0] === "crm-imoti.html#archive" && /crm-imoti\.html$/.test(location.pathname)) { location.hash = "archive"; location.reload(); return; }
+          if (changePropertyView(e, o[0])) return;
           if (typeof window.goTo === "function" && o[0].indexOf("#") < 0) window.goTo(o[0]); else location.href = o[0];
         });
         pop.appendChild(a);
@@ -684,7 +714,7 @@
     window.addEventListener("click", function (e) {
       if (!e.target || !e.target.closest || window.NDRAIL) return;
       var b = e.target.closest("#dock .nv");
-      if (!b || !/crm-imoti\.html/.test(b.getAttribute("data-href") || "")) return;
+      if (!b || (b.getAttribute("data-nav") !== "Имоти" && !/crm-imoti\.html/.test(b.getAttribute("data-href") || ""))) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (pop) close(); else open();
     }, true);
