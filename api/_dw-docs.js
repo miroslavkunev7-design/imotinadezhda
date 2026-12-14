@@ -34,9 +34,9 @@ function periods(info){
  return [...out].sort()
 }
 function filename(info,ext){
- const p=periods(info),side={front:'Лице',back:'Гръб',both:'Лице и гръб'}[info.side];
+ const p=periods(info),side=info.kind==='id'?{front:'Лице',back:'Гръб',both:'Лице и гръб'}[info.side]:'';
  const label=(info.kind==='other'?String(info.title||'Документ').replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').slice(0,78):titles[info.kind])||'Документ';
- return [label,side||p.slice(0,8).map(bg).join(', ')||(C.validDate(info.date)?info.date:'')].filter(Boolean).join(' – ').slice(0,170)+'.'+ext
+ return [label,side||p.slice(0,8).map(k=>bg(k).replace(/ г\.$/,'').replace(/^./,z=>z.toUpperCase())).join(', ')||(C.validDate(info.date)?info.date:'')].filter(Boolean).join(' – ').slice(0,170)+'.'+ext
 }
 function match(cards,info,who){
  const result={ids:[],choices:[],status:'За проверка',periods:periods(info)};
@@ -51,7 +51,7 @@ function match(cards,info,who){
    const tag=type==='other'?k:type==='kvk'?'company':type;
    const per=n.period||p;
    if(n.type==='task'&&tag===kind&&!/плат[еи]|плащан|депозит|одобр|подпис|завер|потвърд|проверен/i.test(path.join(' '))){
-    const side=n.sides||(/гръб/i.test(n.label)?'back':/лице\b/iu.test(n.label)?'front':'');
+    const side=n.sides||(/гръб/i.test(n.label)?'back':/лице($|\s)/iu.test(n.label)?'front':'');
     if(kind==='id'&&(!info.side||info.side==='unknown'||side&&side!=='both'&&info.side!=='both'&&info.side!==side))return;
     if((kind==='bank'||kind==='annual')&&!per)return;
     if(per&&!result.periods.includes(per))return;
@@ -110,7 +110,7 @@ function extract(buf,ext){
 }
 function clean(raw){
  const kind=Object.hasOwn(titles,raw.kind)?raw.kind:'other';
- const info={kind,title:String(raw.title||'').slice(0,100),date:C.validDate(raw.date)?raw.date:'',side:['front','back','both'].includes(raw.side)?raw.side:'',owners:Array.isArray(raw.owners)?raw.owners.filter(v=>typeof v==='string').slice(0,6):[],identityClear:raw.identityClear===true,clear:raw.clear===true,complete:raw.complete===true,
+ const info={kind,title:String(raw.title||'').slice(0,100),date:C.validDate(raw.date)?raw.date:'',side:kind==='id'&&['front','back','both'].includes(raw.side)?raw.side:'',owners:Array.isArray(raw.owners)?raw.owners.filter(v=>typeof v==='string').slice(0,6):[],identityClear:raw.identityClear===true,clear:raw.clear===true,complete:raw.complete===true,
  ranges:Array.isArray(raw.ranges)?raw.ranges.filter(r=>r&&C.validDate(r.from)&&C.validDate(r.to)&&r.full===true).slice(0,120):[]};
  return info
 }

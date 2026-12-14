@@ -79,6 +79,7 @@ const redact=t=>String(t||'').replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b/gi,'[IBA
 function chosen(){const all=LLM.catalog();return all.find(m=>m.provider==='gemini'&&m.vision)||all.find(m=>m.provider==='gateway'&&m.vision&&/4\.1-mini/.test(m.id))||all.find(m=>m.vision)||fail('Няма настроен модел на Тед')}
 async function readFile(x,f){
  ok(typeof f.path==='string'&&f.path.startsWith('workspaces/'+x.user.id+'/'+x.deal+'/')&&/^[a-zA-Z0-9_-]{8,80}\.[a-z0-9]{1,10}$/.test(f.path.split('/').at(-1))&&f.path.split('/').length===4,'Невалиден файл');
+ ok(/\.(pdf|docx?|xlsx?|pptx?|csv|rtf|txt|md|tsv|json|jpe?g|png|gif|webp|heic|heif|avif|mp4|m4v|mov|webm|zip)$/i.test(f.path),'Неподдържан тип');
  const buf=await x.file(f.path);ok(buf.length>0&&buf.length<=52428800,'Празен или прекалено голям файл');
  const ext=f.path.split('.').pop(),hash=D.sha(buf);ok(hash===f.sha256,'Невалидна контролна сума');
  return {buf,ext,hash}
@@ -122,8 +123,12 @@ async function documentTool(x,name,a){
  const doc={docId:uid(),sha256:hash,name:label,original:str(f.original,330),origin:f.driveId?'Google Drive':'Устройство',driveId:f.driveId?str(f.driveId,160):'',path:f.path,mime:str(f.mime||'application/octet-stream',150),size:buf.length,folder:'dw_'+x.deal+'_'+info.kind,folderTitle:D.titles[info.kind],dealTitle:x.d.title,kind:info.kind,side:info.side,periods:match.periods,date:info.date,status:match.status,identity:who,taskIds:match.ids,cardIds:x.state.cards.filter(c=>walk([c]).some(n=>match.ids.includes(n.id))).map(c=>c.id),choices:match.choices,client_id:x.client,deal_id:x.deal};
  const changed=D.link(x.state.cards,doc,match.ids);
  x.doc=doc; x.changed=true; x.dirty=true;
+ if(changed.length){
+  const view=x.state.expanded||(x.state.expanded={});
+  for(const n of walk(x.state.cards))if(n.children?.length&&walk(n.children).some(k=>changed.includes(k.id)))view[n.id]=true;
+ }
  const status=warning|| (changed.length?'Отметнати задачи • '+changed.length:match.choices.length?'Към коя графа да го свържа?':who==='unknown'?'Не успях да потвърдя титуляря. Документът остава за проверка.':doc.status==='Непълен'?'Не са налице всички изисквани страни или пълни периоди.':'Няма еднозначна задача. Прегледайте файла.');
- message(x,doc.original,'user',{docId:doc.docId});message(x,label+' · '+status,'assistant',{docId:doc.docId});x.description='Прикачване · '+label;
+ message(x,doc.original,'user',{docId:doc.docId});message(x,label+' · '+status,'assistant',{docId:doc.docId,ids:changed});x.description='Прикачване · '+label;
  return {...result,status:doc.status,docId:doc.docId,changed}
 }
 
@@ -137,7 +142,7 @@ function localCommand(text,focus,cards){
  const t=text.trim(),r=/(?:създай|направи).*(?:карта|план)/i.test(t),m=t.match(/(\d{1,3})\s*месец/i),n=m?Number(m[1]):0;
  if(r&&/банков.*извлечен/i.test(t)&&n&&/документ/i.test(t)&&/разход/i.test(t)&&/имот/i.test(t)&&!/\d{4}/.test(t)&&t.length<172){
   const node={label:'План на сделката',children:[{type:'section',label:'Информация за имота',children:[{type:'note',label:'Имот',value:''}]},{type:'section',label:'Документи',children:[{type:'section',label:'Банкови извлечения',docKind:'bank',children:C.checklist(periodEnd(n),n,false,'bank').map(({id,children,...rest})=>rest)}]},{type:'calculator',label:'Разходи',op:'sum',children:[{type:'amount',label:'Разход',value:0}]}]};
-  return {ops:[{name:'create_interactive_card',args:{node}}],text:'Използвах последните '+n+' завършени месеца до '+C.bg(C.period(C.day().slice(0,7),-1))+'.'}
+  return {ops:[{name:'create_interactive_card',args:{node}}],text:'Използвах последните '+n+' завършени месеца до '+C.bg(C.period(C.day().slice(0,7),-1))}
  }
  const id=focus||cards.at(-1)?.id;
  const add=t.match(/^добави (?:най-отдолу )?графа [„"']?([^„"”']{1,70})[”"']?[.!]?$/i);
@@ -177,7 +182,7 @@ async function converse(x,a){
  message(x,text,'user',{focus});delete st.pending;
  if(!ops.length){
   const edit=/създай|добави|направи|премести|промени|махни|отбележи|изтрий|маркирай|редактирай/i.test(text);
-  message(x,edit&&!String(answer).includes('?')?'Не е изпълнена промяна. Уточнете картата, полето или стойността.':String(answer||'Коя графа да използвам?').slice(0,8000));return {method,applied:0}
+  message(x,(edit||/добавих|направих|създадох|записах|актуализирах|изтрих|маркирах|отметнах/i.test(answer))&&!String(answer).includes('?')?'Не е изпълнена промяна. Уточнете картата, полето или стойността.':String(answer||'Коя графа да използвам?').slice(0,8000));return {method,applied:0}
  }
  for(const o of ops)validate(o.name,o.args);
  if(ops.some(o=>risky(x,o.name,o.args))){

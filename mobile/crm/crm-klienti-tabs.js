@@ -89,7 +89,7 @@
     var G = U.group;
     var html =
       G("Основна информация", "user", "nd/ph17.jpg",
-        fld({ id: "k-name", label: "Име", icon: "user-round", value: c.name, required: true, wide: true }) +
+        fld({ id: "k-name", label: "Име и фамилия", icon: "user-round", value: c.name, required: true }) +
         fld({ id: "k-phone", label: "Телефон", icon: "phone", value: c.phone, type: "tel", required: true }) +
         fld({ id: "k-mail", label: "Имейл", icon: "mail", value: c.email, type: "email" }) +
         fld({ id: "k-egn", label: "ЕГН", icon: "id-card", value: c.egn }), { lw: 120 }) +
@@ -115,9 +115,9 @@
         fld({ id: "k-source", label: "Източник", icon: "tag", type: "select", value: c.source, options: SOURCES }) +
         fld({ id: "k-notes", label: "Бележки", icon: "file-text", value: c.notes, type: "ta", wide: true, ph: "Изисквания, предпочитания…" }), { lw: 120 });
     U.open({
-      title: isNew ? (scanned ? "Нов клиент – сканиран" : "Нов клиент") : "Редакция – " + c.name, icon: isNew ? "user-plus" : "square-pen", photo: "nd/ph13.jpg", html: html,
+      view: false, title: isNew ? (scanned ? "Нов клиент – сканиран" : "Нов клиент") : "Редакция – " + c.name, icon: isNew ? "user-plus" : "square-pen", photo: "nd/ph13.jpg", html: html,
       required: ["k-name", "k-phone"],
-      ready: function (x) { var cs = x.q("k-city"), hl = x.q("k-hoods"); if (cs && hl) cs.addEventListener("input", function () { hl.innerHTML = hoodOpts(cs.value); }); },
+      ready: function (x) { if(window.NDRecords) window.NDRecords.mount(x,"client"); var cs = x.q("k-city"), hl = x.q("k-hoods"); if (cs && hl) cs.addEventListener("input", function () { hl.innerHTML = hoodOpts(cs.value); }); },
       validate: function (g) {
         var m = g("k-mail");
         if (m && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) return "Проверете имейла.";

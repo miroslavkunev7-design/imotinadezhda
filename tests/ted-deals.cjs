@@ -18,6 +18,7 @@ assert.equal(D.match(st.cards,doc,'unknown').ids.length,0);assert.deepEqual(D.ma
 assert.equal(D.filename(doc,'pdf'),'Регистрация на фирмата – KVK.pdf');
 const s2=blank();const cc=C.make({type:'card',label:'Банкови извлечения'});s2.cards=[cc];cc.children=C.checklist('2026-01',12,false,'bank');
 const info={kind:'bank',clear:true,complete:true,ranges:[{from:'2026-10-01',to:'2026-10-31',full:true}]};
+assert.equal(D.filename({...info,side:'front'},'pdf'),'Банково извлечение – Октомври 2026.pdf');
 const single=D.match([cc],info,'match');assert.deepEqual(single.ids,[cc.children[9].id]);D.link([cc],{kind:'bank',docId:'1'},single.ids);
 assert.deepEqual(C.progress(cc),{total:12,done:1,left:11,percent:8});
 info.ranges=[{from:'2026-01-21',to:'2026-08-02',full:true}];const six=D.match([cc],info,'match');assert.equal(six.ids.length,6);

@@ -97,3 +97,34 @@
 .dw-offline{max-width:860px;margin:2em auto;padding:1em}
 .dw-offline .dw-card>.dw-head{background:var(--satin)}
 @media print{.dw-offline button.dw-more,.dw-offline>button{display:none}.dw-offline .dw-card{overflow:visible}}
+
+html.desk body.nd-clients #mwin #mcv.tab #m-tabhost:has(>.dw){grid-area:5/1/6/-1!important;width:auto!important;align-self:start!important}
+html.desk body.nd-clients #mwin #mcv.tab:has(#m-tabhost>.dw) .m-act{grid-area:6/1/7/-1!important}
+html body.nd-clients #mwin #mcv.tab:has(#m-tabhost>.dw) #m-tabhost{scroll-margin-top:8px}
+html body #mwin #mcv.tab:has(#m-tabhost>.dw) .m-actions{scrollbar-width:thin}
+html body .dw .dw-top{background-image:linear-gradient(105deg,#fffcf8 20%,#fffaf4ee 55%,#fff8ef90),url(assets/agreements/15.webp)}
+html body .dw .dw-top .dw-row:not(.dw-strip) .dw-small{margin-right:1em}
+.dw .dw-calendar .dw-days{display:grid;grid-template-columns:repeat(7,1fr);gap:.15em;font-size:.88em;text-align:center;padding:.3em}
+.dw-calendar .dw-days button{padding:.1em}
+.dw .dw-calendar .dw-days button:disabled{opacity:.94;border:none;color:#716364}
+.dw .dw-calendar .dw-days button.dw-primary{background:var(--satin);color:#fff}
+.dw .dw-track{display:grid;grid-template-columns:minmax(5em,auto) 1fr;gap:.45em;border-left:3px solid #d6b77c;padding:.4em;font-size:.93em}
+.dw .dw-track b{color:#6b001e}
+.dw .dw-source button:disabled{opacity:.8;background:#f4efe9}
+.dw .dw-menu>small{grid-column:1/-1}
+.dw .dw-top .dw-row select{max-width:100%}
+.dw .dw-files>label{display:flex;gap:.25em}
+.dw .dw-file{white-space:normal;word-break:break-word}
+.dw .dw-load{margin:auto}
+.dw .dw-title .dw-rate{margin-left:auto}
+.dw .dw-links{font-size:.92em;display:flex;flex-wrap:wrap;gap:.25em}
+.dw .dw-input .dw-text textarea{border:1px solid #d7c6ba}
+.dw .dw-compose .dw-text button.nd-dct svg{stroke:currentColor}
+.dw .dw-compose .dw-text button.nd-dct.rec{color:#fff}
+@media(min-width:1000px){.dw .dw-welcome{max-width:44em;margin:1.6em auto}.dw .dw-top{padding:.5em 1em}.dw .dw-meta{padding:.4em 1em}.dw .dw-strip{font-size:1em}.dw .dw-card{padding-inline:.8em}.dw .dw-card>.dw-head{margin-inline:-.82em}.dw .dw-input{padding-inline:.3em}.dw .dw-menu{max-width:32em}}
+
+.dw .dw-card{background:linear-gradient(100deg,#fff 26%,#fffffff2 56%,#ffffffcc 85%,#ffffff88),url(assets/agreements/15.webp) right top/auto 27em no-repeat,#fff}
+.dw .dw-card>.dw-head .dw-more{min-width:0;width:auto;font-size:.88em;padding:.35em;white-space:normal;height:auto}
+.dw .dw-read{color:#140c0a;font-weight:750;white-space:pre-wrap;overflow-wrap:anywhere;max-width:65%;margin:.3em .2em}
+.dw .dw-card .dw-node{border-color:#d6af60a3}
+.dw .dw-editor :is(input,textarea,select){background:#faf6ef;border:1px solid #bba899;color:#130f10}

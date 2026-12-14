@@ -502,7 +502,35 @@
         '<div class="wide ct-acts"><button type="button" class="ct-btn" data-gen>' + U.ic("file-pen") + 'Генерирай договора</button><button type="button" class="ct-btn alt" data-print' + (generated ? "" : " disabled") + ">" + U.ic("printer") + 'Печат / PDF</button><button type="button" class="ct-btn alt" data-save' + (generated ? "" : " disabled") + ">" + U.ic("save") + 'Запази в документите на клиента</button></div>' +
         '<div class="wide ct-prev" id="ct-prev"><div class="ndempty">Изберете договор, клиент и имот и натиснете „Генерирай договора“. Данните се взимат от картите им.</div></div>';
     }
-    function render() { defaults(); generated = false; ctx.rerender(form()); }
+    var presentation, currentSection=0;
+    function snapshot() {
+      read();
+      var sp=spec(kind,f), p=propOf()||{}, terms=[], rows=[], variant=kind==="pre"&&VARIANTS.find(function(v){return v[0]===String(f.variant||1)});
+      function cell(label,value,icon,sub,hero){return {label:label,value:String(value||""),icon:icon,sub:sub||"",hero:!!hero};}
+      function amount(v){return has(v)?num(v).toLocaleString("bg-BG",{maximumFractionDigits:2})+" €":"";}
+      rows.push([cell("",f.date?bgDate(f.date):"","calendar"),cell("",f.place,"pin")]);
+      var cost=(sp.sums||[]).find(function(item){return item[0]==="price";}), deposit=(sp.sums||[]).find(function(item){return item[0]==="deposit";});
+      var price=has(f.price)?f.price:priceFits(kind,propOf())?p.price:null;
+      var desc=[p.hood,p.city,p.area?p.area+" м²":""].filter(Boolean).join(" · ");
+      var prop=[cell("Имот",p.title||f.propAddr||f.propDesc,"house",desc)];
+      if(cost||deposit)prop.push(cell(cost?cost[1].replace(/\s*€$/,""):deposit[1].replace(/\s*€$/,""),amount(cost?price:f.deposit),"coins",cost&&deposit&&has(f.deposit)?deposit[1].replace(/\s*€$/,"")+" "+amount(f.deposit):"",true));
+      rows.push(prop);
+      var who=[];
+      if(sp.seller)who.push(cell(sp.seller,PT.seller.name));
+      if(sp.client)who.push(cell(sp.client,PT.client.name));
+      rows.push(who);
+      ["prop","sums","terms","other","parties"].forEach(function(k){(sp[k]||[]).forEach(function(a){var v=f[a[0]];if(has(v)&&a[0]!=="price"&&a[0]!=="deposit")terms.push(cell(a[1],a[2]==="date"?bgDate(v):v))})});
+      if(has(f.extra))terms.push(cell("Допълнителни условия",f.extra));
+      return {title:variant?"Предварителен договор":typeOf(kind)[1],subtitle:variant?"Покупко-продажба   •   "+variant[1]:"",rows:rows,extra:terms};
+    }
+    function render() {
+      if(presentation)presentation.dispose();
+      defaults(); generated = false; ctx.rerender(form());
+      if(window.NDRecords && ctx.isCurrent()){
+        ctx.onSelect=function(i){currentSection=i};
+        presentation=window.NDRecords.mount(ctx,"contract",snapshot,currentSection);
+      }
+    }
     function read() {
       if (!ctx || !ctx.body) return;
       [].forEach.call(ctx.body.querySelectorAll("[id^=ct-]"), function (el) {
@@ -547,6 +575,7 @@
     function print() { var w = window.open("", "_blank"); if (!w) { D.say("Разрешете изскачащите прозорци"); return; } w.document.open(); w.document.write(lastHtml.replace("</body>", "<script>setTimeout(function(){print()},400)<\/script></body>")); w.document.close(); }
     function save() {
       if (!lastHtml) return;
+      var view=presentation, values=snapshot();
       var c = pick(f.client_id) || (PT.seller.src === "crm" ? pick(PT.seller.id) : null), p = propOf(), id = D.newId();
       var name = lastTitle.replace(/[\\/:*?"<>|]+/g, "-") + ".html", file = new File([lastHtml], name, { type: "text/html" });
       var path = (c ? "clients/" + c.id + "/contracts/" : "contracts/") + Date.now() + "-" + kind + "-" + id + ".html", at = new Date().toISOString();
@@ -564,9 +593,9 @@
               }
             }
           }
-          return D.put("contracts", { id: id, kind: kind, title: lastTitle, client_id: f.client_id && f.client_id !== MANUAL ? f.client_id : "", client: PT.client.name || "", seller_id: PT.seller.src === "crm" ? PT.seller.id : "", seller: PT.seller.name || "", prop_id: f.prop_id || "", prop_code: p ? p.code || "" : "", prop: p ? p.title || "" : "", date: f.date, pages: lastPages, fields: fields, path: path, document_id: doc ? doc.id : "", at: at, by: (D.user && D.user.email) || "" }).catch(function () { return null; }); })
+          return D.put("contracts", { id: id, kind: kind, title: lastTitle, client_id: f.client_id && f.client_id !== MANUAL ? f.client_id : "", client: PT.client.name || "", seller_id: PT.seller.src === "crm" ? PT.seller.id : "", seller: PT.seller.name || "", prop_id: f.prop_id || "", prop_code: p ? p.code || "" : "", prop: p ? p.title || "" : "", date: f.date, pages: lastPages, fields: fields, path: path, document_id: doc ? doc.id : "", at: at, by: (D.user && D.user.email) || "" }); })
         .then(function () { return c ? D.put("activities", { client_id: c.id, client: c.name, icon: "file-pen", text: "Изготвен договор: " + lastTitle, at: at }) : null; })
-        .then(function () { D.say(c ? "Договорът е запазен при документите на " + c.name : "Договорът е запазен в регистъра на договорите"); }).catch(function (e) { D.say("Грешка: " + ((e && e.message) || e)); });
+        .then(function () { if(view && view===presentation && ctx.isCurrent() && JSON.stringify(values)===JSON.stringify(snapshot()))view.saved(values); D.say(c ? "Договорът е запазен при документите на " + c.name : "Договорът е запазен в регистъра на договорите"); }).catch(function (e) { D.say("Грешка: " + ((e && e.message) || e)); });
     }
     /* ---- „Дописване на асистента“: диктовка → оформена подточка в „Допълнителни условия“ ---- */
     var rec = null, recStream = null, recT0 = 0;

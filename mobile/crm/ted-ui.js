@@ -66,7 +66,7 @@ function NodeView({n,ctx,parent,level=0}    ){
  const first=task?h('label',{className:'dw-task'},h('input',{type:'checkbox',checked:!!n.done,'aria-label':n.label,onChange:()=>op('set_checkbox_status',{done:!n.done})}),h('span',null,n.label)):
  btn(h(R.Fragment,null,h('span',{className:'dw-icon','aria-hidden':true},root?'▤':money?'€':type==='chart'?'▥':type==='calculator'?'∑':type==='deadline'?'◷':branch?'▱':'·'),h('span',null,n.label),branch&&h(Progress,{node:n}),branch&&h('span',{'aria-hidden':true},expanded?'⌃':'⌄')),toggle,'dw-title',branch?{'aria-expanded':!!expanded}:{});
  const date=delta!==null&&el('dw-due',n.due.split('-').reverse().join('.')+(n.remind?' · '+(n.time||'10:00')+' 🔔':'')+' · '+(n.done?'Готово':delta===0?'Днес':delta<0?'Закъснение '+Math.abs(delta)+' дни':delta===1?'Утре':'След '+delta+' дни'));
- const value=money?el('dw-money',control(id,n.label,n.value||0,(v       )=>{try{update({value:C.num(v)})}catch{ctx.notice('Проверете сумата')}},{inputMode:'decimal'}),n.unit||'€'):
+ const value=!edit&&!offline&&['amount','note','rule'].includes(type)?el('dw-read',money?eur(n.value||0,n.unit):n.value||'—'):money?el('dw-money',control(id,n.label,n.value||0,(v       )=>{try{update({value:C.num(v)})}catch{ctx.notice('Проверете сумата')}},{inputMode:'decimal'}),n.unit||'€'):
  type==='counter'?el('dw-row',btn('−',()=>update({value:Number(n.value||0)-1})),h('strong',null,n.value||0),btn('+',()=>update({value:Number(n.value||0)+1}))):
  type==='select'?h('select',{'aria-label':n.label,value:n.value||'',onChange:(e    )=>update({value:e.target.value})},['',...(n.options||[])].map((o       )=>h('option',{key:o,value:o},o||'Изберете'))):
  type==='table'?h(Grid,{n,update}):
@@ -86,7 +86,7 @@ function NodeView({n,ctx,parent,level=0}    ){
   !offline&&btn('Премахни',()=>op('remove_card_component',{}),'dw-danger'),btn('Готово',()=>setEdit(false),'dw-primary')
  );
  return h('section',{className:'dw-unit dw-'+color+(root?' dw-card':'')+(selected===id?' dw-focus':'')+(n.done?' dw-checked':''),'data-node':id},
-  el('dw-head',first,money&&value,btn('⋯',()=>{setEdit(!edit);choose(id)},'dw-more',{'aria-label':(root?'Редактирай карта':'Редактирай')+' · '+n.label,'aria-expanded':edit})),
+  el('dw-head',first,money&&value,btn(root&&!edit?'✎ Редактирай':'⋯',()=>{setEdit(!edit);choose(id)},'dw-more',{'aria-label':(root?'Редактирай карта':'Редактирай')+' · '+n.label,'aria-expanded':edit})),
   date,editor,
   (!nested||expanded)&&h(R.Fragment,null,!money&&value,n.status&&el('dw-tag',n.status),fileLinks,
    ['photo','document','video'].includes(type)&&!offline&&btn('Прикачи към графата',()=>attach(id)),
@@ -198,7 +198,7 @@ async function frames(file     ){
  return result
 }
 
-const revision='20261214dw1';
+const revision='20261214dw2';
 async function request(client       ,deal       ,version       ,tool       ,args    ={})                   {
  const token=await D.token();if(!token)throw Error('Влезте отново в CRM.');
  const r=await fetch('/api/assistant',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({skill,client,deal,version,tool,args}),signal:AbortSignal.timeout(113000)});
@@ -350,7 +350,7 @@ function App({client,form}    ){
    warn&&el('dw-error',h('span',{role:'status'},warn),btn('×',()=>notice(''),'dw-more',{'aria-label':'Прибери'})),
    (busy||progress>0)&&el('dw-state',h('progress',{...progress?{value:progress,max:1}:{}}),h('span',{role:'status'},busy)),
    drive&&h(Drive,{...drive,client:x.driveClient,close:()=>picker(null)}),
-   menu&&el('dw-menu',...['От устройството','От Google Drive'].map((source       ,i       )=>el('dw-source',h('strong',null,source),...['Файлове','Снимки','Видео'].map((label       ,j       )=>btn(label,()=>{if(i){picker({mode:['file','image','video'][j],done:stage});toggle(false)}else selectors.current[j].click()},'',{'aria-label':'Прикачи '+label.toLowerCase()+' '+source.toLowerCase()}))))),
+   menu&&el('dw-menu',...['От устройството','От Google Drive'].map((source       ,i       )=>el('dw-source',h('strong',null,i&&!x.driveClient?'Google Drive · не е свързан':source),...['Файлове','Снимки','Видео'].map((label       ,j       )=>btn(label,()=>{if(i){picker({mode:['file','image','video'][j],done:stage});toggle(false)}else selectors.current[j].click()},'',{disabled:!!i&&!x.driveClient,'aria-label':'Прикачи '+label.toLowerCase()+' '+source.toLowerCase()}))))),
    ['','image/*,.heic,.heif','video/*,.mov,.mp4'].map((accept,i)=>h('input',{key:i,type:'file',multiple:true,accept,hidden:true,'data-nodictate':'',ref:(v    )=>selectors.current[i]=v,onChange:(e    )=>{stage([...e.target.files].map(file=>({file})));e.target.value=''}})),
    !!queue.length&&el('dw-queue',...queue.map((q    )=>btn(q.file.name+' ×',()=>files(queue.filter((v    )=>v.key!==q.key)),'',{key:q.key,disabled:!!busy,'aria-label':'Премахни '+q.file.name}))),
    docTarget&&btn('Към '+docTarget.label+' · ×',()=>link('')),
@@ -368,11 +368,12 @@ function mount(client    ,form    ){
  const place=document.getElementById('m-tabhost') ,host=document.createElement('div');host.className='dw';place.append(host);
  const root=W.ReactDOM.createRoot(host);mounted={root,host};
  const size=()=>{if(!host.isConnected)return;const k=host.getBoundingClientRect().width/(host.offsetWidth||1)||.4;const h=document.getElementById('mwin')?.clientHeight||innerHeight;
- host.style.setProperty('--dw-h',Math.round(Math.max(385,Math.min(innerHeight*.82,h-24))/k)+'px');
+ host.style.setProperty('--dw-h',Math.round(Math.max(320,Math.min(innerHeight*.82,h-(document.documentElement.classList.contains('desk')?82:24)))/k)+'px');
  host.style.setProperty('--dw-font',Math.min(40,Math.max(20,14/k))+'px')};
  const ob=new ResizeObserver(size);ob.observe(document.getElementById('mwin') );size();const teardown=unmount;
  const back=()=>{ob.disconnect();teardown();form()};
- mounted.ob=ob;root.render(h(App,{client,form:back}))
+ mounted.ob=ob;root.render(h(App,{client,form:back}));
+ requestAnimationFrame(()=>{if(host.isConnected&&document.documentElement.classList.contains('desk'))document.querySelector('#mwin .m-actions')?.scrollIntoView({block:'start'})})
 }
 W.NDDealWorkspace={mount,unmount:()=>{mounted?.ob?.disconnect();unmount()},skill};
 if(W.NDAsh){W.NDAsh[skill]=W.NDDealWorkspace}
