@@ -537,7 +537,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   html:not(.desk) #canvas .c-filter-toggle{flex:1}
 }
 </style>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r24">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r25">
 </head>
 <body class="nd-frame nd-clients">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -889,7 +889,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
 <script src="../places.js"></script>
-<script src="crm-klienti-tabs.js?v=20261214r24"></script>
+<script src="crm-klienti-tabs.js?v=20261214r25"></script>
 <script src="crm-doclists.js"></script>
 <script src="crm-scan.js"></script>
 <script>
@@ -1283,7 +1283,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 
   /* ---------- toast + misc buttons ---------- */
   var t=document.getElementById('toast'),timer;
-  function say(s){t.textContent=s;t.classList.add('show');clearTimeout(timer);timer=setTimeout(function(){t.classList.remove('show')},2200)}
+  function say(s,ms){t.textContent=s;t.classList.add('show');clearTimeout(timer);timer=setTimeout(function(){t.classList.remove('show')},Number(ms)||2200)}
   document.querySelectorAll('[data-msg]').forEach(function(b){b.addEventListener('click',function(){say(b.getAttribute('data-msg'))})});
   document.querySelector('[data-focus="q-sales"]').addEventListener('click',function(){
     var search=document.querySelector('.nd-find-person label:not([hidden]) input');
@@ -1331,7 +1331,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   window.NDKTabs.init({say:say,list:function(){return clients},refresh:loadAll,reopen:function(id){if(!win.hidden&&win.dataset.id===id)open(id,lastFocus);},closeCard:function(){if(!win.hidden)close()}});
   document.querySelectorAll('[data-new]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();var cat=b.getAttribute('data-new');window.NDScan.menu(b,'client',{manual:function(){window.NDKTabs.edit(null,cat)},scanned:function(f,file){window.NDKTabs.edit(null,(f&&(f.cat==='rent'||f.cat==='sales'))?f.cat:cat,f,file)}})})});
   function afterList(){
-    var h=(location.hash||'').slice(1);if(h==='new'){document.querySelector('[data-kcat="sales"]').click();try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('[data-new="sales"]');if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){nb.click()},250)}},150)}else if(h){var client=clients.find(function(c){return c.id===h});if(client){document.querySelector('[data-kcat="'+(client.cat==='rent'?'rent':'sales')+'"]').click();open(h)}}
+    var h=(location.hash||'').slice(1);if(h==='new'){try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('.cpanel:not([hidden]) [data-new]');if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){nb.click()},250)}},150)}else if(h){var client=clients.find(function(c){return c.id===h});if(client){document.querySelector('[data-kcat="'+(client.cat==='rent'?'rent':'sales')+'"]').click();open(h)}}
   }
   ND.ready().then(loadAll).then(afterList).catch(function(){clientState='error';REF.sales();REF.rent()});
 })();

@@ -1464,3 +1464,28 @@ html body.nd-clients #mwin #mcv .v3-quick {background:var(--nd-silk),url(assets/
 @media screen {
 .nd-clients #mwin #mcv .m-actions button[data-act="Договор"]{font-weight:800}
 }
+
+@media screen {
+html body #nd-fwin #nd-f-body .ndg:has(#k-name)>.ndg-img {--ndv-section-photo:url(assets/nd/ph29.webp);background-image:url(assets/nd/ph29.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#k-cat)>.ndg-img {--ndv-section-photo:url(assets/nd/ph38.webp);background-image:url(assets/nd/ph38.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#k-pay)>.ndg-img {--ndv-section-photo:url(assets/nd/ph47.webp);background-image:url(assets/nd/ph47.webp)!important}
+html body #nd-fwin #nd-f-body .ndg:has(#k-source)>.ndg-img {--ndv-section-photo:url(assets/agreements/12.webp);background-image:url(assets/agreements/12.webp)!important}
+.nd-clients #toast {white-space:pre-line;overflow-wrap:anywhere;max-width:min(94vw,560px);width:max-content;line-height:1.35;z-index:210}
+.nd-clients .nds-pop [data-a] {padding-block:14px;height:auto;min-height:60px}
+.nd-clients .nds-pop [data-a=manual]{border-inline-start:5px solid var(--ndv-wine)}
+.nd-clients .nds-pop [data-a=scan]{border-inline-start:5px solid #ca9e54}
+html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg .ef {grid-template-columns:minmax(0,1fr);gap:8px}
+html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg .el {font-weight:700!important;min-height:28px;display:flex}
+html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg .in {min-height:56px}
+html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg-f {gap:14px!important}
+html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg:has(#k-budget) {border-left:5px solid var(--ndv-wine)}
+html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg:has(#k-source) {border-left:5px solid var(--nd-line)}
+@media(max-width:600px){
+ html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg .el {font-size:35px!important}
+ html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg .in {min-height:98px;font-size:39px!important}
+ html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg-h {font-size:42px!important;white-space:normal!important;line-height:1.2!important}
+ html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg .ef {gap:10px;padding-block:12px}
+ html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg-f {gap:18px!important}
+ html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ef:has(:is(#k-phone,#k-mail,#k-source,#k-pay,#k-next,#k-type)) {grid-column:1/-1}
+}
+}

@@ -78,8 +78,8 @@
       uploaded = true;
       return D.put("documents", { client_id: c.id, client: c.name, name: file.name || "Сканиран документ", folder: "Сканиран документ", path: path, mime: file.type, size: file.size, at: new Date().toISOString() });
     }).then(function () { return log(c, "file-text", "Сканиран документ: " + (file.name || "")); }).then(function () { return ""; }, function () {
-      return uploaded ? "Клиентът е добавен. Файлът е качен, но не е потвърден в „Документи“." :
-        "Клиентът е добавен. Файлът не е качен. Опитайте от „Документи“.";
+      return uploaded ? "Файлът е качен, но не е потвърден в „Документи“. Проверете досието." :
+        "Файлът не е качен. Опитайте от „Документи“ в досието.";
     });
   }
   function hoodOpts(city) { return PL ? (PL.PLACES[PL.city(city)] || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") : ""; }
@@ -135,8 +135,11 @@
         if (isNew) o.contact_at = new Date().toISOString();
         return D.put("clients", o).then(function (saved) {
           return log(saved, isNew ? "user-plus" : "square-pen", isNew ? (scanned ? "Създаден клиент от сканиране" : "Създаден клиент") : "Обновени данни на клиента").then(function () { return isNew ? attachScan(saved, scanFile) : null; }).then(function (warning) {
-            K.say(warning || (isNew ? "Клиентът е добавен" : "Промените са запазени"));
-            return after(saved);
+            var result=isNew?"Клиентът е добавен.":"Промените са запазени.";
+            if(isNew && scanFile) result+="\n"+(warning||"Документът е прикачен.");
+            return after(saved).then(function(){K.say(result,warning?12000:6000)},function(){
+              K.say(result+"\nСписъкът не се обнови. Презаредете го преди нов запис.",14000);
+            });
           });
         });
       },
