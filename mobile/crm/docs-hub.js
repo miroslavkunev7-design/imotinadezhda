@@ -81,7 +81,7 @@ function Reader({row,back,edit}    ){
    draft&&btn('Изтегли TXT',()=>download(new Blob(['\uFEFF',draft.text],{type:'text/plain;charset=utf-8'}),titleFor(row)+'.txt'),'download'),
    draft&&btn('Печат / PDF',()=>{try{printDraft(draft)}catch(e){warn(e.message)}},'printer'),
    draft&&url&&btn(source?'Текст':'Виж оригинала',()=>original(!source),'paper'),
-   !loading&&row.document_id&&url&&(!draft||source)&&!recognized&&btn(reading?'Тед разчита…':'Разчети с Тед',ocr,'generate',{disabled:reading,className:draft?'':'dh-wine'}),
+   !loading&&row.section!=='translations'&&row.document_id&&url&&(!draft||source)&&!recognized&&btn(reading?'Тед разчита…':'Разчети с Тед',ocr,'generate',{disabled:reading,className:draft?'':'dh-wine'}),
    row.path&&btn('Оригинал'+(t?' · '+t.toUpperCase():''),getFile,'download')),
   h('div',{className:'dh-caption'},h('h2',null,titleFor(row)),h('p',null,[typeLabel(row),byDate(row),fileLabel(row)].filter(Boolean).join(' · '))),
   loading&&h('p',{role:'status'},'Отварям документа…'),warning&&h('p',{role:'alert'},warning),
@@ -89,52 +89,6 @@ function Reader({row,back,edit}    ){
   recognized&&h('p',{className:'dh-note'},recognized),
   source&&url&&(pdf?h('iframe',{src:url,title:'Оригинален PDF',className:'dh-pdf'}):h('img',{src:url,alt:titleFor(row),className:'dh-picture'})),
   !source&&draft&&h('article',{className:'dh-paper'},draft.header&&h('img',{src:draft.header,alt:'Шапка'}),h('div',null,draft.text)));
-}
-function Translation({docs,mode,cancel,saved,task}    ){
- const [clients,setClients]=state([]),[working,work]=state(''),[warning,warn]=state(''),[pick,setPick]=state(''),[target,lang]=state('bg'),[client,choose]=state(''),[file,attach]=state(null);
- const translate=mode==='translate';
- const candidates=docs.filter((d    )=>d.path&&/^(pdf|jpe?g|png)$/.test(ext(d)));
- const uploading=!translate||!pick;
- effect(()=>{let alive=true;D.load('clients').then((all    )=>{if(alive)setClients(all)}).catch(()=>{if(alive)warn('Клиентите не се заредиха.')});return ()=>{alive=false}},[]);
- async function submit(e    ){
-  e.preventDefault();if(working)return;
-  warn('');work('Подготовка…');task(true);
-  try{
-    let id=pick;
-    if(uploading){
-      if(!file?.size||file.size>52428800)throw Error('Изберете непразен файл до 50 MB.');
-      const suffix=(file.name.split('.').pop()||'').toLowerCase();
-      if(!(translate?/^(pdf|jpe?g|png)$/:/^(pdf|jpe?g|png|docx|txt)$/).test(suffix))throw Error('Изберете поддържан формат.');
-      const c=clients.find((r    )=>r.id===client);
-      if(client&&!c)throw Error('Изберете клиент от списъка.');
-      const path=(c?'clients/'+c.id+'/':'')+'translations/'+D.newId()+'.'+suffix;
-      work('Качване…');await D.upload(path,file);
-      const entry=await D.put('documents',{path,client_id:c?.id||'',client:c?.name||'',name:file.name,mime:file.type,size:file.size,at:new Date().toISOString(),folder:translate?'Оригинали за превод':'Преводи'});
-      id=entry.id;if(translate)setPick(id);
-    }
-    if(translate){
-      work('Тед превежда документа…');
-      const token=await D.token();
-      const response=await fetch('/api/tools',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({tool:'documents.translate',input:{doc_id:id,target,append_original:false}})});
-      const value=await response.json().catch(()=>null);
-      if(!response.ok||!value?.ok||!value.result?.document_id)throw Error(value?.error||'Няма потвърден превод. Проверете списъка преди нов опит.');
-    }
-    saved(translate?'Автоматичният превод е записан за преглед.':'Документът е записан.');
-  }catch(e){warn(e.message||'Грешка при записа. Опитайте отново.')}
-  finally{task(false);work('')}
- }
- return h('form',{className:'dh-trans',onSubmit:submit},
-  h('h2',null,translate?'Превод с Тед':'Качване на готов превод'),
-  translate&&h('p',null,'Тед ще обработи избрания файл с AI и ще запише PDF за преглед. Автоматичният превод няма заверка.'),
-  translate&&h('label',null,'Оригинал',h('select',{value:pick,disabled:!!working,onChange:(e    )=>{setPick(e.target.value);attach(null)}},
-    h('option',{value:''},'Качи от устройството'),pick&&!candidates.some((d    )=>d.id===pick)&&h('option',{value:pick},file?.name||'Качен оригинал'),
-    candidates.map((d    )=>h('option',{key:d.id,value:d.id},[d.client,d.name].filter(Boolean).join(' · '))))),
-  uploading&&h('label',null,'Клиент',h('select',{value:client,disabled:!!working,onChange:(e    )=>choose(e.target.value)},
-   h('option',{value:''},'Без връзка с клиент'),clients.map((c    )=>h('option',{value:c.id,key:c.id},[c.num?'К#'+c.num:'',c.name].filter(Boolean).join(' · '))))),
-  uploading&&h('label',null,translate?'Файл · PDF, JPG, PNG':'Файл · PDF, JPG, PNG, DOCX, TXT',h('input',{type:'file',required:!file,disabled:!!working,accept:translate?'.pdf,.jpg,.jpeg,.png':'.pdf,.jpg,.jpeg,.png,.docx,.txt',onChange:(e    )=>attach(e.target.files[0]||null)})),
-  translate&&h('label',null,'Език на превода',h('select',{value:target,disabled:!!working,onChange:(e    )=>lang(e.target.value)},Object.entries(langs).map(([v,n])=>h('option',{value:v,key:v},n)))),
-  h('div',{className:'dh-controls'},btn('Отказ',cancel,'back',{disabled:!!working}),h('button',{className:'dh-wine',type:'submit',disabled:!!working},working||(translate?'Преведи с Тед':'Запази превода'))),
-  warning&&h('p',{role:'alert'},warning));
 }
 function Documents(){
  const deep=!!(start.get('client')||start.get('prop')||start.get('kind'));
@@ -170,8 +124,8 @@ function Documents(){
   dirty.current=false;return true;
  }
  function list(next        =area,notice='',restore=false){
-  if(!leave())return;
-  if(link.current){link.current=false;history.replaceState(null,'',location.pathname+location.search)}
+  if((next!==area||!translation)&&!leave())return;
+  link.current=false;history.replaceState(null,'',location.pathname+location.search+(next==='contracts'?'':'#'+next));
   select(next);open(false);change('list');pick(null);tell(notice);if(!restore)search('');
   scroll(restore?returnTo.current:0);
  }
@@ -214,30 +168,31 @@ function Documents(){
  const tabs=h('nav',{className:'dh-tabs','aria-label':'Раздели на документи'},Object.keys(labels).map((id        )=>
   h('button',{key:id,type:'button','aria-pressed':id===area,disabled:busy,onClick:()=>{if(id!==area||mode!=='list')list(id);else open(false)}},
    icon(icons[id]),h('span',null,labels[id]),h('small',null,loading?'…':data.rows.filter((r              )=>r.section===id).length))));
- const bar=(gen||mode==='list')&&h('div',{className:'otools'},
+ const bar=!translation&&(gen||mode==='list')&&h('div',{className:'otools'},
   gen?btn('Назад',()=>list(),'back',{id:'o-new',disabled:busy}):
   h('button',{id:'o-new',className:'o-new',ref:newButton,type:'button','aria-expanded':menu,'aria-controls':'dh-create',onClick:()=>open(!menu)},icon('file-pen'),singles[area],icon('down')),
   searchbar,
   menu&&h('div',{className:'dh-create',id:'dh-create',ref:dropdown},
-   translation?[btn('Качи готов превод',()=>begin('upload'),'upload',{key:1}),btn('Превод с Тед',()=>begin('translate'),'languages',{key:2})]:
+
     [btn('Ръчно писане',()=>begin('manual'),'pen',{key:1}),btn('Генериране',()=>begin('generate'),'generate',{key:2})]));
  const listing=mode==='list'&&h('div',{className:'dh-list'},
   h('div',{className:'dh-heading'},h('h2',null,translation?'Преводи и оригинали':receipt?'Запазени разписки':'Запазени договори'),
    h('span',null,loading?'…':shown.length),btn('Обнови',()=>{tell('');refresh()},'refresh',{className:'dh-refresh',disabled:loading})),
   notice&&h('p',{className:'dh-status',role:'status'},notice),
-  translation&&h('p',{className:'dh-note'},'Автоматичните преводи са за преглед. Тук можеш да качиш и готов превод със заверка.'),
+  translation&&h('div',{className:'tr-find'},searchbar),
   loading&&!files.length&&h('p',{role:'status'},'Зареждане…'),
   !loading&&!error&&!shown.length&&h('div',{className:'dh-empty'},icon('paper'),h('p',null,query.trim()?'Няма съвпадения.':'Няма запазени документи в този раздел.'),
    query.trim()&&btn('Изчисти търсенето',()=>search(''),'back')),
   h('div',{className:'dh-grid'},shown.map((r              )=>
-    h('button',{key:r.key,type:'button',className:'dh-item',onClick:()=>{returnTo.current=port?.scrollTop||0;pick(r);change('reader');open(false);scroll()}},
+    h('button',{key:r.key,type:'button',className:'dh-item',onClick:()=>{if(busy)return;returnTo.current=port?.scrollTop||0;pick(r);change('reader');open(false);scroll()}},
      h('span',{className:'dh-type'},icon('paper'),typeLabel(r)),
      h('strong',null,titleFor(r)),
      fileLabel(r)&&h('span',{className:'dh-details'},fileLabel(r)),
      h('span',{className:'dh-foot'},icon('calendar'),byDate(r),h('b',null,'Отвори',icon('right')))))));
  return h(R.Fragment,null,tabs,bar,error&&h('div',{role:'alert'},error,btn('Повтори',refresh,'refresh')),
+  translation&&w.NDTranslatePanel&&h('div',{hidden:mode!=='list'},h(w.NDTranslatePanel,{docs:data.docs,langs,dirty,task,refresh,icon})),
   listing,mode==='reader'&&row&&h(Reader,{key:row.key,row,back:()=>list(area,'',true),edit:(d      )=>showEditor(d,!Store.supported(row))}),
-  (mode==='translate'||mode==='upload')&&h(Translation,{mode,task,docs:data.docs,cancel:()=>{list();refresh()},saved:(msg       )=>{list(area,msg);refresh()}}));
+  null);
 }
 DOM.flushSync(()=>DOM.createRoot(document.getElementById('doc-hub')).render(h(Documents)));
 })(window);

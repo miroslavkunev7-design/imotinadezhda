@@ -1,0 +1,136 @@
+/* Adapted from https://github.com/midudev/runonweb.ai/tree/main/packages/runonweb/src/translate
+MIT License
+
+Copyright (c) 2026 Miguel Ángel Durán
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Bergamot worker adapted under MPL-2.0 https://mozilla.org/MPL/2.0/ . Source available at /mobile/crm/tr-worker.js. */
+;(function(w    ){
+const pairs                   ={
+  'bg-en': { from: 'bg', to: 'en', architecture: 'base-memory', revision: 'retrain_hr_WvwHu4k6TgmJ2YTvL4Mu2g', bytes: 31561787, params: 31248966, comet: 0.8719, files: { model: 'model.bgen.intgemm.alphas.bin', lex: 'lex.50.50.bgen.s2t.bin', vocab: 'vocab.bgen.spm' } },
+  'de-en': { from: 'de', to: 'en', architecture: 'base-memory', revision: 'retrain_hr2_WZOW24i4QJmIib61LeHfwg', bytes: 31561787, params: 31248966, comet: 0.8813, files: { model: 'model.deen.intgemm.alphas.bin', lex: 'lex.50.50.deen.s2t.bin', vocab: 'vocab.deen.spm' } },
+  'el-en': { from: 'el', to: 'en', architecture: 'tiny', revision: 'spring-2024_RJucgx7LRMKB9E4oSSzdtA', bytes: 17141051, params: 16907062, comet: 0.8550, files: { model: 'model.elen.intgemm.alphas.bin', lex: 'lex.50.50.elen.s2t.bin', vocab: 'vocab.elen.spm' } },
+  'en-bg': { from: 'en', to: 'bg', architecture: 'base-memory', revision: 'retrain_hr_eAF9fkYRScmBmvvfdT4XWw', bytes: 31561787, params: 31248966, comet: 0.8985, files: { model: 'model.enbg.intgemm.alphas.bin', lex: 'lex.50.50.enbg.s2t.bin', vocab: 'vocab.enbg.spm' } },
+  'en-de': { from: 'en', to: 'de', architecture: 'base-memory', revision: 'retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg', bytes: 31561787, params: 31248966, comet: 0.8670, files: { model: 'model.ende.intgemm.alphas.bin', lex: 'lex.50.50.ende.s2t.bin', vocab: 'vocab.ende.spm' } },
+  'en-el': { from: 'en', to: 'el', architecture: 'tiny', revision: 'spring-2024_Y3ThG3XkTxG4ROUQK2LpVg', bytes: 17141051, params: 16907062, comet: 0.8721, files: { model: 'model.enel.intgemm.alphas.bin', lex: 'lex.50.50.enel.s2t.bin', vocab: 'vocab.enel.spm' } },
+  'en-es': { from: 'en', to: 'es', architecture: 'base-memory', revision: 'retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw', bytes: 31561787, params: 31248966, comet: 0.8540, files: { model: 'model.enes.intgemm.alphas.bin', lex: 'lex.50.50.enes.s2t.bin', vocab: 'vocab.enes.spm' } },
+  'en-fr': { from: 'en', to: 'fr', architecture: 'base-memory', revision: 'retrain_hr_NLIxDbE1TBGyOTI-zwZagw', bytes: 31561787, params: 31248966, comet: 0.8653, files: { model: 'model.enfr.intgemm.alphas.bin', lex: 'lex.50.50.enfr.s2t.bin', vocab: 'vocab.enfr.spm' } },
+  'en-it': { from: 'en', to: 'it', architecture: 'base-memory', revision: 'retrain_hr_fix_names_GPSr_u8PSmC9fOx1ZDCHoA', bytes: 31561787, params: 31248966, comet: 0.8655, files: { model: 'model.enit.intgemm.alphas.bin', lex: 'lex.50.50.enit.s2t.bin', vocab: 'vocab.enit.spm' } },
+  'en-nl': { from: 'en', to: 'nl', architecture: 'base-memory', revision: 'retrain_hr_fix_names_fR8XhBiBQniIbi4I_ebJ2Q', bytes: 31561787, params: 31248966, comet: 0.8650, files: { model: 'model.ennl.intgemm.alphas.bin', lex: 'lex.50.50.ennl.s2t.bin', vocab: 'vocab.ennl.spm' } },
+  'en-pl': { from: 'en', to: 'pl', architecture: 'base-memory', revision: 'retrain_hr_fix_names_YmTlfuUsSKCbUp75UXaUuw', bytes: 31561787, params: 31248966, comet: 0.8683, files: { model: 'model.enpl.intgemm.alphas.bin', lex: 'lex.50.50.enpl.s2t.bin', vocab: 'vocab.enpl.spm' } },
+  'en-ro': { from: 'en', to: 'ro', architecture: 'tiny', revision: 'spring-2024_Ov3G4D_DRJa-4qTlILkPhg', bytes: 17141051, params: 16907062, comet: 0.8846, files: { model: 'model.enro.intgemm.alphas.bin', lex: 'lex.50.50.enro.s2t.bin', vocab: 'vocab.enro.spm' } },
+  'en-ru': { from: 'en', to: 'ru', architecture: 'base-memory', revision: 'retrain_base-memory_KJ23-iDVTcymG1ZldWY17w', bytes: 31561787, params: 31248966, comet: 0.8745, files: { model: 'model.enru.intgemm.alphas.bin', lex: 'lex.50.50.enru.s2t.bin', vocab: 'vocab.enru.spm' } },
+  'en-tr': { from: 'en', to: 'tr', architecture: 'tiny', revision: 'spring-2024_LiFGeNrEQpKdNlziG2qP_A', bytes: 17141051, params: 16907062, comet: 0.8750, files: { model: 'model.entr.intgemm.alphas.bin', lex: 'lex.50.50.entr.s2t.bin', vocab: 'vocab.entr.spm' } },
+  'en-uk': { from: 'en', to: 'uk', architecture: 'base-memory', revision: 'docmt-vocab_a2OVwdI-Sg-SBZ_0Joqb0w', bytes: 31561787, params: 31248966, comet: 0.8785, files: { model: 'model.enuk.intgemm.alphas.bin', lex: 'lex.50.50.enuk.s2t.bin', vocab: 'vocab.enuk.spm' } },
+  'es-en': { from: 'es', to: 'en', architecture: 'base-memory', revision: 'retrain_hr_HbNjJ60BTwmVTbhfFxuduA', bytes: 31561787, params: 31248966, comet: 0.8572, files: { model: 'model.esen.intgemm.alphas.bin', lex: 'lex.50.50.esen.s2t.bin', vocab: 'vocab.esen.spm' } },
+  'fr-en': { from: 'fr', to: 'en', architecture: 'base-memory', revision: 'retrain_hr_EFgIftH_RrCyzl5gjemVNg', bytes: 31561787, params: 31248966, comet: 0.8860, files: { model: 'model.fren.intgemm.alphas.bin', lex: 'lex.50.50.fren.s2t.bin', vocab: 'vocab.fren.spm' } },
+  'it-en': { from: 'it', to: 'en', architecture: 'base-memory', revision: 'retrain_hr_d1nPDwVeSD6t-HdtWA4xNg', bytes: 31561787, params: 31248966, comet: 0.8691, files: { model: 'model.iten.intgemm.alphas.bin', lex: 'lex.50.50.iten.s2t.bin', vocab: 'vocab.iten.spm' } },
+  'nl-en': { from: 'nl', to: 'en', architecture: 'base-memory', revision: 'retrain_hr_JbTCb42HREGvK8d6aOCjFQ', bytes: 31561787, params: 31248966, comet: 0.8655, files: { model: 'model.nlen.intgemm.alphas.bin', lex: 'lex.50.50.nlen.s2t.bin', vocab: 'vocab.nlen.spm' } },
+  'pl-en': { from: 'pl', to: 'en', architecture: 'base-memory', revision: 'retrain_hr_HLLa6ZwsSomB0kyBr7Iz6w', bytes: 31561787, params: 31248966, comet: 0.8469, files: { model: 'model.plen.intgemm.alphas.bin', lex: 'lex.50.50.plen.s2t.bin', vocab: 'vocab.plen.spm' } },
+  'ro-en': { from: 'ro', to: 'en', architecture: 'tiny', revision: 'spring-2024_RwH0W_MDRK2BmZA6VzAmBg', bytes: 17141051, params: 16907062, comet: 0.8773, files: { model: 'model.roen.intgemm.alphas.bin', lex: 'lex.50.50.roen.s2t.bin', vocab: 'vocab.roen.spm' } },
+  'ru-en': { from: 'ru', to: 'en', architecture: 'base-memory', revision: 'next26_RSpwfHrcSUC_rKTnhOEXzw', bytes: 31561787, params: 31248966, comet: 0.8497, files: { model: 'model.ruen.intgemm.alphas.bin', lex: 'lex.50.50.ruen.s2t.bin', vocab: 'vocab.ruen.spm' } },
+  'tr-en': { from: 'tr', to: 'en', architecture: 'tiny', revision: 'statmt_xxxxxxxxRxSxxxxxxxxxxA', bytes: 17140836, params: 16907062, comet: 0.8656, files: { model: 'model.tren.intgemm.alphas.bin', lex: 'lex.50.50.tren.s2t.bin', vocab: 'vocab.tren.spm' } },
+  'uk-en': { from: 'uk', to: 'en', architecture: 'tiny', revision: 'spring-2024_WEPBsc-zQWSDn34b5KFscw', bytes: 17141051, params: 16907062, comet: 0.8463, files: { model: 'model.uken.intgemm.alphas.bin', lex: 'lex.50.50.uken.s2t.bin', vocab: 'vocab.uken.spm' } },
+};
+function parts(text       ){
+ const result         =[];
+ for(let line of text.split(/(\r?\n+)/)){
+  while(line.length>700){
+   let end=line.slice(0,700).lastIndexOf(' ');
+   if(end<200)end=700;
+   result.push(line.slice(0,end));line=line.slice(end);
+  }
+  result.push(line)
+ }
+ return result
+}
+async function firefox(from       ,to       ,progress    ,signal            ){
+ const route=[from==='en'?'':from+'-en',to==='en'?'':'en-'+to].filter(Boolean);
+ if(!route.every(k=>pairs[k]))throw Error('Няма локален пакет за тези езици.');
+ const worker=new Worker('tr-worker.js?v=tr1');
+ let id=0, stop    ;
+ function call(name       ,args    ,transfer      =[]){
+  signal.throwIfAborted();
+  return new Promise     ((resolve,reject)=>{
+   const task=++id;
+   const timer=setTimeout(()=>stop(),60000);
+   stop=()=>{clearTimeout(timer);reject(Error('Пакетът за превод не се зареди.'))};
+   worker.onerror=stop;
+   worker.onmessage=({data})=>{
+    if(data.id!==task)return;
+    clearTimeout(timer);
+    if(data.error)stop();else resolve(data.result)
+   };
+   worker.postMessage({id:task,name,args},transfer)
+  })
+ }
+ const destroy=()=>{stop?.();worker.terminate()};
+ signal.addEventListener('abort',destroy,{once:true});
+ try{
+  progress('Подготовка на локалния преводач…');
+  await call('init',{});
+  const cache=await w.caches?.open('nd-lang-1').catch(()=>null);
+  for(const key of route){
+   const {files,revision}=pairs[key];
+   async function fetchPart(file       ){
+    const addr='https://huggingface.co/midudev/firefox-translations/resolve/main/'+key+'/'+file+'?rev='+encodeURIComponent(revision);
+    const cached=await cache?.match(addr).catch(()=>null);
+    if(cached)return cached.arrayBuffer();
+    const res=await fetch(addr,{signal:AbortSignal.any([signal,AbortSignal.timeout(120000)]),referrerPolicy:'no-referrer',credentials:'omit'});
+    if(!res.ok)throw Error('Няма достъп до езиковия пакет.');
+    const buf=await res.arrayBuffer();
+    if(buf.byteLength<10000||buf.byteLength>70000000)throw Error('Невалиден езиков пакет.');
+    if(cache)await cache.put(addr,new Response(buf)).catch(()=>{});
+    return buf
+   }
+   progress('Езиков пакет '+key.toUpperCase()+' · '+Math.ceil(pairs[key].bytes/1000000+5)+' MB');
+   const [model,lex,...vocabs]=await Promise.all([files.model,files.lex,...(files.vocab?[files.vocab]:[files.srcvocab,files.trgvocab])].map(fetchPart));
+   await call('loadModel',{key,modelName:files.model,model,lex,vocabs},[model,lex,...vocabs]);
+  }
+  return {destroy,batch:(texts         )=>call('translate',{texts,route,html:false})}
+ }catch(e){destroy();throw e}
+}
+async function create(from       ,to       ,progress    ,signal            ){
+ if(from===to)throw Error('Избери два различни езика.');
+ let engine    ;
+ if(w.Translator){
+  try{
+   progress('Подготовка на браузърния преводач…');
+   const t=await w.Translator.create({sourceLanguage:from,targetLanguage:to,signal,monitor:(m    )=>m.addEventListener('downloadprogress',(e    )=>progress('Изтегляне на езиков пакет · '+Math.round(e.loaded*100)+'%'))});
+   engine={destroy:()=>t.destroy(),batch:async(lines         )=>{const out=[];for(const line of lines)out.push(await t.translate(line,{signal}));return out}}
+  }catch(e){signal.throwIfAborted()}
+ }
+ if(!engine)engine=await firefox(from,to,progress,signal);
+ return {destroy:engine.destroy,async page(text       ){
+  const blocks=parts(text);
+  const items=blocks.map((raw,i)=>({i,val:raw.trim()})).filter(({val})=>/\p{L}{2}/u.test(val)&&!/^(\S+@\S+|https?:\/\/\S+|[A-Z]{2}\d{2}[\dA-Z ]+)$/u.test(val));
+  for(let i=0;i<items.length;i+=8){
+   signal.throwIfAborted();
+   const batch=items.slice(i,i+8),values=await engine.batch(batch.map(b=>b.val));
+   batch.forEach((b,j)=>{
+    if(!values[j]?.trim())throw Error('Непълен превод.');
+    blocks[b.i]=blocks[b.i].replace(b.val,()=>values[j].trim())
+   });
+  }
+  return blocks.join('')
+ }}
+}
+w.NDLocalTranslate={create}
+})(window);

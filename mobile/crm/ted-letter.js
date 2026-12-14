@@ -254,5 +254,5 @@
     if (s.includes('\u0000')) fail(incorrect);
     return limit(s);
   }
-  w.TedFiles=Object.freeze({header,read});
+  w.TedFiles=Object.freeze({header,read,pdfLib,word,image,decode});
 })(window);
