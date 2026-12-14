@@ -202,12 +202,17 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 <link rel="stylesheet" href="crm-info.css"/><link rel="stylesheet" href="crm-premium.css"/>
 <link rel="stylesheet" href="crm-v3-nachalo.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261213a">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r10">
 </head>
-<body>
+<body class="nd-frame nd-dashboard">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+<symbol id="calendar-check" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+<symbol id="coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
     <symbol id="house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
     <symbol id="handshake" viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></symbol>
     <symbol id="handshake-plus" viewBox="0 0 28 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/><path d="M25 2v6M22 5h6"/></symbol>
@@ -539,7 +544,12 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
     inp.addEventListener('change',function(){if(inp.value)window.goTo('crm-kalendar.html#d='+inp.value)});}
   var evs=qa('.panel .ev'),acts=qa('.panel .act');
   evs.forEach(function(b){b.style.visibility='hidden'});acts.forEach(function(b){b.style.visibility='hidden'});
-  var mets=qa('.metric b');mets.forEach(function(b){b.textContent='…'});
+  var mets=qa('.metric b');
+  ['crm-imoti.html','crm-klienti.html','crm-sdelki.html','crm-sdelki.html'].forEach(function(dst,i){
+    var el=mets[i].parentNode;
+    link(el,dst);el.tabIndex=0;el.setAttribute('role','link');
+    el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
+  });mets.forEach(function(b){b.textContent='…'});
   ND.ready().then(function(){return Promise.all([ND.load('properties'),ND.load('clients'),ND.load('deals'),ND.load('events'),ND.load('activities')])}).then(function(r){
     var pr=r[0],cl=r[1],dl=r[2],ev=r[3],ac=r[4];
     var won=dl.filter(function(d){return d.stage==='Приключена'}).length,lost=dl.filter(function(d){return d.stage==='Отказана'}).length;
@@ -548,10 +558,12 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
     /* „Посещения“: реални уникални посетители на публичния сайт (nd_site_visits) – един човек се брои веднъж, брокерите не се броят */
     ND.sb().rpc('nd_visit_stats').then(function(x){var v=x&&x.data;if(!v||typeof v.total!=='number'||!mets[2])return;var m=mets[2].parentNode;
       mets[2].textContent=new Intl.NumberFormat('fr-FR').format(v.total).replace(/\u202f|\u00a0/g,' ');m.querySelector('span').textContent='Посещения';var u=m.querySelector('use');if(u)u.setAttribute('href','#globe');
-      m.title='Посетители на публичния сайт: днес '+v.today+', последните 7 дни '+v.week+', общо '+v.total;m.setAttribute('data-visits','1')},function(){});
+      m.title='Посетители на публичния сайт: днес '+v.today+', последните 7 дни '+v.week+', общо '+v.total;m.setAttribute('data-visits','1');m.removeAttribute('data-go');m.setAttribute('role','button');
+      m.addEventListener('click',function(){ND.say(m.title)})},function(){});
     /* today, otherwise the next upcoming events */
     var t=iso(),list=ev.filter(function(e){return e.date===t});var label='';
-    if(!list.length){list=ev.filter(function(e){return e.date>t});label='next'}
+    if(!list.length){list=ev.filter(function(e){return e.date>t});label='next';
+      var title=q('.panel .rtitle'); if(list.length&&title)title.lastChild.textContent='Предстоящи събития'}
     list.sort(function(a,b){return (a.date+(a.from||'')).localeCompare(b.date+(b.from||''))});
     evs.forEach(function(b,i){var e=list[i];b.style.visibility='';
       if(!e){if(i===0){b.querySelector('.t').textContent='';b.querySelector('.n').textContent='Няма събития днес';b.querySelector('.c').textContent='';link(b,'crm-kalendar.html')}else b.style.visibility='hidden';return}

@@ -1119,3 +1119,25 @@ html body #nd-fwin #nd-f-body .ndg:has(#d-type)>.ndg-img {--ndv-section-photo:ur
  html body #nd-fwin .ndfile:has(#d-file) :is(small,.row1) {font-size:32px!important}
 }
 }
+
+@media screen {
+/* Начало — навигация от показателите и бързи действия */
+html body.nd-dashboard #stage #canvas .panel .metrics {background:var(--ndv-satin)!important;overflow:hidden}
+html body.nd-dashboard #stage #canvas .panel .metric {cursor:pointer;border-radius:12px}
+html body.nd-dashboard #stage #canvas .panel .metric:focus-visible {outline:3px solid #fff;outline-offset:-4px}
+html body.nd-dashboard #stage #canvas .panel .metric :is(b,span){color:white!important;-webkit-text-fill-color:white!important;text-shadow:0 1px 3px #34000d!important}
+html body.nd-dashboard #stage #canvas .panel .metric span{font-size:clamp(23px,1em,30px)!important}
+html body.nd-dashboard #stage #canvas .panel :is(.ev,.act) :is(.n,.c,.tx b,.tx span){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+html body.nd-dashboard #stage #canvas .panel .ev .t:empty{visibility:hidden}
+html body.nd-dashboard #stage #canvas .panel .qa{color:var(--ndv-wine)!important;font-size:23px!important;letter-spacing:-.3px!important}
+html body.nd-dashboard #stage #canvas .panel .qa:nth-child(1) {background:linear-gradient(10deg,#fffcf8 31%,#fffcf8df 49%,#fffcf840),url(assets/nd/ph29.webp) center / cover no-repeat,#fffcf8!important}
+html body.nd-dashboard #stage #canvas .panel .qa:nth-child(2) {background:linear-gradient(10deg,#fffcf8 31%,#fffcf8df 49%,#fffcf840),url(assets/nd/ph43.webp) center / cover no-repeat,#fffcf8!important}
+html body.nd-dashboard #stage #canvas .panel .qa:nth-child(3) {background:linear-gradient(10deg,#fffcf8 31%,#fffcf8df 49%,#fffcf840),url(assets/nd/ph31.webp) center / cover no-repeat,#fffcf8!important}
+html body.nd-dashboard #stage #canvas .panel .qa:nth-child(4) {background:linear-gradient(10deg,#fffcf8 31%,#fffcf8df 49%,#fffcf840),url(assets/nd/ph35.webp) center / cover no-repeat,#fffcf8!important}
+html body.nd-dashboard #stage #canvas .panel .qa:nth-child(5) {background:linear-gradient(10deg,#fffcf8 31%,#fffcf8df 49%,#fffcf840),url(assets/nd/ph47.webp) center / cover no-repeat,#fffcf8!important}
+html body.nd-dashboard #stage #canvas .panel .qa:nth-child(6) {background:linear-gradient(10deg,#fffcf8 31%,#fffcf8df 49%,#fffcf840),url(assets/agreements/24.webp) center / cover no-repeat,#fffcf8!important}
+html body.nd-dashboard #stage #canvas .panel .metric:nth-child(1) {background:linear-gradient(110deg,#430014fb,#7a0120e1 60%,#500014ae),url(assets/nd/ph38.webp) center / cover no-repeat,#6b001e!important}
+html body.nd-dashboard #stage #canvas .panel .metric:nth-child(2) {background:linear-gradient(110deg,#430014fb,#7a0120e1 60%,#500014ae),url(assets/nd/ph34.webp) center / cover no-repeat,#6b001e!important}
+html body.nd-dashboard #stage #canvas .panel .metric:nth-child(3) {background:linear-gradient(110deg,#430014fb,#7a0120e1 60%,#500014ae),url(assets/agreements/21.webp) center / cover no-repeat,#6b001e!important}
+html body.nd-dashboard #stage #canvas .panel .metric:nth-child(4) {background:linear-gradient(110deg,#430014fb,#7a0120e1 60%,#500014ae),url(assets/nd/ph35.webp) center / cover no-repeat,#6b001e!important}
+}
