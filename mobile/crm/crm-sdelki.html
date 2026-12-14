@@ -857,9 +857,10 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-sdelki.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r33">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s1">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214s1">
 </head>
-<body class="nd-frame nd-sales">
+<body class="nd-frame nd-sales crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -975,7 +976,7 @@ html.desk .fwin .mscroll{overflow:hidden}
 <div id="canvas" class="flowcv ocv">
 
   <section class="abs top ctop otop" aria-label="Сделки">
-    <img class="abs photo" src="assets/card-deals.jpg" alt="">
+    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" fetchpriority="high" decoding="async" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -996,7 +997,7 @@ html.desk .fwin .mscroll{overflow:hidden}
   </section>
 
   <div class="oflow">
-    <h2 class="v3-ttl"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span> <em id="v3-cnt">(0)</em></h2>
+    <h2 class="v3-ttl"><svg class="i"><use href="#handshake"/></svg><span>Обзор на сделките</span> <em id="v3-cnt">(0)</em></h2>
     <div class="v3-specs v3-kpi" id="v3-kpi" aria-live="polite"></div>
     <div class="otools">
       <button class="o-new" id="o-new"><svg class="i"><use href="#plus"/></svg>Нова сделка</button>
@@ -1057,19 +1058,19 @@ html.desk .fwin .mscroll{overflow:hidden}
 </script>
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
-<script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
+<script src="crm-ui.js?v=20261214s1"></script>
+<script src="crm-lux.js?v=20261214s1"></script>
 <script src="crm-doclists.js"></script>
-<script src="crm-global.js"></script>
+<script src="crm-global.js?v=20261214s1"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js"></script>
+<script src="crm-inquiries.js?v=20261214s1"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js"></script>
 <script src="/mobile/ash.js"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
-<script src="crm-sdelki-v4.js?v=20261214r33"></script>
+<script src="crm-sdelki-v4.js?v=20261214s1"></script>
 <script>
 (function(){
   'use strict';
@@ -1258,6 +1259,10 @@ html.desk .fwin .mscroll{overflow:hidden}
       var d=v3deal(r);if(!d)return;var n=+r.getAttribute('data-v3i')||0,id=v3esc(d.id);
       r.classList.add('v3d');r.setAttribute('data-stage',v3cls(d.stage));
       r.style.setProperty('--ph','url('+v3img(V3PH[n%V3PH.length])+')');
+      var cover=document.createElement('div');cover.className='nd-cover';
+      cover.innerHTML='<img class="nd-listing-cover" alt="" loading="lazy" decoding="async" hidden>';
+      r.appendChild(cover);
+      var ident=document.createElement('span');ident.className='nd-listing-id';r.appendChild(ident);
       var tx=r.querySelector('.tx');
       if(tx){var pv=function(icon,lab,v){return '<div class="v3-pv">'+v3ic(icon)+'<span class="k">'+lab+'</span>'+(v?'<span class="v">'+v3esc(v)+'</span>':'<span class="v emp" data-ed="'+id+'">+ добави</span>')+'</div>'};
         var ln=document.createElement('div');ln.className='v3-line';ln.innerHTML=v3chip(d.stage)+'<em>'+v3esc(d.kind||'Сделка')+(d.broker?' · '+v3esc(d.broker):'')+'</em>';tx.appendChild(ln);
@@ -1330,6 +1335,6 @@ html.desk #nd-fwin.inline #g-deals{grid-column:1/-1}
 
 <script>setTimeout(function(){document.documentElement.classList.add("ready")},1500)</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js"></script>
+<script src="crm-v3-head.js?v=20261214s1"></script>
 </body>
 </html>

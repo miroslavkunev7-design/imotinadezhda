@@ -158,6 +158,7 @@
   window.NDLux.rail = function (side) {
     if (!side || side.__lx) return; side.__lx = 1; side.classList.add("lx-rail");
     [].forEach.call(side.querySelectorAll(".nv"), function (b) {
+      if (document.body.classList.contains("crm-shell") && b.querySelector("svg.i")) return;
       var k = MAP[b.getAttribute("data-nav")]; if (!k) return;
       var s = b.querySelector("svg.i"), im = document.createElement("img"); im.className = "sb-3d"; im.alt = ""; im.decoding = "async"; im.src = IC + "sidebar-" + k + ".webp";
       if (s) s.parentNode.replaceChild(im, s); else b.insertBefore(im, b.firstChild);

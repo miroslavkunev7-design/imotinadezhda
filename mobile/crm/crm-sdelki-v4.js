@@ -49,15 +49,21 @@
     var t = String(d.property || "").replace(/^И#\s*\d+\s*·\s*/, "").replace(/^[A-ZА-Я]-?\d+\s*·\s*/, "");
     return t || "—";
   }
+  function coverPath(p) {
+    var pic=p&&p.pics&&(p.pics[p.cover||0]||p.pics[0]);
+    return String(typeof pic==="string"?pic:(pic&&(pic.path||pic.url))||"").trim();
+  }
+  function publicCover(path){return /^(https?:\/\/|\/(?![\/\\]))/i.test(path)}
   function photo(d, p, i) {
-    var path = p && p.pics && p.pics.length ? (p.pics[p.cover || 0] || p.pics[0]) : null;
+    var path = coverPath(p);
+    if(publicCover(path))return path;
     if (path && urls[path]) return urls[path];
     var ph = A().ph || [], img = A().img || function (x) { return "assets/" + x; };
     return img(ph[i % (ph.length || 1)] || "card-properties.jpg");
   }
   function signPics(list) {
     var D = window.ND; if (!D || !D.fileUrls) return;
-    var need = []; list.forEach(function (d) { var p = prop(d); if (!p || !p.pics || !p.pics.length) return; var path = p.pics[p.cover || 0] || p.pics[0]; if (!urls[path] && !asked[path]) { asked[path] = 1; need.push(path); } });
+    var need = []; list.forEach(function (d) { var p = prop(d); if (!p || !p.pics || !p.pics.length) return; var path=coverPath(p); if(!path||publicCover(path))return; if (!urls[path] && !asked[path]) { asked[path] = 1; need.push(path); } });
     if (!need.length) return;
     D.fileUrls(need).then(function (o) { Object.keys(o || {}).forEach(function (k) { urls[k] = o[k]; }); paint(); if (cur) card(); }).catch(function () {});
   }
@@ -112,6 +118,19 @@
 
   function paint() {
     var box = $("v4-tbl"); if (!box) return;
+    var numbers=nums(), records=A().map||{};
+    document.querySelectorAll('#g-deals .ndrow.v3d').forEach(function(row,i){
+      var open=row.querySelector('.nd-net'), d=open&&records[open.dataset.deal];
+      if(!d)return;
+      var p=prop(d), path=coverPath(p), src=path&&(publicCover(path)?path:urls[path]);
+      var img=row.querySelector('.nd-listing-cover'), ident=row.querySelector('.nd-listing-id');
+      if(!img||!ident)return;
+      var label="№ "+pad(numbers[d.id]||i+1);
+      if(ident.textContent!==label) ident.textContent=label;
+      if(src && img.getAttribute("src")!==src){
+        img.onerror=function(){img.hidden=true};img.hidden=false;img.src=src;
+      }else if(!src){img.hidden=true}
+    });
     var sum=$("net-total");
     if(sum){
       sum.hidden=view==="table";

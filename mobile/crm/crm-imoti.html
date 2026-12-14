@@ -616,7 +616,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-imoti.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214r8">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s1">
 <style>
 #pwin .lx-gal [hidden],#pwin #pm-thumbs:empty,.nd-lb [hidden]{display:none!important}
 #pwin #pm-thumbs{display:flex;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;--th-gap:calc(var(--u)*8);gap:var(--th-gap)}
@@ -643,8 +643,9 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 .nd-lb .lb-n{bottom:14px;right:calc(50% - 115px)}
 .nd-lb .lb-c{bottom:14px;left:50%;transform:translateX(-50%);border-radius:24px;width:auto;min-width:88px;font-size:16px;cursor:default}
 </style>
+<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214s1">
 </head>
-<body class="nd-frame nd-portfolio">
+<body class="nd-frame nd-portfolio crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -748,7 +749,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 <div id="canvas" class="flowcv icv">
 
   <section class="abs top ctop itop" aria-label="Имоти">
-    <img class="abs photo" src="assets/hero-villa.jpg" alt="">
+    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" fetchpriority="high" decoding="async" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -958,11 +959,11 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 </script>
 <script src="crm-data.js"></script>
 <script src="crm-me.js"></script>
-<script src="crm-ui.js?v=20261214r38"></script>
-<script src="crm-lux.js"></script>
-<script src="crm-global.js?v=20261214f"></script>
+<script src="crm-ui.js?v=20261214s1"></script>
+<script src="crm-lux.js?v=20261214s1"></script>
+<script src="crm-global.js?v=20261214s1"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js"></script>
+<script src="crm-inquiries.js?v=20261214s1"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js"></script>
 <script src="/mobile/ash.js"></script>
@@ -1706,6 +1707,6 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js"></script>
+<script src="crm-v3-head.js?v=20261214s1"></script>
 </body>
 </html>

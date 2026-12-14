@@ -6,9 +6,41 @@
   if (window.__ndV3Head) return; window.__ndV3Head = 1;
   var MAXLIFT = 70, GAP = 14, SEL = '#canvas > .oflow, #canvas > .bflow, #canvas > .iflow, #canvas > .kflow, #canvas > .flow, #canvas > .v3-glass';
   function offTop(el, cv) { var y = 0; while (el && el !== cv) { y += el.offsetTop; el = el.offsetParent; } return y; }
+  /* Use the same design coordinates as crm-nachalo. The host still owns zoom,
+     safe area, scroll and available width. */
+  function alignHeader(cv, top) {
+    var desk = document.documentElement.classList.contains('desk');
+    var width = cv.clientWidth || 1024;
+    var zoom = cv.getBoundingClientRect().width / width || 1;
+    var room = innerHeight / zoom;
+    var extra = Math.max(0,room - 1736);
+    var bump = Math.min(extra*.45,140) + Math.min(120,Math.max(0,extra-140-7*82));
+    var h = desk ? 400+Math.min(Math.max(0,room-1173)*.5,160) : 380+bump;
+    var offset = desk ? (h-380)*.75 : bump;
+    var ph = desk ? h*1.55 : 490;
+    var title = top.querySelector('.hero-title'), sub=top.querySelector('.hero-sub');
+    if (!title || !sub) return;
+    if (!top.querySelector('.hero-line')) {
+      var line = document.createElement('span');
+      line.className='abs hero-line'; line.setAttribute('aria-hidden','true'); top.appendChild(line);
+    }
+    function px(name,value){cv.style.setProperty('--crm-'+name,value+'px')}
+    px('image-w',desk?ph*1.777:790);px('image-h',ph);px('image-y',desk?30-.16*ph:76);
+    px('title-y',222+offset);
+    var sy=222+offset+Math.max(64,title.offsetHeight+4);
+    px('sub-y',sy);
+    var lineY=sy+Math.max(desk?81:65,sub.offsetHeight+4);
+    px('line-y',lineY);
+    var height=Math.max(h,lineY+18);
+    px('height',height);px('start',height-(desk?26:0));
+    cv.style.setProperty('--hh',height+'px');
+    var heroWidth = width*.66;
+    if(!desk && title.scrollWidth>heroWidth) title.style.setProperty('--crm-title-size','50px');
+  }
   function run() {
     var cv = document.getElementById('canvas'), top = document.querySelector('#canvas > .top, #top');
     if (!cv || !top) return;
+    if(document.body.classList.contains('crm-collection')){alignHeader(cv,top);return}
     var hh = top.offsetTop + top.offsetHeight;
     if (hh < 50) return;
     cv.style.setProperty('--hh', hh + 'px');
@@ -31,7 +63,9 @@
     else { g.style.marginTop = (g.__ndMT - lift) + 'px'; g.style.paddingTop = (g.__ndPT + lift) + 'px'; }
   }
   function boot() {
-    run(); setTimeout(run, 300); setTimeout(run, 1200); setTimeout(run, 2500);
+    run();
+    if (document.fonts) document.fonts.ready.then(run);
+    setTimeout(run, 300); setTimeout(run, 1200); setTimeout(run, 2500);
     var top = document.querySelector('#canvas > .top, #top');
     if (top && window.ResizeObserver) new ResizeObserver(function () { run(); }).observe(top);
     addEventListener('resize', function () { setTimeout(run, 80); });
