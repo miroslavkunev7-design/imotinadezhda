@@ -620,6 +620,15 @@
     window.dispatchEvent(new CustomEvent("nd-property-view", {detail: archive ? "archive" : "all"}));
     return true;
   }
+  function visitProperty(e, href) {
+    if (changePropertyView(e, href)) return;
+    if (typeof window.goTo === "function" && href.indexOf("#") < 0) window.goTo(href); else location.href = href;
+  }
+  function propertyItems() {
+    return propertyMenu.map(function (row) {
+      return { key: row[2], title: row[1], run: function (e) { visitProperty(e, row[0]); } };
+    });
+  }
   window.addEventListener("popstate", syncPropertyLinks);
   window.addEventListener("hashchange", syncPropertyLinks);
 
@@ -731,8 +740,7 @@
         a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SI[o[2]] + "</svg><span>" + o[1] + "</span>";
         a.addEventListener("click", function (e) {
           e.preventDefault(); close();
-          if (changePropertyView(e, o[0])) return;
-          if (typeof window.goTo === "function" && o[0].indexOf("#") < 0) window.goTo(o[0]); else location.href = o[0];
+          visitProperty(e, o[0]);
         });
         pop.appendChild(a);
       });
@@ -958,7 +966,7 @@
       onClose: function () { if (W) [].forEach.call(W.querySelectorAll('input[type="password"]'), function (el) { el.value = ""; }); }
     });
   }
-  window.NDUI = { brokerPassword: brokerPassword, inlineHost: setInlineHost, detachInline: detachInline, viewGroup: viewGroup, editGroup: editGroup, viewAll: viewAll, valText: valText, commHtml: commHtml, commBind: commBind, commSave: commSave, commTotal: commTotal, calcHtml: calcHtml, calcBind: calcBind, open: open, close: close, fld: fld, section: section, row: row, esc: esc, ic: ic, img: img, money: money, bgDate: bgDate, bgDateTime: bgDateTime, boot: boot, bank: bank, group: group, filebox: filebox };
+  window.NDUI = { propertyItems: propertyItems, brokerPassword: brokerPassword, inlineHost: setInlineHost, detachInline: detachInline, viewGroup: viewGroup, editGroup: editGroup, viewAll: viewAll, valText: valText, commHtml: commHtml, commBind: commBind, commSave: commSave, commTotal: commTotal, calcHtml: calcHtml, calcBind: calcBind, open: open, close: close, fld: fld, section: section, row: row, esc: esc, ic: ic, img: img, money: money, bgDate: bgDate, bgDateTime: bgDateTime, boot: boot, bank: bank, group: group, filebox: filebox };
 })();
 
 /* ---------- 5.9 Дати: навсякъде дд.мм.гггг и стъклен календар на български (вместо системния mm/dd/yyyy) ----------

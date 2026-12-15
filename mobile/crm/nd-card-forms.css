@@ -1,0 +1,192 @@
+/* Only forms hosted by an open detail card, or displayed over it.
+   The CRM owns field geometry, visibility, calendar proxies and canvas zoom. */
+@media screen {
+  html.nc-card-open body > #nd-fback {
+    background:rgba(39,13,19,.60);
+  }
+  html.nc-card-open body :is(#pm-tabhost #nd-fwin,#m-tabhost #nd-fwin,#nd-fwin.tabbed,body > #nd-fwin:not(.inline)) {
+    --nc-field:linear-gradient(150deg,#fffefa 15%,#fdf7f0 100%);
+    --nc-rule:#d8bfa9;
+    --nc-wine:#84102b;
+    --nc-ink:#26171b;
+    --nc-scene:var(--nc-office);
+    color:var(--nc-ink);
+    font-family:var(--nc-sans);
+    &:not(.inline) {
+      border:1px solid #fff3cc;
+      border-radius:23px;
+      background:#faeee4f5;
+      box-shadow:0 0 0 1px #b2834b,0 1px 5px #ffcf8b80,0 20px 85px #260b0e88;
+    }
+    &.inline {
+      background:transparent!important;
+      box-shadow:none!important;
+      border:0!important;
+    }
+    & .fctl .mbtn {
+      border:1px solid #ffd498;
+      border-radius:12px;
+      background:var(--nc-satin);
+      color:#fffbef;
+      box-shadow:var(--nc-edge);
+    }
+    & #nd-fcv {
+      font-family:var(--nc-sans)!important;
+      color:var(--nc-ink);
+      background:transparent!important;
+      & .f-photo {display:none!important}
+      & .f-bar {
+        background:linear-gradient(100deg,#fffaf3 27%,#fffaf3ef 48%,transparent 87%),
+                   var(--nc-scene) right 52% / cover no-repeat,#faf3eb!important;
+        border-bottom:1px solid var(--nc-rule);
+        color:#621125!important;
+        text-shadow:none!important;
+      }
+      & #nd-f-title {
+        font-family:var(--nc-display)!important;
+        font-weight:800;
+        letter-spacing:-.025em;
+        color:#621125!important;
+        text-shadow:none!important;
+      }
+      & #nd-f-ic {
+        color:var(--nc-wine);
+        border:1px solid #fff5d6;
+        border-radius:.3em;
+        background:linear-gradient(145deg,#f8eaca,#e1ba7e 26%,#fff8ed 58%,#d2ad78);
+        box-shadow:0 .06em .24em #66251042;
+      }
+      & #nd-f-body {
+        --nr-type:var(--nc-condensed);
+        --nr-line:var(--nc-rule);
+        --nr-satin:var(--nc-satin);
+        --nr-villa:var(--nc-office);
+        & :is(.ndg,.ndsec) {
+          position:relative;
+          isolation:isolate;
+          border:1px solid #fffcf6!important;
+          border-radius:calc(var(--ft) * .68)!important;
+          background:var(--nc-panel)!important;
+          box-shadow:inset 0 0 0 1px #fff8f1b8,0 .08em .3em #5e242128!important;
+          color:var(--nc-ink);
+          &:nth-child(3n+2){--nc-scene:var(--nc-overview)}
+          &:nth-child(3n+3){--nc-scene:var(--nc-summary)}
+          & > .ndg-img {display:none!important}
+          &::before {
+            content:"";
+            position:absolute;
+            z-index:-1;
+            top:0;
+            right:0;
+            width:60%;
+            height:min(100%,calc(var(--ft) * 11));
+            border-radius:inherit;
+            pointer-events:none;
+            background:var(--nc-scene) 70% 53% / cover no-repeat;
+            mask-image:linear-gradient(to right,transparent,#0001 16%,#0007 52%,#000 85%),
+                       linear-gradient(to bottom,#000 0%,#0007 46%,transparent 100%);
+            -webkit-mask-composite:source-in;
+            mask-composite:intersect;
+          }
+          & > :is(.ndg-h,h3) {
+            font-family:var(--nc-display)!important;
+            font-weight:800!important;
+            color:#621125!important;
+            background:transparent!important;
+            border:0!important;
+            box-shadow:none!important;
+            letter-spacing:-.022em;
+            text-shadow:0 1px 3px #fffdf6;
+          }
+        }
+        & .ndg.view .ef:has(> .vv), & .ndrow {
+          background:var(--nc-field)!important;
+          border:1px solid #e8d8ca!important;
+          border-radius:.52em!important;
+          box-shadow:0 .06em .16em #68241b13;
+        }
+        & .ndg.view .ef:has(> .vv) {
+          padding:.48em .55em!important;
+          box-sizing:border-box;
+        }
+        /* Keep multiple phone numbers and emails readable on the narrow canvas. */
+        @media (max-width:1024px) {
+          & .ndg-f > .ef:has(input:is([type=tel],[type=email])) {
+            grid-column:1 / -1!important;
+          }
+        }
+        & .ef .el {
+          color:#4e2829!important;
+          font-family:var(--nc-condensed)!important;
+        }
+        & .ef .vv {
+          color:var(--nc-ink)!important;
+          font-family:var(--nc-condensed)!important;
+          font-weight:700;
+          overflow-wrap:anywhere;
+        }
+        & .ef .in {
+          background-color:#fffcf8f5!important;
+          border-color:#cdb4a0!important;
+          border-radius:.5em!important;
+          font-family:var(--nc-sans)!important;
+          box-shadow:inset 0 1px 3px #5b25100b,0 1px 2px #42151c0d;
+        }
+        & .ef .in:focus-within {
+          border-color:var(--nc-wine)!important;
+          box-shadow:0 0 0 .11em #94162d35!important;
+        }
+        & .nr-host {
+          --nr-type:var(--nc-condensed);
+          --nr-line:var(--nc-rule);
+          --nr-satin:var(--nc-satin);
+          --nr-villa:var(--nc-office);
+        }
+        & .nr-tabs button, & .ndres > div.big {
+          border:1px solid #fffaf0!important;
+          border-radius:.46em!important;
+          background:var(--nc-field)!important;
+          box-shadow:0 .06em .18em #5c1a2126;
+          color:#391e21!important;
+          font-family:var(--nc-condensed)!important;
+          font-weight:700;
+        }
+        & .nr-tabs button::after{display:none!important}
+        & .nr-tabs button[aria-pressed=true], & .ndres > div.big {
+          background:var(--nc-satin)!important;
+          color:#fffaf0!important;
+          border-color:#ffd498!important;
+          box-shadow:var(--nc-edge)!important;
+        }
+        & .ndres > div.big b {color:#ffe287!important}
+      }
+      & .ev-acts .ea {
+        background:var(--nc-field)!important;
+        color:var(--nc-ink)!important;
+        border:1px solid #e7d5c7!important;
+        border-radius:.55em!important;
+        font-family:var(--nc-condensed)!important;
+        font-weight:700;
+        box-shadow:0 .06em .24em #5f17252e;
+      }
+      & .ev-acts #nd-f-del {color:var(--nc-wine)!important}
+      & .ev-acts .ea.hot {
+        background:var(--nc-satin)!important;
+        border-color:#ffd498!important;
+        color:#fffbf6!important;
+        box-shadow:var(--nc-edge)!important;
+      }
+    }
+  }
+  html.nc-card-open body > :is(.ndmenu,#nd-cal,.pm-smenu) {
+    background:linear-gradient(150deg,#fffefb,#f9ede2)!important;
+    color:#30161b;
+    border:1px solid #fff4d9;
+    box-shadow:0 0 0 1px #b2834b,0 12px 35px #370c1844;
+    font-family:var(--nc-sans);
+    & :is([role=option].on,.g button.s,.f button.p) {
+      background:var(--nc-satin)!important;
+      color:#fffaf6!important;
+    }
+  }
+}

@@ -1,0 +1,249 @@
+/* Отворен клиент. Списъкът и навигацията използват досегашните си стилове. */
+html body.nd-clients #mwin.lxw {
+  background:var(--nc-frame)!important; box-shadow:var(--nc-frame-shadow)!important;
+  border:2px solid #ffefccf5!important; border-radius:clamp(17px,2vw,30px)!important;
+}
+html body.nd-clients #mwin #mscroll {padding:0!important;scroll-padding-block:8px}
+html body.nd-clients #mwin > .mctl {top:clamp(15px,1.35vw,25px)!important;right:clamp(15px,1.35vw,25px)!important;gap:6px}
+html body.nd-clients #mwin > .mctl .mbtn {width:42px!important;height:42px!important;border-radius:11px!important;font-size:21px!important;background:linear-gradient(145deg,#52423c80,#2c1f1aed)!important;border:1px solid #fff9eede!important;box-shadow:0 2px 6px #603a245c!important}
+html body.nd-clients #mwin #mcv {
+  --u:1px!important; --cond:var(--nc-condensed); --serif:var(--nc-display);
+  --card-tile:linear-gradient(167deg,#fffdfaeb,#fff8f1df);
+  --card-line:1px solid #fff9eede; --card-glass:inset 0 0 4px #fff,0 0 6px #fff3da,0 2px 6px #9a6a4e52;
+  --card-tile-shadow:inset 1px 1px 3px #fff,0 2px 5px #8f6c593e;
+  display:grid!important;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+  grid-template-areas:"profile profile" "specs specs" "tabs tabs" "data prefs" "activity notes"!important;
+  grid-template-rows:auto!important;align-content:start!important;gap:clamp(8px,.75vw,14px);
+  padding:clamp(7px,.72vw,14px)!important;margin:0!important;
+  width:100%!important;height:auto!important;zoom:1!important;box-sizing:border-box;
+  font:16px/1.26 var(--nc-sans);color:#14100e;
+}
+html body.nd-clients #mwin #mcv.tab {grid-template-areas:"profile profile" "specs specs" "tabs tabs" "form form"!important}
+html body.nd-clients #mwin #mcv.tab :is(.m-data,.m-prefs,.m-act,.m-notes),html body.nd-clients #mwin #mcv .mribbon {display:none!important}
+html body.nd-clients #mwin #mcv #m-tabhost:not([hidden]) {
+  grid-area:form!important;align-self:start;min-width:0;margin:0!important;zoom:var(--client-form-zoom,1);
+  --u:2.74px;
+}
+html.desk body.nd-clients #mwin #mcv #m-tabhost { --u:1.75px }
+html body.nd-clients #mwin #mcv #m-tabhost[hidden] {display:none!important}
+html body.nd-clients #mwin #mcv :is(.mpanel,.v3-prof,.m-actions,#m-specs) {min-width:0;order:0!important;width:auto!important;margin:0!important;box-sizing:border-box}
+html body.nd-clients #mwin #mcv :is(.mpanel,.v3-prof) {
+  position:relative;isolation:isolate;overflow:hidden;
+  padding:clamp(13px,1.15vw,23px)!important;
+  border:var(--card-line)!important;border-radius:clamp(12px,1.06vw,22px)!important;
+  background:var(--nc-panel)!important;box-shadow:var(--card-glass)!important;
+}
+html body.nd-clients #mwin #mcv .v3-prof::before,html body.nd-clients #mwin #mcv .mpanel::after {
+  content:""!important;display:block!important;position:absolute;inset:0 0 0 auto!important;z-index:-1;
+  width:var(--photo-width,55%)!important;height:100%!important;pointer-events:none;
+  background:var(--photo,var(--nc-office)) center 54% / cover no-repeat!important;
+  opacity:1!important;filter:none!important;transform:none!important;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#0003 19%,#000b 57%,#000 85%)!important;
+  mask-image:linear-gradient(90deg,transparent,#0003 19%,#000b 57%,#000 85%)!important;
+}
+html body.nd-clients #mwin #mcv .v3-prof {
+  grid-area:profile;display:flex!important;align-items:center;gap:16px;min-height:clamp(150px,12vw,225px);
+  --photo:var(--nc-office); --photo-width:61%;
+}
+html body.nd-clients #mwin #mcv .v3-cav {
+  flex:none;display:grid;place-items:center;align-self:center;
+  width:clamp(60px,6.1vw,97px);height:auto;aspect-ratio:1;border-radius:20%;
+  color:#fffaf3!important;background:var(--nc-satin)!important;box-shadow:var(--nc-edge)!important;
+  border:1px solid #ffd498!important;font:800 clamp(23px,2.4vw,36px)/1 var(--nc-display)!important;
+}
+html body.nd-clients #mwin #mcv .v3-pn {display:flex!important;flex-direction:column;align-items:start;gap:4px;max-width:51%;min-width:0}
+html body.nd-clients #mwin #mcv .v3-line {display:flex!important;align-items:center;gap:7px;flex-wrap:wrap;width:100%;margin:0}
+html body.nd-clients #mwin #mcv .v3-k {align-self:start!important;font:700 16px/1.1 var(--nc-condensed)!important;color:#960b26!important;padding:0!important;text-shadow:none!important}
+html body.nd-clients #mwin #mcv .v3-k svg.i {width:17px;height:17px}
+html body.nd-clients #mwin #mcv .m-name {
+  flex:0 0 100%;max-width:100%;margin:0 0 4px!important;padding:0!important;overflow-wrap:anywhere;white-space:normal;
+  font:800 clamp(28px,2.5vw,43px)/1.07 var(--nc-display)!important;
+  letter-spacing:-.043em;color:#100e0d!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important;
+}
+html body.nd-clients #mwin #mcv .v3-meta {display:block!important;font:400 14px/1.2 var(--nc-condensed)!important;color:#5a4038;margin:2px 0 0}
+html body.nd-clients #mwin #mcv .v3-meta:empty,html body.nd-clients #mwin #mcv .v3-chips:empty,html body.nd-clients #mwin #mcv .v3-line a[hidden] {display:none!important}
+html body.nd-clients #mwin #mcv .v3-line .m-phone, html body.nd-clients #mwin #mcv .v3-line .v3-mq {
+  margin:0;padding:0 13px;height:42px;width:auto;display:inline-flex!important;align-items:center;justify-content:center;
+  gap:7px;border-radius:10px;font:700 17px/1 var(--nc-condensed)!important;
+  background:var(--nc-satin)!important;box-shadow:var(--nc-edge)!important;border:1px solid #ffd498;color:#fffaf3!important;
+}
+html body.nd-clients #mwin #mcv .m-phone span {text-shadow:none!important}
+html body.nd-clients #mwin #mcv .m-phone svg.i {color:inherit;font-size:20px}
+html body.nd-clients #mwin #mcv .v3-line .v3-mq {width:42px;padding:0;background:#fffcf8!important;box-shadow:var(--card-tile-shadow)!important;border:1px solid #dec8b6}
+html body.nd-clients #mwin #mcv .v3-line .v3-chips {padding:0;margin:0}
+html body.nd-clients #mwin #mcv .v3-line .v3-chip {font:700 14px var(--nc-condensed);padding:0 10px;color:#7a0922;background:#fff2de;box-shadow:none;border:1px solid #e8c58b}
+/* Резюмето и детайлите ползват общия редактор на всяко поле. */
+html body.nd-clients #mwin #mcv #m-specs {
+  grid-area:specs;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:0!important;
+}
+html body.nd-clients #mwin #mcv .m-data {grid-area:data;--photo:var(--nc-overview);--photo-width:40%}
+html body.nd-clients #mwin #mcv .m-prefs {grid-area:prefs;--photo:var(--nc-summary)}
+html body.nd-clients #mwin #mcv .m-act {grid-area:activity;--photo:var(--nc-photo);--photo-width:46%}
+html body.nd-clients #mwin #mcv .m-notes {grid-area:notes;--photo:var(--nc-office)}
+html body.nd-clients #mwin #mcv .mpanel {display:flex;flex-direction:column;gap:10px}
+html body.nd-clients #mwin #mcv .mpanel>.mtitle {
+  display:flex!important;position:static;align-items:center;height:auto!important;margin:0;padding:0;gap:9px;
+  color:#100e0d!important;font:800 clamp(21px,1.76vw,32px)/1.12 var(--nc-display)!important;
+  letter-spacing:-.04em;text-shadow:none!important;white-space:normal;
+}
+html body.nd-clients #mwin #mcv .mpanel>.mtitle svg.i {width:1.24em;height:1.24em;font-size:inherit;color:#960b26!important;flex:none}
+html body.nd-clients #mwin #mcv #m-fields, html body.nd-clients #mwin #mcv #m-prefs {margin:0!important;padding:0!important;columns:auto;box-shadow:none!important;background:transparent!important}
+html body.nd-clients #mwin #mcv .m-data #m-fields {width:79%!important}
+html body.nd-clients #mwin #mcv .dgrid :is(.dmain,.dgrp.open .dgb) {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] {
+  margin:0!important;position:relative;display:grid;grid-template-columns:minmax(0,1fr)!important;gap:2px!important;align-content:center!important;align-items:center;
+  grid-template-rows:auto auto!important;min-height:65px!important;
+  padding:9px 8px 9px 44px!important;background:var(--card-tile)!important;
+  border-radius:9px!important;border:1px solid #e8d9cfb8!important;
+  box-shadow:inset 0 1px 2px #fff9,0 1px 2px #69311e0c!important;
+}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk]:is(:nth-child(even),:nth-child(odd))::before,
+html body.nd-clients #mwin #mcv .dgrid .dmain .ditem:nth-child(even):not(:last-child)::after {display:none!important}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk]>.dl {
+  margin:0;padding:0!important;position:static;letter-spacing:-.01em;
+  color:#35221c!important;font:400 15px/1.13 var(--nc-condensed)!important;text-shadow:none!important;
+}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk]>.dl svg.i {
+  left:9px;position:absolute;width:26px;height:26px;font-size:26px!important;color:#960b26!important;
+  stroke-width:2.1!important;filter:none!important;
+}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] :is(.dvv,.dro) {
+  margin:0!important;min-height:0!important;height:auto!important;padding:0!important;overflow-wrap:anywhere;word-break:normal!important;
+  color:#14100e!important;font:700 clamp(16px,1.25vw,21px)/1.15 var(--nc-condensed)!important;text-shadow:none!important;
+}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] .dvv.emp {color:#806059!important;font-weight:400!important;font-style:normal!important}
+html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=budget] .dvv:not(.emp){color:#960b26!important;font-size:clamp(17px,1.45vw,22px)!important}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk]:not(.view):has(.din){padding-inline:6px!important}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk]:not(.view):has(.din)>.dl svg {display:none}
+html body.nd-clients #mwin #mcv .dgrid .ditem .din {width:100%;min-width:0;height:36px;font:600 16px var(--nc-condensed)!important;padding:4px 7px!important}
+/* Раздели */
+html body.nd-clients #mwin #mcv .m-actions {
+  grid-area:tabs;display:flex!important;align-items:stretch;gap:6px!important;
+  background:none!important;box-shadow:none!important;border:none!important;
+  overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain;padding:2px 0 4px!important;
+}
+html body.nd-clients #mwin #mcv .m-actions::-webkit-scrollbar {display:none}
+html body.nd-clients #mwin #mcv .m-actions .ma,html body.nd-clients #mwin #mcv .mpanel .mall,html body.nd-clients #mwin #mcv .mpanel .nbtn {
+  display:flex!important;flex:1 0 auto;flex-direction:row;align-items:center;justify-content:center;
+  gap:7px;min-height:44px;height:auto;padding:7px 10px;white-space:nowrap;letter-spacing:-.026em;
+  font:700 clamp(15px,1.15vw,19px)/1.14 var(--nc-condensed)!important;
+  color:#15100e!important;background:linear-gradient(167deg,#fffdfa,#eee7e2)!important;
+  box-shadow:var(--card-tile-shadow)!important;border:1px solid #fffcf3c9!important;border-radius:10px!important;
+}
+html body.nd-clients #mwin #mcv .m-actions .ma svg.i,html body.nd-clients #mwin #mcv .mpanel :is(.mall,.nbtn) svg.i {font-size:21px;width:1em;height:1em;color:#8b1026!important}
+html body.nd-clients #mwin #mcv:not(.tab) .m-actions #m-info,html body.nd-clients #mwin #mcv .m-actions .ma.on,html body.nd-clients #mwin #mcv .mpanel .nbtn.nsave {
+  background:var(--nc-satin)!important;border-color:#ffd498!important;color:#fffaf3!important;box-shadow:var(--nc-edge)!important;
+}
+html body.nd-clients #mwin #mcv:not(.tab) .m-actions #m-info svg.i,html body.nd-clients #mwin #mcv .m-actions .ma.on svg.i,html body.nd-clients #mwin #mcv .mpanel .nbtn.nsave svg.i {color:inherit!important}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp {margin:0;background:none!important;border:0!important;border-radius:10px!important;overflow:hidden;box-shadow:none!important}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp+.dgrp {margin-top:5px}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp::before {display:none}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp>.dgh {
+  display:flex;align-items:center;gap:8px;min-height:44px;height:auto;margin:0!important;padding:8px 10px;
+  text-transform:none;letter-spacing:-.02em;color:#160f0c!important;text-shadow:none!important;
+  font:700 17px/1.12 var(--nc-condensed)!important;background:linear-gradient(90deg,#fffcf8 50%,#fffcf8c7)!important;
+  border:1px solid #eadbd2!important;border-radius:10px!important;
+}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp>.dgh svg.i {display:block!important;color:#960b26!important;font-size:21px;filter:none}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp>.dgh em {font:700 13px var(--nc-condensed);color:#960b26!important;background:#f8e6e2!important;box-shadow:none!important}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp.open>.dgh {background:var(--nc-satin)!important;color:#fffaf3!important;border-color:#ffd498!important}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp.open>.dgh svg.i:first-child {color:inherit!important}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp:not(.open)>.dgb {display:none!important}
+html body.nd-clients #mwin #mcv #m-prefs .dgrp.open>.dgb {padding:5px 0 0;gap:5px!important}
+html body.nd-clients #mwin #mcv .m-act #m-acts {max-width:78%!important;margin:0;padding:0;display:grid;gap:5px}
+html body.nd-clients #mwin #mcv .m-act .arow {
+  border:none;box-shadow:none;border-radius:9px;min-height:45px;padding:8px 10px;height:auto;
+  display:grid;grid-template-columns:24px minmax(0,1fr) auto;grid-template-rows:auto;grid-template-areas:"ic at tm";
+  gap:8px;align-items:center;background:var(--card-tile);
+}
+html body.nd-clients #mwin #mcv .m-act .arow svg.i {margin:0;width:20px;height:20px;filter:none}
+html body.nd-clients #mwin #mcv .m-act .arow::before,html body.nd-clients #mwin #mcv .m-act .arow::after {display:none}
+html body.nd-clients #mwin #mcv .m-act .arow :is(.at,.tm) {font:700 16px/1.14 var(--nc-condensed)!important;text-shadow:none!important}
+html body.nd-clients #mwin #mcv .m-act .arow .tm {font-size:14px!important;color:#960b26!important}
+html body.nd-clients #mwin #mcv .m-act .mall {position:static;order:2;align-self:start;flex:none;margin:0;min-height:37px}
+html body.nd-clients #mwin #mcv .m-notes .nstate {top:16px;right:14px}
+html body.nd-clients #mwin #mcv .m-notes .nbox {display:flex;flex:1;flex-direction:column;padding:0}
+html body.nd-clients #mwin #mcv .m-notes .ntext {
+  flex:1;width:100%;min-height:108px;height:auto;resize:vertical;border-radius:9px;
+  padding:12px;border:1px solid #bda89a!important;color:#15100e;font:400 16px/1.38 var(--nc-sans)!important;
+  box-shadow:none!important;background:#fffcf5e6!important;
+}
+html body.nd-clients #mwin #mcv .m-notes .nrow {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+html body.nd-clients #mwin #mcv .m-notes .nbtn {padding:8px}
+html body.nd-clients #mwin #mcv .m-notes .nbtn.nsave {order:1}
+html body.nd-clients #mwin #mcv :is(.ma,.nbtn,.mall,.dgh,.ditem.view,.m-phone,.v3-mq):hover {filter:brightness(1.035)}
+html body.nd-clients #mwin #mcv :is(button,a,textarea):focus-visible {outline:3px solid #862338;outline-offset:-3px}
+@media (max-width:1100px) {
+  html body.nd-clients #mwin #mcv #m-specs {grid-template-columns:repeat(3,minmax(0,1fr))}
+  html body.nd-clients #mwin #mcv .m-actions .ma {font-size:16px!important;padding:8px 12px}
+  html body.nd-clients #mwin #mcv .m-data #m-fields {width:100%!important}
+  html body.nd-clients #mwin #mcv .m-act #m-acts {max-width:none!important}
+  html body.nd-clients #mwin #mcv .m-act .arow {grid-template-columns:22px minmax(0,1fr);grid-template-areas:"ic tm" "ic at";gap:3px 6px}
+}
+@media (min-width:921px) {
+  html body.nd-clients #mwin #mcv:not(.tab) {min-height:100%;grid-template-rows:auto auto 50px auto auto!important;align-content:stretch!important}
+  html body.nd-clients #mwin #mcv:not(.tab) .mpanel {align-self:stretch}
+}
+@media (max-width:920px) {
+  html body.nd-clients #mwin #mcv {grid-template-columns:minmax(0,1fr);grid-template-areas:"profile" "specs" "tabs" "data" "prefs" "activity" "notes"!important}
+  html body.nd-clients #mwin #mcv.tab {grid-template-areas:"profile" "specs" "tabs" "form"!important}
+  html body.nd-clients #mwin #mcv .m-data #m-fields {width:82%!important}
+  html body.nd-clients #mwin #mcv .m-act #m-acts {max-width:82%!important}
+  html body.nd-clients #mwin #mcv .v3-pn {max-width:60%}
+  html body.nd-clients #mwin #mcv .m-actions .ma {padding:8px 14px}
+}
+@media (min-width:1024px) and (max-height:1050px) {
+  html body.nd-clients #mwin #mcv {gap:8px;padding:8px!important}
+  html body.nd-clients #mwin #mcv :is(.v3-prof,.mpanel) {padding:12px!important;gap:8px}
+  html body.nd-clients #mwin #mcv .v3-prof {min-height:140px;gap:16px;padding-block:9px!important}
+  html body.nd-clients #mwin #mcv .v3-pn {gap:2px}
+  html body.nd-clients #mwin #mcv .v3-line {row-gap:3px}
+  html body.nd-clients #mwin #mcv .m-name {margin-bottom:1px!important}
+  html body.nd-clients #mwin #mcv .m-notes .nrow {margin-top:5px}
+  html body.nd-clients #mwin #mcv .m-notes .ntext {min-height:68px;padding:9px}
+  html body.nd-clients #mwin #mcv .m-act .mall {position:absolute;top:10px;right:12px;min-height:34px}
+  html body.nd-clients #mwin #mcv .m-act .arow {min-height:52px}
+}
+@media (max-width:1024px) {
+  html body.nd-clients #mwin #mcv #m-tabhost .ndg-f > .ef:has(#k-name,#k-egn){grid-column:1/-1!important}
+}
+@media (min-width:600px) {
+  html:not(.desk) body.nd-clients #mwin #mcv #m-tabhost:has(> #nd-fwin.inline) {zoom:min(.57,var(--client-form-zoom,1))}
+  html:not(.desk) body.nd-clients #mwin #mcv #m-tabhost #nd-fwin.inline .fcv {max-width:none!important}
+}
+@media (max-width:580px) {
+  html body.nd-clients #mwin #mcv .v3-prof {display:grid!important;grid-template-columns:54px minmax(0,1fr);grid-template-areas:"av k" "av nm" "line line";gap:6px 9px;min-height:154px;padding:12px 9px!important;align-items:center}
+  html body.nd-clients #mwin #mcv .v3-cav {grid-area:av;width:54px}
+  html body.nd-clients #mwin #mcv .v3-pn,html body.nd-clients #mwin #mcv .v3-line {display:contents!important}
+  html body.nd-clients #mwin #mcv .v3-k {grid-area:k;padding-right:91px!important;align-self:end!important}
+  html body.nd-clients #mwin #mcv .m-name {grid-area:nm;font-size:24px!important;padding-right:70px!important;align-self:start;margin:0!important}
+  html body.nd-clients #mwin #mcv .v3-line .m-phone {grid-area:line;justify-self:start;min-width:0;padding:0 11px}
+  html body.nd-clients #mwin #mcv .v3-line .v3-mq.wa {grid-area:line;justify-self:start;margin-left:125px}
+  html body.nd-clients #mwin #mcv .v3-line .v3-mq.vb {grid-area:line;justify-self:start;margin-left:173px}
+  html body.nd-clients #mwin #mcv .v3-chips {grid-area:line;justify-self:start;margin-left:221px!important}
+  html body.nd-clients #mwin #mcv .v3-meta {grid-area:auto;grid-column:1/-1}
+  html body.nd-clients #mwin #mcv .v3-prof::before {top:0!important;height:100%!important;width:54%!important;mask-image:linear-gradient(90deg,transparent,#0005 47%,#000 99%)!important}
+  html body.nd-clients #mwin #mcv #m-specs {grid-template-columns:repeat(2,minmax(0,1fr))}
+  html body.nd-clients #mwin #mcv .m-data #m-fields {width:100%!important}
+  html body.nd-clients #mwin #mcv .m-act #m-acts {max-width:none!important}
+  html body.nd-clients #mwin #mcv .mpanel {padding:11px 9px!important}
+  html body.nd-clients #mwin #mcv .mpanel>.mtitle {font-size:22px!important}
+  html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] {padding:7px 6px 7px 34px!important}
+  html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk]>.dl svg.i {left:6px;width:22px;height:22px}
+  html body.nd-clients #mwin #mcv .m-data #m-fields .dmain {grid-template-columns:minmax(0,1fr)!important}
+  html body.nd-clients #mwin #mcv .m-notes .nbtn.nsave {flex-basis:100%}
+}
+
+@media (max-width:366px) {
+  html body.nd-clients #mwin #mcv .v3-chips {grid-area:auto;grid-column:1/-1;margin-left:0!important}
+  html body.nd-clients #mwin #mcv .v3-k {font-size:14px!important}
+  html body.nd-clients #mwin #mcv .m-name {padding-right:50px!important;font-size:21px!important}
+}
+html body.nd-clients #mwin #mcv .v3-line:has(.m-phone[hidden]) .v3-chips {margin-left:0!important}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] .nd-dw {grid-column:1}
+/* На таблет осемте съществуващи действия се виждат без хоризонтален скрол. */
+@media (min-width:730px) and (max-width:1100px) {
+  html body.nd-clients #mwin #mcv .m-actions {display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));height:auto!important;gap:4px!important}
+  html body.nd-clients #mwin #mcv .m-actions .ma {min-width:0;padding:6px;min-height:42px}
+  html body.nd-clients #mwin #mcv:not(.tab) {grid-template-rows:auto auto auto auto auto!important}
+}

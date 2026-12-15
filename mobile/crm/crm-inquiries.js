@@ -190,7 +190,12 @@
   }
 
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest('[data-nav="Запитвания"]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
-  window.NDInquiries = { open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
+  function menuItems() {
+    return sections.map(function (row, i) {
+      return { key: row[2], title: row[0], run: function () { navigate(i); } };
+    });
+  }
+  window.NDInquiries = { menuItems: menuItems, open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { load(); }); else load();
   window.addEventListener("nd-data-changed", function () { loadedAt = 0; });
 })();

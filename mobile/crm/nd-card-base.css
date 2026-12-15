@@ -1,0 +1,91 @@
+@font-face {
+  font-family: NCCondensed;
+  src: url("assets/fonts/roboto-condensed-cyrillic-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face {
+  font-family: NCCondensed;
+  src: url("assets/fonts/roboto-condensed-latin-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2190-21FF;
+}
+@font-face {
+  font-family: NCCondensed;
+  src: url("assets/fonts/roboto-condensed-cyrillic-700-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face {
+  font-family: NCCondensed;
+  src: url("assets/fonts/roboto-condensed-latin-700-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2190-21FF;
+}
+/* Общите материали от Imoti-Nadezhda-Property-Card. Прилагат се само в отворена карта. */
+@font-face{font-family:NCDisplay;src:url(assets/nd-card/display.woff) format("woff");font-weight:700 950;font-display:swap}
+@font-face{font-family:NCSans;src:url(assets/nd-card/regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:NCSans;src:url(assets/nd-card/bold.woff) format("woff");font-weight:600 900;font-display:swap}
+:root {
+  --nc-display:NCDisplay,NCSans,Arial,sans-serif;
+  --nc-condensed:NCCondensed,"Arial Narrow",Arial,sans-serif;
+  --nc-sans:NCSans,Arial,sans-serif;
+  --nc-satin:radial-gradient(ellipse at 18% -16%,#fa9b827a,transparent 58%),linear-gradient(168deg,#bd2541 0%,#a30e2c 24%,#810d22 47%,#620918 70%,#510813 93%,#812410);
+  --nc-edge:inset 0 1px 1px #fff0cb99,inset 0 -2px 6px #f0772c47,0 0 0 1px #a04b2b48,0 2px 6px #8c3f2340;
+  --nc-frame:linear-gradient(131deg,#fbf1e7d9,#fff4e7b8 40%,#e2cdc0d9 75%,#ffefd7de);
+  --nc-frame-shadow:inset 0 0 0 1px #fff4dca8,inset 0 0 9px 3px #fff4dfba,inset 0 0 20px 2px #a65c2940,0 0 4px 1px #ffe4a8cc,0 3px 10px #9c4b2275;
+  --nc-panel:linear-gradient(148deg,#fffcf7ed,#eae0d9eb);
+  --nc-photo:url(assets/nd-card/gallery-main.webp);
+  --nc-office:url(assets/nd-card/office.webp);
+  --nc-overview:url(assets/nd-card/overview.webp);
+  --nc-summary:url(assets/nd-card/summary.webp);
+  --nc-mast:17.9091vw;
+  --nc-dock-h:calc(62px + env(safe-area-inset-bottom,0px));
+  --nc-banner:url(assets/nd-card/mast-satin-wide.webp);
+}
+html.rail{--nc-dock-h:0px}
+@media (max-width:799px){:root{--nc-frame:linear-gradient(130deg,#fff1dfcc,#f3d9c8b0 60%,#ffe8c9bf)}}
+@media (max-width:599px){:root{--nc-mast:41.9vw;--nc-banner:url(assets/nd-card/mast-satin-phone.webp)}}
+@media (max-height:520px) and (orientation:landscape){:root{--nc-mast:clamp(72px,23dvh,115px)}}
+/* Оригиналните действия на шапката си остават върху снимката. */
+@layer nc-mast {
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top) .lx-hdr {
+    position:absolute!important;inset:0 0 auto!important;width:100%!important;height:var(--nc-mast)!important;
+    background:#49091d var(--nc-banner) center top / 100% 100% no-repeat!important;
+    box-shadow:none!important;border:0!important;
+  }
+  html.nc-card-mast body.nd-clients :is(#lx-top,#lx-top2){height:var(--nc-mast)!important}
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients :is(#lx-top,#lx-top2)) :is(.lx-hw,.lx-hdr>*){display:none!important}
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top) .lx-hdr::before,
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top) .lx-hdr::after {display:none!important}
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top2) .hact {
+    position:absolute!important;inset:max(.85vw,5px) max(.77vw,4px) auto auto!important;display:grid!important;
+    grid-template-columns:repeat(4,1fr)!important;align-items:center!important;width:max(176px,17.1vw)!important;
+    aspect-ratio:auto!important;height:auto!important;gap:0!important;transform:none!important;padding:0!important;
+  }
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top2) .hact .hb{
+    position:relative!important;display:grid!important;place-items:center!important;inset:auto!important;transform:none!important;
+    padding:0!important;background:none!important;border:none!important;box-shadow:none!important;
+    width:100%!important;height:max(44px,4.39vw)!important;
+  }
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top2) .hact .hb img {
+    display:block!important;width:clamp(25px,2.7vw,50px)!important;height:auto!important;object-fit:contain!important;
+    position:static!important;transform:none!important;filter:drop-shadow(0 1px 2px #281209)!important;
+  }
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top2) .hb[data-h=bell] img{content:url(assets/nd-card/mast-bell.svg)!important}
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top2) .hb[data-h=gear] img{content:url(assets/nd-card/mast-settings.svg)!important}
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top2) .hb[data-h=search] img{content:url(assets/nd-card/mast-search.svg)!important}
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top2) .hb.av:not(.ph) img{content:url(assets/nd-card/mast-avatar.webp)!important}
+  :is(#pwin.lx,html.nc-card-mast body.nd-clients #lx-top2) .hact .hb.av img{width:clamp(36px,3.8vw,60px)!important;aspect-ratio:1!important;object-fit:cover!important;border-radius:50%!important}
+  #pwin.lx.full #pscroll .hact, #pwin.lx.full #pscroll .lx-hdr{display:none!important}
+  body.nd-clients #mwin.lxw:not(.full){top:var(--nc-mast)!important;left:var(--rail,0px)!important;right:.45vw!important}
+  html:not(.rail) body.nd-clients #mwin.lxw:not(.full){left:5px!important;right:5px!important}
+}
