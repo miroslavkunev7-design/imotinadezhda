@@ -14,11 +14,11 @@ function crossings(floor){
   const a=floor*2-1, b=floor*2, hall='f'+floor+'_hall';
   const front=(unit,scene,start,finish)=>({
     unit,key:'u'+unit,scene:hall,end:scene,start,finish,
-    initial:'Отвори ап. '+unit,opened:'Влез в ап. '+unit,arrival:'Към дневната'
+    initial:'Отвори ап. '+unit,opened:'Влез в ап. '+unit,arrival:'Крачка напред'
   });
   const terrace=(unit,key,scene,end,start,finish)=>({
     unit,key:'a'+unit+'_'+key,scene,end,start,finish,
-    initial:key==='loggia'?'Към лоджията':'Към балкона',opened:'През прага',arrival:'Вътре'
+    initial:'Крачка напред',opened:'През прага',arrival:'Крачка напред'
   });
   return [
     front(a,'a3_entry',[10.675,7.2],[8.725,7.2]),

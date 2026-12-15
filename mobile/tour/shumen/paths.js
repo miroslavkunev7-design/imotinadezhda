@@ -610,6 +610,12 @@ export function projectStairs(p){
   if(y<=cornerY)return x<midX?clamp(y-joinY,0,leg):stepsLength-clamp(y-joinY,0,leg);
   return leg+radius*Math.atan2(y-cornerY,midX-x);
 }
+// Inverse of stepPosition, including the three turning treads. The outer
+// 32 cm on either side leave room for the wall and handrail.
+export function stairOffset([x,y],d){
+  const r=d<leg?midX-x:d>stepsLength-leg?x-midX:Math.hypot(x-midX,y-cornerY);
+  return clamp(radius-r,-.32,.32);
+}
 export function heightLevel(z){
   return data.levels.reduce((best,h,i)=>Math.abs(z-h)<Math.abs(z-data.levels[best])?i:best,0);
 }

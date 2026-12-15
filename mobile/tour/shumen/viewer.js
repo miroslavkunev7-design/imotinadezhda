@@ -84,7 +84,7 @@ function loadingState(label){
   $('progress').hidden=true;
   $('loader').querySelector('span').textContent=label||'';
   look.setAttribute('aria-busy',String(loading));
-  for(const id of ['bds','furn','next','browse','play','in','out','reset'])$(id).disabled=loading;
+  for(const id of ['bds','furn','next','browse','in','out','reset'])$(id).disabled=loading;
   if(loading)hideHint();
 }
 function toggleSound(){
@@ -142,8 +142,9 @@ function buttonText(el,action){
   const span=el.querySelector('span');
   if(span){
     span.textContent=label;
-    el.querySelector('use').setAttribute('href','#i-'+(action[1]==='stop'?'pause':action[1]==='locked'?(action[0]==='Асансьор'?'lift':'door'):'right'));
+    el.querySelector('use').setAttribute('href','#i-'+(action[1]==='stop'?'pause':action[1]==='stride'?'up':action[1]==='locked'?(action[0]==='Асансьор'?'lift':'door'):'right'));
   }
+  if(el.id==='prev')el.querySelector('use').setAttribute('href',action?.[1]==='stride'?'#i-down':'#i-left');
 }
 function actionStill(id){
   const scene=views[id],links=linksFor(scene,w.unit);
@@ -180,11 +181,11 @@ function updateLabels(){
         'Партер · '+parcel.area.toFixed(2).replace('.',',')+' м²':'Хоризонтален разрез';
     $('bds').setAttribute('aria-pressed',String(!w.furnished));
     $('furn').setAttribute('aria-pressed',String(w.furnished));
-    $('play').hidden=true;
-    main=hasLot?['Към ап. '+unit,'visitUnit']:['Разходка 360°','leaveModel'];
+    main=hasLot?['Започни от ап. '+unit,'visitUnit']:['Разходка 360°','leaveModel'];
     prev=model.level!=null?['Цялата сграда','whole']:null;
     buttonText($('next'),main);buttonText($('prev'),prev);
     floorPad.hidden=loading;
+    floorPad.setAttribute('aria-label','Разрез по етажи');
     floorPad.classList.remove('lift');
     floorPad.querySelector('span').textContent='Разрез';
     $('stairs').hidden=true;
@@ -208,20 +209,15 @@ function updateLabels(){
     if(!loading)post('nd-tour-state',{unit,furnished:w.furnished,scene:id,cut:model.level,zone:parcel?.k});
     return;
   }
-  floorPad.querySelector('span').textContent='Етаж';
+  floorPad.querySelector('span').textContent=inLift||lite?'Етаж':'План';
+  floorPad.setAttribute('aria-label',inLift?'Изберете етаж с асансьора':lite?'Изберете етаж':'План по етажи');
   $('title').textContent=inLift?'Асансьор':scene.title;
   $('place').textContent=inLift?floorLabel(level)+(lift.target!==null?'  →  '+floorLabel(lift.target):''):
     home?floorLabel(floorOf(w.unit))+' · Апартамент '+w.unit:
     exterior(id)?'Шумен · ул. „Дедеагач“':'Общи части';
   $('bds').setAttribute('aria-pressed',String(!w.furnished));
   $('furn').setAttribute('aria-pressed',String(w.furnished));
-  $('play').hidden=lite;
   $('clearView').hidden=lite;
-  $('play').setAttribute('aria-pressed',String(w.auto));
-  const autoLabel=w.auto?'Спри обиколката':'Автоматична обиколка до ап. '+w.unit;
-  $('play').setAttribute('aria-label',autoLabel);
-  $('play').title=autoLabel;
-  $('play').querySelector('use').setAttribute('href',w.auto?'#i-pause':'#i-play');
   main=lite?actionStill(id):mainAction(w);
   prev=lite?(oldStill?['Назад','scene',oldStill]:null):backAction(w);
   buttonText($('next'),main);
@@ -234,7 +230,7 @@ function updateLabels(){
   for(const b of padButtons){
     const n=Number(b.dataset.floor);
     const current=level===n&&!exterior(id)&&!w.stairs;
-    const label=(inLift?'Асансьор до ':lite?'Покажи ':'Отиди до ')+floorLabel(n).toLowerCase();
+    const label=(inLift?'Асансьор до ':lite?'Покажи ':'План на ')+floorLabel(n).toLowerCase();
     b.setAttribute('aria-label',label);
     b.title=label;
     b.setAttribute('aria-current',String(current));
@@ -273,7 +269,7 @@ function renderPins(pins){
 // here. Looking round does not change the line of sight to a fixed point.
 // Cache the answer until a walk, a hinge or the car changes the scene.
 function unobstructed(pin,screen){
-  if(lite||model||pin.style==='floor'||pin.action[0]==='scene')return true;
+  if(lite||model||pin.style==='floor')return true;
   if(pin.inSight!==undefined)return pin.inSight;
   const [x,y,z]=pin.at;
   const pose=w.state;
@@ -285,7 +281,7 @@ function unobstructed(pin,screen){
     if(leaf&&(first.node===leaf.node||first.node===leaf.handle?.node&&leaf.handle))
       return pin.inSight=true;
   }
-  const allowance=verb==='climb'?.56:verb==='door'?.21:.12;
+  const allowance=verb==='door'?.21:.12;
   return pin.inSight=!first||first.distance>=distance-allowance;
 }
 function showPins(){
@@ -457,7 +453,7 @@ function failover(){
 function initialHint(){
   $('instructions').querySelector('span').textContent=model?(model.level>0?'Изберете жилище · Завъртете с плъзгане':'Завъртете с плъзгане · Изберете етаж за разрез'):lite?
      'Плъзнете за оглед · Следвайте маркерите':
-     'Натиснете по пода за ходене · Плъзнете за оглед';
+     'Посочете докъде да стигнете · Плъзнете за оглед';
   $('instructions').hidden=false;
   setTimeout(hideHint,6700);
 }
@@ -590,8 +586,27 @@ async function setMode(furnished){
   }
 }
 
-function dispatch(verb,arg,option){
+function stopWalking(){
+  keyboard.clear();
+  // Keep the lift's motion until the landing, discard any onward route.
+  if(w.action||w.queue.length||w.auto)w.stop();
+  uiKey='';requestDraw();
+}
+function startHere(id,unit){
+  if(w.locked){notice('Изчакайте асансьорът да спре.');return}
+  stopWalking();
+  // A new starting point must be chosen explicitly on the plan. It
+  // carries no instructions to move on, operate a door or call the lift.
+  w.unit=readUnit(unit||w.unit);
+  w.reset(readScene(id));
+  Object.assign(w.state,startView(readScene(id)));
+  zoomGoal=w.state.zoom;
+  notice('');
+  uiKey='';requestDraw();
+}
+function dispatch(verb,arg,option,offset){
   hideHint();
+  if(!model&&!lite&&['info','menu','stairMenu'].includes(verb))stopWalking();
   if(verb==='info'){menu.info(!!model);return}
   if(verb==='sound'){toggleSound();return}
   if(verb==='engine'){openEngine(!lite);return}
@@ -617,26 +632,32 @@ function dispatch(verb,arg,option){
     else if(verb==='scene')goStill(readScene(arg),option||w.unit);
     return;
   }
-  if(verb==='door'||verb==='summon'||verb==='stop'){keyboard.clear();uiKey=''}
+  // A new destination replaces *all* previous movement, including a key
+  // still held down when the visitor points. Ignore key repeats until keyup.
+  keyboard.clear();uiKey='';
   if(verb==='stop'){
     w.stop();requestDraw();
     return;
   }
   if(w.locked){notice('Асансьорът ще спре на избрания етаж.');return}
   if(verb==='level'&&w.onLiftSill){
+    stopWalking();
     notice('Влезте докрай в кабината, преди да изберете етаж.');return;
+  }
+  if(verb==='level'&&!w.isInLift){
+    stopWalking();
+    menu.browse(null,arg);
+    return;
   }
   let result=true;
   switch(verb){
-    case 'scene':result=w.toScene(arg,option||w.unit);break;
-    case 'level':result=w.isInLift?w.ride(arg):w.toLevel(arg,option);break;
+    case 'scene':startHere(arg,option);return;
+    case 'level':result=w.ride(arg);break;
     case 'door':result=w.door(arg);break;
     case 'through':result=w.through(arg);break;
     case 'summon':result=w.summon();break;
-    case 'call':result=w.call(arg);break;
-    case 'exit':result=w.exitLift();break;
-    case 'steps':result=w.stairsTo(arg,option,true);break;
-    case 'climb':result=w.climb(arg);break;
+    case 'stride':result=w.stride(arg);break;
+    case 'steps':result=w.stairsTo(arg,option,true,offset);break;
     case 'point':result=w.move(arg);break;
     case 'landing':result=w.stepOff(arg,option);break;
     case 'tour':w.tour();break;
@@ -705,7 +726,7 @@ function hover(){
   const action=pick(w,ray);
   if(!action)return hideAim();
   const [kind,value]=action;
-  if(kind==='point'&&!w.walkingField.valid(value,w.liftHere))return hideAim();
+  if(kind==='point'&&!w.stairs&&!w.canStand(value))return hideAim();
   look.setAttribute('data-pointable','');
   if(viewer.classList.contains('clear'))return;
   let transform,label='';
@@ -780,6 +801,7 @@ function ratio(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function beginPointer(e){
   if(e.button!==0||!ready||panel.open)return;
   hideAim();hideHint();
+  if(w.auto)stopWalking();
   look.focus({preventScroll:true});
   look.setPointerCapture(e.pointerId);
   look.classList.add('hold');
@@ -797,7 +819,7 @@ function beginPointer(e){
   }else if(!p.spot&&!model&&!lite&&!loading){
     // Remember the surface that was actually pressed. An opening leaf can
     // reveal the floor before pointerup. That must never cause a step.
-    if(w.animating||keyboard.size){
+    if(w.animating||keyboard.size||w.state.zoom!==zoomGoal){
       p.captured=pick(w,renderer.raycast(p.sx,p.sy,'all'))||null;
       p.level=w.level;
     }
@@ -923,14 +945,13 @@ $('reset').onclick=reset;
 $('next').onclick=()=>main&&dispatch(...main.slice(1));
 $('prev').onclick=()=>prev&&dispatch(...prev.slice(1));
 $('browse').onclick=()=>dispatch('menu');
-$('play').onclick=()=>dispatch('tour');
 $('stairs').onclick=()=>dispatch('stairMenu');
 $('retry').onclick=()=>openEngine(params.get('lite')==='1');
 $('elsewhere').onclick=()=>close(true);
 for(const button of padButtons)button.onclick=()=>dispatch('level',Number(button.dataset.floor));
 panel.addEventListener('close',clearFocus);
-window.addEventListener('blur',releaseInput);
-document.addEventListener('visibilitychange',clearFocus);
+window.addEventListener('blur',()=>{releaseInput();stopWalking()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopWalking();clearFocus()});
 window.addEventListener('resize',resize);
 window.visualViewport?.addEventListener('resize',resize);
 media.addEventListener?.('change',()=>{w.reduced=media.matches});

@@ -63,6 +63,111 @@ test('Започва от фасадата по БДС. Невалидни вр�
   assert.equal(w.toLevel(4),false);
   assert.equal(w.toScene('constructor'),false);
 });
+test('Етикетите в разходката не пускат маршрут. Свободната фасада не вика асансьора',()=>{
+  const {mainAction,backAction,pinsFor}=m.exports;
+  for(const furnished of [false,true])for(const unit of [1,2,3,4,5,6]){
+    const w=create({unit,furnished});
+    for(const z of [4,7,10]){
+      const wall={part:'shell',p:[4.44,-1.69,z],distance:13,norm:[0,-1,0]};
+      assert.equal(pick(w,{hits:[wall]}),null);
+    }
+    assert.deepEqual(pinsFor(w).map(p=>p.action),[['level',3],['level',2],['level',1]]);
+    for(const view of Object.values(views)){
+      if(view.group&&view.group!==groupOf(unit))continue;
+      w.reset(view.id);
+      const original=structuredClone(w.state);
+      for(const pin of pinsFor(w)){
+        assert.ok(['level','door','summon'].includes(pin.action[0]),view.id+' '+pin.label);
+      }
+      assert.ok(['stride','door','summon'].includes(mainAction(w)[1]),view.id);
+      assert.deepEqual(backAction(w).slice(1),['stride',-1]);
+      assert.equal(w.auto,false);assert.equal(w.busy,false);
+      w.tick(120);
+      assert.deepEqual(w.state,original);
+    }
+  }
+});
+
+test('Крачка напред и назад по посока на погледа, без довършване на маршрут',()=>{
+  for(const fps of [15,25,60,120]){
+    const w=create();
+    const dt=1/fps;
+    w.look(52,16);
+    const eye=w.p;
+    for(const direction of [1,-1]){
+      const point=w.p;
+      assert.ok(w.stride(direction));
+      const frames=Math.ceil(.56*fps);
+      for(let j=0;j<=frames;++j)w.tick(dt);
+      assert.ok(close(distance(point,w.p),.46*1.58));
+      assert.equal(w.state.yaw,52);assert.equal(w.state.pitch,16);
+      assert.equal(w.busy,false);
+      const done=structuredClone(w.state);w.tick(90);
+      assert.deepEqual(w.state,done);
+    }
+    assert.ok(distance(eye,w.p)<.00001);
+    w.tour();for(let j=0;j<fps;j++)w.tick(dt);
+    const target=[-2.77,-7.41],yaw=w.state.yaw,pitch=w.state.pitch;
+    assert.ok(w.move(target));finish(w);
+    assert.equal(w.auto,false);assert.deepEqual(w.p,target);
+    assert.equal(w.state.yaw,yaw);assert.equal(w.state.pitch,pitch);
+    assert.deepEqual(w.state.doors,{});
+    const end=structuredClone(w.state);
+    for(let i=0;i<300;i++)w.tick(dt);
+    assert.deepEqual(w.state,end);
+  }
+});
+
+test('Невалидна точка прекъсва движението, без приближаване до съседна клетка',()=>{
+  for(const furnished of [false,true])for(let f=1;f<=3;f++){
+    const messages=[];
+    const w=new Walker({unit:2*f-1,scene:'a3_entry',furnished,notice:m=>messages.push(m)});
+    const yaw=w.state.yaw,pitch=w.state.pitch;
+    assert.ok(w.move([3.17,7.23]));
+    for(let j=0;j<8;j++)w.tick(.04);
+    const at=w.p;
+    assert.ok(w.busy);
+    const invalid=[9.325,7.15]; // the closed apartment entrance
+    assert.ok(!w.canStand(invalid));
+    assert.equal(w.move(invalid),false);
+    assert.equal(w.busy,false);assert.equal(w.target,null);
+    for(let i=0;i<50;i++)w.tick(.04);
+    assert.deepEqual(w.p,at);
+    assert.ok(messages.length===1);
+    for(const point of [[7.284,7.154],[5.304,7.227],[4.121,7.093]]){
+      assert.ok(w.move(point));finish(w);
+      assert.deepEqual(w.p,point);
+      assert.equal(w.state.yaw,yaw);assert.equal(w.state.pitch,pitch);
+      assert.deepEqual(w.state.doors,{});
+      assert.equal(w.target,null);assert.equal(w.tick(9),false);
+    }
+  }
+});
+
+test('Избраното стъпало запазва и страната на стъпване, включително на завоя',()=>{
+  const {stairOffset,projectStairs}=m.exports;
+  for(let floor=0;floor<3;floor++)for(const order of [1,-1]){
+    const w=create({scene:'stair_l'+(floor+1)});
+    w.look(136,-24);
+    const steps=[.87,1.76,3.04,3.59,4.27,5.86,6.37];
+    if(order<0)steps.reverse();
+    for(const [i,d] of steps.entries()){
+      const off=i%2?.21:-.23;
+      const q=stepPosition(floor,d,off);
+      assert.ok(close(projectStairs(q.p),d));
+      assert.ok(close(stairOffset(q.p,d),off));
+      const action=pick(w,{hits:[{part:'core',p:[...q.p,q.z],norm:[0,0,1]}]});
+      assert.equal(action[0],'steps');
+      assert.equal(action[1],floor);
+      assert.ok(w.stairsTo(action[1],action[2],true,action[3]));
+      finish(w);
+      assert.ok(distance(w.p,q.p)<.0001);
+      assert.equal(w.state.yaw,136);assert.equal(w.state.pitch,-24);
+      assert.equal(w.tick(40),false);
+    }
+  }
+});
+
 test('Трите етажа са по разреза, а всяко стъпало се изминава в двете посоки',()=>{
   assert.deepEqual(b.levels,[.25,3.6,6.5,9.4]);
   let rises=0;

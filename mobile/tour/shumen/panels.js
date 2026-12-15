@@ -40,7 +40,6 @@ export class Panels{
       }else{
         this.panel.close();
         if(cmd==='scene')this.dispatch(cmd,val,Number(no)||this.unit);
-        else if(cmd==='stairs')this.dispatch('level',Number(val),'stairs');
         else if(cmd==='level')this.dispatch(cmd,Number(val));
         else this.dispatch(cmd);
       }
@@ -61,13 +60,15 @@ export class Panels{
     const lite=this.isStill();
     this.show('Как да разгледате сградата',
       (lite?'<p>Използвате панорамния режим. Плъзнете за оглед и следвайте маркерите между гледните точки. В „План и стаи“ изберете етаж, жилище или стая.</p>':
-      '<ul><li>Плъзнете за свободен оглед. Натиснете върху пода, за да стигнете до избраното място. Може и да задържите върху пода и да пуснете, за да спрете по пътя.</li>'+
+      '<ul><li>Натиснете свободно място на пода. Стигате дотам и спирате. Ново натискане променя целта. При задържане спирате веднага щом отпуснете. Плъзнете за оглед.</li>'+
       '<li>Натиснете вратата или дръжката, за да отворите. Натиснете пода отвъд прага, за да минете. Натиснете отворената врата, за да я затворите.</li>'+
       '<li>С бутона с око или H скривате управлението. Натиснете бутона горе вдясно, за да го върнете. E задейства обекта в центъра на погледа.</li>'+
       '<li>Изберете стъпало или повикайте асансьора. В кабината натиснете бутон на панела. „П“ е партерът.</li>'+
-      '<li>С W, A, S, D вървите. С интервал спирате, а със стрелките се оглеждате. Бутонът за възпроизвеждане пуска автоматична обиколка.</li></ul>'+
+      '<li>Номерата на фасадата отварят плана за съответния етаж. От плана можете да изберете нова начална точка.</li>'+
+      '<li>С W, A, S, D вървите. С интервал спирате, а със стрелките се оглеждате.</li></ul>'+
       '<button class="big" data-cmd="sound"'+pressed(this.sound())+'>'+(this.sound()?'Изключи звука':'Включи звука на стъпките, вратите и асансьора')+'</button>')+
       (lite?'':'<button class="big" data-cmd="model">'+(model?'Върни се в разходката':'3D модел и разрез по етажи')+'</button>')+
+      (lite||model||this.walker.locked?'':'<button class="big" data-cmd="tour">Пусни автоматична обиколка до ап. '+this.walker.unit+'</button>')+
       '<button class="big" data-cmd="engine">'+(lite?'Опитай свободно ходене в 3D':'Панорами с висока резолюция')+'</button>'+
       '<h3>Шумен · кв. Тракия</h3><p>Ул. „Дедеагач“, срещу „Булмаг“ и кафе „Хавана“.</p>'+
       '<p class="note">Архитектурна визуализация по проектните чертежи. Околността, гледките, цветовете, материалите и обзавеждането са илюстративни. По БДС показваме жилището с мазилка и замазка. Обзаведеният вариант използва същите стени и отвори.</p>'+
@@ -76,7 +77,8 @@ export class Panels{
   }
   stairs(){
     const w=this.walker;
-    this.show('Стълбище','<p>Изберете етаж. По пътя можете да спирате на стъпалата и да се оглеждате.</p>'+routeList(w,'stairs'));
+    this.show('Стълбище','<p>Натиснете стъпалото, до което искате да стигнете. За следващото стъпало натиснете отново. На завоя плъзнете за оглед.</p>'+
+      '<div class="sub"><b>План по етажи</b></div>'+levelButtons(w.level,'level'));
   }
   levels(){
     this.show('Асансьор',routeList(this.walker,'level'));
@@ -87,6 +89,7 @@ export class Panels{
     this.unit=w.inApt?w.unit:toUnit(w.level||floorOf(w.unit),groupOf(w.unit));
     this.floor=w.inHall||w.isInLift?w.level:floorOf(this.unit);
     if(selected){this.unit=selected;this.floor=level??floorOf(selected)}
+    else if(level!=null){this.floor=level;if(level)this.unit=toUnit(level,groupOf(this.unit))}
     this.list();
   }
   list(){
@@ -96,13 +99,15 @@ export class Panels{
     const current=id=>id===w.location&&(!views[id].group||unit===w.unit)?' aria-current="true"':'';
     const action=s=>' data-cmd="scene" data-no="'+unit+'" data-val="'+s.id+'"'+current(s.id);
     let html=levelButtons(floor,'plan');
+    const still=this.isStill();
+    const hint=still?'':'<p class="note start-hint">Изберете откъде да започнете разходката.</p>';
     const items=floor ? all.filter(s=>s.group===group) : all.filter(s=>!s.group&&!/^f\d|^stair_l/.test(s.id));
     if(floor){
       html+='<div class="row">'+[1,2].map(g=>{
         const n=toUnit(floor,g);
         return '<button data-cmd="apt" data-val="'+n+'"'+pressed(n===unit)+'>Ап. '+n+' · '+groups[g].title+'</button>';
       }).join('')+'</div>';
-      html+='<div class="plan"><img width="1526" height="1496" style="height:auto" src="'+asset('plan-'+(w.furnished?'furnished':'bds')+'.webp')+'" alt="План на жилищния етаж">';
+      html+=hint+'<div class="plan"><img width="1526" height="1496" style="height:auto" src="'+asset('plan-'+(w.furnished?'furnished':'bds')+'.webp')+'" alt="План на жилищния етаж">';
       html+=Lots.overlay(unit,{viewer:true});
       const type=group===1?'A':'B';
       const anchors=Lots.spots[type];
@@ -132,13 +137,12 @@ export class Panels{
       if(extra.length)html+='<details class="other"'+(extra.some(s=>current(s.id))?' open':'')+
           '><summary>Още гледни точки</summary>'+list(extra)+'</details>';
     }else{
-      html+='<div class="sub"><b>Около сградата и входа</b></div>';
+      html+=hint+'<div class="sub"><b>Около сградата и входа</b></div>';
       html+='<div class="list">'+items.map((s,i)=>'<button'+action(s)+'><span>'+(i+1)+'</span>'+s.title+'</button>').join('')+'</div>';
     }
-    html+='<div class="row"><button class="big primary" data-cmd="scene" data-val="'+hallAt(floor)+'">'+(floor?'Към площадката на етаж '+floor:'Към фоайето')+'</button></div>';
-    if(!this.isStill()&&!w.isInLift)
-      html+='<div class="row"><button data-cmd="stairs" data-val="'+floor+'">По стълбите</button><button data-cmd="level" data-val="'+floor+'">С асансьора</button></div>';
-    if(floor)html+='<button data-cmd="scene" data-val="ext_street" class="big">Обратно към фасадата</button>';
+    html+='<div class="row"><button class="big primary" data-cmd="scene" data-val="'+hallAt(floor)+'">'+
+      (still?'Виж ':'Започни от ')+(floor?'площадката на етаж '+floor:'фоайето')+'</button></div>';
+    if(floor)html+='<button data-cmd="scene" data-val="ext_street" class="big">'+(still?'Обратно към фасадата':'Започни от фасадата')+'</button>';
     this.show('План и стаи',html);
   }
 }

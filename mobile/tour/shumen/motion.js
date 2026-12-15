@@ -224,20 +224,32 @@ export class Walker {
   get walkingField(){
     return grid(this.level,this.furnished,!!(this.level&&this.state.doors['u'+(this.level*2-1)]>.02));
   }
+  canStand(p,level=this.level){
+    const field=level===this.level?this.walkingField:
+      grid(level,this.furnished,!!(level&&this.state.doors['u'+(level*2-1)]>.02));
+    return field.valid(p,this.liftHere&&level===this.level)&&field.doors.every(d=>
+      (this.tweens[d.code]?.end??this.state.doors[d.code])>.98||
+      atDoor(p,d)>d.width*.5+.08||Math.abs(side(p,d)-side(d.pivot,d))>.207);
+  }
+  stride(direction){
+    if(this.locked||Math.abs(direction)!==1)return false;
+    return this.go([{kind:'stride',direction,manual:true,duration:.56,ramp:.10}]);
+  }
   move(p){
     if(this.locked)return false;
     if(this.stairs){
       if(p[1]>7.84&&p[0]>=11.3&&p[0]<14)return this.stairsTo(this.stairs.floor,projectStairs(p),true);
       return this.stepOff(this.endLevel(),p);
     }
-    const field=this.walkingField;
-    const target=field.nearest(p,.43,this.liftHere,q=>field.doors.every(d=>
-      (this.tweens[d.code]?.end??this.state.doors[d.code])>.98||
-      atDoor(q,d)>d.width*.5+.08||Math.abs(side(q,d)-side(d.pivot,d))>.207));
-    if(!target){this.notice('Посочете свободно място на пода.');return false}
+    // A floor tap is a destination, not a hint. Snapping to a nearby
+    // navigable cell can put the eye across a jamb or beside a chair.
+    if(!this.canStand(p)){
+      this.fail('Посочете свободно място на пода.');return false;
+    }
+    const target=[p[0],p[1]];
     const before=this.action;
     const result=this.go([walk(target,{manual:true,point:true})]);
-    if(result&&this.busy)this.mark=target;
+    if(result&&this.action)this.mark=target;
     // Successive taps down a corridor extend a single stride. Keep only the
     // component of velocity along the new, collision-checked tangent. Never
     // carry momentum through an obstacle, a threshold wait or a U-turn.
@@ -250,10 +262,13 @@ export class Walker {
         Math.max(1e-8,distance(a,this.p)*distance(b,this.p));
       next.speed=Math.min(next.pace,Math.sqrt(next.profile.length*5.4),before.speed*clamp(alignment,0,1));
     }
-    return result;
+    return result&&(!!this.action||distance(this.p,target)<.008);
   }
   stepOff(level,p){
     if(!this.stairs||level<this.stairs.floor||level>this.stairs.floor+1)return false;
+    if(!this.canStand(p,level)){
+      this.fail('Посочете свободно място на площадката.');return false;
+    }
     const to=level===this.stairs.floor?0:stepsLength;
     return this.go([{kind:'stairs',floor:this.stairs.floor,to,manual:true},walk(p,{manual:true,point:true})]);
   }
@@ -348,12 +363,15 @@ export class Walker {
     if(!this.isInLift)return this.toLevel(level);
     return this.go([elevator(level,true),...(exit?this.exitPlan(level):[])]);
   }
-  stairsTo(floor,to,manual=false){
+  stairsTo(floor,to,manual=false,offset){
     if(floor<0||floor>2||this.locked)return false;
     if(!this.stairs&&this.level!==floor&&this.level!==floor+1)return false;
     if(this.stairs&&this.stairs.floor!==floor)return false;
     const list=[];
-    if(this.isInLift)list.push(...this.exitPlan(this.level));
+    if(this.isInLift){
+      if(manual)return false;
+      list.push(...this.exitPlan(this.level));
+    }
     const from=manual&&!this.stairs&&stairAt(this.level,this.p);
     const aligned=from&&from.floor===floor;
     if(!this.stairs&&!aligned){
@@ -362,7 +380,7 @@ export class Walker {
       list.push(walk(hit.p,{manual,point:manual}));
       if(!manual)list.push(face(0,start?-18:9));
     }
-    list.push({kind:'stairs',floor,to:clamp(to,0,stepsLength),manual,start:aligned?from:null});
+    list.push({kind:'stairs',floor,to:clamp(to,0,stepsLength),manual,start:aligned?from:null,offset});
     if(!manual&&(to>=stepsLength-.001||to<=.001)){
       const upper=to>0;
       list.push(walk([11.59,7.18]),face(upper||floor>0?-106:23,-6));
@@ -452,7 +470,7 @@ export class Walker {
           this.fail('Освободете прага, за да продължите.');
           return;
         }
-        let points=field.route(source,op.p,{cabin,limit:op.point?.43:(op.limit||.92)});
+        let points=field.route(source,op.p,{cabin,limit:op.point?0:(op.limit||.92)});
         if(!points){
           this.fail('Няма свободен път дотам. Опитайте по-близо до вратата.');
           return;
@@ -523,7 +541,15 @@ export class Walker {
           const dest=views[op.endScene];
           this.queue.unshift(face(dest.yaw,dest.pitch));
         }
-        if(profile.length<.008){this.action=null;continue}
+        if(profile.length<.008){
+          if(op.point){
+            [this.state.x,this.state.y]=op.p;
+            this.state.z=planeZ(this.level,op.p)+eyeHeight;
+            this.state.offsetX=this.state.offsetY=0;
+            this.describe();
+          }
+          this.action=null;continue;
+        }
       } else if(op.kind==='face'){
         if(this.manualLook){this.action=null;continue}
         op.startYaw=this.state.yaw;op.change=delta(this.state.yaw,op.yaw);
@@ -536,11 +562,13 @@ export class Walker {
       } else if(op.kind==='stairs'){
         this.stairs=this.stairs||op.start||{floor:op.floor,d:this.level===op.floor?0:stepsLength,side:0};
         op.from=this.stairs.d;
-        const duration=Math.abs(op.to-op.from)/stairPace(op.floor);
+        op.fromSide=this.stairs.side;
+        op.toSide=Number.isFinite(op.offset)?clamp(op.offset,-.32,.32):op.fromSide;
+        const duration=Math.hypot(op.to-op.from,op.toSide-op.fromSide)/stairPace(op.floor);
         op.ramp=Math.min(duration,.21);
         op.duration=duration+op.ramp;
         op.direction=op.to>op.from?1:-1;
-        if(op.carry&&op.ramp){
+        if(op.carry&&op.ramp&&op.fromSide===op.toSide){
           // Start part-way through the speed ramp. Account for the already
           // travelled area under it without changing the real position.
           op.t=op.carry*op.ramp;
@@ -634,7 +662,7 @@ export class Walker {
     for(const e of profile.events){
       if(op.q>=e.openAt-.01&&op.q<e.mark+.15){
         const progress=this.state.doors[e.door.code]||0;
-        if(progress<.99)this.swing(e.door.code,1);
+        if(!op.point&&progress<.99)this.swing(e.door.code,1);
         const brake=e.mark-op.q-e.waitAt;
         if(progress<.91)pace=Math.min(pace,Math.max(0,brake)*1.75);
         if(progress<.78&&brake<=.095)pace=0;
@@ -711,6 +739,13 @@ export class Walker {
     op.t+=dt;
     let done=false;
     if(op.kind==='walk')done=this.walkFrame(op,dt);
+    else if(op.kind==='stride'){
+      const progress=ramped(op);
+      const step=(progress-(op.progress||0))*(op.duration-op.ramp);
+      op.progress=progress;
+      this.manual(0,op.direction,step,true);
+      done=progress===1;
+    }
     else if(op.kind==='lift')done=this.liftFrame(op);
     else if(op.kind==='wait')done=op.t>=op.duration;
     else if(op.kind==='door')done=!this.tweens[op.code];
@@ -722,10 +757,11 @@ export class Walker {
       }
       done=k===1||this.manualLook;
     }else if(op.kind==='stairs'){
-      const st=this.stairs,prev=st.d;
+      const st=this.stairs,prev=st.d,priorSide=st.side;
       const k=ramped(op);
       st.d=mix(op.from,op.to,k);
-      const pose=this.setStairPose(dt,Math.abs(st.d-prev),op.duration-op.t);
+      st.side=mix(op.fromSide,op.toSide,k);
+      const pose=this.setStairPose(dt,Math.hypot(st.d-prev,st.side-priorSide),op.duration-op.t);
       const sight=stepPosition(st.floor,clamp(st.d+.175*op.direction,0,stepsLength));
       if(!op.manual)this.aim(sight.yaw+(op.direction<0?180:0),op.direction>0?4:-23,dt,6.6);
       if(k===1){
@@ -738,20 +774,23 @@ export class Walker {
     }
     this.describe();
     if(done){
-      if(op.kind==='walk'||op.kind==='stairs')s.offsetX=s.offsetY=0;
+      if(op.kind==='walk'||op.kind==='stairs'||op.kind==='stride')s.offsetX=s.offsetY=0;
       this.action=null;
       this.next();
-      if(!this.busy&&!this.stairs&&op.kind==='walk')s.z=planeZ(this.level,this.p)+eyeHeight;
+      if(!this.busy&&(op.kind==='walk'||op.kind==='stride')){
+        if(this.stairs)this.setStairPose(0);
+        else s.z=planeZ(this.level,this.p)+eyeHeight;
+      }
     }
     return true;
   }
-  manual(dx,dy,dt){
+  manual(dx,dy,dt,singleStep=false){
     if(this.locked)return;
     const s=this.state;
     const a=s.yaw*radians;
     const vx=Math.sin(a)*dy+Math.cos(a)*dx,vy=Math.cos(a)*dy-Math.sin(a)*dx;
     if(this.clearanceTarget){this.clearanceTarget=null;this.signal('change')}
-    if(this.action||this.queue.length)this.stop();
+    if(!singleStep&&(this.action||this.queue.length))this.stop();
     if(!this.stairs&&vy>0&&s.y>7.54&&s.y+vy*dt*1.46>=landingEdge(this.level,this.p)-.04){
       this.stairs=stairAt(this.level,this.p);
     }
@@ -799,8 +838,8 @@ export class Walker {
       for(let i=0;i<n;i++){
         const step=[s.x+vx*speed/n,s.y+vy*speed/n];
         if(free(step)){s.x=step[0];s.y=step[1]}
-        else if(Math.abs(vx)>.01&&free([step[0],s.y]))s.x=step[0];
-        else if(Math.abs(vy)>.01&&free([s.x,step[1]]))s.y=step[1];
+        else if(!singleStep&&Math.abs(vx)>.01&&free([step[0],s.y]))s.x=step[0];
+        else if(!singleStep&&Math.abs(vy)>.01&&free([s.x,step[1]]))s.y=step[1];
         else{
           if(!blocked&&this.level&&s.doors[held]>.02&&this.field.valid(step,cabin))blocked='held';
           break;

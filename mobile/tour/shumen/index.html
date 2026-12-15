@@ -7,17 +7,17 @@
   <meta name="robots" content="noindex">
   <title>360° разходка в Шумен · Имоти Надежда</title>
   <link rel="stylesheet" href="lot-plan.css?v=1077afd867d9">
-  <link rel="stylesheet" href="walk.css?v=1106292d623b">
-  <link rel="modulepreload" href="dist/part-chunk-R6J2QH6Q.js">
+  <link rel="stylesheet" href="walk.css?v=3574e3ade0e5">
+  <link rel="modulepreload" href="dist/part-chunk-GERKC3RS.js">
   <script>
     if (new URLSearchParams(location.search).get("lite") !== "1" && "WebGL2RenderingContext" in window) {
       const engine = document.createElement("link");
       engine.rel = "modulepreload";
-      engine.href = "dist/part-world-BVIBJ6OQ.js";
+      engine.href = "dist/part-world-TLQILPRC.js";
       document.head.append(engine);
     }
   </script>
-  <script type="module" src="dist/walk.js?v=000a95fd3831"></script>
+  <script type="module" src="dist/walk.js?v=8ef75264914d"></script>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -29,7 +29,6 @@
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8L7 20Z" fill="currentColor"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
     <symbol id="i-scale" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
@@ -72,16 +71,16 @@
       <button id="out" aria-label="Отдалечи" title="Отдалечи"><svg><use href="#i-minus"/></svg></button>
       <button id="reset" aria-label="Начален изглед" title="Начален изглед"><svg><use href="#i-reset"/></svg></button>
     </aside>
-    <div id="instructions" hidden><svg><use href="#i-drag"/></svg><span>Натиснете по пода за ходене · Плъзнете за оглед</span></div>
+    <div id="instructions" hidden><svg><use href="#i-drag"/></svg><span>Посочете докъде да стигнете · Плъзнете за оглед</span></div>
     <div id="destination" hidden></div>
     <div id="aim" aria-hidden="true" hidden></div>
-    <nav id="floorPad" aria-label="Изберете етаж" hidden>
+    <nav id="floorPad" aria-label="План по етажи" hidden>
       <span>Етаж</span>
       <button data-floor="3" aria-label="Трети етаж">3</button>
       <button data-floor="2" aria-label="Втори етаж">2</button>
       <button data-floor="1" aria-label="Първи етаж">1</button>
       <button data-floor="0" aria-label="Партер">П</button>
-      <button id="stairs" title="По стълбите" aria-label="По стълбите" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M2 19h5v-5h5V9h5V4h5"/></svg></button>
+      <button id="stairs" title="Как да използвам стълбите" aria-label="Как да използвам стълбите" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M2 19h5v-5h5V9h5V4h5"/></svg></button>
     </nav>
     <footer id="bottom">
       <div class="caption" aria-live="polite" aria-atomic="true">
@@ -91,8 +90,7 @@
       <nav class="controls" aria-label="Управление на разходката">
         <button id="browse" class="openPanel" aria-label="Места и план" aria-haspopup="dialog"><svg><use href="#i-map"/></svg><span>План и стаи</span></button>
         <button id="prev" aria-label="Назад" title="Назад"><svg><use href="#i-left"/></svg></button>
-        <button id="next"><span>Напред</span><svg><use href="#i-right"/></svg></button>
-        <button id="play" aria-label="Автоматична обиколка" title="Автоматична обиколка" aria-pressed="false"><svg><use href="#i-play"/></svg></button>
+        <button id="next"><span>Крачка напред</span><svg><use href="#i-right"/></svg></button>
       </nav>
     </footer>
     <small id="credit">Визуализация · Илюстративна околност · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>

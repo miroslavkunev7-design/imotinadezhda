@@ -1,5 +1,5 @@
 import {views,hallFloor,toUnit,groupOf,floorOf,linksFor,linkTitle} from './scenes';
-import {projectStairs,stepPosition,planeZ,heightLevel,distance,inBox,along,side} from './paths';
+import {projectStairs,stairOffset,stepPosition,planeZ,heightLevel,distance,inBox,along,side} from './paths';
 import model from './building.json';
 
 const lift=model.elevator;
@@ -52,9 +52,8 @@ export function pick(w,ray) {
         (Math.abs(x-10.911)<.13&&Math.abs(y-7.972)<.11&&Math.abs(z-tops[w.level]-1.079)<.16))){
     return ['summon'];
   }
-  if(w.outdoors&&hit.part==='shell'&&z>=3.33&&z<12.5&&x>=-.6&&x<14.8&&y>=-2.27&&y<12.3){
-    return ['level',z<6.26?1:z<9.16?2:3];
-  }
+  // Only the numbered badges select a floor plan. Touching a wall or
+  // window must never start a route through the entrance and the lift.
   if(w.outdoors&&!w.state.doors.entry&&inBox(point,[13.96,14.22,6.43,7.88])&&z<2.8&&z>.38)return ['door','entry'];
   // Approaching from below, the 45° chamfer under a tread's front lip
   // can be the first surface hit. Treat that small bevel like its riser,
@@ -72,13 +71,12 @@ export function pick(w,ray) {
         if(dz<best){best=dz;floor=f}
       }
     }
-    if(floor!==undefined&&Math.abs(z-stepPosition(floor,d).z)<.36)return ['steps',floor,d];
+    if(floor!==undefined&&Math.abs(z-stepPosition(floor,d).z)<.36)return ['steps',floor,d,stairOffset(point,d)];
   }
   if(hit.glass||norm[2]<.58||hit.distance>35)return null;
   const level=w.stairs?heightLevel(z):w.level;
   if(!validFloor(level)||Math.abs(z-planeZ(level,point))>.235)return null;
   if(w.stairs&&level!==w.endLevel())return ['landing',level,point];
-  if(w.outdoors&&!w.field.nearest(point,.4))return null;
   return ['point',point];
 }
 
@@ -96,30 +94,26 @@ export function mainAction(w){
       door.kind==='unit'?(entering?'Влез в ап. '+door.role:'На площадката'):'През прага';
     return [label,'through',door.code];
   }
-  if(w.onLiftSill)return ['Влез докрай','call',true];
-  if(w.isInLift)return ['Излез','exit'];
-  if(w.stairs)return ['Нагоре','climb',true];
-  if(w.outdoors)return w.location==='ext_entry'?(w.state.doors.entry?['Влез в сградата','through','entry']:['Отвори входа','door','entry']):['Към входа','scene','ext_entry'];
+  // A single short step and direct interactions replace room-to-room
+  // routing in the walking controls. Never rotate to a preset viewpoint.
+  const forward=['Крачка напред','stride',1];
+  if(w.onLiftSill)return ['Влез докрай','point',[w.state.x,9.08]];
+  if(w.isInLift)return ['Излез','point',[10.115,7.23]];
+  if(w.stairs)return forward;
+  if(w.outdoors)return w.location==='ext_entry'?(w.state.doors.entry?['Влез в сградата','through','entry']:['Отвори входа','door','entry']):forward;
   if(w.inHall){
     if(w.level){
       const n=unitAt(w);
       return w.state.doors['u'+n]?['Влез в ап. '+n,'through','u'+n]:['Отвори ап. '+n,'door','u'+n];
     }
-    return w.liftHere?['Влез в асансьора','call',true]:['Извикай асансьора','summon'];
+    return w.liftHere?['Влез в асансьора','point',[9.98,9.12]]:['Извикай асансьора','summon'];
   }
-  if(terrace(w.location))return ['Вътре','scene',w.unit%2?(w.location==='a3_loggia'?'a3_bed4':'a3_living'):'a4_living'];
-  if(['a3_living','a3_dining','a3_kitchen','a4_living','a4_kitchen','a4_bed1'].includes(w.location))
-    return ['Към балкона','scene',w.unit%2?'a3_balcony':'a4_balcony'];
-  if(w.location==='a3_bed4')return ['Към лоджията','scene','a3_loggia'];
-  return ['Към дневната','scene',w.unit%2?'a3_living':'a4_living'];
+  return forward;
 }
 export function backAction(w) {
-  if(w.locked||w.busy||w.isInLift||w.location==='ext_street')return null;
+  if(w.locked||w.busy)return null;
   if(w.onLiftSill)return ['На площадката','point',[w.state.x,7.22]];
-  if(w.stairs)return ['Надолу','climb',false];
-  if(w.inApt)return ['Към площадката','scene',hallAt(w.level)];
-  if(w.inHall)return w.level?['Към асансьора','call',w.liftHere]:w.state.doors.entry?['Излез навън','through','entry']:['Отвори входа','door','entry'];
-  return ['Към фасадата','scene','ext_street'];
+  return ['Крачка назад','stride',-1];
 }
 
 function pin(label,at,action,style='dot',icon='walk'){
@@ -133,27 +127,23 @@ export function pinsFor(w){
   if(w.outdoors){
     if(id==='ext_street'||id==='ext_front'){
       const x=id==='ext_street'?4.44:5.7;
-      for(let f=3;f>0;f--)pins.push(pin('Етаж '+f,[x,-1.69,tops[f]+1.2],['level',f],'floor'));
-      pins.push(pin('Към входа',[14.93,-1.68,1.31],['scene','ext_entry'],'dot','walk'));
+      for(let f=3;f>0;f--)pins.push(pin('План на етаж '+f,[x,-1.69,tops[f]+1.2],['level',f],'floor'));
     }else if(['ext_side','ext_yard','ext_entry'].includes(id)){
       const near=distance(w.p,model.entry.center)<4.4;
-      if(!w.state.doors.entry)pins.push(pin(near?'Вход':'Към входа',[near?14.12:15.81,6.94,near?1.54:.52],near?['door','entry']:['scene','ext_entry'],'dot',near?'door':'walk'));
+      if(near&&!w.state.doors.entry)pins.push(pin('Вход',[14.12,6.94,1.54],['door','entry'],'dot','door'));
     }
     return pins;
   }
   if(w.stairs)return pins;
   if(w.inHall){
     const f=w.level;
-    const ifLift=w.liftHere;
-    pins.push(pin(ifLift?'Влез в асансьора':'Извикай асансьора',ifLift?[10.13,8.13,base+1.23]:[10.911,7.974,base+1.079],ifLift?['call',true]:['summon'],'dot','lift'));
+    if(!w.liftHere)pins.push(pin('Извикай асансьора',[10.911,7.974,base+1.079],['summon'],'dot','lift'));
     if(f===0&&!w.state.doors.entry)pins.push(pin('Изход',[14.02,6.89,base+1.24],['door','entry'],'dot','door'));
     if(f>0)for(const n of [2*f-1,2*f]){
       if(w.state.doors['u'+n])continue;
       const d=model.units[n];
       pins.push(pin('Ап. '+n,[...d.center,base+1.34],['door','u'+n],'text','door'));
     }
-    if(f<3)pins.push(pin('Към етаж '+(f+1),[11.97,8.67,base+.72],['climb',true],'dot','up'));
-    if(f>0)pins.push(pin(f===1?'Към партера':'Към етаж '+(f-1),[13.23,8.28,base+.13],['climb',false],'dot','down'));
     return pins;
   }
   const a=groupOf(w.unit);
@@ -166,14 +156,14 @@ export function pinsFor(w){
     if(distance(w.p,p)<.48)continue;
     const d=w.doorList.find(k=>distance(p,k.center)<.08);
     // Don't place navigation through opaque partitions or around a corner.
-    const dest=d?along(d,Math.sign(side(w.p,d))*.33):p;
+    // Keep the entire visible floor available for pointing. A floating
+    // destination pin used to steal taps and send the eye to a room centre.
+    if(!d||w.state.doors[d.code])continue;
+    const dest=along(d,Math.sign(side(w.p,d))*.33);
     const last=w.field.nearest(dest,.48);
     if(!last||!w.field.clear(w.p,last))continue;
     const label=linkTitle(views[id],link,w.unit);
-    if(d&&w.state.doors[d.code])continue;
-    const action=d?['door',d.code]:['point',p];
-    const height=d?1.18:.21;
-    pins.push(pin(label,[p[0],p[1],base+height],action,terrace(link.to)?'text':'dot',d?'door':'walk'));
+    pins.push(pin(label,[p[0],p[1],base+1.18],['door',d.code],terrace(link.to)?'text':'dot','door'));
   }
   return pins;
 }
