@@ -1,21 +1,16 @@
 #!/usr/bin/env python3
 """
-build_apt3.py – Апартамент 3 на F2 (SPEC §5), колекция APT3.
+build_apt3.py – Апартамент 3 на F2 по sheet-2, колекция APT3.
 
-Собственост: вътрешните прегради (бели, 0.12) с отворите за вратите, вътрешните врати (бели, отворени),
-подовите настилки (сив гранитогрес в дневната/кухнята/коридора/помощното/балкона, по-тъмен в банята,
+Съдържа вътрешните прегради (бели, 0.12) с отворите за вратите, вътрешните врати (бели, отворени),
+подовите настилки (сив гранитогрес в дневната/кухнята/коридора/помощното, по-тъмен в банята,
 ламиниран паркет в спалните), первазите, облицовката на банята до тавана, цялото обзавеждане и декор,
 пердетата, осветлението на апартамента (пендел, LED лента, нощни лампи, плафониери с месингов ръб).
-Външните стени, прозорците, балконските парапети и порталите са от build_structure.py.
+Външните стени, прозорците, терасите и порталите са от build_structure.py.
 
-Разпределение (вътрешни лица, по чертежа sheet-2.png):
-  дневен тракт  X 0.35–3.75, Y 0.35–6.30   (кухня Г: по x=0.35 от Y 4.70 и по y=6.30 до x 2.00 + колона 2.00–2.60)
-  баня          X 0.35–2.53, Y 6.42–8.30
-  коридор       X 2.65–9.15, Y 6.42–7.92   (проход към кухнята X 2.65–3.75 в стената y 6.30–6.42)
-  спалня 5      X 0.35–4.23, Y 8.42–11.45 (+ X 2.65–4.23, Y 8.04–8.42)
-  спалня 4      X 4.35–8.20, Y 8.04–11.45
-  помощно       X 8.32–9.15, Y 8.04–10.30
-  балкон        X 0.07–3.58, Y −1.58–0     лоджия X 8.32–10.79, Y 10.40–11.73 (подът ѝ е от структурата)
+Вътрешните размери и завършването са от sheet-2.png.
+Проверяваме площта на всяко от шестте помещения при build_floors().
+При build(bds=True) се моделират изводи, шпакловка и замазка.
 
   python build_apt3.py --test [node_id|cam ...] [--spp N] [--scale S] [--nopano] [--noparts] [--save]
 """
@@ -39,9 +34,10 @@ DOOR_H = 2.10
 
 # ----------------------------------------------------------------------------- точки на разходката (SPEC §7)
 NODES = {
-    "a3_entry": (8.55, 7.17), "a3_corridor": (4.4, 7.17), "a3_kitchen": (2.1, 5.3), "a3_dining": (2.3, 3.5),
-    "a3_living": (2.4, 1.35), "a3_balcony": (1.8, -0.85), "a3_bath": (1.45, 7.35), "a3_bed5": (2.6, 9.0),
-    "a3_bed5b": (1.1, 10.7), "a3_bed4": (6.2, 9.0), "a3_bed4b": (7.3, 10.6), "a3_loggia": (9.1, 11.1),
+    "a3_entry": (8.56, 7.12), "a3_corridor": (4.4, 7.10), "a3_kitchen": (2.69, 5.14), "a3_dining": (1.45, 3.73),
+    "a3_living": (2.4, 1.35), "a3_balcony": (1.95, -1.16), "a3_bath": (1.45, 7.35), "a3_bed5": (2.6, 9.0),
+    "a3_util": (8.70, 8.35),
+    "a3_bed5b": (3.18, 10.38), "a3_bed4": (7.02, 9.14), "a3_bed4b": (7.14, 10.68), "a3_loggia": (9.1, 11.1),
 }
 EYE = F + C.EYE_IN           # 8.10
 
@@ -191,7 +187,7 @@ def _leaf(name, col="#5f7048", trans=0.35, rough=0.45):
     return m
 
 
-def _rug_rings(name, col="#c4a982", ring=0.035):
+def _rug_rings(name, col="#c4a982", ring=0.017):
     """Плетен кръгъл килим от юта: концентрични плитки (вълнова текстура в радиален режим) + рядко зърно."""
     m = C.pbr(name, col, rough=0.95, tex="rough_linen", tile=0.10, nor=0.9, sheen=0.25, tex_mix=0.45)
     nt = m.node_tree
@@ -199,11 +195,10 @@ def _rug_rings(name, col="#c4a982", ring=0.035):
     tc = nt.nodes.new("ShaderNodeTexCoord")
     wv = nt.nodes.new("ShaderNodeTexWave")
     wv.wave_type = "RINGS"
-    try:
-        wv.rings_direction = "SPHERICAL"
-    except Exception:
-        pass
-    wv.inputs["Scale"].default_value = 1.0 / (ring * 2.0 * math.pi) * 2.0 * math.pi / 1.0
+    # Радиусът лежи в XY. При сферични пръстени котата 6,50 m
+    # разтяга плитките до неестествено широки вълни.
+    wv.rings_direction = "Z"
+    wv.inputs["Scale"].default_value = 2 * math.pi / (20.0 * ring)
     wv.inputs["Distortion"].default_value = 0.6
     wv.inputs["Detail"].default_value = 1.0
     nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
@@ -211,7 +206,7 @@ def _rug_rings(name, col="#c4a982", ring=0.035):
     src = b.inputs["Base Color"].links[0].from_socket if b.inputs["Base Color"].links else None
     mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"
     mr = nt.nodes.new("ShaderNodeMapRange")
-    mr.inputs["To Min"].default_value = 0.78
+    mr.inputs["To Min"].default_value = 0.88
     mr.inputs["To Max"].default_value = 1.0
     nt.links.new(wv.outputs["Fac"], mr.inputs["Value"])
     mx.inputs["Factor"].default_value = 1.0
@@ -223,8 +218,8 @@ def _rug_rings(name, col="#c4a982", ring=0.035):
     nt.links.new(mx.outputs[2], b.inputs["Base Color"])
     # релеф на плитките
     bp = nt.nodes.new("ShaderNodeBump")
-    bp.inputs["Strength"].default_value = 0.55
-    bp.inputs["Distance"].default_value = 0.004
+    bp.inputs["Strength"].default_value = 0.34
+    bp.inputs["Distance"].default_value = 0.002
     nt.links.new(wv.outputs["Fac"], bp.inputs["Height"])
     if b.inputs["Normal"].links:
         nt.links.new(b.inputs["Normal"].links[0].from_socket, bp.inputs["Normal"])
@@ -232,30 +227,42 @@ def _rug_rings(name, col="#c4a982", ring=0.035):
     return m
 
 
-def _art(name, a="#e3d6c3", b="#b88e6c", c="#6f7a68"):
-    """Абстрактна картина в топли земни тонове (процедурна)."""
+PRINTS = ("APT3_art", "APT3_art2", "APT4_print", "APT4_print_blue")
+
+
+def _art(name):
+    """Original prints use a second image, with the same framing as in WebGL."""
     m, new = C._new_mat(name)
     if not new:
         return m
     nt = m.node_tree
     bs = C._bsdf(m)
-    bs.inputs["Roughness"].default_value = 0.8
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    nz = nt.nodes.new("ShaderNodeTexNoise")
-    nz.inputs["Scale"].default_value = 2.2
-    nz.inputs["Detail"].default_value = 1.5
-    nz.inputs["Distortion"].default_value = 0.8
-    nt.links.new(tc.outputs["UV"], nz.inputs["Vector"])
-    cr = nt.nodes.new("ShaderNodeValToRGB")
-    els = cr.color_ramp.elements
-    els[0].position = 0.40; els[0].color = C.hexcol(a)
-    els[1].position = 0.62; els[1].color = C.hexcol(b)
-    e3 = els.new(0.70); e3.color = C.hexcol(c)
-    e4 = els.new(0.76); e4.color = C.hexcol(a)
-    cr.color_ramp.interpolation = "CONSTANT"
-    nt.links.new(nz.outputs["Fac"], cr.inputs["Fac"])
-    nt.links.new(cr.outputs["Color"], bs.inputs["Base Color"])
+    bs.inputs["Roughness"].default_value = 0.81
+    img = nt.nodes.new("ShaderNodeTexImage")
+    folder = os.path.join(HERE, "../../../mobile/tour/shumen/models")
+    img.image = bpy.data.images.load(os.path.abspath(os.path.join(folder, "prints.webp")), check_existing=True)
+    loc = nt.nodes.new("ShaderNodeTexCoord")
+    nt.links.new(loc.outputs["UV"], img.inputs["Vector"])
+    nt.links.new(img.outputs["Color"], bs.inputs["Base Color"])
     return m
+
+
+def _print_uv(mesh, index):
+    verts = [v.co for v in mesh.vertices]
+    def extent(axis):
+        a = [v[axis] for v in verts]
+        return min(a), max(a)-min(a)
+    direction = int(extent(1)[1] > extent(0)[1])
+    start, width = extent(direction)
+    base, height = extent(2)
+    uv = mesh.uv_layers.active
+    for i, loop in enumerate(mesh.loops):
+        p = verts[loop.vertex_index]
+        u = (p[direction] - start)/width
+        v = (p.z - base)/height
+        if direction:
+            u = 1-u
+        uv.data[i].uv = ((index % 2 + .03 + .94*u)/2, (index//2 + .03 + .94*v)/2)
 
 
 def _stone(name, col="#d6cbbb", dark="#b9aa95", light="#e6ddd0"):
@@ -290,13 +297,14 @@ def _stone(name, col="#d6cbbb", dark="#b9aa95", light="#e6ddd0"):
     mx = nt.nodes.new("ShaderNodeMix")
     mx.data_type = "RGBA"
     mx.blend_type = "MULTIPLY"
-    mx.inputs["Factor"].default_value = 1.0
+    mx.inputs["Factor"].default_value = 0.19
     nt.links.new(r1.outputs["Color"], mx.inputs[6])
     nt.links.new(r2.outputs["Color"], mx.inputs[7])
     nt.links.new(mx.outputs[2], b.inputs["Base Color"])
     C._set(b, "Roughness", 0.32)
     bp = nt.nodes.new("ShaderNodeBump")
     bp.inputs["Strength"].default_value = 0.04
+    bp.inputs["Distance"].default_value = 0.002
     nt.links.new(n2.outputs["Fac"], bp.inputs["Height"])
     nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
     return m
@@ -373,7 +381,7 @@ MLIB = {
     "APT3_book_f": lambda n: C.pbr(n, "#6f7b67", rough=0.6),
     "APT3_tray": lambda n: C.pbr(n, "#a8865d", rough=0.85, tex="rough_linen", tile=0.04, nor=1.0),
     "APT3_art": lambda n: _art(n),
-    "APT3_art2": lambda n: _art(n, "#ece4d6", "#9aa38e", "#c49a7a"),
+    "APT3_art2": lambda n: _art(n),
     "APT3_washer": lambda n: C.pbr(n, "#f3f3f1", rough=0.22, coat=0.3),
     "APT3_rubber": lambda n: C.pbr(n, "#2a2a2a", rough=0.7),
     "APT3_towel": lambda n: C.pbr(n, "#e8ddcc", rough=1.0, tex="rough_linen", tile=0.04, nor=1.0, sheen=0.7, tex_mix=0.4),
@@ -434,6 +442,8 @@ def _obj(name, bm, mats, c=None, uv=True, smooth=False, uvscale=1.0):
     _coll(c).objects.link(ob)
     for m in (mats if isinstance(mats, (list, tuple)) else [mats]):
         me.materials.append(M(m) if isinstance(m, str) else m)
+    if me.materials and me.materials[0].name in PRINTS:
+        _print_uv(me, PRINTS.index(me.materials[0].name))
     if smooth:
         try:
             me.shade_smooth()
@@ -679,7 +689,11 @@ def ph_part(asset, part, loc, rz=0.0, s=1.0, c=None, name=None, center=True):
     """Отделна част от модел (напр. само единия стол от комплект): нов обект със същата мрежа.
     center=True – частта се центрира по X/Y (долу на Z = 0) около loc."""
     try:
-        C.import_model(asset)  # гарантира, че е внесен в _LIB
+        # За отделна част е нужен само източникът. Не оставяме цял екземпляр
+        # на (0, 0, 0) за всеки стол, саксия или храст в сцената.
+        if asset not in C._MODEL_CACHE:
+            instance = C.import_model(asset)
+            bpy.data.objects.remove(instance, do_unlink=True)
     except Exception as e:
         print("!! APT3: model %s failed: %r" % (asset, e))
         return None
@@ -707,22 +721,21 @@ def ph_part(asset, part, loc, rz=0.0, s=1.0, c=None, name=None, center=True):
 # ============================================================================= архитектура
 # прегради (x0, x1, y0, y1) и отвори в тях
 WALLS = {
-    "liv_hall":  (0.35, 3.75, 6.30, 6.42),     # дневна | баня/коридор, проход X 2.65–3.75
-    "bath_e":    (2.53, 2.65, 6.42, 8.42),     # баня | коридор, врата
-    "bath_n":    (0.35, 2.53, 8.30, 8.42),     # баня | спалня 5
-    "hall_n":    (2.65, 9.15, 7.92, 8.04),     # коридор | спални/помощно
-    "bed5_bed4": (4.23, 4.35, 8.04, 11.45),
-    "bed4_util": (8.20, 8.32, 8.04, 10.40),
+    "liv_hall":  (.35, 3.75, 6.18, 6.30),
+    "bath_e":    (2.53, 2.65, 6.30, 8.35),
+    "bath_n":    (.35, 2.53, 8.23, 8.35),
+    "hall_n":    (2.65, 9.20, 7.80, 7.92),
+    "bed5_bed4": (4.23, 4.35, 7.92, 11.45),
+    "bed4_util": (8.18, 8.30, 7.92, 9.95),
 }
-PASS = (2.65, 3.75, 2.20)                      # проходът към кухнята (X0, X1, височина)
-# врати: стена, център по стената, ширина на крилото, страна на пантата (−1/+1 по стената), посока на отваряне
+# По чертежа 80/210 и 90/210 са размери на отворите. Касите са вътре.
 DOORS = {
-    "bath": dict(wall="bath_e", c=7.00, w=0.80, hinge=-1, open=-1, ang=84),
-    "bed5": dict(wall="hall_n", c=3.68, w=0.90, hinge=+1, open=+1, ang=86),
-    "bed4": dict(wall="hall_n", c=7.20, w=0.90, hinge=-1, open=+1, ang=86),
-    "util": dict(wall="hall_n", c=8.735, w=0.70, hinge=-1, open=+1, ang=88),
+    "kitchen": dict(wall="liv_hall", c=3.20, w=.90, hinge=1, open=-1, ang=90),
+    "bath": dict(wall="bath_e", c=6.80, w=.80, hinge=-1, open=-1, ang=90),
+    "bed5": dict(wall="hall_n", c=3.68, w=.90, hinge=1, open=1, ang=90),
+    "bed4": dict(wall="hall_n", c=7.20, w=.90, hinge=1, open=1, ang=90),
+    "util": dict(wall="hall_n", c=8.75, w=.80, hinge=1, open=1, ang=90),
 }
-JAMB = 0.035                                   # каса: отворът в стената = крило + 2×JAMB
 
 
 def _wall_axis(wname):
@@ -732,17 +745,15 @@ def _wall_axis(wname):
 
 def door_hole(dname):
     d = DOORS[dname]
-    a0, a1 = d["c"] - d["w"] / 2 - JAMB, d["c"] + d["w"] / 2 + JAMB
-    return a0, a1, F, F + DOOR_H + 0.03
+    a0, a1 = d["c"] - d["w"] / 2, d["c"] + d["w"] / 2
+    return a0, a1, F, F + DOOR_H
 
 
-def build_partitions():
+def build_partitions(bds=False):
     c = "APT3_ARCH"
     specs = []
     for wn, (x0, x1, y0, y1) in WALLS.items():
         holes = [door_hole(dn) for dn, d in DOORS.items() if d["wall"] == wn]
-        if wn == "liv_hall":
-            holes.append((PASS[0], PASS[1], ZS, F + PASS[2]))
         ax = _wall_axis(wn)
         a0, a1 = (x0, x1) if ax == "x" else (y0, y1)
         for (b0, b1, z0, z1) in C._wall_pieces(a0, a1, ZS, ZC, [(h[0], h[1], ZS, h[3]) for h in holes]):
@@ -750,52 +761,58 @@ def build_partitions():
                 specs.append((b0, b1, y0, y1, z0, z1))
             else:
                 specs.append((x0, x1, b0, b1, z0, z1))
-    ob = boxes(P + "partitions", specs, ["wall_white"], c)
+    ob = boxes(P + "partitions", specs, ["bds_wall" if bds else "wall_white"], c)
     C.tag(ob, proxy=True, kind="wall", level="F2")
     return ob
 
 
 # ----------------------------------------------------------------------------- подове
-def build_floors():
+# Чисти размери в жилището. За балкона и лоджията виж build_structure.build_balconies().
+ROOMS = {
+    "living": [(.35, 3.75, -.15, 6.18)],
+    "hall": [(2.65, 9.20, 6.30, 7.80)],
+    "utility": [(8.30, 9.20, 7.92, 9.95)],
+    "bath": [(.35, 2.53, 6.30, 8.23)],
+    "bed5": [(.35, 4.23, 8.35, 11.45), (2.65, 4.23, 7.92, 8.35)],
+    "bed4": [(4.35, 8.18, 7.92, 11.45)],
+}
+
+
+def plan_areas():
+    """Светли площи в m², без праговете. Закръгляме след сумирането в cm²."""
+    result = {}
+    for key, rects in ROOMS.items():
+        area = sum(round((x1-x0)*100) * round((y1-y0)*100) for x0, x1, y0, y1 in rects)
+        result[key] = ((area + 50) // 100) / 100
+    return result
+
+
+def build_floors(bds=False):
+    """Същият контур и коти за шпакловка/замазка и за обзаведено жилище."""
     c = "APT3_ARCH"
-    z0, z1 = ZS, F
-    tile = [
-        (0.35, 3.75, 0.35, 6.30),          # дневен тракт
-        (0.45, 3.45, 0.22, 0.35),          # прагът на балконската врата/прозореца (до профила)
-        (PASS[0], PASS[1], 6.30, 6.42),    # проходът
-        (2.65, 9.15, 6.42, 7.92),          # коридор
-        (8.32, 9.15, 8.04, 10.30),         # помощно
-    ]
-    a0, a1, _, _ = door_hole("util")
-    tile.append((a0, a1, 7.92, 8.04))
-    ob = boxes(P + "floor_tile", [t + (z0, z1) for t in tile], ["APT3_tile_floor"], c)
-    uv_shift(ob, -0.35, -0.35)
-    C.tag(ob, proxy=True, kind="floor", level="F2")
-    # баня – по-тъмен гранитогрес; прагът на вратата е с плочката на банята
-    b0, b1, _, _ = door_hole("bath")
-    ob = boxes(P + "floor_bath", [(0.35, 2.53, 6.42, 8.30, z0, z1), (2.53, 2.65, b0, b1, z0, z1)],
-               ["APT3_tile_bath_floor"], c)
-    uv_shift(ob, -0.35, -0.42)
-    C.tag(ob, proxy=True, kind="floor", level="F2")
-    # спални – ламинат (дъските по дългата страна на стаята)
-    lam = [(0.35, 4.23, 8.42, 11.45), (2.65, 4.23, 8.04, 8.42), (4.35, 8.20, 8.04, 11.45)]
-    for dn in ("bed5", "bed4"):
-        h0, h1, _, _ = door_hole(dn)
-        lam.append((h0, h1, 7.92, 8.04))
-    lam.append((8.20, 8.32, 10.55, 11.35))        # прагът към лоджията (в стената x 8.20–8.32)
-    ob = boxes(P + "floor_laminate", [t + (z0, z1) for t in lam], ["laminate_oak"], c)
-    C.tag(ob, proxy=True, kind="floor", level="F2")
-    # балкон – плочки като вътре (до металната основа на парапета)
-    ob = boxes(P + "floor_balcony", [(0.105, 3.545, -1.545, 0.148, z0, z1)], ["APT3_tile_floor"], c)
-    uv_shift(ob, -0.105, 0.0)
-    C.tag(ob, proxy=True, kind="floor", level="F2", room="a3_balcony")
-    # прагове между настилките (тънка алуминиева лайсна)
-    th = []
-    for dn in ("bed5", "bed4"):
-        h0, h1, _, _ = door_hole(dn)
-        th.append((h0 + 0.01, h1 - 0.01, 7.975, 8.005, F, F + 0.004))
-    ob = boxes(P + "thresholds", th, ["APT3_alu"], c, bev=0.0015, seg=1)
-    return ob
+    rooms = {key: list(rects) for key, rects in ROOMS.items()}
+    plan = {"living": 21.52, "hall": 9.83, "utility": 1.83,
+            "bath": 4.21, "bed5": 12.71, "bed4": 13.52}
+    if plan_areas() != plan:
+        raise ValueError(f"Площите се различават от лист 2: {plan_areas()}")
+    for dn, d in DOORS.items():
+        x0, x1, y0, y1 = WALLS[d["wall"]]
+        a, b, _, _ = door_hole(dn)
+        rect = (a, b, y0, y1) if _wall_axis(d["wall"]) == "x" else (x0, x1, a, b)
+        rooms[{"kitchen": "living", "util": "utility"}.get(dn, dn)].append(rect)
+    for room, pieces in rooms.items():
+        mat = {"bath": "APT3_tile_bath_floor", "bed4": "laminate_oak", "bed5": "laminate_oak"}
+        material = "bds_floor" if bds else mat.get(room, "APT3_tile_floor")
+        obj = boxes(P + "floor_" + room, [rect + (ZS, F) for rect in pieces], [material], c)
+        C.tag(obj, proxy=True, kind="floor", room=room, level="F2")
+        if not bds:
+            uv_shift(obj, -.35, -.15)
+    if not bds:
+        th = []
+        for dn in ("bed5", "bed4"):
+            h0, h1, _, _ = door_hole(dn)
+            th.append((h0 + .01, h1 - .01, 7.845, 7.875, F, F + .004))
+        boxes(P + "thresholds", th, ["APT3_alu"], c, bev=.0015, seg=1)
 
 
 # ----------------------------------------------------------------------------- первази
@@ -822,26 +839,26 @@ def build_skirting():
     b5 = door_hole("bed5"); b4 = door_hole("bed4"); bt = door_hole("bath")
     grey = [
         # дневна
-        ("y", 0.35, 0.35, KIT_YS, +1),                 # западна стена до кухнята
-        ("x", 0.35, 0.35, 0.45, +1), ("x", 0.35, 3.45, 3.75, +1),
-        ("y", 3.75, 0.35, 6.42, -1),                   # източна (продължава в отвора)
+        ("y", 0.35, -.15, KIT_YS, +1),                 # западна стена до кухнята
+        ("x", -.15, .35, 2.65, +1), ("x", -.15, 3.45, 3.75, +1),
+        ("y", 3.75, -.15, 6.18, -1),                   # източна (продължава в отвора)
         # коридор
-        ("x", 6.42, 3.75, WARD[0], +1), ("x", 6.42, WARD[1], 9.15, +1),
-        ("x", 7.92, 2.65, b5[0], -1), ("x", 7.92, b5[1], b4[0], -1), ("x", 7.92, b4[1], door_hole("util")[0], -1),
-        ("y", 2.65, 6.42, bt[0], +1), ("y", 2.65, bt[1], 7.92, +1),
-        ("y", 9.15, 6.42, 6.64, -1), ("y", 9.15, 7.76, 7.92, -1),
+        ("x", 6.30, 3.75, WARD[0], +1), ("x", 6.30, WARD[1], 9.20, +1),
+        ("x", 7.80, 2.65, b5[0], -1), ("x", 7.80, b5[1], b4[0], -1), ("x", 7.80, b4[1], door_hole("util")[0], -1),
+        ("y", 2.65, 6.30, bt[0], +1), ("y", 2.65, bt[1], 7.80, +1),
+        ("y", 9.20, 6.30, 6.64, -1), ("y", 9.20, 7.76, 7.80, -1),
         # помощно
-        ("y", 8.32, 8.04, 10.30, +1), ("y", 9.15, 8.04, 10.30, -1), ("x", 10.30, 8.32, 9.15, -1),
+        ("y", 8.30, 7.92, 9.95, +1), ("y", 9.20, 7.92, 9.95, -1), ("x", 9.95, 8.30, 9.20, -1),
     ]
     white = [
         # спалня 5
-        ("y", 0.35, 8.42, 11.45, +1), ("x", 11.45, 0.35, 4.23, -1), ("y", 4.23, 8.04, 11.45, -1),
-        ("x", 8.04, 2.65, b5[0], +1), ("x", 8.42, 0.35, B5_WARD[0], +1), ("x", 8.42, B5_WARD[1], 2.65, +1),
-        ("y", 2.65, 8.04, 8.42, +1),
+        ("y", 0.35, 8.35, 11.45, +1), ("x", 11.45, 0.35, 3.63, -1), ("y", 4.23, 7.92, B5_WARD[0], -1),
+        ("x", 7.92, 2.65, b5[0], +1), ("x", 8.35, 0.35, 2.65, +1),
+        ("y", 2.65, 7.92, 8.35, +1),
         # спалня 4
-        ("y", 4.35, 8.04, 11.45, +1), ("x", 11.45, 4.35, 8.20, -1),
-        ("y", 8.20, 8.04, 10.55, -1), ("y", 8.20, 11.35, 11.45, -1),
-        ("x", 8.04, B4_WARD[1], b4[0], +1), ("x", 8.04, b4[1], 8.20, +1),
+        ("y", 4.35, 7.92, 11.45, +1), ("x", 11.45, 4.35, 8.18, -1),
+        ("y", 8.18, B4_WARD[1], 10.55, -1), ("y", 8.18, 11.35, 11.45, -1),
+        ("x", 7.92, 4.35, b4[0], +1), ("x", 7.92, b4[1], 7.73, +1),
     ]
     o1 = boxes(P + "skirting_tile", _skirt_segs(grey, None), ["APT3_skirt_grey"], c, bev=0.002, seg=1)
     o2 = boxes(P + "skirting_wood", _skirt_segs(white, None), ["APT3_skirt_white"], c, bev=0.002, seg=1)
@@ -849,78 +866,121 @@ def build_skirting():
 
 
 # ----------------------------------------------------------------------------- вътрешни врати
-def build_door(dn, c="APT3_ARCH"):
-    d = DOORS[dn]
+def _leaf_geometry(params):
+    axis, offset, u, width, end, facing = params
+    hinge = u + end * (width / 2 - 0.046)
+    pivot = offset + 0.042 * facing
+    length = width - 0.076
+    if axis == "x":
+        return (hinge, pivot), (-end, 0), length, -end * facing * 90
+    return (pivot, hinge), (0, -end), length, end * facing * 90
+
+
+def interior_door_spec(prefix, name, params):
+    """Панти и оси на дръжките в световни координати при затворено крило."""
+    axis, offset, u, width, *_ = params
+    (x, y), (dx, dy), length, angle = _leaf_geometry(params)
+    hx, hy = x + dx * (length - 0.06), y + dy * (length - 0.06)
+    return {
+        "node": prefix + name + "_leaf",
+        "pivot": [round(x, 4), round(y, 4), F],
+        "axis": [0, 0, 1],
+        "degrees": angle,
+        "center": [u, offset] if axis == "x" else [offset, u],
+        "width": width,
+        "handle": {
+            "node": prefix + name + "_lever",
+            "pivot": [round(hx, 4), round(hy, 4), F + 1.055],
+            "axis": [-dy, dx, 0],
+            "degrees": -23,
+        },
+    }
+
+
+def make_interior_door(prefix, name, params, c):
+    axis, offset, middle, width, *_ = params
+    # Каса с две лица и крило с изтеглени навътре панти и две ръкохватки.
+    low, high = middle - width / 2, middle + width / 2
+    h = F + 2.10
+    frame = []
+
+    def frame_part(u0, u1, v0, v1, z0, z1):
+        a, b = v0 + offset, v1 + offset
+        frame.append((u0, u1, a, b, z0, z1) if axis == "x" else (a, b, u0, u1, z0, z1))
+
+    for v0, v1 in [(-0.066, 0.066), (-0.081, -0.066), (0.066, 0.081)]:
+        lip = 0 if v0 == -0.066 else 0.036
+        frame_part(low - lip, low + 0.026, v0, v1, F, h + lip)
+        frame_part(high - 0.026, high + lip, v0, v1, F, h + lip)
+        frame_part(low + 0.026, high - 0.026, v0, v1, h - 0.026, h + lip)
+    boxes(prefix + name + "_frame", frame, ["door_white"], c, bev=0.002)
+    # Stop against the back of the closed leaf. The hinge side needs a
+    # deeper return because of its 20 mm swing clearance. The head and both
+    # side stops overlap the leaf in projection, also at an oblique view.
+    end, facing = params[-2:]
+    frame.clear()
+    v0, v1 = sorted((-.012 * facing, .021 * facing))
+    left = low + (.057 if end < 0 else .041)
+    right = high - (.057 if end > 0 else .041)
+    frame_part(low + .024, left, v0, v1, F, h - .024)
+    frame_part(right, high - .024, v0, v1, F, h - .024)
+    frame_part(left, right, v0, v1, h - .042, h - .024)
+    boxes(prefix + name + "_stop_frame", frame, ["door_white"], c, bev=.0012, seg=1)
+    # Two recessed hinge knuckles, on the side into which the leaf opens.
+    u = middle + end * (width / 2 - .020)
+    v = offset + facing * .0814
+    ax, ay = (u, v) if axis == "x" else (v, u)
+    bm = bmesh.new()
+    for level in (.225, 1.838):
+        for a, b in [(-.043, -.001), (.001, .043)]:
+            _bm_tube(bm, [(ax, ay, F + level + i) for i in (a, b)], .0061, 10, 0, True)
+    _obj(prefix + name + "_knuckles", bm, ["metal_black"], c, smooth=True)
+    # Отделни родители за крилото и двойката дръжки. В покой и двете
+    # матрици са без завъртане, включително при различните страни на панти.
+    (x, y), (dx, dy), length, _ = _leaf_geometry(params)
+    leaf = group(prefix + name + "_leaf", [], (x, y, F), c=c)
+    panel = box(prefix + name + "_panel", 0, length, -0.02, 0.02, 0.007, 2.07,
+                  "door_white", c, bev=0.003)
+    panel.rotation_euler.z = math.atan2(dy, dx)
+    panel.parent = leaf
+    hx = length - 0.06
+    lever = group(prefix + name + "_lever", [], (dx * hx, dy * hx, 1.055), c=c)
+    lever.parent = leaf
+    for side in (-1, 1):
+        for z in (0.9, 1.055):
+            tube(prefix + name + "_rose", [(hx, side * 0.019, z), (hx, side * 0.028, z)],
+                   0.025, "brass", c, seg=24).parent = panel
+        arm = tube(prefix + name + "_handle",
+                     [(0, side * 0.026, 0), (0, side * 0.075, 0),
+                      (-0.006, side * 0.080, 0), (-0.131, side * 0.080, 0)],
+                     0.009, "metal_black", c)
+        arm.rotation_euler.z = math.atan2(dy, dx)
+        arm.parent = lever
+    leaf.rotation_euler.z = math.radians(_leaf_geometry(params)[3])
+    return leaf
+
+
+def _door_params(name):
+    d = DOORS[name]
     x0, x1, y0, y1 = WALLS[d["wall"]]
     ax = _wall_axis(d["wall"])
-    a0, a1, z0, z1 = door_hole(dn)
-    if ax == "x":
-        w0, w1 = y0, y1
-    else:
-        w0, w1 = x0, x1
-    wc = (w0 + w1) / 2
-    th = w1 - w0
-    tiled = 0.009 if dn == "bath" else 0.0          # плочките откъм банята (по −X)
+    center = (y0 + y1) / 2 if ax == "x" else (x0 + x1) / 2
+    return ax, center, d["c"], d["w"], d["hinge"], d["open"]
 
-    def B(u0, u1, v0, v1, zz0, zz1):
-        """(по стената u, напречно v) → кутия в света."""
-        if ax == "x":
-            return (u0, u1, v0, v1, zz0, zz1)
-        return (v0, v1, u0, u1, zz0, zz1)
 
-    fr = []
-    # облицовка на отвора (каса) – 0.02 в отвора, по цялата дебелина + 1 см навън
-    jt = 0.022
-    vlo, vhi = w0 - 0.008 - tiled, w1 + 0.008
-    fr.append(B(a0, a0 + jt, vlo, vhi, F, z1))
-    fr.append(B(a1 - jt, a1, vlo, vhi, F, z1))
-    fr.append(B(a0, a1, vlo, vhi, z1 - jt, z1))
-    # первази (архитрави) 0.06 от двете страни
-    aw, at = 0.065, 0.012
-    for (v0, v1) in ((vlo - at, vlo), (vhi, vhi + at)):
-        fr.append(B(a0 - aw + jt, a0 + jt, v0, v1, F, z1 + aw - jt))
-        fr.append(B(a1 - jt, a1 + aw - jt, v0, v1, F, z1 + aw - jt))
-        fr.append(B(a0 - aw + jt, a1 + aw - jt, v0, v1, z1 - jt, z1 + aw - jt))
-    # спирачка (уплътнение) – тънка лайсна в средата на касата
-    ob = boxes(P + "door_%s_frame" % dn, fr, ["door_white"], c, bev=0.0025, seg=2)
-    # крило (в локални координати: X по ширината от пантата, Y – дебелината, Z – височина)
-    lw, lt, lh = d["w"], 0.040, DOOR_H - 0.012
-    bm = bmesh.new()
-    _bm_box(bm, 0.0, lw, -lt, 0.0, 0.0, lh, 0)
-    # дръжка (черна) от двете страни: розетка + лост към пантата
-    hx, hz = lw - 0.065, 1.05
-    for side in (+1, -1):
-        yb = 0.0 if side > 0 else -lt
-        sgn = side
-        _bm_lathe_y(bm, hx, yb, hz, 0.027, 0.009 * sgn, 1)
-        _bm_box(bm, hx - 0.009, hx + 0.009, yb + sgn * 0.009, yb + sgn * 0.058, hz - 0.009, hz + 0.009, 1)
-        _bm_box(bm, hx - 0.135, hx + 0.009, yb + sgn * 0.046, yb + sgn * 0.062, hz - 0.010, hz + 0.010, 1)
-        # ключалка (кръгла розетка отдолу)
-        _bm_lathe_y(bm, hx, yb, hz - 0.17, 0.022, 0.007 * sgn, 1)
-    # панти
-    for zz in (0.22, lh - 0.25):
-        _bm_box(bm, -0.004, 0.008, -lt - 0.004, 0.004, zz, zz + 0.10, 1)
-    leaf = _obj(P + "door_%s_leaf" % dn, bm, ["door_white", "metal_black"], c)
-    bevel(leaf, 0.0025, 2)
-    # положение: пантата в ъгъла на отвора откъм страната на отваряне
-    hinge_u = (a0 + jt) if d["hinge"] < 0 else (a1 - jt)
-    side_v = (vhi + at + 0.003) if d["open"] > 0 else (vlo - at - 0.003)
-    piv = (hinge_u, side_v) if ax == "x" else (side_v, hinge_u)
-    t = Vector((1, 0)) if ax == "x" else Vector((0, 1))
-    n = Vector((0, 1)) if ax == "x" else Vector((1, 0))
-    dvec = t * (-d["hinge"])                         # от пантата към бравата
-    beta = math.atan2(dvec.y, dvec.x)
-    cross_tn = t.x * n.y - t.y * n.x
-    phi = math.radians(d["ang"]) * (-d["hinge"]) * d["open"] * cross_tn
-    # локалната −Y (дебелината) трябва да сочи към стената, когато е затворено: перпендикуляр на dvec (+90°)
-    perp = Vector((-dvec.y, dvec.x))
-    into_wall = -n * d["open"]
-    if perp.dot(into_wall) > 0:       # локалната +Y сочи към стената → обръщаме
-        leaf.scale = (1, -1, 1)
-    leaf.location = (piv[0], piv[1], F + 0.006)
-    leaf.rotation_euler = (0, 0, beta + phi)
-    C.tag(leaf, proxy=False)
-    return ob, leaf
+def door_specs():
+    return {"a3_" + name: interior_door_spec(P, name, _door_params(name)) for name in DOORS}
+
+
+def set_door(name, fraction):
+    spec = door_specs()["a3_" + name.removeprefix("a3_")]
+    leaf = bpy.data.objects.get(spec["node"])
+    if leaf is not None:
+        leaf.rotation_euler.z = math.radians(spec["degrees"]) * max(0, min(1, fraction))
+
+
+def build_door(dn, c="APT3_ARCH"):
+    return make_interior_door(P, dn, _door_params(dn), c)
 
 
 def _bm_lathe_y(bm, x, y, z, r, depth, mi, seg=20):
@@ -935,8 +995,8 @@ def _bm_lathe_y(bm, x, y, z, r, depth, mi, seg=20):
 
 
 # ----------------------------------------------------------------------------- баня: облицовка до тавана
-BATH = (0.35, 2.53, 6.42, 8.30)
-BWIN = (7.30, 7.90, F + 1.60, F + 2.20)          # прозорецът на банята (лява фасада)
+BATH = (0.35, 2.53, 6.30, 8.23)
+BWIN = (7.53, 8.13, F + 1.65, F + 2.25)          # прозорецът на банята (лява фасада)
 
 
 def build_bath_tiles():
@@ -980,14 +1040,14 @@ def build_bath_tiles():
 
 
 # ----------------------------------------------------------------------------- точки в план (използват се и в други функции)
-KIT_YS = 4.70            # южен край на кухнята по западната стена
+KIT_YS = 4.58            # южен край на кухнята по западната стена
 WARD = (4.75, 8.05)      # дъбовият гардероб в коридора (X)
-B5_WARD = (0.78, 1.88)   # гардероб в спалня 5 (X, по стената y 8.42)
-B4_WARD = (4.35, 6.25)   # гардероб в спалня 4 (X, по стената y 8.04)
+B5_WARD = (9.45, 11.45)  # гардероб по източната стена (Y)
+B4_WARD = (7.92, 10.42)  # по източната стена, преди лоджията
 
 
 # ============================================================================= меки неща: възглавници, завивки, пердета
-def _bm_pillow(bm, w, h, t, mi=0, n=10, pinch=0.08, seam=0.006):
+def _bm_pillow(bm, w, h, t, mi=0, n=16, pinch=0.066, seam=0.005):
     """Възглавница в локални координати: ширина по X, височина по Z, дебелина по Y (центрирана)."""
     grid = {}
 
@@ -1003,7 +1063,17 @@ def _bm_pillow(bm, w, h, t, mi=0, n=10, pinch=0.08, seam=0.006):
         f = (fu * fv) ** 0.42
         x = u * w / 2 * (1 - pinch * (1 - v * v))
         z = v * h / 2 * (1 - pinch * (1 - u * u))
-        y = 0.0 if edge else side * (seam + (t / 2 - seam) * f)
+        # Compression follows the stitched perimeter. Two broad diagonal
+        # wrinkles taper into the filled part instead of repeating as pleats.
+        edge_weight = 1.0 - f
+        crease = math.exp(-((v - .31 * u - .24) / .096) ** 2) * max(0., u) ** 2
+        crease += math.exp(-((v + .16 * u + .31) / .14) ** 2) * max(0., -u) ** 2
+        crease += math.exp(-((u - .38 * v + .02) / .113) ** 2) * abs(v) ** 2
+        y = .004 * edge_weight * (math.sin(4*u+v) + math.sin(5*v-2*u+.4))
+        if not edge:
+            y += side * (seam + (t / 2 - seam) * f * (1.-.33*crease))
+        x += .003 * math.sin(7*v + u) * abs(u)
+        z += .004 * math.sin(5*u + v) * abs(v)
         vv = bm.verts.new((x, y, z))
         grid[key] = vv
         return vv
@@ -1024,7 +1094,13 @@ def _bm_pillow(bm, w, h, t, mi=0, n=10, pinch=0.08, seam=0.006):
 def pillow(name, m, w, h, t, loc, rz=0.0, tilt=0.0, c=None, roll=0.0):
     bm = bmesh.new()
     _bm_pillow(bm, w, h, t)
-    ob = _obj(name, bm, [m], c, uv=True, smooth=True, uvscale=1.0)
+    uv = bm.loops.layers.uv.new("Fabric")
+    for face in bm.faces:
+        for loop in face.loops:
+            p = loop.vert.co
+            loop[uv].uv = p.x, p.z
+    ob = _obj(name, bm, [m], c, uv=False, smooth=True)
+    ob['walk_cloth'] = 'pillow'
     subsurf(ob, 1)
     ob.location = loc
     ob.rotation_euler = (math.radians(tilt), math.radians(roll), math.radians(rz))
@@ -1060,7 +1136,8 @@ def drape(name, m, x0, x1, y0, y1, ztop, hang, ext=(1, 1, 1, 0), c=None, n=(28, 
     ex1 = x1 + (hang + r) * ext[1]
     ey0 = y0 - (hang + r) * ext[2]
     ey1 = y1 + (hang + r) * ext[3]
-    nx, ny = n
+    pitch = .027 if name.endswith("_duvet") else .020
+    nx, ny = max(n[0], round((ex1-ex0)/pitch)), max(n[1], round((ey1-ey0)/pitch))
     bm = bmesh.new()
     ph1, ph2 = rnd.uniform(0, 6), rnd.uniform(0, 6)
     vv = []
@@ -1075,22 +1152,38 @@ def drape(name, m, x0, x1, y0, y1, ztop, hang, ext=(1, 1, 1, 0), c=None, n=(28, 
             u = (min(max(gx, x0), x1) - x0) / W * 2 - 1
             v = (min(max(gy, y0), y1) - y0) / L * 2 - 1
             p.z += puff * max(0.0, (1 - abs(u) ** 4)) * max(0.0, (1 - abs(v) ** 6))
-            # гънки: отгоре слаби, по висящата част – вертикални
-            p.z += wav * 0.4 * math.sin(gx * 9.0 + ph1) * math.sin(gy * 7.0 + ph2)
+            # Tension ridges originate along the long edges and fade inwards.
+            # They are centimetre-scale geometry, shared by Cycles and the walk.
+            d = min(max(0., min(gx-x0, x1-gx)), .8)
+            near = math.exp(-2.95*d)
+            kx = min(1., max(0., (x1-gx)/.35))
+            ky = min(1., max(0., (gy-y0)/.34))
+            lead = gy + (.19-.38*kx) * d + .025*math.sin(9*gx+ph2)
+            ridge = max(0., math.sin(15.4*lead+ph1+.17*math.sin(gy*7))) ** 5
+            ripple = math.sin(7.5*gx + 4.1*gy + ph1) * math.cos(8.7*gy - .3*gx + ph2)
+            fold = math.sin(11.6*gx - 16.3*gy + ph2 + 1.1*math.sin(gy*4+ph1))
+            p.z += wav*(.58*ripple + near*(1.22*ridge+.49*fold))
+            p.y += .011 * math.sin(7*gx + 1.8*gy + ph1) * (1.-.45*abs(u))
+            p.x += .005 * math.sin(10*gy + ph2 + .75*u) * ky
             if dz > r:
                 k = min(1.0, (dz - r) / 0.12)
-                along = gy if abs(p.x - x0) < abs(p.y - y0) or abs(p.x - x1) < abs(p.y - y0) else gx
-                a = wav * 1.8 * k * math.sin(along * 23.0 + ph1 + 0.7 * math.sin(along * 7.0))
+                along = gy if gx < x0 or gx > x1 else gx
+                a = wav * k * (1.3*math.sin(along*19.0 + ph1 + .7*math.sin(along*7.0))
+                               + .73*math.sin(along*32.1 + ph2 + 2.4*dz) + .43)
                 cxp = min(max(gx, x0), x1); cyp = min(max(gy, y0), y1)
                 dv = Vector((gx - cxp, gy - cyp, 0))
                 if dv.length > 1e-6:
                     p += dv.normalized() * a
             row.append(bm.verts.new(p))
         vv.append(row)
+    uv = bm.loops.layers.uv.new("Fabric")
     for j in range(ny):
         for i in range(nx):
-            bm.faces.new([vv[j][i], vv[j][i + 1], vv[j + 1][i + 1], vv[j + 1][i]])
-    ob = _obj(name, bm, [m], c, smooth=True)
+            face = bm.faces.new([vv[j][i], vv[j][i + 1], vv[j + 1][i + 1], vv[j + 1][i]])
+            for loop, (a, b) in zip(face.loops, ((0,0), (1,0), (1,1), (0,1))):
+                loop[uv].uv = ((i+a)*(ex1-ex0)/nx, (j+b)*(ey1-ey0)/ny)
+    ob = _obj(name, bm, [m], c, uv=False, smooth=True)
+    ob['walk_cloth'] = 'drape'
     if solid:
         md = ob.modifiers.new("Sol", "SOLIDIFY")
         md.thickness = thick
@@ -1334,7 +1427,7 @@ def dispenser(name, x, y, z, c=None, h=0.17, r=0.033, m="APT3_bottle"):
 
 # ============================================================================= КУХНЯ (IMG_8964/8965)
 K_XF = 0.95          # лицето на вратите по западната стена
-K_YF = 5.70          # лицето на вратите по задната стена
+K_YF = 5.58          # лицето на вратите по задната стена
 K_COL = (2.00, 2.60) # висока колона (хладилник/шкафове) до тавана
 K_RC = (0.65, KIT_YS + 0.30)   # център на заобления край
 FT = 0.018           # дебелина на вратите
@@ -1357,7 +1450,7 @@ def _west_leg_poly(front_x, end_y, rad):
     for i in range(1, 12):
         a = math.radians(270 + 90 * i / 12)
         pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
-    pts += [(front_x, cy), (front_x, 6.29), (0.36, 6.29)]
+    pts += [(front_x, cy), (front_x, 6.17), (0.36, 6.17)]
     return pts
 
 
@@ -1373,9 +1466,13 @@ def build_kitchen():
     # --- корпуси (бял лак, видими само в краищата)
     bm = bmesh.new()
     _bm_prism(bm, _west_leg_poly(K_XF - FT, KIT_YS + FT, rad - FT), zp, zct)   # зад страничния панел (без съвпадащи стени)
-    _bm_box(bm, K_XF - FT, K_COL[0], K_YF + FT, 6.29, zp, zct)
-    _bm_box(bm, K_COL[0], K_COL[1] - 0.018, K_YF + FT, 6.30, zp, ZC - 0.004)
-    _bm_box(bm, K_COL[1] - 0.018, K_COL[1], K_YF, 6.30, F, ZC - 0.004)          # страничен панел до пода
+    # The sink reaches 19 cm below the quartz. Keep its basin and trap
+    # clear instead of sealing off the worktop cutout with a cabinet roof.
+    _bm_box(bm, K_XF - FT, K_COL[0], K_YF + FT, 6.17, zp, zct - .23)
+    for a,b in [(K_XF - FT,1.08),(1.62,K_COL[0])]:
+        _bm_box(bm, a, b, K_YF + FT, 6.17, zct - .23, zct)
+    _bm_box(bm, K_COL[0], K_COL[1] - 0.018, K_YF + FT, 6.18, zp, ZC - 0.004)
+    _bm_box(bm, K_COL[1] - 0.018, K_COL[1], K_YF, 6.18, F, ZC - 0.004)          # страничен панел до пода
     ob = _obj(P + "kit_carcass", bm, ["lacquer_white"], c)
     bevel(ob, 0.0015, 1)
     C.tag(ob, proxy=True, kind="furn")
@@ -1383,7 +1480,7 @@ def build_kitchen():
     # --- цокъл (алуминий, вдлъбнат 5 см)
     bm = bmesh.new()
     pl = _west_leg_poly(K_XF - 0.05, KIT_YS + 0.05, rad - 0.05)
-    pl = pl[:-2] + [(K_XF - 0.05, K_YF + 0.05), (K_COL[1] - 0.018, K_YF + 0.05), (K_COL[1] - 0.018, 6.29), (0.36, 6.29)]
+    pl = pl[:-2] + [(K_XF - 0.05, K_YF + 0.05), (K_COL[1] - 0.018, K_YF + 0.05), (K_COL[1] - 0.018, 6.17), (0.36, 6.17)]
     _bm_prism(bm, pl, F, zp)
     objs.append(_obj(P + "kit_plinth", bm, ["APT3_alu"], c))
     # --- „гола“ канал под плота (тъмен алуминий, вдлъбнат)
@@ -1415,25 +1512,25 @@ def build_kitchen():
     # горни шкафове (до тавана) – 3 врати
     ux = [0.35, 0.90, 1.45, K_COL[0]]
     for i in range(3):
-        _bm_box(bm, ux[i] + (GAP if i else 0.002), ux[i + 1] - GAP, 5.95, 5.95 + FT, zub, ZC - 0.004)
+        _bm_box(bm, ux[i] + (GAP if i else 0.002), ux[i + 1] - GAP, 5.83, 5.83 + FT, zub, ZC - 0.004)
     ob = _obj(P + "kit_fronts", bm, ["lacquer_white"], c)
     bevel(ob, 0.0018, 2)
     objs.append(ob)
     # горни шкафове – корпус и дъно с LED профил
-    ob = box(P + "kit_upper_carcass", 0.35, K_COL[0], 5.95 + FT, 6.30, zub, ZC - 0.004, "lacquer_white", c, bev=0.001, seg=1)
+    ob = box(P + "kit_upper_carcass", 0.35, K_COL[0], 5.83 + FT, 6.18, zub, ZC - 0.004, "lacquer_white", c, bev=0.001, seg=1)
     C.tag(ob, proxy=True, kind="furn")
-    box(P + "kit_led_profile", 0.37, K_COL[0] - 0.02, 5.985, 6.005, zub - 0.006, zub, "APT3_alu", c)
-    box(P + "kit_led_strip", 0.375, K_COL[0] - 0.025, 5.988, 6.002, zub - 0.0065, zub - 0.0058, "APT3_led", c)
-    lt = LT(P + "kit_led", "AREA", ((0.37 + K_COL[0]) / 2, 5.995, zub - 0.008), (0, 0, 0), 9.0, temp=3000,
+    box(P + "kit_led_profile", 0.37, K_COL[0] - 0.02, 5.865, 5.885, zub - 0.006, zub, "APT3_alu", c)
+    box(P + "kit_led_strip", 0.375, K_COL[0] - 0.025, 5.868, 5.882, zub - 0.0065, zub - 0.0058, "APT3_led", c)
+    lt = LT(P + "kit_led", "AREA", ((0.37 + K_COL[0]) / 2, 5.875, zub - 0.008), (0, 0, 0), 9.0, temp=3000,
                  size=K_COL[0] - 0.42, size_y=0.02, c="APT3_LIGHTS")
     # --- плот (бежов камък) със заоблен край и отвор за мивката
     poly = [(0.35, KIT_YS - 0.02), (K_RC[0], KIT_YS - 0.02)]
     for i in range(1, 14):
         a = math.radians(270 + 90 * i / 14)
         poly.append((K_RC[0] + (rad + 0.02) * math.cos(a), K_RC[1] + (rad + 0.02) * math.sin(a)))
-    poly += [(K_XF + 0.02, K_RC[1]), (K_XF + 0.02, K_YF - 0.02), (K_COL[0], K_YF - 0.02), (K_COL[0], 6.30), (0.35, 6.30)]
+    poly += [(K_XF + 0.02, K_RC[1]), (K_XF + 0.02, K_YF - 0.02), (K_COL[0], K_YF - 0.02), (K_COL[0], 6.18), (0.35, 6.18)]
     top = prism(P + "kit_worktop", poly, zct, zT, "APT3_stone", c)
-    cut = C.box(P + "kit_cut", 1.10, 1.60, 5.77, 6.17, zct - 0.05, zT + 0.05, None, _coll(c))
+    cut = C.box(P + "kit_cut", 1.10, 1.60, 5.65, 6.05, zct - 0.05, zT + 0.05, None, _coll(c))
     md = top.modifiers.new("cut", "BOOLEAN"); md.operation = "DIFFERENCE"; md.solver = "EXACT"; md.object = cut
     bpy.context.view_layer.update()
     C.apply_mods(top)
@@ -1442,22 +1539,29 @@ def build_kitchen():
     bevel(top, 0.0025, 2, angle=50)
     C.tag(top, proxy=True, kind="furn")
     # --- гръб (същият камък) между плота и горните шкафове, и по западната стена
-    boxes(P + "kit_backsplash", [(0.35, K_COL[0], 6.288, 6.30, zT, zub), (0.35, 0.362, KIT_YS, 6.288, zT, zub)],
+    boxes(P + "kit_backsplash", [(0.35, K_COL[0], 6.168, 6.18, zT, zub), (0.35, 0.362, KIT_YS, 6.168, zT, zub)],
           ["APT3_stone"], c, bev=0.001, seg=1)
     # --- мивка (иноксова, под плота) и смесител
     bm = bmesh.new()
-    x0, x1, y0, y1, zb = 1.10, 1.60, 5.77, 6.17, zct - 0.19
-    fs = _bm_box(bm, x0, x1, y0, y1, zb, zct)
-    for f in fs:
-        if f.normal.z > 0.5 if False else False:
-            pass
+    x0, x1, y0, y1, zb = 1.10, 1.60, 5.65, 6.05, zct - 0.19
+    _bm_box(bm, x0, x1, y0, y1, zb, zct)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z > zct - 1e-4], context="FACES")
     bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
-    _bm_lathe(bm, [(0.0, zb + 0.001), (0.035, zb + 0.001)], 24, 0, False, False, (x0 + x1) / 2, y1 - 0.12)
     sk = _obj(P + "kit_sink", bm, ["APT3_sink_steel"], c)
-    bevel(sk, 0.02, 3, angle=50)
+    bevel(sk, 0.021, 4, angle=50)
+    # Ring, strainer and darker perforations on the floor of the basin.
     bm = bmesh.new()
-    tx, ty = 1.35, 6.215
+    sx, sy = (x0 + x1) / 2, y1 - 0.12
+    _bm_lathe(bm, [(.046,zb+.0004), (.043,zb+.0038), (.033,zb+.0041),
+                    (.031,zb+.0014), (.009,zb+.0016), (.009,zb+.0061), (0.,zb+.0061)],
+              28, 0, False, False, sx, sy)
+    for i in range(10):
+        phi = i * 2 * math.pi / 10
+        _bm_lathe(bm, [(0., zb+.0022), (.0043,zb+.0022)], 8, 1, False, False,
+                  sx + .021 * math.cos(phi), sy + .021 * math.sin(phi))
+    _obj(P + "kit_sink_strainer", bm, ["steel_brushed", "APT3_alu_dark"], c)
+    bm = bmesh.new()
+    tx, ty = 1.35, 6.095
     _bm_lathe(bm, [(0.0, zT), (0.026, zT), (0.026, zT + 0.04), (0.016, zT + 0.05), (0.0, zT + 0.05)], 24, 0, False, False, tx, ty)
     pts = [(tx, ty, zT + 0.04), (tx, ty, zT + 0.26)] + arc_pts(tx, ty - 0.095, zT + 0.26, 0.095, 0, 180, 14, "yz")[1:]
     pts += [(tx, ty - 0.19, zT + 0.20)]
@@ -1493,25 +1597,25 @@ def build_kitchen():
     objs.append(_obj(P + "kit_oven_handles", bm, ["steel_brushed"], c, smooth=True))
     # --- декор: ваза с клонки на заобления край, купа с лимони, дъски, растение, дозатори
     vase_with_branches(P + "kit_olive", 0.60, KIT_YS + 0.17, zT, c, vase="ceramic_vase_04", s=0.70, h=0.50, n=8, seed=4)
-    fruit_bowl(P + "kit_bowl", 1.83, 5.93, zT, c)
-    b1 = ph("wooden_cutting_board", (0.42, 5.98, zT + 0.002), 0, 1.0, c, name=P + "kit_board1")
+    fruit_bowl(P + "kit_bowl", 1.83, 5.81, zT, c)
+    b1 = ph("wooden_cutting_board", (0.42, 5.86, zT + 0.002), 0, 1.0, c, name=P + "kit_board1")
     if b1:
         b1.rotation_euler = (math.radians(0), math.radians(-78), math.radians(90))
-        b1.location = (0.385, 5.98, zT + 0.225)
-    b2 = ph("wooden_cutting_board", (0.42, 6.10, zT), 0, 0.82, c, name=P + "kit_board2")
+        b1.location = (0.385, 5.86, zT + 0.225)
+    b2 = ph("wooden_cutting_board", (0.42, 5.98, zT), 0, 0.82, c, name=P + "kit_board2")
     if b2:
         b2.rotation_euler = (0, math.radians(-80), math.radians(90))
-        b2.location = (0.405, 6.12, zT + 0.185)
-    ph("potted_plant_02", (0.78, 6.13, zT), 40, 0.42, c, name=P + "kit_plant")
-    dispenser(P + "kit_soap1", 1.76, 6.22, zT, c, h=0.17)
-    dispenser(P + "kit_soap2", 1.86, 6.235, zT, c, h=0.15, m="APT3_ceramic_sand")
+        b2.location = (0.405, 6.00, zT + 0.185)
+    ph("potted_plant_02", (0.78, 6.01, zT), 40, 0.42, c, name=P + "kit_plant")
+    dispenser(P + "kit_soap1", 1.76, 6.10, zT, c, h=0.17)
+    dispenser(P + "kit_soap2", 1.86, 6.115, zT, c, h=0.15, m="APT3_ceramic_sand")
     return objs
 
 
 # ============================================================================= ДНЕВНА (IMG_8960/8962/8968)
 SOFA_L = (0.40, 1.30, 0.55, 2.95)   # дългата част по западната стена (X0, X1, Y0, Y1)
 SOFA_R = (0.40, 2.03, 0.55, 1.45)   # връщането пред прозореца
-TABLE = (1.34, 4.10)                # трапезна маса (център)
+TABLE = (2.66, 3.62)                # трапезна маса (център)
 
 
 def _cushion_bm(bm, x0, x1, y0, y1, z0, z1, lean=(0.0, 0.0), mi=0):
@@ -1535,8 +1639,7 @@ def soft(name, specs, m, c, r=0.04, seg=4, sub=True):
     return ob
 
 
-def build_sofa():
-    c = "APT3_LIVING"
+def build_sofa(c="APT3_LIVING", P=P, SOFA_L=SOFA_L, SOFA_R=SOFA_R):
     m = "APT3_sofa"
     lx0, lx1, ly0, ly1 = SOFA_L
     rx0, rx1, ry0, ry1 = SOFA_R
@@ -1578,19 +1681,19 @@ def build_sofa():
     soft(P + "sofa_backcush", [b[:6] + (b[6],) for b in backs], m, c, r=0.065, seg=4)
     # декоративни възглавници
     zp = zs1 + 0.22
-    pillow(P + "sofa_p1", "APT3_pillow_taupe", 0.48, 0.46, 0.16, (sx0 + 0.27, 2.40, zp), rz=-90, tilt=16, c=c)
-    pillow(P + "sofa_p2", "APT3_pillow_sand", 0.46, 0.44, 0.16, (sx0 + 0.27, 1.88, zp - 0.01), rz=-94, tilt=14, c=c)
-    pillow(P + "sofa_p3", "APT3_pillow_brown", 0.46, 0.44, 0.15, (0.98, sy0 + 0.30, zp), rz=-45, tilt=18, c=c)
-    pillow(P + "sofa_p4", "APT3_pillow_cream", 0.45, 0.43, 0.15, (1.48, sy0 + 0.27, zp - 0.01), rz=4, tilt=16, c=c)
-    pillow(P + "sofa_p5", "APT3_pillow_sand", 0.50, 0.30, 0.14, (sx0 + 0.25, 1.38, zp - 0.07), rz=-80, tilt=12, c=c)
+    pillow(P + "sofa_p1", "APT3_pillow_taupe", 0.48, 0.46, 0.16, (sx0 + 0.27, ly1 - .55, zp), rz=-90, tilt=16, c=c)
+    pillow(P + "sofa_p2", "APT3_pillow_sand", 0.46, 0.44, 0.16, (sx0 + 0.27, ly1 - 1.07, zp - 0.01), rz=-94, tilt=14, c=c)
+    pillow(P + "sofa_p3", "APT3_pillow_brown", 0.46, 0.44, 0.15, (sx0 + .38, sy0 + 0.30, zp), rz=-45, tilt=18, c=c)
+    pillow(P + "sofa_p4", "APT3_pillow_cream", 0.45, 0.43, 0.15, (rx1 - .55, sy0 + 0.27, zp - 0.01), rz=4, tilt=16, c=c)
+    pillow(P + "sofa_p5", "APT3_pillow_sand", 0.50, 0.30, 0.14, (sx0 + 0.25, ry1 - .07, zp - 0.07), rz=-80, tilt=12, c=c)
     # одеяло, преметнато през подлакътника (IMG_8962)
-    build_throw_over_arm(P + "sofa_throw", c)
+    build_throw_over_arm(P + "sofa_throw", c, SOFA_L)
 
 
-def build_throw_over_arm(name, c):
+def build_throw_over_arm(name, c, SOFA_L=SOFA_L):
     """Плетено одеяло: лежи на седалката, минава през подлакътника и пада отвън (сечение y–z, по X)."""
     lx0, lx1, ly0, ly1 = SOFA_L
-    xa, xb = 0.78, 1.24
+    xa, xb = lx1 - .52, lx1 - .06
     prof = [(ly1 - 0.55, F + 0.452), (ly1 - 0.34, F + 0.455), (ly1 - 0.24, F + 0.50), (ly1 - 0.20, F + 0.585),
             (ly1 - 0.15, F + 0.612), (ly1 - 0.07, F + 0.616), (ly1 - 0.012, F + 0.59), (ly1 + 0.008, F + 0.54),
             (ly1 + 0.014, F + 0.40), (ly1 + 0.016, F + 0.22), (ly1 + 0.02, F + 0.12)]
@@ -1623,9 +1726,31 @@ def build_throw_over_arm(name, c):
     return ob
 
 
+def landscape_print(c):
+    """Панорамен принт в тънка дъбова рамка, изграден от криви и цветни слоеве."""
+    y, z = 1.94, F + 1.58
+    box(P + "canvas_frame", .35, .382, y - .661, y + .661, z - .364, z + .364,
+        "APT3_oak", c, bev=.002)
+    box(P + "canvas", .381, .384, y - .642, y + .642, z - .345, z + .345, "APT3_paper", c)
+    group = _coll(c)
+    circle = [(.3844, y - .202 + .097 * math.cos(j * math.pi / 32),
+               z + .070 + .097 * math.sin(j * math.pi / 32)) for j in range(64)]
+    C.plane(P + "sun", circle, M("APT3_book_e"), group)
+    colors = ("APT3_book_b", "APT3_book_c", "APT3_book_f", "APT3_book_d")
+    for layer, color in enumerate(colors):
+        x = .3848 + layer * .00035
+        coords = [(x, y - .58, z - .282), (x, y + .58, z - .282)]
+        for j in range(65):
+            t = j / 64
+            ridge = .062 * math.cos(8 * t + layer * 1.22) + .022 * math.sin(15 * t - layer * .85)
+            coords.append((x, y + .58 - 1.16 * t, z + .057 - layer * .084 + ridge))
+        C.plane(P + "ridge", coords, M(color), group)
+
+
 def build_living():
     c = "APT3_LIVING"
     build_sofa()
+    landscape_print(c)
     # кръгъл килим от юта
     rug = lathe(P + "rug", [(0.0, F + 0.0005), (0.99, F + 0.0005), (1.0, F + 0.004), (1.0, F + 0.009), (0.99, F + 0.011),
                              (0.0, F + 0.011)], "APT3_rug_jute", c, seg=128, cap_bot=False, loc=(1.95, 2.02, 0), smooth=False)
@@ -1672,12 +1797,12 @@ def build_living():
     # голямо растение в ъгъла до балконската врата
     ph("potted_plant_01", (3.47, 0.62, F), 30, 0.86, c, name=P + "plant_corner")
     # пердета (тънки бели) на релса на тавана пред прозореца/вратата към балкона и на западния прозорец
-    curtain_track(P + "curt_s_track", "x", 0.445, 0.38, 3.72, c)
-    curtain(P + "curt_s_w", "x", 0.445, 0.39, 0.95, F + 0.012, ZC - 0.024, c=c, lam=0.085, amp=0.03, seed=1)
-    curtain(P + "curt_s_e", "x", 0.445, 3.42, 3.715, F + 0.012, ZC - 0.024, c=c, lam=0.075, amp=0.028, seed=2)
-    curtain_track(P + "curt_w_track", "y", 0.445, 3.10, 4.64, c)
-    curtain(P + "curt_w_s", "y", 0.445, 3.11, 3.52, F + 0.012, ZC - 0.024, c=c, lam=0.08, amp=0.028, seed=3)
-    curtain(P + "curt_w_n", "y", 0.445, 4.36, 4.63, F + 0.012, ZC - 0.024, c=c, lam=0.075, amp=0.026, seed=4)
+    curtain_track(P + "curt_s_track", "x", -.055, 0.38, 3.72, c)
+    curtain(P + "curt_s_w", "x", -.055, 0.39, 0.95, F + 0.012, ZC - 0.024, c=c, lam=0.085, amp=0.03, seed=1)
+    curtain(P + "curt_s_e", "x", -.055, 3.52, 3.715, F + 0.012, ZC - 0.024, c=c, lam=0.075, amp=0.028, seed=2)
+    curtain_track(P + "curt_w_track", "y", 0.445, 2.40, 4.01, c)
+    curtain(P + "curt_w_s", "y", 0.445, 2.40, 2.81, F + 0.012, ZC - 0.024, c=c, lam=0.08, amp=0.028, seed=3)
+    curtain(P + "curt_w_n", "y", 0.445, 3.60, 4.01, F + 0.012, ZC - 0.024, c=c, lam=0.075, amp=0.026, seed=4)
 
 
 # ----------------------------------------------------------------------------- трапезария
@@ -1731,9 +1856,18 @@ def chair(name, loc, rz, c, fab="APT3_chair_fabric"):
     return g
 
 
-def build_dining():
-    c = "APT3_LIVING"
-    tx, ty = TABLE
+def _assembly(c, name, x, y, angle, make):
+    # Rotate all dependent geometry (including bedding, lamps and details)
+    # around a local origin so the furniture follows the architectural plan.
+    collection = _coll(c)
+    before = set(collection.objects)
+    make()
+    objects = [ob for ob in collection.objects if ob not in before and ob.parent is None]
+    return group(P + name, objects, (x, y, 0), angle, collection)
+
+
+def _dining_group(c):
+    tx, ty = 0.0, 0.0
     top = prism(P + "dining_top", rr_poly(tx, ty, 0.90, 0.90, 0.02, 4), F + 0.712, F + 0.75, "APT3_oak", c)
     bevel(top, 0.006, 2, angle=50)
     C.tag(top, proxy=True, kind="furn")
@@ -1744,29 +1878,14 @@ def build_dining():
     tray(P + "dining_tray", tx, ty, F + 0.75, 0.15, c)
     vase_with_branches(P + "dining_flowers", tx + 0.03, ty + 0.02, F + 0.758, c, vase="ceramic_vase_02", s=0.45, h=0.26, n=7, seed=21)
     candle(P + "dining_candle", tx - 0.075, ty - 0.06, F + 0.758, c, h=0.07, r=0.033)
-    pendant_drum(P + "pendant", tx, ty, F + 1.47)
-    # източната стена: нисък дъбов скрин с летви, картина над него, ваза и книги
-    sb = (3.37, 3.75, 3.70, 5.10)
-    zs1 = F + 0.56
-    ob = box(P + "sideboard", sb[0], sb[1], sb[2], sb[3], F + 0.10, zs1, "APT3_oak", c, bev=0.004, seg=2)
-    C.tag(ob, proxy=True, kind="furn")
-    boxes(P + "sideboard_legs", [(sb[0] + 0.04, sb[0] + 0.07, sb[2] + 0.05, sb[2] + 0.08, F, F + 0.10),
-                                 (sb[0] + 0.04, sb[0] + 0.07, sb[3] - 0.08, sb[3] - 0.05, F, F + 0.10),
-                                 (sb[1] - 0.07, sb[1] - 0.04, sb[2] + 0.05, sb[2] + 0.08, F, F + 0.10),
-                                 (sb[1] - 0.07, sb[1] - 0.04, sb[3] - 0.08, sb[3] - 0.05, F, F + 0.10)], ["metal_black"], c)
-    sl = []
-    n = int((sb[3] - sb[2] - 0.02) / 0.03)
-    w = (sb[3] - sb[2] - 0.02) / n
-    for i in range(n):
-        y0 = sb[2] + 0.01 + i * w
-        sl.append((sb[0] - 0.016, sb[0], y0 + 0.003, y0 + w - 0.003, F + 0.115, zs1 - 0.015))
-    boxes(P + "sideboard_slats", sl, ["APT3_oak"], c, bev=0.0035, seg=2)
+
+
+def build_dining():
+    c = "APT3_LIVING"
+    _assembly(c, "dining_group", *TABLE, 45, lambda: _dining_group(c))
+    pendant_drum(P + "pendant", *TABLE, F + 1.47)
     box(P + "art_e_frame", 3.718, 3.75, 3.95, 4.85, F + 0.95, F + 2.10, "APT3_oak", c, bev=0.002, seg=1)
     box(P + "art_e", 3.713, 3.72, 3.985, 4.815, F + 0.985, F + 2.065, "APT3_art2", c)
-    ph("ceramic_vase_04", (3.56, 3.95, zs1), 0, 0.9, c, name=P + "sideboard_vase")
-    olive_branches(P + "sideboard_branches", 3.56, 3.95, zs1 + 0.28, h=0.45, n=6, seed=21, c=c)
-    book_stack(P + "sideboard_books", 3.56, 4.70, zs1, [(0.30, 0.22, 0.035, "APT3_book_b"), (0.27, 0.20, 0.025, "APT3_book_a")], rz=90, c=c)
-    candle(P + "sideboard_candle", 3.56, 4.70, zs1 + 0.06, c)
 
 
 # ============================================================================= БАНЯ (IMG_9523/9524)
@@ -1839,15 +1958,15 @@ def build_bath():
     x0, x1, y0, y1 = BATH
     xw, yn, xe, ys = x0 + tt, y1 - tt, x1 - tt, y0 + tt
     # --- душ кабина 0.90 × 0.90 със скосена врата (IMG_9523)
-    A, B, Cc, D, E = (xw, 7.40), (0.80, 7.40), (1.25, 7.85), (1.25, yn), (xw, yn)
+    A, B, Cc, D, E = (xw, 7.33), (0.80, 7.33), (1.25, 7.78), (1.25, yn), (xw, yn)
     tray_poly = [A, B, Cc, D, E]
     bm = bmesh.new()
-    inner = [(xw + 0.04, 7.44), (0.785, 7.44), (1.21, 7.865), (1.21, yn - 0.04), (xw + 0.04, yn - 0.04)]
+    inner = [(xw + 0.04, 7.37), (0.785, 7.37), (1.21, 7.795), (1.21, yn - 0.04), (xw + 0.04, yn - 0.04)]
     _bm_vessel(bm, tray_poly, inner, F, F + 0.035, F + 0.022)
     tr = _obj(P + "shower_tray", bm, ["ceramic_white"], c)
     bevel(tr, 0.004, 2, angle=35)
     C.tag(tr, proxy=True, kind="furn")
-    cyl(P + "shower_drain", 0.70, 7.95, F + 0.022, F + 0.0235, 0.045, "chrome", c, seg=24)
+    cyl(P + "shower_drain", 0.70, 7.88, F + 0.022, F + 0.0235, 0.045, "chrome", c, seg=24)
     zg0, zg1 = F + 0.035, F + 1.985
     gl = []
     bm = bmesh.new()
@@ -1867,7 +1986,7 @@ def build_bath():
     bm = bmesh.new()
     for (px, py) in (B, Cc):
         _bm_box(bm, px - 0.011, px + 0.011, py - 0.011, py + 0.011, F + 0.035, zg1 + 0.005)
-    _bm_box(bm, xw, xw + 0.018, 7.39, 7.41, F + 0.035, zg1)
+    _bm_box(bm, xw, xw + 0.018, 7.32, 7.34, F + 0.035, zg1)
     _bm_box(bm, 1.24, 1.26, yn - 0.018, yn, F + 0.035, zg1)
     for (p, q) in ((A, B), (B, Cc), (Cc, D)):
         _bm_tube(bm, [(p[0], p[1], zg1 + 0.006), (q[0], q[1], zg1 + 0.006)], 0.010, 8)
@@ -1899,7 +2018,7 @@ def build_bath():
     _bm_tube(bm, hose, 0.0075, 10)
     _obj(P + "shower_column", bm, ["chrome"], c, smooth=True)
     # --- тоалетна (на западната стена, вдясно от душа)
-    toilet(P + "wc", (xw, 6.92, F), -90, c)
+    toilet(P + "wc", (xw, 6.80, F), -90, c)
     bm = bmesh.new()
     _bm_tube(bm, [(0.80, ys, F + 0.72), (0.80, ys + 0.045, F + 0.72), (0.91, ys + 0.045, F + 0.72)], 0.006, 10)
     _bm_lathe_y(bm, 0.80, ys, F + 0.72, 0.024, 0.008, 0, 24)
@@ -1960,7 +2079,7 @@ def build_bath():
     # лира за кърпи (хром) на източната стена + кърпа
     rx = xe
     bm = bmesh.new()
-    ry0, ry1 = 7.56, 8.04
+    ry0, ry1 = 7.49, 7.97
     for yy in (ry0, ry1):
         _bm_tube(bm, [(rx - 0.055, yy, F + 0.92), (rx - 0.055, yy, F + 1.72)], 0.0115, 12)
         for zz in (F + 1.0, F + 1.65):
@@ -2050,12 +2169,12 @@ def tall_mirror(name, x0, x1, z0, z1, yw, c, r=0.15, fw=0.018, dep=0.025):
 def build_hall():
     c = "APT3_HALL"
     # вграден дъбов гардероб до тавана по южната стена (IMG_9523/9524)
-    wardrobe(P + "hall_wardrobe", WARD[0], WARD[1], 6.42, 0.60, ZC - 0.004, 6, "APT3_oak", c, handle="groove",
+    wardrobe(P + "hall_wardrobe", WARD[0], WARD[1], 6.30, 0.60, ZC - 0.004, 6, "APT3_oak", c, handle="groove",
              hand_mat="APT3_alu_dark")
     # високо огледало с месингова рамка на северната стена
-    tall_mirror(P + "hall_mirror", 5.10, 5.70, F + 0.25, F + 2.05, 7.92, c)
+    tall_mirror(P + "hall_mirror", 5.10, 5.70, F + 0.25, F + 2.05, 7.80, c)
     for k, x in enumerate((3.25, 5.85, 8.30)):
-        flush_light(P + "hall_light%d" % k, x, 7.17, lit=True, energy=13.0)
+        flush_light(P + "hall_light%d" % k, x, 7.05, lit=True, energy=13.0)
 
 
 def washer(name, loc, rz, c):
@@ -2089,22 +2208,22 @@ def washer(name, loc, rz, c):
 
 def build_util():
     c = "APT3_UTIL"
-    washer(P + "washer", (8.735, 10.30 - 0.30, F), 0, c)
-    box(P + "util_shelf", 8.36, 9.11, 10.04, 10.30, F + 1.31, F + 1.33, "lacquer_white", c, bev=0.002, seg=1)
+    washer(P + "washer", (8.735, 9.95 - 0.30, F), 0, c)
+    box(P + "util_shelf", 8.36, 9.11, 9.69, 9.95, F + 1.31, F + 1.33, "lacquer_white", c, bev=0.002, seg=1)
     br = []
     for x in (8.47, 9.00):
-        br.append((x - 0.01, x + 0.01, 10.285, 10.30, F + 1.13, F + 1.31))
-        br.append((x - 0.01, x + 0.01, 10.07, 10.30, F + 1.295, F + 1.31))
+        br.append((x - 0.01, x + 0.01, 9.935, 9.95, F + 1.13, F + 1.31))
+        br.append((x - 0.01, x + 0.01, 9.72, 9.95, F + 1.295, F + 1.31))
     boxes(P + "util_brackets", br, ["lacquer_white"], c)
     bm = bmesh.new()
     for x in (8.47, 9.00):
-        _bm_tube(bm, [(x, 10.285, F + 1.15), (x, 10.10, F + 1.298)], 0.006, 6)
+        _bm_tube(bm, [(x, 9.935, F + 1.15), (x, 9.75, F + 1.298)], 0.006, 6)
     _obj(P + "util_brace", bm, ["lacquer_white"], c, smooth=True)
-    ph("wicker_basket_02", (8.58, 10.17, F + 1.33), 10, 0.85, c, name=P + "util_basket")
+    ph("wicker_basket_02", (8.58, 9.82, F + 1.33), 10, 0.85, c, name=P + "util_basket")
     lathe(P + "util_bottle1", [(0.0, F + 1.33), (0.045, F + 1.33), (0.05, F + 1.36), (0.05, F + 1.52), (0.03, F + 1.56),
-                               (0.018, F + 1.58), (0.0, F + 1.58)], "APT3_detergent", c, seg=24, loc=(8.93, 10.16, 0))
+                               (0.018, F + 1.58), (0.0, F + 1.58)], "APT3_detergent", c, seg=24, loc=(8.93, 9.81, 0))
     lathe(P + "util_bottle2", [(0.0, F + 1.33), (0.04, F + 1.33), (0.04, F + 1.48), (0.02, F + 1.51), (0.0, F + 1.51)],
-          "APT3_bottle", c, seg=24, loc=(9.03, 10.20, 0))
+          "APT3_bottle", c, seg=24, loc=(9.03, 9.85, 0))
     flush_light(P + "util_light", 8.735, 9.20, lit=True, energy=10.0, d=0.28)
 
 
@@ -2139,15 +2258,15 @@ def bed(name, cx, yfoot, yhead, w, c, style="uph", duvet="APT3_bedding", throw="
     # завивка: от долния край до ~0.55 под таблата, пада по страните и в края
     dy1 = my1 - 0.52
     hang = (zm1 - F) - 0.20
-    drape(name + "_duvet", duvet, mx0, mx1, my0, dy1, zm1 + 0.004, hang, ext=(1, 1, 1, 0), c=c,
+    drape(name + "_duvet", duvet, mx0, mx1, my0, dy1, zm1 + 0.024, hang, ext=(1, 1, 1, 0), c=c,
           n=(int(w / 0.05) + 10, 34), r=0.05, wav=0.010, seed=seed, puff=0.035, thick=0.035)
     # подгънатият край (обърнат чаршаф) при главата
-    drape(name + "_fold", duvet, mx0 + 0.005, mx1 - 0.005, dy1 - 0.02, dy1 + 0.17, zm1 + 0.040, 0.0, ext=(0, 0, 0, 1),
+    drape(name + "_fold", duvet, mx0 + 0.005, mx1 - 0.005, dy1 - 0.116, dy1 + 0.105, zm1 + 0.061, 0.0, ext=(0, 0, 0, 1),
           c=c, n=(int(w / 0.05) + 6, 6), r=0.03, wav=0.006, seed=seed + 1, puff=0.008, thick=0.02)
     # одеяло през краката
     if throw:
-        drape(name + "_throw", throw, mx0 - 0.005, mx1 + 0.005, my0 + 0.12, my0 + 0.52, zm1 + 0.045, hang * 0.75,
-              ext=(1, 1, 0, 0), c=c, n=(int(w / 0.04) + 12, 10), r=0.05, wav=0.012, seed=seed + 2, puff=0.01, thick=0.02)
+        drape(name + "_throw", throw, mx0 - 0.032, mx1 + 0.032, my0 + 0.12, my0 + 0.52, zm1 + 0.072, hang * 0.75,
+              ext=(1, 1, 0, 0), c=c, n=(int(w / 0.04) + 12, 10), r=0.05, wav=0.012, seed=seed + 2, puff=0.012, thick=0.023)
     # възглавници
     if pillows is None:
         pillows = []
@@ -2165,79 +2284,70 @@ def nightstand(name, x0, x1, y0, y1, h, c, mat="APT3_oak"):
 
 def build_bed5():
     c = "APT3_BED5"
-    cx = 2.70
+    cx = 1.85
     pl = [(-0.37, "APT3_bedding", 0.66, 0.44, 0.15, 68, 2, 0.15, 0.17), (0.37, "APT3_bedding", 0.66, 0.44, 0.15, 68, -2, 0.15, 0.17),
           (-0.30, "APT3_pillow_taupe", 0.46, 0.45, 0.15, 24, 6, 0.40, 0.22), (0.30, "APT3_pillow_sand", 0.46, 0.45, 0.15, 24, -5, 0.40, 0.22),
           (0.0, "APT3_pillow_brown", 0.52, 0.30, 0.14, 18, 0, 0.50, 0.15)]
     bed(P + "bed5", cx, 9.41, 11.45, 1.60, c, style="uph", throw="APT3_throw_rust", pillows=pl, seed=11)
-    nightstand(P + "bed5_ns_w", 1.38, 1.83, 11.06, 11.44, 0.48, c)
-    nightstand(P + "bed5_ns_e", 3.57, 4.02, 11.06, 11.44, 0.48, c)
-    table_lamp(P + "bed5_lamp_w", 1.60, 11.26, F + 0.48, c, style="drum", lit=True, energy=6.0, s=1.0)
-    table_lamp(P + "bed5_lamp_e", 3.79, 11.26, F + 0.48, c, style="drum", lit=True, energy=6.0, s=1.0)
-    book_stack(P + "bed5_books", 3.72, 11.18, F + 0.48, [(0.22, 0.16, 0.03, "APT3_book_d"), (0.20, 0.15, 0.022, "APT3_book_a")], rz=8, c=c)
-    wardrobe(P + "bed5_wardrobe", B5_WARD[0], B5_WARD[1], 8.42, 0.60, F + 2.40, 2, "lacquer_white", c, handle="bar")
-    rug = box(P + "bed5_rug", 1.70, 3.70, 9.06, 11.02, F, F + 0.010, "APT3_rug_wool", c, bev=0.004, seg=2)
+    nightstand(P + "bed5_ns_w", 0.54, 0.95, 11.06, 11.44, 0.48, c)
+    nightstand(P + "bed5_ns_e", 2.75, 3.18, 11.06, 11.44, 0.48, c)
+    table_lamp(P + "bed5_lamp_w", 0.745, 11.26, F + 0.48, c, style="drum", lit=True, energy=6.0, s=1.0)
+    table_lamp(P + "bed5_lamp_e", 2.96, 11.26, F + 0.48, c, style="drum", lit=True, energy=6.0, s=1.0)
+    book_stack(P + "bed5_books", 2.89, 11.15, F + 0.48, [(0.22, 0.16, 0.03, "APT3_book_d"), (0.20, 0.15, 0.022, "APT3_book_a")], rz=8, c=c)
+    _assembly(c, "bed5_closet", 4.23, B5_WARD[0], 90, lambda:
+              wardrobe(P + "bed5_wardrobe", 0, B5_WARD[1]-B5_WARD[0], 0, 0.60, F + 2.40, 4, "lacquer_white", c))
+    box(P + "bed5_media", 0.53, 2.64, 8.35, 8.68, F + 0.16, F + 0.43, "APT3_oak", c, bev=0.005, seg=2)
+    box(P + "bed5_media_frame", 1.00, 2.45, 8.36, 8.44, F + 0.82, F + 1.64, "metal_black", c, bev=0.008, seg=3)
+    box(P + "bed5_media_screen", 1.01, 2.44, 8.44, 8.443, F + 0.83, F + 1.63, "APT3_glass_dark", c)
+    ph("potted_plant_04", (0.74, 8.51, F + 0.43), 20, 0.78, c, name=P + "bed5_plant")
+    box(P + "bed5_rug", 0.85, 2.85, 9.06, 11.02, F, F + 0.010, "APT3_rug_wool", c, bev=0.004, seg=2)
     # картина над таблата
     box(P + "bed5_art_frame", cx - 0.52, cx + 0.52, 11.418, 11.45, F + 1.33, F + 2.03, "APT3_print_frame", c, bev=0.002, seg=1)
     box(P + "bed5_art", cx - 0.50, cx + 0.50, 11.415, 11.42, F + 1.35, F + 2.01, "APT3_art", c)
-    ph("potted_plant_02", (0.66, 11.18, F), 120, 0.70, c, name=P + "bed5_plant")
-    curtain_track(P + "bed5_curt_track", "y", 0.445, 8.47, 10.93, c)
-    curtain(P + "bed5_curt_s", "y", 0.445, 8.48, 8.98, F + 0.012, ZC - 0.024, c=c, lam=0.085, amp=0.03, seed=7)
-    curtain(P + "bed5_curt_n", "y", 0.445, 10.36, 10.92, F + 0.012, ZC - 0.024, c=c, lam=0.085, amp=0.03, seed=8)
-    flush_light(P + "bed5_light", 2.55, 9.95, lit=False)
+    curtain_track(P + "bed5_curt_track", "y", 0.445, 8.64, 11.10, c)
+    curtain(P + "bed5_curt_s", "y", 0.445, 8.64, 9.10, F + 0.012, ZC - 0.024, c=c, lam=0.085, amp=0.03, seed=7)
+    curtain(P + "bed5_curt_n", "y", 0.445, 10.69, 11.10, F + 0.012, ZC - 0.024, c=c, lam=0.085, amp=0.03, seed=8)
+    flush_light(P + "bed5_light", 2.25, 9.95, lit=False)
 
 
 def build_bed4():
     c = "APT3_BED4"
-    for k, cx in enumerate((4.885, 6.425)):
+    for k, cy in enumerate((8.41, 9.90)):
         pl = [(0.0, "APT3_bedding", 0.66, 0.42, 0.15, 66, 0, 0.12, 0.16),
               (0.05 * (1 if k else -1), "APT3_pillow_sage" if k else "APT3_pillow_sand", 0.44, 0.42, 0.14, 26, 8 * (1 if k else -1), 0.36, 0.20)]
-        bed(P + "bed4_%d" % k, cx, 9.40, 11.43, 0.95, c, style="APT3_oak", duvet="APT3_bedding_grey" if k else "APT3_bedding",
-            throw="APT3_throw_knit" if k else "APT3_throw_rust", pillows=pl, seed=20 + k)
-    ns = ph("side_table_01", (5.655, 11.22, F), 0, 0.80, c, name=P + "bed4_nightstand")
-    table_lamp(P + "bed4_lamp", 5.655, 11.24, F + 0.44, c, style="mushroom", lit=True, energy=4.0, s=0.9)
-    wardrobe(P + "bed4_wardrobe", B4_WARD[0], B4_WARD[1], 8.04, 0.58, ZC - 0.004, 3, "APT3_oak", c, handle="bar")
-    # бюро със стол и рафтове (на източната стена)
-    dx0, dx1, dy0, dy1 = 7.65, 8.20, 8.80, 10.10
+        _assembly(c, "bed4_single%d" % k, 4.37, cy, 90, lambda:
+                  bed(P + "bed4_%d" % k, 0, -2.0, 0, 0.90, c, style="APT3_oak",
+                      duvet="APT3_bedding_grey" if k else "APT3_bedding",
+                      throw="APT3_throw_knit" if k else "APT3_throw_rust", pillows=pl, seed=20 + k))
+        ny = cy + 0.735
+        _assembly(c, "bed4_side%d" % k, 4.37, ny, 90, lambda:
+                  nightstand(P + "bed4_nightstand%d" % k, -0.25, 0.25, -0.34, 0, 0.44, c))
+        table_lamp(P + "bed4_lamp%d" % k, 4.54, ny, F + 0.44, c, style="mushroom", lit=True, energy=3.0, s=0.78)
+    _assembly(c, "bed4_closet", 8.18, B4_WARD[0], 90, lambda:
+              wardrobe(P + "bed4_wardrobe", 0, B4_WARD[1]-B4_WARD[0], 0, 0.45, ZC - 0.004, 5, "APT3_oak", c))
+    # Бюро под северния прозорец.
+    dx0, dx1, dy0, dy1 = 5.43, 7.15, 10.94, 11.43
     ob = box(P + "desk_top", dx0, dx1, dy0, dy1, F + 0.725, F + 0.75, "APT3_oak", c, bev=0.003, seg=2)
     C.tag(ob, proxy=True, kind="furn")
-    boxes(P + "desk_sides", [(dx0 + 0.01, dx1 - 0.005, dy0, dy0 + 0.02, F, F + 0.725), (dx0 + 0.01, dx1 - 0.005, dy1 - 0.02, dy1, F, F + 0.725),
-                             (dx1 - 0.03, dx1 - 0.012, dy0 + 0.02, dy1 - 0.02, F + 0.35, F + 0.725)], ["lacquer_white"], c, bev=0.002, seg=1)
-    boxes(P + "desk_shelves", [(7.98, 8.20, 8.95, 9.95, F + 1.25, F + 1.272), (7.98, 8.20, 9.05, 9.95, F + 1.60, F + 1.622)],
-          ["APT3_oak"], c, bev=0.002, seg=1)
-    chair(P + "desk_chair", (7.33, 9.42, F), -96, c, fab="APT3_pillow_sage")
-    book_stack(P + "desk_books1", 8.09, 9.10, F + 1.272, [(0.17, 0.22, 0.03, "APT3_book_d"), (0.16, 0.21, 0.025, "APT3_book_e"),
-                                                         (0.15, 0.20, 0.02, "APT3_book_a")], rz=90, c=c)
-    bm = bmesh.new()
-    rnd = random.Random(5)
-    mats = ["APT3_book_a", "APT3_book_b", "APT3_book_c", "APT3_book_d", "APT3_book_e", "APT3_book_f"]
-    yy = 9.45
-    for k in range(14):
-        t = rnd.uniform(0.018, 0.035)
-        hh = rnd.uniform(0.17, 0.24)
-        dd = rnd.uniform(0.13, 0.17)
-        _bm_box(bm, 8.20 - 0.005 - dd, 8.195, yy, yy + t, F + 1.622, F + 1.622 + hh, rnd.randrange(6))
-        yy += t + 0.002
-    ob = _obj(P + "desk_books_row", bm, mats, c)
-    bevel(ob, 0.0015, 1)
-    ph("potted_plant_04", (8.08, 9.75, F + 1.272), 0, 0.85, c, name=P + "desk_plant")
-    ph("standing_picture_frame_01", (8.12, 9.25, F + 1.622), 180, 0.9, c, name=P + "desk_frame")
-    # настолна лампа (черна) и лаптоп
-    bm = bmesh.new()
-    lx, ly = 8.06, 9.95
-    _bm_lathe(bm, [(0.0, F + 0.75), (0.07, F + 0.75), (0.07, F + 0.765), (0.0, F + 0.77)], 24, 0, False, False, lx, ly)
-    _bm_tube(bm, [(lx, ly, F + 0.765), (lx - 0.02, ly - 0.03, F + 1.10), (lx - 0.14, ly - 0.10, F + 1.18)], 0.007, 10)
-    _bm_lathe(bm, [(0.0, 0.0), (0.055, 0.0), (0.04, 0.09), (0.012, 0.11), (0.0, 0.11)], 24, 0, False, False, 0, 0)
-    lamp = _obj(P + "desk_lamp", bm, ["metal_black"], c, smooth=True)
-    box(P + "desk_laptop", 7.80, 8.12, 9.02, 9.33, F + 0.75, F + 0.768, "APT3_alu", c, bev=0.003, seg=2)
-    box(P + "desk_notebook", 7.78, 8.00, 9.50, 9.80, F + 0.75, F + 0.762, "APT3_book_e", c, bev=0.002, seg=1)
+    boxes(P + "desk_sides", [(dx0+0.01, dx0+0.035, dy0+0.01, dy1, F, F+0.725),
+                             (dx1-0.035, dx1-0.01, dy0+0.01, dy1, F, F+0.725),
+                             (dx0+0.035, dx1-0.035, dy1-0.02, dy1, F+0.35, F+0.725)],
+          ["lacquer_white"], c, bev=0.002, seg=1)
+    chair(P + "desk_chair", (6.24, 10.82, F), -10, c, fab="APT3_pillow_sage")
+    book_stack(P + "desk_books", 5.91, 11.26, F+0.75,
+               [(0.17, 0.22, 0.03, "APT3_book_d"), (0.16, 0.21, 0.025, "APT3_book_e"),
+                (0.15, 0.20, 0.02, "APT3_book_a")], rz=-5, c=c)
+    ph("potted_plant_04", (5.61, 11.28, F+0.75), 0, 0.85, c, name=P + "desk_plant")
+    table_lamp(P + "desk_lamp", 6.98, 11.26, F+0.75, c, style="mushroom", lit=False, energy=3, s=0.85)
+    box(P + "desk_laptop", 6.16, 6.50, 11.05, 11.32, F+0.75, F+0.768, "APT3_alu", c, bev=0.003, seg=2)
+    box(P + "desk_notebook", 6.59, 6.81, 11.00, 11.30, F+0.75, F+0.762, "APT3_book_e", c, bev=0.002, seg=1)
     # щора на прозореца (в отвора) + перде на вратата към лоджията
-    box(P + "bed4_blind_box", 5.30, 7.30, 11.455, 11.53, ZC - 0.07, ZC - 0.002, "lacquer_white", c, bev=0.003, seg=1)
-    box(P + "bed4_blind", 5.32, 7.28, 11.488, 11.492, F + 1.98, ZC - 0.07, "APT3_blind", c)
+    box(P + "bed4_blind_box", 5.29, 7.29, 11.455, 11.53, F + 2.38, F + 2.446, "lacquer_white", c, bev=0.003, seg=1)
+    box(P + "bed4_blind", 5.32, 7.28, 11.488, 11.492, F + 1.98, F + 2.38, "APT3_blind", c)
     box(P + "bed4_blind_bar", 5.32, 7.28, 11.482, 11.50, F + 1.965, F + 1.985, "APT3_alu", c, bev=0.003, seg=1)
-    curtain_track(P + "bed4_curt_track", "y", 8.11, 10.42, 11.42, c)
-    curtain(P + "bed4_curt", "y", 8.11, 10.98, 11.41, F + 0.012, ZC - 0.024, c=c, lam=0.08, amp=0.03, seed=12)
-    box(P + "bed4_rug", 4.75, 6.75, 8.70, 9.33, F, F + 0.010, "APT3_rug_wool", c, bev=0.004, seg=2)
+    curtain_track(P + "bed4_curt_track", "y", 8.11, 10.18, 11.42, c)
+    curtain(P + "bed4_curt", "y", 8.11, 10.19, 10.51, F + 0.012, ZC - 0.024, c=c, lam=0.08, amp=0.03, seed=12)
+    box(P + "bed4_rug", 4.87, 6.76, 8.69, 9.61, F, F + 0.010, "APT3_rug_wool", c, bev=0.004, seg=2)
     flush_light(P + "bed4_light", 6.27, 9.75, lit=True, energy=12.0)
 
 
@@ -2246,17 +2356,17 @@ def build_outdoor():
     c = "APT3_OUT"
     zf = F
     # масичка и 2 сгъваеми стола (Poly Haven outdoor_table_chair_set_01)
-    t = ph_part("outdoor_table_chair_set_01", "table", (0.80, -0.86, zf), 90, 1.0, c, name=P + "balc_table")
-    ca = ph_part("outdoor_table_chair_set_01", "chair_01", (0.80, -0.30, zf), 0, 1.0, c, name=P + "balc_chair1")
-    cb = ph_part("outdoor_table_chair_set_01", "chair_02", (0.80, -1.33, zf), 0, 1.0, c, name=P + "balc_chair2")
-    _face_part(ca, "outdoor_table_chair_set_01", "chair_01", (0.80, -0.30), (0.80, -0.86))
-    _face_part(cb, "outdoor_table_chair_set_01", "chair_02", (0.80, -1.33), (0.80, -0.86))
-    ph("potted_plant_01", (3.20, -1.20, zf), 210, 0.92, c, name=P + "balc_plant1")
-    ph("potted_plant_02", (2.30, -1.27, zf), 60, 0.70, c, name=P + "balc_plant2")
-    ph("potted_plant_04", (0.86, -0.88, zf + 0.72), 0, 0.9, c, name=P + "balc_succulent")
+    t = ph_part("outdoor_table_chair_set_01", "table", (0.80, -1.32, zf), 90, 1.0, c, name=P + "balc_table")
+    ca = ph_part("outdoor_table_chair_set_01", "chair_01", (0.80, -0.82, zf), 0, 1.0, c, name=P + "balc_chair1")
+    cb = ph_part("outdoor_table_chair_set_01", "chair_02", (0.80, -1.77, zf), 0, 1.0, c, name=P + "balc_chair2")
+    _face_part(ca, "outdoor_table_chair_set_01", "chair_01", (0.80, -0.82), (0.80, -1.32))
+    _face_part(cb, "outdoor_table_chair_set_01", "chair_02", (0.80, -1.77), (0.80, -1.32))
+    ph("potted_plant_01", (3.20, -1.67, zf), 210, 0.92, c, name=P + "balc_plant1")
+    ph("potted_plant_02", (2.30, -1.75, zf), 60, 0.70, c, name=P + "balc_plant2")
+    ph("potted_plant_04", (0.86, -1.34, zf + 0.72), 0, 0.9, c, name=P + "balc_succulent")
     # лоджия
-    ph("potted_plant_02", (10.42, 10.76, ZS), 300, 0.75, c, name=P + "loggia_plant")     # подът на лоджията е 6.48
-    ph("potted_plant_01", (10.50, 11.42, ZS), 140, 0.80, c, name=P + "loggia_plant2")
+    ph("potted_plant_02", (10.42, 10.76, F), 300, 0.75, c, name=P + "loggia_plant")
+    ph("potted_plant_01", (10.50, 11.42, F), 140, 0.80, c, name=P + "loggia_plant2")
 
 
 def _face_part(ob, asset, part, at, toward):
@@ -2306,26 +2416,90 @@ def _purge():
             bpy.data.meshes.remove(me)
 
 
-def build():
+def furniture_specs():
+    """Непроходими обеми на обзавеждането в метри, по координатите на модела."""
+    rects = {
+        "sofa_long": SOFA_L, "sofa_return": SOFA_R, "coffee": (1.62, 2.17, 1.70, 2.45),
+        "tv": (3.335, 3.75, .85, 2.65),
+        "bed5_curt_s": (.39, .49, 8.63, 9.10), "bed5_curt_n": (.39, .49, 10.69, 11.10),
+        "curt_w": (.40, .49, 3.60, 4.01), "curt_s_w": (.39, .95, -.10, 0),
+        "curt_s_e": (3.52, 3.72, -.10, -.01),
+        "towel_rail": (2.44, 2.53, 7.47, 7.99),
+        "counter": (.35, K_XF, KIT_YS, 6.18), "kitchen_units": (K_XF, K_COL[1], K_YF, 6.18),
+        "wardrobe": (*WARD, 6.30, 6.90), "washer": (8.43, 9.04, 9.35, 9.95),
+        "bed5": (1.05, 2.65, 9.41, 11.45), "bed5_l": (.54, .95, 11.06, 11.44),
+        "bed5_r": (2.75, 3.18, 11.06, 11.44), "bed5_wardrobe": (3.63, 4.23, *B5_WARD),
+        "bed5_media": (.53, 2.64, 8.35, 8.68),
+        "bed4_l": (4.37, 6.37, 7.96, 8.86), "bed4_r": (4.37, 6.37, 9.45, 10.35),
+        "bed4_side": (4.37, 4.71, 8.86, 10.89),
+        "bed4_wardrobe": (7.73, 8.18, *B4_WARD), "desk": (5.43, 7.15, 10.94, 11.43),
+        "desk_chair": (5.97, 6.51, 10.54, 11.07), "wc": (.35, .97, 6.58, 7.02),
+        "vanity": (1.34, 2.43, 7.78, 8.23), "balcony_seating": (.52, 1.10, -1.95, -.56),
+    }
+    tx, ty = TABLE
+    place = [{"name": "a3_" + key, "rect": list(rect)} for key, rect in rects.items()]
+    place += [
+        {"name": "a3_dining", "poly": [[tx+dx, ty+dy] for dx, dy in
+            [(-.72, -.45), (-.45, -.72), (.45, -.72), (.72, -.45),
+             (.72, .45), (.45, .72), (-.45, .72), (-.72, .45)]]},
+        {"name": "a3_shower", "poly": [[.35, 7.33], [.80, 7.33], [1.25, 7.78], [1.25, 8.23], [.35, 8.23]]},
+        {"name": "a3_plant_corner", "circle": [3.47, .62, .274]},
+        {"name": "a3_leaf_pot", "circle": [3.20, -1.67, .29]},
+        {"name": "a3_leaf_pot2", "circle": [2.30, -1.75, .27]},
+        {"name": "a3_loggia_pot", "circle": [10.50, 11.42, .275]},
+        {"name": "a3_loggia_pot1", "circle": [10.42, 10.76, .27]},
+    ]
+    return place
+
+
+def build_outlets():
+    """Видимите изводи са илюстративни, на стените с оборудване по плана."""
+    from bds import Outlets
+    b = Outlets(P, C.coll("APT3_BDS", COLL), F)
+    for x, y, side, h, count in [
+        (.35, 1.43, "E", .3, 2), (3.75, 1.70, "W", .3, 3),
+        (.35, 4.55, "E", 1.1, 2), (1.72, 6.18, "S", 1.1, 2),
+        (2.26, 6.18, "S", .30, 1), (6.28, 7.80, "S", .30, 1),
+        (2.28, 8.23, "S", 1.18, 1), (9.20, 9.05, "W", 1.15, 1),
+        (8.30, 8.74, "E", 1.65, 1), (4.23, 8.86, "W", .45, 2),
+        (4.23, 11.05, "W", .45, 2), (.35, 8.66, "E", .30, 2),
+        (4.35, 8.65, "E", .45, 2), (4.35, 10.77, "E", .45, 2),
+        (7.80, 11.45, "S", .30, 1), (6.20, 11.45, "S", .20, 1),
+    ]:
+        b.socket(x, y, side, h=h, count=count)
+    for x, y, side in [(9.20, 6.49, "W"), (9.20, 7.76, "W"), (2.55, 6.18, "S"),
+                       (2.65, 7.40, "E"), (3.00, 7.92, "N"), (6.58, 7.92, "N"),
+                       (8.17, 7.80, "S")]:
+        b.switch(x, y, side)
+    for x, y in [(1.99, 1.45), (2.12, 4.55), (1.50, 7.30), (8.75, 8.80),
+                 (3.55, 7.05), (7.11, 7.05), (2.27, 9.88), (6.26, 9.68)]:
+        b.light(x, y)
+    for x, y, side, kind in [(1.12, 6.18, "S", "sink"), (1.79, 8.23, "S", "sink"),
+                             (.35, 6.85, "E", "wc"), (.82, 8.23, "S", "shower"),
+                             (8.81, 9.95, "S", "washer"), (8.30, 9.42, "E", "boiler")]:
+        b.plumbing(x, y, side, kind)
+    for x, y in [(.75, 7.78), (1.40, 6.86), (8.75, 9.14)]:
+        b.drain(x, y)
+
+
+def build(bds=False):
     t0 = time.time()
     _purge()
     C.coll(COLL)
     for s in SUBS:
         C.coll(s, COLL)
-    build_partitions()
-    build_floors()
-    build_skirting()
-    for dn in DOORS:
-        build_door(dn)
-    build_bath_tiles()
-    steps = [build_kitchen, build_living, build_dining, build_bath, build_hall, build_util, build_bed5, build_bed4, build_outdoor]
-    for fn in steps:
-        try:
+    build_partitions(bds)
+    build_floors(bds)
+    if bds:
+        build_outlets()
+    else:
+        build_skirting()
+        for dn in DOORS:
+            build_door(dn)
+        build_bath_tiles()
+        for fn in (build_kitchen, build_living, build_dining, build_bath, build_hall,
+                   build_util, build_bed5, build_bed4, build_outdoor):
             fn()
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            print("!! APT3: %s failed: %r" % (fn.__name__, e))
     for ob in bpy.data.collections[COLL].all_objects:
         if "level" not in ob.keys():
             ob["level"] = "F2"

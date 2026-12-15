@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
-"""
-build_core.py – ядрото на сградата: колекция CORE (+ CORE_<ниво>).  SPEC §4.
+"""Шумен • общи части по листове 0–3 и разрез А-А.
 
-Собственост: настилките на входното фоайе (партер) и на етажните площадки F1–F4 (гранитогрес 120×60,
-каменни первази), вградените LED луни, сивата врата на помощното помещение, двукрилата остъклена входна
-врата с черни профили, дълги дръжки и надсветлина (в отвора на build_structure), каменният праг и
-стъпалото пред входа, асансьорните врати на всички нива (четкана стомана, каса, бутонен панел),
-U-образното стълбище от партера до F4 (каменни стъпала и чела, плътно първо рамо на партера, „летящи“
-рамена с назъбена долна страна, площадки, черни перила от квадратни пръчки с черна ръкохватка,
-предпазен парапет на F4), входните врати на апартаментите 1–8 (антрацит с шевронни канали, дървена
-ивица, черна дръжка, номер). Вратата на ап. 3 (F2) е отворена навътре при OPEN_APT3_DOOR = True.
-
-Геометрията на стълбището се изчислява тук и се записва в /home/user/tour-work/out/core_levels.json
-(котите на етажите и междинните площадки, рамената, точките stair_g / stair_l1 / stair_l2).
+Координатите са в метри. +Y е навътре в парцела, +Z е нагоре.
+След build() всички врати са затворени, кабината е на партера.
+set_entry(t), set_unit(1…6, t) и set_elevator(0…3, t) позиционират
+готовите обекти без повторно моделиране. motion_spec() описва същите
+движения и проходи за браузъра при износ в световни координати.
 
   python build_core.py --test [--cams a,b,...] [--spp N] [--scale S] [--exposure E] [--hdri] [--save]
 """
@@ -24,88 +17,90 @@ if HERE not in sys.path:
 import bpy, bmesh
 from mathutils import Vector, Matrix
 import common as C
+import build_elevator as lift
 
 COLL = "CORE"
-OPEN_APT3_DOOR = True          # вратата на ап. 3 на F2 е отворена навътре (към коридора на апартамента)
-APT3_DOOR_ANGLE = 92.0         # градуси
-
 LV = C.LEVEL
-FLOORS = ["F1", "F2", "F3", "F4"]
-LEVELS = ["G"] + FLOORS
-NEXT = {"G": "F1", "F1": "F2", "F2": "F3", "F3": "F4", "F4": "ROOF"}
-FLOOR_Z = {"G": C.LOBBY_Z, "F1": LV["F1"], "F2": LV["F2"], "F3": LV["F3"], "F4": LV["F4"]}
-CEIL_Z = {"G": 3.35, "F1": LV["F2"] - 0.20, "F2": LV["F3"] - 0.20, "F3": LV["F4"] - 0.20, "F4": 15.00}
-FIN = 0.02                     # настилка над конструктивната плоча (build_structure: горе на плочата = под − 0.02)
-DOOR_NUM = {"F1": (1, 2), "F2": (3, 4), "F3": (5, 6), "F4": (7, 8)}
+LEVELS = list(lift.LEVELS)
+FLOORS = LEVELS[1:]
+NEXT = dict(zip(LEVELS, FLOORS + ["ROOF"]))
+FLOOR_Z = dict(zip(LEVELS, lift.HEIGHTS))
+CEIL_Z = {level: LV[NEXT[level]] - C.SLAB for level in LEVELS}
+FIN = 0.02
+DOOR_NUM = {"F1": (1, 2), "F2": (3, 4), "F3": (5, 6)}
 
-# ---------------------------------------------------------------- стълбище (SPEC §4)
-LANE_E = (12.65, 13.85)        # първо рамо, качва се по +Y
-LANE_W = (11.35, 12.55)        # второ рамо, качва се по −Y
-WALL_E, WALL_W, WALL_N = 13.85, 11.35, 11.45
-HOLE_Y0 = 8.40                 # ръбът на отвора в плочите F1–F4 (build_structure)
-LAND_Y0 = 10.35                # предният ръб на междинните площадки (площадка Y 10.35–11.45)
-LAND_T = 0.30                  # дебелина на площадката
-TREAD_T = 0.03                 # каменна стъпка (настилка) върху тялото
-NOSE = 0.005                   # стъпката е почти на едно лице с челото (като на IMG_8967)
-PLATE_T = 0.13                 # дебелина на „летящото“ рамо под стъпалата (назъбената долна страна)
-RAIL_H = 0.92                  # горе на ръкохватката над линията на ръбовете
-ENTRY_DOOR_Y = (6.40, 7.90)    # отвор на входа (build_structure)
-
+LANE_W = (11.35, 12.55)  # първо рамо по +Y
+LANE_E = (12.65, 13.85)  # второ рамо по −Y
+WALL_E, WALL_W, WALL_N = LANE_E[1], LANE_W[0], 11.45
+LAND_Y0 = 10.25
+HOLE_Y0 = 8.57
+LAND_T = 0.30
+TREAD_T = 0.028
+NOSE = 0.006
+RAIL_H = 0.90
+ENTRY_DOOR_Y = (6.40, 7.90)
+ENTRY_PIVOT = (14.060, 6.463, C.LOBBY_Z)
+ENTRY_SILL_TOP = C.LOBBY_Z + 0.012
+ENTRY_PASS = (14.03, 6.90)
 OUT_DIR = os.path.join(C.WORK, "out")
 LEVELS_JSON = os.path.join(OUT_DIR, "core_levels.json")
 
-# точки от SPEC §7 (stair_g е преместена – виж NODE_MOVES)
-NODES = {
-    "lobby_entry": (13.0, 7.2, 1.75),
-    "lobby_mid": (11.0, 7.3, 1.75),
-    "stair_g": (12.25, 8.25, 1.75),
-    "f1_hall": (11.3, 7.3, 5.20),
-    "f2_hall": (11.4, 7.3, 8.10),
-}
-NODE_MOVES = {"stair_g": ((12.6, 8.15), "първото стъпало е на Y 7.92 по лентата X 12.65–13.85; "
-                                        "старата точка е върху 1–2 стъпало и до перилата")}
-
 
 def stair_plan():
-    """Рамената на стълбището. Връща списък по нива G..F3 с двете рамена и площадката."""
+    """Двете рамена са широки 1,20 м, с 10 см отвор между тях.
+
+    При Y=10,25 започва площадката, разделена на четири триъгълника.
+    Първият е на котата от разреза. Между тях има три забежни стъпала.
+    Височините по разреза са закръглени до сантиметър. Разликата от 4 мм
+    на типичния етаж е разпределена равномерно, за да съвпаднат котите.
+    """
     plan = []
-    for L in ["G", "F1", "F2", "F3"]:
-        f0 = FLOOR_Z[L]
-        f1 = FLOOR_Z[NEXT[L]]
-        if L == "G":
-            # партер → F1: 3.45 м. Първото рамо не бива да влиза в отвора на входа (Y до 7.90),
-            # второто трябва да стъпи точно на ръба на плочата F1 (Y 8.40) → 10 + 9 чела.
-            n1, n2 = 10, 9
-            r1 = 0.1725
-            zl = f0 + n1 * r1                      # 1.875
-            r2 = (f1 - zl) / n2                    # 0.19167
-            t1 = 0.27
-        else:
-            n1, n2 = 9, 8
-            r1 = r2 = (f1 - f0) / 17.0             # 0.17059
-            zl = f0 + n1 * r1
-            t1 = 0.28
-        t2 = (LAND_Y0 - HOLE_Y0) / (n2 - 1)
-        y1 = LAND_Y0 - (n1 - 1) * t1
-        fl1 = dict(lane=LANE_E, dir=+1, y0=y1, n=n1, r=r1, t=t1, z0=f0, z1=zl,
-                   start=("floor" if L == "G" else "slab"), end="landing", solid=(L == "G"))
-        fl2 = dict(lane=LANE_W, dir=-1, y0=LAND_Y0, n=n2, r=r2, t=t2, z0=zl, z1=f1,
-                   start="landing", end="slab", solid=False)
-        plan.append(dict(level=L, f0=f0, f1=f1, landing=zl, flights=[fl1, fl2]))
+    for L, zl in zip(LEVELS[:-1], (1.59, 4.79, 7.69)):
+        f0, f1 = FLOOR_Z[L], FLOOR_Z[NEXT[L]]
+        n1, n2 = (8, 9) if L == "G" else (7, 7)
+        r1, r2 = (zl - f0) / n1, (f1 - zl) / (n2 + 3)
+        fwd = dict(lane=LANE_W, dir=1, y0=round(LAND_Y0 - (n1 - 1) * .28, 2),
+                   n=n1, r=r1, t=.28, z0=f0, z1=zl)
+        back = dict(lane=LANE_E, dir=-1, y0=LAND_Y0,
+                    n=n2, r=r2, t=.28, z0=zl + 3 * r2, z1=f1)
+        plan.append(dict(level=L, f0=f0, f1=f1, landing=zl,
+                         winders=[round(zl + i * r2, 6) for i in range(4)],
+                         flights=[fwd, back]))
     return plan
+
+
+def _arrival(L):
+    return 8.01 if L == "F1" else HOLE_Y0
+
+
+def _hall(L):
+    """Свободен контур на фоайето, включително двата ръба пред стълбите."""
+    west_y = 8.29 if L == "G" else HOLE_Y0
+    east_y = 8.29 if L == "G" else _arrival(L)
+    return [[9.45, WALL_E, 6.30, 8.00],
+            [WALL_W, LANE_W[1], 8.00, west_y],
+            [LANE_W[1], WALL_E, 8.00, east_y]]
+
+
+def pano_nodes():
+    nodes = {
+        "lobby_entry": (13.05, 7.05, C.LOBBY_Z + C.EYE_IN),
+        "lobby_mid": (11.0, 7.25, C.LOBBY_Z + C.EYE_IN),
+        "stair_g": (11.95, 7.86, C.LOBBY_Z + C.EYE_IN),
+    }
+    for i, st in enumerate(stair_plan(), 1):
+        nodes["f%d_hall" % i] = (11.38, 7.25, st["f1"] + C.EYE_IN)
+        # Вътрешността на първия триъгълник. Центърът на целия завой е ръб.
+        nodes["stair_l%d" % i] = (11.71, 10.60, st["landing"] + C.EYE_IN)
+    return nodes
 
 
 # ====================================================================== материали на модула
 def _glass(name, tint="#f4f7f6", refl=1.0, rough=0.0, base=0.06):
-    """Тънко архитектурно стъкло (като common.thin_glass, но без черното обратно лице – виж доклада)."""
-    m = bpy.data.materials.get(name)
-    if m is not None:
+    """Тънко архитектурно стъкло с отражения от двете страни."""
+    m, new = C._new_mat(name)
+    if not new:
         return m
-    m = bpy.data.materials.new(name)
-    try:
-        m.use_nodes = True
-    except Exception:
-        pass
     nt = m.node_tree
     for n in list(nt.nodes):
         nt.nodes.remove(n)
@@ -142,6 +137,8 @@ def _steel(name, color="#bfc2c6", rough=0.12, aniso=0.8):
     nt = m.node_tree
     b = C._bsdf(m)
     C._set(b, "Base Color", C.hexcol(color))
+    # Стойност за PBR износа. В Cycles шумът от четката управлява входа.
+    C._set(b, "Roughness", .25)
     C._set(b, "Metallic", 1.0)
     C._set(b, "Anisotropic", aniso)
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -195,20 +192,22 @@ def _steel(name, color="#bfc2c6", rough=0.12, aniso=0.8):
     return m
 
 
-def _door_panel(name, color="#545357", width=0.894, strip=0.14, zc=0.95, ang=53.5, pitch=0.068, groove=0.008):
-    """Антрацитено крило с шевронни (V) канали – процедурно по координатите на обекта.
-    Обектът е с начало на пантата: |x| = разстояние от пантовия ръб, z – височина от долния ръб на крилото.
+def _door_panel(name, color="#545357", width=0.904, strip=0.14, zc=0.95, ang=53.5, pitch=0.068, groove=0.008):
+    """Антрацитено крило с шевронни канали по локалните UV.
+    Двете лица запазват |u| = разстояние от пантата и v = височина и
+    след обединяване на мешовете в световни координати за WebGL.
     Каналите са успоредни линии  |x| + |z − zc| / tg(ang) = k · s  (връх към дървената ивица)."""
     m, new = C._new_mat(name)
     if not new:
         return m
     nt = m.node_tree
     b = C._bsdf(m)
+    C._set(b, "Base Color", C.hexcol(color))
     C._set(b, "Metallic", 0.25)
     C._set(b, "Coat Weight", 0.1)
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    nt.links.new(tc.outputs["UV"], sep.inputs["Vector"])
 
     def mn(op, a=None, bb=None, clamp=False):
         n = nt.nodes.new("ShaderNodeMath"); n.operation = op; n.use_clamp = clamp
@@ -221,7 +220,7 @@ def _door_panel(name, color="#545357", width=0.894, strip=0.14, zc=0.95, ang=53.
                 nt.links.new(v, n.inputs[i])
         return n.outputs[0]
     px = mn("ABSOLUTE", sep.outputs["X"])
-    dz = mn("ABSOLUTE", mn("SUBTRACT", sep.outputs["Z"], zc))
+    dz = mn("ABSOLUTE", mn("SUBTRACT", sep.outputs["Y"], zc))
     q = mn("ADD", px, mn("MULTIPLY", dz, 1.0 / math_tan(ang)))
     s = pitch / math_sin(ang)                    # стъпка по q за перпендикулярна стъпка = pitch
     g = mn("DIVIDE", q, s)
@@ -232,7 +231,7 @@ def _door_panel(name, color="#545357", width=0.894, strip=0.14, zc=0.95, ang=53.
     # маска: само в антрацитената част (без дървената ивица) и на ~1.5 см от ръбовете
     m1 = mn("LESS_THAN", px, width - strip - 0.012)
     m2 = mn("GREATER_THAN", px, 0.012)
-    m3 = mn("GREATER_THAN", sep.outputs["Z"], 0.02)
+    m3 = mn("GREATER_THAN", sep.outputs["Y"], 0.02)
     m4 = mn("LESS_THAN", q, width - strip - 0.03)               # над/под най-външния шеврон – гладко
     mask = mn("MULTIPLY", mn("MULTIPLY", mn("MULTIPLY", m1, m2), m3), m4)
     grooved = mn("MULTIPLY", mn("SUBTRACT", 1.0, prof), mask)  # 1 в канала
@@ -247,7 +246,7 @@ def _door_panel(name, color="#545357", width=0.894, strip=0.14, zc=0.95, ang=53.
     nz = nt.nodes.new("ShaderNodeTexNoise")
     nz.inputs["Scale"].default_value = 900.0
     nz.inputs["Detail"].default_value = 2.0
-    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    nt.links.new(tc.outputs["UV"], nz.inputs["Vector"])
     rr = mn("MULTIPLY_ADD", nz.outputs["Fac"], 0.12)
     rr.node.inputs[2].default_value = 0.42
     nt.links.new(rr, b.inputs["Roughness"])
@@ -284,9 +283,10 @@ MLIB = {
     "CORE_steel":      lambda n: _steel(n),
     "CORE_glass":      lambda n: _glass(n),
     "CORE_door_panel": lambda n: _door_panel(n),
-    "CORE_door_frame": lambda n: C.pbr(n, "#3c3b3e", rough=0.42, metal=0.3),
+    "CORE_door_frame": lambda n: C.pbr(n, "#423b39", rough=0.46, metal=0.12,
+                                           tex="natural_walnut_veneer", tile=.85, tex_mix=.14, nor=.12),
     "CORE_door_wood":  lambda n: C.pbr(n, "#8b6650", rough=0.45, tex="natural_walnut_veneer", tile=0.9, nor=0.25,
-                                       tex_mix=0.85, coat=0.1),
+                                       tex_mix=0.68, coat=0.15),
     "CORE_powder_black": lambda n: C.pbr(n, "#141414", rough=0.48, metal=0.35, bump_noise=0.03),
     "CORE_alu_black":  lambda n: C.pbr(n, "#2a2b2d", rough=0.40, metal=0.5),
     "CORE_handle_black": lambda n: C.pbr(n, "#29292b", rough=0.28, metal=0.8),
@@ -299,6 +299,7 @@ MLIB = {
     "CORE_concrete":   lambda n: C.pbr(n, "#a9a59f", rough=0.85),
     "CORE_granite":    lambda n: C.pbr(n, "#9d9a95", rough=0.55, tex="concrete_floor_02", tile=1.2, nor=0.2,
                                        tex_mix=0.35),
+    "CORE_number":     lambda n: C.pbr(n, "#ede2ca", rough=.32, metal=.48),
     "CORE_text_black": lambda n: C.pbr(n, "#0d0d0d", rough=0.35, metal=0.2),
     "CORE_dark":       lambda n: C.pbr(n, "#0e0e0e", rough=0.9),
 }
@@ -449,20 +450,21 @@ def cyl(bm, p0, p1, r, seg=16, mi=0):
     return fs
 
 
+
 def tag(ob, kind, L):
     if ob is not None:
-        C.tag(ob, proxy=True, kind=kind, level=L)
+        C.tag(ob, proxy=True, kind=kind, level=L, floor=(kind == "floor"))
     return ob
 
 
 def lc(L):
-    return "CORE_" + L
+    return C.coll("CORE_" + L, COLL)
 
 
 # ====================================================================== осветление
 HALL_DL_X = (10.00, 11.17, 12.34, 13.45)   # луни през ~1.2 m по оста на коридора
 DL_W = 80.0                                # W на луна (тестовете: експозиция +1.3, както интериорите на build_structure)
-DL_TEMP = 5800                             # ≈ бял баланс на снимка с 3500 K LED (виж бележката в отчета)
+DL_TEMP = 5050                             # ≈ бял баланс на снимка с 3500 K LED (виж бележката в отчета)
 
 
 def downlight(name, x, y, z, c, energy=DL_W, r=0.045, temp=DL_TEMP):
@@ -501,423 +503,248 @@ def tile_uv_off(x_ref, y_ref, w=1.20, h=0.60):
 
 
 def build_floors():
-    uvo = tile_uv_off(WALL_E, 7.01)
-    plan = stair_plan()
-    for L in LEVELS:
+    for L, f in FLOOR_Z.items():
         c = lc(L)
-        f = FLOOR_Z[L]
+        z0 = 0.0 if L == "G" else f - FIN
+        rects = _hall(L)
         if L == "G":
-            z0 = 0.0
-            # фоайе + цялата стълбищна клетка (първото рамо стъпва върху настилката)
-            boxes = [(9.40, WALL_E, 6.42, 8.20, z0, f), (WALL_W, WALL_E, 8.20, WALL_N, z0, f)]
-        else:
-            z0 = f - FIN
-            if L != "F4":
-                ye = plan[LEVELS.index(L)]["flights"][0]["y0"]          # първото чело на рамото нагоре
-                boxes = [(9.40, WALL_E, 6.42, ye, z0, f), (9.40, LANE_E[0], ye, 8.20, z0, f),
-                         (WALL_W, LANE_E[0], 8.20, 8.26, z0, f)]
-            else:
-                boxes = [(9.40, WALL_E, 6.42, 8.20, z0, f), (WALL_W, LANE_E[0], 8.20, 8.26, z0, f),
-                         (LANE_E[0], WALL_E, 8.20, HOLE_Y0, z0, f)]
-        ob = mk("CORE_%s_floor" % L, boxes, ["CORE_tile_floor"], c, uv_off=uvo)
-        tag(ob, "floor", L)
-        # прагове в отворите на вратите
-        th = []
+            rects = [rects[0], [WALL_W, WALL_E, 8.00, WALL_N]]
+        boxes = [(*r, z0, f) for r in rects]
+        tile = mk("CORE_%s_floor" % L, boxes, "CORE_tile_floor", c,
+                  uv_off=tile_uv_off(WALL_E, 6.30))
+        tag(tile, "floor", L)
         if L == "G":
-            th.append(((9.15, 9.40, 7.00, 7.90, z0, f), 0))                       # помощно помещение
-            th.append(((9.85, 10.75, 8.20, 8.40, 0.0, f - 0.025), 1))            # под прага на асансьора
-        else:
-            th.append(((9.15, 9.40, 6.70, 7.70, z0, f), 0))                       # ап. нечетен
-            th.append(((9.65, 10.65, 6.20, 6.42, z0, f), 0))                      # ап. четен
-        ob = mk("CORE_%s_thresholds" % L, th, ["CORE_stone", "CORE_concrete"], c)
+            continue
+        thresholds = [(9.20, 9.45, 6.70, 7.70, z0, f),
+                      (9.90, 10.90, 6.05, 6.30, z0, f)]
+        ob = mk("CORE_%s_thresholds" % L, thresholds, "CORE_stone", c)
         tag(ob, "floor", L)
-
-
-ENTRY_SILL_TOP = C.LOBBY_Z + 0.012
+        lips = [(9.198, 9.22, 6.75, 7.65, f, f + .003),
+                (9.95, 10.85, 6.048, 6.07, f, f + .003)]
+        C.bevel(mk("CORE_%s_sill_trim" % L, lips, "CORE_sill_alu", c), .001, 1, harden=False)
 
 
 def build_entry_sill():
-    """Каменен праг (плоча 12 мм) върху дъното на входния отвор и едно стъпало пред вратата отвън."""
-    c = lc("G")
-    f = FLOOR_Z["G"]
+    c, f = lc("G"), FLOOR_Z["G"]
     y0, y1 = ENTRY_DOOR_Y
-    ob = mk("CORE_G_entry_threshold", [(WALL_E - 0.015, 14.225, y0, y1, f, ENTRY_SILL_TOP)], ["CORE_granite"], c)
-    C.bevel(ob, 0.003, 2, harden=False)
+    ob = mk("CORE_G_entry_threshold", [(WALL_E - .01, 14.218, y0, y1, f, ENTRY_SILL_TOP)],
+            "CORE_granite", c)
+    C.bevel(ob, .003, 2, harden=False)
     tag(ob, "floor", "G")
-    st = mk("CORE_G_entry_step", [(14.20, 14.55, y0 - 0.20, y1 + 0.20, 0.0, f)], ["CORE_granite"], c)
-    C.bevel(st, 0.006, 2, harden=False)
+    st = mk("CORE_G_entry_step", [(14.20, 14.55, y0 - .20, y1 + .20, .09, f)],
+            "CORE_granite", c)
+    C.bevel(st, .005, 2, harden=False)
     tag(st, "floor", "G")
+    mk("CORE_G_grip", [(x, x + .004, y0 - .12, y1 + .12, f, f + .0008)
+                       for x in (14.47, 14.49, 14.51)], "CORE_door_frame", c)
 
 
-SK_H, SK_T = 0.08, 0.010
+SK_H, SK_T = .08, .01
 
 
 def _skirt_runs(L):
-    """Прави первази: (ос, координата, a0, a1, страна) – страна: посока от стената към помещението.
-    Краищата при вратите спират до касите (асансьор ±0.055, врати +0.012/0.010)."""
+    east_y = _arrival(L) if L != "G" else WALL_N - SK_T
+    west_y = HOLE_Y0 if L != "G" else 8.29
+    runs = [("y", 8.00, 9.45, 9.518, -1), ("y", 8.00, 10.722, WALL_W, -1),
+            ("x", WALL_W, 8.00, west_y, +1)]
     if L == "G":
-        return [("y", 6.42, 9.40, WALL_E, +1),                                  # стената към гаражите
-                ("x", 9.40, 6.42, 6.99, +1), ("x", 9.40, 7.91, 8.20, +1),          # около сивата врата
-                ("y", 8.20, 9.40, 9.794, -1), ("y", 8.20, 10.806, 11.35, -1),     # около асансьора
-                ("x", WALL_W, 8.20, WALL_N, +1),                                  # лявата стена на клетката
-                ("y", WALL_N, WALL_W, WALL_E, -1),                                # задната стена
-                ("x", WALL_E, LAND_Y0, WALL_N - SK_T, -1)]                        # под площадката, дясно
-    fl1 = None if L == "F4" else stair_plan()[LEVELS.index(L)]["flights"][0]["y0"]
-    return [("y", 6.42, 9.40, 9.637, +1), ("y", 6.42, 10.663, WALL_E, +1),
-            ("x", 9.40, 6.42, 6.687, +1), ("x", 9.40, 7.713, 8.20, +1),
-            ("y", 8.20, 9.40, 9.794, -1), ("y", 8.20, 10.806, 11.35, -1),
-            ("x", WALL_W, 8.20, HOLE_Y0, +1),
-            ("x", WALL_E, 6.42 + SK_T, fl1 if fl1 else HOLE_Y0, -1)]
+        return runs + [("y", 6.30, 10.63, WALL_E, +1),
+                       ("x", 9.45, 6.34, 8.00 - SK_T, +1),
+                       ("x", WALL_E, 6.30 + SK_T, 6.40, -1),
+                       ("x", WALL_E, 7.90, east_y, -1),
+                       ("x", WALL_W, LAND_Y0, WALL_N - SK_T, +1),
+                       ("y", WALL_N, WALL_W, WALL_E, -1)]
+    return runs + [("y", 6.30, 9.45, 9.887, +1), ("y", 6.30, 10.913, WALL_E, +1),
+                   ("x", 9.45, 6.30 + SK_T, 6.687, +1), ("x", 9.45, 7.713, 8.00 - SK_T, +1),
+                   ("x", WALL_E, 6.30 + SK_T, east_y, -1)]
 
 
 def build_skirting():
     for L in LEVELS:
-        c = lc(L)
-        f = FLOOR_Z[L]
-        boxes = []
-        for (ax, k, a0, a1, sd) in _skirt_runs(L):
-            if a1 - a0 < 0.01:
-                continue
-            if ax == "y":
-                y0, y1 = (k, k + sd * SK_T) if sd > 0 else (k - SK_T, k)
-                boxes.append((a0, a1, min(y0, y1), max(y0, y1), f, f + SK_H))
-            else:
-                x0, x1 = (k, k + SK_T) if sd > 0 else (k - SK_T, k)
-                boxes.append((min(x0, x1), max(x0, x1), a0, a1, f, f + SK_H))
-        ob = mk("CORE_%s_skirting" % L, boxes, ["CORE_skirting"], c)
-        if ob:
-            C.bevel(ob, 0.002, 1, harden=False)
+        f, boxes = FLOOR_Z[L], []
+        for ax, k, a0, a1, side in _skirt_runs(L):
+            b0, b1 = sorted((k, k + side * SK_T))
+            rect = (a0, a1, b0, b1) if ax == "y" else (b0, b1, a0, a1)
+            boxes.append((*rect, f, f + SK_H))
+        ob = mk("CORE_%s_skirting" % L, boxes, "CORE_skirting", lc(L))
+        C.bevel(ob, .0015, 1, harden=False)
 
 
-# ====================================================================== стълбище
-def _underside(fl, sup=None):
-    """Хоризонтални отсечки на долната страна (назъбена) на рамото в локални (s, z)."""
-    n, r, t, z0 = fl["n"], fl["r"], fl["t"], fl["z0"]
-    T = PLATE_T
-    segs = [(-1e3, T, z0 - T)]
-    for k in range(n - 1):
-        segs.append((k * t + T, (k + 1) * t + T, z0 + (k + 1) * r - TREAD_T - T))
-    return segs
+# ============================================================== стълбище
+def _wedge_plan():
+    edges = [(WALL_W, LAND_Y0), (WALL_W, WALL_N), (12.60, WALL_N),
+             (WALL_E, WALL_N), (WALL_E, LAND_Y0)]
+    return [[(12.60, LAND_Y0), b, a] for a, b in zip(edges, edges[1:])]
 
 
-def flight_profile(fl, support=None):
-    """Профил на тялото на рамото (s, z): горе стъпалата (без каменните стъпки), долу назъбено.
-    support = (s_a, s_b, z) – участък, в който тялото е плътно до z (стъпва на плоча/под)."""
-    n, r, t, z0 = fl["n"], fl["r"], fl["t"], fl["z0"]
-    s_end = (n - 1) * t
-    top = [(0.0, z0 + r - TREAD_T)]
-    for k in range(n - 1):
-        zk = z0 + (k + 1) * r - TREAD_T
-        top.append((k * t, zk))
-        top.append(((k + 1) * t, zk))
-    # долната страна: функция на s
-    segs = _underside(fl)
-
-    def u(s):
-        for (a, b, z) in segs:
-            if a - 1e-9 <= s < b - 1e-9:
-                return z
-        return segs[-1][2]
-
-    def bot(s):
-        if support is not None and support[0] - 1e-9 <= s < support[1] - 1e-9:
-            return support[2]
-        return u(s)
-    brk = {0.0, s_end}
-    for (a, b, z) in segs:
-        for v in (a, b):
-            if 0.0 < v < s_end:
-                brk.add(v)
-    if support is not None:
-        for v in support[:2]:
-            if 0.0 < v < s_end:
-                brk.add(v)
-    brk = sorted(brk)
-    bottom = []
-    for i in range(len(brk) - 1):
-        a, b = brk[i], brk[i + 1]
-        z = bot((a + b) / 2)
-        bottom.append((a, z))
-        bottom.append((b, z))
-    poly = [(0.0, bottom[0][1])] + top + [(s_end, top[-1][1])] + list(reversed(bottom))
-    return poly
-
-
-def build_flight(name, fl, c, L, support=None):
-    """Тялото (камък), каменните стъпки с издаване и връща данните за перилата."""
+def build_flight(name, fl, c, L):
+    """Монолитно рамо с гладка наклонена долна страна като в разрез А-А."""
     x0, x1 = fl["lane"]
-    d = fl["dir"]
-    y0 = fl["y0"]
-    n, r, t, z0 = fl["n"], fl["r"], fl["t"], fl["z0"]
-    prof = flight_profile(fl, support)
-    poly = [(y0 + d * s, z) for (s, z) in prof]
-    bm = bmesh.new()
-    prism_x(bm, poly, x0, x1)
-    body = finish_bm(name + "_body", bm, ["CORE_stone"], c)
-    C.bevel(body, 0.004, 1, harden=False)
-    tag(body, "floor", L)
-    # каменни стъпки (с 2 см издаване напред и 5 мм към отвора)
-    treads = []
-    inner_open = x0 if fl["lane"] == LANE_E else x1
+    d, y0, n, r, t = (fl[k] for k in ("dir", "y0", "n", "r", "t"))
+    z0, z1 = fl["z0"], fl["z1"]
+    run = (n - 1) * t
+    foot = z0 - (C.SLAB if d > 0 else LAND_T)
+    # Долният край на първото рамо стъпва върху пода на партера.
+    bottom = [(0., foot)]
+    if d > 0 and L == "G":
+        bottom = [(0., z0), (.32, z0)]
+    top, treads, skirts = [], [], []
     for k in range(n - 1):
-        zk = z0 + (k + 1) * r
-        sa, sb = k * t - NOSE, (k + 1) * t
-        ya, yb = y0 + d * sa, y0 + d * sb
-        xa, xb = x0, x1
-        if inner_open == x0:
-            xa -= 0.005
-        else:
-            xb += 0.005
-        treads.append((xa, xb, min(ya, yb), max(ya, yb), zk - TREAD_T, zk))
-    to = mk(name + "_treads", treads, ["CORE_stone"], c)
-    C.bevel(to, 0.003, 2, harden=False)
-    tag(to, "floor", L)
-    return body, to
+        z = z0 + (k + 1) * r
+        a, b = k * t, (k + 1) * t
+        top += [(a, z - TREAD_T), (b, z - TREAD_T)]
+        yy = sorted([y0 + d * (a - NOSE), y0 + d * b])
+        xx = (x0, x1 + .003) if d > 0 else (x0 - .003, x1)
+        treads.append((*xx, *yy, z - TREAD_T, z))
+        sx = (x0, x0 + SK_T) if d > 0 else (x1 - SK_T, x1)
+        sy = sorted([y0 + d * a, y0 + d * b])
+        skirts += [(*sx, *sy, z, z + SK_H)]
+        edge = sorted([y0 + d * (b - SK_T), y0 + d * b])
+        skirts += [(*sx, *edge, z + SK_H, z + r)]
+    bottom.append((run, z1 - (LAND_T if d > 0 else C.SLAB)))
+    poly = top + list(reversed(bottom))
+    bm = bmesh.new()
+    faces = prism_x(bm, [(y0 + d * s, z) for s, z in poly], x0, x1)
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    bm.normal_update()
+    for fc in faces:
+        if fc.normal.z < -.5:
+            fc.material_index = 1
+    body = _finish(name + "_body", bm, ["CORE_stone", "ceiling_white"], c)
+    tag(body, "stair", L)
+    treads_obj = mk(name + "_treads", treads, "CORE_stone", c)
+    C.bevel(treads_obj, .0025, 1, harden=False)
+    tag(treads_obj, "floor", L)
+    mk(name + "_skirts", skirts, "CORE_skirting", c)
 
 
-def build_landing(name, zl, c, L):
-    """Междинна площадка: тяло (камък), каменна настилка с издаване към първото рамо, первази."""
-    body = mk(name + "_body", [(WALL_W, WALL_E, LAND_Y0, WALL_N, zl - LAND_T, zl - TREAD_T)],
-              ["CORE_stone", "ceiling_white"], c, fmat=lambda n, p, i: 1 if n.z < -0.5 else 0)   # отдолу – шпакловка
-    C.bevel(body, 0.004, 1, harden=False)
-    tag(body, "floor", L)
-    top = mk(name + "_top", [(WALL_W, WALL_E, LAND_Y0, WALL_N, zl - TREAD_T, zl),
-                             (LANE_W[1], WALL_E, LAND_Y0 - NOSE, LAND_Y0, zl - TREAD_T, zl)], ["CORE_stone"], c)
-    C.bevel(top, 0.003, 2, harden=False)
-    tag(top, "floor", L)
-    sk = mk(name + "_skirting", [(WALL_W, WALL_E, WALL_N - SK_T, WALL_N, zl, zl + SK_H),
-                                 (WALL_W, WALL_W + SK_T, LAND_Y0, WALL_N - SK_T, zl, zl + SK_H),
-                                 (WALL_E - SK_T, WALL_E, LAND_Y0, WALL_N - SK_T, zl, zl + SK_H)],
-            ["CORE_skirting"], c)
-    C.bevel(sk, 0.002, 1, harden=False)
-    return body, top
+def build_landing(name, st, c, L):
+    """Коти на площадката за 3 забежни стъпала около общия център."""
+    heights = st["winders"]
+    for i, (poly, z) in enumerate(zip(_wedge_plan(), heights)):
+        # Долната страна е обща, за да няма процепи под завоя.
+        body = C.prism(name + "_wedge%d" % i, poly, st["landing"] - LAND_T,
+                       z - TREAD_T, M("CORE_stone"), c)
+        body.data.materials.append(M("ceiling_white"))
+        for face in body.data.polygons:
+            if face.normal.z < -.5:
+                face.material_index = 1
+        tag(body, "stair", L)
+        tread = C.prism(name + "_tread%d" % i, poly, z - TREAD_T, z,
+                        M("CORE_stone"), c)
+        C.bevel(tread, .002, 1, harden=False)
+        tag(tread, "floor", L)
+    rects = [(WALL_W, WALL_W + SK_T, LAND_Y0, WALL_N),
+             (WALL_W + SK_T, 12.60, WALL_N - SK_T, WALL_N),
+             (12.60, WALL_E - SK_T, WALL_N - SK_T, WALL_N),
+             (WALL_E - SK_T, WALL_E, LAND_Y0, WALL_N)]
+    sk = mk(name + "_skirting", [(*rect, z, z + SK_H) for rect, z in zip(rects, heights)],
+            "CORE_skirting", c)
+    C.bevel(sk, .002, 1, harden=False)
 
 
 def build_floor_edge(L, c):
-    """На етажа: каменен ръб (стъпка) на плочата там, където пристига второто рамо, и чело под него."""
-    f = FLOOR_Z[L]
-    fl2 = stair_plan()[LEVELS.index(L) - 1]["flights"][1]
-    r = fl2["r"]
-    x0, x1 = LANE_W[0], LANE_E[0]
-    nose = mk("CORE_%s_stair_nosing" % L, [(x0, x1, 8.26, HOLE_Y0 + NOSE, f - FIN, f)], ["CORE_stone"], c)
-    C.bevel(nose, 0.003, 2, harden=False)
-    tag(nose, "floor", L)
-    riser = mk("CORE_%s_stair_toprise" % L, [(LANE_W[0], LANE_W[1], HOLE_Y0, HOLE_Y0 + 0.012, f - r, f - FIN)],
-               ["CORE_stone"], c)
-
-
-def build_wall_skirt_stair(name, fl, wall_x, side, c):
-    """Наклонен каменен перваз по стената покрай рамото (долу следва стъпалата)."""
-    n, r, t, z0, y0, d = fl["n"], fl["r"], fl["t"], fl["z0"], fl["y0"], fl["dir"]
-    H = 0.085
-    s_end = (n - 1) * t
-    # долна линия: стъпалата
-    low = [(0.0, z0)]
-    for k in range(n - 1):
-        zk = z0 + (k + 1) * r
-        low.append((k * t, zk))
-        low.append(((k + 1) * t, zk))
-    low.append((s_end, z0 + n * r))
-    # горна линия: линията на ръбовете + H (продължава хоризонтално до краищата)
-    def nos(s):
-        return z0 + r + s * r / t
-    up = [(s_end, nos(s_end) + H), (0.0, nos(0.0) + H)]
-    poly2 = low + up
-    poly = [(y0 + d * s, z) for (s, z) in poly2]
-    x0, x1 = (wall_x, wall_x + side * SK_T)
-    bm = bmesh.new()
-    prism_x(bm, poly, min(x0, x1), max(x0, x1))
-    ob = finish_bm(name, bm, ["CORE_skirting"], c)
-    return ob
+    z, y0 = FLOOR_Z[L], _arrival(L)
+    x0, x1 = LANE_E
+    rise = stair_plan()[LEVELS.index(L) - 1]["flights"][1]["r"]
+    riser = mk("CORE_%s_stair_toprise" % L,
+               [(x0, x1, y0, y0 + .008, z - rise, z - FIN),
+                (x0, x1, y0, y0 + NOSE, z - FIN, z)], "CORE_stone", c)
+    C.bevel(riser, .0015, 1, harden=False)
 
 
 def build_stairs():
-    plan = stair_plan()
-    rails = []
-    for st in plan:
+    for st in stair_plan():
         L = st["level"]
         c = lc(L)
-        fl1, fl2 = st["flights"]
-        # първо рамо
-        if fl1["solid"]:
-            sup = (0.0, 1e3, fl1["z0"])
-        else:
-            sup = (0.0, HOLE_Y0 - fl1["y0"], fl1["z0"] - FIN)
-        build_flight("CORE_%s_stair1" % L, fl1, c, L, sup)
-        build_flight("CORE_%s_stair2" % L, fl2, c, L, None)
-        build_landing("CORE_%s_landing" % L, st["landing"], c, L)
-        build_wall_skirt_stair("CORE_%s_stair1_skirt" % L, fl1, WALL_E, -1, c)
-        build_wall_skirt_stair("CORE_%s_stair2_skirt" % L, fl2, WALL_W, +1, c)
+        for i, fl in enumerate(st["flights"], 1):
+            build_flight("CORE_%s_stair%d" % (L, i), fl, c, L)
+        build_landing("CORE_%s_landing" % L, st, c, L)
         build_railing(L, st, c)
-        if L != "G":
-            pass
     for L in FLOORS:
         build_floor_edge(L, lc(L))
     build_top_guard()
 
 
-# ---------------------------------------------------------------- перила
-BAL = 0.020        # квадратни пръчки 20×20
-HR_W, HR_H = 0.040, 0.040
-PLATE = 0.050
+# ============================================================== парапети
+BAL = .015
+HR_W, HR_H = .040, .040
+PLATE = .043
 
 
 def _rail_x(fl):
-    return (fl["lane"][0] + 0.045) if fl["lane"] == LANE_E else (fl["lane"][1] - 0.045)
+    return fl["lane"][0] + .045 if fl["dir"] < 0 else fl["lane"][1] - .045
+
+
+def _post(bal, plates, x, y, z, top, w=BAL):
+    bal.append((x - w / 2, x + w / 2, y - w / 2, y + w / 2, z, top - HR_H * .65))
+    p = max(w / 2 + .005, PLATE / 2)
+    plates.append((x - p, x + p, y - p, y + p, z, z + .006))
 
 
 def build_railing(L, st, c):
-    fl1, fl2 = st["flights"]
-    zl = st["landing"]
-    bal, plates, rails = [], [], []
-    bm_rail = bmesh.new()
-
-    def nosing(fl, s):
-        return fl["z0"] + fl["r"] + s * fl["r"] / fl["t"]
-
-    def hand_seg(fl, sa, sb, x):
-        """Наклонена ръкохватка между s=sa и s=sb (горе = линията на ръбовете + RAIL_H)."""
-        d, y0 = fl["dir"], fl["y0"]
-        za, zb = nosing(fl, sa) + RAIL_H, nosing(fl, sb) + RAIL_H
-        ya, yb = y0 + d * sa, y0 + d * sb
-        poly = [(ya, za - HR_H), (yb, zb - HR_H), (yb, zb), (ya, za)]
-        prism_x(bm_rail, poly, x - HR_W / 2, x + HR_W / 2)
-
-    for fl in (fl1, fl2):
+    """Фини квадратни вертикали, с продължение при разминаването на рамената на +3.60."""
+    bal, plates, hand = [], [], bmesh.new()
+    ends = []
+    for fl in st["flights"]:
         x = _rail_x(fl)
-        n, r, t, z0, y0, d = fl["n"], fl["r"], fl["t"], fl["z0"], fl["y0"], fl["dir"]
+        d, y0, n, r, t, z0 = (fl[k] for k in ("dir", "y0", "n", "r", "t", "z0"))
+
+        def height(s):
+            return z0 + r * (1 + s / t) + RAIL_H
+
         for k in range(n - 1):
-            zk = z0 + (k + 1) * r
-            for frac in (0.27, 0.73):
-                s = k * t + frac * t
-                yy = y0 + d * s
-                ztop = nosing(fl, s) + RAIL_H - HR_H + 0.005
-                w = BAL if not (k == 0 and frac < 0.5 and fl is fl1) else 0.036
-                bal.append((x - w / 2, x + w / 2, yy - w / 2, yy + w / 2, zk, ztop))
-                plates.append((x - PLATE / 2, x + PLATE / 2, yy - PLATE / 2, yy + PLATE / 2, zk, zk + 0.006))
-        s_end = (n - 1) * t
-        if fl is fl1:
-            sa = 0.27 * t - 0.018
-            sb = s_end + 0.04
-        else:
-            sa = -0.04
-            sb = s_end + 0.06
-        hand_seg(fl, sa, sb, x)
-    # U-завой на площадката: стълбче на всяко рамо + хоризонтална връзка над отвора
-    x1, x2 = _rail_x(fl1), _rail_x(fl2)
-    yc = LAND_Y0 + 0.04
-    z1 = nosing(fl1, (fl1["n"] - 1) * fl1["t"] + 0.04) + RAIL_H
-    z2 = nosing(fl2, -0.04) + RAIL_H
-    zc = max(z1, z2)
-    bal.append((x1 - 0.018, x1 + 0.018, yc - 0.018, yc + 0.018, zl, zc - HR_H))
-    bal.append((x2 - 0.018, x2 + 0.018, yc - 0.018, yc + 0.018, zl, zc - HR_H))
-    plates.append((x1 - PLATE / 2, x1 + PLATE / 2, yc - PLATE / 2, yc + PLATE / 2, zl, zl + 0.006))
-    plates.append((x2 - PLATE / 2, x2 + PLATE / 2, yc - PLATE / 2, yc + PLATE / 2, zl, zl + 0.006))
-    rails.append((x2 - 0.018, x1 + 0.018, yc - HR_W / 2, yc + HR_W / 2, zc - HR_H, zc))
-    # горе на второто рамо (етажът): хоризонтално продължение + стълбче
-    f_up = st["f1"]
-    yt = HOLE_Y0 - 0.06
-    zt = nosing(fl2, (fl2["n"] - 1) * fl2["t"] + 0.06) + RAIL_H
-    yp = HOLE_Y0 - 0.10
-    rails.append((x2 - HR_W / 2, x2 + HR_W / 2, yp - 0.018, yt, zt - HR_H, zt))
-    bal.append((x2 - 0.018, x2 + 0.018, yp - 0.018, yp + 0.018, f_up, zt - HR_H))
-    plates.append((x2 - PLATE / 2, x2 + PLATE / 2, yp - PLATE / 2, yp + PLATE / 2, f_up, f_up + 0.006))
-    # долу на първото рамо: по-дебело първо стълбче (вече е в списъка) – ръкохватката свършва върху него
-    o1 = mk("CORE_%s_rail_bal" % L, bal + rails, ["CORE_powder_black"], c)
-    C.bevel(o1, 0.0015, 1, harden=False)
-    o2 = mk("CORE_%s_rail_plates" % L, plates, ["CORE_powder_black"], c)
-    C.bevel(o2, 0.001, 1, harden=False)
-    o3 = finish_bm("CORE_%s_rail_hand" % L, bm_rail, ["CORE_powder_black"], c)
-    C.bevel(o3, 0.003, 2, harden=False)
+            for frac in (.16, .50, .84):
+                s = (k + frac) * t
+                _post(bal, plates, x, y0 + d * s, z0 + (k + 1) * r, height(s),
+                      .032 if d > 0 and k == 0 and frac == .16 else BAL)
+        a = .16 * t - .018 if d > 0 else -.035
+        b = (n - 1) * t + (.035 if d > 0 else .06)
+        ya, yb, za, zb = y0 + d * a, y0 + d * b, height(a), height(b)
+        poly = [(ya, za - HR_H), (yb, zb - HR_H), (yb, zb), (ya, za)]
+        prism_x(hand, poly, x - HR_W / 2, x + HR_W / 2)
+        ymid, zmid = (yb, zb) if d > 0 else (ya, za)
+        mid_floor = fl["z1"] if d > 0 else z0
+        _post(bal, plates, x, ymid, mid_floor, zmid, .034)
+        ends.append((x, ymid, zmid - HR_H / 2))
+        if d < 0:
+            _post(bal, plates, x, yb, st["f1"], zb, .034)
+    # Къс наклонен захват свързва рамената над триъгълните участъци.
+    # Минава през центъра на забежните стъпала.
+    _box_between(hand, ends[0], ends[1], HR_W, HR_H)
+    if L == "F1":
+        x, y0, y1 = LANE_W[1] - .035, _arrival(L) + .038, HOLE_Y0 - .01
+        z = FLOOR_Z[L]
+        for j in range(6):
+            _post(bal, plates, x, y0 + j * (y1 - y0) / 5, z, z + RAIL_H)
+        _bm_box(hand, (x - .02, x + .02, y0 - .02, y1 + .02,
+                       z + RAIL_H - HR_H, z + RAIL_H))
+    mk("CORE_%s_rail_bal" % L, bal, "CORE_powder_black", c)
+    mk("CORE_%s_rail_plates" % L, plates, "CORE_powder_black", c)
+    top = finish_bm("CORE_%s_rail_hand" % L, hand, ["CORE_powder_black"], c)
+    C.bevel(top, .002, 1, harden=False)
 
 
 def build_top_guard():
-    """F4: предпазен парапет по ръба на отвора над първото рамо (там няма рамо нагоре)."""
-    L = "F4"
-    c = lc(L)
-    f = FLOOR_Z[L]
-    fl2 = stair_plan()[-1]["flights"][1]
-    y = HOLE_Y0 - 0.04
-    x_a = _rail_x(fl2)
-    x_b = WALL_E - 0.004
-    zt = fl2["z0"] + fl2["r"] + ((fl2["n"] - 1) * fl2["t"] + 0.06) * fl2["r"] / fl2["t"] + RAIL_H
+    """На F3 над западното рамо площадката завършва с парапет."""
+    L = FLOORS[-1]
+    c, z, y = lc(L), FLOOR_Z[L], HOLE_Y0 - .06
+    x0, x1 = WALL_W, _rail_x(stair_plan()[-1]["flights"][1])
+    top = z + RAIL_H + .06 * stair_plan()[-1]["flights"][1]["r"] / .28
     bal, plates = [], []
-    n = int((x_b - x_a) / 0.12)
-    for i in range(1, n + 1):
-        x = x_a + (x_b - x_a) * i / (n + 0.5)
-        bal.append((x - BAL / 2, x + BAL / 2, y - BAL / 2, y + BAL / 2, f, zt - HR_H + 0.005))
-        plates.append((x - PLATE / 2, x + PLATE / 2, y - PLATE / 2, y + PLATE / 2, f, f + 0.006))
-    rail = [(x_a + 0.018, x_b, y - HR_W / 2, y + HR_W / 2, zt - HR_H, zt)]
-    o1 = mk("CORE_F4_guard", bal + rail, ["CORE_powder_black"], c)
-    C.bevel(o1, 0.0015, 1, harden=False)
-    mk("CORE_F4_guard_plates", plates, ["CORE_powder_black"], c)
+    for j in range(1, 13):
+        _post(bal, plates, x0 + j * (x1 - x0) / 13, y, z, top)
+    bal.append((x0, x1 + HR_W / 2, y - HR_W / 2, y + HR_W / 2, top - HR_H, top))
+    mk("CORE_%s_guard" % L, bal + plates, "CORE_powder_black", c)
 
 
-# ====================================================================== асансьор
-def build_elevators():
-    for L in LEVELS:
-        c = lc(L)
-        dz = FLOOR_Z[L]
-        x0, x1 = 9.85, 10.75
-        y = 8.20
-        fw, fp = 0.070, 0.020        # лице на касата, издаване от стената
-        lin = 0.028                  # обшивка в отвора
-        H = 2.10
-        frame = [(x0 - fw, x0, y - fp, y, dz, dz + H),                 # без застъпване (иначе z-fighting)
-                 (x1, x1 + fw, y - fp, y, dz, dz + H),
-                 (x0 - fw, x1 + fw, y - fp, y, dz + H, dz + H + fw),
-                 (x0, x0 + lin, y, y + 0.035, dz + 0.0012, dz + H - lin),
-                 (x1 - lin, x1, y, y + 0.035, dz + 0.0012, dz + H - lin),
-                 (x0, x1, y, y + 0.035, dz + H - lin, dz + H)]
-        fo = mk("CORE_%s_elev_frame" % L, frame, ["CORE_steel"], c)
-        C.bevel(fo, 0.002, 1, harden=False)
-        xm = (x0 + x1) / 2
-        panels = [(x0 + 0.010, xm - 0.0015, y + 0.038, y + 0.062, dz + 0.006, dz + H - 0.004),
-                  (xm + 0.0015, x1 - 0.010, y + 0.038, y + 0.062, dz + 0.006, dz + H - 0.004)]
-        po = mk("CORE_%s_elev_doors" % L, panels, ["CORE_steel"], c)
-        C.bevel(po, 0.0015, 1, harden=False)
-        tag(po, "wall", L)
-        sill = [(x0, x1, y, y + 0.075, dz - 0.020, dz + 0.001)]
-        mk("CORE_%s_elev_sill" % L, sill, ["CORE_sill_alu"], c)
-        mk("CORE_%s_elev_sillgap" % L, [(x0 + 0.01, x1 - 0.01, y + 0.040, y + 0.048, dz + 0.0005, dz + 0.0012)],
-           ["CORE_dark"], c)
-        # бутонен панел
-        px0, px1 = 10.865, 10.945
-        pz0, pz1 = dz + 0.98, dz + 1.20
-        po2 = mk("CORE_%s_elev_panel" % L, [(px0, px1, y - 0.006, y, pz0, pz1)], ["CORE_steel"], c)
-        C.bevel(po2, 0.0015, 2, harden=False)
-        bm = bmesh.new()
-        cx, cz = (px0 + px1) / 2, dz + 1.08
-        cyl(bm, (cx, y - 0.006, cz), (cx, y - 0.0105, cz), 0.0125, seg=24)
-        b1 = _finish("CORE_%s_elev_btn" % L, bm, ["CORE_steel"], c, uv=False)
-        C.smooth(b1, 40)
-        bm = bmesh.new()
-        ro, ri = 0.0155, 0.0128
-        vo = [bm.verts.new((cx + ro * math.cos(2 * math.pi * k / 32), y - 0.0068, cz + ro * math.sin(2 * math.pi * k / 32)))
-              for k in range(32)]
-        vi = [bm.verts.new((cx + ri * math.cos(2 * math.pi * k / 32), y - 0.0068, cz + ri * math.sin(2 * math.pi * k / 32)))
-              for k in range(32)]
-        for k in range(32):
-            j = (k + 1) % 32
-            bm.faces.new([vo[k], vo[j], vi[j], vi[k]])
-        for fc in bm.faces:
-            fc.normal_update()
-            if fc.normal.y > 0:
-                fc.normal_flip()
-        _finish("CORE_%s_elev_btnring" % L, bm, ["CORE_btn_ring"], c, uv=False)
-
-
-# ====================================================================== врати
-def _door_xform(kind, L=None):
-    """Локална рамка на врата в стена: начало = левият ръб на отвора (гледано от площадката), на пода,
-    на лицето на стената; локално +x – надясно, +y – навътре в стената, +z – нагоре. Връща (O, phi, depth)."""
-    f = FLOOR_Z[L] if L else FLOOR_Z["G"]
-    if kind == "odd":       # стената x 9.15–9.40, отвор Y 6.70–7.70, лице x = 9.40
-        return Vector((9.40, 6.70, f)), 90.0, 0.25, 1.00
-    if kind == "even":      # стената y 6.20–6.42, отвор X 9.65–10.65, лице y = 6.42
-        return Vector((10.65, 6.42, f)), 180.0, 0.22, 1.00
-    if kind == "utility":   # партер: x 9.15–9.40, Y 7.00–7.90
-        return Vector((9.40, 7.00, C.LOBBY_Z)), 90.0, 0.25, 0.90
+# ============================================================== врати
+def _door_xform(kind, L):
+    """От площадката локално +X е надясно, +Y е към жилището."""
+    if kind == "odd":
+        return Vector((9.45, 6.70, FLOOR_Z[L])), 90.0
+    if kind == "even":
+        return Vector((10.90, 6.30, FLOOR_Z[L])), 180.0
     raise KeyError(kind)
 
 
@@ -955,94 +782,6 @@ def _num_mesh(name, txt, size, c, mat):
     return ob
 
 
-def build_apt_door(L, kind, number, hinge_right, open_angle=0.0):
-    """Входна врата на апартамент (IMG_8954): антрацитена метална каса, крило с шевронни канали,
-    дървена ивица 0.14 откъм бравата, черна дръжка, патрон, шпионка, номер, видими панти."""
-    c = lc(L)
-    O, phi, depth, W = _door_xform(kind, L)
-    pre = "CORE_%s_door%d" % (L, number)
-    fw = 0.055           # лице на касата
-    fp = 0.014           # издаване пред стената
-    H = 2.10
-    # каса (локално)
-    frame = [(-0.012, fw, -fp, 0.0, 0.0, H - fw),                     # без застъпване на парчетата
-             (W - fw, W + 0.012, -fp, 0.0, 0.0, H - fw),
-             (-0.012, W + 0.012, -fp, 0.0, H - fw, H + 0.012),
-             (0.0, fw - 0.012, 0.0, 0.11, 0.0, H - fw + 0.012),
-             (W - fw + 0.012, W, 0.0, 0.11, 0.0, H - fw + 0.012),
-             (0.0, W, 0.0, 0.11, H - fw + 0.012, H)]
-    fo = mk(pre + "_frame", frame, ["CORE_door_frame"], c)
-    C.bevel(fo, 0.0025, 1, harden=False)
-    _place(fo, O, phi)
-    tag(fo, "wall", L)
-    # крило (локално спрямо пантата; пантата е откъм вътрешното (апартаментно) лице)
-    lw = W - 2 * fw + 0.010         # 0.90
-    lh = H - fw - 0.004             # 2.041
-    lt = 0.066
-    y_face = 0.004                  # лицето на крилото – 4 мм зад лицето на стената
-    hx = (W - fw + 0.005) if hinge_right else (fw - 0.005)
-    sgn = -1.0 if hinge_right else 1.0      # посока към бравата по локално x на крилото
-    strip = 0.14
-    # в координатите на крилото: x' = sgn * p (p = разстояние от пантата), y' ∈ [−lt, 0] (0 = вътрешното лице)
-    def X(p0, p1):
-        a, b = sgn * p0, sgn * p1
-        return min(a, b), max(a, b)
-    pa = X(0.0, lw - strip)
-    pb = X(lw - strip, lw)
-    leaf = mk(pre + "_leaf", [((pa[0], pa[1], -lt, 0.0, 0.006, 0.006 + lh), 0),
-                              ((pb[0], pb[1], -lt, 0.0, 0.006, 0.006 + lh), 1)],
-              ["CORE_door_panel", "CORE_door_wood"], c)
-    _swap_uv(leaf, 1)                       # фладерът на дървената ивица – вертикален
-    C.bevel(leaf, 0.0018, 1, harden=False)
-    # дръжки, патрон, шпионка (двете лица)
-    hw = bmesh.new()
-    ph = lw - strip / 2                     # по средата на ивицата
-    for face_y, out in ((-lt, -1.0), (0.0, +1.0)):
-        # розетка
-        cyl(hw, (sgn * ph, face_y, 1.05), (sgn * ph, face_y + out * 0.010, 1.05), 0.026, seg=28)
-        # шийка + лост към пантата
-        cyl(hw, (sgn * ph, face_y + out * 0.010, 1.05), (sgn * ph, face_y + out * 0.055, 1.05), 0.010, seg=16)
-        lev = (sgn * ph, face_y + out * 0.055, 1.05)
-        lend = (sgn * (ph - 0.135), face_y + out * 0.058, 1.052)
-        _box_between(hw, lev, lend, 0.019, 0.013)
-        # патрон
-        cyl(hw, (sgn * ph, face_y, 0.93), (sgn * ph, face_y + out * 0.009, 0.93), 0.024, seg=28)
-    hob = _finish(pre + "_handle", hw, ["CORE_powder_black"], c, uv=False)
-    C.smooth(hob, 45)
-    C.bevel(hob, 0.0015, 1, harden=False)
-    # шпионка
-    pk = bmesh.new()
-    pp = (lw - strip) / 2
-    cyl(pk, (sgn * pp, -lt - 0.004, 1.56), (sgn * pp, 0.004, 1.56), 0.009, seg=20)
-    pko = _finish(pre + "_peep", pk, ["CORE_handle_black"], c, uv=False)
-    C.smooth(pko, 45)
-    # номер (горе вдясно на антрацитената част, гледано от площадката)
-    num = _num_mesh(pre + "_num", str(number), 0.125, c, "CORE_text_black")
-    # размери на цифрата
-    bb = [Vector(v) for v in num.bound_box]
-    nw = max(v.x for v in bb) - min(v.x for v in bb)
-    # x' расте надясно (гледано от площадката). hinge_right: антрацитът е при x' ∈ [−(lw−strip), 0];
-    # иначе при x' ∈ [0, lw−strip]. Номерът е горе вдясно на антрацитената част (както на IMG_8954).
-    x_num = (-0.10 - nw) if hinge_right else ((lw - strip) - 0.10 - nw)
-    num.data.transform(Matrix.Translation((x_num - min(v.x for v in bb), -lt - 0.0012, 0.006 + lh - 0.20 - 0.125)))
-    # панти (видими от площадката, както на снимката)
-    hg = bmesh.new()
-    for zz in (0.22, 1.02, 1.86):
-        cyl(hg, (0.0, -lt - 0.006, zz), (0.0, -lt - 0.006, zz + 0.11), 0.008, seg=14)
-    hgo = _finish(pre + "_hinges", hg, ["CORE_door_frame"], c, uv=False)
-    C.smooth(hgo, 45)
-    # всичко на крилото → родител крилото; крилото – на пантата
-    for ch in (hob, pko, num, hgo):
-        ch.parent = leaf
-    ang = 0.0
-    if open_angle:
-        ang = -open_angle if hinge_right else open_angle
-    _place(leaf, O, phi, local=(hx, y_face + lt, 0.0), extra_rot=ang)
-    if not open_angle:
-        tag(leaf, "wall", L)
-    return leaf
-
-
 def _swap_uv(ob, mat_index):
     """Разменя u и v на стените с даден материал (завърта текстурата на 90°)."""
     me = ob.data
@@ -1068,153 +807,349 @@ def _box_between(bm, p0, p1, w, h):
     return res
 
 
-def build_utility_door():
-    """Сивата врата на помощното помещение / ВиК на партера (IMG_8970/8984)."""
-    L = "G"
+def _number(name, text, size, loc, degrees, c, material):
+    """Центрирана цифра в равнината на панела."""
+    obj = _num_mesh(name, str(text), size, c, material)
+    bbox = [Vector(v) for v in obj.bound_box]
+    obj.data.transform(Matrix.Translation(-sum(bbox, Vector()) / len(bbox)))
+    obj.location = loc
+    obj.rotation_euler.z = math.radians(degrees)
+    return obj
+
+
+PANEL_T, PANEL_W = .066, .904
+HANDLE_H = 1.05
+HANDLE_X = PANEL_W - .07
+HINGE_DEPTH = .253
+
+
+def _unit_info(number):
+    if number not in range(1, 7):
+        raise ValueError("Номерът на апартамента трябва да бъде между 1 и 6")
+    L = "F%d" % ((number + 1) // 2)
+    kind = "odd" if number % 2 else "even"
+    name = "CORE_%s_door%d" % (L, number)
+    origin, phi = _door_xform(kind, L)
+    # От страната на площадката нечетните врати са с десни панти,
+    # а четните с леви панти. И двете се отварят към апартамента.
+    sgn = -1 if kind == "odd" else 1
+    hx = .952 if sgn < 0 else .048
+    return L, name, origin, phi, sgn, hx
+
+
+def _unit_motion(number):
+    L, name, _, _, sgn, _ = _unit_info(number)
+    z = FLOOR_Z[L]
+    if sgn < 0:
+        pivot, center, axis = [9.45 - HINGE_DEPTH, 7.652, z], [9.325, 7.20], [-1, 0, 0]
+        handle = [pivot[0], pivot[1] - HANDLE_X, z + HANDLE_H]
+    else:
+        pivot, center, axis = [10.852, 6.30 - HINGE_DEPTH, z], [10.4, 6.175], [0, -1, 0]
+        handle = [pivot[0] - HANDLE_X, pivot[1], z + HANDLE_H]
+    return dict(node=name + "_leaf", pivot=pivot, axis=[0, 0, 1], degrees=90 * sgn,
+                center=center, width=PANEL_W, level=L,
+                handle=dict(node=name + "_handle", pivot=handle, axis=axis, degrees=-28 * sgn))
+
+
+def build_apt_door(number):
+    """Антрацит, фрезована шарка и орехова вложка. Всичко подвижно е дете
+    на крилото. Розетките остават върху него при натискане на дръжките.
+    """
+    L, pre, origin, phi, sgn, hx = _unit_info(number)
     c = lc(L)
-    O, phi, depth, W = _door_xform("utility")
-    pre = "CORE_G_utility"
-    fw, fp, H = 0.045, 0.012, 2.10
-    frame = [(-0.010, fw, -fp, 0.0, 0.0, H - fw), (W - fw, W + 0.010, -fp, 0.0, 0.0, H - fw),
-             (-0.010, W + 0.010, -fp, 0.0, H - fw, H + 0.010),
-             (0.0, fw - 0.010, 0.0, 0.10, 0.0, H - fw + 0.010), (W - fw + 0.010, W, 0.0, 0.10, 0.0, H - fw + 0.010),
-             (0.0, W, 0.0, 0.10, H - fw + 0.010, H)]
-    fo = mk(pre + "_frame", frame, ["CORE_grey_frame"], c)
-    C.bevel(fo, 0.002, 1, harden=False)
-    _place(fo, O, phi)
-    tag(fo, "wall", L)
-    lw, lh, lt = W - 2 * fw + 0.008, H - fw - 0.004, 0.040
-    leaf = mk(pre + "_leaf", [(-lw, 0.0, -lt, 0.0, 0.006, 0.006 + lh)], ["CORE_grey_door"], c)
-    C.bevel(leaf, 0.0025, 2, harden=False)
-    hw = bmesh.new()
-    ph = lw - 0.06
-    for face_y, out in ((-lt, -1.0), (0.0, +1.0)):
-        cyl(hw, (-ph, face_y, 1.05), (-ph, face_y + out * 0.009, 1.05), 0.025, seg=28)
-        cyl(hw, (-ph, face_y + out * 0.009, 1.05), (-ph, face_y + out * 0.05, 1.05), 0.009, seg=16)
-        _box_between(hw, (-ph, face_y + out * 0.052, 1.05), (-(ph - 0.12), face_y + out * 0.055, 1.052), 0.017, 0.012)
-    hob = _finish(pre + "_handle", hw, ["CORE_powder_black"], c, uv=False)
-    C.bevel(hob, 0.0012, 1, harden=False)
-    hob.parent = leaf
-    _place(leaf, O, phi, local=(W - fw + 0.004, 0.012 + lt, 0.0))
+    W, H = 1., 2.10
+    # Две облицовки и фалц по цялата дебелина на зида.
+    strips = []
+    for y0, y1 in [(-.014, 0.), (.25, .264)]:
+        strips += [(-.012, .044, y0, y1, 0., H - .044),
+                   (.956, 1.012, y0, y1, 0., H - .044),
+                   (-.012, 1.012, y0, y1, H - .044, H + .012)]
+    strips += [(0., .040, 0., .25, 0., H - .04),
+               (.960, W, 0., .25, 0., H - .04),
+               (0., W, 0., .25, H - .04, H)]
+    frame = mk(pre + "_frame", strips, "CORE_door_frame", c)
+    C.bevel(frame, .0017, 1, harden=False)
+    tag(_place(frame, origin, phi), "wall", L)
+    frame_stop = mk(pre + "_stop",
+                    [(.040, .059, .171, .187, 0., 2.04),
+                     (.941, .960, .171, .187, 0., 2.04),
+                     (.040, .960, .171, .187, 2.04, 2.06)], "CORE_powder_black", c)
+    _place(frame_stop, origin, phi)
+    y0, y1 = -PANEL_T, 0.
+    inset = .14
+    w = PANEL_W
+    face = sorted([0., sgn * (w - inset)])
+    wood = sorted([sgn * (w - inset), sgn * w])
+    # 12 мм долен луфт над прага и пътеката в обзаведеното антре.
+    leaf = mk(pre + "_leaf", [((*face, y0, y1, .012, 2.049), 0),
+                              ((*wood, y0, y1, .012, 2.049), 1)],
+              ["CORE_door_panel", "CORE_door_wood"], c)
+    _swap_uv(leaf, 1)
+    C.bevel(leaf, .0015, 1, harden=False)
+    _place(leaf, origin, phi, local=(hx, HINGE_DEPTH, 0))
     tag(leaf, "wall", L)
+    C.tag(leaf, motion="unit", number=number, degrees=90 * sgn)
+
+    # Цилиндър, защитни розетки, брава и оптичен визьор.
+    hw, lever = bmesh.new(), bmesh.new()
+    x = sgn * HANDLE_X
+    for y, outward in ((y0, -1), (y1, 1)):
+        for z, rad in [(HANDLE_H, .027), (.925, .024)]:
+            cyl(hw, (x, y, z), (x, y + outward * .010, z), rad, 20)
+        cyl(hw, (x, y + outward * .010, .925),
+            (x, y + outward * .012, .925), .009, 14, mi=1)
+        for f in _bm_box(hw, (x - .001, x + .001, y + outward * .012, y + outward * .013,
+                             .920, .930)):
+            f.material_index = 2
+        # Шийките и двете ръкохватки са на общ реален шпиндел по Y.
+        root_y = y + outward * .010
+        grip_y = y + outward * .055
+        cyl(lever, (0, root_y, 0), (0, grip_y, 0), .010, 16)
+        _box_between(lever, (0, grip_y, 0), (-sgn * .132, grip_y + outward * .003, .002),
+                     .020, .014)
+    for z in (.22, 1.02, 1.86):
+        cyl(hw, (0., .006, z), (0., .006, z + .10), .009, 12)
+    peephole = sgn * (w - inset) / 2
+    cyl(hw, (peephole, y0 - .004, 1.556), (peephole, .004, 1.556), .011, 16, mi=1)
+    cyl(hw, (peephole, y0 - .005, 1.556), (peephole, y0 - .004, 1.556), .006, 14, mi=2)
+    hardware = _finish(pre + "_hardware", hw,
+                       ["CORE_steel", "steel_brushed", "CORE_dark"], c, uv=False)
+    C.smooth(hardware, 45)
+    hardware.parent = leaf
+    handle = _finish(pre + "_handle", lever, ["CORE_steel"], c, uv=False)
+    C.smooth(handle, 40)
+    C.bevel(handle, .0015, 2, harden=False)
+    handle.parent = leaf
+    handle.location = (x, 0., HANDLE_H)
+    C.tag(handle, motion="handle", number=number, degrees=-28 * sgn)
+    num = _number(pre + "_num", number, .15,
+                  (face[1] - .14, y0 - .0025, 1.795), 0, c, "CORE_number")
+    num.parent = leaf
+    # Звънец от страната на бравата.
+    px = -.116 if sgn < 0 else 1.116
+    bell = mk(pre + "_bell", [(px - .034, px + .034, -.019, 0., 1.254, 1.36)],
+              "CORE_sill_alu", c)
+    C.bevel(bell, .003, 2, harden=False)
+    _place(bell, origin, phi)
+    bm = bmesh.new()
+    cyl(bm, (px, -.019, 1.303), (px, -.022, 1.303), .019, 20, mi=1)
+    cyl(bm, (px, -.022, 1.303), (px, -.026, 1.303), .016, 20)
+    button = _finish(pre + "_bell_button", bm, ["CORE_handle_black", "CORE_btn_ring"], c, uv=False)
+    _place(button, origin, phi)
+    return leaf
+
+
+def _progress(value):
+    t = float(value)
+    if not math.isfinite(t):
+        raise ValueError("Невалидна позиция")
+    return min(1., max(0., t))
+
+
+def _smooth(t, start=0., stop=1.):
+    p = _progress((t - start) / (stop - start))
+    return p * p * (3 - 2 * p)
+
+
+def set_unit(number, progress):
+    """Задвижва дръжката, после крилото. При t=0 и t=1 дръжката е отпусната."""
+    _, pre, _, phi, sgn, _ = _unit_info(number)
+    t = _progress(progress)
+    grip = _smooth(t, 0., .16) * (1. - _smooth(t, .28, .53))
+    leaf = bpy.data.objects[pre + "_leaf"]
+    handle = bpy.data.objects[pre + "_handle"]
+    handle.rotation_euler.y = math.radians(-28 * sgn * grip)
+    leaf.rotation_euler.z = math.radians(phi + 90 * sgn * _smooth(t, .12, 1.))
+    return leaf
+
+
+def build_utility_door():
+    """Двукрил ревизионен шкаф на помощното помещение №6 по лист 0."""
+    c, f = lc("G"), FLOOR_Z["G"]
+    lintel = mk("CORE_G_utility_wall",
+                [(9.45, 10.63, 6.24, 6.30, f + 2.10, CEIL_Z["G"]),
+                 (9.45, 10.63, 6.24, 6.30, 0., f)], "wall_white", c)
+    tag(lintel, "wall", "G")
+    frame = [(9.45, 9.49, 6.246, 6.322, f, f + 2.10),
+             (10.59, 10.63, 6.246, 6.322, f, f + 2.10),
+             (9.49, 10.59, 6.246, 6.322, f + 2.06, f + 2.10),
+             (9.49, 10.59, 6.246, 6.322, f, f + .044)]
+    bg = mk("CORE_G_utility_frame", frame, "CORE_grey_frame", c)
+    C.bevel(bg, .002, 1, harden=False)
+    doors = [(9.493, 10.038, 6.25, 6.314, f + .047, f + 2.057),
+             (10.042, 10.587, 6.25, 6.314, f + .047, f + 2.057)]
+    ob = mk("CORE_G_utility_leaf", doors, "CORE_grey_door", c)
+    C.bevel(ob, .002, 1, harden=False)
+    tag(ob, "wall", "G")
+    # Шест тесни прореза за вентилация.
+    slots = [(x, x + .24, 6.314, 6.315, f + z, f + z + .004)
+             for x in (9.645, 10.195) for z in (.164, .182, .200)]
+    mk("CORE_G_utility_vents", slots, "CORE_door_frame", c)
+    bm = bmesh.new()
+    for x in (9.99, 10.09):
+        cyl(bm, (x, 6.314, f + 1.06), (x, 6.32, f + 1.06), .017, 16)
+        _bm_box(bm, (x - .0025, x + .0025, 6.32, 6.321, f + 1.05, f + 1.07))
+    _finish("CORE_G_utility_lock", bm, ["CORE_steel"], c, uv=False)
+
+
+def _glazing(name, panes, c):
+    bm = bmesh.new()
+    for x, y0, y1, z0, z1 in panes:
+        bm.faces.new([bm.verts.new((x, y, z))
+                      for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))])
+    return _finish(name, bm, ["CORE_glass"], c)
 
 
 def build_entrance_door():
-    """Двукрила входна врата (IMG_9521/8957): черни алуминиеви профили, надсветлина, дълги дръжки
-    от двете страни. В отвора на build_structure: x 13.85–14.20, Y 6.40–7.90, Z 0.15–3.10."""
-    L = "G"
-    c = lc(L)
-    xa, xb = 13.975, 14.050          # дълбочина на профилите (стъклото – x 14.0125)
-    xg = (xa + xb) / 2
-    ya, yb = 6.412, 7.888            # между облицовките на страниците
-    z0, z1 = ENTRY_SILL_TOP, 3.088
-    fw = 0.060                       # каса
-    tz = 2.42                        # долу на хоризонталния профил на надсветлината
-    tb = 0.075
-    ym = (ya + yb) / 2
-    sw, rail_b, rail_t = 0.075, 0.105, 0.075
-    gap = 0.004
-    frame = [(xa, xb, ya, ya + fw, z0, z1), (xa, xb, yb - fw, yb, z0, z1),
-             (xa, xb, ya + fw, yb - fw, z1 - fw, z1), (xa, xb, ya + fw, yb - fw, tz, tz + tb),
-             (xa, xb, ya + fw, yb - fw, z0, z0 + 0.012)]
-    # крила (леко навътре спрямо касата)
-    la, lb = xa - 0.006, xb - 0.006
-    leaves = []
-    glass = []
-    for (q0, q1) in ((ya + fw + gap, ym - gap / 2), (ym + gap / 2, yb - fw - gap)):
-        leaves += [(la, lb, q0, q0 + sw, z0 + 0.012 + gap, tz - gap),
-                   (la, lb, q1 - sw, q1, z0 + 0.012 + gap, tz - gap),
-                   (la, lb, q0 + sw, q1 - sw, z0 + 0.012 + gap, z0 + 0.012 + gap + rail_b),
-                   (la, lb, q0 + sw, q1 - sw, tz - gap - rail_t, tz - gap)]
-        glass.append((q0 + sw - 0.004, q1 - sw + 0.004, z0 + 0.012 + gap + rail_b - 0.004, tz - gap - rail_t + 0.004))
-    glass.append((ya + fw - 0.004, yb - fw + 0.004, tz + tb - 0.004, z1 - fw + 0.004))
-    fo = mk("CORE_G_entry_frame", frame + leaves, ["CORE_alu_black"], c)
-    C.bevel(fo, 0.002, 1, harden=False)
+    """Южното крило е отваряемо навън. Северната 50-сантиметрова част и
+    надсветъкът са неподвижни. Коти от разрез А-А, посока по лист 0.
+    """
+    c = lc("G")
+    x, y, z = ENTRY_PIVOT
+    x0, x1 = x - .070, x
+    z0, z1 = ENTRY_SILL_TOP, z + 3.15 - .008
+    lintel = z + 2.60
+    frame = [(x0, x1, 6.410, y - .004, z0, z1),
+             (x0, x1, 7.837, 7.890, z0, z1),
+             (x0, x1, y - .004, 7.837, z1 - .055, z1),
+             (x0, x1, y - .004, 7.837, lintel, lintel + .069),
+             (x0, x1, 7.374, 7.426, z0, lintel),
+             (x0, x1, 7.426, 7.837, z0, z0 + .067)]
+    fo = mk("CORE_G_entry_frame", frame, "CORE_alu_black", c)
+    C.bevel(fo, .002, 1, harden=False)
+    tag(fo, "wall", "G")
+    _glazing("CORE_G_entry_glass", [(x - .035, 7.425, 7.838, z0 + .066, lintel + .001),
+                                    (x - .035, y - .005, 7.838, lintel + .068, z1 - .054)], c)
+    seals = [(x0 + .013, x1 - .013, 7.369, 7.374, z0, lintel),
+             (x0 + .013, x1 - .013, y - .004, y, z0, lintel)]
+    mk("CORE_G_entry_seal", seals, "CORE_dark", c)
+
+    # Въртенето е около +Z в реалната ос на пантите. Няма деформация
+    # на стъклото или самостоятелно преместване на ръкохватките.
+    w, b, t = .906, .024, 2.596
+    bars = [(-.068, 0., 0., .064, b, t), (-.068, 0., w - .064, w, b, t),
+            (-.068, 0., .064, w - .064, b, b + .123),
+            (-.068, 0., .064, w - .064, t - .075, t)]
+    leaf = mk("CORE_G_entry_leaf", bars, "CORE_alu_black", c)
+    C.bevel(leaf, .002, 2, harden=False)
+    leaf.location = ENTRY_PIVOT
+    tag(leaf, "wall", "G")
+    C.tag(leaf, motion="entry", degrees=-90.)
+    glass = _glazing("CORE_G_entry_leaf_glass",
+                     [(-.034, .062, w - .062, b + .122, t - .074)], c)
+    glass.parent = leaf
+    beads = [(-.050, -.017, a, a + .010, b + .123, t - .075)
+             for a in (.064, w - .074)]
+    beads += [(-.050, -.017, .074, w - .074, a, a + .01)
+              for a in (b + .123, t - .085)]
+    mk("CORE_G_entry_beads", beads, "CORE_handle_black", c).parent = leaf
+    hardware = bmesh.new()
+    for s in (-1, 1):
+        cx, cy = -.034 + s * .092, w - .145
+        cyl(hardware, (cx, cy, .57), (cx, cy, 1.97), .016, 20)
+        for h in (.69, 1.85):
+            cyl(hardware, (-.034 + s * .006, cy, h), (cx, cy, h), .011, 14)
+            cyl(hardware, (-.034, cy, h), (-.034 + s * .010, cy, h), .020, 16)
+            cyl(hardware, (cx, cy, h - .007), (cx, cy, h + .007), .0165, 20, mi=1)
+    for h in (.22, 1.16, 2.30):
+        cyl(hardware, (0., 0., h), (0., 0., h + .115), .012, 16)
+    cyl(hardware, (-.071, w - .032, 1.04), (.003, w - .032, 1.04), .015, 16, mi=1)
+    handles = _finish("CORE_G_entry_handles", hardware,
+                      ["CORE_handle_black", "steel_brushed"], c, uv=False)
+    C.smooth(handles, 40)
+    handles.parent = leaf
+    return leaf
+
+
+def set_entry(progress):
+    leaf = bpy.data.objects["CORE_G_entry_leaf"]
+    leaf.rotation_euler.z = math.radians(-90 * _smooth(progress))
+    return leaf
+
+
+def build_details():
+    c, z = lc("G"), C.LOBBY_Z
+    # Външен домофон с шест бутона и камера.
+    panel = mk("CORE_G_intercom",
+               [((14.200, 14.234, 6.091, 6.280, z + 1.06, z + 1.465), 0),
+                ((14.234, 14.238, 6.110, 6.261, z + 1.291, z + 1.439), 1)],
+               ["CORE_steel", "CORE_handle_black"], c)
+    C.bevel(panel, .003, 2, harden=False)
     bm = bmesh.new()
-    for (q0, q1, g0, g1) in glass:
-        vs = [bm.verts.new((xg - 0.006 if g1 < tz else xg, y, z)) for (y, z) in [(q0, g0), (q1, g0), (q1, g1), (q0, g1)]]
-        bm.faces.new(vs)
-    _finish("CORE_G_entry_glass", bm, ["CORE_glass"], c)
-    # уплътнения между крилата (тъмни)
-    mk("CORE_G_entry_seal", [(la + 0.01, lb - 0.01, ym - gap / 2, ym + gap / 2, z0 + 0.02, tz - 0.01)], ["CORE_dark"], c)
-    # дълги вертикални дръжки (Ø 32 мм, 1.20 м) от двете страни, на средните профили
-    hw = bmesh.new()
-    xgl = xg - 0.006
-    for yy in (ym - gap / 2 - sw - 0.045, ym + gap / 2 + sw + 0.045):
-        for out in (-1.0, +1.0):
-            xh = xgl + out * 0.075
-            cyl(hw, (xh, yy, 0.55), (xh, yy, 1.95), 0.016, seg=24)
-            for zz in (0.70, 1.80):
-                cyl(hw, (xgl, yy, zz), (xh, yy, zz), 0.011, seg=16)
-                cyl(hw, (xgl + out * 0.003, yy, zz), (xgl + out * 0.009, yy, zz), 0.020, seg=20)   # розетка на стъклото
-    ho = _finish("CORE_G_entry_handles", hw, ["CORE_handle_black"], c, uv=False)
-    C.smooth(ho, 40)
+    cyl(bm, (14.238, 6.185, z + 1.397), (14.245, 6.185, z + 1.397), .021, 16)
+    cyl(bm, (14.245, 6.185, z + 1.397), (14.246, 6.185, z + 1.397), .015, 16, mi=1)
+    for y in (6.14, 6.23):
+        for h in (1.105, 1.17, 1.235):
+            cyl(bm, (14.234, y, z + h), (14.242, y, z + h), .019, 16)
+    _finish("CORE_G_intercom_buttons", bm, ["steel_brushed", "tv_screen"], c)
+    mk("CORE_G_intercom_speaker",
+       [(14.238, 14.239, 6.142, 6.23, z + h, z + h + .003)
+        for h in (1.316, 1.327, 1.338)], "CORE_grey_frame", c)
+    # Вътрешен бутон и ключове.
+    mk("CORE_G_exit",
+       [((13.823, 13.85, 7.978, 8.087, z + 1.16, z + 1.322), 0),
+        ((13.818, 13.823, 7.996, 8.069, z + 1.234, z + 1.294), 1)],
+       ["lacquer_white", "tv_screen"], c)
+    for L, f in FLOOR_Z.items():
+        switches = []
+        for x in (11.4, 13.36):
+            switches.extend([(x, x + .085, 6.30, 6.316, f + 1.03, f + 1.115),
+                             (x + .011, x + .074, 6.316, 6.321, f + 1.042, f + 1.103)])
+        ob = mk("CORE_%s_switch" % L, switches, "lacquer_white", lc(L))
+        C.bevel(ob, .002, 1, harden=False)
+    # Лист 3 показва затворен люк за достъп до покрива 100×100 см.
+    z = CEIL_Z["F3"]
+    mk("CORE_F3_hatch",
+       [((10.10, 11.10, 6.70, 7.70, z - .007, z), 0),
+        ((10.124, 11.076, 6.724, 7.676, z - .009, z - .007), 1),
+        ((10.55, 10.65, 6.775, 6.795, z - .019, z - .009), 0)],
+       ["CORE_grey_frame", "ceiling_white"], lc("F3"))
 
 
-# ====================================================================== стени – кръпки
-def patch_stair_wall():
-    """Ако в дясната стена (x = 13.85) на стълбищната клетка има процепи на нивата на плочите
-    (build_structure изрязва вътрешния слой по цялата дължина), ги запълва с бяла стена."""
-    dg = bpy.context.evaluated_depsgraph_get()
-    sc = bpy.context.scene
-    boxes = []
-    for L in FLOORS:
-        sb, st = (3.35, LV[L] - FIN) if L == "F1" else (LV[L] - 0.20, LV[L] - FIN)
-        zc = (sb + st) / 2
-        hit, loc, nor, idx, ob, mtx = sc.ray_cast(dg, Vector((13.0, 9.6, zc)), Vector((1, 0, 0)), distance=3.0)
-        if (not hit) or loc.x > WALL_E + 0.02:
-            boxes.append((WALL_E, 14.05, HOLE_Y0, WALL_N, sb, st))
-    if boxes:
-        ob = mk("CORE_stairwell_wallpatch", boxes, ["wall_white"], COLL)
-        tag(ob, "wall", "F1")
-    return len(boxes)
-
-
-# ====================================================================== светлини
 def build_lights():
     for L in LEVELS:
-        c = lc(L)
-        zc = CEIL_Z[L]
         for i, x in enumerate(HALL_DL_X):
-            downlight("CORE_%s_dl%d" % (L, i), x, 7.31, zc, c, energy=DL_W)
-    # под всяка площадка (осветява площадката отдолу)
+            downlight("CORE_%s_dl%d" % (L, i), x, 7.15, CEIL_Z[L], lc(L))
+    # Разрезът не предвижда прозорци към север. Вградени луни осветяват завоя.
     for st in stair_plan()[1:]:
         L = st["level"]
-        zl = st["landing"]
-        downlight("CORE_%s_landing_dl" % L, 12.60, 10.90, zl - LAND_T, lc(L), energy=DL_W * 0.75)
-    # над най-горната площадка – в тавана на F4 над отвора
-    downlight("CORE_F4_well_dl0", 12.60, 10.90, CEIL_Z["F4"], lc("F4"), energy=DL_W)
-    downlight("CORE_F4_well_dl1", 12.60, 9.30, CEIL_Z["F4"], lc("F4"), energy=DL_W)
+        for side, x in enumerate((12.03, 13.17)):
+            downlight("CORE_%s_landing_dl%d" % (L, side), x, 10.88,
+                      st["landing"] - LAND_T, lc(L), energy=DL_W * .56)
+    for i, xy in enumerate([(12.60, 10.88), (12., 9.24), (13.20, 9.24)]):
+        downlight("CORE_F3_well_dl%d" % i, *xy, CEIL_Z["F3"], lc("F3"))
 
 
-# ====================================================================== json
+def set_elevator(level, progress, display=None, target=None):
+    """Отваря на дадено ниво или движи кабината при затворени врати."""
+    return lift.position(level, progress, display, target)
+
+
+def motion_spec():
+    """Данни за WebGL в световни координати при покой в G."""
+    stairs = stair_plan()
+    for st in stairs:
+        st["triangles"] = _wedge_plan()
+    return dict(levels=list(FLOOR_Z.values()),
+                entry=dict(node="CORE_G_entry_leaf", pivot=list(ENTRY_PIVOT),
+                           axis=[0, 0, 1], degrees=-90, center=list(ENTRY_PASS), width=.906),
+                units={str(n): _unit_motion(n) for n in range(1, 7)},
+                elevator=lift.motion_spec(), stairs=stairs,
+                walk=dict(halls={L: _hall(L) for L in LEVELS},
+                          entry=[13.85, 14.55, 6.53, 7.369],
+                          step=[14.20, 14.55, 6.20, 8.10, C.LOBBY_Z],
+                          thresholds=[[9.20, 9.45, 6.759, 7.586],
+                                      [9.959, 10.786, 6.05, 6.30]]))
+
+
 def write_levels():
-    plan = stair_plan()
-    data = dict(
-        note="build_core: коти на етажите (готов под) и на междинните площадки на U-стълбището; рамената "
-             "(лента X, посока, брой чела, чело, стъпка, Y на първото чело). Междинна площадка: X 11.35–13.85, "
-             "Y %.2f–%.2f." % (LAND_Y0, WALL_N),
-        floors={L: round(FLOOR_Z[L], 4) for L in LEVELS},
-        landings={st["level"]: round(st["landing"], 4) for st in plan},
-        landing_rect=dict(x=[WALL_W, WALL_E], y=[LAND_Y0, WALL_N]),
-        flights=[dict(level=st["level"], flight=i + 1, lane=list(fl["lane"]), dir="+Y" if fl["dir"] > 0 else "-Y",
-                      risers=fl["n"], riser=round(fl["r"], 5), tread=round(fl["t"], 5),
-                      y_first_riser=round(fl["y0"], 4),
-                      y_last_riser=round(fl["y0"] + fl["dir"] * (fl["n"] - 1) * fl["t"], 4),
-                      z_from=round(fl["z0"], 4), z_to=round(fl["z1"], 4))
-                 for st in plan for i, fl in enumerate(st["flights"])],
-        nodes=dict(
-            stair_g=dict(pos=[12.25, 8.25, round(FLOOR_Z["G"] + C.EYE_IN, 4)], floorZ=FLOOR_Z["G"],
-                         moved_from=[12.6, 8.15]),
-            stair_l1=dict(pos=[12.6, 10.85, round(plan[0]["landing"] + C.EYE_IN, 4)], floorZ=round(plan[0]["landing"], 4)),
-            stair_l2=dict(pos=[12.6, 10.85, round(plan[1]["landing"] + C.EYE_IN, 4)], floorZ=round(plan[1]["landing"], 4)),
-        ),
-        apt3_door=dict(open=OPEN_APT3_DOOR, angle=APT3_DOOR_ANGLE, hinge="Y 7.70 side (x 9.33)",
-                       swept_footprint_F2=dict(x=[8.41, 9.33], y=[7.56, 7.70])),
-        entry_step=dict(x=[14.20, 14.55], y=[ENTRY_DOOR_Y[0] - 0.20, ENTRY_DOOR_Y[1] + 0.20], z=[0.0, C.LOBBY_Z]),
-    )
+    data = motion_spec()
+    data.update(floors=FLOOR_Z,
+                landings={st["level"]: st["landing"] for st in data["stairs"]},
+                nodes={k: dict(pos=v, floorZ=round(v[2] - C.EYE_IN, 4))
+                       for k, v in pano_nodes().items()})
     os.makedirs(OUT_DIR, exist_ok=True)
-    with open(LEVELS_JSON, "w") as fh:
+    with open(LEVELS_JSON, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     return LEVELS_JSON
 
@@ -1239,25 +1174,22 @@ def _purge():
             bpy.data.meshes.remove(me)
 
 
-def build():
+def build(cabin=True):
+    """При cabin=False се изграждат само етажните врати на асансьора."""
     _purge()
     C.coll(COLL)
-    for L in LEVELS:
-        C.coll(lc(L), COLL)
     build_floors()
     build_entry_sill()
     build_skirting()
     build_stairs()
-    build_elevators()
     build_utility_door()
     build_entrance_door()
     for L in FLOORS:
-        a, b = DOOR_NUM[L]
-        op = OPEN_APT3_DOOR and L == "F2"
-        build_apt_door(L, "odd", a, hinge_right=True, open_angle=APT3_DOOR_ANGLE if op else 0.0)
-        build_apt_door(L, "even", b, hinge_right=False)
+        for number in DOOR_NUM[L]:
+            build_apt_door(number)
+    build_details()
     build_lights()
-    patch_stair_wall()
+    lift.build(sys.modules[__name__], cabin=cabin)
     write_levels()
     return bpy.data.collections[COLL]
 
@@ -1287,13 +1219,68 @@ def check_nodes(nodes):
     return rep
 
 
-# ====================================================================== тест
-def pano_nodes():
-    plan = stair_plan()
-    n = dict(NODES)
-    n["stair_l1"] = (12.6, 10.85, plan[0]["landing"] + C.EYE_IN)
-    n["stair_l2"] = (12.6, 10.85, plan[1]["landing"] + C.EYE_IN)
-    return n
+def check_motion():
+    """Проверява реалните отвори и матриците за износ, после затваря вратите."""
+    scene = bpy.context.scene
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    objects = bpy.data.objects
+    spec = motion_spec()
+
+    def passage(name, start, end, opened):
+        direction = Vector(end) - Vector(start)
+        sideways = direction.normalized().cross(Vector((0, 0, 1)))
+        probes = [(-.26, .33), (.26, 1.05), (0., 1.80)] if opened else [(0., 1.4)]
+        for offset, h in probes:
+            p = Vector(start) + offset * sideways + Vector((0, 0, h))
+            hit, loc, _, _, obj, _ = scene.ray_cast(depsgraph, p, direction.normalized(),
+                                                    distance=direction.length)
+            if hit and opened:
+                raise RuntimeError(f"{name}: {obj.name} при {tuple(loc)} пречи на преминаването")
+            if not hit and not opened:
+                raise RuntimeError(f"{name}: свободен проход при затворена врата")
+
+    def verify_pivot(data):
+        node = objects[data["node"]]
+        if (node.matrix_world.translation - Vector(data["pivot"])).length > .0001:
+            raise RuntimeError("Разминаване в оста на " + node.name)
+
+    try:
+        for opened in (False, True):
+            set_entry(opened)
+            for n in range(1, 7):
+                set_unit(n, opened)
+            bpy.context.view_layer.update()
+            verify_pivot(spec["entry"])
+            passage("Вход", (15.15, 6.90, C.LOBBY_Z), (13.55, 6.90, C.LOBBY_Z), opened)
+            for key, door in spec["units"].items():
+                verify_pivot(door)
+                if not opened:
+                    verify_pivot(door["handle"])
+                z = door["pivot"][2]
+                if int(key) % 2:
+                    passage(key, (9.83, 7.19, z), (8.50, 7.19, z), opened)
+                else:
+                    passage(key, (10.39, 6.80, z), (10.39, 5.34, z), opened)
+        elevator = spec["elevator"]
+        for index, z in enumerate(spec["levels"]):
+            car = set_elevator(index, 1., display=index)
+            bpy.context.view_layer.update()
+            if abs(car.matrix_world.translation.z - z) > .0001:
+                raise RuntimeError("Кабината не е на нивото на площадката")
+            for n, other in enumerate(spec["levels"]):
+                passage(LEVELS[n], (10.12, 7.49, other), (10.12, 9.11, other), n == index)
+            for panel in elevator["displays"]:
+                if [n for n, name in enumerate(panel) if not objects[name].hide_render] != [index]:
+                    raise RuntimeError("Невярно показание на етажния индикатор")
+        car = set_elevator(.5, 0., display=0, target=1)
+        if abs(car.location.z - (FLOOR_Z["G"] + FLOOR_Z["F1"]) / 2) > .0001:
+            raise RuntimeError("Невярна междинна позиция на кабината")
+    finally:
+        set_elevator(0, 0)
+        set_entry(0)
+        for n in range(1, 7):
+            set_unit(n, 0)
+        bpy.context.view_layer.update()
 
 
 PERSP = {
@@ -1306,14 +1293,17 @@ PERSP = {
     "d_doors":        ((12.6, 7.9, 7.55), (9.6, 6.6, 7.55), 22, (960, 640)),
     "d_entry_out":    ((17.0, 7.15, 1.6), (14.0, 7.15, 1.5), 24, (640, 640)),
     "d_landing":      ((12.25, 8.25, 8.05), (12.75, 10.6, 4.6), 14, (640, 640)),
-    "d_door2":        ((10.15, 8.05, 5.10), (10.15, 6.42, 4.70), 20, (640, 640)),
+    "d_door2":        ((10.40, 7.90, 5.10), (10.40, 6.05, 4.70), 20, (640, 640)),
     "d_door1":        ((11.70, 7.25, 5.10), (9.40, 7.20, 4.70), 22, (640, 640)),
-    "d_elev":         ((10.30, 6.55, 1.60), (10.30, 8.20, 1.35), 18, (640, 640)),
+    "d_elev":         ((10.18, 6.42, 1.66), (10.17, 8.05, 1.42), 16, (640, 640)),
+    "d_elev_open":    ((10.19, 6.53, 1.72), (10.10, 8.17, 1.34), 14, (640, 640)),
+    "d_cabin":        ((10.06, 8.08, 1.79), (10.18, 9.78, 1.40), 14, (640, 640)),
+    "d_controls":     ((9.74, 9.37, 1.65), (10.53, 8.74, 1.42), 15, (640, 640)),
     "d_rail":         ((11.95, 9.55, 2.75), (12.60, 10.45, 2.05), 18, (640, 640)),
     "d_newel":        ((12.25, 7.45, 1.25), (12.70, 8.20, 0.55), 20, (640, 640)),
     "d_num":          ((10.45, 7.25, 5.35), (9.40, 7.40, 5.20), 24, (640, 640)),
 }
-PANO_ORDER = ["lobby_entry", "lobby_mid", "stair_g", "stair_l1", "f1_hall", "stair_l2", "f2_hall"]
+PANO_ORDER = ["lobby_entry", "lobby_mid", "stair_g", "stair_l1", "f1_hall", "stair_l2", "f2_hall", "stair_l3", "f3_hall"]
 
 
 def run_test(args):
@@ -1322,6 +1312,8 @@ def run_test(args):
     t0 = time.time()
     others = [m for m in ["build_structure", "build_site", "build_apt3"]
               if os.path.exists(os.path.join(HERE, m + ".py")) and m not in args.get("skip", [])]
+    if args.get("norender"):
+        others = [name for name in others if name == "build_structure"]
     mods = {}
     for mod in others:
         try:
@@ -1333,6 +1325,8 @@ def run_test(args):
         print("structure built")
     build()
     print("core built in %.1fs, objects: %d" % (time.time() - t0, len(bpy.data.collections[COLL].all_objects)))
+    check_motion()
+    print("Вход, 6 апартаментни врати и 4 спирки на асансьора: OK")
     for mod in ["build_site", "build_apt3"]:
         if mod in mods:
             try:
@@ -1340,7 +1334,7 @@ def run_test(args):
                 print("built", mod)
             except Exception as e:
                 print("!! %s failed: %r" % (mod, e))
-    if "build_site" not in mods:
+    if "build_site" not in mods and not args.get("norender"):
         if args.get("hdri") and "build_structure" in mods:
             mods["build_structure"]._test_world(1.0)
         else:
@@ -1354,6 +1348,10 @@ def run_test(args):
     rep = check_nodes(nodes)
     for k, v in rep.items():
         print("node %-12s %s" % (k, "OK" if not v else "BLOCKED: " + ", ".join(v[:8])))
+    if any(rep.values()):
+        raise RuntimeError("Блокирана камера в общите части")
+    if args.get("norender"):
+        return
     outdir = os.path.join(C.CHECKS, "core")
     os.makedirs(outdir, exist_ok=True)
     names = args.get("cams") or (PANO_ORDER + [k for k in PERSP if not k.startswith("d_")])
@@ -1362,16 +1360,18 @@ def run_test(args):
     bpy.context.scene.view_settings.exposure = args.get("exposure", 0.0)
     for nm in names:
         t1 = time.time()
+        set_elevator(0, nm in ("d_cabin", "d_elev_open"),
+                     target=3 if nm == "d_controls" else None)
         if nm in nodes:
             res = (int(1024 * sc_), int(512 * sc_))
-            C.setup_cycles(spp, res, threads=args.get("threads", 2))
+            C.setup_cycles(spp, res, threads=args.get("threads", 1))
             bpy.context.scene.view_settings.exposure = args.get("exposure", 0.0)
             cam = C.pano_camera("PANO_" + nm, nodes[nm])
             C.render_to(os.path.join(outdir, "pano_" + nm + ".jpg"), cam)
         elif nm in PERSP:
             loc, look, lens, res = PERSP[nm]
             res = (int(res[0] * sc_), int(res[1] * sc_))
-            C.setup_cycles(min(spp + 8, 32), res, threads=args.get("threads", 2))
+            C.setup_cycles(min(spp + 8, 32), res, threads=args.get("threads", 1))
             bpy.context.scene.view_settings.exposure = args.get("exposure", 0.0)
             cam = C.persp_camera("CAM_" + nm, loc, look, lens)
             C.render_to(os.path.join(outdir, nm + ".jpg"), cam)
@@ -1384,7 +1384,7 @@ def run_test(args):
 
 
 def _parse(argv):
-    a = dict(cams=[], spp=24, scale=1.0, skip=[], threads=2, exposure=1.4)
+    a = dict(cams=[], spp=24, scale=1.0, skip=[], threads=1, exposure=.28)
     i = 0
     while i < len(argv):
         x = argv[i]
@@ -1405,7 +1405,7 @@ def _parse(argv):
         if x == "--save":
             a["save"] = True; i += 1; continue
         if x == "--norender":
-            a["cams"] = ["__none__"]; i += 1; continue
+            a["norender"] = True; i += 1; continue
         i += 1
     return a
 

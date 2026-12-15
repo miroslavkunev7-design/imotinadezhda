@@ -5,11 +5,11 @@
 сваляне на текстури/модели/HDRI, светлини и колекции.
 
 Координати (Blender, метри, Z нагоре):
-  X – по предната (уличната) фасада, 0 = левият външен ъгъл, гледан от улицата, 14.20 = десният.
+  X – по предната фасада, от магазина на запад (0) до алеята на изток (14.20).
   Y – навътре в сградата: 0 = външното лице на предната стена на основното тяло, 11.80 = задната фасада.
-      Балконите и рамките отпред излизат до Y = -1.65.
+      Гараж №1 и балконът на А излизат до Y = -2.10, дневната и балконът на Б до Y = -1.65.
   Z – 0.00 = ±0.00 (терен/партер). Нивата са в LEVEL.
-Виж tools/tour/SPEC.md за пълната спецификация.
+За размерите приоритет имат оригиналните архитектурни листове на обекта в Шумен.
 """
 import bpy, bmesh, os, json, math, urllib.request, tempfile, shutil, time
 from mathutils import Vector, Matrix
@@ -23,21 +23,21 @@ os.makedirs(CHECKS, exist_ok=True)
 # ---------------------------------------------------------------- размери
 W = 14.20            # ширина по фасадата (X)
 D = 11.80            # дълбочина на основното тяло (Y)
-PROJ = 1.65          # конзола на балконите/рамките пред фасадата (до Y=-1.65)
-SLAB = 0.25          # дебелина на плоча (конструкция + замазка)
-CLEAR = 2.70         # светла височина на жилищните етажи (от готов под до таван)
-EXT_WALL = 0.35      # външни стени (с изолацията)
-CORE_WALL = 0.25     # стени на асансьорната шахта / стълбищната клетка / междуапартаментни
-PART = 0.12          # вътрешни преградни стени
-LEVEL = {            # готов под на всяко ниво
-    "G": 0.00,       # партер (магазин, терен); гаражите +0.05, входното фоайе +0.15
-    "F1": 3.60, "F2": 6.50, "F3": 9.40, "F4": 12.30,
-    "ROOF": 15.20,   # горе на покривната плоча
-}
-PARAPET_TOP = 15.75
-FLOORS = ["F1", "F2", "F3", "F4"]
-LOBBY_Z = 0.15
-GARAGE_Z = 0.05
+# Котите и стъпките на фасадата са от sheet-0…3 и sheet-section.
+PROJ = 1.65          # балкон на Б, дневна на Б, гаражи 2 и 3
+PROJ_A = 2.10        # балкон на А, гараж 1
+SLAB = 0.20          # между готовия под и тавана отдолу
+CLEAR = 2.70
+EXT_WALL = 0.35
+CORE_WALL = 0.25
+PART = 0.12
+LEVEL = {"G": 0.00, "F1": 3.60, "F2": 6.50, "F3": 9.40,
+         "ROOF": 12.30}
+PARAPET_TOP = 12.60
+FLOORS = ["F1", "F2", "F3"]
+LOBBY_Z = 0.25
+GARAGE_Z = 0.80
+STREET_Z = 0.70
 EYE_IN = 1.60        # височина на очите вътре (над готовия под)
 EYE_OUT = 1.70       # височина на очите отвън (над терена)
 
@@ -48,6 +48,7 @@ def lvl(name):
 
 # ---------------------------------------------------------------- сцена и колекции
 def clear_scene():
+    _MODEL_CACHE.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for c in list(bpy.data.collections):
         bpy.data.collections.remove(c)
@@ -658,9 +659,43 @@ def emission(name, color="#fff3dd", strength=10.0):
     return m
 
 
+def mineral_finish(name, color, texture, tile, grain, normal, variation):
+    """Минерална повърхност с фина структура и меки разлики в оттенъка при съхнене."""
+    mat = pbr(name, color, .94, tex=texture, tile=tile, nor=normal, tex_mix=grain)
+    tree = mat.node_tree
+    color_input = _bsdf(mat).inputs["Base Color"]
+    if not color_input.links or tree.nodes.get("Mineral variation"):
+        return mat
+    source = color_input.links[0].from_socket
+    geometry = tree.nodes.new("ShaderNodeNewGeometry")
+    noise = tree.nodes.new("ShaderNodeTexNoise")
+    noise.name = "Mineral variation"
+    noise.inputs["Scale"].default_value = 1.18
+    noise.inputs["Detail"].default_value = 5.2
+    noise.inputs["Roughness"].default_value = .66
+    noise.inputs["Distortion"].default_value = .34
+    tree.links.new(geometry.outputs["Position"], noise.inputs["Vector"])
+    tone = tree.nodes.new("ShaderNodeMath")
+    tone.operation = "MULTIPLY_ADD"
+    tone.inputs[1].default_value = variation
+    tone.inputs[2].default_value = 1 - variation / 2
+    tree.links.new(noise.outputs["Fac"], tone.inputs[0])
+    mix = tree.nodes.new("ShaderNodeVectorMath")
+    mix.operation = "SCALE"
+    tree.links.new(source, mix.inputs[0])
+    tree.links.new(tone.outputs[0], mix.inputs["Scale"])
+    tree.links.new(mix.outputs[0], color_input)
+    return mat
+
+
 # Библиотека: име → функция, която създава материала. Всички модули ползват САМО тези имена
 # (новите материали се добавят тук с префикс на модула, напр. 'apt_...', ако са специфични).
 LIB = {
+    # --- шпакловка и замазка, отделно от настилките и латекса
+    "bds_wall":         lambda n: mineral_finish(n, "#ddd9d2", "plastered_wall", 2.45, .68, .47, .24),
+    "bds_ceiling":      lambda n: mineral_finish(n, "#e1ded7", "plastered_wall", 2.90, .28, .26, .12),
+    "bds_floor":        lambda n: mineral_finish(n, "#a9a7a3", "brushed_concrete", 3.10, .78, .68, .31),
+    "bds_reveal":       lambda n: mineral_finish(n, "#eeeae3", "plastered_wall", 1.75, .41, .32, .14),
     # --- интериор
     "wall_white":       lambda n: pbr(n, "#ece8e2", rough=0.88, bump_noise=0.04),
     "ceiling_white":    lambda n: pbr(n, "#f1efeb", rough=0.92),
@@ -696,7 +731,7 @@ LIB = {
     "stucco_taupe":     lambda n: pbr(n, "#8a6a53", rough=0.88, tex="white_stucco", tile=2.0, nor=0.35),
     "stucco_white":     lambda n: pbr(n, "#e9e6e0", rough=0.9, tex="white_stucco", tile=2.0, nor=0.35),
     "travertine":       lambda n: pbr(n, "#d2c3a8", rough=0.6, tex="large_sandstone_blocks", tile=2.4, nor=0.5),
-    "window_frame":     lambda n: pbr(n, "#25272a", rough=0.42, metal=0.35),
+    "window_frame":     lambda n: pbr(n, "#292d31", rough=.32, metal=.44, coat=.20),
     "garage_door":      lambda n: pbr(n, "#2c2e31", rough=0.42, metal=0.45),
     "metal_coping":     lambda n: pbr(n, "#6b6d70", rough=0.4, metal=0.7),
     "concrete":         lambda n: pbr(n, "#a9a59f", rough=0.85, tex="concrete_floor_02", tile=3.0, nor=0.4),

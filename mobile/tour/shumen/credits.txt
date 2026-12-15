@@ -1,0 +1,111 @@
+ИМОТИ НАДЕЖДА
+Шумен · ул. „Дедеагач“ · 360° архитектурна визуализация
+
+Разпределенията са моделирани по чертежите на проекта от януари 2026 г.
+Техническите листове с размерите са достъпни от раздел „План“.
+Обзавеждането, осветлението, материалите и изгледите към околните
+сгради са илюстративни. За размерите и изпълнението е водещ проектът.
+
+Картографски данни
+© OpenStreetMap contributors · https://www.openstreetmap.org/copyright
+По лиценз ODbL 1.0 · https://opendatacommons.org/licenses/odbl/1-0/
+Извлечение от района · https://api.openstreetmap.org/api/0.6/map?bbox=26.9560,43.2745,26.9610,43.2784
+
+За сверка на терена, очертанията и етажността
+АГКК · INSPIRE CP.CadastralParcel и BU.Building
+https://inspire.cadastre.bg/arcgis/rest/services/
+
+Материали, модели на дървета, аксесоари и небе
+Poly Haven · CC0 · https://polyhaven.com/license
+
+Библиотеки за 3D визуализация и разархивиране
+
+
+three
+
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+meshoptimizer
+
+MIT License
+
+Copyright (c) 2016-2025 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+fflate
+
+MIT License
+
+Copyright (c) 2026 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+Далечен релеф на Шумен и околностите
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+
+Хоризонтът е изчислен от височинните данни GLO-30 с приблизителна стъпка 30 м. За силуетите зад близките сгради са използвани опростени контури и брой на етажите от АГКК, INSPIRE BU.Building. Височините на фасадите и отделните елементи са приблизителни. Това е визуализация, която не гарантира конкретна гледка.
+
+Звуци в 3D разходката
+Записи под CC0 1.0, обработени за различните настилки и врати
+https://creativecommons.org/publicdomain/zero/1.0/
+GboxMikeFozzy · Footsteps
+https://opengameart.org/content/footsteps-0
+TinyWorlds · Different steps on wood, stone, leaves, gravel and mud
+https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+Fantozzi · Footsteps, Grass/Sand & Stone · подбор и обработка от qubodup
+https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+qubodup · Door Open Door Close Set
+https://opengameart.org/content/door-open-door-close-set

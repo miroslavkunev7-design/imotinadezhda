@@ -1,0 +1,6 @@
+[
+  {"name":"silver","color":"#bfc5cb","location":[-13,-11.85,0.702],"yaw":-90,"wagon":true},
+  {"name":"blue","color":"#345063","location":[-13,6.81,-0.025771739130434776],"yaw":-90,"wagon":false,"slope":0.027173913043478264},
+  {"name":"wine","color":"#7c3031","location":[-17.88,-15.63,0.802],"yaw":-90,"wagon":false},
+  {"name":"pearl","color":"#8e979c","location":[17.48,-11.12,0.798],"yaw":91,"wagon":true}
+]

@@ -1,0 +1,243 @@
+/* The same stage on phones and larger screens. */
+html.nd-in-walk,html.nd-in-walk body{overflow:hidden;overscroll-behavior:none}
+.nd-tour-shell[open]{display:block;position:fixed;inset:0;z-index:2147483600;margin:0;padding:0;border:0;
+  width:100%;height:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;background:#240911}
+.nd-tour-shell::backdrop{background:#230811}
+.nd-tour-shell iframe{width:100%;height:100%;border:0;display:block}
+.nd-walk-stop{position:absolute;z-index:5;right:20px;bottom:calc(16px + env(safe-area-inset-bottom));padding:12px 18px;background:#fff2da;color:#640e21;font-weight:700}
+.nd-building [hidden],.nd-walk-stop[hidden]{display:none!important}
+.nd-building{--walk-gold:#e9bf7e;--walk-wine:#720625}
+.nd-building #tabs.tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+.nd-building #tabs.tabs .tab{overflow-wrap:normal;word-break:normal;white-space:nowrap;line-height:1.1}
+/* All project illustrations come from this building. Reuse the small
+   gallery views in the decorative strips and the cover in the large card. */
+.wrap.nd-building:has(> #tabs.tabs ~ #main) .ptitle{
+  background-image:var(--ndp-fold),var(--ndp-fade),url("/mobile/tour/shumen/gallery/street-sm.webp?v=808d46e44474");
+}
+.nd-building #tabs.tabs ~ #main .pn{--panel-image:url("/mobile/tour/shumen/cover.webp?v=367a06bb58b8")}
+.nd-building #main .sel-h{--panel-image:url("/mobile/tour/shumen/gallery/entrance-sm.webp?v=808d46e44474")}
+.nd-building #main .sel-h[data-layout=A]{--panel-image:url("/mobile/tour/shumen/gallery/living-a-sm.webp?v=808d46e44474")}
+.nd-building #main .sel-h[data-layout=B]{--panel-image:url("/mobile/tour/shumen/gallery/living-b-sm.webp?v=808d46e44474")}
+@media (max-width:640px){
+  .nd-building #tabs.tabs ~ #main .pn{--panel-image:url("/mobile/tour/shumen/cover-mobile.webp?v=53f60958c732")}
+}
+.nd-building #main .pn.hero{padding:0;display:flex;flex-direction:column;justify-content:space-between}
+.nd-building #main .pn.chooser{padding:12px}
+.nd-building #tabs.tabs ~ #main .project-detail{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+  background:linear-gradient(100deg,#fffdfa 26%,#fffdfaef 65%,#fffcf8c7),var(--panel-image) bottom right/cover no-repeat,#fff}
+.nd-building .col{gap:10px;display:flex;flex-direction:column;min-width:0}
+.nd-building .col .pn:last-child{flex:auto}
+.nd-building #project-offer{color:#6b5353;font-size:14px;line-height:1.4;margin:13px auto 2px;text-align:center}
+.nd-building #main .walk-cover{position:relative;overflow:hidden;isolation:isolate;min-height:320px;flex:auto;background:#b9c9de;aspect-ratio:1.48}
+.walk-cover img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:46% 50%}
+.walk-cover:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,transparent 58%,#16060c12 68%,#18050dba)}
+.walk-actions{position:absolute;inset:auto 0 0;display:flex;gap:12px;align-items:center;padding:clamp(16px,2.4vw,36px);z-index:2}
+/* On shorter screens the launch controls stay over the visible part
+   of the facade until the bottom of the photograph is reached. */
+@supports (overflow:clip){
+  .nd-building #main .walk-cover{overflow:clip;display:flex;flex-direction:column}
+  .walk-actions{position:sticky;bottom:max(0px,env(safe-area-inset-bottom));margin-top:auto}
+}
+.walk-action,.walk-actions>button{display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  min-height:50px;padding:12px clamp(14px,1.5vw,25px);text-align:center;line-height:1.2;font-size:clamp(16px,1.5vw,20px);font-weight:700;
+  letter-spacing:.005em;color:white;border:1px solid #e6bc7e;background:linear-gradient(116deg,#8a0d31,#59051e 78%,#660b24 78%);box-shadow:0 6px 16px #2c091433;
+  transition:background-color .22s,box-shadow .22s,transform .22s}
+.walk-actions>button:first-of-type{background:linear-gradient(116deg,#ffedc8,#efd09a 80%,#eac58c 80%);color:#4b0d1b;border-color:#ffe8b5}
+.walk-actions>button:last-of-type{background:#2b0717c4;font-weight:400;font-size:16px}
+.walk-action .i,.walk-actions .i{font-size:1.2em}
+.walk-action .i:last-child{font-size:1em;transition:transform .24s}
+.walk-note{font-size:15px;line-height:1.4;color:#61404b;text-wrap:pretty;padding:10px 0 0}
+.hero .walk-note{padding:12px 18px}
+.nd-building .select-floor .fbtns,.nd-building .unit-pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.nd-building .unit-pair{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:7px}
+.nd-building .select-floor button,.nd-building .seg button,.nd-building .rb{
+  min-width:0;height:auto;min-height:40px;padding:7px 4px;line-height:1.2;white-space:nowrap;justify-content:center;
+  border-radius:1px;box-shadow:none;border:1px solid #c89759;background:#fffcf8;color:#610f23;font-size:16px;
+  transition:background-color .2s,box-shadow .2s}
+.nd-building .select-unit span{font-weight:700}
+.nd-building .select-unit small{margin-left:7px;font-size:14px}
+.nd-building .select-floor button.on,.nd-building .seg button.on{background:#6d0926;color:white;font-weight:700;border-color:#6d0926}
+.nd-building .unit-pair button.on{background:#f9e8ca;border-color:#be8d49;color:#58091e;box-shadow:inset 0 -2px #be8d49}
+.nd-building .plans h3 small{font-size:.72em;line-height:1.36;white-space:nowrap;display:inline-block;margin-left:auto}
+.nd-building .plans .view{border-radius:1px;box-shadow:none;border:1px solid #eadbc7}
+.nd-building .plans .scroller{max-height:clamp(450px,72dvh,740px)}
+.nd-building .plans .inner{margin:auto}
+.nd-building .plans .plan3{background:radial-gradient(ellipse at 48% 46%,#d1c7bb,#efe9df 79%);isolation:isolate}
+.nd-building .plans .plan3 img{aspect-ratio:15.26/14.96;filter:drop-shadow(2px 6px 7px #3c231842)}
+.nd-building .plans .floor-options{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0;align-items:center;justify-content:space-between}
+.nd-building .floor-options .seg{flex:auto;display:flex;border-radius:1px;border-color:#d6b38b;min-width:0}
+.nd-building .floor-options .seg button{flex:auto;border:none;min-height:39px;font-size:15px}
+.nd-building .floor-options .ctrls{margin-left:auto;display:flex;flex-direction:row;gap:5px}
+.nd-building .floor-options .rb{width:40px;min-height:40px;font-size:20px}
+.nd-building .floor-options .rb:disabled{opacity:.43;cursor:default}
+.nd-building .plans .rsp{width:clamp(28px,2.6vw,36px);height:auto;aspect-ratio:1;line-height:1;font-size:16px;border:1px solid #ffd490}
+.nd-building .plans .rsp-other{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;background:#fffaf0ed;color:#630b22;border:1px solid #ceab7c;box-shadow:0 3px 9px #481b1733;font-weight:700;padding:5px 10px}
+.nd-building .room-selected{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:17px}
+.nd-building .room-selected .pill{min-height:41px;border-radius:1px}
+.nd-building .start-plan{display:flex;margin-top:12px}
+.nd-building .start-plan .walk-action{width:100%}
+.nd-building .plans .rt button{text-align:left}
+.nd-building .plans .rt td:last-child,.nd-building .plans .kt td:last-child{white-space:nowrap}
+.nd-building .plans .rt tr[data-r] td{padding-block:10px}
+.nd-building #main .badge{white-space:nowrap}
+.nd-building :is(a,button):focus-visible{outline:2px solid #ffdfa8;box-shadow:0 0 0 4px #65091d;outline-offset:0}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+ .walk-action:hover,.walk-actions>button:hover{box-shadow:0 8px 20px #2c091458;transform:translateY(-2px)}
+ .walk-action:hover .i:last-child{transform:translateX(4px)}
+ .nd-building .select-floor button:not(.on):hover,.nd-building .seg button:not(.on):hover,.nd-building .rb:not(:disabled):hover{background:#faeddc}
+}
+@media(min-width:821px) and (max-width:1130px){
+  .nd-building .phead{grid-template-columns:minmax(0,.82fr) minmax(0,1.28fr)}
+  .nd-building .tile span{font-size:13px}
+  .nd-building .ptitle h2{font-size:23px}
+  .nd-building .ptitle{padding-inline:14px}
+}
+@media(max-width:820px){
+  .nd-building #tabs.tabs ~ #main .project-detail{grid-template-columns:minmax(0,1fr)}
+  .nd-building .phead{grid-template-columns:minmax(0,1fr)}
+  .nd-building .project-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .nd-building .project-stats .tile:nth-child(-n+3){display:none}
+  .nd-building .project-stats .tile{padding:7px 2px;display:grid;grid-template-columns:auto auto;gap:1px 5px}
+  .nd-building .project-stats .tile span{grid-column:span 2;font-size:14px}
+  .nd-building .project-stats .tile b{font-size:19px}
+  .nd-building .project-stats .dot{width:12px;height:12px;box-shadow:none}
+  .nd-building .phead .ptitle{padding:12px 15px}
+  .nd-building .phead .ptitle h2{font-size:clamp(18px,5.25vw,24px)}
+  .nd-building .phead .ptitle .sub{font-size:15px;margin-top:4px}
+  .nd-building #tabs.tabs .tab{padding:8px 2px;gap:5px;font-size:clamp(13px,3.8vw,16px)}
+  .nd-building #main .walk-cover{min-height:0;aspect-ratio:1.38}
+  .walk-actions{padding:12px 12px;gap:8px;justify-content:center}
+  .walk-actions>button{padding:10px 12px;min-height:46px;font-size:16px;gap:7px;white-space:nowrap}
+  .walk-actions>button:last-of-type{font-size:15px}
+  .hero .walk-note{padding:10px 13px;font-size:14.5px}
+  .nd-building .plans .scroller{max-height:min(67dvh,610px)}
+  .nd-building .plans .floor-options{margin:8px 0}
+  .nd-building .plans .floor-options .seg button{font-size:14px}
+  .nd-building .plans h3 small{font-size:14px}
+  .nd-building .plans .rt td{padding-inline:5px}
+  .nd-building .plans .rt tr[data-r] td{padding-block:7px}
+}
+@media(max-width:420px){
+  .nd-building .floor-options .ctrls{gap:3px}
+  .nd-building .floor-options .rb{min-height:38px;width:33px;padding:4px}
+  .nd-building .plans .floor-options .seg button{padding-inline:3px}
+  .nd-building .plans .floor-options .seg{min-height:36px}
+  .nd-building .select-floor button{font-size:15px}
+  .nd-building .plans .rsp{width:26px;font-size:15px}
+  .nd-building .plans .rsp-other{font-size:14px;padding:5px 8px}
+}
+@media(max-width:360px){
+  .walk-actions{gap:5px;padding:8px}
+  .walk-actions>button{gap:5px;padding-inline:8px;font-size:15px}
+  .walk-actions>button:last-of-type{font-size:14px}
+  .nd-building .plans h3 small{display:none}
+  .nd-building .plans .floor-options .seg{flex-basis:100%}
+  .nd-building .plans .floor-options .ctrls{width:100%}
+  .nd-building .plans .floor-options .rb{flex:1}
+  .nd-building .select-unit small{margin-left:4px;font-size:13px}
+  .nd-building .project-stats .tile span{font-size:13px}
+}
+.nd-building .plans h3,.nd-building .plans td,.nd-building .plans .sel-h h3{word-break:normal;overflow-wrap:normal}
+.nd-building .plans .kt button{text-align:start}
+.nd-building .plans .zlab{pointer-events:none}
+.nd-building .plans .zone{touch-action:manipulation}
+@media(max-width:820px){
+  .nd-building .project-stats .tile{justify-content:center;align-content:center;grid-template-columns:16px 16px}
+  .nd-building .project-stats .tile span{justify-self:center;white-space:nowrap;grid-column:1/3}
+}
+.nd-building .nc-find{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:48px;background:white;border:1px solid #d5b68f;color:#680624;margin-bottom:10px}
+.nd-building .nc-find .i{font-size:21px}
+.nd-building .nc-find input{background:transparent;min-width:0;flex:1;outline:none;border:none;font-size:16px;line-height:1.35;color:#450616}
+.nd-building .nc-find:focus-within{box-shadow:0 0 0 2px #680624}
+.nd-building #main .plans .pn>h3:first-child{padding-right:var(--panel-x);flex-wrap:wrap;column-gap:8px;row-gap:2px;white-space:nowrap}
+@media(min-width:821px){
+ .nd-building .plans .plan3,.nd-building .plans .view .inner{margin:auto}
+ .nd-building #main .plans .pn>h3:first-child{min-height:65px}
+ .nd-building #main .plans .view{background:#f1ebe2}
+ .nd-building #main .plans .view .inner[data-zoom="1"]{max-width:min(71dvh,740px)}
+}
+@media(max-width:415px){
+ .nd-building #main .plans .pn>h3:first-child{font-size:18px}
+ .nd-building .crumb .sep,.nd-building .crumb .city{display:none}
+}
+@media(max-width:360px){
+ .nd-building .phead .ptitle{padding-inline:10px}
+ .nd-building .phead .ptitle h2{max-width:none;font-size:17px}
+ .nd-building .nc-find{padding-inline:8px}
+}
+
+#ov .lb-image{margin:auto;position:relative;flex:none;line-height:0}
+#ov .lb-image img{display:block}
+#ov .lb #lbc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#ov .lb .sq.lb-apt[aria-pressed=true]{color:#60031c;background:#ffe0a2;box-shadow:0 0 0 1px #8a5648}
+@media(max-width:480px){
+ #ov .lb .bar:has(.lb-apt){flex-wrap:wrap;justify-content:center;gap:8px}
+ #ov .lb .bar:has(.lb-apt) #lbc{flex:1 0 100%;text-align:center}
+}
+
+/* At 1x show the entire footprint, including the terrace rails. Use the
+   scroll container only when the visitor zooms the image deliberately. */
+.nd-building #main .plans .view .scroller:has(>[data-zoom="1"]){max-height:none;overflow:visible}
+.nd-building #main .plans .view{background:#f1ebe2}
+@media(max-width:820px){
+  .nd-building #main .plans .view .inner[data-zoom="1"]{max-width:clamp(355px,69dvh,680px);margin:auto}
+}
+#ov #lot-full{position:absolute;inset:0}
+
+
+.nd-building .plans .draft{background:#fffcf8;container-type:inline-size}
+.nd-building .plans .draft>img{display:block;aspect-ratio:1526/1496}
+.nd-building .plans .draft.ground-draft>img{aspect-ratio:1580/1496}
+.nd-building .plans .draft .lot-map .selected .lot-tint{fill:#ffd58020}
+.nd-building .plans .draft .lot-map .lot:not(.selected):not(:hover) .lot-tint{fill:#66021c06}
+.nd-building .plans .draft .rsp{background:#fffaf0;color:#690521;border:1.5px solid #841235;box-shadow:0 2px 6px #54453733;width:clamp(23px,6cqi,38px);font:700 clamp(13px,3cqi,18px)/1 var(--cond)}
+.nd-building .plans .draft .rsp.on{background:#730426;color:white;box-shadow:0 0 0 4px #f4cf77}
+.nd-building .draft .draw-area{display:none;pointer-events:none}
+@container(min-width:455px){
+  .nd-building .plans .draft .draw-area{position:absolute;display:block;top:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1;font-size:clamp(12.5px,2.55cqi,18px);font-weight:600;color:#2c2421;text-shadow:0 0 3px #fff,0 0 3px #fff}
+}
+.nd-building .draft-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.nd-building .draft-actions button{display:inline-flex;align-items:center;gap:6px;color:#680624;font:600 clamp(14px,2vw,16px)/1.2 var(--cond);min-height:44px}
+.nd-building .draft-actions button .i{font-size:20px}
+.nd-building .draft-actions+.start-plan{margin-top:0}
+.nd-building .plans .draft .zone:not(.on){fill:#64102908;stroke-width:3}
+.nd-building .plans .draft .zone.on{stroke-width:8;fill:#ffd56450;filter:none}
+
+/* Keep the floor area inside its room, even where a balcony is shallow. */
+@container(min-width:455px){
+  .nd-building .plans .draft .rsp:has(.draw-area){margin-top:clamp(-12px,-1.7cqi,-7px)}
+  .nd-building .plans .draft .rsp{width:clamp(23px,4.55cqi,31px);font-size:clamp(13px,2.4cqi,16px)}
+  .nd-building .plans .draft .draw-area{font-size:clamp(12px,2.18cqi,15px);line-height:1;top:calc(100% + 2px)}
+}
+
+
+#ov #lot-full svg.zones{display:block;width:100%;height:100%}
+#ov #lot-full .zone{stroke-width:3;fill:#64102908}
+#ov #lot-full .zone:hover{fill:#ffd56426}
+#ov #lot-full .zone.on{stroke-width:8;fill:#ffd56450;filter:none}
+#ov #lot-full .zlab{pointer-events:none}
+#ov #lot-full .zone:focus-visible{outline:4px solid #66021c;outline-offset:4px}
+
+
+/* In phone landscape the shared header already names the section.
+   Keep its back button beside the project instead of another title row. */
+@media (min-width:568px) and (max-height:550px) and (orientation:landscape) {
+  .wrap.nd-building .crumb{float:left;padding:0 6px 0 0;height:54px;gap:0}
+  .nd-building .crumb .back{width:44px;height:44px}
+  .nd-building .crumb .city,.nd-building .crumb .sep{display:none}
+  .nd-building .crumb h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .nd-building .phead{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
+  .wrap.nd-building:has(> #tabs.tabs ~ #main) .phead .ptitle{min-height:54px;padding:5px 10px}
+  .nd-building .phead .ptitle h2{font-size:clamp(16px,2.4vw,20px)}
+  .nd-building .phead .ptitle .sub{font-size:14px;margin-top:3px}
+  .nd-building .phead .ptitle .sub svg{font-size:15px}
+  .nd-building .project-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .nd-building .project-stats .tile:nth-child(-n+3){display:none}
+  .nd-building .project-stats .tile{padding:5px 2px;display:grid;grid-template-columns:auto auto;gap:0 5px}
+  .nd-building .project-stats .tile span{grid-column:span 2;font-size:clamp(12px,1.8vw,15px)}
+  .nd-building .project-stats .tile b{font-size:18px}
+  .nd-building #tabs.tabs{clear:both;margin:4px 0}
+  .wrap.nd-building:has(> #tabs.tabs ~ #main) #tabs .tab{padding:6px 2px;gap:6px;flex-direction:row;min-height:44px;font-size:clamp(14px,2.1vw,16px)}
+  .walk-actions{padding-block:6px;bottom:0}
+  .walk-actions>button{padding:8px 12px;min-height:44px}
+}
