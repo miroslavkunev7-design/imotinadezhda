@@ -160,9 +160,69 @@ async function create(from       ,to       ,progress    ,signal            ){
   return blocks.map(part=>part.value).join('')
  }}
 }
+// Server translation into Bulgarian: one request per page, or per chunk when
+// a page exceeds the request limit. Line structure is kept one to one.
+const SERVER_CHARS=12000,SERVER_LINES=400;
+const serverLangs=['en','nl','de','tr','fr','ru','uk','el','it','ro','es','pl'];
+// The same \d+ groups must be present on each line; word order may differ.
+const digits=(s       )=>(s.match(/\d+/g)||[]).sort().join(',');
+
+async function serverRequest(from       ,text       ,kind       ,signal            ){
+ const down=(message       ,off        )=>Object.assign(Error(message),{down:off});
+ const token=await Promise.resolve(w.ND?.token?.()).catch(()=>null);
+ signal.throwIfAborted();
+ if(!token)throw down('Няма вход в CRM.',true);
+ let res    ;
+ try{
+  // The platform ends the server call after two minutes; no client timer.
+  res=await w.fetch('/api/assistant',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+   body:JSON.stringify({action:'translate_text',from,to:'bg',text,...(kind?{kind}:{})})});
+ }catch(e){signal.throwIfAborted();throw down('Няма връзка със сървъра.',true)}
+ const data=await res.json().catch(()=>null);
+ signal.throwIfAborted();
+ if(!res.ok||!data?.ok||!Array.isArray(data.lines))throw down(data?.error||'Сървърът не отговори.',res.status>=500&&res.status!==502||[401,403,429].includes(res.status));
+ return data.lines            ;
+}
+async function serverPage(source       ,from       ,signal            ,progress                 ){
+ const lines=source.split('\n');
+ // A single line longer than the limit is split at spaces and joined again.
+ const units                            =[];
+ lines.forEach((text,line)=>{
+  while(text.length>SERVER_CHARS-200){
+   let end=text.lastIndexOf(' ',SERVER_CHARS-200);
+   if(end<SERVER_CHARS/2)end=SERVER_CHARS-200;
+   units.push({line,text:text.slice(0,end)});text=text.slice(end);
+  }
+  units.push({line,text});
+ });
+ const chunks               =[];
+ let size=0;
+ for(const u of units){
+  const last=chunks.at(-1);
+  if(last&&size+u.text.length+1<=SERVER_CHARS&&last.length<SERVER_LINES){last.push(u);size+=u.text.length+1}
+  else{chunks.push([u]);size=u.text.length}
+ }
+ const kind=w.NDTrStats?.kind?.(source);
+ const out=lines.map(()=>[]            );
+ for(let c=0;c<chunks.length;c++){
+  const chunk=chunks[c];
+  progress(chunks.length>1?'Превод с ИИ на сървъра · част '+(c+1)+' от '+chunks.length+'…':'Превод с ИИ на сървъра…');
+  const values=await serverRequest(from,chunk.map(u=>u.text).join('\n'),kind&&kind!=='Неопределен вид'?kind:'',signal);
+  if(values.length!==chunk.length)throw Error('Непълен превод.');
+  chunk.forEach((u,j)=>{
+   const value=typeof values[j]==='string'?values[j].replace(/\r?\n/g,' '):'';
+   if(/\p{L}/u.test(u.text)&&!value.trim())throw Error('Непълен превод.');
+   if(digits(u.text)!==digits(value))throw Error('Променени числа в превода.');
+   if(u.text.trim()||value.trim())out[u.line].push(value);
+  });
+ }
+ return out.map((parts,i)=>lines[i].trim()?lines[i].match(/^\s*/) [0]+parts.map(s=>s.trim()).filter(Boolean).join(' '):'').join('\n');
+}
 // Route free text by its own language, regardless of cover captions in a
 // previously saved translation. Preserve the ordinal of every non-empty row.
-async function content(source       ,from       ,to       ,translate                                        ){
+// With opts.route, prose into Bulgarian goes to the server first and falls back
+// to the local engine; route.server=false then skips the server for the batch.
+async function content(source       ,from       ,to       ,translate                                        ,opts                                                              ={}){
  const S=w.NDTrStats;
  const terms=from==='nl'&&to==='bg'?S.structured(source):null;
  if(terms&&!S.remaining(source,terms,to).length)return {text:terms,via:'Терминологичен речник'};
@@ -181,6 +241,20 @@ async function content(source       ,from       ,to       ,translate            
    parts.push(row);groups.set(row.lang,parts);
   }
  }
+ let fallback=false;
+ const route=opts.route||{};
+ if(groups.size&&serverLangs.includes(from)&&w.ND?.token){
+  const progress=opts.progress||(()=>{}),signal=opts.signal||new AbortController().signal;
+  if(route.server!==false&&w.navigator?.onLine!==false){
+   try{return {text:await serverPage(source,from,signal,progress),via:'Превод с ИИ (сървър)'}}
+   catch(e    ){
+    signal.throwIfAborted();
+    if(e.down)route.server=false;
+    progress('Сървърът не завърши превода ('+(e.message||'грешка')+'). Превеждам на устройството…');
+   }
+  }else progress('Няма връзка със сървъра. Превеждам на устройството…');
+  route.local=(route.local||0)+1;fallback=true;
+ }
  for(const [lang,parts] of groups){
   // One batch per language and page. Fail closed if a model swallows a line.
   const result=await translate(parts.map(p=>p.raw).join('\n'),lang);
@@ -190,7 +264,7 @@ async function content(source       ,from       ,to       ,translate            
  }
  const text=rows.map((r    )=>r.text).join('\n');
  if(rows.some((r    )=>r.raw.trim()&&!r.text.trim()))throw Error('Непълен превод.');
- return {text,via:groups.size?'Машинен превод с ИИ':'Локален речник за полета'};
+ return {text,via:groups.size?(fallback?'Машинен превод с ИИ на устройството · резервен':'Машинен превод с ИИ'):'Локален речник за полета'};
 }
 w.NDLocalTranslate={create,content}
 })(window);

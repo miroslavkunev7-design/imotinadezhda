@@ -13,17 +13,50 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const base = 'http://localhost:3729';
 const url = base+'/mobile/crm/crm-dogovori.html?translations';
-const stub = '<script>window.NDUI={};window.ND={ready:async()=>{},load:async()=>[],sb:()=>({from:()=>({select(){return this},order(){return this},range:async()=>({data:[]})})})}</script>';
+const stub = '<script>window.NDUI={};window.ND={ready:async()=>{},load:async()=>[],token:async()=>\'test-token\',sb:()=>({from:()=>({select(){return this},order(){return this},range:async()=>({data:[]})})})}</script>';
+// Fake server translation for /api/assistant action translate_text. No live service.
+const serverText = {
+  'Rental agreement':'Договор за наем',
+  'The tenant keeps the apartment clean and pays 500 EUR per month.':'Наемателят поддържа апартамента чист и плаща 500 EUR на месец.',
+  'The landlord repairs the roof and the heating.':'Наемодателят ремонтира покрива и отоплението.'
+};
+// Decode the text of a generated PDF through its ToUnicode maps.
+function pdfText(bytes) {
+  const raw = bytes.toString('latin1'), maps = {};
+  for (const m of raw.matchAll(/\/CMapName \/ND(\d+) def[\s\S]*?endcmap/g)) {
+    const map = maps[m[1]] = {};
+    for (const [, code, uni] of m[0].matchAll(/<([0-9a-f]{2})> <((?:[0-9a-f]{4})+)>/g))
+      map[code] = uni.match(/.{4}/g).map(h=>String.fromCharCode(parseInt(h,16))).join('');
+  }
+  let font = '0', out = '';
+  for (const m of raw.matchAll(/\/F(\d+) [\d.]+ Tf |<([0-9a-f]*)> Tj|ET\n/g)) {
+    if (m[1] !== undefined) font = m[1];
+    else if (m[2] !== undefined) out += m[2].match(/.{2}/g)?.map(c=>maps[font]?.[c]||'').join('') || '';
+    else out += '\n';
+  }
+  return out;
+}
 const sample = i => 'Factuur\nFactuurnummer: 2030-'+String(i).padStart(4,'0')+'\nDatum: 04-03-2030\nTotaal incl. btw '+i+',00';
 const file = (name, body) => ({name:name+'.txt', mimeType:'text/plain', buffer:Buffer.from(body)});
 async function check(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:960}});
-  const failures = [];
+  const failures = [], api = [];
+  let apiDown = false;
   page.on('pageerror',err=>failures.push(err.message));
   page.on('dialog',dialog=>dialog.accept());
   await page.route('**/*',async route=>{
     const req = route.request(), address = new URL(req.url());
     if(address.protocol==='blob:')return route.continue();
+    if(req.method()==='POST'&&address.origin===base&&address.pathname==='/api/assistant') {
+      const body=JSON.parse(req.postData()||'{}');
+      if(body.action!=='translate_text'||req.headers().authorization!=='Bearer test-token') {
+        failures.push('Unexpected API request');return route.abort();
+      }
+      api.push(body);
+      if(apiDown)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:'Преводът през сървъра временно е недостъпен.'})});
+      return route.fulfill({status:200,contentType:'application/json',
+        body:JSON.stringify({ok:true,lines:body.text.split('\n').map(l=>l.trim()?serverText[l.trim()]||'Неочакван ред':'')})});
+    }
     if(ocr&&req.method()==='GET'&&!address.search&&!req.postData()&&address.protocol==='https:'
        &&['cdn.jsdelivr.net','cdnjs.cloudflare.com','unpkg.com'].includes(address.hostname)
        &&/(?:worker\.min\.js|tesseract-core-(?:simd-)?lstm\.wasm\.js|(?:bul|eng|nld|fra|rus|ukr|ell|deu|spa|ita|tur|pol|ron)\.traineddata\.gz)$/.test(address.pathname))return route.continue();
@@ -53,6 +86,7 @@ async function check(browser) {
     const bytes=await fs.readFile(await download.path());
     assert.equal(bytes.subarray(0,magic.length).toString(),magic);
     await download.delete();
+    return bytes;
   };
   await page.goto(url);
   await page.locator('.tr-app').waitFor();
@@ -98,6 +132,36 @@ async function check(browser) {
   await load(file('same','Република България\nЛична карта\nФамилия: ПРИМЕР'));
   assert.equal(await page.locator('.tr-result').count(),0);
   assert.equal(await page.locator('.tr-stat strong').nth(2).innerText(),'0 / 1');
+  await click('Нова партида');
+  // Prose goes to the server in one request per page; Word and PDF carry its text.
+  const prose=Object.keys(serverText).join('\n'),expected=Object.values(serverText).join('\n');
+  await load(file('prose',prose));
+  assert.equal(api.length,1);
+  assert.deepEqual({...api[0],kind:undefined},{action:'translate_text',from:'en',to:'bg',text:prose,kind:undefined});
+  assert.equal(await result.inputValue(),expected);
+  assert.match(await page.locator('.tr-app').innerText(),/Превод с ИИ \(сървър\)/);
+  const word=(await get('Изтегли готовия Word','PK')).toString('utf8');
+  for(const line of Object.values(serverText))assert.ok(word.includes(line),line);
+  await click('Подреди по дата и върни PDF');
+  const squash=s=>s.replace(/\s+/g,'');
+  const pdf=squash(pdfText(await get('Изтегли готовия PDF','%PDF')));
+  for(const line of Object.values(serverText))assert.ok(pdf.includes(squash(line)),line);
+  assert.equal(api.length,1);
+  await click('Нова партида');
+  // A server outage falls back to the local engine and says so.
+  apiDown=true;
+  await page.evaluate(()=>{window.Translator={create:async()=>({destroy(){},translate:async t=>({
+    'The tenant keeps the apartment clean and pays 500 EUR per month.':'Наемателят поддържа апартамента чист и плаща 500 EUR на месец.','The landlord repairs the roof and the heating.':'Наемодателят ремонтира покрива и отоплението.'
+  })[t.trim()]||'Локален превод'})}});
+  await load(file('outage',prose));
+  assert.equal(api.length,2);
+  assert.match(await page.locator('.tr-app [role=status]').first().innerText(),/1 стр\. са преведени на устройството, защото сървърът не завърши превода/);
+  assert.match(await page.locator('.tr-app').innerText(),/на устройството · резервен/);
+  const local=await result.inputValue();
+  assert.match(local,/Наемодателят ремонтира покрива и отоплението\./);
+  assert.ok((await get('Изтегли готовия Word','PK')).toString('utf8').includes('Наемодателят ремонтира покрива'));
+  await page.evaluate(()=>{delete window.Translator});
+  apiDown=false;
   await click('Нова партида');
   if(ocr) {
     // A rendered fixture catches premature revocation of a worker URL in WebKit.

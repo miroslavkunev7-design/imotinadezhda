@@ -827,6 +827,10 @@ module.exports = async (req, res) => {
     const result = await require("./_contract-identity.js").scan(b, GEM);
     return send(res, result.status, result.body);
   }
+  if (b.action === "translate_text") {
+    const result = await require("./_translate.js").translate(b, GEM);
+    return send(res, result.status, result.body);
+  }
   if (b.action === "contract_edit") return contractEdit(res, b);
   /* списък с моделите, за които има ключ (за менюто в чата) */
   if (b.action === "owners") { /* проверка на инструмента без чат */ return send(res, 200, await OWNERS.findOwners({ token, staff: true, origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") }, b)); }

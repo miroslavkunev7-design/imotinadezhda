@@ -289,6 +289,8 @@ function Workspace({actions,docs,langs,dirty,task,refresh}    ){
   view('');
   await run('Подготовка…',4,async(signal            )=>{
    let model    ,produced=0,unavailable=false;
+   // One server request per page; after a server outage the rest stays on the device.
+   const route={server:true,local:0};
    const failed         =[],incomplete         =[];
    let same=0;
    try{
@@ -316,7 +318,7 @@ function Workspace({actions,docs,langs,dirty,task,refresh}    ){
        return result;
       }
       const result=dict?{text:S.structured(p.source)||S.glossary(p.source).text,via:'Частичен речник'}:
-       await w.NDLocalTranslate.content(p.source,lang,to,translate);
+       await w.NDLocalTranslate.content(p.source,lang,to,translate,{progress:loading,signal,route});
       const translated=result.text;
       signal.throwIfAborted();
       if(!translated.trim())throw Error('Не е получен текст.');
@@ -344,7 +346,7 @@ function Workspace({actions,docs,langs,dirty,task,refresh}    ){
     if(incomplete.length&&!dict){
      select(incomplete[0]);warn('Провери '+incomplete.length+' стр. с възможен пропуск или несъответствие. Файлът изчаква проверката.');return;
     }
-    tell(dict?'Речникът заменя само познати термини. Допълни и потвърди всяка страница.':'Преводът е готов за проверка. Свери имената, числата и датите с оригинала.');
+    tell(dict?'Речникът заменя само познати термини. Допълни и потвърди всяка страница.':'Преводът е готов за проверка. Свери имената, числата и датите с оригинала.'+(route.local?' '+route.local+' стр. са преведени на устройството, защото сървърът не завърши превода.':''));
    }finally{model?.destroy();focus(one===undefined?output:review)}
   })
  }
@@ -567,8 +569,8 @@ function Workspace({actions,docs,langs,dirty,task,refresh}    ){
   box('banner',ic('translate'),h('div',null,h('h2',null,'Легализиран превод'),h('p',null,'Качи документите и изтегли превода в един общ файл.'))),
   box('steps',...['Качи\nдокументи','Анализ и\nразпознаване','Езици и\nнастройки','Генериране\nна превод','Изтегли\nдокумент'].map((l,i)=>h('div',{key:l,'aria-current':stage===i+1?'step':undefined,className:i+1<stage?'past':''},h('b',null,i+1<stage?ic('check'):i+1),h('span',null,l)))),
   taskBox,box('main',fileCard,metrics,calc),bar,
-  box('options',h('label',{className:'tr-auto'},h('input',{type:'checkbox',checked:auto,disabled:!!busy,onChange:(e    )=>automatic(e.target.checked)}),'Преведи при качване'),h('label',null,'Начин на превод',h('select',{value:engine,disabled:!!busy,onChange:(e    )=>method(e.target.value)},choice('local','На устройството'),(from==='nl'||from==='auto'&&(!detected||detected===langs.nl))&&to==='bg'&&choice('dictionary','Речник за фактури · без AI'))),
-   h('p',null,engine==='dictionary'?'Само познатите термини се заменят. Довърши текста ръчно.':'Локален речник и машинен превод с ИИ на устройството. Изтеглят се езикови пакети. Без заявки към Тед и без юридическа заверка.'),
+  box('options',h('label',{className:'tr-auto'},h('input',{type:'checkbox',checked:auto,disabled:!!busy,onChange:(e    )=>automatic(e.target.checked)}),'Преведи при качване'),h('label',null,'Начин на превод',h('select',{value:engine,disabled:!!busy,onChange:(e    )=>method(e.target.value)},choice('local','С ИИ · сървър или устройство'),(from==='nl'||from==='auto'&&(!detected||detected===langs.nl))&&to==='bg'&&choice('dictionary','Речник за фактури · без AI'))),
+   h('p',null,engine==='dictionary'?'Само познатите термини се заменят. Довърши текста ръчно.':'Превод с ИИ през сървъра на CRM. Без връзка или при грешка се превежда на устройството с изтеглени езикови пакети. Без юридическа заверка.'),
    button('Качи готов превод',()=>open('upload'),'folder'),(paused||rows.length>0)&&button('Нова партида',reset)),
   fail&&h('p',{role:'alert'},fail),msg&&h('p',{role:'status'},msg),
   issues.length>0&&h('p',{className:'tr-tip'},'Свери номерацията с оригинала. '+issues.slice(0,10).join(' · ')),
