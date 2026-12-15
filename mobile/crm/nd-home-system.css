@@ -800,3 +800,51 @@ html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{
     padding-top:calc(6 * var(--cq))!important;
   }
 }
+
+/* Notification count: beside the bell icon inside its header slot (not in the slot corner). */
+@media screen {
+  html body.nd-frame.crm-shell #stage #canvas#canvas>.top>.ctrl.bell.nb::after {display:none!important}
+  html body.nd-frame.crm-shell #stage #canvas#canvas>.top>.ctrl.bell>b {
+    position:absolute!important;inset:calc(50% - 2em) auto auto calc(50% + .35em)!important;
+    box-sizing:border-box;width:auto!important;min-width:1.55em;height:1.55em;padding:0 .4em;border-radius:.78em;
+    display:grid;place-items:center;font:700 .38em/1 Arial,"Helvetica Neue",sans-serif!important;color:white!important;
+    background:#e3102b!important;box-shadow:0 0 0 .12em #fff3e3,0 .1em .3em #3a000c66;text-shadow:none!important;filter:none!important
+  }
+  html body.nd-frame.crm-shell #stage #canvas#canvas>.top>.ctrl.bell>b[hidden] {display:none!important}
+}
+
+/* Record windows keep the shared header: the same line icons in the same slots
+   between the dividers of header-complete.svg (bell .459, search .643, gear .8025, profile .9155). */
+@media screen {
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact {
+    left:var(--rail,0px)!important;right:0!important;top:0!important;height:auto!important;aspect-ratio:864/89.38;
+    display:block!important;gap:0!important;container-type:inline-size;pointer-events:none!important;
+    --hi:clamp(17px,4.4cqw,30px)
+  }
+  html body.nd-frame #pwin.lx:not(.lx-st) .hact {left:var(--rail,151px)!important}
+  html body.nd-frame #pwin.lx.lx-st .hact,html.lx-st body.nd-frame #lx-top2 .hact {left:0!important;aspect-ratio:864/128.62;--hi:clamp(17px,6.34cqw,30px)}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb {
+    position:absolute!important;top:7.3%!important;height:42%!important;left:calc(var(--nx) * 100%)!important;width:calc(var(--nw) * 100%)!important;
+    margin:0!important;border-radius:0!important;display:grid;place-items:center;font-size:var(--hi);pointer-events:auto;transform:none
+  }
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb:hover {transform:none;filter:none}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb[data-h=bell] {--nx:.459;--nw:.1815}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb[data-h=search] {--nx:.643;--nw:.1572}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb[data-h=gear] {--nx:.8025;--nw:.111}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb.av {--nx:.9155;--nw:.0845}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb:not(.av) img {
+    width:1em!important;height:1em!important;object-fit:contain;filter:drop-shadow(0 1px 2px #37000e80)!important
+  }
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb[data-h=bell] img {content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.268 21a2 2 0 0 0 3.464 0'/%3E%3Cpath d='M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'/%3E%3C/svg%3E")}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb[data-h=search] img {content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E")}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb[data-h=gear] img {content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb.av img {
+    width:1.24em!important;height:1.24em!important;border-radius:50%;object-fit:cover;box-shadow:none!important;filter:none!important
+  }
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb.av:not(.ph) img {content:url(assets/avatar-blank.svg)}
+  html body.nd-frame :is(#pwin.lx,#lx-top2) .hact .hb>b {
+    inset:calc(50% - 2em) auto auto calc(50% + .35em)!important;box-sizing:border-box;width:auto;min-width:1.55em;height:1.55em;padding:0 .4em;
+    border-radius:.78em;font:700 .38em/1 Arial,"Helvetica Neue",sans-serif!important;background:#e3102b!important;
+    box-shadow:0 0 0 .12em #fff3e3,0 .1em .3em #3a000c66!important
+  }
+}
