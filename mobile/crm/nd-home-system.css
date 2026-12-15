@@ -868,3 +868,18 @@ html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{
 @media screen {
   html.desk body.nd-team .mwin .bm-acts .ba {padding-inline:14px!important;white-space:nowrap;min-width:0}
 }
+
+/* Saved event and broker data on phones and tablets: never smaller than 13px on screen
+   (on the phone the text was about 6px). The desktop layout keeps its size. */
+@media screen {
+  html:not(.desk) body :is(#evcv,#bs-info) .nr-host {font-size:max(16px,calc(13px / var(--fz,1)))}
+}
+
+/* Settings and profile on phones: the notification notes and their buttons were about 6px on screen. */
+@media screen {
+  html:not(.desk) body #nd-fwin :is(.ndhint,.ndbtns .ndb) {font-size:max(15px,calc(12.5px / var(--fz,1)))!important}
+  html:not(.desk) body #nd-fwin .ndhint {padding:.75em 1em!important;border-radius:1em!important}
+  html:not(.desk) body #nd-fwin .ndbtns {gap:.6em!important}
+  html:not(.desk) body #nd-fwin .ndbtns .ndb {padding:.75em 1.2em!important;gap:.45em!important}
+  html:not(.desk) body #nd-fwin .ndbtns .ndb svg {width:1.1em!important;height:1.1em!important}
+}
