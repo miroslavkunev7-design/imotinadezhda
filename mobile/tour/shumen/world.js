@@ -9,6 +9,11 @@ import {prepareRaycast,castSurface,trimStatic} from './raycast';
 import { MeshoptDecoder } from 'meshoptimizer/meshopt_decoder.module.js';
 import {unpack} from './archive';
 import {vehicleFragment} from './vehicles';
+import {streetProps} from './street-props';
+import {parkedCars} from './parking';
+import {frontages} from './neighbours';
+import {balconyGarden} from './balcony-garden';
+import {verges} from './verges';
 import { surfaceVertex, surfaceFragment, skyVertex, skyFragment } from './surfaces';
 import building from './building.json';
 import {plant} from './grove.js';
@@ -192,7 +197,13 @@ export class World {
       map.anisotropy=Math.min(4,this.renderer.capabilities.getMaxAnisotropy());
       return this.finish=map;
     }).catch(()=>null);
-    this.groundReady=image(url('ground.webp')).then(tex=>{
+    // Only the street view needs the additional outdoor maps. The shell
+    // and site share the uniforms even when their loads finish out of order.
+    this.daylight={
+      streetMap:{value:null},sunMap:{value:null},rootMap:{value:null},bounceMap:{value:null},
+      hasRoots:{value:0},hasStreet:{value:0},hasSun:{value:0},hasBounce:{value:0}
+    };
+    this.groundReady=this.atlas('ground','-mobile').then(tex=>{
       if(this.dead){tex.dispose();return}
       return this.ground=tex;
     }).catch(()=>null);
@@ -265,14 +276,41 @@ export class World {
     }
     return image(url(name+'.webp'));
   }
+  async outdoorMaps(){
+    const load=async(name,map,flag,anisotropy)=>{
+      const texture=await this.atlas(name,'-mobile').catch(()=>null);
+      if(!texture)return; // Retain the original material on a failed transfer.
+      if(this.dead){texture.dispose();return}
+      texture.anisotropy=Math.min(anisotropy,this.renderer.capabilities.getMaxAnisotropy());
+      map.value=texture;
+      flag.value=1;
+    };
+    const {streetMap,sunMap,hasStreet,hasSun}=this.daylight;
+    await Promise.all([
+      load('street',streetMap,hasStreet,this.compact?3:6),
+      load('sunlight',sunMap,hasSun,2),
+      load('bounce',this.daylight.bounceMap,this.daylight.hasBounce,1),
+      this.atlas('roots','-mobile').then(tex=>{
+        if(this.dead)tex.dispose();
+        else{
+          this.daylight.rootMap.value=tex;
+          this.daylight.hasRoots.value=1;
+        }
+      }).catch(()=>null),
+      this.atlas('fronts','-mobile').then(tex=>{
+        if(this.dead)tex.dispose();
+        else this.shopMap=tex;
+      }).catch(()=>null)
+    ]);
+  }
   async import(name){
     const image=this.image;
     const isHome=name==='bds'||name==='interior';
     const root=new Group();
     const source=download(name,this.control.signal);
     const trees=name==='site'?plant(source.then(s=>s.header.garden),root,
-      {url,image,signal:this.control.signal}):null;
-    const [file,map,sky,detail,environment,ground,probes,ridges,finish,prints,textiles,contacts]=await Promise.all([
+      {url,image,signal:this.control.signal,compact:this.compact}):null;
+    const [file,map,sky,detail,environment,ground,probes,ridges,finish,prints,textiles,contacts,parking,fronts,plants,planters,blossomShade,petals]=await Promise.all([
       source,this.atlas(name),this.worldSky,this.detailReady,
       this.exteriorMap,this.groundReady,
       isHome?image(url('rooms-'+name+'.webp')).catch(()=>null):null,
@@ -282,9 +320,18 @@ export class World {
       name==='interior'?source.then(file=>file.header.textiles?
         image(url('textiles.webp')).catch(()=>null):null):null,
       name==='interior'?buffer(url('footprints.bin'),this.control.signal,floorContacts).catch(()=>null):null,
+      name==='site'?streetProps('parking',this.control.signal):null,
+      name==='site'?streetProps('fronts',this.control.signal):null,
+      name==='site'?streetProps('verges',this.control.signal):null,
+      name==='interior'?streetProps('geranium',this.control.signal):null,
+      name==='interior'?image(url('geranium.webp')).catch(()=>null):null,
+      name==='interior'?image(url('petals.webp')).catch(()=>null):null,
+      name==='site'?(this.sunReady??=this.outdoorMaps()):null,
       MeshoptDecoder.ready
     ]);
-    if(this.dead){map.dispose();probes?.dispose();prints?.dispose();textiles?.dispose();contacts?.dispose();return}
+    if(this.dead){petals?.dispose();blossomShade?.dispose();map.dispose();probes?.dispose();prints?.dispose();textiles?.dispose();contacts?.dispose();return}
+    if(blossomShade)this.blossomShade=blossomShade;
+    if(petals)this.petals=petals;
     if(file.header.stems?.length){
       this.blossoms=blossoms(file.header.stems);
       root.add(this.blossoms);
@@ -316,7 +363,8 @@ export class World {
         glslVersion:GLSL3,
         defines:block.glass?{GLAZING:1}:{},
         uniforms:{
-          ...this.doorLight.uniforms,
+          ...this.doorLight.uniforms,...this.daylight,
+          planterMap:{value:blossomShade||detail},hasPlanters:{value:planters?.length&&blossomShade&&petals?1:0},
           roomMaps:this.roomMaps,localMaps:this.localMaps,cabinHeight:this.cabinHeight,
           printMap:{value:prints||detail},hasPrints:{value:prints?1:0},
           textileMap:{value:textiles||detail},hasTextiles:{value:textiles?1:0},
@@ -360,6 +408,24 @@ export class World {
         lastYield=performance.now();
       }
     }
+    if(plants?.length)this.verges=verges(plants,root,this.daylight,ground);
+    else if(name==='site')this.daylight.hasRoots.value=0;
+    const start=root.children.length;
+    if(fronts?.length&&this.shopMap)frontages(fronts,root,environment,this.daylight,this.shopMap);
+    if(parking?.length&&shared.has('vehicle')){
+      parkedCars(parking,root,environment,this.daylight);
+      // Retain every original picking surface and its bounds.
+      shared.get('vehicle').visible=false;
+    }
+    // The parked cars and shop details are outside the picking tree.
+    // Test their fine bounds too when rendering from indoors or behind walls.
+    if(name==='site')this.details=root.children.slice(start).map(mesh=>{
+      mesh.updateMatrix();
+      mesh.geometry.computeBoundingBox();
+      mesh.userData.bounds=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrix);
+      return mesh;
+    });
+    if(planters?.length&&blossomShade&&petals)this.planters=balconyGarden(planters,root,this.daylight,petals);
     if(name==='interior')this.terrace=surfaces.some(o=>o.userData.layer==='terrace');
     this.parts.set(name,{root,surfaces,map,probes,prints,textiles,contacts});
     this.scene.add(root);
@@ -539,10 +605,13 @@ export class World {
           mesh.visible=landscape(mesh.geometry.boundingBox);
           if(mesh.visible)trimStatic(mesh,landscape);
         }
+        for(const prop of this.details||[])prop.visible=landscape(prop.userData.bounds);
+        for(const bed of this.verges||[])bed.visible=landscape(bed.boundingBox);
         for(const bed of this.blossoms?.children||[])bed.visible=landscape(bed.boundingBox);
         for(const tree of this.vegetation?.children||[]){
           const bounds=tree.userData.bounds;
           tree.visible=!bounds||landscape(bounds);
+          if(tree.visible)tree.userData.branchLevel?.(x,y,state.zoom||1);
         }
       }
     }
@@ -558,6 +627,9 @@ export class World {
     const active=this.parts.get(this.home);
     if(active){
       active.root.visible=!closedCabin;
+      if(this.home==='interior')for(const prop of this.planters||[]){
+        prop.visible=!model&&landscape(prop.userData.bounds);
+      }
       // The three layouts have the same outer walls. Traverse their actual
       // openings from the street too, retaining furniture visible through
       // bedroom windows, the corner bays and the recessed balconies.
@@ -663,6 +735,13 @@ export class World {
     this.mirrors.dispose();
     this.reflection?.dispose();
     this.ground?.dispose();
+    this.daylight.streetMap.value?.dispose();
+    this.daylight.sunMap.value?.dispose();
+    this.daylight.rootMap.value?.dispose();
+    this.daylight.bounceMap.value?.dispose();
+    this.shopMap?.dispose();
+    this.blossomShade?.dispose();
+    this.petals?.dispose();
     this.sky?.dispose();
     this.renderer.dispose();
     if(!this.renderer.getContext().isContextLost())this.renderer.forceContextLoss();

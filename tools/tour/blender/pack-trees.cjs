@@ -1,4 +1,4 @@
-/* Compile the two Poly Haven street trees into a coarse trunk and a sparse
+/* Compile the Poly Haven street trees into a coarse trunk and a sparse
    volume of leaf clusters. The clusters keep their world orientations and
    positions from glTF, so there is real parallax while walking past a tree.
    No camera-facing cross planes at pedestrian distance.
@@ -11,7 +11,7 @@ const {MeshoptSimplifier}=require('meshoptimizer');
 const dest=process.env.TREE_OUT||path.resolve(__dirname,'../../../mobile/tour/shumen/models');
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const u8=v=>clamp(Math.round(v),0,255);
-const files=['tree_small_02','island_tree_01'];
+const files=['tree_small_02','island_tree_01','jacaranda_tree'];
 
 async function input(name,variant=0){
   const dir=path.join(process.env.TOUR_WORK,'assets/models',name);
@@ -38,6 +38,21 @@ async function input(name,variant=0){
     const pixels=await sharp(texture).resize(512,512).removeAlpha().raw().toBuffer();
     pieces[key]={pos,normals,uv,indices,pixels,texture};
   }
+  if(name==='jacaranda_tree'){
+    // Keep the 19.3 m specimen inside the same metric density volume.
+    // The survey scale is restored when planting on the street.
+    for(const s of Object.values(pieces)){
+      for(let i=0;i<s.pos.length;i+=3){
+        const h=Math.max(0,s.pos[i+1])/19.32;
+        // A pedestrian clearance of at least 2.5 m beneath the crown.
+        const root=clamp(h*3.2,0,1);
+        const horizontal=.247*(.603+.397*root*root*(3-2*root));
+        s.pos[i]*=horizontal;
+        s.pos[i+1]=h>0?4.77*(.324*(1-Math.exp(-12*h))+.676*h):s.pos[i+1]*.247;
+        s.pos[i+2]*=horizontal;
+      }
+    }
+  }
   if(name==='shrub_02'){
     const {Quaternion,Vector3}=require('three');
     const q=new Quaternion().fromArray(model.nodes[variant].rotation||[0,0,0,1]);
@@ -61,14 +76,67 @@ async function input(name,variant=0){
 // The original meshes are kept only in the build cache. Weld UV seams and
 // prune sub-pixel twigs before simplifying the woody skeleton.
 function trunk(source,target){
-  const {pos,indices}=source;
+  let {pos,indices}=source;
   const welded=new Uint32Array(pos.length/3),vertices=new Map();
   for(let i=0;i<welded.length;i++){
     const key=[0,1,2].map(j=>Math.round(pos[3*i+j]*100000)).join(',');
     if(!vertices.has(key))vertices.set(key,i);
     welded[i]=vertices.get(key);
   }
-  const faces=indices.map(i=>welded[i]);
+  let faces=indices.map(i=>welded[i]);
+  if(target>3000){
+    // Some two-sided scans contain the same triangle twice with reversed
+    // winding. They pin the entire one-ring during quadric simplification.
+    const seen=new Set(),unique=[];
+    for(let i=0;i<faces.length;i+=3){
+      const a=faces[i],b=faces[i+1],c=faces[i+2];
+      if(a===b||b===c||a===c)continue;
+      const lo=Math.min(a,b,c),hi=Math.max(a,b,c);
+      const key=lo+','+(a+b+c-lo-hi)+','+hi;
+      if(seen.has(key))continue;
+      seen.add(key);
+      unique.push(a,b,c);
+    }
+    faces=Uint32Array.from(unique);
+    // Opposite copies may not have been exported in a consistent order.
+    // Flood winding across the shared edges of each branch.
+    const half=new Map(),edges=new Int32Array(faces.length).fill(-1);
+    for(let i=0;i<faces.length;i++){
+      const a=faces[i],b=faces[i%3===2?i-2:i+1];
+      const key=Math.min(a,b)*welded.length+Math.max(a,b);
+      const old=half.get(key);
+      if(old===undefined)half.set(key,i);
+      else{
+        edges[i]=old;
+        edges[old]=i;
+        half.delete(key);
+      }
+    }
+    const flip=new Int8Array(faces.length/3).fill(-1);
+    for(let t=0;t<flip.length;t++)if(flip[t]<0){
+      const stack=[t];
+      flip[t]=0;
+      while(stack.length){
+        const current=stack.pop();
+        for(let i=current*3;i<current*3+3;i++){
+          const edge=edges[i],u=Math.floor(edge/3);
+          if(edge<0||flip[u]>=0)continue;
+          flip[u]=flip[current]^Number(faces[i]===faces[edge]);
+          stack.push(u);
+        }
+      }
+    }
+    for(let i=0;i<flip.length;i++)if(flip[i]){
+      const a=i*3;
+      [faces[a],faces[a+1]]=[faces[a+1],faces[a]];
+    }
+    const [order,total]=MeshoptSimplifier.compactMesh(faces);
+    const compact=new Float32Array(total*3);
+    for(let i=0;i<order.length;i++)if(order[i]<total){
+      compact.set(pos.subarray(i*3,i*3+3),3*order[i]);
+    }
+    pos=compact;
+  }
   let [cut]=MeshoptSimplifier.simplify(faces,pos,3,target*3,.05,['Prune']);
   if(cut.length>target*3.4){
     // Slender twigs in the original meshes are disconnected. Preserve
@@ -219,6 +287,15 @@ function density({pos,indices}){
   console.log('Projected canopy:',Math.round(total),'m²',zlib.gzipSync(bytes).length,'bytes');
   return bytes;
 }
+// A second set of indices shares positions, per-tree visibility and normals.
+// Keep the full set of leaf clusters even beyond the immediate pavement.
+function branchIndex(mesh,id){
+  const [cut]=MeshoptSimplifier.simplify(Uint32Array.from(mesh.idx),
+    Float32Array.from(mesh.pos),3,(id===2?1950:1320)*3,.004,['Prune']);
+  const bytes=Buffer.alloc(cut.length*2);
+  for(const [i,index] of cut.entries())bytes.writeUInt16LE(index,2*i);
+  return bytes;
+}
 function stream(mesh,foliage){
   const n=mesh.pos.length/3,m=mesh.idx.length;
   if(n>65534)throw Error('Too many vertices '+n);
@@ -273,15 +350,18 @@ async function shrub(){
 }
 async function build(name,id){
   const source=await input(name);
-  const stem=trunk(source.wood,3000),branches=trunk(source.branches,2500);
+  const stem=trunk(source.wood,id===2?4910:3000),branches=trunk(source.branches,id===2?6000:2500);
   console.log(name,stem.idx.length/3,'trunk triangles,',branches.idx.length/3,'branches');
   const trunkData={pos:[...stem.pos,...branches.pos],idx:[...stem.idx,...branches.idx.map(i=>i+stem.pos.length/3)]};
-  const cards={pos:[],uv:[],idx:[]};
-  const size=+process.env.ATLAS||1024,ss=3;
+  let cards={pos:[],uv:[],idx:[]};
+  // One UV layout for both densities. Four subpixels per texel at
+  // desktop size retain the small negative spaces between leaflets.
+  const size=+process.env.ATLAS||1024,ss=6;
   const atlas=Buffer.alloc((size*ss)**2*4);
   const tiles=new Map();
-  partition(source.leaves,id?.405:.315,tiles);
-  for(const t of layout(tiles,size)){
+  if(id===2)cards=await require('./boughs.cjs')(source.leaves,size*ss,atlas);
+  else partition(source.leaves,id?.405:.315,tiles);
+  for(const t of tiles.size?layout(tiles,size):[]){
     raster(t,source.leaves,atlas,size*ss,ss);
     const start=cards.pos.length/3;
     for(let i=0;i<4;i++){
@@ -295,15 +375,21 @@ async function build(name,id){
     }
     cards.idx.push(start,start+1,start+2,start,start+2,start+3);
   }
-  const packed=zlib.gzipSync(Buffer.concat([stream(trunkData,false),stream(cards,true),density(source.leaves)]),{level:9});
+  const packed=zlib.gzipSync(Buffer.concat([stream(trunkData,false),stream(cards,true),density(source.leaves),branchIndex(trunkData,id)]),{level:9});
   const save=(ext,buf)=>{
     console.log(ext,buf.length+' bytes');
     fs.writeFileSync(path.join(dest,'tree-'+id+ext),buf);
   };
   save('.bin',packed);
   save('.webp',await encode(atlas,size*ss,size));
-  const bark=await sharp(source.wood.texture).resize(512,512).webp({quality:80,effort:5}).toBuffer();
+  save('-high.webp',await encode(atlas,size*ss,Math.round(size*1.5)));
+  // The simplified trunk has no original UVs. Seamless scans can be
+  // projected along the grain without exposing a glTF atlas seam.
+  const key=id===2?'bark_willow_02':id?'jolcham_oak_bark_01':'bark_brown_02';
+  const scan=path.join(process.env.TOUR_WORK,'assets/tex',key,key+'_diff_2k.jpg');
+  const bark=await sharp(scan).resize(512).webp({quality:83,effort:5}).toBuffer();
   save('-wood.webp',bark);
+  if(id===2)return; // This full crown is used only on the nearest street trees.
   // An orthographic render is enough for trees beyond the building plot.
   const extent=5.28,r=512,samples=3,w=r*samples;
   const dist=Buffer.alloc(w*w*4);
@@ -315,6 +401,11 @@ async function build(name,id){
 (async()=>{
   fs.mkdirSync(dest,{recursive:true});
   await MeshoptSimplifier.ready;
+  if(process.env.TREE_ONLY!=null){
+    const id=Number(process.env.TREE_ONLY);
+    await build(files[id],id);
+    return;
+  }
   await shrub();
   console.log('Shrubs ready');
   if(!process.env.SHRUB_ONLY)for(const [id,key] of files.entries())await build(key,id);

@@ -59,7 +59,7 @@
     last=config;
     var url=target(config,fromUrl);
     if(!fromUrl)history.pushState({ndWalk:true},'',url);
-    var framed=new URL('/mobile/tour/shumen/index.html?v=ce3c9f378e3b',location.origin);
+    var framed=new URL('/mobile/tour/shumen/index.html?v=c936c4f5dda1',location.origin);
     ['u'].concat(keys).forEach(function(k){
       if(url.searchParams.has(k))framed.searchParams.set(k,url.searchParams.get(k));
     });

@@ -12,14 +12,14 @@ html.nd-in-walk,html.nd-in-walk body{overflow:hidden;overscroll-behavior:none}
 /* All project illustrations come from this building. Reuse the small
    gallery views in the decorative strips and the cover in the large card. */
 .wrap.nd-building:has(> #tabs.tabs ~ #main) .ptitle{
-  background-image:var(--ndp-fold),var(--ndp-fade),url("/mobile/tour/shumen/gallery/street-sm.webp?v=808d46e44474");
+  background-image:var(--ndp-fold),var(--ndp-fade),url("/mobile/tour/shumen/gallery/street-sm.webp?v=16713767c98c");
 }
-.nd-building #tabs.tabs ~ #main .pn{--panel-image:url("/mobile/tour/shumen/cover.webp?v=367a06bb58b8")}
-.nd-building #main .sel-h{--panel-image:url("/mobile/tour/shumen/gallery/entrance-sm.webp?v=808d46e44474")}
-.nd-building #main .sel-h[data-layout=A]{--panel-image:url("/mobile/tour/shumen/gallery/living-a-sm.webp?v=808d46e44474")}
-.nd-building #main .sel-h[data-layout=B]{--panel-image:url("/mobile/tour/shumen/gallery/living-b-sm.webp?v=808d46e44474")}
+.nd-building #tabs.tabs ~ #main .pn{--panel-image:url("/mobile/tour/shumen/cover.webp?v=8093164192f7")}
+.nd-building #main .sel-h{--panel-image:url("/mobile/tour/shumen/gallery/entrance-sm.webp?v=16713767c98c")}
+.nd-building #main .sel-h[data-layout=A]{--panel-image:url("/mobile/tour/shumen/gallery/living-a-sm.webp?v=16713767c98c")}
+.nd-building #main .sel-h[data-layout=B]{--panel-image:url("/mobile/tour/shumen/gallery/living-b-sm.webp?v=16713767c98c")}
 @media (max-width:640px){
-  .nd-building #tabs.tabs ~ #main .pn{--panel-image:url("/mobile/tour/shumen/cover-mobile.webp?v=53f60958c732")}
+  .nd-building #tabs.tabs ~ #main .pn{--panel-image:url("/mobile/tour/shumen/cover-mobile.webp?v=d7c35bf298d8")}
 }
 .nd-building #main .pn.hero{padding:0;display:flex;flex-direction:column;justify-content:space-between}
 .nd-building #main .pn.chooser{padding:12px}

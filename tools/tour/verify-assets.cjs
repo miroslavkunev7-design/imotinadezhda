@@ -159,14 +159,71 @@ for(const name of ['shell','core','bds','interior','site']){
   size(asset('models/'+name+'.webp'),4096,4096,name);
   size(asset('models/'+name+'-2k.webp'),2048,2048,name+'-2k');
 }
-for(const name of ['day','detail','finish','ground','hedge','prints','rooms-bds','rooms-interior',
-    'tree-0','tree-1','tree-0-wood','tree-1-wood','tree-0-distant','tree-1-distant']){
+for(const name of ['detail','finish','hedge','prints','rooms-bds','rooms-interior']){
   const [w,h]=dimensions(asset('models/'+name+'.webp'));
   assert.ok(w>0&&h>0,name);
 }
-for(const name of ['tree-0','tree-1','horizon'])assert.ok(asset('models/'+name+'.bin').length>0,name);
+for(const [name,w,h=w] of [
+  ['day',4096,1024],['day-mobile',2048,512],['ground',2048],['ground-mobile',1536],
+  ['sunlight',3072],['sunlight-mobile',1344],['street',2688],['street-mobile',1152],
+  ['bounce',2688,1792],['bounce-mobile',1152,768],['roots',1536],['roots-mobile',768],
+  ['fronts',1536],['fronts-mobile',768],['geranium',512,128],['petals',512,256]
+])size(asset('models/'+name+'.webp'),w,h,name);
+for(const id of [0,1,2]){
+  const name='tree-'+id;
+  for(const [suffix,w,h] of [['',1024,1024],['-high',1536,1536],['-wood',512,id===1?1024:512]]){
+    size(asset('models/'+name+suffix+'.webp'),w,h,name+suffix);
+  }
+  if(id<2)size(asset('models/'+name+'-distant.webp'),512,512,name+'-distant');
+  const bytes=gunzipSync(asset('models/'+name+'.bin'));
+  let p=0;
+  function verifyIndices(v,n){
+    assert.ok(n>0&&n%3===0&&p+n*2<=bytes.length,name+' truncated');
+    for(let i=0;i<n;i++,p+=2)assert.ok(bytes.readUInt16LE(p)<v,name+' index out of bounds');
+  }
+  function geometry(stride){
+    const v=bytes.readUInt32LE(p),n=bytes.readUInt32LE(p+4);
+    assert.ok(v>0&&v<65535,name+' vertices');
+    p+=8+v*stride;
+    verifyIndices(v,n);
+    return v;
+  }
+  const trunk=geometry(6);
+  geometry(10);
+  p+=48**3;  // 3D crown density
+  verifyIndices(trunk,(bytes.length-p)/2);
+  assert.equal(p,bytes.length,name);
+}
+for(const name of ['fronts','parking','verges','geranium']){
+  const model=gunzipSync(asset('models/'+name+'.bin'));
+  let p=4+model.readUInt32LE(0);
+  const {version,groups}=JSON.parse(model.subarray(4,p));
+  assert.equal(version,1,name);
+  assert.ok(groups.length>0,name);
+  for(const g of groups){
+    assert.ok(g.ni>0&&g.ni%3===0&&g.nv>=3&&g.ib>0&&g.vb>0&&g.scale>0,'Invalid mesh '+name);
+    p+=g.vb+g.ib;
+    if(name!=='fronts')assert.ok(g.poses.length>0,name+' missing locations');
+    if(name==='verges'){
+      for(const row of g.poses)assert.ok(row.length===7&&row.every(Number.isFinite)&&row.slice(4).every(v=>v>0),'verge pose');
+    }
+    if(name==='geranium'){
+      // Fixtures hang on the street side. No tray occupies a walking route.
+      for(const [x,y,z] of g.poses){
+        assert.ok([3.6,6.5,9.4].includes(z),'balcony level');
+        assert.ok((x>.38&&x<3.72&&y===-2.05)||(x>8.08&&x<10.6&&y===-1.6),'railing');
+      }
+    }
+  }
+  if(name==='parking'){
+    const vehicles=require('./blender/vehicles.json');
+    assert.deepEqual(groups.flatMap(g=>g.poses).sort((a,b)=>a.name.localeCompare(b.name)),
+      vehicles.slice().sort((a,b)=>a.name.localeCompare(b.name)),'vehicle footprints');
+  }
+  assert.equal(p,model.length,name+' length');
+}
+assert.ok(asset('models/horizon.bin').length>0,'horizon');
 assert.equal(gunzipSync(asset('models/footprints.bin')).length,1536*1536,'floor contacts');
-size(asset('models/day-mobile.webp'),2048,1024,'day-mobile');
 size(asset('models/detail-mobile.webp'),1596,1596,'detail-mobile');
 size(asset('models/reflection-2k.webp'),2048,1024,'reflection-2k');
 const recordings=asset('foley.mp3');
@@ -182,6 +239,13 @@ const env=asset('models/reflection.webp');
 if(partial&&dimensions(env)[0]===2048)waiting.push('reflection 4k');
 else size(env,4096,2048,'reflection');
 
+// Ensure that a new exterior resource can't accidentally skip the public
+// revision and checksum check after the local build.
+for(const filename of fs.readdirSync(path.join(root,tour,'models'))){
+  if(!/\.(webp|bin)$/.test(filename))continue;
+  const name=tour+'models/'+filename;
+  if(!partial)assert.ok(served.has(name+'?v='+digest(read(name))),name+' not verified');
+}
 async function production(){
   // Bounded parallelism, no user data, tokens, cookies or modifying requests.
   const urls=Array.from(served),errors=[];

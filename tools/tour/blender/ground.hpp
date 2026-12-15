@@ -1,5 +1,5 @@
 // Static receiving plane for paths that extend beyond the room atlases.
-// Linear channels: sun obscuration, ambient obscuration, tree-only coverage.
+// Linear channels: architectural shadow, near contact, wider ambient occlusion.
 extern "C" size_t WebPEncodeRGB(const uint8_t*,int,int,int,float,uint8_t**);
 extern "C" void WebPFree(void*);
 
@@ -19,10 +19,13 @@ static int groundShading(string path,string output,int threads){
     const auto start=chrono::steady_clock::now();
     const string base=path+"/";
     omp_set_num_threads(threads);
-    constexpr int size=1536, taps=10;
+    constexpr int size=2048, taps=13;
     Shadows land(readFile<V>(base+"receivers.bin"),1,1,threads);
-    Shadows district(readFile<V>(base+"occluders.bin"),24,2.4f,threads);
-    Shadows trees(readFile<V>(base+"canopy.bin"),1,1,threads);
+    auto solid=readFile<V>(base+"occluders.bin");
+    const auto trees=readFile<V>(base+"canopy.bin");
+    Shadows district(solid,26,1.31f,threads);
+    solid.insert(solid.end(),trees.begin(),trees.end());
+    Shadows garden(solid,26,12.4f,threads);
     const V sun=normalized({-.585f,-.650f,.486f}),up={0,0,1};
     const V axis=normalized(cross(sun,up)), vAxis=cross(axis,sun);
     vector<V> fields(size*size);
@@ -34,19 +37,44 @@ static int groundShading(string path,string output,int threads){
         if(height>5.f)continue;
         p.z+=.009f-height;
         float contact=district.occlusion(p,up,index);
-        float sky=0,garden=0;
+        float sky=0;
         const float phase=(scramble(index)&65535u)*(.000095873799f);
         for(int i=0;i<taps;i++){
             const float a=phase+i*2.39996323f;
-            const float spread=.0135f*sqrtf((i+.5f)/taps);
+            const float spread=.0053f*sqrtf((i+.5f)/taps);
             V dir=sun+(axis*cosf(a)+vAxis*sinf(a))*spread;
-            const bool solid=distanceTo(district.scene,p,dir,85.f)<84.999f;
-            const bool tree=distanceTo(trees.scene,p,dir,43.f)<42.999f;
-            sky+=float(solid||tree)/taps;
-            garden+=float(tree)/taps;
+            sky+=float(distanceTo(district.scene,p,dir,85.f)<84.999f)/taps;
         }
-        fields[index]={sky,contact,garden};
+        fields[index]={sky,contact,garden.occlusion(p,up,index)};
     }
+    // A landing or balcony can see beyond the 64 m local light map.
+    // Trace an extra 192 m at a lower density. This field includes trees
+    // and buildings and is blended into the local map well off the plot.
+    constexpr int wide=1536;
+    vector<Byte> distant(wide*wide*2);
+    #pragma omp parallel for schedule(dynamic,32)
+    for(int y=0;y<wide;y++)for(int x=0;x<wide;x++){
+        const int index=y*wide+x;
+        V p={(x+.5f)*192.f/wide-89.f,(y+.5f)*192.f/wide-92.f,4.f};
+        float height=distanceTo(land.scene,p,{0,0,-1.f},6.f);
+        if(height>5.f)continue;
+        p.z+=.011f-height;
+        const float phase=(scramble(index)&65535u)*(.000095873799f);
+        float direct=0.f;
+        for(int i=0;i<7;i++){
+            const float a=phase+i*2.39996323f;
+            const float spread=.0135f*sqrtf((i+.5f)/7.f);
+            V dir=sun+(axis*cosf(a)+vAxis*sinf(a))*spread;
+            direct+=float(distanceTo(garden.scene,p,dir,88.f)<87.999f)/7.f;
+        }
+        float ambient=garden.occlusion(p,up,index);
+        const int dest=((wide-1-y)*wide+x)*2;
+        distant[dest]=Byte(clamp(direct*255.f+.5f,0.f,255.f));
+        distant[dest+1]=Byte(clamp(ambient*255.f+.5f,0.f,255.f));
+    }
+    ofstream broad(base+"broad.bin",ios::binary);
+    if(!broad.write(reinterpret_cast<const char*>(distant.data()),distant.size()))
+        throw runtime_error("Background light field write failed");
     vector<Byte> rgb(size*size*3);
     for(int y=0;y<size;y++)for(int x=0;x<size;x++){
         V sum{};

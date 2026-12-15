@@ -34,7 +34,8 @@ export function diffuse(vertices,cells,dx,dy,dz){
 }
 export function localSun(angle,sx,sy,sz){
   const c=Math.cos(angle),s=Math.sin(angle);
-  const x=(-.585*c-.650*s)*sx,y=.486*sz,z=(-.585*s+.650*c)*sy;
+  // Bring the world-space ray into the tree's non-uniform local frame.
+  const x=(-.585*c-.650*s)/sx,y=.486/sz,z=(-.585*s+.650*c)/sy;
   const length=Math.hypot(x,y,z);
   return [x/length,y/length,z/length];
 }

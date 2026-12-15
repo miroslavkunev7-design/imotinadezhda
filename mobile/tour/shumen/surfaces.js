@@ -1,5 +1,6 @@
 import {doorIllumination} from './door-light';
 import {localLight} from './probes';
+import {daylight} from './daylight';
 
 // Static illumination comes from the actual Cycles scenes. Reflections, grazing
 // highlights, texture grain and transparency follow the viewer in real time.
@@ -10,7 +11,7 @@ vec3 fromSky(vec3 d) {
   float v = .5 + asin(clamp(d.y,-1.,1.)) * .31830988618;
   // At the rear meridian U wraps by one full turn. Ignore that jump when
   // selecting mip levels, otherwise a dashed line crosses the sky.
-  vec2 st=vec2(u,clamp(v,.505,.999));
+  vec2 st=vec2(u,clamp(2.*v-1.,.01,.999));
   vec2 dx=dFdx(st),dy=dFdy(st);
   dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
   return textureGrad(sky,st,dx,dy).rgb;
@@ -29,6 +30,12 @@ varying vec3 worldDir;
 void main(){
   vec3 d=normalize(worldDir);
   vec3 sun=fromSky(d);
+  float ca=dot(d,normalize(vec3(-.585,.486,.650)));
+  float bright=pow(max(0.,ca),12.);
+  float blue=max(0.,sun.b-sun.r);
+  vec3 noon=sun*vec3(1.034,1.067,1.061)+vec3(-.074,.039,.081)*blue;
+  vec3 glare=vec3(1.,.96,.882)*(.137*bright+.163*pow(max(0.,ca),83.));
+  sun=min(vec3(1.),noon+glare+vec3(.93,.916,.886)*smoothstep(.99989,.999982,ca));
   vec3 below=mix(vec3(.58,.65,.60),vec3(.76,.81,.82),smoothstep(-.04,.01,d.y));
   gl_FragColor=vec4(mix(mix(below,sun,smoothstep(-.02,.08,d.y)),vec3(.69,.64,.625),studio),1.);
 }`;
@@ -80,6 +87,8 @@ uniform sampler2D finishMap;
 uniform float hasFinish;
 uniform sampler2D environment;
 uniform sampler2D groundLight;
+uniform sampler2D planterMap;
+uniform float hasPlanters;
 uniform float hasGround;
 uniform float core;
 uniform float studio;
@@ -296,6 +305,7 @@ vec3 tone(vec3 light){
   return clamp((display-.45)*1.12+.45,0.,1.);
 }
 
+${daylight}
 void main(){
   vec3 dir=cameraPosition-pos;
   #ifdef CUTAWAY
@@ -343,6 +353,16 @@ void main(){
       outRgb=mix(vec3(.72,.79,.80),reflection,.36)+.047*(hash(floor(pos*400.))-.5);
     }
     outRgb+=vec3(.90,.77,.60)*pow(max(.0001,dot(sun,refl)),80.)*.7;
+    if(type==2.&&exterior>.4&&studio<.5&&glassOut>.001){
+      outerPane(outRgb,opacity,n,v,refl,edge,glassOut,guard,dist);
+    }else if(type==2.&&lobby&&studio<.5&&glassOut>.001&&hasBounce>.5){
+      // The clear entrance door admits a view into the hall. Only its
+      // outside catches the treetops and the pavement across the lane.
+      vec3 street=reflectStreet(pos,refl,2.,.32,reflection);
+      float fresnel=.136+.285*edge;
+      outRgb=mix(outRgb,street*vec3(.763,.844,.881),glassOut*.85);
+      opacity=mix(opacity,fresnel,glassOut);
+    }
   } else if(type==7.){
     float fibre=.5+.5*cos((pos.x-pos.z)*370.);
     outRgb=vec3(.91,.892,.85)*(.90+.10*fibre);
@@ -547,7 +567,7 @@ void main(){
         }
       }
       if(type==0.){
-        if(style==7.)pattern=grout(source,vec2(.60,.30),.0025,true)*.29;
+        if(style==7.&&(exterior<.4||studio>.5||hasStreet<.5))pattern=grout(source,vec2(.60,.30),.0025,true)*.29;
         if(style==14.)pattern=grout(source,vec2(1.20,.60),.0014,false)*.28;
         if(style==18.)pattern=grout(source,vec2(.60),.002,false)*.34;
       }
@@ -1030,18 +1050,20 @@ void main(){
       float occlusion=texture(groundLight,(vec2(pos.x,-pos.z)+vec2(.40,2.35))/15.).r;
       outRgb*=1.-min(.43,occlusion*.67);
     }
-    if(hasGround>.5&&pos.y<1.46&&n.y>.69&&
-       (style==11.||style==6.||style==8.||style==12.||(style>=20.&&style<=23.))){
-      vec2 uv=vec2(pos.x+25.,28.-pos.z)/64.;
-      float fade=1.-smoothstep(.415,.499,max(abs(uv.x-.5),abs(uv.y-.5)));
-      vec3 shade=texture(groundLight,uv).rgb*fade;
-      float sunLoss=shade.x;
-      float contact=shade.y;
-      float canopy=shade.z;
-      // The large, sloped lawns have no room-scale lightmap. Fill the
-      // complete direct term there but only the fine shadows on stone.
-      if(style==11.)outRgb*=vec3(1.-.316*sunLoss,1.-.295*sunLoss,1.-.186*sunLoss)*(1.-.54*contact);
-      else outRgb*=1.-.065*sunLoss-.112*canopy-.42*contact;
+    if(hasPlanters>.5&&studio<.5&&style==18.&&pos.y>3.55&&pos.z>.0&&n.y>.68){
+      // Three independent shadows in the furnished exterior. The two
+      // terraces share a texture but never sample across the party wall.
+      bool west=pos.x<4.10;
+      vec2 st=west?vec2(pos.x,pos.z-.50):vec2(pos.x-7.75,pos.z);
+      if(st.x>=0.&&st.x<3.99&&st.y>.0){
+        vec2 uv=vec2(st.x*.125+(west?0.:.5),1.-st.y*.5);
+        vec3 shadow=texture(planterMap,uv).rgb;
+        float density=pos.y<6.45?shadow.r:pos.y<9.35?shadow.g:shadow.b;
+        outRgb*=1.-density*vec3(.304,.268,.206)*smoothstep(.34,.88,outRgb.g);
+      }
+    }
+    if(exterior>.4&&studio<.5){
+      outRgb=outsideSurface(outRgb,n,refl,boxUV,source,style,edge,dist);
     }
     #ifdef CUTAWAY
     if(studio>.5&&clipHeight<12.5&&pos.y>clipHeight-2.02){
