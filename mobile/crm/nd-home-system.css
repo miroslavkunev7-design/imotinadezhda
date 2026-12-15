@@ -848,3 +848,13 @@ html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{
     box-shadow:0 0 0 .12em #fff3e3,0 .1em .3em #3a000c66!important
   }
 }
+
+/* Headings left from the earlier serif theme use the shared heading face (as „Обзор днес“, „Обзор на сделките“).
+   The paper planner in the calendar keeps its own lettering. */
+@media screen {
+  html body.nd-frame :is(#canvas .cpanel .ctitle,#canvas .kp-h h2,.od-h h2,.od-eh h3,.od-c h4.v3-st,.nc-empty h3) {
+    font-family:var(--ndv-type,'ND Lux',Arial,sans-serif)!important;font-weight:800!important;letter-spacing:-.01em!important
+  }
+  html body.nd-frame :is(.od-d>b,.r-now-t b,.r-m b,.od-card .r-amt) {font-family:var(--ndv-type,'ND Lux',Arial,sans-serif)!important}
+  html body.nd-frame #nd-fwin .ndres div b {font-family:var(--cond,'Roboto Condensed Local',Arial,sans-serif);font-weight:800}
+}
