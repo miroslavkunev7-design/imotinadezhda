@@ -449,15 +449,15 @@
         .then(function (imgs) { imgs = imgs.filter(function (x) { return x && x.data && x.data.length < 3600000; }); if (!imgs.length) throw 0; return D.token().then(function (tok) { return fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ kind: "idcard", images: imgs, name: c.name }) }); }); })
         .then(function (r) { return r.json(); })
         .then(function (j) {
-          var x = j && j.ok && j.fields; if (!x) return;
+          var x = j && j.ok && j.fields; if (!x) { D.say(j && j.note === "not an id" ? "Файлът при документите на " + c.name + " не е лична карта – попълнете данните ръчно" : "Личната карта на " + c.name + " не се разчете – попълнете данните ръчно"); return; }
           var got = { egn: x.egn, idNo: x.idNo, idDate: x.idDate, idIssuer: x.idIssuer, address: x.address }, ch = false;
           Object.keys(got).forEach(function (k) { var v = String(got[k] || "").trim(); if (v && !has(k === "address" ? (c.address || c.addr) : c[k])) { c[k] = v; ch = true; } });
-          if (!ch) return;
+          if (!ch) { D.say("От личната карта на " + c.name + " няма нови данни за попълване"); return; }
           /* OCR fills this working copy only. A preview never updates a client. */
           ["client", "seller"].forEach(function (w) { if (PT[w].src === "crm" && PT[w].id === c.id) { if (ctx && ctx.isCurrent()) read(); var n = fromClient(c), o = PT[w]; Object.keys(n).forEach(function (k) { if (!has(o[k])) o[k] = n[k]; }); } });
           D.say("Данните на " + c.name + " са попълнени от личната карта");
           if (ctx && ctx.isCurrent()) render();
-        }).catch(function () {});
+        }).catch(function () { D.say("Личната карта на " + c.name + " не се разчете – попълнете данните ръчно"); });
     }
     /* ---- формата: един цял блок, вътре разграфен на раздели ---- */
     function ef(o, cls) { var h = fld(o); return cls ? h.replace('class="ef', 'class="ef ' + cls) : h; }

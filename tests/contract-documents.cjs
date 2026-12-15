@@ -144,3 +144,14 @@ test('Amount words stay in sync but a hand correction wins. Field metadata does 
   assert.equal(F.markup(t).includes('<script>'),false);
   assert.equal(F.restore(F.text(t),'["pre",[[0,2,"bad","xx",false]]]'),null);
 });
+test('Real cards: the Latin MRZ name, Cyrillic look-alike letters and the MRZ check digit are the same card',()=>{
+  const keys=identity.groups.pre;
+  const f={side:'front',isId:true,name:'Тестово Име Тестово',egn:'7501010010',idNo:'АА1234567'};
+  const b={side:'back',isId:true,name:'TESTOVO IME TESTOVO',egn:'7501010010',idNo:'AA12345674',idDate:'2022-10-13',idIssuer:'МВР Шумен',address:'гр. Шумен, ул. Тестова № 1'};
+  const r=identity.parsed({faces:[f,b]},2,keys);
+  assert.equal(r.status,200);
+  assert.deepEqual(r.body.fields,{name:'Тестово Име Тестово',egn:'7501010010',idNo:'AA1234567',idDate:'13.10.2022',idIssuer:'МВР Шумен',address:'гр. Шумен, ул. Тестова № 1'});
+  for(const other of [{...b,egn:'7501010028'},{...b,idNo:'AA7654321'},{...b,name:'Друг Човек Друг'}])
+    assert.equal(identity.parsed({sameCard:true,faces:[f,other]},2,keys).status,409);
+  assert.match(identity.parsed({sameCard:true,faces:[f,{...b,isId:false}]},2,keys).body.error,/не е на лична карта/);
+});

@@ -122,9 +122,10 @@ function attach(dialog,ctx){
 
   const visibleRoles=()=>[...roles.children].filter(x=>!x.hidden);
   function showRoles(open,filter=''){
-    const key=roleKey(),q=filter.toLowerCase().trim();
+    const key=roleKey(),q=filter.toLowerCase().trim(),sheet=ctx.current();
     [...roles.children].forEach(x=>{
-      x.hidden=!!q&&!x.textContent.toLowerCase().includes(q);
+      // Only the roles the current template has: a rent contract has no seller.
+      x.hidden=(!!sheet&&!F.supports(sheet,x.dataset.role))||(!!q&&!x.textContent.toLowerCase().includes(q));
       x.setAttribute('aria-selected',String(x.dataset.role===key));
       x.classList.remove('dc-mark');
     });

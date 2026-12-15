@@ -16,6 +16,7 @@ const rules = [
   'Обработвай поотделно всяко изображение в дадения ред. Не пренасяй стойности от другото изображение. Никога не измисляй или поправяй нечетими знаци.',
   'JSON обект {"sameCard":true,"faces":[{"isId":true,"side":"front","name":"","egn":"","idNo":"","idDate":"","idIssuer":"","address":"","region":"","municipality":"","town":"","street":"","number":""}]}.',
   'По един обект във faces за всеки кадър. isId=true само за разпозната лична карта, side="front" за лице или "back" за гръб. Ако картите са различни, върни sameCard=false.',
+  'Името връщай само от отпечатаните полета на кирилица; от машинночитаемата зона (латиница) не връщай име. Номерът на документа е както е отпечатан в полето „Номер на документа“, с латински букви.',
   'За две страни сравни изписаните номера, ЕГН и имената, включително машинночитаемата зона. Не връщай номер от машинната зона с допълнителна контролна цифра.',
   'name е пълно име на кирилица в ред собствено, бащино, фамилно име, egn е ЕГН, idNo е номерът на документа, idDate е ДАТА НА ИЗДАВАНЕ като YYYY-MM-DD, idIssuer е органът на издаване.',
   'address е целият постоянен адрес. region е област, municipality е община, town е населено място, street е улица или ж.к., number е номер и останалите данни за блок, вход, етаж и апартамент. Без повторение на отпечатаните префикси обл., общ., гр., ул., № в подполета.',
@@ -55,22 +56,41 @@ function value(field,raw) {
   return re?x.replace(re,''):x;
 }
 const fold = x => x.toUpperCase().replace(/[^\p{L}\d]/gu,'');
+// Cyrillic letters that look like Latin ones in document numbers (АА1234567 and AA1234567 are the same card).
+const LOOK = {'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'Y','Х':'X','І':'I','Ј':'J','Ѕ':'S'};
+const latinNo = x => fold(String(x||'')).replace(/[А-ЯІЈЅ]/gu,c=>LOOK[c]||c);
+const cyr = x => /[Ѐ-ӿ]/u.test(String(x||''));
+// The machine readable zone adds a check digit to the document number: 6451234561 is 645123456.
+function sameNo(a,b){
+  const x=latinNo(a),y=latinNo(b);
+  if(!x||!y||x===y)return true;
+  const [s,l]=x.length<y.length?[x,y]:[y,x];
+  return l.length===s.length+1&&l.startsWith(s)&&/\d$/.test(l);
+}
+// The back prints the name in Latin letters (MRZ); only names in the same script can disagree.
+const sameName = (a,b) => !a||!b||cyr(a)!==cyr(b)||fold(a)===fold(b);
+const sameEgn = (a,b) => { const x=String(a||'').replace(/\D/g,''),y=String(b||'').replace(/\D/g,''); return !x||!y||x===y; };
 function parsed(data,count,keys) {
   if(data?.sameCard===false&&count>1)return mismatch();
-  if(!Array.isArray(data?.faces)||data.faces.length!==count||data.faces.some(f=>!f||f.isId!==true))return unreadable();
+  if(!Array.isArray(data?.faces)||data.faces.length!==count||data.faces.some(f=>!f||typeof f!=='object'))return unreadable();
   const faces=data.faces;
-  if(count===2){
+  if(faces.every(f=>f.isId!==true))return unreadable();
+  if(faces.some(f=>f.isId!==true))return fail(422,'Едната снимка не е на лична карта. Прикачи лицето и гърба на същата карта.');
+  if(faces.length===2){
     if(faces[0].side===faces[1].side&&['front','back'].includes(faces[0].side))
       return fail(422,'И двете снимки показват една и съща страна. Прикачи лице и гръб.');
-    if(data.sameCard!==true)return mismatch();
-    for(const k of ['idNo','egn','name']){
-      const [a,b]=faces.map(f=>clean(f[k],120));
-      if(a&&b&&fold(a)!==fold(b))return mismatch();
-    }
+    const [a,b]=faces;
+    if(!sameNo(clean(a.idNo,22),clean(b.idNo,22))||!sameEgn(a.egn,b.egn)||!sameName(clean(a.name,120),clean(b.name,120)))return mismatch();
   }
   const fields={};
   for(const field of keys){
-    const options=faces.map(f=>value(field,f[field])).filter(Boolean);
+    let options=faces.map(f=>value(field,f[field])).filter(Boolean);
+    if(field==='name'&&options.some(cyr))options=options.filter(cyr);
+    if(field==='idNo'){
+      options=options.map(latinNo).sort((x,y)=>x.length-y.length);
+      if(options.length&&options.every(v=>sameNo(v,options[0])))fields.idNo=options[0];
+      continue;
+    }
     if(options.length&&options.every(v=>fold(v)===fold(options[0])))fields[field]=options[0];
   }
   if(!Object.keys(fields).length)return unreadable();
@@ -95,7 +115,7 @@ async function scan(input,provider){
     parts.push({inline_data:{mime_type:'image/jpeg',data:file.data}});
   }
   try{
-    const result=await provider.generate({system:rules,parts,json:true,kind:'chat',temperature:0,maxTokens:2048,budgetMs:46000});
+    const result=await provider.generate({system:rules,parts,json:true,kind:'chat',temperature:0,maxTokens:4096,budgetMs:46000});
     return parsed(result.data,files.length,fields);
   }catch{
     return fail(503,'Разчитането на лични карти временно е недостъпно. Опитай пак или попълни полетата на листа ръчно.');
