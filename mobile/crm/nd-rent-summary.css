@@ -1,0 +1,56 @@
+/* Данните са в екранни пиксели, независимо от мащаба на старото платно. */
+@media screen {
+  body.nd-rent #odet .nc-readout {
+    zoom: calc(1 / var(--ncd-z,1));
+    margin-block: 10px;
+  }
+  body.nd-rent #odet .nc-value a {
+    color: #720e25;
+    text-decoration: underline;
+    text-decoration-color: #9c624e77;
+    text-underline-offset: .15em;
+  }
+  body.nd-rent #odet #r-calc {
+    margin-block: 6px 12px;
+  }
+  body.nd-rent #odet #r-calc .r-calc {gap: 8px}
+  body.nd-rent #odet #r-calc :is(.r-cb,.r-mt) {
+    height: auto;
+    min-height: 46px;
+    gap: 6px;
+    padding: 8px;
+    margin: 0;
+    border-radius: 10px;
+    font: 700 16px/1.16 var(--nc-condensed);
+  }
+  body.nd-rent #odet #r-calc .r-mt {margin-top: 8px}
+  body.nd-rent #odet #r-calc :is(.r-cb,.r-mt) .i {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  body.nd-rent #odet #r-calc input {
+    width: clamp(80px,24vw,134px);
+    height: 40px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    font: 700 18px/1.2 var(--nc-condensed);
+  }
+  @media (max-width: 600px) {
+    body.nd-rent #odet .r-now-t b {font-size: calc(14px / var(--ncd-z,1))}
+    body.nd-rent #odet .r-now-t span {font-size: calc(12px / var(--ncd-z,1))}
+    body.nd-rent #odet .r-now-b {
+      min-height: calc(38px / var(--ncd-z,1));
+      font-size: calc(13px / var(--ncd-z,1));
+    }
+    body.nd-rent #canvas #odet .od-card .od-fee .r-fee-l {
+      font-size: calc(14px / var(--ncd-z,1));
+    }
+    body.nd-rent #canvas #odet .od-card .od-fee small {
+      font-size: calc(12px / var(--ncd-z,1));
+      line-height: 1.3;
+      white-space: normal;
+    }
+  }
+}

@@ -9,7 +9,7 @@
 <style>html:not(.ready) #stage,html:not(.ready) #dock{opacity:0}html.ready #stage,html.ready #dock{transition:opacity .18s ease}#dock{z-index:60}
 </style>
 <title>Клиенти · Имоти Надежда</title>
-<link rel="prefetch" href="crm-nachalo.html"><link rel="prefetch" href="crm-klienti.html"><link rel="prefetch" href="crm-imoti.html"><link rel="prefetch" href="crm-brokeri.html"><link rel="prefetch" href="crm-kalendar.html"><link rel="prefetch" href="crm-kompanii.html"><link rel="prefetch" href="crm-sdelki.html"><link rel="prefetch" href="crm-dogovori.html">
+
 <style>
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+20AC,U+2013-2014,U+2018-201E,U+2026}
@@ -394,7 +394,7 @@ html.desk .mcv.tab .m-act{display:block}
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/><link rel="stylesheet" href="crm-premium.css"/>
-<link rel="stylesheet" href="crm-v3-klienti.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
+<link rel="stylesheet" href="crm-v3-klienti.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav2"/>
 <link rel="stylesheet" href="crm-lux.css"/>
 <style id="kc-list">
 #canvas .cpanel[hidden],#canvas .cgrid[hidden],#canvas .filters[hidden],#canvas .filter-count[hidden]{display:none!important}
@@ -541,11 +541,12 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 <link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
-<link rel="stylesheet" href="nd-card-base.css?v=20261215c1">
-<link rel="stylesheet" href="nd-card-client.css?v=20261215c1">
+<link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-client.css?v=20261215nav2">
 <link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
-<link rel="stylesheet" href="nd-card-nav.css?v=20261215c1">
-<script defer src="nd-card-nav.js?v=20261215c1"></script>
+<link rel="stylesheet" href="nd-card-nav.css?v=20261215nav2">
+<script defer src="nd-card-nav.js?v=20261215nav2"></script>
+<script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 </head>
 <body class="nd-frame nd-clients crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -653,7 +654,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   <!-- ============ HEADER ============ -->
   <section class="abs top ctop" aria-label="Клиенти">
     <a class="nd-head-nc" href="crm-nc.html"><img src="/mobile/nd-visual/buildings.svg" alt="">Ново строителство<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
-    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" fetchpriority="high" decoding="async" alt="">
+    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" loading="lazy" fetchpriority="low" decoding="async" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -661,7 +662,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
       <path d="M0 74 C 0 56 10 47 30 46 L 438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236 Z" fill="url(#creamg)"/>
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
     <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b hidden></b></button>
@@ -776,8 +777,26 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
           <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#satin)" opacity=".45"/>
           <path d="M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
         </svg>
-        <h3 class="mtitle" id="m-data-t"><svg class="i"><use href="#file-text"/></svg>Основна информация</h3>
+        <h3 class="mtitle" id="m-data-t"><svg class="i"><use href="#file-text"/></svg>Основна информация<button type="button" class="nc-edit" data-nc-edit="m-fields" aria-label="Редакция на основна информация">Редакция</button></h3>
         <div class="fgrid" id="m-fields"></div>
+      <section class="m-notes" aria-labelledby="m-notes-t">
+        <svg class="mribbon" viewBox="0 0 700 64" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#ribbonFill)"/>
+          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#satin)" opacity=".45"/>
+          <path d="M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
+        </svg>
+        <h3 class="mtitle" id="m-notes-t"><svg class="i"><use href="#file-pen"/></svg>Бележки<button type="button" class="nc-edit" id="nc-note-edit" aria-controls="m-notes" aria-expanded="false">Редакция</button></h3>
+        <span class="nstate" id="m-nstate" aria-live="polite"></span>
+        <div class="nc-note-text" id="nc-note-text"></div>
+        <div class="nbox" hidden>
+          <textarea id="m-notes" class="ntext" placeholder="Запишете бележка за клиента: разговор, изисквания, договорки, следваща стъпка…" aria-label="Бележки за клиента"></textarea>
+          <div class="nrow">
+            <button type="button" class="nbtn nmic" id="m-nmic" aria-label="Диктувай бележка"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5M8 22h8"/></svg><span>Диктувай</span></button>
+            <button type="button" class="nbtn nstamp" id="m-nstamp" aria-label="Добави дата и час"><svg class="i"><use href="#clock"/></svg><span>Дата и час</span></button>
+            <button type="button" class="nbtn nsave" id="m-nsave"><svg class="i"><use href="#save"/></svg><span>Запази бележките</span></button>
+          </div>
+        </div>
+      </section>
       </section>
       <section class="mpanel m-prefs" aria-labelledby="m-prefs-t">
         <svg class="mribbon" viewBox="0 0 700 64" preserveAspectRatio="none" aria-hidden="true">
@@ -785,7 +804,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
           <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#satin)" opacity=".45"/>
           <path d="M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
         </svg>
-        <h3 class="mtitle" id="m-prefs-t"><svg class="i"><use href="#v3-heart"/></svg>Предпочитания</h3>
+        <h3 class="mtitle" id="m-prefs-t"><svg class="i"><use href="#v3-heart"/></svg>Предпочитания<button type="button" class="nc-edit" data-nc-edit="m-prefs" aria-label="Редакция на предпочитания">Редакция</button></h3>
         <div id="m-prefs"></div>
       </section>
       </div>
@@ -801,23 +820,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
         <div class="alist" id="m-acts"></div>
       </section>
 
-      <section class="mpanel m-notes" aria-labelledby="m-notes-t">
-        <svg class="mribbon" viewBox="0 0 700 64" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#ribbonFill)"/>
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#satin)" opacity=".45"/>
-          <path d="M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
-        </svg>
-        <h3 class="mtitle" id="m-notes-t"><svg class="i"><use href="#file-pen"/></svg>Бележки</h3>
-        <span class="nstate" id="m-nstate" aria-live="polite"></span>
-        <div class="nbox">
-          <textarea id="m-notes" class="ntext" placeholder="Запишете бележка за клиента: разговор, изисквания, договорки, следваща стъпка…" aria-label="Бележки за клиента"></textarea>
-          <div class="nrow">
-            <button type="button" class="nbtn nmic" id="m-nmic" aria-label="Диктувай бележка"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5M8 22h8"/></svg><span>Диктувай</span></button>
-            <button type="button" class="nbtn nstamp" id="m-nstamp" aria-label="Добави дата и час"><svg class="i"><use href="#clock"/></svg><span>Дата и час</span></button>
-            <button type="button" class="nbtn nsave" id="m-nsave"><svg class="i"><use href="#save"/></svg><span>Запази бележките</span></button>
-          </div>
-        </div>
-      </section>
+
 
 
     </div>
@@ -849,25 +852,30 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   var root=document.documentElement,vt=('onpagereveal' in window);
   if(!vt)root.classList.add('no-vt');
   window.goTo=function(url){
-    if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
+    var target=new URL(url,location.href);
+    if(target.origin===location.origin && target.pathname===location.pathname && target.search===location.search && target.hash){
+      if(location.hash===target.hash)window.dispatchEvent(new Event('hashchange'));
+      else location.hash=target.hash;
+      return;
+    }
+    location.href=url;
   };
   addEventListener('pageshow',function(){root.classList.remove('leaving')});
   /* nav-capture: the bottom menu always navigates, even if a page script fails */
   document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
   document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
+    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
   });
 })();
 </script>
-<script src="crm-premium.js"></script><script src="crm-data.js"></script>
-<script src="crm-me.js"></script>
-<script src="crm-ui.js?v=20261215c1"></script>
-<script src="crm-lux.js?v=20261214s2"></script>
-<script src="crm-global.js?v=20261214s2"></script>
+<script src="crm-premium.js?v=20261215nav2"></script><script src="crm-data.js"></script>
+<script src="crm-me.js?v=20261215nav2"></script>
+<script src="crm-ui.js?v=20261215nav2"></script>
+<script src="crm-lux.js?v=20261215nav2"></script>
+<script src="crm-global.js?v=20261215nav2"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js?v=20261215c1"></script>
+<script src="crm-inquiries.js?v=20261215nav2"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js?v=20261214dw6"></script>
 <script src="/mobile/ash.js"></script>
@@ -1121,7 +1129,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     if((k==='rooms'||k==='areaMin')&&v)return esc(v+(k==='areaMin'?' м²':''));
     return v==null||v===''?'<span class="emp">+ добави</span>':esc(v)}
   /* "Данни за клиента": one block – the main fields always open, the rest in drop-down groups; every change is saved at once */
-  var FSPECS=['cat','type','city','hood','status','budget'];
+  var FSPECS=['budget','status','cat','type','city','hood'];
   var FMAIN=['phone','email','source','contact'];
   var FGRP=[['Изисквания към имота','house',['rooms','areaMin','floorPref','must']],['Плащане и срокове','coins',['payment','timeframe','priority','nextContact']],['Връзка и данни','mail',['contactPref','leadType','egn']]];
   var fOpen={};
@@ -1181,8 +1189,45 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     document.getElementById('m-chips').innerHTML=c.priority?'<span class="v3-chip gold">'+ic('star')+esc(c.priority)+'</span>':'';
     document.getElementById('m-meta').textContent=cr&&!isNaN(cr)?'Регистриран на '+cr.toLocaleDateString('bg-BG'):'';
   }
+  var noteEditor=document.querySelector('#mwin .m-notes .nbox');
+  var noteEdit=document.getElementById('nc-note-edit');
+  function noteMode(editing){
+    var field=document.getElementById('m-notes'),output=document.getElementById('nc-note-text');
+    output.textContent=field.value.trim()||'Няма добавени бележки.';
+    output.hidden=editing;
+    noteEditor.hidden=!editing;
+    noteEdit.setAttribute('aria-expanded',String(editing));
+    noteEdit.textContent=editing?'Преглед':'Редакция';
+    if(editing)field.focus();
+  }
+  noteEdit.addEventListener('click',function(){
+    var t=document.getElementById('m-notes');
+    if(!noteEditor.hidden && (t.value!==t.dataset.orig || win.querySelector('#m-nsave:disabled,#m-nmic.rec'))){
+      say('Запазете промените в бележките.');t.focus();return
+    }
+    noteMode(noteEditor.hidden);relayout()
+  });
+  // Същият редактор на клиента, без допълнителен запис или дублирани полета.
+  mf.addEventListener('click',function(e){
+    var b=e.target.closest('[data-nc-edit]');if(!b)return;
+    var box=document.getElementById(b.dataset.ncEdit);
+    var head=box.querySelector('.dgh');
+    if(head&&!box.querySelector('.dgrp.open'))head.click();
+    var field=box.querySelector('.dgrp.open .view .dvv,.dmain .view .dvv');
+    if(field)field.click();
+  });
+  var clientClosing,tabChanged=false;
+  function canLeaveClient(){
+    if(win.hidden||clientClosing)return true;
+    var notes=document.getElementById('m-notes');
+    if(notes.value!==(notes.dataset.orig||'')||win.querySelector('.ditem.saving,#m-nsave:disabled,#m-nmic.rec,#m-nmic:disabled')||tabChanged){
+      say('Запазете или отменете промените в картата на клиента.');return false
+    }
+    return true;
+  }
   function open(id,from){
     var c=clients.filter(function(x){return x.id===id})[0];if(!c)return;
+    clearTimeout(clientClosing);clientClosing=null;
     lastFocus=from||document.activeElement;
     document.getElementById('m-name').textContent=c.name;
     document.getElementById('m-knum').textContent=c.num?'К#'+c.num:'';
@@ -1190,20 +1235,21 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     setPhone(c);profInfo(c);
     renderFields(c);relayout();
     document.getElementById('m-acts').innerHTML=c.acts.length?c.acts.map(function(a){return '<div class="arow">'+ic(a[0])+'<span class="at">'+esc(a[1])+'</span><span class="tm">'+esc(a[2])+'</span></div>'}).join(''):'<div class="arow">'+ic('clock')+'<span class="at">Още няма записана активност</span></div>';
-    var nt=document.getElementById('m-notes');nt.value=c.notes||'';nt.dataset.orig=nt.value;document.getElementById('m-nstate').textContent='';
+    var nt=document.getElementById('m-notes');nt.value=c.notes||'';nt.dataset.orig=nt.value;document.getElementById('m-nstate').textContent='';noteMode(false);
     win.dataset.client=c.name;win.dataset.id=c.id;
     back.hidden=false;win.hidden=false;root.classList.add('locked');
     fitModal();mscroll.scrollTop=0;
     requestAnimationFrame(function(){back.classList.add('show');win.classList.add('show')});
-    try{history.replaceState(null,'','#'+c.id)}catch(e){}
+    try{history.replaceState(history.state,'','#'+encodeURIComponent(c.id))}catch(e){}
     setTimeout(function(){document.getElementById('m-close').focus({preventScroll:true})},60);
   }
   function close(){
     if(typeof tabOff==='function')tabOff();
     win.classList.remove('show');back.classList.remove('show');
-    setTimeout(function(){win.hidden=true;back.hidden=true;setFull(false)},230);
+    clearTimeout(clientClosing);
+    clientClosing=setTimeout(function(){win.hidden=true;back.hidden=true;setFull(false);clientClosing=null},230);
     root.classList.remove('locked');
-    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}
     if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});
   }
   function setFull(v){
@@ -1232,7 +1278,10 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     if(map[act])tabOn(act,b.classList.contains('ma')?b:win.querySelector('.m-actions .ma[data-act="'+act+'"]'),function(){map[act](cc)});else say(act+' – '+(win.dataset.client||''))});
   /* табове в картата */
   var tabHost=document.getElementById('m-tabhost'),tabActive=null,tabRO=null;
-  function tabOff(){if(window.NDDealWorkspace)window.NDDealWorkspace.unmount();tabActive=null;mcv.classList.remove('tab');tabHost.hidden=true;[].forEach.call(win.querySelectorAll('.ma.on'),function(b){b.classList.remove('on')});window.NDUI.inlineHost(null);window.NDUI.detachInline();if(tabRO){tabRO.disconnect();tabRO=null}mscroll.scrollTop=0;relayout()}
+  function markTabChange(e){if(tabActive&&e.target.matches('input:not([type=search]),textarea,select'))tabChanged=true}
+  tabHost.addEventListener('input',markTabChange);
+  tabHost.addEventListener('change',markTabChange);
+  function tabOff(){tabChanged=false;if(window.NDDealWorkspace)window.NDDealWorkspace.unmount();tabActive=null;mcv.classList.remove('tab');tabHost.hidden=true;[].forEach.call(win.querySelectorAll('.ma.on'),function(b){b.classList.remove('on')});window.NDUI.inlineHost(null);window.NDUI.detachInline();if(tabRO){tabRO.disconnect();tabRO=null}mscroll.scrollTop=0;relayout()}
   function tabOn(name,btn,opener){
     if(tabActive===name){tabOff();return}
     if(tabActive)tabOff();
@@ -1292,7 +1341,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   });
   document.querySelectorAll('[data-nav]').forEach(function(b){b.addEventListener('click',function(){
     var to=b.getAttribute('data-href');if(to){window.goTo(to);return}
-    if(b.classList.contains('on')){if(!win.hidden)close();scrollTo({top:0,behavior:'smooth'});return}
+    if(b.classList.contains('on')){if(!canLeaveClient())return;if(!win.hidden)close();scrollTo({top:0,behavior:'smooth'});return}
     say(b.getAttribute('data-nav')+' – страницата предстои')})});
 
   try{var dw=document.querySelector('.status .time');if(dw&&!matchMedia('(pointer:coarse)').matches){}}catch(e){}
@@ -1317,7 +1366,6 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     tabs.forEach(function(b){b.addEventListener('click',function(){show(b.getAttribute('data-kcat'))})});
     var saved='all';try{saved=localStorage.getItem('nd-kcat')||'all'}catch(e){}
     if(saved!=='sales'&&saved!=='rent')saved='all';
-    var requested=clients.find(function(x){return x.id===location.hash.slice(1)});if(requested) saved=requested.cat;
     show(saved);
   })();
   fit();
@@ -1330,14 +1378,47 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   }
   window.NDKTabs.init({say:say,list:function(){return clients},refresh:loadAll,reopen:function(id){if(!win.hidden&&win.dataset.id===id)open(id,lastFocus);},closeCard:function(){if(!win.hidden)close()}});
   document.querySelectorAll('[data-new]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();var cat=b.getAttribute('data-new');window.NDScan.menu(b,'client',{manual:function(){window.NDKTabs.edit(null,cat)},scanned:function(f,file){window.NDKTabs.edit(null,(f&&(f.cat==='rent'||f.cat==='sales'))?f.cat:cat,f,file)}})})});
-  function afterList(){
-    var h=(location.hash||'').slice(1);if(h==='new'){try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('.cpanel:not([hidden]) [data-new]');if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){nb.click()},250)}},150)}else if(h){var client=clients.find(function(c){return c.id===h});if(client){document.querySelector('[data-kcat="'+(client.cat==='rent'?'rent':'sales')+'"]').click();open(h);var dwid=new URLSearchParams(location.search).get('dwdoc');if(dwid&&window.NDDocs){ND.load('documents',{client_id:h}).then(function(dl){var hit=dl.find(function(d){return d.id===dwid});if(hit&&win.dataset.id===h)window.NDDocs.view(win,[hit],0);else say('Документът не е наличен')})}}}
+  function followClient(){
+    var h=location.hash.slice(1),active=win.hidden||clientClosing?'':win.dataset.id;
+    try{h=decodeURIComponent(h)}catch(ignore){}
+    if(h===active)return;
+    if(!canLeaveClient()){
+      history.replaceState(history.state,'',location.pathname+location.search+'#'+encodeURIComponent(active));return
+    }
+    if(!h||h==='new'){
+      if(active)close();
+      if(h==='new'){
+        history.replaceState(history.state,'',location.pathname+location.search);
+        setTimeout(function(){
+          if(location.hash)return;
+          var nb=document.querySelector('.cpanel:not([hidden]) [data-new]');
+          if(nb){nb.scrollIntoView({block:'center'});setTimeout(function(){if(!location.hash)nb.click()},250)}
+        },150);
+      }
+      return;
+    }
+    if(!clients.some(function(c){return c.id===h})){
+      if(active)close();
+      say('Няма достъпен клиент с този номер.');return
+    }
+    if(tabActive)tabOff();
+    // Връзката отваря досието, без да сменя филтъра за списъка.
+    open(h);
+    var dwid=new URLSearchParams(location.search).get('dwdoc');
+    if(dwid&&window.NDDocs){
+      ND.load('documents',{client_id:h}).then(function(dl){
+        if(win.hidden||clientClosing||win.dataset.id!==h)return;
+        var hit=dl.find(function(d){return d.id===dwid});
+        if(hit)window.NDDocs.view(win,[hit],0);else say('Документът не е наличен')
+      }).catch(function(){say('Документът не се зареди.')})
+    }
   }
+  function afterList(){window.addEventListener('hashchange',followClient);followClient()}
   ND.ready().then(loadAll).then(afterList).catch(function(){clientState='error';REF.sales();REF.rent()});
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js?v=20261214h2"></script>
+<script src="crm-v3-head.js?v=20261215nav2"></script>
 </body>
 </html>

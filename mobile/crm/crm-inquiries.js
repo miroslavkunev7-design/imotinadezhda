@@ -30,10 +30,13 @@
   var MENU = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
   var box = null, items = [], site = [], mailN = 0, chatN = 0, loadedAt = 0, loading = null;
 
+  var initialActivities=null;
   function load(force) {
     if (loading) return loading;
     if (!force && Date.now() - loadedAt < 20000) return Promise.resolve();
-    loading = D.ready().then(function () { return Promise.all([D.load("inquiries").catch(function () { return []; }), D.load("activities").catch(function () { return []; }), D.load("mail").catch(function () { return []; }), D.load("chats").catch(function () { return []; })]); }).then(function (r) {
+    var first=!force&&initialActivities;
+    initialActivities=null;
+    loading = D.ready().then(function () { return Promise.all([D.load("inquiries").catch(function () { return []; }), (first ? first.then(function(records){return records||D.load("activities");}) : D.load("activities")).catch(function () { return []; }), D.load("mail").catch(function () { return []; }), D.load("chats").catch(function () { return []; })]); }).then(function (r) {
       mailN = (r[2] || []).filter(function (m) { return m.folder === "in" && !m.read; }).length;
       chatN = (r[3] || []).reduce(function (a, c) { return a + (+c.unread || 0); }, 0);
       items = r[0].sort(function (a, b) { return String(b.at || b._created).localeCompare(String(a.at || a._created)); });
@@ -77,7 +80,10 @@
     if(window.NDGlobal&&typeof NDGlobal[target]==='function'){NDGlobal[target]();return}
     if(['naemi','nc','sdelki','dogovori','brokeri','kompanii','poshta','chat'].indexOf(target)<0)return;
     var url='crm-'+target+'.html';
-    if(location.pathname.endsWith('/'+url))return;
+    if(location.pathname.endsWith('/'+url)){
+      if(target==='naemi')window.dispatchEvent(new CustomEvent('nd-rentals-list'));
+      return;
+    }
     if(window.goTo)goTo(url);else location.href=url;
   }
   function render() {
@@ -195,7 +201,9 @@
       return { key: row[2], title: row[0], run: function () { navigate(i); } };
     });
   }
-  window.NDInquiries = { menuItems: menuItems, open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { load(); }); else load();
-  window.addEventListener("nd-data-changed", function () { loadedAt = 0; });
+  window.NDInquiries = { useHomeActivities:function(promise){if(!loadedAt&&!loading)initialActivities=promise;}, menuItems: menuItems, open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
+  // Първо се рисува текущата страница. Отварянето на панела продължава да зарежда веднага.
+  function warmBadges(){setTimeout(function(){load();},700)}
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",warmBadges); else warmBadges();
+  window.addEventListener("nd-data-changed", function () { loadedAt = 0; initialActivities=null; });
 })();

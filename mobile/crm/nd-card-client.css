@@ -247,3 +247,117 @@ html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] .nd-dw {grid-column:1}
   html body.nd-clients #mwin #mcv .m-actions .ma {min-width:0;padding:6px;min-height:42px}
   html body.nd-clients #mwin #mcv:not(.tab) {grid-template-rows:auto auto auto auto auto!important}
 }
+
+/* Същите пропорции като при имота. Горният ред е единен профил с две части. */
+html.nc-nav-ready body.nd-clients #mwin.full {border:0!important;border-radius:0!important}
+html body.nd-clients #mwin #mscroll {container-type:inline-size}
+html body.nd-clients #mwin #mcv:not(.tab),html body.nd-clients #mwin #mcv.tab {
+  grid-template-columns:minmax(0,53fr) minmax(0,17fr) minmax(0,30fr)!important;
+  grid-template-areas:"profile specs specs" "tabs tabs tabs" "data data prefs" "data data activity"!important;
+  min-height:0;align-content:start!important;
+  grid-template-rows:auto auto auto auto!important;gap:max(7px,.73cqi)!important;
+}
+html body.nd-clients #mwin #mcv.tab {grid-template-areas:"profile specs specs" "tabs tabs tabs" "form form form"!important;grid-template-rows:auto auto auto!important}
+html body.nd-clients #mwin #mcv .v3-prof {
+  --photo-width:73%;min-height:clamp(224px,22cqi,386px);gap:1cqi;
+  align-items:center;--photo:var(--nc-office);
+}
+html body.nd-clients #mwin #mcv .v3-prof::before {
+  background-position:56% center!important;
+  mask-image:linear-gradient(90deg,transparent 1%,#0004 27%,#000b 57%,#000 85%)!important;
+}
+html body.nd-clients #mwin #mcv .v3-pn {max-width:71%;gap:8px}
+html body.nd-clients #mwin #mcv .v3-line .m-name {font:900 clamp(23px,2.52cqi,48px)/.99 var(--nc-display)!important;letter-spacing:-.03em;color:#151110!important}
+html body.nd-clients #mwin #mcv .v3-cav {width:clamp(52px,5.3cqi,94px)}
+html body.nd-clients #mwin #mcv .v3-meta {color:#261a14;background:#fff9f18f;border-radius:5px}
+html body.nd-clients #mwin #mcv #m-specs {
+  grid-template-columns:repeat(2,minmax(0,1fr));align-content:stretch;gap:6px;
+  position:relative;isolation:isolate;padding:9px!important;
+  background:var(--nc-panel);border-radius:clamp(12px,1.06vw,22px);box-shadow:var(--card-glass);overflow:hidden;
+}
+html body.nd-clients #mwin #mcv #m-specs::before {
+  content:"";position:absolute;inset:0 0 0 auto;width:55%;z-index:-1;background:var(--nc-summary) center/cover;
+  mask-image:linear-gradient(90deg,transparent,#0008 54%,#000);
+}
+html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk] {min-height:58px!important}
+html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=budget]{
+  grid-column:1/-1;background:linear-gradient(90deg,#fffcf8 20%,#fffaf4be 53%,transparent 86%)!important;
+  border:none!important;box-shadow:none!important;padding-left:9px!important;padding-right:98px!important
+}
+html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=budget]>.dl svg{display:none}
+html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=budget] .dvv:not(.emp) {
+  font:900 clamp(26px,3.2cqi,55px)/1.07 var(--nc-display)!important;color:#ae0826!important;letter-spacing:-.04em;
+  width:fit-content;background:#fffcf89c;border-radius:4px;padding-right:5px!important
+}
+html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=status]{grid-column:1/-1}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk]>.dl {font:700 clamp(13px,1.06cqi,18px)/1.13 var(--nc-condensed)!important;color:#531621!important}
+html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] :is(.dvv,.dro) {font-size:clamp(16px,1.44cqi,25px)!important}
+html body.nd-clients #mwin #mcv .m-actions .ma {min-height:max(42px,3.7cqi);font:700 clamp(15px,1.22cqi,22px)/1.1 var(--nc-condensed)!important}
+html body.nd-clients #mwin #mcv .m-data {--photo-width:52%}
+html body.nd-clients #mwin #mcv .m-data #m-fields {width:100%!important}
+html body.nd-clients #mwin #mcv .m-data #m-fields .dmain{gap:0!important;border-radius:10px;overflow:hidden}
+html body.nd-clients #mwin #mcv .m-data #m-fields .ditem[data-fk]{
+  border:none!important;box-shadow:none!important;border-radius:0!important;border-bottom:1px solid #77412832!important;
+  background:linear-gradient(90deg,#fffdfaeb,#fffcf4da)!important;
+}
+html body.nd-clients #mwin #mcv .m-act #m-acts {max-width:100%!important}
+html body.nd-clients #mwin #mcv .m-act .mall {position:static;order:2;align-self:start;margin:0}
+html body.nd-clients #mwin #mcv .mpanel .mtitle {
+  display:flex!important;min-width:0;align-items:center;gap:7px;letter-spacing:-.04em;flex-wrap:wrap;
+  font:800 clamp(19px,1.8cqi,32px)/1.12 var(--nc-display)!important;color:#151110!important;
+}
+html body.nd-clients #mwin #mcv .mpanel .mtitle .nc-edit {
+  border-radius:10px;border:1px solid #dec8b6;padding:6px 11px;background:#fffaf4;color:#81162c;
+  box-shadow:0 2px 6px #42151e1f;margin-left:auto;cursor:pointer;min-height:40px;
+  font:700 16px/1.1 var(--nc-condensed);letter-spacing:0;
+}
+html body.nd-clients #mwin #mcv .mpanel .mtitle .nc-edit:hover {background:var(--nc-satin);color:#fffaf3}
+html body.nd-clients #mwin #mcv .m-data .m-notes {
+  position:relative!important;inset:auto!important;margin:4px 0 0;width:100%!important;
+  border:0!important;border-top:1px solid #7143284d!important;border-radius:0!important;
+  padding:12px 0 0!important;box-shadow:none!important;background:none!important;
+}
+html body.nd-clients #mwin #mcv .m-notes .mtitle {position:static!important;height:auto!important;padding:0!important;min-height:42px}
+html body.nd-clients #mwin #mcv .m-notes .mtitle svg {width:1.24em;height:1.24em;color:#960b26!important}
+html body.nd-clients #mwin #mcv .m-notes .nstate {position:static!important;font:700 15px var(--nc-condensed)}
+html body.nd-clients #mwin #mcv .m-notes .nbox[hidden] {display:none!important}
+html body.nd-clients #mwin #mcv .m-notes .nc-note-text {
+  width:67%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.38;
+  color:#251916;font:500 clamp(16px,1.35cqi,24px)/1.38 var(--nc-sans);background:#fffaf4b3;padding:6px;border-radius:7px;
+}
+@media (max-width:1120px) {
+  html body.nd-clients #mwin #mcv .m-act .arow {grid-template-columns:22px minmax(0,1fr);grid-template-areas:"ic tm" "ic at";gap:3px 6px}
+}
+@media(max-width:920px){
+  html body.nd-clients #mwin #mcv:not(.tab) {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-template-areas:"profile profile" "specs specs" "tabs tabs" "data data" "prefs activity"!important;
+    grid-template-rows:auto auto auto auto auto!important
+  }
+  html body.nd-clients #mwin #mcv.tab {grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"profile" "specs" "tabs" "form"!important;grid-template-rows:auto auto auto auto!important}
+  html body.nd-clients #mwin #mcv .v3-prof{min-height:158px;gap:8px;border-radius:14px 14px 0 0!important;box-shadow:none!important;border-bottom:none!important}
+  html body.nd-clients #mwin #mcv #m-specs{
+    margin-top:-10px!important;border-radius:0 0 14px 14px;padding-top:0!important;
+    box-shadow:none;grid-template-columns:repeat(3,minmax(0,1fr));background:#f7ede5;
+  }
+  html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=status]{grid-column:auto}
+  html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=budget]{grid-column:auto;padding-right:6px!important}
+  html body.nd-clients #mwin #mcv #m-specs::before {display:none}
+  html body.nd-clients #mwin #mcv .mpanel .mtitle .nc-edit {font-size:15px;padding-inline:8px}
+}
+@media(max-width:600px){
+  html body.nd-clients #mwin #mcv:not(.tab) {grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"profile" "specs" "tabs" "data" "prefs" "activity"!important}
+  html body.nd-clients #mwin #mcv #m-specs {grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding-inline:6px!important}
+  html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=budget]{grid-column:1/-1}
+  html body.nd-clients #mwin #mcv #m-specs .ditem[data-fk=status]{grid-column:1/-1}
+  html body.nd-clients #mwin #mcv .m-notes .nc-note-text {width:100%;background:#fffcf5e3}
+  html body.nd-clients #mwin #mcv .v3-line .m-name {font-size:24px!important}
+  html body.nd-clients #mwin #mcv .m-data #m-fields .dmain {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html body.nd-clients #mwin #mcv .m-data #m-fields :is(.ditem[data-fk=email],.ditem[data-fk=phone]){grid-column:1/-1}
+}
+@media(min-width:921px) {
+  html body.nd-clients #mwin #mcv:not(.tab) {
+    grid-template-rows:minmax(auto,1.35fr) auto minmax(auto,1fr) minmax(auto,1fr)!important;
+    min-height:min(100%,85cqi)!important;align-content:stretch!important;
+  }
+}

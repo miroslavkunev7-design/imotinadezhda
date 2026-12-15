@@ -382,13 +382,24 @@
     W.classList.remove("show"); W.hidden = true; cur = null;
     document.body.appendChild(W); W.classList.remove("inline"); W.classList.remove("tabbed"); W.setAttribute("role", "dialog"); W.setAttribute("aria-modal", "true"); inlineHost = null;
   }
+  // The deals editor and temporary dialogs share one window. Keep its actual
+  // controls, listeners and draft until the dialog closes, without a second load.
+  var parkedDeals = null;
   function open(o) {
     if (!W) build();
     dismissDocument(false);
     clearTimeout(closeTimer);
-    cur = o; last = document.activeElement;
     /* inline: the window lives inside a page element (the Сделки page) instead of floating over it */
     if (o.inline === undefined && defaultInline && document.contains(defaultInline)) { o.inline = defaultInline; o._tab = true; }
+    var restore = parkedDeals && parkedDeals.form === o ? parkedDeals : null;
+    if (o.inline && o.inline.id === "dhost") parkedDeals = null;
+    if (!o.inline && cur && inlineHost && inlineHost.id === "dhost") {
+      var body = q("nd-f-body");
+      parkedDeals = { form: cur, body: body, last: last, error: q("nd-f-err").textContent,
+        style: W.style.cssText, canvas: cv.style.cssText, classes: W.className };
+      body.replaceWith(body.cloneNode(false));
+    }
+    cur = o; last = document.activeElement;
     if (o.inline && o.inline !== inlineHost) { inlineHost = o.inline; inlineHost.appendChild(W); W.classList.add("inline"); W.removeAttribute("aria-modal"); W.setAttribute("role", "region"); }
     else if (!o.inline && inlineHost) { inlineHost = null; document.body.appendChild(W); W.classList.remove("inline"); W.classList.remove("tabbed"); W.setAttribute("role", "dialog"); W.setAttribute("aria-modal", "true"); }
     W.classList.toggle("tabbed", !!(o.inline && o._tab)); if (o._tab) setFull(false);
@@ -404,9 +415,20 @@
     W.hidden = false;
     if (inlineHost) { W.classList.add("show"); }
     else { back.hidden = false; document.documentElement.classList.add("locked"); fit(); scroll.scrollTop = 0; requestAnimationFrame(function () { if (cur !== o) return; back.classList.add("show"); W.classList.add("show"); fit(); W.focus({ preventScroll: true }); }); }
+    if (restore) {
+      q("nd-f-body").replaceWith(restore.body);
+      q("nd-f-err").textContent = restore.error;
+      last = restore.last; W.className = restore.classes;
+      W.style.cssText = restore.style; cv.style.cssText = restore.canvas;
+      if (restore.pending) restore.pending();
+      return { q: q, get: get, num: num, close: close, refit: fit };
+    }
     var vm = wantsView(o);
-    if (o.ready) o.ready({ q: q, get: get, num: num, body: q("nd-f-body"), refit: fit, isCurrent: function () { return cur === o; }, rerender: function (h) {
-      if (cur !== o) return;
+    if (o.ready) o.ready({ q: q, get: get, num: num, body: q("nd-f-body"), refit: fit, isCurrent: function () { return cur === o; }, rerender: function renderBody(h) {
+      if (cur !== o) {
+        if (parkedDeals && parkedDeals.form === o) parkedDeals.pending = function () { renderBody(h); };
+        return;
+      }
       var editing = {}; if (vm) [].forEach.call(q("nd-f-body").querySelectorAll(".ndg.editing .ndg-h"), function (x) { editing[x.textContent] = 1; });
       q("nd-f-body").innerHTML = h; if (o.ready2) o.ready2();
       if (vm) { viewAll(q("nd-f-body"), true); [].forEach.call(q("nd-f-body").querySelectorAll(".ndg.view .ndg-h"), function (x) { if (editing[x.textContent]) editGroup(x.parentNode); }); }
@@ -426,6 +448,10 @@
     if (!other) document.documentElement.classList.remove("locked");
     if (o && o.onClose) o.onClose();
     if (last && last.focus) last.focus({ preventScroll: true });
+    if (parkedDeals && !cur) {
+      back.hidden = true; W.hidden = true; setFull(false);
+      open(parkedDeals.form);
+    }
   }
 
   /* section card: ribbon header, blended photo on the left, inline label/field rows */
@@ -612,8 +638,15 @@
     });
   }
   function changePropertyView(e, href) {
+    if (href === "crm-naemi.html" && location.pathname.endsWith("/crm-naemi.html")) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.dispatchEvent(new CustomEvent("nd-rentals-list"));
+      return true;
+    }
     if (!/crm-imoti\.html$/.test(location.pathname) || (href !== "crm-imoti.html" && href !== "crm-imoti.html#archive")) return false;
     e.preventDefault();
+    e.stopPropagation();
     var archive = href === "crm-imoti.html#archive", hash = archive ? "#archive" : "";
     if (location.hash !== hash) history.pushState(history.state, "", location.pathname + location.search + hash);
     syncPropertyLinks();
@@ -688,7 +721,7 @@
       if (window.NDLux && window.NDLux.rail) window.NDLux.rail(side);
       side.addEventListener("click", function (e) { if (e.target.closest("[data-ted]") && window.NDAsh) { e.preventDefault(); NDAsh.open(); } });
       /* warm the next pages while the pointer is over the menu */
-      side.addEventListener("mouseover", function (e) { var b = e.target.closest(".nv[data-href]"); if (!b || b._pf) return; b._pf = 1; var l = document.createElement("link"); l.rel = "prefetch"; l.href = b.getAttribute("data-href"); document.head.appendChild(l); });
+      side.addEventListener("mouseover", function (e) { var b = e.target.closest(".nv[data-href]"); if (!b || b._pf || navigator.connection?.saveData || /(^|-)2g/.test(navigator.connection?.effectiveType || "")) return; b._pf = 1; var l = document.createElement("link"); l.rel = "prefetch"; l.href = b.getAttribute("data-href"); document.head.appendChild(l); });
       return side;
     }
     function apply() {
@@ -739,7 +772,7 @@
         var a = document.createElement("a"); a.href = o[0]; if (cur === o[0]) a.className = "on";
         a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SI[o[2]] + "</svg><span>" + o[1] + "</span>";
         a.addEventListener("click", function (e) {
-          e.preventDefault(); close();
+          e.preventDefault(); e.stopPropagation(); close();
           visitProperty(e, o[0]);
         });
         pop.appendChild(a);

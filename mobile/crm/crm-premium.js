@@ -44,7 +44,11 @@
   }
   function boot() {
     if (!window.ND) return;
-    ND.ready().then(function () { return ND.load('brokers'); }).then(function (cards) { var mine = cards.filter(matches); if (mine.length === 1) paint(mine[0]); }).catch(function () {});
+    var initial=ND.ready().then(function () { return ND.load('brokers'); });
+    // Вторият аватар на Начало и Клиенти споделя само започналото четене.
+    window.NDInitialBrokerList=initial;
+    setTimeout(function(){if(window.NDInitialBrokerList===initial)delete window.NDInitialBrokerList;},0);
+    initial.then(function (cards) { var mine = cards.filter(matches); if (mine.length === 1) paint(mine[0]); }).catch(function () {});
   }
   addEventListener('nd-broker-updated', function (event) { paint(event.detail); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

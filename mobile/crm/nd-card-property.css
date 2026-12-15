@@ -2,11 +2,12 @@
 @layer nc-property {
 @media screen {
 #pwin.lx{--lx-font:var(--nc-condensed)!important;--lx-wine:#aa0926!important;--lx-ink:#181210!important;--lx-ink2:#291c1a!important;--lx-btn:var(--nc-satin)!important;--u:clamp(.89px,.074vw,1.3px)!important;position:fixed!important;inset:0 0 var(--nc-dock-h)!important;width:auto!important;height:auto!important;max-height:none!important;max-width:none!important;transform:none!important;padding:0!important;box-sizing:border-box!important}
-#pwin.lx #pscroll{position:absolute!important;inset:0!important;overflow-y:auto!important;overflow-x:hidden!important;pointer-events:auto!important;overscroll-behavior:contain!important;padding:0 .45vw .7vw var(--rail,0px)!important;background:linear-gradient(135deg,#60302c,#a37a58 38%,#532a25)!important;height:auto!important;max-height:none!important}
+#pwin.lx #pscroll{position:absolute!important;inset:0!important;overflow-y:auto!important;overflow-x:hidden!important;pointer-events:auto!important;overscroll-behavior:contain!important;padding:max(6px,.55vw) .45vw .7vw calc(var(--rail,0px) + .45vw)!important;background:linear-gradient(135deg,#60302c,#a37a58 38%,#532a25)!important;height:auto!important;max-height:none!important}
 html:not(.rail) #pwin.lx #pscroll{padding-inline:5px!important}
-#pwin.lx.full #pscroll{padding:4px!important}
-#pwin.lx.full .lx-card{margin:0!important}
-#pwin.lx .lx-card{position:relative!important;inset:auto!important;margin:var(--nc-mast) 0 0!important;height:auto!important;min-height:0!important;max-height:none!important;width:100%!important;border:2px solid #ffefccf5!important;border-radius:clamp(16px,2vw,37px)!important;padding:max(7px,.66vw) max(6px,.55vw) max(7px,.78vw)!important;background:var(--nc-frame)!important;box-shadow:var(--nc-frame-shadow)!important;overflow:visible!important;pointer-events:auto!important;transform:none!important;backdrop-filter:none!important}
+#pwin.lx.full{inset:0!important}
+html #pwin.lx.full #pscroll{padding:0!important}
+#pwin.lx.full .lx-card{margin:0!important;border-radius:0!important}
+#pwin.lx .lx-card{position:relative!important;inset:auto!important;margin:0!important;height:auto!important;min-height:0!important;max-height:none!important;width:100%!important;border:2px solid #ffefccf5!important;border-radius:clamp(16px,2vw,37px)!important;padding:max(7px,.66vw) max(6px,.55vw) max(7px,.78vw)!important;background:var(--nc-frame)!important;box-shadow:var(--nc-frame-shadow)!important;overflow:visible!important;pointer-events:auto!important;transform:none!important;backdrop-filter:none!important}
 #pwin.lx .lx-scroll{position:static!important;overflow:visible!important;height:auto!important;width:100%!important;padding:0!important}
 #pwin.lx #pmcv{width:100%!important;height:auto!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;gap:max(7px,.65vw)!important;container-type:inline-size!important;zoom:1!important;transform:none!important;font-family:var(--nc-condensed)!important}
 #pwin.lx .lx-top{display:grid!important;grid-template-columns:minmax(0,51.4fr) minmax(0,48.6fr)!important;height:auto!important;gap:5px!important;align-items:stretch!important}

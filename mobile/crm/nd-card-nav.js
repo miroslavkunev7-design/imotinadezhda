@@ -38,7 +38,7 @@
   ];
   const shortcuts = { 'Начало':'home', 'Имоти':'building', 'Клиенти':'users', 'Календар':'calendar' };
   const cards = [
-    '.mwin:not(.inline):not([hidden]):not(.fwin)', '#nd-fwin:not([hidden]) #ndq-docs',
+    '.mwin:not(.inline):not([hidden])',
     '#odpop:not([hidden])', '#odet:not(:empty):not([hidden])', '#v4-card:not([hidden]):not(:empty)',
     '.oflow.v3-open', '#nc-main .nc-pv', 'body.nd-agreements #dhost:not([hidden]) .ct-one',
     '.nd-bank:not(.inhost):not([hidden])'
@@ -113,7 +113,7 @@
           if (all) return all.run(event);
         }
         original.click();
-      }, original.matches('.on,[aria-current="page"]'));
+      }, original.matches('.on,[aria-current="page"]') && (title !== 'Имоти' || location.pathname.endsWith('/crm-imoti.html')));
     }
     const menu = add(nav,'Меню','menu',showMenu,!nav.querySelector('[aria-current]'));
     menu.setAttribute('aria-controls',sheet.id);
@@ -162,10 +162,11 @@
     },true);
     // Извън мащабираните платна, за да остане позицията спрямо видимия екран.
     document.body.append(nav,sheet);
+    root.classList.add('nc-nav-ready');
 
     // Страничният панел съдържа клонинги без обработчика за текущата страница.
     document.addEventListener('click', event => {
-      if (!root.matches('.rail.nc-card-open')) return;
+      if (!root.matches('.rail.nc-nav-ready')) return;
       const button = event.target.closest('#ndside .nv.on:not(.sb-dd):not([data-href])');
       if (!button) return;
       const original = Array.from(source.querySelectorAll('.nv')).find(b => b.dataset.nav === button.dataset.nav);
@@ -176,43 +177,30 @@
       }
     },true);
 
-    // В имот заглавната лента се движи заедно със съдържанието.
-    // Само видимата ѝ част заема място над фиксираното меню.
-    const scroll = document.getElementById('pscroll');
-    let rail = null, frame = 0, mastHeight = 0;
+    let frame = 0;
     function measureRail() {
       frame = 0;
-      if (!rail) return;
-      if (!mastHeight) mastHeight = scroll.querySelector('.lx-hdr')?.getBoundingClientRect().height || innerHeight;
-      const y = Math.max(0, Math.min(mastHeight, scroll.scrollTop)) + 'px';
-      if (rail.style.getPropertyValue('--nc-scroll') !== y) rail.style.setProperty('--nc-scroll',y);
+      const rail = document.getElementById('ndside');
+      if (!rail || !root.matches('.rail:not(.nc-card-open)')) return;
+      const offset = Math.max(0, window.scrollY) + 'px';
+      if (rail.style.getPropertyValue('--nc-scroll') !== offset) rail.style.setProperty('--nc-scroll',offset);
     }
     function updateRail() {
-      if (rail && !frame) frame = requestAnimationFrame(measureRail);
+      if (!frame && root.classList.contains('rail')) frame = requestAnimationFrame(measureRail);
     }
-    if (scroll) {
-      scroll.addEventListener('scroll',updateRail,{passive:true});
-      window.addEventListener('resize',() => { mastHeight = 0; updateRail(); });
-    }
+    window.addEventListener('scroll',updateRail,{passive:true});
+    window.addEventListener('resize',updateRail);
 
     function sync() {
-      const open = !!document.querySelector(cards);
-      // Класовете избягват преизчисляване на цялата страница при мерене на шрифтовете.
-      const mast = open && document.querySelector('#pwin:not([hidden]), #mwin:not([hidden])');
+      const open = root.classList.contains('nc-detail-open') || !!document.querySelector(cards);
+      const full = root.classList.contains('nc-detail-full') || !!document.querySelector('.mwin.full:not(.inline):not([hidden])');
+      const changed = root.classList.contains('nc-card-open') !== open;
       root.classList.toggle('nc-card-open',open);
-      root.classList.toggle('nc-card-mast',!!mast);
-      root.classList.toggle('nc-card-full',!!mast && mast.classList.contains('full'));
-      if (scroll) {
-        const next = mast && root.matches('.rail:not(.nc-card-full)') ? document.getElementById('ndside') : null;
-        if (next !== rail) {
-          if (rail) rail.style.removeProperty('--nc-scroll');
-          rail = next;
-          mastHeight = 0;
-          updateRail();
-        }
-      }
-      if (sheet.open && (!open || root.classList.contains('rail'))) sheet.close();
+      root.classList.toggle('nc-card-full',full);
+      if (changed && !open) updateRail();
+      if (sheet.open && (full || root.classList.contains('rail'))) sheet.close();
     }
+    updateRail();
     const observer = new MutationObserver(records => {
       if (records.some(r => r.type === 'childList' || r.attributeName === 'hidden' ||
           r.target === root || r.target.matches('.oflow,.mwin,.nd-bank'))) sync();

@@ -81,7 +81,11 @@
         if (ed) { editing = list.filter(function (x) { return x.id === ed.getAttribute("data-ed"); })[0]; ctx.rerender(form(editing)); var t = ctx.q("s-title"); if (t) t.scrollIntoView({ behavior: "smooth", block: "center" }); }
       };
     }
-    if (!opts.inline && !/crm-sdelki\.html/.test(location.pathname)) { location.href = "crm-sdelki.html" + (opts.focusNew ? "#new" : ""); return; }
+    if (!opts.inline) {
+      if (window.NDDealsAPI && window.NDDealsAPI.showList && !opts.focusNew) window.NDDealsAPI.showList();
+      else go("crm-sdelki.html" + (opts.focusNew ? "#new" : ""));
+      return;
+    }
     U.open({
       inline: opts.inline || null, _tab: !!(opts.inline && opts.prop_id),
       title: "Сделки", icon: "handshake", photo: "nd/ph11.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true, required: ["s-title"],
@@ -89,8 +93,9 @@
         if (opts.prop_id) selectedProperty = props.find(function (p) { return p.id === opts.prop_id; }) || null;
         x.rerender(form());
         var target=location.hash.slice(1);
-        if(opts.inline&&/^deal=/.test(target)){
-          var chosen=list.find(function(d){return "deal="+encodeURIComponent(d.id)===target});
+        if(!window.NDDeals4 && opts.inline && opts.inline.id==="dhost" && /^(?:deal|id)=/.test(target)){
+          var query=new URLSearchParams(target), targetId=query.get("id")||query.get("deal");
+          var chosen=list.find(function(d){return String(d.id)===targetId});
           if(chosen){
             history.replaceState(history.state,"",location.pathname+location.search);
             setTimeout(function(){
@@ -289,7 +294,7 @@
           var dl = r[1].filter(function (d) { return d.deadline && ["Приключена", "Отказана"].indexOf(d.stage) < 0 && d.deadline <= wk; }).sort(function (a, b) { return a.deadline.localeCompare(b.deadline); });
           x.rerender(
             '<div class="wide" id="g-ntf">' +
-            section("Събития – следващите 7 дни", "calendar-check", ev.map(function (e) { return row("calendar-check", e.title, (e.client || "") + (e.prop ? " · " + e.prop : ""), (e.date === today ? "днес" : U.bgDate(e.date + "T00:00")) + " " + (e.from || ""), '<button type="button" data-go="crm-kalendar.html" aria-label="Към календара">' + ic("chev-r") + "</button>"); }), "Няма предстоящи събития.") +
+            section("Събития – следващите 7 дни", "calendar-check", ev.map(function (e) { return row("calendar-check", e.title, (e.client || "") + (e.prop ? " · " + e.prop : ""), (e.date === today ? "днес" : U.bgDate(e.date + "T00:00")) + " " + (e.from || ""), '<button type="button" data-go="crm-kalendar.html' + (e.id ? '#id=' + encodeURIComponent(e.id) : '') + '" aria-label="Към календара">' + ic("chev-r") + "</button>"); }), "Няма предстоящи събития.") +
             section("Срокове по сделки", "handshake", dl.map(function (d) { return row(d.deadline < today ? "circle-x" : "handshake", d.title, (d.client || "") + " · " + d.stage, (d.deadline < today ? "просрочен " : "до ") + U.bgDate(d.deadline + "T00:00")); }), "Няма наближаващи срокове.") +
             "</div>");
           var b = x.q("g-ntf");
@@ -306,10 +311,10 @@
             toggle.onclick=function(){seen=!seen;unread+=seen?-1:1;try{localStorage.setItem(key,seen?"1":"0")}catch(ignore){}paint();count()};
             row.querySelector(".tx").appendChild(toggle);
             if(index>=ev.length&&record.id){
-              var link=document.createElement("button");link.type="button";link.dataset.go="crm-sdelki.html#deal="+encodeURIComponent(record.id);link.setAttribute("aria-label","Отвори сделката");link.innerHTML=ic("chev-r");row.appendChild(link);
+              var link=document.createElement("button");link.type="button";link.dataset.go="crm-sdelki.html#id="+encodeURIComponent(record.id);link.setAttribute("aria-label","Отвори сделката");link.innerHTML=ic("chev-r");row.appendChild(link);
             }
           });count();
-          if (b) b.onclick = function (e) { var g = e.target.closest("[data-go]"); if (g) go(g.getAttribute("data-go")); };
+          if (b) b.onclick = function (e) { var g = e.target.closest("[data-go]"); if (g) { var url = g.getAttribute("data-go"); U.close(); go(url); } };
 
         }).catch(function () { x.rerender('<div class="wide ndempty" role="alert">Известията не се заредиха. Затворете прозореца и опитайте отново.</div>'); });
       }
@@ -482,7 +487,7 @@
 
   var NAV = { "Сделки": deals, "Документи": documents, "Договори": function () { if (!location.pathname.endsWith("/crm-dogovori.html")) location.href = "crm-dogovori.html"; }, "Отчети": reports };
   function profile() { settings(true); }
-  var MSG = { "Моят профил": profile, "Известия": notifications, "Търсене": search, "Настройки": settings, "Сделки": deals, "Нова сделка": function () { deals({ focusNew: true }); }, "Калкулатор": function () { deals({ focusCalc: true }); }, "Документи": documents, "Всички дейности": activities, "Банка": function () { U.bank({}); } };
+  var MSG = { "Моят профил": profile, "Известия": notifications, "Търсене": search, "Настройки": settings, "Сделки": deals, "Нова сделка": function () { deals({ focusNew: true }); }, "Калкулатор": calculator, "Документи": documents, "Всички дейности": activities, "Банка": function () { U.bank({}); } };
   document.addEventListener("click", function (e) {
     if (!e.target.closest) return;
     var n = e.target.closest("[data-nav]");
@@ -496,7 +501,16 @@
   function seenKey(record,event){
     return "nd-seen:"+((D.user||{}).id||"")+":"+(event?"event":"deal")+":"+record.id+":"+(record.deadline||record.date)+":"+(record.from||record.stage||"");
   }
-  D.ready().then(function(){return Promise.all([D.load("events"),D.load("deals")])}).then(function(r){
+  // Начало вече чете същите записи за обзора. Използваме ги само за първия брояч.
+  var overviewPage=location.pathname.endsWith("/crm-nachalo.html");
+  var initialCounts=overviewPage ? D.ready().then(function(){
+    return Promise.all(["events","deals"].map(function(k){return D.load(k).catch(function(){return null;});}));
+  }) : new Promise(function(resolve){setTimeout(resolve,450);}).then(function(){
+    return D.ready().then(function(){return Promise.all([D.load("events"),D.load("deals")]);});
+  });
+  if(overviewPage) window.NDGlobal.firstCounts=initialCounts;
+  initialCounts.then(function(r){
+    if (!r[0] || !r[1]) return;
     var t=iso(),end=iso(new Date(Date.now()+7*864e5));
     function fresh(record,event){try{return localStorage.getItem(seenKey(record,event))!=="1"}catch(ignore){return true}}
     var n=r[0].filter(function(e){return e.date>=t&&e.date<=end&&fresh(e,true)}).length+r[1].filter(function(d){return d.deadline&&d.deadline<=end&&["Приключена","Отказана"].indexOf(d.stage)<0&&fresh(d,false)}).length;

@@ -94,7 +94,9 @@
     p.pics = p.pics || []; p.docs = p.docs || []; p.videos = p.videos || [];
     var pendingPics = [], pendingDocs = [], pendingVids = [], removed = [], ctx;
     /* one ordered gallery: saved photos and new ones together; the first is the main photo; drag to reorder */
-    var gal = p.pics.map(function (path) { return { kind: "saved", path: path }; });
+    // Старите досиета понякога съдържат единична снимка. Оригиналните записи остават непокътнати.
+    var listedPics = Array.isArray(p.pics) ? p.pics : [p.pics];
+    var gal = listedPics.map(function (path) { return { kind: "saved", path: path }; });
     if (p.cover > 0 && gal[p.cover]) gal.unshift(gal.splice(p.cover, 1)[0]);
     p.cover = 0;
     var galleryClosed = false;
@@ -216,8 +218,10 @@
       }
       var cells = gal.map(function (g, i) {
         var label = "Снимка " + (i + 1), title = label + (g.name ? " · " + g.name : "");
+        var src = g.kind === "saved" ? (P.photoUrl || U.img)(g.path) : g.url;
+        var preview = src ? "url(" + JSON.stringify(src) + ")" : "none";
         return '<div class="p-photo-item" data-pi="' + i + '" data-photo-state="' + (g.kind === "saved" ? "saved" : g.wmState) + '" role="group" aria-label="' + esc(title) + '" draggable="false">' +
-          '<div class="ph' + (i === 0 ? " cover" : "") + (g.kind === "new" ? " new" : "") + '" style="background-image:url(' + esc(g.kind === "saved" ? U.img(g.path) : g.url) + ')" title="Задръжте и влачете, за да смените реда. Първата снимка е корица.">' +
+          '<div class="ph' + (i === 0 ? " cover" : "") + (g.kind === "new" ? " new" : "") + '" style="background-image:' + esc(preview) + '" title="Задръжте и влачете, за да смените реда. Първата снимка е корица.">' +
           (i === 0 ? '<span class="ph-main">Основна</span>' : '<span class="ph-n">' + (i + 1) + "</span>") + '<button type="button" data-rmpic="' + i + '" aria-label="Премахни снимка ' + (i + 1) + '">' + ic("trash-2") + "</button></div>" +
           '<span class="p-photo-status" role="status" aria-live="polite" aria-label="' + label + '" aria-atomic="true">' + esc(photoText(g, i)) + "</span></div>";
       });

@@ -1,8 +1,8 @@
-/* Навигация само в отворена карта. */
+/* Навигация за страниците и отворените карти. */
 #nc-card-dock,#nc-card-sheet{display:none}
 @media screen{
 
- html.nc-card-open:not(.rail) #nc-card-dock{position:fixed;z-index:68;height:var(--nc-dock-h,calc(62px + env(safe-area-inset-bottom)));inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px max(5px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));background:linear-gradient(167deg,#a7354a,#770d2a 30%,#48091c 83%);border-top:1px solid #e8c58b;box-shadow:0 -3px 14px #30101d55;font:700 15px var(--nc-condensed, "Roboto Condensed", sans-serif)}
+ html.nc-nav-ready:not(.rail):not(.nc-card-full) #nc-card-dock{position:fixed;z-index:68;height:var(--nc-dock-h,calc(62px + env(safe-area-inset-bottom)));inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px max(5px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));background:linear-gradient(167deg,#a7354a,#770d2a 30%,#48091c 83%);border-top:1px solid #e8c58b;box-shadow:0 -3px 14px #30101d55;font:700 15px var(--nc-condensed, "Roboto Condensed", sans-serif)}
  #nc-card-dock a,#nc-card-dock button{font:inherit;min-height:53px;display:grid;align-content:center;justify-items:center;gap:3px;color:#fff9ed;background:transparent;border:1px solid transparent;text-decoration:none;padding:2px;border-radius:12px}
  #nc-card-dock [aria-current]{background:linear-gradient(#971d3a,#5c0b21);border-color:#e9be80;color:#ffe0a2}
  #nc-card-sheet[open]{display:block;position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,620px);max-width:100%;height:55vh;height:55dvh;max-height:100dvh;padding:0;border:1px solid #dec8a5;border-radius:23px 23px 0 0;color:#361d25;background:#fff8ee;box-shadow:0 -8px 40px #310b1f44;overflow:hidden;animation:nc-menu-rise .23s ease-out}
@@ -31,10 +31,10 @@
 @media (max-width:360px) {
   #nc-card-sheet .sheet-groups {padding-inline:9px;column-gap:8px}
   #nc-card-sheet .sheet-groups button {gap:5px;font-size:16px;padding-inline:3px}
-  html.nc-card-open:not(.rail) #nc-card-dock {font-size:13px}
+  html.nc-nav-ready:not(.rail):not(.nc-card-full) #nc-card-dock {font-size:13px}
 }
-html.nc-card-open:not(.rail) {--dockH:var(--nc-dock-h,62px)!important}
-html.nc-card-open:not(.rail) body #dock {visibility:hidden!important;pointer-events:none!important}
+html.nc-nav-ready:not(.rail) {--dockH:var(--nc-dock-h,62px)!important}
+html.nc-nav-ready:not(.rail) body #dock {display:none!important;visibility:hidden!important;pointer-events:none!important}
 html.nc-card-open:not(.rail) body .mwin.lxw:not(.inline):not(#pwin),
 html.nc-card-open:not(.rail) body #nd-fwin:has(#ndq-docs) {
   bottom:calc(var(--nc-dock-h,62px) + 6px)!important
@@ -42,7 +42,7 @@ html.nc-card-open:not(.rail) body #nd-fwin:has(#ndq-docs) {
 html.nc-card-open:not(.rail) .nd-bank:not(.inhost) {bottom:var(--nc-dock-h,62px)!important}
 html.nc-card-open:not(.rail) #ndq.show {bottom:calc(var(--nc-dock-h,62px) + 6px)}
 /* Запазваме съществуващата лента с нейните права, връзки и подменю. */
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail {
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail {
   position:fixed!important;bottom:0!important;height:auto!important;z-index:61!important;
   display:flex!important;visibility:visible!important;pointer-events:auto!important;
   background:
@@ -51,43 +51,47 @@ html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail {
     linear-gradient(90deg,#68091a,#780c20 38%,#5a0514 77%,#38030b), #500514!important;
   border:0!important;box-shadow:inset -3px 0 6px #31000b8a!important
 }
-html.nc-card-open.rail.nc-card-mast body.nd-frame.crm-shell #ndside.lx-rail {top:max(0px,calc(var(--nc-mast,17.9091vw) - var(--nc-scroll,0px)))!important}
-html.nc-card-open.rail.nc-card-mast body.nd-frame.crm-shell #ndside.lx-rail .sb-logo,
-html.nc-card-open.rail.lx-full body.nd-frame.crm-shell #ndside.lx-rail,
-html.nc-card-open.rail.nc-card-full body.nd-frame.crm-shell #ndside.lx-rail {display:none!important}
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav {
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail {top:max(0px,calc(var(--nh-edge,17.9091vw) - var(--nc-scroll,0px)))!important}
+html.nc-nav-ready.rail.nc-card-open body.nd-frame.crm-shell #ndside.lx-rail {top:0!important}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-logo,
+html.nc-nav-ready.rail.lx-full body.nd-frame.crm-shell #ndside.lx-rail,
+html.nc-nav-ready.rail.nc-card-full body.nd-frame.crm-shell #ndside.lx-rail {display:none!important}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav {
   flex:1 1 auto;min-height:0;gap:.1vw;padding:.72vw .86vw .3vw;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain
 }
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .sb-grp {min-height:52px}
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv {
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .sb-grp {min-height:52px}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv {
   min-height:52px!important;display:flex;gap:0;align-items:center;justify-content:center;
   padding:0!important;border:1px solid transparent!important;border-radius:1vw!important;
   font:700 clamp(15px,1.3vw,24px)/1.05 var(--nc-condensed,"Roboto Condensed",sans-serif)!important;
   color:#fff4ed!important;letter-spacing:-.03em;text-shadow:0 1px 2px #31000b!important;
   background:transparent!important;box-shadow:none!important
 }
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv>span:not(.nvq) {color:inherit!important;font:inherit!important;text-shadow:inherit!important}
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv:hover {background:#ffdead1c!important}
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv:is(.on,[aria-expanded=true],[aria-current=page]) {
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv>span:not(.nvq) {color:inherit!important;font:inherit!important;text-shadow:inherit!important}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv:hover {background:#ffdead1c!important}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv:is(.on,[aria-expanded=true],[aria-current=page]) {
   background:var(--nc-satin,#810e22)!important;border:2px solid #ffd498!important;color:#fff4ed!important;
   box-shadow:inset 0 0 8px #f6a05a88,0 0 1px 1px #f8d180,0 0 9px #ffa72bba!important
 }
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv>:is(svg.i,.sb-3d) {display:none!important}
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv::before {
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv>:is(svg.i,.sb-3d) {display:none!important}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv::before {
   content:""!important;display:block!important;position:static!important;flex:0 1 3.25vw;min-height:26px;
   width:4.8vw!important;height:3.25vw!important;background:var(--nc-symbol) center/contain no-repeat!important;
   transform:none!important;box-shadow:none!important;pointer-events:none
 }
-html.nc-card-open.rail #ndside .nv[data-nav="Начало"]{--nc-symbol:url(assets/nd-card/sidebar-home.png)}
-html.nc-card-open.rail #ndside .nv[data-nav="Имоти"]{--nc-symbol:url(assets/nd-card/sidebar-properties.png)}
-html.nc-card-open.rail #ndside .nv[data-nav="Клиенти"]{--nc-symbol:url(assets/nd-card/sidebar-clients.png)}
-html.nc-card-open.rail #ndside .nv[data-nav="Брокери"]{--nc-symbol:url(assets/nd-card/sidebar-brokers.png)}
-html.nc-card-open.rail #ndside .nv[data-nav="Календар"]{--nc-symbol:url(assets/nd-card/sidebar-calendar.png)}
-html.nc-card-open.rail #ndside .nv[data-nav="Компании"]{--nc-symbol:url(assets/nd-card/sidebar-companies.png)}
-html.nc-card-open.rail #ndside .nv[data-nav="Сделки"]{--nc-symbol:url(assets/nd-card/sidebar-deals.png)}
-html.nc-card-open.rail #ndside .nv[data-nav="Договори"]{--nc-symbol:url(assets/nd-card/sidebar-contracts.png)}
-html.nc-card-open.rail #ndside .nv[data-nav="Запитвания"]{--nc-symbol:url(assets/nd-card/sidebar-inquiries.png)}
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv .sb-chev {background:url(assets/nd-card/sidebar-chevron.png) center/contain no-repeat;top:29%;right:3%;width:1.25vw;height:1.25vw}
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv .sb-chev path {display:none}
-html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-foot {border:0;background:transparent}
-@media print {#nc-card-dock,#nc-card-sheet,html.nc-card-open.rail body.nd-frame.crm-shell #ndside.lx-rail {display:none!important}}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Начало"]{--nc-symbol:url(assets/nd-card/sidebar-home.png)}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Имоти"]{--nc-symbol:url(assets/nd-card/sidebar-properties.png)}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Клиенти"]{--nc-symbol:url(assets/nd-card/sidebar-clients.png)}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Брокери"]{--nc-symbol:url(assets/nd-card/sidebar-brokers.png)}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Календар"]{--nc-symbol:url(assets/nd-card/sidebar-calendar.png)}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Компании"]{--nc-symbol:url(assets/nd-card/sidebar-companies.png)}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Сделки"]{--nc-symbol:url(assets/nd-card/sidebar-deals.png)}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Договори"]{--nc-symbol:url(assets/nd-card/sidebar-contracts.png)}
+html.nc-nav-ready.rail #ndside .nv[data-nav="Запитвания"]{--nc-symbol:url(assets/nd-card/sidebar-inquiries.png)}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv .sb-chev {background:url(assets/nd-card/sidebar-chevron.png) center/contain no-repeat;top:29%;right:3%;width:1.25vw;height:1.25vw}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-nav .nv .sb-chev path {display:none}
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail .sb-foot {border:0;background:transparent}
+@media print {#nc-card-dock,#nc-card-sheet,html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside.lx-rail {display:none!important}}
+
+html.nc-nav-ready.nc-card-full {--nc-dock-h:0px!important}
+html.nc-nav-ready.nc-card-full #nc-card-dock{display:none!important}
