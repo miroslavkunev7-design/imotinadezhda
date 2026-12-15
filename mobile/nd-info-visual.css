@@ -49,7 +49,7 @@
     padding: 0;
   }
   body:has(> main.wrap > .calculator > #mortgage-form) .site-header .brand img {
-    content: url("/mobile/nd-visual/brand.svg");
+    content: url("/mobile/crm/assets/logo-v2.png");
     width: min(33vw, 11.5rem);
     height: auto;
   }

@@ -50,7 +50,6 @@
     [].forEach.call(document.querySelectorAll('[data-nav="Запитвания"]'), function (b) { var q = b.querySelector(".nvq"); if (!q) { q = document.createElement("b"); q.className = "nvq"; b.appendChild(q); } q.textContent = n || ""; q.hidden = !n; });
   }
   function when(t) { return t ? U.bgDateTime(t) : ""; }
-  var expandedMenu=false;
   var sections=[
     ['Наеми','house','naemi',6],['Ново строителство','building-2','nc','p43'],
     ['Сделки','handshake','sdelki','p31'],['Документи','file-pen','dogovori',21],
@@ -61,36 +60,19 @@
     ['Калкулатор','calculator','calculator',12],['Дейности','clock','activities','p33'],
     ['Моят профил','user-round','profile','p34'],['Настройки','settings','settings',6]
   ];
-  function more(){expandedMenu=true;build();render();requestAnimationFrame(function(){box.classList.add('show')});load().then(render)}
-  function showSections(){
-    var html='<div class="ndq-h"><h3>'+MENU+'Още</h3><button type="button" class="x" aria-label="Затвори">✕</button></div><div class="ndq-l"><div class="ndq-all">';
-    sections.forEach(function(a,i){
-      var count=a[2]==='inquiries'?items.filter(function(x){return x.status==='Ново'}).length:a[2]==='poshta'?mailN:a[2]==='chat'?chatN:0;
-      var icon=document.getElementById(a[1])?a[1]:'chev-r';
-      html+='<button type="button" data-section="'+i+'">'+ic(icon)+'<span>'+a[0]+'</span>'+(count?'<b>'+count+'</b>':'')+'</button>';
-    });
-    box.innerHTML=html+'</div></div>';
-  }
+  function more(){ window.NDSectionMenu?.open(); }
   function navigate(i){
     var a=sections[i];if(!a)return;
     var target=a[2];
     if(target==='inquiries'){show();return}
     hide();
+    if(window.NDRoutes && NDRoutes.has(target))return NDRoutes.open(target);
     if(target==='bank'){U.bank({});return}
     if(window.NDGlobal&&typeof NDGlobal[target]==='function'){NDGlobal[target]();return}
-    if(['naemi','nc','sdelki','dogovori','brokeri','kompanii','poshta','chat'].indexOf(target)<0)return;
-    var url='crm-'+target+'.html';
-    if(location.pathname.endsWith('/'+url)){
-      if(target==='naemi')window.dispatchEvent(new CustomEvent('nd-rentals-list'));
-      return;
-    }
-    if(window.goTo)goTo(url);else location.href=url;
   }
   function render() {
     if (!box) return;
-    box.setAttribute('aria-label',expandedMenu?'Още':'Запитвания');
-    box.classList.toggle('all-sections',expandedMenu);
-    if(expandedMenu){showSections();return}
+    box.setAttribute('aria-label','Запитвания');
     var h = '<div class="ndq-h"><h3>' + MENU + "Запитвания</h3>" + (items.length ? '<span class="n">' + items.filter(function (i) { return i.status === "Ново"; }).length + " нови</span>" : "") + '<button type="button" class="ndq-more" data-all-sections>Още</button><button type="button" class="x" aria-label="Затвори">✕</button></div><div class="ndq-l">';
     h += '<button type="button" class="ndq-i" data-add-inquiry><span class="ib">'+ic("mail")+'</span><b>Ново запитване</b></button>';
     var manual=items.map(function(i,k){
@@ -118,7 +100,6 @@
     document.body.appendChild(box);
     box.addEventListener("click", function (e) {
       if(e.target.closest('[data-all-sections]')){more();return}
-      var action=e.target.closest('[data-section]');if(action){navigate(Number(action.dataset.section));return}
       if (e.target.closest(".x")) { hide(); return; }
       if(e.target.closest("[data-add-inquiry]")){hide();manualForm();return} var q = e.target.closest("[data-q]"); if (q) { hide(); card(items[+q.getAttribute("data-q")]); return; }
       var c = e.target.closest("[data-c]"); if (c) { hide(); var id = c.getAttribute("data-c"); if (id) { if (window.goTo) goTo("crm-klienti.html#" + id); else location.href = "crm-klienti.html#" + id; } return; }
@@ -131,7 +112,7 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
     return box;
   }
-  function show() { expandedMenu=false;build(); render(); requestAnimationFrame(function () { box.classList.add("show"); }); load(true).then(render); }
+  function show() { build(); render(); requestAnimationFrame(function () { box.classList.add("show"); }); load(true).then(render); }
   function hide() { if (box) box.classList.remove("show"); }
   function toggle() { if (box && box.classList.contains("show")) hide(); else show(); }
 

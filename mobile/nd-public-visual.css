@@ -1,4 +1,4 @@
-@import url("./nd-chrome-visual.css?v=20261213c");
+@import url("./nd-chrome-visual.css?v=20261216logo1");
 /*
  * Public city, search, property and account views in ilj.html.
  * The application owns the header replacement, map, rails, layout and dialog states.
@@ -420,17 +420,6 @@
   #root .lightbox[role="dialog"] {
     background: linear-gradient(180deg, #23040e 0%, #130b0f 31%, #16090e 66%, #4b0018 100%);
     color: white;
-  }
-  #root .lightbox[role="dialog"]::before {
-    content: "";
-    position: absolute;
-    top: max(8px, env(safe-area-inset-top));
-    left: max(12px, env(safe-area-inset-left));
-    width: clamp(88px, 22vw, 122px);
-    aspect-ratio: 2.45;
-    background: #fffaf4ee url('/mobile/nd-visual/brand.svg') center / auto 88% no-repeat;
-    border-radius: 12px;
-    box-shadow: inset 0 1px #fffc;
   }
   #root .lightbox > img {
     border-color: transparent;
@@ -1122,7 +1111,6 @@
     object-fit:contain; object-position:50% 50%; padding:0; margin:0; border:0; border-radius:0; box-shadow:none;
     user-select:none; -webkit-user-select:none; touch-action:pinch-zoom; transform:none!important;
   }
-  #root .lightbox.nd-viewer::before {z-index:2; pointer-events:none; border-radius:2px; left:max(12px,env(safe-area-inset-left)); top:max(13px,env(safe-area-inset-top))}
   #root .lightbox.nd-viewer > :is(button,.gallery-count) {position:absolute; z-index:3; border-radius:2px; border:1px solid #e8c9969c; background:#420016dc; color:white; box-shadow:0 2px 6px #13000738}
   #root .lightbox.nd-viewer .modal-close {top:max(13px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); width:44px; height:44px}
   #root .nd-viewer .nd-frame-mode {display:none;right:calc(max(12px,env(safe-area-inset-right)) + 54px); top:max(13px,env(safe-area-inset-top)); min-height:44px; padding:7px 12px; font:700 15px/1.1 Arial,sans-serif}
@@ -1141,7 +1129,6 @@
   }
 }
 @media screen and (max-width:355px) {
-  #root .lightbox.nd-viewer::before {width:72px}
   #root .nd-viewer .nd-frame-mode {font-size:13px;padding:7px 9px}
 }
 

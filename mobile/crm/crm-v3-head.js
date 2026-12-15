@@ -8,8 +8,11 @@
   }
   function alignHeader(cv, top) {
     var r=cv.getBoundingClientRect();
-    if (!r.width || !cv.clientWidth) return;
-    var zoom=r.width/cv.clientWidth;
+    if (!r.width) return;
+    // clientWidth е закръглено и не включва лентата за превъртане.
+    // Използваме действителния мащаб и за дробни ширини на разделен екран.
+    var zoom=cv.currentCSSZoom || parseFloat(cv.style.zoom) || r.width/cv.offsetWidth;
+    if (!(zoom>0 && isFinite(zoom))) return;
     var w=$root.clientWidth || innerWidth;
     var h=w*(w<600 ? .419 : 394/2200);
     if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)
@@ -58,6 +61,7 @@
   }
 
   function boot() {
+    if ($root.classList.contains('mini')) return;
     var cv=document.getElementById('canvas'), top=document.querySelector('#canvas > .top');
     if(!cv || !top) return;
     var title=top.querySelector('.hero-title'), sub=top.querySelector('.hero-sub');
@@ -67,11 +71,29 @@
       caption.append(title,sub);
       top.appendChild(caption);
     }
+    var pending=0;
     function run(){alignHeader(cv,top);measure()}
+    function settle(){
+      if(pending)return;
+      pending=requestAnimationFrame(function(){pending=0;run()});
+    }
     run();
     watchCards(cv);
-    if (window.ResizeObserver) new ResizeObserver(run).observe(cv);
+    // При завъртане и Split View страницата и страничното меню могат
+    // да променят мащаба и отстъпа след resize, без нов размер на платното.
+    if (window.ResizeObserver) {
+      var sizes=new ResizeObserver(settle);
+      sizes.observe(cv);
+      sizes.observe(cv.parentElement);
+    }
+    if (window.MutationObserver) {
+      var geometry=new MutationObserver(settle);
+      geometry.observe(cv,{attributes:true,attributeFilter:['style','class']});
+      geometry.observe($root,{attributes:true,attributeFilter:['class']});
+    }
     addEventListener('resize',run);
+    addEventListener('orientationchange',settle);
+    if(window.visualViewport)window.visualViewport.addEventListener('resize',settle);
     addEventListener('pageshow',run);
     addEventListener('load',run);
   }

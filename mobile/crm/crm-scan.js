@@ -348,7 +348,7 @@
   }
 
   /* Всяка нова снимка на имот: 1) агентът търси чужди логота/стикери/надписи и ги премахва (Gemini; при неуспех – изрязва ръба
-     или замазва мястото), 2) нашето лого – бледо, в средата на снимката, 3) до 2000 px. Работи на опашка по 3 снимки. */
+     или замазва мястото), 2) нашето лого – полупрозрачно, в по-свободен ъгъл, 3) до 2000 px. Работи на опашка по 3 снимки. */
   var logoP = null;
   function logo() {
     if (!logoP) logoP = loadImg("/mobile/crm/assets/logo-v2.png").catch(function () {
@@ -436,18 +436,6 @@
       return { checked: true, n: blurAreas(c, r.areas || []) };
     }).catch(function () { return { checked: false, n: 0 }; });
   }
-  /* „според кадъра“: логото отива в по-спокойния от двата долни ъгъла (при равенство – вдясно) */
-  function calmCorner(c, lw, lh, m) {
-    var W = c.width, H = c.height, y0 = Math.max(0, Math.round(H - lh - m)), g = c.getContext("2d");
-    function busy(x0) {
-      var w = Math.max(2, Math.round(lw)), h = Math.max(2, Math.round(lh)), d;
-      try { d = g.getImageData(Math.round(x0), y0, w, h).data; } catch (e) { return 0; }
-      var st = Math.max(1, Math.round(w / 60)), s = 0, n = 0, L = function (i) { return d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; };
-      for (var y = 0; y < h - st; y += st) for (var x = 0; x < w - st; x += st) { var i = (y * w + x) * 4, l = L(i); s += Math.abs(l - L(i + st * 4)) + Math.abs(l - L(i + st * w * 4)); n++; }
-      return n ? s / n : 0;
-    }
-    return busy(m) < busy(W - lw - m) * 0.8 ? "left" : "right";
-  }
   function watermark(file, opt) {
     opt = opt || {};
     return queue(function () {
@@ -458,16 +446,18 @@
           return cleanLogos(c).then(function (c) {
             return (opt.windows ? blurWindows(c) : Promise.resolve(null)).then(function (win) {
             var W = c.width, H = c.height, g = c.getContext("2d");
-            /* нашето лого – вече не в средата, а долу вдясно или долу вляво, според кадъра (15.12.2026) */
-            var lw = Math.min(W * 0.24, H * 0.30 * 1174 / 610), lh = lw * 610 / 1174, u = Math.max(W, H) / 1000, m = Math.max(W, H) * 0.022;
-            var side = calmCorner(c, lw, lh, m), x = side === "left" ? m : W - lw - m, y = H - lh - m;
-            g.save(); g.globalAlpha = 0.6; g.shadowColor = "rgba(255,255,255,.98)"; g.shadowBlur = 14 * u;
-            g.drawImage(r[1], x, y, lw, lh); g.drawImage(r[1], x, y, lw, lh); g.globalAlpha = 0.9; g.shadowBlur = 0; g.drawImage(r[1], x, y, lw, lh); g.restore();
+            var pos = window.NDPhotoMark(W,H,r[1].naturalWidth,r[1].naturalHeight,function(x,y,w,h) {
+              return {data:g.getImageData(x,y,w,h).data, width:w, start:0};
+            });
+            g.save();
+            g.globalAlpha = pos.opacity;
+            g.drawImage(r[1], pos.x, pos.y, pos.w, pos.h);
+            g.restore();
             return new Promise(function (ok, bad) {
               c.toBlob(function (b) {
                 if (!b || !b.size) return bad(new Error("Неуспешна обработка на снимката с логото."));
                 var out = new File([b], (file.name || "photo").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
-                out.ndLogo = side; out.ndWindows = win;   /* за съобщението под снимката */
+                out.ndLogo = pos.corner; out.ndWindows = win;   /* за съобщението под снимката */
                 ok(out);
               }, "image/jpeg", 0.88);
             });

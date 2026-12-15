@@ -621,11 +621,11 @@
     run(); return run;
   }
 
-  var propertyMenu = [
-    ["crm-imoti.html", "Всички имоти", "home"],
-    ["crm-naemi.html", "Управление на наеми", "key"],
-    ["crm-imoti.html#archive", "Архив имоти", "archive"],
-    ["crm-nc.html", "Ново строителство", "building"]
+  var propertyMenu = !window.NDRoutes ? [] : [
+    [NDRoutes.href("imoti"), "Всички имоти", "home"],
+    [NDRoutes.href("naemi"), "Управление на наеми", "key"],
+    [(NDRoutes.href("imoti"))+"#archive", "Архив имоти", "archive"],
+    [NDRoutes.href("nc"), "Ново строителство", "building"]
   ];
   function currentPropertyLink() {
     var page = location.pathname.split("/").pop();
@@ -633,7 +633,7 @@
   }
   function syncPropertyLinks() {
     var current = currentPropertyLink();
-    document.querySelectorAll("#ndside .sb-subi, #nd-mimo a").forEach(function (a) {
+    document.querySelectorAll("#ndside .sb-subi").forEach(function (a) {
       a.classList.toggle("on", a.getAttribute("href") === current);
     });
   }
@@ -668,19 +668,9 @@
   /* ---------- desktop: the bottom menu becomes a side panel on the left ---------- */
   var RAIL = 112;
   function sideRail() {
-    var root = document.documentElement, dock = document.getElementById("dock");
-    if (!dock) return;
+    var root = document.documentElement;
+    if (!window.NDRoutes || new URLSearchParams(location.search).get("mini") === "1") return;
     var side = document.getElementById("ndside");
-    var dockNav = dock.querySelector(".nav"), phoneDock = matchMedia("(max-width:767px)");
-    function showCurrentDockItem() {
-      if (!phoneDock.matches || !dockNav || !dockNav.clientWidth || dockNav.scrollWidth <= dockNav.clientWidth) return;
-      var current = dockNav.querySelector('.nv[aria-current="page"], .nv.on');
-      if (!current) return;
-      var row = dockNav.getBoundingClientRect(), item = current.getBoundingClientRect();
-      if (item.left < row.left || item.right > row.right) {
-        dockNav.scrollLeft += item.left - row.left - (row.width - item.width) / 2;
-      }
-    }
     function build() {
       if (side) return side;
       side = document.createElement("aside"); side.id = "ndside"; side.setAttribute("aria-label", "Меню");
@@ -689,8 +679,8 @@
       top.innerHTML = '<img src="' + (logo ? logo.getAttribute("src") : "assets/logo-v2.png") + '" alt="Недвижими Имоти Надежда">';
       side.appendChild(top);
       var nav = document.createElement("nav"); nav.className = "sb-nav"; nav.setAttribute("aria-label", "Основна навигация");
-      [].forEach.call(dock.querySelectorAll(".nv"), function (b) {
-        var c = b.cloneNode(true); c.classList.add("sb-i");
+      NDRoutes.railItems().forEach(function (c) {
+        c.classList.add("sb-i");
         /* „Имоти“ е падащо меню: Всички имоти · Управление на наеми · Архив имоти · Ново строителство */
         if (c.getAttribute("data-nav") === "Имоти" || /crm-imoti\.html/.test(c.getAttribute("data-href") || "")) {
           var grp = document.createElement("div"); grp.className = "sb-grp";
@@ -735,60 +725,10 @@
       if (desk) build();
       if (was !== window.NDRAIL) dispatchEvent(new Event("resize"));
     }
-    apply(); showCurrentDockItem();
+    apply();
     addEventListener("resize", apply);
-    phoneDock.addEventListener("change", showCurrentDockItem);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sideRail); else sideRail();
-
-  /* ---------- телефон/таблет: „Имоти“ в долното меню отваря същото меню като на компютър
-     (Всички имоти · Управление на наеми · Архив имоти · Ново строителство), вдигнато над дока ---------- */
-  (function mobImoti() {
-    var pop = null, back = null;
-    var SI = { building: '<path d="M3 21h18M5 21V3h10v18m0-14h4v14M8 7h1m2 0h1m-4 4h1m2 0h1m-4 4h1m2 0h1"/>', home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>' };
-    function css() {
-      if (document.getElementById("nd-mimo-css")) return;
-      var st = document.createElement("style"); st.id = "nd-mimo-css";
-      st.textContent = "#nd-mimo-back{position:fixed;inset:0;z-index:9998;background:rgba(20,2,6,.28);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}" +
-        "#nd-mimo{position:fixed;left:50%;transform:translateX(-50%);z-index:9999;width:min(92vw,440px);padding:10px;border-radius:26px;display:flex;flex-direction:column;gap:8px;" +
-        "background:linear-gradient(180deg,rgba(110,14,32,.86),rgba(58,4,14,.9));-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);" +
-        "box-shadow:0 0 0 1.5px rgba(246,212,142,.85),0 0 0 4px rgba(255,235,190,.25),0 0 26px rgba(240,196,110,.55),0 22px 44px rgba(20,0,6,.55);animation:ndMimo .18s ease-out}" +
-        "@keyframes ndMimo{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}" +
-        "#nd-mimo a{display:flex;align-items:center;gap:14px;min-height:58px;padding:0 18px;border-radius:18px;font:700 19px/1.1 system-ui,-apple-system,'Segoe UI',sans-serif;color:#fff3dc;text-decoration:none;" +
-        "background:linear-gradient(180deg,rgba(255,236,200,.16),rgba(255,236,200,.04));box-shadow:inset 0 0 0 1px rgba(246,212,142,.35)}" +
-        "#nd-mimo a.on{color:#3b0a0e;background:linear-gradient(180deg,#fff4d2,#f2cf7c);box-shadow:inset 0 0 0 1.5px #e6bf5b,0 0 16px rgba(246,212,142,.65)}" +
-        "#nd-mimo a svg{flex:none;width:26px;height:26px;color:#f8d777}#nd-mimo a.on svg{color:#7b1020}#nd-mimo a:active{filter:brightness(.88)}";
-      document.head.appendChild(st);
-    }
-    function close() { if (pop) { pop.remove(); pop = null; } if (back) { back.remove(); back = null; } }
-    function open() {
-      css(); close();
-      var dock = document.getElementById("dock"), r = dock ? dock.getBoundingClientRect() : { top: innerHeight };
-      var cur = currentPropertyLink();
-      back = document.createElement("div"); back.id = "nd-mimo-back"; back.addEventListener("click", close);
-      pop = document.createElement("nav"); pop.id = "nd-mimo"; pop.setAttribute("aria-label", "Имоти");
-      pop.style.bottom = (Math.max(0, innerHeight - r.top) + 12) + "px";
-      propertyMenu.forEach(function (o) {
-        var a = document.createElement("a"); a.href = o[0]; if (cur === o[0]) a.className = "on";
-        a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SI[o[2]] + "</svg><span>" + o[1] + "</span>";
-        a.addEventListener("click", function (e) {
-          e.preventDefault(); e.stopPropagation(); close();
-          visitProperty(e, o[0]);
-        });
-        pop.appendChild(a);
-      });
-      document.body.appendChild(back); document.body.appendChild(pop);
-    }
-    window.addEventListener("click", function (e) {
-      if (!e.target || !e.target.closest || window.NDRAIL) return;
-      var b = e.target.closest("#dock .nv");
-      if (!b || (b.getAttribute("data-nav") !== "Имоти" && !/crm-imoti\.html/.test(b.getAttribute("data-href") || ""))) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      if (pop) close(); else open();
-    }, true);
-    addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
-    addEventListener("resize", function () { if (window.NDRAIL) close(); });
-  })();
 
   /* ---------- premium drop-down menus: glass list for every <select>; scroll inside does not close it ---------- */
   (function () {

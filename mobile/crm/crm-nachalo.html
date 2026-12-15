@@ -10,7 +10,7 @@
 <noscript><style>html:not(.nd-placed) body{visibility:visible!important}</style></noscript>
 <link rel="preload" as="image" href="assets/hero-villa.webp">
 <link rel="preload" as="image" href="assets/logo-v2.png">
-<style>#dock{z-index:60}</style>
+<style></style>
 <style>
 @font-face{font-family:'PT Serif Local';font-weight:700;font-display:swap;src:url(assets/fonts/pt-serif-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'PT Serif Local';font-weight:700;font-display:swap;src:url(assets/fonts/pt-serif-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2013-2014,U+2018-201E}
@@ -150,14 +150,7 @@ html:not(.nd-placed) body{visibility:hidden}
 .act .tm{font:400 17.5px/1 var(--sans);color:#2b1414}
 .act .ch{width:52px;display:grid;place-items:center;font-size:24px;color:#5a0a12}.act .ch svg.i{stroke-width:2.6}
 
-/* ---------- bottom navigation ---------- */
-#dock{position:fixed;left:0;bottom:0;width:100%;z-index:20;pointer-events:none}
-#dockCanvas{position:absolute;left:0;bottom:0;width:1024px;height:160px;transform-origin:0 100%;pointer-events:auto}
-.dock-bg{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,rgba(74,15,26,0) 0%,#4a0f1a 35%,#3d0e17 100%)}
-.nav{position:absolute;left:12px;top:12px;width:1000px;height:110px;border-radius:46px;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 18px;
-  background:linear-gradient(180deg,#8e1a2c 0%,#6a0f1f 30%,#4b0915 70%,#5d0c1a 100%);
-  border:2.5px solid #e6b866;box-shadow:0 0 0 1px rgba(255,230,170,.5),0 0 16px rgba(255,200,120,.45),0 -6px 18px rgba(60,5,15,.35),inset 0 2px 2px rgba(255,170,180,.35)}
-.nav:before{content:'';position:absolute;left:20px;right:20px;top:3px;height:40%;border-radius:40px 40px 10px 10px;background:linear-gradient(180deg,rgba(255,180,190,.18),rgba(255,255,255,0));pointer-events:none}
+/* Команди за страничното меню */
 .nv{position:relative;width:104px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#fff;font:400 17px/1 var(--sans);border-radius:20px;white-space:nowrap}
 .nv svg.i{font-size:38px;stroke-width:1.9;color:#fff}
 .nv.chart svg.i{color:#f2c56a}
@@ -187,10 +180,8 @@ html.desk .top{width:100%!important}
 /* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
 @view-transition{navigation:auto}
 body{background:#efc19c}
-#dock{view-transition-name:crm-dock}
 ::view-transition-old(root){animation:crmOut .22s ease both}
 ::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-::view-transition-group(crm-dock){animation-duration:.3s}
 @keyframes crmOut{to{opacity:0}}
 @keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
 html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
@@ -200,7 +191,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/><link rel="stylesheet" href="crm-premium.css"/>
-<link rel="stylesheet" href="crm-v3-nachalo.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav2"/>
+<link rel="stylesheet" href="crm-v3-nachalo.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav3"/>
 <link rel="stylesheet" href="crm-lux.css"/>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
@@ -209,9 +200,12 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 <link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
 <link rel="stylesheet" href="nd-card-secondary.css?v=20261215nav2">
 <link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
-<link rel="stylesheet" href="nd-card-nav.css?v=20261215nav2">
-<script defer src="nd-card-nav.js?v=20261215nav2"></script>
+<link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
+<link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
+<link rel="stylesheet" href="nd-home-fit.css?v=20261215nav3">
+<script defer src="nd-card-nav.js?v=20261215nav3"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 </head>
 <body class="nd-frame nd-dashboard crm-shell">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -292,7 +286,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
       <path d="M0 236 C 60 205 150 200 226 189" fill="none" stroke="#fff6d6" stroke-width="1.2" opacity=".8"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="../nd-visual/brand.svg" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
 
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
@@ -394,52 +388,13 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 </div>
 
 <!-- ============ BOTTOM NAVIGATION (fixed) ============ -->
-<div id="dock">
-  <div id="dockCanvas">
-    <div class="dock-bg"></div>
-    <nav class="nav" aria-label="Основна навигация">
-      <button class="nv on" aria-current="page" data-nav="Начало"><svg class="i"><use href="#house"/></svg><span>Начало</span></button>
-      <button class="nv" data-nav="Имоти" data-href="crm-imoti.html"><svg class="i"><use href="#house"/></svg><span>Имоти</span></button>
-      <button class="nv" data-nav="Клиенти" data-href="crm-klienti.html"><svg class="i"><use href="#users"/></svg><span>Клиенти</span></button>
-      <button class="nv" data-nav="Брокери" data-href="crm-brokeri.html"><svg class="i"><use href="#contact-round"/></svg><span>Брокери</span></button>
-      <button class="nv" data-nav="Календар" data-href="crm-kalendar.html"><svg class="i"><use href="#calendar"/></svg><span>Календар</span></button>
-      <button class="nv" data-nav="Компании" data-href="crm-kompanii.html"><svg class="i"><use href="#building-2"/></svg><span>Компании</span></button>
-      <button class="nv" data-nav="Сделки" data-href="crm-sdelki.html"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span></button>
-      <button class="nv" data-nav="Договори" data-href="crm-dogovori.html"><svg class="i"><use href="#file-pen"/></svg><span>Документи</span></button>
-      <button class="nv chart" data-nav="Запитвания" aria-haspopup="menu" title="Запитвания и кандидатури"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Запитвания</span></button>
-    </nav>
-    <div class="home-ind" aria-hidden="true"></div>
-  </div>
-</div>
 <div class="toast" id="toast" role="status"></div>
 
-<script>
-/* smooth navigation between CRM pages: native cross-page transition where supported, a soft fade elsewhere */
-(function(){
-  var root=document.documentElement,vt=('onpagereveal' in window);
-  if(!vt)root.classList.add('no-vt');
-  window.goTo=function(url){
-    var target=new URL(url,location.href);
-    if(target.origin===location.origin && target.pathname===location.pathname && target.search===location.search && target.hash){
-      if(location.hash===target.hash)window.dispatchEvent(new Event('hashchange'));
-      else location.hash=target.hash;
-      return;
-    }
-    location.href=url;
-  };
-  addEventListener('pageshow',function(){root.classList.remove('leaving')});
-  /* nav-capture: the bottom menu always navigates, even if a page script fails */
-  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
-  document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
-    var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
-  });
-})();
-</script>
+<script src="crm-router.js?v=20261215nav3"></script>
 <script>
 (function(){
-  var W=1024,H=1736,DOCK=160;
-  var stage=document.getElementById('stage'),canvas=document.getElementById('canvas'),dock=document.getElementById('dock'),dockC=document.getElementById('dockCanvas');
+  var W=1024,H=1736;
+  var stage=document.getElementById('stage'),canvas=document.getElementById('canvas');
   var rows=[].slice.call(document.querySelectorAll('[data-row]')).map(function(el){return {el:el,top:parseFloat(el.style.top),row:+el.getAttribute('data-row')}});
   var heros=[].slice.call(document.querySelectorAll('[data-hero]')).map(function(el){return {el:el,top:parseFloat(getComputedStyle(el).top)}});
   var top=document.getElementById('top');
@@ -470,8 +425,8 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
       o.im.style.width=(o.iw*s)+'px';o.im.style.left=(484-(484-o.il)*s)+'px';o.im.style.top=(o.it*s)+'px'});
     var qa=panels[0];qa.style.left=xL+'px';qa.style.top=(yL+2*th+2*gv)+'px';
     var y=yR;[panels[1],panels[2],panels[3]].forEach(function(el){el.style.left=xR+'px';el.style.top=y+'px';y+=el.offsetHeight+gv});
-    dockC.style.transform='scale('+k+')';dockC.style.left=((vw-1024*k)/2)+'px';
-    dock.style.height=(DOCK*k)+'px';root.style.setProperty('--dockH',(window.NDRAIL?0:118*k)+'px');
+
+    
   }
   function clearDesk(){
     canvas.style.width='';top.style.height='';hdr.photo.style.left=hdr.photo.style.top=hdr.photo.style.width='';
@@ -497,13 +452,13 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
     canvas.style.height=endH+'px';
     canvas.style.transform='none';canvas.style.zoom=k;
     canvas.style.top=(sat/k)+'px';
-    dockC.style.transform='scale('+k+')';
+    
     var offset=(document.documentElement.clientWidth-vw)/2;
-    canvas.style.left=offset+'px';dockC.style.left=offset+'px';
-    var dockH=DOCK*k;
-    stage.style.height=Math.max(endH*k+dockH-40*k,vh)+'px';
-    dock.style.height=dockH+'px';
-    document.documentElement.style.setProperty('--dockH',(118*k)+'px');
+    canvas.style.left=offset+'px';
+    var dockH=NDRoutes.dockHeight();
+    stage.style.height=Math.max(endH*k+dockH,vh)+'px';
+
+    
   }
   fit();addEventListener('resize',fit);addEventListener('orientationchange',fit);
 
@@ -521,22 +476,19 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
   function say(s){t.textContent=s;t.classList.add('show');clearTimeout(timer);timer=setTimeout(function(){t.classList.remove('show')},2200)}
   document.querySelectorAll('[data-msg]').forEach(function(b){b.addEventListener('click',function(){say(b.getAttribute('data-msg'))})});
   document.querySelectorAll('[data-href]').forEach(function(b){b.addEventListener('click',function(e){e.stopImmediatePropagation();window.goTo(b.getAttribute('data-href'))},true)});
-  document.querySelectorAll('[data-nav]').forEach(function(b){b.addEventListener('click',function(){
-    document.querySelectorAll('.nv').forEach(function(x){x.classList.remove('on');x.removeAttribute('aria-current')});
-    b.classList.add('on');b.setAttribute('aria-current','page');say(b.getAttribute('data-nav'));
-  })});
+
 })();
 </script>
 <script src="crm-premium.js?v=20261215nav2"></script><script src="crm-data.js"></script>
-<script src="crm-me.js?v=20261215nav2"></script>
-<script src="crm-ui.js?v=20261215nav2"></script>
+<script src="crm-me.js?v=20261215nav3"></script>
+<script src="crm-ui.js?v=20261215nav3"></script>
 <script src="crm-lux.js?v=20261215nav2"></script>
-<script src="crm-doclists.js"></script>
-<script src="crm-global.js?v=20261215nav2"></script>
+<script src="crm-doclists.js?v=20261215nav3"></script>
+<script src="crm-global.js?v=20261215nav3"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js?v=20261215nav2"></script>
+<script src="crm-inquiries.js?v=20261215nav3"></script>
 <script src="crm-chatheads.js"></script>
-<script src="crm-dictate.js"></script>
+<script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
@@ -659,6 +611,6 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js?v=20261215nav2"></script>
+<script src="crm-v3-head.js?v=20261215nav3"></script>
 </body>
 </html>

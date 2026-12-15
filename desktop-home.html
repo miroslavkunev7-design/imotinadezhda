@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="bg">
-<head>
+<head><script src="/mobile/crm/crm-router.js?v=20261215nav3" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -107,8 +107,9 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 .go{background:linear-gradient(180deg,#ffffff 0%,#f2f8ff 50%,#dce7f2 100%);box-shadow:0 0 0 2px #f2f8ff,0 4px 10px rgba(30,0,8,.35),inset 0 2px 2px rgba(255,255,255,.8)}
 .go:hover{box-shadow:0 0 0 2px #ffffff,0 6px 14px rgba(30,0,8,.42),inset 0 2px 2px rgba(255,255,255,.9)}
 </style>
-<link rel="stylesheet" href="/mobile/nd-home-visual.css?v=20261213c">
+<link rel="stylesheet" href="/mobile/nd-home-visual.css?v=20261216logo1">
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 </head>
 <body class="nd-home nd-home-desktop">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -127,7 +128,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   <div class="bg" role="img" aria-label="Шумен – панорама с паметника Създатели на българската държава"></div>
 
   <header class="abs hdr">
-    <a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/nd-visual/brand.svg" width="1174" height="610" alt="Недвижими Имоти Надежда"></a>
+    <a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/crm/assets/logo-v2.png" width="1174" height="610" alt="Недвижими Имоти Надежда"></a>
     <nav class="abs nav" aria-label="Основна навигация">
       <a href="#" data-deal="sale">За продажба</a><i></i>
       <a href="#" data-deal="rent">Под наем</a><i></i>
@@ -179,7 +180,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 <script src="/mobile/home-listings.js" defer></script>
 <script src="/mobile/nd-cityov.js?v=20261213d"></script>
 <script src="/mobile/nd-visual/cities.js?v=20261213c" defer></script>
-<script src="/mobile/nd-chrome.js" data-mode="results"></script>
+<script src="/mobile/nd-chrome.js?v=20261216logo1" data-mode="results"></script>
 <script>
 (function(){
   var CITY={'Шумен':'shumen','Варна':'varna','Бургас':'burgas','Нови пазар':'shumen'};
@@ -199,7 +200,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   function rng(a,b){var x=$(a).value.replace(/\D/g,''),y=$(b).value.replace(/\D/g,'');return x||y?x+'-'+y:''}
   function go(deal){var c=$('s-city').value;
     if(!c&&!deal){try{$('s-city').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))}catch(e){}return}
-    /* 10.12.2026: резултатите се показват в прозореца на началната страница (mobile/nd-chrome.js), както на телефона */
+    /* 10.12.2026: резултатите се показват в прозореца на началната страница (mobile/nd-chrome.js?v=20261216logo1), както на телефона */
     var R=function(a,b){var x=$(a).value.replace(/\D/g,''),y=$(b).value.replace(/\D/g,'');return x||y?[x?Number(x):0,y?Number(y):Infinity]:null};
     if(window.NDResults){NDResults.open(deal?{deal:deal}:{city:c,hood:$('s-hood').value,type:$('s-type').value,price:R('p-min','p-max'),area:R('a-min','a-max')});return}
     location.href='/#/city/'+(CITY[c]||'shumen')}

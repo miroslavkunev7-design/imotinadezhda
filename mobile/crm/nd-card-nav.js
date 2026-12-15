@@ -36,7 +36,7 @@
     ['Кореспонденция', {poshta:'mail', chat:'chat'}],
     ['Акаунт', {profile:'user', settings:'settings'}]
   ];
-  const shortcuts = { 'Начало':'home', 'Имоти':'building', 'Клиенти':'users', 'Календар':'calendar' };
+  const shortcuts = {nachalo:'home', imoti:'building', klienti:'users', kalendar:'calendar'};
   const cards = [
     '.mwin:not(.inline):not([hidden])',
     '#odpop:not([hidden])', '#odet:not(:empty):not([hidden])', '#v4-card:not([hidden]):not(:empty)',
@@ -45,8 +45,9 @@
   ].join(',');
   function start() {
     const root = document.documentElement;
-    const source = document.getElementById('dock');
-    if (!source || document.getElementById('nc-card-dock')) return;
+    if (new URLSearchParams(location.search).get('mini') === '1') return;
+    const routes = window.NDRoutes;
+    if (!routes || document.getElementById('nc-card-dock')) return;
 
     const nav = document.createElement('nav');
     nav.id = 'nc-card-dock';
@@ -71,11 +72,12 @@
     }
 
     function showMenu() {
+      if (sheet.open) return;
+      window.NDInquiries?.close();
       const items = window.NDInquiries?.menuItems?.() || [];
       const archive = properties().find(option => option.key === 'archive');
       if (archive) items.push(archive);
       const pending = new Map(items.map(item => [item.key, item]));
-      const page = location.pathname.split('/').pop();
       list.replaceChildren();
       function group(title, options) {
         const section = document.createElement('section');
@@ -86,11 +88,10 @@
           const item = pending.get(key);
           if (!item) continue;
           pending.delete(key);
-          const isHere = page === 'crm-'+key+'.html' || (key === 'archive' && page === 'crm-imoti.html' && location.hash === '#archive');
-          add(section, item.title, symbol, event => {
+          const isHere = routes.current === key || (key === 'archive' && routes.current === 'imoti' && location.hash === '#archive');
+          add(section, routes.pages[key] || item.title, symbol, event => {
             sheet.close();
-            const current = source.querySelector('.nv.on:not([data-href])');
-            if (isHere && current?.dataset.nav === item.title) current.click();
+            if (routes.has(key)) routes.open(key,event);
             else item.run(event);
           }, isHere);
         }
@@ -103,17 +104,8 @@
       menu.setAttribute('aria-expanded','true');
     }
 
-    // Запазваме съществуващата логика при връщане от карта към същия списък.
-    for (const [title, symbol] of Object.entries(shortcuts)) {
-      const original = source.querySelector('.nv[data-nav="'+title+'"]');
-      if (!original || original.disabled || original.hidden) continue;
-      add(nav, title, symbol, event => {
-        if (title === 'Имоти') {
-          const all = properties().find(option => option.key === 'home');
-          if (all) return all.run(event);
-        }
-        original.click();
-      }, original.matches('.on,[aria-current="page"]') && (title !== 'Имоти' || location.pathname.endsWith('/crm-imoti.html')));
+    for (const [key, symbol] of Object.entries(shortcuts)) {
+      add(nav, routes.pages[key], symbol, event => routes.open(key,event), routes.current === key);
     }
     const menu = add(nav,'Меню','menu',showMenu,!nav.querySelector('[aria-current]'));
     menu.setAttribute('aria-controls',sheet.id);
@@ -163,19 +155,14 @@
     // Извън мащабираните платна, за да остане позицията спрямо видимия екран.
     document.body.append(nav,sheet);
     root.classList.add('nc-nav-ready');
-
-    // Страничният панел съдържа клонинги без обработчика за текущата страница.
-    document.addEventListener('click', event => {
-      if (!root.matches('.rail.nc-nav-ready')) return;
-      const button = event.target.closest('#ndside .nv.on:not(.sb-dd):not([data-href])');
-      if (!button) return;
-      const original = Array.from(source.querySelectorAll('.nv')).find(b => b.dataset.nav === button.dataset.nav);
-      if (original) {
-        event.preventDefault();
-        event.stopPropagation();
-        original.click();
-      }
-    },true);
+    // Включва защитената зона на iPhone и при завъртане.
+    function syncDock() {
+      const px=routes.dockHeight()+'px';
+      if (root.style.getPropertyValue('--dockH')!==px) root.style.setProperty('--dockH',px);
+    }
+    syncDock();
+    if (window.ResizeObserver) new ResizeObserver(syncDock).observe(nav);
+    window.NDSectionMenu = Object.freeze({open:showMenu});
 
     let frame = 0;
     function measureRail() {
@@ -190,6 +177,7 @@
     }
     window.addEventListener('scroll',updateRail,{passive:true});
     window.addEventListener('resize',updateRail);
+    window.addEventListener('pageshow',updateRail);
 
     function sync() {
       const open = root.classList.contains('nc-detail-open') || !!document.querySelector(cards);
@@ -198,7 +186,7 @@
       root.classList.toggle('nc-card-open',open);
       root.classList.toggle('nc-card-full',full);
       if (changed && !open) updateRail();
-      if (sheet.open && (full || root.classList.contains('rail'))) sheet.close();
+      if (sheet.open && full) sheet.close();
     }
     updateRail();
     const observer = new MutationObserver(records => {

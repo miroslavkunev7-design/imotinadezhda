@@ -1,7 +1,16 @@
 /* Обща шапка. Слоят има приоритет над старите локални правила за .top.
    Преизползваме действията, брояча, профила и заглавията на самата страница. */
 @layer nh-mast {
+@media screen and (prefers-reduced-motion:reduce) {
+  /* Глобалният преход .01ms оставя предишната ширина за един кадър,
+     въпреки че zoom вече е сменен при завъртане на таблета. */
+  .crm-shell :is(#stage,#canvas,#canvas>.top,#canvas>.top *) {
+    transition-duration:0s!important;
+  }
+}
 @media screen {
+  /* Малкият чат е вграден в друга страница и няма шапка. */
+  html.mini .nd-talk #stage > #canvas {padding-top:0!important}
   /* Запазваме собственото превъртане на #stage, но позволяваме на шапката
      да покрие и ширината на лявото меню, без да се отрязва логото. */
   html.rail .crm-shell #stage {
@@ -27,9 +36,9 @@
   }
   .crm-shell #canvas > .top::before,.crm-shell #canvas > .top::after,
   .crm-shell #canvas > .top > :is(.photo,.shade,.hero-line,.swoosh,.status,.o-ic,.k-ic,.k-orn,.lx-satin),
-  .crm-shell #canvas > .top :is(.logo-link img,.hero-title svg,.ctrl svg),
+  .crm-shell #canvas > .top :is(.hero-title svg,.ctrl svg),
   .crm-shell #canvas > .top :is(.avatar,.ctrl,.logo-link)::after,
-  .crm-shell #canvas > .top :is(.avatar,.ctrl,.logo-link)::before {display:none!important}
+  .crm-shell #canvas > .top :is(.avatar,.ctrl)::before {display:none!important}
   .crm-shell #canvas > .top > :is(.ctrl,.avatar,.logo-link) {
     position:absolute!important;display:grid!important;place-items:center!important;
     padding:0!important;margin:0!important;overflow:visible!important;
@@ -43,6 +52,26 @@
   }
   .crm-shell #canvas > .top > .logo-link {
     inset:8% auto auto 1%!important;width:21%!important;height:56%!important;
+    filter:none!important;opacity:1!important;mix-blend-mode:normal!important;
+  }
+  /* В двата панорамни фона има вграден стар знак. Само над него
+     продължаваме кремавото поле, без да покриваме извивката на сатена. */
+  .crm-shell #canvas > .top > .logo-link::before {
+    content:"";position:absolute;inset:10% 12% 2%;
+    background:linear-gradient(116deg,#fff1e6,#feede0 48%,#fee7d4);
+    clip-path:polygon(0 0,100% 0,100% 77%,85% 98%,67% 100%,0 100%);
+    mask-image:linear-gradient(90deg,transparent,#000 5% 95%,transparent),
+               linear-gradient(transparent,#000 7% 96%,transparent);
+    mask-composite:intersect;
+    pointer-events:none;
+  }
+  .crm-shell #canvas > .top > .logo-link img {
+    content:url(assets/logo-v2.png)!important;display:block!important;
+    position:absolute!important;inset:20% auto auto 15.36%!important;
+    width:66.67%!important;height:73.5%!important;max-width:none!important;max-height:none!important;
+    object-fit:contain!important;object-position:center!important;mix-blend-mode:normal!important;
+    transform:none!important;clip-path:none!important;opacity:1!important;
+    filter:var(--nd-mast-ink,none)!important;pointer-events:none;
   }
   .crm-shell #canvas > .top > .bell {--nh-slot:3;--nh-icon:url(assets/nd-card/mast-bell.svg)}
   .crm-shell #canvas > .top > .search {--nh-slot:2;--nh-icon:url(assets/nd-card/mast-search.svg)}
@@ -116,6 +145,10 @@
        screen and (max-width:599px) and (min-height:521px){
   .crm-shell #canvas > .top {--nh-banner:url(assets/nd-card/mast-satin-phone.webp)}
   .crm-shell #canvas > .top > .logo-link {width:40%!important;height:49%!important}
+  .crm-shell #canvas > .top > .logo-link::before {inset:12% 2% 2% 14%}
+  .crm-shell #canvas > .top > .logo-link img {
+    inset:19.1% auto auto 19.75%!important;width:73.75%!important;height:75.24%!important;
+  }
   .crm-shell #canvas > .top > .nh-caption {top:65.5%;left:6%;width:91%}
   .crm-shell #canvas > .top > .nh-caption::before {
     inset:calc(-.045 * var(--nh-width)) -4% calc(-.09 * var(--nh-width)) -7%;

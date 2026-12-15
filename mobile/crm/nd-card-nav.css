@@ -1,6 +1,11 @@
 /* Навигация за страниците и отворените карти. */
 #nc-card-dock,#nc-card-sheet{display:none}
 @media screen{
+ html.nc-nav-ready:not(.rail) {--nc-dock-h:calc(62px + env(safe-area-inset-bottom,0px))}
+ #nc-card-dock,#nc-card-dock * {box-sizing:border-box}
+ html:not(.rail) body #ndside {display:none!important}
+ html.mini body #nc-card-dock,html.mini body #nc-card-sheet {display:none!important}
+
 
  html.nc-nav-ready:not(.rail):not(.nc-card-full) #nc-card-dock{position:fixed;z-index:68;height:var(--nc-dock-h,calc(62px + env(safe-area-inset-bottom)));inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px max(5px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));background:linear-gradient(167deg,#a7354a,#770d2a 30%,#48091c 83%);border-top:1px solid #e8c58b;box-shadow:0 -3px 14px #30101d55;font:700 15px var(--nc-condensed, "Roboto Condensed", sans-serif)}
  #nc-card-dock a,#nc-card-dock button{font:inherit;min-height:53px;display:grid;align-content:center;justify-items:center;gap:3px;color:#fff9ed;background:transparent;border:1px solid transparent;text-decoration:none;padding:2px;border-radius:12px}
@@ -34,7 +39,8 @@
   html.nc-nav-ready:not(.rail):not(.nc-card-full) #nc-card-dock {font-size:13px}
 }
 html.nc-nav-ready:not(.rail) {--dockH:var(--nc-dock-h,62px)!important}
-html.nc-nav-ready:not(.rail) body #dock {display:none!important;visibility:hidden!important;pointer-events:none!important}
+html.nc-nav-ready:not(.rail) body.crm-shell:not(.nd-dashboard) #stage {padding-bottom:var(--nc-dock-h,62px)!important}
+html.nc-nav-ready.rail {--dockH:0px!important}
 html.nc-card-open:not(.rail) body .mwin.lxw:not(.inline):not(#pwin),
 html.nc-card-open:not(.rail) body #nd-fwin:has(#ndq-docs) {
   bottom:calc(var(--nc-dock-h,62px) + 6px)!important

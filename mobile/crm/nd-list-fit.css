@@ -1,0 +1,144 @@
+/* Only collection tiles. Each grid already exposes --cq in rendered pixels. */
+@media screen {
+  @layer nd-list-size {
+    body:is(.nd-team,.nd-portfolio,.nd-clients) #canvas :is(#bgrid,.cgrid:not(.off):not([hidden]),.fcards:not(.list),.plist.grp:not(.list) .isec.all .irw) {
+      grid-template-columns:repeat(auto-fit,minmax(min(100%,max(calc(344 * var(--cq)),45%)),1fr))!important;
+      grid-auto-rows:max-content!important;
+      align-content:start!important;
+    }
+  }
+  /* Keep the native swipe and arrow controls. No partial tile at the far edge. */
+  html body.nd-portfolio #stage #canvas .plist.grp:not(.list) .isec:not(.all) .irw {
+    margin-inline:0!important;
+    padding-inline:0!important;
+    scroll-padding-inline:0;
+    gap:calc(12 * var(--cq))!important;
+  }
+  html body.nd-portfolio #stage #canvas .plist.grp:not(.list) .isec:not(.all) .irw > .pc {
+    flex-basis:calc(50% - 6 * var(--cq))!important;
+  }
+  @media (max-width:739px) {
+    html body.nd-portfolio #stage #canvas .plist.grp:not(.list) .isec:not(.all) .irw > .pc {
+      flex-basis:100%!important;
+    }
+  }
+  /* A scrollable parent must not compact the text inside broker cards. */
+  html body.nd-team #stage #canvas #bgrid .bk > :is(.nm,.ti,.nd-office,.rt,.tags,.acts) {
+    flex:none!important;
+    height:auto!important;
+    max-height:none!important;
+  }
+
+  /* Compact property list. Long titles, locations and prices determine row height. */
+  html body.nd-portfolio #stage #canvas :is(.plist,.fcards).list {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,max(calc(480 * var(--cq)),45%)),1fr))!important;
+    grid-auto-rows:max-content;
+    align-content:start;
+    gap:calc(9 * var(--cq)) calc(10 * var(--cq))!important;
+  }
+  html body.nd-portfolio #stage #canvas :is(.plist,.fcards).list > .pc:not([hidden]) {
+    --u:var(--cq,1px);
+    display:grid;
+    grid-template-columns:clamp(calc(72 * var(--u)),20%,calc(160 * var(--u))) minmax(0,1fr) auto;
+    grid-template-areas:'photo body status' 'photo body menu';
+    gap:calc(5 * var(--u)) calc(10 * var(--u));
+    align-items:center;
+    padding:calc(6 * var(--u));
+    width:100%!important;
+    height:auto!important;
+    min-height:calc(88 * var(--u));
+    box-sizing:border-box;
+    zoom:1!important;
+  }
+  html body.nd-portfolio #stage #canvas :is(.plist,.fcards).list > .pc {
+    & :is(.pp,.bd,.tt,.lc,.ft,.st,.ex) {
+      position:relative;inset:auto;min-width:0;margin:0;
+    }
+    & .pp {
+      grid-area:photo;align-self:stretch;width:100%;height:auto;
+      font-size:calc(13 * var(--u));
+    }
+    & .bd {
+      grid-area:body;display:grid;grid-template-columns:minmax(0,1fr);
+      gap:calc(4 * var(--u));
+    }
+    & :is(.tt,.lc,.lc span,.pr) {
+      padding:0;white-space:normal;overflow-wrap:anywhere;overflow:visible;
+      text-shadow:none;line-height:1.15;
+    }
+    & .tt {display:block;font-size:calc(17 * var(--u));-webkit-line-clamp:unset}
+    & .tt .inum {display:inline-block;top:auto;font-size:.72em;padding:.2em .35em}
+    & .lc {gap:.3em;font-size:calc(14 * var(--u))}
+    & .lc svg.i {font-size:1em;flex:none}
+    & .ft {min-height:0}
+    & .pr {font-size:calc(18 * var(--u))}
+    & .pr small {font-size:.7em}
+    & .st {
+      grid-area:status;justify-self:end;min-height:calc(32 * var(--u));height:auto;
+      padding:.35em .6em;gap:.3em;font-size:calc(12 * var(--u));
+    }
+    & .st i {width:.6em;height:.6em}
+    & .ex {grid-area:menu;justify-self:end}
+    & :is(.hrt,.mn) {width:calc(36 * var(--u));height:calc(36 * var(--u));font-size:calc(19 * var(--u))}
+    & .hrt {top:calc(10 * var(--u));left:calc(10 * var(--u))}
+  }
+  @media (max-width:540px) {
+    html body.nd-portfolio #stage #canvas :is(.plist,.fcards).list > .pc:not([hidden]) {
+      grid-template-areas:'photo body body' 'photo status menu';
+      & .st {justify-self:start}
+    }
+  }
+}
+
+/* The property toolbar shares the canvas zoom. Cap control sizes in rendered
+   pixels when there is room to keep the deal choices and search in one row. */
+@media screen and (min-width:600px) {
+  html:not(.desk) body.nd-portfolio #stage #canvas .iflow {
+    --ui:var(--cq,1px);
+    --space:calc(8 * var(--ui));
+    --touch:calc(44 * var(--ui));
+    --label:calc(16 * var(--ui));
+    margin-block-start:var(--space);
+    padding-block-start:calc(12 * var(--ui));
+    & :is(.iacts,.ipanel,.ipanel .deal) {gap:var(--space)}
+    & :is(.iacts .ia,.i-more,.ipanel .dl,.i-clear,.i-go,.i-q) {
+      min-width:0;height:var(--touch);gap:var(--space);font-size:var(--label);
+      & svg.i {font-size:calc(21 * var(--ui))}
+    }
+    & .iacts .ia {flex-direction:row;gap:calc(5 * var(--ui));line-height:1.1}
+    & .ipanel {
+      grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,.92fr);
+      margin-top:calc(10 * var(--ui))!important;
+      & .ititle {font-size:calc(23 * var(--ui));gap:var(--space)}
+      & .ititle svg.i {font-size:calc(21 * var(--ui))}
+      & .i-q {padding-inline:calc(12 * var(--ui))}
+      & .i-q input {font-size:var(--label)}
+      & .deal {grid-column:1}
+      & .i-go {grid-column:2}
+      & .chips {row-gap:0!important}
+      & .chips .chip {
+        height:calc(48 * var(--ui))!important;
+        padding-inline:calc(12 * var(--ui));gap:var(--space);
+        & > svg.i:first-child {font-size:calc(21 * var(--ui))}
+        & .chev {font-size:var(--label)}
+        & .ftx {gap:calc(2 * var(--ui))}
+        & .flab {font-size:calc(13 * var(--ui))}
+        & .val {font-size:var(--label)!important}
+      }
+    }
+    & .rbar {padding:var(--space) 0 0!important}
+    & .found {font-size:calc(17 * var(--ui))}
+    & .vb {width:calc(56 * var(--ui));height:var(--touch);font-size:calc(22 * var(--ui))}
+    & .isec {padding-top:var(--space)}
+    & .isec-h {min-height:var(--touch);margin:0}
+    & .ish b {font-size:calc(22 * var(--ui))}
+    & .ish span,& .isec-h svg.i,& .isa {font-size:calc(18 * var(--ui))}
+    & .irw {padding-block:var(--space);margin-block-start:0}
+  }
+}
+@media screen and (min-width:600px) and (max-width:740px) {
+  html:not(.desk) body.nd-portfolio #stage #canvas .iflow .iacts .ia {
+    flex-direction:column;height:calc(56 * var(--ui));font-size:calc(15 * var(--ui));
+  }
+}

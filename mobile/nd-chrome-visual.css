@@ -41,7 +41,7 @@
     font: 500 18px/1.2 var(--ndc-face);
   }
   .ndc .ndc-cv :is(.ndh-logo, .logo) {
-    background: url(nd-visual/brand.svg) center / contain no-repeat;
+    background: url(/mobile/crm/assets/logo-v2.png) center / contain no-repeat;
   }
   .ndc .ndc-cv :is(.ndh-logo, .logo) > img { visibility: hidden; }
 
@@ -250,7 +250,7 @@
     top: 12px;
     width: 344px;
     height: 166px;
-    background: url(nd-visual/brand.svg) center / contain no-repeat;
+    background: url(/mobile/crm/assets/logo-v2.png) center / contain no-repeat;
   }
   .ndc.ndc-dk .hdr .nav {
     top: 0;
@@ -674,7 +674,7 @@
   html:not(.ndc-on) #root :is(.home-hero,.terrace-hero) > .nd-rb :is(.brand-logo,.brand-curve) {display:none}
   html:not(.ndc-on) #root :is(.home-hero,.terrace-hero) > .nd-rb .brand-home-link {
     position:absolute; left:4.36%; top:5.7%; height:78%; width:20.6%;
-    clip-path:none; pointer-events:auto; background:url(nd-visual/brand.svg) center / contain no-repeat;
+    clip-path:none; pointer-events:auto; background:url(/mobile/crm/assets/logo-v2.png) center / contain no-repeat;
   }
   html:not(.ndc-on) #root :is(.home-hero,.terrace-hero) > nav.nav {
     position:absolute; inset:0 0 auto!important; width:100%!important; height:var(--nd-public-head);

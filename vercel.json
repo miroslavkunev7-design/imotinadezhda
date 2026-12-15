@@ -206,6 +206,11 @@
   },
   "redirects": [
     {
+      "source": "/crm/clients",
+      "destination": "/mobile/crm/crm-klienti.html",
+      "permanent": false
+    },
+    {
       "source": "/crm",
       "destination": "/mobile/crm/crm-nachalo.html",
       "permanent": false

@@ -1028,8 +1028,8 @@
 
   /* ---------------- мащабиране: същите правила като страница „Имоти“ (платно 1024 на телефон; ≥ 2072 на компютър) ---------------- */
   function fitSetup() {
-    var W = 1024, DOCK = 160, rt = document.documentElement, stage = document.getElementById("stage"), canvas = document.getElementById("canvas"),
-      dock = document.getElementById("dock"), dockC = document.getElementById("dockCanvas"), top = document.querySelector(".nctop");
+    var W = 1024, rt = document.documentElement, stage = document.getElementById("stage"), canvas = document.getElementById("canvas"),
+      top = document.querySelector(".nctop");
     if (!canvas || !top) return;
     var photo = top.querySelector(".photo"), ctrls = [].slice.call(top.querySelectorAll(".ctrl,.avatar,.nc-home")),
       texts = [].slice.call(top.querySelectorAll(".hero-title,.hero-sub")).map(function (el) { return { el: el, top: parseFloat(el.style.top) }; });
@@ -1045,20 +1045,20 @@
         texts.forEach(function (o, i) { o.el.style.top = ((i ? 292 : 218) + (Hh - 380) * 0.5) + "px"; });
         var ph = Hh * 1.55, pw = ph * 1.777; if (photo) { photo.style.width = pw + "px"; photo.style.left = (Wc - pw + 20) + "px"; photo.style.top = (30 - 0.16 * ph) + "px"; }
         ctrls.forEach(function (el) { if (el.dataset.l == null) el.dataset.l = parseFloat(getComputedStyle(el).left); el.style.left = (Wc - 1024 + (+el.dataset.l)) + "px"; });
-        var lh = Hc - Hh - 84 - (window.NDRAIL || !dock ? 24 : 162);
+        var lh = Hc - Hh - 84 - 24;
         rt.style.setProperty("--G", G + "px"); rt.style.setProperty("--xL", xL + "px"); rt.style.setProperty("--lh", lh + "px");
         rt.style.setProperty("--vis", (lh + 20) + "px"); /* видимото място в стъкления прозорец (височина − вътрешни отстъпи) */
-        if (dockC) { dockC.style.transform = "scale(" + k + ")"; dockC.style.left = ((vw - 1024 * k) / 2) + "px"; dock.style.height = (DOCK * k) + "px"; }
-        stage.style.paddingBottom = "0px"; rt.style.setProperty("--dockH", (window.NDRAIL || !dock ? 0 : 118 * k) + "px");
+        stage.style.paddingBottom = "0px";
         return;
       }
       canvas.style.width = canvas.style.height = canvas.style.paddingTop = ""; top.style.height = "";
       texts.forEach(function (o) { o.el.style.top = o.top + "px"; }); if (photo) photo.style.width = photo.style.left = photo.style.top = ""; ctrls.forEach(function (el) { el.style.left = ""; });
       var vw2 = rt.clientWidth - (window.NDRAIL || 0), k2 = vw2 / W;
       canvas.style.zoom = k2; canvas.style.marginLeft = "0px";
-      rt.style.setProperty("--vis", Math.round(innerHeight / k2 - (dockC ? DOCK : 0)) + "px"); /* видимата височина на телефона в пикселите на платното (без долното меню) */
-      if (dockC) { dockC.style.transform = "scale(" + k2 + ")"; dockC.style.left = "0px"; dock.style.height = (DOCK * k2) + "px"; stage.style.paddingBottom = (DOCK * k2) + "px"; rt.style.setProperty("--dockH", (118 * k2) + "px"); }
-      else { stage.style.paddingBottom = "0px"; rt.style.setProperty("--dockH", "0px"); }
+      var navHeight = window.NDRoutes ? window.NDRoutes.dockHeight() : 0;
+      rt.style.setProperty("--vis", Math.round((innerHeight - navHeight) / k2) + "px"); /* видимата височина на телефона в пикселите на платното (без долното меню) */
+      stage.style.paddingBottom = navHeight ? "var(--nc-dock-h,62px)" : "0px";
+      if (!window.NDRoutes) rt.style.setProperty("--dockH","0px");
     }
     addEventListener("resize", fit); addEventListener("orientationchange", fit); fit();
     NC.fit = fit;

@@ -15,7 +15,7 @@
   html.ndc-on body > .ndc.ndc-h .ndc-cv :is(a,button) {text-decoration:none}
   /* Keep the native mobile home artwork and controls on the 865px canvas. */
   html.ndc-on body > .ndc.ndc-ph.ndc-h .ndh {height:219px}
-  html.ndc-on body > .ndc.ndc-ph.ndc-h .ndh-logo {background:url("/mobile/nd-visual/brand.svg") center/contain no-repeat}
+  html.ndc-on body > .ndc.ndc-ph.ndc-h .ndh-logo {background:url("/mobile/crm/assets/logo-v2.png") center/contain no-repeat}
   html.ndc-on body > .ndc.ndc-ph.ndc-h .ndh-nav .me {top:16px;height:92px}
   html.ndc-on body > .ndc.ndc-ph.ndc-h .nc-pill {font-family:var(--ndhd-font);white-space:nowrap}
   html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr,
@@ -43,7 +43,7 @@
     position:absolute!important;left:2.08%!important;top:4.1%!important;
     width:36.35%!important;height:69.73%!important;
     display:flex;align-items:center;justify-content:center;pointer-events:auto;
-    background:url("/mobile/nd-visual/brand.svg") center/contain no-repeat;
+    background:url("/mobile/crm/assets/logo-v2.png") center/contain no-repeat;
     clip-path:none;box-shadow:none!important;
   }
   html.ndc-on body > .ndc.ndc-dk.ndc-h .hdr .nav,

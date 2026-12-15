@@ -1,4 +1,4 @@
-/* Global CRM windows available on every page: Сделки, Документи, Отчети (bottom menu),
+/* Global CRM windows available on every page: Сделки, Файлове, Отчети (bottom menu),
    Известия, Търсене, Настройки (header), Калкулатор, Всички дейности. Real data via crm-data.js. */
 (function () {
   "use strict";
@@ -126,7 +126,7 @@
     });
   }
 
-  /* ---------- Документи (all files) ---------- */
+  /* ---------- Файлове (all files) ---------- */
   function documents() {
     var docs = [], props = [], originals = [], ctx;
     function form() {
@@ -138,7 +138,7 @@
         return '<label class="nd-source-row"><input type="radio" name="nd-source" value="'+id+'" '+(checked?'checked':'')+'><span><b>'+title+'</b><small>'+hint+'</small></span></label>';
       }
       return '<div class="wide" id="g-docs">' +
-        '<div class="doc-query"><label>'+ic("search")+'<input type="search" id="d-query" aria-label="Търсене в документите" placeholder="Файл, клиент или имот"></label><button type="button" class="doc-add">+ Добави</button></div><div class="doc-miss" role="status" hidden>Няма съвпадения.</div>'+
+        '<div class="doc-query"><label>'+ic("search")+'<input type="search" id="d-query" aria-label="Търсене във файловете" placeholder="Файл, клиент или имот"></label><button type="button" class="doc-add">+ Добави</button></div><div class="doc-miss" role="status" hidden>Няма съвпадения.</div>'+
         section("Оригинални файлове (" + all.length + ")", "file-text", all.map(function (d, i) {
           var href=d.propId?'crm-imoti.html#'+encodeURIComponent(d.propId):d.clientId?'crm-klienti.html#'+encodeURIComponent(d.clientId):'';
           var link=href?'<a class="doc-link" href="'+esc(href)+'">'+(d.propId?'Имот':'Досие')+'</a>':'';
@@ -182,6 +182,20 @@
         choice.closest("fieldset").scrollIntoView({block:"center"});choice.focus({preventScroll:true});
       };
       box.onclick = function (e) {
+        var link = e.target.closest("a[href]");
+        if (link) {
+          // A hash-only navigation opens the record on this same page, underneath this window.
+          e.stopPropagation();
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          if (!ctx.isCurrent()) return;
+          if (ctx.q("nd-f-save").disabled) { say("Изчакайте качването да приключи."); return; }
+          if (f && f.files.length && !confirm("Има избрани файлове, които още не са качени. Да продължа ли без тях?")) return;
+          var href = link.getAttribute("href");
+          U.close();
+          go(href);
+          return;
+        }
         var op = e.target.closest("[data-open]"), rm = e.target.closest("[data-rm]");
         if (op) {
           var index=Number(op.dataset.open),item=originals[index];
@@ -200,7 +214,7 @@
       };
     }
     U.open({
-      title: "Документи", icon: "file-text", photo: "nd/ph06.jpg", focus: false, html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
+      title: "Файлове", icon: "file-text", photo: "nd/ph06.jpg", focus: false, html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
       ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("documents"), D.load("properties")]); }).then(function (r) { docs = r[0]; props = r[1]; x.rerender(form()); }); },
       ready2: bind,
       validate: function () { var f = ctx.q("d-file"); if (!f || !f.files.length) return "Изберете файл за качване."; },
@@ -485,9 +499,10 @@
     });
   }
 
-  var NAV = { "Сделки": deals, "Документи": documents, "Договори": function () { if (!location.pathname.endsWith("/crm-dogovori.html")) location.href = "crm-dogovori.html"; }, "Отчети": reports };
+  function contracts() { go("crm-dogovori.html"); }
+  var NAV = { "Сделки": deals, "Документи": contracts, "Файлове": documents, "Договори": contracts, "Отчети": reports };
   function profile() { settings(true); }
-  var MSG = { "Моят профил": profile, "Известия": notifications, "Търсене": search, "Настройки": settings, "Сделки": deals, "Нова сделка": function () { deals({ focusNew: true }); }, "Калкулатор": calculator, "Документи": documents, "Всички дейности": activities, "Банка": function () { U.bank({}); } };
+  var MSG = { "Моят профил": profile, "Известия": notifications, "Търсене": search, "Настройки": settings, "Сделки": deals, "Нова сделка": function () { deals({ focusNew: true }); }, "Калкулатор": calculator, "Документи": contracts, "Файлове": documents, "Всички дейности": activities, "Банка": function () { U.bank({}); } };
   document.addEventListener("click", function (e) {
     if (!e.target.closest) return;
     var n = e.target.closest("[data-nav]");
