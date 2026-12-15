@@ -46,7 +46,7 @@
     return [(p.title || p.type || "Имот") + " – " + where(p).replace(/ → /g, ", "),
       p.price ? "Цена: " + U.money(p.price) + " €" + (p.deal === "rent" ? " / мес." : "") : "",
       [p.area ? p.area + " м²" : "", p.rooms ? p.rooms + " стаи" : "", p.floor ? "етаж " + p.floor : "", p.build || "", p.year ? p.year + " г." : ""].filter(Boolean).join(", "),
-      "", p.desc || "", "", "За оглед: 0898 977 370 – Недвижими Имоти Надежда", "Номер на обявата: " + (p.code || "")].filter(function (x, i, a) { return x !== "" || a[i - 1] !== ""; }).join("\n");
+      "", p.desc || "", "", "За оглед: 0898 977 370, 0899 620 262, 0884 872 266 – Недвижими Имоти Надежда", "Номер на обявата: " + (p.code || "")].filter(function (x, i, a) { return x !== "" || a[i - 1] !== ""; }).join("\n");
   }
   var fbCfg = null;
   function loadFbSdk(appId) {

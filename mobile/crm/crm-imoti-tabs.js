@@ -110,7 +110,7 @@
     /* Само състояние за прегледа. Съобщението следва снимката и при пренареждане. */
     function photoText(o, i) {
       var text = o.kind === "saved" ? "" : o.wmState === "error" ? "Неуспешна обработка. " + o.wmReason :
-        o.wmState === "ready" ? "Логото е поставено" : "Поставяне на лого…";
+        o.wmState === "ready" ? "Логото е поставено" + (o.wmNote || "") : "Поставяне на лого…";
       return (i === 0 ? "Корица" + (text ? " · " : "") : "") + text;
     }
     function photoState(o, state, reason) {
@@ -128,9 +128,14 @@
       photoState(o, "pending");
       return Promise.resolve().then(function () {
         if (!window.NDScan || typeof window.NDScan.watermark !== "function") throw new Error("Модулът за лого не е зареден. Презаредете страницата.");
-        return window.NDScan.watermark(o.file);
+        /* 15.12.2026: без „Ексклузивен“ гледката навън през прозорците се замъглява */
+        o.wmExcl = !!p.exclusive;
+        return window.NDScan.watermark(o.file, { windows: !p.exclusive });
       }).then(function (file) {
         if (!file || file === o.file || !file.size) throw new Error("Логото не е поставено.");
+        if (o.wmExcl !== !!p.exclusive) return (o.wmP = preparePhoto(o));   /* тикчето е сменено, докато снимката се обработваше */
+        var win = file.ndWindows;
+        o.wmNote = !win ? "" : !win.checked ? " · прозорците не са проверени (AI не отговори)" : win.n ? " · гледката през прозорците е замъглена" : " · няма гледка навън за замъгляване";
         var i = gal.indexOf(o);
         if (i !== -1 && !galleryClosed) {
           var old = o.url; o.url = URL.createObjectURL(file); URL.revokeObjectURL(old);
@@ -199,6 +204,10 @@
           "#p-pics .p-photo-status{display:block;margin-top:8px;font:700 19px/1.26 var(--cond,Arial);color:#4d1423;overflow-wrap:anywhere;white-space:normal}" +
           "#p-pics [data-photo-state=error] .p-photo-status{padding:8px 10px;background:#fff2ee;border-left:4px solid #6b001e;color:#6b001e}" +
           "#p-pics .p-photo-status:empty{margin:0}" +
+          ".p-excl-row{display:flex;align-items:center;gap:18px;margin:0 0 22px;padding:16px 20px;border:1px solid #d9bf8f;border-radius:14px;background:#fffaf2;cursor:pointer}" +
+          ".p-excl-row input{width:36px;height:36px;margin:0;flex:none;accent-color:#7a0120;cursor:pointer}" +
+          ".p-excl-row b{display:block;font:700 27px/1.2 var(--cond,Arial);color:#5a0019}.p-excl-row small{display:block;margin-top:4px;font:500 20px/1.3 var(--cond,Arial);color:#5b4a4c}" +
+          "@media(max-width:620px){.p-excl-row input{width:56px;height:56px}.p-excl-row b{font-size:36px}.p-excl-row small{font-size:28px}}" +
           "@media(max-width:620px){#nd-fwin #p-pics{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}" +
           "#p-pics .p-photo-status{font-size:28px;margin-top:12px}#nd-fwin #p-pics .ph button{width:72px;height:72px;font-size:36px}" +
           "#nd-fwin #p-pics .ph-main,#nd-fwin #p-pics .ph-n,#nd-fwin #p-pics .ph.new::before{font-size:27px}}" +
@@ -269,6 +278,8 @@
         G("Описание за обявата", "file-text", "nd/ph04.jpg",
           fld({ id: "p-desc", label: "Описание (публично)", icon: "file-text", value: p.desc, type: "ta", wide: true }), { one: true }) +
         G("Снимки (" + gal.length + ")", "camera", null,
+'<label class="p-excl-row" for="p-exclbox"><input type="checkbox" id="p-exclbox"' + (p.exclusive ? " checked" : "") + '><span><b>Ексклузивен имот</b>' +
+            '<small>Без отметка гледката навън през прозорците се замъглява автоматично на новите снимки.</small></span></label>' +
           picsHtml() + U.filebox("p-picin", "Добави снимки", "JPG, PNG или WebP · Плъзнете снимка на първо място за корица", { icon: "image", accept: "image/*" }), { one: true }) +
         (p.videos.length || pendingVids.length ? '<div class="wide">' + section("Видеа (" + (p.videos.length + pendingVids.length) + ")", "camera", p.videos.map(function (v, i) {
           return row("camera", v.name, Math.max(1, Math.round((v.size || 0) / 1048576)) + " MB", U.bgDate(v.at), '<button type="button" class="rm" data-rmvid="' + i + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
@@ -287,6 +298,7 @@
       if (ctx && ctx.q("p-expo")) { p.expo = g("p-expo"); p.heat = g("p-heat"); p.parking = g("p-park"); p.elevator = bundle && !g("p-elev") ? null : g("p-elev") === "1"; p.terraces = n("p-terr"); p.act = g("p-act");
         p.keys = g("p-keys") === "1"; p.commission = n("p-comm"); p.freeFrom = g("p-free"); p.tour = g("p-tour"); p.features = g("p-feat"); }
       if (ctx && ctx.q("p-priv")) { p.privDesc = g("p-priv"); p.ownerPhone = g("p-ophone"); p.ownerPrice = n("p-oprice"); p.exclusive = g("p-excl") === "1"; }
+      var xbox = ctx && ctx.q("p-exclbox"); if (xbox) p.exclusive = !!xbox.checked;
       if (window.NDScan && p.desc) p.desc = window.NDScan.publicText(p.desc);
     }
     function rerender() { collect(ctx.get); ctx.rerender(html()); }
@@ -295,6 +307,17 @@
       ownerLink.bind(ctx);
       var cs = ctx.q("p-city"), hl = ctx.q("p-hoods"); if (cs && hl) cs.onchange = function () { hl.innerHTML = hoodOpts(cs.value); var pl = ctx.q("p-places"), pi2 = ctx.q("p-place"); if (pl) pl.innerHTML = placeOpts(cs.value); if (pi2 && (!pi2.value || PL.cities.indexOf(pi2.value) >= 0)) pi2.value = cs.value; var h = ctx.q("p-hood"); if (h && h.value) h.value = PL.hood(cs.value, h.value); };
       if (pi) pi.onchange = function () { [].forEach.call(pi.files, function (f) { addNew(f); }); rerender(); };
+      /* тикчето „Ексклузивен“ и полето „Ексклузив“ са едно и също; при смяна новите снимки се обработват наново */
+      var xb = ctx.q("p-exclbox"), xs = ctx.q("p-excl");
+      var setExcl = function (v) {
+        if (!!p.exclusive === v) return;
+        p.exclusive = v; if (xb) xb.checked = v; if (xs) xs.value = v ? "1" : "";
+        pendingPics.forEach(function (o) { o.wmNote = ""; o.wmP = preparePhoto(o); });
+        P.say(v ? "Ексклузивен: гледката през прозорците остава видима." : "Не е ексклузивен: гледката през прозорците ще се замъгли.");
+        rerender();
+      };
+      if (xb) xb.onchange = function () { setExcl(xb.checked); };
+      if (xs) xs.onchange = function () { setExcl(xs.value === "1"); };
       if (di) di.onchange = function () { [].forEach.call(di.files, function (f) { pendingDocs.push({ file: f, name: f.name }); }); rerender(); };
       var ph = ctx.q("p-pics");
       if (ph) {

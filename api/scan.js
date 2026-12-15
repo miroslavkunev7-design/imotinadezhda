@@ -41,7 +41,7 @@ const PROMPTS = {
     "ownerName (име на собственика), ownerPhones (масив с телефоните на собственика), ownerPrice (цената към собственика – по-малката от цените, написани в описа; обявената за купувача е по-високата; число в евро или null), " +
     "officialPrice (обявената цена за купувача, ако е посочена в описа, число в евро или null), " +
     "publicDesc (ново продаващо описание на български за публикуване, 5–10 изречения, с хубави емоджи като в iPhone в началото на редовете и при ключовите неща – напр. 🏡 за имота, 📐 площ, 🛏 стаи, 🏢 етаж, 🌞 изложение, 🔑 състояние, 📍 квартал, ✨ предимства; подредено на кратки редове; тип, площ, разпределение, етаж, състояние, предимства и квартал; " +
-    "БЕЗ точен адрес, улица, номер или вход, БЕЗ името и телефона на собственика и БЕЗ цената към собственика; завърши с „📞 За оглед: 0898 977 370“), " +
+    "БЕЗ точен адрес, улица, номер или вход, БЕЗ името и телефона на собственика и БЕЗ цената към собственика; завърши с „📞 За оглед: 0898 977 370, 0899 620 262, 0884 872 266“ (и трите телефона, точно така)), " +
     "summary (едно изречение какво съдържа папката)."
 };
 
@@ -65,8 +65,26 @@ async function isStaff(token) {
 
 /* Чужди логота / надписи върху снимка: откриване (кутии 0–1000) и почистване с Gemini image edit */
 const LOGO_PROMPT = "Намери на снимката на имота всички наложени логота, водни знаци, стикери с име на агенция, надписи с телефон или уебсайт и QR кодове " +
-  "(наложени графично или залепени/отпечатани табелки с име на агенция). НЕ отбелязвай обикновени предмети, картини по стените, телевизори, етикети на уреди. " +
+  "(наложени графично или залепени/отпечатани табелки с име на агенция). Това включва и всяко СТАРО лого или надпис на „Имоти Надежда“ / „Недвижими имоти Надежда“ " +
+  "от предишна обява, всеки изписан телефонен номер и всеки наложен номер на обява или код. НЕ отбелязвай обикновени предмети, картини по стените, телевизори, етикети на уреди. " +
   "Върни JSON: {\"boxes\":[{\"box\":[ymin,xmin,ymax,xmax],\"label\":\"кратко описание\"}]} с координати 0–1000. Ако няма – {\"boxes\":[]}.";
+/* 15.12.2026: гледката НАВЪН през прозорците (за имоти, които не са ексклузивни, тя се замъглява в браузъра) */
+const WINDOW_PROMPT = "Това е снимка на имот. Намери всички области, през които се вижда гледката НАВЪН: стъклата на прозорци, балконски и френски врати, " +
+  "витрини и остъклени тераси – само частта от стъклото, през която се вижда външният пейзаж (сгради, улица, небе, море, планина, дървета). " +
+  "НЕ отбелязвай рамките и дограмата, пердета, щори, огледала, телевизори, картини, нито матово или затъмнено стъкло, през което не се вижда нищо. " +
+  "Ако снимката е външна (фасада, двор, изглед от открита тераса) или не се вижда нищо навън – върни празен списък. " +
+  "Върни JSON: {\"areas\":[{\"box\":[ymin,xmin,ymax,xmax],\"poly\":[[y,x],[y,x],[y,x],[y,x]],\"label\":\"кратко описание\"}]} с координати 0–1000; " +
+  "poly са четирите ъгъла на стъклото по часовниковата стрелка (може да е наклонен четириъгълник при кадър под ъгъл). Ако няма – {\"areas\":[]}.";
+function windowAreas(o) {
+  if (Array.isArray(o)) o = { areas: o };
+  const ok = (v) => Number.isFinite(v) && v >= 0 && v <= 1000;
+  return ((o && (o.areas || o.boxes)) || []).map((x) => {
+    const box = (x.box || x.box_2d || []).map(Number);
+    let poly = Array.isArray(x.poly) ? x.poly.map((pt) => (Array.isArray(pt) ? pt.slice(0, 2).map(Number) : [])) : [];
+    if (poly.length < 3 || poly.length > 12 || !poly.every((pt) => pt.length === 2 && ok(pt[0]) && ok(pt[1]))) poly = [];
+    return { box, poly, label: String(x.label || "").slice(0, 60) };
+  }).filter((x) => x.box.length === 4 && x.box.every(ok) && x.box[2] > x.box[0] && x.box[3] > x.box[1]).slice(0, 12);
+}
 let CLEAN_MODELS = GEM.FALLBACK.image.slice();
 async function gem(key, model, body) {
   const b2 = Object.assign({}, body, { generationConfig: /image/.test(model) ? body.generationConfig : GEM.cfg(model, body.generationConfig) });
@@ -74,6 +92,13 @@ async function gem(key, model, body) {
   const j = await r.json().catch(() => ({})); if (!r.ok) { GEM.classify(model, r.status, j); throw new Error((j.error && j.error.message) || "HTTP " + r.status); } return j;
 }
 async function logos(res, key, b) {
+  if (b.kind === "windows") {
+    try {
+      const g = await GEM.generate({ parts: [{ text: WINDOW_PROMPT }, { inline_data: { mime_type: b.mime, data: b.data } }], json: true, temperature: 0, budgetMs: 40000 });
+      return send(res, 200, { ok: true, checked: true, areas: windowAreas(g.data), model: g.model });
+    } catch (e) { /* без откриване – браузърът показва, че прозорците не са проверени */ }
+    return send(res, 200, { ok: true, checked: false, areas: [], note: "detect failed" });
+  }
   if (b.kind === "logos") {
     try {
       const g = await GEM.generate({ parts: [{ text: LOGO_PROMPT }, { inline_data: { mime_type: b.mime, data: b.data } }], json: true, temperature: 0, budgetMs: 40000 });
@@ -158,10 +183,10 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, text: out || plain, model: g.model });
     } catch (e) { return send(res, 200, { ok: true, text: plain, note: String(e.message || e).slice(0, 200) }); }
   }
-  if (b.kind === "logos" || b.kind === "clean") {
+  if (b.kind === "logos" || b.kind === "clean" || b.kind === "windows") {
     if (!b.data || !/^image\/(jpeg|png|webp)$/.test(String(b.mime || ""))) return send(res, 400, { ok: false, error: "Нужна е снимка" });
     const k = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-    if (!k) return send(res, 200, { ok: true, boxes: [], note: "no key" });
+    if (!k) return send(res, 200, { ok: true, boxes: [], areas: [], checked: false, note: "no key" });
     return logos(res, k, b);
   }
   const kind = b.kind === "property" ? "property" : b.kind === "folder" ? "folder" : "client";
@@ -191,3 +216,5 @@ module.exports = async (req, res) => {
     return send(res, e.quota ? 429 : 502, { ok: false, error: e.quota ? "Безплатният лимит на AI за момента е изчерпан – презарежда се автоматично. Опитайте отново след минута." : "Анализът не успя: " + String(e.message || e).slice(0, 200) });
   }
 };
+
+module.exports.windowAreas = windowAreas;

@@ -171,8 +171,15 @@
 
   /* ---------- "Прикачи папка": photos + videos + опис of one property ---------- */
   var PHONE_RE = /(?:\+|00)?(?:359[\s\-\/.]*|0)\(?\d{2,3}\)?(?:[\s\-\/.]*\d){5,7}/g;
-  var AGENCY_PHONE = "0898977370";
-  function publicText(t) { return String(t || "").replace(PHONE_RE, AGENCY_PHONE); }
+  /* 15.12.2026: в описанията се изписват и трите телефона на агенцията; чужд телефон (напр. на собственика) се заменя с тях */
+  var AGENCY_PHONE = "0898977370", AGENCY_PHONES = ["0898977370", "0899620262", "0884872266"], AGENCY_LINE = "0898 977 370, 0899 620 262, 0884 872 266";
+  function phoneKey(x) { return String(x).replace(/[^\d+]/g, "").replace(/^(?:\+|00)359/, "0"); }
+  function publicText(t) {
+    var put = false;
+    var out = String(t || "").replace(PHONE_RE, function (m) { if (AGENCY_PHONES.indexOf(phoneKey(m)) >= 0) return m; if (put) return "\u0000"; put = true; return AGENCY_LINE; });
+    /* втори и следващ чужд телефон се маха заедно с разделителя пред него */
+    return out.replace(/(?:\s*[,;\/·|]|\s+(?:или|и))?\s*\u0000/g, "");
+  }
   /* the owner's price: the smaller price written in the опис (the folder name holds the official one) */
   /* the neighbourhood named in the опис or the folder name, from the site's own list for that city */
   function hoodIn(t, city) {
@@ -401,23 +408,69 @@
       if (running < 3) Q.shift()();
     });
   }
-  function watermark(file) {
+  /* 15.12.2026: гледката навън през прозорците се замъглява (за имоти, които не са ексклузивни).
+     Областите идват от /api/scan (kind: windows); самото замъгляване е тук, върху снимката в пълен размер. */
+  function blurAreas(c, areas) {
+    var W = c.width, H = c.height, done = 0;
+    var s1 = document.createElement("canvas"), k = Math.max(W, H) / 56; s1.width = Math.max(2, Math.round(W / k)); s1.height = Math.max(2, Math.round(H / k));
+    var g1 = s1.getContext("2d"); g1.imageSmoothingEnabled = true; g1.imageSmoothingQuality = "high"; g1.drawImage(c, 0, 0, s1.width, s1.height);
+    var s2 = document.createElement("canvas"); s2.width = s1.width * 4; s2.height = s1.height * 4;
+    var g2 = s2.getContext("2d"); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = "high"; g2.drawImage(s1, 0, 0, s2.width, s2.height);
+    var b = document.createElement("canvas"); b.width = W; b.height = H;
+    var bg = b.getContext("2d"); bg.imageSmoothingEnabled = true; bg.imageSmoothingQuality = "high"; bg.drawImage(s2, 0, 0, W, H);
+    var m = document.createElement("canvas"); m.width = W; m.height = H;
+    var mg = m.getContext("2d"), f = Math.max(W, H) * 0.006; mg.fillStyle = "#000"; mg.shadowColor = "#000"; mg.shadowBlur = f;
+    areas.forEach(function (a) {
+      var pts = a.poly && a.poly.length >= 3 ? a.poly : (a.box && a.box.length === 4 ? [[a.box[0], a.box[1]], [a.box[0], a.box[3]], [a.box[2], a.box[3]], [a.box[2], a.box[1]]] : null);
+      if (!pts) return;
+      mg.beginPath(); pts.forEach(function (p, i) { var x = p[1] / 1000 * W, y = p[0] / 1000 * H; if (i) mg.lineTo(x, y); else mg.moveTo(x, y); }); mg.closePath(); mg.fill(); done++;
+    });
+    if (!done) return 0;
+    bg.globalCompositeOperation = "destination-in"; bg.drawImage(m, 0, 0);
+    c.getContext("2d").drawImage(b, 0, 0);
+    return done;
+  }
+  function blurWindows(c) {
+    return scanApi({ kind: "windows", mime: "image/jpeg", data: small(c, 1024) }).then(function (r) {
+      if (!r || !r.ok || r.checked === false) return { checked: false, n: 0 };
+      return { checked: true, n: blurAreas(c, r.areas || []) };
+    }).catch(function () { return { checked: false, n: 0 }; });
+  }
+  /* „според кадъра“: логото отива в по-спокойния от двата долни ъгъла (при равенство – вдясно) */
+  function calmCorner(c, lw, lh, m) {
+    var W = c.width, H = c.height, y0 = Math.max(0, Math.round(H - lh - m)), g = c.getContext("2d");
+    function busy(x0) {
+      var w = Math.max(2, Math.round(lw)), h = Math.max(2, Math.round(lh)), d;
+      try { d = g.getImageData(Math.round(x0), y0, w, h).data; } catch (e) { return 0; }
+      var st = Math.max(1, Math.round(w / 60)), s = 0, n = 0, L = function (i) { return d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; };
+      for (var y = 0; y < h - st; y += st) for (var x = 0; x < w - st; x += st) { var i = (y * w + x) * 4, l = L(i); s += Math.abs(l - L(i + st * 4)) + Math.abs(l - L(i + st * w * 4)); n++; }
+      return n ? s / n : 0;
+    }
+    return busy(m) < busy(W - lw - m) * 0.8 ? "left" : "right";
+  }
+  function watermark(file, opt) {
+    opt = opt || {};
     return queue(function () {
       return Promise.all([readAsDataURL(file), logo()]).then(function (r) {
         return loadImg(r[0]).then(function (im) {
           var k = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement("canvas");
           c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
           return cleanLogos(c).then(function (c) {
+            return (opt.windows ? blurWindows(c) : Promise.resolve(null)).then(function (win) {
             var W = c.width, H = c.height, g = c.getContext("2d");
-            /* нашето лого – бледо, в средата на снимката */
-            var lw = Math.min(W * 0.42, H * 0.42 * 1174 / 610), lh = lw * 610 / 1174, x = (W - lw) / 2, y = (H - lh) / 2, u = Math.max(W, H) / 1000;
-            g.save(); g.globalAlpha = 0.22; g.shadowColor = "rgba(255,255,255,.95)"; g.shadowBlur = 18 * u;
-            g.drawImage(r[1], x, y, lw, lh); g.globalAlpha = 0.3; g.shadowBlur = 0; g.drawImage(r[1], x, y, lw, lh); g.restore();
+            /* нашето лого – вече не в средата, а долу вдясно или долу вляво, според кадъра (15.12.2026) */
+            var lw = Math.min(W * 0.24, H * 0.30 * 1174 / 610), lh = lw * 610 / 1174, u = Math.max(W, H) / 1000, m = Math.max(W, H) * 0.022;
+            var side = calmCorner(c, lw, lh, m), x = side === "left" ? m : W - lw - m, y = H - lh - m;
+            g.save(); g.globalAlpha = 0.6; g.shadowColor = "rgba(255,255,255,.98)"; g.shadowBlur = 14 * u;
+            g.drawImage(r[1], x, y, lw, lh); g.drawImage(r[1], x, y, lw, lh); g.globalAlpha = 0.9; g.shadowBlur = 0; g.drawImage(r[1], x, y, lw, lh); g.restore();
             return new Promise(function (ok, bad) {
               c.toBlob(function (b) {
                 if (!b || !b.size) return bad(new Error("Неуспешна обработка на снимката с логото."));
-                ok(new File([b], (file.name || "photo").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }));
+                var out = new File([b], (file.name || "photo").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+                out.ndLogo = side; out.ndWindows = win;   /* за съобщението под снимката */
+                ok(out);
               }, "image/jpeg", 0.88);
+            });
             });
           });
         });
