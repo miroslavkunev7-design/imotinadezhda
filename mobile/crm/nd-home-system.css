@@ -883,3 +883,10 @@ html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{
   html:not(.desk) body #nd-fwin .ndbtns .ndb {padding:.75em 1.2em!important;gap:.45em!important}
   html:not(.desk) body #nd-fwin .ndbtns .ndb svg {width:1.1em!important;height:1.1em!important}
 }
+
+/* Notifications on phones: the „Ново“ / „Прочетено“ marker was under 5px and the rows about 8px. */
+@media screen {
+  html:not(.desk) body #nd-fwin #g-ntf button.nd-seen {font-size:max(13px,calc(11px / var(--fz,1)))!important;padding:.3em .75em!important;margin-top:.3em}
+  html:not(.desk) body #nd-fwin #g-ntf .ndrow .tx b {font-size:max(26px,calc(13px / var(--fz,1)))!important}
+  html:not(.desk) body #nd-fwin #g-ntf .ndrow :is(.tx span,.tm) {font-size:max(22px,calc(11px / var(--fz,1)))!important}
+}
