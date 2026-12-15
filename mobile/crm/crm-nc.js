@@ -138,7 +138,7 @@
     setSub("Проекти, сгради и апартаменти");
     var staff = A.mode === "staff";
     var head = '<div class="nc-lhead"><h2>' + ic("building-2") + esc(A.listTitle || "Проекти – ново строителство") + "</h2>" +
-      '<label class="nc-q"><span class="sr" hidden>Търси проект</span>' + ic("search") + '<input id="nc-q" type="search" placeholder="Търси по име, град, квартал…" autocomplete="off" aria-label="Търси проект по име, град или квартал" value="' + esc(S.lq) + '"></label>' +
+      '<label class="nc-q"><span class="sr" hidden>Търси проект</span>' + ic("search") + '<input id="nc-q" type="search" placeholder="Име, град, квартал…" autocomplete="off" aria-label="Търси проект по име, град или квартал" value="' + esc(S.lq) + '"></label>' +
       (staff ? '<div class="nc-seg" role="group" aria-label="Статус на проекта">' + [["all", "Всички"], ["draft", "Чернови"], ["published", "Публикувани"], ["archived", "Архив"]].map(function (x) { return '<button type="button" data-act="lfilt" data-v="' + x[0] + '" aria-pressed="' + (S.lf === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" : "") +
       (A.listActs ? A.listActs() : "") + "</div>";
     if (LIST === null) { root.innerHTML = head + '<div class="nc-load" role="status"><span class="nc-spin" aria-hidden="true"></span>Зареждане на проектите…</div>'; return; }
@@ -162,7 +162,8 @@
       ((p.city || p.hood) ? '<span class="loc">' + ic("pin") + esc([p.city, p.hood].filter(Boolean).join(", ")) + "</span>" : "") +
       (c.reserved == null ? '<span class="cnt"><span><b>' + dot("free") + esc(c.free || 0) + "</b>Свободни</span><span><b>" + esc(c.units || 0) + "</b>Общо обекти</span></span>"
         : '<span class="cnt"><span><b>' + dot("free") + esc(c.free || 0) + "</b>Свободни</span><span><b>" + dot("reserved") + esc(c.reserved) + "</b>Капарирани</span><span><b>" + dot("sold") + esc(c.sold) + "</b>Продадени</span></span>") +
-      '<span class="meta">' + esc((c.units || 0) + " обекта" + (c.buildings != null ? " · " + c.buildings + " сгр. · " + c.floors + " ет." : "")) + "</span></span></button>";
+      '<span class="meta">' + esc((c.units || 0) + " обекта" + (c.buildings != null ? " · " + c.buildings + " сгр. · " + c.floors + " ет." : "")) + "</span>" +
+      (A.mode==="staff"?'<span class="nd-project-open">Сгради, етажи и апартаменти '+ic("arrow-r")+'</span>':'') + "</span></button>";
   }
 
   /* ---------------- проект: лента, броячи, табове ---------------- */
@@ -222,7 +223,16 @@
     } catch (e) { if (window.console) console.warn("nc panel", e); return empty("triangle-alert", "Разделът не може да се покаже", "Опитайте да презаредите страницата.", btn("reload", "refresh-cw", "Презареди"), "err"); }
     return "";
   }
+  function activeTabInRail() {
+    var el=$('.nc-tab[aria-selected="true"]',root);
+    if(!el)return;
+    var rail=el.parentNode;
+    if(rail.scrollWidth<=rail.clientWidth)return;
+    var a=el.getBoundingClientRect(),b=rail.getBoundingClientRect();
+    if(b.width>0)rail.scrollLeft+=((a.left+a.right-b.left-b.right)/2)*rail.offsetWidth/b.width;
+  }
   function afterPanel() {
+    if(A.mode==="staff")requestAnimationFrame(activeTabInRail);
     destroy3();
     if (S.tab === "plans") mountPlan();
     if (S.tab === "b3d") mount3d();
@@ -245,6 +255,8 @@
     var specs = [["bed-double", u.rooms != null ? u.rooms + (u.rooms === 1 ? " стая" : " стаи") : "—", u.beds != null ? u.beds + " спални" : ""], ["bath", u.baths != null ? u.baths + (u.baths === 1 ? " баня" : " бани") : "—", ""],
       ["umbrella", "Тераса", u.terrace_area != null ? m2(u.terrace_area) : "—"], ["sun", "Изложение", u.exposure || "—"]];
     var acts = "";
+    if(A.mode==="staff" && v!=="b3d" && (M.models||{})[u.building_id]) acts+='<button type="button" class="nc-btn" data-tab="b3d">'+ic("box")+'3D сграда</button>';
+    if(A.mode==="staff" && v!=="tour" && (M.tours||{})[u.id]) acts+='<button type="button" class="nc-btn" data-tab="tour">'+ic("r360")+'360° разходка</button>';
     if (v !== "plans") acts += btn("plan", "layers", "Виж разпределение", { cls: "hot" });
     if (A.mode === "public") acts += btn("viewing", "calendar-check", "Запази оглед") + btn("inquiry", "mail", "Изпрати запитване");
     else acts += btn("viewing", "calendar-check", "Запази оглед");
@@ -279,7 +291,7 @@
     var info = card("Основна информация", "building-2", PH.info, '<div class="nc-rows">' +
       row("layout-grid", "Общо апартаменти:", esc(M.units.length)) + row("layers", "Етажи:", esc(M.floors.length)) + row("building-2", "Сгради:", esc(M.buildings.length)) +
       row("circle-check", "Свободни:", dot("free") + esc(c.free)) + row("lock", "Капарирани:", dot("reserved") + esc(c.reserved)) + row("tag", "Продадени:", dot("sold") + esc(c.sold)) +
-      (p.expected_completion ? row("calendar", "Завършване:", esc(p.expected_completion)) : "") + "</div>", "a-info");
+      (p.expected_completion ? row("calendar", "Завършване:", esc(p.expected_completion)) : "") + "</div>" + (A.mode==="staff"?'<div class="nd-inventory"><button type="button" class="nc-btn" data-tab="units">'+ic('layout-grid')+'Апартаменти</button><button type="button" class="nc-btn" data-tab="plans">'+ic('layers')+'Етажи и планове</button></div>':""), "a-info");
     var stage = card("Етап на завършване", "hard-hat", PH.stage, stepsHtml(p) + '<div class="nc-stage-ft">' + ic("calendar") + (p.expected_completion ? "<span>Очаквано завършване: <b>" + esc(p.expected_completion) + "</b></span>" : "<span>Очакваното завършване не е въведено.</span>") + "</div>", "a-stage");
     var adv = card("Предимства", "gem", PH.adv, (p.advantages && p.advantages.length ? '<ul class="nc-adv">' + p.advantages.map(function (a) { return "<li>" + ic("circle-check") + esc(a) + "</li>"; }).join("") + "</ul>" : '<p class="nc-note">Няма въведени предимства.</p>'), "a-adv");
     return '<div class="nc-ov">' + hero + '<div class="a-info">' + info + '</div><div class="a-unit">' + ucSlot("overview") + '</div><div class="a-stage">' + stage + '</div><div class="a-adv">' + adv + "</div>" + '<div class="a-acts">' + actsHtml() + "</div></div>";
@@ -368,7 +380,13 @@
       var val = cur ? opts.filter(function (y) { return y[0] === cur; })[0][1] : (k === "o" ? "По код" : "Всички");
       return '<label class="nc-f' + (cur && k !== "o" ? " set" : "") + '">' + ic(x[2]) + '<span class="ftx"><small class="flab">' + esc(x[1]) + '</small><span class="val">' + esc(val) + '</span></span><svg class="i chev" aria-hidden="true"><use href="#chev-d"/></svg>' +
         '<select data-flt="' + k + '" aria-label="' + esc(x[1]) + '"><option value="">' + (k === "o" ? "По код" : "Всички") + "</option>" + opts.map(function (y) { return '<option value="' + esc(y[0]) + '"' + (y[0] === cur ? " selected" : "") + ">" + esc(y[1]) + "</option>"; }).join("") + "</select></label>";
-    }).join("") + '<label class="nc-f">' + ic("search") + '<span class="ftx"><small class="flab">Код</small><input id="nc-uq" data-flt="q" type="search" value="' + esc(S.flt.q || "") + '" placeholder="напр. А1-02" aria-label="Търси по код на апартамент" style="border:0;background:transparent;font:700 25px/1 var(--cond);color:#22090d;outline:0;width:100%"></span></label></div>';
+    }).join("");
+    var searchBox = '<label class="nc-f">' + ic("search") + '<span class="ftx"><small class="flab">Код</small><input id="nc-uq" data-flt="q" type="search" value="' + esc(S.flt.q || "") + '" placeholder="напр. А1-02" aria-label="Търси по код на апартамент" style="border:0;background:transparent;font:700 25px/1 var(--cond);color:#22090d;outline:0;width:100%"></span></label>';
+    if(A.mode==="staff"){
+      var openFilter=$("#nc-panel .nd-filters[open]",root);
+      var used=FL.filter(function(x){return !!S.flt[x[0]]}).length;
+      fh='<div class="nd-find-unit">'+searchBox+'<details class="nd-filters"'+(openFilter?' open':'')+'><summary>'+ic("arrow-up-down")+' Филтри и ред'+(used?' ('+used+')':'')+ic("chev-d")+'</summary>'+fh+'</div></details></div>';
+    }else fh+=searchBox+'</div>';
     var list = filtered(), any = Object.keys(S.flt).some(function (k) { return k !== "o" && S.flt[k]; });
     var bar = '<div class="nc-fbar"><p class="nc-found" aria-live="polite">Намерени: <b>' + list.length + "</b> от " + M.units.length + "</p>" + (any ? btn("fclear", "x", "Изчисти филтрите", { cls: "sm" }) : "") +
       btn("compare", "columns-2", "Сравни" + (S.cmp.length ? " (" + S.cmp.length + ")" : ""), { cls: "sm" + (S.cmp.length >= 2 ? " hot" : ""), disabled: S.cmp.length < 2, title: S.cmp.length < 2 ? "Отбележете поне 2 апартамента" : "" }) + "</div>";
@@ -422,7 +440,7 @@
     var title = "Разпределение – " + (f ? (M.buildings.length > 1 ? bName(bldg(f.building_id)) + ", " : "") + floorName(f) : "");
     var modes = '<div class="nc-pmode" role="group" aria-label="Изглед на плана"><button type="button" data-act="pmode" data-v="floor" aria-pressed="' + (S.pmode === "floor") + '">' + ic("layers") + " Етажен план</button>" +
       '<button type="button" data-act="pmode" data-v="unit" aria-pressed="' + (S.pmode === "unit") + '"' + (u ? "" : " disabled") + ">" + ic("house") + " План на " + esc(u ? u.code : "апартамента") + "</button></div>";
-    var codes = us.length ? '<div class="nc-ucodes" role="group" aria-label="Апартаменти на етажа">' + us.map(function (x) { return '<button type="button" data-act="pick" data-unit="' + esc(x.id) + '" aria-pressed="' + (x.id === S.u) + '">' + dot(x.status) + esc(x.code) + "</button>"; }).join("") + "</div>" : '<p class="nc-note" style="margin-top:12px">На този етаж няма въведени апартаменти.</p>';
+    var codes = us.length ? '<div class="nc-ucodes" role="group" aria-label="Апартаменти на етажа">' + us.map(function (x) { return '<button type="button" data-act="pick" data-unit="' + esc(x.id) + '" aria-pressed="' + (x.id === S.u) + '">' + dot(x.status) + esc(x.code) + (A.mode==="staff"&&ST[x.status]?" · "+esc(ST[x.status]):"") + "</button>"; }).join("") + "</div>" : '<p class="nc-note" style="margin-top:12px">На този етаж няма въведени апартаменти.</p>';
     var inner = '<div class="nc-pl">' + floorsNav() + "<div>" + modes + '<div class="nc-vw" id="nc-vw" tabindex="0" role="application" aria-roledescription="преглед на план" aria-label="' + esc(title) + '. Плюс и минус – мащаб, стрелки – местене, 0 – начален изглед."></div>' + codes + (A.planActs ? A.planActs(f, u) : "") + "</div></div>";
     var pinfo = card("За разпределенията", "file-text", PH.plans, '<p class="nc-note">Свободен апартамент: публичният план е копие с воден знак, направено от сървъра. Капариран или продаден: публиката не получава план – показва се само печат със статуса.' + (A.mode === "staff" ? " Екипът вижда оригинала с кратък подписан линк (до 1 час)." : "") + "</p>", "nc-pinfo");
     return '<div class="nc-two"><div style="display:flex;flex-direction:column;gap:20px">' + card(title, "layers", null, inner, "nc-plc") + pinfo + '</div><div class="side">' + ucSlot("plans") + "</div></div>";
@@ -754,8 +772,11 @@
       (p.expected_completion ? "<span>" + ic("calendar") + "Очаквано завършване: <b>" + esc(p.expected_completion) + "</b></span>" : "<span>Очакваното завършване не е въведено.</span>") + "</div>" +
       (A.mode === "staff" && p.stage_percent != null ? '<p class="nc-note" style="margin-top:14px">Процент, въведен от екипа: <b>' + esc(p.stage_percent) + " %</b>. Не се показва публично, докато няма одобрена методика за измерване на напредъка.</p>" : ""), "");
     var acts = card("Актове 14 / 15 / 16", "file-text", PH.build, '<p class="nc-note">Актовете се показват само при документално потвърждение. В системата още няма прикачени документи към етапите' + (p.stage && /^act/.test(p.stage) ? " – етапът по-горе е въведен от екипа, без прикачен акт." : ".") + "</p>", "");
-    var photos = card("Снимки от строежа", "camera", null, '<p class="nc-note">Няма отбелязани снимки от строежа. Снимките в „Галерия“ не са разделени на визуализации и реални снимки от обекта, затова не се показват тук като снимки от строежа.</p>', "");
-    var hist = card("История на обновяванията", "history", null, '<div class="nc-rows">' + (p.updated_at ? row("clock", "Последна промяна на данните:", esc(fdate(p.updated_at))) : "") + (p.status_changed_at ? row("megaphone", "Последна смяна на статуса на проекта:", esc(fdate(p.status_changed_at))) : "") + (p.reviewed_at && A.mode === "staff" ? row("badge-check", "Проверен от администратор:", esc(fdate(p.reviewed_at))) : "") + "</div>" + '<p class="nc-note" style="margin-top:10px">Подробна история на етапите на строежа още не се пази в системата.</p>', "");
+    var photos = card("Снимки от строежа", "camera", A.mode==="staff"?PH.galleryEmpty:null, '<p class="nc-note">Няма отбелязани снимки от строежа. Снимките в „Галерия“ не са разделени на визуализации и реални снимки от обекта, затова не се показват тук като снимки от строежа.</p>', "");
+    if(A.mode==="staff"){
+      cur+='<div class="nd-stage-actions">'+btn("editproj","square-pen","Редактирай проекта")+'<button type="button" class="nc-btn" data-tab="gallery">'+ic("image")+'Галерия</button><button type="button" class="nc-btn" data-tab="docs">'+ic("file-text")+'Документи</button></div>';
+    }
+    var hist = card("История на обновяванията", "history", A.mode==="staff"?PH.viewing:null, '<div class="nc-rows">' + (p.updated_at ? row("clock", "Последна промяна на данните:", esc(fdate(p.updated_at))) : "") + (p.status_changed_at ? row("megaphone", "Последна смяна на статуса на проекта:", esc(fdate(p.status_changed_at))) : "") + (p.reviewed_at && A.mode === "staff" ? row("badge-check", "Проверен от администратор:", esc(fdate(p.reviewed_at))) : "") + "</div>" + '<p class="nc-note" style="margin-top:10px">Подробна история на етапите на строежа още не се пази в системата.</p>', "");
     return '<div class="nc-two"><div style="display:flex;flex-direction:column;gap:20px">' + cur + photos + '</div><div class="side">' + acts + hist + "</div></div>";
   }
 
@@ -796,6 +817,10 @@
   function tDocs() {
     var files = M.files || [];
     var info = card("Документи на проекта", "file-text", PH.docs, '<p class="nc-note" style="max-width:62%">Публичните документи се виждат от всеки посетител. ' + (A.mode === "staff" ? "Документите „Само за екипа“ (оригинални планове) никога не стават публични и се отварят с кратък подписан линк." : "") + " Версия на документите още не се води в системата.</p>", "");
+    if(A.mode==="staff" && files.length){
+      var publicCount=files.filter(function(f){return f.access==="public"}).length;
+      info+='<div class="nd-file-count"><span>'+ic("file-text")+' Публични <b>'+publicCount+'</b></span><span>'+ic("lock")+' Само за екипа <b>'+(files.length-publicCount)+'</b></span></div>';
+    }
     var rows = files.length ? '<div class="nc-docs" role="list">' + files.map(function (f, i) {
       return '<div class="nc-doc" role="listitem">' + ic(f.access === "public" ? "file-text" : "lock") + '<div class="tx"><b>' + esc(f.title || "Документ") + "</b><span><span>Вид: " + esc(f.kindLabel || ftype(f.path || f.name)) + "</span><span>Версия: —</span><span>Дата: " + esc(f.date ? fdate(f.date) : "—") + '</span><span class="nc-acc ' + (f.access === "public" ? "pub" : "priv") + '">' + (f.access === "public" ? "Публичен" : "Само за екипа") + "</span></span></div>" +
         '<div class="bt">' + btn("docview", "eye", "Преглед", { cls: "sm", data: 'data-i="' + i + '"' }) + btn("docdl", "download", "Изтегли", { cls: "sm", data: 'data-i="' + i + '"' }) + "</div></div>";
@@ -938,7 +963,7 @@
     if (t.matches('[data-act="bsel"]')) { var fl = floorsOf(t.value).slice().reverse(); var g = fl.filter(function (f) { return f.level >= 0; })[0] || fl[0]; if (g) selectFloor(g.id, true); else { S.b = t.value; S.f = null; S.u = null; refreshPanelFull(); sync(true); } return; }
     if (t.matches('[data-act="usel"]')) { selectUnit(t.value, true); return; }
   }
-  function onInput(e) { var t = e.target; if (t.id === "nc-uq") { clearTimeout(onInput._t); onInput._t = setTimeout(function () { var v = t.value.trim().slice(0, 40); if (v) S.flt.q = v; else delete S.flt.q; refreshUnits(); sync(false); }, 300); } }
+  function onInput(e) { var t = e.target; if (t.id === "nc-uq") { clearTimeout(onInput._t); onInput._t = setTimeout(function () { if(!root.contains(t)||S.tab!=="units")return; var v = t.value.trim().slice(0, 40); if (v) S.flt.q = v; else delete S.flt.q; refreshUnits(); sync(false); }, 300); } }
   function onKey(e) {
     var tb = e.target.closest && e.target.closest(".nc-tab"); if (!tb) return;
     var k = TABIDS.indexOf(tb.getAttribute("data-tab")), n = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: TABIDS.length - 1 }[e.key];
@@ -1003,8 +1028,8 @@
 
   /* ---------------- мащабиране: същите правила като страница „Имоти“ (платно 1024 на телефон; ≥ 2072 на компютър) ---------------- */
   function fitSetup() {
-    var W = 1024, DOCK = 160, rt = document.documentElement, stage = document.getElementById("stage"), canvas = document.getElementById("canvas"),
-      dock = document.getElementById("dock"), dockC = document.getElementById("dockCanvas"), top = document.querySelector(".nctop");
+    var W = 1024, rt = document.documentElement, stage = document.getElementById("stage"), canvas = document.getElementById("canvas"),
+      top = document.querySelector(".nctop");
     if (!canvas || !top) return;
     var photo = top.querySelector(".photo"), ctrls = [].slice.call(top.querySelectorAll(".ctrl,.avatar,.nc-home")),
       texts = [].slice.call(top.querySelectorAll(".hero-title,.hero-sub")).map(function (el) { return { el: el, top: parseFloat(el.style.top) }; });
@@ -1020,20 +1045,20 @@
         texts.forEach(function (o, i) { o.el.style.top = ((i ? 292 : 218) + (Hh - 380) * 0.5) + "px"; });
         var ph = Hh * 1.55, pw = ph * 1.777; if (photo) { photo.style.width = pw + "px"; photo.style.left = (Wc - pw + 20) + "px"; photo.style.top = (30 - 0.16 * ph) + "px"; }
         ctrls.forEach(function (el) { if (el.dataset.l == null) el.dataset.l = parseFloat(getComputedStyle(el).left); el.style.left = (Wc - 1024 + (+el.dataset.l)) + "px"; });
-        var lh = Hc - Hh - 84 - (window.NDRAIL || !dock ? 24 : 162);
+        var lh = Hc - Hh - 84 - 24;
         rt.style.setProperty("--G", G + "px"); rt.style.setProperty("--xL", xL + "px"); rt.style.setProperty("--lh", lh + "px");
         rt.style.setProperty("--vis", (lh + 20) + "px"); /* видимото място в стъкления прозорец (височина − вътрешни отстъпи) */
-        if (dockC) { dockC.style.transform = "scale(" + k + ")"; dockC.style.left = ((vw - 1024 * k) / 2) + "px"; dock.style.height = (DOCK * k) + "px"; }
-        stage.style.paddingBottom = "0px"; rt.style.setProperty("--dockH", (window.NDRAIL || !dock ? 0 : 118 * k) + "px");
+        stage.style.paddingBottom = "0px";
         return;
       }
       canvas.style.width = canvas.style.height = canvas.style.paddingTop = ""; top.style.height = "";
       texts.forEach(function (o) { o.el.style.top = o.top + "px"; }); if (photo) photo.style.width = photo.style.left = photo.style.top = ""; ctrls.forEach(function (el) { el.style.left = ""; });
       var vw2 = rt.clientWidth - (window.NDRAIL || 0), k2 = vw2 / W;
       canvas.style.zoom = k2; canvas.style.marginLeft = "0px";
-      rt.style.setProperty("--vis", Math.round(innerHeight / k2 - (dockC ? DOCK : 0)) + "px"); /* видимата височина на телефона в пикселите на платното (без долното меню) */
-      if (dockC) { dockC.style.transform = "scale(" + k2 + ")"; dockC.style.left = "0px"; dock.style.height = (DOCK * k2) + "px"; stage.style.paddingBottom = (DOCK * k2) + "px"; rt.style.setProperty("--dockH", (118 * k2) + "px"); }
-      else { stage.style.paddingBottom = "0px"; rt.style.setProperty("--dockH", "0px"); }
+      var navHeight = window.NDRoutes ? window.NDRoutes.dockHeight() : 0;
+      rt.style.setProperty("--vis", Math.round((innerHeight - navHeight) / k2) + "px"); /* видимата височина на телефона в пикселите на платното (без долното меню) */
+      stage.style.paddingBottom = navHeight ? "var(--nc-dock-h,62px)" : "0px";
+      if (!window.NDRoutes) rt.style.setProperty("--dockH","0px");
     }
     addEventListener("resize", fit); addEventListener("orientationchange", fit); fit();
     NC.fit = fit;

@@ -104,6 +104,11 @@
     ".ndl-gr .ndl-gf{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ndl-gr label{display:block;font:700 12.5px 'Roboto Condensed',sans-serif;color:#7a0f22;margin:0 0 2px}.ndl-gr input,.ndl-gr select{width:100%;height:38px;padding:0 10px;border-radius:12px;border:1.5px solid rgba(227,178,94,.8);background:#fff;font:400 15px 'Roboto Condensed',sans-serif;color:#2b1010}" +
     ".ndl-gr .ndl-sa{margin-top:10px}.ndl-gh{display:flex;align-items:center;gap:8px;font:700 15px Georgia,serif;color:#7a0f22;margin:0 0 8px}.ndl-gh small{font:400 13px 'Roboto Condensed',sans-serif;color:#5a0b18;opacity:.85}.ndl-gx{margin-left:auto;font:700 12px 'Roboto Condensed',sans-serif;color:#9a1a33;background:none;border:0;cursor:pointer}" +
     "@media(max-width:520px){.ndl-gr .ndl-gf{grid-template-columns:1fr}}";
+  css += ".ndl-view{overflow:hidden;background:linear-gradient(95deg,#fffaf5 30%,rgba(255,249,241,.85)),url(assets/agreements/25.webp) center/cover}" +
+    ".ndl-view .vh{flex-wrap:wrap;gap:6px;padding:8px 10px;background:linear-gradient(100deg,#430014 6%,#7a0120ea 61%,#500014bd),url(assets/agreements/27.webp) right center/cover}" +
+    ".ndl-view .vh span{flex:1 1 155px;min-width:0}.ndl-view .vh button{padding:0 9px}.ndl-view .vh button[hidden]{display:none}.ndl-view .vh button:disabled{opacity:.55;cursor:wait}" +
+    ".ndl-view .vb{grid-template: minmax(0,1fr)/minmax(0,1fr)}.ndl-view .vb img{object-fit:contain}.ndl-view .vnav{flex-wrap:nowrap;align-items:center}.ndl-view .vfiles{position:relative;display:flex;gap:6px;overflow:auto;min-width:0}.ndl-view .vnav button{flex:none;white-space:nowrap}.ndl-view .vnav button.on{background:linear-gradient(123deg,#430014,#7a0120 61%,#500014)}" +
+    "@media(max-width:650px){.ndl-view .vh span{flex-basis:calc(100% - 36px)}.ndl-view .vh button{flex:auto;justify-content:center;padding:0 6px;font-size:13px}}";
   function boot() { if (document.getElementById("ndl-css")) return; var s = document.createElement("style"); s.id = "ndl-css"; s.textContent = css; document.head.appendChild(s); }
 
   /* ---------------- catalogue of documents (real Bulgarian bank / notary requirements) ---------------- */
@@ -224,34 +229,152 @@
   };
 
   /* ---------------- generic checklist window ---------------- */
-  /* Преглед на документ вътре в картата (снимка, PDF, Word/Excel през вграден визуализатор) – без външни страници */
+  /* Подписаният адрес се използва само за прочит от хранилището.
+     Визуализираме статично копие. Оригиналът остава непроменен. */
+  function staticPage(text, html) {
+    var tpl = document.createElement("template"), classes = [];
+    if (html) {
+      // Template contents are inert, including images and nested browsing contexts.
+      tpl.innerHTML = text;
+      var body = /<body\b[^>]*\bclass\s*=\s*["']([^"']*)/i.exec(text);
+      if (body) classes = body[1].split(/\s+/).filter(function (x) { return /^(t[0-3]|paged)$/.test(x); });
+      tpl.content.querySelectorAll("*").forEach(function (el) {
+        if (el.namespaceURI !== "http://www.w3.org/1999/xhtml" ||
+            !/^(style|div|main|section|article|header|footer|p|br|hr|h[1-6]|a|span|b|strong|em|i|u|s|sup|sub|small|pre|code|blockquote|ol|ul|li|dl|dt|dd|table|caption|colgroup|col|thead|tbody|tfoot|tr|th|td|img|figure|figcaption)$/.test(el.localName)) {
+          el.remove(); return;
+        }
+        if (el.localName === "style" && /@import|url\s*\(|image-set\s*\(/i.test(el.textContent)) { el.remove(); return; }
+        Array.from(el.attributes).forEach(function (a) {
+          if (a.name === "style" && /url\s*\(|image-set\s*\(/i.test(a.value)) { el.removeAttribute(a.name); return; }
+          if (/^(class|style|dir|lang|align|colspan|rowspan|width|height|alt|start)$/.test(a.name)) return;
+          if (el.localName === "img" && a.name === "src" && /^data:image\/(png|jpe?g|gif|webp|avif);base64,/i.test(a.value)) return;
+          el.removeAttribute(a.name);
+        });
+      });
+    } else {
+      var pre = document.createElement("pre"); pre.textContent = text; tpl.content.appendChild(pre);
+    }
+    var policy = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'";
+    return '<!doctype html><html lang="bg"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy +
+      '"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><style>pre{white-space:pre-wrap;overflow-wrap:anywhere}img{max-width:100%}</style></head><body class="' +
+      classes.join(" ") + '">' + tpl.innerHTML + '</body></html>';
+  }
+
   function viewDoc(host, list, idx) {
-    list = Array.isArray(list) ? list : [list]; idx = idx || 0;
+    list = Array.isArray(list) ? list : [list];
+    if (!list.length) return;
     var old = host.querySelector(".ndl-view"); if (old) old.remove();
-    var v = document.createElement("div"); v.className = "ndl-view"; host.appendChild(v);
+    var v = document.createElement("div"), previous = document.activeElement;
+    v.className = "ndl-view"; v.tabIndex = -1; v.setAttribute("role", "dialog"); v.setAttribute("aria-label", "Преглед на документ");
+    host.appendChild(v);
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
-    var url = null;
-    function kind(d) { var m = String(d.mime || ""), n = String(d.name || d.path || "").toLowerCase(); if (/^image\//.test(m) || /\.(jpe?g|png|webp|gif|heic)$/.test(n)) return "img"; if (/pdf/.test(m) || /\.pdf$/.test(n)) return "pdf"; return "doc"; }
+    var revision = 0, original, preview, controller, kind, page;
+    function reset() {
+      revision++;
+      if (controller) controller.abort();
+      if (preview) URL.revokeObjectURL(preview);
+      original = preview = page = null;
+    }
+    var observer = new MutationObserver(function () {
+      if (!v.isConnected) { observer.disconnect(); reset(); }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    function close() { v.remove(); if (previous && previous.isConnected) previous.focus({preventScroll:true}); }
     function show(i) {
-      idx = i; var d = list[idx];
-      v.innerHTML = '<div class="vh">' + sv("doc", "dli") + "<span>" + esc(d.name || "Документ") + (list.length > 1 ? " · " + (idx + 1) + "/" + list.length : "") + "</span>" +
-        '<button type="button" data-vdl>' + sv("dl") + 'Изтегли</button><button type="button" data-vnew>' + sv("eye") + 'Нов прозорец</button><button type="button" data-vx>✕ Затвори</button></div>' +
-        '<div class="vb"><div class="vmsg">Зареждане…</div></div>' +
-        (list.length > 1 ? '<div class="vnav">' + list.map(function (x, j) { return '<button type="button" data-vi="' + j + '"' + (j === idx ? ' class="on"' : "") + ">" + esc(String(x.name || "").slice(0, 26)) + "</button>"; }).join("") + "</div>" : "");
-      D.fileUrl(d.path).then(function (u) {
-        url = u; var b = v.querySelector(".vb"), k = kind(d);
-        if (k === "img") b.innerHTML = '<img src="' + u + '" alt="' + esc(d.name || "") + '">';
-        else if (k === "pdf") b.innerHTML = '<iframe src="' + u + '#toolbar=1&view=FitH" title="' + esc(d.name || "PDF") + '"></iframe>';
-        else b.innerHTML = '<iframe src="https://docs.google.com/gview?embedded=1&url=' + encodeURIComponent(u) + '" title="' + esc(d.name || "") + '"></iframe>';
-      }).catch(function () { v.querySelector(".vb").innerHTML = '<div class="vmsg">Файлът не може да се отвори.</div>'; });
+      reset();
+      idx = (i + list.length) % list.length;
+      var d = list[idx], own = revision, path = String(d.path || ""), name = d.name || path.split("/").pop() || "Документ";
+      function current() { return revision === own && v.isConnected; }
+      controller = new AbortController();
+      v.innerHTML = '<div class="vh">' + sv("doc", "dli") + '<span>' + esc(name) + (list.length > 1 ? " · " + (idx + 1) + "/" + list.length : "") + '</span>' +
+        '<button type="button" data-vdl disabled>' + sv("dl") + 'Изтегли</button><button type="button" data-vnew disabled>' + sv("eye") + 'Нов прозорец</button>' +
+        '<button type="button" data-vprint disabled>Печат</button><button type="button" data-vx>✕ Затвори</button></div>' +
+        '<div class="vb" aria-live="polite"><div class="vmsg">Зареждане…</div></div>' +
+        (list.length > 1 ? '<div class="vnav"><button type="button" data-step="-1" aria-label="Предишен документ">←</button><div class="vfiles">' + list.map(function (x, j) {
+          return '<button type="button" data-vi="' + j + '"' + (j === idx ? ' class="on" aria-current="true"' : "") + ">" + esc(String(x.name || "Документ " + (j + 1)).slice(0, 26)) + "</button>";
+        }).join("") + '</div><button type="button" data-step="1" aria-label="Следващ документ">→</button></div>' : "");
+      v.focus({preventScroll:true});
+      var on = v.querySelector(".vfiles .on"); if (on) on.parentElement.scrollLeft = on.offsetLeft - 8;
+      var box = v.querySelector(".vb"), open = v.querySelector("[data-vnew]"), print = v.querySelector("[data-vprint]");
+      function localOnly() {
+        if (!current()) return;
+        open.hidden = print.hidden = true;
+        box.innerHTML = '<div class="vmsg">За да прегледате и разпечатате файла, изтеглете оригинала и го отворете на устройството си.</div>';
+      }
+      D.fileUrl(d.path).then(function (url) {
+        if (!current()) return;
+        if (!url) throw Error();
+        return fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", signal: controller.signal })
+          .then(function (r) { if (!r.ok) throw Error(); return r.blob(); });
+      }).then(async function (blob) {
+        if (!current()) return;
+        original = blob;
+        v.querySelector("[data-vdl]").disabled = false;
+        var mime = String(d.mime || blob.type || "").split(";")[0].toLowerCase();
+        var ext = (name.match(/\.([a-z0-9]+)$/i) || path.match(/\.([a-z0-9]+)$/i) || ["",""])[1].toLowerCase();
+        var imageTypes = {jpg:"jpeg",jpeg:"jpeg",png:"png",webp:"webp",gif:"gif",bmp:"bmp",avif:"avif",heic:"heic",heif:"heif"};
+        var img = Object.prototype.hasOwnProperty.call(imageTypes, ext) ? imageTypes[ext] : (/^image\/(jpeg|png|webp|gif|bmp|avif|heic|heif)$/.exec(mime) || [])[1];
+        var html = mime === "text/html" || /^html?$/.test(ext);
+        var el = document.createElement("iframe"); el.title = name; el.referrerPolicy = "no-referrer";
+        if (html || /^(txt|csv|tsv|md|json|xml)$/.test(ext) || (!ext && /^text\//.test(mime))) {
+          var source = await blob.text();
+          if (!current()) return;
+          page = staticPage(source, html); kind = "text";
+          el.setAttribute("sandbox", ""); el.srcdoc = page;
+        } else if (mime === "application/pdf" || ext === "pdf") {
+          kind = "pdf"; preview = URL.createObjectURL(blob.slice(0, blob.size, "application/pdf"));
+          el.src = preview + "#toolbar=1&view=FitH";
+        } else if (img) {
+          kind = "image"; preview = URL.createObjectURL(blob.slice(0, blob.size, "image/" + img));
+          el = document.createElement("img"); el.alt = name; el.onerror = localOnly; el.src = preview;
+        } else { localOnly(); return; }
+        box.replaceChildren(el);
+        open.disabled = print.disabled = false;
+      }).catch(function () {
+        if (!current()) return;
+        if (original) { localOnly(); return; }
+        box.innerHTML = '<div class="vmsg">Файлът не може да се отвори. <button type="button" data-vi="' + idx + '">Опитай отново</button></div>';
+      });
+    }
+    function separate(print) {
+      var w = window.open("", "_blank"); if (!w) { if (D.say) D.say("Разрешете отварянето на нов прозорец."); return; }
+      w.opener = null;
+      if (kind === "pdf" && !print) {
+        w.location.replace(preview + "#toolbar=1&view=FitH");
+        return;
+      }
+      w.document.title = list[idx].name || "Документ";
+      var el = w.document.createElement(kind === "image" ? "img" : "iframe");
+      w.document.body.style.margin = "0";
+      el.style.cssText = "display:block;width:100%;height:100vh;object-fit:contain;border:0";
+      if (kind === "image" || kind === "pdf") el.src = preview;
+      else {
+        // Printing needs a same-origin frame with modals. Scripts stay disabled.
+        el.setAttribute("sandbox", print ? "allow-modals allow-same-origin" : ""); el.srcdoc = page;
+      }
+      if (print) el.onload = function () { (el.contentWindow || w).print(); };
+      w.document.body.appendChild(el);
     }
     v.onclick = function (e) {
-      if (e.target.closest("[data-vx]")) { v.remove(); return; }
-      var vi = e.target.closest("[data-vi]"); if (vi) { show(+vi.getAttribute("data-vi")); return; }
-      if (e.target.closest("[data-vnew]") && url) { window.open(url, "_blank"); return; }
-      if (e.target.closest("[data-vdl]") && url) { var a = document.createElement("a"); a.href = url; a.download = list[idx].name || "document"; a.target = "_blank"; document.body.appendChild(a); a.click(); a.remove(); }
+      var button = e.target.closest("button"); if (!button || button.disabled) return;
+      e.stopPropagation();
+      if (button.hasAttribute("data-vx")) return close();
+      if (button.hasAttribute("data-vi")) return show(+button.dataset.vi);
+      if (button.hasAttribute("data-step")) return show(idx + Number(button.dataset.step));
+      if (!original) return;
+      if (button.hasAttribute("data-vdl")) {
+        var a = document.createElement("a"), href = URL.createObjectURL(original.slice(0, original.size, "application/octet-stream"));
+        a.href = href; a.download = list[idx].name || list[idx].path.split("/").pop() || "document";
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(href); }, 60000);
+      } else if (button.hasAttribute("data-vnew") || button.hasAttribute("data-vprint")) separate(button.hasAttribute("data-vprint"));
     };
-    show(idx);
+    v.onkeydown = function (e) {
+      if (e.key === "Escape") { e.stopPropagation(); close(); }
+      else if (list.length > 1 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault(); e.stopPropagation(); show(idx + (e.key === "ArrowLeft" ? -1 : 1));
+      }
+    };
+    show(list[idx] ? Number(idx) : 0);
     return v;
   }
   /* Разпознаване на вида на документа от асистента (/api/scan kind=classify) */
@@ -280,7 +403,14 @@
     var guars = (cfg.guarantors || []).slice(), gOpen = false, gEdit = null, aiMsg = "";
     function rows() {
       var groups = cfg.rows(sel).concat(guars.map(function (g, i) { return ["Поръчител – " + g.name + (g.rel ? " (" + g.rel + ")" : ""), guarantorRows(g, i)]; })).concat(custom.length ? [["Добавени графи", custom.map(function (c) { return R(c.key, c.title, "Добавена графа", "folder", "nd/ph20.jpg"); })]] : []);
-      return groups;
+      var deals=new Map();
+      docs.forEach(function(doc){
+        if(!doc.deal_id||doc.source!=='ted_workspace'||!doc.folder)return;
+        if(!deals.has(doc.deal_id))deals.set(doc.deal_id,['Сделка · '+(doc.dealTitle||'Без заглавие')+' · '+String(doc.deal_id).slice(0,6),[]]);
+        var rows=deals.get(doc.deal_id)[1];
+        if(!rows.some(function(r){return r.key===doc.folder}))rows.push(R(doc.folder,doc.folderTitle||'Документи','Файловете се разпределят от таб „Сделка“.','folder','nd/ph20.jpg',true));
+      });
+      return Array.from(deals.values()).concat(groups);
     }
     function filesOf(key) { return docs.filter(function (d) { return d.folder === key; }); }
     function rowHtml(r) {
@@ -291,7 +421,7 @@
         '<span class="ndl-pills">' + (has ? '<span class="ndl-st ok">' + sv("check") + "Прикачен</span>" : r.opt ? '<span class="ndl-st opt">' + sv("info") + "При нужда</span>" : '<span class="ndl-st no">' + sv("info") + "Липсва</span>") +
         (has ? '<span class="ndl-st cnt">' + sv("clip") + fs.length + (fs.length === 1 ? " файл" : " файла") + "</span>" : "") + "</span></div>" +
         '<div class="ndl-b">' + (r.hint ? '<p class="ndl-hint">' + sv("info") + esc(r.hint) + "</p>" : "") + fs.map(function (d) {
-          return '<div class="ndl-f">' + sv("doc", "dlf") + "<span>" + esc(d.name) + "</span><em>" + U.bgDate(d.at) + " · " + Math.max(1, Math.round((d.size || 0) / 1024)) + ' KB</em><button type="button" data-open="' + esc(d.id) + '" aria-label="Отвори">' + sv("eye") + '</button><button type="button" class="rm" data-rm="' + esc(d.id) + '" aria-label="Изтрий">' + sv("trash") + "</button></div>";
+          return '<div class="ndl-f">' + sv("doc", "dlf") + "<span>" + esc(d.name) + (d.status?' · '+esc(d.status):'') + "</span><em>" + U.bgDate(d.at) + " · " + Math.max(1, Math.round((d.size || 0) / 1024)) + ' KB</em><button type="button" data-open="' + esc(d.id) + '" aria-label="Отвори">' + sv("eye") + '</button><button type="button" class="rm" data-rm="' + esc(d.id) + '" aria-label="Изтрий">' + sv("trash") + "</button></div>";
         }).join("") + '<label class="ndl-up">' + sv("up") + "Прикачи файл<small>PDF, снимка, Word · до 20 MB · може няколко</small>" + '<input type="file" multiple data-up accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt"></label>' +
         (custom.some(function (c) { return c.key === r.key; }) ? '<button type="button" class="ndl-x" data-delrow>Премахни графата</button>' : "") + "</div></div>";
     }

@@ -1,24 +1,61 @@
-/* Service worker for the installable CRM app. Network first (always fresh data);
-   the page shell is kept for offline start, data always comes live from the database. */
-var CACHE = "nd-crm-v136";
-var SHELL = ["crm-nachalo.html", "crm-klienti.html", "crm-imoti.html", "crm-brokeri.html", "crm-kalendar.html", "crm-kompanii.html", "crm-naemi.html", "crm-sdelki.html", "crm-dogovori.html", "crm-poshta.html", "crm-chat.html", "bank.html",
-  "crm-zoomfix.js", "crm-lux.css", "crm-lux.js", "crm-blend.css", "crm-info.css", "crm-premium.css", "crm-premium.js", "crm-v3-imoti.css", "crm-v3-klienti.css", "crm-v3-head.css", "crm-v3-head.js", "crm-v3-brokeri.css", "crm-v3-kompanii.css", "crm-v3-kalendar.css", "crm-kal-planner.css", "crm-kal-types.js", "crm-me.js", "crm-v3-sdelki.css", "crm-sdelki-v4.js", "crm-v3-naemi.css", "crm-v3-dogovori.css", "crm-v3-poshta.css", "crm-v3-chat.css", "crm-v3-nachalo.css", "crm-realchat.js", "crm-data.js", "crm-ui.js", "crm-global.js", "crm-dictate.js", "crm-doclists.js", "crm-video.js", "crm-inquiries.js", "crm-chatheads.js", "crm-klienti-tabs.js", "crm-imoti-tabs.js", "crm-contracts.js",
-  "crm-assistant.js", "crm-collect.js", "crm-scan.js", "crm-publish.js", "crm-push.js", "crm-nc.html", "crm-nc.js", "crm-nc.css", "crm-nc-staff.js", "crm-nc-import.js", "../ash.js", "../places.js", "../nd-menu.js",
-  "assets/vendor/supabase.js", "assets/lux/noto-sans-cyrillic-standard-normal.woff2", "assets/lux/noto-sans-latin-standard-normal.woff2", "assets/lux/hdr-photo.webp", "assets/logo-v2.png", "assets/app-icon3-round-192.png", "assets/fonts/pt-serif-cyrillic-400-normal.woff2", "assets/fonts/pt-serif-cyrillic-700-normal.woff2", "assets/fonts/roboto-condensed-cyrillic-400-normal.woff2", "assets/fonts/roboto-condensed-cyrillic-700-normal.woff2"];
-self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).catch(function () {}).then(function () { return self.skipWaiting(); }));
-});
-self.addEventListener("activate", function (e) {
-  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
-});
-self.addEventListener("fetch", function (e) {
-  var r = e.request;
-  if (r.method !== "GET" || new URL(r.url).origin !== location.origin) return;
-  /* network first for everything: page and scripts always match the same release; the cache is only the offline fallback */
-  e.respondWith(fetch(r).then(function (res) {
-    if (res.ok && res.type === "basic") { var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put(r, cp); }); }
-    return res;
-  }).catch(function () { return caches.match(r); }));
+/* Първо мрежата, после ресурси от същото издание при липса на връзка.
+   Тук се съхранява статичният интерфейс, без данни от досиетата. */
+const CACHE = "nd-crm-v138";
+const PAGES = ["crm-brokeri.html","crm-chat.html","crm-dogovori.html","crm-imoti.html","crm-kalendar.html","crm-klienti.html","crm-kompanii.html","crm-nachalo.html","crm-naemi.html","crm-nc.html","crm-poshta.html","crm-sdelki.html","index.html","bank.html"];
+const ART = ["../nd-menu.js","assets/vendor/supabase.js","assets/lux/noto-sans-cyrillic-standard-normal.woff2","assets/lux/noto-sans-latin-standard-normal.woff2","assets/lux/hdr-photo.webp","assets/logo-v2.png","assets/app-icon3-round-192.png","assets/fonts/pt-serif-cyrillic-400-normal.woff2","assets/fonts/pt-serif-cyrillic-700-normal.woff2","assets/fonts/roboto-condensed-cyrillic-400-normal.woff2","assets/fonts/roboto-condensed-cyrillic-700-normal.woff2","assets/nd-card/mast-avatar.webp","assets/nd-card/mast-bell.svg","assets/nd-card/mast-satin-phone.webp","assets/nd-card/mast-satin-wide.webp","assets/nd-card/mast-search.svg","assets/nd-card/mast-settings.svg"];
+const entry = path => new URL(path, self.location.href).href;
+const pages = new Set(PAGES.map(entry));
+const code = url => url.origin === self.location.origin && /^\/mobile\/.*\.(js|css)$/.test(url.pathname);
+
+async function installShell() {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(PAGES.map(p => new Request(entry(p), {cache: "reload"})));
+  // Следваме точните адреси от страниците, заедно с версиите им.
+  const files = new Set();
+  for (const page of pages) {
+    const html = await (await cache.match(page)).text();
+    const tags = /<(?:script|link)\b[^>]*?\s(?:src|href)=["']([^"']+)["']/gi;
+    let match;
+    while ((match = tags.exec(html))) {
+      const url = new URL(match[1],page);
+      if (code(url)) files.add(url.href);
+    }
+  }
+  // Непълно обновяване не заменя работещия интерфейс.
+  const urls = Array.from(files);
+  for (let i=0; i<urls.length; i+=8) {
+    await cache.addAll(urls.slice(i,i+8).map(url => new Request(url, {cache:"no-cache"})));
+  }
+  await Promise.all(ART.map(p => cache.add(entry(p)).catch(() => {})));
+  return self.skipWaiting();
+}
+self.addEventListener("install", e => e.waitUntil(installShell()));
+self.addEventListener("activate", e => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter(k => /^nd-crm-v\d+$/.test(k) && k !== CACHE);
+  await Promise.all(old.map(k => caches.delete(k)));
+  await self.clients.claim();
+})()));
+
+self.addEventListener("fetch", e => {
+  const req = e.request, u = new URL(req.url);
+  if (req.method !== "GET" || u.origin !== self.location.origin ||
+      req.headers.has("authorization") || req.headers.has("range")) return;
+  const canonical = entry(u.pathname);
+  const page = pages.has(canonical);
+  const asset = /^\/mobile\/crm\/assets\/.*\.(?:webp|svg|jpe?g|png|woff2?)$/i.test(u.pathname);
+  if (!page && !code(u) && !asset) return;
+  const key = page ? canonical : req;
+  const result = fetch(req,asset ? {} : {cache:"no-cache"});
+  e.waitUntil(result.then(res => {
+    if (!res.ok || res.type !== "basic" || res.redirected || res.status !== 200 ||
+        /no-store|private/i.test(res.headers.get("cache-control") || "")) return;
+    const copy = res.clone();
+    return caches.open(CACHE).then(c => c.put(key,copy));
+  }).catch(() => {}));
+  e.respondWith(result.catch(async () => {
+    const c = await caches.open(CACHE);
+    return (await c.match(key)) || Response.error();
+  }));
 });
 
 /* ---- известия на телефона (Web Push): показват се и на заключен екран; бутон „Потвърждавам“ спира ескалацията към екипа ---- */

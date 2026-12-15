@@ -1,0 +1,113 @@
+/* CRM document library. Native scale and header come from the agreements page. */
+#dhost[hidden]{display:none!important}
+#doc-hub{
+ --wine:#720423;--ink:#22161a;--line:#dbc18e;--paper:#fffcf8;
+ --pad:var(--ag-pad,22px);--font:var(--ndv-type,Arial,sans-serif);
+ position:relative;z-index:2;isolation:isolate;color:var(--ink);font:500 16px/1.4 var(--font);text-align:left;
+}
+#doc-hub *{box-sizing:border-box;min-width:0}
+#doc-hub button{cursor:pointer;color:var(--wine);font:inherit;font-weight:700;letter-spacing:normal;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ border:0;background:transparent;box-shadow:none;padding:0;position:relative;text-shadow:none;text-transform:none;white-space:normal;transition:background-color .15s,box-shadow .15s}
+#doc-hub button:disabled{opacity:.6;cursor:default}
+#doc-hub :focus-visible{outline:3px solid #ca902a;outline-offset:-3px}
+#doc-hub .dh-icon{display:inline-block;width:1.28em;height:1.28em;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+#doc-hub :is(h2,p){padding:0;margin:0;text-shadow:none;font-family:inherit}
+#doc-hub .dh-tabs{position:relative;display:grid;grid-template-columns:1fr 1.28fr 1fr;overflow:hidden;padding:0 12px;
+ background:linear-gradient(112deg,#fffdfa,#f6eee2 44%,#fffdfa);border-block:1px solid var(--line);isolation:isolate}
+#doc-hub .dh-tabs button{min-height:clamp(54px,5.1vw,76px);font-size:clamp(16px,1.8vw,23px);line-height:1.12;gap:.55em;padding:.6em 18px;isolation:isolate}
+#doc-hub .dh-tabs button::before{content:'';position:absolute;inset:0;transform:skewX(-22deg);border-right:1px solid #c1a67b;z-index:-1}
+#doc-hub .dh-tabs button:first-child::before{left:-36px}
+#doc-hub .dh-tabs button:last-child::before{right:-36px}
+#doc-hub .dh-tabs button[aria-pressed=true]{color:white;z-index:1}
+#doc-hub .dh-tabs button[aria-pressed=true]::before{background:var(--ag-panel);border-right:4px solid #edc46f;box-shadow:-2px 0 #f4cd76}
+#doc-hub .dh-tabs button[aria-pressed=false]:hover::before{background:#f4e7d2}
+#doc-hub .dh-tabs small{font:700 .69em/1.6 var(--font);color:var(--wine);background:#7403270d;border:1px solid #ad8b5844;min-width:1.72em;padding:0 .25em;border-radius:20px}
+#doc-hub .dh-tabs [aria-pressed=true] small{background:#fff1d2;color:#640524}
+body.nd-agreements #stage #canvas #doc-hub .otools{position:relative;z-index:4;overflow:visible!important;align-items:center;margin:0!important;
+ display:grid!important;grid-template-columns:clamp(207px,30%,358px) minmax(0,1fr);gap:0!important;border-top:0!important}
+body.nd-agreements #stage #canvas #doc-hub #o-new{display:flex;align-items:center;height:clamp(48px,4.6vw,63px)!important;font-size:clamp(16px,1.6vw,20px)!important}
+#doc-hub #o-new .dh-icon:last-child:not(:first-child){width:1em;transition:transform .15s}
+#doc-hub #o-new[aria-expanded=true] .dh-icon:last-child{transform:rotate(180deg)}
+body.nd-agreements #stage #canvas #doc-hub .o-q{margin:0!important;position:static!important;display:flex;align-items:center;width:auto!important;flex:1;color:var(--wine)}
+body.nd-agreements #stage #canvas #doc-hub #o-q{color:var(--ink)!important;background:none!important;border:none;position:static!important;flex:1;box-shadow:none!important}
+#doc-hub .dh-create{position:absolute;left:var(--pad);top:calc(100% + 6px);display:grid;z-index:20;width:clamp(238px,28%,328px);max-width:calc(100% - 2 * var(--pad));background:white;
+ border:1px solid #b59765;border-radius:14px;box-shadow:0 12px 35px #37102435;overflow:hidden}
+#doc-hub .dh-create button{justify-content:flex-start;padding:15px 20px;gap:14px;font-size:17px}
+#doc-hub .dh-create button+button{border-top:1px solid #ead8b8}
+#doc-hub .dh-create button:hover,#doc-hub .dh-create button:focus-visible{background:#fff6e8}
+#doc-hub .dh-list{padding:clamp(15px,2.1vw,32px) var(--pad) 48px;min-height:320px;background:linear-gradient(180deg,#fffdfb,#fcf8f2)}
+#doc-hub .dh-heading{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+#doc-hub h2{color:var(--wine);font-size:clamp(21px,2.3vw,31px);line-height:1.2;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+#doc-hub .dh-heading>span{border-radius:8px;line-height:1.6;padding:0 8px;background:#f5e9d8;color:#760226;font-weight:700}
+#doc-hub .dh-heading .dh-refresh{margin-left:auto;font-size:14px;padding:8px;min-height:40px}
+#doc-hub .dh-refresh:hover{text-decoration:underline}
+#doc-hub .dh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(345px,100%),1fr));gap:clamp(14px,1.6vw,22px)}
+#doc-hub .dh-item{
+ border-radius:17px;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:11px;overflow:hidden;padding:19px 21px 14px;
+ background:linear-gradient(103deg,#fff 23%,#fffefcfa 46%,#fffcf4c7 69%,#fff8ed44 100%),url(assets/agreements/15.webp) center right/auto 120% no-repeat,#fff;
+ text-align:left;color:#1c1215;border:1px solid #d9c2a8;box-shadow:0 3px 11px #43051b0c;min-height:180px}
+#doc-hub .dh-item:hover{border-color:#b58542;box-shadow:0 5px 16px #50011b1a}
+#doc-hub .dh-item::after{content:'';position:absolute;top:0;right:0;width:38px;height:38px;clip-path:polygon(0 0,100% 0,100% 100%);background:linear-gradient(45deg,#d4ad63,#fcd889 51%,#884827)}
+#doc-hub .dh-type,#doc-hub .dh-foot,#doc-hub .dh-foot b{display:flex;align-items:center;gap:7px}
+#doc-hub .dh-type{font-size:14px;color:var(--wine);font-weight:750}
+#doc-hub .dh-type .dh-icon{height:31px;width:28px;stroke-width:1.55}
+#doc-hub .dh-item strong{display:block;color:#1d1316;line-height:1.22;font-size:clamp(19px,1.75vw,24px);font-weight:800;overflow-wrap:anywhere;padding-right:6%}
+#doc-hub .dh-details{font-size:15px;overflow-wrap:anywhere;color:#421622;line-height:1.35}
+#doc-hub .dh-foot{margin-top:auto;border-top:1px solid #cba366;padding-top:10px;font-size:14px;font-weight:600}
+#doc-hub .dh-foot .dh-icon{color:var(--wine)}
+#doc-hub .dh-foot b{margin-left:auto;color:var(--wine);background:#fff9efed;border-radius:24px;padding:5px 9px 5px 12px;gap:3px}
+#doc-hub .dh-empty{display:flex;align-items:center;flex-direction:column;gap:13px;border-block:1px solid #e8d8bc;padding:40px 10px;text-align:center}
+#doc-hub .dh-empty .dh-icon{color:var(--wine);height:44px;width:44px;stroke-width:1.35}
+#doc-hub .dh-trans,#doc-hub .dh-reader{padding:22px var(--pad) 45px}
+#doc-hub .dh-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#doc-hub .dh-controls button,#doc-hub [role=alert] button{min-height:43px;background:#fffcf8;border:1px solid #d9b685;border-radius:9px;padding:8px 14px;font-size:15px;gap:7px}
+#doc-hub .dh-controls button:hover{border-color:var(--wine)}
+#doc-hub button.dh-wine{background:var(--ag-panel);color:white;border-color:#c49554}
+#doc-hub .dh-caption{margin:24px 0 18px}
+#doc-hub .dh-caption p{margin-top:5px;color:#664951}
+#doc-hub .dh-reader{background:#f7f3ef}
+#doc-hub .dh-paper{background:white;border:1px solid #e5dcce;box-shadow:0 3px 12px #4e39110b;margin:auto;padding:clamp(18px,5vw,68px);width:min(100%,850px);
+ font:normal clamp(17px,1.4vw,20px)/1.58 "Times New Roman",serif;color:#161214;min-height:48vh;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;cursor:text}
+#doc-hub .dh-paper img{display:block;max-width:100%;margin:0 auto 20px}
+#doc-hub .dh-picture,#doc-hub .dh-pdf{display:block;width:100%;border:0;max-height:80vh;object-fit:contain}
+#doc-hub .dh-pdf{height:78vh}
+#doc-hub .dh-trans{display:grid;gap:18px;grid-template-columns:1fr 1fr;align-items:end;background:linear-gradient(105deg,#fff 45%,#fffefad6 80%,#fffefaaa),url(assets/agreements/04.webp) right center/auto 100% no-repeat,#fff}
+#doc-hub .dh-trans>*:not(label){grid-column:1/-1}
+#doc-hub .dh-trans label{font-weight:bold;font-size:17px;color:var(--wine);display:grid;gap:6px;max-width:100%}
+#doc-hub .dh-trans :is(input,select),#ted-draft .td-modal[data-panel=client] select{display:block;min-height:46px;max-width:100%;width:100%;background:#fffcf7;border-radius:9px;
+ border:1px solid #cbb694;padding:10px 12px;font:550 16px/1.3 Arial,sans-serif;color:#211617;overflow:hidden;text-overflow:ellipsis}
+#doc-hub [role=alert],#doc-hub .dh-status,#doc-hub .dh-note{display:flex;align-items:center;flex-wrap:wrap;font-size:15px;gap:12px;padding:12px 16px;margin:0 0 15px;overflow-wrap:anywhere;border-left:3px solid;background:#fff2eb;color:#76132b}
+#doc-hub .dh-status{background:#f0f8ee;color:#165530}
+#doc-hub .dh-note{background:#f6eee2;color:#543728;border-color:#ceaa69}
+#ted-draft .td-modal[data-panel=client] select{margin:14px 0}
+#ted-draft.td-expanded [data-b=expand]{width:auto!important}
+#ted-draft.td-expanded [data-b=expand]::after{content:"Тед";padding-inline:3px}
+@media(max-width:720px){
+ #doc-hub .dh-tabs button{font-size:15px;gap:5px;padding:9px 8px}
+ #doc-hub .dh-tabs button .dh-icon{display:none}
+ #doc-hub .dh-tabs{padding-inline:4px;grid-template-columns:.94fr 1.25fr .94fr}
+ #doc-hub .dh-tabs button::before{transform:skewX(-13deg)}
+ #doc-hub .dh-tabs small{display:none}
+ #doc-hub .dh-trans{grid-template-columns:100%}
+ #doc-hub .dh-controls button{font-size:14px;padding:8px 10px}
+ #doc-hub .dh-heading .dh-refresh span{display:none}
+ #doc-hub .dh-grid{grid-template-columns:minmax(0,1fr)}
+ body.nd-agreements #stage #canvas #doc-hub .otools{grid-template-columns:46% minmax(0,1fr)}
+ body.nd-agreements #stage #canvas #doc-hub #o-new{font-size:15px!important;padding-right:14px!important;gap:4px!important;clip-path:polygon(0 0,100% 0,calc(100% - 19px) 100%,0 100%)}
+ body.nd-agreements #stage #canvas #doc-hub #o-new::after{clip-path:polygon(calc(100% - 4px) 0,100% 0,calc(100% - 19px) 100%,calc(100% - 23px) 100%)}
+ body.nd-agreements #stage #canvas #doc-hub .otools #o-q{font-size:16px!important}
+ #doc-hub .dh-item{padding:15px 17px 12px;min-height:157px}
+}
+@media(max-width:410px){
+ #doc-hub .dh-tabs button{font-size:clamp(12.5px,3.55vw,14.5px);padding-inline:4px}
+ #doc-hub #o-new>.dh-icon:first-child:not(:only-child){display:none}
+ body.nd-agreements #stage #canvas #doc-hub .otools .o-q{padding:0 5px 0 0!important;gap:6px!important}
+}
+
+@media (max-width:760px) {
+  #ted-draft.td-expanded .td-tools [data-b=expand] svg{display:none}
+  #ted-draft.td-expanded .td-tools [data-b=expand]::after{padding:0;font:700 14px/1.1 Arial,sans-serif}
+}
+#doc-hub .dh-reader .dh-note{margin-top:12px}
+#doc-hub .dh-heading .dh-refresh{flex:none}
+#doc-hub .dh-reader .dh-caption p{overflow-wrap:anywhere}

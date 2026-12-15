@@ -6,16 +6,29 @@
 <script src="crm-zoomfix.js"></script>
 <meta name="theme-color" content="#4a0f18">
 <meta name="robots" content="noindex">
-<style>html:not(.ready) #stage,html:not(.ready) #dock{opacity:0}html.ready #stage,html.ready #dock{transition:opacity .18s ease}#dock{z-index:60}</style>
+<style>html:not(.ready) #stage{opacity:0}html.ready #stage{transition:opacity .18s ease}</style>
 <title>Ново строителство · Имоти Надежда</title>
-<link rel="prefetch" href="crm-nachalo.html"><link rel="prefetch" href="crm-imoti.html">
+
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
-<link rel="stylesheet" href="crm-nc.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
+<link rel="stylesheet" href="crm-nc.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav3"/>
 <link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
+<link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
+<link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-secondary.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
+<link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
+<link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
+<link rel="stylesheet" href="nd-section-fit.css?v=20261215nav3">
+<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-detail-controls.js?v=20261215nav2"></script>
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 </head>
-<body class="nc-staff">
+<body class="nd-frame nd-projects nc-staff crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
 <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -120,6 +133,12 @@
     <linearGradient id="creamg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#fffaf4"/><stop offset=".6" stop-color="#fbe9d7"/><stop offset="1" stop-color="#f3d4bc"/>
     </linearGradient>
+    <symbol id="chart" viewBox="0 0 24 24"><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></symbol>
+    <symbol id="circle-dollar-sign" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10"/> <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/> <path d="M12 18V6"/></symbol>
+    <symbol id="landmark" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></symbol>
+    <symbol id="message-square" viewBox="0 0 24 24"> <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="user-plus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></symbol>
   </defs>
 </svg>
 <a class="nc-skip" href="#nc-main">Към съдържанието</a>
@@ -127,7 +146,8 @@
 <div id="canvas" class="flowcv ncv">
 
   <section class="abs top ctop nctop" aria-label="Ново строителство">
-    <img class="abs photo" src="assets/hero-villa.jpg" alt="">
+    <a class="nd-head-nc" href="crm-nc.html"><img src="/mobile/nd-visual/buildings.svg" alt="">Ново строителство<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" loading="lazy" fetchpriority="low" decoding="async" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -135,7 +155,7 @@
       <path d="M0 74 C 0 56 10 47 30 46 L 438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236 Z" fill="url(#creamg)"/>
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
     <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
@@ -152,60 +172,34 @@
 </div>
 </div>
 
-<div id="dock">
-  <div id="dockCanvas">
-    <div class="dock-bg"></div>
-    <nav class="nav" aria-label="Основна навигация">
-      <button class="nv" data-nav="Начало" data-href="crm-nachalo.html"><svg class="i"><use href="#house"/></svg><span>Начало</span></button>
-      <button class="nv on" data-nav="Имоти" data-href="crm-imoti.html"><svg class="i"><use href="#house"/></svg><span>Имоти</span></button>
-      <button class="nv" data-nav="Клиенти" data-href="crm-klienti.html"><svg class="i"><use href="#users"/></svg><span>Клиенти</span></button>
-      <button class="nv" data-nav="Брокери" data-href="crm-brokeri.html"><svg class="i"><use href="#contact-round"/></svg><span>Брокери</span></button>
-      <button class="nv" data-nav="Календар" data-href="crm-kalendar.html"><svg class="i"><use href="#calendar"/></svg><span>Календар</span></button>
-      <button class="nv" data-nav="Компании" data-href="crm-kompanii.html"><svg class="i"><use href="#building-2"/></svg><span>Компании</span></button>
-      <button class="nv" data-nav="Сделки" data-href="crm-sdelki.html"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span></button>
-      <button class="nv" data-nav="Договори" data-href="crm-dogovori.html"><svg class="i"><use href="#file-pen"/></svg><span>Договори</span></button>
-      <button class="nv chart" data-nav="Запитвания" aria-haspopup="menu" title="Запитвания и кандидатури"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Запитвания</span></button>
-    </nav>
-    <div class="home-ind" aria-hidden="true"></div>
-  </div>
-</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script>
-/* smooth navigation between CRM pages (same as the other CRM pages) */
-(function(){
-  var root=document.documentElement,vt=('onpagereveal' in window);
-  if(!vt)root.classList.add('no-vt');
-  window.goTo=function(url){
-    if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
-  };
-  addEventListener('pageshow',function(){root.classList.remove('leaving')});
-  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
-  document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
-  });
-})();
-</script>
+<script src="crm-router.js?v=20261215nav3"></script>
 <script src="crm-data.js"></script>
-<script src="crm-me.js"></script>
-<script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
-<script src="crm-doclists.js"></script>
-<script src="crm-global.js"></script>
+<script src="crm-me.js?v=20261215nav3"></script>
+<script src="crm-ui.js?v=20261215nav3"></script>
+<script src="crm-lux.js?v=20261215nav2"></script>
+<script src="crm-doclists.js?v=20261215nav3"></script>
+<script src="crm-global.js?v=20261215nav3"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js"></script>
+<script src="crm-inquiries.js?v=20261215nav3"></script>
 <script src="crm-chatheads.js"></script>
-<script src="crm-dictate.js"></script>
+<script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
 <script>window.NC_TOUR_LIB="/mobile/nc-tour.js"</script>
 <script type="module" src="/mobile/nc-model.js"></script>
-<script src="crm-nc.js"></script>
-<script src="crm-nc-staff.js"></script>
+<script src="crm-nc.js?v=20261215nav3"></script>
+<script src="crm-nc-staff.js?v=20261214r22"></script>
+<script>
+document.querySelector('[data-focus="nc-q"]').addEventListener('click',function(){
+  var q=document.getElementById('nc-q');
+  if(q){q.scrollIntoView({block:'nearest'});q.focus()}
+  else if(window.NDGlobal)NDGlobal.search()
+});
+</script>
 <script>document.documentElement.classList.add("ready")</script>
-<script src="crm-v3-head.js"></script>
+<script src="crm-v3-head.js?v=20261215nav3"></script>
 </body>
 </html>

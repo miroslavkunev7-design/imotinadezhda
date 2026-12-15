@@ -6,10 +6,10 @@
 <script src="crm-zoomfix.js"></script>
 <meta name="theme-color" content="#4a0f18">
 <link rel="expect" href="#page-ready" blocking="render">
-<style>html:not(.ready) #stage,html:not(.ready) #dock{opacity:0}html.ready #stage,html.ready #dock{transition:opacity .18s ease}#dock{z-index:60}
+<style>html:not(.ready) #stage{opacity:0}html.ready #stage{transition:opacity .18s ease}
 </style>
 <title>Сделки · Имоти Надежда</title>
-<link rel="prefetch" href="crm-nachalo.html"><link rel="prefetch" href="crm-klienti.html"><link rel="prefetch" href="crm-imoti.html"><link rel="prefetch" href="crm-brokeri.html"><link rel="prefetch" href="crm-kalendar.html"><link rel="prefetch" href="crm-kompanii.html"><link rel="prefetch" href="crm-sdelki.html"><link rel="prefetch" href="crm-dogovori.html">
+
 <style>
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+20AC,U+2013-2014,U+2018-201E,U+2026}
@@ -152,14 +152,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .act .tm{font:400 17.5px/1 var(--sans);color:#2b1414}
 .act .ch{width:52px;display:grid;place-items:center;font-size:24px;color:#5a0a12}.act .ch svg.i{stroke-width:2.6}
 
-/* ---------- bottom navigation ---------- */
-#dock{position:fixed;left:0;bottom:0;width:100%;z-index:20;pointer-events:none}
-#dockCanvas{position:absolute;left:0;bottom:0;width:1024px;height:160px;transform-origin:0 100%;pointer-events:auto}
-.dock-bg{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,rgba(74,15,26,0) 0%,#4a0f1a 35%,#3d0e17 100%)}
-.nav{position:absolute;left:12px;top:12px;width:1000px;height:110px;border-radius:46px;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 18px;
-  background:linear-gradient(180deg,#8e1a2c 0%,#6a0f1f 30%,#4b0915 70%,#5d0c1a 100%);
-  border:2.5px solid #e6b866;box-shadow:0 0 0 1px rgba(255,230,170,.5),0 0 16px rgba(255,200,120,.45),0 -6px 18px rgba(60,5,15,.35),inset 0 2px 2px rgba(255,170,180,.35)}
-.nav:before{content:'';position:absolute;left:20px;right:20px;top:3px;height:40%;border-radius:40px 40px 10px 10px;background:linear-gradient(180deg,rgba(255,180,190,.18),rgba(255,255,255,0));pointer-events:none}
+/* Команди за страничното меню */
 .nv{position:relative;width:104px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#fff;font:400 17px/1 var(--sans);border-radius:20px;white-space:nowrap}
 .nv svg.i{font-size:38px;stroke-width:1.9;color:#fff}
 .nv.chart svg.i{color:#f2c56a}
@@ -289,7 +282,6 @@ button:active{filter:brightness(.96);transform:translateY(1px)}
 .arow .tm{white-space:nowrap}
 html.locked,html.locked body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.mwin,.mback{transition:none}}
-#dock{z-index:50}
 
 /* ================= DESKTOP (same file, same sections, same order) ================= */
 html.desk,html.desk body{height:100%;overflow:hidden}
@@ -421,10 +413,8 @@ html.desk .plist{height:var(--lh,640px);overflow-y:auto;padding:12px 14px 10px 1
 /* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
 @view-transition{navigation:auto}
 body{background:#efc19c}
-#dock{view-transition-name:crm-dock}
 ::view-transition-old(root){animation:crmOut .22s ease both}
 ::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-::view-transition-group(crm-dock){animation-duration:.3s}
 @keyframes crmOut{to{opacity:0}}
 @keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
 html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
@@ -855,10 +845,23 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
-<link rel="stylesheet" href="crm-v3-sdelki.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
+<link rel="stylesheet" href="crm-v3-sdelki.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav3"/>
 <link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
+<link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
+<link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-secondary.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
+<link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
+<link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
+<link rel="stylesheet" href="nd-section-fit.css?v=20261215nav3">
+<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-detail-controls.js?v=20261215nav2"></script>
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 </head>
-<body>
+<body class="nd-frame nd-sales crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -962,13 +965,20 @@ html.desk .fwin .mscroll{overflow:hidden}
 <symbol id="bookmark-plus" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><path d="M12 7v6M9 10h6"/></symbol>
 <symbol id="table-2" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></symbol>
 <symbol id="funnel" viewBox="0 0 24 24"> <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"> <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/> <circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"> <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
   </defs>
 </svg>
 <div id="stage">
 <div id="canvas" class="flowcv ocv">
 
   <section class="abs top ctop otop" aria-label="Сделки">
-    <img class="abs photo" src="assets/card-deals.jpg" alt="">
+    <a class="nd-head-nc" href="crm-nc.html"><img src="/mobile/nd-visual/buildings.svg" alt="">Ново строителство<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" loading="lazy" fetchpriority="low" decoding="async" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -976,7 +986,7 @@ html.desk .fwin .mscroll{overflow:hidden}
       <path d="M0 74 C 0 56 10 47 30 46 L 438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236 Z" fill="url(#creamg)"/>
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
     <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
@@ -989,7 +999,7 @@ html.desk .fwin .mscroll{overflow:hidden}
   </section>
 
   <div class="oflow">
-    <h2 class="v3-ttl"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span> <em id="v3-cnt">(0)</em></h2>
+    <h2 class="v3-ttl"><svg class="i"><use href="#handshake"/></svg><span>Обзор на сделките</span> <em id="v3-cnt">(0)</em></h2>
     <div class="v3-specs v3-kpi" id="v3-kpi" aria-live="polite"></div>
     <div class="otools">
       <button class="o-new" id="o-new"><svg class="i"><use href="#plus"/></svg>Нова сделка</button>
@@ -1007,67 +1017,32 @@ html.desk .fwin .mscroll{overflow:hidden}
     </div>
     <div class="v4-tbl" id="v4-tbl" hidden></div>
     <div class="v4-card" id="v4-card" hidden></div>
-    <div class="dhost" id="dhost"></div>
+    <div class="dhost" id="dhost"></div><div id="net-total" aria-live="polite"></div>
   </div>
 </div>
 </div>
 
-<div id="dock">
-  <div id="dockCanvas">
-    <div class="dock-bg"></div>
-    <nav class="nav" aria-label="Основна навигация">
-      <button class="nv" data-nav="Начало" data-href="crm-nachalo.html"><svg class="i"><use href="#house"/></svg><span>Начало</span></button>
-      <button class="nv" data-nav="Имоти" data-href="crm-imoti.html"><svg class="i"><use href="#house"/></svg><span>Имоти</span></button>
-      <button class="nv" data-nav="Клиенти" data-href="crm-klienti.html"><svg class="i"><use href="#users"/></svg><span>Клиенти</span></button>
-      <button class="nv" data-nav="Брокери" data-href="crm-brokeri.html"><svg class="i"><use href="#contact-round"/></svg><span>Брокери</span></button>
-      <button class="nv" data-nav="Календар" data-href="crm-kalendar.html"><svg class="i"><use href="#calendar"/></svg><span>Календар</span></button>
-      <button class="nv" data-nav="Компании" data-href="crm-kompanii.html"><svg class="i"><use href="#building-2"/></svg><span>Компании</span></button>
-      <button class="nv on" aria-current="page" data-nav="Сделки"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span></button>
-      <button class="nv" data-nav="Договори" data-href="crm-dogovori.html"><svg class="i"><use href="#file-pen"/></svg><span>Договори</span></button>
-      <button class="nv chart" data-nav="Запитвания" aria-haspopup="menu" title="Запитвания и кандидатури"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Запитвания</span></button>
-    </nav>
-    <div class="home-ind" aria-hidden="true"></div>
-  </div>
-</div>
 <div class="toast" id="toast" role="status"></div>
-<script>
-/* smooth navigation between CRM pages: native cross-page transition where supported, a soft fade elsewhere */
-(function(){
-  var root=document.documentElement,vt=('onpagereveal' in window);
-  if(!vt)root.classList.add('no-vt');
-  window.goTo=function(url){
-    if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
-  };
-  addEventListener('pageshow',function(){root.classList.remove('leaving')});
-  /* nav-capture: the bottom menu always navigates, even if a page script fails */
-  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
-  document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
-  });
-})();
-</script>
+<script src="crm-router.js?v=20261215nav3"></script>
 <script src="crm-data.js"></script>
-<script src="crm-me.js"></script>
-<script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
-<script src="crm-doclists.js"></script>
-<script src="crm-global.js"></script>
+<script src="crm-me.js?v=20261215nav3"></script>
+<script src="crm-ui.js?v=20261215nav3"></script>
+<script src="crm-lux.js?v=20261215nav2"></script>
+<script src="crm-doclists.js?v=20261215nav3"></script>
+<script src="crm-global.js?v=20261215nav3"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js"></script>
+<script src="crm-inquiries.js?v=20261215nav3"></script>
 <script src="crm-chatheads.js"></script>
-<script src="crm-dictate.js"></script>
+<script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
-<script src="crm-sdelki-v4.js"></script>
+<script src="crm-sdelki-v4.js?v=20261215nav2"></script>
 <script>
 (function(){
   'use strict';
-  var W=1024,DOCK=160,root=document.documentElement,stage=document.getElementById('stage'),canvas=document.getElementById('canvas'),
-      dock=document.getElementById('dock'),dockC=document.getElementById('dockCanvas');
+  var W=1024,root=document.documentElement,stage=document.getElementById('stage'),canvas=document.getElementById('canvas');
   var $=function(id){return document.getElementById(id)};
   var top=document.querySelector('.top'),photo=top.querySelector('.photo'),ctrls=[].slice.call(top.querySelectorAll('.ctrl,.avatar')),
       texts=[].slice.call(top.querySelectorAll('.hero-title,.hero-sub,.o-ic')).map(function(el){return {el:el,top:parseFloat(getComputedStyle(el).top)||0}});
@@ -1084,16 +1059,17 @@ html.desk .fwin .mscroll{overflow:hidden}
       var ph=Hh*1.0,pw=ph*3.36;photo.style.width=pw+'px';photo.style.left=(Wc-pw)+'px';photo.style.top=(Hh-ph)+'px';
       ctrls.forEach(function(el){if(el.dataset.l==null)el.dataset.l=parseFloat(getComputedStyle(el).left);el.style.left=(Wc-1024+(+el.dataset.l))+'px'});
       root.style.setProperty('--xL',xL+'px');
-      dockC.style.transform='scale('+k+')';dockC.style.left=((vw-1024*k)/2)+'px';stage.style.paddingBottom='0px';
-      dock.style.height=(DOCK*k)+'px';root.style.setProperty('--dockH',(window.NDRAIL?0:118*k)+'px');
+      stage.style.paddingBottom='0px';
+      
     }else{
       canvas.style.width=canvas.style.height=canvas.style.minHeight=canvas.style.paddingTop='';top.style.height='';
       texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
       var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W;
       canvas.style.zoom=k2;canvas.style.marginLeft='0px';
-      dockC.style.transform='scale('+k2+')';dockC.style.left='0px';
-      dock.style.height=(DOCK*k2)+'px';stage.style.paddingBottom=(DOCK*k2)+'px';root.style.setProperty('--dockH',(118*k2)+'px');
+      
+      stage.style.paddingBottom='var(--nc-dock-h,62px)';
     }
+    canvas.style.setProperty('--deal-unit',Math.min(3.2,1/(desk?k:k2))+'px');
   }
   addEventListener('resize',fit);addEventListener('orientationchange',fit);fit();
   /* the deals screen lives in the page itself; the search box filters its list */
@@ -1153,10 +1129,18 @@ html.desk .fwin .mscroll{overflow:hidden}
   function v3deal(r){var e=r.querySelector('[data-ed]');return e&&v3map[e.getAttribute('data-ed')]}
   function v3all(){return v3rows().map(v3deal).filter(Boolean)}
   function v3watch(){
+    document.querySelector('[data-focus="o-q"]').addEventListener('click',function(){
+      $('o-q').focus();$('o-q').scrollIntoView({block:'center'});
+    });
     var D=window.ND;if(!D||D._v3)return;D._v3=1;
     var L=D.load,P=D.put,X=D.del;
     D.load=function(k){var r=L.apply(this,arguments);if(k==='properties')r.then(function(l){v3props=l||[];if(window.NDDealsAPI)window.NDDealsAPI.props=v3props;v3go()}).catch(function(){});if(k==='deals')r.then(function(l){l.forEach(function(x){v3map[x.id]=x});v3go()}).catch(function(){});return r};
-    D.put=function(k){var r=P.apply(this,arguments);if(k==='deals')r.then(function(x){if(x&&x.id)v3map[x.id]=x;v3close(false);v3go()}).catch(function(){});return r};
+    D.put=function(k){var r=P.apply(this,arguments);if(k==='deals')r.then(function(x){
+      if(x&&x.id)v3map[x.id]=x;
+      var fromForm=document.querySelector('.oflow.v3-open #dhost #s-title');
+      v3close(false);v3go();
+      if(fromForm&&x&&x.id&&window.NDDeals4)NDDeals4.open(x.id);
+    }).catch(function(){});return r};
     D.del=function(k,id){var r=X.apply(this,arguments);if(k==='deals')r.then(function(){delete v3map[id];v3go()}).catch(function(){});return r};
     v3obs=new MutationObserver(v3go);v3obs.observe($('dhost'),{childList:true,subtree:true});
     /* моливът на карта отваря формата (crm-global попълва полетата) */
@@ -1164,7 +1148,7 @@ html.desk .fwin .mscroll{overflow:hidden}
     $('dhost').addEventListener('click',function(e){
       if(e.target.closest('button,a,input,select,textarea,label,[data-ed],[data-rm]'))return;
       var row=e.target.closest('#g-deals .ndrow');if(!row)return;
-      var pen=row.querySelector('button[data-ed]');if(pen)pen.click();
+      var pen=row.querySelector('button[data-ed]');if(pen&&window.NDDeals4)NDDeals4.open(pen.dataset.ed);else if(pen)pen.click();
     });
     $('dhost').addEventListener('click',function(e){var ed=e.target.closest('[data-ed]');if(ed&&ed.closest('#g-deals'))setTimeout(function(){v3open();var b=document.getElementById('nd-f-body');if(b)b.scrollIntoView({behavior:'smooth',block:'start'})},0)},true);
     $('dhost').addEventListener('click',function(e){if(e.target.closest('#nd-f-cancel,.v3-fx')){e.preventDefault();e.stopPropagation();v3close(true)}},true);
@@ -1176,8 +1160,9 @@ html.desk .fwin .mscroll{overflow:hidden}
   function v3open(){document.querySelector('.oflow').classList.add('v3-open');v3go()}
   function v3close(reset){
     var fl=document.querySelector('.oflow');if(!fl.classList.contains('v3-open'))return;fl.classList.remove('v3-open');
+    if(location.hash==='#new')history.replaceState(history.state,'',location.pathname+location.search);
     if(reset)v3reinit(null);
-    setTimeout(function(){$('v3-cnt').scrollIntoView({behavior:'smooth',block:'start'})},30);
+    setTimeout(function(){if(!fl.classList.contains('v4-cardon'))$('v3-cnt').scrollIntoView({behavior:'smooth',block:'start'})},30);
   }
   /* нов старт на прозореца на сделките (изчиства режима „редакция“ и попълнените полета) */
   function v3reinit(cb){v3after=cb||null;v3busy=true;window.NDGlobal.deals({inline:$('dhost')})}
@@ -1195,6 +1180,7 @@ html.desk .fwin .mscroll{overflow:hidden}
     v3opts('v3-kind',V3KIND,'',true);v3opts('v3-pay',V3PAY,'',true);v3opts('v3-broker',[],'',true);v3opts('v3-sort',V3SORT,'new',false);
   }
   function v3apply(){
+    if(!$('dhost').querySelector('#nd-fwin'))return;
     var all=v3all(),q=$('o-q').value.trim().toLowerCase(),cnt={},rows=v3rows();
     all.forEach(function(d){cnt[d.stage]=(cnt[d.stage]||0)+1});
     $('v3-stg').innerHTML=V3STG.map(function(x){var n=x[0]?(cnt[x[0]]||0):all.length,on=V3F.stage===x[0];
@@ -1205,7 +1191,7 @@ html.desk .fwin .mscroll{overflow:hidden}
     var vis=0;
     rows.forEach(function(r){var d=v3deal(r),ok=!!d;
       if(d){if(V3F.stage&&d.stage!==V3F.stage)ok=false;if(V3F.kind&&d.kind!==V3F.kind)ok=false;if(V3F.broker&&d.broker!==V3F.broker)ok=false;if(V3F.pay&&d.payment!==V3F.pay)ok=false}
-      if(q&&r.textContent.toLowerCase().indexOf(q)<0)ok=false;
+      if(q&&[r.textContent,d&&d.id,d&&d.num,d&&d.property,d&&d.client,d&&d.seller,d&&d.broker].join(' ').toLowerCase().indexOf(q)<0)ok=false;
       r.style.display=ok?'':'none';if(ok)vis++});
     /* подредба */
     var sec=document.querySelector('#g-deals .ndsec');
@@ -1241,13 +1227,79 @@ html.desk .fwin .mscroll{overflow:hidden}
       (dl?box(late?'clock':'calendar-check',v3d(dl.date),late?'Просрочен срок':'Следващ срок',dl.lab+' · '+dl.title,'v3-nx next '+(late?'late':'')):box('calendar-check','Няма','Следващ срок','няма предстоящи дати'));
   }
   /* --- картите и формата --- */
+  var dealEditField='';
+  // Keep the original live form intact. Each section exposes its own inputs
+  // only on explicit edit. Calculator results continue to use NDUI bindings.
+  function dealReadout(body,U){
+    var block=body.querySelector('.v3-blk');
+    if(!block||body.dataset.v3mode!=='edit')return;
+    if(block.classList.contains('nc-readout')){
+      block.querySelectorAll('.ndg:not(.deal-editing)').forEach(function(group){if(group.refreshReadout)group.refreshReadout()});
+      return;
+    }
+    block.classList.add('nc-readout');
+    block.querySelector('.v3-fh h3').innerHTML=v3ic('handshake')+'Данни за сделката';
+    block.querySelectorAll('.ndg').forEach(function(group){
+      var heading=group.querySelector('.ndg-h'),title=heading.textContent.trim();
+      var fields=group.querySelector('.ndg-f'),values=document.createElement('div');
+      var edit=document.createElement('button');
+      group.classList.add('nc-zone');
+      heading.classList.add('nc-readhead');
+      values.className='nc-values';
+      fields.before(values);
+      function populate(){
+        var items=[];
+        function item(label,text,cls){
+          items.push('<div class="nc-value '+(cls||'')+'"><span>'+v3esc(label)+'</span><strong>'+v3esc(text||'—')+'</strong></div>');
+        }
+        fields.querySelectorAll('.ef').forEach(function(wrap){
+          var label=wrap.querySelector('.el');
+          if(!label||wrap.style.display==='none')return;
+          var text=U.valText(wrap);
+          if(text===null)return;
+          var key=label.htmlFor,price=/^s-(amount|dep|loan)$/.test(key);
+          if(key==='s-client'&&!$('s-client').value)text='';
+          if(text&&price)text+=' €';
+          item(label.textContent.trim().replace(/\s*\*$/,'').replace(/ \(€\)$/,''),text,(wrap.classList.contains('wide')?'nc-wide ':'')+(price?'nc-key':''));
+        });
+        if(fields.querySelector('#cm-vat')){
+          item('ДДС',$('cm-vatb').textContent,'nc-wide');
+          item('Взето от купувача',v3m($('cm-pb').value));
+          item('Взето от продавача',v3m($('cm-ps').value));
+        }
+        var html=items.join('');
+        if(values._last!==html){values.innerHTML=html;values._last=html}
+      }
+      function toggle(on){
+        group.classList.toggle('deal-editing',on);
+        edit.setAttribute('aria-expanded',String(on));
+        edit.setAttribute('aria-label',(on?'Готово':'Редакция')+' – '+title);
+        edit.innerHTML=v3ic(on?'check':'square-pen')+(on?'Готово':'Редакция');
+        if(!on)populate();
+      }
+      group.refreshReadout=populate;
+      edit.type='button';edit.className='nc-edit';
+      edit.onclick=function(){toggle(!group.classList.contains('deal-editing'))};
+      heading.appendChild(edit);
+      toggle(false);
+      if(dealEditField&&group.contains($(dealEditField))){
+        toggle(true);
+        setTimeout(function(){if(group.isConnected)group.scrollIntoView({behavior:'smooth',block:'center'})},40);
+      }
+    });
+    dealEditField='';
+  }
   function v3dress(){
-    var host=$('dhost'),U=v3U();if(!host)return;
+    var host=$('dhost'),U=v3U();if(!host||!host.querySelector('#nd-fwin'))return;
     [].forEach.call(host.querySelectorAll('#g-deals .ndrow'),function(r,n){r.setAttribute('data-v3i',n)});
     [].forEach.call(host.querySelectorAll('#g-deals .ndrow:not(.v3d)'),function(r){
       var d=v3deal(r);if(!d)return;var n=+r.getAttribute('data-v3i')||0,id=v3esc(d.id);
       r.classList.add('v3d');r.setAttribute('data-stage',v3cls(d.stage));
       r.style.setProperty('--ph','url('+v3img(V3PH[n%V3PH.length])+')');
+      var cover=document.createElement('div');cover.className='nd-cover';
+      cover.innerHTML='<img class="nd-listing-cover" alt="" loading="lazy" decoding="async" hidden>';
+      r.appendChild(cover);
+      var ident=document.createElement('span');ident.className='nd-listing-id';r.appendChild(ident);
       var tx=r.querySelector('.tx');
       if(tx){var pv=function(icon,lab,v){return '<div class="v3-pv">'+v3ic(icon)+'<span class="k">'+lab+'</span>'+(v?'<span class="v">'+v3esc(v)+'</span>':'<span class="v emp" data-ed="'+id+'">+ добави</span>')+'</div>'};
         var ln=document.createElement('div');ln.className='v3-line';ln.innerHTML=v3chip(d.stage)+'<em>'+v3esc(d.kind||'Сделка')+(d.broker?' · '+v3esc(d.broker):'')+'</em>';tx.appendChild(ln);
@@ -1257,6 +1309,10 @@ html.desk .fwin .mscroll{overflow:hidden}
       sp.innerHTML=(d.amount||!d.loan?v3spec('coins',d.amount?v3m(d.amount):'','Цена'):v3spec('landmark',v3m(d.loan),'Кредит'))+v3spec('handshake',ct?v3m(ct):'','Комисионна')+v3spec('circle-dollar-sign',d.deposit?v3m(d.deposit):'','Капаро')+
         (nx?v3spec(nx.cls==='late'?'clock':'calendar-check',v3d(nx.date),nx.lab,'next '+nx.cls):v3spec('calendar-check','','Срок'));
       r.appendChild(sp);
+      var summary=document.createElement('button');summary.type='button';summary.className='nd-net';summary.dataset.deal=d.id;
+      summary.innerHTML='<span>Карта на сделката ›</span><strong></strong>';
+      summary.addEventListener('click',function(){if(window.NDDeals4)NDDeals4.open(d.id)});
+      r.appendChild(summary);
     });
     var body=host.querySelector('#nd-f-body');
     if(body&&!body.querySelector('.v3-g-deal')){
@@ -1289,13 +1345,15 @@ html.desk .fwin .mscroll{overflow:hidden}
       [].forEach.call(body.querySelectorAll('.ndg'),function(g){var h=g.querySelector('.ndg-h'),im=g.querySelector('.ndg-img');if(!h||!im||im._v3)return;im._v3=1;
         var t=h.textContent.trim();if(V3G[t])im.style.backgroundImage='url('+v3img(V3G[t])+')';g.setAttribute('data-v3',t)});
     }
+    if(body)dealReadout(body,U);
     if(v3busy&&host.querySelector('#s-title')){v3busy=false;var cb=v3after;v3after=null;if(cb)cb()}
     v3apply();
   }
   window.NDDealsAPI={props:v3props,map:v3map,com:v3com,next:v3next,chip:v3chip,cls:v3cls,closed:v3closed,img:v3img,ph:V3PH,money:v3m,date:v3d,esc:v3esc,ic:v3ic,reinit:v3reinit,
-    edit:function(id){var b=document.querySelector('#g-deals button[data-ed="'+id+'"]');if(b)b.click()},refresh:function(){v3apply()}};
+    showList:function(){if(window.NDDeals4)NDDeals4.close();v3close(false);if(location.hash)history.replaceState(history.state,'',location.pathname+location.search)},
+    edit:function(id,field){var b=Array.from(document.querySelectorAll('#g-deals button[data-ed]')).find(function(row){return row.dataset.ed===String(id)});if(b){dealEditField=field||'';b.click()}},refresh:function(){v3apply()}};
   start();
-  $('o-new').addEventListener('click',function(){v3new(function(){var t=document.getElementById('s-title');if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}})});
+  $('o-new').addEventListener('click',function(){if(window.NDDeals4)NDDeals4.close();v3new(function(){var t=document.getElementById('s-title');if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}})});
   $('o-q').addEventListener('input',v3apply);
 })();
 </script>
@@ -1312,10 +1370,56 @@ html.desk .dhost{padding:14px var(--xL,24px) 40px}
 html.desk #nd-fwin.inline .fcv{max-width:none;width:100%!important}
 html.desk #nd-fwin.inline .f-body{grid-template-columns:1fr 1fr 1fr}
 html.desk #nd-fwin.inline #g-deals{grid-column:1/-1}
+/* Saved deals use a single readout. Leave new deal controls untouched. */
+#v4-card .nc-readout{margin-top:22px}
+html.desk #v4-card .nc-readout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+html.desk #v4-card .nc-zone:nth-child(odd):nth-child(-n+4){border-right:1px solid #c9ab93}
+html.desk #v4-card .nc-zone:nth-child(n+5){grid-column:1/-1}
+html body.nd-sales #canvas .nc-readout{--du:var(--deal-unit,2px)}
+html body.nd-sales #canvas .nc-readout .nc-zone{padding:calc(12 * var(--du))}
+html body.nd-sales #canvas .nc-readout .nc-value{padding:calc(9 * var(--du));gap:calc(3 * var(--du))}
+html body.nd-sales #canvas .nc-readout .nc-value>span{font-size:calc(14 * var(--du))}
+html body.nd-sales #canvas .nc-readout .nc-value>strong{font-size:calc(18 * var(--du))}
+html body.nd-sales #canvas .nc-readout .nc-value.nc-key>strong{font-size:calc(21 * var(--du))}
+html body.nd-sales #canvas .nc-readout .nc-readhead .nc-edit{min-height:calc(42 * var(--du));padding:calc(7 * var(--du)) calc(10 * var(--du));font-size:calc(15 * var(--du));border-radius:calc(10 * var(--du))}
+html body.nd-sales #canvas #v4-card .nc-readout .nc-readhead h4,
+html body.nd-sales #canvas #dhost #nd-fwin .nc-readout .ndg .ndg-h{font-size:calc(19 * var(--du))!important;line-height:1.13!important}
+html body.nd-sales #canvas #dhost #nd-fwin .nc-readout .ndg{border-radius:0!important;box-shadow:none!important;border-bottom:none!important}
+html body.nd-sales #canvas #dhost #nd-fwin .nc-readout .ndg-img{display:none!important}
+html body.nd-sales #canvas #dhost #nd-fwin .nc-readout .ndg-h{padding-right:0!important}
+html body.nd-sales #canvas #dhost #nd-fwin .nc-readout .ndres div span{font-size:calc(14 * var(--du))!important}
+html body.nd-sales #canvas #dhost #nd-fwin .nc-readout .ndres div b{font-size:calc(20 * var(--du))!important}
+html body.nd-sales #canvas #dhost #nd-fwin .nc-readout .ndres .big b{font-size:calc(22 * var(--du))!important}
+#v4-card .nc-readhead h4{display:flex;align-items:center;gap:14px;margin:0;color:#6b001e;font:800 34px/1.15 var(--ndv-type,var(--cond))}
+#v4-card .nc-readhead h4 svg{font-size:34px;flex-shrink:0}
+#v4-card .v4-ol button:disabled{opacity:1;cursor:default}
+#v4-card .v4-cols .nd-cost-column{min-width:0;padding:0 10px}
+#v4-card .v4-cols .nd-cost-column+.nd-cost-column{border-top:1px solid #c9ab93}
+html.desk #v4-card .v4-cols .nd-cost-column+.nd-cost-column{border-top:0;border-left:1px solid #c9ab93;padding-left:22px}
+html.desk #v4-card .v4-cols .nc-values{grid-template-columns:minmax(0,1fr)}
+#v4-card .v4-cols .nc-key.nc-wide{padding-top:12px;border-top:2px solid #c9ab93}
+#v4-card .v4-cols .v4-r span{overflow-wrap:anywhere}
+#v4-card .nc-values .nc-wide strong{white-space:pre-line}
+#dhost #nd-fwin .v3-blk.nc-readout>.ndg{padding:24px 28px!important}
+#dhost #nd-fwin .v3-blk.nc-readout .ndg .ndg-h{position:relative;inset:auto;width:auto;height:auto;min-height:64px;white-space:normal;padding:0;gap:12px;margin:0 0 15px}
+#dhost #nd-fwin .v3-blk.nc-readout .ndg-h::after{content:none}
+#dhost #nd-fwin .v3-blk.nc-readout .ndg-h .nc-edit{margin-left:auto;margin-right:calc(6 * var(--du));flex:none}
+#dhost #nd-fwin .v3-blk.nc-readout .ndg-h .nc-edit svg.i{padding:0;background:none;box-shadow:none;color:inherit;width:1em;height:1em;font-size:1em}
+#dhost #nd-fwin .v3-blk.nc-readout .ndg-f{padding-right:0;margin-left:0}
+#dhost #nd-fwin .v3-blk.nc-readout .ndg.deal-editing>.nc-values,
+#dhost #nd-fwin .v3-blk.nc-readout .ndg:not(.deal-editing)>.ndg-f>:not(.ndres){display:none!important}
+#dhost #nd-fwin .v3-blk.nc-readout .ndres{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+#dhost #nd-fwin .v3-blk.nc-readout .ndres>div{min-width:0;border:0;border-top:1px solid #c9ab93;border-radius:0;padding:calc(9 * var(--du));background:none;box-shadow:none}
+#dhost #nd-fwin .v3-blk.nc-readout .ndres>div :is(span,b){min-width:0;max-width:100%;white-space:normal!important;overflow-wrap:anywhere;line-height:1.13!important}
+#dhost #nd-fwin .v3-blk.nc-readout #k-res>div:nth-last-child(-n+2){display:flex;flex-direction:column;justify-content:space-between}
+#dhost #nd-fwin .v3-blk.nc-readout #k-res>div:first-child{grid-column:1/-1}
+#dhost #nd-fwin .v3-blk.nc-readout #k-res>div.big{background:none;box-shadow:none}
+#dhost #nd-fwin .v3-blk.nc-readout #k-res>div.big :is(span,b){color:#790324}
+#dhost #nd-fwin .v3-blk.nc-readout #cm-res>div.big{background:var(--nc-satin,#790324);padding:16px 22px;border-radius:18px}
 </style>
 
 <script>setTimeout(function(){document.documentElement.classList.add("ready")},1500)</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js"></script>
+<script src="crm-v3-head.js?v=20261215nav3"></script>
 </body>
 </html>

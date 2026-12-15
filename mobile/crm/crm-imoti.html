@@ -6,10 +6,10 @@
 <script src="crm-zoomfix.js"></script>
 <meta name="theme-color" content="#4a0f18">
 <link rel="expect" href="#page-ready" blocking="render">
-<style>html:not(.ready) #stage,html:not(.ready) #dock{opacity:0}html.ready #stage,html.ready #dock{transition:opacity .18s ease}#dock{z-index:60}
+<style>html:not(.ready) #stage{opacity:0}html.ready #stage{transition:opacity .18s ease}
 </style>
 <title>Имоти · Имоти Надежда</title>
-<link rel="prefetch" href="crm-nachalo.html"><link rel="prefetch" href="crm-klienti.html"><link rel="prefetch" href="crm-imoti.html"><link rel="prefetch" href="crm-brokeri.html"><link rel="prefetch" href="crm-kalendar.html"><link rel="prefetch" href="crm-kompanii.html"><link rel="prefetch" href="crm-sdelki.html"><link rel="prefetch" href="crm-dogovori.html">
+
 <style>
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+20AC,U+2013-2014,U+2018-201E,U+2026}
@@ -152,14 +152,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .act .tm{font:400 17.5px/1 var(--sans);color:#2b1414}
 .act .ch{width:52px;display:grid;place-items:center;font-size:24px;color:#5a0a12}.act .ch svg.i{stroke-width:2.6}
 
-/* ---------- bottom navigation ---------- */
-#dock{position:fixed;left:0;bottom:0;width:100%;z-index:20;pointer-events:none}
-#dockCanvas{position:absolute;left:0;bottom:0;width:1024px;height:160px;transform-origin:0 100%;pointer-events:auto}
-.dock-bg{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,rgba(74,15,26,0) 0%,#4a0f1a 35%,#3d0e17 100%)}
-.nav{position:absolute;left:12px;top:12px;width:1000px;height:110px;border-radius:46px;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 18px;
-  background:linear-gradient(180deg,#8e1a2c 0%,#6a0f1f 30%,#4b0915 70%,#5d0c1a 100%);
-  border:2.5px solid #e6b866;box-shadow:0 0 0 1px rgba(255,230,170,.5),0 0 16px rgba(255,200,120,.45),0 -6px 18px rgba(60,5,15,.35),inset 0 2px 2px rgba(255,170,180,.35)}
-.nav:before{content:'';position:absolute;left:20px;right:20px;top:3px;height:40%;border-radius:40px 40px 10px 10px;background:linear-gradient(180deg,rgba(255,180,190,.18),rgba(255,255,255,0));pointer-events:none}
+/* Команди за страничното меню */
 .nv{position:relative;width:104px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#fff;font:400 17px/1 var(--sans);border-radius:20px;white-space:nowrap}
 .nv svg.i{font-size:38px;stroke-width:1.9;color:#fff}
 .nv.chart svg.i{color:#f2c56a}
@@ -289,7 +282,6 @@ button:active{filter:brightness(.96);transform:translateY(1px)}
 .arow .tm{white-space:nowrap}
 html.locked,html.locked body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.mwin,.mback{transition:none}}
-#dock{z-index:50}
 
 /* ================= DESKTOP (same file, same sections, same order) ================= */
 html.desk,html.desk body{height:100%;overflow:hidden}
@@ -373,6 +365,8 @@ html.desk .m-act{position:absolute;left:1036px;top:585px;width:1000px;margin:0}
   box-shadow:0 0 0 1px rgba(214,168,124,.34),0 18px 36px -6px rgba(105,38,20,.26),0 4px 12px rgba(105,38,20,.1),0 0 26px rgba(255,236,214,.85),inset 0 0 18px rgba(255,255,255,.95),inset 0 2px 1px #fff}
 .pc:focus-visible{outline:4px solid #d9a95a;outline-offset:5px}
 .pc .pp{position:absolute;inset:9px;border-radius:37px;overflow:hidden;isolation:isolate;background:#e8dbcf;box-shadow:0 0 0 1px rgba(190,150,115,.22)}
+.pp[data-unavailable]::before{content:'Снимката не е достъпна';display:block;text-align:center;padding:1em .3em;font:500 19px/1.2 var(--cond);color:#582431}
+#prop-retry{border:1px solid #e5ba7b;border-radius:14px;padding:.6em 1em;color:white;background:#7d1230;cursor:pointer;font:inherit}
 .pc .pp img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
 .pc .pp:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:linear-gradient(180deg,rgba(255,255,255,0) 33%,rgba(255,255,255,.17) 41%,rgba(255,255,255,.3) 46%,rgba(255,255,255,.44) 52%,rgba(255,255,255,.59) 57%,rgba(255,255,255,.68) 62%,rgba(255,255,255,.79) 68%,rgba(255,255,255,.88) 73%,rgba(255,255,255,.93) 77%,rgba(255,255,255,.95) 86%,rgba(255,255,255,.975) 100%);
@@ -495,10 +489,8 @@ html.desk :is(.plist,.fcards):not(.list) .pc :is(.tg,.cam){height:66px;font-size
 /* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
 @view-transition{navigation:auto}
 body{background:#efc19c}
-#dock{view-transition-name:crm-dock}
 ::view-transition-old(root){animation:crmOut .22s ease both}
 ::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-::view-transition-group(crm-dock){animation-duration:.3s}
 @keyframes crmOut{to{opacity:0}}
 @keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
 html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
@@ -562,7 +554,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 .pm-cell b{font:700 36px/1.05 var(--cond);color:#1f1111;white-space:nowrap}
 .pm-desc{margin:6px 18px 20px;padding:24px 30px;border-radius:26px;font:400 31px/1.42 var(--cond);color:#1f1111;
   background:linear-gradient(180deg,#fffdf9,#fcf1e7);box-shadow:0 0 0 1.5px rgba(231,196,160,.55),inset 0 1px 0 #fff}
-.pm-acc{padding:6px 18px 0}
+.pm-panels{padding:6px 18px 0}
 .acc{margin-top:12px;border-radius:30px;overflow:hidden;
   background:linear-gradient(180deg,#fffdf9 0%,#fbefe4 100%);box-shadow:0 0 0 1.5px rgba(231,196,160,.6),0 0 14px rgba(255,228,196,.9),0 4px 10px rgba(120,50,20,.18)}
 .acc{position:relative;isolation:isolate;overflow:hidden}.acc::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:var(--accph,url(assets/nd/ph07.jpg)) center/cover;opacity:.6;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}.acc:nth-of-type(2)::after{--accph:url(assets/nd/ph03.jpg)}.acc:nth-of-type(3)::after{--accph:url(assets/nd/ph20.jpg)}.acc:nth-of-type(4)::after{--accph:url(assets/nd/ph14.jpg)}.acc:nth-of-type(5)::after{--accph:url(assets/nd/ph16.jpg)}.acc:nth-of-type(6)::after{--accph:url(assets/nd/ph11.jpg)}.acc:nth-of-type(7)::after{--accph:url(assets/nd/ph04.jpg)}.acc:nth-of-type(8)::after{--accph:url(assets/nd/ph19.jpg)}
@@ -601,23 +593,62 @@ html.desk .pm-tt{height:160px;padding-top:22px}
 html.desk .pm-right{position:absolute;left:1036px;top:16px;width:1000px;height:1218px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c99a5a transparent;padding-bottom:16px}
 html.desk .pm-right .pm-sec{margin:0 0 16px}
 html.desk .pm-right .pm-sec:first-child{margin-top:68px}
-html.desk .pm-acc{padding:0}
+html.desk .pm-panels{padding:0}
 html.desk .pm-actions{position:absolute;left:0;top:1074px;width:1024px;padding:0 22px;grid-template-columns:repeat(6,1fr);gap:10px}
 html.desk .pm-actions .pa{height:150px}
 /* табове в картата: бутоните сменят съдържанието на дясната част, без втора карта */
 .pm-tabhost{padding:0 10px 16px}
 html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
-.pwin.tab .pm-right>.pm-sec,.pwin.tab #pm-acc{display:none}
+.pwin.tab .pm-right>.pm-sec,.pwin.tab #pm-panels{display:none}
 .pa.on{background:linear-gradient(180deg,#b02a45 0%,#83102a 42%,#5a0719 100%);color:#fff;box-shadow:0 0 0 2px #edc47a,0 0 18px rgba(255,214,160,.9),inset 0 2px 3px rgba(255,170,180,.45)}
 .pa.on svg.i{color:#fff}
 </style>
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
-<link rel="stylesheet" href="crm-v3-imoti.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
+<link rel="stylesheet" href="crm-v3-imoti.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav3"/>
 <link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
+<style>
+#pwin .lx-gal [hidden],#pwin #pm-thumbs:empty,.nd-lb [hidden]{display:none!important}
+#pwin #pm-thumbs{display:flex;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;--th-gap:calc(var(--u)*8);gap:var(--th-gap)}
+#pm-thumbs::-webkit-scrollbar{display:none}
+#pwin #pm-thumbs .lx-th{flex:0 0 calc((100% - var(--th-gap)*5)/6);position:relative;overflow:hidden}
+#pm-thumbs .lx-th img,#pm-panels .pics button img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#pm-thumbs .lx-th.on,#pm-panels .pics button[aria-pressed=true]{border-color:#6b001e;box-shadow:0 0 0 1px #e1ae61,0 1px 5px #6b001e59}
+#pm-panels .pics button{position:relative;aspect-ratio:16/10;overflow:hidden;border:2px solid white;border-radius:calc(var(--u)*9);background:var(--lx-btn);color:white;cursor:pointer}
+#pm-thumbs .pm-play,#pm-panels .pm-play{color:white;background:var(--lx-btn);font:bold clamp(11px,calc(var(--u)*16),18px) var(--lx-font)}
+#pm-note,#pm-watch{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:8px;text-align:center;background:radial-gradient(ellipse at 50% 30%,#fff,#f8ede3);color:#6b001e;font:700 clamp(14px,calc(var(--u)*20),22px) var(--lx-font)}
+#pm-note svg.i{font-size:2em}
+#pm-watch{border:none;background:var(--lx-btn);color:#fff;cursor:pointer}
+#pm-watch b{border:1px solid #edc47a;border-radius:50%;padding:.55em .72em}
+#pm-panels .pm-tour{color:#6b001e;text-decoration:underline}
+dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:rgba(21,3,9,.96);color:white;overflow:hidden}
+.nd-lb[open]{display:flex;align-items:center;justify-content:center}
+.nd-lb .lb-content{display:grid;place-items:center;gap:10px}
+.nd-lb img,.nd-lb video{width:100%;height:100%;max-width:96vw;max-height:calc(100dvh - 134px);object-fit:contain}
+.nd-lb video{width:94vw;height:calc(100dvh - 168px)}
+.nd-lb .lb-content a{color:white;text-decoration:underline}
+.nd-lb button,.nd-lb .lb-c{position:absolute;z-index:1;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,#800326,#530018);border:1px solid #edc47a;border-radius:50%;width:44px;height:44px;font:700 28px/1 Arial;cursor:pointer}
+.nd-lb .lb-x{right:14px;top:14px;font-size:21px}
+.nd-lb .lb-p{bottom:14px;left:calc(50% - 115px)}
+.nd-lb .lb-n{bottom:14px;right:calc(50% - 115px)}
+.nd-lb .lb-c{bottom:14px;left:50%;transform:translateX(-50%);border-radius:24px;width:auto;min-width:88px;font-size:16px;cursor:default}
+</style>
+<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
+<link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
+<link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-property.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
+<link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
+<link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
+<link rel="stylesheet" href="nd-list-fit.css?v=20261215nav3">
+<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-detail-controls.js?v=20261215nav2"></script>
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 </head>
-<body>
+<body class="nd-frame nd-portfolio crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -721,7 +752,8 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <div id="canvas" class="flowcv icv">
 
   <section class="abs top ctop itop" aria-label="Имоти">
-    <img class="abs photo" src="assets/hero-villa.jpg" alt="">
+    <a class="nd-head-nc" href="crm-nc.html"><img src="/mobile/nd-visual/buildings.svg" alt="">Ново строителство<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" loading="lazy" fetchpriority="low" decoding="async" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -729,7 +761,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
       <path d="M0 74 C 0 56 10 47 30 46 L 438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236 Z" fill="url(#creamg)"/>
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
     <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
@@ -804,11 +836,13 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
         <div class="lx-top">
           <div class="lx-gal">
             <div class="lx-hero">
-              <img id="pm-img" src="" alt="">
+              <img id="pm-img" hidden alt="">
+              <div id="pm-note" hidden></div>
+              <button id="pm-watch" type="button" hidden><b aria-hidden="true">▶</b><span>Виж видеото</span></button>
               <div class="lx-badges" id="pm-chips"></div>
               <button class="lx-arr l" id="pm-prev" aria-label="Предишна снимка"><svg class="i"><use href="#chevron-left"/></svg></button>
               <button class="lx-arr r" id="pm-next" aria-label="Следваща снимка"><svg class="i"><use href="#chev-r"/></svg></button>
-              <div class="lx-cnt"><span id="pm-cnt"><span>1 / 12</span></span><span class="vw" id="pm-views" hidden></span></div>
+              <div class="lx-cnt"><span id="pm-cnt" aria-live="polite"><span></span></span><span class="vw" id="pm-views" hidden></span></div>
               <button class="lx-zoom" id="pm-zoom" aria-label="Снимката на цял екран" title="Снимката на цял екран"><i class="lx-ic" style="--ic:url(assets/lux/ic/summary-expand.webp)"></i></button>
             </div>
             <div class="lx-thumbs" id="pm-thumbs"></div>
@@ -832,7 +866,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
               <button class="lx-act lx-wine lx-press" data-pa="publish"><svg class="i"><use href="#megaphone"/></svg><span>Публикувай</span></button>
               <button class="lx-act lx-tile lx-press" data-pa="edit"><svg class="i"><use href="#pencil"/></svg>Редактирай</button>
               <button class="lx-act lx-tile lx-press" data-pa="share"><i class="lx-ic" style="--ic:url(assets/lux/ic/action-share.webp)"></i>Сподели</button>
-              <button class="lx-act lx-tile lx-press" data-pa="archive"><svg class="i"><use href="#archive"/></svg>Архив</button>
+              <button class="lx-act lx-tile lx-press" data-pa="archive"><svg class="i"><use href="#archive"/></svg><span>Архив</span></button>
             </div>
           </div>
         </div>
@@ -841,10 +875,13 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
           <button class="lx-tab lx-tile lx-press on" data-go="top"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-home.webp)"></i>Основна информация</button>
           <button class="lx-tab lx-tile lx-press" data-go="docs"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-media.webp)"></i>Снимки и медия</button>
           <button class="lx-tab lx-tile lx-press" data-go="data"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-characteristics.webp)"></i>Характеристики</button>
-          <button class="lx-tab lx-tile lx-press" data-pa="all"><svg class="i"><use href="#globe"/></svg>Публикувай навсякъде</button>
-          <button class="lx-tab lx-tile lx-press" data-pa="pdocs"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-documents.webp)"></i>Документи</button>
-          <button class="lx-tab lx-tile lx-press" data-pa="owner"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-owner.webp)"></i>Собственик</button>
+          <button class="lx-tab lx-tile lx-press" data-go="location"><svg class="i"><use href="#pin"/></svg>Локация</button>
+          <button class="lx-tab lx-tile lx-press" data-go="pdocs"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-documents.webp)"></i>Документи</button>
+          <button class="lx-tab lx-tile lx-press" data-go="owner"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-owner.webp)"></i>Собственик</button>
+          <button class="lx-tab lx-tile lx-press" data-go="deal"><svg class="i"><use href="#handshake"/></svg>Сделка</button>
+          <button class="lx-tab lx-tile lx-press" data-go="contract"><svg class="i"><use href="#file-pen"/></svg>Договор</button>
           <button class="lx-tab lx-tile lx-press" data-go="log"><i class="lx-ic" style="--ic:url(assets/lux/ic/tab-history.webp)"></i>История</button>
+          <button class="lx-tab lx-tile lx-press" data-pa="all"><svg class="i"><use href="#globe"/></svg>Публикувай навсякъде</button>
         </nav>
 
         <div class="lx-low">
@@ -852,25 +889,26 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
             <img class="op" src="assets/lux/ov-photo.webp" alt="" decoding="async">
             <div class="lx-ov" id="pm-right">
               <div class="pm-tabhost lx-host" id="pm-tabhost" hidden></div>
-              <h4 class="lx-h" id="pm-dt"><img class="lx-img" src="assets/lux/ic/overview-home.webp" alt="">Основна информация</h4>
+              <section id="pm-overview" aria-labelledby="pm-dt">
+                <h4 class="lx-h" id="pm-dt"><img class="lx-img" src="assets/lux/ic/overview-home.webp" alt="">Основна информация</h4>
               <p class="lx-desc" id="pm-desc" title="Натиснете за целия текст"></p>
               <div class="lx-grid sec-data" id="pm-grid"></div>
-              <div class="lx-accs" id="pm-acc"></div>
+              </section>
+              <div id="pm-panels" aria-live="polite"></div>
             </div>
           </div>
           <aside class="lx-side">
             <section class="lx-pr lx-panel" id="pm-pr" aria-labelledby="pm-prh">
               <h4 class="lx-h" id="pm-prh"><img class="lx-img" src="assets/lux/ic/pricing-coins.webp" alt="">Цена и разходи</h4>
-              <button class="lx-info lx-press" data-pa="owner" aria-label="Данни за собственика и цената" title="Собственик и цена"><i class="lx-ic" style="--ic:url(assets/lux/ic/pricing-info.webp)"></i></button>
               <div class="lx-rows" id="pm-rows"></div>
-              <button class="lx-total lx-wine lx-press" data-lxa="total" id="pm-total"><span>Общо по сделката</span><b></b></button>
+              <button class="lx-total lx-wine lx-press" data-lxa="total" id="pm-total" aria-controls="pm-section-cost" aria-pressed="false"><span>Общо по сделката</span><b></b></button>
             </section>
             <section class="lx-qa lx-panel" aria-labelledby="pm-qah">
               <h4 class="lx-h" id="pm-qah"><img class="lx-img" src="assets/lux/ic/quick-lightning.webp" alt="">Бързи действия</h4>
               <div class="lx-qgrid">
-                <button class="lx-q lx-wine lx-press" data-lxa="pay"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-calculator.webp)"></i>Изчисли вноска</button>
-                <button class="lx-q lx-wine lx-press" data-pa="pdocs"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-credit-shield.webp)"></i>Документи</button>
-                <button class="lx-q lx-wine lx-press" data-pa="fbpost"><svg class="i"><use href="#share-2"/></svg>Facebook</button>
+                <button class="lx-q lx-wine lx-press" data-lxa="pay" aria-controls="pm-section-bank" aria-pressed="false"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-calculator.webp)"></i>Изчисли вноска</button>
+                <button class="lx-q lx-wine lx-press" data-lxa="contact" aria-controls="pm-section-owner"><svg class="i"><use href="#phone"/></svg>Контакт</button>
+                <button class="lx-q lx-wine lx-press" data-lxa="print"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Печат</button>
                 <button class="lx-q lx-wine lx-press" data-pa="bank"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-bank.webp)"></i>Банки</button>
               </div>
             </section>
@@ -883,82 +921,173 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 </section>
 
 <!-- ============ BOTTOM NAVIGATION (fixed) ============ -->
-<div id="dock">
-  <div id="dockCanvas">
-    <div class="dock-bg"></div>
-    <nav class="nav" aria-label="Основна навигация">
-      <button class="nv" data-nav="Начало" data-href="crm-nachalo.html"><svg class="i"><use href="#house"/></svg><span>Начало</span></button>
-      <button class="nv on" aria-current="page" data-nav="Имоти"><svg class="i"><use href="#house"/></svg><span>Имоти</span></button>
-      <button class="nv" data-nav="Клиенти" data-href="crm-klienti.html"><svg class="i"><use href="#users"/></svg><span>Клиенти</span></button>
-      <button class="nv" data-nav="Брокери" data-href="crm-brokeri.html"><svg class="i"><use href="#contact-round"/></svg><span>Брокери</span></button>
-      <button class="nv" data-nav="Календар" data-href="crm-kalendar.html"><svg class="i"><use href="#calendar"/></svg><span>Календар</span></button>
-      <button class="nv" data-nav="Компании" data-href="crm-kompanii.html"><svg class="i"><use href="#building-2"/></svg><span>Компании</span></button>
-      <button class="nv" data-nav="Сделки" data-href="crm-sdelki.html"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span></button>
-      <button class="nv" data-nav="Договори" data-href="crm-dogovori.html"><svg class="i"><use href="#file-pen"/></svg><span>Договори</span></button>
-      <button class="nv chart" data-nav="Запитвания" aria-haspopup="menu" title="Запитвания и кандидатури"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Запитвания</span></button>
-    </nav>
-    <div class="home-ind" aria-hidden="true"></div>
-  </div>
-</div>
 <div class="toast" id="toast" role="status"></div>
-<script>
-/* smooth navigation between CRM pages: native cross-page transition where supported, a soft fade elsewhere */
-(function(){
-  var root=document.documentElement,vt=('onpagereveal' in window);
-  if(!vt)root.classList.add('no-vt');
-  window.goTo=function(url){
-    if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
-  };
-  addEventListener('pageshow',function(){root.classList.remove('leaving')});
-  /* nav-capture: the bottom menu always navigates, even if a page script fails */
-  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
-  document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
-  });
-})();
-</script>
+<script src="crm-router.js?v=20261215nav3"></script>
 <script src="crm-data.js"></script>
-<script src="crm-me.js"></script>
-<script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
-<script src="crm-global.js"></script>
+<script src="crm-me.js?v=20261215nav3"></script>
+<script src="crm-ui.js?v=20261215nav3"></script>
+<script src="crm-lux.js?v=20261215nav2"></script>
+<script src="crm-global.js?v=20261215nav3"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js"></script>
+<script src="crm-inquiries.js?v=20261215nav3"></script>
 <script src="crm-chatheads.js"></script>
-<script src="crm-dictate.js"></script>
+<script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
-<script src="crm-publish.js"></script>
+<script src="crm-publish.js?v=20261215tabs1"></script>
 <script src="../places.js"></script>
-<script src="crm-imoti-tabs.js"></script>
-<script src="crm-doclists.js"></script>
-<script src="crm-scan.js"></script>
+<script src="crm-imoti-tabs.js?v=20261215nav2"></script>
+<script src="crm-doclists.js?v=20261215nav3"></script>
+<script src="nd-photo-mark.js?v=20261215nav3"></script>
+<script src="crm-scan.js?v=20261215nav3"></script>
 <script src="crm-nc-import.js"></script>
 <script>
 (function(){
   'use strict';
-  var W=1024,DOCK=160,root=document.documentElement,stage=document.getElementById('stage'),canvas=document.getElementById('canvas'),
-      dock=document.getElementById('dock'),dockC=document.getElementById('dockCanvas');
-  var img=function(n){return (window.IMG&&window.IMG[n])||('assets/'+n)};
+  var W=1024,root=document.documentElement,stage=document.getElementById('stage'),canvas=document.getElementById('canvas');
+  function mediaPath(item){return String(typeof item==='string'?item:(item&&(item.path||item.url))||'').trim()}
+  function directURL(path){return /^(https?:\/\/|\/(?![\/\\]))/i.test(path)}
+  function img(item){
+    var path=mediaPath(item),signed=window.IMG&&window.IMG[path];
+    if(signed&&mediaExpiry.has(path)&&mediaExpiry.get(path)<Date.now())signed='';
+    if(directURL(path))return path;
+    if(signed&&directURL(signed))return signed;
+    return /^(?:assets\/)?[\w.-]+\.(?:png|webp|jpe?g|avif)$/i.test(path)?'/mobile/crm/assets/'+path.replace(/^assets\//,''):'';
+  }
   var ic=function(n){return '<svg class="i"><use href="#'+n+'"/></svg>'};
   var esc=function(s){return String(s).replace(/[&<>"']/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]})};
-  var money=function(n){return new Intl.NumberFormat('fr-FR').format(n).replace(/ | /g,' ')};
+  var amountFormat=new Intl.NumberFormat('fr-FR');
+  var money=function(n){return amountFormat.format(n).replace(/ | /g,' ')};
 
-  /* ---------- sample listings from the approved design (connect to the CRM later) ---------- */
-  var props=[],CL={},FAV_ONLY=null;
+  // Подписите са само в паметта на текущата страница. Няма запис на адресите в браузърното хранилище.
+  var mediaExpiry=new Map(),pendingMedia=new Map(),mediaQueue=[],activeBatches=0;
+  function missingMedia(path){return path&&!directURL(path)&&!img(path)}
+  function ensureMedia(paths){
+    var work=[];
+    new Set(paths).forEach(function(path){
+      if(!missingMedia(path))return;
+      if(!pendingMedia.has(path)){
+        var job={path:path};
+        job.promise=new Promise(function(done){job.done=done});
+        pendingMedia.set(path,job);
+        mediaQueue.push(job);
+      }
+      work.push(pendingMedia.get(path).promise);
+    });
+    if(mediaQueue.length)Promise.resolve().then(flushMedia);
+    return Promise.all(work);
+  }
+  function flushMedia(){
+    while(activeBatches<3&&mediaQueue.length)signBatch(mediaQueue.splice(0,32));
+  }
+  function signBatch(jobs){
+    activeBatches++;
+    var paths=jobs.map(function(j){return j.path});
+    function read(keys){return Promise.resolve().then(function(){return ND.fileUrls(keys)}).catch(function(){return {}})}
+    function apply(map){
+      var missing=[];
+      jobs.forEach(function(j){
+        if(pendingMedia.get(j.path)!==j)return;
+        var url=map&&map[j.path];
+        if(!directURL(url||'')){missing.push(j.path);return}
+        window.IMG=window.IMG||{};
+        window.IMG[j.path]=url;
+        mediaExpiry.set(j.path,Date.now()+53*60*1000);
+        pendingMedia.delete(j.path);j.done();
+      });
+      return missing;
+    }
+    read(paths).then(apply).then(function(missed){
+      if(missed.length)return new Promise(function(done){setTimeout(done,280)}).then(function(){return read(missed)}).then(apply);
+    }).finally(function(){
+      jobs.forEach(function(j){if(pendingMedia.get(j.path)===j){pendingMedia.delete(j.path);j.done()}});
+      activeBatches--;flushMedia();
+    });
+  }
+  function renewMedia(path,url){
+    if(directURL(path))return Promise.resolve();
+    if(window.IMG&&window.IMG[path]===url)mediaExpiry.set(path,0);
+    return ensureMedia([path]);
+  }
+  function bindCover(el){
+    var path=el.dataset.cover;
+    function put(retried){
+      if(!el.isConnected)return;
+      var url=img(path);
+      function fallback(){
+        el.hidden=true;el.parentNode.classList.add('no-photo');
+        el.parentNode.dataset.unavailable='1';
+      }
+      if(!url){fallback();return}
+      el.hidden=false;el.parentNode.classList.remove('no-photo');
+      delete el.parentNode.dataset.unavailable;
+      el.onerror=function(){
+        if(!el.isConnected||el.getAttribute('src')!==url)return;
+        if(!retried&&!directURL(path))renewMedia(path,url).then(function(){put(true)});
+        else fallback();
+      };
+      el.src=url;
+    }
+    if(!missingMedia(path))put(false);else ensureMedia([path]).then(function(){put(false)});
+  }
+  var covers='IntersectionObserver' in window?new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(!entry.isIntersecting||!entry.target.isConnected)return;
+      covers.unobserve(entry.target);bindCover(entry.target);
+    });
+  },{rootMargin:'240px 160px'}):null;
+  function observeCovers(){
+    if(covers)covers.disconnect();
+    $('plist').querySelectorAll('img[data-cover]').forEach(function(el){
+      if(covers)covers.observe(el);else bindCover(el);
+    });
+  }
+  window.addEventListener('online',function(){
+    $('plist').querySelectorAll('[data-unavailable] img[data-cover]').forEach(function(el){
+      if(covers)covers.observe(el);else bindCover(el);
+    });
+  });
+  function galleryPaths(p){return det[p.id].gallery.map(function(x){return x.path})}
+  function loadGallery(p){
+    var paths=galleryPaths(p);
+    if(!paths.some(missingMedia))return;
+    ensureMedia(paths).then(function(){
+      if(cur!==p||pwin.hidden||!det[p.id])return;
+      pwin.querySelectorAll('#pm-thumbs [data-i],#pm-panels .pics [data-i]').forEach(function(b){
+        var item=det[p.id].gallery[b.dataset.i],url=item&&img(item.path);
+        if(!item||item.video||!url||b.querySelector('img'))return;
+        var photo=new Image();photo.alt='';photo.loading='lazy';photo.decoding='async';photo.src=url;
+        b.replaceChildren(photo);
+      });
+      if($('pm-img').hidden&&$('pm-watch').hidden){
+        showPhoto();
+        if(viewer&&viewer.open)showViewer();
+      }
+    });
+  }
+  /* Данните за имотите се показват независимо от допълнителните справки и снимките. */
+  var props=[],CL={},clientsById=new Map(),FAV_ONLY=null;
   function pdays(t){var x=new Date(t);if(isNaN(x))return 999;return Math.max(0,Math.round((Date.now()-x)/864e5))}
-  function prep(list){
+  function prep(list,details){
+    // Позволяваме и единичен стар запис за снимка, без да променяме оригинала при запис.
+    function mediaList(value){return Array.isArray(value)?value:(mediaPath(value)?[value]:[])}
     list.forEach(function(p){
       p.code=p.code||p.id;p.title=p.title||'';p.city=p.city||'';p.region=p.region||(window.NDPlaces&&NDPlaces.regionOf?NDPlaces.regionOf(p.city):p.city);p.hood=p.hood||'';p.type=p.type||'Апартамент';
       p.deal=p.deal==='rent'?'rent':'sale';p.price=Number(p.price)||0;p.area=Number(p.area)||0;p.beds=(p.beds==null||Number(p.beds)<0)?'—':p.beds;p.baths=(p.baths==null||Number(p.baths)<0)?'—':p.baths;
       p.status=p.status||'Чернова';p.cond=p.cond||'';p.client=p.client||'';p.pics=p.pics||[];p.docs=p.docs||[];p.log=p.log||[];
-      p.photos=p.pics.length;p.img=p.pics.length?p.pics[p.cover||0]||p.pics[0]:'card-properties.jpg';p.days=pdays(p._updated||p._created);
-      det[p.id]={num:p.code,floor:p.floor||'—',kind:p.type,build:p.build||'—',year:p.year||'—',rooms:p.rooms==null?'—':p.rooms,beds:p.beds,baths:p.baths,
-        gallery:p.pics.length?p.pics.slice(p.cover||0).concat(p.pics.slice(0,p.cover||0)):['card-properties.jpg'],desc:p.desc||'Няма добавено описание.'};
+      var photos=mediaList(p.pics).map(mediaPath).filter(Boolean),cover=Number(p.cover)||0;
+      var gallery=photos.slice(cover).concat(photos.slice(0,cover)).map(function(path){return {path:path}});
+      mediaList(p.videos).forEach(function(v){var path=mediaPath(v);if(path)gallery.push({path:path,video:true,name:v.name||'Видео'})});
+      var tour=mediaPath(p.tour);
+      if(directURL(tour)&&/\.(?:mp4|mov|webm|m4v|ogv)(?:[?#]|$)/i.test(tour)){
+        if(!gallery.some(function(x){return x.path===tour}))gallery.push({path:tour,video:true,name:'Видео обиколка'});
+        tour='';
+      }
+      p.photos=photos.length;p.img=photos[cover]||photos[0]||'';p.days=pdays(p._updated||p._created);
+      details[p.id]={num:p.code,floor:p.floor||'—',kind:p.type,build:p.build||'—',year:p.year||'—',rooms:p.rooms==null?'—':p.rooms,beds:p.beds,baths:p.baths,
+        gallery:gallery,tour:directURL(tour)?tour:'',desc:p.desc||'Няма добавено описание.'};
     });
     return list;
   }
@@ -980,23 +1109,23 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
       var ph=Hh*1.55,pw=ph*1.777;photo.style.width=pw+'px';photo.style.left=(Wc-pw+20)+'px';photo.style.top=(30-.16*ph)+'px';
       ctrls.forEach(function(el){if(el.dataset.l==null)el.dataset.l=parseFloat(getComputedStyle(el).left);el.style.left=(Wc-1024+(+el.dataset.l))+'px'});
       root.style.setProperty('--G',G+'px');root.style.setProperty('--xL',xL+'px');root.style.setProperty('--lh',(Hc-Hh-84-(window.NDRAIL?24:162))+'px');
-      dockC.style.transform='scale('+k+')';dockC.style.left=((vw-1024*k)/2)+'px';stage.style.paddingBottom='0px';
-      dock.style.height=(DOCK*k)+'px';root.style.setProperty('--dockH',(window.NDRAIL?0:118*k)+'px');
+      stage.style.paddingBottom='0px';
+      
       return;
     }
     canvas.style.width=canvas.style.height=canvas.style.paddingTop='';top.style.height='';
     texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
     var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W,off=((root.clientWidth-(window.NDRAIL||0))-vw2)/2;
     canvas.style.zoom=k2;canvas.style.marginLeft=(off/k2)+'px';
-    dockC.style.transform='scale('+k2+')';dockC.style.left=off+'px';
-    dock.style.height=(DOCK*k2)+'px';stage.style.paddingBottom=(DOCK*k2)+'px';
-    root.style.setProperty('--dockH',(118*k2)+'px');
+    
+    stage.style.paddingBottom='var(--nc-dock-h,62px)';
+    
   }
   addEventListener('resize',fit);addEventListener('orientationchange',fit);
 
   /* ---------- filters ---------- */
   var $=function(id){return document.getElementById(id)};
-  var uniq=function(a){return a.filter(function(v,i){return a.indexOf(v)===i})};
+  var uniq=function(a){return Array.from(new Set(a))};
   var sel={city:$('f-city'),region:$('f-region'),hood:$('f-hood'),type:$('f-type'),price:$('f-price'),area:$('f-area'),cond:$('f-cond'),status:$('f-status'),sort:$('f-sort')};
   var labels={city:'Град',region:'Област',hood:'Квартал',type:'Тип имот',price:'Цена от – до',area:'Площ',cond:'Състояние',status:'Статус',sort:'Подредба'};
   function fill(s,key,opts){var cur=s.value;s.innerHTML='<option value="">'+labels[key]+'</option>'+opts.map(function(o){var v=Array.isArray(o)?o[0]:o,t=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'">'+esc(t)+'</option>'}).join('');
@@ -1025,7 +1154,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   document.querySelectorAll('.dl').forEach(function(b){b.addEventListener('click',function(){
     deal=b.getAttribute('data-deal');document.querySelectorAll('.dl').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})})});
 
-  function current(){var q=$('i-q').value.trim().toLocaleLowerCase('bg');var o={q:q,deal:deal};Object.keys(sel).forEach(function(k){o[k]=sel[k].value});return o}
+  function current(){var q=$('i-q').value.trim().toLocaleLowerCase('bg');var o={q:q,deal:deal};Object.keys(sel).forEach(function(k){o[k]=sel[k].value});if(document.body.classList.contains('nd-archive')&&!o.status)o.only='Архивиран';return o}
   function match(p,f){
     if(MORE){if(MORE.beds!=null&&!(+p.beds>=MORE.beds))return false;if(MORE.baths!=null&&!(+p.baths>=MORE.baths))return false;
       if(MORE.client&&p.client.toLocaleLowerCase('bg').indexOf(MORE.client.toLocaleLowerCase('bg'))<0)return false;if(MORE.fav&&!favs[p.id])return false;if(MORE.photos&&!p.photos)return false;
@@ -1035,6 +1164,10 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
       var fl=parseInt(String(p.floor||''),10);if(MORE.floorMin!=null&&!(fl>=MORE.floorMin))return false;if(MORE.floorMax!=null&&!(fl<=MORE.floorMax))return false;
       if(MORE.areaMin!=null&&!(p.area>=MORE.areaMin))return false;if(MORE.areaMax!=null&&!(p.area<=MORE.areaMax))return false;
       if(MORE.yearMin!=null&&!(+p.year>=MORE.yearMin))return false}
+    var archive = p.archived || p.status==='Архивиран';
+    var scope=f && (f.only||f.status);
+    if(scope==='Архивиран'&&!archive)return false;
+    if(archive && !scope)return false;
     if(!f)return true;
     if(f.deal&&p.deal!==f.deal)return false;
     if(f.only){if(f.only==='Архивиран'){if(!(p.status==='Архивиран'||p.archived))return false}else if(p.status!==f.only)return false}
@@ -1046,17 +1179,32 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
     if(f.price){var r=f.price.split('-');if(p.price<+r[0]||p.price>+r[1])return false}
     if(f.area){var a=f.area.split('-');if(p.area<+a[0]||p.area>+a[1])return false}
     return true}
+  var originalHint=document.querySelector('.itop .hero-sub').innerHTML;
+  var listState='loading',loadEpoch=0,clientTask,customersLoaded=false;
   function render(f){
     applied=f;
+    if(listState!=='ready'){
+      var error=listState==='error';
+      $('found').textContent=error?'Имотите не се заредиха':'Зареждане на имотите…';
+      $('plist').innerHTML=error?'<div class="empty" role="alert">Няма връзка с имотите. <button type="button" id="prop-retry">Опитай отново</button></div>':'<div class="empty" role="status">Зареждане на имотите…</div>';
+      if(error)$('prop-retry').onclick=initialLoad;
+      return;
+    }
+    var archiving=!!(f&&(f.only==='Архивиран'||f.status==='Архивиран'));
+    document.body.classList.toggle('nd-archive',archiving);
+    document.querySelector('.itop .hero-title').textContent=archiving?'Архив':'Имоти';
+    document.querySelector('.itop .hero-sub').innerHTML=archiving?'Публикуваните обяви остават видими в сайта.':originalHint;
+    document.querySelector('.itop').setAttribute('aria-label',archiving?'Архив на имоти':'Имоти');
     var list=props.filter(function(p){return match(p,f)}),s=sel.sort.value||'new';
     list.sort(function(a,b){return s==='pasc'?a.price-b.price:s==='pdesc'?b.price-a.price:s==='area'?b.area-a.area:a.days-b.days});
-    $('found').innerHTML='Намерени имоти: <b>'+list.length+'</b>';
+    $('found').innerHTML=(archiving?'В архива':'Намерени имоти')+' · <b>'+list.length+'</b>';
     var box=$('plist');box.classList.toggle('list',view==='list');box.classList.remove('grp');
-    if(f&&f.city&&f.hood&&!f.only&&!(window.NDFoldOff)){renderFolders(list,box,f);return}
+    if(f&&f.city&&f.hood&&!f.only&&!(window.NDFoldOff)){renderFolders(list,box,f);observeCovers();return}
     box.classList.remove('folders');
-    if(list.length&&view==='grid'){box.classList.add('grp');box.innerHTML=groupsHtml(list);[].forEach.call(box.querySelectorAll('.irw'),rowEdge);return}
+    if(list.length&&view==='grid'){box.classList.add('grp');box.innerHTML=groupsHtml(list);[].forEach.call(box.querySelectorAll('.irw'),rowEdge);observeCovers();return}
     box.innerHTML=list.length?list.map(cardHtml).join('')
       :'<div class="empty">Няма имоти по избраните критерии.</div>';
+    observeCovers();
   }
   /* изглед с карти: групи „Продажби“ / „Наеми“, всяка в хоризонтален ред със стрелки; „Виж всички“ разгъва групата */
   var GRP=[['sale','Продажби'],['rent','Наеми']],xp={};
@@ -1121,7 +1269,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
         (has(p.baths)?'<span>'+ic('bath')+cnt(p.baths,'баня','бани')+'</span>':''));
       var cid=p.code&&p.code!==p.id?p.code:String(p.id).slice(0,8),loc=[p.city,p.hood].filter(Boolean).join(', ');
       return '<article class="pc" tabindex="0" data-id="'+p.id+'" aria-label="'+esc(p.title+(loc?', '+loc:''))+'">'+
-        '<div class="pp"><img src="'+esc(img(p.img))+'" alt="" loading="lazy" decoding="async"></div>'+
+        (p.photos?'<div class="pp"><img data-cover="'+esc(p.img)+'" alt="" decoding="async"></div>':'<div class="pp no-photo">Без снимки</div>')+
         '<span class="pid">ID: '+esc(cid)+'</span>'+
         ((p.status==='Публикуван'||p.stage)?'<button type="button" class="st '+st+'" data-stg="'+p.id+'" aria-haspopup="menu" title="Статус на сделката"><i></i>'+esc(p.stage||p.status)+'<span class="cv">▾</span></button>':'<span class="st '+st+'"><i></i>'+esc(p.stage||p.status)+'</span>')+
         (p.stage==='Депозиран'&&p.status==='Публикуван'?'<span class="st2"><i></i>Активен</span>':'')+
@@ -1135,34 +1283,44 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
           '<span class="cam" title="Снимки">'+ic('camera')+p.photos+'</span>'+
           '<button class="mn" data-menu="'+p.id+'" aria-label="Още действия">'+ic('ellipsis-vertical')+'</button></div></article>'}
 
-  $('i-go').addEventListener('click',function(){setView(null);render(current())});
-  $('i-q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();setView(null);render(current())}});
+  function syncArchiveAddress(archive){
+    var hash=archive?'#archive':'';
+    if(location.hash!==hash)history.replaceState(history.state,'',location.pathname+location.search+hash);
+    document.querySelectorAll('#ndside .sb-subi,#nd-mimo a').forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='crm-imoti.html'+hash)});
+  }
+  function applyFilters(){
+    var f=current(),archive=f.only==='Архивиран'||f.status==='Архивиран';
+    syncArchiveAddress(archive);setView(archive?'Архивиран':null);render(f);
+  }
+  $('i-go').addEventListener('click',applyFilters);
+  $('i-q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();applyFilters()}});
   $('i-clear').addEventListener('click',function(){
     $('i-q').value='';Object.keys(sel).forEach(function(k){sel[k].value=''});cities();hoods();Object.keys(sel).forEach(function(k){show(sel[k])});
     deal='sale';document.querySelectorAll('.dl').forEach(function(x){var on=x.getAttribute('data-deal')==='sale';x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
-    setView(null);render(null)});
+    var archive=document.body.classList.contains('nd-archive');
+    MORE=null;syncArchiveAddress(archive);showCollection(archive)});
   $('i-more').addEventListener('click',function(){window.NDProps.more(MORE,function(o){MORE=o;render(applied);say(o?'Допълнителните филтри са приложени':'Допълнителните филтри са изчистени')})});
   var MORE=null;
 
   function setView(v){document.querySelectorAll('.ia').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-view')===v)})}
   document.querySelectorAll('.ia').forEach(function(b){b.addEventListener('click',function(){
     var v=b.getAttribute('data-view');
-    if(v==='new'){window.NDScan.menu(b,'property',{
-      manual:function(){window.NDProps.edit(null)},
-      scanned:function(f,file,bundle){window.NDProps.edit(null,f,file,bundle)},
+    if(v==='new'){if(listState!=='ready'){say('Изчакайте зареждането на имотите.');return}window.NDScan.menu(b,'property',{
+      manual:function(){editWhenReady(null,false,function(){window.NDProps.edit(null)})},
+      scanned:function(f,file,bundle){editWhenReady(null,false,function(){window.NDProps.edit(null,f,file,bundle)})},
       projectImport:function(){if(window.NCImport&&typeof window.NCImport.open==='function')window.NCImport.open({onDone:function(id){location.href='crm-nc.html'+(id?'?p='+encodeURIComponent(id):'')}});else say('Импортът на проекти не е наличен')},
       projects:function(){location.href='crm-nc.html'}
     });return}
+    if(v==='Архивиран'||location.hash==='#archive')syncArchiveAddress(v==='Архивиран');
     setView(v);render(v==='all'?null:{only:v})})});
 
   document.querySelectorAll('.vb').forEach(function(b){b.addEventListener('click',function(){
     view=b.getAttribute('data-v');document.querySelectorAll('.vb').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});render(applied)})});
 
   $('plist').addEventListener('click',function(e){
-    var f=e.target.closest('[data-fav]');if(f){e.stopPropagation();var id=f.getAttribute('data-fav');favs[id]=!favs[id];f.classList.toggle('on',favs[id]);f.setAttribute('aria-pressed',favs[id]);
-      try{localStorage.setItem('imoti-favs',JSON.stringify(favs))}catch(x){};if(window.ND)ND.setPref('favs-properties',favs).catch(function(){});say(favs[id]?'Добавен в любими':'Премахнат от любими');return}
+    var f=e.target.closest('[data-fav]');if(f){e.stopPropagation();toggleFavorite(f.dataset.fav);return}
     var sg=e.target.closest('[data-stg]');if(sg){e.stopPropagation();var sp=props.filter(function(x){return x.id===sg.getAttribute('data-stg')})[0];if(sp)stageMenu(sg,sp);return}
-    var m=e.target.closest('[data-menu]');if(m){e.stopPropagation();var mp=props.filter(function(x){return x.id===m.getAttribute('data-menu')})[0];if(mp)window.NDProps.edit(mp);return}
+    var m=e.target.closest('[data-menu]');if(m){e.stopPropagation();var mp=props.filter(function(x){return x.id===m.getAttribute('data-menu')})[0];if(mp)editWhenReady(mp,false,function(){window.NDProps.edit(mp)});return}
     var c=e.target.closest('.pc');if(c)openProp(c.getAttribute('data-id'),c)});
   $('plist').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.classList.contains('pc'))e.target.click()});
 
@@ -1171,10 +1329,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   function say(s){t.textContent=s;t.classList.add('show');clearTimeout(timer);timer=setTimeout(function(){t.classList.remove('show')},2200)}
   document.querySelectorAll('[data-msg]').forEach(function(b){b.addEventListener('click',function(){say(b.getAttribute('data-msg'))})});
   document.querySelectorAll('[data-focus]').forEach(function(b){b.addEventListener('click',function(){var el=$(b.getAttribute('data-focus'));el.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){el.focus({preventScroll:true})},350)})});
-  document.querySelectorAll('[data-nav]').forEach(function(b){b.addEventListener('click',function(){
-    var to=b.getAttribute('data-href');if(to){window.goTo(to);return}
-    if(b.classList.contains('on')){scrollTo({top:0,behavior:'smooth'});return}
-    say(b.getAttribute('data-nav')+' – страницата предстои')})});
+
 
 
   /* ---------- property card window (opens on this page) ---------- */
@@ -1186,24 +1341,154 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
   var lxi=function(n){return '<i class="lx-ic" style="--ic:url(assets/lux/ic/'+n+'.webp)"></i>'};
   var has=function(v){return v!=null&&v!==''&&v!=='—'&&v!=='-'},dash=function(v){return has(v)?v:'—'},eur=function(n){return '€ '+money(n)};
   function cell(icon,label,val){return '<div class="lx-cell lx-tile">'+(icon.charAt(0)==='#'?ic(icon.slice(1)):lxi(icon))+'<div><span>'+label+'</span><b title="'+esc(val)+'">'+esc(val)+'</b></div></div>'}
-  /* миниатюри: по 6 на ред както в референцията; при повече снимки редът следва текущата снимка */
-  var thPage=-1;
-  function thumbs(force){
-    var g=det[cur.id].gallery,pg=Math.floor(gi/6);
-    if(force||pg!==thPage){thPage=pg;$('pm-thumbs').innerHTML=g.slice(pg*6,pg*6+6).map(function(x,k){var i=pg*6+k;return '<button class="lx-th" data-i="'+i+'" aria-label="Снимка '+(i+1)+'" style="background-image:url('+img(x)+')"></button>'}).join('')}
-    [].forEach.call($('pm-thumbs').querySelectorAll('.lx-th'),function(t){t.classList.toggle('on',+t.dataset.i===gi)});
+  /* Галерията пази реда на снимките, започва с корицата и включва всички видеа. */
+  function mediaButton(item,i,small){
+    var label=item.video?item.name:'Снимка '+(i+1),url=img(item.path);
+    return '<button type="button" class="'+(small?'lx-th ':'')+(item.video?'pm-play':'')+'" data-i="'+i+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+
+      (item.video?'▶':url?'<img loading="lazy" decoding="async" src="'+esc(url)+'" alt="">':ic('image'))+'</button>';
+  }
+  function markPhoto(){
+    var rail=$('pm-thumbs');
+    [].forEach.call(pwin.querySelectorAll('#pm-thumbs [data-i],#pm-panels .pics [data-i]'),function(b){
+      var on=Number(b.dataset.i)===gi;
+      b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+    });
+    var active=rail.querySelector('.on');
+    if(active){
+      var offset=active.getBoundingClientRect().left-rail.getBoundingClientRect().left;
+      if(offset<0||offset+active.offsetWidth>rail.clientWidth)
+        rail.scrollLeft+=offset+(active.offsetWidth-rail.clientWidth)/2;
+    }
+  }
+  function noPhoto(message){
+    $('pm-img').hidden=$('pm-zoom').hidden=$('pm-watch').hidden=true;
+    $('pm-note').innerHTML=ic('image')+'<span>'+message+'</span>';$('pm-note').hidden=false;
+  }
+  // При дълго отворена карта подновяваме само текущия кадър. Старата заявка не сменя избора.
+  function resumeExpired(item){
+    if(!item||!mediaExpiry.get(item.path)||pendingMedia.has(item.path))return;
+    ensureMedia([item.path]).then(function(){
+      if(pwin.hidden||!cur||!det[cur.id]||det[cur.id].gallery[gi]!==item)return;
+      var url=img(item.path);
+      if(!url){
+        noPhoto('Файлът е недостъпен');
+        if(viewer&&viewer.open)viewer.querySelector('.lb-content').textContent='Файлът е недостъпен';
+        return;
+      }
+      item.retried=false;
+      pwin.querySelectorAll('#pm-thumbs [data-i="'+gi+'"] img,#pm-panels .pics [data-i="'+gi+'"] img')
+        .forEach(function(thumb){thumb.src=url});
+      showPhoto();
+      if(viewer&&viewer.open)showViewer();
+    });
   }
   function showPhoto(){
-    var g=det[cur.id].gallery,im=$('pm-img');im.classList.add('fade');
-    setTimeout(function(){im.src=img(g[gi]);im.alt=cur.title+' – снимка '+(gi+1);im.classList.remove('fade')},120);
-    $('pm-cnt').querySelector('span').textContent=(gi+1)+' / '+g.length;
-    thumbs();
+    var list=det[cur.id].gallery,item=list[gi],im=$('pm-img'),url=item&&img(item.path);
+    if(!url)resumeExpired(item);
+    $('pm-prev').hidden=$('pm-next').hidden=list.length<2;
+    $('pm-cnt').hidden=!item;$('pm-cnt').querySelector('span').textContent=item?(gi+1)+' / '+list.length:'';
+    im.onerror=null;im.removeAttribute('src');im.hidden=true;
+    $('pm-note').hidden=$('pm-watch').hidden=$('pm-zoom').hidden=true;
+    if(!item||!url) noPhoto(item?(pendingMedia.has(item.path)?'Зареждане на снимките…':'Файлът е недостъпен'):'Няма добавени снимки');
+    else if(item.video)$('pm-watch').hidden=false;
+    else {
+      im.alt=cur.title+' – снимка '+(gi+1);im.hidden=$('pm-zoom').hidden=false;
+      im.onerror=function(){
+        if(im.getAttribute('src')!==url)return;
+        if(directURL(item.path)||item.retried){noPhoto('Снимката е недостъпна');return}
+        item.retried=true;
+        renewMedia(item.path,url).then(function(){
+          if(!pwin.hidden&&cur&&det[cur.id]&&det[cur.id].gallery[gi]===item){
+            showPhoto();if(viewer&&viewer.open)showViewer();
+          }
+        });
+      };im.src=url;
+    }
+    markPhoto();
   }
-  /* имоти на същия собственик – по телефон (нормализиран); името само по себе си не е достатъчно */
-  function phones(p){return String(p.ownerPhone||'').split(/[,;\/\n]+/).map(function(t){var d=t.replace(/\D/g,'');if(d.indexOf('359')===0)d='0'+d.slice(3);if(d.indexOf('00359')===0)d='0'+d.slice(5);return d.length>=9?d.slice(-9):''}).filter(Boolean)}
-  function sameOwner(p){var mine=phones(p);if(!mine.length)return[];return props.filter(function(x){if(x.id===p.id)return false;var ph=phones(x);return ph.some(function(d){return mine.indexOf(d)>=0})})}
-  function acc(id,icon,label,body){return '<div class="lx-acc" data-acc="'+id+'"><button aria-expanded="false">'+ic(icon)+'<span>'+label+'</span><svg class="i cv"><use href="#chev-d"/></svg></button><div class="body">'+body+'</div></div>'}
+  /* Досиета се свързват единствено по запазен идентификатор. */
+  function ownerId(p){return p.owner_id?String(p.owner_id):''}
+  function sameOwner(p){
+    var id=ownerId(p);
+    return id?props.filter(function(x){return x.id!==p.id&&ownerId(x)===id}):[];
+  }
+  function sharedPhones(p){
+    return String(p.ownerPhone||'').split(/[,;\/\n]+/).map(function(v){
+      return v.replace(/[^0-9]/g,'').replace(/^(?:00359|359)(?=\d{9}$)/,'0');
+    }).filter(function(v){return v.length>=9});
+  }
+  function relatedProperties(p){
+    var linked=sameOwner(p),nums=sharedPhones(p);
+    var possible=nums.length?props.filter(function(x){
+      return x.id!==p.id&&linked.indexOf(x)<0&&sharedPhones(x).some(function(v){return nums.indexOf(v)>=0});
+    }):[];
+    function section(title,list,note){
+      if(!list.length)return '';
+      return '<section class="pm-related"><h5>'+ic('house')+title+' ('+list.length+')</h5>'+list.map(function(x){
+        return '<a class="row" data-open="'+esc(x.id)+'" href="#'+encodeURIComponent(x.id)+'">'+ic('house')+'<span>'+esc((x.code?x.code+' · ':'')+x.title)+'</span><span class="r">'+esc([x.city,x.hood].filter(Boolean).join(', '))+(x.price?' · '+priceText(x):'')+'</span></a>';
+      }).join('')+'<p class="note">'+note+'</p></section>';
+    }
+    return section('Други имоти на собственика',linked,'Свързани по идентификатор на собственика.')+
+      section('Съвпадащ телефон · непотвърдена връзка',possible,'Съвпадението е само за справка. Собственикът не е потвърден.');
+  }
+  function propLine(icon,label,value,href){
+    var v=esc(dash(value));
+    return '<div class="row">'+ic(icon)+'<span>'+esc(label)+'</span><span class="r">'+(href?'<a href="'+esc(href)+'">'+v+'</a>':v)+'</span></div>';
+  }
+  function contactRows(p){
+    var c=clientsById.get(ownerId(p)),name=p.client||(c&&c.name)||'Не е посочен',email=String(p.ownerEmail||(c&&c.email)||'').trim();
+    var html=propLine('user','Собственик',name,c?'crm-klienti.html#'+encodeURIComponent(c.id):'');
+    var client=p.client_id&&clientsById.get(String(p.client_id));
+    if(client&&client!==c)html+=propLine('contact-round','Свързан клиент',client.name||client.id,'crm-klienti.html#'+encodeURIComponent(client.id));
+    var nums=String(p.ownerPhone||(c&&c.phone)||'').split(/[,;\/\n]+/).map(function(v){return v.trim()}).filter(Boolean);
+    if(!nums.length)html+=propLine('phone','Телефон','Няма данни');
+    nums.forEach(function(n){var tel=n.replace(/[^\d+]/g,'');html+=propLine('phone','Телефон',n,/^\+?\d{3,15}$/.test(tel)?'tel:'+tel:'')});
+    if(p.coOwners)html+=propLine('user','Съсобственици',p.coOwners);
+    if(email)html+=propLine('mail','Имейл',email,/^[^\s@]+@[^\s@]+$/.test(email)?'mailto:'+encodeURIComponent(email).replace('%40','@'):'');
+    if(p.ownerContact)html+=propLine('message-square','Връзка чрез',p.ownerContact);
+    if(!customersLoaded&&(p.owner_id||p.client_id))html+='<p class="note">'+(clientTask?'Зареждане на свързаните досиета…':'Свързаните досиета не се заредиха. <button type="button" data-retry-clients>Опитай отново</button>')+'</p>';
+    return html;
+  }
+  function linkedRecords(node){
+    var box=node.querySelector('[data-pm-records]');if(!box||!cur||box.dataset.busy)return;
+    var id=cur.id,kind=box.dataset.pmRecords,isDeal=kind==='deals';
+    box.dataset.busy='1';box.textContent='Зареждане…';
+    ND.load(kind).then(function(items){
+      if(!box.isConnected||!cur||cur.id!==id)return;
+      var rows=items.filter(function(item){return (item.prop_id||item.property_id)===id});
+      box.innerHTML=rows.length?rows.map(function(x){
+        return propLine(isDeal?'handshake':'file-pen',x.title||x.kind||(isDeal?'Сделка':'Договор'),isDeal?x.stage:window.NDUI.bgDate(x.at||x.date),isDeal&&x.id?'crm-sdelki.html#id='+encodeURIComponent(x.id):'')
+      }).join(''):'<p class="note">'+(isDeal?'Няма сделки с идентификатора на този имот.':'Няма договори с идентификатора на този имот.')+'</p>';
+    }).catch(function(){box.textContent='Данните не се заредиха. Изберете друг раздел и опитайте отново.'}).finally(function(){delete box.dataset.busy});
+  }
+  function publicOffer(p){
+    if(!p||!p.id||p.status!=='Публикуван'||!window.NDPublish)return '';
+    var url=new URL(window.NDPublish.siteUrl(p),'https://imotinadezhda.bg/');
+    return url.origin==='https://imotinadezhda.bg'&&url.pathname==='/mobile/ilj.html'&&url.hash.indexOf('#/property/'+encodeURIComponent(p.id)+'/')===0?url.href:'';
+  }
+  function printListing(p){
+    var w=window.open('','_blank');if(!w){say('Разрешете прозореца за печат');return}
+    w.opener=null;var doc=w.document;doc.title='Имот '+p.code;doc.documentElement.lang='bg';
+    function add(tag,txt){var el=doc.createElement(tag);el.textContent=txt;doc.body.appendChild(el)}
+    add('h2','Имоти Надежда · '+p.code);add('h1',p.title||p.type);
+    add('p',[p.city,p.hood].filter(Boolean).join(', '));
+    add('h2',(p.deal==='rent'?'Наем на месец':'Продажба')+' · '+(p.price?eur(p.price):'Цена при запитване'));
+    add('p',[p.area?money(p.area)+' м²':'',p.rooms?'Стаи '+p.rooms:'',p.floor?'Етаж '+p.floor:'',p.build,p.cond].filter(Boolean).join(' · '));
+    if(p.desc)add('p',p.desc);
+    var link=publicOffer(p);if(link)add('p',link);
+    w.focus();w.print();
+  }
+  // Горните бутони сменят съдържанието на един панел. Заглавията нямат второ действие.
+  function detailPanel(id,icon,label,body){
+    return '<section class="pm-pane" id="pm-section-'+id+'" aria-labelledby="pm-heading-'+id+'" hidden>'+
+      '<h4 class="lx-h" id="pm-heading-'+id+'">'+ic(icon)+label+'</h4>'+
+      '<div class="pm-content">'+body+'</div></section>';
+  }
+  var propClosing;
   function openProp(id,from){
+    clearTimeout(propClosing);
+    if(tabActive)tabOff();
+    $('pm-tabs').scrollLeft=0;
     var p=props.filter(function(x){return x.id===id})[0];if(!p)return;var d=det[id];cur=p;gi=0;plast=from||document.activeElement;
     $('pm-id').textContent=(p.num?'И#'+p.num+' · ':'')+'№ '+d.num;
     $('pm-title').textContent=p.title;
@@ -1211,7 +1496,9 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
     var rent=p.deal==='rent';
     $('pm-price').innerHTML=p.price?eur(p.price)+(rent&&p.price<20000?'<small>/ мес.</small>':''):'—';
     $('pm-psub').textContent=rent?'Наем на месец':'Официална цена';
-    thPage=-1;thumbs(true);
+    hideViewer();
+    $('pm-thumbs').innerHTML=d.gallery.map(function(item,i){return mediaButton(item,i,true)}).join('');
+    $('pm-thumbs').scrollLeft=0;
     /* реални разглеждания на имота в публичния сайт (без брокерите; един човек се брои веднъж) */
     (function(){var v=$('pm-views'),n=VIS?Number(VIS.props[p.id])||0:null,w=VIS&&VIS.props_week?Number(VIS.props_week[p.id])||0:0;if(!v)return;v.hidden=n===null;
       if(n!==null){v.title='Уникални посетители, отворили обявата в публичния сайт'+(w?' · '+money(w)+' за 7 дни':'');v.innerHTML=ic('globe')+'<b>'+money(n)+'</b>&nbsp;'+(n===1?'разглеждане':'разглеждания')}})();
@@ -1222,131 +1509,316 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
     var stat=function(icon,v,l){return '<div class="lx-stat lx-tile">'+icon+'<div><b title="'+esc(v)+'">'+esc(v)+'</b><span>'+l+'</span></div></div>'};
     $('pm-specs').innerHTML=stat(lxi('stat-area-icon'),area,'Площ')+stat(ic('bed-double'),d.rooms,'Стаи')+stat(lxi('stat-bathrooms-icon'),d.baths,'Бани')+
       stat(lxi('stat-floor-icon'),d.floor,'Етаж')+stat(lxi('stat-year-icon'),d.year,'Година на строителство')+stat(lxi('stat-condition-icon'),dash(p.cond),'Състояние');
-    var cells=[cell('feature-building','Тип имот',d.kind),cell('feature-area','Площ',area),cell('#bed-double','Стаи',d.rooms),cell('feature-bath','Бани',d.baths),
-      cell('feature-floor','Етаж',d.floor),cell('feature-calendar','Година',d.year),cell('feature-parking','Паркомясто',dash(p.parking)),cell('feature-heating','Отопление',dash(p.heat)),
-      cell('feature-construction','Вид строителство',d.build),cell('feature-condition','Състояние',dash(p.cond)),cell('feature-orientation','Изложение',dash(p.expo)),cell('feature-shield','Статут (Акт)',dash(p.act))];
-    if(has(d.beds))cells.push(cell('#bed-double','Спални',d.beds));if(p.elevator!=null)cells.push(cell('#building-2','Асансьор',p.elevator?'Да':'Не'));
-    if(has(p.terraces))cells.push(cell('#layout-grid','Тераси',p.terraces));if(p.keys!=null)cells.push(cell('#key-round','Ключ при нас',p.keys?'Да':'Не'));
-    $('pm-grid').innerHTML=cells.join('');
+    // Шестте параметъра под цената се изписват веднъж. Останалите са в собствената си секция.
+    $('pm-grid').innerHTML=cell('feature-building','Тип имот',d.kind)+
+      cell('feature-construction','Вид строителство',d.build)+cell('feature-orientation','Изложение',dash(p.expo));
+    var cells=[cell('feature-parking','Паркомясто',dash(p.parking)),cell('feature-heating','Отопление',dash(p.heat)),
+      cell('feature-shield','Статут (Акт)',dash(p.act))];
+    if(has(d.beds))cells.push(cell('#bed-double','Спални',d.beds));
+    if(p.elevator!=null)cells.push(cell('#building-2','Асансьор',p.elevator?'Да':'Не'));
+    if(has(p.terraces))cells.push(cell('#layout-grid','Тераси',p.terraces));
+    if(p.keys!=null)cells.push(cell('#key-round','Ключ при нас',p.keys?'Да':'Не'));
     /* Цена и разходи: официална цена, цена към собственика, комисионна (нашият процент) и общо по сделката */
     var cm=Number(p.commission)||0,cmAmt=cm?Math.round(p.price*cm/100):0,own=Number(p.ownerPrice)||0;
     var prow=function(l,v){return '<div class="lx-row"><span>'+l+'</span><b>'+v+'</b></div>'};
     $('pm-rows').innerHTML=prow(rent?'Наем на месец':'Официална цена',p.price?eur(p.price):'—')+prow('Цена към собственик',own?eur(own):'—')+prow('Дължима комисионна'+(cm?' ('+String(cm).replace('.',',')+'%)':''),cm?eur(cmAmt):'—');
-    $('pm-total').querySelector('b').textContent=eur((own||p.price)+cmAmt);
+    var total=eur((own||p.price)+cmAmt);
+    $('pm-total').querySelector('b').textContent=total;
+    var link=publicOffer(p),share=pwin.querySelector('[data-pa="share"]');
+    share.disabled=!link;share.title=link?'Копирай публичната връзка':'Достъпно за публикуван имот';
+    var address=[p.region,p.city,p.place,p.hood,p.address].filter(function(x,i,arr){return x&&arr.indexOf(x)===i}).join(', ');
+    var contractUrl='crm-dogovori.html#kind='+(rent?'rent':'pre')+'&prop='+encodeURIComponent(p.id);
     var fv=$('pm-fav');fv.classList.toggle('on',!!favs[p.id]);fv.setAttribute('aria-pressed',!!favs[p.id]);
     $('pm-desc').classList.remove('all');
     $('pm-desc').textContent=d.desc;
-    var pics=d.gallery.map(function(g){return '<span style="background-image:url('+img(g)+')"></span>'}).join('');
+    var pics=d.gallery.length?'<div class="pics">'+d.gallery.map(function(item,i){return mediaButton(item,i,false)}).join('')+'</div>':'<p class="note">Няма добавени снимки.</p>';
+    if(d.tour)pics+='<a class="row pm-tour" href="'+esc(d.tour)+'" target="_blank" rel="noopener noreferrer">Видео / 3D тур</a>';
     var monthly=p.deal==='sale'&&p.price>20000?(function(){var L=p.price*.8,r=.0325/12,n=360;return money(Math.round(L*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1)))})():null;
-    $('pm-acc').innerHTML=
-      acc('docs','image','Снимки и документи ('+p.photos+')','<div class="pics">'+pics+'</div>'+(p.docs.length?p.docs.map(function(x,i){return '<div class="row" data-doc="'+i+'" role="button" tabindex="0" style="cursor:pointer">'+ic('file-text')+'<span>'+esc(x.name)+'</span><span class="r">'+Math.max(1,Math.round((x.size||0)/1024))+' KB</span></div>'}).join(''):'<div class="row">'+ic('file-text')+'<span>Няма качени документи</span></div>')+'<p class="note">Добавяне на снимки и документи – бутон „Редактирай“.</p>')+
-      acc('pdocs','file-text','Документи на имота (чеклист)','<div class="row">'+ic('shield')+'<span>Нотариален акт, скица, тежести, данъчна оценка… + специални ситуации</span></div><button class="bankbtn" data-pa="pdocs">'+ic('file-text')+'Отвори документите</button>')+
-      (function(){var f=p.fb&&p.fb.post_id?p.fb:null;return acc('fb','share-2','Facebook страница',(f?'<div class="row">'+ic('circle-check')+'<span>'+(f.hidden?'Скрит във Facebook (архив)':'Публикуван в страницата')+(f.at?' · '+esc(window.NDUI.bgDate(f.at)):'')+'</span><span class="r"><a href="'+esc(f.link||'#')+'" target="_blank" rel="noopener">Отвори</a></span></div>':'<div class="row">'+ic('megaphone')+'<span>Не е публикуван в страницата „Недвижими Имоти • Надежда •“</span></div>')+'<button class="bankbtn" data-pa="fbpost">'+ic('share-2')+(f?'Публикувай отново':'Публикувай в страницата')+'</button><p class="note">До 10 снимки, описание, цена, Реф. №, всички телефони и линк към сайта. При архив или сваляне от сайта постът се скрива, при изтриване – изтрива се.</p>')})()+
-      acc('owner','user','Собственик',(p.client?'<div class="row">'+ic('user')+'<span>Име</span><span class="r">'+(CL[p.client]?'<a href="crm-klienti.html#'+esc(CL[p.client].id)+'" title="Отвори картата на клиента">'+esc(p.client)+'</a>':esc(p.client))+'</span></div><div class="row">'+ic('phone')+'<span>Телефон</span><span class="r">'+(CL[p.client]&&CL[p.client].phone?'<a href="tel:'+esc(CL[p.client].phone.replace(/\s/g,''))+'">'+esc(CL[p.client].phone)+'</a>':'няма данни')+'</span></div>':'<div class="row">'+ic('user')+'<span>Няма посочен собственик</span></div>')+(p.ownerPhone?'<div class="row">'+ic('phone')+'<span>Тел. собственик</span><span class="r"><a href="tel:'+esc(String(p.ownerPhone).replace(/[^\d+]/g,''))+'">'+esc(p.ownerPhone)+'</a></span></div>':'')+(p.ownerPrice?'<div class="row">'+ic('coins')+'<span>Цена към собственика</span><span class="r">'+esc(money(p.ownerPrice))+' €</span></div>':'')+(p.privDesc?'<div class="row" style="align-items:flex-start"><svg class="i"><use href="#lock"/></svg><span style="white-space:pre-wrap;line-height:1.35">'+esc(p.privDesc)+'</span></div>':'')+'<p class="note">Описът и данните на собственика не се публикуват.</p>')+
-      (function(){var o=sameOwner(p);return o.length?acc('others','house','Други имоти на собственика ('+o.length+')',o.map(function(x){return '<div class="row" data-open="'+esc(x.id)+'" role="button" tabindex="0" style="cursor:pointer">'+ic('house')+'<span>'+esc((x.code?x.code+' · ':'')+x.title)+'</span><span class="r">'+esc([x.city,x.hood].filter(Boolean).join(', '))+(x.price?' · '+priceText(x):'')+'</span></div>'}).join('')+'<p class="note">Свързани автоматично по телефона на собственика.</p>'):''})()+
-      acc('bank','landmark','Финансиране / Банка',(monthly?'<div class="row">'+ic('coins')+'<span>Примерна вноска (80% кредит, 30 г., 3,25%)</span><span class="r">'+monthly+' € / мес.</span></div>':'<div class="row">'+ic('coins')+'<span>Имотът е под наем – без кредит</span></div>')+'<button class="bankbtn" data-pa="bank">'+ic('landmark')+'Банков модул</button>')+
-      acc('log','clock','Коментари и активност',(p.log.length?p.log.slice(0,12).map(function(l){return '<div class="row">'+ic(l.icon||'clock')+'<span>'+esc(l.text)+'</span><span class="r">'+esc(window.NDUI.bgDateTime(l.at))+'</span></div>'}).join(''):'<div class="row">'+ic('megaphone')+'<span>Статус: '+esc(p.status)+'</span></div>'));
+    $('pm-panels').innerHTML=
+      detailPanel('docs','image','Снимки и медия ('+d.gallery.length+')',pics+'<p class="note">Добавете снимки през „Редактирай“.</p>')+
+      detailPanel('data','layout-grid','Характеристики','<div class="lx-grid nc-extra">'+cells.join('')+'</div>')+
+      detailPanel('location','pin','Локация',propLine('map','Област',p.region)+propLine('house','Град',p.city)+
+        (p.place&&p.place!==p.city?propLine('pin','Населено място',p.place):'')+propLine('map-pin-house','Квартал',p.hood)+propLine('pin','Адрес',p.address)+
+        (address?'<a class="bankbtn" rel="noopener noreferrer" target="_blank" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(address)+'">'+ic('map')+'Отвори картата</a>':''))+
+      detailPanel('pdocs','file-text','Документи на имота',(Array.isArray(p.docs)&&p.docs.length?p.docs.map(function(x,i){return '<div class="row" data-doc="'+i+'" role="button" tabindex="0" style="cursor:pointer">'+ic('file-text')+'<span>'+esc(x.name)+'</span><span class="r">'+Math.max(1,Math.round((x.size||0)/1024))+' KB</span></div>'}).join(''):'<div class="row">'+ic('file-text')+'<span>Няма качени документи</span></div>')+'<button type="button" class="bankbtn" data-pa="pdocs">'+ic('file-text')+'Чеклист на документите</button>')+
+      detailPanel('deal','handshake','Сделка',propLine('house','Имот',p.code)+propLine('tag','Вид',rent?'Наем':'Продажба')+
+        '<div data-pm-records="deals" aria-live="polite"></div><button class="bankbtn" data-pa="newdeal">'+ic('handshake-plus')+'Нова сделка</button>')+
+      detailPanel('contract','file-pen','Договор',propLine('house','Имот',p.code)+
+        (p.contractDate?propLine('calendar','Подписан на',window.NDUI.bgDate(p.contractDate)):'')+(p.contractUntil?propLine('calendar','Валиден до',window.NDUI.bgDate(p.contractUntil)):'')+
+        '<div data-pm-records="contracts" aria-live="polite"></div><a class="bankbtn" href="'+esc(contractUrl)+'">'+ic('file-pen')+(rent?'Договор за наем':'Предварителен договор')+'</a>')+
+      detailPanel('cost','coins','Разбивка на сумата','<div id="pm-cost">'+propLine('coins',own?'Цена към собственика':'Официална цена',eur(own||p.price))+
+        propLine('calculator','Комисионна върху '+eur(p.price)+(cm?' ('+String(cm).replace('.',',')+'%)':''),eur(cmAmt))+
+        propLine('coins','Общо по сделката',total)+(p.ownerPaid!=null?propLine('coins','Платено на собственика',eur(Number(p.ownerPaid)||0)):'')+
+        (own?propLine('coins','Остатък за собственика',eur(Math.max(0,own-(Number(p.ownerPaid)||0)))):'')+'</div>')+
+      detailPanel('owner','user','Собственик','<div id="pm-contacts">'+contactRows(p)+'</div>'+(p.ownerPrice?'<div class="row">'+ic('coins')+'<span>Цена към собственика</span><span class="r">'+esc(money(p.ownerPrice))+' €</span></div>':'')+(p.privDesc?'<div class="row" style="align-items:flex-start"><svg class="i"><use href="#lock"/></svg><span style="white-space:pre-wrap;line-height:1.35">'+esc(p.privDesc)+'</span></div>':'')+'<p class="note">Описът и данните на собственика не се публикуват.</p><button class="bankbtn" type="button" data-pa="owner">'+ic('pencil')+'Редактирай собственика</button>'+relatedProperties(p))+
+      detailPanel('bank','landmark','Финансиране / Банка',(monthly?'<div class="row">'+ic('coins')+'<span>Примерна вноска (80% кредит, 30 г., 3,25%)</span><span class="r">'+monthly+' € / мес.</span></div>':'<div class="row">'+ic('coins')+'<span>Имотът е под наем – без кредит</span></div>'))+
+      detailPanel('log','clock','История и коментари',(Array.isArray(p.log)&&p.log.length?p.log.map(function(l){return '<div class="row">'+ic(l.icon||'clock')+'<span>'+esc(l.text)+'</span><span class="r">'+esc(window.NDUI.bgDateTime(l.at))+'</span></div>'}).join(''):'<div class="row">'+ic('megaphone')+'<span>Статус: '+esc(p.status)+'</span></div>'));
     [].forEach.call(pwin.querySelectorAll('[data-pa="publish"] span'),function(pub){pub.textContent=p.status==='Публикуван'?'Публикуван ▾':'Публикувай'});
-    tabSync(null);
+    chooseDetail('top');
     var sp=$('pm-stage');if(p.stage){sp.hidden=false;sp.classList.toggle('sold',p.stage==='Продаден');sp.querySelector('span').textContent=p.stage}else sp.hidden=true;
+    var inArchive=!!(p.archived||p.status==='Архивиран');
+    var restoreButton=pwin.querySelector('[data-pa="archive"]');
+    restoreButton.querySelector('span').textContent=inArchive?'Върни':'Архив';
+    restoreButton.title=inArchive?(p.status==='Публикуван'?'Извади от архива и запази публикацията':'Извади от архива без публикуване'):'Запази в архив';
+    restoreButton.setAttribute('aria-label',restoreButton.title);
+    restoreButton.classList.toggle('nd-restore',inArchive);
     pwin.dataset.title=p.title;
     pback.hidden=false;pwin.hidden=false;root.classList.add('locked');
-    $('pm-img').src=img(d.gallery[0]);$('pm-img').alt=p.title;$('pm-cnt').querySelector('span').textContent='1 / '+d.gallery.length;
-    $('pm-prev').hidden=$('pm-next').hidden=d.gallery.length<2;
+    loadGallery(p);showPhoto();
     fitProp();pscroll.scrollTop=0;$('pm-right').scrollTop=0;
     requestAnimationFrame(function(){pback.classList.add('show');pwin.classList.add('show')});
-    try{history.replaceState(null,'','#'+p.id)}catch(e){}
+    try{history.replaceState(history.state,'','#'+encodeURIComponent(p.id))}catch(e){}
     setTimeout(function(){$('pm-close').focus({preventScroll:true})},60);
   }
   /* табове: Редактирай / Публикувай навсякъде / Документи / Собственик се отварят вътре в картата */
-  var tabHost=$('pm-tabhost'),tabActive=null;
-  function tabOff(){tabActive=null;pwin.classList.remove('tab');tabHost.hidden=true;[].forEach.call(pwin.querySelectorAll('.lx-act.on,.lx-q.on,.lx-info.on,.lx-total.on'),function(b){b.classList.remove('on')});tabSync(null);window.NDUI.inlineHost(null);window.NDUI.detachInline()}
+  var tabHost=$('pm-tabhost'),tabActive=null,detailKey='top';
+  function tabOff(){tabActive=null;pwin.classList.remove('tab');tabHost.hidden=true;[].forEach.call(pwin.querySelectorAll('.lx-act.on,.lx-q.on,.lx-info.on,.lx-total.on'),function(b){b.classList.remove('on')});
+    window.NDUI.inlineHost(null);window.NDUI.detachInline();
+    tabSync(detailKey);
+  }
   function tabOn(name,btn,opener){
-    if(tabActive===name){tabOff();return}
+    if(tabActive===name){if(name!=='all')tabOff();return}
     if(tabActive)tabOff();
     tabActive=name;pwin.classList.add('tab');tabHost.hidden=false;if(btn&&!btn.classList.contains('lx-tab'))btn.classList.add('on');tabSync(name);fitProp();
-    window.NDUI.inlineHost(tabHost,function(){if(tabActive===name)tabOff()});
+    window.NDUI.inlineHost(tabHost,function(){
+      if(tabActive!==name)return;
+      tabOff();
+      requestAnimationFrame(function(){if(!pwin.hidden&&!tabActive)revealDetail()});
+    });
     opener();fitProp();setTimeout(fitProp,120);
-    if(!desk)setTimeout(function(){$('pm-tabs').scrollIntoView({behavior:'smooth',block:'start'})},60);
-    else setTimeout(function(){var n=$('pm-tabs');if(n)n.scrollIntoView({behavior:'smooth',block:'nearest'})},60);
+    requestAnimationFrame(function(){if(tabActive===name)revealDetail()});
   }
-  /* компютър: редът с табове – активният е винен; „Основна информация“ = картите с разделите */
-  function tabSync(name){[].forEach.call($('pm-tabs').querySelectorAll('.lx-tab'),function(t){t.classList.toggle('on',name?t.getAttribute('data-pa')===name:t.getAttribute('data-go')==='top')})}
-  $('pm-tabs').addEventListener('click',function(e){var b=e.target.closest('[data-go]');if(!b)return;var g=b.getAttribute('data-go');if(tabActive)tabOff();
-    [].forEach.call(this.querySelectorAll('.lx-tab'),function(t){t.classList.toggle('on',t===b)});
-    if(g==='top'){pscroll.scrollTo({top:0,behavior:'smooth'});$('pm-right').scrollTo({top:0,behavior:'smooth'});return}
-    var el=g==='data'?$('pm-grid'):pwin.querySelector('[data-acc="'+g+'"]');if(!el)return;
-    if(el.classList.contains('lx-acc')&&!el.classList.contains('open')){el.classList.add('open');el.querySelector('button').setAttribute('aria-expanded','true')}
-    el.scrollIntoView({behavior:'smooth',block:g==='data'?'start':'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')});
-  function closeProp(){
-    tabOff();
+  function tabSync(active){
+    var nav=$('pm-tabs');
+    [].forEach.call(nav.querySelectorAll('.lx-tab'),function(t){
+      var key=t.dataset.go||t.dataset.pa, on=key===active;
+      t.classList.toggle('on',on);
+      t.setAttribute('aria-pressed',String(on));
+      t.setAttribute('aria-controls',key==='top'?'pm-overview':key==='all'?'pm-tabhost':'pm-section-'+key);
+      if(on&&nav.scrollWidth>nav.clientWidth){
+        var box=t.getBoundingClientRect(),edge=nav.getBoundingClientRect();
+        if(box.left<edge.left||box.right>edge.right)
+          nav.scrollLeft+=box.left-edge.left+(box.width-edge.width)/2;
+      }
+    });
+    $('pm-total').setAttribute('aria-pressed',String(active==='cost'));
+    pwin.querySelector('[data-lxa="pay"]').setAttribute('aria-pressed',String(active==='bank'));
+  }
+  function revealDetail(){
+    var panel=$('pm-right'),bounds=panel.getBoundingClientRect(),nav=$('pm-tabs').getBoundingClientRect();
+    var viewport=pscroll.getBoundingClientRect();
+    if(bounds.top<nav.bottom-1||viewport.bottom-bounds.top<Math.min(bounds.height,320)){
+      pscroll.scrollTo({top:pscroll.scrollTop+bounds.top-viewport.top-nav.height-8,
+        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
+  }
+  function chooseDetail(key){
+    var next=key==='top'?$('pm-overview'):$('pm-section-'+key);
+    if(!next)return;
+    var changed=key!==detailKey;
+    detailKey=key;
+    $('pm-overview').hidden=key!=='top';
+    $('pm-panels').hidden=key==='top';
+    [].forEach.call($('pm-panels').children,function(section){section.hidden=section!==next});
+    tabSync(key);
+    if(changed||next.querySelector('[data-pm-records]:empty'))linkedRecords(next);
+  }
+  function showPropSection(key){
+    if(tabActive)tabOff();
+    chooseDetail(key);
+    revealDetail();
+  }
+  $('pm-tabs').addEventListener('click',function(e){
+    var button=e.target.closest('button[data-go]');
+    if(button)showPropSection(button.dataset.go);
+  });
+  function closeProp(returnToArchive){
+    hideViewer();tabOff();
     pwin.classList.remove('show');pback.classList.remove('show');root.classList.remove('locked');
-    setTimeout(function(){pwin.hidden=true;pback.hidden=true;setPFull(false)},230);
-    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    clearTimeout(propClosing);
+    propClosing=setTimeout(function(){pwin.hidden=true;pback.hidden=true;setPFull(false)},230);
+    var toArchive=typeof returnToArchive==='boolean'?returnToArchive:applied&&(applied.only==='Архивиран'||applied.status==='Архивиран');
+    try{history.replaceState(history.state,'',location.pathname+location.search+(toArchive?'#archive':''))}catch(e){}
     if(plast&&plast.focus)plast.focus({preventScroll:true});
   }
   function setPFull(v){pfull=v;pwin.classList.toggle('full',v);var b=$('pm-full');
-    b.setAttribute('aria-label',v?'Покажи хедъра и менюто':'На цял екран');b.title=b.getAttribute('aria-label');fitProp();setTimeout(fitProp,280)}
+    b.setAttribute('aria-label',v?'Възстанови размера':'На цял екран');b.title=b.getAttribute('aria-label');fitProp();setTimeout(fitProp,280)}
   /* подредбата и мащабът идват от crm-lux.js: компютър – хедър + панел + карта (1536×1024), таблет и телефон – една колона на цял екран.
      Вградените форми (Редактирай, Документи, Собственик…) са рисувани на платно 1500/1024 px и се смаляват до ширината на раздела. */
   function fitProp(){
     if(pwin.hidden)return;
     var m=window.NDLux.fit(pwin);pwin.style.width=pwin.style.height=pwin.style.left=pwin.style.top='';window.NDLux.squeeze(pwin);
-    /* първият екран е като в референцията: 12 плочки; допълнителните ни данни (спални, асансьор…) и разделите започват под ръба и се виждат при превъртане */
-    (function(){var c13=$('pm-grid').children[12],ov=$('pm-right');pwin.style.removeProperty('--lxmore');if(!c13||m.mode!=='desk'||pwin.classList.contains('tab'))return;
-      var over=ov.clientHeight-c13.offsetTop;if(over>0)pwin.style.setProperty('--lxmore',(parseFloat(getComputedStyle(c13).marginTop)+over+6)+'px')})();
     if(!tabHost.hidden){var cw=m.mode==='desk'?1700:1024;tabHost.style.zoom='';tabHost.style.width='';var aw=tabHost.parentNode.clientWidth-parseFloat(getComputedStyle(tabHost.parentNode).paddingLeft)*2;
-      tabHost.style.width=cw+'px';tabHost.style.zoom=Math.max(.2,aw/cw)}
+      tabHost.style.width=cw+'px';tabHost.style.zoom=Math.max(.2,aw/cw);tabHost.style.setProperty('--pm-scale',String(Math.max(.2,aw/cw)))}
   }
   addEventListener('resize',function(){setTimeout(fitProp,0)});
   $('pm-full').addEventListener('click',function(){setPFull(!pfull)});
   $('pm-close').addEventListener('click',closeProp);
   pback.addEventListener('click',closeProp);
-  /* click on the photo: full-screen viewer with arrows and keyboard */
-  (function(){
-    var lb=null;
-    function build(){lb=document.createElement('div');lb.className='nd-lb';lb.innerHTML='<button type="button" class="lb-x" aria-label="Затвори">✕</button><button type="button" class="lb-p" aria-label="Предишна">‹</button><img alt=""><button type="button" class="lb-n" aria-label="Следваща">›</button><div class="lb-c"></div>';document.body.appendChild(lb);
-      lb.addEventListener('click',function(e){if(e.target===lb||e.target.closest('.lb-x'))hide();else if(e.target.closest('.lb-p'))step(-1);else if(e.target.closest('.lb-n'))step(1)});
-      document.addEventListener('keydown',function(e){if(!lb||!lb.classList.contains('show'))return;if(e.key==='Escape'){e.stopImmediatePropagation();hide()}if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)},true);
-      var st=document.createElement('style');st.textContent='.nd-lb{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;background:rgba(20,2,8,.92);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}.nd-lb.show{display:flex}.nd-lb img{max-width:94vw;max-height:92vh;border-radius:18px;box-shadow:0 0 0 2px #edc47a,0 0 40px rgba(255,214,150,.45);object-fit:contain}.nd-lb button{position:absolute;border:0;cursor:pointer;color:#fff3dc;background:linear-gradient(180deg,#a3213a,#55071a);box-shadow:0 0 0 2px #edc47a,0 0 16px rgba(255,190,120,.6);border-radius:50%;width:58px;height:58px;font:700 34px/1 Georgia,serif;display:grid;place-items:center}.nd-lb .lb-x{right:20px;top:18px;font-size:26px}.nd-lb .lb-p{left:20px;top:50%;transform:translateY(-50%)}.nd-lb .lb-n{right:20px;top:50%;transform:translateY(-50%)}.nd-lb .lb-c{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 18px;border-radius:18px;font:700 18px var(--cond,Arial);color:#fff3dc;background:rgba(80,10,20,.75);box-shadow:0 0 0 1px rgba(237,196,122,.7)}';document.head.appendChild(st)}
-    function show(){if(!lb)build();var g=det[cur.id].gallery;lb.querySelector('img').src=img(g[gi]);lb.querySelector('.lb-c').textContent=(gi+1)+' / '+g.length;lb.querySelector('.lb-p').style.display=lb.querySelector('.lb-n').style.display=g.length>1?'':'none';lb.classList.add('show')}
-    function hide(){if(lb)lb.classList.remove('show')}
-    function step(d){var n=det[cur.id].gallery.length;gi=(gi+d+n)%n;showPhoto();show()}
-    $('pm-img').style.cursor='zoom-in';$('pm-img').addEventListener('click',function(){if(det[cur.id]&&det[cur.id].gallery.length)show()});
-    $('pm-zoom').addEventListener('click',function(){if(cur&&det[cur.id]&&det[cur.id].gallery.length)show()});
-  })();
-  $('pm-prev').addEventListener('click',function(){var n=det[cur.id].gallery.length;gi=(gi-1+n)%n;showPhoto()});
-  $('pm-next').addEventListener('click',function(){var n=det[cur.id].gallery.length;gi=(gi+1)%n;showPhoto()});
-  $('pm-thumbs').addEventListener('click',function(e){
-    var t=e.target.closest('.lx-th');if(t){gi=+t.dataset.i;showPhoto()}});
-  /* сърцето в картата: същите „любими“ като в списъка */
-  $('pm-fav').addEventListener('click',function(){if(!cur)return;var id=cur.id,on=favs[id]=!favs[id];this.classList.toggle('on',on);this.setAttribute('aria-pressed',on);
-    try{localStorage.setItem('imoti-favs',JSON.stringify(favs))}catch(x){};if(window.ND)ND.setPref('favs-properties',favs).catch(function(){});
-    var h=document.querySelector('.hrt[data-fav="'+id+'"]');if(h){h.classList.toggle('on',on);h.setAttribute('aria-pressed',on)}say(on?'Добавен в любими':'Премахнат от любими')});
+  var viewer=null;
+  function hideViewer(){if(viewer&&viewer.open)viewer.close();if(viewer)viewer.querySelector('.lb-content').replaceChildren()}
+  function mediaArrow(e){
+    if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!cur||!det[cur.id]||det[cur.id].gallery.length<2)return false;
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return false;
+    var el=e.target;
+    if(el.isContentEditable||el.closest('input,textarea,select,video,audio,[contenteditable],[role="textbox"],[role="combobox"],[role="slider"],[role="listbox"],[role="menu"]'))return false;
+    e.preventDefault();movePhoto(e.key==='ArrowLeft'?-1:1);return true;
+  }
+  function movePhoto(step){
+    if(!cur||!det[cur.id])return;
+    var n=det[cur.id].gallery.length;if(n<2)return;
+    gi=(gi+step+n)%n;showPhoto();
+    if(viewer&&viewer.open)showViewer();
+  }
+  function sizeViewer(fill){
+    var box=viewer.querySelector('.lb-content'),photo=box.querySelector('img'),fit=viewer.querySelector('.lb-fit');
+    fit.hidden=!photo;
+    fit.textContent=fill?'Цялата снимка':'Запълни екрана';
+    fit.setAttribute('aria-pressed',String(fill));
+    box.classList.toggle('fill',fill);
+    if(!photo)return;
+    if(fill && photo.naturalWidth){
+      var scale=Math.max(viewer.clientWidth/photo.naturalWidth,viewer.clientHeight/photo.naturalHeight);
+      photo.style.setProperty('width',Math.ceil(photo.naturalWidth*scale)+'px','important');
+      photo.style.setProperty('height',Math.ceil(photo.naturalHeight*scale)+'px','important');
+      box.scrollLeft=Math.round((box.scrollWidth-box.clientWidth)/2);
+      box.scrollTop=(box.scrollHeight-box.clientHeight)/2;
+    }else{photo.style.width='';photo.style.height=''}
+  }
+  window.addEventListener('resize',function(){if(viewer&&viewer.open)sizeViewer(!!viewer.querySelector('.fill'))});
+  function showViewer(){
+    if(!cur||!det[cur.id])return;
+    var list=det[cur.id].gallery,item=list[gi];if(!item)return;
+    if(!viewer){
+      viewer=document.createElement('dialog');viewer.className='nd-lb nc-gallery';viewer.setAttribute('aria-label','Снимки и видео');
+      viewer.innerHTML='<button type="button" class="lb-fit" aria-pressed="false">Запълни екрана</button><button type="button" class="lb-x" aria-label="Затвори">✕</button><button type="button" class="lb-p" aria-label="Предишна">‹</button><div class="lb-content"></div><button type="button" class="lb-n" aria-label="Следваща">›</button><div class="lb-c" aria-live="polite"></div>';
+      document.body.appendChild(viewer);
+      viewer.addEventListener('click',function(e){
+        if(e.target===viewer||e.target.closest('.lb-x'))hideViewer();
+        else if(e.target.closest('.lb-fit')||e.target.tagName==='IMG')sizeViewer(!viewer.querySelector('.fill'));
+        else if(e.target.closest('.lb-p'))movePhoto(-1);
+        else if(e.target.closest('.lb-n'))movePhoto(1);
+      });
+      var start=null;
+      viewer.addEventListener('touchstart',function(e){
+        start=e.touches.length===1&&e.target.tagName==='IMG'&&!viewer.querySelector('.fill')?e.touches[0]:null;
+      },{passive:true});
+      viewer.addEventListener('touchend',function(e){
+        if(!start||e.touches.length||!e.changedTouches.length)return;
+        var dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
+        start=null;
+        if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.6)movePhoto(dx<0?1:-1);
+      },{passive:true});
+      viewer.addEventListener('keydown',mediaArrow);
+      viewer.addEventListener('close',function(){if(!viewer.open)viewer.querySelector('.lb-content').replaceChildren()});
+    }
+    var box=viewer.querySelector('.lb-content'),url=img(item.path);
+    if(!url)resumeExpired(item);
+    box.replaceChildren();
+    if(!url)box.textContent=pendingMedia.has(item.path)?'Зареждане…':'Файлът е недостъпен';
+    else if(item.video){
+      var video=document.createElement('video');video.controls=true;video.playsInline=true;video.preload='metadata';
+      video.setAttribute('aria-label',item.name);video.src=url;box.appendChild(video);
+      var link=document.createElement('a');link.href=url;link.textContent='Отвори видео в нов раздел';link.target='_blank';link.rel='noopener noreferrer';box.appendChild(link);
+    }else{
+      var photo=new Image();photo.alt=cur.title+' – снимка '+(gi+1);
+      photo.onerror=function(){if(photo.parentNode===box)box.textContent='Снимката е недостъпна'};
+      photo.onload=function(){if(photo.parentNode===box)sizeViewer(box.classList.contains('fill'))};
+      photo.src=url;box.appendChild(photo);
+    }
+    viewer.querySelector('.lb-c').textContent=(gi+1)+' / '+list.length;
+    viewer.querySelector('.lb-p').hidden=viewer.querySelector('.lb-n').hidden=list.length<2;
+    var fresh=!viewer.open;
+    if(fresh)viewer.showModal();
+    sizeViewer(!item.video && (fresh?window.innerWidth<600:box.classList.contains('fill')));
+  }
+  ['pm-img','pm-zoom','pm-watch'].forEach(function(id){$(id).addEventListener('click',showViewer)});
+  $('pm-prev').addEventListener('click',function(){movePhoto(-1)});
+  $('pm-next').addEventListener('click',function(){movePhoto(1)});
+  pwin.addEventListener('click',function(e){
+    var t=e.target.closest('#pm-thumbs [data-i],#pm-panels .pics [data-i]');if(!t||!cur||!det[cur.id])return;
+    gi=Number(t.dataset.i);showPhoto();
+    if(t.closest('.pics')||det[cur.id].gallery[gi].video)showViewer();
+  });
+  var favQueue=Promise.resolve();
+  function paintFavorites(){
+    [].forEach.call(document.querySelectorAll('.hrt[data-fav],#pm-fav'),function(btn){
+      var id=btn.dataset.fav||(cur&&cur.id),on=!!favs[id];btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',String(on));
+    });
+    if(MORE&&MORE.fav)render(applied);
+  }
+  function toggleFavorite(id){
+    if(!favoritesReady){say('Изчакайте да се заредят любимите.');return}
+    favVersion++;
+    var on=favs[id]=!favs[id];paintFavorites();
+    var snapshot=Object.assign({},favs);
+    try{localStorage.setItem('imoti-favs',JSON.stringify(snapshot))}catch(x){}
+    favQueue=favQueue.then(function(){return ND.setPref('favs-properties',snapshot)}).catch(function(){say('Неуспешна синхронизация на любимите')});
+    say(on?'Добавен в любими':'Премахнат от любими');
+  }
+  $('pm-fav').addEventListener('click',function(){if(cur)toggleFavorite(cur.id)});
+  window.addEventListener('storage',function(e){
+    if(e.key!=='imoti-favs')return;
+    favVersion++;
+    try{var data=JSON.parse(e.newValue||'{}');if(data&&typeof data==='object'){favs=data;paintFavorites()}}catch(x){}
+  });
   $('pm-desc').addEventListener('click',function(){this.classList.toggle('all')});
   /* ⓘ до цената и „Изчисли вноска“ */
   pwin.addEventListener('click',function(e){var b=e.target.closest('[data-lxa]');if(!b||!cur)return;var a=b.getAttribute('data-lxa');
-    if(a==='price'){var pr=$('pm-pr');pr.scrollIntoView({behavior:'smooth',block:'nearest'});pr.classList.remove('flash');void pr.offsetWidth;pr.classList.add('flash');return}
-    if(a==='pay'){if(tabActive)tabOff();var bk=pwin.querySelector('[data-acc="bank"]');if(!bk)return;bk.classList.add('open');bk.querySelector('button').setAttribute('aria-expanded','true');
-      bk.scrollIntoView({behavior:'smooth',block:'center'});bk.classList.remove('flash');void bk.offsetWidth;bk.classList.add('flash');
-      var mo=cur.deal==='sale'&&cur.price>20000?(function(){var L=cur.price*.8,r=.0325/12,n=360;return money(Math.round(L*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1)))})():null;
-      say(mo?'Примерна вноска: € '+mo+' / мес. (80% кредит, 30 г., 3,25%)':'Имотът е под наем – без кредит')}});
-  $('pm-acc').addEventListener('click',function(e){var b=e.target.closest('.lx-acc>button');if(!b)return;var a=b.parentNode,o=!a.classList.contains('open');a.classList.toggle('open',o);b.setAttribute('aria-expanded',o)});
+    if(a==='contact'){showPropSection('owner');return}
+    if(a==='print'){printListing(cur);return}
+    if(a==='total'){showPropSection('cost');return}
+    if(a==='price'){if(tabActive)tabOff();var pr=$('pm-pr');pr.scrollIntoView({behavior:'smooth',block:'nearest'});pr.classList.remove('flash');void pr.offsetWidth;pr.classList.add('flash');return}
+    if(a==='pay')showPropSection('bank');
+  });
+  $('pm-panels').addEventListener('keydown',function(e){
+    var row=e.target.closest('[data-doc]'); if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();row.click()}
+  });
   pwin.addEventListener('click',function(e){var b=e.target.closest('[data-pa]');if(!b)return;var a=b.getAttribute('data-pa'),t=pwin.dataset.title;
-    if(a==='share'){var u=location.href.split('#')[0]+'#'+cur.id;try{navigator.clipboard.writeText(u).then(function(){say('Линкът към имота е копиран')},function(){say('Линк: '+u)})}catch(x){say('Линк: '+u)}return}
-    if(a==='edit'){var cc=cur;tabOn('edit',b,function(){window.NDProps.edit(cc)});return}
+    if(a==='share'){
+      var u=publicOffer(cur);if(!u){say('Обявата не е публикувана');return}
+      function fallback(){window.prompt('Копирайте публичната връзка',u)}
+      if(!navigator.clipboard||!navigator.clipboard.writeText){fallback();return}
+      navigator.clipboard.writeText(u).then(function(){say('Публичната връзка е копирана')},fallback);return
+    }
+    if(a==='newdeal'){
+      var selected=cur.id;tabOn('deal',null,function(){window.NDGlobal.deals({inline:tabHost,focusNew:true,prop_id:selected})});return
+    }
+    if(a==='edit'){var cc=cur;editWhenReady(cc,true,function(){tabOn('edit',b,function(){window.NDProps.edit(cc)})});return}
     if(a==='publish'){if(cur.status==='Публикуван'){stageMenu(e.target.closest('[data-pa]'));return}if(!cur.city){say('Посочете град / населено място – „Редактирай“');return}var w=window.open('','_blank');window.NDProps.setStatus(cur,'Публикуван').then(function(){say('Публикуван на сайта: '+window.NDPublish.where(cur));if(w)w.location=window.NDPublish.siteUrl(cur)},function(){if(w)w.close()});return}
-    if(a==='all'){var pp=cur,bb=b;tabOn('all',bb,function(){window.NDPublish.open(window.NDProps.stored(pp),{publishSite:function(){return pp.status==='Публикуван'?null:window.NDProps.setStatus(pp,'Публикуван')},save:function(patch){var fresh=props.filter(function(x){return x.id===pp.id})[0]||pp;var o=window.NDProps.stored(fresh);Object.keys(patch).forEach(function(k){o[k]=patch[k]});return ND.put('properties',o).then(loadAll)}})});return}
+    if(a==='all'){var pp=cur,bb=b;tabOn('all',bb,function(){window.NDPublish.open(window.NDProps.stored(pp),{propertyCard:true,pagePost:pp.fb&&pp.fb.post_id?pp.fb:null,publishSite:function(){return pp.status==='Публикуван'?null:window.NDProps.setStatus(pp,'Публикуван')},save:function(patch){var fresh=props.filter(function(x){return x.id===pp.id})[0]||pp;var o=window.NDProps.stored(fresh);Object.keys(patch).forEach(function(k){o[k]=patch[k]});return ND.put('properties',o).then(loadAll)}})});return}
     if(a==='fbpost'){var fp=cur,again=!!(fp.fb&&fp.fb.post_id);if(!window.NDPublish||!window.NDPublish.fbPost){say('Facebook не е наличен');return}if(again&&!confirm('Имотът вече е публикуван във Facebook. Да го публикувам ли отново като нов пост?'))return;b.disabled=true;say('Публикува се във Facebook…');window.NDPublish.fbPost(fp.id,again).then(function(r){b.disabled=false;if(r&&r.ok){say('Публикувано във Facebook ('+(r.photos||0)+' снимки)');loadAll().then(function(){if(!pwin.hidden&&cur&&cur.id===fp.id)openProp(fp.id,plast)})}else say((r&&r.error)||'Facebook: грешка')},function(){b.disabled=false;say('Facebook: няма връзка')});return}
-    if(a==='archive'){if(cur.status==='Архивиран'||(cur.archived&&cur.status!=='Публикуван')){say('Имотът вече е в архива');return}window.NDProps.archive(cur);return}
-    if(a==='owner'){var co=cur;tabOn('owner',b,function(){window.NDProps.owner(co)});return}
-    if(a==='bank'){var cov=(cur.pics&&cur.pics.length)?img(cur.pics[(cur.cover||0)]||cur.pics[0]):'';var pp=cur;window.NDUI.bank({client:cur.client,price:cur.deal==='sale'?cur.price:'',city:cur.city,hood:cur.hood,title:cur.title,code:cur.code,area:cur.area,rooms:cur.rooms,floor:cur.floor,photo:/^(https?:|blob:|data:)/.test(cov)?cov:'',ref:'property:'+(cur.code||cur.id)},{host:pwin,onOffer:function(o){var s=window.NDProps.stored(pp);s.log=(s.log||[]).slice(0,49);s.log.unshift({icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||''),at:new Date().toISOString()});pp.log=s.log;ND.put('properties',s).then(function(){say('Офертата е записана в картата на имота')}).catch(function(){});
+    if(a==='archive'){
+      if(!cur.archived && cur.status!=='Архивиран'){window.NDProps.archive(cur);return}
+      var selected=cur.id, oldStatus=cur.status;
+      var hint=oldStatus==='Публикуван'?'Публикацията остава активна.':oldStatus==='Архивиран'?'Имотът ще се върне в чернови. Няма да се публикува.':'Статусът се запазва.';
+      if(!window.confirm('Връщане на '+(cur.code||cur.title)+' от архива? '+hint))return;
+      b.disabled=true;
+      ND.load('properties').then(function(records){
+        var record=records.find(function(item){return item.id===selected});
+        if(!record || record.status!==oldStatus || !(record.archived||record.status==='Архивиран')){
+          say('Записът е променен. Прегледайте актуалното състояние.');return loadAll();
+        }
+        record.archived=false;
+        if(record.status==='Архивиран')record.status='Чернова';
+        record.log=[{icon:'archive',text:'Върнат от архив · '+record.status,at:new Date().toISOString()}].concat(record.log||[]);
+        return ND.put('properties',record).then(function(){
+          say('Имотът е върнат от архива.');
+          if(cur&&cur.id===selected&&!pwin.hidden)closeProp();
+          return loadAll();
+        });
+      }).catch(function(){say('Проверете състоянието на имота след презареждане.')}).finally(function(){b.disabled=false});
+      return;
+    }
+    if(a==='owner'){var co=cur;editWhenReady(co,true,function(){tabOn('owner',b,function(){window.NDProps.owner(co)})},true);return}
+    if(a==='bank'){var cov=(cur.pics&&cur.pics.length)?img(cur.pics[(cur.cover||0)]||cur.pics[0]):'';var pp=cur;window.NDUI.bank({prop_id:cur.id,client_id:cur.owner_id||'',client:cur.client,price:cur.deal==='sale'?cur.price:'',city:cur.city,hood:cur.hood,title:cur.title,code:cur.code,area:cur.area,rooms:cur.rooms,floor:cur.floor,photo:/^(https?:|blob:|data:)/.test(cov)?cov:'',ref:'property:'+(cur.code||cur.id)},{host:pwin,onOffer:function(o){var s=window.NDProps.stored(pp);s.log=(s.log||[]).slice(0,49);s.log.unshift({icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||''),at:new Date().toISOString()});pp.log=s.log;ND.put('properties',s).then(function(){say('Офертата е записана в картата на имота')}).catch(function(){});
       /* офертата отива и при клиента, избран в банковия модул – заедно с имота */
-      if(o.client)ND.load('clients').then(function(cl){var c=(cl||[]).filter(function(x){return x.name===o.client})[0];if(!c)return;c.offers=(c.offers||[]).slice(0,29);c.offers.unshift({at:new Date().toISOString(),bank:o.bank||'',price:o.price||null,down:o.down||null,loan:o.loan||null,years:o.years||null,rate:o.rate!=null?o.rate:null,payment:o.payment||'',prop:{id:pp.id,code:pp.code||'',title:pp.title||'',city:pp.city||'',hood:pp.hood||'',price:pp.price||null}});var cid=c.id;delete c.id;c.id=cid;return ND.put('clients',c).then(function(){return ND.put('activities',{client_id:cid,client:c.name,icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||'')+' · имот '+(pp.code||'')+' '+(pp.title||''),at:new Date().toISOString()})})}).catch(function(){})}});return}
+      if(o.client)ND.load('clients').then(function(cl){var choices=(cl||[]).filter(function(x){return o.client_id?x.id===o.client_id:x.name===o.client});
+        if(choices.length!==1){say('Изберете еднозначно досие за офертата.');return}var c=choices[0];c.offers=(c.offers||[]).slice(0,29);c.offers.unshift({at:new Date().toISOString(),bank:o.bank||'',price:o.price||null,down:o.down||null,loan:o.loan||null,years:o.years||null,rate:o.rate!=null?o.rate:null,payment:o.payment||'',prop:{id:pp.id,code:pp.code||'',title:pp.title||'',city:pp.city||'',hood:pp.hood||'',price:pp.price||null}});var cid=c.id;delete c.id;c.id=cid;return ND.put('clients',c).then(function(){return ND.put('activities',{client_id:cid,client:c.name,icon:'landmark',text:'Запазена оферта: '+(o.bank||'')+' · кредит '+Number(o.loan||0).toLocaleString('bg-BG')+' € · вноска € '+(o.payment||'')+' · имот '+(pp.code||'')+' '+(pp.title||''),at:new Date().toISOString()})})}).catch(function(){})}});return}
     if(a==='pdocs'&&window.NDDocs){var pp=cur,pb=null;tabOn('pdocs',pb,function(){window.NDDocs.property(pp,{say:say,save:function(patch){var o=window.NDProps.stored(pp);Object.keys(patch).forEach(function(k){o[k]=patch[k]});return ND.put('properties',o)},onUpload:function(t,n){var o=window.NDProps.stored(pp);o.log=(o.log||[]).slice(0,49);o.log.unshift({icon:'file-text',text:'Прикачен документ: '+t+(n>1?' ('+n+' файла)':''),at:new Date().toISOString()});pp.log=o.log;ND.put('properties',o).catch(function(){})}})});return}
     say(t)});
   /* клик върху „друг имот на собственика“ – отваря неговата карта */
-  $('pm-acc').addEventListener('click',function(e){var r=e.target.closest('[data-open]');if(!r)return;var id=r.getAttribute('data-open');if(props.some(function(x){return x.id===id}))openProp(id)});
+  $('pm-panels').addEventListener('click',function(e){var r=e.target.closest('[data-open]');if(!r||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();var id=r.getAttribute('data-open');if(props.some(function(x){return x.id===id}))openProp(id)});
   /* меню за статус на публикуван имот */
   function stageMenu(btn,prop){
     var P0=prop||cur;
@@ -1371,34 +1843,110 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
       if(v==='site'){window.open(window.NDPublish.siteUrl(P0),'_blank');return}
       window.NDProps.setStage(P0,v,prop?{noOpen:true}:null)});
   }
-  $('pm-acc').addEventListener('click',function(e){var r=e.target.closest('[data-doc]');if(!r||!cur)return;var d=cur.docs[+r.getAttribute('data-doc')];if(!d)return;if(window.NDDocs&&window.NDDocs.view){window.NDDocs.view(pwin,cur.docs.slice(),+r.getAttribute('data-doc'));return}var w=window.open('','_blank');ND.fileUrl(d.path).then(function(u){if(w)w.location=u;else location.href=u})});
+  $('pm-panels').addEventListener('click',function(e){var r=e.target.closest('[data-doc]');if(!r||!cur)return;var d=cur.docs[+r.getAttribute('data-doc')];if(!d)return;if(window.NDDocs&&window.NDDocs.view){window.NDDocs.view(pwin,cur.docs.slice(),+r.getAttribute('data-doc'));return}var w=window.open('','_blank');ND.fileUrl(d.path).then(function(u){if(w)w.location=u;else location.href=u})});
   document.addEventListener('keydown',function(e){
-    if(pwin.hidden)return;
+    if(pwin.hidden||(viewer&&viewer.open))return;
     if(e.key==='Escape'){if(document.querySelector('.pm-smenu,.ndmenu'))return;e.preventDefault();closeProp();return}
-    if(e.key==='ArrowRight'&&e.target.tagName!=='INPUT'){$('pm-next').click()}
-    if(e.key==='ArrowLeft'&&e.target.tagName!=='INPUT'){$('pm-prev').click()}
+    if(pwin.contains(e.target)&&!e.target.closest('#pm-tabhost,.pm-smenu,#pm-tabs')&&mediaArrow(e))return;
     if(e.key==='Tab'){var f=[].slice.call(pwin.querySelectorAll('button,a[href]')).filter(function(x){return x.offsetParent!==null&&!x.hidden});if(!f.length)return;
       var a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}
   });
-  var ARCH=location.hash==='#archive';if(ARCH)setView('Архивиран');render(ARCH?{only:'Архивиран'}:null);fit();
+  function showCollection(archive){
+    if(pwin && !pwin.hidden)closeProp(archive);
+    setView(archive?'Архивиран':'all');
+    render(archive?{only:'Архивиран'}:null);
+  }
+  function propertyHash(){
+    var hash=location.hash.slice(1);
+    if(hash.indexOf('id=')===0)return new URLSearchParams(hash).get('id')||'';
+    try{return decodeURIComponent(hash)}catch(ignore){return hash}
+  }
+  window.addEventListener('nd-property-view',function(e){showCollection(e.detail==='archive')});
+  window.addEventListener('hashchange',function(){
+    var hash=propertyHash();
+    if(!hash||hash==='archive') showCollection(hash==='archive');
+    else if(det[hash]) openProp(hash);
+  });
+  showCollection(location.hash==='#archive');fit();
   function refreshFilters(){fill(sel.region,'region',uniq(props.map(function(p){return p.region}).filter(Boolean)));cities();hoods();['region','city','hood'].forEach(function(k){show(sel[k])})}
   var VIS=null;
-  function loadAll(){
-    ND.sb().rpc('nd_visit_stats').then(function(x){var v=x&&x.data;if(v&&v.props){VIS=v;if(cur&&!pwin.hidden&&$('pm-views')){var n=Number(v.props[cur.id])||0;$('pm-views').hidden=false;$('pm-views').innerHTML=ic('globe')+'<b>'+money(n)+'</b>&nbsp;'+(n===1?'разглеждане':'разглеждания')}}},function(){});
-    return Promise.all([ND.load('properties'),ND.load('clients')]).then(function(r){
-      CL={};r[1].forEach(function(c){if(c.name)CL[c.name]=c});window.__ndClientNames=Object.keys(CL);
-      var paths=[];r[0].forEach(function(p){(p.pics||[]).forEach(function(x){paths.push(x)})});
-      return ND.fileUrls(paths).then(function(m){window.IMG=Object.assign(window.IMG||{},m);det={};props.length=0;[].push.apply(props,prep(r[0]));refreshFilters();render(applied)});
+  function loadClients(){
+    if(clientTask)return clientTask;
+    function updateContact(){
+      var contact=$('pm-contacts');
+      if(contact&&cur&&!pwin.hidden)contact.innerHTML=contactRows(cur);
+    }
+    clientTask=Promise.resolve().then(function(){return ND.load('clients')}).then(function(records){
+      var byId=new Map(),names=Object.create(null);
+      records.forEach(function(c){if(c.id)byId.set(String(c.id),c);if(c.name)names[c.name]=c});
+      CL=names;clientsById=byId;window.__ndClientNames=Object.keys(CL);customersLoaded=true;
+    }).catch(function(){customersLoaded=false}).then(function(){clientTask=null;updateContact()});
+    return clientTask;
+  }
+  $('pm-panels').addEventListener('click',function(e){
+    if(e.target.closest('[data-retry-clients]')){loadClients();$('pm-contacts').innerHTML=contactRows(cur)}
+  });
+  var editEpoch=0;
+  document.addEventListener('click',function(){editEpoch++},true);
+  function editWhenReady(p,inside,run,ownerOnly){
+    var ticket=++editEpoch,waits=[];
+    if(!customersLoaded)waits.push(loadClients());
+    if(p&&!ownerOnly&&galleryPaths(p).some(missingMedia))waits.push(ensureMedia(galleryPaths(p)));
+    if(!waits.length){run();return}
+    say('Зареждане на данните за редакция…');
+    Promise.all(waits).then(function(){
+      if(ticket!==editEpoch||(inside&&(cur!==p||pwin.hidden||!pwin.classList.contains('show'))))return;
+      if(!customersLoaded){say('Досиетата не се заредиха. Опитайте отново.');return}
+      run();
     });
   }
-  window.NDProps.init({say:say,list:function(){return props},clientNames:function(){return Object.keys(CL)},refresh:loadAll,
+  function loadStats(){
+    ND.sb().rpc('nd_visit_stats').then(function(x){var v=x&&x.data;if(v&&v.props){VIS=v;if(cur&&!pwin.hidden&&$('pm-views')){var n=Number(v.props[cur.id])||0;$('pm-views').hidden=false;$('pm-views').innerHTML=ic('globe')+'<b>'+money(n)+'</b>&nbsp;'+(n===1?'разглеждане':'разглеждания')}}},function(){});
+  }
+  function loadAll(){
+    var ticket=++loadEpoch;
+    var main=ND.load('properties');
+    loadClients();
+    Promise.resolve().then(loadStats).catch(function(){});
+    return main.then(function(records){
+      if(ticket!==loadEpoch)return;
+      if(!Array.isArray(records))throw Error('Непълен отговор за имотите.');
+      var fresh=Object.create(null),prepared=prep(records,fresh);
+      det=fresh;props=prepared;listState='ready';
+      refreshFilters();render(applied);
+    });
+  }
+  window.NDProps.init({say:say,list:function(){return props},clientNames:function(){return Object.keys(CL)},refresh:loadAll,photoUrl:img,
+    ownerChoices:function(){return Array.from(clientsById.values())},
     reopen:function(id){if(!pwin.hidden&&cur&&cur.id===id)openProp(id,plast);else if(pwin.hidden)openProp(id)},closeCard:function(){if(!pwin.hidden)closeProp()}});
-  ND.busy(1);
-  ND.ready().then(function(){return ND.pref('favs-properties',null)}).then(function(f){if(f&&typeof f==='object'){favs=f;try{localStorage.setItem('imoti-favs',JSON.stringify(favs))}catch(x){}}}).then(loadAll).then(function(){ND.busy(0);var hh=(location.hash||'').slice(1);if(hh==='new'){try{history.replaceState(null,'',location.pathname)}catch(x){}setTimeout(function(){var nb=document.querySelector('.ia[data-view="new"]');if(nb)nb.click()},250)}else if(det[hh])openProp(hh)}).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
+  var favVersion=0,favoritesReady=false;
+  function initialLoad(){
+    listState='loading';render(applied);ND.busy(1);
+    ND.ready().then(function(){
+      var version=favVersion;
+      Promise.resolve().then(function(){return ND.pref('favs-properties',null)}).then(function(f){
+        if(f&&typeof f==='object'&&version===favVersion){
+          favs=f;paintFavorites();
+          try{localStorage.setItem('imoti-favs',JSON.stringify(favs))}catch(x){}
+        }
+      }).catch(function(){}).finally(function(){favoritesReady=true});
+      return loadAll();
+    }).then(function(){
+      var hh=propertyHash();
+      if(hh==='new'){
+        history.replaceState(null,'',location.pathname+location.search);
+        var nb=document.querySelector('.ia[data-view="new"]');if(nb)nb.click();
+      }else if(det[hh])openProp(hh);
+    }).catch(function(e){
+      if(listState!=='ready'){listState='error';render(applied)}
+      say('Грешка при зареждане: '+(e&&e.message||e));
+    }).finally(function(){ND.busy(0)});
+  }
+  initialLoad();
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js"></script>
+<script src="crm-v3-head.js?v=20261215nav3"></script>
 </body>
 </html>

@@ -28,7 +28,7 @@
     var pos = (before + sep + text).length; try { el.setSelectionRange(pos, pos); } catch (x) {}
     el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  var active = null;
+  var active = null, sessions = new WeakMap();
   function attach(el) {
     if (!el || el.dataset.dct || el.type === "password" || el.readOnly || el.disabled) return;
     if (el.tagName !== "TEXTAREA" && !el.hasAttribute("data-dictate") && !/notes|note|desc|бележ|опис|коментар|message|msg|body|zabel|comment/i.test(el.id + " " + el.name + " " + el.placeholder + " " + (el.getAttribute("aria-label") || ""))) return;
@@ -39,33 +39,67 @@
     var b = document.createElement("button"); b.type = "button"; b.className = "nd-dct"; b.innerHTML = MIC; b.title = "Диктувай – докоснете, говорете, докоснете пак"; b.setAttribute("aria-label", "Диктувай");
     if (el.tagName !== "TEXTAREA") { b.style.width = b.style.height = "32px"; b.style.bottom = "50%"; b.style.transform = "translateY(50%)"; }
     el.insertAdjacentElement("afterend", b);
-    var rec = null, chunks = [], stream = null, t0 = 0;
     b.addEventListener("click", function (ev) {
       ev.preventDefault(); ev.stopPropagation();
-      if (rec && rec.state === "recording") { rec.stop(); return; }
+      var running = sessions.get(el);
+      if (running) { running.stop(); return; }
       if (active && active !== b) { say("Първо спрете другия запис"); return; }
       if (!navigator.mediaDevices || !window.MediaRecorder) { say("Браузърът не поддържа запис на глас"); return; }
+      if (el.disabled || el.readOnly || !el.isConnected) return;
+      var rec = null, stream = null, chunks = [], timer, started, controller = new AbortController();
+      var session = { stop: stop, cancel: cancel };
+      sessions.set(el, session); active = b;
+      function current() { return sessions.get(el) === session && el.isConnected && b.isConnected; }
+      function release() {
+        clearTimeout(timer);
+        if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+        if (active === b && sessions.get(el) === session) active = null;
+      }
+      function finish() {
+        release();
+        if (sessions.get(el) !== session) return;
+        sessions.delete(el); b.classList.remove("busy", "rec"); b.innerHTML = MIC;
+        b.setAttribute("aria-label", "Диктувай"); b.removeAttribute("aria-busy");
+      }
+      function cancel() {
+        controller.abort();
+        if (rec && rec.state === "recording") { rec.onstop = null; rec.stop(); }
+        finish();
+      }
+      function stop() { if (rec && rec.state === "recording") rec.stop(); }
+      b.setAttribute("aria-busy", "true");
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (s) {
-        stream = s; chunks = []; var type = mimeType(); active = b;
+        stream = s;
+        if (!current()) { finish(); return; }
+        var type = mimeType();
         rec = type ? new MediaRecorder(s, { mimeType: type }) : new MediaRecorder(s);
         rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onerror = function () { if (current()) say("Записът бе прекъснат"); cancel(); };
         rec.onstop = function () {
-          b.classList.remove("rec"); b.innerHTML = MIC; stream.getTracks().forEach(function (t) { t.stop(); }); active = null;
-          if (Date.now() - t0 < 600 || !chunks.length) return;
+          release();
+          if (!current() || Date.now() - started < 600 || !chunks.length) { finish(); return; }
           var mime = (rec.mimeType || type || "audio/webm").split(";")[0], r = new FileReader();
-          b.classList.add("busy"); b.innerHTML = SPIN;
-          r.onload = function () {
-            token().then(function (tok) { return fetch("/api/transcribe", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ mime: mime, data: String(r.result).split(",")[1] }) }); })
-              .then(function (x) { return x.json(); })
-              .then(function (j) { if (j.ok && j.text) { el.focus({ preventScroll: true }); insert(el, j.text); } else say(j.error || "Не чух ясно – опитайте пак"); })
-              .catch(function () { say("Няма връзка"); })
-              .then(function () { b.classList.remove("busy"); b.innerHTML = MIC; });
+          b.classList.remove("rec"); b.classList.add("busy"); b.innerHTML = SPIN;
+          b.setAttribute("aria-label", "Разпознаване на диктовка");
+          r.onerror = function () { if (current()) say("Записът не може да се прочете"); finish(); };
+          r.onload = async function () {
+            try {
+              if (!current()) return;
+              var tok = await token();
+              if (!current()) return;
+              var response = await fetch("/api/transcribe", { method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ mime: mime, data: String(r.result).split(",")[1] }) });
+              var j = await response.json();
+              if (!current() || el.disabled || el.readOnly) return;
+              if (j.ok && j.text) { el.focus({ preventScroll: true }); insert(el, j.text); }
+              else say(j.error || "Не чух ясно – опитайте пак");
+            } catch (_) { if (current()) say("Няма връзка"); }
+            finally { finish(); }
           };
-          r.readAsDataURL(new Blob(chunks, { type: mime }));
+          try { r.readAsDataURL(new Blob(chunks, { type: mime })); } catch (_) { finish(); say("Записът не може да се прочете"); }
         };
-        rec.start(); t0 = Date.now(); b.classList.add("rec"); b.innerHTML = STOP;
-        setTimeout(function () { if (rec && rec.state === "recording") rec.stop(); }, 180000);
-      }).catch(function () { say("Разрешете микрофона за сайта"); });
+        rec.start(); started = Date.now(); b.classList.add("rec"); b.innerHTML = STOP;
+        b.setAttribute("aria-label", "Спри диктовката"); timer = setTimeout(stop, 180000);
+      }).catch(function () { if (current()) say("Разрешете микрофона за сайта"); finish(); });
     });
   }
   function scan(root) { boot(); [].forEach.call((root || document).querySelectorAll("textarea,input[type=text],input:not([type])"), attach); }
@@ -73,6 +107,9 @@
     scan(document);
     new MutationObserver(function (ms) { var need = false; ms.forEach(function (m) { if (m.addedNodes && m.addedNodes.length) need = true; }); if (need) { clearTimeout(start._t); start._t = setTimeout(function () { scan(document); }, 120); } }).observe(document.documentElement, { childList: true, subtree: true });
   }
-  window.NDDictate = { attach: attach, scan: scan, insert: insert };
+  window.NDDictate = { attach: attach, scan: scan, insert: insert,
+    pending: function (el) { return sessions.has(el); },
+    cancel: function (el) { var s = sessions.get(el); if (s) s.cancel(); }
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

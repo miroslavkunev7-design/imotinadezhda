@@ -46,7 +46,7 @@
     return [(p.title || p.type || "Имот") + " – " + where(p).replace(/ → /g, ", "),
       p.price ? "Цена: " + U.money(p.price) + " €" + (p.deal === "rent" ? " / мес." : "") : "",
       [p.area ? p.area + " м²" : "", p.rooms ? p.rooms + " стаи" : "", p.floor ? "етаж " + p.floor : "", p.build || "", p.year ? p.year + " г." : ""].filter(Boolean).join(", "),
-      "", p.desc || "", "", "За оглед: 0898 977 370 – Недвижими Имоти Надежда", "Номер на обявата: " + (p.code || "")].filter(function (x, i, a) { return x !== "" || a[i - 1] !== ""; }).join("\n");
+      "", p.desc || "", "", "За оглед: 0898 977 370, 0899 620 262, 0884 872 266 – Недвижими Имоти Надежда", "Номер на обявата: " + (p.code || "")].filter(function (x, i, a) { return x !== "" || a[i - 1] !== ""; }).join("\n");
   }
   var fbCfg = null;
   function loadFbSdk(appId) {
@@ -78,11 +78,19 @@
     var ctx;
     function rowsHtml() {
       var site = p.status === "Публикуван", fp = fbCfg && fbCfg.page, fbDone = p.portals.facebook;
+      var postLink = (h.pagePost && h.pagePost.link) || (fbDone && fbDone.link) || '';
+      var viewPost = /^https?:\/\//i.test(postLink) ? '<a class="st ok" href="' + esc(postLink) + '" target="_blank" rel="noopener">' + (h.pagePost ? "Отвори" : "Публикуван") + '</a>' : '';
+      var pageAction = h.propertyCard ?
+        '<div class="pm-facebook-action"><small>' +
+        (h.pagePost ? (h.pagePost.hidden ? 'Скрит във Facebook (архив)' : 'Публикуван в страницата') + (h.pagePost.at ? ' · ' + esc(U.bgDate(h.pagePost.at)) : '') + '. ' : '') +
+        (h.pagePost && !fbDone && viewPost ? viewPost + ' · ' : '') +
+        'До 10 снимки, описание, цена, Реф. №, всички телефони и линк към сайта. При архив или сваляне от сайта постът се скрива, при изтриване – изтрива се.</small>' +
+        '<button type="button" class="ndp-b" data-pa="fbpost">' + (h.pagePost ? 'Публикувай отново във Facebook' : 'Публикувай само във Facebook') + '</button></div>' : '';
       return '<div class="ndp-l">' +
         '<label class="ndp-r" style="--ph:url(' + U.img("nd/ph07.jpg") + ')"><input type="checkbox" data-pc="site" ' + (site ? "" : "checked") + '><span><b>imotinadezhda.bg</b><small>Отива точно на страницата: ' + esc(where(p)) + "</small></span>" + (site ? '<span class="st ok">Публикуван</span>' : '<span class="st no">Не е</span>') + "</label>" +
-        '<div class="ndp-r" style="--ph:url(' + U.img("nd/ph18.jpg") + ')"><input type="checkbox" data-pc="facebook" ' + (fp && !fbDone ? "checked" : "") + (fp ? "" : " disabled") + '><span><b>Facebook страница</b><small>' +
+        '<div class="ndp-r" style="--ph:url(' + U.img("nd/ph18.jpg") + ')"><input type="checkbox" data-pc="facebook" ' + (fp && !fbDone && !h.pagePost ? "checked" : "") + (fp ? "" : " disabled") + '><span><b>Facebook страница</b><small>' +
           (fp ? "Свързана: " + esc(fp.name) : fbCfg && fbCfg.appId ? "Не е свързана – натиснете „Свържи Facebook“" : "За автоматично публикуване е нужно Facebook приложение (App ID) – пишете на администратора") + "</small></span>" +
-          (fbDone ? '<a class="st ok" href="' + esc(fbDone.link || "#") + '" target="_blank" rel="noopener">Публикуван</a>' : fp && fbCfg.via === "n8n" ? '<span class="st no">Не е</span>' : fp ? '<button type="button" class="ndp-b alt" data-fbx>Прекъсни</button>' : '<button type="button" class="ndp-b fb" data-fbc' + (fbCfg && fbCfg.appId ? "" : " disabled") + ">Свържи Facebook</button>") + "</div>" +
+          (fbDone ? (viewPost || '<span class="st ok">' + (fbDone.hidden ? "Скрит" : "Публикуван") + '</span>') : fp && fbCfg.via === "n8n" ? (h.pagePost ? "" : '<span class="st no">Не е</span>') : fp ? '<button type="button" class="ndp-b alt" data-fbx>Прекъсни</button>' : '<button type="button" class="ndp-b fb" data-fbc' + (fbCfg && fbCfg.appId ? "" : " disabled") + ">Свържи Facebook</button>") + pageAction + "</div>" +
         PORTALS.map(function (x, i) {
           var d = p.portals[x[0]];
           var con = CONN && CONN[x[0]];

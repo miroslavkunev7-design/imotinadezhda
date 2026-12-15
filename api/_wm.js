@@ -1,12 +1,12 @@
-// Логото „Недвижими имоти • Надежда •“ върху снимки на имоти – на сървъра (за снимките, които Тед сваля, генерира
-// или архивира). Същото като в браузъра (crm-scan.js watermark): снимката се смалява до 2000 px, логото е бледо,
-// В СРЕДАТА на снимката, ширина до 42 %. Чист JS: jpeg-js + pngjs, без външни услуги. Изход: JPEG 88 %.
+// Един полупрозрачен знак в ъгъл на снимката. Изход JPEG, качество 88 %.
 "use strict";
+const place = require("../mobile/crm/nd-photo-mark.js");
 const fs = require("fs"), path = require("path");
 const JPEG = require("./_vendor/jpeg-js");
 const { PNG } = require("./_vendor/pngjs/lib/png.js");
 let LOGO = null;
-function logo() { if (!LOGO) { const l = PNG.sync.read(fs.readFileSync(path.join(__dirname, "_vendor", "wm-logo.png"))); LOGO = { w: l.width, h: l.height, d: l.data }; } return LOGO; }
+function logo() { if (!LOGO) { const file = path.join(__dirname, "../mobile/crm/assets/logo-v2.png");
+  const l = PNG.sync.read(fs.existsSync(file) ? fs.readFileSync(file) : fs.readFileSync(path.join(__dirname, "_vendor", "wm-logo.png"))); LOGO = { w: l.width, h: l.height, d: l.data }; } return LOGO; }
 
 function decode(buf, mime) {
   const isPng = /png/.test(mime || "") || (buf[0] === 0x89 && buf[1] === 0x50);
@@ -29,26 +29,26 @@ function resize(src, w, h) {
   }
   return { w, h, d };
 }
-/* снимка (Buffer) → JPEG с логото в средата; ако форматът не се чете – връща оригинала */
+/* снимка (Buffer) → JPEG с лого в ъгъл; ако форматът не се чете – връща оригинала */
 function stamp(buf, mime) {
   let im;
   try { im = decode(buf, mime); } catch (e) { im = null; }
   if (!im) return { buf, mime, stamped: false };
   const k = Math.min(1, 2000 / Math.max(im.w, im.h));
-  if (k < 1) im = resize(im, Math.round(im.w * k), Math.round(im.h * k));
+  if (k < 1) im = resize(im, Math.max(1,Math.round(im.w * k)), Math.max(1,Math.round(im.h * k)));
   const W = im.w, H = im.h, L = logo();
-  const lw = Math.round(Math.min(W * 0.42, H * 0.42 * L.w / L.h)), lh = Math.round(lw * L.h / L.w);
-  const lg = resize(L, lw, lh), x0 = Math.round((W - lw) / 2), y0 = Math.round((H - lh) / 2);
-  /* бяло сияние под логото (като shadowBlur в браузъра) + самото лого, общо ≈ 45 % плътност */
   const out = im.d;
+  const {w:lw,h:lh,x:x0,y:y0,opacity,corner} = place(W,H,L.w,L.h,
+    (x,y) => ({data:out, width:W, start:4*(y*W+x)}));
+  const lg = resize(L,lw,lh);
   for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
     const li = (y * lw + x) * 4, la = lg.d[li + 3] / 255; if (la <= 0.01) continue;
     const oi = ((y0 + y) * W + (x0 + x)) * 4;
-    const glow = 0.12 * la, a = 0.45 * la;
-    for (let c = 0; c < 3; c++) { let v = out[oi + c] * (1 - glow) + 255 * glow; v = v * (1 - a) + lg.d[li + c] * a; out[oi + c] = v; }
+    const a = opacity * la;
+    for (let c = 0; c < 3; c++) out[oi + c] = Math.round(out[oi + c] * (1 - a) + lg.d[li + c] * a);
   }
   for (let i = 3; i < out.length; i += 4) out[i] = 255; /* без прозрачност в JPEG */
   const enc = JPEG.encode({ data: out, width: W, height: H }, 88);
-  return { buf: Buffer.from(enc.data), mime: "image/jpeg", stamped: true, width: W, height: H };
+  return { buf: Buffer.from(enc.data), mime: "image/jpeg", stamped: true, width: W, height: H, corner };
 }
 module.exports = { stamp };

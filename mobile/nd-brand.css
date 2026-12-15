@@ -1,0 +1,30 @@
+/* Palette and panel artwork shared by public pages and staff forms.
+   Use the same sRGB surfaces on touch, desktop and high-gamut displays. */
+:root{
+  --nd-bordeaux:#66021c;
+  --nd-text:#240d14;
+  --nd-cream:#fbf6ee;
+  --nd-edge:#ce9e50;
+  --nd-hairline:#d5b47c;
+  --nd-strong:#760323;
+  --nd-fabric:
+    linear-gradient(149deg,transparent 11%,#f964921a 20%,transparent 29% 56%,#ff7b9612 66%,transparent 75%),
+    linear-gradient(159deg,#470315 1%,#740420 38%,#530318 71%,#490317 100%);
+  --nd-split:linear-gradient(125deg,#b68940 2%,#ffe8af 46%,#c9974e 85%,#a26931);
+  --nd-wine-facets:
+    linear-gradient(151deg,transparent 6%,#ffb8cb0a 19%,transparent 19.3% 51%,#e6638810 51.3%,#de174100 60%),
+    linear-gradient(159deg,#460214 4%,#74031f 33%,#94062c 49%,#650118 66%,#4a0213 96%);
+  --nd-pearl:linear-gradient(113deg,#fffcfa,#f9f2e7 45%,#fffdf9 68%,#f5ecde);
+  --nd-gold:linear-gradient(115deg,#ab7630,#f6d893 21%,#c59142 38%,#ffe4a8 62%,#d4a256 92%,#a46822);
+  --nd-panel-shine:inset 0 1px #ffbdcc61,inset 0 -1px #31000c38,inset 0 5px 16px -11px #f8547c;
+  --nd-hall:url("/mobile/nd-visual/shumen-office.webp");
+  --nd-house:url("/mobile/nd-visual/villa.webp");
+  --nd-view:url("/mobile/nd-visual/coast.webp");
+  --nd-upper:url("/mobile/nd-visual/header-complete.svg?v=h3");
+  --nd-lower:url("/mobile/nd-visual/search-complete.svg?v=h3");
+  --nd-ui:Arial,"Helvetica Neue",sans-serif;
+  --nd-fade:linear-gradient(100deg,#fff 5%,#fffffff5 31%,#ffffffce 52%,#ffffff72 72%,#ffffff08);
+  --nd-soft:linear-gradient(103deg,#fff 6%,#fffffff5 31%,#ffffffdc 58%,#ffffffa8 80%,#ffffff56);
+  --nd-dark-fade:linear-gradient(102deg,#270711e8 0%,#2d0615b6 38%,#1b080e40 79%,#1b080e10);
+  --nd-ease:cubic-bezier(.22,.74,.18,1);
+}

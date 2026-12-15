@@ -1,0 +1,116 @@
+/* Only list surfaces. --cq is one displayed pixel at the grid's own zoom. */
+@media screen {
+  @layer nd-section-fit {
+    /* Two columns only if each card has room for its title, data and image. */
+    body.nd-projects #nc-main .nc-grid:has(.nc-pcard),
+    body.nd-sales #g-deals .ndsec:has(.v3d),
+    html.desk body.nd-firms #olist:has(article.oc) {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, max(46%, calc(425 * var(--cq)))), 1fr)) !important;
+    }
+
+    /* A short viewport scales the legacy canvas down. A fixed-width panel
+       would leave large empty strips on both sides when rotated. */
+    html.desk:not(.mini):not(.nc-detail-open) body:is(.nd-post, .nd-rent, .nd-firms) #canvas > .oflow:has(.ocols:not(.reading)),
+    html.desk:not(.mini) body.nd-sales #canvas > .oflow:not(.v3-open):not(.v4-cardon),
+    html.desk:not(.mini) body.nd-calendar #canvas > .kflow,
+    html.desk:not(.mini) body.nd-projects #canvas > #nc-main:has(.nc-pcard) {
+      margin-inline: .65% !important;
+      width: auto !important;
+    }
+
+    /* Keep project actions and cover placeholders within their own column. */
+    body.nd-projects #nc-main .nc-pcard .nd-project-open {
+      font-size: calc(14 * var(--cq)) !important;
+      padding: .65em .55em !important;
+      gap: .45em !important;
+      text-wrap: pretty !important;
+      line-height: 1.2 !important;
+    }
+    body.nd-projects #nc-main .nc-pcard .nd-project-open svg { flex: none !important }
+    body.nd-projects #nc-main .nc-pcard .cv.none {
+      align-items: center !important;
+      padding: calc(24 * var(--cq)) 5% 0 42% !important;
+      box-sizing: border-box !important;
+      text-align: center !important;
+      overflow-wrap: anywhere !important;
+    }
+    body.nd-projects #nc-main .nc-pcard .cv.none span { max-width: 100% !important }
+    html.desk:not(.mini) body.nd-projects #canvas > #nc-main:has(.nc-pcard) {
+      height: calc(100% - var(--nd-foot-space, 34px)) !important;
+      min-height: 0 !important;
+    }
+
+    /* Each event already includes its own photo. Do not reserve a second
+       image column beside the list, especially in the split calendar. */
+    body.nd-calendar #k-up:has(button.ku) {
+      width: 100% !important;
+      box-sizing: border-box !important;
+      padding: calc(6 * var(--cq)) calc(12 * var(--cq)) !important;
+      max-height: max(370px, calc(220 * var(--cq))) !important;
+    }
+
+    /* Let status buttons flow onto more lines instead of ending off-screen. */
+    html:not(.desk) body.nd-rent #r-chips,
+    html:not(.desk) body.nd-sales #v3-stg {
+      flex-wrap: wrap !important;
+      gap: calc(7 * var(--cq)) !important;
+      overflow: visible !important;
+    }
+    html:not(.desk) body.nd-rent #r-chips .v3-sc,
+    html:not(.desk) body.nd-sales #v3-stg .v3-sc {
+      flex: 1 0 auto !important;
+      justify-content: center !important;
+      height: auto !important;
+      min-height: calc(35 * var(--cq)) !important;
+      max-width: 100% !important;
+      padding: .5em .65em !important;
+      gap: .35em !important;
+      font-size: clamp(calc(13 * var(--cq)), 24px, calc(16 * var(--cq))) !important;
+      white-space: normal !important;
+    }
+    html:not(.desk) body.nd-rent #r-filt .r-sel {
+      min-height: 72px !important;
+      height: auto !important;
+      padding: 8px 14px !important;
+      gap: 8px !important;
+    }
+    html:not(.desk) body.nd-rent #r-filt .r-sel .val {
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+      line-height: 1.12 !important;
+    }
+
+    /* Mail previously sized the scroll area from a second header estimate. */
+    html.desk:not(.mini) body.nd-post #canvas > .oflow:has(.ocols:not(.reading)) {
+      height: calc(100% - var(--nd-foot-space, 34px)) !important;
+      min-height: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+    }
+    html.desk:not(.mini) body.nd-post #canvas .ocols:not(.reading) {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      grid-template-rows: minmax(0, 1fr) !important;
+    }
+    html.desk:not(.mini) body.nd-post #canvas .ocols:not(.reading) #olist {
+      min-height: 0 !important;
+      max-height: 100% !important;
+      margin-block: 0 !important;
+      overflow-y: auto !important;
+    }
+    body.nd-post #olist article.oc { flex-shrink: 0 !important }
+    body.nd-post #olist article.oc .mail-preview {
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+    }
+
+    /* On very short windows the filters must scroll with the results. */
+    @media (max-height: 680px), (min-aspect-ratio: 2/1) {
+      html.desk:not(.mini):not(.nc-detail-open) body:is(.nd-post, .nd-rent, .nd-firms) #canvas > .oflow:has(.ocols:not(.reading) #olist) {
+        overflow-y: auto !important;
+        & > .ocols { flex: none !important; grid-template-rows: auto !important }
+        & > .ocols > #olist { max-height: none !important; overflow-y: visible !important }
+      }
+    }
+  }
+}

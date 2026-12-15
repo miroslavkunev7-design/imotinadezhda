@@ -17,7 +17,13 @@
   var CONTACT = ["", "Телефон", "Viber", "WhatsApp", "Имейл", "SMS"];
   var FLOORP = ["", "Без значение", "Не първи", "Не последен", "Не първи и не последен", "Само първи / партер", "Висок етаж"];
   var PL = window.NDPlaces;
-  function pick(list, v) { v = String(v == null ? "" : v).trim().toLowerCase(); if (!v) return ""; return list.filter(function (x) { return x && (x.toLowerCase() === v || x.toLowerCase().indexOf(v) === 0 || v.indexOf(x.toLowerCase()) === 0); })[0] || ""; }
+  function pick(list, v) {
+    v = String(v == null ? "" : v).trim().toLowerCase(); if (!v) return "";
+    var exact = list.find(function (x) { return x.toLowerCase() === v; });
+    if (exact) return exact;
+    var partial = list.filter(function (x) { return x && (x.toLowerCase().indexOf(v) === 0 || v.indexOf(x.toLowerCase()) === 0); });
+    return partial.length === 1 ? partial[0] : "";
+  }
   var DOCT = ["Лична карта", "Договор", "Нотариален акт", "Скица", "Удостоверение", "Банкови документи", "Друго"];
   var ACTT = [["phone", "Телефонен разговор"], ["mail", "Имейл"], ["users", "Среща"], ["file-text", "Документ"], ["pencil", "Бележка"]];
 
@@ -37,18 +43,28 @@
   function after(c) { return K.refresh().then(function () { if (c) K.reopen(c.id); }); }
 
   /* ---------- Редактирай / Нов клиент ---------- */
+  function scanNumber(value, unit) {
+    if (typeof value === "number") return isFinite(value) && value > 0 ? value : null;
+    if (typeof value !== "string") return null;
+    var s = value.trim().replace(unit, "").trim();
+    if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(s)) s = s.replace(/\./g, "");
+    else if (/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(s)) s = s.replace(/,/g, "");
+    if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[,.]\d{1,2})?$/.test(s)) return null;
+    var n = Number(s.replace(/\s/g, "").replace(",", "."));
+    return isFinite(n) && n > 0 ? n : null;
+  }
   function fromScan(f) {
     f = f || {}; var o = {}, t = function (v) { return v == null ? "" : String(v).trim(); };
     ["name", "phone", "email", "egn", "city", "hood"].forEach(function (k) { if (t(f[k])) o[k] = t(f[k]); });
     if (f.cat === "sales" || f.cat === "rent") o.cat = f.cat;
     var ty = TYPES.filter(function (x) { return x.toLowerCase() === t(f.type).toLowerCase(); })[0]; if (ty) o.type = ty;
-    var b = Number(String(f.budget == null ? "" : f.budget).replace(/[^\d.]/g, "")); if (b > 0) o.budget = b;
+    var b = scanNumber(f.budget, /^(?:€|eur|евро)|(?:€|eur|евро)$/i); if (b) o.budget = b;
     var src = SOURCES.filter(function (x) { return t(f.source) && x.toLowerCase().indexOf(t(f.source).toLowerCase()) >= 0; })[0];
     if (src) o.source = src; else if (t(f.source)) o.source = "Друго";
     var notes = [t(f.notes), t(f.summary) ? "Сканиран документ: " + t(f.summary) : "", !src && t(f.source) ? "Източник: " + t(f.source) : ""].filter(Boolean).join("\n");
     if (notes) o.notes = notes;
-    var nn = function (v) { var x = Number(String(v == null ? "" : v).replace(/[^\d.]/g, "")); return x > 0 ? x : null; };
-    if (nn(f.rooms)) o.rooms = nn(f.rooms); if (nn(f.areaMin)) o.areaMin = nn(f.areaMin);
+    var rooms = scanNumber(f.rooms, /(?:стая|стаи|rooms?)$/i), area = scanNumber(f.areaMin, /(?:[мm][²2]|кв\.?\s*м\.?)$/i);
+    if (rooms) o.rooms = rooms; if (area) o.areaMin = area;
     [["payment", PAY], ["timeframe", TIMEF], ["priority", PRIO], ["contactPref", CONTACT], ["floorPref", FLOORP]].forEach(function (x) { var v = pick(x[1], f[x[0]]); if (v) o[x[0]] = v; });
     if (t(f.must)) o.must = t(f.must);
     if (PL && o.city) { o.city = PL.city(o.city); if (o.hood) o.hood = PL.hood(o.city, o.hood); }
@@ -57,9 +73,14 @@
   function attachScan(c, file) {
     if (!file) return Promise.resolve();
     var path = "clients/" + c.id + "/" + Date.now() + "-scan-" + (file.name || "scan").replace(/[^\w.\-]+/g, "_").slice(-60);
+    var uploaded = false;
     return D.upload(path, file).then(function () {
+      uploaded = true;
       return D.put("documents", { client_id: c.id, client: c.name, name: file.name || "Сканиран документ", folder: "Сканиран документ", path: path, mime: file.type, size: file.size, at: new Date().toISOString() });
-    }).then(function () { return log(c, "file-text", "Сканиран документ: " + (file.name || "")); }).catch(function () {});
+    }).then(function () { return log(c, "file-text", "Сканиран документ: " + (file.name || "")); }).then(function () { return ""; }, function () {
+      return uploaded ? "Файлът е качен, но не е потвърден в „Документи“. Проверете досието." :
+        "Файлът не е качен. Опитайте от „Документи“ в досието.";
+    });
   }
   function hoodOpts(city) { return PL ? (PL.PLACES[PL.city(city)] || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") : ""; }
   function edit(c, cat, scanned, scanFile) {
@@ -68,7 +89,7 @@
     var G = U.group;
     var html =
       G("Основна информация", "user", "nd/ph17.jpg",
-        fld({ id: "k-name", label: "Име", icon: "user-round", value: c.name, required: true, wide: true }) +
+        fld({ id: "k-name", label: "Име и фамилия", icon: "user-round", value: c.name, required: true }) +
         fld({ id: "k-phone", label: "Телефон", icon: "phone", value: c.phone, type: "tel", required: true }) +
         fld({ id: "k-mail", label: "Имейл", icon: "mail", value: c.email, type: "email" }) +
         fld({ id: "k-egn", label: "ЕГН", icon: "id-card", value: c.egn }), { lw: 120 }) +
@@ -94,9 +115,9 @@
         fld({ id: "k-source", label: "Източник", icon: "tag", type: "select", value: c.source, options: SOURCES }) +
         fld({ id: "k-notes", label: "Бележки", icon: "file-text", value: c.notes, type: "ta", wide: true, ph: "Изисквания, предпочитания…" }), { lw: 120 });
     U.open({
-      title: isNew ? (scanned ? "Нов клиент – сканиран" : "Нов клиент") : "Редакция – " + c.name, icon: isNew ? "user-plus" : "square-pen", photo: "nd/ph13.jpg", html: html,
+      view: false, title: isNew ? (scanned ? "Нов клиент – сканиран" : "Нов клиент") : "Редакция – " + c.name, icon: isNew ? "user-plus" : "square-pen", photo: "nd/ph13.jpg", html: html,
       required: ["k-name", "k-phone"],
-      ready: function (x) { var cs = x.q("k-city"), hl = x.q("k-hoods"); if (cs && hl) cs.addEventListener("input", function () { hl.innerHTML = hoodOpts(cs.value); }); },
+      ready: function (x) { if(window.NDRecords) window.NDRecords.mount(x,"client"); var cs = x.q("k-city"), hl = x.q("k-hoods"); if (cs && hl) cs.addEventListener("input", function () { hl.innerHTML = hoodOpts(cs.value); }); },
       validate: function (g) {
         var m = g("k-mail");
         if (m && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) return "Проверете имейла.";
@@ -113,9 +134,12 @@
         o.priority = g("k-prio"); o.contactPref = g("k-cpref"); o.nextContact = g("k-next"); o.must = g("k-must");
         if (isNew) o.contact_at = new Date().toISOString();
         return D.put("clients", o).then(function (saved) {
-          return log(saved, isNew ? "user-plus" : "square-pen", isNew ? (scanned ? "Създаден клиент от сканиране" : "Създаден клиент") : "Обновени данни на клиента").then(function () { return isNew ? attachScan(saved, scanFile) : null; }).then(function () {
-            K.say(isNew ? "Клиентът е добавен" : "Промените са запазени");
-            return after(saved);
+          return log(saved, isNew ? "user-plus" : "square-pen", isNew ? (scanned ? "Създаден клиент от сканиране" : "Създаден клиент") : "Обновени данни на клиента").then(function () { return isNew ? attachScan(saved, scanFile) : null; }).then(function (warning) {
+            var result=isNew?"Клиентът е добавен.":"Промените са запазени.";
+            if(isNew && scanFile) result+="\n"+(warning||"Документът е прикачен.");
+            return after(saved).then(function(){K.say(result,warning?12000:6000)},function(){
+              K.say(result+"\nСписъкът не се обнови. Презаредете го преди нов запис.",14000);
+            });
           });
         });
       },
@@ -183,7 +207,7 @@
   function meetings(c) {
     var list = [], editing = null;
     function rows() {
-      var mine = list.filter(function (e) { return e.client_id === c.id || e.client === c.name; })
+      var mine = list.filter(function (e) { return e.client_id ? e.client_id === c.id : !!c.name && e.client === c.name && K.list().filter(function(x){return x.name===c.name}).length===1; })
         .sort(function (a, b) { return (a.date + a.from).localeCompare(b.date + b.from); });
       return section("Срещи и огледи", "calendar-check", mine.map(function (e) {
         var t = (EVT.filter(function (x) { return x[0] === e.type; })[0] || EVT[0])[1];
@@ -351,7 +375,7 @@
     var G = U.group, props = [], ctx;
     var due = function (o) { var a = Number(o.ownerPrice) || 0, b = Number(o.ownerPaid) || 0; return a ? money(Math.max(0, a - b)) + " €" : "—"; };
     function form() {
-      var mine = props.filter(function (p) { return (p.client || "") === c.name || (c.ownerProps || []).indexOf(p.code) >= 0; });
+      var mine = props.filter(function (p) { return p.owner_id ? p.owner_id===c.id : (c.ownerProps || []).indexOf(p.code)>=0 || (!!c.name && p.client===c.name && K.list().filter(function(x){return x.name===c.name}).length===1); });
       return '<div class="wide">' + section("Имоти на собственика (" + mine.length + ")", "house", mine.map(function (p) {
           return row("house", (p.num ? "И#" + p.num + " · " : "") + (p.title || p.code), [p.city, p.hood].filter(Boolean).join(", ") + (p.price ? " · " + money(p.price) + " €" : "") + (p.ownerPrice ? " · към собственика " + money(p.ownerPrice) + " €" : ""), p.status || "",
             '<a href="crm-imoti.html#' + esc(p.id) + '" aria-label="Отвори имота">' + ic("arrow-r") + "</a>");

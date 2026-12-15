@@ -45,7 +45,7 @@
   }
 
   function mount(win) {
-    if (!win || win.__lx) return;
+    if (!win || win.__lx || (win.id === "pwin" && document.documentElement.classList.contains("nc-nav-ready"))) return;
     var stage = win.querySelector(".lx-stage"), hdr = win.querySelector("[data-lx-hdr]");
     if (!stage || !hdr) return;
     win.__lx = 1;
@@ -158,6 +158,7 @@
   window.NDLux.rail = function (side) {
     if (!side || side.__lx) return; side.__lx = 1; side.classList.add("lx-rail");
     [].forEach.call(side.querySelectorAll(".nv"), function (b) {
+      if (document.body.classList.contains("crm-shell") && b.querySelector("svg.i")) return;
       var k = MAP[b.getAttribute("data-nav")]; if (!k) return;
       var s = b.querySelector("svg.i"), im = document.createElement("img"); im.className = "sb-3d"; im.alt = ""; im.decoding = "async"; im.src = IC + "sidebar-" + k + ".webp";
       if (s) s.parentNode.replaceChild(im, s); else b.insertBefore(im, b.firstChild);
@@ -257,7 +258,7 @@
     root.classList.toggle("lx-fw", open.some(function (w) { return w.id === "nd-fwin"; }));
     var pc = document.querySelector(".mwin.lx"); root.classList.toggle("lx-pc", !!pc && !pc.hidden);
     if (!open.length) return;
-    ensureTop();
+    if (!root.classList.contains("nc-nav-ready")) ensureTop();
     open.forEach(function (w) { w.classList.add("lxw"); fitWin(w, m); });
   }
   function schedule(ms) { if (timer) return; timer = setTimeout(run, ms == null ? 20 : ms); }

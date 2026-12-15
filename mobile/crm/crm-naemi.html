@@ -6,10 +6,10 @@
 <script src="crm-zoomfix.js"></script>
 <meta name="theme-color" content="#4a0f18">
 <link rel="expect" href="#page-ready" blocking="render">
-<style>html:not(.ready) #stage,html:not(.ready) #dock{opacity:0}html.ready #stage,html.ready #dock{transition:opacity .18s ease}#dock{z-index:60}
+<style>html:not(.ready) #stage{opacity:0}html.ready #stage{transition:opacity .18s ease}
 </style>
 <title>Управление на наеми · Имоти Надежда</title>
-<link rel="prefetch" href="crm-nachalo.html"><link rel="prefetch" href="crm-klienti.html"><link rel="prefetch" href="crm-imoti.html"><link rel="prefetch" href="crm-brokeri.html"><link rel="prefetch" href="crm-kalendar.html"><link rel="prefetch" href="crm-kompanii.html"><link rel="prefetch" href="crm-sdelki.html"><link rel="prefetch" href="crm-dogovori.html">
+
 <style>
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+20AC,U+2013-2014,U+2018-201E,U+2026}
@@ -152,14 +152,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .act .tm{font:400 17.5px/1 var(--sans);color:#2b1414}
 .act .ch{width:52px;display:grid;place-items:center;font-size:24px;color:#5a0a12}.act .ch svg.i{stroke-width:2.6}
 
-/* ---------- bottom navigation ---------- */
-#dock{position:fixed;left:0;bottom:0;width:100%;z-index:20;pointer-events:none}
-#dockCanvas{position:absolute;left:0;bottom:0;width:1024px;height:160px;transform-origin:0 100%;pointer-events:auto}
-.dock-bg{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,rgba(74,15,26,0) 0%,#4a0f1a 35%,#3d0e17 100%)}
-.nav{position:absolute;left:12px;top:12px;width:1000px;height:110px;border-radius:46px;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 18px;
-  background:linear-gradient(180deg,#8e1a2c 0%,#6a0f1f 30%,#4b0915 70%,#5d0c1a 100%);
-  border:2.5px solid #e6b866;box-shadow:0 0 0 1px rgba(255,230,170,.5),0 0 16px rgba(255,200,120,.45),0 -6px 18px rgba(60,5,15,.35),inset 0 2px 2px rgba(255,170,180,.35)}
-.nav:before{content:'';position:absolute;left:20px;right:20px;top:3px;height:40%;border-radius:40px 40px 10px 10px;background:linear-gradient(180deg,rgba(255,180,190,.18),rgba(255,255,255,0));pointer-events:none}
+/* Команди за страничното меню */
 .nv{position:relative;width:104px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#fff;font:400 17px/1 var(--sans);border-radius:20px;white-space:nowrap}
 .nv svg.i{font-size:38px;stroke-width:1.9;color:#fff}
 .nv.chart svg.i{color:#f2c56a}
@@ -299,7 +292,6 @@ button:active{filter:brightness(.96);transform:translateY(1px)}
 .arow .tm{white-space:nowrap}
 html.locked,html.locked body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.mwin,.mback{transition:none}}
-#dock{z-index:50}
 
 /* ================= DESKTOP (same file, same sections, same order) ================= */
 html.desk,html.desk body{height:100%;overflow:hidden}
@@ -431,10 +423,8 @@ html.desk .plist{height:var(--lh,640px);overflow-y:auto;padding:12px 14px 10px 1
 /* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
 @view-transition{navigation:auto}
 body{background:#efc19c}
-#dock{view-transition-name:crm-dock}
 ::view-transition-old(root){animation:crmOut .22s ease both}
 ::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-::view-transition-group(crm-dock){animation-duration:.3s}
 @keyframes crmOut{to{opacity:0}}
 @keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
 html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
@@ -963,10 +953,24 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
-<link rel="stylesheet" href="crm-v3-naemi.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
+<link rel="stylesheet" href="crm-v3-naemi.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav3"/>
 <link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
+<link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
+<link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-secondary.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
+<link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
+<link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
+<link rel="stylesheet" href="nd-section-fit.css?v=20261215nav3">
+<link rel="stylesheet" href="nd-rent-summary.css?v=20261215nav2">
+<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-detail-controls.js?v=20261215nav2"></script>
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 </head>
-<body>
+<body class="nd-frame nd-rent crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -1064,13 +1068,20 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <symbol id="link" viewBox="0 0 24 24"> <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
 <symbol id="globe" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10"/> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/> <path d="M2 12h20"/></symbol>
 <symbol id="funnel" viewBox="0 0 24 24"> <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"> <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/> <circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"> <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
   </defs>
 </svg>
 <div id="stage">
 <div id="canvas" class="flowcv ocv">
 
   <section class="abs top ctop otop" aria-label="Управление на наеми">
-    <img class="abs photo" src="assets/k-keys.jpg" alt="">
+    <a class="nd-head-nc" href="crm-nc.html"><img src="/mobile/nd-visual/buildings.svg" alt="">Ново строителство<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" loading="lazy" fetchpriority="low" decoding="async" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -1078,7 +1089,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       <path d="M0 74 C 0 56 10 47 30 46 L 438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236 Z" fill="url(#creamg)"/>
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
     <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
@@ -1128,6 +1139,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     <form class="fcv" id="fcv" novalidate>
       <header class="f-bar"><svg class="i" id="f-ic"><use href="#key-round"/></svg><h2 id="f-title">Нов наем</h2></header>
       <div class="f-photo" id="f-photo"></div>
+      <div class="nr-host nr-bar" id="nr-edit-host"></div>
       <div class="f-body" id="f-body"></div>
       <p class="ev-err" id="f-err" role="alert"></p>
       <div class="ev-acts">
@@ -1140,52 +1152,19 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 </section>
 
 <!-- ============ BOTTOM NAVIGATION (fixed) ============ -->
-<div id="dock">
-  <div id="dockCanvas">
-    <div class="dock-bg"></div>
-    <nav class="nav" aria-label="Основна навигация">
-      <button class="nv" data-nav="Начало" data-href="crm-nachalo.html"><svg class="i"><use href="#house"/></svg><span>Начало</span></button>
-      <button class="nv on" aria-current="page" data-nav="Имоти" data-href="crm-imoti.html"><svg class="i"><use href="#house"/></svg><span>Имоти</span></button>
-      <button class="nv" data-nav="Клиенти" data-href="crm-klienti.html"><svg class="i"><use href="#users"/></svg><span>Клиенти</span></button>
-      <button class="nv" data-nav="Брокери" data-href="crm-brokeri.html"><svg class="i"><use href="#contact-round"/></svg><span>Брокери</span></button>
-      <button class="nv" data-nav="Календар" data-href="crm-kalendar.html"><svg class="i"><use href="#calendar"/></svg><span>Календар</span></button>
-      <button class="nv" data-nav="Компании" data-href="crm-kompanii.html"><svg class="i"><use href="#building-2"/></svg><span>Компании</span></button>
-      <button class="nv" data-nav="Сделки" data-href="crm-sdelki.html"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span></button>
-      <button class="nv" data-nav="Договори" data-href="crm-dogovori.html"><svg class="i"><use href="#file-pen"/></svg><span>Договори</span></button>
-      <button class="nv chart" data-nav="Запитвания" aria-haspopup="menu" title="Запитвания и кандидатури"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Запитвания</span></button>
-    </nav>
-    <div class="home-ind" aria-hidden="true"></div>
-  </div>
-</div>
 <div class="toast" id="toast" role="status"></div>
-<script>
-/* smooth navigation between CRM pages: native cross-page transition where supported, a soft fade elsewhere */
-(function(){
-  var root=document.documentElement,vt=('onpagereveal' in window);
-  if(!vt)root.classList.add('no-vt');
-  window.goTo=function(url){
-    if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
-  };
-  addEventListener('pageshow',function(){root.classList.remove('leaving')});
-  /* nav-capture: the bottom menu always navigates, even if a page script fails */
-  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
-  document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
-  });
-})();
-</script>
+<script src="crm-router.js?v=20261215nav3"></script>
+<script src="ted-react.js?v=20261214dw2"></script>
 <script src="crm-data.js"></script>
-<script src="crm-me.js"></script>
-<script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
-<script src="crm-doclists.js"></script>
-<script src="crm-global.js"></script>
+<script src="crm-me.js?v=20261215nav3"></script>
+<script src="crm-ui.js?v=20261215nav3"></script>
+<script src="crm-lux.js?v=20261215nav2"></script>
+<script src="crm-doclists.js?v=20261215nav3"></script>
+<script src="crm-global.js?v=20261215nav3"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js"></script>
+<script src="crm-inquiries.js?v=20261215nav3"></script>
 <script src="crm-chatheads.js"></script>
-<script src="crm-dictate.js"></script>
+<script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
@@ -1193,8 +1172,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <script>
 (function(){
   'use strict';
-  var W=1024,DOCK=160,root=document.documentElement,stage=document.getElementById('stage'),canvas=document.getElementById('canvas'),
-      dock=document.getElementById('dock'),dockC=document.getElementById('dockCanvas');
+  var W=1024,root=document.documentElement,stage=document.getElementById('stage'),canvas=document.getElementById('canvas');
   var $=function(id){return document.getElementById(id)};
   var img=function(n){return (window.IMG&&window.IMG[n])||('assets/'+n)};
   var ic=function(n){return '<svg class="i"><use href="#'+n+'"/></svg>'};
@@ -1220,20 +1198,16 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   var monName=function(k){var p=String(k).split('-');return MON[(+p[1]||1)-1]+' '+p[0]};
   function status(r){
     if(r.listed==='free')return 'free';
-    if(r.listed==='rented')return 'rented';
-    if(r.end&&r.end<today())return 'end';
-    if(!r.tenant)return 'free';
-    var paid=(r.payments||[]).some(function(p){return p.month===ym()});
-    if(!paid&&new Date().getDate()>=(num(r.payDay)||1))return 'due';
-    return 'rented';
+    if(r.end&&r.end<today())return r.listed==='rented'?'rented':'end';
+    if(!r.tenant&&r.listed!=='rented')return 'free';
+    var gap=daysToPay(r);
+    return gap!==null&&gap<=0?'due':'rented';
   }
   var ST_TXT={rented:'Отдаден',due:'Чака плащане',free:'Свободен',end:'Изтекъл'};
   /* филтър по статус (Вариант 3): активен, изтича до 30 дни, приключил + чака плащане / свободен */
   var CHIPS=[['','Всички'],['active','Активни'],['soon','Изтичат до 30 дни'],['end','Приключили'],['due','Чакат плащане'],['free','Свободни']];
   function in30(){var d=new Date();d.setDate(d.getDate()+30);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
   function stMatch(r,f){var s=status(r);if(f==='active')return s==='rented'||s==='due';if(f==='soon')return (s==='rented'||s==='due')&&!!r.end&&r.end<=in30();return s===f}
-  /* златна плочка (Вариант 3): кръгла златна иконка, стойност, етикет */
-  var vt=function(icn,val,lab){return '<div class="v3-spec"><span class="si">'+ic(icn)+'</span><div><b'+(val?'':' class="emp"')+'>'+esc(val||'—')+'</b><span>'+esc(lab)+'</span></div></div>'};
   /* Bulgarian amount in words (евро) for receipts */
   function words(n){
     n=Math.floor(Math.abs(n));if(!n)return 'нула';
@@ -1271,15 +1245,25 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     while(s.length>3){out='\u00A0'+s.slice(-3)+out;s=s.slice(0,-3)}
     return (x<0?'-':'')+s+out+' €';
   }
-  function nextDueDate(r){
-    var day=Math.min(31,Math.max(1,num(r.payDay)||1)),now=new Date(),y=now.getFullYear(),m=now.getMonth(),d=now.getDate();
-    var due=new Date(y,m,day);if(due.getDate()!==day)due=new Date(y,m+1,0);
-    var t0=new Date(y,m,d);
-    if(due<t0){due=new Date(y,m+1,day);if(due.getDate()!==day)due=new Date(y,m+2,0)}
-    return due;
+  /* Преглед според отбелязаните месеци. Без промяна на вноски. */
+  function monthDue(r,k){
+    if(!k)return null;
+    var dt=new Date(k+'-01T00:00:00'),day=Math.max(1,Math.min(31,num(r.payDay)||1));
+    if(isNaN(dt))return null;
+    dt.setDate(Math.min(day,new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate()));
+    if(r.start&&k===String(r.start).slice(0,7))dt.setDate(Math.max(dt.getDate(),num(String(r.start).slice(8,10))));
+    return dt;
   }
-  function daysToPay(r){var due=nextDueDate(r),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());return Math.max(0,Math.round((due-t0)/864e5))}
-  function dueLabel(r){var due=nextDueDate(r);return String(due.getDate()).padStart(2,'0')+'.'+String(due.getMonth()+1).padStart(2,'0')+'.'+due.getFullYear()}
+  function deltaDays(dt){return dt?Math.round((dt-new Date(today()+'T00:00:00'))/864e5):null}
+  function nextDueDate(r){return monthDue(r,nextUnpaidMonth(r))}
+  function daysToPay(r){return deltaDays(nextDueDate(r))}
+  function dueLabel(r){var due=nextDueDate(r);return due?due.toLocaleDateString('bg-BG',{day:'2-digit',month:'2-digit',year:'numeric'}):''}
+  function dueSummary(r,s,days){
+    var active=(s==='due'||s==='rented')&&!(r.end&&r.end<today()),valid=active&&days!==null,late=valid&&days<0;
+    var label=!active?'Без падеж':!valid?'Платен срок':late?'дни просрочие':days===0?'Падеж днес':'дни до плащане';
+    var d=valid?Math.abs(days):'—';
+    return '<div class="r-due'+(late?' nd-over':valid?' nd-coming':'')+'"><b class="r-days" data-t="'+d+'">'+d+'</b><span class="r-due-copy"><span class="r-lab">'+ic('clock')+label+'</span><small>'+(valid?(late?'Падеж · ':'Следващ падеж · ')+esc(dueLabel(r)):active?'Всички месеци':ST_TXT[s])+'</small></span></div>';
+  }
   function paidInfo(r){var ps=r.payments||[];return {n:ps.length,sum:ps.reduce(function(a,p){return a+num(p.amount||r.rent)},0)}}
   function remainInfo(r){
     var rent=num(r.rent),months=12;
@@ -1296,8 +1280,8 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(r.start){var p=String(r.start).split('-');d=new Date(+p[0],(+p[1]||1)-1,1)}
     else d=new Date(new Date().getFullYear(),new Date().getMonth(),1);
     if(r.end){var e=String(r.end).split('-');end=new Date(+e[0],(+e[1]||1)-1,1)}
-    else end=new Date(d.getFullYear()+2,d.getMonth(),1);
-    for(var i=0;i<48;i++){
+    else end=new Date(d.getFullYear(),d.getMonth()+Object.keys(have).length+1,1);
+    for(var i=0;i<=Object.keys(have).length;i++){
       if(d>end)return null;
       var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
       if(!have[k])return k;
@@ -1316,6 +1300,8 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   function isActive(r){var s=status(r);return s==='rented'||s==='due'}
   function monBadge(r){
     if(!isActive(r))return '';
+    if(r.end&&r.end<today())return '<p class="r-mon no">'+ic('calendar')+'Изтекъл срок · '+esc(bgd(r.end))+'</p>';
+    if(r.start&&r.start>today())return '<p class="r-mon no">'+ic('calendar')+'От '+esc(bgd(r.start))+'</p>';
     var p=payNow(r);
     if(p.paid)return '<p class="r-mon ok">'+ic('circle-check')+'<span>Платено за '+monName(p.k)+(p.upto!==p.k?'<small>и напред до '+monName(p.upto)+'</small>':'')+'</span></p>';
     return '<p class="r-mon no">'+ic('circle-x')+'<span>Неплатено за '+monName(p.k)+(p.last?'<small>последно платено: '+monName(p.last)+'</small>':'')+'</span></p>';
@@ -1328,11 +1314,13 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(r.start){p=String(r.start).split('-');a=new Date(+p[0],(+p[1]||1)-1,1)}else a=new Date(cur.getFullYear(),cur.getMonth()-5,1);
     if(r.end){p=String(r.end).split('-');b=new Date(+p[0],(+p[1]||1)-1,1)}else{var m=a>cur?a:cur;b=new Date(m.getFullYear(),m.getMonth()+6,1)}
     if(b<a)b=new Date(a);
-    var n=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()+1;
-    if(n>24){var a2=new Date(cur.getFullYear(),cur.getMonth()-11,1);if(a2>a)a=a2;var b2=new Date(a.getFullYear(),a.getMonth()+23,1);if(b2<b)b=b2}
     var have={};(r.payments||[]).forEach(function(x){have[x.month]=1});
-    var out=[],d=new Date(a),ck=ym(cur);
-    for(var i=0;i<24&&d<=b;i++){var k=ym(d);out.push({k:k,m:MON[d.getMonth()],y:d.getFullYear(),st:have[k]?'ok':(k===ck?'cur':(k<ck?'late':'fut'))});d.setMonth(d.getMonth()+1)}
+    var out=[],d=new Date(a);
+    while(d<=b){
+      var k=ym(d),left=deltaDays(monthDue(r,k));
+      out.push({k:k,m:MON[d.getMonth()],y:d.getFullYear(),left:left,st:have[k]?'ok':left<0?'late':left===0?'cur':'fut'});
+      d.setMonth(d.getMonth()+1);
+    }
     return out;
   }
   function markMonth(r,k){
@@ -1386,15 +1374,15 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       ctrls.forEach(function(el){if(el.dataset.l==null)el.dataset.l=parseFloat(getComputedStyle(el).left);el.style.left=(Wc-1024+(+el.dataset.l))+'px'});
       var extra=($('r-filt').offsetHeight||76)+($('r-stats').offsetHeight||102);
       root.style.setProperty('--xL',xL+'px');root.style.setProperty('--lh',(Hc-Hh-18-62-22-extra-(window.NDRAIL?24:162)-10)+'px');
-      dockC.style.transform='scale('+k+')';dockC.style.left=((vw-1024*k)/2)+'px';stage.style.paddingBottom='0px';
-      dock.style.height=(DOCK*k)+'px';root.style.setProperty('--dockH',(window.NDRAIL?0:118*k)+'px');
+      stage.style.paddingBottom='0px';
+      
     }else{
       canvas.style.width=canvas.style.height=canvas.style.paddingTop='';top.style.height='';
       texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
       var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W,off=((root.clientWidth-(window.NDRAIL||0))-vw2)/2;
       canvas.style.zoom=k2;canvas.style.marginLeft=(off/k2)+'px';
-      dockC.style.transform='scale('+k2+')';dockC.style.left=off+'px';
-      dock.style.height=(DOCK*k2)+'px';stage.style.paddingBottom=(DOCK*k2)+'px';root.style.setProperty('--dockH',(118*k2)+'px');
+      
+      stage.style.paddingBottom='var(--nc-dock-h,62px)';
     }
     if(typeof sizeCards==='function'&&$('olist').children.length)sizeCards();
     if(typeof popOd==='function')try{popOd()}catch(x){}
@@ -1452,10 +1440,10 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     $('olist').innerHTML=list.length?list.map(function(r){var s=status(r),days=daysToPay(r),paid=paidInfo(r),rem=remainInfo(r),per=perLabel(r),amt=eurCard(r.rent),got=eurCard(paid.sum);
       return '<article class="oc'+(r.id===sel?' on':'')+'" tabindex="0" data-id="'+r.id+'" aria-expanded="'+(r.id===sel)+'" aria-label="'+esc(r.title)+'">'+
         '<span class="op" style="background-image:url('+photoOf(r)+')"></span><span class="oi">'+ic('key-round')+'</span>'+
-        '<h3 class="on2">'+titleHtml(r)+'</h3><button type="button" class="rpill '+s+'" data-toggle-status>'+ST_TXT[s]+'</button>'+
+        '<h3 class="on2">'+titleHtml(r)+'</h3><button type="button" class="rpill '+s+'" data-toggle-status>'+(s==='due'&&days<0?'Просрочен':ST_TXT[s])+'</button>'+
         '<p class="oca">'+esc(r.city||'')+'</p>'+monBadge(r)+
         '<div class="om">'+
-          '<div class="r-due"><b class="r-days" data-t="'+days+'">'+days+'</b><span class="r-due-copy"><span class="r-lab">'+ic('clock')+'дни до плащане</span><small>Следващ падеж: '+esc(dueLabel(r))+'</small></span></div>'+
+          dueSummary(r,s,days)+
           '<div class="r-ten"><span class="r-lab">'+ic('user')+'Наемател</span><b>'+esc(r.tenant||'—')+'</b></div>'+
           '<div class="r-per"><span class="r-lab">'+ic('calendar')+'Период на договора</span><b>'+esc(per||'—')+'</b></div>'+
           '<div class="r-got" data-act="paid" role="button" tabindex="0"><span class="r-lab">'+ic('mail')+'Получено до момента</span><b class="r-got-n" data-t="'+esc(got)+'">'+esc(got)+'</b><small>'+paid.n+' платени наема · остатък '+esc(eurCard(rem.remain))+'</small></div>'+
@@ -1470,76 +1458,108 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   var FK={contract:{label:'Договор за наем',icon:'file-pen'},rent:{label:'Наем / плащане',icon:'coins'},receipt:{label:'Разписка',icon:'file-text'},other:{label:'Друг документ',icon:'file-text'}};
   /* калкулатор: изборът (50% / 10%) и таксата поддръжка се пазят към самия наем; „За собственика“ се смята веднага */
   function calcOf(r){if(!r.calc||typeof r.calc!=='object')r.calc={c50:calc.c50,m10:calc.m10};return r.calc}
+  /* Прегледът чете текущия наем. Секциите отварят съществуващата форма. */
+  function rentAmount(n){
+    var value=num(n);
+    return value.toLocaleString('bg-BG',{useGrouping:'always',minimumFractionDigits:value%1?2:0,maximumFractionDigits:2})+'\u00a0€';
+  }
+  function rentValue(label,value,cls,href){
+    var text=esc(value==null||value===''?'—':value);
+    if(href)text='<a href="'+esc(href)+'">'+text+'</a>';
+    return '<div class="nc-value '+(cls||'')+'"><span>'+esc(label)+'</span><strong>'+text+'</strong></div>';
+  }
+  function rentZone(icon,title,field,content){
+    return '<section class="nc-zone"><header class="nc-readhead"><h3>'+ic(icon)+esc(title)+'</h3>'+
+      '<button class="nc-edit" type="button" data-edit="'+field+'" aria-label="Редакция на '+esc(title)+'">'+ic('pencil')+'Редакция</button></header>'+
+      '<div class="nc-values">'+content+'</div></section>';
+  }
   function calcRows(r){
     var cc=calcOf(r),rent=num(r.rent),c=rent*0.5,m=rent*0.1,mt=num(r.maint),rows=[];
-    rows.push('<div class="rr">'+ic('coins')+'Наемателят плаща всеки месец<b>'+eur(rent)+'</b></div>');
-    if(cc.c50)rows.push('<div class="rr">'+ic('handshake')+'Нашата комисионна – половин наем, веднъж<b>'+eur(c)+'</b></div>');
-    if(cc.m10)rows.push('<div class="rr">'+ic('briefcase-business')+'Нашата такса управление – 10% всеки месец<b>− '+eur(m)+'</b></div>','<div class="rr">'+ic('calendar-days')+'Такса управление за 1 година<b>'+eur(m*12)+'</b></div>');
-    if(mt>0)rows.push('<div class="rr">'+ic('settings')+'Такса поддръжка – всеки месец<b>− '+eur(mt)+'</b></div>');
-    if(cc.m10||mt>0){var own=rent-(cc.m10?m:0)-mt;rows.push('<div class="rr own">'+ic('user-round')+'Превеждаме на собственика всеки месец<b>'+eur(own)+'</b></div>');
-      if(cc.m10)rows.push('<div class="rr">'+ic('calendar-days')+'Собственикът получава за 1 година<b>'+eur(own*12)+'</b></div>')}
+    rows.push(rentValue('Наемателят плаща всеки месец',rentAmount(rent),'nc-wide nc-key'));
+    if(cc.c50)rows.push(rentValue('Комисионна 50% · еднократно',rentAmount(c),'nc-wide'));
+    if(cc.m10)rows.push(rentValue('Управление 10% · на месец','− '+rentAmount(m)),rentValue('Управление за 1 година',rentAmount(m*12)));
+    if(mt>0)rows.push(rentValue('Поддръжка на месец','− '+rentAmount(mt),'nc-wide'));
+    if(cc.m10||mt>0){var own=rent-(cc.m10?m:0)-mt;rows.push(rentValue('За собственика на месец',rentAmount(own),cc.m10?'nc-key':'nc-wide nc-key'));
+      if(cc.m10)rows.push(rentValue('За собственика за 1 година',rentAmount(own*12)))}
     var rem=remainInfo(r);
-    rows.push('<div class="rr">'+ic('mail')+'Получено досега от наемателя<b>'+eur(paidInfo(r).sum)+'</b></div>');
-    rows.push('<div class="rr">'+ic('clock')+'Остава да се получи до края на договора<b>'+eur(rem.remain)+'</b></div>');
-    if(cc.c50||cc.m10)rows.push('<div class="rr tot">'+ic('calculator')+'Печелим ние (агенцията)'+(cc.m10?' – първия месец':'')+'<b>'+eur((cc.c50?c:0)+(cc.m10?m:0))+'</b></div>');
-    else rows.push('<p class="hint">Изберете какво взимаме: комисионна, управление или и двете. Смята се само върху месечния наем.</p>');
+    rows.push(rentValue('Получено от наемателя',rentAmount(paidInfo(r).sum)));
+    rows.push(rentValue('Остатък до края на договора',rentAmount(rem.remain)));
+    if(cc.c50||cc.m10)rows.push(rentValue('За агенцията'+(cc.m10?' през първия месец':''),rentAmount((cc.c50?c:0)+(cc.m10?m:0)),'nc-key nc-wide'));
+    else rows.push(rentValue('За агенцията','Няма избрана комисионна или управление.','nc-wide'));
     return rows.join('');
   }
   function calcHtml(r){
     var cc=calcOf(r),mt=num(r.maint);
     return '<div class="r-calc"><button type="button" class="r-cb'+(cc.c50?' on':'')+'" data-calc="c50" aria-pressed="'+!!cc.c50+'">'+ic('handshake')+'50% Комисионна</button>'+
       '<button type="button" class="r-cb'+(cc.m10?' on':'')+'" data-calc="m10" aria-pressed="'+!!cc.m10+'">'+ic('briefcase-business')+'10% Управление</button></div>'+
-      '<label class="r-mt">'+ic('settings')+'<span>Такса поддръжка / месец</span><input type="number" inputmode="decimal" min="0" step="any" data-maint value="'+(mt>0?esc(String(mt)):'')+'" placeholder="0" aria-label="Такса поддръжка на месец"><em>€</em></label>'+
-      '<div class="r-res" id="r-res">'+calcRows(r)+'</div>';
+      '<label class="r-mt">'+ic('settings')+'<span>Такса поддръжка / месец</span><input type="number" inputmode="decimal" min="0" step="any" data-maint value="'+(mt>0?esc(String(mt)):'')+'" placeholder="0" aria-label="Такса поддръжка на месец"><em>€</em></label>';
   }
-  function renderDet(){renderDet0();if(typeof popOd==='function')popOd()}
+  function renderDet(){
+    var hash=sel?'#'+encodeURIComponent(sel):'';
+    if(rentalState==='ready'&&location.hash!==hash)history.replaceState(history.state,'',location.pathname+location.search+hash);
+    renderDet0();if(typeof popOd==='function')popOd()
+  }
   function renderDet0(){
     var r=rents.filter(function(x){return x.id===sel})[0],box=$('odet');
     if(!r){box.innerHTML='';return}
-    var tp=typeOf(r.type),s=status(r),thisPaid=(r.payments||[]).some(function(p){return p.month===ym()});
-    var paid=paidInfo(r),rem=remainInfo(r),amt=eurCard(r.rent),got=eurCard(paid.sum);
-    var row=function(icn,v,href){return v?(href?'<a href="'+href+'">'+ic(icn)+esc(v)+'</a>':'<span>'+ic(icn)+esc(v)+'</span>'):'<span>'+ic(icn)+'<em>няма данни</em></span>'};
+    var tp=typeOf(r.type),s=status(r);
+    var paid=paidInfo(r),rem=remainInfo(r),amt=rentAmount(r.rent),got=rentAmount(paid.sum);
     var tel=function(p){return p?'tel:'+String(p).split(/[,;]/)[0].replace(/[^\d+]/g,''):''};
     var files=r.files||[];
     var per=(r.start||r.end)?(bgd(r.start)||'…')+' – '+(bgd(r.end)||'безсрочен'):'';
-    var kv=function(icn,lab,v,href){return '<div class="v3-kv">'+ic(icn)+'<span class="k">'+esc(lab)+'</span>'+
-      (v?(href?'<a class="v" href="'+href+'">'+esc(v)+'</a>':'<span class="v">'+esc(v)+'</span>'):'<span class="v emp" data-edit role="button" tabindex="0">+ добави</span>')+'</div>'};
+    var typeLabel=r.type==='apt'?'Апартамент':r.type;
+    var contact=r.tenantMail?rentValue('Имейл',r.tenantMail,'nc-wide','mailto:'+encodeURIComponent(r.tenantMail).replace(/%40/g,'@')):'';
     var nextM=nextUnpaidMonth(r),pn=payNow(r),dd=thisDue(r);
-    var nowHtml=isActive(r)?'<div class="r-now '+(pn.paid?'ok':'no')+'">'+ic(pn.paid?'circle-check':'circle-x')+'<div class="r-now-t"><b>'+(pn.paid?'Платено за ':'Не е платено за ')+monName(pn.k)+'</b><span>'+
+    var nowHtml=isActive(r)&&(!r.start||r.start<=today())&&(!r.end||r.end>=today())?'<div class="r-now '+(pn.paid?'ok':'no')+'">'+ic(pn.paid?'circle-check':'circle-x')+'<div class="r-now-t"><b>'+(pn.paid?'Платено за ':'Не е платено за ')+monName(pn.k)+'</b><span>'+
       (pn.paid?(pn.upto!==pn.k?'Платено е напред до '+monName(pn.upto):'Всичко е наред за този месец'):(dd.late?'Трябваше да плати на ':'Трябва да плати до ')+dd.txt)+'</span></div>'+
       (pn.paid?'':'<button type="button" class="r-now-b" data-paymon="'+pn.k+'">'+ic('check')+'Отбележи платено</button>')+'</div>':'';
     var mons=monthsOf(r),MST={ok:'платен',late:'неплатен',cur:'този месец',fut:'предстои'};
+    var same=box.dataset.rent===String(r.id),docs=same&&box.querySelector('.nd-rdocs[open]'),months=same&&box.querySelector('.nd-rpay[open]');
+    var feesOpen=same&&$('r-calc')&&!$('r-calc').hidden;
+    box.dataset.rent=r.id;
+    var prop=r.prop?encodeURIComponent(String(r.prop)):'';
+    function caption(m){return m.st==='cur'?'днес':m.st==='fut'?'след '+m.left+(m.left===1?' ден':' дни'):MST[m.st]}
     box.innerHTML='<div class="od-card">'+
       '<span class="op" style="background-image:url('+photoOf(r)+')"></span>'+
       '<header class="od-h">'+ic('key-round')+'<h2>'+esc(r.title||'Наем')+'</h2>'+
         '<button type="button" class="rpill '+s+'" data-toggle-status>'+ST_TXT[s]+'</button>'+
-        '<button type="button" class="v3-edit" data-edit aria-label="Редактирай наема" title="Редактирай">'+ic('pencil')+'<span>Редактирай</span></button>'+
+        '<button type="button" class="v3-edit" data-edit="f-name" aria-label="Редактирай наема" title="Редактирай">'+ic('pencil')+'<span>Редактирай</span></button>'+
         (desk?'<button type="button" data-collapse aria-label="Затвори" title="Затвори">'+ic('x')+'</button>':'<button type="button" data-collapse aria-label="Свий" title="Свий">'+ic('chevron-up')+'</button>')+'</header>'+
       '<div class="od-secs">'+nowHtml+
-      '<div class="v3-specs r-specs">'+vt('coins',eur(r.rent),'Наем / месец')+vt('shield',num(r.deposit)?eur(r.deposit):'','Депозит')+vt('calendar',per,'Период')+vt('user-round',r.tenant||'','Наемател')+'</div>'+
-      '<section class="od-sec v3-info"><h3 class="v3-st">'+ic(tp.icon)+'Данни за наема</h3><div class="v3-rows">'+
-        kv('pin','Адрес',[r.city,r.hood,r.address].filter(Boolean).join(', '))+kv(tp.icon,'Имот',[r.type,r.rooms?r.rooms+' стаи':'',r.area?r.area+' м²':''].filter(Boolean).join(' • '))+
-        kv('user','Собственик (наемодател)',r.owner)+kv('phone','Тел. собственик',r.ownerPhone,tel(r.ownerPhone))+
-        kv('user-round','Наемател (живее в имота)',r.tenant)+kv('phone','Тел. наемател',r.tenantPhone,tel(r.tenantPhone))+
-        kv('calendar-check','Плаща всеки месец на',num(r.payDay)?num(r.payDay)+'-о число':'')+'</div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('calculator')+'Кой колко получава</h3><div class="r-box" id="r-calc">'+calcHtml(r)+'</div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('file-text')+'Документи ('+files.length+')</h3><div class="r-box">'+
+      '<div class="nc-readout">'+
+      rentZone(tp.icon,'Имот','f-name',
+        rentValue('Адрес',[r.city,r.hood,r.address].filter(Boolean).join(', '),'nc-wide')+
+        rentValue('Тип имот',typeLabel)+rentValue('Стаи',r.rooms)+rentValue('Площ',r.area?r.area+' м²':'','nc-wide'))+
+      rentZone('file-pen','Наем и договор','f-rent',
+        rentValue('Месечен наем',rentAmount(r.rent),'nc-key')+rentValue('Депозит',r.deposit==null||r.deposit===''?'':rentAmount(r.deposit))+
+        rentValue('Период',per)+rentValue('Ден за плащане',num(r.payDay)?num(r.payDay)+'-о число':'')+
+        (r.notes?rentValue('Бележки',r.notes,'nc-wide'):''))+
+      rentZone('user-round','Наемател','f-tenant',
+        rentValue('Име',r.tenant)+rentValue('Телефон',r.tenantPhone,'',tel(r.tenantPhone))+contact)+
+      rentZone('user','Наемодател','f-owner',
+        rentValue('Име',r.owner)+rentValue('Телефон',r.ownerPhone,'',tel(r.ownerPhone)))+
+      '<section class="nc-zone"><header class="nc-readhead"><h3>'+ic('calculator')+'Кой колко получава</h3>'+
+        '<button type="button" class="nc-edit" data-edit-fees aria-expanded="'+!!feesOpen+'" aria-controls="r-calc">'+ic('pencil')+'<span>'+(feesOpen?'Готово':'Редакция')+'</span></button></header>'+
+        '<div id="r-calc"'+(feesOpen?'':' hidden')+'>'+calcHtml(r)+'</div><div class="nc-values" id="r-res">'+calcRows(r)+'</div></section></div>'+
+      '<details class="od-sec nd-rdocs"'+(docs?' open':'')+'><summary class="v3-st">'+ic('file-text')+'Документи ('+files.length+')</summary><div class="r-box">'+
+        '<div class="nd-routes">'+(prop?'<a href="crm-imoti.html#'+prop+'">'+ic('house')+' Към имота</a>':'')+'<a href="crm-dogovori.html#kind=rent'+(prop?'&amp;prop='+prop:'')+'">'+ic('file-pen')+' Проект на договор</a></div>'+
         '<div class="r-slots">'+['contract','rent','other'].map(function(k){return '<label class="r-slot">'+ic(FK[k].icon)+FK[k].label+'<small>Прикачи файл</small><input type="file" data-up="'+k+'" multiple></label>'}).join('')+'</div>'+
         '<div class="r-files">'+(files.length?files.map(function(f,i){var k=FK[f.kind]||FK.other;
           return '<div class="r-file">'+ic(k.icon)+'<span class="fn"><b>'+esc(f.name)+'</b><span>'+k.label+' • '+bgd(f.at)+'</span></span>'+
             '<button type="button" data-open="'+i+'" aria-label="Отвори" title="Отвори">'+ic('link')+'</button><button type="button" data-rm="'+i+'" aria-label="Премахни" title="Премахни">'+ic('trash-2')+'</button></div>'}).join('')
-          :'<p class="r-none">Няма прикачени документи.</p>')+'</div></div></section>'+
-      '<section class="od-sec"><h3 class="v3-st">'+ic('calendar-days')+'Плащания по месеци</h3><div class="r-box">'+
-        '<div class="r-months">'+mons.map(function(m){return '<button type="button" class="r-m '+m.st+'" data-mon="'+m.k+'" aria-label="'+esc(monName(m.k)+' – '+MST[m.st])+'"><b>'+m.m+'</b><small>'+m.y+'</small><em>'+ic(m.st==='ok'?'circle-check':(m.st==='late'?'circle-x':'clock'))+MST[m.st]+'</em></button>'}).join('')+'</div>'+
+          :'<p class="r-none">Няма прикачени документи.</p>')+'</div></div></details>'+
+      '<details class="od-sec nd-rpay"'+(months?' open':'')+'><summary class="v3-st">'+ic('calendar-days')+'Плащания по месеци</summary><div class="r-box">'+
+        '<div class="nd-period">'+esc(per||'Без посочен срок')+'</div>'+
+        '<div class="r-months">'+mons.map(function(m){return '<button type="button" class="r-m '+m.st+'" data-mon="'+m.k+'" aria-label="'+esc(monName(m.k)+' – '+caption(m))+'"><b>'+m.m+'</b><small>'+m.y+'</small><em>'+ic(m.st==='ok'?'circle-check':(m.st==='late'?'circle-x':'clock'))+caption(m)+'</em></button>'}).join('')+'</div>'+
         '<p class="r-mhint">Натиснете месец, за да го отбележите като платен.</p>'+
         '<div class="r-acts"><button type="button" class="ba hot" data-act="paid">'+ic('circle-check')+(nextM?'Платено за '+monName(nextM):'Всичко е платено')+'</button>'+
         '<button type="button" class="ba" data-act="rentrec">'+ic('file-text')+'Разписка за наем</button>'+
         '<button type="button" class="ba" data-act="deprec">'+ic('shield')+'Разписка за депозит</button>'+
         '<button type="button" class="ba" data-act="deprel">'+ic('coins')+'Връщане на депозит</button>'+
         '<button type="button" class="ba wide" data-act="handover">'+ic('key-round')+'Приемо-предавателен протокол</button></div>'+
-        '</div></section>'+
+        '</div></details>'+
       '</div>'+
-      '<div class="r-fee od-fee"><b class="r-amt" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span><small class="r-rent-l">получено '+esc(got)+' · остатък '+esc(eurCard(rem.remain))+'</small></div>'+
+      '<div class="r-fee od-fee"><b class="r-amt" data-t="'+esc(amt)+'"><span>'+esc(amt)+'</span></b><span class="r-fee-l">Месечен наем</span><small class="r-rent-l">получено '+esc(got)+' · остатък '+esc(rentAmount(rem.remain))+'</small></div>'+
       '</div>';
   }
   /* компютър: картата на наема излиза като отделна карта в средата на екрана, не отстрани */
@@ -1558,7 +1578,12 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     opop.style.top=Math.max(20,(Hc-dh-Math.min(opop.offsetHeight,mh))/2)+'px';
     if(wasHidden)requestAnimationFrame(function(){oback.classList.add('show');opop.classList.add('show')});
   }
+  $('odet').addEventListener('toggle',function(e){if(e.target.matches('details.od-sec'))requestAnimationFrame(popOd)},true);
   function closeOd(){sel=null;renderList();renderDet()}
+  window.addEventListener('nd-rentals-list',function(){
+    if(!canSwitchRecord())return;
+    closeOd();scrollTo({top:0,behavior:'smooth'});
+  });
   oback.addEventListener('click',closeOd);
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!opop.hidden&&fwin.hidden){e.preventDefault();closeOd()}});
   function select(id,scroll){
@@ -1578,13 +1603,19 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     if(e.target.matches('[data-toggle-status],[data-act="paid"]')){e.preventDefault();e.target.click();return}
     if(e.target.classList.contains('oc'))e.target.click()
   });
-  $('odet').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.matches('.v3-kv [data-edit]')){e.preventDefault();e.target.click()}});
   $('odet').addEventListener('click',function(e){
     var r=cur();if(!r)return;
     if(e.target.closest('[data-collapse]')){sel=null;renderList();renderDet();return}
     if(e.target.closest('[data-toggle-status]')){toggleListed(r);return}
-    if(e.target.closest('[data-edit]')){openF(sel);return}
-    var cb=e.target.closest('[data-calc]');if(cb){var cc=calcOf(r),k2=cb.dataset.calc;cc[k2]=!cc[k2];calc[k2]=cc[k2];$('r-calc').innerHTML=calcHtml(r);saveChange();return}
+    var edit=e.target.closest('[data-edit]');
+    if(edit){openF(sel,edit.dataset.edit);return}
+    var fees=e.target.closest('[data-edit-fees]');
+    if(fees){
+      var options=$('r-calc');options.hidden=!options.hidden;
+      fees.setAttribute('aria-expanded',String(!options.hidden));fees.querySelector('span').textContent=options.hidden?'Редакция':'Готово';
+      popOd();return
+    }
+    var cb=e.target.closest('[data-calc]');if(cb){var cc=calcOf(r),k2=cb.dataset.calc;cc[k2]=!cc[k2];calc[k2]=cc[k2];cb.classList.toggle('on',cc[k2]);cb.setAttribute('aria-pressed',String(cc[k2]));$('r-res').innerHTML=calcRows(r);saveChange();return}
     var o=e.target.closest('[data-open]');if(o){var f=r.files[+o.dataset.open];var w=window.open('','_blank');ND.fileUrl(f.path).then(function(u){if(u){if(w)w.location=u;else location.href=u}else{if(w)w.close();say('Файлът не е намерен')}});return}
     var rm=e.target.closest('[data-rm]');if(rm){if(!rm.dataset.ok){rm.dataset.ok='1';say('Натиснете отново, за да премахнете файла');setTimeout(function(){delete rm.dataset.ok},2500);return}
       var files=r.files, f2=files[+rm.dataset.rm];if(!f2)return;
@@ -1672,17 +1703,33 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   function selF(id,label,icon,opts,val,wide){return '<div class="ef'+(wide?' wide':'')+'"><label class="el" for="'+id+'">'+ic(icon)+label+'</label><span class="selw"><select class="in" id="'+id+'">'+
     opts.map(function(o){var v=typeof o==='string'?o:o.v,l=typeof o==='string'?o:o.l;return '<option value="'+esc(v)+'"'+(v===val?' selected':'')+'>'+esc(l)+'</option>'}).join('')+'</select>'+ic('chev-d')+'</span></div>'}
   var sec=function(icon,txt){return '<h3 class="f-sec">'+ic(icon)+txt+'</h3>'};
-  function openF(id){
+  var formBefore=null;
+  function formValues(){
+    return JSON.stringify([].map.call($('f-body').querySelectorAll('input,textarea,select'),function(el){return el.value}));
+  }
+  function canSwitchRecord(){
+    if(fwin.hidden||formBefore===null)return true;
+    if(formBefore!==formValues()||$('f-save').disabled){
+      history.replaceState(history.state,'',location.pathname+location.search+(sel?'#'+encodeURIComponent(sel):''));
+      say('Запазете или отменете промените във формата.');return false
+    }
+    closeF();return true
+  }
+  function openF(id,field){
     editId=id;flast=document.activeElement;$('f-err').textContent='';
     var o=id?cur():{title:'',prop:'',type:'Апартамент',city:'',hood:'',address:'',rooms:'',area:'',rent:'',deposit:'',payDay:'5',owner:'',ownerPhone:'',ownerIban:'',tenant:'',tenantPhone:'',tenantMail:'',tenantId:'',start:today(),end:'',notes:''};
     $('f-title').textContent=id?'Редакция на наем':'Нов наем';
     $('f-photo').style.backgroundImage='url('+(id?photoOf(o):img('k-keys.jpg'))+')';
     var popts=[{v:'',l:'— без връзка —'}].concat(props.filter(function(p){return p.deal==='rent'}).concat(props.filter(function(p){return p.deal!=='rent'})).map(function(p){return {v:p.id,l:(p.code?p.code+' · ':'')+(p.title||p.type||'Имот')+(p.city?' – '+p.city:'')+(p.deal==='rent'?' (наем)':'')}}));
+    // При непълен списък с имоти запазваме съществуващата връзка при редакция.
+    if(o.prop&&!popts.some(function(p){return p.v===o.prop}))popts.push({v:o.prop,l:'Текущ свързан имот'});
+    var typeOptions=TYPES.map(function(x){return x.id});
+    if(id&&typeOptions.indexOf(o.type)<0)typeOptions.unshift({v:o.type||'',l:o.type==='apt'?'Апартамент':o.type||'—'});
     var fs=function(ph){return '<div class="v3-fs" style="--ph:url('+ph+')">'};
     $('f-body').innerHTML=fs(id?photoOf(o):img('nd/ph12.jpg'))+sec('house','Имот')+
       fld('f-name','Заглавие *','key-round',o.title,'text',true,'напр. Двустаен ап. ул. „Цар Освободител“')+
       selF('f-prop','Свържи с имот от „Имоти“','link',popts,o.prop||'',true)+
-      selF('f-type','Тип имот','building-2',TYPES.map(function(x){return x.id}),o.type)+fld('f-city','Град *','pin',o.city,'text',false,'напр. Шумен')+
+      selF('f-type','Тип имот','building-2',typeOptions,o.type||'')+fld('f-city','Град *','pin',o.city,'text',false,'напр. Шумен')+
       fld('f-hood','Квартал','map',o.hood,'text',false,'напр. Добруджански')+fld('f-addr','Адрес','map-pin-house',o.address,'text')+
       fld('f-rooms','Стаи','bed-double',o.rooms,'number')+fld('f-area','Площ (м²)','ruler',o.area,'number')+'</div>'+
       fs(img('nd/ph16.jpg'))+sec('coins','Наем и договор')+
@@ -1701,15 +1748,31 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
       if(p.deal==='rent')set('f-rent',p.price);set('f-ophone',p.ownerPhone);
       if(p.type&&TYPES.some(function(x){return x.id===p.type}))$('f-type').value=p.type;});
     $('f-del').hidden=!id;
-    fView(!!id);
-    fback.hidden=false;fwin.hidden=false;root.classList.add('locked');fitF();fscroll.scrollTop=0;
+    fView(!!id&&!field);
+    formBefore=formValues();fback.hidden=false;fwin.hidden=false;root.classList.add('locked');fitF();fscroll.scrollTop=0;
     requestAnimationFrame(function(){fback.classList.add('show');fwin.classList.add('show')});
-    if(!id)setTimeout(function(){$('f-name').focus({preventScroll:true})},80);
+    if(field)requestAnimationFrame(function(){
+      var input=$(field);
+      if(!input||!fcv.contains(input)||fwin.hidden)return;
+      input.closest('.v3-fs').scrollIntoView({block:'start'});
+      input.focus({preventScroll:true});
+    });
+    else if(!id)setTimeout(function(){$('f-name').focus({preventScroll:true})},80);
   }
-  function fView(on){var b=$('f-body');b.classList.toggle('view',on);if(!on)return;
-    [].forEach.call(b.querySelectorAll('.ef'),function(ef){ef.classList.remove('editing');var t=window.NDUI&&window.NDUI.valText?window.NDUI.valText(ef):null;if(t===null)return;var v=ef.querySelector('.vv');if(!v){v=document.createElement('div');v.className='vv';ef.appendChild(v)}v.textContent=t||'+ добави';v.classList.toggle('emp',!t)})}
+  var nrEditRoot;
+  function fView(on){var b=$('f-body');
+    if($('f-title').textContent==='Редакция на наем'||$('f-title').textContent==='Данни за наема')$('f-title').textContent=on?'Данни за наема':'Редакция на наем';
+    if(window.ReactDOM&&window.React&&$('nr-edit-host')){
+      var h=React.createElement;
+      nrEditRoot=nrEditRoot||ReactDOM.createRoot($('nr-edit-host'));
+      ReactDOM.flushSync(function(){nrEditRoot.render(!on?null:h('button',{type:'button',onClick:function(){
+        fView(false);fitF();$('f-name').focus({preventScroll:true});
+      }},h('svg',{className:'i','aria-hidden':true},h('use',{href:'#pencil'})),'Редактирай'))});
+    }
+    b.classList.toggle('view',on);if(!on)return;
+    [].forEach.call(b.querySelectorAll('.ef'),function(ef){ef.classList.remove('editing');var t=window.NDUI&&window.NDUI.valText?window.NDUI.valText(ef):null;if(t===null)return;var v=ef.querySelector('.vv');if(!v){v=document.createElement('div');v.className='vv';v.tabIndex=0;v.setAttribute('role','button');v.setAttribute('aria-label','Редактирай '+ef.querySelector('.el').textContent.trim());v.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();v.click()}});ef.appendChild(v)}v.textContent=t||'+ добави';v.classList.toggle('emp',!t)})}
   $('f-body').addEventListener('click',function(e){var v=e.target.closest('.vv');if(!v)return;e.preventDefault();var ef=v.closest('.ef');ef.classList.add('editing');var c=ef.querySelector('.in');if(c)setTimeout(function(){c.focus({preventScroll:true})},20);fitF()});
-  function closeF(){fwin.classList.remove('show');fback.classList.remove('show');root.classList.remove('locked');
+  function closeF(){formBefore=null;fwin.classList.remove('show');fback.classList.remove('show');root.classList.remove('locked');
     setTimeout(function(){fwin.hidden=true;fback.hidden=true;setFFull(false)},230);if(flast&&flast.focus&&document.contains(flast))flast.focus({preventScroll:true})}
   function setFFull(v){ffull=v;fwin.classList.toggle('full',v);var b=$('f-full');b.innerHTML=ic(v?'minimize-2':'maximize-2');
     b.setAttribute('aria-label',v?'Възстанови размера':'На цял екран');b.title=b.getAttribute('aria-label');fitF();setTimeout(fitF,280)}
@@ -1740,7 +1803,13 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     $('f-save').disabled=$('f-del').disabled=true;
     saveChange(editId?'Наемът е обновен':'Наемът е добавен',function(){rents=previous;sel=previousSelection}).then(function(ok){
       if(!ok){$('f-err').textContent='Наемът не е записан. Опитайте отново.';return}
-      loadPics();fillFilters();renderList();renderDet();if(editId){fView(true);fitF()}else closeF();
+      loadPics();fillFilters();renderList();renderDet();closeF();
+      var section=flast&&flast.dataset.edit;
+      requestAnimationFrame(function(){
+        var target=section&&$('odet').querySelector('[data-edit="'+section+'"]');
+        if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})}
+        else if(!desk)$('odet').scrollIntoView({block:'start'});
+      });
     }).finally(function(){$('f-save').disabled=$('f-del').disabled=false});
   });
   $('f-del').addEventListener('click',function(){
@@ -1765,10 +1834,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   /* ---------- header buttons and navigation ---------- */
   document.querySelectorAll('[data-msg]').forEach(function(b){b.addEventListener('click',function(){say(b.getAttribute('data-msg'))})});
   document.querySelectorAll('[data-focus]').forEach(function(b){b.addEventListener('click',function(){var el=$(b.getAttribute('data-focus'));el.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){el.focus({preventScroll:true})},350)})});
-  document.querySelectorAll('[data-nav]').forEach(function(b){b.addEventListener('click',function(){
-    var to=b.getAttribute('data-href');if(to){window.goTo(to);return}
-    if(b.classList.contains('on')){if(!fwin.hidden)closeF();scrollTo({top:0,behavior:'smooth'});return}
-    say(b.getAttribute('data-nav')+' – страницата предстои')})});
+
 
   /* cover photos of linked properties */
   function loadPics(){
@@ -1783,8 +1849,17 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   ND.ready().then(function(){return Promise.all([ND.load('rentals'),ND.load('properties').catch(function(){return []})])}).then(function(res){
     loaded=true;rentalState='ready';ND.busy(0);rents=res[0].reverse();props=res[1];
     rents.forEach(function(r){['files','payments','receipts'].forEach(function(k){if(!Array.isArray(r[k]))r[k]=[]})});
-    var h=(location.hash||'').slice(1);sel=rents.some(function(r){return r.id===h})?h:null;
-    fillFilters();renderList();renderDet();loadPics();fit();
+    function followRental(){
+      if(!canSwitchRecord())return;
+      var h=location.hash.slice(1);
+      try{h=decodeURIComponent(h)}catch(ignore){}
+      sel=rents.some(function(r){return r.id===h})?h:null;
+      renderList();renderDet();
+      if(sel)$('odet').scrollTop=0;
+      if(h&&!sel)say('Няма достъпен наем с този номер.');
+      if(sel&&!desk)requestAnimationFrame(function(){if(sel)$('odet').scrollIntoView({block:'start'})});
+    }
+    fillFilters();window.addEventListener('hashchange',followRental);followRental();loadPics();fit();
   }).catch(function(e){loaded=true;rentalState='error';ND.busy(0);fillFilters();renderList();renderDet();fit();say('Грешка при зареждане: '+(e&&e.message||e))});
   setTimeout(function(){
     if(loaded)return;
@@ -1794,6 +1869,6 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js"></script>
+<script src="crm-v3-head.js?v=20261215nav3"></script>
 </body>
 </html>

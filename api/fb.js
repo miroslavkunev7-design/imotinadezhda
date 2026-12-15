@@ -90,7 +90,7 @@ module.exports = async (req, res) => {
         p.price ? "💶 " + money(p.price) + " €" + (p.deal === "rent" ? " / мес." : "") : "",
         [p.area ? p.area + " м²" : "", p.rooms ? p.rooms + " стаи" : "", p.floor ? "етаж " + p.floor : ""].filter(Boolean).join(" · "),
         "", String(p.desc || "").slice(0, 1500), "",
-        "📞 0898 977 370 · Недвижими Имоти Надежда", "🔗 https://imotinadezhda.bg/mobile/ilj.html#/property/" + row.id + "/" + ({ "Шумен": "shumen", "Варна": "varna", "Бургас": "burgas" }[p.city] || "shumen")
+        "📞 0898 977 370, 0899 620 262, 0884 872 266 · Недвижими Имоти Надежда", "🔗 https://imotinadezhda.bg/mobile/ilj.html#/property/" + row.id + "/" + ({ "Шумен": "shumen", "Варна": "varna", "Бургас": "burgas" }[p.city] || "shumen")
       ].filter((x, i, a) => x !== "" || (a[i - 1] && a[i - 1] !== "")).join("\n")).slice(0, 5000);
       const pics = (p.pics || []).slice(0, 10);
       let urls = [];

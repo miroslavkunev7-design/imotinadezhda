@@ -30,10 +30,13 @@
   var MENU = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
   var box = null, items = [], site = [], mailN = 0, chatN = 0, loadedAt = 0, loading = null;
 
+  var initialActivities=null;
   function load(force) {
     if (loading) return loading;
     if (!force && Date.now() - loadedAt < 20000) return Promise.resolve();
-    loading = D.ready().then(function () { return Promise.all([D.load("inquiries").catch(function () { return []; }), D.load("activities").catch(function () { return []; }), D.load("mail").catch(function () { return []; }), D.load("chats").catch(function () { return []; })]); }).then(function (r) {
+    var first=!force&&initialActivities;
+    initialActivities=null;
+    loading = D.ready().then(function () { return Promise.all([D.load("inquiries").catch(function () { return []; }), (first ? first.then(function(records){return records||D.load("activities");}) : D.load("activities")).catch(function () { return []; }), D.load("mail").catch(function () { return []; }), D.load("chats").catch(function () { return []; })]); }).then(function (r) {
       mailN = (r[2] || []).filter(function (m) { return m.folder === "in" && !m.read; }).length;
       chatN = (r[3] || []).reduce(function (a, c) { return a + (+c.unread || 0); }, 0);
       items = r[0].sort(function (a, b) { return String(b.at || b._created).localeCompare(String(a.at || a._created)); });
@@ -47,17 +50,44 @@
     [].forEach.call(document.querySelectorAll('[data-nav="Запитвания"]'), function (b) { var q = b.querySelector(".nvq"); if (!q) { q = document.createElement("b"); q.className = "nvq"; b.appendChild(q); } q.textContent = n || ""; q.hidden = !n; });
   }
   function when(t) { return t ? U.bgDateTime(t) : ""; }
+  var sections=[
+    ['Наеми','house','naemi',6],['Ново строителство','building-2','nc','p43'],
+    ['Сделки','handshake','sdelki','p31'],['Документи','file-pen','dogovori',21],
+    ['Брокери','contact-round','brokeri','p29'],['Компании','building-2','kompanii','p34'],
+    ['Запитвания','mail','inquiries',12],['Файлове','file-text','documents',24],
+    ['Поща','mail','poshta',2],['Чат','mail','chat','p29'],
+    ['Банка','landmark','bank','p47'],['Отчети','chart','reports','p35'],
+    ['Калкулатор','calculator','calculator',12],['Дейности','clock','activities','p33'],
+    ['Моят профил','user-round','profile','p34'],['Настройки','settings','settings',6]
+  ];
+  function more(){ window.NDSectionMenu?.open(); }
+  function navigate(i){
+    var a=sections[i];if(!a)return;
+    var target=a[2];
+    if(target==='inquiries'){show();return}
+    hide();
+    if(window.NDRoutes && NDRoutes.has(target))return NDRoutes.open(target);
+    if(target==='bank'){U.bank({});return}
+    if(window.NDGlobal&&typeof NDGlobal[target]==='function'){NDGlobal[target]();return}
+  }
   function render() {
     if (!box) return;
-    var h = '<div class="ndq-h"><h3>' + MENU + "Запитвания</h3>" + (items.length ? '<span class="n">' + items.filter(function (i) { return i.status === "Ново"; }).length + " нови</span>" : "") + '<button type="button" class="x" aria-label="Затвори">✕</button></div><div class="ndq-l">';
+    box.setAttribute('aria-label','Запитвания');
+    var h = '<div class="ndq-h"><h3>' + MENU + "Запитвания</h3>" + (items.length ? '<span class="n">' + items.filter(function (i) { return i.status === "Ново"; }).length + " нови</span>" : "") + '<button type="button" class="ndq-more" data-all-sections>Още</button><button type="button" class="x" aria-label="Затвори">✕</button></div><div class="ndq-l">';
+    h += '<button type="button" class="ndq-i" data-add-inquiry><span class="ib">'+ic("mail")+'</span><b>Ново запитване</b></button>';
+    var manual=items.map(function(i,k){
+      if(i.kind!=="manual")return "";
+      return '<button type="button" class="ndq-i" data-kind="manual" data-q="'+k+'"><span class="ib">'+ic("user")+'</span><span><b>'+esc(i.name)+'</b><span class="s">'+esc([i.source,i.brokerName,i.propertyCode].filter(Boolean).join(" · "))+'</span></span><span class="st"><em>'+esc(i.status)+'</em><small>'+esc(when(i.at))+'</small></span></button>';
+    }).join("");
+    if(manual)h+='<div class="ndq-g">Въведени в CRM</div>'+manual;
     h += '<div class="ndq-g">Поща</div><button type="button" class="ndq-i" data-mail><span class="ib">' + ic("mail") + '</span><span><b>Поща</b><span class="s">office@imotinadezhda.bg – входящи и изпратени</span></span><span class="st">' + (mailN ? '<em>' + mailN + (mailN === 1 ? " ново" : " нови") + "</em>" : ic("chev-r")) + "</span></button>";
     h += '<button type="button" class="ndq-i" data-chat><span class="ib">' + '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' + '</span><span><b>Чат</b><span class="s">WhatsApp · Messenger · Instagram – отговаряте ръчно</span></span><span class="st">' + (chatN ? "<em>" + chatN + (chatN === 1 ? " ново" : " нови") + "</em>" : ic("chev-r")) + "</span></button>";
     h += '<button type="button" class="ndq-i" data-n8n><span class="ib">' + '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>' + '</span><span><b>Чат с n8n Agent</b><span class="s">Самият агент от n8n – реалните данни в CRM</span></span><span class="st">' + ic("chev-r") + "</span></button>";
     h += '<div class="ndq-g">Кандидатури за ипотечен кредит</div>';
-    if (!items.length) h += '<div class="ndq-empty">Още няма кандидатури. Клиентите кандидатстват от бутона „Кандидатствай за ипотечен кредит“ под описанието на всяка обява.</div>';
+    if (!items.some(function(i){return i.kind!=="manual"})) h += '<div class="ndq-empty">Още няма кандидатури. Клиентите кандидатстват от бутона „Кандидатствай за ипотечен кредит“ под описанието на всяка обява.</div>';
     h += items.map(function (i, k) {
-      var n = (i.docs || []).length, ok = (i.docs || []).filter(function (d) { return d.status === "ok"; }).length;
-      return '<button type="button" class="ndq-i" data-q="' + k + '"><span class="ib">' + ic("landmark") + "</span><span><b>" + esc(i.name || "Без име") + "</b><span class=\"s\">" + esc((i.typeLabel || "") + (i.property && (i.property.code || i.property.title) ? " · " + (i.property.code ? "обява " + i.property.code : i.property.title) : "")) + '</span></span><span class="st"><em class="' + (i.status === "Записан" ? "ok" : "") + '">' + esc(i.status || "Ново") + "</em><small>" + ok + "/" + n + " док. · " + esc(when(i.at || i._created)) + "</small></span></button>";
+      if(i.kind==="manual")return ""; var n = (i.docs || []).length, ok = (i.docs || []).filter(function (d) { return d.status === "ok"; }).length;
+      return '<button type="button" class="ndq-i" data-kind="loan" data-q="' + k + '"><span class="ib">' + ic("landmark") + "</span><span><b>" + esc(i.name || "Без име") + "</b><span class=\"s\">" + esc("Сайт · "+(i.brokerName||"Без посочен брокер")+" · "+(i.typeLabel || "") + (i.property && (i.property.code || i.property.title) ? " · " + (i.property.code ? "обява " + i.property.code : i.property.title) : "")) + '</span></span><span class="st"><em class="' + (i.status === "Записан" ? "ok" : "") + '">' + esc(i.status || "Ново") + "</em><small>" + ok + "/" + n + " док. · " + esc(when(i.at || i._created)) + "</small></span></button>";
     }).join("");
     if (site.length) h += '<div class="ndq-g">Запитвания и огледи от сайта</div>' + site.map(function (a) { return '<button type="button" class="ndq-i" data-c="' + esc(a.client_id || "") + '"><span class="ib">' + ic(a.icon || "mail") + "</span><span><b>" + esc(a.client || "Посетител") + '</b><span class="s">' + esc(String(a.text || "").slice(0, 90)) + '</span></span><span class="st"><small>' + esc(when(a.at)) + "</small></span></button>"; }).join("");
     h += '<div class="ndq-g">Още</div><button type="button" class="ndq-i" data-rep><span class="ib">' + ic("chart") + '</span><span><b>Отчети</b><span class="s">Обобщение, сделки, имоти, активност</span></span><span class="st">' + ic("chev-r") + "</span></button>";
@@ -69,8 +99,9 @@
     box = document.createElement("section"); box.id = "ndq"; box.setAttribute("role", "menu"); box.setAttribute("aria-label", "Запитвания");
     document.body.appendChild(box);
     box.addEventListener("click", function (e) {
+      if(e.target.closest('[data-all-sections]')){more();return}
       if (e.target.closest(".x")) { hide(); return; }
-      var q = e.target.closest("[data-q]"); if (q) { hide(); card(items[+q.getAttribute("data-q")]); return; }
+      if(e.target.closest("[data-add-inquiry]")){hide();manualForm();return} var q = e.target.closest("[data-q]"); if (q) { hide(); card(items[+q.getAttribute("data-q")]); return; }
       var c = e.target.closest("[data-c]"); if (c) { hide(); var id = c.getAttribute("data-c"); if (id) { if (window.goTo) goTo("crm-klienti.html#" + id); else location.href = "crm-klienti.html#" + id; } return; }
       if (e.target.closest("[data-rep]")) { hide(); if (window.NDGlobal) NDGlobal.reports(); return; }
       if (e.target.closest("[data-n8n]")) { hide(); if (window.NDAsh && NDAsh.use) NDAsh.use("n8n"); return; }
@@ -86,7 +117,34 @@
   function toggle() { if (box && box.classList.contains("show")) hide(); else show(); }
 
   /* ---------- карта на кандидатура ---------- */
+  function manualForm(i){
+    var u=D.user||{},meta=u.user_metadata||{};
+    i=i||{kind:"manual",source:"Телефон",status:"Ново",brokerName:meta.full_name||meta.name||u.email||"",brokerId:u.id};
+    function field(key,label,type,options){
+      return U.fld({id:"inq-"+key,label:label,type:type||"text",value:i[key]||"",options:options,required:key==="name"});
+    }
+    var link=i.propertyId?'<a class="ndb" href="crm-imoti.html#'+encodeURIComponent(i.propertyId)+'">Отвори имота</a>':"";
+    U.open({title:i.id?"Запитване":"Ново запитване",photo:"nd/ph12.jpg",icon:"mail",inline:false,
+      html:U.group("Контакт","user","nd/ph05.jpg",field("name","Име")+field("phone","Телефон","tel")+field("email","Имейл","email")+field("source","Източник","select",["Телефон","Имейл","Офис","Facebook","Портал","Препоръка","Друго"]))+
+      U.group("Обработка","house","nd/ph10.jpg",field("propertyCode","Код на имот")+link+field("status","Статус","select",["Ново","В процес","Приключено"])+field("notes","Бележка","ta")+'<div class="wide ndhint">Брокер · '+esc(i.brokerName||"Не е посочен")+'</div>'),
+      onSave:function(get){
+        var next=Object.assign({},i);
+        ["name","phone","email","source","propertyCode","status","notes"].forEach(function(k){next[k]=get("inq-"+k)});
+        if(!next.name||!(next.phone||next.email)){D.say("Попълнете име и телефон или имейл.");return false}
+        return (next.propertyCode?D.load("properties"):Promise.resolve([])).then(function(rows){
+          var matches=rows.filter(function(p){return String(p.code||"").trim().toLowerCase()===next.propertyCode.toLowerCase()});
+          if(next.propertyCode&&matches.length!==1){D.say("Проверете кода на имота. Нужен е един съвпадащ имот.");return false}
+          next.propertyId=matches.length?matches[0].id:null;
+          next.at=i.at||new Date().toISOString();
+          return D.put("inquiries",next).then(function(saved){
+            items=[saved].concat(items.filter(function(a){return a.id!==saved.id}));badge();render();D.say("Запитването е записано");
+          });
+        });
+      }
+    });
+  }
   function card(i) {
+    if(i&&i.kind==="manual")return manualForm(i);
     if (!i) return;
     var docs = (i.docs || []).map(function (d) { return Object.assign({}, d, { name: d.label || d.name || d.key, mime: d.mime || "" }); });
     var pay = i.payment && (i.payment.from || i.payment.to) ? "от € " + money(i.payment.from) + " до € " + money(i.payment.to) + " / месец (кредит € " + money(i.payment.loan) + ", " + (i.payment.years || "") + " г., " + (i.payment.rate || "") + ")" : "";
@@ -119,7 +177,14 @@
   }
 
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest('[data-nav="Запитвания"]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
-  window.NDInquiries = { open: show, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { load(); }); else load();
-  window.addEventListener("nd-data-changed", function () { loadedAt = 0; });
+  function menuItems() {
+    return sections.map(function (row, i) {
+      return { key: row[2], title: row[0], run: function () { navigate(i); } };
+    });
+  }
+  window.NDInquiries = { useHomeActivities:function(promise){if(!loadedAt&&!loading)initialActivities=promise;}, menuItems: menuItems, open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
+  // Първо се рисува текущата страница. Отварянето на панела продължава да зарежда веднага.
+  function warmBadges(){setTimeout(function(){load();},700)}
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",warmBadges); else warmBadges();
+  window.addEventListener("nd-data-changed", function () { loadedAt = 0; initialActivities=null; });
 })();

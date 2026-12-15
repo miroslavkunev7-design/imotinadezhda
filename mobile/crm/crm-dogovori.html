@@ -6,10 +6,10 @@
 <script src="crm-zoomfix.js"></script>
 <meta name="theme-color" content="#4a0f18">
 <link rel="expect" href="#page-ready" blocking="render">
-<style>html:not(.ready) #stage,html:not(.ready) #dock{opacity:0}html.ready #stage,html.ready #dock{transition:opacity .18s ease}#dock{z-index:60}
+<style>html:not(.ready) #stage{opacity:0}html.ready #stage{transition:opacity .18s ease}
 </style>
-<title>Договори · Имоти Надежда</title>
-<link rel="prefetch" href="crm-nachalo.html"><link rel="prefetch" href="crm-klienti.html"><link rel="prefetch" href="crm-imoti.html"><link rel="prefetch" href="crm-brokeri.html"><link rel="prefetch" href="crm-kalendar.html"><link rel="prefetch" href="crm-kompanii.html"><link rel="prefetch" href="crm-sdelki.html">
+<title>Документи · Имоти Надежда</title>
+
 <style>
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'Roboto Condensed Local';font-weight:400;font-display:swap;src:url(assets/fonts/roboto-condensed-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+20AC,U+2013-2014,U+2018-201E,U+2026}
@@ -152,14 +152,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .act .tm{font:400 17.5px/1 var(--sans);color:#2b1414}
 .act .ch{width:52px;display:grid;place-items:center;font-size:24px;color:#5a0a12}.act .ch svg.i{stroke-width:2.6}
 
-/* ---------- bottom navigation ---------- */
-#dock{position:fixed;left:0;bottom:0;width:100%;z-index:20;pointer-events:none}
-#dockCanvas{position:absolute;left:0;bottom:0;width:1024px;height:160px;transform-origin:0 100%;pointer-events:auto}
-.dock-bg{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,rgba(74,15,26,0) 0%,#4a0f1a 35%,#3d0e17 100%)}
-.nav{position:absolute;left:12px;top:12px;width:1000px;height:110px;border-radius:46px;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 18px;
-  background:linear-gradient(180deg,#8e1a2c 0%,#6a0f1f 30%,#4b0915 70%,#5d0c1a 100%);
-  border:2.5px solid #e6b866;box-shadow:0 0 0 1px rgba(255,230,170,.5),0 0 16px rgba(255,200,120,.45),0 -6px 18px rgba(60,5,15,.35),inset 0 2px 2px rgba(255,170,180,.35)}
-.nav:before{content:'';position:absolute;left:20px;right:20px;top:3px;height:40%;border-radius:40px 40px 10px 10px;background:linear-gradient(180deg,rgba(255,180,190,.18),rgba(255,255,255,0));pointer-events:none}
+/* Команди за страничното меню */
 .nv{position:relative;width:104px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#fff;font:400 17px/1 var(--sans);border-radius:20px;white-space:nowrap}
 .nv svg.i{font-size:38px;stroke-width:1.9;color:#fff}
 .nv.chart svg.i{color:#f2c56a}
@@ -289,7 +282,6 @@ button:active{filter:brightness(.96);transform:translateY(1px)}
 .arow .tm{white-space:nowrap}
 html.locked,html.locked body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.mwin,.mback{transition:none}}
-#dock{z-index:50}
 
 /* ================= DESKTOP (same file, same sections, same order) ================= */
 html.desk,html.desk body{height:100%;overflow:hidden}
@@ -421,10 +413,8 @@ html.desk .plist{height:var(--lh,640px);overflow-y:auto;padding:12px 14px 10px 1
 /* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
 @view-transition{navigation:auto}
 body{background:#efc19c}
-#dock{view-transition-name:crm-dock}
 ::view-transition-old(root){animation:crmOut .22s ease both}
 ::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-::view-transition-group(crm-dock){animation-duration:.3s}
 @keyframes crmOut{to{opacity:0}}
 @keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
 html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
@@ -855,10 +845,30 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
-<link rel="stylesheet" href="crm-v3-dogovori.css"/><link rel="stylesheet" href="crm-v3-head.css"/>
+<link rel="stylesheet" href="crm-v3-dogovori.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav3"/>
 <link rel="stylesheet" href="crm-lux.css"/>
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
+<link rel="stylesheet" href="ted-page.css?v=20261214d">
+<link rel="stylesheet" href="ted-draft.css?v=20261214c">
+<link rel="stylesheet" href="contract-panel.css?v=20261214f2">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
+<script defer src="/mobile/crm/nd-notes.js?v=1"></script>
+<script src="/mobile/nd-scenes.js?v=20261214u1"></script>
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
+<link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
+<link rel="stylesheet" href="docs-hub.css?v=20261214docs2">
+<link rel="stylesheet" href="tr-panel.css?v=tr4">
+<link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-secondary.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
+<link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
+<link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
+<link rel="stylesheet" href="nd-section-fit.css?v=20261215nav3">
+<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-detail-controls.js?v=20261215nav2"></script>
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 </head>
-<body>
+<body class="nd-agreements nd-frame crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -962,8 +972,9 @@ html.desk .fwin .mscroll{overflow:hidden}
 <div id="stage">
 <div id="canvas" class="flowcv ocv">
 
-  <section class="abs top ctop otop" aria-label="Договори">
-    <img class="abs photo" src="assets/k-hero.jpg" alt="">
+  <section class="abs top ctop otop" aria-label="Документи">
+    <a class="nd-head-nc" href="crm-nc.html"><img src="/mobile/nd-visual/buildings.svg" alt="">Ново строителство<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <img class="abs photo" src="assets/hero-villa.webp" width="1400" height="788" loading="lazy" fetchpriority="low" decoding="async" alt="">
     <div class="abs shade"></div>
     <svg class="abs swoosh" viewBox="0 0 1024 380" aria-hidden="true">
       <path d="M0 258 C 70 214 190 200 262 186 C 330 172 352 130 392 92 C 440 46 530 24 640 8 C 680 3 712 0 735 0 L 600 0 C 500 6 420 24 372 60 C 330 92 312 150 250 170 C 180 192 70 196 0 232 Z" fill="url(#satin)"/>
@@ -971,7 +982,7 @@ html.desk .fwin .mscroll{overflow:hidden}
       <path d="M0 74 C 0 56 10 47 30 46 L 438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236 Z" fill="url(#creamg)"/>
       <path d="M438 44 C 392 52 352 84 330 126 C 306 170 270 182 226 189 C 150 200 60 205 0 236" fill="none" stroke="url(#gold)" stroke-width="4"/>
     </svg>
-    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
+    <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
     <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
@@ -979,76 +990,51 @@ html.desk .fwin .mscroll{overflow:hidden}
     <button class="abs ctrl gear" aria-label="Настройки" data-msg="Настройки"><svg class="i"><use href="#settings"/></svg></button>
     <button class="abs avatar" aria-label="Моят профил" data-msg="Моят профил"><img src="assets/avatar-blank.svg" alt=""></button>
     <span class="abs o-ic" aria-hidden="true"><svg class="i"><use href="#file-pen"/></svg></span>
-    <h1 class="abs hero-title" style="left:160px;top:192px;font-size:62px">Договори</h1>
-    <p class="abs hero-sub" style="left:162px;top:256px;font-size:22px">Предварителен договор • Посредничество • Наем • Капаро • Пълномощно</p>
+    <h1 class="abs hero-title" style="left:160px;top:192px;font-size:62px">Документи</h1>
+    <p class="abs hero-sub" style="left:162px;top:256px;font-size:22px">Договори • Легализиран превод • Разписки</p>
   </section>
 
   <div class="oflow">
-    <div class="otools">
-      <button class="o-new" id="o-new"><svg class="i"><use href="#file-pen"/></svg>Нов договор</button>
-      <label class="fld o-q"><svg class="i"><use href="#search"/></svg><input id="o-q" type="search" placeholder="Търси сделка, клиент, имот…" autocomplete="off" aria-label="Търси сделка"></label>
-    </div>
-    <div class="dhost" id="dhost"></div>
+    <div id="doc-hub"></div>
+    <div class="dhost" id="dhost" hidden></div>
   </div>
 </div>
 </div>
 
-<div id="dock">
-  <div id="dockCanvas">
-    <div class="dock-bg"></div>
-    <nav class="nav" aria-label="Основна навигация">
-      <button class="nv" data-nav="Начало" data-href="crm-nachalo.html"><svg class="i"><use href="#house"/></svg><span>Начало</span></button>
-      <button class="nv" data-nav="Имоти" data-href="crm-imoti.html"><svg class="i"><use href="#house"/></svg><span>Имоти</span></button>
-      <button class="nv" data-nav="Клиенти" data-href="crm-klienti.html"><svg class="i"><use href="#users"/></svg><span>Клиенти</span></button>
-      <button class="nv" data-nav="Брокери" data-href="crm-brokeri.html"><svg class="i"><use href="#contact-round"/></svg><span>Брокери</span></button>
-      <button class="nv" data-nav="Календар" data-href="crm-kalendar.html"><svg class="i"><use href="#calendar"/></svg><span>Календар</span></button>
-      <button class="nv" data-nav="Компании" data-href="crm-kompanii.html"><svg class="i"><use href="#building-2"/></svg><span>Компании</span></button>
-      <button class="nv" data-nav="Сделки" data-href="crm-sdelki.html"><svg class="i"><use href="#handshake"/></svg><span>Сделки</span></button>
-      <button class="nv on" aria-current="page" data-nav="Договори"><svg class="i"><use href="#file-text"/></svg><span>Договори</span></button>
-      <button class="nv chart" data-nav="Запитвания" aria-haspopup="menu" title="Запитвания и кандидатури"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Запитвания</span></button>
-    </nav>
-    <div class="home-ind" aria-hidden="true"></div>
-  </div>
-</div>
 <div class="toast" id="toast" role="status"></div>
-<script>
-/* smooth navigation between CRM pages: native cross-page transition where supported, a soft fade elsewhere */
-(function(){
-  var root=document.documentElement,vt=('onpagereveal' in window);
-  if(!vt)root.classList.add('no-vt');
-  window.goTo=function(url){
-    if(vt){location.href=url;return}
-    root.classList.add('leaving');setTimeout(function(){location.href=url},170);
-  };
-  addEventListener('pageshow',function(){root.classList.remove('leaving')});
-  /* nav-capture: the bottom menu always navigates, even if a page script fails */
-  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('.nv[data-href]');if(!b)return;e.preventDefault();e.stopPropagation();window.goTo(b.getAttribute('data-href'))},true);
-  document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    var h=a.getAttribute('href');if(/^crm-[\w-]+\.html(#[\w-]+)?$/.test(h)){e.preventDefault();window.goTo(h)}
-  });
-})();
-</script>
+<script src="crm-router.js?v=20261215nav3"></script>
 <script src="crm-data.js"></script>
-<script src="crm-me.js"></script>
-<script src="crm-ui.js"></script>
-<script src="crm-lux.js"></script>
-<script src="crm-doclists.js"></script>
-<script src="crm-global.js"></script>
+<script src="crm-me.js?v=20261215nav3"></script>
+<script src="crm-ui.js?v=20261215nav3"></script>
+<script src="crm-lux.js?v=20261215nav2"></script>
+<script src="crm-doclists.js?v=20261215nav3"></script>
+<script src="crm-global.js?v=20261215nav3"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js"></script>
+<script src="crm-inquiries.js?v=20261215nav3"></script>
 <script src="crm-chatheads.js"></script>
-<script src="crm-dictate.js"></script>
+<script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
-<script src="crm-contracts.js"></script>
+<script src="ted-react.js?v=20261214dw2"></script>
+<script src="nd-records.js?v=20261215nav3"></script>
+<script src="crm-contracts.js?v=20261215id1"></script>
+<script src="ted-letter.js?v=tr2"></script>
+<script src="contract-layout.js?v=20261214f2"></script>
+<script src="ted-store.js?v=20261214f2"></script>
+<script src="contract-panel.js?v=20261215id1"></script>
+<script src="ted-draft.js?v=20261214f2"></script>
+<script src="tr-intake.js?v=tr6"></script>
+<script src="tr-stats.js?v=tr6"></script>
+<script src="tr-export.js?v=tr4"></script>
+<script src="tr-engine.js?v=tr7"></script>
+<script src="tr-panel.js?v=tr7"></script>
+<script src="docs-hub.js?v=20261214f2"></script>
 <script>
 (function(){
   'use strict';
-  var W=1024,DOCK=160,root=document.documentElement,stage=document.getElementById('stage'),canvas=document.getElementById('canvas'),
-      dock=document.getElementById('dock'),dockC=document.getElementById('dockCanvas');
+  var W=1024,root=document.documentElement,stage=document.getElementById('stage'),canvas=document.getElementById('canvas');
   var $=function(id){return document.getElementById(id)};
   var top=document.querySelector('.top'),photo=top.querySelector('.photo'),ctrls=[].slice.call(top.querySelectorAll('.ctrl,.avatar')),
       texts=[].slice.call(top.querySelectorAll('.hero-title,.hero-sub,.o-ic')).map(function(el){return {el:el,top:parseFloat(getComputedStyle(el).top)||0}});
@@ -1065,27 +1051,59 @@ html.desk .fwin .mscroll{overflow:hidden}
       var ph=Hh*1.0,pw=ph*3.36;photo.style.width=pw+'px';photo.style.left=(Wc-pw)+'px';photo.style.top=(Hh-ph)+'px';
       ctrls.forEach(function(el){if(el.dataset.l==null)el.dataset.l=parseFloat(getComputedStyle(el).left);el.style.left=(Wc-1024+(+el.dataset.l))+'px'});
       root.style.setProperty('--xL',xL+'px');
-      dockC.style.transform='scale('+k+')';dockC.style.left=((vw-1024*k)/2)+'px';stage.style.paddingBottom='0px';
-      dock.style.height=(DOCK*k)+'px';root.style.setProperty('--dockH',(window.NDRAIL?0:118*k)+'px');
+      stage.style.paddingBottom='0px';
+      
     }else{
       canvas.style.width=canvas.style.height=canvas.style.minHeight=canvas.style.paddingTop='';top.style.height='';
       texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
       var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W;
       canvas.style.zoom=k2;canvas.style.marginLeft='0px';
-      dockC.style.transform='scale('+k2+')';dockC.style.left='0px';
-      dock.style.height=(DOCK*k2)+'px';stage.style.paddingBottom=(DOCK*k2)+'px';root.style.setProperty('--dockH',(118*k2)+'px');
+      
+      stage.style.paddingBottom='var(--nc-dock-h,62px)';
     }
   }
   addEventListener('resize',fit);addEventListener('orientationchange',fit);fit();
-  /* the deals screen lives in the page itself; the search box filters its list */
-  function start(){
-    if(!window.NDContracts||!window.ND){setTimeout(start,60);return}
-    var qs=new URLSearchParams(location.hash.replace(/^#\??/,''));window.NDContracts.open({inline:$('dhost'),client_id:qs.get('client')||'',prop_id:qs.get('prop')||'',kind:qs.get('kind')||'pre'});
-    root.classList.add('ready');
+  root.classList.add('ready');
+  top.querySelector('[data-focus="o-q"]').addEventListener('click',function(){ $('o-q')?.focus(); });
+  function filterContractOptions(){
+    var host=$('dhost'), property=host.querySelector('.ct-sec[data-section="Имот"]'),
+        parties=host.querySelector('.ct-sec[data-section="Страни"]');
+    if(property&&parties&&property.previousElementSibling===parties){
+      parties.parentNode.insertBefore(property,parties);
+    }
+    ['ct-kind','ct-variant'].forEach(function(id){
+      var field=$(id);if(!field||field.selectedIndex<0)return;
+      var wrapper=field.closest('.selw');if(!wrapper)return;
+      var label=wrapper.querySelector('.ct-full-title');
+      if(!label){
+        label=document.createElement('span');
+        label.className='ct-full-title';
+        label.setAttribute('aria-hidden','true');
+        wrapper.appendChild(label);
+      }
+      var title=field.options[field.selectedIndex].textContent;
+      if(label.textContent!==title)label.textContent=title;
+    });
+    var query=($('o-q')?.value||'').trim().toLocaleLowerCase('bg');
+    ['ct-client','ct-seller','ct-prop'].forEach(function(id){
+      var select=$(id);if(!select)return;
+      Array.prototype.forEach.call(select.options,function(o){
+        o.hidden=!!(query&&o.value&&o.textContent.toLocaleLowerCase('bg').indexOf(query)<0);
+      });
+    });
   }
-  start();
-  $('o-new').addEventListener('click',function(){var t=document.getElementById('ct-kind');if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}});
-  $('o-q').addEventListener('input',function(){var q=this.value.trim().toLowerCase();['ct-client','ct-seller','ct-prop'].forEach(function(id){var sel=document.getElementById(id);if(!sel)return;[].forEach.call(sel.options,function(o){o.hidden=!!q&&o.value&&o.textContent.toLowerCase().indexOf(q)<0})})});
+  $('doc-hub').addEventListener('input',function(e){if(e.target.id==='o-q')filterContractOptions()});
+  $('dhost').addEventListener('change',function(e){
+    if(e.target.matches('#ct-kind,#ct-variant'))filterContractOptions();
+  });
+  new MutationObserver(function(records){
+    if(records.some(function(m){
+      return Array.prototype.some.call(m.addedNodes,function(node){
+        return node.nodeType===1&&(node.matches('#ct-kind,#ct-client,#ct-seller,#ct-prop')||node.querySelector('#ct-kind,#ct-client,#ct-seller,#ct-prop'));
+      });
+    }))filterContractOptions();
+  }).observe($('dhost'),{childList:true,subtree:true});
+  filterContractOptions();
 })();
 </script>
 <style>
@@ -1110,7 +1128,7 @@ html.desk #nd-fwin.inline #g-deals{grid-column:1/-1}
 
 <script>/* Вариант 3: подредба на договора (само как изглежда – стойностите, id-тата и функциите са същите)
    1) видовете договори в падащото меню са групирани по предназначение;
-   2) полетата са в раздели: Договор → Страни → Имот → Суми → Срокове → Особени условия (празни раздели не се показват);
+   2) полетата са в раздели: Договор → Имот → Страни → Суми → Срокове → Особени условия (празни раздели не се показват);
    3) празните полета показват „+ добави“. */
 (function(){var h=document.getElementById('dhost');if(!h||!window.MutationObserver)return;
   var KG=[['Продажба',['pre','deposit']],['Наем',['rent']],['Посредничество',['broker-seller','broker-buyer']],['Пълномощни',['power']],['Огледи',['viewing']]];
@@ -1132,6 +1150,6 @@ html.desk #nd-fwin.inline #g-deals{grid-column:1/-1}
   new MutationObserver(run).observe(h,{childList:true,subtree:true});run()})();</script>
 <script>setTimeout(function(){document.documentElement.classList.add("ready")},1500)</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js"></script>
+<script src="crm-v3-head.js?v=20261215nav3"></script>
 </body>
 </html>

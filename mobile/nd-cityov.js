@@ -14,6 +14,7 @@
     "#ndcov iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#2e0d16}" +
     "#ndcov .ndcov-x{position:absolute;z-index:2;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:2px solid #f2f8ff;background:#6b0a1c;color:#fff;" +
     "font:700 30px/1 Arial,sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 16px rgba(20,0,6,.5);padding:0}" +
+    "#ndcov .ndcov-x[hidden]{display:none}" +
     "#ndcov .ndcov-x:focus-visible{outline:3px solid #f2f8ff;outline-offset:2px}";
   function build() {
     if (ov) return;
@@ -22,7 +23,27 @@
     ov.innerHTML = '<div class="ndcov-card"><button type="button" class="ndcov-x" aria-label="Затвори">×</button><iframe title="Град" allow="autoplay; fullscreen"></iframe></div>';
     document.body.appendChild(ov);
     fr = ov.querySelector("iframe");
-    ov.querySelector(".ndcov-x").onclick = function () { close(); };
+    var x = ov.querySelector(".ndcov-x"), observer, headerObserver;
+    x.onclick = function () { close(); };
+    // A dialog in the embedded city has its own close button.
+    fr.addEventListener("load", function () {
+      if (observer) observer.disconnect();
+      if (headerObserver) headerObserver.disconnect();
+      x.hidden = false;
+      var doc = fr.contentDocument, root = doc && doc.getElementById("root");
+      if (!root || !window.MutationObserver) return;
+      var alignClose = function () {
+        var height = doc.documentElement.style.getPropertyValue('--ndc-hh');
+        if (height) x.style.top = 'calc(' + height + ' + 9px)';
+      };
+      alignClose();
+      headerObserver = new MutationObserver(alignClose);
+      headerObserver.observe(doc.documentElement, { attributes:true, attributeFilter:['style'] });
+      var sync = function () { x.hidden = !!root.querySelector('[role="dialog"][aria-modal="true"]'); };
+      observer = new MutationObserver(sync);
+      observer.observe(root, {childList:true,subtree:true});
+      sync();
+    });
     ov.onclick = function (e) { if (e.target === ov) close(); };
     addEventListener("keydown", function (e) { if (e.key === "Escape" && cur) close(); });
   }

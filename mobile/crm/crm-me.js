@@ -25,7 +25,7 @@
   function boot() {
     set(null);
     if (!window.ND || !ND.ready) return;
-    ND.ready().then(function () { return ND.load("brokers"); })
+    (window.NDInitialBrokerList || ND.ready().then(function () { return ND.load("brokers"); }))
       .then(function (cards) { var mine = (cards || []).filter(matches); if (mine.length) paint(mine[0]); }).catch(function () {});
   }
   addEventListener("nd-broker-updated", function (e) { paint(e.detail); });

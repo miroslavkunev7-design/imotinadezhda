@@ -1,0 +1,650 @@
+/*
+ * Open records only. Leave list rows, create dialogs, printable documents
+ * and the legacy scale/scroll containers under their respective controllers.
+ * Scope each surface by its real record host and state, not by generic .modal.
+ */
+@media screen {
+  html body :is(
+    #bwin:not([hidden]), #ewin:not([hidden]):has(#ev-del:not([hidden])),
+    :is(.nd-firms,.nd-rent,.nd-post) #odet:not(:empty), #v4-card:not([hidden]):not(:empty), #deal-overview[open],
+    #nc-main .nc-pv, #nd-fwin.inline:not([hidden]) .ct-one, #nd-fwin:not([hidden]):has(#ndq-docs),
+    .modal-overlay .modal-card[role="dialog"]:not(.modal-image,.modal-document)
+  ) {
+    --ncs-tile: linear-gradient(167deg,#fffdfa 2%,#fffaf5f2 54%,#f0e9e3f7);
+    --ncs-inset: inset 1px 1px 3px #fff,0 2px 5px #8f6c593e;
+    --ncs-rim: inset 0 0 4px #fff,0 0 6px #fff3da,0 2px 6px #9a6a4e52;
+    --ncs-ink: #14100e;
+    --ncs-red: #960b26;
+    --ncs-paper: linear-gradient(101deg,#fffaf4 6%,#fffaf4fc 42%,#faf3ece3 67%,#f7efe5aa);
+    --ncs-fold: linear-gradient(98deg,#fffcf8 14%,#fffaf5fa 42%,#fdf6edd1 65%,#fbf2e93d);
+    --serif: var(--nc-display);
+    --cond: var(--nc-condensed);
+    --v3wine: var(--nc-satin);
+    --v3cream: var(--nc-panel);
+    --v3ring: var(--ncs-rim);
+    --v3halo: none;
+    font-family: var(--nc-sans);
+  }
+
+  /* Keep the width of the existing scaled layouts, including the side-by-side
+     desktop views and the independently positioned portrait. */
+  html body.nd-team #bwin:not([hidden]) #bmcv,
+  html body.nd-calendar #ewin:not([hidden]):has(#ev-del:not([hidden])) #evcv {
+    background: var(--nc-frame) !important;
+    box-shadow: var(--nc-frame-shadow) !important;
+    border-radius: 32px;
+  }
+  html.desk body.nd-team #bwin #bmcv::before {
+    background: var(--nc-frame) !important;
+    box-shadow: var(--nc-frame-shadow) !important;
+  }
+  html.desk body.nd-team #bwin #bmcv::after {
+    background: linear-gradient(138deg,#fff8eb4f,#f7dbc434) !important;
+    box-shadow: inset 0 0 0 2px #fff7e2bb !important;
+  }
+  html body.nd-team #bwin #bmcv .bm-prof,
+  html body.nd-team #bwin #bmcv .bsec,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv :is(.ev-left,.ev-right),
+  html body.nd-firms #canvas #odet .od-case,
+  html body.nd-post #canvas #ocols #odet:not(:empty),
+  html body.nd-rent #odet .od-card,
+  html body.nd-rent #odet .od-secs :is(.r-specs,.od-sec),
+  html body.nd-sales #v4-card :is(.v4-hero,.v4-dyn,.v4-docs,.v4-step,.v4-s:not(.big)),
+  html body.nd-projects #nc-main .nc-pv #nc-panel .ndg,
+  html body #nd-fwin.inline #nd-fcv #nd-f-body .ct-one .ct-sec {
+    background: var(--nc-panel) !important;
+    border-color: #fff9eede !important;
+    box-shadow: var(--ncs-rim) !important;
+    color: var(--ncs-ink);
+  }
+
+  /* Retain the supplied branch / property / appointment imagery. Only
+     decorative layers fade. Portraits, attachments and numbers stay sharp. */
+  html body.nd-team #bwin #bmcv .bm-prof::before,
+  html body.nd-team #bwin #bmcv #bs-info .bimg,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .ev-left::after,
+  html body.nd-post #canvas #odet .od-h::before {
+    background-image: var(--nc-office) !important;
+    background-size: cover !important;
+    background-position: right center !important;
+  }
+  html body.nd-team #bwin #bmcv .bm-prof::before,
+  html body.nd-team #bwin #bmcv .bsec .bimg,
+  html body.nd-team #bwin #bmcv #bs-stats::after,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv :is(.ev-left,.ev-right)::after,
+  html body.nd-firms #canvas #odet :is(.od-c,.od-d,.v3-esec)::after,
+  html body.nd-post #canvas #odet .od-h::before,
+  html body.nd-post #canvas #odet .od-info :is(.od-c,.od-d)::after,
+  html body.nd-sales #v4-card :is(.v4-dyn,.v4-step,.v4-docs,.v4-s)::before,
+  html body.nd-projects #nc-main .nc-pv #nc-panel .ndg-img {
+    filter: none !important;
+    opacity: .44 !important;
+    -webkit-mask-image: linear-gradient(90deg,transparent 1%,#0004 35%,#000 100%) !important;
+    mask-image: linear-gradient(90deg,transparent 1%,#0004 35%,#000 100%) !important;
+  }
+  html body.nd-rent #odet .od-card > .op,
+  html body.nd-sales #v4-card .v4-hero .v4-hph {
+    filter: none !important;
+    opacity: 1 !important;
+    -webkit-mask-image: linear-gradient(90deg,transparent 0%,#0004 28%,#000 70%) !important;
+    mask-image: linear-gradient(90deg,transparent 0%,#0004 28%,#000 70%) !important;
+  }
+
+  /* The title on the frame and the text on each ivory surface use
+     separate contrast rules. */
+  html body.nd-team #bwin #bmcv .bm-bar,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .ev-bar {
+    background: var(--ncs-fold),var(--nc-office) right center / cover no-repeat,#faf4eb !important;
+    box-shadow: inset 0 -1px 0 #d9bfa9 !important;
+  }
+  html body.nd-team #bwin #bmcv .bm-bar::before { display:none !important }
+  /* The event header stacks at 8 on touch devices. Keep the two original
+     close/expand controls above the header and its photo. */
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) > .mctl.ectl {
+    z-index: 12 !important;
+  }
+  html body.nd-team #bwin #bmcv .bm-bar h2 svg.i {
+    background: none !important;
+    box-shadow: none !important;
+    color: var(--ncs-red) !important;
+  }
+  html body.nd-firms #canvas #odet .od-h h2,
+  html body.nd-projects #nc-main .nc-pv .nc-strip h2 {
+    font-family: var(--nc-display) !important;
+    font-weight: 850 !important;
+    letter-spacing: -.042em !important;
+    color: #fffaf3 !important;
+    text-shadow: 0 1px 4px #3704149c !important;
+  }
+  html body.nd-team #bwin #bmcv :is(#bm-name,.bsh,.bm-bar h2),
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .ev-bar h2,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .v3-st,
+  html body.nd-post #canvas #odet :is(.od-h h2,.od-eh h3),
+  html body.nd-firms #canvas #odet :is(.od-eh h3,.v3-st,.od-d>b),
+  html body.nd-rent #odet .od-card .od-h h2,
+  html body.nd-rent #odet .od-secs .v3-st,
+  html body.nd-sales #v4-card .v4-ch h3,
+  html body.nd-sales #v4-card :is(.v4-hin,.v4-step,.v4-docs,.v4-dyn)>h4,
+  html body.nd-projects #nc-main .nc-pv #nc-panel .ndg-h,
+  html body #nd-fwin.inline #nd-fcv #nd-f-body .ct-one .ct-sub,
+  html body #nd-fwin:has(#ndq-docs) .ndg-h,
+  html body :is(#bwin #nr-broker,#ewin #nr-event,#nd-fwin.inline .ct-one) .nr-lead h2,
+  html body .modal-overlay .modal-card[role="dialog"]:not(.modal-image,.modal-document) > h2 {
+    font-family: var(--nc-display) !important;
+    font-weight: 850 !important;
+    color: #100e0d !important;
+    letter-spacing: -.042em !important;
+    text-shadow: none !important;
+  }
+  html body.nd-team #bwin #bmcv .bsh > .i,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .v3-st > .i,
+  html body.nd-firms #canvas #odet :is(.od-eh h3,.v3-st) > .i,
+  html body.nd-firms #canvas #odet :is(.od-eh,.od-d) > svg.i,
+  html body.nd-rent #odet .od-secs .v3-st > .i,
+  html body.nd-sales #v4-card :is(.v4-step,.v4-docs,.v4-dyn)>h4>svg.i,
+  html body.nd-projects #nc-main .nc-pv #nc-panel .ndg-h > .i {
+    color: var(--ncs-red) !important;
+    background: none !important;
+    box-shadow: none !important;
+    padding: .08em !important;
+    filter: none !important;
+  }
+  /* The inherited phone ribbon is a separate image behind the caption. */
+  html:not(.desk) body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .v3-st,
+  html:not(.desk) body.nd-firms #canvas #odet :is(.od-eh,.v3-st,.od-d>b),
+  html:not(.desk) body.nd-rent #odet .od-card .v3-st {
+    background: none !important;
+    filter: none !important;
+  }
+
+  /* One bar per record: reuse the existing selected state and handlers. */
+  html body.nd-team #bwin #bmcv .bm-tabs button.bt,
+  html body.nd-team #bwin #bmcv .bm-acts .ba,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .ev-acts .ea,
+  html body.nd-firms #canvas #odet .firm-links > :is(a,button),
+  html body.nd-rent #odet :is(.r-acts .ba,.nd-routes a),
+  html body.nd-post #canvas #odet :is(.od-acts button,.mail-records a),
+  html body.nd-sales #v4-card .nd-deal-nav > :is(a,button[data-act="summary"]),
+  html body.nd-projects #nc-main .nc-pv .nc-tabs button.nc-tab,
+  html body #nd-fwin.inline #nd-fcv #nd-f-body .ct-one .nr-tabs button,
+  html body #nd-fwin:has(#ndq-docs) .ndq-acts button,
+  html body :is(#bwin #nr-broker,#ewin #nr-event,#nd-fwin.inline .ct-one) .nr-lead button {
+    background: var(--ncs-tile) !important;
+    color: var(--ncs-ink) !important;
+    box-shadow: var(--ncs-inset) !important;
+    border-color: #fffcf3c9 !important;
+    border-radius: .52em !important;
+    font-family: var(--nc-condensed) !important;
+    font-weight: 700 !important;
+    letter-spacing: -.018em !important;
+    text-shadow: none !important;
+  }
+  html body.nd-team #bwin #bmcv .bm-tabs button.bt.on,
+  html body.nd-team #bwin #bmcv .bm-acts .ba.hot,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .ev-acts .ea.hot,
+  html body.nd-rent #odet :is(.r-acts .ba.hot,.r-cb.on),
+  html body.nd-post #canvas #odet .od-acts button.hot,
+  html body.nd-sales #v4-card .v4-btn.hot,
+  html body.nd-projects #nc-main .nc-pv .nc-tabs button.nc-tab[aria-selected="true"],
+  html body #nd-fwin.inline #nd-fcv #nd-f-body .ct-one .nr-tabs button[aria-pressed="true"],
+  html body #nd-fwin:has(#ndq-docs) .ndq-acts button.hot,
+  html body :is(#bwin #nr-broker,#ewin #nr-event,#nd-fwin.inline .ct-one) .nr-lead button {
+    background: var(--nc-satin) !important;
+    color: #fffaf3 !important;
+    border-color: #ffd498 !important;
+    box-shadow: var(--nc-edge) !important;
+    text-shadow: 0 1px 2px #46091566 !important;
+  }
+  html body.nd-team #bwin #bmcv .bm-tabs button.bt:not(.on) svg.i,
+  html body.nd-team #bwin #bmcv .bm-acts .ba:not(.hot) svg.i,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .ev-acts .ea:not(.hot) svg.i,
+  html body.nd-rent #odet .r-acts .ba:not(.hot) svg.i,
+  html body.nd-post #canvas #odet .od-acts button:not(.hot) svg.i,
+  html body.nd-projects #nc-main .nc-pv .nc-tab:not([aria-selected="true"]) svg.i {
+    color: var(--ncs-red) !important;
+  }
+  html body.nd-team #bwin #bmcv .bm-tabs button.bt.on svg.i,
+  html body.nd-team #bwin #bmcv .bm-acts .ba.hot svg.i,
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv .ev-acts .ea.hot svg.i,
+  html body.nd-rent #odet .r-acts .ba.hot svg.i,
+  html body.nd-post #canvas #odet .od-acts button.hot svg.i,
+  html body.nd-projects #nc-main .nc-pv .nc-tab[aria-selected="true"] svg.i,
+  html body :is(#bwin #nr-broker,#ewin #nr-event,#nd-fwin.inline .ct-one) .nr-lead button .i {
+    color: #fff2d6 !important;
+  }
+  html body.nd-calendar #ewin:has(#ev-del:not([hidden])) #evcv #ev-brief > :is(a,div),
+  html body.nd-sales #v4-card .v4-ks .v4-k {
+    background: var(--ncs-tile) !important;
+    color: var(--ncs-ink) !important;
+    box-shadow: var(--ncs-inset) !important;
+    border-color: #fff9f3 !important;
+    font-family: var(--nc-condensed) !important;
+  }
+
+  /* Saved record summaries, contracts, bank dialogs and requests. */
+  html body #nd-fwin:not([hidden]):has(#ndq-docs) .ndg.noimg.one,
+  html body .modal-overlay .modal-card[role="dialog"]:not(.modal-image,.modal-document) {
+    background: var(--ncs-paper),var(--nc-office) right center / cover no-repeat,#faf4eb !important;
+    border-color: #fff3d8 !important;
+    color: var(--ncs-ink) !important;
+    box-shadow: var(--ncs-rim) !important;
+    font-family: var(--nc-sans) !important;
+  }
+  html body.nd-projects #nc-main .nc-pv .nc-head .nc-strip,
+  html body.nd-rent :is(#canvas,#odpop) #odet .od-card .od-fee,
+  html body.nd-sales #v4-card .v4-s.big,
+  html body.nd-sales #v4-card .v4-col:is(.c-a,.c-c),
+  html body.nd-sales #deal-overview[open] .deal-parties section:nth-child(odd) {
+    background: var(--nc-satin) !important;
+    color: #fffaf3 !important;
+    border-color: #ffdfa7 !important;
+    box-shadow: var(--nc-edge) !important;
+  }
+  html body.nd-sales #v4-card .v4-col.c-o,
+  html body.nd-sales #deal-overview[open] .deal-parties section:nth-child(even) {
+    background: var(--nc-panel) !important;
+    color: #14100e !important;
+    box-shadow: var(--ncs-rim) !important;
+  }
+  html body.nd-sales #v4-card .v4-hin .v4-final {
+    text-align: left;
+  }
+  html body.nd-sales #v4-card .v4-hin .v4-final span {
+    margin-inline: 0;
+    padding-inline: 0;
+    background: transparent;
+    color: #790c26;
+    letter-spacing: .01em;
+  }
+  html body.nd-sales #v4-card .v4-final b,
+  html body.nd-sales #deal-overview[open] .deal-price {
+    background: var(--nc-satin) !important;
+    border-color: #ffd498 !important;
+    box-shadow: var(--nc-edge) !important;
+    color: #ffe287 !important;
+    font-family: var(--nc-display) !important;
+    letter-spacing: -.035em !important;
+    font-weight: 850 !important;
+    text-shadow: none !important;
+  }
+  html body.nd-sales #deal-overview[open] {
+    background: var(--ncs-fold),var(--nc-overview) right bottom / cover no-repeat,#f7efe6 !important;
+    border-color: #fff9ee !important;
+    box-shadow: var(--nc-frame-shadow) !important;
+  }
+  html body.nd-sales #deal-overview[open] .deal-price b,
+  html body.nd-sales #v4-card .v4-s.big b,
+  html body.nd-sales #v4-card .v4-col:is(.c-a,.c-c) .v4-r.tot b {
+    color: #ffe287 !important;
+  }
+  html body.nd-rent :is(#canvas,#odpop) #odet .od-card .od-fee :is(.r-amt,.r-amt span) {
+    font-family: var(--nc-display) !important;
+    color: #ffe287 !important;
+    -webkit-text-fill-color: #ffe287 !important;
+    letter-spacing: -.035em !important;
+  }
+}
+
+/* The old templates set inline geometry in canvas pixels. A dedicated layer
+   limits overrides to open readers, leaving list layout and print untouched. */
+@layer nc-record-viewport {
+  @media screen {
+    html.nc-nav-ready {
+      --ncd-gap: 6px;
+      --ncd-top: max(var(--ncd-gap),env(safe-area-inset-top,0px));
+      --ncd-left: calc(var(--rail,0px) + var(--ncd-gap));
+      --ncd-bottom: calc(var(--nc-dock-h,0px) + var(--ncd-gap));
+      --ncd-rule: 1px solid #d5c4b8;
+      --ncd-ink: #1d1513;
+      --ncd-label: #681026;
+      --ncd-surface: linear-gradient(104deg,#fffdfa 16%,#fffaf6f2 54%,#fffaf6c2 82%,#fff6ed82),var(--nc-overview) right center / cover no-repeat,#faf6ef;
+    }
+    html.nc-nav-ready :is(#bwin, #ewin, #nd-fwin:not(.inline), .nd-bank:not(.inhost)):not([hidden]) {
+      position: fixed !important;
+      inset: var(--ncd-top) var(--ncd-gap) var(--ncd-bottom) var(--ncd-left) !important;
+      width: auto !important;
+      height: auto !important;
+      margin: 0 !important;
+    }
+    html.nc-nav-ready :is(#bwin,#ewin,#nd-fwin:not(.inline)).full {
+      inset: 0 !important;
+      border-radius: 0 !important;
+    }
+    html.nc-nav-ready body:has(#nd-fwin:not(.inline,[hidden])) #nd-fback {
+      inset: 0 0 var(--nc-dock-h,0px) var(--rail,0px) !important;
+    }
+    html.nc-nav-ready #nd-fwin:not(.inline):has(#ndq-docs) .f-bar {
+      padding-right: calc(116px / var(--fz,1)) !important;
+    }
+    html.nc-nav-ready.desk #bwin #bmcv {
+      height: 100% !important;
+      min-height: 0 !important;
+    }
+    html.nc-nav-ready.desk #bwin #bmcv :is(.bm-left,.bm-right) {
+      bottom: 0 !important;
+      height: auto !important;
+    }
+    html.nc-nav-ready.nc-detail-open,
+    html.nc-nav-ready.nc-detail-open :is(body,#stage) {
+      overflow: hidden !important;
+    }
+    html.nc-nav-ready.nc-detail-open #canvas {
+      visibility: hidden !important;
+    }
+    html.nc-nav-ready.nc-detail-open #doc-hub .dh-tabs { display: none !important }
+    html.nc-nav-ready.nc-detail-open .ncd-view {
+      visibility: visible !important;
+      position: fixed !important;
+      inset: calc(var(--ncd-top) / var(--ncd-z,1)) calc(var(--ncd-gap) / var(--ncd-z,1))
+             calc(var(--ncd-bottom) / var(--ncd-z,1)) calc(var(--ncd-left) / var(--ncd-z,1)) !important;
+      box-sizing: border-box !important;
+      width: auto !important;
+      height: auto !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      overflow: hidden auto !important;
+      overscroll-behavior: contain;
+      border-radius: calc(16px / var(--ncd-z,1)) !important;
+      background: var(--nc-frame),#faf4ed !important;
+      box-shadow: var(--nc-frame-shadow) !important;
+      /* Keep toast (30), dimmer (40) and nested record editor (41) on top. */
+      z-index: 28 !important;
+    }
+    html.nc-nav-ready.nc-detail-full .ncd-view {
+      inset: 0 !important;
+      border-radius: 0 !important;
+    }
+    html.nc-nav-ready.nc-detail-open #odpop:has(.ncd-view) {
+      position: static !important;
+      z-index: auto !important;
+      transform: none !important;
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+      background: none !important;
+      box-shadow: none !important;
+    }
+    html.nc-nav-ready .ncd-view:is(#v4-card,#nc-main) {
+      padding: calc(10px / var(--ncd-z,1)) !important;
+    }
+    html.nc-nav-ready.nc-detail-open :is(.nd-firms,.nd-post) .ncd-view {
+      background: linear-gradient(145deg,#fffdfa 43%,#fff5eee3 72%,#fff5ee55),var(--nc-office) center bottom / cover no-repeat,#faf4ed !important;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view .od-h {
+      padding-inline: calc(10px / var(--ncd-z,1)) !important;
+      background: var(--nc-satin) !important;
+      border-radius: calc(10px / var(--ncd-z,1)) !important;
+    }
+    html.nc-nav-ready .ncd-view .od-h [data-collapse]:not(.back) {
+      background: var(--nc-panel) !important;
+      color: #760e25 !important;
+    }
+    html.nc-nav-ready .ncd-view .od-h [data-collapse]:not(.back) svg {
+      color: #760e25 !important;
+    }
+    html.nc-nav-ready .ncd-view .ncd-toggle {
+      padding: 0 !important;
+      border: 1px solid #ffdfa7 !important;
+      color: #760e25 !important;
+      background: var(--nc-panel) !important;
+      box-shadow: var(--nc-edge) !important;
+      border-radius: 50% !important;
+      display: inline-grid !important;
+      place-items: center !important;
+      width: calc(42px / var(--ncd-z,1)) !important;
+      height: calc(42px / var(--ncd-z,1)) !important;
+      flex: none !important;
+      cursor: pointer;
+    }
+    html.nc-nav-ready .ncd-view .ncd-toggle svg {
+      width: 52% !important;
+      height: 52% !important;
+      stroke: currentColor !important;
+      fill: none !important;
+    }
+    html.nc-nav-ready .ncd-view .nc-strip .ncd-toggle {
+      grid-row: 1 / 3;
+      grid-column: 3;
+    }
+    html.nc-nav-ready .ncd-view .nc-strip .nc-smw {
+      position: static !important;
+      grid-area: 3 / 1 / 4 / -1;
+    }
+    html.nc-nav-ready .ncd-view .nc-strip:has(.nc-smw) h2 { padding-right: 0 !important }
+
+    /* A single read-only surface. The actual controls remain in the original
+       editor, and the same summary renderer is used by existing contracts. */
+    html.nc-nav-ready #nr-broker { --ncd-reader-z: var(--bz,.6) }
+    html.nc-nav-ready #nr-event { --ncd-reader-z: var(--ez,.6) }
+    html.nc-nav-ready :is(#nr-broker,#nr-event) .nr-summary {
+      font-size: clamp(18px,calc(15px / var(--ncd-reader-z)),46px) !important;
+    }
+    html.nc-nav-ready :is(#nr-broker,#nr-event,#nd-fwin.inline .ct-one) .nr-summary {
+      --nr-line: #d5c4b8;
+      font-family: var(--nc-condensed) !important;
+      font-weight: 700;
+      color: var(--ncd-label) !important;
+      background: var(--ncd-surface) !important;
+      box-shadow: none !important;
+      min-height: 0 !important;
+      padding: .8em .9em !important;
+    }
+    html.nc-nav-ready .nr-summary > header {
+      border-bottom: var(--ncd-rule) !important;
+      padding-bottom: .55em;
+      color: var(--ncd-label) !important;
+    }
+    html.nc-nav-ready .nr-summary > header strong { font-size: 1.28em !important }
+    html.nc-nav-ready .nr-summary > header small { color: var(--ncd-label) !important }
+    html.nc-nav-ready .nr-summary .nr-lead {
+      font-size: 1.35em !important;
+      margin: .55em 0 .25em !important;
+    }
+    html.nc-nav-ready .nr-summary .nr-line {
+      border-block-start: var(--ncd-rule) !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      text-shadow: none !important;
+    }
+    html.nc-nav-ready .nr-summary .nr-subtitle { margin-bottom: .55em }
+    html.nc-nav-ready .nr-summary .nr-line::after { content: none !important }
+    html.nc-nav-ready .nr-summary .nr-cell {
+      align-items: flex-start !important;
+      justify-content: flex-start !important;
+      padding: .7em .5em .7em 0 !important;
+      border: 0 !important;
+      gap: .32em !important;
+    }
+    html.nc-nav-ready .nr-summary .nr-cell + .nr-cell {
+      padding-inline: .75em .2em !important;
+      background: linear-gradient(90deg,#fffcf8c7,#fffcf8b5);
+    }
+    html.nc-nav-ready .nr-summary .nr-cell b {
+      font: 800 1.22em/1.16 var(--nc-sans) !important;
+      color: var(--ncd-ink) !important;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+      font-variant-numeric: tabular-nums !important;
+    }
+    html.nc-nav-ready .nr-summary .nr-cell.nr-price b {
+      font: 850 1.62em/1.12 var(--nc-display) !important;
+      color: var(--ncd-label) !important;
+    }
+    html.nc-nav-ready #nr-event:not(:empty) ~ #ev-brief:has(a) {
+      margin: 0 !important;
+      background: #fffaf5 !important;
+      border-top: var(--ncd-rule);
+      padding: calc(12px / var(--ez,1)) !important;
+      gap: calc(7px / var(--ez,1)) !important;
+    }
+    html.nc-nav-ready #nr-event:not(:empty) ~ #ev-brief a {
+      flex: 1 1 40%;
+      color: var(--ncd-label) !important;
+      font: 700 calc(15px / var(--ez,1))/1.18 var(--nc-condensed) !important;
+      padding: .5em .65em !important;
+      overflow-wrap: anywhere;
+    }
+    html.nc-nav-ready #nr-event:not(:empty) ~ #ev-brief small {
+      font-size: .9em !important;
+    }
+    html.nc-nav-ready :is(#bm-stats,#nc-main.ncd-view .nc-stats) {
+      gap: 0 !important;
+      background: var(--ncd-surface) !important;
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+    html.nc-nav-ready :is(#bm-stats .bst,#nc-main.ncd-view .nc-stat) {
+      background: transparent !important;
+      border-radius: 0 !important;
+      border: 0 !important;
+      border-block-start: var(--ncd-rule) !important;
+      box-shadow: none !important;
+    }
+    html.nc-nav-ready :is(#bm-stats .bst,#nc-main.ncd-view .nc-stat) > :is(span,b,svg) {
+      color: var(--ncd-label) !important;
+      -webkit-text-fill-color: currentColor !important;
+      text-shadow: none !important;
+    }
+    html.nc-nav-ready #bm-stats { --ncd-z: var(--bz,1) }
+    html.nc-nav-ready :is(#bm-stats .bst,#nc-main.ncd-view .nc-stat) > span {
+      font: 700 calc(13px / var(--ncd-z,1))/1.15 var(--nc-condensed) !important;
+    }
+    html.nc-nav-ready :is(#bm-stats .bst,#nc-main.ncd-view .nc-stat) > b {
+      color: var(--ncd-ink) !important;
+      font: 800 calc(21px / var(--ncd-z,1))/1.08 var(--nc-sans) !important;
+      font-variant-numeric: tabular-nums;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view .od-c {
+      display: grid !important;
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 0 !important;
+      padding: 0 !important;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view .od-c > :is(.v3-st,:last-child) {
+      grid-column: 1 / -1;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view .od-c > :is(a,span) {
+      display: grid !important;
+      grid-template-columns: auto minmax(0,1fr) !important;
+      gap: .32em .45em !important;
+      margin: 0 !important;
+      padding: .72em .7em !important;
+      max-width: none !important;
+      border: 0 !important;
+      border-top: var(--ncd-rule) !important;
+      font-size: calc(15px / var(--ncd-z,1)) !important;
+      align-content: start;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view .od-c > :is(a,span):nth-child(odd) {
+      background: #fffaf5b8 !important;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view .od-c .v3-l {
+      color: var(--ncd-label) !important;
+      font: 700 1em/1.16 var(--nc-condensed) !important;
+      text-shadow: none !important;
+      white-space: normal !important;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view .od-c :is(.v3-v,.v3-add) {
+      grid-column: 1 / -1;
+      padding: 0 !important;
+      background: none !important;
+      color: var(--ncd-ink) !important;
+      font: 700 1.16em/1.2 var(--nc-sans) !important;
+      text-shadow: none !important;
+      overflow-wrap: anywhere !important;
+      font-variant-numeric: tabular-nums !important;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view .od-c .v3-add {
+      color: var(--ncd-label) !important;
+      font-family: var(--nc-condensed) !important;
+    }
+    html.nc-nav-ready .nd-firms .ncd-view :is(.od-d,.v3-esec,.oe) {
+      border-top: var(--ncd-rule) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    html.nc-nav-ready .nd-post .ncd-view .od-c > :is(span,a),
+    html.nc-nav-ready #nc-main.ncd-view .nc-row,
+    html.nc-nav-ready #nd-fwin:not(.inline):has(#ndq-docs) .ndq-t td {
+      border: 0 !important;
+      border-top: var(--ncd-rule) !important;
+      padding-block: .6em !important;
+      box-shadow: none !important;
+      background: #fffcf6ad !important;
+      border-radius: 0 !important;
+      color: var(--ncd-ink) !important;
+      text-shadow: none !important;
+      overflow-wrap: anywhere;
+    }
+    html.nc-nav-ready #nd-fwin:not(.inline):has(#ndq-docs) .ndq-t {
+      font-size: clamp(18px,calc(15px / var(--fz,1)),47px) !important;
+    }
+    html.nc-nav-ready #nd-fwin:not(.inline):has(#ndq-docs) .ndq-t td:first-child,
+    html.nc-nav-ready #nc-main.ncd-view .nc-row .k {
+      color: var(--ncd-label) !important;
+      padding-inline-end: .6em !important;
+      font-weight: 700 !important;
+    }
+    html.nc-nav-ready #nd-fwin:not(.inline):has(#ndq-docs) .ndq-t td:last-child,
+    html.nc-nav-ready #nc-main.ncd-view .nc-row .v {
+      color: var(--ncd-ink) !important;
+      font-weight: 800 !important;
+      font-variant-numeric: tabular-nums;
+    }
+    html.nc-nav-ready #nc-main.ncd-view .nc-panel .ndg-h {
+      background: var(--ncd-surface) !important;
+      color: var(--ncd-label) !important;
+      text-shadow: none !important;
+    }
+  }
+  @media screen and (max-width: 600px) {
+    html.nc-nav-ready .nd-firms .ncd-view .od-c > :is(a,span):nth-last-child(-n+3) {
+      grid-column: 1 / -1;
+    }
+    html.nc-nav-ready .ncd-view :is(.od-h,.v4-ch) {
+      gap: calc(6px / var(--ncd-z,1)) !important;
+      height: auto !important;
+      padding-block: calc(6px / var(--ncd-z,1)) !important;
+    }
+    html.nc-nav-ready .ncd-view :is(.od-h h2,.v4-ch h3) {
+      min-width: 0 !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+    }
+    html.nc-nav-ready .ncd-view :is(.od-h [data-collapse]:not(.back),.nd-firms .od-h [data-edit],.v4-ib,.ncd-toggle) {
+      flex: none !important;
+      width: calc(36px / var(--ncd-z,1)) !important;
+      height: calc(36px / var(--ncd-z,1)) !important;
+    }
+    html.nc-nav-ready .nd-rent .ncd-view .od-h {
+      display: grid !important;
+      grid-template-columns: auto 1fr auto auto !important;
+      grid-template-areas: 'icon title expand close' 'state state edit edit' !important;
+    }
+    html.nc-nav-ready .nd-rent .ncd-view .od-h h2 {
+      grid-area: title;
+      font-size: calc(16px / var(--ncd-z,1)) !important;
+      line-height: 1.15 !important;
+    }
+    html.nc-nav-ready .nd-rent .ncd-view .od-h :is(.rpill,.v3-edit) {
+      font-size: calc(13px / var(--ncd-z,1)) !important;
+      min-height: calc(34px / var(--ncd-z,1)) !important;
+      width: max-content !important;
+      padding-inline: calc(10px / var(--ncd-z,1)) !important;
+    }
+    html.nc-nav-ready .nd-rent .ncd-view .od-h .rpill { grid-area: state; justify-self: start }
+    html.nc-nav-ready .nd-rent .ncd-view .od-h .v3-edit { grid-area: edit; justify-self: end }
+    html.nc-nav-ready .nd-rent .ncd-view .od-h .ncd-toggle { grid-area: expand }
+    html.nc-nav-ready .nd-rent .ncd-view .od-h [data-collapse] { grid-area: close }
+    html.nc-nav-ready .ncd-view .v4-ch {
+      display: grid !important;
+      grid-template-columns: minmax(0,1fr) repeat(3,auto) !important;
+    }
+    html.nc-nav-ready .ncd-view .v4-kind {
+      grid-area: 2 / 1 / 3 / -1 !important;
+      width: 100% !important;
+    }
+  }
+}

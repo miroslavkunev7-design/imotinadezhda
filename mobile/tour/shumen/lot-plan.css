@@ -1,0 +1,23 @@
+/* WebKit and touch Chromium flash a rectangle over the entire bounding
+   box of an L-shaped unit, including the adjacent open-air void. The exact
+   polygon itself already provides hover, pressed and selected feedback. */
+svg.lot-map,svg.lot-map *,svg.zones,svg.zones *{-webkit-tap-highlight-color:transparent}
+svg.lot-map{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;overflow:visible}
+.lot-map .lot{cursor:pointer;pointer-events:all}
+.lot-map polygon{stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.lot-map .lot-key{stroke:#fff8e4b8;stroke-width:3;fill:none;pointer-events:none}
+.lot-map .lot-tint{stroke:#641028;stroke-width:1.55;fill:#570e2612;transition:fill .16s}
+.lot-map .sold .lot-tint{fill:#4a43534a}
+.lot-map .reserved .lot-tint{fill:#c889213d}
+.lot-map .selected .lot-key{stroke:#640b26;stroke-width:5.5}
+.lot-map .selected .lot-tint{stroke:#ffd67d;stroke-width:2.2;fill:#ffcc573b}
+.lot-map .lot-number rect{fill:#fffaf0;stroke:#81052c;stroke-width:5}
+.lot-map .lot-number text{font:bold 72px/1 Arial,sans-serif;fill:#680221;text-anchor:middle}
+.lot-map .selected .lot-number rect{fill:#69021d;stroke:#ffdb89}
+.lot-map .selected .lot-number text{fill:white}
+.lot-map .lot:active .lot-tint{fill:#ffd87a62;transition:none}
+@media (hover:hover){
+  .lot-map .lot:not(.selected):hover .lot-tint{fill:#fbcc7170}
+  .lot-map .lot:not(.selected):hover .lot-number rect{fill:#ffe5a7}
+}
+@media (prefers-reduced-motion:reduce){.lot-map .lot-tint{transition:none}}

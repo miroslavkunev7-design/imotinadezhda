@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="bg">
-<head>
+<head><script src="/mobile/crm/crm-router.js?v=20261215nav3" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"RealEstateAgent","name":"Недвижими Имоти Надежда","url":"https://imotinadezhda.bg/","telephone":"+359898977370","areaServed":["Шумен","Варна","Бургас","Нови пазар"]}</script>
 <script>/* phones get the mobile home */if(/iphone|ipod|android.*mobile|windows phone|opera mini|iemobile/i.test(navigator.userAgent))location.replace('/mobile/home.html');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="image" href="/desktop-home-assets/shumen-desktop-background.webp">
+<link rel="preload" as="image" href="/mobile/nd-visual/hero-shumen.webp">
 <link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{--wine:#710019;--wine-d:#510011;--cream:#fff9f2;--gold:#bb7b16;--gold-l:#ffe17a;--ink:#6a001b;--serif:'Bitter',Georgia,serif;--cond:'Roboto Condensed',Arial,sans-serif;--nd-sat:env(safe-area-inset-top,0px);--nd-sab:env(safe-area-inset-bottom,0px);--nd-sal:env(safe-area-inset-left,0px);--nd-sar:env(safe-area-inset-right,0px)}
@@ -107,8 +107,11 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 .go{background:linear-gradient(180deg,#ffffff 0%,#f2f8ff 50%,#dce7f2 100%);box-shadow:0 0 0 2px #f2f8ff,0 4px 10px rgba(30,0,8,.35),inset 0 2px 2px rgba(255,255,255,.8)}
 .go:hover{box-shadow:0 0 0 2px #ffffff,0 6px 14px rgba(30,0,8,.42),inset 0 2px 2px rgba(255,255,255,.9)}
 </style>
+<link rel="stylesheet" href="/mobile/nd-home-visual.css?v=20261216logo1">
+<link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 </head>
-<body>
+<body class="nd-home nd-home-desktop">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M12 22S4 14.6 4 10a8 8 0 1 1 16 0c0 4.6-8 12-8 12Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
  <symbol id="house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M2.5 11.25 12 3l9.5 8.25"/><path d="M5.5 9.3V21h13V9.3M10 21v-7h4v7"/></symbol>
@@ -125,7 +128,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   <div class="bg" role="img" aria-label="Шумен – панорама с паметника Създатели на българската държава"></div>
 
   <header class="abs hdr">
-    <a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/home-assets/logo-nadezhda-red.png" width="1174" height="610" alt="Недвижими Имоти Надежда"></a>
+    <a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/crm/assets/logo-v2.png" width="1174" height="610" alt="Недвижими Имоти Надежда"></a>
     <nav class="abs nav" aria-label="Основна навигация">
       <a href="#" data-deal="sale">За продажба</a><i></i>
       <a href="#" data-deal="rent">Под наем</a><i></i>
@@ -134,6 +137,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
       <a class="acc" href="/mobile/crm/crm-nachalo.html" aria-label="Вход за служители"><svg><use href="#user"/></svg></a>
     </nav>
   </header>
+  <h1 class="nd-slogan">Вашият дом<br>в Шумен</h1>
 
   <form class="abs search" id="sf" role="search" aria-label="Търсене на имот">
     <label class="f" style="left:62px;top:22px"><svg class="i"><use href="#pin"/></svg><span class="t"><small>Град</small><b id="v-city">Всички</b></span><select id="s-city" aria-label="Град"></select></label>
@@ -149,9 +153,16 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
     <button type="submit" class="go"><svg><use href="#search"/></svg>Търси</button>
   </form>
 
-  <a class="abs card" style="left:70px;width:501px" href="/mobile/ilj.html#/city/shumen"><img class="ph ph-shumen" src="/mobile/home-assets/card-shumen.webp" alt="" width="1440" height="960" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Шумен</h3><span>ВИЖ ГРАДА</span><svg class="ar"><use href="#arrow"/></svg></a>
-  <a class="abs card" style="left:585px;width:501px" href="/mobile/ilj.html#/city/varna"><img class="ph ph-varna" src="/mobile/home-assets/card-varna.webp" alt="" width="1280" height="959" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Варна</h3><span>ВИЖ ГРАДА</span><svg class="ar"><use href="#arrow"/></svg></a>
-  <a class="abs card" style="left:1100px;width:501px" href="/mobile/ilj.html#/city/burgas"><img class="ph ph-burgas" src="/mobile/home-assets/card-burgas.webp" alt="" width="1024" height="682" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Бургас</h3><span>ВИЖ ГРАДА</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <div class="nd-citybar">
+    <h2 class="nd-citytitle">Имоти по градове</h2>
+    <button class="nd-prev" type="button" aria-label="Предишен град"></button>
+    <button class="nd-next" type="button" aria-label="Следващ град"></button>
+  </div>
+  <div class="nd-cities" aria-live="polite">
+  <a class="abs card" style="left:70px;width:501px" href="/mobile/ilj.html#/city/shumen"><img class="ph ph-shumen" src="/mobile/home-assets/card-shumen.webp" alt="" width="1440" height="960" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Шумен</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <a class="abs card" style="left:585px;width:501px" href="/mobile/ilj.html#/city/varna"><img class="ph ph-varna" src="/mobile/home-assets/card-varna.webp" alt="" width="1280" height="959" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Варна</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <a class="abs card" style="left:1100px;width:501px" href="/mobile/ilj.html#/city/burgas"><img class="ph ph-burgas" src="/mobile/home-assets/card-burgas.webp" alt="" width="1024" height="682" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Бургас</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
+  </div>
 </div></div>
 
 <div class="ab" id="about" role="dialog" aria-modal="true" aria-labelledby="ab-t"><div>
@@ -167,30 +178,11 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 <script src="/mobile/nc-nav.js"></script>
 <script src="/mobile/site-data.js"></script>
 <script src="/mobile/home-listings.js" defer></script>
-<script src="/mobile/nd-cityov.js"></script>
-<script src="/mobile/nd-chrome.js" data-mode="results"></script>
+<script src="/mobile/nd-cityov.js?v=20261213d"></script>
+<script src="/mobile/nd-visual/cities.js?v=20261213c" defer></script>
+<script src="/mobile/nd-chrome.js?v=20261216logo1" data-mode="results"></script>
 <script>
 (function(){
-  var W=1672,H=941,UP=226,cv=document.getElementById('cv'),st=document.getElementById('stage'),bg=cv.querySelector('.bg');
-  function fit(){
-    var k=document.documentElement.clientWidth/W;
-    var vv=window.visualViewport;
-    var vh=Math.max(innerHeight||0,document.documentElement.clientHeight||0,vv?(vv.height+(vv.offsetTop||0)):0);
-    cv.style.transform='scale('+k+')';
-    /* нисък екран (лаптоп): търсачката и картите се качват нагоре, за да се вижда цялата страница */
-    var up=Math.max(0,Math.min(UP,H-vh/k));
-    cv.style.setProperty('--nd-up',up+'px');
-    if(bg)bg.style.height=(H-up)+'px';
-    var minH=Math.max(H-up,vh/k);
-    cv.style.height=minH+'px';
-    var sh=(H-up)*k>vh+1?Math.ceil((H-up)*k):vh;
-    st.style.height=sh+'px';
-    st.style.minHeight=vh+'px';
-    document.body.style.minHeight=vh+'px';
-  }
-  fit();addEventListener('resize',fit);
-  if(window.visualViewport)visualViewport.addEventListener('resize',fit);
-  if(window.matchMedia){['(display-mode: standalone)','(display-mode: fullscreen)','(display-mode: minimal-ui)'].forEach(function(q){var m=matchMedia(q);if(m.addEventListener)m.addEventListener('change',fit);else if(m.addListener)m.addListener(fit);});}
   var CITY={'Шумен':'shumen','Варна':'varna','Бургас':'burgas','Нови пазар':'shumen'};
   var HOODS={};
   var TYPES=['Всички','Апартамент','Къща','Парцел','Офис','Магазин','Гараж','Вила','Етаж от къща'];
@@ -208,7 +200,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   function rng(a,b){var x=$(a).value.replace(/\D/g,''),y=$(b).value.replace(/\D/g,'');return x||y?x+'-'+y:''}
   function go(deal){var c=$('s-city').value;
     if(!c&&!deal){try{$('s-city').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))}catch(e){}return}
-    /* 10.12.2026: резултатите се показват в прозореца на началната страница (mobile/nd-chrome.js), както на телефона */
+    /* 10.12.2026: резултатите се показват в прозореца на началната страница (mobile/nd-chrome.js?v=20261216logo1), както на телефона */
     var R=function(a,b){var x=$(a).value.replace(/\D/g,''),y=$(b).value.replace(/\D/g,'');return x||y?[x?Number(x):0,y?Number(y):Infinity]:null};
     if(window.NDResults){NDResults.open(deal?{deal:deal}:{city:c,hood:$('s-hood').value,type:$('s-type').value,price:R('p-min','p-max'),area:R('a-min','a-max')});return}
     location.href='/#/city/'+(CITY[c]||'shumen')}

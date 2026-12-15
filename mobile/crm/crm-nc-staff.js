@@ -207,13 +207,16 @@
       NC.input("v-unit", "Апартамент", "select", { value: u ? u.id : "", options: [["", "— целият проект —"]].concat(M.units.map(function (x) { return [x.id, x.code + " – " + D.ST[x.status]]; })) }) +
       NC.input("v-note", "Бележка", "ta", { wide: true, max: 2000 }), "Запази огледа",
       "Записва се в „Календар“ (и в картата на клиента, ако е избран) – същият инструмент като в Календара и при Тед.", NC.PH.viewing);
-    var info = NC.ui.card("Запитвания от сайта", "mail", null, '<p class="nc-note">Запитванията и заявките за оглед от публичната страница на проекта влизат автоматично в CRM като клиент + активност (същата логика като обявите на сайта) и се виждат в „Клиенти“. Формата за запитване е само на публичната страница.</p>', "");
-    return f + info;
+    var info = NC.ui.card("Запитвания от сайта", "mail", NC.PH.inquiry, '<p class="nc-note">Запитванията и заявките за оглед от публичната страница на проекта влизат автоматично в CRM като клиент + активност (същата логика като обявите на сайта) и се виждат в „Клиенти“. Формата за запитване е само на публичната страница.</p>', "");
+    return f + info + '<div class="nd-contact-links"><a href="crm-klienti.html" target="_blank" rel="noopener">Клиенти</a><a href="crm-kalendar.html" target="_blank" rel="noopener" id="nd-appointment-day">Календар</a></div>';
   };
   A.afterPanel = function (tab, M) {
     if (tab !== "contacts") return;
     var form = document.getElementById("nc-viewing"); if (!form) return;
-    ND.load("clients").then(function (cl) { var s = document.getElementById("v-client"); if (!s) return; cl.slice().sort(function (a, c) { return String(a.name || "").localeCompare(String(c.name || ""), "bg"); }).slice(0, 2000).forEach(function (c) { var o = document.createElement("option"); o.value = c.id; o.textContent = (c.num ? "К#" + c.num + " · " : "") + (c.name || "Без име"); s.appendChild(o); }); }).catch(function () {});
+    var date=form.querySelector("#v-date"),calendar=document.getElementById("nd-appointment-day"),contact=form.querySelector("#v-client");
+    function day(){calendar.href="crm-kalendar.html"+(date.value?"#d="+date.value:"")}
+    if(calendar&&date){date.addEventListener("change",day);day()}
+    ND.load("clients").then(function (cl) { var s = contact; if(!s||!s.isConnected)return; if (!s) return; cl.slice().sort(function (a, c) { return String(a.name || "").localeCompare(String(c.name || ""), "bg"); }).slice(0, 2000).forEach(function (c) { var o = document.createElement("option"); o.value = c.id; o.textContent = (c.num ? "К#" + c.num + " · " : "") + (c.name || "Без име"); s.appendChild(o); }); }).catch(function () { if(contact&&contact.isConnected)contact.options[0].textContent="Клиентите не се заредиха · без избор"; });
     NC.bindForm(form, function (fm) {
       var d = fm.querySelector("#v-date"), fr = fm.querySelector("#v-from"), to = fm.querySelector("#v-to");
       if (!/^\d{4}-\d\d-\d\d$/.test(d.value)) return { msg: "Изберете дата.", el: d };

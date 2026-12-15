@@ -7,6 +7,8 @@
   if (window.NDNcNav) return;
   var ITEMS = [["/mobile/nc-shumen.html", "В проект"], ["/mobile/nc.html?t=done", "Завършено"]];
   var sel = null, cur = null, downOpen = false;
+  /* вътре в картата на града (ilj.html?embed=1) страницата се отваря в целия прозорец */
+  function go(u) { if (/[?&]embed=1/.test(location.search)) { try { window.top.location.href = u; return; } catch (e) {} } location.href = u; }
   function fit() {
     if (!sel || !cur || !document.body.contains(cur)) return;
     var r = cur.getBoundingClientRect();
@@ -19,7 +21,7 @@
     sel.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;margin:0;z-index:-1";
     var o = document.createElement("option"); o.value = ""; o.hidden = true; o.selected = true; sel.appendChild(o);
     ITEMS.forEach(function (x) { var p = document.createElement("option"); p.value = x[0]; p.textContent = x[1]; sel.appendChild(p); });
-    sel.addEventListener("change", function () { var v = sel.value; sel.value = ""; if (v) location.href = v; });
+    sel.addEventListener("change", function () { var v = sel.value; sel.value = ""; if (v) go(v); });
     document.body.appendChild(sel);
     /* страницата се е преместила, докато списъкът е отворен: скритото поле следва бутона (nd-menu го ползва за котва) */
     window.addEventListener("scroll", function (e) { if (sel.classList.contains("ndm-open") && !(e.target && e.target.closest && e.target.closest(".ndmenu"))) fit(); }, true);
@@ -31,7 +33,7 @@
     var s = make(), ev; cur = el; fit();
     try { ev = new PointerEvent("pointerdown", { bubbles: true, cancelable: true }); } catch (e) { ev = document.createEvent("Event"); ev.initEvent("pointerdown", true, true); }
     s.dispatchEvent(ev);
-    if (!s.classList.contains("ndm-open")) location.href = ITEMS[0][0];
+    if (!s.classList.contains("ndm-open")) go(ITEMS[0][0]);
   }
   document.addEventListener("pointerdown", function (e) {
     downOpen = !!(sel && sel.classList.contains("ndm-open") && e.target && e.target.closest && e.target.closest("[data-ncnav]"));

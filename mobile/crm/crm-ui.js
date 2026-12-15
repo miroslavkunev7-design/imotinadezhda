@@ -228,6 +228,22 @@
   }
 
   var W, back, ctlFull, cv, scroll, cur = null, full = false, last = null, closeTimer = null;
+  // The form window is reused. Keep a preview local to the form that opened it.
+  function dismissDocument(restoreFocus) {
+    var view = W.querySelector(".ndl-view");
+    if (!view) return false;
+    var exit = view.querySelector("[data-vx]");
+    if (restoreFocus && exit) {
+      var selected = view.querySelector("[data-vi].on");
+      exit.click(); // NDDocs restores the original opener.
+      if (selected) {
+        var i = Number(selected.dataset.vi);
+        var row = W.querySelector('#g-docs .ndrow [data-open="' + i + '"], [data-ctfile="' + i + '"], #p-docs [data-opendoc="' + i + '"]');
+        if (row && row.getClientRects().length && !row.disabled) row.focus({ preventScroll: true });
+      }
+    } else view.remove();
+    return true;
+  }
   function build() {
     boot();
     back = document.createElement("div"); back.className = "mback"; back.id = "nd-fback"; back.hidden = true;
@@ -274,7 +290,11 @@
     });
     document.addEventListener("keydown", function (e) {
       if (W.hidden) return;
-      if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      if (e.key === "Escape") {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!dismissDocument(true)) close();
+        return;
+      }
       if (e.key === "Tab" && !inlineHost) {
         var items = [].filter.call(W.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]'), function (el) { return !el.disabled && !el.closest('[hidden]') && el.getClientRects().length; });
         var first = items[0], end = items[items.length - 1];
@@ -358,15 +378,28 @@
   function setInlineHost(el, onClose) { defaultInline = el || null; inlineCb = onClose || null; }
   function detachInline() {
     if (!W || !inlineHost) return;
+    dismissDocument(false);
     W.classList.remove("show"); W.hidden = true; cur = null;
     document.body.appendChild(W); W.classList.remove("inline"); W.classList.remove("tabbed"); W.setAttribute("role", "dialog"); W.setAttribute("aria-modal", "true"); inlineHost = null;
   }
+  // The deals editor and temporary dialogs share one window. Keep its actual
+  // controls, listeners and draft until the dialog closes, without a second load.
+  var parkedDeals = null;
   function open(o) {
     if (!W) build();
+    dismissDocument(false);
     clearTimeout(closeTimer);
-    cur = o; last = document.activeElement;
     /* inline: the window lives inside a page element (the Сделки page) instead of floating over it */
     if (o.inline === undefined && defaultInline && document.contains(defaultInline)) { o.inline = defaultInline; o._tab = true; }
+    var restore = parkedDeals && parkedDeals.form === o ? parkedDeals : null;
+    if (o.inline && o.inline.id === "dhost") parkedDeals = null;
+    if (!o.inline && cur && inlineHost && inlineHost.id === "dhost") {
+      var body = q("nd-f-body");
+      parkedDeals = { form: cur, body: body, last: last, error: q("nd-f-err").textContent,
+        style: W.style.cssText, canvas: cv.style.cssText, classes: W.className };
+      body.replaceWith(body.cloneNode(false));
+    }
+    cur = o; last = document.activeElement;
     if (o.inline && o.inline !== inlineHost) { inlineHost = o.inline; inlineHost.appendChild(W); W.classList.add("inline"); W.removeAttribute("aria-modal"); W.setAttribute("role", "region"); }
     else if (!o.inline && inlineHost) { inlineHost = null; document.body.appendChild(W); W.classList.remove("inline"); W.classList.remove("tabbed"); W.setAttribute("role", "dialog"); W.setAttribute("aria-modal", "true"); }
     W.classList.toggle("tabbed", !!(o.inline && o._tab)); if (o._tab) setFull(false);
@@ -382,9 +415,20 @@
     W.hidden = false;
     if (inlineHost) { W.classList.add("show"); }
     else { back.hidden = false; document.documentElement.classList.add("locked"); fit(); scroll.scrollTop = 0; requestAnimationFrame(function () { if (cur !== o) return; back.classList.add("show"); W.classList.add("show"); fit(); W.focus({ preventScroll: true }); }); }
+    if (restore) {
+      q("nd-f-body").replaceWith(restore.body);
+      q("nd-f-err").textContent = restore.error;
+      last = restore.last; W.className = restore.classes;
+      W.style.cssText = restore.style; cv.style.cssText = restore.canvas;
+      if (restore.pending) restore.pending();
+      return { q: q, get: get, num: num, close: close, refit: fit };
+    }
     var vm = wantsView(o);
-    if (o.ready) o.ready({ q: q, get: get, num: num, body: q("nd-f-body"), refit: fit, isCurrent: function () { return cur === o; }, rerender: function (h) {
-      if (cur !== o) return;
+    if (o.ready) o.ready({ q: q, get: get, num: num, body: q("nd-f-body"), refit: fit, isCurrent: function () { return cur === o; }, rerender: function renderBody(h) {
+      if (cur !== o) {
+        if (parkedDeals && parkedDeals.form === o) parkedDeals.pending = function () { renderBody(h); };
+        return;
+      }
       var editing = {}; if (vm) [].forEach.call(q("nd-f-body").querySelectorAll(".ndg.editing .ndg-h"), function (x) { editing[x.textContent] = 1; });
       q("nd-f-body").innerHTML = h; if (o.ready2) o.ready2();
       if (vm) { viewAll(q("nd-f-body"), true); [].forEach.call(q("nd-f-body").querySelectorAll(".ndg.view .ndg-h"), function (x) { if (editing[x.textContent]) editGroup(x.parentNode); }); }
@@ -395,6 +439,7 @@
   }
   function close() {
     if (!W || W.hidden) return;
+    dismissDocument(false);
     if (inlineHost) { var oi = cur; if (oi && oi._tab) { cur = null; W.classList.remove("show"); W.hidden = true; if (oi.onClose) oi.onClose(); if (inlineCb) inlineCb(); } else if (oi && oi.onClose) oi.onClose(); return; }
     W.classList.remove("show"); back.classList.remove("show");
     var o = cur; cur = null;
@@ -403,6 +448,10 @@
     if (!other) document.documentElement.classList.remove("locked");
     if (o && o.onClose) o.onClose();
     if (last && last.focus) last.focus({ preventScroll: true });
+    if (parkedDeals && !cur) {
+      back.hidden = true; W.hidden = true; setFull(false);
+      open(parkedDeals.form);
+    }
   }
 
   /* section card: ribbon header, blended photo on the left, inline label/field rows */
@@ -440,7 +489,10 @@
         ".nd-bank .nd-bank-back{position:absolute;left:14px;top:12px;z-index:2;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border:0;border-radius:20px;cursor:pointer;font:700 16px/1 var(--cond,Arial);color:#fff3dc;background:linear-gradient(180deg,#b42446,#7a0f22 55%,#4f0716);box-shadow:0 0 0 1.5px #edc47a,0 0 10px rgba(255,190,120,.6)}.nd-bank .nd-bank-back svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2}";
       document.head.appendChild(st);
       addEventListener("message", function (e) {
-        if (!e.data) return;
+        if (!e.data || e.origin!==location.origin || !bankBox || bankBox.hidden) return;
+        var source=bankBox.querySelector("iframe");
+        if(!source || e.source!==source.contentWindow)return;
+        if(e.data.type==="crm-bank-offer" && (!e.data.offer||e.data.ref!==((source.ndBank||{}).ref||"")))return;
         if (e.data.type === "crm-bank-close") closeBank();
         if (e.data.type === "crm-bank-offer" && bankOnOffer) bankOnOffer(e.data.offer);
       });
@@ -455,11 +507,12 @@
       var bk = bankBox.querySelector(".nd-bank-back"); if (bk) bk.addEventListener("click", closeBank);
     }
     bankOnOffer = opts.onOffer || null;
-    var q = "embed=1" + (host ? "&inhost=1" : ""); Object.keys(params || {}).forEach(function (k) { if (params[k] != null && params[k] !== "") q += "&" + k + "=" + encodeURIComponent(params[k]); });
-    bankBox.querySelector("iframe").src = "bank.html?" + q; bankBox.hidden = false;
+    var frame=bankBox.querySelector('iframe');
+    frame.ndBank=Object.assign({},params||{});
+    frame.src='bank.html?embed=1&v=20261214r38'+(host?'&inhost=1':'');bankBox.hidden=false;
     requestAnimationFrame(function () { bankBox.classList.add("show"); });
   }
-  function closeBank() { if (!bankBox) return; bankBox.classList.remove("show"); setTimeout(function () { if (!bankBox) return; bankBox.hidden = true; bankBox.querySelector("iframe").src = "about:blank"; }, 220); }
+  function closeBank() { if (!bankBox) return; bankBox.classList.remove("show"); var closingBank=bankBox; setTimeout(function () { if (!bankBox||bankBox!==closingBank||bankBox.classList.contains("show")) return; bankBox.querySelector("iframe").ndBank=null; bankBox.hidden = true; bankBox.querySelector("iframe").src = "about:blank"; }, 220); }
   /* calculator block used inside the deal windows: price and commission come from the deal fields */
   function calcHtml(rent, noComm) {
     return group(noComm ? "Кредитен калкулатор" : "Калкулатор", "calculator", "nd/ph09.jpg",
@@ -568,22 +621,56 @@
     run(); return run;
   }
 
+  var propertyMenu = !window.NDRoutes ? [] : [
+    [NDRoutes.href("imoti"), "Всички имоти", "home"],
+    [NDRoutes.href("naemi"), "Управление на наеми", "key"],
+    [(NDRoutes.href("imoti"))+"#archive", "Архив имоти", "archive"],
+    [NDRoutes.href("nc"), "Ново строителство", "building"]
+  ];
+  function currentPropertyLink() {
+    var page = location.pathname.split("/").pop();
+    return page === "crm-imoti.html" && location.hash === "#archive" ? page + "#archive" : page;
+  }
+  function syncPropertyLinks() {
+    var current = currentPropertyLink();
+    document.querySelectorAll("#ndside .sb-subi").forEach(function (a) {
+      a.classList.toggle("on", a.getAttribute("href") === current);
+    });
+  }
+  function changePropertyView(e, href) {
+    if (href === "crm-naemi.html" && location.pathname.endsWith("/crm-naemi.html")) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.dispatchEvent(new CustomEvent("nd-rentals-list"));
+      return true;
+    }
+    if (!/crm-imoti\.html$/.test(location.pathname) || (href !== "crm-imoti.html" && href !== "crm-imoti.html#archive")) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    var archive = href === "crm-imoti.html#archive", hash = archive ? "#archive" : "";
+    if (location.hash !== hash) history.pushState(history.state, "", location.pathname + location.search + hash);
+    syncPropertyLinks();
+    window.dispatchEvent(new CustomEvent("nd-property-view", {detail: archive ? "archive" : "all"}));
+    return true;
+  }
+  function visitProperty(e, href) {
+    if (changePropertyView(e, href)) return;
+    if (typeof window.goTo === "function" && href.indexOf("#") < 0) window.goTo(href); else location.href = href;
+  }
+  function propertyItems() {
+    return propertyMenu.map(function (row) {
+      return { key: row[2], title: row[1], run: function (e) { visitProperty(e, row[0]); } };
+    });
+  }
+  window.addEventListener("popstate", syncPropertyLinks);
+  window.addEventListener("hashchange", syncPropertyLinks);
+
   /* ---------- desktop: the bottom menu becomes a side panel on the left ---------- */
   var RAIL = 112;
   function sideRail() {
-    var root = document.documentElement, dock = document.getElementById("dock");
-    if (!dock) return;
+    var root = document.documentElement;
+    if (!window.NDRoutes || new URLSearchParams(location.search).get("mini") === "1") return;
     var side = document.getElementById("ndside");
-    var dockNav = dock.querySelector(".nav"), phoneDock = matchMedia("(max-width:767px)");
-    function showCurrentDockItem() {
-      if (!phoneDock.matches || !dockNav || !dockNav.clientWidth || dockNav.scrollWidth <= dockNav.clientWidth) return;
-      var current = dockNav.querySelector('.nv[aria-current="page"], .nv.on');
-      if (!current) return;
-      var row = dockNav.getBoundingClientRect(), item = current.getBoundingClientRect();
-      if (item.left < row.left || item.right > row.right) {
-        dockNav.scrollLeft += item.left - row.left - (row.width - item.width) / 2;
-      }
-    }
     function build() {
       if (side) return side;
       side = document.createElement("aside"); side.id = "ndside"; side.setAttribute("aria-label", "Меню");
@@ -592,21 +679,23 @@
       top.innerHTML = '<img src="' + (logo ? logo.getAttribute("src") : "assets/logo-v2.png") + '" alt="Недвижими Имоти Надежда">';
       side.appendChild(top);
       var nav = document.createElement("nav"); nav.className = "sb-nav"; nav.setAttribute("aria-label", "Основна навигация");
-      [].forEach.call(dock.querySelectorAll(".nv"), function (b) {
-        var c = b.cloneNode(true); c.classList.add("sb-i");
-        /* „Имоти“ е падащо меню: Всички имоти · Управление на наеми · Архив имоти */
+      NDRoutes.railItems().forEach(function (c) {
+        c.classList.add("sb-i");
+        /* „Имоти“ е падащо меню: Всички имоти · Управление на наеми · Архив имоти · Ново строителство */
         if (c.getAttribute("data-nav") === "Имоти" || /crm-imoti\.html/.test(c.getAttribute("data-href") || "")) {
           var grp = document.createElement("div"); grp.className = "sb-grp";
-          var here = /crm-(imoti|naemi)\.html/.test(location.pathname);
+          var here = /crm-(imoti|naemi|nc)\.html/.test(location.pathname);
           c.removeAttribute("data-href"); c.setAttribute("aria-expanded", here ? "true" : "false"); c.classList.add("sb-dd");
           c.insertAdjacentHTML("beforeend", '<svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>');
           var sub = document.createElement("div"); sub.className = "sb-sub"; sub.hidden = !here;
-          var cur = location.pathname.split("/").pop() + location.hash;
-          var SI = { home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>' };
-          [["crm-imoti.html", "Всички имоти", "home"], ["crm-naemi.html", "Управление на наеми", "key"], ["crm-imoti.html#archive", "Архив имоти", "archive"]].forEach(function (o) {
+          var cur = currentPropertyLink();
+          var SI = { building: '<path d="M3 21h18M5 21V3h10v18m0-14h4v14M8 7h1m2 0h1m-4 4h1m2 0h1m-4 4h1m2 0h1"/>', home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>' };
+          propertyMenu.forEach(function (o) {
             var a = document.createElement("a"); a.className = "sb-subi" + (cur === o[0] ? " on" : ""); a.href = o[0];
             a.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SI[o[2]] + "</svg><span>" + o[1] + "</span>";
-            if (o[0] === "crm-imoti.html#archive" && /crm-imoti\.html$/.test(location.pathname)) a.addEventListener("click", function () { setTimeout(function () { location.reload(); }, 0); });
+            a.addEventListener("click", function (e) {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) changePropertyView(e, o[0]);
+            });
             sub.appendChild(a);
           });
           c.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); var open = sub.hidden; sub.hidden = !open; c.setAttribute("aria-expanded", open ? "true" : "false"); }, true);
@@ -622,7 +711,7 @@
       if (window.NDLux && window.NDLux.rail) window.NDLux.rail(side);
       side.addEventListener("click", function (e) { if (e.target.closest("[data-ted]") && window.NDAsh) { e.preventDefault(); NDAsh.open(); } });
       /* warm the next pages while the pointer is over the menu */
-      side.addEventListener("mouseover", function (e) { var b = e.target.closest(".nv[data-href]"); if (!b || b._pf) return; b._pf = 1; var l = document.createElement("link"); l.rel = "prefetch"; l.href = b.getAttribute("data-href"); document.head.appendChild(l); });
+      side.addEventListener("mouseover", function (e) { var b = e.target.closest(".nv[data-href]"); if (!b || b._pf || navigator.connection?.saveData || /(^|-)2g/.test(navigator.connection?.effectiveType || "")) return; b._pf = 1; var l = document.createElement("link"); l.rel = "prefetch"; l.href = b.getAttribute("data-href"); document.head.appendChild(l); });
       return side;
     }
     function apply() {
@@ -636,61 +725,10 @@
       if (desk) build();
       if (was !== window.NDRAIL) dispatchEvent(new Event("resize"));
     }
-    apply(); showCurrentDockItem();
+    apply();
     addEventListener("resize", apply);
-    phoneDock.addEventListener("change", showCurrentDockItem);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sideRail); else sideRail();
-
-  /* ---------- телефон/таблет: „Имоти“ в долното меню отваря същото меню като на компютър
-     (Всички имоти · Управление на наеми · Архив имоти), вдигнато над дока ---------- */
-  (function mobImoti() {
-    var pop = null, back = null;
-    var SI = { home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>' };
-    function css() {
-      if (document.getElementById("nd-mimo-css")) return;
-      var st = document.createElement("style"); st.id = "nd-mimo-css";
-      st.textContent = "#nd-mimo-back{position:fixed;inset:0;z-index:9998;background:rgba(20,2,6,.28);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}" +
-        "#nd-mimo{position:fixed;left:50%;transform:translateX(-50%);z-index:9999;width:min(92vw,440px);padding:10px;border-radius:26px;display:flex;flex-direction:column;gap:8px;" +
-        "background:linear-gradient(180deg,rgba(110,14,32,.86),rgba(58,4,14,.9));-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);" +
-        "box-shadow:0 0 0 1.5px rgba(246,212,142,.85),0 0 0 4px rgba(255,235,190,.25),0 0 26px rgba(240,196,110,.55),0 22px 44px rgba(20,0,6,.55);animation:ndMimo .18s ease-out}" +
-        "@keyframes ndMimo{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}" +
-        "#nd-mimo a{display:flex;align-items:center;gap:14px;min-height:58px;padding:0 18px;border-radius:18px;font:700 19px/1.1 system-ui,-apple-system,'Segoe UI',sans-serif;color:#fff3dc;text-decoration:none;" +
-        "background:linear-gradient(180deg,rgba(255,236,200,.16),rgba(255,236,200,.04));box-shadow:inset 0 0 0 1px rgba(246,212,142,.35)}" +
-        "#nd-mimo a.on{color:#3b0a0e;background:linear-gradient(180deg,#fff4d2,#f2cf7c);box-shadow:inset 0 0 0 1.5px #e6bf5b,0 0 16px rgba(246,212,142,.65)}" +
-        "#nd-mimo a svg{flex:none;width:26px;height:26px;color:#f8d777}#nd-mimo a.on svg{color:#7b1020}#nd-mimo a:active{filter:brightness(.88)}";
-      document.head.appendChild(st);
-    }
-    function close() { if (pop) { pop.remove(); pop = null; } if (back) { back.remove(); back = null; } }
-    function open() {
-      css(); close();
-      var dock = document.getElementById("dock"), r = dock ? dock.getBoundingClientRect() : { top: innerHeight };
-      var cur = location.pathname.split("/").pop() + location.hash;
-      back = document.createElement("div"); back.id = "nd-mimo-back"; back.addEventListener("click", close);
-      pop = document.createElement("nav"); pop.id = "nd-mimo"; pop.setAttribute("aria-label", "Имоти");
-      pop.style.bottom = (Math.max(0, innerHeight - r.top) + 12) + "px";
-      [["crm-imoti.html", "Всички имоти", "home"], ["crm-naemi.html", "Управление на наеми", "key"], ["crm-imoti.html#archive", "Архив имоти", "archive"]].forEach(function (o) {
-        var a = document.createElement("a"); a.href = o[0]; if (cur === o[0]) a.className = "on";
-        a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SI[o[2]] + "</svg><span>" + o[1] + "</span>";
-        a.addEventListener("click", function (e) {
-          e.preventDefault(); close();
-          if (o[0] === "crm-imoti.html#archive" && /crm-imoti\.html$/.test(location.pathname)) { location.hash = "archive"; location.reload(); return; }
-          if (typeof window.goTo === "function" && o[0].indexOf("#") < 0) window.goTo(o[0]); else location.href = o[0];
-        });
-        pop.appendChild(a);
-      });
-      document.body.appendChild(back); document.body.appendChild(pop);
-    }
-    window.addEventListener("click", function (e) {
-      if (!e.target || !e.target.closest || window.NDRAIL) return;
-      var b = e.target.closest("#dock .nv");
-      if (!b || !/crm-imoti\.html/.test(b.getAttribute("data-href") || "")) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      if (pop) close(); else open();
-    }, true);
-    addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
-    addEventListener("resize", function () { if (window.NDRAIL) close(); });
-  })();
 
   /* ---------- premium drop-down menus: glass list for every <select>; scroll inside does not close it ---------- */
   (function () {
@@ -812,6 +850,7 @@
       place(anchor);
       var on = box.querySelector("button.on"); if (on) { hl = btns().indexOf(on); on.classList.add("hl"); on.scrollIntoView({ block: "center" }); }
       setTimeout(function () {
+        if (!box || sel !== s) return;
         var focusEl = qi || box.querySelector("button.hl, button.on, button");
         if (focusEl) try { focusEl.focus({ preventScroll: true }); } catch (err) { try { box.focus(); } catch (e2) {} }
         else try { box.focus({ preventScroll: true }); } catch (e3) {}
@@ -826,12 +865,42 @@
       }
     }
     var ANCH = ".fld, .selw, .dsw, .w, .ef, .ndl-sel > div, .input-wrap, .city-select, .chip, .v3-sel, .r-sel, .o-city, .fs, .f, .search-field, .has-display, .sort-control, .landing-search";
-    document.addEventListener("pointerdown", function (e) {
-      var s = e.target.closest && e.target.closest("select"); if (!s || skipNative(s)) return;
-      e.preventDefault();
-      var a = s.closest(ANCH) || s;
+    // A finger or pen can start a pan on the field. Only a completed tap opens it.
+    // Keep mouse and synthetic pointerdown (city search and construction menu) synchronous.
+    var tap = null;
+    function toggle(s) {
       if (box && sel === s) { closeMenu(); return; }
-      openMenu(s, a);
+      openMenu(s, s.closest(ANCH) || s);
+    }
+    function cancelTap() { tap = null; }
+    function moved(e) {
+      return Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8;
+    }
+    document.addEventListener("pointerdown", function (e) {
+      cancelTap(); // another contact, including a second finger outside the field
+      var s = e.target.closest && e.target.closest("select");
+      if (!s || skipNative(s) || e.button) return;
+      e.preventDefault(); // suppress the OS picker, not touch scrolling
+      if (e.pointerType === "touch" || e.pointerType === "pen") {
+        if (e.isPrimary !== false) tap = { id:e.pointerId, x:e.clientX, y:e.clientY, field:s };
+      } else toggle(s);
+    }, true);
+    document.addEventListener("pointermove", function (e) {
+      if (tap && e.pointerId === tap.id && moved(e)) cancelTap();
+    }, { capture:true, passive:true });
+    document.addEventListener("pointercancel", cancelTap, true);
+    window.addEventListener("scroll", cancelTap, { capture:true, passive:true });
+    window.addEventListener("blur", cancelTap);
+    document.addEventListener("pointerup", function (e) {
+      if (!tap || e.pointerId !== tap.id) return;
+      var s = tap.field, activate = !moved(e) && s.isConnected && !skipNative(s) && inside(s, e.target);
+      cancelTap();
+      if (activate) toggle(s);
+    }, true);
+    document.addEventListener("click", function (e) {
+      // WebKit can still emit a compatibility click after pointerup.
+      var s = e.target.closest && e.target.closest("select");
+      if (s && !skipNative(s) && e.detail > 0) e.preventDefault();
     }, true);
     document.addEventListener("keydown", function (e) {
       var s = document.activeElement;
@@ -870,7 +939,7 @@
       onClose: function () { if (W) [].forEach.call(W.querySelectorAll('input[type="password"]'), function (el) { el.value = ""; }); }
     });
   }
-  window.NDUI = { brokerPassword: brokerPassword, inlineHost: setInlineHost, detachInline: detachInline, viewGroup: viewGroup, editGroup: editGroup, viewAll: viewAll, valText: valText, commHtml: commHtml, commBind: commBind, commSave: commSave, commTotal: commTotal, calcHtml: calcHtml, calcBind: calcBind, open: open, close: close, fld: fld, section: section, row: row, esc: esc, ic: ic, img: img, money: money, bgDate: bgDate, bgDateTime: bgDateTime, boot: boot, bank: bank, group: group, filebox: filebox };
+  window.NDUI = { propertyItems: propertyItems, brokerPassword: brokerPassword, inlineHost: setInlineHost, detachInline: detachInline, viewGroup: viewGroup, editGroup: editGroup, viewAll: viewAll, valText: valText, commHtml: commHtml, commBind: commBind, commSave: commSave, commTotal: commTotal, calcHtml: calcHtml, calcBind: calcBind, open: open, close: close, fld: fld, section: section, row: row, esc: esc, ic: ic, img: img, money: money, bgDate: bgDate, bgDateTime: bgDateTime, boot: boot, bank: bank, group: group, filebox: filebox };
 })();
 
 /* ---------- 5.9 Дати: навсякъде дд.мм.гггг и стъклен календар на български (вместо системния mm/dd/yyyy) ----------

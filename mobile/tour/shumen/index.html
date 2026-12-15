@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#340914">
+  <meta name="robots" content="noindex">
+  <title>360° разходка в Шумен · Имоти Надежда</title>
+  <link rel="stylesheet" href="lot-plan.css?v=1077afd867d9">
+  <link rel="stylesheet" href="walk.css?v=9d72afc8615d">
+  <link rel="modulepreload" href="dist/part-chunk-GDNOJ57F.js">
+  <script>
+    if (new URLSearchParams(location.search).get("lite") !== "1" && "WebGL2RenderingContext" in window) {
+      const engine = document.createElement("link");
+      engine.rel = "modulepreload";
+      engine.href = "dist/part-world-H2D7J7QI.js";
+      document.head.append(engine);
+    }
+  </script>
+  <script type="module" src="dist/walk.js?v=3041c3b7564c"></script>
+<script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="i-walk" viewBox="0 0 24 24"><path d="m5 11 7-6 7 6M5 18l7-6 7 6"/></symbol>
+    <symbol id="i-door" viewBox="0 0 24 24"><path d="M4 20h16M6 20V4h12v16M6 4l8 3v15l-8-2m5-7h.1"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M9 20v-5H4m16 0h-5v5"/></symbol>
+    <symbol id="i-controls" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="19" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-3M9 14l6 3"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3ZM8 3v15m8-12v15"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></symbol>
+    <symbol id="i-lift" viewBox="0 0 24 24"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12c5-9 15-9 20 0-5 9-15 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M4 20 20 4M6 4h14v14"/></symbol>
+    <symbol id="i-drag" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16l-4-4m4 4-4 4M9 18l-2-2q-.8-1 0-2 1-1 2 0l2 2V9a1.4 1.4 0 0 1 3 0v5l3 .5q3 .4 3 3l-1 4h-7Z"/></symbol>
+  </svg>
+  <main id="viewer" aria-label="Виртуална разходка в жилищна сграда в Шумен">
+    <div id="look" role="application" aria-label="Разходка 360°. Натиснете на пода или използвайте W, A, S, D. Огледайте със стрелките или с плъзгане. Интервал спира движението." tabindex="0"></div>
+    <div id="approach" aria-hidden="true"></div>
+    <div id="spots" aria-label="Съседни помещения"></div>
+    <div class="vignette"></div>
+    <header id="head">
+      <div class="brand"><img src="/mobile/crm/assets/logo-v2.png" alt="Недвижими имоти Надежда"></div>
+      <button id="info" class="location" type="button" aria-label="За визуализацията и управлението" title="За визуализацията">
+        <b>Шумен <span>· Тракия</span></b>
+        <span>360° визуализация <svg><use href="#i-info"/></svg></span>
+      </button>
+      <nav class="tabs" aria-label="Завършеност на жилището" id="sections">
+        <button id="bds" aria-pressed="true" title="Шпакловка и замазка">По БДС</button>
+        <button id="furn" aria-pressed="false">Обзаведен</button>
+      </nav>
+      <div class="actions">
+        <button id="clearView" aria-label="Скрий управлението" title="Скрий управлението (H)" aria-pressed="false" hidden><svg><use href="#i-eye"/></svg></button>
+        <button id="share" aria-label="Сподели изгледа" title="Сподели изгледа"><svg><use href="#i-copy"/></svg></button>
+        <button id="screen" aria-label="На цял екран" title="На цял екран" hidden><svg><use href="#i-scale"/></svg></button>
+        <button id="close" aria-label="Затвори разходката" title="Затвори разходката"><svg><use href="#i-close"/></svg></button>
+      </div>
+    </header>
+    <aside id="zoom" aria-label="Мащаб">
+      <button id="in" aria-label="Приближи" title="Приближи"><svg><use href="#i-plus"/></svg></button>
+      <button id="out" aria-label="Отдалечи" title="Отдалечи"><svg><use href="#i-minus"/></svg></button>
+      <button id="reset" aria-label="Начален изглед" title="Начален изглед"><svg><use href="#i-reset"/></svg></button>
+    </aside>
+    <div id="instructions" hidden><svg><use href="#i-drag"/></svg><span>Посочете докъде да стигнете · Плъзнете за оглед</span></div>
+    <div id="destination" hidden></div>
+    <div id="aim" aria-hidden="true" hidden></div>
+    <nav id="floorPad" aria-label="План по етажи" hidden>
+      <span>Етаж</span>
+      <button data-floor="3" aria-label="Трети етаж">3</button>
+      <button data-floor="2" aria-label="Втори етаж">2</button>
+      <button data-floor="1" aria-label="Първи етаж">1</button>
+      <button data-floor="0" aria-label="Партер">П</button>
+      <button id="stairs" title="Как да използвам стълбите" aria-label="Как да използвам стълбите" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M2 19h5v-5h5V9h5V4h5"/></svg></button>
+    </nav>
+    <footer id="bottom">
+      <div class="caption" aria-live="polite" aria-atomic="true">
+        <p id="place">Шумен · Тракия</p>
+        <h1 id="title">Пред сградата</h1>
+      </div>
+      <nav class="controls" aria-label="Управление на разходката">
+        <button id="browse" class="openPanel" aria-label="Места и план" aria-haspopup="dialog"><svg><use href="#i-map"/></svg><span>План и стаи</span></button>
+        <button id="prev" aria-label="Назад" title="Назад"><svg><use href="#i-left"/></svg></button>
+        <button id="next"><span>Крачка напред</span><svg><use href="#i-right"/></svg></button>
+      </nav>
+    </footer>
+    <small id="credit">Визуализация · Илюстративна околност · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
+    <div id="loader" role="status"><i></i><span>Зареждане на сградата…</span><progress id="progress" max="4" hidden aria-label="Заредени части на сградата"></progress></div>
+    <div id="notice" role="status" hidden></div>
+    <section id="unavailable" hidden>
+      <h2>Изгледът не се зареди</h2>
+      <p>Проверете връзката си и опитайте отново.</p>
+      <button id="retry">Опитай отново</button>
+      <button id="elsewhere">Към плановете</button>
+    </section>
+  </main>
+  <dialog id="panel" aria-labelledby="heading">
+    <div class="panel-top"><h2 id="heading">План и стаи</h2>
+      <button id="hide" title="Затвори" aria-label="Затвори"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <section id="contents"></section>
+  </dialog>
+  <noscript>За разглеждане в 360° включете JavaScript. <a href="../../nc-shumen.html#plan">Вижте плановете на сградата</a></noscript>
+</body>
+</html>
