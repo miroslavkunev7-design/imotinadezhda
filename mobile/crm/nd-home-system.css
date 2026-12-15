@@ -858,3 +858,13 @@ html body.nd-frame.crm-shell #stage #canvas #k-grid .kg-c button.kev.done .kchk{
   html body.nd-frame :is(.od-d>b,.r-now-t b,.r-m b,.od-card .r-amt) {font-family:var(--ndv-type,'ND Lux',Arial,sans-serif)!important}
   html body.nd-frame #nd-fwin .ndres div b {font-family:var(--cond,'Roboto Condensed Local',Arial,sans-serif);font-weight:800}
 }
+
+/* Chat channels: room under the last button for its hanging caption (Instagram was cut off). */
+@media screen {
+  html.desk:not(.mini) body.nd-talk #stage #canvas>.oflow>.ocols>#crail.crail {padding-bottom:40px!important}
+}
+
+/* Broker card: „Запази промените“ stays on one line inside its button instead of wrapping and being cut. */
+@media screen {
+  html.desk body.nd-team .mwin .bm-acts .ba {padding-inline:14px!important;white-space:nowrap;min-width:0}
+}
