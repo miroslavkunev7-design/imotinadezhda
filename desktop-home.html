@@ -113,7 +113,10 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 <style>
-.ndhl-wrap{position:relative;min-width:0}.ndhl-wrap .ndhl-c{height:100%}.ndhl-wrap .ndhl-f{right:calc(48% + 10px)}
+.ndhl-wrap{position:relative;min-width:0}.ndhl-wrap .ndhl-c{height:100%}
+#cv .saved-link{display:flex;align-items:center;gap:6px;color:#690018;font:700 clamp(16px,1.3vw,22px) Arial;text-decoration:none;padding:6px 12px}
+#cv .saved-link span{font-size:1.55em}
+#cv .saved-link:hover{text-decoration:underline}
 #extra{width:min(420px,92vw);border:0;border-radius:20px;padding:26px;color:#680019;background:#fffaf6;box-shadow:0 12px 44px #25000b55;font:16px Arial,sans-serif}
 #extra::backdrop{background:#24041199;backdrop-filter:blur(4px)}
 #extra h2{margin:0 0 20px;font-size:23px}
@@ -174,6 +177,7 @@ body:has(dialog[open]){overflow:hidden}
 
   <div class="nd-citybar">
     <h2 class="nd-citytitle">Имоти по градове</h2>
+    <a class="saved-link" href="/mobile/favorites.html"><span aria-hidden="true">♡</span> Любими</a>
     <button class="nd-prev" type="button" aria-label="Предишен град"></button>
     <button class="nd-next" type="button" aria-label="Следващ град"></button>
   </div>
@@ -210,9 +214,9 @@ body:has(dialog[open]){overflow:hidden}
 <script defer src="/mobile/nc-nav.js"></script>
 <script defer src="/mobile/site-data.js"></script>
 <script src="/mobile/home-listings.js?v=20261216search1" defer></script>
-<script defer src="/mobile/nd-cityov.js?v=20261213d"></script>
+<script defer src="/mobile/nd-cityov.js?v=20261216routes2"></script>
 <script src="/mobile/nd-visual/cities.js?v=20261213c" defer></script>
-<script defer src="/mobile/nd-chrome.js?v=20261216search1" data-mode="results"></script>
+<script defer src="/mobile/nd-chrome.js?v=20261216routes2" data-mode="results"></script>
 <script>
 (function(){
   var HOODS={};
@@ -246,6 +250,12 @@ body:has(dialog[open]){overflow:hidden}
     if(deal){NDResults.open({deal:deal});return}
     var price=range('p-min','p-max'), area=range('a-min','a-max');
     if($('sf').reportValidity()) NDResults.open({city:$('s-city').value,hood:$('s-hood').value,type:$('s-type').value,price:price,area:area,deal:advanced.deal,rooms:advanced.rooms});
+  }
+  if(new URLSearchParams(location.search).get('browse')==='all'){
+    document.addEventListener('DOMContentLoaded',function(){
+      var url=new URL(location.href);url.searchParams.delete('browse');history.replaceState(history.state,'',url);
+      go();
+    });
   }
   $('sf').onsubmit=function(e){e.preventDefault();go()};
   $('filt').onclick=function(){

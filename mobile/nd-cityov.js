@@ -39,9 +39,9 @@
       alignClose();
       headerObserver = new MutationObserver(alignClose);
       headerObserver.observe(doc.documentElement, { attributes:true, attributeFilter:['style'] });
-      var sync = function () { x.hidden = !!root.querySelector('[role="dialog"][aria-modal="true"]'); };
+      var sync = function () { x.hidden = !!doc.querySelector('#root [role="dialog"][aria-modal="true"], dialog.ndc-sheet[open]'); };
       observer = new MutationObserver(sync);
-      observer.observe(root, {childList:true,subtree:true});
+      observer.observe(doc.body, {childList:true,subtree:true,attributes:true,attributeFilter:["open"]});
       sync();
     });
     ov.onclick = function (e) { if (e.target === ov) close(); };
