@@ -17,7 +17,9 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"RealEstateAgent","name":"Недвижими Имоти Надежда","url":"https://imotinadezhda.bg/","telephone":"+359898977370","areaServed":["Шумен","Варна","Бургас","Нови пазар"]}</script>
 <script>/* phones get the mobile home */if(/iphone|ipod|android.*mobile|windows phone|opera mini|iemobile/i.test(navigator.userAgent))location.replace('/mobile/home.html');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="image" href="/mobile/nd-visual/hero-shumen.webp">
+<link rel="preconnect" href="https://hyvwfsmjbaynozceookv.supabase.co" crossorigin>
+<link rel="preload" as="style" href="/mobile/nd-chrome-visual.css?v=20261216logo1">
+<link rel="preload" as="image" fetchpriority="high" href="/mobile/nd-visual/hero-shumen.webp">
 <link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{--wine:#710019;--wine-d:#510011;--cream:#fff9f2;--gold:#bb7b16;--gold-l:#ffe17a;--ink:#6a001b;--serif:'Bitter',Georgia,serif;--cond:'Roboto Condensed',Arial,sans-serif;--nd-sat:env(safe-area-inset-top,0px);--nd-sab:env(safe-area-inset-bottom,0px);--nd-sal:env(safe-area-inset-left,0px);--nd-sar:env(safe-area-inset-right,0px)}
@@ -110,6 +112,23 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 <link rel="stylesheet" href="/mobile/nd-home-visual.css?v=20261216logo1">
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
+<style>
+.ndhl-wrap{position:relative;min-width:0}.ndhl-wrap .ndhl-c{height:100%}.ndhl-wrap .ndhl-f{right:calc(48% + 10px)}
+#extra{width:min(420px,92vw);border:0;border-radius:20px;padding:26px;color:#680019;background:#fffaf6;box-shadow:0 12px 44px #25000b55;font:16px Arial,sans-serif}
+#extra::backdrop{background:#24041199;backdrop-filter:blur(4px)}
+#extra h2{margin:0 0 20px;font-size:23px}
+#extra label{display:block;font-weight:bold;margin:16px 0}
+#extra select,#extra button{font:inherit;color:inherit;background:white;border:1px solid #b99396;border-radius:10px;padding:12px;cursor:pointer}
+#extra select{display:block;width:100%;margin-top:7px;font-weight:400}
+#extra .actions{display:flex;gap:12px;margin-top:24px}
+#extra .apply{background:#74001f;color:white;flex:1;font-weight:bold}
+#extra .close{float:right;padding:0;width:34px;height:34px;font-size:24px}
+#sf #filt.active:after{content:attr(data-count);background:#fff;color:#72001d;border-radius:50%;font:700 15px/24px Arial;width:24px}
+#sf #filt:hover,#sf .go:hover{text-decoration:underline;text-underline-offset:4px}
+body:has(dialog[open]){overflow:hidden}
+.nd-home-desktop .ndhl-pr{font-size:clamp(16px,1.52vw,25px);padding:10px 1vw}
+.nd-home-desktop .ndhl-l{white-space:normal;overflow-wrap:anywhere}
+</style>
 </head>
 <body class="nd-home nd-home-desktop">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -149,7 +168,7 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
     <div class="f fnum ar" style="left:382px;top:90px"><svg class="i"><use href="#area"/></svg><span class="t"><small>Площ, м²</small><b class="rg"><span>от</span><input class="num" id="a-min" inputmode="numeric" autocomplete="off" aria-label="Площ от, в квадратни метри"></b><em class="rg"><span>до</span><input class="num" id="a-max" inputmode="numeric" autocomplete="off" aria-label="Площ до, в квадратни метри"></em></span></div>
     <label class="f dark" style="left:762px;top:22px"><svg class="i"><use href="#brief"/></svg><span class="t"><small>Вид имот</small><b id="v-type">Всички</b></span><select id="s-type" aria-label="Вид имот"></select></label>
     <span class="hl g" style="left:690px;top:79px;width:380px"></span>
-    <button type="button" class="filt" id="filt"><svg><use href="#sliders"/></svg>Филтри</button>
+    <button type="button" class="filt" id="filt" aria-haspopup="dialog" aria-controls="extra"><svg><use href="#sliders"/></svg>Филтри</button>
     <button type="submit" class="go"><svg><use href="#search"/></svg>Търси</button>
   </form>
 
@@ -159,12 +178,25 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
     <button class="nd-next" type="button" aria-label="Следващ град"></button>
   </div>
   <div class="nd-cities" aria-live="polite">
-  <a class="abs card" style="left:70px;width:501px" href="/mobile/ilj.html#/city/shumen"><img class="ph ph-shumen" src="/mobile/home-assets/card-shumen.webp" alt="" width="1440" height="960" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Шумен</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
-  <a class="abs card" style="left:585px;width:501px" href="/mobile/ilj.html#/city/varna"><img class="ph ph-varna" src="/mobile/home-assets/card-varna.webp" alt="" width="1280" height="959" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Варна</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
-  <a class="abs card" style="left:1100px;width:501px" href="/mobile/ilj.html#/city/burgas"><img class="ph ph-burgas" src="/mobile/home-assets/card-burgas.webp" alt="" width="1024" height="682" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Бургас</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <a class="abs card" style="left:70px;width:501px" href="/#/city/shumen"><img class="ph ph-shumen" src="/mobile/home-assets/card-shumen.webp" alt="" width="1440" height="960" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Шумен</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <a class="abs card" style="left:585px;width:501px" href="/#/city/varna"><img class="ph ph-varna" src="/mobile/home-assets/card-varna.webp" alt="" width="1280" height="959" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Варна</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
+  <a class="abs card" style="left:1100px;width:501px" href="/#/city/burgas"><img class="ph ph-burgas" src="/mobile/home-assets/card-burgas.webp" alt="" width="1024" height="682" decoding="async"><i class="fd"></i><svg class="pin"><use href="#pin"/></svg><h3>Бургас</h3><span>Виж имотите</span><svg class="ar"><use href="#arrow"/></svg></a>
   </div>
 </div></div>
 
+<dialog id="extra" aria-labelledby="extra-title">
+  <form method="dialog">
+    <button class="close" type="button" aria-label="Затвори">×</button>
+    <h2 id="extra-title">Допълнителни филтри</h2>
+    <label>Сделка<select id="deal" data-native>
+      <option value="">Продажба и наем</option><option value="sale">За продажба</option><option value="rent">Под наем</option>
+    </select></label>
+    <label>Минимален брой стаи<select id="rooms" data-native>
+      <option value="">Без значение</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option><option value="5">5+</option>
+    </select></label>
+    <div class="actions"><button type="button" id="clear">Изчисти всички</button><button class="apply" type="submit">Търси</button></div>
+  </form>
+</dialog>
 <div class="ab" id="about" role="dialog" aria-modal="true" aria-labelledby="ab-t"><div>
   <h2 id="ab-t">Недвижими Имоти Надежда</h2>
   Агенция за недвижими имоти в Шумен, Варна, Бургас и Нови пазар – продажба и отдаване под наем на апартаменти, къщи, парцели и търговски имоти, съдействие за кредит и нотариус.<br><br>
@@ -172,18 +204,17 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   <br><button type="button" id="abX">Затвори</button>
 </div></div>
 
-<script src="/mobile/places.js"></script>
+<script defer src="/mobile/places.js"></script>
 <script src="/mobile/nd-visit.js" defer></script>
-<script src="/mobile/nd-menu.js"></script>
-<script src="/mobile/nc-nav.js"></script>
-<script src="/mobile/site-data.js"></script>
-<script src="/mobile/home-listings.js" defer></script>
-<script src="/mobile/nd-cityov.js?v=20261213d"></script>
+<script defer src="/mobile/nd-menu.js"></script>
+<script defer src="/mobile/nc-nav.js"></script>
+<script defer src="/mobile/site-data.js"></script>
+<script src="/mobile/home-listings.js?v=20261216search1" defer></script>
+<script defer src="/mobile/nd-cityov.js?v=20261213d"></script>
 <script src="/mobile/nd-visual/cities.js?v=20261213c" defer></script>
-<script src="/mobile/nd-chrome.js?v=20261216logo1" data-mode="results"></script>
+<script defer src="/mobile/nd-chrome.js?v=20261216search1" data-mode="results"></script>
 <script>
 (function(){
-  var CITY={'Шумен':'shumen','Варна':'varna','Бургас':'burgas','Нови пазар':'shumen'};
   var HOODS={};
   var TYPES=['Всички','Апартамент','Къща','Парцел','Офис','Магазин','Гараж','Вила','Етаж от къща'];
   function $(i){return document.getElementById(i)}
@@ -197,18 +228,47 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
   $('s-hood').onchange=function(){$('v-hood').textContent=this.value||'Всички'};
   $('s-type').onchange=function(){$('v-type').textContent=this.value};
   ['p-min','p-max','a-min','a-max'].forEach(function(i){var el=$(i),ar=i.charAt(0)==='a';el.addEventListener('input',function(){var d=el.value.replace(/\D/g,'');el.value=ar?d.slice(0,5):d.slice(0,9).replace(/\B(?=(\d{3})+(?!\d))/g,' ')})});
-  function rng(a,b){var x=$(a).value.replace(/\D/g,''),y=$(b).value.replace(/\D/g,'');return x||y?x+'-'+y:''}
-  function go(deal){var c=$('s-city').value;
-    if(!c&&!deal){try{$('s-city').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))}catch(e){}return}
-    /* 10.12.2026: резултатите се показват в прозореца на началната страница (mobile/nd-chrome.js?v=20261216logo1), както на телефона */
-    var R=function(a,b){var x=$(a).value.replace(/\D/g,''),y=$(b).value.replace(/\D/g,'');return x||y?[x?Number(x):0,y?Number(y):Infinity]:null};
-    if(window.NDResults){NDResults.open(deal?{deal:deal}:{city:c,hood:$('s-hood').value,type:$('s-type').value,price:R('p-min','p-max'),area:R('a-min','a-max')});return}
-    location.href='/#/city/'+(CITY[c]||'shumen')}
+  var extra=$('extra'), advanced={deal:'',rooms:''};
+  function range(a,b){
+    var x=$(a).value.replace(/\D/g,''), y=$(b).value.replace(/\D/g,'');
+    $(b).setCustomValidity(x && y && +x>+y ? 'Горната граница трябва да е поне колкото долната.' : '');
+    return x||y?[+x,y?+y:Infinity]:null;
+  }
+  $('sf').addEventListener('input',function(){
+    $('p-max').setCustomValidity(''); $('a-max').setCustomValidity('');
+  });
+  function go(deal){
+    if(!window.NDResults){
+      if(document.readyState!=='complete') window.addEventListener('load',function(){go(deal)},{once:true});
+      else alert('Търсачката не се зареди. Моля, презаредете страницата.');
+      return;
+    }
+    if(deal){NDResults.open({deal:deal});return}
+    var price=range('p-min','p-max'), area=range('a-min','a-max');
+    if($('sf').reportValidity()) NDResults.open({city:$('s-city').value,hood:$('s-hood').value,type:$('s-type').value,price:price,area:area,deal:advanced.deal,rooms:advanced.rooms});
+  }
   $('sf').onsubmit=function(e){e.preventDefault();go()};
-  $('filt').onclick=function(){go()};
+  $('filt').onclick=function(){
+    $('deal').value=advanced.deal; $('rooms').value=advanced.rooms;
+    extra.showModal();
+  };
+  extra.querySelector('.close').onclick=function(){extra.close()};
+  function applyFilters(){
+    advanced={deal:$('deal').value,rooms:$('rooms').value};
+    var count=Number(!!advanced.deal)+Number(!!advanced.rooms);
+    $('filt').dataset.count=count;
+    $('filt').classList.toggle('active',count>0);
+    extra.close();
+  }
+  extra.querySelector('form').onsubmit=function(e){e.preventDefault();applyFilters();go()};
+  $('clear').onclick=function(){
+    $('sf').reset(); $('s-city').onchange(); $('s-type').onchange();
+    $('p-max').setCustomValidity(''); $('a-max').setCustomValidity('');
+    $('deal').value=$('rooms').value=''; applyFilters();
+  };
   [].forEach.call(document.querySelectorAll('[data-deal]'),function(a){a.onclick=function(e){e.preventDefault();go(a.getAttribute('data-deal'))}});
   /* 10.12.2026: картите на градовете отварят града като карта върху началната страница (mobile/nd-cityov.js) */
-  [].forEach.call(document.querySelectorAll('a.card[href*="#/city/"]'),function(a){var s=a.getAttribute('href').split('#/city/')[1];a.setAttribute('href','/#/city/'+s);a.onclick=function(e){if(window.NDCityOv&&!e.metaKey&&!e.ctrlKey){e.preventDefault();NDCityOv.open(s)}}});
+  [].forEach.call(document.querySelectorAll('a.card[href*="#/city/"]'),function(a){var s=a.getAttribute('href').split('#/city/')[1];a.onclick=function(e){if(window.NDCityOv&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();NDCityOv.open(s)}}});
   $('aboutBtn').onclick=function(){$('about').classList.add('on');$('abX').focus()};
   $('abX').onclick=function(){$('about').classList.remove('on')};
   $('about').onclick=function(e){if(e.target===this)this.classList.remove('on')};

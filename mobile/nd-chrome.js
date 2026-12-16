@@ -51,20 +51,38 @@
     ".ndc-sheet .empty{padding:22px 14px;text-align:center;font-size:15px;line-height:1.45;color:#6b4a40}" +
     ".ndc-sheet .empty a{display:inline-block;margin-top:12px;padding:10px 18px;border-radius:14px;background:#6b0a1c;color:#fff;font-weight:700;text-decoration:none}"
   );
-  var sheet;
+  var sheet, revision=0;
+  if (!PH) addCss(
+    "dialog.ndc-sheet{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;margin:0;font-family:Arial,sans-serif}"+
+    "dialog.ndc-sheet::backdrop{background:transparent}body:has(dialog.ndc-sheet[open]){overflow:hidden}"+
+    "dialog.ndc-sheet .sh-in{box-sizing:border-box;max-width:850px;padding:22px;border-radius:20px;background:#fffaf6}"+
+    "dialog.ndc-sheet .sh-list{overscroll-behavior:contain;scrollbar-color:#96354e #f8ece6}"+
+    "dialog.ndc-sheet .pc img{width:clamp(120px,15vw,180px);height:124px;align-self:center}"+
+    "dialog.ndc-sheet .pc{border-radius:12px;box-shadow:none;gap:16px;background:white}"+
+    "dialog.ndc-sheet .pc:hover,dialog.ndc-sheet .pc:focus-visible{border-color:#800020;background:#fff4ea}"+
+    "dialog.ndc-sheet .pc span{font:15px/1.35 Arial,sans-serif}dialog.ndc-sheet .pc b{font-size:18px}"+
+    "dialog.ndc-sheet .sh-h small{font:15px/1.4 Arial,sans-serif;margin-top:6px}"
+  );
   function mkSheet() {
     if (sheet) return sheet;
-    sheet = document.createElement("div"); sheet.className = "ndc-sheet"; sheet.hidden = true; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
-    sheet.innerHTML = '<div class="sh-in"><div class="sh-h"><h2>Резултати<small></small></h2><button class="sh-x" type="button" aria-label="Затвори">×</button></div><div class="sh-list"></div></div>';
+    sheet = document.createElement(PH || !window.HTMLDialogElement ? "div" : "dialog"); sheet.className = "ndc-sheet"; sheet.hidden = true; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-labelledby","nd-results-title"); sheet.setAttribute("aria-modal", "true");
+    sheet.innerHTML = '<div class="sh-in"><div class="sh-h"><h2 id="nd-results-title">Резултати<small></small></h2><button class="sh-x" type="button" aria-label="Затвори">×</button></div><div class="sh-list"></div></div>';
     document.body.appendChild(sheet);
-    sheet.querySelector(".sh-x").onclick = function () { sheet.hidden = true; };
-    sheet.onclick = function (e) { if (e.target === sheet) sheet.hidden = true; };
-    addEventListener("keydown", function (e) { if (e.key === "Escape") sheet.hidden = true; });
+    function hide() {
+      if (sheet.open) sheet.close();
+      sheet.hidden = true;
+    }
+    sheet.querySelector(".sh-x").onclick = hide;
+    sheet.onclick = function (e) { if (e.target === sheet) hide(); };
+    if (sheet.showModal) sheet.oncancel = function(e){ e.preventDefault(); hide(); };
+    else addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
     return sheet;
   }
   function sheetOpen(title, sub, html) {
-    mkSheet(); sheet.querySelector("h2").firstChild.nodeValue = title; sheet.querySelector("small").textContent = sub || "";
+    revision++; mkSheet(); sheet.querySelector("h2").firstChild.nodeValue = title; sheet.querySelector("small").textContent = sub || "";
     sheet.querySelector(".sh-list").innerHTML = html; sheet.hidden = false;
+    if (sheet.showModal && !sheet.open) sheet.showModal();
+    sheet.querySelector(".sh-list").scrollTop = 0;
   }
   function about() {
     sheetOpen("Имоти Надежда", "Недвижими имоти · Шумен · Варна · Бургас",
@@ -76,23 +94,38 @@
     var city = o.city || "", hood = o.hood || "", type = o.type || "Всички", pr = o.price || null, ar = o.area || null, deal = o.deal || "", rooms = Number(o.rooms || 0);
     var tx = function (r, u) { return r ? (r[0] ? "от " + fmt(r[0]) + " " : "") + (r[1] !== Infinity ? "до " + fmt(r[1]) + " " : "") + u : ""; };
     sheetOpen((deal === "rent" ? "Под наем" : deal === "sale" ? "За продажба" : "Имоти") + " – " + (city || "всички градове"),
-      [hood, type !== "Всички" ? type : "", tx(pr, "€"), tx(ar, "м²")].filter(Boolean).join(" · "), '<div class="empty">Зареждане…</div>');
+      [hood, type !== "Всички" ? type : "", tx(pr, "€"), tx(ar, "м²"), rooms ? rooms + "+ стаи" : ""].filter(Boolean).join(" · "), '<div class="empty">Зареждане…</div>');
+    var request = revision;
     var P = window.NDPlaces, nc = function (c) { return P && P.city ? P.city(c) : c; };
     (window.__ND_READY || Promise.resolve()).then(function () {
+      if (request !== revision) return;
+      var box = sheet.querySelector(".sh-list");
+      if (!PH && (window.__ND_LISTINGS_ERROR || !window.__ND_READY)) {
+        box.innerHTML = '<div class="empty">Не успяхме да заредим обявите.<br><a href="">Презареди страницата</a></div>';
+        return;
+      }
       var list = (window.__ND_LISTINGS || []).filter(function (p) {
         if (city && nc(p.city) !== nc(city)) return false;
-        if (hood && p.hood && p.hood !== hood) return false;
-        if (type !== "Всички" && p.type && p.type !== type) return false;
+        if (hood && (!PH || p.hood) && (p.hood !== hood || (!PH && p.town))) return false;
+        if (type !== "Всички" && (!PH || p.type) && p.type !== type) return false;
         if (deal && p.deal !== deal) return false;
-        if (pr && (p.price < pr[0] || p.price > pr[1])) return false;
-        if (ar && p.area && (p.area < ar[0] || p.area > ar[1])) return false;
-        if (rooms && p.rooms && p.rooms < rooms) return false;
+        if (pr && ((!PH && !p.price) || p.price < pr[0] || p.price > pr[1])) return false;
+        if (ar && (!PH || p.area) && ((!PH && !p.area) || p.area < ar[0] || p.area > ar[1])) return false;
+        if (rooms && (!PH || p.rooms) && p.rooms < rooms) return false;
         return true;
       });
       var slug = CSLUG[city] || "shumen", slugOf = function (p) { return CSLUG[nc(p.city)] || slug; };
-      sheet.querySelector(".sh-list").innerHTML = list.length ? list.map(function (p) {
+      if (!PH) {
+        sheet.querySelector("h2").firstChild.nodeValue += " (" + list.length + ")";
+        if (!list.length) {
+          box.innerHTML = '<div class="empty">Няма обяви по тези критерии.<br><a href="#">Промени търсенето</a></div>';
+          box.querySelector("a").onclick = function(e){e.preventDefault();sheet.querySelector(".sh-x").click()};
+          return;
+        }
+      }
+      box.innerHTML = list.length ? list.map(function (p) {
         return '<a class="pc" href="/mobile/ilj.html#/property/' + encodeURIComponent(p.id) + "/" + slugOf(p) + '"><img src="' + esc(p.img || "/mobile/home-assets/city-" + slugOf(p) + ".webp") + '" alt="" loading="lazy"><span class="tx"><b>' + esc(p.title) + "</b><span>" +
-          esc([p.city, p.hood].filter(Boolean).join(", ")) + (p.area ? " · " + p.area + " м²" : "") + (p.rooms ? " · " + p.rooms + " стаи" : "") + "</span><em>" + fmt(p.price) + " €" + (p.deal === "rent" ? " / месец" : "") + "</em></span></a>";
+          esc(!PH && p.loc || [p.city, p.hood].filter(Boolean).join(", ")) + (p.area ? " · " + p.area + " м²" : "") + (p.rooms ? " · " + p.rooms + " стаи" : "") + "</span><em>" + (!PH && !p.price ? "По договаряне" : fmt(p.price) + " €" + (p.deal === "rent" ? " / месец" : "")) + "</em></span></a>";
       }).join("") : '<div class="empty">Няма публикувани имоти по тези критерии.<br>Опитайте с по-широко търсене или вижте целия град.<br><a href="/#/city/' + slug + '">Виж ' + esc(CNAME[slug] || "града") + "</a></div>";
     });
   }
