@@ -92,7 +92,9 @@ body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh;font-f
 .card .ar{position:absolute;right:28px;top:70%;width:50px;height:50px;filter:drop-shadow(0 2px 3px rgba(120,60,0,.3))}
 /* about */
 .ab{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(40,5,12,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.ab.on{display:flex}
+dialog.ab{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;color:inherit}
+dialog.ab::backdrop{background:transparent}
+.ab[open]{display:flex}
 .ab div{width:min(560px,90vw);padding:34px 38px;border-radius:28px;background:linear-gradient(180deg,#fffaf4,#fbeee2);box-shadow:0 0 0 2px #e5b453,0 0 30px rgba(255,214,150,.7);font:400 19px/1.5 var(--cond);color:#3a1416}
 .ab h2{margin:0 0 10px;font:700 30px var(--serif);color:#6a001b}
 .ab a{color:#8a0d25;font-weight:700}
@@ -152,8 +154,8 @@ body:has(dialog[open]){overflow:hidden}
   <header class="abs hdr">
     <a class="abs logo" href="/" aria-label="Недвижими Имоти Надежда – начало"><img src="/mobile/crm/assets/logo-v2.png" width="1174" height="610" alt="Недвижими Имоти Надежда"></a>
     <nav class="abs nav" aria-label="Основна навигация">
-      <a href="#" data-deal="sale">За продажба</a><i></i>
-      <a href="#" data-deal="rent">Под наем</a><i></i>
+      <a href="/?browse=sale" data-deal="sale">За продажба</a><i></i>
+      <a href="/?browse=rent" data-deal="rent">Под наем</a><i></i>
       <button type="button" id="aboutBtn">За нас</button><i></i>
       <a href="/mobile/nc-shumen.html" class="nc-link" data-ncnav aria-haspopup="listbox">Ново строителство<svg class="ncv" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><i></i>
       <a class="acc" href="/mobile/crm/crm-nachalo.html" aria-label="Вход за служители"><svg><use href="#user"/></svg></a>
@@ -201,12 +203,12 @@ body:has(dialog[open]){overflow:hidden}
     <div class="actions"><button type="button" id="clear">Изчисти всички</button><button class="apply" type="submit">Търси</button></div>
   </form>
 </dialog>
-<div class="ab" id="about" role="dialog" aria-modal="true" aria-labelledby="ab-t"><div>
+<dialog class="ab" id="about" role="dialog" aria-modal="true" aria-labelledby="ab-t"><div>
   <h2 id="ab-t">Недвижими Имоти Надежда</h2>
   Агенция за недвижими имоти в Шумен, Варна, Бургас и Нови пазар – продажба и отдаване под наем на апартаменти, къщи, парцели и търговски имоти, съдействие за кредит и нотариус.<br><br>
   Телефон: <a href="tel:+359898977370">0898 977 370</a>
   <br><button type="button" id="abX">Затвори</button>
-</div></div>
+</div></dialog>
 
 <script defer src="/mobile/places.js"></script>
 <script src="/mobile/nd-visit.js" defer></script>
@@ -216,7 +218,7 @@ body:has(dialog[open]){overflow:hidden}
 <script src="/mobile/home-listings.js?v=20261216search1" defer></script>
 <script defer src="/mobile/nd-cityov.js?v=20261216routes2"></script>
 <script src="/mobile/nd-visual/cities.js?v=20261213c" defer></script>
-<script defer src="/mobile/nd-chrome.js?v=20261216routes2" data-mode="results"></script>
+<script defer src="/mobile/nd-chrome.js?v=20261216desk3" data-mode="results"></script>
 <script>
 (function(){
   var HOODS={};
@@ -251,10 +253,11 @@ body:has(dialog[open]){overflow:hidden}
     var price=range('p-min','p-max'), area=range('a-min','a-max');
     if($('sf').reportValidity()) NDResults.open({city:$('s-city').value,hood:$('s-hood').value,type:$('s-type').value,price:price,area:area,deal:advanced.deal,rooms:advanced.rooms});
   }
-  if(new URLSearchParams(location.search).get('browse')==='all'){
+  var browse=new URLSearchParams(location.search).get('browse');
+  if(['all','sale','rent'].includes(browse)){
     document.addEventListener('DOMContentLoaded',function(){
       var url=new URL(location.href);url.searchParams.delete('browse');history.replaceState(history.state,'',url);
-      go();
+      go(browse==="all"?null:browse);
     });
   }
   $('sf').onsubmit=function(e){e.preventDefault();go()};
@@ -276,13 +279,12 @@ body:has(dialog[open]){overflow:hidden}
     $('p-max').setCustomValidity(''); $('a-max').setCustomValidity('');
     $('deal').value=$('rooms').value=''; applyFilters();
   };
-  [].forEach.call(document.querySelectorAll('[data-deal]'),function(a){a.onclick=function(e){e.preventDefault();go(a.getAttribute('data-deal'))}});
+  [].forEach.call(document.querySelectorAll('[data-deal]'),function(a){a.onclick=function(e){if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();go(a.getAttribute('data-deal'))}});
   /* 10.12.2026: картите на градовете отварят града като карта върху началната страница (mobile/nd-cityov.js) */
   [].forEach.call(document.querySelectorAll('a.card[href*="#/city/"]'),function(a){var s=a.getAttribute('href').split('#/city/')[1];a.onclick=function(e){if(window.NDCityOv&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();NDCityOv.open(s)}}});
-  $('aboutBtn').onclick=function(){$('about').classList.add('on');$('abX').focus()};
-  $('abX').onclick=function(){$('about').classList.remove('on')};
-  $('about').onclick=function(e){if(e.target===this)this.classList.remove('on')};
-  addEventListener('keydown',function(e){if(e.key==='Escape')$('about').classList.remove('on')});
+  $('aboutBtn').onclick=function(){$('about').showModal()};
+  $('abX').onclick=function(){$('about').close()};
+  $('about').onclick=function(e){if(e.target===this)this.close()};
 })();
 </script>
 <script>/* TASK-005: poster until in view; IntersectionObserver sets src and plays. */

@@ -56,19 +56,19 @@
   if (!PH) addCss(
     "dialog.ndc-sheet{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;margin:0;font-family:Arial,sans-serif}"+
     "dialog.ndc-sheet::backdrop{background:transparent}body:has(dialog.ndc-sheet[open]){overflow:hidden}"+
-    "body>dialog.ndc-sheet[open] .sh-in .sh-h{min-height:0;padding:16px 22px;align-items:center;background:linear-gradient(112deg,#530015,#890329)}"+
-    "body>dialog.ndc-sheet[open] .sh-h h2{max-width:none;font:700 clamp(20px,2vw,27px)/1.16 Arial,sans-serif}"+
-    "body>dialog.ndc-sheet[open] .sh-h small:empty{display:none}"+
-    "body>dialog.ndc-sheet[open] .sh-list{overscroll-behavior:contain}"+
-    "body>dialog.ndc-sheet[open] .sh-in .sh-list .pc{min-height:clamp(170px,23vh,220px)}"+
-    "body>dialog.ndc-sheet[open] .sh-list .pc .tx b{font-size:clamp(19px,1.8vw,25px)}"+
-    "body>dialog.ndc-sheet[open] .sh-list .pc .tx em{font-size:clamp(20px,2vw,27px)}"+
-    "body>dialog.ndc-sheet[open] .sh-list .pc:hover{outline:2px solid #aa7342;outline-offset:-2px}"+
-    "body>dialog.ndc-sheet[open] .sh-list .empty{background:#fffbf6;padding:32px;text-align:center;min-height:0}"
+    "body>dialog#nd-results.ndc-sheet[open] .sh-in .sh-h{min-height:0;padding:16px 22px;align-items:center;background:linear-gradient(112deg,#530015,#890329)}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-h h2{max-width:none;font:700 clamp(20px,2vw,27px)/1.16 Arial,sans-serif}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-h small:empty{display:none}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list{overscroll-behavior:contain}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-in .sh-list .pc{min-height:clamp(170px,23vh,220px)}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list .pc .tx b{font-size:clamp(19px,1.8vw,25px)}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list .pc .tx em{font-size:clamp(20px,2vw,27px)}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list .pc:hover{outline:2px solid #aa7342;outline-offset:-2px}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list .empty{background:#fffbf6;padding:32px;text-align:center;min-height:0}"
   );
   function mkSheet() {
     if (sheet) return sheet;
-    sheet = document.createElement(PH || !window.HTMLDialogElement ? "div" : "dialog"); sheet.className = "ndc-sheet"; sheet.hidden = true; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-labelledby","nd-results-title"); sheet.setAttribute("aria-modal", "true");
+    sheet = document.createElement(PH || !window.HTMLDialogElement ? "div" : "dialog"); sheet.className = "ndc-sheet"; if (!PH) sheet.id = "nd-results"; sheet.hidden = true; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-labelledby","nd-results-title"); sheet.setAttribute("aria-modal", "true");
     sheet.innerHTML = '<div class="sh-in"><div class="sh-h"><h2 id="nd-results-title">Резултати<small></small></h2><button class="sh-x" type="button" aria-label="Затвори">×</button></div><div class="sh-list"></div></div>';
     document.body.appendChild(sheet);
     function hide() {
@@ -423,7 +423,14 @@
     if (ILJ) { srch = document.createElement("form"); srch.className = "ndc-s " + cls; srch.setAttribute("role", "search"); srch.setAttribute("aria-label", "Търсене на имот"); srch.innerHTML = searchHtml(); document.body.appendChild(srch); wireSearch(srch); }
     [hdr].forEach(function (h) {
       if (!h) return;
-      [].forEach.call(h.querySelectorAll("[data-deal]"), function (a) { a.onclick = function (e) { e.preventDefault(); results({ deal: a.getAttribute("data-deal") }); }; });
+      [].forEach.call(h.querySelectorAll("[data-deal]"), function (a) {
+        var deal = a.getAttribute("data-deal");
+        if (!PH) a.href = "/?browse=" + deal;
+        a.onclick = function (e) {
+          if (!PH && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
+          e.preventDefault(); results({ deal: deal });
+        };
+      });
       var ab = h.querySelector("[data-about]"); if (ab) ab.onclick = function (e) { e.preventDefault(); about(); };
     });
     if (hdr && !PH) hdr.firstChild.insertAdjacentHTML("afterbegin", SYM);
