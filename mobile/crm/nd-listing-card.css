@@ -268,3 +268,6 @@
 
 /* CRM: номер на обявата (#1) – класът .ndp-status-pill е от картата; тук само мястото, под брояча на снимките. */
 .ndp-card .ndp-status-pill.ndp-num{top:50px;right:10px;left:auto}
+
+/* CRM: снимка, която още се зарежда или липсва – само сатенът на картата */
+.ndp-card .ndp-image:not([src]),.ndp-card .ndp-fit-image:not([src]){visibility:hidden}

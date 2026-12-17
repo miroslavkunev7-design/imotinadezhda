@@ -72,7 +72,6 @@ html:not(.desk) .ev .t,html:not(.desk) .ev .n{font-size:24px!important}
 /* Клиенти */
 html:not(.desk) .nm .knum{font-size:22px!important}
 html:not(.desk) .cpanel .nd-new{font-size:25px!important}
-html:not(.desk) .ccard .row{font-size:26px!important}
 /* Имоти */
 html:not(.desk) .tt .inum{font-size:24px!important}
 /* Календар */
@@ -94,7 +93,6 @@ html:not(.desk) #nd-fwin .ndg .el{font-size:26px!important}
 html:not(.desk) .ct-btn{font-size:25px!important}
 /* Брокери */
 html:not(.desk) .tags .tg{font-size:23px!important}
-html:not(.desk) .bk .ti,html:not(.desk) .bk .rt{font-size:24px!important}
 html:not(.desk) .acts .ab{font-size:23px!important}
 /* Чат */
 html:not(.desk) .cpl small{font-size:20px!important}

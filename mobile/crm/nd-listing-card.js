@@ -11,7 +11,26 @@
   var uid = 0;
 
   function glyph(name) {
-    var inner = name === "south" ? '<circle cx="12" cy="12" r="4.25"></circle><path d="M12 1.4v2.3M12 20.3v2.3M1.4 12h2.3m16.6 0h2.3M4.5 4.5l1.6 1.6m11.8 11.8 1.6 1.6m0-15-1.6 1.6M6.1 17.9l-1.6 1.6"></path>' :
+    var G = {
+      phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"></path>',
+      mail: '<rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-10 6L2 7"></path>',
+      user: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path>',
+      users: '<circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-5-6.7"></path>',
+      tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"></path><circle cx="7.5" cy="7.5" r="1.2"></circle>',
+      key: '<circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"></path>',
+      calendar: '<rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path>',
+      clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
+      building: '<rect x="4" y="2" width="16" height="20" rx="2"></rect><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"></path>',
+      briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"></rect><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>',
+      coins: '<circle cx="8" cy="8" r="6"></circle><path d="M18.1 10.4A6 6 0 1 1 10.3 18M7 6h1v4M16.7 13.9l.7.7-2.8 2.8"></path>',
+      file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"></path><path d="M14 2v6h6"></path>',
+      star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"></path>',
+      home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path>',
+      pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle>',
+      check: '<path d="M20 6 9 17l-5-5"></path>',
+      euro: '<path d="M4 10h12M4 14h9M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"></path>'
+    };
+    var inner = G[name] ? G[name] : name === "south" ? '<circle cx="12" cy="12" r="4.25"></circle><path d="M12 1.4v2.3M12 20.3v2.3M1.4 12h2.3m16.6 0h2.3M4.5 4.5l1.6 1.6m11.8 11.8 1.6 1.6m0-15-1.6 1.6M6.1 17.9l-1.6 1.6"></path>' :
       name === "pause" ? '<path fill="currentColor" stroke="none" d="M5 3.5h5v17H5zm9 0h5v17h-5z"></path>' :
       name === "play" ? '<path fill="currentColor" d="M6 4v16l13-8z"></path>' :
       name === "left" ? '<path d="m15.5 5-7 7 7 7"></path>' : '<path d="m8.5 5 7 7-7 7"></path>';
@@ -221,22 +240,41 @@
     });
   }
 
+  /* CRM платното е с мащаб (zoom). Обвивката .ndp го отменя, за да е картата в истински пиксели – както във файла. */
+  function unzoom(wrap) {
+    var z = 1, p = wrap.parentElement;
+    while (p && p !== document.documentElement) { var v = parseFloat(getComputedStyle(p).zoom); if (v && v !== 1) z *= v; p = p.parentElement; }
+    var want = z && Math.abs(z - 1) > .001 ? String(1 / z) : "";
+    if (wrap.style.zoom !== want) wrap.style.zoom = want;
+  }
+  var zt = 0;
+  window.addEventListener("resize", function () { clearTimeout(zt); zt = setTimeout(function () { live.forEach(function (c) { if (c.el.isConnected && c.el.parentElement && c.el.parentElement.classList.contains("ndp")) unzoom(c.el.parentElement); }); }, 120); });
   var live = [];
   function mount(container, records, cfg) {
     defs(); cfg = cfg || {};
     live = live.filter(function (c) { if (c.el.isConnected) return true; c.card.stop(); return false; });
     var byId = {}; (records || []).forEach(function (r) { byId[String(r.id)] = r; });
+    if (!container._ndErr) {
+      container._ndErr = 1;
+      /* снимка, която не се зарежда: не показваме счупена икона и име, остава сатенът на картата */
+      container.addEventListener("error", function (e) {
+        var t = e.target;
+        if (t && t.classList && (t.classList.contains("ndp-image") || t.classList.contains("ndp-fit-image"))) { t.removeAttribute("src"); var c = t.closest(".ndp-card"); if (c && !c.querySelector(".ndp-image[src]")) c.classList.add("ndp-nophoto"); }
+      }, true);
+    }
     var io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(function (es) {
       es.forEach(function (en) { var c = en.target._ndCard; if (c) c.visible(en.isIntersecting); });
     }, { rootMargin: "200px 0px" }) : null;
     [].forEach.call(container.querySelectorAll("article.ndp-card"), function (el) {
       if (el._ndCard) return;
       var rec = byId[el.getAttribute("data-id")]; if (!rec) return;
+      if (el.parentElement && el.parentElement.classList.contains("ndp") && cfg.unzoom !== false) unzoom(el.parentElement);
       var card = new Card(el, rec, cfg); el._ndCard = card; live.push({ el: el, card: card });
       if (io) io.observe(el); else card.visible(true);
     });
   }
   document.addEventListener("visibilitychange", function () { live.forEach(function (c) { c.card.visible(!document.hidden && c.el.isConnected); }); });
 
-  window.NDListingCard = { html: html, mount: mount, icons: ICONS };
+  function wrap(r, cls) { return '<div class="ndw' + (cls ? " " + cls : "") + '"><div class="ndp">' + html(r) + "</div></div>"; }
+  window.NDListingCard = { html: html, wrap: wrap, mount: mount, icons: ICONS };
 })();

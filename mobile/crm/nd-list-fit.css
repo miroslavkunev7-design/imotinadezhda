@@ -13,13 +13,7 @@
     padding-inline:0!important;
     scroll-padding-inline:0;
     gap:calc(12 * var(--cq))!important;
-  }
-  /* A scrollable parent must not compact the text inside broker cards. */
-  html body.nd-team #stage #canvas #bgrid .bk > :is(.nm,.ti,.nd-office,.rt,.tags,.acts) {
-    flex:none!important;
-    height:auto!important;
-    max-height:none!important;
-  }
+  }/* A scrollable parent must not compact the text inside broker cards. */
 
   /* Compact property list. Long titles, locations and prices determine row height. */
   html body.nd-portfolio #stage #canvas :is(.plist,.fcards).list {

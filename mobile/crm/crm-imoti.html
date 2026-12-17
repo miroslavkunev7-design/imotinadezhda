@@ -202,19 +202,6 @@ button:active{filter:brightness(.96);transform:translateY(1px)}
 .f-type .val,.f-sort .val{font-size:22.5px}
 
 .cgrid{display:grid;grid-template-columns:484px 484px;gap:18px 14px;padding:15px 20px 0 20px}
-.ccard{position:relative;height:var(--h,196px);border-radius:24px;overflow:hidden;text-align:left;color:#2b1414;
-  background:linear-gradient(180deg,#fffaf6 0%,#fbece0 100%);border:1.5px solid rgba(255,255,255,.95);
-  box-shadow:0 0 0 1px rgba(226,176,120,.5),0 0 14px rgba(255,226,190,.95),0 8px 16px rgba(120,50,20,.22)}
-.ccard .ph{position:absolute;right:8px;top:7px;bottom:7px;width:237px;border-radius:0 18px 18px 0;background-size:100% 100%;background-repeat:no-repeat;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.6) 20%,#000 42%);mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.6) 20%,#000 42%)}
-.ccard .nm{position:absolute;left:27px;top:10px;right:12px;font:700 31px/1.1 var(--serif);color:#5e0a1a;white-space:nowrap;text-shadow:0 1px 0 #fff}
-.ccard .ph-n{position:absolute;left:25px;top:50px;display:flex;align-items:center;gap:13px;font:700 27.5px/1 var(--sans);color:#6b0a1c;letter-spacing:.2px}
-.ccard .ph-n svg.i{font-size:29px;stroke-width:2}
-.ccard .row{position:absolute;left:27px;display:flex;align-items:center;gap:20px;font:400 22.5px/1 var(--sans);color:#1f1111;white-space:nowrap}
-.ccard .row svg.i{font-size:24px;color:#7b1020;stroke-width:2}
-.ccard .go{position:absolute;right:16px;bottom:var(--gob,12px);width:60px;height:60px;border-radius:50%;display:grid;place-items:center;color:#4a0a10;font-size:32px;
-  background:radial-gradient(circle at 35% 28%,#fffbe8 0%,#f7dfa0 35%,#d9a650 75%,#b98235 100%);box-shadow:0 3px 7px rgba(0,0,0,.4),0 0 0 1px #fff2c4 inset,0 0 10px rgba(255,220,150,.6)}
-.ccard .go svg.i{stroke-width:2.6}
 .cgrid .empty{grid-column:1/-1;padding:28px;border-radius:22px;text-align:center;font:400 23px/1.4 var(--sans);color:#5a0a12;
   background:rgba(255,248,242,.85);box-shadow:0 0 0 1px rgba(231,196,160,.6)}
 .cgrid .empty button{margin-top:12px;padding:10px 22px;border-radius:20px;font:700 21px/1 var(--sans);color:#fff;background:linear-gradient(180deg,#a3213a,#6a0a1d);box-shadow:0 0 0 1px #e6b866}
@@ -303,7 +290,7 @@ html.desk .m-phone{top:626px}
 html.desk .m-actions{position:absolute;left:12px;top:762px;width:1000px;padding:0}
 html.desk .m-data{position:absolute;left:1036px;top:12px;width:1000px;margin:0}
 html.desk .m-act{position:absolute;left:1036px;top:585px;width:1000px;margin:0}
-@media (hover:hover){button:hover{filter:brightness(1.06)}.ccard:hover,.ma:hover,.fcell:hover{transform:translateY(-2px);transition:transform .18s}}
+@media (hover:hover){button:hover{filter:brightness(1.06)}.ma:hover,.fcell:hover{transform:translateY(-2px);transition:transform .18s}}
 
 /* ================= PROPERTIES PAGE ================= */
 #canvas.icv{padding-top:455px}
@@ -564,7 +551,6 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 <link rel="stylesheet" href="nd-listing-card.css?v=20261217card1">
 <style>/* Картата е нарисувана в истински пиксели на екрана: обвивката отменя мащаба на платното 1024 px. */
 .ndw{display:block;min-width:0}
-.ndw>.ndp{zoom:var(--ndz,1)}
 .irw>.ndw{flex:0 0 973px;max-width:100%;scroll-snap-align:start}
 .isec.all .irw>.ndw{flex:none;width:auto}
 html.desk .plist.grp .irw>.ndw{flex-basis:527px}
@@ -1038,7 +1024,7 @@ html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minma
     if(desk){
       var vw=(root.clientWidth-(window.NDRAIL||0)),vh=innerHeight,BW=2072,BH=1200,k=Math.min(vw/BW,vh/BH),Wc=vw/k,Hc=vh/k,exH=Hc-BH,exW=Wc-BW;
       var Hh=330+Math.min(exH*.5,160),G=24+Math.min(exW*.15,80),xL=(Wc-2000-G)/2; /* шапката е малко по-ниска (380→330), блокът с имотите е по-висок (09.11) */
-      canvas.style.zoom=k;root.style.setProperty('--ndz',String(1/k));canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height=Hc+'px';canvas.style.paddingTop=Hh+'px';
+      canvas.style.zoom=k;canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height=Hc+'px';canvas.style.paddingTop=Hh+'px';
       top.style.height=Hh+'px';
       texts.forEach(function(o,i){o.el.style.top=((i?298:224)+(Hh-380)*.75)+'px'});
       var ph=Hh*1.55,pw=ph*1.777;photo.style.width=pw+'px';photo.style.left=(Wc-pw+20)+'px';photo.style.top=(30-.16*ph)+'px';
@@ -1051,7 +1037,7 @@ html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minma
     canvas.style.width=canvas.style.height=canvas.style.paddingTop='';top.style.height='';
     texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
     var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W,off=((root.clientWidth-(window.NDRAIL||0))-vw2)/2;
-    canvas.style.zoom=k2;root.style.setProperty('--ndz',String(1/k2));canvas.style.marginLeft=(off/k2)+'px';
+    canvas.style.zoom=k2;canvas.style.marginLeft=(off/k2)+'px';
     
     stage.style.paddingBottom='var(--nc-dock-h,62px)';
     
@@ -1212,7 +1198,7 @@ html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minma
     return cardRecs[p.id]={id:p.id,title:p.title,location:[p.city,p.hood].filter(Boolean).join(', '),label:(has(p.build)&&/[а-яА-Я]/.test(p.build)?p.build:(has(p.type)&&/[а-яА-Я]/.test(p.type)?p.type:''))||'',price:p.price?price:'',
       num:p.num||'',facts:facts,photos:pics,favorite:!!favs[p.id],variant:pics.length>1?'shumen':'sofia'};
   }
-  function cardHtml(p){return '<div class="ndw"><div class="ndp">'+window.NDListingCard.html(cardRec(p))+'</div></div>'}
+  function cardHtml(p){return window.NDListingCard.wrap(cardRec(p))}
   function mountCards(){
     var box=$('plist');if(!box||!window.NDListingCard)return;
     window.NDListingCard.mount(box,Object.keys(cardRecs).map(function(k){return cardRecs[k]}),{

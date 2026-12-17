@@ -114,11 +114,8 @@
   #canvas > .top .photo,
   #canvas .tile img.ph,
   #canvas .panel[data-row]::before,
-  #canvas .ccard .ph,
-  #canvas .ccard .pp img,
   #canvas .kside .kp .kp-ph,
   #mwin.lxw .dgrp::before,
-  #canvas .bk .pt img,
   .mwin :is(.ndg-img,.bimg,.tc-ph,.f-photo,.ev-photo),
   #nd-fwin .ndg-img,
   #root .app-frame .credit-block .branch-photo { filter:none!important; }
@@ -192,8 +189,7 @@
     background:linear-gradient(145deg,#fff,#fbf6ef);
     box-shadow:0 0 0 1.5px #cfb082,inset 0 0 0 2px #fff;
   }
-  #stage #canvas > .tile .go,
-  #stage #canvas .ccard .go {
+  #stage #canvas > .tile .go{
     background:var(--ndv-glass)!important;
     color:var(--ndv-wine)!important;
     box-shadow:var(--ndv-edge)!important;
@@ -323,59 +319,27 @@
   }
   html:not(.desk) #stage #canvas .ipanel .chips .flab { font-size:24px; }
   html.desk #stage #canvas .ipanel .chips .flab { font-size:20px; }/* Карти на имоти. Преливането се рисува върху снимката само в изглед с големи карти. */
-  #stage #canvas .ccard,
-  #stage #canvas .bk,
   #stage #canvas .nc-pcard,
   #stage #canvas .olist .oc:not(.on) {
     background-color:#fffcf8;
     border-color:#fffdf9;
     box-shadow:inset 0 1px 0 #fff,0 0 0 1.5px #d5bd98,0 6px 15px rgba(43,13,22,.15)!important;
   }
-  #stage #canvas .cgrid .ccard .pp::after {
-    background:linear-gradient(180deg,transparent 32%,rgba(255,253,250,.16) 39%,rgba(255,253,250,.73) 50%,
-      rgba(255,253,250,.94) 61%,#fffdfa 78%,#fbf7f2);
-    box-shadow:inset 0 0 0 1px #fff9;
-  }
-  #stage #canvas .cgrid .ccard :is(.pid,.hrt),
   #pwin.lx .lx-cb {
     -webkit-backdrop-filter:none;
     backdrop-filter:none;
   }
-  #stage #canvas .cgrid .ccard .pid {
-    background:var(--ndv-satin);
-    color:white;
-    box-shadow:var(--ndv-bevel);
-    border-color:#e4c997;
-  }
-  #stage #canvas .cgrid .ccard :is(.tt,.lc,.sp) {
-    color:var(--ndv-ink)!important;
-    text-shadow:var(--ndv-halo)!important;
-  }
-  #stage #canvas .cgrid .ccard .tt {
-    font-family:var(--ndv-type)!important;
-    font-stretch:85%;
-    font-weight:800;
-    letter-spacing:-.012em;
-  }
-  #stage #canvas .cgrid .ccard .pr,
   #pwin.lx .lx-price {
     color:var(--ndv-ruby)!important;
     font-variant-numeric:tabular-nums;
     text-shadow:none;
   }
-  #stage #canvas .cgrid .ccard :is(.hrt,.tg,.cam,.mn) {
-    background:var(--ndv-glass);
-    box-shadow:var(--ndv-edge);
-  }
-  #stage #canvas .ccard :is(.nm,.ph-n),
-  #stage #canvas .bk .nm,
   #stage #canvas .nc-pcard h3,
   #stage #canvas .olist .oc:not(.on) .on2 {
     color:var(--ndv-wine)!important;
     font-weight:800!important;
     text-shadow:var(--ndv-halo)!important;
   }
-  #stage #canvas .ccard .row,
   #stage #canvas .olist .oc:not(.on) :is(.oca,.om) {
     color:var(--ndv-ink);
     font-weight:600;
@@ -1413,18 +1377,7 @@ body.nd-clients #stage #canvas .cgrid .empty {background:var(--nd-silk),url(asse
 .nd-clients #stage #canvas .kdeal{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
 .nd-clients #stage #canvas .kdeal .dl{width:auto!important;font-size:28px;gap:10px}
 .nd-clients #stage #canvas .cpanel .filters:not([hidden]){padding:10px;border-radius:16px}
-.nd-clients #stage #canvas .cgrid .ccard{height:384px!important;overflow:hidden;border-radius:24px}
-.nd-clients #stage #canvas .cgrid .ccard .pp{inset:0 0 0 36%;border-radius:0}
-.nd-clients #stage #canvas .cgrid .ccard .pp::after{background:linear-gradient(90deg,#fffcf8 0%,#fffcf8ed 25%,#fffcf89c 58%,transparent 100%)!important}
-.nd-clients #stage #canvas .cgrid .ccard .bd{inset:93px 25px 20px 36px;gap:14px}
-.nd-clients #stage #canvas .cgrid .ccard .bd :is(.lc,.sp,.ft){margin-top:0;max-width:85%}
-.nd-clients #stage #canvas .cgrid .ccard .tt{font-size:50px!important;line-height:1.13!important;max-width:84%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nd-clients #stage #canvas .cgrid .ccard .pr{font-size:49px}
-.nd-clients #stage #canvas .cgrid .ccard .sp{font-size:36px;gap:21px}
-.nd-clients #stage #canvas .cgrid .ccard .ex{bottom:22px;right:26px}
-.nd-clients #stage #canvas .cgrid .ccard :is(.pid,.st){top:20px}
 html.desk body.nd-clients #stage #canvas .cgrid:not(.off):not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:8px 18px 22px}
-html.desk body.nd-clients #stage #canvas .cgrid .ccard{width:100%;zoom:.85!important}
 html.desk body.nd-all-clients #stage #canvas .flow{overflow-y:auto!important}
 html.desk body.nd-all-clients #stage #canvas .cgrid:not(.off):not([hidden]){flex:none!important;overflow:visible!important}
 }
@@ -1477,25 +1430,7 @@ html body.nd-clients #nd-fwin #nd-f-body:has(#k-name) .ndg:has(#k-source) {borde
 @media screen {
 body.nd-team #stage #canvas #b-pop {background:var(--nd-silk),url(assets/nd/ph34.webp) right center / 56% auto no-repeat,#fffcf8!important}
 body.nd-team #stage #canvas #bgrid .empty {background:var(--nd-silk),url(assets/nd/ph29.webp) right center / 56% auto no-repeat,#fffcf8!important}
-body.nd-team #stage #canvas #bgrid .bk {display:grid;grid-template-columns:154px minmax(0,1fr) auto;grid-template-areas:'pic name fav' 'pic title fav' 'pic office level' 'pic tags rating' 'actions actions actions';height:auto;min-height:320px;gap:8px 18px;align-items:center;padding:20px;opacity:1;filter:none;border-radius:20px}
-body.nd-team #stage #canvas #bgrid .bk>:is(.pt,.ti,.nm,.nd-office,.rt,.tags,.hrt,.acts,.nd-access){position:relative;inset:auto;max-width:100%;margin:0;min-width:0;transform:none}
-body.nd-team #stage #canvas #bgrid .bk .nm{grid-area:name;font:800 31px/1.1 var(--ndv-type)!important;white-space:normal;height:auto;width:auto;overflow-wrap:anywhere}
-body.nd-team #stage #canvas #bgrid .bk .ti{grid-area:title;font-size:26px;height:auto;width:auto}
-body.nd-team #stage #canvas #bgrid .bk .pt{grid-area:pic;width:146px;height:176px}
-body.nd-team #stage #canvas #bgrid .bk .nd-office {grid-area:office;font:600 24px/1.14 var(--ndv-type);color:#542336;overflow-wrap:anywhere}
-body.nd-team #stage #canvas #bgrid .bk .nd-access {grid-area:level;justify-self:end;padding:6px 12px;border-radius:12px;background:var(--ndv-satin);color:#fff;font:700 22px/1.1 var(--ndv-type)}
-body.nd-team #stage #canvas #bgrid .bk.off .nd-access{background:#e8dfd8;color:#45232b}
-body.nd-team #stage #canvas #bgrid .bk .hrt{grid-area:fav;justify-self:end}
-body.nd-team #stage #canvas #bgrid .bk .rt{grid-area:rating;justify-self:end;background:#fffcf8ed;border-radius:12px;padding:4px 8px;color:#421623!important;height:auto;width:auto}
-body.nd-team #stage #canvas #bgrid .bk .tags{grid-area:tags;height:auto;flex-wrap:wrap}
-body.nd-team #stage #canvas #bgrid .bk .acts{grid-area:actions;display:flex;gap:14px;align-items:center;padding-top:10px;border-top:1px solid #d6b77c;height:auto;width:auto}
-body.nd-team #stage #canvas #bgrid .bk .acts .ab{flex:auto;min-height:58px;font-size:24px}
-body.nd-team #stage #canvas #bgrid .bk .acts .go {margin-left:auto}
 html:not(.desk) body.nd-team #stage #canvas #bgrid{grid-template-columns:1fr}
-html:not(.desk) body.nd-team #stage #canvas #bgrid .bk{grid-template-columns:185px minmax(0,1fr) auto;padding:24px;min-height:370px}
-html:not(.desk) body.nd-team #stage #canvas #bgrid .bk .pt{width:178px;height:210px}
-html:not(.desk) body.nd-team #stage #canvas #bgrid .bk .nm{font-size:38px!important}
-html:not(.desk) body.nd-team #stage #canvas #bgrid .bk .acts .ab{min-height:74px;font-size:29px}
 }
 
 @media screen {
