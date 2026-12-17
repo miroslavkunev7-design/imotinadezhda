@@ -155,6 +155,57 @@ const STATEMENT = [
     assert.strictEqual(Math.round(r.totals.statements[2025].inc), 12000);
   });
 
+  await t("B5 211 страници наведнъж: две части (1–200 и 201–211), всяка страница преведена, по ред", async () => {
+    const env = makeCtx(); const pages = []; for (let k = 1; k <= 211; k++) pages.push("Pagina " + k + " bedrag " + k + ".000,00 EUR");
+    const buf = await textPages(pages); assert.strictEqual(await count(buf), 211);
+    let calls = 0, inFlight = 0, peak = 0; const prev = gemImpl;
+    gemImpl = async (o) => { calls++; inFlight++; peak = Math.max(peak, inFlight); await new Promise((r) => setTimeout(r, 20)); inFlight--; return prev(o); };
+    let r = await call(env, "documents.translate", { path: env.put("ted-chat/2026-12/big.pdf", buf), name: "Groot.pdf", mime: "application/pdf", max_ms: 240000 });
+    gemImpl = prev;
+    assert.strictEqual(r.status, "done", JSON.stringify(Object.assign({}, r, { files: undefined })));
+    assert.ok(peak > 1, "частите трябва да вървят едновременно (peak=" + peak + ")");
+    assert.strictEqual(r.files.length, 2); assert.strictEqual(r.source_pages, 211);
+    assert.deepStrictEqual(r.files.map((f) => [f.from_page, f.to_page]), [[1, 200], [201, 211]]);
+    assert.ok(/част 1 от 2/.test(r.files[0].name) && /част 2 от 2/.test(r.files[1].name), r.files.map((f) => f.name).join(" | "));
+    for (const [idx, f] of r.files.entries()) {
+      const ex = await BANK.pdfPages(env.files.get(f.path)), all = ex.pages.map((p) => p.text).join("\n");
+      const want = idx === 0 ? [1, 200] : [201, 211]; let last = 0;
+      for (let n = want[0]; n <= want[1]; n++) { const at = all.indexOf("[BG] Pagina " + n + " bedrag"); assert.ok(at > last, "стр. " + n + " липсва или не е по ред във файл " + (idx + 1)); last = at; }
+      assert.ok(!all.includes("[BG] Pagina " + (idx === 0 ? 201 : 200) + " bedrag"), "страница от другата част е влязла във файл " + (idx + 1));
+      assert.ok(/ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА/.test(ex.pages[ex.total - 1].text), "декларация във файл " + (idx + 1));
+      ex.pages.forEach((p, i) => assert.ok(p.text.includes("Превод от нидерландски на български език") && p.text.includes("Страница " + (i + 1) + " от " + ex.total)));
+    }
+  });
+
+  await t("B6 истинската декларация (12 стр., нидерландски): всичките 12 страници, по ред, в един файл", async () => {
+    const fs = require("fs"), f = process.env.DECL_PDF; if (!f || !fs.existsSync(f)) return; /* само локално, с файла от Drive */
+    const env = makeCtx(), buf = fs.readFileSync(f), n = await count(buf);
+    const r = await call(env, "documents.translate", { path: env.put("ted-chat/2026-12/decl.pdf", buf), name: "Данъчна декларация 2024 Нидерландски.pdf", mime: "application/pdf", max_ms: 240000 });
+    assert.strictEqual(r.status, "done"); assert.strictEqual(r.source_pages, n); assert.strictEqual(r.files.length, 1);
+    const all = (await BANK.pdfPages(env.files.get(r.path))).pages.map((p) => p.text).join("\n"); let last = 0;
+    for (let k = 1; k <= n; k++) { const at = all.indexOf("Оригинал, стр. " + k + " —"); assert.ok(at > last, "стр. " + k); last = at; }
+    console.log("      декларация: " + n + " стр. оригинал → " + r.pages + " стр. превод");
+  });
+
+  await t("B7 AI не отговаря: ясна грешка след няколко опита, не безкрайно „0 от N“", async () => {
+    const env = makeCtx(), prev = gemImpl; gemImpl = async () => { throw Object.assign(new Error("429 лимит"), { status: 429 }); };
+    const buf = await textPages(["Pagina 1 10,00", "Pagina 2 20,00"]); let r, err = null;
+    try {
+      r = await call(env, "documents.translate", { path: env.put("ted-chat/2026-12/e.pdf", buf), name: "e.pdf", mime: "application/pdf", max_ms: 240000 });
+      for (let k = 0; k < 4 && r.status === "in_progress"; k++) r = await call(env, "documents.translate", { job_id: r.job_id, max_ms: 240000 });
+    } catch (e) { err = e; }
+    gemImpl = prev;
+    assert.ok(err && /Преводът спря/.test(err.message), "очаквах грешка, получих " + JSON.stringify(r));
+  });
+
+  await t("B8 чат: Тед само създава задачата (бързо), браузърът я довършва с job_id", async () => {
+    const env = makeCtx(); const pages = []; for (let k = 1; k <= 12; k++) pages.push("Pagina " + k + " totaal " + k + "0,00");
+    const t0 = Date.now(), r = await call(env, "documents.translate", { path: env.put("ted-chat/2026-12/chat.pdf", await textPages(pages)), name: "chat.pdf", mime: "application/pdf", max_ms: 3000 });
+    assert.strictEqual(r.status, "in_progress"); assert.strictEqual(r.total_pages, 12); assert.ok(Date.now() - t0 < 10000);
+    const r2 = await call(env, "documents.translate", { job_id: r.job_id, max_ms: 240000 });
+    assert.strictEqual(r2.status, "done"); assert.strictEqual(r2.translated_pages, 12);
+  });
+
   for (const r of results) console.log(r[0] + "  " + r[1] + (r[2] ? "\n      " + r[2] : ""));
   const failed = results.filter((r) => r[0] === "FAIL").length;
   console.log("\n" + (results.length - failed) + "/" + results.length + " минаха");

@@ -74,23 +74,24 @@ const RULES = "Правила: преведи ВСИЧКО на българск
   "Имената на хора и фирми се пишат на кирилица по звучене (напр. „ING Bank N.V.“ → „ИНГ Банк Н.В. (АД)“, „B.V.“ → „Б.В. (ООД)“). " +
   "Всички суми, дати, часове, IBAN, номера на сметки, фактури, ДДС, BSN и KVK се копират ТОЧНО, символ по символ, без закръгляне и без смяна на формата. " +
   "Запази реда на редовете и колоните: колоните на таблица се разделят с „ | “. Нищо не пропускай, нищо не добавяй, без бележки и обяснения. Нечетлив текст → [нечетливо].";
-function chunkPages(pages, maxChars) {
-  const out = []; let cur = [], len = 0;
-  for (const p of pages) { const l = p.text.length + 40; if (cur.length && len + l > maxChars) { out.push(cur); cur = []; len = 0; } cur.push(p); len += l; }
+/* части до maxChars знака и до maxPages страници (по-малки части → повече паралелни заявки, по-кратък отговор от AI) */
+function chunkPages(pages, maxChars, maxPages) {
+  const out = [], mp = maxPages || 8; let cur = [], len = 0;
+  for (const p of pages) { const l = p.text.length + 40; if (cur.length && (len + l > maxChars || cur.length >= mp)) { out.push(cur); cur = []; len = 0; } cur.push(p); len += l; }
   if (cur.length) out.push(cur); return out;
 }
-async function translateChunk(deps, chunk, info, target) {
+async function translateChunk(deps, chunk, info, target, aiMs) {
   const tgt = langBg(target || "bg");
   const scanned = chunk.filter((p) => p.text.replace(/\s/g, "").length < 4);
   const parts = [];
   const body = chunk.filter((p) => !scanned.includes(p)).map((p) => "=== СТРАНИЦА " + p.n + " ===\n" + p.text).join("\n\n");
   for (const p of scanned) parts.push({ text: "=== СТРАНИЦА " + p.n + " (сканирана – прочети я от приложения файл) ===" }, { inline_data: { mime_type: "application/pdf", data: (await pagePdf(info.buf, p.n)).toString("base64") } });
   parts.push({ text: (body ? body + "\n\n" : "") + "Преведи горните страници на " + tgt + ". " + (tgt === "български" ? RULES : RULES.replace(/български/g, tgt).replace(/на кирилица по звучене/g, "както са в оригинала")) +
-    " Върни САМО JSON: {\"source_language\": ISO код на езика (или кодове, разделени със запетая), \"pages\": [{\"n\": номер на страницата, \"text\": преведеният текст на страницата}]}." });
+    " Върни САМО JSON: {\"source_language\": ISO кодовете на ВСИЧКИ езици в оригинала, разделени със запетая (напр. \"nl\" или \"bg,en\"), \"pages\": [{\"n\": номер на страницата, \"text\": преведеният текст на страницата}]}." });
   let last = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const t = await deps.gemini(parts, { json: true });
-    let j; try { j = JSON.parse(t); } catch (e) { const m = String(t).match(/\{[\s\S]*\}/); j = m ? JSON.parse(m[0]) : null; }
+    const t = await deps.gemini(parts, { json: true, budgetMs: aiMs });
+    let j; try { j = JSON.parse(t); } catch (e) { const m = String(t).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : null; } catch (e2) { j = null; } }
     const got = j && Array.isArray(j.pages) ? j.pages : [];
     const byN = {}; got.forEach((g) => { byN[Number(g.n)] = String(g.text || ""); });
     const miss = chunk.filter((p) => !(byN[p.n] || "").trim()).map((p) => p.n);
@@ -103,37 +104,60 @@ async function translateChunk(deps, chunk, info, target) {
 }
 
 /* задача за превод: { v, name, path, total, langs, done: {n: text}, warnings } – пази се в хранилището */
-async function translateStep(deps, job, info, budgetMs) {
+async function translateStep(deps, job, info, budgetMs, opts) {
   const t0 = Date.now(), left = () => budgetMs - (Date.now() - t0);
   if (!job.total) job.total = info.kind === "pdf" ? await pdfPageCount(info.buf) : 1;
   job.done = job.done || {}; job.langs = job.langs || []; job.warnings = job.warnings || [];
   const todo = []; for (let n = 1; n <= job.total; n++) if (!job.done[n]) todo.push(n);
   if (!todo.length) return job;
   if (info.kind === "image") {
-    const r = await translateImage(deps, info, job.target); if (!r.text.trim()) throw Object.assign(new Error("Преводът не върна страници"), { status: 502 }); job.done[1] = r.text; addLang(job, r.lang); return job;
+    const r = await translateImage(deps, info, job.target); if (!r.text.trim()) throw Object.assign(new Error("Преводът не върна страници"), { status: 502 }); job.done[1] = r.text; String(r.lang).split(/[,\s]+/).forEach((l) => l && addLang(job, l)); return job;
   }
-  /* текстът – само на страниците, които още не са преведени (до 60 наведнъж, за да не се чете целият файл всеки път) */
-  while (todo.length && left() > 45000) {
-    const slice = todo.splice(0, 60), ext = await pdfPages(info.buf, { from: slice[0], to: slice[slice.length - 1] });
+  /* На вълни: няколко части се превеждат едновременно (o.concurrency), всяка с времето на една AI заявка (o.aiMs).
+     Нова вълна започва само ако има време да завърши – иначе задачата се връща „in_progress“ и следващото извикване
+     продължава оттук. Провалена част не спира задачата: страниците ѝ остават за следващата вълна.
+     (Преди: цикълът искаше 45 s, а получаваше ~37 s – PDF-ите никога не започваха и стояха на „0 от N“.) */
+  const o = opts || {}, conc = Math.max(1, Math.min(12, o.concurrency || 5)), aiMs = Math.max(20000, o.aiMs || 50000);
+  const need = aiMs + 6000, errors = [];
+  let progressed = 0;
+  while (todo.length && left() > need) {
+    const slice = todo.splice(0, conc * 8), ext = await pdfPages(info.buf, { from: slice[0], to: slice[slice.length - 1] });
     const pages = ext.pages.filter((p) => slice.includes(p.n));
-    for (const chunk of chunkPages(pages, 6500)) {
-      if (left() < 40000) { todo.unshift(...chunk.map((p) => p.n)); break; }
-      const r = await translateChunk(deps, chunk, info, job.target);
-      if (r.missing.length === chunk.length && !Object.keys(job.done).length) throw Object.assign(new Error("Преводът не върна страници"), { status: 502 });
-      r.pages.forEach((p) => { if (p.text.trim()) job.done[p.n] = p.text; });
-      /* страница без текст и след 2 опита – празна/нечетлива: отбелязва се, за да не спре задачата */
-      r.missing.forEach((n) => { if (!job.done[n]) job.done[n] = "[Страницата е без текст или е нечетлива]"; });
-      String(r.lang).split(/[,\s]+/).forEach((l) => l && addLang(job, l));
-      if (r.missing.length) job.warnings.push("Страници без превод след 2 опита: " + r.missing.join(", "));
-      if (r.numbers_missing.length > 1) job.warnings.push("Стр. " + chunk.map((p) => p.n).join(",") + ": провери числа " + r.numbers_missing.slice(0, 8).join(", "));
+    const chunks = chunkPages(pages, 6500);
+    while (chunks.length && left() > need) {
+      const wave = chunks.splice(0, conc);
+      const res = await Promise.allSettled(wave.map((c) => translateChunk(deps, c, info, job.target, aiMs)));
+      res.forEach((s, k) => {
+        const chunk = wave[k];
+        if (s.status !== "fulfilled") { errors.push(s.reason); todo.unshift(...chunk.map((p) => p.n)); return; }
+        const r = s.value;
+        if (r.missing.length === chunk.length) { errors.push(new Error("AI не върна текст за стр. " + chunk.map((p) => p.n).join(","))); todo.unshift(...chunk.map((p) => p.n)); return; }
+        r.pages.forEach((p) => { if (p.text.trim()) { job.done[p.n] = p.text; progressed++; } });
+        /* страница без текст и след 2 опита – празна/нечетлива: отбелязва се, за да не спре задачата */
+        r.missing.forEach((n) => { if (!job.done[n]) { job.done[n] = "[Страницата е без текст или е нечетлива]"; progressed++; } });
+        String(r.lang).split(/[,\s]+/).forEach((l) => l && addLang(job, l));
+        if (r.missing.length) job.warnings.push("Страници без превод след 2 опита: " + r.missing.join(", "));
+        if (r.numbers_missing.length > 1) job.warnings.push("Стр. " + chunk.map((p) => p.n).join(",") + ": провери числа " + r.numbers_missing.slice(0, 8).join(", "));
+      });
+      if (res.every((s) => s.status !== "fulfilled")) break; /* цялата вълна падна (лимит/мрежа) – не хабим времето */
     }
+    chunks.forEach((c) => todo.unshift(...c.map((p) => p.n)));
+    todo.sort((a, b) => a - b);
+    if (errors.length && !progressed) break;
   }
+  /* нито една страница в това извикване и има грешки → три поредни такива извиквания спират задачата с ясна грешка */
+  if (errors.length && !progressed) {
+    job.stalls = (job.stalls || 0) + 1;
+    const msg = String((errors[0] && errors[0].message) || errors[0] || "AI не отговори");
+    job.last_error = msg;
+    if (job.stalls >= 3 || !Object.keys(job.done).length && job.stalls >= 2) throw Object.assign(new Error("Преводът спря: " + msg), { status: (errors[0] && errors[0].status) || 502 });
+  } else if (progressed) { job.stalls = 0; job.last_error = null; }
   return job;
 }
 function addLang(job, code) { const l = langBg(code); job.codes = job.codes || []; if (code && !job.codes.includes(code)) job.codes.push(String(code).toLowerCase()); if (l !== langBg(job.target || "bg") && !job.langs.includes(l)) job.langs.push(l); }
 async function translateImage(deps, info, target) {
   const tgt = langBg(target || "bg");
-  const t = await deps.gemini([{ inline_data: { mime_type: info.mime || "image/jpeg", data: info.buf.toString("base64") } }, { text: "Прочети документа на снимката и го преведи на " + tgt + ". " + RULES + " Върни САМО JSON: {\"source_language\": ISO код, \"text\": преведеният текст}." }], { json: true });
+  const t = await deps.gemini([{ inline_data: { mime_type: info.mime || "image/jpeg", data: info.buf.toString("base64") } }, { text: "Прочети документа на снимката и го преведи на " + tgt + ". " + RULES + " Върни САМО JSON: {\"source_language\": ISO кодовете на ВСИЧКИ езици на документа, разделени със запетая (напр. \"bg,en\"), \"text\": преведеният текст}." }], { json: true });
   let j; try { j = JSON.parse(t); } catch (e) { const m = String(t).match(/\{[\s\S]*\}/); j = m ? JSON.parse(m[0]) : {}; }
   const text = j.text != null ? String(j.text) : Array.isArray(j.pages) ? j.pages.map((p) => String(p.text || "")).join("\n\n") : "";
   return { lang: j.source_language || "", text };

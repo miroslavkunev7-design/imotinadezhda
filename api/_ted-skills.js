@@ -296,7 +296,7 @@ async function saveImages(ctx, items, i, label) {
 async function gemini(parts, opts) {
   if (!GEMINI()) throw new ToolError("Липсва GEMINI_API_KEY на сървъра", 500);
   /* моделът се избира автоматично (_gem.js): най-новият жив Gemini Flash; при 404/лимит – следващият */
-  try { const r = await GEM.generate({ parts, json: !!(opts && opts.json), temperature: 0.1, maxTokens: 60000, budgetMs: 50000 }); if (!r.text) throw new Error("празен отговор"); return r.text; }
+  try { const r = await GEM.generate({ parts, json: !!(opts && opts.json), temperature: 0.1, maxTokens: 60000, budgetMs: (opts && opts.budgetMs) || 50000 }); if (!r.text) throw new Error("празен отговор"); return r.text; }
   catch (e) { throw new ToolError("AI не отговори: " + String(e.message || e), e.quota ? 429 : 502); }
 }
 const docPart = (info) => ({ inline_data: { mime_type: info.kind === "pdf" ? "application/pdf" : info.mime, data: info.buf.toString("base64") } });
@@ -581,9 +581,15 @@ async function gwImage(prompt, src, aspect, deadline) {
 /* ---------- /translate-for-bank и /analyze-company-finances (api/_bank-docs.js, api/_finance.js) ---------- */
 const BANK = require("./_bank-docs.js"), FIN = require("./_finance.js");
 const TOOL_BUDGET = () => Math.max(45000, (Number(process.env.TED_TOOL_BUDGET_MS) || 62000));
+/* Време за една стъпка на превода. api/tools.js има maxDuration 300 s: бутонът в Документи и чатът на Тед (докато
+   следят задачата) викат с max_ms до 240 s. Без max_ms (n8n агент и др.) – колкото позволява TOOL_BUDGET.
+   Чатът (api/assistant.js, 120 s) вика с малко max_ms – само създава задачата и я оставя на браузъра. */
+const TRANSLATE_PART = () => Math.max(20, Number(process.env.TED_TRANSLATE_PART_PAGES) || 200);
+const translateBudget = (i, t0) => { const m = Number(i.max_ms); const b = m > 0 ? Math.min(240000, Math.max(3000, m)) : TOOL_BUDGET() - 4000; return b - (Date.now() - t0); };
 const jobPath = (id) => "ted/jobs/" + String(id).replace(/[^a-z0-9-]/gi, "") + ".json";
 async function translateForBank(ctx, i) {
   const t0 = Date.now(), gem = (parts, o) => gemini(parts, o);
+  const conc = Math.max(1, Math.min(12, Number(process.env.TED_TRANSLATE_CONCURRENCY) || 5));
   let job;
   if (i.job_id) { job = JSON.parse((await readBytes(ctx, jobPath(i.job_id))).toString("utf8")); }
   else {
@@ -593,23 +599,35 @@ async function translateForBank(ctx, i) {
     job = { v: 1, id: crypto_.randomUUID(), name: src.name, src: s0, client_id: i.client_id || (src.doc && src.doc.client_id) || null, client_name: i.client_name || null, title: i.title || null, header_doc_id: i.header_doc_id || null, header_path: i.header_path || null, target: i.target || "bg", append_original: !!i.append_original, done: {}, langs: [], warnings: [], started: new Date().toISOString() };
   }
   const src = await loadSource(ctx, job.src);
-  try { await BANK.translateStep({ gemini: gem }, job, src.info, TOOL_BUDGET() - (Date.now() - t0) - 25000); }
-  catch (e) { if (e instanceof ToolError) throw e; throw new ToolError(e.message || String(e), e.status || 502); }
+  const budget = translateBudget(i, t0) - 6000; /* 6 s за запис на задачата/PDF-а */
+  const aiMs = Math.max(25000, Math.min(90000, budget - 8000));
+  try { await BANK.translateStep({ gemini: gem }, job, src.info, budget, { concurrency: conc, aiMs }); }
+  catch (e) { await uploadBytes(ctx, jobPath(job.id), Buffer.from(JSON.stringify(job)), "application/json").catch(() => null); if (e instanceof ToolError) throw e; throw new ToolError(e.message || String(e), e.status || 502); }
   const doneN = Object.keys(job.done).length;
   if (!BANK.jobComplete(job)) {
     await uploadBytes(ctx, jobPath(job.id), Buffer.from(JSON.stringify(job)), "application/json");
-    return { status: "in_progress", job_id: job.id, translated_pages: doneN, total_pages: job.total, language: job.langs.join(", ") || null, next: "Извикай documents.translate отново с job_id=\"" + job.id + "\", за да продължи. Кажи на служителя колко страници са готови." };
+    return { status: "in_progress", job_id: job.id, name: job.name, translated_pages: doneN, total_pages: job.total, parts: Math.ceil(job.total / TRANSLATE_PART()), language: job.langs.join(", ") || null, last_error: job.last_error || null, next: "Задачата продължава с documents.translate {job_id: \"" + job.id + "\"}. Кажи на служителя колко страници са готови." };
   }
   let header = null;
   if (job.header_doc_id || job.header_path) { try { header = (await loadSource(ctx, job.header_doc_id ? { doc_id: job.header_doc_id } : { path: job.header_path })).info; } catch (e) { job.warnings.push("Шапката не се зареди: " + e.message); } }
   const base = String(job.name || "документ").replace(/\.\w+$/, "");
-  const out = await BANK.renderTranslation(job, { header, title: "Превод – " + base });
-  if (job.append_original && src.info.kind !== "other") { const d = await loadPdf(out.buf); out.pages += await appendDoc(d, src.info); out.buf = Buffer.from(await d.save()); }
   const client = job.client_id ? await row(ctx, "clients", job.client_id).catch(() => null) : job.client_name ? await clientOf(ctx, null, job.client_name).catch(() => null) : null;
-  const name = safeName(job.title || ("Превод – " + base)) + ".pdf", p = artPath(client, name);
-  await uploadBytes(ctx, p, out.buf, "application/pdf");
-  const art = await registerArtifact(ctx, client, name, p, out.buf.length, "application/pdf", "Преводи", "Тед преведе „" + job.name + "“ (" + out.band + ")");
-  return Object.assign({ status: "done", heading: out.band, pages: out.pages, source_pages: job.total, translated_pages: job.total, source_language: (job.codes || [])[0] || null, warnings: job.warnings.slice(0, 12), client: client ? { id: client.id, name: client.name } : null }, art);
+  /* до 200 страници (TED_TRANSLATE_PART_PAGES) в един файл; повече → файл за всеки 200: 211 стр. = „част 1 от 2“ (1–200) + „част 2 от 2“ (201–211) */
+  const PART = TRANSLATE_PART(), count = Math.ceil(job.total / PART), files = [];
+  for (let k = 0; k < count; k++) {
+    const from = k * PART + 1, to = Math.min(job.total, (k + 1) * PART), done = {};
+    for (let n = from; n <= to; n++) if (job.done[n] != null) done[n] = job.done[n];
+    const sub = Object.assign({}, job, { done, total: job.total, name: job.name + (count > 1 ? " (стр. " + from + "–" + to + ")" : "") });
+    const label = count > 1 ? " – част " + (k + 1) + " от " + count + " (стр. " + from + "–" + to + ")" : "";
+    const out = await BANK.renderTranslation(sub, { header, title: "Превод – " + base + label });
+    if (job.append_original && count === 1 && src.info.kind !== "other") { const d = await loadPdf(out.buf); out.pages += await appendDoc(d, src.info); out.buf = Buffer.from(await d.save()); }
+    const name = safeName((job.title || ("Превод – " + base)) + label) + ".pdf", p = artPath(client, name);
+    await uploadBytes(ctx, p, out.buf, "application/pdf");
+    const art = await registerArtifact(ctx, client, name, p, out.buf.length, "application/pdf", "Преводи", "Тед преведе „" + job.name + "“" + (count > 1 ? " – част " + (k + 1) + " от " + count : "") + " (" + out.band + ")");
+    files.push(Object.assign({ part: k + 1, from_page: from, to_page: to, pages: out.pages, heading: out.band }, art));
+  }
+  /* полетата на първия файл (path, download_url…) остават отгоре за старите извиквания; files – всички части */
+  return Object.assign({}, files[0], { status: "done", job_id: job.id, heading: files[0].heading, pages: files.reduce((a, f) => a + f.pages, 0), source_pages: job.total, translated_pages: job.total, source_language: (job.codes || [])[0] || null, warnings: job.warnings.slice(0, 12), client: client ? { id: client.id, name: client.name } : null, files });
 }
 /* вида на документа по текста: извлечение / фактури / декларация */
 function docKind(pages) {
@@ -760,12 +778,12 @@ const tools = {
   },
   "documents.translate": {
     description: "/translate-for-bank – превежда ВСЕКИ документ (всеки вид, всеки език: нидерландски, немски, испански, английски, френски…) на български като готов PDF за банка: празно място горе на всяка страница за шапка (или шапката на агенцията, ако е подадена header_doc_id / header_path), „Превод от <разпознат език> на български език“ на всяка страница, текстът стига до долу, „Страница N от M“, декларация на преводача на последната страница. Сумите, датите и номерата се пазят точно и се проверяват. Не описвай и не класифицирай документа – просто го преведи. Източник: doc_id (документ от CRM) ИЛИ path от ATTACHMENTS. Дълъг файл се превежда на части: ако върне status=\"in_progress\" с job_id, извикай пак със СЪЩИЯ job_id (без doc_id), докато върне status=\"done\" с download_url.",
-    input: schema(Object.assign({ doc_id: S("string"), job_id: S("string", { max: 80 }), header_doc_id: S("string"), header_path: S("string", { max: 400 }), title: S("string", { max: 120 }), client_id: S("string"), client_name: S("string", { max: 120 }), target: S("string", { max: 5, default: "bg" }), append_original: S("boolean", { default: false }) }, FILE_IN)),
+    input: schema(Object.assign({ doc_id: S("string"), job_id: S("string", { max: 80 }), header_doc_id: S("string"), header_path: S("string", { max: 400 }), title: S("string", { max: 120 }), client_id: S("string"), client_name: S("string", { max: 120 }), target: S("string", { max: 5, default: "bg" }), append_original: S("boolean", { default: false }), max_ms: S("number") }, FILE_IN)),
     run: async (ctx, i) => translateForBank(ctx, i)
   },
   "documents.translate_for_bank": {
     description: "Същото като documents.translate (командата /translate-for-bank).",
-    input: schema(Object.assign({ doc_id: S("string"), job_id: S("string", { max: 80 }), header_doc_id: S("string"), header_path: S("string", { max: 400 }), title: S("string", { max: 120 }), client_id: S("string"), client_name: S("string", { max: 120 }) }, FILE_IN)),
+    input: schema(Object.assign({ doc_id: S("string"), job_id: S("string", { max: 80 }), header_doc_id: S("string"), header_path: S("string", { max: 400 }), title: S("string", { max: 120 }), client_id: S("string"), client_name: S("string", { max: 120 }), max_ms: S("number") }, FILE_IN)),
     run: async (ctx, i) => translateForBank(ctx, i)
   },
   "finance.analyze": {
