@@ -44,6 +44,6 @@ html body #stage#stage #canvas#canvas .iflow .iacts .ia{background:var(--ndf-sat
 html body #stage#stage #canvas#canvas .iflow .iacts .ia.on{border-color:var(--ndf-gold)!important;box-shadow:inset 0 0 0 .75px #ffdf9bbd,0 0 0 1px #ffdfa357,0 6px 19px #25010c8c!important}
 
 /* „Намерени имоти“ и превключвателят карти/списък */
-html body #stage#stage #canvas#canvas .iflow .rbar .found{color:#6b1a2c!important;font-family:var(--ndf-cond)!important}
+html body #stage#stage #canvas#canvas .iflow .rbar .found,html body #stage#stage #canvas#canvas .iflow .rbar .found b{color:#fff5e3!important;text-shadow:0 1px 3px #1c0008b3!important;font-family:var(--ndf-cond)!important}
 html body #stage#stage #canvas#canvas .iflow .rbar .vb{background:var(--ndf-glass)!important;border:1px solid #ffdfa485!important;color:var(--ndf-cream)!important;border-radius:10px!important}
 html body #stage#stage #canvas#canvas .iflow .rbar .vb.on{background:var(--ndf-pill)!important;border-color:var(--ndf-gold)!important}

@@ -384,7 +384,7 @@ html.desk .mcv.tab .m-act{display:block}
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/><link rel="stylesheet" href="crm-premium.css"/>
-<link rel="stylesheet" href="crm-v3-klienti.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav3"/>
+<link rel="stylesheet" href="crm-v3-klienti.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261217h1"/>
 <link rel="stylesheet" href="crm-lux.css"/>
 <style id="kc-list">
 #canvas .cpanel[hidden],#canvas .cgrid[hidden],#canvas .filters[hidden],#canvas .filter-count[hidden]{display:none!important}
@@ -471,7 +471,10 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <style>.cgrid>.ndw{min-width:0;width:100%}html:not(.desk) .cgrid>.ndw{width:880px;max-width:90%;margin-inline:auto}
 /* компютър: превърта се цялата страница, не панелът; картите на клиенти – по 3 на ред (малко по-малки) */
 html.desk body #stage#stage #canvas#canvas :is(.flow,.cpanel,.cgrid,.cgrid:not(.off):not([hidden])){height:auto!important;max-height:none!important;overflow:visible!important}
-html.desk body #stage#stage #canvas#canvas .cgrid:not(.off):not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))!important}</style>
+html.desk body #stage#stage #canvas#canvas .cgrid:not(.off):not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+/* без панела под картите: стоят направо на фона */
+body #stage#stage #canvas#canvas .flow{background:none!important;box-shadow:none!important;border-color:transparent!important}
+body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas .flow::after{display:none!important}</style>
 <script src="nd-listing-card.js?v=20261217card3"></script>
 </head>
 <body class="nd-frame nd-clients crm-shell crm-collection">
@@ -1297,6 +1300,6 @@ html.desk body #stage#stage #canvas#canvas .cgrid:not(.off):not([hidden]){grid-t
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js?v=20261215nav3"></script>
+<script src="crm-v3-head.js?v=20261217h1"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@
     var zoom=cv.currentCSSZoom || parseFloat(cv.style.zoom) || r.width/cv.offsetWidth;
     if (!(zoom>0 && isFinite(zoom))) return;
     var w=$root.clientWidth || innerWidth;
-    var h=w*(w<600 ? .419 : 394/2200);
+    var h=w*(w<600 ? .419 : .145); /* компютър: по-ниска шапка (беше 394/2200) */
     if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)
       h=Math.max(72,Math.min(innerHeight*.23,115));
     var localH=h/zoom;

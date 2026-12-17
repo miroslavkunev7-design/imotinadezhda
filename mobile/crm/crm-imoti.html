@@ -514,7 +514,7 @@ html.desk .pm-right .pm-tabhost{margin-top:68px;padding:0 0 16px}
 <link rel="stylesheet" href="crm-blend.css"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
-<link rel="stylesheet" href="crm-v3-imoti.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261215nav3"/>
+<link rel="stylesheet" href="crm-v3-imoti.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261217h1"/>
 <link rel="stylesheet" href="crm-lux.css"/>
 <link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
 <style>
@@ -556,6 +556,12 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 html.desk .plist.grp .irw>.ndw{flex-basis:527px}
 html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minmax(527px,1fr))!important}
 .ndw .ndp-image:not([src]){visibility:hidden}
+.plist.grp .isec .isa,.plist.grp .rarr{display:none!important}
+/* без светлия панел: филтрите и картите стоят направо на фона */
+body #stage#stage #canvas#canvas .iflow{background:none!important;box-shadow:none!important;border-color:transparent!important}
+body #stage#stage #canvas#canvas .iflow::before,body #stage#stage #canvas#canvas .iflow::after{display:none!important}
+body #stage#stage #canvas#canvas :is(.rbar .found,.isec-h .ish,.isec-h .ish b,.isec-h .ish span,.isec-h .ish svg){color:#fff5e3!important;text-shadow:0 1px 3px #1c0008b3!important}
+body #stage#stage #canvas#canvas .isec+.isec{border-top-color:#ffdc9440!important}
 /* компютър: картите не се превъртат в панел – превърта се цялата страница */
 html.desk body #stage#stage #canvas#canvas #plist{height:auto!important;max-height:none!important;overflow:visible!important}
 html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto!important;max-height:none!important;overflow:visible!important}
@@ -568,7 +574,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
 <script defer src="nd-card-nav.js?v=20261215nav3"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-filters-card.css?v=20261217card2">
+<link rel="stylesheet" href="nd-filters-card.css?v=20261217card3">
 </head>
 <body class="nd-frame nd-portfolio crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -860,6 +866,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
 <script src="crm-video.js"></script>
 <script src="crm-publish.js?v=20261215tabs1"></script>
 <script src="../places.js"></script>
+<script>/* фон на страницата като при Клиенти (бордо), картите стоят направо на него */document.addEventListener("DOMContentLoaded",function(){var c=document.getElementById("canvas");if(c)c.style.setProperty("background","radial-gradient(90% 60% at 50% 0%,rgba(46,6,16,.1),rgba(46,6,16,.5) 70%,rgba(30,4,10,.78)),linear-gradient(rgba(46,6,16,.3),rgba(46,6,16,.55)),#2a050d url(assets/card-properties.jpg) center top/cover no-repeat","important")});</script>
 <script src="nd-listing-card.js?v=20261217card1"></script>
 <script src="crm-imoti-tabs.js?v=20261215nav2"></script>
 <script src="crm-doclists.js?v=20261215nav3"></script>
@@ -1134,7 +1141,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
   var GRP=[['sale','Продажби'],['rent','Наеми']],xp={};
   function groupsHtml(list){
     var gs=GRP.map(function(g){return [g[0],g[1],list.filter(function(p){return p.deal===g[0]})]}).filter(function(g){return g[2].length}),one=gs.length===1;
-    return gs.map(function(g){var all=one||!!xp[g[0]];
+    return gs.map(function(g){var all=true; /* картите вървят вертикално (всички), страницата се превърта – без хоризонтален ред със стрелки */
       return '<section class="isec'+(all?' all':'')+(one?' one':'')+'" data-grp="'+g[0]+'">'+
         '<div class="isec-h"><button type="button" class="ish" data-xp="'+g[0]+'" aria-expanded="'+all+'"><b>'+g[1]+'</b><span>('+g[2].length+')</span>'+ic('chev-r')+'</button>'+
         '<button type="button" class="isa" data-xp="'+g[0]+'">'+(all?'Свий':'Виж всички')+ic(all?'chevron-up':'chev-r')+'</button></div>'+
@@ -1870,6 +1877,6 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
 </script>
 <script>document.documentElement.classList.add("ready")</script>
 <div id="page-ready" hidden></div>
-<script src="crm-v3-head.js?v=20261215nav3"></script>
+<script src="crm-v3-head.js?v=20261217h1"></script>
 </body>
 </html>
