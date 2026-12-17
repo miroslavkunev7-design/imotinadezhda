@@ -266,6 +266,10 @@
 
   /* ---------- Документи (files in private storage) ---------- */
   function docs(c) {
+    /* 17.12.2026: документите на клиента са в новия екран „Документи на клиента“ (dokumenti-klient.html).
+       Старите графи с прикачване вече не се показват; файловете им са пренесени там по графи. */
+    location.href = "dokumenti-klient.html?client=" + encodeURIComponent(c.id);
+    return;
     /* credit document checklist (crm-doclists.js) */
     if (window.NDDocs) {
       return window.NDDocs.client(c, {

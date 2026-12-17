@@ -83,7 +83,6 @@ html.desk #canvas.icv{background:
 
 /* --- резултати --- */
 .plist{padding:10px 0 0!important}
-.plist .pc{zoom:.97}
 .plist .empty{background:rgba(255,248,242,.92)}
 .plist.folders{padding:10px 0 0!important}
 
@@ -104,12 +103,9 @@ html.desk #canvas.icv{background:
 .irw{display:flex;gap:30px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;
   padding:16px 8px 34px;margin:-12px -8px 0;scroll-padding:0 8px}
 .irw::-webkit-scrollbar{display:none}
-.irw .pc{scroll-snap-align:start}
-.plist.grp .irw .pc{zoom:.82}
 .rarr{display:none}
 /* разгърната група („Виж всички“) – картите една под друга */
 .isec.all .irw{flex-direction:column;overflow:visible;scroll-snap-type:none;padding:4px 0 8px;margin:0}
-.plist.grp .isec.all .irw .pc{zoom:.97}
 
 /* --- компютър: един широк стъклен прозорец под шапката --- */
 html.desk .iflow{display:grid;grid-template-columns:800px 290px 190px minmax(0,1fr) 200px;grid-template-rows:auto auto auto minmax(0,1fr);gap:16px 14px;
@@ -147,9 +143,7 @@ html.desk .ish svg.i{font-size:30px}
 html.desk .isa{font-size:25px}
 html.desk .isa svg.i{font-size:26px}
 html.desk .irw{gap:22px;padding:12px 6px 22px;margin:-8px -6px 0}
-html.desk .plist.grp .irw .pc{zoom:.42}
 html.desk .plist.grp .isec.all .irw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 20px;padding:4px 0 10px}
-html.desk .plist.grp .isec.all .irw .pc{zoom:.485}
 /* кръгли стрелки със златен кант */
 html.desk .rarr{display:grid;place-items:center;position:absolute;z-index:3;top:50%;margin-top:-44px;width:76px;height:76px;border-radius:50%;font-size:34px;color:#5a0a12;
   background:radial-gradient(120% 90% at 30% 18%,#fff,rgba(255,248,238,.95) 55%,rgba(246,226,200,.95));
@@ -159,11 +153,8 @@ html.desk .rarr.l{left:-20px}html.desk .rarr.r{right:-20px}
 html.desk .irow.s0 .rarr.l,html.desk .irow.s1 .rarr.r,html.desk .isec.all .rarr{opacity:0;pointer-events:none}
 /* списък и папки на компютър – в широкия прозорец */
 html.desk .plist.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 20px;align-content:start}
-html.desk .plist.list .pc{zoom:1;width:auto}
 html.desk .fcards:not(.list){grid-template-columns:repeat(4,minmax(0,1fr))}
-html.desk .fcards:not(.list) .pc{zoom:.485}
 html.desk .fcards.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 20px}
-html.desk .fcards.list .pc{zoom:1;width:auto}
 html.desk .fgrid{grid-template-columns:repeat(4,1fr)}
 
 /* ============================================================
@@ -392,7 +383,6 @@ html.desk .found{font-size:31px!important}
 html.desk .ish b{font-size:42px!important}
 html.desk .ish span{font-size:32px!important}
 html.desk .isa{font-size:29px!important}
-html.desk .plist.grp .irw .pc{zoom:.54!important}
 /* компютър, „Виж всички“ / една група: картите (zoom .54 ≈ 526px) са по-широки от колоната на 4-те колони и се залепваха – колони с размера на картата и разстояние между тях (09.11) */
 html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,527px)!important;gap:30px 30px!important}
 

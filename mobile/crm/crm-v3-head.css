@@ -31,7 +31,7 @@
     width:var(--nh-width)!important;height:var(--crm-height,400px)!important;
     border:0!important;border-radius:0!important;box-shadow:none!important;
     padding:0!important;margin:0!important;overflow:hidden!important;
-    background:#49091d var(--nh-banner) center top / 100% 100% no-repeat!important;
+    background:#49091d var(--nh-banner) center 38% / cover no-repeat!important;
     transform:none!important;mask:none!important;
   }
   .crm-shell #canvas > .top::before,.crm-shell #canvas > .top::after,

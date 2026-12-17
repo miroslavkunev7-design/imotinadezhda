@@ -1,0 +1,24 @@
+/* CRM на компютър: без вътрешен скрол в панелите – превърта се цялата страница.
+   Отворената карта вдясно (#odet) остава видима, докато списъкът се превърта. */
+html.desk body #stage#stage #canvas#canvas :is(#bgrid,#olist,#nc-main,.ocols,.oflow,.bflow,.flow,.cgrid,.plist,.iflow,.icol){max-height:none!important;height:auto!important;overflow:visible!important}
+html.desk body #stage#stage #canvas#canvas .ocols{align-items:start!important}
+html.desk body #stage#stage #canvas#canvas #odet{position:sticky!important;top:12px!important;align-self:start!important}
+
+/* Без червения/светлия панел под картите: картите стоят направо на фона (телефон и компютър).
+   Отворената карта (#odet) запазва своя фон. */
+body #stage#stage #canvas#canvas :is(.flow,.oflow,.bflow,.iflow,.ocols,#olist,#bgrid,.cgrid,.plist,.v3-glass):not(#odet){background:none!important;box-shadow:none!important;border-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body #stage#stage #canvas#canvas :is(.flow,.oflow,.bflow,.iflow,.ocols,#olist,#bgrid,.v3-glass)::before,
+body #stage#stage #canvas#canvas :is(.flow,.oflow,.bflow,.iflow,.ocols,#olist,#bgrid,.v3-glass)::after{background:none!important;box-shadow:none!important;border:0!important}
+/* на страниците с новата карта – без допълнителния слой върху фона */
+html.nd-cardbg body #stage#stage::before,html.nd-cardbg body #stage#stage::after{display:none!important}
+
+/* Сайд панел: по-малки иконки (иконките са ::before в nd-card-nav.css) */
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside#ndside.lx-rail .sb-nav .nv::before{flex:0 0 auto!important;width:3.4vw!important;height:2.15vw!important;min-height:22px!important;max-height:38px!important;margin-bottom:.25vw!important}
+html.rail body #ndside#ndside.lx-rail .sb-ted img{width:calc(var(--u)*46)!important;height:calc(var(--u)*46)!important}
+
+/* Разгъната карта: излиза над решетката (на цялата ширина, нагоре и надолу); мястото ѝ се пази */
+.ndw.ndw-float{position:relative!important;z-index:40!important}
+.ndw.ndw-float>.ndp{position:absolute!important;z-index:41;filter:drop-shadow(0 18px 40px #1a0008b3)}
+.ndw.ndw-float>.ndp.ndp-float-go{transition:left .38s cubic-bezier(.2,.8,.2,1),top .38s cubic-bezier(.2,.8,.2,1),width .38s cubic-bezier(.2,.8,.2,1)}
+.ndw.ndw-float .ndp-card.ndp-expanded .ndp-fit-image{max-height:min(64vh,660px)}
+@media (prefers-reduced-motion:reduce){.ndw.ndw-float>.ndp.ndp-float-go{transition:none}}

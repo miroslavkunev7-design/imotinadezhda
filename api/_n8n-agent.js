@@ -45,7 +45,8 @@ function attHint(att) {
   if (k.pdf) h.push("PDF → analyze_document с path");
   h.push("запис при клиент/имот → files.attach {path, name, mime, client_id или client_name, property_id или property_code}");
   h.push("„направи ги на PDF / на един файл / събери / групирай“ → files.to_pdf {files:[{path,name,mime}…] в реда им, title, client_name или property_code; group_by_type:true = отделен PDF за всеки вид документ}");
-  h.push("превод на файл → documents.translate {path, name, mime, target:\"bg\", client_name}");
+  h.push("превод на файл (и „/translate-for-bank“) → documents.translate {path, name, mime, client_name}; при status=in_progress → пак documents.translate {job_id} до status=done");
+  h.push("„/analyze-company-finances“ → finance.analyze {files:[{path,name,mime}…]} – покажи всяко изображение като ![име](download_url)");
   return "(Прикачени файлове – в ATTACHMENTS са bucket и path, не временен линк. Инструментите са еднакви за всеки избран модел през /api/tools: " + h.join("; ") + ".)";
 }
 /* качване в nd-files/ted-chat/<гггг-мм>/ с токена на служителя (същият път и права като чата в CRM) */

@@ -56,12 +56,6 @@ html.desk #canvas .f-type .val::before{content:"Вид имот"}html.desk #canv
 
 /* картите на клиентите – крем стъкло + чиста HD снимка, преливаща отдясно */
 html:not(.desk) #canvas .cgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 14px;padding:16px 0 0}
-#canvas .ccard{border:0;border-radius:26px;
-  background:linear-gradient(180deg,rgba(255,252,247,.95),rgba(253,242,231,.92));
-  box-shadow:0 0 0 calc(1*var(--q)) rgba(255,255,255,.95),0 0 0 calc(2*var(--q)) rgba(214,163,92,.3),0 0 calc(18*var(--q)) rgba(255,228,196,.35),0 calc(12*var(--q)) calc(22*var(--q)) calc(-12*var(--q)) rgba(0,0,0,.7)}
-#stage .ccard .ph{right:0;top:0;bottom:0;width:52%;border-radius:0;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;opacity:1!important;filter:saturate(1.1) contrast(1.04)!important;
-  -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)!important;mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)!important}
-#canvas .ccard .go{box-shadow:0 0 0 calc(1.5*var(--q)) rgba(246,212,142,.85),0 calc(3*var(--q)) calc(8*var(--q)) rgba(0,0,0,.35),0 0 calc(10*var(--q)) rgba(255,220,150,.6)}
 #canvas .cgrid .empty{background:linear-gradient(180deg,rgba(255,252,247,.95),rgba(253,242,231,.92));box-shadow:0 0 0 calc(1*var(--q)) rgba(255,255,255,.95),0 0 0 calc(2*var(--q)) rgba(214,163,92,.3)}
 html.desk #canvas .cgrid{scrollbar-color:rgba(246,212,142,.7) transparent}
 

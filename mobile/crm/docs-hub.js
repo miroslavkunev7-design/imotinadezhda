@@ -40,6 +40,25 @@ function Reader({row,back,edit,translate}    ){
  const t=ext(row),pdf=t==='pdf',image=/^(jpg|jpeg|png|webp)$/.test(t);
  const savedTranslation=row.section==='translations'&&row.folder!=='Оригинали за превод'&&!row.translation_version&&row.path&&/^(pdf|jpe?g|png|docx|txt)$/.test(t);
  const [reading,scan]=state(false),[recognized,note]=state('');
+/* „/translate-for-bank“ – същият превод като в Тед: PDF с празно място за шапка, „Превод от … на български език“, декларация на преводача. Дългите файлове – на части. */
+ const [bankRun,setBankRun]=state(''),[bankDone,setBankDone]=state(null);
+ async function bankTranslate(){
+  if(bankRun||!row.document_id)return;
+  setBankDone(null);warn('');setBankRun('Тед започва превода…');
+  try{
+   /* запазен превод → превеждаме оригинала му (иначе се превежда самият превод) */
+   let input={doc_id:row.source_document_id||row.document_id,max_ms:240000},tries=0;
+   for(;;){
+    const token=await D.token();
+    const res=await fetch('/api/tools',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({tool:'documents.translate',input})});
+    const value=await res.json().catch(()=>null),r=value&&value.result;
+    if(!res.ok||!value||!value.ok||!r){if(input.job_id&&tries++<3&&(res.status>=500||!res.ok&&res.status===0)){await new Promise((ok)=>setTimeout(ok,3000));continue}throw Error((value&&value.error)||'Преводът спря. Опитайте отново.')}
+    tries=0;
+    if(r.status==='in_progress'){setBankRun('Преведени '+r.translated_pages+' от '+r.total_pages+' страници'+(r.language?' ('+r.language+')':'')+'…');input={job_id:r.job_id,max_ms:240000};continue}
+    setBankDone(r);break;
+   }
+  }catch(e){warn(e.message||'Преводът спря.')}finally{setBankRun('')}
+ }
  async function ocr(){
   if(reading||!row.document_id)return;
   if(!w.confirm('Да изпратя този документ за разчитане с AI от Тед? Резултатът е за преглед и няма да промени оригинала.'))return;
@@ -82,6 +101,7 @@ function Reader({row,back,edit,translate}    ){
   h('div',{className:'dh-controls'},btn('Назад',back,'back'),
    row.section==='translations'&&row.path&&/^(pdf|jpe?g|png|docx|txt)$/.test(t)&&btn(row.translation_version?'Отвори за редакция':'Добави за превод',()=>translate(false),'pen',{className:'dh-wine'}),
    savedTranslation&&btn('Преведи на български',()=>translate(true),'languages',{className:'dh-wine'}),
+   row.document_id&&row.section==='translations'&&/^(pdf|jpe?g|png)$/.test(t)&&btn(bankRun?'Превеждам…':'Превод за банка (PDF)',bankTranslate,'languages',{className:'dh-wine',disabled:!!bankRun}),
    draft&&row.section!=='translations'&&btn(Store.supported(row)?'Редактирай':'Редактирай текста',()=>edit(draft),'pen',{className:'dh-wine'}),
    draft&&btn('Изтегли TXT',()=>download(new Blob(['\uFEFF',draft.text],{type:'text/plain;charset=utf-8'}),titleFor(row)+'.txt'),'download'),
    draft&&btn('Печат / PDF',()=>{try{printDraft(draft)}catch(e){warn(e.message)}},'printer'),
@@ -91,6 +111,8 @@ function Reader({row,back,edit,translate}    ){
   h('div',{className:'dh-caption'},h('h2',null,titleFor(row)),h('p',null,[typeLabel(row),byDate(row),fileLabel(row)].filter(Boolean).join(' · '))),
   savedTranslation&&h('p',{className:'dh-note'},'Показан е запазеният файл. „Превод от“ посочва изходния език. За нов превод на целия текст избери „Преведи на български“. Запазеният файл остава непроменен.'),
   loading&&h('p',{role:'status'},'Отварям документа…'),warning&&h('p',{role:'alert'},warning),
+  bankRun&&h('p',{className:'dh-note',role:'status'},bankRun),
+  bankDone&&h('p',{className:'dh-note',role:'status'},'Готово: ',...(bankDone.files&&bankDone.files.length?bankDone.files:[bankDone]).map((f,k)=>h(R.Fragment,{key:k},k?' · ':'',h('a',{href:f.download_url,target:'_blank',rel:'noopener'},f.name))),' · '+bankDone.source_pages+' стр. · '+(bankDone.heading||'')+'. Записан'+((bankDone.files||[]).length>1?'и са':' е')+' в „Преводи“.'+(bankDone.warnings&&bankDone.warnings.length?' Провери: '+bankDone.warnings.join('; '):'')),
   !loading&&url&&!warning&&!draft&&row.document_id&&row.section!=='translations'&&h('p',{className:'dh-note'},(image?'Изображение. ':'Сканиран документ. ')+'Натисни „Разчети с Тед“ за текстов преглед. Оригиналът се запазва.'),
   recognized&&h('p',{className:'dh-note'},recognized),
   source&&url&&(pdf&&row.section==='translations'&&w.NDTranslatePanel?.ArchivePDF?h(w.NDTranslatePanel.ArchivePDF,{file,url}):pdf?h('iframe',{src:url,title:'Оригинален PDF',className:'dh-pdf'}):h('img',{src:url,alt:titleFor(row),className:'dh-picture'})),

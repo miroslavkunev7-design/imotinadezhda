@@ -18,19 +18,19 @@ html:not(.desk) #top{
 ::selection{background:rgba(163,33,58,.85);color:#fbefe4}
 *{scrollbar-width:thin;scrollbar-color:rgba(196,140,70,.75) transparent}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border-radius:8px;background:linear-gradient(180deg,#edc47a,#a3213a)}::-webkit-scrollbar-track{background:transparent}
-:is(.ndrow,.ndfile,.tile,.qa,.ccard,.pc,.bk,.ev,.act,.kq,.ia,.bc,.dl,.vb,.o-filt,.b-filt,.pillbtn,.linkbtn,.datepill,.nd-new,.o-new,.i-go,.i-clear,.i-more,.ctrl,.avatar,.hrt,.ab,.nb-a,.mn,.ea,.nv){transition:transform .3s cubic-bezier(.2,.7,.2,1),filter .3s ease,box-shadow .3s ease,background-color .3s ease,opacity .3s ease}
+:is(.ndrow,.ndfile,.tile,.qa,.ev,.act,.kq,.ia,.bc,.dl,.vb,.o-filt,.b-filt,.pillbtn,.linkbtn,.datepill,.nd-new,.o-new,.i-go,.i-clear,.i-more,.ctrl,.avatar,.hrt,.ab,.nb-a,.mn,.ea,.nv){transition:transform .3s cubic-bezier(.2,.7,.2,1),filter .3s ease,box-shadow .3s ease,background-color .3s ease,opacity .3s ease}
 @media (hover:hover){
   #nd-fwin :is(.ndrow,.ndfile):hover{transform:translateY(-2px);filter:drop-shadow(0 0 12px rgba(255,205,140,.6))}
-  :is(.tile,.qa,.ccard,.pc,.bk,.ev,.act,.kq,.ia):hover{transform:translateY(-3px);filter:brightness(1.03) drop-shadow(0 0 14px rgba(255,205,140,.55))}
+  :is(.tile,.qa,.ev,.act,.kq,.ia):hover{transform:translateY(-3px);filter:brightness(1.03) drop-shadow(0 0 14px rgba(255,205,140,.55))}
   :is(.bc,.dl,.vb,.o-filt,.b-filt,.pillbtn,.linkbtn,.datepill,.i-clear,.i-more,.ab,.mn,.ea,.nb-a):hover{filter:brightness(1.05) drop-shadow(0 0 10px rgba(255,205,140,.6))}
   :is(.nd-new,.o-new,.i-go,.ea.hot):hover{transform:translateY(-2px);filter:brightness(1.08) drop-shadow(0 0 16px rgba(255,190,120,.7))}
   :is(.ctrl,.avatar,.hrt):hover{transform:scale(1.07);filter:drop-shadow(0 0 12px rgba(255,214,160,.85))}
   .nv:not(.on):hover{transform:translateY(-2px);filter:drop-shadow(0 0 10px rgba(255,214,160,.7))}
   .kg-c:hover{filter:drop-shadow(0 0 8px rgba(255,205,140,.7));transition:filter .25s ease}
-  .tile:hover img.ph,.pc:hover img,.ccard:hover .ph img,.bk:hover img{transform:scale(1.06)}
+  .tile:hover img.ph{transform:scale(1.06)}
 }
-.tile img.ph,.pc img,.ccard .ph img,.bk img{transition:transform .8s cubic-bezier(.2,.7,.2,1)}
-:is(.tile,.qa,.ccard,.pc,.bk,.ev,.act,.kq,.ia,.bc,.dl,.vb,.nd-new,.o-new,.i-go,.ea,.nv,.ab,.hrt):active{transform:scale(.97);transition-duration:.12s}
+.tile img.ph{transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+:is(.tile,.qa,.ev,.act,.kq,.ia,.bc,.dl,.vb,.nd-new,.o-new,.i-go,.ea,.nv,.ab,.hrt):active{transform:scale(.97);transition-duration:.12s}
 /* gold light sweeping across the burgundy main buttons */
 .o-new{position:relative}
 :is(.nd-new,.o-new,.i-go,.ea.hot,.nv.on)::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
@@ -119,14 +119,7 @@ html.rail .mwin,html.rail #nd-fwin{margin-left:var(--rail,112px)}
 #ndside .sb-ted:hover{background:rgba(255,255,255,.08)}
 @media (max-height:840px){#ndside .nv{min-height:56px;font-size:13px}#ndside .nv svg.i{width:24px;height:24px}#ndside .sb-logo{height:58px}}
 @media (max-height:700px){#ndside .nv{min-height:50px;font-size:12px;gap:4px}#ndside .nv svg.i{width:22px;height:22px}#ndside .sb-logo{height:52px;margin-bottom:4px}#ndside .sb-ted img{width:38px;height:38px}}
-html.rail .nda-fab{display:none}
-
-/* ===== Client cards: readable premium type, the photo stays behind a soft cream veil ===== */
-.ccard .ph{-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 30%,rgba(0,0,0,.9) 62%,#000 100%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 30%,rgba(0,0,0,.9) 62%,#000 100%)}
-.ccard .nm{font:700 32px/1.1 var(--serif)!important;letter-spacing:.2px;color:#55061a!important;text-shadow:0 0 10px #fff8f0,0 0 4px #fff8f0,0 1px 0 #fff!important}
-.ccard .ph-n{font:700 26px/1 var(--cond)!important;color:#6b0a1c!important;text-shadow:0 0 8px #fff8f0,0 0 3px #fff8f0}
-.ccard .row{font:400 23px/1 var(--cond)!important;color:#2b1414!important;text-shadow:0 0 8px #fff8f0,0 0 3px #fff8f0}
-.ccard .knum{font-family:var(--cond)!important}
+html.rail .nda-fab{display:none}/* ===== Client cards: readable premium type, the photo stays behind a soft cream veil ===== */
 .fld .val{font:700 22px/1 var(--cond)!important;color:#3a1212}
 .fld input{font:italic 400 22px/1 var(--cond)!important}
 
@@ -165,30 +158,28 @@ html.rail .nda-fab{display:none}
   *::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}
 }
 /* 9. Четливост: по-остри букви, без размазващи сенки по текста */
-html.desk,html.desk body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
-html.desk .ccard .nm,html.desk .ndl-h .t,html.desk .ndl-h .t small,html.desk #nd-fwin .ndg .el,html.desk #nd-fwin .f-bar h2{text-shadow:0 1px 0 rgba(255,255,255,.9)}
+html.desk,html.desk body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}html.desk .ndl-h .t,html.desk .ndl-h .t small,html.desk #nd-fwin .ndg .el,html.desk #nd-fwin .f-bar h2{text-shadow:0 1px 0 rgba(255,255,255,.9)}
 #nd-fwin .ndg .el{padding:3px 9px;border-radius:12px;background:rgba(255,250,245,.68);box-shadow:0 0 0 1px rgba(255,255,255,.5);width:max-content;max-width:100%}
 /* 8. Прелети снимки: плътна и ярка картина, преливане само по ръба */
 .top .photo{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 15%),linear-gradient(180deg,transparent 0,#000 9%)!important;mask-image:linear-gradient(90deg,transparent 0,#000 15%),linear-gradient(180deg,transparent 0,#000 9%)!important;opacity:1!important;filter:saturate(1.08) contrast(1.04)}
 .top .shade{background:linear-gradient(90deg,rgba(64,10,22,.92) 0%,rgba(64,10,22,.5) 24%,rgba(64,10,22,0) 40%),linear-gradient(0deg,rgba(242,199,163,.2) 0%,rgba(242,199,163,0) 8%)!important}
-.ccard .ph{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26%)!important;mask-image:linear-gradient(90deg,transparent 0,#000 26%)!important;opacity:1!important;filter:saturate(1.08) contrast(1.04)}
 .fcell .fp{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28%)!important;mask-image:linear-gradient(90deg,transparent 0,#000 28%)!important;opacity:1!important}
 .acc::after,.m-act::after,.m-notes::after,.m-data::after{opacity:1!important;filter:saturate(1.1) contrast(1.04);-webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)!important;mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)!important}
 .pm-hero img.fade{opacity:.2}
 .kp-ph{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 34%)!important;mask-image:linear-gradient(90deg,transparent 0,#000 34%)!important;opacity:1!important}
-.tile img.ph,.pc img,.bk img,.kq img,.ev img{opacity:1!important}
+.tile img.ph,.kq img,.ev img{opacity:1!important}
 
 /* ===== Premium layer 2 (07.11.2026): по-дълбока светлина и злато, същото разположение ===== */
 /* мека околна светлина върху страницата: топъл отблясък отгоре и лека бордо сянка в долния ръб */
 #stage::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
-  background:radial-gradient(130% 70% at 50% -10%,rgba(255,244,222,.55),transparent 55%),radial-gradient(100% 45% at 50% 112%,rgba(120,20,40,.12),transparent 62%)}
-/* златна светлинна линия по горния ръб на всяко стъклено пано и карта */
-:is(.panel,.ipanel,.cpanel,.ccard)::after{content:"";position:absolute;left:12%;right:12%;top:0;height:1.5px;border-radius:2px;pointer-events:none;z-index:3;
+  background:radial-gradient(130% 70% at 50% -10%,rgba(255,244,222,.55),transparent 55%),radial-gradient(100% 45% at 50% 112%,rgba(120,20,40,.12),transparent 62%)}/* златна светлинна линия по горния ръб на всяко стъклено пано и карта */
+
+:is(.panel,.ipanel,.cpanel)::after{content:"";position:absolute;left:12%;right:12%;top:0;height:1.5px;border-radius:2px;pointer-events:none;z-index:3;
   background:linear-gradient(90deg,transparent,rgba(255,238,196,.95) 50%,transparent)}
 .tile::after{content:"";position:absolute;left:10%;right:10%;top:0;height:1.5px;border-radius:2px;pointer-events:none;z-index:3;
-  background:linear-gradient(90deg,transparent,rgba(255,226,160,.85) 50%,transparent)}
-/* снимките: плътни и наситени, без мъгла */
-:is(.top,.ctop,.mtop) .photo,.tile img.ph,.ccard .ph,.pc img,.bk img{filter:saturate(1.06) contrast(1.03)}
+  background:linear-gradient(90deg,transparent,rgba(255,226,160,.85) 50%,transparent)}/* снимките: плътни и наситени, без мъгла */
+
+:is(.top,.ctop,.mtop) .photo,.tile img.ph{filter:saturate(1.06) contrast(1.03)}
 /* сатенените ленти-заглавия леко се повдигат над паното */
 svg.ribbon{filter:drop-shadow(0 2px 3px rgba(60,0,15,.35))}
 /* златният кант на долното меню диша съвсем леко (същото като активния бутон) */
@@ -218,22 +209,8 @@ html:not(.desk) .nav{animation:ndDockGlow 6s ease-in-out infinite}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* Keep Safari's text inflation from changing the geometry of a scaled CRM canvas.
    Browser pinch zoom and accessibility page zoom remain available. */
-#canvas,#canvas *,#dockCanvas,#dockCanvas *,.mwin,.mwin *{-webkit-text-size-adjust:none;text-size-adjust:none}
-
-/* ===== 10.11: шрифт и четливост на картите като в „Карта на брокер“ =====
-   Заглавието – серифно (Georgia / PT Serif), всичко останало – Roboto Condensed, получер и малко по-едър. */
-.pc{--sans:var(--cond)}
-.pc .tt{font-family:var(--serif)}
-.pc .pid,.pc .st,.pc .st2,button.st{font-family:var(--cond)}
-:is(.plist,.fcards):not(.list) .pc .pid{font-size:37px}
-:is(.plist,.fcards):not(.list) .pc .st{font-size:33px}
-:is(.plist,.fcards):not(.list) .pc .st2{font-size:27px}
-:is(.plist,.fcards):not(.list) .pc .tt{font-size:60px;line-height:1.08;color:#1f1320}
-:is(.plist,.fcards):not(.list) .pc .lc{font-size:44px}
-:is(.plist,.fcards):not(.list) .pc .sp{font-size:41px}
-:is(.plist,.fcards):not(.list) .pc .pr{font-size:63px}
-:is(.plist,.fcards):not(.list) .pc :is(.tg,.cam){font-size:29px}
-html.desk :is(.plist,.fcards):not(.list) .pc :is(.tg,.cam){font-size:32px}
+#canvas,#canvas *,#dockCanvas,#dockCanvas *,.mwin,.mwin *{-webkit-text-size-adjust:none;text-size-adjust:none}/* ===== 10.11: шрифт и четливост на картите като в „Карта на брокер“ =====
+   Заглавието – серифно (Georgia / PT Serif), всичко останало – Roboto Condensed, получер и малко по-едър. */button.st{font-family:var(--cond)}
 
 /* ===== Филтри: сгъване/разгъване (памет по страница). Сгънатото място отива към картите. ===== */
 .nd-ffold-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;height:50px;padding:0 18px;border:0;border-radius:25px;cursor:pointer;flex:none;
@@ -270,8 +247,6 @@ html.desk.nd-ffold .iflow{grid-template-rows:auto minmax(0,1fr)!important}
 html.desk.nd-ffold .ipanel .chips,html.desk.nd-ffold .ipanel .deal,html.desk.nd-ffold .ipanel .i-go,html.desk.nd-ffold .ipanel .i-clear{display:none}
 html.desk.nd-ffold .rbar{grid-row:1;grid-column:4/5}
 html.desk.nd-ffold .plist{grid-row:2}
-html.desk.nd-ffold .plist.grp .irw .pc{zoom:.72!important}
-html.desk.nd-ffold .plist.grp .isec.all .irw .pc{zoom:.78!important}
 html.nd-ffold .v3-filt,html.nd-ffold .v3-kfilt,html.nd-ffold .bchips,html.nd-ffold #r-chips,html.nd-ffold #r-filt,html.nd-ffold .m-chips,html.nd-ffold .o-city,html.nd-ffold .otools .o-filt{
   max-height:0!important;opacity:0;margin:0!important;padding:0!important;overflow:hidden;pointer-events:none;border-width:0!important}
 html.nd-ffold .b-pop{display:none!important}

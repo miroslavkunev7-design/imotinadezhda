@@ -17,6 +17,7 @@
 
   /* страницата на града → началната страница с картата на града; вътре в картата – всичко друго се отваря на цял екран */
   if (ILJ && MODE === "full") {
+    if (!PH && !EMBED && location.hash === "#/search") { location.replace("/?browse=all"); return; }
     var cm = /^#\/city\/([\w-]+)/.exec(location.hash);
     if (!EMBED && (cm || location.hash === "" || location.hash === "#" || location.hash === "#/")) { location.replace("/" + (cm ? "#/city/" + (OK3[cm[1]] ? cm[1] : "shumen") : "")); return; }
     if (!EMBED) addEventListener("hashchange", function () { var m = /^#\/city\/([\w-]+)/.exec(location.hash); if (m) location.href = "/#/city/" + (OK3[m[1]] ? m[1] : "shumen"); });
@@ -51,20 +52,40 @@
     ".ndc-sheet .empty{padding:22px 14px;text-align:center;font-size:15px;line-height:1.45;color:#6b4a40}" +
     ".ndc-sheet .empty a{display:inline-block;margin-top:12px;padding:10px 18px;border-radius:14px;background:#6b0a1c;color:#fff;font-weight:700;text-decoration:none}"
   );
-  var sheet;
+  var sheet, revision=0;
+  if (!PH) addCss(
+    "dialog.ndc-sheet{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;margin:0;font-family:Arial,sans-serif}"+
+    "dialog.ndc-sheet::backdrop{background:transparent}body:has(dialog.ndc-sheet[open]){overflow:hidden}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-in .sh-h{min-height:0;padding:16px 22px;align-items:center;background:linear-gradient(112deg,#530015,#890329)}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-h h2{max-width:none;font:700 clamp(20px,2vw,27px)/1.16 Arial,sans-serif}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-h small:empty{display:none}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list{overscroll-behavior:contain}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-in .sh-list .pc{min-height:clamp(170px,23vh,220px)}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list .pc .tx b{font-size:clamp(19px,1.8vw,25px)}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list .pc .tx em{font-size:clamp(20px,2vw,27px)}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list .pc:hover{outline:2px solid #aa7342;outline-offset:-2px}"+
+    "body>dialog#nd-results.ndc-sheet[open] .sh-list .empty{background:#fffbf6;padding:32px;text-align:center;min-height:0}"
+  );
   function mkSheet() {
     if (sheet) return sheet;
-    sheet = document.createElement("div"); sheet.className = "ndc-sheet"; sheet.hidden = true; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
-    sheet.innerHTML = '<div class="sh-in"><div class="sh-h"><h2>Резултати<small></small></h2><button class="sh-x" type="button" aria-label="Затвори">×</button></div><div class="sh-list"></div></div>';
+    sheet = document.createElement(PH || !window.HTMLDialogElement ? "div" : "dialog"); sheet.className = "ndc-sheet"; if (!PH) sheet.id = "nd-results"; sheet.hidden = true; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-labelledby","nd-results-title"); sheet.setAttribute("aria-modal", "true");
+    sheet.innerHTML = '<div class="sh-in"><div class="sh-h"><h2 id="nd-results-title">Резултати<small></small></h2><button class="sh-x" type="button" aria-label="Затвори">×</button></div><div class="sh-list"></div></div>';
     document.body.appendChild(sheet);
-    sheet.querySelector(".sh-x").onclick = function () { sheet.hidden = true; };
-    sheet.onclick = function (e) { if (e.target === sheet) sheet.hidden = true; };
-    addEventListener("keydown", function (e) { if (e.key === "Escape") sheet.hidden = true; });
+    function hide() {
+      if (sheet.open) sheet.close();
+      sheet.hidden = true;
+    }
+    sheet.querySelector(".sh-x").onclick = hide;
+    sheet.onclick = function (e) { if (e.target === sheet) hide(); };
+    if (sheet.showModal) sheet.oncancel = function(e){ e.preventDefault(); hide(); };
+    else addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
     return sheet;
   }
   function sheetOpen(title, sub, html) {
-    mkSheet(); sheet.querySelector("h2").firstChild.nodeValue = title; sheet.querySelector("small").textContent = sub || "";
+    revision++; mkSheet(); sheet.querySelector("h2").firstChild.nodeValue = title; sheet.querySelector("small").textContent = sub || "";
     sheet.querySelector(".sh-list").innerHTML = html; sheet.hidden = false;
+    if (sheet.showModal && !sheet.open) sheet.showModal();
+    sheet.querySelector(".sh-list").scrollTop = 0;
   }
   function about() {
     sheetOpen("Имоти Надежда", "Недвижими имоти · Шумен · Варна · Бургас",
@@ -73,26 +94,44 @@
   /* o = {city, hood, type, price:[min,max]|null, area:[min,max]|null, deal, rooms} */
   function results(o) {
     o = o || {};
+    var types = o.types || [];
     var city = o.city || "", hood = o.hood || "", type = o.type || "Всички", pr = o.price || null, ar = o.area || null, deal = o.deal || "", rooms = Number(o.rooms || 0);
     var tx = function (r, u) { return r ? (r[0] ? "от " + fmt(r[0]) + " " : "") + (r[1] !== Infinity ? "до " + fmt(r[1]) + " " : "") + u : ""; };
     sheetOpen((deal === "rent" ? "Под наем" : deal === "sale" ? "За продажба" : "Имоти") + " – " + (city || "всички градове"),
-      [hood, type !== "Всички" ? type : "", tx(pr, "€"), tx(ar, "м²")].filter(Boolean).join(" · "), '<div class="empty">Зареждане…</div>');
+      [hood, types.join(", "), type !== "Всички" ? type : "", o.abovePrice ? "Над 300 000 €" : tx(pr, "€"), o.aboveArea ? "Над 200 м²" : tx(ar, "м²"), rooms ? rooms + "+ стаи" : ""].filter(Boolean).join(" · "), '<div class="empty">Зареждане…</div>');
+    var request = revision;
     var P = window.NDPlaces, nc = function (c) { return P && P.city ? P.city(c) : c; };
     (window.__ND_READY || Promise.resolve()).then(function () {
+      if (request !== revision) return;
+      var box = sheet.querySelector(".sh-list");
+      if (!PH && (window.__ND_LISTINGS_ERROR || !window.__ND_READY)) {
+        box.innerHTML = '<div class="empty">Не успяхме да заредим обявите.<br><a href="">Презареди страницата</a></div>';
+        return;
+      }
       var list = (window.__ND_LISTINGS || []).filter(function (p) {
         if (city && nc(p.city) !== nc(city)) return false;
-        if (hood && p.hood && p.hood !== hood) return false;
-        if (type !== "Всички" && p.type && p.type !== type) return false;
+        if (hood && (!PH || p.hood) && (p.hood !== hood || (!PH && p.town))) return false;
+        if (type !== "Всички" && (!PH || p.type) && p.type !== type) return false;
+        if (types.length && !types.some(function(t){return t === p.type || (t === "Многостаен" && p.rooms >= 4)})) return false;
         if (deal && p.deal !== deal) return false;
-        if (pr && (p.price < pr[0] || p.price > pr[1])) return false;
-        if (ar && p.area && (p.area < ar[0] || p.area > ar[1])) return false;
-        if (rooms && p.rooms && p.rooms < rooms) return false;
+        if ((o.abovePrice && p.price <= 300000) || (o.aboveArea && p.area <= 200)) return false;
+        if (pr && ((!PH && !p.price) || p.price < pr[0] || p.price > pr[1])) return false;
+        if (ar && (!PH || p.area) && ((!PH && !p.area) || p.area < ar[0] || p.area > ar[1])) return false;
+        if (rooms && (!PH || p.rooms) && p.rooms < rooms) return false;
         return true;
       });
       var slug = CSLUG[city] || "shumen", slugOf = function (p) { return CSLUG[nc(p.city)] || slug; };
-      sheet.querySelector(".sh-list").innerHTML = list.length ? list.map(function (p) {
+      if (!PH) {
+        sheet.querySelector("h2").firstChild.nodeValue += " (" + list.length + ")";
+        if (!list.length) {
+          box.innerHTML = '<div class="empty">Няма обяви по тези критерии.<br><a href="#">Промени търсенето</a></div>';
+          box.querySelector("a").onclick = function(e){e.preventDefault();sheet.querySelector(".sh-x").click()};
+          return;
+        }
+      }
+      box.innerHTML = list.length ? list.map(function (p) {
         return '<a class="pc" href="/mobile/ilj.html#/property/' + encodeURIComponent(p.id) + "/" + slugOf(p) + '"><img src="' + esc(p.img || "/mobile/home-assets/city-" + slugOf(p) + ".webp") + '" alt="" loading="lazy"><span class="tx"><b>' + esc(p.title) + "</b><span>" +
-          esc([p.city, p.hood].filter(Boolean).join(", ")) + (p.area ? " · " + p.area + " м²" : "") + (p.rooms ? " · " + p.rooms + " стаи" : "") + "</span><em>" + fmt(p.price) + " €" + (p.deal === "rent" ? " / месец" : "") + "</em></span></a>";
+          esc(!PH && p.loc || [p.city, p.hood].filter(Boolean).join(", ")) + (p.area ? " · " + p.area + " м²" : "") + (p.rooms ? " · " + p.rooms + " стаи" : "") + "</span><em>" + (!PH && !p.price ? "По договаряне" : fmt(p.price) + " €" + (p.deal === "rent" ? " / месец" : "")) + "</em></span></a>";
       }).join("") : '<div class="empty">Няма публикувани имоти по тези критерии.<br>Опитайте с по-широко търсене или вижте целия град.<br><a href="/#/city/' + slug + '">Виж ' + esc(CNAME[slug] || "града") + "</a></div>";
     });
   }
@@ -136,6 +175,30 @@
   }
   /* картата на града (ilj.html?embed=1) пази собствения си вид: лого горе вляво, меню в картата и тънката търсачка (v4).
      Тук само връзките водят целия прозорец, а не картата. */
+  if (FAV && !PH) document.addEventListener("DOMContentLoaded", function(){
+    var browse = document.querySelector(".fav-browse");
+    if (browse) {
+      browse.href = "/?browse=all";
+      browse.onclick = function(e){
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault(); results({});
+      };
+    }
+  });
+  if (EMBED && !PH) {
+    // The city form has presets plus optional exact price bounds.
+    window.NDResults.city = function(city, filters, deal){
+      var f = filters || {};
+      var prices = {"До 200 000 €":[0,200000], "200 000 – 300 000 €":[200000,300000], "200 000 – 500 000 €":[200000,500000], "Над 300 000 €":[300000,Infinity]};
+      var areas = {"До 100 м²":[0,100], "100 – 200 м²":[100,200], "Над 200 м²":[200,Infinity]};
+      var price = f.min || f.max ? [Number(f.min || 0), Number(f.max || Infinity)] : prices[f.price];
+      if (price && (price[0]<0 || price[1]<price[0])) {
+        alert("Проверете минималната и максималната цена."); return false;
+      }
+      results({city:city,deal:deal,type:f.types && f.types.length ? "" : f.type,types:f.types,price:price,area:areas[f.area],abovePrice:!f.min && !f.max && f.price === "Над 300 000 €",aboveArea:f.area === "Над 200 м²"});
+      return true;
+    };
+  }
   if (EMBED) {
     document.documentElement.classList.add('ndc-city');
     sizeHeader();
@@ -294,7 +357,18 @@
     var adv = q(".adv"), advp = q(".advp");
     adv.onclick = function () { advp.hidden = !advp.hidden; adv.setAttribute("aria-expanded", String(!advp.hidden)); };
     f.onsubmit = function (e) {
-      e.preventDefault(); advp.hidden = true; adv.setAttribute("aria-expanded", "false");
+      e.preventDefault();
+      if (!PH) {
+        for (var pair of [["pmin","pmax"],["amin","amax"]]) {
+          var bounds = rng(pair[0],pair[1]);
+          if (bounds && bounds[0] > bounds[1]) {
+            var field = num(pair[1]);
+            field.setCustomValidity("Горната граница трябва да е поне колкото долната.");
+            field.reportValidity(); field.setCustomValidity(""); return;
+          }
+        }
+      }
+      advp.hidden = true; adv.setAttribute("aria-expanded", "false");
       results({ city: sel("city").value, hood: sel("hood").value, type: sel("type").value, price: rng("pmin", "pmax"), area: rng("amin", "amax"), deal: q('select[data-k="deal"]').value, rooms: q('select[data-k="rooms"]').value });
     };
     addEventListener("hashchange", function () { var c = routeCity(); if (c && c !== sel("city").value) { sel("city").value = c; hoods(); show(); } });
@@ -349,7 +423,14 @@
     if (ILJ) { srch = document.createElement("form"); srch.className = "ndc-s " + cls; srch.setAttribute("role", "search"); srch.setAttribute("aria-label", "Търсене на имот"); srch.innerHTML = searchHtml(); document.body.appendChild(srch); wireSearch(srch); }
     [hdr].forEach(function (h) {
       if (!h) return;
-      [].forEach.call(h.querySelectorAll("[data-deal]"), function (a) { a.onclick = function (e) { e.preventDefault(); results({ deal: a.getAttribute("data-deal") }); }; });
+      [].forEach.call(h.querySelectorAll("[data-deal]"), function (a) {
+        var deal = a.getAttribute("data-deal");
+        if (!PH) a.href = "/?browse=" + deal;
+        a.onclick = function (e) {
+          if (!PH && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
+          e.preventDefault(); results({ deal: deal });
+        };
+      });
       var ab = h.querySelector("[data-about]"); if (ab) ab.onclick = function (e) { e.preventDefault(); about(); };
     });
     if (hdr && !PH) hdr.firstChild.insertAdjacentHTML("afterbegin", SYM);

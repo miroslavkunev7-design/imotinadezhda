@@ -73,62 +73,9 @@ html.desk .bgrid{grid-column:1/-1;grid-row:2;padding:26px 0 0;gap:24px 24px}
 /* ======================================================================
    2) КАРТИТЕ НА БРОКЕРИТЕ – портрет вляво, кремаво стъкло, HD снимка преливаща отдясно зад текста
    ====================================================================== */
-html:not(.desk) .bgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 16px;padding:22px 0 0}
-.bk{overflow:hidden;isolation:isolate;border:0;border-radius:28px;background:var(--cream);box-shadow:var(--ring)}
-.bk::before{content:"";position:absolute;right:0;top:0;bottom:0;width:48%;z-index:-1;pointer-events:none;
-  background:center/cover no-repeat;opacity:1;filter:saturate(1.1) contrast(1.04);-webkit-mask-image:var(--v3m);mask-image:var(--v3m)}
-.bk:nth-child(8n+1)::before{background-image:url(assets/nd/ph18.jpg)}
-.bk:nth-child(8n+2)::before{background-image:url(assets/nd/ph09.jpg)}
-.bk:nth-child(8n+3)::before{background-image:url(assets/nd/ph17.jpg)}
-.bk:nth-child(8n+4)::before{background-image:url(assets/nd/ph12.jpg)}
-.bk:nth-child(8n+5)::before{background-image:url(assets/nd/ph07.jpg)}
-.bk:nth-child(8n+6)::before{background-image:url(assets/nd/ph13.jpg)}
-.bk:nth-child(8n+7)::before{background-image:url(assets/nd/ph01.jpg)}
-.bk:nth-child(8n+8)::before{background-image:url(assets/nd/ph16.jpg)}
-/* портретът – главната снимка, без преливане върху лицето */
-.bk .pt{background-position:center 22%;border-radius:22px;box-shadow:0 0 0 3px #fffaf2,0 0 0 6px rgba(214,163,92,.45),0 0 18px rgba(246,212,142,.55),0 8px 16px -6px rgba(60,10,10,.5)}
-/* текстът върху снимката – тъмно мастило с бял ореол */
-.bk .nm{color:#14070a;text-shadow:var(--hl)}
-.bk .ti{color:#3d1d18;font-weight:700;text-shadow:var(--hl)}
-.bk .rt{color:#14070a;font-weight:800;text-shadow:var(--hl)}
+html:not(.desk) .bgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 16px;padding:22px 0 0}/* портретът – главната снимка, без преливане върху лицето *//* текстът върху снимката – тъмно мастило с бял ореол */
 .stars svg.i{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px rgba(255,255,255,.9))}
-.bk .tg{background:var(--wine);box-shadow:inset 0 0 0 1.5px #e6bf5b,0 0 12px rgba(230,191,91,.45),0 3px 6px rgba(60,0,10,.35)}
-.bk .tg svg.i{color:#ffe1a6}
-.bk .hrt{width:56px;height:56px;border-radius:50%;font-size:30px;color:#7b1020;
-  background:radial-gradient(120% 90% at 30% 18%,#fff,rgba(255,248,238,.95) 55%,rgba(246,226,200,.95));box-shadow:0 0 0 2px #e6bf5b,0 0 14px rgba(246,212,142,.6),0 4px 8px rgba(60,10,10,.3)}
-.bk .ab{background:linear-gradient(180deg,rgba(255,253,249,.98),rgba(252,241,231,.95));color:#2b1414;
-  box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 0 4px rgba(214,163,92,.3),0 0 14px rgba(255,228,196,.5),0 8px 14px -8px rgba(60,10,10,.5)}
-.bk .go{color:#4a0a10;background:radial-gradient(circle at 35% 28%,#fffbe8 0%,#f7dfa0 35%,#d9a650 75%,#b98235 100%);
-  box-shadow:0 0 0 2px rgba(246,212,142,.9),0 0 14px rgba(255,220,150,.7),0 4px 8px rgba(0,0,0,.35)}
-.bgrid .empty{border-radius:28px;background:var(--cream);box-shadow:var(--ring);color:#3d1d18}
-/* телефон – същата подредба, редът с действията не излиза от картата */
-html:not(.desk) .bk{height:262px}
-html:not(.desk) .bk .pt{left:16px;top:16px;width:160px;height:168px}
-html:not(.desk) .bk .nm{left:192px;right:62px;top:22px}
-html:not(.desk) .bk .ti{left:193px;top:64px;right:14px}
-html:not(.desk) .bk .rt{left:193px;top:98px}
-html:not(.desk) .bk .tags{left:193px;top:136px}
-html:not(.desk) .bk .hrt{right:12px;top:14px;width:48px;height:48px;font-size:26px}
-html:not(.desk) .bk .acts{left:14px;right:14px;bottom:14px;gap:8px}
-html:not(.desk) .bk .acts .ab{height:50px;padding:0 12px;gap:8px;font-size:22px!important;min-width:0;overflow:hidden}
-html:not(.desk) .bk .ab.call{width:auto;flex:0 0 auto}
-html:not(.desk) .bk .go{flex:0 0 50px;height:50px}
-/* компютър – по-едри надписи, текстът е центриран спрямо портрета */
-html.desk .bk{height:calc(var(--bkh,250px) - 30px)}
-html.desk .bk .pt{left:18px;top:18px;width:var(--ptw,166px);height:calc(var(--bkh,250px) - 140px)}
-html.desk .bk .nm{left:calc(var(--ptw,166px) + 40px);right:84px;top:calc(30px + (var(--bkh,250px) - 396px)*.3);font-size:36px}
-html.desk .bk .ti{left:calc(var(--ptw,166px) + 41px);right:18px;top:calc(84px + (var(--bkh,250px) - 396px)*.35);font-size:27px}
-html.desk .bk .rt{left:calc(var(--ptw,166px) + 41px);top:calc(126px + (var(--bkh,250px) - 396px)*.4);font-size:27px}
-html.desk .bk .rt .stars svg.i{font-size:29px}
-html.desk .bk .tags{left:calc(var(--ptw,166px) + 41px);top:calc(176px + (var(--bkh,250px) - 396px)*.45);gap:10px}
-html.desk .bk .tg{height:42px;padding:0 18px 0 14px;font-size:23px}
-html.desk .bk .tg svg.i{font-size:24px}
-html.desk .bk .hrt{right:18px;top:18px}
-html.desk .bk .acts{left:18px;right:18px;bottom:18px;gap:10px}
-html.desk .bk .ab{height:62px;border-radius:31px;font-size:25px;padding:0 22px}
-html.desk .bk .ab svg.i{font-size:28px}
-html.desk .bk .ab.call{width:auto;flex:0 0 auto}
-html.desk .bk .go{flex:0 0 62px;height:62px;font-size:30px}
+.bgrid .empty{border-radius:28px;background:var(--cream);box-shadow:var(--ring);color:#3d1d18}/* телефон – същата подредба, редът с действията не излиза от картата *//* компютър – по-едри надписи, текстът е центриран спрямо портрета */
 
 /* ======================================================================
    3) КАРТА НА БРОКЕР (общо)
@@ -458,13 +405,7 @@ html body #nd-fwin .ea.hot svg.i{color:#ffe1a6}
 html:not(.desk) body #nd-fwin .ev-acts{gap:18px;padding:10px 22px 0}
 html:not(.desk) body #nd-fwin .ea{height:92px;min-width:0;flex:1;padding:0 20px;border-radius:46px;font-size:34px}
 html:not(.desk) body #nd-fwin .ea svg.i{font-size:38px}
-html:not(.desk) body #nd-fwin .ea.hot{flex:1.4}
-
-/* ===== 11.11: поправки по четливост и подредба (без промяна на дизайна) ===== */
-/* името, длъжността и оценката стоят върху мека кремава стъклена подложка – вече не се губят върху снимката на картата */
-.bk::after{content:"";position:absolute;z-index:-1;pointer-events:none;left:calc(var(--ptw,166px) + 22px);top:8px;right:64px;height:54%;border-radius:22px;
-  background:linear-gradient(90deg,rgba(253,244,234,.96) 0%,rgba(253,244,234,.9) 55%,rgba(253,244,234,.55) 82%,rgba(253,244,234,0) 100%)}
-html:not(.desk) .bk::after{left:178px;right:52px;height:56%}
+html:not(.desk) body #nd-fwin .ea.hot{flex:1.4}/* ===== 11.11: поправки по четливост и подредба (без промяна на дизайна) ===== *//* името, длъжността и оценката стоят върху мека кремава стъклена подложка – вече не се губят върху снимката на картата */
 /* компютър: бутонът „Филтри“ (сгъване) стои в реда с инструментите, а не сам под картите */
 html.desk .bflow:has(.btools>.nd-ffold-btn){grid-template-columns:minmax(0,1fr) auto auto auto auto}
 html.desk .btools>.nd-ffold-btn{grid-column:5;grid-row:1;height:66px;border-radius:33px;padding:0 22px;font-size:24px;margin:0}

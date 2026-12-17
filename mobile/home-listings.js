@@ -92,6 +92,8 @@
     sec.innerHTML = '<div class="ndhl-h">' + IC.house + '<h2 id="ndhl-t">Актуални имоти в Шумен</h2><i></i><a href="/mobile/ilj.html#/city/shumen">Виж всички в Шумен<span id="ndhl-n"></span>' + IC.arrow + "</a></div>" +
       '<div class="ndhl-g" id="ndhl-g"></div>';
     stage.parentNode.insertBefore(sec, stage.nextSibling);
+    var desktop = document.body.classList.contains("nd-home-desktop");
+    if (desktop) sec.querySelector(".ndhl-h a").href = "/#/city/shumen";
     sec.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-fav]"); if (!b) return;
       e.preventDefault(); e.stopPropagation();
@@ -102,6 +104,14 @@
       if (!list.length) return;
       var f = favs();
       document.getElementById("ndhl-g").innerHTML = list.map(function (p) { return card(p, f.indexOf(String(p.id)) >= 0); }).join("");
+      if (desktop) {
+        sec.querySelectorAll("a.ndhl-c").forEach(function(link){
+          var wrap = document.createElement("div");
+          wrap.className = "ndhl-wrap";
+          link.replaceWith(wrap);
+          wrap.append(link, link.querySelector("[data-fav]"));
+        });
+      }
       document.getElementById("ndhl-n").textContent = " (" + list.length + ")";
       sec.hidden = false;
     });

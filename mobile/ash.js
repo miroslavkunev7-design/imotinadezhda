@@ -512,7 +512,7 @@
         if (Array.isArray(d)) d = d[0]; var out = d && (d.output || d.text || d.answer); if (typeof out === "string") out = out.replace(ATT_RE, "\n").trim(); if (typeof out !== "string" || !out) throw new Error("невалиден отговор от агента");
         /* имейл карта, панели, видео, действия и ролята идват от n8n в същия вид като от Тед на сайта */
         return { ok: true, text: out, actions: Array.isArray(d.actions) ? d.actions : [], model: "n8n", model_name: d.model_name || "n8n Agent", mode: d.mode || undefined,
-          email: d.email && typeof d.email === "object" ? d.email : undefined, ui: d.ui && typeof d.ui === "object" ? d.ui : undefined, video: d.video || undefined,
+          email: d.email && typeof d.email === "object" ? d.email : undefined, ui: d.ui && typeof d.ui === "object" ? d.ui : undefined, video: d.video || undefined, jobs: Array.isArray(d.jobs) ? d.jobs : undefined,
           transcript: heard || (d && typeof d.transcript === "string" && d.transcript.trim() ? d.transcript.trim() : undefined) };
       })
       .catch(function (e) {
@@ -817,6 +817,41 @@
     m.appendChild(b);
   }
   /* markdown links and bare URLs become real links; PDF links get a download badge */
+  /* ---- превод за банка във фонов режим: следи задачата през /api/tools (до 240 s на стъпка), показва „Преведени X от Y“ и накрая
+     бутон за всеки PDF (над 200 стр. → няколко части). Не зависи от лимита на чата (120 s). ---- */
+  function trJob(w, jb) {
+    var box = document.createElement("div"); box.className = "nda-trjob";
+    box.style.cssText = "margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.75);border:1px solid rgba(122,16,40,.18);font-size:14px";
+    var bar = '<div style="height:6px;border-radius:6px;background:rgba(122,16,40,.12);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:0;background:#7a1028;transition:width .4s"></i></div>';
+    box.innerHTML = '<b>Превод за банка</b> · ' + esc(jb.name || "") + '<div class="st">Започвам… (' + (jb.total_pages || "?") + ' стр.)</div>' + bar;
+    w.appendChild(box);
+    var st = box.querySelector(".st"), fill = box.querySelector("i"), tries = 0, stopped = false;
+    function step() {
+      if (stopped) return;
+      token().then(function (tk) {
+        return fetch("/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, cache: "no-store", body: JSON.stringify({ tool: "documents.translate", input: { job_id: jb.job_id, max_ms: 240000 } }) });
+      }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }).then(function (v) { v.http = r.status; return v; }); }).then(function (v) {
+        var res = v && v.result;
+        if (!v || !v.ok || !res) {
+          if (v && v.http >= 500 && tries++ < 3) { st.textContent = "Връзката прекъсна – продължавам…"; setTimeout(step, 3000); return; }
+          stopped = true; st.innerHTML = '<span style="color:#b00020">' + esc((v && v.error) || "Преводът спря.") + '</span> <button type="button" style="margin-left:6px">Продължи</button>';
+          st.querySelector("button").onclick = function () { stopped = false; tries = 0; st.textContent = "Продължавам…"; step(); };
+          return;
+        }
+        tries = 0;
+        var tot = res.total_pages || res.source_pages || jb.total_pages || 0, dn = res.translated_pages || 0;
+        if (tot) fill.style.width = Math.round(100 * dn / tot) + "%";
+        if (res.status === "in_progress") { st.textContent = "Преведени " + dn + " от " + tot + " страници" + (res.language ? " (" + res.language + ")" : "") + "…"; step(); return; }
+        stopped = true; fill.style.width = "100%";
+        var files = res.files && res.files.length ? res.files : [res];
+        st.innerHTML = "✔ Готово: " + tot + " стр. · " + esc(res.heading || "") + "<br>" + files.map(function (f) {
+          return '<a href="' + esc(f.download_url) + '" target="_blank" rel="noopener" style="display:inline-block;margin:6px 6px 0 0;padding:6px 12px;border-radius:999px;background:#7a1028;color:#fff;text-decoration:none">📄 ' + esc(f.name) + "</a>";
+        }).join("") + (res.warnings && res.warnings.length ? '<div style="margin-top:6px;font-size:12px;opacity:.75">' + esc(res.warnings.slice(0, 4).join(" · ")) + "</div>" : "");
+        try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
+      }).catch(function (e) { if (tries++ < 3) { setTimeout(step, 3000); return; } stopped = true; st.textContent = "Няма връзка: " + ((e && e.message) || ""); });
+    }
+    step();
+  }
   function fmt(t) {
     var h = esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|\n)[*-] /g, "$1• ");
     h = h.replace(/\[([^\]]{1,120})\]\((https?:[^)\s]+)\)/g, function (m, a, u) { var im = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u.split("#")[0]); return '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : im ? "🖼️ " : "🔗 ") + a + "</a>" + (im ? '<a href="' + u + '" target="_blank" rel="noopener"><img class="nda-img" src="' + u + '" alt="" loading="lazy"></a>' : ""); });
@@ -1072,6 +1107,7 @@
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */
             if (j.actions && j.actions.some(function (a) { return !/search|list|get|calc|rates|summary|match|✗/.test(a); })) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
             if (j.video && window.NDVideo) try { window.NDVideo.fromChat(j.video, fs); } catch (e) {} /* „направи видео на обява #…“ → умението „AI Видео на имот“ */
+            if (j.jobs && j.jobs.length) j.jobs.forEach(function (jb) { trJob(w, jb); }); /* /translate-for-bank: дългият превод се довършва тук */
             if (j.email) { emailCard(w, j.email, function () { ta.value = "Да"; go(); }, function () { ta.value = "Промени имейла: "; ta.focus(); }); list.scrollTop = list.scrollHeight; }
             if (j.ui && j.ui.panel && !j.video) openUi(j.ui.panel); /* вградените умения се отварят тук, в чата */
           });
