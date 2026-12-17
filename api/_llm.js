@@ -90,7 +90,7 @@ async function chat(model, opts) {
     for (let step = 0; step < maxSteps; step++) {
       const last = stop(step) && step > 0; if (last) conv[conv.length - 1].parts.push({ text: STOP });
       const body = Object.assign({ system_instruction: { parts: [{ text: system }] }, contents: conv, generationConfig: { temperature } }, last || !tools.length ? {} : { tools: [{ function_declarations: tools }] });
-      const res = await GEM.request(body, { models: ids, start: idx, deadline, thinking: "low", anyError: true, prev: usedModel });
+      const res = await GEM.request(body, { models: ids, start: idx, deadline, thinking: opts.thinking || "low", anyError: true, prev: usedModel });
       if (usedModel && res.model !== usedModel) GEM.resign(conv);
       idx = res.index; usedModel = res.model; opts.onModel && opts.onModel(res.model);
       const cand = (res.json.candidates || [])[0] || {};
@@ -124,7 +124,7 @@ async function chat(model, opts) {
     const sid = opts.uid ? OAI.safetyId(opts.uid) : "";
     for (let step = 0; step < maxSteps; step++) {
       const last = stop(step) && step > 0; if (last) input.push({ role: "user", content: STOP });
-      const body = Object.assign({ model: model.api || model.id, instructions: system, input, store: false, include: ["reasoning.encrypted_content"], reasoning: { effort: model.effort || "low" }, max_output_tokens: 8000 }, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }, sid ? { safety_identifier: sid } : {});
+      const body = Object.assign({ model: model.api || model.id, instructions: system, input, store: false, include: ["reasoning.encrypted_content"], reasoning: { effort: opts.effort || model.effort || "low" }, max_output_tokens: 8000 }, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }, sid ? { safety_identifier: sid } : {});
       let j;
       try { j = await OAI.call(model.key, "/responses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: Math.max(5000, deadline - Date.now()), what: model.name, fetch: opts.fetch }); }
       catch (e) { const er = new Error(e.message); er.quota = !!e.quota; er.oai = e.code || "error"; throw er; }
