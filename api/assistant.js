@@ -886,7 +886,7 @@ module.exports = async (req, res) => {
     const lu = clean.filter((m) => m.role === "user").slice(-1)[0], pa = clean.filter((m) => m.role === "assistant").slice(-1)[0];
     const affirm = lu && N8N_AFFIRM.test(lu.text || "") && !(lu.files || []).length && pa && /изпратя ли/i.test(pa.text || "");
     if (!affirm) {
-      const r = await N8N.ask({ msgs: clean, token, uid: user.id, session: typeof b.session === "string" ? b.session.slice(0, 100) : "", model: String(b.model), mode: String(b.mode || "").slice(0, 32), caseId: b.case_id ? String(b.case_id).slice(0, 64) : null, page: String(b.page || "").slice(0, 80), origin: ctx.origin, timeoutMs: Math.min(90000, T0 + 108000 - Date.now() - 3000) });
+      const r = await N8N.ask({ msgs: clean, token, uid: user.id, session: typeof b.session === "string" ? b.session.slice(0, 100) : "", model: String(b.model), mode: String(b.mode || "").slice(0, 32), caseId: b.case_id ? String(b.case_id).slice(0, 64) : null, page: String(b.page || "").slice(0, 80), origin: ctx.origin, timeoutMs: Math.min(280000, T0 + 290000 - Date.now() - 3000) });
       if (r.ok) { await N8N.count(token); return send(res, 200, Object.assign(r.body, { transcript })); }
       if (!r.down) return send(res, r.status || 502, { ok: false, error: r.error, transcript });
       n8nNote = "Агентът в n8n не отговори (" + r.error + ")";
@@ -919,13 +919,13 @@ module.exports = async (req, res) => {
   LLM.catalog().filter((m) => m.provider !== "gemini" && m.id !== chosen.id && !order.some((o) => o.id === m.id)).forEach((m) => order.push(m));
   /* действия, които променят данни: след тях не сменяме модела (за да не се повтори запис или изпращане) */
   const MUTATING = /\.(create|update|delete|set_status|add_note|send|generate|merge|split|translate|bank_statements_pack|create_pdf|assign|remember|mark_paid|add_employee|attach)$|^video\.|^събиране/;
-  const T_END = T0 + 108000; /* лимитът на функцията е 120 s */
+  const T_END = T0 + 285000; /* лимитът на функцията е 300 s (vercel.json, максимумът на проекта) */
   let lastErr = "", quota = false, ownErr = "", ownQuota = false;
   for (const model of order) {
     const left = T_END - Date.now(); if (left < 8000) break;
     let real = null;
     try {
-      const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(80000, left - 6000), onModel: (id) => { real = id; }, uid: user.id });
+      const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(250000, left - 20000), onModel: (id) => { real = id; }, uid: user.id });
       if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки.", actions: ctx.actions, staff: ctx.staff, model: model.id, ui: ctx.ui || null });
       const out = text || "Не успях да формулирам отговор – опитайте отново.";
       /* няколко клиента със същото име и моделът пита „кой“ без бутони → бутоните се правят тук, от реалния резултат */
