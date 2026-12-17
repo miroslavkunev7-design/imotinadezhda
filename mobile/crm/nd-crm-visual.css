@@ -114,7 +114,6 @@
   #canvas > .top .photo,
   #canvas .tile img.ph,
   #canvas .panel[data-row]::before,
-  #canvas .pc .pp img,
   #canvas .ccard .ph,
   #canvas .ccard .pp img,
   #canvas .kside .kp .kp-ph,
@@ -323,10 +322,7 @@
     background:#fbf0e4!important;
   }
   html:not(.desk) #stage #canvas .ipanel .chips .flab { font-size:24px; }
-  html.desk #stage #canvas .ipanel .chips .flab { font-size:20px; }
-
-  /* Карти на имоти. Преливането се рисува върху снимката само в изглед с големи карти. */
-  #stage #canvas.icv .pc,
+  html.desk #stage #canvas .ipanel .chips .flab { font-size:20px; }/* Карти на имоти. Преливането се рисува върху снимката само в изглед с големи карти. */
   #stage #canvas .ccard,
   #stage #canvas .bk,
   #stage #canvas .nc-pcard,
@@ -335,46 +331,38 @@
     border-color:#fffdf9;
     box-shadow:inset 0 1px 0 #fff,0 0 0 1.5px #d5bd98,0 6px 15px rgba(43,13,22,.15)!important;
   }
-  #stage #canvas.icv .pc { background:var(--ndv-pearl); }
-  #stage #canvas.icv :is(.plist,.fcards):not(.list) .pc .pp::after,
   #stage #canvas .cgrid .ccard .pp::after {
     background:linear-gradient(180deg,transparent 32%,rgba(255,253,250,.16) 39%,rgba(255,253,250,.73) 50%,
       rgba(255,253,250,.94) 61%,#fffdfa 78%,#fbf7f2);
     box-shadow:inset 0 0 0 1px #fff9;
   }
-  #stage #canvas.icv .pc :is(.pid,.hrt),
   #stage #canvas .cgrid .ccard :is(.pid,.hrt),
   #pwin.lx .lx-cb {
     -webkit-backdrop-filter:none;
     backdrop-filter:none;
   }
-  #stage #canvas.icv .pc .pid,
   #stage #canvas .cgrid .ccard .pid {
     background:var(--ndv-satin);
     color:white;
     box-shadow:var(--ndv-bevel);
     border-color:#e4c997;
   }
-  #stage #canvas.icv .pc :is(.tt,.lc,.sp),
   #stage #canvas .cgrid .ccard :is(.tt,.lc,.sp) {
     color:var(--ndv-ink)!important;
     text-shadow:var(--ndv-halo)!important;
   }
-  #stage #canvas.icv .pc .tt,
   #stage #canvas .cgrid .ccard .tt {
     font-family:var(--ndv-type)!important;
     font-stretch:85%;
     font-weight:800;
     letter-spacing:-.012em;
   }
-  #stage #canvas.icv .pc .pr,
   #stage #canvas .cgrid .ccard .pr,
   #pwin.lx .lx-price {
     color:var(--ndv-ruby)!important;
     font-variant-numeric:tabular-nums;
     text-shadow:none;
   }
-  #stage #canvas.icv .pc :is(.hrt,.tg,.cam,.mn),
   #stage #canvas .cgrid .ccard :is(.hrt,.tg,.cam,.mn) {
     background:var(--ndv-glass);
     box-shadow:var(--ndv-edge);
@@ -880,13 +868,10 @@
  body.nd-portfolio #stage #canvas>.itop .hero-title {left:4%!important;top:calc(var(--nd-band) + 10px)!important;margin:0!important}
  body.nd-portfolio #stage #canvas>.itop .hero-sub {left:4%!important;top:calc(var(--nd-band) + 90px)!important;margin:0!important}
  body.nd-portfolio #stage #canvas .iflow {background:linear-gradient(105deg,#fffcf8 50%,#fffcf8cf),url(assets/agreements/15.webp) right top/auto 450px no-repeat,#fffcf8!important;border-radius:0!important}
- body.nd-portfolio #stage #canvas .iflow :is(.ia,.i-go,.i-q,.i-more,.i-clear,.dl,.chip,.vb,.pc,.pp,.pp>img) {border-radius:0!important}
+ body.nd-portfolio #stage #canvas .iflow :is(.ia,.i-go,.i-q,.i-more,.i-clear,.dl,.chip,.vb,.pp,.pp>img) {border-radius:0!important}
  body.nd-portfolio #stage #canvas .iflow .ia {color:#6b001e!important;box-shadow:inset 0 -2px #d6b77c!important;background:#fff9!important}
  body.nd-portfolio #stage #canvas .iflow :is(.ia.on,.ia[data-view=new],.i-go,.dl.on) {color:white!important;background:var(--ndv-satin)!important;text-shadow:none!important}
  body.nd-portfolio #stage #canvas .ia:is(.on,[data-view=new]) :is(svg,span) {color:white!important;filter:none!important}
- body.nd-portfolio #stage #canvas .pc {box-shadow:0 0 0 1px #d6b77c!important}
- body.nd-portfolio #stage #canvas .pc .pp img {filter:none!important}
- body.nd-portfolio #stage #canvas .pc .pp.no-photo {display:grid;place-items:center;background:linear-gradient(120deg,#fffcf8,#f0e2d4)!important;color:#6b001e!important;font-weight:700}
  body.nd-portfolio #stage #canvas .ipanel .ititle {font-family:var(--ndv-type)!important;background:linear-gradient(100deg,#fffcf8 43%,#fffcf800),url(assets/agreements/25.webp) 90% 51%/55% auto no-repeat!important}
  html:not(.desk) body.nd-portfolio #stage #canvas .ipanel .chip {height:82px!important;box-shadow:0 1px #d6b77c!important}
  html:not(.desk) body.nd-portfolio #stage #canvas .ipanel .chips {row-gap:5px!important}
@@ -1065,8 +1050,7 @@ html body #nd-fwin #nd-f-body:has(#p-title) .ndg:has(#p-desc) {border-left:6px s
 @media screen {
 body.nd-portfolio.nd-archive #stage #canvas>.top.itop img.photo {content:url(assets/agreements/24.webp)!important;object-position:center 55%!important}
 body.nd-portfolio.nd-archive #stage #canvas>.top.itop .hero-sub {width:52%!important;white-space:normal!important}
-body.nd-portfolio.nd-archive #stage #canvas .iflow .ia[data-view="Архивиран"] {background:var(--ndv-satin)!important}
-body.nd-portfolio.nd-archive #stage #canvas .pc .st.drf,#pwin .lx-acts .nd-restore {background:var(--ndv-satin)!important;color:white!important}
+body.nd-portfolio.nd-archive #stage #canvas .iflow .ia[data-view="Архивиран"] {background:var(--ndv-satin)!important}#pwin .lx-acts .nd-restore {background:var(--ndv-satin)!important;color:white!important}
 body.nd-portfolio.nd-archive #stage #canvas .irw {scroll-padding:8px}
 }
 

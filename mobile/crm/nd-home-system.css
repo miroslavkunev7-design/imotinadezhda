@@ -520,7 +520,7 @@ html body.nd-frame.crm-shell #stage #canvas .tile:focus-visible{outline:calc(2 *
 
 @media screen {
 html body.nd-sales.crm-shell #stage #canvas #dhost #nd-fwin #g-deals .ndsec .ndrow.v3d:is([hidden],[style*="display: none"],[style*="display:none"]),
-html body.nd-frame.crm-shell #stage #canvas :is(#bgrid .bk,#olist article.oc,#nc-main .nc-pcard,.cgrid .ccard,.plist .pc)[hidden] {display:none!important}
+html body.nd-frame.crm-shell #stage #canvas :is(#bgrid .bk,#olist article.oc,#nc-main .nc-pcard,.cgrid .ccard)[hidden] {display:none!important}
 }
 
 @media screen {

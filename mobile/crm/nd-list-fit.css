@@ -14,14 +14,6 @@
     scroll-padding-inline:0;
     gap:calc(12 * var(--cq))!important;
   }
-  html body.nd-portfolio #stage #canvas .plist.grp:not(.list) .isec:not(.all) .irw > .pc {
-    flex-basis:calc(50% - 6 * var(--cq))!important;
-  }
-  @media (max-width:739px) {
-    html body.nd-portfolio #stage #canvas .plist.grp:not(.list) .isec:not(.all) .irw > .pc {
-      flex-basis:100%!important;
-    }
-  }
   /* A scrollable parent must not compact the text inside broker cards. */
   html body.nd-team #stage #canvas #bgrid .bk > :is(.nm,.ti,.nd-office,.rt,.tags,.acts) {
     flex:none!important;
@@ -36,58 +28,6 @@
     grid-auto-rows:max-content;
     align-content:start;
     gap:calc(9 * var(--cq)) calc(10 * var(--cq))!important;
-  }
-  html body.nd-portfolio #stage #canvas :is(.plist,.fcards).list > .pc:not([hidden]) {
-    --u:var(--cq,1px);
-    display:grid;
-    grid-template-columns:clamp(calc(72 * var(--u)),20%,calc(160 * var(--u))) minmax(0,1fr) auto;
-    grid-template-areas:'photo body status' 'photo body menu';
-    gap:calc(5 * var(--u)) calc(10 * var(--u));
-    align-items:center;
-    padding:calc(6 * var(--u));
-    width:100%!important;
-    height:auto!important;
-    min-height:calc(88 * var(--u));
-    box-sizing:border-box;
-    zoom:1!important;
-  }
-  html body.nd-portfolio #stage #canvas :is(.plist,.fcards).list > .pc {
-    & :is(.pp,.bd,.tt,.lc,.ft,.st,.ex) {
-      position:relative;inset:auto;min-width:0;margin:0;
-    }
-    & .pp {
-      grid-area:photo;align-self:stretch;width:100%;height:auto;
-      font-size:calc(13 * var(--u));
-    }
-    & .bd {
-      grid-area:body;display:grid;grid-template-columns:minmax(0,1fr);
-      gap:calc(4 * var(--u));
-    }
-    & :is(.tt,.lc,.lc span,.pr) {
-      padding:0;white-space:normal;overflow-wrap:anywhere;overflow:visible;
-      text-shadow:none;line-height:1.15;
-    }
-    & .tt {display:block;font-size:calc(17 * var(--u));-webkit-line-clamp:unset}
-    & .tt .inum {display:inline-block;top:auto;font-size:.72em;padding:.2em .35em}
-    & .lc {gap:.3em;font-size:calc(14 * var(--u))}
-    & .lc svg.i {font-size:1em;flex:none}
-    & .ft {min-height:0}
-    & .pr {font-size:calc(18 * var(--u))}
-    & .pr small {font-size:.7em}
-    & .st {
-      grid-area:status;justify-self:end;min-height:calc(32 * var(--u));height:auto;
-      padding:.35em .6em;gap:.3em;font-size:calc(12 * var(--u));
-    }
-    & .st i {width:.6em;height:.6em}
-    & .ex {grid-area:menu;justify-self:end}
-    & :is(.hrt,.mn) {width:calc(36 * var(--u));height:calc(36 * var(--u));font-size:calc(19 * var(--u))}
-    & .hrt {top:calc(10 * var(--u));left:calc(10 * var(--u))}
-  }
-  @media (max-width:540px) {
-    html body.nd-portfolio #stage #canvas :is(.plist,.fcards).list > .pc:not([hidden]) {
-      grid-template-areas:'photo body body' 'photo status menu';
-      & .st {justify-self:start}
-    }
   }
 }
 

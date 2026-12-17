@@ -357,69 +357,11 @@ html.desk .m-act{position:absolute;left:1036px;top:585px;width:1000px;margin:0}
   background:linear-gradient(180deg,#fffcf9,#fbefe5);box-shadow:0 2px 6px rgba(140,70,40,.25),0 0 0 1px rgba(231,196,160,.6)}
 .vb.on{color:#fff;background:linear-gradient(180deg,#a3213a,#6a0a1d);box-shadow:0 0 0 1.5px #e6b866,0 0 10px rgba(255,200,120,.5)}
 .vb svg.i{stroke-width:2.2}
-.plist{display:flex;flex-direction:column;gap:30px;padding:16px 30px 18px 21px}
-/* ---- карта на имот: снимката пълни цялата карта, бяла стъклена рамка, снимката се прелива в бяло под текста ---- */
-.pc{position:relative;flex-shrink:0;width:973px;height:878px;border-radius:46px;text-align:left;cursor:pointer;font-family:var(--sans);
-  background:linear-gradient(160deg,rgba(255,255,255,.97) 0%,rgba(255,249,243,.8) 40%,rgba(255,246,238,.84) 66%,rgba(255,255,255,.97) 100%);
-  border:1.5px solid rgba(255,255,255,.98);
-  box-shadow:0 0 0 1px rgba(214,168,124,.34),0 18px 36px -6px rgba(105,38,20,.26),0 4px 12px rgba(105,38,20,.1),0 0 26px rgba(255,236,214,.85),inset 0 0 18px rgba(255,255,255,.95),inset 0 2px 1px #fff}
-.pc:focus-visible{outline:4px solid #d9a95a;outline-offset:5px}
-.pc .pp{position:absolute;inset:9px;border-radius:37px;overflow:hidden;isolation:isolate;background:#e8dbcf;box-shadow:0 0 0 1px rgba(190,150,115,.22)}
+.plist{display:flex;flex-direction:column;gap:30px;padding:16px 30px 18px 21px}/* ---- карта на имот: снимката пълни цялата карта, бяла стъклена рамка, снимката се прелива в бяло под текста ---- */
 .pp[data-unavailable]::before{content:'Снимката не е достъпна';display:block;text-align:center;padding:1em .3em;font:500 19px/1.2 var(--cond);color:#582431}
-#prop-retry{border:1px solid #e5ba7b;border-radius:14px;padding:.6em 1em;color:white;background:#7d1230;cursor:pointer;font:inherit}
-.pc .pp img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
-.pc .pp:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,0) 33%,rgba(255,255,255,.17) 41%,rgba(255,255,255,.3) 46%,rgba(255,255,255,.44) 52%,rgba(255,255,255,.59) 57%,rgba(255,255,255,.68) 62%,rgba(255,255,255,.79) 68%,rgba(255,255,255,.88) 73%,rgba(255,255,255,.93) 77%,rgba(255,255,255,.95) 86%,rgba(255,255,255,.975) 100%);
-  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),inset 0 0 26px rgba(255,255,255,.42)}
-/* ID — бяло матово стъкло, винен текст */
-.pc .pid{position:absolute;left:40px;top:32px;z-index:2;max-width:52%;height:82px;padding:0 27px;border-radius:23px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font:700 33px/79px var(--sans);color:#7b1020;letter-spacing:.2px;
-  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(244,241,243,.86));-webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);
-  border:1.5px solid rgba(255,255,255,.95);box-shadow:0 6px 16px rgba(30,10,20,.22),0 1px 3px rgba(30,10,20,.16),inset 0 1px 0 #fff,inset 0 -3px 7px rgba(200,190,196,.35)}
-/* статус — винено стъкло (активен); продаден / резервиран / чернова пазят своите цветове */
-.pc .st{position:absolute;right:54px;top:32px;z-index:2;height:78px;padding:0 26px;border-radius:22px;display:flex;align-items:center;gap:12px;white-space:nowrap;
-  font:700 30px/1 var(--sans);color:#fff;text-shadow:0 1px 2px rgba(60,0,15,.45);
-  background:linear-gradient(160deg,#55cc74 0%,#279a4b 50%,#14662f 100%);border:2.5px solid rgba(214,255,224,.85);
-  box-shadow:0 6px 16px rgba(10,70,30,.32),0 0 14px rgba(60,190,100,.32),inset 0 2px 2px rgba(220,255,230,.5),inset 0 -3px 7px rgba(0,40,15,.3)}
+#prop-retry{border:1px solid #e5ba7b;border-radius:14px;padding:.6em 1em;color:white;background:#7d1230;cursor:pointer;font:inherit}/* ID — бяло матово стъкло, винен текст *//* статус — винено стъкло (активен); продаден / резервиран / чернова пазят своите цветове */
 /* публикуван = зелен; при клик – менюто Депозиран / Капариран / Продаден (09.11) */
-button.st{cursor:pointer;font-family:var(--sans)}button.st:hover{filter:brightness(1.07)}.pc .st .cv{font-size:.72em;opacity:.85;margin-left:-2px}
-.pc .st2{position:absolute;right:136px;top:136px;z-index:2;height:54px;padding:0 20px;border-radius:18px;display:flex;align-items:center;gap:10px;white-space:nowrap;font:700 24px/1 var(--sans);color:#fff;text-shadow:0 1px 2px rgba(0,40,15,.45);background:linear-gradient(160deg,#55cc74 0%,#279a4b 50%,#14662f 100%);border:2px solid rgba(214,255,224,.85);box-shadow:0 4px 12px rgba(10,70,30,.3),0 0 12px rgba(60,190,100,.3)}
-.pc .st2 i{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0,#d9ffe2 45%,#7fe39a 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.75)}
-:is(.plist.list,.fcards.list) .pc .st2{display:none}
-.pc .st i{display:block;width:18px;height:18px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.75);background:radial-gradient(circle at 35% 30%,#fff 0,#d9ffe2 45%,#7fe39a 100%)}
-.pc .st.sold i,.pc .st.res i,.pc .st.drf i{display:block}
-.pc .st.sold{background:linear-gradient(160deg,#ee4762 0%,#c81f3e 50%,#930f29 100%);border-color:rgba(255,216,222,.88);
-  box-shadow:0 6px 16px rgba(150,10,35,.4),0 0 20px rgba(235,55,85,.5),inset 0 2px 2px rgba(255,210,220,.55),inset 0 -3px 7px rgba(80,0,15,.3)}
-.pc .st.sold i{background:radial-gradient(circle at 35% 30%,#fff 0,#ffd0d8 45%,#ff8fa2 100%)}
-.pc .st.res{color:#4a3000;text-shadow:0 1px 0 rgba(255,255,255,.6);background:linear-gradient(180deg,rgba(255,245,216,.96),rgba(247,214,140,.94));border-color:rgba(255,255,255,.95);
-  box-shadow:0 6px 16px rgba(120,80,10,.26),0 0 14px rgba(255,200,100,.45),inset 0 2px 1px #fff,inset 0 -3px 7px rgba(200,140,40,.3)}
-.pc .st.res i{background:radial-gradient(circle at 35% 30%,#ffd36a,#b8780e 70%)}
-.pc .st.drf{color:#4a3a3a;text-shadow:0 1px 0 rgba(255,255,255,.6);background:linear-gradient(180deg,rgba(251,247,245,.95),rgba(229,219,213,.9));border-color:rgba(255,255,255,.95);
-  box-shadow:0 6px 16px rgba(40,20,20,.2),inset 0 2px 1px #fff,inset 0 -3px 7px rgba(150,120,110,.25)}
-.pc .st.drf i{background:radial-gradient(circle at 35% 30%,#c9bcb5,#7d6e68 70%)}
-/* малки стъклени бутони: любим (под статуса), вид сделка + снимки + ⋮ (долу вдясно, на нивото на цената) */
-.pc .hrt,.pc .tg,.pc .cam,.pc .mn{background:linear-gradient(180deg,rgba(255,255,255,.93),rgba(246,240,242,.82));
-  border:1.5px solid rgba(255,255,255,.95);box-shadow:0 5px 14px rgba(40,12,22,.18),0 0 0 1px rgba(214,168,124,.22),inset 0 1px 0 #fff,inset 0 -2px 5px rgba(200,190,196,.3)}
-.pc .hrt{position:absolute;right:54px;top:130px;z-index:3;width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font-size:34px;color:#7b1020;-webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3)}
-.pc .hrt svg.i{stroke-width:2.2}
-.pc .hrt.on{color:#d81e48}.pc .hrt.on svg.i{fill:#d81e48}
-.pc .bd{position:absolute;left:40px;right:40px;bottom:46px;z-index:2;display:flex;flex-direction:column;align-items:flex-start}
-.pc .tt{max-width:calc(100% + 20px);margin:0 -10px;padding:4px 10px;font:700 64px/1.05 var(--sans);color:#1b2a4e;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
-  text-shadow:0 0 3px rgba(255,255,255,.85),0 0 16px rgba(255,255,255,.85),0 0 34px rgba(255,255,255,.55)}
-.pc .tt .inum{font-size:24px;padding:5px 12px;margin-right:4px;vertical-align:middle;position:relative;top:-4px;text-shadow:none}
-.pc .lc{margin-top:28px;max-width:100%;display:flex;align-items:center;gap:14px;font:700 39px/44px var(--sans);color:#1b2a4e;text-shadow:0 0 12px rgba(255,255,255,.85)}
-.pc .lc span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.pc .lc svg.i{font-size:44px;color:#7b1020;stroke-width:1.9;margin-left:-3px}
-.pc .sp{margin-top:30px;max-width:100%;display:flex;align-items:center;gap:34px;font:700 36px/44px var(--sans);color:#1b2a4e;text-shadow:0 0 12px rgba(255,255,255,.85)}
-.pc .sp span{display:flex;align-items:center;gap:15px;white-space:nowrap}
-.pc .sp svg.i{font-size:44px;color:#7b1020;stroke-width:1.9;margin-left:-3px}
-.pc .ft{margin-top:58px;min-height:56px;display:flex;align-items:center}
-.pc .pr{font:700 56px/1 var(--sans);color:#7b1020;white-space:nowrap;text-shadow:0 0 14px rgba(255,255,255,.9)}
-.pc .pr small{font-size:28px;margin-left:6px;opacity:.85}
-.pc .ex{position:absolute;right:40px;bottom:44px;z-index:3;display:flex;align-items:center;gap:12px}
-.pc .tg,.pc .cam{height:60px;padding:0 21px 0 17px;border-radius:30px;display:flex;align-items:center;gap:10px;white-space:nowrap;font:700 25px/1 var(--sans);color:#4a1420}
-.pc .tg svg.i,.pc .cam svg.i{font-size:29px;color:#7b1020;stroke-width:2}
+button.st{cursor:pointer;font-family:var(--sans)}button.st:hover{filter:brightness(1.07)}/* малки стъклени бутони: любим (под статуса), вид сделка + снимки + ⋮ (долу вдясно, на нивото на цената) */
 .pm-stage[hidden]{display:none}
 .pm-stage{position:absolute;right:30px;top:150px;height:44px;padding:0 22px;border-radius:25px;display:flex;align-items:center;gap:10px;font:700 27px/1 var(--cond);color:#3a2a00;background:linear-gradient(180deg,#fff1cc,#f7dc9a);box-shadow:0 0 0 1.5px rgba(255,255,255,.6),0 0 14px rgba(255,214,120,.8)}
 .pm-stage.sold{color:#fff3dc;background:linear-gradient(180deg,#c8233f,#7a0f22);box-shadow:0 0 0 1.5px rgba(255,255,255,.5),0 0 16px rgba(200,35,63,.6)}
@@ -430,8 +372,6 @@ button.st{cursor:pointer;font-family:var(--sans)}button.st:hover{filter:brightne
 .pm-smenu button i{width:14px;height:14px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#7de86a,#1e9c1a 70%)}.pm-smenu button.y i{background:radial-gradient(circle at 35% 30%,#ffd36a,#b8780e 70%)}.pm-smenu button.r i{background:radial-gradient(circle at 35% 30%,#ff9aa6,#8e0d1f 70%)}.pm-smenu button.g i{background:radial-gradient(circle at 35% 30%,#c9bcb5,#7d6e68 70%)}
 .pm-smenu button.on{background:linear-gradient(180deg,#a3213a,#55071a);color:#fff3dc}
 .pm-smenu .pm-sm-h{padding:6px 14px 8px;font:700 14px/1 var(--cond);letter-spacing:.6px;text-transform:uppercase;color:#8a6a3a}
-.pc .mn{position:relative;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:32px;color:#7b1020}
-.pc .mn svg.i{stroke-width:3;fill:currentColor}
 /* папки: Тип → Строителство → Стаи */
 .plist.folders{padding:12px 24px 10px 21px}
 .fcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;margin:0 0 14px;padding:10px 14px;border-radius:22px;background:linear-gradient(180deg,#fffaf6,#fbece0);box-shadow:0 0 0 1px rgba(226,176,120,.55),0 0 14px rgba(255,226,190,.9)}
@@ -454,22 +394,6 @@ html.desk .fgrid{grid-template-columns:repeat(3,1fr)}
 
 /* компактен списък (бутон „Изглед списък“): малка снимка вляво, заглавие + място, цена, статус, ⋮ */
 :is(.plist.list,.fcards.list){gap:13px}
-:is(.plist.list,.fcards.list) .pc{height:120px;border-radius:28px}
-:is(.plist.list,.fcards.list) .pc .pp{inset:8px auto 8px 8px;width:184px;border-radius:21px}
-:is(.plist.list,.fcards.list) .pc .pp:after{background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
-:is(.plist.list,.fcards.list) .pc :is(.pid,.sp,.tg,.cam){display:none}
-:is(.plist.list,.fcards.list) .pc .hrt{left:14px;right:auto;top:14px;width:46px;height:46px;font-size:24px}
-:is(.plist.list,.fcards.list) .pc .bd{position:static;display:block}
-:is(.plist.list,.fcards.list) .pc .tt{position:absolute;left:206px;right:452px;top:16px;max-width:none;margin:0;padding:2px 4px;font-size:31px;line-height:1.2;-webkit-line-clamp:1;text-shadow:none}
-:is(.plist.list,.fcards.list) .pc .tt .inum{top:-2px}
-:is(.plist.list,.fcards.list) .pc .lc{position:absolute;left:206px;right:452px;top:66px;margin:0;gap:10px;font:400 23px/32px var(--sans);color:#3a2a30;text-shadow:none}
-:is(.plist.list,.fcards.list) .pc .lc svg.i{font-size:28px;margin-left:0}
-:is(.plist.list,.fcards.list) .pc .ft{position:absolute;right:274px;top:0;bottom:0;margin:0}
-:is(.plist.list,.fcards.list) .pc .pr{font-size:33px;text-shadow:none}
-:is(.plist.list,.fcards.list) .pc .pr small{font-size:19px}
-:is(.plist.list,.fcards.list) .pc .st{top:50%;right:78px;height:50px;margin-top:-25px;padding:0 15px;border-radius:25px;border-width:2px;font-size:21px;gap:8px}
-:is(.plist.list,.fcards.list) .pc .st i{width:14px;height:14px}
-:is(.plist.list,.fcards.list) .pc .ex{top:50%;right:12px;bottom:auto;margin-top:-30px}
 .plist .empty{padding:34px;border-radius:24px;text-align:center;font:400 26px/1.4 var(--cond);color:#5a0a12;background:rgba(255,248,242,.88);box-shadow:0 0 0 1px rgba(231,196,160,.6)}
 
 /* desktop for the properties page: header on top, filters left, results right */
@@ -481,10 +405,8 @@ html.desk .rbar{padding:16px 33px 0 33px}
 html.desk .plist{height:var(--lh,640px);overflow-y:auto;padding:12px 14px 10px 12px;scrollbar-width:thin;scrollbar-color:#c99a5a transparent}
 /* desktop: картите в две колони (същият дизайн, умален) */
 html.desk .plist:not(.list):not(.folders),html.desk .fcards:not(.list){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 20px;align-content:start}
-html.desk .plist:not(.list) .pc,html.desk .fcards:not(.list) .pc{zoom:.49}
 html.desk .plist .empty{grid-column:1/-1}
-html.desk :is(.plist,.fcards):not(.list) .pc :is(.tg,.cam){height:66px;font-size:28px;border-radius:33px}html.desk :is(.plist,.fcards):not(.list) .pc .mn{width:66px;height:66px}html.desk :is(.plist,.fcards):not(.list) .pc .tt .inum{font-size:32px}
-@media (hover:hover){.pc:hover,.ia:hover{transform:translateY(-2px);transition:transform .18s}}
+@media (hover:hover){.ia:hover{transform:translateY(-2px);transition:transform .18s}}
 
 /* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
 @view-transition{navigation:auto}
@@ -579,7 +501,6 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 .pa.hot{color:#fff;background:linear-gradient(180deg,#b02a45 0%,#83102a 42%,#5a0719 100%);
   box-shadow:0 0 0 2.5px #f0c27a,0 0 18px rgba(255,180,120,.7),inset 0 3px 4px rgba(255,170,180,.5),0 6px 12px rgba(80,10,20,.35)}
 .pa.hot svg.i{color:#fff}
-.pc{cursor:pointer}
 
 /* desktop: two columns inside one screen */
 html.desk .pwin .mscroll{overflow:hidden}
@@ -640,6 +561,16 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 <link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
 <link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
 <link rel="stylesheet" href="nd-card-property.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card1">
+<style>/* Картата е нарисувана в истински пиксели на екрана: обвивката отменя мащаба на платното 1024 px. */
+.ndw{display:block;min-width:0}
+.ndw>.ndp{zoom:var(--ndz,1)}
+.irw>.ndw{flex:0 0 973px;max-width:100%;scroll-snap-align:start}
+.isec.all .irw>.ndw{flex:none;width:auto}
+html.desk .plist.grp .irw>.ndw{flex-basis:527px}
+html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minmax(527px,1fr))!important}
+.ndw .ndp-card.ndp-nophoto .ndp-card-art{background:linear-gradient(160deg,#6b1a2c,#3a0712)}
+</style>
 <link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
 <link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
 <link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
@@ -647,6 +578,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 <script defer src="nd-card-nav.js?v=20261215nav3"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
+<link rel="stylesheet" href="nd-filters-card.css?v=20261217card2">
 </head>
 <body class="nd-frame nd-portfolio crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -938,6 +870,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 <script src="crm-video.js"></script>
 <script src="crm-publish.js?v=20261215tabs1"></script>
 <script src="../places.js"></script>
+<script src="nd-listing-card.js?v=20261217card1"></script>
 <script src="crm-imoti-tabs.js?v=20261215nav2"></script>
 <script src="crm-doclists.js?v=20261215nav3"></script>
 <script src="nd-photo-mark.js?v=20261215nav3"></script>
@@ -1039,6 +972,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
     });
   },{rootMargin:'240px 160px'}):null;
   function observeCovers(){
+    mountCards();
     if(covers)covers.disconnect();
     $('plist').querySelectorAll('img[data-cover]').forEach(function(el){
       if(covers)covers.observe(el);else bindCover(el);
@@ -1103,7 +1037,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
     if(desk){
       var vw=(root.clientWidth-(window.NDRAIL||0)),vh=innerHeight,BW=2072,BH=1200,k=Math.min(vw/BW,vh/BH),Wc=vw/k,Hc=vh/k,exH=Hc-BH,exW=Wc-BW;
       var Hh=330+Math.min(exH*.5,160),G=24+Math.min(exW*.15,80),xL=(Wc-2000-G)/2; /* шапката е малко по-ниска (380→330), блокът с имотите е по-висок (09.11) */
-      canvas.style.zoom=k;canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height=Hc+'px';canvas.style.paddingTop=Hh+'px';
+      canvas.style.zoom=k;root.style.setProperty('--ndz',String(1/k));canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height=Hc+'px';canvas.style.paddingTop=Hh+'px';
       top.style.height=Hh+'px';
       texts.forEach(function(o,i){o.el.style.top=((i?298:224)+(Hh-380)*.75)+'px'});
       var ph=Hh*1.55,pw=ph*1.777;photo.style.width=pw+'px';photo.style.left=(Wc-pw+20)+'px';photo.style.top=(30-.16*ph)+'px';
@@ -1116,7 +1050,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
     canvas.style.width=canvas.style.height=canvas.style.paddingTop='';top.style.height='';
     texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
     var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W,off=((root.clientWidth-(window.NDRAIL||0))-vw2)/2;
-    canvas.style.zoom=k2;canvas.style.marginLeft=(off/k2)+'px';
+    canvas.style.zoom=k2;root.style.setProperty('--ndz',String(1/k2));canvas.style.marginLeft=(off/k2)+'px';
     
     stage.style.paddingBottom='var(--nc-dock-h,62px)';
     
@@ -1221,7 +1155,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
   $('plist').addEventListener('scroll',function(e){var r=e.target;if(r.classList&&r.classList.contains('irw'))rowEdge(r)},true);
   $('plist').addEventListener('click',function(e){
     var x=e.target.closest('[data-xp]');if(x){if(x.closest('.isec.one'))return;var k=x.getAttribute('data-xp');xp[k]=!xp[k];render(applied);var s=$('plist').querySelector('[data-grp="'+k+'"]');if(s&&xp[k])s.scrollIntoView({behavior:'smooth',block:'start'});return}
-    var a=e.target.closest('[data-rs]');if(a){var r=a.parentNode.querySelector('.irw'),c=r.querySelector('.pc'),st=c?c.getBoundingClientRect().width*(r.clientWidth/r.getBoundingClientRect().width||1)+24:r.clientWidth*.8;
+    var a=e.target.closest('[data-rs]');if(a){var r=a.parentNode.querySelector('.irw'),c=r.querySelector('.ndw'),st=c?c.getBoundingClientRect().width*(r.clientWidth/r.getBoundingClientRect().width||1)+24:r.clientWidth*.8;
       r.scrollBy({left:(+a.getAttribute('data-rs'))*Math.max(st,Math.floor(r.clientWidth/st)*st),behavior:'smooth'})}});
 
   /* ---------- Папки: Тип → Строителство (Ново / Старо) → Стаи → карти (след избор на град и квартал) ---------- */
@@ -1260,28 +1194,33 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
     var fb=e.target.closest('[data-fold]');if(fb){var v=fb.getAttribute('data-fold').split(':');fold[v[0]]=v.slice(1).join(':');render(applied);return}
     var fc=e.target.closest('[data-fc]');if(fc){var lv=+fc.getAttribute('data-fc');if(lv<=0)fold={};else if(lv===1)fold={type:fold.type};else if(lv===2)fold={type:fold.type,build:fold.build};render(applied)}
   });
-  function cardHtml(p){
-      var st=p.stage==='Продаден'?'sold':(p.stage==='Депозиран'||p.stage==='Капариран'||p.status==='Резервиран')?'res':(p.status==='Чернова'||p.status==='Архивиран')?'drf':'';
-      var plot=p.type==='Парцел',has=function(v){return v!=null&&v!==''&&v!=='—'&&v!=='-'},
-          cnt=function(v,one,many){return esc(v)+' '+(String(v).trim()==='1'?one:many)};
-      var specs=(p.area?'<span>'+ic('maximize-2')+(plot?money(p.area):esc(p.area))+' кв.м</span>':'')+(plot?'':
-        (has(p.beds)?'<span>'+ic('bed-double')+cnt(p.beds,'спалня','спални')+'</span>':'')+
-        (has(p.baths)?'<span>'+ic('bath')+cnt(p.baths,'баня','бани')+'</span>':''));
-      var cid=p.code&&p.code!==p.id?p.code:String(p.id).slice(0,8),loc=[p.city,p.hood].filter(Boolean).join(', ');
-      return '<article class="pc" tabindex="0" data-id="'+p.id+'" aria-label="'+esc(p.title+(loc?', '+loc:''))+'">'+
-        (p.photos?'<div class="pp"><img data-cover="'+esc(p.img)+'" alt="" decoding="async"></div>':'<div class="pp no-photo">Без снимки</div>')+
-        '<span class="pid">ID: '+esc(cid)+'</span>'+
-        ((p.status==='Публикуван'||p.stage)?'<button type="button" class="st '+st+'" data-stg="'+p.id+'" aria-haspopup="menu" title="Статус на сделката"><i></i>'+esc(p.stage||p.status)+'<span class="cv">▾</span></button>':'<span class="st '+st+'"><i></i>'+esc(p.stage||p.status)+'</span>')+
-        (p.stage==='Депозиран'&&p.status==='Публикуван'?'<span class="st2"><i></i>Активен</span>':'')+
-        '<button class="hrt'+(favs[p.id]?' on':'')+'" data-fav="'+p.id+'" aria-pressed="'+!!favs[p.id]+'" aria-label="Любим имот">'+ic('heart')+'</button>'+
-        '<div class="bd">'+
-          '<h3 class="tt">'+(p.num?'<span class="inum">И#'+esc(p.num)+'</span> ':'')+esc(p.title)+'</h3>'+
-          '<p class="lc">'+ic('pin')+'<span>'+esc(loc)+'</span></p>'+
-          (specs?'<p class="sp">'+specs+'</p>':'')+
-          '<p class="ft"><span class="pr">'+priceText(p)+'</span></p></div>'+
-        '<div class="ex"><span class="tg">'+ic(p.deal==='rent'?'key-round':'tag')+(p.deal==='rent'?'Наем':'Продажба')+'</span>'+
-          '<span class="cam" title="Снимки">'+ic('camera')+p.photos+'</span>'+
-          '<button class="mn" data-menu="'+p.id+'" aria-label="Още действия">'+ic('ellipsis-vertical')+'</button></div></article>'}
+  /* Карта на обява: дизайнът е от Karta-imot.html (nd-listing-card.js / .css). Отваря имота, любими и снимките вървят по старите пътища. */
+  var cardRecs={};
+  function cardRec(p){
+    var plot=p.type==='Парцел',has=function(v){return v!=null&&v!==''&&v!=='—'&&v!=='-'},d=det[p.id];
+    var pics=(d&&d.gallery||[]).filter(function(x){return !x.video}).map(function(x,i){return {id:p.id+'-'+i,path:x.path,title:p.title}});
+    if(!pics.length&&p.img)pics=[{id:p.id+'-0',path:p.img,title:p.title}];
+    var floor=d&&has(d.floor)?d.floor:p.floor,rooms=d&&has(d.rooms)?d.rooms:p.rooms;
+    var facts=[
+      p.area?{icon:'feature-area',text:(plot?money(p.area):p.area)+' м²'}:null,
+      !plot&&has(rooms)?{icon:'stat-rooms-icon',text:rooms+(String(rooms).indexOf('+')<0?(String(rooms).trim()==='1'?' стая':' стаи'):'')}:null,
+      !plot&&has(floor)?{icon:'stat-floor-icon',text:'Етаж '+floor}:null,
+      p.expo?{icon:'south',text:p.expo}:(!plot&&has(p.baths)?{icon:'stat-bathrooms-icon',text:p.baths+(String(p.baths).trim()==='1'?' баня':' бани')}:null)
+    ].filter(Boolean);
+    var price='€ '+money(p.price)+(p.deal==='rent'&&p.price<20000?' / мес.':'');
+    return cardRecs[p.id]={id:p.id,title:p.title,location:[p.city,p.hood].filter(Boolean).join(', '),label:(has(p.build)?p.build:p.type)||'',price:p.price?price:'',
+      num:p.num||'',facts:facts,photos:pics,favorite:!!favs[p.id],variant:pics.length>1?'shumen':'sofia'};
+  }
+  function cardHtml(p){return '<div class="ndw"><div class="ndp">'+window.NDListingCard.html(cardRec(p))+'</div></div>'}
+  function mountCards(){
+    var box=$('plist');if(!box||!window.NDListingCard)return;
+    window.NDListingCard.mount(box,Object.keys(cardRecs).map(function(k){return cardRecs[k]}),{
+      resolve:function(path){return img(path)},
+      ensure:function(paths){return ensureMedia(paths)},
+      open:function(id,el){openProp(id,el)},
+      favorite:function(id,on){if(!!favs[id]!==on)toggleFavorite(id);paintFavorites()}
+    });
+  }
 
   function syncArchiveAddress(archive){
     var hash=archive?'#archive':'';
@@ -1317,12 +1256,6 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
   document.querySelectorAll('.vb').forEach(function(b){b.addEventListener('click',function(){
     view=b.getAttribute('data-v');document.querySelectorAll('.vb').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});render(applied)})});
 
-  $('plist').addEventListener('click',function(e){
-    var f=e.target.closest('[data-fav]');if(f){e.stopPropagation();toggleFavorite(f.dataset.fav);return}
-    var sg=e.target.closest('[data-stg]');if(sg){e.stopPropagation();var sp=props.filter(function(x){return x.id===sg.getAttribute('data-stg')})[0];if(sp)stageMenu(sg,sp);return}
-    var m=e.target.closest('[data-menu]');if(m){e.stopPropagation();var mp=props.filter(function(x){return x.id===m.getAttribute('data-menu')})[0];if(mp)editWhenReady(mp,false,function(){window.NDProps.edit(mp)});return}
-    var c=e.target.closest('.pc');if(c)openProp(c.getAttribute('data-id'),c)});
-  $('plist').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.classList.contains('pc'))e.target.click()});
 
   /* ---------- toast, header buttons, navigation ---------- */
   var t=$('toast'),timer;
@@ -1742,8 +1675,8 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
   });
   var favQueue=Promise.resolve();
   function paintFavorites(){
-    [].forEach.call(document.querySelectorAll('.hrt[data-fav],#pm-fav'),function(btn){
-      var id=btn.dataset.fav||(cur&&cur.id),on=!!favs[id];btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',String(on));
+    [].forEach.call(document.querySelectorAll('#plist .ndp-card,#pm-fav'),function(btn){
+      var card=btn.classList.contains('ndp-card'),id=card?btn.getAttribute('data-id'):(cur&&cur.id),on=!!favs[id];if(card){if(cardRecs[id])cardRecs[id].favorite=on;btn=btn.querySelector('.ndp-favorite');if(!btn)return}btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',String(on));
     });
     if(MORE&&MORE.fav)render(applied);
   }

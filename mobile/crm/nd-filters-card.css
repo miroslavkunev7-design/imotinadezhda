@@ -1,0 +1,49 @@
+/* Филтрите над картите на „Имоти“ – в стила на картата (nd-listing-card.css):
+   сатенено бордо, златна рамка, кремав текст, златни икони, шрифтове ND.
+   Пипат се само цветове, рамки и шрифтове – размерите и подредбата остават. */
+html body #stage#stage #canvas#canvas .iflow{--ndf-satin:
+    radial-gradient(ellipse 75% 34% at 24% 121%,transparent 51%,#e5556712 68%,#ffb29122 78%,#cc46600b 88%,transparent 100%),
+    radial-gradient(ellipse 65% 29% at 79% 77%,#a7204e59,transparent 83%),
+    linear-gradient(118deg,transparent 38%,#ff91880c 49%,#ffae8e0f 51%,transparent 58%,#16001528 80%,transparent),
+    radial-gradient(ellipse 99% 54% at 95% 47%,transparent 54%,#ed908d0d 68%,#ffae9b20 74%,#c9455d16 80%,transparent 96%),
+    linear-gradient(119deg,#330410 1%,#60091f 21%,#770d2a 33%,#530518 47%,#380412 60%,#520719 77%,#30030e 100%);
+  --ndf-glass:linear-gradient(145deg,#480719c9,#24020dc7);
+  --ndf-pill:linear-gradient(151deg,#550317 3%,#97334a 29%,#680820 50%,#3b0312 94%);
+  --ndf-gold:#ffdc94;--ndf-cream:#fff5e3;--ndf-icon:#ffe29d;
+  --ndf-cond:"CRM Condensed","ND Condensed",Arial,sans-serif;--ndf-sans:"ND Sans",Arial,sans-serif}
+
+/* панелът */
+html body #stage#stage #canvas#canvas .iflow .ipanel{background:var(--ndf-satin)!important;border:1px solid var(--ndf-gold)!important;border-radius:16px!important;
+  box-shadow:0 0 0 1px #ffdfa357,0 6px 19px #25010c8c,inset 0 1px 1px #fff7ec59!important;color:var(--ndf-cream)!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel::before,html body #stage#stage #canvas#canvas .iflow .ipanel::after{display:none!important}
+html body #stage#stage #canvas#canvas .iflow .iribbon{display:none!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel .chips,html body #stage#stage #canvas#canvas .iflow .ipanel .chip::before,html body #stage#stage #canvas#canvas .iflow .ipanel .chip::after{background:none!important;box-shadow:none!important}
+html body #stage#stage #canvas#canvas .iflow .ititle{background:none!important;color:var(--ndf-cream)!important;font-family:var(--ndf-cond)!important;text-shadow:0 1px 2px #1c0008a6!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel .i,html body #stage#stage #canvas#canvas .iflow .iacts .i,html body #stage#stage #canvas#canvas .iflow .rbar .i{color:var(--ndf-icon)!important;stroke:var(--ndf-icon)!important}
+
+/* полета: търсене и падащи менюта */
+html body #stage#stage #canvas#canvas .iflow .ipanel .fld,html body #stage#stage #canvas#canvas .iflow .ipanel .i-more{background:var(--ndf-glass)!important;border:1px solid #ffdfa485!important;
+  box-shadow:0 1px 4px #2103093d,inset 0 1px #fff2db23!important;color:var(--ndf-cream)!important;border-radius:12px!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel .fld input{background:transparent!important;color:var(--ndf-cream)!important;font-family:var(--ndf-sans)!important;-webkit-text-fill-color:var(--ndf-cream)!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel .fld input::placeholder{color:#fff5e3b3!important;-webkit-text-fill-color:#fff5e3b3!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel .flab{color:#ffe7c2cc!important;font-family:var(--ndf-sans)!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel .val,html body #stage#stage #canvas#canvas .iflow .ipanel .imtx{color:var(--ndf-cream)!important;font-family:var(--ndf-cond)!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel .fld:focus-within,html body #stage#stage #canvas#canvas .iflow .ipanel .i-more:focus-visible{outline:2px solid var(--ndf-gold)!important;outline-offset:2px!important}
+html body #stage#stage #canvas#canvas .iflow .ipanel select option{background:#3b0312;color:var(--ndf-cream)}
+
+/* Продажби / Наеми, Търси, Изчисти */
+html body #stage#stage #canvas#canvas .iflow .deal .dl,html body #stage#stage #canvas#canvas .iflow .ipanel .i-clear{background:var(--ndf-glass)!important;border:1px solid #ffdfa485!important;color:var(--ndf-cream)!important;
+  font-family:var(--ndf-cond)!important;box-shadow:0 1px 4px #2103093d,inset 0 1px #fff2db23!important}
+html body #stage#stage #canvas#canvas .iflow .deal .dl.on,html body #stage#stage #canvas#canvas .iflow .ipanel .i-go{background:var(--ndf-pill)!important;border:1px solid var(--ndf-gold)!important;color:var(--ndf-cream)!important;
+  font-family:var(--ndf-cond)!important;box-shadow:inset 0 0 0 .75px #ffdf9bbd,inset 0 1px 3px #ffd0c859,0 2px 6px #28010c61!important}
+html body #stage#stage #canvas#canvas .iflow .deal{background:transparent!important;border:0!important;box-shadow:none!important}
+
+/* бързи действия над филтрите */
+html body #stage#stage #canvas#canvas .iflow .iacts .ia{background:var(--ndf-satin)!important;border:1px solid #efd19be3!important;color:var(--ndf-cream)!important;font-family:var(--ndf-cond)!important;
+  box-shadow:0 0 0 1px #ffe0ad30,0 4px 14px #23021177!important;border-radius:12px!important}
+html body #stage#stage #canvas#canvas .iflow .iacts .ia.on{border-color:var(--ndf-gold)!important;box-shadow:inset 0 0 0 .75px #ffdf9bbd,0 0 0 1px #ffdfa357,0 6px 19px #25010c8c!important}
+
+/* „Намерени имоти“ и превключвателят карти/списък */
+html body #stage#stage #canvas#canvas .iflow .rbar .found{color:#6b1a2c!important;font-family:var(--ndf-cond)!important}
+html body #stage#stage #canvas#canvas .iflow .rbar .vb{background:var(--ndf-glass)!important;border:1px solid #ffdfa485!important;color:var(--ndf-cream)!important;border-radius:10px!important}
+html body #stage#stage #canvas#canvas .iflow .rbar .vb.on{background:var(--ndf-pill)!important;border-color:var(--ndf-gold)!important}
