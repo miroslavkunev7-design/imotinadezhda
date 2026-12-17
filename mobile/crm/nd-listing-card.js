@@ -294,6 +294,7 @@
     bg.style.cssText = "position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(165deg,#240a1d79,#1c101d55 43%,#160e1bc4),#211719 url(assets/nd-card-bg.webp) center / cover no-repeat";
     document.body.insertBefore(bg, document.body.firstChild);
     [document.body, st, cv].forEach(function (el) { el.style.setProperty("background", "transparent", "important"); });
+    document.documentElement.classList.add("nd-cardbg");
   }
   var live = [];
   function mount(container, records, cfg) {

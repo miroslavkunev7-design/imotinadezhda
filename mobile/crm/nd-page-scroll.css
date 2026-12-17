@@ -3,3 +3,11 @@
 html.desk body #stage#stage #canvas#canvas :is(#bgrid,#olist,#nc-main,.ocols,.oflow,.bflow,.flow,.cgrid,.plist,.iflow,.icol){max-height:none!important;height:auto!important;overflow:visible!important}
 html.desk body #stage#stage #canvas#canvas .ocols{align-items:start!important}
 html.desk body #stage#stage #canvas#canvas #odet{position:sticky!important;top:12px!important;align-self:start!important}
+
+/* Без червения/светлия панел под картите: картите стоят направо на фона (телефон и компютър).
+   Отворената карта (#odet) запазва своя фон. */
+body #stage#stage #canvas#canvas :is(.flow,.oflow,.bflow,.iflow,.ocols,#olist,#bgrid,.cgrid,.plist,.v3-glass):not(#odet){background:none!important;box-shadow:none!important;border-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body #stage#stage #canvas#canvas :is(.flow,.oflow,.bflow,.iflow,.ocols,#olist,#bgrid,.v3-glass)::before,
+body #stage#stage #canvas#canvas :is(.flow,.oflow,.bflow,.iflow,.ocols,#olist,#bgrid,.v3-glass)::after{background:none!important;box-shadow:none!important;border:0!important}
+/* на страниците с новата карта – без допълнителния слой върху фона */
+html.nd-cardbg body #stage#stage::before,html.nd-cardbg body #stage#stage::after{display:none!important}
