@@ -789,10 +789,10 @@ html.desk .fwin .mscroll{overflow:hidden}
 <script defer src="nd-card-nav.js?v=20261217r1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-listing-card.css?v=20261217card9">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card10">
 <style>#olist>.ndw{min-width:0;width:100%;flex:none}#olist>.ndw+.ndw{margin-top:0}html.desk body #stage#stage #canvas#canvas #olist:has(>.ndw){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:20px!important;align-content:start!important}</style>
-<script src="nd-listing-card.js?v=20261217card9"></script>
-<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s9">
+<script src="nd-listing-card.js?v=20261217card10"></script>
+<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s10">
 </head>
 <body class="nd-frame nd-firms crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1095,7 +1095,7 @@ html.desk .fwin .mscroll{overflow:hidden}
       return (c.name+' '+catOf(c.cat).label+' '+(c.address||'')+' '+cityOf(c)+' '+(c.phone||'')+' '+(c.email||'')+' '+c.emps.map(function(e){return [e.name,e.phone,e.email].join(' ')}).join(' ')).toLocaleLowerCase('bg').indexOf(q)>=0});
     $('olist').innerHTML=list.length?list.map(function(c){return window.NDListingCard.wrap(companyRec(c))}).join('')
       :'<div class="empty">Няма компании по избраните критерии.</div>';
-    window.NDListingCard.mount($('olist'),list.map(companyRec),{open:function(id){select(id,true)},panel:companyPanel});
+    window.NDListingCard.mount($('olist'),list.map(companyRec),{open:function(id){select(id,true)}});
     sizeCards();
   }
   function renderDet(){

@@ -162,7 +162,7 @@
     function schedule() {
       clearTimeout(autoT);
       if (!playing || held || !visible || !gallery) return;
-      autoT = setTimeout(function () { move(1, true); }, 4500);
+      autoT = setTimeout(function () { move(1, true); }, 3000);
     }
     function preload() {
       if (!gallery || !visible) return;
@@ -187,9 +187,10 @@
     function toggle(force) {
       var on = force != null ? force : !more;
       var wrapEl = el.closest(".ndw");
-      if (!on) { if (more) { more.remove(); more = null; } el.classList.remove("ndp-expanded"); el.setAttribute("aria-expanded", "false"); unfloat(wrapEl); if (fit) { fit = false; paint(); } return; }
+      if (!on) { if (more) { if (more.remove) more.remove(); more = null; } el.classList.remove("ndp-expanded"); el.setAttribute("aria-expanded", "false"); unfloat(wrapEl); if (fit) { fit = false; paint(); } return; }
       var host = el.parentElement; if (!host) return;
       [].forEach.call(document.querySelectorAll("article.ndp-card.ndp-expanded"), function (o) { if (o !== el && o._ndCard) o._ndCard.collapse(); });
+      if (!cfg.panel) { el.classList.add("ndp-expanded"); el.setAttribute("aria-expanded", "true"); more = true; if (!fit) { fit = true; paint(); } float(wrapEl, el); return; }
       var data = cfg.panel(rec.id) || {}, tabs = (data.tabs || []).filter(function (t) { return t && (t.rows && t.rows.length || t.text || t.docs); });
       more = document.createElement("div"); more.className = "ndp-more"; more.setAttribute("role", "region"); more.setAttribute("aria-label", "Информация: " + rec.title);
       var body = function (t) {
@@ -255,9 +256,10 @@
       });
     }
     var open = el.querySelector(".ndp-card-open");
+    if (open) { open.setAttribute("aria-label", "Разгъни картата"); open.title = "Разгъни картата"; }
     if (open) open.addEventListener("click", function (e) {
       e.stopPropagation();
-      if (cfg.panel) { toggle(); var tt = more ? "Свий картата" : "Разгъни картата"; open.setAttribute("aria-label", tt); open.title = tt; open.setAttribute("aria-pressed", String(!!more)); return; }
+      if (true) { toggle(); var tt = more ? "Свий картата" : "Разгъни картата"; open.setAttribute("aria-label", tt); open.title = tt; open.setAttribute("aria-pressed", String(!!more)); return; }
       fit = !fit;
       var t = fit ? "Върни прелятата снимка" : "Покажи цялата снимка в картата";
       open.setAttribute("aria-label", t); open.title = t; open.setAttribute("aria-pressed", String(fit));

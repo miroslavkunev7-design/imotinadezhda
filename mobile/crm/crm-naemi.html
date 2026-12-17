@@ -891,10 +891,10 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <script defer src="nd-card-nav.js?v=20261217r1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-listing-card.css?v=20261217card9">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card10">
 <style>#olist>.ndw{min-width:0;width:100%;flex:none}#olist>.ndw+.ndw{margin-top:0}html.desk body #stage#stage #canvas#canvas #olist:has(>.ndw){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:20px!important;align-content:start!important}</style>
-<script src="nd-listing-card.js?v=20261217card9"></script>
-<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s9">
+<script src="nd-listing-card.js?v=20261217card10"></script>
+<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s10">
 </head>
 <body class="nd-frame nd-rent crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1380,7 +1380,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     renderStats(base);
     $('olist').innerHTML=list.length?list.map(function(r){return window.NDListingCard.wrap(rentRec(r))}).join('')
       :'<div class="empty" role="status">'+(rentalState==='loading'?'Зареждане на наемите…':rentalState==='error'?'Наемите не се заредиха. Обновете страницата и опитайте отново.':rents.length?'Няма наеми по избраните критерии.':'Все още няма добавени наеми. Натиснете „Нов наем“.')+'</div>';
-    if(list.length)window.NDListingCard.mount($('olist'),list.map(rentRec),{open:function(id){select(id,true)},panel:rentPanel,doc:function(id,d){ndOpenFile(d&&d.path)}});
+    if(list.length)window.NDListingCard.mount($('olist'),list.map(rentRec),{open:function(id){select(id,true)}});
     sizeCards();
   }
 
