@@ -646,9 +646,10 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 <script defer src="nd-card-nav.js?v=20261215nav3"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-listing-card.css?v=20261217card3">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card4">
 <style>.bgrid>.ndw{min-width:0;width:100%}</style>
-<script src="nd-listing-card.js?v=20261217card3"></script>
+<script src="nd-listing-card.js?v=20261217card4"></script>
+<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s1">
 </head>
 <body class="nd-frame nd-team crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -954,7 +955,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     if(desk){
       var vw=(root.clientWidth-(window.NDRAIL||0)),vh=innerHeight,BW=2072,BH=1230,k=Math.min(vw/BW,vh/BH),Wc=vw/k,Hc=vh/k,exH=Hc-BH,exW=Wc-BW;
       var Hh=360+Math.min(exH*.5,160),xL=24+Math.min(exW*.5,200);
-      canvas.style.zoom=k;canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height=Hc+'px';canvas.style.paddingTop=Hh+'px';
+      canvas.style.zoom=k;canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height='';canvas.style.minHeight=Hc+'px';canvas.style.paddingTop=Hh+'px';
       top.style.height=Hh+'px';
       texts.forEach(function(o){o.el.style.top=(o.top-20+(Hh-360)*.75)+'px'});
       var ph=Hh*1.25,pw=ph*2.02;photo.style.width=pw+'px';photo.style.left=(Wc-pw+10)+'px';photo.style.top=(Hh-ph+6)+'px';
@@ -964,7 +965,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
       stage.style.paddingBottom='0px';
       
     }else{
-      canvas.style.width=canvas.style.height=canvas.style.paddingTop='';top.style.height='';
+      canvas.style.width=canvas.style.height=canvas.style.minHeight=canvas.style.paddingTop='';top.style.height='';
       texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
       var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W,off=((root.clientWidth-(window.NDRAIL||0))-vw2)/2;
       canvas.style.zoom=k2;canvas.style.marginLeft=(off/k2)+'px';render();

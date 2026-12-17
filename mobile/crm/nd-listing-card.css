@@ -271,3 +271,7 @@
 
 /* CRM: снимка, която още се зарежда или липсва – само сатенът на картата */
 .ndp-card .ndp-image:not([src]),.ndp-card .ndp-fit-image:not([src]){visibility:hidden}
+
+/* Windows и екрани с обикновена плътност: текстът и снимките – както на iPhone и Mac */
+.ndp{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision;font-synthesis:none}
+@media (max-resolution:1.49dppx){.ndp .shumen .ndp-frame .ndp-image,.ndp .ndp-card .ndp-image{filter:none!important}}

@@ -1,0 +1,5 @@
+/* CRM на компютър: без вътрешен скрол в панелите – превърта се цялата страница.
+   Отворената карта вдясно (#odet) остава видима, докато списъкът се превърта. */
+html.desk body #stage#stage #canvas#canvas :is(#bgrid,#olist,#nc-main,.ocols,.oflow,.bflow,.flow,.cgrid,.plist,.iflow,.icol){max-height:none!important;height:auto!important;overflow:visible!important}
+html.desk body #stage#stage #canvas#canvas .ocols{align-items:start!important}
+html.desk body #stage#stage #canvas#canvas #odet{position:sticky!important;top:12px!important;align-self:start!important}

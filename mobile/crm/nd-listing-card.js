@@ -249,8 +249,22 @@
   }
   var zt = 0;
   window.addEventListener("resize", function () { clearTimeout(zt); zt = setTimeout(function () { live.forEach(function (c) { if (c.el.isConnected && c.el.parentElement && c.el.parentElement.classList.contains("ndp")) unzoom(c.el.parentElement); }); }, 120); });
+  /* Фонът от файла на картата (вечерната снимка) под картите – на всяка страница с карти. */
+  var bgDone = 0;
+  function pageBg() {
+    if (bgDone) return; bgDone = 1;
+    var st = document.getElementById("stage"), cv = document.getElementById("canvas");
+    if (!st || !cv) return;
+    /* като във файла: снимката стои неподвижно зад страницата (fixed), не се разтяга по височината ѝ */
+    var bg = document.createElement("div");
+    bg.className = "ndp-page-bg"; bg.setAttribute("aria-hidden", "true");
+    bg.style.cssText = "position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(165deg,#240a1d79,#1c101d55 43%,#160e1bc4),#211719 url(assets/nd-card-bg.webp) center / cover no-repeat";
+    document.body.insertBefore(bg, document.body.firstChild);
+    [document.body, st, cv].forEach(function (el) { el.style.setProperty("background", "transparent", "important"); });
+  }
   var live = [];
   function mount(container, records, cfg) {
+    pageBg();
     defs(); cfg = cfg || {};
     live = live.filter(function (c) { if (c.el.isConnected) return true; c.card.stop(); return false; });
     var byId = {}; (records || []).forEach(function (r) { byId[String(r.id)] = r; });
