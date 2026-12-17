@@ -6,6 +6,10 @@
       grid-auto-rows:max-content!important;
       align-content:start!important;
     }
+    /* Клиенти на компютър: картите са малко по-малки – по 3 на ред */
+    html.desk body.nd-clients #stage #canvas .cgrid:not(.off):not([hidden]) {
+      grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    }
   }
   /* Keep the native swipe and arrow controls. No partial tile at the far edge. */
   html body.nd-portfolio #stage #canvas .plist.grp:not(.list) .isec:not(.all) .irw {

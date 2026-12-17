@@ -468,7 +468,10 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 <link rel="stylesheet" href="nd-listing-card.css?v=20261217card3">
-<style>.cgrid>.ndw{min-width:0;width:100%}html:not(.desk) .cgrid>.ndw{width:973px;max-width:100%}</style>
+<style>.cgrid>.ndw{min-width:0;width:100%}html:not(.desk) .cgrid>.ndw{width:880px;max-width:90%;margin-inline:auto}
+/* компютър: превърта се цялата страница, не панелът; картите на клиенти – по 3 на ред (малко по-малки) */
+html.desk body #stage#stage #canvas#canvas :is(.flow,.cpanel,.cgrid,.cgrid:not(.off):not([hidden])){height:auto!important;max-height:none!important;overflow:visible!important}
+html.desk body #stage#stage #canvas#canvas .cgrid:not(.off):not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))!important}</style>
 <script src="nd-listing-card.js?v=20261217card3"></script>
 </head>
 <body class="nd-frame nd-clients crm-shell crm-collection">
@@ -812,7 +815,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     var vw=(root.clientWidth-(window.NDRAIL||0)),vh=innerHeight,BW=2072,BH=1190;
     var k=Math.min(vw/BW,vh/BH),Wc=vw/k,Hc=vh/k,exH=Hc-BH,exW=Wc-BW;
     var Hh=345+Math.min(exH*.5,160),G=24+Math.min(exW*.15,80),xL=(Wc-2000-G)/2; /* шапката е малко по-ниска (395→345), блокът с клиентите е по-висок (09.11) */
-    canvas.style.zoom=k;canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height=Hc+'px';canvas.style.paddingTop=Hh+'px';
+    canvas.style.zoom=k;canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height='';canvas.style.minHeight=Hc+'px';canvas.style.paddingTop=Hh+'px';
     ctop.style.height=Hh+'px';
     /* 11.11: заглавието не се качва върху логото на нисък екран – най-малко 14 под долния ръб на логото */
     var lg=ctop.querySelector('.logo-link'),lgB=lg?(lg.offsetTop+lg.offsetHeight+14):0,sh=(Hh-395)*.75;
@@ -828,7 +831,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
     fitModal();
   }
   function clearDesk(){
-    canvas.style.width=canvas.style.height=canvas.style.paddingTop=canvas.style.paddingBottom='';ctop.style.height='';
+    canvas.style.width=canvas.style.height=canvas.style.minHeight=canvas.style.paddingTop=canvas.style.paddingBottom='';ctop.style.height='';
     ctexts.forEach(function(o){o.el.style.top=o.top+'px'});
     cphoto.style.width=cphoto.style.left=cphoto.style.top='';cctrls.forEach(function(el){el.style.left=''});
   }

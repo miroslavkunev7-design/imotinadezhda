@@ -556,6 +556,9 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 html.desk .plist.grp .irw>.ndw{flex-basis:527px}
 html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minmax(527px,1fr))!important}
 .ndw .ndp-image:not([src]){visibility:hidden}
+/* компютър: картите не се превъртат в панел – превърта се цялата страница */
+html.desk body #stage#stage #canvas#canvas #plist{height:auto!important;max-height:none!important;overflow:visible!important}
+html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto!important;max-height:none!important;overflow:visible!important}
 .ndw .ndp-card.ndp-nophoto .ndp-card-art{background:linear-gradient(160deg,#6b1a2c,#3a0712)}
 </style>
 <link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
@@ -1024,7 +1027,7 @@ html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minma
     if(desk){
       var vw=(root.clientWidth-(window.NDRAIL||0)),vh=innerHeight,BW=2072,BH=1200,k=Math.min(vw/BW,vh/BH),Wc=vw/k,Hc=vh/k,exH=Hc-BH,exW=Wc-BW;
       var Hh=330+Math.min(exH*.5,160),G=24+Math.min(exW*.15,80),xL=(Wc-2000-G)/2; /* шапката е малко по-ниска (380→330), блокът с имотите е по-висок (09.11) */
-      canvas.style.zoom=k;canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height=Hc+'px';canvas.style.paddingTop=Hh+'px';
+      canvas.style.zoom=k;canvas.style.marginLeft='0px';canvas.style.width=Wc+'px';canvas.style.height='';canvas.style.minHeight=Hc+'px';canvas.style.paddingTop=Hh+'px';
       top.style.height=Hh+'px';
       texts.forEach(function(o,i){o.el.style.top=((i?298:224)+(Hh-380)*.75)+'px'});
       var ph=Hh*1.55,pw=ph*1.777;photo.style.width=pw+'px';photo.style.left=(Wc-pw+20)+'px';photo.style.top=(30-.16*ph)+'px';
@@ -1034,7 +1037,7 @@ html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minma
       
       return;
     }
-    canvas.style.width=canvas.style.height=canvas.style.paddingTop='';top.style.height='';
+    canvas.style.width=canvas.style.height=canvas.style.minHeight=canvas.style.paddingTop='';top.style.height='';
     texts.forEach(function(o){o.el.style.top=o.top+'px'});photo.style.width=photo.style.left=photo.style.top='';ctrls.forEach(function(el){el.style.left=''});
     var vw2=(root.clientWidth-(window.NDRAIL||0)),k2=vw2/W,off=((root.clientWidth-(window.NDRAIL||0))-vw2)/2;
     canvas.style.zoom=k2;canvas.style.marginLeft=(off/k2)+'px';
