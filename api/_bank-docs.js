@@ -87,7 +87,7 @@ async function translateChunk(deps, chunk, info, target, aiMs) {
   const body = chunk.filter((p) => !scanned.includes(p)).map((p) => "=== СТРАНИЦА " + p.n + " ===\n" + p.text).join("\n\n");
   for (const p of scanned) parts.push({ text: "=== СТРАНИЦА " + p.n + " (сканирана – прочети я от приложения файл) ===" }, { inline_data: { mime_type: "application/pdf", data: (await pagePdf(info.buf, p.n)).toString("base64") } });
   parts.push({ text: (body ? body + "\n\n" : "") + "Преведи горните страници на " + tgt + ". " + (tgt === "български" ? RULES : RULES.replace(/български/g, tgt).replace(/на кирилица по звучене/g, "както са в оригинала")) +
-    " Върни САМО JSON: {\"source_language\": ISO кодовете на ВСИЧКИ езици в оригинала, разделени със запетая (напр. \"nl\" или \"bg,en\"), \"pages\": [{\"n\": номер на страницата, \"text\": преведеният текст на страницата}]}." });
+    " Върни САМО JSON: {\"source_language\": ISO кодовете на ВСИЧКИ езици в оригинала, разделени със запетая (напр. \"nl\" или \"bg,en\"), \"pages\": [{\"n\": номер на страницата, \"text\": преведеният текст на страницата}]} – по един елемент за ВСЯКА страница от входа, със същия номер; никога не обединявай две страници в една." });
   let last = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const t = await deps.gemini(parts, { json: true, budgetMs: aiMs });
@@ -98,7 +98,18 @@ async function translateChunk(deps, chunk, info, target, aiMs) {
     const numMiss = chunk.filter((p) => byN[p.n] && !scanned.includes(p)).reduce((a, p) => a.concat(numbersMissing(p.text, byN[p.n])), []);
     last = { lang: String((j && j.source_language) || ""), pages: chunk.map((p) => ({ n: p.n, text: byN[p.n] || "" })), missing: miss, numbers_missing: numMiss };
     if (!miss.length && numMiss.length <= 1) break;
-    parts.push({ text: "ВНИМАНИЕ: в предишния опит липсваха страници " + miss.join(", ") + (numMiss.length ? " и числа " + numMiss.slice(0, 20).join(", ") : "") + ". Преведи отново ВСИЧКИ страници изцяло." });
+    parts.push({ text: "ВНИМАНИЕ: в предишния опит липсваха страници " + miss.join(", ") + (numMiss.length ? " и числа " + numMiss.slice(0, 20).join(", ") : "") + ". Преведи отново ВСИЧКИ страници изцяло – всяка страница е ОТДЕЛЕН елемент в \"pages\" със своя номер, не ги обединявай." });
+  }
+  /* AI понякога слива кратки страници в една (на живо: стр. 10–12 от 12-странична декларация). Липсващите се превеждат
+     поотделно – по една страница на заявка. */
+  if (last && last.missing.length && chunk.length > 1) {
+    const solo = await Promise.allSettled(last.missing.map((n) => translateChunk(deps, chunk.filter((p) => p.n === n), info, target, aiMs)));
+    solo.forEach((s) => {
+      if (s.status !== "fulfilled") return;
+      s.value.pages.forEach((sp) => { if (sp.text.trim()) { const k = last.pages.findIndex((x) => x.n === sp.n); if (k >= 0) last.pages[k] = sp; last.missing = last.missing.filter((m) => m !== sp.n); } });
+      last.numbers_missing = last.numbers_missing.concat(s.value.numbers_missing);
+      if (!last.lang && s.value.lang) last.lang = s.value.lang;
+    });
   }
   return last;
 }

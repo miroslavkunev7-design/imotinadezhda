@@ -206,6 +206,15 @@ const STATEMENT = [
     assert.strictEqual(r2.status, "done"); assert.strictEqual(r2.translated_pages, 12);
   });
 
+  await t("B9 AI слива кратки страници (стр. 10–12 → 9): липсващите се превеждат поотделно, нищо не остава „нечетливо“", async () => {
+    const env = makeCtx(), prev = gemImpl; const pages = []; for (let k = 1; k <= 12; k++) pages.push("Pagina " + k + " belasting " + k + "11,00");
+    gemImpl = async (o) => { const r = JSON.parse(await prev(o)); if (r.pages.length > 1) { const tail = r.pages.filter((p) => p.n >= 10); if (tail.length) { const first = r.pages.find((p) => p.n === 9) || r.pages[0]; first.text += "\n" + tail.map((p) => p.text).join("\n"); r.pages = r.pages.filter((p) => p.n < 10); } } return JSON.stringify(r); };
+    let r; try { r = await call(env, "documents.translate", { path: env.put("ted-chat/2026-12/m.pdf", await textPages(pages)), name: "m.pdf", mime: "application/pdf", max_ms: 240000 }); } finally { gemImpl = prev; }
+    assert.strictEqual(r.status, "done"); const all = (await BANK.pdfPages(env.files.get(r.path))).pages.map((p) => p.text).join("\n");
+    assert.ok(!/нечетлива/.test(all), "има „нечетлива“ страница"); for (const n of [10, 11, 12]) assert.ok(all.includes("[BG] Pagina " + n + " belasting"), "стр. " + n);
+    assert.ok(!r.warnings.some((w) => /без превод/.test(w)), r.warnings.join(" | "));
+  });
+
   for (const r of results) console.log(r[0] + "  " + r[1] + (r[2] ? "\n      " + r[2] : ""));
   const failed = results.filter((r) => r[0] === "FAIL").length;
   console.log("\n" + (results.length - failed) + "/" + results.length + " минаха");
