@@ -183,7 +183,7 @@
       "maxDuration": 60
     },
     "api/tools.js": {
-      "maxDuration": 120,
+      "maxDuration": 300,
       "includeFiles": "api/_vendor/**"
     },
     "api/email.js": {

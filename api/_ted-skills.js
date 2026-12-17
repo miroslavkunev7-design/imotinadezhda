@@ -578,6 +578,117 @@ async function gwImage(prompt, src, aspect, deadline) {
   return lastErr || { ok: false, err: "няма време за резервния модел" };
 }
 
+/* ---------- /translate-for-bank и /analyze-company-finances (api/_bank-docs.js, api/_finance.js) ---------- */
+const BANK = require("./_bank-docs.js"), FIN = require("./_finance.js");
+const TOOL_BUDGET = () => Math.max(45000, (Number(process.env.TED_TOOL_BUDGET_MS) || 62000));
+const jobPath = (id) => "ted/jobs/" + String(id).replace(/[^a-z0-9-]/gi, "") + ".json";
+async function translateForBank(ctx, i) {
+  const t0 = Date.now(), gem = (parts, o) => gemini(parts, o);
+  let job;
+  if (i.job_id) { job = JSON.parse((await readBytes(ctx, jobPath(i.job_id))).toString("utf8")); }
+  else {
+    const s0 = chatSources(i)[0]; if (!s0) throw new ToolError("Подай doc_id (документ от CRM) или path от ATTACHMENTS (файл от чата).");
+    const src = await loadSource(ctx, s0);
+    if (src.info.kind === "other") throw new ToolError("Форматът не се превежда: " + (src.info.mime || "неизвестен") + ". Качете PDF, JPG или PNG.");
+    job = { v: 1, id: crypto_.randomUUID(), name: src.name, src: s0, client_id: i.client_id || (src.doc && src.doc.client_id) || null, client_name: i.client_name || null, title: i.title || null, header_doc_id: i.header_doc_id || null, header_path: i.header_path || null, target: i.target || "bg", append_original: !!i.append_original, done: {}, langs: [], warnings: [], started: new Date().toISOString() };
+  }
+  const src = await loadSource(ctx, job.src);
+  try { await BANK.translateStep({ gemini: gem }, job, src.info, TOOL_BUDGET() - (Date.now() - t0) - 25000); }
+  catch (e) { if (e instanceof ToolError) throw e; throw new ToolError(e.message || String(e), e.status || 502); }
+  const doneN = Object.keys(job.done).length;
+  if (!BANK.jobComplete(job)) {
+    await uploadBytes(ctx, jobPath(job.id), Buffer.from(JSON.stringify(job)), "application/json");
+    return { status: "in_progress", job_id: job.id, translated_pages: doneN, total_pages: job.total, language: job.langs.join(", ") || null, next: "Извикай documents.translate отново с job_id=\"" + job.id + "\", за да продължи. Кажи на служителя колко страници са готови." };
+  }
+  let header = null;
+  if (job.header_doc_id || job.header_path) { try { header = (await loadSource(ctx, job.header_doc_id ? { doc_id: job.header_doc_id } : { path: job.header_path })).info; } catch (e) { job.warnings.push("Шапката не се зареди: " + e.message); } }
+  const base = String(job.name || "документ").replace(/\.\w+$/, "");
+  const out = await BANK.renderTranslation(job, { header, title: "Превод – " + base });
+  if (job.append_original && src.info.kind !== "other") { const d = await loadPdf(out.buf); out.pages += await appendDoc(d, src.info); out.buf = Buffer.from(await d.save()); }
+  const client = job.client_id ? await row(ctx, "clients", job.client_id).catch(() => null) : job.client_name ? await clientOf(ctx, null, job.client_name).catch(() => null) : null;
+  const name = safeName(job.title || ("Превод – " + base)) + ".pdf", p = artPath(client, name);
+  await uploadBytes(ctx, p, out.buf, "application/pdf");
+  const art = await registerArtifact(ctx, client, name, p, out.buf.length, "application/pdf", "Преводи", "Тед преведе „" + job.name + "“ (" + out.band + ")");
+  return Object.assign({ status: "done", heading: out.band, pages: out.pages, source_pages: job.total, translated_pages: job.total, source_language: (job.codes || [])[0] || null, warnings: job.warnings.slice(0, 12), client: client ? { id: client.id, name: client.name } : null }, art);
+}
+/* вида на документа по текста: извлечение / фактури / декларация */
+function docKind(pages) {
+  const t = pages.slice(0, 3).map((p) => p.text).join("\n");
+  if (/Извлечение от|извлечение от разплащателна|Начално салдо|Общо плащания/i.test(t)) return "statement";
+  if (/данъчна декларация|Данъчен отчет|Облагаем доход|данък върху доходите/i.test(t)) return "declaration";
+  if (/Номер на фактура|Общо без ДДС/i.test(t)) return "invoices";
+  return "other";
+}
+function declNumbers(text) {
+  const n = (re) => { const m = re.exec(text); return m ? Number(m[1].replace(/\./g, "").replace(",", ".")) : null; };
+  const year = (/декларацията за данък върху доходите за (\d{4})/.exec(text) || /за (\d{4}) г\./.exec(text) || [])[1];
+  const revenue = n(/Нетен оборот\s+([\d.]+)/), costs = n(/Общо разходи[^\d-]*-?([\d.]+)/) || 0;
+  const profit = n(/Салдо на изчислената данъчна печалба\s+([\d.]+)/) || n(/Обща данъчна печалба от стопанска дейност\s+([\d.]+)/);
+  const taxable = n(/Облагаема печалба от стопанска дейност\s+([\d.]+)/);
+  const income_tax = n(/Данък върху доходите за плащане\s*€?\s*([\d.]+)/), health = n(/Здравноосигурителна вноска[^€\d]*€?\s*([\d.]+)/), tax_total = n(/Обща сума за плащане\s*€?\s*([\d.]+)/);
+  return { year: year ? +year : null, revenue, costs, profit, taxable, income_tax, health, tax_total, net: profit != null && tax_total != null ? profit - tax_total : null };
+}
+async function svgArtifact(ctx, client, name, svg) {
+  const png = await FIN.toPng(svg), file = name.replace(/\.svg$/i, ".png"), p = artPath(client, file);
+  await uploadBytes(ctx, p, png, "image/png");
+  return registerArtifact(ctx, client, file, p, png.length, "image/png", "Анализи", "Тед направи таблица „" + file + "“");
+}
+async function financeAnalyze(ctx, i) {
+  const client = (i.client_id || i.client_name) ? await clientOf(ctx, i.client_id, i.client_name) : null;
+  let srcs = chatSources(i);
+  if (!srcs.length) {
+    const q = String(i.query || "").toLocaleLowerCase("bg");
+    const list = (await rows(ctx, "documents", client ? (x) => x.eq("client_id", client.id) : undefined)).filter((d) => /pdf/i.test(d.mime || "") || /\.pdf$/i.test(d.name || ""));
+    const hit = list.filter((d) => !q || [d.name, d.folder].join(" ").toLocaleLowerCase("bg").includes(q));
+    const pref = hit.filter((d) => /превод|translation/i.test(d.name)); srcs = (pref.length ? pref : hit).slice(0, 12).map((d) => ({ doc_id: d.id }));
+  }
+  if (!srcs.length) throw new ToolError("Не намерих документи. Подай doc_ids, прикачи файловете или дай query (част от името).");
+  const family = ["Салза", "Назиф", "Хасан"].concat((i.family || []).map(String)).filter(Boolean);
+  const want = new Set(i.reports && i.reports.length ? i.reports : ["top", "pages", "profit_statements", "profit_invoices", "declarations"]);
+  const st = {}, inv = {}, decl = {}, files = [], problems = [];
+  for (const s of srcs) {
+    const src = await loadSource(ctx, s); if (src.info.kind !== "pdf") { problems.push(src.name + ": не е PDF"); continue; }
+    const ex = await BANK.pdfPages(src.info.buf), kind = docKind(ex.pages);
+    if (kind === "statement") {
+      const p = FIN.parseStatement(ex.pages), years = {}; p.rows.forEach((r) => { years[r.y] = (years[r.y] || 0) + 1; });
+      const y = +Object.keys(years).sort((a, b) => years[b] - years[a])[0];
+      const a = FIN.analyzeStatement(p, family); a.total_pages = ex.total; a.check = p.check; a.name = src.name; st[y] = a;
+      if (!p.check.ok) problems.push(src.name + ": сборът (" + p.check.payments + " / " + p.check.receipts + ") не съвпада с общите суми в извлечението (" + p.check.header_payments + " / " + p.check.header_receipts + ") – провери файла.");
+    } else if (kind === "invoices") {
+      const p = FIN.parseInvoices(ex.pages); p.invoices.forEach((x) => { const y = x.year; (inv[y] = inv[y] || { list: [], name: src.name }).list.push(x); });
+      p.duplicates.forEach((d) => problems.push(src.name + ": фактура " + d.no + " е два пъти (стр. " + d.pages.join(" и ") + ")"));
+      p.wrong_year.forEach((d) => problems.push(src.name + ": фактура " + d.no + " (стр. " + d.page + ") е с дата " + d.date));
+    } else if (kind === "declaration") {
+      const d = declNumbers(ex.pages.map((p) => p.text).join("\n")); if (d.year) decl[d.year] = d; else problems.push(src.name + ": не разпознах годината на декларацията");
+    } else problems.push(src.name + ": не е извлечение, фактури или декларация");
+  }
+  const years = Array.from(new Set(Object.keys(st).concat(Object.keys(inv)).map(Number))).sort();
+  const declTax = {}; Object.keys(decl).forEach((y) => { if (decl[y].tax_total != null) declTax[y] = decl[y].tax_total; });
+  const sum = {};
+  if (want.has("top")) for (const y of Object.keys(st).map(Number)) { const a = st[y]; a.top = a.top.filter((r) => r.y === y); files.push(Object.assign({ report: "top", year: y }, await svgArtifact(ctx, client, "Най-големи преводи " + y + ".svg", FIN.svgTopTransfers(y, a, a.total_pages, a.name)))); }
+  if (want.has("pages") && Object.keys(st).length) { const by = {}; Object.keys(st).forEach((y) => { by[y] = { months: st[y].months, total_pages: st[y].total_pages }; }); files.push(Object.assign({ report: "pages" }, await svgArtifact(ctx, client, "Страници по месеци.svg", FIN.svgPagesPerMonth(by)))); }
+  if (want.has("profit_statements") && Object.keys(st).length) {
+    const ys = Object.keys(st).map(Number).sort(), data = {};
+    ys.forEach((y) => { data[y] = {}; Object.values(st[y].months).filter((M) => M.y === y).forEach((M) => { data[y][M.m] = { inc: M.income, firms: M.firms, tax: M.tax, exp: 1 }; }); });
+    const r = FIN.svgProfit("statements", ys, data, declTax); sum.statements = r.totals;
+    files.push(Object.assign({ report: "profit_statements" }, await svgArtifact(ctx, client, "Печалба по извлечения.svg", r.svg)));
+  }
+  if (want.has("profit_invoices") && Object.keys(inv).length) {
+    const ys = Object.keys(inv).map(Number).sort(), data = {};
+    ys.forEach((y) => { data[y] = {}; for (let m = 1; m <= 12; m++) { const list = inv[y].list.filter((x) => x.month === m), M = st[y] && st[y].months[y + "-" + m]; if (!list.length && !M) continue; data[y][m] = { inc: list.reduce((s, x) => s + x.ex, 0), firms: M ? M.firms : 0, tax: M ? M.tax : 0, exp: M ? 1 : null }; } });
+    const r = FIN.svgProfit("invoices", ys, data, declTax); sum.invoices = r.totals;
+    files.push(Object.assign({ report: "profit_invoices" }, await svgArtifact(ctx, client, "Печалба по фактури.svg", r.svg)));
+  }
+  if (want.has("declarations") && Object.keys(decl).length) files.push(Object.assign({ report: "declarations" }, await svgArtifact(ctx, client, "По данъчни декларации.svg", FIN.svgDeclarations(decl))));
+  return {
+    years, images: files.map((f) => ({ report: f.report, year: f.year, name: f.name, download_url: f.download_url })),
+    checks: Object.keys(st).map((y) => ({ year: +y, file: st[y].name, pages: st[y].total_pages, payments: st[y].check.payments, receipts: st[y].check.receipts, matches_statement_totals: st[y].check.ok })),
+    totals: sum, declarations: decl, problems,
+    rules: "Разход = фирми, магазини (и с карта), данъци. Не се броят: собственик, съпруга, син, други лица, собствени сметки, брой, жилищна помощ.",
+    note: "Покажи всяко изображение като Markdown линк [име](download_url). Кажи кое е проверено (сборът съвпада с общите суми в извлечението) и кое зависи от правилата."
+  };
+}
+
 const tools = {
   "documents.find": {
     description: "Намира документи в CRM по клиент (id или име), текст в името, папка или вид. Връща id, име, папка, размер, дата и кратък линк. За клиенти с еднакви имена връща грешка с избор.",
@@ -648,29 +759,19 @@ const tools = {
     }
   },
   "documents.translate": {
-    description: "Превежда документ на български (или друг език: target) страница по страница с AI и го връща като нов PDF със заглавие „Превод от <език>“ и бележка, че е автоматичен превод за преглед. Източник: doc_id (документ от CRM) ИЛИ path от ATTACHMENTS (файл от чата: снимка или PDF). client_name записва превода при клиента. append_original=true добавя оригинала след превода.",
-    input: schema(Object.assign({ doc_id: S("string"), target: S("string", { max: 5, default: "bg" }), append_original: S("boolean", { default: false }), title: S("string", { max: 120 }), client_id: S("string"), client_name: S("string", { max: 120 }) }, FILE_IN)),
-    run: async (ctx, i) => {
-      /* документ от CRM (doc_id) или файл от чата (path от ATTACHMENTS) */
-      const src0 = chatSources(i)[0]; if (!src0) throw new ToolError("Подай doc_id (документ от CRM) или path от ATTACHMENTS (файл от чата).");
-      const src = await loadSource(ctx, src0), info = src.info, d = src.doc || { id: null, name: src.name, client_id: null, mime: info.mime };
-      if (info.kind === "other") throw new ToolError("Форматът не се превежда: " + (d.mime || info.mime || "неизвестен") + ". Качете PDF, JPG или PNG.");
-      const LANGS = { bg: "български", en: "английски", de: "немски", ru: "руски", uk: "украински", tr: "турски", ro: "румънски", el: "гръцки", it: "италиански", fr: "френски", es: "испански", nl: "нидерландски", pl: "полски" };
-      const tgt = LANGS[i.target] || i.target;
-      const t = await gemini([docPart(info), { text: "Преведи целия документ на " + tgt + ". Върни САМО JSON: {\"source_language\": ISO код, \"source_language_bg\": името на езика на български, \"pages\": [{\"n\": номер, \"text\": преведеният текст на страницата}]}. Запази имена, числа, валути, IBAN, дати, периоди и реда на таблиците (колони с |). Не съкращавай и не пропускай редове. Без обяснения." }], { json: true });
-      const j = parseJson(t), pages = Array.isArray(j.pages) ? j.pages : [];
-      if (!pages.length) throw new ToolError("Преводът не върна страници");
-      const srcLang = j.source_language_bg || LANGS[j.source_language] || j.source_language || "чужд език";
-      const blocks = [{ h1: "Превод от " + srcLang }, { small: "Автоматичен превод с AI – за преглед. Не е заверен превод. Оригинал: " + d.name + " · " + new Date().toLocaleDateString("bg-BG") }, { hr: true }];
-      pages.forEach((pg) => { blocks.push({ h2: "Страница " + (pg.n || "") }); blocks.push({ p: String(pg.text || "") }); });
-      const tr = await textPdf(blocks, { footer: "Превод от " + srcLang + " · " + d.name });
-      let final = tr, total = (await loadPdf(tr)).getPageCount();
-      if (i.append_original && info.kind !== "other") { const out = await loadPdf(tr); const n = await appendDoc(out, info); final = Buffer.from(await out.save()); total += n; }
-      const client = (i.client_id || i.client_name) ? await clientOf(ctx, i.client_id, i.client_name) : (d.client_id ? await row(ctx, "clients", d.client_id).catch(() => null) : null);
-      const name = safeName(i.title || ("Превод – " + d.name.replace(/\.\w+$/, ""))) + ".pdf", p = artPath(client, name);
-      await uploadBytes(ctx, p, final, "application/pdf");
-      return Object.assign({ source_language: j.source_language, pages: total, translated_pages: pages.length, client: client ? { id: client.id, name: client.name } : null, note: "Автоматичен превод – за преглед, не е заверен." }, await registerArtifact(ctx, client, name, p, final.length, "application/pdf", "Преводи", "Тед преведе „" + d.name + "“ от " + srcLang));
-    }
+    description: "/translate-for-bank – превежда ВСЕКИ документ (всеки вид, всеки език: нидерландски, немски, испански, английски, френски…) на български като готов PDF за банка: празно място горе на всяка страница за шапка (или шапката на агенцията, ако е подадена header_doc_id / header_path), „Превод от <разпознат език> на български език“ на всяка страница, текстът стига до долу, „Страница N от M“, декларация на преводача на последната страница. Сумите, датите и номерата се пазят точно и се проверяват. Не описвай и не класифицирай документа – просто го преведи. Източник: doc_id (документ от CRM) ИЛИ path от ATTACHMENTS. Дълъг файл се превежда на части: ако върне status=\"in_progress\" с job_id, извикай пак със СЪЩИЯ job_id (без doc_id), докато върне status=\"done\" с download_url.",
+    input: schema(Object.assign({ doc_id: S("string"), job_id: S("string", { max: 80 }), header_doc_id: S("string"), header_path: S("string", { max: 400 }), title: S("string", { max: 120 }), client_id: S("string"), client_name: S("string", { max: 120 }), target: S("string", { max: 5, default: "bg" }), append_original: S("boolean", { default: false }) }, FILE_IN)),
+    run: async (ctx, i) => translateForBank(ctx, i)
+  },
+  "documents.translate_for_bank": {
+    description: "Същото като documents.translate (командата /translate-for-bank).",
+    input: schema(Object.assign({ doc_id: S("string"), job_id: S("string", { max: 80 }), header_doc_id: S("string"), header_path: S("string", { max: 400 }), title: S("string", { max: 120 }), client_id: S("string"), client_name: S("string", { max: 120 }) }, FILE_IN)),
+    run: async (ctx, i) => translateForBank(ctx, i)
+  },
+  "finance.analyze": {
+    description: "/analyze-company-finances – анализ на фирмени документи (преведени извлечения, фактури, данъчни декларации): приходи, разходи и печалба по месеци, 30-те най-големи отделни превода за всяка година (месец, „стр. N от M“, страниците на целия месец), колко страници има всеки месец, и отделно „По данъчни декларации“. Връща таблиците като изображения (линкове) + числата. РАЗХОД = плащания към фирми, магазини (и с карта) и данъци; не се броят собственикът, съпругата (Салза), синът (Назиф), други лица, собствени сметки (спестовна, Револут), брой, жилищна помощ. Източник: doc_ids / files от ATTACHMENTS, или query (част от името, напр. „фирмени извлечения“) / client_name. reports: кои таблици (top, pages, profit_statements, profit_invoices, declarations; по подразбиране всички възможни).",
+    input: schema(Object.assign({ doc_ids: S("array", { max: MAX_DOCS }), query: S("string", { max: 120 }), client_id: S("string"), client_name: S("string", { max: 120 }), family: S("array", { max: 20 }), reports: S("array", { max: 6 }) }, FILE_IN)),
+    run: async (ctx, i) => financeAnalyze(ctx, i)
   },
   "documents.bank_statements_pack": {
     description: "За клиент: намира банковите извлечения (предпочита преводите, ако prefer_translations), проверява периодите им, подрежда ги по месеци за последните N месеца и ги обединява в един PDF. Връща файла и липсващите месеци. Не измисля документи.",

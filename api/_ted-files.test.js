@@ -172,7 +172,7 @@ async function t(name, fn) { try { await fn(); results.push(["PASS", name]); } c
     const p = env.put("clients/" + cid + "/x/v.pdf", await pdfOf(2)); const { data } = await env.ctx.sb.from("nd_documents").upsert({ data: { client_id: cid, client: "Ханс Мюлер", name: "Vertrag.pdf", path: p, mime: "application/pdf" } }).select().single();
     gemCalls.length = 0; gemImpl = async () => JSON.stringify({ source_language: "de", pages: [{ n: 1, text: "Договор" }, { n: 2, text: "Подписи" }] });
     const r = await call(env, "documents.translate", { doc_id: data.id });
-    assert.strictEqual(r.name, "Превод – Vertrag.pdf"); assert.strictEqual(r.translated_pages, 2); assert.strictEqual(r.client.id, cid); assert.strictEqual(gemCalls[0].parts[0].inline_data.mime_type, "application/pdf");
+    assert.strictEqual(r.name, "Превод – Vertrag.pdf"); assert.strictEqual(r.translated_pages, 2); assert.strictEqual(r.client.id, cid); assert.ok(gemCalls[0].parts.some((x) => x.inline_data && x.inline_data.mime_type === "application/pdf"), "сканираната страница отива като PDF");
     await fails(call(env, "documents.translate", {}), /Подай doc_id/, "без източник");
     const before = env.tbl("nd_documents").length; gemImpl = async () => JSON.stringify({ pages: [] });
     await fails(call(env, "documents.translate", { doc_id: data.id }), /не върна страници/, "празен превод"); assert.strictEqual(env.tbl("nd_documents").length, before);
