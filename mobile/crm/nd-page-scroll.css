@@ -11,3 +11,7 @@ body #stage#stage #canvas#canvas :is(.flow,.oflow,.bflow,.iflow,.ocols,#olist,#b
 body #stage#stage #canvas#canvas :is(.flow,.oflow,.bflow,.iflow,.ocols,#olist,#bgrid,.v3-glass)::after{background:none!important;box-shadow:none!important;border:0!important}
 /* на страниците с новата карта – без допълнителния слой върху фона */
 html.nd-cardbg body #stage#stage::before,html.nd-cardbg body #stage#stage::after{display:none!important}
+
+/* Сайд панел: по-малки иконки (иконките са ::before в nd-card-nav.css) */
+html.nc-nav-ready.rail body.nd-frame.crm-shell #ndside#ndside.lx-rail .sb-nav .nv::before{flex:0 0 auto!important;width:3.4vw!important;height:2.15vw!important;min-height:22px!important;max-height:38px!important;margin-bottom:.25vw!important}
+html.rail body #ndside#ndside.lx-rail .sb-ted img{width:calc(var(--u)*46)!important;height:calc(var(--u)*46)!important}
