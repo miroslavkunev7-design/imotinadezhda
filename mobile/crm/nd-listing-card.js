@@ -186,7 +186,8 @@
     }
     function toggle(force) {
       var on = force != null ? force : !more;
-      if (!on) { if (more) { more.remove(); more = null; } el.classList.remove("ndp-expanded"); el.setAttribute("aria-expanded", "false"); return; }
+      var wrapEl = el.closest(".ndw");
+      if (!on) { if (more) { more.remove(); more = null; } el.classList.remove("ndp-expanded"); el.setAttribute("aria-expanded", "false"); unfloat(wrapEl); if (fit) { fit = false; paint(); } return; }
       var host = el.parentElement; if (!host) return;
       [].forEach.call(document.querySelectorAll("article.ndp-card.ndp-expanded"), function (o) { if (o !== el && o._ndCard) o._ndCard.collapse(); });
       var data = cfg.panel(rec.id) || {}, tabs = (data.tabs || []).filter(function (t) { return t && (t.rows && t.rows.length || t.text || t.docs); });
@@ -196,18 +197,25 @@
         if (t.docs) return t.docs.length ? '<div class="ndp-more-docs">' + t.docs.map(function (d, i) { return '<button type="button" class="ndp-doc" data-doc="' + i + '">' + glyph("file") + "<span>" + esc(d.name) + "</span>" + (d.meta ? "<small>" + esc(d.meta) + "</small>" : "") + "</button>"; }).join("") + "</div>" : '<p class="ndp-more-empty">Няма качени документи</p>';
         return '<dl class="ndp-more-rows">' + t.rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl>";
       };
-      more.innerHTML = (tabs.length > 1 ? '<div class="ndp-more-tabs" role="tablist">' + tabs.map(function (t, i) { return '<button type="button" role="tab" data-tab="' + i + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="on"' : "") + ">" + esc(t.label) + "</button>"; }).join("") + "</div>" : "") +
-        '<div class="ndp-more-body">' + (tabs[0] ? body(tabs[0]) : '<p class="ndp-more-empty">Няма допълнителна информация</p>') + "</div>" +
-        (cfg.open ? '<button type="button" class="ndp-more-open">' + esc(data.openLabel || "Отвори пълната карта") + glyph("right") + "</button>" : "");
+      /* отляво: прелято бордо с фоновата снимка (раздели + бутон); отдясно: бял фон с данните */
+      more.innerHTML = '<div class="ndp-more-side">' +
+        (tabs.length ? '<div class="ndp-more-tabs" role="tablist">' + tabs.map(function (t, i) { return '<button type="button" role="tab" data-tab="' + i + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="on"' : "") + ">" + esc(t.label) + "</button>"; }).join("") + "</div>" : "") +
+        (cfg.open ? '<button type="button" class="ndp-more-open">' + esc(data.openLabel || "Отвори пълната карта") + glyph("right") + "</button>" : "") + "</div>" +
+        '<div class="ndp-more-body">' + (tabs[0] ? body(tabs[0]) : '<p class="ndp-more-empty">Няма допълнителна информация</p>') + "</div>";
       more.addEventListener("click", function (e) {
+        e.stopPropagation();
         var tb = e.target.closest("[data-tab]"), dc = e.target.closest("[data-doc]");
         if (tb) { var i = +tb.getAttribute("data-tab"); [].forEach.call(more.querySelectorAll("[data-tab]"), function (b) { var o = b === tb; b.classList.toggle("on", o); b.setAttribute("aria-selected", String(o)); }); more.querySelector(".ndp-more-body").innerHTML = body(tabs[i]); cur = tabs[i]; return; }
         if (dc && cfg.doc && cur && cur.docs) { cfg.doc(rec.id, cur.docs[+dc.getAttribute("data-doc")], e); return; }
         if (e.target.closest(".ndp-more-open")) cfg.open(rec.id, el, e);
       });
       var cur = tabs[0];
-      el.insertAdjacentElement("afterend", more);
+      /* Цялата карта се разгръща: широка (настрани), цялата снимка (надолу), информацията – в червеното поле */
+      var copyEl = el.querySelector(".ndp-card-copy");
+      (copyEl || el).appendChild(more);
       el.classList.add("ndp-expanded"); el.setAttribute("aria-expanded", "true");
+      if (!fit) { fit = true; paint(); }
+      float(wrapEl, el);
     }
     this.collapse = function () { toggle(false); };
     this.key = function (e) { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); } };
@@ -248,7 +256,9 @@
     }
     var open = el.querySelector(".ndp-card-open");
     if (open) open.addEventListener("click", function (e) {
-      e.stopPropagation(); fit = !fit;
+      e.stopPropagation();
+      if (cfg.panel) { toggle(); var tt = more ? "Свий картата" : "Разгъни картата"; open.setAttribute("aria-label", tt); open.title = tt; open.setAttribute("aria-pressed", String(!!more)); return; }
+      fit = !fit;
       var t = fit ? "Върни прелятата снимка" : "Покажи цялата снимка в картата";
       open.setAttribute("aria-label", t); open.title = t; open.setAttribute("aria-pressed", String(fit));
       paint(); schedule();
@@ -271,6 +281,44 @@
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(e); }
       else self.key(e);
     });
+  }
+
+  /* Разгъната карта: излиза над решетката – на цялата ѝ ширина, разтяга се нагоре и надолу около мястото си.
+     Мястото ѝ в решетката се пази, другите карти не се местят. На тесен екран (една колона) расте надолу. */
+  function float(wrap, card) {
+    if (!wrap) return;
+    var box = wrap.querySelector(".ndp") || card, grid = wrap.parentElement;
+    var w0 = wrap.getBoundingClientRect(), g = grid ? grid.getBoundingClientRect() : w0;
+    wrap.classList.add("ndw-open");
+    if (!grid || g.width < w0.width * 1.45) return;
+    var k = parseFloat(box.style.zoom) || 1; /* .ndp отменя мащаба: стойностите са в екранни пиксели */
+    wrap.style.minHeight = (w0.height * k) + "px";
+    wrap.classList.add("ndw-float");
+    box.style.left = "0px"; box.style.top = "0px"; box.style.width = w0.width + "px";
+    var x = g.left - w0.left, H = box.getBoundingClientRect().height;
+    var top = (w0.height - H) / 2, minTop = g.top - w0.top;
+    if (top < minTop) top = minTop;
+    void box.offsetWidth;
+    box.classList.add("ndp-float-go");
+    box.style.left = x + "px"; box.style.top = top + "px"; box.style.width = g.width + "px";
+    setTimeout(function () {
+      var r = box.getBoundingClientRect(), vh = innerHeight;
+      if (r.top < 8 || r.bottom > vh - 8) box.scrollIntoView({ behavior: "smooth", block: r.height > vh ? "start" : "center" });
+    }, 380);
+    if (!float.esc) {
+      float.esc = 1;
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") [].forEach.call(document.querySelectorAll("article.ndp-card.ndp-expanded"), function (o) { if (o._ndCard) o._ndCard.collapse(); }); });
+      document.addEventListener("click", function (e) {
+        if (e.target.closest && e.target.closest(".ndw-float")) return;
+        [].forEach.call(document.querySelectorAll(".ndw-float article.ndp-card.ndp-expanded"), function (o) { if (o._ndCard) o._ndCard.collapse(); });
+      }, true);
+    }
+  }
+  function unfloat(wrap) {
+    if (!wrap) return;
+    var box = wrap.querySelector(".ndp");
+    wrap.classList.remove("ndw-open", "ndw-float"); wrap.style.minHeight = "";
+    if (box) { box.classList.remove("ndp-float-go"); box.style.left = box.style.top = box.style.width = ""; }
   }
 
   /* CRM платното е с мащаб (zoom). Обвивката .ndp го отменя, за да е картата в истински пиксели – както във файла. */

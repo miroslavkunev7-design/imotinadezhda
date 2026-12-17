@@ -277,7 +277,7 @@
 @media (max-resolution:1.49dppx){.ndp .shumen .ndp-frame .ndp-image,.ndp .ndp-card .ndp-image{filter:none!important}}
 
 /* Разгъната карта в CRM: раздели под картата в същия стил (сатенено бордо, златна рамка) */
-.ndp .ndp-more{margin-top:10px;padding:12px;border:1px solid #ffdc94;border-radius:clamp(10px,.92vw,16px);color:#fff5e3;font-family:"ND Sans",Arial,sans-serif;
+.ndp .ndp-more{pointer-events:auto;margin-top:8px;padding:12px;border:1px solid #ffdc94;border-radius:clamp(10px,.92vw,16px);color:#fff5e3;font-family:"ND Sans",Arial,sans-serif;
   background:radial-gradient(ellipse 65% 29% at 79% 77%,#a7204e59,transparent 83%),linear-gradient(119deg,#330410 1%,#60091f 21%,#770d2a 33%,#530518 47%,#380412 60%,#520719 77%,#30030e 100%);
   box-shadow:0 0 0 1px #ffdfa357,0 6px 19px #25010c8c,inset 0 1px 1px #fff7ec59;animation:nd-arrive .4s ease both}
 .ndp .ndp-more-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
@@ -299,3 +299,39 @@
 
 /* златната панделка: отблясъкът спира при намалено движение */
 @media (prefers-reduced-motion:reduce){.ndp-ribbon .ndp-glint{display:none}}
+
+/* Разгъната карта: цялата карта – широка, с цялата снимка, информацията е в червеното поле */
+.ndp-card.ndp-expanded .ndp-more{margin:clamp(8px,1.6cqw,12px) 0 0;padding:clamp(8px,1.7cqw,12px) 0 0;border:0;border-top:1px solid #ffdc9466;border-radius:0;background:none;box-shadow:none}
+.ndp-card.ndp-expanded .ndp-card-copy{padding-bottom:clamp(12px,2.4cqw,18px)}
+.ndp-card.ndp-expanded .ndp-card-open{align-self:start;top:clamp(12px,2.6cqw,20px);transform:none}
+.ndp-card.ndp-expanded .ndp-card-open svg{transform:rotate(90deg)}
+.ndp-card.ndp-expanded .ndp-fit-image{max-height:min(64vh,620px);object-fit:cover}
+.ndp-card.ndp-expanded .ndp-more-text{max-height:none}
+
+/* Долната част на разгънатата карта: отляво прелято бордо със снимка, отдясно бял фон с данните */
+.ndp-card.ndp-expanded .ndp-more{display:grid;grid-template-columns:minmax(190px,32%) 1fr;gap:0;padding:0;margin:clamp(10px,1.8cqw,14px) 0 0;border:1px solid #ffdc94a8;border-radius:clamp(12px,1.1vw,18px);overflow:hidden;
+  background:#fffaf4;box-shadow:0 6px 18px #25010c66,inset 0 1px #fff7ec40}
+.ndp-card.ndp-expanded .ndp-more-side{display:flex;flex-direction:column;gap:12px;padding:clamp(12px,2cqw,18px);
+  background:linear-gradient(160deg,#4a0618e6 0%,#7a0d2bcc 38%,#5a0719d9 70%,#2c020ef0 100%),url(assets/nd-card-bg.webp) center/cover no-repeat;
+  box-shadow:inset -1px 0 #ffdc9470}
+.ndp-card.ndp-expanded .ndp-more-tabs{flex-direction:column;flex-wrap:nowrap;gap:8px;margin:0}
+.ndp-card.ndp-expanded .ndp-more-tabs button{width:100%;min-height:42px;text-align:left;padding:8px 15px;font-size:15.5px;background:#24020d73;border-color:#ffdfa47a}
+.ndp-card.ndp-expanded .ndp-more-tabs button.on{background:linear-gradient(151deg,#550317 3%,#97334a 29%,#680820 50%,#3b0312 94%);border-color:#ffdc94;color:#fff}
+.ndp-card.ndp-expanded .ndp-more-open{margin-top:auto;min-height:44px;font-size:15.5px}
+.ndp-card.ndp-expanded .ndp-more-body{padding:clamp(12px,2cqw,18px);background:#fffaf4;color:#3b0c16;min-width:0}
+.ndp-card.ndp-expanded .ndp-more-rows{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.ndp-card.ndp-expanded .ndp-more-rows>div{background:#fff;border:1px solid #ead7c4;box-shadow:0 1px 3px #6a1a2a14}
+.ndp-card.ndp-expanded .ndp-more-rows dt{color:#8a5a5f}
+.ndp-card.ndp-expanded .ndp-more-rows dd{color:#4a0a18}
+.ndp-card.ndp-expanded .ndp-more-text{color:#3b0c16;font-size:16px}
+.ndp-card.ndp-expanded .ndp-more-empty{color:#8a5a5f}
+.ndp-card.ndp-expanded .ndp-doc{background:#fff;border-color:#ead7c4;color:#4a0a18}
+.ndp-card.ndp-expanded .ndp-doc svg{color:#97334a}.ndp-card.ndp-expanded .ndp-doc small{color:#8a5a5f}
+.ndp-card.ndp-expanded .ndp-more :focus-visible{outline-color:#97334a}
+@container (max-width:560px){
+  .ndp-card.ndp-expanded .ndp-more{grid-template-columns:1fr}
+  .ndp-card.ndp-expanded .ndp-more-side{box-shadow:inset 0 -1px #ffdc9470}
+  .ndp-card.ndp-expanded .ndp-more-tabs{flex-direction:row;flex-wrap:wrap}
+  .ndp-card.ndp-expanded .ndp-more-tabs button{width:auto;text-align:center}
+  .ndp-card.ndp-expanded .ndp-more-rows{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
