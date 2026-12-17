@@ -888,13 +888,13 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
 <link rel="stylesheet" href="nd-section-fit.css?v=20261215nav3">
 <link rel="stylesheet" href="nd-rent-summary.css?v=20261215nav2">
-<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-card-nav.js?v=20261217r1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-listing-card.css?v=20261217card4">
-<style>#olist>.ndw{min-width:0;width:100%;flex:none}#olist>.ndw+.ndw{margin-top:0}html.desk body #stage#stage #canvas#canvas #olist:has(>.ndw){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px!important;align-content:start!important}</style>
-<script src="nd-listing-card.js?v=20261217card4"></script>
-<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s1">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card5">
+<style>#olist>.ndw{min-width:0;width:100%;flex:none}#olist>.ndw+.ndw{margin-top:0}html.desk body #stage#stage #canvas#canvas #olist:has(>.ndw){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:20px!important;align-content:start!important}</style>
+<script src="nd-listing-card.js?v=20261217card5"></script>
+<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s2">
 </head>
 <body class="nd-frame nd-rent crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1347,6 +1347,15 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
   function sizeCards(){if(!desk){root.style.removeProperty('--och');root.style.removeProperty('--ocd');return}var n=Math.max(1,$('olist').querySelectorAll('.oc').length),lh=parseFloat(getComputedStyle(root).getPropertyValue('--lh'))||700;
     var h=Math.max(118,Math.min(200,(lh-22-16*(n-1))/n));root.style.setProperty('--och',h+'px');root.style.setProperty('--ocd',((h-118)/2)+'px')}
   function photoOf(r){return pics[r.id]||img(typeOf(r.type).photo)}
+  function ndRows(list){return list.map(function(r){var v=r[1];if(v===true)v='Да';else if(v===false||v==null)v='';v=String(v).trim();return [r[0],/^(null|undefined|—|-|NaN)$/i.test(v)?'':v]}).filter(function(r){return r[1]})}
+  function ndOpenFile(path){if(!path)return;var w=window.open('','_blank');ND.fileUrl(path).then(function(u){if(w)w.location=u;else location.href=u}).catch(function(){if(w)w.close()})}
+  function rentPanel(id){var r=rents.filter(function(x){return String(x.id)===String(id)})[0];if(!r)return null;var paid=paidInfo(r),rem=remainInfo(r);
+    return {openLabel:'Отвори пълната карта',tabs:[
+      {label:'Наем',rows:ndRows([['Месечен наем',r.rent?eurCard(r.rent):''],['Депозит',r.deposit?eurCard(r.deposit):''],['Ден за плащане',r.payDay],['Период',perLabel(r)],['Получено',eurCard(paid.sum)+' ('+paid.n+')'],['Остатък',eurCard(rem.remain)]])},
+      {label:'Наемател',rows:ndRows([['Наемател',r.tenant],['Телефон',r.tenantPhone],['Имейл',r.tenantMail]])},
+      {label:'Имот',rows:ndRows([['Вид',r.type],['Град',r.city],['Квартал',r.hood],['Адрес',r.address],['Собственик',r.owner],['Тел. собственик',r.ownerPhone]])},
+      {label:'Документи',docs:(r.files||[]).map(function(f){return {name:f.name||'Файл',path:f.path}})}]}}
+
   /* Карта на наем = новата карта (nd-listing-card.js); бързите бутони (статус, платено) са в отворената карта. */
   function rentRec(r){var s=status(r),days=daysToPay(r),paid=paidInfo(r),per=perLabel(r);
     return {id:String(r.id),title:r.title||'Наем',location:[r.city,r.hood].filter(Boolean).join(', '),label:s==='due'&&days<0?'Просрочен':ST_TXT[s],
@@ -1371,7 +1380,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
     renderStats(base);
     $('olist').innerHTML=list.length?list.map(function(r){return window.NDListingCard.wrap(rentRec(r))}).join('')
       :'<div class="empty" role="status">'+(rentalState==='loading'?'Зареждане на наемите…':rentalState==='error'?'Наемите не се заредиха. Обновете страницата и опитайте отново.':rents.length?'Няма наеми по избраните критерии.':'Все още няма добавени наеми. Натиснете „Нов наем“.')+'</div>';
-    if(list.length)window.NDListingCard.mount($('olist'),list.map(rentRec),{open:function(id){select(id,true)}});
+    if(list.length)window.NDListingCard.mount($('olist'),list.map(rentRec),{open:function(id){select(id,true)},panel:rentPanel,doc:function(id,d){ndOpenFile(d&&d.path)}});
     sizeCards();
   }
 

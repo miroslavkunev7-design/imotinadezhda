@@ -548,7 +548,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 <link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
 <link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
 <link rel="stylesheet" href="nd-card-property.css?v=20261215nav2">
-<link rel="stylesheet" href="nd-listing-card.css?v=20261217card4">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card5">
 <style>/* Картата е нарисувана в истински пиксели на екрана: обвивката отменя мащаба на платното 1024 px. */
 .ndw{display:block;min-width:0}
 .irw>.ndw{flex:0 0 973px;max-width:100%;scroll-snap-align:start}
@@ -571,11 +571,11 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
 <link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
 <link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
 <link rel="stylesheet" href="nd-list-fit.css?v=20261215nav3">
-<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-card-nav.js?v=20261217r1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 <link rel="stylesheet" href="nd-filters-card.css?v=20261217card3">
-<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s1">
+<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s2">
 </head>
 <body class="nd-frame nd-portfolio crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -867,7 +867,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
 <script src="crm-video.js"></script>
 <script src="crm-publish.js?v=20261215tabs1"></script>
 <script src="../places.js"></script>
-<script src="nd-listing-card.js?v=20261217card4"></script>
+<script src="nd-listing-card.js?v=20261217card5"></script>
 <script src="crm-imoti-tabs.js?v=20261215nav2"></script>
 <script src="crm-doclists.js?v=20261215nav3"></script>
 <script src="nd-photo-mark.js?v=20261215nav3"></script>
@@ -1209,12 +1209,29 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
       num:p.num||'',facts:facts,photos:pics,favorite:!!favs[p.id],variant:pics.length>1?'shumen':'sofia'};
   }
   function cardHtml(p){return window.NDListingCard.wrap(cardRec(p))}
+  /* Разгънатата карта: описание, параметри, цени, документи – от същите данни като пълната карта */
+  function cardPanel(id){
+    var p=props.filter(function(x){return x.id===id})[0];if(!p)return null;var d=det[id]||{};
+    var val=function(v){if(v===true)return 'Да';if(v===false)return 'Не';if(v==null)return '';v=String(v).trim();return /^(null|undefined|0|—|-)$/i.test(v)?'':v.replace(/\s*\/\s*(null|undefined)\s*$/i,'')};
+    var rows=function(list){return list.map(function(r){return [r[0],val(r[1])]}).filter(function(r){return r[1]})};
+    var num=function(v){var n=Number(String(v==null?'':v).replace(/[^\d.,]/g,'').replace(',','.'));return isFinite(n)&&n>0?n:0};
+    var pr=num(p.price),ar=num(p.area),rent=p.deal==='rent';
+    var eur=function(n){return n?'€ '+money(Math.round(n))+(rent&&n<20000?' / мес.':''):''};
+    return {tabs:[
+      {label:'Описание',text:val(p.desc||d.desc)},
+      {label:'Параметри',rows:rows([['Тип',p.type],['Вид сделка',rent?'Наем':'Продажба'],['Град',p.city],['Квартал',p.hood],['Адрес',p.address],['Площ',ar?p.area+' м²':''],['Стаи',d.rooms||p.rooms],['Спални',p.beds],['Бани',p.baths],['Етаж',d.floor||p.floor],['Строителство',p.build],['Година',p.year],['Изложение',p.expo],['Асансьор',p.elevator],['Паркинг',p.parking],['Отопление',p.heat],['Тераси',p.terraces],['Състояние',p.cond],['Статус',p.status],['Обява',p.num?'#'+p.num:p.code]])},
+      {label:'Цени',rows:rows([['Цена',eur(pr)],['Цена на м²',!rent&&pr&&ar?'€ '+money(Math.round(pr/ar))+' / м²':''],['Цена за собственика',eur(num(p.ownerPrice))],['Комисионна',p.commission],['Ексклузивен договор',p.exclusive],['Договор до',p.contractUntil]])},
+      {label:'Документи',docs:(Array.isArray(p.docs)?p.docs:[]).map(function(x){return {name:x.name||'Документ',path:x.path,meta:x.size?Math.max(1,Math.round(x.size/1024))+' KB':''}})}
+    ]};
+  }
+  function openDoc(id,doc){if(!doc||!doc.path)return;var w=window.open('','_blank');ND.fileUrl(doc.path).then(function(u){if(w)w.location=u;else location.href=u}).catch(function(){if(w)w.close();say('Документът не се отвори')})}
   function mountCards(){
     var box=$('plist');if(!box||!window.NDListingCard)return;
     window.NDListingCard.mount(box,Object.keys(cardRecs).map(function(k){return cardRecs[k]}),{
       resolve:function(path){return img(path)},
       ensure:function(paths){return ensureMedia(paths)},
       open:function(id,el){openProp(id,el)},
+      panel:cardPanel,doc:openDoc,
       favorite:function(id,on){if(!!favs[id]!==on)toggleFavorite(id);paintFavorites()}
     });
   }

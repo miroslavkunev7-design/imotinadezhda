@@ -643,13 +643,13 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 <link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
 <link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
 <link rel="stylesheet" href="nd-list-fit.css?v=20261215nav3">
-<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-card-nav.js?v=20261217r1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-listing-card.css?v=20261217card4">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card5">
 <style>.bgrid>.ndw{min-width:0;width:100%}</style>
-<script src="nd-listing-card.js?v=20261217card4"></script>
-<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s1">
+<script src="nd-listing-card.js?v=20261217card5"></script>
+<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s2">
 </head>
 <body class="nd-frame nd-team crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1004,6 +1004,13 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   }
   function render(){
     counts();
+  function ndRows(list){return list.map(function(r){var v=r[1];if(v===true)v='Да';else if(v===false||v==null)v='';v=String(v).trim();return [r[0],/^(null|undefined|—|-|NaN)$/i.test(v)?'':v]}).filter(function(r){return r[1]})}
+  function ndOpenFile(path){if(!path)return;var w=window.open('','_blank');ND.fileUrl(path).then(function(u){if(w)w.location=u;else location.href=u}).catch(function(){if(w)w.close()})}
+  function brokerPanel(id){var b=brokers.filter(function(x){return String(x.id)===String(id)})[0];if(!b)return null;
+    return {openLabel:'Отвори профила',tabs:[
+      {label:'Контакти',rows:ndRows([['Телефон',contactValue(b.phone)],['Имейл',contactValue(b.email)],['Офис',b.office],['Град',b.city],['Позиция',b.title||b.pos||b.role]])},
+      {label:'Работа',rows:ndRows([['Продажби',b.sales?'Да':'Не'],['Наеми',b.rent?'Да':'Не'],['Рейтинг',ratingOf(b.rating)?String(ratingOf(b.rating)).replace('.',','):''],['Отзиви',b.reviews],['Сделки',b.deals],['Достъп',b.active?'Активен':'Неактивен']])}]}}
+
     var q=$('b-q').value.trim().toLocaleLowerCase('bg');
     var list=brokers.filter(function(b){
       if(cat==='sales'&&!b.sales)return false;if(cat==='rent'&&!b.rent)return false;if(cat==='top'&&(ratingOf(b.rating)||0)<4.8)return false;
@@ -1011,7 +1018,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
       if(q&&[b.name,b.office,b.city,b.phone,b.email,b.title,b.pos,b.role].filter(Boolean).join(' ').toLocaleLowerCase('bg').indexOf(q)<0)return false;return true});
     var s=sort.value;list.sort(function(a,b){return s==='name'?a.name.localeCompare(b.name,'bg'):s==='deals'?(Number(b.deals)||0)-(Number(a.deals)||0):(ratingOf(b.rating)||0)-(ratingOf(a.rating)||0)||(Number(b.reviews)||0)-(Number(a.reviews)||0)});
     $('bgrid').innerHTML=list.length?list.map(function(b){return window.NDListingCard.wrap(brokerRec(b))}).join(''):'<div class="empty">Няма брокери по избраните критерии.</div>';
-    window.NDListingCard.mount($('bgrid'),list.map(brokerRec),{open:function(id,el){openB(id,el)},favorite:function(id,on){favs[id]=on;
+    window.NDListingCard.mount($('bgrid'),list.map(brokerRec),{open:function(id,el){openB(id,el)},panel:brokerPanel,favorite:function(id,on){favs[id]=on;
       try{localStorage.setItem('crm-broker-favs',JSON.stringify(favs))}catch(x){};if(window.ND)ND.setPref('favs-brokers',favs).catch(function(){});say(on?'Добавен в любими':'Премахнат от любими')}});
   }
 

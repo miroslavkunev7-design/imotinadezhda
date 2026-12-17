@@ -464,10 +464,10 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
 <link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
 <link rel="stylesheet" href="nd-list-fit.css?v=20261215nav3">
-<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-card-nav.js?v=20261217r1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-listing-card.css?v=20261217card4">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card5">
 <style>.cgrid>.ndw{min-width:0;width:100%}html:not(.desk) .cgrid>.ndw{width:880px;max-width:90%;margin-inline:auto}
 /* компютър: превърта се цялата страница, не панелът; картите на клиенти – по 3 на ред (малко по-малки) */
 html.desk body #stage#stage #canvas#canvas :is(.flow,.cpanel,.cgrid,.cgrid:not(.off):not([hidden])){height:auto!important;max-height:none!important;overflow:visible!important}
@@ -475,8 +475,8 @@ html.desk body #stage#stage #canvas#canvas .cgrid:not(.off):not([hidden]){grid-t
 /* без панела под картите: стоят направо на фона */
 body #stage#stage #canvas#canvas .flow{background:none!important;box-shadow:none!important;border-color:transparent!important}
 body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas .flow::after{display:none!important}</style>
-<script src="nd-listing-card.js?v=20261217card4"></script>
-<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s1">
+<script src="nd-listing-card.js?v=20261217card5"></script>
+<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s2">
 </head>
 <body class="nd-frame nd-clients crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -911,6 +911,14 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
       photos:[{id:c.id+'-p',url:c.photo||cardPic(c),title:c.name||''}],favorite:null,variant:'sofia'};
   }
   function cardHtml(c){return window.NDListingCard.wrap(clientRec(c))}
+
+  function ndRows(list){return list.map(function(r){var v=r[1];if(v===true)v='Да';else if(v===false||v==null)v='';v=String(v).trim();return [r[0],/^(null|undefined|—|-|NaN)$/i.test(v)?'':v]}).filter(function(r){return r[1]})}
+  function ndOpenFile(path){if(!path)return;var w=window.open('','_blank');ND.fileUrl(path).then(function(u){if(w)w.location=u;else location.href=u}).catch(function(){if(w)w.close()})}
+  function clientPanel(id){var c=clients.filter(function(x){return String(x.id)===String(id)})[0];if(!c)return null;
+    return {openLabel:'Отвори досието на клиента',tabs:[
+      {label:'Параметри',rows:ndRows([['Търси',c.cat==='rent'?'Наем':'Покупка'],['Вид имот',c.type],['Стаи',parseInt(c.rooms,10)>0?c.rooms:''],['Град',c.city],['Квартал',c.hood],['Бюджет',c.budget!=null&&!isNaN(c.budget)?budget(c):''],['Приоритет',c.priority],['Статус',c.status],['Следващ контакт',c.nextContact],['Последен контакт',c.contact]])},
+      {label:'Контакти',rows:ndRows([['Телефон',c.phone],['Имейл',c.email],['Клиент','К#'+(c.num||'')]])},
+      {label:'Активност',rows:(c.acts||[]).map(function(a){return [a[2]||'',a[1]||'']}).filter(function(r){return r[1]})}]}}
   var sorts=[['new','Най-нови'],['name','Име (А–Я)'],['asc','Бюджет: възходящо'],['desc','Бюджет: низходящо']];
   function fillSelect(sel,opts,val){sel.innerHTML=opts.map(function(o){var v=Array.isArray(o)?o[0]:o,t=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(v===val?' selected':'')+'>'+esc(t)+'</option>'}).join('')}
   function showVal(sel){var l=sel.closest('.fld');l.querySelector('.val').textContent=sel.options[sel.selectedIndex]?sel.options[sel.selectedIndex].text:''}
@@ -959,7 +967,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
         return true});
       list.sort(function(a,b){return sort.value==='name'?a.name.localeCompare(b.name,'bg'):sort.value==='asc'?a.budget-b.budget:sort.value==='desc'?b.budget-a.budget:a.days-b.days||a.order-b.order});
       var cn=document.getElementById('cnt-'+cat);if(cn)cn.textContent=clientState==='ready'?'('+list.length+')':'';
-      if(list.length){grid.innerHTML=list.map(cardHtml).join('');window.NDListingCard.mount(grid,list.map(clientRec),{open:function(id,el){open(id,el)}})}
+      if(list.length){grid.innerHTML=list.map(cardHtml).join('');window.NDListingCard.mount(grid,list.map(clientRec),{open:function(id,el){open(id,el)},panel:clientPanel})}
       else if(clientState==='loading')grid.innerHTML='<div class="empty" role="status">Зареждане на клиентите…</div>';
       else if(clientState==='error')grid.innerHTML='<div class="empty" role="status">Клиентите не се заредиха.<br><button type="button" data-reload>Презареди</button></div>';
       else grid.innerHTML=count?'<div class="empty">Няма клиенти по избраните критерии.<br><button type="button" data-reset>Изчисти филтрите</button></div>'

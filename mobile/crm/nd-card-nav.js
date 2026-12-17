@@ -169,13 +169,15 @@
       frame = 0;
       const rail = document.getElementById('ndside');
       if (!rail || !root.matches('.rail:not(.nc-card-open)')) return;
-      const offset = Math.max(0, window.scrollY) + 'px';
+      const stage = document.getElementById('stage');
+      const offset = Math.max(0, window.scrollY + (stage ? stage.scrollTop : 0)) + 'px'; /* на компютър превърта #stage */
       if (rail.style.getPropertyValue('--nc-scroll') !== offset) rail.style.setProperty('--nc-scroll',offset);
     }
     function updateRail() {
       if (!frame && root.classList.contains('rail')) frame = requestAnimationFrame(measureRail);
     }
     window.addEventListener('scroll',updateRail,{passive:true});
+    document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='stage')updateRail()},{passive:true,capture:true});
     window.addEventListener('resize',updateRail);
     window.addEventListener('pageshow',updateRail);
 

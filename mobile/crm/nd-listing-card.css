@@ -275,3 +275,27 @@
 /* Windows и екрани с обикновена плътност: текстът и снимките – както на iPhone и Mac */
 .ndp{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision;font-synthesis:none}
 @media (max-resolution:1.49dppx){.ndp .shumen .ndp-frame .ndp-image,.ndp .ndp-card .ndp-image{filter:none!important}}
+
+/* Разгъната карта в CRM: раздели под картата в същия стил (сатенено бордо, златна рамка) */
+.ndp .ndp-more{margin-top:10px;padding:12px;border:1px solid #ffdc94;border-radius:clamp(10px,.92vw,16px);color:#fff5e3;font-family:"ND Sans",Arial,sans-serif;
+  background:radial-gradient(ellipse 65% 29% at 79% 77%,#a7204e59,transparent 83%),linear-gradient(119deg,#330410 1%,#60091f 21%,#770d2a 33%,#530518 47%,#380412 60%,#520719 77%,#30030e 100%);
+  box-shadow:0 0 0 1px #ffdfa357,0 6px 19px #25010c8c,inset 0 1px 1px #fff7ec59;animation:nd-arrive .4s ease both}
+.ndp .ndp-more-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.ndp .ndp-more-tabs button{min-height:36px;padding:6px 13px;border-radius:20px;border:1px solid #ffdfa485;background:linear-gradient(145deg,#480719c9,#24020dc7);color:#fff5e3;font:700 14.5px/1.1 "CRM Condensed","ND Condensed",Arial,sans-serif;cursor:pointer}
+.ndp .ndp-more-tabs button.on{border-color:#ffdc94;background:linear-gradient(151deg,#550317 3%,#97334a 29%,#680820 50%,#3b0312 94%);box-shadow:inset 0 0 0 .75px #ffdf9bbd,0 2px 6px #28010c61}
+.ndp .ndp-more-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0}
+.ndp .ndp-more-rows>div{padding:8px 10px;border-radius:12px;background:#24020d73;border:1px solid #ffdfa440;min-width:0}
+.ndp .ndp-more-rows dt{font:600 12.5px/1.2 "ND Sans",Arial,sans-serif;color:#ffe7c2cc;margin:0 0 3px}
+.ndp .ndp-more-rows dd{margin:0;font:700 16px/1.25 "CRM Condensed","ND Condensed",Arial,sans-serif;color:#fff5e3;overflow-wrap:anywhere}
+.ndp .ndp-more-text{margin:0;white-space:pre-line;font:400 15.5px/1.55 "ND Sans",Arial,sans-serif;color:#fff5e3;max-height:340px;overflow:auto}
+.ndp .ndp-more-empty{margin:4px 0;color:#ffe7c2cc;font:500 15px/1.4 "ND Sans",Arial,sans-serif}
+.ndp .ndp-more-docs{display:grid;gap:6px}
+.ndp .ndp-doc{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid #ffdfa485;background:linear-gradient(145deg,#480719c9,#24020dc7);color:#fff5e3;text-align:left;cursor:pointer;font:700 15px/1.2 "CRM Condensed","ND Condensed",Arial,sans-serif}
+.ndp .ndp-doc svg{width:20px;height:20px;color:#ffe29d;flex:none}.ndp .ndp-doc span{flex:1;min-width:0;overflow-wrap:anywhere}.ndp .ndp-doc small{color:#ffe7c2cc;font-weight:500}
+.ndp .ndp-more-open{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;margin-top:12px;border-radius:24px;border:1px solid #ffdc94;cursor:pointer;
+  background:linear-gradient(151deg,#550317 3%,#97334a 29%,#680820 50%,#3b0312 94%);color:#fff5e3;font:700 17px/1 "CRM Condensed","ND Condensed",Arial,sans-serif;box-shadow:inset 0 0 0 .75px #ffdf9bbd,0 2px 6px #28010c61}
+.ndp .ndp-more-open svg{width:20px;height:20px}
+.ndp .ndp-more :focus-visible{outline:2px solid #ffdc94;outline-offset:2px}
+
+/* златната панделка: отблясъкът спира при намалено движение */
+@media (prefers-reduced-motion:reduce){.ndp-ribbon .ndp-glint{display:none}}

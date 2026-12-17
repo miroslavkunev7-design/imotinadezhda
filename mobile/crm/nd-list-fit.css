@@ -7,7 +7,8 @@
       align-content:start!important;
     }
     /* Клиенти на компютър: картите са малко по-малки – по 3 на ред */
-    html.desk body.nd-clients #stage #canvas .cgrid:not(.off):not([hidden]) {
+    html.desk body.nd-clients #stage #canvas .cgrid:not(.off):not([hidden]),
+    html.desk body #stage #canvas :is(#bgrid,.plist.grp:not(.list) .isec.all .irw,.fcards,#olist:has(>.ndw)) {
       grid-template-columns:repeat(3,minmax(0,1fr))!important;
     }
   }

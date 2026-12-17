@@ -51,17 +51,18 @@
     return '<svg class="ndp-ribbon" viewBox="0 0 165 110" aria-hidden="true" focusable="false"><defs>' +
       '<clipPath id="' + id + 'cut"><path d="' + shape + '"></path></clipPath>' +
       '<linearGradient id="' + id + 'fold" x1="0%" x2="95%" y1="0%" y2="100%"><stop stop-color="#f4e3d3"></stop><stop offset=".34" stop-color="#aa8d7b"></stop><stop offset=".65" stop-color="#715348"></stop><stop offset="1" stop-color="#392022"></stop></linearGradient>' +
-      '<linearGradient id="' + id + 'silk" x1="0%" x2="100%" y1="0%" y2="13%"><stop stop-color="#bfa694"></stop><stop offset=".07" stop-color="#e9ddd3"></stop><stop offset=".18" stop-color="#fffefd"></stop><stop offset=".36" stop-color="#f8f3ec"></stop><stop offset=".54" stop-color="#fff"></stop><stop offset=".72" stop-color="#f6eee6"></stop><stop offset=".84" stop-color="#fffefa"></stop><stop offset="1" stop-color="#b79a83"></stop></linearGradient>' +
+      '<linearGradient id="' + id + 'silk" x1="0%" x2="100%" y1="0%" y2="13%"><stop stop-color="#a87a3e"></stop><stop offset=".07" stop-color="#e2b86e"></stop><stop offset=".18" stop-color="#fff0c8"></stop><stop offset=".36" stop-color="#f6c373"></stop><stop offset=".54" stop-color="#ffe6ad"></stop><stop offset=".72" stop-color="#e9b865"></stop><stop offset=".84" stop-color="#fff1cf"></stop><stop offset="1" stop-color="#9c7038"></stop></linearGradient><linearGradient id="' + id + 'glint" gradientUnits="userSpaceOnUse" x1="-40" y1="0" x2="40" y2="0"><stop stop-color="#fff" stop-opacity="0"></stop><stop offset=".42" stop-color="#8c2e10" stop-opacity=".14"></stop><stop offset=".5" stop-color="#fff" stop-opacity=".95"></stop><stop offset=".58" stop-color="#8c2e10" stop-opacity=".14"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop><animateTransform attributeName="gradientTransform" type="translate" values="-220 0;220 0" dur="2.45s" repeatCount="indefinite"></animateTransform></linearGradient>' +
       '<linearGradient id="' + id + 'relief" x2="0%" y2="100%"><stop stop-color="#977560" stop-opacity=".56"></stop><stop offset=".09" stop-color="#fff" stop-opacity=".6"></stop><stop offset=".39" stop-color="white" stop-opacity=".05"></stop><stop offset=".83" stop-color="#986f4f" stop-opacity=".065"></stop><stop offset=".95" stop-color="#fff8eb" stop-opacity=".95"></stop><stop offset="1" stop-color="#8b705a" stop-opacity=".86"></stop></linearGradient>' +
-      '<linearGradient id="' + id + 'side" gradientUnits="userSpaceOnUse" x1="-6" y1="0" x2="8" y2="0"><stop stop-color="#977c69"></stop><stop offset=".19" stop-color="#ded0c2"></stop><stop offset=".39" stop-color="#fff"></stop><stop offset=".58" stop-color="#fff" stop-opacity=".38"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop></linearGradient>' +
-      '<linearGradient id="' + id + 'top" gradientUnits="userSpaceOnUse" x1="0" y1="-6" x2="0" y2="9"><stop stop-color="#ab927f"></stop><stop offset=".16" stop-color="#f3e7d8"></stop><stop offset=".29" stop-color="#fff"></stop><stop offset=".51" stop-color="#fff" stop-opacity=".53"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop></linearGradient>' +
+      '<linearGradient id="' + id + 'side" gradientUnits="userSpaceOnUse" x1="-6" y1="0" x2="8" y2="0"><stop stop-color="#8a6332"></stop><stop offset=".19" stop-color="#e6c487"></stop><stop offset=".39" stop-color="#fff3d6"></stop><stop offset=".58" stop-color="#fff3d6" stop-opacity=".38"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop></linearGradient>' +
+      '<linearGradient id="' + id + 'top" gradientUnits="userSpaceOnUse" x1="0" y1="-6" x2="0" y2="9"><stop stop-color="#9c7440"></stop><stop offset=".16" stop-color="#f1d79f"></stop><stop offset=".29" stop-color="#fff3d6"></stop><stop offset=".51" stop-color="#fff3d6" stop-opacity=".53"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop></linearGradient>' +
       '<linearGradient id="' + id + 'thread"><stop stop-color="#947249"></stop><stop offset=".24" stop-color="#ecd4a0"></stop><stop offset=".43" stop-color="#c49760"></stop><stop offset=".72" stop-color="#ffe4ae"></stop><stop offset="1" stop-color="#a1784e"></stop></linearGradient>' +
       "</defs>" +
       '<g fill="' + paint("fold") + '"><path d="M-6 -5 H0 V6 Q-6 5.2 -6 -2 Z" transform="translate(0 ' + (big ? 96.2 : 84) + ')"></path><path d="M-6 -6 H-2 Q5 -6 6 0 H-6Z" transform="translate(' + (big ? 148 : 104) + ' 0)"></path></g>' +
-      '<path d="' + shape + '" fill="#fcf5ee"></path>' +
+      '<path d="' + shape + '" fill="#f3cf86"></path>' +
       '<g clip-path="' + paint("cut") + '"><g transform="' + coords + '">' +
       '<rect x="' + (-length * .69) + '" y="-13.3" width="' + (length * 1.38) + '" height="26.6" fill="' + paint("silk") + '"></rect>' +
       '<rect x="-110" y="-13" width="220" height="26" fill="' + paint("relief") + '"></rect>' +
+      '<rect class="ndp-glint" x="-110" y="-13.3" width="220" height="26.6" fill="' + paint("glint") + '"></rect>' +
       '<path d="M-110 -10.95H110 M-110 10.95H110" stroke="' + paint("thread") + '" stroke-width=".52" fill="none"></path></g>' +
       '<rect x="-6" y="0" width="14" height="110" fill="' + paint("side") + '"></rect>' +
       '<rect x="0" y="-6" width="165" height="15" fill="' + paint("top") + '"></rect></g>' +
@@ -177,6 +178,38 @@
       }
       schedule();
     };
+    /* Разгъване: под картата се показват раздели (параметри, цени, документи, описание) и бутон за пълната карта. */
+    var more = null;
+    function act(e) {
+      if (!cfg.panel) { if (cfg.open) cfg.open(rec.id, el, e); return; }
+      toggle();
+    }
+    function toggle(force) {
+      var on = force != null ? force : !more;
+      if (!on) { if (more) { more.remove(); more = null; } el.classList.remove("ndp-expanded"); el.setAttribute("aria-expanded", "false"); return; }
+      var host = el.parentElement; if (!host) return;
+      [].forEach.call(document.querySelectorAll("article.ndp-card.ndp-expanded"), function (o) { if (o !== el && o._ndCard) o._ndCard.collapse(); });
+      var data = cfg.panel(rec.id) || {}, tabs = (data.tabs || []).filter(function (t) { return t && (t.rows && t.rows.length || t.text || t.docs); });
+      more = document.createElement("div"); more.className = "ndp-more"; more.setAttribute("role", "region"); more.setAttribute("aria-label", "Информация: " + rec.title);
+      var body = function (t) {
+        if (t.text) return '<p class="ndp-more-text">' + esc(t.text) + "</p>";
+        if (t.docs) return t.docs.length ? '<div class="ndp-more-docs">' + t.docs.map(function (d, i) { return '<button type="button" class="ndp-doc" data-doc="' + i + '">' + glyph("file") + "<span>" + esc(d.name) + "</span>" + (d.meta ? "<small>" + esc(d.meta) + "</small>" : "") + "</button>"; }).join("") + "</div>" : '<p class="ndp-more-empty">Няма качени документи</p>';
+        return '<dl class="ndp-more-rows">' + t.rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl>";
+      };
+      more.innerHTML = (tabs.length > 1 ? '<div class="ndp-more-tabs" role="tablist">' + tabs.map(function (t, i) { return '<button type="button" role="tab" data-tab="' + i + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="on"' : "") + ">" + esc(t.label) + "</button>"; }).join("") + "</div>" : "") +
+        '<div class="ndp-more-body">' + (tabs[0] ? body(tabs[0]) : '<p class="ndp-more-empty">Няма допълнителна информация</p>') + "</div>" +
+        (cfg.open ? '<button type="button" class="ndp-more-open">' + esc(data.openLabel || "Отвори пълната карта") + glyph("right") + "</button>" : "");
+      more.addEventListener("click", function (e) {
+        var tb = e.target.closest("[data-tab]"), dc = e.target.closest("[data-doc]");
+        if (tb) { var i = +tb.getAttribute("data-tab"); [].forEach.call(more.querySelectorAll("[data-tab]"), function (b) { var o = b === tb; b.classList.toggle("on", o); b.setAttribute("aria-selected", String(o)); }); more.querySelector(".ndp-more-body").innerHTML = body(tabs[i]); cur = tabs[i]; return; }
+        if (dc && cfg.doc && cur && cur.docs) { cfg.doc(rec.id, cur.docs[+dc.getAttribute("data-doc")], e); return; }
+        if (e.target.closest(".ndp-more-open")) cfg.open(rec.id, el, e);
+      });
+      var cur = tabs[0];
+      el.insertAdjacentElement("afterend", more);
+      el.classList.add("ndp-expanded"); el.setAttribute("aria-expanded", "true");
+    }
+    this.collapse = function () { toggle(false); };
     this.key = function (e) { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); } };
     this.stop = function () { clearTimeout(autoT); clearTimeout(lastT); };
     var track = el.querySelector(".ndp-track");
@@ -203,7 +236,7 @@
         else if (Math.abs(dx) < 9 && Math.abs(dy) < 9) {
           /* В CRM: докосване върху текста (заглавие, цена, данни) отваря имота; върху снимката сменя снимката, както във файла. */
           var copy = el.querySelector(".ndp-card-copy"), top = copy ? copy.getBoundingClientRect().top : Infinity;
-          if (cfg.open && e.clientY >= top) cfg.open(rec.id, el, e); else move(g.rtl ? -1 : 1);
+          if ((cfg.open || cfg.panel) && e.clientY >= top) act(e); else move(g.rtl ? -1 : 1);
         }
       };
       track.addEventListener("pointerup", function (e) { finish(e); });
@@ -231,11 +264,11 @@
     });
     el.addEventListener("click", function (e) {
       if (e.target.closest(".ndp-track,.ndp-card-open,.ndp-auto,.ndp-favorite")) return;
-      if (cfg.open) cfg.open(rec.id, el, e);
+      act(e);
     });
     el.addEventListener("keydown", function (e) {
       if (e.target !== el) return;
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (cfg.open) cfg.open(rec.id, el, e); }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(e); }
       else self.key(e);
     });
   }

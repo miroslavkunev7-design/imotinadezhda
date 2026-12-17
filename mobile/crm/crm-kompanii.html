@@ -786,13 +786,13 @@ html.desk .fwin .mscroll{overflow:hidden}
 <link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
 <link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
 <link rel="stylesheet" href="nd-section-fit.css?v=20261215nav3">
-<script defer src="nd-card-nav.js?v=20261215nav3"></script>
+<script defer src="nd-card-nav.js?v=20261217r1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-listing-card.css?v=20261217card4">
-<style>#olist>.ndw{min-width:0;width:100%;flex:none}#olist>.ndw+.ndw{margin-top:0}</style>
-<script src="nd-listing-card.js?v=20261217card4"></script>
-<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s1">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261217card5">
+<style>#olist>.ndw{min-width:0;width:100%;flex:none}#olist>.ndw+.ndw{margin-top:0}html.desk body #stage#stage #canvas#canvas #olist:has(>.ndw){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:20px!important;align-content:start!important}</style>
+<script src="nd-listing-card.js?v=20261217card5"></script>
+<link rel="stylesheet" href="nd-page-scroll.css?v=20261217s2">
 </head>
 <body class="nd-frame nd-firms crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1083,12 +1083,19 @@ html.desk .fwin .mscroll{overflow:hidden}
       photos:[{id:c.id+'-p',url:img(ct.photo),title:c.name||''}],favorite:null,variant:'sofia'}}
   function renderList(){
     fillCities();
+  function ndRows(list){return list.map(function(r){var v=r[1];if(v===true)v='Да';else if(v===false||v==null)v='';v=String(v).trim();return [r[0],/^(null|undefined|—|-|NaN)$/i.test(v)?'':v]}).filter(function(r){return r[1]})}
+  function ndOpenFile(path){if(!path)return;var w=window.open('','_blank');ND.fileUrl(path).then(function(u){if(w)w.location=u;else location.href=u}).catch(function(){if(w)w.close()})}
+  function companyPanel(id){var c=cos.filter(function(x){return String(x.id)===String(id)})[0];if(!c)return null;
+    return {openLabel:'Отвори компанията',tabs:[
+      {label:'Контакти',rows:ndRows([['Вид',catOf(c.cat).label],['Телефон',c.phone],['Имейл',c.email],['Адрес',c.address],['Град',cityOf(c)]])},
+      {label:'Служители ('+c.emps.length+')',rows:c.emps.map(function(e){return [e.name||'Служител',[e.pos||e.role,e.phone,e.email].filter(Boolean).join(' · ')||'—']})}]}}
+
     var q=$('o-q').value.trim().toLocaleLowerCase('bg');
     var list=cos.filter(function(c){if(cat&&c.cat!==cat)return false;if(city&&cityOf(c)!==city)return false;if(!q)return true;
       return (c.name+' '+catOf(c.cat).label+' '+(c.address||'')+' '+cityOf(c)+' '+(c.phone||'')+' '+(c.email||'')+' '+c.emps.map(function(e){return [e.name,e.phone,e.email].join(' ')}).join(' ')).toLocaleLowerCase('bg').indexOf(q)>=0});
     $('olist').innerHTML=list.length?list.map(function(c){return window.NDListingCard.wrap(companyRec(c))}).join('')
       :'<div class="empty">Няма компании по избраните критерии.</div>';
-    window.NDListingCard.mount($('olist'),list.map(companyRec),{open:function(id){select(id,true)}});
+    window.NDListingCard.mount($('olist'),list.map(companyRec),{open:function(id){select(id,true)},panel:companyPanel});
     sizeCards();
   }
   function renderDet(){
