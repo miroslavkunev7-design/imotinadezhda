@@ -569,6 +569,7 @@ dialog.nd-lb{position:fixed;inset:0;margin:auto;padding:0;width:100%;height:100%
 .isec.all .irw>.ndw{flex:none;width:auto}
 html.desk .plist.grp .irw>.ndw{flex-basis:527px}
 html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minmax(527px,1fr))!important}
+.ndw .ndp-image:not([src]){visibility:hidden}
 .ndw .ndp-card.ndp-nophoto .ndp-card-art{background:linear-gradient(160deg,#6b1a2c,#3a0712)}
 </style>
 <link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
@@ -1197,18 +1198,18 @@ html.desk .plist.grp .isec.all .irw{grid-template-columns:repeat(auto-fill,minma
   /* Карта на обява: дизайнът е от Karta-imot.html (nd-listing-card.js / .css). Отваря имота, любими и снимките вървят по старите пътища. */
   var cardRecs={};
   function cardRec(p){
-    var plot=p.type==='Парцел',has=function(v){return v!=null&&v!==''&&v!=='—'&&v!=='-'},d=det[p.id];
+    var plot=p.type==='Парцел'||p.type==='Земеделска земя',d=det[p.id],has=function(v){v=v==null?'':String(v).trim();return v!==''&&v!=='—'&&v!=='-'&&v!=='0'&&!/^null$|^undefined$/i.test(v)},tidy=function(v){return String(v).replace(/\s*\/\s*(null|undefined|0)?\s*$/i,'').trim()};
     var pics=(d&&d.gallery||[]).filter(function(x){return !x.video}).map(function(x,i){return {id:p.id+'-'+i,path:x.path,title:p.title}});
     if(!pics.length&&p.img)pics=[{id:p.id+'-0',path:p.img,title:p.title}];
     var floor=d&&has(d.floor)?d.floor:p.floor,rooms=d&&has(d.rooms)?d.rooms:p.rooms;
     var facts=[
       p.area?{icon:'feature-area',text:(plot?money(p.area):p.area)+' м²'}:null,
       !plot&&has(rooms)?{icon:'stat-rooms-icon',text:rooms+(String(rooms).indexOf('+')<0?(String(rooms).trim()==='1'?' стая':' стаи'):'')}:null,
-      !plot&&has(floor)?{icon:'stat-floor-icon',text:'Етаж '+floor}:null,
+      !plot&&has(floor)&&has(tidy(floor))?{icon:'stat-floor-icon',text:'Етаж '+tidy(floor)}:null,
       p.expo?{icon:'south',text:p.expo}:(!plot&&has(p.baths)?{icon:'stat-bathrooms-icon',text:p.baths+(String(p.baths).trim()==='1'?' баня':' бани')}:null)
     ].filter(Boolean);
     var price='€ '+money(p.price)+(p.deal==='rent'&&p.price<20000?' / мес.':'');
-    return cardRecs[p.id]={id:p.id,title:p.title,location:[p.city,p.hood].filter(Boolean).join(', '),label:(has(p.build)?p.build:p.type)||'',price:p.price?price:'',
+    return cardRecs[p.id]={id:p.id,title:p.title,location:[p.city,p.hood].filter(Boolean).join(', '),label:(has(p.build)&&/[а-яА-Я]/.test(p.build)?p.build:(has(p.type)&&/[а-яА-Я]/.test(p.type)?p.type:''))||'',price:p.price?price:'',
       num:p.num||'',facts:facts,photos:pics,favorite:!!favs[p.id],variant:pics.length>1?'shumen':'sofia'};
   }
   function cardHtml(p){return '<div class="ndw"><div class="ndp">'+window.NDListingCard.html(cardRec(p))+'</div></div>'}
