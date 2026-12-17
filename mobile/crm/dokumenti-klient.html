@@ -3669,7 +3669,7 @@ flushSync(()=>app.render(<App initial={initial}/>))
         `<\/script>
 `,
         Wd.outerHTML,
-        "<script>addEventListener("load",function(){setTimeout(function(){fetch("dokumenti-ocr.js?v=1").then(function(r){return r.ok?r.text():""}).then(function(t){var e=document.getElementById("ocr-worker");if(t&&e&&!e.textContent)e.textContent=t}).catch(function(){})},1200)})</script></body></html>",
+        "</body></html>",
       ),
       new Blob(r, { type: "text/html;charset=utf-8" })
     );
@@ -6344,4 +6344,4 @@ lucide-react/dist/esm/lucide-react.js:
    * See the LICENSE file in the root directory of this source tree.
    *)
 */
-</script></body></html>
+</script><script>addEventListener("load",function(){setTimeout(function(){fetch("dokumenti-ocr.js?v=1").then(function(r){return r.ok?r.text():""}).then(function(t){var e=document.getElementById("ocr-worker");if(t&&e&&!e.textContent)e.textContent=t}).catch(function(){})},1200)})</script></body></html>
