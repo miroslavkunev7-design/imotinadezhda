@@ -72,7 +72,7 @@ function numbersMissing(src, dst) {
 /* ---------------- превод на части ---------------- */
 const RULES = "Правила: преведи ВСИЧКО на български – нито една чужда дума не остава (освен имена на улици и градове, които се транслитерират). " +
   "Имената на хора и фирми се пишат на кирилица по звучене (напр. „ING Bank N.V.“ → „ИНГ Банк Н.В. (АД)“, „B.V.“ → „Б.В. (ООД)“). " +
-  "Всички суми, дати, часове, IBAN, номера на сметки, фактури, ДДС, BSN и KVK се копират ТОЧНО, символ по символ, без закръгляне и без смяна на формата. " +
+  "Всички суми, дати, часове, IBAN, номера на сметки, фактури, ДДС, BSN и KVK се копират ТОЧНО, символ по символ, без закръгляне и без смяна на формата. Съкращенията и етикетите също са на кирилица: BSN → БСН, KVK → КвК, BTW → ДДС, B.V. → Б.В.; на латиница остават само самите номера (IBAN, BSN номер и т.н.). " +
   "Запази реда на редовете и колоните: колоните на таблица се разделят с „ | “. Нищо не пропускай, нищо не добавяй, без бележки и обяснения. Нечетлив текст → [нечетливо].";
 /* части до maxChars знака и до maxPages страници (по-малки части → повече паралелни заявки, по-кратък отговор от AI) */
 function chunkPages(pages, maxChars, maxPages) {
@@ -88,18 +88,25 @@ async function translateChunk(deps, chunk, info, target, aiMs) {
   for (const p of scanned) parts.push({ text: "=== СТРАНИЦА " + p.n + " (сканирана – прочети я от приложения файл) ===" }, { inline_data: { mime_type: "application/pdf", data: (await pagePdf(info.buf, p.n)).toString("base64") } });
   parts.push({ text: (body ? body + "\n\n" : "") + "Преведи горните страници на " + tgt + ". " + (tgt === "български" ? RULES : RULES.replace(/български/g, tgt).replace(/на кирилица по звучене/g, "както са в оригинала")) +
     " Върни САМО JSON: {\"source_language\": ISO кодовете на ВСИЧКИ езици в оригинала, разделени със запетая (напр. \"nl\" или \"bg,en\"), \"pages\": [{\"n\": номер на страницата, \"text\": преведеният текст на страницата}]} – по един елемент за ВСЯКА страница от входа, със същия номер; никога не обединявай две страници в една." });
-  let last = null;
+  let last = null; const raw = {};
   for (let attempt = 0; attempt < 2; attempt++) {
     const t = await deps.gemini(parts, { json: true, budgetMs: aiMs });
     let j; try { j = JSON.parse(t); } catch (e) { const m = String(t).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : null; } catch (e2) { j = null; } }
     const got = j && Array.isArray(j.pages) ? j.pages : [];
-    const byN = {}; got.forEach((g) => { byN[Number(g.n)] = String(g.text || ""); });
+    const byN = {}; got.forEach((g) => { byN[Number(g.n)] = String(g.text || "").replace(/^\s*=+\s*СТРАНИЦА[^\n]*\n?/gim, ""); });
+    if (chunk.length === 1 && byN[chunk[0].n] && byN[chunk[0].n].trim()) raw[chunk[0].n] = byN[chunk[0].n]; /* резерва за единична страница */
+    /* страница, върнала текста на друга страница (на живо: на мястото на стр. 9 – текстът на стр. 12), се хваща по числата:
+       липсват повече от половината числа от оригинала ѝ → смята се за липсваща и се превежда отново сама */
+    got.forEach((g) => { if (/=+\s*СТРАНИЦА\s*\d+/i.test(String(g.text || "")) && chunk.length > 1) byN[Number(g.n)] = ""; });
+    chunk.forEach((p) => { if (!byN[p.n] || scanned.includes(p)) return; const want = (String(p.text).match(NUM_RE) || []).map(normNum).filter((x) => x.length >= 3); if (want.length >= 3 && numbersMissing(p.text, byN[p.n]).length > want.length / 2) byN[p.n] = ""; });
     const miss = chunk.filter((p) => !(byN[p.n] || "").trim()).map((p) => p.n);
     const numMiss = chunk.filter((p) => byN[p.n] && !scanned.includes(p)).reduce((a, p) => a.concat(numbersMissing(p.text, byN[p.n])), []);
     last = { lang: String((j && j.source_language) || ""), pages: chunk.map((p) => ({ n: p.n, text: byN[p.n] || "" })), missing: miss, numbers_missing: numMiss };
     if (!miss.length && numMiss.length <= 1) break;
     parts.push({ text: "ВНИМАНИЕ: в предишния опит липсваха страници " + miss.join(", ") + (numMiss.length ? " и числа " + numMiss.slice(0, 20).join(", ") : "") + ". Преведи отново ВСИЧКИ страници изцяло – всяка страница е ОТДЕЛЕН елемент в \"pages\" със своя номер, не ги обединявай." });
   }
+  /* единична страница, която не мина проверката на числата и в двата опита: остава най-добрият превод + предупреждение за числата */
+  if (last && chunk.length === 1 && last.missing.length && raw[chunk[0].n]) { last.pages = [{ n: chunk[0].n, text: raw[chunk[0].n] }]; last.missing = []; last.numbers_missing = last.numbers_missing.concat(numbersMissing(chunk[0].text, raw[chunk[0].n])); }
   /* AI понякога слива кратки страници в една (на живо: стр. 10–12 от 12-странична декларация). Липсващите се превеждат
      поотделно – по една страница на заявка. */
   if (last && last.missing.length && chunk.length > 1) {

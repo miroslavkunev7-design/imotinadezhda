@@ -215,6 +215,16 @@ const STATEMENT = [
     assert.ok(!r.warnings.some((w) => /без превод/.test(w)), r.warnings.join(" | "));
   });
 
+  await t("B10 AI слага текста на стр. 12 на мястото на стр. 9 (както на живо): всяка страница е със своя текст и числа", async () => {
+    const env = makeCtx(), prev = gemImpl; const pages = []; for (let k = 1; k <= 12; k++) pages.push("Pagina " + k + "\nOmzet " + k + "18.068 kosten " + k + "3.750 winst " + k + "21.123");
+    gemImpl = async (o) => { const r = JSON.parse(await prev(o)); if (r.pages.length > 1 && r.pages.some((p) => p.n === 12)) { const p12 = r.pages.find((p) => p.n === 12); r.pages = r.pages.filter((p) => p.n < 9).concat([{ n: 9, text: "=== СТРАНИЦА 12 ===\n" + p12.text }]); } return JSON.stringify(r); };
+    let r; try { r = await call(env, "documents.translate", { path: env.put("ted-chat/2026-12/sw.pdf", await textPages(pages)), name: "sw.pdf", mime: "application/pdf", max_ms: 240000 }); } finally { gemImpl = prev; }
+    assert.strictEqual(r.status, "done"); const all = (await BANK.pdfPages(env.files.get(r.path))).pages.map((p) => p.text).join("\n");
+    assert.ok(!/=== СТРАНИЦА/.test(all), "служебният маркер е останал в превода");
+    for (let n = 9; n <= 12; n++) { const seg = all.split("Оригинал, стр. " + n + " —")[1].split("Оригинал, стр.")[0]; assert.ok(seg.includes(n + "18.068") && seg.includes("Pagina " + n), "стр. " + n + " е с чужд текст: " + seg.slice(0, 80)); }
+    assert.ok(!/нечетлива/.test(all));
+  });
+
   for (const r of results) console.log(r[0] + "  " + r[1] + (r[2] ? "\n      " + r[2] : ""));
   const failed = results.filter((r) => r[0] === "FAIL").length;
   console.log("\n" + (results.length - failed) + "/" + results.length + " минаха");
