@@ -143,6 +143,10 @@ async function syncInbox(cfg) {
 const RESTRICTED = (e) => /restricted|only send|401/i.test(String(e && (e.code + " " + e.message)));
 
 module.exports = async (req, res) => {
+  /* Stage 11 inbound Dot email (signed). Does not replace the CRM Resend hook below. */
+  if (req.method === "POST" && /[?&](hook=channel|action=email_inbound|action=channel_inbound)\b/.test(req.url || "")) {
+    return require("./_channels-http.js").handle(req, res, { action: "email_inbound", source: "email" });
+  }
   /* webhook от Resend (без вход): само сигнал „дойде писмо X“ – съдържанието се взима от Resend с нашия ключ */
   if (req.method === "POST" && /[?&]hook=resend\b/.test(req.url || "")) {
     let ev = {}; try { ev = await readBody(req); } catch (e) {}

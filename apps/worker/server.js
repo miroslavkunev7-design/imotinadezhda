@@ -4,7 +4,8 @@
 // POST /api/connectors/exec, POST /api/github/webhook, GET /api/oauth/callback,
 // POST /api/sandbox, /api/browser, /api/takeover, /api/desktop,
 // POST /api/subagents, /api/coding, /api/teammates, /api/rooms,
-// POST /api/routines, /api/watchers, POST /api/webhooks/:source.
+// POST /api/routines, /api/watchers, POST /api/webhooks/:source,
+// POST /api/channels, POST /api/channels/:source.
 "use strict";
 
 const http = require("http");
@@ -96,6 +97,25 @@ function createServer(opts) {
         q.set("source", source);
         req.url = url.pathname + "?" + q.toString();
         return require("../../api/_routines-http.js").handle(req, res, { action: "webhook_ingest", source, local: true, webhook: true });
+      }
+      const channelSrc = url.pathname.match(/^\/api\/channels\/([^/]+)$/);
+      if (channelSrc && (req.method === "POST" || req.method === "GET")) {
+        const source = decodeURIComponent(channelSrc[1]);
+        const q = url.searchParams;
+        if (!q.get("action")) {
+          q.set("action", source === "slack" ? "slack_events"
+            : source === "teams" ? "teams_events"
+            : source === "email" ? "email_inbound"
+            : source === "sms" ? "sms_inbound"
+            : source === "widget" || source === "widget.js" ? "widget_sdk"
+            : "channel_inbound");
+        }
+        req.url = url.pathname + "?" + q.toString();
+        return require("../../api/_channels-http.js").handle(req, res, { source, local: true });
+      }
+      if (url.pathname === "/api/channels") {
+        const qAction = url.searchParams.get("action");
+        return require("../../api/_channels-http.js").handle(req, res, { defaultAction: qAction || "channel_list", local: true });
       }
       if (url.pathname === "/api/routines" || url.pathname === "/api/watchers") {
         const qAction = url.searchParams.get("action");
