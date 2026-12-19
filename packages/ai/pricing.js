@@ -37,6 +37,30 @@ function estimateTokens(text) {
   return n ? Math.max(1, Math.ceil(n / 4)) : 0;
 }
 
+function stripBinaryFields(value) {
+  if (value == null) return value;
+  if (Array.isArray(value)) return value.map(stripBinaryFields);
+  if (typeof value !== "object") return value;
+  const out = {};
+  Object.keys(value).forEach((k) => {
+    const v = value[k];
+    if ((k === "data" || k === "b64" || k === "base64" || k === "bytes") && typeof v === "string" && v.length > 64) {
+      out[k] = "[binary]";
+      return;
+    }
+    if (k === "files" && Array.isArray(v)) {
+      out.files = v.map((f) => ({ mime: f && f.mime, name: f && f.name, data: f && f.data ? "[binary]" : undefined }));
+      return;
+    }
+    out[k] = stripBinaryFields(v);
+  });
+  return out;
+}
+
+function estimateChatTokens(system, msgs) {
+  return estimateTokens(String(system || "") + JSON.stringify(stripBinaryFields(msgs || [])));
+}
+
 function costUsd(model, promptTokens, completionTokens) {
   const p = priceFor(model);
   const inn = Math.max(0, Number(promptTokens) || 0);
@@ -45,4 +69,4 @@ function costUsd(model, promptTokens, completionTokens) {
   return Math.round(usd * 1e6) / 1e6;
 }
 
-module.exports = { PRICES, priceFor, costUsd, estimateTokens, normalizeModel };
+module.exports = { PRICES, priceFor, costUsd, estimateTokens, estimateChatTokens, stripBinaryFields, normalizeModel };

@@ -3,7 +3,7 @@
 const { createOpenAIProvider } = require("./openai.js");
 const { createXaiProvider } = require("./xai.js");
 const { createAnthropicProvider } = require("./anthropic.js");
-const { createGeminiProvider } = require("./gemini.js");
+const { createGeminiProvider, resolveGeminiModels } = require("./gemini.js");
 
 function liveProviders(opts) {
   const o = opts || {};
@@ -21,5 +21,6 @@ module.exports = {
   createXaiProvider,
   createAnthropicProvider,
   createGeminiProvider,
+  resolveGeminiModels,
   liveProviders
 };

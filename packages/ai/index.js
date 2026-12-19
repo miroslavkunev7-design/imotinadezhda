@@ -20,6 +20,8 @@ module.exports = {
   ROUTES: router.ROUTES,
   costUsd: pricing.costUsd,
   estimateTokens: pricing.estimateTokens,
+  estimateChatTokens: pricing.estimateChatTokens,
+  stripBinaryFields: pricing.stripBinaryFields,
   recordUsage: usage.record,
   setUsageSink: usage.setSink,
   compact: compaction.compact,
@@ -30,6 +32,7 @@ module.exports = {
   createXaiProvider: providers.createXaiProvider,
   createAnthropicProvider: providers.createAnthropicProvider,
   createGeminiProvider: providers.createGeminiProvider,
+  resolveGeminiModels: providers.resolveGeminiModels,
   liveProviders: providers.liveProviders,
   hasLiveKeys
 };

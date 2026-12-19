@@ -4,8 +4,14 @@
 
 const { spawnSync } = require("child_process");
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 let sink = null;
 function setSink(fn) { sink = typeof fn === "function" ? fn : null; }
+
+function isUuid(value) {
+  return UUID_RE.test(String(value || ""));
+}
 
 function sqlText(value) {
   if (value == null) return "null";
@@ -13,9 +19,8 @@ function sqlText(value) {
 }
 function sqlUuid(value) {
   if (!value) return "null";
-  const s = String(value);
-  if (!/^[0-9a-f-]{36}$/i.test(s)) return "null";
-  return sqlText(s.toLowerCase()) + "::uuid";
+  if (!isUuid(value)) return "null";
+  return sqlText(String(value).toLowerCase()) + "::uuid";
 }
 function sqlInt(value) {
   const n = Number(value);
@@ -57,21 +62,30 @@ function insertSql(row) {
 }
 
 function writePostgres(row) {
-  const url = process.env.DATABASE_URL || process.env.TED_USAGE_DATABASE_URL || "";
-  const db = process.env.TED_USAGE_PG_DB || process.env.TED_RUNTIME_PG_DB || "";
-  if (!url && !db) return false;
-  const args = url
-    ? ["psql", url, "-v", "ON_ERROR_STOP=1", "-c", insertSql(row)]
-    : ["sudo", "-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-c", insertSql(row)];
-  const r = spawnSync(args[0], args.slice(1), { encoding: "utf8" });
-  if (r.status !== 0) throw new Error((r.stderr || r.stdout || "usage insert failed").trim());
-  return true;
+  try {
+    const url = process.env.DATABASE_URL || process.env.TED_USAGE_DATABASE_URL || "";
+    const db = process.env.TED_USAGE_PG_DB || process.env.TED_RUNTIME_PG_DB || "";
+    if (!url && !db) return false;
+    const args = url
+      ? ["psql", url, "-v", "ON_ERROR_STOP=1", "-c", insertSql(row)]
+      : ["sudo", "-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-c", insertSql(row)];
+    const r = spawnSync(args[0], args.slice(1), { encoding: "utf8" });
+    if (r.error || r.status !== 0) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 async function writeRest(row) {
   const url = String(process.env.SUPABASE_URL || process.env.ND_SUPABASE_URL || "").replace(/\/$/, "");
   const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "");
   if (!url || !key) return false;
+  if (!isUuid(row.tenant_id)) return false;
+  const payload = Object.assign({}, row, {
+    tenant_id: String(row.tenant_id).toLowerCase(),
+    user_id: row.user_id && isUuid(row.user_id) ? String(row.user_id).toLowerCase() : null
+  });
   const r = await fetch(url + "/rest/v1/usage_events", {
     method: "POST",
     headers: {
@@ -80,7 +94,7 @@ async function writeRest(row) {
       "Content-Type": "application/json",
       Prefer: "return=minimal"
     },
-    body: JSON.stringify(row)
+    body: JSON.stringify(payload)
   });
   if (!r.ok) {
     const body = await r.text().catch(() => "");
@@ -94,6 +108,7 @@ async function record(event) {
   try {
     if (sink) sink(row);
     if (!row.tenant_id) return { ok: true, skipped: "no_tenant" };
+    if (!isUuid(row.tenant_id)) return { ok: true, skipped: "invalid_tenant" };
     if (writePostgres(row)) return { ok: true, via: "postgres" };
     if (await writeRest(row)) return { ok: true, via: "rest" };
     return { ok: true, skipped: "no_credentials" };
@@ -102,4 +117,4 @@ async function record(event) {
   }
 }
 
-module.exports = { record, setSink, rowOf };
+module.exports = { record, setSink, rowOf, isUuid, writePostgres, writeRest };

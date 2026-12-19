@@ -30,7 +30,7 @@ function createAnthropicProvider(opts) {
     const model = r.model || defaultModel;
     const body = {
       model,
-      max_tokens: r.maxTokens || 1024,
+      max_tokens: r.maxTokens || r.max_tokens || 4096,
       system: r.system || undefined,
       messages: toAnthropicMessages(r),
       temperature: r.temperature == null ? 0.3 : r.temperature

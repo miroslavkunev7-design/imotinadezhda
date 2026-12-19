@@ -15,7 +15,8 @@ function loadSystemPrompt(opts) {
 
 function fenceUntrusted(source, body) {
   const src = String(source || "external").replace(/[<>"]/g, "");
-  return "<untrusted_content source=\"" + src + "\">\n" + String(body || "") + "\n</untrusted_content>";
+  const safe = String(body || "").replace(/<\/untrusted_content>/gi, "&lt;/untrusted_content&gt;");
+  return "<untrusted_content source=\"" + src + "\">\n" + safe + "\n</untrusted_content>";
 }
 
 function fencingAppendix() {

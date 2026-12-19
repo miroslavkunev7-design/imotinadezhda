@@ -78,18 +78,18 @@ async function chat(model, opts) {
   const started = Date.now();
   try {
     const text = await chatCore(model, opts);
-    logChatUsage(model, opts, started, text, null);
+    await logChatUsage(model, opts, started, text, null);
     return text;
   } catch (e) {
-    logChatUsage(model, opts, started, null, e);
+    await logChatUsage(model, opts, started, null, e);
     throw e;
   }
 }
-function logChatUsage(model, opts, started, text, err) {
+async function logChatUsage(model, opts, started, text, err) {
   const o = opts || {};
-  const prompt = AI.estimateTokens(String(o.system || "") + JSON.stringify(o.msgs || []));
+  const prompt = AI.estimateChatTokens(o.system, o.msgs);
   const completion = AI.estimateTokens(text || "");
-  AI.recordUsage({
+  const write = AI.recordUsage({
     tenant_id: o.tenantId || o.tenant_id || null,
     user_id: o.uid || o.userId || null,
     kind: "llm",
@@ -102,6 +102,13 @@ function logChatUsage(model, opts, started, text, err) {
     cost_usd: AI.costUsd(model && model.id, prompt, completion),
     failover_reason: err ? String(err.message || err).slice(0, 120) : null
   }).catch(() => null);
+  const timeoutMs = Math.max(50, Number(process.env.TED_USAGE_LOG_TIMEOUT_MS) || 800);
+  try {
+    await Promise.race([
+      write,
+      new Promise((resolve) => setTimeout(resolve, timeoutMs))
+    ]);
+  } catch (e) { /* usage logging must never break the chat response */ }
 }
 async function chatCore(model, opts) {
   const { system, msgs, tools, run, maxSteps = 10, budgetMs = 38000, temperature = 0.3 } = opts;
