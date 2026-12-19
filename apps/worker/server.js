@@ -93,8 +93,8 @@ function createServer(opts) {
           : url.pathname === "/api/desktop" ? "desktop_ensure"
           : "sandbox_status";
         const action = qAction || fallback;
-        req.url = url.pathname + "?action=" + encodeURIComponent(action) + (url.search ? "&" + url.search.slice(1) : "");
-        return require("../../api/_sandbox-http.js").handle(req, res, { action, local: true });
+        req.url = url.pathname + "?action=" + encodeURIComponent(action);
+        return require("../../api/_sandbox-http.js").handle(req, res, { defaultAction: fallback, local: true });
       }
       if (url.pathname === "/api/rules" || url.pathname === "/api/vault" || url.pathname === "/api/audit" || url.pathname === "/api/draft_message") {
         const action = url.pathname === "/api/draft_message" ? (req.method === "POST" && url.searchParams.get("send") === "1" ? "draft_send" : "draft_message")

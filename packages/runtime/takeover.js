@@ -22,6 +22,13 @@ function b64url(buf) {
   return Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+function pruneUsedTokens() {
+  const now = Date.now();
+  usedTokens.forEach((exp, jti) => {
+    if (!exp || exp < now) usedTokens.delete(jti);
+  });
+}
+
 function signToken(payload) {
   const secret = signingSecret();
   if (!secret) return null;
@@ -41,6 +48,7 @@ function verifyToken(token, expect) {
   const parts = token.split(".");
   if (parts.length !== 3 || parts[0] !== "v1") return { ok: false, error: "invalid_token" };
   try {
+    pruneUsedTokens();
     const packed = Buffer.from(parts[1], "base64url");
     const key = crypto.createHash("sha256").update("ted-sandbox-stream|" + secret).digest();
     const d = crypto.createDecipheriv("aes-256-gcm", key, packed.subarray(0, 12));
@@ -66,12 +74,39 @@ function verifyToken(token, expect) {
   }
 }
 
-function iceServers() {
+async function jtiConsumed(jti) {
+  pruneUsedTokens();
+  if (!jti) return false;
+  if (usedTokens.has(jti)) return true;
+  if (!P.dbName() && !process.env.DATABASE_URL) return false;
+  const sql = "select used_jti from public.browser_sessions where used_jti ? " + P.sqlText(jti) + " limit 1";
+  const pg = P.psql(sql);
+  if (pg.ok && String(pg.stdout || "").trim()) return true;
+  const rest = await P.sbRest("browser_sessions?used_jti=cs.{\"" + encodeURIComponent(jti) + "\"}&select=id&limit=1");
+  return !!(rest.ok && Array.isArray(rest.json) && rest.json.length);
+}
+
+async function consumeJti(ctx, sessionId, jti, exp) {
+  if (!jti) return;
+  usedTokens.set(jti, exp || (Date.now() + TOKEN_TTL_MS));
+  if (!P.isUuid(sessionId) || !P.isUuid(ctx.tenantId) || !P.isUuid(ctx.userId)) return;
+  const sql = "update public.browser_sessions set used_jti = coalesce(used_jti, '{}'::jsonb) || jsonb_build_object(" +
+    P.sqlText(jti) + ", " + P.sqlText(String(exp || Date.now() + TOKEN_TTL_MS)) + ") where id = " + P.sqlUuid(sessionId) +
+    " and tenant_id = " + P.sqlUuid(ctx.tenantId) + " and user_id = " + P.sqlUuid(ctx.userId);
+  P.psql(sql);
+  await P.sbRest("browser_sessions?id=eq." + encodeURIComponent(sessionId) + "&tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&user_id=eq." + encodeURIComponent(ctx.userId), {
+    method: "PATCH",
+    body: JSON.stringify({ used_jti: { [jti]: exp || Date.now() + TOKEN_TTL_MS } })
+  }).catch(() => null);
+}
+
+function iceServers(userId) {
   const turn = process.env.TURN_URL || "";
   const secret = process.env.TURN_SECRET || "";
   const servers = [{ urls: "stun:stun.l.google.com:19302" }];
   if (turn && secret) {
-    const username = String(Math.floor(Date.now() / 1000) + 120);
+    const expiry = Math.floor(Date.now() / 1000) + 120;
+    const username = String(expiry) + ":" + String(userId || "");
     const credential = crypto.createHmac("sha1", secret).update(username).digest("base64");
     servers.push({ urls: turn, username, credential });
   } else if (turn) {
@@ -80,20 +115,48 @@ function iceServers() {
   return servers;
 }
 
-function liveOf(ctx, agentId) {
-  return BROWSER.getLive(ctx, agentId || "dot");
+function agentOf(opts) {
+  return SANDBOX.assertAgentId((opts && opts.agentId) || "dot");
+}
+
+async function resolveLive(ctx, opts) {
+  const agentId = agentOf(opts);
+  let live = BROWSER.getLive(ctx, agentId);
+  if (live && live.tenant_id === ctx.tenantId && live.user_id === ctx.userId) return live;
+  const stored = await BROWSER.loadSessionFromDb(ctx, agentId);
+  if (stored && (stored.tenant_id !== ctx.tenantId || stored.user_id !== ctx.userId)) return null;
+  if (!stored && !live) {
+    const opened = await BROWSER.openBrowser(ctx, { agentId });
+    if (!opened.ok) return null;
+    live = BROWSER.getLive(ctx, agentId);
+    return live;
+  }
+  const opened = await BROWSER.openBrowser(ctx, { agentId });
+  if (!opened.ok) return null;
+  live = BROWSER.getLive(ctx, agentId);
+  if (live && stored) {
+    live.id = stored.id || live.id;
+    live.takeover_state = stored.takeover_state || live.takeover_state;
+    live.paused_reason = stored.paused_reason;
+    live.status = stored.status || live.status;
+    live.current_url = stored.current_url || live.current_url;
+  }
+  return live;
 }
 
 async function persistLive(live) {
-  if (live) await BROWSER.persistSession(live);
+  if (live) {
+    live.takeover_url = null;
+    await BROWSER.persistSession(live);
+  }
 }
 
 async function inspectAndPause(ctx, opts) {
   const opened = await BROWSER.openBrowser(ctx, opts);
   if (!opened.ok) return opened;
-  const live = liveOf(ctx, opts && opts.agentId);
+  const live = BROWSER.getLive(ctx, (opts && opts.agentId) || "dot");
   const pause = opened.pause || BROWSER.detectPause(opened.view || {});
-  if (pause.pause) {
+  if (pause.pause && live) {
     live.takeover_state = "paused";
     live.paused_reason = pause.reason;
     live.status = "paused";
@@ -107,9 +170,11 @@ async function startTakeover(ctx, opts) {
   if (!signingSecret()) return { ok: false, error: "signing_secret_required" };
   const opened = await inspectAndPause(ctx, opts);
   if (!opened.ok) return opened;
-  const live = liveOf(ctx, opts && opts.agentId);
+  const live = await resolveLive(ctx, opts);
+  if (!live) return { ok: false, error: "not_found" };
   live.takeover_state = "takeover";
   live.status = "takeover";
+  live.takeover_url = null;
   const token = signToken({
     kind: "takeover",
     tenantId: ctx.tenantId,
@@ -124,18 +189,19 @@ async function startTakeover(ctx, opts) {
     sessionId: live.id,
     agentId: live.agent_id
   });
-  live.takeover_url = "/api/tools?action=sandbox_stream&token=" + encodeURIComponent(stream);
   await persistLive(live);
   const shot = await DESKTOP.screenshotDisplay(ctx, live.agent_id).catch(() => null);
+  const kind = shot && shot.shot ? "screenshot" : "novnc";
   return {
     ok: true,
     session: BROWSER.publicSession(live),
     takeover_token: token,
     stream_token: stream,
     stream: {
-      kind: shot && shot.shot ? "screenshot" : "novnc",
-      url: live.takeover_url,
-      iceServers: iceServers(),
+      kind,
+      url: kind === "screenshot" ? null : "/api/tools?action=sandbox_stream",
+      shot: shot && shot.shot || (opened.view && opened.view.shot) || null,
+      iceServers: iceServers(ctx.userId),
       webrtc: !!(process.env.TURN_URL),
       display: live.display
     },
@@ -145,11 +211,12 @@ async function startTakeover(ctx, opts) {
 }
 
 async function attachTakeover(ctx, token, opts) {
-  const live = liveOf(ctx, opts && opts.agentId);
+  const live = await resolveLive(ctx, opts);
   if (!live) return { ok: false, error: "not_found" };
   const verified = verifyToken(token, { tenantId: ctx.tenantId, userId: ctx.userId, sessionId: live.id, kind: "takeover" });
   if (!verified.ok) return verified;
-  if (verified.payload.jti) usedTokens.set(verified.payload.jti, Date.now());
+  if (verified.payload.jti && await jtiConsumed(verified.payload.jti)) return { ok: false, error: "replay" };
+  if (verified.payload.jti) await consumeJti(ctx, live.id, verified.payload.jti, verified.payload.exp);
   live.takeover_state = "takeover";
   live.status = "takeover";
   await persistLive(live);
@@ -157,7 +224,7 @@ async function attachTakeover(ctx, token, opts) {
 }
 
 async function handback(ctx, opts) {
-  const live = liveOf(ctx, opts && opts.agentId);
+  const live = await resolveLive(ctx, opts);
   if (!live) return { ok: false, error: "not_found" };
   if (live.tenant_id !== ctx.tenantId || live.user_id !== ctx.userId) return { ok: false, error: "forbidden" };
   live.takeover_state = "resuming";
@@ -184,7 +251,7 @@ async function handback(ctx, opts) {
 }
 
 async function streamInfo(ctx, token, opts) {
-  const live = liveOf(ctx, opts && opts.agentId);
+  const live = await resolveLive(ctx, opts);
   const verified = token ? verifyToken(token, { tenantId: ctx.tenantId, userId: ctx.userId, kind: "stream" }) : { ok: true };
   if (token && !verified.ok) return verified;
   if (live && verified.payload && verified.payload.sessionId && verified.payload.sessionId !== live.id) {
@@ -197,12 +264,13 @@ async function streamInfo(ctx, token, opts) {
     session: live ? BROWSER.publicSession(live) : null,
     sandbox: box.sandbox,
     view: look.view || null,
-    iceServers: iceServers(),
+    iceServers: iceServers(ctx.userId),
     fallback: "screenshot"
   };
 }
 
 async function evalTakeover(ctx, html, opts) {
+  if (!BROWSER.testHtmlAllowed()) return { ok: false, error: "forbidden" };
   const page = await BROWSER.setPageContent(ctx, html, opts);
   if (!page.ok) return page;
   if (page.pause && page.pause.pause) {
@@ -228,5 +296,6 @@ module.exports = {
   handback,
   streamInfo,
   evalTakeover,
-  resetTakeover
+  resetTakeover,
+  resolveLive
 };

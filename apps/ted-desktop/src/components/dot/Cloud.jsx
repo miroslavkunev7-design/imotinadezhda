@@ -105,7 +105,7 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
     const r = await call({ action: "sandbox_status", device: dev });
     if (r && r.ok) setBox(r.sandbox || r);
     const look = await call({ action: "browser_look", device: dev });
-    if (look && look.ok && look.view && look.view.shot) setV({ shot: look.view.shot, url: look.view.url, title: look.view.title, w: 1280, h: 800, stream: look.session && look.session.takeover_url });
+    if (look && look.ok && look.view && look.view.shot) setV({ shot: look.view.shot, url: look.view.url, title: look.view.title, w: 1280, h: 800, streamKind: "screenshot" });
   }
   useEffect(() => { if (live && live.shot) { setV(live); if (live.url) setUrl(live.url); } }, [live && live.shot]);
   useEffect(() => { if (!live || !live.shot) act({ action: "look" }); refreshBox(); }, []);
@@ -138,7 +138,7 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
           <input className="inp" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Адрес на сайт…" aria-label="Адрес" readOnly={!controlling} data-testid="cloud-url" />
           <button type="submit" className="b sm" disabled={!controlling || busy}>Отвори</button>
         </form>
-        <LiveScreen shot={v && v.shot} streamUrl={v && v.stream} title={v && v.title} url={v && v.url} controlling={controlling} onTap={tap} imgRef={imgRef} sleepStatus={box && box.status} />
+        <LiveScreen shot={v && v.shot} streamUrl={v && v.stream} streamKind={v && v.streamKind} title={v && v.title} url={v && v.url} controlling={controlling} onTap={tap} imgRef={imgRef} sleepStatus={box && box.status} />
         {busy ? <span className="cl-busy"><i className="spin" /></span> : null}
         {err ? <div className="err" role="alert"><span>⚠️ {err}</span></div> : null}
         {controlling ? (
@@ -159,7 +159,7 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
           </div>
         ) : null}
         <div className="cl-btns end">
-          <TakeoverButton controlling={controlling} paused={v && v.status === "paused"} reason={v && v.paused_reason} onTakeover={async () => { await call({ action: "takeover_start", device: dev }); onTakeover && onTakeover(); }} onHandback={async () => { await call({ action: "takeover_handback", device: dev }); onReturn && onReturn(); }} />
+          <TakeoverButton controlling={controlling} paused={v && v.status === "paused"} reason={v && v.paused_reason} onTakeover={async () => { const t = await call({ action: "takeover_start", device: dev }); if (t && t.ok) setV((prev) => Object.assign({}, prev || {}, { stream: t.stream && t.stream.url, streamKind: t.stream && t.stream.kind, shot: (t.stream && t.stream.shot) || (t.view && t.view.shot) || (prev && prev.shot) })); onTakeover && onTakeover(); }} onHandback={async () => { await call({ action: "takeover_handback", device: dev }); onReturn && onReturn(); }} />
           <button className="b" onClick={async () => { const asleep = box && box.status === "sleeping"; const r = await call({ action: asleep ? "sandbox_wake" : "sandbox_sleep", device: dev }); if (r && r.ok) setBox(r.sandbox || r); }} data-testid="cloud-sleep-toggle">{box && box.status === "sleeping" ? "Събуди" : "Приспи"}</button>
           <button className="b ghost" onClick={async () => { const r = await call({ action: "reset", device: dev }); toast(r && r.ok ? "Облачният браузър забрави входовете и бисквитките." : (r && r.error) || "Не успя."); if (r && r.ok) setV(null); }}>Забрави входовете</button>
         </div>

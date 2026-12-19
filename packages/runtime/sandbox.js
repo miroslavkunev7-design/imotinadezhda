@@ -1,5 +1,5 @@
 // Persistent Linux box per tenant+user. /workspace survives process restarts via disk + Postgres.
-// Providers: local (worker/CI), docker, firecracker, E2B when E2B_API_KEY is set.
+// Providers: E2B, Docker, Firecracker. Host shell is never used in production.
 "use strict";
 
 const crypto = require("crypto");
@@ -11,6 +11,8 @@ const P = require("./persist.js");
 
 const boxes = new Map();
 const DEFAULT_QUOTA = { cpu: 1, ram_mb: 512, disk_gb: 1, files: 200, shell_ms: 15000, bytes: 8 * 1024 * 1024 };
+const SNAPSHOT_MAX = 3 * 1024 * 1024;
+const AGENT_RE = /^[a-zA-Z0-9_-]{1,40}$/;
 
 function keyOf(ctx) {
   return String(ctx.tenantId) + ":" + String(ctx.userId);
@@ -28,11 +30,53 @@ function workspaceOf(ctx) {
   return path.join(boxDir(ctx), "workspace");
 }
 
+function containerName(ctx) {
+  return "ted-" + crypto.createHash("sha256").update(keyOf(ctx)).digest("hex").slice(0, 16);
+}
+
+function assertAgentId(agentId) {
+  const id = String(agentId || "dot");
+  if (!AGENT_RE.test(id)) {
+    const err = new Error("invalid_agent_id");
+    err.code = "invalid_agent_id";
+    throw err;
+  }
+  return id;
+}
+
+function assertCtx(ctx) {
+  if (!P.ctxOk(ctx) || !P.isUuid(ctx.tenantId) || !P.isUuid(ctx.userId)) {
+    const err = new Error("tenant_user_required");
+    err.code = "tenant_user_required";
+    throw err;
+  }
+  ensureDir(rootDir());
+  if (!insideRoot(rootDir(), boxDir(ctx))) {
+    const err = new Error("path_traversal");
+    err.code = "path_traversal";
+    throw err;
+  }
+}
+
 function pickProvider() {
   const forced = String(process.env.TED_SANDBOX_PROVIDER || "").toLowerCase();
   if (forced === "docker" || forced === "firecracker" || forced === "e2b" || forced === "local") return forced;
   if (process.env.E2B_API_KEY) return "e2b";
+  if (spawnSync("docker", ["info"], { encoding: "utf8", timeout: 2000 }).status === 0) return "docker";
   return "local";
+}
+
+function allowLocalExec() {
+  return !P.isProd() && process.env.TED_SANDBOX_ALLOW_LOCAL_EXEC === "1";
+}
+
+function minimalEnv(cwd) {
+  return {
+    PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
+    HOME: cwd,
+    TED_WORKSPACE: cwd,
+    LANG: process.env.LANG || "C.UTF-8"
+  };
 }
 
 function ensureDir(dir) {
@@ -46,6 +90,7 @@ function insideRoot(root, abs) {
 }
 
 function resolveWorkspacePath(ctx, rel) {
+  assertCtx(ctx);
   const root = workspaceOf(ctx);
   ensureDir(root);
   let raw = String(rel == null || rel === "" ? "." : rel).replace(/\\/g, "/");
@@ -111,7 +156,13 @@ function walkFiles(dir, acc, root) {
 function snapshotWorkspace(ctx) {
   const root = workspaceOf(ctx);
   ensureDir(root);
-  return walkFiles(root, [], root).slice(0, DEFAULT_QUOTA.files);
+  const files = walkFiles(root, [], root).slice(0, DEFAULT_QUOTA.files);
+  let json = JSON.stringify(files);
+  while (json.length > SNAPSHOT_MAX && files.length) {
+    files.pop();
+    json = JSON.stringify(files);
+  }
+  return files;
 }
 
 function restoreWorkspace(ctx, files) {
@@ -175,7 +226,11 @@ async function loadBoxFromDb(ctx) {
   const pg = P.psql(sql);
   if (pg.ok && String(pg.stdout || "").trim()) return rowFromPg(String(pg.stdout).trim().split("\n")[0]);
   const rest = await P.sbRest("sandboxes?tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&user_id=eq." + encodeURIComponent(ctx.userId) + "&select=*&order=updated_at.desc&limit=1");
-  if (rest.ok && Array.isArray(rest.json) && rest.json[0]) return rest.json[0];
+  if (rest.ok && Array.isArray(rest.json) && rest.json[0]) {
+    const row = rest.json[0];
+    if (row.tenant_id !== ctx.tenantId || row.user_id !== ctx.userId) return null;
+    return row;
+  }
   return null;
 }
 
@@ -212,37 +267,98 @@ async function persistBox(row) {
   return row;
 }
 
-async function e2bEnsure(ctx) {
+async function e2bEnsure(ctx, mem) {
   const key = process.env.E2B_API_KEY || "";
   if (!key) return { ok: false, error: "e2b_unconfigured" };
+  if (mem && mem.e2b && mem.e2b.sandboxId) return mem.e2b;
+  const base = String(process.env.E2B_API_URL || "https://api.e2b.dev").replace(/\/$/, "");
   try {
-    const r = await fetch("https://api.e2b.dev/sandboxes", {
+    const r = await fetch(base + "/sandboxes", {
       method: "POST",
       headers: { "X-API-Key": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ templateID: process.env.E2B_TEMPLATE || "base", metadata: { tenant: ctx.tenantId, user: ctx.userId } }),
+      body: JSON.stringify({
+        templateID: process.env.E2B_TEMPLATE || "base",
+        metadata: { tenant: ctx.tenantId, user: ctx.userId },
+        timeout: 300
+      }),
       signal: AbortSignal.timeout(12000)
     });
     const json = await r.json().catch(() => null);
     if (!r.ok) return { ok: false, error: "e2b_create_failed", status: r.status };
-    return { ok: true, sandboxId: json && (json.sandboxID || json.sandboxId || json.id) };
+    return {
+      ok: true,
+      sandboxId: json && (json.sandboxID || json.sandboxId || json.id),
+      envdAccessToken: json && (json.envdAccessToken || json.envd_access_token) || "",
+      clientId: json && (json.clientID || json.clientId) || ""
+    };
   } catch (e) {
     return { ok: false, error: String(e && e.message || e).slice(0, 200) };
   }
 }
 
+async function e2bExec(mem, cmd) {
+  const key = process.env.E2B_API_KEY || "";
+  const id = mem && mem.e2b && mem.e2b.sandboxId;
+  if (!key || !id) return { ok: false, error: "e2b_unavailable" };
+  const base = String(process.env.E2B_API_URL || "https://api.e2b.dev").replace(/\/$/, "");
+  const headers = {
+    "X-API-Key": key,
+    "Content-Type": "application/json"
+  };
+  if (mem.e2b.envdAccessToken) headers["X-Access-Token"] = mem.e2b.envdAccessToken;
+  const attempts = [
+    { url: base + "/sandboxes/" + encodeURIComponent(id) + "/commands", body: { command: cmd, cmd, cwd: "/home/user", timeout: 15 } },
+    { url: "https://49983-" + id + ".e2b.app/process.Process/Start", body: { process: { cmd: "/bin/bash", args: ["-lc", cmd], cwd: "/home/user" } } }
+  ];
+  for (let i = 0; i < attempts.length; i++) {
+    try {
+      const r = await fetch(attempts[i].url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(attempts[i].body),
+        signal: AbortSignal.timeout(DEFAULT_QUOTA.shell_ms)
+      });
+      const json = await r.json().catch(() => null);
+      if (!r.ok) continue;
+      const stdout = (json && (json.stdout || json.out || (json.event && json.event.data && json.event.data.stdout))) || "";
+      const stderr = (json && (json.stderr || json.err)) || "";
+      const code = json && (json.exitCode != null ? json.exitCode : json.code);
+      return { ok: code == null || Number(code) === 0, code: code == null ? 0 : Number(code), stdout: String(stdout), stderr: String(stderr) };
+    } catch (e) { /* try next endpoint */ }
+  }
+  return { ok: false, error: "e2b_exec_failed", stdout: "", stderr: "e2b_exec_failed", code: 1 };
+}
+
 function dockerEnsure(ctx) {
-  const name = "ted-" + String(ctx.userId).slice(0, 8);
+  const name = containerName(ctx);
   const ws = workspaceOf(ctx);
   ensureDir(ws);
   const inspect = spawnSync("docker", ["inspect", "-f", "{{.State.Running}}", name], { encoding: "utf8" });
   if (inspect.status === 0 && String(inspect.stdout).trim() === "true") return { ok: true, name };
   spawnSync("docker", ["rm", "-f", name], { encoding: "utf8" });
-  const run = spawnSync("docker", ["run", "-d", "--name", name, "-v", ws + ":/workspace", "-w", "/workspace", "debian:bookworm-slim", "sleep", "infinity"], { encoding: "utf8" });
+  const run = spawnSync("docker", [
+    "run", "-d", "--name", name,
+    "--network=none", "--cpus=1", "--memory=512m", "--pids-limit=128",
+    "--cap-drop=ALL", "--security-opt=no-new-privileges",
+    "-v", ws + ":/workspace", "-w", "/workspace",
+    "debian:bookworm-slim", "sleep", "infinity"
+  ], { encoding: "utf8" });
   return { ok: run.status === 0, name, error: run.status === 0 ? null : String(run.stderr || "").slice(0, 200) };
 }
 
+function dockerExec(ctx, cmd) {
+  const name = containerName(ctx);
+  const r = spawnSync("docker", [
+    "exec", "-w", "/workspace", name, "bash", "-lc", cmd
+  ], { encoding: "utf8", timeout: DEFAULT_QUOTA.shell_ms, maxBuffer: 1024 * 1024 });
+  return { ok: r.status === 0, code: r.status, stdout: String(r.stdout || ""), stderr: String(r.stderr || ""), timedOut: r.error && r.error.code === "ETIMEDOUT" };
+}
+
 async function ensureBox(ctx, opts) {
-  if (!P.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  try { assertCtx(ctx); } catch (e) { return { ok: false, error: e.code || "tenant_user_required" }; }
+  if (opts && opts.agentId) {
+    try { assertAgentId(opts.agentId); } catch (e) { return { ok: false, error: "invalid_agent_id" }; }
+  }
   const k = keyOf(ctx);
   let mem = boxes.get(k);
   const diskWs = workspaceOf(ctx);
@@ -277,18 +393,21 @@ async function ensureBox(ctx, opts) {
   if (mem.status === "sleeping" && !(opts && opts.stayAsleep)) mem.status = "running";
   const provider = mem.provider || pickProvider();
   if (provider === "e2b") {
-    const e2b = await e2bEnsure(ctx);
+    const e2b = await e2bEnsure(ctx, mem);
     mem.e2b = e2b;
-    if (!e2b.ok) mem.provider = "local";
+    if (!e2b.ok && P.isProd()) mem.provider = "e2b";
+    else if (!e2b.ok) mem.provider = allowLocalExec() ? "local" : provider;
   } else if (provider === "docker") {
     const d = dockerEnsure(ctx);
     mem.docker = d;
-    if (!d.ok) mem.provider = "local";
+    if (!d.ok && !P.isProd() && allowLocalExec()) mem.provider = "local";
   }
-  mem.workspace_files = snapshotWorkspace(ctx);
+  if (!(opts && opts.snapshot === false) && !(opts && opts.stayAsleep && opts.snapshot === false)) {
+    if (!(opts && opts.readonly)) mem.workspace_files = snapshotWorkspace(ctx);
+  }
   mem.updated_at = new Date().toISOString();
   boxes.set(k, mem);
-  await persistBox(mem);
+  if (!(opts && opts.readonly)) await persistBox(mem);
   return { ok: true, sandbox: publicBox(mem), quota: mem.quota || DEFAULT_QUOTA };
 }
 
@@ -300,6 +419,8 @@ async function sleepBox(ctx) {
   mem.workspace_files = snapshotWorkspace(ctx);
   boxes.set(keyOf(ctx), mem);
   await persistBox(mem);
+  try { await require("./browser.js").closeUserBrowsers(ctx); } catch (e) {}
+  try { require("./desktop.js").stopUserDisplays(ctx); } catch (e) {}
   return { ok: true, sandbox: publicBox(mem) };
 }
 
@@ -314,7 +435,7 @@ async function wakeBox(ctx) {
 }
 
 async function statusBox(ctx) {
-  return ensureBox(ctx);
+  return ensureBox(ctx, { stayAsleep: true, readonly: true, snapshot: false });
 }
 
 function listQuotaUsage(ctx) {
@@ -323,16 +444,24 @@ function listQuotaUsage(ctx) {
   return { files: files.length, bytes, quota: DEFAULT_QUOTA };
 }
 
-async function writeFile(ctx, rel, content) {
+async function writeFile(ctx, rel, content, opts) {
   const ready = await ensureBox(ctx);
   if (!ready.ok) return ready;
   const mem = boxes.get(keyOf(ctx));
   if (mem.status === "sleeping") return { ok: false, error: "sleeping" };
-  const usage = listQuotaUsage(ctx);
-  if (usage.files >= DEFAULT_QUOTA.files) return { ok: false, error: "quota_files" };
+  const guarded = await SAFETY.guard(ctx, {
+    tool: "sandbox.fs.write",
+    args: { path: rel, content: content },
+    approvalId: opts && (opts.approvalId || opts.approval_id)
+  });
+  if (!guarded.ok) return guarded;
   const abs = resolveWorkspacePath(ctx, rel);
+  const existed = fs.existsSync(abs) && fs.statSync(abs).isFile();
+  const oldSize = existed ? fs.statSync(abs).size : 0;
+  const usage = listQuotaUsage(ctx);
+  if (!existed && usage.files >= DEFAULT_QUOTA.files) return { ok: false, error: "quota_files" };
   const buf = Buffer.from(String(content == null ? "" : content), "utf8");
-  if (usage.bytes + buf.length > DEFAULT_QUOTA.bytes) return { ok: false, error: "quota_bytes" };
+  if (usage.bytes - oldSize + buf.length > DEFAULT_QUOTA.bytes) return { ok: false, error: "quota_bytes" };
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, buf);
   mem.workspace_files = snapshotWorkspace(ctx);
@@ -341,7 +470,7 @@ async function writeFile(ctx, rel, content) {
 }
 
 async function readFile(ctx, rel) {
-  const ready = await ensureBox(ctx);
+  const ready = await ensureBox(ctx, { stayAsleep: true, readonly: true, snapshot: false });
   if (!ready.ok) return ready;
   const abs = resolveWorkspacePath(ctx, rel);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return { ok: false, error: "not_found" };
@@ -350,7 +479,7 @@ async function readFile(ctx, rel) {
 }
 
 async function listDir(ctx, rel) {
-  const ready = await ensureBox(ctx);
+  const ready = await ensureBox(ctx, { stayAsleep: true, readonly: true, snapshot: false });
   if (!ready.ok) return ready;
   const abs = resolveWorkspacePath(ctx, rel || ".");
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) return { ok: false, error: "not_found" };
@@ -361,9 +490,15 @@ async function listDir(ctx, rel) {
   return { ok: true, entries };
 }
 
-async function deletePath(ctx, rel) {
+async function deletePath(ctx, rel, opts) {
   const ready = await ensureBox(ctx);
   if (!ready.ok) return ready;
+  const guarded = await SAFETY.guard(ctx, {
+    tool: "sandbox.fs.delete",
+    args: { path: rel },
+    approvalId: opts && (opts.approvalId || opts.approval_id)
+  });
+  if (!guarded.ok) return guarded;
   const abs = resolveWorkspacePath(ctx, rel);
   if (abs === workspaceOf(ctx)) return { ok: false, error: "forbidden" };
   fs.rmSync(abs, { recursive: true, force: true });
@@ -380,6 +515,9 @@ async function runShell(ctx, command, opts) {
   if (mem.status === "sleeping") return { ok: false, error: "sleeping" };
   const cmd = String(command || "").slice(0, 4000);
   if (!cmd.trim()) return { ok: false, error: "empty_command" };
+  const provider = mem.provider || pickProvider();
+  const isolated = (provider === "e2b" && mem.e2b && mem.e2b.ok) || (provider === "docker" && mem.docker && mem.docker.ok);
+  if (!isolated && !allowLocalExec()) return { ok: false, error: "sandbox_isolation_required" };
   const guarded = await SAFETY.guard(ctx, {
     tool: "sandbox.shell",
     command: cmd,
@@ -388,18 +526,28 @@ async function runShell(ctx, command, opts) {
   });
   if (!guarded.ok) return guarded;
   const cwd = workspaceOf(ctx);
-  const r = spawnSync("bash", ["-lc", cmd], {
-    cwd,
-    encoding: "utf8",
-    timeout: DEFAULT_QUOTA.shell_ms,
-    env: Object.assign({}, process.env, { HOME: cwd, TED_WORKSPACE: cwd }),
-    maxBuffer: 1024 * 1024
-  });
+  let r;
+  if (provider === "e2b" && mem.e2b && mem.e2b.ok) {
+    r = await e2bExec(mem, cmd);
+  } else if (provider === "docker" && mem.docker && mem.docker.ok) {
+    r = dockerExec(ctx, cmd);
+  } else if (allowLocalExec()) {
+    const local = spawnSync("bash", ["-lc", cmd], {
+      cwd,
+      encoding: "utf8",
+      timeout: DEFAULT_QUOTA.shell_ms,
+      env: minimalEnv(cwd),
+      maxBuffer: 1024 * 1024
+    });
+    r = { ok: local.status === 0, code: local.status, stdout: String(local.stdout || ""), stderr: String(local.stderr || ""), timedOut: local.error && local.error.code === "ETIMEDOUT" };
+  } else {
+    return { ok: false, error: "sandbox_isolation_required" };
+  }
   mem.workspace_files = snapshotWorkspace(ctx);
   await persistBox(mem);
   const stdout = SAFETY.fence("sandbox:shell", String(r.stdout || "").slice(0, 20000));
   const stderr = SAFETY.fence("sandbox:shell", String(r.stderr || "").slice(0, 8000));
-  return { ok: r.status === 0, code: r.status, stdout, stderr, timedOut: r.error && r.error.code === "ETIMEDOUT" };
+  return { ok: !!r.ok, code: r.code, stdout, stderr, timedOut: !!r.timedOut, error: r.error };
 }
 
 function resetRuntime() {
@@ -420,9 +568,15 @@ function setDisplay(ctx, display) {
 
 module.exports = {
   DEFAULT_QUOTA,
+  AGENT_RE,
   pickProvider,
+  allowLocalExec,
   workspaceOf,
   boxDir,
+  rootDir,
+  containerName,
+  assertAgentId,
+  assertCtx,
   resolveWorkspacePath,
   snapshotWorkspace,
   restoreWorkspace,
@@ -441,5 +595,6 @@ module.exports = {
   cachedBox,
   setDisplay,
   publicBox,
-  listQuotaUsage
+  listQuotaUsage,
+  minimalEnv
 };

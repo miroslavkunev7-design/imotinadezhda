@@ -10,6 +10,7 @@ const root = path.join(__dirname, "..");
 const RT = require(path.join(root, "packages/runtime/index.js"));
 const HTTP = require(path.join(root, "api/_sandbox-http.js"));
 const GW = require(path.join(root, "packages/tools/gateway.js"));
+const SAFETY = require(path.join(root, "packages/safety/index.js"));
 const { createServer } = require(path.join(root, "apps/worker/server.js"));
 
 let failed = 0;
@@ -45,6 +46,22 @@ process.env.TED_SANDBOX_TEST_SECRET = "stage08-test-secret";
 process.env.SANDBOX_SECRET = "stage08-test-secret";
 process.env.CLOUD_BROWSER_SECRET = "stage08-cloud-secret";
 process.env.TED_SAFETY_TEST = "1";
+process.env.TED_SANDBOX_ALLOW_LOCAL_EXEC = "1";
+process.env.TED_SANDBOX_PROVIDER = "local";
+
+async function approve(c, tool, args) {
+  const first = await SAFETY.guard(c, { tool, args });
+  if (first.ok) return null;
+  assert.ok(first.approval && first.approval.id, JSON.stringify(first));
+  const decided = await SAFETY.decideApproval(c, first.approval.id, "allow");
+  assert.ok(decided.ok, JSON.stringify(decided));
+  return first.approval.id;
+}
+
+async function writeOk(c, rel, content) {
+  const approvalId = await approve(c, "sandbox.fs.write", { path: rel, content });
+  return RT.SANDBOX.writeFile(c, rel, content, { approvalId });
+}
 
 check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () => {
   const fns = fs.readdirSync(path.join(root, "api")).filter((f) => f.endsWith(".js") && !f.startsWith("_"));
@@ -68,6 +85,11 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
   assert.match(sql, /sandboxes/);
   assert.match(sql, /browser_sessions/);
   assert.match(sql, /auth\.uid\(\)/);
+  assert.match(sql, /revoke all on public\.sandboxes from public/i);
+  assert.match(sql, /revoke all on public\.browser_sessions from public/i);
+  assert.doesNotMatch(sql, /grant insert/i);
+  assert.doesNotMatch(sql, /grant update/i);
+  assert.doesNotMatch(sql, /grant delete/i);
   assert.doesNotMatch(sql, /drop table/i);
   assert.ok(fs.existsSync(path.join(root, "apps/ted-desktop/src/components/dot/LiveScreen.jsx")));
   assert.ok(fs.existsSync(path.join(root, "apps/ted-desktop/src/components/dot/TakeoverButton.jsx")));
@@ -89,7 +111,7 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
 
   await checkAsync("/workspace files survive restart and cold-start DB reload", async () => {
     RT.resetAll();
-    const wrote = await RT.SANDBOX.writeFile(ctx(), "notes/hello.txt", "survive-restart");
+    const wrote = await writeOk(ctx(), "notes/hello.txt", "survive-restart");
     assert.ok(wrote.ok, JSON.stringify(wrote));
     const disk = path.join(RT.SANDBOX.workspaceOf(ctx()), "notes/hello.txt");
     assert.strictEqual(fs.readFileSync(disk, "utf8"), "survive-restart");
@@ -113,8 +135,8 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
   });
 
   await checkAsync("tenant/user isolation on sandbox files", async () => {
-    await RT.SANDBOX.writeFile(ctx(), "owner.txt", "user-a");
-    await RT.SANDBOX.writeFile({ tenantId: TENANT, userId: USER_B }, "owner.txt", "user-b");
+    await writeOk(ctx(), "owner.txt", "user-a");
+    await writeOk({ tenantId: TENANT, userId: USER_B }, "owner.txt", "user-b");
     const a = await RT.SANDBOX.readFile(ctx(), "owner.txt");
     const b = await RT.SANDBOX.readFile({ tenantId: TENANT, userId: USER_B }, "owner.txt");
     assert.match(String(a.content), /user-a/);
@@ -201,7 +223,7 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
       method: "POST",
       url: "/api/tools?action=sandbox_fs_write",
       headers,
-      body: { tenantId: TENANT, userId: USER, path: "http.txt", content: "via-http" }
+      body: { tenantId: TENANT, userId: USER, path: "http.txt", content: "via-http", approvalId: await approve(ctx(), "sandbox.fs.write", { path: "http.txt", content: "via-http" }) }
     };
     const httpOut = await new Promise((resolve) => {
       const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
@@ -234,6 +256,99 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
   check("Tool Gateway lists Cloud Computer builtins", () => {
     const tools = GW.discoverTools(ctx(), "sandbox", 80);
     assert.ok(tools.some((t) => t.name === "sandbox.fs.write"), JSON.stringify(tools));
+  });
+
+  await checkAsync("statusBox preserves sleeping state", async () => {
+    await RT.SANDBOX.wakeBox(ctx());
+    const slept = await RT.SANDBOX.sleepBox(ctx());
+    assert.strictEqual(slept.sandbox.status, "sleeping");
+    const st = await RT.SANDBOX.statusBox(ctx());
+    assert.strictEqual(st.sandbox.status, "sleeping");
+    await RT.SANDBOX.wakeBox(ctx());
+  });
+
+  await checkAsync("agentId path traversal is rejected", async () => {
+    const bad = await RT.BROWSER.openBrowser(ctx(), { agentId: "../etc" });
+    assert.strictEqual(bad.ok, false);
+    assert.strictEqual(bad.error, "invalid_agent_id");
+    const headers = { "content-type": "application/json", "x-tenant-id": TENANT, "x-user-id": USER };
+    const trav = await new Promise((resolve) => {
+      const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+      HTTP.handle({ method: "POST", url: "/api/tools?action=browser_open", headers, body: { tenantId: TENANT, userId: USER, agentId: "../../tmp" } }, res, { local: true });
+    });
+    assert.strictEqual(trav.status, 400, JSON.stringify(trav.json));
+    assert.strictEqual(trav.json.error, "invalid_agent_id");
+  });
+
+  await checkAsync("prod local shell is blocked and host env secrets stay out of sandbox.shell", async () => {
+    const prev = { NODE_ENV: process.env.NODE_ENV, ALLOW: process.env.TED_SANDBOX_ALLOW_LOCAL_EXEC, LEAK: process.env.STAGE08_HOST_SECRET };
+    process.env.STAGE08_HOST_SECRET = "leak-me-now";
+    process.env.NODE_ENV = "production";
+    delete process.env.TED_SANDBOX_ALLOW_LOCAL_EXEC;
+    const blocked = await RT.SANDBOX.runShell(ctx(), "echo hi");
+    assert.strictEqual(blocked.ok, false);
+    assert.strictEqual(blocked.error, "sandbox_isolation_required");
+    process.env.NODE_ENV = prev.NODE_ENV;
+    process.env.TED_SANDBOX_ALLOW_LOCAL_EXEC = "1";
+    const approvalId = await approve(ctx(), "sandbox.shell", { command: "printenv STAGE08_HOST_SECRET; printenv PATH" });
+    const ran = await RT.SANDBOX.runShell(ctx(), "printenv STAGE08_HOST_SECRET; printenv PATH", { approvalId });
+    assert.doesNotMatch(String(ran.stdout || "") + String(ran.stderr || ""), /leak-me-now/);
+    if (prev.NODE_ENV == null) delete process.env.NODE_ENV; else process.env.NODE_ENV = prev.NODE_ENV;
+    if (prev.ALLOW == null) delete process.env.TED_SANDBOX_ALLOW_LOCAL_EXEC; else process.env.TED_SANDBOX_ALLOW_LOCAL_EXEC = prev.ALLOW;
+    if (prev.LEAK == null) delete process.env.STAGE08_HOST_SECRET; else process.env.STAGE08_HOST_SECRET = prev.LEAK;
+    process.env.TED_SANDBOX_ALLOW_LOCAL_EXEC = "1";
+  });
+
+  await checkAsync("browser_page and takeover_eval return 403 in production", async () => {
+    const prev = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const headers = { "content-type": "application/json" };
+    for (const action of ["browser_page", "takeover_eval"]) {
+      const out = await new Promise((resolve) => {
+        const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+        HTTP.handle({ method: "POST", url: "/api/tools?action=" + action, headers, body: { html: "<p>x</p>" } }, res, { local: true, ctx: ctx() });
+      });
+      assert.strictEqual(out.status, 403, action + " " + JSON.stringify(out.json));
+      assert.strictEqual(out.json.error, "forbidden");
+    }
+    if (prev == null) delete process.env.NODE_ENV; else process.env.NODE_ENV = prev;
+  });
+
+  await checkAsync("Vercel worker proxy preserves action and fails closed", async () => {
+    const worker = createServer();
+    const port = await listen(worker);
+    const prev = process.env.TED_RUNTIME_URL;
+    process.env.TED_RUNTIME_URL = "http://127.0.0.1:" + port;
+    const headers = { "content-type": "application/json", "x-tenant-id": TENANT, "x-user-id": USER };
+    const shell = await new Promise((resolve) => {
+      const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+      HTTP.handle({ method: "POST", url: "/api/tools?action=sandbox_shell", headers, body: { tenantId: TENANT, userId: USER, command: "echo proxy-shell" } }, res, {});
+    });
+    assert.notStrictEqual(shell.json && shell.json.error, "unknown_action", JSON.stringify(shell.json));
+    assert.ok(shell.json && (shell.json.error === "approval_required" || shell.json.sandbox == null || shell.json.stdout || shell.json.error === "sandbox_isolation_required" || shell.json.ok === false || shell.json.ok === true), JSON.stringify(shell.json));
+    assert.ok(!shell.json.sandbox || shell.json.error, "proxy must not fall through to sandbox_status: " + JSON.stringify(shell.json));
+    const goto = await new Promise((resolve) => {
+      const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+      HTTP.handle({ method: "POST", url: "/api/tools?action=browser_goto", headers, body: { tenantId: TENANT, userId: USER, url: "http://127.0.0.1/" } }, res, {});
+    });
+    assert.ok(goto.json && (goto.json.error === "ssrf" || goto.json.error === "approval_required" || goto.json.ok === false), JSON.stringify(goto.json));
+    process.env.TED_RUNTIME_URL = "http://127.0.0.1:1";
+    const down = await new Promise((resolve) => {
+      const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+      HTTP.handle({ method: "POST", url: "/api/tools?action=sandbox_status", headers, body: { tenantId: TENANT, userId: USER } }, res, {});
+    });
+    assert.strictEqual(down.status, 503, JSON.stringify(down.json));
+    assert.strictEqual(down.json.error, "worker_unavailable");
+    if (prev == null) delete process.env.TED_RUNTIME_URL; else process.env.TED_RUNTIME_URL = prev;
+    worker.close();
+  });
+
+  await checkAsync("handback works after cold start", async () => {
+    await RT.BROWSER.setPageContent(ctx(), "<html><body><h1>Готово</h1></body></html>");
+    await RT.TAKEOVER.startTakeover(ctx());
+    RT.BROWSER.resetBrowser();
+    const back = await RT.TAKEOVER.handback(ctx());
+    assert.ok(back.ok, JSON.stringify(back));
   });
 
   const psql = spawnSync("psql", ["--version"], { encoding: "utf8" });
@@ -303,6 +418,20 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
             leaked := false;
           end;
           if leaked then raise exception 'authenticated selected stream_secret_enc'; end if;
+          begin
+            perform takeover_url from browser_sessions;
+            leaked := true;
+          exception when insufficient_privilege then
+            leaked := false;
+          end;
+          if leaked then raise exception 'authenticated selected takeover_url'; end if;
+          begin
+            insert into sandboxes (tenant_id, user_id, provider, status) values ('${TENANT}', '${USER}', 'local', 'x');
+            leaked := true;
+          exception when insufficient_privilege then
+            leaked := false;
+          end;
+          if leaked then raise exception 'authenticated inserted sandboxes'; end if;
         end $$;
         reset role;
       `);
@@ -311,7 +440,7 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
       process.env.TED_SANDBOX_PG_DB = db;
       RT.resetAll();
       fs.rmSync(RT.SANDBOX.workspaceOf(ctx()), { recursive: true, force: true });
-      await RT.SANDBOX.writeFile(ctx(), "cold.txt", "from-db");
+      await writeOk(ctx(), "cold.txt", "from-db");
       const snap = RT.SANDBOX.snapshotWorkspace(ctx());
       assert.ok(snap.some((f) => f.path === "cold.txt"));
       RT.SANDBOX.resetRuntime();

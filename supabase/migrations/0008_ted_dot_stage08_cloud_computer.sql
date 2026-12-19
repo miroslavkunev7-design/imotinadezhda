@@ -19,6 +19,7 @@ alter table public.browser_sessions add column if not exists paused_reason text;
 alter table public.browser_sessions add column if not exists display text;
 alter table public.browser_sessions add column if not exists enc_cookies text;
 alter table public.browser_sessions add column if not exists stream_secret_enc bytea;
+alter table public.browser_sessions add column if not exists used_jti jsonb default '{}'::jsonb;
 alter table public.browser_sessions add column if not exists updated_at timestamptz default now();
 
 create index if not exists idx_sandboxes_tenant_user on public.sandboxes (tenant_id, user_id);
@@ -39,16 +40,6 @@ drop policy if exists sandbox_user_delete on public.sandboxes;
 create policy sandbox_user_select on public.sandboxes
   for select to authenticated
   using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
-create policy sandbox_user_insert on public.sandboxes
-  for insert to authenticated
-  with check (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
-create policy sandbox_user_update on public.sandboxes
-  for update to authenticated
-  using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()))
-  with check (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
-create policy sandbox_user_delete on public.sandboxes
-  for delete to authenticated
-  using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
 
 drop policy if exists tenant_isolation_select on public.browser_sessions;
 drop policy if exists tenant_isolation_insert on public.browser_sessions;
@@ -62,36 +53,18 @@ drop policy if exists browser_user_delete on public.browser_sessions;
 create policy browser_user_select on public.browser_sessions
   for select to authenticated
   using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
-create policy browser_user_insert on public.browser_sessions
-  for insert to authenticated
-  with check (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
-create policy browser_user_update on public.browser_sessions
-  for update to authenticated
-  using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()))
-  with check (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
-create policy browser_user_delete on public.browser_sessions
-  for delete to authenticated
-  using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
 
--- Encrypted cookie / stream-secret columns stay unreadable to authenticated / anon.
+-- Encrypted cookie / stream-secret columns stay unreadable. Mutations go through service_role.
+revoke all on public.sandboxes from public;
+revoke all on public.browser_sessions from public;
 revoke all on public.sandboxes from authenticated, anon;
 grant select (id, tenant_id, user_id, task_id, provider, cpu, ram_mb, disk_gb, egress_policy, status, agent_id, workspace_path, display, quota, sleep_at, updated_at)
   on public.sandboxes to authenticated;
-grant insert (id, tenant_id, user_id, task_id, provider, cpu, ram_mb, disk_gb, egress_policy, status, agent_id, workspace_path, display, quota)
-  on public.sandboxes to authenticated;
-grant update (provider, cpu, ram_mb, disk_gb, egress_policy, status, agent_id, workspace_path, display, quota, sleep_at, updated_at)
-  on public.sandboxes to authenticated;
-grant delete on public.sandboxes to authenticated;
 grant all on public.sandboxes to service_role;
 
 revoke all on public.browser_sessions from authenticated, anon;
-grant select (id, tenant_id, user_id, sandbox_id, profile_path, takeover_url, status, agent_id, current_url, takeover_state, paused_reason, display, updated_at)
+grant select (id, tenant_id, user_id, sandbox_id, profile_path, status, agent_id, current_url, takeover_state, paused_reason, display, updated_at)
   on public.browser_sessions to authenticated;
-grant insert (id, tenant_id, user_id, sandbox_id, profile_path, takeover_url, status, agent_id, current_url, takeover_state, display)
-  on public.browser_sessions to authenticated;
-grant update (profile_path, takeover_url, status, agent_id, current_url, takeover_state, paused_reason, display, updated_at)
-  on public.browser_sessions to authenticated;
-grant delete on public.browser_sessions to authenticated;
 grant all on public.browser_sessions to service_role;
 
 comment on column public.sandboxes.stream_secret_enc is 'Encrypted stream secret. Never grant SELECT to authenticated or anon.';

@@ -3,8 +3,9 @@
 // не се чете и не се показва. Никога не се повтаря автоматично (всяка стъпка на агента харчи AI квота и може да е запис).
 import { SITE } from "./config.js";
 
-export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "takeover_eval", "sandbox_stream"];
-const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "takeover_eval", "sandbox_stream"]);
+export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"];
+const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"]);
+const AGENT_RE = /^[a-zA-Z0-9_-]{1,40}$/;
 const KEYS = ["Enter", "Tab", "Backspace", "Escape", "ArrowDown", "ArrowUp", "PageDown", "PageUp"];
 const fail = (code, error, status) => ({ ok: false, error, code, ...(status ? { status } : {}) });
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : undefined);
@@ -30,6 +31,20 @@ export function cleanCloudArgs(a) {
     if (!Array.isArray(a.fields) || !a.fields.length) return null;
     o.fields = a.fields.slice(0, 6).map((f) => ({ i: num(f && f.i), value: str(f && f.value, 500) || "" })).filter((f) => f.i != null);
     o.submit = num(a.submit);
+  }
+  if (COMPUTER_ACTIONS.has(a.action)) {
+    if (a.command != null) o.command = str(a.command, 4000);
+    if (a.path != null) o.path = str(a.path, 500);
+    if (a.content != null) o.content = str(a.content, 200000);
+    if (a.op != null) o.op = str(a.op, 20);
+    if (a.url != null) o.url = str(a.url, 2000);
+    if (a.token != null) o.token = str(a.token, 4000);
+    if (a.approvalId != null || a.approval_id != null) o.approvalId = str(a.approvalId || a.approval_id, 80);
+    if (a.agentId != null || a.agent_id != null) {
+      const id = str(a.agentId || a.agent_id, 40);
+      if (!id || !AGENT_RE.test(id)) return null;
+      o.agentId = id;
+    }
   }
   return o;
 }
@@ -60,7 +75,9 @@ export function createCloud({ session, store }) {
     if (a.action === "reset") st.set(user, null);
     else if (typeof j.session === "string" && j.session.startsWith("v1.")) st.set(user, j.session);
     const { session: _drop, ...rest } = j;
-    if (typeof rest.shot === "string" && !rest.shot.startsWith("data:image/jpeg;base64,")) delete rest.shot;
+    const shotOk = (s) => typeof s === "string" && (s.startsWith("data:image/jpeg;base64,") || s.startsWith("data:image/png;base64,"));
+    if (typeof rest.shot === "string" && !shotOk(rest.shot)) delete rest.shot;
+    if (rest.view && typeof rest.view.shot === "string" && !shotOk(rest.view.shot)) delete rest.view.shot;
     return { ok: true, ...rest };
   }
 

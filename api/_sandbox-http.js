@@ -6,6 +6,7 @@
 const TENANT = require("./_tenant-auth.js");
 const SAFETY = require("../packages/safety/index.js");
 const RT = require("../packages/runtime/index.js");
+const P = require("../packages/runtime/persist.js");
 
 const ACTIONS = /^(sandbox_status|sandbox_wake|sandbox_sleep|sandbox_shell|sandbox_fs|sandbox_fs_read|sandbox_fs_write|sandbox_fs_list|sandbox_screenshot|desktop_ensure|desktop_status|browser_open|browser_goto|browser_look|browser_page|browser_cookies|takeover_start|takeover_attach|takeover_handback|takeover_eval|sandbox_stream|cloud_computer)$/;
 
@@ -42,7 +43,16 @@ async function readBody(req) {
 
 function actionOf(req, body) {
   const q = queryOf(req);
-  return String((body && (body.action || body.op)) || q.get("action") || "").trim();
+  return String(q.get("action") || (body && body.action) || "").trim();
+}
+
+function testHtmlAllowed() {
+  return !P.isProd() && process.env.TED_SANDBOX_TEST === "1";
+}
+
+function agentOf(body, query) {
+  const raw = (body && (body.agentId || body.agent_id)) || (query && query.get("agentId")) || "dot";
+  return RT.SANDBOX.assertAgentId(raw);
 }
 
 async function authCtx(req) {
@@ -69,7 +79,7 @@ async function proxyWorker(req, action, body, ctx) {
     : action.indexOf("desktop") === 0 ? "/api/desktop"
     : "/api/sandbox";
   try {
-    const r = await fetch(base + path, {
+    const r = await fetch(base + path + "?action=" + encodeURIComponent(action), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -83,31 +93,34 @@ async function proxyWorker(req, action, body, ctx) {
     const json = await r.json().catch(() => null);
     return json || { ok: false, error: "worker_bad_response" };
   } catch (e) {
-    return null;
+    return { ok: false, error: "worker_unavailable", unavailable: true };
   }
 }
 
 async function dispatch(ctx, action, body, query) {
   const b = body || {};
   const q = query || new URLSearchParams();
-  const agentId = b.agentId || b.agent_id || q.get("agentId") || "dot";
+  let agentId;
+  try { agentId = agentOf(b, q); } catch (e) { return { ok: false, error: "invalid_agent_id" }; }
+  if (!P.isUuid(ctx.tenantId) || !P.isUuid(ctx.userId)) return { ok: false, error: "tenant_user_required" };
+  if ((action === "browser_page" || action === "takeover_eval") && !testHtmlAllowed()) return { ok: false, error: "forbidden" };
   if (action === "sandbox_status" || action === "cloud_computer") return RT.SANDBOX.statusBox(ctx);
   if (action === "sandbox_wake") return RT.SANDBOX.wakeBox(ctx);
   if (action === "sandbox_sleep") return RT.SANDBOX.sleepBox(ctx);
   if (action === "sandbox_shell") return RT.SANDBOX.runShell(ctx, b.command, { approvalId: b.approvalId || b.approval_id });
   if (action === "sandbox_fs" || action === "sandbox_fs_list") {
     if (b.op === "read" || action === "sandbox_fs_read") return RT.SANDBOX.readFile(ctx, b.path);
-    if (b.op === "write" || action === "sandbox_fs_write") return RT.SANDBOX.writeFile(ctx, b.path, b.content);
-    if (b.op === "delete") return RT.SANDBOX.deletePath(ctx, b.path);
+    if (b.op === "write" || action === "sandbox_fs_write") return RT.SANDBOX.writeFile(ctx, b.path, b.content, { approvalId: b.approvalId || b.approval_id });
+    if (b.op === "delete") return RT.SANDBOX.deletePath(ctx, b.path, { approvalId: b.approvalId || b.approval_id });
     return RT.SANDBOX.listDir(ctx, b.path);
   }
   if (action === "sandbox_fs_read") return RT.SANDBOX.readFile(ctx, b.path || q.get("path"));
-  if (action === "sandbox_fs_write") return RT.SANDBOX.writeFile(ctx, b.path, b.content);
+  if (action === "sandbox_fs_write") return RT.SANDBOX.writeFile(ctx, b.path, b.content, { approvalId: b.approvalId || b.approval_id });
   if (action === "sandbox_screenshot") return RT.DESKTOP.screenshotDisplay(ctx, agentId);
   if (action === "desktop_ensure") return RT.DESKTOP.ensureDisplay(ctx, agentId);
   if (action === "desktop_status") return { ok: true, displays: RT.DESKTOP.listDisplays(ctx) };
   if (action === "browser_open") return RT.BROWSER.openBrowser(ctx, { agentId });
-  if (action === "browser_goto") return RT.BROWSER.gotoUrl(ctx, b.url, { agentId });
+  if (action === "browser_goto") return RT.BROWSER.gotoUrl(ctx, b.url, { agentId, approvalId: b.approvalId || b.approval_id });
   if (action === "browser_look") return RT.BROWSER.look(ctx, { agentId });
   if (action === "browser_page") return RT.BROWSER.setPageContent(ctx, b.html, { agentId });
   if (action === "browser_cookies") return RT.BROWSER.saveCookies(ctx, { agentId });
@@ -126,17 +139,24 @@ async function handle(req, res, opts) {
     try { body = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "invalid_json" }); }
   }
   const q = queryOf(req);
-  const action = options.action || actionOf(req, body);
+  const action = actionOf(req, body) || options.action || options.defaultAction || "";
   const ctx = options.ctx || testCtx(req, body) || await authCtx(req);
   if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });
   const limited = SAFETY.rateLimit.check({ tenantId: ctx.tenantId, userId: ctx.userId, bucket: "tools" });
   if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
   try {
-    const proxied = options.local ? null : await proxyWorker(req, action, body, ctx);
-    const out = proxied || await dispatch(ctx, action, body, q);
+    let out;
+    if (!options.local && process.env.TED_RUNTIME_URL) {
+      out = await proxyWorker(req, action, body, ctx);
+      if (!out || out.unavailable) return send(res, 503, { ok: false, error: "worker_unavailable" });
+    } else {
+      out = await dispatch(ctx, action, body, q);
+    }
     const status = out && out.ok === false && out.error === "not_found" ? 404
       : out && out.ok === false && (out.error === "forbidden" || out.error === "path_traversal" || out.error === "ssrf") ? 403
+      : out && out.ok === false && out.error === "invalid_agent_id" ? 400
       : out && out.ok === false && out.error === "approval_required" ? 409
+      : out && out.ok === false && out.error === "worker_unavailable" ? 503
       : 200;
     return send(res, status, Object.assign({ ok: out && out.ok !== false }, out));
   } catch (e) {

@@ -19,6 +19,20 @@ function keyOf(ctx, agentId) {
   return String(ctx.tenantId) + ":" + String(ctx.userId) + ":" + String(agentId || "dot");
 }
 
+function testHtmlAllowed() {
+  return !P.isProd() && process.env.TED_SANDBOX_TEST === "1";
+}
+
+function browserEnv(display, home) {
+  const env = {
+    PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
+    HOME: home || "/tmp",
+    LANG: process.env.LANG || "C.UTF-8"
+  };
+  if (display) env.DISPLAY = display;
+  return env;
+}
+
 function cloudCompat() {
   try { return require("../../api/_cloud-browser.js")._test; } catch (e) { return null; }
 }
@@ -59,6 +73,19 @@ function unsealCookies(userId, blob) {
     const zlib = require("zlib");
     return JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString("utf8"));
   } catch (e) { return null; }
+}
+
+async function requestAllowed(raw) {
+  const s = String(raw || "").trim();
+  if (!s || /^about:blank$/i.test(s)) return true;
+  if (/^data:text\/html/i.test(s) && testHtmlAllowed()) return true;
+  if (/^(data|blob):/i.test(s)) return true;
+  try {
+    await assertPublicUrl(s);
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 async function assertPublicUrl(raw) {
@@ -154,7 +181,7 @@ function chromePath() {
 }
 
 class Cdp {
-  constructor(url) { this.url = url; this.id = 0; this.wait = new Map(); }
+  constructor(url) { this.url = url; this.id = 0; this.wait = new Map(); this.subs = new Set(); }
   open() {
     return new Promise((ok, bad) => {
       const ws = new WebSocket(this.url);
@@ -168,6 +195,8 @@ class Cdp {
           const w = this.wait.get(m.id);
           this.wait.delete(m.id);
           m.error ? w.bad(new Error(m.error.message || "CDP")) : w.ok(m.result || {});
+        } else if (m.method) {
+          for (const s of this.subs) s(m);
         }
       };
     });
@@ -180,6 +209,16 @@ class Cdp {
       this.ws.send(JSON.stringify(Object.assign({ id, method, params: params || {} }, sessionId ? { sessionId } : {})));
     });
   }
+}
+
+async function armCdpGuard(cdp, sessionId) {
+  await cdp.call("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] }, sessionId);
+  cdp.subs.add(async (m) => {
+    if (m.method !== "Fetch.requestPaused" || (m.sessionId && m.sessionId !== sessionId)) return;
+    const url = m.params && m.params.request && m.params.request.url;
+    const ok = await requestAllowed(url);
+    cdp.call(ok ? "Fetch.continueRequest" : "Fetch.failRequest", ok ? { requestId: m.params.requestId } : { requestId: m.params.requestId, errorReason: "AccessDenied" }, sessionId).catch(() => {});
+  });
 }
 
 async function launchChrome(profile, display) {
@@ -196,9 +235,7 @@ async function launchChrome(profile, display) {
     "--no-first-run",
     "about:blank"
   ];
-  const env = Object.assign({}, process.env);
-  if (display) env.DISPLAY = display;
-  const proc = spawn(exe, args, { env, stdio: ["ignore", "ignore", "pipe"] });
+  const proc = spawn(exe, args, { env: browserEnv(display, profile), stdio: ["ignore", "ignore", "pipe"] });
   const wsUrl = await new Promise((ok, bad) => {
     let err = "";
     const t = setTimeout(() => bad(new Error("chrome_start_timeout")), 20000);
@@ -220,6 +257,7 @@ async function launchChrome(profile, display) {
   await cdp.call("Page.enable", {}, sessionId);
   await cdp.call("Runtime.enable", {}, sessionId);
   await cdp.call("Network.enable", {}, sessionId);
+  await armCdpGuard(cdp, sessionId);
   return { ok: true, proc, cdp, sessionId, engine: "chrome-cdp" };
 }
 
@@ -228,24 +266,29 @@ async function tryPlaywright(profile, display) {
   try { pw = require("playwright"); } catch (e) {
     try { pw = require("playwright-core"); } catch (e2) { return null; }
   }
-  const browser = await pw.chromium.launch({
+  fs.mkdirSync(profile, { recursive: true });
+  const context = await pw.chromium.launchPersistentContext(profile, {
     headless: true,
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
-    env: display ? Object.assign({}, process.env, { DISPLAY: display }) : process.env
+    env: browserEnv(display, profile)
   });
-  const context = await browser.newContext({ userDataDir: profile }).catch(async () => browser.newContext());
-  const page = await context.newPage();
-  return { ok: true, engine: "playwright", browser, context, page, proc: null };
+  await context.route("**/*", async (route) => {
+    const url = route.request().url();
+    if (await requestAllowed(url)) return route.continue();
+    return route.abort();
+  });
+  const page = context.pages()[0] || await context.newPage();
+  return { ok: true, engine: "playwright", browser: context.browser && context.browser(), context, page, proc: null };
 }
 
 async function persistSession(row) {
-  if (!row || !P.isUuid(row.tenant_id)) return row;
+  if (!row || !P.isUuid(row.tenant_id) || !P.isUuid(row.user_id)) return row;
   const sql = "insert into public.browser_sessions (id, tenant_id, sandbox_id, user_id, agent_id, profile_path, takeover_url, status, current_url, takeover_state, paused_reason, display, enc_cookies, updated_at) values (" +
-    P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + (row.sandbox_id ? P.sqlUuid(row.sandbox_id) : "null") + "," +
+    P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + (row.sandbox_id && P.isUuid(row.sandbox_id) ? P.sqlUuid(row.sandbox_id) : "null") + "," +
     P.sqlUuid(row.user_id) + "," + P.sqlText(row.agent_id || "dot") + "," + P.sqlText(row.profile_path) + "," +
-    P.sqlText(row.takeover_url) + "," + P.sqlText(row.status) + "," + P.sqlText(row.current_url) + "," +
+    "null," + P.sqlText(row.status) + "," + P.sqlText(row.current_url) + "," +
     P.sqlText(row.takeover_state || "running") + "," + P.sqlText(row.paused_reason) + "," + P.sqlText(row.display) + "," +
-    (row.enc_cookies ? P.sqlText(row.enc_cookies) : "null") + ", now()) on conflict (id) do update set status = excluded.status, current_url = excluded.current_url, takeover_state = excluded.takeover_state, paused_reason = excluded.paused_reason, display = excluded.display, enc_cookies = excluded.enc_cookies, takeover_url = excluded.takeover_url, updated_at = now()";
+    (row.enc_cookies ? P.sqlText(row.enc_cookies) : "null") + ", now()) on conflict (id) do update set status = excluded.status, current_url = excluded.current_url, takeover_state = excluded.takeover_state, paused_reason = excluded.paused_reason, display = excluded.display, enc_cookies = excluded.enc_cookies, takeover_url = null, updated_at = now()";
   const local = P.psql(sql);
   if (local.ok) return row;
   await P.sbRest("browser_sessions?on_conflict=id", {
@@ -258,7 +301,7 @@ async function persistSession(row) {
       user_id: row.user_id,
       agent_id: row.agent_id || "dot",
       profile_path: row.profile_path,
-      takeover_url: row.takeover_url || null,
+      takeover_url: null,
       status: row.status,
       current_url: row.current_url,
       takeover_state: row.takeover_state || "running",
@@ -273,20 +316,28 @@ async function persistSession(row) {
 
 async function loadSessionFromDb(ctx, agentId) {
   if (!P.isUuid(ctx.tenantId) || !P.isUuid(ctx.userId)) return null;
+  let agent;
+  try { agent = SANDBOX.assertAgentId(agentId); } catch (e) { return null; }
   const sql = "select id, tenant_id, sandbox_id, user_id, agent_id, profile_path, takeover_url, status, current_url, takeover_state, paused_reason, display, enc_cookies from public.browser_sessions where tenant_id = " +
-    P.sqlUuid(ctx.tenantId) + " and user_id = " + P.sqlUuid(ctx.userId) + " and coalesce(agent_id,'dot') = " + P.sqlText(agentId || "dot") +
+    P.sqlUuid(ctx.tenantId) + " and user_id = " + P.sqlUuid(ctx.userId) + " and coalesce(agent_id,'dot') = " + P.sqlText(agent) +
     " order by updated_at desc nulls last limit 1";
   const pg = P.psql(sql);
   if (pg.ok && String(pg.stdout || "").trim()) {
     const p = String(pg.stdout).trim().split("\t");
+    if (p[1] !== ctx.tenantId || p[3] !== ctx.userId) return null;
     return {
       id: p[0], tenant_id: p[1], sandbox_id: p[2] || null, user_id: p[3], agent_id: p[4] || "dot",
-      profile_path: p[5], takeover_url: p[6], status: p[7], current_url: p[8], takeover_state: p[9] || "running",
+      profile_path: p[5], takeover_url: null, status: p[7], current_url: p[8], takeover_state: p[9] || "running",
       paused_reason: p[10], display: p[11], enc_cookies: p[12] || null
     };
   }
-  const rest = await P.sbRest("browser_sessions?tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&user_id=eq." + encodeURIComponent(ctx.userId) + "&agent_id=eq." + encodeURIComponent(agentId || "dot") + "&select=*&limit=1");
-  if (rest.ok && Array.isArray(rest.json) && rest.json[0]) return rest.json[0];
+  const rest = await P.sbRest("browser_sessions?tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&user_id=eq." + encodeURIComponent(ctx.userId) + "&agent_id=eq." + encodeURIComponent(agent) + "&select=*&limit=1");
+  if (rest.ok && Array.isArray(rest.json) && rest.json[0]) {
+    const row = rest.json[0];
+    if (row.tenant_id !== ctx.tenantId || row.user_id !== ctx.userId) return null;
+    row.takeover_url = null;
+    return row;
+  }
   return null;
 }
 
@@ -338,9 +389,24 @@ async function pageSnapshot(live) {
   return { url: live.current_url || "about:blank", title: live.title || "", text: live.text || "", html: live.html || "", shot: live.shot || null };
 }
 
+async function injectCookies(live, cookies) {
+  if (!Array.isArray(cookies) || !cookies.length) return;
+  if (live.engine === "playwright" && live.context && live.context.addCookies) {
+    await live.context.addCookies(cookies).catch(() => {});
+  } else if (live.cdp) {
+    await live.cdp.call("Network.setCookies", { cookies }, live.sessionId).catch(() => {});
+  }
+}
+
 async function openBrowser(ctx, opts) {
   if (!P.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
-  const agentId = (opts && opts.agentId) || "dot";
+  let agentId;
+  try {
+    SANDBOX.assertCtx(ctx);
+    agentId = SANDBOX.assertAgentId((opts && opts.agentId) || "dot");
+  } catch (e) {
+    return { ok: false, error: e.code || "invalid_agent_id" };
+  }
   const box = await SANDBOX.ensureBox(ctx, { agentId });
   if (!box.ok) return box;
   const desk = await DESKTOP.ensureDisplay(ctx, agentId);
@@ -350,8 +416,11 @@ async function openBrowser(ctx, opts) {
   if (!live) {
     const stored = await loadSessionFromDb(ctx, agentId);
     const profile = path.join(SANDBOX.boxDir(ctx), "profiles", agentId);
+    if (!SANDBOX.boxDir(ctx) || profile.indexOf(SANDBOX.boxDir(ctx)) !== 0) return { ok: false, error: "invalid_agent_id" };
     fs.mkdirSync(profile, { recursive: true });
-    const launched = (await tryPlaywright(profile, desk.display)) || await launchChrome(profile, desk.display);
+    let launched;
+    try { launched = (await tryPlaywright(profile, desk.display)) || await launchChrome(profile, desk.display); }
+    catch (e) { launched = { ok: false }; }
     live = Object.assign({
       id: (stored && stored.id) || crypto.randomUUID(),
       tenant_id: ctx.tenantId,
@@ -359,21 +428,22 @@ async function openBrowser(ctx, opts) {
       sandbox_id: box.sandbox && box.sandbox.id,
       agent_id: agentId,
       profile_path: profile,
-      status: "running",
+      status: (stored && stored.status) || "running",
       takeover_state: (stored && stored.takeover_state) || "running",
       paused_reason: stored && stored.paused_reason,
       display: desk.display,
       current_url: (stored && stored.current_url) || "about:blank",
       cookies: []
-    }, launched.ok === false ? { engine: "memory", html: "", text: "", title: "", shot: null } : launched);
+    }, !launched || launched.ok === false ? { engine: "memory", html: "", text: "", title: "", shot: null } : launched);
     if (stored && stored.enc_cookies) {
       const saved = unsealCookies(ctx.userId, stored.enc_cookies);
       if (saved && Array.isArray(saved.cookies)) live.cookies = saved.cookies;
       if (saved && saved.url) live.current_url = saved.url;
     }
+    await injectCookies(live, live.cookies);
     sessions.set(k, live);
   }
-  live.status = "running";
+  if (live.tenant_id !== ctx.tenantId || live.user_id !== ctx.userId) return { ok: false, error: "forbidden" };
   await persistSession(live);
   const snap = await pageSnapshot(live);
   const pause = detectPause(snap);
@@ -401,6 +471,12 @@ function fenceView(snap) {
 }
 
 async function gotoUrl(ctx, url, opts) {
+  const guarded = await SAFETY.guard(ctx, {
+    tool: "browser.goto",
+    args: { url: url },
+    approvalId: opts && (opts.approvalId || opts.approval_id)
+  });
+  if (!guarded.ok) return guarded;
   const opened = await openBrowser(ctx, opts);
   if (!opened.ok) return opened;
   const agentId = (opts && opts.agentId) || "dot";
@@ -441,6 +517,7 @@ async function look(ctx, opts) {
 }
 
 async function setPageContent(ctx, html, opts) {
+  if (!testHtmlAllowed()) return { ok: false, error: "forbidden" };
   const opened = await openBrowser(ctx, opts);
   if (!opened.ok) return opened;
   const live = sessions.get(keyOf(ctx, (opts && opts.agentId) || "dot"));
@@ -471,6 +548,8 @@ async function setPageContent(ctx, html, opts) {
     live.status = "running";
   }
   live.current_url = snap.url;
+  live.html = body;
+  live.text = snap.text;
   await persistSession(live);
   return { ok: true, session: publicSession(live), view: fenceView(Object.assign({}, snap, { html: body, text: snap.text })), pause };
 }
@@ -480,7 +559,7 @@ async function saveCookies(ctx, opts) {
   if (!live) return { ok: false, error: "not_found" };
   let cookies = live.cookies || [];
   if (live.cdp) {
-    const ck = await live.cdp.call("Storage.getCookies").catch(() => ({ cookies: [] }));
+    const ck = await live.cdp.call("Network.getAllCookies", {}, live.sessionId).catch(() => ({ cookies: [] }));
     cookies = ck.cookies || [];
   } else if (live.context && live.context.cookies) {
     cookies = await live.context.cookies().catch(() => []);
@@ -495,13 +574,27 @@ async function closeBrowser(ctx, opts) {
   const k = keyOf(ctx, (opts && opts.agentId) || "dot");
   const live = sessions.get(k);
   if (!live) return { ok: true };
+  if (live.tenant_id !== ctx.tenantId || live.user_id !== ctx.userId) return { ok: false, error: "forbidden" };
   await saveCookies(ctx, opts).catch(() => null);
   try { live.page && live.page.close && await live.page.close(); } catch (e) {}
+  try { live.context && live.context.close && await live.context.close(); } catch (e) {}
   try { live.browser && live.browser.close && await live.browser.close(); } catch (e) {}
   try { live.proc && live.proc.kill("SIGKILL"); } catch (e) {}
   sessions.delete(k);
   live.status = "closed";
   await persistSession(live);
+  return { ok: true };
+}
+
+async function closeUserBrowsers(ctx) {
+  const keys = [];
+  sessions.forEach((live, k) => {
+    if (live.tenant_id === ctx.tenantId && live.user_id === ctx.userId) keys.push(k);
+  });
+  for (const k of keys) {
+    const agentId = k.split(":")[2];
+    await closeBrowser(ctx, { agentId });
+  }
   return { ok: true };
 }
 
@@ -512,6 +605,7 @@ function getLive(ctx, agentId) {
 function resetBrowser() {
   sessions.forEach((live) => {
     try { live.proc && live.proc.kill("SIGKILL"); } catch (e) {}
+    try { live.context && live.context.close && live.context.close(); } catch (e) {}
     try { live.browser && live.browser.close && live.browser.close(); } catch (e) {}
   });
   sessions.clear();
@@ -519,6 +613,7 @@ function resetBrowser() {
 
 module.exports = {
   assertPublicUrl,
+  requestAllowed,
   detectPause,
   sealCookies,
   unsealCookies,
@@ -528,10 +623,13 @@ module.exports = {
   setPageContent,
   saveCookies,
   closeBrowser,
+  closeUserBrowsers,
   loadSessionFromDb,
   persistSession,
   getLive,
   resetBrowser,
   publicSession,
-  fenceView
+  fenceView,
+  testHtmlAllowed,
+  browserEnv
 };

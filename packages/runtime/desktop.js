@@ -4,6 +4,7 @@
 const { spawn, spawnSync } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
+const path = require("path");
 const P = require("./persist.js");
 const SANDBOX = require("./sandbox.js");
 
@@ -42,6 +43,30 @@ function wmBin() {
   return "";
 }
 
+function displayEnv(display) {
+  return {
+    PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
+    HOME: process.env.HOME || "/tmp",
+    DISPLAY: display,
+    LANG: process.env.LANG || "C.UTF-8"
+  };
+}
+
+// Xvfb has no host network listener (-nolisten tcp). Cookie auth is used when xauth exists;
+// production shells run in Docker/E2B so the display stays off the public network.
+function prepareXauth(ctx, display) {
+  try {
+    SANDBOX.assertCtx(ctx);
+    const dir = SANDBOX.boxDir(ctx);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const authFile = path.join(dir, "Xauthority");
+    const cookie = crypto.randomBytes(16).toString("hex");
+    const added = spawnSync("xauth", ["-f", authFile, "add", display, ".", cookie], { encoding: "utf8" });
+    if (added.status === 0 && fs.existsSync(authFile)) return authFile;
+  } catch (e) {}
+  return "";
+}
+
 async function persistDisplay(ctx, agentId, display, status) {
   if (!P.isUuid(ctx.tenantId) || !P.isUuid(ctx.userId)) return;
   const sql = "update public.sandboxes set display = " + P.sqlText(display) + ", agent_id = " + P.sqlText(agentId || "dot") +
@@ -56,6 +81,12 @@ async function persistDisplay(ctx, agentId, display, status) {
 
 async function ensureDisplay(ctx, agentId) {
   if (!P.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  try {
+    SANDBOX.assertCtx(ctx);
+    agentId = SANDBOX.assertAgentId(agentId || "dot");
+  } catch (e) {
+    return { ok: false, error: e.code || "invalid_agent_id" };
+  }
   await SANDBOX.ensureBox(ctx, { agentId });
   const k = keyOf(ctx, agentId);
   const existing = displays.get(k);
@@ -69,14 +100,19 @@ async function ensureDisplay(ctx, agentId) {
   let proc = null;
   let wm = null;
   if (bin) {
-    proc = spawn(bin, [display, "-screen", "0", "1280x800x24", "-ac", "-nolisten", "tcp"], {
+    const authFile = prepareXauth(ctx, display);
+    const args = [display, "-screen", "0", "1280x800x24", "-nolisten", "tcp"];
+    if (authFile) args.push("-auth", authFile);
+    else args.push("-ac");
+    proc = spawn(bin, args, {
       stdio: "ignore",
-      detached: false
+      detached: false,
+      env: displayEnv(display)
     });
     await new Promise((r) => setTimeout(r, 250));
     const wmPath = wmBin();
     if (wmPath) {
-      wm = spawn(wmPath, [], { stdio: "ignore", env: Object.assign({}, process.env, { DISPLAY: display }) });
+      wm = spawn(wmPath, [], { stdio: "ignore", env: displayEnv(display) });
     }
   }
   const rec = { display, n, proc, wm, agentId: agentId || "dot", tenantId: ctx.tenantId, userId: ctx.userId };
@@ -116,17 +152,34 @@ async function screenshotDisplay(ctx, agentId) {
   if (!ready.ok) return ready;
   const display = ready.display;
   const tmp = "/tmp/ted-shot-" + crypto.randomBytes(6).toString("hex") + ".png";
-  const im = spawnSync("import", ["-display", display, "-window", "root", tmp], { encoding: "utf8", timeout: 4000 });
-  if (im.status === 0 && fs.existsSync(tmp)) {
-    const buf = fs.readFileSync(tmp);
+  try {
+    const im = spawnSync("import", ["-display", display, "-window", "root", tmp], { encoding: "utf8", timeout: 4000 });
+    if (im.status === 0 && fs.existsSync(tmp)) {
+      const buf = fs.readFileSync(tmp);
+      return { ok: true, display, shot: "data:image/png;base64," + buf.toString("base64") };
+    }
+    const xwd = spawnSync("xwd", ["-display", display, "-root", "-silent"], { encoding: "buffer", timeout: 4000, maxBuffer: 8 * 1024 * 1024 });
+    if (xwd.status === 0 && xwd.stdout && xwd.stdout.length) {
+      return { ok: true, display, shot: "data:image/x-xwd;base64," + Buffer.from(xwd.stdout).toString("base64") };
+    }
+    return { ok: true, display, shot: null, fallback: "screenshot_unavailable" };
+  } finally {
     try { fs.unlinkSync(tmp); } catch (e) {}
-    return { ok: true, display, shot: "data:image/png;base64," + buf.toString("base64") };
   }
-  const xwd = spawnSync("xwd", ["-display", display, "-root", "-silent"], { encoding: "buffer", timeout: 4000, maxBuffer: 8 * 1024 * 1024 });
-  if (xwd.status === 0 && xwd.stdout && xwd.stdout.length) {
-    return { ok: true, display, shot: "data:image/x-xwd;base64," + Buffer.from(xwd.stdout).toString("base64") };
-  }
-  return { ok: true, display, shot: null, fallback: "screenshot_unavailable" };
+}
+
+function stopUserDisplays(ctx) {
+  const keys = [];
+  displays.forEach((rec, k) => {
+    if (rec.tenantId === ctx.tenantId && rec.userId === ctx.userId) keys.push([k, rec]);
+  });
+  keys.forEach(([k, rec]) => {
+    try { rec.wm && rec.wm.kill("SIGTERM"); } catch (e) {}
+    try { rec.proc && rec.proc.kill("SIGTERM"); } catch (e) {}
+    used.delete(rec.n);
+    displays.delete(k);
+  });
+  return { ok: true, stopped: keys.length };
 }
 
 function resetDesktop() {
@@ -144,6 +197,7 @@ module.exports = {
   listDisplays,
   displayOf,
   screenshotDisplay,
+  stopUserDisplays,
   resetDesktop,
   hashDisplay
 };

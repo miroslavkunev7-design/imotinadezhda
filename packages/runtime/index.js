@@ -49,13 +49,13 @@ async function callBuiltin(ctx, input) {
   if (name === "sandbox.status") return SANDBOX.statusBox(ctx);
   if (name === "sandbox.shell") return SANDBOX.runShell(ctx, args.command, { approvalId: src.approvalId });
   if (name === "sandbox.fs.read") return SANDBOX.readFile(ctx, args.path);
-  if (name === "sandbox.fs.write") return SANDBOX.writeFile(ctx, args.path, args.content);
+  if (name === "sandbox.fs.write") return SANDBOX.writeFile(ctx, args.path, args.content, { approvalId: src.approvalId });
   if (name === "sandbox.fs.list") return SANDBOX.listDir(ctx, args.path);
   if (name === "sandbox.sleep") return SANDBOX.sleepBox(ctx);
   if (name === "sandbox.wake") return SANDBOX.wakeBox(ctx);
   if (name === "desktop.ensure") return DESKTOP.ensureDisplay(ctx, agentId);
   if (name === "browser.open") return BROWSER.openBrowser(ctx, { agentId });
-  if (name === "browser.goto") return BROWSER.gotoUrl(ctx, args.url, { agentId });
+  if (name === "browser.goto") return BROWSER.gotoUrl(ctx, args.url, { agentId, approvalId: src.approvalId });
   if (name === "browser.look") return BROWSER.look(ctx, { agentId });
   if (name === "takeover.start") return TAKEOVER.startTakeover(ctx, { agentId });
   if (name === "takeover.handback") return TAKEOVER.handback(ctx, { agentId });
