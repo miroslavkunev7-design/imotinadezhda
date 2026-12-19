@@ -1,0 +1,42 @@
+# Stage 01 checks for pull requests into the production branch live-site.
+# Does not deploy and never applies SQL to the live Supabase project.
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - live-site
+  push:
+    branches:
+      - live-site
+
+permissions:
+  contents: read
+
+jobs:
+  stage-01:
+    name: Stage 01 schema, tenant auth, client secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install PostgreSQL and pgvector
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-contrib postgresql-16-pgvector
+          sudo pg_ctlcluster 16 main start
+          sudo -u postgres psql -c "SELECT version();"
+
+      - name: Stage 01 automated checks
+        run: node tests/stage-01-multitenant.cjs
+
+      - name: Existing API unit tests
+        run: |
+          node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js

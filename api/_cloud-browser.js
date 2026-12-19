@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // Облачният браузър на Дот („Компютърът на Дот“) – истински Chromium в облака на сайта, без външни услуги и без npm пакети.
 // Работи в /api/voice?fn=browser (лимитът на Hobby плана е 12 функции – затова не е отделна функция).
 //  - Chromium за сървъри (MIT, github.com/Sparticuz/chromium) се сваля веднъж в /tmp на топлия сървър (~66 MB, под секунда).
@@ -9,8 +10,8 @@
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), cp = require("child_process"), crypto = require("crypto"), dns = require("dns").promises, net = require("net");
 
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const VER = /^\d+\.\d+\.\d+$/.test(process.env.CLOUD_BROWSER_CHROMIUM || "") ? process.env.CLOUD_BROWSER_CHROMIUM : "143.0.0";
 const PACK = "https://github.com/Sparticuz/chromium/releases/download/v" + VER + "/chromium-v" + VER + "-pack.x64.tar";
 const DIR = process.env.CLOUD_BROWSER_DIR || "/tmp/ted-chromium";

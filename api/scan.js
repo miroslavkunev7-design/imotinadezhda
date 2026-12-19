@@ -1,8 +1,9 @@
+const SBENV = require("./_supabase-env.js");
 // /api/scan — reads a photo or file (ID card, business card, screenshot of a chat/ad, notary deed, listing…)
 // with Google Gemini and returns the data found on it as CRM fields.
 // POST JSON { kind: "client" | "property", mime, data (base64), name }  + Authorization: Bearer <CRM token>
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 /* моделите се откриват автоматично (_gem.js): Google спира старите Gemini модели (2.0 Flash, 2.5 Flash) */
 const GEM = require("./_gem.js");
 let MODELS = GEM.FALLBACK.chat.slice(0, 4);

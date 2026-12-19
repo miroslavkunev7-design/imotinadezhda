@@ -1,7 +1,8 @@
+const SBENV = require("./_supabase-env.js");
 /* Resolve phone login on the server; never disclose account existence or passwords. */
 'use strict';
-const URL='https://hyvwfsmjbaynozceookv.supabase.co';
-const KEY='sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni';
+const URL=SBENV.url();
+const KEY=SBENV.anon();
 const limits=new Map();
 function phone(v){let d=String(v||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(/^0[89]\d{8}$/.test(d))d='359'+d.slice(1);else if(/^[89]\d{8}$/.test(d))d='359'+d;return /^\d{10,15}$/.test(d)?d:'';}
 async function resolve(identifier,H){

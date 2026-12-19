@@ -1,0 +1,85 @@
+// Shared Ted chat history in conversations/messages. Missing tables (migration not applied yet)
+// are treated as unavailable so live CRM keeps using the browser cache.
+"use strict";
+
+const SB = require("./_supabase-env.js");
+
+const missing = (status, body) => status === 404 || status === 406 || /does not exist|Could not find the table|schema cache/i.test(JSON.stringify(body || {}));
+
+async function q(token, path, init) {
+  const headers = Object.assign({
+    apikey: SB.anon(),
+    Authorization: "Bearer " + token,
+    "Content-Type": "application/json"
+  }, (init && init.headers) || {});
+  const r = await fetch(SB.url() + "/rest/v1/" + path, Object.assign({}, init || {}, { headers }));
+  if (r.status === 204) return { ok: true, json: null, status: 204 };
+  const json = await r.json().catch(() => null);
+  return { ok: r.ok, json, status: r.status };
+}
+
+function textOf(content) {
+  if (content == null) return "";
+  if (typeof content === "string") return content;
+  if (typeof content === "object") return String(content.text || content.content || "");
+  return String(content);
+}
+
+async function findConversation(token, tenantId, userId) {
+  const r = await q(token, "conversations?select=id,title,channel,created_at&tenant_id=eq." + encodeURIComponent(tenantId) + "&user_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=1");
+  if (!r.ok) return { unavailable: missing(r.status, r.json), id: null };
+  return { unavailable: false, id: r.json && r.json[0] ? r.json[0].id : null };
+}
+
+async function ensureConversation(token, tenantId, userId, channel) {
+  const found = await findConversation(token, tenantId, userId);
+  if (found.unavailable) return found;
+  if (found.id) return found;
+  const ins = await q(token, "conversations", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ tenant_id: tenantId, user_id: userId, title: "Тед", channel: channel || "ted" })
+  });
+  if (!ins.ok) return { unavailable: missing(ins.status, ins.json), id: null };
+  const row = Array.isArray(ins.json) ? ins.json[0] : ins.json;
+  return { unavailable: false, id: row && row.id ? row.id : null };
+}
+
+async function load(token, tenantId, userId) {
+  try {
+    const conv = await findConversation(token, tenantId, userId);
+    if (conv.unavailable) return { ok: true, unavailable: true, messages: [] };
+    if (!conv.id) return { ok: true, unavailable: false, conversationId: null, messages: [] };
+    const r = await q(token, "messages?select=id,role,content,created_at&conversation_id=eq." + encodeURIComponent(conv.id) + "&order=created_at.asc&limit=60");
+    if (!r.ok) return { ok: true, unavailable: missing(r.status, r.json), messages: [] };
+    const messages = (Array.isArray(r.json) ? r.json : []).map((m) => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      text: textOf(m.content),
+      created_at: m.created_at
+    })).filter((m) => m.text);
+    return { ok: true, unavailable: false, conversationId: conv.id, messages };
+  } catch (e) {
+    return { ok: true, unavailable: true, messages: [] };
+  }
+}
+
+async function append(token, tenantId, userId, turns, channel) {
+  try {
+    const conv = await ensureConversation(token, tenantId, userId, channel);
+    if (conv.unavailable || !conv.id) return { ok: true, unavailable: true };
+    const rows = (turns || []).filter((t) => t && t.text).map((t) => ({
+      tenant_id: tenantId,
+      conversation_id: conv.id,
+      role: t.role === "assistant" ? "assistant" : "user",
+      content: { text: String(t.text).slice(0, 12000) }
+    }));
+    if (!rows.length) return { ok: true, conversationId: conv.id };
+    const r = await q(token, "messages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) });
+    if (!r.ok) return { ok: true, unavailable: missing(r.status, r.json) };
+    return { ok: true, conversationId: conv.id };
+  } catch (e) {
+    return { ok: true, unavailable: true };
+  }
+}
+
+module.exports = { load, append, textOf };

@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // ИМОТИ НАДЕЖДА · Ново строителство · TASK-009 · CAD/BIM проверка и истински 3D модел на сграда.
 //   инструменти (същият регистър на /api/tools, същият токен на служителя, същият одит): cad.inspect, models.request, models.publish,
 //                models.unpublish, models.get; допълва jobs.status за тежките задачи (кога е повикан изпълнителят, какво следва).
@@ -12,7 +13,7 @@ const crypto = require("crypto");
 const C = require("./_nc-contracts.js");
 const L = require("./_nc-cad-lib.js");
 
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 const BUCKET = "nd-files";
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const WSECRET = () => process.env.NC_WORKER_SECRET || "";

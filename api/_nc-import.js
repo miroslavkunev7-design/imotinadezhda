@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // ИМОТИ НАДЕЖДА · Ново строителство · ЕДИН импорт за CRM и за Тед (TASK-006): imports.start, imports.apply, jobs.status, jobs.result, jobs.cancel.
 // Зарежда се от api/_nc-tools.js в същия регистър на /api/tools (същият токен на служителя, същата проверка nd_is_staff, същият одит).
 // Не е отделна Vercel функция (името започва с „_“). Тежка работа не се представя като мигновена: imports.start връща job_id веднага,
@@ -8,7 +9,7 @@ const crypto = require("crypto");
 const C = require("./_nc-contracts.js");
 const E = require("./_nc-import-engine.js");
 
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 const SITE = "https://imotinadezhda.bg";
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const BUCKET = "nd-files";

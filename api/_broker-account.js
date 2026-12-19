@@ -1,7 +1,8 @@
+const SBENV = require("./_supabase-env.js");
 /* Authenticated broker password changes. Passwords never enter CRM records or logs. */
 "use strict";
-const SB = "https://hyvwfsmjbaynozceookv.supabase.co";
-const PUB = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB = SBENV.url();
+const PUB = SBENV.anon();
 const attempts = new Map();
 const uuid = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || ""));
 const json = (r) => r.json().catch(() => null);

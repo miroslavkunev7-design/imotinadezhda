@@ -1,8 +1,9 @@
+const SBENV = require("./_supabase-env.js");
 // Чисти помощници за файловете на Тед: устойчив път в частния bucket, разпознаване на JWT отказ и MIME за сваляне.
 // Не пази и не връща подписани URL адреси.
 "use strict";
 
-const SB_HOST = "hyvwfsmjbaynozceookv.supabase.co";
+const SB_HOST = SBENV.host();
 const PREFIX = /^(ted-chat|clients|properties|ted)\//;
 
 function safeStoragePath(input) {

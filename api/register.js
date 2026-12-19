@@ -1,9 +1,10 @@
+const SBENV = require("./_supabase-env.js");
 // /api/register – регистрация на брокер: кодово изречение → две имена, телефон, парола → SMS код → активен профил.
 // (Старият вариант с имейл остава за съвместимост.)
 // Кодът (ND_REG_CODE във Vercel, по подразбиране „Nadka22godini“) е потвърждението: създава се потвърден акаунт,
 // запис в nd_staff (роля broker) и брокерска карта в nd_brokers. Паролата не се връща и не се логва.
 "use strict";
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const CODE = () => process.env.ND_REG_CODE || "Nadka22godini";
 function send(res, s, b) { res.statusCode = s; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(b)); }

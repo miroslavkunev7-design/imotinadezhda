@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // /api/video – „AI Видео на имот“ за Тед. Клипове от снимки (първи + последен кадър) за разходка из имота и ускорен „строеж“.
 // Двигатели (ключовете са само във Vercel):
 //   • Kling 3.0 и Veo 3.1 Fast през Vercel AI Gateway (AI_GATEWAY_API_KEY / VERCEL_AI_GATEWAY_KEY или OIDC) – плаща се от gateway кредитите
@@ -9,8 +10,8 @@
 "use strict";
 const crypto = require("crypto");
 const FR = require("./_frames.js");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const E = (k) => process.env[k] || "";
 const GKEY = () => E("GEMINI_API_KEY") || E("GOOGLE_GENERATIVE_AI_API_KEY");
 const SR = () => E("SUPABASE_SERVICE_ROLE_KEY") || E("SUPABASE_SECRET_KEY");
