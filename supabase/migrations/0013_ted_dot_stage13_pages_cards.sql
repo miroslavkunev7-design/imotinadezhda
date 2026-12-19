@@ -174,7 +174,24 @@ create policy page_version_user_select on public.page_versions
 drop policy if exists page_comment_user_select on public.page_comments;
 create policy page_comment_user_select on public.page_comments
   for select to authenticated
-  using (tenant_id = (select public.jwt_tenant_id()));
+  using (
+    tenant_id = (select public.jwt_tenant_id())
+    and exists (
+      select 1 from public.pages p
+      where p.id = page_comments.page_id
+        and p.tenant_id = page_comments.tenant_id
+        and (
+          p.user_id = (select auth.uid())
+          or p.owner_id = (select auth.uid())
+          or exists (
+            select 1 from public.page_shares s
+            where s.page_id = p.id
+              and s.tenant_id = p.tenant_id
+              and s.grantee_user_id = (select auth.uid())
+          )
+        )
+    )
+  );
 
 drop policy if exists page_share_user_select on public.page_shares;
 create policy page_share_user_select on public.page_shares
@@ -187,7 +204,24 @@ create policy page_share_user_select on public.page_shares
 drop policy if exists page_update_user_select on public.page_updates;
 create policy page_update_user_select on public.page_updates
   for select to authenticated
-  using (tenant_id = (select public.jwt_tenant_id()));
+  using (
+    tenant_id = (select public.jwt_tenant_id())
+    and exists (
+      select 1 from public.pages p
+      where p.id = page_updates.page_id
+        and p.tenant_id = page_updates.tenant_id
+        and (
+          p.user_id = (select auth.uid())
+          or p.owner_id = (select auth.uid())
+          or exists (
+            select 1 from public.page_shares s
+            where s.page_id = p.id
+              and s.tenant_id = p.tenant_id
+              and s.grantee_user_id = (select auth.uid())
+          )
+        )
+    )
+  );
 
 drop policy if exists page_slot_user_select on public.page_slots;
 create policy page_slot_user_select on public.page_slots

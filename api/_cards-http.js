@@ -7,6 +7,8 @@ const ENGINE = require("../packages/cards/index.js");
 const P = require("../packages/runtime/persist.js");
 
 const ACTIONS = /^(card_search|card_get|card_list|card_select|card_compare|card_chart|card_form|card_submit|card_cart|card_purchase|card_book|card_orders)$/;
+const READ_ACTIONS = /^(card_get|card_list|card_orders)$/;
+const MAX_BODY = 512 * 1024;
 
 function send(res, status, body) {
   const cleaned = SAFETY.redact(body);
@@ -22,11 +24,34 @@ function queryOf(req) {
 }
 
 async function readBody(req) {
-  if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  if (req.body !== undefined) {
+    const raw = typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
+    if (Buffer.byteLength(raw) > MAX_BODY) {
+      const err = new Error("payload_too_large");
+      err.status = 413;
+      throw err;
+    }
+    return typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  }
   const chunks = [];
-  for await (const c of req) chunks.push(c);
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_BODY) {
+      const err = new Error("payload_too_large");
+      err.status = 413;
+      throw err;
+    }
+    chunks.push(c);
+  }
   if (!chunks.length) return {};
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch (e) { return {}; }
+}
+
+function qToObj(q) {
+  const out = {};
+  q.forEach((v, k) => { if (k !== "action") out[k] = v; });
+  return out;
 }
 
 async function authCtx(req) {
@@ -90,8 +115,14 @@ async function handle(req, res, opts) {
   let action = String(q.get("action") || options.action || options.defaultAction || "").trim();
   let body = {};
   if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
-    try { body = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "invalid_json" }); }
+    try { body = await readBody(req); } catch (e) {
+      if (e && e.status === 413) return send(res, 413, { ok: false, error: "payload_too_large" });
+      return send(res, 400, { ok: false, error: "invalid_json" });
+    }
     if (body && body.action) action = String(body.action).trim();
+  }
+  if (req.method === "GET" && action && !READ_ACTIONS.test(action)) {
+    return send(res, 405, { ok: false, error: "method_not_allowed" });
   }
   const ctx = await resolveCtx(req, body, options);
   if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });
@@ -99,7 +130,7 @@ async function handle(req, res, opts) {
   const limited = SAFETY.rateLimit.check({ tenantId: ctx.tenantId, userId: ctx.userId, bucket: "cards" });
   if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
   try {
-    const out = await dispatch(ctx, action, body);
+    const out = await dispatch(ctx, action, Object.assign({}, qToObj(q), body));
     return send(res, statusOf(out), Object.assign({ ok: out && out.ok !== false }, out));
   } catch (e) {
     return send(res, 500, { ok: false, error: "cards_error" });

@@ -235,6 +235,12 @@ check("sandbox iframe isolation: allow-scripts without allow-same-origin", () =>
       approvalId: pendingId
     });
     assert.strictEqual(reuse.ok, false);
+    const spoofTool = await CARDS.purchase(ctx(), { tool: "web_search", offer_id: "x", amount: 50 });
+    assert.strictEqual(spoofTool.ok, false);
+    assert.strictEqual(spoofTool.error, "approval_required");
+    const badAmount = await CARDS.purchase(ctx(), { offer_id: "x", amount: "nope" });
+    assert.strictEqual(badAmount.ok, false);
+    assert.strictEqual(badAmount.error, "invalid_amount");
   });
 
   await checkAsync("Eval 23: shopping card with prices from at least 3 shops", async () => {

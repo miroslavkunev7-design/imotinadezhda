@@ -52,7 +52,16 @@ function docOf(page, clientId) {
   if (page._doc instanceof CRDT.Doc) return page._doc;
   const state = page.crdt || (page.blocks && page.blocks.blocks ? page.blocks : null);
   const doc = state ? CRDT.fromState(state, clientId) : new CRDT.Doc({ pageId: page.id, clientId });
-  if ((!state || !state.blocks) && page.markdown) {
+  if ((!state || !state.blocks) && Array.isArray(page.blocks) && page.blocks.length) {
+    page.blocks.forEach((b, i) => {
+      const id = (b && b.id) || ("b" + (i + 1));
+      const text = (b && (b.text || b.markdown)) || "";
+      doc.setBlock(id, text, {
+        clock: b && b.clock != null ? Number(b.clock) : undefined,
+        clientId: (b && b.clientId) || clientId
+      });
+    });
+  } else if ((!state || !state.blocks) && page.markdown) {
     String(page.markdown).split(/\n{2,}/).forEach((para, i) => {
       doc.setBlock("b" + (i + 1), para);
     });
@@ -133,6 +142,8 @@ async function getPage(ctx, id) {
   const page = STORE.pages.get(STORE.keyOf(ctx, id));
   if (!page || page.tenant_id !== ctx.tenantId) return { ok: false, error: "not_found" };
   if (!canRead(ctx, page)) return { ok: false, error: "forbidden" };
+  await STORE.loadComments(ctx, page.id);
+  await STORE.loadVersions(ctx, page.id);
   return {
     ok: true,
     page: STORE.publicPage(page),
@@ -163,6 +174,7 @@ function listVersionsSync(ctx, pageId) {
 async function listVersions(ctx, pageId) {
   const got = await getPage(ctx, pageId);
   if (!got.ok) return got;
+  await STORE.loadVersions(ctx, pageId);
   return { ok: true, versions: listVersionsSync(ctx, pageId) };
 }
 
@@ -204,7 +216,8 @@ async function applyUpdate(ctx, input) {
 async function mergeRemote(ctx, pageId, remoteState) {
   await hydrate(ctx);
   const page = STORE.pages.get(STORE.keyOf(ctx, pageId));
-  if (!page || !canRead(ctx, page)) return { ok: false, error: "not_found" };
+  if (!page || page.tenant_id !== ctx.tenantId) return { ok: false, error: "not_found" };
+  if (!canEdit(ctx, page)) return { ok: false, error: "forbidden" };
   const doc = docOf(page, ctx.userId);
   CRDT.mergeDocs(doc, remoteState);
   syncPageFromDoc(page);
@@ -225,7 +238,9 @@ async function addComment(ctx, input) {
   const added = await COMMENTS.addComment(ctx, page, src);
   if (!added.ok) return added;
   let ted = null;
-  if (added.ted) ted = await mentionTed(ctx, { page_id: page.id, block_id: added.comment.block_id, instruction: added.comment.body, comment_id: added.comment.id });
+  if (added.ted && canEdit(ctx, page)) {
+    ted = await mentionTed(ctx, { page_id: page.id, block_id: added.comment.block_id, instruction: added.comment.body, comment_id: added.comment.id });
+  }
   return Object.assign(added, { ted });
 }
 
@@ -235,7 +250,7 @@ async function mentionTed(ctx, input) {
   await hydrate(ctx);
   const page = STORE.pages.get(STORE.keyOf(ctx, src.page_id || src.pageId || src.id));
   if (!page || page.tenant_id !== ctx.tenantId) return { ok: false, error: "not_found" };
-  if (!canEdit(ctx, page) && roleOf(ctx, page) !== "comment") return { ok: false, error: "forbidden" };
+  if (!canEdit(ctx, page)) return { ok: false, error: "forbidden" };
   const blockId = String(src.block_id || src.blockId || "");
   if (!blockId) return { ok: false, error: "block_required" };
   const doc = docOf(page, ctx.userId);
@@ -279,14 +294,21 @@ async function sharePage(ctx, input) {
   const grantee = src.grantee_user_id || src.user_id || src.userId;
   if (!P.isUuid(grantee)) return { ok: false, error: "grantee_required" };
   const role = src.role === "edit" || src.role === "comment" ? src.role : "view";
+  let prior = null;
+  for (const [k, existing] of STORE.shares.entries()) {
+    if (existing && existing.tenant_id === ctx.tenantId && existing.page_id === page.id && existing.grantee_user_id === grantee) {
+      prior = existing;
+      STORE.shares.delete(k);
+    }
+  }
   const row = {
-    id: STORE.rid(),
+    id: (prior && prior.id) || STORE.rid(),
     tenant_id: ctx.tenantId,
     user_id: ctx.userId,
     page_id: page.id,
     grantee_user_id: grantee,
     role,
-    created_at: new Date().toISOString()
+    created_at: (prior && prior.created_at) || new Date().toISOString()
   };
   STORE.cache(STORE.shares, ctx, row);
   page.share = Object.assign({}, page.share || {}, { [grantee]: role });
@@ -308,7 +330,7 @@ async function createCanvas(ctx, input) {
     html: String(src.html || src.text || ""),
     data_slots: src.data_slots && typeof src.data_slots === "object" ? src.data_slots : {},
     routine_id: src.routine_id || src.routineId || null,
-    sandbox: src.sandbox !== false,
+    sandbox: true,
     created_at: now,
     updated_at: now
   };

@@ -30,6 +30,11 @@ function isKind(kind) {
   return KINDS.includes(normalizeKind(kind));
 }
 
+function safeUrl(value) {
+  const raw = String(value || "").trim();
+  return /^https?:\/\//i.test(raw) ? raw : "";
+}
+
 function offer(partial) {
   const p = partial && typeof partial === "object" ? partial : {};
   return {
@@ -39,7 +44,7 @@ function offer(partial) {
     price: p.price == null ? null : Number(p.price),
     currency: p.currency || "EUR",
     merchant: p.merchant || p.shop || p.provider || "",
-    url: p.url || p.link || "",
+    url: safeUrl(p.url || p.link || ""),
     meta: p.meta && typeof p.meta === "object" ? p.meta : {}
   };
 }

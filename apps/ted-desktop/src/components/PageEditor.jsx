@@ -22,7 +22,7 @@ export default function PageEditor({ cv, setCv, toast, copy, onExport, draft, co
           {(comments || []).map((c) => <p key={c.id}><b>{c.user_id ? String(c.user_id).slice(0, 8) : ""}</b> {c.body}</p>)}
         </div>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Коментар или @ted" data-testid="page-comment-input" />
-        <button type="button" onClick={() => { if (onComment) onComment({ body: note, block_id: blockId }); if (/@ted\b/i.test(note) && onTed) onTed({ block_id: blockId, instruction: note }); setNote(""); }}>Коментирай</button>
+        <button type="button" onClick={() => { if (onComment) onComment({ body: note, block_id: blockId }); else if (/@ted\b/i.test(note) && onTed) onTed({ block_id: blockId, instruction: note }); setNote(""); }}>Коментирай</button>
         <button type="button" onClick={() => onShare && onShare({ role: "edit" })}>Сподели</button>
         <div data-testid="page-shares">{(shares || []).map((s) => <span key={s.id || s.grantee_user_id}>{s.role}</span>)}</div>
         <ol data-testid="page-versions">{(versions || (cv && cv.versions) || []).map((v) => <li key={v.v || v.version}>Версия {v.v || v.version}{v.label ? " · " + v.label : ""}</li>)}</ol>

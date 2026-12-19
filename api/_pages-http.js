@@ -8,6 +8,8 @@ const ENGINE = require("../packages/pages/index.js");
 const P = require("../packages/runtime/persist.js");
 
 const ACTIONS = /^(page_create|page_get|page_list|page_update|page_comment|page_mention|page_share|page_versions|page_sync|canvas_create|canvas_get|canvas_list|page_slot_set|set_page_data)$/;
+const READ_ACTIONS = /^(page_get|page_list|page_versions|canvas_get|canvas_list)$/;
+const MAX_BODY = 512 * 1024;
 
 function send(res, status, body) {
   const cleaned = SAFETY.redact(body);
@@ -23,9 +25,26 @@ function queryOf(req) {
 }
 
 async function readBody(req) {
-  if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  if (req.body !== undefined) {
+    const raw = typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
+    if (Buffer.byteLength(raw) > MAX_BODY) {
+      const err = new Error("payload_too_large");
+      err.status = 413;
+      throw err;
+    }
+    return typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  }
   const chunks = [];
-  for await (const c of req) chunks.push(c);
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_BODY) {
+      const err = new Error("payload_too_large");
+      err.status = 413;
+      throw err;
+    }
+    chunks.push(c);
+  }
   if (!chunks.length) return {};
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch (e) { return {}; }
 }
@@ -91,8 +110,14 @@ async function handle(req, res, opts) {
   let action = String(q.get("action") || options.action || options.defaultAction || "").trim();
   let body = {};
   if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
-    try { body = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "invalid_json" }); }
+    try { body = await readBody(req); } catch (e) {
+      if (e && e.status === 413) return send(res, 413, { ok: false, error: "payload_too_large" });
+      return send(res, 400, { ok: false, error: "invalid_json" });
+    }
     if (body && body.action) action = String(body.action).trim();
+  }
+  if (req.method === "GET" && action && !READ_ACTIONS.test(action)) {
+    return send(res, 405, { ok: false, error: "method_not_allowed" });
   }
   const ctx = await resolveCtx(req, body, options);
   if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });

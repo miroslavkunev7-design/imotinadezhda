@@ -100,7 +100,7 @@ async function persistCard(row) {
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({
       id: row.id, tenant_id: row.tenant_id, user_id: row.user_id, kind: row.kind,
-      payload: row.payload || {}, selected_id: row.selected_id
+      payload: row.payload || {}, fenced: row.fenced || null, selected_id: row.selected_id
     })
   }).catch(() => null);
   return row;
@@ -111,7 +111,7 @@ async function persistOrder(row) {
   P.psql("insert into public.card_orders (id, tenant_id, user_id, card_id, kind, offer_id, amount, currency, status, approval_id, args_hash, created_at, updated_at) values (" +
     P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + P.sqlUuid(row.user_id) + "," + P.sqlUuid(row.card_id) + "," +
     P.sqlText(row.kind) + "," + P.sqlText(row.offer_id) + "," +
-    (row.amount == null ? "null" : String(Number(row.amount))) + "," + P.sqlText(row.currency) + "," +
+    (row.amount == null || !Number.isFinite(Number(row.amount)) ? "null" : String(Number(row.amount))) + "," + P.sqlText(row.currency) + "," +
     P.sqlText(row.status) + "," + P.sqlUuid(row.approval_id) + "," + P.sqlText(row.args_hash) + "," +
     P.sqlText(row.created_at) + "::timestamptz," + P.sqlText(row.updated_at || row.created_at) + "::timestamptz) " +
     "on conflict (id) do update set status = excluded.status, approval_id = excluded.approval_id, updated_at = excluded.updated_at " +
@@ -121,8 +121,8 @@ async function persistOrder(row) {
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({
       id: row.id, tenant_id: row.tenant_id, user_id: row.user_id, card_id: row.card_id,
-      kind: row.kind, offer_id: row.offer_id, amount: row.amount, currency: row.currency,
-      status: row.status, approval_id: row.approval_id
+      kind: row.kind, offer_id: row.offer_id, amount: row.amount == null || !Number.isFinite(Number(row.amount)) ? null : Number(row.amount), currency: row.currency,
+      status: row.status, approval_id: row.approval_id, args_hash: row.args_hash || null
     })
   }).catch(() => null);
   return row;

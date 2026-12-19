@@ -209,10 +209,24 @@ async function persistUpdate(row) {
 
 async function persistSlot(row) {
   if (!row || !P.isUuid(row.id) || !P.isUuid(row.tenant_id)) return row;
+  const lookup = P.psql(
+    "select id from public.page_slots where tenant_id = " + P.sqlUuid(row.tenant_id) +
+    " and slot_key = " + P.sqlText(row.slot_key) +
+    " and coalesce(canvas_id, page_id) is not distinct from coalesce(" + P.sqlUuid(row.canvas_id) + ", " + P.sqlUuid(row.page_id) + ") limit 1"
+  );
+  if (lookup.ok && String(lookup.stdout || "").trim() && P.isUuid(String(lookup.stdout).trim())) {
+    row.id = String(lookup.stdout).trim();
+  }
   P.psql("insert into public.page_slots (id, tenant_id, user_id, page_id, canvas_id, slot_key, slot_value, routine_id, updated_at) values (" +
     P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + P.sqlUuid(row.user_id) + "," + P.sqlUuid(row.page_id) + "," +
     P.sqlUuid(row.canvas_id) + "," + P.sqlText(row.slot_key) + "," + P.sqlJson(row.slot_value) + "," + P.sqlUuid(row.routine_id) + "," +
-    P.sqlText(row.updated_at) + "::timestamptz) on conflict (id) do update set slot_value = excluded.slot_value, updated_at = excluded.updated_at");
+    P.sqlText(row.updated_at) + "::timestamptz) on conflict (id) do update set slot_value = excluded.slot_value, routine_id = excluded.routine_id, updated_at = excluded.updated_at");
+  P.psql("update public.page_slots set slot_value = " + P.sqlJson(row.slot_value) +
+    ", routine_id = " + P.sqlUuid(row.routine_id) +
+    ", updated_at = " + P.sqlText(row.updated_at) + "::timestamptz" +
+    " where tenant_id = " + P.sqlUuid(row.tenant_id) +
+    " and slot_key = " + P.sqlText(row.slot_key) +
+    " and coalesce(canvas_id, page_id) is not distinct from coalesce(" + P.sqlUuid(row.canvas_id) + ", " + P.sqlUuid(row.page_id) + ")");
   await P.sbRest("page_slots?on_conflict=id", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
@@ -247,6 +261,38 @@ async function loadCanvases(ctx) {
   return listTenant(canvases, ctx);
 }
 
+async function loadComments(ctx, pageId) {
+  if (!ctx || !P.isUuid(ctx.tenantId)) return listTenant(comments, ctx).filter((row) => !pageId || row.page_id === pageId);
+  const remote = await restList("page_comments?tenant_id=eq." + encodeURIComponent(ctx.tenantId) +
+    (pageId && P.isUuid(pageId) ? "&page_id=eq." + encodeURIComponent(pageId) : "") +
+    "&select=id,tenant_id,user_id,page_id,block_id,body,mentions,created_at");
+  remote.forEach((row) => cache(comments, ctx, Object.assign({}, row, { mentions: parseJson(row.mentions, []) })));
+  if (!remote.length) {
+    const sql = "select id, tenant_id, user_id, page_id, block_id, body, mentions::text, created_at from public.page_comments where tenant_id = " +
+      P.sqlUuid(ctx.tenantId) + (pageId && P.isUuid(pageId) ? " and page_id = " + P.sqlUuid(pageId) : "");
+    const pg = P.psql(sql);
+    if (pg.ok) parsePgRows(pg.stdout, ["id", "tenant_id", "user_id", "page_id", "block_id", "body", "mentions", "created_at"])
+      .forEach((row) => cache(comments, ctx, Object.assign({}, row, { mentions: parseJson(row.mentions, []) })));
+  }
+  return listTenant(comments, ctx).filter((row) => !pageId || row.page_id === pageId);
+}
+
+async function loadVersions(ctx, pageId) {
+  if (!ctx || !P.isUuid(ctx.tenantId)) return listTenant(versions, ctx).filter((row) => !pageId || row.page_id === pageId);
+  const remote = await restList("page_versions?tenant_id=eq." + encodeURIComponent(ctx.tenantId) +
+    (pageId && P.isUuid(pageId) ? "&page_id=eq." + encodeURIComponent(pageId) : "") +
+    "&select=id,tenant_id,user_id,page_id,version,markdown,blocks,label,created_at");
+  remote.forEach((row) => cache(versions, ctx, Object.assign({}, row, { blocks: parseJson(row.blocks, []) })));
+  if (!remote.length) {
+    const sql = "select id, tenant_id, user_id, page_id, version, markdown, blocks::text, label, created_at from public.page_versions where tenant_id = " +
+      P.sqlUuid(ctx.tenantId) + (pageId && P.isUuid(pageId) ? " and page_id = " + P.sqlUuid(pageId) : "");
+    const pg = P.psql(sql);
+    if (pg.ok) parsePgRows(pg.stdout, ["id", "tenant_id", "user_id", "page_id", "version", "markdown", "blocks", "label", "created_at"])
+      .forEach((row) => cache(versions, ctx, Object.assign({}, row, { blocks: parseJson(row.blocks, []) })));
+  }
+  return listTenant(versions, ctx).filter((row) => !pageId || row.page_id === pageId);
+}
+
 async function loadShares(ctx, pageId) {
   const remote = await restList("page_shares?tenant_id=eq." + encodeURIComponent(ctx.tenantId) +
     (pageId ? "&page_id=eq." + encodeURIComponent(pageId) : "") +
@@ -266,5 +312,5 @@ module.exports = {
   pages, canvases, comments, shares, versions, updates, slots,
   rid, keyOf, resetStore, listTenant, dbReady, cache, publicPage, publicCanvas,
   persistPage, persistCanvas, persistComment, persistShare, persistVersion, persistUpdate, persistSlot,
-  loadPages, loadCanvases, loadShares, parseJson
+  loadPages, loadCanvases, loadShares, loadComments, loadVersions, parseJson
 };

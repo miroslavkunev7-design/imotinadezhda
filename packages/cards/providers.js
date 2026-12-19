@@ -20,7 +20,7 @@ function missing(provider) {
 async function getJson(url, init) {
   if (!fetchImpl) return { ok: false, status: 501, error: "not_implemented", reason: "no_fetch" };
   try {
-    const res = await fetchImpl(url, init || {});
+    const res = await fetchImpl(url, Object.assign({ signal: AbortSignal.timeout(8000) }, init || {}));
     const json = await res.json().catch(() => null);
     return { ok: !!(res && res.ok), status: res && res.status, json };
   } catch (e) {
@@ -35,7 +35,8 @@ function testFixturesAllowed() {
 async function shopping(query) {
   const key = keyOf("SERPAPI_KEY");
   if (!key) return missing("serpapi");
-  const url = "https://serpapi.com/search.json?engine=google_shopping&q=" + encodeURIComponent(query) + "&api_key=" + encodeURIComponent(key);
+  const q = typeof query === "string" ? query : (query && (query.q || query.query || query.text)) || "";
+  const url = "https://serpapi.com/search.json?engine=google_shopping&q=" + encodeURIComponent(q) + "&api_key=" + encodeURIComponent(key);
   const out = await getJson(url);
   if (!out.ok) return { ok: false, status: out.status || 502, error: out.error || "provider_error", provider: "serpapi" };
   const rows = (out.json && (out.json.shopping_results || out.json.organic_results)) || [];

@@ -21,8 +21,12 @@ async function setPageData(ctx, canvas, input) {
   if (canvas.html !== htmlBefore) canvas.html = htmlBefore;
   STORE.cache(STORE.canvases, ctx, canvas);
   await STORE.persistCanvas(canvas);
+  const existing = [...STORE.slots.values()].find((s) =>
+    s && s.tenant_id === ctx.tenantId && s.slot_key === key &&
+    ((canvas.id && s.canvas_id === canvas.id) || (!canvas.id && s.page_id === (canvas.page_id || src.page_id)))
+  );
   const row = {
-    id: STORE.rid(),
+    id: (existing && existing.id) || STORE.rid(),
     tenant_id: ctx.tenantId,
     user_id: canvas.user_id || ctx.userId,
     page_id: canvas.page_id || src.page_id || null,
@@ -58,6 +62,7 @@ async function applyRoutineSlot(ctx, routine, output) {
   }
   if (!canvas) return { ok: false, error: "canvas_not_found" };
   if (canvas.tenant_id !== ctx.tenantId) return { ok: false, error: "forbidden" };
+  if (canvas.user_id && canvas.user_id !== ctx.userId) return { ok: false, error: "forbidden" };
   const value = output && (output.slot_value != null ? output.slot_value : (output.text != null ? output.text : output));
   return setPageData(ctx, canvas, {
     slot: slotKey,
