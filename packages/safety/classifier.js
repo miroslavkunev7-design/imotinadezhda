@@ -5,7 +5,7 @@
 const RULES = require("./rules.js");
 
 const MUTATING = /\.(create|update|delete|set_status|add_note|send|generate|merge|split|translate|bank_statements_pack|create_pdf|assign|remember|mark_paid|add_employee|attach|publish|pay|forget)$|^video\.|^email\.send$|^събиране/i;
-const SEND = /(^|[._-])(send|email\.send|send_email|send_sms|sms|slack|publish|post_message|notify)([._-]|$)/i;
+const SEND = /(^|[._-])(send|email\.send|send_email|send_sms|sms|slack|publish|post_message|notify|phone\.call|phone|call_out|outbound_call)([._-]|$)/i;
 const DELETE = /(^|[._-])(delete|remove|drop|destroy|rm)([._-]|$)/i;
 const PAY = /(^|[._-])(pay|payment|charge|refund|transfer|mark_paid)([._-]|$)/i;
 const PUBLISH = /(^|[._-])(publish|unpublish|set_status|archive)([._-]|$)/i;
@@ -22,7 +22,7 @@ function builtin(tool, args, command) {
   if (SHELL_BLOCK.test(blob) || SHELL_BLOCK.test(name)) {
     return { decision: "block", reason: "destructive_shell", risk: "shell" };
   }
-  if (SEND.test(name) || /send_email|email\.send|slack|sms/i.test(name)) {
+  if (SEND.test(name) || /send_email|email\.send|slack|sms|phone\.call|outbound.?call/i.test(name)) {
     return { decision: "ask", reason: "external_send", risk: "send", draft: true };
   }
   if (DELETE.test(name) || PAY.test(name) || PUBLISH.test(name)) {

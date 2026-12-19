@@ -5,7 +5,8 @@
 // POST /api/sandbox, /api/browser, /api/takeover, /api/desktop,
 // POST /api/subagents, /api/coding, /api/teammates, /api/rooms,
 // POST /api/routines, /api/watchers, POST /api/webhooks/:source,
-// POST /api/channels, POST /api/channels/:source.
+// POST /api/channels, POST /api/channels/:source,
+// POST /api/voice/phone, POST /api/voice/meetings.
 "use strict";
 
 const http = require("http");
@@ -145,6 +146,12 @@ function createServer(opts) {
           : url.pathname.slice(5);
         req.url = url.pathname + "?action=" + encodeURIComponent(action) + (url.search ? "&" + url.search.slice(1) : "");
         return require("../../api/_safety-http.js").handle(req, res, { action });
+      }
+      if (url.pathname === "/api/voice/phone" || url.pathname === "/api/voice/meetings") {
+        const q = url.searchParams;
+        if (!q.get("fn")) q.set("fn", url.pathname.endsWith("meetings") ? "meeting_webhook" : "phone_webhook");
+        req.url = url.pathname + "?" + q.toString();
+        return require("../../api/_voice-http.js").handle(req, res, { local: true });
       }
       if (url.pathname === "/api/voice" || url.pathname === "/api/tts" || url.pathname === "/api/transcribe") {
         return routeVoice(req, res);

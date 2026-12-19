@@ -6,8 +6,9 @@ import { SITE } from "./config.js";
 const STAGE09_ACTIONS = ["subagent_spawn", "subagent_fanout", "subagent_status", "subagent_list", "subagent_cancel", "subagent_stop_all", "coding_run", "coding_status", "teammate_upsert", "teammate_list", "room_create", "room_list", "room_message", "room_messages", "room_inbox", "room_drain"];
 const STAGE10_ACTIONS = ["routine_list", "routine_create", "routine_get", "routine_update", "routine_pause", "routine_resume", "routine_delete", "routine_runs", "routine_tick", "watcher_list", "watcher_create", "watcher_update", "watcher_pause", "watcher_resume", "watcher_delete", "watcher_events", "watcher_eval", "quiet_hours_get", "quiet_hours_set", "briefing_get", "routine_notify_list"];
 const STAGE11_ACTIONS = ["channel_list", "channel_threads", "channel_messages", "channel_send", "channel_tasks", "push_notify", "sms_send", "widget_crm"];
-export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS);
-const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS));
+const STAGE12_ACTIONS = ["voice_session", "voice_interrupt", "voice_tool", "voice_status", "phone_call", "phone_list", "meeting_join", "meeting_leave", "meeting_list", "meeting_transcript", "memo_save", "memo_list"];
+export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS);
+const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS));
 const AGENT_RE = /^[a-zA-Z0-9_-]{1,40}$/;
 const KEYS = ["Enter", "Tab", "Backspace", "Escape", "ArrowDown", "ArrowUp", "PageDown", "PageUp"];
 const fail = (code, error, status) => ({ ok: false, error, code, ...(status ? { status } : {}) });
@@ -76,6 +77,14 @@ export function cleanCloudArgs(a) {
       if (a[k] != null) o[k] = typeof a[k] === "string" ? str(a[k], 4000) : a[k];
     });
     if (a.now != null) o.now = str(String(a.now), 40);
+  }
+  if (STAGE12_ACTIONS.includes(a.action)) {
+    ["id", "session_id", "sessionId", "to", "purpose", "join_url", "joinUrl", "platform", "meeting_id", "mime", "approvalId", "approval_id", "name", "tool", "model", "voice"].forEach((k) => {
+      if (a[k] != null) o[k] = typeof a[k] === "string" ? str(a[k], 4000) : a[k];
+    });
+    if (typeof a.data === "string") o.data = a.data.slice(0, 3_800_000);
+    if (a.arguments && typeof a.arguments === "object") o.arguments = a.arguments;
+    if (a.args && typeof a.args === "object") o.args = a.args;
   }
   if (COMPUTER_ACTIONS.has(a.action)) {
     if (a.command != null) o.command = str(a.command, 4000);
