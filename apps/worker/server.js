@@ -93,9 +93,7 @@ function createServer(opts) {
           : url.pathname === "/api/rooms" ? "room_list"
           : url.pathname === "/api/teammates" ? "teammate_list"
           : "subagent_list";
-        const action = qAction || fallback;
-        req.url = url.pathname + "?action=" + encodeURIComponent(action);
-        return require("../../api/_subagents-http.js").handle(req, res, { defaultAction: fallback, local: true });
+        return require("../../api/_subagents-http.js").handle(req, res, { defaultAction: qAction || fallback, local: true });
       }
       if (url.pathname === "/api/sandbox" || url.pathname === "/api/browser" || url.pathname === "/api/takeover" || url.pathname === "/api/desktop" || url.pathname === "/api/cloud") {
         const qAction = url.searchParams.get("action");

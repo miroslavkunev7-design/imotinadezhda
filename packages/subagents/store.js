@@ -59,12 +59,30 @@ async function persist(row) {
     (row.started_at ? P.sqlText(row.started_at) + "::timestamptz" : "null") + "," +
     (row.finished_at ? P.sqlText(row.finished_at) + "::timestamptz" : "null") + "," +
     (row.canceled_at ? P.sqlText(row.canceled_at) + "::timestamptz" : "null") + ", now(), now()) " +
-    "on conflict (id) do update set status = excluded.status, result = excluded.result, tokens = excluded.tokens, steps = excluded.steps, cost_usd = excluded.cost_usd, error = excluded.error, started_at = excluded.started_at, finished_at = excluded.finished_at, canceled_at = excluded.canceled_at, updated_at = now()";
+    "on conflict (id) do update set status = excluded.status, result = excluded.result, tokens = excluded.tokens, steps = excluded.steps, cost_usd = excluded.cost_usd, error = excluded.error, started_at = excluded.started_at, finished_at = excluded.finished_at, canceled_at = excluded.canceled_at, updated_at = now() where public.subagent_runs.tenant_id = excluded.tenant_id and public.subagent_runs.user_id = excluded.user_id";
   const local = P.psql(sql);
   if (local.ok) return row;
-  await P.sbRest("subagent_runs?on_conflict=id", {
+  const patchRel = "subagent_runs?id=eq." + encodeURIComponent(row.id) + "&tenant_id=eq." + encodeURIComponent(row.tenant_id) + "&user_id=eq." + encodeURIComponent(row.user_id);
+  const patched = await P.sbRest(patchRel, {
+    method: "PATCH",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({
+      status: row.status,
+      result: row.result || {},
+      tokens: row.tokens || 0,
+      steps: row.steps || 0,
+      cost_usd: row.cost_usd || 0,
+      error: row.error || null,
+      started_at: row.started_at || null,
+      finished_at: row.finished_at || null,
+      canceled_at: row.canceled_at || null,
+      updated_at: new Date().toISOString()
+    })
+  }).catch(() => ({ ok: false }));
+  if (patched && patched.ok && Array.isArray(patched.json) && patched.json.length) return row;
+  await P.sbRest("subagent_runs", {
     method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    headers: { Prefer: "return=minimal" },
     body: JSON.stringify({
       id: row.id,
       tenant_id: row.tenant_id,

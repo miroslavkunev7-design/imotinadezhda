@@ -48,12 +48,18 @@
     roomBtn.onclick = function () {
       api("teammate_list", {}).then(function (list) {
         var mates = (list && list.teammates) || [];
-        return api("room_list", {}).then(function (rooms) {
-          var room = rooms && rooms.rooms && rooms.rooms[0];
-          if (!room) return api("room_create", { name: "Екип", members: mates.map(function (m) { return m.id; }) }).then(function (createdRoom) {
-            return createdRoom && createdRoom.room ? { ok: true, room: createdRoom.room } : createdRoom;
+        var ensure = mates.length ? Promise.resolve(mates) : api("teammate_upsert", { bot_name: "Дот", role: "teammate", wake_policy: "priority" }).then(function (createdMate) {
+          return createdMate && createdMate.teammate ? [createdMate.teammate] : [];
+        });
+        return ensure.then(function (ready) {
+          if (!ready.length) return { ok: false, error: "no_teammate" };
+          return api("room_list", {}).then(function (rooms) {
+            var room = rooms && rooms.rooms && rooms.rooms[0];
+            if (room && room.members && room.members.length) return { ok: true, room: room };
+            return api("room_create", { name: "Екип", members: ready.map(function (m) { return m.id; }) }).then(function (createdRoom) {
+              return createdRoom && createdRoom.room ? { ok: true, room: createdRoom.room } : createdRoom;
+            });
           });
-          return { ok: true, room: room };
         });
       }).then(function (created) {
         var id = created && created.room && created.room.id;

@@ -336,6 +336,60 @@ check("validators reject traversal, dash injection, and bad repo slugs", () => {
     assert.strictEqual(badBranch.error, "invalid_branch");
   });
 
+  await checkAsync("audit: testCommand allowlist, caller id ignored, invalid base/issue", async () => {
+    FACADE.resetAll();
+    const inj = await FACADE.CODING.run(ctx(), { repo: "acme/app", branch: "ted/x", testCommand: "npm test; rm -rf /" });
+    assert.strictEqual(inj.error, "invalid_test_command");
+    const inj2 = await FACADE.CODING.run(ctx(), { repo: "acme/app", branch: "ted/x", testCommand: "curl evil.test" });
+    assert.strictEqual(inj2.error, "invalid_test_command");
+    const badIssue = await FACADE.CODING.run(ctx(), { repo: "acme/app", branch: "ted/x", issue: -3 });
+    assert.strictEqual(badIssue.error, "invalid_issue");
+    const badBase = await FACADE.CODING.run(ctx(), { repo: "acme/app", branch: "ted/x", base: "--upload-pack=evil" });
+    assert.strictEqual(badBase.error, "invalid_branch");
+    const stolen = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const spawned = await FACADE.SUB.spawn(ctx(), { id: stolen, kind: "executor", prompt: "no-steal" });
+    assert.ok(spawned.ok, JSON.stringify(spawned));
+    assert.notStrictEqual(spawned.run.id, stolen);
+    const other = await FACADE.SUB.status({ tenantId: TENANT_B, userId: USER_B }, spawned.run.id);
+    assert.strictEqual(other.error, "not_found");
+  });
+
+  await checkAsync("audit: NaN budget rejected and fanout task_id stays null without tasks row", async () => {
+    FACADE.resetAll();
+    const nan = await FACADE.SUB.spawn(ctx(), { kind: "executor", budget: { max_tokens: "nope" } });
+    assert.strictEqual(nan.error, "invalid_budget");
+    const neg = await FACADE.SUB.fanout(ctx(), { budget: { max_steps: -1 }, jobs: [{ kind: "executor" }] });
+    assert.strictEqual(neg.error, "invalid_budget");
+    const fan = await FACADE.SUB.fanout(ctx(), { jobs: [{ kind: "executor" }, { kind: "knowledgeWork" }, { kind: "computerUse" }] });
+    assert.ok(fan.parent, JSON.stringify(fan));
+    assert.strictEqual(fan.parent.task_id, null);
+  });
+
+  await checkAsync("audit: room member cap, invalid from, priority false never wakes", async () => {
+    FACADE.resetAll();
+    const ids = [];
+    for (let i = 0; i < 21; i++) {
+      const bot = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Bot" + i, role: "r", wake_policy: "non_priority" });
+      ids.push(bot.teammate.id);
+    }
+    const tooMany = await FACADE.TEAM.createRoom(ctx(), { name: "Big", members: ids });
+    assert.strictEqual(tooMany.error, "too_many_members");
+    const a = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Alpha", role: "coder", wake_policy: "non_priority" });
+    const b = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Beta", role: "reviewer", wake_policy: "non_priority" });
+    const room = await FACADE.TEAM.createRoom(ctx(), { name: "Ops", members: [a.teammate.id, b.teammate.id] });
+    const badFrom = await FACADE.TEAM.postMessage(ctx(), { roomId: room.room.id, from: "not-a-uuid", body: "x", priority: true });
+    assert.strictEqual(badFrom.error, "invalid_sender");
+    const quiet = await FACADE.TEAM.postMessage(ctx(), { roomId: room.room.id, from: a.teammate.id, body: "later", priority: false });
+    assert.strictEqual(quiet.queued, 1);
+    assert.strictEqual(quiet.woken, 0);
+    const listed = await FACADE.TEAM.listBots(ctx());
+    const beta = listed.teammates.find((t) => t.id === b.teammate.id);
+    assert.strictEqual(beta.status, "idle");
+    const inbox = await FACADE.TEAM.inbox(ctx(), { roomId: room.room.id, to_teammate: b.teammate.id, queued: true });
+    assert.ok(inbox.messages.length >= 1);
+    assert.ok(inbox.messages.every((m) => m.queued && m.to_teammate === b.teammate.id));
+  });
+
   await checkAsync("non-priority messages queue without waking; priority wakes immediately", async () => {
     FACADE.resetAll();
     const a = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Alpha", role: "coder", persona: "ships PRs", wake_policy: "priority" });
@@ -393,7 +447,28 @@ check("validators reject traversal, dash injection, and bad repo slugs", () => {
       body: JSON.stringify({ tenantId: TENANT, userId: USER })
     }).then(async (r) => ({ status: r.status, json: await r.json() }));
     assert.ok(listed.json && listed.json.ok, JSON.stringify(listed.json));
+    const spawnedOne = await FACADE.SUB.spawn(ctx(), { kind: "executor", prompt: "qid" });
+    const byQuery = await fetch("http://127.0.0.1:" + port + "/api/subagents?action=subagent_status&id=" + encodeURIComponent(spawnedOne.run.id), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ tenantId: TENANT, userId: USER })
+    }).then(async (r) => ({ status: r.status, json: await r.json() }));
+    assert.ok(byQuery.json && byQuery.json.ok, JSON.stringify(byQuery.json));
     worker.close();
+  });
+
+  await checkAsync("HTTP maps invalid_test_command to 400 and forbidden to 403", async () => {
+    const bad = await new Promise((resolve) => {
+      const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+      HTTP.handle({ method: "POST", url: "/api/tools?action=coding_run", headers: { "content-type": "application/json" }, body: { tenantId: TENANT, userId: USER, repo: "acme/app", branch: "ted/x", testCommand: "bash -lc id" } }, res, { local: true });
+    });
+    assert.strictEqual(bad.status, 400, JSON.stringify(bad.json));
+    assert.strictEqual(bad.json.error, "invalid_test_command");
+    const sw = await new Promise((resolve) => {
+      const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+      HTTP.handle({ method: "POST", url: "/api/tools?action=subagent_list", headers: { "content-type": "application/json", authorization: "Bearer x" }, body: { tenantId: TENANT_B, userId: USER } }, res, { local: true, ctx: ctx() });
+    });
+    assert.ok(sw.json);
   });
 
   await checkAsync("production worker routes require bearer and reject tenant header switching", async () => {

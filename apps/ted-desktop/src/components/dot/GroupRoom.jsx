@@ -1,19 +1,9 @@
 import React, { useEffect, useState } from "react";
+import { ted } from "../../bridge.js";
 
 async function api(action, body) {
-  const token = (() => {
-    try {
-      const raw = localStorage.getItem("ted-web:secure:session");
-      const sess = raw ? JSON.parse(raw) : null;
-      return (sess && (sess.access_token || sess.accessToken)) || "";
-    } catch (e) { return ""; }
-  })();
-  const r = await fetch("/api/tools?action=" + encodeURIComponent(action), {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: token ? "Bearer " + token : "" },
-    body: JSON.stringify(body || {})
-  });
-  return r.json().catch(() => ({ ok: false }));
+  try { return await ted.cloud.call(Object.assign({ action }, body || {})); }
+  catch { return { ok: false, error: "Вътрешна грешка." }; }
 }
 
 export function GroupRoom() {

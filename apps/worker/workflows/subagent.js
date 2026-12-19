@@ -9,6 +9,7 @@ const V = require("../../../packages/subagents/validate.js");
 const RT = require("../../../packages/runtime/index.js");
 const MEMORY = require("../../../packages/memory/index.js");
 const CORE = require("../../../packages/connectors/index.js");
+const P = require("../../../packages/runtime/persist.js");
 
 const TYPES = {
   executor: ["sandbox.status", "sandbox.fs.read", "sandbox.fs.list", "sandbox.fs.write", "sandbox.shell"],
@@ -29,13 +30,35 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+function pickFinite(obj, keys) {
+  for (let i = 0; i < keys.length; i++) {
+    if (obj && Object.prototype.hasOwnProperty.call(obj, keys[i]) && obj[keys[i]] !== undefined && obj[keys[i]] !== null && obj[keys[i]] !== "") {
+      return obj[keys[i]];
+    }
+  }
+  return undefined;
+}
+
 function budgetOf(src) {
   const b = src && src.budget && typeof src.budget === "object" ? src.budget : src || {};
-  return {
-    tokens: Math.max(1, Math.min(100000, Number(b.tokens || b.budget_tokens || DEFAULT_BUDGET.tokens))),
-    cost_usd: Math.max(0.0001, Math.min(50, Number(b.cost_usd || b.budget_cost_usd || DEFAULT_BUDGET.cost_usd))),
-    steps: Math.max(1, Math.min(40, Number(b.steps || b.budget_steps || DEFAULT_BUDGET.steps)))
-  };
+  const tokensRaw = pickFinite(b, ["max_tokens", "tokens", "budget_tokens"]);
+  const costRaw = pickFinite(b, ["max_cost_usd", "cost_usd", "budget_cost_usd"]);
+  const stepsRaw = pickFinite(b, ["max_steps", "steps", "budget_steps"]);
+  function checked(raw, fallback, min, max) {
+    if (raw === undefined) return fallback;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return Math.max(min, Math.min(max, n));
+  }
+  const tokens = checked(tokensRaw, DEFAULT_BUDGET.tokens, 1, 100000);
+  const cost_usd = checked(costRaw, DEFAULT_BUDGET.cost_usd, 0.0001, 50);
+  const steps = checked(stepsRaw, DEFAULT_BUDGET.steps, 1, 40);
+  if (tokens == null || cost_usd == null || steps == null) return { error: "invalid_budget" };
+  return { tokens, cost_usd, steps };
+}
+
+function runKey(ctx, id) {
+  return String(ctx.tenantId) + ":" + String(ctx.userId) + ":" + String(id);
 }
 
 function allowTool(kind, tool) {
@@ -86,6 +109,7 @@ async function recordUsage(ctx, run) {
 }
 
 function testMocks() {
+  if (P.isProd()) return false;
   return process.env.TED_SUBAGENT_TEST === "1";
 }
 
@@ -182,7 +206,7 @@ async function finish(ctx, run, extra) {
   await STORE.save(ctx, run);
   await recordUsage(ctx, run);
   await SAFETY.audit(ctx, { action: "subagent_finish", target: run.id, decision: run.status, payload: { kind: run.kind, tokens: run.tokens } });
-  running.delete(run.id);
+  running.delete(runKey(ctx, run.id));
   return run;
 }
 
@@ -191,7 +215,8 @@ async function spawnOne(ctx, input, parent) {
   const kind = V.parseKind(input && input.kind);
   if (!kind || kind === "coding") return { ok: false, error: "invalid_kind" };
   const budget = budgetOf(input || {});
-  const id = V.parseUuid(input && input.id) || uuid();
+  if (budget.error) return { ok: false, error: "invalid_budget" };
+  const id = uuid();
   const taskId = V.parseUuid(input && (input.taskId || input.task_id)) || (parent && parent.task_id) || null;
   const run = {
     id,
@@ -214,7 +239,7 @@ async function spawnOne(ctx, input, parent) {
     updated_at: nowIso()
   };
   await STORE.save(ctx, run);
-  running.set(run.id, run);
+  running.set(runKey(ctx, run.id), run);
   run.status = "running";
   run.started_at = nowIso();
   await STORE.save(ctx, run);
@@ -243,26 +268,28 @@ async function fanout(ctx, input) {
   const jobs = Array.isArray(input && input.jobs) ? input.jobs : [];
   if (jobs.length < 1) return { ok: false, error: "jobs_required" };
   if (jobs.length > 8) return { ok: false, error: "too_many_jobs" };
+  const parentBudget = budgetOf(input || {});
+  if (parentBudget.error) return { ok: false, error: "invalid_budget" };
   const parent = {
     id: uuid(),
     tenant_id: ctx.tenantId,
     user_id: ctx.userId,
-    task_id: V.parseUuid(input.taskId || input.task_id) || uuid(),
+    task_id: V.parseUuid(input.taskId || input.task_id) || null,
     kind: "executor",
     status: "running",
     input: { fanout: jobs.length },
     result: {},
     tokens: 0,
-    budget_tokens: budgetOf(input).tokens,
-    budget_cost_usd: budgetOf(input).cost_usd,
-    budget_steps: budgetOf(input).steps,
+    budget_tokens: parentBudget.tokens,
+    budget_cost_usd: parentBudget.cost_usd,
+    budget_steps: parentBudget.steps,
     steps: 0,
     cost_usd: 0,
     started_at: nowIso(),
     created_at: nowIso()
   };
   await STORE.save(ctx, parent);
-  running.set(parent.id, parent);
+  running.set(runKey(ctx, parent.id), parent);
   const started = Date.now();
   const children = await Promise.all(jobs.map((job) => spawnOne(ctx, Object.assign({}, job, { taskId: parent.task_id, parentRunId: parent.id }), parent)));
   const summaries = children.map((c) => c.summary || (c.run && { id: c.run.id, status: c.run.status, summary: c.run.summary }));
@@ -276,7 +303,7 @@ async function fanout(ctx, input) {
     elapsed_ms: Date.now() - started
   };
   await STORE.save(ctx, parent);
-  running.delete(parent.id);
+  running.delete(runKey(ctx, parent.id));
   return {
     ok: parent.status === "completed",
     parent: STORE.publicRun(parent),
@@ -291,7 +318,7 @@ async function status(ctx, id) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const runId = V.parseUuid(id);
   if (!runId) return { ok: false, error: "invalid_id" };
-  const row = running.get(runId) || await STORE.load(ctx, runId);
+  const row = running.get(runKey(ctx, runId)) || await STORE.load(ctx, runId);
   if (!row || !STORE.owns(ctx, row)) return { ok: false, error: "not_found" };
   return { ok: true, run: STORE.publicRun(row), summary: row.result || null };
 }
@@ -307,7 +334,7 @@ async function cancel(ctx, id) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const runId = V.parseUuid(id);
   if (!runId) return { ok: false, error: "invalid_id" };
-  const row = running.get(runId) || await STORE.load(ctx, runId);
+  const row = running.get(runKey(ctx, runId)) || await STORE.load(ctx, runId);
   if (!row || !STORE.owns(ctx, row)) return { ok: false, error: "not_found" };
   row._canceled = true;
   if (row.status === "queued" || row.status === "running") {
@@ -318,7 +345,7 @@ async function cancel(ctx, id) {
     row.result = summaryOf(row, { summary: row.kind + " canceled" });
     await STORE.save(ctx, row);
   }
-  running.delete(runId);
+  running.delete(runKey(ctx, runId));
   await SAFETY.audit(ctx, { action: "subagent_cancel", target: runId, decision: "canceled", payload: {} });
   return { ok: true, run: STORE.publicRun(row) };
 }

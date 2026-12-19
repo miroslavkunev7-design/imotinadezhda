@@ -3,8 +3,9 @@
 // не се чете и не се показва. Никога не се повтаря автоматично (всяка стъпка на агента харчи AI квота и може да е запис).
 import { SITE } from "./config.js";
 
-export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"];
-const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"]);
+const STAGE09_ACTIONS = ["subagent_spawn", "subagent_fanout", "subagent_status", "subagent_list", "subagent_cancel", "subagent_stop_all", "coding_run", "coding_status", "teammate_upsert", "teammate_list", "room_create", "room_list", "room_message", "room_messages", "room_inbox", "room_drain"];
+export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS);
+const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS));
 const AGENT_RE = /^[a-zA-Z0-9_-]{1,40}$/;
 const KEYS = ["Enter", "Tab", "Backspace", "Escape", "ArrowDown", "ArrowUp", "PageDown", "PageUp"];
 const fail = (code, error, status) => ({ ok: false, error, code, ...(status ? { status } : {}) });
@@ -31,6 +32,17 @@ export function cleanCloudArgs(a) {
     if (!Array.isArray(a.fields) || !a.fields.length) return null;
     o.fields = a.fields.slice(0, 6).map((f) => ({ i: num(f && f.i), value: str(f && f.value, 500) || "" })).filter((f) => f.i != null);
     o.submit = num(a.submit);
+  }
+  if (STAGE09_ACTIONS.includes(a.action)) {
+    ["id", "kind", "prompt", "query", "repo", "branch", "base", "title", "body", "text", "message", "bot_name", "name", "role", "persona", "wake_policy", "roomId", "room_id", "from", "to", "to_teammate", "teammateId", "taskId", "approvalId", "pushApprovalId", "prApprovalId", "testCommand"].forEach((k) => {
+      if (a[k] != null) o[k] = typeof a[k] === "string" ? str(a[k], 4000) : a[k];
+    });
+    if (a.priority != null) o.priority = a.priority === true || a.priority === "true" || a.priority === 1;
+    if (a.issue != null) o.issue = num(Number(a.issue));
+    if (Array.isArray(a.jobs)) o.jobs = a.jobs.slice(0, 8);
+    if (Array.isArray(a.members)) o.members = a.members.slice(0, 20);
+    if (Array.isArray(a.edits)) o.edits = a.edits.slice(0, 40);
+    if (a.budget && typeof a.budget === "object") o.budget = a.budget;
   }
   if (COMPUTER_ACTIONS.has(a.action)) {
     if (a.command != null) o.command = str(a.command, 4000);

@@ -1,31 +1,31 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { ted } from "../../bridge.js";
 
 async function api(action, body) {
-  const token = (() => {
-    try {
-      const raw = localStorage.getItem("ted-web:secure:session");
-      const sess = raw ? JSON.parse(raw) : null;
-      return (sess && (sess.access_token || sess.accessToken)) || "";
-    } catch (e) { return ""; }
-  })();
-  const r = await fetch("/api/tools?action=" + encodeURIComponent(action), {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: token ? "Bearer " + token : "" },
-    body: JSON.stringify(body || {})
-  });
-  return r.json().catch(() => ({ ok: false }));
+  try { return await ted.cloud.call(Object.assign({ action }, body || {})); }
+  catch { return { ok: false, error: "Вътрешна грешка." }; }
 }
 
 export function SubagentPanel() {
   const [runs, setRuns] = useState([]);
   const [kind, setKind] = useState("executor");
   const [err, setErr] = useState("");
+  const stopPoll = useRef(false);
   async function refresh() {
     const r = await api("subagent_list", {});
+    if (r && (r.code === "auth" || r.status === 401 || r.error === "Няма достъп.")) {
+      stopPoll.current = true;
+      setErr("Няма достъп.");
+      return;
+    }
     if (r && r.ok) setRuns(r.runs || []);
     else setErr((r && r.error) || "");
   }
-  useEffect(() => { refresh(); const t = setInterval(refresh, 2500); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    refresh();
+    const t = setInterval(() => { if (!stopPoll.current) refresh(); }, 2500);
+    return () => clearInterval(t);
+  }, []);
   async function spawn() {
     setErr("");
     const r = await api("subagent_fanout", {

@@ -86,7 +86,9 @@ async function proxyWorker(req, action, body, ctx) {
     : action.indexOf("teammate") === 0 || action.indexOf("room") === 0 ? "/api/teammates"
     : "/api/subagents";
   try {
-    const r = await fetch(base + path + "?action=" + encodeURIComponent(action), {
+    const q = queryOf(req);
+    q.set("action", action);
+    const r = await fetch(base + path + "?" + q.toString(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -104,8 +106,17 @@ async function proxyWorker(req, action, body, ctx) {
   }
 }
 
+function mergeQuery(body, query) {
+  const b = Object.assign({}, body || {});
+  const q = query || new URLSearchParams();
+  ["id", "room_id", "roomId", "task_id", "taskId", "to_teammate", "to", "queued", "teammateId"].forEach((k) => {
+    if ((b[k] == null || b[k] === "") && q.get(k) != null) b[k] = q.get(k);
+  });
+  return b;
+}
+
 async function dispatch(ctx, action, body, query) {
-  const b = body || {};
+  const b = mergeQuery(body, query);
   const q = query || new URLSearchParams();
   if (action === "subagent_spawn") return FACADE.SUB.spawn(ctx, b);
   if (action === "subagent_fanout") return FACADE.SUB.fanout(ctx, b);
@@ -147,7 +158,8 @@ async function handle(req, res, opts) {
       out = await dispatch(ctx, action, body, q);
     }
     const status = out && out.ok === false && out.error === "not_found" ? 404
-      : out && out.ok === false && (out.error === "forbidden" || out.error === "path_traversal" || out.error === "invalid_repo" || out.error === "invalid_branch" || out.error === "invalid_path" || out.error === "invalid_id") ? 400
+      : out && out.ok === false && out.error === "forbidden" ? 403
+      : out && out.ok === false && (out.error === "path_traversal" || out.error === "invalid_repo" || out.error === "invalid_branch" || out.error === "invalid_path" || out.error === "invalid_id" || out.error === "invalid_test_command" || out.error === "invalid_budget" || out.error === "invalid_issue" || out.error === "too_many_members" || out.error === "invalid_sender" || out.error === "max_hops") ? 400
       : out && out.ok === false && out.error === "approval_required" ? 409
       : out && out.ok === false && (out.error === "github_app_unconfigured" || out.error === "e2b_unconfigured" || out.error === "coding_secrets_missing") ? 503
       : 200;

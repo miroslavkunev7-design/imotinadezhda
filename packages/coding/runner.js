@@ -49,7 +49,24 @@ function e2bConfigured() {
 }
 
 function testMode() {
+  if (P.isProd()) return false;
   return process.env.TED_CODING_TEST === "1" || process.env.TED_SUBAGENT_TEST === "1";
+}
+
+function runKey(ctx, id) {
+  return String(ctx.tenantId) + ":" + String(ctx.userId) + ":" + String(id);
+}
+
+function allowedTestCommand(cmd) {
+  const s = String(cmd || "");
+  return s === "npm test" || s === "node --test" || /^node tests\/[A-Za-z0-9._-]+\.cjs$/.test(s);
+}
+
+function parseIssue(raw) {
+  if (raw == null || raw === "") return { ok: true, value: null };
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isInteger(n) || n <= 0) return { ok: false };
+  return { ok: true, value: n };
 }
 
 function missingSecrets() {
@@ -134,7 +151,7 @@ async function loadIssue(ctx, repo, number) {
     ok: true,
     issue: {
       number: issue.number,
-      title: issue.title,
+      title: SAFETY.fence("github:issue", String(issue.title || "")),
       body: SAFETY.fence("github:issue", String(issue.body || "")),
       state: issue.state
     }
@@ -205,6 +222,13 @@ async function run(ctx, input) {
   if (!repoEarly) return { ok: false, error: "invalid_repo" };
   const branchEarly = V.parseBranch(src.branch || ("ted/coding-" + String(src.issue || "job").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40)));
   if (!branchEarly) return { ok: false, error: "invalid_branch" };
+  const base = V.parseBranch(src.base || "live-site");
+  if (!base) return { ok: false, error: "invalid_branch" };
+  const issueParsed = parseIssue(src.issue);
+  if (!issueParsed.ok) return { ok: false, error: "invalid_issue" };
+  if (src.testCommand != null && src.testCommand !== "" && !allowedTestCommand(src.testCommand)) {
+    return { ok: false, error: "invalid_test_command" };
+  }
   const missing = missingSecrets();
   if (missing.length && !(deps.github && testMode())) {
     return { ok: false, error: missing.indexOf("E2B_API_KEY") !== -1 && missing.length === 1 ? "e2b_unconfigured" : "coding_secrets_missing", missing };
@@ -224,14 +248,14 @@ async function run(ctx, input) {
   if (existingDone) return { ok: true, replayed: true, run: publicRun(existingDone) };
   const resume = [...runs.values()].find((r) => r.tenant_id === ctx.tenantId && r.user_id === ctx.userId && r.idem === idem && (r.status === "queued" || r.status === "running" || r.status === "failed"));
 
-  const id = (resume && resume.id) || V.parseUuid(src.id) || uuid();
+  const id = (resume && resume.id) || uuid();
   const row = resume || {
     id,
     tenant_id: ctx.tenantId,
     user_id: ctx.userId,
     repo,
     branch,
-    issue: src.issue ? Number(src.issue) : null,
+    issue: issueParsed.value,
     idem,
     status: "running",
     checkpoint: {},
@@ -239,7 +263,7 @@ async function run(ctx, input) {
   };
   row.status = "running";
   row.error = null;
-  runs.set(id, row);
+  runs.set(runKey(ctx, id), row);
   await persistCoding(ctx, row);
   await audit(ctx, "coding_start", id, { repo, branch, issue: row.issue });
 
@@ -290,10 +314,10 @@ async function run(ctx, input) {
     if (!(deps.github && deps.github.clone)) {
       const checked = await liveBranch(ctx, dest, branch, access);
       if (!checked.ok) {
-        row.status = "failed";
+        row.status = checked.error === "approval_required" ? "queued" : "failed";
         row.error = checked.error || "branch_failed";
         await persistCoding(ctx, row);
-        return { ok: false, error: row.error, run: publicRun(row) };
+        return Object.assign({ run: publicRun(row) }, checked);
       }
     }
     row.checkpoint.branch = branch;
@@ -322,12 +346,12 @@ async function run(ctx, input) {
 
   let tests = { ok: true, skipped: true };
   if (src.testCommand) {
-    const cmd = String(src.testCommand).slice(0, 200);
-    if (/[;&|`$]/.test(cmd) && !/^node tests\/[A-Za-z0-9._-]+\.cjs$/.test(cmd) && cmd !== "npm test" && cmd !== "node --test") {
+    const cmd = String(src.testCommand);
+    if (!allowedTestCommand(cmd)) {
       row.status = "failed";
       row.error = "invalid_test_command";
       await persistCoding(ctx, row);
-      return { ok: false, error: row.error, run: publicRun(row) };
+      return { ok: false, error: "invalid_test_command", run: publicRun(row) };
     }
     if (deps.github && deps.github.test) tests = await deps.github.test(ctx, dest, cmd);
     else tests = await sandboxGit(ctx, "cd " + q(dest) + " && " + cmd, "");
@@ -348,7 +372,7 @@ async function run(ctx, input) {
     return { ok: false, error: "tests_failed", run: publicRun(row) };
   }
 
-  const pushArgs = { repo, branch, base: src.base || "live-site" };
+  const pushArgs = { repo, branch, base };
   const pushGate = await approveWrite(ctx, "github.branch_update", pushArgs, src.pushApprovalId || src.approvalId);
   if (!pushGate.ok) {
     row.status = "queued";
@@ -395,7 +419,7 @@ async function run(ctx, input) {
     await persistCoding(ctx, row);
   }
 
-  const prArgs = { repo, branch, title: String(src.title || ("Ted coding: " + branch)).slice(0, 120), body: String(src.body || "Automated change from Ted Cloud Coding.").slice(0, 4000), base: src.base || "live-site" };
+  const prArgs = { repo, branch, title: String(src.title || ("Ted coding: " + branch)).slice(0, 120), body: String(src.body || "Automated change from Ted Cloud Coding.").slice(0, 4000), base };
   const prGate = await approveWrite(ctx, "github.pr_create", prArgs, src.prApprovalId || src.approvalId);
   if (!prGate.ok) {
     row.status = "queued";
@@ -447,7 +471,7 @@ async function status(ctx, id) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const runId = V.parseUuid(id);
   if (!runId) return { ok: false, error: "invalid_id" };
-  let row = runs.get(runId);
+  let row = runs.get(runKey(ctx, runId));
   if (!row) {
     const stored = await STORE.load(ctx, runId);
     if (stored && stored.kind === "coding") {
