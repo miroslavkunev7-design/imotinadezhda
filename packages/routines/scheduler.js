@@ -4,6 +4,13 @@
 const THROTTLE = require("./throttle.js");
 
 const DOW = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+const INT = /^-?\d+$/;
+
+function parseIntField(v) {
+  if (!INT.test(String(v))) return null;
+  const n = Number(v);
+  return Number.isInteger(n) ? n : null;
+}
 
 function parseField(expr, min, max) {
   const out = new Set();
@@ -11,15 +18,20 @@ function parseField(expr, min, max) {
   if (!raw) return null;
   for (const part of raw.split(",")) {
     const stepSplit = part.split("/");
+    if (stepSplit.length > 2) return null;
     const range = stepSplit[0];
-    const step = stepSplit[1] != null ? Number(stepSplit[1]) : 1;
-    if (!Number.isFinite(step) || step < 1) return null;
+    let step = 1;
+    if (stepSplit[1] != null) {
+      step = parseIntField(stepSplit[1]);
+      if (step == null || step < 1) return null;
+    }
     let a = min; let b = max;
     if (range !== "*") {
       const bits = range.split("-");
-      a = Number(bits[0]);
-      b = bits[1] != null ? Number(bits[1]) : a;
-      if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+      if (bits.length > 2) return null;
+      a = parseIntField(bits[0]);
+      b = bits[1] != null ? parseIntField(bits[1]) : a;
+      if (a == null || b == null) return null;
     }
     if (a < min || b > max || a > b) return null;
     for (let v = a; v <= b; v += step) out.add(v);
@@ -40,6 +52,17 @@ function parseCron(expr) {
   return { minute, hour, dom, month, dow, expr: parts.join(" ") };
 }
 
+function validTimezone(tz) {
+  const zone = String(tz || "");
+  if (!zone) return false;
+  try {
+    Intl.DateTimeFormat("en-GB", { timeZone: zone }).format(new Date());
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function matches(parsed, parts) {
   if (!parsed) return false;
   const wd = DOW[parts.wd] != null ? DOW[parts.wd] : 0;
@@ -54,37 +77,52 @@ function addMinutes(date, mins) {
   return new Date(date.getTime() + mins * 60000);
 }
 
+function dayMatches(parsed, p) {
+  const wd = DOW[p.wd] != null ? DOW[p.wd] : 0;
+  return parsed.month.has(p.m) && parsed.dom.has(p.d) && parsed.dow.has(wd);
+}
+
+function walkCron(parsed, tz, start, dir, inclusive) {
+  let cursor = new Date(start.getTime());
+  cursor.setUTCSeconds(0, 0);
+  if (!inclusive) cursor = addMinutes(cursor, dir);
+  const seenLocal = new Set();
+  for (let i = 0; i < 400 * 24 * 4; i++) {
+    const p = THROTTLE.partsInTz(cursor, tz || "Europe/Sofia");
+    if (!dayMatches(parsed, p) || !parsed.hour.has(p.hh)) {
+      const jump = dir > 0 ? Math.max(1, 60 - p.mm) : Math.max(1, p.mm + 1);
+      cursor = addMinutes(cursor, dir * jump);
+      continue;
+    }
+    if (parsed.minute.has(p.mm) && matches(parsed, p)) {
+      const localKey = p.y + "-" + p.m + "-" + p.d + "T" + p.hh + ":" + p.mm;
+      if (!seenLocal.has(localKey)) {
+        seenLocal.add(localKey);
+        return new Date(cursor.getTime());
+      }
+    }
+    cursor = addMinutes(cursor, dir);
+  }
+  return null;
+}
+
 function nextCron(expr, tz, after) {
   const parsed = typeof expr === "object" && expr && expr.minute ? expr : parseCron(expr);
   if (!parsed) return null;
   const start = after instanceof Date ? after : new Date(after || Date.now());
-  let cursor = new Date(start.getTime());
-  cursor.setUTCSeconds(0, 0);
-  cursor = addMinutes(cursor, 1);
-  for (let i = 0; i < 366 * 24 * 60; i++) {
-    const p = THROTTLE.partsInTz(cursor, tz || "Europe/Sofia");
-    if (matches(parsed, p)) return new Date(cursor.getTime());
-    cursor = addMinutes(cursor, 1);
-  }
-  return null;
+  return walkCron(parsed, tz, start, 1, false);
 }
 
 function prevCron(expr, tz, at) {
   const parsed = typeof expr === "object" && expr && expr.minute ? expr : parseCron(expr);
   if (!parsed) return null;
   const start = at instanceof Date ? at : new Date(at || Date.now());
-  let cursor = new Date(start.getTime());
-  cursor.setUTCSeconds(0, 0);
-  for (let i = 0; i < 366 * 24 * 60; i++) {
-    const p = THROTTLE.partsInTz(cursor, tz || "Europe/Sofia");
-    if (matches(parsed, p)) return new Date(cursor.getTime());
-    cursor = addMinutes(cursor, -1);
-  }
-  return null;
+  return walkCron(parsed, tz, start, -1, true);
 }
 
 function finiteBudget(value, fallback) {
   if (value == null || value === "") return fallback;
+  if (typeof value === "boolean") return null;
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) return null;
   return n;
@@ -95,38 +133,48 @@ function slotWindow(routine, now) {
   const timing = routine.timing === "flexible" ? "flexible" : "exact";
   const early = timing === "flexible" ? (finiteBudget(routine.earlyMinutes != null ? routine.earlyMinutes : routine.early_minutes, 0) || 0) : 0;
   const late = timing === "flexible" ? (finiteBudget(routine.lateMinutes != null ? routine.lateMinutes : routine.late_minutes, 0) || 0) : 0;
-  const prev = prevCron(routine.cron, tz, now);
-  const next = nextCron(routine.cron, tz, now);
+  const prev = routine.cron ? prevCron(routine.cron, tz, now) : null;
+  const next = routine.cron ? nextCron(routine.cron, tz, now) : null;
   let slot = null;
-  if (timing === "exact") {
+  if (!routine.cron && routine.next_run) {
+    slot = new Date(routine.next_run);
+  } else if (timing === "exact") {
     slot = prev;
   } else if (next && now.getTime() >= next.getTime() - early * 60000 && now.getTime() < next.getTime()) {
     slot = next;
   } else {
     slot = prev;
   }
-  if (!slot) return null;
+  if (!slot || !Number.isFinite(slot.getTime())) return null;
   const start = new Date(slot.getTime() - early * 60000);
-  const end = timing === "exact"
+  const end = !routine.cron
     ? new Date(slot.getTime() + 60000)
-    : new Date(slot.getTime() + (late + 1) * 60000);
+    : timing === "exact"
+      ? new Date(slot.getTime() + 60000)
+      : new Date(slot.getTime() + (late + 1) * 60000);
   return { slot, start, end, timing, tz };
 }
 
 function isDue(routine, now) {
   if (!routine || routine.enabled === false || routine.status === "paused") return false;
-  if (!routine.cron) return false;
+  if (!routine.cron && !routine.next_run) return false;
+  if (!routine.cron && routine.last_run_at) return false;
   const win = slotWindow(routine, now);
   if (!win) return false;
   const t = now.getTime();
+  if (!routine.cron) return t >= win.slot.getTime() && t < win.end.getTime();
   return t >= win.start.getTime() && t < win.end.getTime();
 }
 
 function lockKey(routine, slot) {
-  return String(routine.tenant_id || routine.tenantId) + ":" + String(routine.id) + ":" + new Date(slot).toISOString();
+  const tz = routine.timezone || "Europe/Sofia";
+  const p = THROTTLE.partsInTz(slot instanceof Date ? slot : new Date(slot), tz);
+  const local = p.y + "-" + String(p.m).padStart(2, "0") + "-" + String(p.d).padStart(2, "0") +
+    "T" + String(p.hh).padStart(2, "0") + ":" + String(p.mm).padStart(2, "0") + "@" + tz;
+  return String(routine.tenant_id || routine.tenantId) + ":" + String(routine.id) + ":" + local;
 }
 
 module.exports = {
   parseCron, parseField, matches, nextCron, prevCron,
-  finiteBudget, slotWindow, isDue, lockKey
+  finiteBudget, slotWindow, isDue, lockKey, validTimezone
 };

@@ -58,14 +58,22 @@ async function wakeLlm(ctx, prompt, untrusted) {
   return { ok: true, text: "ok", tokens: Math.min(200, Math.max(8, Math.ceil(text.length / 8))) };
 }
 
-function budgetOk(row, addTokens) {
+function budgetOk(row, addTokens, addCost) {
   const budget = SCHED.finiteBudget(row.token_budget, null);
   if (row.token_budget != null && budget == null) return { ok: false, error: "invalid_budget" };
-  if (budget == null) return { ok: true };
-  const used = Number(row.tokens_used || 0) + Number(addTokens || 0);
-  if (!Number.isFinite(used)) return { ok: false, error: "invalid_budget" };
-  if (used > budget) return { ok: false, error: "budget_exceeded" };
-  return { ok: true, budget };
+  const costBudget = SCHED.finiteBudget(row.cost_budget, null);
+  if (row.cost_budget != null && costBudget == null) return { ok: false, error: "invalid_budget" };
+  if (budget != null) {
+    const used = Number(row.tokens_used || 0) + Number(addTokens || 0);
+    if (!Number.isFinite(used)) return { ok: false, error: "invalid_budget" };
+    if (used > budget) return { ok: false, error: "budget_exceeded" };
+  }
+  if (costBudget != null) {
+    const usedCost = Number(row.cost_used || 0) + Number(addCost || 0);
+    if (!Number.isFinite(usedCost)) return { ok: false, error: "invalid_budget" };
+    if (usedCost > costBudget) return { ok: false, error: "budget_exceeded" };
+  }
+  return { ok: true, budget, costBudget };
 }
 
 async function maybeExternal(ctx, action) {
@@ -89,8 +97,10 @@ function createRoutine(ctx, body) {
   if (late != null && SCHED.finiteBudget(late, null) == null) return { ok: false, error: "invalid_window" };
   const id = STORE.rid();
   const tz = String(body.timezone || prefsOf(ctx).timezone || "Europe/Sofia");
+  if (!SCHED.validTimezone(tz)) return { ok: false, error: "invalid_timezone" };
+  if (body.timing != null && body.timing !== "exact" && body.timing !== "flexible") return { ok: false, error: "invalid_timing" };
   const now = new Date();
-  const next = cron ? SCHED.nextCron(cron, tz, now) : null;
+  const next = cron ? SCHED.nextCron(cron, tz, now) : (body.next_run || body.at ? new Date(body.next_run || body.at) : null);
   const row = {
     id,
     tenant_id: ctx.tenantId,
@@ -110,7 +120,8 @@ function createRoutine(ctx, body) {
     tokens_used: 0,
     filter: body.filter && typeof body.filter === "object" ? body.filter : {},
     quiet_hours: body.quiet_hours || body.quietHours || prefsOf(ctx).quiet_hours,
-    next_run: next ? next.toISOString() : null,
+    next_run: next && Number.isFinite(new Date(next).getTime()) ? new Date(next).toISOString() : null,
+    once: !cron,
     last_run_at: null,
     created_at: now.toISOString(),
     updated_at: now.toISOString()
@@ -126,18 +137,33 @@ function listRoutines(ctx) {
 }
 
 function getRoutine(ctx, id) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   const row = scopedGet(STORE.routines, ctx, id);
   return row ? { ok: true, routine: STORE.publicRoutine(row) } : { ok: false, error: "not_found" };
 }
 
 function patchRoutine(ctx, id, patch) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   const row = scopedGet(STORE.routines, ctx, id);
   if (!row) return { ok: false, error: "not_found" };
-  if (patch.status) row.status = patch.status;
+  if (patch.status != null) {
+    if (patch.status !== "active" && patch.status !== "paused") return { ok: false, error: "invalid_status" };
+    row.status = patch.status;
+  }
   if (patch.enabled != null) row.enabled = !!patch.enabled;
+  if (patch.timing != null) {
+    if (patch.timing !== "exact" && patch.timing !== "flexible") return { ok: false, error: "invalid_timing" };
+    row.timing = patch.timing;
+  }
+  if (patch.timezone != null) {
+    if (!SCHED.validTimezone(patch.timezone)) return { ok: false, error: "invalid_timezone" };
+    row.timezone = String(patch.timezone);
+  }
   if (patch.cron) {
     if (!SCHED.parseCron(patch.cron)) return { ok: false, error: "invalid_cron" };
     row.cron = patch.cron;
+    const nxt = SCHED.nextCron(row.cron, row.timezone, new Date());
+    row.next_run = nxt ? nxt.toISOString() : null;
   }
   if (patch.prompt != null) row.prompt = String(patch.prompt).slice(0, 4000);
   if (patch.token_budget != null || patch.tokenBudget != null) {
@@ -145,19 +171,27 @@ function patchRoutine(ctx, id, patch) {
     if (SCHED.finiteBudget(b, null) == null) return { ok: false, error: "invalid_budget" };
     row.token_budget = Number(b);
   }
+  if (patch.cost_budget != null || patch.costBudget != null) {
+    const b = patch.cost_budget != null ? patch.cost_budget : patch.costBudget;
+    if (SCHED.finiteBudget(b, null) == null) return { ok: false, error: "invalid_budget" };
+    row.cost_budget = Number(b);
+  }
   row.updated_at = new Date().toISOString();
   STORE.persistRoutine(row).catch(() => null);
   return { ok: true, routine: STORE.publicRoutine(row) };
 }
 
 function deleteRoutine(ctx, id) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   const row = scopedGet(STORE.routines, ctx, id);
   if (!row) return { ok: false, error: "not_found" };
   STORE.routines.delete(STORE.keyOf(ctx, id));
+  STORE.deleteRoutineDb(ctx, id).catch(() => null);
   return { ok: true };
 }
 
 function listRuns(ctx, routineId) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   const out = STORE.listMap(STORE.runs, ctx).filter((r) => !routineId || r.routine_id === routineId).map(STORE.publicRun);
   return { ok: true, runs: out };
 }
@@ -178,10 +212,9 @@ async function executeRoutine(ctx, routine, now, trigger) {
   const slotInfo = routine.cron ? SCHED.slotWindow(routine, now) : { slot: now };
   const slot = slotInfo && slotInfo.slot ? slotInfo.slot : now;
   const lk = SCHED.lockKey(routine, slot);
-  if (STORE.locks.has(lk)) {
+  if (STORE.locks.has(lk) || STORE.findSlotRun(routine.tenant_id, routine.id, lk)) {
     return { ok: true, skipped: true, reason: "idempotent" };
   }
-  STORE.locks.set(lk, Date.now());
 
   if (trigger) {
     const decision = FILTERS.applyFilter(routine.filter, trigger);
@@ -193,6 +226,7 @@ async function executeRoutine(ctx, routine, now, trigger) {
         filter_decision: "drop",
         skip_reason: decision.reason,
         tokens: 0,
+        slot_key: null,
         started_at: now.toISOString(),
         finished_at: now.toISOString(),
         output: { filter: decision }
@@ -201,8 +235,10 @@ async function executeRoutine(ctx, routine, now, trigger) {
     }
   }
 
+  STORE.locks.set(lk, Date.now());
+
   const estimate = 32;
-  const bud = budgetOk(routine, estimate);
+  const bud = budgetOk(routine, estimate, 0);
   if (!bud.ok) {
     const run = await recordRun(ctx, {
       routine_id: routine.id,
@@ -222,7 +258,7 @@ async function executeRoutine(ctx, routine, now, trigger) {
   } else {
     const llm = await wakeLlm(ctx, routine.prompt, trigger ? JSON.stringify({ source: trigger.source, type: trigger.type, title: trigger.title }) : "");
     const tokens = llm && Number.isFinite(Number(llm.tokens)) ? Number(llm.tokens) : estimate;
-    const after = budgetOk(routine, tokens);
+    const after = budgetOk(routine, tokens, llm && llm.cost);
     if (!after.ok) {
       const run = await recordRun(ctx, {
         routine_id: routine.id, status: "failed", skip_reason: after.error, tokens: 0,
@@ -259,7 +295,8 @@ async function executeRoutine(ctx, routine, now, trigger) {
     started_at: started,
     finished_at: new Date().toISOString(),
     output,
-    filter_decision: trigger ? "allow" : null
+    filter_decision: trigger ? "allow" : null,
+    slot_key: lk
   });
   return { ok: true, run: STORE.publicRun(run), routine: STORE.publicRoutine(routine) };
 }
@@ -281,6 +318,12 @@ function createWatcher(ctx, body) {
   if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   const tokenBudget = body.token_budget != null ? body.token_budget : body.tokenBudget;
   if (tokenBudget != null && SCHED.finiteBudget(tokenBudget, null) == null) return { ok: false, error: "invalid_budget" };
+  const tzW = String(body.timezone || prefsOf(ctx).timezone);
+  if (!SCHED.validTimezone(tzW)) return { ok: false, error: "invalid_timezone" };
+  if (body.max_per_hour != null) {
+    const n = THROTTLE.finiteNum(body.max_per_hour);
+    if (n == null || n < 0) return { ok: false, error: "invalid_rate" };
+  }
   const id = STORE.rid();
   const now = new Date().toISOString();
   const row = {
@@ -293,9 +336,9 @@ function createWatcher(ctx, body) {
     target: body.target && typeof body.target === "object" ? body.target : (body.criteria || {}),
     priority_threshold: Number.isFinite(Number(body.priority_threshold)) ? Number(body.priority_threshold) : 60,
     quiet_hours: body.quiet_hours || body.quietHours || prefsOf(ctx).quiet_hours,
-    max_per_hour: Number.isFinite(Number(body.max_per_hour)) ? Number(body.max_per_hour) : prefsOf(ctx).max_per_hour,
+    max_per_hour: THROTTLE.finiteNum(body.max_per_hour) != null ? THROTTLE.finiteNum(body.max_per_hour) : prefsOf(ctx).max_per_hour,
     enabled: body.enabled !== false,
-    timezone: String(body.timezone || prefsOf(ctx).timezone),
+    timezone: tzW,
     token_budget: tokenBudget == null ? null : Number(tokenBudget),
     created_at: now,
     updated_at: now
@@ -306,32 +349,42 @@ function createWatcher(ctx, body) {
 }
 
 function listWatchers(ctx) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   return { ok: true, watchers: STORE.listMap(STORE.watchers, ctx).map(STORE.publicWatcher) };
 }
 
 function patchWatcher(ctx, id, patch) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   const row = scopedGet(STORE.watchers, ctx, id);
   if (!row) return { ok: false, error: "not_found" };
   if (patch.enabled != null) row.enabled = !!patch.enabled;
   if (patch.quiet_hours || patch.quietHours) row.quiet_hours = patch.quiet_hours || patch.quietHours;
-  if (patch.max_per_hour != null) row.max_per_hour = Number(patch.max_per_hour);
+  if (patch.max_per_hour != null) {
+    const n = THROTTLE.finiteNum(patch.max_per_hour);
+    if (n == null || n < 0) return { ok: false, error: "invalid_rate" };
+    row.max_per_hour = n;
+  }
   row.updated_at = new Date().toISOString();
   STORE.persistWatcher(row).catch(() => null);
   return { ok: true, watcher: STORE.publicWatcher(row) };
 }
 
 function deleteWatcher(ctx, id) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   const row = scopedGet(STORE.watchers, ctx, id);
   if (!row) return { ok: false, error: "not_found" };
   STORE.watchers.delete(STORE.keyOf(ctx, id));
+  STORE.deleteWatcherDb(ctx, id).catch(() => null);
   return { ok: true };
 }
 
 function listEvents(ctx) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   return { ok: true, events: STORE.listMap(STORE.events, ctx).map(STORE.publicEvent) };
 }
 
 function listNotifications(ctx) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   return { ok: true, notifications: STORE.listMap(STORE.notes, ctx) };
 }
 
@@ -346,14 +399,17 @@ function evaluateWatcher(kind, input, now) {
 }
 
 function buildBriefing(ctx, now) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
+  const at = now || new Date();
   const deferred = STORE.listMap(STORE.notes, ctx).filter((n) => n.deferred && !n.sent_at);
+  deferred.forEach((n) => { n.sent_at = at.toISOString(); n.deferred = false; });
   const hits = STORE.listMap(STORE.events, ctx).filter((e) => e.notified || e.deferred);
   return WATCH.briefing.build({
     deferred,
     calendar: [],
     tasks: [],
     hits,
-    now: (now || new Date()).toISOString()
+    now: at.toISOString()
   });
 }
 
@@ -387,9 +443,11 @@ async function ingestEvent(ctx, event, opts) {
     payload: event.title || event.type
   });
   const ttl = (opts && opts.ttlMs) || THROTTLE.DEFAULT_TTL_MS;
-  if (THROTTLE.isDuplicate(hash, ttl, now)) {
+  const existing = STORE.findDedup(ctx, hash, now);
+  if ((existing && !existing.expired) || THROTTLE.peekDuplicate(hash, now)) {
     return { ok: true, duplicate: true, notifications: 0, llm: false };
   }
+  THROTTLE.remember(hash, ttl, now);
 
   const prefs = prefsOf(ctx);
   const delivery = THROTTLE.decideDelivery(ctx, event, {
@@ -403,7 +461,7 @@ async function ingestEvent(ctx, event, opts) {
   }, now);
 
   const evRow = {
-    id: STORE.rid(),
+    id: existing && existing.id ? existing.id : STORE.rid(),
     tenant_id: ctx.tenantId,
     user_id: ctx.userId,
     watcher_id: watcher ? watcher.id : null,
@@ -437,15 +495,12 @@ async function ingestEvent(ctx, event, opts) {
   }
 
   let llm = false;
-  if (delivery.notify || delivery.action === "defer" || delivery.action === "hold") {
-    if (routine || (opts && opts.wake)) {
-      await wakeLlm(ctx, (routine && routine.prompt) || "watcher", JSON.stringify({ source: event.source, title: event.title }));
-      llm = true;
-    }
-  }
-
   if (routine) {
-    await executeRoutine(ctx, routine, now, event);
+    const ran = await executeRoutine(ctx, routine, now, event);
+    llm = !!(ran && ran.ok && !ran.skipped);
+  } else if ((opts && opts.wake) && (delivery.notify || delivery.action === "defer" || delivery.action === "hold")) {
+    await wakeLlm(ctx, "watcher", JSON.stringify({ source: event.source, title: event.title }));
+    llm = true;
   }
 
   return {
@@ -465,29 +520,47 @@ async function receiveWebhook(source, rawBody, headers, opts) {
   if (!verified.ok) return verified;
   const payload = HOOKS.parsePayload(rawBody);
   const event = HOOKS.eventFrom(src, payload, headers);
-  let ctx = opts && opts.ctx;
-  if (!ctx && !P.isProd() && process.env.TED_ROUTINE_TEST === "1") {
+  let ctx = null;
+  if (!P.isProd() && process.env.TED_ROUTINE_TEST === "1") {
+    if (opts && opts.ctx && ctxOk(opts.ctx)) ctx = opts.ctx;
     const tenantId = (opts && (opts.tenantId || opts.tenant_id)) || (headers && (headers["x-tenant-id"] || headers["X-Tenant-Id"]));
     const userId = (opts && (opts.userId || opts.user_id)) || (headers && (headers["x-user-id"] || headers["X-User-Id"]));
-    if (tenantId && userId) ctx = { tenantId, userId, test: true };
+    if (!ctx && tenantId && userId) ctx = { tenantId, userId, test: true };
   }
-  if (!ctxOk(ctx)) return { ok: false, status: 401, error: "tenant_unresolved" };
+  if (!ctx) ctx = HOOKS.resolveWebhookTenant(src, headers);
+  if (!ctxOk(ctx)) {
+    const status = P.isProd() && !HOOKS.mappingConfigured() ? 503 : 401;
+    return { ok: false, status, error: status === 503 ? "webhook_unmapped" : "tenant_unresolved" };
+  }
   const ingested = await ingestEvent(ctx, event, { now: opts && opts.now, wake: false, filter: opts && opts.filter });
   return Object.assign({ ok: true, source: src, verified: true }, ingested);
 }
 
 function setQuietHours(ctx, body) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   const p = prefsOf(ctx);
-  if (body.timezone) p.timezone = String(body.timezone);
+  if (body.timezone) {
+    if (!SCHED.validTimezone(body.timezone)) return { ok: false, error: "invalid_timezone" };
+    p.timezone = String(body.timezone);
+  }
   if (body.quiet_hours || body.quietHours) p.quiet_hours = body.quiet_hours || body.quietHours;
   if (body.start || body.end) p.quiet_hours = { start: body.start || p.quiet_hours.start, end: body.end || p.quiet_hours.end };
-  if (body.max_per_hour != null && Number.isFinite(Number(body.max_per_hour))) p.max_per_hour = Number(body.max_per_hour);
-  if (body.cooldown_ms != null && Number.isFinite(Number(body.cooldown_ms))) p.cooldown_ms = Number(body.cooldown_ms);
+  if (body.max_per_hour != null) {
+    const n = THROTTLE.finiteNum(body.max_per_hour);
+    if (n == null || n < 0) return { ok: false, error: "invalid_rate" };
+    p.max_per_hour = n;
+  }
+  if (body.cooldown_ms != null) {
+    const n = THROTTLE.finiteNum(body.cooldown_ms);
+    if (n == null || n < 0) return { ok: false, error: "invalid_rate" };
+    p.cooldown_ms = n;
+  }
   if (body.critical_override != null) p.critical_override = !!body.critical_override;
   return { ok: true, prefs: Object.assign({}, p) };
 }
 
 function getQuietHours(ctx) {
+  if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
   return { ok: true, prefs: Object.assign({}, prefsOf(ctx)) };
 }
 

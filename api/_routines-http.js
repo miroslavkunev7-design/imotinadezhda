@@ -23,7 +23,7 @@ function stripSecrets(value) {
   if (!value || typeof value !== "object") return value;
   const out = {};
   Object.keys(value).forEach((k) => {
-    if (/secret|token|signature|authorization|password/i.test(k) && k !== "token_budget") return;
+    if (/secret|token|signature|authorization|password/i.test(k) && k !== "token_budget" && k !== "tokens" && k !== "tokens_used") return;
     out[k] = stripSecrets(value[k]);
   });
   return out;
@@ -107,7 +107,7 @@ async function proxyWorker(req, action, body, ctx, raw) {
       "x-tenant-id": ctx && ctx.tenantId || "",
       "x-user-id": ctx && ctx.userId || ""
     };
-    ["x-slack-signature", "x-slack-request-timestamp", "x-hub-signature-256", "x-github-event", "linear-signature", "sentry-hook-signature", "x-pagerduty-signature", "x-webhook-signature", "x-webhook-timestamp", "x-email-signature", "x-group-signature"].forEach((h) => {
+    ["x-slack-signature", "x-slack-request-timestamp", "x-hub-signature-256", "x-github-event", "linear-signature", "x-linear-signature", "linear-timestamp", "x-linear-timestamp", "sentry-hook-signature", "x-sentry-hook-signature", "sentry-hook-resource", "x-pagerduty-signature", "x-webhook-signature", "x-webhook-timestamp", "x-email-signature", "x-email-timestamp", "x-group-signature", "x-group-timestamp", "x-ted-webhook-route"].forEach((h) => {
       if (req.headers[h]) headers[h] = req.headers[h];
     });
     const r = await fetch(base + path + "?" + q.toString(), {
@@ -117,7 +117,10 @@ async function proxyWorker(req, action, body, ctx, raw) {
       signal: AbortSignal.timeout(25000)
     });
     const json = await r.json().catch(() => null);
-    return json || { ok: false, error: "worker_bad_response" };
+    if (!json) return { ok: false, error: "worker_bad_response", status: r.status };
+    if (json.status == null) json.status = r.status;
+    json._httpStatus = r.status;
+    return json;
   } catch (e) {
     return { ok: false, error: "worker_unavailable", unavailable: true };
   }
@@ -132,6 +135,14 @@ function mergeQuery(body, query) {
   return b;
 }
 
+function parseNow(value, opts) {
+  if (value == null || value === "") return { ok: true, now: new Date() };
+  if (P.isProd() && opts && opts.tick) return { ok: false, error: "now_forbidden" };
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return { ok: false, error: "invalid_now" };
+  return { ok: true, now: d };
+}
+
 async function dispatch(ctx, action, body, query) {
   const b = mergeQuery(body, query);
   const id = b.id || b.routine_id || b.routineId || b.watcher_id || b.watcherId;
@@ -143,7 +154,11 @@ async function dispatch(ctx, action, body, query) {
   if (action === "routine_resume") return ENGINE.patchRoutine(ctx, id, { status: "active", enabled: true });
   if (action === "routine_delete") return ENGINE.deleteRoutine(ctx, id);
   if (action === "routine_runs") return ENGINE.listRuns(ctx, id);
-  if (action === "routine_tick") return ENGINE.tick(ctx, b.now ? new Date(b.now) : new Date());
+  if (action === "routine_tick") {
+    const parsed = parseNow(b.now, { tick: true });
+    if (!parsed.ok) return parsed;
+    return ENGINE.tick(ctx, parsed.now);
+  }
   if (action === "watcher_list") return ENGINE.listWatchers(ctx);
   if (action === "watcher_create") return ENGINE.createWatcher(ctx, b);
   if (action === "watcher_update") return ENGINE.patchWatcher(ctx, id, b);
@@ -151,10 +166,18 @@ async function dispatch(ctx, action, body, query) {
   if (action === "watcher_resume") return ENGINE.patchWatcher(ctx, id, { enabled: true });
   if (action === "watcher_delete") return ENGINE.deleteWatcher(ctx, id);
   if (action === "watcher_events") return ENGINE.listEvents(ctx);
-  if (action === "watcher_eval") return { ok: true, result: ENGINE.evaluateWatcher(b.kind, b.input || b, b.now ? new Date(b.now) : new Date()) };
+  if (action === "watcher_eval") {
+    const parsed = parseNow(b.now);
+    if (!parsed.ok) return parsed;
+    return { ok: true, result: ENGINE.evaluateWatcher(b.kind, b.input || b, parsed.now) };
+  }
   if (action === "quiet_hours_get") return ENGINE.getQuietHours(ctx);
   if (action === "quiet_hours_set") return ENGINE.setQuietHours(ctx, b);
-  if (action === "briefing_get") return { ok: true, briefing: ENGINE.buildBriefing(ctx, b.now ? new Date(b.now) : new Date()) };
+  if (action === "briefing_get") {
+    const parsed = parseNow(b.now);
+    if (!parsed.ok) return parsed;
+    return { ok: true, briefing: ENGINE.buildBriefing(ctx, parsed.now) };
+  }
   if (action === "routine_notify_list") return ENGINE.listNotifications(ctx);
   return { ok: false, error: "unknown_action" };
 }
@@ -183,15 +206,14 @@ async function handle(req, res, opts) {
       if (!options.local && process.env.TED_RUNTIME_URL) {
         out = await proxyWorker(req, "webhook_ingest", Object.assign({}, body, { source }), ctx, raw);
         if (!out || out.unavailable) return send(res, 503, { ok: false, error: "worker_unavailable" });
+        if (out._httpStatus && out.ok === false) return send(res, out._httpStatus, out);
       } else {
         out = await ENGINE.receiveWebhook(source, raw, req.headers || {}, {
           ctx,
-          tenantId: req.headers["x-tenant-id"],
-          userId: req.headers["x-user-id"],
           now: options.now
         });
       }
-      const status = out && out.ok === false ? (out.status || (out.error === "secret_unconfigured" ? 503 : 401)) : 200;
+      const status = out && out.ok === false ? (out.status || out._httpStatus || (out.error === "secret_unconfigured" || out.error === "webhook_unmapped" ? 503 : 401)) : 200;
       return send(res, status, Object.assign({ ok: out && out.ok !== false }, out));
     } catch (e) {
       return send(res, 500, { ok: false, error: "webhook_error" });
@@ -213,9 +235,10 @@ async function handle(req, res, opts) {
     }
     const status = out && out.ok === false && out.error === "not_found" ? 404
       : out && out.ok === false && out.error === "forbidden" ? 403
-      : out && out.ok === false && (out.error === "invalid_cron" || out.error === "invalid_budget" || out.error === "invalid_window") ? 400
+      : out && out.ok === false && (out.error === "invalid_cron" || out.error === "invalid_budget" || out.error === "invalid_window" || out.error === "invalid_timezone" || out.error === "invalid_timing" || out.error === "invalid_status" || out.error === "invalid_rate" || out.error === "invalid_now" || out.error === "now_forbidden" || out.error === "unknown_action") ? 400
+      : out && out.ok === false && out.error === "budget_exceeded" ? 429
       : out && out.ok === false && out.error === "approval_required" ? 409
-      : 200;
+      : (out && out._httpStatus) || 200;
     return send(res, status, Object.assign({ ok: out && out.ok !== false }, out));
   } catch (e) {
     return send(res, 500, { ok: false, error: "routine_error" });

@@ -13,8 +13,14 @@ function matches(item, criteria) {
   if (c.city && String(item.city || "").toLowerCase() !== String(c.city).toLowerCase()) return false;
   if (c.deal && String(item.deal || item.type || "") !== String(c.deal)) return false;
   const price = Number(item.price);
-  if (c.maxPrice != null && Number.isFinite(Number(c.maxPrice)) && Number.isFinite(price) && price > Number(c.maxPrice)) return false;
-  if (c.minRooms != null && Number.isFinite(Number(item.rooms)) && Number(item.rooms) < Number(c.minRooms)) return false;
+  if (c.maxPrice != null && Number.isFinite(Number(c.maxPrice))) {
+    if (!Number.isFinite(price) || item.price == null || item.price === "") return false;
+    if (price > Number(c.maxPrice)) return false;
+  }
+  if (c.minRooms != null && Number.isFinite(Number(c.minRooms))) {
+    if (!Number.isFinite(Number(item.rooms)) || item.rooms == null || item.rooms === "") return false;
+    if (Number(item.rooms) < Number(c.minRooms)) return false;
+  }
   if (c.keyword && !String(item.title || item.text || "").toLowerCase().includes(String(c.keyword).toLowerCase())) return false;
   return true;
 }

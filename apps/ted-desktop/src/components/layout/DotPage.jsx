@@ -160,8 +160,6 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
 
   async function addPreset(p) {
     const r = await call(() => ted.scheduled.save({ title: p.title, kind: "prompt", text: p.text, engine: "server", at: firstAt(p), repeat: p.repeat, enabled: !d.paused, dot: true }));
-    const cron = p.repeat === "weekdays" ? "0 " + p.h + " * * 1-5" : p.repeat === "weekly" ? "0 " + p.h + " * * 1" : "0 " + p.h + " * * *";
-    await call(() => ted.cloud.call({ action: "routine_create", title: p.title, prompt: p.text, cron: p.m ? p.m + " " + p.h + (p.repeat === "weekdays" ? " * * 1-5" : p.repeat === "weekly" ? " * * 1" : " * * *") : cron, timezone: "Europe/Sofia", kind: p.key === "market" ? "cron" : "cron" }));
     if (p.key === "market") await call(() => ted.cloud.call({ action: "watcher_create", kind: "listings", source: "listings", filter: { keywords: ["Шумен", "Варна", "Бургас"] } }));
     if (r && r.ok) { toast(nm + " ще следи: „" + p.title.replace(/^Дот: /, "") + "“ · " + p.sub + "."); loadSched(); }
     else toast((r && r.error) || "Задачата не се запази.");

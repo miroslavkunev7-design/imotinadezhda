@@ -52,7 +52,8 @@ create index if not exists idx_routine_runs_tenant_user on public.routine_runs (
 create index if not exists idx_watchers_tenant_user on public.watchers (tenant_id, user_id);
 create index if not exists idx_watcher_events_tenant_user on public.watcher_events (tenant_id, user_id, created_at desc);
 create index if not exists idx_notifications_tenant_user on public.notifications (tenant_id, user_id);
-create unique index if not exists idx_routine_runs_slot on public.routine_runs (tenant_id, routine_id, slot_key) where slot_key is not null;
+drop index if exists idx_routine_runs_slot;
+create unique index if not exists idx_routine_runs_slot on public.routine_runs (tenant_id, routine_id, slot_key);
 
 do $$
 begin

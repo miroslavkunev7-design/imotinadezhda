@@ -48,7 +48,7 @@ export function cleanCloudArgs(a) {
     if (a.budget && typeof a.budget === "object") o.budget = a.budget;
   }
   if (STAGE10_ACTIONS.includes(a.action)) {
-    ["id", "cron", "timezone", "timing", "prompt", "title", "kind", "source", "text", "start", "end", "now"].forEach((k) => {
+    ["id", "cron", "timezone", "timing", "prompt", "title", "kind", "source", "text", "start", "end", "now", "status", "routine_id", "routineId", "watcher_id", "watcherId"].forEach((k) => {
       if (a[k] != null) o[k] = typeof a[k] === "string" ? str(a[k], 4000) : a[k];
     });
     if (a.enabled != null) o.enabled = !!a.enabled;
@@ -58,6 +58,9 @@ export function cleanCloudArgs(a) {
     if (a.late_minutes != null) o.late_minutes = num(Number(a.late_minutes));
     if (a.token_budget != null) o.token_budget = num(Number(a.token_budget));
     if (a.tokenBudget != null) o.tokenBudget = num(Number(a.tokenBudget));
+    if (a.cost_budget != null) o.cost_budget = num(Number(a.cost_budget));
+    if (a.costBudget != null) o.costBudget = num(Number(a.costBudget));
+    if (a.cooldown_ms != null) o.cooldown_ms = num(Number(a.cooldown_ms));
     if (a.max_per_hour != null) o.max_per_hour = num(Number(a.max_per_hour));
     if (a.priority_threshold != null) o.priority_threshold = num(Number(a.priority_threshold));
     if (a.filter && typeof a.filter === "object") o.filter = a.filter;

@@ -76,6 +76,7 @@ export function cleanTask(t, nowDate = new Date()) {
     enabled: t.enabled !== false,
   };
   if (t.lastRun && Number.isFinite(Date.parse(t.lastRun))) out.lastRun = new Date(t.lastRun).toISOString();
+  if (isStr(t.cloudRoutineId, 80, 8)) out.cloudRoutineId = t.cloudRoutineId;
   if (t.lastResult && typeof t.lastResult === "object") {
     out.lastResult = { ok: !!t.lastResult.ok, ...(isStr(t.lastResult.chatId, 64, 1) ? { chatId: t.lastResult.chatId } : {}), ...(isStr(t.lastResult.error, 300, 1) ? { error: t.lastResult.error } : {}) };
   }
@@ -114,26 +115,44 @@ export function createScheduled({ secureStore, owner, notify = () => {}, emitDue
     if (task.repeat === "weekdays") return `${mm} ${hh} * * 1-5`;
     if (task.repeat === "weekly") return `${mm} ${hh} * * ${p.wd === 7 ? 0 : p.wd}`;
     if (task.repeat === "monthly") return `${mm} ${hh} ${p.d} * *`;
+    if (task.repeat === "none") return null;
     return `${mm} ${hh} ${p.d} ${p.m} *`;
   }
 
-  async function syncCloud(task, op) {
-    if (typeof cloudCall !== "function") return;
+  async function syncCloud(task, op, ownerId) {
+    if (typeof cloudCall !== "function" || !task) return null;
     try {
-      if (op === "save" && task) {
-        await cloudCall({
-          action: "routine_create",
-          title: task.title,
-          prompt: task.text || task.title,
-          cron: cronFromTask(task),
-          timezone: TZ,
-          timing: "exact",
-          kind: task.kind === "prompt" ? "cron" : "cron",
-          enabled: task.enabled !== false
-        });
+      if (op === "delete") {
+        if (task.cloudRoutineId) await cloudCall({ action: "routine_delete", id: task.cloudRoutineId });
+        return null;
       }
+      const cron = cronFromTask(task);
+      const payload = {
+        title: task.title,
+        prompt: task.text || task.title,
+        timezone: TZ,
+        timing: "exact",
+        kind: "cron",
+        enabled: task.enabled !== false,
+        at: task.at,
+        next_run: task.nextRun || task.at
+      };
+      if (cron) payload.cron = cron;
+      if (task.cloudRoutineId) {
+        await cloudCall(Object.assign({ action: "routine_update", id: task.cloudRoutineId }, payload));
+        return task.cloudRoutineId;
+      }
+      const created = await cloudCall(Object.assign({ action: "routine_create" }, payload));
+      const rid = created && created.routine && created.routine.id;
+      if (rid && ownerId) {
+        const items = load(ownerId);
+        const i = items.findIndex((t) => t.id === task.id);
+        if (i >= 0) { items[i] = { ...items[i], cloudRoutineId: rid }; store(ownerId, items); }
+      }
+      return rid || null;
     } catch (e) {
       if (log) log.warn("scheduled.cloud_sync_failed", { message: String(e && e.message || e) });
+      return null;
     }
   }
 
@@ -146,16 +165,20 @@ export function createScheduled({ secureStore, owner, notify = () => {}, emitDue
     const items = load(id);
     const i = items.findIndex((t) => t.id === clean.id);
     if (i < 0 && items.length >= MAX_TASKS) return { ok: false, code: "invalid", error: `Най-много ${MAX_TASKS} планирани задачи.` };
+    if (i >= 0) clean.cloudRoutineId = items[i].cloudRoutineId || clean.cloudRoutineId;
     if (i >= 0) items[i] = clean; else items.push(clean);
     store(id, items);
-    syncCloud(clean, "save");
+    syncCloud(clean, "save", id);
     return { ok: true, item: { ...clean } };
   }
 
   function remove(taskId) {
     const id = uid();
     if (!id) return { ok: true };
-    store(id, load(id).filter((t) => t.id !== taskId));
+    const items = load(id);
+    const gone = items.find((t) => t.id === taskId);
+    store(id, items.filter((t) => t.id !== taskId));
+    if (gone) syncCloud(gone, "delete", id);
     return { ok: true };
   }
 

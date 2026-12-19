@@ -2,6 +2,7 @@
 "use strict";
 
 function num(v) {
+  if (v == null || v === "" || typeof v === "boolean") return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }

@@ -142,6 +142,7 @@ async function persistRoutine(row) {
     "on conflict (id) do update set cron = excluded.cron, timezone = excluded.timezone, prompt = excluded.prompt, next_run = excluded.next_run, title = excluded.title, timing = excluded.timing, early_minutes = excluded.early_minutes, late_minutes = excluded.late_minutes, kind = excluded.kind, status = excluded.status, enabled = excluded.enabled, token_budget = excluded.token_budget, cost_budget = excluded.cost_budget, tokens_used = excluded.tokens_used, filter = excluded.filter, quiet_hours = excluded.quiet_hours, last_run_at = excluded.last_run_at, updated_at = now() where public.routines.tenant_id = excluded.tenant_id and public.routines.user_id = excluded.user_id";
   const local = P.psql(sql);
   if (local.ok) return row;
+  await sbUpsert("routines", row, "id").catch(() => null);
   await P.sbRest("routines?id=eq." + encodeURIComponent(row.id) + "&tenant_id=eq." + encodeURIComponent(row.tenant_id) + "&user_id=eq." + encodeURIComponent(row.user_id), {
     method: "PATCH",
     headers: { Prefer: "return=representation" },
@@ -154,17 +155,80 @@ async function persistRoutine(row) {
   return row;
 }
 
+async function sbUpsert(table, row, conflict) {
+  return P.sbRest(table + "?on_conflict=" + encodeURIComponent(conflict || "id"), {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify(row)
+  });
+}
+
 async function persistRun(row) {
   if (!row || !P.isUuid(row.tenant_id) || !P.isUuid(row.id)) return row;
-  const sql = "insert into public.routine_runs (id, tenant_id, user_id, routine_id, trigger_event, status, output, tokens, filter_decision, skip_reason, started_at, finished_at, created_at) values (" +
+  const sql = "insert into public.routine_runs (id, tenant_id, user_id, routine_id, trigger_event, status, output, tokens, filter_decision, skip_reason, slot_key, dedup_hash, deferred, started_at, finished_at, created_at) values (" +
     P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + P.sqlUuid(row.user_id) + "," + P.sqlUuid(row.routine_id) + "," +
     P.sqlJson(row.trigger_event || {}) + "," + P.sqlText(row.status) + "," + P.sqlJson(row.output || {}) + "," +
     Number(row.tokens || 0) + "," + P.sqlText(row.filter_decision) + "," + P.sqlText(row.skip_reason) + "," +
+    P.sqlText(row.slot_key) + "," + P.sqlText(row.dedup_hash) + "," + (row.deferred ? "true" : "false") + "," +
     (row.started_at ? P.sqlText(row.started_at) + "::timestamptz" : "null") + "," +
     (row.finished_at ? P.sqlText(row.finished_at) + "::timestamptz" : "null") + ", now()) " +
-    "on conflict (id) do update set status = excluded.status, output = excluded.output, tokens = excluded.tokens, filter_decision = excluded.filter_decision, skip_reason = excluded.skip_reason, finished_at = excluded.finished_at where public.routine_runs.tenant_id = excluded.tenant_id and public.routine_runs.user_id = excluded.user_id";
-  P.psql(sql);
+    (row.slot_key
+      ? "on conflict (tenant_id, routine_id, slot_key) do nothing"
+      : "on conflict (id) do update set status = excluded.status, output = excluded.output, tokens = excluded.tokens, filter_decision = excluded.filter_decision, skip_reason = excluded.skip_reason, finished_at = excluded.finished_at where public.routine_runs.tenant_id = excluded.tenant_id and public.routine_runs.user_id = excluded.user_id");
+  const local = P.psql(sql);
+  if (!local.ok) {
+    await sbUpsert("routine_runs", {
+      id: row.id, tenant_id: row.tenant_id, user_id: row.user_id, routine_id: row.routine_id,
+      trigger_event: row.trigger_event || {}, status: row.status, output: row.output || {},
+      tokens: row.tokens || 0, filter_decision: row.filter_decision, skip_reason: row.skip_reason,
+      slot_key: row.slot_key || null, dedup_hash: row.dedup_hash || null, deferred: !!row.deferred,
+      started_at: row.started_at, finished_at: row.finished_at
+    }, row.slot_key ? "tenant_id,routine_id,slot_key" : "id").catch(() => null);
+  }
   return row;
+}
+
+function findSlotRun(tenantId, routineId, slotKey) {
+  if (!slotKey) return null;
+  for (const row of runs.values()) {
+    if (row.tenant_id === tenantId && row.routine_id === routineId && row.slot_key === slotKey) return row;
+  }
+  const sql = "select id::text from public.routine_runs where tenant_id = " + P.sqlUuid(tenantId) +
+    " and routine_id = " + P.sqlUuid(routineId) + " and slot_key = " + P.sqlText(slotKey) + " limit 1";
+  const local = P.psql(sql);
+  if (local.ok && String(local.stdout || "").trim()) return { id: String(local.stdout).trim() };
+  return null;
+}
+
+function findDedup(ctx, hash, now) {
+  const t = now instanceof Date ? now.getTime() : Date.now();
+  for (const row of events.values()) {
+    if (!owns(ctx, row) || row.dedup_hash !== hash) continue;
+    const exp = row.expires_at ? Date.parse(row.expires_at) : 0;
+    if (exp > t) return row;
+  }
+  const sql = "select id::text, expires_at from public.watcher_events where tenant_id = " + P.sqlUuid(ctx.tenantId) +
+    " and user_id = " + P.sqlUuid(ctx.userId) + " and dedup_hash = " + P.sqlText(hash) + " limit 1";
+  const local = P.psql(sql);
+  if (local.ok && String(local.stdout || "").trim()) {
+    const parts = String(local.stdout).trim().split("\t");
+    const exp = parts[1] ? Date.parse(parts[1]) : 0;
+    if (!parts[1] || exp > t) return { id: parts[0], expires_at: parts[1] };
+    return { id: parts[0], expired: true };
+  }
+  return null;
+}
+
+async function deleteRoutineDb(ctx, id) {
+  if (!P.isUuid(id) || !P.isUuid(ctx.tenantId)) return;
+  P.psql("delete from public.routines where id = " + P.sqlUuid(id) + " and tenant_id = " + P.sqlUuid(ctx.tenantId) + " and user_id = " + P.sqlUuid(ctx.userId));
+  await P.sbRest("routines?id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&user_id=eq." + encodeURIComponent(ctx.userId), { method: "DELETE" }).catch(() => null);
+}
+
+async function deleteWatcherDb(ctx, id) {
+  if (!P.isUuid(id) || !P.isUuid(ctx.tenantId)) return;
+  P.psql("delete from public.watchers where id = " + P.sqlUuid(id) + " and tenant_id = " + P.sqlUuid(ctx.tenantId) + " and user_id = " + P.sqlUuid(ctx.userId));
+  await P.sbRest("watchers?id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&user_id=eq." + encodeURIComponent(ctx.userId), { method: "DELETE" }).catch(() => null);
 }
 
 async function persistWatcher(row) {
@@ -176,7 +240,8 @@ async function persistWatcher(row) {
     P.sqlText(row.kind) + "," + P.sqlJson(row.target || {}) + "," + P.sqlText(row.timezone || "Europe/Sofia") + "," +
     (row.token_budget == null ? "null" : Number(row.token_budget)) + ", now(), now()) " +
     "on conflict (id) do update set source = excluded.source, filter = excluded.filter, enabled = excluded.enabled, kind = excluded.kind, target = excluded.target, quiet_hours = excluded.quiet_hours, max_per_hour = excluded.max_per_hour, timezone = excluded.timezone, token_budget = excluded.token_budget, updated_at = now() where public.watchers.tenant_id = excluded.tenant_id and public.watchers.user_id = excluded.user_id";
-  P.psql(sql);
+  const local = P.psql(sql);
+  if (!local.ok) await sbUpsert("watchers", row, "id").catch(() => null);
   return row;
 }
 
@@ -187,8 +252,15 @@ async function persistEvent(row) {
     P.sqlText(row.dedup_hash) + "," + P.sqlJson(row.payload || {}) + "," + Number(row.score || 0) + "," +
     (row.notified ? "true" : "false") + "," + (row.deferred ? "true" : "false") + "," + P.sqlText(row.source) + "," +
     (row.expires_at ? P.sqlText(row.expires_at) + "::timestamptz" : "null") + ", now()) " +
-    "on conflict (id) do update set notified = excluded.notified, deferred = excluded.deferred, score = excluded.score where public.watcher_events.tenant_id = excluded.tenant_id and public.watcher_events.user_id = excluded.user_id";
-  P.psql(sql);
+    "on conflict (tenant_id, user_id, dedup_hash) where dedup_hash is not null do update set notified = excluded.notified, deferred = excluded.deferred, score = excluded.score, expires_at = excluded.expires_at, payload = excluded.payload where public.watcher_events.tenant_id = excluded.tenant_id and public.watcher_events.user_id = excluded.user_id";
+  const local = P.psql(sql);
+  if (!local.ok) {
+    await sbUpsert("watcher_events", {
+      id: row.id, tenant_id: row.tenant_id, user_id: row.user_id, watcher_id: row.watcher_id,
+      dedup_hash: row.dedup_hash, payload: row.payload || {}, score: row.score, notified: !!row.notified,
+      deferred: !!row.deferred, source: row.source, expires_at: row.expires_at
+    }, "tenant_id,user_id,dedup_hash").catch(() => null);
+  }
   return row;
 }
 
@@ -202,5 +274,6 @@ module.exports = {
   rid, keyOf, prefKey, owns, resetStore,
   routines, watchers, runs, events, notes, prefs, locks,
   publicRoutine, publicWatcher, publicRun, publicEvent,
-  persistRoutine, persistRun, persistWatcher, persistEvent, listMap
+  persistRoutine, persistRun, persistWatcher, persistEvent, listMap,
+  sbUpsert, findSlotRun, findDedup, deleteRoutineDb, deleteWatcherDb
 };

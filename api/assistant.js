@@ -287,7 +287,7 @@ module.exports = async (req, res) => {
   } catch (e) { /* keep assistant chat path if Stage 09 is unavailable */ }
   try {
     const RHTTP = require("./_routines-http.js");
-    if (RHTTP.isAction(b.action)) {
+    if (RHTTP.isAction(b.action) && b.action !== "webhook_ingest") {
       req.body = b;
       return RHTTP.handle(req, res, { action: b.action });
     }

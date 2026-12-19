@@ -170,16 +170,21 @@ check("finite token budget rejects NaN and Infinity", () => {
     assert.ok(ENGINE.HOOKS.verifySignature("github", raw, { "x-hub-signature-256": gh }).ok);
     assert.strictEqual(ENGINE.HOOKS.verifySignature("github", raw, {}).ok, false);
 
-    const lin = hmac(process.env.LINEAR_WEBHOOK_SECRET, raw);
-    assert.ok(ENGINE.HOOKS.verifySignature("linear", raw, { "linear-signature": lin }).ok);
+    const linearRaw = Buffer.from(JSON.stringify({ type: "Issue", webhookTimestamp: Date.now() }));
+    const lin = hmac(process.env.LINEAR_WEBHOOK_SECRET, linearRaw);
+    assert.ok(ENGINE.HOOKS.verifySignature("linear", linearRaw, { "linear-signature": lin }).ok);
+    assert.strictEqual(ENGINE.HOOKS.verifySignature("linear", raw, { "linear-signature": hmac(process.env.LINEAR_WEBHOOK_SECRET, raw) }).ok, false);
     const sen = hmac(process.env.SENTRY_WEBHOOK_SECRET, raw);
     assert.ok(ENGINE.HOOKS.verifySignature("sentry", raw, { "sentry-hook-signature": sen }).ok);
     const pd = "v1=" + hmac(process.env.PAGERDUTY_WEBHOOK_SECRET, raw);
     assert.ok(ENGINE.HOOKS.verifySignature("pagerduty", raw, { "x-pagerduty-signature": pd }).ok);
-    const em = hmac(process.env.EMAIL_WEBHOOK_SECRET, raw);
-    assert.ok(ENGINE.HOOKS.verifySignature("email", raw, { "x-email-signature": em }).ok);
-    const gr = hmac(process.env.GROUP_WEBHOOK_SECRET, raw);
-    assert.ok(ENGINE.HOOKS.verifySignature("group", raw, { "x-group-signature": gr }).ok);
+    const emTs = String(Math.floor(Date.now() / 1000));
+    const em = hmac(process.env.EMAIL_WEBHOOK_SECRET, emTs + "." + raw.toString("utf8"));
+    assert.ok(ENGINE.HOOKS.verifySignature("email", raw, { "x-email-signature": em, "x-email-timestamp": emTs }).ok);
+    assert.strictEqual(ENGINE.HOOKS.verifySignature("email", raw, { "x-email-signature": em }).ok, false);
+    const grTs = String(Math.floor(Date.now() / 1000));
+    const gr = hmac(process.env.GROUP_WEBHOOK_SECRET, grTs + "." + raw.toString("utf8"));
+    assert.ok(ENGINE.HOOKS.verifySignature("group", raw, { "x-group-signature": gr, "x-group-timestamp": grTs }).ok);
   });
 
   await checkAsync("production webhook fails closed when secret is unconfigured", async () => {
@@ -243,8 +248,8 @@ check("finite token budget rejects NaN and Infinity", () => {
     assert.strictEqual(a.notifications, 1, JSON.stringify(a));
     const b = await ENGINE.ingestEvent(ctx(), { source: "github", type: "push", title: "two", id: "2", score: 80 }, { now: new Date(t0.getTime() + 1000) });
     assert.strictEqual(b.delivery.action, "throttle", JSON.stringify(b));
-    assert.strictEqual(ENGINE.THROTTLE.scoreEvent({ source: "pagerduty", type: "incident", critical: true }) >= 90, true);
-    assert.ok(ENGINE.THROTTLE.scoreEvent({ source: "email", type: "mail" }) <= 100);
+    assert.strictEqual(ENGINE.THROTTLE.scoreEvent({ source: "pagerduty", type: "incident" }) >= 90, true);
+    assert.ok(ENGINE.THROTTLE.scoreEvent({ source: "email", type: "mail", score: 99, critical: true }) <= 40);
   });
 
   await checkAsync("per-routine token budget stops execution when exceeded", async () => {
@@ -412,6 +417,139 @@ check("finite token budget rejects NaN and Infinity", () => {
   } else {
     console.log("skip  local Postgres is not available for Stage 10 SQL");
   }
+
+  check("H1 stripSecrets keeps tokens and tokens_used", () => {
+    const src = fs.readFileSync(path.join(root, "api/_routines-http.js"), "utf8");
+    assert.match(src, /k !== "tokens"/);
+    assert.match(src, /k !== "tokens_used"/);
+    const send = HTTP.send;
+    assert.ok(typeof send === "function");
+  });
+
+  check("H2 finiteNum rejects null empty boolean; spoofed score ignored", () => {
+    assert.strictEqual(ENGINE.THROTTLE.finiteNum(null), null);
+    assert.strictEqual(ENGINE.THROTTLE.finiteNum(""), null);
+    assert.strictEqual(ENGINE.THROTTLE.finiteNum(false), null);
+    assert.strictEqual(ENGINE.THROTTLE.finiteNum(true), null);
+    assert.strictEqual(ENGINE.THROTTLE.scoreEvent({ source: "email", score: null, critical: true, priority: 100 }), 20);
+  });
+
+  check("H3 filters cap regex, reject nested quantifiers and proto paths", () => {
+    assert.strictEqual(ENGINE.FILTERS.matchRegex("abc", "(a+)+"), false);
+    assert.strictEqual(ENGINE.FILTERS.matchRegex("x".repeat(10), "x".repeat(201)), false);
+    assert.strictEqual(ENGINE.FILTERS.fieldOf({ a: 1 }, "__proto__"), undefined);
+    assert.strictEqual(ENGINE.FILTERS.fieldOf({ constructor: { x: 1 } }, "constructor.x"), undefined);
+    const polluted = Object.create({ hidden: 1 });
+    polluted.ok = 2;
+    assert.strictEqual(ENGINE.FILTERS.fieldOf(polluted, "hidden"), undefined);
+    assert.strictEqual(ENGINE.FILTERS.fieldOf(polluted, "ok"), 2);
+  });
+
+  check("H4 cron rejects non-integers and invalid timezone", () => {
+    assert.strictEqual(ENGINE.SCHED.parseCron("*/1.5 * * * *"), null);
+    assert.strictEqual(ENGINE.SCHED.parseCron("-5 * * * *"), null);
+    assert.strictEqual(ENGINE.SCHED.parseCron("1-5-9 * * * *"), null);
+    const badTz = ENGINE.createRoutine(ctx(), { cron: "0 8 * * *", timezone: "Not/AZone" });
+    assert.strictEqual(badTz.ok, false);
+    assert.strictEqual(badTz.error, "invalid_timezone");
+  });
+
+  check("H5 ctxOk and patch validation", () => {
+    ENGINE.resetEngine();
+    assert.strictEqual(ENGINE.listWatchers({}).ok, false);
+    assert.strictEqual(ENGINE.getQuietHours(null).error, "forbidden");
+    const created = ENGINE.createRoutine(ctx(), { cron: "0 8 * * *", timezone: "Europe/Sofia" });
+    const badStatus = ENGINE.patchRoutine(ctx(), created.routine.id, { status: "running" });
+    assert.strictEqual(badStatus.error, "invalid_status");
+    const moved = ENGINE.patchRoutine(ctx(), created.routine.id, { cron: "30 9 * * *" });
+    assert.ok(moved.ok && moved.routine.next_run);
+    const badRate = ENGINE.patchWatcher(ctx(), "missing", { max_per_hour: -1 });
+    assert.ok(badRate.error === "not_found" || badRate.error === "invalid_rate");
+    const w = ENGINE.createWatcher(ctx(), { kind: "bills" });
+    assert.strictEqual(ENGINE.patchWatcher(ctx(), w.watcher.id, { max_per_hour: "" }).error, "invalid_rate");
+  });
+
+  await checkAsync("H6 filter drop does not take slot lock; cost budget enforced; no double LLM", async () => {
+    ENGINE.resetEngine();
+    const routine = ENGINE.createRoutine(ctx(), { cron: "0 8 * * *", timezone: "Europe/Sofia", prompt: "p", filter: { sources: ["github"] }, cost_budget: 0 });
+    const drop = await ENGINE.executeRoutine(ctx(), ENGINE.STORE.routines.get(ENGINE.STORE.keyOf(ctx(), routine.routine.id)), new Date("2026-12-21T06:00:00.000Z"), { source: "slack", type: "message", title: "n" });
+    assert.strictEqual(drop.reason, "filter_drop");
+    assert.strictEqual(ENGINE.STORE.locks.size, 0);
+    ENGINE.resetEngine();
+    const costly = ENGINE.createRoutine(ctx(), { cron: "0 8 * * *", timezone: "Europe/Sofia", prompt: "p", cost_budget: 0 });
+    const row = ENGINE.STORE.routines.get(ENGINE.STORE.keyOf(ctx(), costly.routine.id));
+    row.cost_used = 1;
+    const over = await ENGINE.tick(ctx(), new Date("2026-12-21T06:00:00.000Z"));
+    assert.ok((over.ran || []).some((r) => r.error === "budget_exceeded"), JSON.stringify(over));
+    ENGINE.resetEngine();
+    const r2 = ENGINE.createRoutine(ctx(), { cron: "* * * * *", timezone: "Europe/Sofia", prompt: "once" });
+    const before = ENGINE.llmCount();
+    await ENGINE.ingestEvent(ctx(), { source: "github", type: "push", title: "x", id: "z" }, { routineId: r2.routine.id, now: new Date() });
+    assert.strictEqual(ENGINE.llmCount(), before + 1);
+  });
+
+  check("M1 assistant webhook_ingest is not taken from parsed JSON action", () => {
+    const assistant = fs.readFileSync(path.join(root, "api/assistant.js"), "utf8");
+    assert.match(assistant, /b\.action !== "webhook_ingest"/);
+  });
+
+  check("M2/M3 HTTP maps unknown_action and invalid now; proxy keeps extra webhook headers", () => {
+    const src = fs.readFileSync(path.join(root, "api/_routines-http.js"), "utf8");
+    assert.match(src, /unknown_action/);
+    assert.match(src, /budget_exceeded" \? 429/);
+    assert.match(src, /x-linear-signature/);
+    assert.match(src, /x-email-timestamp/);
+    assert.match(src, /now_forbidden/);
+    assert.match(src, /_httpStatus/);
+  });
+
+  check("M4 bills/prices reject empty numbers; listings require price when maxPrice set", () => {
+    assert.strictEqual(ENGINE.evaluateWatcher("bills", { amount: "", baseline: 10 }).hit, false);
+    assert.strictEqual(ENGINE.evaluateWatcher("prices", { price: null, target: 1 }).hit, false);
+    const miss = ENGINE.evaluateWatcher("listings", { listings: [{ id: "1", city: "Шумен", title: "x" }], criteria: { city: "Шумен", maxPrice: 9 } });
+    assert.strictEqual(miss.hit, false);
+  });
+
+  await checkAsync("C1 production webhook resolves tenant from map and ignores unsigned tenant headers", async () => {
+    ENGINE.resetEngine();
+    const prev = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const raw = Buffer.from(JSON.stringify({ type: "push", title: "mapped" }));
+    const sig = "sha256=" + hmac(process.env.GITHUB_WEBHOOK_SECRET, raw);
+    const unmapped = await ENGINE.receiveWebhook("github", raw, { "x-hub-signature-256": sig, "x-tenant-id": TENANT, "x-user-id": USER }, {});
+    assert.strictEqual(unmapped.ok, false);
+    assert.ok(unmapped.status === 401 || unmapped.status === 503, JSON.stringify(unmapped));
+    process.env.TED_WEBHOOK_MAP = JSON.stringify({ github: { tenantId: TENANT, userId: USER } });
+    const mapped = await ENGINE.receiveWebhook("github", raw, { "x-hub-signature-256": sig, "x-github-event": "push" }, {});
+    assert.ok(mapped.ok, JSON.stringify(mapped));
+    delete process.env.TED_WEBHOOK_MAP;
+    if (prev == null) delete process.env.NODE_ENV; else process.env.NODE_ENV = prev;
+  });
+
+  await checkAsync("C2 persistRun stores slot_key and delete hits DB helpers", async () => {
+    const src = fs.readFileSync(path.join(root, "packages/routines/store.js"), "utf8");
+    assert.match(src, /slot_key/);
+    assert.match(src, /on conflict \(tenant_id, routine_id, slot_key\) do nothing/);
+    assert.match(src, /resolution=merge-duplicates/);
+    assert.match(src, /deleteRoutineDb/);
+    assert.match(src, /findDedup/);
+    ENGINE.resetEngine();
+    const created = ENGINE.createRoutine(ctx(), { cron: "0 8 * * *", timezone: "Europe/Sofia", prompt: "x" });
+    await ENGINE.tick(ctx(), new Date("2026-12-21T06:00:00.000Z"));
+    const runs = ENGINE.listRuns(ctx(), created.routine.id).runs;
+    assert.ok(runs.length >= 1);
+    ENGINE.deleteRoutine(ctx(), created.routine.id);
+    assert.strictEqual(ENGINE.listRoutines(ctx()).routines.length, 0);
+  });
+
+  await checkAsync("M4 briefing marks deferred notifications sent", async () => {
+    ENGINE.resetEngine();
+    ENGINE.setQuietHours(ctx(), { timezone: "Europe/Sofia", quiet_hours: { start: "22:00", end: "08:00" }, cooldown_ms: 0 });
+    await ENGINE.ingestEvent(ctx(), { source: "email", type: "mail", title: "night", id: "n1" }, { now: new Date("2026-12-21T21:00:00.000Z") });
+    ENGINE.buildBriefing(ctx(), new Date("2026-12-22T06:00:00.000Z"));
+    const notes = ENGINE.listNotifications(ctx()).notifications;
+    assert.ok(notes.every((n) => n.sent_at), JSON.stringify(notes));
+  });
 
   ENGINE.resetEngine();
   if (failed) {

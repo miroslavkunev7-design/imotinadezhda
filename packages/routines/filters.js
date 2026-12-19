@@ -1,6 +1,9 @@
 // Stage 10: deterministic pre-LLM event filters. Noise never wakes the model.
 "use strict";
 
+const BLOCKED = { __proto__: true, constructor: true, prototype: true };
+const NESTED_QUANT = /(\+|\*|\{\d+,?\d*\})\s*(\+|\*|\{\d+,?\d*\})|\([^)]*(\+|\*)[^)]*\)\s*(\+|\*|\{)/;
+
 function asList(v) {
   if (v == null || v === "") return [];
   return Array.isArray(v) ? v.map(String) : [String(v)];
@@ -10,7 +13,9 @@ function fieldOf(event, path) {
   const parts = String(path || "").split(".").filter(Boolean);
   let cur = event;
   for (const p of parts) {
+    if (BLOCKED[p]) return undefined;
     if (cur == null || typeof cur !== "object") return undefined;
+    if (!Object.prototype.hasOwnProperty.call(cur, p)) return undefined;
     cur = cur[p];
   }
   return cur;
@@ -18,23 +23,28 @@ function fieldOf(event, path) {
 
 function textOf(event) {
   if (event == null) return "";
-  if (typeof event === "string") return event;
-  try { return JSON.stringify(event); } catch (e) { return String(event); }
+  if (typeof event === "string") return event.slice(0, 8000);
+  try { return JSON.stringify(event).slice(0, 8000); } catch (e) { return String(event).slice(0, 8000); }
 }
 
 function matchKeyword(hay, keys) {
   if (!keys.length) return true;
-  const t = String(hay || "").toLowerCase();
+  const t = String(hay || "").slice(0, 8000).toLowerCase();
   return keys.some((k) => t.includes(String(k).toLowerCase()));
+}
+
+function safePattern(pattern) {
+  const p = String(pattern || "");
+  if (!p || p.length > 200) return null;
+  if (NESTED_QUANT.test(p)) return null;
+  try { return new RegExp(p, "i"); } catch (e) { return null; }
 }
 
 function matchRegex(hay, pattern) {
   if (!pattern) return true;
-  try {
-    return new RegExp(String(pattern), "i").test(String(hay || ""));
-  } catch (e) {
-    return false;
-  }
+  const re = safePattern(pattern);
+  if (!re) return false;
+  return re.test(String(hay || "").slice(0, 8000));
 }
 
 function applyFilter(filter, event) {
@@ -42,7 +52,7 @@ function applyFilter(filter, event) {
   const ev = event && typeof event === "object" ? event : { text: event };
   const source = String(ev.source || ev.provider || "");
   const type = String(ev.type || ev.event_type || ev.kind || "");
-  const hay = [ev.title, ev.text, ev.body, ev.subject, textOf(ev.payload || ev)].filter(Boolean).join(" ");
+  const hay = [ev.title, ev.text, ev.body, ev.subject, textOf(ev.payload || ev)].filter(Boolean).join(" ").slice(0, 8000);
 
   if (asList(f.sources || f.source).length && !asList(f.sources || f.source).includes(source)) {
     return { decision: "drop", reason: "source" };
@@ -75,4 +85,4 @@ function applyFilter(filter, event) {
   return { decision: "allow", reason: "matched" };
 }
 
-module.exports = { applyFilter, fieldOf, matchKeyword, matchRegex };
+module.exports = { applyFilter, fieldOf, matchKeyword, matchRegex, safePattern };

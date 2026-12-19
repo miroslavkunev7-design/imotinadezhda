@@ -60,16 +60,65 @@ function hmacB64(secret, payload) {
 
 function parseTs(raw) {
   if (raw == null || raw === "") return null;
+  if (typeof raw === "boolean") return null;
   const n = Number(raw);
-  if (Number.isFinite(n)) return n < 1e12 ? n * 1000 : n;
+  if (Number.isFinite(n) && String(raw).trim() !== "") return n < 1e12 ? n * 1000 : n;
   const d = Date.parse(String(raw));
   return Number.isFinite(d) ? d : null;
 }
 
 function replayOk(source, ts, now) {
-  if (ts == null) return source === "github" || source === "linear" || source === "sentry" || source === "pagerduty" || source === "email" || source === "group";
+  if (ts == null) return false;
   const window = REPLAY_MS[source] || 5 * 60 * 1000;
   return Math.abs((now || Date.now()) - ts) <= window;
+}
+
+function mappingConfigured() {
+  return !!(process.env.TED_WEBHOOK_MAP || process.env.TED_DEFAULT_TENANT_ID || process.env.TED_WEBHOOK_ROUTE_SECRET);
+}
+
+function parseMap() {
+  const raw = process.env.TED_WEBHOOK_MAP;
+  if (!raw) return {};
+  try {
+    const j = JSON.parse(raw);
+    return j && typeof j === "object" ? j : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function lookupOwner(tenantId) {
+  if (!P.isUuid(tenantId)) return "";
+  const sql = "select user_id::text from public.tenant_members where tenant_id = " + P.sqlUuid(tenantId) +
+    " and role = 'owner' order by user_id limit 1";
+  const local = P.psql(sql);
+  if (local.ok && local.stdout) return String(local.stdout).trim().split(/\s+/)[0] || "";
+  return "";
+}
+
+function resolveWebhookTenant(source, headers) {
+  const src = String(source || "").toLowerCase();
+  const map = parseMap();
+  const row = map[src] || map["*"] || null;
+  if (row && P.isUuid(row.tenantId || row.tenant_id) && P.isUuid(row.userId || row.user_id)) {
+    return { tenantId: row.tenantId || row.tenant_id, userId: row.userId || row.user_id };
+  }
+  const routeSecret = process.env.TED_WEBHOOK_ROUTE_SECRET || "";
+  if (routeSecret) {
+    const given = header(headers, "x-ted-webhook-route");
+    if (given && safeEqual(given, routeSecret) && row && P.isUuid(row.tenantId || row.tenant_id)) {
+      const tenantId = row.tenantId || row.tenant_id;
+      const userId = row.userId || row.user_id || lookupOwner(tenantId) || process.env.TED_DEFAULT_OWNER_USER_ID;
+      if (P.isUuid(userId)) return { tenantId, userId };
+    }
+  }
+  const tenantId = process.env.TED_DEFAULT_TENANT_ID || "";
+  if (P.isUuid(tenantId)) {
+    const userId = process.env.TED_DEFAULT_OWNER_USER_ID || lookupOwner(tenantId);
+    if (P.isUuid(userId)) return { tenantId, userId };
+  }
+  return null;
 }
 
 function verifySignature(source, rawBody, headers, opts) {
@@ -110,8 +159,11 @@ function verifySignature(source, rawBody, headers, opts) {
     const expected = hmacHex(secret, raw);
     const given = sig.replace(/^sha256=/i, "");
     if (!safeEqual(given, expected)) return { ok: false, status: 401, error: "invalid_signature" };
-    const ts = parseTs(header(headers, "linear-timestamp") || header(headers, "x-linear-timestamp"));
-    if (ts != null && !replayOk(src, ts, now)) return { ok: false, status: 401, error: "replay" };
+    let payload = {};
+    try { payload = JSON.parse(raw.toString("utf8") || "{}"); } catch (e) { payload = {}; }
+    const ts = parseTs(payload && payload.webhookTimestamp);
+    if (ts == null) return { ok: false, status: 401, error: "missing_timestamp" };
+    if (!replayOk(src, ts, now)) return { ok: false, status: 401, error: "replay" };
     return { ok: true };
   }
 
@@ -133,18 +185,17 @@ function verifySignature(source, rawBody, headers, opts) {
     return { ok: true };
   }
 
-  // email + group: HMAC-SHA256 hex or base64 of raw body
   const sig = header(headers, "x-webhook-signature")
     || header(headers, src === "email" ? "x-email-signature" : "x-group-signature")
     || header(headers, "x-hub-signature-256");
-  const ts = header(headers, "x-webhook-timestamp") || header(headers, "x-email-timestamp") || header(headers, "x-group-timestamp");
-  if (!sig) return { ok: false, status: 401, error: "missing_signature" };
-  if (ts) {
-    const tsMs = parseTs(ts);
-    if (!replayOk(src, tsMs, now)) return { ok: false, status: 401, error: "replay" };
-  }
-  const expectedHex = hmacHex(secret, raw);
-  const expectedB64 = hmacB64(secret, raw);
+  const ts = header(headers, "x-webhook-timestamp")
+    || header(headers, src === "email" ? "x-email-timestamp" : "x-group-timestamp");
+  if (!sig || !ts) return { ok: false, status: 401, error: "missing_signature" };
+  const tsMs = parseTs(ts);
+  if (!replayOk(src, tsMs, now)) return { ok: false, status: 401, error: "replay" };
+  const signed = String(ts) + "." + raw.toString("utf8");
+  const expectedHex = hmacHex(secret, signed);
+  const expectedB64 = hmacB64(secret, signed);
   const given = sig.replace(/^sha256=/i, "");
   if (!safeEqual(given, expectedHex) && !safeEqual(given, expectedB64)) {
     return { ok: false, status: 401, error: "invalid_signature" };
@@ -168,12 +219,12 @@ function eventFrom(source, payload, headers) {
     title: String(title || "").slice(0, 300),
     text: String(p.text || p.body || p.message || "").slice(0, 4000),
     payload: p,
-    critical: p.critical === true || p.severity === "critical" || p.urgency === "high",
-    score: p.score
+    level: p.level || p.severity || null
   };
 }
 
 module.exports = {
   SOURCES, SECRET_ENV, REPLAY_MS,
-  verifySignature, parsePayload, eventFrom, header, secretOf, safeEqual
+  verifySignature, parsePayload, eventFrom, header, secretOf, safeEqual,
+  resolveWebhookTenant, mappingConfigured, lookupOwner
 };

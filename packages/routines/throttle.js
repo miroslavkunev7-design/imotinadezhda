@@ -8,9 +8,17 @@ const DEFAULT_TTL_MS = 60 * 60 * 1000;
 const DEFAULT_MAX_PER_HOUR = 5;
 const DEFAULT_COOLDOWN_MS = 60 * 1000;
 
-const seen = new Map(); // hash -> expiresAt
-const hits = new Map(); // key -> timestamps[]
-const lastHit = new Map(); // key -> ts
+const seen = new Map();
+const hits = new Map();
+const lastHit = new Map();
+const tzCache = new Map();
+
+function finiteNum(v) {
+  if (v == null || v === "" || typeof v === "boolean") return null;
+  if (typeof v === "string" && !String(v).trim()) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
 
 function nowMs(now) {
   if (now instanceof Date) return now.getTime();
@@ -47,9 +55,17 @@ function isDuplicate(hash, ttlMs, now) {
   const t = nowMs(now);
   const exp = seen.get(hash);
   if (exp && exp > t) return true;
-  const ttl = Number.isFinite(Number(ttlMs)) && Number(ttlMs) > 0 ? Number(ttlMs) : DEFAULT_TTL_MS;
+  const ttlN = finiteNum(ttlMs);
+  const ttl = ttlN != null && ttlN > 0 ? ttlN : DEFAULT_TTL_MS;
   seen.set(hash, t + ttl);
   return false;
+}
+
+function remember(hash, ttlMs, now) {
+  const t = nowMs(now);
+  const ttlN = finiteNum(ttlMs);
+  const ttl = ttlN != null && ttlN > 0 ? ttlN : DEFAULT_TTL_MS;
+  seen.set(hash, t + ttl);
 }
 
 function peekDuplicate(hash, now) {
@@ -58,12 +74,19 @@ function peekDuplicate(hash, now) {
   return !!(exp && exp > nowMs(now));
 }
 
-function partsInTz(date, tz) {
+function formatter(tz) {
   const zone = tz || "Europe/Sofia";
-  const f = new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", weekday: "short"
-  });
+  if (!tzCache.has(zone)) {
+    tzCache.set(zone, new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", weekday: "short"
+    }));
+  }
+  return tzCache.get(zone);
+}
+
+function partsInTz(date, tz) {
+  const f = formatter(tz);
   const p = Object.fromEntries(f.formatToParts(date).map((x) => [x.type, x.value]));
   return { y: +p.year, m: +p.month, d: +p.day, hh: +p.hour, mm: +p.minute, ss: +p.second, wd: p.weekday };
 }
@@ -88,17 +111,28 @@ function inQuietHours(now, quiet, tz) {
   return cur >= start || cur < end;
 }
 
+function derivedCritical(event) {
+  const ev = event || {};
+  const src = String(ev.source || "");
+  const type = String(ev.type || ev.kind || "");
+  if (src === "pagerduty") return true;
+  if (src === "sentry" && /fatal|error/i.test(String(ev.level || ""))) return true;
+  if (type === "incident") return true;
+  if (ev.ruleCritical === true) return true;
+  return false;
+}
+
 function scoreEvent(event) {
   const ev = event || {};
   let score = 20;
   const src = String(ev.source || "");
   const type = String(ev.type || ev.kind || "");
-  if (src === "pagerduty" || type === "incident" || type === "critical") score += 50;
-  if (src === "sentry" && /fatal|error/i.test(String(ev.level || ev.severity || ""))) score += 30;
+  if (src === "pagerduty" || type === "incident") score += 50;
+  if (src === "sentry" && /fatal|error/i.test(String(ev.level || ""))) score += 30;
   if (src === "github" && /pull_request|push|workflow/i.test(type)) score += 10;
-  if (ev.critical === true || ev.urgent === true) score += 40;
-  if (Number.isFinite(Number(ev.score))) score = Number(ev.score);
-  if (Number.isFinite(Number(ev.priority))) score = Math.max(score, Number(ev.priority));
+  if (derivedCritical(ev)) score += 40;
+  const ruleScore = finiteNum(ev.ruleScore);
+  if (ruleScore != null) score = ruleScore;
   if (score < 0) score = 0;
   if (score > 100) score = 100;
   return Math.round(score);
@@ -110,8 +144,10 @@ function rateKey(ctx, ruleId) {
 
 function allowRate(ctx, ruleId, opts, now) {
   const t = nowMs(now);
-  const max = Number.isFinite(Number(opts && opts.maxPerHour)) ? Number(opts.maxPerHour) : DEFAULT_MAX_PER_HOUR;
-  const cooldown = Number.isFinite(Number(opts && opts.cooldownMs)) ? Number(opts.cooldownMs) : DEFAULT_COOLDOWN_MS;
+  const maxN = finiteNum(opts && opts.maxPerHour);
+  const coolN = finiteNum(opts && opts.cooldownMs);
+  const max = maxN != null && maxN >= 0 ? maxN : DEFAULT_MAX_PER_HOUR;
+  const cooldown = coolN != null && coolN >= 0 ? coolN : DEFAULT_COOLDOWN_MS;
   const keys = [rateKey(ctx, "user"), rateKey(ctx, ruleId || "rule")];
   for (const k of keys) {
     const prev = lastHit.get(k) || 0;
@@ -132,8 +168,9 @@ function decideDelivery(ctx, event, opts, now) {
   const options = opts || {};
   const tz = options.timezone || "Europe/Sofia";
   const score = scoreEvent(event);
-  const threshold = Number.isFinite(Number(options.priorityThreshold)) ? Number(options.priorityThreshold) : 60;
-  const critical = score >= 90 || event && (event.critical === true || event.urgent === true);
+  const th = finiteNum(options.priorityThreshold);
+  const threshold = th != null ? th : 60;
+  const critical = derivedCritical(event) || score >= 90;
   const quiet = inQuietHours(now || new Date(), options.quietHours || DEFAULT_QUIET, tz);
   const override = options.criticalOverride !== false && critical;
   if (quiet && !override) {
@@ -149,6 +186,6 @@ function decideDelivery(ctx, event, opts, now) {
 
 module.exports = {
   DEFAULT_QUIET, DEFAULT_TTL_MS, DEFAULT_MAX_PER_HOUR,
-  resetThrottle, dedupHash, isDuplicate, peekDuplicate,
-  partsInTz, inQuietHours, scoreEvent, allowRate, decideDelivery
+  finiteNum, resetThrottle, dedupHash, isDuplicate, peekDuplicate, remember,
+  partsInTz, inQuietHours, scoreEvent, allowRate, decideDelivery, derivedCritical
 };
