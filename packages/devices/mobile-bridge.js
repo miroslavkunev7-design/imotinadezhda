@@ -27,12 +27,14 @@ async function registerMobile(ctx, input) {
 
 async function grantPermission(ctx, input) {
   if (!ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  await STORE.hydrateCtx(ctx);
   const src = input && typeof input === "object" ? input : {};
-  const device = STORE.getDevice(ctx, src.device_id || src.id);
+  const device = await STORE.ensureDevice(ctx, src.device_id || src.id);
   if (!device) return { ok: false, error: "not_found" };
   const capability = String(src.capability || "");
   if (!capOk(capability)) return { ok: false, error: "unknown_capability" };
   const row = STORE.setPermission(ctx, device.id, capability, src.granted !== false);
+  await STORE.persistPermission(row);
   return { ok: true, permission: row };
 }
 
@@ -47,7 +49,8 @@ async function readCapability(ctx, input) {
   const capability = String(src.capability || "");
   if (!capOk(capability)) return { ok: false, error: "unknown_capability" };
   const deviceId = src.device_id || src.id;
-  if (!STORE.getDevice(ctx, deviceId)) return { ok: false, error: "not_found" };
+  if (!(await STORE.ensureDevice(ctx, deviceId))) return { ok: false, error: "not_found" };
+  await STORE.hydrateCtx(ctx);
   if (!hasPermission(ctx, deviceId, capability)) {
     return { ok: false, error: "permission_required", capability };
   }
@@ -75,13 +78,14 @@ async function writeCapability(ctx, input) {
   const capability = String(src.capability || "");
   if (!capOk(capability)) return { ok: false, error: "unknown_capability" };
   const deviceId = src.device_id || src.id;
-  if (!STORE.getDevice(ctx, deviceId)) return { ok: false, error: "not_found" };
+  if (!(await STORE.ensureDevice(ctx, deviceId))) return { ok: false, error: "not_found" };
+  if (!hasPermission(ctx, deviceId, capability)) {
+    await STORE.hydrateCtx(ctx);
+  }
   if (!hasPermission(ctx, deviceId, capability)) {
     return { ok: false, error: "permission_required", capability };
   }
-  if (WRITE_CAPS.indexOf(capability) === -1 && capability !== "location" && capability !== "health") {
-    return { ok: false, error: "read_only" };
-  }
+  if (WRITE_CAPS.indexOf(capability) === -1) return { ok: false, error: "read_only" };
   const tool = "mobile." + capability + ".update";
   const args = { capability, device_id: deviceId, patch: src.patch || src.value || {} };
   if (src.approved === true && !src.approvalId && !src.approval_id) {
@@ -107,9 +111,10 @@ async function writeCapability(ctx, input) {
 async function savePushToken(ctx, input) {
   if (!ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const src = input && typeof input === "object" ? input : {};
-  const device = STORE.getDevice(ctx, src.device_id || src.id);
+  await STORE.hydrateCtx(ctx);
+  const device = await STORE.ensureDevice(ctx, src.device_id || src.id);
   if (!device) return { ok: false, error: "not_found" };
-  STORE.savePushToken(ctx, {
+  const tokenRow = {
     id: STORE.rid(),
     tenant_id: ctx.tenantId,
     user_id: ctx.userId,
@@ -117,7 +122,9 @@ async function savePushToken(ctx, input) {
     platform: src.platform || device.platform,
     token: String(src.token || "").slice(0, 512),
     created_at: new Date().toISOString()
-  });
+  };
+  STORE.savePushToken(ctx, tokenRow);
+  await STORE.persistPushToken(tokenRow);
   return { ok: true, stored: true };
 }
 

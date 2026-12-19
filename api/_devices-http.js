@@ -12,7 +12,8 @@ const P = require("../packages/runtime/persist.js");
 
 const ACTIONS = /^(device_register|device_list|device_pair|device_heartbeat|device_poll|device_command|device_execute|device_result|mobile_register|mobile_grant|mobile_read|mobile_write|mobile_push|mobile_token|mobile_shortcut|mobile_caps|onboarding_save|onboarding_get)$/;
 const READ_ACTIONS = /^(device_list|mobile_caps|onboarding_get)$/;
-const DEVICE_AUTH = /^(device_pair|device_heartbeat|device_poll|device_result)$/;
+const DEVICE_AUTH = /^(device_heartbeat|device_poll|device_result)$/;
+const DEVICE_RATE = /^(device_register|device_list|device_pair|device_heartbeat|device_poll|device_command|device_execute|device_result)$/;
 const MAX_BODY = 512 * 1024;
 
 function send(res, status, body) {
@@ -28,26 +29,29 @@ function queryOf(req) {
   catch (e) { return new URLSearchParams(); }
 }
 
+function rawFromReq(req) {
+  if (req.rawBody != null) return Buffer.isBuffer(req.rawBody) ? req.rawBody.toString("utf8") : String(req.rawBody);
+  if (typeof req.body === "string") return req.body;
+  return null;
+}
+
 async function readBody(req) {
-  if (req.rawBody != null) {
-    const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody.toString("utf8") : String(req.rawBody);
-    if (Buffer.byteLength(raw) > MAX_BODY) {
+  const existing = rawFromReq(req);
+  if (existing != null) {
+    if (Buffer.byteLength(existing) > MAX_BODY) {
       const err = new Error("payload_too_large");
       err.status = 413;
       throw err;
     }
-    req._rawText = raw;
-    try { return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; }
+    req._rawText = existing;
+    req.rawBody = existing;
+    if (req.body !== undefined && typeof req.body !== "string") return req.body || {};
+    try { return existing ? JSON.parse(existing) : {}; } catch (e) { return {}; }
   }
-  if (req.body !== undefined) {
-    const raw = typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
-    if (Buffer.byteLength(raw) > MAX_BODY) {
-      const err = new Error("payload_too_large");
-      err.status = 413;
-      throw err;
-    }
-    req._rawText = typeof req.body === "string" ? req.body : raw;
-    return typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  if (req.body !== undefined && typeof req.body === "object") {
+    const err = new Error("raw_body_required");
+    err.status = 400;
+    throw err;
   }
   const chunks = [];
   let size = 0;
@@ -62,6 +66,7 @@ async function readBody(req) {
   }
   const raw = chunks.length ? Buffer.concat(chunks).toString("utf8") : "";
   req._rawText = raw;
+  req.rawBody = raw;
   if (!raw) return {};
   try { return JSON.parse(raw); } catch (e) { return {}; }
 }
@@ -99,18 +104,27 @@ function statusOf(out) {
   if (!out) return 500;
   if (out.status && out.ok === false) return out.status;
   if (out.ok === false && out.error === "not_found") return 404;
-  if (out.ok === false && out.error === "forbidden") return 403;
+  if (out.ok === false && (out.error === "forbidden" || out.error === "forbidden_device")) return 403;
   if (out.ok === false && (out.error === "approval_required" || out.error === "permission_required")) return 409;
   if (out.ok === false && out.error === "not_implemented") return 501;
-  if (out.ok === false && /auth|sig|mtls|pairing/.test(String(out.error || ""))) return 401;
+  if (out.ok === false && /auth|sig|mtls|pairing|unpaired|revoked|secret/.test(String(out.error || ""))) return 401;
   return out && out.ok === false ? 400 : 200;
+}
+
+function applyRate(res, key) {
+  const limited = SAFETY.rateLimit.check(key);
+  if (!limited.ok) {
+    SAFETY.rateLimit.applyHttp(res, limited);
+    return false;
+  }
+  return true;
 }
 
 async function dispatch(ctx, action, body, deviceAuth) {
   const b = body || {};
   if (action === "device_register") return DEVICES.registerDevice(ctx, b);
   if (action === "device_list") return DEVICES.listDevices(ctx);
-  if (action === "device_pair") return DEVICES.pairDevice(b);
+  if (action === "device_pair") return DEVICES.pairDevice(b, ctx);
   if (action === "device_heartbeat") return DEVICES.heartbeat(deviceAuth, b);
   if (action === "device_poll") return DEVICES.pollCommands(deviceAuth);
   if (action === "device_command") return DEVICES.enqueueCommand(ctx, b);
@@ -131,34 +145,58 @@ async function dispatch(ctx, action, body, deviceAuth) {
 
 async function handle(req, res, opts) {
   const options = opts || {};
+  if (req.method !== "GET" && req.method !== "POST") {
+    return send(res, 405, { ok: false, error: "method_not_allowed" });
+  }
   const q = queryOf(req);
-  let action = String(q.get("action") || options.action || options.defaultAction || "").trim();
+  const queryAction = String(q.get("action") || "").trim();
+  const hinted = String(options.action || options.defaultAction || "").trim();
+  let action = queryAction || hinted;
+  if (action && !ACTIONS.test(action) && !hinted) {
+    return send(res, 400, { ok: false, error: "unknown_action" });
+  }
   let body = {};
-  if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
+  if (req.method === "POST") {
     try { body = await readBody(req); } catch (e) {
       if (e && e.status === 413) return send(res, 413, { ok: false, error: "payload_too_large" });
+      if (e && e.message === "raw_body_required") return send(res, 400, { ok: false, error: "raw_body_required" });
       return send(res, 400, { ok: false, error: "invalid_json" });
     }
-    if (body && body.action) action = String(body.action).trim();
+    const bodyAction = body && body.action ? String(body.action).trim() : "";
+    if (queryAction && bodyAction && queryAction !== bodyAction) {
+      return send(res, 400, { ok: false, error: "action_mismatch" });
+    }
+    if (bodyAction) action = queryAction || bodyAction;
   }
-  if (req.method === "GET" && action && !READ_ACTIONS.test(action)) {
+  if (!action || !ACTIONS.test(action)) {
+    return send(res, 400, { ok: false, error: "unknown_action" });
+  }
+  if (req.method === "GET" && !READ_ACTIONS.test(action)) {
     return send(res, 405, { ok: false, error: "method_not_allowed" });
   }
   let deviceAuth = null;
-  if (DEVICE_AUTH.test(action) && action !== "device_pair") {
-    deviceAuth = AUTH.verifyDeviceRequest(req, req._rawText || "");
+  if (DEVICE_AUTH.test(action)) {
+    if (!req._rawText && req.rawBody == null) {
+      return send(res, 400, { ok: false, error: "raw_body_required" });
+    }
+    deviceAuth = await AUTH.verifyDeviceRequest(req, req._rawText || "");
     if (!deviceAuth.ok) return send(res, 401, { ok: false, error: deviceAuth.error || "device_auth_required" });
+    if (DEVICE_RATE.test(action) && !applyRate(res, { tenantId: deviceAuth.ctx.tenantId, userId: deviceAuth.ctx.userId, bucket: "devices" })) return;
   }
   let ctx = null;
-  if (!DEVICE_AUTH.test(action) || action === "device_pair") {
+  if (!DEVICE_AUTH.test(action)) {
     ctx = await resolveCtx(req, body, options);
-    if (action !== "device_pair") {
+    if (action === "device_pair") {
+      const pairKey = ctx && ctx.tenantId && ctx.tenantId !== "device"
+        ? { tenantId: ctx.tenantId, userId: ctx.userId, bucket: "devices" }
+        : { tenantId: "device", userId: String((body && (body.device_id || body.id)) || "pair"), bucket: "devices" };
+      if (!applyRate(res, pairKey)) return;
+      if (ctx && ctx.forbidden) return send(res, 403, { ok: false, error: "forbidden" });
+      if (!ctx) ctx = { tenantId: "device", userId: "device" };
+    } else {
       if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });
       if (ctx.forbidden) return send(res, 403, { ok: false, error: "forbidden" });
-      const limited = SAFETY.rateLimit.check({ tenantId: ctx.tenantId, userId: ctx.userId, bucket: "devices" });
-      if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
-    } else if (!ctx) {
-      ctx = { tenantId: "device", userId: "device" };
+      if (!applyRate(res, { tenantId: ctx.tenantId, userId: ctx.userId, bucket: "devices" })) return;
     }
   } else {
     ctx = deviceAuth.ctx;
@@ -180,7 +218,8 @@ function qToObj(q) {
 function matchesToolsAction(req) {
   try {
     const u = new URL(req.url, "https://imotinadezhda.bg");
-    return ACTIONS.test(u.searchParams.get("action") || "");
+    const action = u.searchParams.get("action") || "";
+    return ACTIONS.test(action);
   } catch (e) { return false; }
 }
 

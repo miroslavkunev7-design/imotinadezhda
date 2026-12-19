@@ -202,14 +202,23 @@ function createServer(opts) {
   server.on("upgrade", (req, socket) => {
     const url = new URL(req.url, "http://127.0.0.1");
     if (url.pathname === "/api/devices") {
-      handleUpgrade(req, socket, async (body) => {
-        const AUTH = require("../../packages/devices/auth.js");
-        const DEVICES = require("../../packages/devices/index.js");
-        const checked = AUTH.verifyDeviceRequest({ headers: req.headers, device_id: body && body.device_id }, JSON.stringify(body || {}));
-        if (!checked.ok) return { ok: false, error: checked.error };
-        if ((body && body.op) === "heartbeat") return DEVICES.heartbeat(checked, body);
-        return DEVICES.pollCommands(checked);
-      });
+      const AUTH = require("../../packages/devices/auth.js");
+      Promise.resolve(AUTH.verifyDeviceRequest(req, "")).then((checked) => {
+        if (!checked || !checked.ok) {
+          try {
+            socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Type: application/json\r\n\r\n" + JSON.stringify({ ok: false, error: (checked && checked.error) || "device_auth_required" }));
+          } catch (e) {}
+          socket.destroy();
+          return;
+        }
+        handleUpgrade(req, socket, async (body, rawText) => {
+          const DEVICES = require("../../packages/devices/index.js");
+          const frame = await AUTH.verifyDeviceFrame(body, rawText || "");
+          if (!frame.ok) return { ok: false, error: frame.error };
+          if ((body && body.op) === "heartbeat") return DEVICES.heartbeat(frame, body);
+          return DEVICES.pollCommands(frame);
+        });
+      }).catch(() => { try { socket.destroy(); } catch (e) {} });
       return;
     }
     if (url.pathname !== "/api/control") { socket.destroy(); return; }

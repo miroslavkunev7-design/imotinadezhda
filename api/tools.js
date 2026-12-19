@@ -26665,7 +26665,7 @@ async function handler(req, res) {
   };
   if (req.method === "OPTIONS") return send({}, 204);
   /* Preserve exact request bytes for GitHub webhook HMAC before any JSON parse. */
-  if (/[?&]action=(github_webhook|webhook_ingest|channel_inbound|slack_events|teams_events|email_inbound|sms_inbound)(?:&|$)/.test(req.url || "") && req.rawBody == null && req.readableEnded !== true) {
+  if (/[?&]action=(github_webhook|webhook_ingest|channel_inbound|slack_events|teams_events|email_inbound|sms_inbound|device_heartbeat|device_poll|device_result|device_pair)(?:&|$)/.test(req.url || "") && req.rawBody == null && req.readableEnded !== true) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     req.rawBody = Buffer.concat(chunks);

@@ -56,7 +56,7 @@ function handleUpgrade(req, socket, onMessage) {
     if (msg.close) { socket.end(); return; }
     let body = {};
     try { body = JSON.parse(msg.text || "{}"); } catch (e) { body = { error: "invalid_json" }; }
-    const reply = await onMessage(body);
+    const reply = await onMessage(body, msg.text || "");
     socket.write(encode(JSON.stringify(reply || { ok: true })));
   });
 }

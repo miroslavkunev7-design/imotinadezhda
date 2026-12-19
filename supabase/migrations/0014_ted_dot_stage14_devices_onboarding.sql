@@ -27,12 +27,17 @@ create table if not exists public.device_credentials (
   tenant_id uuid not null references public.tenants(id) on delete cascade,
   user_id uuid not null,
   device_id uuid not null references public.devices(id) on delete cascade,
+  hmac_secret text,
   hmac_secret_hash text not null,
   pairing_code_hash text,
+  paired boolean default false,
   mtls_fp text,
   expires_at timestamptz,
   created_at timestamptz default now()
 );
+
+alter table public.device_credentials add column if not exists hmac_secret text;
+alter table public.device_credentials add column if not exists paired boolean default false;
 
 create table if not exists public.device_heartbeats (
   id uuid primary key default gen_random_uuid(),
@@ -56,8 +61,11 @@ create table if not exists public.device_commands (
   result jsonb,
   fenced text,
   created_at timestamptz default now(),
-  executed_at timestamptz
+  executed_at timestamptz,
+  completed_at timestamptz
 );
+
+alter table public.device_commands add column if not exists completed_at timestamptz;
 
 create table if not exists public.device_audit (
   id uuid primary key default gen_random_uuid(),
@@ -219,7 +227,9 @@ grant select (id, tenant_id, user_id, name, timezone, goals, connectors, boundar
 grant all on public.onboarding_profiles to service_role;
 
 comment on table public.device_credentials is 'HMAC / pairing / mTLS secrets. Service role only.';
+comment on column public.device_credentials.hmac_secret is 'Device HMAC secret. Service role only.';
 comment on column public.device_credentials.hmac_secret_hash is 'Hashed device HMAC secret. Never returned to clients after pairing.';
+comment on column public.device_commands.completed_at is 'When the local command finished. Service role writes.';
 comment on column public.device_commands.fenced is 'Untrusted local device output, fenced for prompts. Service role only.';
 comment on column public.mobile_push_tokens.token is 'APNS/FCM device token. Service role only.';
 comment on table public.device_commands is 'Local desktop/mobile commands; execution requires a consumed approval.';

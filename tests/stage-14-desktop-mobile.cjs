@@ -282,6 +282,139 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
     worker.close();
   });
 
+  await checkAsync("C2: reportResult stores daemon output and rejects foreign device/simulate overwrite", async () => {
+    DEVICES.resetDevices();
+    SAFETY.resetSafety();
+    const a = await DEVICES.registerDevice(ctx(), { kind: "desktop", name: "A" });
+    const b = await DEVICES.registerDevice(ctx(), { kind: "desktop", name: "B" });
+    await DEVICES.pairDevice({ device_id: a.device.id, pairing_code: a.pairing_code, device_secret: a.device_secret }, ctx());
+    await DEVICES.pairDevice({ device_id: b.device.id, pairing_code: b.pairing_code, device_secret: b.device_secret }, ctx());
+    const blocked = await DEVICES.enqueueCommand(ctx(), { device_id: a.device.id, local_action: "command", args: { command: "echo hi" } });
+    const decided = await SAFETY.decideApproval(ctx(), blocked.approval.id, "allow");
+    assert.ok(decided.ok, JSON.stringify(decided));
+    const queued = await DEVICES.enqueueCommand(ctx(), {
+      device_id: a.device.id, local_action: "command", args: { command: "echo hi" }, approvalId: blocked.approval.id
+    });
+    assert.ok(queued.ok, JSON.stringify(queued));
+    const foreign = await DEVICES.reportResult({ device: { id: b.device.id, tenant_id: TENANT, user_id: USER } }, {
+      command_id: queued.command.id, result: { ran: "from-b" }
+    });
+    assert.strictEqual(foreign.ok, false);
+    assert.strictEqual(foreign.error, "forbidden_device");
+    const reported = await DEVICES.reportResult({ device: { id: a.device.id, tenant_id: TENANT, user_id: USER } }, {
+      command_id: queued.command.id,
+      approvalId: blocked.approval.id,
+      result: { ran: "electron-daemon", note: "real-local" }
+    });
+    assert.ok(reported.ok, JSON.stringify(reported));
+    assert.strictEqual(reported.result.ran, "electron-daemon");
+    assert.notStrictEqual(reported.result.ran, "echo hi");
+    assert.match(reported.fenced, /untrusted_content/);
+    assert.ok(reported.command.completed_at);
+  });
+
+  await checkAsync("C3: pairing TTL, required secret, replay block, unpaired HMAC, no runtime-secret fallback", async () => {
+    DEVICES.resetDevices();
+    const src = fs.readFileSync(path.join(root, "packages/devices/auth.js"), "utf8");
+    assert.match(src, /randomBytes\(16\)/);
+    assert.doesNotMatch(src, /runtimeSecret\(\).*fallback|fallback && timingSafeEqual/);
+    const reg = await DEVICES.registerDevice(ctx(), { kind: "desktop" });
+    assert.ok(String(reg.pairing_code).length >= 24);
+    const noSecret = await DEVICES.pairDevice({ device_id: reg.device.id, pairing_code: reg.pairing_code });
+    assert.strictEqual(noSecret.ok, false);
+    const unpairedBeat = await AUTH.verifyDeviceRequest({
+      headers: deviceHeaders(reg.device.id, reg.device_secret, "{}")
+    }, "{}");
+    assert.strictEqual(unpairedBeat.ok, false);
+    const paired = await DEVICES.pairDevice({
+      device_id: reg.device.id, pairing_code: reg.pairing_code, device_secret: reg.device_secret
+    }, ctx());
+    assert.ok(paired.ok, JSON.stringify(paired));
+    const replay = await DEVICES.pairDevice({
+      device_id: reg.device.id, pairing_code: reg.pairing_code, device_secret: reg.device_secret
+    }, ctx());
+    assert.strictEqual(replay.ok, false);
+    assert.strictEqual(replay.error, "already_paired");
+    const stolen = await DEVICES.pairDevice({
+      device_id: reg.device.id, pairing_code: reg.pairing_code, device_secret: reg.device_secret
+    }, ctxB());
+    assert.strictEqual(stolen.ok, false);
+    process.env.TED_RUNTIME_SECRET = "global-runtime-should-not-sign";
+    const forged = AUTH.hmacHex(process.env.TED_RUNTIME_SECRET, AUTH.signPayload(reg.device.id, String(Date.now()), "{}"));
+    const bad = await AUTH.verifyDeviceRequest({
+      headers: {
+        "x-ted-device-id": reg.device.id,
+        "x-ted-device-ts": String(Date.now()),
+        "x-ted-device-sig": forged
+      }
+    }, "{}");
+    assert.strictEqual(bad.ok, false);
+    delete process.env.TED_RUNTIME_SECRET;
+  });
+
+  await checkAsync("H1: mTLS requires trusted proxy and per-device fingerprint", async () => {
+    DEVICES.resetDevices();
+    process.env.DESKTOP_MTLS_CA = "test-ca";
+    const reg = await DEVICES.registerDevice(ctx(), { kind: "desktop", cert_fp: "aabbccdd" });
+    await DEVICES.pairDevice({ device_id: reg.device.id, pairing_code: reg.pairing_code, device_secret: reg.device_secret }, ctx());
+    const raw = "{}";
+    const headers = deviceHeaders(reg.device.id, reg.device_secret, raw);
+    const noProxy = await AUTH.verifyDeviceRequest({ headers }, raw);
+    assert.strictEqual(noProxy.ok, false);
+    const mismatch = await AUTH.verifyDeviceRequest({
+      headers: Object.assign({}, headers, { "x-ted-mtls-trusted": "1", "x-ted-client-cert-fp": "ffff" })
+    }, raw);
+    assert.strictEqual(mismatch.ok, false);
+    const ok = await AUTH.verifyDeviceRequest({
+      headers: Object.assign({}, headers, { "x-ted-mtls-trusted": "1", "x-ted-client-cert-fp": "aabbccdd" })
+    }, raw);
+    assert.ok(ok.ok, JSON.stringify(ok));
+    delete process.env.DESKTOP_MTLS_CA;
+  });
+
+  await checkAsync("H2: location and health writes are read-only", async () => {
+    DEVICES.resetDevices();
+    SAFETY.resetSafety();
+    const reg = await MOBILE.registerMobile(ctx(), { platform: "ios" });
+    await MOBILE.grantPermission(ctx(), { device_id: reg.device.id, capability: "location", granted: true });
+    await MOBILE.grantPermission(ctx(), { device_id: reg.device.id, capability: "health", granted: true });
+    const loc = await MOBILE.writeCapability(ctx(), { device_id: reg.device.id, capability: "location", patch: { lat: 1 } });
+    assert.strictEqual(loc.ok, false);
+    assert.strictEqual(loc.error, "read_only");
+    const health = await MOBILE.writeCapability(ctx(), { device_id: reg.device.id, capability: "health", patch: { steps: 9 } });
+    assert.strictEqual(health.ok, false);
+    assert.strictEqual(health.error, "read_only");
+  });
+
+  await checkAsync("H3/H4: WS handshake 401, per-frame HMAC, PUT 405, action_mismatch", async () => {
+    DEVICES.resetDevices();
+    const worker = createServer();
+    const port = await listen(worker);
+    const put = await fetch("http://127.0.0.1:" + port + "/api/devices?action=device_list", { method: "PUT" });
+    assert.strictEqual(put.status, 405);
+    const mismatch = await fetch("http://127.0.0.1:" + port + "/api/devices?action=device_list", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-tenant-id": TENANT, "x-user-id": USER },
+      body: JSON.stringify({ action: "device_command" })
+    });
+    assert.strictEqual(mismatch.status, 400);
+    const mismatchJson = await mismatch.json();
+    assert.strictEqual(mismatchJson.error, "action_mismatch");
+    const denied = await new Promise((resolve) => {
+      const net = require("net");
+      const sock = net.connect(port, "127.0.0.1", () => {
+        sock.write("GET /api/devices HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+      });
+      let buf = "";
+      sock.on("data", (d) => { buf += d.toString("utf8"); });
+      sock.on("close", () => resolve(buf));
+      sock.on("error", () => resolve(buf));
+      setTimeout(() => { try { sock.destroy(); } catch (e) {} resolve(buf); }, 800);
+    });
+    assert.match(denied, /401/);
+    worker.close();
+  });
+
   const psql = spawnSync("psql", ["--version"], { encoding: "utf8" });
   if (psql.status === 0) {
     await checkAsync("migration 0014 applies twice, hides secrets, isolates tenant+user", async () => {
@@ -381,6 +514,15 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
       DEVICES.resetDevices();
       const hydrated = await ONBOARD.restoreOnboarding(ctx());
       assert.ok(hydrated.ok && hydrated.profile && hydrated.profile.name === "Надежда", JSON.stringify(hydrated));
+      const listed = await DEVICES.listDevices(ctx());
+      assert.ok((listed.devices || []).some((d) => d.name === "A"), JSON.stringify(listed));
+      DEVICES.resetDevices();
+      SAFETY.resetSafety();
+      const persisted = await ONBOARD.saveOnboarding(ctx(), { name: "Облак", timezone: "Europe/Sofia", goals: ["огледи"], boundaries: ["питай"] });
+      assert.ok(persisted.ok, JSON.stringify(persisted));
+      DEVICES.resetDevices();
+      const cold = await ONBOARD.restoreOnboarding(ctx());
+      assert.ok(cold.ok && cold.profile && cold.profile.name === "Облак", JSON.stringify(cold));
       delete process.env.TED_DEVICES_PG_DB;
     });
   } else {
