@@ -4,7 +4,7 @@
 const SECRET_KEYS = /^(access_token|refresh_token|token|password|passwd|secret|authorization|api[_-]?key|client_secret|code_verifier|encryption_key|op_service_account_token|private_key|card_number|cvv|cvc|egn|pin)$/i;
 
 const PATTERNS = [
-  { re: /\b(sk|pk|rk|whsec|ghp|gho|ghu|ghs|github_pat)[-_][A-Za-z0-9_\-]{8,}\b/g, to: "[KEY]" },
+  { re: /\b(sk|pk|rk|whsec|ghp|gho|ghu|ghs|github_pat|xai)[-_][A-Za-z0-9_\-]{8,}\b/g, to: "[KEY]" },
   { re: /\bAIza[0-9A-Za-z\-_]{20,}\b/g, to: "[KEY]" },
   { re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, to: "[TOKEN]" },
   { re: /\bBearer\s+[A-Za-z0-9._\-+=\/]{8,}/gi, to: "Bearer [TOKEN]" },
@@ -36,17 +36,20 @@ function maskString(text) {
   return out;
 }
 
-function redact(value) {
+function redact(value, seen) {
   if (value == null) return value;
   if (typeof value === "string") return maskString(value);
   if (typeof value === "number" || typeof value === "boolean") return value;
-  if (Array.isArray(value)) return value.map(redact);
   if (typeof value !== "object") return value;
+  const bag = seen || new WeakSet();
+  if (bag.has(value)) return "[Circular]";
+  bag.add(value);
+  if (Array.isArray(value)) return value.map((item) => redact(item, bag));
   const out = {};
   Object.keys(value).forEach((k) => {
     if (SECRET_KEYS.test(k)) out[k] = "[redacted]";
     else if (/^(id|approvalId|approval_id|tenant_id|tenantId|user_id|userId|idempotency_key)$/i.test(k)) out[k] = value[k];
-    else out[k] = redact(value[k]);
+    else out[k] = redact(value[k], bag);
   });
   return out;
 }

@@ -2,6 +2,7 @@
 "use strict";
 
 const buckets = new Map();
+const MAX_BUCKETS = 10000;
 
 function envInt(name, fallback) {
   const n = Number(process.env[name]);
@@ -19,16 +20,29 @@ function keyOf(tenantId, userId, bucket) {
   return String(tenantId || "_") + ":" + String(userId || "_") + ":" + String(bucket || "assistant");
 }
 
+function prune(now) {
+  if (buckets.size < MAX_BUCKETS) return;
+  for (const [k, row] of buckets) {
+    if (!row || now - row.start >= (row.windowMs || 60000)) buckets.delete(k);
+  }
+  while (buckets.size >= MAX_BUCKETS) {
+    const first = buckets.keys().next().value;
+    if (first == null) break;
+    buckets.delete(first);
+  }
+}
+
 function check(opts) {
   const o = opts || {};
   const lim = limitsFor(o.bucket);
   const max = o.max != null ? Number(o.max) : lim.max;
   const windowMs = o.windowMs != null ? Number(o.windowMs) : lim.windowMs;
   const now = o.now != null ? Number(o.now) : Date.now();
+  prune(now);
   const k = keyOf(o.tenantId || o.tenant_id, o.userId || o.user_id, o.bucket);
   let row = buckets.get(k);
   if (!row || now - row.start >= windowMs) {
-    row = { start: now, count: 0 };
+    row = { start: now, count: 0, windowMs };
     buckets.set(k, row);
   }
   row.count += 1;
@@ -51,4 +65,4 @@ function applyHttp(res, hit) {
   return true;
 }
 
-module.exports = { check, reset, applyHttp, limitsFor, keyOf };
+module.exports = { check, reset, applyHttp, limitsFor, keyOf, MAX_BUCKETS };

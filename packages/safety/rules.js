@@ -2,6 +2,7 @@
 // DOT_LEAD 4-level kinds map onto allow / ask / block. REST fallback on Vercel.
 "use strict";
 
+const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 
 const KIND_TO_DECISION = Object.freeze({
@@ -131,7 +132,7 @@ async function loadRules(ctx) {
 function upsertLocal(ctx, row) {
   const list = tenantList(ctx);
   const rec = {
-    id: row.id || ("local-" + list.length + "-" + Date.now()),
+    id: row.id || (crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString("hex")),
     tenantId: ctx.tenantId,
     userId: row.user_id || row.userId || ctx.userId,
     scope: row.scope || "tool",
@@ -154,7 +155,7 @@ async function saveRule(ctx, input) {
   if (!pattern) return { ok: false, error: "pattern_required" };
   const kind = normalizeKind(src.kind, src.decision);
   const rec = upsertLocal(ctx, {
-    id: src.id,
+    id: src.id || (crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString("hex")),
     pattern,
     kind,
     decision: KIND_TO_DECISION[kind] || "ask",
@@ -164,13 +165,14 @@ async function saveRule(ctx, input) {
   });
   if (isUuid(ctx.tenantId) && isUuid(ctx.userId)) {
     const sql = "insert into public.auto_review_rules (id, tenant_id, user_id, scope, pattern, decision, reason, enabled, kind) values (" +
-      (isUuid(rec.id) ? sqlUuid(rec.id) : "gen_random_uuid()") + "," + sqlUuid(ctx.tenantId) + "," + sqlUuid(ctx.userId) + "," +
+      sqlUuid(rec.id) + "," + sqlUuid(ctx.tenantId) + "," + sqlUuid(ctx.userId) + "," +
       sqlText(rec.scope) + "," + sqlText(rec.pattern) + "," + sqlText(rec.decision) + "," + sqlText(rec.reason) + ", true, " + sqlText(rec.kind) + ")";
     const pg = psql(sql);
     if (!pg.ok) {
       await sbRest("auto_review_rules", {
         method: "POST",
         body: JSON.stringify({
+          id: rec.id,
           tenant_id: ctx.tenantId,
           user_id: ctx.userId,
           scope: rec.scope,
@@ -190,12 +192,13 @@ async function deleteRule(ctx, id) {
   if (!ctx || !ctx.tenantId || !ctx.userId) return { ok: false, error: "tenant_user_required" };
   const list = tenantList(ctx);
   const idx = list.findIndex((r) => r.id === id && r.userId === ctx.userId);
-  if (idx < 0) return { ok: false, error: "not_found" };
-  list.splice(idx, 1);
-  if (isUuid(id) && isUuid(ctx.tenantId)) {
+  if (idx >= 0) list.splice(idx, 1);
+  if (isUuid(id) && isUuid(ctx.tenantId) && isUuid(ctx.userId)) {
     psql("delete from public.auto_review_rules where id = " + sqlUuid(id) + " and tenant_id = " + sqlUuid(ctx.tenantId) + " and user_id = " + sqlUuid(ctx.userId));
     await sbRest("auto_review_rules?id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&user_id=eq." + encodeURIComponent(ctx.userId), { method: "DELETE" });
+    return { ok: true, id };
   }
+  if (idx < 0) return { ok: false, error: "not_found" };
   return { ok: true, id };
 }
 

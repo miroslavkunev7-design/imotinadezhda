@@ -78,6 +78,8 @@ grant all on public.vault_items to service_role;
 
 drop policy if exists tenant_isolation_select on public.audit_logs;
 drop policy if exists tenant_isolation_insert on public.audit_logs;
+drop policy if exists tenant_isolation_update on public.audit_logs;
+drop policy if exists tenant_isolation_delete on public.audit_logs;
 drop policy if exists audit_user_select on public.audit_logs;
 drop policy if exists audit_user_insert on public.audit_logs;
 
@@ -86,7 +88,36 @@ create policy audit_user_select on public.audit_logs
   using (tenant_id = (select public.jwt_tenant_id()) and (user_id is null or user_id = (select auth.uid()) or actor = (select auth.uid())));
 create policy audit_user_insert on public.audit_logs
   for insert to authenticated
-  with check (tenant_id = (select public.jwt_tenant_id()));
+  with check (
+    tenant_id = (select public.jwt_tenant_id())
+    and (user_id is null or user_id = (select auth.uid()))
+    and (actor is null or actor = (select auth.uid()))
+  );
+
+revoke update, delete on public.audit_logs from authenticated, anon;
+
+drop policy if exists tenant_isolation_select on public.approvals;
+drop policy if exists tenant_isolation_insert on public.approvals;
+drop policy if exists tenant_isolation_update on public.approvals;
+drop policy if exists tenant_isolation_delete on public.approvals;
+drop policy if exists approvals_user_select on public.approvals;
+drop policy if exists approvals_user_insert on public.approvals;
+drop policy if exists approvals_user_update on public.approvals;
+drop policy if exists approvals_user_delete on public.approvals;
+
+create policy approvals_user_select on public.approvals
+  for select to authenticated
+  using (tenant_id = (select public.jwt_tenant_id()) and (user_id is null or user_id = (select auth.uid())));
+create policy approvals_user_insert on public.approvals
+  for insert to authenticated
+  with check (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
+create policy approvals_user_update on public.approvals
+  for update to authenticated
+  using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()))
+  with check (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
+create policy approvals_user_delete on public.approvals
+  for delete to authenticated
+  using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
 
 comment on column public.vault_items.enc_dek is 'Wrapped data-encryption key. Never grant SELECT to authenticated or anon.';
 comment on column public.vault_items.kms_ciphertext is 'KMS/AES-GCM ciphertext. Never grant SELECT to authenticated or anon; service role only.';

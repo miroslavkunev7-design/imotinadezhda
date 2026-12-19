@@ -527,7 +527,7 @@ async function callTool(ctx, input) {
     }
     if (classified.decision === "ask" || WRITE_SCOPES[scope]) {
       if (src.approvalId) {
-        const safetyConsumed = SAFETY.consumeApproval(ctx, tool.name, parsed.data, src.approvalId);
+        const safetyConsumed = await SAFETY.consumeApproval(ctx, tool.name, parsed.data, src.approvalId);
         if (safetyConsumed && safetyConsumed.error === "rejected_final") {
           return { ok: false, error: "rejected_final", rejected_final: true };
         }

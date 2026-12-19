@@ -4,7 +4,7 @@
 const crypto = require("crypto");
 
 function isProd() {
-  return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production" || process.env.TED_FORCE_PROD === "1";
+  return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production" || process.env.VERCEL === "1" || process.env.TED_FORCE_PROD === "1";
 }
 
 function masterKey() {

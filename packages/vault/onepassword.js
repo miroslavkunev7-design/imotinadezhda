@@ -11,11 +11,21 @@ function configured() {
   return !!token();
 }
 
+function connectHost() {
+  const raw = process.env.OP_CONNECT_HOST || "https://api.1password.com";
+  let u;
+  try { u = new URL(raw); } catch (e) { return null; }
+  if (u.protocol === "https:") return u.origin;
+  if (u.protocol === "http:" && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) return u.origin;
+  return null;
+}
+
 async function opFetch(path, init) {
   const t = token();
   if (!t) return { ok: false, error: "op_not_configured" };
   const fetchFn = (init && init.fetch) || globalThis.fetch;
-  const base = process.env.OP_CONNECT_HOST || "https://api.1password.com";
+  const base = connectHost();
+  if (!base) return { ok: false, error: "op_host_invalid" };
   const r = await fetchFn(String(base).replace(/\/$/, "") + path, Object.assign({
     method: "GET",
     headers: { Authorization: "Bearer " + t, Accept: "application/json" },
@@ -54,4 +64,4 @@ async function readItem(ref, opts) {
   };
 }
 
-module.exports = { configured, listVaults, readItem, token };
+module.exports = { configured, listVaults, readItem, connectHost };

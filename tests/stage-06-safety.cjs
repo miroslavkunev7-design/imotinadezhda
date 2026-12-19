@@ -163,28 +163,73 @@ check("Hobby functions stay at 12, no safety/vault functions, vercel.json untouc
     const sealed = VAULT.encryptForTest("login-secret-value");
     assert.ok(sealed.kms_ciphertext && sealed.enc_dek);
     assert.strictEqual(VAULT.decryptForTest(sealed), "login-secret-value");
-    const put = VAULT.putItem(ctx(), { kind: "login", label: "CRM", value: "login-secret-value" });
+    const put = await VAULT.putItem(ctx(), { kind: "login", label: "CRM", value: "login-secret-value" });
     assert.ok(put.ok, JSON.stringify(put));
-    const listed = VAULT.listItems(ctx());
+    const listed = await VAULT.listItems(ctx());
     assert.ok(listed.items.length === 1);
     assert.ok(!listed.items[0].kms_ciphertext && !listed.items[0].secret && !listed.items[0].value);
-    const otherUser = VAULT.getItem(ctx({ userId: USER_B }), put.item.id, { reveal: true });
+    const otherUser = await VAULT.getItem(ctx({ userId: USER_B }), put.item.id, { reveal: true });
     assert.strictEqual(otherUser.ok, false);
-    const otherTenant = VAULT.listItems(ctx({ tenantId: TENANT_B }));
+    const otherTenant = await VAULT.listItems(ctx({ tenantId: TENANT_B }));
     assert.strictEqual(otherTenant.items.length, 0);
-    const mine = VAULT.getItem(ctx(), put.item.id, { reveal: true });
+    const mine = await VAULT.getItem(ctx(), put.item.id, { reveal: true });
     assert.strictEqual(mine.secret, "login-secret-value");
+    const gone = await VAULT.deleteItem(ctx(), put.item.id);
+    assert.ok(gone.ok);
+    const afterDel = await VAULT.listItems(ctx());
+    assert.strictEqual(afterDel.items.length, 0);
 
     delete process.env.ENCRYPTION_KEY;
     process.env.TED_FORCE_PROD = "1";
     process.env.NODE_ENV = "production";
-    const closed = VAULT.putItem(ctx(), { kind: "secret", label: "x", value: "nope" });
+    const closed = await VAULT.putItem(ctx(), { kind: "secret", label: "x", value: "nope" });
     assert.strictEqual(closed.ok, false);
     assert.strictEqual(closed.fail_closed, true);
     process.env.NODE_ENV = prev.NODE_ENV;
     process.env.ENCRYPTION_KEY = prev.KEY;
     process.env.TED_FORCE_PROD = prev.FORCE;
     process.env.TED_VAULT_DEV = prev.DEV;
+  });
+
+  await checkAsync("approval with changed args is rejected; sendDraft field mismatch", async () => {
+    SAFETY.resetSafety();
+    const first = await SAFETY.guard(ctx(), { tool: "clients.delete", args: { id: "c1", confirm: true } });
+    await SAFETY.decideApproval(ctx(), first.approval.id, "allow");
+    const tampered = await SAFETY.guard(ctx(), { tool: "clients.delete", args: { id: "c2", confirm: true }, approvalId: first.approval.id });
+    assert.strictEqual(tampered.ok, false);
+    assert.strictEqual(tampered.error, "mismatch");
+
+    const draft = await SAFETY.draftMessage(ctx(), { channel: "email", recipients: "ivan@abv.bg", subject: "Оглед", body: "Здравейте" });
+    await SAFETY.decideApproval(ctx(), draft.approval.id, "allow");
+    const mismatch = await SAFETY.sendDraft(ctx(), { approvalId: draft.approval.id, channel: "email", recipients: "ivan@abv.bg", subject: "Оглед", body: "Друг текст" });
+    assert.strictEqual(mismatch.ok, false);
+    assert.strictEqual(mismatch.error, "mismatch");
+    const sent = await SAFETY.sendDraft(ctx(), { approvalId: draft.approval.id, channel: "email", recipients: "ivan@abv.bg", subject: "Оглед", body: "Здравейте" });
+    assert.ok(sent.ok, JSON.stringify(sent));
+  });
+
+  await checkAsync("xai- keys are redacted and circular objects do not crash redact", async () => {
+    const masked = SAFETY.redact({ note: "token xai-abcdefghijklmnopqrstuvwxyz" });
+    assert.doesNotMatch(JSON.stringify(masked), /xai-abcdefghijklmnopqrstuvwxyz/);
+    const circ = { a: 1 };
+    circ.self = circ;
+    const out = SAFETY.redact(circ);
+    assert.strictEqual(out.self, "[Circular]");
+  });
+
+  await checkAsync("testCtx is blocked when VERCEL=1", async () => {
+    const prev = { VERCEL: process.env.VERCEL, TEST: process.env.TED_SAFETY_TEST };
+    process.env.TED_SAFETY_TEST = "1";
+    process.env.VERCEL = "1";
+    const server = http.createServer((req, res) => HTTP.handle(req, res));
+    const port = await listen(server);
+    const denied = await fetchJson("http://127.0.0.1:" + port + "/api/tools?action=rules", {
+      headers: { "x-tenant-id": TENANT, "x-user-id": USER }
+    });
+    assert.strictEqual(denied.status, 401);
+    server.close();
+    process.env.VERCEL = prev.VERCEL;
+    process.env.TED_SAFETY_TEST = prev.TEST;
   });
 
   await checkAsync("rate limiter returns 429 when over quota", async () => {
@@ -261,6 +306,48 @@ check("Hobby functions stay at 12, no safety/vault functions, vercel.json untouc
         const out = file(path.join(root, "supabase/migrations", f));
         assert.strictEqual(out.status, 0, f + " " + out.stderr);
       });
+      r = run(`
+        insert into auth.users(id, email) values
+          ('11111111-1111-4111-8111-111111111111', 'a@example.test'),
+          ('22222222-2222-4222-8222-222222222222', 'b@example.test')
+        on conflict do nothing;
+        select public.bootstrap_new_tenant('11111111-1111-4111-8111-111111111111', 'Tenant A');
+        insert into tenant_members (tenant_id, user_id, role)
+          select tenant_id, '22222222-2222-4222-8222-222222222222', 'member' from tenant_members
+          where user_id = '11111111-1111-4111-8111-111111111111' and role = 'owner';
+        insert into approvals (tenant_id, user_id, action, state)
+          select tenant_id, '11111111-1111-4111-8111-111111111111', '{"tool":"clients.delete"}'::jsonb, 'pending'
+          from tenant_members where user_id = '11111111-1111-4111-8111-111111111111' and role = 'owner';
+        insert into audit_logs (tenant_id, actor, user_id, action, target, decision)
+          select tenant_id, '11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111111', 'classify', 'clients.search', 'allow'
+          from tenant_members where user_id = '11111111-1111-4111-8111-111111111111' and role = 'owner';
+        grant authenticated to postgres;
+        set role authenticated;
+        do $$
+        declare seen int; blocked boolean := false; tid uuid;
+        begin
+          select tenant_id into tid from tenant_members where user_id = '22222222-2222-4222-8222-222222222222' limit 1;
+          perform set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+          perform set_config('request.jwt.claims', json_build_object(
+            'sub','22222222-2222-4222-8222-222222222222','role','authenticated',
+            'app_metadata', json_build_object('tenant_id', tid)
+          )::text, true);
+          select count(*) into seen from approvals;
+          if seen <> 0 then raise exception 'user B saw % approvals', seen; end if;
+          begin
+            update audit_logs set action = 'tamper';
+            blocked := false;
+          exception when insufficient_privilege then
+            blocked := true;
+          end;
+          if not blocked then
+            get diagnostics seen = row_count;
+            if seen <> 0 then raise exception 'authenticated updated audit_logs'; end if;
+          end if;
+        end $$;
+        reset role;
+      `);
+      assert.strictEqual(r.status, 0, r.stderr + r.stdout);
     });
   } else {
     console.log("skip  local Postgres is not available for Stage 06 SQL");
