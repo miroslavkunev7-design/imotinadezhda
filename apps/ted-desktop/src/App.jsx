@@ -459,6 +459,7 @@ function App({ user, remembered, onLogout }) {
   const [emailBusy, setEmailBusy] = useState(null);
   const [caseBusy, setCaseBusy] = useState(false);
   const [approvals, setApprovals] = useState({});      // requestId -> pending Approval[]
+  const [dbApprovals, setDbApprovals] = useState([]);  // pending rows from approvals table
   const [approvalBusy, setApprovalBusy] = useState(null);
   const [videoJobs, setVideoJobs] = useState({});      // jobId -> latest VideoJob
   const [upd, setUpd] = useState(null);                // UpdState, null in a build without the updater
@@ -713,6 +714,10 @@ function App({ user, remembered, onLogout }) {
     let r; try { r = track(await ted.api.models(fresh === true ? { fresh: true } : undefined)); } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
     if (r && r.ok) { setModels(Array.isArray(r.models) ? r.models : []); setModelKeys(r.keys && typeof r.keys === "object" ? r.keys : {}); setModelsErr(""); }
     else setModelsErr((r && r.error) || "Няма връзка със сървъра.");
+    try {
+      const listed = await ted.api.models({ approvals: "list" });
+      if (listed && Array.isArray(listed.approvals)) setDbApprovals(listed.approvals.filter((a) => a && a.state === "pending"));
+    } catch { /* DB approvals stay optional so live CRM chat keeps working */ }
     return r;
   }
   async function refreshCases() {
@@ -1693,10 +1698,16 @@ function App({ user, remembered, onLogout }) {
   }
   async function decide(requestId, ap, decision, options) {
     setApprovalBusy(ap.id);
-    let r; try { r = await ted.realgpt.approve({ requestId, approvalId: ap.id, decision, ...(options ? { options } : {}) }); } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
+    let r;
+    try {
+      if (ap && ap.fromDb) r = await ted.api.models({ decide: { approvalId: ap.id, decision } });
+      else r = await ted.realgpt.approve({ requestId, approvalId: ap.id, decision, ...(options ? { options } : {}) });
+    } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
     setApprovalBusy(null);
-    if (r && r.ok) setApprovals((a) => ({ ...a, [requestId]: (a[requestId] || []).filter((x) => x.id !== ap.id) }));
-    else toast((r && r.error) || "Решението не беше прието.");
+    if (r && r.ok) {
+      setApprovals((a) => ({ ...a, [requestId]: (a[requestId] || []).filter((x) => x.id !== ap.id) }));
+      setDbApprovals((rows) => rows.filter((x) => x.id !== ap.id));
+    } else toast((r && r.error) || "Решението не беше прието.");
   }
 
   /* ---- Scheduled tasks: reminders, prompts, missed runs (never run silently) ---- */
@@ -1887,6 +1898,7 @@ function App({ user, remembered, onLogout }) {
               emailBusy={emailBusy === m.id} emailBlockText={m.email ? emailBlock(m, newestEmail, Date.now(), mark) : null} inProject={!!chat.caseId && !chat.temporary} rgOn={rgOn && !!(m.panel || m.video)} dot={chat.dot === "main" ? dotS : null} />
           );
         })()))}
+        {dbApprovals.length ? <div className="ap-stack" data-testid="db-approvals">{dbApprovals.map((ap) => <ApprovalCard key={ap.id} approval={{ ...(ap.action && typeof ap.action === "object" ? ap.action : {}), id: ap.id, state: ap.state, expires_at: ap.expires_at, fromDb: true, title: (ap.action && ap.action.title) || "Чака одобрение" }} busy={approvalBusy === ap.id} onDecide={(d) => decide("db", { ...ap, fromDb: true }, d)} />)}</div> : null}
         {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} onStop={stop} /> : null}
       </div>
     </div>

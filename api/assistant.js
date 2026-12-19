@@ -1,6 +1,7 @@
 const SBENV = require("./_supabase-env.js");
 const TENANT = require("./_tenant-auth.js");
 const HIST = require("./_chat-history.js");
+const RUNTIME = require("./_runtime-proxy.js");
 // /api/assistant — "Тед Асистент": real AI assistant for Имоти Надежда (Google Gemini + function calling).
 // Staff only (Bearer CRM token): full CRM tools through /api/tools. Non-staff requests return 401.
 const SB_URL = SBENV.url();
@@ -243,11 +244,12 @@ module.exports = async (req, res) => {
   const T0 = Date.now();
   /* OIDC токенът на проекта: Vercel AI Gateway работи с него без отделен ключ (резерва, ако Gemini е изчерпан) */
   if (!process.env.VERCEL_OIDC_TOKEN && req.headers["x-vercel-oidc-token"]) process.env.VERCEL_OIDC_TOKEN = String(req.headers["x-vercel-oidc-token"]);
+  if (req.method === "GET") return RUNTIME.handleGet(req, res);
   if (req.method !== "POST") return send(res, 405, { ok: false, error: "POST only" });
   let b; try { b = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "Невалидни данни" }); }
   if (b.action === "public_config") {
     const cfg = SBENV.publicConfig();
-    return send(res, 200, { ok: true, supabaseUrl: cfg.url, supabaseAnonKey: cfg.anonKey });
+    return send(res, 200, { ok: true, supabaseUrl: cfg.url, supabaseAnonKey: cfg.anonKey, runtime: RUNTIME.publicRuntimeConfig() });
   }
   if (b.action === "monitor") {
     const gate = await require("./_selfcheck.js").authorizeMonitor(req);
@@ -258,6 +260,7 @@ module.exports = async (req, res) => {
   const tenant = await TENANT.resolve(token).catch(() => null);
   const user = tenant && tenant.user;
   if (!user) return send(res, 401, { ok: false, error: "Тед Асистент работи само в CRM – влезте в профила си." });
+  if (RUNTIME.isAction(b.action)) return RUNTIME.handlePost(req, res, b);
   const tenantId = tenant.tenantId;
   const channel = typeof b.channel === "string" ? b.channel.slice(0, 40) : "ted";
   async function remember(userText, answer) {
@@ -851,7 +854,7 @@ module.exports = async (req, res) => {
   /* + „Вашият ChatGPT Pro (API)“: моделите с OpenAI ключа на служителя, само ако го е свързал (Плъгини → Конектори) */
   /* + „Real Claude“ (Anthropic ключ на служителя) – живите списъци се опресняват най-много веднъж на 12 часа; keys = зелената точка;
      n8n_models = „Тед (n8n)“ за програмата Тед (отделно поле – чатът в CRM си показва своя „Агент n8n“ както досега) */
-  if (b.action === "models") { const keys = {}; const own = await LLM.userModels(user.id, { live: true, keys }).catch(() => []); return send(res, 200, { ok: true, models: LLM.catalog().map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf })).concat(own.map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf, group: m.group }))), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL && N8N.enabled() ? true : null, n8n_models: N8N.list(), tenantId, role: tenant.role, keys: { openai: keys.openai || "off", anthropic: keys.anthropic || "off" } }); }
+  if (b.action === "models") { const keys = {}; const own = await LLM.userModels(user.id, { live: true, keys }).catch(() => []); const pending = await require("./_approvals-store.js").listApprovals(token, tenantId, "pending").catch(() => ({ approvals: [] })); return send(res, 200, { ok: true, models: LLM.catalog().map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf })).concat(own.map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf, group: m.group }))), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL && N8N.enabled() ? true : null, n8n_models: N8N.list(), tenantId, role: tenant.role, keys: { openai: keys.openai || "off", anthropic: keys.anthropic || "off" }, pendingApprovals: pending.approvals || [], approvalTimeoutMs: require("../packages/shared/approvalMachine.js").DEFAULT_TIMEOUT_MS, runtime: RUNTIME.publicRuntimeConfig() }); }
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   /* избран модел „oai:…“ / „ant:…“ → ключът на служителя се чете сега (при всяка заявка); няма ли го – моделът по подразбиране с бележка */
   let chosen = null, ownNote = null;

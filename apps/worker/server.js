@@ -1,0 +1,111 @@
+// Standalone Ted Dot runtime. Does not replace Vercel api/voice.js until this server is deployed.
+// Routes: GET /api/stream/:taskId, WS /api/control, POST /api/tasks, voice demux.
+"use strict";
+
+const http = require("http");
+const { URL } = require("url");
+const { getRuntime, createRuntime } = require("./runtime.js");
+const { attachStream } = require("./sse.js");
+const { handleUpgrade } = require("./ws.js");
+const MACHINE = require("../../packages/shared/approvalMachine.js");
+
+function send(res, status, body) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  if (!chunks.length) return {};
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+function tenantOf(req, body) {
+  return (body && (body.tenantId || body.tenant_id))
+    || req.headers["x-tenant-id"]
+    || "7e0d4a11-0d01-4e0d-8ade-000000000001";
+}
+
+async function control(runtime, body, tenantId) {
+  const op = String(body.op || body.command || body.action || "");
+  const taskId = body.taskId || body.task_id;
+  if (op === "stop" || op === "interrupt") return runtime.interrupt(taskId, tenantId);
+  if (op === "steer") return runtime.steer(taskId, body.instruction || body.text, tenantId);
+  if (op === "approve" || op === "reject") {
+    return runtime.decide(body.approvalId || body.approval_id, op === "approve" ? "allow" : "deny", { tenantId, userId: body.userId });
+  }
+  return { ok: false, error: "unknown_op" };
+}
+
+function routeVoice(req, res) {
+  // Prepared demux for the standalone runtime. Vercel keeps serving api/voice.js until this deploys.
+  return require("../../api/voice.js")(req, res);
+}
+
+function createServer(opts) {
+  const runtime = (opts && opts.runtime) || getRuntime(opts);
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, "http://127.0.0.1");
+      if (url.pathname === "/health") return send(res, 200, { ok: true, adapter: runtime.adapter.name });
+      if (url.pathname === "/api/voice" || url.pathname === "/api/tts" || url.pathname === "/api/transcribe") {
+        return routeVoice(req, res);
+      }
+      const stream = url.pathname.match(/^\/api\/stream\/([^/]+)$/);
+      if (req.method === "GET" && stream) {
+        return attachStream(runtime, req, res, decodeURIComponent(stream[1]), url.searchParams.get("tenant_id") || tenantOf(req));
+      }
+      if (req.method === "POST" && url.pathname === "/api/tasks") {
+        const body = await readBody(req);
+        const started = await runtime.start(Object.assign({}, body, { tenantId: tenantOf(req, body) }));
+        return send(res, 200, { ok: true, taskId: started.task.id, status: started.task.status });
+      }
+      if (req.method === "POST" && (url.pathname === "/api/control" || url.pathname === "/api/approvals")) {
+        const body = await readBody(req);
+        if (url.pathname === "/api/approvals" && (body.action === "list" || !body.op)) {
+          const rows = await runtime.store.listApprovals(tenantOf(req, body), body.state || "pending");
+          return send(res, 200, { ok: true, approvals: rows, timeoutMs: MACHINE.DEFAULT_TIMEOUT_MS });
+        }
+        return send(res, 200, await control(runtime, body, tenantOf(req, body)));
+      }
+      if (req.method === "GET" && url.pathname === "/api/approvals") {
+        const rows = await runtime.store.listApprovals(tenantOf(req), url.searchParams.get("state") || "pending");
+        return send(res, 200, { ok: true, approvals: rows });
+      }
+      return send(res, 404, { ok: false, error: "not_found" });
+    } catch (e) {
+      return send(res, 500, { ok: false, error: String(e && e.message || e) });
+    }
+  });
+  server.on("upgrade", (req, socket) => {
+    const url = new URL(req.url, "http://127.0.0.1");
+    if (url.pathname !== "/api/control") { socket.destroy(); return; }
+    handleUpgrade(req, socket, (body) => control(runtime, body, tenantOf(req, body)));
+  });
+  server.runtime = runtime;
+  return server;
+}
+
+if (require.main === module) {
+  const port = Number(process.env.TED_RUNTIME_PORT || process.env.PORT || 8787);
+  const runtime = createRuntime({
+    kind: process.env.TED_RUNTIME_STORE || "file",
+    hooks: {
+      chat: async (ctx) => {
+        const input = ctx.task.input || {};
+        const last = (input.messages || []).filter((m) => m && m.role === "user").slice(-1)[0];
+        return { ok: true, text: last && last.text ? String(last.text) : "Готово." };
+      }
+    }
+  });
+  const server = createServer({ runtime });
+  server.listen(port, () => {
+    runtime.recover().catch(() => null);
+    process.stdout.write("ted-runtime listening on " + port + " adapter=" + runtime.adapter.name + "\n");
+  });
+}
+
+module.exports = { createServer, routeVoice };

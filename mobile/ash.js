@@ -6,8 +6,10 @@
   if (window.NDAsh) return;
   try { if (window.self !== window.top && /[?&]inframe=1/.test(location.search)) return; } catch (e) {}
   var SB_KEY_STORE = "nd-crm-auth", SB_URL = "", SB_KEY = "";
+  var runtimeCfg = { available: false, fallbackAssistant: true };
   var sbReady = fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "public_config" }) })
     .then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.runtime && typeof j.runtime === "object") runtimeCfg = j.runtime;
       if (j && j.supabaseUrl && j.supabaseAnonKey) { SB_URL = j.supabaseUrl; SB_KEY = j.supabaseAnonKey; }
       try { sessionStorage.setItem("nd-sb-public", JSON.stringify({ url: SB_URL, key: SB_KEY })); } catch (e) {}
       return { url: SB_URL, key: SB_KEY };
@@ -574,7 +576,7 @@
     } catch (e) { w = null; }
     return { ok: !!w, url: u, long: long };
   }
-  function askSite(history, extra) {
+  function askSiteJson(history, extra) {
     extra = extra || {};
     var mid = modelId === "n8n" ? undefined : modelId || undefined;   /* при резервен път от n8n – моделът по подразбиране на сайта */
     return token().then(function (tok) {
@@ -582,6 +584,80 @@
       return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
     }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }); })
       .catch(function (e) { return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Опитайте отново." : "Няма връзка (" + ((e && e.message) || e) + ")" }; });
+  }
+  function readSse(res, onEvent) {
+    if (!res.body || !res.body.getReader) return res.text().then(function (t) { return t; });
+    var reader = res.body.getReader(), dec = new TextDecoder(), buf = "", acc = "";
+    function pump() {
+      return reader.read().then(function (x) {
+        if (x.done) return acc;
+        buf += dec.decode(x.value, { stream: true });
+        var parts = buf.split("\n\n"); buf = parts.pop();
+        parts.forEach(function (block) {
+          var ev = "message", data = "";
+          block.split("\n").forEach(function (line) {
+            if (line.indexOf("event:") === 0) ev = line.slice(6).trim();
+            if (line.indexOf("data:") === 0) data += line.slice(5).trim();
+          });
+          if (!data) return;
+          var j = {}; try { j = JSON.parse(data); } catch (e) { j = { text: data }; }
+          if (ev === "token" && j.text) acc += j.text;
+          if (typeof onEvent === "function") onEvent(ev, j, acc);
+        });
+        return pump();
+      });
+    }
+    return pump();
+  }
+  function askSiteStream(history, extra) {
+    extra = extra || {};
+    var mid = modelId === "n8n" ? undefined : modelId || undefined;
+    var taskId = null;
+    return token().then(function (tok) {
+      var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
+      extra._headers = h;
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, fallback: true }; }); })
+      .then(function (j) {
+        if (!j || j.fallback || !j.taskId) return null;
+        taskId = j.taskId; extra.taskId = taskId;
+        if (typeof extra.onTask === "function") extra.onTask(taskId);
+        return token().then(function (tok) {
+          var h = {}; if (tok) h.Authorization = "Bearer " + tok;
+          return fetch("/api/assistant?action=stream&taskId=" + encodeURIComponent(taskId), { method: "GET", headers: h, signal: extra.signal });
+        }).then(function (res) {
+          return readSse(res, extra.onEvent).then(function (text) {
+            return { ok: true, text: text || "Готово.", taskId: taskId, streamed: true, actions: [], staff: true };
+          });
+        });
+      });
+  }
+  function askSite(history, extra) {
+    extra = extra || {};
+    return sbReady.then(function () {
+      if (!runtimeCfg || !runtimeCfg.available) return askSiteJson(history, extra);
+      return askSiteStream(history, extra).then(function (j) { return j || askSiteJson(history, extra); }, function () { return askSiteJson(history, extra); });
+    });
+  }
+  function runtimeControl(taskId, op, extra) {
+    extra = extra || {};
+    return token().then(function (tok) {
+      var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_control", taskId: taskId, op: op, instruction: extra.instruction, approvalId: extra.approvalId }) });
+    }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
+  }
+  function loadApprovals() {
+    return token().then(function (tok) {
+      if (!tok) return [];
+      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ action: "approvals_list", state: "pending" }) })
+        .then(function (r) { return r.json(); }).then(function (j) { return (j && j.approvals) || []; }).catch(function () { return []; });
+    });
+  }
+  function decideApproval(id, decision) {
+    return token().then(function (tok) {
+      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ action: "approvals_decide", approvalId: id, decision: decision }) })
+        .then(function (r) { return r.json(); });
+    });
   }
 
   /* ---- казуси (проекти с безкрайна памет): активният казус се пази за брокера; историята му идва от сървъра ---- */
@@ -1104,7 +1180,8 @@
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
         var w = api.add("a", voice ? "Слушам" : "Мисля", "wait");
         var anyF = isN8n();
-        var ctrl = new AbortController(), settled = false;
+        var ctrl = new AbortController(), settled = false, runTaskId = null;
+        window.__tedRunTask = function () { return runTaskId; };
         var killer = setTimeout(function () { ctrl.abort(); fail("Заявката спря по време. Опитайте отново."); }, voice ? 120000 : 295000);
         function fail(msg, transcript) {
           if (settled) return; settled = true; clearTimeout(killer);
@@ -1119,7 +1196,19 @@
           var cur = { role: "user", text: voice ? "(гласово съобщение)" : (text || "Анализирай прикачените файлове."), files: fd.filter(Boolean).concat(voice ? [{ mime: voice.mime, data: voice.data }] : []) };
           /* в казус историята идва от паметта на сървъра – пращаме само текущото съобщение */
           var send = (curCase ? [] : hist.slice(-14).map(function (m) { return { role: m.role, text: m.text }; })).concat([cur]);
-          return previewPromise.then(function(){return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal });}).then(function (j) {
+          return previewPromise.then(function(){return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal, onTask: function (id) { runTaskId = id; }, onEvent: function (ev, payload, acc) {
+            if (ev === "token" && acc) { w.classList.remove("wait"); w.textContent = acc; followChat(); }
+            if (ev === "approval" && payload && payload.approval) {
+              var card = document.createElement("div"); card.className = "nda-ap"; card.setAttribute("data-approval", payload.approval.id);
+              card.innerHTML = "<b>Чака одобрение</b> · състояние: " + esc(payload.approval.state || "pending") + " · 20 мин";
+              var okb = document.createElement("button"); okb.type = "button"; okb.textContent = "Разреши";
+              var nob = document.createElement("button"); nob.type = "button"; nob.textContent = "Откажи";
+              okb.onclick = function () { decideApproval(payload.approval.id, "allow"); runtimeControl(runTaskId, "approve", { approvalId: payload.approval.id }); };
+              nob.onclick = function () { decideApproval(payload.approval.id, "deny"); runtimeControl(runTaskId, "reject", { approvalId: payload.approval.id }); };
+              card.appendChild(okb); card.appendChild(nob); w.appendChild(card);
+            }
+            if (ev === "interrupted") { w.classList.remove("wait"); }
+          } });}).then(function (j) {
             if (settled) return;
             clearTimeout(killer);
             if (!j || !j.ok) { fail((j && j.error) || "Грешка", j && j.transcript); return; }
@@ -1138,7 +1227,28 @@
           });
         }).catch(function (e) { fail(e && e.name === "AbortError" ? "Заявката спря по време. Опитайте отново." : ((e && e.message) || "Грешка")); });
       }
-      el.querySelector(".snd").onclick = function () { if (prefs.autoSpeak === "always") unlockAudio(); go(); };
+      el.querySelector(".snd").onclick = function () {
+        if (busy && window.__tedRunTask && window.__tedRunTask()) {
+          runtimeControl(window.__tedRunTask(), "stop");
+          return;
+        }
+        if (busy && ta.value.trim() && window.__tedRunTask && window.__tedRunTask()) {
+          runtimeControl(window.__tedRunTask(), "steer", { instruction: ta.value.trim() }); ta.value = "";
+          return;
+        }
+        if (prefs.autoSpeak === "always") unlockAudio(); go();
+      };
+      loadApprovals().then(function (rows) {
+        (rows || []).forEach(function (ap) {
+          if (!ap || ap.state !== "pending") return;
+          var box = api.add("a", "Чака одобрение · " + (ap.action && (ap.action.title || ap.action.kind) || ap.id) + " · " + ap.state);
+          var okb = document.createElement("button"); okb.type = "button"; okb.textContent = "Разреши";
+          var nob = document.createElement("button"); nob.type = "button"; nob.textContent = "Откажи";
+          okb.onclick = function () { decideApproval(ap.id, "allow"); box.remove(); };
+          nob.onclick = function () { decideApproval(ap.id, "deny"); box.remove(); };
+          box.appendChild(okb); box.appendChild(nob);
+        });
+      });
       /* ---- voice message: tap the microphone, speak, tap again to send ---- */
       var mic = el.querySelector(".mic"), rec = null, chunks = [], t0 = 0, tick = null, stream = null;
       function mm() {
