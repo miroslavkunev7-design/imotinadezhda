@@ -6,7 +6,43 @@
 create extension if not exists vector;
 
 create table if not exists tenants (id uuid primary key default gen_random_uuid(), name text not null, plan text default 'free', created_at timestamptz default now());
+
+-- Default tenant must exist before ALTER TABLE ... tenant_id DEFAULT on live CRM tables.
+insert into tenants (id, name, plan)
+values ('7e0d4a11-0d01-4e0d-8ade-000000000001', 'Имоти Надежда', 'crm')
+on conflict (id) do update set name = excluded.name;
+
 create table if not exists profiles (id uuid primary key default gen_random_uuid(), tenant_id uuid not null references tenants(id) on delete cascade, user_id uuid not null references auth.users(id), dot_name text, avatar_url text, timezone text default 'Europe/Sofia', boundaries jsonb default '[]');
+-- Live CRM already has public.profiles without Ted Dot columns. CREATE TABLE IF NOT EXISTS
+-- leaves that table unchanged, so add missing columns before any index, policy, or function
+-- reads them. Existing CRM columns (full_name, phone, crm_background_url, crm_theme, ...) stay.
+alter table public.profiles add column if not exists tenant_id uuid references public.tenants(id) default '7e0d4a11-0d01-4e0d-8ade-000000000001';
+alter table public.profiles add column if not exists user_id uuid;
+alter table public.profiles add column if not exists dot_name text;
+alter table public.profiles add column if not exists avatar_url text;
+alter table public.profiles add column if not exists timezone text default 'Europe/Sofia';
+alter table public.profiles add column if not exists boundaries jsonb default '[]'::jsonb;
+do $$
+begin
+  -- Ted Dot inserts omit profiles.id; live CRM tables may have no default on id.
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and column_name = 'id' and column_default is null
+  ) then
+    alter table public.profiles alter column id set default gen_random_uuid();
+  end if;
+end $$;
+update public.profiles set tenant_id = '7e0d4a11-0d01-4e0d-8ade-000000000001' where tenant_id is null;
+do $$
+begin
+  -- CRM profiles.id is the auth user id. Fill user_id when that mapping is valid.
+  if to_regclass('auth.users') is not null then
+    update public.profiles p
+    set user_id = p.id
+    where p.user_id is null
+      and exists (select 1 from auth.users u where u.id = p.id);
+  end if;
+end $$;
 create index if not exists idx_profiles_tenant on profiles(tenant_id);
 create table if not exists tenant_members (id uuid primary key default gen_random_uuid(), tenant_id uuid not null references tenants(id) on delete cascade, user_id uuid not null references auth.users(id), role text check (role in ('owner','admin','member','viewer')));
 create index if not exists idx_tenant_members_tenant on tenant_members(tenant_id);
@@ -19,6 +55,26 @@ create index if not exists idx_memories_tenant on memories(tenant_id);
 create table if not exists memory_links (id uuid primary key default gen_random_uuid(), tenant_id uuid not null references tenants(id) on delete cascade, from_id uuid references memories(id), to_id uuid references memories(id), relation text);
 create index if not exists idx_memory_links_tenant on memory_links(tenant_id);
 create table if not exists tasks (id uuid primary key default gen_random_uuid(), tenant_id uuid not null references tenants(id) on delete cascade, user_id uuid, title text, status text, workflow_id text, parent_task_id uuid references tasks(id), budget_tokens int, created_at timestamptz default now());
+-- Live CRM already has public.tasks without Ted Dot columns. Keep assignee_id, client_id,
+-- property_id, due_at, description, priority, created_by and the rest of the CRM shape.
+alter table public.tasks add column if not exists tenant_id uuid references public.tenants(id) default '7e0d4a11-0d01-4e0d-8ade-000000000001';
+alter table public.tasks add column if not exists user_id uuid;
+alter table public.tasks add column if not exists title text;
+alter table public.tasks add column if not exists status text;
+alter table public.tasks add column if not exists workflow_id text;
+alter table public.tasks add column if not exists parent_task_id uuid references public.tasks(id);
+alter table public.tasks add column if not exists budget_tokens int;
+alter table public.tasks add column if not exists created_at timestamptz default now();
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'tasks' and column_name = 'id' and column_default is null
+  ) then
+    alter table public.tasks alter column id set default gen_random_uuid();
+  end if;
+end $$;
+update public.tasks set tenant_id = '7e0d4a11-0d01-4e0d-8ade-000000000001' where tenant_id is null;
 create index if not exists idx_tasks_tenant on tasks(tenant_id);
 create table if not exists task_steps (id uuid primary key default gen_random_uuid(), tenant_id uuid not null references tenants(id) on delete cascade, task_id uuid references tasks(id) on delete cascade, idx int, kind text, input jsonb, output jsonb, checkpoint jsonb, status text);
 create index if not exists idx_task_steps_tenant on task_steps(tenant_id);
@@ -111,6 +167,7 @@ begin
   end if;
 end $$;
 
+-- Unique indexes run only after tenant_id / user_id exist on a pre-existing CRM profiles table.
 create unique index if not exists idx_profiles_tenant_user on profiles(tenant_id, user_id);
 create unique index if not exists idx_tenant_members_tenant_user on tenant_members(tenant_id, user_id);
 create index if not exists idx_conversations_user on conversations(tenant_id, user_id, created_at desc);
@@ -119,6 +176,21 @@ create index if not exists idx_messages_conversation on messages(conversation_id
 insert into tenants (id, name, plan)
 values ('7e0d4a11-0d01-4e0d-8ade-000000000001', 'Имоти Надежда', 'crm')
 on conflict (id) do update set name = excluded.name;
+
+-- Re-apply column upgrades if this file is run again after a partial apply.
+alter table public.profiles add column if not exists tenant_id uuid references public.tenants(id) default '7e0d4a11-0d01-4e0d-8ade-000000000001';
+alter table public.profiles add column if not exists user_id uuid;
+alter table public.profiles add column if not exists dot_name text;
+alter table public.profiles add column if not exists avatar_url text;
+alter table public.profiles add column if not exists timezone text default 'Europe/Sofia';
+alter table public.profiles add column if not exists boundaries jsonb default '[]'::jsonb;
+alter table public.tasks add column if not exists tenant_id uuid references public.tenants(id) default '7e0d4a11-0d01-4e0d-8ade-000000000001';
+alter table public.tasks add column if not exists user_id uuid;
+alter table public.tasks add column if not exists workflow_id text;
+alter table public.tasks add column if not exists parent_task_id uuid references public.tasks(id);
+alter table public.tasks add column if not exists budget_tokens int;
+update public.profiles set tenant_id = '7e0d4a11-0d01-4e0d-8ade-000000000001' where tenant_id is null;
+update public.tasks set tenant_id = '7e0d4a11-0d01-4e0d-8ade-000000000001' where tenant_id is null;
 
 create or replace function public.jwt_tenant_id()
 returns uuid
