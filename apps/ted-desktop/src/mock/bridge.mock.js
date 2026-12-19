@@ -677,7 +677,9 @@ export function createMockBridge() {
       return { ok: true, result: clone({ kase, facts: d.facts, messages: d.messages }) };
     }
     if (tool === "memory.search") {
-      const words = String(i.query || "").toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+      const query = String(i.query || "");
+      if (query === "*" || query === "list") return { ok: true, result: { items: clone(MEMORY) } };
+      const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
       return { ok: true, result: { items: clone(MEMORY.filter((m) => words.some((w) => m.text.toLowerCase().includes(w)))) } };
     }
     if (tool === "properties.search") {

@@ -244,7 +244,12 @@ module.exports = async (req, res) => {
   const T0 = Date.now();
   /* OIDC токенът на проекта: Vercel AI Gateway работи с него без отделен ключ (резерва, ако Gemini е изчерпан) */
   if (!process.env.VERCEL_OIDC_TOKEN && req.headers["x-vercel-oidc-token"]) process.env.VERCEL_OIDC_TOKEN = String(req.headers["x-vercel-oidc-token"]);
-  if (req.method === "GET") return RUNTIME.handleGet(req, res);
+  if (req.method === "GET" || req.method === "DELETE") {
+    const memUrl = new URL(req.url, "https://imotinadezhda.bg");
+    if ((memUrl.searchParams.get("action") || "") === "memories") return require("./_memories-http.js").handle(req, res);
+    if (req.method === "GET") return RUNTIME.handleGet(req, res);
+    return send(res, 405, { ok: false, error: "POST only" });
+  }
   if (req.method !== "POST") return send(res, 405, { ok: false, error: "POST only" });
   let b; try { b = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "Невалидни данни" }); }
   if (b.action === "public_config") {
@@ -901,7 +906,7 @@ module.exports = async (req, res) => {
   const lastUser = clean.filter((m) => m.role === "user").slice(-1)[0];
   /* експертната роля: избраната в чата или разпозната от въпроса (всички роли са вградени в „Чат с Тед“) */
   const mode = ctx.staff ? (String(b.mode || "").slice(0, 32) || MODES.detect(lastUser ? lastUser.text : "")) : "";
-  const mem = ctx.staff ? await MEM.load(ctx.token, user.id, caseId, lastUser ? lastUser.text : "") : { enabled: false, facts: [], recent: [], related: [] };
+  const mem = ctx.staff ? await MEM.load(ctx.token, user.id, caseId, lastUser ? lastUser.text : "", tenantId) : { enabled: false, facts: [], recent: [], related: [] };
   const system = systemPrompt(ctx.staff, user || {}, b.page) + (ctx.staff ? MODES.ALL : "") + MODES.prompt(mode) + MEM.contextText(mem, user) + (caseId && mem.kase ? "\nТекущ case_id: " + caseId + " (подавай го на memory.remember за факти по казуса)." : "") + " " + require("../packages/ai/index.js").fencingAppendix();
   const convoRaw = caseId && mem.kase && mem.recent.length ? MEM.historyMsgs(mem).concat(clean.slice(-1)) : clean;
   const packed = require("../packages/ai/index.js").compact(convoRaw, { system, limitTokens: 24000, keepRecent: 8 });
@@ -916,7 +921,7 @@ module.exports = async (req, res) => {
     const res2 = j.ok && j.result ? j.result : null;
     const out = res2 && res2.sent ? "✔ Изпратено до " + (res2.to_name ? res2.to_name + " <" + res2.to + ">" : res2.to) + " от " + res2.from + (res2.via && /агенцията/.test(res2.via) ? " (" + res2.via + ")" : "") + ".\nТема: " + res2.subject + (res2.attachments && res2.attachments.length ? "\nПрикачени: " + res2.attachments.join(", ") : "")
       : res2 && res2.need_setup ? res2.reason + (res2.mailto ? "\n[Изпрати от моята поща](" + res2.mailto + ")" : "") : "Имейлът не е изпратен: " + ((j && j.error) || "грешка");
-    if (mem.enabled) await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { tool: "email.send" } }).catch(() => null);
+    if (mem.enabled) await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { tool: "email.send" }, tenantId }).catch(() => null);
     await remember(lastUser.text, out);
     return send(res, 200, { ok: true, text: out, transcript, actions: ["email.send" + (res2 && res2.sent ? "" : " ✗")], staff: true, ui: res2 && res2.need_setup ? { panel: "mail" } : null });
   }
@@ -940,7 +945,7 @@ module.exports = async (req, res) => {
         const task = String(lastUser && lastUser.text || "").slice(0, 300);
         ctx.choices = { question: "Кой клиент?", options: ctx.multi.items.map((c) => ({ label: [c.name, c.city || c.phone].filter(Boolean).join(" · "), message: task + " – клиент: " + c.name + " (client_id: " + c.id + ")" })) };
       }
-      if (ctx.staff && mem.enabled && lastUser) { await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { mode: mode || null, model: real || model.id } }).catch(() => null); if (caseId && mem.kase) await MEM.maybeSummarize(ctx.token, caseId, LLM).catch(() => null); }
+      if (ctx.staff && mem.enabled && lastUser) { await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { mode: mode || null, model: real || model.id }, tenantId }).catch(() => null); if (caseId && mem.kase) await MEM.maybeSummarize(ctx.token, caseId, LLM).catch(() => null); }
       if (lastUser) await remember(lastUser.text, out);
       /* бележка под отговора само когато наистина е отговорил друг доставчик (напр. лимитът на Gemini е изчерпан) */
       const note = n8nNote ? n8nNote + " – отговори " + model.name : ownNote ? ownNote + " – отговори " + model.name : model.provider !== chosen.provider ? (ownErr ? chosen.name + ": " + ownErr + " Отговори " + model.name + "." : quota ? "Лимитът на " + chosen.name + " е изчерпан – отговори " + model.name : chosen.name + " не отговори – отговори " + model.name) : null;

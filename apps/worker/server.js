@@ -51,6 +51,9 @@ function createServer(opts) {
     try {
       const url = new URL(req.url, "http://127.0.0.1");
       if (url.pathname === "/health") return send(res, 200, { ok: true, adapter: runtime.adapter.name });
+      if (url.pathname === "/api/memories") {
+        return require("../../api/_memories-http.js").handle(req, res);
+      }
       if (url.pathname === "/api/voice" || url.pathname === "/api/tts" || url.pathname === "/api/transcribe") {
         return routeVoice(req, res);
       }
