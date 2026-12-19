@@ -1,5 +1,7 @@
 import React from "react";
 import { ROLES, SKILLS } from "../../lib/consts.js";
+import { SubagentPanel } from "../dot/SubagentPanel.jsx";
+import { GroupRoom } from "../dot/GroupRoom.jsx";
 
 // Агенти = „Умения и роли“: the server modes of Ted (the same as on the website) and the built-in CRM skills.
 export default function AgentsPage({ S, setRole, openSkill }) {
@@ -13,6 +15,8 @@ export default function AgentsPage({ S, setRole, openSkill }) {
         <div className="grid-cards">{SKILLS.map((s) => <button key={s.id} className="gcard" onClick={() => openSkill(s.id)}><span className="em">{s.em}</span><span><b>{s.name}</b><small>{s.sub}</small></span></button>)}</div>
         <div className="info">Ролите са режимите на сървъра на Тед (същите като в сайта). С разрешени инструменти Real GPT получава текста на избраната роля като указание. Магазин за GPTs няма.</div>
       </div>
+      <SubagentPanel />
+      <GroupRoom />
     </div></div>
   );
 }

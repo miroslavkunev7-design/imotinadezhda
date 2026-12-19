@@ -26693,6 +26693,11 @@ async function handler(req, res) {
     const SBHTTP = require("./_sandbox-http.js");
     if (SBHTTP.matchesToolsAction(req)) return SBHTTP.handle(req, res);
   } catch (e) { /* keep CRM tools path if the sandbox module is unavailable */ }
+  /* Stage 09: subagents / coding runner / teammates on the same Hobby function. */
+  try {
+    const SAHTTP = require("./_subagents-http.js");
+    if (SAHTTP.matchesToolsAction(req)) return SAHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the subagent module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);
