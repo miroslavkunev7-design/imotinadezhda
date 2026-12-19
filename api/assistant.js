@@ -902,8 +902,10 @@ module.exports = async (req, res) => {
   /* експертната роля: избраната в чата или разпозната от въпроса (всички роли са вградени в „Чат с Тед“) */
   const mode = ctx.staff ? (String(b.mode || "").slice(0, 32) || MODES.detect(lastUser ? lastUser.text : "")) : "";
   const mem = ctx.staff ? await MEM.load(ctx.token, user.id, caseId, lastUser ? lastUser.text : "") : { enabled: false, facts: [], recent: [], related: [] };
-  const system = systemPrompt(ctx.staff, user || {}, b.page) + (ctx.staff ? MODES.ALL : "") + MODES.prompt(mode) + MEM.contextText(mem, user) + (caseId && mem.kase ? "\nТекущ case_id: " + caseId + " (подавай го на memory.remember за факти по казуса)." : "");
-  const convo = caseId && mem.kase && mem.recent.length ? MEM.historyMsgs(mem).concat(clean.slice(-1)) : clean;
+  const system = systemPrompt(ctx.staff, user || {}, b.page) + (ctx.staff ? MODES.ALL : "") + MODES.prompt(mode) + MEM.contextText(mem, user) + (caseId && mem.kase ? "\nТекущ case_id: " + caseId + " (подавай го на memory.remember за факти по казуса)." : "") + " " + require("../packages/ai/index.js").fencingAppendix();
+  const convoRaw = caseId && mem.kase && mem.recent.length ? MEM.historyMsgs(mem).concat(clean.slice(-1)) : clean;
+  const packed = require("../packages/ai/index.js").compact(convoRaw, { system, limitTokens: 24000, keepRecent: 8 });
+  const convo = packed.messages;
   const tools = declarations(ctx.staff);
   /* „Да“ след подготвен имейл → изпраща се веднага (без AI – бързо, без лимит, точно показаното) */
   const AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
@@ -930,7 +932,7 @@ module.exports = async (req, res) => {
     const left = T_END - Date.now(); if (left < 8000) break;
     let real = null;
     try {
-      const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(250000, left - 20000), onModel: (id) => { real = id; }, uid: user.id });
+      const text = await LLM.chat(model, { system, msgs: convo, tools, run: (c) => runTool(c, ctx), budgetMs: Math.min(250000, left - 20000), onModel: (id) => { real = id; }, uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }) });
       if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки.", actions: ctx.actions, staff: ctx.staff, model: model.id, ui: ctx.ui || null });
       const out = text || "Не успях да формулирам отговор – опитайте отново.";
       /* няколко клиента със същото име и моделът пита „кой“ без бутони → бутоните се правят тук, от реалния резултат */
