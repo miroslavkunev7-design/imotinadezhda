@@ -27,7 +27,9 @@ module.exports = async (req, res) => {
   if (fn === "connectors") return require("./_connectors.js")(req, res);
   const VOICE = require("./_voice-http.js");
   if (VOICE.isVoiceFn(fn) || VOICE.isAction(u.searchParams.get("action") || "")) {
-    return VOICE.handle(req, res, { fn });
+    return VOICE.handle(req, res, { fn, rateLimited: true });
   }
   return fn === "transcribe" ? transcribe(req, res) : tts(req, res);
 };
+
+module.exports.config = { api: { bodyParser: false } };

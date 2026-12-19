@@ -61,6 +61,17 @@ create table if not exists public.voice_events (
   created_at timestamptz default now()
 );
 
+create table if not exists public.voice_sessions (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  user_id uuid not null,
+  provider text,
+  model text,
+  expires_at timestamptz,
+  interrupted boolean default false,
+  created_at timestamptz default now()
+);
+
 create index if not exists idx_phone_calls_tenant on public.phone_calls (tenant_id);
 create index if not exists idx_phone_calls_tenant_user on public.phone_calls (tenant_id, user_id, created_at desc);
 create unique index if not exists idx_phone_calls_sid
@@ -75,6 +86,8 @@ create index if not exists idx_voice_memos_tenant on public.voice_memos (tenant_
 create index if not exists idx_voice_memos_tenant_user on public.voice_memos (tenant_id, user_id, created_at desc);
 create unique index if not exists idx_voice_events_dedup
   on public.voice_events (tenant_id, user_id, event_id);
+create index if not exists idx_voice_sessions_tenant_user
+  on public.voice_sessions (tenant_id, user_id, created_at desc);
 
 do $$
 begin
@@ -92,6 +105,8 @@ alter table public.voice_memos enable row level security;
 alter table public.voice_memos force row level security;
 alter table public.voice_events enable row level security;
 alter table public.voice_events force row level security;
+alter table public.voice_sessions enable row level security;
+alter table public.voice_sessions force row level security;
 
 drop policy if exists tenant_isolation_select on public.phone_calls;
 drop policy if exists tenant_isolation_insert on public.phone_calls;
@@ -125,10 +140,16 @@ create policy voice_event_user_select on public.voice_events
   for select to authenticated
   using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
 
+drop policy if exists voice_session_user_select on public.voice_sessions;
+create policy voice_session_user_select on public.voice_sessions
+  for select to authenticated
+  using (tenant_id = (select public.jwt_tenant_id()) and user_id = (select auth.uid()));
+
 revoke all on public.phone_calls from public;
 revoke all on public.meetings from public;
 revoke all on public.voice_memos from public;
 revoke all on public.voice_events from public;
+revoke all on public.voice_sessions from public;
 
 revoke all on public.phone_calls from authenticated, anon;
 grant select (id, tenant_id, user_id, to_number, purpose, status, duration_s, approval_id, created_at, updated_at)
@@ -150,6 +171,11 @@ grant select (id, tenant_id, user_id, event_id, kind, created_at)
   on public.voice_events to authenticated;
 grant all on public.voice_events to service_role;
 
+revoke all on public.voice_sessions from authenticated, anon;
+grant select (id, tenant_id, user_id, provider, model, expires_at, interrupted, created_at)
+  on public.voice_sessions to authenticated;
+grant all on public.voice_sessions to service_role;
+
 comment on column public.phone_calls.transcript is 'Call transcript. Service role only.';
 comment on column public.phone_calls.twilio_sid is 'Twilio Call SID. Service role only.';
 comment on column public.phone_calls.summary is 'Call summary. Service role only.';
@@ -159,3 +185,4 @@ comment on column public.meetings.recording_url is 'Recording URL. Service role 
 comment on column public.voice_memos.transcript is 'Memo transcript. Service role only.';
 comment on column public.voice_memos.storage_path is 'Storage path. Service role only.';
 comment on table public.voice_events is 'Stage 12 webhook/event dedup; writes are service_role.';
+comment on table public.voice_sessions is 'Stage 12 realtime session metadata without secrets or tokens.';

@@ -191,6 +191,11 @@ async function findByExternal(kind, externalId) {
         return cacheRow(meetings, { tenantId: row.tenant_id, userId: row.user_id }, row);
       }
     }
+    const rest = await restList("meetings?bot_id=eq." + encodeURIComponent(externalId) +
+      "&select=id,tenant_id,user_id,platform,status,bot_id,join_url,created_at,updated_at&limit=1");
+    if (rest[0] && P.isUuid(rest[0].tenant_id) && P.isUuid(rest[0].user_id)) {
+      return cacheRow(meetings, { tenantId: rest[0].tenant_id, userId: rest[0].user_id }, rest[0]);
+    }
   }
   return null;
 }
@@ -236,15 +241,16 @@ async function rememberEvent(ctx, eventId, kind) {
 async function persistCall(row) {
   if (!row) return row;
   if (P.isUuid(row.id) && P.isUuid(row.tenant_id) && P.isUuid(row.user_id)) {
-    const sql = "insert into public.phone_calls (id, tenant_id, user_id, to_number, purpose, status, twilio_sid, transcript, summary, duration_s, approval_id, created_at, updated_at) values (" +
+    const sql = "insert into public.phone_calls (id, tenant_id, user_id, to_number, purpose, status, twilio_sid, transcript, summary, duration_s, approval_id, fenced, created_at, updated_at) values (" +
       P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + P.sqlUuid(row.user_id) + "," +
       P.sqlText(row.to_number) + "," + P.sqlText(row.purpose) + "," + P.sqlText(row.status) + "," +
       P.sqlText(row.twilio_sid) + "," + P.sqlJson(row.transcript) + "," + P.sqlText(row.summary) + "," +
       (row.duration_s == null ? "null" : String(Number(row.duration_s) || 0)) + "," +
-      P.sqlUuid(row.approval_id) + "," + P.sqlText(row.created_at) + "::timestamptz," +
+      P.sqlUuid(row.approval_id) + "," + P.sqlText(row.fenced) + "," + P.sqlText(row.created_at) + "::timestamptz," +
       P.sqlText(row.updated_at || row.created_at) + "::timestamptz) " +
       "on conflict (id) do update set status = excluded.status, twilio_sid = coalesce(excluded.twilio_sid, public.phone_calls.twilio_sid), " +
       "transcript = coalesce(excluded.transcript, public.phone_calls.transcript), summary = coalesce(excluded.summary, public.phone_calls.summary), " +
+      "fenced = coalesce(excluded.fenced, public.phone_calls.fenced), " +
       "duration_s = coalesce(excluded.duration_s, public.phone_calls.duration_s), updated_at = excluded.updated_at " +
       "where public.phone_calls.tenant_id = excluded.tenant_id and public.phone_calls.user_id = excluded.user_id";
     P.psql(sql);
@@ -254,7 +260,7 @@ async function persistCall(row) {
       body: JSON.stringify({
         id: row.id, tenant_id: row.tenant_id, user_id: row.user_id, to_number: row.to_number,
         purpose: row.purpose, status: row.status, twilio_sid: row.twilio_sid, transcript: row.transcript,
-        summary: row.summary, duration_s: row.duration_s, approval_id: row.approval_id
+        summary: row.summary, duration_s: row.duration_s, approval_id: row.approval_id, fenced: row.fenced
       })
     }).catch(() => null);
   }
@@ -291,13 +297,14 @@ async function persistMeeting(row) {
 async function persistMemo(row) {
   if (!row) return row;
   if (P.isUuid(row.id) && P.isUuid(row.tenant_id) && P.isUuid(row.user_id)) {
-    const sql = "insert into public.voice_memos (id, tenant_id, user_id, storage_path, transcript, actions, status, created_at, updated_at) values (" +
+    const sql = "insert into public.voice_memos (id, tenant_id, user_id, storage_path, transcript, actions, status, fenced, created_at, updated_at) values (" +
       P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + P.sqlUuid(row.user_id) + "," +
       P.sqlText(row.storage_path) + "," + P.sqlText(row.transcript) + "," + P.sqlJson(row.actions) + "," +
-      P.sqlText(row.status) + "," + P.sqlText(row.created_at) + "::timestamptz," +
+      P.sqlText(row.status) + "," + P.sqlText(row.fenced) + "," + P.sqlText(row.created_at) + "::timestamptz," +
       P.sqlText(row.updated_at || row.created_at) + "::timestamptz) " +
       "on conflict (id) do update set transcript = coalesce(excluded.transcript, public.voice_memos.transcript), " +
-      "actions = coalesce(excluded.actions, public.voice_memos.actions), status = excluded.status, updated_at = excluded.updated_at " +
+      "actions = coalesce(excluded.actions, public.voice_memos.actions), fenced = coalesce(excluded.fenced, public.voice_memos.fenced), " +
+      "status = excluded.status, updated_at = excluded.updated_at " +
       "where public.voice_memos.tenant_id = excluded.tenant_id and public.voice_memos.user_id = excluded.user_id";
     P.psql(sql);
     await P.sbRest("voice_memos?on_conflict=id", {
@@ -305,7 +312,7 @@ async function persistMemo(row) {
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({
         id: row.id, tenant_id: row.tenant_id, user_id: row.user_id, storage_path: row.storage_path,
-        transcript: row.transcript, actions: row.actions, status: row.status
+        transcript: row.transcript, actions: row.actions, status: row.status, fenced: row.fenced
       })
     }).catch(() => null);
   }
@@ -318,5 +325,45 @@ module.exports = {
   publicCall, publicMeeting, publicMemo,
   cacheRow, loadCalls, loadMeetings, loadMemos,
   findByExternal, seenEvent, rememberEvent,
-  persistCall, persistMeeting, persistMemo
+  persistCall, persistMeeting, persistMemo,
+  persistSession, loadSessionMeta
 };
+
+async function persistSession(row) {
+  if (!row || !P.isUuid(row.id) || !P.isUuid(row.tenant_id) || !P.isUuid(row.user_id)) return row;
+  P.psql("insert into public.voice_sessions (id, tenant_id, user_id, provider, model, expires_at, interrupted, created_at) values (" +
+    P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + P.sqlUuid(row.user_id) + "," +
+    P.sqlText(row.provider) + "," + P.sqlText(row.model) + "," + P.sqlText(row.expires_at) + "::timestamptz," +
+    (row.interrupted ? "true" : "false") + "," + P.sqlText(row.created_at) + "::timestamptz) " +
+    "on conflict (id) do update set interrupted = excluded.interrupted, expires_at = excluded.expires_at " +
+    "where public.voice_sessions.tenant_id = excluded.tenant_id and public.voice_sessions.user_id = excluded.user_id");
+  await P.sbRest("voice_sessions?on_conflict=id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      id: row.id, tenant_id: row.tenant_id, user_id: row.user_id, provider: row.provider,
+      model: row.model, expires_at: row.expires_at, interrupted: !!row.interrupted
+    })
+  }).catch(() => null);
+  return row;
+}
+
+async function loadSessionMeta(ctx, sessionId) {
+  if (!ctx || !sessionId) return null;
+  const mem = sessions.get(keyOf(ctx, sessionId));
+  if (mem && owns(ctx, mem)) return mem;
+  if (!P.isUuid(ctx.tenantId) || !P.isUuid(ctx.userId) || !P.isUuid(sessionId)) return null;
+  const sql = "select id, tenant_id, user_id, provider, model, expires_at, interrupted, created_at from public.voice_sessions where id = " +
+    P.sqlUuid(sessionId) + " and tenant_id = " + P.sqlUuid(ctx.tenantId) + " and user_id = " + P.sqlUuid(ctx.userId) + " limit 1";
+  const pg = P.psql(sql);
+  if (pg.ok && String(pg.stdout || "").trim()) {
+    const row = parsePgRows(pg.stdout, ["id", "tenant_id", "user_id", "provider", "model", "expires_at", "interrupted", "created_at"])[0];
+    if (row) return cacheRow(sessions, ctx, row);
+  }
+  const rest = await restList("voice_sessions?id=eq." + encodeURIComponent(sessionId) +
+    "&tenant_id=eq." + encodeURIComponent(ctx.tenantId) +
+    "&user_id=eq." + encodeURIComponent(ctx.userId) +
+    "&select=id,tenant_id,user_id,provider,model,expires_at,interrupted,created_at&limit=1");
+  if (rest[0]) return cacheRow(sessions, ctx, rest[0]);
+  return null;
+}

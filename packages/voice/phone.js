@@ -20,7 +20,29 @@ function fromNumber() {
   return process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_FROM || process.env.TWILIO_PHONE || "";
 }
 
+function sanitizeParams(src) {
+  const out = Object.create(null);
+  if (!src || typeof src !== "object" || Array.isArray(src) || Buffer.isBuffer(src)) return out;
+  Object.keys(src).forEach((k) => {
+    if (!k || k === "__proto__" || k === "constructor" || k === "prototype") return;
+    const v = src[k];
+    if (v == null) out[k] = "";
+    else if (typeof v === "object") return;
+    else out[k] = String(v);
+  });
+  return out;
+}
+
+function rawEmpty(rawBody) {
+  if (rawBody == null) return true;
+  if (Buffer.isBuffer(rawBody)) return rawBody.length === 0;
+  return String(rawBody).length === 0;
+}
+
 function parseForm(rawBody) {
+  if (rawBody && typeof rawBody === "object" && !Buffer.isBuffer(rawBody) && !Array.isArray(rawBody)) {
+    return sanitizeParams(rawBody);
+  }
   const text = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : String(rawBody || "");
   const out = Object.create(null);
   if (!text) return out;
@@ -77,7 +99,10 @@ function verify(rawBody, headers, opts) {
   }
   const sig = C.header(headers, "x-twilio-signature");
   if (!sig) return { ok: false, status: 401, error: "missing_signature" };
-  const params = parseForm(rawBody);
+  let params = parseForm(rawBody);
+  if (rawEmpty(rawBody) && opts && opts.body && typeof opts.body === "object" && !Buffer.isBuffer(opts.body)) {
+    params = sanitizeParams(opts.body);
+  }
   const url = webhookUrl(Object.assign({}, opts || {}, { headers: headers || (opts && opts.headers) }));
   const expected = C.hmacB64(token, signedPayload(url, params), "sha1");
   if (!C.safeEqual(sig, expected)) return { ok: false, status: 401, error: "invalid_signature" };
@@ -104,6 +129,14 @@ function callArgs(input) {
   };
 }
 
+function twilioCreds() {
+  return {
+    sid: process.env.TWILIO_ACCOUNT_SID || "",
+    token: process.env.TWILIO_AUTH_TOKEN || "",
+    from: fromNumber()
+  };
+}
+
 async function requireApprovedCall(ctx, input) {
   const args = callArgs(input);
   if (!args.to) return { ok: false, error: "missing_to" };
@@ -119,28 +152,64 @@ async function requireApprovedCall(ctx, input) {
   if (!rec) return { ok: false, error: "approval_required" };
   if (rec.tenant_id !== ctx.tenantId || rec.userId !== ctx.userId) return { ok: false, error: "forbidden" };
   if (rec.state !== "approved" && rec.state !== "resumed") return { ok: false, error: "approval_required", state: rec.state };
-  const consumed = await SAFETY.consumeApproval(ctx, "phone.call", args, approvalId);
+  return { ok: true, pendingConsume: true, approvalId, args, approval: rec };
+}
+
+async function consumeApprovedCall(ctx, gate) {
+  const consumed = await SAFETY.consumeApproval(ctx, "phone.call", gate.args, gate.approvalId);
   if (!consumed.ok) return { ok: false, error: consumed.error || "approval_required" };
-  return { ok: true, approval: consumed.record, args };
+  return { ok: true, approval: consumed.record, args: gate.args };
+}
+
+function xmlEscape(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }
 
 function twiml() {
   const relay = process.env.TWILIO_CONVERSATION_RELAY_URL || process.env.TED_VOICE_RELAY_URL || "";
   if (relay) {
     return '<?xml version="1.0" encoding="UTF-8"?><Response><Connect><ConversationRelay url="' +
-      String(relay).replace(/"/g, "") + '" /></Connect></Response>';
+      xmlEscape(relay) + '" /></Connect></Response>';
   }
   return '<?xml version="1.0" encoding="UTF-8"?><Response><Say language="bg-BG">Тед се свърза. Моля, изчакайте.</Say></Response>';
+}
+
+const TERMINAL = /^(completed|failed|busy|no-answer|canceled)$/i;
+
+function wantsTwiml(params) {
+  const src = String((params && params.CallbackSource) || "");
+  const status = String((params && params.CallStatus) || "");
+  if (src === "call-progress-events") return false;
+  if (TERMINAL.test(status)) return false;
+  return true;
+}
+
+function twimlUrl(statusUrl) {
+  if (process.env.TWILIO_VOICE_TWIML_URL) return process.env.TWILIO_VOICE_TWIML_URL;
+  const base = String(statusUrl || "");
+  if (/fn=phone_webhook/.test(base)) return base.replace("fn=phone_webhook", "fn=twiml");
+  if (/\/api\/voice\/phone\/?$/.test(base)) return base.replace(/\/phone\/?$/, "/twiml");
+  return base;
 }
 
 async function placeCall(ctx, input) {
   if (!P.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const gate = await requireApprovedCall(ctx, input || {});
   if (!gate.ok) return gate;
-  const sid = process.env.TWILIO_ACCOUNT_SID || "";
-  const token = process.env.TWILIO_AUTH_TOKEN || "";
-  const from = fromNumber();
+  const creds = twilioCreds();
+  const sid = creds.sid;
+  const token = creds.token;
+  const from = creds.from;
   if (!sid || !token || !from) return { ok: false, status: 501, error: "not_implemented" };
+  const consumed = await consumeApprovedCall(ctx, gate);
+  if (!consumed.ok) return consumed;
+  gate.approval = consumed.approval;
+  gate.args = consumed.args;
   const now = new Date().toISOString();
   const row = {
     id: STORE.rid(),
@@ -161,7 +230,7 @@ async function placeCall(ctx, input) {
   try {
     const voiceUrl = process.env.TWILIO_VOICE_WEBHOOK_URL || process.env.TWILIO_WEBHOOK_URL || "";
     const body = new URLSearchParams({ To: gate.args.to, From: from });
-    if (voiceUrl) body.set("Url", voiceUrl);
+    if (voiceUrl) body.set("Url", twimlUrl(voiceUrl));
     else body.set("Twiml", twiml());
     if (voiceUrl) body.set("StatusCallback", voiceUrl);
     const auth = Buffer.from(sid + ":" + token).toString("base64");
@@ -202,8 +271,9 @@ async function handleWebhook(rawBody, headers, opts) {
     const status = P.isProd() && !HOOKS.mappingConfigured() ? 503 : 401;
     return { ok: false, status, error: status === 503 ? "webhook_unmapped" : "tenant_unresolved" };
   }
+  const xml = wantsTwiml(params) ? twiml() : null;
   if (eventId && await STORE.seenEvent(ctx, "call:" + eventId + ":" + (params.CallStatus || params.EventType || "evt"))) {
-    return { ok: true, duplicate: true };
+    return { ok: true, duplicate: true, twiml: xml };
   }
   if (eventId) await STORE.rememberEvent(ctx, "call:" + eventId + ":" + (params.CallStatus || params.EventType || "evt"), "phone");
   let row = existing;
@@ -232,7 +302,7 @@ async function handleWebhook(rawBody, headers, opts) {
   row.updated_at = new Date().toISOString();
   STORE.cacheRow(STORE.calls, ctx, row);
   await STORE.persistCall(row);
-  return { ok: true, call: STORE.publicCall(row), twiml: params.CallStatus ? null : twiml(), fenced: row.fenced || null };
+  return { ok: true, call: STORE.publicCall(row), twiml: xml, fenced: row.fenced || null };
 }
 
 async function listCalls(ctx) {
@@ -243,5 +313,6 @@ async function listCalls(ctx) {
 
 module.exports = {
   verify, parseForm, signedPayload, webhookUrl, fromNumber,
-  placeCall, handleWebhook, listCalls, requireApprovedCall, setFetch, twiml
+  placeCall, handleWebhook, listCalls, requireApprovedCall, setFetch, twiml,
+  sanitizeParams, wantsTwiml, xmlEscape, twimlUrl
 };

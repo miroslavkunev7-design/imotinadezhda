@@ -100,6 +100,7 @@ async function mintSession(ctx, input) {
         created_at: new Date(deps.now()).toISOString()
       };
       STORE.sessions.set(STORE.keyOf(ctx, row.id), row);
+      await STORE.persistSession(row);
       const out = publicSession(row);
       if (leakCheck(out)) return { ok: false, status: 500, error: "secret_leak_blocked" };
       return out;
@@ -124,6 +125,7 @@ async function mintSession(ctx, input) {
       created_at: new Date(deps.now()).toISOString()
     };
     STORE.sessions.set(STORE.keyOf(ctx, row.id), row);
+    await STORE.persistSession(row);
     const out = publicSession(row);
     if (leakCheck(out)) return { ok: false, status: 500, error: "secret_leak_blocked" };
     return out;
@@ -138,6 +140,12 @@ function loadSession(ctx, sessionId) {
   return row;
 }
 
+async function loadSessionAsync(ctx, sessionId) {
+  const mem = loadSession(ctx, sessionId);
+  if (mem) return mem;
+  return STORE.loadSessionMeta(ctx, sessionId);
+}
+
 function markSpeaking(ctx, sessionId, speaking) {
   const row = loadSession(ctx, sessionId);
   if (!row) return { ok: false, error: "not_found" };
@@ -146,13 +154,30 @@ function markSpeaking(ctx, sessionId, speaking) {
   return { ok: true, speaking: row.speaking };
 }
 
-function interrupt(ctx, sessionId) {
+async function interrupt(ctx, sessionId) {
   const t0 = deps.now();
-  const row = loadSession(ctx, sessionId);
-  if (!row) return { ok: false, error: "not_found" };
+  if (!P.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  let row = await loadSessionAsync(ctx, sessionId);
+  if (!row) {
+    const foreign = [...STORE.sessions.values()].find((s) => s.id === sessionId);
+    if (foreign && (foreign.tenant_id !== ctx.tenantId || foreign.user_id !== ctx.userId)) {
+      return { ok: false, error: "not_found" };
+    }
+    row = {
+      id: sessionId || STORE.rid(),
+      tenant_id: ctx.tenantId,
+      user_id: ctx.userId,
+      provider: "unknown",
+      speaking: false,
+      interrupted: true,
+      created_at: new Date(deps.now()).toISOString()
+    };
+    STORE.sessions.set(STORE.keyOf(ctx, row.id), row);
+  }
   row.interrupted = true;
   row.speaking = false;
   row.interrupted_at = t0;
+  await STORE.persistSession(row).catch(() => null);
   const latency = deps.now() - t0;
   return { ok: true, interrupted: true, latency_ms: latency, barge_in_ms: BARGE_IN_MS, within_budget: latency < BARGE_IN_MS };
 }
@@ -183,8 +208,8 @@ async function handleToolCall(ctx, input) {
   return { ok: true, allowed: true, tool, decision: gate.decision || "allow" };
 }
 
-function sessionStatus(ctx, sessionId) {
-  const row = loadSession(ctx, sessionId);
+async function sessionStatus(ctx, sessionId) {
+  const row = await loadSessionAsync(ctx, sessionId);
   if (!row) return { ok: false, error: "not_found" };
   return {
     ok: true,

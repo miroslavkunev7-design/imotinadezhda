@@ -53,8 +53,17 @@ function queryOf(req) {
 }
 
 async function readRaw(req) {
-  if (typeof req.rawBody === "string" || Buffer.isBuffer(req.rawBody)) return Buffer.from(req.rawBody);
-  if (req.body !== undefined && (typeof req.body === "string" || Buffer.isBuffer(req.body))) return Buffer.from(req.body);
+  if (typeof req.rawBody === "string" || Buffer.isBuffer(req.rawBody)) {
+    const kept = Buffer.from(req.rawBody);
+    if (kept.length) return kept;
+  }
+  if (req.body !== undefined && (typeof req.body === "string" || Buffer.isBuffer(req.body))) {
+    const kept = Buffer.from(req.body);
+    if (kept.length) {
+      req.rawBody = kept;
+      return kept;
+    }
+  }
   if (!req.readableEnded && req.readable !== false) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
@@ -159,7 +168,8 @@ async function handle(req, res, opts) {
   const q = queryOf(req);
   let action = String(q.get("action") || options.action || options.defaultAction || "").trim();
   const fn = String(q.get("fn") || options.fn || "").trim();
-  if (!action && fn) action = actionFromFn(fn);
+  const fnAction = actionFromFn(fn);
+  if (!action && PUBLIC.test(fnAction)) action = fnAction;
 
   const publicInbound = PUBLIC.test(action);
   let raw = null;
@@ -167,12 +177,25 @@ async function handle(req, res, opts) {
   if (publicInbound) {
     raw = await readRaw(req);
     body = typeof req.body === "object" && req.body && !Buffer.isBuffer(req.body) ? req.body : {};
+    if ((!raw || !raw.length) && typeof req.body === "string") raw = Buffer.from(req.body);
   } else if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
     try { body = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "invalid_json" }); }
     action = action || String((body && body.action) || "").trim();
   }
+  if (!action && fnAction) action = fnAction;
 
   if (action === "voice_twiml") {
+    if (!raw) raw = await readRaw(req);
+    if (!body || !Object.keys(body).length) {
+      body = typeof req.body === "object" && req.body && !Buffer.isBuffer(req.body) ? req.body : {};
+    }
+    const verified = ENGINE.PHONE.verify(raw, req.headers || {}, {
+      url: requestUrl(req),
+      headers: req.headers || {},
+      path: req.url || "",
+      body
+    });
+    if (!verified.ok) return send(res, statusOf(verified), verified);
     return sendXml(res, 200, ENGINE.PHONE.twiml());
   }
 
@@ -181,22 +204,25 @@ async function handle(req, res, opts) {
       ctx: testCtx(req, body),
       url: requestUrl(req),
       headers: req.headers || {},
-      path: req.url || ""
+      path: req.url || "",
+      body
     });
     if (out && out.twiml && out.ok) return sendXml(res, 200, out.twiml);
     return send(res, statusOf(out), Object.assign({ ok: out && out.ok !== false }, out));
   }
 
   if (action === "meeting_webhook") {
-    const out = await ENGINE.MEETINGS.handleWebhook(raw, req.headers || {}, { ctx: testCtx(req, body) });
+    const out = await ENGINE.MEETINGS.handleWebhook(raw, req.headers || {}, { ctx: testCtx(req, body), body, raw });
     return send(res, statusOf(out), Object.assign({ ok: out && out.ok !== false }, out));
   }
 
   const ctx = await resolveCtx(req, body, options);
   if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });
   if (ctx.forbidden) return send(res, 403, { ok: false, error: "forbidden" });
-  const limited = SAFETY.rateLimit.check({ tenantId: ctx.tenantId, userId: ctx.userId, bucket: "voice" });
-  if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
+  if (!options.rateLimited) {
+    const limited = SAFETY.rateLimit.check({ tenantId: ctx.tenantId, userId: ctx.userId, bucket: "voice" });
+    if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
+  }
   try {
     const out = await dispatch(ctx, action, body);
     return send(res, statusOf(out), Object.assign({ ok: out && out.ok !== false }, out));

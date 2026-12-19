@@ -74,16 +74,18 @@ async function transcribe(buf, mime) {
 async function saveMemo(ctx, input) {
   if (!P.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const src = input && typeof input === "object" ? input : {};
-  const mime = String(src.mime || "audio/webm");
+  const mime = String(src.mime || "audio/webm").split(";")[0].trim();
   const buf = decodeAudio(src.data);
   if (!buf || !buf.length) return { ok: false, error: "missing_audio" };
-  if (!/^audio\//.test(mime)) return { ok: false, error: "invalid_mime" };
+  if (!/^audio\/[a-z0-9.+-]+$/i.test(mime)) return { ok: false, error: "invalid_mime" };
+  if (buf.length > 4 * 1024 * 1024) return { ok: false, error: "audio_too_large" };
   const now = new Date().toISOString();
+  const id = STORE.rid();
   const row = {
-    id: STORE.rid(),
+    id,
     tenant_id: ctx.tenantId,
     user_id: ctx.userId,
-    storage_path: src.storage_path || ("memos/" + ctx.tenantId + "/" + ctx.userId),
+    storage_path: "memos/" + ctx.tenantId + "/" + ctx.userId + "/" + id,
     transcript: null,
     actions: [],
     status: "uploaded",
@@ -99,47 +101,52 @@ async function saveMemo(ctx, input) {
     await STORE.persistMemo(row);
     return heard;
   }
-  const fenced = FENCE.fence("voice_memo", heard.text);
-  const actions = MEET.extractActions(heard.text);
-  row.transcript = heard.text;
+  const injection = FENCE.looksLikeInjection(heard.text);
+  const safe = FENCE.neutralize(heard.text);
+  const fenced = FENCE.fence("voice_memo", safe);
+  const actions = injection ? [] : MEET.extractActions(safe);
+  row.transcript = safe;
   row.fenced = fenced;
   row.actions = actions;
-  row.status = "transcribed";
+  row.status = injection ? "quarantined" : "transcribed";
   row.updated_at = new Date().toISOString();
   await STORE.persistMemo(row);
-  const memCtx = {
-    tenantId: ctx.tenantId,
-    userId: ctx.userId,
-    store: process.env.TED_MEMORY_STORE || undefined,
-    forceLocalEmbed: true
-  };
   const memories = [];
-  if (heard.text) {
-    const mem = await MEMORY.persistMemory(memCtx, {
-      kind: "episode",
-      content: "Гласова бележка: " + heard.text.slice(0, 800),
-      source: "voice_memo",
-      mem_key: "memo_" + row.id
-    }).catch(() => null);
-    if (mem && mem.memory) memories.push(mem.memory.id);
-  }
-  for (let i = 0; i < actions.length; i++) {
-    const mem = await MEMORY.persistMemory(memCtx, {
-      kind: "workstream",
-      content: "Задача от бележка: " + actions[i].title,
-      source: "voice_memo",
-      mem_key: "memo_action_" + row.id + "_" + i
-    }).catch(() => null);
-    if (mem && mem.memory) memories.push(mem.memory.id);
+  if (!injection) {
+    const memCtx = {
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      store: process.env.TED_MEMORY_STORE || undefined,
+      forceLocalEmbed: true
+    };
+    if (safe) {
+      const mem = await MEMORY.persistMemory(memCtx, {
+        kind: "episode",
+        content: "Гласова бележка: " + safe.slice(0, 800),
+        source: "voice_memo",
+        mem_key: "memo_" + row.id
+      }).catch(() => null);
+      if (mem && mem.memory) memories.push(mem.memory.id);
+    }
+    for (let i = 0; i < actions.length; i++) {
+      const mem = await MEMORY.persistMemory(memCtx, {
+        kind: "workstream",
+        content: "Задача от бележка: " + actions[i].title,
+        source: "voice_memo",
+        mem_key: "memo_action_" + row.id + "_" + i
+      }).catch(() => null);
+      if (mem && mem.memory) memories.push(mem.memory.id);
+    }
   }
   return {
     ok: true,
     memo: STORE.publicMemo(row),
-    text: heard.text,
+    text: safe,
     fenced,
     actions,
     provider: heard.provider,
-    memories
+    memories,
+    quarantined: !!injection
   };
 }
 
