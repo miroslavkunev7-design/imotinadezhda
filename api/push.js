@@ -166,6 +166,10 @@ module.exports = async (req, res) => {
     if (req.method !== "POST") return send(res, 405, { ok: false, error: "POST only" });
     let b = {}; try { b = await readBody(req); } catch (e) { b = {}; }
     const act = b.action || action;
+    if (act === "push_notify" || act === "channel_send") {
+      req.body = b;
+      return require("./_channels-http.js").handle(req, res, { action: act === "channel_send" ? "channel_send" : "push_notify" });
+    }
     /* планировчик */
     if (act === "tick" && req.headers["x-cron-key"] && process.env.CRON_SECRET && req.headers["x-cron-key"] === process.env.CRON_SECRET) return send(res, 200, Object.assign({ ok: true, by: "cron" }, await tick()));
     const auth = String(req.headers["authorization"] || ""), token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
