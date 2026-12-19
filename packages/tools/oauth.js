@@ -1,0 +1,280 @@
+// OAuth 2.1 with PKCE (S256), HMAC-signed state and nonce. Tokens never leave this module unencrypted.
+"use strict";
+
+const crypto = require("crypto");
+const zlib = require("zlib");
+
+const pending = new Map();
+const handoff = new Map();
+const PENDING_TTL_MS = 10 * 60 * 1000;
+
+const PROVIDERS = {
+  notion: {
+    id: "notion",
+    name: "Notion",
+    authorizeUrl: "https://api.notion.com/v1/oauth/authorize",
+    tokenUrl: "https://api.notion.com/v1/oauth/token",
+    scopes: [],
+    clientIdEnv: "NOTION_CLIENT_ID",
+    clientSecretEnv: "NOTION_CLIENT_SECRET",
+    extraAuth: { owner: "user" }
+  }
+};
+
+function isProd() {
+  return !!(process.env.VERCEL || process.env.NODE_ENV === "production");
+}
+
+function oauthSecret() {
+  const s = process.env.CONNECTORS_SECRET || process.env.TED_OAUTH_SECRET || "";
+  if (s) return s;
+  if (isProd()) return "";
+  return process.env.SUPABASE_SERVICE_ROLE_KEY || "ted-dot-dev-oauth";
+}
+
+function b64url(buf) {
+  return Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function randomUrl(bytes) {
+  return b64url(crypto.randomBytes(bytes || 32));
+}
+
+function pkcePair() {
+  const verifier = randomUrl(32);
+  const challenge = b64url(crypto.createHash("sha256").update(verifier).digest());
+  return { verifier, challenge, method: "S256" };
+}
+
+function providerOf(id) {
+  return PROVIDERS[String(id || "").toLowerCase()] || null;
+}
+
+function clientId(provider) {
+  const p = providerOf(provider);
+  if (!p) return "";
+  return String(process.env[p.clientIdEnv] || process.env.TED_OAUTH_CLIENT_ID || (isProd() ? "" : "ted-dot-dev"));
+}
+
+function clientSecret(provider) {
+  const p = providerOf(provider);
+  if (!p) return "";
+  return String(process.env[p.clientSecretEnv] || process.env.TED_OAUTH_CLIENT_SECRET || "");
+}
+
+function defaultRedirect() {
+  return String(process.env.TED_OAUTH_REDIRECT || "https://imotinadezhda.bg/api/tools?action=oauth_callback");
+}
+
+function allowedRedirect(raw) {
+  let u;
+  try { u = new URL(String(raw || defaultRedirect())); } catch (e) { return null; }
+  const allowed = [
+    "https://imotinadezhda.bg",
+    "https://www.imotinadezhda.bg"
+  ];
+  if (process.env.TED_OAUTH_REDIRECT) {
+    try { allowed.push(new URL(process.env.TED_OAUTH_REDIRECT).origin); } catch (e) {}
+  }
+  if (!isProd()) {
+    allowed.push("http://127.0.0.1");
+    allowed.push("http://localhost");
+  }
+  if (allowed.indexOf(u.origin) === -1) return null;
+  if (u.protocol !== "https:" && isProd()) return null;
+  return u.toString();
+}
+
+function prune() {
+  const now = Date.now();
+  for (const [k, v] of pending) if (!v || v.expires < now) pending.delete(k);
+  for (const [k, v] of handoff) if (!v || v.expires < now) handoff.delete(k);
+}
+
+function signState(payload) {
+  const secret = oauthSecret();
+  if (!secret) return null;
+  const body = b64url(Buffer.from(JSON.stringify(payload)));
+  const sig = b64url(crypto.createHmac("sha256", secret).update(body).digest());
+  return body + "." + sig;
+}
+
+function verifyState(state) {
+  const secret = oauthSecret();
+  if (!secret) return { ok: false, error: "oauth_secret_missing" };
+  const raw = String(state || "");
+  const i = raw.lastIndexOf(".");
+  if (i < 8) return { ok: false, error: "invalid_state" };
+  const body = raw.slice(0, i);
+  const sig = raw.slice(i + 1);
+  const expect = b64url(crypto.createHmac("sha256", secret).update(body).digest());
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false, error: "invalid_state" };
+  let payload;
+  try { payload = JSON.parse(Buffer.from(body.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")); }
+  catch (e) { return { ok: false, error: "invalid_state" }; }
+  if (!payload || !payload.tenantId || !payload.userId || !payload.provider || !payload.exp) {
+    return { ok: false, error: "invalid_state" };
+  }
+  if (Number(payload.exp) < Date.now()) return { ok: false, error: "expired_state" };
+  return { ok: true, payload };
+}
+
+function startConnect(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const provider = providerOf(src.provider || "notion");
+  if (!provider) return { ok: false, error: "unknown_provider" };
+  if (!src.tenantId || !src.userId) return { ok: false, error: "tenant_user_required" };
+  if (!oauthSecret()) return { ok: false, error: "oauth_secret_missing" };
+  prune();
+  const pkce = pkcePair();
+  const nonce = randomUrl(16);
+  const redirectUri = allowedRedirect(src.redirectUri || defaultRedirect());
+  if (!redirectUri) return { ok: false, error: "redirect_not_allowed" };
+  const exp = Date.now() + PENDING_TTL_MS;
+  const state = signState({
+    tenantId: src.tenantId,
+    userId: src.userId,
+    connectorId: src.connectorId || null,
+    provider: provider.id,
+    nonce,
+    exp
+  });
+  if (!state) return { ok: false, error: "oauth_secret_missing" };
+  pending.set(nonce, {
+    state,
+    nonce,
+    verifier: pkce.verifier,
+    challenge: pkce.challenge,
+    provider: provider.id,
+    tenantId: src.tenantId,
+    userId: src.userId,
+    connectorId: src.connectorId || null,
+    redirectUri,
+    expires: exp
+  });
+  const u = new URL(provider.authorizeUrl);
+  u.searchParams.set("client_id", clientId(provider.id) || "missing");
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("redirect_uri", redirectUri);
+  u.searchParams.set("state", state);
+  u.searchParams.set("code_challenge", pkce.challenge);
+  u.searchParams.set("code_challenge_method", "S256");
+  u.searchParams.set("nonce", nonce);
+  Object.keys(provider.extraAuth || {}).forEach((k) => u.searchParams.set(k, provider.extraAuth[k]));
+  return {
+    ok: true,
+    provider: provider.id,
+    name: provider.name,
+    authorizeUrl: u.toString(),
+    state,
+    nonce,
+    code_challenge: pkce.challenge,
+    code_challenge_method: "S256",
+    redirect_uri: redirectUri
+  };
+}
+
+function takePending(state, tenantId, userId) {
+  prune();
+  if (!tenantId || !userId) return { ok: false, error: "tenant_user_required" };
+  const verified = verifyState(state);
+  if (!verified.ok) return verified;
+  const p = verified.payload;
+  if (p.tenantId !== tenantId) return { ok: false, error: "tenant_mismatch" };
+  if (p.userId !== userId) return { ok: false, error: "user_mismatch" };
+  const rec = pending.get(p.nonce);
+  if (!rec) return { ok: false, error: "invalid_state" };
+  if (rec.expires < Date.now()) {
+    pending.delete(p.nonce);
+    return { ok: false, error: "expired_state" };
+  }
+  pending.delete(p.nonce);
+  return { ok: true, pending: rec };
+}
+
+function peekPending(state) {
+  prune();
+  const verified = verifyState(state);
+  if (!verified.ok) return null;
+  return pending.get(verified.payload.nonce) || null;
+}
+
+function stashHandoff(state, code) {
+  const verified = verifyState(state);
+  if (!verified.ok) return verified;
+  handoff.set(verified.payload.nonce, { state, code: String(code || ""), expires: verified.payload.exp, payload: verified.payload });
+  return { ok: true, payload: verified.payload };
+}
+
+function takeHandoff(state) {
+  prune();
+  const verified = verifyState(state);
+  if (!verified.ok) return verified;
+  const row = handoff.get(verified.payload.nonce);
+  if (!row) return { ok: false, error: "invalid_state" };
+  handoff.delete(verified.payload.nonce);
+  return { ok: true, code: row.code, payload: verified.payload };
+}
+
+function deriveKey(tenantId, userId) {
+  const base = oauthSecret();
+  if (!base) throw new Error("oauth_secret_missing");
+  return crypto.createHash("sha256").update("ted-oauth|" + base + "|" + tenantId + "|" + userId).digest();
+}
+
+function seal(tenantId, userId, obj) {
+  const k = deriveKey(tenantId, userId);
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv("aes-256-gcm", k, iv);
+  const data = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(obj)))), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), data]);
+}
+
+function unseal(tenantId, userId, blob) {
+  try {
+    const b = Buffer.isBuffer(blob) ? blob : Buffer.from(String(blob || ""), "base64");
+    const d = crypto.createDecipheriv("aes-256-gcm", deriveKey(tenantId, userId), b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    return JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString("utf8"));
+  } catch (e) { return null; }
+}
+
+function publicConnect(started) {
+  if (!started || !started.ok) return started;
+  return {
+    ok: true,
+    provider: started.provider,
+    name: started.name,
+    authorizeUrl: started.authorizeUrl,
+    state: started.state,
+    nonce: started.nonce,
+    code_challenge: started.code_challenge,
+    code_challenge_method: started.code_challenge_method,
+    redirect_uri: started.redirect_uri
+  };
+}
+
+function resetOAuth() { pending.clear(); handoff.clear(); }
+
+module.exports = {
+  PROVIDERS,
+  pkcePair,
+  startConnect,
+  takePending,
+  peekPending,
+  verifyState,
+  stashHandoff,
+  takeHandoff,
+  seal,
+  unseal,
+  publicConnect,
+  resetOAuth,
+  defaultRedirect,
+  allowedRedirect,
+  clientId,
+  clientSecret,
+  oauthSecret,
+  isProd
+};

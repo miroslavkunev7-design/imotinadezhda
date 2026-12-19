@@ -1,5 +1,6 @@
 // Standalone Ted Dot runtime. Does not replace Vercel api/voice.js until this server is deployed.
-// Routes: GET /api/stream/:taskId, WS /api/control, POST /api/tasks, voice demux.
+// Routes: GET /api/stream/:taskId, WS /api/control, POST /api/tasks, voice demux,
+// GET /api/marketplace, POST /api/connectors/:id/connect, GET /api/skills.
 "use strict";
 
 const http = require("http");
@@ -53,6 +54,20 @@ function createServer(opts) {
       if (url.pathname === "/health") return send(res, 200, { ok: true, adapter: runtime.adapter.name });
       if (url.pathname === "/api/memories") {
         return require("../../api/_memories-http.js").handle(req, res);
+      }
+      if (url.pathname === "/api/marketplace") {
+        req.url = "/api/marketplace?action=marketplace" + (url.search ? "&" + url.search.slice(1) : "");
+        return require("../../api/_gateway-http.js").handle(req, res, { action: "marketplace", allowStdio: true });
+      }
+      const connectorConnect = url.pathname.match(/^\/api\/connectors\/([^/]+)\/connect$/);
+      if (connectorConnect && (req.method === "POST" || req.method === "GET")) {
+        const id = decodeURIComponent(connectorConnect[1]);
+        req.url = "/api/connectors/" + encodeURIComponent(id) + "/connect?action=connector_connect&id=" + encodeURIComponent(id);
+        return require("../../api/_gateway-http.js").handle(req, res, { action: "connector_connect", allowStdio: true });
+      }
+      if (url.pathname === "/api/skills") {
+        req.url = "/api/skills?action=skills" + (url.search ? "&" + url.search.slice(1) : "");
+        return require("../../api/_gateway-http.js").handle(req, res, { action: "skills", allowStdio: true });
       }
       if (url.pathname === "/api/voice" || url.pathname === "/api/tts" || url.pathname === "/api/transcribe") {
         return routeVoice(req, res);

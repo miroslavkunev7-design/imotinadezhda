@@ -28,7 +28,12 @@ const SPEC = {
   "oai.connect": { key: (v) => (typeof v === "string" ? (v.length <= 400 ? v : null) : undefined) }, "oai.disconnect": {}, // ключът не се реже: по-дълъг → отказ
   "ant.connect": { key: (v) => (typeof v === "string" ? (v.length <= 400 ? v : null) : undefined) }, "ant.disconnect": {},
   "sites.list": {}, "sites.forget": { domain: S(253) },
+  "marketplace": {}, "skills": { id: S(80), q: S(200) },
+  "connector_connect": { provider: S(40), id: S(80) }, "connector_health": { id: S(80) },
+  "connector_uninstall": { id: S(80) }, "mcp_register": { name: S(60), url, token: secret },
+  "skill_install": { id: S(80), name: S(80), description: S(240), skillMd: S(20000) },
 };
+const GATEWAY = new Set(["marketplace", "skills", "connector_connect", "connector_health", "connector_uninstall", "mcp_register", "skill_install"]);
 export const CONNECTOR_ACTIONS = Object.keys(SPEC);
 // действия, които правят нещо навън: ако връзката прекъсне след изпращане, не е ясно дали са изпълнени
 const OUTWARD = new Set(["email.test", "meta.publish", "tg.send", "hooks.test", "hooks.run", "mcp.call"]);
@@ -79,6 +84,7 @@ export function createConnectors({ session, cloud }) {
     }
     if (a.action === "sites.list") return cloud && cloud.sites ? cloud.sites() : fail("unavailable", "Облачният браузър не е наличен.");
     if (a.action === "sites.forget") return cloud && cloud.forget ? cloud.forget(a.domain) : fail("unavailable", "Облачният браузър не е наличен.");
+    if (GATEWAY.has(a.action)) return post("/api/tools?action=" + encodeURIComponent(a.action), a, 20000, false);
     const slow = /^(hooks\.(test|run)|mcp\.|meta\.(connect|publish|posts)|(oai|ant)\.connect|check)/.test(a.action);
     return post("/api/voice?fn=connectors", a, slow ? 40000 : 20000, outward);
   }

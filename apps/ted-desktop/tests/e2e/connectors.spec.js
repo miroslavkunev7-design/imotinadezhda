@@ -14,19 +14,35 @@ async function openPlugins(page) {
 const card = (sec, id) => sec.locator(`[data-conn="${id}"]`);
 const connCalls = (page) => page.evaluate(() => (window.__tedMock.calls.connectors || []).slice());
 
+test("marketplace ConnectCard starts Notion OAuth without leaking tokens", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=150");
+  await openPlugins(page);
+  await expect(page.getByTestId("marketplace-page")).toContainText("Notion");
+  await page.getByTestId("marketplace-page").getByRole("button", { name: "Инсталирай" }).first().click();
+  await expect(page.getByTestId("connect-card")).toBeVisible();
+  await page.getByTestId("connect-card-start").click();
+  await expect(page.getByTestId("connect-card-ready")).toContainText("PKCE: S256");
+  await expect(page.getByTestId("connect-card-ready")).not.toContainText("access_token");
+  await g.check();
+});
+
 test("connectors: real status on open only, the existing rows stay, nothing polls", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=150");
   expect(await connCalls(page)).toEqual([]); // нищо преди отваряне на раздела
   const sec = await openPlugins(page);
   for (const p of ["crm", "chatgpt", "web", "mail", "cal"]) await expect(page.locator(`.conn[data-plugin="${p}"]`)).toBeVisible();
+  await expect(page.getByTestId("marketplace-page")).toBeVisible();
   for (const id of ["email", "meta", "hooks", "telegram", "mcp", "sites"]) await expect(card(sec, id)).toBeVisible();
   for (const id of ["email", "meta", "telegram"]) await expect(card(sec, id).locator(".status")).toHaveText("Не е свързан");
-  expect(await connCalls(page)).toEqual(["list", "sites.list"]);
+  const opened = await connCalls(page);
+  expect(opened.filter((a) => a === "list" || a === "sites.list")).toEqual(["list", "sites.list"]);
+  expect(opened).toEqual(expect.arrayContaining(["marketplace", "skills"]));
   await page.waitForTimeout(1500);
-  expect(await connCalls(page)).toEqual(["list", "sites.list"]); // без таймери
+  expect(await connCalls(page)).toEqual(opened); // без таймери
   await sec.getByTestId("conn-refresh").click();
-  await expect.poll(() => connCalls(page)).toEqual(["list", "sites.list", "list", "sites.list"]);
+  await expect.poll(async () => (await connCalls(page)).filter((a) => a === "list" || a === "sites.list")).toEqual(["list", "sites.list", "list", "sites.list"]);
   await g.check();
 });
 
