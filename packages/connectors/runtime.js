@@ -77,6 +77,9 @@ async function requireWrite(ctx, provider, op, args, approvalId) {
       return { ok: false, error: "mismatch", needs_approval: true };
     }
     if (consumed.error === "forbidden") return { ok: false, error: "forbidden" };
+    if (consumed.error === "already_consumed" || consumed.error === "expired" || consumed.error === "not_approved" || consumed.error === "not_found") {
+      return { ok: false, error: consumed.error };
+    }
   }
   const pending = await SAFETY.createApproval(ctx, tool, args, { decision: "ask", reason: "connector_write", risk: "write", draft: provider === "gmail" });
   const card = draftCard(provider === "gmail" ? "email" : provider, pending, args);

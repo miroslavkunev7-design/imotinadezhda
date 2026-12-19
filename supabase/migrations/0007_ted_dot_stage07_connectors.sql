@@ -24,3 +24,5 @@ grant all on public.oauth_credentials to service_role;
 comment on column public.oauth_credentials.enc_access_token is 'Encrypted access token. Never grant SELECT to authenticated or anon.';
 comment on column public.oauth_credentials.enc_refresh_token is 'Encrypted refresh token. Never grant SELECT to authenticated or anon.';
 comment on column public.oauth_credentials.refresh_lock_until is 'Single-flight refresh lock expiry. Service role updates this during token refresh.';
+
+revoke truncate, trigger, references on public.audit_logs from authenticated, anon;

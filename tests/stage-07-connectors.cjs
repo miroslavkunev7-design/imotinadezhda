@@ -349,7 +349,8 @@ check("webhook HMAC-SHA256 verifies with timingSafeEqual and rejects tampering",
     process.env.GOOGLE_CLIENT_ID = "gid";
     process.env.GOOGLE_CLIENT_SECRET = "gsecret";
     await TOKENS.putTokens(ctx(), "gmail", { access_token: "old", refresh_token: "rgoog", expires_in: 1 });
-    TOKENS.lookup(ctx(), "gmail").expires_at = new Date(Date.now() - 1000).toISOString();
+    const gmailRow = await TOKENS.lookup(ctx(), "gmail");
+    gmailRow.expires_at = new Date(Date.now() - 1000).toISOString();
     refreshHits = 0;
     const [a, b] = await Promise.all([
       TOKENS.ensureAccess(ctx(), "gmail"),
@@ -358,14 +359,89 @@ check("webhook HMAC-SHA256 verifies with timingSafeEqual and rejects tampering",
     assert.ok(a.ok && b.ok, JSON.stringify({ a, b }));
     assert.strictEqual(a.access_token, "goog_refreshed");
     assert.ok(refreshHits <= 2, "refreshHits=" + refreshHits);
-    const stolen = TOKENS.peekPublic(ctx({ tenantId: TENANT_B, userId: USER_B }), "gmail");
+    const stolen = await TOKENS.peekPublic(ctx({ tenantId: TENANT_B, userId: USER_B }), "gmail");
     assert.strictEqual(stolen, null);
-    const otherUser = TOKENS.stealAttempt(ctx({ userId: USER_B }), "gmail", ctx());
+    const otherUser = await TOKENS.stealAttempt(ctx({ userId: USER_B }), "gmail", ctx());
     assert.strictEqual(otherUser.ok, false);
     const revoked = await CORE.revoke(ctx(), "google");
     assert.ok(revoked.ok);
     const after = await CORE.exec(ctx(), { provider: "gmail", op: "search", args: { q: "x" } });
     assert.strictEqual(after.ok, false);
+  });
+
+  await checkAsync("hardening: GitHub App mint requires bound installation_id; path and CRLF checks", async () => {
+    await connectAll();
+    process.env.GITHUB_APP_ID = "12345";
+    const pair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+    process.env.GITHUB_PRIVATE_KEY = pair.privateKey.export({ type: "pkcs1", format: "pem" });
+    TOKENS.resetTokens();
+    const unbound = await TOKENS.ensureAccess(ctx(), "github");
+    assert.strictEqual(unbound.ok, false);
+    assert.strictEqual(unbound.error, "not_connected");
+    const minted = await TOKENS.mintGithubInstallation({});
+    assert.strictEqual(minted.ok, false);
+    delete process.env.GITHUB_APP_ID;
+    delete process.env.GITHUB_PRIVATE_KEY;
+
+    await connectAll();
+    const traversal = await CORE.exec(ctx(), { provider: "github", op: "pulls", args: { repo: "a/b/../../orgs/x" } });
+    assert.strictEqual(traversal.ok, false);
+    const badNum = await CORE.exec(ctx(), { provider: "github", op: "pr_comment", args: { repo: "nadezhda/crm", number: 1.5, body: "x" } });
+    assert.strictEqual(badNum.ok, false);
+    const gmail = require(path.join(root, "packages/connectors/gmail.js"));
+    const rfc = gmail.rfc822({ to: "a@b.test\r\nBcc: evil@x.test", subject: "Hi\r\nX: y", body: "ok" });
+    const rfcLines = rfc.split("\r\n");
+    assert.strictEqual(rfcLines.filter((l) => /^Bcc:/i.test(l)).length, 0);
+    assert.strictEqual(rfcLines.filter((l) => /^X:/i.test(l)).length, 0);
+    assert.match(rfcLines[0], /^To: /);
+    assert.match(rfcLines[1], /^Subject: /);
+    const drive = require(path.join(root, "packages/connectors/drive.js"));
+    assert.strictEqual(drive.stripCrlf("text/plain\r\nX: y"), "text/plainX: y");
+  });
+
+  await checkAsync("hardening: post-approval args swap rejected for calendarId, Drive parents, Notion children", async () => {
+    await connectAll();
+    const calArgs = { summary: "Оглед", start: "2026-12-20T10:00:00+02:00", end: "2026-12-20T11:00:00+02:00", calendarId: "primary" };
+    const cal = await CORE.exec(ctx(), { provider: "calendar", op: "create", args: calArgs });
+    await SAFETY.decideApproval(ctx(), cal.approval.id, "allow");
+    const calSwap = await CORE.exec(ctx(), { provider: "calendar", op: "create", args: Object.assign({}, calArgs, { calendarId: "other", approvalId: cal.approval.id }) });
+    assert.strictEqual(calSwap.ok, false);
+    assert.strictEqual(calSwap.error, "mismatch");
+
+    const up = await CORE.exec(ctx(), { provider: "drive", op: "upload", args: { name: "note.txt", content: "hello", parents: ["folder-a"] } });
+    await SAFETY.decideApproval(ctx(), up.approval.id, "allow");
+    const upSwap = await CORE.exec(ctx(), { provider: "drive", op: "upload", args: { name: "note.txt", content: "hello", parents: ["folder-b"], approvalId: up.approval.id } });
+    assert.strictEqual(upSwap.ok, false);
+    assert.strictEqual(upSwap.error, "mismatch");
+
+    const nc = await CORE.exec(ctx(), { provider: "notion", op: "create", args: { title: "Нова", page_id: "p1", children: [{ type: "paragraph" }] } });
+    await SAFETY.decideApproval(ctx(), nc.approval.id, "allow");
+    const ncSwap = await CORE.exec(ctx(), { provider: "notion", op: "create", args: { title: "Нова", page_id: "p1", children: [{ type: "heading_1" }], approvalId: nc.approval.id } });
+    assert.strictEqual(ncSwap.ok, false);
+    assert.strictEqual(ncSwap.error, "mismatch");
+  });
+
+  await checkAsync("hardening: serverless OAuth state survives resetOAuth and gmail.send consumes once", async () => {
+    OAUTH.resetOAuth();
+    process.env.CONNECTORS_SECRET = "stage07-secret";
+    process.env.GOOGLE_CLIENT_ID = "gid";
+    process.env.GOOGLE_CLIENT_SECRET = "gsecret";
+    const started = OAUTH.startConnect({ provider: "google", tenantId: TENANT, userId: USER });
+    assert.ok(started.ok);
+    OAUTH.resetOAuth();
+    const taken = OAUTH.takePending(started.state, TENANT, USER);
+    assert.ok(taken.ok, JSON.stringify(taken));
+    assert.ok(taken.pending && taken.pending.verifier);
+    const replay = OAUTH.takePending(started.state, TENANT, USER);
+    assert.strictEqual(replay.ok, false);
+
+    await connectAll();
+    const reply = await CORE.exec(ctx(), { provider: "gmail", op: "prepare_reply", args: { id: "m1", body: "Да." } });
+    await SAFETY.decideApproval(ctx(), reply.approval.id, "allow");
+    const sent = await CORE.exec(ctx(), { provider: "gmail", op: "send", args: { approvalId: reply.approval.id } });
+    assert.ok(sent.ok, JSON.stringify(sent));
+    const again = await CORE.exec(ctx(), { provider: "gmail", op: "send", args: { approvalId: reply.approval.id } });
+    assert.strictEqual(again.ok, false);
   });
 
   await checkAsync("HTTP connector_exec and worker REST never leak tokens; webhook route exists", async () => {
@@ -445,6 +521,26 @@ check("webhook HMAC-SHA256 verifies with timingSafeEqual and rejects tampering",
         reset role;
       `);
       assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+
+      process.env.TED_CONNECTORS_PG_DB = db;
+      process.env.CONNECTORS_SECRET = "stage07-secret";
+      run(`
+        insert into tenants (id, name) values ('${TENANT}', 'Stage07') on conflict do nothing;
+      `);
+      TOKENS.resetTokens();
+      await TOKENS.putTokens(ctx(), "gmail", { access_token: "cold-token", refresh_token: "cold-refresh", expires_in: 3600 });
+      await TOKENS.putTokens(ctx(), "google", { access_token: "cold-token", refresh_token: "cold-refresh", expires_in: 3600 });
+      await TOKENS.putTokens(ctx(), "calendar", { access_token: "cold-token", refresh_token: "cold-refresh", expires_in: 3600 });
+      await TOKENS.putTokens(ctx(), "drive", { access_token: "cold-token", refresh_token: "cold-refresh", expires_in: 3600 });
+      TOKENS.resetTokens();
+      const cold = await TOKENS.loadFromDb(ctx(), "gmail");
+      assert.ok(cold, "cold start did not reload gmail tokens");
+      const listed = await TOKENS.listFromDb(ctx());
+      assert.ok(listed.length >= 1);
+      await TOKENS.revoke(ctx(), "google");
+      const left = run("select count(*) from oauth_credentials where tenant_id = '" + TENANT + "' and user_id = '" + USER + "' and provider in ('google','gmail','calendar','drive')");
+      assert.strictEqual(String(left.stdout || "").trim(), "0", left.stdout + left.stderr);
+      delete process.env.TED_CONNECTORS_PG_DB;
     });
   } else {
     console.log("skip  local Postgres is not available for Stage 07 SQL");

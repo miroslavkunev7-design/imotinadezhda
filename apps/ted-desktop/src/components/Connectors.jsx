@@ -66,12 +66,21 @@ export default function Connectors() {
   }
 
   async function editDraft(next) {
-    if ((next.kind || next.channel) === "email" || next.type === "DraftExternalMessage") {
-      const r = await coreCall("draft_message", { channel: "email", recipients: next.recipients, subject: next.subject, body: next.body });
-      if (r && r.card) setDraft(r.card);
-      return;
+    const kind = next.kind || next.channel || "email";
+    let r = null;
+    if (kind === "email" || kind === "gmail" || next.type === "DraftExternalMessage") {
+      r = await coreCall("draft_message", { channel: "email", recipients: next.recipients, subject: next.subject, body: next.body });
+    } else if (kind === "calendar") {
+      r = await coreCall("connector_exec", { provider: "calendar", op: next.op || "create", args: { summary: next.summary || next.subject, description: next.description || next.body, start: next.start, end: next.end, calendarId: next.calendarId } });
+    } else if (kind === "github") {
+      r = await coreCall("connector_exec", { provider: "github", op: next.op || "pr_comment", args: { repo: next.repo, number: next.number, body: next.body } });
+    } else if (kind === "drive") {
+      r = await coreCall("connector_exec", { provider: "drive", op: next.op || (next.id && next.name ? "rename" : "upload"), args: { id: next.id, name: next.name || next.subject, content: next.content || next.body, mimeType: next.mimeType, parents: next.parents } });
+    } else if (kind === "notion") {
+      r = await coreCall("connector_exec", { provider: "notion", op: next.op || (next.id ? "update" : "create"), args: { id: next.id, title: next.title || next.subject, page_id: next.page_id, properties: next.properties, children: next.children } });
     }
-    setDraft(next);
+    const card = r && (r.card || null);
+    if (card) setDraft(Object.assign({}, card, { kind: kind === "gmail" ? "email" : kind, approvalId: card.approvalId || (r.approval && r.approval.id) }));
   }
 
   const connectedOf = (id) => (st.connected || []).some((c) => c.provider === id || (id !== "github" && id !== "notion" && (c.provider === "google" || c.provider === id)));

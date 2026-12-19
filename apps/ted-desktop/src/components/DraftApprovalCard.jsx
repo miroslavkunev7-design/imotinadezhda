@@ -1,23 +1,68 @@
 import React, { useState } from "react";
 import Icon from "./Icon.jsx";
 
+function kindOf(d) {
+  return d.kind || (d.type === "DraftExternalMessage" ? "email" : d.channel) || "email";
+}
+
+function fieldsOf(d) {
+  const kind = kindOf(d);
+  if (kind === "calendar") {
+    return {
+      recipients: "",
+      subject: d.summary || d.subject || d.title || "",
+      body: d.description || d.body || "",
+      start: d.start && d.start.dateTime ? d.start.dateTime : (d.start || ""),
+      end: d.end && d.end.dateTime ? d.end.dateTime : (d.end || "")
+    };
+  }
+  if (kind === "github") {
+    return { recipients: "", subject: d.repo || d.subject || "", body: d.body || d.comment || "", start: "", end: "" };
+  }
+  if (kind === "drive") {
+    return { recipients: "", subject: d.name || d.subject || "", body: d.content || d.body || "", start: "", end: "" };
+  }
+  if (kind === "notion") {
+    return { recipients: "", subject: d.title || d.subject || "", body: d.body || "", start: "", end: "" };
+  }
+  return {
+    recipients: d.recipients || d.to || "",
+    subject: d.subject || "",
+    body: d.body || "",
+    start: "",
+    end: ""
+  };
+}
+
+function editedOf(d, form) {
+  const kind = kindOf(d);
+  if (kind === "calendar") {
+    return Object.assign({}, d, { kind, summary: form.subject, subject: form.subject, description: form.body, body: form.body, start: form.start, end: form.end });
+  }
+  if (kind === "github") {
+    return Object.assign({}, d, { kind, repo: form.subject || d.repo, body: form.body, comment: form.body });
+  }
+  if (kind === "drive") {
+    return Object.assign({}, d, { kind, name: form.subject, subject: form.subject, content: form.body, body: form.body });
+  }
+  if (kind === "notion") {
+    return Object.assign({}, d, { kind, title: form.subject, subject: form.subject, body: form.body });
+  }
+  return Object.assign({}, d, { kind: "email", recipients: form.recipients, subject: form.subject, body: form.body });
+}
+
 // Unified Stage 07 draft card: email, calendar, GitHub, Drive, Notion.
 // Approve / Edit / Reject go through Stage 06 persisted approval endpoints.
 export default function DraftApprovalCard({ draft, busy, onDecide, onEdit }) {
   const d = draft || {};
-  const kind = d.kind || d.channel || "email";
+  const kind = kindOf(d);
+  const shown = fieldsOf(d);
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({
-    recipients: d.recipients || d.to || "",
-    subject: d.subject || d.summary || d.title || d.name || "",
-    body: d.body || d.description || d.content || d.comment || "",
-    start: d.start && d.start.dateTime ? d.start.dateTime : (d.start || ""),
-    end: d.end && d.end.dateTime ? d.end.dateTime : (d.end || "")
-  });
-  const decide = (decision) => { if (!busy && typeof onDecide === "function") onDecide(decision, Object.assign({}, d, form)); };
+  const [form, setForm] = useState(shown);
+  const decide = (decision) => { if (!busy && typeof onDecide === "function") onDecide(decision, editedOf(d, form)); };
   const saveEdit = () => {
     setEditing(false);
-    if (typeof onEdit === "function") onEdit(Object.assign({}, d, form));
+    if (typeof onEdit === "function") onEdit(editedOf(d, form));
   };
   const title = kind === "calendar" ? "Календар" : kind === "github" ? "GitHub" : kind === "drive" ? "Drive" : kind === "notion" ? "Notion" : "Имейл";
   return (
@@ -42,19 +87,19 @@ export default function DraftApprovalCard({ draft, busy, onDecide, onEdit }) {
       ) : (
         <>
           <dl className="kv ap-kv">
-            {kind === "email" ? <><dt>До</dt><dd>{String(d.recipients || d.to || "—")}</dd></> : null}
+            {kind === "email" ? <><dt>До</dt><dd>{String(shown.recipients || "—")}</dd></> : null}
             <dt>{kind === "calendar" ? "Събитие" : "Тема"}</dt>
-            <dd>{String(d.subject || d.summary || d.title || d.name || d.repo || "—")}</dd>
+            <dd>{String(shown.subject || d.repo || "—")}</dd>
             {d.number ? <><dt>PR/Issue</dt><dd>#{String(d.number)}</dd></> : null}
           </dl>
-          <pre className="ap-json" data-testid="draft-approval-body">{String(d.body || d.description || d.content || d.comment || "")}</pre>
+          <pre className="ap-json" data-testid="draft-approval-body">{String(shown.body || "")}</pre>
         </>
       )}
       <p className="dot-note">Външен запис само след одобрение. Редакцията създава нова чернова. Отказът е окончателен.</p>
       {editing ? null : (
         <div className="acts">
           <button className="b wine" disabled={busy} onClick={() => decide("allow")} data-testid="draft-allow">Одобри</button>
-          <button className="b" disabled={busy} onClick={() => setEditing(true)} data-testid="draft-edit">Редактирай</button>
+          <button className="b" disabled={busy} onClick={() => { setForm(fieldsOf(d)); setEditing(true); }} data-testid="draft-edit">Редактирай</button>
           <button className="b" disabled={busy} onClick={() => decide("deny")} data-testid="draft-deny">Откажи</button>
         </div>
       )}

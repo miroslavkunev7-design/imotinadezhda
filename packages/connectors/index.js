@@ -37,6 +37,7 @@ const TOOLS = [
   { provider: "github", name: "github.issues", op: "issues", readOnly: true },
   { provider: "github", name: "github.pulls", op: "pulls", readOnly: true },
   { provider: "github", name: "github.pr_comment", op: "pr_comment", readOnly: false },
+  { provider: "github", name: "github.issue_write", op: "issue_write", readOnly: false },
   { provider: "notion", name: "notion.search", op: "search", readOnly: true },
   { provider: "notion", name: "notion.read", op: "read", readOnly: true },
   { provider: "notion", name: "notion.create", op: "create", readOnly: false },
@@ -98,11 +99,11 @@ function envStatus() {
   };
 }
 
-function listConnectors(ctx) {
+async function listConnectors(ctx) {
   return {
     ok: true,
     env: envStatus(),
-    connected: TOKENS.listPublic(ctx),
+    connected: await TOKENS.listPublic(ctx),
     tools: TOOLS.map((t) => ({ name: t.name, provider: t.provider, op: t.op, readOnly: t.readOnly }))
   };
 }

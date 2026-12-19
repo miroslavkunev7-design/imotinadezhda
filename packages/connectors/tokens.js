@@ -10,6 +10,8 @@ const creds = new Map();
 const locks = new Map();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SKEW_MS = 60 * 1000;
+const GOOGLE_FAMILY = ["google", "gmail", "calendar", "drive"];
+const LOCK_MS = 15 * 1000;
 
 const deps = {
   fetch: (u, i) => globalThis.fetch(u, i)
@@ -20,7 +22,7 @@ function keyOf(ctx, provider) {
   return String(ctx.tenantId) + ":" + String(ctx.userId) + ":" + String(provider);
 }
 function googleFamily(provider) {
-  return provider === "google" || provider === "gmail" || provider === "calendar" || provider === "drive";
+  return GOOGLE_FAMILY.indexOf(provider) !== -1;
 }
 function canonicalProvider(provider) {
   const p = String(provider || "").toLowerCase();
@@ -81,6 +83,100 @@ async function sbRest(rel, init) {
   return { ok: r.ok, status: r.status, json };
 }
 
+function decodeBytea(v) {
+  if (!v) return null;
+  if (Buffer.isBuffer(v)) return v;
+  const s = String(v);
+  if (s.indexOf("\\x") === 0) return Buffer.from(s.slice(2), "hex");
+  if (/^[0-9a-f]+$/i.test(s) && s.length % 2 === 0) return Buffer.from(s, "hex");
+  try { return Buffer.from(s, "base64"); } catch (e) { return null; }
+}
+
+function cacheRow(row) {
+  if (!row) return;
+  creds.set(keyOf({ tenantId: row.tenantId, userId: row.userId }, row.provider), row);
+}
+
+function rowFromDb(rec) {
+  if (!rec) return null;
+  const enc = decodeBytea(rec.enc_access_token || rec.enc);
+  if (!enc) return null;
+  return {
+    tenantId: rec.tenant_id || rec.tenantId,
+    userId: rec.user_id || rec.userId,
+    provider: rec.provider,
+    connectorId: rec.connector_id || rec.connectorId,
+    enc,
+    expires_at: rec.expires_at,
+    scopes: rec.scopes ? String(rec.scopes).split(" ").filter(Boolean) : [],
+    refresh_lock_until: rec.refresh_lock_until || null
+  };
+}
+
+async function loadFromDb(ctx, provider) {
+  if (!ctx || !isUuid(ctx.tenantId) || !isUuid(ctx.userId)) return null;
+  const p = canonicalProvider(provider);
+  const providers = googleFamily(p) ? GOOGLE_FAMILY : [p];
+  const inList = providers.map(sqlText).join(",");
+  const local = psql(
+    "select tenant_id, user_id, connector_id, provider, encode(enc_access_token,'hex'), expires_at, coalesce(scopes,''), refresh_lock_until from public.oauth_credentials where tenant_id = " +
+    sqlUuid(ctx.tenantId) + " and user_id = " + sqlUuid(ctx.userId) + " and provider in (" + inList + ") order by updated_at desc nulls last, created_at desc"
+  );
+  if (local.ok && String(local.stdout || "").trim()) {
+    const lines = String(local.stdout).trim().split("\n");
+    for (const line of lines) {
+      const c = line.split("\t");
+      const row = rowFromDb({
+        tenant_id: c[0], user_id: c[1], connector_id: c[2], provider: c[3],
+        enc_access_token: c[4], expires_at: c[5], scopes: c[6], refresh_lock_until: c[7] || null
+      });
+      if (row && row.tenantId === ctx.tenantId && row.userId === ctx.userId) cacheRow(row);
+    }
+    return lookupMem(ctx, p);
+  }
+  const rest = await sbRest(
+    "oauth_credentials?tenant_id=eq." + encodeURIComponent(ctx.tenantId) +
+    "&user_id=eq." + encodeURIComponent(ctx.userId) +
+    "&provider=in.(" + providers.join(",") + ")" +
+    "&select=tenant_id,user_id,connector_id,provider,enc_access_token,expires_at,scopes,refresh_lock_until"
+  );
+  if (rest.ok && Array.isArray(rest.json)) {
+    rest.json.forEach((rec) => {
+      const row = rowFromDb(rec);
+      if (row && row.tenantId === ctx.tenantId && row.userId === ctx.userId) cacheRow(row);
+    });
+  }
+  return lookupMem(ctx, p);
+}
+
+async function listFromDb(ctx) {
+  if (!ctx || !ctx.tenantId || !ctx.userId) return [];
+  if (isUuid(ctx.tenantId) && isUuid(ctx.userId)) {
+    const local = psql(
+      "select tenant_id, user_id, connector_id, provider, encode(enc_access_token,'hex'), expires_at, coalesce(scopes,'') from public.oauth_credentials where tenant_id = " +
+      sqlUuid(ctx.tenantId) + " and user_id = " + sqlUuid(ctx.userId)
+    );
+    if (local.ok && String(local.stdout || "").trim()) {
+      String(local.stdout).trim().split("\n").forEach((line) => {
+        const c = line.split("\t");
+        const row = rowFromDb({
+          tenant_id: c[0], user_id: c[1], connector_id: c[2], provider: c[3],
+          enc_access_token: c[4], expires_at: c[5], scopes: c[6]
+        });
+        if (row) cacheRow(row);
+      });
+    } else {
+      const rest = await sbRest(
+        "oauth_credentials?tenant_id=eq." + encodeURIComponent(ctx.tenantId) +
+        "&user_id=eq." + encodeURIComponent(ctx.userId) +
+        "&select=tenant_id,user_id,connector_id,provider,enc_access_token,expires_at,scopes"
+      );
+      if (rest.ok && Array.isArray(rest.json)) rest.json.forEach((rec) => { const row = rowFromDb(rec); if (row) cacheRow(row); });
+    }
+  }
+  return listPublicMem(ctx);
+}
+
 async function persist(row) {
   if (!row || !isUuid(row.tenantId) || !isUuid(row.userId)) return;
   const connectorId = isUuid(row.connectorId) ? row.connectorId : crypto.randomUUID();
@@ -92,12 +188,55 @@ async function persist(row) {
     sqlText(row.provider) + "," + sqlText(row.provider) + ", 'connected', true) on conflict (id) do update set status = 'connected'" +
     " where public.connectors.tenant_id = " + sqlUuid(row.tenantId) + " and public.connectors.user_id = " + sqlUuid(row.userId)
   );
-  const local = psql(
-    "insert into public.oauth_credentials (tenant_id, connector_id, user_id, enc_access_token, enc_refresh_token, kms_key_id, expires_at, provider) values (" +
-    sqlUuid(row.tenantId) + "," + sqlUuid(connectorId) + "," + sqlUuid(row.userId) +
-    ", decode('" + hex + "','hex'), decode('" + hex + "','hex'), 'ted-oauth', " + sqlText(row.expires_at) + "::timestamptz, " + sqlText(row.provider) + ")"
+  const existing = psql(
+    "select id from public.oauth_credentials where tenant_id = " + sqlUuid(row.tenantId) +
+    " and user_id = " + sqlUuid(row.userId) + " and provider = " + sqlText(row.provider) + " limit 1"
   );
+  let local;
+  if (existing.ok && String(existing.stdout || "").trim()) {
+    local = psql(
+      "update public.oauth_credentials set connector_id = " + sqlUuid(connectorId) +
+      ", enc_access_token = decode('" + hex + "','hex'), enc_refresh_token = decode('" + hex + "','hex')" +
+      ", expires_at = " + sqlText(row.expires_at) + "::timestamptz, updated_at = now()" +
+      ", refresh_lock_until = " + (row.refresh_lock_until ? sqlText(row.refresh_lock_until) + "::timestamptz" : "null") +
+      " where tenant_id = " + sqlUuid(row.tenantId) + " and user_id = " + sqlUuid(row.userId) +
+      " and provider = " + sqlText(row.provider)
+    );
+  } else {
+    local = psql(
+      "insert into public.oauth_credentials (tenant_id, connector_id, user_id, enc_access_token, enc_refresh_token, kms_key_id, expires_at, provider, refresh_lock_until) values (" +
+      sqlUuid(row.tenantId) + "," + sqlUuid(connectorId) + "," + sqlUuid(row.userId) +
+      ", decode('" + hex + "','hex'), decode('" + hex + "','hex'), 'ted-oauth', " + sqlText(row.expires_at) + "::timestamptz, " +
+      sqlText(row.provider) + ", " + (row.refresh_lock_until ? sqlText(row.refresh_lock_until) + "::timestamptz" : "null") + ")"
+    );
+  }
   if (local && local.ok) return;
+  const found = await sbRest(
+    "oauth_credentials?tenant_id=eq." + encodeURIComponent(row.tenantId) +
+    "&user_id=eq." + encodeURIComponent(row.userId) +
+    "&provider=eq." + encodeURIComponent(row.provider) +
+    "&select=id"
+  );
+  const body = {
+    tenant_id: row.tenantId,
+    connector_id: connectorId,
+    user_id: row.userId,
+    kms_key_id: "ted-oauth",
+    expires_at: row.expires_at,
+    provider: row.provider,
+    enc_access_token: "\\x" + hex,
+    enc_refresh_token: "\\x" + hex,
+    refresh_lock_until: row.refresh_lock_until || null
+  };
+  if (found.ok && Array.isArray(found.json) && found.json[0]) {
+    await sbRest(
+      "oauth_credentials?id=eq." + encodeURIComponent(found.json[0].id) +
+      "&tenant_id=eq." + encodeURIComponent(row.tenantId) +
+      "&user_id=eq." + encodeURIComponent(row.userId),
+      { method: "PATCH", body: JSON.stringify(body) }
+    ).catch(() => null);
+    return;
+  }
   await sbRest("connectors", {
     method: "POST",
     body: JSON.stringify({
@@ -110,36 +249,41 @@ async function persist(row) {
       is_core: true
     })
   }).catch(() => null);
-  await sbRest("oauth_credentials", {
-    method: "POST",
-    body: JSON.stringify({
-      tenant_id: row.tenantId,
-      connector_id: connectorId,
-      user_id: row.userId,
-      kms_key_id: "ted-oauth",
-      expires_at: row.expires_at,
-      provider: row.provider,
-      enc_access_token: "\\x" + hex,
-      enc_refresh_token: "\\x" + hex
-    })
-  }).catch(() => null);
+  await sbRest("oauth_credentials", { method: "POST", body: JSON.stringify(body) }).catch(() => null);
 }
 
 async function persistDelete(ctx, provider) {
   if (!isUuid(ctx.tenantId) || !isUuid(ctx.userId)) return;
+  const providers = googleFamily(provider) ? GOOGLE_FAMILY : [canonicalProvider(provider)];
+  const inList = providers.map(sqlText).join(",");
   psql(
     "delete from public.oauth_credentials where tenant_id = " + sqlUuid(ctx.tenantId) +
-    " and user_id = " + sqlUuid(ctx.userId) + " and provider = " + sqlText(provider)
+    " and user_id = " + sqlUuid(ctx.userId) + " and provider in (" + inList + ")"
   );
   await sbRest(
     "oauth_credentials?tenant_id=eq." + encodeURIComponent(ctx.tenantId) +
     "&user_id=eq." + encodeURIComponent(ctx.userId) +
-    "&provider=eq." + encodeURIComponent(provider),
+    "&provider=in.(" + providers.join(",") + ")",
     { method: "DELETE" }
   ).catch(() => null);
 }
 
-function lookup(ctx, provider) {
+async function setRefreshLock(ctx, provider, untilIso) {
+  if (!isUuid(ctx.tenantId) || !isUuid(ctx.userId)) return;
+  psql(
+    "update public.oauth_credentials set refresh_lock_until = " + (untilIso ? sqlText(untilIso) + "::timestamptz" : "null") +
+    " where tenant_id = " + sqlUuid(ctx.tenantId) + " and user_id = " + sqlUuid(ctx.userId) +
+    " and provider = " + sqlText(canonicalProvider(provider))
+  );
+  await sbRest(
+    "oauth_credentials?tenant_id=eq." + encodeURIComponent(ctx.tenantId) +
+    "&user_id=eq." + encodeURIComponent(ctx.userId) +
+    "&provider=eq." + encodeURIComponent(canonicalProvider(provider)),
+    { method: "PATCH", body: JSON.stringify({ refresh_lock_until: untilIso || null }) }
+  ).catch(() => null);
+}
+
+function lookupMem(ctx, provider) {
   const p = canonicalProvider(provider);
   const direct = creds.get(keyOf(ctx, p));
   if (direct) return direct;
@@ -151,6 +295,12 @@ function lookup(ctx, provider) {
       || null;
   }
   return null;
+}
+
+async function lookup(ctx, provider) {
+  const hit = lookupMem(ctx, provider);
+  if (hit) return hit;
+  return loadFromDb(ctx, provider);
 }
 
 async function putTokens(ctx, provider, tokens) {
@@ -174,11 +324,13 @@ async function putTokens(ctx, provider, tokens) {
     connectorId: tokens.connector_id || crypto.randomUUID(),
     enc: OAUTH.seal(ctx.tenantId, ctx.userId, payload),
     expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
-    scopes: tokens.scopes || []
+    scopes: tokens.scopes || [],
+    refresh_lock_until: null
   };
   creds.set(keyOf(ctx, p), row);
   if (googleFamily(p) && p !== "google") creds.set(keyOf(ctx, "google"), Object.assign({}, row, { provider: "google" }));
   await persist(row);
+  if (googleFamily(p) && p !== "google") await persist(Object.assign({}, row, { provider: "google" }));
   return { ok: true, credential: publicRow(row) };
 }
 
@@ -188,19 +340,24 @@ function unsealRow(ctx, row) {
   return OAUTH.unseal(ctx.tenantId, ctx.userId, row.enc);
 }
 
-function peekPublic(ctx, provider) {
-  const row = lookup(ctx, provider);
+async function peekPublic(ctx, provider) {
+  const row = await lookup(ctx, provider);
   if (!row) return null;
   if (row.tenantId !== ctx.tenantId || row.userId !== ctx.userId) return null;
   return publicRow(row);
 }
 
-function listPublic(ctx) {
+function listPublicMem(ctx) {
   const out = [];
   for (const row of creds.values()) {
     if (row.tenantId === ctx.tenantId && row.userId === ctx.userId) out.push(publicRow(row));
   }
   return out;
+}
+
+async function listPublic(ctx) {
+  await listFromDb(ctx);
+  return listPublicMem(ctx);
 }
 
 async function refreshGoogle(tokens) {
@@ -279,16 +436,8 @@ function githubAppJwt() {
 async function mintGithubInstallation(tokens) {
   const jwt = githubAppJwt();
   if (!jwt) return { ok: false, error: "github_app_unconfigured" };
-  let installationId = String((tokens && tokens.installation_id) || process.env.GITHUB_APP_INSTALLATION_ID || "");
-  if (!installationId) {
-    const listed = await deps.fetch("https://api.github.com/app/installations", {
-      headers: { Authorization: "Bearer " + jwt, Accept: "application/vnd.github+json", "User-Agent": "Ted-Dot" },
-      signal: AbortSignal.timeout(8000)
-    });
-    const rows = await listed.json().catch(() => []);
-    installationId = Array.isArray(rows) && rows[0] ? String(rows[0].id) : "";
-  }
-  if (!installationId) return { ok: false, error: "github_installation_missing" };
+  const installationId = String((tokens && tokens.installation_id) || "");
+  if (!installationId) return { ok: false, error: "not_connected" };
   const r = await deps.fetch("https://api.github.com/app/installations/" + encodeURIComponent(installationId) + "/access_tokens", {
     method: "POST",
     headers: { Authorization: "Bearer " + jwt, Accept: "application/vnd.github+json", "User-Agent": "Ted-Dot" },
@@ -351,13 +500,7 @@ async function refreshProvider(provider, tokens) {
 async function ensureAccess(ctx, provider) {
   if (!ctx || !ctx.tenantId || !ctx.userId) return { ok: false, error: "tenant_user_required" };
   const p = canonicalProvider(provider);
-  let row = lookup(ctx, p);
-  if (!row && p === "github" && process.env.GITHUB_APP_ID && githubPrivateKey()) {
-    const minted = await mintGithubInstallation({});
-    if (!minted.ok) return minted;
-    await putTokens(ctx, "github", minted.tokens);
-    row = lookup(ctx, "github");
-  }
+  let row = await lookup(ctx, p);
   if (!row) return { ok: false, error: "not_connected" };
   if (row.tenantId !== ctx.tenantId || row.userId !== ctx.userId) return { ok: false, error: "forbidden" };
   const exp = Date.parse(row.expires_at || 0);
@@ -368,8 +511,17 @@ async function ensureAccess(ctx, provider) {
   }
   const lockKey = keyOf(ctx, row.provider);
   if (locks.has(lockKey)) return locks.get(lockKey);
+  const dbLock = row.refresh_lock_until && Date.parse(row.refresh_lock_until) > Date.now();
+  if (dbLock) {
+    await new Promise((r) => setTimeout(r, 50));
+    const again = await loadFromDb(ctx, p);
+    if (again && Date.parse(again.expires_at || 0) - Date.now() > SKEW_MS) {
+      const tokens = unsealRow(ctx, again);
+      if (tokens && tokens.access_token) return { ok: true, access_token: tokens.access_token, provider: again.provider };
+    }
+  }
   const job = (async () => {
-    const current = lookup(ctx, p);
+    const current = await lookup(ctx, p);
     const still = current && Date.parse(current.expires_at || 0) - Date.now() > SKEW_MS;
     if (still) {
       const tokens = unsealRow(ctx, current);
@@ -379,14 +531,21 @@ async function ensureAccess(ctx, provider) {
     }
     const tokens = unsealRow(ctx, current || row);
     if (!tokens) return { ok: false, error: "token_unseal_failed" };
+    const until = new Date(Date.now() + LOCK_MS).toISOString();
+    await setRefreshLock(ctx, row.provider, until);
     const refreshed = await refreshProvider(row.provider, tokens);
     if (!refreshed.ok) {
+      await setRefreshLock(ctx, row.provider, null);
       if (tokens.access_token && Date.parse(row.expires_at || 0) > Date.now()) {
         return { ok: true, access_token: tokens.access_token, provider: row.provider };
       }
       return refreshed;
     }
-    await putTokens(ctx, row.provider, Object.assign({}, refreshed.tokens, { connector_id: row.connectorId }));
+    await putTokens(ctx, row.provider, Object.assign({}, refreshed.tokens, {
+      connector_id: row.connectorId,
+      installation_id: refreshed.tokens.installation_id || tokens.installation_id
+    }));
+    await setRefreshLock(ctx, row.provider, null);
     return { ok: true, access_token: refreshed.tokens.access_token, provider: row.provider };
   })().finally(() => locks.delete(lockKey));
   locks.set(lockKey, job);
@@ -394,18 +553,21 @@ async function ensureAccess(ctx, provider) {
 }
 
 async function revokeUpstream(provider, tokens) {
-  if (!tokens || !tokens.access_token) return;
+  if (!tokens) return;
   try {
     if (googleFamily(provider)) {
-      await deps.fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(tokens.access_token), {
+      const token = tokens.refresh_token || tokens.access_token;
+      if (!token) return;
+      await deps.fetch("https://oauth2.googleapis.com/revoke", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "token=" + encodeURIComponent(token),
         signal: AbortSignal.timeout(5000)
       });
     } else if (provider === "github") {
       const id = OAUTH.clientId("github");
       const secret = OAUTH.clientSecret("github");
-      if (id && secret) {
+      if (id && secret && tokens.access_token) {
         const basic = Buffer.from(id + ":" + secret).toString("base64");
         await deps.fetch("https://api.github.com/applications/" + encodeURIComponent(id) + "/token", {
           method: "DELETE",
@@ -426,24 +588,24 @@ async function revokeUpstream(provider, tokens) {
 async function revoke(ctx, provider) {
   if (!ctx || !ctx.tenantId || !ctx.userId) return { ok: false, error: "tenant_user_required" };
   const p = canonicalProvider(provider);
-  const row = lookup(ctx, p);
+  const row = await lookup(ctx, p);
   if (!row) return { ok: false, error: "not_found" };
   if (row.tenantId !== ctx.tenantId || row.userId !== ctx.userId) return { ok: false, error: "forbidden" };
   const tokens = unsealRow(ctx, row);
   await revokeUpstream(row.provider, tokens);
   creds.delete(keyOf(ctx, row.provider));
-  if (googleFamily(row.provider)) {
-    ["google", "gmail", "calendar", "drive"].forEach((g) => {
+  if (googleFamily(row.provider) || googleFamily(p)) {
+    GOOGLE_FAMILY.forEach((g) => {
       const other = creds.get(keyOf(ctx, g));
       if (other && other.userId === ctx.userId && other.tenantId === ctx.tenantId) creds.delete(keyOf(ctx, g));
     });
   }
-  await persistDelete(ctx, row.provider);
+  await persistDelete(ctx, googleFamily(p) ? "google" : row.provider);
   return { ok: true, revoked: true, provider: row.provider };
 }
 
-function stealAttempt(ctx, provider, other) {
-  const row = lookup(other, provider);
+async function stealAttempt(ctx, provider, other) {
+  const row = await lookup(other, provider);
   if (!row) return { ok: false, error: "not_found" };
   if (row.tenantId !== ctx.tenantId || row.userId !== ctx.userId) return { ok: false, error: "forbidden" };
   return { ok: true };
@@ -455,6 +617,8 @@ module.exports = {
   putTokens,
   peekPublic,
   listPublic,
+  listFromDb,
+  loadFromDb,
   ensureAccess,
   revoke,
   lookup,

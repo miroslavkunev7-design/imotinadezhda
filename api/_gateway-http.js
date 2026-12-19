@@ -82,7 +82,8 @@ async function dispatch(ctx, action, body, query) {
   if (action === "oauth_callback") {
     return GW.finishOAuth(ctx, {
       code: b.code || q.get("code"),
-      state: b.state || q.get("state")
+      state: b.state || q.get("state"),
+      installation_id: b.installation_id || q.get("installation_id")
     });
   }
   if (action === "mcp_register" || action === "connector_install") {

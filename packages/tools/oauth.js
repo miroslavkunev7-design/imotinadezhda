@@ -6,6 +6,7 @@ const zlib = require("zlib");
 
 const pending = new Map();
 const handoff = new Map();
+const consumed = new Set();
 const PENDING_TTL_MS = 10 * 60 * 1000;
 
 const PROVIDERS = {
@@ -136,6 +137,20 @@ function defaultRedirect() {
   return "https://imotinadezhda.bg/api/tools?action=oauth_callback";
 }
 
+function allowedPath(pathname) {
+  const p = String(pathname || "");
+  if (p === "/api/tools" || p === "/api/tools/") return true;
+  const extras = [process.env.TED_OAUTH_REDIRECT, process.env.TED_CONNECTORS_REDIRECT];
+  if (process.env.TED_CONNECTORS_REDIRECT_BASE) {
+    extras.push(String(process.env.TED_CONNECTORS_REDIRECT_BASE).replace(/\/$/, "") + "/api/tools");
+  }
+  for (const raw of extras) {
+    if (!raw) continue;
+    try { if (new URL(raw).pathname === p) return true; } catch (e) {}
+  }
+  return false;
+}
+
 function allowedRedirect(raw) {
   let u;
   try { u = new URL(String(raw || defaultRedirect())); } catch (e) { return null; }
@@ -152,12 +167,10 @@ function allowedRedirect(raw) {
   if (process.env.TED_CONNECTORS_REDIRECT_BASE) {
     try { allowed.push(new URL(process.env.TED_CONNECTORS_REDIRECT_BASE).origin); } catch (e) {}
   }
-  if (!isProd()) {
-    allowed.push("http://127.0.0.1");
-    allowed.push("http://localhost");
-  }
-  if (allowed.indexOf(u.origin) === -1) return null;
+  const local = !isProd() && u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+  if (!local && allowed.indexOf(u.origin) === -1) return null;
   if (u.protocol !== "https:" && isProd()) return null;
+  if (!allowedPath(u.pathname)) return null;
   return u.toString();
 }
 
@@ -167,34 +180,61 @@ function prune() {
   for (const [k, v] of handoff) if (!v || v.expires < now) handoff.delete(k);
 }
 
-function signState(payload) {
+function stateKey() {
   const secret = oauthSecret();
   if (!secret) return null;
-  const body = b64url(Buffer.from(JSON.stringify(payload)));
-  const sig = b64url(crypto.createHmac("sha256", secret).update(body).digest());
-  return body + "." + sig;
+  return crypto.createHash("sha256").update("ted-oauth-state|" + secret).digest();
+}
+
+function sealState(payload) {
+  const key = stateKey();
+  if (!key) return null;
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const data = Buffer.concat([c.update(Buffer.from(JSON.stringify(payload))), c.final()]);
+  return b64url(Buffer.concat([iv, c.getAuthTag(), data]));
+}
+
+function unsealState(state) {
+  const key = stateKey();
+  if (!key) return null;
+  try {
+    const raw = String(state || "").replace(/-/g, "+").replace(/_/g, "/");
+    const b = Buffer.from(raw, "base64");
+    if (b.length < 29) return null;
+    const d = crypto.createDecipheriv("aes-256-gcm", key, b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8"));
+  } catch (e) { return null; }
+}
+
+function signState(payload) {
+  return sealState(payload);
 }
 
 function verifyState(state) {
-  const secret = oauthSecret();
-  if (!secret) return { ok: false, error: "oauth_secret_missing" };
-  const raw = String(state || "");
-  const i = raw.lastIndexOf(".");
-  if (i < 8) return { ok: false, error: "invalid_state" };
-  const body = raw.slice(0, i);
-  const sig = raw.slice(i + 1);
-  const expect = b64url(crypto.createHmac("sha256", secret).update(body).digest());
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expect);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false, error: "invalid_state" };
-  let payload;
-  try { payload = JSON.parse(Buffer.from(body.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")); }
-  catch (e) { return { ok: false, error: "invalid_state" }; }
-  if (!payload || !payload.tenantId || !payload.userId || !payload.provider || !payload.exp) {
+  if (!oauthSecret()) return { ok: false, error: "oauth_secret_missing" };
+  const payload = unsealState(state);
+  if (!payload || !payload.tenantId || !payload.userId || !payload.provider || !payload.exp || !payload.nonce) {
     return { ok: false, error: "invalid_state" };
   }
   if (Number(payload.exp) < Date.now()) return { ok: false, error: "expired_state" };
   return { ok: true, payload };
+}
+
+function pendingFromPayload(payload, state) {
+  return {
+    state,
+    nonce: payload.nonce,
+    verifier: payload.verifier,
+    challenge: payload.challenge || "",
+    provider: payload.provider,
+    tenantId: payload.tenantId,
+    userId: payload.userId,
+    connectorId: payload.connectorId || null,
+    redirectUri: payload.redirectUri,
+    expires: payload.exp
+  };
 }
 
 function startConnect(input) {
@@ -215,7 +255,10 @@ function startConnect(input) {
     connectorId: src.connectorId || null,
     provider: provider.id,
     nonce,
-    exp
+    exp,
+    verifier: pkce.verifier,
+    challenge: pkce.challenge,
+    redirectUri
   });
   if (!state) return { ok: false, error: "oauth_secret_missing" };
   pending.set(nonce, {
@@ -261,13 +304,15 @@ function takePending(state, tenantId, userId) {
   const p = verified.payload;
   if (p.tenantId !== tenantId) return { ok: false, error: "tenant_mismatch" };
   if (p.userId !== userId) return { ok: false, error: "user_mismatch" };
-  const rec = pending.get(p.nonce);
-  if (!rec) return { ok: false, error: "invalid_state" };
+  if (consumed.has(p.nonce)) return { ok: false, error: "invalid_state" };
+  const rec = pending.get(p.nonce) || pendingFromPayload(p, state);
+  if (!rec || !rec.verifier) return { ok: false, error: "invalid_state" };
   if (rec.expires < Date.now()) {
     pending.delete(p.nonce);
     return { ok: false, error: "expired_state" };
   }
   pending.delete(p.nonce);
+  consumed.add(p.nonce);
   return { ok: true, pending: rec };
 }
 
@@ -275,7 +320,8 @@ function peekPending(state) {
   prune();
   const verified = verifyState(state);
   if (!verified.ok) return null;
-  return pending.get(verified.payload.nonce) || null;
+  if (consumed.has(verified.payload.nonce)) return null;
+  return pending.get(verified.payload.nonce) || pendingFromPayload(verified.payload, state);
 }
 
 function stashHandoff(state, code) {
@@ -333,7 +379,7 @@ function publicConnect(started) {
   };
 }
 
-function resetOAuth() { pending.clear(); handoff.clear(); }
+function resetOAuth() { pending.clear(); handoff.clear(); consumed.clear(); }
 
 module.exports = {
   PROVIDERS,

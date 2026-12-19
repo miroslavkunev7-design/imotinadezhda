@@ -5,10 +5,9 @@
 
 const TENANT = require("./_tenant-auth.js");
 const CORE = require("../packages/connectors/index.js");
-const OAUTH = require("../packages/tools/oauth.js");
 const SAFETY = require("../packages/safety/index.js");
 
-const ACTIONS = /^(connector_exec|oauth_revoke|core_connectors|core_connectors_register|github_webhook|oauth_start)$/;
+const ACTIONS = /^(connector_exec|oauth_revoke|core_connectors|core_connectors_register|github_webhook|oauth_start|oauth_callback)$/;
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -33,16 +32,22 @@ function queryOf(req) {
   catch (e) { return new URLSearchParams(); }
 }
 
-async function readRaw(req) {
+async function readRaw(req, opts) {
+  const hmac = opts && opts.hmac;
   if (typeof req.rawBody === "string" || Buffer.isBuffer(req.rawBody)) return Buffer.from(req.rawBody);
-  if (req.body !== undefined) {
-    if (Buffer.isBuffer(req.body)) return req.body;
-    if (typeof req.body === "string") return Buffer.from(req.body);
+  if (typeof req.body === "string" || Buffer.isBuffer(req.body)) return Buffer.from(req.body);
+  if (req.body !== undefined && req.readableEnded) {
+    if (hmac) return null;
     return Buffer.from(JSON.stringify(req.body || {}));
   }
   const chunks = [];
   for await (const c of req) chunks.push(c);
-  return Buffer.concat(chunks);
+  if (chunks.length) return Buffer.concat(chunks);
+  if (req.body !== undefined) {
+    if (hmac) return null;
+    if (typeof req.body === "object") return Buffer.from(JSON.stringify(req.body || {}));
+  }
+  return Buffer.alloc(0);
 }
 
 function actionOf(req, body) {
@@ -71,12 +76,9 @@ async function dispatch(ctx, action, body, query) {
   const q = query || new URLSearchParams();
   if (action === "core_connectors") return CORE.listConnectors(ctx);
   if (action === "core_connectors_register") return CORE.registerGateway(ctx);
-  if (action === "oauth_start") {
-    return CORE.startOAuth(ctx, {
-      provider: b.provider || q.get("provider") || "google",
-      connectorId: b.id || b.connector_id,
-      redirectUri: b.redirect_uri || q.get("redirect_uri")
-    });
+  if (action === "oauth_start" || action === "oauth_callback") {
+    const GW = require("./_gateway-http.js");
+    return GW.dispatch(ctx, action, b, q);
   }
   if (action === "oauth_revoke") return CORE.revoke(ctx, b.provider || q.get("provider"));
   if (action === "connector_exec") {
@@ -91,6 +93,7 @@ async function dispatch(ctx, action, body, query) {
 }
 
 async function handleWebhook(req, res, raw) {
+  if (!raw) return send(res, 401, { ok: false, error: "raw_body_required" });
   const sig = (req.headers && (req.headers["x-hub-signature-256"] || req.headers["X-Hub-Signature-256"])) || "";
   const verified = CORE.verifyWebhook(raw, sig);
   if (!verified.ok) return send(res, 401, verified);
@@ -102,15 +105,18 @@ async function handleWebhook(req, res, raw) {
 
 async function handle(req, res, opts) {
   const options = opts || {};
-  const raw = await readRaw(req);
-  let body = {};
-  if (raw.length) {
-    try { body = JSON.parse(raw.toString("utf8")); } catch (e) { body = {}; }
-  }
   const q = queryOf(req);
+  const previewAction = options.action || q.get("action") || "";
+  const raw = await readRaw(req, { hmac: previewAction === "github_webhook" });
+  let body = {};
+  if (raw && raw.length) {
+    try { body = JSON.parse(raw.toString("utf8")); } catch (e) { body = {}; }
+  } else if (req.body && typeof req.body === "object") {
+    body = req.body;
+  }
   const action = options.action || actionOf(req, body);
   if (action === "github_webhook") return handleWebhook(req, res, raw);
-  if (action === "oauth_callback" && req.method === "GET" && !TENANT.bearer(req)) {
+  if ((action === "oauth_callback" || action === "oauth_start") && req.method === "GET" && !TENANT.bearer(req) && action === "oauth_callback") {
     const GW = require("./_gateway-http.js");
     return GW.handle(req, res, { action: "oauth_callback" });
   }
@@ -119,13 +125,6 @@ async function handle(req, res, opts) {
   const limited = SAFETY.rateLimit.check({ tenantId: ctx.tenantId, userId: ctx.userId, bucket: "tools" });
   if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
   try {
-    if (action === "oauth_callback") {
-      const provider = body.provider || q.get("provider");
-      const verified = OAUTH.verifyState(body.state || q.get("state"));
-      if (provider && verified.ok && verified.payload.provider !== provider && !(provider === "google" && /gmail|calendar|drive|google/.test(verified.payload.provider))) {
-        return send(res, 400, { ok: false, error: "provider_mismatch" });
-      }
-    }
     const out = await dispatch(ctx, action, body, q);
     const status = out && out.ok === false && out.error === "not_found" ? 404
       : out && out.ok === false && (out.error === "forbidden" || out.error === "rejected_final") ? 403
@@ -141,11 +140,8 @@ async function handle(req, res, opts) {
 function matchesToolsAction(req) {
   try {
     const u = new URL(req.url, "https://imotinadezhda.bg");
-    const a = u.searchParams.get("action") || "";
-    if (ACTIONS.test(a)) return true;
-    if (a === "oauth_callback" && /[?&]provider=(google|github|notion|gmail|calendar|drive)/.test(req.url || "")) return true;
-    return false;
+    return ACTIONS.test(u.searchParams.get("action") || "");
   } catch (e) { return false; }
 }
 
-module.exports = { handle, matchesToolsAction, dispatch, send, ACTIONS };
+module.exports = { handle, matchesToolsAction, dispatch, send, ACTIONS, readRaw };

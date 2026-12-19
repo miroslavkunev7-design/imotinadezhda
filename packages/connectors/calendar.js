@@ -52,16 +52,17 @@ function eventBody(args) {
 }
 
 async function create(ctx, args) {
-  const payload = eventBody(args || {});
+  const payload = Object.assign({ calendarId: String((args && (args.calendarId || args.calendar_id)) || "primary") }, eventBody(args || {}));
   const gate = await RT.requireWrite(ctx, "calendar", "create", payload, args.approvalId || args.approval_id);
   if (!gate.ok) {
     gate.card = RT.draftCard("calendar", gate.approval || {}, payload);
     return gate;
   }
+  const event = eventBody(args || {});
   const got = await RT.authed(ctx, "calendar", "https://www.googleapis.com/calendar/v3/calendars/" + calId(args) + "/events", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(event)
   });
   if (!got.ok) return got;
   return { ok: true, event: { id: got.json && got.json.id, summary: payload.summary } };
@@ -70,7 +71,7 @@ async function create(ctx, args) {
 async function update(ctx, args) {
   const id = String(args.id || args.eventId || "");
   if (!id) return { ok: false, error: "id_required" };
-  const payload = Object.assign({ id }, eventBody(args || {}));
+  const payload = Object.assign({ id, calendarId: String((args && (args.calendarId || args.calendar_id)) || "primary") }, eventBody(args || {}));
   const gate = await RT.requireWrite(ctx, "calendar", "update", payload, args.approvalId || args.approval_id);
   if (!gate.ok) {
     gate.card = RT.draftCard("calendar", gate.approval || {}, payload);

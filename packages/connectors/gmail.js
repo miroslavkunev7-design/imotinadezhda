@@ -60,9 +60,13 @@ async function read(ctx, args) {
   return { ok: true, message: RT.fencePayload("gmail:read", msg), fenced: RT.SAFETY.fence("gmail:read", JSON.stringify(msg)) };
 }
 
+function stripCrlf(v) {
+  return String(v || "").replace(/[\r\n]+/g, " ").trim();
+}
+
 function rfc822(draft) {
-  const to = String(draft.to || draft.recipients || "");
-  const subject = String(draft.subject || "");
+  const to = stripCrlf(draft.to || draft.recipients || "");
+  const subject = stripCrlf(draft.subject || "");
   const body = String(draft.body || "");
   return [
     "To: " + to,
@@ -88,11 +92,12 @@ async function createDraft(ctx, args) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message: { raw, threadId: draft.threadId || undefined } })
   });
+  if (!created.ok) return created;
   const carded = await RT.prepareEmailDraft(ctx, draft);
   return {
     ok: true,
     needs_approval: true,
-    draft_id: created.ok && created.json ? created.json.id : null,
+    draft_id: created.json ? created.json.id : null,
     approval: carded.approval,
     card: carded.card
   };
@@ -143,4 +148,4 @@ async function exec(ctx, op, args) {
   return { ok: false, error: "unknown_op" };
 }
 
-module.exports = { exec, search, read, createDraft, prepareReply, send };
+module.exports = { exec, search, read, createDraft, prepareReply, send, rfc822, stripCrlf };

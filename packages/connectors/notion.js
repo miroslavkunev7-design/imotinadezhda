@@ -63,9 +63,9 @@ async function create(ctx, args) {
     properties: args.properties || { title: { title: [{ text: { content: args.title || "Untitled" } }] } },
     children: args.children
   };
-  const gate = await RT.requireWrite(ctx, "notion", "create", { parent: payload.parent, title: args.title || "", properties: payload.properties }, args.approvalId || args.approval_id);
+  const gate = await RT.requireWrite(ctx, "notion", "create", { parent: payload.parent, title: args.title || "", properties: payload.properties, children: payload.children || null }, args.approvalId || args.approval_id);
   if (!gate.ok) {
-    gate.card = RT.draftCard("notion", gate.approval || {}, { title: args.title || "", parent: payload.parent });
+    gate.card = RT.draftCard("notion", gate.approval || {}, { title: args.title || "", parent: payload.parent, children: payload.children || null });
     return gate;
   }
   const got = await notion(ctx, "/pages", { method: "POST", body: JSON.stringify(payload) });
