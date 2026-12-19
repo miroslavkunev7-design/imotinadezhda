@@ -26708,6 +26708,11 @@ async function handler(req, res) {
     const CHN = require("./_channels-http.js");
     if (CHN.matchesToolsAction(req)) return CHN.handle(req, res);
   } catch (e) { /* keep CRM tools path if the channels module is unavailable */ }
+  /* Stage 12: realtime voice, phone, meetings, memos on the same Hobby function. */
+  try {
+    const VHTTP = require("./_voice-http.js");
+    if (VHTTP.matchesToolsAction(req)) return VHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the voice module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);
