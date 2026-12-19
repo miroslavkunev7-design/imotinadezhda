@@ -26669,6 +26669,11 @@ async function handler(req, res) {
     const GWHTTP = require("./_gateway-http.js");
     if (GWHTTP.matchesToolsAction(req)) return GWHTTP.handle(req, res);
   } catch (e) { /* keep CRM tools path if the gateway module is unavailable */ }
+  /* Stage 06: rules / vault / audit / draft_message on the same Hobby function. */
+  try {
+    const SHTTP = require("./_safety-http.js");
+    if (SHTTP.matchesToolsAction(req)) return SHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the safety module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);
@@ -26702,6 +26707,16 @@ async function handler(req, res) {
   if (ue || !u?.user) return send({ ok: false, error: "Invalid or expired token" }, 401);
   const { data: staff } = await sb.rpc("nd_is_staff");
   if (!staff) return send({ ok: false, error: "This account has no CRM access" }, 403);
+  try {
+    const SAFETY = require("../packages/safety/index.js");
+    const tenant = await require("./_tenant-auth.js").resolve(token).catch(() => null);
+    const hit = SAFETY.rateLimit.check({ tenantId: (tenant && tenant.tenantId) || "crm", userId: u.user.id, bucket: "tools" });
+    if (!hit.ok) {
+      res.statusCode = 429;
+      res.setHeader("Retry-After", String(hit.retryAfter || 1));
+      return send({ ok: false, error: "rate_limited", retryAfter: hit.retryAfter }, 429);
+    }
+  } catch (e) { /* rate limit must not take down live CRM tools */ }
   let body;
   try {
     body = await readBody(req);
@@ -26714,14 +26729,32 @@ async function handler(req, res) {
   if (!parsed.success) return send({ ok: false, error: "Invalid input", issues: parsed.error.issues }, 400);
   const t0 = Date.now(), toolName = String(body.tool);
   try {
+    const SAFETY = (() => { try { return require("../packages/safety/index.js"); } catch (e) { return null; } })();
+    const tenant = SAFETY ? await require("./_tenant-auth.js").resolve(token).catch(() => null) : null;
+    const sctx = SAFETY && tenant && tenant.user ? { tenantId: tenant.tenantId, userId: tenant.user.id } : null;
+    /* Ted Dot enforcement: live CRM keeps confirm=true / email.preview. Guard only when the client opts in. */
+    if (SAFETY && sctx && (body.ted_safety === true || body.approvalId)) {
+      const guarded = await SAFETY.guard(sctx, { tool: toolName, args: parsed.data, approvalId: body.approvalId, approved: body.approved });
+      if (!guarded.ok) {
+        if (TED) TED.audit(sb, u.user, toolName, false, Date.now() - t0, guarded.error || "approval_required");
+        return send(SAFETY.redact({ ok: false, error: guarded.error, needs_approval: !!guarded.needs_approval, approval: guarded.approval, card: guarded.card, decision: guarded.decision }), guarded.rejected_final ? 403 : 409);
+      }
+    } else if (SAFETY && sctx) {
+      await SAFETY.audit(sctx, { action: "crm_tool", target: toolName, decision: "compat", payload: parsed.data }).catch(() => null);
+    }
     const result = await tool.run({ sb, userId: u.user.id, user: u.user, token }, parsed.data);
-    if (TED) TED.audit(sb, u.user, toolName, true, Date.now() - t0, JSON.stringify(parsed.data).slice(0, 200));
-    return send({ ok: true, result });
+    if (TED) TED.audit(sb, u.user, toolName, true, Date.now() - t0, JSON.stringify(SAFETY ? SAFETY.redact(parsed.data) : parsed.data).slice(0, 200));
+    let out = result;
+    if (SAFETY && /^(analyze_image|analyze_document)$/.test(toolName) && result && typeof result === "object") {
+      out = Object.assign({}, result, { untrusted: SAFETY.fence("ocr:" + toolName, JSON.stringify(result).slice(0, 8000)) });
+    }
+    return send({ ok: true, result: SAFETY ? SAFETY.redact(out) : out });
   } catch (e) {
     const status = e instanceof ToolError || (e && typeof e.status === "number") ? e.status : 500;
-    if (TED) TED.audit(sb, u.user, toolName, false, Date.now() - t0, (e && e.message) || String(e));
+    const SAFETY = (() => { try { return require("../packages/safety/index.js"); } catch (err) { return null; } })();
+    if (TED) TED.audit(sb, u.user, toolName, false, Date.now() - t0, SAFETY ? SAFETY.redact((e && e.message) || String(e)) : ((e && e.message) || String(e)));
     await require("./_monitor.js").report({ event: "tool_error", errorCode: "tool_" + toolName, endpoint: "/api/tools", requestId: String(req.headers["x-vercel-id"] || "") }).catch(() => null);
-    return send({ ok: false, error: e instanceof Error ? e.message : String(e) }, status);
+    return send({ ok: false, error: SAFETY ? SAFETY.redact(e instanceof Error ? e.message : String(e)) : (e instanceof Error ? e.message : String(e)) }, status);
   }
 }
 // Annotate the CommonJS export names for ESM import in node:

@@ -95,7 +95,7 @@ async function runTool(call, ctx) {
       if (a.tool === "email.preview" && j.ok && j.result && j.result.draft_saved) { ctx.email = j.result; if (!j.result.can_send) ctx.ui = { panel: "mail" }; }
       if (a.tool === "email.send" && j.ok && j.result && j.result.need_setup) ctx.ui = { panel: "mail" };
       if (j && j.ok && j.result && j.result.start_video) ctx.video = j.result.start_video; else if (j && j.start_video) ctx.video = j.start_video;
-      return j;
+      try { return require("../packages/safety/index.js").fenceResult("crm:" + String(a.tool || ""), j); } catch (e) { return j; }
     }
     if (call.name === "ask_choice") {
       const opts = (Array.isArray(a.options) ? a.options : []).filter((x) => x && x.label && x.message).slice(0, 10).map((x) => ({ label: String(x.label).slice(0, 80), message: String(x.message).slice(0, 400) }));
@@ -122,11 +122,12 @@ async function runTool(call, ctx) {
         } catch (e) {}
         if (!ctx.ui) ctx.ui = { panel: "collect" };
       }
-      return j && j.ok ? { ok: true, found: (j.items || []).length, saved_to_collected: saved, skipped: j.skipped || {}, items: (j.items || []).slice(0, 20).map((x) => ({ kind: x.kind, title: x.title, price: x.price, city: x.city, hood: x.hood, phone: x.phone, name: x.name, link: x.link, wants: x.wants || undefined })), note: "Записани са в „Събрани“; оттам „Запамети в архив“ ги прехвърля в Имоти/Клиенти. Панелът „Събиране“ се показва под отговора." } : j;
+      const packed = j && j.ok ? { ok: true, found: (j.items || []).length, saved_to_collected: saved, skipped: j.skipped || {}, items: (j.items || []).slice(0, 20).map((x) => ({ kind: x.kind, title: x.title, price: x.price, city: x.city, hood: x.hood, phone: x.phone, name: x.name, link: x.link, wants: x.wants || undefined })), note: "Записани са в „Събрани“; оттам „Запамети в архив“ ги прехвърля в Имоти/Клиенти. Панелът „Събиране“ се показва под отговора." } : j;
+      try { return require("../packages/safety/index.js").fenceResult("collect_page", packed); } catch (e) { return packed; }
     }
-    if (call.name === "web_search") { const r = await WEB.webSearch(a.query || ""); ctx.actions.push("интернет: " + String(a.query || "").slice(0, 40)); (ctx.sources = ctx.sources || []).push(...r.sources); return { ok: true, ...r }; }
-    if (call.name === "find_owner_listings") { if (!ctx.staff) return { ok: false, error: "Само за служители" }; const r = await OWNERS.findOwners(ctx, a); ctx.actions.push("обяви от собственици: " + [a.place, a.region].filter(Boolean).join(", ").slice(0, 40)); (r.items || []).slice(0, 8).forEach((x) => { if (x.link) (ctx.sources = ctx.sources || []).push({ title: x.title || x.source, url: x.link }); }); return r; }
-    if (call.name === "read_page") { const r = await WEB.readPage(String(a.url || ""), 20000); ctx.actions.push("страница: " + String(a.url || "").replace(/^https?:\/\//, "").slice(0, 40)); if (!r.blocked) (ctx.sources = ctx.sources || []).push({ title: r.title, url: r.url }); return { ok: !r.blocked, ...r, links: (r.links || []).slice(0, 60) }; }
+    if (call.name === "web_search") { const r = await WEB.webSearch(a.query || ""); ctx.actions.push("интернет: " + String(a.query || "").slice(0, 40)); (ctx.sources = ctx.sources || []).push(...r.sources); try { return require("../packages/safety/index.js").fenceResult("web_search", { ok: true, ...r }); } catch (e) { return { ok: true, ...r }; } }
+    if (call.name === "find_owner_listings") { if (!ctx.staff) return { ok: false, error: "Само за служители" }; const r = await OWNERS.findOwners(ctx, a); ctx.actions.push("обяви от собственици: " + [a.place, a.region].filter(Boolean).join(", ").slice(0, 40)); (r.items || []).slice(0, 8).forEach((x) => { if (x.link) (ctx.sources = ctx.sources || []).push({ title: x.title || x.source, url: x.link }); }); try { return require("../packages/safety/index.js").fenceResult("find_owner_listings", r); } catch (e) { return r; } }
+    if (call.name === "read_page") { const r = await WEB.readPage(String(a.url || ""), 20000); ctx.actions.push("страница: " + String(a.url || "").replace(/^https?:\/\//, "").slice(0, 40)); if (!r.blocked) (ctx.sources = ctx.sources || []).push({ title: r.title, url: r.url }); const packed = { ok: !r.blocked, ...r, links: (r.links || []).slice(0, 60) }; try { return require("../packages/safety/index.js").fenceResult("read_page", packed); } catch (e) { return packed; } }
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
   return { ok: false, error: "Непозната функция" };
 }
@@ -244,6 +245,23 @@ module.exports = async (req, res) => {
   const T0 = Date.now();
   /* OIDC токенът на проекта: Vercel AI Gateway работи с него без отделен ключ (резерва, ако Gemini е изчерпан) */
   if (!process.env.VERCEL_OIDC_TOKEN && req.headers["x-vercel-oidc-token"]) process.env.VERCEL_OIDC_TOKEN = String(req.headers["x-vercel-oidc-token"]);
+  try {
+    const SAFETY = require("../packages/safety/index.js");
+    const token0 = TENANT.bearer(req);
+    if (token0) {
+      const tenant0 = await TENANT.resolve(token0).catch(() => null);
+      if (tenant0 && tenant0.user) {
+        const hit = SAFETY.rateLimit.check({ tenantId: tenant0.tenantId, userId: tenant0.user.id, bucket: "assistant" });
+        if (!hit.ok) {
+          res.statusCode = 429;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.setHeader("Cache-Control", "no-store");
+          res.setHeader("Retry-After", String(hit.retryAfter || 1));
+          return res.end(JSON.stringify({ ok: false, error: "rate_limited", retryAfter: hit.retryAfter }));
+        }
+      }
+    }
+  } catch (e) { /* rate limit must not take down live CRM chat */ }
   if (req.method === "GET" || req.method === "DELETE") {
     const memUrl = new URL(req.url, "https://imotinadezhda.bg");
     if ((memUrl.searchParams.get("action") || "") === "memories") return require("./_memories-http.js").handle(req, res);

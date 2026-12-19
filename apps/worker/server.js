@@ -69,6 +69,12 @@ function createServer(opts) {
         req.url = "/api/skills?action=skills" + (url.search ? "&" + url.search.slice(1) : "");
         return require("../../api/_gateway-http.js").handle(req, res, { action: "skills", allowStdio: true });
       }
+      if (url.pathname === "/api/rules" || url.pathname === "/api/vault" || url.pathname === "/api/audit" || url.pathname === "/api/draft_message") {
+        const action = url.pathname === "/api/draft_message" ? (req.method === "POST" && url.searchParams.get("send") === "1" ? "draft_send" : "draft_message")
+          : url.pathname.slice(5);
+        req.url = url.pathname + "?action=" + encodeURIComponent(action) + (url.search ? "&" + url.search.slice(1) : "");
+        return require("../../api/_safety-http.js").handle(req, res, { action });
+      }
       if (url.pathname === "/api/voice" || url.pathname === "/api/tts" || url.pathname === "/api/transcribe") {
         return routeVoice(req, res);
       }

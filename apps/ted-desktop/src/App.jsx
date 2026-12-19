@@ -32,6 +32,8 @@ import AgentSteps from "./components/agent/AgentSteps.jsx";
 import { ThinkingLine } from "./components/agent/AgentSteps.jsx";
 import ApprovalCard from "./components/agent/ApprovalCard.jsx";
 import ConnectCard from "./components/ConnectCard.jsx";
+import DraftMessageCard from "./components/DraftMessageCard.jsx";
+import SecureFormCard from "./components/SecureFormCard.jsx";
 import ConsentModal from "./components/agent/ConsentModal.jsx";
 import FileCard from "./components/agent/FileCard.jsx";
 import ToolsUnsupportedCard from "./components/agent/ToolsUnsupportedCard.jsx";
@@ -1901,6 +1903,20 @@ function App({ user, remembered, onLogout }) {
         })()))}
         {dbApprovals.length ? <div className="ap-stack" data-testid="db-approvals">{dbApprovals.map((ap) => <ApprovalCard key={ap.id} approval={{ ...(ap.action && typeof ap.action === "object" ? ap.action : {}), id: ap.id, state: ap.state, expires_at: ap.expires_at, fromDb: true, title: (ap.action && ap.action.title) || "Чака одобрение" }} busy={approvalBusy === ap.id} onDecide={(d) => decide("db", { ...ap, fromDb: true }, d)} />)}</div> : null}
         {chat.connect ? <ConnectCard provider={chat.connect.provider || "notion"} name={chat.connect.name || "Notion"} /> : null}
+        {chat.draft ? <DraftMessageCard draft={chat.draft} onDecide={async (d) => {
+          const approvalId = chat.draft && (chat.draft.approvalId || chat.draft.id);
+          try {
+            if (ted && ted.connectors && typeof ted.connectors.call === "function" && approvalId) {
+              await ted.connectors.call({ action: "approval_decide", approvalId, decision: d === "allow" ? "allow" : "deny" });
+              if (d === "allow") await ted.connectors.call({ action: "draft_send", approvalId });
+            }
+          } catch (e) { /* card stays visible if the server is unavailable */ }
+          if (d === "deny") toast("Черновата е отказана. Повторен опит не се пуска сам.");
+        }} /> : null}
+        {chat.secureForm ? <SecureFormCard kind={chat.secureForm.kind} label={chat.secureForm.label} onSave={async (payload) => {
+          if (!(ted && ted.connectors && typeof ted.connectors.call === "function")) return { ok: false, error: "Vault не е достъпен." };
+          return ted.connectors.call({ action: "vault_put", kind: payload.kind, label: payload.label, value: payload.value });
+        }} /> : null}
         {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} onStop={stop} /> : null}
       </div>
     </div>
