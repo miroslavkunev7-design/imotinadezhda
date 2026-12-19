@@ -55,8 +55,15 @@ async function readRaw(req) {
     }
     return raw;
   }
-  if (req.body !== undefined && typeof req.body === "object") return Buffer.from(JSON.stringify(req.body || {}));
   return Buffer.alloc(0);
+}
+
+function requestUrl(req) {
+  if (process.env.TWILIO_WEBHOOK_URL) return process.env.TWILIO_WEBHOOK_URL;
+  const headers = (req && req.headers) || {};
+  const proto = headers["x-forwarded-proto"] || "https";
+  const host = headers["x-forwarded-host"] || headers.host || "imotinadezhda.bg";
+  return proto + "://" + host + (req && req.url ? req.url : "");
 }
 
 async function readBody(req) {
@@ -130,8 +137,11 @@ async function proxyWorker(req, action, body, ctx, raw) {
       "x-slack-signature", "x-slack-request-timestamp", "x-twilio-signature",
       "svix-id", "svix-timestamp", "svix-signature", "resend-signature",
       "x-email-signature", "x-email-timestamp", "x-webhook-signature", "x-webhook-timestamp",
-      "x-postmark-signature", "x-sendgrid-signature", "authentication-results", "received-spf"
+      "x-postmark-signature", "x-postmark-timestamp", "x-sendgrid-signature", "x-sendgrid-timestamp",
+      "x-twilio-email-event-webhook-signature", "webhook-id", "webhook-timestamp",
+      "authentication-results", "received-spf", "x-forwarded-host", "x-forwarded-proto"
     ].forEach((h) => { if (req.headers[h]) headers[h] = req.headers[h]; });
+    if (process.env.TED_RUNTIME_SECRET) headers["x-ted-runtime-secret"] = process.env.TED_RUNTIME_SECRET;
     const inbound = PUBLIC.test(action) && action !== "widget_lead" && action !== "widget_sdk";
     const r = await fetch(base + path + "?" + q.toString(), {
       method: "POST",
@@ -206,9 +216,8 @@ async function handle(req, res, opts) {
   }
 
   if (action === "widget_lead") {
-    const limited = SAFETY.rateLimit.check({ tenantId: "public", userId: ENGINE.WIDGET.visitorKey(req, body), bucket: "widget_lead", max: ENGINE.WIDGET.LEAD_MAX, windowMs: 60000 });
-    if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
     const out = ENGINE.WIDGET.leadBot(req, body);
+    if (out && out.error === "rate_limited") return SAFETY.rateLimit.applyHttp(res, { ok: false, retryAfter: out.retryAfter });
     return send(res, out.status || 200, out);
   }
 
@@ -221,7 +230,7 @@ async function handle(req, res, opts) {
         out = await proxyWorker(req, action, Object.assign({}, body, { source }), ctx, raw);
         if (!out || out.unavailable) return send(res, 503, { ok: false, error: "worker_unavailable" });
       } else {
-        out = await ENGINE.inbound(source, raw, req.headers || {}, { ctx, now: options.now, url: options.url || ("https://imotinadezhda.bg" + (req.url || "")) });
+        out = await ENGINE.inbound(source, raw, req.headers || {}, { ctx, now: options.now, url: options.url || requestUrl(req), headers: req.headers || {}, path: req.url || "" });
       }
       if (out && out.challenge) {
         res.statusCode = 200;

@@ -88,16 +88,23 @@ function parseMap() {
   }
 }
 
-function lookupOwner(tenantId) {
+async function lookupOwner(tenantId) {
   if (!P.isUuid(tenantId)) return "";
   const sql = "select user_id::text from public.tenant_members where tenant_id = " + P.sqlUuid(tenantId) +
     " and role = 'owner' order by user_id limit 1";
   const local = P.psql(sql);
   if (local.ok && local.stdout) return String(local.stdout).trim().split(/\s+/)[0] || "";
+  const rest = await P.sbRest(
+    "tenant_members?tenant_id=eq." + encodeURIComponent(tenantId) +
+    "&role=eq.owner&select=user_id&order=user_id.asc&limit=1"
+  ).catch(() => null);
+  if (rest && rest.ok && Array.isArray(rest.json) && rest.json[0] && rest.json[0].user_id) {
+    return String(rest.json[0].user_id);
+  }
   return "";
 }
 
-function resolveWebhookTenant(source, headers) {
+async function resolveWebhookTenant(source, headers) {
   const src = String(source || "").toLowerCase();
   const map = parseMap();
   const row = map[src] || map["*"] || null;
@@ -109,13 +116,13 @@ function resolveWebhookTenant(source, headers) {
     const given = header(headers, "x-ted-webhook-route");
     if (given && safeEqual(given, routeSecret) && row && P.isUuid(row.tenantId || row.tenant_id)) {
       const tenantId = row.tenantId || row.tenant_id;
-      const userId = row.userId || row.user_id || lookupOwner(tenantId) || process.env.TED_DEFAULT_OWNER_USER_ID;
+      const userId = row.userId || row.user_id || await lookupOwner(tenantId) || process.env.TED_DEFAULT_OWNER_USER_ID;
       if (P.isUuid(userId)) return { tenantId, userId };
     }
   }
   const tenantId = process.env.TED_DEFAULT_TENANT_ID || "";
   if (P.isUuid(tenantId)) {
-    const userId = process.env.TED_DEFAULT_OWNER_USER_ID || lookupOwner(tenantId);
+    const userId = process.env.TED_DEFAULT_OWNER_USER_ID || await lookupOwner(tenantId);
     if (P.isUuid(userId)) return { tenantId, userId };
   }
   return null;

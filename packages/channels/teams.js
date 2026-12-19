@@ -32,20 +32,21 @@ function claimsOk(payload, now) {
   const aud = payload.aud;
   const audOk = Array.isArray(aud) ? aud.includes(appId) : String(aud || "") === appId;
   if (!audOk) return { ok: false, error: "invalid_audience" };
-  if (payload.iss && !issuerOk(payload.iss) && P.isProd()) return { ok: false, error: "invalid_issuer" };
+  if (!payload.iss || !issuerOk(payload.iss)) return { ok: false, error: "invalid_issuer" };
+  const exp = Number(payload.exp);
+  if (!Number.isFinite(exp)) return { ok: false, error: "missing_exp" };
   const t = now || Date.now();
-  if (payload.exp && payload.exp * 1000 < t - 5000) return { ok: false, error: "expired" };
+  if (exp * 1000 < t - 5000) return { ok: false, error: "expired" };
   if (payload.nbf && payload.nbf * 1000 > t + 5000) return { ok: false, error: "not_yet_valid" };
   return { ok: true };
 }
 
-function verifyJwt(headers, opts) {
+async function verifyJwt(headers, opts) {
   const token = bearer(headers);
   if (!token) return { ok: false, status: 401, error: "missing_token" };
   const appId = process.env.TEAMS_APP_ID || process.env.MICROSOFT_APP_ID || "";
   const secret = process.env.TEAMS_APP_SECRET || process.env.MICROSOFT_APP_PASSWORD || "";
-  const pem = process.env.TEAMS_JWT_PUBLIC_KEY || "";
-  if (!appId || (!secret && !pem)) {
+  if (!appId) {
     if (P.isProd() || (opts && opts.requireSecret)) return { ok: false, status: 503, error: "secret_unconfigured" };
     return { ok: false, status: 401, error: "secret_unconfigured" };
   }
@@ -58,6 +59,8 @@ function verifyJwt(headers, opts) {
     if (!secret) return { ok: false, status: 401, error: "secret_unconfigured" };
     verified = C.verifyHs256(token, secret);
   } else if (alg === "RS256") {
+    let pem = null;
+    try { pem = await C.pemForJwt(token); } catch (e) { pem = process.env.TEAMS_JWT_PUBLIC_KEY || null; }
     if (!pem) {
       if (P.isProd()) return { ok: false, status: 503, error: "jwks_unconfigured" };
       return { ok: false, status: 401, error: "jwks_unconfigured" };
@@ -72,14 +75,14 @@ function verifyJwt(headers, opts) {
   return { ok: true, payload: verified.payload };
 }
 
-function resolveCtx(headers, opts, activity) {
+async function resolveCtx(headers, opts, activity) {
   if (!P.isProd() && (process.env.TED_CHANNEL_TEST === "1" || process.env.TED_ROUTINE_TEST === "1")) {
     if (opts && opts.ctx && ROUTER.ctxOk(opts.ctx)) return opts.ctx;
     const tenantId = (opts && (opts.tenantId || opts.tenant_id)) || C.header(headers, "x-tenant-id");
     const userId = (opts && (opts.userId || opts.user_id)) || C.header(headers, "x-user-id");
     if (tenantId && userId) return { tenantId, userId, test: true };
   }
-  return HOOKS.resolveWebhookTenant("group", headers);
+  return HOOKS.resolveWebhookTenant("teams", headers);
 }
 
 function parse(rawBody) {
@@ -88,14 +91,14 @@ function parse(rawBody) {
 }
 
 async function handleActivity(rawBody, headers, opts) {
-  const verified = verifyJwt(headers, opts);
+  const verified = await verifyJwt(headers, opts);
   if (!verified.ok) return verified;
   const activity = parse(rawBody);
   const type = String(activity.type || "");
   if (type && type !== "message" && type !== "conversationUpdate") {
     return { ok: true, ignored: true, type };
   }
-  const ctx = resolveCtx(headers, opts, activity);
+  const ctx = await resolveCtx(headers, opts, activity);
   if (!ROUTER.ctxOk(ctx)) {
     const status = P.isProd() && !HOOKS.mappingConfigured() ? 503 : 401;
     return { ok: false, status, error: status === 503 ? "webhook_unmapped" : "tenant_unresolved" };
@@ -111,12 +114,54 @@ async function handleActivity(rawBody, headers, opts) {
   return Object.assign({ ok: true, conversationId: convId }, inbound);
 }
 
+async function botToken() {
+  const appId = process.env.TEAMS_APP_ID || process.env.MICROSOFT_APP_ID || "";
+  const secret = process.env.TEAMS_APP_SECRET || process.env.MICROSOFT_APP_PASSWORD || "";
+  if (!appId || !secret) return null;
+  const body = new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: appId,
+    client_secret: secret,
+    scope: "https://api.botframework.com/.default"
+  });
+  const r = await fetch("https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+    signal: AbortSignal.timeout(10000)
+  });
+  const json = await r.json().catch(() => ({}));
+  return json.access_token || null;
+}
+
 async function reply(ctx, input) {
   return ROUTER.sendOutbound(ctx, Object.assign({ kind: "teams" }, input || {}), async () => {
-    if (!process.env.TEAMS_APP_ID && P.isProd() && process.env.TED_CHANNEL_TEST !== "1") {
-      return { ok: false, error: "teams_unconfigured" };
+    const appId = process.env.TEAMS_APP_ID || process.env.MICROSOFT_APP_ID || "";
+    const secret = process.env.TEAMS_APP_SECRET || process.env.MICROSOFT_APP_PASSWORD || "";
+    const serviceUrl = (input && (input.serviceUrl || input.service_url)) || process.env.TEAMS_SERVICE_URL || "";
+    const conversationId = (input && (input.conversationId || input.to)) || "";
+    if (!appId || !secret || !serviceUrl || !conversationId) {
+      if (P.isProd() && process.env.TED_CHANNEL_TEST !== "1") {
+        return { ok: false, status: 501, error: "not_implemented" };
+      }
+      return { ok: true, mocked: true, externalId: "teams-mock" };
     }
-    return { ok: true, mocked: !process.env.TEAMS_APP_SECRET, externalId: "teams-mock" };
+    try {
+      const token = await botToken();
+      if (!token) return { ok: false, error: "teams_auth_failed" };
+      const url = String(serviceUrl).replace(/\/$/, "") + "/v3/conversations/" + encodeURIComponent(conversationId) + "/activities";
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "message", text: (input && (input.text || input.body)) || "" }),
+        signal: AbortSignal.timeout(10000)
+      });
+      const json = await r.json().catch(() => ({}));
+      if (!r.ok) return { ok: false, error: "teams_post_failed" };
+      return { ok: true, externalId: json.id || null };
+    } catch (e) {
+      return { ok: false, error: "teams_unavailable" };
+    }
   });
 }
 

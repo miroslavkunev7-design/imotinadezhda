@@ -527,7 +527,7 @@ async function receiveWebhook(source, rawBody, headers, opts) {
     const userId = (opts && (opts.userId || opts.user_id)) || (headers && (headers["x-user-id"] || headers["X-User-Id"]));
     if (!ctx && tenantId && userId) ctx = { tenantId, userId, test: true };
   }
-  if (!ctx) ctx = HOOKS.resolveWebhookTenant(src, headers);
+  if (!ctx) ctx = await HOOKS.resolveWebhookTenant(src, headers);
   if (!ctxOk(ctx)) {
     const status = P.isProd() && !HOOKS.mappingConfigured() ? 503 : 401;
     return { ok: false, status, error: status === 503 ? "webhook_unmapped" : "tenant_unresolved" };

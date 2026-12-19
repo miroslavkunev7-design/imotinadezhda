@@ -1,6 +1,7 @@
-// Stage 11 push: reuse VAPID/api/push.js; APNs + FCM; Stage 10 quiet hours.
+// Stage 11 push: reuse VAPID/api/push.js; APNs + FCM HTTP v1; Stage 10 quiet hours.
 "use strict";
 
+const crypto = require("crypto");
 const ROUTER = require("./router.js");
 const P = require("../runtime/persist.js");
 
@@ -10,6 +11,10 @@ function vapidReady() {
 
 function existingPush() {
   try { return require("../../api/push.js"); } catch (e) { return null; }
+}
+
+function prodStrict() {
+  return P.isProd() && process.env.TED_CHANNEL_TEST !== "1";
 }
 
 async function sendWeb(ctx, input) {
@@ -27,46 +32,85 @@ async function sendWeb(ctx, input) {
       return { ok: false, error: "web_push_failed", transport: "web" };
     }
   }
-  if (!vapidReady() && P.isProd() && process.env.TED_CHANNEL_TEST !== "1") {
-    return { ok: false, error: "vapid_unconfigured", transport: "web" };
+  if (!vapidReady() && prodStrict()) {
+    return { ok: false, status: 501, error: "not_implemented", transport: "web" };
   }
   return { ok: true, mocked: true, transport: "web" };
 }
 
-async function sendApns(ctx, input) {
+function apnsJwt() {
   const key = process.env.APNS_KEY || "";
-  if (!key) {
-    if (P.isProd() && process.env.TED_CHANNEL_TEST !== "1" && input && input.requireNative) {
-      return { ok: false, error: "apns_unconfigured", transport: "apns" };
-    }
-    return { ok: true, skipped: true, transport: "apns" };
-  }
-  return { ok: true, mocked: true, transport: "apns" };
+  const kid = process.env.APNS_KEY_ID || "";
+  const team = process.env.APNS_TEAM_ID || "";
+  if (!key || !kid || !team) return "";
+  const header = Buffer.from(JSON.stringify({ alg: "ES256", kid })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ iss: team, iat: Math.floor(Date.now() / 1000) })).toString("base64url");
+  const signer = crypto.createSign("SHA256");
+  signer.update(header + "." + payload);
+  const sig = signer.sign(key).toString("base64url");
+  return header + "." + payload + "." + sig;
 }
 
-async function sendFcm(ctx, input) {
-  const key = process.env.FCM_SERVER_KEY || "";
-  if (!key) {
-    if (P.isProd() && process.env.TED_CHANNEL_TEST !== "1" && input && input.requireNative) {
-      return { ok: false, error: "fcm_unconfigured", transport: "fcm" };
-    }
-    return { ok: true, skipped: true, transport: "fcm" };
+async function sendApns(ctx, input) {
+  const token = (input && (input.token || input.to)) || "";
+  const jwt = apnsJwt();
+  const bundle = process.env.APNS_BUNDLE_ID || "";
+  if (!jwt || !token || !bundle) {
+    if (prodStrict()) return { ok: false, status: 501, error: "not_implemented", transport: "apns" };
+    return { ok: true, mocked: true, transport: "apns" };
   }
   try {
-    const r = await fetch("https://fcm.googleapis.com/fcm/send", {
+    const host = process.env.APNS_HOST || "https://api.push.apple.com";
+    const r = await fetch(host + "/3/device/" + encodeURIComponent(token), {
       method: "POST",
-      headers: { Authorization: "key=" + key, "Content-Type": "application/json" },
+      headers: {
+        authorization: "bearer " + jwt,
+        "apns-topic": bundle,
+        "apns-push-type": "alert",
+        "content-type": "application/json"
+      },
       body: JSON.stringify({
-        to: input.token || input.to,
-        notification: { title: input.title || "Ted Dot", body: input.text || input.body || "" }
+        aps: { alert: { title: input.title || "Ted Dot", body: input.text || input.body || "" } }
       }),
       signal: AbortSignal.timeout(10000)
     });
-    if (!r.ok) return { ok: false, error: "fcm_failed", transport: "fcm" };
-    return { ok: true, transport: "fcm" };
+    if (!r.ok) return { ok: false, error: "apns_failed", transport: "apns" };
+    return { ok: true, transport: "apns" };
   } catch (e) {
-    return { ok: false, error: "fcm_unavailable", transport: "fcm" };
+    return { ok: false, error: "apns_unavailable", transport: "apns" };
   }
+}
+
+async function fcmAccessToken() {
+  if (process.env.FCM_ACCESS_TOKEN) return process.env.FCM_ACCESS_TOKEN;
+  return "";
+}
+
+async function sendFcm(ctx, input) {
+  const project = process.env.FCM_PROJECT_ID || "";
+  const access = await fcmAccessToken();
+  const device = (input && (input.token || input.to)) || "";
+  if (project && access && device) {
+    try {
+      const r = await fetch("https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(project) + "/messages:send", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + access, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: {
+            token: device,
+            notification: { title: input.title || "Ted Dot", body: input.text || input.body || "" }
+          }
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!r.ok) return { ok: false, error: "fcm_failed", transport: "fcm" };
+      return { ok: true, transport: "fcm" };
+    } catch (e) {
+      return { ok: false, error: "fcm_unavailable", transport: "fcm" };
+    }
+  }
+  if (prodStrict()) return { ok: false, status: 501, error: "not_implemented", transport: "fcm" };
+  return { ok: true, mocked: true, transport: "fcm" };
 }
 
 async function notify(ctx, input) {

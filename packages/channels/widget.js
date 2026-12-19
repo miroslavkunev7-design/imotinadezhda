@@ -17,16 +17,15 @@ function sdkSource() {
   return fs.readFileSync(path.join(__dirname, "widget-sdk.js"), "utf8");
 }
 
-function visitorKey(req, body) {
+function visitorKey(req) {
   const ip = (req && (req.headers["x-forwarded-for"] || req.headers["x-real-ip"])) || "local";
-  const sid = (body && (body.sessionId || body.session_id)) || "";
-  return String(ip).split(",")[0].trim() + ":" + String(sid).slice(0, 80);
+  return String(ip).split(",")[0].trim() || "local";
 }
 
-function rateLead(req, body) {
+function rateLead(req) {
   return RATE.check({
     tenantId: "public",
-    userId: visitorKey(req, body),
+    userId: visitorKey(req),
     bucket: LEAD_BUCKET,
     max: LEAD_MAX,
     windowMs: 60000
@@ -41,7 +40,7 @@ function publicReply(text) {
 }
 
 function leadBot(req, body) {
-  const limited = rateLead(req, body);
+  const limited = rateLead(req);
   if (!limited.ok) return { ok: false, status: 429, error: "rate_limited", retryAfter: limited.retryAfter };
   const raw = String((body && (body.text || body.message)) || "").slice(0, 2000);
   const fenced = FENCE.fence("widget", raw);
@@ -51,13 +50,13 @@ function leadBot(req, body) {
   const lead = {
     id: STORE.rid(),
     tenant_id: "public",
-    user_id: visitorKey(req, body),
+    user_id: visitorKey(req),
     name: String((body && body.name) || "").slice(0, 80),
     phone: String((body && body.phone) || "").slice(0, 40),
     text: raw,
     created_at: new Date().toISOString()
   };
-  STORE.leads.set(lead.id, lead);
+  STORE.rememberLead(lead);
   return {
     ok: true,
     isolated: true,

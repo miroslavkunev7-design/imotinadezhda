@@ -38,7 +38,7 @@ function threadTs(ev) {
   return (ev && (ev.thread_ts || ev.ts)) || null;
 }
 
-function resolveCtx(headers, opts) {
+async function resolveCtx(headers, opts) {
   if (!P.isProd() && (process.env.TED_CHANNEL_TEST === "1" || process.env.TED_ROUTINE_TEST === "1")) {
     if (opts && opts.ctx && ROUTER.ctxOk(opts.ctx)) return opts.ctx;
     const tenantId = (opts && (opts.tenantId || opts.tenant_id)) || C.header(headers, "x-tenant-id");
@@ -58,7 +58,7 @@ async function handleEvent(rawBody, headers, opts) {
   const ev = eventOf(payload);
   if (!accepts(ev)) return { ok: true, ignored: true, type: ev.type || payload.type };
   if (ev.bot_id || ev.subtype === "bot_message") return { ok: true, ignored: true, reason: "bot" };
-  const ctx = resolveCtx(headers, opts);
+  const ctx = await resolveCtx(headers, opts);
   if (!ROUTER.ctxOk(ctx)) {
     const status = P.isProd() && !HOOKS.mappingConfigured() ? 503 : 401;
     return { ok: false, status, error: status === 503 ? "webhook_unmapped" : "tenant_unresolved" };

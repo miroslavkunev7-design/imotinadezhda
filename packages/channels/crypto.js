@@ -98,6 +98,52 @@ function verifyHs256(token, secret) {
   return { ok: true, header: headerObj, payload };
 }
 
+const jwksCache = { keys: new Map(), fetchedAt: 0, jwksUri: "" };
+const JWKS_TTL_MS = 60 * 60 * 1000;
+const OPENID = "https://login.botframework.com/v1/.well-known/openidconfiguration";
+
+function jwkToPem(jwk) {
+  const key = crypto.createPublicKey({ key: jwk, format: "jwk" });
+  return key.export({ type: "spki", format: "pem" });
+}
+
+async function fetchJson(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error("jwks_http_" + r.status);
+  return r.json();
+}
+
+async function lookupJwksKey(kid) {
+  const now = Date.now();
+  if (kid && jwksCache.keys.has(kid) && now - jwksCache.fetchedAt < JWKS_TTL_MS) {
+    return jwksCache.keys.get(kid);
+  }
+  const meta = await fetchJson(OPENID);
+  const jwksUri = meta && meta.jwks_uri;
+  if (!jwksUri) return null;
+  const jwks = await fetchJson(jwksUri);
+  jwksCache.keys.clear();
+  (jwks.keys || []).forEach((k) => {
+    if (k && k.kid) jwksCache.keys.set(k.kid, k);
+  });
+  jwksCache.fetchedAt = now;
+  jwksCache.jwksUri = jwksUri;
+  if (kid && jwksCache.keys.has(kid)) return jwksCache.keys.get(kid);
+  return null;
+}
+
+async function pemForJwt(token) {
+  const override = process.env.TEAMS_JWT_PUBLIC_KEY || "";
+  if (override) return override;
+  const parts = String(token || "").split(".");
+  const head = b64urlJson(parts[0] || "");
+  const kid = head && head.kid;
+  if (!kid) return null;
+  const jwk = await lookupJwksKey(kid);
+  if (!jwk) return null;
+  return jwkToPem(jwk);
+}
+
 function verifyRs256(token, pem) {
   const parts = String(token || "").split(".");
   if (parts.length !== 3 || !pem) return { ok: false, error: "invalid_jwt" };
@@ -120,5 +166,5 @@ function verifyRs256(token, pem) {
 
 module.exports = {
   header, safeEqual, hmacHex, hmacB64, parseTs, replayOk, secretOf, requireSecret,
-  b64urlJson, signHs256, verifyHs256, verifyRs256
+  b64urlJson, signHs256, verifyHs256, verifyRs256, pemForJwt, lookupJwksKey, jwkToPem
 };

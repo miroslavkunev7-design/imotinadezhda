@@ -85,11 +85,10 @@ function verify(rawBody, headers, opts) {
   const now = (opts && opts.now) || Date.now();
   const payload = parse(raw);
   const provider = detectProvider(headers, payload);
-  const secret = process.env.RESEND_WEBHOOK_SECRET
-    || process.env.POSTMARK_WEBHOOK_SECRET
-    || process.env.SENDGRID_WEBHOOK_SECRET
-    || process.env.EMAIL_WEBHOOK_SECRET
-    || "";
+  const secret = provider === "resend" ? (process.env.RESEND_WEBHOOK_SECRET || "")
+    : provider === "postmark" ? (process.env.POSTMARK_WEBHOOK_SECRET || "")
+    : provider === "sendgrid" ? (process.env.SENDGRID_WEBHOOK_SECRET || "")
+    : (process.env.EMAIL_WEBHOOK_SECRET || "");
   if (!secret) {
     if (P.isProd() || (opts && opts.requireSecret)) return { ok: false, status: 503, error: "secret_unconfigured" };
     return { ok: false, status: 401, error: "secret_unconfigured" };
@@ -113,7 +112,7 @@ function fieldsOf(payload, headers) {
   return { from, to, subject, text, messageId, inReplyTo, references, bag };
 }
 
-function resolveCtx(headers, opts) {
+async function resolveCtx(headers, opts) {
   if (!P.isProd() && (process.env.TED_CHANNEL_TEST === "1" || process.env.TED_ROUTINE_TEST === "1")) {
     if (opts && opts.ctx && ROUTER.ctxOk(opts.ctx)) return opts.ctx;
     const tenantId = (opts && (opts.tenantId || opts.tenant_id)) || C.header(headers, "x-tenant-id");
@@ -126,7 +125,7 @@ function resolveCtx(headers, opts) {
 function addressedToTed(fields) {
   const to = String(fields.to || "").toLowerCase();
   const dest = String(process.env.TED_INBOUND_EMAIL || process.env.MAIL_FROM || "ted@imotinadezhda.bg").toLowerCase();
-  if (!to) return true;
+  if (!to) return false;
   return to.indexOf("ted@") !== -1 || to.indexOf(dest) !== -1 || /dot@|office@imotinadezhda/.test(to);
 }
 
@@ -137,7 +136,7 @@ async function handleInbound(rawBody, headers, opts) {
   const fields = fieldsOf(payload, headers);
   const auth = authResult(fields.bag);
   if (auth.failed) return { ok: false, status: 401, error: "email_auth_failed", auth };
-  const ctx = resolveCtx(headers, opts);
+  const ctx = await resolveCtx(headers, opts);
   if (!ROUTER.ctxOk(ctx)) {
     const status = P.isProd() && !HOOKS.mappingConfigured() ? 503 : 401;
     return { ok: false, status, error: status === 503 ? "webhook_unmapped" : "tenant_unresolved" };

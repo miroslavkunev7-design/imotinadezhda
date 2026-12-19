@@ -8,17 +8,31 @@ const HOOKS = require("../routines/webhooks.js");
 
 function parseForm(rawBody) {
   const text = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : String(rawBody || "");
-  if (!text) return {};
+  const out = Object.create(null);
+  if (!text) return out;
   if (text.trim().charAt(0) === "{") {
-    try { return JSON.parse(text); } catch (e) { return {}; }
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        Object.keys(parsed).forEach((k) => {
+          if (k === "__proto__" || k === "constructor" || k === "prototype") return;
+          out[k] = parsed[k];
+        });
+      }
+      return out;
+    } catch (e) {
+      return out;
+    }
   }
-  const out = {};
-  text.split("&").forEach((pair) => {
-    const i = pair.indexOf("=");
-    const k = decodeURIComponent((i === -1 ? pair : pair.slice(0, i)).replace(/\+/g, " "));
-    const v = decodeURIComponent((i === -1 ? "" : pair.slice(i + 1)).replace(/\+/g, " "));
-    if (k) out[k] = v;
-  });
+  try {
+    const params = new URLSearchParams(text);
+    params.forEach((v, k) => {
+      if (!k || k === "__proto__" || k === "constructor" || k === "prototype") return;
+      out[k] = v;
+    });
+  } catch (e) {
+    return Object.create(null);
+  }
   return out;
 }
 
@@ -27,6 +41,17 @@ function signedPayload(url, params) {
   let s = String(url || "");
   keys.forEach((k) => { s += k + String(params[k] == null ? "" : params[k]); });
   return s;
+}
+
+function webhookUrl(opts) {
+  if (process.env.TWILIO_WEBHOOK_URL) return process.env.TWILIO_WEBHOOK_URL;
+  if (opts && opts.url) return opts.url;
+  const headers = (opts && opts.headers) || {};
+  const proto = C.header(headers, "x-forwarded-proto") || "https";
+  const host = C.header(headers, "x-forwarded-host") || C.header(headers, "host");
+  const path = (opts && opts.path) || "";
+  if (host) return proto + "://" + host + path;
+  return "";
 }
 
 function verify(rawBody, headers, opts) {
@@ -38,27 +63,27 @@ function verify(rawBody, headers, opts) {
   const sig = C.header(headers, "x-twilio-signature");
   if (!sig) return { ok: false, status: 401, error: "missing_signature" };
   const params = parseForm(rawBody);
-  const url = (opts && opts.url) || process.env.TWILIO_WEBHOOK_URL || "";
+  const url = webhookUrl(Object.assign({}, opts || {}, { headers: headers || (opts && opts.headers) }));
   const expected = C.hmacB64(token, signedPayload(url, params), "sha1");
   if (!C.safeEqual(sig, expected)) return { ok: false, status: 401, error: "invalid_signature" };
   return { ok: true, params };
 }
 
-function resolveCtx(headers, opts) {
+async function resolveCtx(headers, opts) {
   if (!P.isProd() && (process.env.TED_CHANNEL_TEST === "1" || process.env.TED_ROUTINE_TEST === "1")) {
     if (opts && opts.ctx && ROUTER.ctxOk(opts.ctx)) return opts.ctx;
     const tenantId = (opts && (opts.tenantId || opts.tenant_id)) || C.header(headers, "x-tenant-id");
     const userId = (opts && (opts.userId || opts.user_id)) || C.header(headers, "x-user-id");
     if (tenantId && userId) return { tenantId, userId, test: true };
   }
-  return HOOKS.resolveWebhookTenant("group", headers);
+  return HOOKS.resolveWebhookTenant("sms", headers);
 }
 
 async function handleInbound(rawBody, headers, opts) {
   const verified = verify(rawBody, headers, opts);
   if (!verified.ok) return verified;
   const params = verified.params || parseForm(rawBody);
-  const ctx = resolveCtx(headers, opts);
+  const ctx = await resolveCtx(headers, opts);
   if (!ROUTER.ctxOk(ctx)) {
     const status = P.isProd() && !HOOKS.mappingConfigured() ? 503 : 401;
     return { ok: false, status, error: status === 503 ? "webhook_unmapped" : "tenant_unresolved" };
@@ -101,4 +126,4 @@ async function sendSms(ctx, input) {
   });
 }
 
-module.exports = { verify, handleInbound, sendSms, parseForm, signedPayload };
+module.exports = { verify, handleInbound, sendSms, parseForm, signedPayload, webhookUrl };

@@ -60,8 +60,9 @@ function threadKey(kind, parts) {
   return k + ":" + String(p.key || p.id || "default");
 }
 
-function ensureChannel(ctx, kind, externalId) {
+async function ensureChannel(ctx, kind, externalId) {
   const k = normalizeKind(kind);
+  await STORE.loadChannels(ctx);
   const existing = STORE.listMap(STORE.channels, ctx).find((c) => c.kind === k && (!externalId || c.external_id === externalId));
   if (existing) return existing;
   const now = new Date().toISOString();
@@ -76,15 +77,17 @@ function ensureChannel(ctx, kind, externalId) {
     updated_at: now
   };
   STORE.channels.set(STORE.keyOf(ctx, row.id), row);
-  STORE.persistChannel(row).catch(() => null);
+  await STORE.persistChannel(row);
   return row;
 }
 
-function ensureThread(ctx, kind, key, title, channelId) {
+async function ensureThread(ctx, kind, key, title, channelId) {
+  await STORE.loadThreads(ctx);
   const found = STORE.listMap(STORE.threads, ctx).find((t) => t.kind === kind && t.thread_key === key);
   if (found) {
     found.updated_at = new Date().toISOString();
-    STORE.persistThread(found).catch(() => null);
+    await STORE.persistThread(found);
+    STORE.threads.set(STORE.keyOf(ctx, found.id), found);
     return found;
   }
   const now = new Date().toISOString();
@@ -100,21 +103,23 @@ function ensureThread(ctx, kind, key, title, channelId) {
     created_at: now,
     updated_at: now
   };
-  STORE.threads.set(STORE.keyOf(ctx, row.id), row);
-  STORE.persistThread(row).catch(() => null);
-  return row;
+  const saved = await STORE.persistThread(row);
+  STORE.threads.set(STORE.keyOf(ctx, saved.id), saved);
+  return saved;
 }
 
 function dedupKey(ctx, kind, externalId) {
   return String(ctx.tenantId) + ":" + String(ctx.userId) + ":" + String(kind) + ":" + String(externalId || "");
 }
 
-function seenExternal(ctx, kind, externalId) {
+async function seenExternal(ctx, kind, externalId, channelId) {
   if (!externalId) return null;
   const k = dedupKey(ctx, kind, externalId);
   if (STORE.dedup.has(k)) return STORE.dedup.get(k);
-  const row = STORE.listMap(STORE.messages, ctx).find((m) => m.external_id === externalId && m.kind === kind);
-  return row || null;
+  await STORE.loadMessages(ctx);
+  const row = STORE.listMap(STORE.messages, ctx).find((m) => m.external_id === externalId);
+  if (row) return row;
+  return STORE.findExternal(ctx, channelId, externalId);
 }
 
 async function remember(ctx, text, source) {
@@ -169,15 +174,15 @@ async function ingestInbound(ctx, input) {
   const kind = normalizeKind(input && input.kind);
   if (!kind) return { ok: false, error: "unknown_channel" };
   const externalId = input.externalId || input.external_id || input.id || null;
-  const prior = seenExternal(ctx, kind, externalId);
+  const channel = await ensureChannel(ctx, kind, input.channelExternalId || input.channel_external_id);
+  const prior = await seenExternal(ctx, kind, externalId, channel.id);
   if (prior) return { ok: true, duplicate: true, message: STORE.publicMessage(prior), thread: null };
 
   const rawText = String((input && (input.text || input.body || input.message)) || "");
   const fenced = FENCE.fence(kind, rawText);
   const injection = FENCE.looksLikeInjection(rawText);
-  const channel = ensureChannel(ctx, kind, input.channelExternalId || input.channel_external_id);
   const key = input.thread_key || threadKey(kind, input);
-  const thread = ensureThread(ctx, kind, key, input.title || input.subject || key, channel.id);
+  const thread = await ensureThread(ctx, kind, key, input.title || input.subject || key, channel.id);
   const now = new Date().toISOString();
   const row = {
     id: STORE.rid(),
@@ -193,9 +198,13 @@ async function ingestInbound(ctx, input) {
     status: injection ? "fenced" : "received",
     created_at: now
   };
+  const persisted = await STORE.persistMessage(row);
+  if (persisted && persisted.created === false) {
+    const existing = await seenExternal(ctx, kind, externalId, channel.id);
+    return { ok: true, duplicate: true, message: STORE.publicMessage(existing || row), thread: STORE.publicThread(thread) };
+  }
   STORE.messages.set(STORE.keyOf(ctx, row.id), row);
   if (externalId) STORE.dedup.set(dedupKey(ctx, kind, externalId), row);
-  STORE.persistMessage(row).catch(() => null);
   await remember(ctx, fenced, kind);
   return {
     ok: true,
@@ -224,7 +233,7 @@ async function sendOutbound(ctx, input, deliver) {
       deferred: true,
       created_at: now.toISOString()
     };
-    STORE.deferred.set(STORE.keyOf(ctx, item.id), item);
+    STORE.rememberDeferred(ctx, item);
     return { ok: true, deferred: true, reason: "quiet_hours", item };
   }
   const args = {
@@ -236,8 +245,8 @@ async function sendOutbound(ctx, input, deliver) {
   const gate = await approveOutbound(ctx, kind, args, input.approvalId || input.approval_id);
   if (!gate.ok) return gate;
 
-  const channel = ensureChannel(ctx, kind, input.channelExternalId);
-  const thread = ensureThread(ctx, kind, args.thread_key, input.title || args.thread_key, channel.id);
+  const channel = await ensureChannel(ctx, kind, input.channelExternalId);
+  const thread = await ensureThread(ctx, kind, args.thread_key, input.title || args.thread_key, channel.id);
   let delivered = { ok: true, mocked: true };
   if (typeof deliver === "function") delivered = await deliver(ctx, Object.assign({}, input, args));
   const row = {
@@ -255,7 +264,7 @@ async function sendOutbound(ctx, input, deliver) {
     created_at: new Date().toISOString()
   };
   STORE.messages.set(STORE.keyOf(ctx, row.id), row);
-  STORE.persistMessage(row).catch(() => null);
+  await STORE.persistMessage(row);
   return {
     ok: delivered && delivered.ok !== false,
     sent: delivered && delivered.ok !== false,
@@ -266,20 +275,21 @@ async function sendOutbound(ctx, input, deliver) {
   };
 }
 
-function listChannels(ctx) {
+async function listChannels(ctx) {
   if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
-  return { ok: true, channels: STORE.listMap(STORE.channels, ctx).map(STORE.publicChannel) };
+  const rows = await STORE.loadChannels(ctx);
+  return { ok: true, channels: rows.map(STORE.publicChannel) };
 }
 
-function listThreads(ctx, kind) {
+async function listThreads(ctx, kind) {
   if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
-  const rows = STORE.listMap(STORE.threads, ctx).filter((t) => !kind || t.kind === kind).map(STORE.publicThread);
+  const rows = (await STORE.loadThreads(ctx)).filter((t) => !kind || t.kind === kind).map(STORE.publicThread);
   return { ok: true, threads: rows };
 }
 
-function listMessages(ctx, threadId) {
+async function listMessages(ctx, threadId) {
   if (!ctxOk(ctx)) return { ok: false, error: "forbidden" };
-  const rows = STORE.listMap(STORE.messages, ctx)
+  const rows = (await STORE.loadMessages(ctx))
     .filter((m) => !threadId || m.thread_id === threadId)
     .map(STORE.publicMessage);
   return { ok: true, messages: rows };

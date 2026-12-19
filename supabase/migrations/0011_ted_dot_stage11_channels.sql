@@ -45,6 +45,14 @@ create unique index if not exists idx_channel_messages_ext
 
 do $$
 begin
+  if not exists (select 1 from pg_constraint where conname = 'channel_threads_scope_key') then
+    alter table public.channel_threads
+      add constraint channel_threads_scope_key unique (tenant_id, user_id, kind, thread_key);
+  end if;
+end $$;
+
+do $$
+begin
   if not exists (select 1 from pg_constraint where conname = 'channels_status_chk') then
     alter table public.channels add constraint channels_status_chk
       check (status is null or status in ('active','paused','disabled'));

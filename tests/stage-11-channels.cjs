@@ -81,6 +81,7 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
   const sql = fs.readFileSync(path.join(root, "supabase/migrations/0011_ted_dot_stage11_channels.sql"), "utf8");
   assert.match(sql, /channel_threads/);
   assert.match(sql, /channel_messages/);
+  assert.match(sql, /idx_channel_messages_ext/);
   assert.match(sql, /force row level security/i);
   assert.match(sql, /revoke all on public\.channels from authenticated, anon/i);
   assert.doesNotMatch(sql, /grant insert/i);
@@ -102,10 +103,14 @@ check("router maps thread_key, isolates tenant+user, never trusts claimed ids", 
   const mailKey = ENGINE.ROUTER.threadKey("email", { inReplyTo: "<root@x>", messageId: "<child@x>" });
   assert.strictEqual(mailKey, "email:root@x");
   assert.strictEqual(ENGINE.ROUTER.identity(ctx(), { tenantId: TENANT_B }).ok, false);
-  assert.strictEqual(ENGINE.ROUTER.listChannels({}).ok, false);
 });
 
 (async () => {
+  await checkAsync("listChannels rejects missing tenant context", async () => {
+    const listed = await ENGINE.ROUTER.listChannels({});
+    assert.strictEqual(listed.ok, false);
+  });
+
   await checkAsync("inbound is idempotent by external message id and fences untrusted content", async () => {
     ENGINE.resetChannels();
     SAFETY.resetSafety();
@@ -174,25 +179,25 @@ check("router maps thread_key, isolates tenant+user, never trusts claimed ids", 
     assert.ok(sent.ok && sent.sent, JSON.stringify(sent));
   });
 
-  check("Teams JWT validation fails closed without secrets and rejects bad tokens", () => {
+  await checkAsync("Teams JWT validation fails closed without secrets and rejects bad tokens", async () => {
     const prevId = process.env.TEAMS_APP_ID;
     const prevSecret = process.env.TEAMS_APP_SECRET;
     delete process.env.TEAMS_APP_ID;
     delete process.env.TEAMS_APP_SECRET;
     delete process.env.MICROSOFT_APP_ID;
     delete process.env.MICROSOFT_APP_PASSWORD;
-    const missing = ENGINE.TEAMS.verifyJwt({ authorization: "Bearer x.y.z" });
+    const missing = await ENGINE.TEAMS.verifyJwt({ authorization: "Bearer x.y.z" });
     assert.strictEqual(missing.ok, false);
     process.env.TEAMS_APP_ID = prevId;
     process.env.TEAMS_APP_SECRET = prevSecret;
-    const bad = ENGINE.TEAMS.verifyJwt({ authorization: "Bearer aaa.bbb.ccc" });
+    const bad = await ENGINE.TEAMS.verifyJwt({ authorization: "Bearer aaa.bbb.ccc" });
     assert.strictEqual(bad.ok, false);
     const token = ENGINE.CRYPTO.signHs256(process.env.TEAMS_APP_SECRET, { alg: "HS256", typ: "JWT" }, {
       aud: process.env.TEAMS_APP_ID,
       iss: "https://api.botframework.com",
       exp: Math.floor(Date.now() / 1000) + 300
     });
-    const ok = ENGINE.TEAMS.verifyJwt({ authorization: "Bearer " + token });
+    const ok = await ENGINE.TEAMS.verifyJwt({ authorization: "Bearer " + token });
     assert.ok(ok.ok, JSON.stringify(ok));
   });
 
@@ -202,7 +207,7 @@ check("router maps thread_key, isolates tenant+user, never trusts claimed ids", 
     process.env.NODE_ENV = "production";
     delete process.env.TEAMS_APP_ID;
     delete process.env.MICROSOFT_APP_ID;
-    const out = ENGINE.TEAMS.verifyJwt({ authorization: "Bearer a.b.c" });
+    const out = await ENGINE.TEAMS.verifyJwt({ authorization: "Bearer a.b.c" });
     assert.strictEqual(out.ok, false);
     assert.strictEqual(out.status, 503);
     process.env.TEAMS_APP_ID = id;
@@ -420,10 +425,115 @@ check("router maps thread_key, isolates tenant+user, never trusts claimed ids", 
         reset role;
       `);
       assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+
+      process.env.TED_CHANNEL_PG_DB = db;
+      ENGINE.resetChannels();
+      const hydrated = await ENGINE.ROUTER.listChannels(ctx());
+      assert.ok((hydrated.channels || []).some((c) => c.kind === "slack"), JSON.stringify(hydrated));
+      const threads = await ENGINE.ROUTER.listThreads(ctx(), "slack");
+      assert.ok((threads.threads || []).length >= 1, JSON.stringify(threads));
+      ENGINE.resetChannels();
+      const dup = await ENGINE.ROUTER.ingestInbound(ctx(), {
+        kind: "email", externalId: "m1", text: "again", messageId: "m1", from: "ivan@abv.bg"
+      });
+      assert.ok(dup.duplicate, JSON.stringify(dup));
+      delete process.env.TED_CHANNEL_PG_DB;
     });
   } else {
     console.log("skip  local Postgres is not available for Stage 11 SQL");
   }
+
+  check("multi-provider email secrets are selected independently", () => {
+    const prev = {
+      resend: process.env.RESEND_WEBHOOK_SECRET,
+      postmark: process.env.POSTMARK_WEBHOOK_SECRET,
+      sendgrid: process.env.SENDGRID_WEBHOOK_SECRET,
+      generic: process.env.EMAIL_WEBHOOK_SECRET
+    };
+    process.env.RESEND_WEBHOOK_SECRET = "resend-only";
+    process.env.POSTMARK_WEBHOOK_SECRET = "postmark-only";
+    process.env.SENDGRID_WEBHOOK_SECRET = "sendgrid-only";
+    process.env.EMAIL_WEBHOOK_SECRET = "generic-only";
+    const raw = Buffer.from("{}");
+    const ts = String(Math.floor(Date.now() / 1000));
+    const postmarkSig = hmac("postmark-only", ts + "." + raw.toString("utf8"));
+    const postmark = ENGINE.EMAIL.verify(raw, {
+      "x-postmark-signature": postmarkSig,
+      "x-postmark-timestamp": ts
+    });
+    assert.ok(postmark.ok, JSON.stringify(postmark));
+    const wrong = ENGINE.EMAIL.verify(raw, {
+      "x-postmark-signature": hmac("generic-only", ts + "." + raw.toString("utf8")),
+      "x-postmark-timestamp": ts
+    });
+    assert.strictEqual(wrong.ok, false);
+    process.env.RESEND_WEBHOOK_SECRET = prev.resend;
+    process.env.POSTMARK_WEBHOOK_SECRET = prev.postmark;
+    process.env.SENDGRID_WEBHOOK_SECRET = prev.sendgrid;
+    process.env.EMAIL_WEBHOOK_SECRET = prev.generic;
+    if (!process.env.EMAIL_WEBHOOK_SECRET) process.env.EMAIL_WEBHOOK_SECRET = "email-test-secret";
+  });
+
+  check("TWILIO_WEBHOOK_URL wins over opts.url", () => {
+    const params = { Body: "x", From: "+1", MessageSid: "SM9" };
+    const raw = Buffer.from("Body=x&From=%2B1&MessageSid=SM9");
+    const envUrl = "https://env.example/sms";
+    const optUrl = "https://opts.example/sms";
+    const prev = process.env.TWILIO_WEBHOOK_URL;
+    process.env.TWILIO_WEBHOOK_URL = envUrl;
+    const sig = hmacB64(process.env.TWILIO_AUTH_TOKEN, ENGINE.SMS.signedPayload(envUrl, params), "sha1");
+    assert.ok(ENGINE.SMS.verify(raw, { "x-twilio-signature": sig }, { url: optUrl }).ok);
+    const bad = hmacB64(process.env.TWILIO_AUTH_TOKEN, ENGINE.SMS.signedPayload(optUrl, params), "sha1");
+    assert.strictEqual(ENGINE.SMS.verify(raw, { "x-twilio-signature": bad }, { url: optUrl }).ok, false);
+    process.env.TWILIO_WEBHOOK_URL = prev;
+  });
+
+  await checkAsync("JWT missing iss or exp is rejected", async () => {
+    const noIss = ENGINE.CRYPTO.signHs256(process.env.TEAMS_APP_SECRET, { alg: "HS256", typ: "JWT" }, {
+      aud: process.env.TEAMS_APP_ID,
+      exp: Math.floor(Date.now() / 1000) + 300
+    });
+    const missIss = await ENGINE.TEAMS.verifyJwt({ authorization: "Bearer " + noIss });
+    assert.strictEqual(missIss.ok, false);
+    assert.strictEqual(missIss.error, "invalid_issuer");
+    const noExp = ENGINE.CRYPTO.signHs256(process.env.TEAMS_APP_SECRET, { alg: "HS256", typ: "JWT" }, {
+      aud: process.env.TEAMS_APP_ID,
+      iss: "https://api.botframework.com"
+    });
+    const missExp = await ENGINE.TEAMS.verifyJwt({ authorization: "Bearer " + noExp });
+    assert.strictEqual(missExp.ok, false);
+    assert.strictEqual(missExp.error, "missing_exp");
+  });
+
+  check("parseForm is prototype-safe and URI-safe", () => {
+    const polluted = ENGINE.SMS.parseForm("Body=hi&__proto__=x&constructor=y");
+    assert.strictEqual(polluted.Body, "hi");
+    assert.strictEqual(Object.getPrototypeOf(polluted), null);
+    assert.strictEqual(polluted.__proto__, undefined);
+    const bad = ENGINE.SMS.parseForm("%E0%A4%A");
+    assert.ok(bad && typeof bad === "object");
+  });
+
+  check("widget rate-limit key is IP-only", () => {
+    SAFETY.rateLimit.reset();
+    const req = { headers: { "x-forwarded-for": "9.9.9.9" } };
+    assert.strictEqual(ENGINE.WIDGET.visitorKey(req, { sessionId: "aaa" }), "9.9.9.9");
+    assert.strictEqual(ENGINE.WIDGET.visitorKey(req, { sessionId: "bbb" }), "9.9.9.9");
+    for (let i = 0; i < ENGINE.WIDGET.LEAD_MAX; i++) {
+      const ok = ENGINE.WIDGET.leadBot(req, { text: "къща", sessionId: "s" + i });
+      assert.ok(ok.ok, JSON.stringify(ok));
+    }
+    const blocked = ENGINE.WIDGET.leadBot(req, { text: "още", sessionId: "other" });
+    assert.strictEqual(blocked.error, "rate_limited");
+    const src = fs.readFileSync(path.join(root, "api/_channels-http.js"), "utf8");
+    const hits = src.match(/rateLimit\.check/g) || [];
+    assert.ok(hits.length <= 2, "duplicate widget rateLimit.check");
+  });
+
+  check("empty To is not addressed to Ted", () => {
+    assert.strictEqual(ENGINE.EMAIL.addressedToTed({ to: "" }), false);
+    assert.strictEqual(ENGINE.EMAIL.addressedToTed({}), false);
+  });
 
   if (failed) {
     console.error("\n" + failed + " failed");
