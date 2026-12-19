@@ -171,6 +171,7 @@ export const RETRY_AFTER_MS = 5 * 60_000;
 
 export function createAssistant({ session, log, now = Date.now }) {
   const inflight = new Map(); // requestId -> AbortController
+  let runtimeAvailable = false;
   let manifest = null;        // Set of live tool names, loaded lazily
   let manifestLoading = null;
   let manifestFailedAt = -Infinity;
@@ -206,14 +207,19 @@ export function createAssistant({ session, log, now = Date.now }) {
     loadManifest();
     let res;
     try {
+      const streamed = await tryRuntimeChat(body, ctrl.signal);
+      if (streamed) {
+        inflight.delete(requestId);
+        return streamed;
+      }
       res = await session.authed({ url: SITE + "/api/assistant", method: "POST", json: body, timeoutMs: CHAT_TIMEOUT_MS, signal: ctrl.signal });
     } catch (e) {
       const out = thrownResult(e);
       if (log) log.warn("chat.failed", { requestId, code: out.code, ms: Date.now() - t0 });
-      return out;
-    } finally {
       inflight.delete(requestId);
+      return out;
     }
+    inflight.delete(requestId);
 
     const ms = Date.now() - t0;
     const j = res.json;
@@ -237,10 +243,70 @@ export function createAssistant({ session, log, now = Date.now }) {
     return { ok: false, error: serverText(j) || `Сървърът върна грешка (HTTP ${res.status}).`, code: "http", status: res.status, maybeExecuted };
   }
 
+  const runtimeTasks = new Map(); // requestId -> taskId
+  async function tryRuntimeChat(body, signal) {
+    if (!runtimeAvailable) return null;
+    let start;
+    try {
+      start = await session.authed({ url: SITE + "/api/assistant", method: "POST", json: Object.assign({ action: "runtime_start" }, body), timeoutMs: 20000, signal });
+    } catch { return null; }
+    const started = start && start.json;
+    if (!(start && start.ok && started && started.taskId && !started.fallback)) return null;
+    runtimeTasks.set(body.requestId || started.taskId, started.taskId);
+    let stream;
+    try {
+      stream = await session.authed({ url: SITE + "/api/assistant?action=stream&taskId=" + encodeURIComponent(started.taskId), method: "GET", timeoutMs: 300000, signal });
+    } catch { return null; }
+    const text = stream && stream.text ? String(stream.text) : "";
+    const tokens = [];
+    for (const block of text.split("\n\n")) {
+      const data = block.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+      if (!data) continue;
+      try { const j = JSON.parse(data); if (j.text) tokens.push(j.text); if (j.type === "done" && j.text) return normalize({ ok: true, text: j.text, actions: [] }, 0); } catch { /* keep scanning */ }
+    }
+    const joined = tokens.join("").replace(/^…/, "").trim();
+    return joined ? normalize({ ok: true, text: joined, actions: [] }, 0) : null;
+  }
+
   function cancel(requestId) {
     const ctrl = inflight.get(requestId);
     if (ctrl) ctrl.abort();
+    const taskId = runtimeTasks.get(requestId);
+    if (taskId) {
+      session.authed({ url: SITE + "/api/assistant", method: "POST", json: { action: "runtime_control", taskId, op: "stop" }, timeoutMs: 10000 }).catch(() => null);
+      runtimeTasks.delete(requestId);
+    }
     return { ok: true };
+  }
+
+  async function steer(requestId, instruction) {
+    const taskId = runtimeTasks.get(requestId);
+    if (!taskId) return { ok: false, error: "Няма активна задача." };
+    try {
+      const res = await session.authed({ url: SITE + "/api/assistant", method: "POST", json: { action: "runtime_control", taskId, op: "steer", instruction }, timeoutMs: 15000 });
+      return res.json && typeof res.json === "object" ? res.json : { ok: !!res.ok };
+    } catch (e) {
+      return thrownResult(e);
+    }
+  }
+
+  async function listApprovals() {
+    try {
+      const res = await session.authed({ url: SITE + "/api/assistant", method: "POST", json: { action: "approvals_list", state: "pending" }, timeoutMs: 15000 });
+      const j = res.json;
+      return { ok: true, approvals: (j && j.approvals) || [], timeoutMs: (j && j.timeoutMs) || 20 * 60 * 1000 };
+    } catch (e) {
+      return thrownResult(e);
+    }
+  }
+
+  async function decideApproval(args) {
+    try {
+      const res = await session.authed({ url: SITE + "/api/assistant", method: "POST", json: { action: "approvals_decide", approvalId: args && args.approvalId, decision: args && args.decision }, timeoutMs: 15000 });
+      return res.json && typeof res.json === "object" ? res.json : { ok: !!res.ok };
+    } catch (e) {
+      return thrownResult(e);
+    }
   }
 
   const userOf = () => { try { const st = session.state(); return st && st.status === "signedIn" && st.user ? String(st.user.id) : null; } catch { return null; } };
@@ -270,6 +336,7 @@ export function createAssistant({ session, log, now = Date.now }) {
     // „Тед (n8n)“ (n8n_models) идва в отделно поле на сървъра; тук влиза в общия списък, за да се избира като всеки модел.
     const n8n = Array.isArray(j.n8n_models) ? j.n8n_models.filter((m) => m && m.id && /^n8n:/.test(String(m.id))) : [];
     const key = (v) => (v === "connected" || v === "error" ? v : "off");
+    runtimeAvailable = !!(j.runtime && j.runtime.available);
     return {
       ok: true,
       models: j.models.filter((m) => m && m.id).map(one).concat(n8n.map(one)),
@@ -279,5 +346,5 @@ export function createAssistant({ session, log, now = Date.now }) {
     };
   }
 
-  return { models, chat, cancel };
+  return { models, chat, cancel, steer, listApprovals, decideApproval };
 }

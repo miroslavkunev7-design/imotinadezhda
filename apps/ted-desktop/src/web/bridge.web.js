@@ -282,7 +282,12 @@ export function createWebBridge() {
       onChange: (cb) => authHub.on(cb),
     },
     api: {
-      models: (opts) => assistant.models({ fresh: !!(opts && opts.fresh) }),
+      models: (opts) => {
+        if (opts && opts.approvals === "list" && assistant.listApprovals) return assistant.listApprovals();
+        if (opts && opts.decide && assistant.decideApproval) return assistant.decideApproval(opts.decide);
+        if (opts && opts.steer && assistant.steer) return assistant.steer(opts.requestId, opts.instruction);
+        return assistant.models({ fresh: !!(opts && opts.fresh) });
+      },
       chat: (args) => assistant.chat(args),
       cancel: (id) => assistant.cancel(id),
     },
