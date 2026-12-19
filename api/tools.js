@@ -26713,6 +26713,15 @@ async function handler(req, res) {
     const VHTTP = require("./_voice-http.js");
     if (VHTTP.matchesToolsAction(req)) return VHTTP.handle(req, res);
   } catch (e) { /* keep CRM tools path if the voice module is unavailable */ }
+  /* Stage 13: collaborative pages, live canvases, rich cards on the same Hobby function. */
+  try {
+    const PAGESHTTP = require("./_pages-http.js");
+    if (PAGESHTTP.matchesToolsAction(req)) return PAGESHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the pages module is unavailable */ }
+  try {
+    const CARDSHTTP = require("./_cards-http.js");
+    if (CARDSHTTP.matchesToolsAction(req)) return CARDSHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the cards module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);

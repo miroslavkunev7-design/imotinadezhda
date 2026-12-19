@@ -281,6 +281,14 @@ module.exports = async (req, res) => {
       const VHTTP = require("./_voice-http.js");
       if (VHTTP.matchesToolsAction(req)) return VHTTP.handle(req, res);
     } catch (e) { /* keep assistant path if Stage 12 is unavailable */ }
+    try {
+      const PAGESHTTP = require("./_pages-http.js");
+      if (PAGESHTTP.matchesToolsAction(req)) return PAGESHTTP.handle(req, res);
+    } catch (e) { /* keep assistant path if Stage 13 pages are unavailable */ }
+    try {
+      const CARDSHTTP = require("./_cards-http.js");
+      if (CARDSHTTP.matchesToolsAction(req)) return CARDSHTTP.handle(req, res);
+    } catch (e) { /* keep assistant path if Stage 13 cards are unavailable */ }
     if (req.method === "GET") return RUNTIME.handleGet(req, res);
     return send(res, 405, { ok: false, error: "POST only" });
   }
@@ -314,6 +322,20 @@ module.exports = async (req, res) => {
         return VHTTP.handle(req, res, { action: b.action });
       }
     } catch (e) { /* keep assistant chat path if Stage 12 is unavailable */ }
+    try {
+      const PAGESHTTP = require("./_pages-http.js");
+      if (PAGESHTTP.isAction(b.action)) {
+        req.body = b;
+        return PAGESHTTP.handle(req, res, { action: b.action });
+      }
+    } catch (e) { /* keep assistant chat path if Stage 13 pages are unavailable */ }
+    try {
+      const CARDSHTTP = require("./_cards-http.js");
+      if (CARDSHTTP.isAction(b.action)) {
+        req.body = b;
+        return CARDSHTTP.handle(req, res, { action: b.action });
+      }
+    } catch (e) { /* keep assistant chat path if Stage 13 cards are unavailable */ }
   if (b.action === "public_config") {
     const cfg = SBENV.publicConfig();
     return send(res, 200, { ok: true, supabaseUrl: cfg.url, supabaseAnonKey: cfg.anonKey, runtime: RUNTIME.publicRuntimeConfig() });

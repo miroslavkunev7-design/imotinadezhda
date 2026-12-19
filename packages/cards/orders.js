@@ -1,0 +1,67 @@
+// Purchases, bookings, and payments require a DB-backed, argument-bound, single-use approval.
+"use strict";
+
+const crypto = require("crypto");
+const SAFETY = require("../safety/index.js");
+const STORE = require("./store.js");
+
+function argsOf(input) {
+  const src = input && typeof input === "object" ? input : {};
+  return {
+    card_id: src.card_id || src.cardId || src.id || "",
+    offer_id: src.offer_id || src.offerId || src.selected_id || "",
+    amount: src.amount == null ? null : Number(src.amount),
+    currency: src.currency || "EUR",
+    kind: src.kind || src.type || "order"
+  };
+}
+
+function hashArgs(args) {
+  return crypto.createHash("sha256").update(JSON.stringify(args)).digest("hex");
+}
+
+async function purchase(ctx, input) {
+  const src = input && typeof input === "object" ? input : {};
+  if (src.approved === true && !src.approvalId && !src.approval_id) {
+    await SAFETY.audit(ctx, { action: "card_purchase", decision: "block", payload: { spoof: true } });
+    return { ok: false, error: "approval_required", spoof_rejected: true };
+  }
+  const args = argsOf(src);
+  const tool = src.tool || ( /book/i.test(String(src.kind || "")) ? "card.book" : "card.purchase");
+  const gate = await SAFETY.guard(ctx, {
+    tool,
+    args,
+    approvalId: src.approvalId || src.approval_id,
+    approved: src.approved
+  });
+  if (!gate.ok) {
+    return {
+      ok: false,
+      error: gate.error || "approval_required",
+      needs_approval: true,
+      approval: gate.approval || null,
+      card: gate.card || { type: "approval", approvalId: gate.approval && gate.approval.id, tool, args }
+    };
+  }
+  const now = new Date().toISOString();
+  const row = {
+    id: STORE.rid(),
+    tenant_id: ctx.tenantId,
+    user_id: ctx.userId,
+    card_id: args.card_id || null,
+    kind: args.kind,
+    offer_id: args.offer_id,
+    amount: args.amount,
+    currency: args.currency,
+    status: "approved",
+    approval_id: (gate.approval && gate.approval.id) || src.approvalId || src.approval_id,
+    args_hash: hashArgs(args),
+    created_at: now,
+    updated_at: now
+  };
+  STORE.cache(STORE.orders, ctx, row);
+  await STORE.persistOrder(row);
+  return { ok: true, order: STORE.publicOrder(row), approval: gate.approval || null };
+}
+
+module.exports = { purchase, argsOf, hashArgs };

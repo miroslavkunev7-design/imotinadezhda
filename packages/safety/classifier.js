@@ -7,7 +7,7 @@ const RULES = require("./rules.js");
 const MUTATING = /\.(create|update|delete|set_status|add_note|send|generate|merge|split|translate|bank_statements_pack|create_pdf|assign|remember|mark_paid|add_employee|attach|publish|pay|forget)$|^video\.|^email\.send$|^събиране/i;
 const SEND = /(^|[._-])(send|email\.send|send_email|send_sms|sms|slack|publish|post_message|notify|phone\.call|phone|call_out|outbound_call)([._-]|$)/i;
 const DELETE = /(^|[._-])(delete|remove|drop|destroy|rm)([._-]|$)/i;
-const PAY = /(^|[._-])(pay|payment|charge|refund|transfer|mark_paid)([._-]|$)/i;
+const PAY = /(^|[._-])(pay|payment|charge|refund|transfer|mark_paid|purchase|booking|book|order|checkout)([._-]|$)/i;
 const PUBLISH = /(^|[._-])(publish|unpublish|set_status|archive)([._-]|$)/i;
 const SHELL_BLOCK = /\brm\s+(-[a-zA-Z]*f[a-zA-Z]*\s+)*\/|\brm\s+-rf\b|\bmkfs\b|\bdd\s+if=|\bshutdown\b|\breboot\b|:\(\)\s*\{\s*:\|:&\s*\};:/i;
 const READ = /\.(search|get|list|match|preview|inspect|download_link|summary|live|help|stats|finance|read|result)$|^(web_search|read_page|clients\.search)$/i;

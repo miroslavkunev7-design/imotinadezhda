@@ -7,8 +7,9 @@ const STAGE09_ACTIONS = ["subagent_spawn", "subagent_fanout", "subagent_status",
 const STAGE10_ACTIONS = ["routine_list", "routine_create", "routine_get", "routine_update", "routine_pause", "routine_resume", "routine_delete", "routine_runs", "routine_tick", "watcher_list", "watcher_create", "watcher_update", "watcher_pause", "watcher_resume", "watcher_delete", "watcher_events", "watcher_eval", "quiet_hours_get", "quiet_hours_set", "briefing_get", "routine_notify_list"];
 const STAGE11_ACTIONS = ["channel_list", "channel_threads", "channel_messages", "channel_send", "channel_tasks", "push_notify", "sms_send", "widget_crm"];
 const STAGE12_ACTIONS = ["voice_session", "voice_interrupt", "voice_tool", "voice_status", "phone_call", "phone_list", "meeting_join", "meeting_leave", "meeting_list", "meeting_transcript", "memo_save", "memo_list"];
-export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS);
-const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS));
+const STAGE13_ACTIONS = ["page_create", "page_get", "page_list", "page_update", "page_comment", "page_mention", "page_share", "page_versions", "page_sync", "canvas_create", "canvas_get", "canvas_list", "page_slot_set", "set_page_data", "card_search", "card_get", "card_list", "card_select", "card_compare", "card_chart", "card_form", "card_submit", "card_cart", "card_purchase", "card_book", "card_orders"];
+export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS, STAGE13_ACTIONS);
+const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS, STAGE13_ACTIONS));
 const AGENT_RE = /^[a-zA-Z0-9_-]{1,40}$/;
 const KEYS = ["Enter", "Tab", "Backspace", "Escape", "ArrowDown", "ArrowUp", "PageDown", "PageUp"];
 const fail = (code, error, status) => ({ ok: false, error, code, ...(status ? { status } : {}) });
@@ -85,6 +86,18 @@ export function cleanCloudArgs(a) {
     if (typeof a.data === "string") o.data = a.data.slice(0, 3_800_000);
     if (a.arguments && typeof a.arguments === "object") o.arguments = a.arguments;
     if (a.args && typeof a.args === "object") o.args = a.args;
+  }
+  if (STAGE13_ACTIONS.includes(a.action)) {
+    ["id", "page_id", "pageId", "canvas_id", "canvasId", "card_id", "cardId", "block_id", "blockId", "title", "kind", "text", "markdown", "html", "body", "instruction", "role", "slot", "query", "q", "from", "to", "origin", "destination", "offer_id", "offerId", "approvalId", "approval_id", "grantee_user_id"].forEach((k) => {
+      if (a[k] != null) o[k] = typeof a[k] === "string" ? str(a[k], 8000) : a[k];
+    });
+    if (a.value !== undefined) o.value = a.value;
+    if (a.amount != null) o.amount = num(Number(a.amount));
+    if (a.update && typeof a.update === "object") o.update = a.update;
+    if (Array.isArray(a.blocks)) o.blocks = a.blocks.slice(0, 80);
+    if (Array.isArray(a.rows)) o.rows = a.rows.slice(0, 40);
+    if (Array.isArray(a.series)) o.series = a.series.slice(0, 40);
+    if (a.answers && typeof a.answers === "object") o.answers = a.answers;
   }
   if (COMPUTER_ACTIONS.has(a.action)) {
     if (a.command != null) o.command = str(a.command, 4000);
