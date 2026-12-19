@@ -6,6 +6,7 @@ const crypto = require("crypto");
 const SAFETY = require("../safety/index.js");
 const P = require("../runtime/persist.js");
 const V = require("../subagents/validate.js");
+const R = require("../subagents/rows.js");
 
 const bots = new Map();
 const rooms = new Map();
@@ -35,17 +36,21 @@ function publicBot(row) {
 
 function publicRoom(row) {
   if (!row) return null;
+  let members = row.members;
+  if (typeof members === "string") members = R.parseJson(members, []);
   return {
     id: row.id,
     tenant_id: row.tenant_id,
     name: row.name,
-    members: Array.isArray(row.members) ? row.members.slice() : [],
+    members: Array.isArray(members) ? members.slice() : [],
     owner_user_id: row.owner_user_id
   };
 }
 
 function publicMessage(row) {
   if (!row) return null;
+  let body = row.body;
+  if (typeof body === "string") body = R.parseJson(body, {});
   return {
     id: row.id,
     tenant_id: row.tenant_id,
@@ -55,23 +60,41 @@ function publicMessage(row) {
     priority: !!row.priority,
     queued: !!row.queued,
     status: row.status,
-    body: row.body,
+    body: body,
     woken_at: row.woken_at || null,
     created_at: row.created_at
   };
 }
 
+function ownsBot(ctx, row) {
+  return !!(row && row.tenant_id === ctx.tenantId && row.owner_user_id === ctx.userId);
+}
+
+function ownsRoom(ctx, row) {
+  return !!(row && row.tenant_id === ctx.tenantId && row.owner_user_id === ctx.userId);
+}
+
+function ownsMessage(ctx, row) {
+  return !!(row && row.tenant_id === ctx.tenantId && row.user_id === ctx.userId);
+}
+
 async function persistBot(row) {
-  const sql = "insert into public.teammates (id, tenant_id, bot_name, role, owner_user_id, wake_policy, persona, status, last_wake_at, config, created_at, updated_at) values (" +
+  const sql = "insert into public.teammates (id, tenant_id, bot_name, role, owner_user_id, wake_policy, persona, status, last_wake_at, wake_count, config, created_at, updated_at) values (" +
     P.sqlUuid(row.id) + "," + P.sqlUuid(row.tenant_id) + "," + P.sqlText(row.bot_name) + "," + P.sqlText(row.role) + "," + P.sqlUuid(row.owner_user_id) + "," +
     P.sqlText(row.wake_policy) + "," + P.sqlText(row.persona) + "," + P.sqlText(row.status) + "," +
-    (row.last_wake_at ? P.sqlText(row.last_wake_at) + "::timestamptz" : "null") + "," + P.sqlJson(row.config || {}) + ", now(), now()) " +
-    "on conflict (id) do update set bot_name = excluded.bot_name, role = excluded.role, wake_policy = excluded.wake_policy, persona = excluded.persona, status = excluded.status, last_wake_at = excluded.last_wake_at, updated_at = now()";
+    (row.last_wake_at ? P.sqlText(row.last_wake_at) + "::timestamptz" : "null") + "," + Number(row.wake_count || 0) + "," +
+    P.sqlJson(row.config || {}) + ", now(), now()) " +
+    "on conflict (id) do update set bot_name = excluded.bot_name, role = excluded.role, wake_policy = excluded.wake_policy, persona = excluded.persona, status = excluded.status, last_wake_at = excluded.last_wake_at, wake_count = excluded.wake_count, updated_at = now()";
   if (P.psql(sql).ok) return row;
   await P.sbRest("teammates?on_conflict=id", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify(row)
+    body: JSON.stringify({
+      id: row.id, tenant_id: row.tenant_id, bot_name: row.bot_name, role: row.role,
+      owner_user_id: row.owner_user_id, wake_policy: row.wake_policy, persona: row.persona,
+      status: row.status, last_wake_at: row.last_wake_at, wake_count: row.wake_count || 0,
+      config: row.config || {}
+    })
   }).catch(() => null);
   return row;
 }
@@ -108,20 +131,49 @@ async function persistMessage(row) {
   return row;
 }
 
+async function hydrate(ctx) {
+  if (!V.ctxOk(ctx)) return;
+  const botSql = "select id, tenant_id, bot_name, role, owner_user_id, wake_policy, persona, status, last_wake_at, wake_count, config from public.teammates where tenant_id = " +
+    P.sqlUuid(ctx.tenantId) + " and owner_user_id = " + P.sqlUuid(ctx.userId);
+  const roomSql = "select id, tenant_id, name, members, owner_user_id from public.group_rooms where tenant_id = " +
+    P.sqlUuid(ctx.tenantId) + " and owner_user_id = " + P.sqlUuid(ctx.userId);
+  const msgSql = "select id, tenant_id, user_id, room_id, from_teammate, to_teammate, priority, body, queued, status, woken_at, created_at from public.agent_messages where tenant_id = " +
+    P.sqlUuid(ctx.tenantId) + " and user_id = " + P.sqlUuid(ctx.userId);
+  const botsPg = R.psqlJson(botSql);
+  const roomsPg = R.psqlJson(roomSql);
+  const msgsPg = R.psqlJson(msgSql);
+  if (botsPg.ok) botsPg.rows.forEach((row) => { if (ownsBot(ctx, row)) bots.set(botKey(ctx, row.id), row); });
+  else {
+    const rest = await P.sbRest("teammates?tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&owner_user_id=eq." + encodeURIComponent(ctx.userId) + "&select=id,tenant_id,bot_name,role,owner_user_id,wake_policy,persona,status,last_wake_at,wake_count,config");
+    if (rest.ok && Array.isArray(rest.json)) rest.json.forEach((row) => { if (ownsBot(ctx, row)) bots.set(botKey(ctx, row.id), row); });
+  }
+  if (roomsPg.ok) roomsPg.rows.forEach((row) => { if (ownsRoom(ctx, row)) rooms.set(botKey(ctx, row.id), publicRoom(row)); });
+  else {
+    const rest = await P.sbRest("group_rooms?tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&owner_user_id=eq." + encodeURIComponent(ctx.userId) + "&select=id,tenant_id,name,members,owner_user_id");
+    if (rest.ok && Array.isArray(rest.json)) rest.json.forEach((row) => { if (ownsRoom(ctx, row)) rooms.set(botKey(ctx, row.id), publicRoom(row)); });
+  }
+  if (msgsPg.ok) msgsPg.rows.forEach((row) => { if (ownsMessage(ctx, row)) messages.set(botKey(ctx, row.id), row); });
+  else {
+    const rest = await P.sbRest("agent_messages?tenant_id=eq." + encodeURIComponent(ctx.tenantId) + "&user_id=eq." + encodeURIComponent(ctx.userId) + "&select=id,tenant_id,user_id,room_id,from_teammate,to_teammate,priority,body,queued,status,woken_at,created_at");
+    if (rest.ok && Array.isArray(rest.json)) rest.json.forEach((row) => { if (ownsMessage(ctx, row)) messages.set(botKey(ctx, row.id), row); });
+  }
+}
+
 function ownedBot(ctx, id) {
   const row = bots.get(botKey(ctx, id));
-  if (!row || row.tenant_id !== ctx.tenantId || row.owner_user_id !== ctx.userId) return null;
+  if (!ownsBot(ctx, row)) return null;
   return row;
 }
 
 function ownedRoom(ctx, id) {
   const row = rooms.get(botKey(ctx, id));
-  if (!row || row.tenant_id !== ctx.tenantId || row.owner_user_id !== ctx.userId) return null;
+  if (!ownsRoom(ctx, row)) return null;
   return row;
 }
 
 async function upsertBot(ctx, input) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  await hydrate(ctx);
   const name = V.parseName(input && (input.bot_name || input.name));
   if (!name) return { ok: false, error: "invalid_name" };
   const wake = V.parseWake(input && (input.wake_policy || input.wakePolicy) || "priority");
@@ -151,15 +203,17 @@ async function upsertBot(ctx, input) {
 
 async function listBots(ctx) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  await hydrate(ctx);
   const out = [];
   bots.forEach((row) => {
-    if (row.tenant_id === ctx.tenantId && row.owner_user_id === ctx.userId) out.push(publicBot(row));
+    if (ownsBot(ctx, row)) out.push(publicBot(row));
   });
   return { ok: true, teammates: out };
 }
 
 async function createRoom(ctx, input) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  await hydrate(ctx);
   const name = V.parseName(input && input.name);
   if (!name) return { ok: false, error: "invalid_name" };
   const members = [];
@@ -184,9 +238,10 @@ async function createRoom(ctx, input) {
 
 async function listRooms(ctx) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  await hydrate(ctx);
   const out = [];
   rooms.forEach((row) => {
-    if (row.tenant_id === ctx.tenantId && row.owner_user_id === ctx.userId) out.push(publicRoom(row));
+    if (ownsRoom(ctx, row)) out.push(publicRoom(row));
   });
   return { ok: true, rooms: out };
 }
@@ -210,6 +265,7 @@ async function wakeBot(bot, message) {
 
 async function postMessage(ctx, input) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  await hydrate(ctx);
   const roomId = V.parseUuid(input && (input.roomId || input.room_id));
   const room = roomId && ownedRoom(ctx, roomId);
   if (!room) return { ok: false, error: "not_found" };
@@ -257,10 +313,11 @@ async function postMessage(ctx, input) {
 
 async function listMessages(ctx, input) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  await hydrate(ctx);
   const roomId = input && V.parseUuid(input.roomId || input.room_id);
   const out = [];
   messages.forEach((row) => {
-    if (row.tenant_id !== ctx.tenantId || row.user_id !== ctx.userId) return;
+    if (!ownsMessage(ctx, row)) return;
     if (roomId && row.room_id !== roomId) return;
     out.push(publicMessage(row));
   });
@@ -271,13 +328,14 @@ async function listMessages(ctx, input) {
 
 async function drain(ctx, input) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
+  await hydrate(ctx);
   const botId = V.parseUuid(input && (input.teammateId || input.to_teammate || input.id));
   const bot = botId && ownedBot(ctx, botId);
   if (!bot) return { ok: false, error: "not_found" };
   const drained = [];
   const pending = [];
   messages.forEach((row) => {
-    if (row.tenant_id === ctx.tenantId && row.user_id === ctx.userId && row.to_teammate === bot.id && row.queued) pending.push(row);
+    if (ownsMessage(ctx, row) && row.to_teammate === bot.id && row.queued) pending.push(row);
   });
   for (let i = 0; i < pending.length; i++) {
     await wakeBot(bot, pending[i]);

@@ -16,7 +16,8 @@ const runs = new Map();
 const deps = {
   fetch: (u, i) => globalThis.fetch(u, i),
   github: null,
-  sandbox: null
+  sandbox: null,
+  token: null
 };
 
 function setDeps(next) {
@@ -24,12 +25,14 @@ function setDeps(next) {
   if (next.fetch) deps.fetch = next.fetch;
   if (next.github) deps.github = next.github;
   if (next.sandbox) deps.sandbox = next.sandbox;
+  if (next.token) deps.token = next.token;
 }
 
 function resetRunner() {
   runs.clear();
   deps.github = null;
   deps.sandbox = null;
+  deps.token = null;
 }
 
 function uuid() {
@@ -64,6 +67,7 @@ async function audit(ctx, action, target, payload) {
 }
 
 async function tenantGithubToken(ctx) {
+  if (deps.token) return deps.token(ctx);
   if (deps.github && deps.github.token) return deps.github.token(ctx);
   if (!githubConfigured()) return { ok: false, error: "github_app_unconfigured" };
   const tok = await TOKENS.ensureAccess(ctx, "github");
@@ -76,25 +80,37 @@ async function sandboxWrite(ctx, rel, content, approvalId) {
   return SANDBOX.writeFile(ctx, rel, content, { approvalId });
 }
 
-async function sandboxRead(ctx, rel) {
-  if (deps.sandbox && deps.sandbox.readFile) return deps.sandbox.readFile(ctx, rel);
-  return SANDBOX.readFile(ctx, rel);
+function gitEnv(token) {
+  const env = {
+    GIT_TERMINAL_PROMPT: "0"
+  };
+  if (token) {
+    env.TED_GIT_TOKEN = String(token);
+    env.GIT_CONFIG_COUNT = "2";
+    env.GIT_CONFIG_KEY_0 = "http.extraHeader";
+    env.GIT_CONFIG_VALUE_0 = "AUTHORIZATION: bearer " + String(token);
+    env.GIT_CONFIG_KEY_1 = "credential.helper";
+    env.GIT_CONFIG_VALUE_1 = "";
+  }
+  return env;
 }
 
-async function sandboxShell(ctx, command, approvalId) {
-  if (deps.sandbox && deps.sandbox.runShell) return deps.sandbox.runShell(ctx, command, { approvalId });
-  return SANDBOX.runShell(ctx, command, { approvalId });
+async function sandboxGit(ctx, command, token) {
+  const extraEnv = gitEnv(token);
+  if (deps.sandbox && deps.sandbox.runIsolated) return deps.sandbox.runIsolated(ctx, command, { extraEnv });
+  if (deps.sandbox && deps.sandbox.runShell) return deps.sandbox.runShell(ctx, command, { extraEnv });
+  return SANDBOX.runIsolated(ctx, command, { extraEnv });
 }
 
 async function approveWrite(ctx, tool, args, approvalId) {
   return SAFETY.guard(ctx, { tool, args, approvalId });
 }
 
-async function githubApi(ctx, path, init) {
-  if (deps.github && deps.github.api) return deps.github.api(ctx, path, init);
+async function githubApi(ctx, pathName, init) {
+  if (deps.github && deps.github.api) return deps.github.api(ctx, pathName, init);
   const tok = await tenantGithubToken(ctx);
   if (!tok.ok) return tok;
-  const r = await deps.fetch("https://api.github.com" + path, Object.assign({
+  const r = await deps.fetch("https://api.github.com" + pathName, Object.assign({
     signal: AbortSignal.timeout(12000)
   }, init || {}, {
     headers: Object.assign({
@@ -160,9 +176,35 @@ async function persistCoding(ctx, row) {
   await STORE.save(ctx, stored);
 }
 
+function q(value) {
+  return JSON.stringify(String(value));
+}
+
+async function liveClone(ctx, repo, dest, token) {
+  return sandboxGit(ctx, "git clone --depth 1 -- " + q("https://github.com/" + repo + ".git") + " " + q(dest), token);
+}
+
+async function liveBranch(ctx, dest, branch, token) {
+  return sandboxGit(ctx, "git -C " + q(dest) + " checkout -B " + q(branch), token);
+}
+
+async function liveCommit(ctx, dest, message, token) {
+  const add = await sandboxGit(ctx, "git -C " + q(dest) + " add -A -- .", token);
+  if (!add.ok) return add;
+  return sandboxGit(ctx, "git -C " + q(dest) + " -c user.name=" + q("Ted Dot") + " -c user.email=" + q("ted@localhost") + " commit -m " + q(message), token);
+}
+
+async function livePush(ctx, dest, branch, token) {
+  return sandboxGit(ctx, "git -C " + q(dest) + " push origin " + q("HEAD:refs/heads/" + branch), token);
+}
+
 async function run(ctx, input) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const src = input || {};
+  const repoEarly = V.parseRepo(src.repo || GITHUB.parseRepo(src.repo));
+  if (!repoEarly) return { ok: false, error: "invalid_repo" };
+  const branchEarly = V.parseBranch(src.branch || ("ted/coding-" + String(src.issue || "job").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40)));
+  if (!branchEarly) return { ok: false, error: "invalid_branch" };
   const missing = missingSecrets();
   if (missing.length && !(deps.github && testMode())) {
     return { ok: false, error: missing.indexOf("E2B_API_KEY") !== -1 && missing.length === 1 ? "e2b_unconfigured" : "coding_secrets_missing", missing };
@@ -174,10 +216,8 @@ async function run(ctx, input) {
     return { ok: false, error: "e2b_unconfigured", missing: ["E2B_API_KEY"] };
   }
 
-  const repo = V.parseRepo(src.repo || GITHUB.parseRepo(src.repo));
-  if (!repo) return { ok: false, error: "invalid_repo" };
-  const branch = V.parseBranch(src.branch || ("ted/coding-" + String(src.issue || "job").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40)));
-  if (!branch) return { ok: false, error: "invalid_branch" };
+  const repo = repoEarly;
+  const branch = branchEarly;
 
   const idem = String(src.idempotencyKey || src.idempotency_key || (repo + ":" + branch + ":" + String(src.issue || "")));
   const existingDone = [...runs.values()].find((r) => r.tenant_id === ctx.tenantId && r.user_id === ctx.userId && r.idem === idem && r.status === "completed");
@@ -211,6 +251,15 @@ async function run(ctx, input) {
     return { ok: false, error: row.error, run: publicRun(row) };
   }
 
+  const tok = await tenantGithubToken(ctx);
+  if (!tok.ok && !(deps.github && testMode())) {
+    row.status = "failed";
+    row.error = tok.error || "not_connected";
+    await persistCoding(ctx, row);
+    return { ok: false, error: row.error, run: publicRun(row) };
+  }
+  const access = tok && tok.access_token ? tok.access_token : "";
+
   if (row.issue) {
     const issue = await loadIssue(ctx, repo, row.issue);
     if (!issue.ok) {
@@ -224,23 +273,14 @@ async function run(ctx, input) {
 
   const dest = "repos/" + repo.replace("/", "__");
   if (!row.checkpoint.clone) {
-    if (deps.github && deps.github.clone) {
-      const cloned = await deps.github.clone(ctx, repo, dest);
-      if (!cloned.ok) {
-        row.status = "failed";
-        row.error = cloned.error || "clone_failed";
-        await persistCoding(ctx, row);
-        return { ok: false, error: row.error, run: publicRun(row) };
-      }
-    } else {
-      const approvalId = src.cloneApprovalId || src.approvalId;
-      const cloned = await sandboxShell(ctx, "git clone --depth 1 -- " + JSON.stringify("https://github.com/" + repo + ".git") + " " + JSON.stringify(dest), approvalId);
-      if (!cloned.ok) {
-        row.status = cloned.error === "approval_required" ? "queued" : "failed";
-        row.error = cloned.error || "clone_failed";
-        await persistCoding(ctx, row);
-        return Object.assign({ run: publicRun(row) }, cloned);
-      }
+    let cloned;
+    if (deps.github && deps.github.clone) cloned = await deps.github.clone(ctx, repo, dest);
+    else cloned = await liveClone(ctx, repo, dest, access);
+    if (!cloned.ok) {
+      row.status = cloned.error === "approval_required" ? "queued" : "failed";
+      row.error = cloned.error || "clone_failed";
+      await persistCoding(ctx, row);
+      return Object.assign({ run: publicRun(row) }, cloned);
     }
     row.checkpoint.clone = true;
     await persistCoding(ctx, row);
@@ -248,8 +288,8 @@ async function run(ctx, input) {
 
   if (!row.checkpoint.branch) {
     if (!(deps.github && deps.github.clone)) {
-      const checked = await sandboxShell(ctx, "git -C " + JSON.stringify(dest) + " checkout -B " + JSON.stringify(branch), src.approvalId);
-      if (!checked.ok && checked.error !== "approval_required") {
+      const checked = await liveBranch(ctx, dest, branch, access);
+      if (!checked.ok) {
         row.status = "failed";
         row.error = checked.error || "branch_failed";
         await persistCoding(ctx, row);
@@ -290,9 +330,11 @@ async function run(ctx, input) {
       return { ok: false, error: row.error, run: publicRun(row) };
     }
     if (deps.github && deps.github.test) tests = await deps.github.test(ctx, dest, cmd);
-    else tests = await sandboxShell(ctx, "cd " + JSON.stringify(dest) + " && " + cmd, src.testApprovalId || src.approvalId);
+    else tests = await sandboxGit(ctx, "cd " + q(dest) + " && " + cmd, "");
   } else if (deps.github && deps.github.test) {
     tests = await deps.github.test(ctx, dest, "npm test");
+  } else if (!deps.github) {
+    tests = await sandboxGit(ctx, "cd " + q(dest) + " && npm test", "");
   }
   row.tests = { ok: !!tests.ok, code: tests.code == null ? (tests.ok ? 0 : 1) : tests.code };
   row.checkpoint.tests = row.tests;
@@ -315,25 +357,43 @@ async function run(ctx, input) {
     return Object.assign({ run: publicRun(row) }, pushGate);
   }
 
-  if (deps.github && deps.github.push) {
-    const pushed = await deps.github.push(ctx, pushArgs);
-    if (!pushed.ok) {
-      row.status = "failed";
-      row.error = pushed.error || "push_failed";
-      await persistCoding(ctx, row);
-      return { ok: false, error: row.error, run: publicRun(row) };
+  if (!row.checkpoint.push) {
+    if (deps.github && deps.github.push) {
+      const pushed = await deps.github.push(ctx, pushArgs);
+      if (!pushed.ok) {
+        row.status = "failed";
+        row.error = pushed.error || "push_failed";
+        await persistCoding(ctx, row);
+        return { ok: false, error: row.error, run: publicRun(row) };
+      }
+    } else {
+      if (!access) {
+        row.status = "failed";
+        row.error = "not_connected";
+        await persistCoding(ctx, row);
+        return { ok: false, error: row.error, run: publicRun(row) };
+      }
+      const committed = await liveCommit(ctx, dest, String(src.title || ("Ted coding: " + branch)).slice(0, 72), access);
+      if (!committed.ok) {
+        row.status = "failed";
+        row.error = committed.error || "commit_failed";
+        await persistCoding(ctx, row);
+        return { ok: false, error: row.error, run: publicRun(row) };
+      }
+      row.checkpoint.commit = true;
+      const pushed = await livePush(ctx, dest, branch, access);
+      if (!pushed.ok) {
+        row.status = "failed";
+        row.error = pushed.error || "push_failed";
+        row.checkpoint.push = false;
+        await persistCoding(ctx, row);
+        return { ok: false, error: row.error, run: publicRun(row) };
+      }
     }
-  } else {
-    const tok = await tenantGithubToken(ctx);
-    if (!tok.ok) {
-      row.status = "failed";
-      row.error = tok.error;
-      await persistCoding(ctx, row);
-      return { ok: false, error: row.error, run: publicRun(row) };
-    }
+    row.checkpoint.push = true;
     row.checkpoint.token_scope = "tenant";
+    await persistCoding(ctx, row);
   }
-  row.checkpoint.push = true;
 
   const prArgs = { repo, branch, title: String(src.title || ("Ted coding: " + branch)).slice(0, 120), body: String(src.body || "Automated change from Ted Cloud Coding.").slice(0, 4000), base: src.base || "live-site" };
   const prGate = await approveWrite(ctx, "github.pr_create", prArgs, src.prApprovalId || src.approvalId);
@@ -387,7 +447,27 @@ async function status(ctx, id) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const runId = V.parseUuid(id);
   if (!runId) return { ok: false, error: "invalid_id" };
-  const row = runs.get(runId);
+  let row = runs.get(runId);
+  if (!row) {
+    const stored = await STORE.load(ctx, runId);
+    if (stored && stored.kind === "coding") {
+      row = {
+        id: stored.id,
+        tenant_id: stored.tenant_id,
+        user_id: stored.user_id,
+        repo: stored.input && stored.input.repo,
+        branch: stored.input && stored.input.branch,
+        issue: stored.input && stored.input.issue,
+        status: stored.status,
+        pr: stored.result && stored.result.pr,
+        ci: stored.result && stored.result.ci,
+        tests: stored.result && stored.result.tests,
+        checkpoint: stored.result && stored.result.checkpoint || {},
+        summary: stored.result && stored.result.summary,
+        error: stored.error
+      };
+    }
+  }
   if (!row || row.tenant_id !== ctx.tenantId || row.user_id !== ctx.userId) return { ok: false, error: "not_found" };
   return { ok: true, run: publicRun(row) };
 }

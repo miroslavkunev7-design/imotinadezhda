@@ -18,6 +18,7 @@ alter table public.subagent_runs add column if not exists updated_at timestamptz
 alter table public.teammates add column if not exists persona text;
 alter table public.teammates add column if not exists status text default 'idle';
 alter table public.teammates add column if not exists last_wake_at timestamptz;
+alter table public.teammates add column if not exists wake_count int default 0;
 alter table public.teammates add column if not exists updated_at timestamptz default now();
 
 alter table public.group_rooms add column if not exists owner_user_id uuid;
@@ -93,7 +94,7 @@ grant select (id, tenant_id, user_id, task_id, parent_run_id, kind, status, toke
 grant all on public.subagent_runs to service_role;
 
 revoke all on public.teammates from authenticated, anon;
-grant select (id, tenant_id, bot_name, role, owner_user_id, wake_policy, persona, status, last_wake_at, created_at, updated_at)
+grant select (id, tenant_id, bot_name, role, owner_user_id, wake_policy, persona, status, last_wake_at, wake_count, created_at, updated_at)
   on public.teammates to authenticated;
 grant all on public.teammates to service_role;
 

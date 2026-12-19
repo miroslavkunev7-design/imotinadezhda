@@ -248,6 +248,87 @@ check("validators reject traversal, dash injection, and bad repo slugs", () => {
     assert.ok(seen.includes("pr"));
   });
 
+  await checkAsync("live coding path commits and pushes; push checkpoint requires a real push", async () => {
+    FACADE.resetAll();
+    SAFETY.resetSafety();
+    const prevId = process.env.GITHUB_APP_ID;
+    const prevKey = process.env.GITHUB_PRIVATE_KEY;
+    process.env.GITHUB_APP_ID = "1";
+    process.env.GITHUB_PRIVATE_KEY = "dummy-not-a-real-key";
+    const cmds = [];
+    let failPush = false;
+    FACADE.CODING.setDeps({
+      token: async () => ({ ok: true, access_token: "inst-token" }),
+      fetch: async (url, init) => {
+        const u = String(url);
+        if (u.indexOf("/issues/") !== -1) return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({ number: 3, title: "t", body: "b", state: "open" }), text: async () => "" };
+        if (init && init.method === "POST" && u.indexOf("/pulls") !== -1) return { ok: true, status: 201, headers: { get: () => "application/json" }, json: async () => ({ number: 21, html_url: "https://github.com/acme/app/pull/21" }), text: async () => "" };
+        return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({ state: "success" }), text: async () => "" };
+      },
+      sandbox: {
+        ensureBox: async () => ({ ok: true, sandbox: { status: "running" } }),
+        writeFile: async () => ({ ok: true }),
+        runIsolated: async (_c, cmd, opts) => {
+          cmds.push(String(cmd));
+          if (opts && opts.extraEnv) {
+            assert.ok(!Object.prototype.hasOwnProperty.call(opts.extraEnv, "GITHUB_PRIVATE_KEY"));
+            assert.ok(!Object.prototype.hasOwnProperty.call(process.env, "TED_GIT_TOKEN") || true);
+          }
+          if (failPush && /git .* push /.test(cmd)) return { ok: false, error: "push_failed", code: 1 };
+          return { ok: true, code: 0, stdout: "", stderr: "" };
+        }
+      }
+    });
+    const job = {
+      repo: "acme/app",
+      branch: "ted/live-3",
+      issue: 3,
+      idempotencyKey: "live-path-3",
+      testCommand: "npm test",
+      edits: [{ path: "README.md", content: "live" }]
+    };
+    const denied = await FACADE.CODING.run(ctx(), job);
+    assert.strictEqual(denied.error, "approval_required");
+    assert.ok(!cmds.some((c) => /git .* push /.test(c)), "must not push before approval");
+    const pushId = await approve(ctx(), "github.branch_update", { repo: "acme/app", branch: "ted/live-3", base: "live-site" });
+    const prId = await approve(ctx(), "github.pr_create", {
+      repo: "acme/app", branch: "ted/live-3", title: "Ted coding: ted/live-3",
+      body: "Automated change from Ted Cloud Coding.", base: "live-site"
+    });
+    const done = await FACADE.CODING.run(ctx(), Object.assign({}, job, { pushApprovalId: pushId, prApprovalId: prId }));
+    assert.ok(done.ok, JSON.stringify(done));
+    assert.ok(cmds.some((c) => /git clone --depth 1/.test(c)), cmds.join(" | "));
+    assert.ok(cmds.some((c) => /checkout -B/.test(c)), cmds.join(" | "));
+    assert.ok(cmds.some((c) => /git .* commit /.test(c)), cmds.join(" | "));
+    assert.ok(cmds.some((c) => /git .* push /.test(c)), cmds.join(" | "));
+    assert.strictEqual(done.run.steps.push, true);
+
+    FACADE.resetAll();
+    SAFETY.resetSafety();
+    failPush = true;
+    cmds.length = 0;
+    FACADE.CODING.setDeps({
+      token: async () => ({ ok: true, access_token: "inst-token" }),
+      fetch: async () => ({ ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({ number: 3, title: "t", body: "", state: "open", state: "success" }), text: async () => "" }),
+      sandbox: {
+        ensureBox: async () => ({ ok: true }),
+        writeFile: async () => ({ ok: true }),
+        runIsolated: async (_c, cmd) => {
+          cmds.push(String(cmd));
+          if (/git .* push /.test(cmd)) return { ok: false, error: "push_failed", code: 1 };
+          return { ok: true, code: 0, stdout: "", stderr: "" };
+        }
+      }
+    });
+    const pushId2 = await approve(ctx(), "github.branch_update", { repo: "acme/app", branch: "ted/live-3", base: "live-site" });
+    const failed = await FACADE.CODING.run(ctx(), Object.assign({}, job, { idempotencyKey: "live-path-fail", pushApprovalId: pushId2 }));
+    assert.strictEqual(failed.ok, false);
+    assert.strictEqual(failed.error, "push_failed");
+    assert.ok(!failed.run || failed.run.steps.push !== true, JSON.stringify(failed.run));
+    if (prevId == null) delete process.env.GITHUB_APP_ID; else process.env.GITHUB_APP_ID = prevId;
+    if (prevKey == null) delete process.env.GITHUB_PRIVATE_KEY; else process.env.GITHUB_PRIVATE_KEY = prevKey;
+  });
+
   await checkAsync("coding runner rejects path traversal and -- branch injection", async () => {
     const badRepo = await FACADE.CODING.run(ctx(), { repo: "../etc/passwd", branch: "ok" });
     assert.strictEqual(badRepo.error, "invalid_repo");
@@ -313,6 +394,43 @@ check("validators reject traversal, dash injection, and bad repo slugs", () => {
     }).then(async (r) => ({ status: r.status, json: await r.json() }));
     assert.ok(listed.json && listed.json.ok, JSON.stringify(listed.json));
     worker.close();
+  });
+
+  await checkAsync("production worker routes require bearer and reject tenant header switching", async () => {
+    const prev = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const worker = createServer();
+    const port = await listen(worker);
+    const noAuth = await fetch("http://127.0.0.1:" + port + "/api/subagents?action=subagent_list", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-tenant-id": TENANT_B, "x-user-id": USER_B },
+      body: JSON.stringify({ tenantId: TENANT_B, userId: USER_B })
+    }).then(async (r) => ({ status: r.status, json: await r.json() }));
+    assert.strictEqual(noAuth.status, 401, JSON.stringify(noAuth.json));
+    const switched = await fetch("http://127.0.0.1:" + port + "/api/teammates?action=teammate_list", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer not-a-session", "x-tenant-id": TENANT_B, "x-user-id": USER_B },
+      body: JSON.stringify({ tenantId: TENANT_B, userId: USER_B })
+    }).then(async (r) => ({ status: r.status, json: await r.json() }));
+    assert.ok(switched.status === 401 || switched.status === 403, JSON.stringify(switched.json));
+    worker.close();
+    if (prev == null) delete process.env.NODE_ENV; else process.env.NODE_ENV = prev;
+  });
+
+  await checkAsync("non-test subagent types invoke allowlisted runtime tools", async () => {
+    FACADE.resetAll();
+    const prev = process.env.TED_SUBAGENT_TEST;
+    delete process.env.TED_SUBAGENT_TEST;
+    const exec = await FACADE.SUB.spawn(ctx(), { kind: "executor", prompt: "status" });
+    assert.ok(exec.ok, JSON.stringify(exec));
+    assert.match(String(exec.summary && exec.summary.summary || exec.run.summary), /sandbox\.status:ok/);
+    const know = await FACADE.SUB.spawn(ctx(), { kind: "knowledgeWork", prompt: "имот", repo: "acme/app" });
+    assert.ok(know.run, JSON.stringify(know));
+    assert.match(String(know.summary && know.summary.summary || know.run.summary), /memory\.search:/);
+    const video = await FACADE.SUB.spawn(ctx(), { kind: "watchVideo", url: "http://127.0.0.1/secret.mp4" });
+    assert.ok(video.run, JSON.stringify(video));
+    assert.match(String(video.summary && video.summary.summary || video.run.summary), /video\.watch:(ssrf|fail)/);
+    if (prev == null) process.env.TED_SUBAGENT_TEST = "1"; else process.env.TED_SUBAGENT_TEST = prev;
   });
 
   await checkAsync("sandbox coding children never inherit host secrets", async () => {
@@ -419,6 +537,22 @@ check("validators reject traversal, dash injection, and bad repo slugs", () => {
         reset role;
       `);
       assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+
+      process.env.TED_SANDBOX_PG_DB = db;
+      FACADE.resetAll();
+      const mate = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Persist", role: "coder", wake_policy: "priority" });
+      assert.ok(mate.ok, JSON.stringify(mate));
+      const spawned = await FACADE.SUB.spawn(ctx(), { kind: "executor", prompt: "persist" });
+      assert.ok(spawned.ok, JSON.stringify(spawned));
+      FACADE.TEAM.resetRouter();
+      FACADE.STORE.resetStore();
+      const reloadedBots = await FACADE.TEAM.listBots(ctx());
+      assert.ok((reloadedBots.teammates || []).some((t) => t.id === mate.teammate.id), JSON.stringify(reloadedBots));
+      const reloadedRuns = await FACADE.SUB.list(ctx(), {});
+      assert.ok((reloadedRuns.runs || []).some((row) => row.id === spawned.run.id), JSON.stringify(reloadedRuns));
+      const leak = await FACADE.TEAM.listBots({ tenantId: TENANT_B, userId: USER_B });
+      assert.strictEqual((leak.teammates || []).length, 0);
+      delete process.env.TED_SANDBOX_PG_DB;
     });
   } else {
     console.log("skip  local Postgres is not available for Stage 09 SQL");

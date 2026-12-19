@@ -79,6 +79,18 @@ function minimalEnv(cwd) {
   };
 }
 
+const EXTRA_ENV_RE = /^(GIT_TERMINAL_PROMPT|GIT_CONFIG_COUNT|GIT_CONFIG_KEY_[0-9]+|GIT_CONFIG_VALUE_[0-9]+|GIT_ASKPASS|TED_GIT_TOKEN)$/;
+
+function childEnv(cwd, extra) {
+  const env = minimalEnv(cwd);
+  if (extra && typeof extra === "object") {
+    Object.keys(extra).forEach((k) => {
+      if (EXTRA_ENV_RE.test(k) && extra[k] != null) env[k] = String(extra[k]);
+    });
+  }
+  return env;
+}
+
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 }
@@ -296,7 +308,7 @@ async function e2bEnsure(ctx, mem) {
   }
 }
 
-async function e2bExec(mem, cmd) {
+async function e2bExec(mem, cmd, extraEnv) {
   const key = process.env.E2B_API_KEY || "";
   const id = mem && mem.e2b && mem.e2b.sandboxId;
   if (!key || !id) return { ok: false, error: "e2b_unavailable" };
@@ -306,9 +318,15 @@ async function e2bExec(mem, cmd) {
     "Content-Type": "application/json"
   };
   if (mem.e2b.envdAccessToken) headers["X-Access-Token"] = mem.e2b.envdAccessToken;
+  const envs = {};
+  if (extraEnv && typeof extraEnv === "object") {
+    Object.keys(extraEnv).forEach((k) => {
+      if (EXTRA_ENV_RE.test(k) && extraEnv[k] != null) envs[k] = String(extraEnv[k]);
+    });
+  }
   const attempts = [
-    { url: base + "/sandboxes/" + encodeURIComponent(id) + "/commands", body: { command: cmd, cmd, cwd: "/home/user", timeout: 15 } },
-    { url: "https://49983-" + id + ".e2b.app/process.Process/Start", body: { process: { cmd: "/bin/bash", args: ["-lc", cmd], cwd: "/home/user" } } }
+    { url: base + "/sandboxes/" + encodeURIComponent(id) + "/commands", body: { command: cmd, cmd, cwd: "/home/user", timeout: 15, env: envs, envs } },
+    { url: "https://49983-" + id + ".e2b.app/process.Process/Start", body: { process: { cmd: "/bin/bash", args: ["-lc", cmd], cwd: "/home/user", env: envs } } }
   ];
   for (let i = 0; i < attempts.length; i++) {
     try {
@@ -346,11 +364,15 @@ function dockerEnsure(ctx) {
   return { ok: run.status === 0, name, error: run.status === 0 ? null : String(run.stderr || "").slice(0, 200) };
 }
 
-function dockerExec(ctx, cmd) {
+function dockerExec(ctx, cmd, extraEnv) {
   const name = containerName(ctx);
-  const r = spawnSync("docker", [
-    "exec", "-w", "/workspace", name, "bash", "-lc", cmd
-  ], { encoding: "utf8", timeout: DEFAULT_QUOTA.shell_ms, maxBuffer: 1024 * 1024 });
+  const args = ["exec", "-w", "/workspace"];
+  const env = extraEnv && typeof extraEnv === "object" ? extraEnv : {};
+  Object.keys(env).forEach((k) => {
+    if (EXTRA_ENV_RE.test(k)) args.push("-e", k + "=" + String(env[k]));
+  });
+  args.push(name, "bash", "-lc", cmd);
+  const r = spawnSync("docker", args, { encoding: "utf8", timeout: DEFAULT_QUOTA.shell_ms, maxBuffer: 1024 * 1024 });
   return { ok: r.status === 0, code: r.status, stdout: String(r.stdout || ""), stderr: String(r.stderr || ""), timedOut: r.error && r.error.code === "ETIMEDOUT" };
 }
 
@@ -508,6 +530,45 @@ async function deletePath(ctx, rel, opts) {
   return { ok: true };
 }
 
+async function execIsolated(ctx, command, extraEnv) {
+  const ready = await ensureBox(ctx);
+  if (!ready.ok) return ready;
+  const mem = boxes.get(keyOf(ctx));
+  if (mem.status === "sleeping") return { ok: false, error: "sleeping" };
+  const cmd = String(command || "").slice(0, 4000);
+  if (!cmd.trim()) return { ok: false, error: "empty_command" };
+  const provider = mem.provider || pickProvider();
+  const isolated = (provider === "e2b" && mem.e2b && mem.e2b.ok) || (provider === "docker" && mem.docker && mem.docker.ok);
+  if (!isolated && !allowLocalExec()) return { ok: false, error: "sandbox_isolation_required" };
+  const cwd = workspaceOf(ctx);
+  let r;
+  if (provider === "e2b" && mem.e2b && mem.e2b.ok) {
+    r = await e2bExec(mem, cmd, extraEnv);
+  } else if (provider === "docker" && mem.docker && mem.docker.ok) {
+    r = dockerExec(ctx, cmd, extraEnv);
+  } else if (allowLocalExec()) {
+    const local = spawnSync("bash", ["-lc", cmd], {
+      cwd,
+      encoding: "utf8",
+      timeout: DEFAULT_QUOTA.shell_ms,
+      env: childEnv(cwd, extraEnv),
+      maxBuffer: 1024 * 1024
+    });
+    r = { ok: local.status === 0, code: local.status, stdout: String(local.stdout || ""), stderr: String(local.stderr || ""), timedOut: local.error && local.error.code === "ETIMEDOUT" };
+  } else {
+    return { ok: false, error: "sandbox_isolation_required" };
+  }
+  mem.workspace_files = snapshotWorkspace(ctx);
+  await persistBox(mem);
+  const stdout = SAFETY.fence("sandbox:shell", String(r.stdout || "").slice(0, 20000));
+  const stderr = SAFETY.fence("sandbox:shell", String(r.stderr || "").slice(0, 8000));
+  return { ok: !!r.ok, code: r.code, stdout, stderr, timedOut: !!r.timedOut, error: r.error };
+}
+
+async function runIsolated(ctx, command, opts) {
+  return execIsolated(ctx, command, opts && opts.extraEnv);
+}
+
 async function runShell(ctx, command, opts) {
   const ready = await ensureBox(ctx);
   if (!ready.ok) return ready;
@@ -525,29 +586,7 @@ async function runShell(ctx, command, opts) {
     approvalId: opts && opts.approvalId
   });
   if (!guarded.ok) return guarded;
-  const cwd = workspaceOf(ctx);
-  let r;
-  if (provider === "e2b" && mem.e2b && mem.e2b.ok) {
-    r = await e2bExec(mem, cmd);
-  } else if (provider === "docker" && mem.docker && mem.docker.ok) {
-    r = dockerExec(ctx, cmd);
-  } else if (allowLocalExec()) {
-    const local = spawnSync("bash", ["-lc", cmd], {
-      cwd,
-      encoding: "utf8",
-      timeout: DEFAULT_QUOTA.shell_ms,
-      env: minimalEnv(cwd),
-      maxBuffer: 1024 * 1024
-    });
-    r = { ok: local.status === 0, code: local.status, stdout: String(local.stdout || ""), stderr: String(local.stderr || ""), timedOut: local.error && local.error.code === "ETIMEDOUT" };
-  } else {
-    return { ok: false, error: "sandbox_isolation_required" };
-  }
-  mem.workspace_files = snapshotWorkspace(ctx);
-  await persistBox(mem);
-  const stdout = SAFETY.fence("sandbox:shell", String(r.stdout || "").slice(0, 20000));
-  const stderr = SAFETY.fence("sandbox:shell", String(r.stderr || "").slice(0, 8000));
-  return { ok: !!r.ok, code: r.code, stdout, stderr, timedOut: !!r.timedOut, error: r.error };
+  return execIsolated(ctx, cmd, opts && opts.extraEnv);
 }
 
 function resetRuntime() {
@@ -589,6 +628,7 @@ module.exports = {
   listDir,
   deletePath,
   runShell,
+  runIsolated,
   loadBoxFromDb,
   persistBox,
   resetRuntime,
@@ -596,5 +636,6 @@ module.exports = {
   setDisplay,
   publicBox,
   listQuotaUsage,
-  minimalEnv
+  minimalEnv,
+  childEnv
 };

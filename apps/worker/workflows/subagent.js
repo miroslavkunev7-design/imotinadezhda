@@ -7,6 +7,8 @@ const USAGE = require("../../../packages/ai/usage.js");
 const STORE = require("../../../packages/subagents/store.js");
 const V = require("../../../packages/subagents/validate.js");
 const RT = require("../../../packages/runtime/index.js");
+const MEMORY = require("../../../packages/memory/index.js");
+const CORE = require("../../../packages/connectors/index.js");
 
 const TYPES = {
   executor: ["sandbox.status", "sandbox.fs.read", "sandbox.fs.list", "sandbox.fs.write", "sandbox.shell"],
@@ -83,42 +85,93 @@ async function recordUsage(ctx, run) {
   } catch (e) { /* usage must not fail the run */ }
 }
 
+function testMocks() {
+  return process.env.TED_SUBAGENT_TEST === "1";
+}
+
+async function invokeAllowed(ctx, run, tool, args) {
+  if (!allowTool(run.kind, tool)) {
+    run.status = "failed";
+    run.error = "tool_not_allowed";
+    return { ok: false, error: "tool_not_allowed" };
+  }
+  if (!consume(run, { tokens: 80, cost_usd: 0.004 })) {
+    return { ok: false, error: "budget_exceeded" };
+  }
+  if (tool === "sandbox.status") return RT.SANDBOX.statusBox(ctx);
+  if (tool === "sandbox.fs.list") return RT.SANDBOX.listDir(ctx, (args && args.path) || ".");
+  if (tool === "sandbox.fs.read") return RT.SANDBOX.readFile(ctx, args && args.path);
+  if (tool === "sandbox.fs.write") return RT.SANDBOX.writeFile(ctx, args && args.path, args && args.content, { approvalId: args && args.approvalId });
+  if (tool === "sandbox.shell") return RT.SANDBOX.runShell(ctx, args && args.command, { approvalId: args && args.approvalId });
+  if (tool === "desktop.ensure") return RT.DESKTOP.ensureDisplay(ctx, "dot");
+  if (tool === "browser.open") return RT.BROWSER.openBrowser(ctx, { agentId: "dot" });
+  if (tool === "browser.look") return RT.BROWSER.look(ctx, { agentId: "dot" });
+  if (tool === "browser.goto") return RT.BROWSER.gotoUrl(ctx, args && args.url, { agentId: "dot", approvalId: args && args.approvalId });
+  if (tool === "memory.search") {
+    const hits = await MEMORY.searchMemories({ tenantId: ctx.tenantId, userId: ctx.userId, forceLocalEmbed: true }, String((args && args.query) || ""), { limit: 5, forceLocalEmbed: true });
+    return { ok: true, hits: (hits || []).map((h) => ({ id: h.id, content: SAFETY.fence("memory-search", String(h.content || "").slice(0, 200)) })) };
+  }
+  if (tool === "github.issues" || tool === "github.pulls" || tool === "github.repos") {
+    const op = tool.split(".")[1];
+    return CORE.exec(ctx, { provider: "github", op, args: args || {} });
+  }
+  if (tool === "video.watch" || tool === "video.transcript" || tool === "video.review") {
+    const raw = String((args && (args.url || args.video)) || "");
+    if (!raw) return { ok: true, video: null, note: "no_url" };
+    try {
+      const safe = await RT.BROWSER.assertPublicUrl(raw);
+      return { ok: true, video: safe, fenced: SAFETY.fence("subagent:video", safe) };
+    } catch (e) {
+      return { ok: false, error: (e && e.code) || "ssrf" };
+    }
+  }
+  return { ok: false, error: "unknown_tool" };
+}
+
 async function doWork(ctx, run, input) {
   const kind = run.kind;
-  const delay = (!SAFETY && 0) || (process.env.TED_SUBAGENT_TEST === "1" ? Math.max(0, Math.min(200, Number(input.delayMs || 40))) : 0);
+  const delay = testMocks() ? Math.max(0, Math.min(200, Number(input.delayMs || 40))) : 0;
   if (delay) await new Promise((r) => setTimeout(r, delay));
   if (run._canceled) {
     run.status = "canceled";
     run.canceled_at = nowIso();
     return { summary: kind + " canceled" };
   }
-  const tool = input.tool || (TYPES[kind] && TYPES[kind][0]);
-  if (tool && !allowTool(kind, tool) && kind !== "coding") {
+  const requested = input.tool || (TYPES[kind] && TYPES[kind][0]);
+  if (requested && !allowTool(kind, requested) && kind !== "coding") {
     run.status = "failed";
     run.error = "tool_not_allowed";
-    return { summary: kind + " rejected tool " + String(tool).slice(0, 40) };
+    return { summary: kind + " rejected tool " + String(requested).slice(0, 40) };
   }
-  if (!consume(run, { tokens: 80, cost_usd: 0.004 })) {
-    return { summary: kind + " exceeded budget" };
+  if (testMocks()) {
+    if (!consume(run, { tokens: 80, cost_usd: 0.004 })) {
+      return { summary: kind + " exceeded budget" };
+    }
+    if (kind === "executor") {
+      const st = await RT.SANDBOX.statusBox(ctx).catch(() => ({ ok: false }));
+      return { summary: "executor inspected sandbox " + ((st && st.sandbox && st.sandbox.status) || "unavailable") };
+    }
+    return { summary: kind + " completed" };
   }
-  if (kind === "executor") {
-    const st = await RT.SANDBOX.statusBox(ctx).catch(() => ({ ok: false }));
-    return { summary: "executor inspected sandbox " + ((st && st.sandbox && st.sandbox.status) || "unavailable") };
+  const tools = input.tool ? [input.tool] : (TYPES[kind] || []).slice(0, 3);
+  const notes = [];
+  for (let i = 0; i < tools.length; i++) {
+    if (run._canceled) break;
+    const out = await invokeAllowed(ctx, run, tools[i], {
+      query: input.prompt || input.query,
+      repo: input.repo,
+      url: input.url || input.video,
+      path: input.path,
+      command: input.command,
+      content: input.content,
+      approvalId: input.approvalId
+    });
+    if (run.error === "budget_exceeded" || run.error === "tool_not_allowed") {
+      return { summary: kind + " " + run.error };
+    }
+    notes.push(tools[i] + ":" + (out && out.ok === false ? (out.error || "fail") : "ok"));
   }
-  if (kind === "computerUse") {
-    return { summary: "computerUse ready for isolated browser tools" };
-  }
-  if (kind === "knowledgeWork") {
-    const q = SAFETY.fence("subagent:knowledge", String(input.prompt || input.query || "").slice(0, 500));
-    return { summary: "knowledgeWork fenced query " + q.slice(0, 80) };
-  }
-  if (kind === "watchVideo") {
-    return { summary: "watchVideo noted " + String(input.url || input.video || "clip").slice(0, 80) };
-  }
-  if (kind === "videoReview") {
-    return { summary: "videoReview noted " + String(input.url || input.video || "clip").slice(0, 80) };
-  }
-  return { summary: kind + " completed" };
+  return { summary: kind + " " + notes.join(",") };
 }
 
 async function finish(ctx, run, extra) {
@@ -246,7 +299,7 @@ async function status(ctx, id) {
 async function list(ctx, filter) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const taskId = filter && V.parseUuid(filter.taskId || filter.task_id);
-  const rows = STORE.listMem(ctx, taskId ? { task_id: taskId } : null);
+  const rows = await STORE.list(ctx, taskId ? { task_id: taskId } : null);
   return { ok: true, runs: rows.map(STORE.publicRun) };
 }
 
@@ -273,7 +326,7 @@ async function cancel(ctx, id) {
 async function stopAll(ctx, input) {
   if (!V.ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const parentId = input && V.parseUuid(input.parentRunId || input.parent_run_id || input.taskId || input.task_id);
-  const rows = STORE.listMem(ctx, null).filter((r) => {
+  const rows = (await STORE.list(ctx, null)).filter((r) => {
     if (r.status !== "queued" && r.status !== "running") return false;
     if (!parentId) return true;
     return r.id === parentId || r.parent_run_id === parentId || r.task_id === parentId;

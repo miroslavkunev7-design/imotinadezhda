@@ -53,13 +53,30 @@ async function authCtx(req) {
   return { token, tenantId: tenant.tenantId, userId: tenant.user.id };
 }
 
+function productionLike() {
+  return process.env.VERCEL === "1" || process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+}
+
 function testCtx(req, body) {
-  if (process.env.VERCEL === "1" || process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production") return null;
+  if (productionLike()) return null;
   if (process.env.TED_SUBAGENT_TEST !== "1" && process.env.TED_SAFETY_TEST !== "1" && process.env.TED_CODING_TEST !== "1") return null;
   const tenantId = (body && (body.tenantId || body.tenant_id)) || req.headers["x-tenant-id"];
   const userId = (body && (body.userId || body.user_id)) || req.headers["x-user-id"];
   if (!tenantId || !userId) return null;
   return { tenantId, userId, test: true };
+}
+
+async function resolveCtx(req, body, options) {
+  if (options && options.ctx) return options.ctx;
+  const tested = testCtx(req, body);
+  if (tested) return tested;
+  const authed = await authCtx(req);
+  if (!authed) return null;
+  const claimedTenant = (body && (body.tenantId || body.tenant_id)) || (req.headers && req.headers["x-tenant-id"]);
+  const claimedUser = (body && (body.userId || body.user_id)) || (req.headers && req.headers["x-user-id"]);
+  if (claimedTenant && String(claimedTenant) !== String(authed.tenantId)) return { forbidden: true };
+  if (claimedUser && String(claimedUser) !== String(authed.userId)) return { forbidden: true };
+  return authed;
 }
 
 async function proxyWorker(req, action, body, ctx) {
@@ -116,8 +133,9 @@ async function handle(req, res, opts) {
   }
   const q = queryOf(req);
   const action = actionOf(req, body) || options.action || options.defaultAction || "";
-  const ctx = options.ctx || testCtx(req, body) || await authCtx(req);
+  const ctx = await resolveCtx(req, body, options);
   if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });
+  if (ctx.forbidden) return send(res, 403, { ok: false, error: "forbidden" });
   const limited = SAFETY.rateLimit.check({ tenantId: ctx.tenantId, userId: ctx.userId, bucket: "tools" });
   if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
   try {
