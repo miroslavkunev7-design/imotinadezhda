@@ -1245,23 +1245,66 @@ const tools = {
   "memory.remember": {
     description: "Запомня траен факт в дългосрочната памет на Тед (за агенцията/брокера или за активния казус, ако е подаден case_id): предпочитания, правила, важни данни за клиент/имот/сделка. Ползвай при „запомни“, „имай предвид“, „отсега нататък“.",
     input: schema({ text: S("string", { required: true, max: 1500 }), case_id: S("string") }),
-    run: async (ctx, i) => { const { error } = await ctx.sb.from("nd_ted_memory").insert({ user_id: ctx.userId, case_id: i.case_id || null, kind: "fact", role: "user", content: i.text }); if (error) throw new ToolError(error.message); return { remembered: true, text: i.text, scope: i.case_id ? "казус" : "дългосрочна памет" }; }
+    run: async (ctx, i) => {
+      const { error } = await ctx.sb.from("nd_ted_memory").insert({ user_id: ctx.userId, case_id: i.case_id || null, kind: "fact", role: "user", content: i.text }); if (error) throw new ToolError(error.message);
+      try {
+        const TENANT = require("./_tenant-auth.js");
+        const ENGINE = require("../packages/memory/index.js");
+        const tenant = ctx.token ? await TENANT.resolve(ctx.token).catch(() => null) : null;
+        if (tenant) await ENGINE.persistMemory({ token: ctx.token, tenantId: tenant.tenantId, userId: ctx.userId, forceLocalEmbed: !process.env.OPENAI_API_KEY }, { kind: /предпочит|prefer/i.test(i.text) ? "preference" : "fact", content: i.text, source: "memory.remember" });
+      } catch (e) { /* engine table may be absent on live CRM */ }
+      return { remembered: true, text: i.text, scope: i.case_id ? "казус" : "дългосрочна памет" };
+    }
   },
   "memory.search": {
     description: "Търси в паметта на Тед (факти, резюмета и минали разговори) по ключови думи; по желание само в даден казус. Връща до 20 съвпадения с дата.",
     input: schema({ query: S("string", { required: true, max: 200 }), case_id: S("string"), limit: S("number", { min: 1, max: 20, default: 12 }) }),
     run: async (ctx, i) => {
-      const words = i.query.toLocaleLowerCase("bg").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2).slice(0, 5); if (!words.length) throw new ToolError("Дайте поне една дума");
-      let qb = ctx.sb.from("nd_ted_memory").select("id,case_id,kind,role,content,created_at").or(words.map((w) => "content.ilike.%" + w.replace(/[%,()]/g, "") + "%").join(",")).order("created_at", { ascending: false }).limit(i.limit);
-      if (i.case_id) qb = qb.eq("case_id", i.case_id);
-      const { data, error } = await qb; if (error) throw new ToolError(error.message);
-      return { count: (data || []).length, items: (data || []).map((m) => ({ id: m.id, case_id: m.case_id, kind: m.kind, role: m.role, at: m.created_at, text: String(m.content).slice(0, 700) })) };
+      const listAll = i.query === "*" || i.query === "list";
+      const words = listAll ? [] : i.query.toLocaleLowerCase("bg").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2).slice(0, 5);
+      if (!listAll && !words.length) throw new ToolError("Дайте поне една дума");
+      let data = [];
+      if (!listAll) {
+        let qb = ctx.sb.from("nd_ted_memory").select("id,case_id,kind,role,content,created_at").or(words.map((w) => "content.ilike.%" + w.replace(/[%,()]/g, "") + "%").join(",")).order("created_at", { ascending: false }).limit(i.limit);
+        if (i.case_id) qb = qb.eq("case_id", i.case_id);
+        const got = await qb; if (got.error) throw new ToolError(got.error.message);
+        data = got.data || [];
+      } else {
+        const got = await ctx.sb.from("nd_ted_memory").select("id,case_id,kind,role,content,created_at").eq("kind", "fact").order("created_at", { ascending: false }).limit(i.limit);
+        if (!got.error) data = got.data || [];
+      }
+      const items = data.map((m) => ({ id: m.id, case_id: m.case_id, kind: m.kind, role: m.role, at: m.created_at, text: String(m.content).slice(0, 700) }));
+      try {
+        const TENANT = require("./_tenant-auth.js");
+        const ENGINE = require("../packages/memory/index.js");
+        const tenant = ctx.token ? await TENANT.resolve(ctx.token).catch(() => null) : null;
+        if (tenant) {
+          const ctxE = { token: ctx.token, tenantId: tenant.tenantId, userId: ctx.userId, forceLocalEmbed: !process.env.OPENAI_API_KEY };
+          const extra = listAll ? await ENGINE.listMemories(ctxE, { limit: i.limit }) : await ENGINE.searchMemories(ctxE, i.query, { limit: i.limit });
+          extra.forEach((m) => items.push({ id: m.id, kind: m.kind, at: m.created_at, text: String(m.content).slice(0, 700) }));
+        }
+      } catch (e) { /* live CRM without memories table keeps ILIKE results */ }
+      return { count: items.length, items };
     }
   },
   "memory.forget": {
     description: "Изтрива запомнен факт по id (от memory.search) – само след изрично искане на служителя.",
     input: schema({ id: S("string", { required: true }) }),
-    run: async (ctx, i) => { const { error } = await ctx.sb.from("nd_ted_memory").delete().eq("id", i.id).eq("kind", "fact"); if (error) throw new ToolError(error.message); return { deleted: true }; }
+    run: async (ctx, i) => {
+      const { error } = await ctx.sb.from("nd_ted_memory").delete().eq("id", i.id).eq("kind", "fact");
+      let engineDeleted = false;
+      try {
+        const TENANT = require("./_tenant-auth.js");
+        const ENGINE = require("../packages/memory/index.js");
+        const tenant = ctx.token ? await TENANT.resolve(ctx.token).catch(() => null) : null;
+        if (tenant) {
+          const out = await ENGINE.deleteMemory({ token: ctx.token, tenantId: tenant.tenantId, userId: ctx.userId }, i.id);
+          engineDeleted = !!(out && out.ok);
+        }
+      } catch (e) { /* ignore */ }
+      if (error && !engineDeleted) throw new ToolError(error.message);
+      return { deleted: true };
+    }
   },
   "cases.list": {
     description: "Списък на казусите (проектите) на агенцията: id, заглавие, клиент, статус, резюме, последна активност. Казусът е тема с безкрайна памет (напр. сделка, спор, клиент, безплатен правен казус).",

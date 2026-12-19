@@ -43,6 +43,9 @@ jobs:
       - name: Stage 03 model router, fallback, cost tracking
         run: node tests/stage-03-router.cjs
 
+      - name: Stage 04 memory engine, hybrid search, PII
+        run: node tests/stage-04-memory.cjs
+
       - name: Existing API unit tests
         run: |
           node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js
