@@ -58,6 +58,9 @@ jobs:
       - name: Stage 08 cloud computer, browser, takeover
         run: node tests/stage-08-cloud-computer.cjs
 
+      - name: Stage 09 subagents, coding runner, teammates
+        run: node tests/stage-09-subagents.cjs
+
       - name: Existing API unit tests
         run: |
           node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js api/_connectors.test.js

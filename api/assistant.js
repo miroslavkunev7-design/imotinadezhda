@@ -265,11 +265,22 @@ module.exports = async (req, res) => {
   if (req.method === "GET" || req.method === "DELETE") {
     const memUrl = new URL(req.url, "https://imotinadezhda.bg");
     if ((memUrl.searchParams.get("action") || "") === "memories") return require("./_memories-http.js").handle(req, res);
+    try {
+      const SAHTTP = require("./_subagents-http.js");
+      if (SAHTTP.matchesToolsAction(req)) return SAHTTP.handle(req, res);
+    } catch (e) { /* keep assistant path if Stage 09 is unavailable */ }
     if (req.method === "GET") return RUNTIME.handleGet(req, res);
     return send(res, 405, { ok: false, error: "POST only" });
   }
   if (req.method !== "POST") return send(res, 405, { ok: false, error: "POST only" });
   let b; try { b = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "Невалидни данни" }); }
+  try {
+    const SAHTTP = require("./_subagents-http.js");
+    if (SAHTTP.isAction(b.action)) {
+      req.body = b;
+      return SAHTTP.handle(req, res, { action: b.action });
+    }
+  } catch (e) { /* keep assistant chat path if Stage 09 is unavailable */ }
   if (b.action === "public_config") {
     const cfg = SBENV.publicConfig();
     return send(res, 200, { ok: true, supabaseUrl: cfg.url, supabaseAnonKey: cfg.anonKey, runtime: RUNTIME.publicRuntimeConfig() });

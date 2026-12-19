@@ -2,7 +2,8 @@
 // Routes: GET /api/stream/:taskId, WS /api/control, POST /api/tasks, voice demux,
 // GET /api/marketplace, POST /api/connectors/:id/connect, GET /api/skills,
 // POST /api/connectors/exec, POST /api/github/webhook, GET /api/oauth/callback,
-// POST /api/sandbox, /api/browser, /api/takeover, /api/desktop.
+// POST /api/sandbox, /api/browser, /api/takeover, /api/desktop,
+// POST /api/subagents, /api/coding, /api/teammates, /api/rooms.
 "use strict";
 
 const http = require("http");
@@ -85,6 +86,16 @@ function createServer(opts) {
       if (url.pathname === "/api/github/webhook") {
         req.url = "/api/github/webhook?action=github_webhook" + (url.search ? "&" + url.search.slice(1) : "");
         return require("../../api/_connectors-http.js").handle(req, res, { action: "github_webhook" });
+      }
+      if (url.pathname === "/api/subagents" || url.pathname === "/api/coding" || url.pathname === "/api/teammates" || url.pathname === "/api/rooms") {
+        const qAction = url.searchParams.get("action");
+        const fallback = url.pathname === "/api/coding" ? "coding_run"
+          : url.pathname === "/api/rooms" ? "room_list"
+          : url.pathname === "/api/teammates" ? "teammate_list"
+          : "subagent_list";
+        const action = qAction || fallback;
+        req.url = url.pathname + "?action=" + encodeURIComponent(action);
+        return require("../../api/_subagents-http.js").handle(req, res, { defaultAction: fallback, local: true });
       }
       if (url.pathname === "/api/sandbox" || url.pathname === "/api/browser" || url.pathname === "/api/takeover" || url.pathname === "/api/desktop" || url.pathname === "/api/cloud") {
         const qAction = url.searchParams.get("action");
