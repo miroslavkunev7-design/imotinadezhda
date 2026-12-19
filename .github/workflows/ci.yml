@@ -17,7 +17,7 @@ jobs:
   stage-01:
     name: Stage 01 schema, tenant auth, client secrets
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +30,7 @@ jobs:
       - name: Install PostgreSQL and pgvector
         run: |
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-contrib postgresql-16-pgvector
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-contrib postgresql-16-pgvector xvfb
           sudo pg_ctlcluster 16 main start
           sudo -u postgres psql -c "SELECT version();"
 
@@ -54,6 +54,9 @@ jobs:
 
       - name: Stage 07 core connectors and draft approval
         run: node tests/stage-07-connectors.cjs
+
+      - name: Stage 08 cloud computer, browser, takeover
+        run: node tests/stage-08-cloud-computer.cjs
 
       - name: Existing API unit tests
         run: |

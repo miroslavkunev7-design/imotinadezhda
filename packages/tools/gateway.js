@@ -408,6 +408,9 @@ function publicTool(t) {
 function allTools(ctx) {
   const out = [];
   listServers(ctx).forEach((s) => (s.tools || []).forEach((t) => out.push(t)));
+  try {
+    require("../runtime/index.js").builtinTools().forEach((t) => out.push(t));
+  } catch (e) { /* Cloud Computer builtins stay optional if runtime is unavailable */ }
   return out;
 }
 
@@ -551,6 +554,18 @@ async function callTool(ctx, input) {
         await logCall({ tenant_id: ctx.tenantId, user_id: ctx.userId, tool_name: tool.name, args: parsed.data, result: { blocked: true, approvalId: pending.id }, latency_ms: Date.now() - t0, status: "blocked" });
         return { ok: false, error: "approval_required", needs_approval: true, approval: { id: pending.id, state: pending.state, expires_at: pending.expires_at, action: pending.action } };
       }
+    }
+  }
+  if (tool.serverId === "ted-cloud-computer") {
+    try {
+      const RT = require("../runtime/index.js");
+      const built = await RT.callBuiltin(ctx, { tool: tool.name, args: parsed.data, approvalId: src.approvalId });
+      const text = maskTokens(typeof built === "string" ? built : JSON.stringify(built));
+      const fenced = fenceUntrusted("sandbox:" + tool.name, text);
+      await logCall({ tenant_id: ctx.tenantId, user_id: ctx.userId, tool_name: tool.name, args: parsed.data, result: { text: text.slice(0, 500) }, latency_ms: Date.now() - t0, status: built && built.ok === false ? "error" : "ok" });
+      return Object.assign({ ok: built && built.ok !== false, result: { text: fenced, scope } }, built);
+    } catch (e) {
+      return { ok: false, error: String(e && e.message || e) };
     }
   }
   const server = findServer(ctx, tool.serverId);

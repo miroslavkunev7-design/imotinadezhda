@@ -1178,7 +1178,10 @@ export function createMockBridge() {
       // „Компютърът на Дот“ (§24.1): тестов облачен браузър – снимка-заместител, агент с 2 стъпки и после „готово“
       call: async (args) => {
         const a = args || {}; calls.cloud = calls.cloud || []; calls.cloud.push(a.action); site("cloud.call");
-        if (!["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset"].includes(a.action)) return { ok: false, error: "Невалидно действие за облачния браузър.", code: "invalid" };
+        if (!["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].includes(a.action)) return { ok: false, error: "Невалидно действие за облачния браузър.", code: "invalid" };
+        if (a.action === "sandbox_status" || a.action === "sandbox_wake" || a.action === "sandbox_sleep") return { ok: true, sandbox: { status: a.action === "sandbox_sleep" ? "sleeping" : "running", workspace: "/workspace" } };
+        if (a.action === "browser_look" || a.action === "browser_open") return { ok: true, view: { shot: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=", url: "https://www.imot.bg/", title: "Тестова страница" }, session: { status: "running" } };
+        if (a.action === "takeover_start" || a.action === "takeover_handback") return { ok: true, session: { takeover_state: a.action === "takeover_start" ? "takeover" : "running" } };
         await sleep(60);
         if (a.action === "reset") return { ok: true };
         const shot = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
