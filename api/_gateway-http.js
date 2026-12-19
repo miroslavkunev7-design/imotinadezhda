@@ -6,12 +6,20 @@
 const TENANT = require("./_tenant-auth.js");
 const GW = require("../packages/tools/gateway.js");
 const SKILLS = require("../packages/skills/loader.js");
+const OAUTH = require("../packages/tools/oauth.js");
 
 function send(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   res.end(JSON.stringify(stripSecrets(body)));
+}
+
+function sendHtml(res, status, html) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(html);
 }
 
 function stripSecrets(value) {
@@ -88,17 +96,35 @@ async function dispatch(ctx, action, body, query) {
   return { ok: false, error: "unknown_action" };
 }
 
+function oauthHandoff(req, res) {
+  const q = queryOf(req);
+  const state = String(q.get("state") || "");
+  const code = String(q.get("code") || "");
+  const verified = OAUTH.verifyState(state);
+  if (!verified.ok) return send(res, 400, { ok: false, error: verified.error || "invalid_state" });
+  const stashed = OAUTH.stashHandoff(state, code);
+  if (!stashed.ok) return send(res, 400, { ok: false, error: stashed.error || "invalid_state" });
+  const accept = String((req.headers && req.headers.accept) || "");
+  if (/text\/html/i.test(accept)) {
+    return sendHtml(res, 200, "<!doctype html><meta charset=\"utf-8\"><title>Ted Dot</title><p>Notion върна към Тед. Затворете този прозорец и се върнете в чата, за да завършите връзката.</p>");
+  }
+  return send(res, 200, { ok: true, handoff: true, pending: true, provider: verified.payload.provider });
+}
+
 async function handle(req, res, opts) {
   const options = opts || {};
   let body = {};
   if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
     try { body = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "invalid_json" }); }
   }
+  const q = queryOf(req);
+  const action = options.action || actionOf(req, body);
+  if (action === "oauth_callback" && req.method === "GET" && !TENANT.bearer(req)) {
+    return oauthHandoff(req, res);
+  }
   const ctx = options.ctx || await authCtx(req);
   if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });
   if (options.allowStdio) ctx.allowStdio = true;
-  const q = queryOf(req);
-  const action = options.action || actionOf(req, body);
   try {
     const out = await dispatch(ctx, action, body, q);
     const status = out && out.ok === false && (out.error === "unknown_action" || out.error === "not_found") ? (out.error === "not_found" ? 404 : 400) : 200;

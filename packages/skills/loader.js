@@ -4,14 +4,17 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { fenceUntrusted } = require("../ai/systemPrompt.js");
 
 const PACKAGES_DIR = path.join(__dirname, "packages");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_RUNS = 400;
 const runs = [];
 const installed = new Map();
 
 function isUuid(v) { return UUID_RE.test(String(v || "")); }
-function tenantKey(ctx) { return String((ctx && ctx.tenantId) || "global"); }
+function ctxOk(ctx) { return !!(ctx && ctx.tenantId && ctx.userId); }
+function tenantKey(ctx) { return String((ctx && ctx.tenantId) || "") + ":" + String((ctx && ctx.userId) || ""); }
 
 function parseSkillMd(text, fallbackName) {
   const raw = String(text || "");
@@ -92,7 +95,7 @@ function findSkill(ctx, id) {
   return diskPackages().concat(crmCatalog()).concat(extra).find((s) => s.id === key || s.name === key) || null;
 }
 
-function logRun(ctx, skill, status, extra) {
+async function logRun(ctx, skill, status, extra) {
   const row = {
     tenant_id: ctx && ctx.tenantId,
     user_id: ctx && ctx.userId,
@@ -102,34 +105,57 @@ function logRun(ctx, skill, status, extra) {
     created_at: new Date().toISOString()
   };
   runs.push(row);
-  persistRun(row);
+  if (runs.length > MAX_RUNS) runs.splice(0, runs.length - MAX_RUNS);
+  await persistRun(row);
   return row;
 }
 
-function persistRun(row) {
+async function persistRun(row) {
   if (!isUuid(row.tenant_id)) return;
   const db = process.env.TED_GATEWAY_PG_DB || process.env.TED_RUNTIME_PG_DB || "";
-  if (!db && !process.env.DATABASE_URL) return;
   const sqlText = (v) => v == null ? "null" : "'" + String(v).replace(/'/g, "''") + "'";
   const sqlUuid = (v) => isUuid(v) ? sqlText(String(v).toLowerCase()) + "::uuid" : "null";
   const sql = "insert into public.skill_runs (tenant_id, user_id, status, result) values (" +
     sqlUuid(row.tenant_id) + "," + sqlUuid(row.user_id) + "," + sqlText(row.status) + "," +
     sqlText(JSON.stringify({ skill_id: row.skill_id, result: row.result })) + "::jsonb)";
-  const args = process.env.DATABASE_URL
-    ? ["psql", process.env.DATABASE_URL, "-v", "ON_ERROR_STOP=1", "-c", sql]
-    : ["sudo", "-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-c", sql];
-  spawnSync(args[0], args.slice(1), { encoding: "utf8" });
+  if (db || process.env.DATABASE_URL) {
+    const args = process.env.DATABASE_URL
+      ? ["psql", process.env.DATABASE_URL, "-v", "ON_ERROR_STOP=1", "-c", sql]
+      : ["sudo", "-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-c", sql];
+    const r = spawnSync(args[0], args.slice(1), { encoding: "utf8" });
+    if (r.status === 0) return;
+  }
+  const url = process.env.SUPABASE_URL || process.env.ND_SUPABASE_URL || "";
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!url || !key) return;
+  await fetch(String(url).replace(/\/$/, "") + "/rest/v1/skill_runs", {
+    method: "POST",
+    headers: {
+      apikey: key,
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal"
+    },
+    body: JSON.stringify({
+      tenant_id: row.tenant_id,
+      user_id: isUuid(row.user_id) ? row.user_id : null,
+      status: row.status,
+      result: { skill_id: row.skill_id, result: row.result }
+    }),
+    signal: AbortSignal.timeout(5000)
+  }).catch(() => null);
 }
 
-function loadSkill(ctx, id, request) {
+async function loadSkill(ctx, id, request) {
+  if (!ctxOk(ctx)) return { ok: false, error: "tenant_user_required", loaded: false };
   const skill = findSkill(ctx, id);
   if (!skill) {
-    logRun(ctx, { id }, "missing", { error: "not_found" });
+    await logRun(ctx, { id }, "missing", { error: "not_found" });
     return { ok: false, error: "not_found", loaded: false };
   }
   const relevant = isRelevant(skill, request);
   if (!relevant) {
-    logRun(ctx, skill, "skipped", { reason: "not_relevant" });
+    await logRun(ctx, skill, "skipped", { reason: "not_relevant" });
     return { ok: true, loaded: false, id: skill.id, name: skill.name, description: skill.description };
   }
   let body = skill.body || "";
@@ -145,7 +171,11 @@ function loadSkill(ctx, id, request) {
       body = t ? String(t.description || "") : skill.description;
     } catch (e) { body = skill.description; }
   }
-  logRun(ctx, skill, "loaded", { relevant: true });
+  if (skill.source === "tenant") {
+    body = fenceUntrusted("skill:" + skill.id, body);
+    helpers = (helpers || []).map((h) => ({ name: h.name, body: fenceUntrusted("skill:" + skill.id, h.body || "") }));
+  }
+  await logRun(ctx, skill, "loaded", { relevant: true });
   return { ok: true, loaded: true, id: skill.id, name: skill.name, description: skill.description, body, helpers };
 }
 
@@ -154,6 +184,7 @@ function relevantSkills(ctx, request) {
 }
 
 function installSkill(ctx, spec) {
+  if (!ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const src = spec && typeof spec === "object" ? spec : {};
   const parsed = src.skillMd ? parseSkillMd(src.skillMd, src.id || src.name) : src;
   const rec = {
@@ -163,7 +194,9 @@ function installSkill(ctx, spec) {
     triggers: parsed.triggers || src.triggers || [],
     tags: parsed.tags || src.tags || [],
     body: parsed.body || src.body || "",
-    source: "tenant"
+    helpers: Array.isArray(src.helpers) ? src.helpers : [],
+    source: "tenant",
+    userId: ctx.userId
   };
   const list = installed.get(tenantKey(ctx)) || [];
   const next = list.filter((s) => s.id !== rec.id).concat([rec]);
@@ -172,6 +205,7 @@ function installSkill(ctx, spec) {
 }
 
 function uninstallSkill(ctx, id) {
+  if (!ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const list = installed.get(tenantKey(ctx)) || [];
   installed.set(tenantKey(ctx), list.filter((s) => s.id !== id && s.name !== id));
   return { ok: true, id };

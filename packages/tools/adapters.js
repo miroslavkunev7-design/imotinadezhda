@@ -15,7 +15,7 @@ const BUILTIN = [
 ];
 
 async function fetchJson(url, init) {
-  const r = await fetch(url, init);
+  const r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(5000) }, init || {}));
   const j = await r.json().catch(() => null);
   return { ok: r.ok, status: r.status, json: j };
 }
