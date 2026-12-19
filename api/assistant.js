@@ -269,6 +269,10 @@ module.exports = async (req, res) => {
       const SAHTTP = require("./_subagents-http.js");
       if (SAHTTP.matchesToolsAction(req)) return SAHTTP.handle(req, res);
     } catch (e) { /* keep assistant path if Stage 09 is unavailable */ }
+    try {
+      const RHTTP = require("./_routines-http.js");
+      if (RHTTP.matchesToolsAction(req)) return RHTTP.handle(req, res);
+    } catch (e) { /* keep assistant path if Stage 10 is unavailable */ }
     if (req.method === "GET") return RUNTIME.handleGet(req, res);
     return send(res, 405, { ok: false, error: "POST only" });
   }
@@ -281,6 +285,13 @@ module.exports = async (req, res) => {
       return SAHTTP.handle(req, res, { action: b.action });
     }
   } catch (e) { /* keep assistant chat path if Stage 09 is unavailable */ }
+  try {
+    const RHTTP = require("./_routines-http.js");
+    if (RHTTP.isAction(b.action) && b.action !== "webhook_ingest") {
+      req.body = b;
+      return RHTTP.handle(req, res, { action: b.action });
+    }
+  } catch (e) { /* keep assistant chat path if Stage 10 is unavailable */ }
   if (b.action === "public_config") {
     const cfg = SBENV.publicConfig();
     return send(res, 200, { ok: true, supabaseUrl: cfg.url, supabaseAnonKey: cfg.anonKey, runtime: RUNTIME.publicRuntimeConfig() });
