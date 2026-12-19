@@ -87,7 +87,7 @@ export function cleanTask(t, nowDate = new Date()) {
 }
 
 // notify(title, body) -> shows a Windows notification (main.js: Electron Notification, click focuses the window).
-export function createScheduled({ secureStore, owner, notify = () => {}, emitDue = () => {}, getSettings = () => ({}), log, now = () => new Date(), setTimer = setInterval, clearTimer = clearInterval }) {
+export function createScheduled({ secureStore, owner, notify = () => {}, emitDue = () => {}, getSettings = () => ({}), log, now = () => new Date(), setTimer = setInterval, clearTimer = clearInterval, cloudCall = null }) {
   let timer = null;
   let checkedFor = null; // CRM user whose missed runs were reported in this run of the program
 
@@ -105,6 +105,38 @@ export function createScheduled({ secureStore, owner, notify = () => {}, emitDue
     return { ok: true, items: load(uid()).map((t) => ({ ...t })) };
   }
 
+  function cronFromTask(task) {
+    const d = new Date(task.at);
+    const p = sofiaParts(d);
+    const mm = p.mm;
+    const hh = p.hh;
+    if (task.repeat === "daily") return `${mm} ${hh} * * *`;
+    if (task.repeat === "weekdays") return `${mm} ${hh} * * 1-5`;
+    if (task.repeat === "weekly") return `${mm} ${hh} * * ${p.wd === 7 ? 0 : p.wd}`;
+    if (task.repeat === "monthly") return `${mm} ${hh} ${p.d} * *`;
+    return `${mm} ${hh} ${p.d} ${p.m} *`;
+  }
+
+  async function syncCloud(task, op) {
+    if (typeof cloudCall !== "function") return;
+    try {
+      if (op === "save" && task) {
+        await cloudCall({
+          action: "routine_create",
+          title: task.title,
+          prompt: task.text || task.title,
+          cron: cronFromTask(task),
+          timezone: TZ,
+          timing: "exact",
+          kind: task.kind === "prompt" ? "cron" : "cron",
+          enabled: task.enabled !== false
+        });
+      }
+    } catch (e) {
+      if (log) log.warn("scheduled.cloud_sync_failed", { message: String(e && e.message || e) });
+    }
+  }
+
   function save(task) {
     const id = uid();
     if (!id) return { ok: false, code: "invalid", error: "Не сте влезли в профила си." };
@@ -116,6 +148,7 @@ export function createScheduled({ secureStore, owner, notify = () => {}, emitDue
     if (i < 0 && items.length >= MAX_TASKS) return { ok: false, code: "invalid", error: `Най-много ${MAX_TASKS} планирани задачи.` };
     if (i >= 0) items[i] = clean; else items.push(clean);
     store(id, items);
+    syncCloud(clean, "save");
     return { ok: true, item: { ...clean } };
   }
 
@@ -161,6 +194,9 @@ export function createScheduled({ secureStore, owner, notify = () => {}, emitDue
       changed = true;
     }
     if (changed) store(id, items);
+    if (typeof cloudCall === "function") {
+      Promise.resolve(cloudCall({ action: "routine_tick" })).catch(() => null);
+    }
   }
 
   function start() {

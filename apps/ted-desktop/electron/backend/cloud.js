@@ -4,8 +4,9 @@
 import { SITE } from "./config.js";
 
 const STAGE09_ACTIONS = ["subagent_spawn", "subagent_fanout", "subagent_status", "subagent_list", "subagent_cancel", "subagent_stop_all", "coding_run", "coding_status", "teammate_upsert", "teammate_list", "room_create", "room_list", "room_message", "room_messages", "room_inbox", "room_drain"];
-export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS);
-const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS));
+const STAGE10_ACTIONS = ["routine_list", "routine_create", "routine_get", "routine_update", "routine_pause", "routine_resume", "routine_delete", "routine_runs", "routine_tick", "watcher_list", "watcher_create", "watcher_update", "watcher_pause", "watcher_resume", "watcher_delete", "watcher_events", "watcher_eval", "quiet_hours_get", "quiet_hours_set", "briefing_get", "routine_notify_list"];
+export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS);
+const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS));
 const AGENT_RE = /^[a-zA-Z0-9_-]{1,40}$/;
 const KEYS = ["Enter", "Tab", "Backspace", "Escape", "ArrowDown", "ArrowUp", "PageDown", "PageUp"];
 const fail = (code, error, status) => ({ ok: false, error, code, ...(status ? { status } : {}) });
@@ -45,6 +46,26 @@ export function cleanCloudArgs(a) {
     if (Array.isArray(a.members)) o.members = a.members.slice(0, 20);
     if (Array.isArray(a.edits)) o.edits = a.edits.slice(0, 40);
     if (a.budget && typeof a.budget === "object") o.budget = a.budget;
+  }
+  if (STAGE10_ACTIONS.includes(a.action)) {
+    ["id", "cron", "timezone", "timing", "prompt", "title", "kind", "source", "text", "start", "end", "now"].forEach((k) => {
+      if (a[k] != null) o[k] = typeof a[k] === "string" ? str(a[k], 4000) : a[k];
+    });
+    if (a.enabled != null) o.enabled = !!a.enabled;
+    if (a.earlyMinutes != null) o.earlyMinutes = num(Number(a.earlyMinutes));
+    if (a.lateMinutes != null) o.lateMinutes = num(Number(a.lateMinutes));
+    if (a.early_minutes != null) o.early_minutes = num(Number(a.early_minutes));
+    if (a.late_minutes != null) o.late_minutes = num(Number(a.late_minutes));
+    if (a.token_budget != null) o.token_budget = num(Number(a.token_budget));
+    if (a.tokenBudget != null) o.tokenBudget = num(Number(a.tokenBudget));
+    if (a.max_per_hour != null) o.max_per_hour = num(Number(a.max_per_hour));
+    if (a.priority_threshold != null) o.priority_threshold = num(Number(a.priority_threshold));
+    if (a.filter && typeof a.filter === "object") o.filter = a.filter;
+    if (a.quiet_hours && typeof a.quiet_hours === "object") o.quiet_hours = a.quiet_hours;
+    if (a.quietHours && typeof a.quietHours === "object") o.quietHours = a.quietHours;
+    if (a.target && typeof a.target === "object") o.target = a.target;
+    if (a.input && typeof a.input === "object") o.input = a.input;
+    if (a.critical_override != null) o.critical_override = !!a.critical_override;
   }
   if (COMPUTER_ACTIONS.has(a.action)) {
     if (a.command != null) o.command = str(a.command, 4000);

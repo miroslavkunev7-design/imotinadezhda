@@ -235,7 +235,7 @@ function start() {
       });
       n.show();
     };
-    const scheduled = createScheduled({ secureStore, owner: crmUserId, notify, emitDue: (d) => push("ted:scheduled.due", d), getSettings: () => settings.get(), log });
+    const scheduled = createScheduled({ secureStore, owner: crmUserId, notify, emitDue: (d) => push("ted:scheduled.due", d), getSettings: () => settings.get(), log, cloudCall: (args) => cloud.call(args) });
     const updater = createUpdater({
       loadUpdater: async () => (await import("electron-updater")).default.autoUpdater,
       getSession: (name) => electronSession.fromPartition(name, { cache: false }),

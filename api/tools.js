@@ -26665,7 +26665,7 @@ async function handler(req, res) {
   };
   if (req.method === "OPTIONS") return send({}, 204);
   /* Preserve exact request bytes for GitHub webhook HMAC before any JSON parse. */
-  if (/[?&]action=github_webhook(?:&|$)/.test(req.url || "") && req.rawBody == null && req.readableEnded !== true) {
+  if (/[?&]action=(github_webhook|webhook_ingest)(?:&|$)/.test(req.url || "") && req.rawBody == null && req.readableEnded !== true) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     req.rawBody = Buffer.concat(chunks);
@@ -26698,6 +26698,11 @@ async function handler(req, res) {
     const SAHTTP = require("./_subagents-http.js");
     if (SAHTTP.matchesToolsAction(req)) return SAHTTP.handle(req, res);
   } catch (e) { /* keep CRM tools path if the subagent module is unavailable */ }
+  /* Stage 10: cron routines, watchers, verified webhooks on the same Hobby function. */
+  try {
+    const RHTTP = require("./_routines-http.js");
+    if (RHTTP.matchesToolsAction(req)) return RHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the routines module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);

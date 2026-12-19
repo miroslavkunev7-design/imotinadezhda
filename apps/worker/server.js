@@ -3,7 +3,8 @@
 // GET /api/marketplace, POST /api/connectors/:id/connect, GET /api/skills,
 // POST /api/connectors/exec, POST /api/github/webhook, GET /api/oauth/callback,
 // POST /api/sandbox, /api/browser, /api/takeover, /api/desktop,
-// POST /api/subagents, /api/coding, /api/teammates, /api/rooms.
+// POST /api/subagents, /api/coding, /api/teammates, /api/rooms,
+// POST /api/routines, /api/watchers, POST /api/webhooks/:source.
 "use strict";
 
 const http = require("http");
@@ -87,6 +88,20 @@ function createServer(opts) {
         req.url = "/api/github/webhook?action=github_webhook" + (url.search ? "&" + url.search.slice(1) : "");
         return require("../../api/_connectors-http.js").handle(req, res, { action: "github_webhook" });
       }
+      const webhookSrc = url.pathname.match(/^\/api\/webhooks\/([^/]+)$/);
+      if (webhookSrc && req.method === "POST") {
+        const source = decodeURIComponent(webhookSrc[1]);
+        const q = url.searchParams;
+        q.set("action", "webhook_ingest");
+        q.set("source", source);
+        req.url = url.pathname + "?" + q.toString();
+        return require("../../api/_routines-http.js").handle(req, res, { action: "webhook_ingest", source, local: true, webhook: true });
+      }
+      if (url.pathname === "/api/routines" || url.pathname === "/api/watchers") {
+        const qAction = url.searchParams.get("action");
+        const fallback = url.pathname === "/api/watchers" ? "watcher_list" : "routine_list";
+        return require("../../api/_routines-http.js").handle(req, res, { defaultAction: qAction || fallback, local: true });
+      }
       if (url.pathname === "/api/subagents" || url.pathname === "/api/coding" || url.pathname === "/api/teammates" || url.pathname === "/api/rooms") {
         const qAction = url.searchParams.get("action");
         const fallback = url.pathname === "/api/coding" ? "coding_run"
@@ -164,6 +179,8 @@ if (require.main === module) {
   const server = createServer({ runtime });
   server.listen(port, () => {
     runtime.recover().catch(() => null);
+    const ENGINE = require("../../packages/routines/index.js");
+    setInterval(() => { ENGINE.tick(null, new Date()).catch(() => null); }, 30000).unref();
     process.stdout.write("ted-runtime listening on " + port + " adapter=" + runtime.adapter.name + "\n");
   });
 }

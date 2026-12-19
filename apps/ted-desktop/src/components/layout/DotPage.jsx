@@ -139,8 +139,14 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
   const [tab, setTab] = useState("activity");
   const [beh, setBeh] = useState(d.behavior || "");
   const [sched, setSched] = useState({ ok: false, items: [] });
+  const [watchers, setWatchers] = useState([]);
   const [askDel, setAskDel] = useState(false);
-  async function loadSched() { const r = await call(() => ted.scheduled.list()); setSched(r && r.ok ? { ok: true, items: r.items || [] } : { ok: false, items: [] }); }
+  async function loadSched() {
+    const r = await call(() => ted.scheduled.list());
+    setSched(r && r.ok ? { ok: true, items: r.items || [] } : { ok: false, items: [] });
+    const w = await call(() => ted.cloud.call({ action: "watcher_list" }));
+    setWatchers(w && w.ok && Array.isArray(w.watchers) ? w.watchers : []);
+  }
   useEffect(() => { loadSched(); }, []);
   useEffect(() => { setBeh(d.behavior || ""); }, [d.behavior]);
 
@@ -154,6 +160,9 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
 
   async function addPreset(p) {
     const r = await call(() => ted.scheduled.save({ title: p.title, kind: "prompt", text: p.text, engine: "server", at: firstAt(p), repeat: p.repeat, enabled: !d.paused, dot: true }));
+    const cron = p.repeat === "weekdays" ? "0 " + p.h + " * * 1-5" : p.repeat === "weekly" ? "0 " + p.h + " * * 1" : "0 " + p.h + " * * *";
+    await call(() => ted.cloud.call({ action: "routine_create", title: p.title, prompt: p.text, cron: p.m ? p.m + " " + p.h + (p.repeat === "weekdays" ? " * * 1-5" : p.repeat === "weekly" ? " * * 1" : " * * *") : cron, timezone: "Europe/Sofia", kind: p.key === "market" ? "cron" : "cron" }));
+    if (p.key === "market") await call(() => ted.cloud.call({ action: "watcher_create", kind: "listings", source: "listings", filter: { keywords: ["Шумен", "Варна", "Бургас"] } }));
     if (r && r.ok) { toast(nm + " ще следи: „" + p.title.replace(/^Дот: /, "") + "“ · " + p.sub + "."); loadSched(); }
     else toast((r && r.error) || "Задачата не се запази.");
   }
@@ -161,9 +170,14 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
     const r = await call(() => ted.scheduled.remove(t.id));
     if (r && r.ok) { toast("Премахнато: „" + t.title + "“."); loadSched(); } else toast((r && r.error) || "Не се премахна.");
   }
+  async function removeWatcher(w) {
+    const r = await call(() => ted.cloud.call({ action: "watcher_delete", id: w.id }));
+    if (r && r.ok) { toast("Наблюдението е премахнато."); loadSched(); } else toast((r && r.error) || "Не се премахна.");
+  }
   async function togglePause() {
     const next = !d.paused;
     for (const t of watching) await call(() => ted.scheduled.save({ ...t, enabled: !next }));
+    for (const w of watchers) await call(() => ted.cloud.call({ action: next ? "watcher_pause" : "watcher_resume", id: w.id }));
     onUpdate({ paused: next }, next ? "pause" : "resume");
     loadSched();
     toast(next ? nm + " е на пауза – текущата задача и проактивните задачи са спрени." : nm + " продължава.");
@@ -207,7 +221,13 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
             <div key={t.id} className="dot-row"><Icon n="clock" /><span className="tx"><b>{String(t.title).replace(/^Дот: /, "")}</b>
               <small>{t.enabled === false ? "Спряно" : "Следващо: " + (fmtDate(t.nextRun || t.at) || "—")}</small></span>
               <button className="ib" onClick={() => removeTask(t)} aria-label={"Премахни " + t.title}><Icon n="x" /></button></div>
-          )) : <div className="dot-empty">Още не следи нищо. Добавете в „Планирани“ или помолете {nm} в разговора.</div>}
+          )) : null}
+          {watchers.length ? watchers.map((w) => (
+            <div key={w.id} className="dot-row"><Icon n="clock" /><span className="tx"><b>{w.kind || w.source || "наблюдение"}</b>
+              <small>{w.enabled === false ? "Спряно" : "Облачно наблюдение · " + (w.timezone || "Europe/Sofia")}</small></span>
+              <button className="ib" onClick={() => removeWatcher(w)} aria-label={"Премахни " + (w.kind || w.id)}><Icon n="x" /></button></div>
+          )) : null}
+          {!watching.length && !watchers.length ? <div className="dot-empty">Още не следи нищо. Добавете в „Планирани“ или помолете {nm} в разговора.</div> : null}
           <div className="sec-h mt">Готово</div>
           {done.length ? done.map(row) : <div className="dot-empty">Задачите, които {nm} свърши, ще са тук.</div>}
         </div>
@@ -216,7 +236,7 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
       ) : tab === "sched" ? (
         <div className="dot-custom">
           <div className="sec-h">Планирани задачи</div>
-          <p className="dot-p">{nm} сам ги пуска по график; резултатът идва в „Активност“ и в чатовете. Работят, докато Тед е отворен.</p>
+          <p className="dot-p">{nm} сам ги пуска по график в облака; резултатът идва в „Активност“ и в чатовете. Облачните рутини работят 24/7, включително когато Тед е затворен.</p>
           {PRESETS.map((p) => {
             const have = watching.find((t) => t.title === p.title);
             return (
