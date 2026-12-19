@@ -645,6 +645,12 @@ async function finishOAuth(ctx, input) {
       token_type: j.token_type || "bearer",
       expires_in: j.expires_in || 3600
     };
+    try {
+      const CORE = require("../connectors/index.js");
+      if (CORE && typeof CORE.rememberGatewayTokens === "function") {
+        await CORE.rememberGatewayTokens({ tenantId: rec.tenantId, userId: rec.userId }, rec.provider, tokens);
+      }
+    } catch (e) { /* Stage 07 store is optional for Stage 05 Notion handoff */ }
   } catch (e) {
     return { ok: false, error: "oauth_exchange_failed" };
   }

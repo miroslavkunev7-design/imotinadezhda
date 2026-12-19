@@ -14,10 +14,70 @@ const PROVIDERS = {
     name: "Notion",
     authorizeUrl: "https://api.notion.com/v1/oauth/authorize",
     tokenUrl: "https://api.notion.com/v1/oauth/token",
+    revokeUrl: "",
     scopes: [],
     clientIdEnv: "NOTION_CLIENT_ID",
     clientSecretEnv: "NOTION_CLIENT_SECRET",
     extraAuth: { owner: "user" }
+  },
+  google: {
+    id: "google",
+    name: "Google",
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    revokeUrl: "https://oauth2.googleapis.com/revoke",
+    scopes: [
+      "https://www.googleapis.com/auth/gmail.modify",
+      "https://www.googleapis.com/auth/calendar",
+      "https://www.googleapis.com/auth/drive"
+    ],
+    clientIdEnv: "GOOGLE_CLIENT_ID",
+    clientSecretEnv: "GOOGLE_CLIENT_SECRET",
+    extraAuth: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" }
+  },
+  gmail: {
+    id: "gmail",
+    name: "Gmail",
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    revokeUrl: "https://oauth2.googleapis.com/revoke",
+    scopes: ["https://www.googleapis.com/auth/gmail.modify"],
+    clientIdEnv: "GOOGLE_CLIENT_ID",
+    clientSecretEnv: "GOOGLE_CLIENT_SECRET",
+    extraAuth: { access_type: "offline", prompt: "consent" }
+  },
+  calendar: {
+    id: "calendar",
+    name: "Google Calendar",
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    revokeUrl: "https://oauth2.googleapis.com/revoke",
+    scopes: ["https://www.googleapis.com/auth/calendar"],
+    clientIdEnv: "GOOGLE_CLIENT_ID",
+    clientSecretEnv: "GOOGLE_CLIENT_SECRET",
+    extraAuth: { access_type: "offline", prompt: "consent" }
+  },
+  drive: {
+    id: "drive",
+    name: "Google Drive",
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    revokeUrl: "https://oauth2.googleapis.com/revoke",
+    scopes: ["https://www.googleapis.com/auth/drive"],
+    clientIdEnv: "GOOGLE_CLIENT_ID",
+    clientSecretEnv: "GOOGLE_CLIENT_SECRET",
+    extraAuth: { access_type: "offline", prompt: "consent" }
+  },
+  github: {
+    id: "github",
+    name: "GitHub",
+    authorizeUrl: "https://github.com/login/oauth/authorize",
+    tokenUrl: "https://github.com/login/oauth/access_token",
+    revokeUrl: "https://api.github.com/applications",
+    scopes: ["repo", "read:org"],
+    clientIdEnv: "GITHUB_CLIENT_ID",
+    clientSecretEnv: "GITHUB_CLIENT_SECRET",
+    extraAuth: {}
   }
 };
 
@@ -53,17 +113,27 @@ function providerOf(id) {
 function clientId(provider) {
   const p = providerOf(provider);
   if (!p) return "";
+  if (p.id === "github") {
+    return String(process.env.GITHUB_CLIENT_ID || process.env.GITHUB_APP_ID || process.env.TED_OAUTH_CLIENT_ID || (isProd() ? "" : "ted-dot-dev"));
+  }
   return String(process.env[p.clientIdEnv] || process.env.TED_OAUTH_CLIENT_ID || (isProd() ? "" : "ted-dot-dev"));
 }
 
 function clientSecret(provider) {
   const p = providerOf(provider);
   if (!p) return "";
+  if (p.id === "github") {
+    return String(process.env.GITHUB_CLIENT_SECRET || process.env.TED_OAUTH_CLIENT_SECRET || "");
+  }
   return String(process.env[p.clientSecretEnv] || process.env.TED_OAUTH_CLIENT_SECRET || "");
 }
 
 function defaultRedirect() {
-  return String(process.env.TED_OAUTH_REDIRECT || "https://imotinadezhda.bg/api/tools?action=oauth_callback");
+  if (process.env.TED_OAUTH_REDIRECT) return String(process.env.TED_OAUTH_REDIRECT);
+  if (process.env.TED_CONNECTORS_REDIRECT) return String(process.env.TED_CONNECTORS_REDIRECT);
+  const base = String(process.env.TED_CONNECTORS_REDIRECT_BASE || "").replace(/\/$/, "");
+  if (base) return base + "/api/tools?action=oauth_callback";
+  return "https://imotinadezhda.bg/api/tools?action=oauth_callback";
 }
 
 function allowedRedirect(raw) {
@@ -75,6 +145,12 @@ function allowedRedirect(raw) {
   ];
   if (process.env.TED_OAUTH_REDIRECT) {
     try { allowed.push(new URL(process.env.TED_OAUTH_REDIRECT).origin); } catch (e) {}
+  }
+  if (process.env.TED_CONNECTORS_REDIRECT) {
+    try { allowed.push(new URL(process.env.TED_CONNECTORS_REDIRECT).origin); } catch (e) {}
+  }
+  if (process.env.TED_CONNECTORS_REDIRECT_BASE) {
+    try { allowed.push(new URL(process.env.TED_CONNECTORS_REDIRECT_BASE).origin); } catch (e) {}
   }
   if (!isProd()) {
     allowed.push("http://127.0.0.1");
@@ -162,6 +238,7 @@ function startConnect(input) {
   u.searchParams.set("code_challenge", pkce.challenge);
   u.searchParams.set("code_challenge_method", "S256");
   u.searchParams.set("nonce", nonce);
+  if (provider.scopes && provider.scopes.length) u.searchParams.set("scope", provider.scopes.join(" "));
   Object.keys(provider.extraAuth || {}).forEach((k) => u.searchParams.set(k, provider.extraAuth[k]));
   return {
     ok: true,

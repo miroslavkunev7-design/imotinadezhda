@@ -52,6 +52,9 @@ jobs:
       - name: Stage 06 safety, auto-review, vault
         run: node tests/stage-06-safety.cjs
 
+      - name: Stage 07 core connectors and draft approval
+        run: node tests/stage-07-connectors.cjs
+
       - name: Existing API unit tests
         run: |
           node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js api/_connectors.test.js
