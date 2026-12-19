@@ -1195,7 +1195,11 @@ function App({ user, remembered, onLogout }) {
     send(t);
   }, [inDot, active]);
   function createDot(v) {
-    patch({ dot: { name: v.name, look: cleanLook(v.look), handle: v.handle, created: now(), behavior: "", rules: [], computer: "auto", device: "phone", paused: false } }).then(() => {});
+    const goals = String(v.goals || "").split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+    const connectors = String(v.connectors || "").split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+    const boundaries = String(v.boundaries || "").split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+    patch({ dot: { name: v.name, look: cleanLook(v.look), handle: v.handle, created: now(), behavior: "", rules: boundaries.map((text) => ({ text, kind: "ask" })), computer: "auto", device: "phone", paused: false, timezone: v.timezone || "Europe/Sofia", goals, connectors } }).then(() => {});
+    Promise.resolve(ted.cloud.call({ action: "onboarding_save", name: v.name, timezone: v.timezone || "Europe/Sofia", goals, connectors, boundaries })).catch(() => {});
     toast(v.name + " е създаден.");
     setTimeout(() => goDotRef.current(), 0);
   }

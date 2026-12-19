@@ -26722,6 +26722,11 @@ async function handler(req, res) {
     const CARDSHTTP = require("./_cards-http.js");
     if (CARDSHTTP.matchesToolsAction(req)) return CARDSHTTP.handle(req, res);
   } catch (e) { /* keep CRM tools path if the cards module is unavailable */ }
+  /* Stage 14: desktop daemon, mobile bridge, onboarding on the same Hobby function. */
+  try {
+    const DEVHTTP = require("./_devices-http.js");
+    if (DEVHTTP.matchesToolsAction(req)) return DEVHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the devices module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);

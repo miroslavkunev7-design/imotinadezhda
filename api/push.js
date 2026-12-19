@@ -170,6 +170,10 @@ module.exports = async (req, res) => {
       req.body = b;
       return require("./_channels-http.js").handle(req, res, { action: act === "channel_send" ? "channel_send" : "push_notify" });
     }
+    if (/^(mobile_push|mobile_token|device_register|mobile_register)$/.test(act)) {
+      req.body = b;
+      return require("./_devices-http.js").handle(req, res, { action: act });
+    }
     /* планировчик */
     if (act === "tick" && req.headers["x-cron-key"] && process.env.CRON_SECRET && req.headers["x-cron-key"] === process.env.CRON_SECRET) return send(res, 200, Object.assign({ ok: true, by: "cron" }, await tick()));
     const auth = String(req.headers["authorization"] || ""), token = auth.startsWith("Bearer ") ? auth.slice(7) : "";

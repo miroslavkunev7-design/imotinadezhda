@@ -1,0 +1,17 @@
+{
+  "name": "ted-native-mobile-bridge",
+  "version": 1,
+  "transport": {
+    "register": "POST /api/tools?action=mobile_register",
+    "grant": "POST /api/tools?action=mobile_grant",
+    "read": "POST /api/tools?action=mobile_read",
+    "write": "POST /api/tools?action=mobile_write",
+    "push": "POST /api/push action=mobile_push",
+    "shortcut": "POST /api/tools?action=mobile_shortcut"
+  },
+  "capabilities": ["home", "health", "reminders", "alarms", "calendar", "contacts", "location"],
+  "writesRequireApproval": true,
+  "readsRequirePermission": true,
+  "pushEnv": ["APNS_KEY", "FCM_SERVER_KEY"],
+  "pushMissingStatus": 501
+}

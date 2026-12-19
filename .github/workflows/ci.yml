@@ -73,6 +73,9 @@ jobs:
       - name: Stage 13 collaborative pages, live canvases, rich cards
         run: node tests/stage-13-pages-cards.cjs
 
+      - name: Stage 14 desktop daemon, mobile bridge, onboarding
+        run: node tests/stage-14-desktop-mobile.cjs
+
       - name: Existing API unit tests
         run: |
           node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js api/_connectors.test.js

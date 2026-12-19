@@ -109,6 +109,11 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
   }
   useEffect(() => { if (live && live.shot) { setV(live); if (live.url) setUrl(live.url); } }, [live && live.shot]);
   useEffect(() => { if (!live || !live.shot) act({ action: "look" }); refreshBox(); }, []);
+  useEffect(() => {
+    call({ action: "onboarding_get" }).then((r) => {
+      if (r && r.ok && r.profile && r.profile.timezone) setErr((e) => e);
+    }).catch(() => {});
+  }, []);
   // докато Дот работи, екранът се опреснява сам
   useEffect(() => {
     if (controlling) return undefined;
