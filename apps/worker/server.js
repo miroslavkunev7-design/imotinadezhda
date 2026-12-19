@@ -92,7 +92,7 @@ function createServer(opts) {
 if (require.main === module) {
   const port = Number(process.env.TED_RUNTIME_PORT || process.env.PORT || 8787);
   const runtime = createRuntime({
-    kind: process.env.TED_RUNTIME_STORE || "file",
+    kind: process.env.TED_RUNTIME_STORE || (process.env.DATABASE_URL || process.env.TED_RUNTIME_PG === "1" ? "postgres" : "file"),
     hooks: {
       chat: async (ctx) => {
         const input = ctx.task.input || {};

@@ -12,7 +12,7 @@ const MACHINE = require(path.join(root, "packages/shared/approvalMachine.js"));
 const { createRuntime, resetRuntime } = require(path.join(root, "apps/worker/runtime.js"));
 const { createServer } = require(path.join(root, "apps/worker/server.js"));
 const { pickAdapter } = require(path.join(root, "apps/worker/adapters/index.js"));
-const { createFileStore } = require(path.join(root, "apps/worker/store.js"));
+const { createFileStore, createPgStore, createStore } = require(path.join(root, "apps/worker/store.js"));
 
 let failed = 0;
 function check(name, fn) {
@@ -278,6 +278,105 @@ function firstSseByte(port, taskId) {
     assert.strictEqual(r.status, 0, r.stderr + r.stdout);
     r = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-t", "-A", "-c", "select count(*) from information_schema.columns where table_name='task_steps' and column_name='idempotency_key'"], { encoding: "utf8" });
     assert.strictEqual(String(r.stdout).trim(), "1");
+  });
+
+  await checkAsync("postgres store writes tasks/task_steps/approvals and is not a file delegate", async () => {
+    const src = fs.readFileSync(path.join(root, "apps/worker/store.js"), "utf8");
+    assert.match(src, /insert into public\.tasks/);
+    assert.match(src, /insert into public\.task_steps/);
+    assert.match(src, /insert into public\.approvals/);
+    assert.doesNotMatch(src, /kind: \"postgres\"[\s\S]{0,80}createFileStore/);
+    const mem = createStore({ kind: "memory" });
+    assert.strictEqual(mem.kind, "memory");
+    const file = createStore({ kind: "file", dir: fs.mkdtempSync(path.join(os.tmpdir(), "ted-s2-file-")) });
+    assert.strictEqual(file.kind, "file");
+  });
+
+  await checkAsync("worker restart against Postgres resumes from task_steps and keeps pending approval", async () => {
+    const psql = spawnSync("psql", ["--version"], { encoding: "utf8" });
+    if (psql.status !== 0) {
+      console.log("skip  local Postgres is not available for restart test");
+      return;
+    }
+    const db = "ted_stage02";
+    process.env.TED_RUNTIME_PG_DB = db;
+    const store = createPgStore({ db });
+    assert.strictEqual(store.kind, "postgres");
+    const rt = createRuntime({ store });
+    const started = await rt.start({ tenantId: TENANT, input: { text: "pg рестарт", delayMs: 400 } });
+    await new Promise((r) => setTimeout(r, 80));
+    await rt.interrupt(started.task.id, TENANT);
+    await started.run.catch(() => null);
+
+    const sqlSteps = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-t", "-A", "-c",
+      "select count(*) from public.task_steps where task_id = '" + started.task.id + "' and tenant_id = '" + TENANT + "' and idempotency_key is not null"], { encoding: "utf8" });
+    assert.ok(Number(String(sqlSteps.stdout).trim()) >= 1, "task_steps missing in Postgres");
+
+    const store2 = createPgStore({ db });
+    const rt2 = createRuntime({ store: store2 });
+    const resumed = await rt2.resume(started.task.id, TENANT);
+    await resumed.run;
+    const effects = await store2.effectCount(started.task.id, "execute");
+    assert.ok(effects <= 1, "effects " + effects);
+    const replay = await rt2.resume(started.task.id, TENANT);
+    await replay.run;
+    assert.strictEqual(await store2.effectCount(started.task.id, "execute"), effects);
+    const doneSteps = await store2.listSteps(started.task.id, TENANT);
+    assert.ok(doneSteps.filter((s) => s.status === "done" && s.idempotency_key).length >= 6);
+
+    const approvalRun = await rt2.start({
+      tenantId: TENANT,
+      input: { text: "одобрение", needsApproval: true, approvalTimeoutMs: 60000, externalAction: { kind: "email.send" } }
+    });
+    let pending = [];
+    for (let i = 0; i < 40 && !pending.length; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      pending = await store2.listApprovals(TENANT, "pending");
+    }
+    assert.ok(pending.length >= 1, "pending approval was not written");
+    const approvalId = pending[0].id;
+    const sqlAp = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-t", "-A", "-c",
+      "select state from public.approvals where id = '" + approvalId + "' and tenant_id = '" + TENANT + "'"], { encoding: "utf8" });
+    assert.strictEqual(String(sqlAp.stdout).trim(), "pending");
+
+    const store3 = createPgStore({ db });
+    const survived = await store3.getApproval(approvalId, TENANT);
+    assert.ok(survived, "approval missing after restart");
+    assert.strictEqual(survived.state, "pending");
+    assert.strictEqual(survived.tenant_id, TENANT);
+    const other = await store3.getApproval(approvalId, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    assert.strictEqual(other, null);
+
+    const rls = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1"], {
+      encoding: "utf8",
+      input: `
+        insert into auth.users(id, email) values
+          ('11111111-1111-4111-8111-111111111111', 'a@example.test'),
+          ('22222222-2222-4222-8222-222222222222', 'b@example.test')
+        on conflict do nothing;
+        select public.bootstrap_new_tenant('11111111-1111-4111-8111-111111111111', 'Tenant A');
+        select public.bootstrap_new_tenant('22222222-2222-4222-8222-222222222222', 'Tenant B');
+        set role authenticated;
+        select set_config('request.jwt.claims', json_build_object(
+          'sub','22222222-2222-4222-8222-222222222222',
+          'role','authenticated',
+          'app_metadata', json_build_object('tenant_id', (select tenant_id from public.tenant_members where user_id = '22222222-2222-4222-8222-222222222222' limit 1))
+        )::text, true);
+        select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+        do $$
+        declare seen int;
+        begin
+          select count(*) into seen from public.approvals where id = '${approvalId}';
+          if seen <> 0 then raise exception 'other tenant saw approval'; end if;
+          select count(*) into seen from public.task_steps where task_id = '${started.task.id}';
+          if seen <> 0 then raise exception 'other tenant saw task_steps'; end if;
+        end $$;
+        reset role;
+      `
+    });
+    assert.strictEqual(rls.status, 0, rls.stderr + rls.stdout);
+    await rt2.decide(approvalId, "deny", { tenantId: TENANT });
+    await approvalRun.run;
   });
 
   if (failed) {
