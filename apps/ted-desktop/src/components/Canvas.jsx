@@ -115,7 +115,7 @@ export default function Canvas({ cv, setCv, toast, copy, onExport, draft }) {
           ? <CanvasPreview text={txt} copy={copy} />
           : <textarea id="cv-txt" className={cv.kind === "code" ? "code" : ""} value={txt} onChange={(e) => setTxt(e.target.value)} spellCheck={false} />}
       </div>
-      <div className="cv-foot">{dirty ? "Незапазени промени – ✓ ги пази като нова версия. " : ""}{agentMade ? "ChatGPT добавя нови версии и не презаписва старите. " : ""}Работен текст на този компютър; версиите се пазят, докато панелът е отворен.</div>
+      <div className="cv-foot">{dirty ? "Незапазени промени – ✓ ги пази като нова версия. " : ""}{agentMade ? "ChatGPT добавя нови версии и не презаписва старите. " : ""}Версиониран Markdown/SVG документ с експорт DOCX/PDF/MD. Споделените страници и Live Canvas ползват същия редактор.</div>
     </section>
   );
 }

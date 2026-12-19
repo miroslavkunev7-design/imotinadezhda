@@ -156,6 +156,15 @@ function createServer(opts) {
       if (url.pathname === "/api/voice" || url.pathname === "/api/tts" || url.pathname === "/api/transcribe") {
         return routeVoice(req, res);
       }
+      if (url.pathname === "/api/pages" || url.pathname === "/api/canvas") {
+        const qAction = url.searchParams.get("action");
+        const fallback = url.pathname === "/api/canvas" ? "canvas_list" : "page_list";
+        return require("../../api/_pages-http.js").handle(req, res, { defaultAction: qAction || fallback, local: true });
+      }
+      if (url.pathname === "/api/cards") {
+        const qAction = url.searchParams.get("action");
+        return require("../../api/_cards-http.js").handle(req, res, { defaultAction: qAction || "card_list", local: true });
+      }
       const stream = url.pathname.match(/^\/api\/stream\/([^/]+)$/);
       if (req.method === "GET" && stream) {
         return attachStream(runtime, req, res, decodeURIComponent(stream[1]), url.searchParams.get("tenant_id") || tenantOf(req));

@@ -123,6 +123,9 @@ function createRoutine(ctx, body) {
     next_run: next && Number.isFinite(new Date(next).getTime()) ? new Date(next).toISOString() : null,
     once: !cron,
     last_run_at: null,
+    page_id: body.page_id || body.pageId || null,
+    canvas_id: body.canvas_id || body.canvasId || null,
+    data_slot: body.data_slot || body.slot || null,
     created_at: now.toISOString(),
     updated_at: now.toISOString()
   };
@@ -269,6 +272,14 @@ async function executeRoutine(ctx, routine, now, trigger) {
     routine.tokens_used = Number(routine.tokens_used || 0) + tokens;
     output = { text: llm && llm.text, tokens };
   }
+
+  try {
+    const PAGES = require("../pages/index.js");
+    if (PAGES && typeof PAGES.applyRoutineSlot === "function") {
+      const slotted = await PAGES.applyRoutineSlot(ctx, routine, output);
+      if (slotted && slotted.ok) output = Object.assign({}, output, { page_slot: slotted.slot, canvas_id: slotted.canvas && slotted.canvas.id });
+    }
+  } catch (e) { /* live canvas slots stay optional if pages are unavailable */ }
 
   if (trigger && trigger.external) {
     const ext = await maybeExternal(ctx, trigger.external);

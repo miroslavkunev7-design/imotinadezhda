@@ -6,6 +6,9 @@ import Md from "./components/Md.jsx";
 import { ActionsCard, EmailCard, ListingCards, PanelCard, SkillPanel, openCrm } from "./components/Cards.jsx";
 import Login from "./components/Login.jsx";
 import Canvas from "./components/Canvas.jsx";
+import PageEditor from "./components/PageEditor.jsx";
+import CanvasView from "./components/CanvasView.jsx";
+import { RichCard } from "./components/RichCards.jsx";
 import ChatGptPanel, { usePanelNarrow } from "./components/ChatGptPanel.jsx";
 import SocialPanel, { SocialDots } from "./components/SocialPanel.jsx";
 import VoiceMode from "./components/VoiceMode.jsx";
@@ -356,6 +359,7 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
               {srvCards.map((h) => <OpenInChatGptCard key={h.id} handoff={h} onToast={(t) => a().toast(t)} onPanel={(args) => a().openPanel(args)} />)}
               {m.email ? <EmailCard m={m} block={emailBlockText} busy={emailBusy} onSend={() => a().confirmEmail(m.id)} onEdit={() => { a().setInput("Промени имейла: "); a().focusComposer(); }} /> : null}
               {m.listings ? <ListingCards items={m.listings} onAttach={(p) => a().attachRefs([propFile(p)])} /> : null}
+              {m.richCard || m.card ? <RichCard card={m.richCard || m.card} /> : null}
               {m.panel || m.video ? <PanelCard panel={m.panel} video={m.video} rgOn={rgOn} onUpload={() => a().uploadHere()} onVideo={() => a().openVideo(m.video)} onCollect={() => a().collectHere()} /> : null}
             </div>
           ) : null}
@@ -2259,7 +2263,7 @@ function App({ user, remembered, onLogout }) {
               {view === "chat" && (chat || phone) ? composerEl(false) : null}
             </div>
             {/* While the ChatGPT panel is on screen the Canvas stays mounted but hidden (its unsaved typing is kept). */}
-            {canvas ? <div className="cv-slot" style={{ display: cgpShown || socShown ? "none" : "contents" }}><Canvas key={canvas.uid || "cv"} draft={canvasDraft} cv={canvas} setCv={setCanvas} toast={toast} copy={copy} onExport={exportCanvas} /></div> : null}
+            {canvas ? <div className="cv-slot" style={{ display: cgpShown || socShown ? "none" : "contents" }}>{canvas.kind === "live" ? <CanvasView key={canvas.uid || "cv"} canvas={canvas.live || canvas} slots={canvas.data_slots} title={canvas.title} /> : canvas.kind === "page" || canvas.collab ? <PageEditor key={canvas.uid || "cv"} draft={canvasDraft} cv={canvas} setCv={setCanvas} toast={toast} copy={copy} onExport={exportCanvas} comments={canvas.comments} shares={canvas.shares} versions={canvas.versions} /> : <Canvas key={canvas.uid || "cv"} draft={canvasDraft} cv={canvas} setCv={setCanvas} toast={toast} copy={copy} onExport={exportCanvas} />}</div> : null}
             {socShown ? <SocialPanel phone={cgpNarrow} st={socSt} onSite={openSocial} onClose={closeSocial} toast={toast} /> : null}
             {cgpShown ? <ChatGptPanel phone={cgpNarrow} st={cgpSt} onClose={closePanel} onAddImage={addPanelImage} adding={cgpAdding} onRect={(b) => { cgpRect.current = b; }} toast={toast} notice={cgpNarrow ? toastMsg : null} onConnect={() => { closePanel(); setModal("realgpt"); }} /> : null}
           </div>
