@@ -1,7 +1,8 @@
+const SBENV = require("./_supabase-env.js");
 // /api/transcribe — turns a short voice recording into Bulgarian text (Gemini). CRM staff only.
 const GEM = require("./_gem.js");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 async function readBody(req) {
   if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body) : req.body;
   const chunks = []; for await (const c of req) chunks.push(c); return JSON.parse(Buffer.concat(chunks).toString("utf8"));

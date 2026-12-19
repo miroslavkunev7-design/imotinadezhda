@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // ИМОТИ НАДЕЖДА · TASK-009 · помощник САМО за тестовете (не се зарежда от сайта; името започва с „_“ → не е Vercel функция).
 // Истинска база в процеса (PGlite) с истинските миграции nc_001…nc_005 + имитация на Supabase отпред:
 //   - ctx.sb (JWT на служителя): from().select().eq().like().order().limit().maybeSingle() и rpc() → SQL с роля authenticated (RLS важи);
@@ -7,7 +8,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), http = require("http");
 
-const SB = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB = SBENV.url();
 const ADMIN = "00000000-0000-4000-8000-000000000001", BROKER = "00000000-0000-4000-8000-000000000002", VISITOR = "00000000-0000-4000-8000-000000000009";
 const SECRET = "TEST-NC-WORKER-SECRET-NOT-A-REAL-ONE-0123456789";
 const SQL = (f) => fs.readFileSync(path.join(__dirname, "..", "db", "nc", f), "utf8");

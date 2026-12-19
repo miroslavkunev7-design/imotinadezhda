@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // ИМОТИ НАДЕЖДА · Ново строителство · TASK-010 · индивидуални интериори, реална 3D разходка и 360° панорами – инструменти за /api/tools.
 // Зарежда се от api/_nc-tools.js (същият регистър, същият токен на служителя, същата проверка nd_is_staff, същият одит в nd_audit);
 // не е отделна Vercel функция (името започва с „_“). Тед (n8n → crm_tools) и CRM викат ЕДИН И СЪЩ код.
@@ -14,7 +15,7 @@ const C = require("./_nc-contracts.js");
 const TC = require("./_nc-tours-contracts.js");
 const T = require("./_nc-tours-core.js");
 
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 const BUCKET = "nd-files";
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const VIEWER = "nc-tour@1";

@@ -1,9 +1,10 @@
+const SBENV = require("./_supabase-env.js");
 // Памет на Тед: дългосрочни факти за брокера/агенцията + „казуси“ (проекти) с неограничена история.
 // Таблици: nd_ted_cases (казуси), nd_ted_memory (съобщения, факти, резюмета). Всичко минава през token-а на служителя (RLS).
 // Контекст за всеки отговор: факти (до 60) + данни за казуса + последните съобщения + по-стари съобщения по ключови думи (retrieval).
 "use strict";
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const RECENT = 24, RELATED = 10, FACTS = 60, SUMMARY_EVERY = 24;
 const H = (token, extra) => Object.assign({ apikey: SB_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" }, extra || {});
 async function q(token, path, init) {

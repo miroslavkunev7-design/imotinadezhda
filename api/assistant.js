@@ -1,8 +1,10 @@
+const SBENV = require("./_supabase-env.js");
+const TENANT = require("./_tenant-auth.js");
+const HIST = require("./_chat-history.js");
 // /api/assistant — "Тед Асистент": real AI assistant for Имоти Надежда (Google Gemini + function calling).
-// Staff (Bearer CRM token): full CRM tools through /api/tools (same rules and validation as the n8n agent).
-// Visitors (no token): only the published listings, and an inquiry that goes to the CRM.
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+// Staff only (Bearer CRM token): full CRM tools through /api/tools. Non-staff requests return 401.
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const WEB = require("./_web.js");
 const OWNERS = require("./_owners.js");
 const LLM = require("./_llm.js");
@@ -26,29 +28,12 @@ async function readBody(req) {
   if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body) : req.body;
   const chunks = []; for await (const c of req) chunks.push(c); return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-async function staffOf(token) {
-  if (!token) return null;
-  const u = await fetch(SB_URL + "/auth/v1/user", { headers: { apikey: SB_KEY, Authorization: "Bearer " + token } });
-  if (!u.ok) return null;
-  const user = await u.json();
-  const r = await fetch(SB_URL + "/rest/v1/rpc/nd_is_staff", { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: "{}" });
-  return r.ok && (await r.json()) === true ? user : null;
-}
-async function rpc(name, args) {
-  const r = await fetch(SB_URL + "/rest/v1/rpc/" + name, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args || {}) });
-  const j = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((j && j.message) || "HTTP " + r.status);
-  return j;
-}
 function today() { return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Sofia" }); }
 
 function systemPrompt(staff, user, page) {
   const base = "Ти си „Тед Асистент“ на агенция за недвижими имоти „Имоти Надежда“ (Шумен, Варна, Бургас). Днес е " + today() + " (часова зона Europe/Sofia). " +
     "Отговаряй винаги на български, кратко, ясно и учтиво. Никога не измисляй данни, цени, имоти, хора или лихви – използвай инструментите. " +
     "Не даваш правни или финансови гаранции; при правни въпроси давай обща информация и препоръчай адвокат/нотариус.";
-  if (!staff) return base + " Говориш с посетител на публичния сайт. Можеш да търсиш само публикуваните обяви (функция search_listings) и да изпратиш запитване към брокер (функция send_inquiry) – " +
-    "преди send_inquiry поискай име и телефон и потвърждение. Телефон за контакт с агенцията: 0898977370. Не разкривай вътрешна информация. " +
-    "За общи въпроси (квартали, цени на пазара, процедури, такси) можеш да използваш web_search и да посочиш източника.";
   return base + " Говориш със служител на агенцията (" + (user.email || "") + "), страница: " + (page || "CRM") + ". Имаш пълен достъп до CRM чрез функцията crm(tool, input_json). " +
     "Инструменти:\n" + TOOLSPEC + "\n" + TED.SPEC + (NC.SPEC ? "\nНОВО СТРОИТЕЛСТВО (проект → сграда → етаж → обект): статус на обект (Свободен/Капариран/Продаден) се сменя само с units.set_status и само след изрично „да“; оригинални планове не се изпращат и не се дават като линк; в модула няма инвеститор, строител и изпълнител; площи и цени не се измислят.\n" + NC.SPEC : "") + "\n\nПравила: 1) За да намериш id, първо търси (clients.search / properties.search). 2) Изтриване и смяна на статус (confirm=true) – само след изрично „да“ от служителя в чата; преди това кажи точно какво ще направиш и попитай. " +
     "3) След всяко записване кажи кратко какво е направено (име/код, полета). 4) Датите са YYYY-MM-DD; „утре“, „в петък“ изчислявай от днешната дата. 5) Суми в евро. " +
@@ -76,17 +61,9 @@ function declarations(staff) {
     parameters: { type: "OBJECT", properties: { url: { type: "STRING" }, text: { type: "STRING" }, source: { type: "STRING", description: "напр. Facebook, OLX, Имоти.бг" }, keywords: { type: "STRING", description: "ключови думи, по подразбиране: без посредник, от собственик, без комисионна, лично" } } } };
   const choice = { name: "ask_choice", description: "Показва на служителя бутони за избор, когато има няколко съвпадения (напр. трима клиенти с име Иван). Всеки бутон, натиснат от служителя, изпраща своето message като нова заявка.",
     parameters: { type: "OBJECT", properties: { question: { type: "STRING" }, options: { type: "ARRAY", items: { type: "OBJECT", properties: { label: { type: "STRING", description: "какво пише на бутона – пълно име + град или телефон" }, message: { type: "STRING", description: "цялата задача за този избор, с id, напр. „Изпрати ми документите на Иван и Румена (client_id: abc)“" } }, required: ["label", "message"] } } }, required: ["question", "options"] } };
-  if (staff) return web.concat([panel, collect, choice, { name: "find_owner_listings", description: "Намира в интернет обяви на имоти ОТ СОБСТВЕНИЦИ (без агенции) за всяко село, град или област в България: заглавие, цена, площ, телефон (ако е публикуван в обявата), линк, източник. Записва ги в „Събрани“. Ползвай при „намери имоти/къщи/апартаменти от собственик в …“, „дай телефоните и цените“.",
+  return web.concat([panel, collect, choice, { name: "find_owner_listings", description: "Намира в интернет обяви на имоти ОТ СОБСТВЕНИЦИ (без агенции) за всяко село, град или област в България: заглавие, цена, площ, телефон (ако е публикуван в обявата), линк, източник. Записва ги в „Събрани“. Ползвай при „намери имоти/къщи/апартаменти от собственик в …“, „дай телефоните и цените“.",
     parameters: { type: "OBJECT", properties: { place: { type: "STRING", description: "Село или град, напр. „Ново село“" }, region: { type: "STRING", description: "Област, напр. „Велико Търново“" }, type: { type: "STRING", description: "къща, апартамент, парцел, вила, земя…" }, deal: { type: "STRING", enum: ["sale", "rent"] }, max_price: { type: "NUMBER" } } } }, { name: "crm", description: "Изпълнява CRM инструмент от списъка и връща резултата като JSON.",
     parameters: { type: "OBJECT", properties: { tool: { type: "STRING", enum: STAFF_TOOLS, description: "Име на инструмента" }, input_json: { type: "STRING", description: "Входът на инструмента като JSON обект, напр. {\"query\":\"Иван\"}" } }, required: ["tool", "input_json"] } }]);
-  return [web[0]].concat([
-    { name: "search_listings", description: "Търси сред публикуваните обяви на агенцията.", parameters: { type: "OBJECT", properties: {
-      city: { type: "STRING", description: "Шумен, Варна, Бургас или Нови пазар" }, hood: { type: "STRING" }, deal: { type: "STRING", enum: ["sale", "rent"] }, type: { type: "STRING" },
-      max_price: { type: "NUMBER" }, min_rooms: { type: "NUMBER" }, text: { type: "STRING" } } } },
-    { name: "send_inquiry", description: "Изпраща запитване от посетителя към брокер (записва се в CRM).", parameters: { type: "OBJECT", properties: {
-      name: { type: "STRING" }, phone: { type: "STRING" }, email: { type: "STRING" }, message: { type: "STRING" }, property: { type: "STRING", description: "код/заглавие на имота, ако има" },
-      city: { type: "STRING" }, deal: { type: "STRING", enum: ["sale", "rent"] } }, required: ["name", "phone", "message"] } }
-  ]);
 }
 async function runTool(call, ctx) {
   const a = call.args || {};
@@ -149,22 +126,6 @@ async function runTool(call, ctx) {
     if (call.name === "web_search") { const r = await WEB.webSearch(a.query || ""); ctx.actions.push("интернет: " + String(a.query || "").slice(0, 40)); (ctx.sources = ctx.sources || []).push(...r.sources); return { ok: true, ...r }; }
     if (call.name === "find_owner_listings") { if (!ctx.staff) return { ok: false, error: "Само за служители" }; const r = await OWNERS.findOwners(ctx, a); ctx.actions.push("обяви от собственици: " + [a.place, a.region].filter(Boolean).join(", ").slice(0, 40)); (r.items || []).slice(0, 8).forEach((x) => { if (x.link) (ctx.sources = ctx.sources || []).push({ title: x.title || x.source, url: x.link }); }); return r; }
     if (call.name === "read_page") { const r = await WEB.readPage(String(a.url || ""), 20000); ctx.actions.push("страница: " + String(a.url || "").replace(/^https?:\/\//, "").slice(0, 40)); if (!r.blocked) (ctx.sources = ctx.sources || []).push({ title: r.title, url: r.url }); return { ok: !r.blocked, ...r, links: (r.links || []).slice(0, 60) }; }
-    if (call.name === "search_listings") {
-      const rows = await rpc("nd_public_listings");
-      const k = (s) => String(s || "").toLowerCase().replace(/^(гр\.|кв\.|ж\.?к\.?)\s*/, "").trim();
-      const out = (rows || []).filter((p) => (!a.city || k(p.city).startsWith(k(a.city).slice(0, 4))) && (!a.hood || k(p.hood) === k(a.hood)) && (!a.deal || p.deal === a.deal) &&
-        (!a.type || k(p.type) === k(a.type)) && (!a.max_price || Number(p.price) <= a.max_price) && (!a.min_rooms || Number(p.rooms || 0) >= a.min_rooms) &&
-        (!a.text || [p.title, p.descr, p.hood, p.code].join(" ").toLowerCase().includes(String(a.text).toLowerCase())))
-        .slice(0, 12).map((p) => ({ id: p.id, code: p.code, title: p.title, deal: p.deal, type: p.type, price: p.price, area: p.area, rooms: p.rooms, city: p.city, hood: p.hood }));
-      ctx.listings = out;
-      return { ok: true, count: out.length, listings: out };
-    }
-    if (call.name === "send_inquiry") {
-      if (!a.name || !a.phone) return { ok: false, error: "Нужни са име и телефон" };
-      await rpc("nd_public_inquiry", { p: { kind: "inquiry", name: a.name, phone: a.phone, email: a.email || "", message: "[Тед Асистент] " + (a.message || ""), property: a.property || "", city: a.city || "", deal: a.deal || "" } });
-      ctx.actions.push("send_inquiry");
-      return { ok: true, saved: true };
-    }
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
   return { ok: false, error: "Непозната функция" };
 }
@@ -284,14 +245,54 @@ module.exports = async (req, res) => {
   if (!process.env.VERCEL_OIDC_TOKEN && req.headers["x-vercel-oidc-token"]) process.env.VERCEL_OIDC_TOKEN = String(req.headers["x-vercel-oidc-token"]);
   if (req.method !== "POST") return send(res, 405, { ok: false, error: "POST only" });
   let b; try { b = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "Невалидни данни" }); }
+  if (b.action === "public_config") {
+    const cfg = SBENV.publicConfig();
+    return send(res, 200, { ok: true, supabaseUrl: cfg.url, supabaseAnonKey: cfg.anonKey });
+  }
   if (b.action === "monitor") {
     const gate = await require("./_selfcheck.js").authorizeMonitor(req);
     if (!gate.ok) return send(res, gate.status || 401, { ok: false, error: "Няма достъп." });
     return require("./_selfcheck.js").run(res, b, String(req.headers["x-vercel-id"] || ""), { authorized: true });
   }
-  const auth = String(req.headers["authorization"] || ""); const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  const user = await staffOf(token).catch(() => null);
+  const token = TENANT.bearer(req);
+  const tenant = await TENANT.resolve(token).catch(() => null);
+  const user = tenant && tenant.user;
   if (!user) return send(res, 401, { ok: false, error: "Тед Асистент работи само в CRM – влезте в профила си." });
+  const tenantId = tenant.tenantId;
+  const channel = typeof b.channel === "string" ? b.channel.slice(0, 40) : "ted";
+  async function remember(userText, answer) {
+    if (!userText && !answer) return;
+    await HIST.append(token, tenantId, user.id, [
+      userText ? { role: "user", text: userText } : null,
+      answer ? { role: "assistant", text: answer } : null
+    ].filter(Boolean), channel).catch(() => null);
+  }
+  if (b.action === "chat_history") {
+    const hist = await HIST.load(token, tenantId, user.id);
+    return send(res, 200, { ok: true, tenantId, role: tenant.role, unavailable: !!hist.unavailable, messages: hist.messages || [] });
+  }
+  if (b.action === "n8n_inbox") {
+    const inbox = await N8N.inbox(token).catch(() => ({ ok: false, status: 502 }));
+    if (inbox.status === 401 || inbox.status === 403 || inbox.status === 404) return send(res, inbox.status, { ok: false });
+    if (!inbox.ok) return send(res, inbox.status || 502, { ok: false });
+    return send(res, 200, inbox.json && typeof inbox.json === "object" ? inbox.json : { ok: true, items: [] });
+  }
+  if (b.action === "n8n_chat") {
+    const origin = "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg");
+    const r = await N8N.proxy({
+      token, message: b.message, sessionId: b.sessionId, toolsUrl: origin + "/api/tools",
+      model: b.model, mode: b.mode, caseId: b.case_id, page: b.page, attachments: b.attachments,
+      timeoutMs: 280000
+    });
+    if (r.ok) {
+      await N8N.count(token);
+      let d = r.raw; if (Array.isArray(d)) d = d[0];
+      const out = d && (d.output || d.text || d.answer);
+      if (typeof out === "string" && out.trim()) await remember(String(b.message || "").slice(0, 8000), out.replace(/\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g, "\n").trim());
+      return send(res, 200, d && typeof d === "object" ? d : { ok: false, error: "невалиден отговор от агента" });
+    }
+    return send(res, r.status || 502, { ok: false, error: r.error, n8nDown: !!r.down });
+  }
   if (b.action === "ted_workspace_report") return send(res,200,{
   "chapters": [
     {
@@ -850,7 +851,7 @@ module.exports = async (req, res) => {
   /* + „Вашият ChatGPT Pro (API)“: моделите с OpenAI ключа на служителя, само ако го е свързал (Плъгини → Конектори) */
   /* + „Real Claude“ (Anthropic ключ на служителя) – живите списъци се опресняват най-много веднъж на 12 часа; keys = зелената точка;
      n8n_models = „Тед (n8n)“ за програмата Тед (отделно поле – чатът в CRM си показва своя „Агент n8n“ както досега) */
-  if (b.action === "models") { const keys = {}; const own = await LLM.userModels(user.id, { live: true, keys }).catch(() => []); return send(res, 200, { ok: true, models: LLM.catalog().map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf })).concat(own.map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf, group: m.group }))), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL ? String(process.env.N8N_AGENT_URL) : null, n8n_models: N8N.list(), keys: { openai: keys.openai || "off", anthropic: keys.anthropic || "off" } }); }
+  if (b.action === "models") { const keys = {}; const own = await LLM.userModels(user.id, { live: true, keys }).catch(() => []); return send(res, 200, { ok: true, models: LLM.catalog().map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf })).concat(own.map((m) => ({ id: m.id, name: m.name, note: m.note, provider: m.provider, vision: m.vision, pdf: m.pdf, group: m.group }))), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL && N8N.enabled() ? true : null, n8n_models: N8N.list(), tenantId, role: tenant.role, keys: { openai: keys.openai || "off", anthropic: keys.anthropic || "off" } }); }
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   /* избран модел „oai:…“ / „ant:…“ → ключът на служителя се чете сега (при всяка заявка); няма ли го – моделът по подразбиране с бележка */
   let chosen = null, ownNote = null;
@@ -887,7 +888,7 @@ module.exports = async (req, res) => {
     const affirm = lu && N8N_AFFIRM.test(lu.text || "") && !(lu.files || []).length && pa && /изпратя ли/i.test(pa.text || "");
     if (!affirm) {
       const r = await N8N.ask({ msgs: clean, token, uid: user.id, session: typeof b.session === "string" ? b.session.slice(0, 100) : "", model: String(b.model), mode: String(b.mode || "").slice(0, 32), caseId: b.case_id ? String(b.case_id).slice(0, 64) : null, page: String(b.page || "").slice(0, 80), origin: ctx.origin, timeoutMs: Math.min(280000, T0 + 290000 - Date.now() - 3000) });
-      if (r.ok) { await N8N.count(token); return send(res, 200, Object.assign(r.body, { transcript })); }
+      if (r.ok) { await N8N.count(token); await remember(lu && lu.text, r.body && r.body.text); return send(res, 200, Object.assign(r.body, { transcript })); }
       if (!r.down) return send(res, r.status || 502, { ok: false, error: r.error, transcript });
       n8nNote = "Агентът в n8n не отговори (" + r.error + ")";
     }
@@ -911,6 +912,7 @@ module.exports = async (req, res) => {
     const out = res2 && res2.sent ? "✔ Изпратено до " + (res2.to_name ? res2.to_name + " <" + res2.to + ">" : res2.to) + " от " + res2.from + (res2.via && /агенцията/.test(res2.via) ? " (" + res2.via + ")" : "") + ".\nТема: " + res2.subject + (res2.attachments && res2.attachments.length ? "\nПрикачени: " + res2.attachments.join(", ") : "")
       : res2 && res2.need_setup ? res2.reason + (res2.mailto ? "\n[Изпрати от моята поща](" + res2.mailto + ")" : "") : "Имейлът не е изпратен: " + ((j && j.error) || "грешка");
     if (mem.enabled) await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { tool: "email.send" } }).catch(() => null);
+    await remember(lastUser.text, out);
     return send(res, 200, { ok: true, text: out, transcript, actions: ["email.send" + (res2 && res2.sent ? "" : " ✗")], staff: true, ui: res2 && res2.need_setup ? { panel: "mail" } : null });
   }
   /* избраният модел (Gemini сам минава по всички живи Gemini модели), после другите доставчици с ключ: при изчерпан лимит Тед не спира */
@@ -934,6 +936,7 @@ module.exports = async (req, res) => {
         ctx.choices = { question: "Кой клиент?", options: ctx.multi.items.map((c) => ({ label: [c.name, c.city || c.phone].filter(Boolean).join(" · "), message: task + " – клиент: " + c.name + " (client_id: " + c.id + ")" })) };
       }
       if (ctx.staff && mem.enabled && lastUser) { await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { mode: mode || null, model: real || model.id } }).catch(() => null); if (caseId && mem.kase) await MEM.maybeSummarize(ctx.token, caseId, LLM).catch(() => null); }
+      if (lastUser) await remember(lastUser.text, out);
       /* бележка под отговора само когато наистина е отговорил друг доставчик (напр. лимитът на Gemini е изчерпан) */
       const note = n8nNote ? n8nNote + " – отговори " + model.name : ownNote ? ownNote + " – отговори " + model.name : model.provider !== chosen.provider ? (ownErr ? chosen.name + ": " + ownErr + " Отговори " + model.name + "." : quota ? "Лимитът на " + chosen.name + " е изчерпан – отговори " + model.name : chosen.name + " не отговори – отговори " + model.name) : null;
       return send(res, 200, { ok: true, jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: real || model.id, model_name: model.name, fallback: note });

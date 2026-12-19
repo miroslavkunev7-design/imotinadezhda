@@ -1,11 +1,21 @@
 /* Тед Асистент – round burgundy button (bottom right) on every page + chat window with a skill picker at the top.
-   The chat is real: /api/assistant (Gemini). Signed-in staff get full CRM tools; visitors get published listings + inquiry.
+   The chat is real: /api/assistant (Gemini). Signed-in staff get full CRM tools.
    Other scripts add skills with NDAsh.addSkill({...}) (the CRM adds "АИ Качване на имот" as the first one). */
 (function () {
   "use strict";
   if (window.NDAsh) return;
   try { if (window.self !== window.top && /[?&]inframe=1/.test(location.search)) return; } catch (e) {}
-  var SB_KEY_STORE = "nd-crm-auth", SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co", SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+  var SB_KEY_STORE = "nd-crm-auth", SB_URL = "", SB_KEY = "";
+  var sbReady = fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "public_config" }) })
+    .then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.supabaseUrl && j.supabaseAnonKey) { SB_URL = j.supabaseUrl; SB_KEY = j.supabaseAnonKey; }
+      try { sessionStorage.setItem("nd-sb-public", JSON.stringify({ url: SB_URL, key: SB_KEY })); } catch (e) {}
+      return { url: SB_URL, key: SB_KEY };
+    }).catch(function () {
+      try { var c = JSON.parse(sessionStorage.getItem("nd-sb-public") || "null"); if (c && c.url && c.key) { SB_URL = c.url; SB_KEY = c.key; } } catch (e) {}
+      return { url: SB_URL, key: SB_KEY };
+    });
+  function withSb(fn) { return sbReady.then(function () { return fn(); }); }
   var BOT = /\/mobile\/crm\//.test(location.pathname) ? "/mobile/crm/assets/ted-avatar-v1.webp" : "/mobile/crm/assets/ash-bot.png";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var I = {
@@ -134,7 +144,7 @@
     var s = null; try { s = JSON.parse(localStorage.getItem(SB_KEY_STORE) || "null"); } catch (e) {}
     if (!s || !s.access_token) return Promise.resolve("");
     if (!s.expires_at || s.expires_at * 1000 > Date.now() + 60000) return Promise.resolve(s.access_token);
-    return fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) })
+    return withSb(function () { return fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) }); })
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (n) {
         if (!n || !n.access_token) return "";
         try { localStorage.setItem(SB_KEY_STORE, JSON.stringify(Object.assign({}, s, n, { expires_at: Math.floor(Date.now() / 1000) + (n.expires_in || 3600) }))); } catch (e) {}
@@ -181,7 +191,7 @@
   function loadModels() {
     if (models) return Promise.resolve(models);
     return token().then(function (tk) { return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ action: "models" }) }); })
-      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.n8n) N8N_URL = j.n8n; models = ((j && j.models) || []).concat(j && j.n8n ? [N8N_OPT] : []); if (modelId === "n8n" && !(j && j.n8n)) { prefs.model = ""; modelId = ""; savePrefs(); } return models; }).catch(function () { models = []; return models; });
+      .then(function (r) { return r.json(); }).then(function (j) { models = ((j && j.models) || []).concat(j && j.n8n ? [N8N_OPT] : []); if (modelId === "n8n" && !(j && j.n8n)) { prefs.model = ""; modelId = ""; savePrefs(); } return models; }).catch(function () { models = []; return models; });
   }
   function curModel() { return (models || []).filter(function (m) { return m.id === modelId; })[0] || (models || [])[0] || null; }
   function setModel(id, quiet) {
@@ -265,9 +275,8 @@
       .then(function () { btn.style.opacity = ""; });
   }
   /* вашият агент в n8n (същият като в публичния сайт): текстът отива към webhook-а, n8n ползва /api/tools с токена на брокера */
-  /* агентът в n8n се показва само когато във Vercel има N8N_AGENT_URL (т.е. когато потокът работи) */
-  var N8N_DEFAULT = "https://imotinadezhda.app.n8n.cloud/webhook/488c6f8e-791b-4f42-8869-3e12c62ccca5";
-  var N8N_URL = "", N8N_SID = (function () { try { var k = "nd-ted-n8n-sid", v = localStorage.getItem(k); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); localStorage.setItem(k, v); } return v; } catch (e) { return "s" + Date.now(); } })();
+  /* агентът в n8n се показва само когато сървърът каже, че потокът работи; webhook URL остава само на сървъра */
+  var N8N_SID = (function () { try { var k = "nd-ted-n8n-sid", v = localStorage.getItem(k); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); localStorage.setItem(k, v); } return v; } catch (e) { return "s" + Date.now(); } })();
   /* прикачени файлове и глас към агента (само за влезли служители): качват се в nd-files/ted-chat/<гггг-мм>/ (както bank.html),
      получават линк за 7 дни и отиват към n8n в блок [ATTACHMENTS] в текста + поле "attachments" */
   var N8N_MAX_FILES = 6, N8N_MAX_MB = 20, ATT_RE = /\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g;
@@ -282,8 +291,8 @@
     var ext = EXT[mime] || ((/\.([a-z0-9]{1,6})$/i.exec(f.name || "") || [])[1] || "bin").toLowerCase();
     var rnd = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     var path = "ted-chat/" + d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + rnd + "." + ext;
-    var name = f.name || (kind === "audio" ? "гласово-съобщение." + ext : "файл." + ext), H = { apikey: SB_KEY, Authorization: "Bearer " + tok };
-    return fetch(SB_URL + "/storage/v1/object/nd-files/" + path, { method: "POST", headers: Object.assign({ "Content-Type": mime, "x-upsert": "true" }, H), body: b64Blob(f.data, mime) })
+    var name = f.name || (kind === "audio" ? "гласово-съобщение." + ext : "файл." + ext);
+    return withSb(function () { return fetch(SB_URL + "/storage/v1/object/nd-files/" + path, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": mime, "x-upsert": "true" }, body: b64Blob(f.data, mime) }); })
       .then(function (r) {
         if ((r.status === 401 || r.status === 403) && !refreshed) {
           return r.text().then(function (t) {
@@ -464,11 +473,7 @@
     var ctrl = new AbortController(), timer = null, heard = "";
     return token().then(function (tok) {
       var att = [];
-      if (!tok) { /* посетител без вход: както досега – само текст */
-        if (!text || (fl.length && AUTO_TXT.test(text))) throw uErr("Агентът в n8n приема текст – за снимки, файлове и глас изберете Gemini или друг модел.");
-        text += fl.length ? "\n(прикачени файлове: " + fl.map(function (f) { return f.name || f.mime; }).join(", ") + ")" : "";
-        return [tok, text, att];
-      }
+      if (!tok) throw uErr("Влезте в CRM, за да говорите с Тед.");
       if (!fl.length && N8N_AFFIRM.test(text) && /изпратя ли/i.test(lastAssistantText(history))) return sendDraft(tok).then(function (r) { return { done: r }; });
       if (!text && !fl.length) throw uErr("Напишете съобщение или прикачете файл.");
       var aud = fl.filter(function (f) { return /^audio\//.test(String(f.mime)); });
@@ -505,8 +510,8 @@
       var att = x[2];
       if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
       timer = setTimeout(function () { ctrl.abort(); }, 280000);
-      return fetch(N8N_URL || N8N_DEFAULT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: x[1], sessionId: N8N_SID, accessToken: x[0] || null, toolsUrl: location.origin + "/api/tools", model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined }), signal: ctrl.signal });
-    }).then(function (r) { if (r && r.done) return r; if (!r.ok) { var he = new Error("агентът върна HTTP " + r.status); if (r.status >= 500) he.n8nDown = true; throw he; } return r.json(); })
+      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined, channel: chatChannel() }), signal: ctrl.signal });
+    }).then(function (r) { if (r && r.done) return r; return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var he = new Error((j && j.error) || ("агентът върна HTTP " + r.status)); if (r.status >= 500 || (j && j.n8nDown)) he.n8nDown = true; throw he; } return j; }); })
       .then(function (d) {
         if (d && d.done) return d.done;
         if (Array.isArray(d)) d = d[0]; var out = d && (d.output || d.text || d.answer); if (typeof out === "string") out = out.replace(ATT_RE, "\n").trim(); if (typeof out !== "string" || !out) throw new Error("невалиден отговор от агента");
@@ -574,7 +579,7 @@
     var mid = modelId === "n8n" ? undefined : modelId || undefined;   /* при резервен път от n8n – моделът по подразбиране на сайта */
     return token().then(function (tok) {
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
-      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined }), signal: extra.signal });
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
     }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }); })
       .catch(function (e) { return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Опитайте отново." : "Няма връзка (" + ((e && e.message) || e) + ")" }; });
   }
@@ -643,8 +648,22 @@
     fitChatViewport();
   }
   var STORE = "nd-ash-chat";
+  function chatChannel() { return /\/mobile\/ted\//.test(location.pathname) ? "ted-web" : /\/mobile\/crm\//.test(location.pathname) ? "crm" : "site"; }
   try { hist = JSON.parse(sessionStorage.getItem(STORE) || "[]") || []; } catch (e) { hist = []; }
   function save() { try { sessionStorage.setItem(STORE, JSON.stringify(hist.slice(-30).map(function (m) { return { role: m.role, text: m.text, files: (m.files || []).slice(0,6) }; }))); } catch (e) {} }
+  function loadHistory() {
+    return token().then(function (tk) {
+      if (!tk) return hist;
+      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ action: "chat_history", channel: chatChannel() }) })
+        .then(function (r) { return r.json(); }).then(function (j) {
+          if (j && j.ok && Array.isArray(j.messages) && j.messages.length) {
+            hist = j.messages.map(function (m) { return { role: m.role === "assistant" ? "assistant" : "user", text: m.text }; });
+            save();
+          }
+          return hist;
+        }).catch(function () { return hist; });
+    });
+  }
   /* Преглед на файл от чата в карта в самия прозорец на Тед (снимка, PDF, Word/Excel през вграден визуализатор) – без нова страница */
   function isFileUrl(u) { return /imotinadezhda\.bg\/f\/|\/storage\/v1\/object\/(sign|public)\/|\/webhook\/ted-media\?|\.(pdf|jpe?g|png|webp|gif|heic|docx?|xlsx?|pptx?|txt|csv)(\?|#|&|$)/i.test(String(u || "")); }
   function fileKind(u, name) { var s = (String(name || "") + " " + String(u || "").split("#")[0]).toLowerCase(); if (/\.(jpe?g|png|webp|gif|heic)(\b|$)/.test(s)) return "img"; if (/\.pdf(\b|$)/.test(s)) return "pdf"; if (/\.(docx?|xlsx?|pptx?)(\b|$)/.test(s)) return "doc"; return "other"; }
@@ -693,7 +712,7 @@
   /* ---- резултатите от планираните задачи на Тед (напомняния, повтарящи се задачи, промени по сайтове) идват тук, в чата, вместо в Telegram.
      Само за влезли служители: при отваряне на прозореца (най-много веднъж на 2 мин) и сам най-много веднъж на 30 мин питаме n8n (ted-inbox) за непрочетените;
      всяко идва като съобщение от Тед в историята, а докато прозорецът е затворен – брояч върху бутона. Грешките са тихи (най-много едно предупреждение). ---- */
-  var INBOX_URL = "https://imotinadezhda.app.n8n.cloud/webhook/ted-inbox", INBOX_SEEN = "nd-ted-inbox-seen", INBOX_UNREAD = "nd-ted-inbox-unread";
+  var INBOX_SEEN = "nd-ted-inbox-seen", INBOX_UNREAD = "nd-ted-inbox-unread";
   var inboxBusy = false, inboxOff = false, inboxWarned = false, inboxTimer = null, inboxLast = 0;
   /* пести изпълненията в n8n: общ таймер за всички CRM страници – най-много веднъж на 30 мин сам, при отваряне на Тед – най-много веднъж на 2 мин */
   var INBOX_LAST = "nd-ted-inbox-last", INBOX_EVERY = 30 * 60000, INBOX_OPEN_EVERY = 2 * 60000;
@@ -739,7 +758,7 @@
     inboxToken().then(function (tk) {
       if (!tk) return;
       inboxLast = Date.now(); try { localStorage.setItem(INBOX_LAST, String(inboxLast)); } catch (e) {}
-      return fetch(INBOX_URL, { method: "GET", headers: { Authorization: "Bearer " + tk }, cache: "no-store" }).then(function (r) {
+      return fetch("/api/assistant", { method: "POST", headers: { Authorization: "Bearer " + tk, "Content-Type": "application/json" }, body: JSON.stringify({ action: "n8n_inbox" }), cache: "no-store" }).then(function (r) {
         if (r.status === 401 || r.status === 403 || r.status === 404) { inboxOff = true; throw new Error("HTTP " + r.status); }
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
@@ -875,6 +894,12 @@
     }
     if (s && s.intro0) { s.intro0(api); return; }
     if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", fmt(m.text) + tedImages(m)); });
+    loadHistory().then(function (rows) {
+      if (!rows || !rows.length || !list) return;
+      if (list.querySelector(".nda-m.u, .nda-m.a")) return;
+      rows.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", fmt(m.text) + tedImages(m)); });
+    });
+    if (hist.length) { /* local cache already painted */ }
     else if (inCrmPath()) api.add("a", "<b>С какво да помогна?</b>\nМога да потърся имот или клиент, да проверя огледите Ви и да подготвя документ или имейл." +
       "\nНапример: „Намери тристаен в Шумен до 100 000 €.“");
     else api.add("a", "Здравейте! Аз съм <b>Тед Асистент</b> на Имоти Надежда.\nПитайте ме за клиенти, имоти, огледи, сделки, ипотека или комисионна – работя с реалните данни в CRM." +

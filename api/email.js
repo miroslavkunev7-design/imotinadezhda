@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // /api/email – изпращане от собствената поща на служителя (abv.bg, Gmail, Mail.bg, Outlook, Yahoo или друг SMTP)
 // или от пощата на домейна (…@imotinadezhda.bg) през Resend (HTTPS API, безплатно до 100 имейла/ден) – стига до всички пощи: ABV, Gmail, Outlook, Yahoo…
 // Настройките (адрес + парола за приложения) се пазят само на сървъра в nd_secrets (service role); клиентът никога не ги чете обратно.
@@ -5,8 +6,8 @@
 "use strict";
 const nodemailer = require("./_vendor/nodemailer/lib/nodemailer.js");
 const pushApi = require("./push");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const PROVIDERS = {

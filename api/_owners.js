@@ -1,11 +1,12 @@
+const SBENV = require("./_supabase-env.js");
 // Тед: „Намери имоти от собственици“ за всяко село, град или област в България.
 // Източник: imot.bg (robots.txt позволява; телефонът е публикуван в самата обява). Без AI – директно четене, бързо и без лимити.
 // Списък → отделните обяви → цена, площ, място, продавач (частно лице/агенция), телефон „За контакт“ → само частни лица.
 // Резултатите се записват в „Събрани“ (nd_collected) с източник и дата (проследимост, GDPR).
 // Bazar.bg и OLX крият телефона зад бутон (OLX го забранява и в robots.txt) – за тях се дават само линкове за търсене.
 "use strict";
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const UA = "Mozilla/5.0 (compatible; ImotiNadezhdaBot/1.0; +https://imotinadezhda.bg)";
 const TR = { а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sht", ъ: "a", ь: "y", ю: "yu", я: "ya" };
 const slug = (s) => String(s || "").toLocaleLowerCase("bg").replace(/^(с\.|гр\.|село|град|област|обл\.)\s*/g, "").replace(/\s*област$/, "").trim().split("").map((c) => TR[c] !== undefined ? TR[c] : c).join("").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

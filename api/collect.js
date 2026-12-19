@@ -1,11 +1,12 @@
+const SBENV = require("./_supabase-env.js");
 // /api/collect — "Събиране на имоти и клиенти": reads a public listings page (or a pasted post / screenshot),
 // finds private ads (no agencies) and people who search, and returns them as structured records.
 // action "photos": copies the photos of a collected ad into the CRM storage (nd-files) for "Запамети в архив".
 const WEB = require("./_web.js");
 const GEM = require("./_gem.js");
 const WM = require("./_wm.js");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 
 function send(res, s, b) { res.statusCode = s; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(b)); }
 async function readBody(req) {

@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -26289,8 +26290,8 @@ function rentalYield(price, monthlyRent, annualCosts = 0) {
 }
 
 // src/nd-tools.ts
-var URL2 = process.env.ND_SUPABASE_URL || "https://hyvwfsmjbaynozceookv.supabase.co";
-var KEY = process.env.ND_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+var URL2 = SBENV.url();
+var KEY = SBENV.anon();
 var ToolError = class extends Error {
   constructor(m, status = 400) {
     super(m);

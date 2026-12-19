@@ -1,8 +1,9 @@
+const SBENV = require("./_supabase-env.js");
 // /api/fb — Facebook page of the agency: connect (login), choose page, disconnect, post a property with its photos.
 // Needs FB_APP_ID and FB_APP_SECRET (Meta app with pages_show_list, pages_manage_posts, pages_read_engagement).
 // Page tokens are stored server-side only (nd_secrets, no client access) using the service role key.
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const G = "https://graph.facebook.com/v21.0";
 
 function send(res, s, b) { res.statusCode = s; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(b)); }

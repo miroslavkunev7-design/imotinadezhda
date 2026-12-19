@@ -1,9 +1,10 @@
+const SBENV = require("./_supabase-env.js");
 // /api/apply – кандидатстване за ипотечен кредит от публичната страница на имота (без вход).
 // check  → проверява един документ с Gemini (вид, за кой месец е, на чие име) и го записва в nd-files (inquiries/<app>/…)
 // submit → записва кандидатурата в nd_inquiries (CRM → „Запитвания“) и известие в nd_activities
 // Ключовете са само във Vercel (GEMINI_API_KEY, SUPABASE_SERVICE_ROLE_KEY). Лимит: 60 заявки / 15 мин на IP.
 "use strict";
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const GKEY = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
 const GEM = require("./_gem.js");

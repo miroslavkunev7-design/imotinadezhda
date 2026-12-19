@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // Конектори на Тед (/api/voice?fn=connectors – лимитът на Hobby плана е 12 функции, затова не е отделна функция).
 // Истински връзки на служителя с външни услуги – всяка се свързва веднъж и после се ползва от страницата „Плъгини“ и от Тед:
 //  - Meta: Facebook страница (+ свързан Instagram Business) с ключ за достъп (Page/User access token) от Meta Business Suite /
@@ -21,8 +22,8 @@ const crypto = require("crypto"), zlib = require("zlib"), dns = require("dns").p
 const OAI = require("./_openai.js");
 const ANT = require("./_anthropic.js");
 
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const G = "https://graph.facebook.com/v21.0";
 const TG = "https://api.telegram.org";
 const UA = "Ted-Imoti-Nadezhda/1.0 (+https://imotinadezhda.bg)";

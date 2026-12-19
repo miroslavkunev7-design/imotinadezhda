@@ -1,10 +1,11 @@
+const SBENV = require("./_supabase-env.js");
 // ИМОТИ НАДЕЖДА · Ново строителство (проект → сграда → етаж → обект) · инструменти за /api/tools (TASK-007).
 // Не е отделна Vercel функция (името започва с „_“) – зарежда се от api/tools.js, както _ted-skills.js.
 // CRM екраните и Тед викат ЕДИН и същи код тук; правата се пазят в базата (RLS + права по колони + RPC).
 // Статус на обект се сменя само през RPC nd_unit_set_status. Оригинален план никога не се връща към агента или публиката.
 "use strict";
 const C = require("./_nc-contracts.js");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const BUCKET = "nd-files";
 const BG = C.STATUS_BG;

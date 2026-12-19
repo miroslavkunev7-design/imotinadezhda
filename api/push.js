@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // /api/push – известия на телефона (Web Push) за брокерите, дори на заключен екран.
 // actions (POST, Bearer на служителя): vapid · subscribe · unsubscribe · status · test · ack {reminder_id|event_id} · tick
 // GET ?action=ack&t=<подписан токен>  – потвърждение от бутона в самото известие (без вход)
@@ -7,8 +8,8 @@
 "use strict";
 const crypto = require("crypto");
 const webpush = require("./_vendor/web-push.min.js");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const SITE = "https://imotinadezhda.bg";
 const PUB = () => process.env.VAPID_PUBLIC_KEY || "", PRIV = () => process.env.VAPID_PRIVATE_KEY || "", SUBJ = () => process.env.VAPID_SUBJECT || SITE;

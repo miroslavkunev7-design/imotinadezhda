@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // Тед – допълнителни skills към съществуващия action registry (/api/tools).
 // Домейни: documents (PDF: обединяване, разделяне, извличане на текст, превод, класификация, сглобяване на извлечения),
 // communication (резолвиране на получател, преглед и изпращане на имейл), contracts (договор от CRM данни), reports (PDF от текст).
@@ -301,7 +302,7 @@ async function gemini(parts, opts) {
 }
 const docPart = (info) => ({ inline_data: { mime_type: info.kind === "pdf" ? "application/pdf" : info.mime, data: info.buf.toString("base64") } });
 function parseJson(t) { try { return JSON.parse(t); } catch (e) { const m = String(t).match(/\{[\s\S]*\}|\[[\s\S]*\]/); if (m) { try { return JSON.parse(m[0]); } catch (e2) {} } throw new ToolError("AI върна невалиден JSON"); } }
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 function encPath(p) { return String(p).split("/").map(encodeURIComponent).join("/"); }
 async function signService(p, secs) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

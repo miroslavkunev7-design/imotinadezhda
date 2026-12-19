@@ -1,10 +1,11 @@
+const SBENV = require("./_supabase-env.js");
 // /f/<document id>.<ext>?k=<expiry>.<signature> (rewrite → /api/tools?file=…, no extra function) – short, stable link to a CRM document for the chat (Тед и агентът в n8n).
 // Long Supabase signed links get corrupted when an AI copies them, so Тед gives this short link instead:
 // the signature (HMAC with the server key) proves Тед issued it; on open the file is streamed with the right type.
 "use strict";
 const crypto = require("crypto");
 const STORE = require("./_storage-access.js");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function sig(id, exp) { return crypto.createHmac("sha256", "nd-file-link:" + SR()).update(id + "." + exp).digest("hex").slice(0, 16); }
