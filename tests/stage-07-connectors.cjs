@@ -429,11 +429,14 @@ check("webhook HMAC-SHA256 verifies with timingSafeEqual and rejects tampering",
     const started = OAUTH.startConnect({ provider: "google", tenantId: TENANT, userId: USER });
     assert.ok(started.ok);
     OAUTH.resetOAuth();
-    const taken = OAUTH.takePending(started.state, TENANT, USER);
+    const taken = await OAUTH.takePending(started.state, TENANT, USER);
     assert.ok(taken.ok, JSON.stringify(taken));
     assert.ok(taken.pending && taken.pending.verifier);
-    const replay = OAUTH.takePending(started.state, TENANT, USER);
+    const replay = await OAUTH.takePending(started.state, TENANT, USER);
     assert.strictEqual(replay.ok, false);
+    OAUTH.resetOAuth();
+    const replayAfterReset = await OAUTH.takePending(started.state, TENANT, USER);
+    assert.strictEqual(replayAfterReset.ok, false);
 
     await connectAll();
     const reply = await CORE.exec(ctx(), { provider: "gmail", op: "prepare_reply", args: { id: "m1", body: "Да." } });
@@ -466,6 +469,18 @@ check("webhook HMAC-SHA256 verifies with timingSafeEqual and rejects tampering",
       method: "POST", headers: { "Content-Type": "application/json", "X-Hub-Signature-256": sig }, body: raw
     });
     assert.strictEqual(hook.status, 200, JSON.stringify(hook.json));
+    const parsedOnly = await new Promise((resolve) => {
+      const req = { method: "POST", url: "/api/tools?action=github_webhook", headers: { "x-hub-signature-256": sig }, body: { ok: true }, readableEnded: true };
+      const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+      HTTP.handle(req, res);
+    });
+    assert.strictEqual(parsedOnly.status, 401);
+    const rawReq = await new Promise((resolve) => {
+      const req = { method: "POST", url: "/api/tools?action=github_webhook", headers: { "x-hub-signature-256": sig }, rawBody: raw, body: { ok: true }, readableEnded: true };
+      const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
+      HTTP.handle(req, res);
+    });
+    assert.strictEqual(rawReq.status, 200, JSON.stringify(rawReq.json));
     server.close();
 
     const worker = createServer();
@@ -538,7 +553,8 @@ check("webhook HMAC-SHA256 verifies with timingSafeEqual and rejects tampering",
       const listed = await TOKENS.listFromDb(ctx());
       assert.ok(listed.length >= 1);
       await TOKENS.revoke(ctx(), "google");
-      const left = run("select count(*) from oauth_credentials where tenant_id = '" + TENANT + "' and user_id = '" + USER + "' and provider in ('google','gmail','calendar','drive')");
+      const left = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", "select count(*) from oauth_credentials where tenant_id = '" + TENANT + "' and user_id = '" + USER + "' and provider in ('google','gmail','calendar','drive')"], { encoding: "utf8" });
+      assert.strictEqual(left.status, 0, left.stderr);
       assert.strictEqual(String(left.stdout || "").trim(), "0", left.stdout + left.stderr);
       delete process.env.TED_CONNECTORS_PG_DB;
     });

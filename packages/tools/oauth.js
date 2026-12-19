@@ -8,6 +8,7 @@ const pending = new Map();
 const handoff = new Map();
 const consumed = new Set();
 const PENDING_TTL_MS = 10 * 60 * 1000;
+const { spawnSync } = require("child_process");
 
 const PROVIDERS = {
   notion: {
@@ -222,6 +223,80 @@ function verifyState(state) {
   return { ok: true, payload };
 }
 
+function sqlText(v) { return "'" + String(v).replace(/'/g, "''") + "'"; }
+
+function nonceDb() {
+  const db = process.env.TED_CONNECTORS_PG_DB || process.env.TED_GATEWAY_PG_DB || process.env.TED_RUNTIME_PG_DB || "";
+  const url = process.env.DATABASE_URL || "";
+  if (!url && !db) return { ok: false, missing: true };
+  return { ok: true, db, url };
+}
+
+function psqlNonce(sql) {
+  const cfg = nonceDb();
+  if (!cfg.ok) return cfg;
+  const args = cfg.url
+    ? ["psql", cfg.url, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", sql]
+    : ["sudo", "-u", "postgres", "psql", "-d", cfg.db, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", sql];
+  const r = spawnSync(args[0], args.slice(1), { encoding: "utf8" });
+  if (r.error || r.status !== 0) return { ok: false, error: String(r.stderr || r.error || "").slice(0, 200) };
+  return { ok: true, stdout: String(r.stdout || "") };
+}
+
+function restReady() {
+  return !!(process.env.SUPABASE_URL || process.env.ND_SUPABASE_URL) && !!process.env.SUPABASE_SERVICE_ROLE_KEY && typeof fetch === "function";
+}
+
+async function restNonce(rel, init) {
+  if (!restReady()) return { ok: false, missing: true };
+  const url = String(process.env.SUPABASE_URL || process.env.ND_SUPABASE_URL).replace(/\/$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const r = await fetch(url + "/rest/v1/" + rel, Object.assign({
+    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json", Prefer: "return=representation" },
+    signal: AbortSignal.timeout(4000)
+  }, init || {}));
+  const json = await r.json().catch(() => null);
+  return { ok: r.ok, json };
+}
+
+function nonceConsumed(nonce) {
+  if (consumed.has(nonce)) return true;
+  const got = psqlNonce("select nonce from public.oauth_consumed_nonces where nonce = " + sqlText(nonce) + " and exp > now() limit 1");
+  if (got.ok && String(got.stdout || "").trim()) {
+    consumed.add(nonce);
+    return true;
+  }
+  return false;
+}
+
+async function nonceConsumedAsync(nonce) {
+  if (nonceConsumed(nonce)) return true;
+  const rest = await restNonce("oauth_consumed_nonces?nonce=eq." + encodeURIComponent(nonce) + "&exp=gt." + encodeURIComponent(new Date().toISOString()) + "&select=nonce&limit=1");
+  if (rest.ok && Array.isArray(rest.json) && rest.json.length) {
+    consumed.add(nonce);
+    return true;
+  }
+  return false;
+}
+
+function consumeNonce(nonce, exp) {
+  consumed.add(nonce);
+  const until = new Date(Number(exp) || Date.now() + PENDING_TTL_MS).toISOString();
+  psqlNonce(
+    "insert into public.oauth_consumed_nonces (nonce, exp) values (" + sqlText(nonce) + "," + sqlText(until) + "::timestamptz) on conflict (nonce) do nothing"
+  );
+}
+
+async function consumeNonceAsync(nonce, exp) {
+  consumeNonce(nonce, exp);
+  const until = new Date(Number(exp) || Date.now() + PENDING_TTL_MS).toISOString();
+  await restNonce("oauth_consumed_nonces", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ nonce, exp: until })
+  }).catch(() => null);
+}
+
 function pendingFromPayload(payload, state) {
   return {
     state,
@@ -296,7 +371,7 @@ function startConnect(input) {
   };
 }
 
-function takePending(state, tenantId, userId) {
+async function takePending(state, tenantId, userId) {
   prune();
   if (!tenantId || !userId) return { ok: false, error: "tenant_user_required" };
   const verified = verifyState(state);
@@ -304,7 +379,7 @@ function takePending(state, tenantId, userId) {
   const p = verified.payload;
   if (p.tenantId !== tenantId) return { ok: false, error: "tenant_mismatch" };
   if (p.userId !== userId) return { ok: false, error: "user_mismatch" };
-  if (consumed.has(p.nonce)) return { ok: false, error: "invalid_state" };
+  if (await nonceConsumedAsync(p.nonce)) return { ok: false, error: "invalid_state" };
   const rec = pending.get(p.nonce) || pendingFromPayload(p, state);
   if (!rec || !rec.verifier) return { ok: false, error: "invalid_state" };
   if (rec.expires < Date.now()) {
@@ -312,7 +387,7 @@ function takePending(state, tenantId, userId) {
     return { ok: false, error: "expired_state" };
   }
   pending.delete(p.nonce);
-  consumed.add(p.nonce);
+  await consumeNonceAsync(p.nonce, p.exp);
   return { ok: true, pending: rec };
 }
 
@@ -320,7 +395,7 @@ function peekPending(state) {
   prune();
   const verified = verifyState(state);
   if (!verified.ok) return null;
-  if (consumed.has(verified.payload.nonce)) return null;
+  if (nonceConsumed(verified.payload.nonce)) return null;
   return pending.get(verified.payload.nonce) || pendingFromPayload(verified.payload, state);
 }
 
@@ -379,7 +454,7 @@ function publicConnect(started) {
   };
 }
 
-function resetOAuth() { pending.clear(); handoff.clear(); consumed.clear(); }
+function resetOAuth() { pending.clear(); handoff.clear(); }
 
 module.exports = {
   PROVIDERS,

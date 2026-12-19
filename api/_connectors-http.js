@@ -36,17 +36,17 @@ async function readRaw(req, opts) {
   const hmac = opts && opts.hmac;
   if (typeof req.rawBody === "string" || Buffer.isBuffer(req.rawBody)) return Buffer.from(req.rawBody);
   if (typeof req.body === "string" || Buffer.isBuffer(req.body)) return Buffer.from(req.body);
-  if (req.body !== undefined && req.readableEnded) {
-    if (hmac) return null;
-    return Buffer.from(JSON.stringify(req.body || {}));
+  if (!req.readableEnded && req.readable !== false) {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    if (chunks.length) {
+      const raw = Buffer.concat(chunks);
+      req.rawBody = raw;
+      return raw;
+    }
   }
-  const chunks = [];
-  for await (const c of req) chunks.push(c);
-  if (chunks.length) return Buffer.concat(chunks);
-  if (req.body !== undefined) {
-    if (hmac) return null;
-    if (typeof req.body === "object") return Buffer.from(JSON.stringify(req.body || {}));
-  }
+  if (hmac) return null;
+  if (req.body !== undefined && typeof req.body === "object") return Buffer.from(JSON.stringify(req.body || {}));
   return Buffer.alloc(0);
 }
 

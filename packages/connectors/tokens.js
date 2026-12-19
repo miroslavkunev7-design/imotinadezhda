@@ -55,8 +55,8 @@ function psql(sql) {
   const url = process.env.DATABASE_URL || "";
   if (!url && !db) return { ok: false, missing: true };
   const args = url
-    ? ["psql", url, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", sql]
-    : ["sudo", "-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", sql];
+    ? ["psql", url, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "\t", "-c", sql]
+    : ["sudo", "-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "\t", "-c", sql];
   const r = spawnSync(args[0], args.slice(1), { encoding: "utf8" });
   if (r.error || r.status !== 0) return { ok: false, error: String(r.stderr || r.error || "").slice(0, 300) };
   return { ok: true, stdout: String(r.stdout || "") };
@@ -188,29 +188,15 @@ async function persist(row) {
     sqlText(row.provider) + "," + sqlText(row.provider) + ", 'connected', true) on conflict (id) do update set status = 'connected'" +
     " where public.connectors.tenant_id = " + sqlUuid(row.tenantId) + " and public.connectors.user_id = " + sqlUuid(row.userId)
   );
-  const existing = psql(
-    "select id from public.oauth_credentials where tenant_id = " + sqlUuid(row.tenantId) +
-    " and user_id = " + sqlUuid(row.userId) + " and provider = " + sqlText(row.provider) + " limit 1"
+  const local = psql(
+    "insert into public.oauth_credentials (tenant_id, connector_id, user_id, enc_access_token, enc_refresh_token, kms_key_id, expires_at, provider, refresh_lock_until, updated_at) values (" +
+    sqlUuid(row.tenantId) + "," + sqlUuid(connectorId) + "," + sqlUuid(row.userId) +
+    ", decode('" + hex + "','hex'), decode('" + hex + "','hex'), 'ted-oauth', " + sqlText(row.expires_at) + "::timestamptz, " +
+    sqlText(row.provider) + ", " + (row.refresh_lock_until ? sqlText(row.refresh_lock_until) + "::timestamptz" : "null") + ", now())" +
+    " on conflict (tenant_id, user_id, provider) do update set connector_id = excluded.connector_id, enc_access_token = excluded.enc_access_token, enc_refresh_token = excluded.enc_refresh_token, expires_at = excluded.expires_at, refresh_lock_until = excluded.refresh_lock_until, updated_at = now()"
   );
-  let local;
-  if (existing.ok && String(existing.stdout || "").trim()) {
-    local = psql(
-      "update public.oauth_credentials set connector_id = " + sqlUuid(connectorId) +
-      ", enc_access_token = decode('" + hex + "','hex'), enc_refresh_token = decode('" + hex + "','hex')" +
-      ", expires_at = " + sqlText(row.expires_at) + "::timestamptz, updated_at = now()" +
-      ", refresh_lock_until = " + (row.refresh_lock_until ? sqlText(row.refresh_lock_until) + "::timestamptz" : "null") +
-      " where tenant_id = " + sqlUuid(row.tenantId) + " and user_id = " + sqlUuid(row.userId) +
-      " and provider = " + sqlText(row.provider)
-    );
-  } else {
-    local = psql(
-      "insert into public.oauth_credentials (tenant_id, connector_id, user_id, enc_access_token, enc_refresh_token, kms_key_id, expires_at, provider, refresh_lock_until) values (" +
-      sqlUuid(row.tenantId) + "," + sqlUuid(connectorId) + "," + sqlUuid(row.userId) +
-      ", decode('" + hex + "','hex'), decode('" + hex + "','hex'), 'ted-oauth', " + sqlText(row.expires_at) + "::timestamptz, " +
-      sqlText(row.provider) + ", " + (row.refresh_lock_until ? sqlText(row.refresh_lock_until) + "::timestamptz" : "null") + ")"
-    );
-  }
   if (local && local.ok) return;
+  if (local && !local.missing && local.error) throw new Error("oauth_persist_failed:" + local.error);
   const found = await sbRest(
     "oauth_credentials?tenant_id=eq." + encodeURIComponent(row.tenantId) +
     "&user_id=eq." + encodeURIComponent(row.userId) +
@@ -229,16 +215,19 @@ async function persist(row) {
     refresh_lock_until: row.refresh_lock_until || null
   };
   if (found.ok && Array.isArray(found.json) && found.json[0]) {
-    await sbRest(
+    const patched = await sbRest(
       "oauth_credentials?id=eq." + encodeURIComponent(found.json[0].id) +
       "&tenant_id=eq." + encodeURIComponent(row.tenantId) +
-      "&user_id=eq." + encodeURIComponent(row.userId),
+      "&user_id=eq." + encodeURIComponent(row.userId) +
+      "&provider=eq." + encodeURIComponent(row.provider),
       { method: "PATCH", body: JSON.stringify(body) }
-    ).catch(() => null);
+    );
+    if (!patched.ok && !patched.missing) throw new Error("oauth_persist_failed");
     return;
   }
-  await sbRest("connectors", {
+  await sbRest("connectors?on_conflict=id", {
     method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
     body: JSON.stringify({
       id: connectorId,
       tenant_id: row.tenantId,
@@ -248,8 +237,16 @@ async function persist(row) {
       status: "connected",
       is_core: true
     })
-  }).catch(() => null);
-  await sbRest("oauth_credentials", { method: "POST", body: JSON.stringify(body) }).catch(() => null);
+  });
+  const upserted = await sbRest("oauth_credentials?on_conflict=tenant_id,user_id,provider", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify(body)
+  });
+  if (!upserted.ok && !upserted.missing) {
+    const retry = await sbRest("oauth_credentials", { method: "POST", body: JSON.stringify(body) });
+    if (!retry.ok && !retry.missing) throw new Error("oauth_persist_failed");
+  }
 }
 
 async function persistDelete(ctx, provider) {

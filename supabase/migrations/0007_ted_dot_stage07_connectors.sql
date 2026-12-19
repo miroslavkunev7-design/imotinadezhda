@@ -10,6 +10,16 @@ alter table public.connectors add column if not exists is_core bool default fals
 create index if not exists idx_oauth_credentials_tenant_user_provider
   on public.oauth_credentials (tenant_id, user_id, provider);
 
+create unique index if not exists uq_oauth_credentials_tenant_user_provider
+  on public.oauth_credentials (tenant_id, user_id, provider);
+
+create table if not exists public.oauth_consumed_nonces (
+  nonce text primary key,
+  exp timestamptz not null
+);
+revoke all on public.oauth_consumed_nonces from authenticated, anon;
+grant all on public.oauth_consumed_nonces to service_role;
+
 -- Encrypted token columns stay unreadable to authenticated / anon.
 revoke all on public.oauth_credentials from authenticated, anon;
 grant select (id, tenant_id, connector_id, user_id, kms_key_id, expires_at, created_at, provider, scopes, updated_at)

@@ -26664,6 +26664,15 @@ async function handler(req, res) {
     res.end(JSON.stringify(body2));
   };
   if (req.method === "OPTIONS") return send({}, 204);
+  /* Preserve exact request bytes for GitHub webhook HMAC before any JSON parse. */
+  if (/[?&]action=github_webhook(?:&|$)/.test(req.url || "") && req.rawBody == null && req.readableEnded !== true) {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    req.rawBody = Buffer.concat(chunks);
+    if (req.rawBody.length) {
+      try { req.body = JSON.parse(req.rawBody.toString("utf8")); } catch (e) { req.body = req.rawBody.toString("utf8"); }
+    }
+  }
   /* Stage 05: marketplace / connectors / OAuth / skills on the existing Hobby function. */
   try {
     const GWHTTP = require("./_gateway-http.js");

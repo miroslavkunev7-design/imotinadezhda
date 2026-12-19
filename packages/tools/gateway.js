@@ -615,7 +615,7 @@ async function finishOAuth(ctx, input) {
     const held = OAUTH.takeHandoff(src.state);
     if (held.ok) code = held.code;
   }
-  const taken = OAUTH.takePending(src.state, ctx.tenantId, ctx.userId);
+  const taken = await OAUTH.takePending(src.state, ctx.tenantId, ctx.userId);
   if (!taken.ok) return taken;
   const rec = taken.pending;
   if (!code) return { ok: false, error: "oauth_exchange_failed" };
