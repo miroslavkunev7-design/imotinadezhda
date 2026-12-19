@@ -1,6 +1,7 @@
 // Standalone Ted Dot runtime. Does not replace Vercel api/voice.js until this server is deployed.
 // Routes: GET /api/stream/:taskId, WS /api/control, POST /api/tasks, voice demux,
-// GET /api/marketplace, POST /api/connectors/:id/connect, GET /api/skills.
+// GET /api/marketplace, POST /api/connectors/:id/connect, GET /api/skills,
+// POST /api/connectors/exec, POST /api/github/webhook, GET /api/oauth/callback.
 "use strict";
 
 const http = require("http");
@@ -68,6 +69,21 @@ function createServer(opts) {
       if (url.pathname === "/api/skills") {
         req.url = "/api/skills?action=skills" + (url.search ? "&" + url.search.slice(1) : "");
         return require("../../api/_gateway-http.js").handle(req, res, { action: "skills", allowStdio: true });
+      }
+      if (url.pathname === "/api/connectors/exec" || url.pathname === "/api/connectors/core") {
+        const action = url.pathname === "/api/connectors/core" ? "core_connectors" : "connector_exec";
+        req.url = url.pathname + "?action=" + encodeURIComponent(action) + (url.search ? "&" + url.search.slice(1) : "");
+        return require("../../api/_connectors-http.js").handle(req, res, { action });
+      }
+      if (url.pathname === "/api/oauth/callback" || url.pathname === "/api/oauth/revoke") {
+        const action = url.pathname === "/api/oauth/revoke" ? "oauth_revoke" : "oauth_callback";
+        req.url = url.pathname + "?action=" + encodeURIComponent(action) + (url.search ? "&" + url.search.slice(1) : "");
+        if (action === "oauth_callback") return require("../../api/_gateway-http.js").handle(req, res, { action });
+        return require("../../api/_connectors-http.js").handle(req, res, { action });
+      }
+      if (url.pathname === "/api/github/webhook") {
+        req.url = "/api/github/webhook?action=github_webhook" + (url.search ? "&" + url.search.slice(1) : "");
+        return require("../../api/_connectors-http.js").handle(req, res, { action: "github_webhook" });
       }
       if (url.pathname === "/api/rules" || url.pathname === "/api/vault" || url.pathname === "/api/audit" || url.pathname === "/api/draft_message") {
         const action = url.pathname === "/api/draft_message" ? (req.method === "POST" && url.searchParams.get("send") === "1" ? "draft_send" : "draft_message")

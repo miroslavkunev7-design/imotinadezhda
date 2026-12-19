@@ -26664,6 +26664,15 @@ async function handler(req, res) {
     res.end(JSON.stringify(body2));
   };
   if (req.method === "OPTIONS") return send({}, 204);
+  /* Preserve exact request bytes for GitHub webhook HMAC before any JSON parse. */
+  if (/[?&]action=github_webhook(?:&|$)/.test(req.url || "") && req.rawBody == null && req.readableEnded !== true) {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    req.rawBody = Buffer.concat(chunks);
+    if (req.rawBody.length) {
+      try { req.body = JSON.parse(req.rawBody.toString("utf8")); } catch (e) { req.body = req.rawBody.toString("utf8"); }
+    }
+  }
   /* Stage 05: marketplace / connectors / OAuth / skills on the existing Hobby function. */
   try {
     const GWHTTP = require("./_gateway-http.js");
@@ -26674,6 +26683,11 @@ async function handler(req, res) {
     const SHTTP = require("./_safety-http.js");
     if (SHTTP.matchesToolsAction(req)) return SHTTP.handle(req, res);
   } catch (e) { /* keep CRM tools path if the safety module is unavailable */ }
+  /* Stage 07: Gmail / Calendar / Drive / GitHub / Notion on the same Hobby function. */
+  try {
+    const CHTTP = require("./_connectors-http.js");
+    if (CHTTP.matchesToolsAction(req)) return CHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the connectors module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);

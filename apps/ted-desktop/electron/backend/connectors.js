@@ -37,9 +37,13 @@ const SPEC = {
   "audit": {}, "draft_message": { channel: S(20), recipients: S(200), to: S(200), subject: S(200), body: text },
   "draft_send": { approvalId: S(80) }, "classify": { tool: S(120) }, "guard": { tool: S(120) },
   "approval_decide": { approvalId: S(80), decision: S(20) },
+  "core_connectors": {}, "core_connectors_register": {},
+  "connector_exec": { provider: S(40), op: S(40), connector_op: S(40), approvalId: S(80), args: json(50000) },
+  "oauth_revoke": { provider: S(40) }, "oauth_start": { provider: S(40), id: S(80) },
 };
 const GATEWAY = new Set(["marketplace", "skills", "connector_connect", "connector_health", "connector_uninstall", "mcp_register", "skill_install",
-  "rules", "rules_save", "rules_delete", "vault", "vault_list", "vault_put", "vault_get", "vault_delete", "audit", "draft_message", "draft_send", "classify", "guard", "approval_decide"]);
+  "rules", "rules_save", "rules_delete", "vault", "vault_list", "vault_put", "vault_get", "vault_delete", "audit", "draft_message", "draft_send", "classify", "guard", "approval_decide",
+  "core_connectors", "core_connectors_register", "connector_exec", "oauth_revoke", "oauth_start"]);
 export const CONNECTOR_ACTIONS = Object.keys(SPEC);
 // действия, които правят нещо навън: ако връзката прекъсне след изпращане, не е ясно дали са изпълнени
 const OUTWARD = new Set(["email.test", "meta.publish", "tg.send", "hooks.test", "hooks.run", "mcp.call"]);

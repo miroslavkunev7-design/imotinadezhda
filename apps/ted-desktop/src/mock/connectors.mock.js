@@ -5,7 +5,8 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const ACTIONS = ["list", "check", "email.providers", "email.get", "email.set", "email.test", "email.delete", "meta.connect", "meta.select", "meta.posts", "meta.publish", "meta.disconnect",
   "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "oai.connect", "oai.disconnect", "ant.connect", "ant.disconnect", "sites.list", "sites.forget",
   "marketplace", "skills", "connector_connect", "connector_health", "connector_uninstall", "mcp_register", "skill_install",
-  "rules", "rules_save", "rules_delete", "vault", "vault_list", "vault_put", "vault_get", "vault_delete", "audit", "draft_message", "draft_send", "classify", "guard", "approval_decide"];
+  "rules", "rules_save", "rules_delete", "vault", "vault_list", "vault_put", "vault_get", "vault_delete", "audit", "draft_message", "draft_send", "classify", "guard", "approval_decide",
+  "core_connectors", "core_connectors_register", "connector_exec", "oauth_revoke", "oauth_start"];
 const PROVIDERS = [
   { id: "gmail", name: "Gmail", hint: "Нужна е „Парола за приложение“ (Google акаунт → Сигурност → Потвърждаване в 2 стъпки → Пароли за приложения). Обикновената парола не работи." },
   { id: "abv", name: "ABV.bg", hint: "Паролата на пощата. Ако имате двустепенна защита – парола за приложения от настройките на ABV." },
@@ -232,6 +233,11 @@ export function createMockConnectors({ onCall } = {}) {
       case "classify": return { ok: true, decision: "ask", tool: a.tool };
       case "guard": return { ok: false, error: "approval_required", needs_approval: true };
       case "approval_decide": return { ok: true, state: a.decision === "deny" ? "aborted" : "resumed" };
+      case "core_connectors": return { ok: true, connected: [], env: {}, tools: [] };
+      case "core_connectors_register": return { ok: true, installed: [] };
+      case "connector_exec": return { ok: false, error: "approval_required", needs_approval: true, card: { type: "DraftApproval", kind: a.provider || "email", approvalId: "core-mock" } };
+      case "oauth_revoke": return { ok: true, revoked: true, provider: a.provider };
+      case "oauth_start": return { ok: true, provider: a.provider || "google", name: a.provider || "Google", authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&code_challenge_method=S256&code_challenge=mockchallengevalue0123456789abcdef&state=mockstate0123456789abcdef", state: "mockstate0123456789abcdef", nonce: "mocknonce012345", code_challenge: "mockchallengevalue0123456789abcdef", code_challenge_method: "S256" };
       default: return no("Невалидно действие.", "invalid");
     }
   }

@@ -15,7 +15,7 @@ async function gateway(action, body) {
 
 export default function ConnectCard({ provider, name, onDone }) {
   const [st, setSt] = useState({ status: "idle", error: "", start: null });
-  const label = name || (provider === "notion" ? "Notion" : provider) || "конектор";
+  const label = name || (provider === "notion" ? "Notion" : provider === "google" ? "Google" : provider === "github" ? "GitHub" : provider) || "конектор";
 
   async function start() {
     setSt({ status: "loading", error: "", start: null });

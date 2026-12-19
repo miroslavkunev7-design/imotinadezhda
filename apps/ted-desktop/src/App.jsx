@@ -32,7 +32,7 @@ import AgentSteps from "./components/agent/AgentSteps.jsx";
 import { ThinkingLine } from "./components/agent/AgentSteps.jsx";
 import ApprovalCard from "./components/agent/ApprovalCard.jsx";
 import ConnectCard from "./components/ConnectCard.jsx";
-import DraftMessageCard from "./components/DraftMessageCard.jsx";
+import DraftApprovalCard from "./components/DraftApprovalCard.jsx";
 import SecureFormCard from "./components/SecureFormCard.jsx";
 import ConsentModal from "./components/agent/ConsentModal.jsx";
 import FileCard from "./components/agent/FileCard.jsx";
@@ -1903,15 +1903,47 @@ function App({ user, remembered, onLogout }) {
         })()))}
         {dbApprovals.length ? <div className="ap-stack" data-testid="db-approvals">{dbApprovals.map((ap) => <ApprovalCard key={ap.id} approval={{ ...(ap.action && typeof ap.action === "object" ? ap.action : {}), id: ap.id, state: ap.state, expires_at: ap.expires_at, fromDb: true, title: (ap.action && ap.action.title) || "Чака одобрение" }} busy={approvalBusy === ap.id} onDecide={(d) => decide("db", { ...ap, fromDb: true }, d)} />)}</div> : null}
         {chat.connect ? <ConnectCard provider={chat.connect.provider || "notion"} name={chat.connect.name || "Notion"} /> : null}
-        {chat.draft ? <DraftMessageCard draft={chat.draft} onDecide={async (d) => {
+        {chat.draft ? <DraftApprovalCard draft={chat.draft} onDecide={async (d) => {
           const approvalId = chat.draft && (chat.draft.approvalId || chat.draft.id);
           try {
             if (ted && ted.connectors && typeof ted.connectors.call === "function" && approvalId) {
               await ted.connectors.call({ action: "approval_decide", approvalId, decision: d === "allow" ? "allow" : "deny" });
-              if (d === "allow") await ted.connectors.call({ action: "draft_send", approvalId });
+              if (d === "allow") {
+                const kind = chat.draft.kind || (chat.draft.type === "DraftExternalMessage" ? "email" : chat.draft.channel) || "email";
+                if (kind === "email" || kind === "gmail") {
+                  await ted.connectors.call({ action: "connector_exec", provider: "gmail", op: "send", approvalId, args: { approvalId } });
+                } else if (kind === "calendar") {
+                  await ted.connectors.call({ action: "connector_exec", provider: "calendar", op: chat.draft.op || "create", approvalId, args: chat.draft });
+                } else if (kind === "github") {
+                  await ted.connectors.call({ action: "connector_exec", provider: "github", op: chat.draft.op || "pr_comment", approvalId, args: chat.draft });
+                } else if (kind === "drive") {
+                  await ted.connectors.call({ action: "connector_exec", provider: "drive", op: chat.draft.op || (chat.draft.id && chat.draft.name ? "rename" : "upload"), approvalId, args: chat.draft });
+                } else if (kind === "notion") {
+                  await ted.connectors.call({ action: "connector_exec", provider: "notion", op: chat.draft.op || (chat.draft.id ? "update" : "create"), approvalId, args: chat.draft });
+                }
+              }
             }
           } catch (e) { /* card stays visible if the server is unavailable */ }
           if (d === "deny") toast("Черновата е отказана. Повторен опит не се пуска сам.");
+        }} onEdit={async (next) => {
+          try {
+            if (!(ted && ted.connectors && typeof ted.connectors.call === "function")) return;
+            const kind = next.kind || next.channel || "email";
+            let r = null;
+            if (kind === "email" || kind === "gmail" || next.type === "DraftExternalMessage") {
+              r = await ted.connectors.call({ action: "draft_message", channel: "email", recipients: next.recipients, subject: next.subject, body: next.body });
+            } else if (kind === "calendar") {
+              r = await ted.connectors.call({ action: "connector_exec", provider: "calendar", op: next.op || "create", args: { summary: next.summary || next.subject, description: next.description || next.body, start: next.start, end: next.end, calendarId: next.calendarId } });
+            } else if (kind === "github") {
+              r = await ted.connectors.call({ action: "connector_exec", provider: "github", op: next.op || "pr_comment", args: { repo: next.repo, number: next.number, body: next.body } });
+            } else if (kind === "drive") {
+              r = await ted.connectors.call({ action: "connector_exec", provider: "drive", op: next.op || (next.id && next.name ? "rename" : "upload"), args: { id: next.id, name: next.name || next.subject, content: next.content || next.body, mimeType: next.mimeType, parents: next.parents } });
+            } else if (kind === "notion") {
+              r = await ted.connectors.call({ action: "connector_exec", provider: "notion", op: next.op || (next.id ? "update" : "create"), args: { id: next.id, title: next.title || next.subject, page_id: next.page_id, properties: next.properties, children: next.children } });
+            }
+            const card = r && (r.card || (r.approval && { approvalId: r.approval.id, kind }));
+            if (card) updChat(chat.id, (c) => ({ ...c, draft: Object.assign({}, card, { kind: kind === "gmail" ? "email" : kind, approvalId: card.approvalId || (r.approval && r.approval.id) }) }));
+          } catch (e) { /* keep the previous card if edit cannot persist */ }
         }} /> : null}
         {chat.secureForm ? <SecureFormCard kind={chat.secureForm.kind} label={chat.secureForm.label} onSave={async (payload) => {
           if (!(ted && ted.connectors && typeof ted.connectors.call === "function")) return { ok: false, error: "Vault не е достъпен." };

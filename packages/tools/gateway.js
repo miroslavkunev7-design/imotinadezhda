@@ -615,7 +615,7 @@ async function finishOAuth(ctx, input) {
     const held = OAUTH.takeHandoff(src.state);
     if (held.ok) code = held.code;
   }
-  const taken = OAUTH.takePending(src.state, ctx.tenantId, ctx.userId);
+  const taken = await OAUTH.takePending(src.state, ctx.tenantId, ctx.userId);
   if (!taken.ok) return taken;
   const rec = taken.pending;
   if (!code) return { ok: false, error: "oauth_exchange_failed" };
@@ -643,8 +643,15 @@ async function finishOAuth(ctx, input) {
       access_token: j.access_token,
       refresh_token: j.refresh_token || "",
       token_type: j.token_type || "bearer",
-      expires_in: j.expires_in || 3600
+      expires_in: j.expires_in || 3600,
+      installation_id: src.installation_id || src.installationId || j.installation_id || ""
     };
+    try {
+      const CORE = require("../connectors/index.js");
+      if (CORE && typeof CORE.rememberGatewayTokens === "function") {
+        await CORE.rememberGatewayTokens({ tenantId: rec.tenantId, userId: rec.userId }, rec.provider, tokens);
+      }
+    } catch (e) { /* Stage 07 store is optional for Stage 05 Notion handoff */ }
   } catch (e) {
     return { ok: false, error: "oauth_exchange_failed" };
   }

@@ -7,6 +7,7 @@ import { BROWSE_DEF } from "../../lib/consts.js";
 import { fmtDate } from "../../lib/format.js";
 import Connectors from "./Connectors.jsx";
 import MarketplacePage from "./MarketplacePage.jsx";
+import CoreConnectors from "../Connectors.jsx";
 
 // The real connections of the program (ChatGPT „Plugins“). Every status comes from a real request or setting;
 // „Свържи/Прекъсни“ only where the program can really connect or disconnect.
@@ -49,6 +50,7 @@ export function PluginList({ pl }) {
       <button className="b" onClick={pl.checkCal} disabled={pl.cal.status === "loading"}><Icon n="refresh" />Провери</button></div>
     </div>
     <MarketplacePage />
+    <CoreConnectors />
     <Connectors />
     <div className="info">Тук са истинските връзки на програмата. Marketplace ползва /api/tools; ако gateway още не е наличен, CRM конекторите отдолу работят както досега. Ролите на Тед са в „Агенти“.</div>
   </>;
