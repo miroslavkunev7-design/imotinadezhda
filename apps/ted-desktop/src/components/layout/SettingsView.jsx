@@ -7,6 +7,7 @@ import { fmtDate, fmtSize, initials } from "../../lib/format.js";
 import { openCrm } from "../Cards.jsx";
 import { PluginList } from "./PluginsPage.jsx";
 import MemoryPanel from "../MemoryPanel.jsx";
+import BillingPage from "./BillingPage.jsx";
 import RulesSettings from "./RulesSettings.jsx";
 import { IS_MAC, OS, PRODUCT, kb } from "../../lib/os.js";
 
@@ -20,7 +21,7 @@ const THEMES = [
 // Settings in the order of the ChatGPT app (refs 08–12). Every 0.1.2 pane keeps its data-pane key; new ones are added.
 export const SET_GROUPS = [
   { name: "Направете Тед по ваш избор", rows: [["personal", "sliders", "Персонализиране"], ["memory", "bookmark", "Памет"], ["apps", "plug", "Плъгини"]] },
-  { name: "Акаунт", rows: [["account", "mail", "Имейл"], ["chatgpt", "link", "ChatGPT акаунт"], ["usage", "sheet", "Използване и лимити"]] },
+  { name: "Акаунт", rows: [["account", "mail", "Имейл"], ["billing", "sheet", "План и разходи на Тед"], ["chatgpt", "link", "ChatGPT акаунт"], ["usage", "sheet", "Използване и лимити"]] },
   { name: "Тема", rows: [["theme", "moon", "Външен вид"], ["accent", "palette", "Акцентен цвят"]] },
   { name: "Настройки на приложението", rows: [["general", "gear", "Общи"], ["model", "bot", "Модел"], ["notify", "bell", "Известия"], ["voice", "speaker", "Глас"], ["dict", "mic", "Диктовка"], ["safety", "shield", "Безопасност"],
     ["security", "lock", "Сигурност и вход"], ["browser", "globe", "Браузър"], ["storage", "archive", "Съхранение"], ["data", "table", "Контрол на данните"]] },
@@ -272,6 +273,7 @@ export default function SettingsView(p) {
         </>}
         <div className="rg-na"><span>ℹ️</span><span>{RG_LIMITS}</span></div>
       </>}
+      {tab === "billing" && <BillingPage />}
       {tab === "usage" && <>
         <H k="usage" lead="Лимитите на Real GPT са тези на вашия ChatGPT план." />
         <Opt title="Използване на ChatGPT плана" sub="Страницата за лимити в ChatGPT (отваря се в браузъра)"><button className="b" onClick={manageUsage}><Icon n="external" />Управление на лимита</button></Opt>

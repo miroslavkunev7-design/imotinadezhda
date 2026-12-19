@@ -53,6 +53,7 @@ function createOpenAIProvider(opts) {
       messages: toMessages(r),
       temperature: r.temperature == null ? 0.3 : r.temperature
     };
+    if (r.maxTokens) body.max_tokens = r.maxTokens;
     if (r.tools && r.tools.length) {
       body.tools = r.tools.map((t) => t.function ? t : { type: "function", function: { name: t.name, description: t.description, parameters: t.parameters || { type: "object", properties: {} } } });
       body.tool_choice = "auto";

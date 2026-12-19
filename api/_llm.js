@@ -16,6 +16,7 @@ const E = (k) => process.env[k] || "";
 const GEM = require("./_gem.js");
 const OAI = require("./_openai.js");
 const ANT = require("./_anthropic.js");
+const BILLING = require("../packages/billing/index.js");
 const AI = require("../packages/ai/index.js");
 /* Vercel AI Gateway (кредити във Vercel): OpenAI-съвместим адрес, модели "anthropic/…", "openai/…" */
 /* официалното име е AI_GATEWAY_API_KEY; AI_GATEWAY_KEY/AI_GATEWAY_URL може да са останали от старата Lovable връзка – ползват се последни и само към vercel.sh */
@@ -75,6 +76,11 @@ const antConv = (msgs) => msgs.map((m) => { const c = []; (m.files || []).forEac
 
 /* ---- общ цикъл. msgs: [{role:'user'|'assistant', text, files:[{mime,data}]}], tools: Gemini declarations, run(call{name,args}) → резултат ---- */
 async function chat(model, opts) {
+  if (BILLING.enabled()) {
+    const ctx = BILLING.context() || opts;
+    BILLING.ids(ctx);
+    return BILLING.scoped(ctx, () => chatCore(model, opts));
+  }
   const started = Date.now();
   try {
     const text = await chatCore(model, opts);
@@ -111,6 +117,7 @@ async function logChatUsage(model, opts, started, text, err) {
   } catch (e) { /* usage logging must never break the chat response */ }
 }
 async function chatCore(model, opts) {
+  const hold = (input,cap) => BILLING.llm(BILLING.context(),model.api || model.id,input,cap,model.provider,opts.taskClass);
   const { system, msgs, tools, run, maxSteps = 10, budgetMs = 38000, temperature = 0.3 } = opts;
   const t0 = Date.now();
   const stop = (step) => step === maxSteps - 1 || Date.now() - t0 > budgetMs;
@@ -165,10 +172,12 @@ async function chatCore(model, opts) {
     for (let step = 0; step < maxSteps; step++) {
       const last = stop(step) && step > 0; if (last) input.push({ role: "user", content: STOP });
       const body = Object.assign({ model: model.api || model.id, instructions: system, input, store: false, include: ["reasoning.encrypted_content"], reasoning: { effort: model.effort || "low" }, max_output_tokens: 8000 }, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }, sid ? { safety_identifier: sid } : {});
+      const settle = await hold(body,8000);
       let j;
       try { j = await OAI.call(model.key, "/responses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: Math.max(5000, deadline - Date.now()), what: model.name, fetch: opts.fetch }); }
       catch (e) { const er = new Error(e.message); er.quota = !!e.quota; er.oai = e.code || "error"; throw er; }
       opts.onModel && opts.onModel(model.id);
+      if (settle) await settle(j);
       const out = Array.isArray(j.output) ? j.output : [];
       const calls = out.filter((o) => o && o.type === "function_call");
       if (!calls.length) {
@@ -190,10 +199,12 @@ async function chatCore(model, opts) {
     let noFb = false;
     for (let step = 0; step < maxSteps; step++) {
       const last = stop(step) && step > 0; if (last) conv[conv.length - 1].content.push({ type: "text", text: STOP });
+      const settle = await hold({system,conv,atools},16000);
       let j;
       try { j = await ANT.message(model.key, model.api || model.id, Object.assign({ max_tokens: 16000, system, messages: conv }, last || !atools.length ? {} : { tools: atools }), { fetch: opts.fetch, timeoutMs: Math.max(5000, deadline - Date.now()), what: model.name, noFallback: noFb, onNoFallback: () => { noFb = true; } }); }
       catch (e) { const er = new Error(e.message); er.quota = !!e.quota; er.oai = e.code || "error"; throw er; }
       opts.onModel && opts.onModel(model.id);
+      if (settle) await settle(j);
       if (j.stop_reason === "refusal") return ANT.refusalText(j);
       const content = Array.isArray(j.content) ? j.content : [], uses = content.filter((c) => c.type === "tool_use");
       if (!uses.length || j.stop_reason !== "tool_use") return content.filter((c) => c.type === "text").map((c) => c.text).join("").trim();
@@ -209,8 +220,10 @@ async function chatCore(model, opts) {
     const atools = tools.map((t) => ({ name: t.name, description: t.description, input_schema: toSchema(t.parameters) || { type: "object", properties: {} } }));
     for (let step = 0; step < maxSteps; step++) {
       const last = stop(step) && step > 0; if (last) conv[conv.length - 1].content.push({ type: "text", text: STOP });
+      const settle = await hold({system,conv,atools},4096);
       const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify(Object.assign({ model: model.id, max_tokens: 4096, system, messages: conv, temperature }, last || !atools.length ? {} : { tools: atools })) });
       const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || "HTTP " + r.status);
+      if (settle) await settle(j);
       const content = j.content || [], uses = content.filter((c) => c.type === "tool_use");
       if (!uses.length) return content.filter((c) => c.type === "text").map((c) => c.text).join("").trim();
       conv.push({ role: "assistant", content });
@@ -232,11 +245,13 @@ async function chatCore(model, opts) {
   const otools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: toSchema(t.parameters) || { type: "object", properties: {} } } }));
   for (let step = 0; step < maxSteps; step++) {
     const last = stop(step) && step > 0; if (last) conv.push({ role: "user", content: STOP });
-    const payload = JSON.stringify(Object.assign({ model: model.id, messages: conv, temperature }, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }));
+    const payload = JSON.stringify(Object.assign({ model: model.id, messages: conv, temperature }, BILLING.enabled() ? {max_tokens:4096} : {}, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }));
+    const settle = await hold(payload,4096);
     let r = await fetch(base + "/chat/completions", { method: "POST", headers, body: payload });
     /* AI Gateway: ако старият ключ е невалиден, опитваме с OIDC токена на проекта */
     if (model.provider === "gateway" && (r.status === 401 || r.status === 403) && E("VERCEL_OIDC_TOKEN") && headers.Authorization !== "Bearer " + E("VERCEL_OIDC_TOKEN")) { headers.Authorization = "Bearer " + E("VERCEL_OIDC_TOKEN"); r = await fetch(base + "/chat/completions", { method: "POST", headers, body: payload }); }
     const j = await r.json().catch(() => ({})); if (!r.ok) { const er = new Error(String((j.error && (j.error.message || j.error)) || "HTTP " + r.status)); er.quota = r.status === 429 || r.status === 402; throw er; }
+    if (settle) await settle(j);
     const msg = ((j.choices || [])[0] || {}).message || {}; const calls = msg.tool_calls || [];
     if (!calls.length) return String(msg.content || "").trim();
     conv.push({ role: "assistant", content: msg.content || null, tool_calls: calls });

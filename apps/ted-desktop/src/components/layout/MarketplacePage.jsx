@@ -49,7 +49,11 @@ export default function MarketplacePage() {
     e.preventDefault();
     const url = String(mcpUrl || "").trim();
     if (!url || !mcpForm) return;
-    await gatewayCall("mcp_register", { name: mcpForm.name, url });
+    const result = await gatewayCall("mcp_register", { name: mcpForm.name, provider: mcpForm.provider, url, confirmed: true });
+    if (!result?.ok) {
+      setSt(s => ({ ...s, error: result?.error || "Връзката не е потвърдена." }));
+      return;
+    }
     setMcpForm(null);
     setMcpUrl("");
     load();
@@ -70,12 +74,12 @@ export default function MarketplacePage() {
       <div className="cn-h"><div><h2>Marketplace</h2><p>MCP конектори, OAuth карти и Skill пакети. Health-check е реална initialize/tools заявка.</p></div>
         <button className="b" onClick={load}><Icon n="refresh" />Обнови</button></div>
       {st.status === "loading" ? <div className="empty"><i className="spin" /> Зареждам каталога…</div> : null}
-      {st.status === "fallback" ? <div className="info" data-testid="marketplace-fallback">{st.error}</div> : null}
+      {st.error ? <div className="info" data-testid="marketplace-fallback">{st.error}</div> : null}
       {connect ? <ConnectCard provider={connect.provider || "notion"} name={connect.name} onDone={() => { setConnect(null); load(); }} /> : null}
       {mcpForm ? (
         <form className="cn-inline" data-testid="marketplace-mcp-form" onSubmit={submitMcp}>
           <input className="inp" value={mcpUrl} onChange={(e) => setMcpUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" aria-label="HTTPS URL на MCP сървъра" />
-          <button className="b wine" type="submit">Добави MCP</button>
+          <button className="b wine" type="submit">Свържи {mcpForm.name}</button>
           <button className="b" type="button" onClick={() => setMcpForm(null)}>Отказ</button>
         </form>
       ) : null}

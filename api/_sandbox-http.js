@@ -150,6 +150,10 @@ async function handle(req, res, opts) {
       out = await proxyWorker(req, action, body, ctx);
       if (!out || out.unavailable) return send(res, 503, { ok: false, error: "worker_unavailable" });
     } else {
+      if (!["sandbox_status","cloud_computer","sandbox_sleep","desktop_status","takeover_handback"].includes(action) && ACTIONS.test(action)) {
+        const hold = await require("../packages/billing").reserve(ctx,"cloud");
+        if (hold?.soft) res.setHeader("X-Ted-Quota-Warning","cloud");
+      }
       out = await dispatch(ctx, action, body, q);
     }
     const status = out && out.ok === false && out.error === "not_found" ? 404
@@ -160,6 +164,7 @@ async function handle(req, res, opts) {
       : 200;
     return send(res, status, Object.assign({ ok: out && out.ok !== false }, out));
   } catch (e) {
+    if (e.billing) return send(res,e.status,require("../packages/billing").errorBody(e));
     const code = e && e.code;
     return send(res, code === "path_traversal" || code === "ssrf" ? 403 : 500, { ok: false, error: code || "sandbox_error" });
   }

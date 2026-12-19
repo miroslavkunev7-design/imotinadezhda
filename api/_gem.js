@@ -101,8 +101,15 @@ function genConfig(model, gc, opts) {
   return c;
 }
 async function post(model, body, ms) {
+  const billing = require("../packages/billing");
+  let settle;
+  if (billing.context() && billing.enabled()) {
+    body.generationConfig.maxOutputTokens ||= 4096;
+    settle = await billing.llm(billing.context(),model,body,body.generationConfig.maxOutputTokens,"gemini");
+  }
   const r = await fetch(BASE + "/models/" + model + ":generateContent?key=" + encodeURIComponent(KEY()), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(3000, ms || 55000)) });
   const j = await r.json().catch(() => ({}));
+  if (r.ok && settle) await settle(j);
   return { r, j };
 }
 /* една заявка с автоматично минаване по моделите. body.generationConfig се донастройва за всеки модел.
@@ -122,7 +129,7 @@ async function request(body, opts) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const left = deadline - Date.now(); if (left < 2500) break;
       let r, j;
-      try { ({ r, j } = await post(model, b, left)); } catch (e) { last = { kind: "busy", msg: String(e.message || e) }; tried.push(model + ": " + last.msg.slice(0, 80)); break; }
+      try { ({ r, j } = await post(model, b, left)); } catch (e) { if (e.billing) throw e; last = { kind: "busy", msg: String(e.message || e) }; tried.push(model + ": " + last.msg.slice(0, 80)); break; }
       if (r.ok) {
         const c = (j.candidates || [])[0];
         if (!c && j.promptFeedback && j.promptFeedback.blockReason) { const e = new Error("Заявката е блокирана от Google (" + j.promptFeedback.blockReason + ")"); e.status = 400; throw e; }

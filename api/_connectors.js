@@ -5,7 +5,7 @@ const SBENV = require("./_supabase-env.js");
 //    Graph API Explorer – без собствено Meta приложение. Ако във Vercel има FB_APP_ID + FB_APP_SECRET, потребителският ключ се
 //    заменя с дълготраен (тогава и ключовете на страниците не изтичат).
 //  - n8n / Автоматизации: именувани webhook адреси (само https, без вътрешни мрежи, без пренасочвания), „Тест“ и „Пусни“.
-//  - Telegram бот: ключ от @BotFather → getMe; „Намери чата“ (getUpdates) само при натискане; изпращане. Без опашка, без webhook, без таймери.
+//  - Telegram бот: ключ от @BotFather → getMe; „Намери чата“ (getUpdates) само при натискане; изпращане. Опционален webhook с опашка през _billing-http.js.
 //  - MCP по линк: минимален клиент за MCP Streamable HTTP (JSON-RPC 2.0: initialize → notifications/initialized → tools/list / tools/call;
 //    отговор като application/json или text/event-stream; Mcp-Session-Id се пази между заявките в рамките на едно извикване).
 //  - Сайтове с вход: списък/забравяне на сайтовете в криптираната сесия на облачния браузър на Дот (api/_cloud-browser.js).
@@ -297,8 +297,10 @@ async function tgFindChat(uid) {
   await save(uid, "tg", Object.assign({}, o, { chat, at: Date.now() }));
   return { chat: pubChat(chat), bot: o.bot };
 }
-async function tgSend(uid, text) {
+async function tgSend(uid, text, expected) {
   const o = await tgOf(uid);
+  if (expected && (String(o.bot?.id) !== expected.bot || String(o.chat?.id) !== expected.chat))
+    throw new CErr("Връзката с чата е променена.",409);
   const t = clip(text, 4096).trim();
   if (!t) throw new CErr("Напишете текст на съобщението.", 400);
   if (!o.chat) throw new CErr("Ботът още не знае до кой чат да праща – пишете /start на бота и натиснете „Намери чата“.", 200);

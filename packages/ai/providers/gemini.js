@@ -61,6 +61,7 @@ function createGeminiProvider(opts) {
       contents: toContents(r),
       generationConfig: { temperature: r.temperature == null ? 0.3 : r.temperature }
     };
+    if (r.maxTokens) body.generationConfig.maxOutputTokens = r.maxTokens;
     if (r.system) body.system_instruction = { parts: [{ text: r.system }] };
     if (r.tools && r.tools.length) body.tools = [{ function_declarations: r.tools }];
     const { json } = await request(
