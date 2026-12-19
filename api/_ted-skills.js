@@ -1486,4 +1486,11 @@ async function audit(sb, user, tool, ok, ms, summary) {
   try { await sb.from("nd_audit").insert({ user_id: user.id, user_email: user.email || "", tool, ok, ms, summary: String(summary || "").slice(0, 300) }); } catch (e) {}
 }
 const SPEC = Object.entries(tools).map(([n, t]) => "- " + n + ": " + t.description).join("\n");
-module.exports = { tools, names: Object.keys(tools), SPEC, audit, ToolError, textPdf, linkFor: (d) => shortLink(d) };
+function skillCatalog() {
+  try { return require("../packages/skills/loader.js").catalog(); }
+  catch (e) { return Object.keys(tools).map((n) => ({ id: "crm:" + n, name: n, description: String(tools[n].description || "").slice(0, 240) })); }
+}
+function loadSkillPackage(id, request, ctx) {
+  return require("../packages/skills/loader.js").loadSkill(ctx || {}, id, request);
+}
+module.exports = { tools, names: Object.keys(tools), SPEC, audit, ToolError, textPdf, linkFor: (d) => shortLink(d), skillCatalog, loadSkillPackage };

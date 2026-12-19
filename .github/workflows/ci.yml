@@ -46,6 +46,9 @@ jobs:
       - name: Stage 04 memory engine, hybrid search, PII
         run: node tests/stage-04-memory.cjs
 
+      - name: Stage 05 tool gateway, skills, marketplace
+        run: node tests/stage-05-gateway.cjs
+
       - name: Existing API unit tests
         run: |
-          node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js
+          node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js api/_connectors.test.js

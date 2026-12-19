@@ -3,7 +3,8 @@
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const ACTIONS = ["list", "check", "email.providers", "email.get", "email.set", "email.test", "email.delete", "meta.connect", "meta.select", "meta.posts", "meta.publish", "meta.disconnect",
-  "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "oai.connect", "oai.disconnect", "ant.connect", "ant.disconnect", "sites.list", "sites.forget"];
+  "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "oai.connect", "oai.disconnect", "ant.connect", "ant.disconnect", "sites.list", "sites.forget",
+  "marketplace", "skills", "connector_connect", "connector_health", "connector_uninstall", "mcp_register", "skill_install"];
 const PROVIDERS = [
   { id: "gmail", name: "Gmail", hint: "Нужна е „Парола за приложение“ (Google акаунт → Сигурност → Потвърждаване в 2 стъпки → Пароли за приложения). Обикновената парола не работи." },
   { id: "abv", name: "ABV.bg", hint: "Паролата на пощата. Ако имате двустепенна защита – парола за приложения от настройките на ABV." },
@@ -54,6 +55,7 @@ export function createMockConnectors({ onCall } = {}) {
     sites: all ? [{ domain: "imot.bg", cookies: 6, current: true }, { domain: "olx.bg", cookies: 3, current: false }] : [],
     oai: all ? { key: "sk-proj-TESTtestTESTtest0000test1234", credits: "ok", at: Date.now() } : null,
     ant: all ? { key: "sk-ant-api03-TESTtestTESTtest0000test5678", credits: "ok", at: Date.now() } : null,
+    market: [],
   };
   const pubAnt = (o) => ({ key: maskAnt(o.key), models: ANT_MODELS.map((m) => m.name), credits: o.credits, note: o.credits === "empty" ? "В организацията на ключа няма кредити (Anthropic: credit balance too low) – тест." : "", at: o.at, checked: o.at });
   const pubOai = (o) => ({ key: maskKey(o.key), models: OAI_MODELS.map((m) => m.name), image: ["gpt-image-2.6-flare"], credits: o.credits, note: OAI_NOTE[o.credits] || "", at: o.at, checked: o.at });
@@ -187,6 +189,23 @@ export function createMockConnectors({ onCall } = {}) {
       case "ant.disconnect": st.ant = null; return { ok: true, disconnected: true };
       case "sites.list": return { ok: true, sites: clone(st.sites), url: st.sites[0] ? st.sites[0].domain : "" };
       case "sites.forget": st.sites = st.sites.filter((s) => s.domain !== a.domain); return { ok: true, sites: clone(st.sites), forgot: a.domain };
+      case "marketplace": return { ok: true, items: [
+        { id: "notion", kind: "oauth", name: "Notion", description: "OAuth 2.1 PKCE (тест)", provider: "notion", auth: "oauth" },
+        { id: "mcp-custom", kind: "mcp", name: "Custom MCP", description: "MCP по HTTPS без deploy (тест)", provider: "custom" }
+      ], installed: clone(st.market || []), adapters: { composio: false, pipedream: false } };
+      case "skills": return { ok: true, skills: [{ id: "notion-workspace", name: "Notion workspace", description: "Четене и писане в Notion след OAuth свързване" }] };
+      case "connector_connect": return { ok: true, provider: a.provider || "notion", name: "Notion", authorizeUrl: "https://api.notion.com/v1/oauth/authorize?response_type=code&code_challenge_method=S256&code_challenge=mockchallengevalue0123456789abcdef&state=mockstate0123456789abcdef&nonce=mocknonce012345", state: "mockstate0123456789abcdef", nonce: "mocknonce012345", code_challenge: "mockchallengevalue0123456789abcdef", code_challenge_method: "S256" };
+      case "mcp_register": {
+        st.market = st.market || [];
+        const rec = { id: "m" + Date.now(), name: a.name || "MCP", status: "connected", health: { ok: true, tools: 1 } };
+        st.market.push(rec); return { ok: true, server: rec };
+      }
+      case "connector_health": {
+        const m = (st.market || []).find((x) => x.id === a.id);
+        return m ? { ok: true, health: { ok: true, tools: 1, at: new Date().toISOString() } } : no("Няма такъв конектор.");
+      }
+      case "connector_uninstall": st.market = (st.market || []).filter((x) => x.id !== a.id); return { ok: true, id: a.id };
+      case "skill_install": return { ok: true, skill: { id: a.id, name: a.name, description: a.description } };
       default: return no("Невалидно действие.", "invalid");
     }
   }

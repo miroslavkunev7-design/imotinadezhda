@@ -1,0 +1,119 @@
+// Marketplace, connectors, OAuth and skills on existing Hobby functions.
+// Vercel: /api/tools?action=marketplace|connector_connect|connector_health|skills|...
+// Worker: GET /api/marketplace, POST /api/connectors/:id/connect
+"use strict";
+
+const TENANT = require("./_tenant-auth.js");
+const GW = require("../packages/tools/gateway.js");
+const SKILLS = require("../packages/skills/loader.js");
+
+function send(res, status, body) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(stripSecrets(body)));
+}
+
+function stripSecrets(value) {
+  if (Array.isArray(value)) return value.map(stripSecrets);
+  if (!value || typeof value !== "object") return value;
+  const out = {};
+  Object.keys(value).forEach((k) => {
+    if (/^(access_token|refresh_token|code_verifier|enc_access_token|enc_refresh_token|client_secret)$/i.test(k)) return;
+    out[k] = stripSecrets(value[k]);
+  });
+  return out;
+}
+
+function queryOf(req) {
+  try { return new URL(req.url, "https://imotinadezhda.bg").searchParams; }
+  catch (e) { return new URLSearchParams(); }
+}
+
+async function readBody(req) {
+  if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  if (!chunks.length) return {};
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+function actionOf(req, body) {
+  const q = queryOf(req);
+  return String((body && (body.action || body.op)) || q.get("action") || "").trim();
+}
+
+async function authCtx(req) {
+  const token = TENANT.bearer(req);
+  const tenant = await TENANT.resolve(token).catch(() => null);
+  if (!tenant || !tenant.user) return null;
+  return { token, tenantId: tenant.tenantId, userId: tenant.user.id, allowStdio: false };
+}
+
+async function dispatch(ctx, action, body, query) {
+  const b = body || {};
+  const q = query || new URLSearchParams();
+  if (action === "marketplace") return GW.marketplace(ctx);
+  if (action === "skills") {
+    const id = b.id || q.get("id");
+    const request = b.q || b.request || q.get("q") || q.get("request") || "";
+    if (id) return SKILLS.loadSkill(ctx, id, request);
+    return { ok: true, skills: SKILLS.catalog(ctx) };
+  }
+  if (action === "skills_load") return SKILLS.loadSkill(ctx, b.id || q.get("id"), b.q || b.request || q.get("q") || "");
+  if (action === "skill_install") return SKILLS.installSkill(ctx, b);
+  if (action === "skill_uninstall") return SKILLS.uninstallSkill(ctx, b.id);
+  if (action === "connector_health") return GW.healthCheck(ctx, b.id || q.get("id"));
+  if (action === "connector_connect" || action === "oauth_start") {
+    return GW.startConnectorOAuth(ctx, {
+      provider: b.provider || q.get("provider") || "notion",
+      connectorId: b.id || b.connector_id || q.get("id"),
+      redirectUri: b.redirect_uri || q.get("redirect_uri")
+    });
+  }
+  if (action === "oauth_callback") {
+    return GW.finishOAuth(ctx, {
+      code: b.code || q.get("code"),
+      state: b.state || q.get("state")
+    });
+  }
+  if (action === "mcp_register" || action === "connector_install") {
+    return GW.registerMcpServer(ctx, b);
+  }
+  if (action === "connector_uninstall") return GW.uninstall(ctx, b.id || q.get("id"));
+  if (action === "tools_discover") return { ok: true, tools: GW.discoverTools(ctx, b.q || q.get("q") || "", b.limit) };
+  if (action === "tools_call") return GW.callTool(ctx, b);
+  if (action === "approval_decide") return GW.decideApproval(ctx, b.approvalId || b.id, b.decision || b.op);
+  if (action === "connectors_list") return { ok: true, connectors: GW.listServers(ctx) };
+  return { ok: false, error: "unknown_action" };
+}
+
+async function handle(req, res, opts) {
+  const options = opts || {};
+  let body = {};
+  if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
+    try { body = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "invalid_json" }); }
+  }
+  const ctx = options.ctx || await authCtx(req);
+  if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });
+  if (options.allowStdio) ctx.allowStdio = true;
+  const q = queryOf(req);
+  const action = options.action || actionOf(req, body);
+  try {
+    const out = await dispatch(ctx, action, body, q);
+    const status = out && out.ok === false && (out.error === "unknown_action" || out.error === "not_found") ? (out.error === "not_found" ? 404 : 400) : 200;
+    return send(res, status, Object.assign({ ok: out && out.ok !== false }, out));
+  } catch (e) {
+    return send(res, 500, { ok: false, error: "gateway_error" });
+  }
+}
+
+function matchesToolsAction(req) {
+  try {
+    const u = new URL(req.url, "https://imotinadezhda.bg");
+    const a = u.searchParams.get("action") || "";
+    return /^(marketplace|connector_connect|connector_health|connector_install|connector_uninstall|connectors_list|skills|skills_load|skill_install|skill_uninstall|oauth_start|oauth_callback|mcp_register|tools_discover|tools_call|approval_decide)$/.test(a);
+  } catch (e) { return false; }
+}
+
+module.exports = { handle, matchesToolsAction, dispatch, send, stripSecrets };

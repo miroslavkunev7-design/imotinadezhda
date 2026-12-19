@@ -26664,6 +26664,11 @@ async function handler(req, res) {
     res.end(JSON.stringify(body2));
   };
   if (req.method === "OPTIONS") return send({}, 204);
+  /* Stage 05: marketplace / connectors / OAuth / skills on the existing Hobby function. */
+  try {
+    const GWHTTP = require("./_gateway-http.js");
+    if (GWHTTP.matchesToolsAction(req)) return GWHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the gateway module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);
