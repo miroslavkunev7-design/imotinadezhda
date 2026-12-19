@@ -348,6 +348,14 @@ async function registerMcpServer(ctx, spec) {
     if (src.transport === "stdio" || Array.isArray(src.tools) && process.env.NODE_ENV !== "test")
       return {ok:false,error:"https_required"};
     src.name = ADAPTERS.OPTIONAL[src.provider];
+    src.requireHealthy = true;
+    src.sharedReadOnly = false;
+    if (src.url) {
+      let endpoint;
+      try { endpoint = new URL(src.url); } catch { return {ok:false,error:"invalid_mcp_url"}; }
+      if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash)
+        return {ok:false,error:"use_separate_mcp_credentials"};
+    }
     if (!Array.isArray(src.tools) && !/^https:\/\//i.test(src.url || "")) return {ok:false,error:"https_required"};
   }
   const transport = src.transport === "stdio" ? "stdio" : src.transport === "memory" || Array.isArray(src.tools) ? "memory" : "http";

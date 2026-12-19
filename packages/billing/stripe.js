@@ -106,6 +106,10 @@ async function webhook(raw,header) {
   checkCustomer(customer);
   const rows = await rest("tenant_subscriptions?select=revision&customer_id=eq." + customer);
   if (!rows.length) return {ok:true,result:"unrelated"};
+  // Redeliveries do not depend on the provider being reachable. The RPC
+  // also verifies receipt uniqueness under the subscription row lock.
+  const seen = await rest("billing_receipts?select=event_id&event_id=eq." + event.id);
+  if (seen.length) return {ok:true,result:"duplicate"};
   const sub = await current(customer);
   const result = await rpc("apply_plan",{p_customer:customer,p_revision:rows[0].revision,p_event:event.id,
     p_subscription:sub.id,p_status:sub.status,p_plan:sub.plan});

@@ -8,6 +8,7 @@ export default function MarketplacePage() {
   const [health, setHealth] = useState({});
   const [mcpForm, setMcpForm] = useState(null);
   const [mcpUrl, setMcpUrl] = useState("");
+  const [mcpToken, setMcpToken] = useState("");
 
   async function load() {
     setSt((s) => ({ ...s, status: "loading", error: "" }));
@@ -42,6 +43,7 @@ export default function MarketplacePage() {
       return;
     }
     setMcpForm(item);
+    setMcpToken("");
     setMcpUrl("");
   }
 
@@ -49,12 +51,13 @@ export default function MarketplacePage() {
     e.preventDefault();
     const url = String(mcpUrl || "").trim();
     if (!url || !mcpForm) return;
-    const result = await gatewayCall("mcp_register", { name: mcpForm.name, provider: mcpForm.provider, url, confirmed: true });
+    const result = await gatewayCall("mcp_register", { name: mcpForm.name, provider: mcpForm.provider, url, token: mcpToken || undefined, confirmed: true });
     if (!result?.ok) {
       setSt(s => ({ ...s, error: result?.error || "Връзката не е потвърдена." }));
       return;
     }
     setMcpForm(null);
+    setMcpToken("");
     setMcpUrl("");
     load();
   }
@@ -79,8 +82,10 @@ export default function MarketplacePage() {
       {mcpForm ? (
         <form className="cn-inline" data-testid="marketplace-mcp-form" onSubmit={submitMcp}>
           <input className="inp" value={mcpUrl} onChange={(e) => setMcpUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" aria-label="HTTPS URL на MCP сървъра" />
+          <input type="password" autoComplete="off" className="inp" aria-label="MCP токен по избор"
+            value={mcpToken} onChange={(e) => setMcpToken(e.target.value)} placeholder="Токен по избор" />
           <button className="b wine" type="submit">Свържи {mcpForm.name}</button>
-          <button className="b" type="button" onClick={() => setMcpForm(null)}>Отказ</button>
+          <button className="b" type="button" onClick={() => { setMcpToken(""); setMcpForm(null); }}>Отказ</button>
         </form>
       ) : null}
       {st.status === "ok" ? (

@@ -137,7 +137,7 @@ test("signature covers raw bytes, time, test mode and secret rotation",()=>{
 });
 test("signed webhook uses customer binding and authoritative subscription, ignores metadata",async()=>{
   let sub = subscribed;
-  route=x=>x.path==="/rest/v1/tenant_subscriptions" ? ok([{revision:2}]) :
+  route=x=>x.path==="/rest/v1/billing_receipts" ? ok([]) : x.path==="/rest/v1/tenant_subscriptions" ? ok([{revision:2}]) :
     x.path==="/v1/subscriptions" ? ok({data:[sub]}) : x.path.endsWith("ted_apply_plan") ? ok("applied") : null;
   const [raw,h]=signed();
   const r=await http(voice,"/api/voice?fn=stripe_webhook",raw,{"stripe-signature":h});
@@ -153,7 +153,7 @@ test("signed webhook uses customer binding and authoritative subscription, ignor
 test("unrelated Stripe customer cannot grant access, revision conflict requests retry",async()=>{
   route=()=>ok([]);
   assert.equal((await stripe.webhook(...signed())).result,"unrelated");
-  route=x=>x.path.endsWith("tenant_subscriptions") ? ok([{revision:4}]) :
+  route=x=>x.path.endsWith("billing_receipts") ? ok([]) : x.path.endsWith("tenant_subscriptions") ? ok([{revision:4}]) :
     x.path.endsWith("/subscriptions") ? ok({data:[]}) : ok("retry");
   await assert.rejects(stripe.webhook(...signed()),/retry_webhook/);
 });
@@ -231,4 +231,17 @@ test("Electron and web connector bridge forwards approval, drops identity and pr
   assert.ok((await c.call({...data,tenantId,price:1,admin:true})).ok);
   assert.deepEqual(sent.json,data);
   assert.ok(sent.url.endsWith("/api/voice?fn=billing"));
+});
+test("optional connector rejects credentials in a URL before network access",async()=>{
+  for (const url of ["https://user:password@example.invalid/mcp","https://example.invalid/mcp?token=fixture"]) {
+    const r=await GW.registerMcpServer(ctx,{url,provider:"canva",confirmed:true});
+    assert.equal(r.error,"use_separate_mcp_credentials");
+  }
+  assert.equal(calls.length,0);
+});
+test("Stripe redelivery works during provider outage",async()=>{
+  route=x=>x.path.endsWith("tenant_subscriptions") ? ok([{revision:2}]) :
+    x.path.endsWith("billing_receipts") ? ok([{event_id:"evt_one"}]) : null;
+  assert.equal((await stripe.webhook(...signed())).result,"duplicate");
+  assert.ok(calls.every(x=>x.host==="meter.invalid"));
 });

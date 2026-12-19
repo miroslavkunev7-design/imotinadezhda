@@ -51,11 +51,70 @@ async function check() {
     assert.equal(report.daily.find(r=>r.kind==="llm").cost_usd,0.015);
     const cloud=sql(reserve(a,u,"cloud",1)+";"+reserve(a,u,"cloud",1)).split("\n").map(x=>JSON.parse(x));
     assert.equal(cloud[0].id,cloud[1].id);
+    // Connect the actual webhook handler and quota gate to this disposable
+    // PostgreSQL instance. Replace only Stripe and the PostgREST transport.
+    const handler = require("../api/_billing-http.js");
+    const meter = require("../packages/billing/index.js");
+    Object.assign(process.env,{
+      TED_BILLING:"enforce", TED_QUOTAS_JSON:JSON.stringify({...JSON.parse(limits),
+        ...Object.fromEntries(["free","pro","team"].map(k=>[k,{
+          video:[1,k==="free"?1:2],llm:[100,1000],cloud:[1,1],voice:[1,2]
+        }]))}),
+      SUPABASE_URL:"https://stage15.invalid",SUPABASE_SERVICE_ROLE_KEY:"test",
+      STRIPE_SECRET_KEY:"sk_test_fixture",STRIPE_WEBHOOK_SECRET:"whsec_fixture",
+      STRIPE_PRICE_PRO:"price_pro",STRIPE_PRICE_TEAM:"price_team",TED_BILLING_RETURN_URL:"https://test.invalid/"
+    });
+    let upstream=0;
+    const value = x => "'" + String(x).replaceAll("'","''") + "'";
+    global.fetch=async (url,init)=>{
+      const x=new URL(url);
+      if (x.hostname==="api.stripe.com" && x.pathname==="/v1/subscriptions" && x.searchParams.get("customer")==="cus_A") {
+        upstream++;
+        return Response.json({data:[{id:"sub_A",status:"active",customer:"cus_A",livemode:false,
+          items:{data:[{price:{id:"price_pro"}}]}}]});
+      }
+      assert.equal(x.hostname,"stage15.invalid");
+      if (x.pathname==="/rest/v1/tenant_subscriptions") {
+        assert.equal(x.searchParams.get("customer_id"),"eq.cus_A");
+        return Response.json([{revision:Number(sql("select revision from tenant_subscriptions where customer_id='cus_A'"))}]);
+      }
+      if (x.pathname==="/rest/v1/billing_receipts") {
+        assert.equal(x.searchParams.get("event_id"),"eq.evt_A");
+        return Response.json(sql("select event_id from billing_receipts where event_id='evt_A'") ? [{event_id:"evt_A"}] : []);
+      }
+      const p=JSON.parse(init.body);
+      if (x.pathname==="/rest/v1/rpc/ted_apply_plan") {
+        const args=[p.p_customer,p.p_revision,p.p_event,p.p_subscription,p.p_status,p.p_plan].map(value);
+        return Response.json(sql("select ted_apply_plan("+args.join(",")+")"));
+      }
+      if (x.pathname==="/rest/v1/rpc/ted_reserve") {
+        const args=[p.p_tenant,p.p_user,p.p_kind,p.p_units,JSON.stringify(p.p_limits)].map(value);
+        return Response.json(JSON.parse(sql("select ted_reserve("+args.join(",")+",null)")));
+      }
+      throw Error("offline test: unexpected path");
+    };
+    const ts=Math.floor(Date.now()/1000);
+    const raw=Buffer.from(JSON.stringify({type:"customer.subscription.updated",id:"evt_A",livemode:false,
+      data:{object:{customer:"cus_A",metadata:{tenant_id:b}}}}));
+    const signature="t="+ts+",v1="+crypto.createHmac("sha256","whsec_fixture").update(ts+".").update(raw).digest("hex");
+    async function deliver(bytes) {
+      const res={setHeader(){},end(s){this.body=JSON.parse(s);}};
+      await handler.handle({method:"POST",headers:{"stripe-signature":signature},body:bytes},res,"stripe_webhook");
+      return res;
+    }
+    const actor={tenantId:a,userId:u};
+    assert.equal((await deliver(Buffer.concat([raw,Buffer.from(" ")]))).statusCode,400);
+    await assert.rejects(meter.reserve(actor,"video"),/quota_exceeded/);
+    assert.equal((await deliver(raw)).body.result,"applied");
+    assert.equal((await deliver(raw)).body.result,"duplicate");
+    assert.equal(upstream,1);
+    assert.equal((await meter.reserve(actor,"video")).ok,true);
+    await assert.rejects(meter.reserve(actor,"video"),/quota_exceeded/);
+    await assert.rejects(meter.reserve({tenantId:b,userId:v},"video"),/quota_exceeded/);
+    console.log("Stage 15 signed HTTP fixture -> PostgreSQL -> quota gate passed; no network.");
     const grant="select ted_apply_plan('cus_A',0,'evt_A','sub_A','active','pro')";
-    assert.equal(sql(grant),"applied");
     assert.equal(sql(grant),"duplicate");
     assert.equal(sql(grant.replace("evt_A","evt_B")),"retry");
-    assert.equal(JSON.parse(sql(reserve(a,u,"video",1))).ok,true);
     assert.equal(sql("select ted_apply_plan('cus_A',1,'evt_C','sub_A','canceled','pro')"),"applied");
     assert.equal(JSON.parse(sql("select ted_usage('"+a+"',null)")).plan,"free");
     assert.equal(JSON.parse(sql(reserve(a,u,"video",1))).ok,false);
