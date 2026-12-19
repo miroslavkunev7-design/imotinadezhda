@@ -38,6 +38,8 @@ export function cleanCloudArgs(a) {
       if (a[k] != null) o[k] = typeof a[k] === "string" ? str(a[k], 4000) : a[k];
     });
     if (a.priority != null) o.priority = a.priority === true || a.priority === "true" || a.priority === 1;
+    if (a.queued != null) o.queued = a.queued === true || a.queued === "true" || a.queued === 1 || a.queued === "1";
+    if (a.hop != null) o.hop = num(Number(a.hop));
     if (a.issue != null) o.issue = num(Number(a.issue));
     if (Array.isArray(a.jobs)) o.jobs = a.jobs.slice(0, 8);
     if (Array.isArray(a.members)) o.members = a.members.slice(0, 20);

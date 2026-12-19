@@ -39,6 +39,12 @@ describe("cleanCloudArgs", () => {
     expect(a).toEqual({ action: "agent", device: "phone", goal: "намери", behavior: undefined, url: undefined, history: [{ action: "goto", i: undefined, url: "u", text: undefined, say: undefined }] });
     expect(cleanCloudArgs({ action: "scroll", dy: 99999 }).dy).toBe(4000);
   });
+  it("Stage 09 actions keep inbox filters", () => {
+    const a = cleanCloudArgs({ action: "room_inbox", room_id: "r1", to_teammate: "t1", queued: true, extra: "drop" });
+    expect(a).toMatchObject({ action: "room_inbox", room_id: "r1", to_teammate: "t1", queued: true });
+    expect(a.extra).toBeUndefined();
+    expect(cleanCloudArgs({ action: "subagent_list" }).action).toBe("subagent_list");
+  });
 });
 
 describe("createCloud", () => {

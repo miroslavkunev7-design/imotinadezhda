@@ -414,6 +414,7 @@ function resetRouter() {
   bots.clear();
   rooms.clear();
   messages.clear();
+  wakeLog.clear();
 }
 
 module.exports = {
