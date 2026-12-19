@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import Icon from "../Icon.jsx";
 import { ted } from "../../bridge.js";
+import { LiveScreen } from "./LiveScreen.jsx";
+import { TakeoverButton } from "./TakeoverButton.jsx";
 
 // 0.1.13.4 – „Компютърът на Дот“ (като „{name}’s Computer“ на ChatGPT dots): облачен браузър на сървъра на сайта.
 // CloudCard – картата на една задача в разговора с Дот (екран, стъпки, одобрение, частна форма за вход).
@@ -88,6 +90,7 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
   const [txt, setTxt] = useState("");
   const [err, setErr] = useState("");
   const imgRef = useRef(null);
+  const [box, setBox] = useState(null);
   const dev = device === "desktop" ? "desktop" : "phone";
   async function act(a) {
     if (busy) return;
@@ -98,8 +101,14 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
     else setErr((r && r.error) || "Облачният браузър не отговори.");
     return r;
   }
+  async function refreshBox() {
+    const r = await call({ action: "sandbox_status", device: dev });
+    if (r && r.ok) setBox(r.sandbox || r);
+    const look = await call({ action: "browser_look", device: dev });
+    if (look && look.ok && look.view && look.view.shot) setV({ shot: look.view.shot, url: look.view.url, title: look.view.title, w: 1280, h: 800, stream: look.session && look.session.takeover_url });
+  }
   useEffect(() => { if (live && live.shot) { setV(live); if (live.url) setUrl(live.url); } }, [live && live.shot]);
-  useEffect(() => { if (!live || !live.shot) act({ action: "look" }); }, []);
+  useEffect(() => { if (!live || !live.shot) act({ action: "look" }); refreshBox(); }, []);
   // докато Дот работи, екранът се опреснява сам
   useEffect(() => {
     if (controlling) return undefined;
@@ -120,6 +129,7 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
         <div className="cl-pc-h">
           <b><Icon n="monitor" cls="sm16" />Компютърът на {nm}</b>
           <span className={"cl-pill " + (controlling ? "user" : "running")}>{controlling ? "Вие имате управлението" : nm + " има управлението"}</span>
+          <span className="cl-pill" data-testid="cloud-sleep-pill">{box && box.status === "sleeping" ? "спи" : "буден"}</span>
           <button className="ib" onClick={onClose} aria-label="Затвори"><Icon n="x" /></button>
         </div>
         <form className="cl-bar" onSubmit={(e) => { e.preventDefault(); if (!controlling) { toast("Първо „Поеми управлението“."); return; } if (url.trim()) act({ action: "goto", url: url.trim() }); }}>
@@ -128,10 +138,8 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
           <input className="inp" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Адрес на сайт…" aria-label="Адрес" readOnly={!controlling} data-testid="cloud-url" />
           <button type="submit" className="b sm" disabled={!controlling || busy}>Отвори</button>
         </form>
-        <div className={"cl-screen" + (controlling ? " ctl" : "")}>
-          {v && v.shot ? <img ref={imgRef} src={v.shot} alt={"Екранът на облачния браузър: " + (v.title || host(v.url))} onClick={tap} draggable={false} /> : <div className="cl-boot"><i className="spin" />Стартирам облачния браузър…</div>}
-          {busy ? <span className="cl-busy"><i className="spin" /></span> : null}
-        </div>
+        <LiveScreen shot={v && v.shot} streamUrl={v && v.stream} title={v && v.title} url={v && v.url} controlling={controlling} onTap={tap} imgRef={imgRef} sleepStatus={box && box.status} />
+        {busy ? <span className="cl-busy"><i className="spin" /></span> : null}
         {err ? <div className="err" role="alert"><span>⚠️ {err}</span></div> : null}
         {controlling ? (
           <div className="cl-keys">
@@ -151,7 +159,8 @@ export function CloudComputer({ name, device, controlling, live, onTakeover, onR
           </div>
         ) : null}
         <div className="cl-btns end">
-          {controlling ? <button className="b wine" onClick={onReturn} data-testid="cloud-return-pc">Върни управлението</button> : <button className="b wine" onClick={onTakeover} data-testid="cloud-takeover-pc">Поеми управлението</button>}
+          <TakeoverButton controlling={controlling} paused={v && v.status === "paused"} reason={v && v.paused_reason} onTakeover={async () => { await call({ action: "takeover_start", device: dev }); onTakeover && onTakeover(); }} onHandback={async () => { await call({ action: "takeover_handback", device: dev }); onReturn && onReturn(); }} />
+          <button className="b" onClick={async () => { const asleep = box && box.status === "sleeping"; const r = await call({ action: asleep ? "sandbox_wake" : "sandbox_sleep", device: dev }); if (r && r.ok) setBox(r.sandbox || r); }} data-testid="cloud-sleep-toggle">{box && box.status === "sleeping" ? "Събуди" : "Приспи"}</button>
           <button className="b ghost" onClick={async () => { const r = await call({ action: "reset", device: dev }); toast(r && r.ok ? "Облачният браузър забрави входовете и бисквитките." : (r && r.error) || "Не успя."); if (r && r.ok) setV(null); }}>Забрави входовете</button>
         </div>
         {v && v.persist === false ? <p className="cl-hint">Входовете в сайтове се пазят само докато сървърът е активен (няма ключ за криптиране на сесиите).</p> : null}

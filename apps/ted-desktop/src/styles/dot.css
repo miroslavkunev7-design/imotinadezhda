@@ -200,6 +200,7 @@ html.os-mac .more-tile .mt-pin.on{background:linear-gradient(135deg,var(--m-ruby
 .cl-bar{display:flex;gap:6px;align-items:center}
 .cl-bar .inp{flex:1;min-width:0}
 .cl-screen{position:relative;border-radius:14px;overflow:hidden;background:#efe8de;border:1px solid rgba(87,1,30,.18);min-height:160px}
+.cl-sleep{position:absolute;top:8px;right:8px;z-index:2;background:#fffdf9cc;border-radius:999px;padding:2px 8px;font-size:12px}
 .cl-screen img{display:block;width:100%;user-select:none}
 .cl-screen.ctl img{cursor:crosshair}
 .cl-screen.ctl{box-shadow:0 0 0 3px rgba(177,5,57,.35)}

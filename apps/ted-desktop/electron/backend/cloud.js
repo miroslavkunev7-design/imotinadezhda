@@ -3,7 +3,8 @@
 // не се чете и не се показва. Никога не се повтаря автоматично (всяка стъпка на агента харчи AI квота и може да е запис).
 import { SITE } from "./config.js";
 
-export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset"];
+export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "takeover_eval", "sandbox_stream"];
+const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "takeover_eval", "sandbox_stream"]);
 const KEYS = ["Enter", "Tab", "Backspace", "Escape", "ArrowDown", "ArrowUp", "PageDown", "PageUp"];
 const fail = (code, error, status) => ({ ok: false, error, code, ...(status ? { status } : {}) });
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : undefined);
@@ -47,7 +48,8 @@ export function createCloud({ session, store }) {
     if (a.action !== "reset") { const blob = st.get(user); if (blob) a.session = blob; }
     let res;
     try {
-      res = await session.authed({ url: SITE + "/api/voice?fn=browser", method: "POST", json: a, timeoutMs: a.action === "agent" ? 70000 : 45000 });
+      const computer = COMPUTER_ACTIONS.has(a.action);
+      res = await session.authed({ url: SITE + (computer ? "/api/tools?action=" + encodeURIComponent(a.action) : "/api/voice?fn=browser"), method: "POST", json: a, timeoutMs: a.action === "agent" ? 70000 : 45000 });
     } catch (e) {
       if (e.code === "auth") return fail("auth", "Сесията е изтекла – влезте отново.");
       if (e.code === "timeout") return fail("timeout", "Облачният браузър не отговори навреме – опитайте пак.");

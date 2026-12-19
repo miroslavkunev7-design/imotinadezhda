@@ -1,7 +1,8 @@
 // Standalone Ted Dot runtime. Does not replace Vercel api/voice.js until this server is deployed.
 // Routes: GET /api/stream/:taskId, WS /api/control, POST /api/tasks, voice demux,
 // GET /api/marketplace, POST /api/connectors/:id/connect, GET /api/skills,
-// POST /api/connectors/exec, POST /api/github/webhook, GET /api/oauth/callback.
+// POST /api/connectors/exec, POST /api/github/webhook, GET /api/oauth/callback,
+// POST /api/sandbox, /api/browser, /api/takeover, /api/desktop.
 "use strict";
 
 const http = require("http");
@@ -84,6 +85,16 @@ function createServer(opts) {
       if (url.pathname === "/api/github/webhook") {
         req.url = "/api/github/webhook?action=github_webhook" + (url.search ? "&" + url.search.slice(1) : "");
         return require("../../api/_connectors-http.js").handle(req, res, { action: "github_webhook" });
+      }
+      if (url.pathname === "/api/sandbox" || url.pathname === "/api/browser" || url.pathname === "/api/takeover" || url.pathname === "/api/desktop" || url.pathname === "/api/cloud") {
+        const qAction = url.searchParams.get("action");
+        const fallback = url.pathname === "/api/browser" ? "browser_open"
+          : url.pathname === "/api/takeover" ? "takeover_start"
+          : url.pathname === "/api/desktop" ? "desktop_ensure"
+          : "sandbox_status";
+        const action = qAction || fallback;
+        req.url = url.pathname + "?action=" + encodeURIComponent(action) + (url.search ? "&" + url.search.slice(1) : "");
+        return require("../../api/_sandbox-http.js").handle(req, res, { action, local: true });
       }
       if (url.pathname === "/api/rules" || url.pathname === "/api/vault" || url.pathname === "/api/audit" || url.pathname === "/api/draft_message") {
         const action = url.pathname === "/api/draft_message" ? (req.method === "POST" && url.searchParams.get("send") === "1" ? "draft_send" : "draft_message")
