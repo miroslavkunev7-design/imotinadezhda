@@ -206,6 +206,7 @@ async function placeCall(ctx, input) {
   const token = creds.token;
   const from = creds.from;
   if (!sid || !token || !from) return { ok: false, status: 501, error: "not_implemented" };
+  await require("../billing").reserve(ctx,"voice");
   const consumed = await consumeApprovedCall(ctx, gate);
   if (!consumed.ok) return consumed;
   gate.approval = consumed.approval;

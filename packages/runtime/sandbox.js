@@ -381,6 +381,7 @@ async function ensureBox(ctx, opts) {
   if (opts && opts.agentId) {
     try { assertAgentId(opts.agentId); } catch (e) { return { ok: false, error: "invalid_agent_id" }; }
   }
+  if (!opts?.readonly && !opts?.stayAsleep) await require("../billing").reserve(ctx,"cloud");
   const k = keyOf(ctx);
   let mem = boxes.get(k);
   const diskWs = workspaceOf(ctx);
@@ -414,7 +415,9 @@ async function ensureBox(ctx, opts) {
   if (mem.tenant_id !== ctx.tenantId || mem.user_id !== ctx.userId) return { ok: false, error: "forbidden" };
   if (mem.status === "sleeping" && !(opts && opts.stayAsleep)) mem.status = "running";
   const provider = mem.provider || pickProvider();
-  if (provider === "e2b") {
+  if ((opts?.readonly || opts?.stayAsleep) && require("../billing").enabled()) {
+    // A status or sleep request must not provision compute.
+  } else if (provider === "e2b") {
     const e2b = await e2bEnsure(ctx, mem);
     mem.e2b = e2b;
     if (!e2b.ok && P.isProd()) mem.provider = "e2b";

@@ -5,6 +5,8 @@
 const tts = require("./_tts.js"), transcribe = require("./_transcribe.js");
 module.exports = async (req, res) => {
   const u = new URL(req.url, "https://imotinadezhda.bg"), fn = u.searchParams.get("fn") || (/transcribe/.test(u.pathname) ? "transcribe" : "tts");
+  if (["billing","stripe_webhook","telegram_webhook"].includes(fn))
+    return require("./_billing-http.js").handle(req,res,fn,u.searchParams);
   try {
     const TENANT = require("./_tenant-auth.js");
     const SAFETY = require("../packages/safety/index.js");
@@ -29,6 +31,7 @@ module.exports = async (req, res) => {
   if (VOICE.isVoiceFn(fn) || VOICE.isAction(u.searchParams.get("action") || "")) {
     return VOICE.handle(req, res, { fn, rateLimited: true });
   }
+  if (req.method === "POST" && !await require("../packages/billing").before(req,res,"voice")) return;
   return fn === "transcribe" ? transcribe(req, res) : tts(req, res);
 };
 

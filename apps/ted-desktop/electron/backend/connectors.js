@@ -14,6 +14,10 @@ const json = (max) => (v) => { if (v == null || v === "") return undefined; if (
 
 // действие → позволените полета (всичко друго се изхвърля, преди да тръгне)
 const SPEC = {
+  "billing.usage": {}, "billing.checkout": {plan:S(8),requestId:id,confirmed:v=>v===true},
+  "billing.portal": {requestId:id,confirmed:v=>v===true},
+  "telegram.inbox": {}, "telegram.reply": {id,text,confirmed:v=>v===true},
+  "telegram.dismiss": {id,confirmed:v=>v===true},
   "list": {},
   "check": { id: (v) => (["meta", "telegram", "mcp", "openai", "anthropic"].includes(v) ? v : undefined), item: id },
   "email.providers": {}, "email.get": {}, "email.delete": {},
@@ -30,7 +34,7 @@ const SPEC = {
   "sites.list": {}, "sites.forget": { domain: S(253) },
   "marketplace": {}, "skills": { id: S(80), q: S(200) },
   "connector_connect": { provider: S(40), id: S(80) }, "connector_health": { id: S(80) },
-  "connector_uninstall": { id: S(80) }, "mcp_register": { name: S(60), url, token: secret },
+  "connector_uninstall": { id: S(80) }, "mcp_register": { provider:S(32),confirmed:v=>v===true ? true : undefined,name: S(60), url, token: secret },
   "skill_install": { id: S(80), name: S(80), description: S(240), skillMd: S(20000) },
   "rules": {}, "rules_save": { pattern: S(160), text: S(160), kind: S(12), decision: S(12), id: S(80) }, "rules_delete": { id: S(80) },
   "vault": {}, "vault_list": {}, "vault_put": { kind: S(12), label: S(80), value: secret, op_ref: S(200) }, "vault_get": { id: S(80) }, "vault_delete": { id: S(80) },
@@ -46,7 +50,7 @@ const GATEWAY = new Set(["marketplace", "skills", "connector_connect", "connecto
   "core_connectors", "core_connectors_register", "connector_exec", "oauth_revoke", "oauth_start"]);
 export const CONNECTOR_ACTIONS = Object.keys(SPEC);
 // действия, които правят нещо навън: ако връзката прекъсне след изпращане, не е ясно дали са изпълнени
-const OUTWARD = new Set(["email.test", "meta.publish", "tg.send", "hooks.test", "hooks.run", "mcp.call"]);
+const OUTWARD = new Set(["billing.portal", "billing.checkout", "telegram.reply", "email.test", "meta.publish", "tg.send", "hooks.test", "hooks.run", "mcp.call"]);
 const REQUIRED = { "meta.connect": ["token"], "meta.select": ["page_id"], "tg.connect": ["token"], "tg.send": ["text"], "hooks.add": ["name", "url"], "hooks.remove": ["id"], "hooks.test": ["id"], "hooks.run": ["id"], "mcp.add": ["url"], "mcp.remove": ["id"], "mcp.refresh": ["id"], "mcp.call": ["id", "tool"], "oai.connect": ["key"], "ant.connect": ["key"], "sites.forget": ["domain"], "email.set": ["provider", "email"], "email.test": ["provider", "email"], "check": ["id"] };
 
 export function cleanConnectorArgs(a) {
@@ -94,6 +98,7 @@ export function createConnectors({ session, cloud }) {
     }
     if (a.action === "sites.list") return cloud && cloud.sites ? cloud.sites() : fail("unavailable", "Облачният браузър не е наличен.");
     if (a.action === "sites.forget") return cloud && cloud.forget ? cloud.forget(a.domain) : fail("unavailable", "Облачният браузър не е наличен.");
+    if (/^(billing|telegram)\./.test(a.action)) return post("/api/voice?fn=billing", a, 30000, outward);
     if (GATEWAY.has(a.action)) return post("/api/tools?action=" + encodeURIComponent(a.action), a, 20000, false);
     const slow = /^(hooks\.(test|run)|mcp\.|meta\.(connect|publish|posts)|(oai|ant)\.connect|check)/.test(a.action);
     return post("/api/voice?fn=connectors", a, slow ? 40000 : 20000, outward);

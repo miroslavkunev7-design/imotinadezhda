@@ -247,7 +247,7 @@ async function script(st, b) {
   let text = null, used = null;
   const m = LLM && b.model ? LLM.pick(b.model) : null;
   if (m && m.vision && m.provider !== "gemini") {
-    try { text = await LLM.chat(m, { system: BUILD_RULES, msgs: [{ role: "user", text: user, files: [{ mime: img.mime, data: img.data }] }], tools: [], run: async () => ({}), maxSteps: 1, temperature: 0.4 }); used = m.id; } catch (e) { text = null; }
+    try { text = await LLM.chat(m, { system: BUILD_RULES, msgs: [{ role: "user", text: user, files: [{ mime: img.mime, data: img.data }] }], tools: [], run: async () => ({}), maxSteps: 1, temperature: 0.4 }); used = m.id; } catch (e) { if (e.billing) throw e; text = null; }
   }
   if (!text) { for (const mm of TEXT_MODELS) { try { text = await gemText([{ text: BUILD_RULES + "\n\n" + user }, { inline_data: { mime_type: img.mime, data: img.data } }], mm); used = mm; break; } catch (e) { if (mm === TEXT_MODELS[TEXT_MODELS.length - 1]) throw e; } } }
   const j = parseJson(text); const clips = (j.clips || []).filter((c) => c && c.prompt).slice(0, 8).map((c, i) => Object.assign({ n: i + 1 }, c, { prompt: String(c.prompt).replace(/\{ASPECT\}/g, aspect) }));
@@ -354,6 +354,10 @@ module.exports = async (req, res) => {
   if (!tok || !(await isStaff(tok).catch(() => false))) return send(res, 401, { ok: false, error: "Само за екипа на CRM" });
   let b; try { b = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "Невалидни данни" }); }
   const st = userSt(tok);
+  const billing = require("../packages/billing");
+  const ctx = ["start","lot","script","route"].includes(b.action) ? await billing.before(req,res,"video") : null;
+  if (ctx === false) return;
+  return billing.scoped(ctx, async () => {
   try {
     if (b.action === "engines") return send(res, 200, Object.assign({ ok: true }, await engines(req)));
     if (b.action === "route") return send(res, 200, Object.assign({ ok: true }, await route(st, b)));
@@ -368,5 +372,9 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, done: true, path, url: await signUrl(st, path), size: s.buf.length, mime: s.mime || "video/mp4" });
     }
     return send(res, 400, { ok: false, error: "Непознато действие" });
-  } catch (e) { return send(res, 502, { ok: false, error: short(e.message || e) }); }
+  } catch (e) {
+    if (e.billing) return send(res,e.status,billing.errorBody(e));
+    return send(res, 502, { ok: false, error: short(e.message || e) });
+  }
+  });
 };

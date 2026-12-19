@@ -2,6 +2,7 @@
 "use strict";
 
 const { costUsd, estimateTokens } = require("./pricing.js");
+const BILLING = require("../billing/index.js");
 const usage = require("./usage.js");
 const { liveProviders } = require("./providers/index.js");
 const { compact } = require("./compaction.js");
@@ -147,7 +148,10 @@ async function complete(opts) {
     }
     const started = Date.now();
     try {
+      const settle = await BILLING.llm({...o,tenantId},i === 0 && o.model || step.model,
+        {system,messages:compacted.messages,tools:o.tools,files:o.files},4096,step.provider,selected.taskClass);
       const result = await provider.chat({
+        maxTokens: settle ? 4096 : undefined,
         model: o.model && i === 0 ? o.model : step.model,
         system,
         messages: compacted.messages,
@@ -163,7 +167,7 @@ async function complete(opts) {
       const completionTokens = result.usage && result.usage.completion_tokens != null ? result.usage.completion_tokens : estimateTokens(result.text);
       const usd = costUsd(result.model || step.model, promptTokens, completionTokens);
       addSpend(tenantId, usd);
-      const rec = await usage.record({
+      const rec = settle ? await settle(result,failovers.map(f => f.reason).join(",")) : await usage.record({
         tenant_id: tenantId,
         user_id: o.userId || o.user_id || null,
         kind: "llm",
@@ -192,6 +196,7 @@ async function complete(opts) {
         messages: compacted.messages
       };
     } catch (e) {
+      if (e.billing) throw e;
       lastErr = e;
       const reason = failoverReason(e);
       failovers.push({ provider: step.provider, model: step.model, reason });

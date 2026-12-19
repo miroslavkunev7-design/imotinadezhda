@@ -89,9 +89,9 @@ function slimTool(server, t) {
     name: String(t.name || "").slice(0, 120),
     description: String(t.description || "").slice(0, 400),
     schema,
-    readOnly: annotations.readOnlyHint === true || t.readOnly === true,
+    readOnly: !ADAPTERS.optional(server.provider) && (annotations.readOnlyHint === true || t.readOnly === true),
     destructive: annotations.destructiveHint === true || t.destructive === true,
-    scope: scopeOf({ name: t.name, annotations, readOnly: t.readOnly, destructive: t.destructive, scope: t.scope })
+    scope: ADAPTERS.optional(server.provider) ? "write" : scopeOf({ name: t.name, annotations, readOnly: t.readOnly, destructive: t.destructive, scope: t.scope })
   };
 }
 
@@ -343,6 +343,21 @@ async function listRemoteTools(st) {
 async function registerMcpServer(ctx, spec) {
   if (!ctxOk(ctx)) return { ok: false, error: "tenant_user_required" };
   const src = spec && typeof spec === "object" ? spec : {};
+  if (ADAPTERS.optional(src.provider)) {
+    if (src.confirmed !== true) return {ok:false,error:"approval_required"};
+    if (src.transport === "stdio" || Array.isArray(src.tools) && process.env.NODE_ENV !== "test")
+      return {ok:false,error:"https_required"};
+    src.name = ADAPTERS.OPTIONAL[src.provider];
+    src.requireHealthy = true;
+    src.sharedReadOnly = false;
+    if (src.url) {
+      let endpoint;
+      try { endpoint = new URL(src.url); } catch { return {ok:false,error:"invalid_mcp_url"}; }
+      if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash)
+        return {ok:false,error:"use_separate_mcp_credentials"};
+    }
+    if (!Array.isArray(src.tools) && !/^https:\/\//i.test(src.url || "")) return {ok:false,error:"https_required"};
+  }
   const transport = src.transport === "stdio" ? "stdio" : src.transport === "memory" || Array.isArray(src.tools) ? "memory" : "http";
   if (transport === "stdio" && !ctx.allowStdio) return { ok: false, error: "stdio_worker_only" };
   if (transport === "http" && !src.url) return { ok: false, error: "url_required" };

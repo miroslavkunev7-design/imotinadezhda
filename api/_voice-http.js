@@ -224,9 +224,14 @@ async function handle(req, res, opts) {
     if (!limited.ok) return SAFETY.rateLimit.applyHttp(res, limited);
   }
   try {
+    if (["voice_session","voice_tool","meeting_join","memo_save"].includes(action)) {
+      const hold = await require("../packages/billing").reserve(ctx,"voice");
+      if (hold?.soft) res.setHeader("X-Ted-Quota-Warning","voice");
+    }
     const out = await dispatch(ctx, action, body);
     return send(res, statusOf(out), Object.assign({ ok: out && out.ok !== false }, out));
   } catch (e) {
+    if (e.billing) return send(res,e.status,require("../packages/billing").errorBody(e));
     return send(res, 500, { ok: false, error: "voice_error" });
   }
 }

@@ -375,6 +375,7 @@ module.exports = async (req, res) => {
   const user = tenant && tenant.user;
   if (!user) return send(res, 401, { ok: false, error: "Тед Асистент работи само в CRM – влезте в профила си." });
   if (RUNTIME.isAction(b.action)) return RUNTIME.handlePost(req, res, b);
+  return require("../packages/billing").scoped(tenant, async () => {
   const tenantId = tenant.tenantId;
   const channel = typeof b.channel === "string" ? b.channel.slice(0, 40) : "ted";
   async function remember(userText, answer) {
@@ -1059,7 +1060,9 @@ module.exports = async (req, res) => {
       /* бележка под отговора само когато наистина е отговорил друг доставчик (напр. лимитът на Gemini е изчерпан) */
       const note = n8nNote ? n8nNote + " – отговори " + model.name : ownNote ? ownNote + " – отговори " + model.name : model.provider !== chosen.provider ? (ownErr ? chosen.name + ": " + ownErr + " Отговори " + model.name + "." : quota ? "Лимитът на " + chosen.name + " е изчерпан – отговори " + model.name : chosen.name + " не отговори – отговори " + model.name) : null;
       return send(res, 200, { ok: true, jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: real || model.id, model_name: model.name, fallback: note });
-    } catch (e) { lastErr = String(e.message || e); if (e.quota) quota = true; if (model === chosen && e.oai) { ownErr = lastErr; ownQuota = !!e.quota; } if (ctx.actions.some((a) => MUTATING.test(String(a).replace(/ ✗$/, "")))) break; }
+    } catch (e) {
+      if (e.billing) return send(res,e.status,require("../packages/billing").errorBody(e));
+      lastErr = String(e.message || e); if (e.quota) quota = true; if (model === chosen && e.oai) { ownErr = lastErr; ownQuota = !!e.quota; } if (ctx.actions.some((a) => MUTATING.test(String(a).replace(/ ✗$/, "")))) break; }
   }
   /* OpenAI с ключа на служителя: честната причина от OpenAI (свършили кредити, невалиден ключ…), не текстът за Gemini */
   if (ownErr) return send(res, ownQuota ? 200 : 502, ownQuota ? { ok: false, quota: true, error: ownErr } : { ok: false, error: ownErr });
@@ -1067,4 +1070,5 @@ module.exports = async (req, res) => {
   if (quota || /credit|billing|payment|funds|purchase|quota|exhaust|limit|кредит/i.test(lastErr)) return send(res, 200, { ok: false, quota: true, error: "Безплатният лимит на Gemini за момента е изчерпан – презарежда се автоматично. Опитайте отново след минута." });
   await require("./_monitor.js").report({ event: "assistant_error", errorCode: "assistant_failed", endpoint: "/api/assistant", requestId: String(req.headers["x-vercel-id"] || "") }).catch(() => null);
   return send(res, 502, { ok: false, error: "AI асистентът не отговори: " + lastErr });
+  });
 };

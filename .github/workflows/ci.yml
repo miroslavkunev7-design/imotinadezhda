@@ -76,6 +76,12 @@ jobs:
       - name: Stage 14 desktop daemon, mobile bridge, onboarding
         run: node tests/stage-14-desktop-mobile.cjs
 
+      - name: Stage 15 offline billing, limits, webhooks, optional connectors
+        run: node tests/stage-15-billing.cjs
+
+      - name: Stage 15 disposable PostgreSQL, concurrent quota and isolation
+        run: node tests/stage-15-postgres.cjs
+
       - name: Existing API unit tests
         run: |
           node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js api/_connectors.test.js

@@ -397,6 +397,10 @@ module.exports = async (req, res) => {
   let b;
   try { b = await readBody(req); } catch (e) { return send(res, 400, { error: "Невалидна заявка" }); }
   const action = String(b.action || "");
+  const billing = require("../packages/billing");
+  const ctx = action === "reset" ? null : await billing.before(req,res,"cloud");
+  if (ctx === false) return;
+  return billing.scoped(ctx, async () => {
   const device = b.device === "desktop" ? "desktop" : "phone";
   try {
     if (action === "reset") { await closePage(user.id).catch(() => {}); return send(res, 200, { ok: true, session: null }); }
@@ -426,9 +430,11 @@ module.exports = async (req, res) => {
     out.ms = Date.now() - t0;
     return send(res, 200, out);
   } catch (e) {
+    if (e.billing) return send(res,e.status,billing.errorBody(e));
     const msg = String((e && e.message) || e).slice(0, 400);
     if (/затвори|спря|прекъсна|не отговори навреме \(Target/.test(msg)) { try { browser && browser.proc.kill("SIGKILL"); } catch (x) {} browser = null; pages.clear(); }
     return send(res, 500, { error: msg });
   }
+  });
 };
 module.exports._test = { publicUrl, privateIp, seal, unseal, untar, ensureChromium, getBrowser, openPage, look, doAction, closePage };

@@ -5,7 +5,13 @@ function composioKey() { return String(process.env.COMPOSIO_API_KEY || ""); }
 function pipedreamId() { return String(process.env.PIPEDREAM_CLIENT_ID || ""); }
 function pipedreamSecret() { return String(process.env.PIPEDREAM_CLIENT_SECRET || ""); }
 
+const OPTIONAL = Object.freeze({ n8n:"n8n", tiktok:"TikTok", metricool:"Metricool",
+  canva:"Canva", figma:"Figma", higgsfield:"Higgsfield" });
+function optional(id) { return Object.hasOwn(OPTIONAL,id); }
+
 const BUILTIN = [
+  ...Object.entries(OPTIONAL).map(([id,name]) => ({id,kind:"mcp",name,provider:id,
+    description:"Собствен MCP адрес или адрес от Composio. Всяко действие изисква одобрение.",auth:"optional"})),
   { id: "mcp-custom", kind: "mcp", name: "Custom MCP", description: "Добавя MCP сървър по HTTPS URL без нов deploy.", provider: "custom", auth: "optional" },
   { id: "notion", kind: "oauth", name: "Notion", description: "Бележки и бази в Notion чрез OAuth 2.1 PKCE.", provider: "notion", auth: "oauth" },
   { id: "composio", kind: "adapter", name: "Composio", description: "Каталог инструменти през Composio.", provider: "composio", auth: "api_key" },
@@ -87,4 +93,4 @@ async function marketplaceCatalog() {
   };
 }
 
-module.exports = { BUILTIN, marketplaceCatalog, listComposio, listPipedream, composioKey, pipedreamId, pipedreamSecret };
+module.exports = { OPTIONAL, optional, BUILTIN, marketplaceCatalog, listComposio, listPipedream, composioKey, pipedreamId, pipedreamSecret };

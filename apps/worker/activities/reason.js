@@ -20,6 +20,7 @@ async function reason(ctx) {
       });
       return { planHint: out.text || text, summary: "reasoned", model: out.model, provider: out.provider, taskClass: out.taskClass };
     } catch (e) {
+      if (e.billing) throw e;
       /* keep durable runtime alive if every provider fails */
     }
   }
