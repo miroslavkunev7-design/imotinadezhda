@@ -89,6 +89,23 @@ check("Hobby functions stay at 12, no new api/*.js, vercel.json untouched", () =
   assert.doesNotMatch(sql, /grant delete/i);
   assert.doesNotMatch(sql, /drop table/i);
   assert.doesNotMatch(sql, /create table if not exists public\.agents/i);
+  assert.doesNotMatch(sql, /wake_count/);
+  const store = fs.readFileSync(path.join(root, "packages/subagents/store.js"), "utf8");
+  assert.match(store, /where public\.subagent_runs\.tenant_id = excluded\.tenant_id and public\.subagent_runs\.user_id = excluded\.user_id/);
+  assert.match(store, /tenant_id=eq\." \+ encodeURIComponent\(row\.tenant_id\) \+ "&user_id=eq\." \+ encodeURIComponent\(row\.user_id\)/);
+  const cloud = fs.readFileSync(path.join(root, "apps/ted-desktop/electron/backend/cloud.js"), "utf8");
+  ["subagent_spawn", "coding_run", "teammate_upsert", "room_inbox", "room_drain"].forEach((a) => assert.match(cloud, new RegExp(a)));
+  const panel = fs.readFileSync(path.join(root, "apps/ted-desktop/src/components/dot/SubagentPanel.jsx"), "utf8");
+  const group = fs.readFileSync(path.join(root, "apps/ted-desktop/src/components/dot/GroupRoom.jsx"), "utf8");
+  assert.match(panel, /ted\.cloud\.call/);
+  assert.match(group, /ted\.cloud\.call/);
+  assert.doesNotMatch(panel, /fetch\("\/api\/tools/);
+  assert.doesNotMatch(group, /fetch\("\/api\/tools/);
+  assert.match(panel, /401/);
+  const http = fs.readFileSync(path.join(root, "api/_subagents-http.js"), "utf8");
+  assert.match(http, /out\.error === "forbidden" \? 403/);
+  const workerSrc = fs.readFileSync(path.join(root, "apps/worker/server.js"), "utf8");
+  assert.doesNotMatch(workerSrc, /\/api\/subagents" \|\| url\.pathname === "\/api\/coding"[\s\S]{0,500}req\.url\s*=/);
   const ci = fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
   assert.match(ci, /stage-09-subagents/);
 });
@@ -388,6 +405,65 @@ check("validators reject traversal, dash injection, and bad repo slugs", () => {
     const inbox = await FACADE.TEAM.inbox(ctx(), { roomId: room.room.id, to_teammate: b.teammate.id, queued: true });
     assert.ok(inbox.messages.length >= 1);
     assert.ok(inbox.messages.every((m) => m.queued && m.to_teammate === b.teammate.id));
+    const hops = await FACADE.TEAM.postMessage(ctx(), { roomId: room.room.id, from: a.teammate.id, body: "loop", priority: true, hop: 4 });
+    assert.strictEqual(hops.error, "max_hops");
+  });
+
+  await checkAsync("audit: checkout approval_required queues; worker keeps inbox query filters", async () => {
+    FACADE.resetAll();
+    SAFETY.resetSafety();
+    const prevId = process.env.GITHUB_APP_ID;
+    const prevKey = process.env.GITHUB_PRIVATE_KEY;
+    process.env.GITHUB_APP_ID = "1";
+    process.env.GITHUB_PRIVATE_KEY = "dummy-not-a-real-key";
+    FACADE.CODING.setDeps({
+      token: async () => ({ ok: true, access_token: "inst-token" }),
+      sandbox: {
+        ensureBox: async () => ({ ok: true, sandbox: { status: "running" } }),
+        writeFile: async () => ({ ok: true }),
+        runIsolated: async (_c, cmd) => {
+          if (/checkout -B/.test(String(cmd))) return { ok: false, error: "approval_required" };
+          return { ok: true, code: 0, stdout: "", stderr: "" };
+        }
+      }
+    });
+    const blocked = await FACADE.CODING.run(ctx(), {
+      repo: "acme/app", branch: "ted/checkout", idempotencyKey: "checkout-approval", testCommand: "npm test"
+    });
+    assert.strictEqual(blocked.error, "approval_required", JSON.stringify(blocked));
+    assert.strictEqual(blocked.run.status, "queued");
+    if (prevId == null) delete process.env.GITHUB_APP_ID; else process.env.GITHUB_APP_ID = prevId;
+    if (prevKey == null) delete process.env.GITHUB_PRIVATE_KEY; else process.env.GITHUB_PRIVATE_KEY = prevKey;
+
+    FACADE.resetAll();
+    const a = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Alpha", role: "coder", wake_policy: "priority" });
+    const b = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Beta", role: "reviewer", wake_policy: "priority" });
+    const room = await FACADE.TEAM.createRoom(ctx(), { name: "Ops", members: [a.teammate.id, b.teammate.id] });
+    await FACADE.TEAM.postMessage(ctx(), { roomId: room.room.id, from: a.teammate.id, body: "later", priority: false });
+    const headers = { "content-type": "application/json", "x-tenant-id": TENANT, "x-user-id": USER };
+    const worker = createServer();
+    const port = await listen(worker);
+    const filtered = await fetch("http://127.0.0.1:" + port + "/api/rooms?action=room_inbox&room_id=" + encodeURIComponent(room.room.id) + "&to_teammate=" + encodeURIComponent(b.teammate.id) + "&queued=true", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ tenantId: TENANT, userId: USER })
+    }).then(async (r) => ({ status: r.status, json: await r.json() }));
+    worker.close();
+    assert.ok(filtered.json && filtered.json.ok, JSON.stringify(filtered.json));
+    assert.ok((filtered.json.messages || []).length >= 1);
+    assert.ok(filtered.json.messages.every((m) => m.queued && m.to_teammate === b.teammate.id));
+  });
+
+  await checkAsync("audit: priority wake cooldown queues a second immediate wake", async () => {
+    FACADE.resetAll();
+    const a = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Alpha", role: "coder", wake_policy: "priority" });
+    const b = await FACADE.TEAM.upsertBot(ctx(), { bot_name: "Beta", role: "reviewer", wake_policy: "priority" });
+    const room = await FACADE.TEAM.createRoom(ctx(), { name: "Ops", members: [a.teammate.id, b.teammate.id] });
+    const first = await FACADE.TEAM.postMessage(ctx(), { roomId: room.room.id, from: a.teammate.id, to: b.teammate.id, body: "one", priority: true });
+    assert.strictEqual(first.woken, 1);
+    const second = await FACADE.TEAM.postMessage(ctx(), { roomId: room.room.id, from: a.teammate.id, to: b.teammate.id, body: "two", priority: true });
+    assert.strictEqual(second.woken, 0);
+    assert.strictEqual(second.queued, 1);
   });
 
   await checkAsync("non-priority messages queue without waking; priority wakes immediately", async () => {
@@ -464,11 +540,15 @@ check("validators reject traversal, dash injection, and bad repo slugs", () => {
     });
     assert.strictEqual(bad.status, 400, JSON.stringify(bad.json));
     assert.strictEqual(bad.json.error, "invalid_test_command");
-    const sw = await new Promise((resolve) => {
+    const forbidden = await new Promise((resolve) => {
       const res = { statusCode: 0, setHeader() {}, end(s) { resolve({ status: this.statusCode, json: JSON.parse(s) }); } };
-      HTTP.handle({ method: "POST", url: "/api/tools?action=subagent_list", headers: { "content-type": "application/json", authorization: "Bearer x" }, body: { tenantId: TENANT_B, userId: USER } }, res, { local: true, ctx: ctx() });
+      HTTP.handle({ method: "POST", url: "/api/tools?action=subagent_list", headers: { "content-type": "application/json" }, body: { tenantId: TENANT, userId: USER } }, res, {
+        local: true,
+        ctx: Object.assign(ctx(), { forbidden: true })
+      });
     });
-    assert.ok(sw.json);
+    assert.strictEqual(forbidden.status, 403, JSON.stringify(forbidden.json));
+    assert.strictEqual(forbidden.json.error, "forbidden");
   });
 
   await checkAsync("production worker routes require bearer and reject tenant header switching", async () => {
