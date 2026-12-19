@@ -5,6 +5,7 @@ import { ted } from "../../bridge.js";
 import { fmtDate } from "../../lib/format.js";
 import DotChar from "../dot/DotChar.jsx";
 import DotStyle from "../dot/DotStyle.jsx";
+import RulesSettings from "./RulesSettings.jsx";
 
 // 0.1.13.4 – профилът на Дот, по learn.chatgpt.com/docs/dots: Активност (работи по · чака вас · готово), Планирани,
 // Персонализирай (Поведение „Как {име} изпълнява задачите“, Правила с 4-те избора, Памет, Плъгини, Компютър) и
@@ -137,8 +138,6 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
   const nm = d.name || "Дот";
   const [tab, setTab] = useState("activity");
   const [beh, setBeh] = useState(d.behavior || "");
-  const [ruleText, setRuleText] = useState("");
-  const [ruleKind, setRuleKind] = useState("ask");
   const [sched, setSched] = useState({ ok: false, items: [] });
   const [askDel, setAskDel] = useState(false);
   async function loadSched() { const r = await call(() => ted.scheduled.list()); setSched(r && r.ok ? { ok: true, items: r.items || [] } : { ok: false, items: [] }); }
@@ -236,16 +235,8 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
           <div className="dot-btns"><button className="b sm wine" onClick={() => { onUpdate({ behavior: beh.trim() }); toast("Поведението на " + nm + " е запазено."); }} disabled={(d.behavior || "") === beh.trim()} data-testid="dot-behavior-save">Запази</button></div>
 
           <div className="sec-h mt">Правила</div>
-          <p className="dot-p">Как {nm} да постъпва при конкретни действия. Вградените защити остават – правилата не ги заобикалят.</p>
-          {rules.map((r, i) => (
-            <div key={i} className="dot-row"><Icon n="shield" /><span className="tx"><b>{r.text}</b><small>{(RULE_KINDS.find((k) => k[0] === r.kind) || RULE_KINDS[2])[1]}</small></span>
-              <button className="ib" onClick={() => onUpdate({ rules: rules.filter((_, j) => j !== i) })} aria-label={"Изтрий правилото " + r.text}><Icon n="trash" /></button></div>
-          ))}
-          <form className="dot-rule" onSubmit={(e) => { e.preventDefault(); const t = ruleText.trim(); if (!t) return; onUpdate({ rules: [...rules, { text: t.slice(0, 160), kind: ruleKind }].slice(0, 20) }); setRuleText(""); toast("Правилото е добавено."); }}>
-            <input className="inp" value={ruleText} onChange={(e) => setRuleText(e.target.value)} maxLength={160} placeholder="Действие, напр. „Изпращане на имейл до клиент“" data-testid="dot-rule-text" />
-            <select className="inp" value={ruleKind} onChange={(e) => setRuleKind(e.target.value)} aria-label="Как да постъпва">{RULE_KINDS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
-            <button className="b sm wine" type="submit" disabled={!ruleText.trim()}>Добави правило</button>
-          </form>
+          <p className="dot-p">Как {nm} да постъпва при конкретни действия. Вградените защити остават – правилата не ги заобикалят. Сървърът прилага същите правила преди всеки tool call.</p>
+          <RulesSettings rules={rules} toast={toast} onChange={(next) => onUpdate({ rules: next })} />
 
           <div className="sec-h mt">Компютър</div>
           <p className="dot-p">Кога {nm} да ползва облачния браузър и как да се представя пред сайтовете.</p>

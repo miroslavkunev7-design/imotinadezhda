@@ -4,7 +4,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const ACTIONS = ["list", "check", "email.providers", "email.get", "email.set", "email.test", "email.delete", "meta.connect", "meta.select", "meta.posts", "meta.publish", "meta.disconnect",
   "tg.connect", "tg.find_chat", "tg.send", "tg.disconnect", "hooks.add", "hooks.remove", "hooks.test", "hooks.run", "mcp.add", "mcp.remove", "mcp.refresh", "mcp.call", "oai.connect", "oai.disconnect", "ant.connect", "ant.disconnect", "sites.list", "sites.forget",
-  "marketplace", "skills", "connector_connect", "connector_health", "connector_uninstall", "mcp_register", "skill_install"];
+  "marketplace", "skills", "connector_connect", "connector_health", "connector_uninstall", "mcp_register", "skill_install",
+  "rules", "rules_save", "rules_delete", "vault", "vault_list", "vault_put", "vault_get", "audit", "draft_message", "draft_send", "classify", "guard", "approval_decide"];
 const PROVIDERS = [
   { id: "gmail", name: "Gmail", hint: "Нужна е „Парола за приложение“ (Google акаунт → Сигурност → Потвърждаване в 2 стъпки → Пароли за приложения). Обикновената парола не работи." },
   { id: "abv", name: "ABV.bg", hint: "Паролата на пощата. Ако имате двустепенна защита – парола за приложения от настройките на ABV." },
@@ -206,6 +207,30 @@ export function createMockConnectors({ onCall } = {}) {
       }
       case "connector_uninstall": st.market = (st.market || []).filter((x) => x.id !== a.id); return { ok: true, id: a.id };
       case "skill_install": return { ok: true, skill: { id: a.id, name: a.name, description: a.description } };
+      case "rules": return { ok: true, rules: clone(st.rules || []) };
+      case "rules_save": {
+        st.rules = st.rules || [];
+        const rec = { id: "r" + Date.now(), pattern: a.pattern || a.text, text: a.text || a.pattern, kind: a.kind || "ask", decision: a.kind === "auto" ? "allow" : a.kind === "you" ? "block" : "ask" };
+        st.rules.push(rec); return { ok: true, rule: rec };
+      }
+      case "rules_delete": st.rules = (st.rules || []).filter((x) => x.id !== a.id); return { ok: true, id: a.id };
+      case "vault":
+      case "vault_list": return { ok: true, items: clone(st.vault || []) };
+      case "vault_put": {
+        st.vault = st.vault || [];
+        const item = { id: "v" + Date.now(), kind: a.kind || "secret", label: a.label || "тайна" };
+        st.vault.push(item); return { ok: true, item };
+      }
+      case "vault_get": {
+        const item = (st.vault || []).find((x) => x.id === a.id);
+        return item ? { ok: true, item } : no("Няма такъв запис.");
+      }
+      case "audit": return { ok: true, logs: [] };
+      case "draft_message": return { ok: true, needs_approval: true, card: { type: "DraftExternalMessage", channel: a.channel || "email", recipients: a.recipients || a.to, subject: a.subject, body: a.body, approvalId: "draft-mock" } };
+      case "draft_send": return a.approvalId ? { ok: true, sent: true } : no("Нужно е одобрение.", "approval_required");
+      case "classify": return { ok: true, decision: "ask", tool: a.tool };
+      case "guard": return { ok: false, error: "approval_required", needs_approval: true };
+      case "approval_decide": return { ok: true, state: a.decision === "deny" ? "aborted" : "resumed" };
       default: return no("Невалидно действие.", "invalid");
     }
   }

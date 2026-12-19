@@ -517,12 +517,40 @@ async function callTool(ctx, input) {
     return { ok: false, error: "invalid_args", issues: parsed.issues };
   }
   const scope = tool.scope || "read";
-  if (WRITE_SCOPES[scope]) {
-    const consumed = await consumeApproval(ctx, tool, parsed.data, src.approvalId);
-    if (!consumed.ok) {
-      const pending = await requestApproval(ctx, tool, parsed.data);
-      await logCall({ tenant_id: ctx.tenantId, user_id: ctx.userId, tool_name: tool.name, args: parsed.data, result: { blocked: true, approvalId: pending.id }, latency_ms: Date.now() - t0, status: "blocked" });
-      return { ok: false, error: "approval_required", needs_approval: true, approval: { id: pending.id, state: pending.state, expires_at: pending.expires_at, action: pending.action } };
+  try {
+    const SAFETY = require("../safety/index.js");
+    const classified = await SAFETY.classify({ ctx, tool: tool.name, args: parsed.data });
+    await SAFETY.audit(ctx, { action: "mcp_classify", target: tool.name, decision: classified.decision, payload: parsed.data });
+    if (classified.decision === "block") {
+      await logCall({ tenant_id: ctx.tenantId, user_id: ctx.userId, tool_name: tool.name, args: parsed.data, result: { blocked: true, reason: classified.reason }, latency_ms: Date.now() - t0, status: "blocked" });
+      return { ok: false, error: "blocked", decision: "block", reason: classified.reason };
+    }
+    if (classified.decision === "ask" || WRITE_SCOPES[scope]) {
+      if (src.approvalId) {
+        const safetyConsumed = SAFETY.consumeApproval(ctx, tool.name, parsed.data, src.approvalId);
+        if (safetyConsumed && safetyConsumed.error === "rejected_final") {
+          return { ok: false, error: "rejected_final", rejected_final: true };
+        }
+      }
+      const consumed = await consumeApproval(ctx, tool, parsed.data, src.approvalId);
+      if (!consumed.ok) {
+        const rec = src.approvalId ? await loadApproval(ctx, src.approvalId) : null;
+        if (rec && (rec.state === "rejected" || rec.state === "aborted")) {
+          return { ok: false, error: "rejected_final", rejected_final: true };
+        }
+        const pending = await requestApproval(ctx, tool, parsed.data);
+        await logCall({ tenant_id: ctx.tenantId, user_id: ctx.userId, tool_name: tool.name, args: parsed.data, result: { blocked: true, approvalId: pending.id }, latency_ms: Date.now() - t0, status: "blocked" });
+        return { ok: false, error: "approval_required", needs_approval: true, approval: { id: pending.id, state: pending.state, expires_at: pending.expires_at, action: pending.action } };
+      }
+    }
+  } catch (e) {
+    if (WRITE_SCOPES[scope]) {
+      const consumed = await consumeApproval(ctx, tool, parsed.data, src.approvalId);
+      if (!consumed.ok) {
+        const pending = await requestApproval(ctx, tool, parsed.data);
+        await logCall({ tenant_id: ctx.tenantId, user_id: ctx.userId, tool_name: tool.name, args: parsed.data, result: { blocked: true, approvalId: pending.id }, latency_ms: Date.now() - t0, status: "blocked" });
+        return { ok: false, error: "approval_required", needs_approval: true, approval: { id: pending.id, state: pending.state, expires_at: pending.expires_at, action: pending.action } };
+      }
     }
   }
   const server = findServer(ctx, tool.serverId);

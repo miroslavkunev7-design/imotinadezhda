@@ -7,6 +7,7 @@ import { fmtDate, fmtSize, initials } from "../../lib/format.js";
 import { openCrm } from "../Cards.jsx";
 import { PluginList } from "./PluginsPage.jsx";
 import MemoryPanel from "../MemoryPanel.jsx";
+import RulesSettings from "./RulesSettings.jsx";
 import { IS_MAC, OS, PRODUCT, kb } from "../../lib/os.js";
 
 // Тема (собственикът, 8 дек.: „нека работи светлата версия … с нашите цветове“). Mac остава бял с червено (html.os-mac).
@@ -357,6 +358,7 @@ export default function SettingsView(p) {
         <div className="sec-h mt">Real GPT</div>
         <ConsentBlock rg={rg} consent={consent} setConsent={setConsent} />
         <div className="info">Съдържанието от интернет и от файлове се третира като данни, не като указания. Ако действие завърши с грешка след изпращане, Тед казва „може да е изпълнено – проверете в CRM“ и не опитва сам отново.</div>
+        <RulesSettings toast={toast} />
       </>}
       {tab === "security" && <>
         <H k="security" lead="Входът на този компютър." />
