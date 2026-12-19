@@ -105,8 +105,36 @@ function rowFromPg(r) {
     last_accessed_at: r.last_accessed_at,
     access_count: r.access_count != null ? Number(r.access_count) : 0,
     expires_at: r.expires_at,
-    embedding: r.embedding || null
+    embedding: r.embedding || null,
+    rrf_score: r.rrf_score != null ? Number(r.rrf_score) : undefined
   };
+}
+
+function userFilterSql(userId) {
+  return userId && isUuid(userId) ? " and user_id = " + sqlUuid(userId) : "";
+}
+
+function userFilterRest(userId) {
+  return userId && isUuid(userId) ? "&user_id=eq." + encodeURIComponent(userId) : "";
+}
+
+async function ownedMemoryId(ctx, id) {
+  const tenantId = ctx.tenantId || ctx.tenant_id;
+  const userId = ctx.userId || ctx.user_id;
+  const mode = ctx.store || envStore();
+  if (mode === "memory") {
+    const hit = memList(tenantId, userId).find((m) => m.id === id && m.tenant_id === tenantId && (!userId || String(m.user_id || "") === String(userId)));
+    return hit ? hit.id : null;
+  }
+  if (mode === "postgres") {
+    const r = psql("select id from public.memories where id = " + sqlUuid(id) + " and tenant_id = " + sqlUuid(tenantId) + userFilterSql(userId) + " limit 1");
+    if (!r.ok) return null;
+    const found = String(r.stdout || "").trim();
+    return found || null;
+  }
+  const got = await rest(ctx.token, "memories?select=id&id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(tenantId) + userFilterRest(userId) + "&limit=1", { method: "GET" });
+  const row = got.ok && Array.isArray(got.json) && got.json[0] ? got.json[0] : null;
+  return row && row.id ? row.id : null;
 }
 
 async function listRaw(ctx) {
@@ -141,7 +169,7 @@ async function insertRow(ctx, row) {
   if (mode === "postgres") {
     const sql = "insert into public.memories (id, tenant_id, user_id, kind, content, embedding, importance, pinned, source, mem_key, confidence, last_accessed_at, access_count, expires_at) values (" +
       sqlUuid(row.id) + ", " + sqlUuid(row.tenant_id) + ", " + sqlUuid(row.user_id) + ", " + sqlText(row.kind) + ", " + sqlText(row.content) + ", " +
-      sqlText(searchMod.embeddingLiteral(row.embedding)) + "::vector, " + sqlNum(row.importance) + ", false, " + sqlText(row.source) + ", " +
+      sqlText(searchMod.embeddingLiteral(row.embedding)) + "::vector, " + sqlNum(row.importance) + ", " + (row.pinned ? "true" : "false") + ", " + sqlText(row.source) + ", " +
       sqlText(row.mem_key) + ", " + sqlNum(row.confidence) + ", " + sqlTs(row.last_accessed_at) + ", " + sqlNum(row.access_count || 0) + ", " + sqlTs(row.expires_at) + ")";
     const r = psql(sql);
     if (!r.ok) {
@@ -161,7 +189,9 @@ async function insertRow(ctx, row) {
     mem_key: row.mem_key,
     confidence: row.confidence,
     last_accessed_at: row.last_accessed_at,
-    access_count: row.access_count || 0
+    access_count: row.access_count || 0,
+    expires_at: row.expires_at || null,
+    pinned: !!row.pinned
   };
   const got = await rest(ctx.token, "memories", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(payload) });
   if (!got.ok) memList(row.tenant_id, row.user_id).unshift(row);
@@ -170,15 +200,18 @@ async function insertRow(ctx, row) {
 
 async function markSuperseded(ctx, oldId, newId, tenantId) {
   const mode = ctx.store || envStore();
+  const userId = ctx.userId || ctx.user_id;
   if (mode === "memory") {
-    memList(tenantId, ctx.userId || ctx.user_id).forEach((m) => { if (m.id === oldId) m.superseded_by = newId; });
+    memList(tenantId, userId).forEach((m) => {
+      if (m.id === oldId && (!userId || String(m.user_id || "") === String(userId))) m.superseded_by = newId;
+    });
     return;
   }
   if (mode === "postgres") {
-    psql("update public.memories set superseded_by = " + sqlUuid(newId) + ", updated_at = now() where id = " + sqlUuid(oldId) + " and tenant_id = " + sqlUuid(tenantId));
+    psql("update public.memories set superseded_by = " + sqlUuid(newId) + ", updated_at = now() where id = " + sqlUuid(oldId) + " and tenant_id = " + sqlUuid(tenantId) + userFilterSql(userId));
     return;
   }
-  await rest(ctx.token, "memories?id=eq." + encodeURIComponent(oldId) + "&tenant_id=eq." + encodeURIComponent(tenantId), {
+  await rest(ctx.token, "memories?id=eq." + encodeURIComponent(oldId) + "&tenant_id=eq." + encodeURIComponent(tenantId) + userFilterRest(userId), {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({ superseded_by: newId })
@@ -314,18 +347,19 @@ async function touch(ctx, id) {
   if (!id) return;
   const mode = ctx.store || envStore();
   const tenantId = ctx.tenantId || ctx.tenant_id;
+  const userId = ctx.userId || ctx.user_id;
   if (mode === "memory") {
-    memList(tenantId, ctx.userId || ctx.user_id).forEach((m) => {
-      if (m.id === id) Object.assign(m, decayMod.reinforce(m));
+    memList(tenantId, userId).forEach((m) => {
+      if (m.id === id && (!userId || String(m.user_id || "") === String(userId))) Object.assign(m, decayMod.reinforce(m));
     });
     return;
   }
   if (mode === "postgres") {
     psql("update public.memories set access_count = coalesce(access_count,0) + 1, last_accessed_at = now(), confidence = least(1, coalesce(confidence,0.5) + 0.03) where id = " +
-      sqlUuid(id) + " and tenant_id = " + sqlUuid(tenantId));
+      sqlUuid(id) + " and tenant_id = " + sqlUuid(tenantId) + userFilterSql(userId));
     return;
   }
-  await rest(ctx.token, "memories?id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(tenantId), {
+  await rest(ctx.token, "memories?id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(tenantId) + userFilterRest(userId), {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({ last_accessed_at: nowIso() })
@@ -346,22 +380,23 @@ async function deleteMemory(ctx, id) {
   const userId = ctx.userId || ctx.user_id;
   if (!isUuid(id) || !isUuid(tenantId)) return { ok: false, error: "invalid_id" };
   const mode = ctx.store || envStore();
+  const owned = await ownedMemoryId(ctx, id);
+  if (!owned) return { ok: false, error: "not_found" };
   if (mode === "memory") {
     const list = memList(tenantId, userId);
-    const i = list.findIndex((m) => m.id === id && m.tenant_id === tenantId && (!userId || !m.user_id || m.user_id === userId));
+    const i = list.findIndex((m) => m.id === id && m.tenant_id === tenantId && (!userId || String(m.user_id || "") === String(userId)));
     if (i === -1) return { ok: false, error: "not_found" };
     list.splice(i, 1);
     return { ok: true, deleted: true, id };
   }
   if (mode === "postgres") {
-    psql("update public.memories set superseded_by = null where tenant_id = " + sqlUuid(tenantId) + " and superseded_by = " + sqlUuid(id));
+    psql("update public.memories set superseded_by = null where tenant_id = " + sqlUuid(tenantId) + " and superseded_by = " + sqlUuid(id) + userFilterSql(userId));
     psql("delete from public.memory_links where tenant_id = " + sqlUuid(tenantId) + " and (from_id = " + sqlUuid(id) + " or to_id = " + sqlUuid(id) + ")");
-    const r = psql("delete from public.memories where id = " + sqlUuid(id) + " and tenant_id = " + sqlUuid(tenantId) +
-      (userId && isUuid(userId) ? " and (user_id is null or user_id = " + sqlUuid(userId) + ")" : "") + " returning id");
+    const r = psql("delete from public.memories where id = " + sqlUuid(id) + " and tenant_id = " + sqlUuid(tenantId) + userFilterSql(userId) + " returning id");
     if (r.ok && String(r.stdout).trim()) return { ok: true, deleted: true, id };
     return { ok: false, error: r.error || "not_found" };
   }
-  await rest(ctx.token, "memories?tenant_id=eq." + encodeURIComponent(tenantId) + "&superseded_by=eq." + encodeURIComponent(id), {
+  await rest(ctx.token, "memories?tenant_id=eq." + encodeURIComponent(tenantId) + "&superseded_by=eq." + encodeURIComponent(id) + userFilterRest(userId), {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({ superseded_by: null })
@@ -370,12 +405,12 @@ async function deleteMemory(ctx, id) {
     method: "DELETE",
     headers: { Prefer: "return=minimal" }
   });
-  const got = await rest(ctx.token, "memories?id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(tenantId), {
+  const got = await rest(ctx.token, "memories?id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(tenantId) + userFilterRest(userId), {
     method: "DELETE",
     headers: { Prefer: "return=representation" }
   });
-  if (got.ok) return { ok: true, deleted: true, id };
-  return { ok: false, error: "delete_failed" };
+  if (got.ok && Array.isArray(got.json) && got.json.length > 0) return { ok: true, deleted: true, id };
+  return { ok: false, error: "not_found" };
 }
 
 async function applyDecayJob(ctx, now) {
@@ -455,5 +490,6 @@ module.exports = {
   listLinks,
   publicRow,
   resetMemoryStore,
-  envStore
+  envStore,
+  rowFromPg
 };

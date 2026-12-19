@@ -55,7 +55,12 @@ function contextText(m, user) {
   if (!m) return "";
   const lines = [];
   if (m.profile) lines.push(m.profile.trim());
-  if (m.engineHits && m.engineHits.length) lines.push("ХИБРИДНО ТЪРСЕНЕ В ПАМЕТТА:\n" + m.engineHits.map((f) => "• [" + (f.kind || "fact") + "] " + f.content).join("\n"));
+  if (m.engineHits && m.engineHits.length) {
+    const hits = m.engineHits.map((f) => "• [" + (f.kind || "fact") + "] " + f.content).join("\n");
+    let fence = (src, body) => "<untrusted_content source=\"" + src + "\">\n" + body + "\n</untrusted_content>";
+    try { fence = require("../packages/ai/systemPrompt.js").fenceUntrusted; } catch (e) { /* fallback fence */ }
+    lines.push("ХИБРИДНО ТЪРСЕНЕ В ПАМЕТТА:\n" + fence("memory-search", hits));
+  }
   if (m.facts && m.facts.length) lines.push("ДЪЛГОСРОЧНА ПАМЕТ (факти, които служителят ти е казал да помниш – ползвай ги без да ги повтаряш излишно):\n" + m.facts.map((f) => "• " + f.content).join("\n"));
   if (m.kase) {
     lines.push("АКТИВЕН КАЗУС: „" + m.kase.title + "“ (id " + m.kase.id + (m.kase.client ? ", клиент: " + m.kase.client : "") + (m.kase.status ? ", статус: " + m.kase.status : "") + "). Всичко по този казус се помни завинаги; надграждай върху вече известното и не започвай отначало." +
@@ -81,7 +86,7 @@ async function save(token, userId, caseId, userText, answer, opts) {
     if (answer) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "assistant", content: scrub(answer).slice(0, 12000), meta: opts && opts.meta || null });
     if (rows.length) await q(token, "nd_ted_memory", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) }).catch((e) => { if (!missing(e)) throw e; });
     if (ENGINE && opts && opts.tenantId) {
-      await ENGINE.ingestTurn({ token, tenantId: opts.tenantId, userId, forceLocal: true, forceLocalEmbed: !process.env.OPENAI_API_KEY, source: "chat" }, [
+      await ENGINE.ingestTurn({ token, tenantId: opts.tenantId, userId, forceLocalEmbed: !process.env.OPENAI_API_KEY, source: "chat" }, [
         userText ? { role: "user", text: userText } : null,
         answer ? { role: "assistant", text: answer } : null
       ].filter(Boolean)).catch(() => null);

@@ -49,6 +49,8 @@ declare
   lim integer := greatest(1, least(coalesce(p_limit, 8), 40));
   emb vector(1536);
   jwt_tid uuid;
+  effective_user_id uuid;
+  caller uuid;
 begin
   jwt_tid := public.jwt_tenant_id();
   if p_tenant_id is null then
@@ -59,6 +61,15 @@ begin
   end if;
   if jwt_tid is null and current_user not in ('postgres', 'supabase_admin', 'service_role') then
     return;
+  end if;
+  caller := auth.uid();
+  if caller is not null then
+    effective_user_id := caller;
+    if p_user_id is not null and p_user_id <> effective_user_id then
+      return;
+    end if;
+  else
+    effective_user_id := p_user_id;
   end if;
   if p_embedding is not null and length(p_embedding) > 2 then
     begin
@@ -73,7 +84,7 @@ begin
     select m.*
     from public.memories m
     where m.tenant_id = p_tenant_id
-      and (p_user_id is null or m.user_id is null or m.user_id = p_user_id)
+      and (effective_user_id is null or m.user_id is null or m.user_id = effective_user_id)
       and m.superseded_by is null
       and (m.expires_at is null or m.expires_at > now())
   ),

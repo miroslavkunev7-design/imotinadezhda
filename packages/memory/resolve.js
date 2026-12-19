@@ -10,7 +10,7 @@ function topicKey(row) {
 function sameTopic(a, b) {
   if (!a || !b) return false;
   if (String(a.tenant_id || "") !== String(b.tenant_id || "")) return false;
-  if (a.user_id && b.user_id && String(a.user_id) !== String(b.user_id)) return false;
+  if (String(a.user_id || "") !== String(b.user_id || "")) return false;
   if (!CONFLICT_KINDS.has(a.kind) || a.kind !== b.kind) return false;
   const ka = topicKey(a);
   const kb = topicKey(b);
