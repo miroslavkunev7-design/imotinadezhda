@@ -15,6 +15,7 @@ import { createTools } from "./backend/tools.js";
 import { createEmail } from "./backend/email.js";
 import { createVoice } from "./backend/voice.js";
 import { createCloud } from "./backend/cloud.js";
+import { createDeviceDaemon } from "./backend/devices.js";
 import { createConnectors } from "./backend/connectors.js";
 import { createRealGpt } from "./realgpt/index.js";
 import { createLibrary } from "./library.js";
@@ -190,6 +191,7 @@ function start() {
     });
     files.cleanStaleTemp();
     app.on("will-quit", () => files.clearTemp());
+    const devices = createDeviceDaemon({ session, confirm, log, files, cloud });
 
     // Internet of the agent: a separate in-memory session that never carries a token, cookie or the page origin;
     // every request and redirect hop is checked against the SSRF rules before it is sent (browse/net.js).
@@ -352,6 +354,7 @@ function start() {
       ui.win.webContents.once("did-finish-load", () => {
         setTimeout(() => scheduled.start(), 5000).unref?.();
         updater.start();
+        devices.start().catch(() => null);
       });
     }
 

@@ -8,8 +8,9 @@ const STAGE10_ACTIONS = ["routine_list", "routine_create", "routine_get", "routi
 const STAGE11_ACTIONS = ["channel_list", "channel_threads", "channel_messages", "channel_send", "channel_tasks", "push_notify", "sms_send", "widget_crm"];
 const STAGE12_ACTIONS = ["voice_session", "voice_interrupt", "voice_tool", "voice_status", "phone_call", "phone_list", "meeting_join", "meeting_leave", "meeting_list", "meeting_transcript", "memo_save", "memo_list"];
 const STAGE13_ACTIONS = ["page_create", "page_get", "page_list", "page_update", "page_comment", "page_mention", "page_share", "page_versions", "page_sync", "canvas_create", "canvas_get", "canvas_list", "page_slot_set", "set_page_data", "card_search", "card_get", "card_list", "card_select", "card_compare", "card_chart", "card_form", "card_submit", "card_cart", "card_purchase", "card_book", "card_orders"];
-export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS, STAGE13_ACTIONS);
-const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS, STAGE13_ACTIONS));
+const STAGE14_ACTIONS = ["device_register", "device_list", "device_pair", "device_heartbeat", "device_poll", "device_command", "device_execute", "device_result", "mobile_register", "mobile_grant", "mobile_read", "mobile_write", "mobile_push", "mobile_token", "mobile_shortcut", "mobile_caps", "onboarding_save", "onboarding_get"];
+export const CLOUD_ACTIONS = ["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS, STAGE13_ACTIONS, STAGE14_ACTIONS);
+const COMPUTER_ACTIONS = new Set(["sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream"].concat(STAGE09_ACTIONS, STAGE10_ACTIONS, STAGE11_ACTIONS, STAGE12_ACTIONS, STAGE13_ACTIONS, STAGE14_ACTIONS));
 const AGENT_RE = /^[a-zA-Z0-9_-]{1,40}$/;
 const KEYS = ["Enter", "Tab", "Backspace", "Escape", "ArrowDown", "ArrowUp", "PageDown", "PageUp"];
 const fail = (code, error, status) => ({ ok: false, error, code, ...(status ? { status } : {}) });
@@ -98,6 +99,20 @@ export function cleanCloudArgs(a) {
     if (Array.isArray(a.rows)) o.rows = a.rows.slice(0, 40);
     if (Array.isArray(a.series)) o.series = a.series.slice(0, 40);
     if (a.answers && typeof a.answers === "object") o.answers = a.answers;
+  }
+  if (STAGE14_ACTIONS.includes(a.action)) {
+    ["id", "device_id", "deviceId", "command_id", "commandId", "kind", "name", "platform", "capability", "phrase", "timezone", "pairing_code", "approvalId", "approval_id", "local_action", "command_action", "op", "path", "app", "token"].forEach((k) => {
+      if (a[k] != null) o[k] = typeof a[k] === "string" ? str(a[k], 4000) : a[k];
+    });
+    if (a.command != null) o.command = str(a.command, 4000);
+    if (a.granted != null) o.granted = !!a.granted;
+    if (Array.isArray(a.goals)) o.goals = a.goals.slice(0, 20);
+    if (Array.isArray(a.connectors)) o.connectors = a.connectors.slice(0, 20);
+    if (Array.isArray(a.boundaries)) o.boundaries = a.boundaries.slice(0, 20);
+    if (Array.isArray(a.capabilities)) o.capabilities = a.capabilities.slice(0, 20);
+    if (a.args && typeof a.args === "object") o.args = a.args;
+    if (a.patch && typeof a.patch === "object") o.patch = a.patch;
+    if (a.meta && typeof a.meta === "object") o.meta = a.meta;
   }
   if (COMPUTER_ACTIONS.has(a.action)) {
     if (a.command != null) o.command = str(a.command, 4000);

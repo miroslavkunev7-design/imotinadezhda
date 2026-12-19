@@ -149,6 +149,20 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
   }
   useEffect(() => { loadSched(); }, []);
   useEffect(() => { setBeh(d.behavior || ""); }, [d.behavior]);
+  useEffect(() => {
+    let live = true;
+    call(() => ted.cloud.call({ action: "onboarding_get" })).then((r) => {
+      if (!live || !r || !r.ok || !r.profile) return;
+      onUpdate({
+        name: r.profile.name || d.name,
+        timezone: r.profile.timezone,
+        goals: r.profile.goals,
+        connectors: r.profile.connectors,
+        rules: (r.profile.boundaries || []).map((text) => ({ text, kind: "ask" }))
+      });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   const items = dotItems(chats, busy);
   const working = items.filter((x) => x.k === "work");

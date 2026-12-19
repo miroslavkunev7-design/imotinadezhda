@@ -40,11 +40,13 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
       call(() => ted.cloud.call({ action: "routine_runs" })),
       call(() => ted.cloud.call({ action: "quiet_hours_get" })),
     ]);
+    const onboard = await call(() => ted.cloud.call({ action: "onboarding_get" }));
+    const tz = (onboard && onboard.ok && onboard.profile && onboard.profile.timezone) || "Europe/Sofia";
     if (list && list.ok) {
       const qh = (prefs && prefs.prefs && prefs.prefs.quiet_hours) || { start: "22:00", end: "08:00" };
       setQuiet({ start: qh.start || "22:00", end: qh.end || "08:00" });
-      setCloud({ status: "ok", routines: list.routines || [], runs: (runs && runs.runs) || [], prefs: prefs && prefs.prefs, error: "" });
-    } else setCloud({ status: "error", routines: [], runs: [], prefs: null, error: (list && list.error) || "Облачните рутини не се заредиха." });
+      setCloud({ status: "ok", routines: list.routines || [], runs: (runs && runs.runs) || [], prefs: prefs && prefs.prefs, timezone: tz, error: "" });
+    } else setCloud({ status: "error", routines: [], runs: [], prefs: null, timezone: tz, error: (list && list.error) || "Облачните рутини не се заредиха. Локалните задачи остават на този компютър." });
   }
   async function loadCal() {
     setCal({ status: "loading", items: [], error: "" });
@@ -115,7 +117,7 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
         ))}
       </div>
       <div className="sheet" data-testid="cloud-routines">
-        <div className="sec-h">Облачни рутини <small>24/7 · Europe/Sofia</small></div>
+        <div className="sec-h">Облачни рутини <small>24/7 · {cloud.timezone || "Europe/Sofia"}</small></div>
         {cloud.status === "loading" ? <div className="empty"><i className="spin" /> Зареждам облачните рутини…</div> : null}
         {cloud.status === "error" ? <div className="err" role="alert">⚠️ {cloud.error}</div> : null}
         {cloud.status === "ok" && !cloud.routines.length ? <div className="empty">Няма облачни рутини. Създайте задача по-горе или от Дот.</div> : null}

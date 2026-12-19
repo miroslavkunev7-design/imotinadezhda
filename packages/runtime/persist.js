@@ -11,7 +11,7 @@ function sqlUuid(v) { return isUuid(v) ? sqlText(String(v).toLowerCase()) + "::u
 function sqlJson(v) { return sqlText(JSON.stringify(v == null ? {} : v)) + "::jsonb"; }
 
 function dbName() {
-  return process.env.TED_PAGES_PG_DB || process.env.TED_CARDS_PG_DB || process.env.TED_VOICE_PG_DB || process.env.TED_CHANNEL_PG_DB || process.env.TED_SANDBOX_PG_DB || process.env.TED_SAFETY_PG_DB || process.env.TED_GATEWAY_PG_DB || process.env.TED_RUNTIME_PG_DB || "";
+  return process.env.TED_DEVICES_PG_DB || process.env.TED_PAGES_PG_DB || process.env.TED_CARDS_PG_DB || process.env.TED_VOICE_PG_DB || process.env.TED_CHANNEL_PG_DB || process.env.TED_SANDBOX_PG_DB || process.env.TED_SAFETY_PG_DB || process.env.TED_GATEWAY_PG_DB || process.env.TED_RUNTIME_PG_DB || "";
 }
 
 function psql(sql) {

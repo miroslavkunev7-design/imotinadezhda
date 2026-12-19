@@ -26,8 +26,21 @@ STAFF_TOOLS.push(...NC.names.filter((n) => !STAFF_TOOLS.includes(n)));
 
 function send(res, status, body) { res.statusCode = status; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(body)); }
 async function readBody(req) {
-  if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body) : req.body;
-  const chunks = []; for await (const c of req) chunks.push(c); return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if (req.rawBody != null) {
+    const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody.toString("utf8") : String(req.rawBody);
+    req._rawText = raw;
+    if (req.body !== undefined && typeof req.body !== "string") return req.body;
+    return raw ? JSON.parse(raw) : {};
+  }
+  if (req.body !== undefined) {
+    if (typeof req.body === "string") { req.rawBody = req.body; req._rawText = req.body; return JSON.parse(req.body); }
+    return req.body;
+  }
+  const chunks = []; for await (const c of req) chunks.push(c);
+  const raw = Buffer.concat(chunks).toString("utf8");
+  req.rawBody = raw;
+  req._rawText = raw;
+  return raw ? JSON.parse(raw) : {};
 }
 function today() { return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Sofia" }); }
 
@@ -289,6 +302,10 @@ module.exports = async (req, res) => {
       const CARDSHTTP = require("./_cards-http.js");
       if (CARDSHTTP.matchesToolsAction(req)) return CARDSHTTP.handle(req, res);
     } catch (e) { /* keep assistant path if Stage 13 cards are unavailable */ }
+    try {
+      const DEVHTTP = require("./_devices-http.js");
+      if (DEVHTTP.matchesToolsAction(req)) return DEVHTTP.handle(req, res);
+    } catch (e) { /* keep assistant path if Stage 14 devices are unavailable */ }
     if (req.method === "GET") return RUNTIME.handleGet(req, res);
     return send(res, 405, { ok: false, error: "POST only" });
   }
@@ -336,6 +353,14 @@ module.exports = async (req, res) => {
         return CARDSHTTP.handle(req, res, { action: b.action });
       }
     } catch (e) { /* keep assistant chat path if Stage 13 cards are unavailable */ }
+    try {
+      const DEVHTTP = require("./_devices-http.js");
+      if (DEVHTTP.isAction(b.action)) {
+        req.body = b;
+        if (req.rawBody == null && req._rawText) req.rawBody = req._rawText;
+        return DEVHTTP.handle(req, res, { action: b.action });
+      }
+    } catch (e) { /* keep assistant chat path if Stage 14 devices are unavailable */ }
   if (b.action === "public_config") {
     const cfg = SBENV.publicConfig();
     return send(res, 200, { ok: true, supabaseUrl: cfg.url, supabaseAnonKey: cfg.anonKey, runtime: RUNTIME.publicRuntimeConfig() });

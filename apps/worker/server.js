@@ -6,7 +6,8 @@
 // POST /api/subagents, /api/coding, /api/teammates, /api/rooms,
 // POST /api/routines, /api/watchers, POST /api/webhooks/:source,
 // POST /api/channels, POST /api/channels/:source,
-// POST /api/voice/phone, POST /api/voice/meetings.
+// POST /api/voice/phone, POST /api/voice/meetings,
+// POST /api/pages, /api/canvas, /api/cards, /api/devices, /api/onboarding, /api/mobile.
 "use strict";
 
 const http = require("http");
@@ -165,6 +166,13 @@ function createServer(opts) {
         const qAction = url.searchParams.get("action");
         return require("../../api/_cards-http.js").handle(req, res, { defaultAction: qAction || "card_list", local: true });
       }
+      if (url.pathname === "/api/devices" || url.pathname === "/api/onboarding" || url.pathname === "/api/mobile") {
+        const qAction = url.searchParams.get("action");
+        const fallback = url.pathname === "/api/onboarding" ? "onboarding_get"
+          : url.pathname === "/api/mobile" ? "mobile_caps"
+          : "device_list";
+        return require("../../api/_devices-http.js").handle(req, res, { defaultAction: qAction || fallback, local: true });
+      }
       const stream = url.pathname.match(/^\/api\/stream\/([^/]+)$/);
       if (req.method === "GET" && stream) {
         return attachStream(runtime, req, res, decodeURIComponent(stream[1]), url.searchParams.get("tenant_id") || tenantOf(req));
@@ -193,6 +201,26 @@ function createServer(opts) {
   });
   server.on("upgrade", (req, socket) => {
     const url = new URL(req.url, "http://127.0.0.1");
+    if (url.pathname === "/api/devices") {
+      const AUTH = require("../../packages/devices/auth.js");
+      Promise.resolve(AUTH.verifyDeviceRequest(req, "")).then((checked) => {
+        if (!checked || !checked.ok) {
+          try {
+            socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Type: application/json\r\n\r\n" + JSON.stringify({ ok: false, error: (checked && checked.error) || "device_auth_required" }));
+          } catch (e) {}
+          socket.destroy();
+          return;
+        }
+        handleUpgrade(req, socket, async (body, rawText) => {
+          const DEVICES = require("../../packages/devices/index.js");
+          const frame = await AUTH.verifyDeviceFrame(body, rawText || "");
+          if (!frame.ok) return { ok: false, error: frame.error };
+          if ((body && body.op) === "heartbeat") return DEVICES.heartbeat(frame, body);
+          return DEVICES.pollCommands(frame);
+        });
+      }).catch(() => { try { socket.destroy(); } catch (e) {} });
+      return;
+    }
     if (url.pathname !== "/api/control") { socket.destroy(); return; }
     handleUpgrade(req, socket, (body) => control(runtime, body, tenantOf(req, body)));
   });

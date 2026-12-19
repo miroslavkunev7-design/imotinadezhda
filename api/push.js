@@ -18,7 +18,7 @@ const ESCALATE_MIN = 10, TZ = "Europe/Sofia";
 const TYPE_BG = { meeting: "Среща", viewing: "Оглед", bank: "Банка", documents: "Документи", deal: "Сделка", team: "Екипна среща", task: "Задача", call: "Разговор", video: "Онлайн среща", other: "Събитие" };
 
 function send(res, s, b) { res.statusCode = s; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(b)); }
-async function readBody(req) { if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body) : req.body; const ch = []; for await (const c of req) ch.push(c); const s = Buffer.concat(ch).toString("utf8"); return s ? JSON.parse(s) : {}; }
+async function readBody(req) { if (req.rawBody != null) { const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody.toString("utf8") : String(req.rawBody); req._rawText = raw; if (req.body !== undefined && typeof req.body !== "string") return req.body; return raw ? JSON.parse(raw) : {}; } if (req.body !== undefined) { if (typeof req.body === "string") { req.rawBody = req.body; req._rawText = req.body; return JSON.parse(req.body); } return req.body; } const ch = []; for await (const c of req) ch.push(c); const s = Buffer.concat(ch).toString("utf8"); req.rawBody = s; req._rawText = s; return s ? JSON.parse(s) : {}; }
 async function staff(token) {
   const u = await fetch(SB_URL + "/auth/v1/user", { headers: { apikey: SB_KEY, Authorization: "Bearer " + token } }); if (!u.ok) return null;
   const user = await u.json();
@@ -169,6 +169,11 @@ module.exports = async (req, res) => {
     if (act === "push_notify" || act === "channel_send") {
       req.body = b;
       return require("./_channels-http.js").handle(req, res, { action: act === "channel_send" ? "channel_send" : "push_notify" });
+    }
+    if (/^(mobile_push|mobile_token|device_register|mobile_register|device_pair|device_heartbeat|device_poll|device_result)$/.test(act)) {
+      req.body = b;
+      if (req.rawBody == null && req._rawText) req.rawBody = req._rawText;
+      return require("./_devices-http.js").handle(req, res, { action: act });
     }
     /* планировчик */
     if (act === "tick" && req.headers["x-cron-key"] && process.env.CRON_SECRET && req.headers["x-cron-key"] === process.env.CRON_SECRET) return send(res, 200, Object.assign({ ok: true, by: "cron" }, await tick()));
