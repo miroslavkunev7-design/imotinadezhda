@@ -166,7 +166,7 @@ function sqlTests() {
     create table if not exists public.nd_staff (user_id uuid primary key, role text);
   `;
   const run = (sql) => spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
-  const file = (p) => spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-f", p], { encoding: "utf8" });
+  const file = (p) => spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1"], { encoding: "utf8", input: fs.readFileSync(p, "utf8") });
   let r = run(setup);
   if (r.status !== 0) { failed++; console.error("not ok  auth stubs\n    " + r.stderr); return; }
   const mig = path.join(root, "supabase/migrations/0001_ted_dot_multitenant.sql");
