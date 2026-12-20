@@ -3,27 +3,19 @@
 @layer nh-mast {
 @media screen {
 html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
-  --satin:
-    radial-gradient(ellipse 75% 34% at 24% 121%,transparent 51%,#e5556712 68%,#ffb29122 78%,#cc46600b 88%,transparent 100%),
-    radial-gradient(ellipse 65% 29% at 79% 77%,#a7204e59,transparent 83%),
-    linear-gradient(118deg,transparent 38%,#ff91880c 49%,#ffae8e0f 51%,transparent 58%,#16001528 80%,transparent),
-    radial-gradient(ellipse 66% 40% at 18% 110%,transparent 42%,#c8656d16 60%,#ffb6a516 71%,#a23e5111 82%,transparent 97%),
-    radial-gradient(ellipse 99% 54% at 95% 47%,transparent 54%,#ed908d0d 68%,#ffae9b20 74%,#c9455d16 80%,transparent 96%),
-    linear-gradient(119deg,#330410 1%,#60091f 21%,#770d2a 33%,#530518 47%,#380412 60%,#520719 77%,#30030e 100%);
-  --line: max(1px,var(--cq,1px));
-  --photo-bottom: 17cqw;
-  --pad: 4.5cqw;
-  --title: max(8.05cqw,calc(13 * var(--cq,1px)));
-  --desc: max(6.1cqw,calc(10 * var(--cq,1px)));
-  --base: 3.15cqw;
-  --chevron: 12.5cqw;
-  container-type:inline-size;
+  --line:var(--rim);
+  --photo-bottom:calc(32 * var(--s));
+  --pad:calc(10 * var(--s));
+  --title:calc(19 * var(--s));
+  --desc:calc(12.4 * var(--s));
+  --base:calc(9 * var(--s));
+  --chevron:calc(22 * var(--s));
   isolation:isolate;
   display:block!important;
   background:var(--satin)!important;
   overflow:hidden!important;
   border:var(--line) solid #efd19be3!important;
-  border-radius:calc(12 * var(--cq,1px))!important;
+  border-radius:var(--round)!important;
   box-shadow:0 0 0 1px #ffe0ad30,0 5px 16px #23021165!important;
   font-family:"ND Sans",Arial,sans-serif;
   text-align:left!important;
@@ -45,20 +37,20 @@ html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
   }
   & h3,& p {
     position:absolute!important;z-index:2;inset:auto auto var(--base) var(--pad)!important;
-    width:auto!important;max-width:calc(100% - 2 * var(--pad) - var(--chevron) - 1cqw)!important;
+    width:auto!important;max-width:calc(100% - 2 * var(--pad) - var(--chevron) - var(--s) * 2)!important;
     padding:0!important;margin:0!important;border:0!important;background:none!important;
     text-align:left!important;white-space:nowrap!important;color:#ffecd9!important;
     font:600 var(--desc)/1.16 NCCondensed,"CRM Condensed","Arial Narrow",sans-serif!important;
     text-shadow:0 1px 3px #210009aa!important;letter-spacing:0!important;
   }
   & h3 {
-    bottom:calc(var(--base) + var(--desc) * 1.16 + 1.15cqw)!important;
+    bottom:calc(var(--base) + var(--desc) * 1.16 + var(--s) * 2)!important;
     font:800 var(--title)/1.12 "ND Sans",Arial,sans-serif!important;letter-spacing:-.034em!important;
     color:#fff1d9!important;-webkit-text-stroke:.022em #fff4da66;
   }
   & .go {
     display:grid!important;place-items:center!important;
-    position:absolute!important;z-index:2;inset:auto 3.65cqw calc(var(--base) + 1cqw) auto!important;
+    position:absolute!important;z-index:2;inset:auto var(--pad) calc(var(--base) + 4 * var(--s)) auto!important;
     width:var(--chevron)!important;height:var(--chevron)!important;aspect-ratio:1!important;
     margin:0!important;padding:0!important;font-size:calc(var(--chevron) * .63)!important;
     border-radius:50%!important;border:var(--line) solid #f9d79aca!important;
@@ -67,8 +59,8 @@ html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
   }
   & .ic {
     display:grid!important;place-items:center!important;position:absolute!important;z-index:2;
-    inset:5.25cqw auto auto -8.7cqw!important;transform:rotate(-38deg)!important;
-    width:43cqw!important;height:9.25cqw!important;font-size:6.25cqw!important;
+    inset:calc(10 * var(--s)) auto auto calc(-17 * var(--s))!important;transform:rotate(-38deg)!important;
+    width:calc(80 * var(--s))!important;height:calc(19 * var(--s))!important;font-size:calc(13 * var(--s))!important;
     margin:0!important;padding:0!important;border-radius:0!important;
     border:var(--line) solid #fff9eeac!important;color:#59071d!important;
     background:linear-gradient(113deg,#a87a3e,#e2b86e 14%,#fff0c8 28%,#f6c373 48%,#ffe6ad 63%,#d49448 91%,#ffeaab)!important;
@@ -86,8 +78,16 @@ html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
     background:linear-gradient(150deg,#ffd995,#fff0cf 48%,#d89b50)!important;color:#540418!important;
   }
 }
-html.desk body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
-  --title:7.9cqw;--desc:5.4cqw;--base:4.7cqw;--photo-bottom:17.2cqw;
+@media (max-width:349px) {
+  html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
+    --pad:calc(8 * var(--s));--desc:calc(11.9 * var(--s));--chevron:calc(20 * var(--s));
+  }
+}
+@media (min-width:600px) {
+  html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
+    --title:calc(22 * var(--s));--desc:calc(14 * var(--s));--chevron:calc(29 * var(--s));
+    --base:calc(12 * var(--s));--pad:calc(14 * var(--s));--photo-bottom:calc(41 * var(--s));
+  }
 }
 }
 }
