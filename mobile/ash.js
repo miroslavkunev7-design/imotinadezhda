@@ -294,6 +294,12 @@
     }
     return /^(application\/pdf|image\/(jpeg|png|webp))$/.test(m) ? m : "";
   }
+  function pdfTranslationTarget(text) {
+    var match = /^(?:моля[, ]+)?(?:преведи|преведете|искам превод(?: на)?|превод(?: на)?)(?:\s+(?:ми|го|ги|я|това|този|тази|тези|приложения|прикачения|прикачените|документа?|документите|файла?|файловете|снимка|снимката|снимките|сканирания|pdf|пдф))*(?:\s+на\s+([а-я]+)(?:\s+език)?)?(?:\s+(?:в|като)\s+(?:pdf|пдф)(?:\s+файл)?)?(?:\s+(?:тук|в чата))?(?:[, ]+моля)?[.!]*$/iu.exec(String(text || "").trim().replace(/\s+/g, " "));
+    if (!match) return "";
+    var codes = { български:"bg", английски:"en", немски:"de", френски:"fr", нидерландски:"nl", холандски:"nl", испански:"es", италиански:"it", португалски:"pt", румънски:"ro", турски:"tr", руски:"ru", украински:"uk", гръцки:"el", полски:"pl", чешки:"cs", арабски:"ar" };
+    return match[1] ? codes[match[1].toLowerCase()] || "" : "bg";
+  }
   function kindOf(m) { return /^image\//.test(m) ? "image" : m === "application/pdf" ? "pdf" : /^audio\//.test(m) ? "audio" : "file"; }
   function uErr(msg) { var e = new Error(msg); e.user = true; return e; }
   function b64Blob(data, mime) { var bin = atob(data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
@@ -833,6 +839,37 @@
       return u.pathname + "?k=" + u.searchParams.get("k");
     } catch (e) { return ""; }
   }
+  // Only render PDF attachments reported by the translation service, not invented by a model.
+  function showTranslatedPdfs(parent, result) {
+    var files = Array.isArray(result.files) && result.files.length ? result.files : [result], shown = 0;
+    files.forEach(function (f) {
+      if (!f || f.mime !== "application/pdf" || !f.download_url) return;
+      try {
+        var u = new URL(f.download_url, location.origin);
+        var internal = tedPdfUrl({ href: u.href });
+        var storage = !internal && SB_URL && u.origin === new URL(SB_URL).origin &&
+          u.pathname.startsWith("/storage/v1/object/sign/nd-files/") && !!u.searchParams.get("token");
+        if (u.protocol !== "https:" || u.username || u.password || (!internal && !storage)) return;
+        var item = document.createElement("div"), name = document.createElement("strong"), open = document.createElement("a"), save = document.createElement("a");
+        item.className = "nda-translation-file";
+        item.style.cssText = "margin:8px 0;padding:8px 10px;border:1px solid currentColor;border-radius:10px";
+        name.textContent = "📄 " + (f.name || "Превод.pdf");
+        name.style.display = "block";
+        open.className = save.className = "nda-dl";
+        open.href = u.href;
+        open.textContent = "Отвори PDF";
+        open.target = save.target = "_blank";
+        open.rel = save.rel = "noopener noreferrer";
+        u.searchParams.set(internal ? "dl" : "download", internal ? "1" : (f.name || "Превод.pdf"));
+        save.href = u.href;
+        save.textContent = "Изтегли PDF";
+        item.append(name, open, document.createTextNode(" "), save);
+        parent.appendChild(item);
+        shown++;
+      } catch (e) {}
+    });
+    return shown;
+  }
   function tedImageBox(parent, url, title, immediate) {
     var box = document.createElement("div"), b = document.createElement("button");
     box.className = "ted-png"; b.type = "button"; b.textContent = "Виж като снимка";
@@ -930,11 +967,11 @@
   /* markdown links and bare URLs become real links; PDF links get a download badge */
   /* ---- превод за банка във фонов режим: следи задачата през /api/tools (до 240 s на стъпка), показва „Преведени X от Y“ и накрая
      бутон за всеки PDF (над 200 стр. → няколко части). Не зависи от лимита на чата (120 s). ---- */
-  function trJob(w, jb) {
+  function trJob(w, jb, label) {
     var box = document.createElement("div"); box.className = "nda-trjob";
     box.style.cssText = "margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.75);border:1px solid rgba(122,16,40,.18);font-size:14px";
     var bar = '<div style="height:6px;border-radius:6px;background:rgba(122,16,40,.12);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:0;background:#7a1028;transition:width .4s"></i></div>';
-    box.innerHTML = '<b>Превод за банка</b> · ' + esc(jb.name || "") + '<div class="st">Започвам… (' + (jb.total_pages || "?") + ' стр.)</div>' + bar;
+    box.innerHTML = '<b>' + esc(label || "Превод на документ") + '</b> · ' + esc(jb.name || "") + '<div class="st">Започвам… (' + (Number(jb.total_pages) || "?") + ' стр.)</div>' + bar;
     w.appendChild(box);
     var st = box.querySelector(".st"), fill = box.querySelector("i"), tries = 0, stopped = false;
     function step() {
@@ -953,12 +990,19 @@
         var tot = res.total_pages || res.source_pages || jb.total_pages || 0, dn = res.translated_pages || 0;
         if (tot) fill.style.width = Math.round(100 * dn / tot) + "%";
         if (res.status === "in_progress") { st.textContent = "Преведени " + dn + " от " + tot + " страници" + (res.language ? " (" + res.language + ")" : "") + "…"; step(); return; }
-        stopped = true; fill.style.width = "100%";
-        var files = res.files && res.files.length ? res.files : [res];
-        st.innerHTML = "✔ Готово: " + tot + " стр. · " + esc(res.heading || "") + "<br>" + files.map(function (f) {
-          return '<a href="' + esc(f.download_url) + '" target="_blank" rel="noopener" style="display:inline-block;margin:6px 6px 0 0;padding:6px 12px;border-radius:999px;background:#7a1028;color:#fff;text-decoration:none">📄 ' + esc(f.name) + "</a>";
-        }).join("") + (res.warnings && res.warnings.length ? '<div style="margin-top:6px;font-size:12px;opacity:.75">' + esc(res.warnings.slice(0, 4).join(" · ")) + "</div>" : "");
-        tedPdfActions(st, "translation");
+        stopped = true;
+        st.textContent = "";
+        var heading = document.createElement("div"); st.appendChild(heading);
+        if (res.status !== "done" || !showTranslatedPdfs(st, res)) {
+          heading.textContent = "Не получих PDF за отваряне.";
+          return;
+        }
+        fill.style.width = "100%";
+        heading.textContent = "✔ Готово: " + tot + " стр. · " + (res.heading || "");
+        if (Array.isArray(res.warnings) && res.warnings.length) {
+          var notes = document.createElement("small"); notes.textContent = res.warnings.slice(0, 4).join(" · "); st.appendChild(notes);
+        }
+        tedPdfActions(st);
         try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
       }).catch(function (e) { if (tries++ < 3) { setTimeout(step, 3000); return; } stopped = true; st.textContent = "Няма връзка: " + ((e && e.message) || ""); });
     }
@@ -1204,8 +1248,9 @@
           return;
         }
         var bankCmd = !voice && /^\/translate-for-bank(?:\s+(--header-last|--шапка-последна))?\s*$/i.exec(text);
-        if (bankCmd && staffCtx && me.id === "chat") {
-          var withHeader = !!bankCmd[1], originals = files.slice(0, withHeader ? -1 : files.length);
+        var plainTranslate = !voice && files.length && pdfTranslationTarget(text);
+        if ((bankCmd || plainTranslate) && staffCtx && me.id === "chat") {
+          var withHeader = !!(bankCmd && bankCmd[1]), originals = files.slice(0, withHeader ? -1 : files.length);
           if (!originals.length || files.some(function(f){return !docMime(f);}) || files.length > 3) {
             api.add("a", withHeader ? "Прикачете 1–2 оригинала (PDF/JPG/PNG) и шапката като последен файл (PDF/JPG/PNG)." : "Прикачете 1–3 оригинала в PDF, JPG или PNG.");
             return;
@@ -1216,12 +1261,13 @@
           }
           var bankFiles = files.slice(), bankOwner = window.ND && window.ND.user && window.ND.user.id;
           var bankCase = curCase ? curCase.id : "", bankModel = curModel();
-          if (!bankModel || !(bankModel.pdf && bankModel.vision) || !/^(?:gemini|openai|openai_key)$/.test(bankModel.provider)) {
+          if (isN8n() || !bankModel || !(bankModel.pdf && bankModel.vision) || !/^(?:gemini|openai|openai_key)$/.test(bankModel.provider)) {
             api.add("a", "За PDF превод изберете поддържан GPT (OpenAI) или Gemini. Файловете остават прикачени."); return;
           }
           var bankOpenAi = /^openai/.test(bankModel.provider);
           var bw = api.add("a", "Модел за превод: " + esc(bankOpenAi ? bankModel.name + " (OpenAI)" : bankModel.name + " (Google Gemini)") +
-            ". Оригиналите се изпращат към този доставчик след натискане. Шапката се вгражда отделно в CRM. PDF-ът е за преглед, не е заверен.");
+            ". Оригиналите се изпращат към този доставчик след натискане. " + (withHeader ? "Шапката се вгражда отделно в CRM. " : "") +
+            "Готовият PDF ще се появи тук в чата. Преводът е за преглед, не е заверен.");
           var runBank = document.createElement("button"); runBank.type = "button"; runBank.textContent = "Започни превода";
           bw.appendChild(runBank);
           runBank.onclick = function () {
@@ -1246,14 +1292,13 @@
               var header = withHeader ? uploaded.pop().path : undefined;
               var completed = 0, failed = 0;
               for (var item of uploaded) {
-                var result = await toolCall(tk, "documents.translate", { path: item.path, mime: item.mime, name: item.name, header_path: header, target: "bg", max_ms: 3000, review_draft: true, model: bankOpenAi ? bankModel.id : undefined }, 85000);
+                var result = await toolCall(tk, "documents.translate", { path: item.path, mime: item.mime, name: item.name, header_path: header, target: plainTranslate || "bg", max_ms: 3000, review_draft: true, model: bankOpenAi ? bankModel.id : undefined }, 85000);
                 var value = result && result.ok ? result.result : null;
-                if (value && value.status === "in_progress" && value.job_id) { trJob(bw, value); completed++; }
-                else if (value && value.status === "done" && value.download_url) {
-                  var link = document.createElement("a"); link.className = "nda-dl"; link.href = value.download_url;
-                  link.textContent = value.name || "Изтегли PDF за преглед"; bw.appendChild(link); completed++;
+                if (value && value.status === "in_progress" && value.job_id) { trJob(bw, value, bankCmd ? "Превод за банка" : undefined); completed++; }
+                else if (value && value.status === "done" && showTranslatedPdfs(bw, value)) {
+                  completed++;
                 } else {
-                  var err = document.createElement("div"); err.textContent = item.name + ": " + ((result && result.error) || "Преводът не започна."); bw.appendChild(err); failed++;
+                  var err = document.createElement("div"); err.textContent = item.name + ": " + ((result && result.error) || (value && value.status === "done" ? "Не получих PDF за отваряне." : "Преводът не започна.")); bw.appendChild(err); failed++;
                 }
               }
               status.textContent = "Приети: " + completed + ". Неуспешни: " + failed + ".";
@@ -1369,6 +1414,9 @@
             if (j.actions && j.actions.some(function (a) { return !/search|list|get|calc|rates|summary|match|✗/.test(a); })) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
             if (j.video && window.NDVideo) try { window.NDVideo.fromChat(j.video, fs); } catch (e) {} /* „направи видео на обява #…“ → умението „AI Видео на имот“ */
             if (j.jobs && j.jobs.length) j.jobs.forEach(function (jb) { trJob(w, jb); }); /* /translate-for-bank: дългият превод се довършва тук */
+            if (j.translation_files && j.translation_files.length && !showTranslatedPdfs(w, { files: j.translation_files })) {
+              w.appendChild(document.createTextNode(" Не получих PDF за отваряне."));
+            }
             if (j.email) { emailCard(w, j.email, function () { ta.value = "Да"; go(); }, function () { ta.value = "Промени имейла: "; ta.focus(); }); list.scrollTop = list.scrollHeight; }
             if (j.ui && j.ui.panel && !j.video) openUi(j.ui.panel); /* вградените умения се отварят тук, в чата */
           });
