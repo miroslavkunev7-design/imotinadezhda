@@ -68,6 +68,12 @@ export function mountPlugins(box,{active,token,chat}) {
   let busy=false,linkedOnly=false;
   const all=[...providers,...extra];
   const googleIds=['drive','gmail','calendar','contacts'];
+  const cloudApis={
+    contacts:['people','People API'],calendar:['calendar','Google Calendar API'],
+    drive:['drive','Google Drive API'],gmail:['gmail','Gmail API']
+  };
+  const editors=['Docs','Sheets','Slides'];
+  let temporaryAccess=false;
   const actionNames={search:'Търсене',read:'Четене',upload:'Качване',rename:'Преименуване',
     list:'Списък',freebusy:'Свободни часове',create:'Създаване',update:'Промяна',create_draft:'Чернови',send:'Изпращане'};
   const keywords=new Map(all.map(([id,name,tag,description])=>[id,
@@ -98,6 +104,14 @@ export function mountPlugins(box,{active,token,chat}) {
       & .tgs-google .tgs-links {padding:8px 0 0}
       & .tgs-google .tgs-hint {margin:4px 0;line-height:1.45}
       & .tgs-google button {flex:auto}
+      & .tgs-google-help:not(:empty) {border-top:1px solid var(--tgs-line);margin-top:8px;padding-top:4px}
+      & .tgs-google-help a {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;min-height:40px;padding:4px 0;color:var(--tgs-wine);font-size:14px;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+      & .tgs-google-help a span {text-decoration:underline;text-underline-offset:3px}
+      & .tgs-google-help small {font-size:12px;color:var(--tgs-muted);font-weight:500}
+      & .tgs-google-help a:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+      & .tgs-editor-checks {display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;font-weight:550;margin:6px 0}
+      & .tgs-editor-checks [data-ok=true] {color:#167446}
+      & .tgs-editor-checks [data-ok=false] {color:#a01335}
       & .tgs-google-ops {font-size:12px;color:var(--tgs-wine);margin:3px 0 6px}
       & .tgs-upload {display:grid;gap:7px;padding:8px 0}
       & .tgs-upload input {min-width:0;width:100%;font-size:14px}
@@ -215,7 +229,14 @@ export function mountPlugins(box,{active,token,chat}) {
     const data=await r.json().catch(()=>null);
     if(!live()||r.status===401) throw Error('auth');
     if(r.status===429) throw Error('limit');
-    if(!r.ok||data?.ok!==true) throw Error(Object.hasOwn(messages,data?.error)?data.error:'request');
+    if(!r.ok||data?.ok!==true) {
+      const error=Error(Object.hasOwn(messages,data?.error)?data.error:'request');
+      if(action==='connector_probe' && error.message==='api_disabled' &&
+         typeof data.projectNumber==='string' && /^[1-9]\d{5,11}$/.test(data.projectNumber)){
+        error.projectNumber=data.projectNumber;
+      }
+      throw error;
+    }
     return data;
   }
   async function run(label,fn,failure){
@@ -308,6 +329,7 @@ export function mountPlugins(box,{active,token,chat}) {
   function dataFor(id){return list.querySelector('[data-provider="'+id+'"]')}
   function renderGroup({env,connected}){
     group.replaceChildren();
+    temporaryAccess=false;
     if(!env.google_suite || !env.google || !env.oauth_secret)return;
     const saved=connected.filter(v=>v?.connected && googleIds.includes(v.provider));
     const full=saved.filter(v=>v.suite && v.actions?.length===(v.provider==='contacts'?1:4)).length===4;
@@ -320,21 +342,37 @@ export function mountPlugins(box,{active,token,chat}) {
     add(details,'p','hint','Google ще поиска достъп за управление на файловете в Drive, четене на поща, чернови и изпращане, промяна на събития, заетост и четене на контакти. Отделните бутони „Свържи“ са само за четене.');
     add(details,'p','hint','Общият вход заменя предишните Google връзки. Ще се използват само разрешените услуги от избрания профил. Всяка промяна и изпращане изискват твое потвърждение.');
     const actions=add(group,'div','links');
-    button(actions,full?'Нов общ вход':'Свържи всички с Google',()=>startLogin('google','Google',providers[0][4]),'primary');
-    if(saved.length)button(actions,'Провери връзките',()=>run('Проверявам Google…',
-      ()=>verifyGroup(saved.map(c=>c.provider)),messages.verify));
+    const verify=()=>run('Проверявам Google…',()=>verifyGroup(saved.map(c=>c.provider)),messages.verify);
+    if(full)button(actions,'Провери връзките',verify,'primary');
+    button(actions,full?'Нов общ вход':'Свържи всички с Google',()=>startLogin('google','Google',providers[0][4]),full?'button':'primary');
+    if(saved.length && !full)button(actions,'Провери връзките',verify);
     const info=add(group,'p','hint');
     info.dataset.googleStatus='';
     info.setAttribute('role','status');
-    info.textContent=saved.length?'Запазени връзки с Google — '+saved.length+' от 4.':'Промени и изпращане само след твое потвърждение.';
+    info.textContent=saved.length?'Запазени връзки с Google — '+saved.length+' от 4. Натисни „Провери връзките“ за текущия достъп.':'Промени и изпращане само след твое потвърждение.';
+    const checks=add(group,'div','editor-checks');
+    checks.setAttribute('aria-live','polite');
+    checks.hidden=true;
+    add(group,'div','google-help');
   }
-  async function verifyGroup(ids,temporary=false){
+  async function verifyGroup(ids,temporary=temporaryAccess){
     const cards=ids.map(dataFor).filter(Boolean);
     const info=group.querySelector('[data-google-status]');
     if(!info||!cards.length)throw Error('verify');
+    temporaryAccess=temporary;
     info.textContent='Проверявам достъпа до услугите…';
+    group.querySelector('.tgs-google-help').replaceChildren();
+    group.querySelector('.tgs-editor-checks').hidden=true;
     await Promise.all(cards.map(card=>card.verify(true)));
     if(!live() || !info.isConnected)return;
+    summarizeGoogle();
+    report('');
+  }
+  function summarizeGoogle(){
+    const info=group.querySelector('[data-google-status]');
+    if(!info||!live())return;
+    const ids=googleIds.filter(id=>['failed','verified'].includes(dataFor(id)?.dataset.access));
+    const cards=ids.map(dataFor);
     const checked=cards.filter(card=>card.dataset.access==='verified');
     const failures=cards.filter(card=>card.dataset.access!=='verified');
     const absent=googleIds.filter(id=>!ids.includes(id)).map(id=>all.find(p=>p[0]===id)[1]);
@@ -342,8 +380,33 @@ export function mountPlugins(box,{active,token,chat}) {
       (failures.length?' Неуспешна проверка за '+failures.map(c=>c.querySelector('strong').textContent).join(', ')+'.':'')+
       (absent.length?' Извън тази проверка — '+absent.join(', ')+'.':'')+
       (checked.some(c=>c.dataset.partial)?' Част от действията не са разрешени. Виж достъпа под всяко приложение.':'')+
-      (temporary?' Google не разреши автоматично подновяване.':'');
-    report('');
+      (temporaryAccess?' Google не разреши автоматично подновяване.':'');
+    const checks=group.querySelector('.tgs-editor-checks');
+    checks.replaceChildren();
+    const types=dataFor('drive')?.driveTypes;
+    checks.hidden=!types;
+    if(types){
+      add(checks,'span','','Търсене в Drive');
+      for(const name of editors){
+        const ok=types[name.toLowerCase()]===true;
+        const item=add(checks,'span','',ok?'✓ '+name:name+' · без потвърждение');
+        item.dataset.ok=String(ok);
+      }
+    }
+    const help=group.querySelector('.tgs-google-help');
+    help.replaceChildren();
+    for(const card of failures){
+      if(!card.apiDisabled)continue;
+      const [service,title]=cloudApis[card.dataset.provider];
+      const project=card.apiDisabled.projectNumber;
+      const link=add(help,'a');
+      add(link,'span','',title+' в Google Cloud ↗');
+      if(project)add(link,'small','','Проект '+project);
+      link.href='https://console.cloud.google.com/apis/library/'+service+'.googleapis.com'+(project?'?project='+project:'');
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+    }
+    if(help.childElementCount)add(help,'p','hint','В проекта на Тед натисни „Enable“ (Активирай). След няколко минути избери „Провери връзките“ тук.');
   }
   function uploadFile(card){
     const old=card.querySelector('.tgs-upload');
@@ -434,13 +497,23 @@ export function mountPlugins(box,{active,token,chat}) {
     };
     card.verify=async(batch=false)=>{
       card.dataset.access='checking';
+      card.apiDisabled=null;
+      card.driveTypes=null;
       state.textContent='Проверявам достъпа…';
-      try{await api('connector_probe',{provider});card.confirmed(batch)}
+      try{
+        const result=await api('connector_probe',provider==='drive'?{provider,includeDriveTypes:true}:{provider});
+        if(google && env.google_suite && result.verified!==true)throw Error('request');
+        if(provider==='drive')card.driveTypes=result.driveTypes;
+        card.confirmed(batch);
+      }
       catch(e){if(live()){
         card.dataset.access='failed';
+        if(google && e.message==='api_disabled')card.apiDisabled={projectNumber:e.projectNumber};
         state.textContent=messages[e.message]||'Достъпът не е потвърден.';
-        if(!batch)report('Провери разрешенията за '+name+' и опитай отново.',true);
+        if(!batch)report(card.apiDisabled?'Активирай '+cloudApis[provider][1]+' в Google Cloud.':
+          'Провери разрешенията за '+name+' и опитай отново.',true);
       }}
+      if(google && !batch && card.isConnected)summarizeGoogle();
     };
     function probe(){run('Проверка в '+name+'…',card.verify,messages.verify)}
     function revoke(){
@@ -512,7 +585,7 @@ export function mountPlugins(box,{active,token,chat}) {
     if(provider==='drive') {
       const suite=add(card,'div','links');
       suite.classList.add('tgs-suite');
-      for(const app of ['Docs','Sheets','Slides']){
+      for(const app of editors){
         const b=button(suite,app,()=>saved?chat('@'+app+' '):oauth?connect():report(messages.config,true));
         b.prepend(pluginIcon(app.toLowerCase()));
         b.title=saved?'Търси в Google '+app:'Свържи чрез Google Drive';

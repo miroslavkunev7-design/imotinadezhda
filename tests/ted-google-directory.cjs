@@ -10,7 +10,7 @@ async function run(browser,width){
   const failures=[],probes=[],writes=[];
   const services={drive:['search','read','upload','rename'],gmail:['search','read','create_draft','send'],
     calendar:['list','freebusy','create','update'],contacts:['list']};
-  let saved=[],denied=true;
+  let saved=[],denied=true,projectNumber='123456789012',sheetsOK=false;
   const full=Object.entries(services).map(([provider,actions])=>({provider,actions,suite:true,connector_id:'fixture',connected:true}));
   page.setDefaultTimeout(4000);
   page.on('pageerror',err=>failures.push(err.message));
@@ -40,7 +40,12 @@ async function run(browser,width){
         return reply({provider:'google',connector_id:'fixture',granted:Object.keys(services),offline:true});
       case 'connector_probe':
         probes.push(data.provider);
-        return reply(data.provider==='contacts'&&denied ? {ok:false,error:'api_disabled'}:{verified:true});
+        if(data.provider==='drive'){
+          assert.equal(data.includeDriveTypes,true);
+          return reply({verified:true,driveTypes:{docs:true,sheets:sheetsOK,slides:true}});
+        }
+        return reply(data.provider==='contacts'&&denied ?
+          {ok:false,error:'api_disabled',projectNumber,activationUrl:'https://example.invalid/unsafe'}:{verified:true});
       case 'connector_exec':
         writes.push(data);
         if(data.args.decision==='preview')return reply({ok:false,needs_approval:true,error:'approval_required',approval:{id:'test-id'}},409);
@@ -74,9 +79,27 @@ async function run(browser,width){
   assert.match(await page.locator('[data-google-status]').innerText(),/3 от 4/);
   assert.equal(await page.locator('[data-access=verified]').count(),3);
   assert.match(await page.locator('[data-access=failed]').innerText(),/Google Cloud/);
+  const cloud=page.getByRole('link',{name:/People API/});
+  const service='https://console.cloud.google.com/apis/library/people.googleapis.com';
+  assert.equal(await cloud.getAttribute('href'),service+'?project=123456789012');
+  assert.equal(await cloud.getAttribute('rel'),'noopener noreferrer');
+  const checks=page.locator('.tgs-editor-checks');
+  assert.equal(await checks.locator('[data-ok=true]').count(),2);
+  assert.match(await checks.innerText(),/Sheets · без потвърждение/);
+  await fit();
+  const contacts=page.locator('[data-provider=contacts]');
+  projectNumber='123456789012&redirect=other';
+  await button('Провери',contacts).click();
+  await page.getByText('Активирай People API в Google Cloud.',{exact:true}).waitFor();
+  assert.equal(await cloud.getAttribute('href'),service);
   denied=false;
-  await button('Провери връзките').click();
+  await button('Провери',contacts).click();
   await page.getByText(/Потвърдени връзки.*4 от 4/).waitFor();
+  assert.equal(await cloud.count(),0);
+  sheetsOK=true;
+  await button('Провери връзките').click();
+  await checks.getByText('✓ Sheets',{exact:true}).waitFor();
+  assert.equal(await checks.locator('[data-ok=true]').count(),3);
   await fit();
   const drive=page.locator('[data-provider=drive]');
   await button('Команди',drive).click();

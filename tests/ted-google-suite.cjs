@@ -36,14 +36,15 @@ const responses={
 };
 const secrets=/secret-fixture|private-fixture|code_verifier|access_token|refresh_token|client_secret/;
 const db=new Map(), codes=new Map(), failures=[], revoked=[], reads=[];
-const tables=[];
-let now, refreshes, exchanges, failure, storageError, refreshedScope;
+const tables=[], driveQueries=[];
+let now, refreshes, exchanges, failure, storageError, refreshedScope, failedDriveType;
 beforeEach(()=>{
   now=realNow();
   Date.now=()=>now;
   db.clear(); codes.clear();
   failures.length=revoked.length=reads.length=refreshes=exchanges=0;
   failure=null; storageError=false; refreshedScope=undefined; tables.length=0;
+  driveQueries.length=0; failedDriveType=null;
   core.resetConnectors();
   oauth.resetOAuth();
 });
@@ -124,6 +125,16 @@ global.fetch=async (target,init={})=>{
     assert.equal(init.cache,"no-store");
     assert.match(headers.get("authorization"),/^Bearer secret-fixture-(access|rotated)/);
     reads.push(headers.get("authorization"));
+    if(url.pathname==="/drive/v3/files" && url.searchParams.has("q")) {
+      const params=url.searchParams;
+      assert.equal(params.get("pageSize"),"1");
+      assert.equal(params.get("fields"),"files(mimeType)");
+      const mime=params.get("q").match(/\bmimeType\s*=\s*'application\/vnd\.google-apps\.(document|spreadsheet|presentation)'/);
+      assert.ok(mime);
+      driveQueries.push(mime[1]);
+      if(mime[1]===failedDriveType) return Response.json({error:{message:"private-fixture"}},{status:403});
+      return Response.json({files:[]});
+    }
     return failure?Response.json({error:failure},{status:403}):Response.json(result);
   } catch(e) {failures.push(e.message); throw e;}
 };
@@ -246,6 +257,43 @@ test("One encrypted grant, correct service capabilities, independent probes and 
   assert.equal((await probe("drive")).error,"api_disabled");
   failure={message:"private-fixture"};
   assert.equal((await probe("calendar")).error,"permission_denied");
+});
+test("Drive checks each editor only when requested, accepting empty lists and isolating failures",async()=>{
+  assert.equal((await connect()).ok,true);
+  const basic={ok:true,provider:"drive",verified:true};
+  assert.deepEqual(await probe("drive"),basic);
+  assert.equal(reads.length,1);
+  assert.deepEqual(driveQueries,[]);
+  for (const fail of [null,"spreadsheet"]) {
+    failedDriveType=fail;
+    driveQueries.length=0;
+    const before=reads.length;
+    const {body}=await request("connector_probe",{provider:"drive",includeDriveTypes:true});
+    assert.deepEqual(body,{...basic,driveTypes:{docs:true,sheets:!fail,slides:true}});
+    assert.deepEqual(driveQueries.sort(),["document","presentation","spreadsheet"]);
+    assert.equal(reads.length-before,4);
+  }
+});
+test("Disabled People API exposes only a validated project number for the matching service",async()=>{
+  assert.equal((await connect()).ok,true);
+  const disabled={ok:false,error:"api_disabled"};
+  const metadata={service:"people.googleapis.com",consumer:"projects/123456789012",
+    activationUrl:"https://example.invalid/private-fixture",serviceTitle:"private-fixture"};
+  const detail={reason:"SERVICE_DISABLED",domain:"googleapis.com",metadata};
+  failure={message:"private-fixture",details:[{reason:"OTHER"},detail]};
+  assert.deepEqual(await probe("contacts"),{...disabled,projectNumber:"123456789012"});
+  for (const invalid of [
+    {service:"gmail.googleapis.com"},
+    {consumer:"projects/123456789012&extra=1"},
+    {consumer:"projects/not-a-number"},
+    {consumer:"123456789012"},
+    {consumer:null}
+  ]) {
+    failure={details:[{...detail,metadata:{...metadata,...invalid}}]};
+    assert.deepEqual(await probe("contacts"),disabled);
+  }
+  failure={errors:[{reason:"accessNotConfigured"}],message:"private-fixture"};
+  assert.deepEqual(await probe("contacts"),disabled);
 });
 test("Partial consent grants only available actions, revoking one Google service revokes this user's bundle",async()=>{
   const result=await connect("google",["gmail.readonly","calendar.events"],false);

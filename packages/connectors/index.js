@@ -138,9 +138,41 @@ function envStatus() {
   };
 }
 
-// Make one bounded, read-only request to the same API the user's command will use.
-// Never return the response data or the access token to the settings page.
-async function probe(ctx, provider, supplied) {
+// A successful empty result still confirms that this file search works.
+// Never request names, document IDs or content for these tests.
+async function checkDriveTypes(opts) {
+  const types = {docs:"document",sheets:"spreadsheet",slides:"presentation"};
+  const checks=await Promise.all(Object.entries(types).map(async ([app,type])=>{
+    const mime="application/vnd.google-apps."+type;
+    const q=new URLSearchParams({pageSize:"1",fields:"files(mimeType)",supportsAllDrives:"true",
+      includeItemsFromAllDrives:"true",q:"trashed = false and mimeType = '"+mime+"'"});
+    try {
+      const response=await deps.fetch("https://www.googleapis.com/drive/v3/files?"+q,opts);
+      const files=response.ok && (await response.json())?.files;
+      return [app,Array.isArray(files) && files.every(file=>file?.mimeType===mime)];
+    } catch {return [app,false]}
+  }));
+  return Object.fromEntries(checks);
+}
+
+// Use only the numeric service consumer, never the upstream message or URL.
+function googleProbeFailure(provider, status, error) {
+  const disabled=Array.isArray(error?.details) && error.details.find(v=>v?.reason==="SERVICE_DISABLED");
+  if(disabled || error?.errors?.some?.(v=>v?.reason==="accessNotConfigured")){
+    const result={ok:false,error:"api_disabled"};
+    const services={contacts:"people",gmail:"gmail",calendar:"calendar",drive:"drive"};
+    const meta=disabled?.metadata;
+    if(meta?.service===services[provider]+".googleapis.com" && typeof meta.consumer==="string"){
+      const project=/^projects\/([1-9]\d{5,11})$/.exec(meta.consumer);
+      if(project)result.projectNumber=project[1];
+    }
+    return result;
+  }
+  return {ok:false,error:status===403?"permission_denied":status===401?"refresh_failed":"probe_failed"};
+}
+
+// Bounded read-only checks share one deadline. No credentials or file data in replies.
+async function probe(ctx, provider, supplied, options={}) {
   if (!RT.ctxOk(ctx)) return {ok:false,error:"tenant_user_required"};
   const checks = {
     contacts: ["https://people.googleapis.com/v1/people/me/connections?personFields=names&pageSize=1", "connections"],
@@ -170,13 +202,14 @@ async function probe(ctx, provider, supplied) {
   const r=await deps.fetch(url,opts);
   const j=await r.json().catch(()=>null);
   if (!r.ok && TOKENS.googleFamily(provider)) {
-    const disabled = j?.error?.details?.some?.(v=>v?.reason==="SERVICE_DISABLED") ||
-      j?.error?.errors?.some?.(v=>v?.reason==="accessNotConfigured");
-    return {ok:false,error:disabled?"api_disabled":r.status===403?"permission_denied":r.status===401?"refresh_failed":"probe_failed"};
+    return googleProbeFailure(provider,r.status,j?.error);
   }
   if (!r.ok) return {ok:false,error:"probe_failed"};
   const valid = provider==="contacts" ? !!j && (Array.isArray(j.connections) || j.totalPeople===0 || j.totalItems===0) : provider==="gmail" ? Number.isFinite(j?.[field]) : Array.isArray(field ? j?.[field] : j);
-  return valid ? {ok:true,provider,verified:true} : {ok:false,error:"probe_failed"};
+  if(!valid)return {ok:false,error:"probe_failed"};
+  const result={ok:true,provider,verified:true};
+  if(provider==="drive" && options.includeDriveTypes===true)result.driveTypes=await checkDriveTypes(opts);
+  return result;
 }
 
 async function connectToken(ctx,provider,token) {

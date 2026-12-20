@@ -74,7 +74,8 @@ function testCtx(req, body) {
 async function dispatch(ctx, action, body, query) {
   const b = body || {};
   const q = query || new URLSearchParams();
-  if (action === "connector_probe") return CORE.probe(ctx, String(b.provider||""));
+  if (action === "connector_probe") return CORE.probe(ctx, String(b.provider||""), undefined,
+    {includeDriveTypes:b.includeDriveTypes===true});
   if (action === "connector_token") return CORE.connectToken(ctx,String(b.provider||""),b.token);
   if (action === "core_connectors") return CORE.listConnectors(ctx);
   if (action === "core_connectors_register") return CORE.registerGateway(ctx);
