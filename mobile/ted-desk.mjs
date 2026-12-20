@@ -2151,9 +2151,66 @@ function privateThread(root,ctx,thread,temporary) {
     };
     row(r,'x','Изчисти полето',()=>{field.value='';field.focus()});
   }
+  // A broker can explicitly reuse one saved instruction without moving chat
+  // history, enabling automatic cross-space retrieval or installing code.
+  async function personalSkills(){
+    if(!principal()||!isDot()||privateBusy())return;
+    const user=owner,view=controller;
+    const r=panel('Моите умения от Тед');
+    const active=()=>r.isConnected&&!win.hidden&&principal()&&user===owner&&isDot()&&view===controller;
+    row(r,'tools','Към командите на Dot',skillsView);
+    const status=node(r,'p','tg-muted','Зареждам личните ти умения…');
+    status.setAttribute('role','status');
+    try{
+      const session=(await db.auth.getSession()).data?.session;
+      if(!active())return;
+      if(session?.user?.id!==user||!session.access_token)throw Error('session');
+      const res=await fetch('/api/assistant',{method:'POST',cache:'no-store',redirect:'error',
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+        body:JSON.stringify({action:'learn_list'}),signal:AbortSignal.timeout(18000)});
+      if(!active())return;
+      if(!res.ok)throw Error('list');
+      const data=await res.json();
+      if(!active())return;
+      if(!data.ok||!Array.isArray(data.items))throw Error('list');
+      const all=data.items.filter(x=>['rule','skill'].includes(x?.kind)&&typeof x.text==='string'&&x.text.trim()&&x.text.length<=2400);
+      status.textContent=all.length?'Избери инструкция, за да я прегледаш. Само избраният текст ще се добави към черновата.':'Още нямаш лични умения и правила в Тед. За да добавиш умение, в чата с Тед напиши „Запази като умение“ и опиши стъпките.';
+      for(const [kind,title] of [['skill','Умения'],['rule','Правила']]){
+        const items=all.filter(x=>x.kind===kind);
+        if(!items.length)continue;
+        node(r,'div','tg-kicker',title+' · '+items.length);
+        for(const item of items)row(r,'file',item.title||item.text.slice(0,78),()=>{
+          if(!active()||privateBusy())return;
+          const detail=panel(kind==='skill'?'Използвай умение':'Използвай правило');
+          const valid=()=>detail.isConnected&&!win.hidden&&principal()&&user===owner&&isDot()&&view===controller;
+          row(detail,'tools','Моите умения от Тед',personalSkills);
+          const f=input(detail,'Инструкция за задачата',item.text,'instruction',7,6000);
+          node(detail,'p','tg-muted','Можеш да редактираш копието. Оригиналът в Тед остава същият. Прегледай задачата преди да я изпратиш или планираш.');
+          const apply=background=>{
+            if(!valid()||privateBusy())return;
+            const value=f.value.trim();
+            if(!value){f.focus();toast('Въведи инструкция.');return}
+            if(background)return open('queue',value);
+            const before=el(privateRoot,'.nda-c textarea')?.value?.trim()||'';
+            if(before.startsWith('/')){toast('Първо довърши командата в полето за съобщение.');return}
+            const text=(before?before+'\n\n':'')+'Инструкция за задачата\n'+value+'\n\n';
+            closePanel();view.draft(text);
+          };
+          row(detail,'new','Добави в личния чат',()=>apply(false),'Преглед и изпращане от теб');
+          row(detail,'queue','Използвай за фонова работа',()=>apply(true),'Подготвя формата за изпълнение');
+        });
+      }
+    }catch{
+      if(!active())return;
+      status.textContent='Уменията на Тед не се заредиха. Провери своята CRM сесия.';
+      row(r,'tools','Опитай отново',personalSkills);
+    }
+  }
   function skillsView(){
     const r=panel('Умения на Dot');r.classList.add('tg-skills');
     node(r,'p','tg-muted','Избери команда, допълни я при нужда и я изпрати. Тези действия се обработват в личния Dot.');
+    row(r,'user','Моите умения от Тед',personalSkills,'Избери лично правило или запазена инструкция');
+    node(r,'div','tg-kicker','Вградени команди · '+dotSkills.length);
     for(const s of dotSkills)
       row(r,'tools',s.command+' · '+s.title,()=>{
         if(privateBusy()||!principal()||!isDot())return;

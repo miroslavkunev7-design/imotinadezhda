@@ -199,8 +199,16 @@ async function fixture(ctx) {
         state.commonTurns.push(user.id);
         return route.fulfill({json:{ok:true,text:common.reply,actions:[],staff:true}});
       }
+      if(body.action==='learn_list'){
+        guard(req.headers().authorization==="Bearer test-"+user.id,'Missing instruction owner');
+        guard(Object.keys(body).length===1,'Unexpected personal data sent to learned instruction list');
+        return route.fulfill({json:{ok:true,items:[
+          {kind:'skill',title:'Запазена инструкция',text:'За оглед '+user.name},
+          {kind:'rule',title:'Моето правило',text:'Подготви кратък план за '+user.name}
+        ]}});
+      }
       const replies={
-        learn_list:{items:[],rules:[]},public_config:{runtime:{available:false}},models:{models:[]},chat_history:{messages:[]},
+        public_config:{runtime:{available:false}},models:{models:[]},chat_history:{messages:[]},
         n8n_inbox:{items:[]},approvals_list:{approvals:[]}
       };
       if(guard(Object.hasOwn(replies,body.action),"Unexpected action "+body.action))
@@ -431,8 +439,30 @@ async function commands(win,state) {
   await command("/умения");
   const skills=dialog.locator(".tg-row");
   await skills.filter({hasText:"/памет"}).waitFor({state:"visible"});
-  assert.ok(await skills.count()>=6,"Incomplete skills catalog");
+  assert.equal(await skills.count(),17,"Expected 16 commands plus saved Ted skills");
   await capture(win.page(),"skills");
+  const button=name=>dialog.getByRole('button',{name,exact:true});
+  await button("Моите умения от Тед").click();
+  await button("Запазена инструкция").click();
+  const preview=dialog.locator('[name="instruction"]');
+  assert.equal(await preview.inputValue(),'За оглед '+user.name);
+  await preview.fill("Друга инструкция");
+  await button("Добави в личния чат").click();
+  const draft=panel.locator('.nda-c textarea');
+  assert.equal((await draft.inputValue()).trim(),"Инструкция за задачата\nДруга инструкция");
+  await draft.fill('');
+  await command('/умения');
+  await button("Моите умения от Тед").click();
+  await button("Запазена инструкция").click();
+  assert.equal(await preview.inputValue(),'За оглед '+user.name);
+  await button("Моите умения от Тед").click();
+  await button("Моето правило").click();
+  await button("Използвай за фонова работа").click();
+  const prefill=dialog.locator('textarea[name="prompt"]');
+  await prefill.waitFor({state:'visible'});
+  assert.equal(await prefill.inputValue(),'Подготви кратък план за '+user.name);
+  assert.equal(state.jobs.filter(x=>x.owner_id===user.id).length,0,"Choice scheduled a task without confirmation");
+  assert.ok(!state.turns.includes(user.id),'Instruction text sent automatically');
   await closeDialog(win);
 
   await command("/проект "+user.project);
