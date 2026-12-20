@@ -949,6 +949,57 @@ html body .tgs-shell {
   line-height:1;
 }
 .tdd-panel .tda-daily-time {flex-wrap:wrap}
+.tdd-panel .tda-daily-clients {
+  container-type:inline-size;
+  background:var(--tda-tint);
+  border:1px solid var(--tda-line);
+  border-radius:14px;
+  padding-inline:11px;
+}
+.tdd-panel .tda-daily-clients .tda-summary {padding-block:12px}
+.tdd-panel .tda-daily-clients > .tda-stack {padding-bottom:12px}
+.tdd-panel .tda-client-group > .tda-daily-label {margin:0;padding:4px 0 7px}
+.tdd-panel .tda-client-row,.tdd-panel .tda-client-label {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.tdd-panel .tda-client-row {
+  border-top:1px solid var(--tda-line);
+  padding-block:8px;
+}
+.tdd-panel .tda-client-label {flex:1 1 270px}
+.tdd-panel .tda-client-number {
+  flex:0 1 86px;
+  color:var(--tda-ink);
+  font-size:14px;
+  font-weight:650;
+  font-variant-numeric:tabular-nums;
+}
+.tdd-panel .tda-client-label .tda-input {
+  width:auto;
+  flex:1 1 185px;
+  background:#fff;
+  padding:7px;
+  border-radius:10px;
+}
+.tdd-panel .tda-client-row .tda-button {
+  min-height:40px;
+  padding:7px 12px;
+  border-radius:10px;
+}
+.tdd-panel .tda-client-row .tda-button:disabled {
+  color:var(--tda-muted);
+  background:#fff;
+  border-color:var(--tda-line);
+  opacity:1;
+  box-shadow:none;
+}
+.tdd-panel .tda-client-row .tda-muted {flex:1 0 100%;font-size:12px}
+@container (max-width:395px) {
+  .tdd-panel .tda-client-row .tda-button {width:100%}
+}
 
 /* Private background jobs in Dot. */
 .tdq-panel .tda-box > p {margin:0;max-width:65ch}

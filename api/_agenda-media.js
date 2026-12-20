@@ -51,6 +51,17 @@ function assets(p){
 }
 const digits=s=>string(s).replace(/\D/g,"").replace(/^(?:00)?359/,"0");
 const phonePattern=/(?:^|[^\d])((?:(?:\+|00)?359|0)(?:[\s.()/–-]*\d){8,9})(?!\d)/g;
+function phones(text,asset){
+  if(asset){
+    // Exclude directory IDs, upload timestamps and UUID components. A filename
+    // needs a complete Bulgarian phone token, not a substring of a key.
+    const clean=text.replace(/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/ig," ")
+      .replace(/(?:^|[\s_])(?:\S*\/)+/g," ").replace(/\d{11,}(?!\d)/g,n=>/^(?:00359|359)\d{8,9}$/.test(n)?n:" ");
+    const pattern=/(?<![\p{L}\d])((?:(?:\+|00)?359|0)(?:[ _.-]?\d){8,9})(?![\p{L}\d])/gu;
+    return [...clean.matchAll(pattern)].map(m=>digits(m[1])).filter(n=>/^0(?:8[789]\d{7}|9[89]\d{7}|[2-7]\d{7})$/.test(n));
+  }
+  return [...text.matchAll(phonePattern)].map(m=>digits(m[1]));
+}
 const documentHint=/(?:нотариал|личн[аи][ _-]*(?:карт|документ)|документ|паспорт|сканиран документ|notari|notary|passport|dokument|lichna[_. -]?karta|id[_. -]?card|лични данни|(?:^|\/)docs?\/|\.(?:docx?|xlsx?|pdf|rtf|odt)(?:$|\s)|application\/pdf)/iu;
 const exterior=/(?:фасад|вход|двор|външ|изглед|гледка|от прозор|fasad|facad|yard|exterior|entrance|outdoor|street[-_ ]?view|window[-_ ]?view|dvor|vhod)/iu;
 function inspect(p,source){
@@ -61,20 +72,21 @@ function inspect(p,source){
     const text=normalized(raw);
     if(!text)return;
     const mark=what=>risks.add(where+" · "+what);
-    if(documentHint.test(text))mark("възможен документ");
+    if(documentHint.test(text))mark(asset?"възможен документ":"споменаване на документ");
+    if(/(?:от\s+собственик|телефон\s+на\s+собственика)/iu.test(text))mark("данни или текст за собственик");
     if(/(?:егн|лнч|iban|лична карта|банкова сметка|[\w.+-]{1,64}@[\w.-]{1,120}\.[a-z]{2,})/iu.test(text) ||
        [p.ownerEmail,p.ownerIdNo,p.ownerEgn,p.ownerIban,p.client].some(v=>normalized(v).length>=6&&text.includes(normalized(v))))
       mark("възможни лични данни");
-    const numbers=[...text.matchAll(phonePattern)].map(m=>digits(m[1]));
-    if(owner.length>=8 && (numbers.includes(owner)||text.replace(/\D/g,"").includes(owner)))
+    const numbers=phones(text,asset).filter(n=>!office.has(n));
+    if(owner.length>=8 && !office.has(owner) && numbers.includes(owner))
       mark("възможен телефон на собственик");
-    else if(numbers.some(n=>!office.has(n)))mark("телефон извън служебния списък");
+    else if(numbers.length)mark("телефон извън служебния списък");
     if((address.length>=5 && text.includes(address)) ||
       /(?:^|[\s,;/_-])(?:ул(?:ица)?\.|улица |бул\.|булевард |бл\.|блок\s+\d|вх\.|адрес\s*[:№]|етаж\s+\d+\s*,\s*ап\.|ап\.\s*\d)|(?:maps\.app|google\.[a-z]+\/maps)|\d{2}\.\d{4,},\s*\d{2}\.\d{4,}/iu.test(text))
       mark("възможен точен адрес или локация");
     if(asset && p.exclusive!==true && exterior.test(text))mark("възможен външен кадър без потвърдена ексклузивност");
   }
-  const texts=["title","desc","description","text","caption","message","hood","city","place","type"].map(k=>string(source[k]));
+  const texts=["title","desc","descr","description","text","caption","message","hood","city","place","type"].map(k=>string(source[k]));
   for(const text of texts)scan(text,"текст",false);
   for(const f of files){
     scan(f.name+" "+f.path,f.slot,true);
@@ -101,20 +113,81 @@ function social(p){
   }
   return sources;
 }
-function audit(properties,state){
+// Compare the ordered, case-sensitive storage keys, ignoring only ephemeral
+// query credentials. The public RPC may expose the cover as a path or index.
+function gallery(p){
+  const key=x=>string(typeof x==="string"?x:x?.path||x?.url).split(/[?#]/,1)[0];
+  const paths=array(p.pics).map(key);
+  if(!paths.length || paths.some(k=>!k || /^(?:data|blob|javascript):/i.test(k)))return null;
+  const cover=p.cover==null||p.cover===""?0:p.cover;
+  const first=/^\d+$/.test(String(cover))?paths[Number(cover)]:key(cover);
+  return first && paths.includes(first)?digest([paths,first]):null;
+}
+function compareFeed(rows,feed){
+  const byId=new Map(), extras=[];
+  if(!Array.isArray(feed))return {byId,extras,required:feed!==undefined,
+    text:feed===undefined?"Налични са само данни от CRM.":"Публичните данни на сайта не са достъпни. Сверка с CRM не е извършена."};
+  const published=new Map(), conflicts=new Set();
+  for(const row of rows)if(row?.data?.status==="Публикуван"){
+    if(published.has(row.id))conflicts.add(row.id);
+    published.set(row.id,row.data);
+  }
+  let valid=0, matched=0, prices=0, galleries=0;
+  for(const item of feed){
+    if(!record(item) || !string(item.id))continue;
+    valid++;
+    if(!byId.has(item.id))byId.set(item.id,{items:[],issues:[]});
+    byId.get(item.id).items.push(item);
+  }
+  for(const [id,entry] of byId){
+    const p=published.get(id);
+    if(!p){
+      extras.push({id,data:{},siteOnly:true});
+      entry.issues.push("няма съответствие сред публикуваните имоти в CRM");
+    }
+    if(entry.items.length!==1)entry.issues.push("нееднозначен идентификатор на сайта");
+    if(conflicts.has(id))entry.issues.push("нееднозначен идентификатор в CRM");
+    if(!p || entry.items.length!==1 || conflicts.has(id))continue;
+    matched++;
+    const item=entry.items[0], price=number(item.price), photos=gallery(item);
+    if(item.num!=null && p.num!=null && String(item.num)!==String(p.num))
+      entry.issues.push("несъвпадащ номер на имота");
+    if(price>0 && price===number(p.price))prices++;
+    else entry.issues.push("липсваща или различна публична цена");
+    if(photos && photos===gallery(p))galleries++;
+    else entry.issues.push("липсваща или различна галерия или корица");
+    if(["city","hood","deal"].some(k=>string(item[k]) && string(item[k])!==string(p[k])))
+      entry.issues.push("различно местоположение или сделка");
+  }
+  for(const id of published.keys())if(!byId.has(id))
+    byId.set(id,{items:[],issues:["не е намерен в публичните данни на сайта"]});
+  const text="Прочетени публични записи на сайта • "+feed.length+
+    "\nСъвпадения с CRM по идентификатор • "+matched+" от "+published.size+
+    "\nСъвпадащи цени • "+prices+" • Съвпадащи галерии и корици • "+galleries+
+    (valid<feed.length?"\nБез разпознаваем идентификатор • "+(feed.length-valid):"");
+  return {byId,extras,required:true,text};
+}
+function audit(properties,state,site){
   const previous=new Set(array(state.checked).filter(validHash));
   const checked=new Set(), seen=new Set(), entries=[];
   let total=0, changed=0, files=0, socialCount=0, incomplete=0, omitted=0;
   let warnings="";
   const result=[];
   // A published site offer can still be archived in the internal CRM.
-  for(const row of properties){
+  for(const row of [...properties,...site.extras]){
     const p=row?.data;
     if(!record(p)){incomplete++;continue}
     const sources=social(p);
-    if(p.status==="Публикуван")sources.unshift(["Сайт",p]);
+    if(p.status==="Публикуван" || row.siteOnly)sources.unshift(["Сайт",p]);
     for(const [channel,source] of sources){
       const info=inspect(p,source);
+      const web=channel==="Сайт" && site.byId.get(row.id);
+      if(web){
+        const checks=web.items.map(x=>inspect(p,x));
+        info.findings=[...new Set([...web.issues,...info.findings,...checks.flatMap(c=>c.findings)])];
+        info.version=digest([info.version,web.issues,checks.map(c=>c.version)]);
+        if(checks.length)info.files=checks.flatMap(c=>c.files);
+      }
       const key=digest([row.id,reference(p,row.id),channel,info.version]);
       if(seen.has(key))continue;
       seen.add(key);total++;
@@ -141,13 +214,14 @@ function audit(properties,state){
   }
   if(warnings)result.push("Сигнали за преглед по метаданни\n"+warnings.trim());
   if(omitted)result.push("Още "+omitted+" сигнала над лимита на отчета. Остават за следващ преглед.");
-  result.push("Записи за сайта и каналите в CRM • "+total+"\nМаркери за социални мрежи • "+socialCount+
+  result.push(site.text);
+  result.push("Записи за сайта и каналите • "+total+"\nМаркери за социални мрежи • "+socialCount+
     "\nПроверени нови или променени записи • "+changed+"\nМедийни препратки в тях • "+files);
   if(!warnings&&changed)result.push("В проверените метаданни няма разпознати сигнали. Съдържанието на кадрите остава непроверено.");
   if(!total)result.push("Няма разпознаваеми данни за публикувани материали в подадения списък.");
   if(incomplete)result.push("Непълни CRM записи: "+incomplete+".");
   if(total-omitted>checked.size)result.push("При промяна на списъка част от записите извън запазената история ще се проверят повторно.");
-  result.push("Не са отваряни сайтът, Facebook, Instagram и TikTok. Видимостта и планираните публикации не са потвърдени. Няма визуална проверка на снимки, видеа, миниатюри и прегледи на линкове. Не са сваляни или променяни файлове.");
+  result.push("Не са отваряни самите уебстраници, Facebook, Instagram и TikTok. Видимостта и планираните публикации не са потвърдени. Няма визуална проверка на снимки, видеа, миниатюри и прегледи на линкове. Не са сваляни или променяни файлове.");
   return {status:total?"partial":"blocked",text:result.join("\n\n"),state:{checked:[...checked],snapshot,cursor},notify:true};
 }
 
@@ -164,7 +238,7 @@ function oldPost(p){
   return ["fb","facebook","ig","instagram","tiktok"].some(k=>[p[k],p.portals?.[k]].some(v=>
     !!v && (!record(v)||Object.keys(v).length>0)));
 }
-function prepare({id,data:p}){
+function prepare({id,data:p},site){
   if(!record(p) || p.status!=="Публикуван" || p.archived || p.deleted || p.sold || p.reserved ||
     p.available===false || p.active===false || (p.stage && !["активен","свободен","публикуван"].includes(normalized(p.stage))) ||
     (p.availability && !["available","свободен","наличен"].includes(normalized(p.availability))) || oldPost(p))return null;
@@ -173,6 +247,8 @@ function prepare({id,data:p}){
     (p.place && p.place!==p.city))return null;
   const url=siteLink(id,p),price=number(p.price),area=number(p.area);
   if(!url || !(price>0 && price<100000000) || (p.currency && !["EUR","€"].includes(p.currency)))return null;
+  const web=site.byId.get(id);
+  if(site.required && (!web || web.issues.length || inspect(p,web.items[0]).findings.length))return null;
   const {files,findings}=inspect(p,p);
   if(findings.length)return null;
   const pics=files.filter(f=>f.slot==="снимка" && f.path && !/^(data:|blob:|javascript:)/i.test(f.path));
@@ -193,17 +269,18 @@ function prepare({id,data:p}){
     "Instagram\n"+description+"\n"+place+" · "+priceText+"\nВижте обявата и ни пишете за оглед.\n"+url+" #ИмотиНадежда",
     "Instagram Story\n"+description+"\n"+place+"\n"+priceText+"\nОтворете обявата за подробности. #ИмотиНадежда\n"+url,
     "TikTok\nТърсите имот в "+place+"? "+description+" · "+priceText+". Разгледайте офертата и ни пишете.\n"+url,
-    "Препратки към снимки • "+pics.length+"\nС посочено съотношение 9:16 • "+possible.length+
-      ". Няма потвърдени оригинали или одобрен ред на кадрите."
+    "Препратки към снимки • "+pics.length+(possible.length?"\nС посочено съотношение 9:16 в CRM • "+possible.length:"")+
+      "\nСъдържанието и редът на кадрите предстои да се одобрят."
   ];
-  return {keys,text:lines.join("\n\n"),rank:possible.length*1000+pics.length};
+  const num=/^[1-9]\d{0,6}$/.test(String(p.num))?Number(p.num):null;
+  return {keys,num,text:lines.join("\n\n"),rank:possible.length*1000+pics.length};
 }
-function campaign(properties,state){
+function campaign(properties,state,site){
   const valid=Array.isArray(state.prepared) && state.prepared.length<=2200 && state.prepared.every(validHash);
   const prepared=new Set(valid?state.prepared:[]);
   let full=state.full===true || (state.prepared!==undefined && !valid);
-  const proposals=[];
-  const candidates=properties.filter(record).map(prepare).filter(Boolean)
+  const proposals=[],refs=[];
+  const candidates=properties.filter(record).map(row=>prepare(row,site)).filter(Boolean)
     .sort((a,b)=>b.rank-a.rank||a.keys[0].localeCompare(b.keys[0]));
   for(const item of candidates){
     if(full || proposals.length===2)break;
@@ -211,17 +288,19 @@ function campaign(properties,state){
     if(prepared.size+item.keys.length>2200){full=true;break}
     item.keys.forEach(k=>prepared.add(k));
     proposals.push(item.text);
+    if(item.num)refs.push(item.num);
   }
   const lines=[
     proposals.length?"Дневна кампания • текстове за преглед по данни на CRM":
       full?"Подборът е спрян. Нужно е сверяване на историята, за да няма повторения.":
       "Няма нов подходящ кандидат в подадения списък. Нужни са публикуван и активен имот с проверими цена, тип, квартал и публичен идентификатор, без сигнал за риск или предходна употреба.",
-    ...proposals,
-    "Статусът и цената са по CRM. Сайтът и служебните профили не са отваряни. Историята обхваща само местно подготвените варианти и наличните маркери за публикации. Предишни употреби извън тях не са проверени.",
+    site.text,...proposals,
+    "Статусът е по CRM. Самите уебстраници и служебните профили не са отваряни. Историята обхваща само местно подготвените варианти и наличните маркери за публикации. Предишни употреби извън тях не са проверени.",
     "Няма създадени видеа или избрани снимки. Липсват визуален преглед на оригиналите и монтаж. Без музика и глас. Няма проверени търговски права, сравними слушания или актуална класация на имотните хаштагове за TikTok.",
+    "За прегледа са нужни чисти оригинали 9:16 без документи, лични данни или разпознаваема локация. При непотвърдена ексклузивност отпадат фасади, входове, дворове и гледки навън.",
     "Преди всяко качване са нужни окончателният опис, цената, каналите и точните снимки и файлове по ред за изрично одобрение от Миро. При промяна одобрението се подновява. Нищо не е качено, насрочено или публикувано."
   ];
-  return {status:proposals.length?"partial":"blocked",text:lines.join("\n\n"),
+  return {status:proposals.length?"partial":"blocked",text:lines.join("\n\n"),refs,
     state:{prepared:[...prepared],channels:[...channels],full},notify:true};
 }
 
@@ -229,10 +308,16 @@ module.exports=async function agendaMedia({job,properties,state}={}){
   const prior=record(state)?state:{};
   if(job?.kind==="audit"||job?.kind==="campaign"){
     const rows=Array.isArray(properties)?properties:[];
-    const output=job.kind==="audit"?audit(rows,prior):campaign(rows,prior);
+    const site=compareFeed(rows,job.feed);
+    const output=job.kind==="audit"?audit(rows,prior,site):campaign(rows,prior,site);
     if(!Array.isArray(properties)){
       output.text="Данните за имотите не са достъпни. Сайтът, профилите и файловете не са проверени.";
-      if(job.kind==="audit")output.state.checked=array(prior.checked).filter(validHash).slice(0,2200);
+      if(job.kind==="audit"){
+        output.state.checked=array(prior.checked).filter(validHash).slice(0,2200);
+        if(validHash(prior.snapshot) && Number.isSafeInteger(prior.cursor) && prior.cursor>=0){
+          output.state.snapshot=prior.snapshot;output.state.cursor=prior.cursor;
+        }
+      }
     }
     return output;
   }

@@ -19,6 +19,35 @@ async function rpc(name,payload){
   if(!response.ok)throw Error("rpc");
   return response.json();
 }
+async function publicListings(){
+  const key=SB.anon();
+  if(!key)return null;
+  const r=await fetch(SB.url()+"/rest/v1/rpc/nd_public_listings2",{
+    method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10500),
+    headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:"{}"
+  });
+  if(!r.ok)return null;
+  const items=await r.json();
+  if(!Array.isArray(items))return null;
+  // Same public feed as the live site. Do not retain agent contact details.
+  return items.map(x=>x?.nd_public_listings2||x).filter(object).map(x=>{
+    const {id,num,price,deal,city,hood,title,descr,pics,cover}=x;
+    return {id,num,price,deal,city,hood,title,descr,pics,cover};
+  });
+}
+async function media(input){
+  const job=input.job;
+  job.feed=await publicListings().catch(()=>null);
+  const out=await require("./_agenda-media.js")({...input,properties:job.properties});
+  if(job.kind==="campaign" && out.refs?.length && Array.isArray(job.feed)){
+    const details=await require("./_agenda-dimensions.js")({feed:job.feed,refs:out.refs}).catch(()=>[]);
+    const rows=details.filter(x=>out.refs.includes(x.num) && [x.num,x.total,x.checked,x.vertical].every(Number.isSafeInteger));
+    out.text+="\n\nПроверка на размерите на оригиналите\n"+(rows.length?rows.map(x=>
+      "И#"+x.num+" · проверени "+x.checked+" от "+x.total+" снимки · точно 9:16 — "+x.vertical
+    ).join("\n"):"Размерите не са потвърдени.")+"\nПроверката на размера не потвърждава съдържанието на кадъра.";
+  }
+  return out;
+}
 async function run(job){
   // Read latest private records on every invocation, before any network adapter.
   const key=createHash("sha256").update([job.kind,job.rules,job.prompt,job.invitation||""].join("\n")).digest("hex");
@@ -35,8 +64,21 @@ async function run(job){
   const input={job,state:job.state};
   switch(job.kind){
     case "messenger":return require("./_agenda-messenger.js")(input);
-    case "owners":case "shops":return require("./_agenda-search.js")(input);
-    case "audit":case "campaign":return require("./_agenda-media.js")({...input,properties:job.properties});
+    case "owners":case "shops":{
+      const baseline=job.state?.archiveCheck;
+      const verified=job.kind==="shops" && Number.isSafeInteger(baseline?.n) && baseline.n>0 &&
+        baseline.n<=5 && /^\d{2}\.\d{2}\.\d{4}$/.test(baseline.date) && /^[a-zA-Z0-9_-]{20,100}$/.test(baseline.folder);
+      if(verified && baseline.n===5)
+        return review(job,"Достигнати са 5 от 5. Търсенето е спряно до окончателното сверяване на архива.");
+      const out=await require("./_agenda-search.js")(input);
+      if(verified){
+        out.state.archiveCheck=baseline;
+        out.text="Последно сверяване в Drive на "+baseline.date+" · "+baseline.n+"/5\n"+
+          "https://drive.google.com/drive/folders/"+baseline.folder+"\n"+out.text;
+      }
+      return out;
+    }
+    case "audit":case "campaign":return media(input);
     case "matches":return require("./_agenda-match.js")({...input,clients:job.clients,properties:job.properties});
     case "evening":
       if(typeof job.invitation!=="string"||!job.invitation.trim())break;

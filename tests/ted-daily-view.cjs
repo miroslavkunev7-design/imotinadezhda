@@ -68,6 +68,30 @@ function fixture() {
       }
     };
   }};
+  state.rpcCalls=[];
+  state.customerMode='ok';
+  state.clients=[
+    {id:'private-id-a',num:'К-3',rent:true,mode:'yes'},
+    {id:'private-id-b',num:'10',rent:false,mode:'no'},
+    {id:'private-id-c',num:null,rent:false,mode:'ask'},
+    {id:'private-id-d',num:'К-2',rent:false,mode:'ask',name:'not-displayed'},
+    {id:'private-id-e',num:null,rent:true,mode:'no'}
+  ];
+  db.rpc=async(name,args)=>{
+    state.rpcCalls.push({name,args:args||null,actor:state.actor});
+    if(name==='nd_agenda_clients'){
+      if(state.customerMode==='offline') return {data:null,error:{message:'do-not-show'}};
+      const response={data:structuredClone(state.clients),error:null};
+      if(state.customerMode==='wait') return new Promise(resolve=>{state.finishClients=()=>resolve(response);});
+      return response;
+    }
+    if(name!=='nd_agenda_client'){state.errors.push('Unexpected RPC');throw Error();}
+    const item=state.clients.find(c=>c.id===args.p_id);
+    if(state.customerMode==='error') throw Error('do-not-show');
+    if(!item || item.mode!==args.p_expected) return {data:false,error:null};
+    item.mode=args.p_mode;
+    return {data:true,error:null};
+  };
   window.openDaily=()=>{
     const root=document.getElementById('host');
     root.replaceChildren();
@@ -199,6 +223,69 @@ async function run(){
     assert.ok(await card(1).locator('details').evaluate(el=>el.open));
     await button(card(1),'Продължи в личен разговор').click();
     assert.equal(await page.evaluate(()=>state.replies.at(-1).kind),'owners');
+    const clientPanel=page.locator('.tda-daily-clients');
+    const rpcCalls=()=>page.evaluate(()=>state.rpcCalls);
+    const clientRows=clientPanel.locator('.tda-client-row');
+    const selector=()=>clientRows.first().locator('select');
+    const saveClient=()=>button(clientRows.first(),'Потвърди');
+    assert.equal(await clientPanel.count(),1);
+    assert.ok(await card(4).locator('.tda-daily-clients').count());
+    assert.deepEqual(await rpcCalls(),[]);
+    await clientPanel.locator('summary').click();
+    await clientRows.nth(4).waitFor();
+    assert.deepEqual(await rpcCalls(),[{name:'nd_agenda_clients',args:null,actor:'a'}]);
+    assert.deepEqual(await clientPanel.locator('h5').allTextContents(),['Купувачи · 3','Наематели · 2']);
+    assert.deepEqual(await clientPanel.locator('.tda-client-number').allTextContents(),
+      ['К-2','К-10','без номер','К-3','без номер']);
+    assert.doesNotMatch(await clientPanel.innerHTML(),/private-id|not-displayed/);
+    assert.deepEqual(await selector().locator('option').allTextContents(),['За уточнение','Потвърден подбор','Изключен']);
+    assert.ok(await saveClient().isDisabled());
+    await fits();
+    await selector().selectOption('yes');
+    assert.equal((await rpcCalls()).length,1);
+    await saveClient().click();
+    await clientRows.first().getByText('Записано',{exact:true}).waitFor();
+    assert.deepEqual((await rpcCalls()).at(-1),{name:'nd_agenda_client',actor:'a',
+      args:{p_id:'private-id-d',p_mode:'yes',p_expected:'ask'}});
+    assert.ok(await saveClient().isDisabled());
+    await selector().selectOption('no');
+    await saveClient().click();
+    assert.deepEqual((await rpcCalls()).at(-1).args,{p_id:'private-id-d',p_mode:'no',p_expected:'yes'});
+    // Another session changed the remote mode. Never assume a write succeeded.
+    await page.evaluate(()=>{state.clients[3].mode='ask';});
+    await selector().selectOption('yes');
+    await saveClient().click();
+    await clientPanel.getByText(/не е потвърдена/).waitFor();
+    assert.equal((await rpcCalls()).at(-1).name,'nd_agenda_clients');
+    assert.equal(await selector().inputValue(),'ask');
+    await page.evaluate(()=>{state.customerMode='error';});
+    await selector().selectOption('no');
+    await saveClient().click();
+    assert.equal((await rpcCalls()).at(-1).name,'nd_agenda_clients');
+    assert.equal(await selector().inputValue(),'ask');
+    assert.doesNotMatch(await clientPanel.innerText(),/do-not-show/);
+    await clientPanel.locator('summary').click();
+    await clientRows.first().waitFor({state:'detached'});
+    await page.evaluate(()=>{state.customerMode='offline';});
+    await clientPanel.locator('summary').click();
+    await clientPanel.getByText(/Не успях да заредя клиентите/).waitFor();
+    assert.equal(await clientRows.count(),0);
+    await page.evaluate(()=>{state.customerMode='ok';});
+    await button(clientPanel,'Зареди отново').click();
+    await clientRows.first().waitFor();
+    const beforeSwitch=(await rpcCalls()).length;
+    await page.evaluate(()=>{state.actor='b';});
+    await page.locator('.tdd-panel').waitFor({state:'detached'});
+    assert.equal((await rpcCalls()).length,beforeSwitch);
+    await page.evaluate(()=>{state.actor='a';state.customerMode='wait';openDaily();});
+    await clientPanel.locator('summary').click();
+    await page.waitForFunction(()=>typeof state.finishClients==='function');
+    await page.evaluate(()=>{state.actor='b';state.finishClients();});
+    await page.locator('.tdd-panel').waitFor({state:'detached'});
+    assert.ok((await rpcCalls()).every(c=>c.actor==='a'));
+    await page.evaluate(()=>{state.actor='a';state.customerMode='ok';openDaily();});
+    await card(6).waitFor();
+    await common.locator('summary').click();
     await page.evaluate(()=>{state.mode='foreign';});
     await button(page,'Обнови').click();
     await page.getByText(/Нямаш достъп/).waitFor();
@@ -221,7 +308,7 @@ async function run(){
     }
     assert.deepEqual(await page.evaluate(()=>state.errors),[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS · '+view.source+' · 7 schedules, private rules, outcomes, account isolation, toggles, feedback and 320 px layout');
+    console.log('PASS · '+view.source+' · 7 schedules, private rules, client choices, conflicts, account isolation and 320 px layout');
   } finally {await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

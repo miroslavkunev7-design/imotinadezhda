@@ -968,7 +968,7 @@ function tgSettings(root, ctx, section) {
       const section=tdaNode(card,'div','daily-outcome');
       section.dataset.lastStatus=status;
       const heading=tdaNode(section,'div','row');
-      tdaNode(heading,'strong','daily-label','Последно изпълнение');
+      tdaNode(heading,'strong','daily-label',item.latest_at?'Последно изпълнение':'Проверка');
       const value=tdaNode(heading,'span','daily-state');
       // Само изрично потвърденото изпълнение получава зелена отметка.
       if(status==='done') tdaNode(value,'span','daily-check','✓').setAttribute('aria-hidden','true');
@@ -994,11 +994,112 @@ function tgSettings(root, ctx, section) {
       }
       tdaButton(panel,'Продължи в личен разговор',()=>reply(item),'primary');
     }
+    function clientSelection(card) {
+      const section=tdaNode(card,'details','daily-clients');
+      tdaNode(section,'summary','summary','Потвърди клиенти за подбор');
+      const body=tdaNode(section,'div','stack');
+      const modes={ask:'За уточнение',yes:'Потвърден подбор',no:'Изключен'};
+      let version=0,watch;
+      function visible() {
+        return current() && section.isConnected && section.open;
+      }
+      function clear() {
+        ++version;
+        clearInterval(watch);
+        body.replaceChildren();
+      }
+      function number(value) {
+        const match=String(value??'').trim().match(/^(?:[КK]\s*[-–—]?\s*)?(\d+)$/iu);
+        return match?.[1]||'';
+      }
+      function addRow(group,client) {
+        const row=tdaNode(group,'div','client-row');
+        const label=tdaNode(row,'label','client-label');
+        tdaNode(label,'span','client-number',client.num?'К-'+client.num:'без номер');
+        const select=tdaNode(label,'select','input');
+        for(const [key,text] of Object.entries(modes)) {
+          tdaNode(select,'option','option',text).value=key;
+        }
+        let saved=client.mode;
+        select.value=saved;
+        const save=tdaButton(row,'Потвърди',confirmMode,'primary');
+        save.disabled=true;
+        const status=tdaMessage(row,'');
+        status.hidden=true;
+        select.onchange=()=>{
+          if(!visible()) return;
+          save.disabled=select.value===saved;
+          status.hidden=true;
+        };
+        async function confirmMode() {
+          const selected=select.value;
+          if(busy || !visible() || !body.contains(row) || selected===saved || !Object.hasOwn(modes,selected)) return;
+          const before=version;
+          lock(true);
+          status.textContent='Записване…';
+          status.hidden=false;
+          let confirmed=false;
+          try {
+            const {data,error}=await ctx.db.rpc('nd_agenda_client',{
+              p_id:client.id,p_mode:selected,p_expected:saved
+            });
+            confirmed=!error && data===true;
+          } catch { /* Проверяваме състоянието от сървъра, без да повтаряме записа. */ }
+          finally {if(current()) lock(false);}
+          if(!visible()) return;
+          if(!confirmed || before!==version) return refreshClients(!confirmed);
+          saved=selected;
+          save.disabled=true;
+          status.textContent='Записано';
+          select.focus({preventScroll:true});
+        }
+      }
+      async function refreshClients(conflict=false) {
+        if(!visible()) return;
+        const request=++version;
+        body.replaceChildren();
+        tdaNode(body,'div','muted','Изборът важи само за личния ти подбор и не променя данните в CRM. Потвърди само активни клиенти на етап подбор, които не са на етап кредит. При съмнение остави „За уточнение“.');
+        if(conflict) tdaMessage(body,'Промяната не е потвърдена. Провери актуалния избор в списъка.',true);
+        const progress=tdaMessage(body,'Зареждане на клиентите…');
+        try {
+          const {data,error}=await ctx.db.rpc('nd_agenda_clients');
+          if(!visible() || request!==version) return;
+          if(error || !Array.isArray(data)) throw new Error();
+          const clients=data.map(c=>{
+            if(typeof c?.id!=='string' || !c.id.trim() || typeof c.rent!=='boolean' || !Object.hasOwn(modes,c.mode)) throw new Error();
+            return {id:c.id,num:number(c.num),rent:c.rent,mode:c.mode};
+          });
+          clients.sort((a,b)=>Number(a.rent)-Number(b.rent) || Number(!a.num)-Number(!b.num) ||
+            a.num.localeCompare(b.num,'bg',{numeric:true}));
+          if(!clients.length) {progress.textContent='Няма клиенти за уточнение.';return;}
+          progress.remove();
+          for(const rent of [false,true]) {
+            const rows=clients.filter(c=>c.rent===rent);
+            if(!rows.length) continue;
+            const group=tdaNode(body,'div','client-group');
+            tdaNode(group,'h5','daily-label',(rent?'Наематели':'Купувачи')+' · '+rows.length);
+            for(const client of rows) addRow(group,client);
+          }
+        } catch {
+          if(!visible() || request!==version) return;
+          progress.remove();
+          tdaMessage(body,'Не успях да заредя клиентите за подбор.',true);
+          tdaButton(body,'Зареди отново',()=>refreshClients());
+        }
+      }
+      section.addEventListener('toggle',()=>{
+        clear();
+        if(!visible()) return;
+        // Личните номера се пазят само в отворения панел на текущия брокер.
+        watch=setInterval(()=>{if(!visible()) clear();},750);
+        refreshClients();
+      });
+    }
     function render(focusId) {
       const open=new Set();
       const expanded=new Set();
       for(const entry of list.children) {
-        if(entry.querySelector('details[open]')) open.add(entry.dataset.id);
+        if(entry.querySelector('details.tda-details[open]')) open.add(entry.dataset.id);
         if(entry.querySelector('[aria-expanded="true"]')) expanded.add(entry.dataset.id);
       }
       list.replaceChildren();
@@ -1027,14 +1128,17 @@ function tgSettings(root, ctx, section) {
         if(dates.length) tdaNode(card,'div','muted',dates.join(' '));
         outcome(card,item);
         if(item.details?.trim()) {
-          const notes=tdaNode(card,'div','daily-notes');
-          tdaNode(notes,'strong','daily-label','Данни и проверки');
+          const summary=item.details.length>280;
+          const notes=tdaNode(card,summary?'details':'div','daily-notes');
+          tdaNode(notes,summary?'summary':'strong',summary?'summary':'daily-label',summary?'Виж отчета от проверката':'Данни и проверки');
           tdaNode(notes,'div','text',item.details);
         }
         const detail=tdaNode(card,'details','details');
         detail.open=open.has(item.id);
         tdaNode(detail,'summary','summary','Пълно задание');
         tdaNode(detail,'div','text',item.prompt);
+        if(item.kind==='matches') clientSelection(card);
+        if(item.kind==='messenger' && item.last_status==='blocked' && typeof ctx.open==='function') tdaButton(card,'Лични връзки с приложения',()=>ctx.open('apps'));
         result(card,item);
         if(expanded.has(item.id)) card.querySelector('.tda-daily-expand')?.click();
         if(allowed(item)) {

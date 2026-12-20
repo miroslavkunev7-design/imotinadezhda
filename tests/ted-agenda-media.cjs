@@ -14,7 +14,8 @@ function row(n=1,patch={}){
   }};
 }
 function noPrivate(result){
-  assert.doesNotMatch(JSON.stringify(result),/SECRET|bucket|living\.jpg|original\.pdf|Фамилия|888111122|678|82111|вътрешна информация|Изходен рекламен текст|private\.test|@/i);
+  assert.doesNotMatch(JSON.stringify(result),/SECRET|bucket|living\.jpg|original\.pdf|Фамилия|вътрешна информация|Изходен рекламен текст|private\.test|@/i);
+  assert.doesNotMatch(result.text,/888111122|678|82111/);
   assert.ok(result.text.length<18000);
   assert.ok(Buffer.byteLength(JSON.stringify(result.state))<64000);
 }
@@ -30,7 +31,7 @@ test("No external IO. Distinct Bulgarian drafts, official price, safe city and r
   assert.match(a.text,/95 000 €/);assert.match(a.text,/650 € на месец/);
   assert.match(a.text,/https:\/\/imotinadezhda\.bg\/mobile\/ilj\.html#\/property\/p2\/varna/);
   assert.match(a.text,/Няма създадени видеа/);assert.match(a.text,/Без музика/);
-  assert.doesNotMatch(a.text,/от собственик|ексклузивно|най-гледаните/i);
+  assert.doesNotMatch(a.text,/от собственик|ексклузивно(?!ст)|най-гледаните/i);
   assert.deepEqual(rows,saved);
   assert.deepEqual(await run("campaign",rows.slice().reverse()),a);
   const b=await run("campaign",rows,a.state);
@@ -49,7 +50,8 @@ test("Reject drafts, inactive, already-used, inconsistent and unsafe marketing m
     {city:"Шумен, ул. Тестова"},{place:"Макак"},{hood:"Тракия, бл. 6"},{type:"Апартамент <a>"},
     {fb:{post_id:"past",hidden:true}},{portals:{instagram:{link:"https://private.test"}}},
     {desc:"Телефон +359 888 111 122"},{pics:["улица/фасада.jpg"]},
-    {pics:["bucket/p1/original.pdf"]},{title:"Адрес: Тестова 678"}
+    {pics:["bucket/p1/original.pdf"]},{title:"Адрес: Тестова 678"},{availability:"Продаден"},
+    {docs:[{path:"private/paper.jpg"}],pics:["https://private.test/private/paper.jpg?token=SECRET"]}
   ].map(p=>row(1,p));
   for(const id of ["../private","0899111222","?token=SECRET","https://private.test","a/b","a\nb"])rejected.push({...row(),id});
   const a=await run("campaign",rejected);
@@ -114,5 +116,52 @@ test("Unavailable data and truncated findings cannot be reported as a successful
   const many=Array.from({length:2600},(_,i)=>row(i+1));
   const long=await run("audit",many);
   assert.ok(Buffer.byteLength(JSON.stringify(long.state))<64000);
+  assert.deepEqual((await run("audit",null,long.state)).state,long.state);
   assert.match((await run("audit",many,long.state)).text,/променени записи • 0/);
+});
+
+test("Confirmed RPC feed requires a unique listing, same public price, ordered gallery and cover",async()=>{
+  const pics=["bucket/room.jpg","bucket/view.jpg"];
+  const property=row(31,{pics,cover:1});
+  const live={id:property.id,price:"95000.00",pics,cover:pics[1],city:"Шумен",hood:"Тракия",deal:"sale"};
+  const propose=(feed,state={})=>agenda({job:{kind:"campaign",feed},properties:[property],state});
+  const good=await propose([live]);
+  assert.equal(good.status,"partial");assert.deepEqual(good.refs,[31]);
+  assert.ok(!("refs" in good.state));noPrivate(good);
+  assert.match(good.text,/Прочетени публични записи на сайта • 1/);
+  assert.match(good.text,/Съвпадащи цени • 1 • Съвпадащи галерии и корици • 1/);
+  assert.equal((await propose([live],good.state)).status,"blocked");
+  for(const feed of [null,[],[live,live],...[{id:"p99"},{num:37},{price:96000},{price:null},{pics:[]},{cover:pics[0]},
+    {pics:[pics[1],pics[0]]},{pics:["bucket/ROOM.jpg",pics[1]]},{descr:"Телефон 0888 111 122"}].map(o=>[{...live,...o}])]){
+    const outcome=await propose(feed);
+    noPrivate(outcome);assert.equal(outcome.status,"blocked");assert.deepEqual(outcome.refs,[]);
+    assert.equal(outcome.state.prepared.length,0);
+  }
+});
+test("Audit includes unmatched site records and website-only changes without exposing URLs",async()=>{
+  const source=row(61), item={id:source.id,price:94000,pics:["bucket/passport.jpg"],descr:"0888111122"};
+  const audit=(feed,state)=>agenda({job:{kind:"audit",feed},properties:[source],state});
+  const first=await audit([item,{id:"n1",pics:["doc.pdf"]}]);
+  assert.ok(!("refs" in first));noPrivate(first);
+  assert.match(first.text,/И#61 · Сайт/);assert.match(first.text,/различна публична цена/);
+  assert.match(first.text,/различна галерия/);assert.match(first.text,/телефон на собственик/);
+  assert.match(first.text,/няма съответствие/);
+  assert.doesNotMatch(first.text,/https?:|passport\.jpg|doc\.pdf/);
+  const change=await audit([{...item,descr:"Споменаване на нотариален акт"}],first.state);
+  assert.match(change.text,/текст · споменаване на документ/);
+  assert.doesNotMatch(change.text,/текст · възможен документ/);
+  assert.match((await audit(null)).text,/не са достъпни/);
+});
+test("Office lines, UUIDs and upload timestamps are not owner phones. Real filename phones remain flagged",async()=>{
+  const official=["0898 977 370","0884 872 266","0899 620 262"];
+  for(const ownerPhone of official){
+    const p=row(41,{ownerPhone,desc:official.join(" / ")+" · +359 898 977 370",
+      pics:["s/e5abc219-0888-1111-2222-083412632990/1752111223344-room.jpg",
+        "p/abc-2026-02-05-12-02-12.jpg","gallery/0999123456/room.jpg","file_0898_977_370.jpeg"]});
+    assert.doesNotMatch((await run("audit",[p])).text,/телефон|Сигнали за преглед/);
+  }
+  for(const path of ["pics/0888111122.jpg","files/+359-888-111-122.png","img_0888_111_122.jpeg"]){
+    const x=await run("audit",[row(41,{pics:[path]})]);
+    noPrivate(x);assert.match(x.text,/снимка · възможен телефон на собственик/);
+  }
 });

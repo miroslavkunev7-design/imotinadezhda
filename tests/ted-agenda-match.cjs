@@ -129,3 +129,13 @@ test('Conflicting copies and unrecognized data must not be presented as confirme
   assert.equal(none.notify,false);
   assert.match(none.text,/предложения — 0 от 3/);
 });
+
+test('A direct reviewed choice can qualify a potential client, without overriding exclusion or credit',async()=>{
+  const base={clients:[client(28,{city:'Радко Димитриево',status:'Потенциален',selectionConfirmed:false})],properties:[prop(8,{city:'Радко Димитриево'})],job:{confirmedClientIds:['c28']}};
+  assert.deepEqual(cards(await run(base)),[8]);
+  base.clients[0].data.stage='Кредит';
+  assert.deepEqual(cards(await run(base)),[]);
+  base.clients[0].data.stage='';
+  base.job.excludedClientIds=['c28'];
+  assert.deepEqual(cards(await run(base)),[]);
+});
