@@ -59,10 +59,8 @@ async function probe(browser,file,[width,height],enabled) {
     page.setDefaultTimeout(5000);
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto("https://crm.test/mobile/crm/"+file);
-    if(file!=="crm-nachalo.html") {
-      const loaded=await page.evaluate(()=>[...document.styleSheets].some(s=>s.href?.includes("/nd-suite.css") && s.cssRules.length));
-      assert.equal(loaded,enabled,"Unexpected nd-suite.css state");
-    }
+    const loaded=await page.evaluate(()=>[...document.styleSheets].some(s=>s.href?.includes("/nd-suite.css") && s.cssRules.length));
+    assert.equal(loaded,enabled,"Unexpected nd-suite.css state");
     const bar=phone?"#nc-card-dock":"#ndside";
     const menu=phone?"#nc-card-sheet":"#ndside .sb-sub";
     const toggle=page.locator(bar+(phone?' [aria-controls="nc-card-sheet"]':' .sb-dd'));
