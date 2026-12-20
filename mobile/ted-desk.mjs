@@ -300,7 +300,14 @@ function tgSettings(root, ctx, section) {
     pane.append(node('h4','section','Други връзки'));
     row('Компютърът на Dot','Влизаш в сайта отделно. Входът през браузъра не свързва API.',button('Отвори',jump(()=>ctx.open('computer'))));
     const links=node('div','links');
-    for (const [label,url] of destinations) links.append(button(label,jump(()=>ctx.computer(url))));
+    for (const [label,url] of destinations) {
+      const shortcut=button(label,jump(()=>ctx.computer(url)));
+      if(label==='Google Диск'){
+        shortcut.prepend(pluginIcon('drive'));
+        shortcut.title='Отвори Google Drive в компютъра на Dot';
+      }
+      links.append(shortcut);
+    }
     pane.append(links);
     row('Моята поща','Настройки за изпращане от CRM.',button('Настройки',jump(()=>ctx.open('mail'))));
     pane.lastElementChild.prepend(pluginIcon('mail'));

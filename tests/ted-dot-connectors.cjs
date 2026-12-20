@@ -72,7 +72,10 @@ const js=modules+'\n'+source.slice(source.indexOf('function tgSettings('),source
  page.once('dialog',d=>d.dismiss());await click('Изтрий');assert.equal(deleted,false);
  page.once('dialog',d=>d.accept());await click('Изтрий');await page.getByText('Тед все още няма запазени спомени.').waitFor();assert.equal(deleted,true);
  await nav('apps');await page.locator('[data-provider=calendar] summary').click();await check('apps');
- assert.equal(await page.locator('[data-provider] .tgs-actions svg').count(),16);
+ assert.equal(await page.locator('[data-provider] .tgs-actions :is(svg,img)').count(),16);
+ const driveImages=page.locator('[data-provider=drive] .tgs-actions img,button[title*="Google Drive"] img');
+ await driveImages.first().evaluate(img=>img.decode());
+ assert.deepEqual(await driveImages.evaluateAll(images=>images.map(img=>[img.naturalWidth,img.naturalHeight])),[[128,128],[128,128]]);
  assert.equal(await page.locator('[data-provider]').filter({hasText:'Запазена връзка'}).count(),1);
  assert.equal(await page.locator('[data-provider=calendar]').getByText('https://www.googleapis.com/auth/calendar.events').count(),1);
  assert.equal(await page.locator('[data-provider=notion]').getByText('Свържи',{exact:true}).count(),1);

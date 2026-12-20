@@ -53,6 +53,22 @@ async function check(browser,width){
   });
   const button=(name,root=page)=>root.getByRole('button',{name,exact:true});
   const search=page.getByRole('searchbox');
+  const driveImg=page.locator('[data-provider=drive] .tgs-actions img');
+  const src=await driveImg.getAttribute('src');
+  assert.match(src,/^data:image\/png;base64,/);
+  assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(src.split(',')[1],'base64')).digest('hex'),
+    '39e2c15449e7fa75ebe3a29f3f99e2e9ee11b5ef36aebf4dda3d30e484635495');
+  const menuSrc=await page.evaluate(async()=>{
+    const {pluginMenu}=await import('/ted-plugins.mjs');
+    const foot=document.createElement('div'),input=document.createElement('input');
+    foot.append(input);document.body.append(foot);
+    pluginMenu(foot,input,()=>{},()=>{});
+    input.value='@Drive';input.dispatchEvent(new Event('input'));
+    const img=foot.querySelector('button[title="Търси в Google Drive"] img');
+    await img.decode();
+    foot.remove();return img.src;
+  });
+  assert.equal(menuSrc,src);
   const ids=()=>page.locator('[data-provider]:visible').evaluateAll(cards=>cards.map(c=>c.dataset.provider));
   const card=id=>page.locator('[data-provider="'+id+'"]');
   const linked=page.getByRole('button',{name:/^Свързани/});

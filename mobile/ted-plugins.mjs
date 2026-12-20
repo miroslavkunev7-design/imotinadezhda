@@ -39,7 +39,6 @@ const keys = {
 };
 const blue='#4285f4', green='#34a853', yellow='#fbbc04', red='#ea4335';
 const logos = {
-  drive: [[green,'M1 16 8.5 3H15.5L5 21Z'],[yellow,'M8.5 3H15.5L23 16H16Z'],[blue,'M8 16H23L19.5 21H5Z'],['#188038','M1 16H8L5 21Z'],[red,'M16 16H23L19.5 21Z']],
   notion: [['#171717','M2 3 17 2 22 5V21L7 22 2 18Z'],['white','M6 7 20 6V19.5L6 20.5ZM4 4 17 3 19 5 6 6Z'],['#171717','M8 9V8L11 7.8 16 14V8.6L15 8.6V7.5L18.5 7.3V8.3L17.6 8.5V18L15.8 18.1 10.4 11V17L11.5 17V18.3L8 18.4V17.2L9 17V9Z']],
   gmail: [[blue,'M1 7 5 10V20H2Q1 20 1 19Z'],[green,'M23 7 19 10V20H22Q23 20 23 19Z'],[red,'M1 8V6Q2 3 5 5L12 10.5 19 5Q22 3 23 6V8L12 16Z'],[yellow,'M19 5Q22 3 23 6V8L19 11Z']],
   calendar: [[blue,'M2 4Q2 2 4 2H22V6H6V22H2Z M8 8H12V15.5H8V14H10.6V12.4H9V11H10.6V9.5H8ZM13 9 15 8H16V15.5H14.5V10L13 11Z'],[green,'M6 18H18V22H6Z'],[yellow,'M18 6H22V18H18Z'],[red,'M18 18H22L18 22Z']],
@@ -407,6 +406,7 @@ export function pluginMenu(foot,box,choose,settings){
     Object.assign(b.style,{display:'flex',alignItems:'center',gap:'10px',padding:'8px 11px',
       background:'#fff',color:'#351721',width:'100%',minHeight:'42px',border:'none',borderRadius:'12px',fontSize:'14px'});
     if(id)b.append(logo(id));
+    if(id==='drive')b.title='Търси в Google Drive';
     add(b,'span','',name);
     const hint=add(b,'span','',tag);
     Object.assign(hint.style,{marginLeft:'auto',color:'#815267',fontSize:'12px'});
