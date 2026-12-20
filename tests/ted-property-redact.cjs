@@ -119,3 +119,22 @@ test("gallery detection needs two matching reads and matching strokes on each in
   assert.ok(!JSON.stringify(boxes).includes("0888881212"));
   assert.deepEqual(await find(sharp,worker(true),samples,meta,""),[]);
 });
+test("a smaller gallery is verified at the same confidence and only in the matched area",async()=>{
+  const {find}=require("../api/_property-imot-overlay.js");
+  const width=800,height=450;
+  const samples=await Promise.all([0,1,2].map(async n=>{
+    const svg=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#bcbcbc"/>
+    <text x="27" y="222" style="fill:#d7b1b1;font-family:DejaVu Sans;font-size:21px;font-weight:bold;">0888881212</text></svg>`);
+    return {bytes:await sharp(svg).png().toBuffer()};
+  }));
+  function worker(confidence){
+    return {recognize:async png=>({data:{blocks:(await sharp(png).metadata()).width!==408?[]:[{paragraphs:[{lines:[{
+      confidence,text:"0888881212",bbox:{x0:21,y0:14,x1:374,y1:69}
+    }]}]}]}})};
+  }
+  const meta=samples.map(()=>({width,height}));
+  const boxes=await find(sharp,worker(93),samples,meta,"0888881212");
+  assert.equal(boxes.length,3);
+  assert.ok(boxes.every(b=>b&&b.matched&&b.left>0&&b.left<30&&b.width<180&&b.top>195&&b.top<214));
+  assert.deepEqual(await find(sharp,worker(65),samples,meta,""),[]);
+});

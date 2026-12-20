@@ -26,11 +26,14 @@ function median(rows) {
   return out;
 }
 
-async function read(sharp,worker,red,verified) {
+async function read(sharp,worker,red,verified,scale) {
   const votes=new Map();
-  for(const threshold of [26,32,45,20]){
+  // JPEG downsampling weakens the translucent red ink. Restore the digit
+  // aspect ratio on smaller copies without relaxing the OCR confidence test.
+  const sx=scale<.9 ? 1.2 : 1.5;
+  for(const threshold of scale<.9 ? [17,18,14,15,20,26] : [26,32,45,20]){
     const mask=Buffer.from(red.map(v=>v>threshold?0:255));
-    const png=await sharp(mask,{raw}).resize(510).png().toBuffer();
+    const png=await sharp(mask,{raw}).resize(W*sx,H*1.5,{fit:"fill"}).png().toBuffer();
     const {data}=await worker.recognize(png,{tessedit_pageseg_mode:"7",tessedit_char_whitelist:"0123456789"},
       {blocks:true,text:false});
     const lines=data.blocks?.flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
@@ -39,7 +42,7 @@ async function read(sharp,worker,red,verified) {
     if(!value||confidence<82||!bbox||bbox.x1-bbox.x0<320||bbox.y1-bbox.y0<20||bbox.y1-bbox.y0>80)continue;
     const prev=votes.get(value);
     if(prev){
-      return {x0:Math.min(prev.x0,bbox.x0)/1.5,x1:Math.max(prev.x1,bbox.x1)/1.5,
+      return {x0:Math.min(prev.x0,bbox.x0)/sx,x1:Math.max(prev.x1,bbox.x1)/sx,
         y0:Math.min(prev.y0,bbox.y0)/1.5,y1:Math.max(prev.y1,bbox.y1)/1.5,matched:value===verified};
     }
     votes.set(value,bbox);
@@ -83,7 +86,7 @@ async function find(sharp,worker,images,meta,verified,checkpoint) {
     const usable=rows.filter(Boolean);
     if(usable.length<2)continue;
     const red=median(usable);
-    const box=await read(sharp,worker,red,verified);
+    const box=await read(sharp,worker,red,verified,scale);
     if(!box)continue;
     const template=await edges(sharp,red);
     const result=[];

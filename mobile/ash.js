@@ -1439,7 +1439,7 @@
   }
   function openTedTool(mode,url,goal) {
     if (!staffCtx) return;
-    return import("/mobile/ted-habits.js?v=26b1").then(function(m){
+    return import("/mobile/ted-habits.js?v=26live3").then(function(m){
       return m.openHabits({token:token,mode:mode,url:url||"",goal:goal||"",desk:()=>desk});
     }).catch(function(){window.alert("Панелът не се зареди. Обнови страницата и опитай отново.");});
   }
