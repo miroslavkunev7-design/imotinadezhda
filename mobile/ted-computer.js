@@ -108,7 +108,7 @@ const markup=`<dialog aria-labelledby="heading" lang="bg">
 <label for="site">Адрес на сайта</label>
 <div class="row"><input id="site" type="text" inputmode="url" required placeholder="https://…" autocapitalize="off" spellcheck="false" data-nodictate>
 <button class="primary">Отвори</button></div>
-<small>Използвай прекия HTTPS адрес на сайта. Ако имаш запазен вход за него, Тед ще го използва.</small>
+<small>Това е личният облачен браузър на Тед. Запазените входове важат само за твоя CRM профил и за съответния сайт.</small>
 </form>
 <details id="accounts" open><summary>Запазени входове</summary><div id="profiles"></div></details>
 </section>
@@ -122,9 +122,9 @@ const markup=`<dialog aria-labelledby="heading" lang="bg">
 <button class="primary">Влез</button>
 </form>
 <section id="choice" hidden>
-<h3>Да запазя ли входа?</h3>
+<h3>Да запазя ли входа за този сайт?</h3>
 <small>Провери дали си в правилния профил. Тед ще използва шифрованата сесия за бъдещите ти задачи в този сайт, докато е валидна. Не пази паролата.</small>
-<div class="row"><button id="skip" type="button">Не сега</button><button id="save" class="primary" type="button">Запази</button></div>
+<div class="row"><button id="skip" type="button">Само сега</button><button id="save" class="primary" type="button">Запази входа</button></div>
 </section>
 <p id="result" hidden></p>
 <details id="steps" hidden><summary>Стъпки на Тед</summary><ol></ol></details>
@@ -160,8 +160,8 @@ function siteAddress(raw){
 
 let opened;
 export function openComputer({token,url='',task='',dot=false}={}){
-  const ownerId=dot?window.ND?.user?.id:null;
-  const bound=()=>!dot||!!ownerId&&window.ND?.user?.id===ownerId;
+  const ownerId=window.ND?.user?.id||null;
+  const bound=()=>!ownerId?!dot:window.ND?.user?.id===ownerId;
   if(opened?.dialog.open){
     if(opened.dot===dot&&opened.ownerId===ownerId&&bound()){
       opened.dialog.focus();return opened.dialog;
@@ -222,7 +222,7 @@ export function openComputer({token,url='',task='',dot=false}={}){
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},
       body:JSON.stringify(request),signal:reset?undefined:lifetime.signal,keepalive:reset});
     const body=await res.json().catch(()=>null);
-    if(dot&&(!bound()||revoked||res.status===401||res.status===403)){
+    if(ownerId&&(!bound()||revoked||res.status===401||res.status===403)){
       revoked=true;close();throw Error('Влез отново в CRM.');
     }
     if(!res.ok||!body||body.error||body.ok===false){
@@ -267,7 +267,7 @@ export function openComputer({token,url='',task='',dot=false}={}){
     }
   },{capture:true,signal:lifetime.signal});
   window.addEventListener('pagehide',close,{signal:lifetime.signal});
-  if(dot){
+  if(ownerId){
     const revoke=()=>{revoked=true;close();};
     subscription=window.ND.sb?.()?.auth?.onAuthStateChange?.((event,s)=>{
       if(event==='SIGNED_OUT'||s?.user?.id&&s.user.id!==ownerId)queueMicrotask(revoke);

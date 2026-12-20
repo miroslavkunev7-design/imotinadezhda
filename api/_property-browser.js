@@ -1,0 +1,126 @@
+"use strict";
+const source=require("./_property-sources.js");
+const profiles=require("./_browser-profiles.js");
+const storage=require("./_property-import.js");
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fail=message=>{throw Error(message);};
+const known=new Set(["captcha","consent","login","unavailable","blocked","busy","drive_private","drive_unconfirmed","drive_required","photo_error","draft_failed"]);
+const deny=()=>Object.assign(Error("invalid_request"),{invalid:true});
+function valid(ctx,b){
+  return !!(ctx.userId&&ctx.tenantId&&b.ownerId===ctx.userId&&b.approval==="drafts-drive-v1"&&
+    typeof b.site==="string"&&typeof b.city==="string"&&source.list(b.site,b.city)&&
+    (b.url===undefined||source.direct(b.url,b.site))&&
+    (b.cursor===undefined||(!b.url&&typeof b.cursor==="string"&&b.cursor.length>0&&b.cursor.length<150000)));
+}
+// The isolated desktop reads only through a regular page. The caller cannot
+// supply a selector, a script, a phone number, a gallery or an arbitrary URL.
+async function desktop(ctx,site,io,result){
+  const scope=profiles.scope(ctx,"https://"+site);
+  if(!await io.publicUrl(scope.origin))fail("unavailable");
+  const saved=await profiles.restore(scope);
+  const key=scope.key+":owners:"+profiles.random();
+  result.restored=!!saved;
+  const reader=site==="www.olx.bg"?require("./_olx-page.js"):require("./_property-page.js");
+  let p;
+  try{
+    p=await io.openPage(key,"desktop",{origin:scope.origin,readOnly:true,cookies:saved?.cookies});
+    p.propertySite=site;
+  }catch(e){await io.closePage(key).catch(()=>{});throw e;}
+  let current;
+  async function read(mode){
+    const expression='({url:location.href,data:('+reader.toString()+')('+JSON.stringify(mode)+')})';
+    const {result:object}=await io.evaluate(p,expression);
+    const {url,data}=object?.value||{};
+    if(!data||typeof url!=="string"||new URL(url).origin!==scope.origin)fail("unavailable");
+    if(data.status!=="ok")fail(known.has(data.status)?data.status:"unavailable");
+    if(current&&source.direct(url,site)?.id!==current.id)fail("unavailable");
+    return data;
+  }
+  return {
+    close:()=>io.closePage(key).catch(()=>{}),
+    async visit(url,ad=null){
+      current=ad;
+      if((ad&&source.direct(url,site)?.id!==ad.id)||new URL(url).origin!==scope.origin)fail("blocked");
+      await io.navigate(p,url);
+      if(p.responseStatus===401)fail("login");
+      if([403,429].includes(p.responseStatus))fail("blocked");
+      if(p.failedNavigation)fail("unavailable");
+      const mode=ad?"detail":"list";
+      let data;
+      for(let n=0;n<3;n++){
+        try{data=await read(mode);}
+        catch(e){if(e.message!=="unavailable"||n===2)throw e;}
+        if(ad?data?.title&&data.description&&data.location:data?.links?.length)break;
+        if(n<2)await sleep(550);
+      }
+      return data;
+    },
+    async reveal(){
+      if(!current||!(await read("reveal")).clicked)return null;
+      for(let i=0;i<5;i++){
+        await sleep(500);
+        const detail=await read("detail");
+        if(source.phone(detail.phone))return detail;
+      }
+      return null;
+    }
+  };
+}
+async function run(ctx,b,io,deps={desktop,storage}){
+  if(!valid(ctx,b))throw deny();
+  const {site,city}=b;
+  const result={ok:true,site,city,status:"ok",seen:0,eligible:0,saved:0,duplicates:0,
+    missingPhone:0,missingPhotos:0,restored:false};
+  const scope=profiles.scope(ctx,"https://"+site);
+  scope.key+=":owners:"+profiles.hash(city+"|"+(ctx.loginId||""));
+  let state={...profiles.create(scope),urls:[],page:1,visited:[]};
+  if(b.cursor){
+    try{state=profiles.open(scope,b.cursor);}catch{throw deny();}
+    if(!Array.isArray(state.urls)||!Array.isArray(state.visited)||!source.list(site,city,state.page))throw deny();
+  }
+  let browser;
+  const start=Date.now();
+  try{
+    browser=await deps.desktop(ctx,site,io,result);
+    if(b.url)state.urls=[source.direct(b.url,site).url];
+    if(!state.urls.length){
+      const listing=await browser.visit(source.list(site,city,state.page));
+      state.urls=source.rank(listing,site).filter(url=>!state.visited.includes(source.direct(url,site).id));
+      if(!state.urls.length)return result;
+    }
+    const access=await deps.storage.preflight(ctx);
+    while(state.urls.length&&result.seen<5&&!result.saved){
+      if(result.seen&&Date.now()-start>27000)break;
+      const ad=source.direct(state.urls.shift(),site);
+      if(!ad)throw deny();
+      state.visited.push(ad.id);
+      const detail=await browser.visit(ad.url,ad);
+      result.seen++;
+      let item=source.qualify(ad,city,detail);
+      if(!item)continue;
+      result.eligible++;
+      if(!Array.isArray(item.photos)||!item.photos.length){result.missingPhotos++;continue;}
+      if(!item.phone&&detail.canReveal){
+        const shown=await browser.reveal();
+        if(shown){
+          const after=source.qualify(ad,city,shown);
+          if(!after||after.title!==item.title||after.description!==item.description)fail("blocked");
+          item.phone=after.phone;
+        }
+      }
+      if(!item.phone){result.missingPhone++;continue;}
+      const saved=await deps.storage.persist(ctx,item,io.publicUrl,access);
+      if(saved.duplicate)result.duplicates++;
+      else{result.saved++;result.folderId=saved.folderId;}
+    }
+    if(!b.url){
+      if(!state.urls.length)state.page++;
+      if(state.page<=20&&state.visited.length<600)result.cursor=profiles.ticket(scope,state);
+    }
+  }catch(e){
+    if(e.invalid)throw e;
+    result.status=known.has(e.message)?e.message:"unavailable";
+  }finally{await browser?.close();}
+  return result;
+}
+module.exports={run,valid,desktop};

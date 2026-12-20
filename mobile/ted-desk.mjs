@@ -1,6 +1,6 @@
 /* Тед в CRM · вграден и разгънат режим. Частният Dot никога не използва
    общия контролер за изпращане, кеш, споделена памет или външни агенти. */
-import { dotSkills, runDotSkill } from './ted-skills.mjs?v=26d3';
+import { dotSkills, runDotSkill, ownerCommand } from './ted-skills.mjs?v=26owners1';
 import {mountPlugins,pluginMenu} from './ted-plugins.mjs';
 import {pluginIcon} from './ted-plugin-icons.mjs';
 import {matchesPlugin,runPlugin} from './ted-plugin-commands.mjs';
@@ -2350,11 +2350,12 @@ function privateThread(root,ctx,thread,temporary) {
     mute();
     const t=turn={controller:new AbortController()};
     hidePlugins();
-    const plugin=matchesPlugin(prompt);
-    if(plugin && (temporary||files.length)){
+    const property=ownerCommand(prompt);
+    const plugin=!property&&matchesPlugin(prompt);
+    if((plugin||property) && (temporary||files.length)){
       turn=null;controls();notify('Използвай плъгините в личния Dot без прикачени файлове.');return;
     }
-    if(!temporary && !files.length && (plugin||prompt.startsWith('/'))){
+    if(!temporary && !files.length && (plugin||property||prompt.startsWith('/'))){
       let out;
       try{
         if(plugin){
@@ -3105,6 +3106,7 @@ function privateThread(root,ctx,thread,temporary) {
   function toolView(){
     const r=panel('Инструменти на Тед');
     function use(f){return ()=>{if(privateBusy())return;if(channel!=='chat')switchTo('chat');closePanel();f()}}
+    row(r,'home','Апартаменти от собственик',()=>open('owners'),'Личен браузър на Тед · Шумен и Бургас');
     row(r,'tools','Умения на Dot',()=>open('skills'),'Лични команди, проекти и задачи');
     for(const [id,title,ic] of [['learn','Мои правила и умения','tools'],['daily','Ежедневни проверки','clock'],['computer','Облачен компютър','more']])
       row(r,ic,title,use(()=>openTedTool(id)));
@@ -3127,6 +3129,19 @@ function privateThread(root,ctx,thread,temporary) {
       pc.openComputer({token,dot:true,url,task:''})
     }catch{toast('Не успях да заредя компютъра на Dot.')}
   }
+  async function propertyView(source){
+    const ctx=context(),r=panel('Тед · Апартаменти от собственик');
+    const note=node(r,'p','tg-muted','Отварям личния браузър на Тед…');
+    try{
+      const ui=await import('/mobile/ted-property-search.mjs?v=26owners1');
+      if(!r.isConnected||!ctx.isOwner())return;
+      note.remove();
+      ui.propertySearch(r,{...ctx,token,computer:async url=>{
+        const pc=await import('/mobile/ted-computer.js?v=26owners1');
+        if(ctx.isOwner()&&r.isConnected)pc.openComputer({token,url,task:'',dot:false});
+      }},source||'all');
+    }catch{if(r.isConnected)node(r,'p','tg-muted','Не успях да отворя задачата. Обнови CRM и опитай отново.')}
+  }
   function open(v,prefill=''){
     const k=isDot()?'dot':'chat';
     if(v==='menu'){
@@ -3142,9 +3157,11 @@ function privateThread(root,ctx,thread,temporary) {
     if(v==='tools')return toolView();
     if(!principal()||!chat()){toast('Изчаква се връзка с профила.');connect();return}
     if(['activity','routines','profile','library','images','notes','skills','computer','queue','repository'].includes(v)&&!isDot())return enterDot(v);
+    if(v==='owners')return propertyView(prefill);
     if(v==='daily')return dotDailyView(panel('Ежедневни задачи'),context());
     if(v==='queue')return dotQueue(panel('Фонова работа'),context(),prefill);
     if(v==='computer')return dotComputer();
+    if(v==='tedpc'){closePanel();openTedTool('computer');return}
     if(v==='repository')return projects('dot');
     if(v==='mail'){
       if(privateBusy()||bridge.busy)return;
@@ -3180,7 +3197,7 @@ function privateThread(root,ctx,thread,temporary) {
     const dbtn=tl('activity',dot()?.profile?.name||'Dot','dot');dbtn.prepend(Object.assign(document.createElement('span'),{innerHTML:avatar(dot()?.profile)}));el(dbtn,'.tg-icon').remove();
     tl('clock','Ежедневни задачи','daily');
     if(isDot()){tl('task','Активност','activity');tl('queue','Фонова работа','queue');tl('computer','Моят компютър','computer');tl('branch','Плъгини','apps');tl('tools','Умения на Dot','skills');tl('lock','Лична памет','notes');tl('clock','По график','routines');tl('library','Хранилище','library');tl('user','Профил на Dot','profile')}
-    else {tl('tools','Инструменти','tools');tl('branch','Плъгини','apps')}
+    else {tl('computer','Компютърът на Тед','tedpc');tl('home','От собственик','owners');tl('tools','Инструменти','tools');tl('branch','Плъгини','apps')}
     if(data){
       const ph=node(side,'div','tg-group');row(ph,null,'Проекти',()=>projects(k));btn(ph,'plus','Създай проект',()=>projectForm(k));
       data.projects.forEach(p=>row(side,'folder',p.title,()=>project(k,p)));
@@ -3348,7 +3365,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(!win.hidden){firstOpen=true;connect()}
     async function linked(initial){
       const hash=initial===true?bridge.initialChatLink:location.hash;
-      if(!['#ted-chat','#ted-dot','#ted-agenda','#ted-plugins','#ted-plugins-return','#ted-plugins-cancel'].includes(hash))return;
+      if(!['#ted-chat','#ted-dot','#ted-agenda','#ted-owners','#ted-plugins','#ted-plugins-return','#ted-plugins-cancel'].includes(hash))return;
       // A direct link must never cover the CRM sign-in screen.
       try{await window.ND.ready()}catch{return}
       if(!alive||!window.ND?.user?.id)return;
@@ -3357,6 +3374,8 @@ function privateThread(root,ctx,thread,temporary) {
       if(hash.startsWith('#ted-plugins')){
         await connect();
         if(principal()&&!win.hidden)open('apps');
+      }else if(hash==='#ted-owners'){
+        await connect();if(principal()&&!win.hidden)open('owners');
       }else if(hash==='#ted-agenda'){
         const id=serial;await connect();
         if(id===serial&&principal()&&!win.hidden)open('daily');
@@ -3365,6 +3384,14 @@ function privateThread(root,ctx,thread,temporary) {
     addEventListener('hashchange',linked);linked(true);size();changed()
   }
   function usePrivateCommand(text,attachments=false){
+    const property=ownerCommand(text);
+    if(property){
+      if(attachments){toast('Отвори търсенето без прикачени файлове.');return true}
+      if(win.hidden)fab.click();
+      const f=el(foot,'textarea');if(f&&f.value.trim()===text.trim()){f.value='';f.style.height=''}
+      connect().then(()=>{if(principal()&&!win.hidden)open('owners',property)});
+      return true;
+    }
     if(!matchesPlugin(text)&&!dotSkills.some(s=>s.command===text.trim().split(/\s/)[0].toLowerCase()))return false;
     if(attachments){toast('Отвори Dot, за да прикачиш файловете там. Личната команда не е изпратена.');return true}
     if(win.hidden)fab.click();

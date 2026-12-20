@@ -519,7 +519,12 @@ async function allowedRequest(p,ev){
   if(p.readOnly&&!["GET","HEAD"].includes(request.method))return false;
   const u=guarded(request.url,p.readOnly);
   if((doc||!["GET","HEAD"].includes(request.method))&&u.origin!==p.origin)return false;
-  if(p.readOnly&&u.origin!==p.origin)return false;
+  if(p.readOnly&&u.origin!==p.origin){
+    // Isolated property scans load their public styles, gallery and JS.
+    // No third-party documents, credentials, POST requests or form submissions.
+    if(!p.propertySite||!["Image","Stylesheet","Script","Font"].includes(ev.resourceType)||
+       !require("./_property-sources.js").allowedAsset(p.propertySite,u.hostname))return false;
+  }
   if(!p.allowedHosts.has(u.hostname)){
     if(!await publicUrl(u.href))return false;
     p.allowedHosts.add(u.hostname);
@@ -675,6 +680,21 @@ module.exports = async (req, res) => {
       return send(res,200,{...response,dot:true,ownerId:user.id,agentAvailable});
     } catch(e) {
       return send(res,e?.profileStatus||502,{error:e?.profileStatus?e.message:"Неуспешна връзка с личния браузър на Dot."});
+    }
+  }
+  if(action==="owner_search"){
+    if(!/^Bearer [^\s]+$/i.test(req.headers.authorization||"")||!tenant.tenantId||!user.id||
+       tenant.staff!==true||b.ownerId!==user.id||b.profile)
+      return send(res,403,{error:"Влез с личния си CRM профил."});
+    const sid=require("./_tenant-auth.js").decodeJwt(token)?.session_id;
+    const owner={tenantId:tenant.tenantId,userId:user.id,token,loginId:sid||PROFILES.hash(token)};
+    const io={publicUrl,openPage,closePage,navigate,evaluate:(p,expression)=>
+      browser.cdp.call("Runtime.evaluate",{expression,returnByValue:true},p.sid,7000)};
+    try{
+      const data=await require("./_property-browser.js").run(owner,b,io);
+      return send(res,200,data);
+    }catch(e){
+      return send(res,e?.invalid?400:502,{error:"Провери задачата, адреса на обявата и активния CRM профил."});
     }
   }
   if (b.profile===true||action.startsWith("profile_")) {

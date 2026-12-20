@@ -12,6 +12,8 @@ const definitions = [
   ['/умения', 'Умения на Dot', 'Виж всички команди и как се използват.', 'skills'],
   ['/памет', 'Лична памет', 'Прегледай личните си бележки.', 'notes'],
   ['/работи', 'Фонова работа', 'Опиши задачата и потвърди началния час и повторението.', 'queue'],
+  ['/собственици', 'Апартаменти от собственик', 'Тед проверява пет сайта за Шумен и Бургас. Преди запис в Чернови и Drive потвърди търсенето.', 'owners'],
+  ['/olx', 'Обяви от OLX', 'Отвори задачата в личния браузър на Тед. Можеш да добавиш пряка връзка към обява.', 'owners'],
   ['/компютър', 'Моят компютър', 'Отвори личния облачен браузър на Dot.', 'computer'],
   ['/github', 'Файлове от GitHub', 'Избери проект с връзка към публично хранилище.', 'repository'],
   ['/приложения', 'Моите приложения', 'Управлявай свързаните приложения и достъпа.', 'apps'],
@@ -54,9 +56,24 @@ function report(ctx) {
 }
 
 // null оставя съобщението за обичайния чат. {} поглъща командата без запис в историята.
+export function ownerCommand(text) {
+  const t=String(text||'').trim();
+  if(/^\/(?:olx|собственици)(?:\s|$)/i.test(t)){
+    const [cmd,arg]=t.split(/\s+/,2);
+    return /^https:\/\//i.test(arg||'')?arg:cmd.toLowerCase()==='/olx'?'olx':'all';
+  }
+  if(!/^(?:тед[,! ]+)?(?:потърси|търси|намери|провери|събери|търся)\s/i.test(t) ||
+    !/(?:апартамент|обяви|имоти)/i.test(t)||!/(?:собственик|собственици|без посредник)/i.test(t))return '';
+  return /(?:olx|олх)/i.test(t)&&!/(?:всички|други|alo|bazar|imot[.i])/i.test(t)?'olx':'all';
+}
 export async function runDotSkill(text, ctx) {
   if (typeof text !== 'string') return null;
   const input = text.trim();
+  const selection=ownerCommand(input);
+  if(selection){
+    if(ctx?.isOwner?.()===true)await ctx.open('owners',selection);
+    return {};
+  }
   if (!input.startsWith('/')) return null;
   const head = input.split(/\s/, 1)[0];
   const entry = definitions.find(([name]) => name === head.toLowerCase());

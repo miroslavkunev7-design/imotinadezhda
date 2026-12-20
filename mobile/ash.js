@@ -1770,7 +1770,7 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26s3";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([import("/mobile/ted-desk.mjs?v=26plugins1"),styled]).then(function(parts){
+      Promise.all([import("/mobile/ted-desk.mjs?v=26owners1"),styled]).then(function(parts){
         desk=parts[0].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,gptSkill,
