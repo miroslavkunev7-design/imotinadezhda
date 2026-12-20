@@ -2741,7 +2741,7 @@ function privateThread(root,ctx,thread,temporary) {
     const own=owner;
     if(!setupForm)closePanel();
     try{
-      const pc=await import('/mobile/ted-computer.js?v=26d3');
+      const pc=await import('/mobile/ted-computer.js?v=26b1');
       if(!principal()||owner!==own||win.hidden||(setupForm?!setupForm.isConnected:!isDot()))return;
       pc.openComputer({token,dot:true,url,task:''})
     }catch{toast('Не успях да заредя компютъра на Dot.')}
@@ -2791,7 +2791,7 @@ function privateThread(root,ctx,thread,temporary) {
     const y=side.scrollTop;side.replaceChildren();
     const k=isDot()?'dot':'chat',data=selected(k);
     const h=node(side,'div','tg-side-head');
-    const brand=btn(h,null,'Тед',()=>open('home'),'tg-brand');brand.innerHTML=avatar()+'Тед';
+    const brand=btn(h,null,'Тед',()=>open('home'),'tg-brand');brand.innerHTML='<img src="/mobile/crm/assets/logo-v2.png" alt="Имоти Надежда"><span>Тед</span>';
     btn(h,'sidebar','Прибери менюто',()=>open('menu'));
     const tl=(ic,label,key)=>row(side,ic,label,()=>open(key),'',key);
     tl('new','Нов чат','new');tl('search','Търсене','search');tl('temporary','Временен чат','temp');
@@ -2906,6 +2906,8 @@ function privateThread(root,ctx,thread,temporary) {
     pane=node(win,'div','tg-pane');
     header=node(pane,'div','tg-header');btn(header,'menu','Меню',()=>open('menu'),'tg-btn','menu');
     btn(header,null,'Избор на модел',()=>open(isDot()?'activity':'models'),'tg-name');
+    const label=node(header,'span','tg-landing-name');
+    node(label,'b','','Тед');node(label,'small','','Имоти Надежда');
     const voice=btn(header,'voice','Запиши гласово съобщение',()=>el(foot,'.mic')?.click(),'tg-btn tg-voice');
     btn(header,'new','Нов чат',()=>open('new'),'tg-btn','new');
     btn(header,'activity','Активност',()=>open('activity'),'tg-btn','activity');

@@ -78,6 +78,13 @@ async function check(browser,width){
     const b=await modal.boundingBox();
     assert.ok(b&&b.x>=0&&b.x+b.width<=width+1&&b.y>=0&&b.y+b.height<=845,'bounds at '+width);
     assert.ok(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1),'overflow at '+width);
+    const colors=await modal.evaluate(d=>[
+      getComputedStyle(d).backgroundColor,getComputedStyle(d.querySelector('header')).backgroundImage,
+      getComputedStyle(d.querySelector('header button')).color,getComputedStyle(d.querySelector('.primary')).color
+    ]);
+    assert.equal(colors[0],'rgb(255, 255, 255)');
+    assert.match(colors[1],/rgb\(116, 14, 45\).*rgb\(82, 9, 30\)/);
+    assert.deepEqual(colors.slice(2),['rgb(255, 255, 255)','rgb(255, 255, 255)']);
   }
   async function escape(chat){
     await p.keyboard.press('Escape');

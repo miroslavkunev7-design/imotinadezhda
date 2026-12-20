@@ -356,6 +356,20 @@ async function controls(win) {
   const page=win.page();
   await capture(page,"window");
   await expand(win);
+  const branding=await win.evaluate(root=>{
+    const css=selector=>getComputedStyle(root.querySelector(selector));
+    return {
+      night:getComputedStyle(root).backgroundImage.includes('ted-house-v1.webp'),
+      header:css('.tg-header').backgroundImage,
+      sidebar:css('.tg-side').backgroundColor,
+      send:css('.tg-main .nda-c button.snd').backgroundImage,
+      bottom:css('.tg-bottom').color
+    };
+  });
+  assert.ok(branding.night,'Missing evening photo');
+  for(const entry of [branding.header,branding.send,branding.bottom])
+    assert.match(entry,/rgb\(116, 14, 45\)/,'Expected CRM burgundy');
+  assert.equal(branding.sidebar,'rgb(255, 255, 255)');
   await capture(page,"full");
   await win.locator(".tg-expand").click();
   await page.locator(".nda-win.tg-full").waitFor({state:"detached"});
@@ -364,6 +378,8 @@ async function controls(win) {
   const desktop=page.viewportSize().width>=900;
   if(!desktop)await menu.click();
   await side.locator('[data-view="dot"]').waitFor({state:"visible"});
+  await side.locator('.tg-brand img').evaluate(image=>image.decode());
+  assert.equal(await side.locator('.tg-brand img').getAttribute('alt'),'Имоти Надежда');
   await capture(page,"menu");
   await side.locator('[aria-label="Прибери менюто"]').click();
   if(desktop){
@@ -377,6 +393,8 @@ async function controls(win) {
   await nav(win,"more").click();
   const dialog=win.locator(".tg-dialog");
   await dialog.locator('[data-view="activity"]').waitFor({state:"visible"});
+  assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+  assert.match(await dialog.locator('.tg-bar').evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(116, 14, 45\)/);
   await capture(page,"more");
   await closeDialog(win);
   await nav(win,"home").click();
@@ -518,6 +536,9 @@ async function transcript(win,user) {
   const incoming=panel.locator(".nda-m.a").filter({hasText:user.reply});
   await incoming.waitFor({state:"visible"});
   await outgoing.waitFor({state:"visible"});
+  const outgoingStyle=await outgoing.evaluate(el=>getComputedStyle(el).backgroundImage);
+  assert.match(outgoingStyle,/rgba?\(29, 102, 217/,'Missing satin blue outgoing message');
+  assert.match(await incoming.evaluate(el=>getComputedStyle(el).backdropFilter),/blur/,'Missing glass on Dot reply');
   // The Dot toolbar changes the viewport of the list in an animation frame.
   await panel.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   const [u,a,box,composer]=await Promise.all([outgoing.boundingBox(),incoming.boundingBox(),

@@ -5,70 +5,61 @@ sheet.replaceSync(`
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 dialog{
-  --photo:url("/mobile/crm/assets/agreements/translation-2.webp");
-  --ink:#fff5e7;--gold:#ffda90;--muted:#edd5c6;--rim:#ecc58973;
-  color-scheme:dark;accent-color:var(--gold);color:var(--ink);
-  font:400 15px/1.4 "ND Lux",TedText,"Segoe UI",Arial,sans-serif;
+  --wine:#740e2d;--deep:#52091e;--ink:#2b191f;--muted:#624952;--rim:#ead5dc;--rose:#fff3f6;
+  color-scheme:light;accent-color:var(--wine);color:var(--ink);
+  font:400 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   max-width:none;padding:0;overscroll-behavior:contain;
-  border:1px solid #e8ba74;border-radius:24px;
-  background:linear-gradient(148deg,#7f1232b8,#300617eb 67%,#500a22e8),var(--photo) 72% center/cover no-repeat,#480b20;
-  box-shadow:inset 0 1px 3px #fff3cf61,0 0 0 3px #450819c9,0 22px 70px #10000899;
-  scrollbar-color:#f6cb87a1 transparent;scrollbar-width:thin
+  border:0;border-radius:22px;background:#fff;
+  box-shadow:0 20px 68px #39031540,0 3px 12px #3903151c;
+  scrollbar-color:#ca9ead transparent;scrollbar-width:thin
 }
-dialog::backdrop{background:#1b0310a8;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+dialog::backdrop{background:#300a194f;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 header{
-  display:flex;align-items:center;gap:12px;padding:18px;min-height:96px;
-  background:linear-gradient(90deg,#4b0618fa,#7d0f2bbf 47%,#510e240a 87%),
-    linear-gradient(0deg,#390313be,transparent 58%),var(--photo) 75% center/cover no-repeat,#650e25;
-  border-bottom:1px solid #e5ba75;box-shadow:0 6px 16px #2504104d
+  display:flex;align-items:center;gap:10px;padding:13px 17px;min-height:68px;
+  color:#fff;background:linear-gradient(112deg,var(--wine),var(--deep));
+  box-shadow:0 3px 9px #52091e14
 }
 h2,h3,p{margin:0}
-h2{font:700 22px/1.12 Georgia,serif;color:#ffe9ba;text-shadow:0 2px 6px #28010d;flex:1}
-h3{font-size:17px;color:var(--gold)}
+h2{font-size:20px;line-height:1.2;font-weight:700;color:#fff;flex:1;min-width:0;overflow-wrap:anywhere}
+h3{font-size:17px;color:var(--deep)}
 p,small,output{overflow-wrap:anywhere;white-space:pre-wrap;margin:0;color:var(--muted)}
-small,output{display:block;font-size:14px;line-height:1.4}
-output{color:#c3ffe0;font-weight:600}
+small,output{display:block;font-size:14px;line-height:1.45}
+output{color:var(--wine);font-weight:600}
 output:empty{display:none}
-output.err,output.bad{color:#ffc7ca}
-label{display:grid;gap:5px;font-weight:650;font-size:14px;color:#ffe3b5}
-button,input,textarea,select{min-width:0;margin:0;min-height:44px;border:1px solid var(--rim);border-radius:12px;padding:10px 12px;color:var(--ink)}
+output.err,output.bad{color:#a41432}
+label{display:grid;gap:6px;font-weight:650;font-size:14px;color:var(--ink)}
+button,input,textarea,select{min-width:0;margin:0;min-height:44px;border:1px solid var(--rim);border-radius:11px;padding:10px 12px;color:var(--ink);font-family:inherit}
 input,textarea,select{
-  width:100%;font:400 16px/1.4 "ND Lux",TedText,"Segoe UI",Arial,sans-serif;
-  background:linear-gradient(135deg,#270617cf,#4e11259e);
-  box-shadow:inset 0 2px 7px #16000859,0 1px 1px #ffedc213;
-  caret-color:var(--gold)
+  width:100%;font-size:16px;line-height:1.4;font-weight:400;
+  background:#fff;border-color:#cbaeb8;caret-color:var(--wine)
 }
-input::placeholder,textarea::placeholder{color:#dec1b8;opacity:1}
-input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:inset 0 0 0 1000px #3b0a1a}
+input::placeholder,textarea::placeholder{color:#785f67;opacity:1}
+input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:inset 0 0 0 1000px white}
 textarea{resize:vertical;min-height:64px}
-option{background:#430b1a;color:var(--ink)}
+option{background:#fff;color:var(--ink)}
 button{
-  font:700 14px/1.28 "ND Lux",TedText,"Segoe UI",Arial,sans-serif;cursor:pointer;touch-action:manipulation;
-  color:#ffe7bb;border-color:#efc384ad;
-  background:radial-gradient(ellipse at 42% 0%,#d95d744a,transparent 69%),linear-gradient(150deg,#8a1131ed,#400619e8);
-  box-shadow:inset 0 1px 1px #fff3d647,0 3px 8px #17020845
+  font-size:14px;line-height:1.28;font-weight:650;cursor:pointer;touch-action:manipulation;
+  color:var(--wine);background:var(--rose)
 }
-button.primary{color:#490e1b;background:linear-gradient(115deg,#fbd58b,#ffe6b4 44%,#eab15e);border-color:#ffdf9a;box-shadow:inset 0 1px 2px #fff4cfba,0 3px 14px #23030c66}
+button.primary{color:#fff;background:var(--wine);border-color:var(--wine);box-shadow:0 2px 6px #740e2d21}
 button:disabled{opacity:.55;cursor:default}
-button:hover:enabled{filter:brightness(1.13);border-color:#ffebb7}
-button:active:enabled{filter:brightness(.94)}
-:focus-visible{outline:2px solid #ffdc90;outline-offset:3px}
-input:focus,textarea:focus,select:focus{border-color:var(--gold);outline:0;box-shadow:0 0 0 3px #f4c57835}
-header button{border-radius:50%;min-height:37px;width:37px;flex:none;padding:0;font-size:18px;background:#44061bd9;border:1px solid #ffd993cf;color:#ffedc8}
-article,form{
-  border-radius:17px;border:1px solid #ebc1867a;padding:15px;
-  background:linear-gradient(132deg,#7c19335c,#31061299);
-  box-shadow:inset 0 1px 2px #ffedd126,0 6px 20px #1f010b38;
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
+button:hover:enabled{background:#f9e3ea;border-color:#cca1af}
+button.primary:hover:enabled{background:var(--deep);border-color:var(--deep)}
+button:active:enabled{filter:brightness(.95)}
+:focus-visible{outline:2px solid var(--wine);outline-offset:3px}
+input:focus,textarea:focus,select:focus{border-color:var(--wine);outline:0;box-shadow:0 0 0 3px #740e2d1f}
+header button{border-radius:11px;min-height:39px;width:39px;flex:none;padding:0;font-size:18px;background:#ffffff0f;border:1px solid #ffffff59;color:#fff}
+header button:hover:enabled{background:#ffffff29;border-color:#ffffff99}
+header button:focus-visible{outline-color:#fff}
+@media(max-width:500px){
+  header{min-height:62px;padding:11px 13px;gap:8px}h2{font-size:18px}
 }
-
-dialog.crm-desk{--ink:#f8fbff;--gold:#bee3ff;--rim:#dfeeff32;--muted:#bad0e6;background:#0d192bf7;border:1px solid var(--rim);box-shadow:0 12px 64px #01081180;font-family:system-ui,sans-serif}
-.crm-desk::backdrop{background:#03081875;backdrop-filter:blur(16px)}
-.crm-desk :is(header,button,form,article,input,textarea,select,option){font-family:inherit;background:#182639;color:var(--ink);border-color:var(--rim);box-shadow:none}
-.crm-desk :is(button,input,textarea,select,option){background:#23354c}
-.crm-desk :is(button.primary,button:hover){background:#c9e8ff;color:#0b152d}
-.crm-desk :is(small,p,label,h2){color:inherit;text-shadow:none}
-.crm-desk summary{cursor:pointer;padding:12px 0;font-weight:600}
+article,form{
+  border-radius:15px;border:1px solid var(--rim);padding:15px;
+  background:#fff;box-shadow:0 3px 12px #52091e0b
+}
+.crm-desk summary{cursor:pointer;color:var(--wine);padding:8px 0;font-weight:650}
+.crm-desk details p{margin-bottom:10px}
 .crm-desk details>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px}
 .crm-desk details button{text-align:left;overflow-wrap:anywhere}
 dialog{width:min(510px,94vw);max-height:88vh;max-height:88dvh;overflow:auto}
@@ -80,10 +71,9 @@ nav,footer{display:flex;gap:7px;flex-wrap:wrap}
 nav button{flex:1}
 footer button{flex:auto}
 strong{font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
-.label{color:var(--gold);font-size:12px;letter-spacing:.04em;text-transform:uppercase;font-weight:bold}
+.label{color:var(--wine);font-size:12px;letter-spacing:.04em;text-transform:uppercase;font-weight:bold}
 @media(max-width:420px){nav button{padding-inline:6px}}
 @media(max-width:500px){
-  header{min-height:83px;padding:14px;gap:9px}h2{font-size:19px}
   article,form{padding:13px}main{padding:13px;gap:11px}
 }
 `);
@@ -110,7 +100,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
   if(pending||document.querySelector('[data-ted-modal],#ted-computer')) return;
   if(mode==='computer'){
     pending=true;
-    try{return (await import('/mobile/ted-computer.js?v=learn1')).openComputer({token,url,task});}
+    try{return (await import('/mobile/ted-computer.js?v=26b1')).openComputer({token,url,task});}
     finally{pending=false;}
   }
   const daily=mode==='daily';

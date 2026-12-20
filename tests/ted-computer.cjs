@@ -82,6 +82,20 @@ async function run(browser,width,save,dot=false){
   await pg.goto(base+'/');
   await el('#profiles small').waitFor();
   assert.equal((await el('#heading').innerText()).includes("Dot"),dot);
+  const colors=await el('dialog').evaluate(d=>{
+    const style=selector=>getComputedStyle(d.querySelector(selector));
+    return [getComputedStyle(d).backgroundColor,style('header').backgroundImage,style('header svg').color,
+      style('#close').color,style('#address .primary').backgroundColor,style('#skip').backgroundColor];
+  });
+  assert.equal(colors[0],"rgb(255, 255, 255)");
+  assert.match(colors[1],/rgb\(116, 14, 45\).*rgb\(82, 9, 30\)/);
+  assert.deepEqual(colors.slice(2),["rgb(255, 255, 255)","rgb(255, 255, 255)","rgb(116, 14, 45)","rgb(255, 243, 246)"]);
+  if(dot){
+    await el('#expand').click();
+    assert.deepEqual(await el('dialog').boundingBox(),{x:0,y:0,width,height:844});
+    assert.equal(await el('#expand').getAttribute('aria-pressed'),'true');
+    await el('#expand').click();
+  }
   await fits();
   for(const bad of ['http://example.test','https://person@example.test','https://example.test/?code=demo']){
     await el('#site').fill(bad);await el('#site').press('Enter');
