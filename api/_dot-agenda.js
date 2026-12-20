@@ -38,15 +38,9 @@ async function publicListings(){
 async function media(input){
   const job=input.job;
   job.feed=await publicListings().catch(()=>null);
-  const out=await require("./_agenda-media.js")({...input,properties:job.properties});
-  if(job.kind==="campaign" && out.refs?.length && Array.isArray(job.feed)){
-    const details=await require("./_agenda-dimensions.js")({feed:job.feed,refs:out.refs}).catch(()=>[]);
-    const rows=details.filter(x=>out.refs.includes(x.num) && [x.num,x.total,x.checked,x.vertical].every(Number.isSafeInteger));
-    out.text+="\n\nПроверка на размерите на оригиналите\n"+(rows.length?rows.map(x=>
-      "И#"+x.num+" · проверени "+x.checked+" от "+x.total+" снимки · точно 9:16 — "+x.vertical
-    ).join("\n"):"Размерите не са потвърдени.")+"\nПроверката на размера не потвърждава съдържанието на кадъра.";
-  }
-  return out;
+  const measure=refs=>require("./_agenda-dimensions.js")({feed:job.feed,refs});
+  return require("./_agenda-media.js")({...input,properties:job.properties,measure});
+
 }
 async function run(job){
   // Read latest private records on every invocation, before any network adapter.

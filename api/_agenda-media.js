@@ -275,13 +275,40 @@ function prepare({id,data:p},site){
   const num=/^[1-9]\d{0,6}$/.test(String(p.num))?Number(p.num):null;
   return {keys,num,text:lines.join("\n\n"),rank:possible.length*1000+pics.length};
 }
-function campaign(properties,state,site){
+async function campaign(properties,state,site,measure){
   const valid=Array.isArray(state.prepared) && state.prepared.length<=2200 && state.prepared.every(validHash);
   const prepared=new Set(valid?state.prepared:[]);
   let full=state.full===true || (state.prepared!==undefined && !valid);
   const proposals=[],refs=[];
   const candidates=properties.filter(record).map(row=>prepare(row,site)).filter(Boolean)
     .sort((a,b)=>b.rank-a.rank||a.keys[0].localeCompare(b.keys[0]));
+  // Match a verified gallery before ranking for vertical video. A probe cannot
+  // consume the daily allowance or mark another property as previously used.
+  const dimensions=new Map(),progress=[];
+  const eligible=candidates.filter(c=>c.num&&!c.keys.some(k=>prepared.has(k)));
+  const numbers=Array.from(new Set(eligible.map(c=>c.num)));
+  if(!full && numbers.length && typeof measure==="function"){
+    const deadline=Date.now()+42500;
+    let total=0,checked=0,vertical=0;
+    for(let i=0;i<numbers.length && i<48 && Date.now()<deadline;i+=2){
+      const ids=numbers.slice(i,i+2);
+      const records=await measure(ids).catch(()=>[]);
+      for(const row of records){
+        if(!row || !ids.includes(row.num) || dimensions.has(row.num) ||
+          ![row.total,row.checked,row.vertical].every(Number.isSafeInteger) ||
+          row.vertical<0 || row.checked<row.vertical || row.checked>row.total) continue;
+        dimensions.set(row.num,row);
+        total+=row.total;checked+=row.checked;vertical+=row.vertical;
+      }
+    }
+    const verticalCount=c=>dimensions.get(c.num)?.vertical||0;
+    candidates.sort((a,b)=>verticalCount(b)-verticalCount(a)||b.rank-a.rank);
+    const complete=Array.from(dimensions.values()).filter(x=>x.checked===x.total && x.total>0).length;
+    progress.push("Проверени са размерите на "+checked+" от "+total+" снимки в "+dimensions.size+" галерии. Изцяло проверени галерии — "+complete+" от "+numbers.length+". Точно 9:16 — "+vertical+" снимки.");
+    if(complete!==numbers.length)progress.push("Някои размери остават непотвърдени.");
+    for(const row of dimensions.values())if(row.vertical>0)progress.push("И#"+row.num+" · точно 9:16 — "+row.vertical+" от "+row.checked+" проверени.");
+    progress.push("Проверката на размера не потвърждава съдържанието на кадъра.");
+  }
   for(const item of candidates){
     if(full || proposals.length===2)break;
     if(item.keys.some(k=>prepared.has(k)))continue;
@@ -294,7 +321,7 @@ function campaign(properties,state,site){
     proposals.length?"Дневна кампания • текстове за преглед по данни на CRM":
       full?"Подборът е спрян. Нужно е сверяване на историята, за да няма повторения.":
       "Няма нов подходящ кандидат в подадения списък. Нужни са публикуван и активен имот с проверими цена, тип, квартал и публичен идентификатор, без сигнал за риск или предходна употреба.",
-    site.text,...proposals,
+    site.text,...(progress.length?[progress.join("\n")]:[]),...proposals,
     "Статусът е по CRM. Самите уебстраници и служебните профили не са отваряни. Историята обхваща само местно подготвените варианти и наличните маркери за публикации. Предишни употреби извън тях не са проверени.",
     "Няма създадени видеа или избрани снимки. Липсват визуален преглед на оригиналите и монтаж. Без музика и глас. Няма проверени търговски права, сравними слушания или актуална класация на имотните хаштагове за TikTok.",
     "За прегледа са нужни чисти оригинали 9:16 без документи, лични данни или разпознаваема локация. При непотвърдена ексклузивност отпадат фасади, входове, дворове и гледки навън.",
@@ -304,12 +331,12 @@ function campaign(properties,state,site){
     state:{prepared:[...prepared],channels:[...channels],full},notify:true};
 }
 
-module.exports=async function agendaMedia({job,properties,state}={}){
+module.exports=async function agendaMedia({job,properties,state,measure}={}){
   const prior=record(state)?state:{};
   if(job?.kind==="audit"||job?.kind==="campaign"){
     const rows=Array.isArray(properties)?properties:[];
     const site=compareFeed(rows,job.feed);
-    const output=job.kind==="audit"?audit(rows,prior,site):campaign(rows,prior,site);
+    const output=job.kind==="audit"?audit(rows,prior,site):await campaign(rows,prior,site,measure);
     if(!Array.isArray(properties)){
       output.text="Данните за имотите не са достъпни. Сайтът, профилите и файловете не са проверени.";
       if(job.kind==="audit"){

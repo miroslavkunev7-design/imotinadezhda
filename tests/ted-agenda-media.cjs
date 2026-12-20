@@ -165,3 +165,23 @@ test("Office lines, UUIDs and upload timestamps are not owner phones. Real filen
     noPrivate(x);assert.match(x.text,/снимка · възможен телефон на собственик/);
   }
 });
+
+test("Scan eligible photos before picking two drafts, retaining unused candidates for the next run",async()=>{
+  const properties=[row(1),row(2),row(3),row(4),row(5,{status:"Чернова"})];
+  const feed=properties.slice(0,4).map(({id,data})=>({id,num:data.num,price:data.price,pics:data.pics}));
+  const calls=[];
+  const measure=async ids=>{
+    calls.push(...ids);
+    return ids.map(num=>({num,checked:1,total:1,vertical:num===4||num===3?1:0}));
+  };
+  const args={job:{kind:"campaign",feed},properties,measure};
+  const first=await agenda(args);
+  assert.deepEqual(calls.sort(),[1,2,3,4]);
+  assert.deepEqual(first.refs.sort(),[3,4]);
+  assert.match(first.text,/4 от 4 снимки/);
+  assert.match(first.text,/Точно 9:16 — 2 снимки/);
+  const second=await agenda({...args,state:first.state});
+  assert.deepEqual(second.refs.sort(),[1,2]);
+  assert.equal(first.status,"partial");
+  noPrivate(first);
+});
