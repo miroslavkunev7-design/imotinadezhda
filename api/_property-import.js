@@ -68,8 +68,8 @@ async function gallery(ad,check){
   return [...files.values()].map(item=>item.image);
 }
 
-async function cleanedGallery(originals,verifiedPhone,checkpoint){
-  const {images,redacted,matched}=await redaction.scrub(originals,verifiedPhone,checkpoint);
+async function cleanedGallery(originals,verifiedPhone,checkpoint,site){
+  const {images,redacted,matched}=await redaction.scrub(originals,verifiedPhone,checkpoint,site);
   if(!Array.isArray(images)||images.length!==originals.length)fail("photo_error");
   let total=0,changed=0;
   for(let i=0;i<images.length;i++){
@@ -111,7 +111,7 @@ async function persist(ctx,ad,check,access,screen){
   }
   await screen?.checkpoint?.();
   screen?.event?.("clean");
-  const {images,redacted}=await cleanedGallery(originals,ad.phone,screen?.checkpoint);
+  const {images,redacted}=await cleanedGallery(originals,ad.phone,screen?.checkpoint,ad.site);
   ad.photoHashes=images.map(image=>image.hash);
   await screen?.checkpoint?.();
   return withLease(ctx,async()=>{

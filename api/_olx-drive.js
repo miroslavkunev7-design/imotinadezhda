@@ -147,6 +147,7 @@ async function save(ctx,ad,images,access) {
 // here: a missing, moved or ambiguous archive is not ours to recreate.
 async function planRepair(ctx,ad,originals,images,access,folderId) {
   const s=active(ctx,access);
+  const mismatch=archiveReason=>{throw Object.assign(Error("drive_private"),{archiveReason});};
   const before=payload(ad,originals),after=payload(ad,images);
   if(before.length!==after.length||before.some((part,i)=>part.name!==after[i].name))
     fail("drive_incomplete");
@@ -157,13 +158,13 @@ async function planRepair(ctx,ad,originals,images,access,folderId) {
   const check=(file,index,final=false)=>{
     const part=after[index];
     privateFile(file,folderId,part.mimeType);
-    if(file.name!==part.name||file.appProperties?.ndTed!==part.key)fail("drive_private");
+    if(file.name!==part.name||file.appProperties?.ndTed!==part.key)mismatch("archive_names");
     // A previous attempt may have completed some PATCHes before losing its response.
     if(part.key==="listing"&&file.sha256Checksum===legacy.digest&&String(file.size)===String(legacy.bytes.length))return true;
     const complete=file.sha256Checksum===part.digest;
     const expected=complete||final?part:before[index];
     if(file.sha256Checksum!==expected.digest||String(file.size)!==String(expected.bytes.length))
-      fail("drive_private");
+      mismatch(part.key==="listing"?"archive_text":"archive_photos");
     return complete;
   };
   async function inspect(final=false) {
@@ -171,18 +172,18 @@ async function planRepair(ctx,ad,originals,images,access,folderId) {
     for(const [key,name] of folders) {
       const tag=s.scope+":"+key;
       const candidates=await list(s,"appProperties has { key='ndTed' and value='"+tag+"' }");
-      if(candidates.length!==1)fail("drive_private");
+      if(candidates.length!==1)mismatch("archive_folder");
       const [f]=candidates;
       privateFile(f,parent,FOLDER);
-      if(f.appProperties?.ndTed!==tag||f.name!==name)fail("drive_private");
+      if(f.appProperties?.ndTed!==tag||f.name!==name)mismatch("archive_folder");
       parent=f.id;
     }
-    if(parent!==folderId)fail("drive_private");
+    if(parent!==folderId)mismatch("archive_folder");
     const files=await list(s,"'"+folderId+"' in parents");
-    if(files.length!==after.length||new Set(files.map(f=>f.id)).size!==files.length)fail("drive_private");
+    if(files.length!==after.length||new Set(files.map(f=>f.id)).size!==files.length)mismatch("archive_names");
     return after.map((part,i)=>{
       const found=files.filter(f=>f.name===part.name||f.appProperties?.ndTed===part.key);
-      if(found.length!==1)fail("drive_private");
+      if(found.length!==1)mismatch("archive_names");
       check(found[0],i,final);
       return found[0].id;
     });

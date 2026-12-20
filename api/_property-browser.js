@@ -4,7 +4,7 @@ const profiles=require("./_browser-profiles.js");
 const storage=require("./_property-import.js");
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fail=message=>{throw Error(message);};
-const known=new Set(["photo_ocr_uncertain","photo_ocr_unavailable","captcha","consent","login","unavailable","blocked","busy","drive_private","drive_unconfirmed","drive_required","photo_error","draft_failed","expired","layout","redirected","network"]);
+const known=new Set(["archive_photos","archive_folder","archive_text","archive_names","photo_ocr_uncertain","photo_ocr_unavailable","captcha","consent","login","unavailable","blocked","busy","drive_private","drive_unconfirmed","drive_required","photo_error","draft_failed","expired","layout","redirected","network"]);
 const deny=()=>Object.assign(Error("invalid_request"),{invalid:true});
 function valid(ctx,b){
   return !!(ctx.userId&&ctx.tenantId&&b.ownerId===ctx.userId&&b.approval==="drafts-drive-v1"&&

@@ -246,14 +246,22 @@ async function repair(ctx,ad,access,screen) {
   }
   await screen?.checkpoint?.();
   screen?.event?.("clean");
-  const {images,redacted}=await require("./_property-import.js").cleanedGallery(originals,ad.phone,screen?.checkpoint);
+  const {images,redacted}=await require("./_property-import.js").cleanedGallery(originals,ad.phone,screen?.checkpoint,ad.site);
   if (!redacted) return null;
   const folderId=data.driveFolderId;
   let replace;
   try {
-    replace=await require("./_olx-drive.js").planRepair(ctx,ad,originals,images,access,folderId);
+    // The source may have refreshed its text, currency or layout. Compare
+    // the unchanged Drive document with the private snapshot from its import.
+    const suffix="\nИзточник: "+data.sourceLink;
+    const initial=data.privDesc?.endsWith(suffix)?{...ad,description:data.privDesc.slice(0,-suffix.length),
+      title:data.title,hood:data.hood,area:data.area,price:data.price,deal:data.deal,ownerEvidence:data.ownerEvidence}:ad;
+    replace=await require("./_olx-drive.js").planRepair(ctx,initial,originals,images,access,folderId);
   } catch(e) {
-    if (["drive_private","drive_incomplete"].includes(e.message)) return null;
+    if (["drive_private","drive_incomplete"].includes(e.message)) {
+      if(screen?.closed)throw Error(e.archiveReason||"drive_private");
+      return null;
+    }
     throw e;
   }
   const changed=[],pics=data.pics.slice();

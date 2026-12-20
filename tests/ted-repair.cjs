@@ -240,3 +240,15 @@ test("an original Ted archive without unit suffixes permits photo repair only",a
   assert.deepEqual(doc,previous);
   assert.deepEqual(observed,["commit","stage","drive","crm","cleanup"]);
 });
+test("an updated web description must not invalidate or replace the original private snapshot",async()=>{
+  const delta={...ad,price:99998,description:"Нова цена от собственик."};
+  const snapshot=row.data.privDesc;
+  assert.equal((await drafts.repair(ctx,delta,access,screen)).redacted,1);
+  assert.equal(snapshot,row.data.privDesc);
+  assert.equal(row.data.price,ad.price);
+});
+test("an edited archive shows a specific warning in a live window",async()=>{
+  files[6].sha256Checksum="edited";
+  await assert.rejects(drafts.repair(ctx,ad,access,{...screen,closed:()=>false}),/archive_text/);
+  assert.deepEqual(observed,[]);
+});
