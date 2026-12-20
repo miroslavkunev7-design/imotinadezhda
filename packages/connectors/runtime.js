@@ -48,7 +48,7 @@ async function authed(ctx, provider, url, init) {
   if (tok.read_only && init?.method && init.method!=="GET") {
     const target=new URL(url);
     const safeRead=init.method==="POST" && (
-      (provider==="notion" && /^\/v1\/(search|databases\/[a-f0-9-]+\/query)$/i.test(target.pathname)) ||
+      (provider==="notion" && target.origin==="https://api.notion.com" && /^\/v1\/(search|(?:databases|data_sources)\/[a-f0-9-]+\/query)$/i.test(target.pathname)) ||
       (provider==="calendar" && target.pathname==="/calendar/v3/freeBusy")
     );
     if (!safeRead) return {ok:false,error:"read_only"};

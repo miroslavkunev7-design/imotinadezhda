@@ -2340,8 +2340,9 @@ function privateThread(root,ctx,thread,temporary) {
         if(out!==null){
           if(box.value.trim()===prompt)box.value='';
           if(out.reply){
-            if(!messages.length && thread.title==='Нов чат')thread.title=prompt.slice(0,72);
-            messages.push({role:'user',text:prompt,at:Date.now(),local:true},
+            const displayPrompt=plugin && out.prompt || prompt;
+            if(!messages.length && thread.title==='Нов чат')thread.title=displayPrompt.slice(0,72);
+            messages.push({role:'user',text:displayPrompt,at:Date.now(),local:true},
               {role:'assistant',text:out.reply,at:Date.now(),local:true});
             show();save()
           }

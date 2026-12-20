@@ -66,11 +66,104 @@ function add(parent,tag,cls,label) {
 }
 
 export function mountPlugins(box,{active,token,chat}) {
-  let busy=false;
+  let busy=false,linkedOnly=false;
+  const all=[...providers,...extra];
+  const keywords=new Map(all.map(([id,name,tag,description])=>[id,
+    [name,tag,description,id==='drive'?'Google Docs @Docs Google Sheets @Sheets Google Slides @Slides Google Диск Документи Таблици Презентации':'']
+      .join(' ').toLowerCase()]));
+  box.classList.add('tgs-directory');
+  box.setAttribute('aria-live','off');
+  add(box,'style').textContent=`
+    html body .tgs-shell .tgs-directory {
+      & [hidden] {display:none!important}
+      & .tgs-finder {margin:14px 0 10px}
+      & .tgs-search {position:relative}
+      & .tgs-search input {appearance:none;background:white;padding-inline:37px 43px;border-radius:22px;font-size:16px}
+      & .tgs-search input::-webkit-search-cancel-button {display:none}
+      & .tgs-search::before,& .tgs-search::after {content:"";position:absolute;color:var(--tgs-muted);pointer-events:none}
+      & .tgs-search::before {left:14px;top:calc(50% - 8px);width:13px;height:13px;border:1.75px solid;border-radius:50%}
+      & .tgs-search::after {left:24px;top:calc(50% + 5px);width:7px;height:2px;background:currentColor;transform:rotate(45deg)}
+      & .tgs-clear {position:absolute;right:4px;top:50%;transform:translateY(-50%);border:none;background:none;width:38px;font-size:21px;padding:0}
+      & .tgs-filters {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+      & .tgs-filters button {gap:5px;padding:6px 10px;border-color:transparent;background:white}
+      & .tgs-filters button:hover {background:var(--tgs-tint)}
+      & .tgs-filters button[aria-pressed=true] {background:var(--tgs-wine);color:white}
+      & .tgs-count {border-radius:16px;padding:1px 5px;font-size:12px;background:var(--tgs-tint);color:var(--tgs-wine)}
+      & .tgs-group {font-size:12px;letter-spacing:.04em;font-weight:600;margin:0;padding:13px 0 0;color:var(--tgs-wine)}
+      & .tgs-service > .tgs-actions {padding-bottom:6px}
+      & .tgs-service > .tgs-hint {font-size:12px}
+      & .tgs-service > .tgs-links {padding:2px 0 9px}
+      & .tgs-suite button {gap:4px;padding:5px 8px}
+      & [data-access=saved] > .tgs-access {color:var(--tgs-wine);font-weight:550}
+      & [data-access=verified] > .tgs-access {color:#167446;font-weight:600}
+      & :is([data-access=failed],[data-access=missing]) > .tgs-access {color:#a01335}
+      & [data-returned] {outline:2px solid var(--tgs-border);outline-offset:3px;border-radius:10px}
+      & .tgs-empty {padding:12px 0;text-align:center}
+      & .tgs-empty button {margin-top:8px}
+      & .tgs-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      @container(max-width:380px) {
+        & .tgs-service > .tgs-actions {display:grid;grid-template-columns:26px minmax(0,1fr) auto}
+        & .tgs-service > .tgs-actions button {max-width:none;padding-inline:9px}
+        & .tgs-service .tgs-copy small {font-size:12px}
+        & .tgs-search input::placeholder {font-size:14px}
+        & .tgs-suite {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+        & .tgs-suite button {padding:5px 2px;font-size:12px}
+        & .tgs-suite svg {width:18px!important;height:18px!important;margin:0!important}
+      }
+      @container(max-width:278px) {
+        & .tgs-suite button {flex-direction:column}
+      }
+    }
+  `;
   const live=()=>box.isConnected && active();
   const status=add(box,'div','hint');
   status.setAttribute('role','status');
+  const finder=add(box,'div','finder');
+  finder.hidden=true;
+  const search=add(finder,'div','search');
+  const field=add(search,'input','input');
+  field.type='search';field.autocomplete='off';field.spellcheck=false;field.autocapitalize='off';
+  field.placeholder='Име или @команда';
+  field.setAttribute('aria-label','Търси плъгин по име или команда');
+  const clear=button(search,'×',()=>{field.value='';filter();field.focus()},'clear');
+  clear.setAttribute('aria-label','Изчисти търсенето');
+  const filters=add(finder,'div','filters');
+  filters.setAttribute('role','group');
+  filters.setAttribute('aria-label','Филтър за приложения');
+  const every=button(filters,'Всички',()=>{linkedOnly=false;filter()});
+  const linked=button(filters,'Свързани',()=>{linkedOnly=true;filter()});
+  add(every,'span','count',all.length);
+  const count=add(linked,'span','count');
+  const announcement=add(finder,'span','announcement');
+  announcement.setAttribute('role','status');
   const list=add(box,'div','connections');
+  field.oninput=filter;
+  function filter(){
+    if(!live()||finder.hidden)return;
+    const query=field.value.trim().toLowerCase();
+    clear.hidden=!field.value;
+    every.setAttribute('aria-pressed',String(!linkedOnly));
+    linked.setAttribute('aria-pressed',String(linkedOnly));
+    let found=0,primary=0;
+    for(const card of list.querySelectorAll('[data-provider]')){
+      const id=card.dataset.provider;
+      card.hidden=(linkedOnly&&!card.hasAttribute('data-saved'))||!keywords.get(id).includes(query);
+      if(card.hidden){
+        const form=card.querySelector('form');
+        if(form){form.reset();form.remove()}
+      }else{
+        found++;
+        if(providers.some(entry=>entry[0]===id))primary++;
+      }
+    }
+    const headings=list.querySelectorAll('.tgs-group');
+    headings[0].hidden=!primary;
+    headings[1].hidden=found===primary;
+    const empty=list.querySelector('.tgs-empty');
+    empty.hidden=found>0;
+    empty.firstChild.textContent=linkedOnly&&!query?'Все още няма свързани приложения.':'Няма съвпадения.';
+    announcement.textContent=found?'Намерени приложения – '+found:empty.firstChild.textContent;
+  }
   const messages={
     auth:'Влез отново в CRM, за да управляваш връзките си.',
     config:'Свързването с тази услуга не е настроено на сървъра.',
@@ -106,10 +199,10 @@ export function mountPlugins(box,{active,token,chat}) {
   }
   async function run(label,fn,failure){
     if(!live()||busy)return;
-    busy=true;list.inert=true;report(label);
+    busy=true;list.inert=finder.inert=true;report(label);
     try {await fn()}
     catch(e){if(live())report(messages[e.message]||failure,true)}
-    finally {busy=false;list.inert=false}
+    finally {busy=false;list.inert=finder.inert=false}
   }
   async function load(){
     const data=await api('core_connectors');
@@ -117,15 +210,24 @@ export function mountPlugins(box,{active,token,chat}) {
     const saved=new Set(data.connected.filter(v=>v?.connected===true).map(v=>v.provider));
     if(!live())throw Error('auth');
     list.replaceChildren();
-    const all=[...providers,...extra];
-    for(const entry of all){
-      const conn=data.connected.find(c=>c.provider===entry[0]&&c.connected);
-      render(entry,saved.has(entry[0]),data.env,conn?.scopes);
+    for(const [title,entries] of [['Основни приложения',providers],['Още приложения',extra]]){
+      add(list,'h5','group',title);
+      for(const entry of entries){
+        const conn=data.connected.find(c=>c?.provider===entry[0]&&c.connected===true);
+        render(entry,saved.has(entry[0]),data.env,conn?.scopes);
+      }
     }
+    const empty=add(list,'div','empty');
+    add(empty,'p','hint');
+    button(empty,'Покажи всички',()=>{linkedOnly=false;field.value='';filter();field.focus()});
+    count.textContent=String(list.querySelectorAll('[data-saved]').length);
+    finder.hidden=false;
+    filter();
     return saved;
   }
   function refresh(){
     return run('Проверявам запазените връзки…',async()=>{
+      finder.hidden=true;
       list.replaceChildren();
       try{
         await load();
@@ -142,8 +244,17 @@ export function mountPlugins(box,{active,token,chat}) {
           try{
             const r=await api('oauth_callback',{state});
             if(!(await load()).has(r.provider))throw Error('verify');
-            const item=list.querySelector('[data-provider="'+r.provider+'"]');
-            if(item)await item.verify();
+            const item=[...list.querySelectorAll('[data-provider]')].find(card=>card.dataset.provider===r.provider);
+            if(!item)throw Error('verify');
+            if(item.hidden){field.value='';filter()}
+            item.dataset.returned='';
+            await item.verify();
+            requestAnimationFrame(()=>{
+              if(!live()||!item.isConnected||item.hidden)return;
+              const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+              item.scrollIntoView({block:'center',behavior:reduce?'instant':'smooth'});
+              item.querySelector('.tgs-access').focus({preventScroll:true});
+            });
           }catch(e){if(live())report('Входът не беше потвърден. Провери разрешенията и опитай отново.',true)}
         }
       }
@@ -160,7 +271,13 @@ export function mountPlugins(box,{active,token,chat}) {
     const copy=add(line,'span','copy');
     add(copy,'strong','service-name',name);
     add(copy,'small','hint',tag+' · '+description);
-    const state=add(card,'p','hint',saved?'Запазена връзка · без проверка':'');
+    card.toggleAttribute('data-saved',saved);
+    card.dataset.access=saved?'saved':oauth?'oauth':!google&&env.oauth_secret?'key':'missing';
+    const state=add(card,'p','hint',saved?'Запазена връзка · без проверка':
+      oauth?'Само четене · Вход с профил':'Само четене · Вход с ключ');
+    state.classList.add('tgs-access');
+    state.tabIndex=-1;
+    state.setAttribute('aria-live','polite');
     if(saved && Array.isArray(scopes) && scopes.length){
       const details=add(card,'details','scopes');
       add(details,'summary','hint','Разрешения');
@@ -180,15 +297,16 @@ export function mountPlugins(box,{active,token,chat}) {
     }
     card.confirmed=()=>{
       if(!live() || !card.isConnected)return;
-      state.style.color='#167446';
+      card.dataset.access='verified';
       state.textContent='✓ Достъпът е потвърден';
       report('');
     };
     card.verify=async()=>{
-      state.style.color='';
+      card.dataset.access='checking';
       state.textContent='Проверявам достъпа…';
       try{await api('connector_probe',{provider});card.confirmed()}
       catch(e){if(live()){
+        card.dataset.access='failed';
         state.textContent='Достъпът не е потвърден.';
         report('Провери разрешенията за '+name+' и опитай отново.',true);
       }}
@@ -260,10 +378,10 @@ export function mountPlugins(box,{active,token,chat}) {
     if(!controls.childElementCount)controls.remove();
     if(provider==='drive') {
       const suite=add(card,'div','links');
+      suite.classList.add('tgs-suite');
       for(const app of ['Docs','Sheets','Slides']){
         const b=button(suite,app,()=>saved?chat('@'+app+' '):oauth?connect():report(messages.config,true));
         b.prepend(pluginIcon(app.toLowerCase()));
-        b.style.gap='4px';b.style.padding='5px 8px';
         b.title=saved?'Търси в Google '+app:'Свържи чрез Google Drive';
       }
       add(card,'small','hint','Docs, Sheets и Slides използват достъпа до Drive.');

@@ -22,6 +22,30 @@ function midnight(now, offset) {
   return new Date(day - Number(hour.format(day))*3600000).toISOString();
 }
 
+// Only send the document ID. A pasted URL may include a share token,
+// account selector, tab name or view filter that does not belong in history.
+function linkedId(provider, raw) {
+  if (!/^https:\/\/[^\s\\]+$/i.test(raw)) return '';
+  try {
+    const u=new URL(raw);
+    if(u.port || u.username || u.password || u.protocol!=='https:')return '';
+    const path=u.pathname;
+    if(provider==='drive') {
+      if(u.hostname==='drive.google.com') {
+        if(path==='/open' && u.searchParams.getAll('id').length===1) return u.searchParams.get('id')||'';
+        return /^\/(?:drive\/(?:u\/\d+\/)?folders|file\/(?:u\/\d+\/)?d)\/([\w-]+)(?:\/(?:view|edit|preview)?)?$/.exec(path)?.[1]||'';
+      }
+      if(u.hostname==='docs.google.com')
+        return /^\/(?:document|presentation|spreadsheets)\/(?:u\/\d+\/)?d\/([\w-]+)(?:\/(?:edit|view|preview|copy)?)?$/.exec(path)?.[1]||'';
+    }
+    if(provider==='notion' && ['app.notion.com','www.notion.so','notion.so','www.notion.com','notion.com'].includes(u.hostname)) {
+      const slug=path.replace(/\/$/,'').split('/').pop();
+      return /(?:^|-)([a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.exec(slug)?.[1]||'';
+    }
+  } catch {}
+  return '';
+}
+
 function request(provider, query) {
   if (/^(?:изпрати|изпращай|напиши|редактирай|добави|запиши|запази|създай|преименувай|качи|публикувай|премахни|изтрий|промени|send|create|upload|delete|update|rename|post|draft|write)(?:$|\s|[.:])/i.test(query))
     return {reply:'Тези команди са само за преглед. Няма направени промени или изпратени съобщения.'};
@@ -41,8 +65,12 @@ function request(provider, query) {
     return {op:'repos',args:{},filter:/^(?:repos|хранилища|проекти)$/i.test(q)?'':q.toLowerCase()};
   }
   const action = /^(?:прочети|отвори|read|open)(?:\s+([\s\S]*))?$/i.exec(query);
-  if (action) {
-    const id = action[1] || '';
+  const folder=provider==='drive' && /^(?:папка|folder)\s+(\S+)$/i.exec(query);
+  const target=(action?.[1]||folder?.[1]||query).trim();
+  const linked=['drive','notion'].includes(provider) && /(?:[a-z][\w+.-]*:\/|\/\/|^www\.)/i.test(query);
+  if (action || folder || linked) {
+    const id = linked ? linkedId(provider,target) : action && !action[1] ? '' : target;
+    if(linked && !basicId.test(id)) return {reply:'Използвай пряка HTTPS връзка към '+names[provider]+' или командата с идентификатора от резултатите.'};
     if (!basicId.test(id)) return {reply:'Копирай командата за четене с идентификатора от резултатите на @'+names[provider]+'.'};
     return {op:'read',args:provider==='notion'?{id,content:true}:{id}};
   }
@@ -81,10 +109,15 @@ function format(provider, req, data) {
     return label+' · '+(data.items.length?'до 20 резултата\n'+data.items.map((v,i)=>(i+1)+'. '+plain(v,190)).join('\n'):'Няма съвпадения в достъпния списък.');
   }
   if (op==='read') {
+    if (provider==='drive' && data.folder && Array.isArray(data.files)) {
+      const header='Папка · '+(plain(data.folder.name)||'Без име')+' · '+itemLink(provider,args.id);
+      if(!data.files.length) return header+'\n'+(data.hasMore?'Отвори папката в Drive за останалите резултати.':'Няма достъпни файлове в тази папка.');
+      return header+'\n'+format('drive',{op:'search',args:{}},data);
+    }
     const item = data.file || data.message || data.page || data.database;
     if (!item) return 'Липсва съдържание за преглед.';
     const content = plain(data.content || item.content || item.body || item.snippet,6000);
-    return [label+' · '+itemLink(provider,args.id),plain(item.name || item.subject || data.title),
+    return [label+' · '+itemLink(provider,data.database?.id || args.id),plain(item.name || item.subject || data.title),
       plain(item.from),content || 'Няма текст за преглед. Отвори оригинала.'].filter(Boolean).join('\n');
   }
   const key = {drive:'files',notion:'results',gmail:'messages',calendar:'events',github:op}[provider];
@@ -101,16 +134,24 @@ function format(provider, req, data) {
       const link=Number.isSafeInteger(v.number)?'[#'+v.number+'](https://github.com/'+args.repo+'/'+path+'/'+v.number+') ':'';
       return prefix+link+plain(v.title);
     }
-    const link=itemLink(provider,v.id);
+    const link=itemLink(provider,provider==='notion' && v.database_id || v.id);
     const title=[plain(v.name || v.title || v.subject)||'Без заглавие',plain(v.from)].filter(Boolean).join(' · ');
-    return prefix+title+(link?' · '+link+'\n@'+label+' прочети '+v.id:'');
+    const folder=provider==='drive' && v.mimeType==='application/vnd.google-apps.folder';
+    return prefix+(folder?'📁 ':'')+title+(link && basicId.test(v.id)?' · '+link+'\n@'+label+(folder?' папка ':' прочети ')+v.id:'');
   });
   const note = provider==='calendar'?(args.timeMin?' · София':' · следващите 7 дни · София')
     :op==='repos'?' · хранилища от първите 30':'';
-  return label+note+'\n'+lines.join('\n\n')+(rows.length>20?'\nПоказани са първите 20 резултата.':'');
+  return label+note+'\n'+lines.join('\n\n')+(rows.length>20 || data.hasMore?'\nПоказани са до 20 резултата. За останалите отвори оригинала.':'');
 }
 
 export async function runPlugin(text,ctx,signal) {
+  const out=await executePlugin(text,ctx,signal);
+  if(out?.reply && /(?:[a-z][\w+.-]*:\/|\/\/|^www\.)/i.test(text))
+    out.prompt='@'+invocation.exec(text.trim())[1]+' · Преглед по връзка';
+  return out;
+}
+
+async function executePlugin(text,ctx,signal) {
   if (!matchesPlugin(text)) return null;
   const current=()=>!signal?.aborted && ctx.isOwner()===true;
   try {

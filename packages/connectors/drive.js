@@ -10,19 +10,26 @@ function stripCrlf(v) {
 
 async function search(ctx, args) {
   const q = String((args && (args.q || args.query)) || "trashed = false");
-  const url = "https://www.googleapis.com/drive/v3/files?pageSize=20&fields=files(id,name,mimeType,modifiedTime,size)&q=" + encodeURIComponent(q);
+  const url = "https://www.googleapis.com/drive/v3/files?pageSize=20&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=nextPageToken,files(id,name,mimeType,modifiedTime,size)&q=" + encodeURIComponent(q);
   const got = await RT.authed(ctx, "drive", url);
   if (!got.ok) return got;
-  const files = (got.json && got.json.files) || [];
-  return { ok: true, files, fenced: RT.SAFETY.fence("drive:search", JSON.stringify(files)) };
+  if (!Array.isArray(got.json?.files)) return { ok:false, error:"invalid_drive_list" };
+  const files = got.json.files;
+  return { ok: true, files, hasMore: !!got.json.nextPageToken, fenced: RT.SAFETY.fence("drive:search", JSON.stringify(files)) };
 }
 
 async function read(ctx, args) {
   const id = String((args && (args.id || args.fileId)) || "");
   if (!id) return { ok: false, error: "id_required" };
-  const meta = await RT.authed(ctx, "drive", "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?fields=id,name,mimeType,size");
+  if (!/^[\w-]{1,200}$/.test(id)) return {ok:false,error:"invalid_id"};
+  const meta = await RT.authed(ctx, "drive", "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?supportsAllDrives=true&fields=id,name,mimeType,size");
   if (!meta.ok) return meta;
   const mime = String((meta.json && meta.json.mimeType) || "");
+  if (mime === "application/vnd.google-apps.folder") {
+    const result = await search(ctx, {q: "'" + id + "' in parents and trashed = false"});
+    if (!result.ok) return result;
+    return { ...result, folder: {id, name:meta.json.name} };
+  }
   const target = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id);
   const exportAs = {
     "application/vnd.google-apps.document":"text/plain",
@@ -33,7 +40,7 @@ async function read(ctx, args) {
       !Number.isFinite(Number(meta.json?.size)) || Number(meta.json.size)>2000000)) {
     if (!exportAs && !(mime==="text/plain" && meta.json?.size==null)) return {ok:false,error:"open_in_drive"};
   }
-  const raw=await RT.authed(ctx,"drive",target+(exportAs?"/export?mimeType="+encodeURIComponent(exportAs):"?alt=media"),{asText:true});
+  const raw=await RT.authed(ctx,"drive",target+(exportAs?"/export?mimeType="+encodeURIComponent(exportAs):"?alt=media&supportsAllDrives=true"),{asText:true});
   if (!raw.ok) return raw;
   const content = (exportAs==="text/csv" ? "Първи лист\n" : "") + raw.text;
   const file = { id, name: meta.json && meta.json.name, mimeType: mime, content: String(content).slice(0, 20000)+(content.length>20000?"…":"") };
