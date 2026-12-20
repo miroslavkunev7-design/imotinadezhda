@@ -101,7 +101,7 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) {
  & .tg-primary{background:#e8f3ff;color:#061736;font-weight:600;min-height:45px;padding:10px 17px;border-radius:25px}
  & .tg-primary:hover{background:#ccedff}
  & .tg-danger{color:#ffabb2}
- & .tg-notice{position:absolute;bottom:max(15%,55px);left:50%;transform:translateX(-50%);z-index:95;padding:12px 18px;background:#152034;color:#fffcf8;border:1px solid var(--tg-line);border-radius:18px;max-width:95%;width:max-content;box-shadow:0 10px 34px #0006}
+ & .tg-notice{pointer-events:none;position:absolute;bottom:max(15%,55px);left:50%;transform:translateX(-50%);z-index:95;padding:12px 18px;background:#152034;color:#fffcf8;border:1px solid var(--tg-line);border-radius:18px;max-width:95%;width:max-content;box-shadow:0 10px 34px #0006}
  &.tg-solid{--tg-card:#121a2b}
  &.tg-solid .nda-list .nda-m.a{background:#12223b}
  &.tg-solid .nda-list .nda-m.u{background:#18438e}

@@ -60,8 +60,9 @@ async function check(browser,width){
       if(u.pathname==='/mobile/crm/crm-nachalo.html')return r.fulfill({contentType:'text/html',body:
         '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
         '<script>window.ND={user:{id:"test"},token:async()=>"test-token"}</script><script src="/mobile/ash.js"></script><body></body>'});
-      if(['/mobile/ash.js','/mobile/ted-habits.js','/mobile/ted-computer.js'].includes(u.pathname))
+      if(['/mobile/ted-desk.mjs','/mobile/ted-skills.mjs','/mobile/ash.js','/mobile/ted-habits.js','/mobile/ted-computer.js'].includes(u.pathname))
         return r.fulfill({contentType:'text/javascript',path:path.resolve(__dirname,'..','.'+u.pathname)});
+      if(u.pathname==='/mobile/ted-desk.css')return r.fulfill({contentType:'text/css',path:path.resolve(__dirname,'../mobile/ted-desk.css')});
       if(u.pathname==='/mobile/crm/ted-lux.css')return r.fulfill({contentType:'text/css',path:path.resolve(__dirname,'../mobile/crm/ted-lux.css')});
       if(['image','font'].includes(req.resourceType()))return r.fulfill({status:204});
       assert.equal(req.method(),'POST',u.href);
@@ -85,7 +86,7 @@ async function check(browser,width){
   }
   try{
     await p.goto(origin+'/mobile/crm/crm-nachalo.html#ted-learn');
-    await modal.getByText('Няма запазени правила или умения.').waitFor();await fits();
+    await modal.getByText(/Няма запазени правила или умения|Още няма добавени лични правила/).waitFor();await fits();
     for(const [kind,text] of [['skill',skill],['rule',rule]]){
       await modal.locator('select').selectOption(kind);
       await modal.locator('textarea').fill(text);
@@ -104,11 +105,12 @@ async function check(browser,width){
       const row=modal.locator('article').filter({hasText:text});
       await button('Забрави',row).click();await row.waitFor({state:'detached'});
     }
-    await modal.getByText('Няма запазени правила или умения.').waitFor();
+    await modal.getByText(/Няма запазени правила или умения|Още няма добавени лични правила/).waitFor();
     await escape(false);
     await p.locator('.nda-fab').click();
     const chat=p.locator('.nda-win');
-    await chat.locator('.nda-case-btn.role').click();
+    await chat.locator('.nda-c .att').click();
+    await chat.getByRole('button',{name:'Умения и роли',exact:true}).click();
     await chat.locator('[data-emb="ted-learn"]').click();
     await button('Всекидневни проверки').click();
     await modal.getByText('Още няма включени проверки.').waitFor();await fits();

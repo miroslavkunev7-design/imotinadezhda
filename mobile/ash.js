@@ -1207,6 +1207,7 @@
         if (!voice && rec && rec.state === "recording") { mic.onclick(); return; }
         var text = ta.value.trim(); if (!voice && /^●\s*Записвам/.test(text)) { ta.value = ""; return; }
         if ((!text && !files.length && !voice) || busy) return;
+        if (desk && !voice && text.startsWith("/") && desk.usePrivateCommand(text,files.length>0)) return;
         if (!voice && me.id !== "chatgpt" && staffCtx && !files.length && tedShortcut(text)) { ta.value = ""; ta.style.height = ""; return; }
         if (!voice && me.id === "chat" && !files.length && tedPhotoFollowup(text)) { ta.value = ""; ta.style.height = ""; return; }
         if (me.id === "chatgpt") {
@@ -1438,8 +1439,8 @@
   }
   function openTedTool(mode,url,goal) {
     if (!staffCtx) return;
-    return import("/mobile/ted-habits.js?v=learn1").then(function(m){
-      return m.openHabits({token:token,mode:mode,url:url||"",goal:goal||""});
+    return import("/mobile/ted-habits.js?v=26d2").then(function(m){
+      return m.openHabits({token:token,mode:mode,url:url||"",goal:goal||"",desk:()=>desk});
     }).catch(function(){window.alert("Панелът не се зареди. Обнови страницата и опитай отново.");});
   }
   function tedShortcut(text) {
@@ -1766,10 +1767,10 @@
     inboxStart();
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26d1";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26d2";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([import("/mobile/ted-desk.mjs?v=26d1"),styled]).then(function(parts){
+      Promise.all([import("/mobile/ted-desk.mjs?v=26d2"),styled]).then(function(parts){
         desk=parts[0].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,gptSkill,

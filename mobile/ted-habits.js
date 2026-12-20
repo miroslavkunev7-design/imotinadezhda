@@ -62,6 +62,15 @@ article,form{
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
 }
 
+dialog.crm-desk{--ink:#f8fbff;--gold:#bee3ff;--rim:#dfeeff32;--muted:#bad0e6;background:#0d192bf7;border:1px solid var(--rim);box-shadow:0 12px 64px #01081180;font-family:system-ui,sans-serif}
+.crm-desk::backdrop{background:#03081875;backdrop-filter:blur(16px)}
+.crm-desk :is(header,button,form,article,input,textarea,select,option){font-family:inherit;background:#182639;color:var(--ink);border-color:var(--rim);box-shadow:none}
+.crm-desk :is(button,input,textarea,select,option){background:#23354c}
+.crm-desk :is(button.primary,button:hover){background:#c9e8ff;color:#0b152d}
+.crm-desk :is(small,p,label,h2){color:inherit;text-shadow:none}
+.crm-desk summary{cursor:pointer;padding:12px 0;font-weight:600}
+.crm-desk details>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px}
+.crm-desk details button{text-align:left;overflow-wrap:anywhere}
 dialog{width:min(510px,94vw);max-height:88vh;max-height:88dvh;overflow:auto}
 header{position:sticky;top:0;z-index:2}
 main,form,article,section{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
@@ -97,7 +106,7 @@ function field(name,input) {
 }
 function heading(kind) {return kind==='rule'?'Правило':'Умение';}
 let pending=false;
-export async function openHabits({token,mode='learn',url='',goal='',task=''}={}) {
+export async function openHabits({token,mode='learn',url='',goal='',task='',desk}={}) {
   if(pending||document.querySelector('[data-ted-modal],#ted-computer')) return;
   if(mode==='computer'){
     pending=true;
@@ -117,11 +126,35 @@ export async function openHabits({token,mode='learn',url='',goal='',task=''}={})
   controls.append(submit);
   function openNext(mode,url=''){
     d.close();host.remove();
-    openHabits({mode,token,url}).catch(()=>window.alert('Панелът не се зареди. Обнови страницата.'));
+    openHabits({mode,token,url,desk}).catch(()=>window.alert('Панелът не се зареди. Обнови страницата.'));
   }
   nav.append(btn(daily?'Правила и умения':'Всекидневни проверки',()=>openNext(daily?'learn':'daily')),
     btn('Вход в сайт',()=>openNext('computer')));
-  body.append(nav,form,status,list); d.append(head,body); shadow.append(d);document.body.append(host);
+  body.append(nav);
+  if(desk){
+    d.classList.add('crm-desk');
+    if(!daily){
+      const builtins=el('details'), cap=el('summary','Умения на Dot'), choices=el('div');
+      builtins.append(cap,el('p','Командите се изпълняват в твоя личен Dot след изпращане.'),choices);
+      body.append(builtins);
+      function showSkills(){
+        const api=desk();
+        choices.replaceChildren();
+        if(!api?.dotSkills?.length){
+          choices.append(el('p','Отвори Тед, за да заредиш командите.'));return;
+        }
+        cap.textContent='Умения на Dot · '+api.dotSkills.length;
+        for(const s of api.dotSkills){
+          const b=btn(s.command+' · '+s.title,()=>{
+            d.close();host.remove();api.usePrivateCommand(s.command+' ')
+          });
+          b.title=s.hint;choices.append(b);
+        }
+      }
+      builtins.ontoggle=showSkills;showSkills();
+    }
+  }
+  body.append(form,status,list); d.append(head,body); shadow.append(d);document.body.append(host);
   d.addEventListener('keydown',e=>e.stopPropagation());
   d.onclose=()=>host.remove();
   let busy=false;
@@ -148,7 +181,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task=''}={})
     const bar=el('footer');
     bar.append(btn('Обнови списъка',()=>run(refresh)));
     list.append(bar);
-    if(!rows.length)list.append(el('p',daily?'Още няма включени проверки.':'Няма запазени правила или умения.'));
+    if(!rows.length)list.append(el('p',daily?'Още няма включени проверки.':desk?.()?.dotSkills?.length?'Още няма добавени лични правила. Вградените команди са в „Умения на Dot“.':'Няма запазени правила или умения.'));
     for(const row of rows){
       const card=el('article'),foot=el('footer');
       if(daily){

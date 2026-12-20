@@ -131,7 +131,7 @@ async function fixture(ctx) {
         return route.fulfill({json:{ok:true,text:common.reply,actions:[],staff:true}});
       }
       const replies={
-        public_config:{runtime:{available:false}},models:{models:[]},chat_history:{messages:[]},
+        learn_list:{items:[],rules:[]},public_config:{runtime:{available:false}},models:{models:[]},chat_history:{messages:[]},
         n8n_inbox:{items:[]},approvals_list:{approvals:[]}
       };
       if(guard(Object.hasOwn(replies,body.action),"Unexpected action "+body.action))
@@ -397,9 +397,28 @@ async function run(browser,[width,height]) {
     let win=await start(page);
     await controls(win);
     await setup(win,accounts[0]);
+    // Re-selecting Dot must not invalidate the current private controller.
+    await nav(win,"dot").click();
     await commands(win,state);
     await send(win,state);
     await ordinary(win,state);
+    await submit(win.locator(".tg-main"),"/задачи");
+    const dotText=win.locator(".tg-private .nda-c textarea");
+    await dotText.waitFor({state:"visible"});
+    assert.equal(await dotText.inputValue(),"/задачи");
+    await dotText.fill("");
+    assert.equal(state.commonTurns.length,1,"Local command escaped to shared chat");
+    await nav(win,"home").click();
+    await nav(win,"more").click();
+    await win.locator('.tg-dialog [data-view="tools"]').click();
+    await win.locator(".tg-dialog").getByRole("button",{name:"Мои правила и умения",exact:true}).click();
+    const modal=page.locator("[data-ted-modal]");
+    await modal.locator("summary").filter({hasText:"Умения на Dot · 12"}).click();
+    await modal.locator("details button").filter({hasText:"/отчет"}).click();
+    await dotText.waitFor({state:"visible"});
+    assert.equal((await dotText.inputValue()).trim(),"/отчет");
+    await dotText.fill("");
+    await nav(win,"home").click();
     await nav(win,"dot").click();
     await transcript(win,accounts[0]);
     win=await changeUser(page,state,accounts[1]);

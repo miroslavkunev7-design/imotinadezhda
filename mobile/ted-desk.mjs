@@ -957,7 +957,7 @@ function privateThread(root,ctx,thread,temporary) {
   }
   box.oninput=resize;
   box.onkeydown=e=>{
-    if(e.key==='Enter' && !e.shiftKey && !e.isComposing && !busy()) {
+    if(e.key==='Enter' && !e.shiftKey && !e.isComposing && !busy() && prefs.enterSend!==false) {
       e.preventDefault();
       submit();
     }
@@ -1328,7 +1328,10 @@ function privateThread(root,ctx,thread,temporary) {
   show();
   controls();
   requestAnimationFrame(()=>{if(active()) tail()});
-  return {attach,draft,stop,destroy,pick,busy};
+  return {attach,draft,stop,destroy,pick,busy,silence(){
+    if(recording)stop();
+    mute()
+  }};
 }
 
 
@@ -1601,8 +1604,9 @@ function privateThread(root,ctx,thread,temporary) {
   function switchTo(k,force=false){
     if(!principal()||k==='dot'&&!dot()?.profile||privateBusy())return;
     if(foot.querySelector('.mic.rec')){toast('Спри записа, преди да смениш разговора.');return}
-    closePanel();viewId++;stopAll();
+    closePanel();
     if(channel===k&&!force){changed();return}
+    viewId++;stopAll();
     controller?.destroy();controller=null;privateRoot.replaceChildren();
     if(k==='temp')tmp=fresh();else tmp=null;
     channel=k;nextTask='';main.hidden=k!=='chat';privateRoot.hidden=k==='chat';
@@ -1621,7 +1625,7 @@ function privateThread(root,ctx,thread,temporary) {
         save:()=>{data.at=Date.now();changed();return k==='dot'?write(k):Promise.resolve(true)},
         createTask:text=>{
           const t=dot().tasks.find(t=>t.id===nextTask);nextTask='';
-          if(t){t.thread=data.id;t.state='running';t.at=Date.now();return t.id}
+          if(t){t.manual=true;t.thread=data.id;t.state='running';t.at=Date.now();return t.id}
           const id=uuid();dot().tasks.unshift({id,title:titleFrom(text),thread:data.id,projectId:data.projectId,at:Date.now(),state:'running',events:[{at:Date.now(),text:'Заявката е приета.'}]});return id;
         }
       },data,k==='temp');
@@ -1646,6 +1650,10 @@ function privateThread(root,ctx,thread,temporary) {
     function update(id,state,text){
       if(!isOwner()||!dot())return false;
       const t=dot().tasks.find(x=>x.id===id);if(!t)return false;
+      // A model reply is only a draft for manually assigned tasks.
+      if(t.manual&&state==='done'&&t.state==='running'){
+        state='pending';text='Има отговор. Провери резултата и отбележи задачата като готова, когато е изпълнена.\n'+text;
+      }
       t.state=state;t.at=Date.now();t.events.push({at:t.at,text:String(text||'').slice(0,2400)});changed();return write('dot')
     }
     return {
@@ -1670,7 +1678,7 @@ function privateThread(root,ctx,thread,temporary) {
     const f=node(line,rows?'textarea':'input','tg-input');if(rows)f.rows=rows;
     f.maxLength=max;f.name=key;f.value=value||'';return f;
   }
-  function setup(){
+  function setup(after){
     const profile=dot().profile;
     const root=panel(profile?'Профил на Dot':'Настрой своя Dot',true);
     const form=node(root,'form','tg-setup');
@@ -1695,7 +1703,7 @@ function privateThread(root,ctx,thread,temporary) {
       submit.disabled=true;
       dot().profile={...profile,name:name.value.trim(),avatar:face,nick:nick.value.trim(),instructions:rules.value.trim()};
       if(!await write('dot')){dot().profile=profile;submit.disabled=false;return}
-      if(form.isConnected)switchTo('dot',true)
+      if(form.isConnected){switchTo('dot',true);if(isDot()&&typeof after==='function')after()}
     }
   }
   async function enterDot(view){
@@ -1706,8 +1714,9 @@ function privateThread(root,ctx,thread,temporary) {
     try{
       await loadSpace('dot');
       if(!principal()||id!==serial||win.hidden)return;
-      if(!dot().profile)return setup();
-      switchTo('dot');if(view)open(view);
+      const after=()=>{if(view){if(typeof view==='function')view();else open(view)}};
+      if(!dot().profile)return setup(after);
+      switchTo('dot');if(isDot())after();
     }catch{toast('Личният Dot не е зареден. Провери сесията и опитай отново.')}
   }
 
@@ -1850,6 +1859,7 @@ function privateThread(root,ctx,thread,temporary) {
   function toolView(){
     const r=panel('Инструменти на Тед');
     function use(f){return ()=>{if(privateBusy())return;if(channel!=='chat')switchTo('chat');closePanel();f()}}
+    row(r,'tools','Умения на Dot',()=>open('skills'),'Лични команди, проекти и задачи');
     for(const [id,title,ic] of [['learn','Мои правила и умения','tools'],['daily','Ежедневни проверки','clock'],['computer','Облачен компютър','more']])
       row(r,ic,title,use(()=>openTedTool(id)));
     row(r,'folder','Казуси с памет',use(()=>{if(!el(foot,'.nda-case-btn'))setSkill(homeSkill());el(foot,'.nda-case-btn')?.click()}));
@@ -2034,10 +2044,17 @@ function privateThread(root,ctx,thread,temporary) {
     }
     cover=node(win,'div','tg-overlay');cover.hidden=true;
     cover.onmousedown=e=>{if(e.target===cover)closePanel()};
+    // Keep an inner menu opened by a clicked command from closing on the same document click.
+    cover.onclick=e=>e.stopPropagation();
     notice=node(win,'div','tg-notice');notice.hidden=true;notice.setAttribute('role','status');
     new MutationObserver(()=>{
       size();
-      if(win.hidden){closePanel();stopAll();if(channel==='temp')switchTo('chat');return}
+      if(win.hidden){
+        closePanel();stopAll();
+        if(channel==='temp'){controller?.stop();switchTo('chat')}
+        else if(controller)controller.silence();
+        return
+      }
       if(!firstOpen){firstOpen=true;connect()}else if(!principal())connect();
       changed();
     }).observe(win,{attributes:true,attributeFilter:['hidden']});
@@ -2070,7 +2087,19 @@ function privateThread(root,ctx,thread,temporary) {
     }
     addEventListener('hashchange',linked);linked(true);size();changed()
   }
-  return {init,changed,toast,open,paintShared,saveShared,style:()=>{
+  function usePrivateCommand(text,attachments=false){
+    if(!dotSkills.some(s=>s.command===text.trim().split(/\s/)[0].toLowerCase()))return false;
+    if(attachments){toast('Отвори Dot, за да прикачиш файловете там. Личната команда не е изпратена.');return true}
+    if(win.hidden)fab.click();
+    enterDot(()=>{
+      const f=el(foot,'textarea');
+      if(f&&f.value.trim()===text.trim()){f.value='';f.style.height=''}
+      controller?.draft(text);
+      toast('Провери командата и я изпрати в личния Dot.');
+    });
+    return true
+  }
+  return {init,changed,toast,open,paintShared,saveShared,dotSkills,usePrivateCommand,style:()=>{
     const c=chat()?.custom||{},t=current('chat'),p=chat()?.projects.find(x=>x.id===t?.projectId);
     return {nick:c.nick,tone:c.tone,instructions:[c.instructions,p?.instructions].filter(Boolean).join('\n').slice(0,2000)};
   }};
