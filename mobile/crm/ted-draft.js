@@ -139,7 +139,7 @@
         if(!get(id))continue;
         get(id).disabled=!!job&&!(id==='mic'&&job==='record');
       }
-      get('print').disabled=!!job||!doc.value.trim();
+      get('print').disabled=!!job||!doc.value.trim()||!!panel?.invalidDeposit();
       get('send').disabled=!!job||!prompt.value.trim();
       doc.readOnly=copy.readOnly=name.readOnly=['save','load','identity','template'].includes(job);
       prompt.readOnly=job==='send';
@@ -241,6 +241,7 @@
     }
     async function save(){
       if(job||!dirty()||!doc.value.trim())return;
+      if(panel?.invalidDeposit()){status('Провери сумата на депозита преди запис.',true);return;}
       setJob('save','Записвам в регистъра…');
       try{
         const data=snapshot();data.title=data.title.trim()||defaultName;
@@ -251,6 +252,7 @@
       finally{setJob('');}
     }
     function print(){
+      if(panel?.invalidDeposit())throw Error('Провери сумата на депозита преди печат.');
       const html=w.TedStore.html(snapshot()),page=w.open('','_blank');
       if(!page)throw Error('Разреши изскачащите прозорци за печат.');
       page.opener=null;page.document.open();page.document.write(html);page.document.close();
@@ -637,7 +639,7 @@
       $('.td-sample .td-hero span').textContent='Постави образец или редактирай';
       $('.td-sample small').textContent='При ръчна промяна на основния текст листът преминава към свободна редакция. Избери „Отмени“, за да върнеш полетата.';
       panel=w.ContractPanel.attach(d,{
-        snapshot,commit,status,undo:historyStep,current:()=>sheet,scanning:()=>job==='identity',
+        snapshot,commit,status,print,undo:historyStep,current:()=>sheet,scanning:()=>job==='identity',
         valid:ticket=>ticket===turn&&d.isConnected,request:(body,ticket)=>request('/api/assistant',body,ticket),
         identity:()=>switchMode('identity'),
         edit(updated,record){

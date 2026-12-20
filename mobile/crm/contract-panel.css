@@ -292,3 +292,36 @@ body:has(#ted-draft[open]) .nda-fab{display:none!important}
  #ted-draft .dc-card-main{gap:6px}
  #ted-draft .dc-combo svg{height:39px}
 }
+
+/* Deposit receipt. The original paper remains editable in the right pane. */
+#ted-draft .dc-cash{display:grid;grid-template-columns:1fr minmax(114px,46%);align-items:center;gap:6px 10px}
+#ted-draft .dc-cash label{font:700 16px/1.2 var(--nd-ui);color:var(--td-wine)}
+#ted-draft .dc-cash-input{display:flex;align-items:center;min-width:0;background:#fff;border:1px solid #c0a475;border-radius:7px;overflow:hidden}
+#ted-draft .dc-cash-input:focus-within{outline:2px solid #aa7837;outline-offset:1px}
+#ted-draft .dc-cash-input input{min-width:0;width:100%;padding:0 10px;height:43px;background:transparent;color:#241e20;font-size:17px;font-weight:650;text-align:right;font-variant-numeric:tabular-nums;outline:none}
+#ted-draft .dc-cash-input span{display:grid;place-items:center;align-self:stretch;min-width:34px;background:#fbefd8;color:var(--td-wine);font-weight:bold;border-left:1px solid #dfc79c}
+#ted-draft .dc-cash-input:has([aria-invalid=true]){border-color:#9c1b22}
+#ted-draft #dc-money-error{grid-column:1/-1;color:#8f1b1b;font-size:13px;font-weight:600}
+#ted-draft button.dc-preview{background:#fffcf8;border:1px solid #ba925d;color:var(--td-wine);border-radius:7px;font-size:16px}
+#ted-draft .dc-proof{position:fixed;inset:0;margin:auto;padding:0;width:min(890px,97vw);height:min(1100px,94dvh);max-width:99vw;max-height:97dvh;border:1px solid #c7a773;border-radius:12px;background:#fffcf8;color:#28111c;overflow:hidden}
+#ted-draft .dc-proof:not([open]){display:none}
+#ted-draft .dc-proof[open]{display:flex;flex-direction:column}
+#ted-draft .dc-proof::backdrop{background:#23051094}
+#ted-draft .dc-proof-bar{display:flex;align-items:center;padding:8px 14px;gap:9px;background:var(--td-panel);color:white;flex-wrap:wrap}
+#ted-draft .dc-proof-bar strong{margin-right:auto;font-size:18px;color:white}
+#ted-draft .dc-proof-bar button{color:white;border:1px solid #fff9;border-radius:6px;font-size:15px;min-height:40px}
+#ted-draft .dc-proof-bar button.dc-print{background:#fffaf0;color:var(--td-wine)}
+#ted-draft .dc-proof .dc-review-note{padding:9px 16px;margin:0;font:500 14px/1.35 var(--nd-ui);background:#fff8e9;max-height:24%;overflow:auto}
+#ted-draft .dc-proof iframe{min-height:0;flex:1;width:100%;border:0;display:block;background:white}
+@media (max-width:620px){
+ #ted-draft .dc-proof-bar{padding:7px;gap:6px}
+ #ted-draft .dc-proof-bar strong{display:none}
+ #ted-draft .dc-proof-bar button{flex:1;padding:7px 4px;white-space:nowrap;font-size:15px}
+ #ted-draft .dc-proof .dc-review-note{font-size:13px;padding:7px 10px}
+}
+@container editor (max-width:692px){
+ #ted-draft .dc-cash label{font-size:15px}
+ #ted-draft .dc-cash-input input{height:38px}
+ #ted-draft .dc-receipt .dc-card-main button.dc-preview{min-height:38px;font-size:14px}
+ #ted-draft .dc-receipt .dc-card-main .dc-hint{max-height:70px;overflow:auto}
+}

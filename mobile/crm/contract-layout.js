@@ -67,7 +67,9 @@ function fromCRM(kind,contracts) {
   return {kind,parts};
 }
 function amountWords(value,words) {
-  const clean=value.replace(/[\s\u00a0]/g,'').replace(',','.');
+  const entry=value.trim();
+  if(!/^(?:\d{1,9}|\d{1,3}(?:[ \u00a0\u202f]\d{3}){1,2})(?:[.,]\d{1,2})?$/.test(entry))return '';
+  const clean=entry.replace(/[\s\u00a0]/g,'').replace(',','.');
   if(!/^\d{1,9}(\.\d{1,2})?$/.test(clean)||Number(clean)<=0)return '';
   const [whole,cents]=clean.split('.');
   return words(Number(whole))+(cents&&Number(cents)?' и '+cents.padEnd(2,'0')+'/100':'');
@@ -77,7 +79,7 @@ function set(sheet,key,value,words){
   const money=(key==='deposit'||key==='price')&&words;
   const parts=sheet.parts.map(p=>{
     if(p.key===key)return {...p,value};
-    if(money&&p.key===key+'Words'&&(!p.value||p.value===amountWords(old||'',words)))return {...p,value:amountWords(value,words)};
+    if(money&&p.key===key+'Words'&&(key==='deposit'&&sheet.kind==='deposit'&&old!==value||!p.value||p.value===amountWords(old||'',words)))return {...p,value:amountWords(value,words)};
     return p;
   });
   return {kind:sheet.kind,parts};
@@ -228,7 +230,7 @@ function markup(sheet,edit=false) {
   }
   return '<div class="nd-doc '+esc(sheet.kind)+'">'+html+'</div>';
 }
-const API=Object.freeze({kinds,roles,labels,label,text,fields,supports,faceRoles,receipt,fromCRM,set,fill,restore,positions,markup,printCSS,applied});
+const API=Object.freeze({kinds,roles,labels,label,text,fields,supports,faceRoles,receipt,fromCRM,amountWords,set,fill,restore,positions,markup,printCSS,applied});
 if(w){
   w.DocForms=API;
   if(w.document&&!w.document.getElementById('dc-print-style')){
