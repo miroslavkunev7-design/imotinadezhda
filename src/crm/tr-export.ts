@@ -12,7 +12,98 @@ const seg=typeof Intl.Segmenter==='function'?new Intl.Segmenter('bg',{granularit
 const split=(s:string)=>seg&&/[\p{M}\u200D\uD800-\uDBFF]/u.test(s)?Array.from(seg.segment(s),x=>x.segment):Array.from(s);
 const fontFace=(bold:boolean)=>(bold?'bold ':'')+'120px Arial,sans-serif';
 type Row={text:string,bold:boolean,h:number,amount?:string,size:number};
-type Sheet={head:string[],period:string,caption:string,rows:Row[]};
+// An invoice is laid out as a table only when every non-empty line fits
+// the recognized format. All other documents retain the normal flow.
+type ElementOp={x:number,y:number,color:string,w?:number,h?:number,text?:string,size?:number,bold?:boolean};
+type Wrap=(s:string,size:number,bold?:boolean,room?:number)=>string[];
+function tradeLayout(raw:string,language:string,wrap:Wrap):ElementOp[]|undefined{
+ if(lang(language)!=='нидерландски'||!raw.includes('Номер на фактура:'))return;
+ const lines=raw.split('\n').map(l=>l.trim()).filter(Boolean);
+ const column=lines.findIndex(l=>/^Местоположение\s+•\s+Дейности$/.test(l));
+ const end=lines.findIndex(l=>l.startsWith('Общо без ДДС:'));
+ if(column<0||end<=column+1||lines.length!==end+8)return;
+ const header=lines.slice(0,column);
+ const week=/^Седмица \d+$/.test(header.at(-1)||'')?header.pop():'';
+ if(!/^Описание\s+•\s+Общо$/.test(header.pop()||'')||header.length<8)return;
+ const [name,date,street,number,city,vat,contact]=header.slice(-7);
+ const seller=header.slice(0,-7).join(' ');
+ if(!/^Номер на фактура: \S+$/.test(number)||!/^Дата: \S+$/.test(date)||
+    !vat.startsWith('Идентификационен номер по ДДС:')||!contact.startsWith('Лице за контакт:')||
+    seller!==lines[end+3]||!lines[end+5].includes('(KvK)')||!lines[end+6].startsWith('Банка:'))return;
+ const price=/\s+(€\s*(?:-?[\d.,]+|-)|(?:-?[\d.,]+|-)\s*€)$/;
+ const items=lines.slice(column+1,end).map(row=>{
+  const amount=row.match(price)?.[1]||'';
+  const [site,work,...other]=row.replace(price,'').split(' — ');
+  return {site,work,amount,extra:other.length};
+ });
+ if(items.some(t=>!t.site||!t.work||t.extra))return;
+ const totals=lines.slice(end,end+3).map(row=>[row.replace(price,''),row.match(price)?.[1]]);
+ if(totals.some(([key,value],i)=>!value||key!==['Общо без ДДС:','Обратно начисляване на ДДС:','Общо с ДДС:'][i]))return;
+ const ink='#1c2936',muted='#465a6a',wine='#731933',rule='#d2dae1',pale='#f2f5f8';
+ const ops:ElementOp[]=[];
+ let fits=true;
+ const box=(x:number,y:number,w:number,h:number,color:string)=>ops.push({x,y,w,h,color});
+ function label(text:string,x:number,y:number,size:number,width:number,bold=false,color=ink){
+  if(wrap(text,size,bold,width).length>1)fits=false;
+  ops.push({text,x,y,size,bold,color});
+ }
+ function right(text:string,x:number,y:number,size:number,width:number,bold=false,color=ink){
+  label(text,x,y,size,width,bold,color);ops[ops.length-1].w=width;
+ }
+ box(37,34,32,3,wine);
+ label('Превод от нидерландски на български език',37,55,10,326,true,wine);
+ right(mark,558,55,9,180,false,muted);
+ label(number,37,90,19,351,true);
+ right(date,558,89,12,164,true);
+ box(37,104,521,0.8,rule);
+ label('ИЗДАТЕЛ',37,125,8.5,210,true,wine);
+ label('ПОЛУЧАТЕЛ',296,125,8.5,254,true,wine);
+ const party=(title:string,x:number,room:number)=>{
+  const suffix=title.match(/ \([^()]+\)$/)?.[0]||'';
+  label(suffix?title.slice(0,-suffix.length):title,x,144,11.5,room,true);
+  if(suffix)label(suffix.trim(),x,158,9,room,false,muted);
+ };
+ party(seller,37,247);party(name,296,262);
+ label(lines[end+4].replace(/ -$/,''),37,176,9.5,247);
+ label(street+', '+city,296,176,9.5,262);
+ label(vat,296,193,9,262);label(contact,296,208,9,262);
+ label('Описание',37,238,12,250,true,wine);
+ if(week)right(week,558,238,10.5,160,true);
+ box(37,248,521,24,ink);
+ label('Местоположение',45,264,9.5,186,true,'#ffffff');
+ label('Дейности',244,264,9.5,197,true,'#ffffff');
+ right('Общо',550,264,9.5,86,true,'#ffffff');
+ let y=272;
+ const table=(size:number,pad:number)=>items.map(({site,work,amount})=>{
+  const cells=[wrap(site,size,false,186),wrap(work,size,false,202)];
+  return {cells,size,pad,amount,height:Math.max(...cells.map(c=>c.length))*(size+2)+pad*2};
+ });
+ let rows=table(10.5,6);
+ const height=()=>rows.reduce((n,r)=>n+r.height,0);
+ if(height()>340)rows=table(9.5,4);
+ if(height()>340)rows=table(9,2.25);
+ if(height()>340)return;
+ rows.forEach(({cells,size,amount,height,pad},i)=>{
+  if(i%2)box(37,y,521,height,pale);
+  const base=y+pad+size;
+  cells.forEach((lines,j)=>lines.forEach((s,k)=>label(s.trim(),j?244:45,base+k*(size+2),size,j?202:186)));
+  right(amount,550,base,size,88,true);
+  y+=height;box(37,y,521,.4,rule);
+ });
+ y+=22;
+ totals.forEach(([key,value],i)=>{
+  if(i===2)box(244,y-15,314,22,'#f8eff2');
+  label(key!,252,y,10.5,201,i===2,i===2?wine:ink);
+  right(value!,550,y,10.5,91,true,i===2?wine:ink);y+=20;
+ });
+ box(37,698,521,.8,rule);
+ label(lines[end+3],37,718,10,521,true);
+ label(lines[end+5].replace(/ -$/,''),37,735,9,521);
+ label(lines[end+6],37,752,9.5,521);
+ label(lines[end+7],37,769,9.5,521);
+ return fits?ops:undefined;
+}
+type Sheet={trade?:ElementOp[],head:string[],period:string,caption:string,rows:Row[]};
 function sheets(d:Input){
  const ctx=typeof document==='undefined'?null:document.createElement('canvas').getContext('2d');
  const widths=new Map<string,number>(),out:Sheet[]=[];
@@ -38,6 +129,7 @@ function sheets(d:Input){
   const language=clean(p.from||d.from).trim();
   if(!language)throw Error('Посочи изходен език за всяка страница.');
   const head=wrap('Превод от '+language[0].toLocaleUpperCase('bg-BG')+language.slice(1)+' език',16,true);
+  const start=out.length;
   const room=690-head.length*20;
   let rows:Row[]=[],remain=room,continued=false;
   function push(){
@@ -67,10 +159,16 @@ function sheets(d:Input){
    }
   }
   if(rows.length)push();
+  if(out.length===start+1&&lang(d.to)==='български')out[start].trade=tradeLayout(clean(p.text),language,wrap);
  }
  return out;
 }
 function sheetHTML(p:Sheet,i:number){
+ if(p.trade)return '<article class="sheet" style="padding:0;min-height:0"><svg viewBox="0 0 595 841" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block;font-family:Arial,sans-serif">'+
+  p.trade.map(o=>o.text===undefined?'<rect x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.h+'" fill="'+o.color+'"/>':
+   '<text x="'+o.x+'" y="'+o.y+'" fill="'+o.color+'" font-size="'+o.size+'" font-weight="'+(o.bold?700:400)+'" text-anchor="'+(o.w?'end':'start')+'">'+xml(o.text)+'</text>').join('')+
+  '<text x="37" y="806" fill="#465a6a" font-size="9">'+xml([p.caption,p.period].filter(Boolean).join(' · '))+'</text>'+
+  '<text x="558" y="806" text-anchor="end" fill="#465a6a" font-size="9">Страница '+(i+1)+'</text></svg></article>';
  return '<article class="sheet"><h1>'+p.head.map(xml).join('<br>')+'</h1><div class="body">'+
   p.rows.map(r=>'<div class="'+(r.bold?'key':r.h===7?'gap':'')+(r.amount?' line-total':'')+(r.size>10?' roomy':'')+'">'+
    (r.amount?'<span>'+xml(r.text)+'</span><span>'+xml(r.amount)+'</span>':xml(r.text))+'</div>').join('')+
@@ -255,6 +353,18 @@ async function pdfBlob(d:Input){
  for(const p of src){
   const blue='.082 .227 .376',grey='.40 .45 .51';
   const rule=(base:number)=>{cmd+='.73 .77 .81 RG .55 w 37 '+base+' m 558 '+base+' l S\n'};
+  if(p.trade){
+   for(const op of p.trade){
+    const color=[1,3,5].map(i=>(parseInt(op.color.slice(i,i+2),16)/255).toFixed(3)).join(' ');
+    if(op.text===undefined){
+     cmd+=color+' rg '+op.x+' '+(841-op.y-op.h!)+' '+op.w+' '+op.h+' re f\n';
+    }else{
+     const glyphs=tokenize(op.text,op.bold);
+     const shift=op.w?glyphs.reduce((n,g)=>n+g.width*op.size!/120,0):0;
+     draw(glyphs,op.x-shift,841-op.y,op.size!,color);
+    }
+   }
+  }else{
   y=791;
   for(const t of p.head){draw(tokenize(t,true),37,y,16,blue);y-=20}
   rule(y+4);y-=12;
@@ -268,7 +378,8 @@ async function pdfBlob(d:Input){
    }
    y-=row.h;
   }
-  const note=tokenize(mark),number=tokenize('Страница '+(streams.length+1));
+  }
+  const note=tokenize(p.trade?'':mark),number=tokenize('Страница '+(streams.length+1));
   const size=(arr:Glyph[])=>arr.reduce((a,g)=>a+g.width*8/120,0);
   draw(tokenize([p.caption,p.period].filter(Boolean).join(' · ')),37,43,8,grey);draw(note,297.5-size(note)/2,43,8,grey);draw(number,558-size(number),43,8,grey);
   rule(37);streams.push(cmd);cmd='';

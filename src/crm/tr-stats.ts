@@ -241,7 +241,7 @@ function remaining(source:string,output:string,to:string){
    if(/^\s*[\p{Lu}][\p{L}' \-]+\s+\d+[-A-Za-z]*\s*$/u.test(line)&&source.includes(line.trim()))return;
    if(i===0&&/^\s*\p{Lu}[\p{L}'-]{1,32}\s*$/u.test(line)&&source.trimStart().startsWith(line.trim()+'\n')&&!caption(line)&&!fieldProse.test(line)&&/(?:klussenbedrijf|B\.V\.)/i.test(source))return;
    // The location column may contain a project, customer or street name.
-   if(/ — (?:Договорена сума|Префактурирани|Извършени дейности|Разходи за материали)| Аванс,/.test(line)){
+   if(/ — (?:Договорена сума|Префактурирани|Извършени дейности|Разходи за материали)| Аванс,| — Аванс за материали/.test(line)){
     if(/^\p{Lu}[\p{L}'-]+ \d+(?: +[A-Z]{1,3},?)+ — /u.test(line)&&source.includes(line.split(' — ')[0]))line=line.split(' — ')[1];
     line=line.replace(/^(?:Обект )?(?:[A-Z][\p{L}'&-]*|van|der|den)(?:\s+(?:[A-Z][\p{L}'&-]*|van|der|den))*/u,'')
      .replace(/\((?:[A-Z][\p{L}'-]*|van|der|den)(?:\s+(?:[A-Z][\p{L}'-]*|van|der|den))*/gu,'(').replace(/\bXTR\b/g,'').replace(/^\s*\d+[A-Z]\s+(?=—)/,'');
@@ -385,27 +385,38 @@ function analyze(text:string,filename='') {
 // the entire line (including the account) matches repeated direct evidence.
 // Never borrow numbers or names from another file or a different account.
 function reconcile(pages:{id:string,source:string,info:any}[]){
- if(!pages.some(p=>p.info?.ocr&&p.source.includes('|')))return pages;
+ // An extra OCR 'O' is not a digit. Use the complete VAT + registry
+ // line as a key and require two separate text pages from this same PDF.
+ const vatArtifact=/(\bBTW[- ]?nummer\s*:?\s*NL)O(?=\d{4}\.\d{2}\.\d{3}\.B\d{2}\b)/i;
+ const registry=/\bKvK\s*:?\s*\d{8}\b/i;
+ if(!pages.some(p=>p.info?.ocr&&(p.source.includes('|')||vatArtifact.test(p.source))))return pages;
  const compact=(s:string)=>s.replace(/[ \t]+/g,' ').trim();
  const account=(s:string)=>/\b[A-Z]{2}\d{2} *[A-Z]{4}(?: *\d){10,24}\b/.test(s);
  const sources=new Map<string,Set<number>>();
  pages.forEach(({id,source,info},i)=>{
   if(info?.ocr||info?.error)return;
   for(const row of source.split('\n')){
-   if(!account(row)||row.includes('|'))continue;
+   if(row.includes('|')||(!account(row)&&!registry.test(row)))continue;
    const key=id+'\n'+compact(row);
    const seen=sources.get(key)||new Set<number>();seen.add(i);sources.set(key,seen);
   }
  });
  return pages.map(p=>{
-  if(!p.info?.ocr||!p.source.includes('|'))return p;
+  if(!p.info?.ocr||p.info.error)return p;
+  let vatMatched=false,initialMatched=false;
   const source=p.source.split('\n').map(line=>{
+   if(p.id && registry.test(line) && vatArtifact.test(line)){
+    const candidate=line.replace(vatArtifact,'$1');
+    const repeats=sources.get(p.id+'\n'+compact(candidate));
+    if(repeats&&repeats.size>=2){vatMatched=true;return candidate}
+   }
    if(!account(line)||!/\|(?=\.\p{Lu}\.)/u.test(line))return line;
    const other=line.replace(/\|(?=\.\p{Lu}\.)/gu,'I');
    const evidence=sources.get(p.id+'\n'+compact(other));
-   return evidence&&evidence.size>=2?other:line;
+   if(evidence&&evidence.size>=2){initialMatched=true;return other}
+   return line;
   }).join('\n');
-  return source===p.source?p:{...p,source,info:{...p.info,repeated:true}};
+  return source===p.source?p:{...p,source,info:{...p.info,repeated:initialMatched||p.info.repeated,vatMatched:vatMatched||p.info.vatMatched}};
  });
 }
 // Compare the numeric multiset, retaining repeated values and minus signs.
@@ -472,6 +483,8 @@ function review(source:string,translated:string,to:string,info:any={}){
  if(missing.length)notes.push('Възможен непреведен текст на редове '+missing.slice(0,12).join(', ')+'. Свери и редактирай преди износ.');
  if(info.ocr)notes.push('OCR'+(info.confidence?' · '+info.confidence+'%':'')+'. Свери имената и номерата с изображението.');
  if(info.repeated)notes.push('Разчетеният инициал е сверен с повтарящия се банков ред в същия файл. Провери изписването.');
+ if(info.vatMatched)notes.push('Коригирана е излишна буква O в ДДС номера по еднакви редове с регистрационен номер в същия файл. Свери с оригинала.');
+ if(/\bNLO\d{4}\.\d{2}\.\d{3}\.B\d{2}\b/i.test(source))notes.push('Съмнителен ДДС номер. Свери буквата O след NL с оригинала.');
  if(info.vat)notes.push('Свери ДДС номера. Разчетени са сходни символи по контурите.');
  if(info.vector)notes.push('Възстановени векторни знаци за евро. Свери сумите.');
  if(info.error)notes.push(info.error);
@@ -769,9 +782,9 @@ const tradeTerms:Record<string,string>={
  'aanneemsom schilderwerk':'Договорена сума за бояджийски работи','aanneemsom schilderswerk':'Договорена сума за бояджийски работи',
  'aanneemsom stucwerk':'Договорена сума за мазилки и шпакловки','aanneemsom kluswerk':'Договорена сума за ремонтни дейности',
  'aanneemsom':'Договорена сума','schilderwerk':'Бояджийски работи','schilderswerk':'Бояджийски работи','kluswerk':'Ремонтни дейности','stucwerk':'Мазилки и шпакловки',
- 'binnen pasta':'вътрешно, със шпакловъчна паста','buiten daklijst':'външен покривен корниз','kaal maken':'премахване на старото покритие','meerwerk':'допълнителни работи',
+ 'binnen pasta':'вътрешни работи със шпакловъчна паста','buiten daklijst':'външен покривен корниз','kaal maken':'премахване на старото покритие','meerwerk':'допълнителни работи',
  'extra werk':'допълнителна работа','xtr':'допълнително (XTR)','reparaties':'ремонти','project':'Обект','locatie':'Местоположение','werkzaamheden':'Дейности','verrichte werkzaamheden':'Извършени дейности',
- 'kosten materialen':'Разходи за материали','materialen':'Материали','doorbelaste parkeerkosten':'Префактурирани разходи за паркиране','toeslagenaffaire':'скандалът с детските надбавки',
+ 'voorschot, materialen':'Аванс за материали','kosten materialen':'Разходи за материали','materialen':'Материали','doorbelaste parkeerkosten':'Префактурирани разходи за паркиране','toeslagenaffaire':'случаят с помощите за отглеждане на деца',
  'etage':'етаж','buiten':'отвън','km':'км','bg':'партер','kvk':'Търговска камара (KvK) №','bank':'Банка','silikon':'силикон','factuur nummer':'Номер на фактура',
  'week':'Седмица','nummer':'Номер','datum':'Дата','nederland':'Нидерландия','belgië':'Белгия','prijs per stuk':'Единична цена'
 };
@@ -792,7 +805,7 @@ function structured(source:string){
    .replace(/\b(?:Locatie:?\s+Werkzaamheden:?)/gi,'Местоположение    •    Дейности')
    .replace(/\bBeschrijving\s+Totaal\b/gi,'Описание    •    Общо')
    .replace(/\b(BTW[ -]nummer|BTW verlegd|Totaal (?:excl|incl)\.? btw)\b/gi,m=>glossary(m).text)
-   .replace(/[ \t]+(?=Aanneemsom|Doorbelaste parkeerkosten|Verrichte werkzaamheden|Kosten materialen)/gi,' — ');
+   .replace(/[ \t]+(?=Aanneemsom|Doorbelaste parkeerkosten|Verrichte werkzaamheden|Kosten materialen|Voorschot, Materialen)/gi,' — ');
  text=glossary(text.replace(termExp,m=>tradeTerms[m.toLowerCase()])).text;
  if(!special&&/\p{Script=Latin}{2}/u.test(text))return null;
  // Only literal invoice fields, names and locations pass the fast path.
