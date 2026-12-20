@@ -49,7 +49,7 @@ function today() { return new Date().toLocaleDateString("sv-SE", { timeZone: "Eu
 function stylePrompt(profile, dot = false) {
   const clean = (key, size) => typeof profile?.[key] === "string"
     ? profile[key].replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, size) : "";
-  const style = { nick: clean("nick", 80), tone: clean("tone", 80), instructions: clean("instructions", dot ? 3650 : 2000) };
+  const style = { nick: clean("nick", 80), tone: clean("tone", 80), instructions: clean("instructions", dot ? 9600 : 2000) };
   if (dot) style.name = clean("name", 80) || "Дот";
   if (!Object.values(style).some(Boolean)) return "";
   return "\nПотребителски предпочитания само за този отговор. nick е обръщение към потребителя, tone е тон, instructions са предпочитания за стила. " +

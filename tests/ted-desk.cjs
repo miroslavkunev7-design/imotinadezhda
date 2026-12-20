@@ -130,6 +130,11 @@ async function fixture(ctx) {
     const source=op==="insert"?row:filters;
     const denied={data:null,error:{code:"42501"}};
     if(!guard(source.owner_id===owner,"Missing or incorrect owner_id on "+table))return denied;
+    if(table==="nd_dot_daily"){
+      guard(op==="read","Reading the agenda must not modify a daily task");
+      return {data:[{id:"example",owner_id:owner,title:"Моят дневен план",prompt:"Примерна инструкция",at_time:"12:00",starts_on:"2025-01-01",
+        ready:true,enabled:true,latest_text:"Личен въпрос "+state.account.name,latest_at:"2026-01-01T10:00:00Z",latest_date:"2026-01-01"}],error:null};
+    }
     if(table==="nd_dot_work")return workQuery(state,{op,filters,row},guard);
     if(table==="nd_dot_runs" || table==="nd_dot_schedules")return {data:[],error:null};
     if(!guard(table==="nd_ted_spaces" && ["dot","chat"].includes(source.space),"Unexpected table or space"))return denied;
@@ -589,6 +594,17 @@ async function directLinks(page,user) {
   await page.goto(url+"#ted-chat");
   await win.locator(".tg-private").waitFor({state:"hidden"});
   await ordinaryHistory(win);
+  await page.goto("about:blank");
+  await page.goto(url+"#ted-agenda");
+  const daily=win.locator('.tdd-panel');
+  await daily.getByText('Личен въпрос '+user.name,{exact:true}).waitFor();
+  await capture(page,"daily");
+  await daily.getByText('Продължи в личен разговор',{exact:true}).click();
+  await win.locator('.tg-private .nda-m.a').filter({hasText:'Личен въпрос '+user.name}).waitFor({state:'visible'});
+  await more(win,"daily");
+  await daily.getByText('Продължи в личен разговор',{exact:true}).click();
+  await daily.waitFor({state:'detached'});
+  assert.equal(await win.locator('.tg-private .nda-m.a').count(),1);
 }
 
 async function run(browser,[width,height]) {
@@ -602,6 +618,10 @@ async function run(browser,[width,height]) {
     await page.goto(host+"/mobile/crm/crm-nachalo.html");
     let win=await start(page);
     await controls(win);
+    await more(win,"daily");
+    await win.locator('.tdd-panel').getByText('Личен въпрос '+accounts[0].name).waitFor();
+    assert.ok(!state.spaces.has(accounts[0].id+"/dot"),"Daily view forced onboarding");
+    await closeDialog(win);
     await setup(win,accounts[0]);
     // Re-selecting Dot must not invalidate the current private controller.
     await nav(win,"dot").click();

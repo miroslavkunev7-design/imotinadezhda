@@ -665,6 +665,7 @@ function tgSettings(root, ctx, section) {
     const count=tdaNode(bar,'span','muted');
     count.setAttribute('role','status');
     tdaButton(bar,'Фонова работа',()=>ctx.open('queue'));
+    tdaButton(bar,'Ежедневни задачи',()=>ctx.open('daily'));
     tdaButton(bar,'Рутинни задачи',()=>ctx.open('routines'));
     const list=tdaNode(box,'div','stack');
     async function change(target,fn) {
@@ -836,6 +837,214 @@ function tgSettings(root, ctx, section) {
       }
     });
     tdaResults(page,ctx);
+  }
+
+  // Ежедневният график е достъпен с личната CRM сесия преди настройката на Dot.
+  function dotDailyView(root,source) {
+    const ctx=tdaPrivateView(root,source);
+    if(!ctx) return;
+    const owner=ctx.userKey;
+    const fields='id,owner_id,title,prompt,at_time,starts_on,ends_on,enabled,ready,details,latest_at,latest_text,latest_date,cadence,second_time,kind,last_status,checked_at,rules';
+    const calendar=new Intl.DateTimeFormat('sv-SE',{
+      timeZone:'Europe/Sofia',year:'numeric',month:'2-digit',day:'2-digit'
+    });
+    const page=tdaNode(root,'div','page');
+    page.classList.add('tdd-panel');
+    const {box,row}=tdaSection(page,'Моят график');
+    const refresh=tdaButton(row,'Обнови',()=>load());
+    const notice=tdaMessage(box,'Зареждане…');
+    const common=tdaNode(box,'details','daily-rules');
+    common.hidden=true;
+    tdaNode(common,'summary','summary','Общи правила за изпълнение');
+    const rules=tdaNode(common,'div','text');
+    const list=tdaNode(box,'div','stack');
+    list.classList.add('tdd-list');
+    const states={
+      active:'Активна',paused:'На пауза',ended:'Приключила',blocked:'Нужна връзка'
+    };
+    const flexible=new Set(['campaign','audit','matches','shops']);
+    const outcomes={
+      done:'Изпълнено',partial:'Частично изпълнено',running:'В ход',
+      waiting:'Изчаква',blocked:'Блокирано',failed:'Неуспешно'
+    };
+    let records=[],busy=false;
+    function current() {
+      if(!root.contains(page)) return false;
+      if(ctx.isOwner()) return true;
+      records=[];
+      page.remove();
+      return false;
+    }
+    function day(value) {
+      return value?value.split('-').reverse().join('.'):'';
+    }
+    function status(item) {
+      if(item.ends_on && item.ends_on<calendar.format(Date.now())) return 'ended';
+      if(item.ready!==true) return 'blocked';
+      return item.enabled?'active':'paused';
+    }
+    function allowed(item) {
+      return item.ready===true && status(item)!=='ended';
+    }
+    function info(text,bad=false) {
+      notice.className=bad?'tda-alert':'tda-muted';
+      notice.textContent=text;
+    }
+    function lock(value) {
+      busy=value;
+      refresh.disabled=value;
+      list.setAttribute('aria-busy',String(value));
+      tdaBusy(list,value);
+    }
+    async function readOrToggle(item) {
+      if(!ctx.db?.from) throw new Error('unavailable');
+      const table=ctx.db.from('nd_dot_daily');
+      const query=item
+        ?table.update({enabled:!item.enabled}).eq('id',item.id).eq('owner_id',owner).select(fields)
+        :table.select(fields).eq('owner_id',owner).order('at_time',{ascending:true});
+      const {data,error}=await query;
+      if(!current()) return;
+      if(error || !Array.isArray(data)) {
+        throw new Error(['42501','PGRST301'].includes(error?.code)?'forbidden':'unavailable');
+      }
+      if(data.some(r=>!r?.id || r.owner_id!==owner)) throw new Error('forbidden');
+      if(item && (data.length!==1 || data[0].id!==item.id || data[0].enabled!==!item.enabled)) {
+        throw new Error('unconfirmed');
+      }
+      return data;
+    }
+    async function load(item) {
+      if(busy || !current()) return;
+      if(item && (!records.includes(item) || !allowed(item))) {render();return;}
+      lock(true);
+      info(item?'Записване…':'Зареждане…');
+      try {
+        const data=await readOrToggle(item);
+        if(!current()) return;
+        records=item?records.map(r=>r.id===item.id?data[0]:r):data;
+        render(item?.id);
+      } catch(e) {
+        if(!current()) return;
+        if(e.message==='forbidden') {
+          records=[];render();
+          info('Нямаш достъп до този график. Провери профила си.',true);
+        } else if(item) {
+          info('Промяната не е потвърдена. Обнови списъка и провери статуса.',true);
+        } else {
+          info(records.length?'Обновяването не успя. Виждаш последните заредени данни.':'Не успях да заредя ежедневните задачи. Опитай пак с „Обнови“.',true);
+        }
+      } finally {
+        if(current()) lock(false);
+      }
+    }
+    async function reply(item) {
+      if(busy || !current() || !records.includes(item)) return;
+      lock(true);
+      try {
+        await ctx.dailyReply(item);
+      } catch {
+        if(current()) info('Личният разговор не се отвори. Опитай отново.',true);
+      } finally {
+        if(current()) lock(false);
+      }
+    }
+    function schedule(head,item) {
+      const first=item.at_time?.slice(0,5);
+      const second=item.second_time?.slice(0,5);
+      const hourly=item.cadence==='hourly';
+      const twice=item.cadence==='twice';
+      let label=first;
+      if(hourly) label='Всеки час';
+      else if(twice && second) label=first+' и '+second;
+      else if(flexible.has(item.kind)) label='Около '+first;
+      const clock=tdaNode(head,hourly||twice?'span':'time','daily-time',label);
+      if(!hourly && !twice) clock.dateTime=item.at_time;
+      if(!item.cadence) tdaNode(clock,'span','muted','София');
+      if(twice && !second) tdaNode(clock,'span','alert','Липсва вторият час');
+    }
+    function outcome(card,item) {
+      if(item.last_status===undefined && !item.checked_at) return;
+      const status=Object.hasOwn(outcomes,item.last_status)?item.last_status:'unknown';
+      const section=tdaNode(card,'div','daily-outcome');
+      section.dataset.lastStatus=status;
+      const heading=tdaNode(section,'div','row');
+      tdaNode(heading,'strong','daily-label','Последно изпълнение');
+      const value=tdaNode(heading,'span','daily-state');
+      // Само изрично потвърденото изпълнение получава зелена отметка.
+      if(status==='done') tdaNode(value,'span','daily-check','✓').setAttribute('aria-hidden','true');
+      tdaNode(value,'span','daily-status',outcomes[status]||'Няма отчетен статус');
+      const stamp=tdaTime(item.checked_at);
+      if(stamp) tdaNode(section,'span','muted','Проверка · '+stamp);
+    }
+    function result(card,item) {
+      if(!item.latest_text?.trim()) return;
+      const panel=tdaNode(card,'div','daily-result');
+      tdaNode(panel,'strong','daily-label','Последен резултат');
+      const stamp=tdaTime(item.latest_at) || day(item.latest_date);
+      if(stamp && (!item.checked_at || item.latest_at!==item.checked_at)) tdaNode(panel,'span','muted',stamp);
+      const content=tdaNode(panel,'div','text',item.latest_text);
+      if(item.latest_text.length>240 || item.latest_text.split('\n').length>5) {
+        content.classList.add('tdd-preview');
+        const expand=tdaButton(panel,'Покажи целия резултат',()=>{
+          const short=content.classList.toggle('tdd-preview');
+          expand.setAttribute('aria-expanded',String(!short));
+          expand.textContent=short?'Покажи целия резултат':'Свий резултата';
+        },'daily-expand');
+        expand.setAttribute('aria-expanded','false');
+      }
+      tdaButton(panel,'Продължи в личен разговор',()=>reply(item),'primary');
+    }
+    function render(focusId) {
+      const open=new Set();
+      const expanded=new Set();
+      for(const entry of list.children) {
+        if(entry.querySelector('details[open]')) open.add(entry.dataset.id);
+        if(entry.querySelector('[aria-expanded="true"]')) expanded.add(entry.dataset.id);
+      }
+      list.replaceChildren();
+      // Получаваме правилата с всяко задание, но ги показваме само веднъж.
+      const uniqueRules=new Set(records.map(r=>r.rules?.trim()).filter(Boolean));
+      rules.textContent=[...uniqueRules].join('\n\n');
+      common.hidden=!rules.textContent;
+      if(common.hidden) common.open=false;
+      if(!records.length) {info('Нямаш ежедневни задачи.');return;}
+      const total=records.filter(r=>status(r)==='active').length;
+      const zone=records.some(r=>r.cadence)?' · Всеки ден по софийско време':'';
+      info('Активни · '+total+' от '+records.length+zone);
+      for(const item of records) {
+        const card=tdaNode(list,'article','item');
+        card.dataset.id=item.id;
+        if(item.kind) card.dataset.kind=item.kind;
+        const head=tdaNode(card,'div','row');
+        schedule(head,item);
+        const state=status(item);
+        const badge=tdaNode(head,'span','badge',states[state]);
+        badge.dataset.state=state;
+        tdaNode(card,'h4','title',item.title);
+        const dates=[];
+        if(item.starts_on) dates.push('От '+day(item.starts_on));
+        if(item.ends_on) dates.push((dates.length?'до ':'До ')+day(item.ends_on)+' включително');
+        if(dates.length) tdaNode(card,'div','muted',dates.join(' '));
+        outcome(card,item);
+        if(item.details?.trim()) {
+          const notes=tdaNode(card,'div','daily-notes');
+          tdaNode(notes,'strong','daily-label','Данни и проверки');
+          tdaNode(notes,'div','text',item.details);
+        }
+        const detail=tdaNode(card,'details','details');
+        detail.open=open.has(item.id);
+        tdaNode(detail,'summary','summary','Пълно задание');
+        tdaNode(detail,'div','text',item.prompt);
+        result(card,item);
+        if(expanded.has(item.id)) card.querySelector('.tda-daily-expand')?.click();
+        if(allowed(item)) {
+          const controls=tdaNode(card,'div','buttons');
+          const toggle=tdaButton(controls,item.enabled?'Пауза':'Възобнови',()=>load(item));
+          if(focusId===item.id) toggle.focus({preventScroll:true});
+        }
+      }
+    }
+    load();
   }
 
   // Обръщаме софийския час към UTC независимо от часовата зона на устройството.
@@ -2219,7 +2428,8 @@ function privateThread(root,ctx,thread,temporary) {
   }
   const shortcuts=[
     ['library','Хранилище','library'],['folder','Проекти','projects'],
-    ['image','Изображения','images'],['clock','Рутинни задачи','routines'],
+    ['image','Изображения','images'],['clock','Ежедневни задачи','daily'],
+    ['clock','Рутинни задачи','routines'],
     ['computer','Компютър на Dot','computer'],['queue','Фонова работа','queue'],
     ['tools','Умения на Dot','skills'],['branch','Приложения','apps'],['folder','GitHub','repository'],
     ['activity','Активност на Dot','activity'],['search','Търсене','search'],
@@ -2480,7 +2690,7 @@ function privateThread(root,ctx,thread,temporary) {
         isOwner:()=>principal()&&active===viewId,
         token,fmt,fileData,model:()=>profile?.model||(!profile?bridge.model:''),
         personal:()=>profile?{name:profile.name,nick:profile.nick,tone:profile.tone,instructions:
-          [profile.instructions,dot().projects.find(p=>p.id===data.projectId)?.instructions,profile.note].filter(Boolean).join('\n').slice(0,3650)}:{},
+          [data.dailyInstructions,profile.instructions,dot().projects.find(p=>p.id===data.projectId)?.instructions,profile.note].filter(Boolean).join('\n').slice(0,9600)}:{},
         canSend:()=>principal()&&!stores[k]?.conflict,
         save:()=>{data.at=Date.now();changed();return k==='dot'?write(k):Promise.resolve(true)},
         createTask:text=>{
@@ -2522,6 +2732,30 @@ function privateThread(root,ctx,thread,temporary) {
       remind:text=>dotRoutines(panel('Рутинни задачи'),context(),text||''),
       exportTasks:()=>{if(isDot()&&principal())exportFile(JSON.stringify({tasks:dot().tasks},null,2),'Dot-tasks.json')},
       computer:url=>{if(isOwner())dotComputer(url)},
+      dailyReply:async entry=>{
+        if(!isOwner()||privateBusy()||entry.owner_id!==currentUser||!entry.latest_text)return;
+        // Enter the personal conversation only after its owner has finished setup.
+        await enterDot(()=>{
+          if(!isOwner()||!isDot()||privateBusy())return;
+          const key=entry.kind==='evening'?entry.id:entry.id+'@'+entry.latest_date;
+          let t=dot().threads.find(item=>item.dailyKey===key);
+          if(!t){
+            t=fresh();
+            t.dailyKey=key;
+            t.title=titleFrom(entry.kind==='evening'?entry.title:entry.title+' · '+entry.latest_date.split('-').reverse().join('.'));
+            dot().threads.unshift(t)
+          }
+          t.dailyInstructions=[entry.rules,entry.prompt].filter(Boolean).join('\n\n');
+          const delivery=entry.latest_at||entry.latest_date;
+          if(t.dailyLatest!==delivery){
+            t.messages.push({role:'assistant',text:entry.latest_text,at:Date.parse(entry.latest_at)||Date.now()});
+            t.dailyLatest=delivery;
+            t.at=Date.now();
+          }
+          t.archived=false;
+          pickThread('dot',t.id);
+        })
+      },
       legacy:tab=>{closePanel();bridge.legacy(tab)},
       save:()=>{dim();changed();return write('chat')},
       addTask:v=>{
@@ -2559,6 +2793,7 @@ function privateThread(root,ctx,thread,temporary) {
     const rules=input(form,'Лични инструкции',profile?.instructions||'','instructions',3,1500);
     rules.placeholder='Как да работи с теб и какво да следи…';
     const submit=node(form,'button','tg-primary',profile?'Запази промените':'Създай моя Dot');submit.type='submit';
+    if(!profile)row(form,'clock','Моите ежедневни задачи',()=>open('daily'),'Провери личния си график');
     if(!profile)row(form,'computer','Отвори личния браузър',()=>dotComputer('',form),'Можеш да влезеш в своите сайтове и преди да запазиш настройките.');
     form.onsubmit=async e=>{
       e.preventDefault();if(!principal()||!name.value.trim()||submit.disabled)return;
@@ -2761,6 +2996,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(v==='tools')return toolView();
     if(!principal()||!chat()){toast('Изчаква се връзка с профила.');connect();return}
     if(['activity','routines','profile','library','images','notes','skills','computer','queue','repository'].includes(v)&&!isDot())return enterDot(v);
+    if(v==='daily')return dotDailyView(panel('Ежедневни задачи'),context());
     if(v==='queue')return dotQueue(panel('Фонова работа'),context(),prefill);
     if(v==='computer')return dotComputer();
     if(v==='repository')return projects('dot');
@@ -2796,6 +3032,7 @@ function privateThread(root,ctx,thread,temporary) {
     const tl=(ic,label,key)=>row(side,ic,label,()=>open(key),'',key);
     tl('new','Нов чат','new');tl('search','Търсене','search');tl('temporary','Временен чат','temp');
     const dbtn=tl('activity',dot()?.profile?.name||'Dot','dot');dbtn.prepend(Object.assign(document.createElement('span'),{innerHTML:avatar(dot()?.profile)}));el(dbtn,'.tg-icon').remove();
+    tl('clock','Ежедневни задачи','daily');
     if(isDot()){tl('task','Активност','activity');tl('queue','Фонова работа','queue');tl('computer','Моят компютър','computer');tl('branch','Приложения','apps');tl('tools','Умения на Dot','skills');tl('lock','Лична памет','notes');tl('clock','По график','routines');tl('library','Хранилище','library');tl('user','Профил на Dot','profile')}
     else tl('tools','Инструменти','tools');
     if(data){
@@ -2963,13 +3200,16 @@ function privateThread(root,ctx,thread,temporary) {
     if(!win.hidden){firstOpen=true;connect()}
     async function linked(initial){
       const hash=initial===true?bridge.initialChatLink:location.hash;
-      if(!['#ted-chat','#ted-dot'].includes(hash))return;
+      if(!['#ted-chat','#ted-dot','#ted-agenda'].includes(hash))return;
       // A direct link must never cover the CRM sign-in screen.
       try{await window.ND.ready()}catch{return}
       if(!alive||!window.ND?.user?.id)return;
       if(win.hidden)fab.click();
       if(!win.classList.contains('tg-full'))full();
-      if(hash==='#ted-dot')enterDot();else connect().then(()=>switchTo('chat'));
+      if(hash==='#ted-agenda'){
+        const id=serial;await connect();
+        if(id===serial&&principal()&&!win.hidden)open('daily');
+      }else if(hash==='#ted-dot')enterDot();else connect().then(()=>switchTo('chat'));
     }
     addEventListener('hashchange',linked);linked(true);size();changed()
   }

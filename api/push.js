@@ -10,9 +10,20 @@ const crypto = require("crypto");
 const webpush = require("./_vendor/web-push.min.js");
 const SB_URL = SBENV.url();
 const SB_KEY = SBENV.anon();
-const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const SR = () => SBENV.serviceRole();
 const SITE = "https://imotinadezhda.bg";
-const PUB = () => process.env.VAPID_PUBLIC_KEY || "", PRIV = () => process.env.VAPID_PRIVATE_KEY || "", SUBJ = () => process.env.VAPID_SUBJECT || SITE;
+// Preserve the pair used for the CRM subscriptions. Never mix key pairs or
+// select the older CRM credentials when deployed for another configuration.
+function vapidEnv(){
+  const env=process.env;
+  const full=env.VAPID_PUBLIC_KEY?.trim() && env.VAPID_PRIVATE_KEY?.trim();
+  const previous=!full && env.ND_CRM_USE_SITE_CONFIG==="1" &&
+    env.IMNAD_LEGACY_VAPID_PUBLIC_KEY?.trim() && env.IMNAD_LEGACY_VAPID_PRIVATE_KEY?.trim();
+  const prefix=previous?"IMNAD_LEGACY_":"";
+  const key=name=>String(env[prefix+"VAPID_"+name]||"").trim();
+  return {pub:key("PUBLIC_KEY"),priv:key("PRIVATE_KEY"),subject:key("SUBJECT")||SITE};
+}
+const PUB=()=>vapidEnv().pub, PRIV=()=>vapidEnv().priv, SUBJ=()=>vapidEnv().subject;
 const SECRET = () => process.env.PUSH_SECRET || process.env.CRON_SECRET || PRIV();
 const ESCALATE_MIN = 10, TZ = "Europe/Sofia";
 const TYPE_BG = { meeting: "Среща", viewing: "Оглед", bank: "Банка", documents: "Документи", deal: "Сделка", team: "Екипна среща", task: "Задача", call: "Разговор", video: "Онлайн среща", other: "Събитие" };

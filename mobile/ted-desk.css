@@ -868,6 +868,88 @@ html body .tgs-shell {
 }
 @media (max-width:440px) {.tda-page .tda-buttons .tda-button {flex:1 1 auto}.tda-page .tda-button {font-size:13px;padding:9px 12px}}
 
+/* Personal daily schedule in Ted. */
+.tdd-panel .tdd-list:empty {display:none}
+.tdd-panel .tda-item {gap:10px}
+.tdd-panel .tda-title {margin:0;color:var(--tda-ink)}
+.tdd-panel .tda-daily-time {
+  display:inline-flex;
+  align-items:baseline;
+  gap:7px;
+  color:var(--tda-wine);
+  font-size:21px;
+  font-weight:650;
+  line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+.tdd-panel .tda-daily-time .tda-muted {font-weight:450}
+.tdd-panel .tda-badge[data-state="active"] {background:var(--tda-wine);color:#fff}
+.tdd-panel .tda-badge[data-state="paused"] {color:var(--tda-muted);background:#f4edef}
+.tdd-panel .tda-badge[data-state="ended"] {background:#fff;box-shadow:inset 0 0 0 1px var(--tda-line)}
+.tdd-panel .tda-badge[data-state="blocked"] {color:#991232;background:#fce5ea}
+.tdd-panel .tda-daily-label {font-size:13px;font-weight:650;color:var(--tda-wine)}
+.tdd-panel .tda-daily-notes,.tdd-panel .tda-daily-result {display:flex;flex-direction:column;gap:6px}
+.tdd-panel .tda-daily-notes {padding:12px;border-radius:14px;background:var(--tda-tint);font-size:14px}
+.tdd-panel .tda-details {border-block:1px solid var(--tda-line)}
+.tdd-panel .tda-details .tda-text {padding:4px 0 12px}
+.tdd-panel .tda-text {color:var(--tda-ink);word-break:normal;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.tdd-panel .tda-daily-result {
+  background:#fff;
+  border-inline-start:3px solid var(--tda-wine);
+  padding:4px 0 4px 12px;
+}
+.tdd-panel .tdd-preview {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.tdd-panel .tda-button.tda-daily-expand {
+  min-height:36px;
+  border:0;
+  background:transparent;
+  padding:5px 0;
+  text-decoration:underline;
+  text-underline-offset:4px;
+  align-self:flex-start;
+}
+.tdd-panel .tda-daily-result .tda-primary {align-self:flex-start;margin-top:5px;max-width:100%}
+.tdd-panel .tda-item > .tda-buttons {justify-content:flex-end}
+.tdd-panel .tda-daily-rules {
+  padding:0 12px;
+  background:var(--tda-tint);
+  border:1px solid var(--tda-line);
+  border-radius:14px;
+}
+.tdd-panel .tda-daily-rules .tda-summary {padding-block:11px}
+.tdd-panel .tda-daily-rules .tda-text {padding:2px 0 12px;line-height:1.55}
+.tdd-panel .tda-daily-outcome {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  padding-block:8px;
+  border-block-start:1px solid var(--tda-line);
+}
+.tdd-panel .tda-daily-outcome .tda-row {gap:5px 10px}
+.tdd-panel .tda-daily-state {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:var(--tda-muted);
+  font-size:14px;
+  font-weight:600;
+}
+.tdd-panel [data-last-status="done"] .tda-daily-state {color:#11633e}
+.tdd-panel :is([data-last-status="blocked"],[data-last-status="failed"]) .tda-daily-state {color:#991232}
+.tdd-panel :is([data-last-status="partial"],[data-last-status="running"]) .tda-daily-state {color:var(--tda-wine)}
+.tdd-panel .tda-daily-check {
+  display:inline-grid;
+  place-items:center;
+  width:20px;
+  height:20px;
+  border-radius:50%;
+  background:#e2f5ea;
+  color:#11633e;
+  font-weight:800;
+  line-height:1;
+}
+.tdd-panel .tda-daily-time {flex-wrap:wrap}
+
 /* Private background jobs in Dot. */
 .tdq-panel .tda-box > p {margin:0;max-width:65ch}
 .tdq-panel .tda-box > .tda-row:not(:first-child) {border-block-start:1px solid var(--tda-line);padding-block-start:10px}
