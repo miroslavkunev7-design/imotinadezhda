@@ -68,7 +68,7 @@ async function folder(session,parent,key,name) {
   if(file.appProperties?.ndTed!==tag)fail("drive_private");
   return file.id;
 }
-function payload(ad,images) {
+function payload(ad,images,originalUnits=false) {
   if(!/^[a-zA-Z0-9]{1,128}$/.test(ad?.id||"")||!ad.site||!ad.url||!ad.title||!ad.ownerEvidence||
      !ad.description?.trim()||!/^\d{8,9}$/.test(String(ad.phone||"").replace(/\D/g,"").replace(/^(?:00359|359|0)/,""))||
      !["Бургас","Шумен"].includes(ad.city)||!Array.isArray(images)||!images.length)fail("drive_incomplete");
@@ -81,8 +81,8 @@ function payload(ad,images) {
   });
   const bytes=Buffer.from([ad.title,[ad.city,ad.hood].filter(Boolean).join(", "),
     ad.deal==="rent"?"Под наем":ad.deal==="sale"?"Продажба":"",
-    "Източник – "+ad.site+" · "+ad.id,ad.url,"Цена – "+(ad.price?ad.price+" €":"не е посочена"),
-    ad.area?"Площ – "+ad.area+" кв.м":"","Телефон – "+ad.phone,ad.ownerEvidence||"",
+    "Източник – "+ad.site+" · "+ad.id,ad.url,"Цена – "+(ad.price?ad.price+(originalUnits?"":" €"):"не е посочена"),
+    ad.area?"Площ – "+ad.area+(originalUnits?"":" кв.м"):"","Телефон – "+ad.phone,ad.ownerEvidence||"",
     "",ad.description||"",""].join("\n"));
   files.push({name:"Обява.txt",mimeType:"text/plain",bytes,digest:hash(bytes),key:"listing"});
   return files;
@@ -150,12 +150,16 @@ async function planRepair(ctx,ad,originals,images,access,folderId) {
   const before=payload(ad,originals),after=payload(ad,images);
   if(before.length!==after.length||before.some((part,i)=>part.name!==after[i].name))
     fail("drive_incomplete");
+  // The initial release omitted the currency and unit suffixes in Обява.txt.
+  // Compare exact bytes for both editions, never update the text file.
+  const legacy=payload(ad,originals,true).at(-1);
   const folders=archive(ad);
   const check=(file,index,final=false)=>{
     const part=after[index];
     privateFile(file,folderId,part.mimeType);
     if(file.name!==part.name||file.appProperties?.ndTed!==part.key)fail("drive_private");
     // A previous attempt may have completed some PATCHes before losing its response.
+    if(part.key==="listing"&&file.sha256Checksum===legacy.digest&&String(file.size)===String(legacy.bytes.length))return true;
     const complete=file.sha256Checksum===part.digest;
     const expected=complete||final?part:before[index];
     if(file.sha256Checksum!==expected.digest||String(file.size)!==String(expected.bytes.length))

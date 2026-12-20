@@ -230,3 +230,13 @@ for(const cause of ["sharedPath","lostCRM"])test(cause+" preserves uncertain old
   assert.equal(storage.size,3);
   assert.ok(!observed.includes("cleanup"));
 });
+test("an original Ted archive without unit suffixes permits photo repair only",async()=>{
+  const text=Buffer.from([ad.title,ad.city+", "+ad.hood,"Продажба","Източник – "+ad.site+" · "+ad.id,ad.url,
+    "Цена – "+ad.price,"Площ – "+ad.area,"Телефон – "+ad.phone,ad.ownerEvidence,"",ad.description,""].join("\n"));
+  const doc=files.find(f=>f.name==="Обява.txt");
+  doc.size=String(text.length);doc.sha256Checksum=sha(text);
+  const previous=structuredClone(doc);
+  assert.equal((await repair()).redacted,1);
+  assert.deepEqual(doc,previous);
+  assert.deepEqual(observed,["commit","stage","drive","crm","cleanup"]);
+});
