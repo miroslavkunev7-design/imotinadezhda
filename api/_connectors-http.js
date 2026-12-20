@@ -117,7 +117,7 @@ async function handle(req, res, opts) {
     body = req.body;
   }
   const action = options.action || actionOf(req, body);
-  if (["connector_token","connector_probe","oauth_revoke"].includes(action) && req.method!=="POST") {
+  if (["connector_exec","connector_token","connector_probe","oauth_revoke"].includes(action) && req.method!=="POST") {
     return send(res,405,{ok:false,error:"post_required"});
   }
   if (action === "github_webhook") return handleWebhook(req, res, raw);

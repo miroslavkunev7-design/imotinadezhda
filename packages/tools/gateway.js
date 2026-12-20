@@ -657,13 +657,17 @@ async function finishOAuth(ctx, input) {
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.access_token) return { ok: false, error: "oauth_exchange_failed" };
+    const suite = rec.mode==="dot" && rec.provider==="google";
+    const scopes = String(j.scope || "").split(/[ ,]+/).filter(Boolean);
+    const granted = suite ? require("../connectors/google-suite.js").granted(scopes) : null;
+    if (suite && !granted.length) return {ok:false,error:"google_permissions_missing"};
     tokens = {
       access_token: j.access_token,
       refresh_token: j.refresh_token || "",
       token_type: j.token_type || "bearer",
       expires_in: j.expires_in || 3600,
-      scopes: String(j.scope || "").split(/[ ,]+/).filter(Boolean),
-      read_only: rec.mode==="dot",
+      scopes, suite,
+      read_only: rec.mode==="dot" && !suite,
       non_expiring: !j.expires_in && !j.refresh_token && (notion || rec.provider==="github"),
       installation_id: rec.mode==="dot" ? "" : src.installation_id || src.installationId || j.installation_id || ""
     };
@@ -673,7 +677,8 @@ async function finishOAuth(ctx, input) {
         const saved=await CORE.rememberGatewayTokens({ tenantId: rec.tenantId, userId: rec.userId }, rec.provider, tokens);
         if (rec.mode==="dot") {
           if (!saved?.ok) return {ok:false,error:"storage_failed"};
-          return {ok:true,connected:true,provider:rec.provider,connector_id:saved.credential.connector_id};
+          return {ok:true,connected:true,provider:rec.provider,connector_id:saved.credential.connector_id,
+            ...(suite ? {granted,offline:!!tokens.refresh_token} : {})};
         }
       }
     } catch (e) { if (rec.mode==="dot") return {ok:false,error:"storage_failed"}; }

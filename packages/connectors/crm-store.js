@@ -60,4 +60,26 @@ async function remove(fetcher, ctx, names) {
   await request(fetcher,queryFor(ctx,names),"DELETE");
   if ((await list(fetcher,ctx,names)).length) throw Error("remove_not_confirmed");
 }
-module.exports = {enabled, list, save, remove};
+
+// Only the latest Google preview remains eligible. No message/file contents or
+// credentials are stored in the pending slot. Its key is outside list().
+async function saveGoogleApproval(fetcher, ctx, value) {
+  const slot = key(ctx,"google") + ":pending";
+  const rows = await request(fetcher,"?on_conflict=key","POST",{key:slot, value},
+    "resolution=merge-duplicates,return=representation");
+  if (rows.length!==1 || rows[0].key!==slot || rows[0].value?.id!==value.id ||
+      rows[0].value?.digest!==value.digest || rows[0].value?.exp!==value.exp)
+    throw Error("approval_not_saved");
+}
+
+// DELETE ... RETURNING is the one-time claim, even on different instances.
+async function claimGoogleApproval(fetcher, ctx, id, digest) {
+  const slot = key(ctx,"google") + ":pending";
+  const rows = await request(fetcher,"?key=eq." + encodeURIComponent(slot) +
+    "&value->>id=eq." + encodeURIComponent(id) +
+    "&value->>digest=eq." + encodeURIComponent(digest),"DELETE");
+  const value = rows[0]?.value;
+  return rows.length===1 && rows[0].key===slot && value?.id===id &&
+    value.digest===digest && Number.isSafeInteger(value.exp) && value.exp>Date.now();
+}
+module.exports = {enabled, list, save, remove, saveGoogleApproval, claimGoogleApproval};

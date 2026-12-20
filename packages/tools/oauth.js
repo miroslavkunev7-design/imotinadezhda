@@ -251,12 +251,14 @@ function restReady() {
 
 async function restNonce(rel, init) {
   if (!restReady()) return { ok: false, missing: true };
-  const url = String(process.env.SUPABASE_URL || process.env.ND_SUPABASE_URL).replace(/\/$/, "");
+  const url = process.env.ND_CRM_USE_SITE_CONFIG === "1" ? require("../../api/_supabase-env.js").url()
+    : String(process.env.SUPABASE_URL || process.env.ND_SUPABASE_URL).replace(/\/$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const r = await fetch(url + "/rest/v1/" + rel, Object.assign({
-    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json", Prefer: "return=representation" },
-    signal: AbortSignal.timeout(4000)
-  }, init || {}));
+  const r = await fetch(url + "/rest/v1/" + rel, {
+    signal: AbortSignal.timeout(4000), redirect: "error", ...init,
+    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json",
+      Prefer: "return=representation", ...init?.headers }
+  });
   const json = await r.json().catch(() => null);
   return { ok: r.ok, json };
 }
@@ -326,7 +328,8 @@ function startConnect(input) {
   const nonce = randomUrl(16);
   const mode = src.mode === "dot" ? "dot" : undefined;
   const readScopes = {drive:"drive.readonly", gmail:"gmail.readonly", calendar:"calendar.events.readonly", contacts:"contacts.readonly"};
-  if (mode && (!Object.hasOwn(PROVIDERS,provider.id) || provider.id==="google" ||
+  if (mode && (!Object.hasOwn(PROVIDERS,provider.id) ||
+      (provider.id==="google" && !require("../connectors/crm-store.js").enabled()) ||
       !clientId(provider.id) || !clientSecret(provider.id))) return {ok:false,error:"not_configured"};
   const redirectUri = allowedRedirect(mode ? defaultRedirect() : src.redirectUri || defaultRedirect());
   if (!redirectUri) return { ok: false, error: "redirect_not_allowed" };
@@ -365,10 +368,15 @@ function startConnect(input) {
   u.searchParams.set("code_challenge", pkce.challenge);
   u.searchParams.set("code_challenge_method", "S256");
   u.searchParams.set("nonce", nonce);
-  const scopes = mode && readScopes[provider.id] ? ["https://www.googleapis.com/auth/"+readScopes[provider.id]]
+  const scopes = mode && provider.id==="google" ? require("../connectors/google-suite.js").requested
+    : mode && readScopes[provider.id] ? ["https://www.googleapis.com/auth/"+readScopes[provider.id]]
     : mode && provider.id==="github" ? ["read:user"] : provider.scopes;
   if (scopes?.length) u.searchParams.set("scope", scopes.join(" "));
   Object.keys(provider.extraAuth || {}).forEach((k) => u.searchParams.set(k, provider.extraAuth[k]));
+  if (mode && provider.id==="google") {
+    u.searchParams.delete("include_granted_scopes");
+    u.searchParams.set("prompt", "select_account consent");
+  }
   return {
     ok: true,
     provider: provider.id,

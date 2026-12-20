@@ -295,7 +295,7 @@ function tgSettings(root, ctx, section) {
     let busy=false;
     const active=()=>root.isConnected && root.contains(personal) && ctx.isOwner();
     const jump=fn=>()=>{ if (active() && !busy) fn(); };
-    pane.append(node('h4','section','Плъгини'),node('p','hint','Избери приложение за четене в личния Dot. За търсене напиши например „@Drive договор“.'),box);
+    pane.append(node('h4','section','Плъгини'),node('p','hint','Избери приложение за личния Dot. В чата пробвай „@Drive договор“ или „@Calendar помощ“.'),box);
     const refreshCore=mountPlugins(box,{active,token,chat:ctx.pluginChat});
     pane.append(node('h4','section','Други връзки'));
     row('Компютърът на Dot','Влизаш в сайта отделно. Входът през браузъра не свързва API.',button('Отвори',jump(()=>ctx.open('computer'))));

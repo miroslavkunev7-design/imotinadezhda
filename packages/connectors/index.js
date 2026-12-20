@@ -61,6 +61,11 @@ function resetConnectors() {
 
 async function rememberGatewayTokens(ctx, provider, tokens) {
   const p = String(provider || "");
+  if (p === "google" && tokens.suite) {
+    if (!require("./crm-store.js").enabled()) return {ok:false,error:"storage_unavailable"};
+    syncDeps();
+    return TOKENS.putTokens(ctx,p,tokens);
+  }
   if (p !== "google" && (tokens.read_only || require("./crm-store.js").enabled())) {
     return TOKENS.putTokens(ctx,p,tokens);
   }
@@ -83,10 +88,21 @@ async function exec(ctx, input) {
   const provider = String(src.provider || src.connector || "").toLowerCase();
   const op = String(src.op || src.operation || src.tool || "").replace(/^[a-z]+\./, "");
   const rawArgs = src.args || src.arguments || {};
-  const args = Object.assign({}, rawArgs);
+  const args = {...rawArgs};
   const approvalId = src.approvalId || src.approval_id || rawArgs.approvalId || rawArgs.approval_id;
   ["action", "provider", "connector", "op", "operation", "tool", "approvalId", "approval_id", "tenantId", "userId"].forEach((k) => { delete args[k]; });
   if (approvalId) args.approvalId = approvalId;
+  if (TOKENS.googleFamily(provider) && require("./crm-store.js").enabled()) {
+    // All write routes, including aliases, must pass the same single-use gate.
+    if (provider==="google") return {ok:false,error:"choose_google_service"};
+    const readOps = {
+      gmail:["read","search"], drive:["read","search","export"],
+      calendar:["list","events","freebusy","free_busy"], contacts:["list"]
+    };
+    if (!readOps[provider].includes(op)) {
+      return require("./google-actions.js").exec(ctx,provider,op,args);
+    }
+  }
   if (EXTRA.ids.includes(provider)) {
     if (op!=="list") return {ok:false,error:"unknown_op"};
     const auth=await TOKENS.ensureAccess(ctx,provider);
@@ -112,6 +128,7 @@ async function exec(ctx, input) {
 
 function envStatus() {
   return {
+    google_suite: require("./crm-store.js").enabled(),
     google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
     github_app: !!(process.env.GITHUB_APP_ID && process.env.GITHUB_PRIVATE_KEY),
     github_oauth: !!(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
@@ -151,7 +168,13 @@ async function probe(ctx, provider, supplied) {
     opts.body=JSON.stringify({page_size:1});
   }
   const r=await deps.fetch(url,opts);
-  const j=r.ok ? await r.json().catch(()=>null) : null;
+  const j=await r.json().catch(()=>null);
+  if (!r.ok && TOKENS.googleFamily(provider)) {
+    const disabled = j?.error?.details?.some?.(v=>v?.reason==="SERVICE_DISABLED") ||
+      j?.error?.errors?.some?.(v=>v?.reason==="accessNotConfigured");
+    return {ok:false,error:disabled?"api_disabled":r.status===403?"permission_denied":r.status===401?"refresh_failed":"probe_failed"};
+  }
+  if (!r.ok) return {ok:false,error:"probe_failed"};
   const valid = provider==="contacts" ? !!j && (Array.isArray(j.connections) || j.totalPeople===0 || j.totalItems===0) : provider==="gmail" ? Number.isFinite(j?.[field]) : Array.isArray(field ? j?.[field] : j);
   return valid ? {ok:true,provider,verified:true} : {ok:false,error:"probe_failed"};
 }

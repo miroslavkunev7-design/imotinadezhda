@@ -7,6 +7,7 @@ const { spawnSync } = require("child_process");
 const OAUTH = require("../tools/oauth.js");
 
 const CRM = require("./crm-store.js");
+const SUITE = require("./google-suite.js");
 const creds = new Map();
 const locks = new Map();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -114,11 +115,42 @@ function rowFromDb(rec) {
   };
 }
 
+// A shared Google grant is stored once. An individual re-login can narrow
+// access for one service without copying the suite's refresh token.
+// Token rotation preserves connected_at, so it cannot change the active account.
+function selectCredential(ctx, rows, provider) {
+  const personal = rows.find(r=>r.provider===provider);
+  if (!SUITE.services.includes(provider)) return personal || null;
+  const shared = rows.find(r=>r.provider==="google");
+  if (!shared) return personal || null;
+  const group = unsealRow(ctx,shared);
+  const single = personal && unsealRow(ctx,personal);
+  const time = t=>Number(t?.connected_at || t?.obtained_at || 0);
+  if (single && time(single)>time(group)) return personal;
+  // Never silently fall back to another account after partial consent.
+  if (!group || !SUITE.capabilities(group.scopes || [],provider,group.read_only).length) return null;
+  return shared;
+}
+
+function crmPublicRows(ctx,rows) {
+  const items=rows.filter(r=>!googleFamily(r.provider)).map(publicRow);
+  for (const service of SUITE.services) {
+    const row=selectCredential(ctx,rows,service);
+    if (!row) continue;
+    const tokens=unsealRow(ctx,row);
+    const scopes=SUITE.serviceScopes(tokens.scopes || [],service);
+    const actions=SUITE.capabilities(scopes,service,tokens.read_only);
+    if (!actions.length) continue;
+    items.push({...publicRow(row),provider:service,scopes,actions,suite:!!tokens.suite});
+  }
+  return items;
+}
+
 async function loadFromDb(ctx, provider) {
   if (CRM.enabled()) {
     const names = googleFamily(provider) && provider !== "google" ? [provider, "google"] : [provider];
     const rows = await CRM.list(deps.fetch,ctx,names);
-    return rows.find(r=>r.provider===provider) || rows.find(r=>r.provider==="google") || null;
+    return selectCredential(ctx,rows,provider);
   }
   if (!ctx || !isUuid(ctx.tenantId) || !isUuid(ctx.userId)) return null;
   const p = canonicalProvider(provider);
@@ -156,7 +188,7 @@ async function loadFromDb(ctx, provider) {
 }
 
 async function listFromDb(ctx) {
-  if (CRM.enabled()) return (await CRM.list(deps.fetch,ctx)).map(publicRow);
+  if (CRM.enabled()) return crmPublicRows(ctx,await CRM.list(deps.fetch,ctx));
   if (!ctx || !ctx.tenantId || !ctx.userId) return [];
   if (isUuid(ctx.tenantId) && isUuid(ctx.userId)) {
     const local = psql(
@@ -324,6 +356,8 @@ async function putTokens(ctx, provider, tokens, previous) {
     scopes: Array.isArray(tokens.scopes) ? tokens.scopes : [],
     read_only: tokens.read_only === true,
     personal: tokens.personal === true,
+    suite: tokens.suite === true,
+    connected_at: tokens.connected_at || Date.now(),
     obtained_at: Date.now()
   };
   if (!payload.access_token) return { ok: false, error: "token_missing" };
@@ -396,6 +430,7 @@ async function refreshGoogle(tokens) {
     tokens: {
       access_token: j.access_token,
       refresh_token: j.refresh_token || tokens.refresh_token,
+      scopes: typeof j.scope==="string" ? j.scope.split(/[ ,]+/).filter(Boolean) : tokens.scopes,
       token_type: j.token_type || "bearer",
       expires_in: j.expires_in || 3600
     }
@@ -510,6 +545,11 @@ async function refreshProvider(provider, tokens) {
   return { ok: false, error: "unknown_provider" };
 }
 
+function access(row,tokens,accessToken=tokens.access_token) {
+  return {ok:true,access_token:accessToken,provider:row.provider,read_only:tokens.read_only,
+    connector_id:row.connectorId,scopes:tokens.scopes || []};
+}
+
 async function ensureAccess(ctx, provider) {
   if (!ctx || !ctx.tenantId || !ctx.userId) return { ok: false, error: "tenant_user_required" };
   const p = canonicalProvider(provider);
@@ -520,7 +560,7 @@ async function ensureAccess(ctx, provider) {
   if (row.expires_at === null || (exp && exp - Date.now() > SKEW_MS)) {
     const tokens = unsealRow(ctx, row);
     if (!tokens || !tokens.access_token) return { ok: false, error: "token_unseal_failed" };
-    return { ok: true, access_token: tokens.access_token, provider: row.provider, read_only: tokens.read_only };
+    return access(row,tokens);
   }
   const lockKey = keyOf(ctx, row.provider);
   if (locks.has(lockKey)) return locks.get(lockKey);
@@ -530,39 +570,42 @@ async function ensureAccess(ctx, provider) {
     const again = await loadFromDb(ctx, p);
     if (again && Date.parse(again.expires_at || 0) - Date.now() > SKEW_MS) {
       const tokens = unsealRow(ctx, again);
-      if (tokens && tokens.access_token) return { ok: true, access_token: tokens.access_token, provider: again.provider, read_only: tokens.read_only };
+      if (tokens && tokens.access_token) return access(again,tokens);
     }
   }
   const job = (async () => {
     const current = await lookup(ctx, p);
     if (!current) return { ok:false, error:"not_connected" };
+    if (current.connectorId !== row.connectorId || current.provider !== row.provider) return {ok:false,error:"connection_changed"};
     const still = current && Date.parse(current.expires_at || 0) - Date.now() > SKEW_MS;
     if (still) {
       const tokens = unsealRow(ctx, current);
       return tokens && tokens.access_token
-        ? { ok: true, access_token: tokens.access_token, provider: current.provider, read_only: tokens.read_only }
+        ? access(current,tokens)
         : { ok: false, error: "token_unseal_failed" };
     }
     const tokens = unsealRow(ctx, current || row);
     if (!tokens) return { ok: false, error: "token_unseal_failed" };
     const until = new Date(Date.now() + LOCK_MS).toISOString();
     await setRefreshLock(ctx, row.provider, until);
-    const refreshed = await refreshProvider(row.provider, tokens);
+    const refreshed = await refreshProvider(current.provider, tokens);
     if (!refreshed.ok) {
       await setRefreshLock(ctx, row.provider, null);
       if (tokens.access_token && Date.parse(row.expires_at || 0) > Date.now()) {
-        return { ok: true, access_token: tokens.access_token, provider: row.provider, read_only: tokens.read_only };
+        return access(row,tokens);
       }
       return refreshed;
     }
     await putTokens(ctx, row.provider, Object.assign({}, refreshed.tokens, {
       connector_id: current.connectorId,
-      scopes: tokens.scopes,
+      connected_at: tokens.connected_at || tokens.obtained_at,
+      suite: tokens.suite,
+      scopes: refreshed.tokens.scopes || tokens.scopes,
       read_only: tokens.read_only,
       installation_id: refreshed.tokens.installation_id || tokens.installation_id
     }), current);
     await setRefreshLock(ctx, row.provider, null);
-    return { ok: true, access_token: refreshed.tokens.access_token, provider: row.provider, read_only: tokens.read_only };
+    return access(current,{...tokens,scopes:refreshed.tokens.scopes || tokens.scopes},refreshed.tokens.access_token);
   })().finally(() => locks.delete(lockKey));
   locks.set(lockKey, job);
   return job;

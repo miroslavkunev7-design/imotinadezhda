@@ -75,7 +75,8 @@ function restReady() {
 
 async function sbRest(rel, init) {
   if (!restReady()) return { ok: false, missing: true };
-  const url = String(process.env.SUPABASE_URL || process.env.ND_SUPABASE_URL).replace(/\/$/, "");
+  const url = process.env.ND_CRM_USE_SITE_CONFIG === "1" ? require("../../api/_supabase-env.js").url()
+    : String(process.env.SUPABASE_URL || process.env.ND_SUPABASE_URL).replace(/\/$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const headers = Object.assign({
     apikey: key,
