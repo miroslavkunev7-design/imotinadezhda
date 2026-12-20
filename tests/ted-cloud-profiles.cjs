@@ -102,6 +102,50 @@ test("Only a live form challenge accepts its own fields",()=>{
   }
   assert.throws(()=>T.submissionFor(s,state,{...info,signature:"other form"},payload));
 });
+test("Dot is a distinct browser per staff member, tenant and login. Logout revokes tickets without removing Ted",async t=>{
+  const rows=database(t),auth=require("../api/_tenant-auth.js");
+  let actor=owner,identity="original",staff=true;
+  t.mock.method(auth,"resolve",async()=>({staff,tenantId:actor.tenantId,user:{id:actor.userId}}));
+  t.mock.method(auth,"decodeJwt",()=>({session_id:identity}));
+  const dot={...owner,dot:true,loginId:"session:original"},ds=P.scope(dot,origin);
+  const turn=async(operation,extra={},status=200)=>{
+    const body={action:"dot_browser",operation,origin,profile:true,dot:true,ownerId:owner.userId,...extra};
+    let response;
+    await cloud({method:"POST",headers:{authorization:"Bearer test-only"},body},{
+      setHeader(){},end(text){assert.equal(this.statusCode,status,text);response=JSON.parse(text);}
+    });
+    if(status===200){assert.equal(response.dot,true);assert.equal(response.ownerId,actor.userId);}
+    return response;
+  };
+  const state=sc=>({...P.create(sc),cookies:[cookie],submitted:true,consentPending:true});
+  await P.save(s,state(s),true);
+  const ticket=P.ticket(ds,state(ds));
+  assert.throws(()=>P.open(s,ticket));
+  assert.deepEqual((await turn("profile_list")).profiles,[]);
+  await turn("profile_list",{ownerId:"other"},403);
+  await turn("profile_list",{profile:false},400);
+  await turn("profile_list",{action:"profile_list"},400);
+  staff=false;await turn("profile_list",{},401);staff=true;
+  const save={session:ticket,confirmed:true};
+  await turn("profile_save",{...save,session:P.ticket(s,state(s))},409);
+  actor={...owner,userId:"colleague"};await turn("profile_save",{...save,ownerId:actor.userId},409);
+  actor={...owner,tenantId:"other"};await turn("profile_save",save,409);
+  actor=owner;identity="another";await turn("profile_save",save,409);
+  identity="original";
+  const {session}=await turn("profile_save",save);
+  assert.equal((await turn("profile_list")).profiles[0].origin,origin);
+  assert.equal((await P.list(owner)).length,1);
+  identity="another";
+  assert.equal((await turn("profile_list")).profiles.length,1);
+  await turn("profile_logout",{session},409);
+  identity="original";
+  await turn("profile_logout",{session});
+  await turn("profile_save",save,409);
+  await turn("look",{session},409);
+  assert.equal((await turn("profile_list")).profiles.length,0);
+  assert.equal((await P.list(owner)).length,1);
+  assert.deepEqual(Object.keys(rows.get(ds.key).value),["revokedAt"]);
+});
 test("Real isolated Chromium, synthetic login + OTP, consent, restore, daily read and deletion",
  {skip:!process.env.CHROMIUM_PATH,timeout:45000}, async t=>{
   const rows=database(t);
@@ -143,13 +187,27 @@ test("Real isolated Chromium, synthetic login + OTP, consent, restore, daily rea
   const again=await open();
   assert.equal(again.restored,true);
   assert.equal(again.title,"Restored");
+  const personal={...owner,dot:true,loginId:"session:live"};
+  const dot=(action,session,extra={})=>T.handleProfile(personal,{action,origin,session,...extra},"desktop",Date.now());
+  const fresh=await dot("goto",null,{url:origin,restore:true});
+  assert.equal(fresh.restored,false);
+  assert.notEqual(fresh.title,"Restored");
+  assert.ok(fresh.shot.startsWith("data:image/jpeg;base64,"));
+  const ds=P.scope(personal,origin);
+  await P.save(ds,{...P.create(ds),submitted:true,consentPending:true,cookies:[{...cookie,httpOnly:false,value:"synthetic-cookie"}]},true);
+  const resumed=await dot("goto",null,{url:origin,restore:true});
+  assert.equal(resumed.restored,true);assert.equal(resumed.title,"Restored");
+  await dot("profile_logout",resumed.session);
+  await assert.rejects(dot("look",resumed.session));
+  await assert.rejects(dot("look",fresh.session));
+  assert.equal((await call("look",again.session)).title,"Restored");
   const daily=await cloud.checkSite({...owner,url:origin+"/dashboard"});
   assert.equal(daily.status,"ok");
   assert.equal(daily.text,"Dashboard");
   assert.equal(daily.restored,true);
   assert.equal((await call("look",again.session)).title,"Restored");
   await call("profile_forget");
-  assert.equal(rows.size,0);
+  assert.equal(rows.has(s.key),false);
   await assert.rejects(call("look",again.session));
   const after=await open();
   assert.equal(after.restored,false);

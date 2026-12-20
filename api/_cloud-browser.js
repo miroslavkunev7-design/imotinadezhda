@@ -373,6 +373,8 @@ async function runAgent(userId, p, b, t0, learned) {
     await look(p); await doAction(p, a); steps.push(a); history.push(a);
   }
   let view = await look(p), status = "running", answer = "", extra = {};
+  if(p.dot && (!view.url || view.url==="about:blank" || new URL(view.url).origin!==p.origin))
+    throw PROFILES.error("Отвори сайта в личния браузър преди задачата.",409);
   if (!view.url || view.url === "about:blank") {
     /* начало: търсене през Тед (Google чрез Gemini) – търсачките често спират облачните браузъри с CAPTCHA */
     let start = "", found = null;
@@ -500,7 +502,7 @@ async function legacyAuth(p,url){
   return info?{...info,origin}:null;
 }
 async function learnedRules(owner,b){
-  if(b.skipLearning)return "";
+  if(owner.dot||b.skipLearning)return "";
   try{return (await require("./_ted-learning.js").context(owner,String(b.goal||""))).prompt||"";}catch(_){return "";}
 }
 const busySites=new Set();
@@ -557,7 +559,8 @@ async function handleProfile(owner,b,device,t0) {
   const action=b.action;
   if(action==="profile_list")return {ok:true,available:PROFILES.available(),profiles:await PROFILES.list(owner)};
   const s=PROFILES.scope(owner,b.origin);
-  if(action==="profile_forget"){
+  if(action==="profile_forget" || (owner.dot && action==="profile_logout")){
+    if(action==="profile_logout")await PROFILES.restore(s,PROFILES.open(s,b.session));
     await PROFILES.forget(s);
     for(const id of pages.keys())if(id.startsWith(s.key+":"))await closePage(id);
     return {ok:true,session:null};
@@ -568,7 +571,10 @@ async function handleProfile(owner,b,device,t0) {
   if(busySites.has(key))throw PROFILES.error("Изчакай предишното действие.",409);
   busySites.add(key);
   try{
-    if(state.profileAt&&(await PROFILES.restore(s))?.at!==state.profileAt){await closePage(key);throw PROFILES.expired();}
+    if(state.profileAt||(owner.dot&&b.session)){
+      const saved=await PROFILES.restore(s,state);
+      if(state.profileAt&&saved?.at!==state.profileAt){await closePage(key);throw PROFILES.expired();}
+    }
     if(action==="profile_save"||action==="profile_skip"){
       if(action==="profile_save")state.profileAt=await PROFILES.save(s,state,b.confirmed);
       state.declined=action==="profile_skip";state.consentPending=false;state.submitted=false;
@@ -584,6 +590,7 @@ async function handleProfile(owner,b,device,t0) {
     const target=guarded(b.url||state.url,false);
     if(target.origin!==s.origin||!await publicUrl(target.href))throw PROFILES.error("Избери същия HTTPS сайт.");
     const p=await openPage(key,device,{origin:s.origin,cookies:state.cookies});
+    if(owner.dot)p.dot=true;
     if(p.fresh){
       p.fresh=false;
       if(action!=="goto")await navigate(p,target.href);
@@ -646,6 +653,30 @@ module.exports = async (req, res) => {
   if (!b||typeof b!=="object")return send(res,400,{error:"Невалидна заявка"});
   const action = String(b.action || "");
   const device = b.device === "desktop" ? "desktop" : "phone";
+  // An older server must reject the new operation instead of using Ted's
+  // saved profile. The client cannot choose a tenant or a window owner.
+  if(action==="dot_browser" || Object.hasOwn(b,"dot")){
+    const auth=require("./_tenant-auth.js");
+    if(!/^Bearer [^\s]+$/i.test(req.headers.authorization||"") || tenant.staff!==true ||
+       !tenant.tenantId || !user.id || b.ownerId!==user.id)
+      return send(res,403,{error:"Влез отново с личния си CRM профил."});
+    if(action!=="dot_browser" || b.dot!==true || b.profile!==true ||
+       !["profile_list","profile_forget","profile_logout","profile_save","profile_skip","goto","look",
+         "click","scroll","back","wait","signin","agent","reset"].includes(b.operation))
+      return send(res,400,{error:"Невалидна команда за личния браузър."});
+    const agentAvailable=!!(process.env.GEMINI_API_KEY||process.env.GOOGLE_GENERATIVE_AI_API_KEY);
+    if(b.operation==="agent"&&!agentAvailable)
+      return send(res,503,{error:"Не е настроен модел за задачи в браузъра. Можеш да управляваш сайта ръчно."});
+    const sid=auth.decodeJwt(token)?.session_id;
+    const owner={userId:user.id,tenantId:tenant.tenantId,dot:true,
+      loginId:typeof sid==="string"&&sid?"session:"+sid:"token:"+PROFILES.hash(token)};
+    try {
+      const response=await handleProfile(owner,{...b,action:b.operation},device,t0);
+      return send(res,200,{...response,dot:true,ownerId:user.id,agentAvailable});
+    } catch(e) {
+      return send(res,e?.profileStatus||502,{error:e?.profileStatus?e.message:"Неуспешна връзка с личния браузър на Dot."});
+    }
+  }
   if (b.profile===true||action.startsWith("profile_")) {
     try {
       const owner={userId:user.id,tenantId:tenant.tenantId};

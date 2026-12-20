@@ -96,6 +96,32 @@ details form{margin-top:10px}
   header{min-height:83px;padding:14px;gap:9px}h2{font-size:19px}
   #choice,#login,#home,#tasks{padding:13px}main{padding:13px;gap:11px}
 }
+dialog.dot{
+ --ink:#f7fbff;--gold:#d4ecff;--muted:#c6d3e6;--rim:#dcecff35;
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+ background:linear-gradient(165deg,#17263bef,#0d1523f9),url('/mobile/crm/assets/ted-house-v1.webp') center/cover;
+ border:1px solid var(--rim);box-shadow:0 18px 68px #02081899,inset 0 1px 0 #ffffff17;
+ scrollbar-color:#afc7e277 transparent
+}
+dialog.dot::backdrop{background:#04091677;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.dot header{min-height:64px;gap:8px;padding:12px 14px;background:transparent;border-color:var(--rim);box-shadow:none}
+.dot h2{color:var(--ink);font:inherit;font-weight:650;font-size:17px;line-height:1.26;text-shadow:none}
+.dot h3,.dot label,.dot summary{color:var(--ink);font-weight:600}
+.dot :is(#home,#login,#tasks,#choice){background:#cedfff0a;border-color:var(--rim);box-shadow:none}
+.dot :is(button,input,textarea,select){font-family:inherit;background:#d1e4ff10;color:var(--ink);border-color:var(--rim);box-shadow:none}
+.dot :is(input,textarea)::placeholder{color:#bac9dc}
+.dot input:-webkit-autofill{box-shadow:inset 0 0 0 1000px #23344b}
+.dot option,.dot #capture{background:#101928}
+.dot .primary{background:linear-gradient(155deg,#307bfa,#1356c2);border-color:#90bfff9c;box-shadow:inset 0 1px 0 #e0f6ff33,0 2px 12px #166fff36}
+.dot :is(input,textarea,select):focus{border-color:#91ccff;box-shadow:0 0 0 3px #389afa42}
+.dot :focus-visible{outline-color:#a9d8ff}
+.dot header button{width:38px;min-height:38px;border:0;background:transparent}
+.dot header button:hover{background:#d1e4ff18}
+dialog.dot.expanded{width:100%;height:100vh;height:100dvh;max-height:none;inset:0;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.dot.expanded main{width:100%;max-width:1230px;margin:0 auto}
+.dot.expanded #home{margin:0 auto;width:min(100%,550px)}
+.dot.expanded #capture{max-height:calc(100dvh - 255px);min-height:100px}
+@media(max-width:375px){.dot header>svg{display:none}.dot h2{font-size:16px}.dot header{padding:9px 10px}}
 `;
 const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
 const markup=`<dialog aria-labelledby="heading" lang="bg">
@@ -158,11 +184,19 @@ function siteAddress(raw){
 }
 
 let opened;
-export function openComputer({token,url='',task=''}={}){
-  if(opened?.open){opened.focus();return opened;}
+export function openComputer({token,url='',task='',dot=false}={}){
+  const ownerId=dot?window.ND?.user?.id:null;
+  const bound=()=>!dot||!!ownerId&&window.ND?.user?.id===ownerId;
+  if(opened?.dialog.open){
+    if(opened.dot===dot&&opened.ownerId===ownerId&&bound()){
+      opened.dialog.focus();return opened.dialog;
+    }
+    opened.close();
+  }
+  if(!bound())throw Error('Влез в CRM, за да отвориш личния си браузър.');
   const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
   host.setAttribute('data-ted-modal','computer');
-  root.innerHTML=markup;
+  root.innerHTML=dot?markup.replaceAll('Тед','Dot'):markup;
   if('adoptedStyleSheets' in root&&window.CSSStyleSheet?.prototype.replaceSync){
     const sheet=new CSSStyleSheet();sheet.replaceSync(css);
     root.adoptedStyleSheets=[sheet];
@@ -172,6 +206,28 @@ export function openComputer({token,url='',task=''}={}){
   const $=s=>root.querySelector(s),dialog=$('dialog'),main=$('main'),status=$('output');
   const login=$('#login'),choice=$('#choice'),fields=$('#fields'),shot=$('img'),screen=$('#screen');
   const goal=$('#goal'),tasks=$('#tasks'),result=$('#result');
+  let logout,subscription,revoked=false;
+  if(dot){
+    dialog.classList.add('dot');
+    $('#heading').textContent='Личният браузър на Dot';
+    const expand=document.createElement('button');
+    expand.type='button';expand.id='expand';
+    const size=full=>{
+      dialog.classList.toggle('expanded',full);
+      expand.setAttribute('aria-pressed',String(full));
+      expand.title=full?'Свий браузъра':'Браузър на цял екран';
+      expand.setAttribute('aria-label',expand.title);
+      expand.innerHTML=icon(full?'M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5':'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5');
+    };
+    expand.onclick=()=>size(!dialog.classList.contains('expanded'));
+    size(false);$('#close').before(expand);
+    $('#address small').textContent='Отвори HTTPS сайт. Тук се използват само входовете, запазени за твоя Dot.';
+    $('#accounts summary').textContent='Моите входове в Dot';
+    logout=document.createElement('button');
+    logout.type='button';logout.id='logout';logout.hidden=true;
+    logout.textContent='Изход от сайта в Dot';
+    $('.top').after(logout);
+  }
   const lifetime=new AbortController();
   const device=innerWidth<700?'phone':'desktop';
   let origin='',session='',signIn=null,history=[],busy=false,closed=false,frame=null;
@@ -183,16 +239,23 @@ export function openComputer({token,url='',task=''}={}){
     for(const node of main.querySelectorAll('button,input,textarea'))node.disabled=flag||node.hasAttribute('data-unavailable');
   }
   async function send(payload,reset=false){
+    if(!bound()||revoked)throw Error('CRM профилът е променен.');
     const tk=await token();
-    if(!tk||closed&&!reset)throw Error('Влез отново в CRM.');
+    if(!tk||closed&&!reset||!bound()||revoked)throw Error('Влез отново в CRM.');
+    const request=dot?{...payload,action:'dot_browser',operation:payload.action,ownerId,dot:true,profile:true}:payload;
     const res=await fetch('/api/voice?fn=browser',{method:'POST',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},
-      body:JSON.stringify(payload),signal:reset?undefined:lifetime.signal,keepalive:reset});
+      body:JSON.stringify(request),signal:reset?undefined:lifetime.signal,keepalive:reset});
     const body=await res.json().catch(()=>null);
+    if(dot&&(!bound()||revoked||res.status===401||res.status===403)){
+      revoked=true;close();throw Error('Влез отново в CRM.');
+    }
     if(!res.ok||!body||body.error||body.ok===false){
       if(payload.action==='signin')throw Error('Неуспешен вход. Провери адреса и данните. При нужда обнови екрана.');
       throw Error(typeof body?.error==='string'?body.error.slice(0,280):'Неуспешна връзка с облачния браузър.');
     }
+    if(dot&&(body.dot!==true||body.ownerId!==ownerId))
+      throw Error('Личният браузър не потвърди профила. Обнови страницата.');
     return body;
   }
   function cleanFields(){
@@ -206,6 +269,7 @@ export function openComputer({token,url='',task=''}={}){
   function reset(){
     const prev=origin,previous=session;
     origin=session='';history=[];clearScreen();cleanFields();
+    if(logout)logout.hidden=true;
     $('#look').hidden=choice.hidden=tasks.hidden=result.hidden=$('.top').hidden=true;
     result.textContent=$('#origin span').textContent='';steps([]);dialog.classList.remove('wide');
     if(prev&&previous)return send({action:'reset',profile:true,origin:prev,device,session:previous},true).catch(()=>{});
@@ -213,6 +277,7 @@ export function openComputer({token,url='',task=''}={}){
   function close(){
     if(closed)return;
     closed=true;opened=null;lifetime.abort();reset();
+    subscription?.unsubscribe?.();
     goal.value=$('#site').value='';$('#profiles').replaceChildren();
     if(dialog.open)dialog.close();
     host.remove();
@@ -227,6 +292,13 @@ export function openComputer({token,url='',task=''}={}){
     }
   },{capture:true,signal:lifetime.signal});
   window.addEventListener('pagehide',close,{signal:lifetime.signal});
+  if(dot){
+    const revoke=()=>{revoked=true;close();};
+    subscription=window.ND.sb?.()?.auth?.onAuthStateChange?.((event,s)=>{
+      if(event==='SIGNED_OUT'||s?.user?.id&&s.user.id!==ownerId)queueMicrotask(revoke);
+    })?.data?.subscription;
+    window.addEventListener('focus',()=>{if(!bound())revoke();},{signal:lifetime.signal});
+  }
   function message(text){
     result.hidden=!text;result.textContent=text;
   }
@@ -271,11 +343,13 @@ export function openComputer({token,url='',task=''}={}){
     }
     $('#look').hidden=!!frame;
     $('#origin span').textContent=origin;
+    if(logout)logout.hidden=!session;
     $('.top').hidden=false;$('#home').hidden=true;
     renderLogin(data.login);
     choice.hidden=!login.hidden||data.status==='login'||!data.canSave||action==='profile_skip'||action==='profile_save';
     $('#save').toggleAttribute('data-unavailable',data.persist===false);
-    tasks.hidden=!login.hidden||!choice.hidden||data.status==='login'||(data.status==='ask'&&!data.shot);
+    const manual=dot&&data.agentAvailable===false;
+    tasks.hidden=manual||!login.hidden||!choice.hidden||data.status==='login'||(data.status==='ask'&&!data.shot);
     dialog.classList.toggle('wide',login.hidden&&choice.hidden&&!!frame&&device==='desktop');
     const info=action==='profile_save'?'Входът е запазен за този сайт.':
       action==='profile_skip'?'Този вход няма да се запази.':
@@ -286,11 +360,11 @@ export function openComputer({token,url='',task=''}={}){
       action==='signin'&&!login.hidden?'Сайтът изисква още една стъпка. Провери полетата.':
       data.status==='login'&&!data.login?'Отвори страницата за вход в самия сайт.':
       action!=='agent'&&!data.login&&data.answer?data.answer:'';
-    notice(info);
+    notice([info,manual&&login.hidden&&choice.hidden?'Ръчно управление. Не е настроен модел за задачи в браузъра.':''].filter(Boolean).join('\n'));
     if(action==='agent'){
       history=history.concat((data.steps||[]).map(s=>({action:s.action,i:s.i,say:s.say}))).slice(-20);
       steps(history);
-      const note=data.status==='confirm'?'Тед изчаква. Ако одобряваш, натисни съответния бутон върху екрана лично.':'';
+      const note=data.status==='confirm'?(dot?'Dot':'Тед')+' изчаква. Ако одобряваш, натисни съответния бутон върху екрана лично.':'';
       message([data.answer||history.at(-1)?.say,note].filter(Boolean).join('\n'));
       const again=['running','login','confirm','ask'].includes(data.status);
       $('#agent button').textContent=again?'Продължи задачата':'Стартирай задачата';
@@ -303,7 +377,7 @@ export function openComputer({token,url='',task=''}={}){
     if(closed||busy||!origin)return;
     lock(true);
     main.scrollTop=0;
-    notice(action==='agent'?'Тед работи по задачата…':action==='signin'?'Изпращам данните към сайта…':'Зареждам…');
+    notice(action==='agent'?(dot?'Dot':'Тед')+' работи по задачата…':action==='signin'?'Изпращам данните към сайта…':'Зареждам…');
     try{
       const data=await send({action,...extra,origin,device,profile:true,session:session||undefined});
       if(!closed)render(data,action);
@@ -347,7 +421,7 @@ export function openComputer({token,url='',task=''}={}){
         forget.textContent='Премахни';
         forget.setAttribute('aria-label','Премахни запазения вход за '+uri.hostname);
         forget.onclick=()=>{
-          if(window.confirm('Да премахна ли запазения вход за '+uri.origin+'? Тед ще поиска нов вход при следваща задача.'))profiles(uri.origin);
+          if(window.confirm('Да премахна ли запазения вход за '+uri.origin+'? '+(dot?'Dot':'Тед')+' ще поиска нов вход при следваща задача.'))profiles(uri.origin);
         };
         row.append(load,forget);list.appendChild(row);
       }
@@ -360,6 +434,20 @@ export function openComputer({token,url='',task=''}={}){
     finally{if(!closed)lock(false);}
   }
   $('#address').onsubmit=e=>{e.preventDefault();openSite($('#site').value);};
+  if(logout)logout.onclick=async()=>{
+    if(busy||closed||!session||!origin)return;
+    if(!window.confirm('Да затворя сайта и да премахна запазения вход за '+origin+' само в Dot? Входовете ти в други браузъри ще останат активни.'))return;
+    lock(true);
+    try {
+      await send({action:'profile_logout',origin,device,session});
+      if(closed)return;
+      session='';reset();goal.value='';tasks.open=false;
+      $('#home').hidden=false;$('#profiles').replaceChildren();lock(false);
+      await profiles();
+      if(!closed&&!status.textContent)notice('Сайтът е затворен. Dot вече не пази този вход.');
+    }catch(error){if(!closed)notice(error.message,true);}
+    finally{if(!closed)lock(false);}
+  };
   $('#change').onclick=async()=>{
     if(busy||closed)return;
     lock(true);
@@ -403,7 +491,7 @@ export function openComputer({token,url='',task=''}={}){
     act('agent',{goal:goal.value.trim(),history});
   };
   document.body.appendChild(host);
-  opened=dialog;
+  opened={dialog,dot,ownerId,close};
   dialog.showModal();
   if(url)openSite(url);
   else profiles();

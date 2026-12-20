@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {chromium}=require('playwright');
 
-async function run(browser,width,save){
+async function run(browser,width,save,dot=false){
   const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
   const pg=await ctx.newPage(), requests=[], errors=[];
   const base='https://crm.test', origin='https://example.test';
@@ -20,6 +20,10 @@ async function run(browser,width,save){
   pg.on('dialog',d=>d.accept());
   function api(req){
     const body=req.postDataJSON();
+    if(dot){
+      if(body.action!=="dot_browser"||body.dot!==true||body.ownerId!=="me"||body.profile!==true)errors.push("Invalid private operation");
+      body.action=body.operation;
+    }else if(body.dot||body.ownerId)errors.push("Mixed browser profiles");
     requests.push(body);
     if(req.method()!=='POST'||req.headers().authorization!=='Bearer crm-test')errors.push('Missing authenticated POST');
     if(body.action!=='signin'&&[email,password,otp].some(v=>JSON.stringify(body).includes(v)))errors.push('Unexpected input in '+body.action);
@@ -31,6 +35,7 @@ async function run(browser,width,save){
       case 'profile_list':return {available:true,profiles:saved?[{origin,updatedAt:Date.now()}]:[]};
       case 'goto':
         if(body.restore!==true||body.session)errors.push('Unexpected initial state');
+        if(body.url.endsWith('/manual'))return {...view,agentAvailable:false};
         if(body.url.endsWith('/temporary'))return {...view,persist:false,canSave:true};
         if(body.url.endsWith('/redirect'))return {...view,url:'https://other.test/',login:form};
         if(body.url.endsWith('/changed'))return {...view,login:{...form,origin:'https://other.test'}};
@@ -42,6 +47,7 @@ async function run(browser,width,save){
       case 'profile_save': saved=true; return {ok:true,session,persist:true,saved:true,canSave:false};
       case 'profile_skip':return {ok:true,session,persist:true,saved:false,canSave:false};
       case 'profile_forget':saved=false;return {ok:true};
+      case 'profile_logout':saved=false;return {ok:true,session:null};
       case 'agent':
         if(body.approved)errors.push('Unexpected approval');
         if(!viaTask){viaTask=true;return {...view,answer:'Избери на екрана.',status:'confirm',steps:[{action:'confirm',say:'Изчаквам потвърждение'}]};}
@@ -58,11 +64,13 @@ async function run(browser,width,save){
       '<!doctype html><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
       '<meta http-equiv="Content-Security-Policy" content="style-src \'self\'">'+
       '<script type="module">import {openComputer} from "/mobile/ted-computer.js";'+
-      'window.launch=(url)=>{openComputer({token:async()=>"crm-test",url,task:"Покажи обявите"})};'+
+      'window.ND={user:{id:"me"},sb:()=>({auth:{onAuthStateChange:fn=>{window.authChanged=fn;}}})};'+
+      'window.launch=(url)=>{openComputer({token:async()=>"crm-test",dot:'+dot+',url,task:"Покажи обявите"})};'+
       'window.pressed=[];document.addEventListener("keydown",ev=>pressed.push(ev.key));launch()</script>'});
     if(u===base+'/mobile/ted-computer.js')return route.fulfill({contentType:'text/javascript',path:path.resolve(__dirname,'../mobile/ted-computer.js')});
+    if(dot&&u===base+'/mobile/crm/assets/ted-house-v1.webp')return route.fulfill({contentType:'image/webp',path:path.resolve(__dirname,'../mobile/crm/assets/ted-house-v1.webp')});
     if(u===base+'/mobile/crm/assets/agreements/translation-1.webp')return route.fulfill({contentType:'image/webp',path:path.resolve(__dirname,'../mobile/crm/assets/agreements/translation-1.webp')});
-    if(u===base+'/api/voice?fn=browser')return route.fulfill({json:api(req)});
+    if(u===base+'/api/voice?fn=browser')return route.fulfill({json:{...api(req),...(dot?{dot:true,ownerId:"me"}:{})}});
     errors.push('Unexpected URL');return route.abort();
   });
   const el=sel=>pg.locator(sel), ready=()=>el('main[aria-busy=false]').waitFor();
@@ -73,11 +81,19 @@ async function run(browser,width,save){
   };
   await pg.goto(base+'/');
   await el('#profiles small').waitFor();
+  assert.equal((await el('#heading').innerText()).includes("Dot"),dot);
   await fits();
   for(const bad of ['http://example.test','https://person@example.test','https://example.test/?code=demo']){
     await el('#site').fill(bad);await el('#site').press('Enter');
     await el('output.bad').waitFor();
     assert.deepEqual(requests.map(r=>r.action),['profile_list']);
+  }
+  if(dot){
+    await el('#site').fill(origin+'/manual');await el('#site').press('Enter');
+    await el('#screen').waitFor();
+    assert.equal(await el('#tasks').isVisible(),false);
+    assert.match(await el('output').innerText(),/Ръчно управление/);
+    await el('#change').click();await ready();
   }
   await el('#site').fill('https://example.test/login');
   await el('#site').press('Enter');
@@ -106,6 +122,10 @@ async function run(browser,width,save){
   assert.equal(await el('#save').innerText(),'Запази');
   assert.equal(await el('#skip').innerText(),'Не сега');
   await el(save?'#save':'#skip').click();
+  if(dot){
+    await el('#tasks summary').click();
+    await el('#goal').fill('Покажи обявите');
+  }
   await el('#agent').waitFor();
   assert.equal(requests.at(-1).action,save?'profile_save':'profile_skip');
   assert.equal(requests.at(-1).confirmed,save?true:undefined);
@@ -131,10 +151,13 @@ async function run(browser,width,save){
     await el('.saved button').first().click();
     await el('#origin').waitFor();
     assert.match(await el('output').innerText(),/запазената сесия/);
-    await el('#change').click();
-    await el('.saved button').last().click();
+    if(dot)await el('#logout').click();
+    else {
+      await el('#change').click();
+      await el('.saved button').last().click();
+    }
     await el('#profiles small').waitFor();
-    assert.equal(requests.find(r=>r.action==='profile_forget').origin,origin);
+    assert.equal(requests.find(r=>r.action===(dot?'profile_logout':'profile_forget')).origin,origin);
   }
   await el('#site').fill(origin+'/temporary');await el('#site').press('Enter');
   await el('#choice').waitFor();
@@ -153,18 +176,26 @@ async function run(browser,width,save){
   await pg.evaluate(u=>window.launch(u),origin+'/login');
   await el('#login').waitFor();
   await pg.getByLabel('Парола').fill(password);
-  const closed=pg.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON().action==='reset');
+  const closed=pg.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON()[dot?'operation':'action']==='reset');
   await pg.keyboard.press('Escape');
   await closed;
   await el('dialog').waitFor({state:'detached'});
   assert.equal(requests.filter(r=>r.action==='signin').length,2);
+  if(dot){
+    await pg.evaluate(u=>window.launch(u),origin+'/login');
+    await el('#login').waitFor();
+    const count=requests.length;
+    await pg.evaluate(()=>window.authChanged('SIGNED_OUT',null));
+    await el('dialog').waitFor({state:'detached'});
+    assert.equal(requests.length,count);
+  }
   assert.deepEqual(await pg.evaluate(()=>pressed),[]);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
-  try{await Promise.all([run(browser,390,false),run(browser,1366,true)]);console.log('Ted computer offline 390px / 1366px OK');}
+  try{await Promise.all([run(browser,390,false),run(browser,1366,true),run(browser,390,true,true),run(browser,1366,true,true)]);console.log('Ted and Dot computer offline 390px / 1366px OK');}
   finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
 

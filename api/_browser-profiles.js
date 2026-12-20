@@ -28,10 +28,15 @@ function target(raw) {
 function scope(owner,origin) {
   if (!owner || !owner.tenantId || !owner.userId) throw error("Липсва CRM профил.",403);
   const tenant=String(owner.tenantId),user=String(owner.userId);
-  const prefix="ted-browser:"+hash(JSON.stringify([tenant,user]))+":";
+  const dot=owner.dot===true;
+  if(dot&&!owner.loginId)throw error("Липсва активна CRM сесия.",403);
+  const prefix=(dot?"ted-dot-browser:":"ted-browser:")+hash(JSON.stringify([tenant,user]))+":";
   const host=target(origin).origin;
-  return {prefix,origin:host,key:prefix+hash(host)};
+  const key=prefix+hash(host);
+  // Saved profiles follow the broker. A live window belongs to one CRM login.
+  return {prefix,origin:host,key,dot,windowKey:dot?key+":"+hash(owner.loginId):key};
 }
+const windowScope=s=>s.dot?{key:s.windowKey+(available()?"":":"+ephemeral)}:s;
 function wrap(scope,purpose,value) {
   const key = crypto.createHmac("sha256",secret()).update("ted-browser-v2|"+purpose+"|"+scope.key).digest();
   const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv("aes-256-gcm",key,iv);
@@ -94,10 +99,23 @@ function unpack(s,value) {
   const valid=cookies(s.origin,payload.cookies);
   return valid.length?{cookies:valid,at:payload.at}:null;
 }
-async function restore(s){
-  if(!available())return null;
+// In deployments without profile storage, Dot windows are local to this
+// worker. Close all pre-logout tickets, including those issued before consent.
+const retired=new Map();
+async function restore(s,window){
+  if(!available()){
+    if(s.dot&&window&&window.born<=(retired.get(s.key)||0))throw expired();
+    return null;
+  }
   const [row]=await request("?select=value&key=eq."+encodeURIComponent(s.key)+"&limit=1");
-  return row?unpack(s,row.value):null;
+  if(!row)return null;
+  if(s.dot&&row.value?.revokedAt){
+    if(window&&window.born<=row.value.revokedAt)throw expired();
+    return null;
+  }
+  const saved=unpack(s,row.value);
+  if(s.dot&&saved&&window&&!window.profileAt&&window.born<saved.at)throw expired();
+  return saved;
 }
 async function list(owner){
   if (!available())return [];
@@ -113,6 +131,14 @@ async function list(owner){
   });
 }
 async function forget(s){
+  if(s.dot){
+    // Replace the encrypted profile atomically. Retain only a revocation
+    // timestamp under the opaque key so old tickets cannot restore a login.
+    const now=Date.now();
+    if(available())return request("","POST",{key:s.key,updated_at:new Date(now).toISOString(),value:{revokedAt:now}});
+    for(const [key,at] of retired)if(at+IDLE<now)retired.delete(key);
+    retired.set(s.key,now);return;
+  }
   await request("?key=eq."+encodeURIComponent(s.key),"DELETE");
 }
 async function save(s,state,confirmed) {
@@ -125,13 +151,13 @@ async function save(s,state,confirmed) {
   return at;
 }
 function create(s){
-  return {id:random(),origin:s.origin,at:Date.now(),cookies:[],url:s.origin+"/",restored:false,declined:false};
+  return {id:random(),origin:s.origin,at:Date.now(),...(s.dot?{born:Date.now()}:{}),cookies:[],url:s.origin+"/",restored:false,declined:false};
 }
 function open(s,blob){
-  const fresh=unwrap(s,"window",blob);
+  const fresh=unwrap(windowScope(s),"window",blob);
   if(fresh.origin!==s.origin||!Number.isFinite(fresh.at)||fresh.at+IDLE<Date.now()||!fresh.id)throw expired();
   return fresh;
 }
 module.exports={target,scope,save,restore,list,forget,cookies,available,create,open,error,expired,random,hash,
-  ticket:(s,data)=>wrap(s,"window",{...data,at:Date.now()})};
+  ticket:(s,data)=>wrap(windowScope(s),"window",{...data,at:Date.now()})};
 

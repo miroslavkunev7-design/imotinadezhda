@@ -651,6 +651,54 @@ html body .tgs-shell {
     & .tgs-tab svg {display:none}
   }
 }
+html body .tgs-shell {
+  & .tgs-section {
+    margin:21px 0 8px;
+    font:600 16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    color:#fff;
+  }
+  & .tgs-links,& .tgs-connection {
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    align-items:center;
+    padding:9px 0;
+  }
+  & .tgs-links button {min-height:37px;padding:8px 12px}
+  & .tgs-pane > .tgs-links {border-bottom:1px solid var(--tgs-line);padding:2px 0 15px}
+  & .tgs-connections {
+    background:#d2e7ff08;
+    border-radius:15px;
+    border:1px solid var(--tgs-line);
+    padding:2px 14px;
+    min-width:0;
+  }
+  & .tgs-connections:empty,& .tgs-hint:empty {display:none}
+  & .tgs-connections > button {margin:10px 0}
+  & .tgs-connections[inert] {opacity:.68}
+  & .tgs-service:not(:last-child) {border-bottom:1px solid var(--tgs-line)}
+  & .tgs-service > .tgs-actions {border-bottom:0;gap:7px;padding:11px 0}
+  & .tgs-service-name {font-size:14px;font-weight:550}
+  & .tgs-service > .tgs-hint {margin:0 0 7px}
+  & .tgs-service > button {margin:3px 4px 3px 0}
+  & .tgs-linked::before {content:"";display:inline-block;width:7px;height:7px;margin:0 7px 2px 0;border-radius:50%;background:#76e5bd}
+  & .tgs-connection {border-top:1px solid var(--tgs-line);padding:5px 0;gap:10px}
+  & .tgs-connection .tgs-copy {font-size:13px;font-weight:400}
+  & .tgs-connection .tgs-hint {margin:0;font-size:12px}
+  & .tgs-service .tgs-danger {padding-inline:7px}
+  & .tgs-error {color:#ffd0c9}
+  & .tgs-hint[role=status]:not(:empty) {padding:8px 12px;margin:8px 0;background:#d2e7ff10;border-radius:12px}
+  & .tgs-setup {border-top:1px solid var(--tgs-line);padding:8px 0}
+  & .tgs-setup .tgs-field {font-size:13px;margin:10px 0}
+  & .tgs-setup .tgs-input {font-size:16px;min-height:40px;padding:8px}
+  & .tgs-results + .tgs-button {margin-top:12px}
+  @container(max-width:340px) {
+    & .tgs-connections {padding-inline:8px}
+    & .tgs-service-name {font-size:13px}
+    & .tgs-connection .tgs-copy {flex-basis:100%}
+    & .tgs-connection {gap:3px 8px}
+  }
+}
 
 /* Private Dot activity and schedules. */
 .tda-page {
@@ -760,6 +808,69 @@ html body .tgs-shell {
 .tda-page .tda-step::before {content:"";position:absolute;left:-4px;top:7px;width:7px;height:7px;background:#a5d6ff;border-radius:50%}
 @media (hover:hover) {.tda-page .tda-button:enabled:hover {filter:brightness(1.16);border-color:#cce9ff98}}
 @media (max-width:440px) {.tda-page .tda-buttons .tda-button {flex:1 1 auto}.tda-page .tda-button {font-size:13px;padding:9px 12px}}
+
+/* Private background jobs in Dot. */
+.tdq-panel .tda-box > p {margin:0;max-width:65ch}
+.tdq-panel .tda-box > .tda-row:not(:first-child) {border-block-start:1px solid var(--tda-line);padding-block-start:10px}
+.tdq-panel .tda-queue-opt {
+  display:flex;
+  align-items:flex-start;
+  gap:11px;
+  padding:12px;
+  color:#e4efff;
+  border:1px solid var(--tda-line);
+  border-radius:14px;
+  background:#13244087;
+  font-size:14px;
+  cursor:pointer;
+}
+.tdq-panel input.tda-queue-check {
+  flex:0 0 20px;
+  width:20px;
+  height:20px;
+  margin:1px 0 0;
+  accent-color:#a6cfff;
+  appearance:auto;
+  cursor:pointer;
+}
+.tdq-panel .tda-queue-when {display:flex;flex-wrap:wrap;gap:12px}
+.tdq-panel .tda-queue-when .tda-field {flex:1 1 152px}
+.tdq-panel .tda-queue-when .tda-input {min-width:0;max-width:100%;text-align:left}
+.tdq-panel .tda-queue-when .tda-input::-webkit-date-and-time-value {text-align:left}
+.tdq-panel .tdq-job {gap:8px}
+.tdq-panel .tdq-job .tda-row {align-items:baseline}
+.tdq-panel .tdq-job .tda-badge[data-state="paused"] {color:#dae4ee;background:#d7deee1a}
+.tdq-panel .tdq-job .tda-badge[data-state="queued"] {color:#f4d5a5;background:#f4be5c1a}
+.tdq-panel .tdq-job .tda-badge[data-state="running"]::before {box-shadow:0 0 8px #61c6ff}
+.tdq-panel .tdq-job .tda-details[open] {border-block:1px solid var(--tda-line);padding-bottom:10px}
+.tdq-panel .tdq-job .tda-details .tda-stack {gap:6px}
+.tdq-panel .tda-queue-draft {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  border-radius:16px;
+  padding:13px;
+  border:1px solid #a7e4f040;
+  background:linear-gradient(140deg,#4c879337,#15355854);
+}
+.tdq-panel .tda-queue-label {color:#bceee4;font-size:13px;font-weight:650}
+.tdq-panel .tda-queue-draft .tda-text {word-break:normal;overflow-wrap:anywhere;line-height:1.55;user-select:text;-webkit-user-select:text}
+.tdq-panel .tdq-preview {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.tdq-panel .tda-button.tda-queue-link {
+  align-self:flex-start;
+  background:transparent;
+  box-shadow:none;
+  color:#bfdfff;
+  padding:6px 0;
+  min-height:36px;
+  border:0;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+.tdq-panel .tda-queue-draft .tda-buttons .tda-button {padding-inline:10px}
+.tdq-panel .tda-queue-draft .tda-buttons .tda-primary {flex-grow:1}
+.tdq-panel .tdq-job > .tda-buttons {justify-content:flex-end}
+.tdq-panel .tdq-job > .tda-buttons .tda-danger {background:#44152947;border-color:#ffc9d042}
 
 /* Панел на личните файлове в Dot. */
 html body .tgl-library {
@@ -878,5 +989,83 @@ html body .tgl-library {
     & .tgl-actions {gap:6px}
     & .tgl-actions button {min-width:40px;height:41px;background:var(--tgl-glass)}
     & .tgl-filters button {font-size:13px;padding:0 6px}
+  }
+}
+
+html body .tgr-repo {
+  --tgr-line:var(--tg-line,#e3f1ff27);
+  --tgr-dim:var(--tg-muted,#c2cdda);
+  --tgr-glass:#e9f4ff0e;
+  color-scheme:dark;
+  min-width:0;
+  padding:6px;
+  color:#f8fbff;
+  font:400 15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  text-shadow:none;
+  text-align:left;
+  overflow-wrap:anywhere;
+  container-type:inline-size;
+  & *,& {box-sizing:border-box}
+  & [hidden] {display:none!important}
+  & :is(button,input) {
+    appearance:none;
+    -webkit-appearance:none;
+    box-shadow:none;
+    border:0;
+    background:transparent;
+    text-align:left;
+    margin:0;
+    padding:0;
+    text-transform:none;
+    letter-spacing:normal;
+    font:inherit;
+    color:inherit;
+    min-width:0;
+    width:auto;
+    height:auto;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  & button {cursor:pointer;min-height:39px}
+  & :disabled {cursor:wait;opacity:.65}
+  & :focus-visible {outline:2px solid #8cc4ff;outline-offset:2px}
+  & :is(.tgr-tools,.tgr-crumbs,.tgr-row) {display:flex;align-items:center;gap:8px;min-width:0}
+  & .tgr-tools {flex-wrap:wrap;margin-bottom:10px}
+  & .tgr-title {display:block;flex:1 1 190px;font-size:16px;line-height:1.35;min-width:0}
+  & :is(.tgr-button,.tgr-save) {
+    padding:6px 12px;border:1px solid var(--tgr-line);border-radius:12px;
+    background:var(--tgr-glass);font-size:14px;font-weight:550;flex:none;
+  }
+  & .tgr-save {color:#121e2e;background:#e1efff}
+  & .tgr-saved {color:#9fe7c8;font-size:14px;flex:none}
+  & :is(.tgr-hint,.tgr-message) {font-size:13px;font-weight:400;color:var(--tgr-dim)}
+  & .tgr-message:empty {display:none}
+  & p.tgr-hint,& .tgr-message {margin:8px 0 15px}
+  & .tgr-search {
+    width:100%;height:44px;background:var(--tgr-glass);padding:0 12px;
+    border-radius:13px;border:1px solid var(--tgr-line);font-size:16px;
+  }
+  & .tgr-search::placeholder {color:var(--tgr-dim)}
+  & .tgr-crumbs {flex-wrap:wrap;gap:1px 5px;padding:4px 0}
+  & .tgr-link {font-size:14px;color:#afd7ff}
+  & .tgr-row {justify-content:space-between;border-top:1px solid var(--tgr-line);padding:10px 0}
+  & .tgr-row > .tgr-hint {white-space:nowrap;flex:none}
+  & .tgr-info {display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-width:0}
+  & :is(.tgr-name,.tgr-folder) {font-weight:550}
+  & button.tgr-name {min-height:29px;padding:3px 0}
+  & .tgr-folder {flex:1;color:#c2dfff}
+  & .tgr-code {
+    display:block;overflow:auto;background:#040b1685;color:#edf5fc;border:1px solid var(--tgr-line);
+    white-space:pre-wrap;overflow-wrap:anywhere;
+    border-radius:14px;padding:14px;margin:12px 0;tab-size:2;
+    font:400 14px/1.55 ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(hover:hover) {
+    & button:enabled:hover {text-decoration:underline}
+    & :is(.tgr-save,.tgr-button):enabled:hover {text-decoration:none;background:#bad5f7;color:#09172b}
+  }
+  @container(max-width:400px) {
+    & .tgr-tools .tgr-title {flex-basis:100%}
+    & .tgr-tools :is(.tgr-button,.tgr-save) {flex:1 1 auto;text-align:center;padding:6px 9px}
   }
 }

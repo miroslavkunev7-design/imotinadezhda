@@ -10,13 +10,18 @@ const host = "https://crm.test";
 const accounts = [
   {id:"11111111-2222-4333-8444-555555555551", name:"Луна", nick:"Брокер 71", goal:"Следи капаро Север-71",
     text:"Провери оглед Север-71", reply:"Оглед Север-71 е в 11 ч.", task:"Оглед утре",
-    project:"Нов дом", note:"При огледи напомняй за ключ Син-71"},
+    project:"Нов дом", note:"При огледи напомняй за ключ Син-71",
+    repo:"https://github.com/offline-broker71/house-demo",site:"broker71.example.test",
+    job:"Отчет Син-71",prompt:"Преброй огледите за район Син-71"},
   {id:"11111111-2222-4333-8444-555555555552", name:"Сириус", nick:"Брокер 23", goal:"Следи срок Изток-23",
-    text:"Провери имот Изток-23", reply:"Имот Изток-23 е активен."}
+    text:"Провери имот Изток-23", reply:"Имот Изток-23 е активен.",
+    site:"broker23.example.test",job:"Справка Лила-23",prompt:"Прегледай задачите за район Лила-23"}
 ];
 const common={text:"Провери адрес Запад-35",reply:"Запад-35 е в центъра."};
-const privateValues = a=>[a.name,a.nick,a.goal,a.text,a.reply,a.task,a.project,a.note].filter(Boolean);
-const markers = accounts.flatMap(privateValues);
+const gitFile={name:"README.md",text:"# Тестов проект 71\n",sha:"b".repeat(40)};
+const dotFields = a=>[a.name,a.nick,a.goal,a.text,a.reply,a.task,a.project,a.note,a.repo].filter(Boolean);
+const privateValues = a=>[...dotFields(a),a.site,a.job,a.prompt];
+const markers = [...accounts.flatMap(privateValues),gitFile.text.trim()];
 const contains = (obj,values) => values.some(s=>JSON.stringify(obj).includes(s));
 
 // The Supabase test double is re-created on navigation. Its data lives only in
@@ -35,7 +40,10 @@ function crm(id) {
       }
     },
     rpc:async()=>({data:{total:0},error:null}),
-    storage:{from:()=>({list:async()=>({data:[],error:null})})},
+    storage:{from:bucket=>({
+      list:async()=>({data:[],error:null}),
+      upload:async(key,file,opts)=>window.__tedUpload({bucket,key,name:file.name,text:await file.text(),opts})
+    })},
     from(table) {
       const q = {table,op:"read",filters:{}};
       const run = () => window.__tedQuery(q);
@@ -65,14 +73,64 @@ function crm(id) {
   };
 }
 
+// Only the Dot worker owns these records. The test process never dispatches a job.
+function workQuery(state,{op,filters,row},guard) {
+  const user=state.account, owner=user.id, deny={data:null,error:{code:"42501"}};
+  const jobs=state.jobs.filter(j=>j.owner_id===owner);
+  if(op==="read")return {data:jobs,error:null};
+  const timestamp=new Date().toISOString();
+  if(op==="insert"){
+    const project=state.spaces.get(owner+"/dot")?.payload.projects.find(p=>p.title===user.project);
+    if(!guard(row.title===user.job && row.prompt===user.prompt &&
+       row.cadence==="once" && Number.isFinite(Date.parse(row.next_at)) &&
+       row.project_id===(project?.id??null) && !!row.include_tasks===!!user.project,
+       "Incorrect owner-specific Dot job fields"))return deny;
+    const job={...row,id:"88888888-9999-4222-8333-00000000000"+state.jobs.length,
+      enabled:true,status:"queued",result:null,last_error:null,created_at:timestamp,updated_at:timestamp};
+    state.jobs.unshift(job);
+    return {data:[job],error:null};
+  }
+  const job=jobs.find(j=>j.id===filters.id);
+  if(!guard(job && op==="update" && typeof row.enabled==="boolean" && Object.keys(row).length===1,
+     "Invalid queue operation or edited a different owner's job"))return deny;
+  job.enabled=row.enabled;job.updated_at=timestamp;
+  return {data:[job],error:null};
+}
+
+// Exercise the real read-only repository UI. Only three fixed public paths
+// have responses, and no credentials, referrer or CRM data may go to GitHub.
+function githubFixture(route,state,guard) {
+  const req=route.request(), h=req.headers(), headers={"access-control-allow-origin":host};
+  const slug=new URL(accounts[0].repo).pathname.slice(1);
+  const base="https://api.github.com/repos/"+slug;
+  const tree=base+"/git/trees/main?recursive=1", blob=base+"/git/blobs/"+gitFile.sha;
+  if(!guard(state.account===accounts[0] && req.method()==="GET" && !h.authorization && !h.cookie &&
+      !h.referer && [base,tree,blob].includes(req.url()),"Unexpected GitHub request or credentials"))return route.abort();
+  if(req.url()===base)return route.fulfill({headers,json:{private:false,full_name:slug,default_branch:"main"}});
+  if(req.url()===tree)return route.fulfill({headers,json:{sha:"a".repeat(40),tree:[
+    {type:"blob",mode:"100644",path:gitFile.name,sha:gitFile.sha,size:Buffer.byteLength(gitFile.text)}
+  ]}});
+  return route.fulfill({headers,contentType:"application/octet-stream",body:Buffer.from(gitFile.text)});
+}
+
 async function fixture(ctx) {
-  const state={account:accounts[0],spaces:new Map(),errors:[],turns:[],commonTurns:[]};
+  const state={account:accounts[0],spaces:new Map(),jobs:[],computers:[],uploads:[],errors:[],turns:[],commonTurns:[]};
   const guard=(ok,message)=>{if(!ok)state.errors.push(message);return ok;};
+  await ctx.exposeFunction("__tedUpload",({bucket,key,name,text,opts})=>{
+    const user=state.account, project=state.spaces.get(user.id+"/dot")?.payload.projects.find(p=>p.repo===user.repo);
+    if(!guard(user===accounts[0] && project && bucket==="nd-dot-files" &&
+        key.startsWith(user.id+"/"+project.id+"/") && key.split("/").length===3 &&
+        name===gitFile.name && text===gitFile.text && opts?.upsert===false,
+        "Invalid private project file or destination"))return {data:null,error:{code:"42501"}};
+    state.uploads.push(user.id);
+    return {data:{path:key},error:null};
+  });
   await ctx.exposeFunction("__tedQuery",({table,op,filters,row})=>{
     const owner=state.account.id;
     const source=op==="insert"?row:filters;
     const denied={data:null,error:{code:"42501"}};
     if(!guard(source.owner_id===owner,"Missing or incorrect owner_id on "+table))return denied;
+    if(table==="nd_dot_work")return workQuery(state,{op,filters,row},guard);
     if(table==="nd_dot_runs" || table==="nd_dot_schedules")return {data:[],error:null};
     if(!guard(table==="nd_ted_spaces" && ["dot","chat"].includes(source.space),"Unexpected table or space"))return denied;
     const key=owner+"/"+source.space;
@@ -104,7 +162,18 @@ async function fixture(ctx) {
   },markers);
   await ctx.route("**/*",route=>{
     const req=route.request(), url=new URL(req.url());
+    if(url.origin==="https://api.github.com")return githubFixture(route,state,guard);
     if(url.origin!==host)return route.abort();
+    if(url.pathname==="/api/voice" && url.searchParams.get("fn")==="browser" && req.method()==="POST"){
+      const body=req.postDataJSON(), user=state.account;
+      guard(req.headers().authorization==="Bearer test-"+user.id,"Wrong computer credentials");
+      guard(body.action==="dot_browser" && body.operation==="profile_list" && body.dot===true &&
+        body.profile===true && body.ownerId===user.id,"Expected owner-scoped Dot browser profile list");
+      guard(!contains(body,markers),"Private conversation leaked into profile request");
+      state.computers.push(user.id);
+      return route.fulfill({json:{ok:true,dot:true,ownerId:user.id,available:true,
+        profiles:[{origin:"https://"+user.site}]}});
+    }
     if(url.pathname==="/api/assistant" && req.method()==="POST"){
       const body=req.postDataJSON(), user=state.account;
       if(body.action==="dot_chat"){
@@ -196,6 +265,85 @@ async function closeDialog(win) {
   await dialog.waitFor({state:"hidden"});
 }
 
+async function more(win,view) {
+  await nav(win,"more").click();
+  await win.locator('.tg-dialog [data-view="'+view+'"]').click();
+}
+
+async function computer(win,user) {
+  await more(win,"computer");
+  const modal=win.page().locator('[data-ted-modal="computer"]');
+  const dialog=modal.locator("dialog[open]");
+  await dialog.waitFor({state:"visible"});
+  await dialog.locator("#profiles").getByText(user.site,{exact:true}).waitFor({state:"visible"});
+  assert.equal(await dialog.locator("#profiles .saved").count(),1,"Unexpected Dot browser profiles");
+  assert.ok(await dialog.locator("main").evaluate(el=>el.scrollWidth<=el.clientWidth+2),"Dot browser overflow");
+  if(user===accounts[0])await capture(win.page(),"computer");
+  await dialog.locator("#expand").click();
+  const bounds=await dialog.boundingBox(), viewport=win.page().viewportSize();
+  assert.ok(Math.abs(bounds.height-viewport.height)<2 && Math.abs(bounds.width-viewport.width)<2,'Cloud browser did not fill viewport');
+  await dialog.locator("#expand").click();
+  assert.equal(await dialog.locator("#expand").getAttribute("aria-pressed"),"false");
+  await dialog.locator("#close").click();
+  await modal.waitFor({state:"detached"});
+  await win.locator(".tg-private .nda-c").waitFor({state:"visible"});
+}
+
+async function repository(win,user) {
+  await more(win,"repository");
+  const dialog=win.locator(".tg-dialog");
+  await dialog.getByRole("button",{name:user.project,exact:true}).click();
+  await dialog.getByRole("button",{name:"Преглед на файловете в GitHub"}).click();
+  const repo=dialog.locator(".tgr-repo");
+  await repo.locator(".tgr-name").filter({hasText:gitFile.name}).click();
+  assert.ok(await repo.locator(".tgr-code").textContent()===gitFile.text,"Wrong file preview");
+  await capture(win.page(),"repository");
+  await repo.locator(".tgr-viewer .tgr-save").click();
+  await repo.locator(".tgr-viewer .tgr-saved").waitFor({state:"visible"});
+  await repo.getByRole("button",{name:"Към файловете"}).click();
+  await repo.locator(".tgr-browser .tgr-saved").waitFor({state:"visible"});
+  await closeDialog(win);
+}
+
+async function queue(win,user,create=true) {
+  await more(win,"queue");
+  const panel=win.locator(".tg-dialog .tdq-panel");
+  const form=panel.locator("form"), jobs=panel.locator("article.tdq-job");
+  if(create) {
+    await panel.locator(".tdq-empty").waitFor({state:"visible"});
+    await panel.getByRole("button",{name:"Нова задача",exact:true}).click();
+    await form.locator('input[name="title"]').fill(user.job);
+    await form.locator('textarea[name="prompt"]').fill(user.prompt);
+    const project=form.locator('select[name="project_id"]');
+    const include=form.locator('input[name="include_tasks"]');
+    assert.ok(!await include.isChecked(),"Dot tasks must require an explicit choice");
+    if(user.project){
+      await project.selectOption({label:user.project});
+      await include.check();
+    }else{
+      assert.equal(await project.locator("option").count(),1,"Other account's project in the queue editor");
+    }
+    await form.locator('select[name="start"]').selectOption("now");
+    await form.locator('select[name="cadence"]').selectOption("once");
+    await form.locator('button[type="submit"]').click();
+  }
+  const job=jobs.filter({hasText:user.job});
+  await job.locator('[data-state="queued"]').waitFor({state:"visible"});
+  assert.equal(await jobs.count(),1,"Other account's job in Dot queue");
+  await job.locator("summary").click();
+  await job.getByText(user.prompt,{exact:true}).waitFor({state:"visible"});
+  if(user===accounts[0] && create){
+    if(process.env.TED_SHOTS)await win.locator(".tg-notice").waitFor({state:"hidden"});
+    await capture(win.page(),"queue");
+    await job.getByRole("button",{name:"Пауза",exact:true}).click();
+    await job.locator('[data-state="paused"]').waitFor({state:"visible"});
+    await job.getByRole("button",{name:"Възобнови",exact:true}).click();
+    await job.locator('[data-state="queued"]').waitFor({state:"visible"});
+  }
+  await closeDialog(win);
+  await checkStorage(win.page());
+}
+
 async function controls(win) {
   const page=win.page();
   await capture(page,"window");
@@ -232,6 +380,12 @@ async function setup(win,account) {
   await input.waitFor({state:"visible"});
   assert.ok(!contains(await form.evaluate(f=>Array.from(new FormData(f).values())),markers),"Previous profile in setup");
   assert.ok(!contains(await win.innerText(),markers),"Unexpected private content on first visit");
+  await form.getByRole('button',{name:'Отвори личния браузър'}).click();
+  const pc=win.page().locator('[data-ted-modal="computer"]');
+  await pc.locator('#profiles').getByText(account.site,{exact:true}).waitFor();
+  await pc.locator('#close').click();
+  await pc.waitFor({state:'detached'});
+  assert.equal(await input.inputValue(),'Dot');
   await input.fill(account.name);
   await form.locator('[name="nickname"]').fill(account.nick);
   await form.locator('[name="instructions"]').fill(account.goal);
@@ -284,9 +438,10 @@ async function commands(win,state) {
   await command("/проект "+user.project);
   const projectForm=dialog.locator('form:has(input[name="title"])');
   assert.equal(await projectForm.locator('input[name="title"]').inputValue(),user.project);
+  await projectForm.locator('input[name="repo"]').fill(user.repo);
   await projectForm.locator('button[type="submit"]').click();
   await dialog.getByText(user.project,{exact:true}).first().waitFor({state:"visible"});
-  await savedSpace(state,"dot",d=>d.projects.some(p=>p.title===user.project),"project");
+  await savedSpace(state,"dot",d=>d.projects.some(p=>p.title===user.project && p.repo===user.repo),"project");
   await closeDialog(win);
 
   await command("/памет");
@@ -351,7 +506,7 @@ async function send(win,state) {
   await transcript(win,user);
   const data=await savedSpace(state,"dot",d=>d.threads.some(t=>t.messages.some(m=>m.text===user.reply)),"Dot chat");
   const saved=JSON.stringify(data);
-  for(const value of privateValues(user))assert.ok(saved.includes(value),"Incomplete private record");
+  for(const value of dotFields(user))assert.ok(saved.includes(value),"Incomplete private record");
   await checkStorage(page);
   if(user===accounts[0] && process.env.TED_SHOTS){
     await win.locator(".tg-notice").waitFor({state:"hidden"});
@@ -401,6 +556,9 @@ async function run(browser,[width,height]) {
     await nav(win,"dot").click();
     await commands(win,state);
     await send(win,state);
+    await computer(win,state.account);
+    await repository(win,state.account);
+    await queue(win,state.account);
     await ordinary(win,state);
     await submit(win.locator(".tg-main"),"/задачи");
     const dotText=win.locator(".tg-private .nda-c textarea");
@@ -413,7 +571,7 @@ async function run(browser,[width,height]) {
     await win.locator('.tg-dialog [data-view="tools"]').click();
     await win.locator(".tg-dialog").getByRole("button",{name:"Мои правила и умения",exact:true}).click();
     const modal=page.locator("[data-ted-modal]");
-    await modal.locator("summary").filter({hasText:"Умения на Dot · 12"}).click();
+    await modal.locator("summary").filter({hasText:/Умения на Dot · \d+/}).click();
     await modal.locator("details button").filter({hasText:"/отчет"}).click();
     await dotText.waitFor({state:"visible"});
     assert.equal((await dotText.inputValue()).trim(),"/отчет");
@@ -426,11 +584,14 @@ async function run(browser,[width,height]) {
     await setup(win,accounts[1]);
     assert.equal(await nav(win,"settings").count(),0,"Pinned shortcuts visible to second user");
     await send(win,state);
+    await computer(win,state.account);
+    await queue(win,state.account);
     win=await changeUser(page,state,accounts[0]);
     await ordinaryHistory(win);
     await nav(win,"settings").waitFor({state:"visible"});
     await nav(win,"dot").click();
     await transcript(win,accounts[0]);
+    await queue(win,state.account,false);
     await submit(win.locator(".tg-private"),"/памет");
     assert.ok(await win.locator('.tg-dialog textarea[name="note"]').inputValue()===accounts[0].note,"Lost stored Dot note");
     await closeDialog(win);
@@ -438,6 +599,9 @@ async function run(browser,[width,height]) {
     await checkStorage(page);
     assert.deepEqual(state.turns,accounts.map(user=>user.id),"Unexpected message count or sender");
     assert.deepEqual(state.commonTurns,[accounts[0].id],"Unexpected ordinary chat request count or sender");
+    assert.deepEqual(state.computers,accounts.flatMap(user=>[user.id,user.id]),"Unexpected browser request count or owner");
+    assert.deepEqual(state.uploads,[accounts[0].id],"Unexpected project uploads");
+    assert.equal(state.jobs.length,2,"Missing or duplicate queue entries");
     assert.deepEqual(state.errors,[]);
   } catch(e) {
     await capture(page,"failure").catch(()=>{});
@@ -452,6 +616,6 @@ async function run(browser,[width,height]) {
     const results=await Promise.allSettled(sizes.map(size=>run(browser,size)));
     const failures=results.filter(r=>r.status==="rejected").map(r=>r.reason.message);
     assert.ok(!failures.length,failures.join("\n"));
-    console.log("Ted desk, commands, memory, ordinary chat, direct links and two-account isolation OK at "+sizes.map(s=>s.join("×")).join(", "));
+    console.log("Ted desk, commands, memory, browser, queue, GitHub, ordinary chat, direct links and two-account isolation OK at "+sizes.map(s=>s.join("×")).join(", "));
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err.message);process.exitCode=1;});

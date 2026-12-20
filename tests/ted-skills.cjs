@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 async function main() {
   const {dotSkills, runDotSkill:run} = await import('../mobile/ted-skills.mjs');
   const views = {
+    '/работи':'queue','/компютър':'computer','/github':'repository','/приложения':'apps',
     '/задачи':'activity', '/проекти':'projects', '/файлове':'library',
     '/график':'routines', '/търси':'search', '/умения':'skills', '/памет':'notes'
   };
@@ -91,7 +92,7 @@ async function main() {
     ...ctx,isOwner:()=>sameAccount,addTask:async()=>{sameAccount=false;return true;}
   }),{});
   assert.deepEqual(calls,[]);
-  console.log('PASS · 12 Dot команди, лични профили, преглед на график и обработка на грешки');
+  console.log('PASS · 16 Dot команди, лични профили, преглед на график и обработка на грешки');
 }
 
 const originalFetch = global.fetch;

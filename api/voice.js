@@ -5,6 +5,7 @@
 const tts = require("./_tts.js"), transcribe = require("./_transcribe.js");
 module.exports = async (req, res) => {
   const u = new URL(req.url, "https://imotinadezhda.bg"), fn = u.searchParams.get("fn") || (/transcribe/.test(u.pathname) ? "transcribe" : "tts");
+  if(fn==="dot-worker")return require("./_dot-worker.js")(req,res);
   // Vercel Cron. Never pass the shared secret to staff auth or to the browser.
   if (req.method === "GET" && u.pathname === "/api/voice" && !u.search) {
     const expected = process.env.CRON_SECRET;
