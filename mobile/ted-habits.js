@@ -1,12 +1,83 @@
 // Personal Ted controls – kept outside the chat transcript and model calls.
 const sheet = new CSSStyleSheet();
-sheet.replaceSync('\
-:host{color-scheme:light}*{box-sizing:border-box}dialog{border:none;padding:0;width:min(510px,94vw);max-width:96vw;max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:#281e23;background:#fbf8f6;box-shadow:0 12px 52px #16051144;border-radius:20px;font:15px/1.43 system-ui,sans-serif;}dialog::backdrop{background:#1b0c16a8}\
-header{position:sticky;top:0;background:#fff;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid #e7deda}h2,h3,p{margin:0}h2{font-size:19px}h3{font-size:15px}main,form,article,section{display:grid;gap:12px;min-width:0}main{padding:16px}article,form{padding:14px;border:1px solid #ebdfdb;border-radius:14px;background:white}\
-p,small,output{color:#665b5e;overflow-wrap:anywhere;white-space:pre-wrap}small,output{font-size:13px}label{display:grid;gap:6px;color:#403038;font-size:14px;font-weight:650}input,textarea,select{background:#fff;border:1px solid #d5cacc;min-width:0;width:100%;padding:10px 12px;font:16px/1.4 system-ui;border-radius:9px;color:#252027}textarea{resize:vertical}\
-button{min-height:41px;border:1px solid #e4d7d9;border-radius:10px;color:#71132b;background:#fff;padding:7px 12px;font:600 14px/1.28 system-ui;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.primary{border-color:#75122c;background:#75122c;color:white}button:hover:not(:disabled){filter:brightness(.95)}:focus-visible{outline:2px solid #ab1841;outline-offset:2px}\
-nav,footer{display:flex;gap:7px;flex-wrap:wrap}nav button{flex:1}footer button{flex:auto}strong{font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}output{color:#14634c;font-weight:600}output:empty{display:none}output.err{color:#841436}section{gap:9px}.label{color:#71132b;font-size:12px;letter-spacing:.04em;text-transform:uppercase;font-weight:bold}\
-@media(max-width:420px){main{padding:11px}form,article{padding:12px}nav button{padding-inline:7px}h2{font-size:17px}}');
+sheet.replaceSync(`
+:host{all:initial}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+dialog{
+  --photo:url("/mobile/crm/assets/agreements/translation-2.webp");
+  --ink:#fff5e7;--gold:#ffda90;--muted:#edd5c6;--rim:#ecc58973;
+  color-scheme:dark;accent-color:var(--gold);color:var(--ink);
+  font:400 15px/1.4 "ND Lux",TedText,"Segoe UI",Arial,sans-serif;
+  max-width:none;padding:0;overscroll-behavior:contain;
+  border:1px solid #e8ba74;border-radius:24px;
+  background:linear-gradient(148deg,#7f1232b8,#300617eb 67%,#500a22e8),var(--photo) 72% center/cover no-repeat,#480b20;
+  box-shadow:inset 0 1px 3px #fff3cf61,0 0 0 3px #450819c9,0 22px 70px #10000899;
+  scrollbar-color:#f6cb87a1 transparent;scrollbar-width:thin
+}
+dialog::backdrop{background:#1b0310a8;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+header{
+  display:flex;align-items:center;gap:12px;padding:18px;min-height:96px;
+  background:linear-gradient(90deg,#4b0618fa,#7d0f2bbf 47%,#510e240a 87%),
+    linear-gradient(0deg,#390313be,transparent 58%),var(--photo) 75% center/cover no-repeat,#650e25;
+  border-bottom:1px solid #e5ba75;box-shadow:0 6px 16px #2504104d
+}
+h2,h3,p{margin:0}
+h2{font:700 22px/1.12 Georgia,serif;color:#ffe9ba;text-shadow:0 2px 6px #28010d;flex:1}
+h3{font-size:17px;color:var(--gold)}
+p,small,output{overflow-wrap:anywhere;white-space:pre-wrap;margin:0;color:var(--muted)}
+small,output{display:block;font-size:14px;line-height:1.4}
+output{color:#c3ffe0;font-weight:600}
+output:empty{display:none}
+output.err,output.bad{color:#ffc7ca}
+label{display:grid;gap:5px;font-weight:650;font-size:14px;color:#ffe3b5}
+button,input,textarea,select{min-width:0;margin:0;min-height:44px;border:1px solid var(--rim);border-radius:12px;padding:10px 12px;color:var(--ink)}
+input,textarea,select{
+  width:100%;font:400 16px/1.4 "ND Lux",TedText,"Segoe UI",Arial,sans-serif;
+  background:linear-gradient(135deg,#270617cf,#4e11259e);
+  box-shadow:inset 0 2px 7px #16000859,0 1px 1px #ffedc213;
+  caret-color:var(--gold)
+}
+input::placeholder,textarea::placeholder{color:#dec1b8;opacity:1}
+input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:inset 0 0 0 1000px #3b0a1a}
+textarea{resize:vertical;min-height:64px}
+option{background:#430b1a;color:var(--ink)}
+button{
+  font:700 14px/1.28 "ND Lux",TedText,"Segoe UI",Arial,sans-serif;cursor:pointer;touch-action:manipulation;
+  color:#ffe7bb;border-color:#efc384ad;
+  background:radial-gradient(ellipse at 42% 0%,#d95d744a,transparent 69%),linear-gradient(150deg,#8a1131ed,#400619e8);
+  box-shadow:inset 0 1px 1px #fff3d647,0 3px 8px #17020845
+}
+button.primary{color:#490e1b;background:linear-gradient(115deg,#fbd58b,#ffe6b4 44%,#eab15e);border-color:#ffdf9a;box-shadow:inset 0 1px 2px #fff4cfba,0 3px 14px #23030c66}
+button:disabled{opacity:.55;cursor:default}
+button:hover:enabled{filter:brightness(1.13);border-color:#ffebb7}
+button:active:enabled{filter:brightness(.94)}
+:focus-visible{outline:2px solid #ffdc90;outline-offset:3px}
+input:focus,textarea:focus,select:focus{border-color:var(--gold);outline:0;box-shadow:0 0 0 3px #f4c57835}
+header button{border-radius:50%;min-height:37px;width:37px;flex:none;padding:0;font-size:18px;background:#44061bd9;border:1px solid #ffd993cf;color:#ffedc8}
+article,form{
+  border-radius:17px;border:1px solid #ebc1867a;padding:15px;
+  background:linear-gradient(132deg,#7c19335c,#31061299);
+  box-shadow:inset 0 1px 2px #ffedd126,0 6px 20px #1f010b38;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
+}
+
+dialog{width:min(510px,94vw);max-height:88vh;max-height:88dvh;overflow:auto}
+header{position:sticky;top:0;z-index:2}
+main,form,article,section{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+main{padding:16px}
+section{gap:9px}
+nav,footer{display:flex;gap:7px;flex-wrap:wrap}
+nav button{flex:1}
+footer button{flex:auto}
+strong{font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.label{color:var(--gold);font-size:12px;letter-spacing:.04em;text-transform:uppercase;font-weight:bold}
+@media(max-width:420px){nav button{padding-inline:6px}}
+@media(max-width:500px){
+  header{min-height:83px;padding:14px;gap:9px}h2{font-size:19px}
+  article,form{padding:13px}main{padding:13px;gap:11px}
+}
+`);
 function el(tag, text, cls) {
   const node=document.createElement(tag);
   if(text!=null) node.textContent=text;

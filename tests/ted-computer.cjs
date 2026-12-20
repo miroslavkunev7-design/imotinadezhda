@@ -61,6 +61,7 @@ async function run(browser,width,save){
       'window.launch=(url)=>{openComputer({token:async()=>"crm-test",url,task:"Покажи обявите"})};'+
       'window.pressed=[];document.addEventListener("keydown",ev=>pressed.push(ev.key));launch()</script>'});
     if(u===base+'/mobile/ted-computer.js')return route.fulfill({contentType:'text/javascript',path:path.resolve(__dirname,'../mobile/ted-computer.js')});
+    if(u===base+'/mobile/crm/assets/agreements/translation-1.webp')return route.fulfill({contentType:'image/webp',path:path.resolve(__dirname,'../mobile/crm/assets/agreements/translation-1.webp')});
     if(u===base+'/api/voice?fn=browser')return route.fulfill({json:api(req)});
     errors.push('Unexpected URL');return route.abort();
   });

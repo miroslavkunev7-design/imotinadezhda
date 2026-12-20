@@ -1,0 +1,93 @@
+/* Same satin, gold finish, photo fade and arrow as nd-listing-card.
+   The dashboard owns the tile geometry on all breakpoints. */
+@layer nh-mast {
+@media screen {
+html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
+  --satin:
+    radial-gradient(ellipse 75% 34% at 24% 121%,transparent 51%,#e5556712 68%,#ffb29122 78%,#cc46600b 88%,transparent 100%),
+    radial-gradient(ellipse 65% 29% at 79% 77%,#a7204e59,transparent 83%),
+    linear-gradient(118deg,transparent 38%,#ff91880c 49%,#ffae8e0f 51%,transparent 58%,#16001528 80%,transparent),
+    radial-gradient(ellipse 66% 40% at 18% 110%,transparent 42%,#c8656d16 60%,#ffb6a516 71%,#a23e5111 82%,transparent 97%),
+    radial-gradient(ellipse 99% 54% at 95% 47%,transparent 54%,#ed908d0d 68%,#ffae9b20 74%,#c9455d16 80%,transparent 96%),
+    linear-gradient(119deg,#330410 1%,#60091f 21%,#770d2a 33%,#530518 47%,#380412 60%,#520719 77%,#30030e 100%);
+  --line: max(1px,var(--cq,1px));
+  --photo-bottom: 17cqw;
+  --pad: 4.5cqw;
+  --title: max(8.05cqw,calc(13 * var(--cq,1px)));
+  --desc: max(6.1cqw,calc(10 * var(--cq,1px)));
+  --base: 3.15cqw;
+  --chevron: 12.5cqw;
+  container-type:inline-size;
+  isolation:isolate;
+  display:block!important;
+  background:var(--satin)!important;
+  overflow:hidden!important;
+  border:var(--line) solid #efd19be3!important;
+  border-radius:calc(12 * var(--cq,1px))!important;
+  box-shadow:0 0 0 1px #ffe0ad30,0 5px 16px #23021165!important;
+  font-family:"ND Sans",Arial,sans-serif;
+  text-align:left!important;
+  touch-action:manipulation;
+  & > * {pointer-events:none}
+  & .ph {
+    display:block!important;position:absolute!important;z-index:0!important;
+    inset:0 0 auto!important;width:100%!important;height:calc(100% - var(--photo-bottom))!important;
+    object-fit:cover!important;object-position:50% 46%!important;
+    --fade:linear-gradient(to bottom,#000 0% 61%,#000f 64%,#000e 70%,#000b 77%,#0007 84%,#0003 91%,#0001 96%,transparent);
+    mask-image:var(--fade)!important;-webkit-mask-image:var(--fade)!important;
+    opacity:1!important;filter:none!important;transform:none!important;
+  }
+  & .veil {
+    position:absolute!important;display:block!important;inset:0!important;z-index:1!important;
+    width:auto!important;height:auto!important;border-radius:inherit!important;
+    box-shadow:inset 0 1px 1px #fff7ec59,inset 0 -1px 1px #ffcd8d33,inset 0 0 9px #2b000f33!important;
+    background:none!important;
+  }
+  & h3,& p {
+    position:absolute!important;z-index:2;inset:auto auto var(--base) var(--pad)!important;
+    width:auto!important;max-width:calc(100% - 2 * var(--pad) - var(--chevron) - 1cqw)!important;
+    padding:0!important;margin:0!important;border:0!important;background:none!important;
+    text-align:left!important;white-space:nowrap!important;color:#ffecd9!important;
+    font:600 var(--desc)/1.16 NCCondensed,"CRM Condensed","Arial Narrow",sans-serif!important;
+    text-shadow:0 1px 3px #210009aa!important;letter-spacing:0!important;
+  }
+  & h3 {
+    bottom:calc(var(--base) + var(--desc) * 1.16 + 1.15cqw)!important;
+    font:800 var(--title)/1.12 "ND Sans",Arial,sans-serif!important;letter-spacing:-.034em!important;
+    color:#fff1d9!important;-webkit-text-stroke:.022em #fff4da66;
+  }
+  & .go {
+    display:grid!important;place-items:center!important;
+    position:absolute!important;z-index:2;inset:auto 3.65cqw calc(var(--base) + 1cqw) auto!important;
+    width:var(--chevron)!important;height:var(--chevron)!important;aspect-ratio:1!important;
+    margin:0!important;padding:0!important;font-size:calc(var(--chevron) * .63)!important;
+    border-radius:50%!important;border:var(--line) solid #f9d79aca!important;
+    background:linear-gradient(145deg,#a7545bed,#6e132cde 44%,#380411ec)!important;color:#ffe7b0!important;
+    box-shadow:0 2px 6px #20000b55,inset 0 1px 3px #ffe8ba36!important;
+  }
+  & .ic {
+    display:grid!important;place-items:center!important;position:absolute!important;z-index:2;
+    inset:5.25cqw auto auto -8.7cqw!important;transform:rotate(-38deg)!important;
+    width:43cqw!important;height:9.25cqw!important;font-size:6.25cqw!important;
+    margin:0!important;padding:0!important;border-radius:0!important;
+    border:var(--line) solid #fff9eeac!important;color:#59071d!important;
+    background:linear-gradient(113deg,#a87a3e,#e2b86e 14%,#fff0c8 28%,#f6c373 48%,#ffe6ad 63%,#d49448 91%,#ffeaab)!important;
+    box-shadow:0 3px 8px #26031088,inset 0 2px 0 #fff2bf88,inset 0 -2px 0 #96602f77!important;
+  }
+  & .ic svg.i,& .go svg.i {
+    width:1em!important;height:1em!important;display:block!important;
+    color:inherit!important;stroke-width:2!important;filter:none!important;
+  }
+  & .ic svg.i {transform:rotate(38deg)!important}
+  &:focus-visible {outline:calc(2 * var(--line)) solid #f9d79a!important;outline-offset:var(--line)}
+}
+@media (hover:hover) {
+  html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row]:hover .go {
+    background:linear-gradient(150deg,#ffd995,#fff0cf 48%,#d89b50)!important;color:#540418!important;
+  }
+}
+html.desk body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
+  --title:7.9cqw;--desc:5.4cqw;--base:4.7cqw;--photo-bottom:17.2cqw;
+}
+}
+}

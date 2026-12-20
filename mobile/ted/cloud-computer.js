@@ -31,21 +31,21 @@
     var root = el("div", "");
     root.id = "ted-cloud-computer";
     root.setAttribute("data-testid", "mobile-cloud-computer");
-    root.style.cssText = "position:fixed;left:12px;bottom:72px;z-index:40;max-width:min(360px,92vw);background:#fffdf9;border:1px solid #f2b1357a;border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px #0002;font:14px/1.4 sans-serif;display:none";
+    root.style.cssText = "position:fixed;left:12px;bottom:72px;z-index:40;width:min(360px,92vw);max-height:calc(100dvh - 95px);overflow:auto;box-sizing:border-box;color:#fff4da;background:linear-gradient(155deg,#44071db5,#4c061dec 43%,#250411 96%),url('/mobile/crm/assets/agreements/translation-1.webp') center top/cover;border:1px solid #efcc86;border-radius:18px;padding:14px;box-shadow:0 8px 32px #17020866;font:14px/1.4 sans-serif;display:none";
     root.style.maxHeight = "calc(100dvh - 94px)";
     root.style.overflowY = "auto";
     root.style.boxSizing = "border-box";
     var head = el("div", "", "Компютърът на Тед");
-    head.style.cssText = "font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center";
+    head.style.cssText = "color:#ffe7bb;font:700 19px/1.2 Georgia,serif;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center";
     var close = el("button", "", "×");
-    close.style.cssText = "border:0;background:transparent;font-size:20px;cursor:pointer";
+    close.style.cssText = "border:1px solid #e8bc78;border-radius:50%;width:32px;height:32px;color:#ffe9bc;background:#51081bb5;font-size:20px;cursor:pointer";
     close.onclick = function () { root.style.display = "none"; };
     head.appendChild(close);
     var status = el("div", "");
     status.setAttribute("data-testid", "mobile-sleep-status");
     var img = el("img", "");
     img.alt = "Екран на компютъра";
-    img.style.cssText = "width:100%;border-radius:10px;background:#efe8de;min-height:80px";
+    img.style.cssText = "width:100%;border-radius:10px;background:#27030c75;min-height:80px";
     img.setAttribute("data-testid", "mobile-live-fallback");
     var btns = el("div", "");
     btns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px";
@@ -53,7 +53,7 @@
       var b = el("button", "", label);
       b.type = "button";
       b.setAttribute("data-testid", testid);
-      b.style.cssText = "border:1px solid #7a1226;background:#7a1226;color:#fff;border-radius:8px;padding:6px 8px";
+      b.style.cssText = "cursor:pointer;flex:auto;min-height:40px;border:1px solid #e9c88d99;background:linear-gradient(148deg,#a72e52c0,#520617dc);color:#fff3dc;border-radius:11px;padding:7px 10px";
       b.onclick = fn;
       (parent || btns).appendChild(b);
     }
@@ -82,7 +82,7 @@
     shortcut("Правила и умения", "learn");
     async function refresh() {
       var st = await api("sandbox_status", {});
-      status.textContent = st && st.sandbox && st.sandbox.status === "sleeping" ? "Компютърът спи" : "Компютърът е буден";
+      status.textContent = st && st.sandbox && st.sandbox.status === "sleeping" ? "Компютърът спи" : st && st.ok ? "Компютърът е буден" : "Състоянието не е достъпно";
       var look = await api("browser_look", {});
       var shot = look && look.view && look.view.shot;
       if (shot) img.src = shot;
