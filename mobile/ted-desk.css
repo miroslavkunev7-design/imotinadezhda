@@ -122,6 +122,13 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) {
  & .tg-bar strong{color:inherit;font-weight:600;font-size:18px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
  & .tg-scroll{min-height:0;padding:10px 12px 16px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7e113239 transparent}
  & .tg-scroll .tg-row{min-height:46px}
+ & .tg-model-group{margin:4px 0 7px;border:1px solid #7d133026;border-radius:12px}
+ & .tg-model-group>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;padding:11px 12px;min-height:44px;color:var(--tg-wine);font-weight:600;cursor:pointer}
+ & .tg-model-group>summary::-webkit-details-marker{display:none}
+ & .tg-model-group[open]>summary .tg-icon{transform:rotate(180deg)}
+ & .tg-model-list{padding:0 6px 5px}
+ & .tg-model-list .tg-muted{margin:6px 7px 10px}
+
  & .tg-setup,& .tg-form,& .tg-field,& .tg-profile{display:flex;flex-direction:column;align-items:stretch;gap:13px;min-width:0;padding:7px}
  & .tg-field{gap:6px;padding:0;font-size:14px;font-weight:500}
  & .tg-profile{align-items:center;text-align:center;gap:4px;padding:0}

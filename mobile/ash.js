@@ -156,12 +156,12 @@
       }).catch(function () { return ""; });
   }
   /* any=true (агентът в n8n): и други файлове (Word, Excel, аудио…) минават както са, вместо да се изпуснат */
-  function fileData(f, any) {
+  function fileData(f, any, original) {
     return new Promise(function (ok) {
       var r = new FileReader();
       r.onload = function () {
-        var raw = { name: f.name, mime: f.type || "application/octet-stream", data: String(r.result).split(",")[1] };
-        if (f.type === "application/pdf" || (any && !/^image\//.test(f.type))) return ok(raw);
+        var raw = { name: f.name, mime: docMime(f) || f.type || "application/octet-stream", data: String(r.result).split(",")[1] };
+        if (original || raw.mime === "application/pdf" || (any && !/^image\//.test(raw.mime))) return ok(raw);
         var im = new Image(); im.onload = function () { var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ name: f.name, mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); };
         im.onerror = function () { ok(any ? raw : null); }; im.src = r.result;
       };
@@ -185,17 +185,16 @@
     { id: "male2", name: "Мъжки – енергичен", note: "по-бодър и бърз", g: "Puck" }
   ];
   var STYLES = [["calm", "Спокоен и топъл"], ["brief", "Кратък и делови"], ["slow", "Бавен и ясен (за диктовка на клиент)"]];
-  /* моделите на агента в n8n – всички с едни и същи инструменти (crm_tools); Groq е постоянният по подразбиране.
-     id "groq-llama" остава за съвместимост: Groq спря Llama 4 на 17.07.2026, в n8n на негово място е qwen/qwen3.8-27b */
-  var N8N_MODELS = [["groq-llama", "Groq Qwen 3.8", "безплатен"], ["groq", "Groq GPT-OSS 120B", "безплатен"], ["gemini", "Gemini", "безплатен"], ["gpt", "ChatGPT", "платен · кредитите в n8n"], ["claude", "Claude", "платен · кредитите в n8n"]];
-  function n8nModelId() { var v = prefs.n8nModel; return N8N_MODELS.some(function (m) { return m[0] === v; }) ? v : "groq-llama"; }
-  function n8nModelName() { var id = n8nModelId(); return N8N_MODELS.filter(function (m) { return m[0] === id; })[0][1]; }
-  var N8N_OPT = { id: "n8n", name: "Агент n8n", note: "вашият агент от n8n – еднакви инструменти за всички модели", provider: "n8n", vision: true, pdf: true, sub: N8N_MODELS.map(function (m) { return [m[0], m[1] + " (" + m[2] + ")"]; }) };
-  var models = null;
+  /* n8n is a separate, explicitly selected GPT route. */
+  var N8N_MODELS = [["gpt", "ChatGPT", "платен · кредитите в n8n"]];
+  function n8nModelId() { return "gpt"; }
+  function n8nModelName() { return N8N_MODELS[0][1]; }
+  var N8N_OPT = { id: "n8n", name: "Агент n8n", note: "ChatGPT през n8n", provider: "n8n", vision: false, pdf: false, sub: N8N_MODELS.map(function (m) { return [m[0], m[1] + " (" + m[2] + ")"]; }) };
+  var models = null, crmN8nModels = [], docSelection = false;
   function loadModels() {
     if (models) return Promise.resolve(models);
     return token().then(function (tk) { return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ action: "models" }) }); })
-      .then(function (r) { return r.json(); }).then(function (j) { models = ((j && j.models) || []).concat(j && j.n8n ? [N8N_OPT] : []); if (modelId === "n8n" && !(j && j.n8n)) { prefs.model = ""; modelId = ""; savePrefs(); } return models; }).catch(function () { models = []; return models; });
+      .then(function (r) { return r.json(); }).then(function (j) { models = ((j && j.models) || []).concat(j && j.n8n ? [N8N_OPT] : []); crmN8nModels = Array.isArray(j && j.n8n_models) ? N8N_MODELS.filter(function (m) { return j.n8n_models.some(function (n) { return n && n.id === "n8n:" + m[0]; }); }) : []; if (modelId === "n8n" && !(j && j.n8n)) { prefs.model = ""; modelId = ""; savePrefs(); } return models; }).catch(function () { models = []; return models; });
   }
   function curModel() { return (models || []).filter(function (m) { return m.id === modelId; })[0] || (models || [])[0] || null; }
   function setModel(id, quiet) {
@@ -224,7 +223,7 @@
     } else if (setTab === "model") {
       var cur = curModel();
       html += '<div class="nda-sec"><h4>Модел на изкуствения интелект</h4><p>Активен: <b>' + esc(cur ? cur.name : "—") + "</b>. По подразбиране е личният безплатен агент – за клиенти, имоти, календар и качване. За тежки задачи изберете по-силен модел тук; изборът се помни.</p>" +
-        (models || []).map(function (m) {
+        (models || []).filter(function (m) { return !docSelection || (m.pdf && m.vision); }).map(function (m) {
           var on = cur && cur.id === m.id;
           return '<button type="button" class="nda-opt' + (on ? " on" : "") + '" data-m="' + esc(m.id) + '"><i></i><span class="d">' + esc(m.name) + "<small>" + esc(m.note || "") + (m.pdf ? "" : " · без PDF") + (m.vision ? "" : " · без снимки") + "</small></span><em>" + (PROV[m.provider] || m.provider) + "</em></button>" +
             (m.sub && on ? '<div class="nda-sub">' + m.sub.map(function (x) { return '<button type="button" class="nda-opt' + (n8nModelId() === x[0] ? " on" : "") + '" data-n8nm="' + esc(x[0]) + '"><i></i><span class="d">' + esc(x[1]) + "</span></button>"; }).join("") + "</div>" : "");
@@ -287,6 +286,20 @@
   var AUTO_TXT = /^(\(гласово съобщение\)|Анализирай прикачените файлове\.)$/;
   var EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/webm": "webm", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" };
   function isN8n() { return modelId === "n8n" || !!(skill && skill.id === "n8n"); }
+  function docMime(f) {
+    var m = (f && (f.type || f.mime)) || "";
+    if (!m || m === "application/octet-stream") {
+      var ext = (String((f && f.name) || "").toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1];
+      m = { pdf:"application/pdf", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp" }[ext] || "";
+    }
+    return /^(application\/pdf|image\/(jpeg|png|webp))$/.test(m) ? m : "";
+  }
+  function pdfTranslationTarget(text) {
+    var match = /^(?:моля[, ]+)?(?:преведи|преведете|искам превод(?: на)?|превод(?: на)?)(?:\s+(?:ми|го|ги|я|това|този|тази|тези|приложения|прикачения|прикачените|документа?|документите|файла?|файловете|снимка|снимката|снимките|сканирания|pdf|пдф))*(?:\s+на\s+([а-я]+)(?:\s+език)?)?(?:\s+(?:в|като)\s+(?:pdf|пдф)(?:\s+файл)?)?(?:\s+(?:тук|в чата))?(?:[, ]+моля)?[.!]*$/iu.exec(String(text || "").trim().replace(/\s+/g, " "));
+    if (!match) return "";
+    var codes = { български:"bg", английски:"en", немски:"de", френски:"fr", нидерландски:"nl", холандски:"nl", испански:"es", италиански:"it", португалски:"pt", румънски:"ro", турски:"tr", руски:"ru", украински:"uk", гръцки:"el", полски:"pl", чешки:"cs", арабски:"ar" };
+    return match[1] ? codes[match[1].toLowerCase()] || "" : "bg";
+  }
   function kindOf(m) { return /^image\//.test(m) ? "image" : m === "application/pdf" ? "pdf" : /^audio\//.test(m) ? "audio" : "file"; }
   function uErr(msg) { var e = new Error(msg); e.user = true; return e; }
   function b64Blob(data, mime) { var bin = atob(data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
@@ -437,23 +450,6 @@
     }
     return Promise.resolve(null);
   }
-  /* „Да“ след подготвен имейл → изпраща се веднага (както в Тед на сайта): без AI, точно показаното – email.send {confirm:true} */
-  var N8N_AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
-  function lastAssistantText(history) {
-    var a = history.slice(0, -1).filter(function (m) { return m && m.role === "assistant"; }).slice(-1)[0]; if (a && a.text) return a.text;
-    var el = list ? [].slice.call(list.querySelectorAll(".nda-m.a")).filter(function (x) { return !x.classList.contains("wait"); }).pop() : null;
-    return el ? el.textContent : "";
-  }
-  function sendDraft(tok) {
-    return fetch("/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ tool: "email.send", input: { confirm: true } }) })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }); })
-      .then(function (j) {
-        var x = j && j.ok && j.result ? j.result : null;
-        var out = x && x.sent ? "✔ Изпратено до " + (x.to_name ? x.to_name + " <" + x.to + ">" : x.to) + " от " + x.from + (x.via && /агенцията/.test(x.via) ? " (" + x.via + ")" : "") + ".\nТема: " + x.subject + (x.attachments && x.attachments.length ? "\nПрикачени: " + x.attachments.join(", ") : "")
-          : x && x.need_setup ? x.reason + (x.mailto ? "\n[Изпрати от моята поща](" + x.mailto + ")" : "") : "Имейлът не е изпратен: " + ((j && j.error) || "грешка");
-        return { ok: true, text: out, actions: ["email.send" + (x && x.sent ? "" : " ✗")], model: "n8n", model_name: "n8n Agent", ui: x && x.need_setup ? { panel: "mail" } : undefined };
-      });
-  }
   /* глас → български текст (/api/transcribe) с краен срок; празен резултат не оставя чата да чака */
   function hear(tok, f, signal) {
     var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 26000);
@@ -476,46 +472,22 @@
     var last = history[history.length - 1] || {}, text = String(last.text || "").trim(), fl = (last.files || []).filter(function (f) { return f && f.data; });
     var ctrl = new AbortController(), timer = null, heard = "";
     return token().then(function (tok) {
-      var att = [];
       if (!tok) throw uErr("Влезте в CRM, за да говорите с Тед.");
-      if (!fl.length && N8N_AFFIRM.test(text) && /изпратя ли/i.test(lastAssistantText(history))) return sendDraft(tok).then(function (r) { return { done: r }; });
       if (!text && !fl.length) throw uErr("Напишете съобщение или прикачете файл.");
       var aud = fl.filter(function (f) { return /^audio\//.test(String(f.mime)); });
       return Promise.all(aud.map(function (f) { return hear(tok, f, extra.signal); })).then(function (tx) {
         var got = tx.filter(Boolean).join("\n");
         if (aud.length && !got) throw uErr("Не разпознах гласа. Натиснете микрофона и опитайте отново, по-близо до него.");
         if (got) { heard = got; fl = fl.filter(function (f) { return aud.indexOf(f) < 0; }); text = !text || AUTO_TXT.test(text) ? got : got + "\n" + text; }
-        if (fl.length > N8N_MAX_FILES) throw uErr("Към агента в n8n могат да се прикачат най-много " + N8N_MAX_FILES + " файла наведнъж (сега са " + fl.length + ").");
-        var big = fl.filter(function (f) { return f.data.length * 3 / 4 > N8N_MAX_MB * 1048576; })[0];
-        if (big) throw uErr("Файлът „" + (big.name || "запис") + "“ е " + (big.data.length * 3 / 4 / 1048576).toFixed(1) + " MB – агентът в n8n приема файлове до " + N8N_MAX_MB + " MB.");
-        return Promise.all(fl.map(function (f) { return upFile(tok, f); })).then(function (a) {
-          att = a;
-          var toAgent = function () {
-            return readUploads(tok, att).then(function (reads) {
-              if (!text) text = "Анализирай прикачените файлове.";
-              if (reads.length) text += "\n\nРазпознаване по файл (един неуспех не отменя другите):\n" + reads.map(function (r) { return (r.name || "файл") + ": " + (r.ok ? r.text : "неуспех – " + (r.error || "грешка")); }).join("\n");
-              if (att.length) text += "\n\n" + attHint(att) + "\n[ATTACHMENTS]\n" + JSON.stringify(att.map(function (x) { return { kind: x.kind, name: x.name, mime: x.mime, bucket: x.bucket, path: x.path }; })) + "\n[/ATTACHMENTS]";
-              else {
-                /* без нов файл, но съобщението е за качените преди малко → агентът получава техните path */
-                var rf = recentFiles();
-                if (rf.length && FC_REF.test(text.toLowerCase())) text += "\n\n(Ако съобщението е за последно качените/създадените файлове в този чат, ползвай техния path.) " + attHint(rf) + "\n[ATTACHMENTS]\n" + JSON.stringify(rf) + "\n[/ATTACHMENTS]";
-              }
-              return [tok, text, att];
-            });
-          };
-          var cmd = fileCommand(text, att);
-          if (att.length) rememberFiles(att);
-          if (!cmd) return toAgent();
-          return runFileCommand(tok, cmd, extra.signal).then(function (r) { return r ? { done: r } : toAgent(); }, function () { return toAgent(); });
-        });
+        if (fl.length) throw uErr("GPT през n8n още не обработва прикачени файлове. Файловете не са качени.");
+        return [tok, text];
       });
     }).then(function (x) {
       if (x && x.done) return x;
-      var att = x[2];
       if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
       timer = setTimeout(function () { ctrl.abort(); }, 280000);
-      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], directText: heard || last.text, previous: history.slice(0,-1).filter(function(m){return m.role==="user";}).pop(), sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined, channel: chatChannel() }), signal: ctrl.signal });
-    }).then(function (r) { if (r && r.done) return r; return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var he = new Error((j && j.error) || ("агентът върна HTTP " + r.status)); if (r.status >= 500 || (j && j.n8nDown)) he.n8nDown = true; throw he; } return j; }); })
+      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], directText: heard || last.text, previous: history.slice(0,-1).filter(function(m){return m.role==="user";}).pop(), sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, channel: chatChannel() }), signal: ctrl.signal });
+    }).then(function (r) { if (r && r.done) return r; return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var he = new Error((j && j.error) || ("агентът върна HTTP " + r.status)); throw he; } return j; }); })
       .then(function (d) {
         if (d && d.done) return d.done;
         if (d && d.privateControl) { if (heard) d.transcript=heard; return d; }
@@ -526,10 +498,6 @@
           transcript: heard || (d && typeof d.transcript === "string" && d.transcript.trim() ? d.transcript.trim() : undefined) };
       })
       .catch(function (e) {
-        /* агентът в n8n не е приел задачата (напр. изчерпан лимит на изпълненията → HTTP 500, или няма връзка) → отговаря вграденият Тед със същите CRM инструменти */
-        if (e && !e.user && e.name !== "AbortError" && !(extra.signal && extra.signal.aborted) && (e.n8nDown || e.name === "TypeError")) {
-          return askSite(history, extra).then(function (j) { if (j && heard && !j.transcript) j.transcript = heard; return j; });
-        }
         return { ok: false, transcript: heard || undefined, error: e && e.user ? e.message : e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Натиснете за нов опит." : "Агент n8n: " + ((e && e.message) || e) }; })
       .then(function (j) { clearTimeout(timer); return j; });
   }
@@ -871,6 +839,37 @@
       return u.pathname + "?k=" + u.searchParams.get("k");
     } catch (e) { return ""; }
   }
+  // Only render PDF attachments reported by the translation service, not invented by a model.
+  function showTranslatedPdfs(parent, result) {
+    var files = Array.isArray(result.files) && result.files.length ? result.files : [result], shown = 0;
+    files.forEach(function (f) {
+      if (!f || f.mime !== "application/pdf" || !f.download_url) return;
+      try {
+        var u = new URL(f.download_url, location.origin);
+        var internal = tedPdfUrl({ href: u.href });
+        var storage = !internal && SB_URL && u.origin === new URL(SB_URL).origin &&
+          u.pathname.startsWith("/storage/v1/object/sign/nd-files/") && !!u.searchParams.get("token");
+        if (u.protocol !== "https:" || u.username || u.password || (!internal && !storage)) return;
+        var item = document.createElement("div"), name = document.createElement("strong"), open = document.createElement("a"), save = document.createElement("a");
+        item.className = "nda-translation-file";
+        item.style.cssText = "margin:8px 0;padding:8px 10px;border:1px solid currentColor;border-radius:10px";
+        name.textContent = "📄 " + (f.name || "Превод.pdf");
+        name.style.display = "block";
+        open.className = save.className = "nda-dl";
+        open.href = u.href;
+        open.textContent = "Отвори PDF";
+        open.target = save.target = "_blank";
+        open.rel = save.rel = "noopener noreferrer";
+        u.searchParams.set(internal ? "dl" : "download", internal ? "1" : (f.name || "Превод.pdf"));
+        save.href = u.href;
+        save.textContent = "Изтегли PDF";
+        item.append(name, open, document.createTextNode(" "), save);
+        parent.appendChild(item);
+        shown++;
+      } catch (e) {}
+    });
+    return shown;
+  }
   function tedImageBox(parent, url, title, immediate) {
     var box = document.createElement("div"), b = document.createElement("button");
     box.className = "ted-png"; b.type = "button"; b.textContent = "Виж като снимка";
@@ -968,11 +967,11 @@
   /* markdown links and bare URLs become real links; PDF links get a download badge */
   /* ---- превод за банка във фонов режим: следи задачата през /api/tools (до 240 s на стъпка), показва „Преведени X от Y“ и накрая
      бутон за всеки PDF (над 200 стр. → няколко части). Не зависи от лимита на чата (120 s). ---- */
-  function trJob(w, jb) {
+  function trJob(w, jb, label) {
     var box = document.createElement("div"); box.className = "nda-trjob";
     box.style.cssText = "margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.75);border:1px solid rgba(122,16,40,.18);font-size:14px";
     var bar = '<div style="height:6px;border-radius:6px;background:rgba(122,16,40,.12);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:0;background:#7a1028;transition:width .4s"></i></div>';
-    box.innerHTML = '<b>Превод за банка</b> · ' + esc(jb.name || "") + '<div class="st">Започвам… (' + (jb.total_pages || "?") + ' стр.)</div>' + bar;
+    box.innerHTML = '<b>' + esc(label || "Превод на документ") + '</b> · ' + esc(jb.name || "") + '<div class="st">Започвам… (' + (Number(jb.total_pages) || "?") + ' стр.)</div>' + bar;
     w.appendChild(box);
     var st = box.querySelector(".st"), fill = box.querySelector("i"), tries = 0, stopped = false;
     function step() {
@@ -991,12 +990,19 @@
         var tot = res.total_pages || res.source_pages || jb.total_pages || 0, dn = res.translated_pages || 0;
         if (tot) fill.style.width = Math.round(100 * dn / tot) + "%";
         if (res.status === "in_progress") { st.textContent = "Преведени " + dn + " от " + tot + " страници" + (res.language ? " (" + res.language + ")" : "") + "…"; step(); return; }
-        stopped = true; fill.style.width = "100%";
-        var files = res.files && res.files.length ? res.files : [res];
-        st.innerHTML = "✔ Готово: " + tot + " стр. · " + esc(res.heading || "") + "<br>" + files.map(function (f) {
-          return '<a href="' + esc(f.download_url) + '" target="_blank" rel="noopener" style="display:inline-block;margin:6px 6px 0 0;padding:6px 12px;border-radius:999px;background:#7a1028;color:#fff;text-decoration:none">📄 ' + esc(f.name) + "</a>";
-        }).join("") + (res.warnings && res.warnings.length ? '<div style="margin-top:6px;font-size:12px;opacity:.75">' + esc(res.warnings.slice(0, 4).join(" · ")) + "</div>" : "");
-        tedPdfActions(st, "translation");
+        stopped = true;
+        st.textContent = "";
+        var heading = document.createElement("div"); st.appendChild(heading);
+        if (res.status !== "done" || !showTranslatedPdfs(st, res)) {
+          heading.textContent = "Не получих PDF за отваряне.";
+          return;
+        }
+        fill.style.width = "100%";
+        heading.textContent = "✔ Готово: " + tot + " стр. · " + (res.heading || "");
+        if (Array.isArray(res.warnings) && res.warnings.length) {
+          var notes = document.createElement("small"); notes.textContent = res.warnings.slice(0, 4).join(" · "); st.appendChild(notes);
+        }
+        tedPdfActions(st);
         try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
       }).catch(function (e) { if (tries++ < 3) { setTimeout(step, 3000); return; } stopped = true; st.textContent = "Няма връзка: " + ((e && e.message) || ""); });
     }
@@ -1178,9 +1184,22 @@
       renderCaseBar(); el.querySelector(".nda-case-btn").onclick = function (e) { e.stopPropagation(); openCases(api); };
       var rb = el.querySelector(".nda-case-btn.role"); rb.hidden = !staffCtx; renderRoleBtn(); rb.onclick = function (e) { e.stopPropagation(); openSkills(api); };
       if (me.placeholder) ta.placeholder = me.placeholder;
-      var lastTry = null;
+      var lastTry = null, lastDocumentFiles = null;
       function showFiles() {
+        docSelection = files.some(docMime);
         fl.textContent = '';
+        if (staffCtx && !files.length && lastDocumentFiles && lastDocumentFiles.expires > Date.now() &&
+            lastDocumentFiles.caseId === (curCase ? curCase.id : "") && lastDocumentFiles.owner === (window.ND && window.ND.user && window.ND.user.id)) {
+          var reuse = document.createElement("button"); reuse.type = "button"; reuse.className = "nda-chip";
+          reuse.textContent = "Прикачи отново последните файлове";
+          reuse.onclick = function () {
+            if (busy || !lastDocumentFiles || lastDocumentFiles.expires <= Date.now() ||
+                lastDocumentFiles.caseId !== (curCase ? curCase.id : "") ||
+                lastDocumentFiles.owner !== (window.ND && window.ND.user && window.ND.user.id)) return;
+            files = lastDocumentFiles.files.slice(); showFiles(); ta.focus();
+          };
+          fl.appendChild(reuse);
+        }
         files.forEach(function(f,index){var item=document.createElement('div');item.className='ted-file';
           if(/^image\//.test(f.type)){var image=document.createElement('img');image.alt=f.name;var url=URL.createObjectURL(f);image.onload=image.onerror=function(){URL.revokeObjectURL(url);};image.src=url;item.appendChild(image);}
           var name=document.createElement('span');name.textContent=f.name;item.appendChild(name);var remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Премахни '+f.name);remove.onclick=function(){files.splice(index,1);showFiles();};item.appendChild(remove);fl.appendChild(item);
@@ -1228,6 +1247,65 @@
           }).finally(function () { ta._tedCatalogLoading = false; });
           return;
         }
+        var bankCmd = !voice && /^\/translate-for-bank(?:\s+(--header-last|--шапка-последна))?\s*$/i.exec(text);
+        var plainTranslate = !voice && files.length && pdfTranslationTarget(text);
+        if ((bankCmd || plainTranslate) && staffCtx && me.id === "chat") {
+          var withHeader = !!(bankCmd && bankCmd[1]), originals = files.slice(0, withHeader ? -1 : files.length);
+          if (!originals.length || files.some(function(f){return !docMime(f);}) || files.length > 3) {
+            api.add("a", withHeader ? "Прикачете 1–2 оригинала (PDF/JPG/PNG) и шапката като последен файл (PDF/JPG/PNG)." : "Прикачете 1–3 оригинала в PDF, JPG или PNG.");
+            return;
+          }
+          if (files.some(function(f){return !/^(application\/pdf|image\/(jpeg|png))$/.test(docMime(f)) || f.size > N8N_MAX_MB * 1048576;})) {
+            api.add("a", "За превод използвайте PDF, JPG или PNG до " + N8N_MAX_MB + " MB на файл.");
+            return;
+          }
+          var bankFiles = files.slice(), bankOwner = window.ND && window.ND.user && window.ND.user.id;
+          var bankCase = curCase ? curCase.id : "", bankModel = curModel();
+          if (isN8n() || !bankModel || !(bankModel.pdf && bankModel.vision) || !/^(?:gemini|openai|openai_key)$/.test(bankModel.provider)) {
+            api.add("a", "За PDF превод изберете поддържан GPT (OpenAI) или Gemini. Файловете остават прикачени."); return;
+          }
+          var bankOpenAi = /^openai/.test(bankModel.provider);
+          var bw = api.add("a", "Модел за превод: " + esc(bankOpenAi ? bankModel.name + " (OpenAI)" : bankModel.name + " (Google Gemini)") +
+            ". Оригиналите се изпращат към този доставчик след натискане. " + (withHeader ? "Шапката се вгражда отделно в CRM. " : "") +
+            "Готовият PDF ще се появи тук в чата. Преводът е за преглед, не е заверен.");
+          var runBank = document.createElement("button"); runBank.type = "button"; runBank.textContent = "Започни превода";
+          bw.appendChild(runBank);
+          runBank.onclick = function () {
+            if (busy || !bankOwner || bankOwner !== (window.ND && window.ND.user && window.ND.user.id) ||
+                bankCase !== (curCase ? curCase.id : "") || curModel()?.id !== bankModel.id || bankFiles.length !== files.length || !files.every(function(f,i){return f === bankFiles[i];})) {
+              runBank.disabled = true; bw.appendChild(document.createTextNode(" Файловете или казусът са сменени. Пуснете командата отново.")); return;
+            }
+            runBank.disabled = true; busy = true;
+            var status = document.createElement("div"); status.textContent = "Подготвям файловете…"; bw.appendChild(status);
+            token().then(async function (tk) {
+              if (!tk) throw uErr("Влезте отново в CRM.");
+              var uploaded = [];
+              for (var f of bankFiles) {
+                var raw = await fileData(f, true, true);
+                if (!raw || !raw.data) throw uErr("Не прочетох един от файловете.");
+                uploaded.push(await upFile(tk, raw));
+              }
+              lastDocumentFiles = { files: bankFiles, caseId: bankCase, owner: bankOwner, expires: Date.now() + 15 * 60 * 1000 };
+              setTimeout(function () { if (lastDocumentFiles && lastDocumentFiles.files === bankFiles) { lastDocumentFiles = null; showFiles(); } }, 15 * 60 * 1000);
+              if (ta.value.trim() === text) ta.value = "";
+              files = []; showFiles();
+              var header = withHeader ? uploaded.pop().path : undefined;
+              var completed = 0, failed = 0;
+              for (var item of uploaded) {
+                var result = await toolCall(tk, "documents.translate", { path: item.path, mime: item.mime, name: item.name, header_path: header, target: plainTranslate || "bg", max_ms: 3000, review_draft: true, model: bankOpenAi ? bankModel.id : undefined }, 85000);
+                var value = result && result.ok ? result.result : null;
+                if (value && value.status === "in_progress" && value.job_id) { trJob(bw, value, bankCmd ? "Превод за банка" : undefined); completed++; }
+                else if (value && value.status === "done" && showTranslatedPdfs(bw, value)) {
+                  completed++;
+                } else {
+                  var err = document.createElement("div"); err.textContent = item.name + ": " + ((result && result.error) || (value && value.status === "done" ? "Не получих PDF за отваряне." : "Преводът не започна.")); bw.appendChild(err); failed++;
+                }
+              }
+              status.textContent = "Приети: " + completed + ". Неуспешни: " + failed + ".";
+            }).catch(function (error) { status.textContent = error.message || "Файловете не бяха обработени."; }).finally(function () { busy = false; });
+          };
+          return;
+        }
         if (desk && !voice && (text.startsWith("/") || staffCtx && me.id==="chat") && desk.usePrivateCommand(text,files.length>0)) return;
         if (!voice && me.id !== "chatgpt" && staffCtx && !files.length && tedShortcut(text)) { ta.value = ""; ta.style.height = ""; return; }
         if (!voice && me.id === "chat" && !files.length && tedPhotoFollowup(text)) { ta.value = ""; ta.style.height = ""; return; }
@@ -1255,6 +1333,17 @@
           gm.appendChild(gr);
           return;
         }
+        if (!voice && files.length && isN8n()) {
+          api.add("a", "GPT през n8n още не обработва прикачени файлове. Файловете остават прикачени; изберете съвместим модел.");
+          return;
+        }
+        if (!voice && files.some(docMime) && !isN8n()) {
+          var cm = curModel();
+          if (cm && (!cm.pdf || !cm.vision)) {
+            api.add("a", "За снимки и сканирани PDF изберете модел с поддръжка и на двата формата. Файловете остават прикачени.");
+            return;
+          }
+        }
         lastTry = voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
         busy = true; deskBusy = true; if(desk)desk.changed(); ta.value = ""; ta.style.height = ""; var fs = files; files = []; showFiles();
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
@@ -1273,6 +1362,7 @@
         }
         Promise.all(fs.map(function (f) { return fileData(f, anyF); })).then(function (fd) {
           var previewFiles=[];
+          if (fd.some(function (f) { return !f || !f.data; })) throw uErr("Не прочетох всички приложения. Проверете формата и опитайте отново.");
           fd.filter(function(f){return f && /^image\//.test(f.mime);}).forEach(function(f){var im=document.createElement('img');im.className='ted-chat-img';im.alt=f.name;im.src='data:'+f.mime+';base64,'+f.data;ub.appendChild(im);});
           var previewPromise=Promise.all(fs.filter(function(f){return /^image\//.test(f.type);}).map(function(f){return new Promise(function(resolve){var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve({name:f.name,preview:c.toDataURL('image/jpeg',.65)});};img.onerror=function(){URL.revokeObjectURL(url);resolve(null);};img.src=url;});})).then(function(items){previewFiles=items.filter(Boolean);});
           var cur = { role: "user", text: voice ? "(гласово съобщение)" : (text || "Анализирай прикачените файлове."), files: fd.filter(Boolean).concat(voice ? [{ mime: voice.mime, data: voice.data }] : []) };
@@ -1314,11 +1404,19 @@
               w.appendChild(applied);
             }
             if (voice && j.transcript) { ub.innerHTML = "🎤 „" + esc(j.transcript) + "“"; cur.text = j.transcript; }
+            if (staffCtx && fs.length && fs.every(docMime) && window.ND && window.ND.user && window.ND.user.id) {
+              var recent = { files: fs.slice(), caseId: curCase ? curCase.id : "", owner: window.ND.user.id, expires: Date.now() + 15 * 60 * 1000 };
+              lastDocumentFiles = recent; showFiles();
+              setTimeout(function () { if (lastDocumentFiles === recent) { lastDocumentFiles = null; showFiles(); } }, 15 * 60 * 1000);
+            }
             if ((!voice || j.transcript) && !curCase) { hist.push({ role: "user", text: cur.text, files: previewFiles }, { role: "assistant", text: j.text }); save(); }
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */
             if (j.actions && j.actions.some(function (a) { return !/search|list|get|calc|rates|summary|match|✗/.test(a); })) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
             if (j.video && window.NDVideo) try { window.NDVideo.fromChat(j.video, fs); } catch (e) {} /* „направи видео на обява #…“ → умението „AI Видео на имот“ */
             if (j.jobs && j.jobs.length) j.jobs.forEach(function (jb) { trJob(w, jb); }); /* /translate-for-bank: дългият превод се довършва тук */
+            if (j.translation_files && j.translation_files.length && !showTranslatedPdfs(w, { files: j.translation_files })) {
+              w.appendChild(document.createTextNode(" Не получих PDF за отваряне."));
+            }
             if (j.email) { emailCard(w, j.email, function () { ta.value = "Да"; go(); }, function () { ta.value = "Промени имейла: "; ta.focus(); }); list.scrollTop = list.scrollHeight; }
             if (j.ui && j.ui.panel && !j.video) openUi(j.ui.panel); /* вградените умения се отварят тук, в чата */
           });
@@ -1547,8 +1645,8 @@
   }
   var api = { add: function (r, h, c) { return add(r, h, c); }, esc: esc, list: function () { return list; } };
   function inCrmPath() { return /\/mobile\/crm\//.test(location.pathname); }
-  function homeSkill() { return inCrmPath() && prefs.crmEngine === "n8n" ? n8nSkill : inCrmPath() && prefs.crmEngine === "chatgpt" ? gptSkill : chatSkill; } /* основен е Тед на CRM (сайта); агентът в n8n е избор от менюто и се помни */
-  function skillLabel(s) { return s === n8nSkill && inCrmPath() ? "n8n · " + n8nModelName() : s === gptSkill ? "Real ChatGPT" : s === chatSkill && inCrmPath() ? (curModel() && models && models.length ? "Безплатни · " + shortName(curModel()) : "Тед Асистент") : s.name; }
+  function homeSkill() { return inCrmPath() && prefs.crmEngine === "n8n" && (!prefs.n8nModel || prefs.n8nModel === "gpt") ? n8nSkill : inCrmPath() && prefs.crmEngine === "chatgpt" ? gptSkill : chatSkill; } /* основен е Тед на CRM (сайта); агентът в n8n е избор от менюто и се помни */
+  function skillLabel(s) { return s === n8nSkill && inCrmPath() ? "n8n · " + n8nModelName() : s === gptSkill ? "Real ChatGPT" : s === chatSkill && inCrmPath() ? (curModel() && models && models.length ? (curModel().provider === "ollama" ? "Локални · " : "Безплатни · ") + shortName(curModel()) : "Тед Асистент") : s.name; }
   function pickN8nModel(id) {
     prefs.n8nModel = id; prefs.crmEngine = "n8n"; savePrefs();
     if (!win) return;
@@ -1566,16 +1664,22 @@
     var inCrm = inCrmPath();
     var item = function (s, i) { if (s.crmOnly && !inCrm) return ""; if (inCrm && (s === chatSkill || s === n8nSkill || s === gptSkill)) return ""; return '<button type="button" role="option" data-i="' + i + '" class="' + (s === skill ? "on" : "") + '">' + esc(s.name) + "<small>" + esc(s.sub || "") + "</small></button>"; };
     if (!inCrm) { menu.innerHTML = skills.map(item).join(""); return; }
-    /* в CRM: само 3 агента – „Безплатни агенти“ ▾, „Real ChatGPT“, „Агенти n8n“ ▾ – всеки с лимит / изразходвани; отдолу умения (AI Видео на имот…) */
-    var rest = skills.map(item).join(""), cm = curModel(), fm = freeModels();
-    if (menu._open == null) menu._open = skill === n8nSkill ? "n8n" : skill === gptSkill ? "" : "free";
-    var head = function (k, title, sub, on, drop) { return '<button type="button" class="nda-ag' + (on ? " on" : "") + (drop && menu._open === k ? " open" : "") + '" data-ag="' + k + '"' + (drop ? ' aria-expanded="' + (menu._open === k) + '"' : ' role="option"') + '><span class="t">' + title + "<small>" + sub + "</small></span>" + agentFrac(k) + (drop ? '<span class="cv">' + I.chev + "</span>" : "") + "</button>"; };
+    /* В CRM: отделни групи за безплатни, локални и n8n модели; Real ChatGPT и уменията остават отделно. */
+    var rest = skills.map(item).join(""), cm = curModel(), fm = freeModels().filter(function (m) { return m.provider !== "ollama"; });
+    var lm = (models || []).filter(function (m) { return m.provider === "ollama"; }), isLocal = skill === chatSkill && cm && cm.provider === "ollama";
+    if (menu._open == null) menu._open = skill === n8nSkill ? "n8n" : skill === gptSkill ? "" : isLocal ? "local" : "free";
+    var head = function (k, title, sub, on, drop) { return '<button type="button" class="nda-ag' + (on ? " on" : "") + (drop && menu._open === k ? " open" : "") + '" data-ag="' + k + '"' + (drop ? ' aria-expanded="' + (menu._open === k) + '"' : ' role="option"') + '><span class="t">' + title + "<small>" + sub + "</small></span>" + (k === "local" ? "" : agentFrac(k)) + (drop ? '<span class="cv">' + I.chev + "</span>" : "") + "</button>"; };
     var freeList = (fm.length ? fm : [{ id: "", name: "Тед – личен безплатен агент (Gemini Flash Lite)", note: "клиенти, имоти, календар, качване" }]).map(function (m) {
       var on = skill === chatSkill && ((cm && cm.id === m.id) || (!cm && !m.id));
       return '<button type="button" role="option" data-fm="' + esc(m.id) + '" class="' + (on ? "on" : "") + '">' + esc(m.name) + "<small>" + esc(m.note || "") + "</small></button>";
     }).join("");
+    var localList = lm.map(function (m) {
+      return '<button type="button" role="option" data-fm="' + esc(m.id) + '" class="' + (isLocal && cm.id === m.id ? "on" : "") + '">' + esc(m.name) + "<small>" + esc(m.note || "Ollama") + "</small></button>";
+    }).join("") || '<div class="nda-agn">Няма налични локални модели.</div>';
     menu.innerHTML = '<div class="g">Агенти</div>' +
-      head("free", "Безплатни агенти", skill === chatSkill && cm ? esc(shortName(cm)) : "Тед · Gemini", skill === chatSkill, true) + (menu._open === "free" ? '<div class="nda-agl">' + freeList + "</div>" : "") +
+      head("free", "Безплатни агенти", skill === chatSkill && !isLocal && cm ? esc(shortName(cm)) : "Тед · Gemini", skill === chatSkill && !isLocal, true) + (menu._open === "free" ? '<div class="nda-agl">' + freeList + "</div>" : "") +
+      head("local", "Локални модели", isLocal ? esc(shortName(cm)) : lm.length ? lm.length + " · Ollama" : "Ollama", isLocal, true) +
+      (menu._open === "local" ? '<div class="nda-agl">' + localList + "</div>" : "") +
       head("chatgpt", "Real ChatGPT", "вашият ChatGPT акаунт · chatgpt.com", skill === gptSkill, false) +
       head("n8n", "Агенти n8n", skill === n8nSkill ? esc(n8nModelName()) : N8N_MODELS.length + " модела · инструментите в n8n", skill === n8nSkill, true) +
       (menu._open === "n8n" ? '<div class="nda-agl">' + N8N_MODELS.map(function (m) { return '<button type="button" role="option" data-nm="' + m[0] + '" class="' + (skill === n8nSkill && n8nModelId() === m[0] ? "on" : "") + '">' + esc(m[1]) + "<small>" + esc(m[2]) + "</small></button>"; }).join("") + "</div>" : "") +
@@ -1788,10 +1892,10 @@
     inboxStart();
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26s3";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26models1";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([import("/mobile/ted-desk.mjs?v=26live3"),styled]).then(function(parts){
+      Promise.all([import("/mobile/ted-desk.mjs?v=26models1"),styled]).then(function(parts){
         desk=parts[0].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,gptSkill,
@@ -1799,6 +1903,8 @@
           get skill(){return skill;},get history(){return hist;},get group(){return curCase;},
           get busy(){return deskBusy;}, get model(){return modelId;},get mode(){return curMode;},
           setHistory:function(data){hist=data;}, setCase:setCase,
+          get n8nModels(){return crmN8nModels;}, get n8nModel(){return n8nModelId();},
+          chooseN8nModel:function(id){if(inCrmPath()&&!deskBusy&&crmN8nModels.some(function(m){return m[0]===id;}))pickN8nModel(id);},
           chooseModel:function(id){prefs.crmEngine="site";setModel(id,true);if(skill!==chatSkill)setSkill(chatSkill);},
           legacy:function(tab){setTab=tab;loadModels().then(function(){renderSettings();setBox.hidden=false;});},
           close:closeChat

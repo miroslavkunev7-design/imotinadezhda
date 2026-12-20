@@ -17,6 +17,15 @@ const accounts = [
     text:"Провери имот Изток-23", reply:"Имот Изток-23 е активен.",
     site:"broker23.example.test",job:"Справка Лила-23",prompt:"Прегледай задачите за район Лила-23"}
 ];
+const pdfFixtureUrl = host + "/f/translationdemo.pdf?k=abc.1234567890abcdef";
+const pdfFixture = (() => {
+  let out = "%PDF-1.4\n";
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"];
+  const offsets = objects.map((body, i) => {const at = out.length; out += (i+1)+" 0 obj\n"+body+"\nendobj\n"; return at;});
+  const xref = out.length;
+  out += "xref\n0 4\n0000000000 65535 f \n"+offsets.map((o)=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
+  return Buffer.from(out, "ascii");
+})();
 const common={text:"Провери адрес Запад-35",reply:"Запад-35 е в центъра."};
 const gitFile={name:"README.md",text:"# Тестов проект 71\n",sha:"b".repeat(40)};
 const dotFields = a=>[a.name,a.nick,a.goal,a.text,a.reply,a.task,a.project,a.note,a.repo].filter(Boolean);
@@ -169,6 +178,29 @@ async function fixture(ctx) {
     const req=route.request(), url=new URL(req.url());
     if(url.origin==="https://api.github.com")return githubFixture(route,state,guard);
     if(url.origin!==host)return route.abort();
+    if(url.pathname==="/f/translationdemo.pdf" && url.searchParams.get("k")==="abc.1234567890abcdef"){
+      return route.fulfill({ contentType:"application/pdf", body:pdfFixture, headers:{
+        "Content-Disposition": (url.searchParams.get("dl")==="1" ? "attachment" : "inline") + '; filename="translation.pdf"'
+      } });
+    }
+    if(req.method()==="POST" && url.pathname.startsWith("/storage/v1/object/nd-files/ted-chat/")){
+      guard(req.postDataBuffer()?.equals(pdfFixture), "Original PDF bytes changed before upload");
+      guard(req.headers().authorization==="Bearer test-"+state.account.id, "Wrong translation upload principal");
+      state.pdfPath=url.pathname.split("/nd-files/")[1];
+      return route.fulfill({json:{Key:state.pdfPath}});
+    }
+    if(url.pathname==="/api/tools" && req.method()==="POST"){
+      const body=req.postDataJSON();
+      guard(req.headers().authorization==="Bearer test-"+state.account.id, "Wrong translation tool principal");
+      guard(body.tool==="documents.translate", "Wrong tool for a plain translation");
+      if(body.input.job_id){
+        guard(body.input.job_id==="translation-job-test", "Wrong job resumed");
+        const file={name:"Превод – demo.pdf",mime:"application/pdf",download_url:pdfFixtureUrl};
+        return route.fulfill({json:{ok:true,result:{status:"done",source_pages:1,translated_pages:1,files:[file]}}});
+      }
+      guard(body.input.path===state.pdfPath && body.input.review_draft && body.input.target==="bg" && body.input.mime==="application/pdf" && !body.input.client_id, "Expected private PDF review without extra prompt");
+      return route.fulfill({json:{ok:true,result:{status:"in_progress",job_id:"translation-job-test",name:"demo.pdf",total_pages:1}}});
+    }
     if(url.pathname==="/api/voice" && url.searchParams.get("fn")==="browser" && req.method()==="POST"){
       const body=req.postDataJSON(), user=state.account;
       guard(req.headers().authorization==="Bearer test-"+user.id,"Wrong computer credentials");
@@ -204,6 +236,11 @@ async function fixture(ctx) {
         state.commonTurns.push(user.id);
         return route.fulfill({json:{ok:true,text:common.reply,actions:[],staff:true}});
       }
+      if(body.action==='n8n_chat'){
+        guard(req.headers().authorization==="Bearer test-"+user.id,"Wrong principal for n8n");
+        guard(body.model==="gpt" && body.directText==="Тест на избрания модел","Wrong model or text for n8n");
+        return route.fulfill({json:{ok:true,text:"Потвърден тестов маршрут n8n",actions:[]}});
+      }
       if(body.action==='learn_list'){
         guard(req.headers().authorization==="Bearer test-"+user.id,'Missing instruction owner');
         guard(Object.keys(body).length===1,'Unexpected personal data sent to learned instruction list');
@@ -213,7 +250,13 @@ async function fixture(ctx) {
         ]}});
       }
       const replies={
-        public_config:{runtime:{available:false}},models:{models:[]},chat_history:{messages:[]},
+        public_config:{runtime:{available:false},supabaseUrl:host,supabaseAnonKey:"test-public-key"},models:{
+          models:[
+            {id:"test-gemini",name:"Gemini тестов",provider:"gemini",pdf:true,vision:true},
+            {id:"test-ollama",name:"Ollama тестов",provider:"ollama"}
+          ],
+          n8n_models:[{id:"n8n:gpt"}]
+        },chat_history:{messages:[]},
         n8n_inbox:{items:[]},approvals_list:{approvals:[]}
       };
       if(guard(Object.hasOwn(replies,body.action),"Unexpected action "+body.action))
@@ -515,6 +558,58 @@ async function ordinaryHistory(win) {
   assert.ok(!contains(await list.innerText(),markers),"Dot visible in ordinary chat history");
 }
 
+async function modelMenu(win) {
+  const button=win.locator('.tg-main .tg-pick-model');
+  await win.locator('.tg-main .nda-c textarea').focus();
+  await button.click();
+  const dialog=win.getByRole('dialog',{name:'Избор на модел',exact:true});
+  const local=dialog.locator('details').filter({hasText:'Локални модели'});
+  const n8n=dialog.locator('details').filter({hasText:'Агенти n8n'});
+  await local.locator('summary').click();
+  await local.getByRole('button',{name:/Ollama тестов/}).waitFor();
+  await n8n.locator('summary').click();
+  await n8n.getByRole('button',{name:/ChatGPT/}).waitFor();
+  assert.strictEqual(await n8n.getByRole('button',{name:/Claude/}).count(),0);
+  await n8n.getByRole('button',{name:/ChatGPT/}).click();
+  await win.locator('.tg-main .tg-pick-model').filter({hasText:'n8n · ChatGPT'}).waitFor({state:'attached'});
+  await submit(win.locator(".tg-main"),'Тест на избрания модел');
+  await win.locator('.tg-main').getByText('Потвърден тестов маршрут n8n',{exact:true}).waitFor();
+  await win.locator('.tg-main .nda-c textarea').focus();
+  await button.click();
+  await local.locator('summary').click();
+  await local.getByRole('button',{name:/Ollama тестов/}).click();
+  await button.filter({hasText:'test-ollama'}).waitFor({state:'attached'});
+  await win.locator('.tg-main .nda-c textarea').focus();
+  await button.click();
+  await dialog.getByRole('button',{name:/Автоматично/}).click();
+  await button.filter({hasText:'Автоматично'}).waitFor({state:'attached'});
+}
+
+async function pdfByDefault(win,state){
+  const page=win.page(), panel=win.locator(".tg-main");
+  await panel.getByRole("button",{name:"Прикачи и използвай инструменти",exact:true}).click();
+  const chooser=page.waitForEvent("filechooser");
+  await win.locator(".tg-dialog").getByRole("button",{name:"Файлове",exact:true}).click();
+  await (await chooser).setFiles({name:"demo.pdf",mimeType:"application/pdf",buffer:pdfFixture});
+  await submit(panel,"Преведи го");
+  const start=panel.getByRole("button",{name:"Започни превода",exact:true});
+  await start.waitFor();
+  assert.equal(state.pdfPath,undefined,"Attachment was uploaded before the user accepted the provider");
+  await start.click();
+  const card=panel.locator(".nda-translation-file");
+  await card.waitFor();
+  const open=card.getByRole("link",{name:"Отвори PDF",exact:true});
+  const save=card.getByRole("link",{name:"Изтегли PDF",exact:true});
+  assert.equal(await open.getAttribute("href"),pdfFixtureUrl);
+  const bytes=await page.evaluate(async (href)=>{
+    const res=await fetch(href);
+    return { type:res.headers.get("content-type"), head:(await res.text()).slice(0,8) };
+  },await open.getAttribute("href"));
+  assert.deepEqual(bytes,{type:"application/pdf",head:"%PDF-1.4"});
+  assert.equal(await save.getAttribute("href"),pdfFixtureUrl+"&dl=1");
+  assert.deepEqual(state.commonTurns,[],"Translation went to ordinary chat");
+}
+
 async function commandCatalog(win,state) {
   const page=win.page(), panel=win.locator('.tg-main');
   const box=panel.locator('.nda-c textarea');
@@ -660,6 +755,13 @@ async function run(browser,[width,height]) {
   try {
     await page.goto(host+"/mobile/crm/crm-nachalo.html");
     let win=await start(page);
+    if(process.env.TED_MENU_SMOKE==="1"){
+      await commandCatalog(win,state);
+      await modelMenu(win);
+      await pdfByDefault(win,state);
+      assert.deepEqual(state.errors,[]);
+      return;
+    }
     await controls(win);
     await commandCatalog(win,state);
     await more(win,"daily");
@@ -731,6 +833,6 @@ async function run(browser,[width,height]) {
     const results=await Promise.allSettled(sizes.map(size=>run(browser,size)));
     const failures=results.filter(r=>r.status==="rejected").map(r=>r.reason.message);
     assert.ok(!failures.length,failures.join("\n"));
-    console.log("Ted desk, commands, memory, browser, queue, GitHub, ordinary chat, direct links and two-account isolation OK at "+sizes.map(s=>s.join("×")).join(", "));
+    console.log((process.env.TED_MENU_SMOKE==="1"?"Ted command card, model menus and n8n routing (mock)":"Ted desk, commands, memory, browser, queue, GitHub, ordinary chat, direct links and two-account isolation")+" OK at "+sizes.map(s=>s.join("×")).join(", "));
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err.message);process.exitCode=1;});

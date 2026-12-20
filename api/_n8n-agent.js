@@ -1,94 +1,62 @@
 const SBENV = require("./_supabase-env.js");
 // „Тед (n8n)“ – агентът на Тед в n8n (същият като в чата на CRM, mobile/ash.js) за програмата Тед (Windows, Mac,
 // iPhone/сайта). Програмата избира модел „n8n:<модел>“ и праща чата към /api/assistant както винаги; тук сървърът
-// го препраща към N8N_AGENT_URL със същото тяло като чата в CRM (message, sessionId, accessToken, toolsUrl, model,
-// mode, case_id, page, attachments). n8n ползва /api/tools с токена на служителя – същите права и инструменти.
-// Прикачените файлове се качват в nd-files/ted-chat/<гггг-мм>/ с токена на служителя (както в чата на CRM).
-// Нищо не се повтаря: при отказ на n8n (HTTP 5xx / няма връзка) отговаря вграденият Тед, както в чата на CRM.
+// го препраща към отделния N8N_GPT_WORKFLOW_URL. Токенът на служителя остава в CRM.
+// Посочванията на инструменти от модела не са права за изпълнение.
+// Файлове не напускат CRM през този поток, докато няма одобрен файлов модул.
+// Грешка се връща на клиента, без повторение с друг модел.
 "use strict";
 const crypto = require("crypto");
+const INTENTS = require("./_ted-n8n-tools.js");
 
 const SB_URL = SBENV.url();
 const SB_KEY = SBENV.anon();
-/* моделите на агента в n8n – същите като в чата на CRM (mobile/ash.js N8N_MODELS), всички с едни и същи инструменти */
-const MODELS = [
-  { sub: "groq-llama", name: "Groq Qwen 3.8", note: "безплатен · по подразбиране" },
-  { sub: "groq", name: "Groq GPT-OSS 120B", note: "безплатен" },
-  { sub: "gemini", name: "Gemini", note: "безплатен" },
-  { sub: "gpt", name: "ChatGPT", note: "платен · кредитите в n8n" },
-  { sub: "claude", name: "Claude", note: "платен · кредитите в n8n" },
-];
+/* Only GPT is supported on this agent route. Direct providers are independent. */
+const MODELS = [{ sub: "gpt", name: "ChatGPT", note: "платен · кредитите в n8n" }];
 const PREFIX = "n8n:", PROVIDER = "n8n", GROUP = "Тед (n8n)";
-const ATT_RE = /\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g;
-const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
-
 /* заменимо при тестовете (без мрежа) */
 const deps = { fetch: (u, i) => globalThis.fetch(u, i) };
 
-/* същият webhook като в чата на CRM (mobile/ash.js N8N_DEFAULT, вече публичен в сайта); N8N_AGENT_URL във Vercel го
-   сменя, а N8N_AGENT_URL=off изключва „Тед (n8n)“ в програмата */
-const DEFAULT_URL = "https://imotinadezhda.app.n8n.cloud/webhook/488c6f8e-791b-4f42-8869-3e12c62ccca5";
-const url = () => { const e = String(process.env.N8N_AGENT_URL || "").trim(); if (/^off$/i.test(e)) return ""; const u = e || DEFAULT_URL; return /^https:\/\/[^\s/]+\//i.test(u) ? u : ""; };
+/* A new GPT flow is opt-in. The old multi-channel flow is not a valid fallback. */
+const url = () => {
+  const value = String(process.env.N8N_GPT_WORKFLOW_URL || "").trim();
+  if (!value || !String(process.env.N8N_GPT_WEBHOOK_SECRET || "").trim()) return "";
+  try {
+    const target = new URL(value);
+    return target.protocol === "https:" && !target.username && !target.password && !target.search && !target.hash && target.pathname !== "/" ? target.href : "";
+  } catch { return ""; }
+};
 const enabled = () => !!url();
-/* за менюто с модели (освен ако е изключен с N8N_AGENT_URL=off) */
-function list() { return enabled() ? MODELS.map((m) => ({ id: PREFIX + m.sub, name: m.name, note: m.note + " · агентът на Тед в n8n", provider: PROVIDER, vision: true, pdf: true, group: GROUP })) : []; }
+const hookHeaders = () => ({ "Content-Type": "application/json", "X-Ted-Webhook-Secret": String(process.env.N8N_GPT_WEBHOOK_SECRET || "").trim() });
+/* за менюто с модели (само при настроен нов GPT поток) */
+function list() { return enabled() ? MODELS.map((m) => ({ id: PREFIX + m.sub, name: m.name, note: m.note + " · агентът на Тед в n8n", provider: PROVIDER, vision: false, pdf: false, group: GROUP })) : []; }
 const isN8n = (id) => /^n8n(:|$)/.test(String(id || ""));
-const subOf = (id) => { const s = String(id || "").slice(PREFIX.length); return MODELS.some((m) => m.sub === s) ? s : MODELS[0].sub; };
+const subOf = (id) => ["gpt", "n8n:gpt", "n8n"].includes(String(id || "")) ? "gpt" : null;
+const invalidModel = () => ({ ok: false, status: 400, error: "За n8n изберете ChatGPT от менюто." });
 const nameOf = (id) => (MODELS.find((m) => m.sub === subOf(id)) || MODELS[0]).name;
 /* разговорът в n8n помни историята по sessionId: един за всеки чат в програмата (хеш, без лични данни) */
 const sessionOf = (uid, session) => "ted-app-" + crypto.createHash("sha256").update(String(uid) + "|" + String(session || "default")).digest("hex").slice(0, 32);
 
-/* подсказката за агента – същата като в чата на CRM (mobile/ash.js attHint) */
-function attHint(att) {
-  const k = {}; att.forEach((a) => { k[a.kind] = 1; });
-  const h = [];
-  if (k.image) h.push("всяка снимка → analyze_image с нейния path (поотделно; един отказ не спира другите)");
-  if (k.pdf) h.push("PDF → analyze_document с path");
-  h.push("запис при клиент/имот → files.attach {path, name, mime, client_id или client_name, property_id или property_code}");
-  h.push("„направи ги на PDF / на един файл / събери / групирай“ → files.to_pdf {files:[{path,name,mime}…] в реда им, title, client_name или property_code; group_by_type:true = отделен PDF за всеки вид документ}");
-  h.push("превод на файл (и „/translate-for-bank“) → documents.translate {path, name, mime, client_name}; при status=in_progress → пак documents.translate {job_id} до status=done");
-  h.push("„/analyze-company-finances“ → finance.analyze {files:[{path,name,mime}…]} – покажи всяко изображение като ![име](download_url)");
-  return "(Прикачени файлове – в ATTACHMENTS са bucket и path, не временен линк. Инструментите са еднакви за всеки избран модел през /api/tools: " + h.join("; ") + ".)";
-}
-/* качване в nd-files/ted-chat/<гггг-мм>/ с токена на служителя (същият път и права като чата в CRM) */
-async function upload(token, f) {
-  const mime = String(f.mime || ""), ext = EXT[mime] || "bin", d = new Date();
-  const kind = /^image\//.test(mime) ? "image" : mime === "application/pdf" ? "pdf" : "file";
-  const path = "ted-chat/" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "/" + crypto.randomUUID() + "." + ext;
-  const name = String(f.name || "").slice(0, 120) || (kind === "pdf" ? "документ.pdf" : "снимка." + ext);
-  const r = await deps.fetch(SB_URL + "/storage/v1/object/nd-files/" + path, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + token, "Content-Type": mime, "x-upsert": "true" }, body: Buffer.from(String(f.data || ""), "base64"), signal: AbortSignal.timeout(30000) });
-  if (!r.ok) { const e = new Error("Файлът „" + name + "“ не се качи (HTTP " + r.status + ")."); e.user = true; throw e; }
-  return { kind, name, mime, bucket: "nd-files", path };
-}
-
+const ROUTE_POLICY = Object.freeze({
+  version: "ted-gpt-preview-v2",
+  rules: [
+    "Ти си Тед в CRM „Имоти Надежда“. Отговаряй на български и не измисляй факти.",
+    "В този поток подготвяш текст и чернови. Нямаш разрешение да изпращаш, публикуваш, насрочваш или записваш. Не потвърждавай действие, което CRM не е потвърдил.",
+    'Ако потребителят пита за публикуван имот и даде един точен код P-…, върни само JSON: {"version":"ted-tool-v1","tool":"properties.public_lookup","input":{"code":"P-1001"}} с неговия код. Сървърът проверява статуса сам. Иначе върни само текст.',
+    "Имейл: точни получатели и копия, тема, текст и приложения за преглед. Обява: точен публичен опис, ред на снимките, видео и дестинации за преглед.",
+    "Не използвай документи за собственост или лични документи в обява. За неексклузивни имоти не използвай външни кадри; не показвай кадри, които издават точната локация."
+  ].join("\n")
+});
 /* един ход към агента в n8n.
-   → {ok:true, body} (отговорът във вида на /api/assistant) | {ok:false, down:true, error} (n8n не прие – да отговори
-   вграденият Тед) | {ok:false, error, status} (честна грешка; може вече да е изпълнил стъпка – без повторение) */
+   → {ok:true, body} (отговорът във вида на /api/assistant) | {ok:false, down:true, error} (n8n върна грешка) | {ok:false, error, status} (честна грешка; може вече да е изпълнил стъпка – без повторение) */
 async function ask(o) {
+  const model = subOf(o.model);
+  if (!model) return invalidModel();
   const last = o.msgs[o.msgs.length - 1] || {};
-  let text = String(last.text || "").trim();
-  const files = (last.files || []).filter((f) => f && f.data && EXT[f.mime]);
-  let att = [];
-  try { att = await Promise.all(files.map((f) => upload(o.token, f))); }
-  catch (e) { return { ok: false, status: 502, error: e.user ? e.message : "Файловете не се качиха за агента в n8n." }; }
-  if (!text) text = "Анализирай прикачените файлове.";
-  if (att.length) text += "\n\n" + attHint(att) + "\n[ATTACHMENTS]\n" + JSON.stringify(att) + "\n[/ATTACHMENTS]";
-  const body = { message: text, sessionId: sessionOf(o.uid, o.session), accessToken: o.token, toolsUrl: o.origin + "/api/tools", model: subOf(o.model), mode: o.mode || undefined, case_id: o.caseId || undefined, page: o.page || "Тед", attachments: att.length ? att : undefined };
-  let r;
-  try { r = await deps.fetch(url(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(5000, o.timeoutMs || 80000)) }); }
-  catch (e) {
-    if (/abort|timeout/i.test(String(e && (e.name + " " + e.message)))) return { ok: false, status: 504, error: "Агентът в n8n не отговори навреме. Ако вече е започнал действие, то може да е изпълнено – проверете в CRM." };
-    return { ok: false, down: true, error: "няма връзка с n8n" };
-  }
-  /* 5xx = n8n не прие; 404 = потокът е спрян в n8n (webhook-ът не е регистриран) – и в двата случая нищо не е изпълнено */
-  if (r.status >= 500 || r.status === 404) return { ok: false, down: true, error: r.status === 404 ? "потокът в n8n е спрян (HTTP 404)" : "n8n върна HTTP " + r.status };
-  if (!r.ok) return { ok: false, status: 502, error: "Агентът в n8n върна HTTP " + r.status + "." };
-  let d = await r.json().catch(() => null);
-  if (Array.isArray(d)) d = d[0];
-  let out = d && (d.output || d.text || d.answer);
-  if (typeof out === "string") out = out.replace(ATT_RE, "\n").trim();
-  if (typeof out !== "string" || !out) return { ok: false, status: 502, error: "Агентът в n8n върна празен или невалиден отговор." };
-  return { ok: true, body: { ok: true, text: out, actions: Array.isArray(d.actions) ? d.actions : [], staff: true, model: PREFIX + subOf(o.model), model_name: "Тед (n8n) · " + (typeof d.model_name === "string" && d.model_name && !/^n8n agent$/i.test(d.model_name) ? d.model_name : nameOf(o.model)), mode: typeof d.mode === "string" ? d.mode : null, email: d.email && typeof d.email === "object" ? d.email : null, ui: d.ui && typeof d.ui === "object" ? d.ui : null, video: d.video && typeof d.video === "object" ? d.video : null } };
+  const r = await proxy({ message: last.text, intentText: o.intentText ?? last.text, model: o.model,
+    sessionId: sessionOf(o.uid, o.session), mode: o.mode, page: o.page, attachments: last.files, token: o.token, timeoutMs: o.timeoutMs });
+  if (!r.ok) return r;
+  return { ok: true, body: { ok: true, ...r.result, staff: true, model: PREFIX + model, model_name: "Тед (n8n) · " + nameOf(o.model) } };
 }
 /* брояча „Агенти n8n“ (лимит / изразходвани) – както чатът в CRM (nd_agent_use), с токена на служителя */
 async function count(token) {
@@ -103,32 +71,35 @@ function inboxUrl() {
   return /^https:\/\/[^\s/]+\//i.test(u) ? u : "";
 }
 
-/* CRM chat posts the already-prepared n8n body here; the staff token stays on the server. */
+/* CRM chat posts the prepared text and metadata; no staff credentials go to the workflow. */
 async function proxy(o) {
+  const model = subOf(o.model);
+  if (!model) return invalidModel();
   const target = url();
   if (!target) return { ok: false, status: 503, error: "Агентът в n8n е изключен." };
+  if ((Array.isArray(o.attachments) && o.attachments.length) || /\[ATTACHMENTS\]/i.test(String(o.message || ""))) {
+    return { ok: false, status: 422, error: "GPT през n8n още не обработва прикачени файлове. Файловете не са изпратени към n8n." };
+  }
   const body = {
-    message: String(o.message || ""),
+    message: String(o.message || "").slice(0, 16000),
     sessionId: String(o.sessionId || ""),
-    accessToken: o.token || null,
-    toolsUrl: o.toolsUrl,
-    model: o.model,
+    model,
+    policy: ROUTE_POLICY,
     mode: o.mode || undefined,
-    case_id: o.caseId || undefined,
-    page: o.page || undefined,
-    attachments: o.attachments
+    page: o.page || undefined
   };
   let r;
   try {
-    r = await deps.fetch(target, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(5000, o.timeoutMs || 80000)) });
+    r = await deps.fetch(target, { method: "POST", headers: hookHeaders(), redirect: "error", body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(5000, o.timeoutMs || 80000)) });
   } catch (e) {
     if (/abort|timeout/i.test(String(e && (e.name + " " + e.message)))) return { ok: false, status: 504, error: "Агентът в n8n не отговори навреме." };
     return { ok: false, down: true, error: "няма връзка с n8n" };
   }
-  if (r.status >= 500 || r.status === 404) return { ok: false, down: true, status: r.status, error: "n8n върна HTTP " + r.status };
+  if (r.status >= 500 || r.status === 404) return { ok: false, down: true, status: r.status, error: r.status === 404 ? "потокът в n8n е спрян (HTTP 404)" : "n8n върна HTTP " + r.status };
   if (!r.ok) return { ok: false, status: 502, error: "Агентът в n8n върна HTTP " + r.status + "." };
   const d = await r.json().catch(() => null);
-  return { ok: true, raw: d };
+  const result = await INTENTS.resolve(d, { message: o.intentText ?? o.message, token: o.token });
+  return result ? { ok: true, result } : { ok: false, status: 502, error: "Агентът в n8n върна празен или невалиден отговор." };
 }
 
 async function inbox(token) {
@@ -139,5 +110,5 @@ async function inbox(token) {
   return { ok: r.ok, status: r.status, json: j };
 }
 
-module.exports = { MODELS, PREFIX, PROVIDER, GROUP, enabled, list, isN8n, subOf, nameOf, sessionOf, ask, count, attHint, proxy, inbox, inboxUrl };
+module.exports = { MODELS, PREFIX, PROVIDER, GROUP, enabled, list, isN8n, subOf, nameOf, sessionOf, ask, count, proxy, inbox, inboxUrl };
 module.exports._test = { deps, url, inboxUrl };
