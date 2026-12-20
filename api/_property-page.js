@@ -2,7 +2,7 @@
 // Serialized into a top-level browser document. Read rendered public ad fields
 // only. The caller makes the owner decision before requesting a reveal.
 function readPage(mode) {
-  const stop=status=>mode==='list'?{status,links:[],hints:[]}:mode==='reveal'?{status,clicked:false}:
+  const stop=status=>mode==='list'?{status,links:[],hints:[]}:(mode==='reveal'||mode==='point')?{status,clicked:false}:
     {status,title:'',description:'',location:'',sellerType:'',price:0,area:0,photos:[],phone:'',canReveal:false};
   const site=location.hostname, pattern={
     'www.imot.bg':/^\/obiava-([0-9][a-z][0-9]{8,20})(?:-[a-z0-9-]+)?$/i,
@@ -11,7 +11,7 @@ function readPage(mode) {
     'www.alo.bg':/^\/(?:[a-z0-9-]+-)?(\d{6,10})$/i
   }[site];
   if(!(pattern instanceof RegExp)||window!==window.top||!document.body||location.origin!=='https://'+site||
-    location.username||location.password||!['list','detail','reveal'].includes(mode))return stop('unavailable');
+    location.username||location.password||!['list','detail','reveal','point'].includes(mode))return stop('unavailable');
   const all=s=>Array.from(document.querySelectorAll(s));
   const compact=s=>(s||'').replace(/\s+/gu,' ').trim();
   const skip='footer,nav,[hidden],[inert],.relatedObiavi,.similarMoreList,app-similar,[class*=recommend i],[class*=similar i],.other-ads,.otherAds,.myNote';
@@ -97,7 +97,7 @@ function readPage(mode) {
         /avatar|logo|icon|banner|thumb|placeholder|nophoto/i.test(u.pathname))continue;
       if(alo?!/^(?:[a-z0-9-]+\.)*alo\.bg$/.test(u.hostname):
         bazar?!/^cdn\d+\.focus\.bg$/.test(u.hostname)||!/^\/bazar\/\w+\/pics\//.test(u.pathname):
-        !/^imotstatic\d+\.focus\.bg$/.test(u.hostname)||!/^\/imot\/photosimotbg\//.test(u.pathname))continue;
+        !/^(?:imotstatic|cdn)\d+\.focus\.bg$/.test(u.hostname)||!/^\/imot\/photosimotbg\//.test(u.pathname))continue;
       if(info&&img.alt.includes('|')&&!img.alt.includes('| '+current.id))continue;
       if(imot&&!u.pathname.includes('/'+current.id+'_'))continue;
       photos.add(u.href);
@@ -120,15 +120,19 @@ function readPage(mode) {
     const label=compact(b.innerText),ok=/^(?:покажи|виж) (?:телефона?|номера?|телефонния номер|телефонен номер)$/iu;
     const masked=info&&b.matches('.phone span[jsaction*="click"]')&&/^\(покажи\)$/i.test(label)&&/0\d+[xх*]{2}/i.test(b.parentElement.innerText);
     const bzMask=show&&/^0\d{1,2}[xх* .]{4,15}\(покажи\)$/i.test(label);
-    return (ok.test(label)||masked||bzMask)&&['title','aria-label'].every(k=>!b.getAttribute(k)||ok.test(compact(b.getAttribute(k))));
+    const desktop=e=>!navigator.maxTouchPoints&&!navigator.userAgentData?.mobile&&!/mobile|android|iphone/i.test(navigator.userAgent)&&
+      e.matches('button.showPhone,button[data-testid="show-phone"],button[data-action="show-phone"],button[data-action="reveal-phone"]')&&
+      !e.matches('[data-action="call"],[data-phone],[data-href],[target]')&&/^(?:обади се|позвъни)$/i.test(label);
+    return (ok.test(label)||masked||bzMask||desktop(b))&&['title','aria-label'].every(k=>!b.getAttribute(k)||ok.test(compact(b.getAttribute(k)))||desktop(b)&&compact(b.getAttribute(k))===label);
   }
   const buttons=new Set(containers.flatMap(e=>[e,...e.querySelectorAll('button,[role=button],.phone span[jsaction]')]));
   const reveal=!phone&&[...buttons].find(e=>e.matches('button,[role=button],.phone span[jsaction],a.adConnectButtonPhone.showPhone')&&safe(e));
-  if(mode==='reveal'){
+  if(mode==='reveal'||mode==='point'){
     if(!reveal)return stop('ok');
     reveal.scrollIntoView({block:'center',behavior:'instant'});
     const r=reveal.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
     if(!hit||!reveal.contains(hit)||!safe(reveal)||ad(location.href)?.id!==current.id)return stop('unavailable');
+    if(mode==='point')return {status:'ok',pointer:{x:(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight}};
     reveal.click();
     return {status:'ok',clicked:true};
   }

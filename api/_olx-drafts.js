@@ -65,11 +65,15 @@ function duplicate(row) {
   return {duplicate:true, ...(row.driveFolderId ? {driveFolderId:row.driveFolderId} : {})};
 }
 
-async function lookup(ctx, ad) {
-  const key = identity(ctx, ad);
+async function requireStaff(ctx) {
   // An RLS-denied select can look like an empty CRM. Check before any Drive writes.
   const staff = await request(ctx,"/rest/v1/rpc/nd_is_staff",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
   if (!staff.ok || await staff.json() !== true) throw Error("crm_staff_required");
+}
+
+async function lookup(ctx, ad) {
+  const key = identity(ctx, ad);
+  await requireStaff(ctx);
   // Only retrieve fields needed to compare listings. Never put phone numbers in request URLs.
   const fields = ["code","source","sourceId","sourceLink","city","ownerPhone","privDesc","desc","title","area","price","hood","driveFolderId"];
   const select = ["id","photoHashes:data->photoHashes",...fields.map(k => k + ":data->>" + k)].join(",");
@@ -99,7 +103,7 @@ async function cleanup(ctx, paths) {
   if (!res.ok) throw Error("crm_photo_cleanup_failed");
 }
 
-async function save(ctx, ad, images, driveFolderId) {
+async function save(ctx, ad, images, driveFolderId, options = {}) {
   const key = identity(ctx, ad);
   const types = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
   if (!["Бургас","Шумен"].includes(ad.city) || !ad.ownerEvidence || !text(ad.description) ||
@@ -122,7 +126,7 @@ async function save(ctx, ad, images, driveFolderId) {
     price:positive(ad.price), area:positive(ad.area), ownerPhone:ad.phone,
     desc:"", privDesc:ad.description + "\nИзточник: " + ad.url, client:"",
     source:key.source, sourceId:ad.id, sourceLink:ad.url, ownerEvidence:ad.ownerEvidence, driveFolderId,
-    pics, photoHashes, cover:0, docs:[],
+    pics, photoHashes, cover:0, docs:[], ...(options.phoneScrubbed===true ? {phoneScrubbed:true} : {}),
     log:[{icon:"archive",text:"Тед · " + key.source + " · от собственик",at:new Date().toISOString()}]
   };
   let canRemove = true;
@@ -158,4 +162,134 @@ async function save(ctx, ad, images, driveFolderId) {
   }
 }
 
-module.exports = {lookup,save};
+// A broad duplicate match (e.g. owner/price) never authorizes editing. Only the
+// original, indexed, single-UUID gallery on this exact Ted draft is eligible.
+function originalGallery(data,ad,key) {
+  if (!data || data.phoneScrubbed===true || data.status!=="Чернова" || data.code!==key.code ||
+      data.source!==key.source || data.sourceId!==ad.id || data.sourceLink!==ad.url ||
+      data.city!==ad.city || !phone(ad.phone) || data.ownerPhone!==ad.phone ||
+      typeof data.driveFolderId!=="string" || !/^[-\w]{1,200}$/.test(data.driveFolderId) ||
+      !Array.isArray(data.pics) || !data.pics.length || data.pics.length>40 ||
+      !Array.isArray(data.photoHashes) || data.pics.length!==data.photoHashes.length ||
+      !data.photoHashes.every(h=>typeof h==="string"&&/^[a-f0-9]{64}$/.test(h))) return false;
+  const prefix="properties/"+key.code+"/photos/";
+  let batch;
+  return data.pics.every((p,i)=>{
+    if (typeof p!=="string" || !p.startsWith(prefix)) return false;
+    const m=/^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})-(\d+)\.(jpg|png|webp)$/.exec(p.slice(prefix.length));
+    if (!m || m[2]!==String(i)) return false;
+    if (!i) batch=m[1];
+    return batch===m[1];
+  });
+}
+
+async function snapshot(ctx,id) {
+  const q=new URLSearchParams({select:"id,updated_at,data",id:"eq."+id});
+  const res=await request(ctx,table+"?"+q,{cache:"no-store"});
+  const rows=res.ok && await res.json();
+  if (!Array.isArray(rows)) throw Error("draft_failed");
+  return rows.length===1 && rows[0].id===id && typeof rows[0].updated_at==="string" &&
+    Number.isFinite(Date.parse(rows[0].updated_at)) ? rows[0] : null;
+}
+
+async function original(ctx,path,digest) {
+  const res=await request(ctx,objects+"authenticated/"+bucket+path,{cache:"no-store"});
+  if (!res.ok || !res.body || Number(res.headers.get("content-length"))>5000000) return null;
+  const chunks=[];
+  let n=0;
+  for await (const chunk of res.body) {
+    n+=chunk.length;
+    if (n>5000000) return null;
+    chunks.push(chunk);
+  }
+  const bytes=Buffer.concat(chunks),ext=path.split(".").at(-1);
+  if (!n || hash(bytes)!==digest) return null;
+  return {bytes,hash:digest,ext,mime:"image/"+(ext==="jpg"?"jpeg":ext)};
+}
+
+// Content-addressed staging within the original random album. A retry can
+// reuse a prior upload, but can never overwrite an unexpected object.
+async function stage(ctx,path,image) {
+  const res=await request(ctx,objects+bucket+path,{method:"POST",
+    headers:{"Content-Type":image.mime,"x-upsert":"false"},body:image.bytes}).catch(()=>null);
+  if (res && !res.ok && ![400,409].includes(res.status)) throw Error("draft_failed");
+  if (!await original(ctx,path,image.hash)) throw Error("draft_failed");
+}
+
+async function retire(ctx,row,old,changed) {
+  const paths=[];
+  for (const i of changed) {
+    const path=old.pics[i];
+    if (JSON.stringify(row.data).includes(path)) return;
+    const q=new URLSearchParams({select:"id","data->pics":"cs."+JSON.stringify([path]),limit:"1"});
+    const refs=await request(ctx,table+"?"+q,{cache:"no-store"});
+    const rows=refs.ok && await refs.json();
+    if (!Array.isArray(rows) || rows.length || !await original(ctx,path,old.photoHashes[i])) return;
+    paths.push(path);
+  }
+  if (paths.length && isDeepStrictEqual(row,await snapshot(ctx,row.id))) await cleanup(ctx,paths);
+}
+
+async function repair(ctx,ad,access,screen) {
+  let key;
+  try { key=identity(ctx,ad); }
+  catch(e) { if(e.message==="invalid_listing_source") return null; throw e; }
+  await requireStaff(ctx);
+  const row=await snapshot(ctx,key.id),data=row?.data;
+  if (!originalGallery(data,ad,key)) return null;
+  const originals=[];
+  let total=0;
+  for (let i=0;i<data.pics.length;i++) {
+    const image=await original(ctx,data.pics[i],data.photoHashes[i]);
+    if (!image || (total+=image.bytes.length)>28000000) return null;
+    originals.push(image);
+  }
+  await screen?.checkpoint?.();
+  screen?.event?.("clean");
+  const {images,redacted}=await require("./_property-import.js").cleanedGallery(originals,ad.phone,screen?.checkpoint);
+  if (!redacted) return null;
+  const folderId=data.driveFolderId;
+  let replace;
+  try {
+    replace=await require("./_olx-drive.js").planRepair(ctx,ad,originals,images,access,folderId);
+  } catch(e) {
+    if (["drive_private","drive_incomplete"].includes(e.message)) return null;
+    throw e;
+  }
+  const changed=[],pics=data.pics.slice();
+  images.forEach((image,i)=>{
+    if (image.hash===data.photoHashes[i]) return;
+    changed.push(i);
+    pics[i]=pics[i].replace(/\.[a-z]+$/,"-scrub-"+image.hash+"."+image.ext);
+  });
+  const next={...data,pics,photoHashes:images.map(i=>i.hash),phoneScrubbed:true};
+  if (!isDeepStrictEqual(row,await snapshot(ctx,key.id))) return null;
+  if (screen?.closed?.()) throw Error("unavailable");
+  await screen?.commit?.();
+  for (const i of changed) await stage(ctx,pics[i],images[i]);
+  if (!isDeepStrictEqual(row,await snapshot(ctx,key.id))) return null;
+  await replace();
+  try { screen?.event?.("draft"); } catch {}
+  // nd_touch advances updated_at on every edit. Keep the contact and all
+  // free text out of the compare-and-swap URL, including server access logs.
+  const cas=new URLSearchParams({id:"eq."+key.id,updated_at:"eq."+row.updated_at,
+    "data->>status":"eq.Чернова","data->>sourceId":"eq."+ad.id,"data->>driveFolderId":"eq."+folderId});
+  const write=await request(ctx,table+"?"+cas,{method:"PATCH",
+    headers:{"Content-Type":"application/json",Prefer:"return=representation"},
+    body:JSON.stringify({data:next})}).catch(()=>null);
+  const current=await snapshot(ctx,key.id);
+  if (!current || !isDeepStrictEqual(current.data,next)) {
+    if (current?.updated_at!==row.updated_at) return null;
+    throw Error("draft_failed");
+  }
+  // A stale CAS or uncertain response cannot prove ownership of the old
+  // objects. Retain them unless both the PATCH receipt and a fresh read agree.
+  const receipt=write?.ok && await write.json().catch(()=>null);
+  if (Array.isArray(receipt) && receipt.length===1 && receipt[0].id===key.id &&
+      receipt[0].updated_at===current.updated_at && isDeepStrictEqual(receipt[0].data,next)) {
+    await retire(ctx,current,data,changed).catch(()=>{});
+  }
+  return {duplicate:true,folderId,redacted};
+}
+
+module.exports = {lookup,save,repair};

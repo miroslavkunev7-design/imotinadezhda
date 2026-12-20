@@ -2,7 +2,7 @@
   "version": 2,
   "framework": null,
   "buildCommand": "",
-  "installCommand": "",
+  "installCommand": "npm ci --include=optional --ignore-scripts --no-audit --no-fund",
   "outputDirectory": ".",
   "ignoreCommand": "exit 1",
   "headers": [
@@ -201,7 +201,8 @@
       "maxDuration": 30
     },
     "api/voice.js": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "includeFiles": "node_modules/**"
     }
   },
   "crons": [{ "path": "/api/voice", "schedule": "0 5 * * *" }],

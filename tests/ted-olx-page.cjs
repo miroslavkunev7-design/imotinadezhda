@@ -110,9 +110,14 @@ async function test(browser) {
     await load(basic+'<button id="desktop" data-testid="show-phone">Позвъни</button>');
     assert.deepEqual(await read('reveal'),{status:'ok',clicked:true});
     assert.deepEqual(await clicks(),['desktop']);
+    await page.evaluate(()=>document.querySelector('#desktop').textContent='Обади се');
+    const point=await read('point');
+    assert.ok(point.pointer.x>0&&point.pointer.y>0);
+    assert.deepEqual(await clicks(),['desktop']);
+    assert.deepEqual(await read('reveal'),{status:'ok',clicked:true});
     await page.evaluate(()=>Object.defineProperty(navigator,'maxTouchPoints',{value:1}));
     assert.equal((await read('reveal')).clicked,false);
-    assert.deepEqual(await clicks(),['desktop']);
+    assert.deepEqual(await clicks(),['desktop','desktop']);
 
     await load(`${heading}<section data-cy="ad_description"><ul><li>Частна</li></ul>
       <div data-testid="phones-container">0800000000</div>${btn}</section>

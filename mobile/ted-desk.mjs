@@ -2800,6 +2800,7 @@ function privateThread(root,ctx,thread,temporary) {
   }
   function pickThread(k,id){
     const d=selected(k);if(!d||!d.threads.some(t=>t.id===id)||privateBusy()||k==='chat'&&bridge.busy)return;
+    el(main,'.tg-live-chat')?.remove();
     d.current=id;activeProject=current(k).projectId||'';
     switchTo(k,true);
     write(k)
@@ -2817,6 +2818,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(foot.querySelector('.mic.rec')){toast('Спри записа, преди да смениш разговора.');return}
     closePanel();
     if(channel===k&&!force){changed();return}
+    el(main,'.tg-live-chat')?.remove();
     viewId++;stopAll();
     controller?.destroy();controller=null;privateRoot.replaceChildren();
     if(k==='temp')tmp=fresh();else tmp=null;
@@ -3133,12 +3135,24 @@ function privateThread(root,ctx,thread,temporary) {
     const ctx=context(),r=panel('Тед · Апартаменти от собственик');
     const note=node(r,'p','tg-muted','Отварям личния браузър на Тед…');
     try{
-      const ui=await import('/mobile/ted-property-search.mjs?v=26owners1');
+      const ui=await import('/mobile/ted-property-search.mjs?v=26live3');
       if(!r.isConnected||!ctx.isOwner())return;
       note.remove();
-      ui.propertySearch(r,{...ctx,token,computer:async url=>{
-        const pc=await import('/mobile/ted-computer.js?v=26owners1');
-        if(ctx.isOwner()&&r.isConnected)pc.openComputer({token,url,task:'',dot:false});
+      ui.propertySearch(r,{...ctx,token,present:()=>{
+        if(!ctx.isOwner()||!r.isConnected||channel!=='chat'||bridge.group)return;
+        // The live surface sits beside the transcript. It must never enter
+        // serialized messages, exports, shared rooms or the model context.
+        const old=el(main,'.tg-live-chat');
+        if(old&&old!==r)old.remove();
+        if(!r.classList.contains('tg-live-chat')){
+          r.className='tg-live-chat';
+          main.insertBefore(r,foot);
+          closePanel();
+        }
+        r.scrollTop=0;
+      },computer:async (url,handoff)=>{
+        const pc=await import('/mobile/ted-computer.js?v=26live3');
+        if(ctx.isOwner()&&r.isConnected)return pc.openComputer({token,url,task:'',dot:false,handoff});
       }},source||'all');
     }catch{if(r.isConnected)node(r,'p','tg-muted','Не успях да отворя задачата. Обнови CRM и опитай отново.')}
   }

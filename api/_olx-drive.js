@@ -1,5 +1,5 @@
 // Private archive for the CRM's explicitly approved property import only.
-// The caller serializes imports per account. No file is overwritten or shared.
+// The caller serializes imports per account. Only a verified repair can replace media.
 "use strict";
 const {createHash,randomBytes}=require("node:crypto");
 const {TOKENS,deps}=require("../packages/connectors/runtime.js");
@@ -16,12 +16,14 @@ const fail=code=>{throw Error(code);};
 async function request(session,url,options={}) {
   try {
     const r=await deps.fetch(url,{
-      method:options.body?"POST":"GET",body:options.body,redirect:"error",cache:"no-store",
+      method:options.method||(options.body?"POST":"GET"),body:options.body,redirect:"error",cache:"no-store",
       signal:AbortSignal.timeout(12000),headers:{Authorization:"Bearer "+session.access,
-        Accept:"application/json",...(options.type?{"Content-Type":options.type}:{})}
+        Accept:"application/json",...(options.type?{"Content-Type":options.type}:{}),
+        ...(options.etag?{"If-Match":options.etag}:{})}
     });
     if(!r.ok||r.redirected)throw Error();
-    return await r.json();
+    const data=await r.json();
+    return options.withTag?{data,etag:r.headers.get("etag")}:data;
   } catch {fail("drive_unconfirmed");}
 }
 function privateFile(file,parent,mime) {
@@ -100,16 +102,25 @@ async function upload(session,parent,part) {
     body,type:"multipart/related; boundary="+boundary});
   verify(file,parent,part);
 }
-async function save(ctx,ad,images,access) {
+function active(ctx,access) {
   const s=sessions.get(access);
   if(!s||s.expires<=Date.now()||s.tenantId!==ctx?.tenantId||s.userId!==ctx.userId||s.token!==ctx.token)
     fail("drive_required");
-  const parts=payload(ad,images);
-  const root=await folder(s,s.root,"root","ИМОТИ · Тед");
-  const city=await folder(s,root,"city"+hash(ad.city).slice(0,20),ad.city);
+  return s;
+}
+function archive(ad) {
   const title=ad.title.replace(/[\\/\p{C}]+/gu," ").trim().slice(0,110);
-  const adKey="ad"+hash(String(ad.id));
-  const folderId=await folder(s,city,adKey,ad.site+" · "+ad.id+" · "+title);
+  return [["root","ИМОТИ · Тед"],["city"+hash(ad.city).slice(0,20),ad.city],
+    ["ad"+hash(String(ad.id)),ad.site+" · "+ad.id+" · "+title]];
+}
+async function save(ctx,ad,images,access) {
+  const s=active(ctx,access);
+  const parts=payload(ad,images);
+  const [base,place,listingFolder]=archive(ad);
+  const root=await folder(s,s.root,...base);
+  const city=await folder(s,root,...place);
+  const [adKey]=listingFolder;
+  const folderId=await folder(s,city,...listingFolder);
   const existing=await list(s,"'"+folderId+"' in parents");
   const missing=[];
   for(const part of parts) {
@@ -131,4 +142,63 @@ async function save(ctx,ad,images,access) {
   if(final.id!==folderId||final.appProperties?.ndTed!==s.scope+":"+adKey)fail("drive_private");
   return {folderId};
 }
-module.exports={preflight,save};
+
+// Read-only until the caller explicitly commits. Never call folder() or upload()
+// here: a missing, moved or ambiguous archive is not ours to recreate.
+async function planRepair(ctx,ad,originals,images,access,folderId) {
+  const s=active(ctx,access);
+  const before=payload(ad,originals),after=payload(ad,images);
+  if(before.length!==after.length||before.some((part,i)=>part.name!==after[i].name))
+    fail("drive_incomplete");
+  const folders=archive(ad);
+  const check=(file,index,final=false)=>{
+    const part=after[index];
+    privateFile(file,folderId,part.mimeType);
+    if(file.name!==part.name||file.appProperties?.ndTed!==part.key)fail("drive_private");
+    // A previous attempt may have completed some PATCHes before losing its response.
+    const complete=file.sha256Checksum===part.digest;
+    const expected=complete||final?part:before[index];
+    if(file.sha256Checksum!==expected.digest||String(file.size)!==String(expected.bytes.length))
+      fail("drive_private");
+    return complete;
+  };
+  async function inspect(final=false) {
+    let parent=s.root;
+    for(const [key,name] of folders) {
+      const tag=s.scope+":"+key;
+      const candidates=await list(s,"appProperties has { key='ndTed' and value='"+tag+"' }");
+      if(candidates.length!==1)fail("drive_private");
+      const [f]=candidates;
+      privateFile(f,parent,FOLDER);
+      if(f.appProperties?.ndTed!==tag||f.name!==name)fail("drive_private");
+      parent=f.id;
+    }
+    if(parent!==folderId)fail("drive_private");
+    const files=await list(s,"'"+folderId+"' in parents");
+    if(files.length!==after.length||new Set(files.map(f=>f.id)).size!==files.length)fail("drive_private");
+    return after.map((part,i)=>{
+      const found=files.filter(f=>f.name===part.name||f.appProperties?.ndTed===part.key);
+      if(found.length!==1)fail("drive_private");
+      check(found[0],i,final);
+      return found[0].id;
+    });
+  }
+  const ids=await inspect();
+  return async function replacePhotos() {
+    for(let i=0;i<images.length;i++) {
+      const part=after[i],id=ids[i];
+      if(part.digest===before[i].digest)continue;
+      active(ctx,access);
+      const {data:file,etag}=await request(s,API+"/"+id+"?fields="+FIELDS,{withTag:true});
+      if(file.id!==id)fail("drive_private");
+      if(check(file,i))continue;
+      const written=await request(s,UPLOAD+"/"+id+"?uploadType=media&fields="+FIELDS,{
+        method:"PATCH",type:part.mimeType,body:part.bytes,etag});
+      if(written.id!==id)fail("drive_unconfirmed");
+      check(written,i,true);
+    }
+    const verified=await inspect(true);
+    if(verified.some((id,i)=>id!==ids[i]))fail("drive_unconfirmed");
+  };
+}
+module.exports={preflight,save,planRepair};

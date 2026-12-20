@@ -98,6 +98,91 @@ dialog.dot.expanded{width:100%;height:100vh;height:100dvh;max-height:none;inset:
 .dot.expanded #capture{max-height:calc(100dvh - 255px);min-height:100px}
 @media(max-width:375px){.dot header>svg{display:none}.dot h2{font-size:16px}.dot header{padding:9px 10px}}
 `;
+// The manual window shares the live preview's proportions. The Dot browser
+// keeps its own layout, account scope and expansion controls.
+const manualCss=`
+dialog.manual {
+  position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-height:none;max-width:none;
+  margin:0;padding:env(safe-area-inset-top,0px) 0 0;background:#000;color:#fff;border-radius:0;
+  --wine:#f5f6fa;--rose:#303238;--ink:#f4f4f5;--deep:#fff;--muted:#c0c3cc;--rim:#ffffff21
+}
+.manual::backdrop{background:#000}
+.manual header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;background:#000;gap:8px;
+  padding:13px max(16px,env(safe-area-inset-right,0px)) 18px max(16px,env(safe-area-inset-left,0px))}
+.manual header>svg,.manual #heading,.manual #origin,.manual:not(.addressing) #change,
+.manual:not(.addressing) #remote button,.manual:not(.addressing) #tasks:not([open]){display:none}
+.manual header button{display:grid;place-items:center;background:#27272a;border:none;border-radius:50%;width:44px;height:44px}
+.manual header button:enabled:hover,.manual main button:enabled:hover{background:#3d3f45}
+.manual #close{grid-row:1;grid-column:1}
+.manual #close svg{width:25px;height:25px;stroke-width:2}
+.manual #site-title{grid-row:1;grid-column:2;min-width:0;text-align:center;outline:none}
+.manual #site-title strong,.manual #site-title span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.manual #site-title strong{font-weight:680;line-height:1.28;font-size:clamp(16px,4.7vw,20px);letter-spacing:-.02em}
+.manual #site-title span{margin-top:3px;color:#b1b1b7;font-size:clamp(13px,3.8vw,15px);line-height:1.3}
+.manual #menu{grid-row:1;grid-column:3}
+.manual main{flex:1;position:relative;background:#131518;gap:9px;padding:12px 0 max(8px,env(safe-area-inset-bottom,0px));
+  border-radius:clamp(25px,8vw,40px) clamp(25px,8vw,40px) 0 0;scrollbar-color:#71757b transparent}
+.manual main> :is(.top,output,#login,#choice,#result,#steps,#look,#tasks,.ted-live-view){width:min(720px,100% - 32px);margin:0 auto}
+.manual main>:is(#login,#choice,#tasks){background:#202327;border-color:#393c42;box-shadow:none}
+.manual main input,.manual main textarea{background:#141519;color:#fff;border-color:#505258}
+.manual main input::placeholder,.manual main textarea::placeholder{color:#aaacb2}
+.manual main input:focus,.manual main textarea:focus{border-color:#b1c8de;box-shadow:0 0 0 2px #b1c8de28}
+.manual main button.primary{background:#fff;color:#161719;box-shadow:none}
+.manual main button.primary:enabled:hover{background:#e2e4e6}
+.manual main output,.manual main #result{color:#dde3ea;font-size:14px;line-height:1.4;padding:0 8px;text-align:center}
+.manual main output.bad{color:#ffbcb8}
+.manual main[aria-busy=true] output:not(.bad){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.manual #tasks[open] summary{font-size:16px}
+.manual #remote{flex:1;min-width:0;display:flex;align-items:center;gap:6px;max-width:100%}
+.manual #remote input{background:#26292f;border-radius:25px;border:0;text-overflow:ellipsis;min-height:36px;padding:8px 16px}
+.manual:not(.addressing) #remote input{font-size:13px;text-align:center;color:#dadde3;cursor:text}
+.manual.addressing #remote input{min-height:44px;font-size:16px}
+.manual #remote button{flex:none;padding:0;width:44px;border-radius:50%}
+.manual #change{padding:6px 10px;min-height:44px;border-radius:22px;font-size:13px}
+.manual #screen{flex:1;display:flex;flex-direction:column;min-height:180px;gap:6px}
+.manual #capture{position:relative;display:flex;flex:1;min-height:120px;max-height:none;border:0;border-radius:0;
+  background:#131518;container-type:size;overscroll-behavior:contain;scrollbar-width:thin}
+.manual #capture img{margin:auto;flex:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  touch-action:none;width:min(100cqw,calc(100cqh * var(--ratio)));height:auto;max-width:none}
+.manual #capture.zoom img{width:max(var(--remote-width),min(200cqw,calc(200cqh * var(--ratio))));
+  min-width:0;touch-action:pan-x pan-y pinch-zoom}
+.manual .tools{width:min(400px,100% - 32px);margin-inline:auto;gap:4px;justify-content:space-between}
+.manual .tools button{background:transparent;color:#e8e9ee;border:0;border-radius:22px;min-height:44px;max-width:60px}
+.manual .tools button[aria-pressed=true],.manual #menu[aria-expanded=true]{background:#454950}
+.manual #return{display:flex;flex:none;gap:10px;width:min(460px,100% - 40px);margin:0 auto 10px;min-height:56px;
+  border-radius:36px;letter-spacing:-.015em;font-size:clamp(16px,4.4vw,18px);font-weight:650;
+  color:#171719;background:#fff;box-shadow:0 4px 24px #0002,inset 0 0 0 1px #fff8}
+.manual #return:enabled:hover{background:#eceef1}
+.manual #return svg{width:23px;height:23px}
+.manual .ted-live-view{margin-block:auto!important}
+.manual.broadcast main> :not(.ted-live-view){display:none}
+.manual.connecting main{background:#2d3948;padding:0}
+.manual.connecting main> :not(#waiting){display:none}
+.manual #waiting{flex:1;display:grid;align-content:center;justify-items:center;gap:19px;
+  padding:0 12px 4vh;color:#d9e0e9;text-align:center;font-size:clamp(15px,4.3vw,19px);font-weight:500;line-height:1.35}
+.manual .robot{width:clamp(74px,min(22vw,14vh),110px);aspect-ratio:1;border-radius:50%;
+  filter:drop-shadow(0 6px 12px #111a2b38);background-size:cover;background-position:center}
+.manual .robot svg{width:100%;height:auto;stroke:none;fill:none}
+.manual .dots{display:flex;gap:6px;align-items:center;height:11px}
+.manual .dots i{display:block;background:#e8eef5;width:7px;aspect-ratio:1;border-radius:50%;animation:pulse 1.25s infinite ease-in-out}
+.manual .dots i:nth-child(2){animation-delay:.15s}
+.manual .dots i:nth-child(3){animation-delay:.3s}
+@keyframes pulse{0%,60%,100%{opacity:.4;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.manual .dots i{animation:none}}
+@media(max-height:490px) {
+  .manual header{grid-template-columns:40px minmax(0,1fr) 40px;padding-block:5px 8px;min-height:0}
+  .manual header button{width:40px;height:40px;min-height:40px}
+  .manual #site-title strong{font-size:15px}
+  .manual #site-title span{font-size:12px;margin-top:1px}
+  .manual main{border-radius:20px 20px 0 0;gap:4px;padding-block:4px}
+  .manual #screen{min-height:126px;gap:0}
+  .manual #capture{min-height:82px}
+  .manual:not(.addressing) .top{display:none}
+  .manual #waiting{padding:0;gap:8px;font-size:14px}
+  .manual .robot{width:clamp(40px,14vh,68px)}
+  .manual #return{min-height:42px;width:min(330px,100% - 24px);margin-bottom:4px;padding:6px 14px;font-size:15px}
+}
+`;
 const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
 const markup=`<dialog aria-labelledby="heading" lang="bg">
 <header>${icon('M2 4h20v13H2zM12 17v4M7 21h10')}<h2 id="heading">Компютърът на Тед</h2>
@@ -159,11 +244,14 @@ function siteAddress(raw){
 }
 
 let opened;
-export function openComputer({token,url='',task='',dot=false}={}){
+export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
   const ownerId=window.ND?.user?.id||null;
   const bound=()=>!ownerId?!dot:window.ND?.user?.id===ownerId;
+  const incoming=handoff&&siteAddress(url);
+  if(handoff&&(!ownerId||dot||!incoming||typeof handoff.session!=='string'||!handoff.session||
+    handoff.device!=='desktop'||typeof handoff.onReturn!=='function'))throw Error('Неуспешно поемане на браузъра на Тед.');
   if(opened?.dialog.open){
-    if(opened.dot===dot&&opened.ownerId===ownerId&&bound()){
+    if(!handoff&&opened.dot===dot&&opened.ownerId===ownerId&&bound()){
       opened.dialog.focus();return opened.dialog;
     }
     opened.close();
@@ -172,16 +260,17 @@ export function openComputer({token,url='',task='',dot=false}={}){
   const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
   host.setAttribute('data-ted-modal','computer');
   root.innerHTML=dot?markup.replaceAll('Тед','Dot'):markup;
+  const skin=dot?css:css+manualCss;
   if('adoptedStyleSheets' in root&&window.CSSStyleSheet?.prototype.replaceSync){
-    const sheet=new CSSStyleSheet();sheet.replaceSync(css);
+    const sheet=new CSSStyleSheet();sheet.replaceSync(skin);
     root.adoptedStyleSheets=[sheet];
   }else{
-    const style=document.createElement('style');style.textContent=css;root.prepend(style);
+    const style=document.createElement('style');style.textContent=skin;root.prepend(style);
   }
   const $=s=>root.querySelector(s),dialog=$('dialog'),main=$('main'),status=$('output');
   const login=$('#login'),choice=$('#choice'),fields=$('#fields'),shot=$('img'),screen=$('#screen');
   const goal=$('#goal'),tasks=$('#tasks'),result=$('#result');
-  let logout,subscription,revoked=false;
+  let logout,subscription,revoked=false,live,paused=!!handoff,control='',transfer=null;
   if(dot){
     dialog.classList.add('dot');
     $('#heading').textContent='Личният браузър на Dot';
@@ -202,26 +291,94 @@ export function openComputer({token,url='',task='',dot=false}={}){
     logout.type='button';logout.id='logout';logout.hidden=true;
     logout.textContent='Изход от сайта в Dot';
     $('.top').after(logout);
+  }else{
+    $('header').insertAdjacentHTML('beforeend',`
+      <div id="site-title" tabindex="-1" hidden><strong dir="ltr"></strong><span role="status" aria-live="polite"></span></div>
+      <button id="menu" type="button" aria-label="Адрес и инструменти" aria-expanded="false" aria-controls="remote tasks" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none">
+          <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+        </svg>
+      </button>`);
+    $('.top').insertAdjacentHTML('afterbegin',`
+      <form id="remote" autocomplete="off" hidden>
+        <input aria-label="Адрес на страницата" required dir="ltr" type="text" inputmode="url"
+          autocapitalize="off" spellcheck="false" data-nodictate>
+        <button type="submit" class="primary" aria-label="Отвори адреса">${icon('M4 12h16m-7-7 7 7-7 7')}</button>
+      </form>`);
+    main.insertAdjacentHTML('beforeend',`
+      <button id="return" type="button" hidden>${icon('M4 10h10a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5')}Върнете на Тед</button>
+      <section id="waiting" hidden>
+        <span class="robot" aria-hidden="true"><svg viewBox="0 0 100 100">
+          <defs><linearGradient id="shell" x2=".22" y2="1"><stop stop-color="#fff"/><stop offset=".7" stop-color="#e8eef6"/><stop offset="1" stop-color="#a4b7ce"/></linearGradient></defs>
+          <path d="M50 12v15" stroke="#d3e2ef" stroke-width="5"/><circle cx="50" cy="11" r="6" fill="#e1efff"/>
+          <rect x="3" y="40" width="94" height="28" rx="10" fill="#a5bbd0"/>
+          <rect x="10" y="21" width="80" height="64" rx="25" fill="url(#shell)"/>
+          <rect x="18" y="32" width="64" height="41" rx="18" fill="#182634"/>
+          <path d="M36 47v8m28-8v8" stroke="#a9edff" stroke-width="6"/><path d="M45 61q5 4 10 0" stroke="#c1ecff" stroke-width="2.8"/>
+        </svg></span>
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Свързване с браузъра…</span>
+      </section>`);
+    const avatar=new Image();
+    avatar.onload=()=>{
+      if(closed)return;
+      $('.robot').style.backgroundImage='url("/mobile/crm/assets/ted-avatar-v1.webp")';
+      $('.robot svg').remove();
+    };
+    avatar.src='/mobile/crm/assets/ted-avatar-v1.webp';
   }
   const lifetime=new AbortController();
-  const device=innerWidth<700?'phone':'desktop';
-  let origin='',session='',signIn=null,history=[],busy=false,closed=false,frame=null;
+  const device=handoff?.device||(innerWidth<700?'phone':'desktop');
+  let origin='',session='',signIn=null,history=[],busy=false,closed=false,frame=null,here='',pending='';
+  let wheelTimer=0;
   goal.value=String(task||'').slice(0,2000);
   tasks.open=!!goal.value;
+  function addressMode(open){
+    if(dot)return;
+    dialog.classList.toggle('addressing',open);
+    $('#menu').setAttribute('aria-expanded',String(open));
+    if(!open)$('#remote input').value=here;
+  }
+  function refreshWindow(){
+    if(dot||closed)return;
+    const site=!!origin,loading=site&&busy&&!frame&&['goto','look'].includes(pending);
+    const opening=site&&!dialog.classList.contains('manual');
+    dialog.classList.toggle('manual',site);
+    dialog.classList.toggle('connecting',loading);
+    dialog.classList.toggle('broadcast',!!live);
+    dialog.setAttribute('aria-labelledby',site?'site-title':'heading');
+    $('#site-title').hidden=$('#remote').hidden=!site;
+    $('#site-title strong').textContent=site?new URL(origin).hostname:'';
+    $('#site-title span').textContent=!site?'':loading?'Свързване…':live?'Тед управлява':'Вие управлявате';
+    $('#waiting').hidden=!loading;
+    $('#menu').hidden=!site||loading||!!live;
+    $('#menu').disabled=busy;
+    $('#change').hidden=paused;
+    $('#return').hidden=!site||!paused||!session||!!live||!login.hidden||!choice.hidden||loading||(!handoff&&tasks.hidden);
+    if(!site||busy)addressMode(false);
+    if(opening)$('#site-title').focus({preventScroll:true});
+  }
   function notice(msg,bad=false){status.textContent=msg;status.classList.toggle('bad',bad);}
   function lock(flag){
     busy=flag;main.setAttribute('aria-busy',String(flag));
     for(const node of main.querySelectorAll('button,input,textarea'))node.disabled=flag||node.hasAttribute('data-unavailable');
+    refreshWindow();
   }
   async function send(payload,reset=false){
     if(!bound()||revoked)throw Error('CRM профилът е променен.');
     const tk=await token();
     if(!tk||closed&&!reset||!bound()||revoked)throw Error('Влез отново в CRM.');
     const request=dot?{...payload,action:'dot_browser',operation:payload.action,ownerId,dot:true,profile:true}:payload;
+    const watch=payload.action==='agent'&&ownerId&&!dot&&live;
+    if(watch)request.ownerId=ownerId;
     const res=await fetch('/api/voice?fn=browser',{method:'POST',cache:'no-store',redirect:'error',
-      headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},
+      headers:{'Content-Type':'application/json',Accept:watch?'application/x-ndjson':'application/json',Authorization:'Bearer '+tk},
       body:JSON.stringify(request),signal:reset?undefined:lifetime.signal,keepalive:reset});
-    const body=await res.json().catch(()=>null);
+    const body=watch?await (await import('./ted-screen.mjs?v=26live3')).readScreen(res,
+      ({control:ticket,...event})=>{
+        if(!control&&typeof ticket==='string'&&ticket.length<=160000)control=ticket;
+        live?.update({...event,canTake:!!control,site:new URL(origin).hostname});
+      },()=>!closed&&bound()&&!revoked):await res.json().catch(()=>null);
     if(ownerId&&(!bound()||revoked||res.status===401||res.status===403)){
       revoked=true;close();throw Error('Влез отново в CRM.');
     }
@@ -233,6 +390,19 @@ export function openComputer({token,url='',task='',dot=false}={}){
       throw Error('Личният браузър не потвърди профила. Обнови страницата.');
     return body;
   }
+  // The POST grants permission. Only the terminal stream result transfers
+  // the browser session. Keep the stream open and all input locked until both.
+  async function takeover(){
+    const move=transfer;
+    if(!move||!control||!live||closed||!busy||!bound()||revoked)return false;
+    if(!move.ack)move.ack=send({action:'owner_take',ownerId,origin,ticket:control})
+      .then(reply=>reply.ok===true,()=>false);
+    if(!await move.ack){
+      move.ack=null;
+      return false;
+    }
+    return move.done;
+  }
   function cleanFields(){
     for(const input of fields.querySelectorAll('input'))input.value='';
     fields.replaceChildren();login.hidden=true;signIn=null;
@@ -240,22 +410,29 @@ export function openComputer({token,url='',task='',dot=false}={}){
   function clearScreen(){
     shot.removeAttribute('src');frame=null;screen.hidden=true;
     $('#capture').classList.remove('zoom');$('#zoom').setAttribute('aria-pressed','false');
+    if(!dot){$('#zoom').title='Увеличи';$('#zoom').setAttribute('aria-label','Увеличи');}
   }
   function reset(){
     const prev=origin,previous=session;
-    origin=session='';history=[];clearScreen();cleanFields();
+    clearTimeout(wheelTimer);
+    origin=session=here=control='';paused=false;history=[];clearScreen();cleanFields();
+    if(!dot)$('#remote input').value='';
     if(logout)logout.hidden=true;
     $('#look').hidden=choice.hidden=tasks.hidden=result.hidden=$('.top').hidden=true;
     result.textContent=$('#origin span').textContent='';steps([]);dialog.classList.remove('wide');
+    refreshWindow();
     if(prev&&previous)return send({action:'reset',profile:true,origin:prev,device,session:previous},true).catch(()=>{});
   }
   function close(){
     if(closed)return;
-    closed=true;opened=null;lifetime.abort();reset();
+    closed=true;live?.destroy();live=null;opened=null;lifetime.abort();
+    transfer?.release(false);transfer=null;handoff=null;
+    const cleanup=reset();
     subscription?.unsubscribe?.();
     goal.value=$('#site').value='';$('#profiles').replaceChildren();
     if(dialog.open)dialog.close();
     host.remove();
+    return cleanup;
   }
   $('#close').onclick=close;
   dialog.oncancel=e=>{e.preventDefault();close();};
@@ -263,6 +440,7 @@ export function openComputer({token,url='',task='',dot=false}={}){
   for(const name of ['keydown','keyup','keypress','input','change','paste','submit','click'])dialog.addEventListener(name,e=>e.stopPropagation());
   window.addEventListener('keydown',e=>{
     if(dialog.open&&e.key==='Escape'){
+      if(live?.element?.shadowRoot?.querySelector('dialog[open]'))return;
       e.preventDefault();e.stopImmediatePropagation();close();
     }
   },{capture:true,signal:lifetime.signal});
@@ -310,10 +488,17 @@ export function openComputer({token,url='',task='',dot=false}={}){
       reset();$('#home').hidden=false;
       throw Error('Сайтът смени адреса. Отвори прекия HTTPS адрес на точния домейн.');
     }
+    if(!dot&&data.url){
+      const current=siteAddress(data.url);
+      here=current.origin+current.pathname;
+      $('#remote input').value=here;
+    }
+    if(!dot&&data.login&&!data.shot)clearScreen();
     if(typeof data.shot==='string'){
       if(data.shot.startsWith('data:image/jpeg;base64,')&&data.w>0&&data.h>0){
         shot.src=data.shot;frame={w:data.w,h:data.h};screen.hidden=false;
         $('#capture').style.setProperty('--remote-width',frame.w+'px');
+        if(!dot)$('#capture').style.setProperty('--ratio',frame.w/frame.h);
       }else clearScreen();
     }
     $('#look').hidden=!!frame;
@@ -324,7 +509,7 @@ export function openComputer({token,url='',task='',dot=false}={}){
     choice.hidden=!login.hidden||data.status==='login'||!data.canSave||action==='profile_skip'||action==='profile_save';
     $('#save').toggleAttribute('data-unavailable',data.persist===false);
     const manual=dot&&data.agentAvailable===false;
-    tasks.hidden=manual||!login.hidden||!choice.hidden||data.status==='login'||(data.status==='ask'&&!data.shot);
+    tasks.hidden=!!handoff||manual||!login.hidden||!choice.hidden||data.status==='login'||(data.status==='ask'&&!data.shot);
     dialog.classList.toggle('wide',login.hidden&&choice.hidden&&!!frame&&device==='desktop');
     const info=action==='profile_save'?'Входът е запазен за този сайт.':
       action==='profile_skip'?'Този вход няма да се запази.':
@@ -338,10 +523,12 @@ export function openComputer({token,url='',task='',dot=false}={}){
     notice([info,manual&&login.hidden&&choice.hidden?'Ръчно управление. Не е настроен модел за задачи в браузъра.':''].filter(Boolean).join('\n'));
     if(action==='agent'){
       history=history.concat((data.steps||[]).map(s=>({action:s.action,i:s.i,say:s.say}))).slice(-20);
-      steps(history);
+      const taken=!dot&&data.status==='taken';
+      steps(taken?[]:history);
       const note=data.status==='confirm'?(dot?'Dot':'Тед')+' изчаква. Ако одобряваш, натисни съответния бутон върху екрана лично.':'';
-      message([data.answer||history.at(-1)?.say,note].filter(Boolean).join('\n'));
-      const again=['running','login','confirm','ask'].includes(data.status);
+      message(taken?'':[data.answer||history.at(-1)?.say,note].filter(Boolean).join('\n'));
+      const again=taken||['running','login','confirm','ask'].includes(data.status);
+      if(!dot){paused=again;tasks.open=false;}
       $('#agent button').textContent=again?'Продължи задачата':'Стартирай задачата';
       if(!again)history=[];
     }
@@ -350,19 +537,47 @@ export function openComputer({token,url='',task='',dot=false}={}){
 
   async function act(action,extra={}){
     if(closed||busy||!origin)return;
+    pending=action;
+    let granted=false;
     lock(true);
     main.scrollTop=0;
     notice(action==='agent'?(dot?'Dot':'Тед')+' работи по задачата…':action==='signin'?'Изпращам данните към сайта…':'Зареждам…');
     try{
-      const data=await send({action,...extra,origin,device,profile:true,session:session||undefined});
+      if(action==='agent'&&!dot&&ownerId){
+        const {liveView}=await import('./ted-live-view.mjs?v=26live3');
+        if(closed||!bound())return;
+        control='';
+        let release;
+        const done=new Promise(resolve=>{release=resolve;});
+        transfer={release,done,ack:null};
+        live=liveView(main,{takeover});
+        main.prepend(live.element);
+        live.update({phase:'browser',canTake:false,site:new URL(origin).hostname,frame:shot.src.startsWith('data:image/jpeg;base64,')?shot.src.split(',')[1]:undefined});
+        screen.hidden=true;
+        refreshWindow();
+      }
+      let data=await send({action,...extra,origin,device,profile:true,session:session||undefined});
+      if(action==='agent'&&!dot&&data.status==='taken'){
+        if(!transfer?.ack||!await transfer.ack||closed||!bound()||!data.session)
+          throw Error('Управлението не е потвърдено от Тед.');
+        if(!data.shot&&!data.login){
+          const current=await send({action:'look',origin,device,profile:true,session:data.session});
+          data={...data,...current,status:'taken'};
+        }
+      }
       if(!closed)render(data,action);
+      granted=!closed&&action==='agent'&&data.status==='taken'&&!!session;
     }catch(error){
       if(closed)return;
-      if(action==='goto'){reset();$('#home').hidden=false;}
+      if(action==='goto'&&(dot||!session)){reset();$('#home').hidden=false;}
+      if(!dot&&origin&&!frame){$('#home').hidden=true;$('.top').hidden=false;$('#look').hidden=false;}
       notice(error.message,true);
       main.scrollTop=0;
     }finally{
+      if(live){live.destroy();live=null;if(frame&&!closed&&login.hidden)screen.hidden=false;}
+      pending=control='';
       if(!closed)lock(false);
+      transfer?.release(granted);transfer=null;
     }
   }
   function openSite(address){
@@ -373,6 +588,7 @@ export function openComputer({token,url='',task='',dot=false}={}){
       return;
     }
     origin=url.origin;
+    here=origin+url.pathname;
     $('#site').value='';
     act('goto',{url:url.href,restore:true});
   }
@@ -424,7 +640,7 @@ export function openComputer({token,url='',task='',dot=false}={}){
     finally{if(!closed)lock(false);}
   };
   $('#change').onclick=async()=>{
-    if(busy||closed)return;
+    if(busy||closed||paused)return;
     lock(true);
     goal.value='';tasks.open=false;
     $('#agent button').textContent='Стартирай задачата';
@@ -448,17 +664,95 @@ export function openComputer({token,url='',task='',dot=false}={}){
   $('#up').onclick=()=>act('scroll',{dy:-560});
   $('#down').onclick=()=>act('scroll',{dy:560});
   $('#zoom').onclick=()=>{
-    const zoom=$('#capture').classList.toggle('zoom');
+    const capture=$('#capture'),zoom=capture.classList.toggle('zoom');
     $('#zoom').setAttribute('aria-pressed',String(zoom));
+    if(!dot){
+      $('#zoom').title=zoom?'Намали':'Увеличи';
+      $('#zoom').setAttribute('aria-label',$('#zoom').title);
+      capture.scrollLeft=(capture.scrollWidth-capture.clientWidth)/2;
+      capture.scrollTop=(capture.scrollHeight-capture.clientHeight)/2;
+    }
   };
+  let dragged=false;
+  if(!dot){
+    const capture=$('#capture'),remote=$('#remote input');
+    const interact=()=>!!frame&&!busy&&!closed&&bound()&&!revoked&&choice.hidden&&login.hidden;
+    let start=null,wheel=0;
+    shot.onpointerdown=e=>{
+      dragged=false;
+      if(!interact()||!e.isPrimary||e.button!==0||capture.classList.contains('zoom'))return;
+      start={id:e.pointerId,x:e.clientX,y:e.clientY};
+      shot.setPointerCapture(e.pointerId);
+    };
+    shot.onpointercancel=()=>{start=null;dragged=true;};
+    shot.onpointerup=e=>{
+      if(!start||start.id!==e.pointerId)return;
+      const dx=start.x-e.clientX,dy=start.y-e.clientY;
+      start=null;
+      dragged=Math.hypot(dx,dy)>9;
+      if(!dragged||Math.abs(dx)>Math.abs(dy)||!interact())return;
+      const delta=Math.round(dy*frame.h/shot.getBoundingClientRect().height);
+      act('scroll',{dy:Math.max(-1200,Math.min(delta,1200))});
+    };
+    capture.addEventListener('wheel',e=>{
+      if(e.ctrlKey||!e.deltaY||capture.classList.contains('zoom')||!interact())return;
+      e.preventDefault();
+      wheel+=e.deltaY*(e.deltaMode===1?20:e.deltaMode===2?frame.h:1);
+      clearTimeout(wheelTimer);
+      wheelTimer=setTimeout(()=>{
+        const dy=Math.round(Math.max(-1200,Math.min(wheel,1200)));
+        wheel=0;
+        if(dy&&interact())act('scroll',{dy});
+      },70);
+    },{passive:false,signal:lifetime.signal});
+    $('#menu').onclick=()=>{
+      if(busy||closed)return;
+      const show=!dialog.classList.contains('addressing');
+      addressMode(show);
+      if(show){main.scrollTop=0;remote.focus();remote.select();}
+      else tasks.open=false;
+    };
+    remote.onfocus=()=>{if(!busy){addressMode(true);remote.select();}};
+    $('#remote').onsubmit=async e=>{
+      e.preventDefault();
+      if(busy||closed||!origin)return;
+      const next=siteAddress(remote.value);
+      if(!next){notice('Въведи HTTPS адрес без парола или код.',true);return;}
+      if(next.origin!==origin&&paused){
+        notice('По време на задачата можеш да отваряш страници само от '+origin+'.',true);
+        return;
+      }
+      remote.blur();addressMode(false);
+      if(next.origin===origin){
+        if(!choice.hidden){notice('Първо избери дали да запазиш входа.',true);return;}
+        cleanFields();
+        return act('goto',{url:next.href});
+      }
+      lock(true);goal.value='';tasks.open=false;
+      await reset();
+      if(closed)return;
+      lock(false);openSite(next.href);
+    };
+    $('#return').onclick=async()=>{
+      if(!paused||closed||busy||!bound()||revoked||!session||!login.hidden||!choice.hidden)return;
+      if(handoff){
+        const resume=handoff.onReturn;
+        await close();
+        if(bound()&&!revoked)await resume();
+      }else if(!tasks.hidden&&goal.value.trim()){
+        message('');steps([]);
+        await act('agent',{goal:goal.value.trim(),history});
+      }
+    };
+  }
   shot.onclick=e=>{
-    if(!frame||busy||!choice.hidden||!shot.complete||!shot.naturalWidth)return;
+    if(!frame||busy||!choice.hidden||!shot.complete||!shot.naturalWidth||dragged||(!dot&&!login.hidden))return;
     const rect=shot.getBoundingClientRect();
     const x=Math.floor((e.clientX-rect.left)*frame.w/rect.width);
     const y=Math.floor((e.clientY-rect.top)*frame.h/rect.height);
     if(x>=0&&y>=0&&x<frame.w&&y<frame.h)act('click',{x,y});
   };
-  goal.oninput=()=>{history=[];$('#agent button').textContent='Стартирай задачата';};
+  goal.oninput=()=>{history=[];$('#agent button').textContent='Стартирай задачата';if(!dot&&!handoff){paused=false;refreshWindow();}};
   $('#agent').onsubmit=e=>{
     e.preventDefault();
     if(tasks.hidden||busy||closed||!goal.value.trim())return;
@@ -468,7 +762,12 @@ export function openComputer({token,url='',task='',dot=false}={}){
   document.body.appendChild(host);
   opened={dialog,dot,ownerId,close};
   dialog.showModal();
-  if(url)openSite(url);
+  if(handoff){
+    origin=incoming.origin;here=origin+incoming.pathname;
+    session=handoff.session;
+    handoff={onReturn:handoff.onReturn};
+    act('look');
+  }else if(url)openSite(url);
   else profiles();
   return dialog;
 }

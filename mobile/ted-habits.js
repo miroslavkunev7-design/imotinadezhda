@@ -100,7 +100,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
   if(pending||document.querySelector('[data-ted-modal],#ted-computer')) return;
   if(mode==='computer'){
     pending=true;
-    try{return (await import('/mobile/ted-computer.js?v=26b1')).openComputer({token,url,task});}
+    try{return (await import('/mobile/ted-computer.js?v=26live3')).openComputer({token,url,task});}
     finally{pending=false;}
   }
   const daily=mode==='daily';

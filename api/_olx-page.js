@@ -4,9 +4,9 @@
 // form values, storage or scripts other than public listing metadata.
 function readPage(mode) {
   const stop = status => mode === 'list' ? {status, links:[], hints:[]} :
-    mode === 'reveal' ? {status, clicked:false} : {status, title:'', description:'',
+    (mode === 'reveal'||mode === 'point') ? {status, clicked:false} : {status, title:'', description:'',
       location:'', sellerType:'', price:'', area:'', photos:[], phone:'', canReveal:false};
-  if (!['list','detail','reveal'].includes(mode) || window.top !== window ||
+  if (!['list','detail','reveal','point'].includes(mode) || window.top !== window ||
       !['https://www.olx.bg','https://olx.bg'].includes(location.origin) ||
       !document.body || new URL(location.href).username || new URL(location.href).password) return stop('unavailable');
 
@@ -86,16 +86,17 @@ function readPage(mode) {
       !navigator.maxTouchPoints && !navigator.userAgentData?.mobile && !/mobile|android|iphone/i.test(navigator.userAgent) &&
       !b.closest('[data-action]');
     const allowed = label => /^(?:покажи(?: (?:телефона?|номера?|телефонния номер|телефонен номер))?(?: покажи)?|show (?:phone|number|phone number))$/iu.test(label) ||
-      (desktopReveal && /^позвъни$/iu.test(label));
+      (desktopReveal && /^(?:позвъни|обади се)$/iu.test(label) && /^(?:позвъни|обади се)$/iu.test(text(b)));
     return allowed(text(b)) && ['aria-label','title'].every(k=>!b.getAttribute(k) || allowed(compact(b.getAttribute(k))));
   }
   const reveal = !phone && all(selectors).find(safeButton);
-  if (mode==='reveal') {
+  if (mode==='reveal'||mode==='point') {
     if (!reveal) return stop('ok');
     reveal.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
     const r = reveal.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
     if (!hit || !reveal.contains(hit) || !safeButton(reveal) || ad(location.href)!==current) return stop('unavailable');
+    if(mode==='point')return {status:'ok',pointer:{x:(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight}};
     reveal.click();
     return {status:'ok',clicked:true};
   }

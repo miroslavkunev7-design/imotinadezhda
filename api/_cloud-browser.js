@@ -212,7 +212,10 @@ async function openPage(userId, device, saved) {
     const { sessionId: sid } = await b.cdp.call("Target.attachToTarget", { targetId: target, flatten: true });
     p = { ctx, target, sid, device, last: Date.now(), fresh: true,origin:saved?.origin||null,readOnly:!!saved?.readOnly,allowedHosts:new Set() };
     pages.set(userId, p);
-    const v = VIEW[device] || VIEW.phone;
+    // A tall viewport keeps a full-width phone preview readable while the
+    // isolated desktop stays non-touch and has no telephone handler.
+    p.portrait=device==="desktop"&&saved?.portrait===true;
+    const v=p.viewport=p.portrait?{...VIEW.desktop,width:540,height:908}:VIEW[device]||VIEW.phone;
     await Promise.all([
       b.cdp.call("Page.enable", {}, sid), b.cdp.call("Network.enable", {}, sid), b.cdp.call("Runtime.enable", {}, sid),
       b.cdp.call("Emulation.setDeviceMetricsOverride", { width: v.width, height: v.height, deviceScaleFactor: 1, mobile: v.mobile }, sid),
@@ -286,7 +289,7 @@ async function look(p, withMap, noShot=false) {
   let map = null;
   if (withMap !== false) { const r = await c.call("Runtime.evaluate", { expression: MAP_JS, returnByValue: true }, p.sid, 8000).catch(() => null); map = r && r.result ? r.result.value : null; }
   if (!map) { const r = await c.call("Runtime.evaluate", { expression: "({title:document.title,url:location.href})", returnByValue: true }, p.sid, 4000).catch(() => null); map = (r && r.result && r.result.value) || { title: "", url: "" }; }
-  const v = VIEW[p.device] || VIEW.phone;
+  const v = p.viewport||VIEW[p.device]||VIEW.phone;
   return { shot: shot?"data:image/jpeg;base64," + shot.data:"", w: v.width, h: v.height, url: map.url, title: map.title, els: map.els || [], text: map.text || "", sy: map.sy || 0, sh: map.sh || 0 };
 }
 async function saveState(userId, p, login=null, privateValues=[]) {
@@ -323,7 +326,7 @@ async function key(p, k) {
   await settle(p);
 }
 async function scroll(p, dy) {
-  const v = VIEW[p.device] || VIEW.phone;
+  const v = p.viewport||VIEW[p.device]||VIEW.phone;
   await browser.cdp.call("Input.dispatchMouseEvent", { type: "mouseWheel", x: Math.round(v.width / 2), y: Math.round(v.height / 2), deltaX: 0, deltaY: Math.max(-4000, Math.min(4000, Number(dy) || 600)) }, p.sid);
   await sleep(350);
 }
@@ -394,7 +397,17 @@ async function runAgent(userId, p, b, t0, learned) {
     }
     if(!p.origin&&await legacyAuth(p,view.url)){status="login";break;}
     if(view.els.some(e=>e.type==="password")){status="login";answer="Използвай частната форма за вход.";break;}
+    if(p.origin&&typeof b.onScreen==="function"&&view.shot){
+      b.onScreen("browser",view.shot.split(",")[1],null,view.url);
+    }
     const d = await decide(goal, history, view, b.behavior,learned);
+    if(p.origin&&typeof b.checkControl==="function"){
+      try{await b.checkControl();}
+      catch(e){
+        if(e.message!=="taken")throw e;
+        status="taken";answer="Задачата е на пауза. Управляваш ти.";break;
+      }
+    }
     if (d.action === "done" || d.action === "ask") { status = d.action; answer = d.answer || d.say; steps.push(d); break; }
     if (d.action === "confirm") { const el = view.els.find((e) => e.i === d.i); status = "confirm"; answer = d.answer || d.say; extra = { pending: { action: "click", i: d.i, x: el ? el.x : null, y: el ? el.y : null, say: d.say, label: el ? el.text : "" } }; steps.push(d); break; }
     if (d.action === "login") { status = "login"; answer = d.answer || d.say || "Сайтът иска вход."; extra = { login: { domain: (() => { try { return new URL(view.url).hostname; } catch (e) { return ""; } })(), fields: d.fields.map((f) => { const el = view.els.find((e) => e.i === Number(f.i)); return { i: Number(f.i), label: String(f.label || (el && el.text) || "Поле").slice(0, 40), secret: !!f.secret || (el && el.type === "password") }; }).filter((f) => view.els.some((e) => e.i === f.i)), submit: d.submit } }; steps.push(d); break; }
@@ -560,6 +573,28 @@ async function checkSite({tenantId,userId,url}) {
   }catch(_){return {status:"unavailable",url:"",title:"",text:"",restored:false};}
   finally{if(key)await closePage(key).catch(()=>{});}
 }
+// Move the exact target from a read-only scan to a short-lived personal
+// window. No second automation can keep operating on this target. If a
+// server is recycled, openPage restores the URL and host-only session.
+async function transfer(owner,key,p,saved,lastUrl) {
+  if(!lastUrl||!owner.loginId||pages.get(key)!==p||p.failedNavigation||!p.readOnly||
+    !p.propertySite||await inspectLogin(p))throw PROFILES.expired();
+  const url=guarded(lastUrl,true);
+  if(url.origin!==p.origin||url.hostname!==p.propertySite)throw PROFILES.expired();
+  const s=PROFILES.scope(owner,p.origin),state=PROFILES.create(s);
+  state.cookies=await siteCookies(s,p);
+  state.restored=!!saved;state.profileAt=saved?.at;
+  state.browserLogin=PROFILES.hash(owner.loginId);state.portrait=p.portrait;
+  state.url=url.href;
+  const {result}=await browser.cdp.call("Runtime.evaluate",{expression:"location.href",returnByValue:true},p.sid,3000);
+  if(result?.value!==lastUrl||p.failedNavigation||pages.get(key)!==p)throw PROFILES.expired();
+  const session=PROFILES.ticket(s,state);
+  if(session.length>160000)throw PROFILES.expired();
+  pages.delete(key);
+  p.fresh=false;p.last=Date.now();p.pendingManual=true;
+  pages.set(s.key+":"+state.id,p);
+  return {session,url:url.origin+url.pathname,device:p.device};
+}
 async function handleProfile(owner,b,device,t0) {
   const action=b.action;
   if(action==="profile_list")return {ok:true,available:PROFILES.available(),profiles:await PROFILES.list(owner)};
@@ -571,6 +606,7 @@ async function handleProfile(owner,b,device,t0) {
     return {ok:true,session:null};
   }
   const state=b.session?PROFILES.open(s,b.session):PROFILES.create(s);
+  if(state.browserLogin&&(!owner.loginId||PROFILES.hash(owner.loginId)!==state.browserLogin))throw PROFILES.expired();
   const key=s.key+":"+state.id;
   if(action==="reset"){await closePage(key);return {ok:true,session:null};}
   if(busySites.has(key))throw PROFILES.error("Изчакай предишното действие.",409);
@@ -594,7 +630,11 @@ async function handleProfile(owner,b,device,t0) {
     }
     const target=guarded(b.url||state.url,false);
     if(target.origin!==s.origin||!await publicUrl(target.href))throw PROFILES.error("Избери същия HTTPS сайт.");
-    const p=await openPage(key,device,{origin:s.origin,cookies:state.cookies});
+    const p=await openPage(key,device,{origin:s.origin,cookies:state.cookies,portrait:state.portrait});
+    if(p.pendingManual){
+      if(!state.browserLogin||owner.dot)throw PROFILES.expired();
+      p.pendingManual=false;p.readOnly=false;delete p.propertySite;
+    }
     if(owner.dot)p.dot=true;
     if(p.fresh){
       p.fresh=false;
@@ -682,28 +722,55 @@ module.exports = async (req, res) => {
       return send(res,e?.profileStatus||502,{error:e?.profileStatus?e.message:"Неуспешна връзка с личния браузър на Dot."});
     }
   }
+  const crmSession=require("./_tenant-auth.js").decodeJwt(token)?.session_id||PROFILES.hash(token);
+  if(action==="owner_take"){
+    if(!/^Bearer [^\s]+$/i.test(req.headers.authorization||"")||!tenant.tenantId||!user.id||
+       tenant.staff!==true||b.ownerId!==user.id||b.profile)
+      return send(res,403,{error:"Влез с личния си CRM профил."});
+    try{
+      const ctx={userId:user.id,tenantId:tenant.tenantId,loginId:crmSession};
+      await require("./_ted-handoff.js").request(ctx,b.origin,b.ticket);
+      return send(res,200,{ok:true});
+    }catch(e){return send(res,e?.profileStatus||409,{error:"Неуспешна заявка за управление."});}
+  }
   if(action==="owner_search"){
     if(!/^Bearer [^\s]+$/i.test(req.headers.authorization||"")||!tenant.tenantId||!user.id||
        tenant.staff!==true||b.ownerId!==user.id||b.profile)
       return send(res,403,{error:"Влез с личния си CRM профил."});
-    const sid=require("./_tenant-auth.js").decodeJwt(token)?.session_id;
-    const owner={tenantId:tenant.tenantId,userId:user.id,token,loginId:sid||PROFILES.hash(token)};
-    const io={publicUrl,openPage,closePage,navigate,evaluate:(p,expression)=>
+    const owner={tenantId:tenant.tenantId,userId:user.id,token,loginId:crmSession};
+    const skill=require("./_property-browser.js");
+    if(!skill.valid(owner,b))return send(res,400,{error:"Провери задачата и адреса на обявата."});
+    const screen=require("./_ted-screen.js").stream(req,res,owner,"https://"+b.site);
+    const io={publicUrl,openPage,closePage,navigate,screen,transfer,
+      portrait:req.headers["x-ted-layout"]==="portrait",
+      capture:async p=>{
+        if(!screen||p.failedNavigation||await inspectLogin(p))return null;
+        const image=await look(p,false);
+        if(!image.url||new URL(image.url).origin!==p.origin)return null;
+        return {url:image.url,frame:image.shot.split(",")[1]};
+      },
+      evaluate:(p,expression)=>
       browser.cdp.call("Runtime.evaluate",{expression,returnByValue:true},p.sid,7000)};
     try{
-      const data=await require("./_property-browser.js").run(owner,b,io);
+      const data=await skill.run(owner,b,io);
+      if(screen)return screen.finish(data);
       return send(res,200,data);
     }catch(e){
+      if(screen&&res.headersSent)return screen.finish({ok:false,error:"Потокът е прекъснат."});
       return send(res,e?.invalid?400:502,{error:"Провери задачата, адреса на обявата и активния CRM профил."});
     }
   }
   if (b.profile===true||action.startsWith("profile_")) {
+    const owner={userId:user.id,tenantId:tenant.tenantId,loginId:crmSession};
+    const screen=action==="agent"&&b.profile===true&&b.ownerId===user.id&&tenant.staff===true
+      ?require("./_ted-screen.js").stream(req,res,owner,b.origin):null;
     try {
-      const owner={userId:user.id,tenantId:tenant.tenantId};
-      const response=await handleProfile(owner,b,device,t0);
+      const response=await handleProfile(owner,{...b,onScreen:screen?.event,checkControl:screen?.checkpoint},device,t0);
+      if(screen)return screen.finish(response);
       return send(res,200,response);
     } catch (e) {
       const msg=action==="signin"?"Входът не е потвърден. Провери адреса и опитай от частната форма.":"Облачният браузър не отвори страницата. Използвай директния HTTPS адрес на сайта.";
+      if(screen&&res.headersSent)return screen.finish({ok:false,error:msg});
       return send(res,e?.profileStatus||502,{error:e?.profileStatus?e.message:msg});
     }
   }

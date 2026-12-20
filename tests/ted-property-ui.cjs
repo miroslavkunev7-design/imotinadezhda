@@ -19,6 +19,7 @@ async function test(browser,width) {
     if(url.pathname==='/') return r.fulfill({contentType:'text/html',body:
       '<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}'+fs.readFileSync(mobile('ted-desk.css'),'utf8')+
       '</style><div class="nda-win tg-app tg-full"><div class="tg-overlay"><section class="tg-dialog"><div class="tg-bar"><strong>Имоти от собственик</strong></div><div class="tg-scroll" id="root"></div></section></div></div>'});
+    if(['/ted-screen.mjs','/ted-live-view.mjs'].includes(url.pathname))return r.fulfill({path:mobile(url.pathname.slice(1)),contentType:'text/javascript'});
     if(url.pathname==='/module.mjs') return r.fulfill({path:mobile('ted-property-search.mjs'),contentType:'text/javascript'});
     if(url.pathname.endsWith('/15.webp') && fs.existsSync(mobile('crm/assets/agreements/15.webp')))
       return r.fulfill({path:mobile('crm/assets/agreements/15.webp'),contentType:'image/webp'});

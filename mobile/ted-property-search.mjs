@@ -1,3 +1,5 @@
+import {liveView} from './ted-live-view.mjs?v=26live3';
+import {readScreen} from './ted-screen.mjs?v=26live3';
 // Server validates the same allowlist and checks ownership again before writing.
 const portals = [
   ['www.olx.bg', 'OLX.bg', /^\/d\/ad\/[a-z0-9_-]+-ID[a-z0-9]{3,18}\.html$/i],
@@ -18,11 +20,25 @@ const messages = {
   drive_unconfirmed:'Записът в Drive не е потвърден. Провери папката преди повторен опит.',
   draft_failed:'Не е потвърдена чернова в CRM. Провери и папката в Drive.',
   busy:'Компютърът на Тед е зает. Опитай отново след малко.',
-  photo_error:'Грешка при изтеглянето на снимките.', blocked:'Сайтът ограничи достъпа.'
+  photo_ocr_uncertain:'На снимка може да има нечетлив телефон. Пропуснах записа за ръчна проверка.',
+  photo_ocr_unavailable:'Не успях да проверя снимките за номера. Спрях преди запис.',
+  photo_error:'Не успях да изтегля или обработя снимките.', blocked:'Сайтът ограничи достъпа.'
 };
 const pcHint = 'Тед използва запазения вход за всеки сайт поотделно. Връзката с Google Drive не осигурява вход в други сайтове.';
 const metrics = () => Object.fromEntries(Object.keys(counts).map(key=>[key,0]));
 const css = `
+html body .nda-win.tg-app .tg-main:has(>.tg-live-chat)>:is(.tg-empty,.nda-list){display:none!important}
+html body .nda-win.tg-app .tg-live-chat{overflow:auto;position:relative;min-width:0;flex:1 1 0;overscroll-behavior:contain;padding:12px clamp(10px,4vw,25px)}
+html body .tg-live-chat>.tpo-search{max-width:660px;margin:0 auto}
+html body .tg-live-chat .tpo-hide{display:inline-flex!important;background:#24191acf;color:white;border:1px solid #fff4;padding:7px 14px;min-height:36px;font-size:13px;border-radius:20px}
+html body .tg-live-chat .tpo-hide:hover{background:#40252b!important}
+html body .tpo-search .tpo-hide{display:none}
+html body .tg-live-chat .tpo-note{color:white;background:#211519b8;padding:12px 14px;border-radius:18px;margin:8px 0}
+html body .tg-live-chat .tpo-livehead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;color:white;font-size:14px;font-weight:600;text-shadow:0 1px 5px #1e0a12}
+html body .tpo-search .tpo-livehead{display:none}
+html body .tg-live-chat>.tpo-search .tpo-livehead{display:flex}
+html body .tg-live-chat .tpo-card{background:rgba(255,251,249,.95)}
+
 html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk):not(.tg-solid) .tg-dialog:has(.tpo-search) {
   background:var(--tg-ivory),var(--tg-villa) center / cover no-repeat,#fffcf8;
 }
@@ -116,13 +132,38 @@ export function propertySearch(root,ctx,source='all') {
   box.className='tpo-search';
   root.replaceChildren(box);
   element(box,'style','',css);
-  let request, guard, jobs=[], running=false;
+  let request,guard,jobs=[],running=false,live,activeTask,transferring;
+  // Stage 1 requests a pause. Stage 2 waits for the running browser to
+  // relinquish the actual tab. A request acknowledgement alone is not control.
+  async function take(){
+    const task=activeTask;
+    if(!running||transferring||!task?.control||!valid())return false;
+    const origin='https://'+task.site;
+    let resolve;
+    const pending=transferring={task,ready:new Promise(r=>{resolve=r}),end:result=>resolve(result)};
+    try{
+      const token=await ctx.token();
+      if(!token||!valid()||task!==activeTask||!task.control)return false;
+      const res=await fetch('/api/voice?fn=browser',{method:'POST',cache:'no-store',redirect:'error',
+        signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+        body:JSON.stringify({action:'owner_take',ownerId,origin,ticket:task.control})});
+      if(!res.ok||!(await res.json())?.ok)return false;
+      const handoff=await pending.ready;
+      if(!valid()||!handoff||handoff.device!=='desktop'||typeof handoff.session!=='string'||
+         !/^p2\.[\w-]{25,159997}$/.test(handoff.session)||new URL(handoff.url).origin!==origin)return false;
+      const onReturn=()=>{if(!running&&valid())run()};
+      const dialog=await ctx.computer(handoff.url,{session:handoff.session,device:'desktop',onReturn});
+      return !!dialog;
+    }finally{
+      if(transferring===pending)transferring=null;
+    }
+  }
   // Never persist URLs, cursors or results. Discard pending responses on a panel or account change.
   function valid() {
     if(box.isConnected && root.contains(box) && ownerId && ctx.userKey===ownerId && ctx.isOwner()) return true;
     clearInterval(guard);
     request?.abort();
-    box.remove();
+    live?.destroy();box.remove();
     return false;
   }
   if(!valid()) return;
@@ -133,15 +174,21 @@ export function propertySearch(root,ctx,source='all') {
     b.onclick=()=>{if(valid()) fn()};
     return b;
   }
-  function pc(parent,portal,short=false) {
+  function pc(parent,portal,short=false,url=null) {
     const b=button(parent,short?'Вход':'Отвори на компютъра на Тед',async()=>{
-      try {await ctx.computer('https://'+portal[0]+'/')}
+      try {await ctx.computer(url||'https://'+portal[0]+'/')}
       catch {if(valid()) ctx.toast?.('Компютърът на Тед не се отвори. Опитай отново.')}
     });
     b.setAttribute('aria-label','Отвори '+portal[1]+' на компютъра на Тед');
     b.title=b.getAttribute('aria-label');
     b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4H21V17H3ZM12 17V21M8 21H16"/></svg>');
   }
+  const livehead=element(box,'div','livehead');
+  const sitesChecked=element(livehead,'span','','Тед · Търсене на имоти');
+  const dismiss=button(livehead,'Към чата',()=>{
+    if(running)return;
+    live?.destroy();root.remove();
+  },'hide');
   const form=element(box,'div');
   element(form,'div','note','Тед търси в своя облачен браузър само продажби от собственик с телефон и снимки.');
   const layout=element(form,'div','layout');
@@ -193,7 +240,7 @@ export function propertySearch(root,ctx,source='all') {
   const approval=element(stack,'div','card');
   element(approval,'b','title','Чернови + Google Drive');
   const scope=element(approval,'p');
-  element(approval,'p','muted','Със старта разрешаваш чернови в CRM и лична папка в Drive с описание, телефон, снимки и линк. Без обаждания, съобщения и публикуване.');
+  element(approval,'p','muted','Със старта разрешаваш чернови в CRM и лична папка в Drive с описание, телефон, снимки и линк. Тед премахва разпознатите телефонни надписи и от снимките на свои по-стари чернови при повторна проверка. Без обаждания, съобщения и публикуване.');
   const start=button(approval,'Търси и запази',()=>{
     const next=preview();
     if(next.length && !running) {jobs=next;run()}
@@ -227,6 +274,7 @@ export function propertySearch(root,ctx,source='all') {
 
   const results=element(box,'div','stack');
   results.hidden=true;
+  const screen=element(results,'div');
   const summary=element(results,'div','card');
   const heading=element(summary,'b','title');
   heading.setAttribute('role','status');
@@ -243,10 +291,14 @@ export function propertySearch(root,ctx,source='all') {
   const stop=button(summary,'Спри търсенето',()=>request?.abort(),'action');
   const resume=button(summary,'Продължи',run,'action');
   const back=button(summary,'Ново търсене',()=>{
+    live?.destroy();live=null;sitesChecked.textContent='Тед · Търсене на имоти';
     jobs=[];list.replaceChildren();results.hidden=true;form.hidden=false;root.scrollTop=0;
   });
   const list=element(results,'div','card');
   function render(active,stopped=false) {
+    const n=new Set(jobs.filter(j=>j.metrics.seen>0).map(j=>j.portal[0])).size;
+    sitesChecked.textContent=n?'Прегледани сайтове · '+n:'Тед · Търсене на имоти';
+    dismiss.disabled=running;
     const complete=jobs.filter(j=>j.status==='ok').length;
     const remaining=jobs.filter(j=>['more','waiting'].includes(j.status)).length;
     const failed=jobs.length-complete-remaining;
@@ -271,10 +323,16 @@ export function propertySearch(root,ctx,source='all') {
       if(j.status==='ok'||j.metrics.seen||j.metrics.saved)
         element(row,'div','muted','Прегледани '+j.metrics.seen+' · Запазени '+j.metrics.saved);
       if(j.attempts)element(row,'div','muted','Показани телефони · '+(j.reveals||0)+' от '+j.attempts+' натискания');
+      if(j.redacted)element(row,'div','good','Снимки с премахнат телефон · '+j.redacted);
       if(j.skipped)element(row,'div','muted','Изтекли или преместени обяви · '+j.skipped);
-      if(['captcha','login','consent','layout','network','unavailable'].includes(j.status)) {
+      if(!running&&(['captcha','login','consent','layout','network','unavailable'].includes(j.status)||j.metrics.missingPhone)) {
+        if(j.metrics.missingPhone)element(row,'p','muted','Сайтът не показа номер. Провери входа си и опитай отново.');
         if(j.status==='login') element(row,'p','muted',pcHint);
-        pc(row,j.portal);
+        pc(row,j.portal,false,j.url);
+        if(j.metrics.missingPhone&&j.url)button(row,'Провери пак след вход',()=>{
+          if(running)return;
+          j.status='waiting';j.metrics=metrics();j.attempts=j.reveals=0;run();
+        });
       }
       if(!running && j.status==='drive_required') button(row,'Свържи Google Drive',()=>ctx.open('apps'));
       if(j.folderId) {
@@ -287,6 +345,9 @@ export function propertySearch(root,ctx,source='all') {
   async function run() {
     if(running||!valid()) return;
     running=true;form.hidden=true;results.hidden=false;root.scrollTop=0;
+    ctx.present?.();
+    live??=liveView(screen,{takeover:take});
+    let paused=false;
     request=new AbortController();
     const {signal}=request;
     try {
@@ -298,27 +359,42 @@ export function propertySearch(root,ctx,source='all') {
           if(!valid()||signal.aborted) break batch;
           job.status='waiting';
           render(job);
+          const task=activeTask={site,control:null};
+          live.update({phase:'start',site,city,canTake:false});
           const token=await ctx.token();
           if(!valid()||signal.aborted) break batch;
           if(!token) {job.status='session';break batch}
           const payload={action:'owner_search',ownerId,site,city,approval:'drafts-drive-v1',url:job.url,cursor:job.cursor};
           const res=await fetch('/api/voice?fn=browser',{method:'POST',signal,cache:'no-store',redirect:'error',
-            headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(payload)});
+            headers:{'Content-Type':'application/json',Accept:'application/x-ndjson','X-Ted-Layout':innerWidth<700?'portrait':'wide',Authorization:'Bearer '+token},body:JSON.stringify(payload)});
           if(!valid()||signal.aborted) break batch;
           if(!res.ok) {job.status=res.status===401?'session':'error';break batch}
-          const data=await res.json();
+          const data=await readScreen(res,({control,...event})=>{
+            if(control!==undefined)task.control=typeof control==='string'?control:null;
+            live.update({...event,site,city,canTake:!!task.control});
+          },()=>valid()&&!signal.aborted);
           if(!valid()||signal.aborted) break batch;
+          if(transferring?.task===task){
+            paused=true;
+            if(data?.ok===true&&data.site===site&&data.city===city&&data.status==='taken'){
+              transferring.end(data.handoff);
+              break batch;
+            }
+            transferring.end(null);
+          }
           if(data?.ok!==true||data.site!==site||data.city!==city||typeof data.status!=='string'||!Object.hasOwn(messages,data.status)) {
             job.status='error';break batch;
           }
           for(const key of Object.keys(counts))
             if(Number.isSafeInteger(data[key])&&data[key]>0) job.metrics[key]+=data[key];
-          if(typeof data.folderId==='string'&&/^[a-zA-Z0-9_-]{1,160}$/.test(data.folderId)&&data.saved>0) job.folderId=data.folderId;
+          if(Number.isSafeInteger(data.redacted)&&data.redacted>0){job.redacted=(job.redacted||0)+data.redacted;}
+          if(typeof data.folderId==='string'&&/^[a-zA-Z0-9_-]{1,160}$/.test(data.folderId)&&(data.saved>0||data.redacted>0)) job.folderId=data.folderId;
           job.status=data.status;
           if(['drive_required','drive_private','drive_unconfirmed','draft_failed','busy'].includes(job.status)) break batch;
           if(Number.isSafeInteger(data.revealAttempts))job.attempts=(job.attempts||0)+data.revealAttempts;
           if(Number.isSafeInteger(data.revealed))job.reveals=(job.reveals||0)+data.revealed;
           if(Number.isSafeInteger(data.skipped))job.skipped=(job.skipped||0)+data.skipped;
+          if(paused)break batch;
           if(job.status!=='ok'||!data.cursor)continue;
           if(typeof data.cursor!=='string'||data.cursor===job.cursor) {job.status='error';continue}
           job.cursor=data.cursor;job.status='more';
@@ -328,8 +404,14 @@ export function propertySearch(root,ctx,source='all') {
       const interrupted=jobs.find(j=>j.status==='waiting');
       if(interrupted&&!signal.aborted) interrupted.status='error';
     } finally {
-      running=false;
-      if(valid()) render(null,signal.aborted);
+      running=false;activeTask=null;transferring?.end(null);
+      if(valid()){
+        const attention=jobs.find(j=>!['ok','more','waiting'].includes(j.status));
+        if(signal.aborted||paused)live.stop();
+        else live.update({phase:attention?'error':'done'});
+        render(null,signal.aborted);
+        if(paused)heading.textContent='Тед е на пауза';
+      }
     }
   }
 }
