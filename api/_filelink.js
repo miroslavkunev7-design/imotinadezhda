@@ -28,7 +28,8 @@ module.exports = async (req, res) => {
   if (parseInt(exp, 36) * 1000 < Date.now()) return page(res, 410, "Линкът е изтекъл.");
   const H = { apikey: SR(), Authorization: "Bearer " + SR() };
   const r = await fetch(SB_URL + "/rest/v1/nd_documents?id=eq." + encodeURIComponent(id) + "&select=data", { headers: H }).catch(() => null);
-  const rows = r && r.ok ? await r.json().catch(() => []) : [];
+  const rows = r && r.ok ? await r.json().catch(() => null) : null;
+  if (!Array.isArray(rows)) return page(res, 502, "Връзката с документите временно е недостъпна.");
   const data = rows[0] && rows[0].data;
   const path = data && data.path;
   if (!path || !STORE.safeStoragePath(path)) return page(res, 404, "Документът не е намерен.");
