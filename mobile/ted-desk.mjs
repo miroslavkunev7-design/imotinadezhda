@@ -3078,12 +3078,34 @@ function privateThread(root,ctx,thread,temporary) {
       else bridge.chooseModel(id);
       closePanel();changed()
     }
-    const label=(id,title,sub)=>row(opts,currentId===id?'check':'tools',title,()=>set(id),sub);
+    const label=(id,title,sub)=>row(opts,currentId===id&&(k!=='chat'||bridge.skill!==n8nSkill)?'check':'tools',title,()=>set(id),sub);
     label('','Автоматично','Основният модел на Тед');
     const wait=node(opts,'p','tg-muted','Зареждам наличните модели…');
     try{
       const data=await loadModels();wait.remove();if(!r.isConnected)return;
-      for(const m of (data||[]).filter(m=>m.id&&m.id!=='n8n'))label(m.id,m.name,m.note);
+      const grouped=k==='chat'&&inCrmPath();
+      const available=(data||[]).filter(m=>m.id&&m.id!=='n8n');
+      if(grouped){
+        function group(title,open){
+          const details=node(opts,'details','tg-model-group');
+          details.open=open;
+          const summary=node(details,'summary','',title);
+          summary.insertAdjacentHTML('beforeend',icon('down'));
+          return node(details,'div','tg-model-list')
+        }
+        const local=available.filter(m=>m.provider==='ollama');
+        const localList=group('Локални модели',bridge.skill===chatSkill&&local.some(m=>m.id===currentId));
+        for(const m of local)row(localList,bridge.skill===chatSkill&&m.id===currentId?'check':'tools',m.name,()=>set(m.id),m.note||'Ollama');
+        if(!local.length)node(localList,'p','tg-muted','Няма налични локални модели.');
+        const n8nList=group('Агенти n8n',bridge.skill===n8nSkill);
+        const n8nModels=bridge.n8nModels||[];
+        for(const [id,title,note] of n8nModels)row(n8nList,bridge.skill===n8nSkill&&bridge.n8nModel===id?'check':'tools',title,()=>{
+          if(channel!==k||bridge.busy||privateBusy())return;
+          bridge.chooseN8nModel(id);closePanel();changed()
+        },note);
+        if(!n8nModels.length)node(n8nList,'p','tg-muted','Няма налични модели от n8n.');
+      }
+      for(const m of available.filter(m=>!grouped||m.provider!=='ollama'))label(m.id,m.name,m.note);
       if(k==='chat'){
         row(r,'more','Агенти и умения',()=>{closePanel();el(win,'.nda-skill').click()},'Избор на агент, n8n и външен ChatGPT');
         row(r,'settings','Настройки на моделите',()=>context().legacy('model'));
@@ -3264,7 +3286,7 @@ function privateThread(root,ctx,thread,temporary) {
       button=btn(c,null,'Избери модел',modelsView,'tg-pick-model');
       el(c,'button.att').after(button)
     }
-    button.textContent=id||'Автоматично';button.title='Избери модел · '+button.textContent;
+    button.textContent=c===el(foot,'.nda-c')&&inCrmPath()&&bridge.skill===n8nSkill?'n8n · '+n8nModelName():id||'Автоматично';button.title='Избери модел · '+button.textContent;
   }
   function syncFooter(){
     const c=el(foot,'.nda-c');if(!c)return;

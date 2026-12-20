@@ -191,11 +191,11 @@
   function n8nModelId() { var v = prefs.n8nModel; return N8N_MODELS.some(function (m) { return m[0] === v; }) ? v : "groq-llama"; }
   function n8nModelName() { var id = n8nModelId(); return N8N_MODELS.filter(function (m) { return m[0] === id; })[0][1]; }
   var N8N_OPT = { id: "n8n", name: "Агент n8n", note: "вашият агент от n8n – еднакви инструменти за всички модели", provider: "n8n", vision: true, pdf: true, sub: N8N_MODELS.map(function (m) { return [m[0], m[1] + " (" + m[2] + ")"]; }) };
-  var models = null;
+  var models = null, crmN8nModels = [];
   function loadModels() {
     if (models) return Promise.resolve(models);
     return token().then(function (tk) { return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ action: "models" }) }); })
-      .then(function (r) { return r.json(); }).then(function (j) { models = ((j && j.models) || []).concat(j && j.n8n ? [N8N_OPT] : []); if (modelId === "n8n" && !(j && j.n8n)) { prefs.model = ""; modelId = ""; savePrefs(); } return models; }).catch(function () { models = []; return models; });
+      .then(function (r) { return r.json(); }).then(function (j) { models = ((j && j.models) || []).concat(j && j.n8n ? [N8N_OPT] : []); crmN8nModels = Array.isArray(j && j.n8n_models) ? N8N_MODELS.filter(function (m) { return j.n8n_models.some(function (n) { return n && n.id === "n8n:" + m[0]; }); }) : []; if (modelId === "n8n" && !(j && j.n8n)) { prefs.model = ""; modelId = ""; savePrefs(); } return models; }).catch(function () { models = []; return models; });
   }
   function curModel() { return (models || []).filter(function (m) { return m.id === modelId; })[0] || (models || [])[0] || null; }
   function setModel(id, quiet) {
@@ -1548,7 +1548,7 @@
   var api = { add: function (r, h, c) { return add(r, h, c); }, esc: esc, list: function () { return list; } };
   function inCrmPath() { return /\/mobile\/crm\//.test(location.pathname); }
   function homeSkill() { return inCrmPath() && prefs.crmEngine === "n8n" ? n8nSkill : inCrmPath() && prefs.crmEngine === "chatgpt" ? gptSkill : chatSkill; } /* основен е Тед на CRM (сайта); агентът в n8n е избор от менюто и се помни */
-  function skillLabel(s) { return s === n8nSkill && inCrmPath() ? "n8n · " + n8nModelName() : s === gptSkill ? "Real ChatGPT" : s === chatSkill && inCrmPath() ? (curModel() && models && models.length ? "Безплатни · " + shortName(curModel()) : "Тед Асистент") : s.name; }
+  function skillLabel(s) { return s === n8nSkill && inCrmPath() ? "n8n · " + n8nModelName() : s === gptSkill ? "Real ChatGPT" : s === chatSkill && inCrmPath() ? (curModel() && models && models.length ? (curModel().provider === "ollama" ? "Локални · " : "Безплатни · ") + shortName(curModel()) : "Тед Асистент") : s.name; }
   function pickN8nModel(id) {
     prefs.n8nModel = id; prefs.crmEngine = "n8n"; savePrefs();
     if (!win) return;
@@ -1566,16 +1566,22 @@
     var inCrm = inCrmPath();
     var item = function (s, i) { if (s.crmOnly && !inCrm) return ""; if (inCrm && (s === chatSkill || s === n8nSkill || s === gptSkill)) return ""; return '<button type="button" role="option" data-i="' + i + '" class="' + (s === skill ? "on" : "") + '">' + esc(s.name) + "<small>" + esc(s.sub || "") + "</small></button>"; };
     if (!inCrm) { menu.innerHTML = skills.map(item).join(""); return; }
-    /* в CRM: само 3 агента – „Безплатни агенти“ ▾, „Real ChatGPT“, „Агенти n8n“ ▾ – всеки с лимит / изразходвани; отдолу умения (AI Видео на имот…) */
-    var rest = skills.map(item).join(""), cm = curModel(), fm = freeModels();
-    if (menu._open == null) menu._open = skill === n8nSkill ? "n8n" : skill === gptSkill ? "" : "free";
-    var head = function (k, title, sub, on, drop) { return '<button type="button" class="nda-ag' + (on ? " on" : "") + (drop && menu._open === k ? " open" : "") + '" data-ag="' + k + '"' + (drop ? ' aria-expanded="' + (menu._open === k) + '"' : ' role="option"') + '><span class="t">' + title + "<small>" + sub + "</small></span>" + agentFrac(k) + (drop ? '<span class="cv">' + I.chev + "</span>" : "") + "</button>"; };
+    /* В CRM: отделни групи за безплатни, локални и n8n модели; Real ChatGPT и уменията остават отделно. */
+    var rest = skills.map(item).join(""), cm = curModel(), fm = freeModels().filter(function (m) { return m.provider !== "ollama"; });
+    var lm = (models || []).filter(function (m) { return m.provider === "ollama"; }), isLocal = skill === chatSkill && cm && cm.provider === "ollama";
+    if (menu._open == null) menu._open = skill === n8nSkill ? "n8n" : skill === gptSkill ? "" : isLocal ? "local" : "free";
+    var head = function (k, title, sub, on, drop) { return '<button type="button" class="nda-ag' + (on ? " on" : "") + (drop && menu._open === k ? " open" : "") + '" data-ag="' + k + '"' + (drop ? ' aria-expanded="' + (menu._open === k) + '"' : ' role="option"') + '><span class="t">' + title + "<small>" + sub + "</small></span>" + (k === "local" ? "" : agentFrac(k)) + (drop ? '<span class="cv">' + I.chev + "</span>" : "") + "</button>"; };
     var freeList = (fm.length ? fm : [{ id: "", name: "Тед – личен безплатен агент (Gemini Flash Lite)", note: "клиенти, имоти, календар, качване" }]).map(function (m) {
       var on = skill === chatSkill && ((cm && cm.id === m.id) || (!cm && !m.id));
       return '<button type="button" role="option" data-fm="' + esc(m.id) + '" class="' + (on ? "on" : "") + '">' + esc(m.name) + "<small>" + esc(m.note || "") + "</small></button>";
     }).join("");
+    var localList = lm.map(function (m) {
+      return '<button type="button" role="option" data-fm="' + esc(m.id) + '" class="' + (isLocal && cm.id === m.id ? "on" : "") + '">' + esc(m.name) + "<small>" + esc(m.note || "Ollama") + "</small></button>";
+    }).join("") || '<div class="nda-agn">Няма налични локални модели.</div>';
     menu.innerHTML = '<div class="g">Агенти</div>' +
-      head("free", "Безплатни агенти", skill === chatSkill && cm ? esc(shortName(cm)) : "Тед · Gemini", skill === chatSkill, true) + (menu._open === "free" ? '<div class="nda-agl">' + freeList + "</div>" : "") +
+      head("free", "Безплатни агенти", skill === chatSkill && !isLocal && cm ? esc(shortName(cm)) : "Тед · Gemini", skill === chatSkill && !isLocal, true) + (menu._open === "free" ? '<div class="nda-agl">' + freeList + "</div>" : "") +
+      head("local", "Локални модели", isLocal ? esc(shortName(cm)) : lm.length ? lm.length + " · Ollama" : "Ollama", isLocal, true) +
+      (menu._open === "local" ? '<div class="nda-agl">' + localList + "</div>" : "") +
       head("chatgpt", "Real ChatGPT", "вашият ChatGPT акаунт · chatgpt.com", skill === gptSkill, false) +
       head("n8n", "Агенти n8n", skill === n8nSkill ? esc(n8nModelName()) : N8N_MODELS.length + " модела · инструментите в n8n", skill === n8nSkill, true) +
       (menu._open === "n8n" ? '<div class="nda-agl">' + N8N_MODELS.map(function (m) { return '<button type="button" role="option" data-nm="' + m[0] + '" class="' + (skill === n8nSkill && n8nModelId() === m[0] ? "on" : "") + '">' + esc(m[1]) + "<small>" + esc(m[2]) + "</small></button>"; }).join("") + "</div>" : "") +
@@ -1788,10 +1794,10 @@
     inboxStart();
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26s3";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26models1";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([import("/mobile/ted-desk.mjs?v=26live3"),styled]).then(function(parts){
+      Promise.all([import("/mobile/ted-desk.mjs?v=26models1"),styled]).then(function(parts){
         desk=parts[0].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,gptSkill,
@@ -1799,6 +1805,8 @@
           get skill(){return skill;},get history(){return hist;},get group(){return curCase;},
           get busy(){return deskBusy;}, get model(){return modelId;},get mode(){return curMode;},
           setHistory:function(data){hist=data;}, setCase:setCase,
+          get n8nModels(){return crmN8nModels;}, get n8nModel(){return n8nModelId();},
+          chooseN8nModel:function(id){if(inCrmPath()&&!deskBusy&&crmN8nModels.some(function(m){return m[0]===id;}))pickN8nModel(id);},
           chooseModel:function(id){prefs.crmEngine="site";setModel(id,true);if(skill!==chatSkill)setSkill(chatSkill);},
           legacy:function(tab){setTab=tab;loadModels().then(function(){renderSettings();setBox.hidden=false;});},
           close:closeChat
