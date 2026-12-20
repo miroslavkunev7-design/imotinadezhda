@@ -48,9 +48,10 @@ async function probe(browser,file,[width,height],enabled) {
       const req=route.request(), url=new URL(req.url()), p=path.resolve(root,"."+url.pathname);
       if(req.method()!=="GET" || url.origin!=="https://crm.test" || !p.startsWith(root+path.sep) || url.pathname.startsWith("/api/"))
         return route.abort();
-      if(p.endsWith("/nd-suite.css") && !enabled) return route.fulfill({ contentType:"text/css", body:"" });
+      if(!enabled && (p.endsWith("/nd-suite.css") || p.endsWith("/nd-record-card.css"))) return route.fulfill({ contentType:"text/css", body:"" });
+      if(!enabled && p.endsWith("/nd-record-card.js")) return route.fulfill({ contentType:"application/javascript",body:"" });
       if(p.endsWith("/crm-data.js")) return route.fulfill({ contentType:"application/javascript",body:"("+sampleData.toString()+")()" });
-      if(p.endsWith(".js") && !/\/(?:crm-(?:zoomfix|v3-head|router|ui|lux|inquiries|imoti-tabs|klienti-tabs|kal-types)|nd-(?:card-nav|listing-card|head-logo|detail-controls))\.js$/.test(p))
+      if(p.endsWith(".js") && !/\/(?:crm-(?:zoomfix|v3-head|router|ui|lux|inquiries|imoti-tabs|klienti-tabs|kal-types)|nd-(?:card-nav|listing-card|head-logo|detail-controls|record-card))\.js$/.test(p))
         return route.fulfill({ contentType:"application/javascript",body:"" });
       if(fs.existsSync(p) && fs.statSync(p).isFile()) return route.fulfill({path:p});
       return route.fulfill({status:404});
@@ -59,8 +60,10 @@ async function probe(browser,file,[width,height],enabled) {
     page.setDefaultTimeout(5000);
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto("https://crm.test/mobile/crm/"+file);
-    const loaded=await page.evaluate(()=>[...document.styleSheets].some(s=>s.href?.includes("/nd-suite.css") && s.cssRules.length));
-    assert.equal(loaded,enabled,"Unexpected nd-suite.css state");
+    for (const css of ["nd-suite.css","nd-record-card.css"]) {
+      const loaded=await page.evaluate(name=>[...document.styleSheets].some(s=>s.href?.includes("/"+name) && s.cssRules.length),css);
+      assert.equal(loaded,enabled,"Unexpected "+css+" state");
+    }
     const bar=phone?"#nc-card-dock":"#ndside";
     const menu=phone?"#nc-card-sheet":"#ndside .sb-sub";
     const toggle=page.locator(bar+(phone?' [aria-controls="nc-card-sheet"]':' .sb-dd'));
