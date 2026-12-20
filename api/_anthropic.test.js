@@ -264,17 +264,49 @@ test("Тед (n8n): the turn goes to the n8n agent with the same body as the CRM
   assert.notStrictEqual(s2, seen.sessionId);
 });
 
-test("Тед (n8n): files are uploaded to nd-files/ted-chat with the employee's token and passed as ATTACHMENTS", async () => {
+test("Тед (n8n): private attachments are blocked on both entry points without upload or outbound model call", async () => {
   calls.length = 0;
-  let seen = null;
-  n8n = (b) => { seen = b; return json({ output: "Видях снимката." }); };
+  let hits = 0;
+  n8n = () => { hits++; return json({ output: "unexpected" }); };
   const img = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
   const r = await ask({ messages: [{ role: "user", text: "Какво има тук?", files: [{ name: "a.jpg", mime: "image/jpeg", data: img }] }], model: "n8n:gpt" });
-  assert.strictEqual(r.body.ok, true);
-  const up = calls.find((c) => c.url.includes("/storage/v1/object/nd-files/ted-chat/"));
-  assert.ok(up); assert.strictEqual(up.h.authorization, "Bearer staff-token"); assert.strictEqual(up.h["content-type"], "image/jpeg");
-  assert.strictEqual(seen.attachments.length, 1); assert.strictEqual(seen.attachments[0].bucket, "nd-files"); assert.match(seen.attachments[0].path, /^ted-chat\/\d{4}-\d{2}\/.+\.jpg$/);
-  assert.match(seen.message, /\[ATTACHMENTS\][\s\S]*\[\/ATTACHMENTS\]/);
+  assert.strictEqual(r.status, 422);
+  const x = await ask({ action: "n8n_chat", message: "Тест", attachments: [{path:"private"}], model: "gpt" });
+  assert.strictEqual(x.status, 422);
+  assert.strictEqual(hits, 0);
+  assert.ok(!calls.some(c => c.url.includes("/storage/v1/object/nd-files/ted-chat/")));
+});
+
+test("Тед (n8n): shared CRM lookup uses the exact user reference and returns only verified status", async (t) => {
+  const { deps } = require("./_ted-n8n-tools.js")._test;
+  const property = t.mock.method(deps, "property", async () => [
+    { code: "P-1001", status: "Публикуван", owner: "НЕПОКАЗВАЙ", price: 250000, currency: "EUR", address: "личен адрес" },
+    { code: "P-1001", status: "Публикуван", archived: true },
+    { code: "P-1002", status: "Публикуван" }
+  ]);
+  let requests = 0;
+  n8n = (b) => {
+    requests++;
+    assert.ok(!JSON.stringify(b).includes("НЕПОКАЗВАЙ"));
+    return json({
+      output: JSON.stringify({ version: "ted-tool-v1", tool: "properties.public_lookup", input: { code: "P-1001" } }),
+      email: { can_send: true }, ui: { panel: "mail" }, video: { url: "unexpected" }
+    });
+  };
+  const r = await ask({ messages: [{ role: "user", text: "Провери P-1001" }], model: "n8n:gpt" });
+  assert.match(r.body.text, /P-1001 · статус: Публикуван/);
+  assert.equal(property.mock.callCount(), 1);
+  assert.deepStrictEqual(property.mock.calls[0].arguments, ["P-1001","staff-token"]);
+  assert.deepStrictEqual(r.body.actions, ["properties.public_lookup"]);
+  assert.ok(!/НЕПОКАЗВАЙ|личен адрес|can_send|unexpected/.test(r.raw));
+  const x = await ask({ action: "n8n_chat", message: "Провери P-1002", model: "gpt" });
+  assert.match(x.body.text, /посочи точния CRM код/);
+  assert.equal(property.mock.callCount(), 1);
+  assert.equal(requests, 2);
+  n8n = () => json({version:"ted-tool-v1",tool:"email.send",input:{confirm:true}});
+  const denied = await ask({ action: "n8n_chat", message: "Изпрати", model: "gpt" });
+  assert.deepStrictEqual(denied.body.actions, []);
+  assert.match(denied.body.text, /Няма извършено действие/);
 });
 
 test("Тед (n8n): n8n errors and timeouts never fall through to another model", async () => {

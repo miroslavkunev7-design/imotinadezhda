@@ -458,7 +458,6 @@
     var last = history[history.length - 1] || {}, text = String(last.text || "").trim(), fl = (last.files || []).filter(function (f) { return f && f.data; });
     var ctrl = new AbortController(), timer = null, heard = "";
     return token().then(function (tok) {
-      var att = [];
       if (!tok) throw uErr("Влезте в CRM, за да говорите с Тед.");
       if (!text && !fl.length) throw uErr("Напишете съобщение или прикачете файл.");
       var aud = fl.filter(function (f) { return /^audio\//.test(String(f.mime)); });
@@ -466,36 +465,14 @@
         var got = tx.filter(Boolean).join("\n");
         if (aud.length && !got) throw uErr("Не разпознах гласа. Натиснете микрофона и опитайте отново, по-близо до него.");
         if (got) { heard = got; fl = fl.filter(function (f) { return aud.indexOf(f) < 0; }); text = !text || AUTO_TXT.test(text) ? got : got + "\n" + text; }
-        if (fl.length > N8N_MAX_FILES) throw uErr("Към агента в n8n могат да се прикачат най-много " + N8N_MAX_FILES + " файла наведнъж (сега са " + fl.length + ").");
-        var big = fl.filter(function (f) { return f.data.length * 3 / 4 > N8N_MAX_MB * 1048576; })[0];
-        if (big) throw uErr("Файлът „" + (big.name || "запис") + "“ е " + (big.data.length * 3 / 4 / 1048576).toFixed(1) + " MB – агентът в n8n приема файлове до " + N8N_MAX_MB + " MB.");
-        return Promise.all(fl.map(function (f) { return upFile(tok, f); })).then(function (a) {
-          att = a;
-          var toAgent = function () {
-            return readUploads(tok, att).then(function (reads) {
-              if (!text) text = "Анализирай прикачените файлове.";
-              if (reads.length) text += "\n\nРазпознаване по файл (един неуспех не отменя другите):\n" + reads.map(function (r) { return (r.name || "файл") + ": " + (r.ok ? r.text : "неуспех – " + (r.error || "грешка")); }).join("\n");
-              if (att.length) text += "\n\n" + attHint(att) + "\n[ATTACHMENTS]\n" + JSON.stringify(att.map(function (x) { return { kind: x.kind, name: x.name, mime: x.mime, bucket: x.bucket, path: x.path }; })) + "\n[/ATTACHMENTS]";
-              else {
-                /* без нов файл, но съобщението е за качените преди малко → агентът получава техните path */
-                var rf = recentFiles();
-                if (rf.length && FC_REF.test(text.toLowerCase())) text += "\n\n(Ако съобщението е за последно качените/създадените файлове в този чат, ползвай техния path.) " + attHint(rf) + "\n[ATTACHMENTS]\n" + JSON.stringify(rf) + "\n[/ATTACHMENTS]";
-              }
-              return [tok, text, att];
-            });
-          };
-          var cmd = fileCommand(text, att);
-          if (att.length) rememberFiles(att);
-          if (!cmd) return toAgent();
-          return runFileCommand(tok, cmd, extra.signal).then(function (r) { return r ? { done: r } : toAgent(); }, function () { return toAgent(); });
-        });
+        if (fl.length) throw uErr("GPT през n8n още не обработва прикачени файлове. Файловете не са качени.");
+        return [tok, text];
       });
     }).then(function (x) {
       if (x && x.done) return x;
-      var att = x[2];
       if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
       timer = setTimeout(function () { ctrl.abort(); }, 280000);
-      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], directText: heard || last.text, previous: history.slice(0,-1).filter(function(m){return m.role==="user";}).pop(), sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined, channel: chatChannel() }), signal: ctrl.signal });
+      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], directText: heard || last.text, previous: history.slice(0,-1).filter(function(m){return m.role==="user";}).pop(), sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, channel: chatChannel() }), signal: ctrl.signal });
     }).then(function (r) { if (r && r.done) return r; return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var he = new Error((j && j.error) || ("агентът върна HTTP " + r.status)); throw he; } return j; }); })
       .then(function (d) {
         if (d && d.done) return d.done;
