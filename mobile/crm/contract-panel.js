@@ -6,7 +6,7 @@ const F=w.DocForms;
 const cardIcon='M2 5h20v14H2zM13 10h6m-6 4h4M5 16v-1a3 3 0 0 1 6 0v1M6.5 10a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0';
 const arrow='m6 9 6 6 6-6';
 const glyph=path=>' <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="'+path+'"/></svg>';
-const photo=(side,label,caption)=>`<div class="dc-photo" data-photo="${side}">
+const photo=(side,label,caption,attr='data-photo')=>`<div class="dc-photo" ${attr}="${side}">
    <button type="button" class="dc-pick" aria-label="Прикачи ${caption}"><span class="dc-thumb">${glyph(side==='front'?cardIcon:'M2 5h20v14H2zM5 9h10M5 12h6M5 16h14M18 9h1v3h-1z')}</span>
     <strong>${label}</strong><small>Прикачи</small></button>
    <button class="dc-remove" type="button" aria-label="Премахни ${caption}" title="Премахни" hidden>×</button>
@@ -60,12 +60,23 @@ function attach(dialog,ctx){
   const amount=$('#dc-sum'),cash=$('.dc-cash'),proof=$('.dc-proof'),frame=$('.dc-proof iframe');
   const privacy=$('.dc-privacy'),otherPrivacy=privacy.textContent;
   const preview=$('.dc-preview');
+  const pre=w.PreContract?.attach(dialog,card,ctx,{
+    photo,glyph,review:reviewReceipt,signal:signal.signal,
+    startEdit:()=>{lastEdited=null;},
+    edit(slot,key,value){
+      const sheet=ctx.current();
+      if(lock||sheet?.kind!=='pre')return;
+      updateSlots(sheet,F.set(sheet,key,value),slot);
+    }
+  })||{sync(){},destroy(){},review(){return "Презареди страницата."}};
   function reviewReceipt(){
     const snapshot=ctx.snapshot();
-    if(snapshot.sheet?.kind!=='deposit'||invalidDeposit())return;
+    if(!['deposit','pre'].includes(snapshot.sheet?.kind)||invalidDeposit())return;
+    const isPre=snapshot.sheet.kind==='pre';
+    $('#dc-proof-title').textContent=isPre?'Преглед на предварителния договор':'Преглед на разписката';
     const unfilled=F.fields(snapshot.sheet).filter(f=>!f.value.trim()).map(f=>F.label(f.key).replace(/^Купувач · /,'').toLowerCase());
     const warn=unfilled.length?'Непопълнени полета — '+unfilled.join(', ')+'. ':'';
-    $('.dc-review-note').textContent=warn+'Свери личните данни и сумата преди печат.';
+    $('.dc-review-note').textContent=isPre?pre.review(snapshot):warn+'Свери личните данни и сумата преди печат.';
     frame.srcdoc=w.TedStore.html(snapshot);
     if(!proof.open)proof.showModal();
   }
@@ -119,7 +130,7 @@ function attach(dialog,ctx){
     const wrong=sheet&&role.value.trim()&&!validRole;
     syncDeposit(sheet);
     const receipt=sheet?.kind==='deposit';
-    const ready=!!sheet&&images.size>0&&validRole&&(!receipt||images.size===2&&!invalidDeposit());
+    const ready=sheet?.kind!=='pre'&&!!sheet&&images.size>0&&validRole&&(!receipt||images.size===2&&!invalidDeposit());
     const allowed=sheet&&F.faceRoles(sheet).map(k=>F.roles[k]).join(' или ');
     hint.textContent=notice||(wrong?'За този документ избери '+allowed+'.':!sheet?'Избери образец от „Създай“.':
       (receipt?(images.size<2?'Прикачи лице и гръб на картата на купувача.':'Провери дали снимките са от една карта.'):
@@ -128,6 +139,7 @@ function attach(dialog,ctx){
       images.size===1?'При една снимка ще се попълнят само видимите данни.':'Провери дали лицето и гърбът са от една карта.'));
     hint.classList.toggle('dc-warn',!!wrong||issue);
     for(const node of card.querySelectorAll('button,input'))node.disabled=busy;
+    pre.sync(sheet,busy);
     fill.disabled=busy||!ready;
     preview.disabled=busy||invalidDeposit();
     fill.querySelector('span').textContent=ctx.scanning()?'Разчитам…':'Попълни';
@@ -161,18 +173,19 @@ function attach(dialog,ctx){
   };
   function choose(kind){
     if(lock||!Object.hasOwn(F.kinds,kind))return;
+    if(kind==='pre'&&!w.PreContract){advice('Презареди страницата, за да отвориш предварителен договор.',true);return;}
     const s=ctx.snapshot();
-    if(s.text.trim()&&(s.text!==blankText||s.parentId)&&!w.confirm('Да заменя текущия текст с празен образец? Можеш да отмениш промяната.'))return;
+    if(s.text.trim()&&(s.text!==blankText||s.parentId||s.deed||s.preOther)&&!w.confirm('Да заменя текущия текст с празен образец? Можеш да отмениш промяната.'))return;
     ctx.run('template','Зареждам образеца…',async ticket=>{
       const sheet=kind==='deposit'?F.receipt((await ctx.request({action:'contract_template',kind},ticket)).text):F.fromCRM(kind,w.NDContracts);
       if(!ctx.valid(ticket))return;
       blankText=F.text(sheet);
       defaultKind=kind;
-      if(s.sheet)clear();
+      if(s.sheet||kind==='pre')clear();
       const names=F.faceRoles(sheet);
       role.value=names.length===1?F.roles[names[0]]:'';
       rotateTitle();
-      ctx.commit({text:blankText,title:F.kinds[kind],sheet,header:s.header,meta:{kind},parentId:''},'Натисни празно поле или попълни по лична карта.');
+      ctx.commit({text:blankText,title:F.kinds[kind],sheet,header:s.header,meta:{kind},parentId:'',deed:null,preOther:null},'Натисни празно поле или попълни по лична карта.');
       ctx.identity();
       advice();
     },m=>advice(m,true));
@@ -281,7 +294,7 @@ function attach(dialog,ctx){
   }
   fill.onclick=()=>{
     const sheet=ctx.current(),selected=roleKey();
-    if(lock||!F.supports(sheet,selected)||!images.size)return;
+    if(lock||sheet?.kind==='pre'||!F.supports(sheet,selected)||!images.size)return;
     showRoles(false);
     ctx.run('identity','Разчитам личната карта…',async ticket=>{
       const files=['front','back'].filter(k=>images.has(k)).map(side=>({side,data:images.get(side)}));
@@ -420,7 +433,8 @@ function attach(dialog,ctx){
   });
   function updateSlots(sheet,updated,slot){
     if(F.text(updated).length>100000){
-      if(slot===amount)syncDeposit(sheet);
+      if(slot.matches('input,textarea')&&slot!==amount)pre.sync(sheet,lock);
+      else if(slot===amount)syncDeposit(sheet);
       else slot.textContent=sheet.parts[Number(slot.dataset.slot)].value;
       ctx.status('Максималната дължина е 100 000 знака.',true);return;
     }
@@ -430,14 +444,14 @@ function attach(dialog,ctx){
       if(slot!==node)node.textContent=f.value;
       node.classList.toggle('dc-empty',!f.value.trim());
     }
-    if(slot!==amount&&!slot.textContent)slot.replaceChildren();
+    if(slot.hasAttribute('data-slot')&&!slot.textContent)slot.replaceChildren();
     ctx.edit(updated,lastEdited!==slot);
     lastEdited=slot;
   }
   function closeMenus(){toggleMenu(false);showRoles(false);}
-  function destroy(){signal.abort();if(proof.open)proof.close();frame.removeAttribute('srcdoc');clear();page.replaceChildren();}
+  function destroy(){signal.abort();pre.destroy();if(proof.open)proof.close();frame.removeAttribute('srcdoc');clear();page.replaceChildren();}
   return {refresh,draw,card,choose,closeMenus,destroy,invalidDeposit,attached:()=>!!images.size,
-    reset:()=>{clear();role.value='';},pristine:()=>!!blankText&&ctx.snapshot().text===blankText};
+    reset:()=>{clear();role.value='';},pristine:()=>!!blankText&&!ctx.snapshot().deed&&!ctx.snapshot().preOther&&ctx.snapshot().text===blankText};
 }
 w.ContractPanel={attach};
 })(window);

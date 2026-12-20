@@ -60,6 +60,40 @@
       '</style></head><body>' + img + form + '<div id="contract">' + escaped(text) + '</div></body></html>';
   }
   const folder = m => (m.client_id || m.seller_id ? 'clients/' + (m.client_id || m.seller_id) + '/' : '') + 'contracts/';
+  // The deed lives in private CRM storage. No file, attachment path or signed
+  // link is inserted into the HTML, the printable copy or the client document.
+  const MAX_DEED=25*1024*1024;
+  const deedTypes={pdf:'application/pdf',jpg:'image/jpeg',png:'image/png',webp:'image/webp',
+    heic:'image/heic',heif:'image/heif',avif:'image/avif'};
+  const deedPath=/^((?:clients\/[a-zA-Z0-9_-]{1,128}\/)?contracts\/)\d{13}-ted-[a-zA-Z0-9_-]{1,128}-deed\.(pdf|jpg|png|webp|heic|heif|avif)$/;
+  const deedName=(name,ext)=>(String(name||'').replace(/\.[^.]*$/,'')
+    .replace(/[\\/:*?"<>|\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'-').trim().slice(0,120)
+    .replace(/^\.*$/,'')||'Нотариален акт')+'.'+ext;
+  async function validateDeed(file) {
+    if(!(file instanceof File)||!file.size)throw Error('Избери непразен файл за нотариалния акт.');
+    if(file.size>MAX_DEED)throw Error('Нотариалният акт е над 25 MB.');
+    const ext=(/\.([a-z0-9]+)$/i.exec(file.name)?.[1]||'').toLowerCase().replace(/^jpeg$/,'jpg');
+    const mime=file.type.toLowerCase().replace(/^image\/jpg$/,'image/jpeg');
+    const sig=String.fromCharCode(...new Uint8Array(await file.slice(0,40).arrayBuffer()));
+    const brands=sig.slice(4,8)==='ftyp'?sig.slice(8):'';
+    const valid=Object.hasOwn(deedTypes,ext)&&({
+      pdf:/^%PDF-\d\.\d/.test(sig), jpg:sig.startsWith('\xff\xd8\xff'),
+      png:sig.startsWith('\x89PNG\r\n\x1a\n'), webp:sig.startsWith('RIFF')&&sig.slice(8,12)==='WEBP',
+      heic:/heic|heix|heim|heis|hevc|hevx|hevm|hevs/.test(brands),
+      heif:/mif1|msf1|heic|heix/.test(brands), avif:/avif|avis/.test(brands)
+    })[ext];
+    if(!valid||mime&&mime!=='application/octet-stream'&&mime!==deedTypes[ext]&&
+       !(/^hei[cf]$/.test(ext)&&/^image\/hei[cf]$/.test(mime)))
+      throw Error('Избери нотариален акт в PDF, JPG, PNG, WebP, HEIC, HEIF или AVIF.');
+    return new File([file],deedName(file.name,ext),{type:deedTypes[ext],lastModified:file.lastModified});
+  }
+  function deedReference(value,scope) {
+    const match=typeof value?.path==='string'&&value.path.match(deedPath);
+    if(!match||match[1]!==scope||deedTypes[match[2]]!==value.mime||!Number.isSafeInteger(value.size)||
+       value.size<1||value.size>MAX_DEED||typeof value.name!=='string')
+      throw Error('Невалидна връзка към нотариалния акт. Прикачи го отново за избрания клиент.');
+    return {path:value.path,name:deedName(value.name,match[2]),mime:value.mime,size:value.size};
+  }
   function supported(r) {
     try {
       if (!r || r.editor !== FORMAT || !idOf(r.id) || typeof r.path !== 'string') return false;
@@ -68,7 +102,7 @@
         && r.path.endsWith('-ted-' + r.id + '.html');
     } catch (_) { return false; }
   }
-  async function save({title, text, header = '', meta = {}, parentId = '', sheet = null}) {
+  async function save({title, text, header = '', meta = {}, parentId = '', sheet = null, deed = null}) {
     const D = w.ND;
     await D.ready();
     const m = context(meta), id = idOf(D.newId()), now = new Date();
@@ -81,7 +115,25 @@
       path:folder(m) + now.getTime() + '-ted-' + id + '.html',
       document_id:'', fields:{}, by:(D.user && D.user.email) || ''};
     if (!supported(row) || id === row.parentId) failed();
+    let upload=null;
+    if(deed!=null) {
+      if(row.kind!=='pre'||sheet&&sheet.kind!=='pre')throw Error('Нотариален акт се прикачва само към предварителен договор.');
+      if(deed instanceof File){
+        upload=await validateDeed(deed);
+        const path=row.path.slice(0,-5)+'-deed.'+ext(upload);
+        row.fields.deed=deedReference({path,name:upload.name,mime:upload.type,size:upload.size},folder(m));
+      }else row.fields.deed=deedReference(deed,folder(m));
+    }
     await D.upload(row.path, file);
+    if(upload){
+      try { await D.upload(row.fields.deed.path,upload); }
+      catch (_) {
+        // No registry write has started. Only this version's newly allocated
+        // paths are eligible for cleanup, never a previous version's files.
+        await Promise.allSettled([row.path,row.fields.deed.path].map(async path=>D.removeFile(path)));
+        throw Error('Нотариалният акт не се качи. Договорът не е записан в регистъра. Опитай отново.');
+      }
+    }
     try { await D.put('contracts', row); }
     catch (_) {
       // Upsert errors can also mean the response was lost. Never delete a possibly referenced file.
@@ -122,7 +174,9 @@
     if (!t || !b || !head) failed();
     const text=decoded(b[1]), slots=/<meta name="nd-contract-slots" content="([^"]+)">/.exec(src);
     const sheet=slots&&w.DocForms?.restore(text,decoded(slots[1]));
-    return {title:decoded(t[1]),text,sheet,header:validHeader(head[1]),meta:context(row),parentId:row.id};
+    const saved={title:decoded(t[1]),text,sheet,header:validHeader(head[1]),meta:context(row),parentId:row.id};
+    if(row.kind==='pre')saved.deed=row.fields?.deed==null?null:deedReference(row.fields.deed,folder(saved.meta));
+    return saved;
   }
   function section(r) {
     if (/^(deposit|deposit-rent|receipt)$/.test(r.kind)||/^разписк/i.test(r.folder||'')) return 'receipts';
@@ -180,6 +234,13 @@
     const res=await fetch(signed,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
     if(!res.ok)throw Error('Файлът не се зареди. Проверете достъпа си.');
     if(Number(res.headers.get('content-length'))>52428800)throw Error('Файлът е над 50 MB.');
+    const match=row.path.match(deedPath);
+    if(match){
+      const ref=deedReference(row,match[1]);
+      const blob=await res.blob();
+      if(blob.size!==ref.size)throw Error('Размерът на нотариалния акт не съвпада със записа.');
+      return validateDeed(new File([blob],ref.name,{type:ref.mime}));
+    }
     return res.blob();
   }
   // Inert template only. External markup is never attached to the live page.
@@ -206,5 +267,5 @@
     const m=context({...row,source_document_id:row.source==='document'?row.id:row.source_document_id||'',kind:row.kind||(section(row)==='receipts'?'receipt':'custom')});
     return {title:row.title||row.name||'',text,header:'',meta:m,parentId:row.source==='document'?'':idOf(row.id)};
   }
-  w.TedStore = Object.freeze({save,list,load,html,archive,combine,section,ext,original,supported});
+  w.TedStore = Object.freeze({save,list,load,html,archive,combine,section,ext,original,supported,validateDeed});
 })(window);

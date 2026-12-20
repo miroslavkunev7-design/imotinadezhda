@@ -219,9 +219,9 @@ function receiptSide({lines}) {
   if(!values.street)delete values.number;
   const extra=tokens.filter(t=>/^(?:бл|вх|ет|ап)[.:\s]+-?(?:\d{1,4}[А-Яа-я]?|[А-Яа-я])$/iu.test(t));
   if(extra.length&&values.street)values.number=[values.number,...extra].filter(Boolean).join(', ');
-  return {values,reference:[...refs][0],egn:[...egndigits][0]};
+  return {values,reference:[...refs][0],egn:[...egndigits][0],rows};
 }
-export function receiptFields(input){
+function pairedCard(input){
   if(!Array.isArray(input)||input.length!==2||!['front','back'].every(side=>input.some(x=>x?.side===side&&Array.isArray(x.lines))))
     throw Error('Прикачи лице и гръб на една и съща лична карта.');
   const [a,b]=input.map(receiptSide);
@@ -235,13 +235,76 @@ export function receiptFields(input){
     throw Error('Различни данни в снимките. Провери и опитай отново.');
   const fields={...a.values,...b.values};
   if(!fields.name&&!fields.egn&&!fields.town&&!fields.street)throw Error('Не се разчетоха достатъчно данни. Прикачи по-ясни снимки.');
-  return fields;
+  return {fields,a,b};
 }
-export async function readReceipt(files,signal){
+export function receiptFields(input){
+  return pairedCard(input).fields;
+}
+async function readBoth(files,signal){
   if(!Array.isArray(files)||files.length!==2||!['front','back'].every(side=>files.some(f=>f?.side===side&&typeof f.data==='string'&&f.data.length))||files[0].data===files[1].data)
     throw Error('Прикачи две различни снимки на лицето и гърба.');
   if(signal?.aborted)throw Error('Разчитането е спряно.');
   const rows=await readLines(files,signal);
   if(signal?.aborted)throw Error('Разчитането е спряно.');
-  return receiptFields(rows);
+  return rows;
+}
+export async function readReceipt(files,signal){
+  return receiptFields(await readBoth(files,signal));
+}
+
+// Preliminary contracts have a single address line. Preserve the printed
+// locality and street type, including villages, districts and block numbers.
+function permanentAddress(rows){
+  const block=[];
+  let active=false;
+  for(const s of rows){
+    const header=/^постоянен адрес(?:[.: /]|$)/iu.test(s);
+    if(header){
+      if(active)return '';
+      active=true;
+    }
+    if(!active)continue;
+    if(/^(?:място|месторождение|издаден|пол |ръст|дата|валидн|подпис|гражданство|документ|настоящ адрес|служебен адрес|орган|мвр|I[D<]BGR)/iu.test(s))break;
+    const line=trim(header?s.replace(/^постоянен адрес/iu,''):s).replace(/(^|[ ,])[оo]6л\./giu,'$1обл.');
+    if(header&&(!line||line.startsWith('/')))continue;
+    if(!/^(?:обл(?:аст)?|общ(?:ина)?|гр(?:ад)?|с(?:ело)?|ул(?:ица)?|кв|ж\.?\s*к|бул(?:евард)?|бл(?:ок)?|вх(?:од)?|ет(?:аж)?|ап(?:артамент)?|район)[.:\s]|^№/iu.test(line))break;
+    if(!/^[А-Яа-яЍѝ0-9„“”"«» №,.’'/-]+$/u.test(line)||line.includes('..'))return '';
+    block.push(line);
+  }
+  const value=block.join(', ');
+  if(value.length>240||!/(?:^|[ ,])(?:гр(?:ад)?|с(?:ело)?)[.:\s]+[А-Яа-яЍѝ]{2}/iu.test(value))return '';
+  return /(?:^|[ ,])(?:(?:ул(?:ица)?|кв|ж\.?\s*к|бул(?:евард)?|бл(?:ок)?)[.:\s]+\S|№\s*\d)/iu.test(value)?value:'';
+}
+
+export function partyFields(input){
+  const {fields,a,b}=pairedCard(input);
+  const result={};
+  if(fields.name)result.name=fields.name;
+  if(fields.egn)result.egn=fields.egn;
+  // Do not infer the document number from a single reading or the EGN.
+  if(a.reference&&b.reference)result.idNo=a.reference;
+  if(!result.name&&!result.egn)throw Error('Не се разчетоха имена или ЕГН. Снимай отново лицето на картата или допиши данните ръчно.');
+  const issue=[];
+  for(const {rows} of [a,b]){
+    const address=permanentAddress(rows);
+    if(address){
+      if(result.address)throw Error('И двете снимки съдържат адрес. Провери лицето и гърба на картата.');
+      result.address=address;
+    }
+    for(const [i,s] of rows.entries()){
+      const date=s.match(/^дата на издаване(?:\s*\/[^\d:]{1,36})?[.:\s]*(\d\d[./-]\d\d[./-]\d{4})?(?:\s*г\.?)?$/iu);
+      const issuer=s.match(/^(?:издаден[ао]? от|издаващ орган|орган на издаване)(?:\s*\/[A-Za-z .'-]{1,36})?[.:\s]*(МВР[ –-][А-Яа-я \-–]{2,50})?$/iu);
+      if(!date&&!issuer)continue;
+      const val=(date||issuer)[1]||rows[i+1]||'';
+      // Feed only labelled values to the existing strict calendar and issuer checks.
+      issue.push({confidence:1,text:date?'Дата на издаване '+val:'Издадена от '+val.replace(/–/g,'-')});
+    }
+  }
+  const {idDate,idIssuer}=readSide({lines:issue}).fields;
+  if(idDate)result.idDate=idDate;
+  if(idIssuer)result.idIssuer=idIssuer;
+  return result;
+}
+export async function readParty(files,signal){
+  return partyFields(await readBoth(files,signal));
 }

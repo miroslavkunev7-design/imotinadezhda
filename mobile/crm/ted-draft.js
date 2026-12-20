@@ -119,10 +119,11 @@
       doc.placeholder=receipt?'Въведи текста на разписката…':'Пиши тук или постави готов текст…';
     }
     let header='',meta={kind:receipt?'receipt':'custom'},parentId='',clean,revision=0,job='',turn=0,rec=null,stream=null,stopTimer,pending=null;
+    let deed=null,preOther=null;
     let sheet=null,panel=null,ro=null,wide=false,closed=false;
-    const snapshot=()=>({text:doc.value,title:name.value,header,meta,parentId,sheet});
+    const snapshot=()=>({text:doc.value,title:name.value,header,meta,parentId,sheet,deed,preOther});
     const pendingChanges=()=>!!(dirty()&&!panel?.pristine()||prompt.value.trim()||attachments.length||panel?.attached()||job);
-    function dirty(){return !!clean&&(clean.text!==doc.value||clean.title!==name.value||clean.header!==header||clean.meta!==meta);}
+    function dirty(){return !!clean&&(clean.text!==doc.value||clean.title!==name.value||clean.header!==header||clean.meta!==meta||clean.deed!==deed);}
     function status(text,error=false){
       const el=$('.td-foot span');el.textContent=text;el.classList.toggle('td-error',error);
     }
@@ -160,6 +161,8 @@
     function paint(state,scroll=true){
       doc.value=copy.value=state.text;name.value=state.title;header=state.header;meta=state.meta;
       sheet=state.sheet&&w.DocForms?.text(state.sheet)===state.text?state.sheet:null;
+      deed=meta.kind==='pre'?state.deed||null:null;
+      preOther=sheet?.kind==='pre'?state.preOther||null:null;
       parentId=state.parentId||'';
       if(panel)panel.draw();
       pic.hidden=!header;
@@ -246,6 +249,7 @@
       try{
         const data=snapshot();data.title=data.title.trim()||defaultName;
         const row=await w.TedStore.save(data);
+        deed=row.fields?.deed||null;preOther=null;
         parentId=row.id;name.value=data.title;clean=snapshot();lastSaved=row;opts.onSaved?.(row);
         status(row.warning||'Записано в „'+(w.TedStore.section(row)==='receipts'?'Разписки':'Договори')+'“.',!!row.warning);
       }catch(e){status(e.message||'Записът не е потвърден. Текстът остава отворен.',true);}
@@ -280,7 +284,7 @@
             if(!d.isConnected||!modal.open||turn!==ticket||modal.dataset.panel!=='library')return;
             before.length=after.length=0;parentId=restored.parentId;paint(restored);
             clean=snapshot();log.textContent='';bubble('Версията е отворена. Какво да променя?');
-            modal.close();switchMode(false);status('При запис предишната версия се запазва.');
+            modal.close();switchMode(restored.sheet?.kind==='pre'?'identity':false);status('При запис предишната версия се запазва.');
           }catch(e){warn.textContent=e.message;status('Документът не е сменен.',true);}
           finally{setJob('');}
         };options.appendChild(el);
@@ -312,7 +316,7 @@
       popup('От формата','<p></p><small>Полетата от страницата ще станат редактируем текст. Можеш да отмениш промяната.</small>'+b('use','Използвай текста','doc'),'form');
       options.querySelector('p').textContent=[item.title,item.meta.client,item.meta.prop_code].filter(Boolean).join(' · ');
       get('use').onclick=()=>{
-        commit(item,'Текстът е зареден. Провери попълнените полета преди запис.');
+        commit({...item,deed:null,preOther:null},'Текстът е зареден. Провери попълнените полета преди запис.');
         modal.close();
       };
     }
@@ -620,7 +624,7 @@
     d.addEventListener('cancel',e=>{if(e.target===d){e.preventDefault();close();}});
     modal.addEventListener('close',()=>{if(!modal.open)options.textContent='';});
     d.addEventListener('keydown',e=>{
-      if(!modal.open&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){
+      if(!modal.open&&!d.querySelector('dialog[open]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){
         e.preventDefault();get('save').click();
       }
     });
