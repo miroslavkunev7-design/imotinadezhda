@@ -185,12 +185,11 @@
     { id: "male2", name: "Мъжки – енергичен", note: "по-бодър и бърз", g: "Puck" }
   ];
   var STYLES = [["calm", "Спокоен и топъл"], ["brief", "Кратък и делови"], ["slow", "Бавен и ясен (за диктовка на клиент)"]];
-  /* моделите на агента в n8n – всички с едни и същи инструменти (crm_tools); Groq е постоянният по подразбиране.
-     id "groq-llama" остава за съвместимост: Groq спря Llama 4 на 17.07.2026, в n8n на негово място е qwen/qwen3.8-27b */
-  var N8N_MODELS = [["groq-llama", "Groq Qwen 3.8", "безплатен"], ["groq", "Groq GPT-OSS 120B", "безплатен"], ["gemini", "Gemini", "безплатен"], ["gpt", "ChatGPT", "платен · кредитите в n8n"], ["claude", "Claude", "платен · кредитите в n8n"]];
-  function n8nModelId() { var v = prefs.n8nModel; return N8N_MODELS.some(function (m) { return m[0] === v; }) ? v : "groq-llama"; }
-  function n8nModelName() { var id = n8nModelId(); return N8N_MODELS.filter(function (m) { return m[0] === id; })[0][1]; }
-  var N8N_OPT = { id: "n8n", name: "Агент n8n", note: "вашият агент от n8n – еднакви инструменти за всички модели", provider: "n8n", vision: true, pdf: true, sub: N8N_MODELS.map(function (m) { return [m[0], m[1] + " (" + m[2] + ")"]; }) };
+  /* n8n is a separate, explicitly selected GPT route. */
+  var N8N_MODELS = [["gpt", "ChatGPT", "платен · кредитите в n8n"]];
+  function n8nModelId() { return "gpt"; }
+  function n8nModelName() { return N8N_MODELS[0][1]; }
+  var N8N_OPT = { id: "n8n", name: "Агент n8n", note: "ChatGPT през n8n", provider: "n8n", vision: true, pdf: true, sub: N8N_MODELS.map(function (m) { return [m[0], m[1] + " (" + m[2] + ")"]; }) };
   var models = null, crmN8nModels = [];
   function loadModels() {
     if (models) return Promise.resolve(models);
@@ -437,23 +436,6 @@
     }
     return Promise.resolve(null);
   }
-  /* „Да“ след подготвен имейл → изпраща се веднага (както в Тед на сайта): без AI, точно показаното – email.send {confirm:true} */
-  var N8N_AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
-  function lastAssistantText(history) {
-    var a = history.slice(0, -1).filter(function (m) { return m && m.role === "assistant"; }).slice(-1)[0]; if (a && a.text) return a.text;
-    var el = list ? [].slice.call(list.querySelectorAll(".nda-m.a")).filter(function (x) { return !x.classList.contains("wait"); }).pop() : null;
-    return el ? el.textContent : "";
-  }
-  function sendDraft(tok) {
-    return fetch("/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ tool: "email.send", input: { confirm: true } }) })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }); })
-      .then(function (j) {
-        var x = j && j.ok && j.result ? j.result : null;
-        var out = x && x.sent ? "✔ Изпратено до " + (x.to_name ? x.to_name + " <" + x.to + ">" : x.to) + " от " + x.from + (x.via && /агенцията/.test(x.via) ? " (" + x.via + ")" : "") + ".\nТема: " + x.subject + (x.attachments && x.attachments.length ? "\nПрикачени: " + x.attachments.join(", ") : "")
-          : x && x.need_setup ? x.reason + (x.mailto ? "\n[Изпрати от моята поща](" + x.mailto + ")" : "") : "Имейлът не е изпратен: " + ((j && j.error) || "грешка");
-        return { ok: true, text: out, actions: ["email.send" + (x && x.sent ? "" : " ✗")], model: "n8n", model_name: "n8n Agent", ui: x && x.need_setup ? { panel: "mail" } : undefined };
-      });
-  }
   /* глас → български текст (/api/transcribe) с краен срок; празен резултат не оставя чата да чака */
   function hear(tok, f, signal) {
     var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 26000);
@@ -478,7 +460,6 @@
     return token().then(function (tok) {
       var att = [];
       if (!tok) throw uErr("Влезте в CRM, за да говорите с Тед.");
-      if (!fl.length && N8N_AFFIRM.test(text) && /изпратя ли/i.test(lastAssistantText(history))) return sendDraft(tok).then(function (r) { return { done: r }; });
       if (!text && !fl.length) throw uErr("Напишете съобщение или прикачете файл.");
       var aud = fl.filter(function (f) { return /^audio\//.test(String(f.mime)); });
       return Promise.all(aud.map(function (f) { return hear(tok, f, extra.signal); })).then(function (tx) {
@@ -515,7 +496,7 @@
       if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
       timer = setTimeout(function () { ctrl.abort(); }, 280000);
       return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], directText: heard || last.text, previous: history.slice(0,-1).filter(function(m){return m.role==="user";}).pop(), sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined, channel: chatChannel() }), signal: ctrl.signal });
-    }).then(function (r) { if (r && r.done) return r; return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var he = new Error((j && j.error) || ("агентът върна HTTP " + r.status)); if (r.status >= 500 || (j && j.n8nDown)) he.n8nDown = true; throw he; } return j; }); })
+    }).then(function (r) { if (r && r.done) return r; return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var he = new Error((j && j.error) || ("агентът върна HTTP " + r.status)); throw he; } return j; }); })
       .then(function (d) {
         if (d && d.done) return d.done;
         if (d && d.privateControl) { if (heard) d.transcript=heard; return d; }
@@ -526,10 +507,6 @@
           transcript: heard || (d && typeof d.transcript === "string" && d.transcript.trim() ? d.transcript.trim() : undefined) };
       })
       .catch(function (e) {
-        /* агентът в n8n не е приел задачата (напр. изчерпан лимит на изпълненията → HTTP 500, или няма връзка) → отговаря вграденият Тед със същите CRM инструменти */
-        if (e && !e.user && e.name !== "AbortError" && !(extra.signal && extra.signal.aborted) && (e.n8nDown || e.name === "TypeError")) {
-          return askSite(history, extra).then(function (j) { if (j && heard && !j.transcript) j.transcript = heard; return j; });
-        }
         return { ok: false, transcript: heard || undefined, error: e && e.user ? e.message : e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Натиснете за нов опит." : "Агент n8n: " + ((e && e.message) || e) }; })
       .then(function (j) { clearTimeout(timer); return j; });
   }
@@ -1547,7 +1524,7 @@
   }
   var api = { add: function (r, h, c) { return add(r, h, c); }, esc: esc, list: function () { return list; } };
   function inCrmPath() { return /\/mobile\/crm\//.test(location.pathname); }
-  function homeSkill() { return inCrmPath() && prefs.crmEngine === "n8n" ? n8nSkill : inCrmPath() && prefs.crmEngine === "chatgpt" ? gptSkill : chatSkill; } /* основен е Тед на CRM (сайта); агентът в n8n е избор от менюто и се помни */
+  function homeSkill() { return inCrmPath() && prefs.crmEngine === "n8n" && (!prefs.n8nModel || prefs.n8nModel === "gpt") ? n8nSkill : inCrmPath() && prefs.crmEngine === "chatgpt" ? gptSkill : chatSkill; } /* основен е Тед на CRM (сайта); агентът в n8n е избор от менюто и се помни */
   function skillLabel(s) { return s === n8nSkill && inCrmPath() ? "n8n · " + n8nModelName() : s === gptSkill ? "Real ChatGPT" : s === chatSkill && inCrmPath() ? (curModel() && models && models.length ? (curModel().provider === "ollama" ? "Локални · " : "Безплатни · ") + shortName(curModel()) : "Тед Асистент") : s.name; }
   function pickN8nModel(id) {
     prefs.n8nModel = id; prefs.crmEngine = "n8n"; savePrefs();

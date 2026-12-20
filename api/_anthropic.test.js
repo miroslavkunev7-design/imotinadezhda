@@ -8,7 +8,8 @@ const assert = require("node:assert");
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
 for (const k of ["CONNECTORS_SECRET", "CLOUD_BROWSER_SECRET", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_AI_GATEWAY_KEY", "AI_GATEWAY_KEY", "VERCEL_OIDC_TOKEN", "OLLAMA_URL"]) delete process.env[k];
 process.env.GEMINI_API_KEY = "test-gemini";
-process.env.N8N_AGENT_URL = "https://imotinadezhda.app.n8n.cloud/webhook/test-agent";
+process.env.N8N_GPT_WORKFLOW_URL = "https://imotinadezhda.app.n8n.cloud/webhook/test-agent";
+process.env.N8N_GPT_WEBHOOK_SECRET = "test-webhook-secret";
 
 const UID = "user-ant-1";
 const KEY = "sk-ant-api03-GoodKeyForTestsOnly_00000000000000wxyz";
@@ -161,7 +162,7 @@ test("models: Real Claude (live list), Real GPT (live list), Тед (n8n) and th
   const oai = r.body.models.filter((m) => m.provider === "openai_key").map((m) => m.id);
   assert.deepStrictEqual(oai, ["oai:gpt-6.2-sol", "oai:gpt-6-luna", "oai:gpt-4.1-mini", "oai:o4-mini"]); /* без снимки, вграждания и датирани копия */
   assert.deepStrictEqual(r.body.keys, { openai: "connected", anthropic: "connected" });
-  assert.deepStrictEqual(r.body.n8n_models.map((m) => m.id), ["n8n:groq-llama", "n8n:groq", "n8n:gemini", "n8n:gpt", "n8n:claude"]);
+  assert.deepStrictEqual(r.body.n8n_models.map((m) => m.id), ["n8n:gpt"]);
   assert.ok(r.body.n8n_models.every((m) => m.group === "Тед (n8n)" && m.provider === "n8n"));
   assert.ok(!r.body.models.some((m) => /^n8n:/.test(m.id)), "the CRM chat keeps its own „Агент n8n“ – no duplicates in models");
   noKey(r.raw, KEY, OKEY);
@@ -240,23 +241,26 @@ test("chat: a Real Claude model without a connected key falls back to the defaul
 test("Тед (n8n): the turn goes to the n8n agent with the same body as the CRM chat and the usage is counted", async () => {
   calls.length = 0;
   let seen = null;
-  n8n = (b) => { seen = b; return json([{ output: "Готово от n8n.", actions: ["clients.search", "calendar.create ✗"], model_name: "Groq GPT-OSS 120B", mode: "secretary" }]); };
-  const r = await ask({ messages: [{ role: "user", text: "Покажи огледите" }], model: "n8n:groq", session: "chat_123", page: "Тед за Windows" });
+  n8n = (b) => { seen = b; return json([{ output: "Готово от n8n.", actions: ["clients.search", "calendar.create ✗"], model_name: "ChatGPT", mode: "secretary" }]); };
+  const r = await ask({ messages: [{ role: "user", text: "Покажи огледите" }], model: "n8n:gpt", session: "chat_123", page: "Тед за Windows" });
   assert.strictEqual(r.body.ok, true, JSON.stringify(r.body));
   assert.strictEqual(r.body.text, "Готово от n8n.");
-  assert.deepStrictEqual(r.body.actions, ["clients.search", "calendar.create ✗"]);
-  assert.strictEqual(r.body.model, "n8n:groq"); assert.strictEqual(r.body.model_name, "Тед (n8n) · Groq GPT-OSS 120B");
-  assert.strictEqual(seen.message, "Покажи огледите"); assert.strictEqual(seen.model, "groq"); assert.strictEqual(seen.accessToken, "staff-token");
-  assert.strictEqual(seen.toolsUrl, "https://imotinadezhda.bg/api/tools"); assert.strictEqual(seen.page, "Тед за Windows");
+  assert.deepStrictEqual(r.body.actions, [], "remote workflow actions are not CRM execution receipts");
+  assert.match(seen.policy.rules, /Нямаш разрешение да изпращаш/);
+  assert.strictEqual(r.body.model, "n8n:gpt"); assert.strictEqual(r.body.model_name, "Тед (n8n) · ChatGPT");
+  const hook = calls.find(c => c.url.endsWith("/webhook/test-agent"));
+  assert.ok(hook); assert.strictEqual(hook.h["x-ted-webhook-secret"], "test-webhook-secret");
+  assert.strictEqual(seen.message, "Покажи огледите"); assert.strictEqual(seen.model, "gpt"); assert.ok(!("accessToken" in seen));
+  assert.ok(!("toolsUrl" in seen)); assert.strictEqual(seen.page, "Тед за Windows");
   assert.match(seen.sessionId, /^ted-app-[0-9a-f]{32}$/); assert.ok(!seen.sessionId.includes(UID));
   const use = calls.find((c) => c.url.endsWith("/rest/v1/rpc/nd_agent_use"));
   assert.ok(use); assert.deepStrictEqual(JSON.parse(use.body), { p_agent: "n8n" }); assert.strictEqual(use.h.authorization, "Bearer staff-token");
   assert.strictEqual(gemini, gemini); /* Gemini не е питан */
   /* един и същ чат → един и същ sessionId (n8n помни разговора), друг чат → друг */
   let s2 = null; n8n = (b) => { s2 = b.sessionId; return json({ output: "ok" }); };
-  await ask({ messages: [{ role: "user", text: "още" }], model: "n8n:groq", session: "chat_123" });
+  await ask({ messages: [{ role: "user", text: "още" }], model: "n8n:gpt", session: "chat_123" });
   assert.strictEqual(s2, seen.sessionId);
-  await ask({ messages: [{ role: "user", text: "още" }], model: "n8n:groq", session: "chat_999" });
+  await ask({ messages: [{ role: "user", text: "още" }], model: "n8n:gpt", session: "chat_999" });
   assert.notStrictEqual(s2, seen.sessionId);
 });
 
@@ -265,7 +269,7 @@ test("Тед (n8n): files are uploaded to nd-files/ted-chat with the employee's 
   let seen = null;
   n8n = (b) => { seen = b; return json({ output: "Видях снимката." }); };
   const img = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
-  const r = await ask({ messages: [{ role: "user", text: "Какво има тук?", files: [{ name: "a.jpg", mime: "image/jpeg", data: img }] }], model: "n8n:gemini" });
+  const r = await ask({ messages: [{ role: "user", text: "Какво има тук?", files: [{ name: "a.jpg", mime: "image/jpeg", data: img }] }], model: "n8n:gpt" });
   assert.strictEqual(r.body.ok, true);
   const up = calls.find((c) => c.url.includes("/storage/v1/object/nd-files/ted-chat/"));
   assert.ok(up); assert.strictEqual(up.h.authorization, "Bearer staff-token"); assert.strictEqual(up.h["content-type"], "image/jpeg");
@@ -273,34 +277,45 @@ test("Тед (n8n): files are uploaded to nd-files/ted-chat with the employee's 
   assert.match(seen.message, /\[ATTACHMENTS\][\s\S]*\[\/ATTACHMENTS\]/);
 });
 
-test("Тед (n8n): n8n down (HTTP 500) → the built-in Ted answers with a note; a timeout is reported, never repeated", async () => {
+test("Тед (n8n): n8n errors and timeouts never fall through to another model", async () => {
   gemini = 0;
   n8n = () => json({ message: "Workflow execution limit" }, 500);
-  const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:groq-llama" });
-  assert.strictEqual(r.body.ok, true); assert.match(r.body.fallback, /Агентът в n8n не отговори \(n8n върна HTTP 500\)/); assert.ok(gemini > 0);
+  const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:gpt" });
+  assert.strictEqual(r.body.ok, false); assert.match(r.body.error, /n8n върна HTTP 500/); assert.strictEqual(gemini, 0);
   let hits = 0;
   n8n = () => { hits++; throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }); };
-  const t = await ask({ messages: [{ role: "user", text: "Създай клиент" }], model: "n8n:groq-llama" });
+  const t = await ask({ messages: [{ role: "user", text: "Създай клиент" }], model: "n8n:gpt" });
   assert.strictEqual(t.body.ok, false); assert.match(t.body.error, /не отговори навреме/); assert.strictEqual(hits, 1);
 });
 
-test("Тед (n8n): „Да“ after a prepared e-mail is sent at once, not passed to n8n", async () => {
+test("Тед (n8n): plain „Да“ is not local confirmation of an email", async () => {
   let hits = 0; n8n = () => { hits++; return json({ output: "x" }); };
-  const r = await ask({ messages: [{ role: "user", text: "прати оферта" }, { role: "assistant", text: "Ето черновата. Да го изпратя ли?" }, { role: "user", text: "да" }], model: "n8n:groq" });
-  assert.strictEqual(hits, 0); assert.ok(Array.isArray(r.body.actions) && /^email\.send/.test(r.body.actions[0]));
+  const r = await ask({ messages: [{ role: "user", text: "прати оферта" }, { role: "assistant", text: "Ето черновата. Да го изпратя ли?" }, { role: "user", text: "да" }], model: "n8n:gpt" });
+  assert.strictEqual(hits, 1); assert.deepStrictEqual(r.body.actions, []);
 });
 
-test("Тед (n8n): without N8N_AGENT_URL the CRM chat's webhook is used; N8N_AGENT_URL=off hides it; 404 = flow stopped → built-in Ted", async () => {
-  const keep = process.env.N8N_AGENT_URL; delete process.env.N8N_AGENT_URL;
-  assert.strictEqual(N8N._test.url(), "https://imotinadezhda.app.n8n.cloud/webhook/488c6f8e-791b-4f42-8869-3e12c62ccca5");
+test("Тед (n8n): new flow must be configured and authenticated; the old flow is not a fallback", async () => {
+  const keep = process.env.N8N_GPT_WORKFLOW_URL, secret = process.env.N8N_GPT_WEBHOOK_SECRET;
+  delete process.env.N8N_GPT_WORKFLOW_URL;
   const r = await ask({ action: "models" });
-  assert.strictEqual(r.body.n8n_models.length, 5);
-  assert.strictEqual(r.body.n8n, null, "the CRM chat on the site keeps its own setting (unchanged)");
-  process.env.N8N_AGENT_URL = "off";
-  const off = await ask({ action: "models" });
-  assert.deepStrictEqual(off.body.n8n_models, []);
-  process.env.N8N_AGENT_URL = keep;
+  assert.deepStrictEqual(r.body.n8n_models, []);
+  process.env.N8N_GPT_WORKFLOW_URL = keep;
+  delete process.env.N8N_GPT_WEBHOOK_SECRET;
+  assert.deepStrictEqual((await ask({ action: "models" })).body.n8n_models, []);
+  process.env.N8N_GPT_WEBHOOK_SECRET = secret;
+  assert.deepStrictEqual((await ask({ action: "models" })).body.n8n_models.map(m => m.id), ["n8n:gpt"]);
   gemini = 0; n8n = () => json({ code: 404, message: "The requested webhook is not registered." }, 404);
-  const d = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:gemini" });
-  assert.strictEqual(d.body.ok, true); assert.match(d.body.fallback, /потокът в n8n е спрян/); assert.ok(gemini > 0);
+  const d = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:gpt" });
+  assert.strictEqual(d.body.ok, false); assert.match(d.body.error, /потокът в n8n е спрян/); assert.strictEqual(gemini, 0);
+});
+
+
+test("Тед (n8n): legacy model selections do not implicitly start paid GPT", async () => {
+  let hits = 0; n8n = () => { hits++; return json({ output: "unexpected" }); };
+  const chat = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:claude" });
+  assert.strictEqual(chat.body.ok, false);
+  assert.match(chat.body.error, /изберете ChatGPT/);
+  const crm = await ask({ action: "n8n_chat", message: "Тест", model: "groq" });
+  assert.notStrictEqual(crm.body.ok, true);
+  assert.strictEqual(hits, 0);
 });

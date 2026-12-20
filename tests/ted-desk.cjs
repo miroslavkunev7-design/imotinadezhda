@@ -206,7 +206,7 @@ async function fixture(ctx) {
       }
       if(body.action==='n8n_chat'){
         guard(req.headers().authorization==="Bearer test-"+user.id,"Wrong principal for n8n");
-        guard(body.model==="claude" && body.directText==="Тест на избрания модел","Wrong model or text for n8n");
+        guard(body.model==="gpt" && body.directText==="Тест на избрания модел","Wrong model or text for n8n");
         return route.fulfill({json:{ok:true,text:"Потвърден тестов маршрут n8n",actions:[]}});
       }
       if(body.action==='learn_list'){
@@ -223,7 +223,7 @@ async function fixture(ctx) {
             {id:"test-gemini",name:"Gemini тестов",provider:"gemini"},
             {id:"test-ollama",name:"Ollama тестов",provider:"ollama"}
           ],
-          n8n_models:[{id:"n8n:gpt"},{id:"n8n:claude"}]
+          n8n_models:[{id:"n8n:gpt"}]
         },chat_history:{messages:[]},
         n8n_inbox:{items:[]},approvals_list:{approvals:[]}
       };
@@ -537,8 +537,9 @@ async function modelMenu(win) {
   await local.getByRole('button',{name:/Ollama тестов/}).waitFor();
   await n8n.locator('summary').click();
   await n8n.getByRole('button',{name:/ChatGPT/}).waitFor();
-  await n8n.getByRole('button',{name:/Claude/}).click();
-  await win.locator('.tg-main .tg-pick-model').filter({hasText:'n8n · Claude'}).waitFor({state:'attached'});
+  assert.strictEqual(await n8n.getByRole('button',{name:/Claude/}).count(),0);
+  await n8n.getByRole('button',{name:/ChatGPT/}).click();
+  await win.locator('.tg-main .tg-pick-model').filter({hasText:'n8n · ChatGPT'}).waitFor({state:'attached'});
   await submit(win.locator(".tg-main"),'Тест на избрания модел');
   await win.locator('.tg-main').getByText('Потвърден тестов маршрут n8n',{exact:true}).waitFor();
   await win.locator('.tg-main .nda-c textarea').focus();
