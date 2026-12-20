@@ -85,6 +85,11 @@ async function chat(model, opts) {
     throw e;
   }
 }
+// Use the normal model loop and accounting. Never log the exception message
+// for these turns, as a provider can quote part of the submitted prompt.
+function chatPrivate(model, opts) {
+  return chat(model, { ...opts, privateTurn: true, taskClass: "chat" });
+}
 async function logChatUsage(model, opts, started, text, err) {
   const o = opts || {};
   const prompt = AI.estimateChatTokens(o.system, o.msgs);
@@ -100,7 +105,7 @@ async function logChatUsage(model, opts, started, text, err) {
     completion_tokens: completion,
     latency_ms: Date.now() - started,
     cost_usd: AI.costUsd(model && model.id, prompt, completion),
-    failover_reason: err ? String(err.message || err).slice(0, 120) : null
+    failover_reason: !err ? null : o.privateTurn ? "provider_error" : String(err.message || err).slice(0, 120)
   }).catch(() => null);
   const timeoutMs = Math.max(50, Number(process.env.TED_USAGE_LOG_TIMEOUT_MS) || 800);
   try {
@@ -225,6 +230,13 @@ async function chatCore(model, opts) {
   const headers = { "Content-Type": "application/json", Authorization: "Bearer " + key }; if (model.provider === "openrouter") { headers["HTTP-Referer"] = "https://imotinadezhda.bg"; headers["X-Title"] = "Имоти Надежда – Тед"; }
   const conv = [{ role: "system", content: system }].concat(msgs.map((m) => {
     const imgs = (m.files || []).filter((f) => /^image\/(jpeg|png|webp|gif)$/.test(f.mime)), pdfs = (m.files || []).filter((f) => f.mime === "application/pdf");
+    if (opts.privateTurn && model.provider === "openai" && model.vision && pdfs.length && m.role === "user") {
+      return { role:"user", content:[
+        {type:"text",text:m.text || "Прегледай приложения PDF."},
+        ...imgs.map(f=>({type:"image_url",image_url:{url:dataUrl(f)}})),
+        ...pdfs.map((f,i)=>({type:"file",file:{filename:"document-"+(i+1)+".pdf",file_data:dataUrl(f)}}))
+      ] };
+    }
     let text = m.text || "(без текст)"; if (pdfs.length) text += "\n(прикачен PDF – този модел не чете PDF; за документи ползвайте Gemini или Claude)";
     if (model.vision && imgs.length && m.role !== "assistant") return { role: "user", content: [{ type: "text", text }].concat(imgs.map((f) => ({ type: "image_url", image_url: { url: dataUrl(f) } }))) };
     return { role: m.role === "assistant" ? "assistant" : "user", content: text };
@@ -245,7 +257,7 @@ async function chatCore(model, opts) {
   return null;
 }
 module.exports = {
-  catalog, pick, chat, toSchema, userModels,
+  catalog, pick, chat, chatPrivate, toSchema, userModels,
   complete: AI.complete,
   classifyTask: AI.classifyTask,
   selectRoute: AI.selectRoute,

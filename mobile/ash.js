@@ -6,6 +6,7 @@
   if (window.NDAsh) return;
   try { if (window.self !== window.top && /[?&]inframe=1/.test(location.search)) return; } catch (e) {}
   var SB_KEY_STORE = "nd-crm-auth", SB_URL = "", SB_KEY = "";
+  var desk = null, deskBusy = false, cancelDesk = null, initialChatLink = location.hash;
   var runtimeCfg = { available: false, fallbackAssistant: true };
   var sbReady = fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "public_config" }) })
     .then(function (r) { return r.json(); }).then(function (j) {
@@ -583,7 +584,7 @@
     var mid = modelId === "n8n" ? undefined : modelId || undefined;   /* при резервен път от n8n – моделът по подразбиране на сайта */
     return token().then(function (tok) {
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
-      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
     }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }); })
       .catch(function (e) { return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Опитайте отново." : "Няма връзка (" + ((e && e.message) || e) + ")" }; });
   }
@@ -618,7 +619,7 @@
     return token().then(function (tok) {
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
       extra._headers = h;
-      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: mid, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
     }).then(function (r) { return r.json().catch(function () { return { ok: false, fallback: true }; }); })
       .then(function (j) {
         if (!j || j.fallback || !j.taskId) return null;
@@ -669,7 +670,7 @@
     return token().then(function (tk) { return fetch("/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ tool: name, input: input || {} }) }); })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }); });
   }
-  function setCase(c) { curCase = c || null; try { if (c) localStorage.setItem(CASE_KEY, JSON.stringify(c)); else localStorage.removeItem(CASE_KEY); } catch (e) {} }
+  function setCase(c) { curCase = c || null; if(desk)desk.changed(); try { if (c) localStorage.setItem(CASE_KEY, JSON.stringify(c)); else localStorage.removeItem(CASE_KEY); } catch (e) {} }
   /* ---- widget ---- */
   var skills = [], skill = null, win, fab, list, menu, foot, booted = false, hist = [];
   var followLatest = true, chatFrame = 0;
@@ -728,7 +729,7 @@
   var STORE = "nd-ash-chat";
   function chatChannel() { return /\/mobile\/ted\//.test(location.pathname) ? "ted-web" : /\/mobile\/crm\//.test(location.pathname) ? "crm" : "site"; }
   try { hist = JSON.parse(sessionStorage.getItem(STORE) || "[]") || []; } catch (e) { hist = []; }
-  function save() { try { sessionStorage.setItem(STORE, JSON.stringify(hist.slice(-30).map(function (m) { return { role: m.role, text: m.text, files: (m.files || []).slice(0,6) }; }))); } catch (e) {} }
+  function save() { if (desk && desk.saveShared(hist)) return; try { sessionStorage.setItem(STORE, JSON.stringify(hist.slice(-30).map(function (m) { return { role: m.role, text: m.text, files: (m.files || []).slice(0,6) }; }))); } catch (e) {} }
   function loadHistory() {
     return token().then(function (tk) {
       if (!tk) return hist;
@@ -911,7 +912,7 @@
     tedImageBox(message, url, "Ted", true);
     return true;
   }
-  function plain(el) { var c = el.cloneNode(true); [].forEach.call(c.querySelectorAll(".nda-say,.acts,a.go,.nda-mc,.nda-img,.ted-png"), function (x) { x.remove(); }); [].forEach.call(c.querySelectorAll("tr"), function (tr) { tr.appendChild(document.createTextNode(". ")); }); return c.textContent.replace(/[•✔📁📎🎤]/g, " ").replace(/\s+/g, " ").trim(); }
+  function plain(el) { var c = el.cloneNode(true); [].forEach.call(c.querySelectorAll(".tg-msg-actions,.nda-say,.acts,a.go,.nda-mc,.nda-img,.ted-png"), function (x) { x.remove(); }); [].forEach.call(c.querySelectorAll("tr"), function (tr) { tr.appendChild(document.createTextNode(". ")); }); return c.textContent.replace(/[•✔📁📎🎤]/g, " ").replace(/\s+/g, " ").trim(); }
   function speakLocal(text, btn) {
     try {
       var u = new SpeechSynthesisUtterance(text); u.lang = "bg-BG"; u.rate = 1;
@@ -1009,6 +1010,7 @@
   }
 
   function caseIntro(api, s) {
+    if (!curCase && desk && desk.paintShared(s)) return;
     if (curCase) {
       if (s && s.intro0) s.intro0(api);
       var w = api.add("a", "📁 Казус <b>" + esc(curCase.title) + "</b> – зареждам паметта…", "wait");
@@ -1077,7 +1079,7 @@
       '<div class="row"><button type="button" class="pri" data-y' + (e.can_send ? "" : " disabled") + '>✅ Да, изпрати</button><button type="button" data-e>✏️ Промени</button></div>';
     c.querySelector("[data-y]").onclick = function () { [].forEach.call(c.querySelectorAll("button"), function (b) { b.disabled = true; }); onYes(); };
     c.querySelector("[data-e]").onclick = function () { onEdit(); };
-    var sb = w.querySelector(".nda-say"); w.insertBefore(c, sb || null);
+    var sb = w.querySelector(".nda-say"); w.insertBefore(c, w.querySelector(".tg-msg-actions") || sb || null);
   }
   /* CRM-only attachment workspace. Reads existing records; selection is staged in the composer. */
   var TED_HOUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 10 10-8 10 8M5 9v12h9M19 14v8M15 18h8M9 21v-7h5"/></svg>';
@@ -1232,15 +1234,17 @@
           return;
         }
         lastTry = voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
-        busy = true; ta.value = ""; ta.style.height = ""; var fs = files; files = []; showFiles();
+        busy = true; deskBusy = true; if(desk)desk.changed(); ta.value = ""; ta.style.height = ""; var fs = files; files = []; showFiles();
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
         var w = api.add("a", voice ? "Слушам" : "Мисля", "wait");
         var anyF = isN8n();
         var ctrl = new AbortController(), settled = false, runTaskId = null;
         window.__tedRunTask = function () { return runTaskId; };
+        function releaseRequest(){deskBusy=false;cancelDesk=null;if(desk)desk.changed();}
+        cancelDesk=function(){if(settled)return;if(runTaskId)runtimeControl(runTaskId,"stop").catch(function(){});ctrl.abort();fail("Заявката е прекъсната.");};
         var killer = setTimeout(function () { ctrl.abort(); fail("Заявката спря по време. Опитайте отново."); }, voice ? 120000 : 295000);
         function fail(msg, transcript) {
-          if (settled) return; settled = true; clearTimeout(killer);
+          if (settled) return; settled = true; clearTimeout(killer); releaseRequest();
           if (transcript) ub.innerHTML = "🎤 „" + esc(transcript) + "“";
           finishWait(w, esc((transcript ? "Чух: „" + transcript + "“. " : "") + (msg || "Грешка")) + retryHtml());
           var b = w.querySelector("[data-retry]"); if (b) b.onclick = function () { if (!lastTry || busy) return; if (lastTry.voice) go(lastTry.voice); else { ta.value = lastTry.text; files = lastTry.files.slice(); showFiles(); go(); } };
@@ -1253,6 +1257,7 @@
           /* в казус историята идва от паметта на сървъра – пращаме само текущото съобщение */
           var send = (curCase ? [] : hist.slice(-14).map(function (m) { return { role: m.role, text: m.text }; })).concat([cur]);
           return previewPromise.then(function(){return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal, onTask: function (id) { runTaskId = id; }, onEvent: function (ev, payload, acc) {
+            if (settled) return;
             if (ev === "token" && acc) { w.classList.remove("wait"); w.textContent = acc; followChat(); }
             if (ev === "approval" && payload && payload.approval) {
               var card = document.createElement("div"); card.className = "nda-ap"; card.setAttribute("data-approval", payload.approval.id);
@@ -1268,7 +1273,7 @@
             if (settled) return;
             clearTimeout(killer);
             if (!j || !j.ok) { fail((j && j.error) || "Грешка", j && j.transcript); return; }
-            settled = true;
+            settled = true; releaseRequest();
             w.classList.remove("wait"); busy = false;
             if (j.privateControl) {
               if (voice && j.transcript) ub.textContent = "🎤 „" + j.transcript + "“";
@@ -1298,6 +1303,7 @@
         }).catch(function (e) { fail(e && e.name === "AbortError" ? "Заявката спря по време. Опитайте отново." : ((e && e.message) || "Грешка")); });
       }
       el.querySelector(".snd").onclick = function () {
+        if(busy && cancelDesk){cancelDesk();return;}
         if (busy && window.__tedRunTask && window.__tedRunTask()) {
           runtimeControl(window.__tedRunTask(), "stop");
           return;
@@ -1362,9 +1368,13 @@
       function pickChat(mode) {
         var n8 = isN8n(); /* агентът в n8n: до 6 файла, и Word/Excel/аудио */
         var i = document.createElement("input"); i.type = "file"; i.multiple = true; i.accept = mode === "gallery" ? "image/*" : n8 ? "image/*,application/pdf,audio/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.odt,.ods,.rtf" : "image/*,application/pdf"; i.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(i);
+        if(mode==="camera"){i.multiple=false;i.accept="image/*";i.setAttribute("capture","environment");}
         i.onchange = function () { files = files.concat([].slice.call(i.files || [])).slice(0, n8 ? N8N_MAX_FILES : 3); i.remove(); showFiles(); }; i.click();
       }
+      el._pick=pickChat;
+      el._attach=stageProperty;
       el.querySelector(".att").onclick = function (e) {
+        if(desk){e.stopPropagation();desk.open("attach");return;}
         var up = embedded.filter(function (x) { return x.id === "upload"; })[0];
         if (!inCrmPath() && (!staffCtx || !up || !up.pick)) return pickChat();
         e.stopPropagation();
@@ -1525,9 +1535,10 @@
     add("a", "Модел: <b>" + esc(n8nModelName()) + "</b> – същите инструменти и възможности.");
   }
   function setSkill(s) {
+    if (deskBusy && desk) { desk.toast("Изчакай отговора или натисни „Спри“."); return; }
     skill = s; win.querySelector(".nda-skill span").textContent = skillLabel(s); list.innerHTML = "";
     var tb = win.querySelector(".nda-t b"); if (tb) tb.textContent = "Тед Асистент";
-    foot.innerHTML = s.footer ? s.footer() : ""; s.intro(api); if (s.bind) s.bind(api, foot);
+    foot.innerHTML = s.footer ? s.footer() : ""; s.intro(api); if (s.bind) s.bind(api, foot); if(desk)desk.changed();
   }
   function renderMenu() {
     var inCrm = inCrmPath();
@@ -1753,6 +1764,26 @@
       }
     }
     inboxStart();
+    if(inCrmPath() && !window.NDAshNoWidget){
+      const sheet=document.createElement("link");
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26d1";
+      const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
+      document.head.append(sheet);
+      Promise.all([import("/mobile/ted-desk.mjs?v=26d1"),styled]).then(function(parts){
+        desk=parts[0].mount({
+          initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
+          inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,gptSkill,
+          homeSkill,setSkill,openTedTool,setMode,MODES,openUi,embedded,skills,stopAll,followChat,
+          get skill(){return skill;},get history(){return hist;},get group(){return curCase;},
+          get busy(){return deskBusy;}, get model(){return modelId;},get mode(){return curMode;},
+          setHistory:function(data){hist=data;}, setCase:setCase,
+          chooseModel:function(id){prefs.crmEngine="site";setModel(id,true);if(skill!==chatSkill)setSkill(chatSkill);},
+          legacy:function(tab){setTab=tab;loadModels().then(function(){renderSettings();setBox.hidden=false;});},
+          close:closeChat
+        });
+        desk.init();
+      }).catch(function(){console.warn("Тед: разширеният изглед не се зареди.");});
+    }
   }
   /* the old desktop CRM (#/crm…) has its own assistant panel connected to the same API */
   function hideOnCrmRoute() { var crm = /^#\/crm/.test(location.hash || "") && !/\/mobile\/crm\//.test(location.pathname); fab.style.display = crm ? "none" : ""; if (crm) win.hidden = true; }
