@@ -98,3 +98,24 @@ test("invalid inputs and worker failure never return unreviewed content or raw O
   t.mock.method(require("tesseract.js"),"createWorker",async () => { throw Error("sensitive worker error"); });
   await assert.rejects(scrub([image]),{message:"photo_ocr_unavailable"});
 });
+test("gallery detection needs two matching reads and matching strokes on each individual photo",async()=>{
+  const {find}=require("../api/_property-imot-overlay.js");
+  const width=1600,height=900;
+  const samples=await Promise.all([true,true,true,false].map(async(overlay,n)=>{
+    const svg=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900">
+      <rect width="1600" height="900" fill="rgb(${110+n*8},${115+n*7},${110+n*6})"/>
+      ${overlay?'<text x="54" y="445" style="fill:#d42121;font-family:DejaVu Sans;font-size:42px;font-weight:bold;">0888881212</text>':''}</svg>`);
+    return {bytes:await sharp(svg).jpeg().toBuffer()};
+  }));
+  function worker(disagree){
+    let idx=0;
+    return {recognize:async()=>({data:{blocks:[{paragraphs:[{lines:[{
+      confidence:96,text:disagree?"088102125"+(idx++):"0888881212",bbox:{x0:27,y0:14,x1:467,y1:69}
+    }]}]}]}})};
+  }
+  const meta=samples.map(()=>({width,height}));
+  const boxes=await find(sharp,worker(false),samples,meta,"0888881212");
+  assert.deepEqual(boxes.map(b=>b?.matched||false),[true,true,true,false]);
+  assert.ok(!JSON.stringify(boxes).includes("0888881212"));
+  assert.deepEqual(await find(sharp,worker(true),samples,meta,""),[]);
+});

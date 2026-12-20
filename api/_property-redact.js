@@ -126,9 +126,18 @@ function candidates(blocks,found,pending) {
   }
 }
 
-async function redact(sharp,worker,image,meta,verified) {
+async function redact(sharp,worker,image,meta,verified,overlay) {
   const side = Math.min(1800,Math.max(1080,meta.width,meta.height));
-  const {data,info} = await sharp(image.bytes,options).rotate().flatten({background:"white"})
+  let pixels;
+  let input=sharp(image.bytes,options).rotate().flatten({background:"white"});
+  if(overlay){
+    pixels=await input.toColourspace("srgb").removeAlpha().raw().toBuffer().catch(invalid);
+    if(pixels.length!==meta.width*meta.height*3)invalid();
+    require("./_property-fill.js").erase(pixels,meta.width,meta.height,[overlay]);
+    input=sharp(pixels,{raw:{width:meta.width,height:meta.height,channels:3}});
+  }
+  // Always run the full-image checks, including on photos with a confirmed strip.
+  const {data,info} = await input
     .resize(side,side,{fit:"inside"}).toColourspace("srgb").removeAlpha().raw()
     .toBuffer({resolveWithObject:true}).catch(invalid);
   const {width,height} = info;
@@ -164,7 +173,7 @@ async function redact(sharp,worker,image,meta,verified) {
       return p.x0>=b.x0-margin && p.x1<=b.x1+margin && p.y0<b.y1 && p.y1>b.y0;
     })) uncertain();
   }
-  if (!found.length) return {image,changed:false,matched:false};
+  if (!found.length && !overlay) return {image,changed:false,matched:false};
   const overlays = found.map(b => {
     const pad = Math.max(3,Math.ceil((b.y1-b.y0)*.14));
     const left = Math.max(0,Math.floor((b.x0-pad)*meta.width/width));
@@ -174,7 +183,7 @@ async function redact(sharp,worker,image,meta,verified) {
     if (w*h > meta.width*meta.height*.20 || w <= 0 || h <= 0) uncertain();
     return {left,top,width:w,height:h,white:b.white};
   });
-  const pixels=await sharp(image.bytes,options).rotate().flatten({background:"white"})
+  pixels??=await sharp(image.bytes,options).rotate().flatten({background:"white"})
     .toColourspace("srgb").removeAlpha().raw().toBuffer().catch(invalid);
   if(pixels.length!==meta.width*meta.height*3)invalid();
   require("./_property-fill.js").erase(pixels,meta.width,meta.height,overlays);
@@ -182,10 +191,10 @@ async function redact(sharp,worker,image,meta,verified) {
     .toFormat(meta.format,meta.format === "png" ? {} : {quality:93}).toBuffer().catch(invalid);
   if (!bytes.length || bytes.length > 5000000) invalid();
   const output = {bytes,hash:hash(bytes),mime:image.mime,ext:image.ext};
-  return {image:output,changed:true,matched:!!verified && found.some(b=>b.verified===verified)};
+  return {image:output,changed:true,matched:!!verified && (overlay?.matched || found.some(b=>b.verified===verified))};
 }
 
-async function scrub(images,verifiedPhone,checkpoint) {
+async function scrub(images,verifiedPhone,checkpoint,site) {
   if (!Array.isArray(images) || !images.length || images.length > 40) invalid();
   let timer, worker, expired = false;
   const verified = phone(verifiedPhone);
@@ -201,11 +210,13 @@ async function scrub(images,verifiedPhone,checkpoint) {
     });
     if (expired) return worker.terminate();
     await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT,tessedit_char_whitelist:"0123456789+./() -",user_defined_dpi:"150"});
+    const strips=site==="www.imot.bg" ? await require("./_property-imot-overlay.js").find(
+      sharp,worker,images,meta,verified,checkpoint) : [];
     const output = [];
     let redacted = 0, matched = 0;
     for (let i=0;i<images.length;i++) {
       await checkpoint?.();
-      const r = await redact(sharp,worker,images[i],meta[i],verified);
+      const r = await redact(sharp,worker,images[i],meta[i],verified,strips[i]);
       output.push(r.image);
       if (r.changed) redacted++;
       if (r.matched) matched++;
