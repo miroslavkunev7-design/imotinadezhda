@@ -515,49 +515,6 @@ async function ordinaryHistory(win) {
   assert.ok(!contains(await list.innerText(),markers),"Dot visible in ordinary chat history");
 }
 
-async function commandCatalog(win,state) {
-  const page=win.page(), panel=win.locator('.tg-main');
-  const box=panel.locator('.nda-c textarea');
-  const card=page.getByRole('dialog',{name:'Команди на Тед'});
-  const before=state.commonTurns.length;
-  await submit(panel,'/COMMAND-CHEAT');
-  await card.waitFor();
-  assert.equal(await card.locator('summary').count(),0,'Overview leaked subsections');
-  await card.getByRole('button',{name:/Имоти/}).click();
-  assert.equal(await card.locator('summary').count(),7);
-  const position=await card.evaluate(e=>{
-    const r=e.getBoundingClientRect();
-    return {centered:Math.abs(r.left+r.width/2-innerWidth/2)<2, fits:r.top>=0&&r.bottom<=innerHeight+1,
-      noHorizontalScroll:e.scrollWidth<=e.clientWidth};
-  });
-  assert.deepEqual(position,{centered:true,fits:true,noHorizontalScroll:true});
-  if(process.env.TED_SHOTS && page.viewportSize().width===390) await card.screenshot({path:'/tmp/ted-command-cheat.png'});
-  await page.keyboard.press('Escape');
-  await card.waitFor({state:'detached'});
-  assert.equal(await box.evaluate(e=>document.activeElement===e),true);
-  assert.equal(await win.isVisible(),true,'Escape closed the chat');
-  await submit(panel,'command-cheat-imoti');
-  await card.waitFor();
-  assert.equal(await card.locator('.ted-cheat-tiles button').count(),7);
-  await card.getByRole('button',{name:'Затвори картата'}).click();
-  await submit(panel,'command-cheat-imoti-videa');
-  await card.waitFor();
-  assert.match(await card.locator('summary').innerText(),/Видеа/);
-  assert.equal(await card.locator('details[open]').count(),1);
-  await card.getByRole('button',{name:'Подготви в чата'}).first().click();
-  await card.waitFor({state:'detached'});
-  assert.match(await box.inputValue(),/property-video/);
-  await submit(panel,'command-cheat-snimki');
-  await card.waitFor();
-  assert.match(await card.locator('summary').innerText(),/Снимки/);
-  await page.keyboard.press('Escape');
-  await submit(panel,'command-cheat-nesashtestvuvasht');
-  await card.waitFor();
-  await card.getByText('Този раздел още не е наличен.',{exact:false}).waitFor();
-  await page.keyboard.press('Escape');
-  assert.equal(state.commonTurns.length,before,'Catalog command reached the assistant');
-}
-
 async function ordinary(win,state) {
   await nav(win,"home").click();
   await win.locator(".tg-private .nda-c").waitFor({state:"hidden"});
@@ -661,7 +618,6 @@ async function run(browser,[width,height]) {
     await page.goto(host+"/mobile/crm/crm-nachalo.html");
     let win=await start(page);
     await controls(win);
-    await commandCatalog(win,state);
     await more(win,"daily");
     await win.locator('.tdd-panel').getByText('Личен въпрос '+accounts[0].name).waitFor();
     assert.ok(!state.spaces.has(accounts[0].id+"/dot"),"Daily view forced onboarding");

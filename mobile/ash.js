@@ -1207,27 +1207,6 @@
         if (!voice && rec && rec.state === "recording") { mic.onclick(); return; }
         var text = ta.value.trim(); if (!voice && /^●\s*Записвам/.test(text)) { ta.value = ""; return; }
         if ((!text && !files.length && !voice) || busy) return;
-        var catalog = !voice && inCrmPath() && /^\/?command-cheat(?:-([a-z0-9]+(?:-[a-z0-9]+)*))?$/i.exec(text);
-        if (catalog) {
-          if (ta._tedCatalogLoading) return;
-          ta._tedCatalogLoading = true;
-          var current = function () { return ta.isConnected && win && !win.hidden; };
-          import("/mobile/ted-command-cheat.mjs").then(function (mod) {
-            return mod.openCatalog((catalog[1] || "").toLowerCase(), {
-              focusTarget: ta,
-              isCurrent: function () { return current() && ta.getClientRects().length > 0; },
-              onDraft: function (prompt) {
-                ta.value = prompt;
-                ta.dispatchEvent(new Event("input", { bubbles: true }));
-              }
-            });
-          }).then(function (opened) {
-            if (opened && ta.value.trim() === text) { ta.value = ""; ta.style.height = ""; }
-          }).catch(function () {
-            if (current()) api.add("a", "Картата с команди не се зареди. Опитайте отново. Заявката не е изпратена.");
-          }).finally(function () { ta._tedCatalogLoading = false; });
-          return;
-        }
         if (desk && !voice && (text.startsWith("/") || staffCtx && me.id==="chat") && desk.usePrivateCommand(text,files.length>0)) return;
         if (!voice && me.id !== "chatgpt" && staffCtx && !files.length && tedShortcut(text)) { ta.value = ""; ta.style.height = ""; return; }
         if (!voice && me.id === "chat" && !files.length && tedPhotoFollowup(text)) { ta.value = ""; ta.style.height = ""; return; }
