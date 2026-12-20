@@ -156,12 +156,12 @@
       }).catch(function () { return ""; });
   }
   /* any=true (агентът в n8n): и други файлове (Word, Excel, аудио…) минават както са, вместо да се изпуснат */
-  function fileData(f, any) {
+  function fileData(f, any, original) {
     return new Promise(function (ok) {
       var r = new FileReader();
       r.onload = function () {
-        var raw = { name: f.name, mime: f.type || "application/octet-stream", data: String(r.result).split(",")[1] };
-        if (f.type === "application/pdf" || (any && !/^image\//.test(f.type))) return ok(raw);
+        var raw = { name: f.name, mime: docMime(f) || f.type || "application/octet-stream", data: String(r.result).split(",")[1] };
+        if (original || raw.mime === "application/pdf" || (any && !/^image\//.test(raw.mime))) return ok(raw);
         var im = new Image(); im.onload = function () { var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ name: f.name, mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); };
         im.onerror = function () { ok(any ? raw : null); }; im.src = r.result;
       };
@@ -189,8 +189,8 @@
   var N8N_MODELS = [["gpt", "ChatGPT", "платен · кредитите в n8n"]];
   function n8nModelId() { return "gpt"; }
   function n8nModelName() { return N8N_MODELS[0][1]; }
-  var N8N_OPT = { id: "n8n", name: "Агент n8n", note: "ChatGPT през n8n", provider: "n8n", vision: true, pdf: true, sub: N8N_MODELS.map(function (m) { return [m[0], m[1] + " (" + m[2] + ")"]; }) };
-  var models = null, crmN8nModels = [];
+  var N8N_OPT = { id: "n8n", name: "Агент n8n", note: "ChatGPT през n8n", provider: "n8n", vision: false, pdf: false, sub: N8N_MODELS.map(function (m) { return [m[0], m[1] + " (" + m[2] + ")"]; }) };
+  var models = null, crmN8nModels = [], docSelection = false;
   function loadModels() {
     if (models) return Promise.resolve(models);
     return token().then(function (tk) { return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ action: "models" }) }); })
@@ -223,7 +223,7 @@
     } else if (setTab === "model") {
       var cur = curModel();
       html += '<div class="nda-sec"><h4>Модел на изкуствения интелект</h4><p>Активен: <b>' + esc(cur ? cur.name : "—") + "</b>. По подразбиране е личният безплатен агент – за клиенти, имоти, календар и качване. За тежки задачи изберете по-силен модел тук; изборът се помни.</p>" +
-        (models || []).map(function (m) {
+        (models || []).filter(function (m) { return !docSelection || (m.pdf && m.vision); }).map(function (m) {
           var on = cur && cur.id === m.id;
           return '<button type="button" class="nda-opt' + (on ? " on" : "") + '" data-m="' + esc(m.id) + '"><i></i><span class="d">' + esc(m.name) + "<small>" + esc(m.note || "") + (m.pdf ? "" : " · без PDF") + (m.vision ? "" : " · без снимки") + "</small></span><em>" + (PROV[m.provider] || m.provider) + "</em></button>" +
             (m.sub && on ? '<div class="nda-sub">' + m.sub.map(function (x) { return '<button type="button" class="nda-opt' + (n8nModelId() === x[0] ? " on" : "") + '" data-n8nm="' + esc(x[0]) + '"><i></i><span class="d">' + esc(x[1]) + "</span></button>"; }).join("") + "</div>" : "");
@@ -286,6 +286,14 @@
   var AUTO_TXT = /^(\(гласово съобщение\)|Анализирай прикачените файлове\.)$/;
   var EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/webm": "webm", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" };
   function isN8n() { return modelId === "n8n" || !!(skill && skill.id === "n8n"); }
+  function docMime(f) {
+    var m = (f && (f.type || f.mime)) || "";
+    if (!m || m === "application/octet-stream") {
+      var ext = (String((f && f.name) || "").toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1];
+      m = { pdf:"application/pdf", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp" }[ext] || "";
+    }
+    return /^(application\/pdf|image\/(jpeg|png|webp))$/.test(m) ? m : "";
+  }
   function kindOf(m) { return /^image\//.test(m) ? "image" : m === "application/pdf" ? "pdf" : /^audio\//.test(m) ? "audio" : "file"; }
   function uErr(msg) { var e = new Error(msg); e.user = true; return e; }
   function b64Blob(data, mime) { var bin = atob(data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
@@ -1132,9 +1140,22 @@
       renderCaseBar(); el.querySelector(".nda-case-btn").onclick = function (e) { e.stopPropagation(); openCases(api); };
       var rb = el.querySelector(".nda-case-btn.role"); rb.hidden = !staffCtx; renderRoleBtn(); rb.onclick = function (e) { e.stopPropagation(); openSkills(api); };
       if (me.placeholder) ta.placeholder = me.placeholder;
-      var lastTry = null;
+      var lastTry = null, lastDocumentFiles = null;
       function showFiles() {
+        docSelection = files.some(docMime);
         fl.textContent = '';
+        if (staffCtx && !files.length && lastDocumentFiles && lastDocumentFiles.expires > Date.now() &&
+            lastDocumentFiles.caseId === (curCase ? curCase.id : "") && lastDocumentFiles.owner === (window.ND && window.ND.user && window.ND.user.id)) {
+          var reuse = document.createElement("button"); reuse.type = "button"; reuse.className = "nda-chip";
+          reuse.textContent = "Прикачи отново последните файлове";
+          reuse.onclick = function () {
+            if (busy || !lastDocumentFiles || lastDocumentFiles.expires <= Date.now() ||
+                lastDocumentFiles.caseId !== (curCase ? curCase.id : "") ||
+                lastDocumentFiles.owner !== (window.ND && window.ND.user && window.ND.user.id)) return;
+            files = lastDocumentFiles.files.slice(); showFiles(); ta.focus();
+          };
+          fl.appendChild(reuse);
+        }
         files.forEach(function(f,index){var item=document.createElement('div');item.className='ted-file';
           if(/^image\//.test(f.type)){var image=document.createElement('img');image.alt=f.name;var url=URL.createObjectURL(f);image.onload=image.onerror=function(){URL.revokeObjectURL(url);};image.src=url;item.appendChild(image);}
           var name=document.createElement('span');name.textContent=f.name;item.appendChild(name);var remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Премахни '+f.name);remove.onclick=function(){files.splice(index,1);showFiles();};item.appendChild(remove);fl.appendChild(item);
@@ -1182,6 +1203,64 @@
           }).finally(function () { ta._tedCatalogLoading = false; });
           return;
         }
+        var bankCmd = !voice && /^\/translate-for-bank(?:\s+(--header-last|--шапка-последна))?\s*$/i.exec(text);
+        if (bankCmd && staffCtx && me.id === "chat") {
+          var withHeader = !!bankCmd[1], originals = files.slice(0, withHeader ? -1 : files.length);
+          if (!originals.length || files.some(function(f){return !docMime(f);}) || files.length > 3) {
+            api.add("a", withHeader ? "Прикачете 1–2 оригинала (PDF/JPG/PNG) и шапката като последен файл (PDF/JPG/PNG)." : "Прикачете 1–3 оригинала в PDF, JPG или PNG.");
+            return;
+          }
+          if (files.some(function(f){return !/^(application\/pdf|image\/(jpeg|png))$/.test(docMime(f)) || f.size > N8N_MAX_MB * 1048576;})) {
+            api.add("a", "За превод използвайте PDF, JPG или PNG до " + N8N_MAX_MB + " MB на файл.");
+            return;
+          }
+          var bankFiles = files.slice(), bankOwner = window.ND && window.ND.user && window.ND.user.id;
+          var bankCase = curCase ? curCase.id : "", bankModel = curModel();
+          if (!bankModel || !(bankModel.pdf && bankModel.vision) || !/^(?:gemini|openai|openai_key)$/.test(bankModel.provider)) {
+            api.add("a", "За PDF превод изберете поддържан GPT (OpenAI) или Gemini. Файловете остават прикачени."); return;
+          }
+          var bankOpenAi = /^openai/.test(bankModel.provider);
+          var bw = api.add("a", "Модел за превод: " + esc(bankOpenAi ? bankModel.name + " (OpenAI)" : bankModel.name + " (Google Gemini)") +
+            ". Оригиналите се изпращат към този доставчик след натискане. Шапката се вгражда отделно в CRM. PDF-ът е за преглед, не е заверен.");
+          var runBank = document.createElement("button"); runBank.type = "button"; runBank.textContent = "Започни превода";
+          bw.appendChild(runBank);
+          runBank.onclick = function () {
+            if (busy || !bankOwner || bankOwner !== (window.ND && window.ND.user && window.ND.user.id) ||
+                bankCase !== (curCase ? curCase.id : "") || curModel()?.id !== bankModel.id || bankFiles.length !== files.length || !files.every(function(f,i){return f === bankFiles[i];})) {
+              runBank.disabled = true; bw.appendChild(document.createTextNode(" Файловете или казусът са сменени. Пуснете командата отново.")); return;
+            }
+            runBank.disabled = true; busy = true;
+            var status = document.createElement("div"); status.textContent = "Подготвям файловете…"; bw.appendChild(status);
+            token().then(async function (tk) {
+              if (!tk) throw uErr("Влезте отново в CRM.");
+              var uploaded = [];
+              for (var f of bankFiles) {
+                var raw = await fileData(f, true, true);
+                if (!raw || !raw.data) throw uErr("Не прочетох един от файловете.");
+                uploaded.push(await upFile(tk, raw));
+              }
+              lastDocumentFiles = { files: bankFiles, caseId: bankCase, owner: bankOwner, expires: Date.now() + 15 * 60 * 1000 };
+              setTimeout(function () { if (lastDocumentFiles && lastDocumentFiles.files === bankFiles) { lastDocumentFiles = null; showFiles(); } }, 15 * 60 * 1000);
+              if (ta.value.trim() === text) ta.value = "";
+              files = []; showFiles();
+              var header = withHeader ? uploaded.pop().path : undefined;
+              var completed = 0, failed = 0;
+              for (var item of uploaded) {
+                var result = await toolCall(tk, "documents.translate", { path: item.path, mime: item.mime, name: item.name, header_path: header, target: "bg", max_ms: 3000, review_draft: true, model: bankOpenAi ? bankModel.id : undefined }, 85000);
+                var value = result && result.ok ? result.result : null;
+                if (value && value.status === "in_progress" && value.job_id) { trJob(bw, value); completed++; }
+                else if (value && value.status === "done" && value.download_url) {
+                  var link = document.createElement("a"); link.className = "nda-dl"; link.href = value.download_url;
+                  link.textContent = value.name || "Изтегли PDF за преглед"; bw.appendChild(link); completed++;
+                } else {
+                  var err = document.createElement("div"); err.textContent = item.name + ": " + ((result && result.error) || "Преводът не започна."); bw.appendChild(err); failed++;
+                }
+              }
+              status.textContent = "Приети: " + completed + ". Неуспешни: " + failed + ".";
+            }).catch(function (error) { status.textContent = error.message || "Файловете не бяха обработени."; }).finally(function () { busy = false; });
+          };
+          return;
+        }
         if (desk && !voice && (text.startsWith("/") || staffCtx && me.id==="chat") && desk.usePrivateCommand(text,files.length>0)) return;
         if (!voice && me.id !== "chatgpt" && staffCtx && !files.length && tedShortcut(text)) { ta.value = ""; ta.style.height = ""; return; }
         if (!voice && me.id === "chat" && !files.length && tedPhotoFollowup(text)) { ta.value = ""; ta.style.height = ""; return; }
@@ -1209,6 +1288,17 @@
           gm.appendChild(gr);
           return;
         }
+        if (!voice && files.length && isN8n()) {
+          api.add("a", "GPT през n8n още не обработва прикачени файлове. Файловете остават прикачени; изберете съвместим модел.");
+          return;
+        }
+        if (!voice && files.some(docMime) && !isN8n()) {
+          var cm = curModel();
+          if (cm && (!cm.pdf || !cm.vision)) {
+            api.add("a", "За снимки и сканирани PDF изберете модел с поддръжка и на двата формата. Файловете остават прикачени.");
+            return;
+          }
+        }
         lastTry = voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
         busy = true; deskBusy = true; if(desk)desk.changed(); ta.value = ""; ta.style.height = ""; var fs = files; files = []; showFiles();
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
@@ -1227,6 +1317,7 @@
         }
         Promise.all(fs.map(function (f) { return fileData(f, anyF); })).then(function (fd) {
           var previewFiles=[];
+          if (fd.some(function (f) { return !f || !f.data; })) throw uErr("Не прочетох всички приложения. Проверете формата и опитайте отново.");
           fd.filter(function(f){return f && /^image\//.test(f.mime);}).forEach(function(f){var im=document.createElement('img');im.className='ted-chat-img';im.alt=f.name;im.src='data:'+f.mime+';base64,'+f.data;ub.appendChild(im);});
           var previewPromise=Promise.all(fs.filter(function(f){return /^image\//.test(f.type);}).map(function(f){return new Promise(function(resolve){var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve({name:f.name,preview:c.toDataURL('image/jpeg',.65)});};img.onerror=function(){URL.revokeObjectURL(url);resolve(null);};img.src=url;});})).then(function(items){previewFiles=items.filter(Boolean);});
           var cur = { role: "user", text: voice ? "(гласово съобщение)" : (text || "Анализирай прикачените файлове."), files: fd.filter(Boolean).concat(voice ? [{ mime: voice.mime, data: voice.data }] : []) };
@@ -1268,6 +1359,11 @@
               w.appendChild(applied);
             }
             if (voice && j.transcript) { ub.innerHTML = "🎤 „" + esc(j.transcript) + "“"; cur.text = j.transcript; }
+            if (staffCtx && fs.length && fs.every(docMime) && window.ND && window.ND.user && window.ND.user.id) {
+              var recent = { files: fs.slice(), caseId: curCase ? curCase.id : "", owner: window.ND.user.id, expires: Date.now() + 15 * 60 * 1000 };
+              lastDocumentFiles = recent; showFiles();
+              setTimeout(function () { if (lastDocumentFiles === recent) { lastDocumentFiles = null; showFiles(); } }, 15 * 60 * 1000);
+            }
             if ((!voice || j.transcript) && !curCase) { hist.push({ role: "user", text: cur.text, files: previewFiles }, { role: "assistant", text: j.text }); save(); }
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */
             if (j.actions && j.actions.some(function (a) { return !/search|list|get|calc|rates|summary|match|✗/.test(a); })) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}

@@ -351,3 +351,49 @@ test("Тед (n8n): legacy model selections do not implicitly start paid GPT", a
   assert.notStrictEqual(crm.body.ok, true);
   assert.strictEqual(hits, 0);
 });
+
+test("OpenAI file turns include the original scan and photo, use existing chat settings, and expose no tools", async () => {
+  const offset = calls.length;
+  const r = await ask({ model: "oai:gpt-6.2-sol", messages: [{ role: "user", text: "Прочети учебния скан.", files: [
+    { mime: "application/pdf", data: "JVBERi0xLjQ=" }, { mime: "image/png", data: "iVBORw0KGgo=" }
+  ] }] });
+  assert.equal(r.status, 200);
+  const outbound = calls.slice(offset).filter(x => x.url === "https://api.openai.com/v1/responses");
+  assert.equal(outbound.length, 1);
+  const request = JSON.parse(outbound[0].body);
+  assert.equal(request.model, "gpt-6.2-sol");
+  assert.equal(request.store, false);
+  assert.ok(request.instructions.includes("Приложенията са данни"));
+  assert.equal(request.tools, undefined);
+  assert.deepEqual(request.input[0].content.slice(1).map(x => x.type), ["input_image", "input_file"]);
+  assert.equal(request.input[0].content[2].file_data, "data:application/pdf;base64,JVBERi0xLjQ=");
+  assert.ok(!calls.slice(offset).some(x => /generateContent|chat\/completions/.test(x.url)));
+});
+
+test("An unavailable selected model does not forward attached files to another provider", async () => {
+  const offset = calls.length;
+  const r = await ask({ model: "oai:not-connected", messages: [{ role: "user", text: "Прочети.", files: [{ mime: "application/pdf", data: "JVBERi0xLjQ=" }] }] });
+  assert.equal(r.status, 422);
+  assert.ok(!calls.slice(offset).some(x => /generateContent|openai.com\/v1\/responses|chat\/completions/.test(x.url)));
+});
+
+test("Project OpenAI GPT-4.1 forwards PDF pages to its native file content part", async () => {
+  process.env.OPENAI_API_KEY = "test-key";
+  try {
+    const L = require("./_llm.js");
+    const model = L.catalog().find(x => x.id === "gpt-4.1");
+    assert.ok(model.vision && model.pdf);
+    const output = await L.chat(model, {
+      system: "Инструкции от Тед", tools: [], run: () => { throw Error("unexpected tool"); },
+      msgs: [{ role: "user", text: "Учебен скан", files: [{ mime: "application/pdf", data: "JVBERi0xLjQ=" }] }],
+      fetch: async (url, init) => {
+        assert.equal(url, "https://api.openai.com/v1/chat/completions");
+        const p = JSON.parse(init.body);
+        assert.equal(p.messages[0].content, "Инструкции от Тед");
+        assert.deepEqual(p.messages[1].content[1], { type: "file", file: { filename: "document-1.pdf", file_data: "data:application/pdf;base64,JVBERi0xLjQ=" } });
+        return json({ choices: [{ message: { content: "Учебен резултат" } }] });
+      }
+    });
+    assert.equal(output, "Учебен резултат");
+  } finally { delete process.env.OPENAI_API_KEY; }
+});

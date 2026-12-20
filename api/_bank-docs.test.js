@@ -129,6 +129,59 @@ const STATEMENT = [
     gemImpl = prev; assert.strictEqual(r.heading, "Превод от испански на български език");
   });
 
+  await t("Сканиран PDF и отделна шапка дават незаверен PDF за преглед", async () => {
+    const env = makeCtx(), previous = gemImpl;
+    const { PNG } = require("./_vendor/pngjs/lib/png.js");
+    const png = new PNG({ width: 20, height: 20 }); png.data.fill(255);
+    const pdf = await PDFLib.PDFDocument.create();
+    pdf.addPage().drawImage(await pdf.embedPng(PNG.sync.write(png)), { width: 20, height: 20 });
+    const path = env.put("ted-chat/2026-12/scan.pdf", Buffer.from(await pdf.save()));
+    const header_path = env.put("ted-chat/2026-12/review-header.pdf", await textPages(["УЧЕБНА ШАПКА"]));
+    gemImpl = async (arg) => {
+      assert.ok(arg.parts.some(p => p.inline_data?.mime_type === "application/pdf"), "image-only page must be sent to vision");
+      return JSON.stringify({ source_language: "nl", pages: [{ n: 1, text: "Учебен превод 21,05" }] });
+    };
+    try {
+      const job = await call(env, "documents.translate", { path, mime: "application/pdf", header_path, review_draft: true, max_ms: 3000 });
+      assert.equal(job.status, "in_progress");
+      const r = await call(env, "documents.translate", { job_id: job.job_id, max_ms: 80000 });
+      const ex = await BANK.pdfPages(env.files.get(r.path));
+      assert.ok(ex.pages.every(p => p.text.includes("УЧЕБНА ШАПКА") && p.text.includes("НЕ Е ЗАВЕРЕН")));
+      assert.match(ex.pages[0].text, /Учебен превод 21,05/);
+      assert.ok(ex.pages.every(p => !p.text.includes("ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА")));
+      await assert.rejects(call(env, "documents.translate", { path, header_path: "ted-chat/2026-12/missing.pdf" }), /Шапката не се отвори/);
+    } finally { gemImpl = previous; }
+  });
+
+  await t("Избраният OpenAI модел работи със снимка и спира при лимит без Gemini", async () => {
+    const OAI = require("./_openai.js"), fetchBefore = OAI._test.deps.fetch;
+    const before = gemCalls.length;
+    const { PNG } = require("./_vendor/pngjs/lib/png.js"); const p = new PNG({ width: 20, height: 20 }); p.data.fill(255);
+    let requests = 0, exhausted = false;
+    process.env.OPENAI_API_KEY = "test-key";
+    OAI._test.deps.fetch = async (url, init) => {
+      requests++;
+      assert.equal(url, "https://api.openai.com/v1/responses");
+      const b = JSON.parse(init.body);
+      assert.equal(b.model, "gpt-4.1"); assert.equal(b.store, false);
+      assert.equal(b.input[0].content[0].type, "input_image");
+      assert.ok(!b.tools);
+      if (exhausted) return new Response(JSON.stringify({ error: { code: "insufficient_quota", message: "no credits" } }), { status: 429 });
+      return new Response(JSON.stringify({ status: "completed", output_text: JSON.stringify({ source_language: "nl", text: "Учебен превод 21,05" }) }), { status: 200 });
+    };
+    try {
+      const env = makeCtx();
+      const path = env.put("ted-chat/2026-12/test-gpt.png", PNG.sync.write(p));
+      const r = await call(env, "documents.translate", { path, mime: "image/png", review_draft: true, model: "gpt-4.1" });
+      assert.equal(r.status, "done");
+      assert.match((await BANK.pdfPages(env.files.get(r.path))).pages[0].text, /Учебен превод 21,05/);
+      exhausted = true;
+      await assert.rejects(call(env, "documents.translate", { path, mime: "image/png", review_draft: true, model: "gpt-4.1" }), e => e.status === 429);
+      assert.equal(requests, 2);
+      assert.equal(gemCalls.length, before);
+    } finally { OAI._test.deps.fetch = fetchBefore; delete process.env.OPENAI_API_KEY; }
+  });
+
   await t("F1 разпознаване на извлечение: сборовете съвпадат с общите суми; правилата за разход", async () => {
     const ex = await BANK.pdfPages(await textPages(STATEMENT)); const st = FIN.parseStatement(ex.pages);
     assert.strictEqual(st.rows.length, 8); assert.ok(st.check.ok, JSON.stringify(st.check));

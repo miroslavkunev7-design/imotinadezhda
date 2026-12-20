@@ -129,6 +129,7 @@ async function translateStep(deps, job, info, budgetMs, opts) {
   const todo = []; for (let n = 1; n <= job.total; n++) if (!job.done[n]) todo.push(n);
   if (!todo.length) return job;
   if (info.kind === "image") {
+    if (job.review_draft && left() < 26000) return job;
     const r = await translateImage(deps, info, job.target); if (!r.text.trim()) throw Object.assign(new Error("Преводът не върна страници"), { status: 502 }); job.done[1] = r.text; String(r.lang).split(/[,\s]+/).forEach((l) => l && addLang(job, l)); return job;
   }
   /* На вълни: няколко части се превеждат едновременно (o.concurrency), всяка с времето на една AI заявка (o.aiMs).
@@ -157,6 +158,8 @@ async function translateStep(deps, job, info, budgetMs, opts) {
         if (r.missing.length) job.warnings.push("Страници без превод след 2 опита: " + r.missing.join(", "));
         if (r.numbers_missing.length > 1) job.warnings.push("Стр. " + chunk.map((p) => p.n).join(",") + ": провери числа " + r.numbers_missing.slice(0, 8).join(", "));
       });
+      const exhausted = o.stopOnQuota && errors.find(e => e?.status === 429);
+      if (exhausted) throw exhausted;
       if (res.every((s) => s.status !== "fulfilled")) break; /* цялата вълна падна (лимит/мрежа) – не хабим времето */
     }
     chunks.forEach((c) => todo.unshift(...c.map((p) => p.n)));
@@ -197,7 +200,7 @@ async function renderTranslation(job, opts) {
     try {
       if (o.header.kind === "pdf") { const [e] = await doc.embedPdf(o.header.buf, [0]); header = { e, pdf: true }; }
       else { const real = o.header.buf[0] === 0x89 ? "png" : "jpg"; header = { e: real === "png" ? await doc.embedPng(o.header.buf) : await doc.embedJpg(o.header.buf) }; }
-    } catch (e) { header = null; }
+    } catch (e) { if (o.requireHeader) throw Object.assign(new Error("Шапката не може да се вгради в PDF."), { status: 422 }); header = null; }
   }
   const pages = []; let page, y;
   const newPage = () => {
@@ -210,6 +213,10 @@ async function renderTranslation(job, opts) {
     page.drawRectangle({ x: ML, y: by - 16, width: W - ML - MR, height: 16, color: PDFLib.rgb(0.93, 0.36, 0.11) });
     const bw = bold.widthOfTextAtSize(band, 8.5); page.drawText(band, { x: (W - bw) / 2, y: by - 11.5, size: 8.5, font: bold, color: PDFLib.rgb(1, 1, 1) });
     y = by - 30;
+    if (o.reviewDraft) {
+      page.drawText("ПРОЕКТ ЗА ПРЕГЛЕД • НЕ Е ЗАВЕРЕН", { x: ML, y: y, size: 8, font: bold, color: grey });
+      y -= 13;
+    }
   };
   const wrap = (txt, font, size, width) => {
     const out = []; let cur = "";
@@ -254,7 +261,7 @@ async function renderTranslation(job, opts) {
     y -= 26;
     line("Дата: ............................      Преводач: .............................................      Подпис: ............................", reg, 10);
   };
-  decl();
+  if (!o.reviewDraft) decl();
   const total = pages.length, title = o.title || job.name || "Превод";
   pages.forEach((p, i) => {
     p.drawText(title.slice(0, 80), { x: ML, y: 22, size: 7.5, font: reg, color: grey });

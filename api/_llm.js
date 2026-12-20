@@ -27,12 +27,14 @@ function parseList(s, def) {
   const items = (src ? src.split(",") : def).map((x) => String(x).trim()).filter(Boolean).map((x) => { const p = x.split("|"); return { id: p[0].trim(), name: (p[1] || p[0]).trim(), note: (p[2] || "").trim() }; });
   return items;
 }
+// Only advertise visual PDF support for explicitly known vision-capable OpenAI families.
+const openAiVisual = (id) => /^(?:gpt-4\.1(?:-mini|-nano)?|gpt-4o(?:-mini)?|gpt-6(?:-luna|\.1-terra|\.2-(?:sol|astra)))(?:-\d{4}-\d{2}-\d{2})?$/.test(String(id || ""));
 /* Каталог: само доставчиците, за които има ключ */
 function catalog() {
   const out = [];
   /* Gemini: псевдонимите „-latest“ сочат винаги най-новия модел; реалният модел се избира автоматично от _gem.js (ListModels) */
   if (E("GEMINI_API_KEY") || E("GOOGLE_GENERATIVE_AI_API_KEY")) parseList(E("GEMINI_MODELS"), ["gemini-flash-lite-latest|Тед – личен безплатен агент (Gemini Flash)|по подразбиране: клиенти, имоти, календар, качване; свърши ли лимитът – сам минава на безплатния Gemini Flash", "gemini-flash-latest|Gemini Flash (безплатен) – по-силен|за по-тежки задачи; свърши ли лимитът – сам минава на Flash Lite"]).forEach((m) => out.push(Object.assign({ provider: "gemini", vision: true, pdf: true }, m)));
-  if (E("OPENAI_API_KEY")) parseList(E("OPENAI_MODELS"), ["gpt-4.1-mini|ChatGPT 4.1 mini|бърз и евтин", "gpt-4.1|ChatGPT 4.1|по-силен"]).forEach((m) => out.push(Object.assign({ provider: "openai", vision: true, pdf: false }, m)));
+  if (E("OPENAI_API_KEY")) parseList(E("OPENAI_MODELS"), ["gpt-4.1-mini|ChatGPT 4.1 mini|бърз и евтин", "gpt-4.1|ChatGPT 4.1|по-силен"]).forEach((m) => out.push(Object.assign({ provider: "openai", vision: openAiVisual(m.id), pdf: openAiVisual(m.id) }, m)));
   if (E("XAI_API_KEY")) parseList(E("XAI_MODELS"), ["grok-3-mini|Grok 3 mini|бърз и евтин", "grok-4|Grok 4|по-силен"]).forEach((m) => out.push(Object.assign({ provider: "xai", vision: true, pdf: false }, m)));
   if (E("ANTHROPIC_API_KEY")) parseList(E("ANTHROPIC_MODELS"), ["claude-sonnet-4-5|Claude Sonnet 4.5|много добър за текст и документи", "claude-haiku-4-5|Claude Haiku 4.5|бърз"]).forEach((m) => out.push(Object.assign({ provider: "anthropic", vision: true, pdf: true }, m)));
   if (E("OPENROUTER_API_KEY")) parseList(E("OPENROUTER_MODELS"), ["meta-llama/llama-3.3-70b-instruct:free|Llama 3.3 70B (OpenRouter)|безплатен, без снимки"]).forEach((m) => out.push(Object.assign({ provider: "openrouter", vision: false, pdf: false }, m)));
@@ -55,7 +57,7 @@ async function userModels(uid, opts) {
   if (o.keys) { o.keys.openai = oai ? (oai.error ? "error" : "connected") : "off"; o.keys.anthropic = ant ? (ant.error ? "error" : "connected") : "off"; }
   const withKey = (x, key) => { Object.defineProperty(x, "key", { value: key, enumerable: false }); return x; };
   const out = [];
-  if (oai && oai.key) OAI.catalogFor(oai).forEach((m) => out.push(withKey(Object.assign({ provider: OAI.PROVIDER, vision: true, pdf: false, group: OAI.GROUP }, m), oai.key)));
+  if (oai && oai.key) OAI.catalogFor(oai).forEach((m) => out.push(withKey(Object.assign({ provider: OAI.PROVIDER, vision: openAiVisual(m.api), pdf: openAiVisual(m.api), group: OAI.GROUP }, m), oai.key)));
   if (ant && ant.key) ANT.catalogFor(ant).forEach((m) => out.push(withKey(Object.assign({ provider: ANT.PROVIDER, vision: true, pdf: true, group: ANT.GROUP }, m), ant.key)));
   return out;
 }
@@ -162,14 +164,15 @@ async function chatCore(model, opts) {
     const input = msgs.map((m) => {
       if (m.role === "assistant") return { role: "assistant", content: m.text || "(без текст)" };
       const imgs = (m.files || []).filter((f) => /^image\/(jpeg|png|webp|gif)$/.test(f.mime)), pdfs = (m.files || []).filter((f) => f.mime === "application/pdf");
-      let text = m.text || "(без текст)"; if (pdfs.length) text += "\n(прикачен PDF – този модел не го чете тук; за PDF ползвайте analyze_image или Gemini)";
-      return { role: "user", content: [{ type: "input_text", text }].concat(imgs.map((f) => ({ type: "input_image", image_url: dataUrl(f) }))) };
+      return { role: "user", content: [{ type: "input_text", text: m.text || "(без текст)" },
+        ...imgs.map((f) => ({ type: "input_image", image_url: dataUrl(f) })),
+        ...pdfs.map((f,i) => ({ type: "input_file", filename: "document-" + (i + 1) + ".pdf", file_data: dataUrl(f) }))] };
     });
     const otools = tools.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: toSchema(t.parameters) || { type: "object", properties: {} }, strict: false }));
     const sid = opts.uid ? OAI.safetyId(opts.uid) : "";
     for (let step = 0; step < maxSteps; step++) {
       const last = stop(step) && step > 0; if (last) input.push({ role: "user", content: STOP });
-      const body = Object.assign({ model: model.api || model.id, instructions: system, input, store: false, include: ["reasoning.encrypted_content"], reasoning: { effort: model.effort || "low" }, max_output_tokens: 8000 }, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }, sid ? { safety_identifier: sid } : {});
+      const body = Object.assign({ model: model.api || model.id, instructions: system, input, store: false, ...(!openAiVisual(model.api || model.id) || /^gpt-6/.test(model.api || model.id) ? { include: ["reasoning.encrypted_content"], reasoning: { effort: model.effort || "low" } } : {}), max_output_tokens: 8000 }, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }, sid ? { safety_identifier: sid } : {});
       let j;
       try { j = await OAI.call(model.key, "/responses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: Math.max(5000, deadline - Date.now()), what: model.name, fetch: opts.fetch }); }
       catch (e) { const er = new Error(e.message); er.quota = !!e.quota; er.oai = e.code || "error"; throw er; }
@@ -230,7 +233,7 @@ async function chatCore(model, opts) {
   const headers = { "Content-Type": "application/json", Authorization: "Bearer " + key }; if (model.provider === "openrouter") { headers["HTTP-Referer"] = "https://imotinadezhda.bg"; headers["X-Title"] = "Имоти Надежда – Тед"; }
   const conv = [{ role: "system", content: system }].concat(msgs.map((m) => {
     const imgs = (m.files || []).filter((f) => /^image\/(jpeg|png|webp|gif)$/.test(f.mime)), pdfs = (m.files || []).filter((f) => f.mime === "application/pdf");
-    if (opts.privateTurn && model.provider === "openai" && model.vision && pdfs.length && m.role === "user") {
+    if (model.provider === "openai" && model.pdf && pdfs.length && m.role === "user") {
       return { role:"user", content:[
         {type:"text",text:m.text || "Прегледай приложения PDF."},
         ...imgs.map(f=>({type:"image_url",image_url:{url:dataUrl(f)}})),
@@ -245,7 +248,7 @@ async function chatCore(model, opts) {
   for (let step = 0; step < maxSteps; step++) {
     const last = stop(step) && step > 0; if (last) conv.push({ role: "user", content: STOP });
     const payload = JSON.stringify(Object.assign({ model: model.id, messages: conv, temperature }, last || !otools.length ? {} : { tools: otools, tool_choice: "auto" }));
-    let r = await fetch(base + "/chat/completions", { method: "POST", headers, body: payload });
+    let r = await (opts.fetch || fetch)(base + "/chat/completions", { method: "POST", headers, body: payload });
     /* AI Gateway: ако старият ключ е невалиден, опитваме с OIDC токена на проекта */
     if (model.provider === "gateway" && (r.status === 401 || r.status === 403) && E("VERCEL_OIDC_TOKEN") && headers.Authorization !== "Bearer " + E("VERCEL_OIDC_TOKEN")) { headers.Authorization = "Bearer " + E("VERCEL_OIDC_TOKEN"); r = await fetch(base + "/chat/completions", { method: "POST", headers, body: payload }); }
     const j = await r.json().catch(() => ({})); if (!r.ok) { const er = new Error(String((j.error && (j.error.message || j.error)) || "HTTP " + r.status)); er.quota = r.status === 429 || r.status === 402; throw er; }
