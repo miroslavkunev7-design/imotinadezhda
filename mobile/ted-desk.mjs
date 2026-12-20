@@ -53,6 +53,25 @@ export function mount(bridge) {
   const el=(x,s)=>x.querySelector(s);
   function fresh(projectId=''){return {id:uuid(),title:'Нов чат',projectId,at:Date.now(),messages:[]}}
   const roles=['🌙','🌊','🌿','🦊','🐼','🦉','🐳','🐺'];
+  // Bottom navigation has its own artwork. Profile images still belong to the chat.
+  const dockArt={
+    dot:`<defs>
+      <radialGradient id="tg-cloud-pearl" cx="39%" cy="20%" r="83%">
+        <stop stop-color="#fff"/><stop offset=".52" stop-color="#f8fcff"/><stop offset=".8" stop-color="#cee3fb"/><stop offset="1" stop-color="#94add9"/>
+      </radialGradient></defs>
+      <path d="M10 26.4a7.3 7.3 0 0 1-1.6-14.5A10 10 0 0 1 27.8 13a6.8 6.8 0 0 1-.7 13.5c-1.7 0-3-.4-4.1-1.1a9.5 9.5 0 0 1-11.3.6Z" fill="url(#tg-cloud-pearl)" stroke="#7793c0" stroke-width="1"/>
+      <path d="M11 12.5c.9-3.1 3.6-5.3 7.2-5.3M5.2 18.6c.4-2.1 2.2-3.6 4.4-3.8" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/>
+      <g fill="#382737"><rect x="13" y="15.3" width="2.7" height="5.3" rx="1.35"/><rect x="20.1" y="15.3" width="2.7" height="5.3" rx="1.35"/></g>`,
+    home:`<defs><linearGradient id="tg-roof" x2=".3" y2="1"><stop stop-color="#ffabb0"/><stop offset=".42" stop-color="#c53955"/><stop offset="1" stop-color="#741730"/></linearGradient>
+      <linearGradient id="tg-stone" x2=".4" y2="1"><stop stop-color="#f3c48f"/><stop offset=".44" stop-color="#fffdf7"/><stop offset="1" stop-color="#e4bc96"/></linearGradient></defs>
+      <path fill="url(#tg-stone)" stroke="#98654a" d="M6 15 18 5l12 10v12a2.3 2.3 0 0 1-2.3 2.3H8A2 2 0 0 1 6 27Z"/>
+      <path fill="url(#tg-roof)" stroke="#7d1533" d="M2.8 15.6 16 3.8a3.1 3.1 0 0 1 4 0l13.2 11.8c1.7 1.8-.6 4.3-2.6 3.1L18 8.3 5.4 18.7c-2 1.3-4.3-1.2-2.6-3.1Z"/>
+      <path d="M14 29v-8a4 4 0 0 1 8 0v8" fill="#79243a"/><circle cx="20" cy="24" r=".9" fill="#ffe4ae"/>`,
+    more:`<defs><radialGradient id="tg-garnet" cx="32%" cy="19%" r="82%"><stop stop-color="#ffbdc9"/><stop offset=".5" stop-color="#be3358"/><stop offset="1" stop-color="#710e30"/></radialGradient>
+      <radialGradient id="tg-gold" cx="32%" cy="19%" r="82%"><stop stop-color="#fffbe4"/><stop offset=".5" stop-color="#f6ca7f"/><stop offset="1" stop-color="#a4632b"/></radialGradient></defs>
+      <g stroke="#fff4e4" stroke-width=".8" fill="url(#tg-garnet)"><circle cx="10.5" cy="8.5" r="6.8"/><circle cx="25.5" cy="8.5" r="6.8" fill="url(#tg-gold)"/><circle cx="10.5" cy="23.5" r="6.8"/><circle cx="25.5" cy="23.5" r="6.8"/></g>`
+  };
+  const dockIcon=key=>'<svg class="tg-icon tg-figure" viewBox="0 0 36 32" aria-hidden="true">'+dockArt[key]+'</svg>';
   function avatar(profile){
     return profile&&roles.includes(profile.avatar)?'<span class="tg-portrait">'+profile.avatar+'</span>':'<img class="tg-portrait" src="'+esc(BOT)+'" alt="">'
   }
@@ -3241,7 +3260,7 @@ function privateThread(root,ctx,thread,temporary) {
       const nbtn=el(header,'[data-view="new"]');
       nbtn.hidden=isDot();el(header,'[data-view="activity"]').hidden=!isDot();
       drawPins();const badge=el(bottom,'[data-view="dot"]');
-      badge.innerHTML=avatar(p)+'<span>'+esc(p?.name||'Dot')+'</span>';
+      badge.querySelector('span').textContent=p?.name||'Dot';
       badge.setAttribute('aria-label',p?.name?'Dot · '+p.name:'Dot');
       badge.title=p?.name?'Dot · '+p.name:'Dot';
       for(const b of bottom.children)b.setAttribute('aria-current',String(isDot()?b===badge:b.dataset.view==='home'));
@@ -3289,8 +3308,10 @@ function privateThread(root,ctx,thread,temporary) {
       row(tips,ic,label,()=>draft(query));
     main.append(list,foot);privateRoot=node(pane,'div','tg-private');privateRoot.hidden=true;
     bottom=node(pane,'nav','tg-bottom');bottom.setAttribute('aria-label','Меню на Тед');
-    for(const [ic,name,key] of [['home','Начало','home'],['activity','Dot','dot'],['more','Още','more']]){
-      const b=btn(bottom,ic,name,()=>open(key),'tg-tab',key);node(b,'span','',name)
+    for(const [key,name] of [['home','Начало'],['dot','Dot'],['more','Още']]){
+      const b=btn(bottom,null,name,()=>open(key),'tg-tab',key);
+      b.innerHTML=dockIcon(key);
+      node(b,'span','',name)
     }
     cover=node(win,'div','tg-overlay');cover.hidden=true;
     cover.onmousedown=e=>{if(e.target===cover)closePanel()};

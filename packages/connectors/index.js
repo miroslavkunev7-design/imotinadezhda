@@ -155,17 +155,55 @@ async function checkDriveTypes(opts) {
   return Object.fromEntries(checks);
 }
 
-// Use only the numeric service consumer, never the upstream message or URL.
-function googleProbeFailure(provider, status, error) {
-  const disabled=Array.isArray(error?.details) && error.details.find(v=>v?.reason==="SERVICE_DISABLED");
-  if(disabled || error?.errors?.some?.(v=>v?.reason==="accessNotConfigured")){
-    const result={ok:false,error:"api_disabled"};
-    const services={contacts:"people",gmail:"gmail",calendar:"calendar",drive:"drive"};
-    const meta=disabled?.metadata;
-    if(meta?.service===services[provider]+".googleapis.com" && typeof meta.consumer==="string"){
-      const project=/^projects\/([1-9]\d{5,11})$/.exec(meta.consumer);
-      if(project)result.projectNumber=project[1];
+// Extract only a public Google project number. Never follow or expose an
+// upstream link, message, arbitrary number from prose, or OAuth client ID.
+function disabledProject(provider, details, message) {
+  const service={contacts:"people",gmail:"gmail",calendar:"calendar",drive:"drive"}[provider]+".googleapis.com";
+  const numbers=new Set(), links=[];
+  for(const detail of details){
+    const meta=detail.metadata;
+    if(detail.domain && detail.domain!=="googleapis.com")return;
+    if(!meta)continue;
+    if(meta.service!==undefined && meta.service!==service)return;
+    if(meta.consumer!==undefined){
+      const m=typeof meta.consumer==="string" && /^projects\/([1-9]\d{5,11})$/.exec(meta.consumer);
+      if(!m || meta.service!==service)return;
+      numbers.add(m[1]);
     }
+    if(typeof meta.activationUrl==="string")links.push(meta.activationUrl);
+  }
+  if(typeof message==="string"){
+    for(const m of message.matchAll(/(?:^|[\s("'])(https?:\/\/[^\s"'<>]+)/g)){
+      links.push(m[1].replace(/[.,;:)]{1,2}$/,""));
+    }
+  }
+  for(const link of links){
+    const m=/^https:\/\/console\.(?:cloud|developers)\.google\.com\/apis\/(?:api\/([a-z0-9.-]+)\/overview|library\/([a-z0-9.-]+))\?project=([1-9]\d{5,11})$/.exec(link);
+    if(!m)continue;
+    if((m[1]||m[2])!==service)return;
+    numbers.add(m[3]);
+  }
+  // Only the canonical web client format has a trusted numeric prefix.
+  const client=/^([1-9]\d{5,11})-[a-z0-9]{32}\.apps\.googleusercontent\.com$/.exec(process.env.GOOGLE_CLIENT_ID||"");
+  if(client && (numbers.size || !links.length))numbers.add(client[1]);
+  if(numbers.size!==1)return;
+  const [project]=numbers;
+  // A number in free text may contradict the hint but can never supply it.
+  if(typeof message==="string"){
+    for(const m of message.matchAll(/\bproject(?: number)?\s+(\d+)\b/gi)){
+      if(m[1]!==project)return;
+    }
+  }
+  // A ten-digit string would be masked as a personal ID by the HTTP redactor.
+  return project.length===10 ? Number(project) : project;
+}
+
+function googleProbeFailure(provider, status, error) {
+  const disabled=Array.isArray(error?.details) ? error.details.filter(v=>v?.reason==="SERVICE_DISABLED") : [];
+  if(disabled.length || (Array.isArray(error?.errors) && error.errors.some(v=>v?.reason==="accessNotConfigured"))){
+    const result={ok:false,error:"api_disabled"};
+    const project=disabledProject(provider,disabled,error.message);
+    if(project)result.projectNumber=project;
     return result;
   }
   return {ok:false,error:status===403?"permission_denied":status===401?"refresh_failed":"probe_failed"};

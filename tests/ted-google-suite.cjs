@@ -295,6 +295,59 @@ test("Disabled People API exposes only a validated project number for the matchi
   failure={errors:[{reason:"accessNotConfigured"}],message:"private-fixture"};
   assert.deepEqual(await probe("contacts"),disabled);
 });
+test("Disabled API links and web client fallback are service-specific, unambiguous and safe over HTTP",async t=>{
+  const previous=process.env.GOOGLE_CLIENT_ID;
+  t.after(()=>{process.env.GOOGLE_CLIENT_ID=previous});
+  assert.equal((await connect()).ok,true);
+  const disabled={ok:false,error:"api_disabled"};
+  const service="people.googleapis.com", project="1234567890";
+  const expected={...disabled,projectNumber:Number(project)};
+  const activationUrl="https://console.developers.google.com/apis/api/"+service+"/overview?project="+project;
+  const library="https://console.cloud.google.com/apis/library/"+service+"?project="+project;
+  const details=metadata=>[{reason:"SERVICE_DISABLED",domain:"googleapis.com",metadata}];
+  const legacy=message=>({errors:[{reason:"accessNotConfigured"}],message});
+  for(const payload of [
+    {details:details({service,consumer:"projects/"+project})},
+    {details:details({service,activationUrl})},
+    {details:details({activationUrl:library})},
+    legacy("private-fixture Enable it by visiting "+activationUrl+" then retry."),
+    legacy("Enable the API ("+library+").")
+  ]){
+    failure=payload;
+    assert.deepEqual(await probe("contacts"),expected);
+  }
+  for(const link of [
+    activationUrl.replace("https:","http:"),library.replace(".com/",".com.example.invalid/"),
+    library.replace(service,"gmail.googleapis.com"),library+"&project=9876543210",
+    library+"#private-fixture",library.replace(project,"0"+project),
+    "https://example.invalid/?url="+library
+  ]){
+    failure=legacy("Enable "+link);
+    assert.deepEqual(await probe("contacts"),disabled);
+  }
+  const client=project+"-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";
+  failure=legacy("private-fixture project 9876543210");
+  assert.deepEqual(await probe("contacts"),disabled);
+  process.env.GOOGLE_CLIENT_ID=client+".example.invalid";
+  assert.deepEqual(await probe("contacts"),disabled);
+  process.env.GOOGLE_CLIENT_ID=client;
+  failure=legacy("private-fixture");
+  assert.deepEqual(await probe("contacts"),expected);
+  failure={details:details({service})};
+  assert.deepEqual(await probe("contacts"),expected);
+  for(const payload of [
+    {details:details({service,consumer:"projects/9876543210",activationUrl})},
+    {details:details({service:"gmail.googleapis.com"})},
+    {details:details({service,activationUrl}),message:library.replace(project,"9876543210")},
+    legacy("API has not been used in project 9876543210"),
+    legacy(library.replace(project,"9876543210"))
+  ]){
+    failure=payload;
+    assert.deepEqual(await probe("contacts"),disabled);
+  }
+  failure={message:library};
+  assert.deepEqual(await probe("contacts"),{ok:false,error:"permission_denied"});
+});
 test("Partial consent grants only available actions, revoking one Google service revokes this user's bundle",async()=>{
   const result=await connect("google",["gmail.readonly","calendar.events"],false);
   assert.equal(result.offline,false);

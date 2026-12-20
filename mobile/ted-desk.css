@@ -1269,3 +1269,86 @@ html body .tgr-repo {
     & .tgr-tools :is(.tgr-button,.tgr-save) {flex:1 1 auto;text-align:center;padding:6px 9px}
   }
 }
+
+/* Същата къща и преливане като в разгънатото меню „Имоти“ на CRM. */
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) {
+  --tg-villa:url('/mobile/crm/assets/agreements/15.webp');
+  --tg-ivory:linear-gradient(100deg,#fffcf8 21%,rgb(255 252 248 / .91) 51%,rgb(255 252 248 / .45));
+  --tg-glass:linear-gradient(145deg,rgb(255 255 255 / .93),rgb(255 249 244 / .75));
+  --tg-rim:inset 0 0 0 1px #ffffffc7,0 1px 5px #7a3a2e16;
+  & .tg-bottom .tg-tab .tg-figure {
+    width:27px;height:24px;flex-shrink:0;filter:drop-shadow(0 1px 1.1px #40161d40);
+  }
+  & .tg-bottom .tg-tab[data-view=dot] .tg-figure {width:33px;height:29px}
+  & .tg-bottom .tg-tab[aria-current=true] .tg-figure {filter:drop-shadow(0 1px 2px #30021899)}
+  & :is(.tg-grid,.tg-side,.tg-bottom) .tg-icon:not(.tg-figure),& .tgs-tab svg {
+    fill:rgb(170 41 65 / .09);stroke-width:1.9;filter:drop-shadow(0 1px 1px #5d1a291c);
+  }
+  & .tgs-tab[aria-pressed=true] svg {fill:#ffffff25}
+  &:not(.tg-solid) {
+    & .tg-dialog:has(.tgs-shell),&.tg-show-more .tg-dialog {
+      background:var(--tg-ivory),linear-gradient(0deg,#fffcf88c,transparent 58%),var(--tg-villa) 45% 50% / cover no-repeat,#fffcf8;
+      box-shadow:0 16px 70px #24031170,0 0 0 1px #fff3dfbf,0 0 23px #ffcf9336;
+    }
+    @media(min-width:650px) {
+      &.tg-full .tg-dialog:has(.tgs-shell) {position:relative;isolation:isolate}
+      &.tg-full .tg-dialog:has(.tgs-shell)::before {
+        content:"";position:absolute;inset:auto auto 0 0;z-index:-1;pointer-events:none;
+        width:204px;height:53%;
+        background:linear-gradient(180deg,#fffcf8 0%,#fffcf8cc 31%,#fffcf84d 100%),
+          var(--tg-villa) 30% center / cover no-repeat;
+      }
+    }
+    & :is(.tgs-shell,.tgs-layout) {background:transparent}
+    & .tgs-shell {
+      --tgs-ink:#301720;--tgs-muted:#60404a;--tgs-line:#a268582e;
+      --tgs-border:#c9988f8c;--tgs-tint:#fff9f4e0;
+    }
+    & .tgs-nav {
+      padding-inline:5px 12px;gap:6px;
+    }
+    & .tgs-nav .tgs-tab:not([aria-pressed=true]):not(:hover) {
+      background:var(--tg-glass);border-color:#fffdf9;box-shadow:var(--tg-rim);
+    }
+    & :is(.tgs-tab[aria-pressed=true],.tgs-primary,.tgs-service > .tgs-actions > button) {
+      background:var(--tg-satin),#740e2d;color:white;border-color:#790c28;transition:filter .15s;
+      box-shadow:0 2px 6px #58091e25,inset 0 1px #ffebcf42;
+    }
+    & :is(.tgs-tab[aria-pressed=true],.tgs-primary,.tgs-service > .tgs-actions > button):enabled:hover {filter:brightness(.91)}
+    & .tgs-pane {
+      background:linear-gradient(110deg,#fffcf878,#fffcf81f);
+      border-radius:0 14px 14px 0;
+    }
+    & .tgs-pane:has(.tgs-directory) > :is(.tgs-heading,.tgs-section,.tgs-hint) {text-shadow:0 1px 3px #fff}
+    & .tgs-pane:not(:has(.tgs-directory)) {background:linear-gradient(110deg,#fffcf87a,#fffcf8bb)}
+    & .tgs-directory .tgs-google {
+      background:linear-gradient(103deg,#fffcf8 8%,#fffcf8eb 48%,#fffcf88f 100%),
+        linear-gradient(0deg,#fffcf8ed 0%,#fffcf8ae 40%,transparent 87%),
+        var(--tg-villa) 54% 36% / cover no-repeat,#fffcf8;
+    }
+    & .tgs-directory .tgs-search input {background:#fffdfaeb;box-shadow:var(--tg-rim)}
+    & .tgs-connections {
+      background:linear-gradient(104deg,#fffdfaeb,#fffaf5bf);
+      backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    }
+    & :is(.tgs-connections,.tgs-directory .tgs-google) {border-color:#fff9ed;box-shadow:var(--tg-rim),0 4px 16px #63341a10}
+    & .tgs-directory .tgs-filters button:not([aria-pressed=true]) {background:#fffcf8da}
+    & .tg-side {
+      background:linear-gradient(180deg,#fffcf8fa,#fffcf8d9 45%,#fffcf882),var(--tg-ivory),
+        var(--tg-villa) 33% center / cover no-repeat,#fffcf8;
+    }
+    & .tg-end {background:#fffcf8db;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+    & .tg-grid:not(.tg-editing) .tg-row:not(:hover) {background:var(--tg-glass);box-shadow:var(--tg-rim)}
+    @container(max-width:570px){
+      & .tgs-nav {padding-inline:3px;gap:5px}
+      & .tgs-pane {border-radius:0 0 14px 14px}
+      & .tgs-pane:has(.tgs-directory) {background:linear-gradient(105deg,#fffcf87a,#fffcf84d)}
+    }
+    @container(max-width:340px){
+      & .tgs-nav {padding-inline:0;gap:3px}
+    }
+  }
+  @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+    --tg-villa:none;--tg-glass:#fffcf8;
+  }
+}

@@ -232,8 +232,9 @@ export function mountPlugins(box,{active,token,chat}) {
     if(!r.ok||data?.ok!==true) {
       const error=Error(Object.hasOwn(messages,data?.error)?data.error:'request');
       if(action==='connector_probe' && error.message==='api_disabled' &&
-         typeof data.projectNumber==='string' && /^[1-9]\d{5,11}$/.test(data.projectNumber)){
-        error.projectNumber=data.projectNumber;
+         (typeof data.projectNumber==='string'||Number.isSafeInteger(data.projectNumber)) &&
+         /^[1-9]\d{5,11}$/.test(String(data.projectNumber))){
+        error.projectNumber=String(data.projectNumber);
       }
       throw error;
     }
