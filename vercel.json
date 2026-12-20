@@ -201,9 +201,10 @@
       "maxDuration": 30
     },
     "api/voice.js": {
-      "maxDuration": 60
+      "maxDuration": 300
     }
   },
+  "crons": [{ "path": "/api/voice", "schedule": "0 5 * * *" }],
   "redirects": [
     {
       "source": "/crm/clients",

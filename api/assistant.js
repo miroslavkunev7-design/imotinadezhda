@@ -1,6 +1,7 @@
 const SBENV = require("./_supabase-env.js");
 const TENANT = require("./_tenant-auth.js");
 const HIST = require("./_chat-history.js");
+const LEARN = require("./_ted-learning.js");
 const RUNTIME = require("./_runtime-proxy.js");
 // /api/assistant — "Тед Асистент": real AI assistant for Имоти Надежда (Google Gemini + function calling).
 // Staff only (Bearer CRM token): full CRM tools through /api/tools. Non-staff requests return 401.
@@ -374,8 +375,59 @@ module.exports = async (req, res) => {
   const tenant = await TENANT.resolve(token).catch(() => null);
   const user = tenant && tenant.user;
   if (!user) return send(res, 401, { ok: false, error: "Тед Асистент работи само в CRM – влезте в профила си." });
-  if (RUNTIME.isAction(b.action)) return RUNTIME.handlePost(req, res, b);
   const tenantId = tenant.tenantId;
+  const personal = { tenantId, userId:user.id, token, caseId:b.case_id };
+  let prefs = {matched:[]};
+  const prefsMeta = () => ({ matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined });
+  const withPrefs = value => prefs.prompt ? prefs.prompt + "\nТекуща заявка на потребителя\n" + String(value || "") : value;
+  const privateAnswer = (result, transcript) => ({ ok:result.ok, privateControl:true, actions:[], staff:true,
+    text:result.text, error:result.error, learning:result.action, transcript:transcript || undefined });
+  async function personalize(raw, transcript) {
+    const last = raw.at(-1);
+    if (!tenant.staff || !last || last.role !== "user" || typeof last.text !== "string") return null;
+    if (LEARN.isCommand(last.text) && (last.files?.length || last.tool_call_id || /\[ATTACHMENTS\]/i.test(last.text))) {
+      return privateAnswer({ok:true,action:"clarify",text:"Опиши правилото или стъпките в отделно съобщение без файлове."});
+    }
+    const r = await LEARN.turn(personal,raw);
+    if (r.handled) return privateAnswer(r, transcript);
+    prefs = r;
+    return null;
+  }
+  if (/^(?:daily|learn)_/.test(b.action || "")) {
+    if (!tenant.staff) return send(res,403,{ok:false,error:"Нужен е активен служебен профил."});
+    try {
+      if (b.action.startsWith("daily_")) return send(res,200,await require("./_ted-daily.js").dispatch(personal,b));
+      if (b.action === "learn_list") return send(res,200,{ok:true,items:await LEARN.list(personal)});
+      if (b.action === "learn_match") {
+        const match = await LEARN.context(personal,String(b.message || "").slice(0,8000));
+        if (match.unavailable) throw Error("unavailable");
+        return send(res,200,{ok:true,matched:match.matched});
+      }
+      if (b.action === "learn_manage" && typeof b.message === "string" && LEARN.isCommand(b.message)) {
+        const result = await LEARN.turn(personal,[{role:"user",text:b.message}]);
+        return send(res,200,privateAnswer(result));
+      }
+      return send(res,400,{ok:false,error:"Неразпозната инструкция."});
+    } catch (_) { return send(res,503,{ok:false,error:"Личните настройки са временно недостъпни."}); }
+  }
+  const rawChat = Array.isArray(b.messages) ? b.messages.slice(-16) : [];
+  const current = rawChat.at(-1);
+  // A streaming client retries once via the JSON route. Never write on this probe.
+  if (tenant.staff && b.action === "runtime_start" && current?.role === "user") {
+    const needsJson = current.files?.length || LEARN.isCommand(current.text);
+    const scope = needsJson ? null : await LEARN.context(personal,current.text);
+    if (needsJson || scope.prompt || scope.unavailable) return send(res,200,{ok:true,fallback:true});
+  }
+  if (RUNTIME.isAction(b.action)) return RUNTIME.handlePost(req, res, b);
+  if (tenant.staff && b.action === "n8n_chat") {
+    const raw = typeof b.directText === "string" && String(b.message || "").startsWith(b.directText) ? b.directText : b.message;
+    const prior = b.previous?.role === "user" && typeof b.previous.text === "string" ? [b.previous] : [];
+    const answer = await personalize(prior.concat({role:"user", text:raw, files:b.attachments}),b.transcript);
+    if (answer) return send(res,200,answer);
+  } else if (tenant.staff && (!b.action || b.action === "chat") && !current?.files?.some?.(f => /^audio\//.test(f?.mime))) {
+    const answer = await personalize(rawChat);
+    if (answer) return send(res,200,answer);
+  }
   const channel = typeof b.channel === "string" ? b.channel.slice(0, 40) : "ted";
   async function remember(userText, answer) {
     if (!userText && !answer) return;
@@ -397,7 +449,7 @@ module.exports = async (req, res) => {
   if (b.action === "n8n_chat") {
     const origin = "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg");
     const r = await N8N.proxy({
-      token, message: b.message, sessionId: b.sessionId, toolsUrl: origin + "/api/tools",
+      token, message: withPrefs(b.message), sessionId: b.sessionId, toolsUrl: origin + "/api/tools",
       model: b.model, mode: b.mode, caseId: b.case_id, page: b.page, attachments: b.attachments,
       timeoutMs: 280000
     });
@@ -406,7 +458,7 @@ module.exports = async (req, res) => {
       let d = r.raw; if (Array.isArray(d)) d = d[0];
       const out = d && (d.output || d.text || d.answer);
       if (typeof out === "string" && out.trim()) await remember(String(b.message || "").slice(0, 8000), out.replace(/\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g, "\n").trim());
-      return send(res, 200, d && typeof d === "object" ? d : { ok: false, error: "невалиден отговор от агента" });
+      return send(res, 200, d && typeof d === "object" ? Object.assign(d, prefsMeta()) : { ok: false, error: "невалиден отговор от агента" });
     }
     return send(res, r.status || 502, { ok: false, error: r.error, n8nDown: !!r.down });
   }
@@ -994,6 +1046,10 @@ module.exports = async (req, res) => {
     if (!transcript) return send(res, 200, { ok: true, text: voiceErr || "Не успях да чуя ясно съобщението – опитайте отново, по-близо до микрофона.", transcript: "", actions: [], staff: ctx.staff });
     lastMsg.text = transcript + (lastMsg.text && lastMsg.text !== "(гласово съобщение)" ? "\n" + lastMsg.text : "");
     lastMsg.files = lastMsg.files.filter((f) => f !== audio);
+    if (tenant.staff && lastMsg.role === "user") {
+      const answer = await personalize(msgs, transcript);
+      if (answer) return send(res, 200, answer);
+    }
   }
   const clean = msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 8000), files: (Array.isArray(m.files) ? m.files : []).slice(0, 3).filter((f) => f && f.data && /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.mime)).map((f) => ({ mime: f.mime, data: f.data })) }))
     .filter((c, i0) => !(i0 === 0 && c.role === "assistant"));
@@ -1004,8 +1060,8 @@ module.exports = async (req, res) => {
     const lu = clean.filter((m) => m.role === "user").slice(-1)[0], pa = clean.filter((m) => m.role === "assistant").slice(-1)[0];
     const affirm = lu && N8N_AFFIRM.test(lu.text || "") && !(lu.files || []).length && pa && /изпратя ли/i.test(pa.text || "");
     if (!affirm) {
-      const r = await N8N.ask({ msgs: clean, token, uid: user.id, session: typeof b.session === "string" ? b.session.slice(0, 100) : "", model: String(b.model), mode: String(b.mode || "").slice(0, 32), caseId: b.case_id ? String(b.case_id).slice(0, 64) : null, page: String(b.page || "").slice(0, 80), origin: ctx.origin, timeoutMs: Math.min(280000, T0 + 290000 - Date.now() - 3000) });
-      if (r.ok) { await N8N.count(token); await remember(lu && lu.text, r.body && r.body.text); return send(res, 200, Object.assign(r.body, { transcript })); }
+      const r = await N8N.ask({ msgs: !prefs.prompt ? clean : clean.map(m => m === lu ? { ...m, text: withPrefs(m.text) } : m), token, uid: user.id, session: typeof b.session === "string" ? b.session.slice(0, 100) : "", model: String(b.model), mode: String(b.mode || "").slice(0, 32), caseId: b.case_id ? String(b.case_id).slice(0, 64) : null, page: String(b.page || "").slice(0, 80), origin: ctx.origin, timeoutMs: Math.min(280000, T0 + 290000 - Date.now() - 3000) });
+      if (r.ok) { await N8N.count(token); await remember(lu && lu.text, r.body && r.body.text); return send(res, 200, Object.assign(r.body, prefsMeta(), { transcript })); }
       if (!r.down) return send(res, r.status || 502, { ok: false, error: r.error, transcript });
       n8nNote = "Агентът в n8n не отговори (" + r.error + ")";
     }
@@ -1016,7 +1072,7 @@ module.exports = async (req, res) => {
   /* експертната роля: избраната в чата или разпозната от въпроса (всички роли са вградени в „Чат с Тед“) */
   const mode = ctx.staff ? (String(b.mode || "").slice(0, 32) || MODES.detect(lastUser ? lastUser.text : "")) : "";
   const mem = ctx.staff ? await MEM.load(ctx.token, user.id, caseId, lastUser ? lastUser.text : "", tenantId) : { enabled: false, facts: [], recent: [], related: [] };
-  const system = systemPrompt(ctx.staff, user || {}, b.page) + (ctx.staff ? MODES.ALL : "") + MODES.prompt(mode) + MEM.contextText(mem, user) + (caseId && mem.kase ? "\nТекущ case_id: " + caseId + " (подавай го на memory.remember за факти по казуса)." : "") + " " + require("../packages/ai/index.js").fencingAppendix();
+  const system = systemPrompt(ctx.staff, user || {}, b.page) + (ctx.staff ? MODES.ALL : "") + MODES.prompt(mode) + MEM.contextText(mem, user) + (prefs.prompt || "") + (caseId && mem.kase ? "\nТекущ case_id: " + caseId + " (подавай го на memory.remember за факти по казуса)." : "") + " " + require("../packages/ai/index.js").fencingAppendix();
   const convoRaw = caseId && mem.kase && mem.recent.length ? MEM.historyMsgs(mem).concat(clean.slice(-1)) : clean;
   const packed = require("../packages/ai/index.js").compact(convoRaw, { system, limitTokens: 24000, keepRecent: 8 });
   const convo = packed.messages;
@@ -1058,7 +1114,7 @@ module.exports = async (req, res) => {
       if (lastUser) await remember(lastUser.text, out);
       /* бележка под отговора само когато наистина е отговорил друг доставчик (напр. лимитът на Gemini е изчерпан) */
       const note = n8nNote ? n8nNote + " – отговори " + model.name : ownNote ? ownNote + " – отговори " + model.name : model.provider !== chosen.provider ? (ownErr ? chosen.name + ": " + ownErr + " Отговори " + model.name + "." : quota ? "Лимитът на " + chosen.name + " е изчерпан – отговори " + model.name : chosen.name + " не отговори – отговори " + model.name) : null;
-      return send(res, 200, { ok: true, jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: real || model.id, model_name: model.name, fallback: note });
+      return send(res, 200, { ok: true, ...prefsMeta(), jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: real || model.id, model_name: model.name, fallback: note });
     } catch (e) { lastErr = String(e.message || e); if (e.quota) quota = true; if (model === chosen && e.oai) { ownErr = lastErr; ownQuota = !!e.quota; } if (ctx.actions.some((a) => MUTATING.test(String(a).replace(/ ✗$/, "")))) break; }
   }
   /* OpenAI с ключа на служителя: честната причина от OpenAI (свършили кредити, невалиден ключ…), не текстът за Gemini */

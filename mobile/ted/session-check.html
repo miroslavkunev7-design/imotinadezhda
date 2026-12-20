@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Тед · Проба на сесия</title>
+<style>body{background:#faf6f5;color:#481425;font:18px/1.5 system-ui;margin:5% auto;padding:16px;max-width:500px}main{background:white;padding:22px;border-radius:20px}input,button{box-sizing:border-box;font:inherit;width:100%;margin:6px auto;padding:8px;border:1px solid #884758;border-radius:8px}button{background:#75122c;color:white}</style>
+<main><strong>Тед · Пробна страница</strong>
+<form method="post" autocomplete="off" hidden>
+<p>Само за проверка на сесията. Въведи думата DEMO. Не въвеждай лични данни.</p>
+<label>Пробна дума<input name="username" maxlength="4" pattern="DEMO" required></label>
+<button>Вход в демонстрацията</button>
+</form>
+<p id="result" hidden>Пробната сесия е активна. Контролна дума Лилия.</p>
+</main>
+<script>
+const form = document.querySelector("form");
+function render(){
+  const ok = document.cookie.split("; ").includes("ted_session_check=demo");
+  form.hidden=ok; document.querySelector("#result").hidden=!ok;
+}
+form.onsubmit = e => {
+  e.preventDefault();
+  if(form.elements.username.value==="DEMO"){
+    form.reset();
+    document.cookie="ted_session_check=demo; Path=/mobile/ted/session-check.html; Secure; SameSite=Lax; Max-Age=1200";
+    render();
+  }
+};
+render();
+</script></html>

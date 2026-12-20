@@ -2,12 +2,16 @@
 (function () {
   if (window.__tedCloudComputer) return;
   window.__tedCloudComputer = true;
-  function token() {
+  function session() {
     try {
       var raw = localStorage.getItem("ted-web:secure:session");
-      var sess = raw ? JSON.parse(raw) : null;
-      return sess && (sess.access_token || sess.accessToken) || "";
-    } catch (e) { return ""; }
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function token(owner) {
+    var sess = session();
+    if (owner && (!sess || !sess.user || sess.user.id !== owner)) return "";
+    return sess && (sess.access_token || sess.accessToken) || "";
   }
   function api(action, body) {
     return fetch("/api/tools?action=" + encodeURIComponent(action), {
@@ -28,7 +32,10 @@
     root.id = "ted-cloud-computer";
     root.setAttribute("data-testid", "mobile-cloud-computer");
     root.style.cssText = "position:fixed;left:12px;bottom:72px;z-index:40;max-width:min(360px,92vw);background:#fffdf9;border:1px solid #f2b1357a;border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px #0002;font:14px/1.4 sans-serif;display:none";
-    var head = el("div", "", "Компютърът на Дот");
+    root.style.maxHeight = "calc(100dvh - 94px)";
+    root.style.overflowY = "auto";
+    root.style.boxSizing = "border-box";
+    var head = el("div", "", "Компютърът на Тед");
     head.style.cssText = "font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center";
     var close = el("button", "", "×");
     close.style.cssText = "border:0;background:transparent;font-size:20px;cursor:pointer";
@@ -42,13 +49,37 @@
     img.setAttribute("data-testid", "mobile-live-fallback");
     var btns = el("div", "");
     btns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px";
-    function btn(label, testid, fn) {
+    function btn(label, testid, fn, parent) {
       var b = el("button", "", label);
+      b.type = "button";
       b.setAttribute("data-testid", testid);
       b.style.cssText = "border:1px solid #7a1226;background:#7a1226;color:#fff;border-radius:8px;padding:6px 8px";
       b.onclick = fn;
-      btns.appendChild(b);
+      (parent || btns).appendChild(b);
     }
+    var personal = el("div"), note = el("div"), opening = false;
+    personal.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px";
+    note.setAttribute("role", "status");
+    function shortcut(label, mode) {
+      btn(label, "mobile-ted-" + mode, async function () {
+        if (opening) return;
+        var s = session(), owner = s && s.user && s.user.id;
+        if (!owner || !token(owner)) { note.textContent = "Първо влез в профила си в Тед."; return; }
+        opening = true;
+        note.textContent = "Зареждам…";
+        try {
+          var m = await import("/mobile/ted-habits.js?v=learn1");
+          if (root.style.display === "none" || !token(owner)) { note.textContent = ""; return; }
+          await m.openHabits({ mode: mode, token: async function () { return token(owner); } });
+          note.textContent = "";
+          root.style.display = "none";
+        } catch (e) { note.textContent = "Не успях да отворя прозореца. Опитай отново."; }
+        finally { opening = false; }
+      }, personal);
+    }
+    shortcut("Вход в сайт", "computer");
+    shortcut("Всекидневни проверки", "daily");
+    shortcut("Правила и умения", "learn");
     async function refresh() {
       var st = await api("sandbox_status", {});
       status.textContent = st && st.sandbox && st.sandbox.status === "sleeping" ? "Компютърът спи" : "Компютърът е буден";
@@ -64,6 +95,8 @@
       refresh();
     });
     root.appendChild(head);
+    root.appendChild(personal);
+    root.appendChild(note);
     root.appendChild(status);
     root.appendChild(img);
     root.appendChild(btns);

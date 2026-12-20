@@ -5,6 +5,21 @@
 const tts = require("./_tts.js"), transcribe = require("./_transcribe.js");
 module.exports = async (req, res) => {
   const u = new URL(req.url, "https://imotinadezhda.bg"), fn = u.searchParams.get("fn") || (/transcribe/.test(u.pathname) ? "transcribe" : "tts");
+  // Vercel Cron. Never pass the shared secret to staff auth or to the browser.
+  if (req.method === "GET" && u.pathname === "/api/voice" && !u.search) {
+    const expected = process.env.CRON_SECRET;
+    const supplied = Buffer.from(String(req.headers.authorization || ""));
+    const exact = Buffer.from("Bearer " + expected);
+    res.setHeader("Content-Type","application/json; charset=utf-8");
+    res.setHeader("Cache-Control","no-store");
+    if (!expected || supplied.length !== exact.length || !require("node:crypto").timingSafeEqual(supplied, exact)) {
+      res.statusCode = 401;
+      return res.end('{"ok":false}');
+    }
+    const result = await require("./_ted-daily.js").tick().catch(() => ({ok:false}));
+    res.statusCode = result.ok ? 200 : 503;
+    return res.end(JSON.stringify(result));
+  }
   try {
     const TENANT = require("./_tenant-auth.js");
     const SAFETY = require("../packages/safety/index.js");
