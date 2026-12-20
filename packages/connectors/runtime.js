@@ -36,7 +36,8 @@ async function api(url, init) {
   const ct = String((r.headers && r.headers.get && r.headers.get("content-type")) || "");
   let json = null;
   let text = "";
-  if (/json/i.test(ct) || !ct) json = await r.json().catch(() => null);
+  if (init?.asText) text=await r.text();
+  else if (/json/i.test(ct) || !ct) json = await r.json().catch(() => null);
   else text = await r.text().catch(() => "");
   return { ok: r.ok, status: r.status, json, text, headers: r.headers };
 }
@@ -44,6 +45,14 @@ async function api(url, init) {
 async function authed(ctx, provider, url, init) {
   const tok = await TOKENS.ensureAccess(ctx, provider);
   if (!tok.ok) return tok;
+  if (tok.read_only && init?.method && init.method!=="GET") {
+    const target=new URL(url);
+    const safeRead=init.method==="POST" && (
+      (provider==="notion" && /^\/v1\/(search|databases\/[a-f0-9-]+\/query)$/i.test(target.pathname)) ||
+      (provider==="calendar" && target.pathname==="/calendar/v3/freeBusy")
+    );
+    if (!safeRead) return {ok:false,error:"read_only"};
+  }
   const headers = Object.assign({
     Authorization: "Bearer " + tok.access_token,
     Accept: "application/json"

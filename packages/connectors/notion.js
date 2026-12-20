@@ -54,6 +54,18 @@ async function read(ctx, args) {
     if (!db.ok) return page;
     return { ok: true, database: db.json, fenced: RT.SAFETY.fence("notion:database", JSON.stringify(db.json || {})) };
   }
+  if (args.content === true) {
+    const blocks=await notion(ctx,"/blocks/"+encodeURIComponent(id)+"/children?page_size=100");
+    if(!blocks.ok || !Array.isArray(blocks.json?.results))return {ok:false,error:"notion_content_unavailable"};
+    const parts=blocks.json.results.map(b=>{
+      const v=b[b.type]||{};
+      const text=(v.rich_text||[]).map(t=>t.plain_text||"").join("") || v.title || "";
+      return (b.type==="to_do" ? (v.checked?"✓ ":"□ ") : "") + text;
+    });
+    if(blocks.json.has_more || blocks.json.results.some(b=>b.has_children))parts.push("За още съдържание отвори страницата в Notion.");
+    const content=parts.filter(Boolean).join("\n");
+    return {ok:true,page:{id},title:titleOf(page.json),content:RT.SAFETY.fence("notion:page",content.slice(0,20000)+(content.length>20000?"…":""))};
+  }
   return { ok: true, page: page.json, fenced: RT.SAFETY.fence("notion:page", JSON.stringify(page.json || {})) };
 }
 
@@ -98,4 +110,4 @@ async function exec(ctx, op, args) {
   return { ok: false, error: "unknown_op" };
 }
 
-module.exports = { exec, search, read, create, update };
+module.exports = { NOTION_VERSION, exec, search, read, create, update };

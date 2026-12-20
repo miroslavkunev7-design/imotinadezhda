@@ -4,6 +4,7 @@
 const OAUTH = require("../tools/oauth.js");
 const GW = require("../tools/gateway.js");
 const TOKENS = require("./tokens.js");
+const EXTRA = require("./extra.js");
 const RT = require("./runtime.js");
 const GMAIL = require("./gmail.js");
 const CALENDAR = require("./calendar.js");
@@ -60,6 +61,9 @@ function resetConnectors() {
 
 async function rememberGatewayTokens(ctx, provider, tokens) {
   const p = String(provider || "");
+  if (p !== "google" && (tokens.read_only || require("./crm-store.js").enabled())) {
+    return TOKENS.putTokens(ctx,p,tokens);
+  }
   if (p === "google" || p === "gmail" || p === "calendar" || p === "drive") {
     await TOKENS.putTokens(ctx, "google", tokens);
     await TOKENS.putTokens(ctx, p === "google" ? "gmail" : p, tokens);
@@ -83,8 +87,26 @@ async function exec(ctx, input) {
   const approvalId = src.approvalId || src.approval_id || rawArgs.approvalId || rawArgs.approval_id;
   ["action", "provider", "connector", "op", "operation", "tool", "approvalId", "approval_id", "tenantId", "userId"].forEach((k) => { delete args[k]; });
   if (approvalId) args.approvalId = approvalId;
+  if (EXTRA.ids.includes(provider)) {
+    if (op!=="list") return {ok:false,error:"unknown_op"};
+    const auth=await TOKENS.ensureAccess(ctx,provider);
+    if(!auth.ok)return {ok:false,error:auth.error};
+    return EXTRA.read(provider,auth.access_token,args.q,deps.fetch);
+  }
+  if(provider==="contacts"){
+    if (op!=="list") return {ok:false,error:"unknown_op"};
+    const query=String(args.q||"").trim().slice(0,200);
+    const base="https://people.googleapis.com/v1/people";
+    const path=query ? ":searchContacts?readMask=names,emailAddresses,phoneNumbers&pageSize=20&query="+encodeURIComponent(query)
+      : "/me/connections?personFields=names,emailAddresses,phoneNumbers&pageSize=20";
+    if(query)await RT.authed(ctx,provider,base+":searchContacts?readMask=names&query=");
+    const got=await RT.authed(ctx,provider,base+path);
+    if(!got.ok)return got;
+    const rows=query ? (got.json?.results||[]).map(r=>r.person) : (got.json?.connections||[]);
+    return {ok:true,items:rows.map(r=>[r.names?.[0]?.displayName,r.phoneNumbers?.[0]?.value,r.emailAddresses?.[0]?.value].filter(Boolean).join(" · ")).filter(Boolean)};
+  }
   const mod = PROVIDERS[provider];
-  if (!mod) return { ok: false, error: "unknown_provider" };
+  if (!Object.hasOwn(PROVIDERS,provider) || !mod) return { ok: false, error: "unknown_provider" };
   return mod.exec(ctx, op, args);
 }
 
@@ -99,12 +121,62 @@ function envStatus() {
   };
 }
 
+// Make one bounded, read-only request to the same API the user's command will use.
+// Never return the response data or the access token to the settings page.
+async function probe(ctx, provider, supplied) {
+  if (!RT.ctxOk(ctx)) return {ok:false,error:"tenant_user_required"};
+  const checks = {
+    contacts: ["https://people.googleapis.com/v1/people/me/connections?personFields=names&pageSize=1", "connections"],
+    drive: ["https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)", "files"],
+    calendar: ["https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1&fields=items(id)", "items"],
+    gmail: ["https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1&fields=resultSizeEstimate", "resultSizeEstimate"],
+    github: ["https://api.github.com/user/repos?per_page=1", null],
+    notion: ["https://api.notion.com/v1/search", "results"]
+  };
+  if (!Object.hasOwn(checks,provider) && !EXTRA.ids.includes(provider)) return {ok:false,error:"unknown_provider"};
+  syncDeps();
+  const auth = supplied ? {ok:true,access_token:supplied} : await TOKENS.ensureAccess(ctx,provider);
+  if (!auth.ok) return {ok:false,error:auth.error};
+  if (EXTRA.ids.includes(provider)) {
+    const result=await EXTRA.read(provider,auth.access_token,"",deps.fetch,true);
+    return result.ok?{ok:true,provider,verified:true}:result;
+  }
+  const [url,field]=checks[provider];
+  const headers = {Authorization:"Bearer "+auth.access_token,Accept:"application/json","User-Agent":"Ted-Dot"};
+  const opts={headers,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(9000)};
+  if (provider==="notion") {
+    headers["Notion-Version"]=NOTION.NOTION_VERSION;
+    headers["Content-Type"]="application/json";
+    opts.method="POST";
+    opts.body=JSON.stringify({page_size:1});
+  }
+  const r=await deps.fetch(url,opts);
+  const j=r.ok ? await r.json().catch(()=>null) : null;
+  const valid = provider==="contacts" ? !!j && (Array.isArray(j.connections) || j.totalPeople===0 || j.totalItems===0) : provider==="gmail" ? Number.isFinite(j?.[field]) : Array.isArray(field ? j?.[field] : j);
+  return valid ? {ok:true,provider,verified:true} : {ok:false,error:"probe_failed"};
+}
+
+async function connectToken(ctx,provider,token) {
+  if (!EXTRA.valid(provider,token) && (typeof token!=="string" || !["github","notion"].includes(provider) ||
+      !/^[a-zA-Z0-9._-]{20,1024}$/.test(token) ||
+      !(provider==="github" ? /^github_pat_/.test(token) : /^(ntn_|secret_)/.test(token)))) {
+    return {ok:false,error:"invalid_key"};
+  }
+  if (!require("./crm-store.js").enabled())return {ok:false,error:"storage_unavailable"};
+  const checked=await probe(ctx,provider,token);
+  if(!checked.ok)return checked;
+  const saved=await TOKENS.putTokens(ctx,provider,{
+    access_token:token, personal:true, non_expiring:true,read_only:true
+  });
+  return saved.ok ? checked : {ok:false,error:"storage_failed"};
+}
+
 async function listConnectors(ctx) {
   return {
     ok: true,
     env: envStatus(),
     connected: await TOKENS.listPublic(ctx),
-    tools: TOOLS.map((t) => ({ name: t.name, provider: t.provider, op: t.op, readOnly: t.readOnly }))
+    tools: TOOLS.concat([...EXTRA.ids,"contacts"].map(provider=>({provider,op:"list",readOnly:true,name:provider+".list"}))).map((t) => ({ name: t.name, provider: t.provider, op: t.op, readOnly: t.readOnly }))
   };
 }
 
@@ -164,6 +236,7 @@ module.exports = {
   rememberGatewayTokens,
   exec,
   listConnectors,
+  probe, connectToken,
   registerGateway,
   startOAuth,
   finishOAuth,

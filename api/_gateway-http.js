@@ -75,6 +75,7 @@ async function dispatch(ctx, action, body, query) {
   if (action === "connector_connect" || action === "oauth_start") {
     return GW.startConnectorOAuth(ctx, {
       provider: b.provider || q.get("provider") || "notion",
+      mode: b.mode,
       connectorId: b.id || b.connector_id || q.get("id"),
       redirectUri: b.redirect_uri || q.get("redirect_uri")
     });
@@ -97,12 +98,29 @@ async function dispatch(ctx, action, body, query) {
   return { ok: false, error: "unknown_action" };
 }
 
+// Single-tab return from a provider. The short-lived sealed code can cross Vercel
+// instances. Final exchange also requires the initiating browser state and user.
+const COOKIE = "__Host-ted-oauth";
+function handoffCookie(res,value) {
+  res.setHeader("Set-Cookie", COOKIE+"="+value+"; Max-Age="+(value?180:0)+"; Path=/; Secure; HttpOnly; SameSite=Lax");
+}
 function oauthHandoff(req, res) {
   const q = queryOf(req);
   const state = String(q.get("state") || "");
   const code = String(q.get("code") || "");
   const verified = OAUTH.verifyState(state);
   if (!verified.ok) return send(res, 400, { ok: false, error: verified.error || "invalid_state" });
+  const p = verified.payload;
+  if (p.mode === "dot") {
+    const ok = !!code && !q.get("error") && code.length<2048;
+    const value=ok ? OAUTH.seal(p.tenantId,p.userId,{nonce:p.nonce,code,until:Date.now()+180000}).toString("base64url") : "";
+    handoffCookie(res,value);
+    res.statusCode=303;
+    res.setHeader("Cache-Control","no-store");
+    res.setHeader("Referrer-Policy","no-referrer");
+    res.setHeader("Location","/mobile/crm/crm-nachalo.html#ted-plugins-"+(ok?"return":"cancel"));
+    return res.end();
+  }
   const stashed = OAUTH.stashHandoff(state, code);
   if (!stashed.ok) return send(res, 400, { ok: false, error: stashed.error || "invalid_state" });
   const accept = String((req.headers && req.headers.accept) || "");
@@ -127,6 +145,17 @@ async function handle(req, res, opts) {
   if (!ctx) return send(res, 401, { ok: false, error: "Няма достъп." });
   if (options.allowStdio) ctx.allowStdio = true;
   try {
+    if (action==="oauth_callback") {
+      const p=OAUTH.verifyState(body.state || q.get("state")).payload;
+      if(p?.mode==="dot") {
+        const part=String(req.headers?.cookie || "").split(/;\s*/).find(x=>x.startsWith(COOKIE+"="));
+        handoffCookie(res,"");
+        const held=part && OAUTH.unseal(ctx.tenantId,ctx.userId,Buffer.from(part.slice(COOKIE.length+1),"base64url"));
+        if (req.method!=="POST" || !held?.code || held.until<Date.now() || held.nonce!==p.nonce ||
+            p.userId!==ctx.userId || p.tenantId!==ctx.tenantId) return send(res,400,{ok:false,error:"invalid_return"});
+        body={state:body.state,code:held.code};
+      }
+    }
     const out = await dispatch(ctx, action, body, q);
     const status = out && out.ok === false && (out.error === "unknown_action" || out.error === "not_found") ? (out.error === "not_found" ? 404 : 400) : 200;
     return send(res, status, Object.assign({ ok: out && out.ok !== false }, out));

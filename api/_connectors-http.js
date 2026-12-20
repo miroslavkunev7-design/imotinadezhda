@@ -7,7 +7,7 @@ const TENANT = require("./_tenant-auth.js");
 const CORE = require("../packages/connectors/index.js");
 const SAFETY = require("../packages/safety/index.js");
 
-const ACTIONS = /^(connector_exec|oauth_revoke|core_connectors|core_connectors_register|github_webhook|oauth_start|oauth_callback)$/;
+const ACTIONS = /^(connector_exec|connector_probe|connector_token|oauth_revoke|core_connectors|core_connectors_register|github_webhook|oauth_start|oauth_callback)$/;
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -74,6 +74,8 @@ function testCtx(req, body) {
 async function dispatch(ctx, action, body, query) {
   const b = body || {};
   const q = query || new URLSearchParams();
+  if (action === "connector_probe") return CORE.probe(ctx, String(b.provider||""));
+  if (action === "connector_token") return CORE.connectToken(ctx,String(b.provider||""),b.token);
   if (action === "core_connectors") return CORE.listConnectors(ctx);
   if (action === "core_connectors_register") return CORE.registerGateway(ctx);
   if (action === "oauth_start" || action === "oauth_callback") {
@@ -115,6 +117,9 @@ async function handle(req, res, opts) {
     body = req.body;
   }
   const action = options.action || actionOf(req, body);
+  if (["connector_token","connector_probe","oauth_revoke"].includes(action) && req.method!=="POST") {
+    return send(res,405,{ok:false,error:"post_required"});
+  }
   if (action === "github_webhook") return handleWebhook(req, res, raw);
   if ((action === "oauth_callback" || action === "oauth_start") && req.method === "GET" && !TENANT.bearer(req) && action === "oauth_callback") {
     const GW = require("./_gateway-http.js");

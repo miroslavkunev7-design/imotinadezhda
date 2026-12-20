@@ -2,7 +2,9 @@
 process.chdir(require("node:path").resolve(__dirname,".."));
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
 const source=fs.readFileSync('mobile/ted-desk.mjs','utf8');
-const js=source.slice(source.indexOf('function tgSettings('),source.indexOf('  function tdaNode(')),css=fs.readFileSync('mobile/ted-desk.css','utf8');
+const modules=['ted-plugin-icons','ted-plugins'].map(name=>fs.readFileSync('mobile/'+name+'.mjs','utf8')
+  .replace(/^import .*$/gm,'').replace(/^export function /gm,'function ')).join('\n');
+const js=modules+'\n'+source.slice(source.indexOf('function tgSettings('),source.indexOf('  function tdaNode(')),css=fs.readFileSync('mobile/ted-desk.css','utf8');
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
  try{
@@ -16,7 +18,7 @@ const js=source.slice(source.indexOf('function tgSettings('),source.indexOf('  f
   const u=new URL(r.request().url()),a=u.searchParams.get('action');
   if(u.host!=='ted.test')return r.abort();
   if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>body{padding:10px 8px;margin:0;background:#11243a url(/bg.webp) center center/cover no-repeat fixed;min-height:100vh}dialog{position:relative;max-width:720px;width:calc(100% - 24px);top:0;background:#0b1528de;border-radius:22px;border:1px solid #ffffff44;backdrop-filter:blur(16px);color:white;padding:8px}h2{font:600 19px system-ui;margin:11px 15px 20px}#root{max-height:680px;overflow:auto}'+css+'</style><dialog open><h2>Настройки</h2><div id="root"></div></dialog>'});
-  if(u.pathname==='/bg.webp')return r.fulfill({path:'mobile/crm/assets/card-properties.webp'});
+  if(u.pathname==='/bg.webp')return r.fulfill({status:204});
   if(u.pathname==='/api/voice'){
   assert.equal(u.searchParams.get('fn'),'connectors');assert.equal(r.request().headers().authorization,'Bearer fixture');
   const data=r.request().postDataJSON(), act=data.action;
@@ -41,7 +43,7 @@ const js=source.slice(source.indexOf('function tgSettings('),source.indexOf('  f
  if(!a)return r.abort();
   assert.equal(r.request().headers().authorization,'Bearer fixture');
   requests.push([a,r.request().method()]);
-  if(a==='core_connectors')return r.fulfill({json:{ok:true,connected:[{provider:'calendar',connected:true,scopes:['https://www.googleapis.com/auth/calendar.events','https://www.googleapis.com/auth/calendar.readonly']},{connected:false,provider:'notion'}]}});
+  if(a==='core_connectors')return r.fulfill({json:{ok:true,env:{google:true,oauth_secret:true},connected:[{provider:'calendar',connected:true,scopes:['https://www.googleapis.com/auth/calendar.events','https://www.googleapis.com/auth/calendar.readonly']},{connected:false,provider:'notion'}]}});
   if(a==='memories'&&r.request().method()==='DELETE'){deleted=true; return r.fulfill({json:{ok:true}})}
   if(a==='memories')return r.fulfill({json:{ok:true,memories:deleted?[]:[{content:'Винаги отговаряй на български. <body onload=bad()>',kind:'preference',id:'test',created_at:'2026-01-02T18:09:10Z'}]}});
   return r.abort();
@@ -69,13 +71,17 @@ const js=source.slice(source.indexOf('function tgSettings('),source.indexOf('  f
  assert.equal(await page.locator('.tgs-text').innerText(),'Винаги отговаряй на български. <body onload=bad()>');
  page.once('dialog',d=>d.dismiss());await click('Изтрий');assert.equal(deleted,false);
  page.once('dialog',d=>d.accept());await click('Изтрий');await page.getByText('Тед все още няма запазени спомени.').waitFor();assert.equal(deleted,true);
- await nav('apps');await page.locator('.tgs-app').waitFor();await page.locator('summary').click();await check('apps'); assert.equal(await page.locator('.tgs-app').count(),1);
+ await nav('apps');await page.locator('[data-provider=calendar] summary').click();await check('apps');
+ assert.equal(await page.locator('[data-provider] .tgs-actions svg').count(),16);
+ assert.equal(await page.locator('[data-provider]').filter({hasText:'Запазена връзка'}).count(),1);
+ assert.equal(await page.locator('[data-provider=calendar]').getByText('https://www.googleapis.com/auth/calendar.events').count(),1);
+ assert.equal(await page.locator('[data-provider=notion]').getByText('Свържи',{exact:true}).count(),1);
  await page.locator('.tgs-service').first().waitFor();
  await click('Google Диск');assert.equal(await page.evaluate(()=>window.computer),'https://drive.google.com/');
  await click('Настройки');assert.equal(await page.evaluate(()=>window.view),'mail');
  await click('Отвори');assert.equal(await page.evaluate(()=>window.view),'computer');
- const confirm=async(locator,ok=true)=>{page.once('dialog',d=>ok?d.accept():d.dismiss());await locator.click();await page.locator('.tgs-connections:not([inert])').waitFor()};
- const services=page.locator('.tgs-service');
+ const confirm=async(locator,ok=true)=>{page.once('dialog',d=>ok?d.accept():d.dismiss());await locator.click();await page.locator('.tgs-connections:not([inert]):has(> .tgs-service:not([data-provider]))').waitFor()};
+ const services=page.locator('.tgs-service:not([data-provider])');
  async function attempt(i){
   const card=services.nth(i), btn=name=>card.getByRole('button',{name,exact:true});
   await btn(i<2?'Свържи':'Добави').click();

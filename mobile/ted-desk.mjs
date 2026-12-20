@@ -1,6 +1,9 @@
 /* Тед в CRM · вграден и разгънат режим. Частният Dot никога не използва
    общия контролер за изпращане, кеш, споделена памет или външни агенти. */
 import { dotSkills, runDotSkill } from './ted-skills.mjs?v=26d3';
+import {mountPlugins,pluginMenu} from './ted-plugins.mjs';
+import {pluginIcon} from './ted-plugin-icons.mjs';
+import {matchesPlugin,runPlugin} from './ted-plugin-commands.mjs';
 export function mount(bridge) {
   const {win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
     inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,gptSkill,
@@ -280,7 +283,6 @@ function tgSettings(root, ctx, section) {
     refresh();
   }
   function apps() {
-    const names = {gmail:'Gmail',google:'Google',calendar:'Google Календар',drive:'Google Диск',github:'GitHub',notion:'Notion'};
     const destinations = [
       ['Google Диск','https://drive.google.com/'],['Google Календар','https://calendar.google.com/'],
       ['Gmail','https://mail.google.com/'],['GitHub','https://github.com/'],['Notion','https://www.notion.so/']
@@ -293,33 +295,17 @@ function tgSettings(root, ctx, section) {
     let busy=false;
     const active=()=>root.isConnected && root.contains(personal) && ctx.isOwner();
     const jump=fn=>()=>{ if (active() && !busy) fn(); };
+    pane.append(node('h4','section','Плъгини'),node('p','hint','Избери приложение за четене в личния Dot. За търсене напиши например „@Drive договор“.'),box);
+    const refreshCore=mountPlugins(box,{active,token,chat:ctx.pluginChat});
+    pane.append(node('h4','section','Други връзки'));
     row('Компютърът на Dot','Влизаш в сайта отделно. Входът през браузъра не свързва API.',button('Отвори',jump(()=>ctx.open('computer'))));
     const links=node('div','links');
     for (const [label,url] of destinations) links.append(button(label,jump(()=>ctx.computer(url))));
     pane.append(links);
     row('Моята поща','Настройки за изпращане от CRM.',button('Настройки',jump(()=>ctx.open('mail'))));
-    pane.append(node('h4','section','Лични връзки'),status,personal,node('h4','section','Връзки чрез API'),box);
+    pane.lastElementChild.prepend(pluginIcon('mail'));
+    pane.append(node('h4','section','Лични връзки'),status,personal);
     pane.append(button('Обнови списъка',jump(refresh)));
-    function refreshCore() {
-      load(box,'/api/tools?action=core_connectors','connected',items=>{
-        if (!active()) return;
-        const connected=items.filter(item=>item?.connected===true && item.provider);
-        if (!connected.length) box.append(node('p','hint','Няма запазени връзки чрез API.'));
-        for (const item of connected) {
-          if (item.provider==='google' && connected.some(i=>['drive','gmail','calendar'].includes(i.provider))) continue;
-          const block = node('div','item');
-          block.append(node('strong','app',names[item.provider] || item.provider));
-          if (Array.isArray(item.scopes) && item.scopes.length) {
-            const details = node('details','scopes');
-            details.append(node('summary','hint','Разрешения'));
-            for (const scope of item.scopes) details.append(node('p','hint',scope));
-            block.append(details);
-          }
-          box.append(block);
-        }
-      },refreshCore);
-    }
-
     // Само сървърът избира профила от сесията. Не изпращаме идентификатор на собственик.
     async function connector(action,fields={}) {
       if (!active()) throw Error('auth');
@@ -409,7 +395,7 @@ function tgSettings(root, ctx, section) {
         const card=node('div','service');
         const line=node('div','actions');
         const title=node('strong','service-name',label);
-        line.append(title);
+        line.append(pluginIcon(id),title);
         card.append(line);
         personal.append(card);
         if (!info?.status) {card.append(node('p','hint','Няма данни за връзката.'));continue;}
@@ -443,13 +429,26 @@ function tgSettings(root, ctx, section) {
           const sub=node('div','connection');
           sub.append(node('span','copy',item.name));
           if (id==='mcp') sub.append(node('span','hint','Инструменти · '+(item.tools?.length || 0)));
+          if(id==='mcp')sub.append(button('Провери',()=>change('mcp.refresh',{id:item.id},'Да проверя ли инструментите на '+item.name+'?',(l,r)=>r.server?.id===item.id,'Връзката е проверена.')));
           sub.append(button('Премахни',()=>change(id+'.remove',{id:item.id},
             'Да премахна ли „'+item.name+'“ от твоя профил в CRM?',l=>Array.isArray(l[id]?.items)&&!l[id].items.some(x=>x.id===item.id),'Връзката е премахната.'),'danger'));
           card.append(sub);
         }
+        if(id==='mcp' && !broken){
+          const catalog=node('details','scopes');
+          catalog.append(node('summary','hint','Допълнителни приложения чрез MCP'),
+            node('p','hint','Нужен е адрес на съвместим MCP сървър с вече разрешен достъп. Тед ще провери наличните инструменти. Не въвеждай парола или главен ключ.'));
+          for(const [key,name] of Object.entries({canva:'Canva',tiktok:'TikTok',metricool:'Metricool',higgsfield:'Higgsfield',replit:'Replit',onepassword:'1Password',composio:'Composio',pipedream:'Pipedream'})){
+            const row=node('div','actions');
+            const saved=info.items?.find(i=>i.name?.toLowerCase()===name.toLowerCase());
+            row.append(pluginIcon(key),node('span','copy',name),saved?button('Провери',()=>change('mcp.refresh',{id:saved.id},'Да проверя ли '+name+'?',(l,r)=>r.server?.id===saved.id,'MCP връзката е проверена.')):button('Чрез MCP',jump(()=>editor(card,'mcp',false,name))));
+            catalog.append(row);
+          }
+          card.append(catalog);
+        }
       }
     }
-    function editor(card,id,replace) {
+    function editor(card,id,replace,preset='') {
       for (const old of personal.querySelectorAll('.tgs-setup')) {
         const selected=old.parentElement===card;
         old.reset();old.remove();
@@ -472,7 +471,7 @@ function tgSettings(root, ctx, section) {
         'Тед ще провери ключа чрез '+(meta?'Meta':'Telegram')+' и ще го запази за твоя профил в CRM.';
       form.append(node('p','hint',consent));
       if (mcp || hook) {
-        add('name','Име на връзката');
+        add('name','Име на връзката');if(preset)fields.name.value=preset;
         add('url',mcp?'HTTPS адрес на MCP сървъра':'HTTPS адрес на webhook',true,2048);
       }
       if (mcp) {
@@ -515,7 +514,7 @@ function tgSettings(root, ctx, section) {
         },'Връзката е запазена.');
       };
       card.append(form);
-      form.querySelector('input')?.focus();
+      (preset?fields.url:form.querySelector('input'))?.focus();
     }
     refresh();
   }
@@ -2070,6 +2069,7 @@ function privateThread(root,ctx,thread,temporary) {
     resize();
     box.focus({preventScroll:true});
   }
+  const hidePlugins=temporary?()=>{}:pluginMenu(foot,box,draft,()=>ctx.open('apps'));
   box.oninput=resize;
   box.onkeydown=e=>{
     if(e.key==='Enter' && !e.shiftKey && !e.isComposing && !busy() && prefs.enterSend!==false) {
@@ -2323,10 +2323,19 @@ function privateThread(root,ctx,thread,temporary) {
     if(!active() || busy() || (!prompt && !files.length) || !ctx.canSend()) return;
     mute();
     const t=turn={controller:new AbortController()};
-    if(!temporary && !files.length && prompt.startsWith('/')){
+    hidePlugins();
+    const plugin=matchesPlugin(prompt);
+    if(plugin && (temporary||files.length)){
+      turn=null;controls();notify('Използвай плъгините в личния Dot без прикачени файлове.');return;
+    }
+    if(!temporary && !files.length && (plugin||prompt.startsWith('/'))){
       let out;
       try{
-        out=await runDotSkill(prompt,ctx);
+        if(plugin){
+          controls();
+          t.wait=node(list,'div','nda-m a wait','Проверявам приложението…');tail();
+          out=await runPlugin(prompt,ctx,t.controller.signal);
+        }else out=await runDotSkill(prompt,ctx);
         if(!current(t))return;
         if(out!==null){
           if(box.value.trim()===prompt)box.value='';
@@ -2339,7 +2348,7 @@ function privateThread(root,ctx,thread,temporary) {
           resize();return
         }
       }catch{notify('Командата не завърши. Провери връзката.');return}
-      finally{if(out!==null && turn===t){turn=null;controls()}}
+      finally{t.wait?.remove();if(out!==null && turn===t){turn=null;controls()}}
     }
     const model=ctx.model();
     const audio=files.some(f=>kind(f)==='audio');
@@ -2535,7 +2544,7 @@ function privateThread(root,ctx,thread,temporary) {
     ['image','Изображения','images'],['clock','Ежедневни задачи','daily'],
     ['clock','Рутинни задачи','routines'],
     ['computer','Компютър на Dot','computer'],['queue','Фонова работа','queue'],
-    ['tools','Умения на Dot','skills'],['branch','Приложения','apps'],['folder','GitHub','repository'],
+    ['tools','Умения на Dot','skills'],['branch','Плъгини','apps'],['folder','GitHub','repository'],
     ['activity','Активност на Dot','activity'],['search','Търсене','search'],
     ['lock','Лична памет','notes'],['user','Профил на Dot','profile'],
     ['temporary','Временен чат','temp'],['tools','Инструменти на Тед','tools'],
@@ -2868,6 +2877,11 @@ function privateThread(root,ctx,thread,temporary) {
         changed();return write('dot')
       },
       update,stop:id=>{if(controller?.busy()&&dot().tasks.find(t=>t.id===id)?.thread===thread()?.id)controller.stop();return update(id,'stopped','Спряна от теб.')},
+      pluginChat:text=>{
+        if(!isOwner()||privateBusy())return;
+        if(!isDot())return enterDot(()=>{if(isOwner())controller?.draft(text)});
+        closePanel();controller?.draft(text);
+      },
       chat:(text,id)=>{if(!isOwner()||privateBusy())return;closePanel();if(!isDot())switchTo('dot');nextTask=id||'';if(text)controller?.draft(text)},
       attach:(file,projectId)=>{if(!isOwner()||!isDot()||privateBusy())return;closePanel();if(projectId&&projectId!==thread().projectId)startThread('dot',projectId);controller?.attach(file)}
     }
@@ -3050,6 +3064,7 @@ function privateThread(root,ctx,thread,temporary) {
     const r=panel('Прикачи и използвай инструменти',true);
     function pick(mode){closePanel();if(channel==='chat')foot._pick?.(mode);else controller?.pick(mode)}
     for(const [ic,label,mode] of [['image','Снимки','gallery'],['camera','Камера','camera'],['file','Файлове','files']])row(r,ic,label,()=>pick(mode));
+    if(channel!=='temp')row(r,'branch','Плъгини',()=>open('apps'),'Google Drive, Notion и други');
     if(isDot()){row(r,'queue','Работи на заден план',()=>open('queue',el(privateRoot,'textarea')?.value||''));
       row(r,'computer','Компютър на Dot',()=>open('computer'));row(r,'library','Лично хранилище',()=>library(activeProject));row(r,'tools','Умения на Dot',skillsView)}
     if(channel!=='chat')return;
@@ -3137,8 +3152,8 @@ function privateThread(root,ctx,thread,temporary) {
     tl('new','Нов чат','new');tl('search','Търсене','search');tl('temporary','Временен чат','temp');
     const dbtn=tl('activity',dot()?.profile?.name||'Dot','dot');dbtn.prepend(Object.assign(document.createElement('span'),{innerHTML:avatar(dot()?.profile)}));el(dbtn,'.tg-icon').remove();
     tl('clock','Ежедневни задачи','daily');
-    if(isDot()){tl('task','Активност','activity');tl('queue','Фонова работа','queue');tl('computer','Моят компютър','computer');tl('branch','Приложения','apps');tl('tools','Умения на Dot','skills');tl('lock','Лична памет','notes');tl('clock','По график','routines');tl('library','Хранилище','library');tl('user','Профил на Dot','profile')}
-    else tl('tools','Инструменти','tools');
+    if(isDot()){tl('task','Активност','activity');tl('queue','Фонова работа','queue');tl('computer','Моят компютър','computer');tl('branch','Плъгини','apps');tl('tools','Умения на Dot','skills');tl('lock','Лична памет','notes');tl('clock','По график','routines');tl('library','Хранилище','library');tl('user','Профил на Dot','profile')}
+    else {tl('tools','Инструменти','tools');tl('branch','Плъгини','apps')}
     if(data){
       const ph=node(side,'div','tg-group');row(ph,null,'Проекти',()=>projects(k));btn(ph,'plus','Създай проект',()=>projectForm(k));
       data.projects.forEach(p=>row(side,'folder',p.title,()=>project(k,p)));
@@ -3230,7 +3245,7 @@ function privateThread(root,ctx,thread,temporary) {
         if(isDot()){
           row(trail,'new','Нов чат',()=>open('new'));
           row(trail,'tools',p.model||'Модел',modelsView);row(trail,'library','Файлове',()=>library(activeProject));
-          row(trail,'queue','Фонова работа',()=>open('queue'));row(trail,'computer','Компютър',()=>open('computer'));row(trail,'tools','Умения',skillsView);row(trail,'clock','График',()=>open('routines'));row(trail,'user','Профил',()=>open('profile'));
+          row(trail,'branch','Плъгини',()=>open('apps'));row(trail,'queue','Фонова работа',()=>open('queue'));row(trail,'computer','Компютър',()=>open('computer'));row(trail,'tools','Умения',skillsView);row(trail,'clock','График',()=>open('routines'));row(trail,'user','Профил',()=>open('profile'));
         }else if(channel==='temp')row(trail,'x','Изход от временния чат',()=>switchTo('chat'));
         else if(bridge.group||bridge.mode||skill!==chatSkill)row(trail,'x','Към Тед',()=>{
           if(bridge.busy)return;setMode('');bridge.chooseModel('');resetShared()
@@ -3304,13 +3319,16 @@ function privateThread(root,ctx,thread,temporary) {
     if(!win.hidden){firstOpen=true;connect()}
     async function linked(initial){
       const hash=initial===true?bridge.initialChatLink:location.hash;
-      if(!['#ted-chat','#ted-dot','#ted-agenda'].includes(hash))return;
+      if(!['#ted-chat','#ted-dot','#ted-agenda','#ted-plugins','#ted-plugins-return','#ted-plugins-cancel'].includes(hash))return;
       // A direct link must never cover the CRM sign-in screen.
       try{await window.ND.ready()}catch{return}
       if(!alive||!window.ND?.user?.id)return;
       if(win.hidden)fab.click();
       if(!win.classList.contains('tg-full'))full();
-      if(hash==='#ted-agenda'){
+      if(hash.startsWith('#ted-plugins')){
+        await connect();
+        if(principal()&&!win.hidden)open('apps');
+      }else if(hash==='#ted-agenda'){
         const id=serial;await connect();
         if(id===serial&&principal()&&!win.hidden)open('daily');
       }else if(hash==='#ted-dot')enterDot();else connect().then(()=>switchTo('chat'));
@@ -3318,7 +3336,7 @@ function privateThread(root,ctx,thread,temporary) {
     addEventListener('hashchange',linked);linked(true);size();changed()
   }
   function usePrivateCommand(text,attachments=false){
-    if(!dotSkills.some(s=>s.command===text.trim().split(/\s/)[0].toLowerCase()))return false;
+    if(!matchesPlugin(text)&&!dotSkills.some(s=>s.command===text.trim().split(/\s/)[0].toLowerCase()))return false;
     if(attachments){toast('Отвори Dot, за да прикачиш файловете там. Личната команда не е изпратена.');return true}
     if(win.hidden)fab.click();
     enterDot(()=>{

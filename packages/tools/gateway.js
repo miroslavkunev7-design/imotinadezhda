@@ -646,10 +646,13 @@ async function finishOAuth(ctx, input) {
       client_secret: secret,
       code_verifier: rec.verifier
     });
+    const notion = rec.provider==="notion";
     const r = await deps.fetch(OAUTH.PROVIDERS[rec.provider].tokenUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-      body: body.toString(),
+      method: "POST", redirect: "error",
+      headers: notion ? {"Content-Type":"application/json",Accept:"application/json",
+        Authorization:"Basic "+Buffer.from(OAUTH.clientId("notion")+":"+secret).toString("base64")}
+        : { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body: notion ? JSON.stringify({grant_type:"authorization_code",code:String(code),redirect_uri:rec.redirectUri}) : body.toString(),
       signal: AbortSignal.timeout(8000)
     });
     const j = await r.json().catch(() => ({}));
@@ -659,14 +662,21 @@ async function finishOAuth(ctx, input) {
       refresh_token: j.refresh_token || "",
       token_type: j.token_type || "bearer",
       expires_in: j.expires_in || 3600,
-      installation_id: src.installation_id || src.installationId || j.installation_id || ""
+      scopes: String(j.scope || "").split(/[ ,]+/).filter(Boolean),
+      read_only: rec.mode==="dot",
+      non_expiring: !j.expires_in && !j.refresh_token && (notion || rec.provider==="github"),
+      installation_id: rec.mode==="dot" ? "" : src.installation_id || src.installationId || j.installation_id || ""
     };
     try {
       const CORE = require("../connectors/index.js");
       if (CORE && typeof CORE.rememberGatewayTokens === "function") {
-        await CORE.rememberGatewayTokens({ tenantId: rec.tenantId, userId: rec.userId }, rec.provider, tokens);
+        const saved=await CORE.rememberGatewayTokens({ tenantId: rec.tenantId, userId: rec.userId }, rec.provider, tokens);
+        if (rec.mode==="dot") {
+          if (!saved?.ok) return {ok:false,error:"storage_failed"};
+          return {ok:true,connected:true,provider:rec.provider,connector_id:saved.credential.connector_id};
+        }
       }
-    } catch (e) { /* Stage 07 store is optional for Stage 05 Notion handoff */ }
+    } catch (e) { if (rec.mode==="dot") return {ok:false,error:"storage_failed"}; }
   } catch (e) {
     return { ok: false, error: "oauth_exchange_failed" };
   }

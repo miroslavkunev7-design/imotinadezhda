@@ -83,6 +83,8 @@ const PROVIDERS = {
   }
 };
 
+PROVIDERS.contacts = {...PROVIDERS.drive, id:"contacts",name:"Google Contacts",scopes:["https://www.googleapis.com/auth/contacts.readonly"]};
+
 function isProd() {
   return !!(process.env.VERCEL || process.env.NODE_ENV === "production");
 }
@@ -300,6 +302,7 @@ async function consumeNonceAsync(nonce, exp) {
 function pendingFromPayload(payload, state) {
   return {
     state,
+    mode: payload.mode,
     nonce: payload.nonce,
     verifier: payload.verifier,
     challenge: payload.challenge || "",
@@ -321,10 +324,15 @@ function startConnect(input) {
   prune();
   const pkce = pkcePair();
   const nonce = randomUrl(16);
-  const redirectUri = allowedRedirect(src.redirectUri || defaultRedirect());
+  const mode = src.mode === "dot" ? "dot" : undefined;
+  const readScopes = {drive:"drive.readonly", gmail:"gmail.readonly", calendar:"calendar.events.readonly", contacts:"contacts.readonly"};
+  if (mode && (!Object.hasOwn(PROVIDERS,provider.id) || provider.id==="google" ||
+      !clientId(provider.id) || !clientSecret(provider.id))) return {ok:false,error:"not_configured"};
+  const redirectUri = allowedRedirect(mode ? defaultRedirect() : src.redirectUri || defaultRedirect());
   if (!redirectUri) return { ok: false, error: "redirect_not_allowed" };
   const exp = Date.now() + PENDING_TTL_MS;
   const state = signState({
+    mode,
     tenantId: src.tenantId,
     userId: src.userId,
     connectorId: src.connectorId || null,
@@ -337,6 +345,7 @@ function startConnect(input) {
   });
   if (!state) return { ok: false, error: "oauth_secret_missing" };
   pending.set(nonce, {
+    mode,
     state,
     nonce,
     verifier: pkce.verifier,
@@ -356,7 +365,9 @@ function startConnect(input) {
   u.searchParams.set("code_challenge", pkce.challenge);
   u.searchParams.set("code_challenge_method", "S256");
   u.searchParams.set("nonce", nonce);
-  if (provider.scopes && provider.scopes.length) u.searchParams.set("scope", provider.scopes.join(" "));
+  const scopes = mode && readScopes[provider.id] ? ["https://www.googleapis.com/auth/"+readScopes[provider.id]]
+    : mode && provider.id==="github" ? ["read:user"] : provider.scopes;
+  if (scopes?.length) u.searchParams.set("scope", scopes.join(" "));
   Object.keys(provider.extraAuth || {}).forEach((k) => u.searchParams.set(k, provider.extraAuth[k]));
   return {
     ok: true,

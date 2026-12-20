@@ -6,11 +6,12 @@ const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const OAUTH = require("../tools/oauth.js");
 
+const CRM = require("./crm-store.js");
 const creds = new Map();
 const locks = new Map();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SKEW_MS = 60 * 1000;
-const GOOGLE_FAMILY = ["google", "gmail", "calendar", "drive"];
+const GOOGLE_FAMILY = ["google", "gmail", "calendar", "drive", "contacts"];
 const LOCK_MS = 15 * 1000;
 
 const deps = {
@@ -114,6 +115,11 @@ function rowFromDb(rec) {
 }
 
 async function loadFromDb(ctx, provider) {
+  if (CRM.enabled()) {
+    const names = googleFamily(provider) && provider !== "google" ? [provider, "google"] : [provider];
+    const rows = await CRM.list(deps.fetch,ctx,names);
+    return rows.find(r=>r.provider===provider) || rows.find(r=>r.provider==="google") || null;
+  }
   if (!ctx || !isUuid(ctx.tenantId) || !isUuid(ctx.userId)) return null;
   const p = canonicalProvider(provider);
   const providers = googleFamily(p) ? GOOGLE_FAMILY : [p];
@@ -150,6 +156,7 @@ async function loadFromDb(ctx, provider) {
 }
 
 async function listFromDb(ctx) {
+  if (CRM.enabled()) return (await CRM.list(deps.fetch,ctx)).map(publicRow);
   if (!ctx || !ctx.tenantId || !ctx.userId) return [];
   if (isUuid(ctx.tenantId) && isUuid(ctx.userId)) {
     const local = psql(
@@ -266,6 +273,7 @@ async function persistDelete(ctx, provider) {
 }
 
 async function setRefreshLock(ctx, provider, untilIso) {
+  if (CRM.enabled()) return;
   if (!isUuid(ctx.tenantId) || !isUuid(ctx.userId)) return;
   psql(
     "update public.oauth_credentials set refresh_lock_until = " + (untilIso ? sqlText(untilIso) + "::timestamptz" : "null") +
@@ -295,12 +303,13 @@ function lookupMem(ctx, provider) {
 }
 
 async function lookup(ctx, provider) {
+  if (CRM.enabled()) return loadFromDb(ctx,provider);
   const hit = lookupMem(ctx, provider);
   if (hit) return hit;
   return loadFromDb(ctx, provider);
 }
 
-async function putTokens(ctx, provider, tokens) {
+async function putTokens(ctx, provider, tokens, previous) {
   if (!ctx || !ctx.tenantId || !ctx.userId) return { ok: false, error: "tenant_user_required" };
   if (!OAUTH.oauthSecret()) return { ok: false, error: "oauth_secret_missing" };
   const p = canonicalProvider(provider);
@@ -311,6 +320,10 @@ async function putTokens(ctx, provider, tokens) {
     token_type: String(tokens.token_type || "bearer"),
     expires_in: expiresIn,
     installation_id: tokens.installation_id || "",
+    provider: p,
+    scopes: Array.isArray(tokens.scopes) ? tokens.scopes : [],
+    read_only: tokens.read_only === true,
+    personal: tokens.personal === true,
     obtained_at: Date.now()
   };
   if (!payload.access_token) return { ok: false, error: "token_missing" };
@@ -320,10 +333,14 @@ async function putTokens(ctx, provider, tokens) {
     provider: p,
     connectorId: tokens.connector_id || crypto.randomUUID(),
     enc: OAUTH.seal(ctx.tenantId, ctx.userId, payload),
-    expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
+    expires_at: tokens.non_expiring ? null : new Date(Date.now() + expiresIn * 1000).toISOString(),
     scopes: tokens.scopes || [],
     refresh_lock_until: null
   };
+  if (CRM.enabled()) {
+    await CRM.save(deps.fetch,row,previous);
+    return { ok:true, credential:publicRow(row) };
+  }
   creds.set(keyOf(ctx, p), row);
   if (googleFamily(p) && p !== "google") creds.set(keyOf(ctx, "google"), Object.assign({}, row, { provider: "google" }));
   await persist(row);
@@ -353,8 +370,7 @@ function listPublicMem(ctx) {
 }
 
 async function listPublic(ctx) {
-  await listFromDb(ctx);
-  return listPublicMem(ctx);
+  return listFromDb(ctx);
 }
 
 async function refreshGoogle(tokens) {
@@ -501,10 +517,10 @@ async function ensureAccess(ctx, provider) {
   if (!row) return { ok: false, error: "not_connected" };
   if (row.tenantId !== ctx.tenantId || row.userId !== ctx.userId) return { ok: false, error: "forbidden" };
   const exp = Date.parse(row.expires_at || 0);
-  if (exp && exp - Date.now() > SKEW_MS) {
+  if (row.expires_at === null || (exp && exp - Date.now() > SKEW_MS)) {
     const tokens = unsealRow(ctx, row);
     if (!tokens || !tokens.access_token) return { ok: false, error: "token_unseal_failed" };
-    return { ok: true, access_token: tokens.access_token, provider: row.provider };
+    return { ok: true, access_token: tokens.access_token, provider: row.provider, read_only: tokens.read_only };
   }
   const lockKey = keyOf(ctx, row.provider);
   if (locks.has(lockKey)) return locks.get(lockKey);
@@ -514,16 +530,17 @@ async function ensureAccess(ctx, provider) {
     const again = await loadFromDb(ctx, p);
     if (again && Date.parse(again.expires_at || 0) - Date.now() > SKEW_MS) {
       const tokens = unsealRow(ctx, again);
-      if (tokens && tokens.access_token) return { ok: true, access_token: tokens.access_token, provider: again.provider };
+      if (tokens && tokens.access_token) return { ok: true, access_token: tokens.access_token, provider: again.provider, read_only: tokens.read_only };
     }
   }
   const job = (async () => {
     const current = await lookup(ctx, p);
+    if (!current) return { ok:false, error:"not_connected" };
     const still = current && Date.parse(current.expires_at || 0) - Date.now() > SKEW_MS;
     if (still) {
       const tokens = unsealRow(ctx, current);
       return tokens && tokens.access_token
-        ? { ok: true, access_token: tokens.access_token, provider: current.provider }
+        ? { ok: true, access_token: tokens.access_token, provider: current.provider, read_only: tokens.read_only }
         : { ok: false, error: "token_unseal_failed" };
     }
     const tokens = unsealRow(ctx, current || row);
@@ -534,16 +551,18 @@ async function ensureAccess(ctx, provider) {
     if (!refreshed.ok) {
       await setRefreshLock(ctx, row.provider, null);
       if (tokens.access_token && Date.parse(row.expires_at || 0) > Date.now()) {
-        return { ok: true, access_token: tokens.access_token, provider: row.provider };
+        return { ok: true, access_token: tokens.access_token, provider: row.provider, read_only: tokens.read_only };
       }
       return refreshed;
     }
     await putTokens(ctx, row.provider, Object.assign({}, refreshed.tokens, {
-      connector_id: row.connectorId,
+      connector_id: current.connectorId,
+      scopes: tokens.scopes,
+      read_only: tokens.read_only,
       installation_id: refreshed.tokens.installation_id || tokens.installation_id
-    }));
+    }), current);
     await setRefreshLock(ctx, row.provider, null);
-    return { ok: true, access_token: refreshed.tokens.access_token, provider: row.provider };
+    return { ok: true, access_token: refreshed.tokens.access_token, provider: row.provider, read_only: tokens.read_only };
   })().finally(() => locks.delete(lockKey));
   locks.set(lockKey, job);
   return job;
@@ -589,6 +608,16 @@ async function revoke(ctx, provider) {
   if (!row) return { ok: false, error: "not_found" };
   if (row.tenantId !== ctx.tenantId || row.userId !== ctx.userId) return { ok: false, error: "forbidden" };
   const tokens = unsealRow(ctx, row);
+  if (CRM.enabled()) {
+    const names = googleFamily(p) ? GOOGLE_FAMILY : [p];
+    const rows = await CRM.list(deps.fetch,ctx,names);
+    await CRM.remove(deps.fetch,ctx,names);
+    await Promise.all(rows.map(r=>{
+      const t=unsealRow(ctx,r);
+      return t && !t.personal ? revokeUpstream(r.provider,t) : null;
+    }));
+    return {ok:true,revoked:true,provider:p};
+  }
   await revokeUpstream(row.provider, tokens);
   creds.delete(keyOf(ctx, row.provider));
   if (googleFamily(row.provider) || googleFamily(p)) {

@@ -23,15 +23,20 @@ async function read(ctx, args) {
   const meta = await RT.authed(ctx, "drive", "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?fields=id,name,mimeType,size");
   if (!meta.ok) return meta;
   const mime = String((meta.json && meta.json.mimeType) || "");
-  let content = "";
-  if (/google-apps/.test(mime)) {
-    const exp = await RT.authed(ctx, "drive", "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "/export?mimeType=" + encodeURIComponent("text/plain"));
-    content = exp.ok ? (exp.text || JSON.stringify(exp.json || {})) : "";
-  } else {
-    const raw = await RT.authed(ctx, "drive", "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?alt=media");
-    content = raw.ok ? (raw.text || JSON.stringify(raw.json || {})) : "";
+  const target = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id);
+  const exportAs = {
+    "application/vnd.google-apps.document":"text/plain",
+    "application/vnd.google-apps.presentation":"text/plain",
+    "application/vnd.google-apps.spreadsheet":"text/csv"
+  }[mime];
+  if (!exportAs && (!/^(text\/|application\/(json|xml)$)/i.test(mime) ||
+      !Number.isFinite(Number(meta.json?.size)) || Number(meta.json.size)>2000000)) {
+    if (!exportAs && !(mime==="text/plain" && meta.json?.size==null)) return {ok:false,error:"open_in_drive"};
   }
-  const file = { id, name: meta.json && meta.json.name, mimeType: mime, content: String(content).slice(0, 20000) };
+  const raw=await RT.authed(ctx,"drive",target+(exportAs?"/export?mimeType="+encodeURIComponent(exportAs):"?alt=media"),{asText:true});
+  if (!raw.ok) return raw;
+  const content = (exportAs==="text/csv" ? "Първи лист\n" : "") + raw.text;
+  const file = { id, name: meta.json && meta.json.name, mimeType: mime, content: String(content).slice(0, 20000)+(content.length>20000?"…":"") };
   return { ok: true, file: RT.fencePayload("drive:read", file), fenced: RT.SAFETY.fence("drive:read", JSON.stringify(file)) };
 }
 
