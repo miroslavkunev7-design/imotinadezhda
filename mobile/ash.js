@@ -76,6 +76,7 @@
     ".nda-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 14px 18px;display:flex;flex-direction:column;gap:12px;background:radial-gradient(80% 45% at 0% 0%,rgba(243,207,134,.16),rgba(243,207,134,0) 70%),radial-gradient(70% 40% at 100% 100%,rgba(161,33,57,.07),rgba(161,33,57,0) 70%);scrollbar-width:thin;scrollbar-color:rgba(201,138,34,.55) transparent}" +
     ".nda-list::-webkit-scrollbar,.nda-sb::-webkit-scrollbar,.nda-case-pop::-webkit-scrollbar{width:8px}.nda-list::-webkit-scrollbar-thumb,.nda-sb::-webkit-scrollbar-thumb,.nda-case-pop::-webkit-scrollbar-thumb{border-radius:8px;border:2px solid transparent;background:linear-gradient(180deg,#f3cf86,#c98a22) padding-box}.nda-sb,.nda-case-pop{scrollbar-width:thin;scrollbar-color:rgba(201,138,34,.55) transparent}" +
     ".nda-m{position:relative;max-width:86%;padding:11px 14px;border-radius:20px;font:400 15px/1.45 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#3a0c12;white-space:pre-line;word-wrap:break-word;animation:ndaMsg .38s cubic-bezier(.2,.8,.2,1)}" +
+    ".ted-png{display:grid;gap:7px;max-width:100%;margin-top:12px;white-space:normal;font:500 13px/1.4 system-ui,sans-serif}.ted-png-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.nda-m .ted-png button,.nda-m .ted-png a{box-sizing:border-box;cursor:pointer;min-height:38px;min-width:36px;border-radius:20px;padding:7px 12px;color:#77172d;background:#fff6ed;border:1px solid #e6c6a9;text-decoration:none;font:600 13px/1.4 system-ui,sans-serif}.nda-m .ted-png button:disabled{opacity:.5;cursor:default}.nda-m .ted-png a{background:#7a1028;color:white;display:inline-flex;align-items:center;justify-content:center;flex:1}.nda-m .ted-png .ted-png-full{display:block;width:100%;padding:0;max-width:344px;overflow:hidden;border-radius:12px;background:white}.nda-m .ted-png img{display:block;margin:auto;max-width:100%;width:100%;height:auto;max-height:370px;object-fit:contain;cursor:zoom-in}" +
     ".nda-m.a{align-self:flex-start;border:1px solid transparent;border-radius:6px 22px 22px 18px;background:linear-gradient(160deg,rgba(255,255,255,.97),rgba(255,247,236,.94)) padding-box,linear-gradient(140deg,#f3cf86,rgba(227,178,94,.3) 50%,#e3b25e) border-box;box-shadow:inset 3px 0 0 rgba(227,178,94,.9),inset 0 1px 0 #fff,0 10px 22px -14px rgba(94,10,26,.45),0 0 16px rgba(255,214,150,.38)}.nda-m.a b{color:#7a0f22}" +
     ".nda-m.u{align-self:flex-end;color:#fff3dc;border:1px solid transparent;border-radius:22px 6px 18px 22px;background:linear-gradient(150deg,#b0233f 0%,#8a1129 45%,#5e0a1a 100%) padding-box,linear-gradient(140deg,#ffe9a3,#e3b25e 50%,#a8741f) border-box;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 20px -12px rgba(94,10,26,.7),0 0 14px rgba(227,178,94,.35);text-shadow:0 1px 1px rgba(40,0,8,.35)}" +
     ".nda-m.bot{align-self:center;max-width:92%;padding:6px 14px;border-radius:14px;font-size:13px;color:#7a5a3a;text-align:center;background:rgba(255,250,240,.72);box-shadow:inset 0 0 0 1px rgba(227,178,94,.45),0 0 10px rgba(255,214,150,.3)}" +
@@ -859,7 +860,57 @@
     try { speechSynthesis.cancel(); } catch (e) {}
     if (playingBtn) playingBtn.classList.remove("on", "ld"); playingBtn = null;
   }
-  function plain(el) { var c = el.cloneNode(true); [].forEach.call(c.querySelectorAll(".nda-say,.acts,a.go,.nda-mc,.nda-img"), function (x) { x.remove(); }); [].forEach.call(c.querySelectorAll("tr"), function (tr) { tr.appendChild(document.createTextNode(". ")); }); return c.textContent.replace(/[•✔📁📎🎤]/g, " ").replace(/\s+/g, " ").trim(); }
+  // Signed Ted files only. Do not fetch arbitrary URLs from user/assistant text.
+  function tedPdfUrl(a) {
+    try {
+      var u = new URL(a.href);
+      if (u.origin !== location.origin && u.origin !== "https://imotinadezhda.bg") return "";
+      if (!/^\/f\/[a-z0-9_-]{6,100}\.pdf$/i.test(u.pathname) || !/^[a-z0-9]+\.[a-f0-9]{16}$/i.test(u.searchParams.get("k") || "")) return "";
+      return u.pathname + "?k=" + u.searchParams.get("k");
+    } catch (e) { return ""; }
+  }
+  function tedImageBox(parent, url, title, immediate) {
+    var box = document.createElement("div"), b = document.createElement("button");
+    box.className = "ted-png"; b.type = "button"; b.textContent = "Виж като снимка";
+    box.appendChild(b); parent.appendChild(box);
+    function start() {
+      b.disabled = true; b.textContent = "Подготвям снимка…";
+      import("/mobile/ted-png.mjs").then(function (mod) {
+        if (box.isConnected) mod.preview(box, url, title, viewFiles, function () { followChat(); });
+      }).catch(function () { b.disabled = false; b.textContent = "Опитай отново като снимка"; });
+    }
+    b.onclick = start;
+    if (immediate) start();
+  }
+  function tedPdfActions(row, fresh) {
+    if (!staffCtx || !(inCrmPath() || chatChannel() === "ted-web")) return;
+    var seen = new Set();
+    row.querySelectorAll("a[href]").forEach(function(a) {
+      var url = tedPdfUrl(a);
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      var title = a.textContent.replace(/^[\s📄]+/u, "").replace(/\.pdf$/i, "").trim();
+      if (!title || /[\\/:?]/.test(title)) title = "Ted";
+      var auto = fresh && seen.size === 1 && (fresh === "translation" || /превод|превед|translation/i.test(row.textContent));
+      tedImageBox(row, url, title.slice(0,100), auto);
+    });
+  }
+  function tedPhotoFollowup(text) {
+    if (!staffCtx || !(inCrmPath() || chatChannel() === "ted-web") || !list || text.length > 160 || !/снимка|изображение|\bpng\b|\bjpe?g\b/i.test(text)) return false;
+    // Only a direct request for the most recent PDF. Leave edits, questions and other actions to chat.
+    var simple = text.toLowerCase().replace(/[,.!?–—-]+/g," ").replace(/\s+/g," ").trim();
+    if (!/^(?:а )?(?:сега )?(?:и )?(?:(?:върни|дай|направи|покажи|искам|извади|експортирай|превърни|конвертирай|може ли) )?(?:(?:ми|го|я|това|файла|документа|същия|този|превода|същото|pdf|а|пдф|пълния|превод|като|последния|направения|в|във|на|и|една) )*(?:снимка|изображение|png|jpg|jpeg)(?: за изтегляне)?(?: тук)?(?: в чата)?$/.test(simple)) return false;
+    var last = list.querySelector(".nda-m.a:last-child");
+    if (!last) return false;
+    var links = Array.from(last.querySelectorAll("a[href]")).filter(tedPdfUrl);
+    if (links.length !== 1) return false;
+    var url = tedPdfUrl(links[0]);
+    api.add("u", esc(text));
+    var message = api.add("a", "Снимка от последния PDF");
+    tedImageBox(message, url, "Ted", true);
+    return true;
+  }
+  function plain(el) { var c = el.cloneNode(true); [].forEach.call(c.querySelectorAll(".nda-say,.acts,a.go,.nda-mc,.nda-img,.ted-png"), function (x) { x.remove(); }); [].forEach.call(c.querySelectorAll("tr"), function (tr) { tr.appendChild(document.createTextNode(". ")); }); return c.textContent.replace(/[•✔📁📎🎤]/g, " ").replace(/\s+/g, " ").trim(); }
   function speakLocal(text, btn) {
     try {
       var u = new SpeechSynthesisUtterance(text); u.lang = "bg-BG"; u.rate = 1;
@@ -886,7 +937,8 @@
     return token().then(function (tk) { return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ text: text, voice: voiceOf(prefs.voice).g, style: prefs.style }) }); })
       .then(function (r) { if (!r.ok) throw new Error("tts " + r.status); return r.blob(); }).then(function (bl) { return URL.createObjectURL(bl); });
   }
-  function speaker(m) {
+  function speaker(m, fresh) {
+    tedPdfActions(m, fresh);
     if (m.querySelector(".nda-say")) return;
     var b = document.createElement("button"); b.type = "button"; b.className = "nda-say"; b.setAttribute("aria-label", "Чуй отговора"); b.title = "Чуй"; b.innerHTML = I.spk;
     b.onclick = function () {
@@ -942,6 +994,7 @@
         st.innerHTML = "✔ Готово: " + tot + " стр. · " + esc(res.heading || "") + "<br>" + files.map(function (f) {
           return '<a href="' + esc(f.download_url) + '" target="_blank" rel="noopener" style="display:inline-block;margin:6px 6px 0 0;padding:6px 12px;border-radius:999px;background:#7a1028;color:#fff;text-decoration:none">📄 ' + esc(f.name) + "</a>";
         }).join("") + (res.warnings && res.warnings.length ? '<div style="margin-top:6px;font-size:12px;opacity:.75">' + esc(res.warnings.slice(0, 4).join(" · ")) + "</div>" : "");
+        tedPdfActions(st, "translation");
         try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
       }).catch(function (e) { if (tries++ < 3) { setTimeout(step, 3000); return; } stopped = true; st.textContent = "Няма връзка: " + ((e && e.message) || ""); });
     }
@@ -1151,6 +1204,7 @@
         if (!voice && rec && rec.state === "recording") { mic.onclick(); return; }
         var text = ta.value.trim(); if (!voice && /^●\s*Записвам/.test(text)) { ta.value = ""; return; }
         if ((!text && !files.length && !voice) || busy) return;
+        if (!voice && me.id === "chat" && !files.length && tedPhotoFollowup(text)) { ta.value = ""; ta.style.height = ""; return; }
         if (me.id === "chatgpt") {
           if (voice) { api.add("a", "Real ChatGPT приема текст оттук. За гласов разговор натиснете микрофона в самия ChatGPT."); return; }
           var gf = files; ta.value = ""; ta.style.height = ""; files = []; showFiles();
@@ -1215,7 +1269,7 @@
             settled = true;
             w.classList.remove("wait"); busy = false;
             var rl = !curMode && j.mode && MODE_BY[j.mode] ? MODE_BY[j.mode][4] + " " + MODE_BY[j.mode][1].split(" – ")[0] : "";
-            w.innerHTML = fmt(j.text) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); speaker(w); choicesUi(w, j.choices); followChat();
+            w.innerHTML = fmt(j.text) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); speaker(w, /само (?:pdf|пдф)/i.test(cur.text) ? false : /превод|превед|преве[жд]|translation/i.test(cur.text) ? "translation" : true); choicesUi(w, j.choices); followChat();
             if (voice && j.transcript) { ub.innerHTML = "🎤 „" + esc(j.transcript) + "“"; cur.text = j.transcript; }
             if ((!voice || j.transcript) && !curCase) { hist.push({ role: "user", text: cur.text, files: previewFiles }, { role: "assistant", text: j.text }); save(); }
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */
