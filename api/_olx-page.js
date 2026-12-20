@@ -100,17 +100,23 @@ function readPage(mode) {
     return {status:'ok',clicked:true};
   }
 
-  const title = text(first('[data-testid="ad_title"],[data-testid="ad-title"],[data-cy="ad_title"]') || first('h1'));
+  const title = text(first('[data-testid="offer_title"],[data-testid="ad_title"],[data-testid="ad-title"],[data-cy="ad_title"]') || first('h1'));
   const description = (first(descSelector)?.innerText || '').trim().replace(/^Описание\s*\n+/iu,'').trim().slice(0,18000);
   const price = text(first('[data-testid="ad-price-container"] h3,[data-testid="ad-price"]') || first('[data-testid="ad-price-container"]'));
   const map = first('[data-testid="ad-location"]') || first('[data-testid="map-aside-section"],[data-cy="ad-location"]');
   const locationHeading = !map && all('p,h2,h3,h4,h5').find(el=>!el.closest(invalid) && visible(el) && text(el)==='Локация');
   const locationBox = map || locationHeading?.parentElement;
+  const breadcrumb=all('[data-testid="breadcrumb-item"] a[href]').find(el=>{
+    if(!visible(el)||el.closest(invalid.replace('nav, ','')))return false;
+    const url=new URL(el.href,location.href);
+    return url.origin===location.origin && /^\/nedvizhimi-imoti\/prodazhbi\/apartamenti\/(?:shumen|burgas)\/$/.test(url.pathname);
+  });
+  const city=breadcrumb?(breadcrumb.pathname.endsWith('/shumen/')?'гр. Шумен':'гр. Бургас'):'';
   const address = (locationBox?.innerText || '').split(/\n/).map(compact).find(s=>/^(?:гр\.|град |с\.|село )/iu.test(s)) ||
-    (map?.matches('[data-testid="ad-location"]') ? text(map) : '');
-  const params = all('li,[data-cy="ad-params"] p,[data-testid="ad-params"] p,[data-testid="ad-parameters"] p,[data-testid="seller-type"],[data-testid="ad-parameter"],[data-cy="ad-parameters"] p')
+    (map?.matches('[data-testid="ad-location"]') ? text(map) : '') || city;
+  const params = all('li,[data-testid="ad-parameters-container"] p,[data-cy="ad-params"] p,[data-testid="ad-params"] p,[data-testid="ad-parameters"] p,[data-testid="seller-type"],[data-testid="ad-parameter"],[data-cy="ad-parameters"] p')
     .filter(el=>!el.closest(invalid) && visible(el)).map(text);
-  const sellerType = (first('[data-testid="trader-title"]') ? 'Бизнес' : '') ||
+  const sellerType = (/професионал|бизнес|фирма|агенция|търговец/i.test(text(first('[data-testid="trader-title"]'))) ? 'Бизнес' : '') ||
     params.find(t=>/^(бизнес|фирма|агенция)$/iu.test(t)) ||
     params.find(t=>/^(частна|частно лице)$/iu.test(t)) || '';
   const area = (params.find(t=>/^Квадратура\s*:/iu.test(t)) || '').replace(/^Квадратура\s*:\s*/iu,'');

@@ -12,7 +12,7 @@ function list(site,city,page=1) {
  if(!Object.hasOwn(sites,site)||!Object.hasOwn(cities,city)||!Number.isInteger(page)||page<1||page>20) return null;
  const slug=cities[city];
  const path={
-  'www.olx.bg':'/nedvizhimi-imoti/prodazhbi/apartamenti/'+slug+'/q-'+encodeURIComponent('собственик')+'/?search%5Bprivate_business%5D=private',
+  'www.olx.bg':'/nedvizhimi-imoti/prodazhbi/apartamenti/'+slug+'/q-'+encodeURIComponent(slug==='shumen'?'от-собственик':'собственик-продава')+'/',
   'www.imot.bg':'/obiavi/prodazhbi/grad-'+slug,
   'imoti.info':'/prodazhbi/grad-'+slug+'/apartamenti',
   'bazar.bg':'/obiavi/prodazhba-apartamenti/'+slug,
@@ -65,6 +65,7 @@ function qualify(ad,city,d){
  if(!Object.hasOwn(cities,city))return null;
  const title=clean(d.title,220),description=clean(d.description,16000),location=clean(d.location,350),seller=clean(d.sellerType,150);
  const content=title+' '+description;
+ if([title,description].some(x=>/(?:^|\s)(?:не|нито)\s+(?:(?:се продава|е|съм)\s+)?(?:директно\s+)?(?:от\s+)?собственик/i.test(x)))return null;
  const place=location.replace(/(?:област|обл\.)\s*(?:Шумен|Бургас)/ig,'').trim();
  if(!title||!description||!new RegExp('(?:^|[^а-я])'+city+'(?=$|[^а-я])','i').test(place)||
     /(?:^|[\s,])(?:село|с\.|община|к\.к\.)\s*\S/i.test(place)||
@@ -74,7 +75,8 @@ function qualify(ad,city,d){
  const claim=content.replace(/(?:без|моля,?\s*)\s*(?:агенции|брокери|посредници)(?: и (?:агенции|брокери|посредници))?|(?:агенции|брокери|посредници)\s+(?:да\s+)?не\s+(?:звънят|ми звънят|се обаждат|ме търсят|ме безпокоят)/gi,'');
  const proof=claim.match(owner)?.[0]?.trim()||(/^собственик$/i.test(seller)?seller:'');
  if(!proof||intermediary.test(claim)||/наем\s+на|отдавам под наем|отдава се под наем|купувам|обявата е (?:неактивна|изтрита|изтекла)/i.test(claim))return null;
- return {...ad,city,title,description,ownerEvidence:proof,price:amount(d.price),area:amount(d.area,true),deal:'sale',phone:phone(d.phone),photos:d.photos};
+ const hood=clean(place.replace(/^(?:гр\.\s*|град\s*)?(Шумен|Бургас)(?:\s*,?\s*)/i,''),80);
+ return {...ad,city,hood:hood!==place&&/^[а-яa-z0-9 .-]{2,64}$/i.test(hood)?hood:'',title,description,ownerEvidence:proof,price:amount(d.price),area:amount(d.area,true),deal:'sale',phone:phone(d.phone),photos:d.photos};
 }
 function allowedAsset(site,host){
  if(!Object.hasOwn(sites,site))return false;

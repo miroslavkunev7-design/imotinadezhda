@@ -79,8 +79,8 @@ function payload(ad,images) {
   });
   const bytes=Buffer.from([ad.title,[ad.city,ad.hood].filter(Boolean).join(", "),
     ad.deal==="rent"?"Под наем":ad.deal==="sale"?"Продажба":"",
-    "Източник – "+ad.site+" · "+ad.id,ad.url,"Цена – "+(ad.price||"не е посочена"),
-    ad.area?"Площ – "+ad.area:"","Телефон – "+ad.phone,ad.ownerEvidence||"",
+    "Източник – "+ad.site+" · "+ad.id,ad.url,"Цена – "+(ad.price?ad.price+" €":"не е посочена"),
+    ad.area?"Площ – "+ad.area+" кв.м":"","Телефон – "+ad.phone,ad.ownerEvidence||"",
     "",ad.description||"",""].join("\n"));
   files.push({name:"Обява.txt",mimeType:"text/plain",bytes,digest:hash(bytes),key:"listing"});
   return files;

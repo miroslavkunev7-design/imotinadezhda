@@ -4,7 +4,7 @@ const profiles=require("./_browser-profiles.js");
 const storage=require("./_property-import.js");
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fail=message=>{throw Error(message);};
-const known=new Set(["captcha","consent","login","unavailable","blocked","busy","drive_private","drive_unconfirmed","drive_required","photo_error","draft_failed"]);
+const known=new Set(["captcha","consent","login","unavailable","blocked","busy","drive_private","drive_unconfirmed","drive_required","photo_error","draft_failed","expired","layout","redirected","network"]);
 const deny=()=>Object.assign(Error("invalid_request"),{invalid:true});
 function valid(ctx,b){
   return !!(ctx.userId&&ctx.tenantId&&b.ownerId===ctx.userId&&b.approval==="drafts-drive-v1"&&
@@ -33,7 +33,7 @@ async function desktop(ctx,site,io,result){
     const {url,data}=object?.value||{};
     if(!data||typeof url!=="string"||new URL(url).origin!==scope.origin)fail("unavailable");
     if(data.status!=="ok")fail(known.has(data.status)?data.status:"unavailable");
-    if(current&&source.direct(url,site)?.id!==current.id)fail("unavailable");
+    if(current&&source.direct(url,site)?.id!==current.id)fail("redirected");
     return data;
   }
   return {
@@ -41,7 +41,8 @@ async function desktop(ctx,site,io,result){
     async visit(url,ad=null){
       current=ad;
       if((ad&&source.direct(url,site)?.id!==ad.id)||new URL(url).origin!==scope.origin)fail("blocked");
-      await io.navigate(p,url);
+      await io.navigate(p,url).catch(()=>fail("network"));
+      if([404,410].includes(p.responseStatus))fail("expired");
       if(p.responseStatus===401)fail("login");
       if([403,429].includes(p.responseStatus))fail("blocked");
       if(p.failedNavigation)fail("unavailable");
@@ -49,7 +50,7 @@ async function desktop(ctx,site,io,result){
       let data;
       for(let n=0;n<3;n++){
         try{data=await read(mode);}
-        catch(e){if(e.message!=="unavailable"||n===2)throw e;}
+        catch(e){if(e.message!=="unavailable")throw e;if(n===2)fail("layout");}
         if(ad?data?.title&&data.description&&data.location:data?.links?.length)break;
         if(n<2)await sleep(550);
       }
@@ -70,7 +71,7 @@ async function run(ctx,b,io,deps={desktop,storage}){
   if(!valid(ctx,b))throw deny();
   const {site,city}=b;
   const result={ok:true,site,city,status:"ok",seen:0,eligible:0,saved:0,duplicates:0,
-    missingPhone:0,missingPhotos:0,restored:false};
+    missingPhone:0,missingPhotos:0,restored:false,revealAttempts:0,revealed:0,skipped:0};
   const scope=profiles.scope(ctx,"https://"+site);
   scope.key+=":owners:"+profiles.hash(city+"|"+(ctx.loginId||""));
   let state={...profiles.create(scope),urls:[],page:1,visited:[]};
@@ -94,18 +95,25 @@ async function run(ctx,b,io,deps={desktop,storage}){
       const ad=source.direct(state.urls.shift(),site);
       if(!ad)throw deny();
       state.visited.push(ad.id);
-      const detail=await browser.visit(ad.url,ad);
+      let detail;
+      try{detail=await browser.visit(ad.url,ad);}
+      catch(e){
+        if(!b.url&&["expired","redirected"].includes(e.message)){result.skipped++;result.seen++;continue;}
+        throw e;
+      }
       result.seen++;
       let item=source.qualify(ad,city,detail);
       if(!item)continue;
       result.eligible++;
       if(!Array.isArray(item.photos)||!item.photos.length){result.missingPhotos++;continue;}
       if(!item.phone&&detail.canReveal){
+        result.revealAttempts++;
         const shown=await browser.reveal();
         if(shown){
           const after=source.qualify(ad,city,shown);
           if(!after||after.title!==item.title||after.description!==item.description)fail("blocked");
           item.phone=after.phone;
+          if(item.phone)result.revealed++;
         }
       }
       if(!item.phone){result.missingPhone++;continue;}

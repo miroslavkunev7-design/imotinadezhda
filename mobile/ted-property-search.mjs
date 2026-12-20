@@ -10,6 +10,8 @@ const cities = ['Шумен','Бургас'];
 const counts = {seen:'Прегледани', eligible:'Подходящи', saved:'Запазени', duplicates:'Повторени',
   missingPhone:'Без телефон', missingPhotos:'Без снимки'};
 const messages = {
+  expired:'Адресът е премахнат или обявата е изтекла.', layout:'Тед не разпозна съдържанието на страницата.',
+  redirected:'Адресът вече води към друга страница.', network:'Неуспешно зареждане в браузъра на Тед.',
   ok:'Проверено', captcha:'Сайтът изисква човешка проверка.', consent:'Сайтът иска твое решение за условията.',
   login:'Трябва да влезеш в сайта.', unavailable:'Сайтът не отговори. Опитай по-късно.',
   drive_required:'Свържи Google Drive с право за запис.', drive_private:'Не може да се потвърди, че папката в Drive е лична.',
@@ -18,7 +20,7 @@ const messages = {
   busy:'Компютърът на Тед е зает. Опитай отново след малко.',
   photo_error:'Грешка при изтеглянето на снимките.', blocked:'Сайтът ограничи достъпа.'
 };
-const pcHint = 'Ако сайтът предлага „Вход с Google“, избери го на компютъра на Тед. Входът ти от това устройство не се прехвърля.';
+const pcHint = 'Тед използва запазения вход за всеки сайт поотделно. Връзката с Google Drive не осигурява вход в други сайтове.';
 const metrics = () => Object.fromEntries(Object.keys(counts).map(key=>[key,0]));
 const css = `
 html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk):not(.tg-solid) .tg-dialog:has(.tpo-search) {
@@ -268,7 +270,9 @@ export function propertySearch(root,ctx,source='all') {
       element(line,'span',j.status==='ok'?'good':'muted',j===active?'Проверявам…':pending[j.status]||messages[j.status]);
       if(j.status==='ok'||j.metrics.seen||j.metrics.saved)
         element(row,'div','muted','Прегледани '+j.metrics.seen+' · Запазени '+j.metrics.saved);
-      if(['captcha','login','consent'].includes(j.status)) {
+      if(j.attempts)element(row,'div','muted','Показани телефони · '+(j.reveals||0)+' от '+j.attempts+' натискания');
+      if(j.skipped)element(row,'div','muted','Изтекли или преместени обяви · '+j.skipped);
+      if(['captcha','login','consent','layout','network','unavailable'].includes(j.status)) {
         if(j.status==='login') element(row,'p','muted',pcHint);
         pc(row,j.portal);
       }
@@ -286,10 +290,11 @@ export function propertySearch(root,ctx,source='all') {
     request=new AbortController();
     const {signal}=request;
     try {
-      batch: for(const job of jobs) {
-        if(job.status==='ok') continue;
-        const site=job.portal[0],city=job.city;
-        for(let i=0;i<8;i++) {
+      // Visit all selected cities before spending a second batch on one.
+      batch: for(let i=0;i<8;i++) {
+        for(const job of jobs) {
+          if(job.status==='ok'||i>0&&job.status!=='more')continue;
+          const site=job.portal[0],city=job.city;
           if(!valid()||signal.aborted) break batch;
           job.status='waiting';
           render(job);
@@ -311,8 +316,11 @@ export function propertySearch(root,ctx,source='all') {
           if(typeof data.folderId==='string'&&/^[a-zA-Z0-9_-]{1,160}$/.test(data.folderId)&&data.saved>0) job.folderId=data.folderId;
           job.status=data.status;
           if(['drive_required','drive_private','drive_unconfirmed','draft_failed','busy'].includes(job.status)) break batch;
-          if(job.status!=='ok'||!data.cursor) break;
-          if(typeof data.cursor!=='string'||data.cursor===job.cursor) {job.status='error';break}
+          if(Number.isSafeInteger(data.revealAttempts))job.attempts=(job.attempts||0)+data.revealAttempts;
+          if(Number.isSafeInteger(data.revealed))job.reveals=(job.reveals||0)+data.revealed;
+          if(Number.isSafeInteger(data.skipped))job.skipped=(job.skipped||0)+data.skipped;
+          if(job.status!=='ok'||!data.cursor)continue;
+          if(typeof data.cursor!=='string'||data.cursor===job.cursor) {job.status='error';continue}
           job.cursor=data.cursor;job.status='more';
         }
       }

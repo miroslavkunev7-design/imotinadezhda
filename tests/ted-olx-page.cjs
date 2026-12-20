@@ -41,6 +41,17 @@ async function test(browser) {
   const btn = '<button type="button" id="reveal" data-testid="show-phone"><span>Покажи</span></button>';
   const basic = heading+'<ul><li>Частна</li><li>Квадратура: 62 кв.м</li></ul>';
   try {
+    await load(`<div data-testid="offer_title"><h4>Двустаен апартамент от собственик</h4></div>
+      <nav><ol data-testid="breadcrumbs"><li data-testid="breadcrumb-item"><a href="/nedvizhimi-imoti/prodazhbi/apartamenti/shumen/">Апартаменти - Шумен</a></li></ol></nav>
+      <div data-testid="map-aside-section"><p>Локация</p></div>
+      <p data-testid="trader-title">Потребител</p>
+      <section data-testid="ad-parameters-container"><p>Частна</p><p>Квадратура: 62 кв.м</p></section>
+      <div data-cy="ad_description">Продава се от собственик</div>`);
+    const publicAd=await read('detail');
+    assert.equal(publicAd.title,'Двустаен апартамент от собственик');
+    assert.equal(publicAd.location,'гр. Шумен');
+    assert.equal(publicAd.sellerType,'Частна');
+    assert.equal(publicAd.area,'62 кв.м');
     await load(`<div data-testid="listing-grid">
       <article data-cy="l-card"><a href="${url}?reason=new#foo">От собственик</a> <a href="${url}">Бургас</a></article>
       <article data-cy="l-card"><a href="${second.slice(host.length)}">Агенция</a></article>
