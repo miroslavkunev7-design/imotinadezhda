@@ -215,9 +215,11 @@ class ToolRegistry:
     def list_tools(self) -> list[dict[str, Any]]:
         return [dict(schema) for schema in TOOL_SCHEMAS.values()]
 
-    def tools_prompt(self) -> str:
+    def tools_prompt(self, allowed: list[str] | None = None) -> str:
         lines = ["Налични локални инструменти:"]
         for schema in self.list_tools():
+            if allowed and schema["name"] not in allowed:
+                continue
             lines.append(f"- {schema['name']}: {schema['description']}")
         lines.append(
             'Ако трябва инструмент, върни в плана ред: TOOL_CALL {"name":"...","arguments":{...}}'
@@ -241,10 +243,18 @@ class ToolRegistry:
         self._audit(tool, args, result)
         return result
 
-    async def run_from_text(self, text: str) -> list[dict[str, Any]]:
+    async def run_from_text(
+        self,
+        text: str,
+        allowed: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
         results = []
         for call in parse_tool_calls(text):
-            results.append(await self.run(call["name"], call.get("arguments") or {}))
+            name = call["name"]
+            if allowed and name not in allowed:
+                results.append({"ok": False, "error": f"инструментът {name} не е разрешен за този агент"})
+                continue
+            results.append(await self.run(name, call.get("arguments") or {}))
         return results
 
     async def _dispatch(self, name: str, args: dict[str, Any]) -> dict[str, Any]:

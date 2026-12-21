@@ -9,24 +9,28 @@ from contextlib import asynccontextmanager
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from core.agents import AgentStore
+from core.auth import COOKIE_NAME, AuthService
 from core.automation.engine import AutomationEngine
 from core.automation.runner import AutomationRunner
 from core.automation.store import AutomationStore
 from core.automation.webhooks import verify_webhook
-
 from core.cognitive.loop import PlanActReflectLoop
 from core.cognitive.modes import list_modes, mode_system_prompt, normalize_mode
 from core.cognitive.router import CognitiveRouter
 from core.cognitive.skills import SkillRegistry, skills_prompt
 from core.config import Settings, get_settings
 from core.db import Database
+from core.files import resolve_download, save_upload
 from core.llm import OllamaClient
 from core.memory.embeddings import EmbeddingClient
 from core.memory.manager import MemoryManager
+from core.system import system_stats
+from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
 
 
@@ -34,10 +38,11 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
     session_id: UUID | None = None
     stream: bool = False
-    mode: str = "ops"
+    mode: str | None = None
     title: str | None = None
-    depth: Literal["auto", "fast", "deep"] = "auto"
+    depth: Literal["auto", "fast", "deep"] | None = None
     include_reasoning: bool = False
+    agent_id: UUID | None = None
 
 
 class MemoryAddRequest(BaseModel):
@@ -80,6 +85,39 @@ class AutomationPatchRequest(BaseModel):
     webhook_secret: str | None = None
 
 
+class LoginRequest(BaseModel):
+    password: str = Field(min_length=1)
+
+
+class AgentCreateRequest(BaseModel):
+    name: str = Field(min_length=1)
+    slug: str | None = None
+    icon: str | None = None
+    role: str | None = None
+    system_prompt: str | None = None
+    default_mode: str = "ops"
+    default_depth: str = "auto"
+    allowed_tools: list[str] = Field(default_factory=list)
+    memory_scope: Literal["shared", "isolated"] = "shared"
+
+
+class AgentPatchRequest(BaseModel):
+    name: str | None = None
+    slug: str | None = None
+    icon: str | None = None
+    role: str | None = None
+    system_prompt: str | None = None
+    default_mode: str | None = None
+    default_depth: str | None = None
+    allowed_tools: list[str] | None = None
+    memory_scope: Literal["shared", "isolated"] | None = None
+
+
+class DelegateRequest(BaseModel):
+    message: str = Field(min_length=1)
+    stream: bool = False
+
+
 def create_app(
     settings: Settings | None = None,
     db: Any | None = None,
@@ -94,6 +132,7 @@ def create_app(
     automation_store: AutomationStore | None = None,
     automation_runner: AutomationRunner | None = None,
     automation_engine: AutomationEngine | None = None,
+    agent_store: AgentStore | None = None,
     start_scheduler: bool = True,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -117,6 +156,8 @@ def create_app(
     automation_runner.tools = tools
     loop = loop or PlanActReflectLoop(llm, tools=tools)
     automation_runner.loop = loop
+    agent_store = agent_store or AgentStore(db)
+    auth = AuthService(settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -148,14 +189,28 @@ def create_app(
     app.state.automation_store = automation_store
     app.state.automation_runner = automation_runner
     app.state.automation_engine = automation_engine
+    app.state.agent_store = agent_store
+    app.state.auth = auth
 
-    def require_token(authorization: str | None = Header(default=None)) -> None:
+    def require_auth(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> None:
         expected = settings.onyx_api_token
-        if not authorization or not authorization.startswith("Bearer "):
-            raise HTTPException(status_code=401, detail="липсва Bearer token")
-        provided = authorization.removeprefix("Bearer ").strip()
-        if not expected or not secrets.compare_digest(provided, expected):
+        if authorization and authorization.startswith("Bearer "):
+            provided = authorization.removeprefix("Bearer ").strip()
+            if expected and secrets.compare_digest(provided, expected):
+                return
             raise HTTPException(status_code=401, detail="невалиден token")
+        cookie = request.cookies.get(COOKIE_NAME)
+        if auth.read_token(cookie):
+            return
+        raise HTTPException(status_code=401, detail="липсва Bearer token или сесия")
+
+    def _client_key(request: Request) -> str:
+        if request.client and request.client.host:
+            return request.client.host
+        return "unknown"
 
     @app.get("/api/health")
     async def health() -> JSONResponse:
@@ -179,27 +234,121 @@ def create_app(
         }
         return JSONResponse(payload, status_code=200 if db_ok and ollama_ok else 503)
 
-    @app.get("/api/modes", dependencies=[Depends(require_token)])
+    @app.post("/api/auth/login")
+    async def login(body: LoginRequest, request: Request) -> JSONResponse:
+        key = _client_key(request)
+        if auth.too_many_failures(key):
+            raise HTTPException(status_code=429, detail="твърде много неуспешни входове")
+        if not auth.password_ok(body.password):
+            auth.record_failure(key)
+            raise HTTPException(status_code=401, detail="грешна парола")
+        auth.clear_failures(key)
+        token = auth.issue_token()
+        response = JSONResponse({"ok": True, "user": "miro"})
+        response.set_cookie(
+            COOKIE_NAME,
+            token,
+            httponly=True,
+            samesite="lax",
+            secure=bool(settings.onyx_cookie_secure),
+            path="/",
+            max_age=12 * 3600,
+        )
+        return response
+
+    @app.post("/api/auth/logout", dependencies=[Depends(require_auth)])
+    async def logout() -> JSONResponse:
+        response = JSONResponse({"ok": True})
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return response
+
+    @app.get("/api/auth/me", dependencies=[Depends(require_auth)])
+    async def me() -> dict[str, Any]:
+        return {"ok": True, "user": "miro"}
+
+    @app.get("/api/modes", dependencies=[Depends(require_auth)])
     async def modes() -> dict[str, Any]:
         return {"ok": True, "modes": list_modes()}
 
-    @app.get("/api/skills", dependencies=[Depends(require_token)])
+    @app.get("/api/skills", dependencies=[Depends(require_auth)])
     async def list_loaded_skills() -> dict[str, Any]:
         return {"ok": True, "skills": skills.list_skills()}
 
-    @app.get("/api/tools", dependencies=[Depends(require_token)])
+    @app.get("/api/tools", dependencies=[Depends(require_auth)])
     async def list_tools() -> dict[str, Any]:
         return {"ok": True, "tools": tools.list_tools()}
 
-    @app.post("/api/tools/run", dependencies=[Depends(require_token)])
+    @app.post("/api/tools/run", dependencies=[Depends(require_auth)])
     async def run_tool(body: ToolRunRequest) -> dict[str, Any]:
         return await tools.run(body.name, body.arguments)
 
-    @app.get("/api/automations", dependencies=[Depends(require_token)])
+    @app.get("/api/system/stats", dependencies=[Depends(require_auth)])
+    async def stats() -> dict[str, Any]:
+        payload = await system_stats(settings)
+        return {"ok": True, **payload}
+
+    @app.post("/api/files/upload", dependencies=[Depends(require_auth)])
+    async def upload_file(file: UploadFile = File(...)) -> dict[str, Any]:
+        try:
+            saved = save_upload(settings, file.filename or "upload.bin", await file.read())
+        except DocumentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, **saved}
+
+    @app.get("/api/files/download", dependencies=[Depends(require_auth)])
+    async def download_file(path: str = Query(min_length=1)) -> FileResponse:
+        try:
+            target = resolve_download(settings, path)
+        except DocumentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return FileResponse(target)
+
+    @app.get("/api/agents", dependencies=[Depends(require_auth)])
+    async def list_agents() -> dict[str, Any]:
+        return {"ok": True, "agents": [_jsonable(row) for row in agent_store.list_agents()]}
+
+    @app.post("/api/agents", dependencies=[Depends(require_auth)])
+    async def create_agent(body: AgentCreateRequest) -> dict[str, Any]:
+        try:
+            created = agent_store.create_agent(body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "agent": _jsonable(created)}
+
+    @app.patch("/api/agents/{agent_id}", dependencies=[Depends(require_auth)])
+    async def patch_agent(agent_id: str, body: AgentPatchRequest) -> dict[str, Any]:
+        updated = agent_store.update_agent(agent_id, body.model_dump())
+        if not updated:
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        return {"ok": True, "agent": _jsonable(updated)}
+
+    @app.delete("/api/agents/{agent_id}", dependencies=[Depends(require_auth)])
+    async def delete_agent(agent_id: str) -> dict[str, Any]:
+        try:
+            deleted = agent_store.delete_agent(agent_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if not deleted:
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        return {"ok": True, "deleted": True}
+
+    @app.post("/api/agents/{agent_id}/delegate", dependencies=[Depends(require_auth)])
+    async def delegate_agent(agent_id: str, body: DelegateRequest) -> Any:
+        agent = agent_store.get_agent(agent_id)
+        if not agent:
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        chat_body = ChatRequest(
+            message=body.message,
+            stream=body.stream,
+            agent_id=UUID(str(agent["id"])),
+        )
+        return await _handle_chat(chat_body)
+
+    @app.get("/api/automations", dependencies=[Depends(require_auth)])
     async def list_automations() -> dict[str, Any]:
         return {"ok": True, "automations": [_jsonable(row) for row in automation_store.list_automations()]}
 
-    @app.post("/api/automations", dependencies=[Depends(require_token)])
+    @app.post("/api/automations", dependencies=[Depends(require_auth)])
     async def create_automation(body: AutomationCreateRequest) -> dict[str, Any]:
         from core.automation.nl_compiler import compile_nl_routine
 
@@ -221,7 +370,7 @@ def create_app(
             automation_engine.schedule(created)
         return {"ok": True, "automation": _jsonable(created)}
 
-    @app.patch("/api/automations/{automation_id}", dependencies=[Depends(require_token)])
+    @app.patch("/api/automations/{automation_id}", dependencies=[Depends(require_auth)])
     async def patch_automation(automation_id: str, body: AutomationPatchRequest) -> dict[str, Any]:
         updated = automation_store.update_automation(automation_id, body.model_dump())
         if not updated:
@@ -232,7 +381,7 @@ def create_app(
             automation_engine.unschedule(automation_id)
         return {"ok": True, "automation": _jsonable(updated)}
 
-    @app.delete("/api/automations/{automation_id}", dependencies=[Depends(require_token)])
+    @app.delete("/api/automations/{automation_id}", dependencies=[Depends(require_auth)])
     async def delete_automation(automation_id: str) -> dict[str, Any]:
         automation_engine.unschedule(automation_id)
         deleted = automation_store.delete_automation(automation_id)
@@ -240,23 +389,23 @@ def create_app(
             raise HTTPException(status_code=404, detail="автоматизацията не е намерена")
         return {"ok": True, "deleted": True}
 
-    @app.post("/api/automations/{automation_id}/run", dependencies=[Depends(require_token)])
+    @app.post("/api/automations/{automation_id}/run", dependencies=[Depends(require_auth)])
     async def run_automation(automation_id: str) -> dict[str, Any]:
         if not automation_store.get_automation(automation_id):
             raise HTTPException(status_code=404, detail="автоматизацията не е намерена")
         run = await automation_runner.run(automation_id, trigger_source="manual")
         return {"ok": True, "run": _jsonable(run)}
 
-    @app.get("/api/automations/{automation_id}/runs", dependencies=[Depends(require_token)])
+    @app.get("/api/automations/{automation_id}/runs", dependencies=[Depends(require_auth)])
     async def list_automation_runs(automation_id: str) -> dict[str, Any]:
         return {"ok": True, "runs": [_jsonable(row) for row in automation_store.list_runs(automation_id)]}
 
-    @app.get("/api/notifications", dependencies=[Depends(require_token)])
+    @app.get("/api/notifications", dependencies=[Depends(require_auth)])
     async def list_notifications(unread_only: bool = False) -> dict[str, Any]:
         rows = automation_store.list_notifications(unread_only=unread_only)
         return {"ok": True, "notifications": [_jsonable(row) for row in rows]}
 
-    @app.post("/api/notifications/{notification_id}/read", dependencies=[Depends(require_token)])
+    @app.post("/api/notifications/{notification_id}/read", dependencies=[Depends(require_auth)])
     async def read_notification(notification_id: str) -> dict[str, Any]:
         row = automation_store.mark_notification_read(notification_id)
         if not row:
@@ -291,7 +440,7 @@ def create_app(
         run = await automation_runner.run(str(automation["id"]), trigger_source="webhook", payload=payload)
         return {"ok": True, "run": _jsonable(run)}
 
-    @app.post("/api/memory/add", dependencies=[Depends(require_token)])
+    @app.post("/api/memory/add", dependencies=[Depends(require_auth)])
     async def memory_add(body: MemoryAddRequest) -> dict[str, Any]:
         row = await memory.add_memory(
             content=body.content,
@@ -301,7 +450,15 @@ def create_app(
         )
         return {"ok": True, "memory": _jsonable(row)}
 
-    @app.get("/api/memory/search", dependencies=[Depends(require_token)])
+    @app.get("/api/memory", dependencies=[Depends(require_auth)])
+    async def memory_list(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+        if hasattr(db, "list_memories"):
+            rows = db.list_memories(limit=limit)
+        else:
+            rows = []
+        return {"ok": True, "memories": [_jsonable(row) for row in rows]}
+
+    @app.get("/api/memory/search", dependencies=[Depends(require_auth)])
     async def memory_search(
         q: str = Query(min_length=1),
         limit: int = Query(default=5, ge=1, le=20),
@@ -309,22 +466,39 @@ def create_app(
         rows = await memory.search(q, limit=limit)
         return {"ok": True, "query": q, "results": [_jsonable(row) for row in rows]}
 
-    @app.post("/api/chat", dependencies=[Depends(require_token)])
+    @app.post("/api/chat", dependencies=[Depends(require_auth)])
     async def chat(body: ChatRequest) -> Any:
-        session = _resolve_session(db, body)
+        return await _handle_chat(body)
+
+    async def _handle_chat(body: ChatRequest) -> Any:
+        agent = None
+        if body.agent_id:
+            agent = agent_store.get_agent(str(body.agent_id))
+            if not agent:
+                raise HTTPException(status_code=404, detail="агентът не е намерен")
+        else:
+            agent = agent_store.get_default()
+        mode = normalize_mode(body.mode or (agent or {}).get("default_mode") or "ops")
+        depth = body.depth or (agent or {}).get("default_depth") or "auto"
+        if depth not in {"auto", "fast", "deep"}:
+            depth = "auto"
+        session = _resolve_session(db, body, mode=mode, agent_id=(agent or {}).get("id"))
         session_id = session["id"]
-        mode = normalize_mode(body.mode)
-        decision = router.classify(body.message, mode=mode, depth=body.depth)
+        decision = router.classify(body.message, mode=mode, depth=depth)
         matched = skills.match(body.message)
         db.add_message(session_id, "user", body.message)
         history = memory.session_history(session_id)
-        relevant = await memory.search(body.message, limit=5)
+        relevant: list[dict[str, Any]] = []
+        if not agent or agent.get("memory_scope") != "isolated":
+            relevant = await memory.search(body.message, limit=5)
+        allowed = list((agent or {}).get("allowed_tools") or [])
         messages = _build_messages(
             memory.memory_context(relevant),
             history,
             mode=mode,
             skills_block=skills_prompt(matched),
-            tools_block=tools.tools_prompt(),
+            tools_block=tools.tools_prompt(allowed or None),
+            agent_prompt=str((agent or {}).get("system_prompt") or ""),
         )
 
         if body.stream:
@@ -337,6 +511,10 @@ def create_app(
                     body.message,
                     messages,
                     decision.model,
+                    loop=loop,
+                    include_reasoning=body.include_reasoning,
+                    route=decision.route,
+                    allowed_tools=allowed or None,
                 ),
                 media_type="text/event-stream",
             )
@@ -348,6 +526,7 @@ def create_app(
                 messages,
                 model=decision.model,
                 include_reasoning=body.include_reasoning,
+                allowed_tools=allowed or None,
             )
             reply = str(loop_result.get("reply") or "")
             reasoning = loop_result.get("reasoning")
@@ -363,6 +542,7 @@ def create_app(
             "model": decision.model,
             "route": decision.route,
             "mode": mode,
+            "agent_id": str(agent["id"]) if agent else None,
             "skills_used": [skill.slug for skill in matched],
             "tools_used": loop_result.get("tools_used", []) if decision.route == "deep" else [],
             "memory_used": [_jsonable(item) for item in relevant],
@@ -375,13 +555,21 @@ def create_app(
     return app
 
 
-def _resolve_session(db: Any, body: ChatRequest) -> dict[str, Any]:
+def _resolve_session(
+    db: Any,
+    body: ChatRequest,
+    mode: str = "ops",
+    agent_id: Any = None,
+) -> dict[str, Any]:
     if body.session_id:
         session = db.get_session(body.session_id)
         if not session:
             raise HTTPException(status_code=404, detail="сесията не е намерена")
         return session
-    return db.create_session(title=body.title, mode=normalize_mode(body.mode))
+    try:
+        return db.create_session(title=body.title, mode=mode, agent_id=agent_id)
+    except TypeError:
+        return db.create_session(title=body.title, mode=mode)
 
 
 def _build_messages(
@@ -390,11 +578,14 @@ def _build_messages(
     mode: str = "ops",
     skills_block: str = "",
     tools_block: str = "",
+    agent_prompt: str = "",
 ) -> list[dict[str, str]]:
+    prompt = agent_prompt.strip() or "Ти си Onyx 7.3 — локалният оперативен мозък на Миро."
     messages = [
         {
             "role": "system",
             "content": (
+                f"{prompt}\n\n"
                 f"{mode_system_prompt(mode)}\n\n"
                 "Използвай локалната памет, уменията и инструментите по-долу, ако са релевантни. "
                 "Не измисляй факти.\n\n"
@@ -420,13 +611,35 @@ async def _stream_chat(
     user_text: str,
     messages: list[dict[str, str]],
     model: str,
+    loop: PlanActReflectLoop | None = None,
+    include_reasoning: bool = False,
+    route: str = "fast",
+    allowed_tools: list[str] | None = None,
 ) -> AsyncIterator[str]:
-    chunks: list[str] = []
-    stream = llm.chat_stream(messages, model=model)
-    async for token in stream:
-        chunks.append(token)
-        yield f"data: {json.dumps({'token': token}, ensure_ascii=False)}\n\n"
-    reply = "".join(chunks).strip()
+    reasoning = None
+    tools_used: list[Any] = []
+    if route == "deep" and loop is not None:
+        loop_result = await loop.run(
+            messages,
+            model=model,
+            include_reasoning=include_reasoning,
+            allowed_tools=allowed_tools,
+        )
+        reply = str(loop_result.get("reply") or "")
+        reasoning = loop_result.get("reasoning")
+        tools_used = loop_result.get("tools_used") or []
+        if include_reasoning and reasoning is not None:
+            yield f"data: {json.dumps({'reasoning': reasoning}, ensure_ascii=False)}\n\n"
+        if tools_used:
+            yield f"data: {json.dumps({'tools_used': tools_used}, ensure_ascii=False)}\n\n"
+        yield f"data: {json.dumps({'token': reply}, ensure_ascii=False)}\n\n"
+    else:
+        chunks: list[str] = []
+        stream = llm.chat_stream(messages, model=model)
+        async for token in stream:
+            chunks.append(token)
+            yield f"data: {json.dumps({'token': token}, ensure_ascii=False)}\n\n"
+        reply = "".join(chunks).strip()
     if reply:
         db.add_message(session_id, "assistant", reply, model_used=model)
         await memory.extract_after_chat(session_id, user_text, reply)

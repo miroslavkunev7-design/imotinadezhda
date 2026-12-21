@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,6 +18,9 @@ if str(ROOT) not in sys.path:
 from core.app import create_app
 from core.config import Settings
 from core.memory.manager import MemoryManager
+
+TEST_PASSWORD = "studio-secret"
+TEST_PASSWORD_HASH = bcrypt.hashpw(TEST_PASSWORD.encode("utf-8"), bcrypt.gensalt(rounds=4)).decode("utf-8")
 
 
 def _now() -> datetime:
@@ -53,11 +57,17 @@ class FakeDatabase:
     def apply_migrations(self) -> list[str]:
         return ["001_init.sql"]
 
-    def create_session(self, title: str | None = None, mode: str = "ops") -> dict[str, Any]:
+    def create_session(
+        self,
+        title: str | None = None,
+        mode: str = "ops",
+        agent_id: Any = None,
+    ) -> dict[str, Any]:
         row = {
             "id": uuid4(),
             "title": title,
             "mode": mode,
+            "agent_id": agent_id,
             "created_at": _now(),
             "updated_at": _now(),
         }
@@ -203,7 +213,11 @@ class FakeDatabase:
 
 
 class FakeLLM:
+    async def ping(self) -> bool:
+        return True
+
     def __init__(self) -> None:
+        self.last_messages: list[dict[str, str]] = []
         self.extract_payload = (
             '{"memories":[{"category":"preference","content":"Миро пие кафе сутрин","importance":4}],'
             '"preferences":[{"key":"language","value":"bg"}],'
@@ -211,14 +225,12 @@ class FakeLLM:
             '"decisions":[{"topic":"етап","decision":"само Stage 2","rationale":"чака преглед"}]}'
         )
 
-    async def ping(self) -> bool:
-        return True
-
     async def chat(self, messages: list[dict[str, str]], model: str | None = None, stream: bool = False):
         last = messages[-1]["content"] if messages else ""
         blob = "\n".join(item.get("content") or "" for item in messages)
         if "Извлечи само устойчиви факти" in blob:
             return self.extract_payload
+        self.last_messages = messages
         if "Преведи текста" in blob:
             return "Translated locally."
         if "Върни само редактирания текст" in blob:
@@ -260,6 +272,9 @@ def settings(tmp_path: Path) -> Settings:
         onyx_workspace_dir=tmp_path / "workspace",
         onyx_inbox_dir=tmp_path / "workspace" / "inbox",
         ollama_url="http://127.0.0.1:11434",
+        onyx_password_hash=TEST_PASSWORD_HASH,
+        onyx_jwt_secret="test-jwt-secret",
+        onyx_cookie_secure=False,
     )
 
 
