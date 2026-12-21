@@ -157,6 +157,32 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "create_automation": {
+        "name": "create_automation",
+        "description": "Създава локална автоматизация от текст или готова рутина.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string"},
+                "routine": {"type": "object"},
+            },
+        },
+    },
+    "manage_automation": {
+        "name": "manage_automation",
+        "description": "Пуска, паузира, обновява или трие автоматизация.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+                "action": {"type": "string", "enum": ["list", "run", "pause", "resume", "delete"]},
+                "id": {"type": "string"},
+                "slug": {"type": "string"},
+            },
+        },
+    },
 }
 
 
@@ -168,12 +194,18 @@ class ToolRegistry:
         llm: Any | None = None,
         sandbox_runner: Any | None = None,
         image_runner: Any | None = None,
+        automation_store: Any | None = None,
+        automation_runner: Any | None = None,
+        automation_engine: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
         self.llm = llm
         self.sandbox_runner = sandbox_runner
         self.image_runner = image_runner
+        self.automation_store = automation_store
+        self.automation_runner = automation_runner
+        self.automation_engine = automation_engine
 
     def ensure_workspace(self) -> None:
         self.settings.onyx_workspace_dir.mkdir(parents=True, exist_ok=True)
@@ -307,7 +339,56 @@ class ToolRegistry:
                 output_name=args.get("output_name"),
                 runner=self.image_runner,
             )
+        if name == "create_automation":
+            return self._create_automation(args)
+        if name == "manage_automation":
+            return await self._manage_automation(args)
         raise RuntimeError(f"няма dispatcher за {name}")
+
+    def _create_automation(self, args: dict[str, Any]) -> dict[str, Any]:
+        from core.automation.nl_compiler import compile_nl_routine
+
+        if self.automation_store is None:
+            raise RuntimeError("липсва automation store")
+        routine = args.get("routine") or compile_nl_routine(str(args.get("text") or ""))
+        created = self.automation_store.create_automation(routine)
+        if self.automation_engine is not None:
+            self.automation_engine.schedule(created)
+        return created
+
+    async def _manage_automation(self, args: dict[str, Any]) -> dict[str, Any]:
+        if self.automation_store is None:
+            raise RuntimeError("липсва automation store")
+        action = str(args.get("action") or "list")
+        if action == "list":
+            return {"automations": self.automation_store.list_automations()}
+        automation = None
+        if args.get("id"):
+            automation = self.automation_store.get_automation(str(args["id"]))
+        elif args.get("slug"):
+            automation = self.automation_store.get_by_slug(str(args["slug"]))
+        if not automation:
+            raise RuntimeError("автоматизацията не е намерена")
+        automation_id = str(automation["id"])
+        if action == "run":
+            if self.automation_runner is None:
+                raise RuntimeError("липсва automation runner")
+            return await self.automation_runner.run(automation_id, trigger_source="tool")
+        if action == "pause":
+            updated = self.automation_store.update_automation(automation_id, {"enabled": False})
+            if self.automation_engine is not None:
+                self.automation_engine.unschedule(automation_id)
+            return updated or automation
+        if action == "resume":
+            updated = self.automation_store.update_automation(automation_id, {"enabled": True})
+            if self.automation_engine is not None and updated:
+                self.automation_engine.schedule(updated)
+            return updated or automation
+        if action == "delete":
+            if self.automation_engine is not None:
+                self.automation_engine.unschedule(automation_id)
+            return {"deleted": self.automation_store.delete_automation(automation_id)}
+        raise RuntimeError(f"непознато действие: {action}")
 
     def _audit(self, name: str, arguments: dict[str, Any], result: dict[str, Any]) -> None:
         preview = json.dumps(result, ensure_ascii=False)[:1000]

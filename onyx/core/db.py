@@ -284,6 +284,236 @@ class Database:
                 (tool_name, json.dumps(arguments, ensure_ascii=False), ok, result_preview, error),
             )
 
+    def list_automations(self) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                       enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                       created_at, updated_at
+                FROM automations
+                ORDER BY created_at DESC
+                """
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_automation(self, automation_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                       enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                       created_at, updated_at
+                FROM automations WHERE id = %s
+                """,
+                (automation_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def get_automation_by_webhook_slug(self, webhook_slug: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                       enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                       created_at, updated_at
+                FROM automations WHERE webhook_slug = %s
+                """,
+                (webhook_slug,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def create_automation(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO automations (
+                    name, description, trigger_type, trigger_config, prompt_template, mode,
+                    enabled, max_retries, webhook_slug, webhook_secret, next_run_at
+                )
+                VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                          enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                          created_at, updated_at
+                """,
+                (
+                    payload["name"],
+                    payload.get("description"),
+                    payload["trigger_type"],
+                    json.dumps(payload.get("trigger_config") or {}, ensure_ascii=False),
+                    payload["prompt_template"],
+                    payload.get("mode") or "ops",
+                    bool(payload.get("enabled", True)),
+                    int(payload.get("max_retries", 3)),
+                    payload.get("webhook_slug"),
+                    payload.get("webhook_secret"),
+                    payload.get("next_run_at"),
+                ),
+            ).fetchone()
+        return dict(row)
+
+    def update_automation(self, automation_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
+        current = self.get_automation(automation_id)
+        if not current:
+            return None
+        merged = dict(current)
+        if patch.get("prompt") and not patch.get("prompt_template"):
+            patch = {**patch, "prompt_template": patch["prompt"]}
+        if patch.get("slug") and not patch.get("webhook_slug"):
+            patch = {**patch, "webhook_slug": patch["slug"]}
+        for key, value in patch.items():
+            if value is not None and key in merged:
+                merged[key] = value
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                UPDATE automations
+                SET name = %s, description = %s, trigger_type = %s, trigger_config = %s::jsonb,
+                    prompt_template = %s, mode = %s, enabled = %s, max_retries = %s,
+                    webhook_slug = %s, webhook_secret = %s, next_run_at = %s, updated_at = now()
+                WHERE id = %s
+                RETURNING id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                          enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                          created_at, updated_at
+                """,
+                (
+                    merged["name"],
+                    merged.get("description"),
+                    merged["trigger_type"],
+                    json.dumps(merged.get("trigger_config") or {}, ensure_ascii=False),
+                    merged["prompt_template"],
+                    merged["mode"],
+                    merged["enabled"],
+                    merged["max_retries"],
+                    merged.get("webhook_slug"),
+                    merged.get("webhook_secret"),
+                    merged.get("next_run_at"),
+                    automation_id,
+                ),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def delete_automation(self, automation_id: str) -> bool:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "DELETE FROM automations WHERE id = %s RETURNING id",
+                (automation_id,),
+            ).fetchone()
+        return bool(row)
+
+    def create_automation_run(
+        self,
+        automation_id: str,
+        trigger_source: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO automation_runs (automation_id, status, trigger_source, input)
+                VALUES (%s, 'queued', %s, %s::jsonb)
+                RETURNING id, automation_id, status, attempt, trigger_source, input, output, error,
+                          started_at, finished_at, created_at
+                """,
+                (automation_id, trigger_source, json.dumps(payload or {}, ensure_ascii=False)),
+            ).fetchone()
+        return dict(row)
+
+    def update_automation_run(self, run_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
+        current = None
+        with self.pool.connection() as conn:
+            current = conn.execute(
+                """
+                SELECT id, automation_id, status, attempt, trigger_source, input, output, error,
+                       started_at, finished_at, created_at
+                FROM automation_runs WHERE id = %s
+                """,
+                (run_id,),
+            ).fetchone()
+        if not current:
+            return None
+        merged = dict(current)
+        merged.update(patch)
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                UPDATE automation_runs
+                SET status = %s, attempt = %s, output = %s, error = %s,
+                    started_at = %s, finished_at = %s
+                WHERE id = %s
+                RETURNING id, automation_id, status, attempt, trigger_source, input, output, error,
+                          started_at, finished_at, created_at
+                """,
+                (
+                    merged["status"],
+                    merged["attempt"],
+                    merged.get("output"),
+                    merged.get("error"),
+                    merged.get("started_at"),
+                    merged.get("finished_at"),
+                    run_id,
+                ),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_automation_runs(self, automation_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, automation_id, status, attempt, trigger_source, input, output, error,
+                       started_at, finished_at, created_at
+                FROM automation_runs
+                WHERE automation_id = %s
+                ORDER BY created_at DESC
+                LIMIT %s
+                """,
+                (automation_id, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def add_notification(
+        self,
+        title: str,
+        body: str,
+        severity: str = "info",
+        automation_id: str | None = None,
+        source_run_id: str | None = None,
+    ) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO notifications (automation_id, source_run_id, title, body, severity)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id, automation_id, source_run_id, title, body, severity, read, created_at
+                """,
+                (automation_id, source_run_id, title, body, severity),
+            ).fetchone()
+        return dict(row)
+
+    def list_notifications(self, unread_only: bool = False, limit: int = 50) -> list[dict[str, Any]]:
+        query = """
+            SELECT id, automation_id, source_run_id, title, body, severity, read, created_at
+            FROM notifications
+        """
+        if unread_only:
+            query += " WHERE read = false"
+        query += " ORDER BY created_at DESC LIMIT %s"
+        with self.pool.connection() as conn:
+            rows = conn.execute(query, (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def mark_notification_read(self, notification_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                UPDATE notifications SET read = true
+                WHERE id = %s
+                RETURNING id, automation_id, source_run_id, title, body, severity, read, created_at
+                """,
+                (notification_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
     def schema_report(self) -> dict[str, Any]:
         with self.pool.connection() as conn:
             tables = conn.execute(

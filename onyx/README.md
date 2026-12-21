@@ -136,3 +136,27 @@ sudo bash onyx/scripts/stage4-verify.sh
 Нови защитени endpoints: `GET /api/tools`, `POST /api/tools/run`.
 
 Не сливай Stage 4 и не пускай Stage 5 преди преглед от Миро.
+
+## Stage 5 — локални автоматизации (Onyx 7.3)
+
+Stage 5 добавя собствен Python scheduler върху локален Postgres. Няма n8n, Zapier, Make или Temporal Cloud.
+
+Миграцията е **`onyx/core/migrations/003_automations.sql`**. Stage 4 остава `002_tool_audit.sql`.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/migrations/003_automations.sql` | automations, automation_runs, notifications |
+| `onyx/core/automation/` | store, engine, runner, NL compiler, webhooks |
+| `onyx/scripts/stage5-setup.sh` | APScheduler/croniter/watchdog, миграция, restart |
+| `onyx/scripts/stage5-verify.sh` | REST, run, notifications, webhook auth |
+
+След успешен Stage 4, от checkout на `onyx/stage-5-automation`:
+
+```bash
+sudo bash onyx/scripts/stage5-setup.sh
+sudo bash onyx/scripts/stage5-verify.sh
+```
+
+Очакван край: `RESULT: PASS`. Часова зона: `Europe/Sofia`. Inbox: `/opt/onyx/workspace/inbox/`.
+
+Не сливай Stage 5 и не пускай Stage 6 преди преглед от Миро.
