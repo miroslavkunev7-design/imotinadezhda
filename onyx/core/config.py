@@ -32,8 +32,10 @@ class Settings(BaseSettings):
     onyx_api_token: str = "CHANGE_ME"
     ollama_url: str = "http://127.0.0.1:11434"
     onyx_core_model: str = "onyx:core"
+    onyx_deep_model: str = "onyx:deep"
     onyx_embed_model: str = "bge-m3"
     onyx_memory_dir: Path = Path("/opt/onyx/memory")
+    onyx_skills_dir: Path = Path("/opt/onyx/skills")
     onyx_api_host: str = "127.0.0.1"
     onyx_api_port: int = 8000
     onyx_embed_dim: int = 1024

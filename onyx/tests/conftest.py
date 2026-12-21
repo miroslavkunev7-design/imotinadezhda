@@ -197,11 +197,19 @@ class FakeLLM:
 
     async def chat(self, messages: list[dict[str, str]], model: str | None = None, stream: bool = False):
         last = messages[-1]["content"] if messages else ""
-        if "Извлечи само устойчиви факти" in (messages[0]["content"] if messages else ""):
+        blob = "\n".join(item.get("content") or "" for item in messages)
+        if "Извлечи само устойчиви факти" in blob:
             return self.extract_payload
         if stream:
             return self.chat_stream(messages, model=model)
-        return f"Потвърждавам локално: {last[:80]}"
+        if "PLAN:" in last:
+            return "План: уточни целта, дай препоръка, провери рисковете."
+        if "ACT:" in last:
+            return "Чернова: локален стратегически отговор за Миро."
+        if "REFLECT:" in last:
+            return "Финал след самопреглед: локален стратегически отговор за Миро."
+        used = model or "onyx:core"
+        return f"Потвърждавам локално чрез {used}: {last[:80]}"
 
     async def chat_stream(self, messages: list[dict[str, str]], model: str | None = None):
         yield "Потвърждавам "
@@ -225,6 +233,7 @@ def settings(tmp_path: Path) -> Settings:
         postgres_password="test-password",
         onyx_api_token="test-token",
         onyx_memory_dir=tmp_path / "memory",
+        onyx_skills_dir=ROOT / "skills",
         ollama_url="http://127.0.0.1:11434",
     )
 

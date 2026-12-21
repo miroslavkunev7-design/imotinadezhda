@@ -85,3 +85,28 @@ curl -s http://127.0.0.1:8000/api/memory/search?q=кафе -H "Authorization: Be
 ```
 
 Портове `5432` и `8000` не трябва да са публични. Не сливай Stage 2 и не пускай Stage 3 преди преглед от Миро.
+
+## Stage 3 — когнитивен слой
+
+Stage 3 добавя маршрутизация `fast`/`deep`, три режима, умения от Markdown и Plan→Act→Reflect за дълбоки заявки. Stage 2 API остава съвместим: старите полета в `/api/chat` се пазят.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/modelfiles/onyx-deep.Modelfile` | `onyx:deep` върху `qwen2.5:14b`, `num_ctx 16384` |
+| `onyx/core/cognitive/` | router, modes, skills, Plan-Act-Reflect |
+| `onyx/skills/*.md` | стартови умения с hot-reload от `/opt/onyx/skills` |
+| `onyx/scripts/stage3-setup.sh` | pull 14b, create `onyx:deep`, копиране, рестарт |
+| `onyx/scripts/stage3-verify.sh` | модел, `/api/modes`, `/api/skills`, три български маршрута |
+
+След успешен Stage 2, от checkout на `onyx/stage-3-cognitive`:
+
+```bash
+sudo bash onyx/scripts/stage3-setup.sh
+sudo bash onyx/scripts/stage3-verify.sh
+```
+
+Очакван край: `RESULT: PASS`.
+
+Нови защитени endpoints: `GET /api/modes`, `GET /api/skills`. `/api/chat` приема `mode`, `depth` (`auto|fast|deep`) и `include_reasoning`.
+
+Не сливай Stage 3 и не пускай Stage 4 преди преглед от Миро.
