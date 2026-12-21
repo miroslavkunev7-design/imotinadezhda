@@ -227,3 +227,31 @@ sudo bash onyx/scripts/stage7-verify.sh
 Whisper default е `small` (`medium` или `large-v3-turbo` през `ONYX_WHISPER_MODEL`). Моделите стоят в `/opt/onyx/models/voice/`. Браузърът ще поиска разрешение за микрофон.
 
 Не сливай Stage 7 и не пускай Stage 8 преди преглед от Миро.
+
+## Stage 8 — нощна консолидация, backup и watchdog (Onyx 7.3)
+
+Stage 8 е финалният локален етап. Няма cloud backup и няма външни API. Всичко остава на Contabo VPS.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/sleep/consolidate.py` | нощно обобщение с `onyx:deep`, сливане cosine > 0.92, daily log, сутрешни инсайти |
+| `onyx/ops/backup.sh` | `pg_dump`, архив, age криптиране, 7 дневни + 4 седмични копия |
+| `onyx/ops/restore.sh` | decrypt и restore след потвърждение `RESTORE` |
+| `onyx/ops/watchdog.py` | диск 80/90, RAM, услуги, един автоматичен рестарт |
+| `onyx/systemd/onyx-backup.timer` | 03:30 Europe/Sofia |
+| `onyx/systemd/onyx-watchdog.timer` | на всеки 10 минути |
+| `onyx/scripts/stage8-setup.sh` | age, ключ chmod 600, timers |
+| `onyx/scripts/stage8-verify.sh` | sleep, watchdog, age roundtrip, `RESULT: PASS` |
+
+Ръчно: `POST /api/sleep/run` и `GET /api/system/watchdog`. Studio има екран „Известия“ за инсайти и watchdog сигнали.
+
+След успешен Stage 7, от checkout на `onyx/stage-8-autonomy`:
+
+```bash
+sudo bash onyx/scripts/stage8-setup.sh
+sudo bash onyx/scripts/stage8-verify.sh
+```
+
+Ключът `/opt/onyx/ops/backup.key` трябва да се пази и извън сървъра. Без него `.tar.gz.age` архивите не се възстановяват.
+
+Не сливай Stage 8. Това е последният етап и чака преглед от Миро.

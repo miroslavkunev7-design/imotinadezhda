@@ -213,6 +213,22 @@ class FakeDatabase:
             rows.append({k: v for k, v in item.items() if k != "embedding"})
         return rows
 
+    def list_recent_messages(self, since: Any) -> list[dict[str, Any]]:
+        return [row for row in self.messages if row.get("created_at") and row["created_at"] >= since]
+
+    def list_recent_memories(self, since: Any) -> list[dict[str, Any]]:
+        rows = []
+        for item in self.memories:
+            stamp = item.get("created_at") or item.get("updated_at")
+            if stamp and stamp >= since:
+                rows.append(dict(item))
+        return rows
+
+    def delete_memory(self, memory_id: Any) -> bool:
+        before = len(self.memories)
+        self.memories = [item for item in self.memories if item.get("id") != memory_id]
+        return len(self.memories) < before
+
 
 class FakeLLM:
     async def ping(self) -> bool:
@@ -232,6 +248,13 @@ class FakeLLM:
         blob = "\n".join(item.get("content") or "" for item in messages)
         if "Извлечи само устойчиви факти" in blob:
             return self.extract_payload
+        if "нощният консолидатор" in blob or "Сутрешен" in blob:
+            self.last_messages = messages
+            return (
+                '{"summary":"Днес имаше локална работа по Onyx.",'
+                '"insights":["Прегледай отворените проекти преди обяд.",'
+                '"Запази едно решение от вчерашния разговор."]}'
+            )
         self.last_messages = messages
         if "Преведи текста" in blob:
             return "Translated locally."

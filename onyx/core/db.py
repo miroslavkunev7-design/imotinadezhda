@@ -259,6 +259,47 @@ class Database:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def list_recent_messages(self, since: Any) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, session_id, role, content, model_used, created_at
+                FROM messages
+                WHERE created_at >= %s
+                ORDER BY created_at ASC
+                """,
+                (since,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_recent_memories(self, since: Any) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, category, content, importance, embedding, source_session_id, created_at, updated_at
+                FROM memories
+                WHERE created_at >= %s OR updated_at >= %s
+                ORDER BY created_at ASC
+                """,
+                (since, since),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            embedding = item.get("embedding")
+            if embedding is not None and not isinstance(embedding, list):
+                item["embedding"] = list(embedding)
+            result.append(item)
+        return result
+
+    def delete_memory(self, memory_id: Any) -> bool:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "DELETE FROM memories WHERE id = %s RETURNING id",
+                (memory_id,),
+            ).fetchone()
+        return bool(row)
+
     def list_memories(self, limit: int = 50) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(

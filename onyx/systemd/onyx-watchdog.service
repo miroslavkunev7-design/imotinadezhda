@@ -1,0 +1,11 @@
+[Unit]
+Description=Onyx local watchdog
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/onyx
+EnvironmentFile=/opt/onyx/.env
+Environment=PYTHONPATH=/opt/onyx
+Environment=TZ=Europe/Sofia
+ExecStart=/opt/onyx/.venv/bin/python /opt/onyx/ops/watchdog.py

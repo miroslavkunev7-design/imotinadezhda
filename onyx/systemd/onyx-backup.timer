@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Onyx backup at 03:30 Europe/Sofia
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+Unit=onyx-backup.service
+
+[Install]
+WantedBy=timers.target

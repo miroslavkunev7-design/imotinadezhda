@@ -33,9 +33,11 @@ from core.memory.manager import MemoryManager
 from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
+from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
 from core.voice.stt import SpeechToText, VoiceError
 from core.voice.tts import TextToSpeech
+from ops.watchdog import Watchdog
 
 
 class ChatRequest(BaseModel):
@@ -174,6 +176,9 @@ def create_app(
     agent_store = agent_store or AgentStore(db)
     stt = stt or SpeechToText(settings)
     tts = tts or TextToSpeech(settings)
+    consolidator = NightConsolidator(settings, db, llm, automation_store)
+    watchdog = Watchdog(settings, automation_store)
+    automation_engine.sleep_runner = consolidator.run
     auth = AuthService(settings)
 
     @asynccontextmanager
@@ -209,6 +214,8 @@ def create_app(
     app.state.agent_store = agent_store
     app.state.stt = stt
     app.state.tts = tts
+    app.state.consolidator = consolidator
+    app.state.watchdog = watchdog
     app.state.auth = auth
 
     def require_auth(
@@ -305,6 +312,14 @@ def create_app(
     async def stats() -> dict[str, Any]:
         payload = await system_stats(settings)
         return {"ok": True, **payload}
+
+    @app.post("/api/sleep/run", dependencies=[Depends(require_auth)])
+    async def sleep_run() -> dict[str, Any]:
+        return await consolidator.run()
+
+    @app.get("/api/system/watchdog", dependencies=[Depends(require_auth)])
+    async def watchdog_status() -> dict[str, Any]:
+        return {"ok": True, "report": watchdog.last_or_live()}
 
     @app.post("/api/files/upload", dependencies=[Depends(require_auth)])
     async def upload_file(file: UploadFile = File(...)) -> dict[str, Any]:
