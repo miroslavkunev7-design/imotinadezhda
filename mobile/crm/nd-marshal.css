@@ -1,0 +1,345 @@
+/* Маршал · визуален слой за CRM.
+   Само представяне: цветове, стъкло, карти, модали, мобилни отстояния.
+   Не пипа състояния, отваряне/затваряне, скрол, фокус или данни. */
+:root {
+  --ms-burgundy: #7b1d32;
+  --ms-burgundy-deep: #5a0e20;
+  --ms-burgundy-ink: #3d0a16;
+  --ms-gold: #c9a15a;
+  --ms-gold-hi: #f3d79a;
+  --ms-champagne: #f3e2c4;
+  --ms-cream: #f7efe3;
+  --ms-cream-2: #efe2d0;
+  --ms-ivory: #fff8ee;
+  --ms-ink: #2a1418;
+  --ms-muted: #5c3a40;
+  --ms-line: rgba(201, 161, 90, .62);
+  --ms-glass: rgba(255, 248, 238, .72);
+  --ms-glass-strong: rgba(255, 246, 234, .86);
+  --ms-wash: linear-gradient(165deg, #f7efe3 0%, #f3e2c4 38%, #e8cfc0 68%, #d9b3b0 100%);
+  --ms-wash-photo:
+    linear-gradient(165deg, rgba(247, 239, 227, .92) 0%, rgba(243, 226, 196, .78) 42%, rgba(123, 29, 50, .28) 100%),
+    url(assets/nd-card/office.webp) center 42% / cover no-repeat;
+  --ms-header: linear-gradient(118deg, #5a0e20 0%, #7b1d32 46%, #8d3a3a 72%, #c9a15a 140%);
+  --ms-satin: linear-gradient(168deg, #9a2a42 0%, #7b1d32 38%, #5a0e20 100%);
+  --ms-card: linear-gradient(148deg, rgba(255, 248, 238, .88), rgba(243, 226, 196, .72));
+  --ms-shadow: 0 10px 28px rgba(90, 14, 32, .16), 0 2px 6px rgba(61, 10, 22, .1);
+  --ms-shadow-lg: 0 22px 54px rgba(61, 10, 22, .28), 0 4px 12px rgba(90, 14, 32, .16);
+  --ms-radius: 20px;
+  --ms-radius-sm: 12px;
+  --ms-space: 12px;
+  --ms-serif: "PT Serif Local", "PT Serif", Georgia, "Times New Roman", serif;
+  --ms-sans: "Roboto Condensed Local", "Roboto Condensed", Arial, sans-serif;
+  --ms-safe-t: env(safe-area-inset-top, 0px);
+  --ms-safe-b: env(safe-area-inset-bottom, 0px);
+  --ms-safe-l: env(safe-area-inset-left, 0px);
+  --ms-safe-r: env(safe-area-inset-right, 0px);
+  --ms-focus: 0 0 0 3px rgba(201, 161, 90, .7);
+}
+
+@media screen {
+  html, body.crm-shell, body.nd-dashboard, body.crm-collection {
+    background: var(--ms-wash) !important;
+    color: var(--ms-ink);
+  }
+  html body.crm-shell {
+    overflow-x: hidden;
+    padding-left: var(--ms-safe-l);
+    padding-right: var(--ms-safe-r);
+  }
+
+  html:not(.mini) body.crm-shell.crm-collection #stage,
+  html:not(.mini) body.crm-shell.nd-dashboard #stage {
+    background: var(--ms-wash-photo) !important;
+  }
+  html:not(.mini) body.crm-shell #stage > #canvas {
+    background: var(--ms-wash) !important;
+  }
+  html.nd-cardbg:not(.mini) body.crm-collection > .ndp-page-bg::before {
+    background:
+      linear-gradient(166deg, rgba(247, 239, 227, .88) 0%, rgba(243, 226, 196, .72) 55%, rgba(217, 179, 176, .55) 100%) !important;
+  }
+  html body.nd-frame.crm-collection #stage #canvas > .top {
+    background:
+      linear-gradient(140deg, rgba(255, 248, 238, .92), rgba(243, 226, 196, .78) 58%, rgba(232, 207, 192, .7)) !important;
+  }
+  html #stage #canvas > .top {
+    background: linear-gradient(140deg, #fff8ee, #f3e2c4 58%, #e8cfc0) !important;
+  }
+  #stage #canvas::before {
+    background: linear-gradient(180deg, #f7efe3 0%, #efe2d0 62%, rgba(247, 239, 227, 0)) !important;
+  }
+
+  /* Стъклени карти и модали */
+  html body :is(.mwin, #nd-fwin, .odpop, #odet, #v4-card, #ewin, .nd-auth .nd-card, #nc-card-sheet, .ted-menu-card) {
+    background: var(--ms-glass-strong) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--ms-line) !important;
+    box-shadow: var(--ms-shadow-lg) !important;
+    border-radius: var(--ms-radius) !important;
+    color: var(--ms-ink);
+  }
+  html body.nd-clients #mwin.lxw,
+  html body.crm-shell .pc-active [data-pc-card] {
+    background: var(--ms-card) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
+    backdrop-filter: blur(16px) saturate(135%);
+    border: 1.5px solid var(--ms-gold-hi) !important;
+    box-shadow: var(--ms-shadow-lg), inset 0 1px 0 rgba(255, 248, 238, .7) !important;
+  }
+
+  /* Богати шапки на отворени карти */
+  html body.nd-clients #mwin #mcv .v3-prof,
+  html body.crm-shell :is(#pwin, #bwin, #ewin, #nd-fwin) :is(.lx-hdr, .hact, .pc-summary),
+  html body #nd-fwin .nd-f-head,
+  html body #odet > header,
+  html body .nd-auth .nd-card::before {
+    background-image:
+      linear-gradient(118deg, rgba(90, 14, 32, .88), rgba(123, 29, 50, .62) 48%, rgba(201, 161, 90, .28)),
+      url(assets/nd-card/gallery-main.webp) !important;
+    background-size: cover !important;
+    background-position: center 40% !important;
+    color: #fff8ee !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-prof {
+    min-height: clamp(158px, 13vw, 230px);
+    border: 1px solid var(--ms-gold-hi) !important;
+    box-shadow: var(--ms-shadow) !important;
+    background-image:
+      linear-gradient(90deg, rgba(61, 10, 22, .92) 0%, rgba(90, 14, 32, .78) 46%, rgba(90, 14, 32, .34) 78%, rgba(201, 161, 90, .22)),
+      url(assets/nd-card/gallery-main.webp) !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-prof .m-name,
+  html body.nd-clients #mwin #mcv .v3-prof .v3-k,
+  html body.nd-clients #mwin #mcv .v3-prof .v3-meta,
+  html body.nd-clients #mwin #mcv .v3-prof h2.m-name {
+    color: #fff8ee !important;
+    -webkit-text-fill-color: #fff8ee !important;
+    text-shadow: 0 1px 10px rgba(61, 10, 22, .55) !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-prof .v3-pn { max-width: 68%; }
+  html body.nd-clients #mwin #mcv .v3-prof .v3-line { align-items: flex-start; }
+  html body.nd-clients #mwin #mcv .v3-cav {
+    background: var(--ms-satin) !important;
+    border: 1.5px solid var(--ms-gold-hi) !important;
+    color: #fff8ee !important;
+    box-shadow: 0 6px 16px rgba(61, 10, 22, .28) !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-line .v3-chip,
+  html body.nd-clients #mwin #mcv .v3-chips .v3-chip {
+    color: #5a0e20 !important;
+    background: #f3e2c4 !important;
+    border: 1px solid var(--ms-gold) !important;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-weight: 700;
+  }
+  html body.crm-shell .pc-active .pc-summary {
+    background: var(--ms-header) !important;
+    color: #fff8ee !important;
+  }
+  html body.crm-shell .pc-active .pc-title,
+  html body.crm-shell .pc-active .pc-sub {
+    color: #fff8ee !important;
+  }
+
+  /* Бутони, икони, таблици */
+  html body.crm-shell :is(button, .qa, .ma, .nd-new, .nd-card button):not(.ndp-card-open):not(.ndp-zone):not(.ndp-favorite) {
+    transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease, color .18s ease;
+  }
+  html body.crm-shell :is(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid var(--ms-gold) !important;
+    outline-offset: 2px;
+    box-shadow: var(--ms-focus);
+  }
+  html body.crm-shell :is(.nd-new, .nd-card button[type=submit], button.nsave, .ma.on) {
+    background: var(--ms-satin) !important;
+    color: #fff8ee !important;
+    border-color: var(--ms-gold-hi) !important;
+  }
+  html body.crm-shell table {
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    border-radius: var(--ms-radius-sm);
+    background: var(--ms-glass);
+  }
+  html body.crm-shell :is(th, td) {
+    color: var(--ms-ink);
+  }
+  html body.crm-shell th {
+    font-family: var(--ms-serif);
+    color: var(--ms-burgundy-deep);
+    background: rgba(243, 226, 196, .7);
+  }
+
+  /* Клиентска карта в списъка */
+  body.nd-clients .ndp-card {
+    border: 1.5px solid var(--ms-gold-hi) !important;
+    box-shadow: var(--ms-shadow) !important;
+    border-radius: 18px !important;
+    overflow: hidden;
+    background: var(--ms-satin) !important;
+  }
+  body.nd-clients .ms-avatar {
+    position: absolute;
+    z-index: 6;
+    left: 12px;
+    right: auto;
+    top: 56px;
+    bottom: auto;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    color: #fff8ee;
+    background: var(--ms-satin);
+    border: 1.5px solid var(--ms-gold-hi);
+    box-shadow: 0 4px 12px rgba(61, 10, 22, .28);
+    font: 800 16px/1 var(--ms-serif);
+    pointer-events: none;
+  }
+  body.nd-clients .ndp-status-pill,
+  body.nd-clients .ndp-ribbon {
+    z-index: 7;
+  }
+  body.nd-clients .ms-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+    background: var(--ms-glass-strong);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--ms-line);
+    pointer-events: auto;
+  }
+  body.nd-clients .ms-actions button {
+    min-height: 42px;
+    border-radius: 11px;
+    border: 1px solid var(--ms-line);
+    background: var(--ms-ivory);
+    color: var(--ms-burgundy-deep);
+    font: 700 12px/1.1 var(--ms-sans);
+    cursor: pointer;
+    padding: 6px 4px;
+  }
+  body.nd-clients .ms-actions button:hover {
+    border-color: var(--ms-gold);
+    box-shadow: var(--ms-shadow);
+  }
+  body.nd-clients .cgrid .empty,
+  html body.crm-shell .empty {
+    background: var(--ms-glass-strong) !important;
+    border: 1px solid var(--ms-line);
+    color: var(--ms-burgundy-deep) !important;
+    box-shadow: var(--ms-shadow);
+  }
+  html body.nd-clients #mwin #mcv .m-actions .ma {
+    background: var(--ms-ivory) !important;
+    border: 1px solid var(--ms-line) !important;
+    color: var(--ms-burgundy-deep) !important;
+  }
+  html body.nd-clients #mwin #mcv .m-actions .ma.on,
+  html body.nd-clients #mwin #mcv:not(.tab) .m-actions #m-info {
+    background: var(--ms-satin) !important;
+    color: #fff8ee !important;
+  }
+
+  /* Разгъната карта: без гол бял блок */
+  .ndp-more, .ndp-more-body {
+    background: var(--ms-glass-strong) !important;
+    color: var(--ms-ink) !important;
+  }
+  .ndp-more-side {
+    background: var(--ms-header) !important;
+  }
+
+  /* Вход */
+  .nd-auth {
+    background:
+      linear-gradient(180deg, rgba(90, 14, 32, .42), rgba(61, 10, 22, .78)),
+      url(assets/hero-villa.webp) center / cover no-repeat !important;
+  }
+  .nd-auth .nd-card {
+    background: var(--ms-glass-strong) !important;
+  }
+  .nd-auth .nd-card input,
+  .nd-auth .nd-card select {
+    background: rgba(255, 248, 238, .9) !important;
+    color: var(--ms-ink) !important;
+  }
+
+  /* Асистент Маршал */
+  .nda-fab, .sb-ted {
+    background: var(--ms-satin) !important;
+    border: 1px solid var(--ms-gold-hi) !important;
+    color: #fff8ee !important;
+  }
+  .nda-win, .nda-h {
+    border-color: var(--ms-line) !important;
+  }
+
+  h1, h2, .hero-title, .m-name, .pc-title, .ctitle {
+    font-family: var(--ms-serif);
+  }
+
+  /* Начало: без голи бели плочки */
+  html body.nd-dashboard.crm-shell #stage #canvas > section.panel[data-row] :is(.metric, .qa, .act, .ev, .daycard) {
+    background: rgba(255, 248, 238, .82) !important;
+    border: 1px solid var(--ms-line) !important;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: var(--ms-shadow) !important;
+    color: var(--ms-burgundy-deep) !important;
+  }
+  html body.nd-dashboard.crm-shell #stage #canvas > section.panel[data-row] .metric :is(b, span) {
+    color: var(--ms-burgundy-deep) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  html body.nd-dashboard.crm-shell #stage #canvas > section.panel[data-row] {
+    background:
+      linear-gradient(145deg, rgba(90, 14, 32, .88), rgba(123, 29, 50, .78)),
+      url(assets/nd-card/office.webp) center / cover !important;
+  }
+}
+
+@media screen and (max-width: 799px) {
+  html, body.crm-shell { overflow-x: hidden !important; }
+  html body.crm-shell #stage { overflow-x: hidden !important; }
+  body.nd-clients .ms-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.nd-clients .ms-actions button { min-height: 44px; font-size: 13px; }
+  html body :is(.mwin, #nd-fwin, .nd-auth .nd-card) {
+    max-width: calc(100vw - 12px - var(--ms-safe-l) - var(--ms-safe-r));
+  }
+  html body .nd-auth {
+    padding: max(12px, var(--ms-safe-t)) max(12px, var(--ms-safe-r)) max(12px, var(--ms-safe-b)) max(12px, var(--ms-safe-l)) !important;
+  }
+  html body #nc-card-dock {
+    padding-bottom: max(8px, var(--ms-safe-b)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body.crm-shell :is(button, .qa, .ma, .nd-new) { transition: none; }
+}
+
+/* Късни правила: панелите на Начало остават кремави/бордо, не голи бели. */
+html body.nd-dashboard.crm-shell #stage #canvas > section.panel:is([data-row="4"], [data-row="5"]) {
+  background:
+    linear-gradient(145deg, rgba(255, 248, 238, .94), rgba(243, 226, 196, .86)),
+    url("/mobile/crm/assets/nd-card/office.webp") center 40% / cover !important;
+  color: #5a0e20 !important;
+}
+html body.nd-dashboard #canvas section.panel[data-row="4"] :is(.metric, b, span),
+html body.nd-dashboard #canvas section.panel[data-row="5"] :is(.ev, .act, b, span, .t, .n) {
+  color: #5a0e20 !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+html body.nd-dashboard #canvas section.panel[data-row="4"] .metric {
+  background: rgba(255, 248, 238, .9) !important;
+  border: 1px solid rgba(201, 161, 90, .7) !important;
+  border-radius: 14px !important;
+}

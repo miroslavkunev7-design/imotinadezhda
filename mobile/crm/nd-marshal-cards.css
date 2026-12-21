@@ -1,0 +1,890 @@
+@layer mc-cards {
+/* Маршал · три карти по референсите.
+   Само представяне на отворената карта на имот, банковия модул и картата на клиент.
+   Не пипа отваряне, затваряне, скрол, фокус, данни или обработчици. */
+
+:root {
+  --mc-satin:
+    linear-gradient(118deg, transparent 36%, rgba(255, 255, 255, .08) 46%, rgba(255, 244, 220, .55) 50%, rgba(255, 255, 255, .06) 54%, transparent 64%),
+    radial-gradient(ellipse 80% 40% at 18% -10%, rgba(255, 176, 150, .42), transparent 58%),
+    linear-gradient(168deg, #9a2a42 0%, #7b1d32 38%, #5a0e20 72%, #3d0a16 100%);
+  --mc-sheen: linear-gradient(115deg, transparent 0 42%, rgba(255, 255, 255, .38) 50%, transparent 58%);
+  --mc-cream: linear-gradient(160deg, rgba(255, 252, 247, .94), rgba(255, 246, 236, .88));
+  --mc-ink: #1c1214;
+  --mc-muted: #5c3a40;
+  --mc-wine: #7b1d32;
+  --mc-price: #c4122f;
+  --mc-gold: #e4c48a;
+  --mc-line: rgba(201, 161, 90, .55);
+  --mc-display: NCDisplay, NCSans, Arial, sans-serif;
+  --mc-sans: NCSans, "Roboto Condensed", Arial, sans-serif;
+  --mc-shadow: 0 10px 28px rgba(61, 10, 22, .14), 0 1px 0 rgba(255, 255, 255, .7) inset;
+}
+
+@keyframes mc-sheen {
+  0% { background-position: 140% 0, 0 0, 0 0; }
+  100% { background-position: -40% 0, 0 0, 0 0; }
+}
+
+/* ---------- Карта на имот: като property-card, без смяна на CRM шапката ---------- */
+@media screen {
+  html body #pwin.lx #pscroll {
+    background:
+      linear-gradient(180deg, rgba(28, 14, 12, .28), rgba(28, 14, 12, .42)),
+      url(assets/nd-card/gallery-main.webp) center 40% / cover no-repeat !important;
+  }
+  html body #pwin.lx .lx-card {
+    background: linear-gradient(165deg, rgba(255, 250, 244, .94), rgba(255, 244, 232, .9)) !important;
+    border: 1px solid rgba(255, 244, 220, .95) !important;
+    border-radius: 28px !important;
+    box-shadow: 0 24px 60px rgba(20, 8, 8, .35), inset 0 1px 0 #fff !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    padding: 12px !important;
+  }
+  html body #pwin.lx #pmcv {
+    font-family: var(--mc-sans) !important;
+    color: var(--mc-ink) !important;
+    gap: 10px !important;
+  }
+  html body #pwin.lx :is(.lx-panel, .lx-gal, .lx-ovw, .lx-pr, .lx-qa) {
+    background: var(--mc-cream) !important;
+    border: 1px solid rgba(255, 255, 255, .9) !important;
+    border-radius: 20px !important;
+    box-shadow: var(--mc-shadow) !important;
+  }
+  html body #pwin.lx .lx-gal {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    overflow: visible !important;
+  }
+  html body #pwin.lx .lx-hero {
+    border-radius: 18px !important;
+    overflow: hidden !important;
+    min-height: 280px !important;
+  }
+  html body #pwin.lx #pm-img {
+    object-fit: cover !important;
+    object-position: center 42% !important;
+  }
+  html body #pwin.lx .lx-badges > :first-child {
+    background: var(--mc-satin) !important;
+    background-size: 220% 100%, auto, auto !important;
+    color: #fff8ee !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 4px 12px rgba(61, 10, 22, .28) !important;
+    animation: mc-sheen 4.8s linear infinite;
+  }
+  html body #pwin.lx .lx-arr {
+    background: #fff !important;
+    color: var(--mc-wine) !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    box-shadow: 0 4px 12px rgba(28, 18, 20, .18) !important;
+  }
+  html body #pwin.lx .lx-cnt {
+    background: rgba(20, 12, 12, .62) !important;
+    color: #fff !important;
+    border-radius: 8px !important;
+    padding: 2px 8px !important;
+  }
+  html body #pwin.lx :is(.lx-zoom, .lx-cb) {
+    background: rgba(20, 12, 12, .55) !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    color: #fff !important;
+  }
+  html body #pwin.lx #pm-thumbs .lx-th {
+    border: 2px solid #fff !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 6px rgba(28, 18, 20, .12) !important;
+  }
+  html body #pwin.lx #pm-thumbs .lx-th.on {
+    border: 2px solid #c4122f !important;
+    box-shadow: 0 0 0 2px rgba(196, 18, 47, .18) !important;
+  }
+  html body #pwin.lx .lx-sum {
+    background:
+      linear-gradient(90deg, rgba(255, 250, 244, .96) 0 46%, rgba(255, 250, 244, .55) 68%, rgba(255, 250, 244, .2)),
+      url(assets/lux/sum-photo.webp) right center / cover no-repeat !important;
+  }
+  html body #pwin.lx .lx-sum img.sp { opacity: 0 !important; }
+  html body #pwin.lx #pm-title {
+    font-family: var(--mc-display) !important;
+    color: #161012 !important;
+    -webkit-text-fill-color: #161012 !important;
+    font-weight: 800 !important;
+    letter-spacing: -.03em !important;
+    text-shadow: none !important;
+  }
+  html body #pwin.lx #pm-loc,
+  html body #pwin.lx #pm-loc span,
+  html body #pwin.lx #pm-psub {
+    color: #4a3034 !important;
+    -webkit-text-fill-color: #4a3034 !important;
+    font-family: var(--mc-sans) !important;
+    text-shadow: none !important;
+  }
+  html body #pwin.lx #pm-price {
+    color: var(--mc-price) !important;
+    -webkit-text-fill-color: var(--mc-price) !important;
+    font-family: var(--mc-display) !important;
+    text-shadow: none !important;
+  }
+  html body #pwin.lx #pm-fav {
+    background: #fff !important;
+    border: 1px solid #f0d7d7 !important;
+    border-radius: 50% !important;
+    color: var(--mc-price) !important;
+    box-shadow: 0 4px 10px rgba(28, 18, 20, .12) !important;
+  }
+  html body #pwin.lx .lx-tile,
+  html body #pwin.lx .lx-stat,
+  html body #pwin.lx .lx-cell {
+    background: rgba(255, 252, 248, .92) !important;
+    border: 1px solid rgba(232, 214, 196, .9) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 2px 6px rgba(61, 10, 22, .06) !important;
+  }
+  html body #pwin.lx .lx-stat :is(.lx-ic, svg.i),
+  html body #pwin.lx .lx-cell :is(.lx-ic, svg.i) {
+    color: var(--mc-wine) !important;
+  }
+  html body #pwin.lx :is(.lx-act.lx-wine, .lx-tab.on, .lx-act.on, #pm-total) {
+    background: var(--mc-satin) !important;
+    background-size: 220% 100%, auto, auto !important;
+    color: #fff8ee !important;
+    border: 0 !important;
+    box-shadow: 0 6px 16px rgba(61, 10, 22, .24) !important;
+    text-shadow: none !important;
+    animation: mc-sheen 4.8s linear infinite;
+  }
+  html body #pwin.lx :is(.lx-act.lx-wine, .lx-tab.on, .lx-act.on) :is(.lx-ic, svg.i) {
+    color: #fff8ee !important;
+  }
+  html body #pwin.lx .lx-act.lx-tile,
+  html body #pwin.lx .lx-tab:not(.on) {
+    background: #fff !important;
+    color: #2a1a1c !important;
+    border: 1px solid #efe2d4 !important;
+    box-shadow: 0 2px 6px rgba(28, 18, 20, .06) !important;
+    animation: none !important;
+  }
+  html body #pwin.lx .lx-tabs {
+    background: transparent !important;
+    gap: 6px !important;
+  }
+  html body #pwin.lx .lx-h,
+  html body #pwin.lx #pm-dt {
+    font-family: var(--mc-display) !important;
+    color: #161012 !important;
+  }
+  html body #pwin.lx #pm-overview {
+    padding-top: 28px !important;
+  }
+  html body #pwin.lx .lx-ovw {
+    overflow: hidden !important;
+  }
+  html body #pwin.lx #pm-dt {
+    font-size: clamp(28px, 2.7cqi, 46px) !important;
+    margin: 0 0 10px !important;
+  }
+  html body #pwin.lx #pm-desc {
+    color: #1c1214 !important;
+    font-family: var(--mc-sans) !important;
+    font-size: clamp(20px, 1.9cqi, 32px) !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+    max-width: 62% !important;
+    margin: 6px 0 18px !important;
+    text-shadow: 0 0 10px rgba(255, 250, 244, .9) !important;
+  }
+  html body #pwin.lx:not(.tab) .lx-ovw .op {
+    content: url(assets/lux/ov-photo.webp) !important;
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: auto !important;
+    width: 56% !important;
+    height: 100% !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    object-position: 82% center !important;
+    mask-image: linear-gradient(90deg, transparent 0%, transparent 22%, rgba(0, 0, 0, .28) 40%, #000 62%) !important;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 22%, rgba(0, 0, 0, .28) 40%, #000 62%) !important;
+    mask-composite: add !important;
+    -webkit-mask-composite: source-over !important;
+    opacity: 1 !important;
+  }
+  html body #pwin.lx #pm-grid,
+  html body #pwin.lx .nc-extra {
+    width: min(78%, 100%) !important;
+    gap: 16px 18px !important;
+    margin-top: 4px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  html body #pwin.lx #pm-grid .lx-cell,
+  html body #pwin.lx .nc-extra .lx-cell {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background-image: none !important;
+    padding: 2px 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    align-items: center !important;
+    gap: 10px !important;
+  }
+  html body #pwin.lx #pm-grid .lx-cell span,
+  html body #pwin.lx .nc-extra .lx-cell span {
+    font-size: clamp(14px, 1.15cqi, 18px) !important;
+    font-weight: 700 !important;
+    color: #6b3d45 !important;
+    line-height: 1.15 !important;
+    text-shadow: 0 0 8px rgba(255, 250, 244, .95), 0 1px 0 rgba(255, 252, 247, .9) !important;
+  }
+  html body #pwin.lx #pm-grid .lx-cell b,
+  html body #pwin.lx .nc-extra .lx-cell b {
+    font-size: clamp(20px, 1.75cqi, 30px) !important;
+    font-weight: 800 !important;
+    color: #161012 !important;
+    line-height: 1.1 !important;
+    margin-top: 2px !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    hyphens: manual !important;
+    text-shadow: 0 0 8px rgba(255, 250, 244, .95), 0 1px 0 rgba(255, 252, 247, .9) !important;
+  }
+  html body #pwin.lx #pm-grid .lx-cell :is(.lx-ic, svg.i),
+  html body #pwin.lx .nc-extra .lx-cell :is(.lx-ic, svg.i) {
+    font-size: clamp(28px, 2.5cqi, 42px) !important;
+    color: var(--mc-wine) !important;
+  }
+  html body #pwin.lx .lx-row b,
+  html body #pwin.lx #pm-total b {
+    color: var(--mc-price) !important;
+  }
+  html body #pwin.lx #pm-total b { color: #ffe7a8 !important; }
+  html body #pwin.lx .lx-q {
+    background: #fff !important;
+    color: #2a1a1c !important;
+    border: 1px solid #efe2d4 !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+  html body #pwin.lx .lx-q :is(.lx-ic, svg.i) { color: var(--mc-wine) !important; }
+  html body #pwin.lx .lx-qgrid .lx-q,
+  html body #pwin.lx .lx-qgrid .lx-q.lx-wine {
+    background: #fff !important;
+    background-image: none !important;
+    color: #2a1a1c !important;
+    -webkit-text-fill-color: #2a1a1c !important;
+    border: 1px solid #efe2d4 !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+  html body #pwin.lx .lx-qgrid .lx-q :is(.lx-ic, svg.i) {
+    color: var(--mc-wine) !important;
+  }
+  html body #pwin.lx #pm-specs {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  html body #pwin.lx .lx-stat {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+  html body #pwin.lx .lx-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+  }
+  html body #pwin.lx #pm-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    width: min(78%, 100%) !important;
+  }
+  html body #pwin.lx .lx-acts {
+    display: grid !important;
+    grid-template-columns: 1.3fr 1fr 1fr .9fr !important;
+  }
+  @container (max-width: 736px) {
+    html body #pwin.lx #pm-grid,
+    html body #pwin.lx .nc-extra {
+      width: 100% !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 12px 10px !important;
+    }
+    html body #pwin.lx #pm-dt {
+      max-width: 72% !important;
+      font-size: 26px !important;
+    }
+    html body #pwin.lx #pm-desc {
+      max-width: 94% !important;
+      font-size: 20px !important;
+    }
+    html body #pwin.lx #pm-grid .lx-cell b,
+    html body #pwin.lx .nc-extra .lx-cell b {
+      font-size: 18px !important;
+    }
+    html body #pwin.lx:not(.tab) .lx-ovw .op {
+      width: 58% !important;
+    }
+  }
+  @media (max-width: 736px) {
+    html body #pwin.lx #pm-grid,
+    html body #pwin.lx .nc-extra {
+      width: 100% !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 12px 10px !important;
+    }
+    html body #pwin.lx #pm-dt {
+      max-width: 70% !important;
+      font-size: 26px !important;
+      white-space: normal !important;
+    }
+    html body #pwin.lx #pm-desc {
+      max-width: 94% !important;
+      font-size: 20px !important;
+    }
+    html body #pwin.lx #pm-grid .lx-cell b,
+    html body #pwin.lx .nc-extra .lx-cell b {
+      font-size: 18px !important;
+    }
+    html body #pwin.lx:not(.tab) .lx-ovw .op {
+      width: 58% !important;
+    }
+  }
+}
+
+/* ---------- Карта на клиент: секции и подредба като client-card, стил като картата на имот ---------- */
+@media screen {
+  html body.nd-clients #mwin.lxw {
+    background: linear-gradient(165deg, rgba(255, 250, 244, .96), rgba(255, 244, 232, .92)) !important;
+    border: 1px solid rgba(255, 244, 220, .95) !important;
+    border-radius: 26px !important;
+    box-shadow: 0 24px 60px rgba(20, 8, 8, .32) !important;
+  }
+  html body.nd-clients #mwin #mcv {
+    font-family: var(--mc-sans) !important;
+    color: var(--mc-ink) !important;
+  }
+  html body.nd-clients #mwin #mcv .mribbon { display: none !important; }
+  html body.nd-clients #mwin #mcv .v3-prof {
+    min-height: 210px !important;
+    width: 100% !important;
+    background:
+      linear-gradient(90deg, rgba(255, 250, 244, .98) 0 48%, rgba(255, 250, 244, .72) 66%, rgba(255, 250, 244, .18)),
+      url(assets/nd-card/office.webp) right 40% / cover no-repeat !important;
+    border: 1px solid rgba(255, 255, 255, .9) !important;
+    box-shadow: var(--mc-shadow) !important;
+    color: var(--mc-ink) !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-prof::before {
+    background: url(assets/nd-card/office.webp) center 40% / cover no-repeat !important;
+    opacity: 1 !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-prof .m-name,
+  html body.nd-clients #mwin #mcv .v3-prof h2.m-name {
+    color: #161012 !important;
+    -webkit-text-fill-color: #161012 !important;
+    text-shadow: none !important;
+    font-family: var(--mc-display) !important;
+    font-weight: 800 !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-prof .v3-k,
+  html body.nd-clients #mwin #mcv .v3-prof .v3-meta {
+    color: var(--mc-wine) !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: none !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-cav {
+    background: var(--mc-satin) !important;
+    border: 1px solid var(--mc-gold) !important;
+    color: #fff8ee !important;
+    border-radius: 16px !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-line .m-phone {
+    background: var(--mc-satin) !important;
+    color: #fff8ee !important;
+    border: 0 !important;
+  }
+  html body.nd-clients #mwin #mcv .v3-chip,
+  html body.nd-clients #mwin #mcv .v3-line .v3-chip {
+    border-radius: 999px !important;
+    background: #fff !important;
+    color: var(--mc-wine) !important;
+    border: 1px solid var(--mc-line) !important;
+    font-family: var(--mc-sans) !important;
+  }
+  html body.nd-clients #mwin.lxw {
+    min-height: calc(100vh - 28px) !important;
+  }
+  html body.nd-clients #mwin #mcv:not(.tab) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, .85fr) !important;
+    grid-template-rows: minmax(210px, 28vh) auto auto minmax(280px, 1fr) auto !important;
+    align-content: stretch !important;
+    min-height: calc(100vh - 48px) !important;
+    grid-template-areas:
+      "profile profile profile"
+      "specs specs specs"
+      "tabs tabs tabs"
+      "data prefs activity"
+      "foot foot foot" !important;
+  }
+  html body.nd-clients #mwin #mcv .m-actions,
+  html body.nd-clients #mwin #mcv #m-specs { display: none !important; }
+  html body.nd-clients #mwin #mcv .mc-ref-tabs {
+    grid-area: tabs;
+    display: flex !important;
+    gap: 8px;
+    align-items: stretch;
+  }
+  html body.nd-clients #mwin #mcv .mc-ref-tab,
+  html body.nd-clients #mwin #mcv .mc-more button {
+    flex: 1 1 0;
+    min-height: 46px;
+    border: 1px solid #efe2d4;
+    border-radius: 12px;
+    background: #fff;
+    color: #2a1a1c;
+    font: 700 14px/1.1 var(--mc-sans);
+  }
+  html body.nd-clients #mwin #mcv .mc-ref-tab.on {
+    background: var(--mc-satin);
+    background-size: 220% 100%, auto, auto;
+    color: #fff8ee;
+    border-color: transparent;
+    animation: mc-sheen 4.8s linear infinite;
+  }
+  html body.nd-clients #mwin #mcv .mc-more {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+  }
+  html body.nd-clients #mwin #mcv .mc-more[hidden] { display: none !important; }
+  html body.nd-clients #mwin #mcv .mc-ref-foot {
+    grid-area: foot;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  html body.nd-clients #mwin #mcv .mc-foot {
+    min-height: 46px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    border: 1px solid #efe2d4;
+    background: #fff;
+    color: #2a1a1c;
+    text-decoration: none;
+    font: 700 13px/1.1 var(--mc-sans);
+  }
+  html body.nd-clients #mwin #mcv .mc-foot.call,
+  html body.nd-clients #mwin #mcv .mc-foot.task {
+    background: var(--mc-satin);
+    color: #fff8ee;
+    border-color: transparent;
+  }
+  html body.nd-clients #mwin #mcv .mc-foot.wa {
+    background: #1f9d55;
+    color: #fff;
+    border-color: transparent;
+  }
+  html body.nd-clients #mwin #mcv .m-data,
+  html body.nd-clients #mwin #mcv .m-prefs,
+  html body.nd-clients #mwin #mcv .m-act {
+    min-height: 100% !important;
+    align-self: stretch !important;
+  }
+  html body.nd-clients #mwin #mcv #m-prefs { display: none !important; }
+  html body.nd-clients #mwin #mcv .mc-pref-view {
+    display: grid;
+    gap: 8px;
+  }
+  html body.nd-clients #mwin #mcv .mc-check {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font: 700 14px/1.25 var(--mc-sans);
+    color: #1c3d6e;
+  }
+  html body.nd-clients #mwin #mcv.tab #m-prefs { display: block !important; }
+  html body.nd-clients #mwin #mcv.tab .mc-pref-view { display: none !important; }
+  html body.nd-clients #mwin #mcv :is(.mpanel, .v3-prof) {
+    background: var(--mc-cream) !important;
+    border: 1px solid rgba(255, 255, 255, .92) !important;
+    border-radius: 18px !important;
+    box-shadow: var(--mc-shadow) !important;
+  }
+  html body.nd-clients #mwin #mcv .mpanel::after { opacity: .22 !important; }
+  html body.nd-clients #mwin #mcv .mpanel > .mtitle {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    margin: -13px -13px 10px !important;
+    padding: 10px 14px !important;
+    color: #fff8ee !important;
+    font-family: var(--mc-display) !important;
+    background: var(--mc-satin) !important;
+    background-size: 220% 100%, auto, auto !important;
+    border-radius: 16px 16px 0 0 !important;
+    animation: mc-sheen 4.8s linear infinite;
+  }
+  html body.nd-clients #mwin #mcv .mpanel > .mtitle svg.i { color: #fff8ee !important; }
+  html body.nd-clients #mwin #mcv .mpanel > .mtitle .nc-edit {
+    margin-left: auto !important;
+    color: #fff8ee !important;
+    background: transparent !important;
+    border: 0 !important;
+  }
+  html body.nd-clients #mwin #mcv .m-data #m-fields,
+  html body.nd-clients #mwin #mcv .m-act #m-acts {
+    width: 100% !important;
+    max-width: none !important;
+  }
+  html body.nd-clients #mwin #mcv .dgrid :is(.dmain, .dgrp.open .dgb) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] {
+    display: grid !important;
+    grid-template-columns: minmax(7.5rem, .9fr) minmax(0, 1.2fr) !important;
+    grid-template-rows: auto !important;
+    min-height: 0 !important;
+    padding: 8px 4px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-bottom: 1px solid rgba(201, 161, 90, .28) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] > .dl {
+    color: #6a4548 !important;
+    font-family: var(--mc-sans) !important;
+    padding-left: 28px !important;
+  }
+  html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] > .dl svg.i {
+    color: var(--mc-wine) !important;
+  }
+  html body.nd-clients #mwin #mcv .ditem.view :is(.dvv, .dro) {
+    display: block !important;
+  }
+  html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] :is(.dvv, .dro) {
+    color: #161012 !important;
+    font-family: var(--mc-display) !important;
+    font-weight: 700 !important;
+  }
+  html body.nd-clients #mwin #mcv .m-actions {
+    align-items: stretch !important;
+    height: auto !important;
+  }
+  html body.nd-clients #mwin #mcv .m-actions .ma {
+    background: #fff !important;
+    color: #2a1a1c !important;
+    border: 1px solid #efe2d4 !important;
+    border-radius: 12px !important;
+    font-family: var(--mc-sans) !important;
+    height: auto !important;
+    min-height: 46px !important;
+    max-height: 56px !important;
+    align-self: center !important;
+  }
+  html body.nd-clients #mwin #mcv .m-actions .ma svg.i { color: var(--mc-wine) !important; }
+  html body.nd-clients #mwin #mcv:not(.tab) .m-actions #m-info,
+  html body.nd-clients #mwin #mcv .m-actions .ma.on {
+    background: var(--mc-satin) !important;
+    background-size: 220% 100%, auto, auto !important;
+    color: #fff8ee !important;
+    border-color: transparent !important;
+    animation: mc-sheen 4.8s linear infinite;
+  }
+  html body.nd-clients #mwin #mcv:not(.tab) .m-actions #m-info svg.i,
+  html body.nd-clients #mwin #mcv .m-actions .ma.on svg.i { color: #fff8ee !important; }
+  html body.nd-clients #mwin #mcv .m-notes {
+    margin-top: 10px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid rgba(201, 161, 90, .28) !important;
+  }
+  html body.nd-clients #mwin #mcv .m-notes .mtitle {
+    margin: 0 0 8px !important;
+    padding: 0 !important;
+    background: none !important;
+    color: var(--mc-wine) !important;
+    animation: none !important;
+    border-radius: 0 !important;
+  }
+  html body.nd-clients #mwin #mcv .m-act .arow {
+    background: transparent !important;
+    border-bottom: 1px solid rgba(201, 161, 90, .28) !important;
+    border-radius: 0 !important;
+  }
+  html body.nd-clients #mwin #mcv .m-act .arow .tm { color: var(--mc-wine) !important; }
+}
+
+@media screen and (max-width: 920px) {
+  html body.nd-clients #mwin #mcv:not(.tab) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "profile" "tabs" "data" "prefs" "activity" "foot" !important;
+  }
+}
+
+/* ---------- Банков модул: подредба като banks-card, без петна от четка ---------- */
+html body .backdrop-site,
+html body .page-shade { display: none !important; }
+html.embed body,
+html body {
+  background:
+    linear-gradient(180deg, rgba(28, 14, 12, .35), rgba(28, 14, 12, .5)),
+    url(assets/nd-card/gallery-main.webp) center / cover no-repeat !important;
+  font-family: NCSans, "Roboto Condensed", Arial, sans-serif !important;
+}
+html body .app-frame {
+  background: linear-gradient(165deg, rgba(255, 250, 244, .96), rgba(255, 244, 232, .92)) !important;
+  border: 1px solid rgba(255, 244, 220, .95) !important;
+  border-radius: 26px !important;
+  box-shadow: 0 24px 60px rgba(20, 8, 8, .32) !important;
+  overflow: auto !important;
+}
+html body .top-ribbon,
+html body .section-ribbon,
+html body .documents-frame::before {
+  background: none !important;
+  color: #161012 !important;
+}
+html body .top-ribbon::before,
+html body .section-ribbon::before,
+html body .documents-frame::before {
+  display: none !important;
+  content: none !important;
+  background: none !important;
+  filter: none !important;
+}
+html body .ribbon-title,
+html body .section-ribbon {
+  font-family: NCDisplay, NCSans, Arial, sans-serif !important;
+  color: #161012 !important;
+  text-shadow: none !important;
+}
+html body .window-button {
+  background: var(--mc-satin) !important;
+  border: 0 !important;
+  color: #fff8ee !important;
+  box-shadow: 0 4px 10px rgba(61, 10, 22, .22) !important;
+}
+html body .summary {
+  background:
+    linear-gradient(90deg, rgba(255, 250, 244, .96), rgba(255, 250, 244, .7)),
+    url(assets/lux/sum-photo.webp) right center / cover no-repeat !important;
+  border: 1px solid #fff !important;
+  border-radius: 18px !important;
+}
+html body .summary-info h1,
+html body .summary-price {
+  font-family: NCDisplay, NCSans, Arial, sans-serif !important;
+  color: #161012 !important;
+}
+html body .summary-price { color: #c4122f !important; }
+html body .app-frame:not(.documents-frame) {
+  display: grid !important;
+  grid-template-columns: 230px minmax(0, 1fr) 250px !important;
+  gap: 10px !important;
+  align-items: start !important;
+}
+html body .top-ribbon,
+html body .summary,
+html body .client-docs { grid-column: 1 / -1 !important; }
+html body .quick-actions {
+  grid-column: 3 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+html body .bank-selector {
+  grid-column: 1 !important;
+  grid-row: span 3 !important;
+  align-self: stretch !important;
+  background: rgba(255, 252, 248, .9) !important;
+  border: 1px solid #fff !important;
+  border-radius: 18px !important;
+  box-shadow: var(--mc-shadow) !important;
+}
+html body .app-frame .credit-block { grid-column: 2 !important; }
+html body .credit-block .calc-panel { order: -1 !important; }
+html body .credit-block .client-panel { order: 1 !important; }
+html body .compact-nav { display: none !important; }
+html body .banks-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  max-height: 640px !important;
+  overflow: auto !important;
+}
+html body .bank-tile { width: 100% !important; flex: none !important; }
+html body .bank-heading { padding: 10px 10px 0 !important; }
+html body .bank-heading .section-ribbon {
+  font-size: 18px !important;
+  white-space: nowrap !important;
+}
+html body .bank-collapse { display: none !important; }
+html body .bank-tile {
+  height: auto !important;
+  min-height: 64px !important;
+  display: grid !important;
+  grid-template-columns: 52px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  align-items: center !important;
+  gap: 2px 8px !important;
+  padding: 6px !important;
+  background: #fff !important;
+  border: 1px solid #efe2d4 !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+}
+html body .bank-tile img {
+  position: static !important;
+  grid-row: 1 / span 2 !important;
+  width: 52px !important;
+  height: 40px !important;
+  object-fit: cover !important;
+  border-radius: 8px !important;
+}
+html body .bank-tile .condition { display: none !important; }
+html body .bank-tile .bank-name {
+  font: 700 12px/1.15 NCSans, Arial, sans-serif !important;
+  color: #161012 !important;
+  overflow-wrap: anywhere;
+}
+html body .bank-tile .bank-rate {
+  font: 800 13px/1 NCDisplay, Arial, sans-serif !important;
+  color: #1f7a3a !important;
+}
+html body .bank-tile.selected {
+  border-color: #c4122f !important;
+  box-shadow: 0 0 0 2px rgba(196, 18, 47, .16) !important;
+}
+html body .app-frame .credit-block {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+html body .credit-block .credit-brand {
+  height: 148px !important;
+  border-radius: 18px !important;
+  background: var(--mc-satin) !important;
+  background-size: 220% 100%, auto, auto !important;
+  animation: mc-sheen 5.2s linear infinite;
+}
+html body .credit-block .credit-main {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+html body .credit-block .credit-right { order: -1 !important; }
+html body .credit-block .credit-panels {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.3fr) 230px !important;
+  gap: 10px !important;
+  align-items: start !important;
+}
+html body .credit-block .client-panel,
+html body .calc-panel { grid-column: 1 !important; }
+html body .credit-block .calc-panel,
+html body .credit-block .client-panel,
+html body .offer-pane,
+html body .credit-block .fees-heading,
+html body .credit-block .fee-total,
+html body .credit-block .fee-line {
+  background: #fff !important;
+  color: #161012 !important;
+}
+html body .credit-block .fees-panel {
+  background: #fff !important;
+  border: 1px solid #f0e4d6 !important;
+  border-radius: 18px !important;
+  box-shadow: var(--mc-shadow) !important;
+}
+html body .credit-block .credit-aside {
+  grid-column: 2 !important;
+  grid-row: 1 / span 3 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+html body .credit-block .note-card {
+  background: linear-gradient(165deg, #fffdf6, #fff6df) !important;
+  border: 1px solid #f0e0b8 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--mc-shadow) !important;
+}
+html body .note-card::after { display: none !important; }
+html body .interest-number { color: #1f7a3a !important; font-family: NCDisplay, Arial, sans-serif !important; }
+html body .credit-footer {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html body :is(.green-button, .red-button, .cream-button.red-button) {
+  background: var(--mc-satin) !important;
+  color: #fff8ee !important;
+  border: 0 !important;
+  box-shadow: 0 4px 12px rgba(61, 10, 22, .2) !important;
+}
+html body .white-green-button,
+html body .cream-button {
+  background: #fff !important;
+  color: #2a1a1c !important;
+  border: 1px solid #efe2d4 !important;
+  box-shadow: none !important;
+}
+html body .green-panel h2,
+html body .note-card h2,
+html body .calc-panel h2 {
+  font-family: NCDisplay, NCSans, Arial, sans-serif !important;
+  color: #161012 !important;
+}
+html body .payment-number { color: #c4122f !important; }
+
+@media screen and (max-width: 980px) {
+  html body .app-frame:not(.documents-frame),
+  html body .credit-block .credit-main {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body .bank-selector,
+  html body .credit-block,
+  html body .quick-actions,
+  html body .fees-panel,
+  html body .credit-right,
+  html body .credit-block .credit-aside { grid-column: 1 !important; grid-row: auto !important; }
+  html body .banks-grid { max-height: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body #pwin.lx .lx-badges > :first-child,
+  html body #pwin.lx :is(.lx-wine, .lx-tab.on, .lx-act.on, #pm-total),
+  html body.nd-clients #mwin #mcv .mpanel > .mtitle,
+  html body.nd-clients #mwin #mcv:not(.tab) .m-actions #m-info,
+  html body.nd-clients #mwin #mcv .m-actions .ma.on,
+  html body .credit-block .credit-brand {
+    animation: none !important;
+  }
+}
+
+}

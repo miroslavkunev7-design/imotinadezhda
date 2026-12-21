@@ -61,15 +61,41 @@
 .nd-lux .nda-m { padding: 14px 15px; font-size: 17px; line-height: 1.48; }
 .nd-lux .nda-m.a {
   color: #431223;
-  background: #fffaf3f2;
-  border-color: #e7c491;
-  box-shadow: 0 7px 20px #240a1738;
+  background: linear-gradient(160deg, rgba(255, 252, 247, .72), rgba(255, 244, 232, .58));
+  border: 1.5px solid rgba(255, 255, 255, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 22px rgba(36, 4, 11, .22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
 }
 .nd-lux .nda-m.a b { color: #5b1128; }
 .nd-lux .nda-m.u {
-  background: linear-gradient(135deg,#203f77,#173263);
-  border-color: #96acdf;
-  box-shadow: 0 6px 16px #0e1c4d48;
+  position: relative;
+  isolation: isolate;
+  color: #fff;
+  background:
+    radial-gradient(120% 80% at 50% -10%, rgba(186, 220, 255, .55), transparent 46%),
+    linear-gradient(160deg, #3d86ff 0%, #1a5aef 42%, #0b3ec4 78%, #072a8f 100%);
+  border: 1.5px solid rgba(186, 224, 255, .95);
+  border-radius: 24px 24px 8px 24px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .72),
+    inset 0 -10px 18px rgba(2, 16, 84, .38),
+    0 0 0 3px rgba(92, 168, 255, .22),
+    0 0 18px rgba(64, 156, 255, .85),
+    0 0 34px rgba(40, 120, 255, .45),
+    0 8px 18px rgba(4, 16, 70, .45);
+  text-shadow: 0 1px 1px rgba(2, 10, 50, .45);
+}
+.nd-lux .nda-m.u::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 2px;
+  height: 14px;
+  border-radius: 18px 18px 60% 60% / 12px 12px 100% 100%;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
 }
 .nd-lux .nda-case.ted-action-rail {
   display: grid;

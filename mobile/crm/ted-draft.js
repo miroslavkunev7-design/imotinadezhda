@@ -28,25 +28,25 @@
   </header>
   <div class="td-body">
     <aside class="td-aside">
-      <nav aria-label="Режим на работа">${b('chat','Тед','chat')}${b('sample',sample,'doc')}</nav>
+      <nav aria-label="Режим на работа">${b('chat','Маршал','chat')}${b('sample',sample,'doc')}</nav>
       <section class="td-chat">
-        <div class="td-hero"><strong>Тед</strong><span>Асистент за договори</span></div>
-        <div class="td-log" role="log" aria-label="Разговор с Тед" aria-live="polite"></div>
+        <div class="td-hero"><strong>Маршал</strong><span>Асистент за договори</span></div>
+        <div class="td-log" role="log" aria-label="Разговор с Маршал" aria-live="polite"></div>
         <div class="td-compose">
           <div class="td-files"></div>
-          <textarea data-nodictate class="td-prompt" rows="3" aria-label="Указание към Тед" placeholder="Напиши подточка или поискай промяна…"></textarea>
+          <textarea data-nodictate class="td-prompt" rows="3" aria-label="Указание към Маршал" placeholder="Напиши подточка или поискай промяна…"></textarea>
           <div class="td-buttons">
             ${b('attach','Прикачи документи','plus','td-icon')}
             ${b('mic','Диктувай','mic','td-icon')}
             ${b('send','Изпрати','send','td-send')}
           </div>
-          <small>При изпращане Тед получава текущия текст и избраните файлове.</small>
+          <small>При изпращане Маршал получава текущия текст и избраните файлове.</small>
         </div>
       </section>
       <section class="td-sample" hidden>
         <div class="td-hero"><strong>Образец</strong><span>Без преработка на текста</span></div>
         <textarea data-nodictate class="td-copy" aria-label="Текст на образеца" spellcheck="false" placeholder="Постави текста тук. Ще го виждаш и в документа."></textarea>
-        <small>Промените се виждат веднага. Натисни „Запази“ и се върни при Тед.</small>
+        <small>Промените се виждат веднага. Натисни „Запази“ и се върни при Маршал.</small>
       </section>
     </aside>
     <section class="td-main" aria-label="Редактор на договора">
@@ -493,7 +493,7 @@
       const instruction=prompt.value,source=doc.value,version=revision,ticket=++turn;
       const selectionStart=doc.selectionStart,selection=source.slice(selectionStart,doc.selectionEnd);
       const literal=!attachments.length&&literalPoint(instruction);
-      setJob('send',literal?'Вмъквам подточката…':'Тед чете текущата версия…');
+      setJob('send',literal?'Вмъквам подточката…':'Маршал чете текущата версия…');
       try{
         let text,message,retainSources=false,updated=null;
         if(literal){
@@ -524,7 +524,7 @@
         let pos=0;while(pos<source.length&&source[pos]===text[pos])pos++;
         const sc=$('.td-scroll');
         sc.scrollTop=Math.max(0,doc.offsetTop-$('.td-paper').offsetTop+doc.scrollHeight*pos/Math.max(1,text.length)-sc.clientHeight/3);
-      }catch(e){if(ticket===turn)status(e.message||'Тед не отговори. Изпрати указанието отново.',true);}
+      }catch(e){if(ticket===turn)status(e.message||'Маршал не отговори. Изпрати указанието отново.',true);}
       finally{if(ticket===turn)setJob('');}
     }
     prompt.addEventListener('input',refresh);
@@ -542,7 +542,7 @@
     function picker(isHeader){
       const ids=isHeader?['25','26','27']:['22','23','24'];
       let choice='file';
-      popup(isHeader?(header?'Шапка на договора':'Добави шапка'):'Прикачи към Тед',
+      popup(isHeader?(header?'Шапка на договора':'Добави шапка'):'Прикачи към Маршал',
         '<div class="td-choices" role="group" aria-label="Източник">'+choices.map(([id,note,desc],i)=>
           `<button type="button" data-choice="${id}" aria-pressed="${choice===id}"><img alt="" src="assets/agreements/${ids[i]}.webp"><span>${note}<small>${!isHeader&&id==='file'?'Документи, текст и снимки':desc}</small></span><i></i></button>`).join('')+
         '</div>'+b('next','Продължи','send')+(isHeader&&header?b('clear','Премахни шапката','close'):''),isHeader?'header':'attach');
@@ -705,7 +705,7 @@
     }
     if(opts.writing&&!inline&&!(panel&&(!initial||initial.sheet))){
       actions.expand();
-      get('expand').title='Покажи Тед и образците';get('expand').setAttribute('aria-label','Покажи Тед и образците');
+      get('expand').title='Покажи Маршал и образците';get('expand').setAttribute('aria-label','Покажи Маршал и образците');
       doc.focus({preventScroll:true});
     }
     if(!fromForm)log.lastElementChild.textContent='Вмъкни образец или напиши какъв текст да подготвя. Можеш да прикачиш файл или да диктуваш.';

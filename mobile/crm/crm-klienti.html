@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="bg">
 <head>
+<style>@layer mc-cards;</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="crm-zoomfix.js"></script>
@@ -477,9 +478,12 @@ body #stage#stage #canvas#canvas .flow{background:none!important;box-shadow:none
 body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas .flow::after{display:none!important}</style>
 <script src="nd-listing-card.js?v=20261217card10"></script>
 <link rel="stylesheet" href="nd-page-scroll.css?v=20261217s10">
-<link rel="stylesheet" href="nd-suite.css?v=20261220s2">
+<link rel="stylesheet" href="nd-marshal-cards.css?v=20261221c8">
+<link rel="stylesheet" href="nd-suite.css?v=20261221m4">
 <link rel="stylesheet" href="nd-record-card.css?v=20261220c1">
 <script defer src="nd-record-card.js?v=20261220c1"></script>
+<link rel="stylesheet" href="nd-marshal.css?v=20261221m4">
+<script defer src="nd-marshal.js?v=20261221m6"></script>
 </head>
 <body class="nd-frame nd-clients crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -700,6 +704,22 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
         <button class="ma" data-act="Сделка"><svg class="i"><use href="#handshake"/></svg>Сделка</button>
       </div>
       <div class="m-tabhost" id="m-tabhost" hidden></div>
+      <div class="mc-ref-tabs" role="toolbar" aria-label="Раздели на клиента">
+        <button type="button" class="mc-ref-tab on" data-mc="info">Информация</button>
+        <button type="button" class="mc-ref-tab" data-mc="imoti">Имоти</button>
+        <button type="button" class="mc-ref-tab" data-mc="sdelki">Сделки</button>
+        <button type="button" class="mc-ref-tab" data-mc="docs">Документи</button>
+        <button type="button" class="mc-ref-tab" data-mc="notes">Бележки</button>
+        <button type="button" class="mc-ref-tab" data-mc="comm">Комуникация</button>
+        <button type="button" class="mc-ref-tab" data-mc="more">Още</button>
+      </div>
+      <div class="mc-more" hidden>
+        <button type="button" data-mc="edit">Редактирай</button>
+        <button type="button" data-mc="contract">Договор</button>
+        <button type="button" data-mc="bank">Банка</button>
+        <button type="button" data-mc="owner">Собственик</button>
+      </div>
+      <div class="mc-pref-view" id="mc-pref-view" hidden></div>
 
       <!-- „Основна информация“ + „Предпочитания“ – общ контейнер (display:contents), за да работят редакцията и групите като досега -->
       <div class="v3-fwrap" id="m-fwrap">
@@ -756,6 +776,14 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 
 
 
+      <div class="mc-ref-foot" role="group" aria-label="Бързи действия">
+        <a class="mc-foot call" id="mc-call" href="tel:">Обади се</a>
+        <a class="mc-foot mail" id="mc-mail" href="mailto:">Изпрати имейл</a>
+        <a class="mc-foot wa" id="mc-wa" href="#">WhatsApp</a>
+        <button type="button" class="mc-foot" data-mc="meet">Насрочи среща</button>
+        <button type="button" class="mc-foot" data-mc="addprop">Добави имот</button>
+        <button type="button" class="mc-foot task" data-mc="task">Създай задача</button>
+      </div>
     </div>
   </div>
 </section>

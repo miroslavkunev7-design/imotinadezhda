@@ -275,7 +275,7 @@
       if (cfg.favorite) cfg.favorite(rec.id, on, el);
     });
     el.addEventListener("click", function (e) {
-      if (e.target.closest(".ndp-track,.ndp-card-open,.ndp-auto,.ndp-favorite")) return;
+      if (e.target.closest(".ndp-track,.ndp-card-open,.ndp-auto,.ndp-favorite,.ms-actions")) return;
       act(e);
     });
     el.addEventListener("keydown", function (e) {

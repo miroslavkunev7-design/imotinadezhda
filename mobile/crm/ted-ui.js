@@ -307,7 +307,7 @@ async function transfer(item    ,ctx    ){
     if(!t.uploaded){
      status('Качване');await storagePut(bucket,t,f);active()
     }
-    status('Тед разчита');
+    status('Маршал разчита');
     const file={path:t.path,sha256:t.hash,original:f.name,mime:f.type,driveId:item.driveId||'',frames:await frames(f)};
     active();
     const res=await ctx.send(item.driveId?'import_google_drive_file':'analyze_uploaded_file',{file});
@@ -430,7 +430,7 @@ function App({client,form}    ){
   const text=repeat===true?'':(box.current?.value||'').trim();
   if(pending.current||(!text&&!queue.length)||busy)return;pending.current=true;notice('');toggle(false);
   try{
-   if(text){const sent=await transact(()=>send('chat',{text,...(focus?{focus}:{})}),'Тед обработва командата…');if(!sent)return;if(box.current?.value.trim()===text){box.current.value='';typed('')}
+   if(text){const sent=await transact(()=>send('chat',{text,...(focus?{focus}:{})}),'Маршал обработва командата…');if(!sent)return;if(box.current?.value.trim()===text){box.current.value='';typed('')}
     const operation=sent.result?.transfer;
     if(operation&&active.current&&sent.deal===latest.current?.deal){
       if(operation.mode==='export'||operation.mode==='save')await exportCard(operation.id,operation.mode==='save');
@@ -481,13 +481,13 @@ function App({client,form}    ){
  for(const m of s.messages){
   const roots=s.cards.filter((n      )=>m.ids?.includes(n.id)&&!linked.has(n.id));
   const d=m.docId&&x.docs.find((v    )=>v.docId===m.docId);
-  if(m.role!=='event')feedItems.push(h('div',{key:m.id,className:'dw-msg dw-'+m.role},h('small',null,(m.role==='user'?'Вие':'Тед')+' · '+fmt(m.at)),h('div',null,m.text),m.role==='assistant'&&d&&renderDoc(d)));
+  if(m.role!=='event')feedItems.push(h('div',{key:m.id,className:'dw-msg dw-'+m.role},h('small',null,(m.role==='user'?'Вие':'Маршал')+' · '+fmt(m.at)),h('div',null,m.text),m.role==='assistant'&&d&&renderDoc(d)));
   for(const n of roots){linked.add(n.id);feedItems.push(h(NodeView,{n,ctx,key:n.id}))}
  }
  for(const n of s.cards)if(!linked.has(n.id))feedItems.push(h(NodeView,{n,ctx,key:n.id}));
  const short=(name       )=>()=>show(panel===name?'':name);
  return h(R.Fragment,null,
-  el('dw-top',el('dw-row',h('strong',null,'Сделка с Тед'),h('small',null,'№ '+(x.deals.findIndex((v    )=>v.id===x.deal)+1)+' от '+x.deals.length),btn('Формуляр',()=>{if(!voicePending())form()},'dw-small')),
+  el('dw-top',el('dw-row',h('strong',null,'Сделка с Маршал'),h('small',null,'№ '+(x.deals.findIndex((v    )=>v.id===x.deal)+1)+' от '+x.deals.length),btn('Формуляр',()=>{if(!voicePending())form()},'dw-small')),
    el('dw-row',h('select',{'aria-label':'Сделка',disabled:!!busy,value:x.deal,onChange:(e    )=>switchDeal(e.target.value)},x.deals.map((v    ,i       )=>h('option',{key:v.id,value:v.id},(i+1)+'. '+(v.title||'Нова сделка')+' · '+v.stage))),btn('+ Сделка',()=>switchDeal('',true),'dw-primary',{disabled:!!busy})),
    el('dw-row dw-strip',btn('+ Нова карта',()=>add(!adding),'dw-primary'),btn('Карти · '+s.cards.length,short('cards')),btn('Файлове · '+x.docs.length,short('docs')),btn('История',short('history')),btn('↶',()=>run('undo_card_change'),'dw-more',{disabled:!s.undo||!!busy,title:'Отмени последната промяна','aria-label':'Отмени последната промяна'}),btn('↷',()=>run('redo_card_change'),'dw-more',{disabled:!s.redo||!!busy,title:'Върни','aria-label':'Върни'}))),
   adding&&h('form',{onSubmit:create,className:'dw-row dw-add'},h('input',{placeholder:'Име на картата',name:'name',autoFocus:true,required:true,maxLength:220}),h('button',{type:'submit'},'Създай'),btn('Отказ',()=>add(false))),
@@ -496,7 +496,7 @@ function App({client,form}    ){
    panel==='cards'?[...s.cards.map((n      )=>btn(n.label,()=>{show('');choose(n.id);requestAnimationFrame(()=>feed.current?.querySelector('[data-node="'+n.id+'"]')?.scrollIntoView({block:'nearest'}))})),...s.templates.map((t    )=>btn('+ От шаблон • '+t.label,()=>run('duplicate_card_structure',{id:t.id})))]:x.docs.map(renderDoc)),
   el('dw-meta',h('a',{href:'crm-sdelki.html#id='+encodeURIComponent(x.deal),target:'_blank',rel:'noopener'},title+' ↗'),deal?.amount!=null&&h('b',null,eur(deal.amount)),h(Progress,{node:s.cards})),
   h('div',{ref:feed,className:'dw-feed',role:'region','aria-label':'Разговор за сделката'},
-   !feedItems.length&&el('dw-welcome',h('strong',null,'Какво да подготвим?'),h('p',null,'Напишете, диктувайте или изпратете документ. Тед работи само по избраната сделка.'),btn('План с документи и разходи',()=>{box.current.value='Създай карта с информация за имота, документи, банкови извлечения за 24 месеца и разходи.';typed(box.current.value);box.current.focus()})),
+   !feedItems.length&&el('dw-welcome',h('strong',null,'Какво да подготвим?'),h('p',null,'Напишете, диктувайте или изпратете документ. Маршал работи само по избраната сделка.'),btn('План с документи и разходи',()=>{box.current.value='Създай карта с информация за имота, документи, банкови извлечения за 24 месеца и разходи.';typed(box.current.value);box.current.focus()})),
    feedItems),
   s.pending&&el('dw-confirm',h('strong',null,'Потвърждение'),s.pending.ops.map((o       )=>el('dw-log',o.name+' · '+(C.locate(s.cards,o.args.id)?.n.label||title)+' · '+JSON.stringify(o.args.patch||o.args))),btn('Отказ',()=>run('confirm_change',{nonce:s.pending.nonce,accept:false})),btn('Потвърди',()=>run('confirm_change',{nonce:s.pending.nonce,accept:true}),'dw-primary')),
   el('dw-compose',
@@ -509,7 +509,7 @@ function App({client,form}    ){
    docTarget&&btn('Към '+docTarget.label+' · ×',()=>link('')),
    focus&&C.locate(s.cards,focus)&&!docTarget&&btn('Избрано • '+C.locate(s.cards,focus).n.label+' ×',()=>choose(''),'dw-chip'),
    el('dw-input',btn('+',()=>toggle(!menu),'dw-plus',{'aria-label':'Прикачи','aria-expanded':menu,disabled:!!drive}),
-    h('div',{className:'dw-text',key:x.deal},h('textarea',{ref:box,rows:2,placeholder:'Съобщение до Тед…','aria-label':'Съобщение до Тед',maxLength:8000,onInput:(e    )=>typed(e.currentTarget.value),onKeyDown:(e    )=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}})),
+    h('div',{className:'dw-text',key:x.deal},h('textarea',{ref:box,rows:2,placeholder:'Съобщение до Маршал…','aria-label':'Съобщение до Маршал',maxLength:8000,onInput:(e    )=>typed(e.currentTarget.value),onKeyDown:(e    )=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}})),
     btn('↑',()=>submit(),'dw-send',{'aria-label':'Изпрати',disabled:!!busy||!queue.length&&!draft.trim()})))
  )
 }

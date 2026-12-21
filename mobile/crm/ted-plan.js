@@ -19,7 +19,7 @@ function Plan({data,uid}){
  const metric=(name,items)=>{const m=stats(items);return h('div',null,h('span',null,name),h('b',null,m.label),m.bar)};
  const button=(title,onClick,on)=>h('button',{type:'button',onClick,'aria-pressed':on},title);
  return h(window.React.Fragment,null,
-  h('header',null,h('a',{href:'crm-klienti.html'},'← Клиенти'),h('h1',null,'Сделка с Тед'),h('p',null,'План за изпълнение и проверки · 14.12.2026'),h('p',null,'Отворете глава, за да видите подзадачите и как са проверени.')),
+  h('header',null,h('a',{href:'crm-klienti.html'},'← Клиенти'),h('h1',null,'Сделка с Маршал'),h('p',null,'План за изпълнение и проверки · 14.12.2026'),h('p',null,'Отворете глава, за да видите подзадачите и как са проверени.')),
   h('section',{className:'summary','aria-live':'polite'},metric('Общо по плана',all(chapters)),metric('Функционални проверки',all(chapters.slice(6,9)))),
   h('nav',null,button('Всички',()=>setPending(false),!pending),button('Оставащи',()=>{setPending(true);expand(Object.fromEntries(chapters.map((c,i)=>[i,true])))},pending),button('Разгъни',()=>expand(Object.fromEntries(chapters.map((c,i)=>[i,true])))),button('Прибери',()=>expand({}))),
   chapters.map((c,i)=>{

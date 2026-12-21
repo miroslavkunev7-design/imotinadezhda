@@ -705,7 +705,7 @@
       });
       side.appendChild(nav);
       var foot = document.createElement("div"); foot.className = "sb-foot";
-      foot.innerHTML = '<button type="button" class="sb-ted" data-ted title="Тед Асистент"><img src="assets/ash-bot.png" alt=""><span>Тед</span></button>';
+      foot.innerHTML = '<button type="button" class="sb-ted" data-ted title="Маршал Асистент"><img src="assets/ash-bot.png" alt=""><span>Маршал</span></button>';
       side.appendChild(foot);
       document.body.appendChild(side);
       if (window.NDLux && window.NDLux.rail) window.NDLux.rail(side);

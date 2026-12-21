@@ -550,7 +550,7 @@ register('sdelki', '#v4-card', function(host) {
     tabs.push([label,link,label==='Имот'?'building':'user']);
   }
   if (control('ask-ted') && !document.documentElement.classList.contains('rail')) {
-    tabs.push(['Тед',control('ask-ted'),'chat']);
+    tabs.push(['Маршал',control('ask-ted'),'chat']);
   }
   return {
     mount:host, wrap:true, full, close:control('close'),
@@ -699,7 +699,7 @@ register('poshta','#odet',function(host) {
     const actions = buttons.slice(0,4).map(el=>{
       const label = txt(el);
       const icon = /Печат/.test(label) ? 'print' : /Редактирай|редакция/.test(label) ? 'edit' :
-        /Прев|прев/.test(label) ? 'globe' : /Тед/.test(label) ? 'chat' : 'file';
+        /Прев|прев/.test(label) ? 'globe' : /Тед|Маршал/.test(label) ? 'chat' : 'file';
       return [label,el,icon];
     });
     const details = q(mount, ':scope > .dh-caption');
