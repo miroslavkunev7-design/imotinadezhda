@@ -1,19 +1,19 @@
 -- Onyx 7.3 Stage 5 automations. Safe to apply more than once.
--- Stage 4 remains 002_tool_audit.sql; this file is 003 on purpose.
+-- Filename stays 003_automations.sql. Stage 4 remains 002_tool_audit.sql.
 
 CREATE TABLE IF NOT EXISTS automations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,
-    slug TEXT UNIQUE NOT NULL,
-    enabled BOOLEAN NOT NULL DEFAULT true,
+    description TEXT,
     trigger_type TEXT NOT NULL CHECK (trigger_type IN ('cron', 'interval', 'webhook', 'file_watch')),
     trigger_config JSONB NOT NULL DEFAULT '{}'::jsonb,
-    prompt TEXT NOT NULL,
+    prompt_template TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'ops',
-    depth TEXT NOT NULL DEFAULT 'auto',
-    timezone TEXT NOT NULL DEFAULT 'Europe/Sofia',
+    enabled BOOLEAN NOT NULL DEFAULT true,
     max_retries INTEGER NOT NULL DEFAULT 3 CHECK (max_retries BETWEEN 0 AND 10),
+    webhook_slug TEXT UNIQUE,
     webhook_secret TEXT,
+    next_run_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now(),
     updated_at TIMESTAMPTZ DEFAULT now()
 );
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS automations (
 CREATE TABLE IF NOT EXISTS automation_runs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     automation_id UUID NOT NULL REFERENCES automations(id) ON DELETE CASCADE,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'success', 'failed')),
+    status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'success', 'failed')),
     attempt INTEGER NOT NULL DEFAULT 1,
     trigger_source TEXT,
     input JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -35,10 +35,10 @@ CREATE TABLE IF NOT EXISTS automation_runs (
 CREATE TABLE IF NOT EXISTS notifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     automation_id UUID REFERENCES automations(id) ON DELETE SET NULL,
-    run_id UUID REFERENCES automation_runs(id) ON DELETE SET NULL,
+    source_run_id UUID REFERENCES automation_runs(id) ON DELETE SET NULL,
     title TEXT NOT NULL,
     body TEXT NOT NULL,
-    level TEXT NOT NULL DEFAULT 'info' CHECK (level IN ('info', 'success', 'error')),
+    severity TEXT NOT NULL DEFAULT 'info' CHECK (severity IN ('info', 'warn', 'critical')),
     read BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ DEFAULT now()
 );

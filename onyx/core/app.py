@@ -60,9 +60,11 @@ class AutomationCreateRequest(BaseModel):
     trigger_type: str | None = None
     trigger_config: dict[str, Any] = Field(default_factory=dict)
     prompt: str | None = None
+    prompt_template: str | None = None
+    description: str | None = None
     mode: str = "ops"
-    depth: str = "auto"
     max_retries: int = 3
+    webhook_slug: str | None = None
     webhook_secret: str | None = None
 
 
@@ -202,13 +204,18 @@ def create_app(
         from core.automation.nl_compiler import compile_nl_routine
 
         payload = body.model_dump()
-        if body.text and not body.prompt:
+        if body.text and not body.prompt and not body.prompt_template:
             compiled = compile_nl_routine(body.text)
             compiled.update({k: v for k, v in payload.items() if v not in (None, {}, [])})
             payload = compiled
-        if not payload.get("name") or not payload.get("prompt") or not payload.get("trigger_type"):
-            raise HTTPException(status_code=400, detail="нужни са name, prompt и trigger_type или text")
-        payload["slug"] = payload.get("slug") or str(payload["name"]).lower().replace(" ", "-")
+        if not payload.get("prompt_template"):
+            payload["prompt_template"] = payload.get("prompt")
+        if not payload.get("webhook_slug"):
+            payload["webhook_slug"] = payload.get("slug")
+        if not payload.get("name") or not payload.get("prompt_template") or not payload.get("trigger_type"):
+            raise HTTPException(status_code=400, detail="нужни са name, prompt_template и trigger_type или text")
+        if not payload.get("webhook_slug"):
+            payload["webhook_slug"] = str(payload["name"]).lower().replace(" ", "-")
         created = automation_store.create_automation(payload)
         if created.get("enabled"):
             automation_engine.schedule(created)
@@ -264,7 +271,7 @@ def create_app(
         x_onyx_signature: str | None = Header(default=None, alias="X-Onyx-Signature"),
     ) -> dict[str, Any]:
         automation = automation_store.get_by_slug(slug)
-        if not automation or automation.get("trigger_type") != "webhook":
+        if not automation or automation.get("trigger_type") != "webhook" or not automation.get("enabled", True):
             raise HTTPException(status_code=404, detail="webhook автоматизацията не е намерена")
         body = await request.body()
         if not verify_webhook(

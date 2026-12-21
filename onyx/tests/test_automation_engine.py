@@ -24,10 +24,10 @@ def test_engine_restore_schedules_enabled_cron(tmp_path: Path) -> None:
     created = store.create_automation(
         {
             "name": "morning",
-            "slug": "morning",
+            "webhook_slug": "morning",
             "trigger_type": "cron",
             "trigger_config": {"cron": "0 9 * * *"},
-            "prompt": "бриф",
+            "prompt_template": "бриф",
             "enabled": True,
         }
     )

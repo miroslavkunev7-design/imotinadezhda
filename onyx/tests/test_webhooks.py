@@ -36,8 +36,8 @@ def test_hook_endpoint_auth(client: TestClient, auth_header: dict[str, str]) -> 
         headers=auth_header,
         json={
             "name": "hook-test",
-            "slug": "hook-test",
-            "prompt": "кажи готово",
+            "webhook_slug": "hook-test",
+            "prompt_template": "кажи готово",
             "trigger_type": "webhook",
             "webhook_secret": "hook-secret",
         },

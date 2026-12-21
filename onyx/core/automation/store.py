@@ -1,10 +1,12 @@
-"""Automation persistence with Postgres or in-memory fallback for tests."""
+"""Automation persistence. Production uses Postgres; tests may use memory."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
+
+from core.db import Database
 
 
 def _now() -> datetime:
@@ -18,8 +20,14 @@ class AutomationStore:
         self._runs: dict[str, dict[str, Any]] = {}
         self._notifications: dict[str, dict[str, Any]] = {}
 
+    def uses_postgres(self) -> bool:
+        return isinstance(self.db, Database) and hasattr(self.db, "list_automations")
+
     def _use_db(self) -> bool:
-        return self.db is not None and hasattr(self.db, "list_automations")
+        # Real Database in production. Test doubles without Postgres stay in memory.
+        if self.uses_postgres():
+            return True
+        return self.db is not None and hasattr(self.db, "pool") and hasattr(self.db, "list_automations")
 
     def list_automations(self) -> list[dict[str, Any]]:
         if self._use_db():
@@ -28,33 +36,24 @@ class AutomationStore:
 
     def get_automation(self, automation_id: str) -> dict[str, Any] | None:
         if self._use_db():
-            return self.db.get_automation(automation_id)
+            return self.db.get_automation(str(automation_id))
         return self._automations.get(str(automation_id))
 
     def get_by_slug(self, slug: str) -> dict[str, Any] | None:
         if self._use_db():
-            return self.db.get_automation_by_slug(slug)
+            return self.db.get_automation_by_webhook_slug(slug)
         for item in self._automations.values():
-            if item.get("slug") == slug:
+            if item.get("webhook_slug") == slug:
                 return item
         return None
 
     def create_automation(self, payload: dict[str, Any]) -> dict[str, Any]:
+        normalized = _normalize_automation(payload)
         if self._use_db():
-            return self.db.create_automation(payload)
+            return self.db.create_automation(normalized)
         row = {
             "id": str(uuid4()),
-            "name": payload["name"],
-            "slug": payload["slug"],
-            "enabled": bool(payload.get("enabled", True)),
-            "trigger_type": payload["trigger_type"],
-            "trigger_config": payload.get("trigger_config") or {},
-            "prompt": payload["prompt"],
-            "mode": payload.get("mode") or "ops",
-            "depth": payload.get("depth") or "auto",
-            "timezone": payload.get("timezone") or "Europe/Sofia",
-            "max_retries": int(payload.get("max_retries", 3)),
-            "webhook_secret": payload.get("webhook_secret"),
+            **normalized,
             "created_at": _now(),
             "updated_at": _now(),
         }
@@ -63,11 +62,12 @@ class AutomationStore:
 
     def update_automation(self, automation_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
         if self._use_db():
-            return self.db.update_automation(automation_id, patch)
+            return self.db.update_automation(str(automation_id), patch)
         row = self._automations.get(str(automation_id))
         if not row:
             return None
-        for key, value in patch.items():
+        mapped = _normalize_patch(patch)
+        for key, value in mapped.items():
             if value is not None and key in row:
                 row[key] = value
         row["updated_at"] = _now()
@@ -75,16 +75,16 @@ class AutomationStore:
 
     def delete_automation(self, automation_id: str) -> bool:
         if self._use_db():
-            return self.db.delete_automation(automation_id)
+            return self.db.delete_automation(str(automation_id))
         return self._automations.pop(str(automation_id), None) is not None
 
     def create_run(self, automation_id: str, trigger_source: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         if self._use_db():
-            return self.db.create_automation_run(automation_id, trigger_source, payload or {})
+            return self.db.create_automation_run(str(automation_id), trigger_source, payload or {})
         row = {
             "id": str(uuid4()),
             "automation_id": str(automation_id),
-            "status": "pending",
+            "status": "queued",
             "attempt": 1,
             "trigger_source": trigger_source,
             "input": payload or {},
@@ -99,7 +99,7 @@ class AutomationStore:
 
     def update_run(self, run_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
         if self._use_db():
-            return self.db.update_automation_run(run_id, patch)
+            return self.db.update_automation_run(str(run_id), patch)
         row = self._runs.get(str(run_id))
         if not row:
             return None
@@ -108,7 +108,7 @@ class AutomationStore:
 
     def list_runs(self, automation_id: str, limit: int = 20) -> list[dict[str, Any]]:
         if self._use_db():
-            return self.db.list_automation_runs(automation_id, limit)
+            return self.db.list_automation_runs(str(automation_id), limit)
         rows = [row for row in self._runs.values() if row["automation_id"] == str(automation_id)]
         rows.sort(key=lambda item: str(item.get("created_at")), reverse=True)
         return rows[:limit]
@@ -117,19 +117,19 @@ class AutomationStore:
         self,
         title: str,
         body: str,
-        level: str = "info",
+        severity: str = "info",
         automation_id: str | None = None,
-        run_id: str | None = None,
+        source_run_id: str | None = None,
     ) -> dict[str, Any]:
         if self._use_db():
-            return self.db.add_notification(title, body, level, automation_id, run_id)
+            return self.db.add_notification(title, body, severity, automation_id, source_run_id)
         row = {
             "id": str(uuid4()),
             "automation_id": automation_id,
-            "run_id": run_id,
+            "source_run_id": source_run_id,
             "title": title,
             "body": body,
-            "level": level,
+            "severity": severity,
             "read": False,
             "created_at": _now(),
         }
@@ -147,9 +147,38 @@ class AutomationStore:
 
     def mark_notification_read(self, notification_id: str) -> dict[str, Any] | None:
         if self._use_db():
-            return self.db.mark_notification_read(notification_id)
+            return self.db.mark_notification_read(str(notification_id))
         row = self._notifications.get(str(notification_id))
         if not row:
             return None
         row["read"] = True
         return row
+
+
+def _normalize_automation(payload: dict[str, Any]) -> dict[str, Any]:
+    webhook_slug = payload.get("webhook_slug") or payload.get("slug")
+    prompt = payload.get("prompt_template") or payload.get("prompt")
+    if not payload.get("name") or not prompt or not payload.get("trigger_type"):
+        raise ValueError("нужни са name, prompt_template и trigger_type")
+    return {
+        "name": payload["name"],
+        "description": payload.get("description"),
+        "trigger_type": payload["trigger_type"],
+        "trigger_config": payload.get("trigger_config") or {},
+        "prompt_template": prompt,
+        "mode": payload.get("mode") or "ops",
+        "enabled": bool(payload.get("enabled", True)),
+        "max_retries": int(payload.get("max_retries", 3)),
+        "webhook_slug": webhook_slug,
+        "webhook_secret": payload.get("webhook_secret"),
+        "next_run_at": payload.get("next_run_at"),
+    }
+
+
+def _normalize_patch(patch: dict[str, Any]) -> dict[str, Any]:
+    mapped = dict(patch)
+    if "prompt" in mapped and "prompt_template" not in mapped:
+        mapped["prompt_template"] = mapped.pop("prompt")
+    if "slug" in mapped and "webhook_slug" not in mapped:
+        mapped["webhook_slug"] = mapped.pop("slug")
+    return mapped

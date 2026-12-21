@@ -103,8 +103,8 @@ check_webhook_auth() {
   created="$(curl -fsS "${API_URL}/api/automations" \
     -H 'Content-Type: application/json' \
     -H "$(auth_header)" \
-    -d '{"name":"hook-test","slug":"hook-test","prompt":"кажи готово","trigger_type":"webhook"}')" || true
-  slug="$(printf '%s\n' "${created}" | jq -r '.automation.slug // empty')"
+    -d '{"name":"hook-test","webhook_slug":"hook-test","prompt_template":"кажи готово","trigger_type":"webhook"}')" || true
+  slug="$(printf '%s\n' "${created}" | jq -r '.automation.webhook_slug // empty')"
   if [[ -z "${slug}" ]]; then
     record FAIL "webhook create" "няма slug"
     return

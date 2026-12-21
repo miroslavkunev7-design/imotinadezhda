@@ -21,10 +21,10 @@ def test_runner_retries_then_notifies_success() -> None:
     automation = store.create_automation(
         {
             "name": "retry-me",
-            "slug": "retry-me",
+            "webhook_slug": "retry-me",
             "trigger_type": "interval",
             "trigger_config": {"seconds": 60},
-            "prompt": "направи отчет",
+            "prompt_template": "направи отчет",
             "max_retries": 2,
         }
     )
@@ -38,7 +38,7 @@ def test_runner_retries_then_notifies_success() -> None:
     assert run["status"] == "success"
     assert sleeps == [1]
     notes = store.list_notifications()
-    assert notes and notes[0]["level"] == "success"
+    assert notes and notes[0]["severity"] == "info"
 
 
 def test_runner_notifies_after_exhausted_retries() -> None:
@@ -46,9 +46,9 @@ def test_runner_notifies_after_exhausted_retries() -> None:
     automation = store.create_automation(
         {
             "name": "fail-me",
-            "slug": "fail-me",
+            "webhook_slug": "fail-me",
             "trigger_type": "interval",
-            "prompt": "падни",
+            "prompt_template": "падни",
             "max_retries": 1,
         }
     )
@@ -59,4 +59,4 @@ def test_runner_notifies_after_exhausted_retries() -> None:
     runner = AutomationRunner(store, FlakyLLM(fail_times=5), sleeper=fake_sleep)
     run = asyncio.run(runner.run(automation["id"]))
     assert run["status"] == "failed"
-    assert store.list_notifications()[0]["level"] == "error"
+    assert store.list_notifications()[0]["severity"] == "critical"

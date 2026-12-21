@@ -5,7 +5,8 @@ def test_nl_compiler_daily_cron() -> None:
     routine = compile_nl_routine("всеки ден в 9 направи кратък оперативен бриф")
     assert routine["trigger_type"] == "cron"
     assert routine["trigger_config"]["cron"] == "0 9 * * *"
-    assert routine["timezone"] == "Europe/Sofia"
+    assert routine["prompt_template"]
+    assert routine["webhook_slug"]
     assert routine["mode"] == "strategist"
 
 

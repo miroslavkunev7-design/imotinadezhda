@@ -38,14 +38,13 @@ def compile_nl_routine(text: str) -> dict[str, Any]:
 
     return {
         "name": raw[:80],
-        "slug": slug,
+        "description": raw,
+        "webhook_slug": slug,
         "enabled": True,
         "trigger_type": trigger_type,
         "trigger_config": trigger_config,
-        "prompt": raw,
+        "prompt_template": raw,
         "mode": mode,
-        "depth": "auto",
-        "timezone": "Europe/Sofia",
         "max_retries": 3,
     }
 

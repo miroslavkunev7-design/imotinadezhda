@@ -288,8 +288,9 @@ class Database:
         with self.pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT id, name, slug, enabled, trigger_type, trigger_config, prompt, mode, depth,
-                       timezone, max_retries, webhook_secret, created_at, updated_at
+                SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                       enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                       created_at, updated_at
                 FROM automations
                 ORDER BY created_at DESC
                 """
@@ -300,23 +301,25 @@ class Database:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                SELECT id, name, slug, enabled, trigger_type, trigger_config, prompt, mode, depth,
-                       timezone, max_retries, webhook_secret, created_at, updated_at
+                SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                       enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                       created_at, updated_at
                 FROM automations WHERE id = %s
                 """,
                 (automation_id,),
             ).fetchone()
         return dict(row) if row else None
 
-    def get_automation_by_slug(self, slug: str) -> dict[str, Any] | None:
+    def get_automation_by_webhook_slug(self, webhook_slug: str) -> dict[str, Any] | None:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                SELECT id, name, slug, enabled, trigger_type, trigger_config, prompt, mode, depth,
-                       timezone, max_retries, webhook_secret, created_at, updated_at
-                FROM automations WHERE slug = %s
+                SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                       enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                       created_at, updated_at
+                FROM automations WHERE webhook_slug = %s
                 """,
-                (slug,),
+                (webhook_slug,),
             ).fetchone()
         return dict(row) if row else None
 
@@ -325,25 +328,26 @@ class Database:
             row = conn.execute(
                 """
                 INSERT INTO automations (
-                    name, slug, enabled, trigger_type, trigger_config, prompt, mode, depth,
-                    timezone, max_retries, webhook_secret
+                    name, description, trigger_type, trigger_config, prompt_template, mode,
+                    enabled, max_retries, webhook_slug, webhook_secret, next_run_at
                 )
-                VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s)
-                RETURNING id, name, slug, enabled, trigger_type, trigger_config, prompt, mode, depth,
-                          timezone, max_retries, webhook_secret, created_at, updated_at
+                VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                          enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                          created_at, updated_at
                 """,
                 (
                     payload["name"],
-                    payload["slug"],
-                    bool(payload.get("enabled", True)),
+                    payload.get("description"),
                     payload["trigger_type"],
                     json.dumps(payload.get("trigger_config") or {}, ensure_ascii=False),
-                    payload["prompt"],
+                    payload["prompt_template"],
                     payload.get("mode") or "ops",
-                    payload.get("depth") or "auto",
-                    payload.get("timezone") or "Europe/Sofia",
+                    bool(payload.get("enabled", True)),
                     int(payload.get("max_retries", 3)),
+                    payload.get("webhook_slug"),
                     payload.get("webhook_secret"),
+                    payload.get("next_run_at"),
                 ),
             ).fetchone()
         return dict(row)
@@ -353,6 +357,10 @@ class Database:
         if not current:
             return None
         merged = dict(current)
+        if patch.get("prompt") and not patch.get("prompt_template"):
+            patch = {**patch, "prompt_template": patch["prompt"]}
+        if patch.get("slug") and not patch.get("webhook_slug"):
+            patch = {**patch, "webhook_slug": patch["slug"]}
         for key, value in patch.items():
             if value is not None and key in merged:
                 merged[key] = value
@@ -360,23 +368,26 @@ class Database:
             row = conn.execute(
                 """
                 UPDATE automations
-                SET name = %s, enabled = %s, trigger_type = %s, trigger_config = %s::jsonb,
-                    prompt = %s, mode = %s, depth = %s, max_retries = %s, webhook_secret = %s,
-                    updated_at = now()
+                SET name = %s, description = %s, trigger_type = %s, trigger_config = %s::jsonb,
+                    prompt_template = %s, mode = %s, enabled = %s, max_retries = %s,
+                    webhook_slug = %s, webhook_secret = %s, next_run_at = %s, updated_at = now()
                 WHERE id = %s
-                RETURNING id, name, slug, enabled, trigger_type, trigger_config, prompt, mode, depth,
-                          timezone, max_retries, webhook_secret, created_at, updated_at
+                RETURNING id, name, description, trigger_type, trigger_config, prompt_template, mode,
+                          enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
+                          created_at, updated_at
                 """,
                 (
                     merged["name"],
-                    merged["enabled"],
+                    merged.get("description"),
                     merged["trigger_type"],
                     json.dumps(merged.get("trigger_config") or {}, ensure_ascii=False),
-                    merged["prompt"],
+                    merged["prompt_template"],
                     merged["mode"],
-                    merged["depth"],
+                    merged["enabled"],
                     merged["max_retries"],
+                    merged.get("webhook_slug"),
                     merged.get("webhook_secret"),
+                    merged.get("next_run_at"),
                     automation_id,
                 ),
             ).fetchone()
@@ -399,8 +410,8 @@ class Database:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO automation_runs (automation_id, trigger_source, input)
-                VALUES (%s, %s, %s::jsonb)
+                INSERT INTO automation_runs (automation_id, status, trigger_source, input)
+                VALUES (%s, 'queued', %s, %s::jsonb)
                 RETURNING id, automation_id, status, attempt, trigger_source, input, output, error,
                           started_at, finished_at, created_at
                 """,
@@ -464,24 +475,24 @@ class Database:
         self,
         title: str,
         body: str,
-        level: str = "info",
+        severity: str = "info",
         automation_id: str | None = None,
-        run_id: str | None = None,
+        source_run_id: str | None = None,
     ) -> dict[str, Any]:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO notifications (automation_id, run_id, title, body, level)
+                INSERT INTO notifications (automation_id, source_run_id, title, body, severity)
                 VALUES (%s, %s, %s, %s, %s)
-                RETURNING id, automation_id, run_id, title, body, level, read, created_at
+                RETURNING id, automation_id, source_run_id, title, body, severity, read, created_at
                 """,
-                (automation_id, run_id, title, body, level),
+                (automation_id, source_run_id, title, body, severity),
             ).fetchone()
         return dict(row)
 
     def list_notifications(self, unread_only: bool = False, limit: int = 50) -> list[dict[str, Any]]:
         query = """
-            SELECT id, automation_id, run_id, title, body, level, read, created_at
+            SELECT id, automation_id, source_run_id, title, body, severity, read, created_at
             FROM notifications
         """
         if unread_only:
@@ -497,7 +508,7 @@ class Database:
                 """
                 UPDATE notifications SET read = true
                 WHERE id = %s
-                RETURNING id, automation_id, run_id, title, body, level, read, created_at
+                RETURNING id, automation_id, source_run_id, title, body, severity, read, created_at
                 """,
                 (notification_id,),
             ).fetchone()

@@ -59,9 +59,9 @@ class AutomationRunner:
                 self.store.add_notification(
                     title=f"Автоматизация: {automation['name']}",
                     body=output[:500],
-                    level="success",
+                    severity="info",
                     automation_id=automation_id,
-                    run_id=run["id"],
+                    source_run_id=run["id"],
                 )
                 return finished or run
             except Exception as exc:
@@ -80,15 +80,15 @@ class AutomationRunner:
                 self.store.add_notification(
                     title=f"Грешка: {automation['name']}",
                     body=last_error,
-                    level="error",
+                    severity="critical",
                     automation_id=automation_id,
-                    run_id=run["id"],
+                    source_run_id=run["id"],
                 )
                 return failed or run
         return run
 
     async def _execute(self, automation: dict[str, Any], payload: dict[str, Any]) -> str:
-        prompt = automation.get("prompt") or ""
+        prompt = automation.get("prompt_template") or automation.get("prompt") or ""
         if payload:
             prompt = f"{prompt}\n\nВход:\n{payload}"
         messages = [
