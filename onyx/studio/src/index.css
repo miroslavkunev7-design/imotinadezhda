@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  background: #07080b;
+  color: #e8ecf4;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}

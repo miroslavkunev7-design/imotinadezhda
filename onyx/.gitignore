@@ -6,4 +6,6 @@ __pycache__/
 memory/*.md
 memory/*.tmp
 workspace/
+studio/node_modules/
+studio/dist/
 

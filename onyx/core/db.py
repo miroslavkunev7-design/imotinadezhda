@@ -51,22 +51,27 @@ class Database:
             applied.append(path.name)
         return applied
 
-    def create_session(self, title: str | None = None, mode: str = "ops") -> dict[str, Any]:
+    def create_session(
+        self,
+        title: str | None = None,
+        mode: str = "ops",
+        agent_id: str | UUID | None = None,
+    ) -> dict[str, Any]:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO sessions (title, mode)
-                VALUES (%s, %s)
-                RETURNING id, title, mode, created_at, updated_at
+                INSERT INTO sessions (title, mode, agent_id)
+                VALUES (%s, %s, %s)
+                RETURNING id, title, mode, agent_id, created_at, updated_at
                 """,
-                (title, mode),
+                (title, mode, agent_id),
             ).fetchone()
         return dict(row)
 
     def get_session(self, session_id: UUID) -> dict[str, Any] | None:
         with self.pool.connection() as conn:
             row = conn.execute(
-                "SELECT id, title, mode, created_at, updated_at FROM sessions WHERE id = %s",
+                "SELECT id, title, mode, agent_id, created_at, updated_at FROM sessions WHERE id = %s",
                 (session_id,),
             ).fetchone()
         return dict(row) if row else None
@@ -513,6 +518,98 @@ class Database:
                 (notification_id,),
             ).fetchone()
         return dict(row) if row else None
+
+    def list_agents(self) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, name, slug, icon, role, system_prompt, default_mode, default_depth,
+                       allowed_tools, memory_scope, is_default, created_at, updated_at
+                FROM agents
+                ORDER BY is_default DESC, name
+                """
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_agent(self, agent_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, name, slug, icon, role, system_prompt, default_mode, default_depth,
+                       allowed_tools, memory_scope, is_default, created_at, updated_at
+                FROM agents WHERE id = %s
+                """,
+                (agent_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def create_agent(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO agents (
+                    name, slug, icon, role, system_prompt, default_mode, default_depth,
+                    allowed_tools, memory_scope, is_default
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, false)
+                RETURNING id, name, slug, icon, role, system_prompt, default_mode, default_depth,
+                          allowed_tools, memory_scope, is_default, created_at, updated_at
+                """,
+                (
+                    payload["name"],
+                    payload["slug"],
+                    payload.get("icon"),
+                    payload.get("role"),
+                    payload["system_prompt"],
+                    payload.get("default_mode") or "ops",
+                    payload.get("default_depth") or "auto",
+                    json.dumps(payload.get("allowed_tools") or [], ensure_ascii=False),
+                    payload.get("memory_scope") or "shared",
+                ),
+            ).fetchone()
+        return dict(row)
+
+    def update_agent(self, agent_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
+        current = self.get_agent(agent_id)
+        if not current:
+            return None
+        merged = dict(current)
+        for key, value in patch.items():
+            if value is not None and key in merged and key not in {"id", "is_default", "created_at"}:
+                merged[key] = value
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                UPDATE agents
+                SET name = %s, slug = %s, icon = %s, role = %s, system_prompt = %s,
+                    default_mode = %s, default_depth = %s, allowed_tools = %s::jsonb,
+                    memory_scope = %s, updated_at = now()
+                WHERE id = %s
+                RETURNING id, name, slug, icon, role, system_prompt, default_mode, default_depth,
+                          allowed_tools, memory_scope, is_default, created_at, updated_at
+                """,
+                (
+                    merged["name"],
+                    merged["slug"],
+                    merged.get("icon"),
+                    merged.get("role"),
+                    merged["system_prompt"],
+                    merged["default_mode"],
+                    merged["default_depth"],
+                    json.dumps(merged.get("allowed_tools") or [], ensure_ascii=False),
+                    merged["memory_scope"],
+                    agent_id,
+                ),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def delete_agent(self, agent_id: str) -> bool:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "DELETE FROM agents WHERE id = %s AND is_default = false RETURNING id",
+                (agent_id,),
+            ).fetchone()
+        return bool(row)
 
     def schema_report(self) -> dict[str, Any]:
         with self.pool.connection() as conn:

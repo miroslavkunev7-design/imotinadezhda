@@ -1,0 +1,451 @@
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Agent, api, streamChat } from "./api";
+
+type Screen = "chat" | "memory" | "automations" | "system";
+
+type ChatLine = {
+  role: "user" | "assistant";
+  text: string;
+  reasoning?: unknown;
+  tools?: unknown;
+};
+
+const SCREENS: { id: Screen; label: string }[] = [
+  { id: "chat", label: "Чат" },
+  { id: "memory", label: "Памет" },
+  { id: "automations", label: "Автоматизации" },
+  { id: "system", label: "Система" },
+];
+
+export default function App() {
+  const [ready, setReady] = useState(false);
+  const [authed, setAuthed] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [screen, setScreen] = useState<Screen>("chat");
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agentId, setAgentId] = useState<string>("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mode, setMode] = useState("ops");
+  const [depth, setDepth] = useState("auto");
+  const [draft, setDraft] = useState("");
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [lines, setLines] = useState<ChatLine[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [downloadPath, setDownloadPath] = useState("");
+  const [memories, setMemories] = useState<Array<Record<string, unknown>>>([]);
+  const [memoryQuery, setMemoryQuery] = useState("");
+  const [memoryDraft, setMemoryDraft] = useState("");
+  const [automations, setAutomations] = useState<Array<Record<string, unknown>>>([]);
+  const [automationText, setAutomationText] = useState("");
+  const [stats, setStats] = useState<Record<string, unknown> | null>(null);
+  const [newAgentName, setNewAgentName] = useState("");
+
+  const activeAgent = useMemo(
+    () => agents.find((item) => item.id === agentId) || agents[0],
+    [agents, agentId],
+  );
+
+  async function refreshAgents() {
+    const data = (await api("/api/agents")) as { agents: Agent[] };
+    setAgents(data.agents);
+    setAgentId((current) => current || data.agents[0]?.id || "");
+  }
+
+  useEffect(() => {
+    api("/api/auth/me")
+      .then(async () => {
+        setAuthed(true);
+        await refreshAgents();
+      })
+      .catch(() => setAuthed(false))
+      .finally(() => setReady(true));
+  }, []);
+
+  useEffect(() => {
+    if (activeAgent) {
+      setMode(activeAgent.default_mode || "ops");
+      setDepth(activeAgent.default_depth || "auto");
+    }
+  }, [activeAgent?.id]);
+
+  async function onLogin(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    try {
+      await api("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) });
+      setAuthed(true);
+      setPassword("");
+      await refreshAgents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "входът неуспешен");
+    }
+  }
+
+  async function onLogout() {
+    await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    setAuthed(false);
+    setLines([]);
+  }
+
+  async function createAgent() {
+    const name = newAgentName.trim() || "Нов агент";
+    const created = (await api("/api/agents", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        system_prompt: `Ти си ${name} — локален агент на Миро.`,
+        default_mode: "ops",
+        memory_scope: "shared",
+      }),
+    })) as { agent: Agent };
+    setNewAgentName("");
+    await refreshAgents();
+    setAgentId(created.agent.id);
+    setSidebarOpen(false);
+  }
+
+  async function sendChat(event: FormEvent) {
+    event.preventDefault();
+    if (!draft.trim() || !activeAgent) return;
+    const message = draft.trim();
+    setDraft("");
+    setBusy(true);
+    setLines((current) => [...current, { role: "user", text: message }, { role: "assistant", text: "" }]);
+    try {
+      await streamChat(
+        {
+          message,
+          session_id: sessionId,
+          agent_id: activeAgent.id,
+          mode,
+          depth,
+          include_reasoning: true,
+        },
+        (eventData) => {
+          if (typeof eventData.session_id === "string") setSessionId(eventData.session_id);
+          setLines((current) => {
+            const next = [...current];
+            const last = next[next.length - 1];
+            if (!last || last.role !== "assistant") return current;
+            next[next.length - 1] = {
+              ...last,
+              text: typeof eventData.token === "string" ? last.text + eventData.token : last.text,
+              reasoning: eventData.reasoning ?? last.reasoning,
+              tools: eventData.tools_used ?? last.tools,
+            };
+            return next;
+          });
+        },
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "чатът прекъсна");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadFile(file: File) {
+    const body = new FormData();
+    body.append("file", file);
+    const saved = (await api("/api/files/upload", { method: "POST", body })) as { path: string };
+    setDownloadPath(saved.path);
+  }
+
+  async function downloadFile() {
+    if (!downloadPath) return;
+    const response = await fetch(`/api/files/download?path=${encodeURIComponent(downloadPath)}`, {
+      credentials: "include",
+    });
+    if (!response.ok) throw new Error("свалянето неуспешно");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = downloadPath.split("/").pop() || "file";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function loadMemory() {
+    if (memoryQuery.trim()) {
+      const data = (await api(`/api/memory/search?q=${encodeURIComponent(memoryQuery.trim())}`)) as {
+        results: Array<Record<string, unknown>>;
+      };
+      setMemories(data.results);
+      return;
+    }
+    const data = (await api("/api/memory")) as { memories: Array<Record<string, unknown>> };
+    setMemories(data.memories);
+  }
+
+  async function addMemory(event: FormEvent) {
+    event.preventDefault();
+    if (!memoryDraft.trim()) return;
+    await api("/api/memory/add", {
+      method: "POST",
+      body: JSON.stringify({ content: memoryDraft.trim(), category: "fact", importance: 3 }),
+    });
+    setMemoryDraft("");
+    await loadMemory();
+  }
+
+  async function loadAutomations() {
+    const data = (await api("/api/automations")) as { automations: Array<Record<string, unknown>> };
+    setAutomations(data.automations);
+  }
+
+  async function createAutomation(event: FormEvent) {
+    event.preventDefault();
+    if (!automationText.trim()) return;
+    await api("/api/automations", { method: "POST", body: JSON.stringify({ text: automationText.trim() }) });
+    setAutomationText("");
+    await loadAutomations();
+  }
+
+  async function loadStats() {
+    const data = (await api("/api/system/stats")) as Record<string, unknown>;
+    setStats(data);
+  }
+
+  useEffect(() => {
+    if (!authed) return;
+    if (screen === "memory") loadMemory().catch((err: Error) => setError(err.message));
+    if (screen === "automations") loadAutomations().catch((err: Error) => setError(err.message));
+    if (screen === "system") loadStats().catch((err: Error) => setError(err.message));
+  }, [screen, authed]);
+
+  if (!ready) {
+    return <div className="grid min-h-screen place-items-center text-slate-400">Зареждане…</div>;
+  }
+
+  if (!authed) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-onyx-950 px-4">
+        <form onSubmit={onLogin} className="w-full max-w-sm rounded-2xl border border-white/10 bg-onyx-900 p-6">
+          <p className="text-xs uppercase tracking-[0.3em] text-onyx-accent">Onyx 7.3</p>
+          <h1 className="mt-2 text-2xl font-semibold">Вход в Studio</h1>
+          <p className="mt-2 text-sm text-slate-400">Локална сесия с HttpOnly cookie. Няма външен identity доставчик.</p>
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="mt-4 w-full rounded-xl border border-white/10 bg-onyx-800 px-3 py-2 outline-none"
+            placeholder="Парола"
+            autoComplete="current-password"
+          />
+          {error ? <p className="mt-2 text-sm text-rose-400">{error}</p> : null}
+          <button className="mt-4 w-full rounded-xl bg-onyx-accent px-3 py-2 font-medium text-onyx-950">Влез</button>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen bg-onyx-950">
+      <aside
+        className={`${sidebarOpen ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 z-20 w-72 border-r border-white/10 bg-onyx-900 p-4 transition md:static md:translate-x-0`}
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.3em] text-onyx-accent">Onyx</p>
+            <h1 className="text-lg font-semibold">Агенти</h1>
+          </div>
+          <button className="md:hidden" onClick={() => setSidebarOpen(false)}>
+            Затвори
+          </button>
+        </div>
+        <div className="mt-4 space-y-2">
+          {agents.map((agent) => (
+            <button
+              key={agent.id}
+              onClick={() => {
+                setAgentId(agent.id);
+                setSessionId(null);
+                setLines([]);
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${
+                agent.id === activeAgent?.id ? "bg-onyx-700" : "bg-onyx-800"
+              }`}
+            >
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-onyx-950 text-sm">
+                {(agent.icon || agent.name).slice(0, 1).toUpperCase()}
+              </span>
+              <span>
+                <span className="block font-medium">{agent.name}</span>
+                <span className="block text-xs text-slate-400">{agent.role || agent.slug}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex gap-2">
+          <input
+            value={newAgentName}
+            onChange={(event) => setNewAgentName(event.target.value)}
+            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-onyx-800 px-3 py-2 text-sm"
+            placeholder="Име на агент"
+          />
+          <button onClick={() => createAgent().catch((err: Error) => setError(err.message))} className="rounded-xl bg-onyx-accent px-3 py-2 text-sm text-onyx-950">
+            + Нов агент
+          </button>
+        </div>
+        <button onClick={onLogout} className="mt-6 text-sm text-slate-400">
+          Изход
+        </button>
+      </aside>
+
+      <main className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+          <button className="shrink-0 md:hidden" onClick={() => setSidebarOpen(true)}>
+            Агенти
+          </button>
+          <nav className="flex min-w-0 flex-wrap gap-2">
+            {SCREENS.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setScreen(item.id)}
+                className={`rounded-full px-3 py-1 text-sm ${screen === item.id ? "bg-onyx-accent text-onyx-950" : "bg-onyx-800"}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+          <span className="hidden text-sm text-slate-400 md:inline">{activeAgent?.name}</span>
+        </header>
+
+        {error ? <p className="px-4 py-2 text-sm text-rose-400">{error}</p> : null}
+
+        {screen === "chat" ? (
+          <section className="flex flex-1 flex-col">
+            <div className="flex min-w-0 flex-wrap gap-2 border-b border-white/10 px-4 py-3">
+              <select value={mode} onChange={(event) => setMode(event.target.value)} className="rounded-lg bg-onyx-800 px-2 py-1">
+                <option value="ops">Оперативен</option>
+                <option value="strategist">Стратег</option>
+                <option value="builder">Строител</option>
+              </select>
+              <select value={depth} onChange={(event) => setDepth(event.target.value)} className="rounded-lg bg-onyx-800 px-2 py-1">
+                <option value="auto">auto</option>
+                <option value="fast">fast / onyx:core</option>
+                <option value="deep">deep / onyx:deep</option>
+              </select>
+              <label className="rounded-lg bg-onyx-800 px-2 py-1 text-sm">
+                Качи файл
+                <input
+                  type="file"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) uploadFile(file).catch((err: Error) => setError(err.message));
+                  }}
+                />
+              </label>
+              <input
+                value={downloadPath}
+                onChange={(event) => setDownloadPath(event.target.value)}
+                className="min-w-[10rem] flex-1 rounded-lg bg-onyx-800 px-2 py-1 text-sm"
+                placeholder="път за сваляне, напр. uploads/note.txt"
+              />
+              <button onClick={() => downloadFile().catch((err: Error) => setError(err.message))} className="rounded-lg bg-onyx-700 px-3 py-1 text-sm">
+                Свали
+              </button>
+            </div>
+            <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+              {lines.map((line, index) => (
+                <article key={index} className={`max-w-3xl rounded-2xl px-4 py-3 ${line.role === "user" ? "ml-auto bg-onyx-700" : "bg-onyx-800"}`}>
+                  <p className="whitespace-pre-wrap text-sm">{line.text || (busy ? "…" : "")}</p>
+                  {line.reasoning ? (
+                    <details className="mt-2 text-xs text-slate-400">
+                      <summary>Разсъждение</summary>
+                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap">{JSON.stringify(line.reasoning, null, 2)}</pre>
+                    </details>
+                  ) : null}
+                  {line.tools ? (
+                    <details className="mt-2 text-xs text-slate-400">
+                      <summary>Инструменти</summary>
+                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap">{JSON.stringify(line.tools, null, 2)}</pre>
+                    </details>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+            <form onSubmit={sendChat} className="border-t border-white/10 p-4">
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+                <input
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-onyx-900 px-3 py-3"
+                  placeholder="Пиши на избрания агент…"
+                />
+                <button disabled={busy} className="rounded-xl bg-onyx-accent px-4 py-3 font-medium text-onyx-950">
+                  Изпрати
+                </button>
+              </div>
+            </form>
+          </section>
+        ) : null}
+
+        {screen === "memory" ? (
+          <section className="space-y-4 p-4">
+            <form onSubmit={addMemory} className="flex gap-2">
+              <input value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} className="flex-1 rounded-xl bg-onyx-800 px-3 py-2" placeholder="Нов факт" />
+              <button className="rounded-xl bg-onyx-accent px-3 py-2 text-onyx-950">Добави</button>
+            </form>
+            <div className="flex gap-2">
+              <input value={memoryQuery} onChange={(event) => setMemoryQuery(event.target.value)} className="flex-1 rounded-xl bg-onyx-800 px-3 py-2" placeholder="Търсене в паметта" />
+              <button onClick={() => loadMemory().catch((err: Error) => setError(err.message))} className="rounded-xl bg-onyx-700 px-3 py-2">
+                Търси
+              </button>
+            </div>
+            <ul className="space-y-2">
+              {memories.map((item, index) => (
+                <li key={String(item.id || index)} className="rounded-xl bg-onyx-800 px-3 py-2 text-sm">
+                  <span className="text-xs text-slate-400">{String(item.category || "")}</span>
+                  <p>{String(item.content || "")}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {screen === "automations" ? (
+          <section className="space-y-4 p-4">
+            <form onSubmit={createAutomation} className="flex gap-2">
+              <input value={automationText} onChange={(event) => setAutomationText(event.target.value)} className="flex-1 rounded-xl bg-onyx-800 px-3 py-2" placeholder="всеки ден в 9 направи кратък бриф" />
+              <button className="rounded-xl bg-onyx-accent px-3 py-2 text-onyx-950">Създай</button>
+            </form>
+            <ul className="space-y-2">
+              {automations.map((item) => (
+                <li key={String(item.id)} className="rounded-xl bg-onyx-800 px-3 py-2 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong>{String(item.name)}</strong>
+                    <button
+                      onClick={() =>
+                        api(`/api/automations/${item.id}/run`, { method: "POST" })
+                          .then(loadAutomations)
+                          .catch((err: Error) => setError(err.message))
+                      }
+                      className="text-onyx-accent"
+                    >
+                      Пусни
+                    </button>
+                  </div>
+                  <p className="text-slate-400">{String(item.prompt_template || item.trigger_type || "")}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {screen === "system" ? (
+          <section className="space-y-3 p-4">
+            <button onClick={() => loadStats().catch((err: Error) => setError(err.message))} className="rounded-xl bg-onyx-700 px-3 py-2">
+              Обнови
+            </button>
+            <pre className="overflow-x-auto rounded-xl bg-onyx-800 p-3 text-xs">{JSON.stringify(stats, null, 2)}</pre>
+          </section>
+        ) : null}
+      </main>
+    </div>
+  );
+}

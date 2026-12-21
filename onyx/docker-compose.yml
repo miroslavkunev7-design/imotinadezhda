@@ -35,5 +35,24 @@ services:
       retries: 12
       start_period: 20s
 
+  onyx-caddy:
+    image: caddy:2.8
+    container_name: onyx-caddy
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      ONYX_DOMAIN: ${ONYX_DOMAIN:-localhost}
+      ONYX_TLS_MODE: ${ONYX_TLS_MODE:-internal}
+      ONYX_ACME_EMAIL: ${ONYX_ACME_EMAIL:-onyx@localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /opt/onyx/studio/dist:/opt/onyx/studio/dist:ro
+      - onyx_caddy_data:/data
+      - onyx_caddy_config:/config
+
 volumes:
   onyx_pgdata:
+  onyx_caddy_data:
+  onyx_caddy_config:

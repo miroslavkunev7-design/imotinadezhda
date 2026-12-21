@@ -16,6 +16,7 @@ class PlanActReflectLoop:
         messages: list[dict[str, str]],
         model: str,
         include_reasoning: bool = False,
+        allowed_tools: list[str] | None = None,
     ) -> dict[str, Any]:
         reasoning: dict[str, Any] = {}
         try:
@@ -32,7 +33,7 @@ class PlanActReflectLoop:
         tool_results: list[dict[str, Any]] = []
         if self.tools is not None:
             try:
-                tool_results = await self.tools.run_from_text(plan)
+                tool_results = await self.tools.run_from_text(plan, allowed=allowed_tools)
                 if tool_results:
                     reasoning["tools"] = tool_results
             except Exception as exc:
