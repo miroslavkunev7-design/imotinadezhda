@@ -181,12 +181,93 @@
     font-family: var(--mc-display) !important;
     color: #161012 !important;
   }
-  html body #pwin.lx #pm-desc {
-    color: #3a2a2c !important;
-    font-family: var(--mc-sans) !important;
+  html body #pwin.lx #pm-overview {
+    padding-top: 28px !important;
   }
-  html body #pwin.lx .lx-ovw .op {
+  html body #pwin.lx .lx-ovw {
+    overflow: hidden !important;
+  }
+  html body #pwin.lx #pm-dt {
+    font-size: clamp(28px, 2.7cqi, 46px) !important;
+    margin: 0 0 10px !important;
+  }
+  html body #pwin.lx #pm-desc {
+    color: #1c1214 !important;
+    font-family: var(--mc-sans) !important;
+    font-size: clamp(20px, 1.9cqi, 32px) !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+    max-width: 62% !important;
+    margin: 6px 0 18px !important;
+    text-shadow: 0 0 10px rgba(255, 250, 244, .9) !important;
+  }
+  html body #pwin.lx:not(.tab) .lx-ovw .op {
     content: url(assets/lux/ov-photo.webp) !important;
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: auto !important;
+    width: 56% !important;
+    height: 100% !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    object-position: 82% center !important;
+    mask-image: linear-gradient(90deg, transparent 0%, transparent 22%, rgba(0, 0, 0, .28) 40%, #000 62%) !important;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 22%, rgba(0, 0, 0, .28) 40%, #000 62%) !important;
+    mask-composite: add !important;
+    -webkit-mask-composite: source-over !important;
+    opacity: 1 !important;
+  }
+  html body #pwin.lx #pm-grid,
+  html body #pwin.lx .nc-extra {
+    width: min(78%, 100%) !important;
+    gap: 16px 18px !important;
+    margin-top: 4px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  html body #pwin.lx #pm-grid .lx-cell,
+  html body #pwin.lx .nc-extra .lx-cell {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background-image: none !important;
+    padding: 2px 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    align-items: center !important;
+    gap: 10px !important;
+  }
+  html body #pwin.lx #pm-grid .lx-cell span,
+  html body #pwin.lx .nc-extra .lx-cell span {
+    font-size: clamp(14px, 1.15cqi, 18px) !important;
+    font-weight: 700 !important;
+    color: #6b3d45 !important;
+    line-height: 1.15 !important;
+    text-shadow: 0 0 8px rgba(255, 250, 244, .95), 0 1px 0 rgba(255, 252, 247, .9) !important;
+  }
+  html body #pwin.lx #pm-grid .lx-cell b,
+  html body #pwin.lx .nc-extra .lx-cell b {
+    font-size: clamp(20px, 1.75cqi, 30px) !important;
+    font-weight: 800 !important;
+    color: #161012 !important;
+    line-height: 1.1 !important;
+    margin-top: 2px !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    hyphens: manual !important;
+    text-shadow: 0 0 8px rgba(255, 250, 244, .95), 0 1px 0 rgba(255, 252, 247, .9) !important;
+  }
+  html body #pwin.lx #pm-grid .lx-cell :is(.lx-ic, svg.i),
+  html body #pwin.lx .nc-extra .lx-cell :is(.lx-ic, svg.i) {
+    font-size: clamp(28px, 2.5cqi, 42px) !important;
+    color: var(--mc-wine) !important;
   }
   html body #pwin.lx .lx-row b,
   html body #pwin.lx #pm-total b {
@@ -233,11 +314,58 @@
   html body #pwin.lx #pm-grid {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    width: 100% !important;
+    width: min(78%, 100%) !important;
   }
   html body #pwin.lx .lx-acts {
     display: grid !important;
     grid-template-columns: 1.3fr 1fr 1fr .9fr !important;
+  }
+  @container (max-width: 736px) {
+    html body #pwin.lx #pm-grid,
+    html body #pwin.lx .nc-extra {
+      width: 100% !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 12px 10px !important;
+    }
+    html body #pwin.lx #pm-dt {
+      max-width: 72% !important;
+      font-size: 26px !important;
+    }
+    html body #pwin.lx #pm-desc {
+      max-width: 94% !important;
+      font-size: 20px !important;
+    }
+    html body #pwin.lx #pm-grid .lx-cell b,
+    html body #pwin.lx .nc-extra .lx-cell b {
+      font-size: 18px !important;
+    }
+    html body #pwin.lx:not(.tab) .lx-ovw .op {
+      width: 58% !important;
+    }
+  }
+  @media (max-width: 736px) {
+    html body #pwin.lx #pm-grid,
+    html body #pwin.lx .nc-extra {
+      width: 100% !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 12px 10px !important;
+    }
+    html body #pwin.lx #pm-dt {
+      max-width: 70% !important;
+      font-size: 26px !important;
+      white-space: normal !important;
+    }
+    html body #pwin.lx #pm-desc {
+      max-width: 94% !important;
+      font-size: 20px !important;
+    }
+    html body #pwin.lx #pm-grid .lx-cell b,
+    html body #pwin.lx .nc-extra .lx-cell b {
+      font-size: 18px !important;
+    }
+    html body #pwin.lx:not(.tab) .lx-ovw .op {
+      width: 58% !important;
+    }
   }
 }
 
