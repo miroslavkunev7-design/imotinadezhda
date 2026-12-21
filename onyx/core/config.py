@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     onyx_embed_model: str = "bge-m3"
     onyx_memory_dir: Path = Path("/opt/onyx/memory")
     onyx_skills_dir: Path = Path("/opt/onyx/skills")
+    onyx_searxng_url: str = "http://127.0.0.1:8888"
+    onyx_workspace_dir: Path = Path("/opt/onyx/workspace")
+    onyx_sandbox_image: str = "onyx-sandbox:latest"
+    onyx_agent_name: str = "Onyx 7.3"
+    onyx_agent_version: str = "7.3"
+    onyx_image_backend: str = "sdcpp"
+    onyx_sd_bin: str = "/opt/onyx/bin/sd"
+    onyx_sd_model: str = "/opt/onyx/models/sdxl-turbo.gguf"
+    onyx_image_timeout: int = 180
     onyx_api_host: str = "127.0.0.1"
     onyx_api_port: int = 8000
     onyx_embed_dim: int = 1024

@@ -1,0 +1,352 @@
+"""Unified local tool registry with schemas, timeouts, and audit logs."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import datetime, timezone
+from typing import Any
+
+from core.config import Settings
+from core.tools.code_sandbox import run_code_sandbox
+from core.tools.documents import edit_document, read_document, write_report
+from core.tools.images import edit_image, generate_image
+from core.tools.translate_edit import edit_text, translate_document, translate_text
+from core.tools.web_browse import web_browse
+from core.tools.web_search import web_search
+
+TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
+    "web_search": {
+        "name": "web_search",
+        "description": "Търсене през локален SearXNG. Връща title, url, snippet.",
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "required": ["query"],
+            "properties": {
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 10},
+            },
+        },
+    },
+    "web_browse": {
+        "name": "web_browse",
+        "description": "Отваря публичен URL с локален Chromium и вади текст/таблици.",
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "required": ["url"],
+            "properties": {"url": {"type": "string"}},
+        },
+    },
+    "code_sandbox": {
+        "name": "code_sandbox",
+        "description": "Изпълнява Python или Bash в изолиран Docker без мрежа.",
+        "timeout_seconds": 30,
+        "parameters": {
+            "type": "object",
+            "required": ["code"],
+            "properties": {
+                "code": {"type": "string"},
+                "language": {"type": "string", "enum": ["python", "bash"]},
+            },
+        },
+    },
+    "documents": {
+        "name": "documents",
+        "description": "Чете PDF/DOCX/XLSX/CSV или генерира отчет в workspace/outputs.",
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+                "action": {"type": "string", "enum": ["read", "write"]},
+                "path": {"type": "string"},
+                "filename": {"type": "string"},
+                "kind": {"type": "string"},
+                "title": {"type": "string"},
+                "rows": {"type": "array"},
+                "paragraphs": {"type": "array"},
+            },
+        },
+    },
+    "edit_document": {
+        "name": "edit_document",
+        "description": "Редактира съществуващ CSV/XLSX/DOCX/PDF във workspace.",
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "required": ["path", "action"],
+            "properties": {
+                "path": {"type": "string"},
+                "action": {"type": "string"},
+                "find": {"type": "string"},
+                "replace": {"type": "string"},
+                "paragraph": {"type": "string"},
+                "cell": {"type": "string"},
+                "value": {},
+                "row": {"type": "array"},
+                "merge_path": {"type": "string"},
+                "output_name": {"type": "string"},
+            },
+        },
+    },
+    "translate_text": {
+        "name": "translate_text",
+        "description": "Локален превод чрез Ollama между BG/EN/DE/FR/ES и други.",
+        "timeout_seconds": 120,
+        "parameters": {
+            "type": "object",
+            "required": ["text", "source_lang", "target_lang"],
+            "properties": {
+                "text": {"type": "string"},
+                "source_lang": {"type": "string"},
+                "target_lang": {"type": "string"},
+                "document_path": {"type": "string"},
+                "model": {"type": "string"},
+            },
+        },
+    },
+    "edit_text": {
+        "name": "edit_text",
+        "description": "Локална редакция: правопис, стил, тон, съкращаване, разширяване.",
+        "timeout_seconds": 120,
+        "parameters": {
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+                "text": {"type": "string"},
+                "instruction": {"type": "string"},
+                "model": {"type": "string"},
+            },
+        },
+    },
+    "edit_image": {
+        "name": "edit_image",
+        "description": "Локална Pillow редакция: resize, crop, rotate, overlay, филтри, convert.",
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "required": ["path", "action"],
+            "properties": {
+                "path": {"type": "string"},
+                "action": {"type": "string"},
+                "output_name": {"type": "string"},
+                "width": {"type": "integer"},
+                "height": {"type": "integer"},
+                "box": {"type": "array"},
+                "angle": {"type": "number"},
+                "text": {"type": "string"},
+                "brightness": {"type": "number"},
+                "contrast": {"type": "number"},
+                "image_filter": {"type": "string"},
+                "fmt": {"type": "string"},
+            },
+        },
+    },
+    "generate_image": {
+        "name": "generate_image",
+        "description": "Локално CPU генериране чрез stable-diffusion.cpp или diffusers.",
+        "timeout_seconds": 180,
+        "parameters": {
+            "type": "object",
+            "required": ["prompt"],
+            "properties": {
+                "prompt": {"type": "string"},
+                "output_name": {"type": "string"},
+            },
+        },
+    },
+}
+
+
+class ToolRegistry:
+    def __init__(
+        self,
+        settings: Settings,
+        db: Any | None = None,
+        llm: Any | None = None,
+        sandbox_runner: Any | None = None,
+        image_runner: Any | None = None,
+    ) -> None:
+        self.settings = settings
+        self.db = db
+        self.llm = llm
+        self.sandbox_runner = sandbox_runner
+        self.image_runner = image_runner
+
+    def ensure_workspace(self) -> None:
+        self.settings.onyx_workspace_dir.mkdir(parents=True, exist_ok=True)
+        (self.settings.onyx_workspace_dir / "outputs").mkdir(parents=True, exist_ok=True)
+        (self.settings.onyx_workspace_dir / "runs").mkdir(parents=True, exist_ok=True)
+
+    def list_tools(self) -> list[dict[str, Any]]:
+        return [dict(schema) for schema in TOOL_SCHEMAS.values()]
+
+    def tools_prompt(self) -> str:
+        lines = ["Налични локални инструменти:"]
+        for schema in self.list_tools():
+            lines.append(f"- {schema['name']}: {schema['description']}")
+        lines.append(
+            'Ако трябва инструмент, върни в плана ред: TOOL_CALL {"name":"...","arguments":{...}}'
+        )
+        return "\n".join(lines)
+
+    async def run(self, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        tool = (name or "").strip()
+        args = arguments or {}
+        if tool not in TOOL_SCHEMAS:
+            result = {"ok": False, "error": f"непознат инструмент: {tool}"}
+            self._audit(tool or "unknown", args, result)
+            return result
+        timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
+        try:
+            self.ensure_workspace()
+            payload = await asyncio.wait_for(self._dispatch(tool, args), timeout=timeout)
+            result = {"ok": True, "tool": tool, "result": payload}
+        except Exception as exc:
+            result = {"ok": False, "tool": tool, "error": str(exc)}
+        self._audit(tool, args, result)
+        return result
+
+    async def run_from_text(self, text: str) -> list[dict[str, Any]]:
+        results = []
+        for call in parse_tool_calls(text):
+            results.append(await self.run(call["name"], call.get("arguments") or {}))
+        return results
+
+    async def _dispatch(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name == "web_search":
+            return await web_search(self.settings, str(args.get("query") or ""), int(args.get("limit") or 5))
+        if name == "web_browse":
+            return await web_browse(str(args.get("url") or ""))
+        if name == "code_sandbox":
+            return run_code_sandbox(
+                self.settings,
+                code=str(args.get("code") or ""),
+                language=str(args.get("language") or "python"),
+                timeout=30,
+                runner=self.sandbox_runner,
+            )
+        if name == "documents":
+            action = str(args.get("action") or "read")
+            if action == "read":
+                return read_document(self.settings, str(args.get("path") or ""))
+            return write_report(
+                self.settings,
+                filename=str(args.get("filename") or "report.xlsx"),
+                kind=str(args.get("kind") or "xlsx"),
+                title=str(args.get("title") or "Onyx report"),
+                rows=args.get("rows"),
+                paragraphs=args.get("paragraphs"),
+            )
+        if name == "edit_document":
+            return edit_document(
+                self.settings,
+                path=str(args.get("path") or ""),
+                action=str(args.get("action") or ""),
+                find=args.get("find"),
+                replace=args.get("replace"),
+                paragraph=args.get("paragraph"),
+                cell=args.get("cell"),
+                value=args.get("value"),
+                row=args.get("row"),
+                merge_path=args.get("merge_path"),
+                output_name=args.get("output_name"),
+            )
+        if name == "translate_text":
+            if self.llm is None:
+                raise RuntimeError("липсва локален LLM за превод")
+            model = str(args.get("model") or self.settings.onyx_core_model)
+            if args.get("document_path"):
+                return await translate_document(
+                    self.settings,
+                    self.llm,
+                    path=str(args.get("document_path")),
+                    source_lang=str(args.get("source_lang") or "bg"),
+                    target_lang=str(args.get("target_lang") or "en"),
+                    model=model,
+                    output_name=args.get("output_name"),
+                )
+            return await translate_text(
+                self.llm,
+                text=str(args.get("text") or ""),
+                source_lang=str(args.get("source_lang") or "bg"),
+                target_lang=str(args.get("target_lang") or "en"),
+                model=model,
+            )
+        if name == "edit_text":
+            if self.llm is None:
+                raise RuntimeError("липсва локален LLM за редакция")
+            return await edit_text(
+                self.llm,
+                text=str(args.get("text") or ""),
+                instruction=str(args.get("instruction") or "proofread"),
+                model=str(args.get("model") or self.settings.onyx_core_model),
+            )
+        if name == "edit_image":
+            return edit_image(
+                self.settings,
+                path=str(args.get("path") or ""),
+                action=str(args.get("action") or ""),
+                output_name=args.get("output_name"),
+                width=args.get("width"),
+                height=args.get("height"),
+                box=args.get("box"),
+                angle=args.get("angle"),
+                text=args.get("text"),
+                brightness=args.get("brightness"),
+                contrast=args.get("contrast"),
+                image_filter=args.get("image_filter"),
+                fmt=args.get("fmt"),
+            )
+        if name == "generate_image":
+            return generate_image(
+                self.settings,
+                prompt=str(args.get("prompt") or ""),
+                output_name=args.get("output_name"),
+                runner=self.image_runner,
+            )
+        raise RuntimeError(f"няма dispatcher за {name}")
+
+    def _audit(self, name: str, arguments: dict[str, Any], result: dict[str, Any]) -> None:
+        preview = json.dumps(result, ensure_ascii=False)[:1000]
+        record = {
+            "tool_name": name,
+            "arguments": arguments,
+            "ok": bool(result.get("ok")),
+            "result_preview": preview,
+            "error": result.get("error"),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        self.ensure_workspace()
+        log_path = self.settings.onyx_workspace_dir / "audit.jsonl"
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        if self.db is not None and hasattr(self.db, "add_tool_audit"):
+            try:
+                self.db.add_tool_audit(
+                    tool_name=name,
+                    arguments=arguments,
+                    ok=record["ok"],
+                    result_preview=preview,
+                    error=record["error"],
+                )
+            except Exception:
+                pass
+
+
+def parse_tool_calls(text: str) -> list[dict[str, Any]]:
+    calls: list[dict[str, Any]] = []
+    for line in (text or "").splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("TOOL_CALL"):
+            continue
+        raw = stripped[len("TOOL_CALL") :].strip()
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and data.get("name"):
+            calls.append(data)
+    return calls

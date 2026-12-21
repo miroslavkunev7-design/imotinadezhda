@@ -8,6 +8,8 @@ def test_health_ok(client: TestClient) -> None:
     assert body["db"] is True
     assert body["ollama"] is True
     assert body["status"] == "ok"
+    assert body["version"] == "7.3"
+    assert body["agent_name"] == "Onyx 7.3"
 
 
 def test_memory_requires_token(client: TestClient) -> None:

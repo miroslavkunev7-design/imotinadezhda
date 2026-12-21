@@ -38,6 +38,7 @@ class FakeDatabase:
         self.preferences: dict[str, dict[str, Any]] = {}
         self.projects: dict[str, dict[str, Any]] = {}
         self.decisions: list[dict[str, Any]] = []
+        self.tool_audit: list[dict[str, Any]] = []
         self.opened = False
 
     def open(self) -> None:
@@ -176,6 +177,24 @@ class FakeDatabase:
     def list_decisions(self, limit: int = 50) -> list[dict[str, Any]]:
         return self.decisions[:limit]
 
+    def add_tool_audit(
+        self,
+        tool_name: str,
+        arguments: dict[str, Any],
+        ok: bool,
+        result_preview: str | None = None,
+        error: str | None = None,
+    ) -> None:
+        self.tool_audit.append(
+            {
+                "tool_name": tool_name,
+                "arguments": arguments,
+                "ok": ok,
+                "result_preview": result_preview,
+                "error": error,
+            }
+        )
+
     def list_memories(self, limit: int = 50) -> list[dict[str, Any]]:
         rows = []
         for item in self.memories[:limit]:
@@ -200,6 +219,10 @@ class FakeLLM:
         blob = "\n".join(item.get("content") or "" for item in messages)
         if "Извлечи само устойчиви факти" in blob:
             return self.extract_payload
+        if "Преведи текста" in blob:
+            return "Translated locally."
+        if "Върни само редактирания текст" in blob:
+            return "Edited locally."
         if stream:
             return self.chat_stream(messages, model=model)
         if "PLAN:" in last:
@@ -234,6 +257,7 @@ def settings(tmp_path: Path) -> Settings:
         onyx_api_token="test-token",
         onyx_memory_dir=tmp_path / "memory",
         onyx_skills_dir=ROOT / "skills",
+        onyx_workspace_dir=tmp_path / "workspace",
         ollama_url="http://127.0.0.1:11434",
     )
 

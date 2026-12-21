@@ -1,0 +1,21 @@
+# Local SearXNG for Onyx / Marshal DOT.
+# stage4-setup.sh replaces CHANGE_ME_SEARXNG_SECRET with a random key.
+use_default_settings: true
+
+server:
+  secret_key: "CHANGE_ME_SEARXNG_SECRET"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+ui:
+  static_use_hash: true
