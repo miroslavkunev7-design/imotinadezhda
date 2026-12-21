@@ -19,7 +19,7 @@ class AutomationStore:
         self._notifications: dict[str, dict[str, Any]] = {}
 
     def _use_db(self) -> bool:
-        return self.db is not None and hasattr(self.db, "list_automations") and hasattr(self.db, "pool")
+        return self.db is not None and hasattr(self.db, "list_automations")
 
     def list_automations(self) -> list[dict[str, Any]]:
         if self._use_db():
