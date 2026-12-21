@@ -44,7 +44,7 @@ function Reader({row,back,edit,translate}    ){
  const [bankRun,setBankRun]=state(''),[bankDone,setBankDone]=state(null);
  async function bankTranslate(){
   if(bankRun||!row.document_id)return;
-  setBankDone(null);warn('');setBankRun('Тед започва превода…');
+  setBankDone(null);warn('');setBankRun('Маршал започва превода…');
   try{
    /* запазен превод → превеждаме оригинала му (иначе се превежда самият превод) */
    let input={doc_id:row.source_document_id||row.document_id,max_ms:240000},tries=0;
@@ -61,7 +61,7 @@ function Reader({row,back,edit,translate}    ){
  }
  async function ocr(){
   if(reading||!row.document_id)return;
-  if(!w.confirm('Да изпратя този документ за разчитане с AI от Тед? Резултатът е за преглед и няма да промени оригинала.'))return;
+  if(!w.confirm('Да изпратя този документ за разчитане с AI от Маршал? Резултатът е за преглед и няма да промени оригинала.'))return;
   scan(true);warn('');
   try{
    const token=await D.token();
@@ -72,7 +72,7 @@ function Reader({row,back,edit,translate}    ){
    setDraft({title:titleFor(row),text,header:'',parentId:row.source==='contract'?row.id:'',meta:{
     source_document_id:row.source==='document'?row.id:row.source_document_id||'',client:row.client||'',client_id:row.client_id||'',seller:row.seller||'',seller_id:row.seller_id||'',prop:row.prop||'',prop_id:row.prop_id||'',prop_code:row.prop_code||'',date:row.date||'',kind:row.kind||(row.section==='receipts'?'receipt':'custom')
    }});
-   original(false);note(text.length>=20000?'Достигнат е лимитът от 20 000 знака. Текстът може да е непълен. Сравнете го с оригинала.':'Тед разчете текста автоматично. Сверете го с оригинала преди запис.');
+   original(false);note(text.length>=20000?'Достигнат е лимитът от 20 000 знака. Текстът може да е непълен. Сравнете го с оригинала.':'Маршал разчете текста автоматично. Сверете го с оригинала преди запис.');
   }catch(e){warn(e.message||'Неуспешен прочит.')}finally{scan(false)}
  }
  effect(()=>{
@@ -106,14 +106,14 @@ function Reader({row,back,edit,translate}    ){
    draft&&btn('Изтегли TXT',()=>download(new Blob(['\uFEFF',draft.text],{type:'text/plain;charset=utf-8'}),titleFor(row)+'.txt'),'download'),
    draft&&btn('Печат / PDF',()=>{try{printDraft(draft)}catch(e){warn(e.message)}},'printer'),
    draft&&url&&btn(source?'Текст':'Виж оригинала',()=>original(!source),'paper'),
-   !loading&&row.section!=='translations'&&row.document_id&&url&&(!draft||source)&&!recognized&&btn(reading?'Тед разчита…':'Разчети с Тед',ocr,'generate',{disabled:reading,className:draft?'':'dh-wine'}),
+   !loading&&row.section!=='translations'&&row.document_id&&url&&(!draft||source)&&!recognized&&btn(reading?'Маршал разчита…':'Разчети с Маршал',ocr,'generate',{disabled:reading,className:draft?'':'dh-wine'}),
    row.path&&btn('Оригинал'+(t?' · '+t.toUpperCase():''),getFile,'download')),
   h('div',{className:'dh-caption'},h('h2',null,titleFor(row)),h('p',null,[typeLabel(row),byDate(row),fileLabel(row)].filter(Boolean).join(' · '))),
   savedTranslation&&h('p',{className:'dh-note'},'Показан е запазеният файл. „Превод от“ посочва изходния език. За нов превод на целия текст избери „Преведи на български“. Запазеният файл остава непроменен.'),
   loading&&h('p',{role:'status'},'Отварям документа…'),warning&&h('p',{role:'alert'},warning),
   bankRun&&h('p',{className:'dh-note',role:'status'},bankRun),
   bankDone&&h('p',{className:'dh-note',role:'status'},'Готово: ',...(bankDone.files&&bankDone.files.length?bankDone.files:[bankDone]).map((f,k)=>h(R.Fragment,{key:k},k?' · ':'',h('a',{href:f.download_url,target:'_blank',rel:'noopener'},f.name))),' · '+bankDone.source_pages+' стр. · '+(bankDone.heading||'')+'. Записан'+((bankDone.files||[]).length>1?'и са':' е')+' в „Преводи“.'+(bankDone.warnings&&bankDone.warnings.length?' Провери: '+bankDone.warnings.join('; '):'')),
-  !loading&&url&&!warning&&!draft&&row.document_id&&row.section!=='translations'&&h('p',{className:'dh-note'},(image?'Изображение. ':'Сканиран документ. ')+'Натисни „Разчети с Тед“ за текстов преглед. Оригиналът се запазва.'),
+  !loading&&url&&!warning&&!draft&&row.document_id&&row.section!=='translations'&&h('p',{className:'dh-note'},(image?'Изображение. ':'Сканиран документ. ')+'Натисни „Разчети с Маршал“ за текстов преглед. Оригиналът се запазва.'),
   recognized&&h('p',{className:'dh-note'},recognized),
   source&&url&&(pdf&&row.section==='translations'&&w.NDTranslatePanel?.ArchivePDF?h(w.NDTranslatePanel.ArchivePDF,{file,url}):pdf?h('iframe',{src:url,title:'Оригинален PDF',className:'dh-pdf'}):h('img',{src:url,alt:titleFor(row),className:'dh-picture'})),
   !source&&draft&&h('article',{className:'dh-paper'},draft.header&&h('img',{src:draft.header,alt:'Шапка'}),draft.sheet&&w.DocForms?h('div',{className:'dh-layout',dangerouslySetInnerHTML:{__html:w.DocForms.markup(draft.sheet)}}):h('div',null,draft.text)));

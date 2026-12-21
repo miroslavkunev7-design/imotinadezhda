@@ -81,7 +81,7 @@ body.nd-agreements #stage #canvas #doc-hub #o-q{color:var(--ink)!important;backg
 #doc-hub .dh-note{background:#f6eee2;color:#543728;border-color:#ceaa69}
 #ted-draft .td-modal[data-panel=client] select{margin:14px 0}
 #ted-draft.td-expanded [data-b=expand]{width:auto!important}
-#ted-draft.td-expanded [data-b=expand]::after{content:"Тед";padding-inline:3px}
+#ted-draft.td-expanded [data-b=expand]::after{content:"Маршал";padding-inline:3px}
 @media(max-width:720px){
  #doc-hub .dh-tabs button{font-size:15px;gap:5px;padding:9px 8px}
  #doc-hub .dh-tabs button .dh-icon{display:none}

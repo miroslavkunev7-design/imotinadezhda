@@ -3,7 +3,7 @@
 @layer nh-mast {
 @media screen {
   html:not(.mini) body.crm-shell.crm-collection #stage {
-    background:#fff!important;
+    background:linear-gradient(165deg,#f7efe3 0%,#f3e2c4 42%,#e8cfc0 100%)!important;
   }
   html:not(.mini) body.crm-shell.crm-collection #stage > #canvas {
     --suite-u:var(--cq,1px);
@@ -22,9 +22,9 @@
       radial-gradient(ellipse 99% 54% at 95% 47%,transparent 54%,#ed908d0d 68%,#ffae9b20 74%,#c9455d16 80%,transparent 96%),
       linear-gradient(119deg,#330410 1%,#60091f 21%,#770d2a 33%,#530518 47%,#380412 60%,#520719 77%,#30030e 100%);
     --suite-lift:min(calc(24 * var(--suite-u)),calc(.135 * var(--crm-height,400px)));
-    --suite-base:linear-gradient(to bottom,#fff 0%,#fcf7f4 45%,#fff 100%);
+    --suite-base:linear-gradient(to bottom,#f7efe3 0%,#f3e2c4 45%,#efe2d0 100%);
     --suite-wine:#690c26;
-    --suite-white:linear-gradient(170deg,#fff 28%,#fffdfb 73%,#fdf7f1);
+    --suite-white:linear-gradient(170deg,#fff8ee 28%,#f7efe3 73%,#f3e2c4);
     --suite-line:max(1px,var(--suite-u)) solid #dabf9f;
     --suite-soft:0 3px 11px #4c0b1c16,inset 0 1px 0 #ffffffbf;
     background:var(--suite-base)!important;
@@ -45,7 +45,7 @@
   /* Светлата основа продължава под късите списъци и при превъртане. */
   html.nd-cardbg:not(.mini) body.crm-collection > .ndp-page-bg::before {
     content:"";position:absolute;inset:0;
-    background:linear-gradient(166deg,#fff 0%,#fffcfa 61%,#fbf5f2 100%);
+    background:linear-gradient(166deg,#f7efe3 0%,#f3e2c4 61%,#e8cfc0 100%);
   }
   html:not(.mini) body.crm-collection #stage #canvas :is(.flow,.iflow,.bflow,.oflow,.kflow) :is(button,input,select,a):focus-visible {
     outline:calc(2 * var(--suite-u)) solid #ab762d;outline-offset:var(--suite-u);
@@ -380,7 +380,7 @@
       --pad:clamp(10px,1.35vw,22px);
       & .dh-tabs {gap:5px;padding:8px!important;background:transparent!important;border:none!important}
       & .dh-tabs button,& #o-new,& .o-q,& .dh-foot b,& .dh-refresh {
-        border:var(--dc-line)!important;background:#fff!important;color:var(--dc-wine)!important;
+        border:var(--dc-line)!important;background:#fff8ee!important;color:var(--dc-wine)!important;
         border-radius:var(--dc-r)!important;box-shadow:none!important;clip-path:none!important;
       }
       & .dh-tabs button::before,& #o-new::after,& #o-new::before {display:none!important}
@@ -430,7 +430,7 @@
     & .nc-stat b {color:var(--dc-ink)!important}
     & :is(.nc-lhead .nc-q,.nc-lhead button,.nc-stat,.nc-tab,.nd-project-open) {
       border:var(--dc-line)!important;border-radius:var(--dc-r)!important;
-      background:#fff!important;box-shadow:none!important;color:var(--dc-wine)!important;
+      background:#fff8ee!important;box-shadow:none!important;color:var(--dc-wine)!important;
     }
     &:has(> .nc-lhead) {padding-top:0!important}
     & .nc-lhead h2 {font:700 clamp(calc(16 * var(--cq)),42px,calc(23 * var(--cq)))/1.16 "ND Sans",Arial,sans-serif!important}
@@ -700,7 +700,7 @@
     --home-ink:#511125;
     --home-accent:#910c31;
     --home-line:var(--rim) solid #dcbca8;
-    --home-light:linear-gradient(150deg,#fff 24%,#fffaf8 76%,#fdf3ee);
+    --home-light:linear-gradient(150deg,#fff8ee 24%,#f7efe3 76%,#f3e2c4);
     --home-elevation:inset 0 var(--rim) 0 #fff8,0 calc(3 * var(--s)) calc(10 * var(--s)) #4c0a1c16;
     background:linear-gradient(180deg,#390714 var(--crm-height,400px),
       #741b34 calc(var(--crm-height,400px) + 35 * var(--s)),
@@ -723,7 +723,7 @@
       & :is(.qa,.act,.ev,.metric):active {background:#f8e5e8!important}
       @media (hover:hover) {
         & :is(.qa,.act,.ev,.metric):hover {
-          background:linear-gradient(148deg,#fff,#f8e5e8)!important;
+          background:linear-gradient(148deg,#fff8ee,#f3e2c4)!important;
           border-color:#c08357!important;
         }
       }
@@ -731,12 +731,12 @@
 
     /* Светли панели за показателите и календара. */
     & > section.panel:is([data-row="4"],[data-row="5"]) {
-      background:linear-gradient(125deg,#fff,#fff9f6)!important;
+      background:linear-gradient(125deg,#f7efe3,#f3e2c4)!important;
       border:var(--home-line)!important;
       color:var(--home-ink)!important;
       &::before {
         opacity:.3!important;
-        background:linear-gradient(90deg,white,transparent 90%),var(--v3ph) center 55% / cover no-repeat!important;
+        background:linear-gradient(90deg,#f7efe3,transparent 90%),var(--v3ph) center 55% / cover no-repeat!important;
       }
       & > h2 {color:var(--home-ink)!important;text-shadow:none!important}
       & > h2 svg.i {color:var(--home-accent)!important}
