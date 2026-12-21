@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -32,6 +33,9 @@ from core.memory.manager import MemoryManager
 from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
+from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
+from core.voice.stt import SpeechToText, VoiceError
+from core.voice.tts import TextToSpeech
 
 
 class ChatRequest(BaseModel):
@@ -118,6 +122,15 @@ class DelegateRequest(BaseModel):
     stream: bool = False
 
 
+class TtsRequest(BaseModel):
+    text: str = Field(min_length=1)
+
+
+class LivekitTokenRequest(BaseModel):
+    room: str | None = None
+    agent_id: UUID | None = None
+
+
 def create_app(
     settings: Settings | None = None,
     db: Any | None = None,
@@ -133,6 +146,8 @@ def create_app(
     automation_runner: AutomationRunner | None = None,
     automation_engine: AutomationEngine | None = None,
     agent_store: AgentStore | None = None,
+    stt: SpeechToText | None = None,
+    tts: TextToSpeech | None = None,
     start_scheduler: bool = True,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -157,6 +172,8 @@ def create_app(
     loop = loop or PlanActReflectLoop(llm, tools=tools)
     automation_runner.loop = loop
     agent_store = agent_store or AgentStore(db)
+    stt = stt or SpeechToText(settings)
+    tts = tts or TextToSpeech(settings)
     auth = AuthService(settings)
 
     @asynccontextmanager
@@ -190,6 +207,8 @@ def create_app(
     app.state.automation_runner = automation_runner
     app.state.automation_engine = automation_engine
     app.state.agent_store = agent_store
+    app.state.stt = stt
+    app.state.tts = tts
     app.state.auth = auth
 
     def require_auth(
@@ -465,6 +484,103 @@ def create_app(
     ) -> dict[str, Any]:
         rows = await memory.search(q, limit=limit)
         return {"ok": True, "query": q, "results": [_jsonable(row) for row in rows]}
+
+    @app.post("/api/voice/stt", dependencies=[Depends(require_auth)])
+    async def voice_stt(file: UploadFile = File(...)) -> dict[str, Any]:
+        try:
+            result = stt.transcribe_bytes(file.filename, await file.read())
+        except VoiceError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, **result}
+
+    @app.post("/api/voice/tts", dependencies=[Depends(require_auth)])
+    async def voice_tts(body: TtsRequest) -> dict[str, Any]:
+        try:
+            spoken = tts.speak(body.text)
+        except VoiceError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        audio = spoken["audio"]
+        voice_dir = settings.onyx_workspace_dir / "voice"
+        voice_dir.mkdir(parents=True, exist_ok=True)
+        filename = f"{uuid4()}.wav"
+        target = voice_dir / filename
+        target.write_bytes(audio)
+        return {
+            "ok": True,
+            "text": spoken["text"],
+            "engine": spoken["engine"],
+            "audio_base64": base64.b64encode(audio).decode("ascii"),
+            "audio_url": f"/api/files/download?path=voice/{filename}",
+        }
+
+    @app.post("/api/voice/converse", dependencies=[Depends(require_auth)])
+    async def voice_converse(
+        file: UploadFile = File(...),
+        session_id: str | None = None,
+        agent_id: str | None = None,
+        mode: str | None = None,
+        depth: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            transcript = stt.transcribe_bytes(file.filename, await file.read())
+        except VoiceError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not transcript["text"]:
+            raise HTTPException(status_code=400, detail="няма разпознат текст")
+        try:
+            parsed_session = UUID(session_id) if session_id else None
+            parsed_agent = UUID(agent_id) if agent_id else None
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="невалиден идентификатор") from exc
+        chat_body = ChatRequest(
+            message=transcript["text"],
+            session_id=parsed_session,
+            agent_id=parsed_agent,
+            mode=mode,
+            depth=depth if depth in {"auto", "fast", "deep"} else None,
+            stream=False,
+        )
+        chat_result = await _handle_chat(chat_body)
+        try:
+            spoken = tts.speak(str(chat_result.get("reply") or ""))
+        except VoiceError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        audio = spoken["audio"]
+        voice_dir = settings.onyx_workspace_dir / "voice"
+        voice_dir.mkdir(parents=True, exist_ok=True)
+        filename = f"{uuid4()}.wav"
+        (voice_dir / filename).write_bytes(audio)
+        return {
+            "ok": True,
+            "transcript": transcript["text"],
+            "reply": chat_result.get("reply"),
+            "session_id": chat_result.get("session_id"),
+            "agent_id": chat_result.get("agent_id"),
+            "mode": chat_result.get("mode"),
+            "audio_base64": base64.b64encode(audio).decode("ascii"),
+            "audio_url": f"/api/files/download?path=voice/{filename}",
+        }
+
+    @app.post("/api/voice/livekit/token", dependencies=[Depends(require_auth)])
+    async def livekit_token(body: LivekitTokenRequest) -> dict[str, Any]:
+        agent_id = str(body.agent_id) if body.agent_id else None
+        if agent_id and not agent_store.get_agent(agent_id):
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        room = (body.room or "").strip() or default_room(agent_id)
+        try:
+            issued = issue_livekit_token(
+                settings,
+                identity="miro",
+                room=room,
+                agent_id=agent_id,
+            )
+        except LiveKitError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {"ok": True, **issued}
+
+    @app.get("/api/voice/livekit/status", dependencies=[Depends(require_auth)])
+    async def livekit_status_endpoint() -> dict[str, Any]:
+        return {"ok": True, **livekit_status(settings)}
 
     @app.post("/api/chat", dependencies=[Depends(require_auth)])
     async def chat(body: ChatRequest) -> Any:

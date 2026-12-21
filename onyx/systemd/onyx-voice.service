@@ -1,0 +1,17 @@
+[Unit]
+Description=Onyx local LiveKit voice worker
+After=network-online.target onyx-core.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/onyx
+EnvironmentFile=/opt/onyx/.env
+Environment=PYTHONPATH=/opt/onyx
+ExecStart=/opt/onyx/.venv/bin/python -m core.voice.livekit_agent
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

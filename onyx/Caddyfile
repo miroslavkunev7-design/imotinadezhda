@@ -10,6 +10,9 @@
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8000
 	}
+	handle_path /livekit/* {
+		reverse_proxy 127.0.0.1:7880
+	}
 	handle {
 		root * /opt/onyx/studio/dist
 		try_files {path} /index.html

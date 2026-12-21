@@ -35,6 +35,17 @@ services:
       retries: 12
       start_period: 20s
 
+  onyx-livekit:
+    image: livekit/livekit-server:latest
+    container_name: onyx-livekit
+    restart: unless-stopped
+    network_mode: host
+    command: --config /etc/livekit.yaml
+    env_file:
+      - .env
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
   onyx-caddy:
     image: caddy:2.8
     container_name: onyx-caddy

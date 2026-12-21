@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Room, RoomEvent } from "livekit-client";
 import { Agent, api, streamChat } from "./api";
 
 type Screen = "chat" | "memory" | "automations" | "system";
@@ -40,6 +41,14 @@ export default function App() {
   const [automationText, setAutomationText] = useState("");
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
   const [newAgentName, setNewAgentName] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const roomRef = useRef<Room | null>(null);
+  const [callState, setCallState] = useState("idle");
+  const [agentCallState, setAgentCallState] = useState("офлайн");
+  const [muted, setMuted] = useState(false);
 
   const activeAgent = useMemo(
     () => agents.find((item) => item.id === agentId) || agents[0],
@@ -140,6 +149,120 @@ export default function App() {
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "чатът прекъсна");
+    } finally {
+      setBusy(false);
+      if (voiceMode) {
+        setLines((current) => {
+          const last = current[current.length - 1];
+          if (last?.role === "assistant" && last.text) {
+            speakText(last.text).catch((err: Error) => setError(err.message));
+          }
+          return current;
+        });
+      }
+    }
+  }
+
+  function playBase64Wav(audioBase64: string) {
+    const binary = atob(audioBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+    const audio = new Audio(url);
+    audio.onended = () => URL.revokeObjectURL(url);
+    return audio.play();
+  }
+
+  async function speakText(text: string) {
+    if (!text.trim()) return;
+    const data = (await api("/api/voice/tts", { method: "POST", body: JSON.stringify({ text }) })) as {
+      audio_base64: string;
+    };
+    await playBase64Wav(data.audio_base64);
+  }
+
+  async function startRecording() {
+    if (!activeAgent || recording) return;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const recorder = new MediaRecorder(stream);
+    chunksRef.current = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size) chunksRef.current.push(event.data);
+    };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+      sendVoice(blob).catch((err: Error) => setError(err.message));
+    };
+    recorderRef.current = recorder;
+    recorder.start();
+    setRecording(true);
+  }
+
+  function stopRecording() {
+    recorderRef.current?.stop();
+    recorderRef.current = null;
+    setRecording(false);
+  }
+
+  async function startCall() {
+    if (!activeAgent) return;
+    setError("");
+    const issued = (await api("/api/voice/livekit/token", {
+      method: "POST",
+      body: JSON.stringify({ agent_id: activeAgent.id }),
+    })) as { token: string; url: string; room: string };
+    const status = (await api("/api/voice/livekit/status")) as { reachable: boolean };
+    setAgentCallState(status.reachable ? "сървърът е готов" : "LiveKit не отговаря");
+    const room = new Room();
+    room.on(RoomEvent.Connected, () => setCallState("свързан"));
+    room.on(RoomEvent.Disconnected, () => setCallState("idle"));
+    room.on(RoomEvent.ParticipantConnected, () => setAgentCallState("агентът е в стаята"));
+    await room.connect(issued.url, issued.token);
+    await room.localParticipant.setMicrophoneEnabled(true);
+    roomRef.current = room;
+    setMuted(false);
+    setCallState("свързан");
+  }
+
+  async function hangupCall() {
+    await roomRef.current?.disconnect();
+    roomRef.current = null;
+    setCallState("idle");
+    setMuted(false);
+  }
+
+  async function toggleMute() {
+    const room = roomRef.current;
+    if (!room) return;
+    const next = !muted;
+    await room.localParticipant.setMicrophoneEnabled(!next);
+    setMuted(next);
+  }
+
+  async function sendVoice(blob: Blob) {
+    if (!activeAgent) return;
+    setBusy(true);
+    const body = new FormData();
+    body.append("file", blob, "speech.webm");
+    body.append("agent_id", activeAgent.id);
+    body.append("mode", mode);
+    body.append("depth", depth);
+    if (sessionId) body.append("session_id", sessionId);
+    try {
+      const data = (await api("/api/voice/converse", { method: "POST", body })) as {
+        transcript: string;
+        reply: string;
+        session_id: string;
+        audio_base64: string;
+      };
+      setSessionId(data.session_id);
+      setLines((current) => [
+        ...current,
+        { role: "user", text: data.transcript },
+        { role: "assistant", text: data.reply },
+      ]);
+      if (voiceMode || data.audio_base64) await playBase64Wav(data.audio_base64);
     } finally {
       setBusy(false);
     }
@@ -366,6 +489,14 @@ export default function App() {
                       <pre className="mt-1 overflow-x-auto whitespace-pre-wrap">{JSON.stringify(line.tools, null, 2)}</pre>
                     </details>
                   ) : null}
+                  {line.role === "assistant" && line.text ? (
+                    <button
+                      onClick={() => speakText(line.text).catch((err: Error) => setError(err.message))}
+                      className="mt-2 text-xs text-onyx-accent"
+                    >
+                      Прочети на глас
+                    </button>
+                  ) : null}
                 </article>
               ))}
             </div>
@@ -377,9 +508,33 @@ export default function App() {
                   className="min-w-0 flex-1 rounded-xl border border-white/10 bg-onyx-900 px-3 py-3"
                   placeholder="Пиши на избрания агент…"
                 />
+                <button
+                  type="button"
+                  onClick={() => (recording ? stopRecording() : startRecording().catch((err: Error) => setError(err.message)))}
+                  className={`rounded-xl px-4 py-3 font-medium ${recording ? "bg-rose-500 text-white" : "bg-onyx-700"}`}
+                >
+                  {recording ? "Запис…" : "Микрофон"}
+                </button>
                 <button disabled={busy} className="rounded-xl bg-onyx-accent px-4 py-3 font-medium text-onyx-950">
                   Изпрати
                 </button>
+              </div>
+              <label className="mt-2 flex items-center gap-2 text-sm text-slate-400">
+                <input type="checkbox" checked={voiceMode} onChange={(event) => setVoiceMode(event.target.checked)} />
+                Гласов режим: чети отговорите автоматично
+              </label>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" onClick={() => startCall().catch((err: Error) => setError(err.message))} className="rounded-xl bg-onyx-700 px-3 py-2">
+                  Обади се
+                </button>
+                <button type="button" onClick={() => hangupCall().catch((err: Error) => setError(err.message))} className="rounded-xl bg-onyx-800 px-3 py-2">
+                  Затвори
+                </button>
+                <button type="button" onClick={() => toggleMute().catch((err: Error) => setError(err.message))} className="rounded-xl bg-onyx-800 px-3 py-2">
+                  {muted ? "Включи звука" : "Заглуши"}
+                </button>
+                <span className="text-slate-400">връзка: {callState}</span>
+                <span className="text-slate-400">агент: {agentCallState}</span>
               </div>
             </form>
           </section>
