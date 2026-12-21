@@ -85,6 +85,82 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scan);
   else scan();
+  function clickAct(win, act) {
+    var btn = win.querySelector('.m-actions [data-act="' + act + '"]');
+    if (btn) btn.click();
+  }
+  function syncClientChrome(win) {
+    if (!win || win.hidden) return;
+    var phone = win.querySelector("#m-phone");
+    var wa = win.querySelector("#m-wa");
+    var call = win.querySelector("#mc-call");
+    var waBtn = win.querySelector("#mc-wa");
+    var mail = win.querySelector("#mc-mail");
+    if (call && phone) call.href = phone.getAttribute("href") || "tel:";
+    if (waBtn && wa) waBtn.href = wa.getAttribute("href") || "#";
+    var emailNode = win.querySelector('[data-fk="email"] .dvv, [data-k="email"]');
+    var email = emailNode ? (emailNode.value || emailNode.textContent || "").trim() : "";
+    if (mail) mail.href = email && email.indexOf("@") > 0 ? "mailto:" + email : "mailto:";
+    var view = win.querySelector("#mc-pref-view");
+    var prefs = win.querySelector("#m-prefs");
+    if (view && prefs) {
+      var rows = [];
+      prefs.querySelectorAll(".ditem").forEach(function (item) {
+        var label = ((item.querySelector(".dl") || {}).textContent || "").trim();
+        var value = ((item.querySelector(".dvv, .dro") || {}).textContent || "").trim();
+        if (!label) return;
+        var on = value && value !== "—" && value !== "-";
+        rows.push('<label class="mc-check"><input type="checkbox" disabled' + (on ? " checked" : "") + "> <span>" + label + (value ? ": " + value : "") + "</span></label>");
+      });
+      var html = rows.join("") || "";
+      if (view.getAttribute("data-html") !== html) {
+        view.innerHTML = html;
+        view.setAttribute("data-html", html);
+      }
+      view.hidden = !rows.length;
+      if (prefs.parentNode && view.parentNode !== prefs.parentNode) prefs.parentNode.insertBefore(view, prefs);
+    }
+  }
+  function bindClientChrome() {
+    var win = document.getElementById("mwin");
+    if (!win || win.dataset.mcBound === "1") return;
+    win.dataset.mcBound = "1";
+    win.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-mc]");
+      if (!btn) return;
+      var kind = btn.getAttribute("data-mc");
+      var more = win.querySelector(".mc-more");
+      if (kind === "info") {
+        var info = win.querySelector("#m-info");
+        if (info) info.click();
+      } else if (kind === "imoti") location.href = "crm-imoti.html";
+      else if (kind === "sdelki") clickAct(win, "Сделка");
+      else if (kind === "docs") clickAct(win, "Документи");
+      else if (kind === "notes") {
+        var notes = win.querySelector("#m-notes-t");
+        if (notes) notes.scrollIntoView({ block: "nearest" });
+      } else if (kind === "comm") {
+        var phone = win.querySelector("#m-phone");
+        if (phone) phone.focus();
+      } else if (kind === "more" && more) more.hidden = !more.hidden;
+      else if (kind === "edit") clickAct(win, "Редактирай");
+      else if (kind === "contract") clickAct(win, "Договор");
+      else if (kind === "bank") clickAct(win, "Банка");
+      else if (kind === "owner") clickAct(win, "Собственик");
+      else if (kind === "meet" || kind === "task") clickAct(win, "Срещи");
+      else if (kind === "addprop") clickAct(win, "Редактирай");
+      win.querySelectorAll(".mc-ref-tab").forEach(function (tab) {
+        tab.classList.toggle("on", tab === btn || (kind === "info" && tab.getAttribute("data-mc") === "info"));
+      });
+    });
+    new MutationObserver(function () {
+      if (win.hidden) return;
+      syncClientChrome(win);
+    }).observe(win, { attributes: true, attributeFilter: ["hidden", "class"] });
+    win.addEventListener("click", function () { setTimeout(function () { syncClientChrome(win); }, 0); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindClientChrome);
+  else bindClientChrome();
   if (typeof MutationObserver !== "undefined") {
     new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   }

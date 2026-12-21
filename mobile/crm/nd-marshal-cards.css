@@ -214,6 +214,31 @@
   html body #pwin.lx .lx-qgrid .lx-q :is(.lx-ic, svg.i) {
     color: var(--mc-wine) !important;
   }
+  html body #pwin.lx #pm-specs {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  html body #pwin.lx .lx-stat {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+  html body #pwin.lx .lx-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+  }
+  html body #pwin.lx #pm-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    width: 100% !important;
+  }
+  html body #pwin.lx .lx-acts {
+    display: grid !important;
+    grid-template-columns: 1.3fr 1fr 1fr .9fr !important;
+  }
 }
 
 /* ---------- Карта на клиент: секции и подредба като client-card, стил като картата на имот ---------- */
@@ -230,7 +255,8 @@
   }
   html body.nd-clients #mwin #mcv .mribbon { display: none !important; }
   html body.nd-clients #mwin #mcv .v3-prof {
-    min-height: 168px !important;
+    min-height: 210px !important;
+    width: 100% !important;
     background:
       linear-gradient(90deg, rgba(255, 250, 244, .98) 0 48%, rgba(255, 250, 244, .72) 66%, rgba(255, 250, 244, .18)),
       url(assets/nd-card/office.webp) right 40% / cover no-repeat !important;
@@ -275,16 +301,101 @@
     border: 1px solid var(--mc-line) !important;
     font-family: var(--mc-sans) !important;
   }
+  html body.nd-clients #mwin.lxw {
+    min-height: calc(100vh - 28px) !important;
+  }
   html body.nd-clients #mwin #mcv:not(.tab) {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, .95fr) minmax(0, .9fr) !important;
-    grid-template-rows: auto auto auto auto !important;
-    align-content: start !important;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, .85fr) !important;
+    grid-template-rows: minmax(210px, 28vh) auto auto minmax(280px, 1fr) auto !important;
+    align-content: stretch !important;
+    min-height: calc(100vh - 48px) !important;
     grid-template-areas:
       "profile profile profile"
       "specs specs specs"
       "tabs tabs tabs"
-      "data prefs activity" !important;
+      "data prefs activity"
+      "foot foot foot" !important;
   }
+  html body.nd-clients #mwin #mcv .m-actions,
+  html body.nd-clients #mwin #mcv #m-specs { display: none !important; }
+  html body.nd-clients #mwin #mcv .mc-ref-tabs {
+    grid-area: tabs;
+    display: flex !important;
+    gap: 8px;
+    align-items: stretch;
+  }
+  html body.nd-clients #mwin #mcv .mc-ref-tab,
+  html body.nd-clients #mwin #mcv .mc-more button {
+    flex: 1 1 0;
+    min-height: 46px;
+    border: 1px solid #efe2d4;
+    border-radius: 12px;
+    background: #fff;
+    color: #2a1a1c;
+    font: 700 14px/1.1 var(--mc-sans);
+  }
+  html body.nd-clients #mwin #mcv .mc-ref-tab.on {
+    background: var(--mc-satin);
+    background-size: 220% 100%, auto, auto;
+    color: #fff8ee;
+    border-color: transparent;
+    animation: mc-sheen 4.8s linear infinite;
+  }
+  html body.nd-clients #mwin #mcv .mc-more {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+  }
+  html body.nd-clients #mwin #mcv .mc-more[hidden] { display: none !important; }
+  html body.nd-clients #mwin #mcv .mc-ref-foot {
+    grid-area: foot;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  html body.nd-clients #mwin #mcv .mc-foot {
+    min-height: 46px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    border: 1px solid #efe2d4;
+    background: #fff;
+    color: #2a1a1c;
+    text-decoration: none;
+    font: 700 13px/1.1 var(--mc-sans);
+  }
+  html body.nd-clients #mwin #mcv .mc-foot.call,
+  html body.nd-clients #mwin #mcv .mc-foot.task {
+    background: var(--mc-satin);
+    color: #fff8ee;
+    border-color: transparent;
+  }
+  html body.nd-clients #mwin #mcv .mc-foot.wa {
+    background: #1f9d55;
+    color: #fff;
+    border-color: transparent;
+  }
+  html body.nd-clients #mwin #mcv .m-data,
+  html body.nd-clients #mwin #mcv .m-prefs,
+  html body.nd-clients #mwin #mcv .m-act {
+    min-height: 100% !important;
+    align-self: stretch !important;
+  }
+  html body.nd-clients #mwin #mcv #m-prefs { display: none !important; }
+  html body.nd-clients #mwin #mcv .mc-pref-view {
+    display: grid;
+    gap: 8px;
+  }
+  html body.nd-clients #mwin #mcv .mc-check {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font: 700 14px/1.25 var(--mc-sans);
+    color: #1c3d6e;
+  }
+  html body.nd-clients #mwin #mcv.tab #m-prefs { display: block !important; }
+  html body.nd-clients #mwin #mcv.tab .mc-pref-view { display: none !important; }
   html body.nd-clients #mwin #mcv :is(.mpanel, .v3-prof) {
     background: var(--mc-cream) !important;
     border: 1px solid rgba(255, 255, 255, .92) !important;
@@ -339,6 +450,9 @@
   }
   html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] > .dl svg.i {
     color: var(--mc-wine) !important;
+  }
+  html body.nd-clients #mwin #mcv .ditem.view :is(.dvv, .dro) {
+    display: block !important;
   }
   html body.nd-clients #mwin #mcv .dgrid .ditem[data-fk] :is(.dvv, .dro) {
     color: #161012 !important;
@@ -395,7 +509,7 @@
 @media screen and (max-width: 920px) {
   html body.nd-clients #mwin #mcv:not(.tab) {
     grid-template-columns: minmax(0, 1fr) !important;
-    grid-template-areas: "profile" "specs" "tabs" "data" "prefs" "activity" !important;
+    grid-template-areas: "profile" "tabs" "data" "prefs" "activity" "foot" !important;
   }
 }
 
@@ -457,16 +571,23 @@ html body .summary-price {
 html body .summary-price { color: #c4122f !important; }
 html body .app-frame:not(.documents-frame) {
   display: grid !important;
-  grid-template-columns: 248px minmax(0, 1fr) !important;
+  grid-template-columns: 230px minmax(0, 1fr) 250px !important;
   gap: 10px !important;
   align-items: start !important;
 }
 html body .top-ribbon,
 html body .summary,
-html body .client-docs,
-html body .quick-actions { grid-column: 1 / -1 !important; }
+html body .client-docs { grid-column: 1 / -1 !important; }
+html body .quick-actions {
+  grid-column: 3 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
 html body .bank-selector {
   grid-column: 1 !important;
+  grid-row: span 3 !important;
   align-self: stretch !important;
   background: rgba(255, 252, 248, .9) !important;
   border: 1px solid #fff !important;
@@ -474,6 +595,9 @@ html body .bank-selector {
   box-shadow: var(--mc-shadow) !important;
 }
 html body .app-frame .credit-block { grid-column: 2 !important; }
+html body .credit-block .calc-panel { order: -1 !important; }
+html body .credit-block .client-panel { order: 1 !important; }
+html body .compact-nav { display: none !important; }
 html body .banks-grid {
   display: flex !important;
   flex-direction: column !important;
@@ -617,6 +741,7 @@ html body .payment-number { color: #c4122f !important; }
   }
   html body .bank-selector,
   html body .credit-block,
+  html body .quick-actions,
   html body .fees-panel,
   html body .credit-right,
   html body .credit-block .credit-aside { grid-column: 1 !important; grid-row: auto !important; }
