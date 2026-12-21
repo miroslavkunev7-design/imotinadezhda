@@ -1,0 +1,217 @@
+"""FastAPI agent core bound to localhost."""
+
+from __future__ import annotations
+
+import json
+import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+from uuid import UUID
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+from core.config import Settings, get_settings
+from core.db import Database
+from core.llm import OllamaClient
+from core.memory.embeddings import EmbeddingClient
+from core.memory.manager import MemoryManager
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1)
+    session_id: UUID | None = None
+    stream: bool = False
+    mode: str = "ops"
+    title: str | None = None
+
+
+class MemoryAddRequest(BaseModel):
+    content: str = Field(min_length=1)
+    category: str = "fact"
+    importance: int = Field(default=3, ge=1, le=5)
+    source_session_id: UUID | None = None
+
+
+def create_app(
+    settings: Settings | None = None,
+    db: Any | None = None,
+    llm: Any | None = None,
+    embeddings: Any | None = None,
+    memory: MemoryManager | None = None,
+    run_migrations: bool = True,
+) -> FastAPI:
+    settings = settings or get_settings()
+    db = db or Database(settings)
+    llm = llm or OllamaClient(settings)
+    embeddings = embeddings or EmbeddingClient(settings)
+    memory = memory or MemoryManager(settings, db, llm, embeddings)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if hasattr(db, "open"):
+            db.open()
+        if run_migrations and hasattr(db, "apply_migrations"):
+            db.apply_migrations()
+        settings.onyx_memory_dir.mkdir(parents=True, exist_ok=True)
+        yield
+        if hasattr(db, "close"):
+            db.close()
+
+    app = FastAPI(title="Onyx Core", version="0.2.0", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.db = db
+    app.state.llm = llm
+    app.state.embeddings = embeddings
+    app.state.memory = memory
+
+    def require_token(authorization: str | None = Header(default=None)) -> None:
+        expected = settings.onyx_api_token
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(status_code=401, detail="липсва Bearer token")
+        provided = authorization.removeprefix("Bearer ").strip()
+        if not expected or not secrets.compare_digest(provided, expected):
+            raise HTTPException(status_code=401, detail="невалиден token")
+
+    @app.get("/api/health")
+    async def health() -> JSONResponse:
+        db_ok = False
+        ollama_ok = False
+        try:
+            db_ok = bool(db.ping())
+        except Exception:
+            db_ok = False
+        try:
+            ollama_ok = bool(await llm.ping())
+        except Exception:
+            ollama_ok = False
+        payload = {
+            "status": "ok" if db_ok and ollama_ok else "degraded",
+            "db": db_ok,
+            "ollama": ollama_ok,
+            "bind": f"{settings.onyx_api_host}:{settings.onyx_api_port}",
+        }
+        return JSONResponse(payload, status_code=200 if db_ok and ollama_ok else 503)
+
+    @app.post("/api/memory/add", dependencies=[Depends(require_token)])
+    async def memory_add(body: MemoryAddRequest) -> dict[str, Any]:
+        row = await memory.add_memory(
+            content=body.content,
+            category=body.category,
+            importance=body.importance,
+            source_session_id=body.source_session_id,
+        )
+        return {"ok": True, "memory": _jsonable(row)}
+
+    @app.get("/api/memory/search", dependencies=[Depends(require_token)])
+    async def memory_search(
+        q: str = Query(min_length=1),
+        limit: int = Query(default=5, ge=1, le=20),
+    ) -> dict[str, Any]:
+        rows = await memory.search(q, limit=limit)
+        return {"ok": True, "query": q, "results": [_jsonable(row) for row in rows]}
+
+    @app.post("/api/chat", dependencies=[Depends(require_token)])
+    async def chat(body: ChatRequest) -> Any:
+        session = _resolve_session(db, body)
+        session_id = session["id"]
+        db.add_message(session_id, "user", body.message)
+        history = memory.session_history(session_id)
+        relevant = await memory.search(body.message, limit=5)
+        messages = _build_messages(memory.memory_context(relevant), history)
+
+        if body.stream:
+            return StreamingResponse(
+                _stream_chat(db, llm, memory, settings, session_id, body.message, messages),
+                media_type="text/event-stream",
+            )
+
+        reply = await llm.chat(messages, stream=False)
+        db.add_message(session_id, "assistant", str(reply), model_used=settings.onyx_core_model)
+        extract = await memory.extract_after_chat(session_id, body.message, str(reply))
+        return {
+            "ok": True,
+            "session_id": str(session_id),
+            "reply": str(reply),
+            "model": settings.onyx_core_model,
+            "memory_used": [_jsonable(item) for item in relevant],
+            "extract": extract,
+        }
+
+    return app
+
+
+def _resolve_session(db: Any, body: ChatRequest) -> dict[str, Any]:
+    if body.session_id:
+        session = db.get_session(body.session_id)
+        if not session:
+            raise HTTPException(status_code=404, detail="сесията не е намерена")
+        return session
+    return db.create_session(title=body.title, mode=body.mode)
+
+
+def _build_messages(memory_block: str, history: list[dict[str, Any]]) -> list[dict[str, str]]:
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "Използвай локалната памет по-долу, ако е релевантна. "
+                "Не измисляй факти.\n\n"
+                f"Памет:\n{memory_block}"
+            ),
+        }
+    ]
+    for item in history:
+        role = item.get("role") or "user"
+        if role not in {"user", "assistant", "system"}:
+            role = "user"
+        messages.append({"role": role, "content": str(item.get("content") or "")})
+    return messages
+
+
+async def _stream_chat(
+    db: Any,
+    llm: Any,
+    memory: MemoryManager,
+    settings: Settings,
+    session_id: UUID,
+    user_text: str,
+    messages: list[dict[str, str]],
+) -> AsyncIterator[str]:
+    chunks: list[str] = []
+    stream = llm.chat_stream(messages)
+    async for token in stream:
+        chunks.append(token)
+        yield f"data: {json.dumps({'token': token}, ensure_ascii=False)}\n\n"
+    reply = "".join(chunks).strip()
+    if reply:
+        db.add_message(session_id, "assistant", reply, model_used=settings.onyx_core_model)
+        await memory.extract_after_chat(session_id, user_text, reply)
+    yield "data: {\"done\": true, \"session_id\": \"%s\"}\n\n" % session_id
+
+
+def _jsonable(row: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in row.items():
+        if isinstance(value, UUID):
+            out[key] = str(value)
+        else:
+            out[key] = value if not hasattr(value, "isoformat") else value.isoformat()
+    return out
+
+
+app = create_app()
+
+
+def main() -> None:
+    import uvicorn
+
+    settings = get_settings()
+    uvicorn.run(
+        "core.app:app",
+        host=settings.onyx_api_host,
+        port=settings.onyx_api_port,
+        reload=False,
+    )

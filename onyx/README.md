@@ -54,3 +54,34 @@ ollama run onyx:core "Какъв е следващият безопасен ет
 - `apt upgrade` може да поиска рестарт на услуги. Предвиди прозорец.
 - Първото теглене на моделите е няколко гигабайта и на CPU без GPU генерирането е по-бавно.
 - Не сливай този клон в `live-site` и не пускай Stage 2, докато Миро не прегледа Stage 1.
+
+## Stage 2 — локална памет
+
+Stage 2 добавя Postgres + pgvector, FastAPI ядро и markdown синхрон. Всичко остава в `onyx/` и слуша само localhost.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/docker-compose.yml` | `onyx-postgres` (`pgvector/pgvector:pg16`) на `127.0.0.1:5432` |
+| `onyx/.env.example` | шаблон без реални пароли |
+| `onyx/core/migrations/001_init.sql` | sessions, messages, memories `vector(1024)`, projects, decisions, preferences |
+| `onyx/core/` | FastAPI на `127.0.0.1:8000`, Ollama chat + `bge-m3` embeddings |
+| `onyx/scripts/stage2-setup.sh` | идемпотентна инсталация в `/opt/onyx` |
+| `onyx/scripts/stage2-verify.sh` | bind, схема, health, памет, чат, `.md` файлове |
+
+След успешен Stage 1, от checkout на `onyx/stage-2-memory`:
+
+```bash
+sudo bash onyx/scripts/stage2-setup.sh
+sudo bash onyx/scripts/stage2-verify.sh
+```
+
+Очакван край: `RESULT: PASS`.
+
+API (Bearer token от `/opt/onyx/.env`, без token само health):
+
+```bash
+curl -s http://127.0.0.1:8000/api/health
+curl -s http://127.0.0.1:8000/api/memory/search?q=кафе -H "Authorization: Bearer $ONYX_API_TOKEN"
+```
+
+Портове `5432` и `8000` не трябва да са публични. Не сливай Stage 2 и не пускай Stage 3 преди преглед от Миро.

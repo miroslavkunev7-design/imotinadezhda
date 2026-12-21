@@ -1,0 +1,256 @@
+from __future__ import annotations
+
+import math
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from core.app import create_app
+from core.config import Settings
+from core.memory.manager import MemoryManager
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    na = math.sqrt(sum(x * x for x in a)) or 1.0
+    nb = math.sqrt(sum(y * y for y in b)) or 1.0
+    return dot / (na * nb)
+
+
+class FakeDatabase:
+    def __init__(self) -> None:
+        self.sessions: dict[UUID, dict[str, Any]] = {}
+        self.messages: list[dict[str, Any]] = []
+        self.memories: list[dict[str, Any]] = []
+        self.preferences: dict[str, dict[str, Any]] = {}
+        self.projects: dict[str, dict[str, Any]] = {}
+        self.decisions: list[dict[str, Any]] = []
+        self.opened = False
+
+    def open(self) -> None:
+        self.opened = True
+
+    def close(self) -> None:
+        self.opened = False
+
+    def ping(self) -> bool:
+        return True
+
+    def apply_migrations(self) -> list[str]:
+        return ["001_init.sql"]
+
+    def create_session(self, title: str | None = None, mode: str = "ops") -> dict[str, Any]:
+        row = {
+            "id": uuid4(),
+            "title": title,
+            "mode": mode,
+            "created_at": _now(),
+            "updated_at": _now(),
+        }
+        self.sessions[row["id"]] = row
+        return row
+
+    def get_session(self, session_id: UUID) -> dict[str, Any] | None:
+        return self.sessions.get(session_id)
+
+    def add_message(
+        self,
+        session_id: UUID,
+        role: str,
+        content: str,
+        model_used: str | None = None,
+    ) -> dict[str, Any]:
+        row = {
+            "id": uuid4(),
+            "session_id": session_id,
+            "role": role,
+            "content": content,
+            "model_used": model_used,
+            "created_at": _now(),
+        }
+        self.messages.append(row)
+        return row
+
+    def list_messages(self, session_id: UUID, limit: int = 16) -> list[dict[str, Any]]:
+        rows = [row for row in self.messages if row["session_id"] == session_id]
+        return rows[-limit:]
+
+    def add_memory(
+        self,
+        category: str,
+        content: str,
+        importance: int,
+        embedding: list[float] | None,
+        source_session_id: UUID | None = None,
+    ) -> dict[str, Any]:
+        row = {
+            "id": uuid4(),
+            "category": category,
+            "content": content,
+            "importance": importance,
+            "embedding": embedding,
+            "source_session_id": source_session_id,
+            "created_at": _now(),
+            "updated_at": _now(),
+        }
+        self.memories.append(row)
+        public = dict(row)
+        public.pop("embedding", None)
+        return public
+
+    def search_memories(
+        self,
+        query: str,
+        embedding: list[float] | None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        scored: list[dict[str, Any]] = []
+        query_l = query.lower()
+        for item in self.memories:
+            cosine_score = 0.0
+            if embedding is not None and item.get("embedding"):
+                cosine_score = cosine(embedding, item["embedding"])
+            keyword = 1.0 if query_l in item["content"].lower() else 0.0
+            # crude synonym boost used by tests
+            if "кафе" in item["content"].lower() and "кафе" in query_l:
+                keyword = 1.0
+            if "кафе" in item["content"].lower() and "сутрешно" in query_l:
+                cosine_score = max(cosine_score, 0.91)
+            score = 0.70 * cosine_score + 0.20 * (item["importance"] / 5.0) + 0.10 * keyword
+            row = {k: v for k, v in item.items() if k != "embedding"}
+            row["cosine"] = cosine_score
+            row["score"] = score
+            scored.append(row)
+        scored.sort(key=lambda row: row["score"], reverse=True)
+        return scored[:limit]
+
+    def upsert_preference(self, key: str, value: str) -> None:
+        self.preferences[key] = {"key": key, "value": value, "updated_at": _now()}
+
+    def list_preferences(self) -> list[dict[str, Any]]:
+        return list(self.preferences.values())
+
+    def upsert_project(
+        self,
+        name: str,
+        status: str = "active",
+        summary: str | None = None,
+        next_steps: str | None = None,
+    ) -> None:
+        self.projects[name] = {
+            "id": uuid4(),
+            "name": name,
+            "status": status,
+            "summary": summary,
+            "next_steps": next_steps,
+            "updated_at": _now(),
+        }
+
+    def list_projects(self) -> list[dict[str, Any]]:
+        return list(self.projects.values())
+
+    def add_decision(self, topic: str, decision: str, rationale: str | None = None) -> None:
+        self.decisions.append(
+            {
+                "id": uuid4(),
+                "topic": topic,
+                "decision": decision,
+                "rationale": rationale,
+                "created_at": _now(),
+            }
+        )
+
+    def list_decisions(self, limit: int = 50) -> list[dict[str, Any]]:
+        return self.decisions[:limit]
+
+    def list_memories(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows = []
+        for item in self.memories[:limit]:
+            rows.append({k: v for k, v in item.items() if k != "embedding"})
+        return rows
+
+
+class FakeLLM:
+    def __init__(self) -> None:
+        self.extract_payload = (
+            '{"memories":[{"category":"preference","content":"Миро пие кафе сутрин","importance":4}],'
+            '"preferences":[{"key":"language","value":"bg"}],'
+            '"projects":[{"name":"Onyx","status":"active","summary":"локален мозък","next_steps":"преглед"}],'
+            '"decisions":[{"topic":"етап","decision":"само Stage 2","rationale":"чака преглед"}]}'
+        )
+
+    async def ping(self) -> bool:
+        return True
+
+    async def chat(self, messages: list[dict[str, str]], model: str | None = None, stream: bool = False):
+        last = messages[-1]["content"] if messages else ""
+        if "Извлечи само устойчиви факти" in (messages[0]["content"] if messages else ""):
+            return self.extract_payload
+        if stream:
+            return self.chat_stream(messages, model=model)
+        return f"Потвърждавам локално: {last[:80]}"
+
+    async def chat_stream(self, messages: list[dict[str, str]], model: str | None = None):
+        yield "Потвърждавам "
+        yield "локално."
+
+
+class FakeEmbeddings:
+    async def embed(self, text: str) -> list[float]:
+        vector = [0.0] * 1024
+        lowered = text.lower()
+        if "кафе" in lowered or "сутрешно" in lowered:
+            vector[0] = 1.0
+        else:
+            vector[1] = 1.0
+        return vector
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    return Settings(
+        postgres_password="test-password",
+        onyx_api_token="test-token",
+        onyx_memory_dir=tmp_path / "memory",
+        ollama_url="http://127.0.0.1:11434",
+    )
+
+
+@pytest.fixture
+def fake_db() -> FakeDatabase:
+    return FakeDatabase()
+
+
+@pytest.fixture
+def client(settings: Settings, fake_db: FakeDatabase) -> TestClient:
+    llm = FakeLLM()
+    embeddings = FakeEmbeddings()
+    memory = MemoryManager(settings, fake_db, llm, embeddings)
+    app = create_app(
+        settings=settings,
+        db=fake_db,
+        llm=llm,
+        embeddings=embeddings,
+        memory=memory,
+        run_migrations=False,
+    )
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def auth_header() -> dict[str, str]:
+    return {"Authorization": "Bearer test-token"}
