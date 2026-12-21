@@ -513,7 +513,7 @@
       if (x && x.done) return x;
       var att = x[2];
       if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
-      timer = setTimeout(function () { ctrl.abort(); }, 280000);
+      timer = null; /* без лимит – простото е бързо, сложното има нужното време */
       return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], directText: heard || last.text, previous: history.slice(0,-1).filter(function(m){return m.role==="user";}).pop(), sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined, channel: chatChannel() }), signal: ctrl.signal });
     }).then(function (r) { if (r && r.done) return r; return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var he = new Error((j && j.error) || ("агентът върна HTTP " + r.status)); if (r.status >= 500 || (j && j.n8nDown)) he.n8nDown = true; throw he; } return j; }); })
       .then(function (d) {
@@ -1283,7 +1283,7 @@
         window.__tedRunTask = function () { return runTaskId; };
         function releaseRequest(){deskBusy=false;cancelDesk=null;if(desk)desk.changed();}
         cancelDesk=function(){if(settled)return;if(runTaskId)runtimeControl(runTaskId,"stop").catch(function(){});ctrl.abort();fail("Заявката е прекъсната.");};
-        var killer = setTimeout(function () { ctrl.abort(); fail("Заявката спря по време. Опитайте отново."); }, voice ? 120000 : 295000);
+        var killer = null; /* без лимит за времето на отговора */
         function fail(msg, transcript) {
           if (settled) return; settled = true; clearTimeout(killer); releaseRequest();
           if (transcript) ub.innerHTML = "🎤 „" + esc(transcript) + "“";
