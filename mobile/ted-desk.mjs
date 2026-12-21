@@ -1,4 +1,4 @@
-/* Тед в CRM · вграден и разгънат режим. Частният Dot никога не използва
+/* Маршал в CRM · вграден и разгънат режим. Частният Dot никога не използва
    общия контролер за изпращане, кеш, споделена памет или външни агенти. */
 import { dotSkills, runDotSkill, ownerCommand } from './ted-skills.mjs?v=26owners1';
 import {mountPlugins,pluginMenu} from './ted-plugins.mjs';
@@ -71,13 +71,19 @@ export function mount(bridge) {
       <radialGradient id="tg-gold" cx="32%" cy="19%" r="82%"><stop stop-color="#fffbe4"/><stop offset=".5" stop-color="#f6ca7f"/><stop offset="1" stop-color="#a4632b"/></radialGradient></defs>
       <g stroke="#fff4e4" stroke-width=".8" fill="url(#tg-garnet)"><circle cx="10.5" cy="8.5" r="6.8"/><circle cx="25.5" cy="8.5" r="6.8" fill="url(#tg-gold)"/><circle cx="10.5" cy="23.5" r="6.8"/><circle cx="25.5" cy="23.5" r="6.8"/></g>`
   };
-  const dockIcon=key=>'<svg class="tg-icon tg-figure" viewBox="0 0 36 32" aria-hidden="true">'+dockArt[key]+'</svg>';
+  const dockSrc={
+    home:'/mobile/crm/assets/marshal/icons/nav-home.svg',
+    dot:'/mobile/crm/assets/marshal/icons/nav-cloud-chat.svg',
+    more:'/mobile/crm/assets/marshal/icons/nav-grid.svg'
+  };
+  const dockIcon=key=>'<img class="tg-icon tg-figure" src="'+dockSrc[key]+'" alt="">';
+  const marshalIcon=name=>'<img src="/mobile/crm/assets/marshal/icons/'+name+'.svg" alt="">';
   function avatar(profile){
     return profile&&roles.includes(profile.avatar)?'<span class="tg-portrait">'+profile.avatar+'</span>':'<img class="tg-portrait" src="'+esc(BOT)+'" alt="">'
   }
 
 
-/* Панел на Тед. Профилът и общите опции използват същите хранилища като чата. */
+/* Панел на Маршал. Профилът и общите опции използват същите хранилища като чата. */
 function tgSettings(root, ctx, section) {
   const custom = ctx.custom;
   const sections = [
@@ -191,14 +197,14 @@ function tgSettings(root, ctx, section) {
     };
     row('Затъмняване на фона','',group,true);
     toggle('Изпращане с Enter','Shift + Enter за нов ред.',prefs.enterSend,v=>preference('enterSend',v));
-    toggle('Показвай действията на Тед','Виж кои действия са изпълнени в CRM.',prefs.showActions,v=>preference('showActions',v));
-    if (inCrmPath()) row('Тед на други устройства','Компютър, телефон или таблет.',button('Инсталиране',()=>ctx.legacy('pc')));
+    toggle('Показвай действията на Маршал','Виж кои действия са изпълнени в CRM.',prefs.showActions,v=>preference('showActions',v));
+    if (inCrmPath()) row('Маршал на други устройства','Компютър, телефон или таблет.',button('Инсталиране',()=>ctx.legacy('pc')));
   }
   function personalization() {
     const nick = node('input','input');
     nick.type='text'; nick.autocomplete='off'; nick.maxLength=80;
     nick.value=custom.nick || '';
-    field('Как да се обръща към теб Тед?',nick);
+    field('Как да се обръща към теб Маршал?',nick);
     const tones=['Кратък и делови','Приятелски','Професионален','Подробен и обяснителен'];
     if (custom.tone && !tones.includes(custom.tone)) tones.push(custom.tone);
     const tone = choices([['','По подразбиране'],...tones.map(t=>[t,t])],custom.tone,()=>{});
@@ -206,7 +212,7 @@ function tgSettings(root, ctx, section) {
     const notes = node('textarea','input');
     notes.rows=5; notes.maxLength=1500;
     notes.value=custom.instructions || '';
-    field('Лични инструкции към Тед',notes);
+    field('Лични инструкции към Маршал',notes);
     const count = node('span','hint');
     function update() { count.textContent = notes.value.length+' / '+notes.maxLength; }
     notes.oninput=update;
@@ -218,14 +224,14 @@ function tgSettings(root, ctx, section) {
       ctx.toast('Персонализацията е запазена.');
     },'primary'));
     pane.append(actions);
-    row('Памет','Виж какво е запазил Тед от разговорите.',button('Преглед',()=>show('memory')));
+    row('Памет','Виж какво е запазил Маршал от разговорите.',button('Преглед',()=>show('memory')));
   }
   function voice() {
-    field('Глас на Тед',choices(VOICES.map(v=>[v.id,v.name]),prefs.voice,v=>preference('voice',v)));
+    field('Глас на Маршал',choices(VOICES.map(v=>[v.id,v.name]),prefs.voice,v=>preference('voice',v)));
     field('Начин на говорене',choices(STYLES,prefs.style,v=>preference('style',v)));
     field('Четене на глас',choices([['voice','Само след гласов въпрос'],['always','След всеки отговор'],['never','Само при натискане на бутона']],prefs.autoSpeak,v=>preference('autoSpeak',v)));
     row('Чуй избрания глас','',button('Прослушай',e=>previewVoice(prefs.voice,e.currentTarget)));
-    row('Гласови настройки','Сравни гласовете на Тед.',button('Отвори',()=>ctx.legacy('voice')));
+    row('Гласови настройки','Сравни гласовете на Маршал.',button('Отвори',()=>ctx.legacy('voice')));
     row('Диктовка','',button('Настройки',()=>ctx.legacy('dict')));
   }
   function data() {
@@ -273,14 +279,14 @@ function tgSettings(root, ctx, section) {
     function refresh() {
       const query = input.value.trim();
       load(box,memoryPath+'&limit=80'+(query?'&q='+encodeURIComponent(query):''),'memories',rows=>{
-        if (!rows.length) box.append(node('p','hint',query?'Няма намерени записи.':'Тед все още няма запазени спомени.'));
+        if (!rows.length) box.append(node('p','hint',query?'Няма намерени записи.':'Маршал все още няма запазени спомени.'));
         for (const m of rows) {
           const article = node('article','item');
           const date = new Date(m.created_at || m.at);
           const meta = [names[m.kind] || 'Запис',isNaN(date)?'':date.toLocaleDateString('bg-BG')].filter(Boolean).join(' · ');
           article.append(node('small','hint',meta),node('p','text',m.content || m.text));
           if (m.id) article.append(button('Изтрий',async e=>{
-            if (!window.confirm('Да изтрия ли този запис от паметта на Тед? Това действие е необратимо.')) return;
+            if (!window.confirm('Да изтрия ли този запис от паметта на Маршал? Това действие е необратимо.')) return;
             const b=e.currentTarget;
             b.disabled=true;
             try {
@@ -444,7 +450,7 @@ function tgSettings(root, ctx, section) {
             card.append(node('p','hint',desc || 'Има запазена връзка.'));
             actions.append(button('Провери',()=>change('check',{id},'Да проверя ли достъпа чрез '+label+'?',()=>true,'Услугата потвърди достъпа.')));
             if (id==='telegram') actions.append(button('Намери чата',()=>change('tg.find_chat',{},
-              'Тед ще прочете последните обновления на бота и ще запази чата с последната команда /start или последното съобщение. Да продължа ли?',
+              'Маршал ще прочете последните обновления на бота и ще запази чата с последната команда /start или последното съобщение. Да продължа ли?',
               l=>!!l.telegram?.chat,'Чатът е запазен. Провери името му.')));
           }
           actions.append(button('Премахни',()=>change(id==='meta'?'meta.disconnect':'tg.disconnect',{},
@@ -463,7 +469,7 @@ function tgSettings(root, ctx, section) {
         if(id==='mcp' && !broken){
           const catalog=node('details','scopes');
           catalog.append(node('summary','hint','Допълнителни приложения чрез MCP'),
-            node('p','hint','Нужен е адрес на съвместим MCP сървър с вече разрешен достъп. Тед ще провери наличните инструменти. Не въвеждай парола или главен ключ.'));
+            node('p','hint','Нужен е адрес на съвместим MCP сървър с вече разрешен достъп. Маршал ще провери наличните инструменти. Не въвеждай парола или главен ключ.'));
           for(const [key,name] of Object.entries({canva:'Canva',tiktok:'TikTok',metricool:'Metricool',higgsfield:'Higgsfield',replit:'Replit',onepassword:'1Password',composio:'Composio',pipedream:'Pipedream'})){
             const row=node('div','actions');
             const saved=info.items?.find(i=>i.name?.toLowerCase()===name.toLowerCase());
@@ -493,8 +499,8 @@ function tgSettings(root, ctx, section) {
         holder.append(input);form.append(holder);fields[key]=input;
       }
       const consent=hook?'Адресът се записва в CRM, без да се задейства автоматизацията.':
-        mcp?'Тед ще се свърже със сървъра, ще прочете списъка с инструменти и ще запази настройките.':
-        'Тед ще провери ключа чрез '+(meta?'Meta':'Telegram')+' и ще го запази за твоя профил в CRM.';
+        mcp?'Маршал ще се свърже със сървъра, ще прочете списъка с инструменти и ще запази настройките.':
+        'Маршал ще провери ключа чрез '+(meta?'Meta':'Telegram')+' и ще го запази за твоя профил в CRM.';
       form.append(node('p','hint',consent));
       if (mcp || hook) {
         add('name','Име на връзката');if(preset)fields.name.value=preset;
@@ -547,7 +553,7 @@ function tgSettings(root, ctx, section) {
   show(aliases[section] || section);
 }
 
-  // Dot използва текущия профил на Тед. Четенето на статус не стартира задача.
+  // Dot използва текущия профил на Маршал. Четенето на статус не стартира задача.
   function tdaNode(parent,tag,cls,text) {
     const node=document.createElement(tag);
     if(cls) node.className='tda-'+cls;
@@ -2506,7 +2512,7 @@ function privateThread(root,ctx,thread,temporary) {
   async function personalSkills(){
     if(!principal()||!isDot()||privateBusy())return;
     const user=owner,view=controller;
-    const r=panel('Моите умения от Тед');
+    const r=panel('Моите умения от Маршал');
     const active=()=>r.isConnected&&!win.hidden&&principal()&&user===owner&&isDot()&&view===controller;
     row(r,'tools','Към командите на Dot',skillsView);
     const status=node(r,'p','tg-muted','Зареждам личните ти умения…');
@@ -2524,7 +2530,7 @@ function privateThread(root,ctx,thread,temporary) {
       if(!active())return;
       if(!data.ok||!Array.isArray(data.items))throw Error('list');
       const all=data.items.filter(x=>['rule','skill'].includes(x?.kind)&&typeof x.text==='string'&&x.text.trim()&&x.text.length<=2400);
-      status.textContent=all.length?'Избери инструкция, за да я прегледаш. Само избраният текст ще се добави към черновата.':'Още нямаш лични умения и правила в Тед. За да добавиш умение, в чата с Тед напиши „Запази като умение“ и опиши стъпките.';
+      status.textContent=all.length?'Избери инструкция, за да я прегледаш. Само избраният текст ще се добави към черновата.':'Още нямаш лични умения и правила в Маршал. За да добавиш умение, в чата с Маршал напиши „Запази като умение“ и опиши стъпките.';
       for(const [kind,title] of [['skill','Умения'],['rule','Правила']]){
         const items=all.filter(x=>x.kind===kind);
         if(!items.length)continue;
@@ -2533,9 +2539,9 @@ function privateThread(root,ctx,thread,temporary) {
           if(!active()||privateBusy())return;
           const detail=panel(kind==='skill'?'Използвай умение':'Използвай правило');
           const valid=()=>detail.isConnected&&!win.hidden&&principal()&&user===owner&&isDot()&&view===controller;
-          row(detail,'tools','Моите умения от Тед',personalSkills);
+          row(detail,'tools','Моите умения от Маршал',personalSkills);
           const f=input(detail,'Инструкция за задачата',item.text,'instruction',7,6000);
-          node(detail,'p','tg-muted','Можеш да редактираш копието. Оригиналът в Тед остава същият. Прегледай задачата преди да я изпратиш или планираш.');
+          node(detail,'p','tg-muted','Можеш да редактираш копието. Оригиналът в Маршал остава същият. Прегледай задачата преди да я изпратиш или планираш.');
           const apply=background=>{
             if(!valid()||privateBusy())return;
             const value=f.value.trim();
@@ -2552,14 +2558,14 @@ function privateThread(root,ctx,thread,temporary) {
       }
     }catch{
       if(!active())return;
-      status.textContent='Уменията на Тед не се заредиха. Провери своята CRM сесия.';
+      status.textContent='Уменията на Маршал не се заредиха. Провери своята CRM сесия.';
       row(r,'tools','Опитай отново',personalSkills);
     }
   }
   function skillsView(){
     const r=panel('Умения на Dot');r.classList.add('tg-skills');
     node(r,'p','tg-muted','Избери команда, допълни я при нужда и я изпрати. Тези действия се обработват в личния Dot.');
-    row(r,'user','Моите умения от Тед',personalSkills,'Избери лично правило или запазена инструкция');
+    row(r,'user','Моите умения от Маршал',personalSkills,'Избери лично правило или запазена инструкция');
     node(r,'div','tg-kicker','Вградени команди · '+dotSkills.length);
     for(const s of dotSkills)
       row(r,'tools',s.command+' · '+s.title,()=>{
@@ -2575,7 +2581,7 @@ function privateThread(root,ctx,thread,temporary) {
     ['tools','Умения на Dot','skills'],['branch','Плъгини','apps'],['folder','GitHub','repository'],
     ['activity','Активност на Dot','activity'],['search','Търсене','search'],
     ['lock','Лична памет','notes'],['user','Профил на Dot','profile'],
-    ['temporary','Временен чат','temp'],['tools','Инструменти на Тед','tools'],
+    ['temporary','Временен чат','temp'],['tools','Инструменти на Маршал','tools'],
     ['archive','Архив','archive'],['settings','Настройки','settings'],
     ['new','Нов чат','new'],['download','Изтегли разговорите','export']
   ];
@@ -2623,7 +2629,7 @@ function privateThread(root,ctx,thread,temporary) {
   function moreView(){
     const r=panel('Още',true);
     win.classList.add('tg-show-more');
-    btn(el(dialog,'.tg-bar'),'settings','Настройки на Тед',()=>open('settings'));
+    btn(el(dialog,'.tg-bar'),'settings','Настройки на Маршал',()=>open('settings'));
     let edit=false;
     const top=node(r,'div','tg-pinbar');
     const tip=node(top,'span','tg-muted','Задръж за закачане');
@@ -2725,7 +2731,7 @@ function privateThread(root,ctx,thread,temporary) {
     const t=current('chat');
     if(!t||bridge.group)return false;
     t.messages=cleanMessages(history);
-    if(t.title==='Нов чат'&&t.messages.length)t.title=titleFrom(t.messages.find(m=>m.role==='user')?.text||'Тед');
+    if(t.title==='Нов чат'&&t.messages.length)t.title=titleFrom(t.messages.find(m=>m.role==='user')?.text||'Маршал');
     t.at=Date.now();write('chat');changed();return true
   }
   const titleFrom=t=>String(t||'Нов чат').replace(/\s+/g,' ').slice(0,72);
@@ -2767,7 +2773,7 @@ function privateThread(root,ctx,thread,temporary) {
       }
       if(!stores.chat.version&&current('chat').messages.length)write('chat');
       changed();
-    })().catch(()=>{initPromise=null;if(!win.hidden)toast('Няма връзка с личното хранилище. Отвори Тед отново.');});
+    })().catch(()=>{initPromise=null;if(!win.hidden)toast('Няма връзка с личното хранилище. Отвори Маршал отново.');});
     return initPromise;
   }
   function dim(){
@@ -2931,7 +2937,7 @@ function privateThread(root,ctx,thread,temporary) {
     node(card,'p','tg-muted','Само ти виждаш своите разговори, задачи, проекти и файлове в Dot.');
     const strip=node(form,'div','tg-avatars');
     for(const a of ['',...roles]){
-      const b=btn(strip,null,a?'Аватар '+a:'Аватар на Тед',()=>{
+      const b=btn(strip,null,a?'Аватар '+a:'Аватар на Маршал',()=>{
         face=a;logo.innerHTML=avatar({avatar:a});
         for(const x of strip.children)x.setAttribute('aria-pressed',String(x===b))
       });b.innerHTML=avatar({avatar:a});b.setAttribute('aria-pressed',String(face===a));
@@ -3009,7 +3015,7 @@ function privateThread(root,ctx,thread,temporary) {
     const url=URL.createObjectURL(new Blob([value],{type:'text/plain;charset=utf-8'}));
     const a=node(win,'a','');a.href=url;a.download=name;a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
-  const asText=(t,k)=>[t.title,...t.messages.map(m=>(m.role==='user'?'Аз':k==='dot'?dot().profile.name:'Тед')+'\n'+m.text)].join('\n\n');
+  const asText=(t,k)=>[t.title,...t.messages.map(m=>(m.role==='user'?'Аз':k==='dot'?dot().profile.name:'Маршал')+'\n'+m.text)].join('\n\n');
   function copy(text){navigator.clipboard?.writeText(text).then(()=>toast('Копирано')).catch(()=>toast('Браузърът не разреши копирането.'))}
   function options(k,t){
     if(!t)return;
@@ -3079,7 +3085,7 @@ function privateThread(root,ctx,thread,temporary) {
       closePanel();changed()
     }
     const label=(id,title,sub)=>row(opts,currentId===id?'check':'tools',title,()=>set(id),sub);
-    label('','Автоматично','Основният модел на Тед');
+    label('','Автоматично','Основният модел на Маршал');
     const wait=node(opts,'p','tg-muted','Зареждам наличните модели…');
     try{
       const data=await loadModels();wait.remove();if(!r.isConnected)return;
@@ -3106,9 +3112,9 @@ function privateThread(root,ctx,thread,temporary) {
     row(r,'more','Всички инструменти',()=>open('tools'))
   }
   function toolView(){
-    const r=panel('Инструменти на Тед');
+    const r=panel('Инструменти на Маршал');
     function use(f){return ()=>{if(privateBusy())return;if(channel!=='chat')switchTo('chat');closePanel();f()}}
-    row(r,'home','Апартаменти от собственик',()=>open('owners'),'Личен браузър на Тед · Шумен и Бургас');
+    row(r,'home','Апартаменти от собственик',()=>open('owners'),'Личен браузър на Маршал · Шумен и Бургас');
     row(r,'tools','Умения на Dot',()=>open('skills'),'Лични команди, проекти и задачи');
     for(const [id,title,ic] of [['learn','Мои правила и умения','tools'],['daily','Ежедневни проверки','clock'],['computer','Облачен компютър','more']])
       row(r,ic,title,use(()=>openTedTool(id)));
@@ -3116,7 +3122,7 @@ function privateThread(root,ctx,thread,temporary) {
     row(r,'file','Настройки на пощата',use(()=>openUi('mail')));
     for(const s of [...embedded,...skills].filter(s=>![chatSkill,n8nSkill,gptSkill].includes(s)))
       row(r,'tools',s.name,use(()=>window.NDAsh.use(s.id)),s.sub);
-    node(r,'div','tg-kicker','Роля на Тед');
+    node(r,'div','tg-kicker','Роля на Маршал');
     for(const [id,name,sub] of [['','Автоматично',''],...MODES])
       row(r,id===bridge.mode?'check':'user',name,use(()=>{setMode(id);changed()}),sub);
   }
@@ -3132,8 +3138,8 @@ function privateThread(root,ctx,thread,temporary) {
     }catch{toast('Не успях да заредя компютъра на Dot.')}
   }
   async function propertyView(source){
-    const ctx=context(),r=panel('Тед · Апартаменти от собственик');
-    const note=node(r,'p','tg-muted','Отварям личния браузър на Тед…');
+    const ctx=context(),r=panel('Маршал · Апартаменти от собственик');
+    const note=node(r,'p','tg-muted','Отварям личния браузър на Маршал…');
     try{
       const ui=await import('/mobile/ted-property-search.mjs?v=26live3');
       if(!r.isConnected||!ctx.isOwner())return;
@@ -3204,14 +3210,14 @@ function privateThread(root,ctx,thread,temporary) {
     const y=side.scrollTop;side.replaceChildren();
     const k=isDot()?'dot':'chat',data=selected(k);
     const h=node(side,'div','tg-side-head');
-    const brand=btn(h,null,'Тед',()=>open('home'),'tg-brand');brand.innerHTML='<img src="/mobile/crm/assets/logo-v2.png" alt="Имоти Надежда"><span>Тед</span>';
+    const brand=btn(h,null,'Маршал',()=>open('home'),'tg-brand');brand.innerHTML='<img src="/mobile/crm/assets/logo-v2.png" alt="Имоти Надежда"><span>Маршал</span>';
     btn(h,'sidebar','Прибери менюто',()=>open('menu'));
     const tl=(ic,label,key)=>row(side,ic,label,()=>open(key),'',key);
     tl('new','Нов чат','new');tl('search','Търсене','search');tl('temporary','Временен чат','temp');
     const dbtn=tl('activity',dot()?.profile?.name||'Dot','dot');dbtn.prepend(Object.assign(document.createElement('span'),{innerHTML:avatar(dot()?.profile)}));el(dbtn,'.tg-icon').remove();
     tl('clock','Ежедневни задачи','daily');
     if(isDot()){tl('task','Активност','activity');tl('queue','Фонова работа','queue');tl('computer','Моят компютър','computer');tl('branch','Плъгини','apps');tl('tools','Умения на Dot','skills');tl('lock','Лична памет','notes');tl('clock','По график','routines');tl('library','Хранилище','library');tl('user','Профил на Dot','profile')}
-    else {tl('computer','Компютърът на Тед','tedpc');tl('home','От собственик','owners');tl('tools','Инструменти','tools');tl('branch','Плъгини','apps')}
+    else {tl('computer','Компютърът на Маршал','tedpc');tl('home','От собственик','owners');tl('tools','Инструменти','tools');tl('branch','Плъгини','apps')}
     if(data){
       const ph=node(side,'div','tg-group');row(ph,null,'Проекти',()=>projects(k));btn(ph,'plus','Създай проект',()=>projectForm(k));
       data.projects.forEach(p=>row(side,'folder',p.title,()=>project(k,p)));
@@ -3270,9 +3276,10 @@ function privateThread(root,ctx,thread,temporary) {
     const c=el(foot,'.nda-c');if(!c)return;
     const a=el(c,'.att'),b=el(c,'.snd'),ta=el(c,'textarea');
     chooseInComposer(c,bridge.model);chooseInComposer(el(privateRoot,'.nda-c'),isDot()?dot().profile.model:bridge.model);
-    if(a){a.innerHTML=icon('plus');a.setAttribute('aria-label','Прикачи и използвай инструменти')}
-    if(b){b.innerHTML=icon(bridge.busy?'stop':'send');b.setAttribute('aria-label',bridge.busy?'Спри':'Изпрати')}
-    if(ta&&skill===chatSkill)ta.placeholder='Попитай Тед…';
+    if(a){a.innerHTML=marshalIcon('plus');a.setAttribute('aria-label','Прикачи и използвай инструменти')}
+    const micBtn=el(c,'.mic');if(micBtn)micBtn.innerHTML=marshalIcon('mic');
+    if(b){b.innerHTML=bridge.busy?icon('stop'):marshalIcon('voice-wave');b.setAttribute('aria-label',bridge.busy?'Спри':'Изпрати')}
+    if(ta&&skill===chatSkill)ta.placeholder='Попитайте Маршал...';
   }
   let pendingFrame;
   function changed(){
@@ -3283,7 +3290,7 @@ function privateThread(root,ctx,thread,temporary) {
       const p=dot()?.profile,t=thread();
       const h=el(header,'.tg-name');
       const name=isDot()?p.name:channel==='temp'?'Временен чат':bridge.group?.title||(
-        skill&&skill!==chatSkill?skill===n8nSkill?'Тед · n8n':skill.name:'Тед');
+        skill&&skill!==chatSkill?skill===n8nSkill?'Маршал · n8n':skill.name:'Маршал');
       win.classList.toggle('tg-landing',channel==='chat'&&!bridge.group&&skill===chatSkill&&!blank.hidden);
       const sub=isDot()?'Личен Dot':channel==='temp'?'Без история':bridge.mode?MODES.find(m=>m[0]===bridge.mode)?.[1]:'';
       h.innerHTML=(isDot()?avatar(p):'')+'<span><b>'+esc(name)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+icon('down');
@@ -3291,9 +3298,9 @@ function privateThread(root,ctx,thread,temporary) {
       const nbtn=el(header,'[data-view="new"]');
       nbtn.hidden=isDot();el(header,'[data-view="activity"]').hidden=!isDot();
       drawPins();const badge=el(bottom,'[data-view="dot"]');
-      badge.querySelector('span').textContent=p?.name||'Dot';
-      badge.setAttribute('aria-label',p?.name?'Dot · '+p.name:'Dot');
-      badge.title=p?.name?'Dot · '+p.name:'Dot';
+      badge.querySelector('span').textContent=p?.name||'Чат с Маршал';
+      badge.setAttribute('aria-label',p?.name?'Чат с Маршал · '+p.name:'Чат с Маршал');
+      badge.title=p?.name?'Чат с Маршал · '+p.name:'Чат с Маршал';
       for(const b of bottom.children)b.setAttribute('aria-current',String(isDot()?b===badge:b.dataset.view==='home'));
       const trail=el(win,'.tg-trail');trail.hidden=true;
       const proj=(isDot()?dot():chat())?.projects.find(p=>p.id===t?.projectId);
@@ -3305,7 +3312,7 @@ function privateThread(root,ctx,thread,temporary) {
           row(trail,'tools',p.model||'Модел',modelsView);row(trail,'library','Файлове',()=>library(activeProject));
           row(trail,'branch','Плъгини',()=>open('apps'));row(trail,'queue','Фонова работа',()=>open('queue'));row(trail,'computer','Компютър',()=>open('computer'));row(trail,'tools','Умения',skillsView);row(trail,'clock','График',()=>open('routines'));row(trail,'user','Профил',()=>open('profile'));
         }else if(channel==='temp')row(trail,'x','Изход от временния чат',()=>switchTo('chat'));
-        else if(bridge.group||bridge.mode||skill!==chatSkill)row(trail,'x','Към Тед',()=>{
+        else if(bridge.group||bridge.mode||skill!==chatSkill)row(trail,'x','Към Маршал',()=>{
           if(bridge.busy)return;setMode('');bridge.chooseModel('');resetShared()
         })
       }
@@ -3318,18 +3325,22 @@ function privateThread(root,ctx,thread,temporary) {
     side=node(win,'aside','tg-side');side.setAttribute('aria-label','История и проекти');
     shade=btn(win,null,'Скрий менюто',()=>drawer(false),'tg-shade');
     pane=node(win,'div','tg-pane');
-    header=node(pane,'div','tg-header');btn(header,'menu','Меню',()=>open('menu'),'tg-btn','menu');
+    header=node(pane,'div','tg-header');
+    const menuBtn=btn(header,'menu','Меню',()=>open('menu'),'tg-btn','menu');
+    menuBtn.innerHTML=marshalIcon('menu-toggle');
     btn(header,null,'Избор на модел',()=>open(isDot()?'activity':'models'),'tg-name');
     const label=node(header,'span','tg-landing-name');
-    node(label,'b','','Тед');node(label,'small','','Имоти Надежда');
+    node(label,'b','','Маршал');node(label,'small','','Имоти Надежда');
     const voice=btn(header,'voice','Запиши гласово съобщение',()=>el(foot,'.mic')?.click(),'tg-btn tg-voice');
+    voice.innerHTML=marshalIcon('voice-wave');
     btn(header,'new','Нов чат',()=>open('new'),'tg-btn','new');
     btn(header,'activity','Активност',()=>open('activity'),'tg-btn','activity');
     btn(header,'options','Опции за чата',()=>open('options'),'tg-btn','options');
     btn(header,'expand','Цял екран',full,'tg-btn tg-expand');
-    btn(header,'x','Затвори Тед',()=>{closePanel();bridge.close()});
+    btn(header,'x','Затвори Маршал',()=>{closePanel();bridge.close()});
     node(pane,'div','tg-trail');
     main=node(pane,'div','tg-main');
+    const date=node(main,'div','tg-date');date.innerHTML='<span>Днес</span>';
     blank=node(main,'div','tg-empty');blank.innerHTML=avatar()+'<b>С какво да помогна?</b>';
     const hour=Number(new Intl.DateTimeFormat('bg-BG',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Sofia'}).format(new Date()).match(/\d+/)?.[0]);
     const greet=node(blank,'span','tg-hello',hour<5||hour>=18?'Добър вечер 👋':hour<12?'Добро утро 👋':'Добър ден 👋');
@@ -3337,9 +3348,11 @@ function privateThread(root,ctx,thread,temporary) {
     const tips=node(blank,'div','tg-tips');
     for(const [ic,label,query] of [['home','Намери имот за клиент','Потърси имот в '],['clock','Покажи огледите за днес','Какви огледи имам днес?'],['file','Подготви документ','Подготви документ за ']])
       row(tips,ic,label,()=>draft(query));
-    main.append(list,foot);privateRoot=node(pane,'div','tg-private');privateRoot.hidden=true;
-    bottom=node(pane,'nav','tg-bottom');bottom.setAttribute('aria-label','Меню на Тед');
-    for(const [key,name] of [['home','Начало'],['dot','Dot'],['more','Още']]){
+    main.append(list,foot);
+    const disclaimer=node(main,'p','tg-disclaimer','Маршал може да греши. Проверявайте важното.');
+    privateRoot=node(pane,'div','tg-private');privateRoot.hidden=true;
+    bottom=node(pane,'nav','tg-bottom');bottom.setAttribute('aria-label','Меню на Маршал');
+    for(const [key,name] of [['home','Начало'],['dot','Чат с Маршал'],['more','Още']]){
       const b=btn(bottom,null,name,()=>open(key),'tg-tab',key);
       b.innerHTML=dockIcon(key);
       node(b,'span','',name)

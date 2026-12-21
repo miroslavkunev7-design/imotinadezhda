@@ -277,10 +277,10 @@ export async function openCatalog(initial,{onDraft,focusTarget,isCurrent}){
   const dialog=elem('dialog','ted-menu-card');
   dialog.setAttribute('aria-labelledby','ted-catalog-title');
   const top=elem('header','ted-menu-cover');
-  const title=elem('h2','','Команди на Тед');title.id='ted-catalog-title';title.tabIndex=-1;
+  const title=elem('h2','','Команди на Маршал');title.id='ted-catalog-title';title.tabIndex=-1;
   const close=button('×',()=>dialog.close(),'ted-menu-close');
   close.setAttribute('aria-label','Затвори менюто');
-  top.append(elem('p','ted-menu-brand','ИМОТИ НАДЕЖДА · TED CRM'),title,close);
+  top.append(elem('p','ted-menu-brand','ИМОТИ НАДЕЖДА · МАРШАЛ'),title,close);
   const area=elem('div','ted-menu-contents');
   const search=elem('input','ted-menu-search');search.type='search';search.placeholder='Търси команда или действие';
   search.setAttribute('aria-label','Търси в командите');
@@ -318,7 +318,7 @@ export async function openCatalog(initial,{onDraft,focusTarget,isCurrent}){
   function draw(){
     const {item,section,missing}=page;
     body.replaceChildren();
-    title.textContent=item?item.title:sections[section]?.[0]||'Команди на Тед';
+    title.textContent=item?item.title:sections[section]?.[0]||'Команди на Маршал';
     search.hidden=!!item;
     if(item||section||missing)body.append(button('‹ Всички раздели',()=>show({}),'ted-menu-back'));
     if(item){body.append(explain(item));return;}

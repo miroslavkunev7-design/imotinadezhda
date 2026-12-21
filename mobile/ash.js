@@ -19,7 +19,7 @@
       return { url: SB_URL, key: SB_KEY };
     });
   function withSb(fn) { return sbReady.then(function () { return fn(); }); }
-  var BOT = /\/mobile\/crm\//.test(location.pathname) ? "/mobile/crm/assets/ted-avatar-v1.webp" : "/mobile/crm/assets/ash-bot.png";
+  var BOT = /\/mobile\/crm\//.test(location.pathname) ? "/mobile/crm/assets/marshal/images/marshal-avatar.webp" : "/mobile/crm/assets/ash-bot.png";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var I = {
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -809,10 +809,10 @@
     [fab, document.querySelector("#ndside .sb-ted")].forEach(function (el) {
       if (!el) return;
       var b = el.querySelector(".n");
-      if (!n) { if (b) b.remove(); el.setAttribute("aria-label", "Тед Асистент"); return; }
+      if (!n) { if (b) b.remove(); el.setAttribute("aria-label", inCrmPath() ? "Маршал" : "Тед Асистент"); return; }
       if (!b) { b = document.createElement("span"); b.className = "n"; b.setAttribute("aria-hidden", "true"); el.appendChild(b); }
       b.textContent = n > 99 ? "99+" : String(n);
-      el.setAttribute("aria-label", "Тед Асистент – " + n + (n === 1 ? " ново известие" : " нови известия"));
+      el.setAttribute("aria-label", (inCrmPath() ? "Маршал" : "Тед Асистент") + " – " + n + (n === 1 ? " ново известие" : " нови известия"));
     });
   }
   function inboxShow(items) {
@@ -1034,7 +1034,7 @@
     if (hist.length) { /* local cache already painted */ }
     else if (inCrmPath()) api.add("a", "<b>С какво да помогна?</b>\nМога да потърся имот или клиент, да проверя огледите Ви и да подготвя документ или имейл." +
       "\nНапример: „Намери тристаен в Шумен до 100 000 €.“");
-    else api.add("a", "Здравейте! Аз съм <b>Тед Асистент</b> на Имоти Надежда.\nПитайте ме за клиенти, имоти, огледи, сделки, ипотека или комисионна – работя с реалните данни в CRM." +
+    else api.add("a", "Здравейте! Аз съм <b>" + (inCrmPath() ? "Маршал" : "Тед Асистент") + "</b> на Имоти Надежда.\nПитайте ме за клиенти, имоти, огледи, сделки, ипотека или комисионна – работя с реалните данни в CRM." +
       "\nНапример: „Намери тристайни в Шумен до 100 000 €“, „Добави клиент Мария, 0888…, търси двустаен под наем във Варна“, „Какво имам утре?“\nКажете „запомни …“ и ще го помня завинаги; от 📁 можете да отворите казус с безкрайна памет." +
       (staffCtx ? "\nВсичко е тук, в чата: <b>качване на имот</b> от папка (📎 или „качи имот“), <b>събиране на обяви</b> от собственици, <b>имейли</b> от вашата поща (ABV, Gmail…), и роли – юрист, секретар, старши брокер, анализатор, търговец. Избирам ролята сама или от „✨ Умения и роли“." : ""));
   }
@@ -1089,7 +1089,7 @@
     var old=win.querySelector('.ted-panel');if(old)old.remove();
     var opener=document.activeElement;
     var box=document.createElement('section');box.className='ted-panel';box.setAttribute('role','dialog');box.setAttribute('aria-label',title);
-    box.innerHTML='<header><h3>'+esc(title)+'</h3><button type="button" data-close aria-label="Назад към Тед">×</button></header><div class="ted-panel-body"></div>';
+    box.innerHTML='<header><h3>'+esc(title)+'</h3><button type="button" data-close aria-label="'+(inCrmPath()?'Назад към Маршал':'Назад към Тед')+'">×</button></header><div class="ted-panel-body"></div>';
     box.closePanel=function(){box.remove();if(opener&&opener.isConnected)opener.focus({preventScroll:true})};
     var close=box.querySelector('[data-close]');close.onclick=box.closePanel;
     win.appendChild(box);close.focus({preventScroll:true});return box;
@@ -1165,12 +1165,12 @@
   }
 
   var chatSkill = {
-    id: "chat", name: "Чат с Тед Асистент", sub: "Клиенти, имоти, календар, сделки, изчисления",
+    id: "chat", name: "Чат с Маршал", sub: "Клиенти, имоти, календар, сделки, изчисления",
     intro: function (api) { caseIntro(api, this); },
     footer: function () {
       var cases = '<button type="button" class="nda-case-btn" aria-haspopup="listbox"></button><button type="button" class="nda-case-btn role" aria-haspopup="listbox" hidden></button>';
-      var actions = inCrmPath() ? '<div class="nda-case ted-action-rail" role="group" aria-label="Действия на Тед"><button type="button" data-ted-property>'+TED_HOUSE+'Имоти</button><button type="button" data-ted-docs>'+TED_DOC+'Документи</button></div><div class="nda-case-pop" hidden></div><div class="ted-case-row">'+cases+'</div>' : '<div class="nda-case">'+cases+'<div class="nda-case-pop" hidden></div></div>';
-      return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка или PDF">' + I.clip + '</button><textarea rows="1" placeholder="Съобщение…" aria-label="Съобщение до Тед Асистент"></textarea><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="snd" aria-label="Изпрати">' + I.send + "</button></div>";
+      var actions = inCrmPath() ? '<div class="nda-case ted-action-rail" role="group" aria-label="Действия на Маршал"><button type="button" data-ted-property>'+TED_HOUSE+'Имоти</button><button type="button" data-ted-docs>'+TED_DOC+'Документи</button></div><div class="nda-case-pop" hidden></div><div class="ted-case-row">'+cases+'</div>' : '<div class="nda-case">'+cases+'<div class="nda-case-pop" hidden></div></div>';
+      return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка или PDF">' + I.clip + '</button><textarea rows="1" placeholder="' + (inCrmPath() ? "Попитайте Маршал..." : "Съобщение…") + '" aria-label="' + (inCrmPath() ? "Попитайте Маршал" : "Съобщение до Тед Асистент") + '"></textarea><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="snd" aria-label="Изпрати">' + I.send + "</button></div>";
     },
     bind: function (api, el) {
       var ta = el.querySelector("textarea"), files = [], fl = el.querySelector(".nda-files"), busy = false, me = this;
@@ -1435,10 +1435,10 @@
   skills.push(chatSkill);
   /* „n8n Agent“: самият агент от n8n (същият разговорен прозорец; отговаря агентът в n8n). Иначе името остава „Тед“. */
   var n8nSkill = Object.create(chatSkill);
-  n8nSkill.id = "n8n"; n8nSkill.name = "Чат с n8n Agent"; n8nSkill.sub = "Самият агент от n8n – реалните данни в CRM"; n8nSkill.placeholder = "Пишете на Тед…"; n8nSkill.crmOnly = true; /* само в CRM (за служители), не и в публичния сайт */
+  n8nSkill.id = "n8n"; n8nSkill.name = "Чат с n8n Agent"; n8nSkill.sub = "Самият агент от n8n – реалните данни в CRM"; n8nSkill.placeholder = "Попитайте Маршал..."; n8nSkill.crmOnly = true; /* само в CRM (за служители), не и в публичния сайт */
   n8nSkill.intro0 = function (api) {
     if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", fmt(m.text) + tedImages(m)); });
-    else api.add("a", "Здравейте! Аз съм <b>Тед.</b>\nВашият асистент в Имоти Надежда.\nПомагам с клиенти, имоти, огледи, документи и преводи.\nИзпратете текст, снимка, PDF или гласово съобщение.");
+    else api.add("a", "Здравейте! Аз съм <b>" + (inCrmPath() ? "Маршал" : "Тед") + ".</b>\nВашият асистент в Имоти Надежда.\nПомагам с клиенти, имоти, огледи, документи и преводи.\nИзпратете текст, снимка, PDF или гласово съобщение.");
   };
   skills.push(n8nSkill);
   /* „Real ChatGPT“ (само в CRM): собственият ChatGPT акаунт на служителя – като ChatGPT панела в пълната версия на Тед.
@@ -1567,7 +1567,7 @@
   var api = { add: function (r, h, c) { return add(r, h, c); }, esc: esc, list: function () { return list; } };
   function inCrmPath() { return /\/mobile\/crm\//.test(location.pathname); }
   function homeSkill() { return inCrmPath() && prefs.crmEngine === "n8n" ? n8nSkill : inCrmPath() && prefs.crmEngine === "chatgpt" ? gptSkill : chatSkill; } /* основен е Тед на CRM (сайта); агентът в n8n е избор от менюто и се помни */
-  function skillLabel(s) { return s === n8nSkill && inCrmPath() ? "n8n · " + n8nModelName() : s === gptSkill ? "Real ChatGPT" : s === chatSkill && inCrmPath() ? (curModel() && models && models.length ? "Безплатни · " + shortName(curModel()) : "Тед Асистент") : s.name; }
+  function skillLabel(s) { return s === n8nSkill && inCrmPath() ? "n8n · " + n8nModelName() : s === gptSkill ? "Real ChatGPT" : s === chatSkill && inCrmPath() ? (curModel() && models && models.length ? "Безплатни · " + shortName(curModel()) : "Маршал") : s.name; }
   function pickN8nModel(id) {
     prefs.n8nModel = id; prefs.crmEngine = "n8n"; savePrefs();
     if (!win) return;
@@ -1578,7 +1578,7 @@
   function setSkill(s) {
     if (deskBusy && desk) { desk.toast("Изчакай отговора или натисни „Спри“."); return; }
     skill = s; win.querySelector(".nda-skill span").textContent = skillLabel(s); list.innerHTML = "";
-    var tb = win.querySelector(".nda-t b"); if (tb) tb.textContent = "Тед Асистент";
+    var tb = win.querySelector(".nda-t b"); if (tb) tb.textContent = inCrmPath() ? "Маршал" : "Тед Асистент";
     foot.innerHTML = s.footer ? s.footer() : ""; s.intro(api); if (s.bind) s.bind(api, foot); if(desk)desk.changed();
   }
   function renderMenu() {
@@ -1734,10 +1734,10 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "Тед Асистент"); fab.title = "Тед Асистент";
+    fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", inCrmPath() ? "Маршал" : "Тед Асистент"); fab.title = inCrmPath() ? "Маршал" : "Тед Асистент";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
-    win = document.createElement("section"); win.className = "nda-win"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Тед Асистент");
-    win.innerHTML = '<header class="nda-h"><span class="nda-av"><img src="' + BOT + '" alt=""></span><div class="nda-t"><b>Тед Асистент</b><button type="button" class="nda-skill" aria-haspopup="listbox" aria-expanded="false"><span></span>' + I.chev + "</button></div>" +
+    win = document.createElement("section"); win.className = "nda-win"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", inCrmPath() ? "Маршал" : "Тед Асистент");
+    win.innerHTML = '<header class="nda-h"><span class="nda-av"><img src="' + BOT + '" alt=""></span><div class="nda-t"><b>' + (inCrmPath() ? "Маршал" : "Тед Асистент") + '</b><button type="button" class="nda-skill" aria-haspopup="listbox" aria-expanded="false"><span></span>' + I.chev + "</button></div>" +
       '<button type="button" class="nda-gear" aria-label="Настройки на чата" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
       '<button type="button" class="nda-x" aria-label="Затвори">' + I.x + '</button><div class="nda-menu" role="listbox" hidden></div></header><div class="nda-list" aria-live="polite"></div><div class="nda-foot"></div><div class="nda-set" hidden></div>';
     if(inCrmPath()) { win.classList.add('nd-lux');var lux=document.createElement('link');lux.rel='stylesheet';lux.href='/mobile/crm/ted-lux.css?v=4';lux.onload=fitChatViewport;document.head.appendChild(lux); }
@@ -1810,7 +1810,11 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26s3";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([import("/mobile/ted-desk.mjs?v=26live3"),styled]).then(function(parts){
+      const marshal=document.createElement("link");
+      marshal.rel="stylesheet";marshal.href="/mobile/marshal-chat.css?v=3";
+      const marshalReady=new Promise((resolve,reject)=>{marshal.onload=resolve;marshal.onerror=reject;});
+      document.head.append(marshal);
+      Promise.all([import("/mobile/ted-desk.mjs?v=26marshal1"),styled,marshalReady]).then(function(parts){
         desk=parts[0].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,gptSkill,
