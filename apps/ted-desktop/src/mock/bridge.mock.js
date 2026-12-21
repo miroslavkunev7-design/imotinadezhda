@@ -677,7 +677,9 @@ export function createMockBridge() {
       return { ok: true, result: clone({ kase, facts: d.facts, messages: d.messages }) };
     }
     if (tool === "memory.search") {
-      const words = String(i.query || "").toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+      const query = String(i.query || "");
+      if (query === "*" || query === "list") return { ok: true, result: { items: clone(MEMORY) } };
+      const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
       return { ok: true, result: { items: clone(MEMORY.filter((m) => words.some((w) => m.text.toLowerCase().includes(w)))) } };
     }
     if (tool === "properties.search") {
@@ -1176,7 +1178,15 @@ export function createMockBridge() {
       // „Компютърът на Дот“ (§24.1): тестов облачен браузър – снимка-заместител, агент с 2 стъпки и после „готово“
       call: async (args) => {
         const a = args || {}; calls.cloud = calls.cloud || []; calls.cloud.push(a.action); site("cloud.call");
-        if (!["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset"].includes(a.action)) return { ok: false, error: "Невалидно действие за облачния браузър.", code: "invalid" };
+        if (!["status", "look", "agent", "signin", "goto", "click", "type", "key", "scroll", "back", "wait", "reset", "sandbox_status", "sandbox_wake", "sandbox_sleep", "sandbox_shell", "sandbox_fs", "sandbox_fs_read", "sandbox_fs_write", "sandbox_screenshot", "desktop_ensure", "browser_open", "browser_goto", "browser_look", "takeover_start", "takeover_handback", "sandbox_stream", "subagent_spawn", "subagent_fanout", "subagent_status", "subagent_list", "subagent_cancel", "subagent_stop_all", "coding_run", "coding_status", "teammate_upsert", "teammate_list", "room_create", "room_list", "room_message", "room_messages", "room_inbox", "room_drain", "routine_list", "routine_create", "routine_get", "routine_update", "routine_pause", "routine_resume", "routine_delete", "routine_runs", "routine_tick", "watcher_list", "watcher_create", "watcher_update", "watcher_pause", "watcher_resume", "watcher_delete", "watcher_events", "watcher_eval", "quiet_hours_get", "quiet_hours_set", "briefing_get", "routine_notify_list"].includes(a.action)) return { ok: false, error: "Невалидно действие за облачния браузър.", code: "invalid" };
+        if (String(a.action || "").indexOf("routine_") === 0 || String(a.action || "").indexOf("watcher_") === 0 || String(a.action || "").indexOf("quiet_hours_") === 0 || a.action === "briefing_get") return { ok: true, routines: [], watchers: [], runs: [], events: [], prefs: { timezone: "Europe/Sofia", quiet_hours: { start: "22:00", end: "08:00" } }, briefing: { text: "mock" } };
+        if (String(a.action || "").indexOf("subagent_") === 0) return { ok: true, runs: [], summary: "mock", canceled: [] };
+        if (String(a.action || "").indexOf("coding_") === 0) return { ok: true, run: { status: "queued" } };
+        if (String(a.action || "").indexOf("teammate_") === 0) return { ok: true, teammates: [], teammate: { id: "mock", bot_name: a.bot_name || "Дот" } };
+        if (String(a.action || "").indexOf("room_") === 0) return { ok: true, rooms: [], messages: [], queued: 0, room: { id: "mock-room", name: a.name || "Екип", members: a.members || [] } };
+        if (a.action === "sandbox_status" || a.action === "sandbox_wake" || a.action === "sandbox_sleep") return { ok: true, sandbox: { status: a.action === "sandbox_sleep" ? "sleeping" : "running", workspace: "/workspace" } };
+        if (a.action === "browser_look" || a.action === "browser_open") return { ok: true, view: { shot: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=", url: "https://www.imot.bg/", title: "Тестова страница" }, session: { status: "running" } };
+        if (a.action === "takeover_start" || a.action === "takeover_handback") return { ok: true, session: { takeover_state: a.action === "takeover_start" ? "takeover" : "running" } };
         await sleep(60);
         if (a.action === "reset") return { ok: true };
         const shot = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";

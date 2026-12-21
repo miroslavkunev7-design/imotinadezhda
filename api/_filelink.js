@@ -1,10 +1,11 @@
+const SBENV = require("./_supabase-env.js");
 // /f/<document id>.<ext>?k=<expiry>.<signature> (rewrite → /api/tools?file=…, no extra function) – short, stable link to a CRM document for the chat (Тед и агентът в n8n).
 // Long Supabase signed links get corrupted when an AI copies them, so Тед gives this short link instead:
 // the signature (HMAC with the server key) proves Тед issued it; on open the file is streamed with the right type.
 "use strict";
 const crypto = require("crypto");
 const STORE = require("./_storage-access.js");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB_URL = SBENV.url();
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function sig(id, exp) { return crypto.createHmac("sha256", "nd-file-link:" + SR()).update(id + "." + exp).digest("hex").slice(0, 16); }
@@ -27,7 +28,8 @@ module.exports = async (req, res) => {
   if (parseInt(exp, 36) * 1000 < Date.now()) return page(res, 410, "Линкът е изтекъл.");
   const H = { apikey: SR(), Authorization: "Bearer " + SR() };
   const r = await fetch(SB_URL + "/rest/v1/nd_documents?id=eq." + encodeURIComponent(id) + "&select=data", { headers: H }).catch(() => null);
-  const rows = r && r.ok ? await r.json().catch(() => []) : [];
+  const rows = r && r.ok ? await r.json().catch(() => null) : null;
+  if (!Array.isArray(rows)) return page(res, 502, "Връзката с документите временно е недостъпна.");
   const data = rows[0] && rows[0].data;
   const path = data && data.path;
   if (!path || !STORE.safeStoragePath(path)) return page(res, 404, "Документът не е намерен.");

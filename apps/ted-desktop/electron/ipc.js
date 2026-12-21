@@ -245,7 +245,13 @@ export function createHandlers({ appApi, session, assistant, tools, email, voice
     "ted:auth.logout": () => session.logout(),
 
     // {fresh:true} (0.1.5): „Проверка на връзката“ – bypasses MAIN's short cache of the model list.
-    "ted:api.models": (opts) => (opts != null && (!isObj(opts) || (opts.fresh != null && typeof opts.fresh !== "boolean")) ? bad() : assistant.models({ fresh: !!(opts && opts.fresh) })),
+    "ted:api.models": (opts) => {
+      if (opts != null && (!isObj(opts) || (opts.fresh != null && typeof opts.fresh !== "boolean"))) return bad();
+      if (opts && opts.approvals === "list" && typeof assistant.listApprovals === "function") return assistant.listApprovals();
+      if (opts && opts.decide && typeof assistant.decideApproval === "function") return assistant.decideApproval(opts.decide);
+      if (opts && opts.steer && typeof assistant.steer === "function") return assistant.steer(opts.requestId, opts.instruction);
+      return assistant.models({ fresh: !!(opts && opts.fresh) });
+    },
     "ted:api.chat": (args) => {
       if (!isObj(args) || size(args) > 6 * MB) return chatInvalid("Заявката е невалидна или твърде голяма.");
       return assistant.chat({ requestId: args.requestId, messages: args.messages, model: args.model, mode: args.mode, caseId: args.caseId, session: args.session });

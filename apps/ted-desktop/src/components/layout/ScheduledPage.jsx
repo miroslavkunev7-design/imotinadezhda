@@ -25,11 +25,28 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
   const [st, setSt] = useState({ status: "loading", items: [], error: "" });
   const [form, setForm] = useState(null);
   const [cal, setCal] = useState({ status: "loading", items: [], error: "" });
+  const [cloud, setCloud] = useState({ status: "loading", routines: [], runs: [], prefs: null, error: "" });
+  const [quiet, setQuiet] = useState({ start: "22:00", end: "08:00" });
 
   async function load() {
     const r = await call(() => ted.scheduled.list());
     if (r && r.ok) setSt({ status: "ok", items: Array.isArray(r.items) ? r.items : [], error: "" });
     else setSt({ status: "error", items: [], error: (r && r.error) || "Задачите не се заредиха." });
+  }
+  async function loadCloud() {
+    setCloud((s) => ({ ...s, status: "loading", error: "" }));
+    const [list, runs, prefs] = await Promise.all([
+      call(() => ted.cloud.call({ action: "routine_list" })),
+      call(() => ted.cloud.call({ action: "routine_runs" })),
+      call(() => ted.cloud.call({ action: "quiet_hours_get" })),
+    ]);
+    const onboard = await call(() => ted.cloud.call({ action: "onboarding_get" }));
+    const tz = (onboard && onboard.ok && onboard.profile && onboard.profile.timezone) || "Europe/Sofia";
+    if (list && list.ok) {
+      const qh = (prefs && prefs.prefs && prefs.prefs.quiet_hours) || { start: "22:00", end: "08:00" };
+      setQuiet({ start: qh.start || "22:00", end: qh.end || "08:00" });
+      setCloud({ status: "ok", routines: list.routines || [], runs: (runs && runs.runs) || [], prefs: prefs && prefs.prefs, timezone: tz, error: "" });
+    } else setCloud({ status: "error", routines: [], runs: [], prefs: null, timezone: tz, error: (list && list.error) || "Облачните рутини не се заредиха. Локалните задачи остават на този компютър." });
   }
   async function loadCal() {
     setCal({ status: "loading", items: [], error: "" });
@@ -38,7 +55,7 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
     if (r.ok) setCal({ status: "ok", items: calItems(r.result), error: "" });
     else setCal({ status: "error", items: [], error: r.error || "Календарът не се зареди." });
   }
-  useEffect(() => { load(); loadCal(); }, []);
+  useEffect(() => { load(); loadCal(); loadCloud(); }, []);
 
   async function save() {
     const f = form;
@@ -65,7 +82,7 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
   return (
     <div className="page"><div className="page-in" data-testid="scheduled-page">
       <div className="page-h"><h1>Планирани</h1><button className="b wine" onClick={() => edit(null)}><Icon n="plus" />Нова задача</button>
-        <p>Напомняния и въпроси към Тед по график. Изпълняват се само докато програмата е отворена; пропуснатите не се пускат сами – показват се тук с „Изпълни сега“.</p></div>
+        <p>Напомняния и въпроси към Тед по график. Локалните задачи работят, докато програмата е отворена; облачните рутини продължават 24/7 и когато Тед е затворен.</p></div>
       {missed.length ? <div className="sheet">
         <div className="sec-h">Пропуснати, докато програмата беше затворена</div>
         {missed.map((t) => <div className="task" key={t.id}><span className="ti"><Icon n="bell" /></span><div className="tx"><b>{t.title}</b><small>{t.kind === "prompt" ? "Въпрос към Тед" : "Напомняне"} · трябваше {fmtDate(t.nextRun || t.at)}</small></div>
@@ -98,6 +115,29 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
             <div className="acts"><button className="b" onClick={() => toggle(t)}>{t.enabled ? "Изключи" : "Включи"}</button><button className="b" onClick={() => edit(t)}><Icon n="pencil" />Промени</button><button className="b" onClick={() => remove(t)}><Icon n="trash" />Изтрий</button></div>
           </div>
         ))}
+      </div>
+      <div className="sheet" data-testid="cloud-routines">
+        <div className="sec-h">Облачни рутини <small>24/7 · {cloud.timezone || "Europe/Sofia"}</small></div>
+        {cloud.status === "loading" ? <div className="empty"><i className="spin" /> Зареждам облачните рутини…</div> : null}
+        {cloud.status === "error" ? <div className="err" role="alert">⚠️ {cloud.error}</div> : null}
+        {cloud.status === "ok" && !cloud.routines.length ? <div className="empty">Няма облачни рутини. Създайте задача по-горе или от Дот.</div> : null}
+        {cloud.routines.map((r) => (
+          <div className="task" key={r.id}>
+            <span className="ti"><Icon n="clock" /></span>
+            <div className="tx"><b>{r.title || r.cron}</b><small>{[r.timing === "flexible" ? "гъвкав час" : "точен час", r.cron, r.enabled === false || r.status === "paused" ? "пауза" : "активна"].join(" · ")}</small></div>
+            <div className="acts">
+              <button className="b" onClick={async () => { await call(() => ted.cloud.call({ action: r.status === "paused" || r.enabled === false ? "routine_resume" : "routine_pause", id: r.id })); loadCloud(); }}>{r.status === "paused" || r.enabled === false ? "Продължи" : "Пауза"}</button>
+              <button className="b" onClick={async () => { await call(() => ted.cloud.call({ action: "routine_delete", id: r.id })); loadCloud(); }}><Icon n="trash" />Изтрий</button>
+            </div>
+          </div>
+        ))}
+        <div className="hrow mt">
+          <div className="fld"><label htmlFor="qh-start">Тихи часове от</label><input id="qh-start" className="inp auto" value={quiet.start} onChange={(e) => setQuiet({ ...quiet, start: e.target.value })} /></div>
+          <div className="fld"><label htmlFor="qh-end">до</label><input id="qh-end" className="inp auto" value={quiet.end} onChange={(e) => setQuiet({ ...quiet, end: e.target.value })} /></div>
+          <button className="b" onClick={async () => { await call(() => ted.cloud.call({ action: "quiet_hours_set", start: quiet.start, end: quiet.end, timezone: "Europe/Sofia" })); toast("Тихите часове са записани."); loadCloud(); }}>Запази тихи часове</button>
+        </div>
+        {cloud.runs.length ? <div className="sec-h mt">Последни изпълнения</div> : null}
+        {cloud.runs.slice(0, 8).map((run) => <div className="mem" key={run.id}><Icon n="check" /><div className="tx">{run.status}<small>{run.skip_reason || run.filter_decision || ""}</small></div></div>)}
       </div>
       <div className="sheet">
         <div className="sec-h">Календар в CRM <small>следващите 14 дни · само за четене</small></div>

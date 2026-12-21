@@ -1,0 +1,81 @@
+# Stage 01 checks for pull requests into the production branch live-site.
+# Does not deploy and never applies SQL to the live Supabase project.
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - live-site
+  push:
+    branches:
+      - live-site
+
+permissions:
+  contents: read
+
+jobs:
+  stage-01:
+    name: Stage 01 schema, tenant auth, client secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install PostgreSQL and pgvector
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-contrib postgresql-16-pgvector xvfb
+          sudo pg_ctlcluster 16 main start
+          sudo -u postgres psql -c "SELECT version();"
+
+      - name: Stage 01 automated checks
+        run: node tests/stage-01-multitenant.cjs
+
+      - name: Stage 02 runtime, approvals, SSE
+        run: node tests/stage-02-runtime.cjs
+
+      - name: Stage 03 model router, fallback, cost tracking
+        run: node tests/stage-03-router.cjs
+
+      - name: Stage 04 memory engine, hybrid search, PII
+        run: node tests/stage-04-memory.cjs
+
+      - name: Stage 05 tool gateway, skills, marketplace
+        run: node tests/stage-05-gateway.cjs
+
+      - name: Stage 06 safety, auto-review, vault
+        run: node tests/stage-06-safety.cjs
+
+      - name: Stage 07 core connectors and draft approval
+        run: node tests/stage-07-connectors.cjs
+
+      - name: Stage 08 cloud computer, browser, takeover
+        run: node tests/stage-08-cloud-computer.cjs
+
+      - name: Stage 09 subagents, coding runner, teammates
+        run: node tests/stage-09-subagents.cjs
+
+      - name: Stage 10 routines, webhooks, watchers
+        run: node tests/stage-10-routines.cjs
+
+      - name: Stage 11 omnichannel communication
+        run: node tests/stage-11-channels.cjs
+
+      - name: Stage 12 realtime voice, phone, meetings, memos
+        run: node tests/stage-12-voice.cjs
+
+      - name: Stage 13 collaborative pages, live canvases, rich cards
+        run: node tests/stage-13-pages-cards.cjs
+
+      - name: Stage 14 desktop daemon, mobile bridge, onboarding
+        run: node tests/stage-14-desktop-mobile.cjs
+
+      - name: Existing API unit tests
+        run: |
+          node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js api/_connectors.test.js

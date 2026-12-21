@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // „Тед (n8n)“ – агентът на Тед в n8n (същият като в чата на CRM, mobile/ash.js) за програмата Тед (Windows, Mac,
 // iPhone/сайта). Програмата избира модел „n8n:<модел>“ и праща чата към /api/assistant както винаги; тук сървърът
 // го препраща към N8N_AGENT_URL със същото тяло като чата в CRM (message, sessionId, accessToken, toolsUrl, model,
@@ -7,8 +8,8 @@
 "use strict";
 const crypto = require("crypto");
 
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 /* моделите на агента в n8n – същите като в чата на CRM (mobile/ash.js N8N_MODELS), всички с едни и същи инструменти */
 const MODELS = [
   { sub: "groq-llama", name: "Groq Qwen 3.8", note: "безплатен · по подразбиране" },
@@ -94,5 +95,49 @@ async function count(token) {
   await deps.fetch(SB_URL + "/rest/v1/rpc/nd_agent_use", { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ p_agent: "n8n" }), signal: AbortSignal.timeout(8000) }).catch(() => null);
 }
 
-module.exports = { MODELS, PREFIX, PROVIDER, GROUP, enabled, list, isN8n, subOf, nameOf, sessionOf, ask, count, attHint };
-module.exports._test = { deps, url };
+const INBOX_DEFAULT = "https://imotinadezhda.app.n8n.cloud/webhook/ted-inbox";
+function inboxUrl() {
+  const e = String(process.env.N8N_INBOX_URL || "").trim();
+  if (/^off$/i.test(e)) return "";
+  const u = e || INBOX_DEFAULT;
+  return /^https:\/\/[^\s/]+\//i.test(u) ? u : "";
+}
+
+/* CRM chat posts the already-prepared n8n body here; the staff token stays on the server. */
+async function proxy(o) {
+  const target = url();
+  if (!target) return { ok: false, status: 503, error: "Агентът в n8n е изключен." };
+  const body = {
+    message: String(o.message || ""),
+    sessionId: String(o.sessionId || ""),
+    accessToken: o.token || null,
+    toolsUrl: o.toolsUrl,
+    model: o.model,
+    mode: o.mode || undefined,
+    case_id: o.caseId || undefined,
+    page: o.page || undefined,
+    attachments: o.attachments
+  };
+  let r;
+  try {
+    r = await deps.fetch(target, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(5000, o.timeoutMs || 80000)) });
+  } catch (e) {
+    if (/abort|timeout/i.test(String(e && (e.name + " " + e.message)))) return { ok: false, status: 504, error: "Агентът в n8n не отговори навреме." };
+    return { ok: false, down: true, error: "няма връзка с n8n" };
+  }
+  if (r.status >= 500 || r.status === 404) return { ok: false, down: true, status: r.status, error: "n8n върна HTTP " + r.status };
+  if (!r.ok) return { ok: false, status: 502, error: "Агентът в n8n върна HTTP " + r.status + "." };
+  const d = await r.json().catch(() => null);
+  return { ok: true, raw: d };
+}
+
+async function inbox(token) {
+  const target = inboxUrl();
+  if (!target) return { ok: false, status: 404, error: "inbox off" };
+  const r = await deps.fetch(target, { method: "GET", headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(15000) });
+  const j = await r.json().catch(() => null);
+  return { ok: r.ok, status: r.status, json: j };
+}
+
+module.exports = { MODELS, PREFIX, PROVIDER, GROUP, enabled, list, isN8n, subOf, nameOf, sessionOf, ask, count, attHint, proxy, inbox, inboxUrl };
+module.exports._test = { deps, url, inboxUrl };

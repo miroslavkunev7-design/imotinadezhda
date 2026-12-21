@@ -5,6 +5,7 @@ import { ted } from "../../bridge.js";
 import { fmtDate } from "../../lib/format.js";
 import DotChar from "../dot/DotChar.jsx";
 import DotStyle from "../dot/DotStyle.jsx";
+import RulesSettings from "./RulesSettings.jsx";
 
 // 0.1.13.4 – профилът на Дот, по learn.chatgpt.com/docs/dots: Активност (работи по · чака вас · готово), Планирани,
 // Персонализирай (Поведение „Как {име} изпълнява задачите“, Правила с 4-те избора, Памет, Плъгини, Компютър) и
@@ -137,13 +138,31 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
   const nm = d.name || "Дот";
   const [tab, setTab] = useState("activity");
   const [beh, setBeh] = useState(d.behavior || "");
-  const [ruleText, setRuleText] = useState("");
-  const [ruleKind, setRuleKind] = useState("ask");
   const [sched, setSched] = useState({ ok: false, items: [] });
+  const [watchers, setWatchers] = useState([]);
   const [askDel, setAskDel] = useState(false);
-  async function loadSched() { const r = await call(() => ted.scheduled.list()); setSched(r && r.ok ? { ok: true, items: r.items || [] } : { ok: false, items: [] }); }
+  async function loadSched() {
+    const r = await call(() => ted.scheduled.list());
+    setSched(r && r.ok ? { ok: true, items: r.items || [] } : { ok: false, items: [] });
+    const w = await call(() => ted.cloud.call({ action: "watcher_list" }));
+    setWatchers(w && w.ok && Array.isArray(w.watchers) ? w.watchers : []);
+  }
   useEffect(() => { loadSched(); }, []);
   useEffect(() => { setBeh(d.behavior || ""); }, [d.behavior]);
+  useEffect(() => {
+    let live = true;
+    call(() => ted.cloud.call({ action: "onboarding_get" })).then((r) => {
+      if (!live || !r || !r.ok || !r.profile) return;
+      onUpdate({
+        name: r.profile.name || d.name,
+        timezone: r.profile.timezone,
+        goals: r.profile.goals,
+        connectors: r.profile.connectors,
+        rules: (r.profile.boundaries || []).map((text) => ({ text, kind: "ask" }))
+      });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   const items = dotItems(chats, busy);
   const working = items.filter((x) => x.k === "work");
@@ -155,6 +174,7 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
 
   async function addPreset(p) {
     const r = await call(() => ted.scheduled.save({ title: p.title, kind: "prompt", text: p.text, engine: "server", at: firstAt(p), repeat: p.repeat, enabled: !d.paused, dot: true }));
+    if (p.key === "market") await call(() => ted.cloud.call({ action: "watcher_create", kind: "listings", source: "listings", filter: { keywords: ["Шумен", "Варна", "Бургас"] } }));
     if (r && r.ok) { toast(nm + " ще следи: „" + p.title.replace(/^Дот: /, "") + "“ · " + p.sub + "."); loadSched(); }
     else toast((r && r.error) || "Задачата не се запази.");
   }
@@ -162,9 +182,14 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
     const r = await call(() => ted.scheduled.remove(t.id));
     if (r && r.ok) { toast("Премахнато: „" + t.title + "“."); loadSched(); } else toast((r && r.error) || "Не се премахна.");
   }
+  async function removeWatcher(w) {
+    const r = await call(() => ted.cloud.call({ action: "watcher_delete", id: w.id }));
+    if (r && r.ok) { toast("Наблюдението е премахнато."); loadSched(); } else toast((r && r.error) || "Не се премахна.");
+  }
   async function togglePause() {
     const next = !d.paused;
     for (const t of watching) await call(() => ted.scheduled.save({ ...t, enabled: !next }));
+    for (const w of watchers) await call(() => ted.cloud.call({ action: next ? "watcher_pause" : "watcher_resume", id: w.id }));
     onUpdate({ paused: next }, next ? "pause" : "resume");
     loadSched();
     toast(next ? nm + " е на пауза – текущата задача и проактивните задачи са спрени." : nm + " продължава.");
@@ -208,7 +233,13 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
             <div key={t.id} className="dot-row"><Icon n="clock" /><span className="tx"><b>{String(t.title).replace(/^Дот: /, "")}</b>
               <small>{t.enabled === false ? "Спряно" : "Следващо: " + (fmtDate(t.nextRun || t.at) || "—")}</small></span>
               <button className="ib" onClick={() => removeTask(t)} aria-label={"Премахни " + t.title}><Icon n="x" /></button></div>
-          )) : <div className="dot-empty">Още не следи нищо. Добавете в „Планирани“ или помолете {nm} в разговора.</div>}
+          )) : null}
+          {watchers.length ? watchers.map((w) => (
+            <div key={w.id} className="dot-row"><Icon n="clock" /><span className="tx"><b>{w.kind || w.source || "наблюдение"}</b>
+              <small>{w.enabled === false ? "Спряно" : "Облачно наблюдение · " + (w.timezone || "Europe/Sofia")}</small></span>
+              <button className="ib" onClick={() => removeWatcher(w)} aria-label={"Премахни " + (w.kind || w.id)}><Icon n="x" /></button></div>
+          )) : null}
+          {!watching.length && !watchers.length ? <div className="dot-empty">Още не следи нищо. Добавете в „Планирани“ или помолете {nm} в разговора.</div> : null}
           <div className="sec-h mt">Готово</div>
           {done.length ? done.map(row) : <div className="dot-empty">Задачите, които {nm} свърши, ще са тук.</div>}
         </div>
@@ -217,7 +248,7 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
       ) : tab === "sched" ? (
         <div className="dot-custom">
           <div className="sec-h">Планирани задачи</div>
-          <p className="dot-p">{nm} сам ги пуска по график; резултатът идва в „Активност“ и в чатовете. Работят, докато Тед е отворен.</p>
+          <p className="dot-p">{nm} сам ги пуска по график в облака; резултатът идва в „Активност“ и в чатовете. Облачните рутини работят 24/7, включително когато Тед е затворен.</p>
           {PRESETS.map((p) => {
             const have = watching.find((t) => t.title === p.title);
             return (
@@ -236,16 +267,8 @@ export default function DotPage({ dot, chats, busy, onUpdate, onMessage, onCompu
           <div className="dot-btns"><button className="b sm wine" onClick={() => { onUpdate({ behavior: beh.trim() }); toast("Поведението на " + nm + " е запазено."); }} disabled={(d.behavior || "") === beh.trim()} data-testid="dot-behavior-save">Запази</button></div>
 
           <div className="sec-h mt">Правила</div>
-          <p className="dot-p">Как {nm} да постъпва при конкретни действия. Вградените защити остават – правилата не ги заобикалят.</p>
-          {rules.map((r, i) => (
-            <div key={i} className="dot-row"><Icon n="shield" /><span className="tx"><b>{r.text}</b><small>{(RULE_KINDS.find((k) => k[0] === r.kind) || RULE_KINDS[2])[1]}</small></span>
-              <button className="ib" onClick={() => onUpdate({ rules: rules.filter((_, j) => j !== i) })} aria-label={"Изтрий правилото " + r.text}><Icon n="trash" /></button></div>
-          ))}
-          <form className="dot-rule" onSubmit={(e) => { e.preventDefault(); const t = ruleText.trim(); if (!t) return; onUpdate({ rules: [...rules, { text: t.slice(0, 160), kind: ruleKind }].slice(0, 20) }); setRuleText(""); toast("Правилото е добавено."); }}>
-            <input className="inp" value={ruleText} onChange={(e) => setRuleText(e.target.value)} maxLength={160} placeholder="Действие, напр. „Изпращане на имейл до клиент“" data-testid="dot-rule-text" />
-            <select className="inp" value={ruleKind} onChange={(e) => setRuleKind(e.target.value)} aria-label="Как да постъпва">{RULE_KINDS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
-            <button className="b sm wine" type="submit" disabled={!ruleText.trim()}>Добави правило</button>
-          </form>
+          <p className="dot-p">Как {nm} да постъпва при конкретни действия. Вградените защити остават – правилата не ги заобикалят. Сървърът прилага същите правила преди всеки tool call.</p>
+          <RulesSettings rules={rules} toast={toast} onChange={(next) => onUpdate({ rules: next })} />
 
           <div className="sec-h mt">Компютър</div>
           <p className="dot-p">Кога {nm} да ползва облачния браузър и как да се представя пред сайтовете.</p>

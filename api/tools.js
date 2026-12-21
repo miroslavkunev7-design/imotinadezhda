@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -26289,8 +26290,8 @@ function rentalYield(price, monthlyRent, annualCosts = 0) {
 }
 
 // src/nd-tools.ts
-var URL2 = process.env.ND_SUPABASE_URL || "https://hyvwfsmjbaynozceookv.supabase.co";
-var KEY = process.env.ND_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+var URL2 = SBENV.url();
+var KEY = SBENV.anon();
 var ToolError = class extends Error {
   constructor(m, status = 400) {
     super(m);
@@ -26663,6 +26664,69 @@ async function handler(req, res) {
     res.end(JSON.stringify(body2));
   };
   if (req.method === "OPTIONS") return send({}, 204);
+  /* Preserve exact request bytes for GitHub webhook HMAC before any JSON parse. */
+  if (/[?&]action=(github_webhook|webhook_ingest|channel_inbound|slack_events|teams_events|email_inbound|sms_inbound|device_heartbeat|device_poll|device_result|device_pair)(?:&|$)/.test(req.url || "") && req.rawBody == null && req.readableEnded !== true) {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    req.rawBody = Buffer.concat(chunks);
+    if (req.rawBody.length) {
+      try { req.body = JSON.parse(req.rawBody.toString("utf8")); } catch (e) { req.body = req.rawBody.toString("utf8"); }
+    }
+  }
+  /* Stage 05: marketplace / connectors / OAuth / skills on the existing Hobby function. */
+  try {
+    const GWHTTP = require("./_gateway-http.js");
+    if (GWHTTP.matchesToolsAction(req)) return GWHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the gateway module is unavailable */ }
+  /* Stage 06: rules / vault / audit / draft_message on the same Hobby function. */
+  try {
+    const SHTTP = require("./_safety-http.js");
+    if (SHTTP.matchesToolsAction(req)) return SHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the safety module is unavailable */ }
+  /* Stage 07: Gmail / Calendar / Drive / GitHub / Notion on the same Hobby function. */
+  try {
+    const CHTTP = require("./_connectors-http.js");
+    if (CHTTP.matchesToolsAction(req)) return CHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the connectors module is unavailable */ }
+  /* Stage 08: Cloud Computer / browser / takeover on the same Hobby function. */
+  try {
+    const SBHTTP = require("./_sandbox-http.js");
+    if (SBHTTP.matchesToolsAction(req)) return SBHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the sandbox module is unavailable */ }
+  /* Stage 09: subagents / coding runner / teammates on the same Hobby function. */
+  try {
+    const SAHTTP = require("./_subagents-http.js");
+    if (SAHTTP.matchesToolsAction(req)) return SAHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the subagent module is unavailable */ }
+  /* Stage 10: cron routines, watchers, verified webhooks on the same Hobby function. */
+  try {
+    const RHTTP = require("./_routines-http.js");
+    if (RHTTP.matchesToolsAction(req)) return RHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the routines module is unavailable */ }
+  /* Stage 11: Slack / Teams / email / push / SMS / widget on the same Hobby function. */
+  try {
+    const CHN = require("./_channels-http.js");
+    if (CHN.matchesToolsAction(req)) return CHN.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the channels module is unavailable */ }
+  /* Stage 12: realtime voice, phone, meetings, memos on the same Hobby function. */
+  try {
+    const VHTTP = require("./_voice-http.js");
+    if (VHTTP.matchesToolsAction(req)) return VHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the voice module is unavailable */ }
+  /* Stage 13: collaborative pages, live canvases, rich cards on the same Hobby function. */
+  try {
+    const PAGESHTTP = require("./_pages-http.js");
+    if (PAGESHTTP.matchesToolsAction(req)) return PAGESHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the pages module is unavailable */ }
+  try {
+    const CARDSHTTP = require("./_cards-http.js");
+    if (CARDSHTTP.matchesToolsAction(req)) return CARDSHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the cards module is unavailable */ }
+  /* Stage 14: desktop daemon, mobile bridge, onboarding on the same Hobby function. */
+  try {
+    const DEVHTTP = require("./_devices-http.js");
+    if (DEVHTTP.matchesToolsAction(req)) return DEVHTTP.handle(req, res);
+  } catch (e) { /* keep CRM tools path if the devices module is unavailable */ }
   /* TASK-007: защитени планове и панорами – /plan/unit/<id>, /plan/floor/<id>, /pano/<unit>/<n>; статусът се проверява при всяко отваряне */
   if (req.method === "GET" && /[?&](plan|pano|model)=/.test(req.url || "")) {
     if (NC) return NC.publicFile(req, res);
@@ -26696,6 +26760,16 @@ async function handler(req, res) {
   if (ue || !u?.user) return send({ ok: false, error: "Invalid or expired token" }, 401);
   const { data: staff } = await sb.rpc("nd_is_staff");
   if (!staff) return send({ ok: false, error: "This account has no CRM access" }, 403);
+  try {
+    const SAFETY = require("../packages/safety/index.js");
+    const tenant = await require("./_tenant-auth.js").resolve(token).catch(() => null);
+    const hit = SAFETY.rateLimit.check({ tenantId: (tenant && tenant.tenantId) || "crm", userId: u.user.id, bucket: "tools" });
+    if (!hit.ok) {
+      res.statusCode = 429;
+      res.setHeader("Retry-After", String(hit.retryAfter || 1));
+      return send({ ok: false, error: "rate_limited", retryAfter: hit.retryAfter }, 429);
+    }
+  } catch (e) { /* rate limit must not take down live CRM tools */ }
   let body;
   try {
     body = await readBody(req);
@@ -26708,14 +26782,32 @@ async function handler(req, res) {
   if (!parsed.success) return send({ ok: false, error: "Invalid input", issues: parsed.error.issues }, 400);
   const t0 = Date.now(), toolName = String(body.tool);
   try {
+    const SAFETY = (() => { try { return require("../packages/safety/index.js"); } catch (e) { return null; } })();
+    const tenant = SAFETY ? await require("./_tenant-auth.js").resolve(token).catch(() => null) : null;
+    const sctx = SAFETY && tenant && tenant.user ? { tenantId: tenant.tenantId, userId: tenant.user.id } : null;
+    /* Ted Dot enforcement: live CRM keeps confirm=true / email.preview. Guard only when the client opts in. */
+    if (SAFETY && sctx && (body.ted_safety === true || body.approvalId)) {
+      const guarded = await SAFETY.guard(sctx, { tool: toolName, args: parsed.data, approvalId: body.approvalId, approved: body.approved });
+      if (!guarded.ok) {
+        if (TED) TED.audit(sb, u.user, toolName, false, Date.now() - t0, guarded.error || "approval_required");
+        return send(SAFETY.redact({ ok: false, error: guarded.error, needs_approval: !!guarded.needs_approval, approval: guarded.approval, card: guarded.card, decision: guarded.decision }), guarded.rejected_final ? 403 : 409);
+      }
+    } else if (SAFETY && sctx) {
+      await SAFETY.audit(sctx, { action: "crm_tool", target: toolName, decision: "compat", payload: parsed.data }).catch(() => null);
+    }
     const result = await tool.run({ sb, userId: u.user.id, user: u.user, token }, parsed.data);
-    if (TED) TED.audit(sb, u.user, toolName, true, Date.now() - t0, JSON.stringify(parsed.data).slice(0, 200));
-    return send({ ok: true, result });
+    if (TED) TED.audit(sb, u.user, toolName, true, Date.now() - t0, JSON.stringify(SAFETY ? SAFETY.redact(parsed.data) : parsed.data).slice(0, 200));
+    let out = result;
+    if (SAFETY && /^(analyze_image|analyze_document)$/.test(toolName) && result && typeof result === "object") {
+      out = Object.assign({}, result, { untrusted: SAFETY.fence("ocr:" + toolName, JSON.stringify(result).slice(0, 8000)) });
+    }
+    return send({ ok: true, result: SAFETY ? SAFETY.redact(out) : out });
   } catch (e) {
     const status = e instanceof ToolError || (e && typeof e.status === "number") ? e.status : 500;
-    if (TED) TED.audit(sb, u.user, toolName, false, Date.now() - t0, (e && e.message) || String(e));
+    const SAFETY = (() => { try { return require("../packages/safety/index.js"); } catch (err) { return null; } })();
+    if (TED) TED.audit(sb, u.user, toolName, false, Date.now() - t0, SAFETY ? SAFETY.redact((e && e.message) || String(e)) : ((e && e.message) || String(e)));
     await require("./_monitor.js").report({ event: "tool_error", errorCode: "tool_" + toolName, endpoint: "/api/tools", requestId: String(req.headers["x-vercel-id"] || "") }).catch(() => null);
-    return send({ ok: false, error: e instanceof Error ? e.message : String(e) }, status);
+    return send({ ok: false, error: SAFETY ? SAFETY.redact(e instanceof Error ? e.message : String(e)) : (e instanceof Error ? e.message : String(e)) }, status);
   }
 }
 // Annotate the CommonJS export names for ESM import in node:

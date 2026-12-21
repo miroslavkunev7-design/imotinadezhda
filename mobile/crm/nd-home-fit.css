@@ -1,73 +1,116 @@
-/* Dashboard sizing depends on the final panel metrics in the same frame. */
+/* Начало. --cq е един екранен пиксел в координатите на платното.
+   Редовете участват в потока, за да останат достъпни и при повече текст. */
 @layer nh-mast {
-  @media screen and (prefers-reduced-motion: reduce) {
-    .nd-dashboard #canvas :is([data-row], [data-row] *, .v3-glass) {transition-duration:0s!important}
+@media screen {
+  html body.nd-dashboard.crm-shell #stage > #canvas {
+    --px:var(--cq,1px);
+    --s:clamp(calc(.86 * var(--px)),2.625px,calc(1.34 * var(--px)));
+    --rim:max(1px,var(--px));
+    --round:calc(15 * var(--s));
+    --lift:calc(15 * var(--s));
+    --space:calc(10 * var(--s));
+    --wine:#340512;
+    --honey:#ffdb9b;
+    --paper:#fff3dc;
+    --narrow:NCCondensed,"Roboto Condensed Local","Arial Narrow",sans-serif;
+    --satin:
+      radial-gradient(ellipse 75% 34% at 24% 121%,transparent 51%,#e5556712 68%,#ffb29122 78%,#cc46600b 88%,transparent),
+      radial-gradient(ellipse 65% 29% at 79% 77%,#a7204e59,transparent 83%),
+      linear-gradient(118deg,transparent 38%,#ff91880c 49%,#ffae8e0f 51%,transparent 58%,#16001528 80%,transparent),
+      radial-gradient(ellipse 66% 40% at 18% 110%,transparent 42%,#c8656d16 60%,#ffb6a516 71%,#a23e5111 82%,transparent 97%),
+      radial-gradient(ellipse 99% 54% at 95% 47%,transparent 54%,#ed908d0d 68%,#ffae9b20 74%,#c9455d16 80%,transparent 96%),
+      linear-gradient(119deg,#330410 1%,#60091f 21%,#770d2a 33%,#530518 47%,#380412 60%,#520719 77%,#30030e 100%);
+    display:grid!important;
+    box-sizing:border-box!important;
+    gap:var(--space)!important;
+    padding:var(--crm-height,400px) var(--space) calc(16 * var(--s))!important;
+    height:auto!important;
+    background:
+      radial-gradient(ellipse 85% 47% at 92% 23%,#78183285,transparent),
+      linear-gradient(180deg,#390714 12%,#27040e 68%,#370512)!important;
+    & > .v3-glass {display:none!important}
+    & > [data-row] {
+      position:relative!important;inset:auto!important;
+      width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;
+      margin:0!important;translate:none!important;align-self:stretch!important;
+      z-index:2!important;
+    }
+    /* Продължаваме снимката под горния ред, без да покриваме датата. */
+    & > #top {
+      height:calc(var(--crm-height,400px) + var(--lift))!important;z-index:1!important;
+      --fade:linear-gradient(to bottom,#000 calc(100% - var(--lift) * 1.15),transparent);
+      mask-image:var(--fade)!important;-webkit-mask-image:var(--fade)!important;
+      background:linear-gradient(180deg,transparent calc(100% - var(--lift) * 2.4),#380613da),
+                 var(--nh-banner) center 38% / var(--banner-size,cover) no-repeat,#49091d!important;
+    }
+    & > #top .nh-caption {top:calc(.38 * var(--crm-height))!important}
+    & > #top .nh-caption .hero-sub {max-width:100%!important}
+    & > #top .nh-caption .nd-greet {overflow:hidden!important;white-space:nowrap!important;text-overflow:ellipsis}
+    & > button.tile[data-row] {min-height:calc(136 * var(--s))!important}
   }
-  @media screen {
-    /* Keep the calendar and recent entries aligned with the full width of the summary. */
-    html.desk .nd-dashboard #canvas .panel:is([data-row="5"],[data-row="6"]) {
-      padding-right:30px!important;
+  html:not(.desk) body.nd-dashboard.crm-shell #stage {
+    height:auto!important;
+    padding-bottom:calc(var(--nc-dock-h,62px) + var(--sat,0px))!important;
+    & > #canvas {
+      position:relative!important;
+      grid-template-columns:repeat(2,minmax(0,1fr))!important;
+      grid-auto-rows:max-content!important;
+      align-content:start!important;
+      & > .panel {grid-column:1/-1!important}
+      & > button.tile[data-row] {min-height:clamp(calc(116 * var(--px)),356px,max(295px,calc(260 * var(--px))))!important}
     }
-    .nd-dashboard #canvas .datepill {width:auto!important;min-width:247px!important}
-    .nd-dashboard #canvas .datepill #today {white-space:nowrap}
-    /* The shared date picker wraps the transparent input. The button already has a date label. */
-    .nd-dashboard #canvas .datepill > .nd-dw {position:absolute!important;inset:0!important}
-    .nd-dashboard #canvas .datepill .nd-dv {display:none!important}
-    .nd-dashboard #canvas .ev .c:not(:empty) {display:block!important;width:190px!important;margin-left:12px;font-family:NCCondensed,Arial,sans-serif!important}
-    .nd-dashboard #canvas .ev :is(.t,.c):empty {display:none!important}
-    /* --cq accounts for the shared canvas zoom, also in split view. */
-    .nd-dashboard #canvas > .tile h3 {font-size:clamp(8.2cqw,calc(16 * var(--cq,1px)),47px)!important}
-    .nd-dashboard #canvas .panel :is(.qa,.metric span) {
-      font-size:clamp(24px,calc(12 * var(--cq,1px)),25px)!important;
-      font-family:NCCondensed,Arial,sans-serif!important;
-    }
-    .nd-dashboard #canvas .panel .qa-row {gap:10px!important}
-    .nd-dashboard #canvas .panel .qa {letter-spacing:-.3px!important;white-space:nowrap!important}
-    .nd-dashboard #canvas .panel .metric b {line-height:1.13!important}
-    .nd-dashboard #canvas .panel .metric span {white-space:normal!important}
-    html:not(.desk) .nd-dashboard #canvas .panel :is(.act .tx b,.ev .n) {
-      font:700 clamp(24px,calc(12 * var(--cq,1px)),27px)/1 NCCondensed,Arial,sans-serif!important;
-    }
-    html:not(.desk) .nd-dashboard #canvas .panel .daycard {height:90px!important}
-    html:not(.desk) .nd-dashboard #canvas > .tile p {
-      font-size:clamp(5.3cqw,calc(11 * var(--cq,1px)),31px)!important;
-      font-family:NCCondensed,Arial,sans-serif!important;
-    }
-    /* A broad viewport can be very short. Fit columns to the usable width,
-       keep rows intrinsic and let #stage scroll if the content is taller. */
-    html.desk .nd-dashboard #stage > #canvas {
-      display:grid!important;
-      grid-template-columns:repeat(4,minmax(0,1fr));
-      grid-template-rows:repeat(2,minmax(min-content,1fr)) auto;
-      gap:16px 22px;
-      padding:calc(var(--crm-height,400px) + 30px) 25px 32px!important;
-      height:auto!important;min-height:100%!important;
-    }
-    html.desk .nd-dashboard #canvas > .v3-glass {
-      inset:calc(var(--crm-height,400px) + 8px) 4px 10px!important;width:auto!important;height:auto!important;
-    }
-    html.desk .nd-dashboard #canvas > [data-row] {
-      position:relative!important;inset:auto!important;min-width:0!important;
-      width:auto!important;height:auto!important;min-height:initial!important;
-    }
-    html.desk .nd-dashboard #canvas > .tile {min-height:210px!important}
-    html.desk .nd-dashboard #canvas > .tile[data-row="1"] {grid-row:1}
-    html.desk .nd-dashboard #canvas > .tile[data-row="2"] {grid-row:2}
-    html.desk .nd-dashboard #canvas > .panel {grid-column:3/5}
-    html.desk .nd-dashboard #canvas > .panel[data-row="3"] {grid-column:1/3;grid-row:3}
-    html.desk .nd-dashboard #canvas > .panel[data-row="4"] {grid-row:1}
-    html.desk .nd-dashboard #canvas > .panel[data-row="5"] {grid-row:2}
-    html.desk .nd-dashboard #canvas > .panel[data-row="6"] {grid-row:3}
-    html.desk .nd-dashboard #canvas .panel[data-row="5"] {
-      align-content:stretch;
-      grid-template-rows:repeat(2,minmax(56px,1fr));
-    }
-    html.desk .nd-dashboard #canvas .ev {height:auto!important;min-height:56px}
-    html.desk .nd-dashboard #canvas .ev .n {
-      display:-webkit-box;white-space:normal!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-      overflow-wrap:anywhere;line-height:1.04!important;
-    }
-    html.desk .nd-dashboard #canvas :is(.qa-row,.metrics) {flex:1}
-    html.desk .nd-dashboard #canvas .qa {height:auto!important;min-height:94px}
   }
+  html.desk body.nd-dashboard.crm-shell #stage > #canvas {
+    --s:clamp(var(--px),1.85px,calc(1.42 * var(--px)));
+    --space:calc(13 * var(--s));
+    --lift:calc(21 * var(--s));
+    grid-template-columns:repeat(2,minmax(0,1.08fr)) repeat(2,minmax(0,1fr))!important;
+    grid-template-rows:repeat(2,minmax(min-content,1fr)) auto!important;
+    min-height:100%!important;
+    & > button.tile[data-row] {min-height:max(374px,calc(166 * var(--px)))!important}
+    & > .tile[data-row="1"] {grid-row:1}
+    & > .tile[data-row="2"] {grid-row:2}
+    & > .panel {grid-column:3/5}
+    & > .panel[data-row="3"] {grid-column:1/3;grid-row:3}
+    & > .panel[data-row="4"] {grid-row:1}
+    & > .panel[data-row="5"] {grid-row:2}
+    & > .panel[data-row="6"] {grid-row:3}
+  }
+}
+@media screen and (max-width:599px) and (orientation:portrait),
+       screen and (max-width:599px) and (min-height:521px) {
+  html body.nd-dashboard.crm-shell #stage #canvas > #top {--banner-size:100% 100%}
+  html body.nd-dashboard.crm-shell #stage #canvas > #top .nh-caption {
+    top:calc(.65 * var(--crm-height))!important;
+    width:73%!important;
+    &::before {left:-10%!important}
+  }
+}
+@media screen and (max-width:830px) and (min-width:600px),
+       screen and (max-height:520px) and (orientation:landscape) {
+  html body.nd-dashboard.crm-shell #stage #canvas > #top {
+    --lift:calc(11 * var(--px));
+    --banner-size:100% 100%;
+    & .nh-caption {top:calc(.28 * var(--crm-height))!important}
+    & .nh-caption .hero-title {font-size:calc(.236 * var(--crm-height))!important}
+    & .nd-head-nc {top:calc(var(--nh-y) + var(--nh-btn) + var(--px) * 2)!important}
+  }
+}
+/* При превъртане бутонът за Тед остава в снимката, далеч от формите. */
+@media screen {
+  html:not(.rail) body.nd-dashboard.crm-shell > .nda-fab {
+    --ted:clamp(42px,14vw,60px);
+    position:absolute!important;
+    top:calc(var(--sat,0px) + var(--nh-edge,41.9vw) - var(--ted) - 7px)!important;
+    right:14px!important;bottom:auto!important;
+    width:var(--ted)!important;height:var(--ted)!important;
+    & img {width:70%!important;height:70%!important}
+  }
+}
+@media screen and (min-width:600px),screen and (orientation:landscape) and (max-height:520px) {
+  html:not(.rail) body.nd-dashboard.crm-shell > .nda-fab {
+    --ted:clamp(38px,calc(var(--nh-edge) * .44),54px);
+    right:max(190px,21vw)!important;
+  }
+}
 }

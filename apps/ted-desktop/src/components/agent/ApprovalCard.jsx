@@ -42,13 +42,14 @@ export default function ApprovalCard({ approval, onDecide, busy }) {
         {(kind === "crm_write" || kind === "web") && ap.allowAll ? <button className="b" data-testid="ap-allow-all" disabled={busy} onClick={() => decide("allow_all")}>{kind === "web" ? "Разреши всички адреси до края на отговора" : "Разреши всички в този отговор"}</button> : null}
         <button className="b" disabled={busy} onClick={() => decide("deny")}><Icon n="x" />Откажи</button>
       </div>
+      {ap.state ? <div className="note" data-testid="approval-state">Състояние: {String(ap.state)}{ap.expires_at || ap.expiresAt ? " · изтича " + String(ap.expires_at || ap.expiresAt) : ""}</div> : null}
       <div className="note">
         {kind === "confirm" ? "След „Разреши“ Windows ще покаже още едно потвърждение с точното действие. "
           : kind === "video" ? "Започва се само с този бутон. Вече започнати части на сървъра може да се таксуват и при спиране. "
             : kind === "web" ? (strict ? "Нищо не е изпратено. В адреса или търсенето има лични данни, които не сте написали вие – проверете ги. "
               : "Нищо не е изпратено. Адресът е съставен от ChatGPT, а в чата има данни от CRM или файлове – проверете го. ")
               : "Чака вашето решение – нищо не е променено. "}
-        Без отговор до 10 минути = отказ.
+        {ap.fromDb || ap.state ? "Без отговор до 20 минути = изтичане." : "Без отговор до 10 минути = отказ."}
       </div>
     </div>
   );

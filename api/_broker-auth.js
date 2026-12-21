@@ -1,7 +1,8 @@
+const SBENV = require("./_supabase-env.js");
 /* Resolve phone login on the server; never disclose account existence or passwords. */
 'use strict';
-const URL='https://hyvwfsmjbaynozceookv.supabase.co';
-const KEY='sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni';
+const URL=SBENV.url();
+const KEY=SBENV.anon();
 const limits=new Map();
 function phone(v){let d=String(v||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(/^0[89]\d{8}$/.test(d))d='359'+d.slice(1);else if(/^[89]\d{8}$/.test(d))d='359'+d;return /^\d{10,15}$/.test(d)?d:'';}
 async function resolve(identifier,H){
@@ -35,9 +36,16 @@ module.exports=async(req,res)=>{
   if(token&&chat)await fetch('https://api.telegram.org/bot'+token+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:'Заявка за възстановяване на парола\nВъведен телефон/имейл: '+identifier+'\n'+new Date().toISOString()+'\nТова е заявка, не потвърдена смяна на парола.'}),signal:AbortSignal.timeout(4000)}).catch(()=>null);
   return send(200,generic);
  }
- if(!email||!b.password)return send(401,{error:'Грешен телефон/имейл или парола.'});
+ if(!email||!b.password)return send(401,{error:'Грешен имейл, телефон или парола.'});
  const r=await fetch(URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password:String(b.password)})});const j=await r.json();
- if(!r.ok)return send(r.status===429?429:401,{error:'Грешен телефон/имейл или парола.'});
+ if(r.status===429)return send(429,{error:'Твърде много опити. Опитайте отново по-късно.'});
+ if(!r.ok){
+  // Supabase password errors are intentionally indistinguishable per account.
+  // Never label a failed project connection as an incorrect password.
+  if(r.status===400||r.status===422||j?.error_code==='invalid_credentials')return send(401,{error:'Грешен имейл, телефон или парола.'});
+  return send(502,{error:'Услугата за вход временно не е достъпна. Опитайте отново.'});
+ }
+ if(!j?.access_token||!j?.refresh_token)return send(502,{error:'Неуспешна връзка с услугата за вход.'});
  return send(200,{ok:true,access_token:j.access_token,refresh_token:j.refresh_token});
  }catch(e){return send(502,{error:'Няма връзка със сървъра. Опитайте отново.'});}
 };

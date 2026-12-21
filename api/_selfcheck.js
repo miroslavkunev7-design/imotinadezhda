@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // Еднократна сървърна проверка на Тед. Не връща тайни, подписани адреси, аудио или клиентски данни.
 // Сигналът към webhook е само event=automation_connectivity_test (без поправка).
 "use strict";
@@ -7,7 +8,7 @@ const GEM = require("./_gem.js");
 const TED = require("./_ted-skills.js");
 const MON = require("./_monitor.js");
 
-const SB = "https://hyvwfsmjbaynozceookv.supabase.co";
+const SB = SBENV.url();
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 function scrub(s) {
@@ -21,7 +22,7 @@ function send(res, status, body) {
   res.setHeader("Cache-Control", "no-store");
   res.end(JSON.stringify(body));
 }
-const PUB = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const PUB = SBENV.anon();
 function sameSecret(given, expected) {
   if (typeof given !== "string" || typeof expected !== "string" || !expected || !given) return false;
   const a = crypto.createHash("sha256").update(given, "utf8").digest();

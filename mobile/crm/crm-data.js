@@ -138,8 +138,8 @@
       box = document.createElement("div");
       box.className = "nd-auth"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Вход в CRM");
       box.innerHTML =
-        '<form class="nd-card" novalidate><img src="assets/logo-v2.png" width="1174" height="610" alt="Недвижими имоти Надежда"><h2>Вход в CRM</h2><p class="s">Влезте с телефона (или имейла) и паролата си</p>' +
-        '<label for="nd-em">Телефон или имейл</label><input id="nd-em" type="text" inputmode="email" autocomplete="username" placeholder="0888 123 456" required>' +
+        '<form class="nd-card" novalidate><img src="assets/logo-v2.png" width="1174" height="610" alt="Недвижими имоти Надежда"><h2>Вход в CRM</h2><p class="s">Влезте с имейла и паролата си</p>' +
+        '<label for="nd-em">Имейл или телефон</label><input id="nd-em" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ime@example.com" required>' +
         '<label for="nd-pw">Парола</label><input id="nd-pw" type="password" autocomplete="current-password" required>' +
         '<div class="nd-apps"><span>Изтегли приложението</span><div class="row">' +
         '<div><button type="button" class="app" data-app="ios" aria-label="Изтегли за iOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c-.03-2.7 2.2-4 2.3-4.07-1.26-1.84-3.21-2.09-3.9-2.12-1.66-.17-3.24.98-4.08.98-.85 0-2.14-.96-3.52-.93-1.81.03-3.48 1.05-4.41 2.67-1.88 3.26-.48 8.08 1.35 10.73.9 1.29 1.96 2.75 3.36 2.7 1.35-.05 1.86-.87 3.49-.87 1.63 0 2.09.87 3.52.84 1.45-.02 2.37-1.32 3.26-2.62 1.03-1.5 1.45-2.95 1.47-3.03-.03-.01-2.82-1.08-2.84-4.28zM13.7 4.7c.74-.9 1.24-2.15 1.1-3.4-1.07.04-2.36.71-3.13 1.61-.69.79-1.29 2.07-1.13 3.3 1.19.09 2.41-.61 3.16-1.51z"/></svg></button><small>iOS</small></div>' +
@@ -168,7 +168,7 @@
       function setMode(m) {
         mode = m; err.textContent = "";
         b.querySelector("h2").textContent = m === "login" ? "Вход в CRM" : "Регистрация на брокер";
-        b.querySelector("p.s").textContent = m === "login" ? "Влезте с телефона (или имейла) и паролата си" : m === "code" ? "Въведете кодовото изречение на агенцията" : m === "otp" ? (pend && pend.via === "manager" ? "Кодът за потвърждение е изпратен на управителя – поискайте го от него и го въведете тук." : "Изпратихме 6-цифрен код за потвърждение. Въведете го, за да активирате профила.") : "Двете имена, телефонен номер и парола – после въвеждате кода за потвърждение";
+        b.querySelector("p.s").textContent = m === "login" ? "Влезте с имейла и паролата си" : m === "code" ? "Въведете кодовото изречение на агенцията" : m === "otp" ? (pend && pend.via === "manager" ? "Кодът за потвърждение е изпратен на управителя – поискайте го от него и го въведете тук." : "Изпратихме 6-цифрен код за потвърждение. Въведете го, за да активирате профила.") : "Двете имена, телефонен номер и парола – после въвеждате кода за потвърждение";
         reg.hidden = m === "login"; reg2.hidden = m !== "form"; otpBox.hidden = m !== "otp"; b.querySelector(".nd-apps").hidden = m !== "login";
         b.querySelector('label[for="nd-em"]').hidden = b.querySelector("#nd-em").hidden = m !== "login";
         b.querySelector('label[for="nd-pw"]').hidden = b.querySelector("#nd-pw").hidden = m !== "login";
@@ -196,7 +196,7 @@
             if (!j.ok) { btn.disabled = false; err.textContent = j.error || "Грешен код."; return; }
             return client().auth.signInWithPassword({ email: j.login, password: pend.pw }).then(function (r) {
               btn.disabled = false;
-              if (r.error) { setMode("login"); b.querySelector("#nd-em").value = pend.phoneRaw; err.textContent = "Профилът е активен – влезте с телефона и паролата си."; return; }
+              if (r.error) { setMode("login"); b.querySelector("#nd-em").value = pend.email || pend.phoneRaw; err.textContent = "Профилът е активен. Въведете паролата си за вход."; return; }
               say("Профилът е активен – добре дошли!"); session = r.data.session; b.hidden = true; pend.pw = null; ok(session);
               /* веднага показваме новия профил в „Брокери“ */
               if (j.broker_id) setTimeout(function () { var u = "crm-brokeri.html#" + j.broker_id; if (window.goTo) window.goTo(u); else location.href = u; }, 600);
@@ -214,19 +214,19 @@
           fetch("/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "start", code: b.querySelector("#nd-code").value.trim(), name: name, phone: phone, email: b.querySelector("#nd-regemail").value.trim(), title: title, password: pw }) }).then(function (r) { return r.json(); }).then(function (j) {
             btn.disabled = false;
             if (!j.id) { err.textContent = j.error || "Регистрацията не успя."; return; }
-            pend = { id: j.id, phone: j.phone, pw: pw, phoneRaw: phone, via: j.via };
+            pend = { id: j.id, phone: j.phone, pw: pw, phoneRaw: phone, email: b.querySelector("#nd-regemail").value.trim(), via: j.via };
             setMode("otp"); resendIn(45);
             if (!j.ok) err.textContent = j.error || "Кодът не можа да се изпрати – натиснете „Изпрати нов код“.";
           }).catch(function () { btn.disabled = false; err.textContent = "Няма връзка със сървъра."; });
           return;
         }
         var login = em.indexOf("@") > 0 ? em : phoneLogin(em);
-        if (!login || (em.indexOf("@") > 0 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))) { err.textContent = "Въведете телефонния си номер (или имейл)."; return; }
+        if (!login || (em.indexOf("@") > 0 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))) { err.textContent = "Въведете валиден имейл или телефонен номер."; return; }
         if (!pw) { err.textContent = "Въведете парола."; return; }
         btn.disabled = true; err.textContent = "";
         fetch("/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({action:"auth-login", identifier:em, password:pw}) }).then(function(r){return r.json();}).then(function(j){ if(!j.ok)return {error:{message:j.error||"Неуспешен вход."}};return client().auth.setSession({access_token:j.access_token,refresh_token:j.refresh_token}); }).catch(function(){return {error:{message:"Няма връзка със сървъра."}};}).then(function (r) {
           btn.disabled = false;
-          if (r.error) { err.textContent = /invalid/i.test(r.error.message) ? "Грешен телефон/имейл или парола." : /not confirmed/i.test(r.error.message) ? "Имейлът не е потвърден – използвайте „Забравена парола“ или регистрацията с кодовото изречение." : r.error.message; return; }
+          if (r.error) { err.textContent = /invalid/i.test(r.error.message) ? "Грешен имейл, телефон или парола." : /not confirmed/i.test(r.error.message) ? "Имейлът не е потвърден – използвайте „Забравена парола“ или регистрацията с кодовото изречение." : r.error.message; return; }
           session = r.data.session; b.hidden = true; ok(session);
         });
       };
@@ -236,7 +236,7 @@
       };
       b.querySelector("[data-reset]").onclick = function () {
         var em = b.querySelector("#nd-em").value.trim();
-        if (!em) { err.textContent = "Въведете телефон или имейл и натиснете отново."; return; }
+        if (!em) { err.textContent = "Въведете имейл или телефон и натиснете отново."; return; }
         err.textContent = "Изпращаме заявката…";
         fetch("/api/register", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"auth-reset",identifier:em})}).then(function(r){return r.json();}).then(function(j){err.textContent=j.message||j.error||"Опитайте отново.";}).catch(function(){err.textContent="Няма връзка със сървъра.";});
       };

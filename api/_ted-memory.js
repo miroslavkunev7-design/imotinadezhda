@@ -1,9 +1,11 @@
+const SBENV = require("./_supabase-env.js");
 // Памет на Тед: дългосрочни факти за брокера/агенцията + „казуси“ (проекти) с неограничена история.
 // Таблици: nd_ted_cases (казуси), nd_ted_memory (съобщения, факти, резюмета). Всичко минава през token-а на служителя (RLS).
 // Контекст за всеки отговор: факти (до 60) + данни за казуса + последните съобщения + по-стари съобщения по ключови думи (retrieval).
 "use strict";
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const ENGINE = (() => { try { return require("../packages/memory/index.js"); } catch (e) { return null; } })();
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const RECENT = 24, RELATED = 10, FACTS = 60, SUMMARY_EVERY = 24;
 const H = (token, extra) => Object.assign({ apikey: SB_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" }, extra || {});
 async function q(token, path, init) {
@@ -18,8 +20,8 @@ const STOP = /^(и|в|на|за|от|с|със|да|не|се|по|до|при|�
 function keywords(text, n) { const seen = {}; return String(text || "").toLocaleLowerCase("bg").replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.test(w) && !seen[w] && (seen[w] = 1)).sort((a, b) => b.length - a.length).slice(0, n || 4); }
 const missing = (e) => e && (e.status === 404 || /relation .* does not exist|Could not find the table/i.test(e.message || ""));
 
-async function load(token, userId, caseId, question) {
-  const out = { facts: [], kase: null, recent: [], related: [], enabled: true };
+async function load(token, userId, caseId, question, tenantId) {
+  const out = { facts: [], kase: null, recent: [], related: [], enabled: true, profile: "" };
   try {
     out.facts = (await q(token, "nd_ted_memory?select=id,content,created_at&kind=eq.fact&case_id=is.null&order=created_at.desc&limit=" + FACTS)) || [];
     if (caseId) {
@@ -37,12 +39,29 @@ async function load(token, userId, caseId, question) {
       out.related = ((await q(token, "nd_ted_memory?select=id,role,content,created_at,kind&kind=in.(message,summary)&" + scope + "&" + or + "&order=created_at.desc&limit=" + (RELATED + RECENT))) || []).filter((m) => !skip.has(m.id)).slice(0, RELATED).reverse();
     }
   } catch (e) { if (missing(e)) out.enabled = false; else console.error("ted memory load", e.message); }
+  if (ENGINE && tenantId) {
+    try {
+      const ctx = { token, tenantId, userId, forceLocalEmbed: !process.env.OPENAI_API_KEY };
+      out.profile = await ENGINE.profilePrompt(ctx);
+      if (question) {
+        const hits = await ENGINE.searchMemories(ctx, question, { limit: 6 }).catch(() => []);
+        if (hits && hits.length) out.engineHits = hits;
+      }
+    } catch (e) { /* memories table may be absent on live CRM until 0001/0004 are applied */ }
+  }
   return out;
 }
 function contextText(m, user) {
-  if (!m.enabled) return "";
+  if (!m) return "";
   const lines = [];
-  if (m.facts.length) lines.push("ДЪЛГОСРОЧНА ПАМЕТ (факти, които служителят ти е казал да помниш – ползвай ги без да ги повтаряш излишно):\n" + m.facts.map((f) => "• " + f.content).join("\n"));
+  if (m.profile) lines.push(m.profile.trim());
+  if (m.engineHits && m.engineHits.length) {
+    const hits = m.engineHits.map((f) => "• [" + (f.kind || "fact") + "] " + f.content).join("\n");
+    let fence = (src, body) => "<untrusted_content source=\"" + src + "\">\n" + body + "\n</untrusted_content>";
+    try { fence = require("../packages/ai/systemPrompt.js").fenceUntrusted; } catch (e) { /* fallback fence */ }
+    lines.push("ХИБРИДНО ТЪРСЕНЕ В ПАМЕТТА:\n" + fence("memory-search", hits));
+  }
+  if (m.facts && m.facts.length) lines.push("ДЪЛГОСРОЧНА ПАМЕТ (факти, които служителят ти е казал да помниш – ползвай ги без да ги повтаряш излишно):\n" + m.facts.map((f) => "• " + f.content).join("\n"));
   if (m.kase) {
     lines.push("АКТИВЕН КАЗУС: „" + m.kase.title + "“ (id " + m.kase.id + (m.kase.client ? ", клиент: " + m.kase.client : "") + (m.kase.status ? ", статус: " + m.kase.status : "") + "). Всичко по този казус се помни завинаги; надграждай върху вече известното и не започвай отначало." +
       (m.kase.summary ? "\nРЕЗЮМЕ НА КАЗУСА ДОСЕГА:\n" + m.kase.summary : "") + (m.caseFacts && m.caseFacts.length ? "\nФАКТИ ПО КАЗУСА:\n" + m.caseFacts.map((f) => "• " + f.content).join("\n") : ""));
@@ -65,7 +84,13 @@ async function save(token, userId, caseId, userText, answer, opts) {
     const rows = [];
     if (userText) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "user", content: scrub(userText).slice(0, 8000), meta: opts && opts.meta || null });
     if (answer) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "assistant", content: scrub(answer).slice(0, 12000), meta: opts && opts.meta || null });
-    if (rows.length) await q(token, "nd_ted_memory", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) });
+    if (rows.length) await q(token, "nd_ted_memory", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) }).catch((e) => { if (!missing(e)) throw e; });
+    if (ENGINE && opts && opts.tenantId) {
+      await ENGINE.ingestTurn({ token, tenantId: opts.tenantId, userId, forceLocalEmbed: !process.env.OPENAI_API_KEY, source: "chat" }, [
+        userText ? { role: "user", text: userText } : null,
+        answer ? { role: "assistant", text: answer } : null
+      ].filter(Boolean)).catch(() => null);
+    }
     if (caseId) {
       await q(token, "nd_ted_cases?id=eq." + enc(caseId), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ updated_at: new Date().toISOString(), last_message: String(userText || "").slice(0, 200) }) });
       const cnt = await q(token, "nd_ted_memory?select=id&kind=eq.message&case_id=eq." + enc(caseId), { headers: { Prefer: "count=exact", Range: "0-0" } }).catch(() => null);

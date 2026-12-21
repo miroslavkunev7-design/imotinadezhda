@@ -1,8 +1,10 @@
 // Доставчици на модели за Тед. Един и същ цикъл „модел → инструменти → резултат → отговор“ за:
 //  - Gemini (GEMINI_API_KEY)                 - OpenAI / ChatGPT (OPENAI_API_KEY)
-//  - Anthropic / Claude (ANTHROPIC_API_KEY)  - Ollama (OLLAMA_URL [+OLLAMA_KEY], OpenAI-съвместим /v1)
+//  - xAI / Grok (XAI_API_KEY)                - Anthropic / Claude (ANTHROPIC_API_KEY)
+//  - Ollama (OLLAMA_URL [+OLLAMA_KEY], OpenAI-съвместим /v1)
 //  - OpenRouter (OPENROUTER_API_KEY – има и безплатни модели „:free“)
 //  - Vercel AI Gateway (AI_GATEWAY_KEY / VERCEL_AI_GATEWAY_KEY – Claude, ChatGPT и др. с кредитите във Vercel)
+// Stage 03: същият Model Router като apps/worker/ (packages/ai) — routing, fallback, usage_events.
 // Ключовете са само във Vercel. Списъкът с модели може да се настрои с *_MODELS (запетая: id|Име|описание).
 // Отделно: „Вашият ChatGPT Pro (API)“ – OpenAI с ключа на самия служител (Плъгини → Конектори), само за него и само по
 // негов избор: userModels(uid) чете криптирания ключ при всяка заявка; отговорите са през Responses API (api/_openai.js).
@@ -14,6 +16,7 @@ const E = (k) => process.env[k] || "";
 const GEM = require("./_gem.js");
 const OAI = require("./_openai.js");
 const ANT = require("./_anthropic.js");
+const AI = require("../packages/ai/index.js");
 /* Vercel AI Gateway (кредити във Vercel): OpenAI-съвместим адрес, модели "anthropic/…", "openai/…" */
 /* официалното име е AI_GATEWAY_API_KEY; AI_GATEWAY_KEY/AI_GATEWAY_URL може да са останали от старата Lovable връзка – ползват се последни и само към vercel.sh */
 /* във Vercel функциите ключ не е нужен: AI Gateway приема OIDC токена на проекта (x-vercel-oidc-token / VERCEL_OIDC_TOKEN) */
@@ -30,6 +33,7 @@ function catalog() {
   /* Gemini: псевдонимите „-latest“ сочат винаги най-новия модел; реалният модел се избира автоматично от _gem.js (ListModels) */
   if (E("GEMINI_API_KEY") || E("GOOGLE_GENERATIVE_AI_API_KEY")) parseList(E("GEMINI_MODELS"), ["gemini-flash-lite-latest|Тед – личен безплатен агент (Gemini Flash)|по подразбиране: клиенти, имоти, календар, качване; свърши ли лимитът – сам минава на безплатния Gemini Flash", "gemini-flash-latest|Gemini Flash (безплатен) – по-силен|за по-тежки задачи; свърши ли лимитът – сам минава на Flash Lite"]).forEach((m) => out.push(Object.assign({ provider: "gemini", vision: true, pdf: true }, m)));
   if (E("OPENAI_API_KEY")) parseList(E("OPENAI_MODELS"), ["gpt-4.1-mini|ChatGPT 4.1 mini|бърз и евтин", "gpt-4.1|ChatGPT 4.1|по-силен"]).forEach((m) => out.push(Object.assign({ provider: "openai", vision: true, pdf: false }, m)));
+  if (E("XAI_API_KEY")) parseList(E("XAI_MODELS"), ["grok-3-mini|Grok 3 mini|бърз и евтин", "grok-4|Grok 4|по-силен"]).forEach((m) => out.push(Object.assign({ provider: "xai", vision: true, pdf: false }, m)));
   if (E("ANTHROPIC_API_KEY")) parseList(E("ANTHROPIC_MODELS"), ["claude-sonnet-4-5|Claude Sonnet 4.5|много добър за текст и документи", "claude-haiku-4-5|Claude Haiku 4.5|бърз"]).forEach((m) => out.push(Object.assign({ provider: "anthropic", vision: true, pdf: true }, m)));
   if (E("OPENROUTER_API_KEY")) parseList(E("OPENROUTER_MODELS"), ["meta-llama/llama-3.3-70b-instruct:free|Llama 3.3 70B (OpenRouter)|безплатен, без снимки"]).forEach((m) => out.push(Object.assign({ provider: "openrouter", vision: false, pdf: false }, m)));
   if (GW_KEY()) parseList(E("AI_GATEWAY_MODELS"), ["anthropic/claude-sonnet-4.5|Claude Sonnet 4.5|през Vercel AI Gateway", "openai/gpt-4.1-mini|ChatGPT 4.1 mini|през Vercel AI Gateway", "openai/gpt-4.1|ChatGPT 4.1|през Vercel AI Gateway", "anthropic/claude-haiku-4.5|Claude Haiku 4.5|бърз, през Gateway"]).forEach((m) => out.push(Object.assign({ provider: "gateway", vision: true, pdf: false }, m)));
@@ -71,6 +75,47 @@ const antConv = (msgs) => msgs.map((m) => { const c = []; (m.files || []).forEac
 
 /* ---- общ цикъл. msgs: [{role:'user'|'assistant', text, files:[{mime,data}]}], tools: Gemini declarations, run(call{name,args}) → резултат ---- */
 async function chat(model, opts) {
+  const started = Date.now();
+  try {
+    const text = await chatCore(model, opts);
+    await logChatUsage(model, opts, started, text, null);
+    return text;
+  } catch (e) {
+    await logChatUsage(model, opts, started, null, e);
+    throw e;
+  }
+}
+// Use the normal model loop and accounting. Never log the exception message
+// for these turns, as a provider can quote part of the submitted prompt.
+function chatPrivate(model, opts) {
+  return chat(model, { ...opts, privateTurn: true, taskClass: "chat" });
+}
+async function logChatUsage(model, opts, started, text, err) {
+  const o = opts || {};
+  const prompt = AI.estimateChatTokens(o.system, o.msgs);
+  const completion = AI.estimateTokens(text || "");
+  const write = AI.recordUsage({
+    tenant_id: o.tenantId || o.tenant_id || null,
+    user_id: o.uid || o.userId || null,
+    kind: "llm",
+    model: model && model.id,
+    provider: model && model.provider,
+    task_class: o.taskClass || o.task_class || null,
+    prompt_tokens: prompt,
+    completion_tokens: completion,
+    latency_ms: Date.now() - started,
+    cost_usd: AI.costUsd(model && model.id, prompt, completion),
+    failover_reason: !err ? null : o.privateTurn ? "provider_error" : String(err.message || err).slice(0, 120)
+  }).catch(() => null);
+  const timeoutMs = Math.max(50, Number(process.env.TED_USAGE_LOG_TIMEOUT_MS) || 800);
+  try {
+    await Promise.race([
+      write,
+      new Promise((resolve) => setTimeout(resolve, timeoutMs))
+    ]);
+  } catch (e) { /* usage logging must never break the chat response */ }
+}
+async function chatCore(model, opts) {
   const { system, msgs, tools, run, maxSteps = 10, budgetMs = 38000, temperature = 0.3 } = opts;
   const t0 = Date.now();
   const stop = (step) => step === maxSteps - 1 || Date.now() - t0 > budgetMs;
@@ -179,12 +224,19 @@ async function chat(model, opts) {
     }
     return null;
   }
-  /* OpenAI-съвместими: OpenAI, OpenRouter, Ollama */
-  const base = model.provider === "openai" ? "https://api.openai.com/v1" : model.provider === "openrouter" ? "https://openrouter.ai/api/v1" : model.provider === "gateway" ? GW_URL() : E("OLLAMA_URL").replace(/\/+$/, "") + (/\/v1$/.test(E("OLLAMA_URL")) ? "" : "/v1");
-  const key = model.provider === "openai" ? E("OPENAI_API_KEY") : model.provider === "openrouter" ? E("OPENROUTER_API_KEY") : model.provider === "gateway" ? GW_KEY() : (E("OLLAMA_KEY") || "ollama");
+  /* OpenAI-съвместими: OpenAI, xAI, OpenRouter, Ollama, Gateway */
+  const base = model.provider === "openai" ? "https://api.openai.com/v1" : model.provider === "xai" ? (E("XAI_BASE_URL") || "https://api.x.ai/v1") : model.provider === "openrouter" ? "https://openrouter.ai/api/v1" : model.provider === "gateway" ? GW_URL() : E("OLLAMA_URL").replace(/\/+$/, "") + (/\/v1$/.test(E("OLLAMA_URL")) ? "" : "/v1");
+  const key = model.provider === "openai" ? E("OPENAI_API_KEY") : model.provider === "xai" ? E("XAI_API_KEY") : model.provider === "openrouter" ? E("OPENROUTER_API_KEY") : model.provider === "gateway" ? GW_KEY() : (E("OLLAMA_KEY") || "ollama");
   const headers = { "Content-Type": "application/json", Authorization: "Bearer " + key }; if (model.provider === "openrouter") { headers["HTTP-Referer"] = "https://imotinadezhda.bg"; headers["X-Title"] = "Имоти Надежда – Тед"; }
   const conv = [{ role: "system", content: system }].concat(msgs.map((m) => {
     const imgs = (m.files || []).filter((f) => /^image\/(jpeg|png|webp|gif)$/.test(f.mime)), pdfs = (m.files || []).filter((f) => f.mime === "application/pdf");
+    if (opts.privateTurn && model.provider === "openai" && model.vision && pdfs.length && m.role === "user") {
+      return { role:"user", content:[
+        {type:"text",text:m.text || "Прегледай приложения PDF."},
+        ...imgs.map(f=>({type:"image_url",image_url:{url:dataUrl(f)}})),
+        ...pdfs.map((f,i)=>({type:"file",file:{filename:"document-"+(i+1)+".pdf",file_data:dataUrl(f)}}))
+      ] };
+    }
     let text = m.text || "(без текст)"; if (pdfs.length) text += "\n(прикачен PDF – този модел не чете PDF; за документи ползвайте Gemini или Claude)";
     if (model.vision && imgs.length && m.role !== "assistant") return { role: "user", content: [{ type: "text", text }].concat(imgs.map((f) => ({ type: "image_url", image_url: { url: dataUrl(f) } }))) };
     return { role: m.role === "assistant" ? "assistant" : "user", content: text };
@@ -204,4 +256,12 @@ async function chat(model, opts) {
   }
   return null;
 }
-module.exports = { catalog, pick, chat, toSchema, userModels };
+module.exports = {
+  catalog, pick, chat, chatPrivate, toSchema, userModels,
+  complete: AI.complete,
+  classifyTask: AI.classifyTask,
+  selectRoute: AI.selectRoute,
+  compact: AI.compact,
+  loadSystemPrompt: AI.loadSystemPrompt,
+  route: AI.complete
+};

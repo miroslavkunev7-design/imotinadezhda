@@ -387,3 +387,46 @@ test('Клиент: речникът за полета остава без за�
     assert.equal(r.text.split('\n').length,300);
   });
 });
+
+test('Печатен ДДС номер се сверява само с два пълни еднакви реда от същия файл',()=>{
+  const text='Example - BTW nummer NL0123.45.678.B07 - KvK 12345678 -';
+  const good={id:'a',source:text,info:{}};
+  const scan={id:'a',source:text.replace('NL','NLO'),info:{ocr:true}};
+  const result=S.reconcile([scan,good,good])[0];
+  assert.equal(result.source,text);
+  assert.equal(result.info.vatMatched,true);
+  assert.match(S.review(text,'','bg',result.info),/ДДС номера/);
+  assert.equal(S.reconcile([scan,good])[0].source,scan.source);
+  for(const other of [{...good,id:'b'},{...good,info:{ocr:true}},
+    {...good,source:text.replace('45.','54.')},{...good,source:text.replace('12345678','12345679')},
+    {...good,source:text.replace('Example','Other')}])
+    assert.equal(S.reconcile([scan,good,other])[0].source,scan.source);
+  assert.equal(S.reconcile([scan,{...good,source:text+'\n'+text}])[0].source,scan.source);
+  assert.equal(S.reconcile([{...scan,info:{}},good,good])[0].source,scan.source);
+  assert.match(S.review(scan.source,'','bg',scan.info),/Съмнителен ДДС/);
+});
+test('Аванс за материали в колона за извършени дейности',()=>{
+  const text=invoice(1)+'\nTest Klussenbedrijf\nExample Voorschot, Materialen € 123,45';
+  const out=S.structured(text);
+  assert.match(out,/Example — Аванс за материали € 123,45/);
+  assert.equal(S.remaining(text,out,'bg').length,0);
+  assert.equal(S.check(text,out),'');
+});
+test('Превод на фактура в таблица запазва ред без цена, а допълнителен текст се извежда без изрязване',()=>{
+  const text=[
+    'Example', 'Firma B.V.', 'Дата: 4-3-2030', 'Street 2', 'Номер на фактура: 2030-033',
+    '1000 ZZ Town','Идентификационен номер по ДДС:','Лице за контакт:',
+    'Описание    •    Общо','Седмица 8','Местоположение    •    Дейности',
+    'H&P — Бояджийски работи € 31,00','<Test> — Втора позиция',
+    'Общо без ДДС: € 31,00','Обратно начисляване на ДДС: € -','Общо с ДДС: € 31,00',
+    'Example','Street 1','Регистрация (KvK) № 12345678','Банка: Test','example@example.org'
+  ].join('\n');
+  const preview=text=>window.NDExport.preview({from:'Нидерландски',to:'Български',pages:[{name:'a',page:1,text}]});
+  const html=preview(text);
+  assert.match(html,/<svg /);
+  assert.ok(html.includes('H&amp;P')&&html.includes('&lt;Test&gt;')&&html.includes('Втора позиция'));
+  assert.equal((html.match(/31,00/g)||[]).length,3);
+  assert.equal((html.match(/0,00/g)||[]).length,0);
+  assert.ok(!preview(text+'\nДопълнение').includes('<svg '));
+  assert.ok(preview(text+'\nДопълнение').includes('Допълнение'));
+});

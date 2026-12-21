@@ -388,6 +388,13 @@ textarea.inp{min-height:100px;resize:vertical;line-height:1.4}
 .cv-tools .lbl span{background:#380111e6;color:#fff3dd;font-size:13px;padding:4px 10px;border-radius:10px;border:1px solid #e9b33ca3}
 .cv-ask{position:absolute;left:26px;right:80px;bottom:16px;display:flex;gap:8px;padding:6px;border-radius:20px;background:#fffdf9;border:1px solid var(--gold);box-shadow:0 6px 18px #1c010944}
 .cv-ask input{flex:1;border:0;background:transparent;outline:none;padding:6px 8px;min-width:0;color:var(--ink)}
+.page-editor{display:flex;min-width:0;flex:1}
+.page-side{width:240px;flex:none;padding:12px;border-left:1px solid var(--gold);overflow:auto;background:#fffaf5}
+.page-side textarea{width:100%;min-height:72px}
+.cv-sandbox{width:100%;min-height:280px;border:1px solid var(--gold);border-radius:12px;background:#fff}
+.cv-slots{display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+.rich-card .rich-opts{list-style:none;padding:0;margin:8px 0}
+.rich-card .rich-opts li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #f2b13555}
 
 /* Гласов режим, преглед, toast */
 .voice{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;color:var(--title);

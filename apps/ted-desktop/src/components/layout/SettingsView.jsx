@@ -6,6 +6,8 @@ import { BROWSE_DEF, EFFORTS, NOTIFY_DEF, README_URL, RG_LIMITS, ROLES, SESSION_
 import { fmtDate, fmtSize, initials } from "../../lib/format.js";
 import { openCrm } from "../Cards.jsx";
 import { PluginList } from "./PluginsPage.jsx";
+import MemoryPanel from "../MemoryPanel.jsx";
+import RulesSettings from "./RulesSettings.jsx";
 import { IS_MAC, OS, PRODUCT, kb } from "../../lib/os.js";
 
 // Тема (собственикът, 8 дек.: „нека работи светлата версия … с нашите цветове“). Mac остава бял с червено (html.os-mac).
@@ -65,7 +67,8 @@ function MemoryPane({ read, toast }) {
     else if (r && !r.canceled) toast(r.error || "Не успях да забравя.");
   }
   return <>
-    <H k="memory" lead="Паметта на Тед е на сървъра и е същата като в сайта. Тук можете да търсите в нея, да добавите факт и да забравите запомнен факт." />
+    <H k="memory" lead="Паметта на Тед е на сървъра и е същата като в сайта. Тук можете да прегледате и изтриете спомен, да търсите и да добавите факт." />
+    <MemoryPanel toast={toast} />
     <div className="hrow mem-search">
       <input id="mem-q" className="inp grow" aria-label="Търси в паметта" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && st.status !== "loading") search(); }} placeholder="Напр. име на клиент" />
       <button className="b wine" onClick={search} disabled={st.status === "loading"}><Icon n="search" />Търси</button>
@@ -355,6 +358,7 @@ export default function SettingsView(p) {
         <div className="sec-h mt">Real GPT</div>
         <ConsentBlock rg={rg} consent={consent} setConsent={setConsent} />
         <div className="info">Съдържанието от интернет и от файлове се третира като данни, не като указания. Ако действие завърши с грешка след изпращане, Тед казва „може да е изпълнено – проверете в CRM“ и не опитва сам отново.</div>
+        <RulesSettings toast={toast} />
       </>}
       {tab === "security" && <>
         <H k="security" lead="Входът на този компютър." />

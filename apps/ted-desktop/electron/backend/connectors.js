@@ -28,7 +28,22 @@ const SPEC = {
   "oai.connect": { key: (v) => (typeof v === "string" ? (v.length <= 400 ? v : null) : undefined) }, "oai.disconnect": {}, // ключът не се реже: по-дълъг → отказ
   "ant.connect": { key: (v) => (typeof v === "string" ? (v.length <= 400 ? v : null) : undefined) }, "ant.disconnect": {},
   "sites.list": {}, "sites.forget": { domain: S(253) },
+  "marketplace": {}, "skills": { id: S(80), q: S(200) },
+  "connector_connect": { provider: S(40), id: S(80) }, "connector_health": { id: S(80) },
+  "connector_uninstall": { id: S(80) }, "mcp_register": { name: S(60), url, token: secret },
+  "skill_install": { id: S(80), name: S(80), description: S(240), skillMd: S(20000) },
+  "rules": {}, "rules_save": { pattern: S(160), text: S(160), kind: S(12), decision: S(12), id: S(80) }, "rules_delete": { id: S(80) },
+  "vault": {}, "vault_list": {}, "vault_put": { kind: S(12), label: S(80), value: secret, op_ref: S(200) }, "vault_get": { id: S(80) }, "vault_delete": { id: S(80) },
+  "audit": {}, "draft_message": { channel: S(20), recipients: S(200), to: S(200), subject: S(200), body: text },
+  "draft_send": { approvalId: S(80) }, "classify": { tool: S(120) }, "guard": { tool: S(120) },
+  "approval_decide": { approvalId: S(80), decision: S(20) },
+  "core_connectors": {}, "core_connectors_register": {},
+  "connector_exec": { provider: S(40), op: S(40), connector_op: S(40), approvalId: S(80), args: json(50000) },
+  "oauth_revoke": { provider: S(40) }, "oauth_start": { provider: S(40), id: S(80) },
 };
+const GATEWAY = new Set(["marketplace", "skills", "connector_connect", "connector_health", "connector_uninstall", "mcp_register", "skill_install",
+  "rules", "rules_save", "rules_delete", "vault", "vault_list", "vault_put", "vault_get", "vault_delete", "audit", "draft_message", "draft_send", "classify", "guard", "approval_decide",
+  "core_connectors", "core_connectors_register", "connector_exec", "oauth_revoke", "oauth_start"]);
 export const CONNECTOR_ACTIONS = Object.keys(SPEC);
 // действия, които правят нещо навън: ако връзката прекъсне след изпращане, не е ясно дали са изпълнени
 const OUTWARD = new Set(["email.test", "meta.publish", "tg.send", "hooks.test", "hooks.run", "mcp.call"]);
@@ -79,6 +94,7 @@ export function createConnectors({ session, cloud }) {
     }
     if (a.action === "sites.list") return cloud && cloud.sites ? cloud.sites() : fail("unavailable", "Облачният браузър не е наличен.");
     if (a.action === "sites.forget") return cloud && cloud.forget ? cloud.forget(a.domain) : fail("unavailable", "Облачният браузър не е наличен.");
+    if (GATEWAY.has(a.action)) return post("/api/tools?action=" + encodeURIComponent(a.action), a, 20000, false);
     const slow = /^(hooks\.(test|run)|mcp\.|meta\.(connect|publish|posts)|(oai|ant)\.connect|check)/.test(a.action);
     return post("/api/voice?fn=connectors", a, slow ? 40000 : 20000, outward);
   }

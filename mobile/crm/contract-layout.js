@@ -15,7 +15,7 @@ const labels = {
   idIssuer:'Издадена от',idDate:'Дата на издаване',region:'Област',municipality:'Община',
   town:'Населено място',street:'Улица или квартал',number:'Номер, блок, вход, етаж, апартамент',
   deposit:'Депозит в евро',depositWords:'Депозит с думи',price:'Цена в евро',priceWords:'Цена с думи',
-  property:'Описание на имота',date:'Дата',phone:'Телефон'
+  deed:'Данни за нотариалния акт',cadastre:'Кадастрален идентификатор на имота',property:'Описание на имота',date:'Дата',phone:'Телефон'
 };
 const receiptKeys = ['buyer.name','buyer.egn','buyer.region','buyer.municipality','buyer.town','buyer.street','buyer.number','deposit','depositWords','property','price','priceWords','date'];
 const idKeys = ['name','egn','idNo','idDate','idIssuer','address','region','municipality','town','street','number'];
@@ -37,6 +37,27 @@ function receipt(original) {
   const parts=original.split(/([.…]{2,})/g).map((s,i)=>i%2?blank(receiptKeys[count++],s):s);
   if(count!==receiptKeys.length||!original.startsWith('Недвижими\n\nРАЗПИСКА\n'))throw Error('Разписката не е цяла. Отвори отново образеца.');
   return {kind:'deposit',parts};
+}
+// Older versions used a generic dotted slot here. Only upgrade the slot
+// following this exact heading. Never use a guessed numeric field index.
+const prefixes={deed:'Описан в документ за собственост ',cadastre:'Кадастрален идентификатор на имота '};
+function identifyDeed(sheet){
+  if(sheet.kind!=='pre')return sheet;
+  const i=sheet.parts.findIndex((f,i)=>/^f\d+$/.test(f.key)&&sheet.parts[i-1]?.endsWith?.(prefixes.deed));
+  if(i>=0)sheet.parts[i]={...sheet.parts[i],key:'deed'};
+  return sheet;
+}
+function preMode(sheet){
+  if(sheet?.kind!=='pre')return '';
+  return sheet.parts.find((f,i)=>Object.hasOwn(prefixes,f.key)&&sheet.parts[i-1]?.endsWith?.(prefixes[f.key]))?.key||'';
+}
+function switchDeed(sheet,mode,value){
+  const was=preMode(sheet);
+  if(!was||!Object.hasOwn(prefixes,mode))throw Error('В тази версия липсва полето за имота.');
+  const parts=sheet.parts.slice(),i=parts.findIndex(p=>p.key===was);
+  parts[i-1]=parts[i-1].slice(0,-prefixes[was].length)+prefixes[mode];
+  parts[i]={...parts[i],key:mode,value};
+  return {kind:'pre',parts};
 }
 function fromCRM(kind,contracts) {
   if(!Object.hasOwn(kinds,kind)||kind==='deposit')throw Error('Непознат вид документ.');
@@ -64,10 +85,12 @@ function fromCRM(kind,contracts) {
     end=start+match[0].length;
   }
   if(end<plain.length)parts.push(plain.slice(end));
-  return {kind,parts};
+  return identifyDeed({kind,parts});
 }
 function amountWords(value,words) {
-  const clean=value.replace(/[\s\u00a0]/g,'').replace(',','.');
+  const entry=value.trim();
+  if(!/^(?:\d{1,9}|\d{1,3}(?:[ \u00a0\u202f]\d{3}){1,2})(?:[.,]\d{1,2})?$/.test(entry))return '';
+  const clean=entry.replace(/[\s\u00a0]/g,'').replace(',','.');
   if(!/^\d{1,9}(\.\d{1,2})?$/.test(clean)||Number(clean)<=0)return '';
   const [whole,cents]=clean.split('.');
   return words(Number(whole))+(cents&&Number(cents)?' и '+cents.padEnd(2,'0')+'/100':'');
@@ -77,7 +100,7 @@ function set(sheet,key,value,words){
   const money=(key==='deposit'||key==='price')&&words;
   const parts=sheet.parts.map(p=>{
     if(p.key===key)return {...p,value};
-    if(money&&p.key===key+'Words'&&(!p.value||p.value===amountWords(old||'',words)))return {...p,value:amountWords(value,words)};
+    if(money&&p.key===key+'Words'&&(key==='deposit'&&sheet.kind==='deposit'&&old!==value||!p.value||p.value===amountWords(old||'',words)))return {...p,value:amountWords(value,words)};
     return p;
   });
   return {kind:sheet.kind,parts};
@@ -137,7 +160,7 @@ function restore(source,serialized) {
       at=start+n;
     }
     if(at<source.length)parts.push(source.slice(at));
-    return {kind,parts};
+    return identifyDeed({kind,parts});
   }catch{return null;}
 }
 // Reuse exact offsets for Ted's explicit field updates. A change to prose
@@ -228,7 +251,7 @@ function markup(sheet,edit=false) {
   }
   return '<div class="nd-doc '+esc(sheet.kind)+'">'+html+'</div>';
 }
-const API=Object.freeze({kinds,roles,labels,label,text,fields,supports,faceRoles,receipt,fromCRM,set,fill,restore,positions,markup,printCSS,applied});
+const API=Object.freeze({kinds,roles,labels,label,text,fields,supports,faceRoles,receipt,fromCRM,preMode,switchDeed,amountWords,set,fill,restore,positions,markup,printCSS,applied});
 if(w){
   w.DocForms=API;
   if(w.document&&!w.document.getElementById('dc-print-style')){

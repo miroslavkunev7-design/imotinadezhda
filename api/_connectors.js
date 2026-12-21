@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // Конектори на Тед (/api/voice?fn=connectors – лимитът на Hobby плана е 12 функции, затова не е отделна функция).
 // Истински връзки на служителя с външни услуги – всяка се свързва веднъж и после се ползва от страницата „Плъгини“ и от Тед:
 //  - Meta: Facebook страница (+ свързан Instagram Business) с ключ за достъп (Page/User access token) от Meta Business Suite /
@@ -21,8 +22,8 @@ const crypto = require("crypto"), zlib = require("zlib"), dns = require("dns").p
 const OAI = require("./_openai.js");
 const ANT = require("./_anthropic.js");
 
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const G = "https://graph.facebook.com/v21.0";
 const TG = "https://api.telegram.org";
 const UA = "Ted-Imoti-Nadezhda/1.0 (+https://imotinadezhda.bg)";
@@ -469,6 +470,13 @@ async function mcpCall(uid, key, tool, args) {
   if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { throw new CErr("Аргументите не са валиден JSON.", 400); } }
   if (!a || typeof a !== "object" || Array.isArray(a)) throw new CErr("Аргументите трябва да са JSON обект.", 400);
   if (JSON.stringify(a).length > 50000) throw new CErr("Аргументите са над 50 KB.", 400);
+  const info = (m.tools || []).find((t) => t.name === name);
+  if (info && info.schema) {
+    try {
+      const parsed = require("../packages/tools/schema.js").validateArgs(info.schema, a);
+      if (!parsed.ok) throw new CErr("Аргументите не отговарят на схемата на инструмента.", 400);
+    } catch (e) { if (e instanceof CErr) throw e; }
+  }
   const r = await mcpSession(m.url, m.auth, (st) => mcpRpc(st, "tools/call", { name, arguments: a }));
   const text = mcpText(r);
   return { server: m.name, tool: name, is_error: r.isError === true, text: text.slice(0, 8000), truncated: text.length > 8000 };

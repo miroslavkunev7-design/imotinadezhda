@@ -6,6 +6,8 @@ import { openCrm } from "../Cards.jsx";
 import { BROWSE_DEF } from "../../lib/consts.js";
 import { fmtDate } from "../../lib/format.js";
 import Connectors from "./Connectors.jsx";
+import MarketplacePage from "./MarketplacePage.jsx";
+import CoreConnectors from "../Connectors.jsx";
 
 // The real connections of the program (ChatGPT „Plugins“). Every status comes from a real request or setting;
 // „Свържи/Прекъсни“ only where the program can really connect or disconnect.
@@ -47,8 +49,10 @@ export function PluginList({ pl }) {
     <div className="conn" data-plugin="cal"><span className="ci"><Icon n="calendar" /></span><div className="tx"><b>Календар през CRM</b><small>{pl.cal.status === "ok" ? pl.cal.text + (pl.cal.at ? " · проверено " + fmtDate(pl.cal.at) : "") : pl.cal.status === "error" ? "⚠️ " + pl.cal.error : pl.cal.status === "loading" ? "Проверявам…" : "Огледи и срещи от календара в CRM – само за четене тук"}</small></div>
       <button className="b" onClick={pl.checkCal} disabled={pl.cal.status === "loading"}><Icon n="refresh" />Провери</button></div>
     </div>
+    <MarketplacePage />
+    <CoreConnectors />
     <Connectors />
-    <div className="info">Тук са само истинските връзки на програмата. Магазин за GPTs, Sites и Codex няма – ролите на Тед са в „Агенти“.</div>
+    <div className="info">Тук са истинските връзки на програмата. Marketplace ползва /api/tools; ако gateway още не е наличен, CRM конекторите отдолу работят както досега. Ролите на Тед са в „Агенти“.</div>
   </>;
 }
 

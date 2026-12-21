@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // /api/push – известия на телефона (Web Push) за брокерите, дори на заключен екран.
 // actions (POST, Bearer на служителя): vapid · subscribe · unsubscribe · status · test · ack {reminder_id|event_id} · tick
 // GET ?action=ack&t=<подписан токен>  – потвърждение от бутона в самото известие (без вход)
@@ -7,17 +8,28 @@
 "use strict";
 const crypto = require("crypto");
 const webpush = require("./_vendor/web-push.min.js");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
-const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
+const SR = () => SBENV.serviceRole();
 const SITE = "https://imotinadezhda.bg";
-const PUB = () => process.env.VAPID_PUBLIC_KEY || "", PRIV = () => process.env.VAPID_PRIVATE_KEY || "", SUBJ = () => process.env.VAPID_SUBJECT || SITE;
+// Preserve the pair used for the CRM subscriptions. Never mix key pairs or
+// select the older CRM credentials when deployed for another configuration.
+function vapidEnv(){
+  const env=process.env;
+  const full=env.VAPID_PUBLIC_KEY?.trim() && env.VAPID_PRIVATE_KEY?.trim();
+  const previous=!full && env.ND_CRM_USE_SITE_CONFIG==="1" &&
+    env.IMNAD_LEGACY_VAPID_PUBLIC_KEY?.trim() && env.IMNAD_LEGACY_VAPID_PRIVATE_KEY?.trim();
+  const prefix=previous?"IMNAD_LEGACY_":"";
+  const key=name=>String(env[prefix+"VAPID_"+name]||"").trim();
+  return {pub:key("PUBLIC_KEY"),priv:key("PRIVATE_KEY"),subject:key("SUBJECT")||SITE};
+}
+const PUB=()=>vapidEnv().pub, PRIV=()=>vapidEnv().priv, SUBJ=()=>vapidEnv().subject;
 const SECRET = () => process.env.PUSH_SECRET || process.env.CRON_SECRET || PRIV();
 const ESCALATE_MIN = 10, TZ = "Europe/Sofia";
 const TYPE_BG = { meeting: "Среща", viewing: "Оглед", bank: "Банка", documents: "Документи", deal: "Сделка", team: "Екипна среща", task: "Задача", call: "Разговор", video: "Онлайн среща", other: "Събитие" };
 
 function send(res, s, b) { res.statusCode = s; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(b)); }
-async function readBody(req) { if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body) : req.body; const ch = []; for await (const c of req) ch.push(c); const s = Buffer.concat(ch).toString("utf8"); return s ? JSON.parse(s) : {}; }
+async function readBody(req) { if (req.rawBody != null) { const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody.toString("utf8") : String(req.rawBody); req._rawText = raw; if (req.body !== undefined && typeof req.body !== "string") return req.body; return raw ? JSON.parse(raw) : {}; } if (req.body !== undefined) { if (typeof req.body === "string") { req.rawBody = req.body; req._rawText = req.body; return JSON.parse(req.body); } return req.body; } const ch = []; for await (const c of req) ch.push(c); const s = Buffer.concat(ch).toString("utf8"); req.rawBody = s; req._rawText = s; return s ? JSON.parse(s) : {}; }
 async function staff(token) {
   const u = await fetch(SB_URL + "/auth/v1/user", { headers: { apikey: SB_KEY, Authorization: "Bearer " + token } }); if (!u.ok) return null;
   const user = await u.json();
@@ -165,6 +177,15 @@ module.exports = async (req, res) => {
     if (req.method !== "POST") return send(res, 405, { ok: false, error: "POST only" });
     let b = {}; try { b = await readBody(req); } catch (e) { b = {}; }
     const act = b.action || action;
+    if (act === "push_notify" || act === "channel_send") {
+      req.body = b;
+      return require("./_channels-http.js").handle(req, res, { action: act === "channel_send" ? "channel_send" : "push_notify" });
+    }
+    if (/^(mobile_push|mobile_token|device_register|mobile_register|device_pair|device_heartbeat|device_poll|device_result)$/.test(act)) {
+      req.body = b;
+      if (req.rawBody == null && req._rawText) req.rawBody = req._rawText;
+      return require("./_devices-http.js").handle(req, res, { action: act });
+    }
     /* планировчик */
     if (act === "tick" && req.headers["x-cron-key"] && process.env.CRON_SECRET && req.headers["x-cron-key"] === process.env.CRON_SECRET) return send(res, 200, Object.assign({ ok: true, by: "cron" }, await tick()));
     const auth = String(req.headers["authorization"] || ""), token = auth.startsWith("Bearer ") ? auth.slice(7) : "";

@@ -1,0 +1,93 @@
+/* Same satin, gold finish, photo fade and arrow as nd-listing-card.
+   The dashboard owns the tile geometry on all breakpoints. */
+@layer nh-mast {
+@media screen {
+html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
+  --line:var(--rim);
+  --photo-bottom:calc(32 * var(--s));
+  --pad:calc(10 * var(--s));
+  --title:calc(19 * var(--s));
+  --desc:calc(12.4 * var(--s));
+  --base:calc(9 * var(--s));
+  --chevron:calc(22 * var(--s));
+  isolation:isolate;
+  display:block!important;
+  background:var(--satin)!important;
+  overflow:hidden!important;
+  border:var(--line) solid #efd19be3!important;
+  border-radius:var(--round)!important;
+  box-shadow:0 0 0 1px #ffe0ad30,0 5px 16px #23021165!important;
+  font-family:"ND Sans",Arial,sans-serif;
+  text-align:left!important;
+  touch-action:manipulation;
+  & > * {pointer-events:none}
+  & .ph {
+    display:block!important;position:absolute!important;z-index:0!important;
+    inset:0 0 auto!important;width:100%!important;height:calc(100% - var(--photo-bottom))!important;
+    object-fit:cover!important;object-position:50% 46%!important;
+    --fade:linear-gradient(to bottom,#000 0% 61%,#000f 64%,#000e 70%,#000b 77%,#0007 84%,#0003 91%,#0001 96%,transparent);
+    mask-image:var(--fade)!important;-webkit-mask-image:var(--fade)!important;
+    opacity:1!important;filter:none!important;transform:none!important;
+  }
+  & .veil {
+    position:absolute!important;display:block!important;inset:0!important;z-index:1!important;
+    width:auto!important;height:auto!important;border-radius:inherit!important;
+    box-shadow:inset 0 1px 1px #fff7ec59,inset 0 -1px 1px #ffcd8d33,inset 0 0 9px #2b000f33!important;
+    background:none!important;
+  }
+  & h3,& p {
+    position:absolute!important;z-index:2;inset:auto auto var(--base) var(--pad)!important;
+    width:auto!important;max-width:calc(100% - 2 * var(--pad) - var(--chevron) - var(--s) * 2)!important;
+    padding:0!important;margin:0!important;border:0!important;background:none!important;
+    text-align:left!important;white-space:nowrap!important;color:#ffecd9!important;
+    font:600 var(--desc)/1.16 NCCondensed,"CRM Condensed","Arial Narrow",sans-serif!important;
+    text-shadow:0 1px 3px #210009aa!important;letter-spacing:0!important;
+  }
+  & h3 {
+    bottom:calc(var(--base) + var(--desc) * 1.16 + var(--s) * 2)!important;
+    font:800 var(--title)/1.12 "ND Sans",Arial,sans-serif!important;letter-spacing:-.034em!important;
+    color:#fff1d9!important;-webkit-text-stroke:.022em #fff4da66;
+  }
+  & .go {
+    display:grid!important;place-items:center!important;
+    position:absolute!important;z-index:2;inset:auto var(--pad) calc(var(--base) + 4 * var(--s)) auto!important;
+    width:var(--chevron)!important;height:var(--chevron)!important;aspect-ratio:1!important;
+    margin:0!important;padding:0!important;font-size:calc(var(--chevron) * .63)!important;
+    border-radius:50%!important;border:var(--line) solid #f9d79aca!important;
+    background:linear-gradient(145deg,#a7545bed,#6e132cde 44%,#380411ec)!important;color:#ffe7b0!important;
+    box-shadow:0 2px 6px #20000b55,inset 0 1px 3px #ffe8ba36!important;
+  }
+  & .ic {
+    display:grid!important;place-items:center!important;position:absolute!important;z-index:2;
+    inset:calc(10 * var(--s)) auto auto calc(-17 * var(--s))!important;transform:rotate(-38deg)!important;
+    width:calc(80 * var(--s))!important;height:calc(19 * var(--s))!important;font-size:calc(13 * var(--s))!important;
+    margin:0!important;padding:0!important;border-radius:0!important;
+    border:var(--line) solid #fff9eeac!important;color:#59071d!important;
+    background:linear-gradient(113deg,#a87a3e,#e2b86e 14%,#fff0c8 28%,#f6c373 48%,#ffe6ad 63%,#d49448 91%,#ffeaab)!important;
+    box-shadow:0 3px 8px #26031088,inset 0 2px 0 #fff2bf88,inset 0 -2px 0 #96602f77!important;
+  }
+  & .ic svg.i,& .go svg.i {
+    width:1em!important;height:1em!important;display:block!important;
+    color:inherit!important;stroke-width:2!important;filter:none!important;
+  }
+  & .ic svg.i {transform:rotate(38deg)!important}
+  &:focus-visible {outline:calc(2 * var(--line)) solid #f9d79a!important;outline-offset:var(--line)}
+}
+@media (hover:hover) {
+  html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row]:hover .go {
+    background:linear-gradient(150deg,#ffd995,#fff0cf 48%,#d89b50)!important;color:#540418!important;
+  }
+}
+@media (max-width:349px) {
+  html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
+    --pad:calc(8 * var(--s));--desc:calc(11.9 * var(--s));--chevron:calc(20 * var(--s));
+  }
+}
+@media (min-width:600px) {
+  html body.nd-dashboard.crm-shell #stage #canvas > button.tile[data-row] {
+    --title:calc(22 * var(--s));--desc:calc(14 * var(--s));--chevron:calc(29 * var(--s));
+    --base:calc(12 * var(--s));--pad:calc(14 * var(--s));--photo-bottom:calc(41 * var(--s));
+  }
+}
+}
+}

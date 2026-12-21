@@ -1,3 +1,4 @@
+const SBENV = require("./_supabase-env.js");
 // /api/email – изпращане от собствената поща на служителя (abv.bg, Gmail, Mail.bg, Outlook, Yahoo или друг SMTP)
 // или от пощата на домейна (…@imotinadezhda.bg) през Resend (HTTPS API, безплатно до 100 имейла/ден) – стига до всички пощи: ABV, Gmail, Outlook, Yahoo…
 // Настройките (адрес + парола за приложения) се пазят само на сървъра в nd_secrets (service role); клиентът никога не ги чете обратно.
@@ -5,8 +6,8 @@
 "use strict";
 const nodemailer = require("./_vendor/nodemailer/lib/nodemailer.js");
 const pushApi = require("./push");
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const SB_URL = SBENV.url();
+const SB_KEY = SBENV.anon();
 const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const PROVIDERS = {
@@ -142,6 +143,10 @@ async function syncInbox(cfg) {
 const RESTRICTED = (e) => /restricted|only send|401/i.test(String(e && (e.code + " " + e.message)));
 
 module.exports = async (req, res) => {
+  /* Stage 11 inbound Dot email (signed). Does not replace the CRM Resend hook below. */
+  if (req.method === "POST" && /[?&](hook=channel|action=email_inbound|action=channel_inbound)\b/.test(req.url || "")) {
+    return require("./_channels-http.js").handle(req, res, { action: "email_inbound", source: "email" });
+  }
   /* webhook от Resend (без вход): само сигнал „дойде писмо X“ – съдържанието се взима от Resend с нашия ключ */
   if (req.method === "POST" && /[?&]hook=resend\b/.test(req.url || "")) {
     let ev = {}; try { ev = await readBody(req); } catch (e) {}

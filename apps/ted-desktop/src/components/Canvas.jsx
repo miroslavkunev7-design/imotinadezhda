@@ -40,6 +40,16 @@ export default function Canvas({ cv, setCv, toast, copy, onExport, draft }) {
   useEffect(() => { if (draft) draft.current = dirty ? txt : null; });
   useEffect(() => () => { if (draft) draft.current = null; }, []);
   const agentMade = cv.versions.some((v) => /^(ChatGPT|Тед):/.test(v.label || ""));
+  const [cloudNote, setCloudNote] = useState("");
+  useEffect(() => {
+    let live = true;
+    Promise.resolve(ted.cloud.call({ action: "page_list" })).then((r) => {
+      if (!live) return;
+      if (r && r.ok) setCloudNote("Облачни страници: " + ((r.pages && r.pages.length) || 0));
+      else setCloudNote("Облачните страници не са достъпни – ползва се локалният Canvas.");
+    }).catch(() => { if (live) setCloudNote("Облачните страници не са достъпни – ползва се локалният Canvas."); });
+    return () => { live = false; };
+  }, []);
 
   // A different version on screen (the selector, or Тед added one). Unsaved typing is kept as its own version.
   useEffect(() => {
@@ -115,7 +125,7 @@ export default function Canvas({ cv, setCv, toast, copy, onExport, draft }) {
           ? <CanvasPreview text={txt} copy={copy} />
           : <textarea id="cv-txt" className={cv.kind === "code" ? "code" : ""} value={txt} onChange={(e) => setTxt(e.target.value)} spellCheck={false} />}
       </div>
-      <div className="cv-foot">{dirty ? "Незапазени промени – ✓ ги пази като нова версия. " : ""}{agentMade ? "ChatGPT добавя нови версии и не презаписва старите. " : ""}Работен текст на този компютър; версиите се пазят, докато панелът е отворен.</div>
+      <div className="cv-foot">{dirty ? "Незапазени промени – ✓ ги пази като нова версия. " : ""}{agentMade ? "ChatGPT добавя нови версии и не презаписва старите. " : ""}{cloudNote ? cloudNote + " " : ""}Версиониран Markdown/SVG документ с експорт DOCX/PDF/MD. Споделените страници и Live Canvas ползват същия редактор.</div>
     </section>
   );
 }
