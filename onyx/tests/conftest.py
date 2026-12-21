@@ -18,6 +18,8 @@ if str(ROOT) not in sys.path:
 from core.app import create_app
 from core.config import Settings
 from core.memory.manager import MemoryManager
+from core.voice.stt import SpeechToText, safe_audio_filename
+from core.voice.tts import TextToSpeech, silent_wav
 
 TEST_PASSWORD = "studio-secret"
 TEST_PASSWORD_HASH = bcrypt.hashpw(TEST_PASSWORD.encode("utf-8"), bcrypt.gensalt(rounds=4)).decode("utf-8")
@@ -275,6 +277,9 @@ def settings(tmp_path: Path) -> Settings:
         onyx_password_hash=TEST_PASSWORD_HASH,
         onyx_jwt_secret="test-jwt-secret",
         onyx_cookie_secure=False,
+        livekit_api_key="onyxkey",
+        livekit_api_secret="onyxsecret",
+        onyx_livekit_url="ws://127.0.0.1:7880",
     )
 
 
@@ -288,12 +293,20 @@ def client(settings: Settings, fake_db: FakeDatabase) -> TestClient:
     llm = FakeLLM()
     embeddings = FakeEmbeddings()
     memory = MemoryManager(settings, fake_db, llm, embeddings)
+    stt = SpeechToText(
+        settings,
+        transcriber=lambda _wav: "здравей от микрофона",
+        converter=lambda _settings, source, destination: destination.write_bytes(source.read_bytes()) or destination,
+    )
+    tts = TextToSpeech(settings, synthesizer=lambda _text: silent_wav())
     app = create_app(
         settings=settings,
         db=fake_db,
         llm=llm,
         embeddings=embeddings,
         memory=memory,
+        stt=stt,
+        tts=tts,
         run_migrations=False,
         start_scheduler=False,
     )

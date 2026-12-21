@@ -200,3 +200,30 @@ sudo bash onyx/scripts/stage6-verify.sh
 Studio слуша през Caddy. Core остава на `127.0.0.1:8000`. Cookie е `HttpOnly`, `SameSite=Lax`; `Secure` се включва само при домейн.
 
 Не сливай Stage 6 и не пускай Stage 7 преди преглед от Миро.
+
+## Stage 7 — локален глас и self-hosted LiveKit (Onyx 7.3)
+
+Stage 7 добавя локален STT/TTS и обаждания през собствен LiveKit Server. Няма ElevenLabs, OpenAI Whisper API, Google TTS или LiveKit Cloud.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/voice/stt.py` | ffmpeg → 16 kHz mono WAV, faster-whisper `language=bg` |
+| `onyx/core/voice/tts.py` | чисти Markdown и синтезира WAV с Piper / espeak fallback |
+| `onyx/core/voice/livekit.py` | JWT token и status към локалния LiveKit |
+| `onyx/core/voice/livekit_agent.py` | worker: Whisper → агент → Piper |
+| `onyx/livekit.yaml` | signal 7880, RTC TCP 7881, UDP 50000-50100 |
+| `onyx/scripts/stage7-setup.sh` | ffmpeg, модели, LiveKit, UFW, Studio rebuild |
+| `onyx/scripts/stage7-verify.sh` | TTS, token, status, `RESULT: PASS` |
+
+Studio ползва микрофон (`MediaRecorder`), „Прочети на глас“, гласов режим и „Обади се / Затвори / Заглуши“. Caddy праща `/livekit/*` към `127.0.0.1:7880`.
+
+След успешен Stage 6, от checkout на `onyx/stage-7-voice`:
+
+```bash
+sudo bash onyx/scripts/stage7-setup.sh
+sudo bash onyx/scripts/stage7-verify.sh
+```
+
+Whisper default е `small` (`medium` или `large-v3-turbo` през `ONYX_WHISPER_MODEL`). Моделите стоят в `/opt/onyx/models/voice/`. Браузърът ще поиска разрешение за микрофон.
+
+Не сливай Stage 7 и не пускай Stage 8 преди преглед от Миро.
