@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Room, RoomEvent } from "livekit-client";
 import { Agent, api, streamChat } from "./api";
 
-type Screen = "chat" | "memory" | "automations" | "system";
+type Screen = "chat" | "memory" | "automations" | "system" | "notices";
 
 type ChatLine = {
   role: "user" | "assistant";
@@ -16,6 +16,7 @@ const SCREENS: { id: Screen; label: string }[] = [
   { id: "memory", label: "Памет" },
   { id: "automations", label: "Автоматизации" },
   { id: "system", label: "Система" },
+  { id: "notices", label: "Известия" },
 ];
 
 export default function App() {
@@ -40,6 +41,8 @@ export default function App() {
   const [automations, setAutomations] = useState<Array<Record<string, unknown>>>([]);
   const [automationText, setAutomationText] = useState("");
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
+  const [notices, setNotices] = useState<Array<Record<string, unknown>>>([]);
+  const [watchdog, setWatchdog] = useState<Record<string, unknown> | null>(null);
   const [newAgentName, setNewAgentName] = useState("");
   const [recording, setRecording] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -331,11 +334,19 @@ export default function App() {
     setStats(data);
   }
 
+  async function loadNotices() {
+    const data = (await api("/api/notifications")) as { notifications: Array<Record<string, unknown>> };
+    setNotices(data.notifications);
+    const report = (await api("/api/system/watchdog")) as { report: Record<string, unknown> };
+    setWatchdog(report.report);
+  }
+
   useEffect(() => {
     if (!authed) return;
     if (screen === "memory") loadMemory().catch((err: Error) => setError(err.message));
     if (screen === "automations") loadAutomations().catch((err: Error) => setError(err.message));
     if (screen === "system") loadStats().catch((err: Error) => setError(err.message));
+    if (screen === "notices") loadNotices().catch((err: Error) => setError(err.message));
   }, [screen, authed]);
 
   if (!ready) {
@@ -598,6 +609,33 @@ export default function App() {
               Обнови
             </button>
             <pre className="overflow-x-auto rounded-xl bg-onyx-800 p-3 text-xs">{JSON.stringify(stats, null, 2)}</pre>
+          </section>
+        ) : null}
+
+        {screen === "notices" ? (
+          <section className="space-y-3 p-4">
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => loadNotices().catch((err: Error) => setError(err.message))} className="rounded-xl bg-onyx-700 px-3 py-2">
+                Обнови
+              </button>
+              <button
+                onClick={() => api("/api/sleep/run", { method: "POST" }).then(loadNotices).catch((err: Error) => setError(err.message))}
+                className="rounded-xl bg-onyx-accent px-3 py-2 text-onyx-950"
+              >
+                Пусни нощна консолидация
+              </button>
+            </div>
+            {watchdog ? (
+              <pre className="overflow-x-auto rounded-xl bg-onyx-800 p-3 text-xs">{JSON.stringify(watchdog, null, 2)}</pre>
+            ) : null}
+            <ul className="space-y-2">
+              {notices.map((item, index) => (
+                <li key={String(item.id || index)} className="rounded-xl bg-onyx-800 px-3 py-2 text-sm">
+                  <strong>{String(item.title || "")}</strong>
+                  <p className="text-slate-400">{String(item.body || "")}</p>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
       </main>

@@ -1,0 +1,8 @@
+[Unit]
+Description=Onyx local encrypted backup
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=TZ=Europe/Sofia
+ExecStart=/opt/onyx/ops/backup.sh

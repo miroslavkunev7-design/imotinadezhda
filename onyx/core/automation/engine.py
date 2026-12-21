@@ -34,7 +34,27 @@ class AutomationEngine:
         self.scheduler.start()
         self.restore()
         self._start_file_watch()
+        self.schedule_sleep()
         self._started = True
+
+    def schedule_sleep(self) -> None:
+        if self.scheduler is None:
+            return
+        from apscheduler.triggers.cron import CronTrigger
+
+        if self.scheduler.get_job("onyx-sleep"):
+            self.scheduler.remove_job("onyx-sleep")
+        self.scheduler.add_job(
+            self._run_sleep,
+            CronTrigger(hour=3, minute=0, timezone="Europe/Sofia"),
+            id="onyx-sleep",
+        )
+
+    def _run_sleep(self) -> None:
+        callback = getattr(self, "sleep_runner", None)
+        if callback is None:
+            return
+        asyncio.run(callback())
 
     def shutdown(self) -> None:
         if self.observer is not None:
