@@ -1,0 +1,36 @@
+.ted-menu-card{--tm-ink:#30191b;--tm-wine:#842236;box-sizing:border-box;width:min(670px,calc(100% - 24px));max-width:100%;max-height:min(80dvh,740px);padding:0;overflow:hidden;border:1px solid #fff9;border-radius:22px;background:#fff2e5;color:var(--tm-ink);box-shadow:0 24px 80px #1e080bb3;font:16px/1.45 system-ui,sans-serif}
+.ted-menu-card[open]{display:flex;flex-direction:column;animation:ted-menu-enter .19s ease-out}
+.ted-menu-card::backdrop{background:#200b1266;backdrop-filter:blur(7px)}
+@keyframes ted-menu-enter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+.ted-menu-card .ted-menu-cover{position:relative;flex:none;padding:26px 56px 33px 25px;background:linear-gradient(180deg,#fff1 75%,#fff2e5),linear-gradient(90deg,#fffbf6 5%,#fff8ede8 40%,#fff7e940 71%,#fff8ec00 100%),url('/mobile/ted/assets/house-kA3kMyAG.webp') center 53%/cover}
+.ted-menu-card .ted-menu-brand{color:#7d2031;letter-spacing:.14em;font-size:11px;font-weight:850;margin:0 0 6px}
+.ted-menu-card h2{color:inherit;font-size:clamp(23px,5vw,36px);line-height:1.08;margin:0;overflow-wrap:anywhere;outline:none}
+.ted-menu-card button{min-height:44px;color:inherit;background:#fff9;border:1px solid #73353424;border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
+.ted-menu-card :is(button,input):focus-visible{outline:2px solid #861b33;outline-offset:2px}
+.ted-menu-card .ted-menu-close{position:absolute;top:10px;right:10px;width:44px;padding:0;line-height:1;font-size:25px;background:#fffdf0ed}
+.ted-menu-card .ted-menu-contents{padding:0 20px 20px;overflow:auto;overscroll-behavior:contain}
+.ted-menu-card .ted-menu-search{box-sizing:border-box;width:100%;min-height:44px;margin:0 0 12px;padding:10px 12px;background:#fffaf6;border:1px solid #9a5c6155;border-radius:12px;color:#30191b;font:inherit}
+.ted-menu-card .ted-menu-search[hidden]{display:none}
+.ted-menu-card .ted-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ted-menu-card .ted-menu-tile,.ted-menu-card .ted-menu-entry,.ted-menu-card .ted-menu-row{background:linear-gradient(120deg,#fffdf6f5,#fff0e2b3 68%,#d2936f44);border:1px solid #fff9;box-shadow:0 2px 6px #55273916}
+.ted-menu-card .ted-menu-tile{min-height:94px;text-align:left;overflow-wrap:anywhere}
+.ted-menu-card .ted-menu-symbol{display:block;color:var(--tm-wine);font-weight:850;font-size:20px}
+.ted-menu-card small,.ted-menu-card .ted-menu-tag{display:block;color:#624048;font-size:13px}
+.ted-menu-card .ted-menu-row{width:100%;text-align:left;display:block;margin-bottom:8px}
+.ted-menu-card .ted-menu-row code{display:inline-block;margin-left:8px;overflow-wrap:anywhere}
+.ted-menu-card .ted-menu-back{margin-bottom:10px}
+.ted-menu-card .ted-menu-entry{padding:15px;border-radius:13px}
+.ted-menu-card .ted-menu-entry code{font-size:16px;color:var(--tm-wine);overflow-wrap:anywhere}
+.ted-menu-card dl{margin:0 0 16px}.ted-menu-card dt{font-weight:750}.ted-menu-card dd{margin:0 0 8px;overflow-wrap:anywhere}
+.ted-menu-card .ted-menu-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ted-menu-card .ted-menu-use{background:var(--tm-wine);color:#fff;border-color:transparent}
+.ted-menu-card .ted-menu-status{margin:6px 0 0}
+@media(max-width:430px){.ted-menu-card{border-radius:18px}.ted-menu-card .ted-menu-cover{padding:22px 52px 25px 16px}.ted-menu-card .ted-menu-contents{padding:0 12px 12px}.ted-menu-card .ted-menu-row code{display:block;margin:0}}
+@media(prefers-reduced-motion:reduce){.ted-menu-card[open]{animation:none}}
+.ted-menu-card .ted-menu-dropdown{margin-bottom:8px}
+.ted-menu-card .ted-menu-dropdown .ted-menu-row{box-sizing:border-box;list-style:none;position:relative;margin:0;padding:10px 38px 10px 12px;border-radius:12px;cursor:pointer}
+.ted-menu-card .ted-menu-row::-webkit-details-marker{display:none}
+.ted-menu-card .ted-menu-dropdown summary::after{content:"⌄";position:absolute;right:13px;top:11px;color:var(--tm-wine)}
+.ted-menu-card .ted-menu-dropdown[open] summary::after{content:"⌃"}
+.ted-menu-card .ted-menu-dropdown[open] .ted-menu-entry{margin-top:4px;padding-top:12px}
+.ted-menu-card summary:focus-visible{outline:2px solid #861b33;outline-offset:2px}
