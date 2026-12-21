@@ -1,0 +1,446 @@
+/* Маршал · луксозен чат: червено-сатен бордо, стъклен отблясък и сапфирени балончета.
+   Визуален слой върху съществуващия CRM чат. Функциите остават в ted-desk.css / ted-desk.mjs. */
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) {
+  --tg-wine:#7a162c;
+  --tg-ink:#2c1613;
+  --tg-blush:#fcf5e8;
+  --tg-rose:#f5e6cc;
+  --tg-satin:
+    linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,236,214,.16) 16%,rgba(255,255,255,0) 38%),
+    radial-gradient(120% 90% at 18% -10%,rgba(255,214,196,.38),transparent 52%),
+    linear-gradient(165deg,#8f1c36 0%,#7a162c 46%,#560c1f 100%);
+  --tg-satin-glow:
+    0 0 18px rgba(186,48,78,.48),
+    0 8px 22px rgba(36,6,14,.5),
+    inset 0 1px 0 rgba(255,244,220,.72),
+    inset 0 10px 16px rgba(255,214,190,.14);
+  --tg-glass-rim:1.25px solid rgba(238,199,125,.72);
+  --ms-gold:#e6b85c;
+  --ms-gold-light:#fae4a6;
+  --ms-cream:#fcf5e8;
+  --ms-villa:url('/mobile/crm/assets/marshal/images/bg-sunset-villa.webp');
+  color:#fff7eb;
+  border:1px solid rgba(242,206,134,.34);
+  background:
+    linear-gradient(180deg,rgba(24,7,16,.22) 0%,rgba(24,7,16,.06) 28%,rgba(30,8,16,.18) 60%,rgba(36,9,17,.86) 81%,rgba(26,6,13,.97) 100%),
+    var(--ms-villa) center top / cover no-repeat,
+    #240810;
+  box-shadow:0 18px 64px rgba(8,2,5,.72),0 0 0 1px rgba(242,206,134,.22),inset 0 1px 0 rgba(255,236,200,.18);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-header {
+  background:transparent;
+  border-bottom:0;
+  padding:12px 16px 4px;
+  min-height:58px;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-header .tg-btn,
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-header .tg-voice {
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  border:var(--tg-glass-rim);
+  background:var(--tg-satin);
+  box-shadow:var(--tg-satin-glow);
+  color:#f6d993;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-header .tg-btn img,
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-header .tg-voice img,
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c button img {
+  width:22px;
+  height:22px;
+  display:block;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-name,
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-landing-name {
+  color:#fff4dc;
+  text-shadow:0 1px 8px rgba(20,4,8,.7);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-date {
+  display:flex;
+  justify-content:center;
+  flex:none;
+  padding:2px 0 8px;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-date span {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:3px 15px;
+  border-radius:999px;
+  background:var(--tg-satin);
+  border:1px solid rgba(238,200,128,.78);
+  box-shadow:var(--tg-satin-glow);
+  color:#f8e4bd;
+  font-size:12px;
+  font-weight:550;
+  letter-spacing:.02em;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list {
+  padding:8px 14px 10px 16px;
+  gap:12px;
+  overflow-x:hidden;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m:is(.u,.a,.bot) {
+  text-shadow:none;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.u {
+  max-width:82%;
+  color:#fff;
+  border-radius:18px 18px 6px 18px;
+  border:1.5px solid rgba(150,226,255,.92);
+  border-top-color:rgba(214,246,255,.98);
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.46) 0%,rgba(186,236,255,.18) 22%,rgba(255,255,255,0) 46%),
+    radial-gradient(120% 80% at 18% -20%,rgba(190,240,255,.55),transparent 58%),
+    linear-gradient(155deg,#1d6ae0 0%,#0d4bb8 48%,#082a78 100%);
+  box-shadow:
+    0 0 18px rgba(36,148,255,.62),
+    0 6px 16px rgba(3,14,42,.5),
+    inset 0 1.5px 0 rgba(232,250,255,.92),
+    inset 0 12px 18px rgba(170,230,255,.2),
+    inset 0 -2px 8px rgba(40,150,255,.28);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.a {
+  --msg-muted:#6e5142;
+  --msg-line:rgba(210,165,92,.38);
+  align-self:flex-start;
+  margin-left:40px;
+  max-width:calc(96% - 40px);
+  color:#2b1512;
+  border-radius:19px;
+  border:1.5px solid rgba(236,198,128,.96);
+  background:linear-gradient(168deg,#fcf5e8 0%,#f5e6cc 52%,#ebd3ae 100%);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  box-shadow:
+    0 10px 26px rgba(14,3,7,.5),
+    0 0 14px rgba(242,204,130,.28),
+    inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.a::before {
+  content:"";
+  position:absolute;
+  left:-40px;
+  top:2px;
+  width:33px;
+  height:33px;
+  border-radius:50%;
+  background:url('/mobile/crm/assets/marshal/images/marshal-avatar.webp') center / cover no-repeat;
+  box-shadow:0 3px 8px rgba(0,0,0,.5);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.a a {
+  color:#7a162c;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.a :is(.tg-msg-actions button,.nda-say) {
+  color:#7a162c;
+  border-color:rgba(208,168,106,.55);
+  background:linear-gradient(180deg,#faf0de,#ead6b5);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.bot,
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.wait {
+  background:linear-gradient(180deg,#fbf3e3,#eed7b4);
+  color:#7a162c;
+  border-color:rgba(236,198,128,.92);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.a :is(table,.nda-mc,pre) {
+  background:rgba(86,12,31,.08);
+  color:#2b1512;
+  border-color:rgba(210,165,92,.4);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.a :is(td:first-child,th,.nda-mc dt) {
+  color:#7a162c;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-mc {
+  background:var(--tg-satin);
+  color:#fff7ea;
+  border:1.4px solid rgba(238,198,122,.85);
+  box-shadow:var(--tg-satin-glow);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-mc dt,
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-mc .snd-from {
+  color:#f6d993;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m :is(.nda-mc .row button.pri,a.go) {
+  background:linear-gradient(180deg,#fae3a2,#e1ae4e 52%,#c78f31);
+  color:#291216;
+  border-color:rgba(255,242,202,.8);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 10px rgba(0,0,0,.28);
+}
+
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m .nda-mc .row button:not(.pri) {
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.38) 0%,rgba(255,236,214,.12) 18%,rgba(255,255,255,0) 42%),
+    linear-gradient(165deg,#8f1c36 0%,#7a162c 46%,#560c1f 100%) !important;
+  color:#fae6be !important;
+  border:1.2px solid rgba(238,198,122,.78) !important;
+  box-shadow:0 0 14px rgba(186,48,78,.4), inset 0 1px 0 rgba(255,236,200,.55) !important;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-empty {
+  color:#fff7eb;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-empty > .tg-portrait {
+  width:74px;
+  height:74px;
+  border-radius:50%;
+  box-shadow:0 0 0 2px rgba(242,206,134,.7),0 8px 24px rgba(0,0,0,.45);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-foot {
+  padding:4px 14px 6px;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c {
+  align-items:center;
+  min-height:48px;
+  padding:5px 6px 5px 7px;
+  border-radius:999px;
+  border:1.5px solid rgba(244,206,132,.9);
+  background:var(--tg-satin);
+  box-shadow:var(--tg-satin-glow),0 0 18px rgba(242,196,110,.28);
+  color:#fff6e6;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c:focus-within {
+  border-color:#f6d993;
+  box-shadow:var(--tg-satin-glow),0 0 0 3px rgba(246,212,142,.28);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c textarea {
+  color:#fff6e6;
+  caret-color:#fae4a6;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c textarea::placeholder {
+  color:rgba(246,224,190,.82);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c button {
+  color:#f6d993;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c button.att {
+  border:1.2px solid rgba(240,202,128,.72);
+  background:rgba(86,12,31,.55);
+  box-shadow:inset 0 1px 0 rgba(255,236,200,.28);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c button.snd {
+  color:#fff;
+  border:1.4px solid rgba(248,214,144,.9);
+  background:var(--tg-satin);
+  box-shadow:0 0 12px rgba(200,48,82,.55),inset 0 1px 0 rgba(255,236,200,.55);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-c button.mic.rec {
+  background:#8f1c36;
+  color:#fff;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-disclaimer {
+  margin:2px 0 0;
+  text-align:center;
+  font-size:11px;
+  color:rgba(244,220,184,.8);
+  letter-spacing:.01em;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-bottom {
+  background:transparent;
+  border-top:0;
+  color:#e6b85c;
+  padding:2px 12px max(10px,env(safe-area-inset-bottom,0px));
+  gap:18px;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-tab {
+  width:76px;
+  max-width:76px;
+  min-height:40px;
+  border-radius:999px;
+  color:#e6b85c;
+  background:transparent;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-tab img.tg-figure {
+  width:24px;
+  height:24px;
+  object-fit:contain;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-tab[aria-current=true] {
+  background:var(--tg-satin);
+  border:1px solid rgba(236,198,124,.5);
+  box-shadow:var(--tg-satin-glow);
+  color:#fae4a6;
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-bar,
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-set .sh,
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) :is(.tgs-tab[aria-pressed=true],.tgs-primary,.tgs-service > .tgs-actions > button) {
+  background:var(--tg-satin);
+  box-shadow:var(--tg-satin-glow);
+}
+
+html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-primary {
+  background:var(--tg-satin);
+  box-shadow:var(--tg-satin-glow);
+}
+
+@media (max-width:899px) {
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk).tg-full {
+    background:
+      linear-gradient(180deg,rgba(24,7,16,.18) 0%,rgba(24,7,16,.04) 26%,rgba(30,8,16,.2) 62%,rgba(26,6,13,.96) 100%),
+      var(--ms-villa) center top / cover no-repeat,
+      #240810;
+  }
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-header .tg-name,
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk).tg-landing .tg-header .tg-name {
+    display:none;
+  }
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-header {
+    justify-content:space-between;
+  }
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-header .tg-voice {
+    display:flex !important;
+    margin-left:auto;
+  }
+}
+
+@media (min-width:900px) {
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk):not(.tg-full) {
+    width:min(430px,100vw - 36px) !important;
+    height:min(844px,var(--tg-vh,100dvh) - 36px) !important;
+    border-radius:36px;
+  }
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk).tg-full .nda-list,
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk).tg-full .nda-foot,
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk).tg-full .tg-bottom {
+    width:min(720px,100%);
+    margin-inline:auto;
+  }
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-tab {
+    width:auto;
+    max-width:180px;
+    min-width:108px;
+    padding-inline:14px;
+  }
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .tg-tab span {
+    display:inline !important;
+  }
+}
+
+@media (prefers-reduced-transparency:reduce) {
+  html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m.u {
+    background:#0d4bb8;
+  }
+}
+
+/* По-висока специфичност от вложените правила в ted-desk.css */
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .tg-header button.tg-btn,
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .tg-header button.tg-voice,
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .tg-header button[data-view="menu"] {
+  width:42px !important;
+  height:42px !important;
+  border-radius:50% !important;
+  border:1.25px solid rgba(238,199,125,.72) !important;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,236,214,.16) 16%,rgba(255,255,255,0) 38%),
+    radial-gradient(120% 90% at 18% -10%,rgba(255,214,196,.38),transparent 52%),
+    linear-gradient(165deg,#8f1c36 0%,#7a162c 46%,#560c1f 100%) !important;
+  box-shadow:
+    0 0 18px rgba(186,48,78,.48),
+    0 8px 22px rgba(36,6,14,.5),
+    inset 0 1px 0 rgba(255,244,220,.72),
+    inset 0 10px 16px rgba(255,214,190,.14) !important;
+  color:#f6d993 !important;
+}
+
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m:is(.u,.a,.bot).u {
+  color:#fff !important;
+  border:1.5px solid rgba(150,226,255,.92) !important;
+  border-top-color:rgba(214,246,255,.98) !important;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.46) 0%,rgba(186,236,255,.18) 22%,rgba(255,255,255,0) 46%),
+    radial-gradient(120% 80% at 18% -20%,rgba(190,240,255,.55),transparent 58%),
+    linear-gradient(155deg,#1d6ae0 0%,#0d4bb8 48%,#082a78 100%) !important;
+  box-shadow:
+    0 0 18px rgba(36,148,255,.62),
+    0 6px 16px rgba(3,14,42,.5),
+    inset 0 1.5px 0 rgba(232,250,255,.92),
+    inset 0 12px 18px rgba(170,230,255,.2),
+    inset 0 -2px 8px rgba(40,150,255,.28) !important;
+  text-shadow:none !important;
+}
+
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m:is(.u,.a,.bot).a {
+  color:#2b1512 !important;
+  border:1.5px solid rgba(236,198,128,.96) !important;
+  background:linear-gradient(168deg,#fcf5e8 0%,#f5e6cc 52%,#ebd3ae 100%) !important;
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+  box-shadow:
+    0 10px 26px rgba(14,3,7,.5),
+    0 0 14px rgba(242,204,130,.28),
+    inset 0 1px 0 rgba(255,255,255,.9) !important;
+  text-shadow:none !important;
+}
+
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .nda-c {
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,236,214,.16) 16%,rgba(255,255,255,0) 38%),
+    radial-gradient(120% 90% at 18% -10%,rgba(255,214,196,.38),transparent 52%),
+    linear-gradient(165deg,#8f1c36 0%,#7a162c 46%,#560c1f 100%) !important;
+  border:1.5px solid rgba(244,206,132,.9) !important;
+  box-shadow:
+    0 0 18px rgba(186,48,78,.48),
+    0 8px 22px rgba(36,6,14,.5),
+    inset 0 1px 0 rgba(255,244,220,.72),
+    0 0 18px rgba(242,196,110,.28) !important;
+}
+
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .nda-c textarea {
+  color:#fff6e6 !important;
+  background:transparent !important;
+}
+
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .tg-bottom .tg-tab[aria-current=true] {
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,236,214,.16) 16%,rgba(255,255,255,0) 38%),
+    radial-gradient(120% 90% at 18% -10%,rgba(255,214,196,.38),transparent 52%),
+    linear-gradient(165deg,#8f1c36 0%,#7a162c 46%,#560c1f 100%) !important;
+  box-shadow:
+    0 0 18px rgba(186,48,78,.48),
+    0 8px 22px rgba(36,6,14,.5),
+    inset 0 1px 0 rgba(255,244,220,.72) !important;
+}
+
+html body .nda-win.tg-app.tg-app:is(.tg-app,#nd-ted-desk) .tg-bar {
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,236,214,.16) 16%,rgba(255,255,255,0) 38%),
+    radial-gradient(120% 90% at 18% -10%,rgba(255,214,196,.38),transparent 52%),
+    linear-gradient(165deg,#8f1c36 0%,#7a162c 46%,#560c1f 100%) !important;
+}

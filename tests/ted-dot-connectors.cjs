@@ -70,7 +70,7 @@ const js=modules+'\n'+source.slice(source.indexOf('function tgSettings('),source
  await nav('memory');await page.locator('.tgs-item').waitFor();await check('memory');
  assert.equal(await page.locator('.tgs-text').innerText(),'Винаги отговаряй на български. <body onload=bad()>');
  page.once('dialog',d=>d.dismiss());await click('Изтрий');assert.equal(deleted,false);
- page.once('dialog',d=>d.accept());await click('Изтрий');await page.getByText('Тед все още няма запазени спомени.').waitFor();assert.equal(deleted,true);
+ page.once('dialog',d=>d.accept());await click('Изтрий');await page.getByText('Маршал все още няма запазени спомени.').waitFor();assert.equal(deleted,true);
  await nav('apps');await page.locator('[data-provider=calendar] summary').click();await check('apps');
  assert.equal(await page.locator('[data-provider] .tgs-actions :is(svg,img)').count(),16);
  const driveImages=page.locator('[data-provider=drive] .tgs-actions img,button[title*="Google Drive"] img');

@@ -247,7 +247,7 @@ async function start(page) {
   await page.evaluate(()=>window.NDAsh.open());
   const win=page.locator(".nda-win.tg-app");
   await win.waitFor({state:"visible"});
-  await page.waitForFunction(()=>[...document.styleSheets].some(s=>s.href?.includes("/ted-desk.css") && s.cssRules.length));
+  await page.waitForFunction(()=>[...document.styleSheets].some(s=>s.href?.includes("/ted-desk.css") && s.cssRules.length) && [...document.styleSheets].some(s=>s.href?.includes("/marshal-chat.css") && s.cssRules.length));
   await page.evaluate(()=>document.fonts.ready);
   return win;
 }
@@ -364,17 +364,18 @@ async function controls(win) {
   const branding=await win.evaluate(root=>{
     const css=selector=>getComputedStyle(root.querySelector(selector));
     return {
-      night:getComputedStyle(root).backgroundImage.includes('ted-house-v1.webp'),
-      header:css('.tg-header').backgroundImage,
+      night:getComputedStyle(root).backgroundImage.includes('bg-sunset-villa.webp'),
+      header:css('.tg-header [data-view="menu"]').backgroundImage,
       sidebar:css('.tg-side').backgroundColor,
       send:css('.tg-main .nda-c button.snd').backgroundImage,
       bottom:css('.tg-bottom').color
     };
   });
-  assert.ok(branding.night,'Missing evening photo');
-  for(const entry of [branding.header,branding.send,branding.bottom])
-    assert.match(entry,/rgb\(116, 14, 45\)/,'Expected CRM burgundy');
-  assert.equal(branding.sidebar,'rgb(255, 255, 255)');
+  assert.ok(branding.night,'Missing sunset villa photo');
+  for(const entry of [branding.header,branding.send])
+    assert.match(entry,/rgb\(122, 22, 44\)|rgb\(143, 28, 54\)|rgb\(86, 12, 31\)/,'Expected red-satin burgundy');
+  assert.match(branding.bottom,/rgb\(230, 184, 92\)|rgb\(250, 228, 166\)|rgb\(122, 22, 44\)/,'Expected gold or satin nav');
+  assert.match(branding.sidebar,/rgb\(255, 25[25], 2[45][0-9]\)|rgb\(255, 255, 255\)/);
   await capture(page,"full");
   await win.locator(".tg-expand").click();
   await page.locator(".nda-win.tg-full").waitFor({state:"detached"});
@@ -398,8 +399,8 @@ async function controls(win) {
   await nav(win,"more").click();
   const dialog=win.locator(".tg-dialog");
   await dialog.locator('[data-view="activity"]').waitFor({state:"visible"});
-  assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
-  assert.match(await dialog.locator('.tg-bar').evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(116, 14, 45\)/);
+  assert.match(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),/rgb\(255, 25[25], 2[45][0-9]\)|rgb\(255, 255, 255\)/);
+  assert.match(await dialog.locator('.tg-bar').evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(122, 22, 44\)|rgb\(143, 28, 54\)|rgb\(86, 12, 31\)/);
   await capture(page,"more");
   await closeDialog(win);
   await nav(win,"home").click();
@@ -462,10 +463,10 @@ async function commands(win,state) {
   await command("/умения");
   const skills=dialog.locator(".tg-row");
   await skills.filter({hasText:"/памет"}).waitFor({state:"visible"});
-  assert.equal(await skills.count(),17,"Expected 16 commands plus saved Ted skills");
+  assert.equal(await skills.count(),19,"Expected 18 commands plus saved Marshal skills");
   await capture(win.page(),"skills");
   const button=name=>dialog.getByRole('button',{name,exact:true});
-  await button("Моите умения от Тед").click();
+  await button("Моите умения от Маршал").click();
   await button("Запазена инструкция").click();
   const preview=dialog.locator('[name="instruction"]');
   assert.equal(await preview.inputValue(),'За оглед '+user.name);
@@ -475,10 +476,10 @@ async function commands(win,state) {
   assert.equal((await draft.inputValue()).trim(),"Инструкция за задачата\nДруга инструкция");
   await draft.fill('');
   await command('/умения');
-  await button("Моите умения от Тед").click();
+  await button("Моите умения от Маршал").click();
   await button("Запазена инструкция").click();
   assert.equal(await preview.inputValue(),'За оглед '+user.name);
-  await button("Моите умения от Тед").click();
+  await button("Моите умения от Маршал").click();
   await button("Моето правило").click();
   await button("Използвай за фонова работа").click();
   const prefill=dialog.locator('textarea[name="prompt"]');
@@ -542,8 +543,8 @@ async function transcript(win,user) {
   await incoming.waitFor({state:"visible"});
   await outgoing.waitFor({state:"visible"});
   const outgoingStyle=await outgoing.evaluate(el=>getComputedStyle(el).backgroundImage);
-  assert.match(outgoingStyle,/rgba?\(29, 102, 217/,'Missing satin blue outgoing message');
-  assert.match(await incoming.evaluate(el=>getComputedStyle(el).backdropFilter),/blur/,'Missing glass on Dot reply');
+  assert.match(outgoingStyle,/rgba?\(29, 106, 224/,'Missing satin blue outgoing message');
+  assert.match(await incoming.evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(252, 245, 232\)/,'Missing cream assistant card');
   // The Dot toolbar changes the viewport of the list in an animation frame.
   await panel.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   const [u,a,box,composer]=await Promise.all([outgoing.boundingBox(),incoming.boundingBox(),
@@ -632,11 +633,12 @@ async function run(browser,[width,height]) {
     await queue(win,state.account);
     await ordinary(win,state);
     await submit(win.locator(".tg-main"),"/задачи");
-    const dotText=win.locator(".tg-private .nda-c textarea");
-    await dotText.waitFor({state:"visible"});
-    assert.equal(await dotText.inputValue(),"/задачи");
-    await dotText.fill("");
+    const catalog=win.page().locator(".ted-menu-card");
+    await catalog.waitFor({state:"visible"});
+    await catalog.locator(".ted-menu-close").click();
+    await catalog.waitFor({state:"hidden"});
     assert.equal(state.commonTurns.length,1,"Local command escaped to shared chat");
+    const dotText=win.locator(".tg-private .nda-c textarea");
     await nav(win,"home").click();
     await nav(win,"more").click();
     await win.locator('.tg-dialog [data-view="tools"]').click();
