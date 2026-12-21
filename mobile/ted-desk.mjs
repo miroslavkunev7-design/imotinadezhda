@@ -2732,7 +2732,7 @@ function privateThread(root,ctx,thread,temporary) {
   function paintShared(s){
     if(!chat()||!principal()||!([chatSkill,n8nSkill].includes(s)))return false;
     const t=current('chat');bridge.setHistory(t.messages.slice());
-    t.messages.forEach(m=>api.add(m.role==='assistant'?'a':'u',fmt(m.text)+tedImages(m)));
+    t.messages.forEach(m=>api.add(m.role==='assistant'?'a':'u',(m.role==='assistant'&&ctx.answerHtml?ctx.answerHtml:fmt)(m.text)+tedImages(m)));
     changed();return true;
   }
   function resetShared(){
