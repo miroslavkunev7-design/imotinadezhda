@@ -1,0 +1,17 @@
+[Unit]
+Description=Onyx local agent core
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/onyx
+EnvironmentFile=/opt/onyx/.env
+Environment=PYTHONPATH=/opt/onyx
+ExecStart=/opt/onyx/.venv/bin/python -m core
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
