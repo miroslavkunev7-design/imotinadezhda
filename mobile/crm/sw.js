@@ -1,6 +1,6 @@
 /* Първо мрежата, после ресурси от същото издание при липса на връзка.
    Тук се съхранява статичният интерфейс, без данни от досиетата. */
-const CACHE = "nd-crm-v139";
+const CACHE = "nd-crm-v140";
 const PAGES = ["crm-brokeri.html","crm-chat.html","crm-dogovori.html","crm-imoti.html","crm-kalendar.html","crm-klienti.html","crm-kompanii.html","crm-nachalo.html","crm-naemi.html","crm-nc.html","crm-poshta.html","crm-sdelki.html","index.html","bank.html"];
 const ART = ["../nd-menu.js","assets/vendor/supabase.js","assets/lux/noto-sans-cyrillic-standard-normal.woff2","assets/lux/noto-sans-latin-standard-normal.woff2","assets/lux/hdr-photo.webp","assets/logo-v2.png","assets/app-icon3-round-192.png","assets/fonts/pt-serif-cyrillic-400-normal.woff2","assets/fonts/pt-serif-cyrillic-700-normal.woff2","assets/fonts/roboto-condensed-cyrillic-400-normal.woff2","assets/fonts/roboto-condensed-cyrillic-700-normal.woff2","assets/nd-card/mast-avatar.webp","assets/nd-card/mast-bell.svg","assets/nd-card/mast-satin-phone.webp","assets/nd-card/mast-satin-wide.webp","assets/nd-card/mast-search.svg","assets/nd-card/mast-settings.svg"];
 const entry = path => new URL(path, self.location.href).href;
