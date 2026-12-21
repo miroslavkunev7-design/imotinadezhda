@@ -255,3 +255,17 @@ sudo bash onyx/scripts/stage8-verify.sh
 Ключът `/opt/onyx/ops/backup.key` трябва да се пази и извън сървъра. Без него `.tar.gz.age` архивите не се възстановяват.
 
 Не сливай Stage 8. Това е последният етап и чака преглед от Миро.
+
+## Stage 9 — права за инструменти и конфигурация на агенти (Onyx 7.3)
+
+Stage 9 добавя локални политики за всеки инструмент и пълен екран за настройки на агент в Studio. Няма външни API, n8n или SaaS.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/migrations/005_permissions.sql` | `tool_permissions`, `tool_approvals`, `agent_settings` |
+| `onyx/core/permissions.py` | 4 режима, auto-review, presets |
+| `onyx/studio/src/AgentConfig.tsx` | конфигурация на агент: права, умения, рутини, файлове, глас, памет |
+
+Режими: `always_allow`, `auto_review`, `needs_approval`, `blocked`. Studio отваря конфигурация при клик върху агент, включително Onyx 7.3.
+
+След успешен Stage 8, от checkout на `onyx/stage-9-permissions-studio`, приложи миграцията `005_permissions.sql` и rebuild-ни Studio. Не сливай Stage 9 и не пускай Stage 10 преди преглед от Миро.

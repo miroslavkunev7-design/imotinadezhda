@@ -180,7 +180,7 @@ check_bulgarian_prompt() {
     return
   fi
 
-  if printf '%s\n' "${text}" | grep -Eq '[А-Яа-яЁё]'; then
+  if printf '%s\n' "${text}" | grep -qP '[\x{0400}-\x{04FF}]'; then
     record PASS "onyx:core prompt" "получен български отговор"
   else
     record FAIL "onyx:core prompt" "отговорът не съдържа кирилица"

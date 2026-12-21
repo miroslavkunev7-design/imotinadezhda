@@ -16,7 +16,7 @@ class OllamaError(RuntimeError):
 
 
 class OllamaClient:
-    def __init__(self, settings: Settings, timeout: float = 180.0) -> None:
+    def __init__(self, settings: Settings, timeout: float = 900.0) -> None:
         self.settings = settings
         self.timeout = timeout
         self.base_url = settings.ollama_url.rstrip("/")

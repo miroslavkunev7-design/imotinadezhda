@@ -197,6 +197,7 @@ class ToolRegistry:
         automation_store: Any | None = None,
         automation_runner: Any | None = None,
         automation_engine: Any | None = None,
+        permissions: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -206,6 +207,8 @@ class ToolRegistry:
         self.automation_store = automation_store
         self.automation_runner = automation_runner
         self.automation_engine = automation_engine
+        self.permissions = permissions
+        self.current_agent_id: str | None = None
 
     def ensure_workspace(self) -> None:
         self.settings.onyx_workspace_dir.mkdir(parents=True, exist_ok=True)
@@ -226,13 +229,24 @@ class ToolRegistry:
         )
         return "\n".join(lines)
 
-    async def run(self, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def run(
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        agent_id: str | None = None,
+        bypass_policy: bool = False,
+    ) -> dict[str, Any]:
         tool = (name or "").strip()
         args = arguments or {}
+        agent = agent_id or self.current_agent_id
         if tool not in TOOL_SCHEMAS:
             result = {"ok": False, "error": f"непознат инструмент: {tool}"}
-            self._audit(tool or "unknown", args, result)
+            self._audit(tool or "unknown", args, result, decision="unknown")
             return result
+        if not bypass_policy and self.permissions is not None:
+            decision = self._authorize(tool, args, agent)
+            if decision is not None:
+                return decision
         timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
         try:
             self.ensure_workspace()
@@ -240,8 +254,49 @@ class ToolRegistry:
             result = {"ok": True, "tool": tool, "result": payload}
         except Exception as exc:
             result = {"ok": False, "tool": tool, "error": str(exc)}
-        self._audit(tool, args, result)
+        self._audit(tool, args, result, decision="allow")
         return result
+
+    def _authorize(self, tool: str, args: dict[str, Any], agent_id: str | None) -> dict[str, Any] | None:
+        from core.permissions import classify_risk
+
+        policy = self.permissions.get_policy(tool, agent_id)
+        if policy == "blocked":
+            result = {
+                "ok": False,
+                "tool": tool,
+                "error": f"инструментът {tool} е блокиран за този агент",
+                "decision": "block",
+            }
+            self._audit(tool, args, result, decision="block")
+            return result
+        if policy == "needs_approval":
+            approval = self.permissions.queue_approval(tool, args, policy, "изисква одобрение", agent_id)
+            result = {
+                "ok": False,
+                "tool": tool,
+                "queued": True,
+                "approval_id": str(approval["id"]),
+                "error": f"инструментът {tool} чака одобрение в Studio",
+                "decision": "approval",
+            }
+            self._audit(tool, args, result, decision="approval")
+            return result
+        if policy == "auto_review":
+            risky, reason = classify_risk(tool, args)
+            if risky:
+                approval = self.permissions.queue_approval(tool, args, policy, reason, agent_id)
+                result = {
+                    "ok": False,
+                    "tool": tool,
+                    "queued": True,
+                    "approval_id": str(approval["id"]),
+                    "error": f"автоматичният преглед спря {tool}: {reason}",
+                    "decision": "approval",
+                }
+                self._audit(tool, args, result, decision="approval")
+                return result
+        return None
 
     async def run_from_text(
         self,
@@ -254,7 +309,7 @@ class ToolRegistry:
             if allowed and name not in allowed:
                 results.append({"ok": False, "error": f"инструментът {name} не е разрешен за този агент"})
                 continue
-            results.append(await self.run(name, call.get("arguments") or {}))
+            results.append(await self.run(name, call.get("arguments") or {}, agent_id=self.current_agent_id))
         return results
 
     async def _dispatch(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -400,7 +455,13 @@ class ToolRegistry:
             return {"deleted": self.automation_store.delete_automation(automation_id)}
         raise RuntimeError(f"непознато действие: {action}")
 
-    def _audit(self, name: str, arguments: dict[str, Any], result: dict[str, Any]) -> None:
+    def _audit(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        result: dict[str, Any],
+        decision: str = "allow",
+    ) -> None:
         preview = json.dumps(result, ensure_ascii=False)[:1000]
         record = {
             "tool_name": name,
@@ -408,6 +469,7 @@ class ToolRegistry:
             "ok": bool(result.get("ok")),
             "result_preview": preview,
             "error": result.get("error"),
+            "decision": decision,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         self.ensure_workspace()

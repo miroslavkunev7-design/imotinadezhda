@@ -1,0 +1,208 @@
+"""Per-tool permission policies, risk review, and approval queue."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from typing import Any
+from uuid import uuid4
+
+from core.db import Database
+
+POLICIES = ("always_allow", "auto_review", "needs_approval", "blocked")
+DEFAULT_POLICY = "always_allow"
+
+TOOL_META: dict[str, dict[str, str]] = {
+    "web_search": {"category": "web", "risk": "low"},
+    "web_browse": {"category": "web", "risk": "medium"},
+    "code_sandbox": {"category": "code", "risk": "high"},
+    "documents": {"category": "files", "risk": "medium"},
+    "edit_document": {"category": "files", "risk": "medium"},
+    "translate_text": {"category": "text", "risk": "low"},
+    "edit_text": {"category": "text", "risk": "low"},
+    "edit_image": {"category": "media", "risk": "medium"},
+    "generate_image": {"category": "media", "risk": "medium"},
+    "create_automation": {"category": "automation", "risk": "medium"},
+    "manage_automation": {"category": "automation", "risk": "medium"},
+}
+
+RISKY_PATTERN = re.compile(
+    r"(rm\s+-rf|sudo\b|curl\b|wget\b|/etc/|127\.0\.0\.1|localhost|\.\./|bash\s+-c|eval\()",
+    re.IGNORECASE,
+)
+
+PRESETS: dict[str, dict[str, str]] = {
+    "safe": {
+        "web_search": "always_allow",
+        "translate_text": "always_allow",
+        "edit_text": "always_allow",
+        "documents": "auto_review",
+        "edit_document": "needs_approval",
+        "web_browse": "needs_approval",
+        "code_sandbox": "needs_approval",
+        "edit_image": "auto_review",
+        "generate_image": "needs_approval",
+        "create_automation": "needs_approval",
+        "manage_automation": "needs_approval",
+    },
+    "free": {name: "always_allow" for name in TOOL_META},
+    "strict": {
+        "web_search": "auto_review",
+        "translate_text": "always_allow",
+        "edit_text": "auto_review",
+        "documents": "needs_approval",
+        "edit_document": "needs_approval",
+        "web_browse": "blocked",
+        "code_sandbox": "blocked",
+        "edit_image": "needs_approval",
+        "generate_image": "blocked",
+        "create_automation": "needs_approval",
+        "manage_automation": "blocked",
+    },
+}
+
+
+def tool_meta(name: str) -> dict[str, str]:
+    return TOOL_META.get(name, {"category": "custom", "risk": "medium"})
+
+
+def classify_risk(tool_name: str, arguments: dict[str, Any] | None) -> tuple[bool, str]:
+    meta = tool_meta(tool_name)
+    blob = json.dumps(arguments or {}, ensure_ascii=False)
+    if RISKY_PATTERN.search(blob):
+        return True, "аргументите съдържат рисков шаблон"
+    if meta["risk"] == "high":
+        return True, "инструментът е с висок риск"
+    return False, "аргументите изглеждат безопасни"
+
+
+class PermissionStore:
+    def __init__(self, db: Any | None = None) -> None:
+        self.db = db
+        self._policies: dict[tuple[str, str | None], str] = {}
+        self._approvals: dict[str, dict[str, Any]] = {}
+        self._settings: dict[str, dict[str, Any]] = {}
+
+    def _use_db(self) -> bool:
+        return isinstance(self.db, Database) or (
+            self.db is not None and hasattr(self.db, "pool") and hasattr(self.db, "list_tool_permissions")
+        )
+
+    def get_policy(self, tool_name: str, agent_id: str | None = None) -> str:
+        if agent_id:
+            override = self._read_policy(tool_name, agent_id)
+            if override:
+                return override
+        return self._read_policy(tool_name, None) or DEFAULT_POLICY
+
+    def global_policy(self, tool_name: str) -> str:
+        return self._read_policy(tool_name, None) or DEFAULT_POLICY
+
+    def set_policy(self, tool_name: str, policy: str, agent_id: str | None = None) -> dict[str, Any]:
+        if policy not in POLICIES:
+            raise ValueError("невалидна политика")
+        if not tool_name:
+            raise ValueError("липсва инструмент")
+        if self._use_db():
+            return self.db.upsert_tool_permission(tool_name, policy, agent_id)
+        self._policies[(tool_name, agent_id)] = policy
+        return {"tool_name": tool_name, "agent_id": agent_id, "policy": policy}
+
+    def list_effective(self, tools: list[dict[str, Any]], agent_id: str | None = None) -> list[dict[str, Any]]:
+        rows = []
+        for schema in tools:
+            name = str(schema.get("name") or "")
+            meta = tool_meta(name)
+            rows.append(
+                {
+                    "name": name,
+                    "description": schema.get("description") or "",
+                    "category": meta["category"],
+                    "risk": meta["risk"],
+                    "global_policy": self.global_policy(name),
+                    "effective_policy": self.get_policy(name, agent_id),
+                    "agent_id": agent_id,
+                }
+            )
+        return rows
+
+    def queue_approval(
+        self,
+        tool_name: str,
+        arguments: dict[str, Any],
+        policy: str,
+        reason: str,
+        agent_id: str | None = None,
+    ) -> dict[str, Any]:
+        payload = {
+            "tool_name": tool_name,
+            "arguments": arguments,
+            "agent_id": agent_id,
+            "policy": policy,
+            "reason": reason,
+            "status": "pending",
+        }
+        if self._use_db():
+            return self.db.create_tool_approval(payload)
+        row = {
+            "id": str(uuid4()),
+            **payload,
+            "result": None,
+            "created_at": datetime.now(timezone.utc),
+            "decided_at": None,
+        }
+        self._approvals[row["id"]] = row
+        return row
+
+    def list_approvals(self, status: str | None = "pending") -> list[dict[str, Any]]:
+        if self._use_db():
+            return self.db.list_tool_approvals(status)
+        rows = list(self._approvals.values())
+        if status:
+            rows = [row for row in rows if row.get("status") == status]
+        return rows
+
+    def get_approval(self, approval_id: str) -> dict[str, Any] | None:
+        if self._use_db():
+            return self.db.get_tool_approval(approval_id)
+        return self._approvals.get(str(approval_id))
+
+    def decide(self, approval_id: str, status: str, result: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        if self._use_db():
+            return self.db.decide_tool_approval(approval_id, status, result)
+        row = self._approvals.get(str(approval_id))
+        if not row:
+            return None
+        row["status"] = status
+        row["result"] = result
+        row["decided_at"] = datetime.now(timezone.utc)
+        return row
+
+    def get_settings(self, agent_id: str) -> dict[str, Any]:
+        if self._use_db() and hasattr(self.db, "get_agent_settings"):
+            return self.db.get_agent_settings(agent_id) or _default_settings(agent_id)
+        return self._settings.get(agent_id) or _default_settings(agent_id)
+
+    def save_settings(self, agent_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+        current = self.get_settings(agent_id)
+        current.update({key: value for key, value in patch.items() if value is not None})
+        if self._use_db() and hasattr(self.db, "upsert_agent_settings"):
+            return self.db.upsert_agent_settings(agent_id, current)
+        self._settings[agent_id] = current
+        return current
+
+    def _read_policy(self, tool_name: str, agent_id: str | None) -> str | None:
+        if self._use_db():
+            row = self.db.get_tool_permission(tool_name, agent_id)
+            return str(row["policy"]) if row else None
+        return self._policies.get((tool_name, agent_id))
+
+
+def _default_settings(agent_id: str) -> dict[str, Any]:
+    return {
+        "agent_id": agent_id,
+        "skills": [],
+        "notifications_enabled": True,
+        "piper_voice": "bg_BG-dimitar-medium",
+    }

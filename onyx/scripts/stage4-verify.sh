@@ -123,6 +123,7 @@ check_sandbox() {
 
   local tmp
   tmp="$(mktemp -d)"
+  chmod 777 "${tmp}"
   if docker run --rm --network none --memory 1g --cpus 2 --pids-limit 64 \
     -v "${tmp}:/work" -w /work onyx-sandbox:latest \
     python -c 'import openpyxl; wb=openpyxl.Workbook(); wb.active["A1"]="onyx"; wb.save("/work/out.xlsx")'; then

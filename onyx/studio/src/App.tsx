@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Room, RoomEvent } from "livekit-client";
 import { Agent, api, streamChat } from "./api";
+import AgentConfig from "./AgentConfig";
 
 type Screen = "chat" | "memory" | "automations" | "system" | "notices";
 
@@ -43,6 +44,7 @@ export default function App() {
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
   const [notices, setNotices] = useState<Array<Record<string, unknown>>>([]);
   const [watchdog, setWatchdog] = useState<Record<string, unknown> | null>(null);
+  const [configAgent, setConfigAgent] = useState<Agent | null>(null);
   const [newAgentName, setNewAgentName] = useState("");
   const [recording, setRecording] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -398,6 +400,7 @@ export default function App() {
                 setSessionId(null);
                 setLines([]);
                 setSidebarOpen(false);
+                setConfigAgent(agent);
               }}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${
                 agent.id === activeAgent?.id ? "bg-onyx-700" : "bg-onyx-800"
@@ -428,6 +431,14 @@ export default function App() {
           Изход
         </button>
       </aside>
+
+      {configAgent ? (
+        <AgentConfig
+          agent={configAgent}
+          onClose={() => setConfigAgent(null)}
+          onCall={() => startCall().catch((err: Error) => setError(err.message))}
+        />
+      ) : null}
 
       <main className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">

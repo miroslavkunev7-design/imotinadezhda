@@ -129,7 +129,7 @@ open_livekit_ports() {
 }
 
 install_python_deps() {
-  log "инсталирам faster-whisper, piper-tts, onnxruntime и livekit"
+  log "инсталирам faster-whisper, piper-tts>=1.3.0, requests>=2.32.0, onnxruntime и livekit"
   if [[ ! -x "${OPT_ROOT}/.venv/bin/python" ]]; then
     python3.12 -m venv "${OPT_ROOT}/.venv"
   fi

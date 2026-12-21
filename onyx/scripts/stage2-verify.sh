@@ -163,7 +163,7 @@ check_memory_flow() {
     -d '{"stream":false,"message":"Потвърди на български какъв навик за кафе имам според паметта ти."}')" || true
   printf 'chat: %s\n' "${chat_body}"
   if printf '%s\n' "${chat_body}" | jq -e '.ok == true and (.reply|length > 0)' >/dev/null \
-    && printf '%s\n' "${chat_body}" | jq -r '.reply' | grep -Eq '[А-Яа-я]'; then
+    && printf '%s\n' "${chat_body}" | jq -r '.reply' | grep -qP '[\x{0400}-\x{04FF}]'; then
     record PASS "POST /api/chat" "получен български отговор"
   else
     record FAIL "POST /api/chat" "липсва потвърждение от чата"

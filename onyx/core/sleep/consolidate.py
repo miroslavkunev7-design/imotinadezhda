@@ -45,7 +45,7 @@ def find_duplicate_pairs(
             right_vec = right.get("embedding")
             if not right_vec:
                 continue
-            score = cosine(list(left_vec), list(right_vec))
+            score = float(cosine(list(left_vec), list(right_vec)))
             if score > threshold:
                 pairs.append((left, right, score))
     return pairs
@@ -125,7 +125,7 @@ class NightConsolidator:
             if hasattr(self.db, "delete_memory"):
                 self.db.delete_memory(drop.get("id"))
             removed.add(drop_id)
-            merged.append({"kept": str(keep.get("id")), "removed": drop_id, "cosine": score})
+            merged.append({"kept": str(keep.get("id")), "removed": drop_id, "cosine": float(score)})
         return merged
 
     def _write_markdown(
