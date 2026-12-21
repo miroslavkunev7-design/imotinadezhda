@@ -1,13 +1,15 @@
-"""Plan → Act → Reflect loop for deep requests, with safe fallback."""
+"""Plan → Act → Reflect loop for deep requests, with safe fallback and tools."""
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 
 class PlanActReflectLoop:
-    def __init__(self, llm: Any) -> None:
+    def __init__(self, llm: Any, tools: Any | None = None) -> None:
         self.llm = llm
+        self.tools = tools
 
     async def run(
         self,
@@ -15,26 +17,45 @@ class PlanActReflectLoop:
         model: str,
         include_reasoning: bool = False,
     ) -> dict[str, Any]:
-        reasoning: dict[str, str] = {}
+        reasoning: dict[str, Any] = {}
         try:
             plan = await self._step(
                 model,
                 messages,
                 "PLAN",
-                "Направи кратък план за отговора. Не давай финалния текст към Миро.",
+                "Направи кратък план за отговора. Ако трябва инструмент, добави ред TOOL_CALL. Не давай финалния текст към Миро.",
             )
             reasoning["plan"] = plan
         except Exception as exc:
             return await self._fallback(messages, model, include_reasoning, f"plan_failed: {exc}")
 
+        tool_results: list[dict[str, Any]] = []
+        if self.tools is not None:
+            try:
+                tool_results = await self.tools.run_from_text(plan)
+                if tool_results:
+                    reasoning["tools"] = tool_results
+            except Exception as exc:
+                reasoning["tools_error"] = str(exc)
+
         try:
             act_messages = messages + [
                 {"role": "assistant", "content": f"План:\n{plan}"},
+            ]
+            if tool_results:
+                act_messages.append(
+                    {
+                        "role": "user",
+                        "content": "Резултати от локални инструменти:\n"
+                        + json.dumps(tool_results, ensure_ascii=False),
+                    }
+                )
+            act_messages.append(
                 {
                     "role": "user",
                     "content": "ACT: Изпълни плана и напиши пълен чернови отговор на български.",
-                },
-            ]
+                }
+            )
             draft = await self.llm.chat(act_messages, model=model, stream=False)
             reasoning["act"] = str(draft)
         except Exception as exc:
@@ -57,7 +78,11 @@ class PlanActReflectLoop:
             final = draft
             reasoning["reflect"] = "reflect_failed_fallback_to_draft"
 
-        result = {"reply": str(final).strip() or str(draft).strip(), "used_loop": True}
+        result = {
+            "reply": str(final).strip() or str(draft).strip(),
+            "used_loop": True,
+            "tools_used": [item.get("tool") for item in tool_results if item.get("tool")],
+        }
         if include_reasoning:
             result["reasoning"] = reasoning
         return result
@@ -82,7 +107,7 @@ class PlanActReflectLoop:
         model: str,
         include_reasoning: bool,
         reason: str,
-        reasoning: dict[str, str] | None = None,
+        reasoning: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         reply = await self.llm.chat(messages, model=model, stream=False)
         result: dict[str, Any] = {

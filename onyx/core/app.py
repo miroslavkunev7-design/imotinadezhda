@@ -22,6 +22,7 @@ from core.db import Database
 from core.llm import OllamaClient
 from core.memory.embeddings import EmbeddingClient
 from core.memory.manager import MemoryManager
+from core.tools.registry import ToolRegistry
 
 
 class ChatRequest(BaseModel):
@@ -41,6 +42,11 @@ class MemoryAddRequest(BaseModel):
     source_session_id: UUID | None = None
 
 
+class ToolRunRequest(BaseModel):
+    name: str = Field(min_length=1)
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
 def create_app(
     settings: Settings | None = None,
     db: Any | None = None,
@@ -51,6 +57,7 @@ def create_app(
     router: CognitiveRouter | None = None,
     skills: SkillRegistry | None = None,
     loop: PlanActReflectLoop | None = None,
+    tools: ToolRegistry | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     db = db or Database(settings)
@@ -59,7 +66,8 @@ def create_app(
     memory = memory or MemoryManager(settings, db, llm, embeddings)
     router = router or CognitiveRouter(settings)
     skills = skills or SkillRegistry(settings.onyx_skills_dir)
-    loop = loop or PlanActReflectLoop(llm)
+    tools = tools or ToolRegistry(settings, db=db, llm=llm)
+    loop = loop or PlanActReflectLoop(llm, tools=tools)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -69,11 +77,12 @@ def create_app(
             db.apply_migrations()
         settings.onyx_memory_dir.mkdir(parents=True, exist_ok=True)
         settings.onyx_skills_dir.mkdir(parents=True, exist_ok=True)
+        settings.onyx_workspace_dir.mkdir(parents=True, exist_ok=True)
         yield
         if hasattr(db, "close"):
             db.close()
 
-    app = FastAPI(title="Onyx Core", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title=settings.onyx_agent_name, version=settings.onyx_agent_version, lifespan=lifespan)
     app.state.settings = settings
     app.state.db = db
     app.state.llm = llm
@@ -82,6 +91,7 @@ def create_app(
     app.state.router = router
     app.state.skills = skills
     app.state.loop = loop
+    app.state.tools = tools
 
     def require_token(authorization: str | None = Header(default=None)) -> None:
         expected = settings.onyx_api_token
@@ -108,6 +118,8 @@ def create_app(
             "db": db_ok,
             "ollama": ollama_ok,
             "bind": f"{settings.onyx_api_host}:{settings.onyx_api_port}",
+            "version": settings.onyx_agent_version,
+            "agent_name": settings.onyx_agent_name,
         }
         return JSONResponse(payload, status_code=200 if db_ok and ollama_ok else 503)
 
@@ -118,6 +130,14 @@ def create_app(
     @app.get("/api/skills", dependencies=[Depends(require_token)])
     async def list_loaded_skills() -> dict[str, Any]:
         return {"ok": True, "skills": skills.list_skills()}
+
+    @app.get("/api/tools", dependencies=[Depends(require_token)])
+    async def list_tools() -> dict[str, Any]:
+        return {"ok": True, "tools": tools.list_tools()}
+
+    @app.post("/api/tools/run", dependencies=[Depends(require_token)])
+    async def run_tool(body: ToolRunRequest) -> dict[str, Any]:
+        return await tools.run(body.name, body.arguments)
 
     @app.post("/api/memory/add", dependencies=[Depends(require_token)])
     async def memory_add(body: MemoryAddRequest) -> dict[str, Any]:
@@ -152,6 +172,7 @@ def create_app(
             history,
             mode=mode,
             skills_block=skills_prompt(matched),
+            tools_block=tools.tools_prompt(),
         )
 
         if body.stream:
@@ -169,6 +190,7 @@ def create_app(
             )
 
         reasoning = None
+        loop_result: dict[str, Any] = {}
         if decision.route == "deep":
             loop_result = await loop.run(
                 messages,
@@ -190,6 +212,7 @@ def create_app(
             "route": decision.route,
             "mode": mode,
             "skills_used": [skill.slug for skill in matched],
+            "tools_used": loop_result.get("tools_used", []) if decision.route == "deep" else [],
             "memory_used": [_jsonable(item) for item in relevant],
             "extract": extract,
         }
@@ -214,16 +237,18 @@ def _build_messages(
     history: list[dict[str, Any]],
     mode: str = "ops",
     skills_block: str = "",
+    tools_block: str = "",
 ) -> list[dict[str, str]]:
     messages = [
         {
             "role": "system",
             "content": (
                 f"{mode_system_prompt(mode)}\n\n"
-                "Използвай локалната памет и уменията по-долу, ако са релевантни. "
+                "Използвай локалната памет, уменията и инструментите по-долу, ако са релевантни. "
                 "Не измисляй факти.\n\n"
                 f"Памет:\n{memory_block}\n\n"
-                f"Умения:\n{skills_block}"
+                f"Умения:\n{skills_block}\n\n"
+                f"Инструменти:\n{tools_block}"
             ),
         }
     ]

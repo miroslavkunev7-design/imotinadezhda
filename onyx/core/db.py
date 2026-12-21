@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -265,6 +266,23 @@ class Database:
                 (limit,),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def add_tool_audit(
+        self,
+        tool_name: str,
+        arguments: dict[str, Any],
+        ok: bool,
+        result_preview: str | None = None,
+        error: str | None = None,
+    ) -> None:
+        with self.pool.connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO tool_audit_log (tool_name, arguments, ok, result_preview, error)
+                VALUES (%s, %s::jsonb, %s, %s, %s)
+                """,
+                (tool_name, json.dumps(arguments, ensure_ascii=False), ok, result_preview, error),
+            )
 
     def schema_report(self) -> dict[str, Any]:
         with self.pool.connection() as conn:

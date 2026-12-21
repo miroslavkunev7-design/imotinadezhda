@@ -1,6 +1,6 @@
-# Onyx — Stage 1 foundation
+# Onyx / Marshal DOT — Stage 1 foundation
 
-Onyx е 100% локалният оперативен мозък на Миро. Работи на Contabo Cloud VPS 12 (`169.58.15.6`, Ubuntu 24.04, 12 vCPU, 48 GB RAM, 400 GB SSD, без GPU).
+Onyx 7.3 е 100% локалният оперативен мозък на Миро. Работи на Contabo Cloud VPS 12 (`169.58.15.6`, Ubuntu 24.04, 12 vCPU, 48 GB RAM, 400 GB SSD, без GPU).
 
 Този етап **не пипа** живия сайт `imotinadezhda`, CRM, PR #44 или продукционни workflow-и. Всичко живее само в `onyx/`.
 
@@ -110,3 +110,29 @@ sudo bash onyx/scripts/stage3-verify.sh
 Нови защитени endpoints: `GET /api/modes`, `GET /api/skills`. `/api/chat` приема `mode`, `depth` (`auto|fast|deep`) и `include_reasoning`.
 
 Не сливай Stage 3 и не пускай Stage 4 преди преглед от Миро.
+
+## Stage 4 — локални инструменти (Onyx 7.3)
+
+Агентът е **Onyx 7.3**. Stage 4 добавя локален SearXNG, SSRF-безопасен browse, Docker sandbox, документи, превод/редакция и локални изображения. Няма Tavily, Serper, Google Search API или външни image/AI API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/docker-compose.yml` | `onyx-searxng` на `127.0.0.1:8888` |
+| `onyx/searxng/settings.yml` | HTML+JSON; secret се генерира при setup |
+| `onyx/sandbox/Dockerfile` | `onyx-sandbox:latest`, non-root |
+| `onyx/core/tools/` | registry, search, browse, sandbox, documents, translate, images |
+| `onyx/scripts/stage4-setup.sh` | SearXNG, Playwright, sandbox image, restart |
+| `onyx/scripts/stage4-verify.sh` | JSON search, SSRF, sandbox, audit |
+
+След успешен Stage 3, от checkout на `onyx/stage-4-tools`:
+
+```bash
+sudo bash onyx/scripts/stage4-setup.sh
+sudo bash onyx/scripts/stage4-verify.sh
+```
+
+Очакван край: `RESULT: PASS`. `GET /api/health` връща `version: "7.3"` и `agent_name: "Onyx 7.3"`.
+
+Нови защитени endpoints: `GET /api/tools`, `POST /api/tools/run`.
+
+Не сливай Stage 4 и не пускай Stage 5 преди преглед от Миро.
