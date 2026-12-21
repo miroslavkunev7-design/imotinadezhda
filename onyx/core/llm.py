@@ -21,6 +21,9 @@ class OllamaClient:
         self.timeout = timeout
         self.base_url = settings.ollama_url.rstrip("/")
 
+    def resolve_model(self, model: str | None = None) -> str:
+        return model or self.settings.onyx_core_model
+
     async def ping(self) -> bool:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
@@ -39,7 +42,7 @@ class OllamaClient:
         if stream:
             return self.chat_stream(messages, model=model)
         payload = {
-            "model": model or self.settings.onyx_core_model,
+            "model": self.resolve_model(model),
             "messages": messages,
             "stream": False,
         }
@@ -58,7 +61,7 @@ class OllamaClient:
         model: str | None = None,
     ) -> AsyncIterator[str]:
         payload = {
-            "model": model or self.settings.onyx_core_model,
+            "model": self.resolve_model(model),
             "messages": messages,
             "stream": True,
         }

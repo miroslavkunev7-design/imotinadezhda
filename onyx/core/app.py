@@ -6,13 +6,17 @@ import json
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from core.cognitive.loop import PlanActReflectLoop
+from core.cognitive.modes import list_modes, mode_system_prompt, normalize_mode
+from core.cognitive.router import CognitiveRouter
+from core.cognitive.skills import SkillRegistry, skills_prompt
 from core.config import Settings, get_settings
 from core.db import Database
 from core.llm import OllamaClient
@@ -26,6 +30,8 @@ class ChatRequest(BaseModel):
     stream: bool = False
     mode: str = "ops"
     title: str | None = None
+    depth: Literal["auto", "fast", "deep"] = "auto"
+    include_reasoning: bool = False
 
 
 class MemoryAddRequest(BaseModel):
@@ -42,12 +48,18 @@ def create_app(
     embeddings: Any | None = None,
     memory: MemoryManager | None = None,
     run_migrations: bool = True,
+    router: CognitiveRouter | None = None,
+    skills: SkillRegistry | None = None,
+    loop: PlanActReflectLoop | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     db = db or Database(settings)
     llm = llm or OllamaClient(settings)
     embeddings = embeddings or EmbeddingClient(settings)
     memory = memory or MemoryManager(settings, db, llm, embeddings)
+    router = router or CognitiveRouter(settings)
+    skills = skills or SkillRegistry(settings.onyx_skills_dir)
+    loop = loop or PlanActReflectLoop(llm)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -56,16 +68,20 @@ def create_app(
         if run_migrations and hasattr(db, "apply_migrations"):
             db.apply_migrations()
         settings.onyx_memory_dir.mkdir(parents=True, exist_ok=True)
+        settings.onyx_skills_dir.mkdir(parents=True, exist_ok=True)
         yield
         if hasattr(db, "close"):
             db.close()
 
-    app = FastAPI(title="Onyx Core", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Onyx Core", version="0.3.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.db = db
     app.state.llm = llm
     app.state.embeddings = embeddings
     app.state.memory = memory
+    app.state.router = router
+    app.state.skills = skills
+    app.state.loop = loop
 
     def require_token(authorization: str | None = Header(default=None)) -> None:
         expected = settings.onyx_api_token
@@ -95,6 +111,14 @@ def create_app(
         }
         return JSONResponse(payload, status_code=200 if db_ok and ollama_ok else 503)
 
+    @app.get("/api/modes", dependencies=[Depends(require_token)])
+    async def modes() -> dict[str, Any]:
+        return {"ok": True, "modes": list_modes()}
+
+    @app.get("/api/skills", dependencies=[Depends(require_token)])
+    async def list_loaded_skills() -> dict[str, Any]:
+        return {"ok": True, "skills": skills.list_skills()}
+
     @app.post("/api/memory/add", dependencies=[Depends(require_token)])
     async def memory_add(body: MemoryAddRequest) -> dict[str, Any]:
         row = await memory.add_memory(
@@ -117,28 +141,61 @@ def create_app(
     async def chat(body: ChatRequest) -> Any:
         session = _resolve_session(db, body)
         session_id = session["id"]
+        mode = normalize_mode(body.mode)
+        decision = router.classify(body.message, mode=mode, depth=body.depth)
+        matched = skills.match(body.message)
         db.add_message(session_id, "user", body.message)
         history = memory.session_history(session_id)
         relevant = await memory.search(body.message, limit=5)
-        messages = _build_messages(memory.memory_context(relevant), history)
+        messages = _build_messages(
+            memory.memory_context(relevant),
+            history,
+            mode=mode,
+            skills_block=skills_prompt(matched),
+        )
 
         if body.stream:
             return StreamingResponse(
-                _stream_chat(db, llm, memory, settings, session_id, body.message, messages),
+                _stream_chat(
+                    db,
+                    llm,
+                    memory,
+                    session_id,
+                    body.message,
+                    messages,
+                    decision.model,
+                ),
                 media_type="text/event-stream",
             )
 
-        reply = await llm.chat(messages, stream=False)
-        db.add_message(session_id, "assistant", str(reply), model_used=settings.onyx_core_model)
-        extract = await memory.extract_after_chat(session_id, body.message, str(reply))
-        return {
+        reasoning = None
+        if decision.route == "deep":
+            loop_result = await loop.run(
+                messages,
+                model=decision.model,
+                include_reasoning=body.include_reasoning,
+            )
+            reply = str(loop_result.get("reply") or "")
+            reasoning = loop_result.get("reasoning")
+        else:
+            reply = str(await llm.chat(messages, model=decision.model, stream=False))
+
+        db.add_message(session_id, "assistant", reply, model_used=decision.model)
+        extract = await memory.extract_after_chat(session_id, body.message, reply)
+        payload: dict[str, Any] = {
             "ok": True,
             "session_id": str(session_id),
-            "reply": str(reply),
-            "model": settings.onyx_core_model,
+            "reply": reply,
+            "model": decision.model,
+            "route": decision.route,
+            "mode": mode,
+            "skills_used": [skill.slug for skill in matched],
             "memory_used": [_jsonable(item) for item in relevant],
             "extract": extract,
         }
+        if body.include_reasoning and reasoning is not None:
+            payload["reasoning"] = reasoning
+        return payload
 
     return app
 
@@ -149,17 +206,24 @@ def _resolve_session(db: Any, body: ChatRequest) -> dict[str, Any]:
         if not session:
             raise HTTPException(status_code=404, detail="сесията не е намерена")
         return session
-    return db.create_session(title=body.title, mode=body.mode)
+    return db.create_session(title=body.title, mode=normalize_mode(body.mode))
 
 
-def _build_messages(memory_block: str, history: list[dict[str, Any]]) -> list[dict[str, str]]:
+def _build_messages(
+    memory_block: str,
+    history: list[dict[str, Any]],
+    mode: str = "ops",
+    skills_block: str = "",
+) -> list[dict[str, str]]:
     messages = [
         {
             "role": "system",
             "content": (
-                "Използвай локалната памет по-долу, ако е релевантна. "
+                f"{mode_system_prompt(mode)}\n\n"
+                "Използвай локалната памет и уменията по-долу, ако са релевантни. "
                 "Не измисляй факти.\n\n"
-                f"Памет:\n{memory_block}"
+                f"Памет:\n{memory_block}\n\n"
+                f"Умения:\n{skills_block}"
             ),
         }
     ]
@@ -175,19 +239,19 @@ async def _stream_chat(
     db: Any,
     llm: Any,
     memory: MemoryManager,
-    settings: Settings,
     session_id: UUID,
     user_text: str,
     messages: list[dict[str, str]],
+    model: str,
 ) -> AsyncIterator[str]:
     chunks: list[str] = []
-    stream = llm.chat_stream(messages)
+    stream = llm.chat_stream(messages, model=model)
     async for token in stream:
         chunks.append(token)
         yield f"data: {json.dumps({'token': token}, ensure_ascii=False)}\n\n"
     reply = "".join(chunks).strip()
     if reply:
-        db.add_message(session_id, "assistant", reply, model_used=settings.onyx_core_model)
+        db.add_message(session_id, "assistant", reply, model_used=model)
         await memory.extract_after_chat(session_id, user_text, reply)
     yield "data: {\"done\": true, \"session_id\": \"%s\"}\n\n" % session_id
 

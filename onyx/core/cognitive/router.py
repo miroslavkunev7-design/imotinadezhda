@@ -1,0 +1,85 @@
+"""Route chat requests to onyx:core or onyx:deep."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from core.cognitive.modes import normalize_mode
+from core.config import Settings
+
+DEEP_KEYWORDS = (
+    "стратег",
+    "strategy",
+    "анализ",
+    "analysis",
+    "архитектур",
+    "architecture",
+    "код",
+    "code",
+    "креатив",
+    "creative",
+    "creativity",
+    "дизайн на система",
+    "plan-act",
+)
+
+COMPLEX_MODES = {"strategist", "builder"}
+
+
+@dataclass(frozen=True)
+class RouteDecision:
+    depth: str
+    route: str
+    model: str
+    reason: str
+    mode: str
+
+
+class CognitiveRouter:
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+
+    def classify(
+        self,
+        message: str,
+        mode: str | None = "ops",
+        depth: str | None = "auto",
+    ) -> RouteDecision:
+        resolved_mode = normalize_mode(mode)
+        requested = (depth or "auto").strip().lower()
+        if requested not in {"auto", "fast", "deep"}:
+            requested = "auto"
+
+        if requested == "fast":
+            return self._decision("fast", resolved_mode, "explicit depth=fast")
+        if requested == "deep":
+            return self._decision("deep", resolved_mode, "explicit depth=deep")
+
+        text = (message or "").strip()
+        lowered = text.lower()
+        keyword_hit = any(keyword in lowered for keyword in DEEP_KEYWORDS)
+        long_message = len(text) >= 280
+        multi_part = text.count("?") >= 2 or text.count("\n") >= 3
+        complex_mode = resolved_mode in COMPLEX_MODES
+
+        if keyword_hit or long_message or multi_part or (complex_mode and (len(text) >= 80 or keyword_hit)):
+            reasons = []
+            if keyword_hit:
+                reasons.append("ключова дума за дълбок анализ")
+            if long_message:
+                reasons.append("дълго съобщение")
+            if multi_part:
+                reasons.append("съставен въпрос")
+            if complex_mode:
+                reasons.append(f"режим {resolved_mode}")
+            return self._decision("deep", resolved_mode, "; ".join(reasons) or "auto deep")
+
+        if complex_mode and len(text) >= 40:
+            return self._decision("deep", resolved_mode, f"режим {resolved_mode} за нетривиална задача")
+
+        return self._decision("fast", resolved_mode, "кратка оперативна заявка")
+
+    def _decision(self, depth: str, mode: str, reason: str) -> RouteDecision:
+        model = self.settings.onyx_deep_model if depth == "deep" else self.settings.onyx_core_model
+        route = "deep" if depth == "deep" else "fast"
+        return RouteDecision(depth=depth, route=route, model=model, reason=reason, mode=mode)
