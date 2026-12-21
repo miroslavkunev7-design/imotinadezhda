@@ -258,6 +258,7 @@ def settings(tmp_path: Path) -> Settings:
         onyx_memory_dir=tmp_path / "memory",
         onyx_skills_dir=ROOT / "skills",
         onyx_workspace_dir=tmp_path / "workspace",
+        onyx_inbox_dir=tmp_path / "workspace" / "inbox",
         ollama_url="http://127.0.0.1:11434",
     )
 
@@ -279,6 +280,7 @@ def client(settings: Settings, fake_db: FakeDatabase) -> TestClient:
         embeddings=embeddings,
         memory=memory,
         run_migrations=False,
+        start_scheduler=False,
     )
     with TestClient(app) as test_client:
         yield test_client

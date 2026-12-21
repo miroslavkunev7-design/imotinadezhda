@@ -9,9 +9,14 @@ from contextlib import asynccontextmanager
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
+
+from core.automation.engine import AutomationEngine
+from core.automation.runner import AutomationRunner
+from core.automation.store import AutomationStore
+from core.automation.webhooks import verify_webhook
 
 from core.cognitive.loop import PlanActReflectLoop
 from core.cognitive.modes import list_modes, mode_system_prompt, normalize_mode
@@ -47,6 +52,32 @@ class ToolRunRequest(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
 
 
+class AutomationCreateRequest(BaseModel):
+    name: str | None = None
+    slug: str | None = None
+    text: str | None = None
+    enabled: bool = True
+    trigger_type: str | None = None
+    trigger_config: dict[str, Any] = Field(default_factory=dict)
+    prompt: str | None = None
+    mode: str = "ops"
+    depth: str = "auto"
+    max_retries: int = 3
+    webhook_secret: str | None = None
+
+
+class AutomationPatchRequest(BaseModel):
+    name: str | None = None
+    enabled: bool | None = None
+    trigger_type: str | None = None
+    trigger_config: dict[str, Any] | None = None
+    prompt: str | None = None
+    mode: str | None = None
+    depth: str | None = None
+    max_retries: int | None = None
+    webhook_secret: str | None = None
+
+
 def create_app(
     settings: Settings | None = None,
     db: Any | None = None,
@@ -58,6 +89,10 @@ def create_app(
     skills: SkillRegistry | None = None,
     loop: PlanActReflectLoop | None = None,
     tools: ToolRegistry | None = None,
+    automation_store: AutomationStore | None = None,
+    automation_runner: AutomationRunner | None = None,
+    automation_engine: AutomationEngine | None = None,
+    start_scheduler: bool = True,
 ) -> FastAPI:
     settings = settings or get_settings()
     db = db or Database(settings)
@@ -66,8 +101,20 @@ def create_app(
     memory = memory or MemoryManager(settings, db, llm, embeddings)
     router = router or CognitiveRouter(settings)
     skills = skills or SkillRegistry(settings.onyx_skills_dir)
-    tools = tools or ToolRegistry(settings, db=db, llm=llm)
+    automation_store = automation_store or AutomationStore(db)
+    automation_runner = automation_runner or AutomationRunner(automation_store, llm, tools=None, loop=None)
+    automation_engine = automation_engine or AutomationEngine(settings, automation_store, automation_runner)
+    tools = tools or ToolRegistry(
+        settings,
+        db=db,
+        llm=llm,
+        automation_store=automation_store,
+        automation_runner=automation_runner,
+        automation_engine=automation_engine,
+    )
+    automation_runner.tools = tools
     loop = loop or PlanActReflectLoop(llm, tools=tools)
+    automation_runner.loop = loop
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -78,7 +125,11 @@ def create_app(
         settings.onyx_memory_dir.mkdir(parents=True, exist_ok=True)
         settings.onyx_skills_dir.mkdir(parents=True, exist_ok=True)
         settings.onyx_workspace_dir.mkdir(parents=True, exist_ok=True)
+        settings.onyx_inbox_dir.mkdir(parents=True, exist_ok=True)
+        if start_scheduler:
+            automation_engine.start()
         yield
+        automation_engine.shutdown()
         if hasattr(db, "close"):
             db.close()
 
@@ -92,6 +143,9 @@ def create_app(
     app.state.skills = skills
     app.state.loop = loop
     app.state.tools = tools
+    app.state.automation_store = automation_store
+    app.state.automation_runner = automation_runner
+    app.state.automation_engine = automation_engine
 
     def require_token(authorization: str | None = Header(default=None)) -> None:
         expected = settings.onyx_api_token
@@ -138,6 +192,97 @@ def create_app(
     @app.post("/api/tools/run", dependencies=[Depends(require_token)])
     async def run_tool(body: ToolRunRequest) -> dict[str, Any]:
         return await tools.run(body.name, body.arguments)
+
+    @app.get("/api/automations", dependencies=[Depends(require_token)])
+    async def list_automations() -> dict[str, Any]:
+        return {"ok": True, "automations": [_jsonable(row) for row in automation_store.list_automations()]}
+
+    @app.post("/api/automations", dependencies=[Depends(require_token)])
+    async def create_automation(body: AutomationCreateRequest) -> dict[str, Any]:
+        from core.automation.nl_compiler import compile_nl_routine
+
+        payload = body.model_dump()
+        if body.text and not body.prompt:
+            compiled = compile_nl_routine(body.text)
+            compiled.update({k: v for k, v in payload.items() if v not in (None, {}, [])})
+            payload = compiled
+        if not payload.get("name") or not payload.get("prompt") or not payload.get("trigger_type"):
+            raise HTTPException(status_code=400, detail="нужни са name, prompt и trigger_type или text")
+        payload["slug"] = payload.get("slug") or str(payload["name"]).lower().replace(" ", "-")
+        created = automation_store.create_automation(payload)
+        if created.get("enabled"):
+            automation_engine.schedule(created)
+        return {"ok": True, "automation": _jsonable(created)}
+
+    @app.patch("/api/automations/{automation_id}", dependencies=[Depends(require_token)])
+    async def patch_automation(automation_id: str, body: AutomationPatchRequest) -> dict[str, Any]:
+        updated = automation_store.update_automation(automation_id, body.model_dump())
+        if not updated:
+            raise HTTPException(status_code=404, detail="автоматизацията не е намерена")
+        if updated.get("enabled"):
+            automation_engine.schedule(updated)
+        else:
+            automation_engine.unschedule(automation_id)
+        return {"ok": True, "automation": _jsonable(updated)}
+
+    @app.delete("/api/automations/{automation_id}", dependencies=[Depends(require_token)])
+    async def delete_automation(automation_id: str) -> dict[str, Any]:
+        automation_engine.unschedule(automation_id)
+        deleted = automation_store.delete_automation(automation_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="автоматизацията не е намерена")
+        return {"ok": True, "deleted": True}
+
+    @app.post("/api/automations/{automation_id}/run", dependencies=[Depends(require_token)])
+    async def run_automation(automation_id: str) -> dict[str, Any]:
+        if not automation_store.get_automation(automation_id):
+            raise HTTPException(status_code=404, detail="автоматизацията не е намерена")
+        run = await automation_runner.run(automation_id, trigger_source="manual")
+        return {"ok": True, "run": _jsonable(run)}
+
+    @app.get("/api/automations/{automation_id}/runs", dependencies=[Depends(require_token)])
+    async def list_automation_runs(automation_id: str) -> dict[str, Any]:
+        return {"ok": True, "runs": [_jsonable(row) for row in automation_store.list_runs(automation_id)]}
+
+    @app.get("/api/notifications", dependencies=[Depends(require_token)])
+    async def list_notifications(unread_only: bool = False) -> dict[str, Any]:
+        rows = automation_store.list_notifications(unread_only=unread_only)
+        return {"ok": True, "notifications": [_jsonable(row) for row in rows]}
+
+    @app.post("/api/notifications/{notification_id}/read", dependencies=[Depends(require_token)])
+    async def read_notification(notification_id: str) -> dict[str, Any]:
+        row = automation_store.mark_notification_read(notification_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="известието не е намерено")
+        return {"ok": True, "notification": _jsonable(row)}
+
+    @app.post("/api/hooks/{slug}")
+    async def automation_hook(
+        slug: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+        x_onyx_signature: str | None = Header(default=None, alias="X-Onyx-Signature"),
+    ) -> dict[str, Any]:
+        automation = automation_store.get_by_slug(slug)
+        if not automation or automation.get("trigger_type") != "webhook":
+            raise HTTPException(status_code=404, detail="webhook автоматизацията не е намерена")
+        body = await request.body()
+        if not verify_webhook(
+            expected_token=settings.onyx_api_token,
+            authorization=authorization,
+            signature=x_onyx_signature,
+            body=body,
+            webhook_secret=automation.get("webhook_secret"),
+        ):
+            raise HTTPException(status_code=401, detail="невалиден webhook подпис")
+        payload = {}
+        if body:
+            try:
+                payload = json.loads(body.decode("utf-8"))
+            except json.JSONDecodeError:
+                payload = {"raw": body.decode("utf-8", errors="replace")}
+        run = await automation_runner.run(str(automation["id"]), trigger_source="webhook", payload=payload)
+        return {"ok": True, "run": _jsonable(run)}
 
     @app.post("/api/memory/add", dependencies=[Depends(require_token)])
     async def memory_add(body: MemoryAddRequest) -> dict[str, Any]:

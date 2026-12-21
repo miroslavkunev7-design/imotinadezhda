@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     onyx_sd_bin: str = "/opt/onyx/bin/sd"
     onyx_sd_model: str = "/opt/onyx/models/sdxl-turbo.gguf"
     onyx_image_timeout: int = 180
+    onyx_timezone: str = "Europe/Sofia"
+    onyx_inbox_dir: Path = Path("/opt/onyx/workspace/inbox")
     onyx_api_host: str = "127.0.0.1"
     onyx_api_port: int = 8000
     onyx_embed_dim: int = 1024
