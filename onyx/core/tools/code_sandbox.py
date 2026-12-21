@@ -57,6 +57,7 @@ def run_code_sandbox(
     run_id = uuid.uuid4().hex
     run_dir = settings.onyx_workspace_dir / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir.chmod(0o777)
     lang = (language or "python").strip().lower()
     target = run_dir / ("main.py" if lang == "python" else "main.sh")
     target.write_text(source, encoding="utf-8")

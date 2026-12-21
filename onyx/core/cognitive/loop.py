@@ -17,6 +17,7 @@ class PlanActReflectLoop:
         model: str,
         include_reasoning: bool = False,
         allowed_tools: list[str] | None = None,
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
         reasoning: dict[str, Any] = {}
         try:
@@ -33,6 +34,8 @@ class PlanActReflectLoop:
         tool_results: list[dict[str, Any]] = []
         if self.tools is not None:
             try:
+                if agent_id and hasattr(self.tools, "current_agent_id"):
+                    self.tools.current_agent_id = agent_id
                 tool_results = await self.tools.run_from_text(plan, allowed=allowed_tools)
                 if tool_results:
                     reasoning["tools"] = tool_results

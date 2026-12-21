@@ -162,12 +162,12 @@ class Database:
                     SELECT id, category, content, importance, source_session_id, created_at,
                            CASE
                              WHEN embedding IS NULL THEN 0.0
-                             ELSE 1 - (embedding <=> %s)
+                             ELSE 1 - (embedding <=> %s::vector)
                            END AS cosine,
                            (
                              0.70 * CASE
                                WHEN embedding IS NULL THEN 0.0
-                               ELSE 1 - (embedding <=> %s)
+                               ELSE 1 - (embedding <=> %s::vector)
                              END
                              + 0.20 * (importance::float / 5.0)
                              + 0.10 * CASE WHEN content ILIKE %s THEN 1.0 ELSE 0.0 END
@@ -643,6 +643,149 @@ class Database:
                 ),
             ).fetchone()
         return dict(row) if row else None
+
+    def get_tool_permission(self, tool_name: str, agent_id: str | None = None) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            if agent_id:
+                row = conn.execute(
+                    """
+                    SELECT id, tool_name, agent_id, policy, updated_at
+                    FROM tool_permissions WHERE tool_name = %s AND agent_id = %s
+                    """,
+                    (tool_name, agent_id),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    """
+                    SELECT id, tool_name, agent_id, policy, updated_at
+                    FROM tool_permissions WHERE tool_name = %s AND agent_id IS NULL
+                    """,
+                    (tool_name,),
+                ).fetchone()
+        return dict(row) if row else None
+
+    def upsert_tool_permission(self, tool_name: str, policy: str, agent_id: str | None = None) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            if agent_id:
+                conn.execute(
+                    "DELETE FROM tool_permissions WHERE tool_name = %s AND agent_id = %s",
+                    (tool_name, agent_id),
+                )
+            else:
+                conn.execute(
+                    "DELETE FROM tool_permissions WHERE tool_name = %s AND agent_id IS NULL",
+                    (tool_name,),
+                )
+            row = conn.execute(
+                """
+                INSERT INTO tool_permissions (tool_name, agent_id, policy)
+                VALUES (%s, %s, %s)
+                RETURNING id, tool_name, agent_id, policy, updated_at
+                """,
+                (tool_name, agent_id, policy),
+            ).fetchone()
+        return dict(row)
+
+    def list_tool_permissions(self) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT id, tool_name, agent_id, policy, updated_at FROM tool_permissions"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def create_tool_approval(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO tool_approvals (tool_name, arguments, agent_id, policy, reason, status)
+                VALUES (%s, %s::jsonb, %s, %s, %s, 'pending')
+                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                """,
+                (
+                    payload["tool_name"],
+                    json.dumps(payload.get("arguments") or {}, ensure_ascii=False),
+                    payload.get("agent_id"),
+                    payload["policy"],
+                    payload.get("reason"),
+                ),
+            ).fetchone()
+        return dict(row)
+
+    def list_tool_approvals(self, status: str | None = "pending") -> list[dict[str, Any]]:
+        query = """
+            SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+            FROM tool_approvals
+        """
+        params: tuple[Any, ...] = ()
+        if status:
+            query += " WHERE status = %s"
+            params = (status,)
+        query += " ORDER BY created_at DESC"
+        with self.pool.connection() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_tool_approval(self, approval_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                FROM tool_approvals WHERE id = %s
+                """,
+                (approval_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def decide_tool_approval(
+        self,
+        approval_id: str,
+        status: str,
+        result: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                UPDATE tool_approvals
+                SET status = %s, result = %s::jsonb, decided_at = now()
+                WHERE id = %s
+                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                """,
+                (status, json.dumps(result, ensure_ascii=False) if result is not None else None, approval_id),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def get_agent_settings(self, agent_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT agent_id, skills, notifications_enabled, piper_voice, updated_at
+                FROM agent_settings WHERE agent_id = %s
+                """,
+                (agent_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def upsert_agent_settings(self, agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO agent_settings (agent_id, skills, notifications_enabled, piper_voice, updated_at)
+                VALUES (%s, %s::jsonb, %s, %s, now())
+                ON CONFLICT (agent_id) DO UPDATE
+                SET skills = EXCLUDED.skills,
+                    notifications_enabled = EXCLUDED.notifications_enabled,
+                    piper_voice = EXCLUDED.piper_voice,
+                    updated_at = now()
+                RETURNING agent_id, skills, notifications_enabled, piper_voice, updated_at
+                """,
+                (
+                    agent_id,
+                    json.dumps(payload.get("skills") or [], ensure_ascii=False),
+                    bool(payload.get("notifications_enabled", True)),
+                    payload.get("piper_voice"),
+                ),
+            ).fetchone()
+        return dict(row)
 
     def delete_agent(self, agent_id: str) -> bool:
         with self.pool.connection() as conn:

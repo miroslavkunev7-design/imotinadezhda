@@ -33,6 +33,7 @@ from core.memory.manager import MemoryManager
 from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
+from core.permissions import PRESETS, PermissionStore
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
 from core.voice.stt import SpeechToText, VoiceError
@@ -61,6 +62,21 @@ class MemoryAddRequest(BaseModel):
 class ToolRunRequest(BaseModel):
     name: str = Field(min_length=1)
     arguments: dict[str, Any] = Field(default_factory=dict)
+    agent_id: UUID | None = None
+
+
+class PermissionUpdateRequest(BaseModel):
+    tool_name: str | None = None
+    policy: str | None = None
+    agent_id: UUID | None = None
+    updates: list[dict[str, Any]] = Field(default_factory=list)
+    preset: str | None = None
+
+
+class AgentSettingsRequest(BaseModel):
+    skills: list[str] | None = None
+    notifications_enabled: bool | None = None
+    piper_voice: str | None = None
 
 
 class AutomationCreateRequest(BaseModel):
@@ -162,6 +178,7 @@ def create_app(
     automation_store = automation_store or AutomationStore(db)
     automation_runner = automation_runner or AutomationRunner(automation_store, llm, tools=None, loop=None)
     automation_engine = automation_engine or AutomationEngine(settings, automation_store, automation_runner)
+    permissions = PermissionStore(db)
     tools = tools or ToolRegistry(
         settings,
         db=db,
@@ -169,7 +186,9 @@ def create_app(
         automation_store=automation_store,
         automation_runner=automation_runner,
         automation_engine=automation_engine,
+        permissions=permissions,
     )
+    tools.permissions = permissions
     automation_runner.tools = tools
     loop = loop or PlanActReflectLoop(llm, tools=tools)
     automation_runner.loop = loop
@@ -216,6 +235,7 @@ def create_app(
     app.state.tts = tts
     app.state.consolidator = consolidator
     app.state.watchdog = watchdog
+    app.state.permissions = permissions
     app.state.auth = auth
 
     def require_auth(
@@ -306,7 +326,7 @@ def create_app(
 
     @app.post("/api/tools/run", dependencies=[Depends(require_auth)])
     async def run_tool(body: ToolRunRequest) -> dict[str, Any]:
-        return await tools.run(body.name, body.arguments)
+        return await tools.run(body.name, body.arguments, agent_id=str(body.agent_id) if body.agent_id else None)
 
     @app.get("/api/system/stats", dependencies=[Depends(require_auth)])
     async def stats() -> dict[str, Any]:
@@ -597,6 +617,94 @@ def create_app(
     async def livekit_status_endpoint() -> dict[str, Any]:
         return {"ok": True, **livekit_status(settings)}
 
+    @app.get("/api/permissions/tools", dependencies=[Depends(require_auth)])
+    async def list_tool_permissions(agent_id: str | None = None) -> dict[str, Any]:
+        return {"ok": True, "tools": permissions.list_effective(tools.list_tools(), agent_id)}
+
+    @app.put("/api/permissions/tools", dependencies=[Depends(require_auth)])
+    async def update_tool_permissions(body: PermissionUpdateRequest) -> dict[str, Any]:
+        agent = str(body.agent_id) if body.agent_id else None
+        changed: list[dict[str, Any]] = []
+        try:
+            if body.preset:
+                preset = PRESETS.get(body.preset)
+                if not preset:
+                    raise HTTPException(status_code=400, detail="непознат preset")
+                for name, policy in preset.items():
+                    changed.append(permissions.set_policy(name, policy, agent))
+            updates = list(body.updates)
+            if body.tool_name and body.policy:
+                updates.append({"tool_name": body.tool_name, "policy": body.policy, "agent_id": agent})
+            for item in updates:
+                changed.append(
+                    permissions.set_policy(
+                        str(item.get("tool_name") or ""),
+                        str(item.get("policy") or ""),
+                        str(item["agent_id"]) if item.get("agent_id") else agent,
+                    )
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "updated": [_jsonable(row) for row in changed]}
+
+    @app.get("/api/approvals", dependencies=[Depends(require_auth)])
+    async def list_approvals(status: str | None = "pending") -> dict[str, Any]:
+        return {"ok": True, "approvals": [_jsonable(row) for row in permissions.list_approvals(status)]}
+
+    @app.post("/api/approvals/{approval_id}/approve", dependencies=[Depends(require_auth)])
+    async def approve_tool(approval_id: str) -> dict[str, Any]:
+        row = permissions.get_approval(approval_id)
+        if not row or row.get("status") != "pending":
+            raise HTTPException(status_code=404, detail="одобрението не е намерено")
+        result = await tools.run(
+            str(row["tool_name"]),
+            dict(row.get("arguments") or {}),
+            agent_id=str(row["agent_id"]) if row.get("agent_id") else None,
+            bypass_policy=True,
+        )
+        decided = permissions.decide(approval_id, "executed" if result.get("ok") else "approved", result)
+        return {"ok": True, "approval": _jsonable(decided or row), "result": result}
+
+    @app.post("/api/approvals/{approval_id}/deny", dependencies=[Depends(require_auth)])
+    async def deny_tool(approval_id: str) -> dict[str, Any]:
+        row = permissions.get_approval(approval_id)
+        if not row or row.get("status") != "pending":
+            raise HTTPException(status_code=404, detail="одобрението не е намерено")
+        decided = permissions.decide(approval_id, "denied", {"ok": False, "error": "отказано от Studio"})
+        return {"ok": True, "approval": _jsonable(decided or row)}
+
+    @app.get("/api/agents/{agent_id}/settings", dependencies=[Depends(require_auth)])
+    async def get_agent_settings(agent_id: str) -> dict[str, Any]:
+        if not agent_store.get_agent(agent_id):
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        return {"ok": True, "settings": _jsonable(permissions.get_settings(agent_id))}
+
+    @app.put("/api/agents/{agent_id}/settings", dependencies=[Depends(require_auth)])
+    async def put_agent_settings(agent_id: str, body: AgentSettingsRequest) -> dict[str, Any]:
+        if not agent_store.get_agent(agent_id):
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        saved = permissions.save_settings(agent_id, body.model_dump())
+        return {"ok": True, "settings": _jsonable(saved)}
+
+    @app.get("/api/files/list", dependencies=[Depends(require_auth)])
+    async def list_files(path: str = Query(default="")) -> dict[str, Any]:
+        from core.tools.documents import DocumentError, resolve_inside
+
+        root = settings.onyx_workspace_dir.resolve()
+        root.mkdir(parents=True, exist_ok=True)
+        try:
+            target = resolve_inside(root, path or ".")
+        except DocumentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not target.exists():
+            return {"ok": True, "path": path, "entries": []}
+        if target.is_file():
+            return {"ok": True, "path": path, "entries": [{"name": target.name, "type": "file"}]}
+        entries = []
+        for child in sorted(target.iterdir(), key=lambda item: item.name):
+            entries.append({"name": child.name, "type": "dir" if child.is_dir() else "file"})
+        return {"ok": True, "path": str(target.relative_to(root)), "entries": entries}
+
     @app.post("/api/chat", dependencies=[Depends(require_auth)])
     async def chat(body: ChatRequest) -> Any:
         return await _handle_chat(body)
@@ -646,6 +754,7 @@ def create_app(
                     include_reasoning=body.include_reasoning,
                     route=decision.route,
                     allowed_tools=allowed or None,
+                    agent_id=str(agent["id"]) if agent else None,
                 ),
                 media_type="text/event-stream",
             )
@@ -658,6 +767,7 @@ def create_app(
                 model=decision.model,
                 include_reasoning=body.include_reasoning,
                 allowed_tools=allowed or None,
+                agent_id=str(agent["id"]) if agent else None,
             )
             reply = str(loop_result.get("reply") or "")
             reasoning = loop_result.get("reasoning")
@@ -746,6 +856,7 @@ async def _stream_chat(
     include_reasoning: bool = False,
     route: str = "fast",
     allowed_tools: list[str] | None = None,
+    agent_id: str | None = None,
 ) -> AsyncIterator[str]:
     reasoning = None
     tools_used: list[Any] = []
@@ -755,6 +866,7 @@ async def _stream_chat(
             model=model,
             include_reasoning=include_reasoning,
             allowed_tools=allowed_tools,
+            agent_id=agent_id,
         )
         reply = str(loop_result.get("reply") or "")
         reasoning = loop_result.get("reasoning")
