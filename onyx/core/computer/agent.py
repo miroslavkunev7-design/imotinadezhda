@@ -25,6 +25,7 @@ DECIDE_SECONDS = 90.0
 SHOWN_CONTROLS = 45
 PAGE_PART = 2200
 KEPT_PAGES = 3
+SHOWN_LINKS = 10
 
 RULES = """Управляваш браузър, за да изпълниш целта на човека. Виждаш страницата и номерираните ѝ елементи.
 Върни ЕДИН JSON обект: {"action": "...", "target": номер, "text": "..."}
@@ -287,9 +288,10 @@ class BrowserTask:
             self.visited.append(look.url)
         if look.url and look.text:
             self.pages.pop(look.url, None)
-            self.pages[look.url] = {
-                "url": look.url, "title": look.title, "text": best_passages(look.text, self.goal, 6000), "published": look.published,
-            }
+            text = best_passages(look.text, self.goal, 6000)
+            if links := result_links(look, self.goal):
+                text += "\nВръзки от страницата:\n" + "\n".join(links)
+            self.pages[look.url] = {"url": look.url, "title": look.title, "text": text, "published": look.published}
         return look
 
     async def _decide(self, look: Look, seconds: float) -> dict[str, Any]:
@@ -437,6 +439,18 @@ def useful_controls(look: Look, goal: str) -> list[dict[str, Any]]:
         scored.append((score, index))
     chosen = sorted(index for _score, index in sorted(scored, key=lambda item: -item[0])[:SHOWN_CONTROLS])
     return [look.controls[index] for index in chosen]
+
+
+def result_links(look: Look, goal: str) -> list[str]:
+    """The links that speak about the goal with their addresses, so „първите 3 обяви“ can be answered with real links."""
+    wanted = stems(goal)
+    rows = [
+        (str(row["label"]), str(row["href"]))
+        for row in look.controls
+        if row.get("kind") == "link" and str(row.get("href") or "").startswith("http") and len(str(row.get("label") or "")) >= 8
+    ]
+    about = [(label, href) for label, href in rows if len(wanted & stems(label)) >= 1 and href.rstrip("/") != look.url.rstrip("/")]
+    return [f"{defused(without_orders(label))}: {href}" for label, href in dict((href, (label, href)) for label, href in about).values()][:SHOWN_LINKS]
 
 
 def _shown(row: dict[str, Any], filled: dict[str, str]) -> str:

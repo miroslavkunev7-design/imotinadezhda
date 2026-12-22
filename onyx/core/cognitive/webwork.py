@@ -27,8 +27,8 @@ _OPEN = re.compile(
 )
 # Молба, която иска работа по страницата, а не само четенето ѝ.
 _WORK = re.compile(
-    r"\b(?:избери|изберете|натисни|натиснете|кликни|щракни|цъкни|потърси|потърсете|търси|въведи|въведете|попълни|попълнете|филтрирай|сортирай|подреди"
-    r"|изпрати|запиши\s+(?:се|ми|час)|запази\s+(?:ми\s+)?час|поръчай|купи|регистрирай|влез\s+в\s+(?:раздел|меню|профил|категория)|отиди\s+(?:на|в))\b"
+    r"\b(?:избери|изберете|натисни|натиснете|кликни|щракни|цъкни|потърси|потърсете|търси|въведи|въведете|филтрирай|сортирай"
+    r"|(?:попълни|попълнете)(?!\s+(?:ми\s+)?(?:таблиц|файл|документ))|подреди\s+(?:\w+\s+)?по|изпрати(?!\s+(?:ми|го|я)\b)|запиши\s+(?:се|ми|час)|запази\s+(?:ми\s+)?час|поръчай|купи|регистрирай|(?:влез|отиди|мини)\s+(?:в|на|към)\s+(?:раздел\w*|меню\w*|профил\w*|категори\w+|следващ\w+))\b"
     r"|\bнапиши\s+(?:в|във)\s+(?:полето|търсачката|формата)|\bнамери\s+(?:ми\s+)?(?:там|в\s+(?:сайта|него|нея))",
     re.IGNORECASE,
 )
@@ -77,9 +77,17 @@ def browser_note(payload: dict[str, Any]) -> str:
     note = f"Работа в браузъра по молбата. Направено: {done}."
     if payload.get("message"):
         note += f" {payload['message']}"
+    if any("Връзки от страницата:" in str(page.get("text")) for page in payload.get("pages") or [] if isinstance(page, dict)):
+        note += " Когато изброяваш обяви или резултати, сложи до всеки адреса му от „Връзки от страницата“."
     if not payload.get("finished"):
         note += " Задачата не е довършена. Кажи го честно и дай каквото вече се вижда на страниците."
     return note
+
+
+def browser_waits(results: Iterable[dict[str, Any]]) -> str:
+    """The line about a step in a site that waits for the person, when the model itself started the work."""
+    payloads = (item.get("result") for item in results if item.get("tool") == "browser_task" and item.get("ok"))
+    return next((str(row["message"]) for row in payloads if isinstance(row, dict) and (row.get("waiting_approval") or row.get("asks"))), "")
 
 
 def browser_reply(payload: dict[str, Any]) -> str:

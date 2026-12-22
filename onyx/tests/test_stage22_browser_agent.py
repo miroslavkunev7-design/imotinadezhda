@@ -78,6 +78,14 @@ def test_the_agent_searches_a_site_opens_a_result_and_answers_from_it(app, net: 
     assert "data-onyx" not in json.dumps(steps, ensure_ascii=False) and any(step["payload"].get("clicked") == "Търси" for step in steps)
 
 
+def test_the_first_results_come_with_their_real_links(app, net: Internet, brain: Brain) -> None:
+    brain.moves = [pick("списък", "Населено място", "type", "Габрово"), pick("бутон", "Търси"), {"action": "done", "target": 0, "text": ""}]
+    talk(app, f"Отвори {net.url('imoti.test/')}, избери Габрово и ми кажи първите 3 обяви")
+    for number in (1, 2, 3):
+        assert net.url(f"imoti.test/obiava/{number}") in brain.prompts[-1]
+    assert "сложи до всеки адреса му" in brain.prompts[-1]
+
+
 def test_a_contact_form_waits_for_the_person_and_is_sent_only_once_approved(app, net: Internet, brain: Brain) -> None:
     brain.moves = [
         pick("поле", "Име", "type", "Миро"),
@@ -122,6 +130,16 @@ def test_data_prepared_outside_a_form_waits_too_and_a_refused_form_is_told(app, 
     row = app.app.state.permissions.queue_approval("browser_task", arguments, "needs_approval", "проверка", waiting["agent_id"])
     failed = app.post(f"/api/approvals/{row['id']}/approve", headers=HEADERS, json={}).json()["result"]
     assert not failed["ok"] and "вече няма поле „Съобщение“. Не изпратих нищо" in failed["error"]
+
+
+def test_the_model_cannot_say_it_was_sent_when_it_started_the_work_itself(app, net: Internet, brain: Brain) -> None:
+    call = {"name": "browser_task", "arguments": {"goal": "изпрати запитване от Миро", "url": net.url("imoti.test/kontakt")}}
+    chat = brain._say
+    brain._say = lambda messages: f"TOOL_CALL {json.dumps(call, ensure_ascii=False)}" if "PLAN:" in messages[-1]["content"] else chat(messages)
+    brain.moves = [pick("поле", "Име", "type", "Миро"), pick("бутон", "Изпрати запитване")]
+    brain.answers = ["Изпратих запитването."]
+    reply, _rows = talk(app, "Свържи се с агенцията за оглед от името на Миро", depth="deep")
+    assert net.posts == [] and "Чака твоето одобрение и нищо не е изпратено" in reply and len(approvals(app)) == 1
 
 
 def test_missing_personal_data_is_asked_for_and_never_invented(app, net: Internet, brain: Brain) -> None:
@@ -193,6 +211,9 @@ def test_only_work_on_the_page_starts_the_agent() -> None:
 
     assert browser_goal("Отвори imot.bg, избери Габрово и ми кажи първите 3 обяви", ["https://imot.bg"], opened) == "https://imot.bg"
     assert browser_goal("Виж https://a.bg/1 и ми кажи цената", ["https://a.bg/1"], opened) is None
+    for reading in ("Прочети https://a.bg/1 и подреди най-важното в точки", "Изпрати ми резюме на https://a.bg/1", "Попълни таблица с цените от https://a.bg/1"):
+        assert browser_goal(reading, ["https://a.bg/1"], opened) is None
+    assert browser_goal("В https://a.bg/1 подреди обявите по цена", ["https://a.bg/1"], opened) == "https://a.bg/1"
     assert browser_goal("Натисни Следваща", [], opened) == ""
     assert browser_goal("Избери ми име за фирма", [], opened) is None
     assert browser_goal("Натисни Следваща", [], lambda: False) is None

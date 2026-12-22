@@ -61,6 +61,7 @@ from core.cognitive.webwork import (
     browser_note,
     browser_reply,
     browser_stop,
+    browser_waits,
     deep_asked,
     learned_pages,
     links_in,
@@ -1071,6 +1072,7 @@ class ChatEngine:
             "Обмислям задълбочено",
         )
         turn.tool_results.extend(outcome.get("tool_results") or [])
+        turn.refused = turn.refused or browser_waits(turn.tool_results)
         turn.result["loop_tools"] = outcome.get("tools_used") or turn.result.get("loop_tools") or []
         if outcome.get("reasoning") is not None:
             turn.result["reasoning"] = outcome["reasoning"]
