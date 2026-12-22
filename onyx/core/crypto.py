@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+from functools import lru_cache
 from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -39,8 +40,14 @@ def _secret_material(settings: Settings) -> bytes:
 
 
 def derive_fernet_key(settings: Settings) -> bytes:
+    return _derived(_secret_material(settings))
+
+
+@lru_cache(maxsize=4)
+def _derived(material: bytes) -> bytes:
+    """Slow on purpose, so the same key is worked out once and not at every letter."""
     kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=SALT, iterations=ITERATIONS)
-    return base64.urlsafe_b64encode(kdf.derive(_secret_material(settings)))
+    return base64.urlsafe_b64encode(kdf.derive(material))
 
 
 def fernet_for(settings: Settings) -> Fernet:

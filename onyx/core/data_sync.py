@@ -19,6 +19,7 @@ from uuid import UUID
 from core.connector_base import SYNC_LIMIT, BaseAdapter, Changes, ConnectorError
 from core.connectors import ADAPTERS, ConnectorStore, name_of, provider_of
 from core.integration_rows import IntegrationRows
+from core.safety import check
 from core.when import SOFIA, to_utc
 
 log = logging.getLogger(__name__)
@@ -469,8 +470,8 @@ class _Run:
         if conflict:
             self._still_open(record, remote, conflict)
         elif record["deleted_at"]:
-            # Изтрито тук: не се връща само. Помни се новото отсреща, за да не се пита всеки път.
-            self.counts["skipped"] += 1
+            # Изтрито тук: не се връща само. Направеното от нас се маха и отсреща, чуждото остава там.
+            self._push(record, {"remote_id": remote["id"], "content_hash": agreed})
         elif theirs == ours:
             self.counts["skipped"] += 1
             if not self.dry_run and agreed != theirs:
@@ -575,7 +576,7 @@ class _Run:
         if link and link["content_hash"] == record["content_hash"]:
             self.counts["skipped"] += 1
             return
-        if refusal := self._cannot(record):
+        if refusal := self._cannot(record) or check(f"{record['title']}\n{record['body']}", "send").reply:
             self._plan("skip", record["title"], "skipped", reason=refusal)
             return
         self._plan("push", record["title"], "pushed", before=before, after=_text(record))

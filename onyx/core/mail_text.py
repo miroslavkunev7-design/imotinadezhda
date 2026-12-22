@@ -101,5 +101,15 @@ def write_letter(args: dict[str, Any], sender: str, original: dict[str, Any] | N
     if attachment:
         kind, _encoding = mimetypes.guess_type(attachment[0])
         main, _, sub = (kind or "application/octet-stream").partition("/")
-        letter.add_attachment(attachment[1], maintype=main, subtype=sub, filename=attachment[0])
+        # Без кодировката пощата на получателя показва кирилицата в текстов файл като въпросителни.
+        params = {"charset": "utf-8"} if main == "text" and _is_utf8(attachment[1]) else None
+        letter.add_attachment(attachment[1], maintype=main, subtype=sub, filename=attachment[0], params=params)
     return letter
+
+
+def _is_utf8(content: bytes) -> bool:
+    try:
+        content.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
