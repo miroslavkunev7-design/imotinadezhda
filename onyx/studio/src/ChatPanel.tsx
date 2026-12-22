@@ -539,7 +539,8 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                   aria-label="Проект на разговора"
                   value={projects.some((item) => item.id === project) ? project : ""}
                   onChange={(event) => patchConversation(agent.id, { project: event.target.value })}
-                  className="field w-auto max-w-56 shrink-0 pr-2 [@media(pointer:fine)]:text-sm"
+                  // On a phone the row scrolls: a chosen project is seen first.
+                  className={`field w-auto max-w-56 shrink-0 pr-2 [@media(pointer:fine)]:text-sm ${project ? "order-first lg:order-none" : ""}`}
                 >
                   <option value="">Без проект</option>
                   {projects.map((item) => (

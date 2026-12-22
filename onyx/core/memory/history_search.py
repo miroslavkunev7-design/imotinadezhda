@@ -97,10 +97,11 @@ def find_past(
         if len({term for term in terms if re.search(rf"\b{re.escape(term)}", f"{row['content']} {row.get('other') or ''}".lower())}) < needed and row["cosine"] < 0.55:
             continue
         question, answer = (row["content"], row.get("other")) if row["role"] == "user" else (row.get("other"), row["content"])
-        key = (str(row["session_id"]), str(question or answer)[:200])
-        if key in seen:
+        # Същият въпрос със същия отговор, казан в друг разговор, не заема второ място.
+        keys = {(str(row["session_id"]), str(question or answer)[:200]), (str(question)[:200], str(answer)[:200])}
+        if keys & seen:
             continue
-        seen.add(key)
+        seen |= keys
         found.append({**row, "question": snippet(question or "", terms), "answer": snippet(answer or "", terms)})
         if len(found) == (LIMIT if asked else 2):
             break

@@ -451,6 +451,13 @@ def test_what_was_said_last_time_is_found_with_its_date(api) -> None:
     assert datetime.now(timezone.utc).strftime("%d.%m.%Y") in api.prompt
 
 
+def test_the_same_exchange_from_two_talks_stands_once(api) -> None:
+    for _ in range(2):
+        api.ask("Кой нотариус е удобен в Русе?", "Удобен е нотариус Петрова на улица Борисова.")
+    api.ask("Какъв нотариус ми препоръча миналия път?", "Петрова.")
+    assert api.prompt.count("Удобен е нотариус Петрова") == 1
+
+
 def test_nothing_found_is_said_and_not_invented(api) -> None:
     api.ask("Какво ми каза миналия път за асансьора?", agent_id=api.agent("Анна"))
     assert "няма нищо по този въпрос" in api.prompt and "не предполагай" in api.prompt
