@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     onyx_core_model: str = "onyx:core"
     onyx_deep_model: str = "onyx:deep"
     onyx_embed_model: str = "bge-m3"
+    # Ключ само за чата на сайта на агенцията. Празно = сайтът ползва главния ключ, което не е препоръчително.
+    onyx_site_token: str = ""
+    # Празно = основният модел. Контекстът трябва да отговаря на num_ctx в неговия Modelfile.
+    onyx_site_model: str = ""
+    onyx_site_context: int = Field(default=16384, ge=4096)
     onyx_memory_dir: Path = Path("/opt/onyx/memory")
     onyx_skills_dir: Path = Path("/opt/onyx/skills")
     onyx_searxng_url: str = "http://127.0.0.1:8888"

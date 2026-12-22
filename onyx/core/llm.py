@@ -157,6 +157,31 @@ class OllamaClient:
         kept = before_cjk(content)
         return kept + "".join([part async for part in self._write(messages, model, start=kept)])
 
+    async def complete(
+        self,
+        messages: list[dict[str, Any]],
+        model: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """One raw reply: text, tool calls and token counts, exactly as the local model gave them."""
+        payload: dict[str, Any] = {
+            "model": self.resolve_model(model),
+            "messages": messages,
+            "stream": False,
+            "options": options or {},
+        }
+        if tools:
+            payload["tools"] = tools
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await client.post(f"{self.base_url}/api/chat", json=payload)
+            response.raise_for_status()
+            return response.json()
+
+    def continue_from(self, messages: list[dict[str, Any]], model: str | None, start: str) -> AsyncIterator[str]:
+        """The rest of an answer that slipped into Chinese after `start`."""
+        return self._write(messages, model, start=start)
+
     async def chat_stream(
         self,
         messages: list[dict[str, str]],
