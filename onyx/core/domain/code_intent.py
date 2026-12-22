@@ -207,6 +207,6 @@ def _is_code(text: str) -> bool:
 
 def _is_code_line(line: str) -> bool:
     """Cyrillic outside quotes and comments means a sentence, except for a name in the middle of a real statement."""
-    return bool(_CODE_LINE.match(line)) and not re.search(r"[а-яА-Я]{2,}", _QUOTED.sub("", line))
+    return bool(_CODE_LINE.match(line[:200])) and not re.search(r"[а-яА-Я]{2,}", _QUOTED.sub("", line[:2000]))
 
 

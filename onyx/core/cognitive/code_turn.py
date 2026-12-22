@@ -7,6 +7,7 @@ word for word if it left them out.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -51,7 +52,7 @@ async def handle(request: CodeRequest, run: Run, settings: Any) -> tuple[list[di
 async def _script_over_files(request: CodeRequest, run: Run, settings: Any) -> tuple[list[dict[str, Any]], str]:
     """„Сметни с Python средната цена от файла“: a script for exactly this file, then a run, then at most a repair."""
     try:
-        hints = "\n".join(describe_file(settings, name) for name in request.files)
+        hints = "\n".join([await asyncio.to_thread(describe_file, settings, name) for name in request.files])
     except (CodingError, DocumentError) as exc:
         return [], f"Файлът не можа да се прочете: {exc}."
     prompt = f"{request.arguments['prompt']}\n\n{hints}\nПрочети данните от файла, не ги преписвай в кода. Отпечатай резултата с кратък текст на български."
