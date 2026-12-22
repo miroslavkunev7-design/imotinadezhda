@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from core.auto_learn import Page, Research, deep_wanted, page_from_tool, page_key
@@ -25,6 +25,16 @@ _OPEN = re.compile(
     r"|потърси|потърсете|покажи|обобщи|извади|вземи|сравни)\b|\bкакво\s+(?:пише|има|предлага|продава|казва)\b|\b(?:на|от|в)\s+сайта\b",
     re.IGNORECASE,
 )
+# Молба, която иска работа по страницата, а не само четенето ѝ.
+_WORK = re.compile(
+    r"\b(?:избери|изберете|натисни|натиснете|кликни|щракни|цъкни|потърси|потърсете|търси|въведи|въведете|попълни|попълнете|филтрирай|сортирай|подреди"
+    r"|изпрати|запиши\s+(?:се|ми|час)|запази\s+(?:ми\s+)?час|поръчай|купи|регистрирай|влез\s+в\s+(?:раздел|меню|профил|категория)|отиди\s+(?:на|в))\b"
+    r"|\bнапиши\s+(?:в|във)\s+(?:полето|търсачката|формата)|\bнамери\s+(?:ми\s+)?(?:там|в\s+(?:сайта|него|нея))",
+    re.IGNORECASE,
+)
+_ON_PAGE = re.compile(
+    r"\b(?:натисни|натиснете|кликни|щракни|цъкни)\b|\b(?:на|от|в)\s+(?:отворен\w+|тази|тая|същата)\s+(?:страница|сайт)\w*|\bв\s+браузъра\b", re.IGNORECASE
+)
 MAX_ROUNDS = 3
 MAX_SECONDS = 420.0
 
@@ -40,6 +50,44 @@ def links_in(text: str) -> list[str]:
         if re.search(r"[a-zа-я]", name.rpartition(".")[0]) and (alone or _OPEN.search(rest)):
             found.append(f"https://{name}{(match[2] or '').rstrip(').,;!?»')}")
     return list(dict.fromkeys(found))
+
+
+def browser_goal(message: str, urls: list[str], page_open: Callable[[], bool]) -> str | None:
+    """Where the browser agent should start: an address, "" for the page that is open now, None when nothing is to be done.
+
+    „Потърси в imot.bg двустаен в Габрово“ is work on the site; „виж https://…“ is only reading.
+    """
+    text = URL.sub(" ", message or "")
+    if len(text) > 700:
+        return None
+    if len(urls) == 1:
+        return urls[0] if _WORK.search(text) and not urls[0].lower().endswith(".pdf") else None
+    return "" if not urls and _ON_PAGE.search(text) and _WORK.search(text) and page_open() else None
+
+
+def browser_stop(result: dict[str, Any]) -> str:
+    """Why the work stopped, for the person. A technical message in another language stays inside."""
+    why = str(result.get("error") or "").strip(" .")
+    return f"Работата в браузъра спря: {why if re.search(r'[а-я]{3}', why) else 'браузърът не отговори'}."
+
+
+def browser_note(payload: dict[str, Any]) -> str:
+    """What was done in the browser, for the answer: only real steps, and honestly what was not reached."""
+    done = "; ".join(str(step) for step in payload.get("done") or []) or "нищо"
+    note = f"Работа в браузъра по молбата. Направено: {done}."
+    if payload.get("message"):
+        note += f" {payload['message']}"
+    if not payload.get("finished"):
+        note += " Задачата не е довършена. Кажи го честно и дай каквото вече се вижда на страниците."
+    return note
+
+
+def browser_reply(payload: dict[str, Any]) -> str:
+    """The whole answer when the work waits for the person: an approval or a detail they did not give. Otherwise empty."""
+    if not (payload.get("waiting_approval") or payload.get("asks")):
+        return ""
+    steps = "\n".join(f"- {step}" for step in payload.get("done") or [])
+    return f"Направих дотук:\n{steps}\n\n{payload.get('message')}".strip()
 
 
 def tool_pages(results: Iterable[dict[str, Any]]) -> list[Page]:

@@ -23,7 +23,7 @@ from core.agent_files import retire_files, scope_note, settings_for_agent
 from core.agent_profile import AgentProfiles, ProfileError
 from core.agents import AgentStore, is_isolated
 from core.auth import COOKIE_NAME, AuthService
-from core.auto_learn import AutoLearner, LearnedStore, page_from_tool, public_row
+from core.auto_learn import AutoLearner, LearnedStore, by_query, page_from_tool, public_row
 from core.automation.engine import AutomationEngine
 from core.automation.runner import AutomationRunner
 from core.automation.store import AutomationStore
@@ -347,6 +347,8 @@ class ProfileImportRequest(BaseModel):
 
 class LearnRequest(BaseModel):
     query: str = Field(min_length=3, max_length=500)
+    # „deep“ е задълбочено проучване: няколко търсения и проверка какво остава без отговор.
+    depth: str | None = None
 
 
 class StopRequest(BaseModel):
@@ -1103,14 +1105,19 @@ def create_app(
     @app.post("/api/agents/{agent_id}/learned/research", dependencies=[Depends(require_auth)])
     async def research_topic(agent_id: str, body: LearnRequest) -> dict[str, Any]:
         agent = need_agent(agent_id)
-        research = await learner.research(agent_id, body.query, list(agent.get("allowed_tools") or []) or None)
-        outcome = await learner.learn(agent_id, body.query, research.pages) if research.pages else None
-        message = research.message if not outcome else "Записано с източник и дата."
-        if research.pages and not outcome:
+        search = learner.deep_research if body.depth == "deep" else learner.research
+        research = await search(agent_id, body.query, list(agent.get("allowed_tools") or []) or None)
+        topics = by_query(research) if body.depth == "deep" else [(body.query, research.pages)]
+        outcomes = [await learner.learn(agent_id, topic, pages) for topic, pages in topics[:5] if pages]
+        rows = {str(outcome["row"]["id"]): public_row(outcome["row"]) for outcome in outcomes if outcome}
+        message = "Записано с източник и дата." if rows else research.message
+        if research.pages and not rows:
             message = "Източниците са прочетени, но в тях няма ясно потвърден факт по въпроса."
+        if research.pages and research.missing:
+            message += f" Без отговор остана: {'; '.join(research.missing[:3])}."
         return {
             "ok": True,
-            "learned": [public_row(outcome["row"])] if outcome else [],
+            "learned": list(rows.values()),
             "sources": research.sources,
             "message": message,
         }

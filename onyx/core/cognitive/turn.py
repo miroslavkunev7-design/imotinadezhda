@@ -56,7 +56,7 @@ from core.cognitive.subtasks import (
     worth_checking,
 )
 from core.cognitive.webwork import URL as _URL
-from core.cognitive.webwork import deep_asked, links_in, may_go_on, shown_sources, tool_pages
+from core.cognitive.webwork import browser_goal, browser_note, browser_reply, browser_stop, deep_asked, links_in, may_go_on, shown_sources, tool_pages
 from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
@@ -404,7 +404,10 @@ class ChatEngine:
 
     async def _compose(self, turn: Turn, emit: Emit) -> None:
         await self._gather(turn, emit)
-        if turn.decision.route == "deep":
+        if turn.reply:
+            # Работата в браузъра спря пред човека: думите са на програмата, моделът няма какво да обещае.
+            emit({"replace": turn.reply})
+        elif turn.decision.route == "deep":
             await self._think_deep(turn, emit)
         else:
             await self._write(turn, emit)
@@ -412,7 +415,7 @@ class ChatEngine:
             # Отговорът призна, че не е сигурен. По-добре да провери, отколкото да остави човека така.
             need = recheck_need(turn.asked)
             try:
-                if need and self._names_nobody(turn, need.query) and await self._research(turn, need.query, emit):
+                if need and self._can_check(turn, need.query) and self._names_nobody(turn, need.query) and await self._research(turn, need.query, emit):
                     await self._write(turn, emit, replace=True)
             except Exception:  # noqa: BLE001 - първият отговор вече е на екрана и остава
                 log.exception("проверката след отговора не успя")
@@ -576,6 +579,8 @@ class ChatEngine:
             remind_due_auctions(self.watches, self.notifications, turn.agent_id)
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
         turn.params = await self._parameters(turn, emit)
+        if await self._work_in_browser(turn, urls, emit):
+            return
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
         if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit) or await self._calculation(turn, emit):
@@ -590,6 +595,30 @@ class ChatEngine:
         usable = [skill for skill in self.skills.load_all(agent_id or None) if usable_skill(skill, enabled)]
         chosen = self.skills.match(message, skills=usable)
         return chosen + [skill for skill in usable if skill.slug in enabled and skill not in chosen]
+
+    async def _work_in_browser(self, turn: Turn, urls: list[str], emit: Emit) -> bool:
+        """„Отвори imot.bg, избери Габрово и ми кажи първите обяви“: the browser agent does it, the answer tells what it found."""
+        computer = getattr(self.tools, "computer", None)
+        if turn.untrusted or computer is None or (turn.allowed and "browser_task" not in turn.allowed):
+            return False
+        url = browser_goal(turn.message, urls, lambda: bool(computer.status(agent_id=turn.agent_id or None).get("url")))
+        if url is None:
+            return False
+        emit({"status": "Работя в браузъра"})
+        result = await self._patiently(
+            self.tools.run("browser_task", {"goal": turn.message, "url": url}, agent_id=turn.agent_id or None), emit, "Работя в браузъра"
+        )
+        if rule := refusal(result):
+            self._refuse(turn, url or "отворената страница", rule)
+            return True
+        payload = result.get("result") if result.get("ok") else {"message": browser_stop(result)}
+        turn.page_text = True
+        turn.links.extend(tool_pages([result])[-2:])
+        turn.notes.append(browser_note(payload))
+        turn.refused = str(payload.get("message") or "")
+        turn.reply = browser_reply(payload)
+        turn.result["loop_tools"] = ["browser_task"]
+        return True
 
     async def _read_link(self, turn: Turn, url: str, emit: Emit) -> None:
         if turn.allowed and "browse_platform" not in turn.allowed:
@@ -1030,7 +1059,7 @@ class ChatEngine:
             "Обмислям задълбочено",
         )
         turn.tool_results.extend(outcome.get("tool_results") or [])
-        turn.result["loop_tools"] = outcome.get("tools_used") or []
+        turn.result["loop_tools"] = outcome.get("tools_used") or turn.result.get("loop_tools") or []
         if outcome.get("reasoning") is not None:
             turn.result["reasoning"] = outcome["reasoning"]
             emit({"reasoning": outcome["reasoning"]})

@@ -20,7 +20,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from core.brain import describe_day
-from core.claims import TURNS, compare, disagreements, host_of, mark_facts, same_names, told_difference
+from core.claims import EMPTY_WORDS, TURNS, compare, disagreements, host_of, mark_facts, same_names, told_difference
 from core.claims import names as _names
 from core.claims import plain as _plain
 from core.claims import words as _words
@@ -337,7 +337,7 @@ def _shortest(words: list[str], limit: int) -> list[str]:
 def shorter_query(query: str) -> str:
     """Another try after a search that found nothing: only the words that carry the subject. Empty when it is short already."""
     words = query.split()
-    kept = _shortest([word for word in words if stems(word)], max(3, min(6, len(words) // 2 + 1)))
+    kept = _shortest([word for word in words if stems(word) - EMPTY_WORDS], max(3, min(6, len(words) // 2 + 1)))
     return " ".join(kept) if 2 <= len(kept) < len(words) else ""
 
 
@@ -831,9 +831,12 @@ def _confirmed(old: list[dict[str, Any]], new: list[dict[str, Any]], now: dateti
     for fact in old:
         fact = {**fact, "url": str(fact.get("url") or "")}
         twins = [item for item in new if compare(str(fact.get("text") or ""), str(item["text"])) == "same"]
-        fact["agrees"] = [*(fact.get("agrees") or []), *(url for item in twins for url in (item["url"], *(item.get("agrees") or [])))]
-        fact["agrees"] = [url for url in fact["agrees"] if host_of(url) != host_of(fact["url"])]
-        fact["conflicts"] = [*(fact.get("conflicts") or []), *(row for item in twins for row in item.get("conflicts") or [])]
+        agrees = [url for item in twins for url in (item["url"], *(item.get("agrees") or [])) if host_of(url) != host_of(fact["url"])]
+        conflicts = [row for item in twins for row in item.get("conflicts") or []]
+        # Прочетеното сега е по-ново от стария знак: сайт, който вече казва същото, не спори, и обратното.
+        said = {host_of(url) for url in agrees} | {host_of(str(row["url"])) for row in conflicts}
+        fact["agrees"] = [url for url in fact.get("agrees") or [] if host_of(url) not in said] + agrees
+        fact["conflicts"] = [row for row in fact.get("conflicts") or [] if host_of(str(row.get("url") or "")) not in said] + conflicts
         joined.append(fact)
     facts = mark_facts([*joined, *new])[: len(old)]
     return [{**fact, "verified_at": now.isoformat()} if host_of(fact["url"]) in checked else fact for fact in facts]

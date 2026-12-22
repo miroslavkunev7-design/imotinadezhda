@@ -93,7 +93,7 @@ _KIND = tuple(re.compile(pattern, re.IGNORECASE) for pattern in _KINDS)
 # Обявите за продажба имат различни цени по право: това не е спор между източници.
 _OFFER = re.compile(r"\bобяв|\bоферт|\bпродава|\bпробег|\bкапаро|\bцена по договаряне", re.IGNORECASE)
 # Думи, които не казват за какво става дума.
-_EMPTY = stems(
+EMPTY_WORDS = stems(
     "струва струваше цена цената цени размер размера размерът възлиза достига плаща дължи определя определена общо сума сумата около"
     " приблизително точно според официално актуално действащ година години месец дни процента евро лева долара тази този това която"
     " когато където всички всеки всяка това сега вече днес беше била било бяха прави правят става дава получава"
@@ -174,7 +174,7 @@ class Claim:
         self.dates = _dates(self.text)
         self.years = {int(year) for year in _YEAR.findall(self.text)}
         bare = _MEASURE.sub(" ", _DATE.sub(" ", self.text))
-        self.subject = {word for word in stems(bare) if not word.isdigit()} - _EMPTY
+        self.subject = {word for word in stems(bare) if not word.isdigit()} - EMPTY_WORDS
         self.names = names(self.text)
         self.words = words(self.text)
         # „2,40% годишно“ и „2,40%“ са едно: лихвата се казва за година и без тази дума.
@@ -247,7 +247,7 @@ def sentences(text: str) -> list[str]:
 
 def page_claims(text: str, about: str, url: str = "") -> list[Claim]:
     """The sentences of a page that give a number about the question."""
-    wanted = {word for word in stems(about) if not word.isdigit()} - _EMPTY
+    wanted = {word for word in stems(about) if not word.isdigit()} - EMPTY_WORDS
     scored = []
     for index, sentence in enumerate(sentences(text)):
         if not re.search(r"\d", sentence):
@@ -318,7 +318,7 @@ def mark_facts(facts: list[dict[str, Any]], pages: list[Any] | None = None) -> l
     not read this time stays.
     """
     read = [Claim(str(fact.get("text") or ""), str(fact.get("url") or "")) for fact in facts]
-    quotes = [Claim(str(fact.get("quote") or fact.get("text") or ""), str(fact.get("url") or "")) for fact in facts]
+    quotes = [Claim(_whole_sentence(fact, pages or []), str(fact.get("url") or "")) for fact in facts]
     marked = []
     for index, fact in enumerate(facts):
         about, quote = read[index], quotes[index]
@@ -354,6 +354,14 @@ def mark_facts(facts: list[dict[str, Any]], pages: list[Any] | None = None) -> l
             row["conflicts"] = [{"url": url, "value": value[:120]} for url, value in list(conflicts.items())[:4]]
         marked.append(row)
     return marked
+
+
+def _whole_sentence(fact: dict[str, Any], pages: list[Any]) -> str:
+    """The sentence of the page around the quote. A short quote loses „за нови клиенти“, and with it what it is about."""
+    quote = str(fact.get("quote") or fact.get("text") or "")
+    home = next((page for page in pages if page.url == fact.get("url")), None)
+    needle = plain(quote)
+    return next((line for line in sentences(home.text) if needle in plain(line)), quote) if home and needle else quote
 
 
 def _without_site(conflicts: dict[str, str], url: str) -> dict[str, str]:
@@ -425,7 +433,7 @@ def _supports(sentence: str, page: Any) -> bool:
     numbers = evidence_numbers(sentence)
     if numbers:
         return numbers <= evidence_numbers(page.text)
-    wanted = {word for word in stems(sentence) if not word.isdigit()} - _EMPTY
+    wanted = {word for word in stems(sentence) if not word.isdigit()} - EMPTY_WORDS
     return bool(wanted) and len(wanted & stems(page.text)) / len(wanted) >= 0.5
 
 
@@ -438,9 +446,12 @@ def cite(reply: str, pages: list[Any]) -> str:
         return reply
     pieces: list[str] = []
     at = 0
+    said = ""
     for match in list(_MARK.finditer(reply))[:MAX_MARKS]:
         starts = [found.end() for found in _SENTENCE_START.finditer(reply[: match.start()].rstrip(" .!?…"))]
-        sentence = _MARK.sub(" ", reply[starts[-1] if starts else 0 : match.start()])
+        # „Таксата е 0,75% [3], а данъкът е 3% [4]“: всеки номер отговаря за думите след предишния.
+        piece = reply[max(starts[-1] if starts else 0, at) : match.start()]
+        said = sentence = piece if re.search(r"\w", piece) else said
         asked = [int(number) - 1 for number in re.findall(r"\d+", match[1])]
         order = [pages[index] for index in asked if 0 <= index < len(pages)]
         good = [page for page in order if _supports(sentence, page)]
