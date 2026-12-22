@@ -631,6 +631,34 @@ class Database:
             ).fetchone()
         return dict(row) if row else None
 
+    def get_automation_run(self, run_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, automation_id, status, attempt, trigger_source, input, output, error,
+                       started_at, finished_at, created_at
+                FROM automation_runs WHERE id = %s
+                """,
+                (run_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def fail_interrupted_runs(self, error: str) -> int:
+        """After a restart nothing works on these runs any more."""
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                UPDATE automation_runs SET status = 'failed', error = %s, finished_at = now()
+                WHERE status IN ('queued', 'running') RETURNING id
+                """,
+                (error,),
+            ).fetchall()
+        return len(rows)
+
+    def set_automation_next_run(self, automation_id: str, moment: Any) -> None:
+        with self.pool.connection() as conn:
+            conn.execute("UPDATE automations SET next_run_at = %s WHERE id = %s", (moment, automation_id))
+
     def list_automation_runs(self, automation_id: str, limit: int = 20) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(
@@ -851,9 +879,10 @@ class Database:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO tool_approvals (tool_name, arguments, agent_id, policy, reason, status)
-                VALUES (%s, %s::jsonb, %s, %s, %s, 'pending')
-                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                INSERT INTO tool_approvals (tool_name, arguments, agent_id, policy, reason, conversation_id, status)
+                VALUES (%s, %s::jsonb, %s, %s, %s, %s, 'pending')
+                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, conversation_id,
+                          created_at, decided_at
                 """,
                 (
                     payload["tool_name"],
@@ -861,6 +890,7 @@ class Database:
                     payload.get("agent_id"),
                     payload["policy"],
                     payload.get("reason"),
+                    payload.get("conversation_id"),
                 ),
             ).fetchone()
         return dict(row)
@@ -871,7 +901,7 @@ class Database:
         agent_id: str | None = None,
     ) -> list[dict[str, Any]]:
         query = """
-            SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+            SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, conversation_id, created_at, decided_at
             FROM tool_approvals
         """
         clauses: list[str] = []
@@ -893,7 +923,7 @@ class Database:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, conversation_id, created_at, decided_at
                 FROM tool_approvals WHERE id = %s
                 """,
                 (approval_id,),
@@ -914,7 +944,8 @@ class Database:
                 UPDATE tool_approvals
                 SET status = %s, result = %s::jsonb, decided_at = now()
                 WHERE id = %s AND (status = 'pending' OR NOT %s)
-                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, conversation_id,
+                          created_at, decided_at
                 """,
                 (
                     status,

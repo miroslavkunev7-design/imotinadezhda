@@ -295,6 +295,10 @@ class AutomationPatchRequest(BaseModel):
     depth: str | None = None
     max_retries: int | None = None
     webhook_secret: str | None = None
+    # Ново изречение: задачата и часът се четат от него наново.
+    text: str | None = None
+    # Нов ключ за външните системи; старият спира да важи веднага.
+    new_secret: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -483,6 +487,7 @@ def create_app(
         automations=automation_store,
     )
     automation_runner.executor = engine.run_task
+    automation_engine.settings_for = files_of
     automation_runner.notify_success = lambda agent_id: (
         not agent_id or permissions.get_settings(str(agent_id)).get("notifications_enabled") is not False
     )
@@ -787,12 +792,15 @@ def create_app(
         file: UploadFile = File(...),
         agent_id: str | None = None,
         form_agent_id: str | None = Form(default=None, alias="agent_id"),
+        folder: Literal["uploads", "inbox"] = "uploads",
     ) -> dict[str, Any]:
+        """The folder "inbox" is the one that starts the routines waiting for a new file."""
         scoped = files_for(agent_id or form_agent_id)
         if (file.size or 0) > settings.onyx_upload_max_mb * MEGABYTE:
             raise HTTPException(status_code=413, detail=too_big(settings.onyx_upload_max_mb))
         try:
-            saved = await asyncio.to_thread(save_upload, scoped, file.filename or "upload.bin", file.file)
+            target = automation_engine.inbox_for(agent_id or form_agent_id) if folder == "inbox" else None
+            saved = await asyncio.to_thread(save_upload, scoped, file.filename or "upload.bin", file.file, target)
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, **saved}
@@ -1160,7 +1168,7 @@ def create_app(
     async def list_automations(agent_id: str | None = None) -> dict[str, Any]:
         own, _private = agent_scope(agent_id)
         rows = listed(automation_store.list_automations(own), own)
-        return {"ok": True, "automations": [_jsonable(row) for row in rows]}
+        return {"ok": True, "automations": [_jsonable(automation_engine.view(row)) for row in rows]}
 
     @app.post("/api/automations", dependencies=[Depends(require_auth)])
     async def create_automation(body: AutomationCreateRequest) -> dict[str, Any]:
@@ -1171,7 +1179,9 @@ def create_app(
         try:
             if body.text and not body.prompt and not body.prompt_template:
                 compiled = compile_nl_routine(body.text)
-                compiled.update({k: v for k, v in payload.items() if v not in (None, {}, [])})
+                # Само това, което е казано изрично: режимът по подразбиране не замества прочетения.
+                given = body.model_fields_set | {"agent_id"}
+                compiled.update({k: v for k, v in payload.items() if k in given and v not in (None, {}, [])})
                 payload = compiled
             if not payload.get("prompt_template"):
                 payload["prompt_template"] = payload.get("prompt")
@@ -1182,15 +1192,26 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if created.get("enabled"):
             automation_engine.schedule(created)
-        return {"ok": True, "automation": _jsonable(created)}
+        # Ключът за външни системи се показва само сега.
+        once = {"webhook_secret": created["webhook_secret"]} if created.get("trigger_type") == "webhook" else {}
+        return {"ok": True, "automation": _jsonable(automation_engine.view(created) | once)}
 
     @app.patch("/api/automations/{automation_id}", dependencies=[Depends(require_auth)])
     async def patch_automation(
         automation_id: str, body: AutomationPatchRequest, agent_id: str | None = None
     ) -> dict[str, Any]:
-        need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        from core.automation.nl_compiler import compile_nl_routine
+
+        row = need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        patch = body.model_dump(exclude={"new_secret", "text"})
         try:
-            updated = automation_store.update_automation(automation_id, body.model_dump())
+            if body.text:
+                compiled = compile_nl_routine(body.text)
+                patch |= {key: compiled[key] for key in ("name", "description", "prompt_template", "trigger_type", "trigger_config")}
+            hook = (patch.get("trigger_type") or row.get("trigger_type")) == "webhook"
+            unprotected = hook and not (row.get("webhook_secret") or body.webhook_secret)
+            fresh = secrets.token_urlsafe(24) if body.new_secret or (unprotected and patch.get("trigger_type")) else None
+            updated = automation_store.update_automation(automation_id, patch | ({"webhook_secret": fresh} if fresh else {}))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if not updated:
@@ -1199,7 +1220,8 @@ def create_app(
             automation_engine.schedule(updated)
         else:
             automation_engine.unschedule(automation_id)
-        return {"ok": True, "automation": _jsonable(updated)}
+        once = {"webhook_secret": fresh} if fresh else {}
+        return {"ok": True, "automation": _jsonable(automation_engine.view(updated) | once)}
 
     @app.delete("/api/automations/{automation_id}", dependencies=[Depends(require_auth)])
     async def delete_automation(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
@@ -1211,8 +1233,11 @@ def create_app(
         return {"ok": True, "deleted": True}
 
     @app.post("/api/automations/{automation_id}/run", dependencies=[Depends(require_auth)])
-    async def run_automation(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
+    async def run_automation(automation_id: str, agent_id: str | None = None, wait: bool = True) -> dict[str, Any]:
+        """With wait=false the answer comes at once with the number of the run, and the work goes on without the browser."""
         need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        if not wait:
+            return {"ok": True, "run": _jsonable(automation_engine.run_soon(automation_id, "manual"))}
         try:
             run = await automation_runner.run(automation_id, trigger_source="manual")
         except KeyError as exc:
@@ -1223,6 +1248,14 @@ def create_app(
     async def list_automation_runs(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
         need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
         return {"ok": True, "runs": [_jsonable(row) for row in automation_store.list_runs(automation_id)]}
+
+    @app.get("/api/automation-runs/{run_id}", dependencies=[Depends(require_auth)])
+    async def get_automation_run(run_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        """One run with its whole result. The notification shows only the start of a long one."""
+        run = automation_store.get_run(run_id)
+        owner = automation_store.get_automation(str(run["automation_id"])) if run else None
+        automation = need_row(owner, agent_id, "изпълнението не е намерено")
+        return {"ok": True, "run": _jsonable(run or {}), "automation": _jsonable(automation_engine.view(automation))}
 
     @app.get("/api/notifications", dependencies=[Depends(require_auth)])
     async def list_notifications(unread_only: bool = False, agent_id: str | None = None) -> dict[str, Any]:
@@ -1239,6 +1272,7 @@ def create_app(
     async def automation_hook(
         slug: str,
         request: Request,
+        wait: bool = True,
         authorization: str | None = Header(default=None),
         x_onyx_signature: str | None = Header(default=None, alias="X-Onyx-Signature"),
     ) -> dict[str, Any]:
@@ -1260,6 +1294,11 @@ def create_app(
                 payload = json.loads(body.decode("utf-8"))
             except json.JSONDecodeError:
                 payload = {"raw": body.decode("utf-8", errors="replace")}
+        if not isinstance(payload, dict):
+            payload = {"data": payload}
+        if not wait:
+            run = automation_engine.run_soon(str(automation["id"]), "webhook", payload)
+            return {"ok": True, "run": _jsonable({key: run[key] for key in ("id", "status", "created_at")})}
         try:
             run = await automation_runner.run(str(automation["id"]), trigger_source="webhook", payload=payload)
         except KeyError as exc:

@@ -16,9 +16,9 @@ from core.tools.documents import DocumentError, resolve_inside
 _naming = threading.Lock()
 
 
-def save_upload(settings: Settings, filename: str, source: BinaryIO) -> dict[str, str | int]:
+def save_upload(settings: Settings, filename: str, source: BinaryIO, folder: Path | None = None) -> dict[str, str | int]:
     root = settings.onyx_workspace_dir.resolve()
-    uploads = (root / "uploads").resolve()
+    uploads = (folder or root / "uploads").resolve()
     uploads.mkdir(parents=True, exist_ok=True)
     safe_name = Path(filename).name
     if not safe_name or safe_name != Path(filename).name or ".." in filename:
@@ -37,7 +37,8 @@ def save_upload(settings: Settings, filename: str, source: BinaryIO) -> dict[str
             part.replace(target)
     finally:
         part.unlink(missing_ok=True)
-    return {"path": str(target.relative_to(root)), "bytes": target.stat().st_size}
+    path = target.relative_to(root) if target.is_relative_to(root) else Path(target.name)
+    return {"path": str(path), "bytes": target.stat().st_size}
 
 
 def resolve_download(settings: Settings, relative_path: str) -> Path:
