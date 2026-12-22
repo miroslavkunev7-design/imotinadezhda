@@ -795,6 +795,77 @@ class Database:
             ).fetchone()
         return bool(row)
 
+    def create_skill_proposal(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO skill_proposals (
+                    agent_id, conversation_id, kind, slug, title, description, skill_markdown, tool_name, status
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'pending')
+                RETURNING id, agent_id, conversation_id, kind, slug, title, description,
+                          skill_markdown, tool_name, status, created_at, resolved_at
+                """,
+                (
+                    payload.get("agent_id"),
+                    payload.get("conversation_id"),
+                    payload["kind"],
+                    payload["slug"],
+                    payload["title"],
+                    payload["description"],
+                    payload.get("skill_markdown"),
+                    payload.get("tool_name"),
+                ),
+            ).fetchone()
+        return dict(row)
+
+    def list_skill_proposals(self, agent_id: str | None = None, status: str | None = None) -> list[dict[str, Any]]:
+        query = """
+            SELECT id, agent_id, conversation_id, kind, slug, title, description,
+                   skill_markdown, tool_name, status, created_at, resolved_at
+            FROM skill_proposals
+        """
+        clauses: list[str] = []
+        params: list[Any] = []
+        if agent_id:
+            clauses.append("agent_id = %s")
+            params.append(agent_id)
+        if status:
+            clauses.append("status = %s")
+            params.append(status)
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
+        query += " ORDER BY created_at DESC"
+        with self.pool.connection() as conn:
+            rows = conn.execute(query, tuple(params)).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_skill_proposal(self, proposal_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, agent_id, conversation_id, kind, slug, title, description,
+                       skill_markdown, tool_name, status, created_at, resolved_at
+                FROM skill_proposals WHERE id = %s
+                """,
+                (proposal_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def resolve_skill_proposal(self, proposal_id: str, status: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                UPDATE skill_proposals
+                SET status = %s, resolved_at = now()
+                WHERE id = %s
+                RETURNING id, agent_id, conversation_id, kind, slug, title, description,
+                          skill_markdown, tool_name, status, created_at, resolved_at
+                """,
+                (status, proposal_id),
+            ).fetchone()
+        return dict(row) if row else None
+
     def schema_report(self) -> dict[str, Any]:
         with self.pool.connection() as conn:
             tables = conn.execute(

@@ -28,17 +28,27 @@ class Skill:
 
 
 class SkillRegistry:
-    def __init__(self, skills_dir: Path) -> None:
+    def __init__(self, skills_dir: Path, extra_dirs: list[Path] | None = None) -> None:
         self.skills_dir = Path(skills_dir)
+        self.extra_dirs = [Path(item) for item in (extra_dirs or [])]
 
     def load_all(self) -> list[Skill]:
-        if not self.skills_dir.is_dir():
-            return []
         skills: list[Skill] = []
-        for path in sorted(self.skills_dir.glob("*.md")):
-            skill = self._parse(path)
-            if skill:
-                skills.append(skill)
+        seen: set[str] = set()
+        if self.skills_dir.is_dir():
+            for path in sorted(self.skills_dir.glob("*.md")):
+                skill = self._parse(path)
+                if skill and skill.slug not in seen:
+                    skills.append(skill)
+                    seen.add(skill.slug)
+        for directory in self.extra_dirs:
+            if not directory.is_dir():
+                continue
+            for path in sorted(directory.glob("*/SKILL.md")):
+                skill = self._parse(path, slug=path.parent.name)
+                if skill and skill.slug not in seen:
+                    skills.append(skill)
+                    seen.add(skill.slug)
         return skills
 
     def list_skills(self) -> list[dict[str, Any]]:
@@ -70,7 +80,7 @@ class SkillRegistry:
         scored.sort(key=lambda item: item[0], reverse=True)
         return [skill for _, skill in scored[:limit]]
 
-    def _parse(self, path: Path) -> Skill | None:
+    def _parse(self, path: Path, slug: str | None = None) -> Skill | None:
         try:
             raw = path.read_text(encoding="utf-8")
         except OSError:
@@ -80,7 +90,7 @@ class SkillRegistry:
         tags = _as_list(meta.get("tags"))
         keywords = _as_list(meta.get("keywords"))
         return Skill(
-            slug=path.stem,
+            slug=slug or path.stem,
             title=title,
             tags=tags,
             keywords=keywords,
