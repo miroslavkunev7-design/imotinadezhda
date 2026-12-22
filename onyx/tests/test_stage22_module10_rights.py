@@ -187,11 +187,14 @@ def test_nothing_is_made_before_the_approval_and_exactly_one_thing_after_two_pre
     assert len(files(client, anna)) == 1 and approvals(client, auth_header, anna) == []
 
 
-def test_the_same_question_is_not_asked_twice(client, auth_header, anna) -> None:
-    write(client, auth_header, anna)
-    write(client, auth_header, anna)
+def test_the_same_question_is_not_asked_twice(client, auth_header, anna, monkeypatch) -> None:
+    """The model repeats its call in the same conversation: one approval must not become two files."""
+    call = 'TOOL_CALL {"name":"documents","arguments":{"action":"write","filename":"Оферта.csv","kind":"csv","rows":[["%s"]]}}'
+    Script(client.app.state.llm, monkeypatch, call % "x", "Чака одобрение.", call % "x", "Чака одобрение.", call % "y", "Чака одобрение.")
+    talk = ask(client, auth_header, "Запиши офертата във файл", agent_id=anna)["session_id"]
+    ask(client, auth_header, "Запиши офертата във файл", agent_id=anna, session_id=talk)
     assert len(approvals(client, auth_header, anna)) == 1
-    write(client, auth_header, anna, content="180 000 евро")
+    ask(client, auth_header, "Запиши новата оферта във файл", agent_id=anna, session_id=talk)
     assert len(approvals(client, auth_header, anna)) == 2
 
 
