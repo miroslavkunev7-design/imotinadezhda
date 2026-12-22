@@ -337,12 +337,16 @@ class FileLibrary:
                 "modified": datetime.fromtimestamp(row["modified"], timezone.utc).isoformat(timespec="seconds"),
                 "snippet": snippet(bodies.get(row["path"]) or "", set(flat)),
                 "all_words": bool(ways) and len(row["words"]) == len(ways),
+                # Подобен по смисъл файл без нито една от думите не е намереното и се казва.
+                **({"near": True} if flat and not row["words"] else {}),
                 **({"named": row["named"], "words": row["words"]} if names else {}),
             }
             for row in top
         ]
         note = f" Още {waiting} файла чакат да бъдат прочетени." if waiting else ""
         summary = (f"Намерени са {len(found)}." if len(found) != 1 else "Намерен е 1 файл.") if found else "Няма такъв файл."
+        if flat and found and not any(row["words"] for row in found):
+            summary = "Няма файл с тези думи. Изброените само приличат по смисъл."
         return {"read": True, "query": query, "files": files, "total": len(found), "summary": summary + note}
 
     async def _with_near(self, owner: str | None, query: str, kinds: list[str], found: list[dict[str, Any]]) -> list[dict[str, Any]]:

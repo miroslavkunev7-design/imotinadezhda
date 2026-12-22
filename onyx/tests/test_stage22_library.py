@@ -208,3 +208,17 @@ def test_migration_can_run_twice() -> None:
     sql = MIGRATION.read_text(encoding="utf-8")
     assert sql.count("CREATE TABLE IF NOT EXISTS") == 1 and "CREATE TABLE library" not in sql
     assert "ON DELETE CASCADE" in sql and "vector(1024)" in sql
+
+
+def test_a_file_only_alike_is_not_called_found(settings: Settings) -> None:
+    folder = settings.onyx_workspace_dir / "uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "a.txt").write_text("Договор за наем", encoding="utf-8")
+
+    class Alike(FileLibrary):
+        async def _with_near(self, owner: Any, query: str, kinds: list[str], found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            return [{**row, "score": 0.0, "words": []} for row in self.index.match_library(owner, [], [])]
+
+    library = Alike(settings, None, object(), lambda _agent: settings)
+    found = asyncio.run(library.search(None, "Стаменов"))
+    assert [row.get("near") for row in found["files"]] == [True] and found["summary"].startswith("Няма файл с тези думи")

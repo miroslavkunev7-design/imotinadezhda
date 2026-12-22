@@ -9,6 +9,8 @@ export type LibraryFile = {
   bytes?: number;
   modified?: string;
   snippet?: string;
+  /** Only alike in meaning: none of the words stand in it. */
+  near?: boolean;
 };
 
 export type Template = { id: string; name: string; title: string; own: boolean; path?: string; letterhead?: boolean; fields: string[]; error?: string };

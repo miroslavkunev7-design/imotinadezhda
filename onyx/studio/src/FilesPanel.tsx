@@ -162,6 +162,9 @@ export default function FilesPanel({ agent, onChat }: { agent: Agent; onChat: ()
           <ErrorNote message={list.error} onRetry={() => void list.reload()} />
           {!list.data && list.loading ? <Loading label={query ? "Търся…" : undefined} /> : null}
           {list.data && !entries.length ? <Empty title={query ? `Няма файл за „${query}“` : "Тук няма файлове"} /> : null}
+          {query && entries.length > 0 && entries.every((item) => item.near) ? (
+            <p className="hint">Няма файл с „{query}“. Тези само приличат по смисъл.</p>
+          ) : null}
           <ul className="space-y-2">
             {entries.map((item) =>
               item.type === "dir" ? (

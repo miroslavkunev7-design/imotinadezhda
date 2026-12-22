@@ -167,7 +167,8 @@ class FileDesk:
             best = max((len(row["words"]) for row in strong), default=0)
             strong = [row for row in strong if len(row["words"]) == best][:3]
         else:
-            strong = rows[:1] if len(rows) == 1 or (rows and rows[0]["all_words"] and not rows[1]["all_words"]) else []
+            exact = [row for row in rows if not row.get("near")]
+            strong = exact[:1] if len(exact) == 1 or (exact and exact[0]["all_words"] and not exact[1]["all_words"]) else []
         if strong:
             if _SHOW.search(words) and len(strong) == 1:
                 card = {key: strong[0][key] for key in ("kind", "name", "path")}
