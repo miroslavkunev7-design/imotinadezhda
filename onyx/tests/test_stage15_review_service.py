@@ -287,8 +287,8 @@ def test_audit_table_knows_its_agent() -> None:
 
 def test_a_row_answers_only_to_its_own_agent(client, api, agents) -> None:
     anna, boris = agents
-    card = api("POST", "/api/visual-cards", {"topic": "План", "agent_id": anna}).json()["card"]
-    step = {"subtask_id": "observe-1", "done": True}
+    card = api("POST", "/api/visual-cards", {"topic": "План", "steps": ["Обади се"], "agent_id": anna}).json()["card"]
+    step = {"subtask_id": "step-1", "done": True}
     note = client.app.state.automation_store.add_notification("Лично", "само за Анна", agent_id=anna)
     skill = {"slug": "lichno", "title": "Лично", "description": "Лично умение", "skill_markdown": "# Лично\n\nтекст", "agent_id": anna}
     proposal = api("POST", "/api/skill-proposals", skill).json()["proposal"]
@@ -325,7 +325,7 @@ def test_lists_without_an_agent_leave_isolated_agents_out(client, api, agents) -
         routine(api, agent)
         client.app.state.automation_store.add_notification("Ново", "нещо", agent_id=agent)
         client.app.state.permissions.queue_approval("documents", {}, "needs_approval", "изисква одобрение", agent)
-        api("POST", "/api/visual-cards", {"topic": "План", "agent_id": agent})
+        api("POST", "/api/visual-cards", {"topic": "План", "steps": ["Обади се"], "agent_id": agent})
         api("POST", "/api/skill-proposals", {"slug": f"u-{agent[:8]}", "title": "Умение", "description": "Умение", "agent_id": agent})
     for path, key in lists.items():
         owners = {row["agent_id"] for row in api("GET", f"/api/{path}").json()[key]}
