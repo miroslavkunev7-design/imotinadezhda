@@ -69,7 +69,7 @@ map_settings() {
 
 coder_model() {
   local wanted
-  wanted="$(sed -n 's/^ONYX_CODER_MODEL=//p' "${ENV_FILE}" 2>/dev/null | tail -1)"
+  wanted="$(sed -n 's/^ONYX_CODER_MODEL=//p' "${ENV_FILE}" 2>/dev/null | tail -1 || true)"
   wanted="${wanted:-onyx:coder}"
   if ! command -v ollama >/dev/null 2>&1; then
     log "няма ollama тук: уеб приложенията ще кажат, че моделът не отговаря."

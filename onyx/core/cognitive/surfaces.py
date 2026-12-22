@@ -169,7 +169,7 @@ class SurfaceDesk:
 
     async def _web_app(self, turn: Any, ask: str, emit: Emit) -> None:
         store = self.engine.tools.web_apps
-        current = store.current(turn.agent_id or None, str(turn.session_id)) if store else None
+        current = self._app_meant(store, turn, ask) if store else None
         change = current if current and (wants_change(ask) or self._changes_app(turn)) else None
         if not ask.strip():
             raise NeedsWords("Какво да прави приложението? Например: „Направи приложение: списък със задачи за огледи с адрес, час и отметка“.")
@@ -181,6 +181,13 @@ class SurfaceDesk:
         turn.reply = f"{opened}{payload.get('title')}“. Опитай го тук. Ако нещо не работи или искаш друго, кажи ми какво да променя."
         if change:
             turn.reply += " Предишният вид е запазен и може да се върне."
+
+    @staticmethod
+    def _app_meant(store: Any, turn: Any, ask: str) -> dict[str, Any] | None:
+        """The app named in quotes, for a button under an older one; otherwise the last one of the conversation."""
+        apps = store.list(turn.agent_id or None, str(turn.session_id))
+        named = [app for app in apps if f"„{app['title']}“" in ask]
+        return (named or apps or [None])[0]
 
     # ---------------------------------------------------------------- drafts
 

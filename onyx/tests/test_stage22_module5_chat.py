@@ -392,3 +392,27 @@ def test_tool_call_of_the_model_without_data_is_an_error_that_teaches_it(studio:
         assert result["ok"] is False, name
         if name != "generate_web_app":
             assert "Приема се:" in result["error"], name
+
+
+def test_the_app_named_in_quotes_is_the_one_that_changes(studio: Studio) -> None:
+    """The button „Поправи“ under an older app speaks of that app, not of the last one."""
+    page = "```html\n<html><head><title>{0}</title></head><body><p>{0}</p></body></html>\n```"
+    chat = studio(apps=[page.format("Огледи"), page.format("Ключове"), page.format("Огледи поправени")])
+    first = chat.say("/web-app огледи с адрес и час")["surface"]
+    second = chat.say("/web-app кой е взел ключове")["surface"]
+    assert first["app_id"] != second["app_id"]
+    fixed = chat.say("/web-app поправи приложението „Огледи“, при работа дава грешка: x is not defined")["surface"]
+    assert (fixed["app_id"], fixed["version"]) == (first["app_id"], 2)
+    assert "<p>Огледи</p>" in chat.llm.asks("app")[-1][1]["content"]
+
+
+def test_code_cut_in_the_middle_goes_back_to_the_model(studio: Studio) -> None:
+    whole = "<html><body><button>Добави</button><script>let a=1</script></body></html>"
+    chat = studio(apps=[f"```html\n{whole[:50]}", f"```html\n{whole}\n```"])
+    data = chat.say("/web-app списък с огледи")
+    assert data["surface"]["html"] == whole
+    assert "прекъснат" in chat.llm.asks("app")[-1][-1]["content"]
+
+
+def test_chart_is_called_by_its_own_name(studio: Studio) -> None:
+    assert studio().say("Направи графика на продажбите: април 3, май 7")["reply"].startswith("Готова е графиката на продажбите: април 3")

@@ -278,7 +278,7 @@ def ground(tool: str, spec: dict[str, Any], material: str) -> tuple[dict[str, An
     if tool == "render_calculator":
         return _ground_values(spec, known), foreign
     if tool == "render_map":
-        return _ground_places(spec, words, foreign), foreign
+        return _ground_places(spec, words, foreign, number_ok), foreign
     return spec, foreign
 
 
@@ -387,7 +387,7 @@ def _ground_values(spec: dict[str, Any], known: set[float]) -> dict[str, Any]:
     return kept
 
 
-def _ground_places(spec: dict[str, Any], words: set[str], foreign: list[str]) -> dict[str, Any]:
+def _ground_places(spec: dict[str, Any], words: set[str], foreign: list[str], number_ok: Callable[[Any], bool]) -> dict[str, Any]:
     """Only places the text names. Coordinates from the memory of the model are dropped, our own file has them."""
 
     def said(name: Any) -> bool:
@@ -402,7 +402,7 @@ def _ground_places(spec: dict[str, Any], words: set[str], foreign: list[str]) ->
     for item in spec.get("markers") or spec.get("places") or []:
         row = item if isinstance(item, dict) else {"place": item}
         if said(row.get("place") or row.get("address") or row.get("title")):
-            markers.append({key: value for key, value in row.items() if key not in {"lat", "lng", "lon"}})
+            markers.append({key: value for key, value in row.items() if key not in {"lat", "lng", "lon"} and (key in {"place", "address", "title"} or number_ok(value))})
     routes = []
     for route in spec.get("routes") or []:
         stops = [stop for stop in route.get("places") or [] if isinstance(stop, str) and said(stop)] if isinstance(route, dict) else []

@@ -39,7 +39,7 @@ ALIASES = {
     "приложение": "web-app",
     "чернова": "canvas",
 }
-_FIRST_WORD = re.compile(r"/(?P<name>[A-Za-zА-Яа-я][A-Za-zА-Яа-я0-9-]*)(?P<rest>\s[\s\S]*)?")
+_FIRST_WORD = re.compile(r"/(?P<name>[A-Za-zА-Яа-я][A-Za-zА-Яа-я0-9-]*):?(?P<rest>\s[\s\S]*)?")
 
 
 @dataclass(frozen=True)

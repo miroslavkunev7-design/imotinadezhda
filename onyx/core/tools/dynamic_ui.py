@@ -263,6 +263,8 @@ def validate_web_app(payload: dict[str, Any]) -> dict[str, Any]:
         raise DynamicUIError("липсва кодът на приложението", WEB_APP_SHAPE)
     if len(markup) + len(css) + len(js) > MAX_HTML:
         raise DynamicUIError("приложението е твърде голямо", WEB_APP_SHAPE)
+    if _cut(markup):
+        raise DynamicUIError("кодът е прекъснат преди края. Напиши го цял и по-кратко", WEB_APP_SHAPE)
     scripts = js + "\n".join(re.findall(r"<script\b[^>]*>([\s\S]*?)</script", markup, re.IGNORECASE))
     if _OUTSIDE.search(scripts):
         raise DynamicUIError("приложението не може да излиза извън своята рамка", WEB_APP_SHAPE)
@@ -281,6 +283,14 @@ def validate_web_app(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _cut(markup: str) -> bool:
+    """The answer of the model ended in the middle: a script or a style without its end, or a page without its end."""
+    text = markup.lower()
+    if any(len(re.findall(rf"<{tag}\b", text)) > text.count(f"</{tag}") for tag in ("script", "style")):
+        return True
+    return bool(re.search(r"<(?:html|body)\b", text)) and "</body" not in text and "</html" not in text
+
+
 def wrap_web_app(markup: str, css: str, js: str, title: str) -> str:
     """One document whose first line in the head is the policy. A page the model wrote whole is taken apart and rebuilt the
     same way, so nothing in it can stand before the policy."""
@@ -293,7 +303,7 @@ def wrap_web_app(markup: str, css: str, js: str, title: str) -> str:
         attributes = opened[1] if opened else ""
         body = re.sub(r"</?(?:html|body)\b[^>]*>", "", rest[opened.end() :] if opened else rest, flags=re.IGNORECASE)
     head = re.sub(r"<title\b[^>]*>[\s\S]*?</title\s*>|<base\b[^>]*>", "", _META_CSP.sub("", head), flags=re.IGNORECASE)
-    style = "html,body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0d1016;color:#e8ecf4}*{box-sizing:border-box}"
+    style = "html,body{margin:0;font-family:system-ui,sans-serif;background:#0d1016;color:#e8ecf4}body{padding:12px}*{box-sizing:border-box}"
     script = f"<script>{_CLOSING.sub(r'<\\/\1', js)}</script>" if js.strip() else ""
     return (
         f'<!DOCTYPE html><html lang="bg"><head><meta http-equiv="Content-Security-Policy" content="{CSP}"><meta charset="utf-8">'
