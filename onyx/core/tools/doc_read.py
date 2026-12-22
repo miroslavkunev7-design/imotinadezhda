@@ -55,7 +55,7 @@ def load(settings: Settings, target: Path, page: int | None = None, to_page: int
             doc_office.office_convert(target, fresh)
             return load(settings, fresh, page, to_page, images)
     if suffix == ".pdf":
-        read = doc_pdf.read_pdf(settings, target, page or 1, to_page or page, seconds)
+        read = doc_pdf.read_pdf(settings, target, page or 1, to_page or page, seconds, images)
         for number, blocks in enumerate(read.pages, start=read.first):
             for block in blocks:
                 block.page = number

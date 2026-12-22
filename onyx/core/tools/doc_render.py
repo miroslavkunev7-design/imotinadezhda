@@ -65,7 +65,8 @@ def to_html(blocks: list[Block], title: str = "") -> str:
         elif block.kind == "image":
             data, _width, _height = small_image(block.image)
             kind = "png" if data.startswith(b"\x89PNG") else "jpeg"
-            parts.append(f'<p><img src="data:image/{kind};base64,{base64.b64encode(data).decode()}"/></p>')
+            size = f' style="width:{block.width:.0f}pt"' if block.width else ""
+            parts.append(f'<p><img{size} src="data:image/{kind};base64,{base64.b64encode(data).decode()}"/></p>')
         elif block.kind == "page":
             parts.append('<div class="page"></div>')
         else:
@@ -160,7 +161,7 @@ def html_to_pdf(html_text: str, target: Path, root: Path | None = None, folder: 
         # Шрифтът с кирилица е първи, а собствените стилове на страницата идват след него и важат.
         html_text = re.sub(r"(?i)<html[^>]*>", lambda match: f"{match[0]}<style>{FONT_CSS}</style>", html_text, count=1)
     base = f"{(folder or root or target.parent).resolve().as_uri()}/"
-    HTML(string=html_text, base_url=base, url_fetcher=fetcher(root)).write_pdf(str(target))
+    HTML(string=html_text, base_url=base, url_fetcher=fetcher(root)).write_pdf(str(target), presentational_hints=True)
 
 
 def to_pdf(blocks: list[Block], target: Path, title: str = "") -> str:
@@ -207,7 +208,7 @@ def _reportlab(blocks: list[Block], target: Path, title: str) -> None:
             story.append(grid)
         elif block.kind == "image":
             data, wide, high = small_image(block.image)
-            scale = min(1, width / wide, 640 / high)
+            scale = min((block.width or wide) / wide, width / wide, 640 / high)
             story.append(Image(BytesIO(data), wide * scale, high * scale))
         elif block.kind == "page":
             story.append(PageBreak())
@@ -254,7 +255,7 @@ def append_blocks(document: Any, blocks: list[Block]) -> None:
         elif block.kind == "table" and block.rows:
             _docx_table(document, block.rows)
         elif block.kind == "image":
-            _docx_picture(document, block.image)
+            _docx_picture(document, block.image, block.width)
         elif block.kind == "page":
             document.add_page_break()
         elif block.kind == "bullet":
@@ -378,6 +379,7 @@ def _docx_table(document: Any, rows: list[list[str]]) -> None:
     section = document.sections[-1]
     room = section.page_width - section.left_margin - section.right_margin
     for column, share in enumerate(_shares(rows)):
+        grid.columns[column].width = int(room * share)
         for cell in grid.columns[column].cells:
             cell.width = int(room * share)
     numbers = _number_columns(rows)
@@ -425,7 +427,7 @@ def _shares(rows: list[list[str]]) -> list[float]:
     return [share / sum(shares) for share in shares]
 
 
-def _docx_picture(document: Any, image: bytes) -> None:
+def _docx_picture(document: Any, image: bytes, points: float = 0) -> None:
     from io import BytesIO
 
     from docx.shared import Emu
@@ -434,7 +436,7 @@ def _docx_picture(document: Any, image: bytes) -> None:
     section = document.sections[-1]
     room = section.page_width - section.left_margin - section.right_margin
     tall = int((section.page_height - section.top_margin - section.bottom_margin) * 0.85)
-    natural = width * 9525
+    natural = points * 12700 or width * 9525
     wide = min(room, natural, int(tall * width / height))
     document.add_picture(BytesIO(data), width=Emu(int(wide)))
 

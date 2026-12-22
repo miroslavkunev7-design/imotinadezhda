@@ -34,6 +34,7 @@ class Block:
     level: int = 1
     rows: list[list[str]] = field(default_factory=list)
     image: bytes = b""
+    width: float = 0
     page: int = 0
     number: int = 0
 
@@ -214,7 +215,8 @@ def from_html(text: str, picture: Callable[[str], bytes | None] | None = None) -
                 data = picture(str(child.get("src") or "")) if picture else None
                 if data:
                     flush()
-                    blocks.append(Block("image", image=data))
+                    wide = re.match(r"\d+", str(child.get("width") or "")) or re.search(r"(?<!-)width:\s*(\d+)px", str(child.get("style") or ""))
+                    blocks.append(Block("image", image=data, width=int(wide[wide.re.groups]) * 0.75 if wide and "%" not in str(child.get("width")) else 0))
                 elif child.get("alt"):
                     line.append(Run(str(child["alt"]), bold, italic))
             elif name in _GROUP:
@@ -247,18 +249,17 @@ def _tidy(runs: list[Run]) -> list[Run]:
 
 
 def from_docx(source: Path | Any, images: bool = False) -> list[Block]:
-    """The body of a Word file in its own order: headings, lists, tables, text boxes, then headers and footers."""
+    """A Word file in its own order: the header, then headings, lists, tables and text boxes of the body, then the footer."""
     document = source if hasattr(source, "element") else open_docx(source)
     numbers = _Numbers(document)
-    blocks = list(_docx_body(document, document, images, numbers))
-    edges = []
-    for section in document.sections:
-        for part in (section.header, section.footer):
-            if part.is_linked_to_previous:
-                continue
-            edges += [block for block in _docx_body(document, part, False, numbers) if block.rows or not _PAGE_MARK.fullmatch(block.text.strip())]
-    top = _once(edges)
-    return blocks + ([say("heading", "Горно и долно поле", 6), *top] if top else [])
+    body = list(_docx_body(document, document, images, numbers))
+
+    def edge(name: str) -> list[Block]:
+        parts = [part for section in document.sections if not (part := getattr(section, name)).is_linked_to_previous]
+        found = [block for part in parts for block in _docx_body(document, part, False, numbers)]
+        return _once([block for block in found if block.rows or not _PAGE_MARK.fullmatch(block.text.strip())])
+
+    return [*edge("header"), *body, *edge("footer")]
 
 
 # „Страница 3 от 8“ в долното поле не е част от текста на документа.
@@ -327,7 +328,8 @@ def _docx_paragraph(document: Any, paragraph: Any, images: bool, numbers: _Numbe
         for picture in element.iter(qn("a:blip")):
             part = document.part.related_parts.get(picture.get(qn("r:embed")) or "")
             if part is not None and str(part.content_type).startswith("image/"):
-                yield Block("image", image=part.blob)
+                size = next((node for parent in picture.iterancestors() for node in parent.findall(qn("wp:extent"))), None)
+                yield Block("image", image=part.blob, width=int(size.get("cx") or 0) / 12700 if size is not None else 0)
     runs = [Run(run.text, bool(run.bold), bool(run.italic)) for run in _runs(paragraph) if run.text]
     text = "".join(run.text for run in runs)
     if text.strip():

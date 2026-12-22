@@ -854,7 +854,7 @@ def fill_sheet(sheet: Any, rows: list[list[Any]]) -> None:
             _put(sheet.cell(row, column), value)
     if heading_row(rows[:1]) == 0 and len(rows) > 1:
         for cell in sheet[1]:
-            cell.font, cell.fill = Font(bold=True, color="0F2744"), PatternFill("solid", fgColor="E8EEF6")
+            cell.font, cell.fill = Font(name="Calibri", size=11, bold=True, color="0F2744"), PatternFill("solid", fgColor="E8EEF6")
             cell.alignment = Alignment(vertical="center", wrap_text=True)
         sheet.freeze_panes = "A2"
     for column in range(1, max((len(row) for row in rows), default=0) + 1):

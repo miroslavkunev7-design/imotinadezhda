@@ -50,8 +50,11 @@ class PdfText:
 # --------------------------------------------------------------------------- reading
 
 
-def read_pdf(settings: Settings, path: Path, first: int = 1, last: int | None = None, seconds: float = READ_SECONDS) -> PdfText:
-    """Blocks page by page. A page without text is read from its picture. Each page is read once and then remembered."""
+def read_pdf(settings: Settings, path: Path, first: int = 1, last: int | None = None, seconds: float = READ_SECONDS, images: bool = False) -> PdfText:
+    """Blocks page by page. A page without text is read from its picture. Each page is read once and then remembered.
+
+    With ``images`` the pictures on the pages come too, for a conversion.
+    """
     import pdfplumber
     from pdfminer.pdfdocument import PDFPasswordIncorrect
 
@@ -66,14 +69,15 @@ def read_pdf(settings: Settings, path: Path, first: int = 1, last: int | None = 
                 raise DocumentError(f"в документа има {pages_word(result.total)}, няма страница {first}")
             end = min(last or result.total, result.total, first + MAX_PAGES - 1)
             for number in range(first, end + 1):
-                found = store.get(number)
+                found = None if images else store.get(number)
                 if found is None:
                     if result.pages and time.monotonic() > until:
                         break
                     page = pdf.pages[number - 1]
-                    found = _read_page(path, page, number)
+                    found = _read_page(path, page, number, images)
                     page.close()
-                    store.put(number, found)
+                    if not images:
+                        store.put(number, found)
                 blocks, how = found
                 result.pages.append(blocks)
                 if how == "ocr":
@@ -95,9 +99,9 @@ def pages_word(count: int) -> str:
     return "1 страница" if count == 1 else f"{count} страници"
 
 
-def _read_page(path: Path, page: Any, number: int) -> tuple[list[Block], str]:
+def _read_page(path: Path, page: Any, number: int, images: bool = False) -> tuple[list[Block], str]:
     """(blocks, how): how is empty for ordinary text, „ocr“ for a picture, „unread“ when nothing could be read."""
-    blocks = page_blocks(page)
+    blocks = page_blocks(page, _pictures(path, page, number) if images else [])
     text = "".join(block.text + "".join(map("".join, block.rows)) for block in blocks)
     bare = re.sub(r"\s", "", text)
     broken = text.count("(cid:") > 3 or bare.count("\ufffd") > len(bare) / 10
@@ -143,12 +147,34 @@ def text_blocks(text: str) -> list[Block]:
     return blocks
 
 
-def page_blocks(page: Any) -> list[Block]:
+def _pictures(path: Path, page: Any, number: int) -> list[tuple[float, Block]]:
+    """The photos of a page, cut from its picture. A photo over the whole page is a scan and goes to OCR."""
+    from io import BytesIO
+
+    boxes = []
+    for item in page.images:
+        box = (max(item["x0"], 0), max(item["top"], 0), min(item["x1"], page.width), min(item["bottom"], page.height))
+        wide, high = box[2] - box[0], box[3] - box[1]
+        if wide > 40 and high > 40 and wide * high < page.width * page.height * 0.85:
+            boxes.append(box)
+    if not boxes:
+        return []
+    whole = page_picture(path, number, 150)
+    scale = whole.width / float(page.width)
+    found = []
+    for box in boxes[:20]:
+        buffer = BytesIO()
+        whole.crop(tuple(round(side * scale) for side in box)).save(buffer, "PNG")
+        found.append((box[1], Block("image", image=buffer.getvalue(), width=float(box[2] - box[0]))))
+    return found
+
+
+def page_blocks(page: Any, pictures: list[tuple[float, Block]] | None = None) -> list[Block]:
     """One page as headings, paragraphs, bullets and tables, in the order a person reads them."""
     found = [(item.bbox, rows) for item in page.find_tables() if (rows := _table_rows(item.extract()))]
     words = page.extract_words(extra_attrs=["size", "fontname"], x_tolerance_ratio=0.2, keep_blank_chars=False)
     words = [word for word in words if not any(_inside(word, box) for box, _rows in found)]
-    placed: list[tuple[float, Block]] = [(box[1], table(rows)) for box, rows in found]
+    placed: list[tuple[float, Block]] = [(box[1], table(rows)) for box, rows in found] + (pictures or [])
     if not words:
         return [block for _top, block in sorted(placed, key=lambda item: item[0])]
     columns = _columns(words, float(page.width))

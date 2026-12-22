@@ -39,6 +39,7 @@ _PROFILE = f'<?xml version="1.0" encoding="UTF-8"?><oor:items {_XML}>' + "".join
     _setting("Office.Calc/Content/Update", "Link", "2"),
     _setting("Office.Calc/Formula/Load", "OOXMLRecalcMode", "0"),
     _setting("Office.Calc/Formula/Load", "ODFRecalcMode", "0"),
+    _setting("Setup/L10N", "ooSetupSystemLocale", "bg-BG"),
     _setting("Inet/Settings", "ooInetProxyType", "2"),
     _setting("Inet/Settings", "ooInetHTTPProxyName", "127.0.0.1"),
     _setting("Inet/Settings", "ooInetHTTPProxyPort", "9"),
