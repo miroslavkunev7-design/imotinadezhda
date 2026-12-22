@@ -497,6 +497,21 @@ ollama pull qwen2.5vl:7b
 ollama create onyx:vision -f onyx/modelfiles/onyx-vision.Modelfile
 ```
 
+### Stage 22 — рисуване, махане на фон и разговор за снимки
+
+`sudo bash onyx/scripts/stage22-media.sh` инсталира всичко за модула и може да се пуска повторно. Компилира stable-diffusion.cpp на закован commit, сваля файловете с проверка по sha256, слага настройките в `/opt/onyx/.env` и рисува една пробна картинка.
+
+| Какво | Къде | Лиценз |
+| --- | --- | --- |
+| stable-diffusion.cpp | `/opt/onyx/bin/sd` | MIT |
+| SD-Turbo q8 (2 GB) | `/opt/onyx/models/sd_turbo-f16-q8_0.gguf` | Stability AI Community License |
+| TAESD, бърз декодер | `/opt/onyx/models/taesd.safetensors` | MIT |
+| U²-Netp, махане на фона | `/opt/onyx/models/u2netp.onnx` | Apache 2.0 |
+
+В чата: `/vision [описание|имот|щети|предмети|надписи] uploads/снимка.jpg въпрос`, `/video`, `/ocr`, `/screen`, `/image [1-3] описание`. Нивата на рисуване 1, 2 и 3 са 1, 2 и 4 стъпки. Без посочено ниво то идва от усилието на разговора. `ONYX_IMAGE_THREADS=0` значи всички ядра.
+
+`GET /api/vision/status` казва на български какво липсва. Проверка с истински модел: `ONYX_LIVE_VISION=<модел> pytest tests/test_stage22_media.py -k live`.
+
 ## Stage 21 — Module 10 интеграции и сигурност (Onyx 7.3)
 
 Stage 21 завършва Module 10: локални плъгини и MCP клиент (#62), нативни конектори (#64) и двупосочна синхронизация (#66). Запазени са API (#63), външни действия (#65), права (#67), безопасност (#68) и sandbox (#69). Няма n8n, Zapier/Make и няма външни LLM API.
