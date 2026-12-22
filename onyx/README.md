@@ -269,3 +269,17 @@ Stage 9 добавя локални политики за всеки инстр�
 Режими: `always_allow`, `auto_review`, `needs_approval`, `blocked`. Studio отваря конфигурация при клик върху агент, включително Onyx 7.3.
 
 След успешен Stage 8, от checkout на `onyx/stage-9-permissions-studio`, приложи миграцията `005_permissions.sql` и rebuild-ни Studio. Не сливай Stage 9 и не пускай Stage 10 преди преглед от Миро.
+
+## Stage 12 — визуални карти и планове (Onyx 7.3)
+
+Stage 12 тръгва само от Stage 9 и добавя локални визуални карти в Studio. Няма chart CDN, външни API, n8n или Supabase.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/migrations/007_visual_cards.sql` | таблица `visual_cards` |
+| `onyx/core/visual_cards.py` | схеми, `/graphics-card`, отмятане на подзадачи |
+| `onyx/studio/src/VisualCard.tsx` | plan, KPI, donut, diagram, composite |
+
+В чата: `/graphics-card тема`. Картите остават след reload. Подзадачите се отмятат с PATCH. Екранът `Карти / Планове` ги показва отново.
+
+Не сливай Stage 12 и чакай преглед от Миро.
