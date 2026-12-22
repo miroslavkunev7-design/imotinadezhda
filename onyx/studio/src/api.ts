@@ -141,6 +141,13 @@ export async function uploadFile(file: File, agentId: string): Promise<string> {
   return saved.path;
 }
 
+export async function convertFile(path: string, target: string, agentId: string) {
+  return api<{ path: string; name: string; kind: string; summary?: string }>(forAgent("/api/files/convert", agentId), {
+    method: "POST",
+    body: JSON.stringify({ path, target, agent_id: agentId }),
+  });
+}
+
 export type StreamEvent = Record<string, unknown>;
 
 /** Sends a chat turn. A plain JSON answer arrives as one event. */

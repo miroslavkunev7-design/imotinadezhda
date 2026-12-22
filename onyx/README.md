@@ -403,3 +403,22 @@ sudo bash scripts/stage15-model.sh --rollback   # връща предишнит�
 Логото в `studio/public/brand`, аватарите в `studio/public/avatars` и `models/onyx-brain.txt` съществуват само на сървъра. Скриптът ги пази и проверява броя им накрая. Скриптовете за етапи 6 и 7 също вече не ги трият.
 
 Не сливай Stage 15 и не го качвай на живо преди преглед от Миро.
+
+## Stage 17 — презентации и конверсия на файлове (Onyx 7.3)
+
+Stage 17 добавя локално генериране на PowerPoint и универсална конверсия на файлове. Няма външни API, n8n или облачни модели.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/tools/presentations.py` | `.pptx` с теми dark / corporate-blue, кирилица, бележки |
+| `onyx/core/tools/file_convert.py` | DOCX↔PDF, XLSX↔CSV, MD/HTML/TXT→PDF/DOCX, PDF→PNG/JPG, снимки |
+| `POST /api/files/convert` | конверсия в папката на агента |
+| Studio чат и Файлове | карти за изтегляне на 390px и настолен екран |
+
+Инструменти: `generate_presentation`, `convert_file`. WeasyPrint, python-pptx, Pillow, pypdf, python-docx и openpyxl вършат работата без LibreOffice. Ако `pdftoppm` или LibreOffice са на сървъра, се ползват за по-точен PDF изход.
+
+```bash
+pip install python-pptx==1.0.2
+# по желание на Ubuntu:
+sudo apt-get install -y poppler-utils fonts-dejavu-core libreoffice-writer libreoffice-calc
+```

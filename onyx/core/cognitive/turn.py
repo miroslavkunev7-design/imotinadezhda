@@ -808,10 +808,10 @@ class ChatEngine:
             if item.get("tool") == "render_visual_card" and payload:
                 turn.result["visual_card"] = payload
                 emit({"visual_card": payload})
-            if isinstance(payload, dict) and payload.get("pdf_path"):
-                path = str(payload["pdf_path"])
-                turn.result["file"] = {"kind": "pdf", "name": path.rsplit("/", 1)[-1], "path": path}
-                emit({"file": turn.result["file"]})
+            file_event = _file_from_tool(payload) if isinstance(payload, dict) else None
+            if file_event:
+                turn.result["file"] = file_event
+                emit({"file": file_event})
 
     def _save(self, turn: Turn, role: str, text: str, model: str | None = None) -> None:
         self.db.add_message(turn.session_id, role, text, model_used=model)
@@ -904,6 +904,34 @@ def build_messages(
     kept.reverse()
     material = [{"role": "user", "content": f"{MATERIAL} {context}"}] if context else []
     return [{"role": "system", "content": system}, *kept[:-1], *material, *kept[-1:]]
+
+
+def _file_from_tool(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """A finished PDF keeps the old event shape. Presentations and conversions add summary fields."""
+    if payload.get("pdf_path") and not payload.get("pptx_path") and payload.get("kind") in (None, "pdf"):
+        path = str(payload["pdf_path"])
+        event: dict[str, Any] = {"kind": "pdf", "name": path.rsplit("/", 1)[-1], "path": path}
+        if isinstance(payload.get("with_letterhead"), bool):
+            event["letterhead"] = payload["with_letterhead"]
+        return event
+    nested = payload.get("file") if isinstance(payload.get("file"), dict) else {}
+    path = str(payload.get("pptx_path") or nested.get("path") or payload.get("path") or "")
+    if not path:
+        return None
+    name = str(nested.get("name") or path.rsplit("/", 1)[-1])
+    kind = str(payload.get("kind") or nested.get("kind") or name.rsplit(".", 1)[-1]).lower()
+    if not name or not kind:
+        return None
+    event = {"kind": kind, "name": name, "path": path}
+    summary = payload.get("summary") or nested.get("summary")
+    if summary:
+        event["summary"] = str(summary)
+    if payload.get("slide_count") is not None:
+        event["slide_count"] = payload["slide_count"]
+    preview = payload.get("preview")
+    if isinstance(preview, dict):
+        event["preview"] = preview
+    return event
 
 
 def jsonable(row: dict[str, Any]) -> dict[str, Any]:

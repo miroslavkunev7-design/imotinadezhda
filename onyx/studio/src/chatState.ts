@@ -18,6 +18,9 @@ export type ChatFile = {
   path: string;
   kind: string;
   letterhead?: boolean;
+  summary?: string;
+  slide_count?: number;
+  preview?: Record<string, unknown>;
   /** Grows when the same file is written anew, so the preview is loaded again. */
   version: number;
 };
