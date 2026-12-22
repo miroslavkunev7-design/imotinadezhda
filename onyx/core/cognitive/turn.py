@@ -39,6 +39,7 @@ from core.brain import StreamFilter, clean_reply, now_line, research_query, soun
 from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.skills import skills_prompt
+from core.cognitive.subtasks import PlanCard, make_plan, research_note, run_plan
 from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
@@ -445,7 +446,7 @@ class ChatEngine:
         urls = [match.rstrip(").,;!?»") for match in _URL.findall(turn.message)]
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
-        if urls or await self._import_cost(turn, emit):
+        if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit):
             return
         need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) else None
         if need and self._names_nobody(turn, need.query):
@@ -504,8 +505,8 @@ class ChatEngine:
         turn.refused = f"Страницата не е отворена: {why}"
         turn.notes.append(f"Адрес {url}. {turn.refused} Не измисляй какво пише на нея.")
 
-    async def _import_cost(self, turn: Turn, emit: Emit) -> bool:
-        arguments = import_arguments(turn.message)
+    async def _import_cost(self, turn: Turn, emit: Emit, text: str = "") -> bool:
+        arguments = import_arguments(text or turn.message)
         if not arguments or (turn.allowed and "calculate_car_import" not in turn.allowed):
             return False
         emit({"status": "Смятам вноса"})
@@ -520,6 +521,40 @@ class ChatEngine:
             + "\n".join(f"- {line}" for line in [*(cost.get("assumptions") or []), *(cost.get("warnings") or [])])
         )
         return True
+
+    # ------------------------------------------------------------------ several asks in one message
+
+    async def _parts(self, turn: Turn, emit: Emit) -> bool:
+        """Two or more asks in one message: each part is prepared on its own, then one answer covers them all in order."""
+        plan = None if turn.routine or turn.untrusted else make_plan(turn.message)
+        if not plan:
+            return False
+        card = PlanCard(getattr(self.tools, "visual_cards", None), str(turn.session_id or "") or None, turn.agent_id or None)
+
+        def show() -> None:
+            turn.result["plan"] = plan.as_dict()
+            emit({"plan": turn.result["plan"]})
+            if shown := card.show(plan):
+                turn.result["visual_card"] = shown
+                emit({"visual_card": shown})
+
+        await run_plan(plan, lambda text: self._gather_part(turn, text, emit), emit, show)
+        turn.blocks.append(plan.prompt())
+        if turn.decision.route == "deep" and turn.request.depth != "deep":
+            # Разделянето е планът. Отговорът се пише наведнъж със същия модел, без втори свободен план и чернова.
+            turn.decision = changed(turn.decision, route="fast")
+        turn.result["route"] = "plan"
+        return True
+
+    async def _gather_part(self, turn: Turn, text: str, emit: Emit) -> str:
+        """What one part needs before the answer: the import calculator or a web check. Returns a note on what came."""
+        if await self._import_cost(turn, emit, text):
+            return "готова сметка от калкулатора за внос"
+        need = research_need(text, turn.learned, turn.previous) if self.learner.enabled and turn.agent_id else None
+        if not need or not self._names_nobody(turn, need.query):
+            return ""
+        await self._research(turn, need.query, emit)
+        return research_note(turn.researches[-1])
 
     # ------------------------------------------------------------------ research
 
@@ -843,7 +878,7 @@ class ChatEngine:
             "memory_used": [jsonable(item) for item in turn.memories],
             "extract": turn.result.get("extract"),
         }
-        for key in ("sources", "learned", "skill_proposal", "visual_card", "file", "badge", "teaching", "teachings"):
+        for key in ("sources", "learned", "skill_proposal", "visual_card", "file", "badge", "teaching", "teachings", "plan"):
             if key in turn.result:
                 payload[key] = turn.result[key]
         if turn.request.include_reasoning and turn.result.get("reasoning") is not None:
