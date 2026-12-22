@@ -10,6 +10,7 @@ import { CallBar, useCall } from "./call";
 import { disconnectChats, forgetConversation } from "./chat";
 import ChatPanel from "./ChatPanel";
 import { useBusyAgents } from "./chatState";
+import CodexPanel from "./CodexPanel";
 import ComputerPanel from "./ComputerPanel";
 import { roleText } from "./format";
 import { Icon } from "./icons";
@@ -26,6 +27,7 @@ const SCREENS = [
   { id: "chat", label: "Чат" },
   { id: "learned", label: "Научено" },
   { id: "computer", label: "Компютър" },
+  { id: "codex", label: "Codex" },
   { id: "memory", label: "Памет" },
   { id: "automations", label: "Автоматизации" },
   { id: "cards", label: "Карти и планове" },
@@ -284,6 +286,7 @@ export default function App() {
               <Guard>
                 {screen === "learned" ? <LearnedPanel agent={agent} /> : null}
                 {screen === "computer" ? <ComputerPanel agent={agent} onOpenLearned={() => show("learned")} /> : null}
+                {screen === "codex" ? <CodexPanel agent={agent} /> : null}
                 {screen === "memory" ? <MemoryPanel agent={agent} /> : null}
                 {screen === "automations" ? <AutomationsPanel agent={agent} /> : null}
                 {screen === "cards" ? <CardsPanel agent={agent} /> : null}

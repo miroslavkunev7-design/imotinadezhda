@@ -92,6 +92,49 @@ class FileConvertRequest(BaseModel):
     agent_id: UUID | None = None
 
 
+class CodexOpenRequest(BaseModel):
+    name: str = "repo"
+    source: str | None = None
+    agent_id: UUID | None = None
+
+
+class CodexSearchRequest(BaseModel):
+    query: str = Field(min_length=1)
+    repo: str | None = None
+    glob: str | None = None
+    agent_id: UUID | None = None
+
+
+class CodexPatchRequest(BaseModel):
+    path: str = Field(min_length=1)
+    old: str = Field(min_length=1)
+    new: str = ""
+    repo: str | None = None
+    preview: bool = True
+    agent_id: UUID | None = None
+
+
+class CodexBranchRequest(BaseModel):
+    branch: str = Field(min_length=1)
+    create: bool = False
+    repo: str | None = None
+    agent_id: UUID | None = None
+
+
+class CodexCommitRequest(BaseModel):
+    message: str = Field(min_length=1)
+    repo: str | None = None
+    paths: list[str] = Field(default_factory=list)
+    agent_id: UUID | None = None
+
+
+class CodexTestRequest(BaseModel):
+    repo: str | None = None
+    suite: str = "auto"
+    timeout: int = 60
+    agent_id: UUID | None = None
+
+
 class PermissionUpdateRequest(BaseModel):
     tool_name: str | None = None
     policy: str | None = None
@@ -679,6 +722,126 @@ def create_app(
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, **result}
+
+    def _codex_settings(agent_id: Any, body_agent: Any = None) -> Settings:
+        return files_for(agent_id or (str(body_agent) if body_agent else None))
+
+    def _codex_call(scoped: Settings, action: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+        from core.tools.codex import CodexError, dispatch
+
+        try:
+            return dispatch(scoped, action, args)
+        except CodexError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/codex/status", dependencies=[Depends(require_auth)])
+    async def codex_status(agent_id: str | None = None, repo: str | None = None) -> dict[str, Any]:
+        scoped = files_for(agent_id)
+        try:
+            return await asyncio.to_thread(_codex_call, scoped, "status", {"repo": repo} if repo else {})
+        except HTTPException as exc:
+            if exc.status_code == 400 and "няма отворено" in str(exc.detail):
+                from core.tools.codex import resolve_coder_model, workspace_root
+
+                workspace_root(scoped)
+                return {
+                    "ok": True,
+                    "repo": None,
+                    "branch": None,
+                    "clean": True,
+                    "changed_files": [],
+                    "diff": "",
+                    "repos": [],
+                    "model": resolve_coder_model(scoped),
+                    "tests": None,
+                    "empty": True,
+                }
+            raise
+
+    @app.get("/api/codex/tree", dependencies=[Depends(require_auth)])
+    async def codex_tree(agent_id: str | None = None, repo: str | None = None, path: str = "") -> dict[str, Any]:
+        return await asyncio.to_thread(_codex_call, files_for(agent_id), "tree", {"repo": repo, "path": path})
+
+    @app.get("/api/codex/file", dependencies=[Depends(require_auth)])
+    async def codex_file(
+        path: str = Query(min_length=1),
+        agent_id: str | None = None,
+        repo: str | None = None,
+        start: int = 1,
+        end: int | None = None,
+    ) -> dict[str, Any]:
+        return await asyncio.to_thread(
+            _codex_call,
+            files_for(agent_id),
+            "read",
+            {"repo": repo, "path": path, "start": start, "end": end},
+        )
+
+    @app.get("/api/codex/diff", dependencies=[Depends(require_auth)])
+    async def codex_diff(agent_id: str | None = None, repo: str | None = None, path: str | None = None) -> dict[str, Any]:
+        return await asyncio.to_thread(_codex_call, files_for(agent_id), "diff", {"repo": repo, "path": path})
+
+    @app.post("/api/codex/open", dependencies=[Depends(require_auth)])
+    async def codex_open(body: CodexOpenRequest, agent_id: str | None = None) -> dict[str, Any]:
+        scoped = _codex_settings(agent_id, body.agent_id)
+        action = "clone" if body.source else "open"
+        return await asyncio.to_thread(
+            _codex_call,
+            scoped,
+            action,
+            {"name": body.name, "repo": body.name, "source": body.source},
+        )
+
+    @app.post("/api/codex/search", dependencies=[Depends(require_auth)])
+    async def codex_search(body: CodexSearchRequest, agent_id: str | None = None) -> dict[str, Any]:
+        scoped = _codex_settings(agent_id, body.agent_id)
+        return await asyncio.to_thread(
+            _codex_call,
+            scoped,
+            "search",
+            {"query": body.query, "repo": body.repo, "glob": body.glob},
+        )
+
+    @app.post("/api/codex/patch", dependencies=[Depends(require_auth)])
+    async def codex_patch(body: CodexPatchRequest, agent_id: str | None = None) -> dict[str, Any]:
+        scoped = _codex_settings(agent_id, body.agent_id)
+        action = "preview" if body.preview else "edit"
+        return await asyncio.to_thread(
+            _codex_call,
+            scoped,
+            action,
+            {"path": body.path, "old": body.old, "new": body.new, "repo": body.repo},
+        )
+
+    @app.post("/api/codex/branch", dependencies=[Depends(require_auth)])
+    async def codex_branch(body: CodexBranchRequest, agent_id: str | None = None) -> dict[str, Any]:
+        scoped = _codex_settings(agent_id, body.agent_id)
+        return await asyncio.to_thread(
+            _codex_call,
+            scoped,
+            "branch",
+            {"branch": body.branch, "create": body.create, "repo": body.repo},
+        )
+
+    @app.post("/api/codex/commit", dependencies=[Depends(require_auth)])
+    async def codex_commit(body: CodexCommitRequest, agent_id: str | None = None) -> dict[str, Any]:
+        scoped = _codex_settings(agent_id, body.agent_id)
+        return await asyncio.to_thread(
+            _codex_call,
+            scoped,
+            "commit",
+            {"message": body.message, "repo": body.repo, "paths": body.paths or None},
+        )
+
+    @app.post("/api/codex/tests", dependencies=[Depends(require_auth)])
+    async def codex_tests(body: CodexTestRequest, agent_id: str | None = None) -> dict[str, Any]:
+        scoped = _codex_settings(agent_id, body.agent_id)
+        return await asyncio.to_thread(
+            _codex_call,
+            scoped,
+            "tests",
+            {"repo": body.repo, "suite": body.suite, "timeout": body.timeout},
+        )
 
     @app.get("/api/agents", dependencies=[Depends(require_auth)])
     async def list_agents() -> dict[str, Any]:

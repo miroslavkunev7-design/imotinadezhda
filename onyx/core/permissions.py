@@ -34,6 +34,13 @@ TOOL_META: dict[str, dict[str, str]] = {
     "calculate_car_import": {"category": "auto", "risk": "low"},
     "generate_presentation": {"category": "files", "risk": "medium"},
     "convert_file": {"category": "files", "risk": "medium"},
+    "generate_code": {"category": "code", "risk": "medium"},
+    "explain_code": {"category": "code", "risk": "low"},
+    "debug_code": {"category": "code", "risk": "medium"},
+    "execute_code": {"category": "code", "risk": "high"},
+    "analyze_data": {"category": "code", "risk": "low"},
+    "compute_math": {"category": "code", "risk": "low"},
+    "codex": {"category": "code", "risk": "high"},
 }
 
 RISKY_PATTERN = re.compile(
@@ -63,6 +70,13 @@ PRESETS: dict[str, dict[str, str]] = {
         "calculate_car_import": "always_allow",
         "generate_presentation": "auto_review",
         "convert_file": "auto_review",
+        "generate_code": "auto_review",
+        "explain_code": "always_allow",
+        "debug_code": "auto_review",
+        "execute_code": "needs_approval",
+        "analyze_data": "always_allow",
+        "compute_math": "always_allow",
+        "codex": "needs_approval",
     },
     "free": {name: "always_allow" for name in TOOL_META},
     "strict": {
@@ -86,6 +100,13 @@ PRESETS: dict[str, dict[str, str]] = {
         "calculate_car_import": "always_allow",
         "generate_presentation": "needs_approval",
         "convert_file": "needs_approval",
+        "generate_code": "needs_approval",
+        "explain_code": "auto_review",
+        "debug_code": "needs_approval",
+        "execute_code": "blocked",
+        "analyze_data": "always_allow",
+        "compute_math": "always_allow",
+        "codex": "blocked",
     },
 }
 
