@@ -168,6 +168,7 @@ class OllamaClient:
             "model": self.resolve_model(model),
             "messages": messages,
             "stream": False,
+            "think": False,
             "options": options or {},
         }
         async with httpx.AsyncClient(timeout=self.timeout) as client:

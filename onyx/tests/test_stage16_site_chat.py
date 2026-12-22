@@ -215,7 +215,7 @@ def test_client_asks_ollama_without_streaming(settings, monkeypatch) -> None:
     monkeypatch.setattr("core.llm.httpx.AsyncClient", lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
     asyncio.run(OllamaClient(settings).complete([{"role": "user", "content": "а"}], options={"temperature": 0.3}))
     # Given as `tools`, a call with a wrong name would vanish inside Ollama.
-    assert "tools" not in sent[0] and sent[0]["stream"] is False and sent[0]["options"] == {"temperature": 0.3}
+    assert "tools" not in sent[0] and sent[0]["stream"] is False and sent[0]["think"] is False and sent[0]["options"] == {"temperature": 0.3}
 
 
 def test_a_wrong_or_broken_call_is_never_an_empty_answer(site) -> None:

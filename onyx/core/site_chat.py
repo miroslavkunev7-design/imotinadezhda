@@ -24,13 +24,13 @@ from core.file_text import MAX_BYTES, FileTextError, read_file_text
 from core.llm import CJK, before_cjk, cjk_wanted, strip_cjk
 
 MODEL_NAME = "onyx-7.3"
-# Измерено с токенизатора на Qwen2.5: 46 228 знака на български са 17 507 токена.
+# Предпазлива мярка: с токенизатора на Qwen2.5 един токен е 2,6 знака на български, а с този на Gemma 4 около 3.
 CHARS_PER_TOKEN = 2.6
 MAX_WAITING = 4
 MAX_BODY = 2_000_000
 _TAGGED = re.compile(r"<tool_call>(.*?)(?:</tool_call>|(?=<tool_call>)|$)", re.DOTALL)
 _FENCED = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
-# The text Qwen2.5 is trained on.
+# Познат запис за действия. Проверен с истински отговори на Gemma 4, BgGPT и Qwen2.5.
 _TOOLS_HEAD = """# Tools
 
 You may call one or more functions to assist with the user query.
