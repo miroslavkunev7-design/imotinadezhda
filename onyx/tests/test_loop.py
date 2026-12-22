@@ -66,3 +66,14 @@ def test_reflect_gets_no_extra_message_for_a_sound_draft() -> None:
     llm = RecordingLLM()
     asyncio.run(PlanActReflectLoop(llm).run([{"role": "user", "content": "x"}], model="onyx:deep", reflect_check=lambda _draft: []))
     assert llm.calls[-1].startswith("REFLECT:") and llm.prompts[-1][-2]["content"] == "чернова"
+
+
+def test_reflect_awaits_an_async_logical_check() -> None:
+    llm = RecordingLLM()
+
+    async def check(draft: str) -> list[str]:
+        return ["85 000 € е над посочения бюджет (до 80 000 евро)"] if "чернова" in draft else []
+
+    result = asyncio.run(PlanActReflectLoop(llm).run([{"role": "user", "content": "до 80 000 евро"}], model="onyx:deep", include_reasoning=True, reflect_check=check))
+    assert result["reply"] == "финален отговор" and result["reasoning"]["logic"] == ["85 000 € е над посочения бюджет (до 80 000 евро)"]
+    assert "85 000 €" in llm.prompts[-1][-2]["content"] and llm.calls[-1].startswith("REFLECT:")

@@ -43,7 +43,7 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
-from core.reasoning import constraints, logic_block, review, reviewer
+from core.reasoning import Reviewer, logic_block
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -119,6 +119,9 @@ class Turn:
     refused: str = ""
     partial: str = ""
     reply: str = ""
+    # Логическата проверка на този ход: портата, един разговор с модела най-много, и тялото на отговора без добавките.
+    logic: Reviewer | None = None
+    body: str = ""
     saved: set[str] = field(default_factory=set)
     answered: asyncio.Event = field(default_factory=asyncio.Event)
     result: dict[str, Any] = field(default_factory=dict)
@@ -634,7 +637,7 @@ class ChatEngine:
                 turn.notes.append(ANSWER_NOW)
                 continue
             break
-        turn.reply = self._clean(turn, raw) or (turn.reply if replace else "")
+        turn.reply = await self._logic(turn, self._clean(turn, raw) or (turn.reply if replace else ""))
         if replace or turn.partial.strip() != turn.reply:
             emit({"replace": turn.reply})
         turn.partial = turn.reply
@@ -721,7 +724,7 @@ class ChatEngine:
                 excluded=ROUTINE_BLOCKED if turn.routine else None,
                 said=[turn.message, *_said(turn)],
                 plan_messages=self._messages(changed(turn, learned=[])) if turn.learned else None,
-                reflect_check=reviewer(turn.message, _asked(turn)),
+                reflect_check=self._reviewer(turn),
             ),
             emit,
             "Обмислям задълбочено",
@@ -735,7 +738,7 @@ class ChatEngine:
         query = self._wanted_search(turn, raw)
         if query:
             await self._research(turn, query, emit)
-        reply = "" if query else self._clean(turn, raw)
+        reply = "" if query else await self._logic(turn, self._clean(turn, raw))
         if not reply:
             await self._write(turn, emit)
             return
@@ -760,13 +763,31 @@ class ChatEngine:
         wrong = wrong_total(reply)
         if wrong:
             reply += f"\n\n**Проверка на сметката:** изброените суми правят общо {wrong[1]}, а не {wrong[0]}."
-        # Логиката: условията на човека срещу отговора и отговорът срещу себе си. Сборът вече е проверен по-горе.
-        found = review(body, constraints(turn.message, _asked(turn)), with_total=False) if body else []
-        if found:
-            reply += logic_block(found)
         if turn.refused and reply and turn.refused not in reply:
             reply += f"\n\n{turn.refused}"
+        turn.body = body
         return reply
+
+    def _reviewer(self, turn: Turn) -> Reviewer:
+        """The logical check of this turn: the person's words are fixed once, the model calls are counted."""
+        if turn.logic is None:
+            turn.logic = Reviewer(self.llm, self.settings.onyx_core_model, _asked(turn))
+        return turn.logic
+
+    async def _logic(self, turn: Turn, reply: str) -> str:
+        """The finished reply with the logic block when the check finds something.
+
+        The gate decides whether the model is asked at all; one such call per turn at most, so a draft already
+        checked in the deep loop leaves the final reply alone. The block goes before the owner's refusal line.
+        """
+        checker = self._reviewer(turn)
+        if not reply or not turn.body or checker.calls or "**Проверка на логиката:**" in reply:
+            return reply
+        found = await checker(turn.body)
+        if not found:
+            return reply
+        tail = f"\n\n{turn.refused}" if turn.refused and reply.endswith(turn.refused) else ""
+        return reply.removesuffix(tail) + logic_block(found) + tail
 
     def _unproven(self, turn: Turn, reply: str) -> list[str]:
         """Money and percentages in a researched answer that stand in no source and follow from no calculation shown in it.

@@ -1,506 +1,442 @@
-"""Logical reasoning: the person's conditions are read from Bulgarian text, the answer is checked against them and against itself."""
+"""Logical reasoning: a regex gate decides whether the local model reads, the model returns JSON, the code validates and recomputes."""
 
+import asyncio
+import json
 import time
 from datetime import date
 
 import pytest
 
-from core.reasoning import Constraint, check, constraints, contradictions, logic_block, review, reviewer
-from core.textmatch import evidence_numbers, wrong_total
+from core.reasoning import (
+    ANSWER_CHARS,
+    LOGIC_RULES,
+    LOGIC_SCHEMA,
+    NUM_PREDICT,
+    SAID_CHARS,
+    Reviewer,
+    decide,
+    gate,
+    logic_block,
+    logic_messages,
+    reflect_material,
+    said,
+)
 
 TODAY = date(2026, 1, 10)
+BUDGET = {"kind": "budget", "value": 80000, "unit": "EUR", "per": "total", "text": "до 80 000 евро", "relaxed": False}
+NOTHING = {"conditions": [], "violations": [], "contradictions": []}
 
 
-def kinds(items: list[Constraint]) -> dict[str, object]:
-    return {item.kind if item.kind != "feature" else f"feature:{item.value}": item.value for item in items}
+def found(*conditions: dict, violations: list[dict] | None = None, contradictions: list[dict] | None = None) -> dict:
+    return {"conditions": list(conditions), "violations": violations or [], "contradictions": contradictions or []}
 
 
-# ----------------------------------------------------------------- constraints
+def over(condition: str, answer_text: str, value: object = None) -> dict:
+    return {"condition": condition, "answer_text": answer_text, "value": value}
 
 
-def test_budget_minimums_deadline_and_features_are_read() -> None:
-    found = kinds(constraints("Търся апартамент в Габрово до 80 000 евро, поне 3 стаи, над 60 кв.м, с гараж и асансьор, до 15 март.", today=TODAY))
-    assert found["budget"] == 80000 and found["min_rooms"] == 3 and found["min_area"] == 60
-    assert found["deadline"] == date(2026, 3, 15)
-    assert "feature:гараж" in found and "feature:асансьор" in found
+class FakeLLM:
+    """The local model: answers every call with the same text and remembers what it was asked."""
+
+    def __init__(self, answer: str | dict = NOTHING, fail: bool = False) -> None:
+        self.answer = answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
+        self.fail = fail
+        self.calls: list[dict] = []
+
+    async def chat(self, messages, model=None, stream=False, response_format=None, options=None):
+        self.calls.append({"messages": messages, "model": model, "format": response_format, "options": options})
+        if self.fail:
+            raise RuntimeError("моделът падна")
+        return self.answer
 
 
-@pytest.mark.parametrize(
-    ("text", "kind", "value"),
-    [
-        ("не повече от 120 000 €", "budget", 120000),
-        ("максимум 95 хил. евро", "budget", 95000),
-        ("бюджетът ми е около 150 000 лв.", "budget", 150000),
-        ("минимум тристаен", "min_rooms", 3),
-        ("3+ стаи", "min_rooms", 3),
-        ("не по-малко от 75 кв. м", "min_area", 75),
-        ("до 90 кв.м", "max_area", 90),
-        ("до края на март", "deadline", date(2026, 3, 31)),
-        ("най-късно до 1.06.2026", "deadline", date(2026, 6, 1)),
-    ],
-)
-def test_each_kind_of_condition(text: str, kind: str, value: object) -> None:
-    assert kinds(constraints(text, today=TODAY))[kind] == value
-
-
-def test_budget_currency_and_monthly_period_are_kept() -> None:
-    [budget] = [item for item in constraints("наем до 500 евро на месец") if item.kind == "budget"]
-    assert (budget.value, budget.currency, budget.period) == (500, "€", "месец")
-
-
-def test_a_date_already_passed_this_year_means_next_year() -> None:
-    [deadline] = [item for item in constraints("до 5 януари", today=TODAY) if item.kind == "deadline"]
-    assert deadline.value == date(2027, 1, 5)
-
-
-def test_later_statements_replace_earlier_ones_and_a_dropped_feature_goes() -> None:
-    history = [
-        {"role": "user", "content": "Търся апартамент до 80 000 евро с гараж и тераса"},
-        {"role": "assistant", "content": "Добре."},
-        {"role": "user", "content": "Всъщност до 100 000 евро, гаражът не е задължителен"},
-    ]
-    found = kinds(constraints("А с асансьор?", history))
-    assert found["budget"] == 100000
-    assert "feature:гараж" not in found and "feature:тераса" in found and "feature:асансьор" in found
+# ----------------------------------------------------------------- the gate
 
 
 @pytest.mark.parametrize(
-    "text",
+    "asked",
     [
-        "Колко струва гараж в Габрово?",
-        "Апартамент без гараж е ок, може и без асансьор",
-        "Здрасти, как си?",
-        "Построена е през 2010 г., телефон 0888 123 456",
+        "Търся тристаен апартамент в Габрово до 80 000 евро.",
+        "поне 3 стаи",
+        "бюджетът ми е около 150 000 лв.",
+        "Искам апартамент с гараж",
+        "Търся с асансьор",
+        "80 000 евро максимум",
+        "до 15 март",
+        "не повече от 90 кв.м",
+        "Задължително тераса.",
+        "Срок за нанасяне: 1 юни",
     ],
 )
-def test_ordinary_talk_states_no_condition(text: str) -> None:
-    assert constraints(text, today=TODAY) == []
+def test_a_limit_word_near_a_number_or_a_feature_opens_the_gate(asked: str) -> None:
+    assert gate(asked, "Добре.")
 
 
-# ----------------------------------------------------------------- check
-
-
-def test_budget_violation_is_found_also_in_another_currency() -> None:
-    limits = constraints("до 80 000 евро")
-    assert check("Намерих хубав двустаен за 85 000 €.", limits) == ["85 000 € е над посочения бюджет (до 80 000 евро)"]
-    assert check("Струва 170 000 лв.", limits) == ["170 000 лв. е над посочения бюджет (до 80 000 евро)"]
-    assert check("Струва 156 466 лв., точно колкото е бюджетът.", limits) == []
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "Здравей!",
+        "Добро утро, как си?",
+        "Какво да гледам при оглед на апартамент?",
+        "Дай ми телефона на собственика",
+        "Какво стана с ремонта?",
+        "Обобщи сроковете.",
+        "Кога е огледът?",
+        "Търся апартамент",
+        "Апартамент или къща?",
+    ],
+)
+def test_ordinary_talk_leaves_the_gate_shut(asked: str) -> None:
+    assert not gate(asked, "Добре.")
 
 
 @pytest.mark.parametrize(
     "answer",
     [
-        "Построен е през 2010 г., тел. 0888 123 456, комисионата е 3%.",
-        "Цените в района са 70-90 000 € за тристаен.",
-        "Това струва 95 000 €, което надхвърля бюджета ти.",
-        "Цената е 1 300 €/кв.м, данък 90 000 € не се дължи.",
-        "Депозитът е 100 000 € при сделки от този тип.",
-        "Наемът е 400 € на месец.",
-        "Апартаментът струва 78 000 €.",
-        "Има и тристаен за 95 000 €, ако сте склонни да надвишите бюджета.",
-        "Тристаен за 95 000 €, надхвърлящ бюджета с 15 000 €.",
-        "При кредит от 100 000 € за 25 години общата върната сума е около 140 000 €.",
-        "ДСК отпуска кредит до 150 000 € при самоучастие 20%.",
+        "Цената е 85 000 €. Цената е 95 000 €.",
+        "Срокът за нанасяне е 15 март, срокът за нанасяне е 1 април.",
+        "Площта е 72 кв.м по документи, а реално площта е 70 кв.м.",
+        "Общата площ е 92 кв.м, общата площ е 95 кв.м.",
     ],
 )
-def test_other_quantities_and_components_are_not_a_budget_violation(answer: str) -> None:
-    found = check(answer, constraints("до 80 000 евро"))
-    assert found == [] and not any("е над посочения бюджет" in line for line in found)
-    assert check("Общата върната сума е около 140 000 €.", constraints("Търся кредит до 100 000 евро")) == []
+def test_the_same_labelled_quantity_twice_opens_the_gate(answer: str) -> None:
+    assert gate("Опиши обявата.", answer)
 
 
-def test_monthly_budget_looks_only_at_monthly_amounts() -> None:
-    limits = constraints("наем до 500 евро на месец")
-    assert check("Наемът е 600 € на месец, депозит 1 200 €. Продажната цена е 90 000 €.", limits) == [
-        "600 € е над посочения бюджет (до 500 евро)"
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Срокът за нанасяне е 15 март, а срокът за плащане е 30 април.",
+        "Срокът е 15 март. Срокът за плащане е 30 април.",
+        "Срокът за оглед е 10 януари, срокът за сделка е 20 февруари.",
+        "Цената на наема е 400 €. Цената на имота е 80 000 €.",
+        "Жилищната площ е 85 кв.м, а застроената площ е 92 кв.м.",
+        "Телефонът е 0888 123 456, цена 78 000 €, обява № 48213.",
+        "BMW 320d от 2015 г., Euro 5, 180 000 км, цена 12 500 €.",
+    ],
+)
+def test_two_different_labels_leave_the_gate_shut(answer: str) -> None:
+    assert not gate("Опиши обявата.", answer)
+
+
+def test_the_material_is_the_persons_own_words_trimmed() -> None:
+    history = [
+        {"role": "user", "content": "Търся до 80 000 евро."},
+        {"role": "assistant", "content": "Добре, до 1 000 000 евро."},
+        {"role": "user", "content": "Покажи ми и по-скъпи варианти."},
+    ]
+    assert said(history) == "Търся до 80 000 евро.\nПокажи ми и по-скъпи варианти."
+    assert said(["първо", "", "второ"]) == "първо\nвторо"
+    long = "А" * 3000
+    assert len(said([long])) <= SAID_CHARS + 3 and said([long]).startswith("АААА") and said([long]).endswith("АААА")
+    # Най-новото съобщение винаги е вътре; по-старите влизат, докато има място.
+    assert said(["старо " * 300, "ново"]).endswith("\nново") or said(["старо " * 300, "ново"]) == "ново"
+
+
+def test_a_50_kb_pasted_message_passes_the_gate_code_fast() -> None:
+    pasted = ("Описание на обявата: тристаен, 85 кв.м, цена 78 000 €, тел. 0888 123 456. " * 700)[:50_000]
+    started = time.perf_counter()
+    material = said([pasted])
+    opened = gate(material, "Добре, прочетох обявата.")
+    assert time.perf_counter() - started < 0.2
+    assert len(material) <= SAID_CHARS + 3 and isinstance(opened, bool)
+
+
+# ----------------------------------------------------------------- the model call
+
+
+def test_a_shut_gate_means_no_model_call() -> None:
+    llm = FakeLLM(found(BUDGET, violations=[over("до 80 000 евро", "85 000 €", 85000)]))
+    checker = Reviewer(llm, "onyx:core", ["Здравей, как си?"])
+    assert asyncio.run(checker("Двустаен за 85 000 €.")) == []
+    assert llm.calls == [] and checker.calls == 0
+
+
+def test_an_open_gate_makes_one_short_call_with_the_material_only() -> None:
+    llm = FakeLLM(found(BUDGET, violations=[over("до 80 000 евро", "85 000 €", 85000)]))
+    checker = Reviewer(llm, "onyx:core", ["Търся до 80 000 евро."], today=TODAY)
+    lines = asyncio.run(checker("Двустаен за 85 000 €."))
+    assert lines == ["85 000 € е над посочения бюджет (до 80 000 евро)"]
+    [call] = llm.calls
+    assert checker.calls == 1 and call["model"] == "onyx:core" and call["format"] == LOGIC_SCHEMA
+    assert call["options"] == {"temperature": 0, "num_predict": NUM_PREDICT} and 200 <= NUM_PREDICT <= 300
+    assert call["messages"] == logic_messages("Търся до 80 000 евро.", "Двустаен за 85 000 €.")
+    assert call["messages"][0]["content"] == LOGIC_RULES and LOGIC_RULES.startswith("Ти проверяваш логиката на отговор")
+    assert "null" in LOGIC_RULES and "Не предполагай" in LOGIC_RULES and len(LOGIC_RULES) < 1200
+
+
+def test_the_answer_sent_to_the_model_is_trimmed_too() -> None:
+    llm = FakeLLM()
+    long = "Двустаен за 85 000 €. " * 200
+    asyncio.run(Reviewer(llm, None, ["Търся до 80 000 евро."])("Двустаен за 85 000 €. " * 200))
+    sent = llm.calls[0]["messages"][1]["content"]
+    assert len(sent) < len(long) and len(sent) <= ANSWER_CHARS + len("Клиентът каза:\nТърся до 80 000 евро.\n\nОтговорът:\n") + 3
+
+
+@pytest.mark.parametrize("answer", ["това не е JSON {", "", "[]", "null", '{"conditions": 1}'])
+def test_a_bad_answer_from_the_model_is_silence(answer: str) -> None:
+    assert asyncio.run(Reviewer(FakeLLM(answer), None, ["Търся до 80 000 евро."])("Двустаен за 85 000 €.")) == []
+
+
+def test_a_failing_model_call_is_silence_not_an_exception() -> None:
+    checker = Reviewer(FakeLLM(fail=True), None, ["Търся до 80 000 евро."])
+    assert asyncio.run(checker("Двустаен за 85 000 €.")) == [] and checker.calls == 1
+
+
+def test_an_empty_answer_is_not_checked() -> None:
+    llm = FakeLLM()
+    assert asyncio.run(Reviewer(llm, None, ["Търся до 80 000 евро."])("  ")) == [] and llm.calls == []
+
+
+# ----------------------------------------------------------------- the code: violations
+
+
+def test_a_budget_violation_is_recomputed_also_in_another_currency() -> None:
+    asked = "Търся до 80 000 евро."
+    assert decide(asked, "Двустаен за 85 000 €.", found(BUDGET, violations=[over("до 80 000 евро", "85 000 €", 85000)])) == [
+        "85 000 € е над посочения бюджет (до 80 000 евро)"
+    ]
+    assert decide(asked, "Струва 170 000 лв.", found(BUDGET, violations=[over("до 80 000 евро", "170 000 лв.", 170000)])) == [
+        "170 000 лв. е над посочения бюджет (до 80 000 евро)"
+    ]
+    # Моделът каза „нарушение“, но сметката на програмата казва друго: 156 466 лв. са точно 80 000 €.
+    assert decide(asked, "Струва 156 466 лв.", found(BUDGET, violations=[over("до 80 000 евро", "156 466 лв.", 156466)])) == []
+    assert decide(asked, "Струва 78 000 €.", found(BUDGET, violations=[over("до 80 000 евро", "78 000 €", 78000)])) == []
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        found(BUDGET, violations=[over("до 80 000 евро", "95 000 €", 95000)]),  # цитат, който не е в отговора
+        found(BUDGET, violations=[over("до 80 000 евро", "85 000 €", 95000)]),  # число, което не е в цитата
+        found(BUDGET, violations=[over("до 80 000 евро", "85 000 €", "85000")]),  # число като текст
+        found(BUDGET, violations=[over("до 80 000 евро", 85000, 85000)]),  # цитат, който не е текст
+        found(BUDGET, violations=[over("до 90 000 евро", "85 000 €", 85000)]),  # условие, което не е извлечено
+        found({**BUDGET, "value": "осемдесет хиляди"}, violations=[over("до 80 000 евро", "85 000 €", 85000)]),
+        found({**BUDGET, "value": 70000}, violations=[over("до 80 000 евро", "85 000 €", 85000)]),  # число, различно от думите
+        found({**BUDGET, "text": "до 70 000 евро", "value": 70000}, violations=[over("до 70 000 евро", "85 000 €", 85000)]),
+        found({**BUDGET, "kind": "price"}, violations=[over("до 80 000 евро", "85 000 €", 85000)]),
+        found({**BUDGET, "relaxed": True}, violations=[over("до 80 000 евро", "85 000 €", 85000)]),
+        found(BUDGET, violations=[over("до 80 000 евро", "построен 2010 г.", 2010)]),  # без сума
+        found(BUDGET, violations=[{"condition": "до 80 000 евро"}]),
+        found(BUDGET, violations=[None, 5, "85 000 €"]),
+        {"conditions": "до 80 000 евро", "violations": 5, "contradictions": None},
+        {},
+        None,
+        [],
+        "{}",
+    ],
+)
+def test_anything_ungrounded_mistyped_or_relaxed_is_dropped(data: object) -> None:
+    assert decide("Търся до 80 000 евро.", "Двустаен за 85 000 €, построен 2010 г.", data) == []
+
+
+@pytest.mark.parametrize(
+    ("asked", "text", "value", "unit"),
+    [
+        ("до 80 хил. евро", "до 80 хил. евро", 80000, "EUR"),
+        ("до 80.000 €", "до 80.000 €", 80000, None),
+        ("до 80000 евро", "до 80000 евро", 80000, None),
+        ("максимум 80k €", "максимум 80k €", 80000, None),
+        ("бюджет 80 000", "бюджет 80 000", 80000, "EUR"),
+    ],
+)
+def test_every_written_form_of_the_same_number_is_grounded(asked: str, text: str, value: int, unit: str | None) -> None:
+    condition = {"kind": "budget", "value": value, "unit": unit, "per": "total", "text": text, "relaxed": False}
+    assert decide(asked, "Двустаен за 85 000 €.", found(condition, violations=[over(text, "85 000 €", 85000)])) == [
+        f"85 000 € е над посочения бюджет ({text})"
     ]
 
 
-def test_fewer_rooms_and_less_area_than_required() -> None:
-    limits = constraints("поне 3 стаи и над 70 кв.м")
-    assert check("Предлагам двустаен от 55 кв.м с тераса 12 кв.м.", limits) == [
+def test_a_budget_without_a_currency_anywhere_is_no_budget() -> None:
+    condition = {"kind": "budget", "value": 80000, "unit": None, "per": "total", "text": "бюджет 80 000", "relaxed": False}
+    assert decide("бюджет 80 000", "Двустаен за 85 000 €.", found(condition, violations=[over("бюджет 80 000", "85 000 €", 85000)])) == []
+
+
+def test_the_budget_stated_last_is_the_one_that_counts() -> None:
+    asked = "Търся до 80 000 евро.\nВдигам бюджета на 100 000 евро."
+    later = {"kind": "budget", "value": 100000, "unit": "EUR", "per": "total", "text": "на 100 000 евро", "relaxed": False}
+    data = found(BUDGET, later, violations=[over("до 80 000 евро", "98 000 €", 98000)])
+    assert decide(asked, "Тристаен за 98 000 €.", data) == []
+    data = found(BUDGET, later, violations=[over("на 100 000 евро", "120 000 €", 120000)])
+    assert decide(asked, "Тристаен за 120 000 €.", data) == ["120 000 € е над посочения бюджет (на 100 000 евро)"]
+
+
+def test_an_approximate_budget_has_ten_percent_of_slack() -> None:
+    soft = {"kind": "budget", "value": 80000, "unit": "EUR", "per": "total", "text": "около 80 000 евро", "relaxed": False}
+    assert decide("Бюджетът ми е около 80 000 евро.", "Тристаен за 83 000 €.", found(soft, violations=[over("около 80 000 евро", "83 000 €", 83000)])) == []
+    assert decide("Бюджетът ми е около 80 000 евро.", "Тристаен за 95 000 €.", found(soft, violations=[over("около 80 000 евро", "95 000 €", 95000)])) == [
+        "95 000 € е над посочения бюджет (около 80 000 евро)"
+    ]
+
+
+def test_a_monthly_budget_judges_only_monthly_amounts_and_shows_the_unit() -> None:
+    rent = {"kind": "budget", "value": 500, "unit": "EUR", "per": "total", "text": "наем до 500 евро", "relaxed": False}
+    answer = "Наемът е 480 €, а подобен се продава за 85 000 €."
+    assert decide("Търся наем до 500 евро", answer, found(rent, violations=[over("наем до 500 евро", "85 000 €", 85000)])) == []
+    assert decide("Търся наем до 500 евро", "Наемът е 520 €, депозит 1 040 €.", found(rent, violations=[over("наем до 500 евро", "Наемът е 520 €", 520)])) == [
+        "520 € на месец е над посочения бюджет (наем до 500 евро)"
+    ]
+    monthly = {**rent, "per": "month", "text": "наем до 500 евро на месец"}
+    answer = "Наемът е 600 € на месец, депозит 1 200 €. Продажната цена е 90 000 €."
+    data = found(monthly, violations=[over("наем до 500 евро на месец", "600 € на месец", 600), over("наем до 500 евро на месец", "90 000 €", 90000)])
+    assert decide("наем до 500 евро на месец", answer, data) == ["600 € на месец е над посочения бюджет (наем до 500 евро на месец)"]
+
+
+def test_a_budget_per_square_metre_judges_only_prices_per_square_metre_and_shows_the_unit() -> None:
+    sqm = {"kind": "budget", "value": 1500, "unit": "EUR", "per": "sqm", "text": "до 1 500 евро на кв.м", "relaxed": False}
+    asked = "Търся до 1 500 евро на кв.м"
+    assert decide(asked, "Цената е 1 600 €/кв.м.", found(sqm, violations=[over("до 1 500 евро на кв.м", "1 600 €/кв.м", 1600)])) == [
+        "1 600 €/кв.м е над посочения бюджет (до 1 500 евро на кв.м)"
+    ]
+    assert decide(asked, "Цената е 1 200 €/кв.м, общо 96 000 €.", found(sqm, violations=[over("до 1 500 евро на кв.м", "96 000 €", 96000)])) == []
+    whole = {**sqm, "per": "total", "text": "до 80 000 евро", "value": 80000}
+    assert decide("до 80 000 евро", "Цената е 1 600 €/кв.м.", found(whole, violations=[over("до 80 000 евро", "1 600 €/кв.м", 1600)])) == []
+
+
+def test_rooms_area_deadline_and_feature_are_recomputed() -> None:
+    asked = "Търся поне 3 стаи, над 70 кв.м, до 90 кв.м, с гараж, до 15 март."
+    conditions = [
+        {"kind": "min_rooms", "value": 3, "unit": None, "per": None, "text": "поне 3 стаи", "relaxed": False},
+        {"kind": "min_area", "value": 70, "unit": None, "per": None, "text": "над 70 кв.м", "relaxed": False},
+        {"kind": "max_area", "value": 90, "unit": None, "per": None, "text": "до 90 кв.м", "relaxed": False},
+        {"kind": "feature", "value": "гараж", "unit": None, "per": None, "text": "с гараж", "relaxed": False},
+        {"kind": "deadline", "value": None, "unit": None, "per": None, "text": "до 15 март", "relaxed": False},
+    ]
+    answer = "Предлагам двустаен от 55 кв.м с тераса 12 кв.м. Готов на 20 април. Имотът няма гараж."
+    violations = [
+        over("поне 3 стаи", "двустаен", 2),
+        over("над 70 кв.м", "55 кв.м", 55),
+        over("до 90 кв.м", "55 кв.м", 55),
+        over("с гараж", "Имотът няма гараж"),
+        over("до 15 март", "Готов на 20 април"),
+    ]
+    assert decide(asked, answer, found(*conditions, violations=violations), today=TODAY, limit=10) == [
         "посочен е имот с 2 стаи (двустаен), а условието е поне 3 стаи",
         "посочени са 55 кв.м, а условието е над 70 кв.м",
+        "в отговора няма гараж, а това е задължително условие (с гараж)",
+        "20 април е след срока (до 15 март)",
     ]
-    assert check("Тристаен от 72 кв.м.", limits) == []
+    fine = "Тристаен от 72 кв.м с гараж, готов на 1 март."
+    violations = [over("поне 3 стаи", "Тристаен", 3), over("над 70 кв.м", "72 кв.м", 72), over("с гараж", "с гараж"), over("до 15 март", "готов на 1 март")]
+    assert decide(asked, fine, found(*conditions, violations=violations), today=TODAY) == []
 
 
-def test_a_date_after_the_deadline_and_a_missing_required_feature() -> None:
-    limits = constraints("с гараж, до 15 март", today=TODAY)
-    found = check("Ще е готов на 20 април. Имотът няма гараж, но има паркомясто.", limits, today=TODAY)
-    assert found == ["20 април е след срока (до 15 март)", "в отговора няма гараж, а това е задължително условие (гараж)"]
-    assert check("Готов е на 1 март, с гараж.", limits, today=TODAY) == []
+def test_a_room_count_or_an_area_the_model_misread_is_dropped() -> None:
+    rooms = {"kind": "min_rooms", "value": 3, "unit": None, "per": None, "text": "поне 3 стаи", "relaxed": False}
+    assert decide("Търся поне 3 стаи", "Тристаен за 90 000 €.", found(rooms, violations=[over("поне 3 стаи", "Тристаен", 2)])) == []
+    assert decide("Търся поне 3 стаи", "Имам тристаен за 90 000 €.", found(rooms, violations=[over("поне 3 стаи", "тристаен за 90 000 €", 3)])) == []
+    wrong = {**rooms, "value": 4}  # думите казват 3
+    assert decide("Търся поне 3 стаи", "Двустаен.", found(wrong, violations=[over("поне 3 стаи", "Двустаен", 2)])) == []
+    area = {"kind": "min_area", "value": 70, "unit": None, "per": None, "text": "над 70 кв.м", "relaxed": False}
+    assert decide("над 70 кв.м", "Апартаментът е 75 кв.м.", found(area, violations=[over("над 70 кв.м", "75 кв.м", 55)])) == []
 
 
-def test_a_clean_answer_gives_nothing() -> None:
-    limits = constraints("Търся тристаен до 80 000 евро, над 60 кв.м, с гараж, до 15 март.", today=TODAY)
-    answer = "Тристаен за 78 000 €, 72 кв.м, с гараж и асансьор, нанасяне на 1 март. Построен през 2015 г., данък 3% = 2 340 €."
-    assert check(answer, limits, today=TODAY) == [] and contradictions(answer) == [] and review(answer, limits, today=TODAY) == []
-    assert logic_block([]) == ""
-
-
-# ----------------------------------------------------------------- contradictions
-
-
-def test_a_price_named_twice_with_different_values() -> None:
-    assert contradictions("Цената е 80 000 €. Има тераса. По-нататък: цената е 85 000 €.") == [
-        "цената се среща два пъти с различни стойности: 80 000 € и 85 000 €"
-    ]
-    assert contradictions("Цената е 80 000 €, тоест 156 466 лв.") == []
-    assert contradictions("Цената е 80 000 €. Цената на квадрат е 1 300 €.") == []
-
-
-@pytest.mark.parametrize(
-    ("answer", "label"),
-    [
-        ("Площта е 70 кв.м. Квадратурата е 85 кв.м.", "площта"),
-        ("Апартаментът е на 3-ти етаж. Етажът е 5.", "етажът"),
-        ("Построена е през 2010 г., а годината на строеж е 2015.", "годината на строеж"),
-    ],
-)
-def test_other_quantities_named_twice(answer: str, label: str) -> None:
-    [found] = contradictions(answer)
-    assert found.startswith(f"{label} се среща два пъти")
-
-
-def test_has_and_has_not_the_same_feature() -> None:
-    assert contradictions("Апартаментът има гараж и асансьор. Сградата няма асансьор.") == ["веднъж пише, че има асансьор, и веднъж, че няма"]
-    assert contradictions("Няма гараж, но има паркомясто. Няма проблем с паркирането.") == []
-    assert contradictions("Няма собствен гараж, но има общ гараж.") == []
-
-
-def test_a_comparison_of_several_properties_is_left_alone() -> None:
-    answer = "1. Апартамент А: цената е 80 000 €, има гараж.\n2. Апартамент Б: цената е 95 000 €, няма гараж."
-    assert contradictions(answer) == []
-
-
-def test_a_wrong_total_is_a_contradiction_only_when_asked() -> None:
-    answer = "- Цена: 78 000 €\n- Комисиона: 2 340 €\n- Нотариус: 1 100 €\nОбщо: 86 340 €"
-    assert contradictions(answer) == ["изброените суми правят общо 81 440 €, а не 86 340 €"]
-    assert contradictions(answer, with_total=False) == []
-
-
-# ----------------------------------------------------------------- the block and the reviewer
-
-
-def test_review_is_capped_and_the_block_reads_like_the_arithmetic_check() -> None:
-    limits = constraints("до 80 000 евро, поне 3 стаи, над 70 кв.м, с гараж")
-    found = review("Двустаен за 85 000 €, 50 кв.м, няма гараж. Цената е 85 000 €, после цената е 90 000 €.", limits)
-    assert len(found) == 3 and found[0].startswith("85 000 €")
-    block = logic_block(found)
-    assert block.startswith("\n\n**Проверка на логиката:**\n- ") and block.count("\n- ") == 3
-
-
-def test_reviewer_reads_the_history_once_and_checks_every_draft() -> None:
-    judge = reviewer("А двустаен?", ["Бюджетът ми е до 60 000 евро"])
-    assert judge("Има един за 65 000 €.") == ["65 000 € е над посочения бюджет (Бюджетът ми е до 60 000 евро)"]
-    assert judge("Има един за 55 000 €.") == []
-
-
-# ----------------------------------------------------------------- the review findings, one regression each
-
-
-def test_a_numbered_list_of_offers_is_checked_one_offer_at_a_time() -> None:
-    limits = constraints("Търся апартамент до 80 000 евро с гараж.")
-    wrong = ("цената се среща два пъти с различни стойности", "веднъж пише, че има гараж, и веднъж, че няма", "в отговора няма гараж, а това е задължително условие")
-    for answer in (
-        "1. Двустаен в центъра: цената е 72 000 €, има гараж.\n2. Тристаен в Бичкиня: цената е 95 000 €, няма гараж.",
-        "Обява 1: двустаен, цената е 72 000 €, има гараж. Обява 2: тристаен, цената е 95 000 €, няма гараж.",
-        "- Двустаен: цената е 72 000 €, има гараж.\n- Тристаен: цената е 95 000 €, няма гараж.",
-    ):
-        found = review(answer, limits)
-        assert found == ["95 000 € е над посочения бюджет (до 80 000 евро)"], answer
-        assert not any(phrase in line for line in found for phrase in wrong)
-    # Един имот, който сам си противоречи, се вижда и в списък.
-    assert contradictions("1. Двустаен: цената е 72 000 €, има гараж, но няма гараж.\n2. Тристаен: цената е 95 000 €.") == [
-        "веднъж пише, че има гараж, и веднъж, че няма"
+def test_a_feature_the_person_did_not_name_is_no_condition() -> None:
+    garage = {"kind": "feature", "value": "гараж", "unit": None, "per": None, "text": "с гараж", "relaxed": False}
+    assert decide("Търся с асансьор", "Няма гараж.", found(garage, violations=[over("с гараж", "Няма гараж")])) == []
+    assert decide("Търся с гараж", "Има гараж.", found(garage, violations=[over("с гараж", "Има гараж")])) == []
+    lift = {**garage, "value": "асансьор", "text": "с асансьор"}
+    assert decide("Търся с асансьор", "Сградата е без асансьор.", found(lift, violations=[over("с асансьор", "без асансьор")])) == [
+        "в отговора няма асансьор, а това е задължително условие (с асансьор)"
     ]
 
 
+def test_a_deadline_is_resolved_the_way_the_person_means_it() -> None:
+    deadline = {"kind": "deadline", "value": None, "unit": None, "per": None, "text": "до 5 януари", "relaxed": False}
+    data = found(deadline, violations=[over("до 5 януари", "готов на 20 януари")])
+    # 5 януари вече е минал: човекът има предвид следващата година, а 20 януари на тази е преди нея.
+    assert decide("до 5 януари", "Ще е готов на 20 януари.", data, today=TODAY) == []
+    data = found(deadline, violations=[over("до 5 януари", "готов на 20.01.2027")])
+    assert decide("до 5 януари", "Ще е готов на 20.01.2027.", data, today=TODAY) == ["20.01.2027 е след срока (до 5 януари)"]
+
+
+# ----------------------------------------------------------------- the code: contradictions
+
+
+def test_the_same_quantity_of_the_same_item_with_two_values() -> None:
+    answer = "Срокът за нанасяне е 15 март, срокът за нанасяне е 1 април."
+    data = found(contradictions=[{"quantity": "срокът за нанасяне", "values": ["15 март", "1 април"], "same_item": True}])
+    assert decide("Обобщи.", answer, data) == ["срокът за нанасяне се среща два пъти с различни стойности: 15 март и 1 април"]
+    answer = "Цената е 85 000 €. Цената е 95 000 €."
+    data = found(contradictions=[{"quantity": "цената", "values": ["85 000 €", "95 000 €"], "same_item": True}])
+    assert decide("Опиши.", answer, data) == ["цената се среща два пъти с различни стойности: 85 000 € и 95 000 €"]
+    answer = "Общата площ е 92 кв.м, общата площ е 95 кв.м."
+    data = found(contradictions=[{"quantity": "общата площ", "values": ["92 кв.м", "95 кв.м"], "same_item": True}])
+    assert decide("Опиши.", answer, data) == ["общата площ се среща два пъти с различни стойности: 92 кв.м и 95 кв.м"]
+
+
 @pytest.mark.parametrize(
-    "text",
+    ("answer", "row"),
     [
-        "Колко струва апартамент с гараж в Габрово?",
-        "Какво да правя с гаража?",
-        "Търся работа в Габрово и гараж за колата",
-        "В сградата не трябва да има гараж",
+        ("Цената е 85 000 €. Цената е 95 000 €.", {"quantity": "цената", "values": ["85 000 €", "95 000 €"], "same_item": False}),
+        ("Цената е 85 000 €. Цената е 95 000 €.", {"quantity": "цената", "values": ["85 000 €", "95 000 €"]}),
+        ("Цената е 85 000 €. Цената е 95 000 €.", {"quantity": "цената", "values": ["85 000 €", "99 000 €"], "same_item": True}),
+        ("Цената е 85 000 €. Цената е 95 000 €.", {"quantity": "наемът", "values": ["85 000 €", "95 000 €"], "same_item": True}),
+        ("Цената е 85 000 €. Цената е 95 000 €.", {"quantity": "цената", "values": ["85 000 €"], "same_item": True}),
+        ("Цената е 85 000 €. Цената е 95 000 €.", {"quantity": "цената", "values": [85000, 95000], "same_item": True}),
+        ("Цената е 85 000 €. Цената е 85 500 €.", {"quantity": "цената", "values": ["85 000 €", "85 500 €"], "same_item": True}),
+        ("Цената е 1 000 €/кв.м. Цената е 75 000 €.", {"quantity": "цената", "values": ["1 000 €/кв.м", "75 000 €"], "same_item": True}),
+        ("Цената на наема е 400 €. Цената на имота е 80 000 €.", {"quantity": "цената", "values": ["400 €", "80 000 €"], "same_item": False}),
+        ("Площта е 72 кв.м по документи, а реално площта е 70 кв.м.", {"quantity": "площта", "values": ["72 кв.м", "70 кв.м"], "same_item": False}),
+        ("Площта е 85 кв.м. Цената е 80 000 €.", {"quantity": "площта", "values": ["85 кв.м", "80 000 €"], "same_item": True}),
     ],
 )
-def test_a_bare_with_or_and_before_a_feature_is_no_condition(text: str) -> None:
-    assert constraints(text) == []
+def test_a_contradiction_is_kept_only_for_one_item_with_two_grounded_unlike_values(answer: str, row: dict) -> None:
+    assert decide("Опиши обявата.", answer, found(contradictions=[row])) == []
 
 
-def test_a_price_question_gets_an_honest_answer_about_both_variants() -> None:
-    limits = constraints("Колко струва апартамент с гараж в Габрово?", ["Търся апартамент с гараж до 80 000 евро"])
-    assert review("Апартамент без гараж струва около 70 000 €, с гараж около 80 000 €", limits) == []
-    assert kinds(constraints("Търся апартамент с гараж и асансьор. Трябва да има мазе.")) == {"feature:гараж": "гараж", "feature:асансьор": "асансьор", "feature:мазе": "мазе"}
-
-
-def test_balcony_and_terrace_garden_and_yard_are_different_features() -> None:
-    limits = constraints("Търся с тераса")
-    found = review("Има балкон, но без тераса", limits)
-    assert found == ["в отговора няма тераса, а това е задължително условие (тераса)"]
-    assert "веднъж пише, че има тераса, и веднъж, че няма" not in found
-    assert contradictions("Има двор, но няма градина") == []
-    assert contradictions("Апартаментът е без гараж. Цената с гараж би била 90 000 €.") == []
-    assert contradictions("Апартаментът има тераса. Апартаментът няма тераса.") == ["веднъж пише, че има тераса, и веднъж, че няма"]
-
-
-@pytest.mark.parametrize("answer", ["Тристаен 72 кв.м, от които 12 кв.м тераса", "Тристаен 72 кв.м. Има и 6 кв.м мазе", "Терасата е 12 кв.м, а апартаментът е 72 кв.м"])
-def test_a_part_named_after_its_area_is_not_the_living_area(answer: str) -> None:
-    found = check(answer, constraints("над 60 кв.м"))
-    assert found == [] and "посочени са 12 кв.м, а условието е над 60 кв.м" not in found
-
-
-def test_a_percentage_or_an_hour_is_not_a_date() -> None:
-    limits = constraints("до 15 март", today=TODAY)
-    assert check("Лихвата е 2.5% годишно", limits, today=TODAY) == []
-    assert "2.5 е след срока (до 15 март)" not in check("Лихвата е 2.5 % годишно", limits, today=TODAY)
-    assert check("Оглед в 10.12 ч.", limits, today=TODAY) == []
-    assert constraints("лихва до 3.5%", today=TODAY) == [] and constraints("кредит с лихва до 3.5", today=TODAY) == []
-    found = check("Имението струва около 3.5 милиона евро, готово е.", limits, today=TODAY)
-    assert found == [] and "3.5 е след срока (до 15 март)" not in found
-    assert check("Готов е, 2.5 км от центъра, 3.5 хил. евро капаро.", limits, today=TODAY) == []
-    assert check("Нанасяне на 20.04.", limits, today=TODAY) == ["20.04 е след срока (до 15 март)"]
-
-
-def test_a_date_in_the_answer_is_resolved_like_the_person_means_it() -> None:
-    today = date(2026, 12, 22)
-    limits = constraints("до 15 март", today=today)
-    assert [item.value for item in limits] == [date(2027, 3, 15)]
-    assert check("Обявата е публикувана на 20 декември", limits, today=today) == []
-    assert check("Построен е на 20 декември 2025 г.", limits, today=today) == []
-    assert check("Ще е готов на 20 април", limits, today=today) == ["20 април е след срока (до 15 март)"]
-    assert check("Нанасяне на 1 март.", limits, today=today) == []
-
-
-def test_only_the_largest_room_count_in_a_sentence_is_the_property() -> None:
-    limits = constraints("поне 3 стаи")
-    found = check("Тристаен с 2 спални и 1 стая за гости, 85 кв.м", limits)
-    assert found == [] and "посочен е имот с 1 стаи (1 стая), а условието е поне 3 стаи" not in found
-    assert check("Гарсониера с 1 стая.", limits) == ["посочен е имот с 1 стая (Гарсониера), а условието е поне 3 стаи"]
-    assert check("Двустаен, 2 стаи.", limits) == ["посочен е имот с 2 стаи (Двустаен), а условието е поне 3 стаи"]
-
-
-def test_an_old_budget_does_not_judge_a_general_price_question() -> None:
-    history = ["Търся апартамент до 80 000 евро"]
-    found = review("Средно около 120 000 €", constraints("А колко струва средно къща в Габрово?", history))
-    assert found == [] and "120 000 € е над посочения бюджет" not in found
-    assert review("Средната цена на тристаен в Габрово е 95 000 €, но има и оферти под 80 000 €", constraints("Какво предлагаш?", history)) == []
-    assert review("Намерих двустаен за 95 000 €", constraints("Какво предлагаш?", history)) == ["95 000 € е над посочения бюджет (до 80 000 евро)"]
-
-
-def test_a_budget_is_forgotten_when_the_talk_moves_to_another_object() -> None:
-    history = ["Търся апартамент до 80 000 евро, поне 3 стаи"]
-    assert constraints("Покажи ми къщи в Габрово", history) == []
-    assert kinds(constraints("Или къща?", history))["budget"] == 80000
-    assert kinds(constraints("А в центъра?", history))["budget"] == 80000
-
-
-@pytest.mark.parametrize(
-    "answer",
-    ["Цената беше 90 000 €, сега цената е 80 000 €", "Цената е 80 000 €. С гаража цената става 90 000 €.", "Построена 2010, завършена 2012"],
-)
-def test_a_changed_price_or_a_finishing_year_is_no_contradiction(answer: str) -> None:
-    found = contradictions(answer)
-    assert found == [] and not any("се среща два пъти" in line for line in found)
-
-
-def test_several_budget_amounts_in_one_message() -> None:
-    [budget] = constraints("Разполагам с 50 000 евро и кредит до 40 000 евро")
-    assert budget.value == 90000 and budget.text == "Разполагам с 50 000 евро и до 40 000 евро"
-    assert review("Общо 90 000 € са достатъчни за двустаен за 85 000 €", [budget]) == []
-    [budget] = constraints("до 80 000 евро, а в краен случай до 90 000 евро")
-    assert budget.value == 90000
-    found = kinds(constraints("до 80 000 евро за покупка или наем до 500 евро на месец"))
-    assert found["budget"] in {80000, 500}
-    assert {item.period for item in constraints("до 80 000 евро за покупка или наем до 500 евро на месец")} == {"", "месец"}
-
-
-def test_a_long_list_of_numbers_is_checked_in_linear_time() -> None:
-    line = ",".join(str(number) for number in range(1, 3001))
-    started = time.perf_counter()
-    assert wrong_total(line) is None
-    assert evidence_numbers("1 300,50 € и 1.300.000 € и 1,5 хил. евро") >= {"1300.5", "1300000", "1.5"}
-    limits = constraints("Търся апартамент до 80 000 евро, с гараж, поне 3 стаи, над 60 кв.м, до 15 март.", today=TODAY)
-    assert review(line, limits, today=TODAY) == []
-    answer = "\n".join(f"{index}. Тристаен в центъра: цената е 7{index % 9} 000 €, има гараж, 65 кв.м, готов на 1 март." for index in range(1, 301))
-    assert review(answer, limits, today=TODAY) == []
-    assert time.perf_counter() - started < 0.2
-
-
-# ----------------------------------------------------------------- the third review, one regression each
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [
-        "Жилищната площ е 85 кв.м, а застроената площ е 92 кв.м.",
-        "Площта е 85 кв.м. Общата площ е 92 кв.м с общите части.",
-        "Чистата площ е 85 кв.м, а общата площ е 95 кв.м.",
-        "Цената на наема е 400 €. Цената на имота е 80 000 €.",
-        "Цената е 1 000 €/кв.м. Цената е 85 000 €.",
-        "Цената е 450 € на месец. Цената на имота е 80 000 €.",
-    ],
-)
-def test_two_differently_labelled_quantities_are_two_quantities(answer: str) -> None:
-    found = review(answer, [])
-    assert found == [] and "площта се среща два пъти с различни стойности: 85 и 92" not in found
-    assert not any("се среща два пъти" in line for line in found)
-
-
-def test_the_same_label_twice_is_still_a_contradiction() -> None:
-    assert contradictions("Общата площ е 85 кв.м. Общата площ е 92 кв.м.") == ["общата площ се среща два пъти с различни стойности: 85 и 92"]
-    assert contradictions("Цената на имота е 80 000 €. Цената на имота е 85 000 €.") == [
-        "цената на имота се среща два пъти с различни стойности: 80 000 € и 85 000 €"
+def test_the_lines_are_capped_and_read_like_the_arithmetic_check() -> None:
+    answer = "Двустаен от 55 кв.м за 85 000 €, няма гараж, готов на 20 април. Цената е 85 000 €. Цената е 95 000 €."
+    conditions = [
+        BUDGET,
+        {"kind": "min_rooms", "value": 3, "unit": None, "per": None, "text": "поне 3 стаи", "relaxed": False},
+        {"kind": "min_area", "value": 70, "unit": None, "per": None, "text": "над 70 кв.м", "relaxed": False},
+        {"kind": "feature", "value": "гараж", "unit": None, "per": None, "text": "с гараж", "relaxed": False},
     ]
+    violations = [over("до 80 000 евро", "85 000 €", 85000), over("поне 3 стаи", "Двустаен", 2), over("над 70 кв.м", "55 кв.м", 55), over("с гараж", "няма гараж")]
+    data = found(*conditions, violations=violations, contradictions=[{"quantity": "цената", "values": ["85 000 €", "95 000 €"], "same_item": True}])
+    lines = decide("Търся до 80 000 евро, поне 3 стаи, над 70 кв.м, с гараж.", answer, data)
+    assert len(lines) == 3 and lines[0].startswith("85 000 €")
+    assert logic_block(lines).startswith("\n\n**Проверка на логиката:**\n- 85 000 €") and logic_block([]) == ""
+    assert reflect_material(lines).startswith("Проверка на логиката на черновата") and "- 85 000 €" in reflect_material(lines)
 
 
-@pytest.mark.parametrize(
-    ("question", "answer"),
-    [
-        ("Търся до 1 500 евро на кв.м", "Цената е 1 200 €/кв.м, общо 96 000 €."),
-        ("Не повече от 1 200 евро на квадрат", "Цената е 1 100 €/кв.м, общо 93 500 €."),
-        ("Бюджет до 1500 €/кв.м", "Цената е 1 400 €/кв.м, общо 119 000 €."),
-    ],
-)
-def test_a_budget_per_square_metre_judges_only_prices_per_square_metre(question: str, answer: str) -> None:
-    [budget] = constraints(question)
-    assert budget.period == "кв.м"
-    found = review(answer, [budget])
-    assert found == [] and not any("е над посочения бюджет" in line for line in found)
+# ----------------------------------------------------------------- the findings of the last review, one by one
 
 
-def test_a_price_per_square_metre_over_its_budget_is_still_flagged() -> None:
-    limits = constraints("до 1 500 евро на кв.м")
-    assert check("Цената е 1 600 €/кв.м.", limits) == ["1 600 € е над посочения бюджет (до 1 500 евро)"]
-    assert check("Цената е 1 600 € на кв.м, общо 96 000 €.", limits) == ["1 600 € е над посочения бюджет (до 1 500 евро)"]
-    # Общият бюджет не гледа цените на квадрат.
-    assert check("Цената е 1 600 €/кв.м.", constraints("до 80 000 евро")) == []
+def test_a_follow_up_that_raises_or_drops_the_budget_relaxes_it() -> None:
+    answer = "Тристаен за 120 000 € в Лозенец."
+    for follow in ["Покажи ми и по-скъпи варианти.", "Може и над бюджета.", "Цената няма значение.", "Без ограничение в цената.", "Мога да дам и 100 000 евро.", "Вдигам бюджета на 100 000 евро.", "А за 100 000 евро?"]:
+        asked = f"Търся до 80 000 евро.\n{follow}"
+        data = found({**BUDGET, "relaxed": True}, violations=[over("до 80 000 евро", "120 000 €", 120000)])
+        assert decide(asked, answer, data) == [], follow
 
 
-@pytest.mark.parametrize(
-    "answer",
-    [
-        "Имам два варианта: двустаен за 65 000 € без гараж и двустаен за 69 000 € с гараж.",
-        "Двустаен за 65 000 € без гараж, или друг за 69 000 € с гараж.",
-        "Този няма гараж, но съседният вариант има.",
-    ],
-)
-def test_a_prose_comparison_of_two_offers_is_left_alone(answer: str) -> None:
-    found = review(answer, constraints("Търся двустаен до 70 000 евро с гараж"))
-    assert found == []
-    assert "в отговора няма гараж, а това е задължително условие (гараж)" not in found
-    assert "веднъж пише, че има гараж, и веднъж, че няма" not in found
+def test_bank_talk_is_a_violation_only_when_the_model_says_so_and_the_code_agrees() -> None:
+    for answer in ["Банката дава максимум 85 000 €, имотът е 79 000 €.", "Общо върнатата сума ще е около 100 200 €.", "Банката би ви дала 85 000 €"]:
+        assert gate("Търся до 80 000 евро", answer) and decide("Търся до 80 000 евро", answer, found(BUDGET)) == []
 
 
-def test_one_property_that_contradicts_itself_or_breaks_a_condition_is_still_caught() -> None:
-    assert contradictions("Апартаментът има гараж. Апартаментът няма гараж.") == ["веднъж пише, че има гараж, и веднъж, че няма"]
-    limits = constraints("Търся двустаен до 70 000 евро с гараж")
-    assert check("Апартаментът няма гараж, но има паркомясто.", limits) == ["в отговора няма гараж, а това е задължително условие (гараж)"]
-    assert check("Имам два варианта: двустаен за 65 000 € и двустаен за 75 000 €.", limits) == ["75 000 € е над посочения бюджет (до 70 000 евро)"]
+def test_a_two_room_offer_next_to_a_three_room_one_is_the_models_call() -> None:
+    rooms = {"kind": "min_rooms", "value": 3, "unit": None, "per": None, "text": "поне 3 стаи", "relaxed": False}
+    answer = "Двустаен с гараж, тристаен за 90 000 €."
+    assert decide("Търся поне 3 стаи", answer, found(rooms)) == []
+    assert decide("Търся поне 3 стаи", "Имам тристаен за 90 000 €.", found(rooms, violations=[over("поне 3 стаи", "тристаен", 3)])) == []
 
 
-# ----------------------------------------------------------------- silence over a false alarm
+def test_two_deadlines_of_a_deal_summary_are_two_quantities() -> None:
+    for answer in [
+        "Срокът за нанасяне е 15 март, а срокът за плащане е 30 април.",
+        "Срокът е 15 март. Срокът за плащане е 30 април.",
+        "Срокът за оглед е 10 януари, срокът за сделка е 20 февруари.",
+    ]:
+        assert not gate("Обобщи сроковете.", answer), answer
+    assert gate("Обобщи сроковете.", "Срокът за нанасяне е 15 март, срокът за нанасяне е 1 април.")
 
 
-def test_a_date_counts_only_in_a_clause_about_readiness_or_the_deal() -> None:
-    limits = constraints("до 15 март", today=TODAY)
-    for answer in (
-        "Огледът е на 23.12 в 14:30 ч., на ул. Орловска 15.",
-        "Данъкът за имота се плаща до 30 април.",
-        "Срокът за плащане на данъка изтича на 30 април, а имотът е готов за нанасяне веднага.",
-        "Офертата важи до 20 април.",
-    ):
-        assert check(answer, limits, today=TODAY) == [], answer
-    assert check("Сделката може да се изповяда на 20.04.", limits, today=TODAY) == ["20.04 е след срока (до 15 март)"]
-    assert check("Ключовете се предават на 20 април, а данъкът е платен.", limits, today=TODAY) == ["20 април е след срока (до 15 март)"]
-
-
-def test_a_past_price_or_a_bank_limit_is_not_an_offer() -> None:
-    limits = constraints("Търся апартамент до 80 000 евро")
-    for answer in (
-        "Апартаментът е продаден през 2019 г. за 95 000 €, сега собственикът иска 78 000 €.",
-        "Собственикът първоначално искаше 95 000 €, сега 78 000 €.",
-        "Съседният апартамент се продаде за 95 000 € миналата година.",
-        "Банката финансира до 85% от стойността, тоест заем до 120 000 €.",
-    ):
-        assert check(answer, limits) == [], answer
-    assert check("Цената беше 70 000 €, сега цената е 90 000 €.", limits) == ["90 000 € е над посочения бюджет (до 80 000 евро)"]
-
-
-def test_the_gross_area_is_not_held_against_a_maximum() -> None:
-    limits = constraints("Търся апартамент до 90 кв.м")
-    for answer in (
-        "Жилищна площ 85 кв.м, обща площ 92 кв.м с общите части.",
-        "Жилищната площ е 85 кв.м. Общата площ е 92 кв.м с общите части.",
-        "85 кв.м чиста площ, 92 кв.м застроена.",
-    ):
-        found = check(answer, limits)
-        assert found == [] and "посочени са 92 кв.м, а условието е до 90 кв.м" not in found, answer
-    assert check("Апартаментът е 95 кв.м, на 3-ти етаж.", limits) == ["посочени са 95 кв.м, а условието е до 90 кв.м"]
-    assert check("Жилищна площ 55 кв.м, обща 62 кв.м.", constraints("над 60 кв.м")) == []
-
-
-ORDINARY_CHAT = [
-    ("Здравей!", "Здравей! Как мога да помогна днес?"),
-    ("Добро утро, как си?", "Добро утро! Готов съм да помогна с имотите в Габрово."),
-    ("Какво да гледам при оглед на апартамент?", "Проверете дограмата, инсталациите, влагата по стените и документите за собственост. Питайте за годината на строеж и за ремонтите."),
-    ("Да продавам ли сега или да изчакам пролетта?", "Бих изчакал до пролетта: цените растат с 5-7% годишно, а търсенето е най-силно през март и април."),
-    ("Опиши ми обявата за тристайния в Бичкиня", "Тристаен, жилищна площ 85 кв.м, обща площ 92 кв.м с общите части, 3-ти етаж от 5, тераса 8 кв.м, цена 78 000 €."),
-    ("Търся апартамент до 90 кв.м", "Жилищната площ е 85 кв.м, а застроената площ е 92 кв.м. Има мазе 6 кв.м."),
-    ("Търся апартамент до 90 кв.м", "Площта е 85 кв.м. Общата площ е 92 кв.м с общите части."),
-    ("Търся апартамент над 60 кв.м", "Чистата площ е 62 кв.м, а общата площ е 70 кв.м."),
-    ("Търся двустаен до 70 000 евро с гараж", "Имам два варианта: двустаен за 65 000 € без гараж и двустаен за 69 000 € с гараж."),
-    ("Търся двустаен до 70 000 евро с гараж", "Двустаен за 65 000 € без гараж, или друг за 69 000 € с гараж."),
-    ("Търся двустаен до 70 000 евро с гараж", "Този няма гараж, но съседният вариант има."),
-    ("Търся апартамент до 80 000 евро", "Имам двустаен за 65 000 € в центъра и тристаен за 78 000 € в Бичкиня, и двата с асансьор."),
-    ("Какви са условията за ипотека?", "Банките финансират до 85% от стойността, лихвата е около 2.5-2.9%, срокът е до 30 години, а месечната вноска при 60 000 € за 25 години е около 270 €."),
-    ("Търся кредит до 100 000 евро", "При кредит от 100 000 € за 25 години общата върната сума е около 140 000 €, а вноската е 470 € на месец."),
-    ("Търся апартамент до 80 000 евро", "ДСК отпуска кредит до 150 000 € при самоучастие 20%. Апартаментът струва 78 000 €."),
-    ("Търся апартамент до 80 000 евро", "Има и тристаен за 95 000 €, ако сте склонни да надвишите бюджета."),
-    ("Търся апартамент до 80 000 евро", "Апартаментът е продаден през 2019 г. за 95 000 €, сега собственикът иска 78 000 €."),
-    ("Дай ми телефона на собственика", "Телефонът на собственика е 0888 123 456, а на агенцията 066 80 12 34."),
-    ("Какво ми трябва за договора?", "За предварителния договор ви трябват лична карта и ЕГН (напр. 8501011234), а за нотариуса и удостоверение за семейно положение."),
-    ("Кои обяви са подходящи?", "Подходящи са обява № 48213 и обява 48377, и двете в центъра."),
-    ("Търся до 15 000 евро", "BMW 320d от 2015 г., Euro 5, 180 000 км, цена 12 500 €. Има и Audi A4 2.0 TDI за 13 900 €."),
-    ("Кога е огледът?", "Огледът е на 23.12 в 14:30 ч., на ул. Орловска 15."),
-    ("до 15 март", "Огледът е утре в 10.30 ч. Данъкът за имота се плаща до 30 април."),
-    ("Търся до 15 март", "Обявата е публикувана на 20 декември 2025 г., а сградата е построена през 2010 г."),
-    ("Търся тристаен до 80 000 евро, до 15 март", "Тристаен за 78 000 €, готов за нанасяне на 1 март. Комисионата е 3%, лихвата по кредита 2.5%."),
-    ("Колко е цената на квадрат?", "Цената е 1 250 €/кв.м, което е с 8% над средното за района."),
-    ("Търся апартамент до 90 000 евро", "Цената е 1 200 € на кв.м, или общо 84 000 € за 70 кв.м."),
-    ("Търся до 80 000 евро", "Цената е 1 000 €/кв.м. Цената е 75 000 €."),
-    ("Търся апартамент под наем", "Цената на наема е 400 € на месец. Цената на имота при покупка е 80 000 €."),
-    ("наем до 500 евро на месец", "Наемът е 450 € на месец плюс около 100 € режийни. Депозитът е 900 €."),
-    ("Търся апартамент до 80 000 евро, поне 3 стаи", "Тристайният за 78 000 € е с 2 спални и дневна, 85 кв.м, на 4-ти етаж."),
-    ("Апартамент или къща?", "Зависи от бюджета: двустайните апартаменти в Габрово са около 60 000 €, а къщите в околните села от 30 000 € нагоре."),
-    ("Търся до 80 000 евро", "Средната цена на тристаен в Габрово е около 95 000 €, но има оферти и под 80 000 €."),
-    ("Търся с гараж", "Гаражът не е включен в цената, но може да се купи отделно за 8 000 €."),
-    ("Какво стана с огледа вчера?", "Вчера огледахме два имота: единият беше на 2-ри етаж с тераса, другият на 5-ти етаж без асансьор."),
-    ("Търся апартамент над 70 кв.м с тераса", "Тристаен 72 кв.м с тераса 12 кв.м и мазе 4 кв.м, цена 80 000 €."),
-    ("Да купя ли двустайния за 65 000 € или тристайния за 72 000 €?", "Бих взел тристайния: разликата е 7 000 €, а цената на квадрат е по-ниска."),
-    ("Търся апартамент до 80 000 евро", "Таксата за нотариуса е около 1 100 €, данъкът за придобиване е 3%, тоест 2 340 €."),
-    ("Търся до 15 март", "Срокът за плащане на данъка изтича на 30 април, а имотът е готов за нанасяне веднага."),
-    ("Търся апартамент", "Апартаментът е на 3-ти етаж. Етажът е последен, със самостоятелен таван."),
-]
-
-
-@pytest.mark.parametrize(("question", "answer"), ORDINARY_CHAT)
-def test_ordinary_agency_chat_passes_the_hook_unchanged(question: str, answer: str) -> None:
-    # Същото извикване като в core/cognitive/turn.py: сборът се проверява другаде.
-    found = review(answer, constraints(question, today=TODAY), with_total=False, today=TODAY)
-    assert found == [] and logic_block(found) == ""
-
-
-def test_a_long_prose_answer_is_checked_in_linear_time() -> None:
-    limits = constraints("Търся апартамент до 80 000 евро, с гараж, поне 3 стаи, над 60 кв.м, до 1 500 евро на кв.м, до 15 март.", today=TODAY)
-    prose = " ".join(
-        f"Имам два варианта от 2019 г. за {60 + index % 20} 000 €: единият е с гараж, другият без гараж, 1 {index % 5}00 €/кв.м, "
-        f"обща площ {70 + index % 30} кв.м, тел. 0888 123 456, готов на 1.0{index % 3 + 1}."
-        for index in range(200)
-    )
-    line = " ".join(f"оглед на {index % 28 + 1}.0{index % 9 + 1} за {60 + index % 20} 000 €" for index in range(500))
-    started = time.perf_counter()
-    assert review(prose, limits, today=TODAY) == [] and review(line, limits, today=TODAY) == []
-    assert time.perf_counter() - started < 0.2
+def test_an_explained_second_area_is_no_contradiction_when_the_model_says_so() -> None:
+    answer = "Площта е 72 кв.м по документи, а реално площта е 70 кв.м."
+    assert gate("Опиши обявата.", answer)
+    assert decide("Опиши обявата.", answer, found(contradictions=[{"quantity": "площта", "values": ["72 кв.м", "70 кв.м"], "same_item": False}])) == []
+    assert decide("Опиши обявата.", answer, NOTHING) == []
