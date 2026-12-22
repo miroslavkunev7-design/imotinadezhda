@@ -13,10 +13,12 @@ from typing import Any
 from urllib.parse import urlparse
 
 from core.config import Settings
+from core.textmatch import without_orders
 from core.tools.documents import DocumentError, resolve_inside
 from core.tools.ssrf import SSRFError, assert_safe_url
 
 MAX_FILE_BYTES = 1_000_000
+INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md", "README.md")
 MAX_TREE = 400
 MAX_SEARCH = 80
 MAX_DIFF = 80_000
@@ -122,7 +124,9 @@ def open_workspace(
             _git(target, ["add", "README.md"])
             _git(target, ["commit", "-m", "chore: open codex workspace"])
     _set_active(settings, target.name)
-    return status(settings, target.name)
+    state = status(settings, target.name)
+    # Напред в отговора: моделът вижда само началото на дългите резултати.
+    return {"ok": True, "repo": state["repo"], **_instructions(target, 4000), **state}
 
 
 def clone_workspace(settings: Settings, source: str, name: str | None = None) -> dict[str, Any]:
@@ -202,8 +206,10 @@ def read_file(
     first = max(1, int(start or 1))
     last = min(len(lines), int(end) if end else len(lines))
     numbered = [f"{index:>4}|{lines[index - 1]}" for index in range(first, last + 1)]
+    own = target.name in INSTRUCTION_FILES and target.parent == repo
     return {
         "repo": repo.name,
+        **({} if own else _instructions(repo, 1500)),
         "path": str(target.relative_to(repo)),
         "start": first,
         "end": last,
@@ -211,6 +217,19 @@ def read_file(
         "content": "\n".join(numbered),
         "symbols": _symbols(text, target.suffix),
     }
+
+
+def _instructions(repo: Path, limit: int) -> dict[str, Any]:
+    """What the repository says about working in it: the first of AGENTS.md, CLAUDE.md and README.md, as data."""
+    for name in INSTRUCTION_FILES:
+        path = repo / name
+        # Връзка към файл извън хранилището не се чете.
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
+            continue
+        text = without_orders(path.read_text(encoding="utf-8", errors="replace")).strip()
+        if text:
+            return {"instructions_file": name, "instructions": text if len(text) <= limit else f"{text[:limit]} …"}
+    return {}
 
 
 def preview_edit(

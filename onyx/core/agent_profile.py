@@ -14,14 +14,21 @@ from psycopg import DataError
 from core.agents import agent_prompt, is_isolated
 from core.auto_learn import AutoLearner, is_official, public_row, topic_key_for
 from core.memory.markdown_sync import atomic_write
+from core.memory.preferences import canonical_key, clean_value
 from core.permissions import POLICIES, TOOL_META
+from core.projects import status_code
 from core.skills.proposals import free_slug
 from core.tools.registry import TOOL_SCHEMAS
 
 FORMAT = "onyx-agent"
 FORMAT_VERSION = 1
-LIMITS = {"teachings": 500, "learned": 500, "memories": 2000, "skills": 50, "routines": 100}
-PART_NAMES = {"teachings": "уроци", "learned": "научено", "memories": "спомени", "skills": "умения", "routines": "рутини"}
+LIMITS = {"teachings": 500, "learned": 500, "memories": 2000, "skills": 50, "routines": 100, "preferences": 50, "projects": 100, "decisions": 500}
+PART_NAMES = {
+    "teachings": "уроци", "learned": "научено", "memories": "спомени", "skills": "умения", "routines": "рутини",
+    "preferences": "предпочитания", "projects": "проекти", "decisions": "решения",
+}
+# Вървят заедно със спомените и не се избират отделно.
+WITH_MEMORIES = ("preferences", "projects", "decisions")
 PARTS = ("teachings", "learned", "memories", "permissions", "skills", "routines")
 HIDDEN = "[премахнато]"
 
@@ -141,6 +148,7 @@ class AgentProfiles:
                 # Най-новите са първи: ако файлът е по-дълъг, отколкото се приема, отпадат най-старите.
                 for row in reversed(self._memories(agent_id) if memories else [])
             ],
+            **(self._notes(agent_id) if memories else {}),
             "skills": [
                 {"slug": skill.slug, "title": skill.title}
                 | ({"markdown": skill.raw} if skill.made else {})
@@ -212,6 +220,7 @@ class AgentProfiles:
             for row in self._memories(agent_id):
                 await self._save_memory(target, row, row.get("embedding"))
                 copied["memories"] += 1
+            self._save_notes(target, self._notes(agent_id))
         if wanted["routines"]:
             for row in self.automations.list_automations(agent_id):
                 self._save_routine(target, row)
@@ -295,6 +304,7 @@ class AgentProfiles:
             if _text(row.get("content"), 4000):
                 await self._save_memory(target, row)
                 counts["memories"] += 1
+        self._save_notes(target, {part: _rows(profile, part) for part in WITH_MEMORIES})
         for row in _rows(profile, "routines"):
             try:
                 self._save_routine(target, row)
@@ -323,6 +333,50 @@ class AgentProfiles:
 
     def _memories(self, agent_id: str) -> list[dict[str, Any]]:
         return self.db.list_own_memories(agent_id) if hasattr(self.db, "list_own_memories") else []
+
+    def _notes(self, agent_id: str) -> dict[str, list[dict[str, Any]]]:
+        """Own preferences, projects and decisions, the oldest first. The files of a project stay in the folder of the agent."""
+        if not hasattr(self.db, "list_projects"):
+            return {}
+        # Отделният обхват дава само редовете на самия агент, също и когато паметта му е обща.
+        projects = self.db.list_projects(agent_id, True)
+        names = {str(row["id"]): row["name"] for row in projects}
+        return {
+            "preferences": [{key: row[key] for key in ("key", "value")} for row in self.db.list_preferences(agent_id, True)],
+            "projects": [{key: row.get(key) for key in ("name", "status", "summary", "next_steps", "instructions")} for row in reversed(projects)],
+            "decisions": [
+                {**{key: row.get(key) for key in ("topic", "decision", "rationale")}, "project": names.get(str(row.get("project_id")))}
+                for row in reversed(self.db.list_decisions(LIMITS["decisions"], agent_id, True))
+            ],
+        }
+
+    def _forget_notes(self, agent_id: str) -> None:
+        if not hasattr(self.db, "list_projects"):
+            return
+        for row in self.db.list_preferences(agent_id, True):
+            self.db.delete_preference(row["key"], agent_id, True)
+        for row in self.db.list_decisions(LIMITS["decisions"], agent_id, True):
+            self.db.delete_decision(row["id"], agent_id, True)
+        for row in self.db.list_projects(agent_id, True):
+            self.db.delete_project(row["id"])
+
+    def _save_notes(self, target: str, notes: dict[str, list[dict[str, Any]]]) -> None:
+        projects: dict[str, Any] = {}
+        for row in notes.get("preferences") or []:
+            key, value = canonical_key(_text(row.get("key"), 60)), clean_value(row.get("value"))
+            if key and value:
+                self.db.upsert_preference(key, value, target, True)
+        for row in notes.get("projects") or []:
+            if name := _text(row.get("name"), 160):
+                rest = {key: _text(row.get(key), 4000) or None for key in ("summary", "next_steps", "instructions")}
+                projects[name] = self.db.upsert_project(name=name, status=status_code(row.get("status")), agent_id=target, isolated=True, **rest)["id"]
+        for row in notes.get("decisions") or []:
+            topic, decision = _text(row.get("topic"), 200), _text(row.get("decision"), 2000)
+            if topic and decision:
+                self.db.add_decision(
+                    topic=topic, decision=decision, rationale=_text(row.get("rationale"), 2000) or None,
+                    agent_id=target, project_id=projects.get(_text(row.get("project"), 160)),
+                )
 
     async def _save_memory(self, target: str, row: dict[str, Any], vector: Any = None) -> None:
         content = _text(row.get("content"), 4000)
@@ -414,6 +468,7 @@ class AgentProfiles:
         shutil.rmtree(self.skills.own_dir(target).parent, ignore_errors=True)
         for row in self._memories(target):
             self.db.delete_memory(row["id"])
+        self._forget_notes(target)
         for row in self.automations.list_automations(target):
             self.automations.delete_automation(str(row["id"]))
         for row in self.teachings.list_teachings(target):
