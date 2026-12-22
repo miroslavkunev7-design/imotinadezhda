@@ -1,0 +1,14 @@
+# Ниво Basic: най-бързият от трите. Слуша и кратките помощни четения на останалите нива.
+# Основа на Google, отворен лиценз Apache 2.0. Работи само на този сървър.
+# num_ctx е същият като в core/effort.py: друга стойност би накарала Ollama да зареди модела втори път.
+# Броят ядра го подава ядрото на Onyx (ONYX_NUM_THREAD). Няма SYSTEM: правилата идват с всеки разговор,
+# а тук биха се чели от процесора и при всяко кратко помощно четене.
+
+FROM gemma4:e2b-it-qat
+
+PARAMETER num_ctx 16384
+PARAMETER num_predict 3072
+PARAMETER temperature 0.6
+PARAMETER top_p 0.95
+PARAMETER top_k 64
+PARAMETER repeat_penalty 1.0
