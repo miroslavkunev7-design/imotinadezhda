@@ -1612,11 +1612,16 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, "proposal": _jsonable(created), "skill_proposal": _jsonable(created)}
 
+    def allow_tool(agent_id: str, tool_name: str) -> None:
+        allowed = list((agent_store.get_agent(agent_id) or {}).get("allowed_tools") or [])
+        if allowed and tool_name not in allowed:
+            agent_store.update_agent(agent_id, {"allowed_tools": [*allowed, tool_name]})
+
     @app.post("/api/skill-proposals/{proposal_id}/install", dependencies=[Depends(require_auth)])
     async def install_skill_proposal(proposal_id: str, agent_id: str | None = None) -> dict[str, Any]:
         need_row(proposals.get(proposal_id), agent_id, "предложението не е намерено")
         try:
-            return install_proposal(settings, proposals, permissions, proposal_id, main_agent_id())
+            return install_proposal(settings, proposals, permissions, proposal_id, main_agent_id(), allow=allow_tool)
         except (ProposalError, DocumentError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

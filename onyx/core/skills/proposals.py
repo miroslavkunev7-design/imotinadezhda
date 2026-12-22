@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
@@ -12,6 +13,7 @@ from core.cognitive.skills import SkillRegistry
 from core.config import Settings
 from core.db import Database
 from core.memory.markdown_sync import atomic_write
+from core.permissions import TOOL_META, tool_label, tool_meta
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -23,7 +25,7 @@ class ProposalError(RuntimeError):
 def safe_slug(value: str) -> str:
     raw = (value or "").strip().lower().replace(" ", "-")
     if not raw or ".." in raw or "/" in raw or "\\" in raw or not SLUG_RE.match(raw):
-        raise ProposalError("невалиден slug")
+        raise ProposalError("краткото име може да има само малки латински букви, цифри и тирета")
     return raw
 
 
@@ -34,6 +36,23 @@ def skill_registry(settings: Settings) -> SkillRegistry:
         extra_dirs=[settings.onyx_workspace_dir / "skills"],
         own_dir=lambda agent_id: own_skills_dir(settings, agent_id),
     )
+
+
+def _known_tool(name: str) -> str:
+    """Only what Onyx really can do. A name the model made up would give a right to nothing."""
+    if name not in TOOL_META:
+        raise ProposalError("няма такова действие, което да се включи")
+    return name
+
+
+def _given(tool_name: str) -> str:
+    """Installing means „you may“. For what is risky it means „you may ask me“."""
+    return "needs_approval" if tool_meta(tool_name)["risk"] == "high" else "always_allow"
+
+
+def _what_it_gives(tool_name: str) -> str:
+    asks = " Преди всяко такова действие пак ще те питам." if _given(tool_name) == "needs_approval" else " Ще го правя, без да те питам."
+    return f"Ако го включиш, получавам правото „{tool_label(tool_name)}“.{asks}"
 
 
 def free_slug(slug: str, taken: set[str]) -> str:
@@ -56,10 +75,14 @@ class ProposalStore:
     def create(self, payload: dict[str, Any]) -> dict[str, Any]:
         kind = str(payload.get("kind") or "skill")
         if kind not in {"skill", "tool"}:
-            raise ProposalError("kind трябва да е skill или tool")
+            raise ProposalError("предложението трябва да е за умение или за действие")
         slug = safe_slug(str(payload.get("slug") or payload.get("tool_name") or ""))
         title = str(payload.get("title") or slug).strip()
         description = str(payload.get("description") or "").strip() or title
+        tool_name = ""
+        if kind == "tool":
+            tool_name = _known_tool(str(payload.get("tool_name") or slug.replace("-", "_")))
+            description = f"{description.rstrip('.')}. {_what_it_gives(tool_name)}"
         row = {
             "agent_id": str(payload["agent_id"]) if payload.get("agent_id") else None,
             "conversation_id": str(payload["conversation_id"]) if payload.get("conversation_id") else None,
@@ -68,13 +91,11 @@ class ProposalStore:
             "title": title,
             "description": description,
             "skill_markdown": payload.get("skill_markdown") if kind == "skill" else None,
-            "tool_name": payload.get("tool_name") if kind == "tool" else None,
+            "tool_name": tool_name or None,
             "status": "pending",
         }
         if kind == "skill" and not str(row["skill_markdown"] or "").strip():
             row["skill_markdown"] = f"# {title}\n\n{description}\n"
-        if kind == "tool" and not row["tool_name"]:
-            row["tool_name"] = slug.replace("-", "_")
         if self._use_db():
             return self.db.create_skill_proposal(row)
         stored = {
@@ -118,8 +139,12 @@ def install_proposal(
     permissions: Any,
     proposal_id: str,
     main_agent: str | None = None,
+    allow: Callable[[str, str], None] | None = None,
 ) -> dict[str, Any]:
-    """Give the proposal to its agent, or to the main one when nobody is named."""
+    """Give the proposal to its agent, or to the main one when nobody is named.
+
+    `allow` adds the action to the list of what this agent may do, when the agent has such a list.
+    """
     row = store.get(proposal_id)
     if not row or row.get("status") != "pending":
         raise ProposalError("предложението не е намерено")
@@ -136,10 +161,11 @@ def install_proposal(
         permissions.save_settings(agent_id, {"skills": [*skills, slug]})
         store.resolve(proposal_id, "installed")
         return {"ok": True, "status": "installed", "skill_path": str(skill_path)}
-    tool_name = str(row.get("tool_name") or "")
-    if not tool_name:
-        raise ProposalError("липсва tool_name")
-    permissions.set_policy(tool_name, "always_allow", agent_id)
+    tool_name = _known_tool(str(row.get("tool_name") or ""))
+    if permissions.get_policy(tool_name, agent_id) != "always_allow":
+        permissions.set_policy(tool_name, _given(tool_name), agent_id)
+    if allow is not None:
+        allow(agent_id, tool_name)
     store.resolve(proposal_id, "installed")
     return {"ok": True, "status": "installed", "tool_name": tool_name}
 

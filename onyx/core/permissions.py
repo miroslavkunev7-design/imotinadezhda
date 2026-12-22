@@ -331,6 +331,11 @@ class PermissionStore:
         agent_id: str | None = None,
         conversation_id: str | None = None,
     ) -> dict[str, Any]:
+        for row in self.list_approvals("pending", agent_id):
+            same = row["tool_name"] == tool_name and str(row.get("agent_id") or "") == str(agent_id or "")
+            if same and str(row.get("conversation_id") or "") == str(conversation_id or "") and self.arguments_of(str(row["id"])) == arguments:
+                # Същото вече чака. Второ копие би значило, че с две одобрения ще се направи два пъти.
+                return row
         shown, sealed = self._seal(arguments)
         payload = {
             "tool_name": tool_name,

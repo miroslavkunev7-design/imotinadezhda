@@ -861,8 +861,8 @@ class ToolRegistry:
             result = {"ok": False, "tool": tool, "error": refused, "decision": "block"}
             self._audit(tool, args, result, decision="safety", agent_id=agent)
             return result
-        if not bypass_policy and self.permissions is not None:
-            decision = self._authorize(tool, args, agent, conversation_id, review)
+        if self.permissions is not None:
+            decision = self._authorize(tool, args, agent, conversation_id, review, agreed=bypass_policy)
             if decision is not None:
                 return decision
         timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
@@ -879,9 +879,18 @@ class ToolRegistry:
         return result
 
     def _authorize(
-        self, tool: str, args: dict[str, Any], agent_id: str | None, conversation_id: str | None = None, review: str | None = None
+        self,
+        tool: str,
+        args: dict[str, Any],
+        agent_id: str | None,
+        conversation_id: str | None = None,
+        review: str | None = None,
+        agreed: bool = False,
     ) -> dict[str, Any] | None:
-        """The rights of this agent. Every road ends here: the chat, a slash command, the API and a routine."""
+        """The rights of this agent. Every road ends here: the chat, a slash command, the API and a routine.
+
+        ``agreed``: the person has just approved this call. What was switched off in the meantime stays off.
+        """
         label = tool_label(tool)
         chosen = self.allowed_for(agent_id)
         if chosen and tool not in chosen:
@@ -890,6 +899,8 @@ class ToolRegistry:
         policy = self.plugins.judge(agent_id, args) if plugin_call else self.permissions.get_policy(tool, agent_id)
         if policy == "blocked":
             return self._refuse(tool, args, agent_id, f"„{label}“ е блокирано за този агент в правата му")
+        if agreed:
+            return None
         reason = "настроено е да пита всеки път" if self.permissions.choice(tool, agent_id) else "действието е по-рисково"
         if policy == "auto_review":
             risky, reason = (False, "") if plugin_call else classify_risk(tool, args)
@@ -1213,15 +1224,15 @@ class ToolRegistry:
             )
         if name == "manage_plugins":
             if self.plugins is None:
-                raise RuntimeError("липсва plugin store")
+                raise RuntimeError("тази възможност не е включена на сървъра")
             return await asyncio.to_thread(self.plugins.dispatch, args, call.agent_id)
         if name == "connector_action":
             if self.connectors is None:
-                raise RuntimeError("липсва connector store")
+                raise RuntimeError("тази възможност не е включена на сървъра")
             return await asyncio.to_thread(self.connectors.dispatch, args, call.agent_id)
         if name == "sync_data":
             if self.sync is None:
-                raise RuntimeError("липсва sync engine")
+                raise RuntimeError("тази възможност не е включена на сървъра")
             return await asyncio.to_thread(self.sync.dispatch, args, call.agent_id)
         raise RuntimeError(f"няма dispatcher за {name}")
 
@@ -1245,7 +1256,7 @@ class ToolRegistry:
 
     def _propose_skill_or_tool(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
         if self.proposals is None:
-            raise RuntimeError("липсва proposal store")
+            raise RuntimeError("тази възможност не е включена на сървъра")
         created = self.proposals.create(
             {
                 **args,

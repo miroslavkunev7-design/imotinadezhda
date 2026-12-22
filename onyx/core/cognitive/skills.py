@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from core.textmatch import stems
+
+FRONTMATTER = re.compile(r"---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", re.DOTALL)
 
 
 @dataclass
@@ -110,18 +113,24 @@ def skills_prompt(skills: list[Skill]) -> str:
 
 
 def _split_frontmatter(raw: str) -> tuple[dict[str, Any], str]:
-    if not raw.startswith("---"):
-        return {}, raw
-    parts = raw.split("---", 2)
-    if len(parts) < 3:
+    """The header between two lines of dashes. A list may be on one line or have a dash for each item."""
+    found = FRONTMATTER.match(raw)
+    if not found:
         return {}, raw
     meta: dict[str, Any] = {}
-    for line in parts[1].splitlines():
-        if ":" not in line:
-            continue
-        key, value = line.split(":", 1)
-        meta[key.strip()] = value.strip().strip("[]")
-    return meta, parts[2]
+    key = ""
+    for line in found.group(1).splitlines():
+        text = line.strip()
+        if text.startswith("- ") and key:
+            meta[key] = [*_as_list(meta[key]), text[2:].strip().strip("'\"")]
+        elif key and str(meta[key]).startswith("[") and not str(meta[key]).endswith("]"):
+            # Списък в скоби, продължен на следващия ред.
+            meta[key] += f" {text}"
+        elif ":" in text and not text.startswith("#"):
+            key, _, value = text.partition(":")
+            key = key.strip()
+            meta[key] = value.strip()
+    return meta, raw[found.end() :]
 
 
 def _as_list(value: Any) -> list[str]:
@@ -129,7 +138,7 @@ def _as_list(value: Any) -> list[str]:
         return []
     if isinstance(value, list):
         return [str(item).strip() for item in value if str(item).strip()]
-    text = str(value).strip()
+    text = str(value).strip().strip("[]")
     if not text:
         return []
     return [item.strip().strip("'\"") for item in text.split(",") if item.strip()]

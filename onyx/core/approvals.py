@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import PurePath
 from typing import Any
 
 from core.permissions import tool_label
@@ -16,8 +17,8 @@ def outcome_text(tool: str, result: dict[str, Any]) -> str:
     inner = payload.get("result") if isinstance(payload.get("result"), dict) else payload
     done = str(inner.get("done") or "").strip()
     text = f"{done[:1].upper()}{done[1:]}" if done else f"Готово: {tool_label(tool).lower()}"
-    if inner.get("title"):
-        text += f": „{inner['title']}“"
+    if name := inner.get("title") or PurePath(str(inner.get("filename") or inner.get("path") or "")).name:
+        text += f": „{name}“"
     if inner.get("to"):
         text += f", до {inner['to']}"
     if inner.get("when"):
