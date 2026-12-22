@@ -835,6 +835,17 @@ def test_the_tool_of_the_model_also_draws_and_hides_the_folder(work: Settings, t
     assert edited["ok"] and edited["result"]["path"].startswith("outputs/")
 
 
+def test_an_edited_photo_is_made_and_downloaded_through_the_api(client: TestClient, auth_header: dict[str, str], work: Settings) -> None:
+    path = _photo(work, "flat.png", (1200, 800))
+    asked = {"path": path, "action": "text", "text": "Продава се в София", "position": "долу вдясно"}
+    done = client.post("/api/tools/run", headers=auth_header, json={"name": "edit_image", "arguments": asked}).json()
+    assert done["ok"] and not done["result"]["path"].startswith("/")
+    got = client.get("/api/files/download", headers=auth_header, params={"path": done["result"]["path"]})
+    edited = Image.open(io.BytesIO(got.content)).convert("RGB")
+    box = ImageChops.difference(edited, Image.open(work.onyx_workspace_dir / path).convert("RGB")).getbbox()
+    assert edited.size == (1200, 800) and box and box[0] > 600 and box[1] > 400
+
+
 def test_a_job_counts_its_time() -> None:
     assert Job().left(5) == 5 and Job(0).left(5) == 0 and 0 < Job(3).left(5) <= 3
     assert video.VIDEO_SECONDS < 900
