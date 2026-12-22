@@ -13,11 +13,11 @@ import httpx
 from core.config import Settings
 
 
-# Qwen понякога вмъква китайски, японски или корейски знаци в български отговор.
 # Съобщение, подготвено от Onyx, а не написано от човека: спомени, страници, резултати.
 MATERIAL = "[Материал]"
 # Моделът понякога продължава, като преписва служебния блок. Там отговорът свършва.
 STOP = [MATERIAL]
+# Някои модели вмъкват китайски, японски или корейски знаци в български отговор.
 CJK_RETRIES = 3
 CJK = re.compile(
     "[\u1100-\u11ff\u2e80-\u2fdf\u3000-\u303f\u3040-\u30ff\u3100-\u31bf\u31f0-\u31ff"
@@ -138,6 +138,7 @@ class OllamaClient:
             "model": self.resolve_model(model),
             "messages": messages,
             "stream": False,
+            "think": False,
             "options": {"stop": STOP, **(options or {})},
         }
         if response_format:
@@ -204,6 +205,7 @@ class OllamaClient:
             "model": self.resolve_model(model),
             "messages": messages,
             "stream": True,
+            "think": False,
             "options": {"stop": STOP, **options},
         }
         async with httpx.AsyncClient(timeout=self.timeout) as client:

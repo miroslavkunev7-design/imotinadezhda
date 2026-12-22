@@ -709,7 +709,13 @@ class ToolRegistry:
 
         if self.automation_store is None:
             raise RuntimeError("липсва automation store")
-        routine = args.get("routine") or compile_nl_routine(str(args.get("text") or ""))
+        given = args.get("routine")
+        text = str(args.get("text") or "")
+        if isinstance(given, dict) and given.get("trigger_type"):
+            routine = given
+        else:
+            # Моделът понякога слага тук изречението или измислено име, а не готова рутина.
+            routine = compile_nl_routine(text or (given if isinstance(given, str) and " " in given else ""))
         created = self.automation_store.create_automation({**routine, "agent_id": call.agent_id})
         if self.automation_engine is not None and created.get("enabled"):
             self.automation_engine.schedule(created)
@@ -841,5 +847,15 @@ def parse_tool_calls(text: str) -> list[dict[str, Any]]:
         except json.JSONDecodeError:
             continue
         if isinstance(data, dict) and data.get("name"):
-            calls.append(data)
+            calls.append({**data, "arguments": _arguments(data.get("arguments"))})
     return calls
+
+
+def _arguments(value: Any) -> dict[str, Any]:
+    """Gemma sometimes writes the arguments as JSON inside a string."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError:
+            return {}
+    return value if isinstance(value, dict) else {}

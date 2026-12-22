@@ -354,6 +354,23 @@ def test_two_agents_can_have_the_same_routine(client, api, agents) -> None:
     assert len(set(slugs)) == 2
 
 
+def test_routine_written_the_way_gemma_writes_it(client, agents) -> None:
+    app = client.app
+    app.state.permissions.set_policy("create_automation", "always_allow", None)
+    said = "Напомняй ми всяка сутрин в 8:15 да си пия лекарството."
+    named = {"text": said, "routine": "daily_reminder_815_medicine"}
+    for arguments in (named, json.dumps(named, ensure_ascii=False), {"routine": said}, {"text": said, "routine": {"time": "8:15"}}):
+        line = "TOOL_CALL " + json.dumps({"name": "create_automation", "arguments": arguments}, ensure_ascii=False)
+        [result] = client.portal.call(lambda line=line: app.state.tools.run_from_text(line, agent_id=agents[0]))
+        assert result["ok"], result
+        row = app.state.automation_store.list_automations(agents[0])[0]
+        assert (row["trigger_type"], row["trigger_config"]) == ("cron", {"cron": "15 8 * * *"})
+    [result] = client.portal.call(
+        lambda: app.state.tools.run_from_text('TOOL_CALL {"name":"create_automation","arguments":{"routine":"daily"}}', agent_id=agents[0])
+    )
+    assert not result["ok"]
+
+
 # ---------------------------------------------------------------- SEC-9: a slow page
 
 

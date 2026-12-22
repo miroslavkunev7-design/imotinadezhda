@@ -45,6 +45,8 @@ def test_plain_answer_comes_through_whole(ollama) -> None:
     text = "Здравей!\n\n- първо  нещо\n- второ нещо\n\nКрай."
     assert ollama.collect("Здрасти", text) == text
     assert len(ollama.asked) == 1 and ollama.asked[0]["options"]["stop"] == ["[Материал]"]
+    # Модел, който може да мисли на глас, би мълчал минути преди първата дума.
+    assert ollama.asked[0]["think"] is False
 
 
 def test_sentence_is_finished_in_bulgarian(ollama) -> None:
