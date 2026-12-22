@@ -74,10 +74,10 @@ def find_problems(source: str, text: str, source_lang: str, target_lang: str, ow
     problems = []
     if missing := _missing_numbers(source, text, target_lang):
         listed = ", ".join(missing[:4])
-        problems.append(Problem("numbers", unit, f"липсват числата {listed}", f"числата {listed}", 2 + len(missing)))
+        problems.append(Problem("numbers", unit, f"липсват числата {listed}", _named(missing), 2 + len(missing)))
     elif extra := _new_numbers(source, text):
         listed = ", ".join(extra[:4])
-        problems.append(Problem("numbers", unit, f"числата {listed} ги няма в оригинала", f"числата {listed}", 2 + len(extra)))
+        problems.append(Problem("numbers", unit, f"числата {listed} ги няма в оригинала", _named(extra), 2 + len(extra)))
     for value in _missing_exact(source, text):
         problems.append(Problem("exact", unit, f"запази без промяна {value}", value))
     for name in _missing_names(source, text):
@@ -88,6 +88,10 @@ def find_problems(source: str, text: str, source_lang: str, target_lang: str, ow
     if _wrong_length(source, text, source_lang):
         problems.append(Problem("length", unit, f"преведи цялото {start}", f"дали е цял откъсът {start}", 3))
     return problems
+
+
+def _named(numbers: Sequence[str]) -> str:
+    return f"числото {numbers[0]}" if len(numbers) == 1 else f"числата {', '.join(numbers[:4])}"
 
 
 def _short(text: str, limit: int = 40) -> str:

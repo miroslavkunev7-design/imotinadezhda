@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
+from core.jobs import is_id
 from core.tools.languages import normalize_lang
 
 MAX_TERM = 120
@@ -166,6 +167,8 @@ class TermStore:
         return _public(current)
 
     def delete(self, agent_id: str, term_id: str) -> bool:
+        if not is_id(term_id):
+            return False
         if pool := self._pool():
             with pool.connection() as conn:
                 row = conn.execute(

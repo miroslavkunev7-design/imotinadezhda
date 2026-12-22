@@ -17,7 +17,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from core import progress
 
@@ -28,6 +28,7 @@ WAITING = ("queued", "running")
 MAX_WAITING = 10
 # Дотук работата на заден план отстъпва на чата; иначе при непрекъснат разговор тя никога не би свършила.
 MAX_STEP_ASIDE_SECONDS = 180
+RETRY_SECONDS = 5
 _COLUMNS = "id, agent_id, session_id, kind, status, title, arguments, progress, result, error, created_at, started_at, finished_at"
 
 
@@ -69,6 +70,8 @@ class JobStore:
         return dict(row)
 
     def get(self, job_id: str, agent_id: str | None) -> dict[str, Any] | None:
+        if not is_id(job_id):
+            return None
         if self._use_db:
             rows = self._query(
                 f"SELECT {_COLUMNS} FROM language_jobs WHERE id = %s AND agent_id IS NOT DISTINCT FROM %s", (str(job_id), agent_id)
@@ -113,6 +116,15 @@ class JobStore:
         for row in cut:
             row["status"] = "queued"
         return len(cut)
+
+
+def is_id(value: Any) -> bool:
+    """An id from an address in the browser may be anything; Postgres answers a broken one with an error."""
+    try:
+        UUID(str(value))
+    except ValueError:
+        return False
+    return True
 
 
 def _row(row: dict[str, Any]) -> dict[str, Any]:
@@ -206,7 +218,12 @@ class JobRunner:
     async def _work(self) -> None:
         while True:
             self._wake.clear()
-            job = await asyncio.to_thread(self.store.next)
+            try:
+                job = await asyncio.to_thread(self.store.next)
+            except Exception:  # noqa: BLE001 - базата може да се рестартира, а опашката трябва да продължи след нея
+                log.exception("опашката не се прочете")
+                await asyncio.sleep(RETRY_SECONDS)
+                continue
             if job is None:
                 await self._wake.wait()
                 continue

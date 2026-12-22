@@ -381,7 +381,9 @@ export function VoicePanel({ agent, onCall, callBusy }: { agent: Agent; onCall: 
   const server = useLoad(loadServer);
   const known = voices.data?.voices || [];
   const current = voices.data?.current || known[0]?.id || "";
-  const options = !current || known.some((voice) => voice.id === current) ? known : [{ id: current, label: current }, ...known];
+  // A voice that was chosen and later removed from the server keeps its place, but it is not offered as working.
+  const absent = known.length > 0 && Boolean(current) && !known.some((voice) => voice.id === current);
+  const options = absent ? [{ id: current, label: "Избраният преди глас вече липсва" }, ...known] : known;
 
   return (
     <Panel>
@@ -431,7 +433,7 @@ export function VoicePanel({ agent, onCall, callBusy }: { agent: Agent; onCall: 
               </button>
             </>
           ) : (
-            <p className="hint">На сървъра още няма инсталирани гласове.</p>
+            <p className="hint">На сървъра още няма инсталиран български глас.</p>
           )
         ) : null}
         {server.data?.tts?.ready && server.data.tts.fallback ? (
