@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import inspect
 import json
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from core.auto_learn import outside_query, private_free
 from core.llm import MATERIAL
+from core.reasoning import reflect_material
 from core.tools.registry import parse_tool_calls
 
 
@@ -49,8 +52,13 @@ class PlanActReflectLoop:
         excluded: set[str] | None = None,
         said: list[str] | None = None,
         plan_messages: list[dict[str, str]] | None = None,
+        reflect_check: Callable[[str], list[str] | Awaitable[list[str]]] | None = None,
     ) -> dict[str, Any]:
-        """The plan alone decides about tools. ``plan_messages`` is the same request without anything taken from the web."""
+        """The plan alone decides about tools. ``plan_messages`` is the same request without anything taken from the web.
+
+        ``reflect_check`` reads the draft and names its logical problems (it may be async); REFLECT gets them as one
+        extra message.
+        """
         reasoning: dict[str, Any] = {}
         try:
             plan = await self._step(
@@ -95,10 +103,18 @@ class PlanActReflectLoop:
             return await self._fallback(messages, model, include_reasoning, f"act_failed: {exc}", reasoning)
 
         try:
+            # Логическата проверка на черновата влиза като материал: моделът поправя, програмата не пренаписва.
+            problems = reflect_check(str(draft)) if reflect_check else []
+            if inspect.isawaitable(problems):
+                problems = await problems
+            if problems:
+                reasoning["logic"] = problems
+            notes = [{"role": "user", "content": f"{MATERIAL} {reflect_material(problems)}"}] if problems else []
             reflect_messages = [
                 *messages,
                 *facts,
                 {"role": "assistant", "content": str(draft)},
+                *notes,
                 {
                     "role": "user",
                     "content": (

@@ -3,15 +3,21 @@
 import asyncio
 import json
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from core.brain import StreamFilter, clean_reply, research_query, sounds_unsure
-from core.cognitive.turn import TurnRequest, build_messages
+from core.cognitive.turn import DATA_MARK, TurnRequest, _asked, build_messages
 from core.domain.import_intent import import_arguments
 from core.llm import MATERIAL, cjk_wanted, strip_cjk
 from core.memory.manager import worth_remembering
+from core.reasoning import LOGIC_RULES
+
+LOGIC_PROMPT = LOGIC_RULES.splitlines()[0]
+# Какво отговаря моделът на проверката на логиката, когато няма какво да каже.
+NOTHING = {"conditions": [], "violations": [], "contradictions": []}
 
 PAGE = {
     "url": "https://customs.bg/mita",
@@ -24,9 +30,12 @@ PAGE = {
 class Script:
     """Plays the local model. `answers` are used in order for the chat, the rest is recognised by its prompt."""
 
-    def __init__(self, llm, monkeypatch, *answers: str) -> None:
+    def __init__(self, llm, monkeypatch, *answers: str, logic: dict | str | None = None) -> None:
         self.answers = list(answers)
         self.prompts: list[list[dict[str, str]]] = []
+        # Проверката на логиката: какво връща моделът (JSON или суров текст) и какво е бил питан.
+        self.logic = logic
+        self.logic_prompts: list[list[dict[str, str]]] = []
         self.pause = 0.0
         monkeypatch.setattr(llm, "chat", self.chat)
         monkeypatch.setattr(llm, "chat_stream", self.chat_stream)
@@ -50,6 +59,9 @@ class Script:
             )
         if "Извлечи само устойчиви факти" in blob:
             return '{"memories":[{"category":"fact","content":"Живее в Габрово","importance":4}]}'
+        if LOGIC_PROMPT in blob:
+            self.logic_prompts.append(messages)
+            return self.logic if isinstance(self.logic, str) else json.dumps(self.logic or NOTHING, ensure_ascii=False)
         self.prompts.append(messages)
         return self.answers.pop(0) if self.answers else "Добре."
 
@@ -387,3 +399,238 @@ def test_finished_pdf_is_sent_as_its_own_event(client, auth_header, monkeypatch)
     monkeypatch.setattr(client.app.state.tools, "run_from_text", run)
     rows = events(client, auth_header, "Преведи този документ за банката")
     assert {"file": {"kind": "pdf", "name": "a-bg.pdf", "path": "outputs/a-bg.pdf"}} in rows
+
+
+BUDGET_80K = {"kind": "budget", "value": 80000, "unit": "EUR", "per": "total", "text": "до 80 000 евро", "relaxed": False}
+
+
+def logic(*conditions: dict, violations: list[dict] | None = None, contradictions: list[dict] | None = None) -> dict:
+    return {"conditions": list(conditions), "violations": violations or [], "contradictions": contradictions or []}
+
+
+def test_an_answer_that_breaks_the_stated_budget_ends_with_the_logic_check(client, auth_header, web, monkeypatch) -> None:
+    answer = "Намерих хубав двустаен в центъра за 85 000 €, построен 2010 г., тел. 0888 123 456."
+    script = Script(client.app.state.llm, monkeypatch, answer, logic=logic(BUDGET_80K, violations=[{"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000}]))
+    question = "Търся тристаен апартамент в Габрово до 80 000 евро."
+    reply = ask(client, auth_header, question)["reply"]
+    assert reply == answer + "\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)"
+    # Една допълнителна заявка, само с материала: указанието, думите на човека и отговорът, не целият чат.
+    assert len(script.logic_prompts) == 1 and len(script.prompts) == 1
+    [rules, material] = script.logic_prompts[0]
+    assert rules["content"] == LOGIC_RULES and material["content"] == f"Клиентът каза:\n{question}\n\nОтговорът:\n{answer}"
+    assert "\n".join(item["content"] for item in script.prompts[0]) not in material["content"]
+
+
+def test_a_sound_answer_gets_no_logic_block(client, auth_header, web, monkeypatch) -> None:
+    Script(client.app.state.llm, monkeypatch, "Има тристаен за 78 000 € с гараж.", logic=logic(BUDGET_80K, {"kind": "feature", "value": "гараж", "text": "с гараж", "relaxed": False}))
+    reply = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.")["reply"]
+    assert reply == "Има тристаен за 78 000 € с гараж."
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "това не е JSON {",
+        "{}",
+        '{"conditions": "до 80 000 евро", "violations": 5, "contradictions": null}',
+        json.dumps(logic(BUDGET_80K, violations=[{"condition": "до 80 000 евро", "answer_text": "95 000 €", "value": 95000}])),
+        json.dumps(logic(BUDGET_80K, violations=[{"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": "85000"}])),
+        json.dumps(logic({**BUDGET_80K, "value": "осемдесет хиляди"}, violations=[{"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000}])),
+        json.dumps(logic({**BUDGET_80K, "text": "до 70 000 евро", "value": 70000}, violations=[{"condition": "до 70 000 евро", "answer_text": "85 000 €", "value": 85000}])),
+        json.dumps(logic(BUDGET_80K, violations=[{"condition": "до 80 000 евро", "answer_text": 85000, "value": 85000}])),
+        json.dumps(logic(BUDGET_80K, contradictions=[{"quantity": "цената", "values": ["85 000 €", "95 000 €"], "same_item": True}])),
+    ],
+)
+def test_invalid_json_a_hallucinated_number_or_wrong_types_change_nothing(client, auth_header, web, monkeypatch, bad: str) -> None:
+    answer = "Намерих хубав двустаен в центъра за 85 000 €, построен 2010 г."
+    script = Script(client.app.state.llm, monkeypatch, answer, logic=bad)
+    reply = ask(client, auth_header, "Търся тристаен апартамент в Габрово до 80 000 евро.")["reply"]
+    assert reply == answer and len(script.logic_prompts) == 1
+
+
+def test_a_failing_check_call_never_reaches_the_person(client, auth_header, web, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "Двустаен за 85 000 €.")
+    original = script._next
+
+    def boom(messages):
+        if LOGIC_PROMPT in "\n".join(item["content"] for item in messages):
+            raise RuntimeError("моделът падна")
+        return original(messages)
+
+    monkeypatch.setattr(script, "_next", boom)
+    assert ask(client, auth_header, "Търся до 80 000 евро.")["reply"] == "Двустаен за 85 000 €."
+
+
+ORDINARY_CHAT = [
+    ("Здравей!", "Здравей! Как мога да помогна днес?"),
+    ("Добро утро, как си?", "Добро утро! Готов съм да помогна с имотите в Габрово."),
+    ("Какво да гледам при оглед на апартамент?", "Проверете дограмата, инсталациите, влагата по стените и документите за собственост."),
+    ("Да продавам ли сега или да изчакам пролетта?", "Бих изчакал до пролетта: цените растат с 5-7% годишно, а търсенето е най-силно през март и април."),
+    ("Опиши ми обявата за тристайния в Бичкиня", "Тристаен, жилищна площ 85 кв.м, обща площ 92 кв.м с общите части, 3-ти етаж от 5, тераса 8 кв.м, цена 78 000 €."),
+    ("Търся апартамент до 90 кв.м", "Жилищната площ е 85 кв.м, а застроената площ е 92 кв.м. Има мазе 6 кв.м."),
+    ("Търся апартамент до 90 кв.м", "Площта е 85 кв.м. Общата площ е 92 кв.м с общите части."),
+    ("Търся апартамент над 60 кв.м", "Чистата площ е 62 кв.м, а общата площ е 70 кв.м."),
+    ("Търся двустаен до 70 000 евро с гараж", "Имам два варианта: двустаен за 65 000 € без гараж и двустаен за 69 000 € с гараж."),
+    ("Търся двустаен до 70 000 евро с гараж", "Двустаен за 65 000 € без гараж, или друг за 69 000 € с гараж."),
+    ("Търся двустаен до 70 000 евро с гараж", "Този няма гараж, но съседният вариант има."),
+    ("Търся апартамент до 80 000 евро", "Имам двустаен за 65 000 € в центъра и тристаен за 78 000 € в Бичкиня, и двата с асансьор."),
+    ("Какви са условията за ипотека?", "Банките финансират до 85% от стойността, лихвата е около 2.5-2.9%, срокът е до 30 години, а месечната вноска при 60 000 € за 25 години е около 270 €."),
+    ("Търся кредит до 100 000 евро", "При кредит от 100 000 € за 25 години общата върната сума е около 140 000 €, а вноската е 470 € на месец."),
+    ("Търся апартамент до 80 000 евро", "ДСК отпуска кредит до 150 000 € при самоучастие 20%. Апартаментът струва 78 000 €."),
+    ("Търся апартамент до 80 000 евро", "Има и тристаен за 95 000 €, ако сте склонни да надвишите бюджета."),
+    ("Търся апартамент до 80 000 евро", "Апартаментът е продаден през 2019 г. за 95 000 €, сега собственикът иска 78 000 €."),
+    ("Търся до 80 000 евро", "Банката дава максимум 85 000 €, имотът е 79 000 €."),
+    ("Търся до 80 000 евро", "Общо върнатата сума ще е около 100 200 €."),
+    ("Търся до 80 000 евро", "Банката би ви дала 85 000 €, но имотът е 78 000 €."),
+    ("Дай ми телефона на собственика", "Телефонът на собственика е 0888 123 456, а на агенцията 066 80 12 34."),
+    ("Какво ми трябва за договора?", "За предварителния договор ви трябват лична карта и ЕГН (напр. 8501011234), а за нотариуса и удостоверение за семейно положение."),
+    ("Кои обяви са подходящи?", "Подходящи са обява № 48213 и обява 48377, и двете в центъра."),
+    ("Търся до 15 000 евро", "BMW 320d от 2015 г., Euro 5, 180 000 км, цена 12 500 €. Има и Audi A4 2.0 TDI за 13 900 €."),
+    ("Кога е огледът?", "Огледът е на 23.12 в 14:30 ч., на ул. Орловска 15."),
+    ("до 15 март", "Огледът е утре в 10.30 ч. Данъкът за имота се плаща до 30 април."),
+    ("Търся до 15 март", "Обявата е публикувана на 20 декември 2025 г., а сградата е построена през 2010 г."),
+    ("Търся тристаен до 80 000 евро, до 15 март", "Тристаен за 78 000 €, готов за нанасяне на 1 март. Комисионата е 3%, лихвата по кредита 2.5%."),
+    ("Опиши обявата.", "Цената е 1 250 €/кв.м, което е с 8% над средното за района."),
+    ("Търся апартамент до 90 000 евро", "Цената е 1 200 € на кв.м, или общо 84 000 € за 70 кв.м."),
+    ("Търся до 80 000 евро", "Цената е 1 000 €/кв.м. Цената е 75 000 €."),
+    ("Търся апартамент под наем", "Цената на наема е 400 € на месец. Цената на имота при покупка е 80 000 €."),
+    ("Търся наем до 500 евро", "Наемът е 480 €, а подобен се продава за 85 000 €."),
+    ("наем до 500 евро на месец", "Наемът е 450 € на месец плюс около 100 € режийни. Депозитът е 900 €."),
+    ("Търся апартамент до 80 000 евро, поне 3 стаи", "Тристайният за 78 000 € е с 2 спални и дневна, 85 кв.м, на 4-ти етаж."),
+    ("Търся поне 3 стаи", "Двустаен с гараж, тристаен за 90 000 €."),
+    ("Апартамент или къща?", "Зависи от бюджета: двустайните апартаменти в Габрово са около 60 000 €, а къщите в околните села от 30 000 € нагоре."),
+    ("Търся до 80 000 евро", "Средната цена на тристаен в Габрово е около 95 000 €, но има оферти и под 80 000 €."),
+    ("Търся с гараж", "Гаражът не е включен в цената, но може да се купи отделно за 8 000 €."),
+    ("Какво стана с огледа вчера?", "Вчера огледахме два имота: единият беше на 2-ри етаж с тераса, другият на 5-ти етаж без асансьор."),
+    ("Какво стана с ремонта?", "Ремонтът струваше 12 000 € и приключи миналия месец."),
+    ("Търся апартамент над 70 кв.м с тераса", "Тристаен 72 кв.м с тераса 12 кв.м и мазе 4 кв.м, цена 80 000 €."),
+    ("Да купя ли двустайния за 65 000 € или тристайния за 72 000 €?", "Бих взел тристайния: разликата е 7 000 €, а цената на квадрат е по-ниска."),
+    ("Търся апартамент до 80 000 евро", "Таксата за нотариуса е около 1 100 €, данъкът за придобиване е 3%, тоест 2 340 €."),
+    ("Обобщи сроковете.", "Срокът за нанасяне е 15 март, а срокът за плащане е 30 април."),
+    ("Обобщи сроковете.", "Срокът е 15 март. Срокът за плащане е 30 април."),
+    ("Обобщи сроковете.", "Срокът за оглед е 10 януари, срокът за сделка е 20 февруари."),
+    ("Търся до 15 март", "Срокът за плащане на данъка изтича на 30 април, а имотът е готов за нанасяне веднага."),
+    ("Опиши обявата.", "Площта е 72 кв.м по документи, а реално площта е 70 кв.м."),
+    ("Бюджетът ми е около 80 000 евро.", "Тристаен за 83 000 €."),
+    ("Търся апартамент", "Апартаментът е на 3-ти етаж. Етажът е последен, със самостоятелен таван."),
+]
+
+
+@pytest.mark.parametrize(("question", "answer"), ORDINARY_CHAT)
+def test_ordinary_agency_chat_leaves_the_reply_unchanged(client, auth_header, web, monkeypatch, question: str, answer: str) -> None:
+    """Either the gate is quiet (no extra model call) or the model says there is nothing, and the reply is the answer itself."""
+    script = Script(client.app.state.llm, monkeypatch, answer)
+    reply = ask(client, auth_header, question)["reply"]
+    assert reply == answer
+    assert len(script.prompts) == 1 and len(script.logic_prompts) <= 1
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("Здравей!", "Здравей! Как мога да помогна днес?"),
+        ("Дай ми телефона на собственика", "Телефонът на собственика е 0888 123 456, а на агенцията 066 80 12 34."),
+        ("Какво стана с ремонта?", "Ремонтът струваше 12 000 € и приключи миналия месец."),
+        ("Обобщи сроковете.", "Срокът за нанасяне е 15 март, а срокът за плащане е 30 април."),
+        ("Обобщи сроковете.", "Срокът е 15 март. Срокът за плащане е 30 април."),
+        ("Обобщи ми условията по обявата.", "Цената на наема е 400 €. Цената на имота е 80 000 €."),
+        ("Кога е огледът?", "Огледът е на 23.12 в 14:30 ч., на ул. Орловска 15."),
+    ],
+)
+def test_a_quiet_gate_means_no_extra_model_call(client, auth_header, web, monkeypatch, question: str, answer: str) -> None:
+    script = Script(client.app.state.llm, monkeypatch, answer)
+    assert ask(client, auth_header, question)["reply"] == answer
+    assert script.logic_prompts == []
+
+
+def test_a_relaxed_budget_is_dropped_even_when_the_model_still_reports_the_violation(client, auth_header, web, monkeypatch) -> None:
+    answer = "Тристаен за 120 000 € в Лозенец."
+    script = Script(
+        client.app.state.llm,
+        monkeypatch,
+        "Добре, търся.",
+        answer,
+        logic=logic({**BUDGET_80K, "relaxed": True}, violations=[{"condition": "до 80 000 евро", "answer_text": "120 000 €", "value": 120000}]),
+    )
+    first = ask(client, auth_header, "Търся до 80 000 евро.")
+    body = ask(client, auth_header, "Покажи ми и по-скъпи варианти.", session_id=first["session_id"])
+    assert body["reply"] == answer
+    # Моделът вижда и двете съобщения на човека, за да прецени отмяната.
+    material = script.logic_prompts[-1][-1]["content"]
+    assert "Търся до 80 000 евро." in material and "Покажи ми и по-скъпи варианти." in material
+
+
+def test_the_per_square_metre_line_keeps_its_unit(client, auth_header, web, monkeypatch) -> None:
+    condition = {"kind": "budget", "value": 1500, "unit": "EUR", "per": "sqm", "text": "до 1 500 евро на кв.м", "relaxed": False}
+    Script(client.app.state.llm, monkeypatch, "Цената е 1 600 €/кв.м.", logic=logic(condition, violations=[{"condition": "до 1 500 евро на кв.м", "answer_text": "1 600 €/кв.м", "value": 1600}]))
+    reply = ask(client, auth_header, "Търся до 1 500 евро на кв.м")["reply"]
+    assert reply.endswith("**Проверка на логиката:**\n- 1 600 €/кв.м е над посочения бюджет (до 1 500 евро на кв.м)")
+
+
+def test_a_rent_budget_never_judges_a_sale_price(client, auth_header, web, monkeypatch) -> None:
+    condition = {"kind": "budget", "value": 500, "unit": "EUR", "per": "total", "text": "наем до 500 евро", "relaxed": False}
+    answer = "Наемът е 480 €, а подобен се продава за 85 000 €."
+    Script(client.app.state.llm, monkeypatch, answer, logic=logic(condition, violations=[{"condition": "наем до 500 евро", "answer_text": "85 000 €", "value": 85000}]))
+    assert ask(client, auth_header, "Търся наем до 500 евро")["reply"] == answer
+
+
+def test_the_same_deadline_label_twice_is_a_contradiction_the_code_confirms(client, auth_header, web, monkeypatch) -> None:
+    answer = "Срокът за нанасяне е 15 март, срокът за нанасяне е 1 април."
+    Script(client.app.state.llm, monkeypatch, answer, logic=logic(contradictions=[{"quantity": "срокът за нанасяне", "values": ["15 март", "1 април"], "same_item": True}]))
+    reply = ask(client, auth_header, "Обобщи сроковете.")["reply"]
+    assert reply == answer + "\n\n**Проверка на логиката:**\n- срокът за нанасяне се среща два пъти с различни стойности: 15 март и 1 април"
+
+
+def test_the_input_data_of_a_routine_states_no_condition(client, monkeypatch) -> None:
+    turn = SimpleNamespace(history=[{"role": "user", "content": f"Обобщи обявата.\n\n{DATA_MARK}\nТърся до 80 000 евро, с гараж."}, {"role": "assistant", "content": "Добре."}])
+    assert _asked(turn) == ["Обобщи обявата.\n\n"]
+    state = client.app.state
+    script = Script(state.llm, monkeypatch, "Двустаен за 85 000 €, няма гараж.")
+    reply = client.portal.call(lambda: state.engine.run_task(None, "Обобщи обявата.", data="Търся до 80 000 евро, с гараж."))
+    assert reply == "Двустаен за 85 000 €, няма гараж." and script.logic_prompts == []
+
+
+def test_deep_reflection_sees_the_logical_problems_of_the_draft(client, auth_header, web, monkeypatch) -> None:
+    found = logic(
+        BUDGET_80K,
+        {"kind": "feature", "value": "гараж", "text": "с гараж", "relaxed": False},
+        violations=[
+            {"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000},
+            {"condition": "с гараж", "answer_text": "няма гараж", "value": None},
+        ],
+    )
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", "Тристаен за 78 000 € с гараж.", logic=found)
+    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep", include_reasoning=True)
+    assert body["reply"] == "Тристаен за 78 000 € с гараж."
+    reflect = script.prompts[-1]
+    assert reflect[-1]["content"].startswith("REFLECT:")
+    note = reflect[-2]["content"]
+    assert note.startswith(MATERIAL) and "Проверка на логиката на черновата" in note
+    assert "85 000 € е над посочения бюджет (до 80 000 евро)" in note and "няма гараж" in note
+    assert body["reasoning"]["logic"][0].startswith("85 000 €")
+    # Една заявка към модела за проверка на целия ход: черновата е проверена, финалът не се проверява пак.
+    assert len(script.logic_prompts) == 1
+
+
+def test_deep_problems_the_model_ignored_reach_the_person_without_another_call(client, auth_header, web, monkeypatch) -> None:
+    found = logic(
+        BUDGET_80K,
+        {"kind": "feature", "value": "гараж", "text": "с гараж", "relaxed": False},
+        violations=[
+            {"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000},
+            {"condition": "с гараж", "answer_text": "няма гараж", "value": None},
+        ],
+    )
+    final = "Двустаен за 85 000 €, за съжаление няма гараж."
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", final, logic=found)
+    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep", include_reasoning=True)
+    assert body["reply"] == final + (
+        "\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)"
+        "\n- в отговора няма гараж, а това е задължително условие (с гараж)"
+    )
+    # Финалът, който поправи само едното, носи само другото; и пак без второ извикване на модела.
+    assert len(script.logic_prompts) == 1
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", "Двустаен за 85 000 € с гараж.", logic=found)
+    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep")
+    assert body["reply"] == "Двустаен за 85 000 € с гараж.\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)"
+    assert len(script.logic_prompts) == 1
