@@ -795,6 +795,61 @@ class Database:
             ).fetchone()
         return bool(row)
 
+    def create_visual_card(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO visual_cards (conversation_id, card_type, topic, payload)
+                VALUES (%s, %s, %s, %s::jsonb)
+                RETURNING id, conversation_id, card_type, topic, payload, created_at, updated_at
+                """,
+                (
+                    payload.get("conversation_id"),
+                    payload["card_type"],
+                    payload["topic"],
+                    json.dumps(payload["payload"], ensure_ascii=False),
+                ),
+            ).fetchone()
+        return dict(row)
+
+    def list_visual_cards(self, conversation_id: str | None = None) -> list[dict[str, Any]]:
+        query = """
+            SELECT id, conversation_id, card_type, topic, payload, created_at, updated_at
+            FROM visual_cards
+        """
+        params: tuple[Any, ...] = ()
+        if conversation_id:
+            query += " WHERE conversation_id = %s"
+            params = (conversation_id,)
+        query += " ORDER BY created_at DESC"
+        with self.pool.connection() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_visual_card(self, card_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, conversation_id, card_type, topic, payload, created_at, updated_at
+                FROM visual_cards WHERE id = %s
+                """,
+                (card_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def update_visual_card(self, card_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                UPDATE visual_cards
+                SET payload = %s::jsonb, updated_at = now()
+                WHERE id = %s
+                RETURNING id, conversation_id, card_type, topic, payload, created_at, updated_at
+                """,
+                (json.dumps(payload, ensure_ascii=False), card_id),
+            ).fetchone()
+        return dict(row) if row else None
+
     def schema_report(self) -> dict[str, Any]:
         with self.pool.connection() as conn:
             tables = conn.execute(

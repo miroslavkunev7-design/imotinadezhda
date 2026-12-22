@@ -2,14 +2,16 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Room, RoomEvent } from "livekit-client";
 import { Agent, api, streamChat } from "./api";
 import AgentConfig from "./AgentConfig";
+import VisualCard, { VisualCardRecord } from "./VisualCard";
 
-type Screen = "chat" | "memory" | "automations" | "system" | "notices";
+type Screen = "chat" | "memory" | "automations" | "system" | "notices" | "cards";
 
 type ChatLine = {
   role: "user" | "assistant";
   text: string;
   reasoning?: unknown;
   tools?: unknown;
+  card?: VisualCardRecord;
 };
 
 const SCREENS: { id: Screen; label: string }[] = [
@@ -18,6 +20,7 @@ const SCREENS: { id: Screen; label: string }[] = [
   { id: "automations", label: "Автоматизации" },
   { id: "system", label: "Система" },
   { id: "notices", label: "Известия" },
+  { id: "cards", label: "Карти / Планове" },
 ];
 
 export default function App() {
@@ -45,6 +48,7 @@ export default function App() {
   const [notices, setNotices] = useState<Array<Record<string, unknown>>>([]);
   const [watchdog, setWatchdog] = useState<Record<string, unknown> | null>(null);
   const [configAgent, setConfigAgent] = useState<Agent | null>(null);
+  const [cards, setCards] = useState<VisualCardRecord[]>([]);
   const [newAgentName, setNewAgentName] = useState("");
   const [recording, setRecording] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -127,6 +131,25 @@ export default function App() {
     setBusy(true);
     setLines((current) => [...current, { role: "user", text: message }, { role: "assistant", text: "" }]);
     try {
+      if (message.toLowerCase().startsWith("/graphics-card")) {
+        const data = (await api("/api/chat", {
+          method: "POST",
+          body: JSON.stringify({
+            message,
+            session_id: sessionId,
+            agent_id: activeAgent.id,
+            stream: false,
+          }),
+        })) as { reply: string; session_id: string; visual_card?: VisualCardRecord };
+        setSessionId(data.session_id);
+        setLines((current) => {
+          const next = [...current];
+          next[next.length - 1] = { role: "assistant", text: data.reply, card: data.visual_card };
+          return next;
+        });
+        if (data.visual_card) setCards((current) => [data.visual_card!, ...current]);
+        return;
+      }
       await streamChat(
         {
           message,
@@ -349,6 +372,11 @@ export default function App() {
     if (screen === "automations") loadAutomations().catch((err: Error) => setError(err.message));
     if (screen === "system") loadStats().catch((err: Error) => setError(err.message));
     if (screen === "notices") loadNotices().catch((err: Error) => setError(err.message));
+    if (screen === "cards") {
+      api("/api/visual-cards")
+        .then((data) => setCards((data as { cards: VisualCardRecord[] }).cards))
+        .catch((err: Error) => setError(err.message));
+    }
   }, [screen, authed]);
 
   if (!ready) {
@@ -511,6 +539,15 @@ export default function App() {
                       <pre className="mt-1 overflow-x-auto whitespace-pre-wrap">{JSON.stringify(line.tools, null, 2)}</pre>
                     </details>
                   ) : null}
+                  {line.card ? (
+                    <VisualCard
+                      card={line.card}
+                      onChange={(next) => {
+                        setLines((current) => current.map((item) => (item.card?.id === next.id ? { ...item, card: next } : item)));
+                        setCards((current) => current.map((item) => (item.id === next.id ? next : item)));
+                      }}
+                    />
+                  ) : null}
                   {line.role === "assistant" && line.text ? (
                     <button
                       onClick={() => speakText(line.text).catch((err: Error) => setError(err.message))}
@@ -530,6 +567,15 @@ export default function App() {
                   className="min-w-0 flex-1 rounded-xl border border-white/10 bg-onyx-900 px-3 py-3"
                   placeholder="Пиши на избрания агент…"
                 />
+                {draft.startsWith("/") || draft === "" ? (
+                  <button
+                    type="button"
+                    onClick={() => setDraft("/graphics-card ")}
+                    className="rounded-xl bg-onyx-800 px-3 py-3 text-xs text-onyx-accent"
+                  >
+                    /graphics-card
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => (recording ? stopRecording() : startRecording().catch((err: Error) => setError(err.message)))}
@@ -620,6 +666,19 @@ export default function App() {
               Обнови
             </button>
             <pre className="overflow-x-auto rounded-xl bg-onyx-800 p-3 text-xs">{JSON.stringify(stats, null, 2)}</pre>
+          </section>
+        ) : null}
+
+        {screen === "cards" ? (
+          <section className="space-y-3 overflow-y-auto p-4">
+            {cards.length === 0 ? <p className="text-sm text-slate-400">Няма записани карти. Ползвай /graphics-card в чата.</p> : null}
+            {cards.map((card) => (
+              <VisualCard
+                key={card.id}
+                card={card}
+                onChange={(next) => setCards((current) => current.map((item) => (item.id === next.id ? next : item)))}
+              />
+            ))}
           </section>
         ) : null}
 

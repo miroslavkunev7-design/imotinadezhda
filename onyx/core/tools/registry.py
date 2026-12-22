@@ -169,6 +169,20 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "render_visual_card": {
+        "name": "render_visual_card",
+        "description": "Създава локална визуална карта или план за Studio.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "topic": {"type": "string"},
+                "card_type": {"type": "string"},
+                "conversation_id": {"type": "string"},
+                "payload": {"type": "object"},
+            },
+        },
+    },
     "manage_automation": {
         "name": "manage_automation",
         "description": "Пуска, паузира, обновява или трие автоматизация.",
@@ -198,6 +212,7 @@ class ToolRegistry:
         automation_runner: Any | None = None,
         automation_engine: Any | None = None,
         permissions: Any | None = None,
+        visual_cards: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -208,6 +223,7 @@ class ToolRegistry:
         self.automation_runner = automation_runner
         self.automation_engine = automation_engine
         self.permissions = permissions
+        self.visual_cards = visual_cards
         self.current_agent_id: str | None = None
 
     def ensure_workspace(self) -> None:
@@ -404,11 +420,36 @@ class ToolRegistry:
                 output_name=args.get("output_name"),
                 runner=self.image_runner,
             )
+        if name == "render_visual_card":
+            return self._render_visual_card(args)
         if name == "create_automation":
             return self._create_automation(args)
         if name == "manage_automation":
             return await self._manage_automation(args)
         raise RuntimeError(f"няма dispatcher за {name}")
+
+    def _render_visual_card(self, args: dict[str, Any]) -> dict[str, Any]:
+        from core.visual_cards import VisualCardError, build_card, validate_card
+
+        if self.visual_cards is None:
+            raise RuntimeError("липсва visual card store")
+        try:
+            payload = args.get("payload") or build_card(
+                str(args.get("topic") or "Onyx план"),
+                str(args.get("card_type") or "composite"),
+            )
+            card = validate_card(payload) if args.get("payload") else payload
+        except VisualCardError as exc:
+            raise RuntimeError(str(exc)) from exc
+        stored = self.visual_cards.create(
+            card,
+            conversation_id=str(args["conversation_id"]) if args.get("conversation_id") else None,
+            topic=str(args.get("topic") or card.get("title") or "карта"),
+        )
+        return {
+            key: (value.isoformat() if hasattr(value, "isoformat") else str(value) if key in {"id", "conversation_id"} and value is not None else value)
+            for key, value in stored.items()
+        }
 
     def _create_automation(self, args: dict[str, Any]) -> dict[str, Any]:
         from core.automation.nl_compiler import compile_nl_routine
