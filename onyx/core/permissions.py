@@ -29,6 +29,8 @@ TOOL_META: dict[str, dict[str, str]] = {
     "apply_letterhead_pdf": {"category": "files", "risk": "low"},
     "propose_skill_or_tool": {"category": "skills", "risk": "low"},
     "render_visual_card": {"category": "studio", "risk": "low"},
+    "computer_navigate": {"category": "computer", "risk": "medium"},
+    "browse_platform": {"category": "computer", "risk": "medium"},
 }
 
 RISKY_PATTERN = re.compile(

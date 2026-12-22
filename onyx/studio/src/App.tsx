@@ -4,7 +4,7 @@ import { Agent, api, streamChat } from "./api";
 import AgentConfig from "./AgentConfig";
 import VisualCard, { VisualCardRecord } from "./VisualCard";
 
-type Screen = "chat" | "memory" | "automations" | "system" | "notices" | "cards";
+type Screen = "chat" | "memory" | "automations" | "system" | "notices" | "cards" | "computer";
 
 type SkillProposal = {
   id: string;
@@ -15,6 +15,7 @@ type SkillProposal = {
   tool_name?: string | null;
   status?: string;
 };
+
 
 type ChatLine = {
   role: "user" | "assistant";
@@ -36,6 +37,7 @@ const SCREENS: { id: Screen; label: string }[] = [
   { id: "system", label: "Система" },
   { id: "notices", label: "Известия" },
   { id: "cards", label: "Карти / Планове" },
+  { id: "computer", label: "Компютър" },
 ];
 
 function PdfCard({
@@ -104,6 +106,10 @@ export default function App() {
   const [watchdog, setWatchdog] = useState<Record<string, unknown> | null>(null);
   const [configAgent, setConfigAgent] = useState<Agent | null>(null);
   const [cards, setCards] = useState<VisualCardRecord[]>([]);
+  const [computerStatus, setComputerStatus] = useState<Record<string, unknown> | null>(null);
+  const [computerHistory, setComputerHistory] = useState<Array<Record<string, unknown>>>([]);
+  const [computerUrl, setComputerUrl] = useState("https://www.mobile.bg");
+  const [computerShot, setComputerShot] = useState<string>("");
   const [newAgentName, setNewAgentName] = useState("");
   const [recording, setRecording] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -471,6 +477,20 @@ export default function App() {
     setStats(data);
   }
 
+  async function loadComputer() {
+    const status = (await api("/api/computer/status")) as Record<string, unknown>;
+    const history = (await api("/api/computer/history")) as { history: Array<Record<string, unknown>> };
+    setComputerStatus(status);
+    setComputerHistory(history.history || []);
+    if (status.latest_screenshot) {
+      const response = await fetch("/api/computer/screenshot", { credentials: "include" });
+      if (response.ok) {
+        const blob = await response.blob();
+        setComputerShot(URL.createObjectURL(blob));
+      }
+    }
+  }
+
   async function loadNotices() {
     const data = (await api("/api/notifications")) as { notifications: Array<Record<string, unknown>> };
     setNotices(data.notifications);
@@ -489,6 +509,7 @@ export default function App() {
         .then((data) => setCards((data as { cards: VisualCardRecord[] }).cards))
         .catch((err: Error) => setError(err.message));
     }
+    if (screen === "computer") loadComputer().catch((err: Error) => setError(err.message));
   }, [screen, authed]);
 
   if (!ready) {
@@ -871,6 +892,45 @@ export default function App() {
                 onChange={(next) => setCards((current) => current.map((item) => (item.id === next.id ? next : item)))}
               />
             ))}
+          </section>
+        ) : null}
+
+        {screen === "computer" ? (
+          <section className="space-y-3 p-4">
+            <div className="rounded-xl bg-onyx-900 p-3 text-sm">
+              <p>Статус: {computerStatus?.active ? "активен" : "спрян"}</p>
+              <p>URL: {String(computerStatus?.url || "няма")}</p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input value={computerUrl} onChange={(event) => setComputerUrl(event.target.value)} className="flex-1 rounded-xl bg-onyx-800 px-3 py-2" />
+              <button
+                onClick={() =>
+                  api("/api/computer/navigate", { method: "POST", body: JSON.stringify({ url: computerUrl }) })
+                    .then(loadComputer)
+                    .catch((err: Error) => setError(err.message))
+                }
+                className="rounded-xl bg-onyx-accent px-3 py-2 text-onyx-950"
+              >
+                Навигирай
+              </button>
+              <button onClick={() => loadComputer().catch((err: Error) => setError(err.message))} className="rounded-xl bg-onyx-700 px-3 py-2">
+                Обнови снимката
+              </button>
+              <button
+                onClick={() => api("/api/computer/stop", { method: "POST" }).then(loadComputer).catch((err: Error) => setError(err.message))}
+                className="rounded-xl bg-onyx-800 px-3 py-2"
+              >
+                Спри
+              </button>
+            </div>
+            {computerShot ? <img src={computerShot} alt="Последна снимка от компютъра" className="max-h-80 rounded-xl border border-white/10" /> : null}
+            <ul className="space-y-2 text-sm">
+              {computerHistory.map((item, index) => (
+                <li key={index} className="rounded-xl bg-onyx-800 px-3 py-2">
+                  {String(item.action)}
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
 

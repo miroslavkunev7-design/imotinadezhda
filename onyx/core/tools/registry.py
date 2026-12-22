@@ -211,6 +211,26 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "computer_navigate": {
+        "name": "computer_navigate",
+        "description": "Отваря публичен URL в локалния виртуален компютър.",
+        "timeout_seconds": 30,
+        "parameters": {
+            "type": "object",
+            "required": ["url"],
+            "properties": {"url": {"type": "string"}},
+        },
+    },
+    "browse_platform": {
+        "name": "browse_platform",
+        "description": "Автономно разглежда автомобилна или търгова платформа с лимит на стъпки.",
+        "timeout_seconds": 45,
+        "parameters": {
+            "type": "object",
+            "required": ["url"],
+            "properties": {"url": {"type": "string"}, "steps": {"type": "integer"}},
+        },
+    },
     "manage_automation": {
         "name": "manage_automation",
         "description": "Пуска, паузира, обновява или трие автоматизация.",
@@ -259,6 +279,7 @@ class ToolRegistry:
         permissions: Any | None = None,
         proposals: Any | None = None,
         visual_cards: Any | None = None,
+        computer: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -271,6 +292,7 @@ class ToolRegistry:
         self.permissions = permissions
         self.proposals = proposals
         self.visual_cards = visual_cards
+        self.computer = computer
         self.current_agent_id: str | None = None
         self.current_conversation_id: str | None = None
         self.last_proposal: dict[str, Any] | None = None
@@ -505,6 +527,14 @@ class ToolRegistry:
             return await self._manage_automation(args)
         if name == "propose_skill_or_tool":
             return self._propose_skill_or_tool(args)
+        if name == "computer_navigate":
+            if self.computer is None:
+                raise RuntimeError("липсва локален компютър")
+            return self.computer.navigate(str(args.get("url") or ""))
+        if name == "browse_platform":
+            if self.computer is None:
+                raise RuntimeError("липсва локален компютър")
+            return self.computer.browse_platform(str(args.get("url") or ""), int(args.get("steps") or 3))
         raise RuntimeError(f"няма dispatcher за {name}")
 
     def _propose_skill_or_tool(self, args: dict[str, Any]) -> dict[str, Any]:

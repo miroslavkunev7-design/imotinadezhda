@@ -34,7 +34,10 @@ from core.memory.manager import MemoryManager
 from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
+from core.car_import import calculate_turnkey_import
+from core.computer.session import ComputerError, ComputerRuntime
 from core.domain.auto_import import analyze_listing, listing_context
+from core.tools.ssrf import SSRFError
 from core.domain.property_auctions import PropertyWatchStore, auction_prompt, extract_auction, remind_due_auctions
 from core.permissions import PRESETS, PermissionStore
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, workspace_skills_dir
@@ -195,6 +198,7 @@ def create_app(
     agent_store: AgentStore | None = None,
     stt: SpeechToText | None = None,
     tts: TextToSpeech | None = None,
+    computer: ComputerRuntime | None = None,
     start_scheduler: bool = True,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -226,9 +230,11 @@ def create_app(
         proposals=proposals,
         visual_cards=visual_cards,
     )
+    computer = computer or ComputerRuntime(settings)
     tools.permissions = permissions
     tools.proposals = proposals
     tools.visual_cards = visual_cards
+    tools.computer = computer
     automation_runner.tools = tools
     loop = loop or PlanActReflectLoop(llm, tools=tools)
     automation_runner.loop = loop
@@ -280,6 +286,7 @@ def create_app(
     app.state.visual_cards = visual_cards
     app.state.teachings = teachings
     app.state.watches = watches
+    app.state.computer = computer
     app.state.auth = auth
 
     def require_auth(
@@ -386,6 +393,40 @@ def create_app(
             return await tools.run(body.name, body.arguments, agent_id=str(body.agent_id) if body.agent_id else None)
         finally:
             tools.current_agent_id = previous
+
+    @app.get("/api/computer/status", dependencies=[Depends(require_auth)])
+    async def computer_status() -> dict[str, Any]:
+        return computer.status()
+
+    @app.post("/api/computer/navigate", dependencies=[Depends(require_auth)])
+    async def computer_navigate(body: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return computer.navigate(str(body.get("url") or ""))
+        except (SSRFError, ComputerError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/computer/action", dependencies=[Depends(require_auth)])
+    async def computer_action(body: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return computer.action(str(body.get("action") or ""), body)
+        except (SSRFError, ComputerError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/computer/screenshot", dependencies=[Depends(require_auth)])
+    async def computer_screenshot(name: str | None = None) -> FileResponse:
+        try:
+            path = computer.screenshot_path(name)
+        except ComputerError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return FileResponse(path)
+
+    @app.post("/api/computer/stop", dependencies=[Depends(require_auth)])
+    async def computer_stop() -> dict[str, Any]:
+        return computer.stop()
+
+    @app.get("/api/computer/history", dependencies=[Depends(require_auth)])
+    async def computer_history() -> dict[str, Any]:
+        return {"ok": True, "history": computer.history}
 
     @app.get("/api/system/stats", dependencies=[Depends(require_auth)])
     async def stats() -> dict[str, Any]:
@@ -948,8 +989,25 @@ def create_app(
         domain_bits = []
         url_match = re.search(r"https?://\S+", body.message)
         if url_match:
-            listing = analyze_listing(url_match.group(0).rstrip(").,;"))
-            if listing.get("source") or listing.get("ok"):
+            listing_url = url_match.group(0).rstrip(").,;")
+            listing = analyze_listing(listing_url)
+            browse = await tools.run(
+                "browse_platform",
+                {"url": listing_url, "steps": 2},
+                agent_id=agent_key or None,
+            )
+            if browse.get("ok"):
+                listing["computer"] = browse.get("result")
+            if listing.get("price") and listing.get("source"):
+                try:
+                    listing["turnkey"] = calculate_turnkey_import(
+                        "eu",
+                        float(listing["price"]),
+                        platform=str(listing.get("source")),
+                    )
+                except ValueError:
+                    pass
+            if listing.get("source") or listing.get("ok") or browse.get("ok"):
                 domain_bits.append(listing_context(listing))
         if agent_key:
             remind_due_auctions(watches, automation_store, agent_key)
