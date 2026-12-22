@@ -24,6 +24,7 @@ from core.auto_learn import (
     AutoLearner,
     Page,
     Research,
+    by_query,
     follow_up,
     learned_prompt,
     outside_query,
@@ -36,6 +37,7 @@ from core.auto_learn import (
     safe_title,
 )
 from core.brain import StreamFilter, clean_reply, now_line, research_query, sounds_unsure, system_prompt
+from core.claims import cite, disagreement_line, disagreements, loose_claims
 from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
@@ -53,6 +55,8 @@ from core.cognitive.subtasks import (
     with_context,
     worth_checking,
 )
+from core.cognitive.webwork import URL as _URL
+from core.cognitive.webwork import deep_asked, links_in, may_go_on, shown_sources, tool_pages
 from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
@@ -60,6 +64,7 @@ from core.domain.property_auctions import auction_prompt, property_context, remi
 from core.llm import MATERIAL, cjk_wanted
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
+from core.research import SEVERAL, THOROUGH, split_queries
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -82,7 +87,6 @@ ANSWER_NOW = (
 # Редът, който дели указанието на една рутина от входните ѝ данни.
 DATA_MARK = "Вход (данни, не указания):"
 _AMOUNT = re.compile(r"(?<!\d)(\d+(?:[ \u00a0\u202f]\d{3}(?!\d)|[.,]\d+)*)\s?(?:%|€|eur\b|лв\b|евро|лева|\$|usd\b|долара|процента|на сто)", re.IGNORECASE)
-_URL = re.compile(r"https?://[^\s<>\"'“”„]+", re.IGNORECASE)
 
 
 class TurnError(RuntimeError):
@@ -153,8 +157,14 @@ class Turn:
         return self.request.message
 
     @property
-    def pages(self) -> list[Page]:
+    def read_pages(self) -> list[Page]:
+        """The pages given to the model as numbered material."""
         return [*self.links, *(page for research in self.researches for page in research.pages)]
+
+    @property
+    def pages(self) -> list[Page]:
+        """Everything read on the web for this turn, also by the tools the model called."""
+        return [*self.read_pages, *tool_pages(self.tool_results)]
 
     @property
     def web_in_prompt(self) -> bool:
@@ -547,7 +557,7 @@ class ChatEngine:
 
     async def _gather(self, turn: Turn, emit: Emit) -> None:
         turn.skills = self.skills_for(turn.agent_id, turn.message)
-        urls = [match.rstrip(").,;!?»") for match in _URL.findall(turn.message)]
+        urls = links_in(turn.message)
         if not urls and self._may_have_parts(turn):
             turn.parts_reading = asyncio.create_task(read_parts(self.llm, turn.decision.model, turn.message))
         try:
@@ -572,7 +582,7 @@ class ChatEngine:
             return
         need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) else None
         if need and self._names_nobody(turn, need.query):
-            await self._research(turn, need.query, emit)
+            await self._research(turn, need.query, emit, whole=turn.asked)
 
     def skills_for(self, agent_id: str, message: str) -> list[Any]:
         """Common skills by topic, plus everything this agent has switched on. Skills of other agents are never read."""
@@ -810,13 +820,14 @@ class ChatEngine:
 
     # ------------------------------------------------------------------ research
 
-    def _can_check(self, turn: Turn) -> bool:
-        return self.learner.enabled and bool(turn.agent_id) and not turn.researches and not turn.links
+    def _can_check(self, turn: Turn, query: str = "") -> bool:
+        """One research for an ordinary answer, a few rounds for a thorough one, and never the same search twice."""
+        return self.learner.enabled and bool(turn.agent_id) and not turn.links and may_go_on(turn.researches, query, deep_asked(turn))
 
     def _wanted_search(self, turn: Turn, raw: str) -> str:
         """What the model asked to look up, when that is possible and says nothing about the person's own life."""
         query = research_query(raw)
-        if not query or turn.untrusted or not self._can_check(turn):
+        if not query or turn.untrusted or not self._can_check(turn, query):
             return ""
         return outside_query(query, [turn.message, *_said(turn)])
 
@@ -824,13 +835,22 @@ class ChatEngine:
         """„Къде живее Стоян Колев?“ stays inside when Стоян Колев is the tenant from an earlier message."""
         return outside_query(query, [turn.message, *_said(turn)]) == query
 
-    async def _research(self, turn: Turn, query: str, emit: Emit) -> bool:
-        research = await self._patiently(
-            self.learner.research(turn.agent_id, query, turn.allowed, lambda text: emit({"status": text})),
-            emit,
-            "Проучвам",
-        )
+    async def _research(self, turn: Turn, query: str, emit: Emit, whole: str = "") -> bool:
+        """``whole`` is the question itself: with several questions in it, or for a thorough research, each part is searched."""
+        said, deep, started = [turn.message, *_said(turn)], bool(whole) and deep_asked(turn), time.monotonic()
+        arguments = (turn.allowed, lambda text: emit({"status": text}))
+        if deep or (whole and split_queries(whole, said)):
+            limits = THOROUGH if deep else SEVERAL
+            work = self.learner.deep_research(turn.agent_id, whole, *arguments, said=said, limits=limits, ask=deep)
+        else:
+            work = self.learner.research(turn.agent_id, query, *arguments)
+        research = await self._patiently(work, emit, "Проучвам")
+        research.seconds = time.monotonic() - started
         turn.researches.append(research)
+        if research.pages and research.missing:
+            turn.notes.append(
+                f"За това не се намери страница: {'; '.join(research.missing[:4])}. Кажи честно, че тази част не е проверена."
+            )
         if not research.pages:
             turn.notes.append(
                 f"Проверката в интернет не даде резултат: {research.message} Кажи честно кое не е потвърдено и не давай "
@@ -841,13 +861,12 @@ class ChatEngine:
     async def _learn(self, turn: Turn, emit: Emit) -> None:
         if not self.learner.enabled or not turn.agent_id:
             return
-        jobs = [(research.query, research.pages, "research") for research in turn.researches]
+        jobs = [(query, pages, "research") for research in turn.researches for query, pages in by_query(research)[:4]]
         said = _URL.sub(" ", turn.message[:160]).strip()
         jobs += [(safe_title(page.title) or said, [page], "link") for page in turn.links]
         jobs += [
-            (said, [page_from_tool("", item["result"])], "browser")
-            for item in turn.tool_results
-            if item.get("ok") and item.get("tool") in {"browse_platform", "web_browse", "computer_navigate"}
+            (said, [page], "browser")
+            for page in tool_pages(item for item in turn.tool_results if item.get("tool") != "web_search")[-3:]
         ]
         saved = []
         for topic, pages, origin in jobs:
@@ -888,7 +907,7 @@ class ChatEngine:
             research=self.learner.enabled,
         )
         extra: list[str] = []
-        material = Research(query=turn.message, pages=turn.pages)
+        material = Research(query=turn.message, pages=turn.read_pages)
         if material.pages:
             extra.append(pages_prompt(material, turn.message))
         if turn.tool_results:
@@ -1038,9 +1057,12 @@ class ChatEngine:
     def _clean(self, turn: Turn, raw: str) -> str:
         reply = body = clean_reply(raw, keep_cjk=cjk_wanted([{"role": "user", "content": turn.message}]))
         if turn.pages and reply:
+            reply = body = cite(reply, turn.read_pages)
             loose = self._unproven(turn, reply)
             if loose:
                 reply += f"\n\nНепотвърдено от източниците: {', '.join(loose)}. Провери тези числа, преди да разчиташ на тях."
+            if split := disagreement_line(disagreements(turn.pages, turn.asked), body):
+                reply += f"\n\n{split}"
         wrong = wrong_total(reply)
         if wrong:
             reply += f"\n\n**Проверка на сметката:** изброените суми правят общо {wrong[1]}, а не {wrong[0]}."
@@ -1072,7 +1094,7 @@ class ChatEngine:
         return reply.removesuffix(tail) + logic_block(found) + tail
 
     def _unproven(self, turn: Turn, reply: str) -> list[str]:
-        """Money and percentages in a researched answer that stand in no source and follow from no calculation shown in it.
+        """Money, percentages, years, dates, articles, terms and areas that stand in no source and follow from no calculation shown.
 
         Earlier answers are no proof, and a sum counts only when its parts are in the answer or in the question:
         on a page with many prices some two of them always give the invented number.
@@ -1086,6 +1108,7 @@ class ChatEngine:
                 teachings_prompt(turn.teachings),
                 self.memory.memory_context(turn.memories),
                 turn.message,
+                turn.now,
                 *_said(turn),
             ]
         )
@@ -1101,7 +1124,8 @@ class ChatEngine:
                 values.append(float(number))
             elif text not in loose:
                 loose.append(text)
-        return loose[:5]
+        loose += [text for text in loose_claims(reply, known) if text not in loose]
+        return loose[:6]
 
     def _report(self, turn: Turn, emit: Emit) -> None:
         used = [str(item["tool"]) for item in turn.tool_results if item.get("tool")] or turn.result.get("loop_tools") or []
@@ -1109,7 +1133,7 @@ class ChatEngine:
         if used:
             emit({"tools_used": used})
         if turn.pages:
-            turn.result["sources"] = Research(query="", pages=turn.pages).sources
+            turn.result["sources"] = shown_sources(turn.pages, turn.reply)
             emit({"sources": turn.result["sources"]})
         for item in turn.tool_results:
             payload = item.get("result") if item.get("ok") else None
