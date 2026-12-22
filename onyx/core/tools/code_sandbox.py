@@ -324,14 +324,15 @@ class _Stream(threading.Thread):
 def _run_docker(
     command: list[str], timeout: int, name: str, work: Path, stop: threading.Event
 ) -> subprocess.CompletedProcess[str]:
+    # Преди пускането: бързата програма иначе вече е писала, когато се мери началото.
+    size, count = _usage(work)
+    limits = size + MAX_WORK_BYTES, count + MAX_WORK_FILES
     process = subprocess.Popen(
         command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_client_env()
     )
     assert process.stdout and process.stderr
     out, err = _Stream(process.stdout, KEEP_OUT * 4), _Stream(process.stderr, KEEP_ERR * 4)
     deadline = time.monotonic() + timeout
-    size, count = _usage(work)
-    limits = size + MAX_WORK_BYTES, count + MAX_WORK_FILES
     look_at = time.monotonic() + 0.5
     problem = ""
     try:

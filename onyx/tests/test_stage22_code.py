@@ -457,3 +457,52 @@ def test_an_error_is_told_in_bulgarian_with_its_name(raw: str, said: str) -> Non
 def test_a_script_may_write_into_an_output_folder(own: Settings) -> None:
     result = run_code_sandbox(own, "open('output/x.txt', 'w').write('1')", runner=LocalRunner())
     assert result["returncode"] == 0 and [row["name"] for row in result["files"]] == ["x.txt"]
+
+
+# --------------------------------------------------------------------------- what the server needs
+
+FAKE_DOCKER = """#!/bin/bash
+echo "docker $*" >> "$LOG"
+case "$1 $2" in
+  "info ") exit "${DOCKER_INFO:-0}" ;;
+  "image inspect") [ -f "$LOG.label" ] && cat "$LOG.label" || exit 1 ;;
+  "build --label") echo "${3#onyx.recipe=}" > "$LOG.label" ;;
+esac
+"""
+
+
+def _setup(tmp_path: Path, *args: str, **more: str) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    tools = tmp_path / "bin"
+    tools.mkdir(exist_ok=True)
+    fakes = {"docker": FAKE_DOCKER, "python3": '#!/bin/bash\necho "python3 $*" >> "$LOG"\n', "ollama": '#!/bin/bash\necho "ollama $*" >> "$LOG"\n[ "$1" = list ] && echo "onyx:coder latest"\nexit 0\n'}
+    for name, text in fakes.items():
+        (tools / name).write_text(text, "utf-8")
+        (tools / name).chmod(0o755)
+    log = tmp_path / "log"
+    log.write_text("", "utf-8")
+    script = Path(__file__).parents[1] / "scripts/stage22-code.sh"
+    env = {"PATH": f"{tools}:/usr/bin:/bin", "LOG": str(log), "ONYX_ROOT": str(tmp_path / "none"), **more}
+    done = subprocess.run(["bash", str(script), *args], env=env, capture_output=True, text=True, check=False)
+    return done, log.read_text("utf-8").splitlines()
+
+
+def test_the_setup_builds_once_and_checks_the_lock(tmp_path: Path) -> None:
+    first, did = _setup(tmp_path)
+    assert first.returncode == 0 and "Готово" in first.stdout, first.stderr
+    assert sum(line.startswith("docker build") for line in did) == 1
+    run = next(line for line in did if line.startswith("docker run"))
+    assert "--network none" in run and "--user 10001:10001" in run and "--pull never" in run
+    assert not any("pull qwen" in line for line in did)
+    again, did = _setup(tmp_path)
+    assert again.returncode == 0 and not any(line.startswith("docker build") for line in did)
+
+
+def test_the_setup_says_when_docker_does_not_answer(tmp_path: Path) -> None:
+    done, did = _setup(tmp_path, "--without-model", DOCKER_INFO="1")
+    assert done.returncode == 1 and "Docker не отговаря" in done.stderr
+    assert not any(line.startswith("docker build") for line in did)
+
+
+def test_the_environment_has_what_the_tests_of_a_project_need() -> None:
+    recipe = (Path(__file__).parents[1] / "sandbox/Dockerfile").read_text("utf-8")
+    assert all(name in recipe for name in ("pytest", "scipy", "xlrd", "typescript@", "/usr/local/bin/node", "USER sandbox"))
