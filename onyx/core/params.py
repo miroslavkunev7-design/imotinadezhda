@@ -105,6 +105,8 @@ _FOLLOW_UP = re.compile(
     r"|^\s*(?:а|ами|и|или|пък|колко|какво)(?!\w)[^\n]*\?",
     re.IGNORECASE,
 )
+# „До 60 хиляди“, „Нека е под 80 000“ след търсене на имот: нова граница за цената и без дума „евро“.
+_NEW_LIMIT = re.compile(r"^\s*(?:(?:а|ами|или|всъщност|нека)\s+(?:да\s+)?(?:е|бъде)?\s*)?(?:до|под|над|поне|максимум|макс\.?)\s+(?:\d{2,3}[ .]?\d{3}|\d+\s*(?:хил|к(?!\w)|k(?!\w)))", re.IGNORECASE)
 # Въпрос без такова начало („Струва ли си 9 000?“) се чете само с число като цена, не с „10:30“ или „2 огледа“.
 _BIG_NUMBER = re.compile(r"\d{3}|\d\s*(?:хил|к(?!\w)|k(?!\w))", re.IGNORECASE)
 _CLOCK = re.compile(r"(?<!\d)\d{1,2}:\d{2}(?!\d)")
@@ -350,6 +352,8 @@ def gate(message: str, state: dict[str, Any] | None) -> bool:
     if _UNIT.search(text):
         return True
     if by_topic(state).get("property") and len(text) <= FOLLOW_UP_LIMIT and _FOLLOW_UP.search(text) and _PROPERTY_CHANGE.search(text):
+        return True
+    if by_topic(state).get("property") and len(text) <= FOLLOW_UP_LIMIT and _NEW_LIMIT.match(text):
         return True
     if not (state or {}).get("import"):
         return False
@@ -849,7 +853,7 @@ def merge(previous: dict[str, Any] | None, new: dict[str, dict[str, Any]], *, fr
     the car it names. `changed` names this turn's changes as „topic.key“.
     """
     state: dict[str, Any] = {"values": by_topic(previous), "changed": [], "history": list((previous or {}).get("history") or [])}
-    for last in ("import", "loan"):
+    for last in ("import", "loan", "sum"):
         if (previous or {}).get(last):
             state[last] = dict(previous[last])
     topic_now = about if about in ABOUT and about != "other" else next((topic for topic in new if topic != "other"), "") or (previous or {}).get("about")

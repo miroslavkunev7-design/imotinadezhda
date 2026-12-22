@@ -93,12 +93,16 @@ _IMPERATIVE = re.compile(r"\b(?:сметни|сметнете|сметнеш|и�
 # „Каква е процедурата?“ и „Какво ще кажеш?“ не питат за число: след „каква е“ стои дума за сума до три думи.
 _ASKS_FIGURE = re.compile(
     r"\bколко\b|\bсметк|\bкак(?:ва|ъв|во)\s+(?:прави|излиза|става|струва)\b"
-    r"|\bкак(?:ва|ъв|во)\s+(?:(?:месечна|обща|крайна)\s+)?(?:вноск|сума|доходност)"
+    r"|\bкак(?:ва|ъв|во)\s+(?:(?:месечна|обща|крайна)\s+)?(?:вноск|сума|доходност|комисион)"
     r"|\bкак(?:ва|ъв|во)\s+(?:(?:е|са|ще|би|бъде|била|ми|ни|му|й|им)\s+){1,4}(?:[\w-]+\s+){0,2}(?:сум|цена|цената|вноск|лихв|комисион|данък|такс|доходност|ддс|стойност|разход)",
     re.IGNORECASE,
 )
 # „колко е 3% от 95000“, „Колко е 65*1200“: кратък въпрос без „?“ в началото на съобщението.
-_BARE_QUESTION = re.compile(r"^(?:(?:а|и|ами|добре|кажи)[\s,]+)?колко\s+(?:ще\s+)?(?:е|са|прави|правят|излиза|излизат|става|стават)\b", re.IGNORECASE)
+_BARE_QUESTION = re.compile(
+    r"^(?:(?:а|и|ами|добре|кажи)[\s,]+)?(?:колко\s+(?:(?:ще|ми|ни)\s+){0,2}(?:е|са|бъде|прави|правят|излиза|излизат|става|стават)\b"
+    r"|как(?:ва|ъв|во)\s+(?:(?:е|ще|ми|ни|бъде)\s+){1,3}(?:(?:месечна|обща|крайна)\w*\s+)?(?:вноск|комисион|сума|доходност))",
+    re.IGNORECASE,
+)
 BARE_QUESTION_CHARS = 90
 # „Колко време“, „колко често“, „колко стаи“: брой или срок, не сума.
 _COUNTS = re.compile(r"\bколко\s+(?:време|често|дълго|бързо|дни|седмици|месеца|години|пъти|стаи|етажа|имота|апартамента|огледа|оферти|души|човека)\b", re.IGNORECASE)
@@ -140,6 +144,14 @@ _OPERATOR_BETWEEN = re.compile(r"[\d%)]\s*(?:\*\*|[+\-*/^×·÷:−–—хХxX]
 _CLOCK = re.compile(r"\d{1,2}:\d{2}")
 _DATE = re.compile(r"\d{1,2}[./]\d{1,2}[./]\d{2,4}")
 # Еднакъв запис на знаците, за да се сравни изразът на модела с написаното от човека.
+_A_NUMBER = r"\d[\d .,]*(?:\s*(?:%|€|евро|лв\.?|лева))?"
+_ONLY_SUM = re.compile(r"^\s*(?P<sum>[\d(][\d\s.,()%]*(?:[-+*/×·÷−–]\s*[\d(][\d\s.,()%]*)+)(?P<end>=)?\s*\??\s*$")
+_SPOKEN = (
+    (re.compile(rf"^\s*(?:раздели|раздел(?:ете|иш))\s+(?P<a>{_A_NUMBER})\s+(?:на|по)\s+(?P<b>\d[\d .,]*)(?:\s*(?:души|човека|части|месеца|години))?\s*[.?!]?\s*$", re.IGNORECASE), " / "),
+    (re.compile(rf"^\s*(?:умножи|умножете)\s+(?P<a>{_A_NUMBER})\s+(?:по|с|на)\s+(?P<b>{_A_NUMBER})\s*[.?!]?\s*$", re.IGNORECASE), " * "),
+    (re.compile(rf"^\s*(?:събери|съберете)\s+(?P<a>{_A_NUMBER}(?:\s*,?\s+(?:и|с)\s+{_A_NUMBER})+)\s*[.?!]?\s*$", re.IGNORECASE), " + "),
+    (re.compile(rf"^\s*(?:извади|извадете)\s+(?P<a>{_A_NUMBER})\s+от\s+(?P<b>{_A_NUMBER})\s*[.?!]?\s*$", re.IGNORECASE), " - "),
+)
 _SAME_SIGNS = {"×": "*", "·": "*", "∙": "*", "х": "*", "Х": "*", "x": "*", "X": "*", "÷": "/", ":": "/", "−": "-", "–": "-", "—": "-", "^": "**", "'": ""}
 # „10-12 януари“, „65-70 кв.м“, „ул. Вазов 12/14“, „етаж 3/6“: период, адрес или етаж, не изваждане и делене.
 _PAIR = re.compile(r"\d[\d .,]*\s?[-–—/]\s?\d[\d .,]*")
@@ -199,7 +211,7 @@ _CUES: dict[str, _Cue] = {
     "vat_percent": _Cue(_labels("vat"), foreign=_labels("commission", "tax", "rate", "other"), required=True, after=3),
     "annual_rate": _Cue(_labels("rate"), weak=re.compile(r"процент|годишн", re.IGNORECASE), foreign=_labels("commission", "tax", "vat", "other"), veto=_PER_MONTH, after=3),
     "amount": _Cue(weak=re.compile(r"\b(?:от|върху|на)\b|сума|стойност|цена", re.IGNORECASE)),
-    "price": _Cue(_labels("property"), weak=re.compile(r"\bза\b", re.IGNORECASE), foreign=_labels("rent", "notary", "loan", "other"), veto=_PER_SQM),
+    "price": _Cue(_labels("property"), weak=re.compile(r"\b(?:за|от|върху)\b", re.IGNORECASE), foreign=_labels("rent", "notary", "loan", "other"), veto=_PER_SQM),
     "principal": _Cue(_labels("loan"), weak=re.compile(r"сума|\bза\b", re.IGNORECASE), foreign=_labels("rent", "notary", "other"), veto=_PER_SQM),
     "notary_fee": _Cue(re.compile(_LABELS["notary"] + r"|\bтакс", re.IGNORECASE), foreign=_labels("property", "rent", "commission"), required=True, after=3),
     "gross": _Cue(weak=_ANY_LABEL, after=3),
@@ -274,12 +286,12 @@ _WRITTEN_SUM = re.compile(
 _ASKED: dict[str, re.Pattern[str]] = {
     "loan_payment": re.compile(_ASK + r"вноск", re.IGNORECASE),
     "total_interest": re.compile(_ASK + r"лихв\w*\s+(?:[а-я]+\s+){0,2}(?:общо|за\s+целия)|\bколко\s+(?:общо\s+)?лихв\w*\s+(?:общо\s+)?ще\s+(?:платя|платим|върна)", re.IGNORECASE),
-    "percent_of": re.compile(_ASK + r"\d[\d.,]*\s*(?:%|процента?|на\s+сто)\s*(?:от|върху)\s", re.IGNORECASE),
+    "percent_of": re.compile(_ASK + r"\d[\d.,]*\s*(?:%|процента?|на\s+сто)\s*(?:отстъпка\s+)?(?:от|върху)\s", re.IGNORECASE),
     "commission": re.compile(r"комисион", re.IGNORECASE),
     "purchase_costs": re.compile(r"нотари", re.IGNORECASE),
     "price_per_sqm": re.compile(_ASK + r"(?:цената\s+)?на\s+(?:един\s+)?(?:кв|м2|m2)", re.IGNORECASE),
     "area_price": re.compile(_ASK + r"(?:струва\w*\s+|излизат\s+)?\d[\d.,]*\s*(?:кв\.?\s?м\.?|м2|m2|квадрата)\s+по\s", re.IGNORECASE),
-    "gross_from_net": re.compile(_ASK + r"\d[\d .]*\s*(?:евро|лв\.?|лева|€)?\s*с(?:ъс)?\s+ддс", re.IGNORECASE),
+    "gross_from_net": re.compile(_ASK + r"(?:\d[\d .]*\s*(?:евро|лв\.?|лева|€)?\s*с(?:ъс)?\s+ддс|ддс(?:-?то)?\s+(?:върху|на|за)\s+(?:сума(?:та)?\s+(?:от\s+)?)?\d)", re.IGNORECASE),
     "net_from_gross": re.compile(_ASK + r"\d[\d .]*\s*(?:евро|лв\.?|лева|€)?\s*без\s+ддс", re.IGNORECASE),
     "rent_yield": re.compile(_ASK + r"(?:[а-я]+\s+)?доходност", re.IGNORECASE),
 }
@@ -337,6 +349,8 @@ def calc_gate(message: str, previous: str = "") -> str:
     text = " ".join(_head(message or "", MAX_CHARS).split())
     if not text or not re.search(r"\d", text):
         return ""
+    if _spoken_sum(text):
+        return text
     if _GATE_WORD.search(text) or _writes_a_sum(text):
         asked = "?" in text or (len(text) <= BARE_QUESTION_CHARS and _BARE_QUESTION.match(text))
         if (_IMPERATIVE.search(text) or (asked and _wants_figure(text))) and _countable(text, _material(text, previous) if previous else text):
@@ -344,6 +358,55 @@ def calc_gate(message: str, previous: str = "") -> str:
     if "?" in text and previous and _is_follow_up(text) and calc_gate(previous):
         return text
     return ""
+
+
+# „А при 1%?“, „А за 120 000?“, „А с ДДС?“ след готова сметка: същата сметка с едно число сменено.
+_ADDS_VAT = re.compile(r"^\s*(?:а|и|ами)\s+(?:с|със|плюс|заедно\s+с)\s+(?:\d+\s*%\s*)?ддс\W*$", re.IGNORECASE)
+_DROPS_VAT = re.compile(r"^\s*(?:а|и|ами)\s+без\s+ддс\W*$", re.IGNORECASE)
+_SAME_SUM = re.compile(
+    r"^\s*(?:а|и|ами)\s+(?:ако\s+(?:(?:е|са|го|я|ги|взема|купя|продам|цената|сумата)\s+){0,3}|(?:при|за|с|със|от|на|върху)\s+)?\d[\d\s.,]*"
+    r"(?:\s*(?:%|процента?|на\s+сто|хил(?:яди|\.)?|к|k|млн\.?|милиона?|евро|€|лв\.?|лева|долара|\$|кв\.?\s?м\.?|м2|квадрата|годин[аи]|г\.|месеца?|мес\.)){0,2}\s*\?*\s*$",
+    re.IGNORECASE,
+)
+
+
+def next_sum(last: dict[str, Any] | None, text: str) -> CalcRequest | None:
+    """The sum of the previous message with the one thing this short message changes in it; None when it is not that.
+
+    `last` is what the calculator really used ({"operation", "arguments"}), so a chain of changes keeps the newest value
+    of each input. The new number must be of the kind of exactly one input: a percent, money, an area or a term.
+    """
+    operation, arguments = str((last or {}).get("operation") or ""), dict((last or {}).get("arguments") or {})
+    if operation not in FORMULAS or operation == "expression" or _YES_NO.search(text):
+        return None
+    if _ADDS_VAT.match(text) or _DROPS_VAT.match(text):
+        return _vat_changed(operation, arguments, bool(_ADDS_VAT.match(text)))
+    found = _numbers(text)
+    if len(text) > FOLLOW_UP_CHARS or len(found) != 1 or not _SAME_SUM.match(text):
+        return None
+    (value, spans), = found.items()
+    kind, unit, _tail = _suffix(text, spans[0][1])
+    kind = kind or ("money" if value >= 100 and not 1900 <= value <= 2100 else None)
+    if kind == "years":
+        kind, value = "months", value * 12
+    keys = [key for key in arguments if _KIND.get(key) == kind and key != "vat_percent"]
+    if kind is None or len(keys) != 1 or _clean(keys[0], value) is None or kind == "months" and not 1 <= value <= 600:
+        return None
+    if unit and kind == "money":
+        arguments["unit"] = _unit(None, text, [unit])
+    return CalcRequest(operation, {**arguments, keys[0]: format(value.normalize(), "f")})
+
+
+def _vat_changed(operation: str, arguments: dict[str, Any], adds: bool) -> CalcRequest | None:
+    """„А с ДДС?“ adds it to a commission; after „1 200 без ДДС“ the same number is taken the other way."""
+    if operation == "commission":
+        kept = {key: value for key, value in arguments.items() if key != "vat_percent"}
+        return CalcRequest(operation, {**kept, "vat_percent": "20"} if adds else kept) if adds != ("vat_percent" in arguments) else None
+    turned = {("net_from_gross", True): ("gross", "gross_from_net", "net"), ("gross_from_net", False): ("net", "net_from_gross", "gross")}.get((operation, adds))
+    if not turned or turned[0] not in arguments:
+        return None
+    old, name, new = turned
+    return CalcRequest(name, {**{key: value for key, value in arguments.items() if key != old}, new: arguments[old]})
 
 
 async def read_calc_request(llm: Any, message: str, model: str | None = None, previous: str = "") -> CalcRequest | None:
@@ -375,6 +438,8 @@ def plain_request(message: str, previous: str = "") -> CalcRequest | None:
     text = calc_gate(message, previous)
     if not text:
         return None
+    if spoken := _spoken_sum(text):
+        return CalcRequest("expression", {"expression": spoken})
     follow_up = bool(previous) and _is_follow_up(text)
     material = _material(text, previous if follow_up else "")
     border = len(material) - len(text)
@@ -394,7 +459,7 @@ def plain_request(message: str, previous: str = "") -> CalcRequest | None:
     taken: list[Span] = []
     for key in FORMULAS[operation][1]:
         names = ("years", "months") if key == "months" else (key,)
-        hits = [(name, value, hit[0]) for name in names for value in found for hit in [_ground(name, value, readable, found, [], border, follow_up)] if hit and not (name == "months" and hit[1] == "years")]
+        hits = [(name, value, hit[0]) for name in names for value in found if _clean(name, value) is not None for hit in [_ground(name, value, readable, found, [], border, follow_up)] if hit and not (name == "months" and hit[1] == "years")]
         fresh = [hit for hit in hits if hit[2][0] >= border] or hits
         if key != "months" and len(fresh) > 1:
             return None
@@ -894,6 +959,17 @@ def _is_the_loan(span: Span, text: str) -> bool:
     """„кредит 90 000 евро“ is the loan; in „кредит за апартамент 100 000 евро“ the nearest word says it is the price."""
     around = _before(text, span[0], 3), _after(text, _suffix(text, span[1])[2], 1)
     return _distance(_CUES["principal"].label, *around) < min(99, _distance(_CUES["price"].label, *around))
+
+
+def _spoken_sum(text: str) -> str:
+    """„12000*1.2“, „Раздели 78 000 на 65“ and „Извади 1 100 от 80 000“ as an expression, when that is the whole message."""
+    if (written := _ONLY_SUM.match(text)) and (written["end"] or re.search(r"[*×·÷+]", written["sum"])) and not (_CLOCK.search(text) or _DATE.search(text)):
+        return written["sum"].strip()
+    for pattern, order in _SPOKEN:
+        if match := pattern.match(text):
+            parts = [_MONEY_WORD.sub("", part).strip() for part in re.split(r"\s+(?:и|с)\s+", match["a"]) + ([match["b"]] if "b" in pattern.groupindex else [])]
+            return order.join(parts if order != " - " else reversed(parts)) if len(_currencies(text)) < 2 else ""
+    return ""
 
 
 def _compact(text: str) -> str:

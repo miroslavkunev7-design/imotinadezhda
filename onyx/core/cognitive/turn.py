@@ -22,9 +22,9 @@ import httpx
 from core.agents import FALLBACK_BRAIN, agent_prompt, is_isolated
 from core.auto_learn import (
     AutoLearner,
+    Need,
     Page,
     Research,
-    follow_up,
     learned_prompt,
     outside_query,
     page_from_tool,
@@ -36,6 +36,7 @@ from core.auto_learn import (
     safe_title,
 )
 from core.brain import StreamFilter, clean_reply, now_line, research_query, sounds_unsure, system_prompt
+from core.cognitive.followups import continued, continued_query, may_need_a_check, subject_of
 from core.cognitive.instructions import Limits, keep_to, limits_block, limits_for
 from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
@@ -73,7 +74,7 @@ from core.cognitive.subtasks import (
     worth_checking,
 )
 from core.domain.auto_import import analyze_listing, listing_context
-from core.domain.calc_intent import ask_block, calc_gate, plain_request, read_calc_request, ready_block
+from core.domain.calc_intent import CalcRequest, ask_block, calc_gate, next_sum, plain_request, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
@@ -81,7 +82,7 @@ from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, import_request, merge, params_prompt, read_parameters, remember_import
 from core.plain_params import loan_request, plain_reading, remember_loan
 from core.teachings import parse_teach_command, teachings_prompt
-from core.textmatch import evidence_numbers, wrong_total
+from core.textmatch import evidence_numbers, stems, wrong_total
 from core.tools.registry import WEB_TOOLS
 
 log = logging.getLogger("onyx.turn")
@@ -196,8 +197,13 @@ class Turn:
 
     @property
     def asked(self) -> str:
-        """The message with the subject of the question before it, when it is only „А Габрово?“."""
-        return follow_up(self.message, self.previous)
+        """The message as a question of its own: „А Габрово?“ and „А за фирма?“ with the question they continue."""
+        return continued(self.message, self.subject)
+
+    @property
+    def subject(self) -> str:
+        """The question this message can hang on, however many short follow-ups stand between them."""
+        return subject_of([str(row["content"]) for row in self.history if row.get("role") == "user"][:-1])
 
 
 class ChatEngine:
@@ -610,7 +616,7 @@ class ChatEngine:
         turn.asks = parts or []
         sums = [(text, before) for text, before in self._in_turn(turn) if calc_gate(text, before)]
         if self._may(turn, "calculate") and not direct_import(turn.message) and not (turn.reading and import_request(turn.message, previous, turn.reading)):
-            if any(plain_request(text, before) is None and not loan_request(previous, turn.reading, text) for text, before in sums):
+            if any(plain_request(text, before) is None and not loan_request(previous, turn.reading, text) and not self._next_sum(turn, previous, text) for text, before in sums):
                 return "sum"
         if parts is None and any(self._part_need(turn, text, before) for text, before in self._in_turn(turn, rough_asks(turn.message))):
             return "parts"
@@ -642,10 +648,25 @@ class ChatEngine:
             # „Каква е вноската … и какви са лихвите в ДСК?“: сметката е готова, другият въпрос още чака проверка.
             asks = rest_of(turn.message, imported=bool(turn.params.get("import")))
         for text in asks if self._can_check(turn) else []:
-            need = research_need(text, turn.learned, turn.previous if text == turn.message else turn.message)
+            mine = text == turn.message
+            need = self._continued_need(turn) if mine and turn.asked != turn.message else research_need(text, turn.learned, turn.subject if mine else turn.message)
             if need and self._names_nobody(turn, need.query):
                 await self._research(turn, need.query, emit)
                 return
+
+    @staticmethod
+    def _continued_need(turn: Turn) -> Need | None:
+        """„А за фирма?“ after a question that needed a check needs one of its own, with the words of both.
+
+        What was learned for the first question answers this one only when it speaks of the new condition as well.
+        """
+        if not may_need_a_check(turn.message, turn.subject):
+            return None
+        new = stems(turn.message)
+        known = [row for row in turn.learned if new <= stems(f"{row.get('topic')} {row.get('summary')} {row.get('facts_json')}")]
+        need = research_need(turn.asked, known)
+        query = continued_query(turn.message, turn.subject) if need else ""
+        return Need(query, need.reason) if need and query else None
 
     def skills_for(self, agent_id: str, message: str) -> list[Any]:
         """Common skills by topic, plus everything this agent has switched on. Skills of other agents are never read."""
@@ -760,7 +781,7 @@ class ChatEngine:
             return False
         asked = plain_request(text, previous)
         if asked is None or asked.missing:
-            asked = loan_request(turn.params, turn.reading, text) or asked
+            asked = loan_request(turn.params, turn.reading, text) or self._next_sum(turn, turn.params, text) or asked
         if asked is None and turn.one_reading == "sum" and calc_gate(text, previous):
             turn.one_reading = ""
             asked = await self._patiently(read_calc_request(self.llm, text, turn.decision.model, previous=previous), emit, "Преглеждам числата")
@@ -778,10 +799,19 @@ class ChatEngine:
         emit({"status": "Смятам"})
         turn.tool_results.append(result)
         turn.blocks.append(ready_block(result["result"]))
+        # Две сметки в едно съобщение: „А при 2%?“ след тях не казва за коя е.
+        two = (turn.params.get("sum") or {}).get("said") == turn.message
+        turn.params["sum"] = {} if two else {"operation": asked.operation, "arguments": {key: str(value) for key, value in asked.arguments.items()}, "said": turn.message}
         if remember_loan(turn.params, asked.operation, asked.arguments):
-            self.memory.save_session_params(turn.session_id, turn.params)
             self._refresh_params_block(turn)
+        self.memory.save_session_params(turn.session_id, turn.params)
         return True
+
+    @staticmethod
+    def _next_sum(turn: Turn, params: dict[str, Any], text: str) -> CalcRequest | None:
+        """„А при 1%?“ right after a finished sum changes that sum; after anything else it does not."""
+        last = params.get("sum") or {}
+        return next_sum(last, text) if text == turn.message and last.get("said") and last["said"] == turn.previous else None
 
     # ------------------------------------------------------------------ the plan of the conversation
 
