@@ -36,6 +36,7 @@ from core.auto_learn import (
     safe_title,
 )
 from core.brain import StreamFilter, clean_reply, now_line, research_query, sounds_unsure, system_prompt
+from core.cognitive import media
 from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
@@ -58,6 +59,7 @@ from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, rea
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
+from core.progress import listen, spoken
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.teachings import parse_teach_command, teachings_prompt
@@ -338,6 +340,7 @@ class ChatEngine:
         async def run() -> None:
             try:
                 emit({"session_id": key})
+                listen(emit, turn.request.depth or (turn.agent or {}).get("default_depth"))
                 self._warm = ("", 0.0)
                 if before and not before.answered.is_set():
                     # Въпрос от друг екран чака предишният отговор да се запише, за да не се разместят в разговора.
@@ -376,12 +379,12 @@ class ChatEngine:
             self._teach(turn)
             or await self._graphics_card(turn)
             or await self._module5_command(turn)
-            or await self._module6_command(turn)
+            or await self._module6_command(turn, emit)
         ):
             emit({"token": turn.reply})
             extra = {
                 key: turn.result[key]
-                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas", "vision")
+                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas", "vision", "file")
                 if key in turn.result
             }
             if extra:
@@ -505,43 +508,27 @@ class ChatEngine:
             return True
         return False
 
-    async def _module6_command(self, turn: Turn) -> bool:
-        text = turn.message.strip()
-        lowered = text.lower()
-        commands = (
-            ("/vision", "analyze_image", "Готов е анализът на снимката"),
-            ("/video", "analyze_video", "Готов е анализът на видеото"),
-            ("/screen", "understand_screen", "Готов е анализът на екрана"),
-            ("/ocr", "extract_ocr", "Готов е прочетеният текст"),
-        )
-        for prefix, tool, reply in commands:
-            if not lowered.startswith(prefix):
-                continue
-            rest = text[len(prefix) :].strip()
-            arguments: dict[str, Any]
-            if tool == "understand_screen":
-                arguments = {"source": "computer" if not rest else "upload", "path": rest or None, "prompt": rest}
-            elif tool == "analyze_image":
-                arguments = {"path": rest, "mode": "describe"}
-            else:
-                arguments = {"path": rest}
-            if tool != "understand_screen" and not rest:
-                raise TurnError(400, "посочи път към файла след командата")
-            result = await self.tools.run(
-                tool,
-                arguments,
-                agent_id=turn.agent_id or None,
-                conversation_id=str(turn.session_id),
-            )
-            if not result.get("ok"):
-                raise TurnError(400, str(result.get("error") or "анализът не успя"))
-            payload = result.get("result") or {}
-            turn.reply = f"{reply}."
-            turn.result["command"] = prefix[1:]
-            turn.result["route"] = prefix[1:]
-            turn.result["vision"] = payload
+    async def _module6_command(self, turn: Turn, emit: Emit) -> bool:
+        command = media.parse(turn.message)
+        if command is None:
+            return False
+        turn.result.update(command=command.name, route=command.name)
+        if command.missing or (turn.allowed and command.tool not in turn.allowed):
+            turn.reply = command.missing or media.NOT_ALLOWED
             return True
-        return False
+        emit({"status": command.status})
+        work = self.tools.run(command.tool, command.arguments, agent_id=turn.agent_id or None, conversation_id=str(turn.session_id))
+        result = await self._patiently(work, emit, command.status)
+        payload = result.get("result") or {}
+        if not result.get("ok"):
+            turn.reply = media.refusal(result)
+            return True
+        turn.reply = media.describe(command.tool, payload)
+        if command.tool in media.LOOKING:
+            turn.result["vision"] = payload
+        else:
+            turn.result["file"] = _file_from_tool(payload)
+        return True
 
     # ------------------------------------------------------------------ context
 
@@ -1030,7 +1017,7 @@ class ChatEngine:
         task = work if isinstance(work, asyncio.Task) else asyncio.create_task(work)
         try:
             while not (await asyncio.wait({task}, timeout=BEAT_SECONDS))[0]:
-                emit({"status": text})
+                emit({"status": spoken(text)})
             return task.result()
         finally:
             task.cancel()
@@ -1133,6 +1120,11 @@ class ChatEngine:
             if item.get("tool") == "manage_canvas" and payload:
                 turn.result["canvas"] = payload
                 emit({"canvas": payload})
+            if item.get("tool") in media.LOOKING and payload:
+                # Разгледаният файл е на човека. Показва се находката, не „готов файл“.
+                turn.result["vision"] = payload
+                emit({"vision": payload})
+                continue
             file_event = _file_from_tool(payload) if isinstance(payload, dict) else None
             if file_event:
                 turn.result["file"] = file_event
@@ -1276,7 +1268,7 @@ def _brief(item: dict[str, Any]) -> dict[str, Any]:
         result = {
             key: (value[:6000] if isinstance(value, str) else value)
             for key, value in result.items()
-            if key not in {"steps", "screenshot", "command", "workdir", "opened"}
+            if key not in {"steps", "screenshot", "command", "workdir", "opened", "thumbnail", "resized", "timeline"}
         }
     return {"tool": item.get("tool"), "ok": item.get("ok"), "result": result, "error": item.get("error")}
 

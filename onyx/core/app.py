@@ -28,6 +28,7 @@ from core.automation.engine import AutomationEngine
 from core.automation.runner import AutomationRunner
 from core.automation.store import AutomationStore
 from core.automation.webhooks import verify_webhook
+from core.cognitive import media
 from core.cognitive.loop import PlanActReflectLoop
 from core.cognitive.modes import list_modes
 from core.cognitive.router import CognitiveRouter
@@ -106,8 +107,9 @@ class VisionAnalyzeRequest(BaseModel):
 
 class VisionVideoRequest(BaseModel):
     path: str = Field(min_length=1)
-    interval: float = 2.0
-    max_frames: int = Field(default=8, ge=1, le=12)
+    prompt: str | None = None
+    interval: float | None = Field(default=None, gt=0)
+    max_frames: int | None = Field(default=None, ge=1, le=12)
     transcribe: bool = True
     agent_id: UUID | None = None
 
@@ -835,9 +837,7 @@ def create_app(
 
     @app.get("/api/vision/status", dependencies=[Depends(require_auth)])
     async def vision_status() -> dict[str, Any]:
-        from core.tools.vision import vision_status as read_vision_status
-
-        return await asyncio.to_thread(read_vision_status, settings)
+        return await asyncio.to_thread(media.readiness, settings)
 
     @app.post("/api/vision/analyze", dependencies=[Depends(require_auth)])
     async def vision_analyze(body: VisionAnalyzeRequest, agent_id: str | None = None) -> dict[str, Any]:
@@ -848,7 +848,7 @@ def create_app(
             agent_id=own,
         )
         if not result.get("ok"):
-            raise HTTPException(status_code=400, detail=str(result.get("error") or "анализът не успя"))
+            raise HTTPException(status_code=400, detail=media.refusal(result))
         return {"ok": True, **(result.get("result") or {})}
 
     @app.post("/api/vision/video", dependencies=[Depends(require_auth)])
@@ -858,6 +858,7 @@ def create_app(
             "analyze_video",
             {
                 "path": body.path,
+                "prompt": body.prompt,
                 "interval": body.interval,
                 "max_frames": body.max_frames,
                 "transcribe": body.transcribe,
@@ -865,7 +866,7 @@ def create_app(
             agent_id=own,
         )
         if not result.get("ok"):
-            raise HTTPException(status_code=400, detail=str(result.get("error") or "видео анализът не успя"))
+            raise HTTPException(status_code=400, detail=media.refusal(result))
         return {"ok": True, **(result.get("result") or {})}
 
     @app.post("/api/vision/screen", dependencies=[Depends(require_auth)])
@@ -877,7 +878,7 @@ def create_app(
             agent_id=own,
         )
         if not result.get("ok"):
-            raise HTTPException(status_code=400, detail=str(result.get("error") or "екранът не беше разбран"))
+            raise HTTPException(status_code=400, detail=media.refusal(result))
         return {"ok": True, **(result.get("result") or {})}
 
     @app.post("/api/vision/ocr", dependencies=[Depends(require_auth)])
@@ -889,7 +890,7 @@ def create_app(
             agent_id=own,
         )
         if not result.get("ok"):
-            raise HTTPException(status_code=400, detail=str(result.get("error") or "OCR не успя"))
+            raise HTTPException(status_code=400, detail=media.refusal(result))
         return {"ok": True, **(result.get("result") or {})}
 
     def _codex_settings(agent_id: Any, body_agent: Any = None) -> Settings:

@@ -148,7 +148,7 @@ def test_analyze_image_missing_model_is_clear(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     source = settings.onyx_workspace_dir / "uploads" / "office.jpg"
     Image.new("RGB", (32, 32), color=(9, 9, 9)).save(source, format="JPEG")
-    with pytest.raises(VisionError, match="vision модел"):
+    with pytest.raises(VisionError, match="не е инсталирано"):
         analyze_image(settings, "uploads/office.jpg", available_models=[])
 
 

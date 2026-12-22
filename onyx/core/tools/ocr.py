@@ -1,42 +1,65 @@
-"""Local OCR for Module 6 #39. Tesseract when present, otherwise the local vision model."""
+"""Text from a photo, a scan or a document. Tesseract reads letters fast; the local model helps where it finds none."""
 
 from __future__ import annotations
 
-import shutil
+import re
 import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
+from core import file_text
 from core.config import Settings
+from core.file_text import FileTextError, read_file_text
 from core.tools.documents import DocumentError, read_document, resolve_inside
-from core.tools.vision import IMAGE_SUFFIXES, VisionError, analyze_image, resolve_image
+from core.progress import say
+from core.tools.vision import IMAGE_SUFFIXES, VisionError, look_at, prepare_image, save_thumbnail
 
-DOC_SUFFIXES = {".pdf", ".docx", ".txt", ".md"}
+TEXT_SUFFIXES = {".txt", ".md"}
+MAX_CHARS = 20_000
+MAX_BYTES = 25_000_000
+# Дванадесет сканирани страници, всяка с до половин минута.
+READ_SECONDS = 360
+NO_TEXT = "Няма четлив текст."
+WHY = {
+    "tesseract": "Текстът е прочетен буква по буква от снимката.",
+    "scan": "Документът е сканиран и текстът е прочетен от страниците му.",
+    "document": "Текстът е взет направо от документа.",
+    "text": "Файлът е текстов.",
+    "chosen": "Текстът е прочетен с разглеждане на снимката.",
+    "helped": "Обикновеното четене не намери букви, затова снимката беше разгледана. Провери текста с оригинала.",
+    "blank": "На листа няма нищо написано.",
+    "unread": "Не различих букви. Опитай с по-ясна снимка, направена отблизо и на светло.",
+}
 
 
 class OcrError(RuntimeError):
     pass
 
 
-def tesseract_available(binary: str = "tesseract") -> bool:
-    return shutil.which(binary) is not None or Path(binary).is_file()
+def _readable(text: str) -> bool:
+    """A photo without letters still gives single strokes and dots. That is not text."""
+    return bool(re.search(r"[^\W\d_]{3,}|\d{2,}", text))
 
 
-def _tesseract_text(source: Path, binary: str = "tesseract", runner: Callable[..., Any] | None = None) -> str:
-    command = [binary, str(source), "stdout", "-l", "bul+eng"]
-    execute = runner or subprocess.run
+def _blank(source: Path) -> bool:
+    from PIL import Image, ImageStat
+
     try:
-        completed = execute(command, check=False, capture_output=True, text=True, timeout=40)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise OcrError("tesseract не успя да прочете изображението") from exc
-    if getattr(completed, "returncode", 1) != 0:
-        # Bulgarian language pack may be missing; retry with English only.
-        retry = [binary, str(source), "stdout", "-l", "eng"]
-        completed = execute(retry, check=False, capture_output=True, text=True, timeout=40)
-    text = str(getattr(completed, "stdout", "") or "").strip()
-    if getattr(completed, "returncode", 1) != 0 and not text:
-        raise OcrError("tesseract не върна текст")
-    return text
+        with Image.open(source, formats=("JPEG", "PNG", "WEBP")) as picture:
+            picture.draft("L", (400, 400))
+            return ImageStat.Stat(picture.convert("L").resize((200, 200))).stddev[0] < 2.0
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return False
+
+
+def _letters(settings: Settings, source: Path, runner: Callable[..., Any] | None) -> dict[str, Any]:
+    if runner is None:
+        return read_file_text(source.read_bytes(), max_bytes=MAX_BYTES)
+    try:
+        done = runner([settings.onyx_tesseract_bin, str(source), "stdout", "-l", file_text.LANGUAGES], timeout=60)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise FileTextError("Файлът не можа да се прочете.") from exc
+    return {"text": str(getattr(done, "stdout", "") or "").strip(), "pages": 1, "ocr": True}
 
 
 def extract_ocr(
@@ -48,85 +71,84 @@ def extract_ocr(
 ) -> dict[str, Any]:
     raw = (path or "").strip()
     if not raw:
-        raise OcrError("липсва път към файл")
+        raise OcrError("Не е избран файл за четене.")
     try:
-        target = resolve_inside(settings.onyx_workspace_dir, raw)
+        source = resolve_inside(settings.onyx_workspace_dir, raw)
     except DocumentError as exc:
         raise OcrError(str(exc)) from exc
-    if not target.is_file():
-        raise OcrError(f"файлът липсва: {target.name}")
-
-    suffix = target.suffix.lower()
-    if suffix in DOC_SUFFIXES:
-        if suffix == ".txt" or suffix == ".md":
-            text = target.read_text(encoding="utf-8", errors="replace")[:20000]
-            return {
-                "capability": 39,
-                "path": str(target.relative_to(settings.onyx_workspace_dir.resolve())),
-                "engine": "text",
-                "text": text,
-                "summary": text[:240],
-            }
-        try:
-            payload = read_document(settings, raw)
-        except DocumentError as exc:
-            raise OcrError(str(exc)) from exc
-        text = str(payload.get("text") or "")
-        return {
-            "capability": 39,
-            "path": str(target.relative_to(settings.onyx_workspace_dir.resolve())),
-            "engine": "document",
-            "text": text,
-            "summary": text[:240],
-            "pages": payload.get("pages"),
-        }
-
-    if suffix not in IMAGE_SUFFIXES:
-        raise OcrError("OCR приема PNG, JPG, WEBP, PDF, DOCX или текст")
-
+    if not source.is_file():
+        raise OcrError(f"Файлът „{source.name}“ го няма.")
+    result: dict[str, Any] = {"capability": 39, "path": str(source.relative_to(settings.onyx_workspace_dir.resolve()))}
+    suffix = source.suffix.lower()
     try:
-        source = resolve_image(settings, raw)
-    except VisionError as exc:
+        if suffix in TEXT_SUFFIXES:
+            return _told(result, "text", source.read_text(encoding="utf-8", errors="replace"))
+        if suffix == ".docx":
+            return _told(result, "document", str(read_document(settings, raw).get("text") or ""))
+        if suffix == ".pdf":
+            return _pdf(result, source)
+        if suffix not in IMAGE_SUFFIXES:
+            raise OcrError("Чета текст от снимки PNG, JPG и WEBP, от PDF, DOCX и текстови файлове.")
+        return _photo(settings, result, source, (prefer or "auto").strip().lower(), vision_runner, tesseract_runner)
+    except (FileTextError, VisionError, DocumentError) as exc:
         raise OcrError(str(exc)) from exc
 
-    engine_pref = (prefer or "auto").lower()
-    if engine_pref in {"auto", "tesseract"} and (tesseract_runner is not None or tesseract_available(settings.onyx_tesseract_bin)):
-        try:
-            text = _tesseract_text(source, settings.onyx_tesseract_bin, runner=tesseract_runner)
-            if text or engine_pref == "tesseract":
-                return {
-                    "capability": 39,
-                    "path": str(source.relative_to(settings.onyx_workspace_dir.resolve())),
-                    "engine": "tesseract",
-                    "text": text,
-                    "summary": text[:240],
-                    "lines": [line for line in text.splitlines() if line.strip()],
-                }
-        except OcrError:
-            if engine_pref == "tesseract":
-                raise
 
+def _told(result: dict[str, Any], engine: str, text: str, why: str = "", **more: Any) -> dict[str, Any]:
+    """The answer of every road in one shape: the text, how it was read and why that way."""
+    whole = text.strip()
+    result.update(
+        engine=engine,
+        text=whole[:MAX_CHARS],
+        summary=whole[:240] or NO_TEXT,
+        lines=[line.strip() for line in whole[:MAX_CHARS].splitlines() if line.strip()],
+        why=WHY[why or engine],
+        **more,
+    )
+    if len(whole) > MAX_CHARS or more.get("cut"):
+        result["cut"] = True
+    return result
+
+
+def _pdf(result: dict[str, Any], source: Path) -> dict[str, Any]:
+    say("Чета документа")
+    read = read_file_text(source.read_bytes(), max_bytes=MAX_BYTES)
+    if not read["text"] and not read["ocr"]:
+        raise OcrError("Документът е сканиран, а четенето на сканирани страници не е инсталирано на сървъра.")
+    more = {"pages": read["pages"], "read_pages": read["read_pages"], "cut": read["cut"]}
+    if not _readable(read["text"]):
+        return _told(result, "tesseract", "", "unread", **more)
+    return _told(result, "tesseract" if read["ocr"] else "document", read["text"], "scan" if read["ocr"] else "", **more)
+
+
+def _photo(
+    settings: Settings,
+    result: dict[str, Any],
+    source: Path,
+    prefer: str,
+    vision_runner: Callable[..., Any] | None,
+    tesseract_runner: Callable[..., Any] | None,
+) -> dict[str, Any]:
+    result["thumbnail"] = save_thumbnail(settings, prepare_image(source), stem="ocr")
+    letters = prefer != "vision" and (tesseract_runner is not None or file_text.available())
+    if prefer == "tesseract" and not letters:
+        raise OcrError("Четенето на текст от снимки не е инсталирано на сървъра.")
+    if letters:
+        say("Чета текста")
+        text = _letters(settings, source, tesseract_runner)["text"]
+        if _readable(text):
+            return _told(result, "tesseract", text)
+        if _blank(source):
+            return _told(result, "tesseract", "", "blank")
+        if prefer == "tesseract":
+            return _told(result, "tesseract", "", "unread")
+    say("Разглеждам снимката за надписи")
     try:
-        vision = analyze_image(
-            settings,
-            raw,
-            mode="ocr_extract",
-            runner=vision_runner,
-            available_models=[] if vision_runner is not None else None,
-        )
-    except VisionError as exc:
-        raise OcrError(
-            "няма локален OCR: инсталирай tesseract или vision модела. " + str(exc)
-        ) from exc
-    findings = vision.get("findings") or {}
-    text = str(findings.get("text") or vision.get("summary") or "")
-    return {
-        "capability": 39,
-        "path": vision["path"],
-        "engine": "vision",
-        "text": text,
-        "summary": str(vision.get("summary") or text)[:240],
-        "lines": findings.get("lines") or [],
-        "thumbnail": vision.get("thumbnail"),
-        "model": vision.get("model"),
-    }
+        seen = look_at(settings, result["path"], "ocr_extract", runner=vision_runner)
+    except VisionError:
+        if letters:
+            # Буквите ги е търсила програмата за четене и не ги е намерила. Това вече е отговор.
+            return _told(result, "tesseract", "", "unread")
+        raise
+    text = str(seen["findings"].get("text") or "")
+    return _told(result, "vision", text if _readable(text) else "", "helped" if letters else "chosen")

@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from core.config import Settings
+from core.progress import in_thread
 from core.textmatch import web_data
 from core.tools.code_sandbox import run_code_sandbox
 from core.tools.codex import dispatch as codex_dispatch
@@ -21,10 +22,10 @@ from core.tools.codex import resolve_coder_model
 from core.tools.coding import analyze_data, compute_math, debug_code, execute_code, explain_code, generate_code
 from core.tools.documents import edit_document, read_document, write_report
 from core.tools.file_convert import convert_file
-from core.tools.images import edit_image, generate_image
-from core.tools.ocr import extract_ocr
+from core.tools.images import EDIT_OPTIONS, EDIT_SECONDS, draw_image, edit_image, in_workspace
+from core.tools.ocr import READ_SECONDS, extract_ocr
 from core.tools.screen_vision import understand_screen
-from core.tools.video import analyze_video
+from core.tools.video import VIDEO_SECONDS, analyze_video, tell_story
 from core.tools.vision import analyze_image
 from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pdf
 from core.tools.presentations import generate_presentation
@@ -144,91 +145,114 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "edit_image": {
         "name": "edit_image",
-        "description": "Локална Pillow редакция: resize, crop, rotate, overlay, филтри, convert.",
-        "timeout_seconds": 20,
+        "description": (
+            "Променя копие на снимка. action: resize (width и/или height), crop (box или aspect като 16:9), rotate (angle по часовника), "
+            "text и watermark (text, position като „долу вдясно“, color, size в % от височината, opacity 0-1), brightness, contrast, "
+            "filter (image_filter: sharpen, blur, contour, detail), convert (fmt: png, jpg, webp), remove_background."
+        ),
+        "timeout_seconds": 60,
         "parameters": {
             "type": "object",
             "required": ["path", "action"],
             "properties": {
                 "path": {"type": "string"},
-                "action": {"type": "string"},
-                "output_name": {"type": "string"},
+                "action": {
+                    "type": "string",
+                    "enum": ["resize", "crop", "rotate", "text", "watermark", "brightness", "contrast", "filter", "convert", "remove_background"],
+                },
+                "text": {"type": "string"},
+                "position": {"type": "string"},
                 "width": {"type": "integer"},
                 "height": {"type": "integer"},
-                "box": {"type": "array"},
                 "angle": {"type": "number"},
-                "text": {"type": "string"},
+                "aspect": {"type": "string"},
+                "fmt": {"type": "string"},
+                "box": {"type": "array"},
+                "color": {"type": "string"},
+                "size": {"type": "number"},
+                "opacity": {"type": "number"},
                 "brightness": {"type": "number"},
                 "contrast": {"type": "number"},
                 "image_filter": {"type": "string"},
-                "fmt": {"type": "string"},
+                "output_name": {"type": "string"},
             },
         },
     },
     "generate_image": {
         "name": "generate_image",
-        "description": "Локално CPU генериране чрез stable-diffusion.cpp или diffusers.",
-        "timeout_seconds": 180,
+        "description": (
+            "Рисува нова картинка по описание с думи (на български или английски). level: 1 бързо, 2 обичайно, 3 внимателно; "
+            "остави го празно, ако човекът не е казал."
+        ),
+        "timeout_seconds": 900,
         "parameters": {
             "type": "object",
             "required": ["prompt"],
             "properties": {
                 "prompt": {"type": "string"},
+                "level": {"type": "integer", "enum": [1, 2, 3]},
+                "width": {"type": "integer"},
+                "height": {"type": "integer"},
+                "seed": {"type": "integer"},
                 "output_name": {"type": "string"},
             },
         },
     },
     "extract_ocr": {
         "name": "extract_ocr",
-        "description": "Локален OCR: tesseract или vision модел чете текст от снимка, PDF или документ. Module 6 #39.",
-        "timeout_seconds": 60,
+        "description": "Чете дума по дума текста от снимка, сканиран PDF или документ.",
+        "timeout_seconds": 660,
         "parameters": {
             "type": "object",
             "required": ["path"],
             "properties": {
                 "path": {"type": "string"},
-                "prefer": {"type": "string"},
+                "prefer": {"type": "string", "enum": ["auto", "tesseract", "vision"]},
             },
         },
     },
     "analyze_image": {
         "name": "analyze_image",
-        "description": "Локален vision анализ на PNG/JPG/WEBP: describe, objects, ocr_extract, real_estate_inspect, car_damage_inspect. Module 6 #38.",
-        "timeout_seconds": 120,
+        "description": (
+            "Разглежда снимка. mode: describe (описание), objects (предмети), real_estate_inspect (имот), car_damage_inspect "
+            "(щети по кола), ocr_extract (надписи). prompt: въпросът на човека за снимката."
+        ),
+        "timeout_seconds": 660,
         "parameters": {
             "type": "object",
             "required": ["path"],
             "properties": {
                 "path": {"type": "string"},
-                "mode": {"type": "string"},
+                "mode": {"type": "string", "enum": ["describe", "objects", "ocr_extract", "real_estate_inspect", "car_damage_inspect"]},
                 "prompt": {"type": "string"},
             },
         },
     },
     "analyze_video": {
         "name": "analyze_video",
-        "description": "Локален видео анализ: кадри с ffmpeg, Whisper транскрипт и сцена по сцена обобщение. Module 6 #40.",
-        "timeout_seconds": 300,
+        "description": "Гледа кадри от цялото видео, чува говора и разказва какво става по време. prompt: въпросът на човека за видеото.",
+        "timeout_seconds": 900,
         "parameters": {
             "type": "object",
             "required": ["path"],
             "properties": {
                 "path": {"type": "string"},
-                "interval": {"type": "number"},
+                "prompt": {"type": "string"},
                 "max_frames": {"type": "integer"},
+                "interval": {"type": "number"},
                 "transcribe": {"type": "boolean"},
             },
         },
     },
     "understand_screen": {
         "name": "understand_screen",
-        "description": "Разбира екран от Компютър или качена снимка: бутони, форми, грешки, цени, следващи стъпки. Module 6 #41.",
-        "timeout_seconds": 120,
+        "description": "Разглежда екрана на „Компютър“ или качена снимка на екран: бутони, форми, грешки, цени, следващи стъпки. prompt: въпросът на човека.",
+        "timeout_seconds": 660,
         "parameters": {
             "type": "object",
             "properties": {
                 "path": {"type": "string"},
-                "source": {"type": "string"},
+                "source": {"type": "string", "enum": ["computer", "upload"]},
                 "prompt": {"type": "string"},
             },
         },
@@ -982,32 +1006,27 @@ class ToolRegistry:
                 model=str(args.get("model") or self.settings.onyx_core_model),
             )
         if name == "edit_image":
-            return await asyncio.to_thread(
+            edited = await in_thread(
+                EDIT_SECONDS,
                 edit_image,
                 settings,
                 path=str(args.get("path") or ""),
                 action=str(args.get("action") or ""),
-                output_name=args.get("output_name"),
-                width=args.get("width"),
-                height=args.get("height"),
-                box=args.get("box"),
-                angle=args.get("angle"),
-                text=args.get("text"),
-                brightness=args.get("brightness"),
-                contrast=args.get("contrast"),
-                image_filter=args.get("image_filter"),
-                fmt=args.get("fmt"),
+                **{key: args.get(key) for key in EDIT_OPTIONS},
             )
+            return in_workspace(settings, edited)
         if name == "generate_image":
-            return await asyncio.to_thread(
-                generate_image,
+            drawn = await draw_image(
                 settings,
-                prompt=str(args.get("prompt") or ""),
-                output_name=args.get("output_name"),
+                self.llm,
+                str(args.get("prompt") or ""),
                 runner=self.image_runner,
+                **{key: args.get(key) for key in ("level", "seed", "width", "height", "output_name")},
             )
+            return in_workspace(settings, drawn)
         if name == "extract_ocr":
-            return await asyncio.to_thread(
+            return await in_thread(
+                READ_SECONDS,
                 extract_ocr,
                 settings,
                 path=str(args.get("path") or ""),
@@ -1016,7 +1035,8 @@ class ToolRegistry:
                 prefer=str(args.get("prefer") or "auto"),
             )
         if name == "analyze_image":
-            return await asyncio.to_thread(
+            return await in_thread(
+                settings.onyx_vision_timeout,
                 analyze_image,
                 settings,
                 path=str(args.get("path") or ""),
@@ -1025,19 +1045,21 @@ class ToolRegistry:
                 runner=self.vision_runner,
             )
         if name == "analyze_video":
-            frames = args.get("max_frames")
-            return await asyncio.to_thread(
+            seen = await in_thread(
+                VIDEO_SECONDS,
                 analyze_video,
                 settings,
                 path=str(args.get("path") or ""),
-                interval=float(args.get("interval") or 2.0),
-                max_frames=int(frames) if frames not in (None, "") else 8,
+                interval=args.get("interval"),
+                max_frames=args.get("max_frames"),
                 transcribe=True if args.get("transcribe") is None else bool(args.get("transcribe")),
                 vision_runner=self.vision_runner,
                 extractor=self.video_extractor,
             )
+            return await tell_story(self.llm, settings.onyx_core_model, seen, args.get("prompt"))
         if name == "understand_screen":
-            return await asyncio.to_thread(
+            return await in_thread(
+                settings.onyx_vision_timeout,
                 understand_screen,
                 settings,
                 path=args.get("path"),
