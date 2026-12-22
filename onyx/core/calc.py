@@ -115,7 +115,7 @@ def parse_amount(text: Any) -> Decimal | None:
     if isinstance(text, (int, float)):
         try:
             value = Decimal(str(text))
-        except InvalidOperation:
+        except (InvalidOperation, ValueError):  # цяло число с хиляди цифри не се превръща в текст
             return None
         return value if value.is_finite() else None
     raw = str(text).strip().rstrip("%").strip()
@@ -445,10 +445,10 @@ def price_per_sqm(price: Any, area: Any, unit: str = "€") -> Calculation:
         [
             f"Цена: {format_number(base, 2, unit)}",
             f"Площ: {format_number(size, _places(size), 'кв.м')}",
-            f"Цена на кв.м: {format_number(per, 2, unit + '/кв.м')}",
+            f"Цена на кв.м: {format_number(per, 2, _per_sqm(unit))}",
         ],
         per,
-        unit + "/кв.м",
+        _per_sqm(unit),
     )
 
 
@@ -481,7 +481,7 @@ def area_price(sqm_price: Any, area: Any, unit: str = "€") -> Calculation:
         "area_price",
         "Обща цена по площ",
         [
-            f"Цена на кв.м: {format_number(per, 2, unit + '/кв.м')}",
+            f"Цена на кв.м: {format_number(per, 2, _per_sqm(unit))}",
             f"Площ: {format_number(size, _places(size), 'кв.м')}",
             f"Обща цена: {format_number(total, 2, unit)}",
         ],
@@ -522,6 +522,11 @@ def after_commission(price: Any, commission_percent: Any, unit: str = "€") -> 
         base - fee,
         unit,
     )
+
+
+def _per_sqm(unit: str) -> str:
+    """„€/кв.м“ with a currency, „на кв.м“ without one: the text named no currency, so none is claimed."""
+    return f"{unit}/кв.м" if unit else "на кв.м"
 
 
 def _places(value: Decimal) -> int:
@@ -571,7 +576,8 @@ def run_calculation(operation: str, arguments: dict[str, Any]) -> dict[str, Any]
     absent = missing(values, required)
     if absent:
         raise CalcError(f"за сметката липсва: {', '.join(absent)}")
-    unit = str(values.get("unit") or "€")
+    # Без подаден unit сметката е в евро; подадено празно значи, че текстът не е казал валута и никоя не се твърди.
+    unit = "€" if values.get("unit") is None else str(values["unit"])
     if name == "expression":
         expression = str(values["expression"])
         result, percent = _compute(expression)

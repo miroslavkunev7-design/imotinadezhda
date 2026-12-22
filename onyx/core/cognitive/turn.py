@@ -527,7 +527,7 @@ class ChatEngine:
 
         The gate (a digit, a word about a sum, „?“ or an order) decides whether the model is asked at all; shut, nothing changes.
         """
-        if not calc_gate(turn.message) or (turn.allowed and "calculate" not in turn.allowed):
+        if not calc_gate(turn.message, turn.previous) or (turn.allowed and "calculate" not in turn.allowed):
             return False
         asked = await self._patiently(
             read_calc_request(self.llm, turn.message, turn.decision.model, previous=turn.previous), emit, "Преглеждам числата"
