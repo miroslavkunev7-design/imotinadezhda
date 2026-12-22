@@ -12,7 +12,6 @@ import json
 import math
 import re
 import statistics
-import tempfile
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -595,18 +594,15 @@ def _read(source: Path, sheet: str | None) -> tuple[list[list[Any]], list[str], 
     if start.startswith(b"PK"):
         return (*_xlsx(source, sheet), False)
     if start.startswith(b"\xd0\xcf\x11\xe0"):
-        from core.tools.file_convert import _libreoffice
-
-        with tempfile.TemporaryDirectory(prefix="onyx-xls-") as folder:
-            target = Path(folder) / "table.xlsx"
-            if not _libreoffice(source, target, "xlsx"):
-                raise CodingError("старият формат .xls не може да се прочете тук. Запази файла като .xlsx и го качи пак")
-            return (*_xlsx(target, sheet), False)
+        return (*_xls(source, sheet), False)
     if suffix == ".json":
         return (*_json(source), True)
     if suffix not in {".csv", ".tsv", ".txt", ".tab", ".xls"}:
         raise CodingError("анализът приема Excel, CSV, TSV или JSON")
-    return (*_text_table(_decoded(source.read_bytes())), False)
+    text = _decoded(source.read_bytes())
+    if re.match(r"\s*<(?:!doctype|html|table|\?xml)", text, re.IGNORECASE):
+        raise CodingError("това е уеб страница, записана като таблица. Отвори я в Excel, запази я като .xlsx и я качи пак")
+    return (*_text_table(text), False)
 
 
 def _xlsx(source: Path, wanted: str | None) -> tuple[list[list[Any]], list[str]]:
@@ -614,27 +610,46 @@ def _xlsx(source: Path, wanted: str | None) -> tuple[list[list[Any]], list[str]]
 
     book = load_workbook(source, read_only=True, data_only=True)
     try:
-        names = [sheet.title for sheet in book.worksheets]
-        chosen = next((name for name in names if wanted and _plain(name) == _plain(wanted)), None)
-        if wanted and not chosen:
-            raise CodingError(f"няма лист „{wanted}“. Листовете са: {', '.join(names)}")
-        full: list[tuple[str, list[list[Any]]]] = []
-        for name in [chosen] if chosen else names:
-            rows = []
-            for row in book[name].iter_rows(values_only=True, max_col=MAX_COLUMNS):
-                if any(cell not in (None, "") for cell in row):
-                    rows.append(list(row))
-                if len(rows) > 2 * MAX_ROWS:
-                    break
-            if len(rows) > 1:
-                full.append((name, rows))
+        return _sheet({page.title: page.iter_rows(values_only=True, max_col=MAX_COLUMNS) for page in book.worksheets}, wanted)
     finally:
         book.close()
+
+
+def _xls(source: Path, wanted: str | None) -> tuple[list[list[Any]], list[str]]:
+    """The Excel format from before 2007."""
+    try:
+        import xlrd
+    except ImportError as exc:
+        raise CodingError("старият формат .xls не може да се прочете тук. Запази файла като .xlsx и го качи пак") from exc
+    book = xlrd.open_workbook(source)
+
+    def cell(item: Any) -> Any:
+        if item.ctype == xlrd.XL_CELL_DATE:
+            return xlrd.xldate_as_datetime(item.value, book.datemode)
+        return None if item.ctype in {xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK, xlrd.XL_CELL_ERROR} else item.value
+
+    return _sheet({page.name: ([cell(item) for item in page.row(row)[:MAX_COLUMNS]] for row in range(page.nrows)) for page in book.sheets()}, wanted)
+
+
+def _sheet(pages: dict[str, Iterable[Any]], wanted: str | None) -> tuple[list[list[Any]], list[str]]:
+    """The sheet asked for, otherwise the first one with data; the others are only named."""
+    chosen = next((name for name in pages if wanted and _plain(name) == _plain(wanted)), None)
+    if wanted and not chosen:
+        raise CodingError(f"няма лист „{wanted}“. Листовете са: {', '.join(pages)}")
+    full: list[tuple[str, list[list[Any]]]] = []
+    for name in [chosen] if chosen else pages:
+        rows = []
+        for row in pages[name]:
+            if any(cell not in (None, "") for cell in row):
+                rows.append(list(row))
+            if len(rows) > (2 * MAX_ROWS if not full else 1):
+                break
+        if len(rows) > 1:
+            full.append((name, rows))
     if not full:
         raise CodingError("таблицата е празна")
-    name, rows = full[0]
     others = [title for title, _rows in full[1:]]
-    return rows, [f"Прочетен е листът „{name}“. Има и: {', '.join(others)}."] if others else []
+    return full[0][1], [f"Прочетен е листът „{full[0][0]}“. Има и: {', '.join(others)}."] if others else []
 
 
 def _json(source: Path) -> tuple[list[list[Any]], list[str]]:
