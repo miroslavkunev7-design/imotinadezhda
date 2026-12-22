@@ -9,6 +9,7 @@ import { Icon } from "./icons";
 import { RichText } from "./RichText";
 import { ErrorNote, Spinner } from "./ui";
 import VisualCard from "./VisualCard";
+import Module5Surface from "./Module5Surface";
 
 type Props = {
   line: ChatLine;
@@ -129,7 +130,7 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
     );
   }
   const finished = !line.pending;
-  const wide = line.card || line.files?.length ? "w-full" : "w-fit";
+  const wide = line.card || line.surface || line.canvas || line.files?.length ? "w-full" : "w-fit";
   return (
     <article aria-label={agent.name} className={`${wide} min-w-0 max-w-full rounded-2xl rounded-bl-md bg-onyx-800 px-4 py-3`}>
       {line.text ? <RichText text={line.text} /> : null}
@@ -156,6 +157,10 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
         className={line.text ? "mt-2" : ""}
       />
       {line.card ? <VisualCard card={line.card} agentId={agent.id} onChange={(card) => replaceCard(agent.id, card)} /> : null}
+      {line.surface ? <Module5Surface spec={line.surface} /> : null}
+      {line.canvas ? (
+        <p className="hint mt-2">Canvas: {String((line.canvas.document as { title?: string } | undefined)?.title || line.canvas.title || "документ")}</p>
+      ) : null}
       {line.files?.map((file) => <FileCard key={file.name} file={file} line={line} agentId={agent.id} />)}
       {line.proposal ? <ProposalCard line={line} agentId={agent.id} onContinue={onContinue} /> : null}
       <Sources line={line} />

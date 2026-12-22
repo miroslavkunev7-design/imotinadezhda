@@ -441,3 +441,17 @@ ollama pull qwen2.5-coder:7b
 ollama create onyx:coder -f onyx/modelfiles/onyx-coder.Modelfile
 # ако coder моделът липсва, Onyx ползва onyx:core
 ```
+
+## Stage 19 — Module 5 динамичен интерфейс (Onyx 7.3)
+
+Stage 19 завършва Module 5: generative UI, карти, графики, форми, таблици, карти OpenStreetMap, sandbox уеб приложения и Canvas. Няма външни LLM API, платени map ключове или n8n.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/tools/dynamic_ui.py` | #28–#34 схеми и XSS проверки |
+| `onyx/core/canvas.py` | #35 SQLite Canvas по агент |
+| Studio `DynamicUIRenderer`, `InteractiveTable`, `MapCard`, `WebAppSandbox`, `CanvasEditor` | рендер в чата |
+
+В чата: `/dynamic-ui`, `/interactive-card`, `/chart`, `/form`, `/table`, `/map`, `/web-app`, `/canvas`. API: `GET/POST /api/canvas`, `GET/PUT/DELETE /api/canvas/{id}`.
+
+Studio: `npm install leaflet` и rebuild. Картата ползва плочки на OpenStreetMap без ключ; без мрежа остава SVG схема.

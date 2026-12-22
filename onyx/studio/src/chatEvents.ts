@@ -2,6 +2,7 @@ import { bulgarian, type StreamEvent } from "./api";
 import { ChatFile, ChatLine, fileName, LearnedNote, SkillProposal } from "./chatState";
 import type { Source } from "./learning";
 import type { VisualCardRecord } from "./VisualCard";
+import type { SurfaceRecord } from "./DynamicUIRenderer";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -101,6 +102,10 @@ export function applyEvent(line: ChatLine, event: StreamEvent): Partial<ChatLine
   }
   const card = asRecord(event.visual_card);
   if (card?.id) change.card = card as unknown as VisualCardRecord;
+  const surface = asRecord(event.surface);
+  if (surface?.type) change.surface = surface as SurfaceRecord;
+  const canvas = asRecord(event.canvas);
+  if (canvas?.type === "canvas" || canvas?.document) change.canvas = canvas as SurfaceRecord;
   if (event.badge || event.teaching) change.taught = true;
   if (event.stopped) change.stopped = true;
   if (typeof event.error === "string" && event.error) change.error = bulgarian(event.error, "Отговорът прекъсна. Опитай пак.");

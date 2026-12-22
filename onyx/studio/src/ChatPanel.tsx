@@ -11,6 +11,7 @@ import { count, dayWords, DEPTHS, MODES } from "./format";
 import { Icon } from "./icons";
 import { useSessions } from "./sessions";
 import { ErrorNote, Loading, Spinner, useMedia } from "./ui";
+import CanvasEditor from "./CanvasEditor";
 
 type Props = {
   agent: Agent;
@@ -43,6 +44,8 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const openingRef = useRef(false);
   const tapRef = useRef({ at: -Infinity, busy: false });
   const [said, setSaid] = useState("");
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasFocus, setCanvasFocus] = useState("");
 
   const toBottom = useCallback(() => {
     const list = listRef.current;
@@ -215,8 +218,17 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const unread = chat.loading || Boolean(chat.sessionId && chat.loadError && !chat.lines.length);
   const canSend = Boolean(chat.draft.trim() || chat.attachment) && !uploading && !recording && !unread;
 
+  useEffect(() => {
+    const last = [...chat.lines].reverse().find((line) => line.canvas);
+    const document = last?.canvas?.document as { id?: string } | undefined;
+    if (document?.id) {
+      setCanvasFocus(document.id);
+      setCanvasOpen(true);
+    }
+  }, [chat.lines]);
+
   return (
-    <div className="flex h-full min-h-0">
+    <div className="flex h-full min-h-0 min-w-0">
       {wide ? <ConversationPanel agent={agent} onChosen={showEnd} onNew={startNew} /> : null}
       <section aria-label={`Чат с ${agent.name}`} className="flex min-w-0 flex-1 flex-col">
         {wide ? null : (
@@ -411,6 +423,10 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                 <Icon name="chart" className="h-4 w-4" />
                 Карта с план
               </button>
+              <button type="button" onClick={() => setCanvasOpen(true)} className="btn-soft">
+                <Icon name="file" className="h-4 w-4" />
+                Canvas
+              </button>
               <button type="button" onClick={onCall} disabled={callBusy} className="btn-soft">
                 <Icon name="phone" className="h-4 w-4" />
                 Обади се
@@ -462,6 +478,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
         {said}
       </p>
       {sheet && !wide ? <ConversationSheet agent={agent} onChosen={showEnd} onNew={startNew} onClose={() => setSheet(false)} /> : null}
+      <CanvasEditor agentId={agent.id} open={canvasOpen} onClose={() => setCanvasOpen(false)} focusId={canvasFocus} />
     </div>
   );
 }

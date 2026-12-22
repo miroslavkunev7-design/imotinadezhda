@@ -1,6 +1,7 @@
 import type { Source } from "./learning";
 import { createStore, useStore } from "./store";
 import type { VisualCardRecord } from "./VisualCard";
+import type { SurfaceRecord } from "./DynamicUIRenderer";
 
 export type SkillProposal = {
   id: string;
@@ -52,6 +53,8 @@ export type ChatLine = {
   proposal?: SkillProposal;
   proposalState?: "pending" | "declined" | "installed";
   card?: VisualCardRecord;
+  surface?: SurfaceRecord;
+  canvas?: SurfaceRecord;
   taught?: boolean;
 };
 

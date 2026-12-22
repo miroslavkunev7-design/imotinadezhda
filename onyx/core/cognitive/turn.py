@@ -345,9 +345,13 @@ class ChatEngine:
 
     async def _answer(self, turn: Turn, emit: Emit) -> None:
         self._save(turn, "user", turn.message)
-        if self._teach(turn) or await self._graphics_card(turn):
+        if self._teach(turn) or await self._graphics_card(turn) or await self._module5_command(turn):
             emit({"token": turn.reply})
-            extra = {key: turn.result[key] for key in ("teaching", "teachings", "badge", "visual_card") if key in turn.result}
+            extra = {
+                key: turn.result[key]
+                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas")
+                if key in turn.result
+            }
             if extra:
                 emit(extra)
             self._save(turn, "assistant", turn.reply)
@@ -429,6 +433,45 @@ class ChatEngine:
         turn.reply = f"Готова е визуална карта за {topic}."
         turn.result.update(visual_card=result.get("result") or {}, route="graphics-card")
         return True
+
+    async def _module5_command(self, turn: Turn) -> bool:
+        text = turn.message.strip()
+        lowered = text.lower()
+        commands = (
+            ("/dynamic-ui", "render_dynamic_ui", "Готов е динамичният изглед"),
+            ("/interactive-card", "render_interactive_card", "Готова е интерактивната карта"),
+            ("/chart", "render_chart", "Готова е графиката"),
+            ("/form", "render_form", "Готова е формата"),
+            ("/table", "render_table", "Готова е таблицата"),
+            ("/map", "render_map", "Готова е картата"),
+            ("/web-app", "generate_web_app", "Готово е уеб приложението"),
+            ("/canvas", "manage_canvas", "Canvas документът е записан"),
+        )
+        for prefix, tool, reply in commands:
+            if not lowered.startswith(prefix):
+                continue
+            topic = text[len(prefix) :].strip() or "Onyx"
+            arguments: dict[str, Any] = {"topic": topic, "title": topic}
+            if tool == "manage_canvas":
+                arguments = {"action": "create", "title": topic, "content": f"# {topic}\n", "kind": "markdown"}
+            result = await self.tools.run(
+                tool,
+                arguments,
+                agent_id=turn.agent_id or None,
+                conversation_id=str(turn.session_id),
+            )
+            if not result.get("ok"):
+                raise TurnError(400, str(result.get("error") or "изгледът не беше създаден"))
+            payload = result.get("result") or {}
+            turn.reply = f"{reply} за {topic}."
+            turn.result["command"] = prefix[1:]
+            turn.result["route"] = prefix[1:]
+            if tool == "manage_canvas":
+                turn.result["canvas"] = payload
+            else:
+                turn.result["surface"] = payload
+            return True
+        return False
 
     # ------------------------------------------------------------------ context
 
@@ -808,6 +851,20 @@ class ChatEngine:
             if item.get("tool") == "render_visual_card" and payload:
                 turn.result["visual_card"] = payload
                 emit({"visual_card": payload})
+            if item.get("tool") in {
+                "render_dynamic_ui",
+                "render_interactive_card",
+                "render_chart",
+                "render_form",
+                "render_table",
+                "render_map",
+                "generate_web_app",
+            } and payload:
+                turn.result["surface"] = payload
+                emit({"surface": payload})
+            if item.get("tool") == "manage_canvas" and payload:
+                turn.result["canvas"] = payload
+                emit({"canvas": payload})
             file_event = _file_from_tool(payload) if isinstance(payload, dict) else None
             if file_event:
                 turn.result["file"] = file_event
@@ -843,7 +900,7 @@ class ChatEngine:
             "memory_used": [jsonable(item) for item in turn.memories],
             "extract": turn.result.get("extract"),
         }
-        for key in ("sources", "learned", "skill_proposal", "visual_card", "file", "badge", "teaching", "teachings"):
+        for key in ("sources", "learned", "skill_proposal", "visual_card", "surface", "canvas", "file", "badge", "teaching", "teachings"):
             if key in turn.result:
                 payload[key] = turn.result[key]
         if turn.request.include_reasoning and turn.result.get("reasoning") is not None:

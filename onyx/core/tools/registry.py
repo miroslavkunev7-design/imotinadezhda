@@ -439,6 +439,89 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "render_dynamic_ui": {
+        "name": "render_dynamic_ui",
+        "description": "Рендира безопасен JSON UI (карти, мрежи, табове, метрики). Module 5 #28.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string"},
+                "topic": {"type": "string"},
+                "layout": {"type": "array"},
+                "payload": {"type": "object"},
+            },
+        },
+    },
+    "render_interactive_card": {
+        "name": "render_interactive_card",
+        "description": "Интерактивна карта с факти и действия. Module 5 #29.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "payload": {"type": "object"}},
+        },
+    },
+    "render_chart": {
+        "name": "render_chart",
+        "description": "Локална графика bar/line/donut без CDN. Module 5 #30.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "chart": {"type": "string"}, "series": {"type": "array"}, "payload": {"type": "object"}},
+        },
+    },
+    "render_form": {
+        "name": "render_form",
+        "description": "Локална форма с полета за Studio. Module 5 #31.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "fields": {"type": "array"}, "payload": {"type": "object"}},
+        },
+    },
+    "render_table": {
+        "name": "render_table",
+        "description": "Интерактивна таблица с търсене, сортиране и CSV. Module 5 #32.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "columns": {"type": "array"}, "rows": {"type": "array"}, "payload": {"type": "object"}},
+        },
+    },
+    "render_map": {
+        "name": "render_map",
+        "description": "Карта OpenStreetMap с маркери и маршрути, без API ключ. Module 5 #33.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "markers": {"type": "array"}, "polylines": {"type": "array"}, "payload": {"type": "object"}},
+        },
+    },
+    "generate_web_app": {
+        "name": "generate_web_app",
+        "description": "Локален HTML/CSS/JS преглед в sandbox iframe. Module 5 #34.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "html": {"type": "string"}, "css": {"type": "string"}, "js": {"type": "string"}, "payload": {"type": "object"}},
+        },
+    },
+    "manage_canvas": {
+        "name": "manage_canvas",
+        "description": "Създава и редактира Canvas документи в SQLite на агента. Module 5 #35.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string"},
+                "id": {"type": "string"},
+                "title": {"type": "string"},
+                "content": {"type": "string"},
+                "kind": {"type": "string"},
+            },
+        },
+    },
 }
 
 
@@ -493,6 +576,7 @@ class ToolRegistry:
         permissions: Any | None = None,
         proposals: Any | None = None,
         visual_cards: Any | None = None,
+        canvas: Any | None = None,
         computer: Any | None = None,
         settings_for: Callable[[str | None], Settings] | None = None,
     ) -> None:
@@ -507,6 +591,7 @@ class ToolRegistry:
         self.permissions = permissions
         self.proposals = proposals
         self.visual_cards = visual_cards
+        self.canvas = canvas
         self.computer = computer
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
@@ -765,6 +850,18 @@ class ToolRegistry:
             )
         if name == "render_visual_card":
             return self._render_visual_card(args, call)
+        if name in {
+            "render_dynamic_ui",
+            "render_interactive_card",
+            "render_chart",
+            "render_form",
+            "render_table",
+            "render_map",
+            "generate_web_app",
+        }:
+            return self._render_module5(name, args)
+        if name == "manage_canvas":
+            return self._manage_canvas(args, call)
         if name == "create_automation":
             return self._create_automation(args, call)
         if name == "manage_automation":
@@ -912,6 +1009,61 @@ class ToolRegistry:
             key: (value.isoformat() if hasattr(value, "isoformat") else str(value) if key in {"id", "conversation_id", "agent_id"} and value is not None else value)
             for key, value in stored.items()
         }
+
+    def _render_module5(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        from core.tools.dynamic_ui import (
+            DynamicUIError,
+            sample_chart,
+            sample_dynamic_ui,
+            sample_form,
+            sample_interactive_card,
+            sample_map,
+            sample_table,
+            sample_web_app,
+            validate_chart,
+            validate_dynamic_ui,
+            validate_form,
+            validate_interactive_card,
+            validate_map,
+            validate_table,
+            validate_web_app,
+        )
+
+        topic = str(args.get("topic") or args.get("title") or "Onyx")
+        payload = args.get("payload") if isinstance(args.get("payload"), dict) else args
+        try:
+            if name == "render_dynamic_ui":
+                spec = payload if payload.get("layout") else sample_dynamic_ui(topic)
+                return validate_dynamic_ui(spec)
+            if name == "render_interactive_card":
+                spec = payload if payload.get("facts") else sample_interactive_card(topic)
+                return validate_interactive_card(spec)
+            if name == "render_chart":
+                spec = payload if payload.get("series") or payload.get("slices") else sample_chart(topic)
+                return validate_chart(spec)
+            if name == "render_form":
+                spec = payload if payload.get("fields") else sample_form(topic)
+                return validate_form(spec)
+            if name == "render_table":
+                spec = payload if payload.get("columns") else sample_table(topic)
+                return validate_table(spec)
+            if name == "render_map":
+                spec = payload if payload.get("markers") else sample_map(topic)
+                return validate_map(spec)
+            spec = payload if payload.get("html") or payload.get("document") else sample_web_app(topic)
+            return validate_web_app(spec)
+        except DynamicUIError as exc:
+            raise RuntimeError(str(exc)) from exc
+
+    def _manage_canvas(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
+        from core.canvas import CanvasError, manage_canvas
+
+        if self.canvas is None:
+            raise RuntimeError("липсва canvas store")
+        try:
+            return manage_canvas(self.canvas, args, call.agent_id, call.conversation_id)
+        except CanvasError as exc:
+            raise RuntimeError(str(exc)) from exc
 
     def _create_automation(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
         from core.automation.nl_compiler import compile_nl_routine
