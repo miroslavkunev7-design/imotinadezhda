@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from core.cognitive.modes import normalize_mode
 from core.config import Settings
 
+# Причината, когато дълбокият път е избран само заради няколко въпроса в едно съобщение.
+COMPOSITE_QUESTION = "съставен въпрос"
+
 DEEP_KEYWORDS = (
     "стратег",
     "strategy",
@@ -69,7 +72,7 @@ class CognitiveRouter:
             if long_message:
                 reasons.append("дълго съобщение")
             if multi_part:
-                reasons.append("съставен въпрос")
+                reasons.append(COMPOSITE_QUESTION)
             if complex_mode:
                 reasons.append(f"режим {resolved_mode}")
             return self._decision("deep", resolved_mode, "; ".join(reasons) or "auto deep")

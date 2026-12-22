@@ -247,6 +247,12 @@ def listing_facts(message: str) -> dict[str, Any]:
     return facts
 
 
+def names_a_car_and_a_number(message: str) -> bool:
+    """The least any part of the message needs for the calculator. False: ``import_arguments`` finds nothing in any of it."""
+    text = message or ""
+    return bool(re.search(r"\d", text) and (_VEHICLE.search(text) or match_make(text)))
+
+
 def import_arguments(message: str) -> dict[str, Any] | None:
     """Calculator arguments when the message really asks for the cost of importing a car with a stated price."""
     text = message or ""
