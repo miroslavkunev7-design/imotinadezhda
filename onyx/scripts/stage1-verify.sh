@@ -151,7 +151,7 @@ check_models() {
     return
   fi
 
-  for model in "onyx:core" "qwen2.5:7b" "bge-m3"; do
+  for model in "onyx:core" "bge-m3"; do
     if model_present "${model}"; then
       record PASS "model ${model}" "наличен"
     else
@@ -165,7 +165,7 @@ check_bulgarian_prompt() {
   payload="$(jq -n \
     --arg model "onyx:core" \
     --arg prompt "Отговори на български с едно кратко изречение: кой си ти и за кого работиш?" \
-    '{model:$model, prompt:$prompt, stream:false, options:{num_predict:80}}')"
+    '{model:$model, prompt:$prompt, stream:false, think:false, options:{num_predict:80}}')"
 
   if ! response="$(curl -fsS "${OLLAMA_URL}/api/generate" -H 'Content-Type: application/json' -d "${payload}" 2>/dev/null)"; then
     record FAIL "onyx:core prompt" "заявката към /api/generate се провали"

@@ -10,7 +10,7 @@ Onyx 7.3 е 100% локалният оперативен мозък на Мир�
 
 | Файл | Роля |
 | --- | --- |
-| `onyx/modelfiles/onyx-core.Modelfile` | Локален модел `onyx:core` върху `qwen2.5:7b`, `num_ctx 8192` |
+| `onyx/modelfiles/onyx-core.Modelfile` | Локален модел `onyx:core` върху `gemma4:26b-a4b-it-qat`, `num_ctx 32768` |
 | `onyx/scripts/stage1-bootstrap.sh` | Идемпотентна подготовка на Ubuntu 24.04 |
 | `onyx/scripts/stage1-verify.sh` | Проверка на услуги, модели и реален тест |
 | `onyx/README.md` | Тези инструкции |
@@ -22,7 +22,7 @@ Bootstrap прави следното:
 - включва fail2ban за SSH
 - инсталира официален Docker Engine и Compose plugin
 - инсталира Ollama и го връзва само на `127.0.0.1:11434` (`OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_LOADED_MODELS=2`)
-- тегли `qwen2.5:7b` и `bge-m3`
+- тегли `gemma4:26b-a4b-it-qat` и `bge-m3`
 - създава `onyx:core` от Modelfile спрямо мястото на скрипта в checkout-а
 
 ## Команда на сървъра `169.58.15.6`
@@ -92,10 +92,10 @@ Stage 3 добавя маршрутизация `fast`/`deep`, три режим
 
 | Файл | Роля |
 | --- | --- |
-| `onyx/modelfiles/onyx-deep.Modelfile` | `onyx:deep` върху `qwen2.5:14b`, `num_ctx 16384` |
+| `onyx/modelfiles/onyx-deep.Modelfile` | `onyx:deep` върху същия `gemma4:26b-a4b-it-qat`, `num_ctx 32768` |
 | `onyx/core/cognitive/` | router, modes, skills, Plan-Act-Reflect |
 | `onyx/skills/*.md` | стартови умения с hot-reload от `/opt/onyx/skills` |
-| `onyx/scripts/stage3-setup.sh` | pull 14b, create `onyx:deep`, копиране, рестарт |
+| `onyx/scripts/stage3-setup.sh` | създава `onyx:deep`, копиране, рестарт |
 | `onyx/scripts/stage3-verify.sh` | модел, `/api/modes`, `/api/skills`, три български маршрута |
 
 След успешен Stage 2, от checkout на `onyx/stage-3-cognitive`:
@@ -346,6 +346,13 @@ Stage 15 тръгва от слетите етапи 10–14. Всичко ос�
 | `onyx/core/domain/listings.py`, `onyx/core/domain/property_auctions.py` | разчитане на обяви за коли, имоти и търгове |
 | `onyx/core/car_import.py`, `onyx/core/domain/fx.py` | внос от 9 произхода по редове, с курс на ЕЦБ |
 | `onyx/scripts/stage15-setup.sh` | качване с архив, проверка и връщане назад |
+| `onyx/scripts/stage15-model.sh` | смяна на модела с измерване на скоростта и връщане назад |
+
+### Мозъкът
+
+Основата е Gemma 4 26B, отвореният модел на Google с лиценз Apache 2.0. Работи локално и нищо не излиза навън. Паметта, наученото, проучванията, инструментите, проверките и правилата над него са наш код.
+
+`onyx:core` и `onyx:deep` стъпват на един и същ модел с еднакви `num_ctx` и `num_thread`, затова в паметта стои само един (около 15 GB). Моделът иска Ollama 0.30.5 или по-нова.
 
 ### Как отговаря
 
@@ -383,7 +390,13 @@ Stage 15 тръгва от слетите етапи 10–14. Всичко ос�
 sudo bash scripts/stage15-setup.sh --check      # само проверка
 sudo bash scripts/stage15-setup.sh              # архив, качване, проверка
 sudo bash scripts/stage15-setup.sh --rollback   # връща версията отпреди Stage 15
+
+sudo bash scripts/stage15-model.sh --check      # Ollama, място, модели
+sudo bash scripts/stage15-model.sh              # сменя модела и мери стария и новия
+sudo bash scripts/stage15-model.sh --rollback   # връща предишните модели
 ```
+
+Първо се качва кодът, после се сменя моделът.
 
 Ако качването спре по средата, скриптът сам връща версията, която е работила преди него. Копието отпреди Stage 15 остава в `backups/before-stage15` и при следващи качвания.
 

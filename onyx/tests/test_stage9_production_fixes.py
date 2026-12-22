@@ -13,7 +13,7 @@ def test_production_fix_markers() -> None:
     assert "chmod(0o777)" in sandbox
     core = (ROOT / "models" / "onyx-core.Modelfile").read_text(encoding="utf-8")
     deep = (ROOT / "models" / "onyx-deep.Modelfile").read_text(encoding="utf-8")
-    assert "num_ctx 16384" in core and "num_predict -1" in core
+    assert "num_ctx 32768" in core and "num_predict -1" in core
     assert "num_ctx 32768" in deep and "num_predict -1" in deep
     llm = (ROOT / "core" / "llm.py").read_text(encoding="utf-8")
     assert "timeout: float = 900.0" in llm

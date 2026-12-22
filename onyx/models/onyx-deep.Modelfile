@@ -1,13 +1,15 @@
-# Onyx deep persona — Stage 3
-# Base: qwen2.5:14b. Target: Contabo VPS 12 vCPU / 48 GB RAM, no GPU.
-# Larger context for strategic, creative, and engineering analysis.
+# Onyx deep persona — дълбокият режим
+# Base: Gemma 4 26B на Google (Apache 2.0). Target: Contabo VPS 12 vCPU / 48 GB RAM, no GPU.
+# core и deep стъпват на един и същ модел с еднакъв num_ctx и num_thread. Така Ollama го държи
+# зареден веднъж за двата режима, вместо да сменя два модела в паметта.
 
-FROM qwen2.5:14b
+FROM gemma4:26b-a4b-it-qat
 
 PARAMETER num_ctx 32768
 PARAMETER temperature 0.7
-PARAMETER top_p 0.9
-PARAMETER repeat_penalty 1.08
+PARAMETER top_p 0.95
+PARAMETER top_k 64
+PARAMETER repeat_penalty 1.0
 PARAMETER num_predict -1
 PARAMETER num_thread 10
 
