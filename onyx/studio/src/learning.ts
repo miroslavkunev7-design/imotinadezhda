@@ -20,7 +20,15 @@ export type Learned = {
   id: string;
   topic: string;
   summary: string;
-  facts?: Array<{ text: string; quote?: string | null }>;
+  facts?: Array<{
+    text: string;
+    quote?: string | null;
+    url?: string;
+    /** Date of the page itself, when it gives one. */
+    published?: string;
+    agrees?: string[];
+    conflicts?: Array<{ url: string; value?: string }>;
+  }>;
   source_url: string;
   source_title?: string | null;
   confidence: number;
@@ -40,7 +48,7 @@ export type Learned = {
   origin?: string;
 };
 
-export type Source = { title: string; url: string };
+export type Source = { title: string; url: string; published?: string; excerpt?: boolean };
 type Note = { text: string; tone: Tone };
 
 export type Learning = {
@@ -50,7 +58,7 @@ export type Learning = {
   learnedError: string;
   refreshing: Record<string, boolean>;
   notes: Record<string, Note>;
-  research: { running: boolean; query: string; note: Note | null; sources: Source[] };
+  research: { running: boolean; query: string; note: Note | null; sources: Source[]; thorough?: boolean };
   /** What was remembered from the page open in the agent's browser. */
   page: { running: boolean; place: string; note: Note | null; found: Learned[] };
 };
@@ -119,6 +127,7 @@ export async function deleteLearned(agentId: string, id: string) {
 const OUTCOME: Record<string, Note> = {
   updated: { text: "Намерих по-ново и го записах.", tone: "good" },
   confirmed: { text: "Проверих източника. Наученото още е вярно.", tone: "good" },
+  partly: { text: "Проверих само част от източниците.", tone: "warn" },
   unverified: { text: "Не успях да го потвърдя. Старият запис остава.", tone: "warn" },
 };
 
@@ -179,9 +188,10 @@ export function dismissPage(agentId: string) {
   patch(agentId, () => ({ page: BLANK.page }));
 }
 
-export async function research(agentId: string, query: string) {
+/** `thorough` splits the question, searches several times and then looks for what is still unanswered. */
+export async function research(agentId: string, query: string, thorough = false) {
   if (store.get()[agentId]?.research.running) return;
-  patch(agentId, () => ({ research: { running: true, query, note: null, sources: [] } }));
+  patch(agentId, () => ({ research: { running: true, query, note: null, sources: [], thorough } }));
   let note: Note;
   let sources: Source[] = [];
   let left = "";
@@ -189,7 +199,7 @@ export async function research(agentId: string, query: string) {
     const data = await send<{ learned?: Learned[]; sources?: Source[]; message?: string }>(
       `/api/agents/${agentId}/learned/research`,
       "POST",
-      { query },
+      thorough ? { query, depth: "deep" } : { query },
     );
     const found = data.learned?.length || 0;
     sources = data.sources || [];
@@ -201,7 +211,7 @@ export async function research(agentId: string, query: string) {
     note = failure(err);
     left = query;
   }
-  patch(agentId, () => ({ research: { running: false, query: left, note, sources } }));
+  patch(agentId, () => ({ research: { running: false, query: left, note, sources, thorough } }));
   // Also after an error: when the phone drops the connection, the server still finishes and saves.
   await loadLearned(agentId);
 }

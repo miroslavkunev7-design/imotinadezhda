@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useId, useMemo, useState } from "react";
 import { Agent } from "./api";
-import { confidence, count, domainOf, formatDate, safeUrl } from "./format";
+import { confidence, count, domainOf, formatDate, safeUrl, sourceNote } from "./format";
 import { Icon } from "./icons";
 import {
   addTeaching,
@@ -190,6 +190,25 @@ function Teachings({ agent, state, headingId }: { agent: Agent; state: Learning;
   );
 }
 
+/** Who else says the same, who says something else, and how old the page is. */
+function FactMarks({ fact }: { fact: NonNullable<Learned["facts"]>[number] }) {
+  const agrees = [...new Set((fact.agrees || []).map(domainOf).filter(Boolean))];
+  const conflicts = (fact.conflicts || []).filter((item) => domainOf(item.url));
+  const from = [domainOf(fact.url), fact.published ? `страница от ${formatDate(fact.published)}` : ""].filter(Boolean).join(", ");
+  return (
+    <>
+      {from ? <span className="block text-xs text-slate-400">{from}</span> : null}
+      {agrees.length ? <span className="block text-xs text-emerald-300">Потвърждава и {agrees.join(", ")}</span> : null}
+      {conflicts.map((item) => (
+        <span key={item.url} className="block text-xs text-amber-200">
+          Източниците се разминават: {domainOf(item.url)}
+          {item.value ? ` дава ${item.value}` : ""}
+        </span>
+      ))}
+    </>
+  );
+}
+
 function LearnedCard({ row, state, agentId, onDelete }: { row: Learned; state: Learning; agentId: string; onDelete: () => void }) {
   const trust = confidence(row.confidence);
   const href = safeUrl(row.source_url);
@@ -216,7 +235,10 @@ function LearnedCard({ row, state, agentId, onDelete }: { row: Learned; state: L
               <span aria-hidden="true" className="text-onyx-accent">
                 •
               </span>
-              <span className="prose-text min-w-0">{fact.text}</span>
+              <span className="prose-text min-w-0">
+                {fact.text}
+                <FactMarks fact={fact} />
+              </span>
             </li>
           ))}
         </ul>
@@ -304,6 +326,7 @@ function LearnedCard({ row, state, agentId, onDelete }: { row: Learned; state: L
 
 function FromResearch({ agent, state, headingId }: { agent: Agent; state: Learning; headingId: string }) {
   const [query, setQuery] = useState(state.research.running ? "" : state.research.query);
+  const [thorough, setThorough] = useState(Boolean(state.research.thorough));
   const [filter, setFilter] = useState("");
   const [removing, setRemoving] = useState<Learned | null>(null);
   const rows = state.learned;
@@ -321,7 +344,7 @@ function FromResearch({ agent, state, headingId }: { agent: Agent; state: Learni
   function submit(event: FormEvent) {
     event.preventDefault();
     if (query.trim().length < 3 || running) return;
-    void research(agent.id, query.trim());
+    void research(agent.id, query.trim(), thorough);
     setQuery("");
   }
 
@@ -350,10 +373,22 @@ function FromResearch({ agent, state, headingId }: { agent: Agent; state: Learni
             />
           )}
         </Labeled>
-        <button disabled={running || query.trim().length < 3} className="btn-primary w-full sm:w-auto">
-          <Icon name="book" />
-          Проучи
-        </button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button disabled={running || query.trim().length < 3} className="btn-primary w-full sm:w-auto">
+            <Icon name="book" />
+            Проучи
+          </button>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-slate-200">
+            <input
+              type="checkbox"
+              checked={thorough}
+              onChange={(event) => setThorough(event.target.checked)}
+              disabled={running}
+              className="h-5 w-5 accent-onyx-accent"
+            />
+            Задълбочено: няколко търсения, до 10 минути
+          </label>
+        </div>
         <div role="status" className="text-sm empty:hidden">
           {running ? (
             <p className="prose-text text-slate-300">
@@ -380,6 +415,7 @@ function FromResearch({ agent, state, headingId }: { agent: Agent; state: Learni
                   <span className="truncate">{domainOf(source.url)}</span>
                   <Icon name="external" className="h-3.5 w-3.5" />
                 </a>
+                {sourceNote(source) ? <span className="ml-1 whitespace-nowrap text-xs text-slate-400">{sourceNote(source)}</span> : null}
               </li>
             ))}
           </ul>

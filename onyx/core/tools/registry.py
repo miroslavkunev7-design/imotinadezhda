@@ -29,12 +29,15 @@ from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pd
 from core.tools.presentations import generate_presentation
 from core.tools.translate_edit import edit_text, translate_document, translate_text
 from core.tools.web_browse import web_browse
+from core.tools.web_file import is_pdf_link
 from core.tools.web_search import web_search
 
 log = logging.getLogger("onyx.tools")
 
 # Инструментите, чийто резултат е написан от чужди хора.
-WEB_TOOLS = {"web_search", "web_browse", "browse_platform", "computer_navigate"}
+WEB_TOOLS = {"web_search", "web_browse", "browse_platform", "computer_navigate", "browser_task"}
+# Така компютърът казва, че зад линка стои файл: тогава го чете четецът на документи.
+FILE_LINK = "файл за сваляне"
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     "web_search": {
         "name": "web_search",
@@ -51,8 +54,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "web_browse": {
         "name": "web_browse",
-        "description": "Отваря публичен URL с локален Chromium и вади текст/таблици.",
-        "timeout_seconds": 20,
+        "description": "Отваря публичен URL с локален Chromium и вади текст/таблици. Чете и PDF.",
+        "timeout_seconds": 75,
         "parameters": {
             "type": "object",
             "required": ["url"],
@@ -315,6 +318,18 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "type": "object",
             "required": ["url"],
             "properties": {"url": {"type": "string"}, "steps": {"type": "integer"}},
+        },
+    },
+    "browser_task": {
+        "name": "browser_task",
+        "description": "Работи в сайт стъпка по стъпка: търси, избира, натиска и чете, докато стигне целта. goal е цялата молба на "
+        "човека, url е сайтът; без url продължава на отворената страница. Изпращане на форма, покупка и вход чакат одобрение.",
+        "timeout_seconds": 300,
+        "parameters": {
+            "type": "object",
+            "required": ["goal"],
+            # fill и press идват само от запазеното одобрение, затова не се обясняват на модела.
+            "properties": {"goal": {"type": "string"}, "url": {"type": "string"}},
         },
     },
     "calculate_car_import": {
@@ -763,9 +778,12 @@ class ToolRegistry:
         return result
 
     def _authorize(self, tool: str, args: dict[str, Any], agent_id: str | None) -> dict[str, Any] | None:
-        from core.permissions import classify_risk
+        from core.permissions import POLICIES, classify_risk
 
         policy = code_tools.policy_for(self.permissions, tool, args, agent_id)
+        if tool == "browser_task":
+            # Работата в сайт не може да е по-свободна от самото отваряне на страници.
+            policy = max(policy, self.permissions.get_policy("browse_platform", agent_id), key=POLICIES.index)
         if policy == "blocked":
             result = {
                 "ok": False,
@@ -1036,9 +1054,15 @@ class ToolRegistry:
         if name == "browse_platform":
             if self.computer is None:
                 raise RuntimeError("липсва локален компютър")
-            return await self.computer.abrowse_platform(
-                str(args.get("url") or ""), int(args.get("steps") or 3), agent_id=call.agent_id
-            )
+            url = str(args.get("url") or "")
+            if is_pdf_link(url):
+                return await web_browse(url, chromium=settings.onyx_chromium_path)
+            seen = await self.computer.abrowse_platform(url, int(args.get("steps") or 3), agent_id=call.agent_id)
+            if seen.get("blocked") and FILE_LINK in str(seen.get("message")):
+                return await web_browse(url, chromium=settings.onyx_chromium_path)
+            return seen
+        if name == "browser_task":
+            return await self._browser_task(args, call)
         if name == "manage_plugins":
             if self.plugins is None:
                 raise RuntimeError("липсва plugin store")
@@ -1052,6 +1076,31 @@ class ToolRegistry:
                 raise RuntimeError("липсва sync engine")
             return await asyncio.to_thread(self.sync.dispatch, args, call.agent_id)
         raise RuntimeError(f"няма dispatcher за {name}")
+
+    async def _browser_task(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
+        """Work on a site. What sends, buys or signs in is stored as an approval and runs only from there."""
+        from core.computer.agent import BrowserTask
+
+        if self.computer is None:
+            raise RuntimeError("липсва локален компютър")
+        queue = None
+        if self.permissions is not None:
+
+            def queue(arguments: dict[str, Any], reason: str) -> dict[str, Any]:
+                return self.permissions.queue_approval("browser_task", arguments, "needs_approval", reason, call.agent_id)
+
+        goal, url = str(args.get("goal") or ""), str(args.get("url") or "")
+        task = BrowserTask(self.computer, self.llm, call.settings.onyx_core_model, goal, agent_id=call.agent_id, queue=queue)
+        if not (args.get("fill") or args.get("press")):
+            return await task.run(url)
+        fill = args.get("fill") if isinstance(args.get("fill"), dict) else {}
+        if not call.approved:
+            return task.ask_first(url, fill, str(args.get("press") or ""))
+        sent = await task.confirm(url, fill, str(args.get("press") or ""))
+        if not sent["finished"]:
+            # Одобреното не е станало: това е грешка, а не „изпълнено“.
+            raise RuntimeError(sent["message"] or "страницата не се отвори")
+        return sent
 
     def _calculate_car_import(self, args: dict[str, Any]) -> dict[str, Any]:
         from core.car_import import calculate_turnkey_import, format_breakdown_bg

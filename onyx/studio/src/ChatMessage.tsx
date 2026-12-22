@@ -4,7 +4,7 @@ import { stopSpeech, unlockAudio, useSpeech } from "./audio";
 import { speakLine } from "./chat";
 import { FileCard, ProposalCard } from "./ChatCards";
 import { ChatLine, LearnedNote, replaceCard } from "./chatState";
-import { domainOf, safeUrl, toolLabel } from "./format";
+import { domainOf, safeUrl, sourceNote, toolLabel } from "./format";
 import { Icon } from "./icons";
 import { mediaWords } from "./media";
 import { RichText } from "./RichText";
@@ -59,7 +59,7 @@ function Details({ line }: { line: ChatLine }) {
 function Sources({ line }: { line: ChatLine }) {
   const links = (line.sources || []).flatMap((source) => {
     const href = safeUrl(source.url);
-    return href ? [{ href, title: source.title, domain: domainOf(source.url) }] : [];
+    return href ? [{ href, title: source.title, domain: domainOf(source.url), note: sourceNote(source) }] : [];
   });
   const unique = links.filter((link, index) => links.findIndex((other) => other.href === link.href) === index);
   if (!unique.length) return null;
@@ -79,6 +79,7 @@ function Sources({ line }: { line: ChatLine }) {
               <span className="truncate">{link.domain}</span>
               <Icon name="external" className="h-3.5 w-3.5" />
             </a>
+            {link.note ? <span className="ml-1 whitespace-nowrap text-xs text-slate-400">{link.note}</span> : null}
           </li>
         ))}
       </ul>

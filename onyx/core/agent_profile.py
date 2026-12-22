@@ -13,11 +13,13 @@ from psycopg import DataError
 
 from core.agents import agent_prompt, is_isolated
 from core.auto_learn import AutoLearner, is_official, public_row, topic_key_for
+from core.claims import measures
 from core.memory.markdown_sync import atomic_write
 from core.memory.preferences import canonical_key, clean_value
 from core.permissions import POLICIES, TOOL_META
 from core.projects import status_code
 from core.skills.proposals import free_slug
+from core.tools.page_date import read_date
 from core.tools.registry import TOOL_SCHEMAS
 
 FORMAT = "onyx-agent"
@@ -490,13 +492,30 @@ def _lesson(row: dict[str, Any]) -> dict[str, str]:
     return {"title": title, "content": content}
 
 
+def _source_marks(fact: dict[str, Any]) -> dict[str, Any]:
+    """The date of the page and which sites agree or not. Without them a disputed fact would come back as undisputed."""
+
+    def link(value: Any) -> str:
+        url = _text(value, 2000)
+        return url if re.fullmatch(r"https?://[^\s<>\"]+", url) else ""
+
+    marks: dict[str, Any] = {"published": read_date(_text(fact.get("published"), 40))}
+    marks["agrees"] = [link(url) for url in _list(fact.get("agrees"))[:4] if link(url)]
+    marks["conflicts"] = [
+        {"url": link(item["url"]), "value": _text(item.get("value"), 40)}
+        for item in _list(fact.get("conflicts"))[:4]
+        if isinstance(item, dict) and link(item.get("url")) and measures(_text(item.get("value"), 40))
+    ]
+    return {key: value for key, value in marks.items() if value}
+
+
 def _learned_values(row: dict[str, Any]) -> dict[str, Any] | None:
     url = _text(row.get("source_url"), 2000)
     summary = _text(row.get("summary"), 2000)
     if not re.match(r"https?://", url) or not summary:
         return None
     facts = [
-        {key: _text(fact.get(key), 600) for key in ("text", "quote", "url") if _text(fact.get(key), 600)}
+        {key: _text(fact.get(key), 600) for key in ("text", "quote", "url") if _text(fact.get(key), 600)} | _source_marks(fact)
         for fact in _list(row.get("facts"))[:20]
         if isinstance(fact, dict) and _text(fact.get("text"), 600)
     ]

@@ -30,6 +30,7 @@ import psutil
 from core.computer.guards import BLOCK_KINDS, NetworkGuard, Resolver, block_info, detect_block
 from core.computer.ssrf import assert_computer_url
 from core.config import Settings, get_settings
+from core.tools.page_date import page_date
 from core.tools.ssrf import SSRFError
 
 log = logging.getLogger(__name__)
@@ -42,6 +43,7 @@ ACTION_TIMEOUT_S = 25
 MAX_SHOTS = 120
 MAX_HISTORY = 50
 MAX_TEXT = 12000
+MAX_CONTROLS = 220
 MAX_HTML = 3_000_000
 
 LAUNCH_TIMEOUT_S = 30
@@ -67,7 +69,7 @@ _PROFILE_ARG = "--user-data-dir="
 _PROFILE_PREFIX = "playwright_chromiumdev_profile-"
 
 FLAT_FIELDS = ("price", "currency", "make", "model", "year", "mileage")
-ACTIONS = ("click", "type_text", "press_key", "scroll", "screenshot", "extract_page")
+ACTIONS = ("click", "click_at", "type_text", "press_key", "scroll", "screenshot", "extract_page", "read_controls")
 
 STOPPED = "Виртуалният компютър беше спрян."
 OUT_OF_TIME = "Времето за тази задача изтече."
@@ -129,6 +131,12 @@ class FakeDriver:
 
     def click(self, selector: str) -> dict[str, Any]:
         return {"clicked": selector}
+
+    def click_at(self, x: int, y: int) -> dict[str, Any]:
+        return {"clicked_at": [x, y]}
+
+    def read_controls(self) -> dict[str, Any]:
+        return {"url": self.url, "title": self.title, "controls": [], "forms": []}
 
     def type_text(self, selector: str, text: str) -> dict[str, Any]:
         self.typed = text
@@ -275,6 +283,60 @@ _PAGE_JS = """(limit) => ({
 })"""
 # Without scripts nothing more will appear, however short the page is.
 _DRAWN_JS = "() => document.body && (document.body.innerText.trim().length > 200 || !document.scripts.length)"
+# Everything a person could press or fill in, numbered. The number is written on the element, so the next action finds it.
+_CONTROLS_JS = """(limit) => {
+  const clean = (value) => (value || '').replace(/\\s+/g, ' ').trim();
+  const seen = (el) => {
+    const box = el.getBoundingClientRect(), style = getComputedStyle(el);
+    return box.width > 2 && box.height > 2 && style.visibility !== 'hidden' && style.display !== 'none';
+  };
+  const label = (el) => {
+    const ids = (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean);
+    const named = ids.map((id) => (document.getElementById(id) || {}).textContent || '').join(' ');
+    const field = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+    const button = /^(submit|button|reset|image)$/.test(el.type || '');
+    const own = el.labels && el.labels[0] ? el.labels[0].innerText : '';
+    const picture = el.querySelector ? el.querySelector('img[alt]') : null;
+    const before = field && !button && el.previousElementSibling && !el.previousElementSibling.matches('input,select,textarea,button')
+      ? el.previousElementSibling.innerText : '';
+    return clean(el.getAttribute('aria-label') || named || own || (button && field ? el.value || el.alt : '') || (field ? '' : el.innerText)
+      || el.placeholder || el.title || (picture && picture.alt) || before || el.name || '').slice(0, 90);
+  };
+  document.querySelectorAll('[data-onyx]').forEach((el) => el.removeAttribute('data-onyx'));
+  const wanted = 'a[href], button, input:not([type=hidden]), select, textarea, [contenteditable=""], [contenteditable=true], summary,'
+    + ' [role=button], [role=link], [role=tab], [role=option], [role=menuitem], [role=combobox], [role=checkbox]';
+  const forms = [], controls = [];
+  for (const el of document.querySelectorAll(wanted)) {
+    if (controls.length >= limit) break;
+    if (el.disabled || !seen(el)) continue;
+    const tag = el.tagName, type = (el.type || '').toLowerCase();
+    const press = /^(submit|button|reset|image)$/.test(type) || tag === 'BUTTON' || tag === 'SUMMARY' || el.getAttribute('role') === 'button';
+    const kind = tag === 'A' ? 'link' : tag === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(type) ? 'check'
+      : press ? 'button' : /^(INPUT|TEXTAREA)$/.test(tag) || el.isContentEditable ? 'field' : 'button';
+    const form = el.form || el.closest('form');
+    let at = -1;
+    if (form) {
+      at = forms.findIndex((row) => row.form === form);
+      if (at < 0) at = forms.push({form}) - 1;
+    }
+    const n = controls.length + 1;
+    el.setAttribute('data-onyx', String(n));
+    controls.push({
+      n, kind, label: label(el), type, name: el.name || '', form: at,
+      href: tag === 'A' ? el.href : '',
+      value: kind === 'select' ? clean((el.selectedOptions[0] || {}).text) : kind === 'check' ? String(el.checked)
+        : kind === 'field' && type !== 'password' ? clean(el.value || '').slice(0, 80) : '',
+      options: kind === 'select' ? [...el.options].map((option) => clean(option.text)).filter(Boolean).slice(0, 60) : [],
+      submits: Boolean(form) && (type === 'submit' || type === 'image'),
+    });
+  }
+  return {controls, forms: forms.map(({form}) => ({
+    method: (form.getAttribute('method') || '').toLowerCase(),
+    search: form.getAttribute('role') === 'search' || Boolean(form.querySelector('input[type=search]')),
+    fields: [...form.elements].filter((el) => !/^(hidden|submit|button|reset|image|fieldset)$/.test(el.type || ''))
+      .map((el) => ({type: (el.type || '').toLowerCase(), name: el.name || '', label: label(el)})).slice(0, 40),
+  }))};
+}"""
 _LINKS_JS = "els => [...new Set(els.map(a => a.href))].filter(h => /^https?:/.test(h)).slice(0, 30)"
 _EDITABLE = (
     "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button])"
@@ -342,6 +404,12 @@ class PlaywrightDriver:
     def click(self, selector: str) -> dict[str, Any]:
         return self._call(self._do_click, selector, soft=20)
 
+    def click_at(self, x: int, y: int) -> dict[str, Any]:
+        return self._call(self._do_click_at, x, y, soft=16)
+
+    def read_controls(self) -> dict[str, Any]:
+        return self._call(self._do_controls, soft=8)
+
     def type_text(self, selector: str, text: str) -> dict[str, Any]:
         return self._call(self._do_type, selector, text, soft=12)
 
@@ -364,6 +432,7 @@ class PlaywrightDriver:
             "listing": listing,
             "property": _property_fields(page["url"], html),
             "listings": _advert_links(page["url"], html),
+            "published": page_date(html, page["text"]),
         }
 
     def close(self) -> None:
@@ -841,6 +910,21 @@ class PlaywrightDriver:
             ) from exc
         return {"clicked": selector, **self._after_input(pages)}
 
+    def _do_click_at(self, budget: float, x: int, y: int) -> dict[str, Any]:
+        """A click on a point of the picture, the way a person points at it."""
+        self._need_page()
+        self._begin()
+        pages = list(self._context.pages)
+        self._page.mouse.click(min(max(x, 0), VIEWPORT["width"] - 1), min(max(y, 0), VIEWPORT["height"] - 1))
+        return {"clicked_at": [x, y], **self._after_input(pages)}
+
+    def _do_controls(self, budget: float) -> dict[str, Any]:
+        self._need_page()
+        self._await_answer(5)
+        self._dismiss_cookie_notice()
+        found = self._evaluate(_CONTROLS_JS, MAX_CONTROLS)
+        return {"url": self._page.url, "title": self._page.title(), **found}
+
     def _do_type(self, budget: float, selector: str, text: str) -> dict[str, Any]:
         from playwright.sync_api import Error
 
@@ -849,7 +933,8 @@ class PlaywrightDriver:
         wanted = selector.strip()
         quoted = wanted.replace("\\", "\\\\").replace('"', '\\"')
         if wanted in {"", "body"}:
-            ways = [lambda: page.locator(_EDITABLE)]
+            # След натискане върху снимката се пише в полето, което е избрано.
+            ways = [lambda: page.locator(":focus").and_(page.locator(_EDITABLE)), lambda: page.locator(_EDITABLE)]
         else:
             ways = [
                 lambda: page.locator(wanted).and_(page.locator(_EDITABLE)),
@@ -1406,8 +1491,16 @@ class ComputerRuntime:
             else:
                 result = self._drive(turn, lambda driver: _dispatch(driver, name, args), reserve=3)
         except (ComputerError, SSRFError) as exc:
+            if args.get("label") and isinstance(exc, ComputerError):
+                exc = ComputerError(str(exc).replace(str(args.get("selector")), str(args["label"])), kind=exc.kind)
             self._fail(turn, name, exc, {})
-            raise
+            raise exc
+        if name == "read_controls":
+            # Само поглед върху страницата: човекът не вижда това като стъпка.
+            return {"ok": True, "session_id": session.id, **result}
+        if args.get("label"):
+            # Агентът сочи елемент по номер; в историята стои надписът му.
+            result |= {key: args["label"] for key in ("clicked", "selector") if key in result}
         probe = result.pop("probe", None)
         moved = result.pop("navigated", False)
         fields: dict[str, Any] = {}
@@ -1560,6 +1653,13 @@ def _close_driver(session: _Session) -> None:
 def _dispatch(driver: Any, name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "click":
         return driver.click(str(args.get("selector") or "body"))
+    if name == "click_at":
+        try:
+            return driver.click_at(int(args.get("x")), int(args.get("y")))
+        except (TypeError, ValueError) as exc:
+            raise ComputerError("Натискането върху снимката иска точка от нея.") from exc
+    if name == "read_controls":
+        return driver.read_controls()
     if name == "type_text":
         return driver.type_text(str(args.get("selector") or "body"), str(args.get("text") or ""))
     if name == "press_key":
@@ -1595,6 +1695,7 @@ def _summary(
             (step.get("property") or {} for step in extracted), key=lambda row: len(row.get("fields_found") or []), default={}
         ),
         "listings": list(dict.fromkeys(link for step in extracted for link in step.get("listings") or []))[:20],
+        "published": last.get("published") or "",
         **_block_fields(block),
     }
 

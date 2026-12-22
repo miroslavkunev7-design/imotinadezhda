@@ -10,6 +10,11 @@ export function formatDate(value: unknown): string {
   return date ? date.toLocaleDateString("bg-BG", { day: "numeric", month: "long", year: "numeric" }) : "";
 }
 
+/** What to know about a source before it is trusted: the date the page gives, and that only an excerpt was read. */
+export function sourceNote(source: { published?: string; excerpt?: boolean }): string {
+  return [source.published ? formatDate(source.published) : "", source.excerpt ? "само откъс" : ""].filter(Boolean).join(" · ");
+}
+
 export function formatTime(value: unknown): string {
   const date = toDate(value);
   return date ? date.toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
@@ -132,6 +137,7 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   calculate_car_import: ["Сметка за внос на кола", "Събира цената, транспорта, данъците и таксите до България."],
   calculate: ["Точна сметка", "Проценти, комисиона, разходи при покупка, вноска по кредит, ДДС, цена на кв.м и доходност."],
   browse_platform: ["Разглеждане на сайт с обяви", "Преглежда обяви и вади цена, данни и снимки."],
+  browser_task: ["Работа в сайт", "Търси, избира и чете в сайт стъпка по стъпка. Преди да изпрати нещо, пита."],
   generate_presentation: ["Презентация PowerPoint", "Прави локален .pptx файл с кирилица, бележки и избрана тема."],
   convert_file: ["Конверсия на файл", "Преобразува документ, таблица или снимка в друг локален формат."],
   generate_code: ["Писане на код", "Пише код по описание, проверява го и го пуска, ако го поискаш."],
@@ -186,11 +192,13 @@ const PARAMS: Record<string, string> = {
   expression: "Формула",
   filename: "Име на файла",
   files: "Файлове",
+  fill: "Попълнено във формата",
   filter: "Условие",
   find: "Търси",
   fmt: "Формат",
   fuel: "Гориво",
   glob: "Само файлове",
+  goal: "Молба",
   group: "Групи",
   group_by: "По групи",
   height: "Височина",
@@ -222,6 +230,7 @@ const PARAMS: Record<string, string> = {
   platform: "Сайт",
   position: "Място",
   power_kw: "Мощност в kW",
+  press: "Бутон за натискане",
   price: "Цена",
   prompt: "Описание",
   query: "Търсене",
@@ -307,6 +316,11 @@ const WORDS: Record<string, string> = {
 /** One argument of an action that waits for a permission: what it is and what it will be. */
 export function describeParam(name: string, value: unknown): { label: string; text: string } {
   const label = PARAMS[name] || name.replace(/_/g, " ");
+  if (name === "fill" && value && typeof value === "object") {
+    // Every value of the form is shown whole: this is what the person approves.
+    const rows = Object.entries(value).map(([field, text]) => `${field}: ${text}`);
+    return { label, text: rows.join("\n") || "нищо" };
+  }
   if (typeof value === "boolean") return { label, text: value ? "да" : "не" };
   const text = typeof value === "string" ? (FIXED.has(name) && WORDS[value]) || value : (JSON.stringify(value) ?? "");
   return { label, text: text.length > 400 ? `${text.slice(0, 400)}…` : text };
