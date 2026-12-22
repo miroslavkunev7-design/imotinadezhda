@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from core.auto_learn import host_of
+from core.auto_learn import courtesy_only, follow_up, host_of, public_part, search_query
 from core.llm import ask_json
 
 log = logging.getLogger("onyx.subtasks")
@@ -41,9 +41,22 @@ _ASK_KINDS = ("question", "task")
 
 # Вратата: „1. …“, „2) …“ или тире в началото на ред; дума, с която човекът добавя втора молба към първата.
 # Цената на отворена врата е едно допълнително четене от модела (секунди на процесор) преди обичайния път, затова
-# тя не се отваря от самотна цифра, от глагол като „струва“ или от един въпросителен знак.
+# тя не се отваря от самотна цифра, от глагол като „струва“ или от един въпросителен знак. „Или да изчакам?“, „Нали?“ и
+# „Как си?“ не се броят за втори въпрос; кратко „А ДДС-то?“ се брои, защото добавя молба към предишната.
 _LIST_LINE = re.compile(r"(?m)^[ \t]*(?:\d{1,2}[.)]|[-•*])[ \t]+\S")
 _JOINER = re.compile(r"\b(?:и\s+също|освен\s+това|а\s+също|и\s+още|второ|трето)\b", re.IGNORECASE)
+# Край на изречение преди въпроса. Точката след къса дума е съкращение: „в гр. Габрово?“ е един въпрос.
+_SENTENCE_END = re.compile(r"[!…\n]|(?<=\w{4})\.\s")
+_NOT_A_NEW_ASK = re.compile(r"\W*(?:или|нали)\b", re.IGNORECASE)
+_ADDED_ASK = re.compile(r"\W*(?:а|и)\b", re.IGNORECASE)
+_ALTERNATIVE = re.compile(r"или\b", re.IGNORECASE)
+_AFTER_OR = re.compile(r"\bили[\s,]*$", re.IGNORECASE)
+# Съюзите, с които частта се връзва за предишната: за търсачката те не значат нищо.
+_LEADING_JOINER = re.compile(r"^(?:(?:и|а|или|също(?:\s+така)?|освен\s+това)\b[\s,]*)+", re.IGNORECASE)
+# Въпрос със собствена въпросителна дума се разбира и сам: „какви документи трябват за КАТ?“.
+_ASKS_ITSELF = re.compile(r"\b(?:колко|как\w*|кой|коя|кое|кои|кога|къде|защо|дали|ли|има|трябва\w*)\b", re.IGNORECASE)
+_FRAGMENT_WORDS = 4
+_QUERY_WORDS = 14
 # Сума, процент, срок или квадратура с число: „85 000 €“, „2,9%“, „25 години“, „62 кв.м“. Част с такива числа носи
 # офертата на човека, не въпрос към света.
 _OWN_FIGURE = re.compile(r"\d\s*(?:%|€|\$|лв\.?|лева|евро|долар\w*|год(?:ини|\.)|кв\.?\s?м\b|м²|m2\b)", re.IGNORECASE)
@@ -90,7 +103,17 @@ def gate(message: str) -> bool:
     text = (message or "").strip()
     if len(text) < SHORTEST:
         return False
-    return text.count("?") >= 2 or bool(_LIST_LINE.search(text)) or bool(_JOINER.search(text))
+    return _questions(text) >= 2 or bool(_LIST_LINE.search(text)) or bool(_JOINER.search(text))
+
+
+def _questions(text: str) -> int:
+    """How many sentences with a question mark may be an ask of their own."""
+    count = 0
+    for piece in text.split("?")[:-1]:
+        sentence = _SENTENCE_END.split(piece)[-1]
+        if not _NOT_A_NEW_ASK.match(sentence) and (len(sentence.split()) >= 3 or _ADDED_ASK.match(sentence)):
+            count += 1
+    return count
 
 
 def material(message: str) -> str:
@@ -105,6 +128,30 @@ def worth_checking(text: str, reason: str) -> bool:
     или 3,5%?“) is their offer, not a fact about the world: it is left to the model, which can still look it up itself.
     """
     return reason in _SURE_REASONS or not _OWN_FIGURE.search(text or "")
+
+
+def is_fragment(text: str) -> bool:
+    """„А общинската такса?“: a short question without a question word, understood only through the part before it."""
+    bare = _LEADING_JOINER.sub("", (text or "").strip())
+    return bare.endswith("?") and len(bare.split()) <= _FRAGMENT_WORDS and not _ASKS_ITSELF.search(bare)
+
+
+def standalone(text: str, previous: str = "") -> str:
+    """The part as a question of its own: „А Габрово?“ takes the place of the name before it, else the leading „и/а“ goes."""
+    text = (text or "").strip()
+    followed = follow_up(text, previous)
+    return followed if followed != text else _LEADING_JOINER.sub("", text) or text
+
+
+def with_context(query: str, text: str, previous: str) -> str:
+    """The search for a fragment with the words of the part before it. The fragment itself is never cut."""
+    if not is_fragment(text) or follow_up(text, previous) != text:
+        return query
+    before = search_query(public_part(previous)).split()
+    own = query.split()
+    if not before or before == own[: len(before)]:
+        return query
+    return " ".join([*before[: max(0, _QUERY_WORDS - len(own))], *own])
 
 
 # --------------------------------------------------------------------------- reading the parts
@@ -137,7 +184,7 @@ def grounded_parts(parsed: Any, text: str) -> list[str]:
     Strict: ``parts`` must be a list of objects with a string ``text`` and a kind from the allowlist; a part is kept only
     as a verbatim slice of the material (case and whitespace aside), long enough to be an ask, and on a span of the
     text that no other kept part covers, longer parts first, so a question and its own clause, or the whole message
-    plus one part, are one part. Fewer than two asks is no plan. What is shown later („Част 1 от 2: …“) is always the
+    plus one part, are one part. A greeting or thanks is no part, and an „или …“ belongs to the part before it. Fewer than two asks is no plan. What is shown later („Част 1 от 2: …“) is always the
     person's own words, never the model's.
     """
     if not isinstance(parsed, dict) or not isinstance(parsed.get("parts"), list):
@@ -153,6 +200,8 @@ def grounded_parts(parsed: Any, text: str) -> list[str]:
         part = _fold(_flat(item["text"]))
         if len(part) < SHORTEST_PART or " " not in part or not re.search(r"[^\W\d_]", part) or part == folded:
             continue
+        if courtesy_only(part):
+            continue
         if part not in candidates:
             candidates.append(part)
     # Най-дългите първо: подчаст на вече взета част не получава свой отрязък.
@@ -161,12 +210,24 @@ def grounded_parts(parsed: Any, text: str) -> list[str]:
         span = _free_span(folded, part, spans)
         if span:
             spans.append(span)
-    spans.sort()
+    spans = _join_alternatives(folded, sorted(spans))
     if len(spans) > MOST_PARTS:
         # Опашката се слива в един отрязък от текста, пак дума по дума от съобщението.
         spans = [*spans[: MOST_PARTS - 1], (spans[MOST_PARTS - 1][0], spans[-1][1])]
     parts = [flat[start:end] for start, end in spans]
     return parts if len(parts) >= 2 else []
+
+
+def _join_alternatives(folded: str, spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """„Да намаля ли цената? Или да изчакам?“ is one choice: the „или“ part extends the one before it."""
+    joined: list[tuple[int, int]] = []
+    for start, end in spans:
+        # Моделът може да е изпуснал самото „или“ от откъса, затова се гледа и текстът точно преди него.
+        if joined and (_ALTERNATIVE.match(folded, start) or _AFTER_OR.search(folded[max(0, start - 8) : start])):
+            joined[-1] = (joined[-1][0], end)
+        else:
+            joined.append((start, end))
+    return joined
 
 
 def _free_span(folded: str, part: str, taken: list[tuple[int, int]]) -> tuple[int, int] | None:
@@ -364,7 +425,7 @@ def research_note(research: Any) -> str:
     hosts = list(dict.fromkeys(host_of(page.url) for page in research.pages if host_of(page.url)))
     if hosts:
         return f"проучено: {', '.join(hosts)}"
-    return str(research.message or "проверката в интернет не даде резултат")
+    return str(research.message or "проверката в интернет не даде резултат").rstrip(" .")
 
 
 class PlanCard:
@@ -408,6 +469,6 @@ def _shorten(text: str, limit: int) -> str:
 
 __all__ = [
     "KINDS", "MOST_PARTS", "PART_CHARS", "PART_TOKENS", "PARTS_RULES", "PARTS_SCHEMA", "Plan", "PlanCard", "PlanError",
-    "SHORTEST", "SHORTEST_PART", "STATUSES", "Step", "gate", "grounded_parts", "make_plan", "material", "order", "read_parts",
-    "research_note", "run_plan", "worth_checking",
+    "SHORTEST", "SHORTEST_PART", "STATUSES", "Step", "gate", "grounded_parts", "is_fragment", "make_plan", "material", "order",
+    "read_parts", "research_note", "run_plan", "standalone", "with_context", "worth_checking",
 ]

@@ -177,6 +177,7 @@ _PROPER = re.compile(r"(?:^|(?<=[.!?…]\s))[А-ЯA-Z][\w-]*(?:\s+[А-ЯA-Z][\w-
 _CHAT_ONLY = re.compile(
     r"^\s*(?:здравей(?:те)?|здрасти|привет|добро утро|добър ден|добър вечер|лека нощ|благодаря|мерси|как си|ок(?:ей)?)\b[\s,.!?…–-]*", re.IGNORECASE
 )
+_ADDRESS = re.compile(r"^[\s,.!…;:–-]*(?:(?:оникс|onyx)\b[\s,.!…;:–-]*)?", re.IGNORECASE)
 _FAST_CHANGE = re.compile(r"новин|прогноз|времето|резултат|спечели|курс", re.IGNORECASE)
 _PRICE = re.compile(r"\bцен[аи]|струва|обяв|оферт|наличн|търг|аукцион|наем|лихв|copart|iaai|mobile", re.IGNORECASE)
 _RULES = re.compile(r"закон|наредб|кодекс|чл\.|член|данъ|ддс|мито|мита|акциз|такс|ставк|срок|осигур|глоб|изискван|давност|субсид", re.IGNORECASE)
@@ -361,6 +362,25 @@ def best_passages(text: str, query: str, limit: int = PAGE_CHARS) -> str:
 class Need:
     query: str
     reason: str
+
+
+def courtesy_only(text: str) -> bool:
+    """„Здравей, Оникс!“ or „Благодаря предварително!“: a greeting or thanks with no question and no task after it."""
+    rest = (text or "").strip()
+    if "?" in rest:
+        return False
+    greeted = False
+    while greeting := _CHAT_ONLY.match(rest):
+        greeted = True
+        rest = rest[greeting.end() :]
+        said = greeting.group().strip().lower()
+        if said in {"благодаря", "мерси"}:
+            # „Благодаря ти много за помощта“: краткият остатък до първия знак е част от благодарността.
+            tail = re.split(r"[,.!…;:]", rest, maxsplit=1)[0]
+            rest = rest[len(tail) :] if len(tail.split()) <= 5 else rest
+        rest = _ADDRESS.sub("", rest)
+    # След поздрава остава най-много обръщение от една дума: „колега!“.
+    return greeted and len(re.findall(r"\w+", rest)) < 2
 
 
 def research_need(message: str, hits: list[dict[str, Any]] | None = None, previous: str = "") -> Need | None:
@@ -777,6 +797,10 @@ class AutoLearner:
 
     # ----------------------------------------------------------------- reading the web
 
+    def may_search(self, agent_id: str, allowed: list[str] | None = None) -> bool:
+        """Whether this agent may look things up on the web at all, by its settings and by the owner's policy."""
+        return self._may_use("web_search", agent_id, allowed)
+
     def _may_use(self, tool: str, agent_id: str, allowed: list[str] | None) -> bool:
         if allowed and tool not in allowed:
             return False
@@ -812,7 +836,7 @@ class AutoLearner:
         tell = on_status or (lambda _text: None)
         query = private_free(query)[:200]
         result = Research(query=query)
-        if not self._may_use("web_search", agent_id, allowed):
+        if not self.may_search(agent_id, allowed):
             result.message = "Този агент няма разрешение да търси в интернет."
             return result
         tell(f"Търся: {query}")
