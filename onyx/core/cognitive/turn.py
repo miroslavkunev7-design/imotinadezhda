@@ -510,8 +510,11 @@ class ChatEngine:
 
     def _parameters(self, turn: Turn) -> dict[str, Any]:
         """This message's numbers and units on top of those from earlier turns. A changed value replaces only itself."""
-        state = track(self.memory.session_params(turn.session_id), turn.message)
-        self.memory.save_session_params(turn.session_id, state)
+        previous = self.memory.session_params(turn.session_id)
+        state = track(previous, turn.message)
+        # „Благодаря“ не променя нищо: тогава редът в базата не се пише наново.
+        if state["values"] != (previous.get("values") or {}) or state.get("import") != previous.get("import"):
+            self.memory.save_session_params(turn.session_id, state)
         block = params_prompt(state)
         if block:
             turn.blocks.append(block)
