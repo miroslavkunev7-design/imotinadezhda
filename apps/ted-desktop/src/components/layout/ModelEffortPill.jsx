@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
 import { It, Pop } from "../ui.jsx";
 import { ted } from "../../bridge.js";
-import { EFFORTS, ENGINE_NOTE, ONYX_NAME, ONYX_NOTE, REAL_GPT, RG_LIMITS, effortName, provEm } from "../../lib/consts.js";
+import { EFFORTS, ENGINE_NOTE, LEVELS, ONYX_NAME, ONYX_NOTE, REAL_GPT, RG_LIMITS, effortName, levelOf, provEm } from "../../lib/consts.js";
 import { OWN_NOTE, isAnt, isN8n, isOnyx, isOwn, takeModelsStale } from "../../lib/ownModels.js";
 
 // A row that opens its own list in place (Агенти n8n ›; Real GPT › and Real Claude › only in the test build). A plain button with the
@@ -103,6 +103,26 @@ function RealAccounts({ m, close }) {
         <It em="🔁" title="Смени ключа" sub="нов ключ от console.anthropic.com" onClick={() => { close(); connectKey("ant", true); }} />
       </Acc>}
   </>;
+}
+
+// Силата на Onyx 7.3: бутонът до модела (само когато отговаря Onyx) и списъкът с четирите нива – едно докосване отваря,
+// едно избира. Видимата част е ниска колкото реда, а мястото за докосване е 44 px.
+export function LevelButton({ level }) {
+  if (!level) return null;
+  return (
+    <button className="onyx-lv" data-testid="level-btn" onClick={level.onClick} aria-haspopup="menu" aria-expanded={!!level.open} title={level.title} aria-label={level.title}>
+      <span><b>{level.name}</b><Icon n="chev" cls="sm14" /></span>
+    </button>
+  );
+}
+export function LevelPop({ pop, onClose, value, onPick }) {
+  const now = levelOf(value).id;
+  return (
+    <Pop pop={pop} onClose={onClose} width={300} align="right" side="above" className="pop-levels">
+      <div className="hd">Ниво на {ONYX_NAME}</div>
+      {LEVELS.map((l) => <It key={l.id} title={l.name} sub={l.note} check={now === l.id} current={now === l.id} testid={"level-" + l.id} onClick={() => { onPick(l.id); onClose(); }} />)}
+    </Pop>
+  );
 }
 
 // „Усилие ›“: Real GPT only. „Стандартно“ sends nothing; an effort the model does not take is dropped by MAIN (with a note).

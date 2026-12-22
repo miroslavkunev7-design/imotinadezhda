@@ -3,7 +3,7 @@ const TENANT = require("./_tenant-auth.js");
 const HIST = require("./_chat-history.js");
 const LEARN = require("./_ted-learning.js");
 const RUNTIME = require("./_runtime-proxy.js");
-// /api/assistant — "Тед Асистент": the AI assistant of Имоти Надежда (Onyx 7.3 „лично наш“ or an n8n agent + function calling).
+// /api/assistant — "Тед Асистент": the AI assistant of Имоти Надежда (Onyx 7.3 or an n8n agent + function calling).
 // Staff only (Bearer CRM token): full CRM tools through /api/tools. Non-staff requests return 401.
 const SB_URL = SBENV.url();
 const SB_KEY = SBENV.anon();
@@ -300,7 +300,7 @@ module.exports = async (req, res) => {
     try {
       const turn = require("./_ted-private.js");
       const result = await turn({
-        token, tenantId:tenant.tenantId, userId:tenant.user.id, model:b.model,
+        token, tenantId:tenant.tenantId, userId:tenant.user.id, model:b.model, effort:b.effort,
         messages:b.privateMessages, day:today(), dot:b.action === "dot_chat",
         style:stylePrompt(b.personalization, b.action === "dot_chat")
       });
@@ -1015,7 +1015,7 @@ module.exports = async (req, res) => {
   if (b.action === "contract_edit") return contractEdit(res, b);
   /* списък с моделите, за които има ключ (за менюто в чата) */
   if (b.action === "owners") { /* проверка на инструмента без чат */ return send(res, 200, await OWNERS.findOwners({ token, staff: true, origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") }, b)); }
-  /* само Onyx 7.3 (лично наш); агентите в n8n са отделно: n8n = менюто в CRM, n8n_models = програмата Тед.
+  /* само Onyx 7.3; агентите в n8n са отделно: n8n = менюто в CRM, n8n_models = програмата Тед.
      keys = зелената точка на личните ключове в „Конектори“ (остават за снимки и другите умения, не за чата) */
   if (b.action === "models") {
     const keys = {}; await LLM.userModels(user.id, { live: true, keys }).catch(() => []);
@@ -1080,14 +1080,15 @@ module.exports = async (req, res) => {
   }
   /* Onyx 7.3: един опит. При отказ – ясно съобщение, без мълчаливо преминаване към друг модел и без повторение на действия */
   const T_END = T0 + 285000; /* лимитът на функцията е 300 s (vercel.json, максимумът на проекта) */
-  ctx.until = T_END - 60000; /* инструментите спират навреме, за да остане място за отговора */
+  const effort = ONYX.effortOf(b.effort), lim = ONYX.limits(effort); /* нивото от чата: basic, pro, ultra, ultracode; всичко друго е pro */
+  ctx.until = T_END - Math.max(60000, lim.answerMs - 30000); /* инструментите спират навреме, за да остане място за отговора */
   const model = LLM.chatPick(N8N.isN8n(b.model) ? "" : String(b.model || ""));
   try {
     if (!model) throw new ONYX.OnyxError("not_configured");
     const earlier = convo.slice(0, -1), before = earlier.slice(-1)[0], previous = before && before.role === "assistant" ? before.text : "";
     const read = await TURN.files(lastUser && lastUser.files, { save: (f) => N8N.upload(ctx.token, f) });
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style, mem, files: read.block });
-    const text = await LLM.chat(model, { system: PROMPT.SYSTEM, privateTurn: !!style, msgs: PROMPT.history(earlier).concat({ role: "user", text: question }), tools: PROMPT.TOOLS, run: TURN.guard((c) => runTool(c, ctx), ctx, lastUser && lastUser.text, previous), budgetMs: Math.min(250000, T_END - 15000 - Date.now()), uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }) });
+    const text = await LLM.chat(model, { system: PROMPT.SYSTEM, privateTurn: !!style, msgs: PROMPT.history(earlier).concat({ role: "user", text: question }), tools: PROMPT.TOOLS, run: TURN.guard((c) => runTool(c, ctx), ctx, lastUser && lastUser.text, previous), effort, budgetMs: Math.min(lim.totalMs, T_END - 15000 - Date.now()), uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }) });
     const did = TURN.changed(ctx.actions);
     if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + (ctx.unsure.length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), actions: ctx.actions, staff: ctx.staff, model: model.id, model_name: model.name, ui: ctx.ui || null });
     const out = TURN.finish(text, ctx) + read.notes.map((n) => "\n\nБележка: " + n).join("");
@@ -1101,7 +1102,7 @@ module.exports = async (req, res) => {
     const note = n8nNote ? n8nNote + " – отговори " + model.name : model.replaced ? "Избраният преди модел вече не се предлага – отговори " + model.name : null;
     return send(res, 200, { ok: true, ...prefsMeta(), jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: model.id, model_name: model.name, fallback: note });
   } catch (e) {
-    const failed = ONYX.failure(e, { n8n: N8N.enabled(), before: n8nNote, actions: ctx.actions, done: TURN.changed(ctx.actions), unsure: ctx.unsure });
+    const failed = ONYX.failure(e, { n8n: N8N.enabled(), before: n8nNote, effort, actions: ctx.actions, done: TURN.changed(ctx.actions), unsure: ctx.unsure });
     if (!/^(busy|too_long|not_configured)$/.test(e.onyx || "")) await require("./_monitor.js").report({ event: "assistant_error", errorCode: e.onyx ? "onyx_" + e.onyx : "assistant_failed", endpoint: "/api/assistant", requestId: String(req.headers["x-vercel-id"] || "") }).catch(() => null);
     return send(res, failed.status, Object.assign(failed.body, { transcript, staff: ctx.staff }));
   }

@@ -14,7 +14,7 @@ function setup({exists=true,active=true,model='onyx-7.3',fail=false,offline=fals
     "./_tenant-auth.js":{DEFAULT_TENANT_ID:"site-tenant"},
     "./_supabase-env.js":{serviceRole:()=>"test-server",url:()=>"https://storage.invalid"},
     "./_llm.js":{
-      chatPick:id=>off?null:{id:"onyx-7.3",name:"Onyx 7.3 (лично наш)",provider:"onyx",...(id&&id!=="onyx-7.3"?{replaced:true}:{})},
+      chatPick:id=>off?null:{id:"onyx-7.3",name:"Onyx 7.3",provider:"onyx",...(id&&id!=="onyx-7.3"?{replaced:true}:{})},
       chatPrivate:async(m,o)=>{chats.push([m,o]);if(fail)throw Error('do not expose');return ' Готов текст ';}
     },
     "./_onyx.js":require("../api/_onyx.js")
@@ -82,7 +82,7 @@ test("models saved before Onyx are answered by Onyx with one line; n8n and a mis
     const old=setup({model});
     assert.equal(await old.call(),204);
     assert.equal(old.chats[0][0].id,"onyx-7.3");
-    assert.equal(old.events[1].data.p_result,"Готов текст\n\nБележка: избраният преди модел вече не се предлага – отговори Onyx 7.3 (лично наш).");
+    assert.equal(old.events[1].data.p_result,"Готов текст\n\nБележка: избраният преди модел вече не се предлага – отговори Onyx 7.3.");
   }
   for(const [options,text] of [[{model:"n8n:groq"},/само с Onyx 7\.3/],[{off:true},/още не е настроен/]]){
     const none=setup(options);
@@ -96,7 +96,7 @@ test("storage and provider errors do not leak through the response or saved resu
   const hidden=setup({fail:true});
   assert.equal(await hidden.call(),204);
   assert.equal(hidden.events[1].data.p_result,null);
-  assert.match(hidden.events[1].data.p_error,/^Onyx 7\.3 в момента не е достъпен\. Опитайте след малко\.$/);
+  assert.match(hidden.events[1].data.p_error,/^Onyx 7\.3 в момента не е достъпен – опитайте след малко\.$/);
   const down=setup({offline:true});
   assert.equal(await down.call(),503);
   assert.equal(down.chats.length,0);

@@ -1,6 +1,6 @@
 // CHROMIUM_PATH=/path/to/chrome node tests/ted-onyx-menu.cjs
 // TED_SHOTS=/папка записва снимки на менюто. Без външни услуги: сървърът, CRM и n8n са заместени.
-// Изборът на модел в чата на CRM: само „Onyx 7.3 (лично наш)“ и петте агента в n8n; старите избрани модели, грешките на Onyx и отпадането на n8n.
+// Изборът на модел в чата на CRM: само „Onyx 7.3“ и петте агента в n8n; старите избрани модели, грешките на Onyx и отпадането на n8n.
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,7 +9,10 @@ const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "..");
 const host = "https://crm.test";
 const uid = "11111111-2222-4333-8444-555555555551";
-const ONYX = "Onyx 7.3 (лично наш)";
+const ONYX = "Onyx 7.3";
+/* името преди 22.12.2026 г. – само за проверката, че старият запазен избор отваря същия модел */
+const EARLIER = "Onyx 7.3 (лично наш)";
+const LEVELS = [["basic", "Basic", "бързи отговори"], ["pro", "Pro", "за всеки ден"], ["ultra", "Ultra", "дълбок анализ и проверка"], ["ultracode", "UltraCode", "код, проверен преди да го видиш"]];
 const AGENTS = ["groq-llama", "groq", "gemini", "gpt", "claude"];
 /* имената и текстовете, които вече не бива да се виждат никъде в избора */
 const GONE = /Real ChatGPT|Real GPT|Real Claude|външен ChatGPT|chatgpt\.com|Безплатн|безплатен агент|Flash Lite|OpenRouter|Ollama|Gateway|xAI|Автоматично – Основният|Основният модел на Тед/i;
@@ -56,7 +59,7 @@ async function open(browser, size, opts = {}) {
       const body = req.postDataJSON();
       const fixed = { public_config: { runtime: { available: false } }, chat_history: { messages: [] }, n8n_inbox: { items: [] }, approvals_list: { approvals: [] }, learn_list: { items: [] },
         models: state.configured ? { models: [{ id: "onyx-7.3", name: ONYX, note: "нашият модел", provider: "onyx", vision: true, pdf: true }], onyx: { configured: true } }
-          : { models: [], onyx: { configured: false, message: "Onyx 7.3 още не е настроен на сървъра. Изберете агент от групата „Агенти n8n“." } } };
+          : { models: [], onyx: { configured: false, message: "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“." } } };
       if (Object.hasOwn(fixed, body.action)) return route.fulfill({ json: { ok: true, ...fixed[body.action] } });
       state.calls.push(body);
       const r = state.reply ? state.reply(body, state.calls.length) : null;
@@ -95,9 +98,95 @@ async function pickButton(t, scope = t.main) {
   assert.ok(await b.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 4), "името на модела е отрязано");
   return b;
 }
+/* бутонът за нивото: видим без докосване на полето, цял, поне 44×44 px и в екрана */
+async function levelButton(scope, name) {
+  const b = scope.locator(".nda-c .nda-lv"); await b.waitFor({ state: "visible" });
+  assert.equal((await b.innerText()).trim(), name);
+  const r = await b.evaluate((e) => { const q = e.getBoundingClientRect(), t = e.querySelector("b"), at = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return { w: q.width, h: q.height, in: q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, whole: t.scrollWidth <= t.clientWidth + 1 || getComputedStyle(t).display === "inline", hit: e.contains(at) }; });
+  assert.ok(r.w >= 44 && r.h >= 44, "бутонът за нивото е " + r.w + "×" + r.h); assert.ok(r.in && r.whole && r.hit, JSON.stringify(r));
+  return b;
+}
+/* едно докосване отваря, едно избира */
+async function chooseLevel(t, scope, name) {
+  await scope.locator(".nda-c .nda-lv").click();
+  const l = scope.locator(".nda-lvs"); await l.waitFor({ state: "visible" });
+  await l.locator("button", { has: t.page.locator(".t", { hasText: new RegExp("^" + name + "(?![A-Za-z])") }) }).click();
+  assert.equal(await scope.locator(".nda-lvs").count(), 0, "списъкът се затваря след избора");
+}
 async function legacyMenu(t) { await t.win.locator(".nda-skill").evaluate((e) => e.click()); const m = t.win.locator(".nda-menu"); await m.waitFor({ state: "visible" }); await m.locator("[data-fm]").waitFor(); return m; }
 
 const cases = {
+  async "нивото на Onyx: едно докосване отваря, едно избира, помни се, тръгва с въпроса; при n8n го няма"(b, size) {
+    const t = await open(b, size);
+    const btn = await levelButton(t.main, "Pro"); /* по подразбиране; вижда се и когато полето е празно */
+    await shot(t, "level-rest");
+    await btn.click();
+    const l = t.main.locator(".nda-lvs"); await l.waitFor({ state: "visible" });
+    assert.deepEqual(await l.locator("button").evaluateAll((x) => x.map((e) => [e.dataset.lv, e.querySelector(".t").firstChild.textContent, e.querySelector("small").textContent])), LEVELS);
+    assert.deepEqual(await l.locator("button").evaluateAll((x) => x.map((e) => e.getAttribute("aria-checked"))), ["false", "true", "false", "false"]);
+    const box = await l.evaluate((e) => { const q = e.getBoundingClientRect(); return { in: q.left >= 0 && q.right <= innerWidth && q.top >= 0 && q.bottom <= innerHeight, low: Math.min(...[...e.querySelectorAll("button")].map((x) => x.getBoundingClientRect().height)), cut: [...e.querySelectorAll(".t,small")].some((x) => x.scrollWidth > x.clientWidth + 1) }; });
+    assert.ok(box.in && box.low >= 44 && !box.cut, JSON.stringify(box));
+    await shot(t, "level-open");
+    await t.page.keyboard.press("Escape"); assert.equal(await l.count(), 0, "Escape затваря само списъка"); assert.ok(await t.win.isVisible());
+    await btn.click(); await t.main.locator(".nda-list, .tg-empty").first().click({ position: { x: 5, y: 5 } }); assert.equal(await l.count(), 0, "докосване встрани затваря");
+    for (const [id, name] of [LEVELS[3], LEVELS[0], LEVELS[2]]) {
+      await chooseLevel(t, t.main, name); await levelButton(t.main, name);
+      assert.equal((await t.prefs()).onyxEffort, id);
+      await t.send("Въпрос на " + name); await t.main.locator(".nda-m.a").filter({ hasText: "Отговор от Onyx" }).nth(t.state.calls.length ? t.state.calls.length - 1 : 0).waitFor();
+      assert.equal(t.state.calls.at(-1).effort, id); assert.equal(t.state.calls.at(-1).model, "onyx-7.3");
+    }
+    /* докато се пише, нивото остава до името на модела и двете се виждат цели */
+    assert.equal(await (await pickButton(t)).innerText(), ONYX); await levelButton(t.main, "Ultra"); await shot(t, "level-typing");
+    /* помни се след ново отваряне */
+    await t.page.reload(); await t.page.waitForFunction(() => window.NDAsh?.open); await t.page.evaluate(() => window.NDAsh.open());
+    await t.win.waitFor({ state: "visible" }); await levelButton(t.main, "Ultra");
+    /* агентите в n8n нямат нива */
+    await (await pickButton(t)).click(); await t.win.locator(".tg-dialog .tg-n8n .tg-row").nth(1).click();
+    await pickButton(t); assert.ok(await t.main.locator(".nda-c .nda-lv").isHidden());
+    await shot(t, "level-n8n");
+    await t.send("Здравей"); await t.main.locator(".nda-m.a").filter({ hasText: "Отговор от n8n" }).waitFor();
+    assert.equal("effort" in t.state.calls.at(-1), false);
+    /* обратно на Onyx – нивото е същото */
+    await (await pickButton(t)).click(); await t.win.locator(".tg-dialog .tg-models .tg-row").first().click(); await levelButton(t.main, "Ultra");
+    await t.close();
+  },
+  async "нивото: грешна запазена стойност е Pro; настройките го сменят; чакането на Ultra се казва честно"(b, size) {
+    const t = await open(b, size, { prefs: { onyx1: true, model: "", onyxEffort: "мега" } });
+    await levelButton(t.main, "Pro");
+    await (await pickButton(t)).click(); await t.win.locator(".tg-dialog .tg-more .tg-row").last().click(); await t.win.locator(".nda-set [data-lv]").first().waitFor();
+    assert.deepEqual(await t.win.locator(".nda-set [data-lv]").evaluateAll((x) => x.map((e) => [e.dataset.lv, e.classList.contains("on")])), LEVELS.map(([id]) => [id, id === "pro"]));
+    await shot(t, "level-settings");
+    await t.win.locator('.nda-set [data-lv="ultra"]').click(); await t.win.locator(".nda-set [data-sx]").click();
+    await levelButton(t.main, "Ultra");
+    let go; const held = new Promise((r) => { go = r; });
+    await t.page.route("**/api/assistant", async (route) => { if (!route.request().postDataJSON().action) await held; await route.fallback(); });
+    await t.send("Направи анализ"); await t.main.locator(".nda-m.wait").filter({ hasText: "Мисля на ниво Ultra – може да отнеме до 5 минути" }).waitFor();
+    await shot(t, "level-wait"); go();
+    await t.main.locator(".nda-m.a").filter({ hasText: "Отговор от Onyx" }).waitFor(); assert.equal(t.state.calls[0].effort, "ultra");
+    await t.close();
+  },
+  async "избор, запазен под предишното име, отваря същия модел без бележка"(b, size) {
+    const t = await open(b, size, { prefs: { free1: true, model: EARLIER, crmEngine: "site" }, dot: { profile: { name: "Луна", nick: "", tone: "", instructions: "", model: EARLIER }, threads: [], tasks: [], projects: [] } });
+    assert.equal(await (await pickButton(t)).innerText(), ONYX);
+    await t.send("Здравей"); await t.main.locator(".nda-m.a").filter({ hasText: "Отговор от Onyx" }).waitFor();
+    assert.equal(await t.main.locator(".nda-fb").count(), 0); assert.equal(t.state.calls[0].model, "onyx-7.3");
+    await t.win.locator('.tg-bottom [data-view="dot"]').click();
+    const box = t.win.locator(".tg-private"); await box.locator(".nda-c textarea").fill("Личен въпрос"); await box.locator(".nda-c .snd").click();
+    await box.locator(".nda-m.a").filter({ hasText: "Отговор от Onyx" }).waitFor(); assert.equal(await box.locator(".nda-fb").count(), 0);
+    assert.doesNotMatch(await t.page.evaluate(() => document.body.innerText), /лично наш/);
+    await t.close();
+  },
+  async "Dot и временният чат: същото ниво, същият списък"(b, size) {
+    const t = await open(b, size, { prefs: { onyx1: true, model: "", onyxEffort: "basic" }, dot: { profile: { name: "Луна", nick: "", tone: "", instructions: "", model: "onyx-7.3" }, threads: [], tasks: [], projects: [] } });
+    await t.win.locator('.tg-bottom [data-view="dot"]').click();
+    const box = t.win.locator(".tg-private"); await levelButton(box, "Basic");
+    await box.locator(".nda-c .nda-lv").click(); await box.locator(".nda-lvs button").nth(3).waitFor(); await shot(t, "level-dot-open"); await t.page.keyboard.press("Escape");
+    await chooseLevel(t, box, "UltraCode"); await levelButton(box, "UltraCode"); assert.equal(await t.main.locator(".nda-c .nda-lv b").textContent(), "UltraCode", "едно ниво за всички разговори");
+    await box.locator(".nda-c textarea").fill("Личен въпрос"); await levelButton(box, "UltraCode"); await shot(t, "level-dot-typing"); await box.locator(".nda-c .snd").click();
+    await box.locator(".nda-m.a").filter({ hasText: "Отговор от Onyx" }).waitFor();
+    assert.deepEqual(t.state.calls.map((c) => [c.action, c.effort]), [["dot_chat", "ultracode"]]);
+    await t.close();
+  },
   async "изборът: само Onyx и петте агента в n8n, пълното име на бутона"(b, size) {
     const t = await open(b, size);
     const pick = await pickButton(t);
@@ -123,7 +212,7 @@ const cases = {
     const set = t.win.locator(".nda-set"); await set.waitFor({ state: "attached" });
     await t.page.evaluate(() => { const b = document.querySelector('.nda-set [data-st="model"], .nda-set [data-tab="model"]'); if (b) b.click(); });
     const panel = await set.innerText();
-    if (/Агенти n8n/.test(panel)) { assert.match(panel, /Onyx 7\.3 \(лично наш\)/); assert.doesNotMatch(panel, GONE); await shot(t, "settings"); }
+    if (/Агенти n8n/.test(panel)) { assert.match(panel, /Onyx 7\.3/); assert.doesNotMatch(panel, GONE); await shot(t, "settings"); }
     await t.close();
   },
   async "отговорът идва от Onyx и не се брои към никой лимит"(b, size) {

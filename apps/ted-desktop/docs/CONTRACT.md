@@ -40,7 +40,9 @@ Rules:
 - Refresh: `POST {SB_URL}/auth/v1/token?grant_type=refresh_token`, header `apikey`, JSON `{refresh_token}`.
   Refresh tokens rotate: single-flight only. Expiry comes from the JWT `exp` claim (decode only).
 - Logout: `POST {SB_URL}/auth/v1/logout?scope=local` with `apikey` + Bearer.
-- Chat: `POST {SITE}/api/assistant` (Bearer, JSON) `{messages, page, model?, mode?, case_id?, session?}`.
+- Chat: `POST {SITE}/api/assistant` (Bearer, JSON) `{messages, page, model?, effort?, mode?, case_id?, session?}`.
+  `effort` = the level of Onyx 7.3: `"basic"|"pro"|"ultra"|"ultracode"` (setting `onyxEffort`, default `pro`; anything else becomes
+  `pro` in MAIN and again on the server). It is never sent with an `n8n:…` model.
   `session` (0.2.1, ≤ 100 chars) = the app's chat id, sent so „Тед (n8n)“ (`model` = `n8n:…`) keeps the conversation;
   the server hashes it together with the user id. `model` = `ant:…` = Real Claude (the employee's Anthropic key).
   `messages[i] = {role:"user"|"assistant", text, files?:[{name,mime,data(base64)}]}`. Server keeps the last 16 messages,
@@ -56,7 +58,7 @@ Rules:
 - Models: `POST {SITE}/api/assistant {action:"models"}` → `{ok, models:[{id,name,note,provider,vision,pdf,group?}], modes:[{id,name}], n8n,
   n8n_models:[…same shape, id "n8n:…"], keys:{openai, anthropic}}` (0.2.1). `keys.*` = `"connected"|"error"|"off"` – the only
   source of the green dot next to „Real GPT“ / „Real Claude“; MAIN turns anything else into `"off"`. MAIN appends
-  `n8n_models` to `models`. `models` holds only `onyx-7.3` „Onyx 7.3 (лично наш)“, or nothing with `onyx:{configured:false,
+  `n8n_models` to `models`. `models` holds only `onyx-7.3` „Onyx 7.3“, or nothing with `onyx:{configured:false,
   message}` while it is not set up; the renderer shows only it and `n8n:…` (`chatModels` in `src/lib/ownModels.js`). The CRM chat on the site keeps its own `n8n` field, unchanged. This call (only when a model menu
   opens) refreshes the live model list of a connected OpenAI/Anthropic key at most once per 12 h.
 - Tools: `POST {SITE}/api/tools {tool, input}` → `{ok:true, result}` | `{ok:false, error}` (HTTP 400/404/409/412/500).
@@ -89,7 +91,7 @@ ted.auth.onChange(cb(AuthState))  -> unsubscribe
 
 ted.api.models(opts?)             -> {ok:true, models:[{id,name,note,provider,vision,pdf}], modes:[{id,name}]} | {ok:false, error, code}
                                      // 0.1.5: MAIN keeps the list 10 min per CRM user; opts = {fresh:true} (connection check) asks again
-ted.api.chat({requestId, messages, model?, mode?, caseId?}) -> ChatResult
+ted.api.chat({requestId, messages, model?, effort?, mode?, caseId?, session?}) -> ChatResult
 ted.api.cancel(requestId)         -> {ok}
 
 ted.crm.read(tool, input)         -> {ok:true, result} | {ok:false, error, status?, code?}   // READ_ONLY tools only

@@ -245,7 +245,7 @@ test("Models saved before Onyx are answered by Onyx with a note; usage is record
   const answer=await post(body({ownerId:"broker-b",model:"oai:own"}),"bob");
   assert.equal(answer.text,"Тестов отговор");
   assert.equal(answer.model,"onyx-7.3");
-  assert.equal(answer.fallback,"Избраният преди модел вече не се предлага – отговори Onyx 7.3 (лично наш)");
+  assert.equal(answer.fallback,"Избраният преди модел вече не се предлага – отговори Onyx 7.3");
   assert.deepEqual(state.own,[]);
   state.busy=true;
   const quota=await post(body(),"alice",503);

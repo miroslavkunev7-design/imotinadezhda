@@ -16,5 +16,7 @@ export const ANT_PROVIDER = "anthropic_key";
 export const isAnt = (m) => !!m && (m.provider === ANT_PROVIDER || /^ant:/.test(m.id || ""));
 export const isN8n = (m) => !!m && (m.provider === "n8n" || /^n8n:/.test(m.id || ""));
 export const isOnyx = (m) => !!m && m.id === ONYX_ID;
+// Записан избор на Onyx: празно, по код или по име – и с пояснение в скоби, каквото името имаше преди.
+export const isOnyxChoice = (id) => !id || id === ONYX_ID || /^onyx[ -]7\.3(\s*\([^)]*\))?$/i.test(String(id).trim());
 // Какво се избира в чата: нашият Onyx и агентите от n8n. Друг модел в отговора на сървъра не се показва.
 export const chatModels = (list) => (Array.isArray(list) ? list : []).filter((m) => isOnyx(m) || isN8n(m) || (REAL_GPT && (isOwn(m) || isAnt(m))));

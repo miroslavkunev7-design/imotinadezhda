@@ -59,7 +59,7 @@ test("top bar: model button, centred Чат | Работа; the home follows the
   const g = guard(page);
   await page.setViewportSize({ width: 1366, height: 820 });
   await login(page, "lat=200");
-  await expect(page.getByTestId("model-btn")).toHaveText("Onyx 7.3 (лично наш)");
+  await expect(page.getByTestId("model-btn")).toHaveText("Onyx 7.3");
   const toggle = page.getByTestId("mode-toggle");
   await expect(toggle.getByRole("tab")).toHaveText(["Чат", "Работа"]);
   await expect(toggle.getByRole("tab", { name: "Чат" })).toHaveAttribute("aria-selected", "true");
@@ -197,7 +197,7 @@ test("model menu: Мислене slider + Разширени › (effort only fo
   // 0.1.13.5: ONE level button in the composer („модел · мислене ▾“) instead of the effort pill.
   const btn = page.getByTestId("model-btn");
   await expect(page.getByTestId("effort-pill")).toHaveCount(0);
-  await expect(btn).toHaveText("Onyx 7.3 (лично наш)");
+  await expect(btn).toHaveText("Onyx 7.3");
   await expect(btn).toHaveAttribute("data-engine", "server");
   await btn.click();
   const pop = page.locator(".pop.pop-lvl");

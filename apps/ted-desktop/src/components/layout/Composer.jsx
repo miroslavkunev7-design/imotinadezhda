@@ -3,6 +3,7 @@ import Icon from "../Icon.jsx";
 import { hintOf } from "../../lib/consts.js";
 import { extOf, fmtClock, fmtSize, now } from "../../lib/format.js";
 import { useStore } from "../../lib/store.js";
+import { LevelButton } from "./ModelEffortPill.jsx";
 
 function RecBar({ rec }) {
   const [, tick] = useState(0);
@@ -17,7 +18,7 @@ const fileSub = (f) => (f.kind === "ref" ? "препратка към CRM" : f.k
 const fileTag = (f) => (f.kind === "ref" ? "CRM" : (extOf(f.name) || "file").slice(0, 4).toUpperCase());
 
 // ChatGPT composer (0.1.13.5, артефактът „Тед – нова подредба“): tags above the text (armed hints, Проект, Агент).
-// Desktop: the text, then „+“ · „модел · мислене ▾“ (the level button opens Мислене / Избери модел) · mic · round button.
+// Desktop: the text, then „+“ · „модел ▾“ · „ниво ▾“ (Basic, Pro, Ultra, UltraCode – only for Onyx 7.3) · mic · round button.
 // Phone: one row „+“ · text · mic · round button (the model sits in the top bar). The round button is voice mode when
 // empty, send with text/files, stop while busy.
 export default function Composer(p) {
@@ -58,14 +59,16 @@ export default function Composer(p) {
           const snd = busy ? <button className="snd" onClick={(e) => { if (e.detail > 1) return; onStop(); }} aria-label="Спри" title="Спри"><Icon n="stopsq" fill="currentColor" /></button>
             : (input.trim() || files.length) ? <button className="snd" onClick={() => onSend()} aria-label="Изпрати"><Icon n="up" /></button>
               : <button className="snd" onClick={onVoice} aria-label="Гласов режим" title="Гласов режим"><Icon n="wave" /></button>;
-          // Телефон: празно – един ред „+“ · текст · микрофон · глас (артефактът); с текст – като ChatGPT: текстът горе,
-          // долу „+“ · модел ▾ · микрофон · изпрати. Едни и същи елементи (полето не се пресъздава и не губи фокуса).
+          // Телефон: празно – един ред „+“ · текст · ниво ▾ · микрофон · глас (артефактът); с текст – като ChatGPT: текстът
+          // горе, долу „+“ · модел ▾ · ниво ▾ · микрофон · изпрати. Нивото (само при Onyx 7.3) се вижда и с празно поле, за
+          // да се сменя с едно докосване. Едни и същи елементи (полето не се пресъздава и не губи фокуса).
           if (phone) {
             const ex = !!(input.trim() || files.length || input.includes("\n"));
-            return <div className={"crow one" + (ex ? " ex" : "")}>{plus}{ta}
+            const fade = !ex && pill.level && (mode.ph + pill.level.name).length > 16; // само „Попитайте Тед“ до „Pro“ се побира цяло
+            return <div className={"crow one" + (ex ? " ex" : "") + (fade ? " fade" : "")}>{plus}{ta}
               <button className={"lvl ph-lvl" + (pill.engine === "realgpt" ? " eng-rg" : "")} onClick={pill.onClick} aria-haspopup="menu" aria-expanded={!!pill.open} data-testid="model-btn" data-engine={pill.engine} title={pill.title} tabIndex={ex ? 0 : -1} aria-hidden={ex ? undefined : true}>
                 <span>{pill.label}</span><Icon n="chev" cls="sm14" />
-              </button>{mic}{snd}</div>;
+              </button><LevelButton level={pill.level} />{mic}{snd}</div>;
           }
           return <>
             {ta}
@@ -76,6 +79,7 @@ export default function Composer(p) {
               <button className={"lvl" + (pill.engine === "realgpt" ? " eng-rg" : "")} onClick={pill.onClick} aria-haspopup="menu" aria-expanded={!!pill.open} data-testid="model-btn" data-engine={pill.engine} title={pill.title}>
                 <span>{pill.label}</span><Icon n="chev" cls="sm14" />
               </button>
+              <LevelButton level={pill.level} />
               {mic}{snd}
             </div>
           </>;

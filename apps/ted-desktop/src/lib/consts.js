@@ -60,8 +60,17 @@ export const RG_LIMITS = "Real GPT ползва само вашия ChatGPT пл
 // предлагат никъде; двигателят им (electron/realgpt) остава в кода и се вижда само в тестовата версия с ?rgui=1.
 export const REAL_GPT = import.meta.env.MODE === "mock" && /[?&]rgui=1\b/.test(window.location.search);
 export const ONYX_ID = "onyx-7.3";
-export const ONYX_NAME = "Onyx 7.3 (лично наш)";
+export const ONYX_NAME = "Onyx 7.3";
 export const ONYX_NOTE = "нашият модел на нашия сървър · клиенти, имоти, календар, документи";
+// Силата на Onyx 7.3 – четири нива с едни и същи имена навсякъде (телефон, CRM, уеб Тед, програмата). Изборът се помни
+// (настройката onyxEffort) и тръгва с въпроса като `effort`. Агентите от n8n нямат нива.
+export const LEVELS = [
+  { id: "basic", name: "Basic", note: "бързи отговори" },
+  { id: "pro", name: "Pro", note: "за всеки ден" },
+  { id: "ultra", name: "Ultra", note: "дълбок анализ и проверка" },
+  { id: "ultracode", name: "UltraCode", note: "код, проверен преди да го видиш" },
+];
+export const levelOf = (id) => LEVELS.find((l) => l.id === id) || LEVELS[1];
 export const OLD_MODEL_NOTE = "Избраният преди модел вече не се предлага – отговаря " + ONYX_NAME + ".";
 // The two engines, as the model menu and the composer name them.
 export const ENGINE_NOTE = {
@@ -115,7 +124,7 @@ const PROV = { onyx: "💎", google: "🔷", gemini: "🔷", openai: "⚪", open
 export const provEm = (p) => PROV[String(p || "").toLowerCase()] || "🤖";
 
 export const DEF_SETTINGS = {
-  engine: "server", model: "", role: "auto",
+  engine: "server", model: "", onyxEffort: "pro", role: "auto",
   rgModel: "", rgEffort: "",
   voice: "Charon", style: "calm", speak: "voice",
   big: false, enterSend: true, showActs: true, dictSend: false,

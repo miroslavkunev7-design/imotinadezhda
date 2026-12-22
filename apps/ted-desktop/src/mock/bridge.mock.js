@@ -47,7 +47,7 @@ const OPT = {
   signedIn: params.get("signedIn") === "1",
   remembered: params.get("remembered") !== "0",
   rgConnected: params.get("rg") === "1",
-  // Кой отговаря в чата: Onyx 7.3 (лично наш) и агентите от n8n. ?n8n=0 скрива агентите; ?onyx=0 – Onyx не е настроен на
+  // Кой отговаря в чата: Onyx 7.3 и агентите от n8n. ?n8n=0 скрива агентите; ?onyx=0 – Onyx не е настроен на
   // сървъра; ?onyxFail=<код> – Onyx не отговаря (onyx_offline, onyx_timeout…), &onyxDid=1 – след като вече е записал в CRM;
   // ?n8nFail=1 – n8n не приема задачата и отговаря Onyx; ?old=1 – отговор на сървъра със старите модели (не се показват);
   // ?saved=<id> – запазен избор на модел от предишна версия; ?rgui=1 – скритият двигател „Real GPT“ (lib/consts.js REAL_GPT).
@@ -85,10 +85,10 @@ const MB = 1048576;
 
 // ---------- Fictional fixtures ----------
 const USER = { id: "test-user-1", name: "Тест Служител", email: "sluzhitel@example.test", phoneMasked: "" };
-const ONYX = { id: "onyx-7.3", name: "Onyx 7.3 (лично наш)", note: "нашият модел (тест)", provider: "onyx", vision: true, pdf: true };
-const ONYX_OFF = "Onyx 7.3 още не е настроен на сървъра. Изберете агент от групата „Агенти n8n“.";
+const ONYX = { id: "onyx-7.3", name: "Onyx 7.3", note: "нашият модел (тест)", provider: "onyx", vision: true, pdf: true };
+const ONYX_OFF = "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“.";
 const ONYX_FAIL = {
-  onyx_offline: "Onyx 7.3 в момента не е достъпен. Опитайте след малко или изберете агент от групата „Агенти n8n“.",
+  onyx_offline: "Onyx 7.3 в момента не е достъпен – опитайте след малко или изберете агент от групата „Агенти n8n“.",
   onyx_timeout: "Onyx 7.3 не отговори навреме. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново.",
   onyx_busy: "Onyx 7.3 обработва други задачи. Опитайте след минута.",
   onyx_too_long: "Въпросът е твърде дълъг за Onyx 7.3. Съкратете го или махнете файл.",
@@ -624,7 +624,7 @@ export function createMockBridge() {
     const messages = Array.isArray(a.messages) ? a.messages : [];
     const last = messages.length ? String(messages[messages.length - 1].text || "") : "";
     site("api.chat");
-    calls.chat.push({ count: messages.length, model: a.model, mode: a.mode, caseId: a.caseId, last, maxLen: Math.max(0, ...messages.map((m) => String((m && m.text) || "").length)) });
+    calls.chat.push({ count: messages.length, model: a.model, effort: a.effort, mode: a.mode, caseId: a.caseId, last, maxLen: Math.max(0, ...messages.map((m) => String((m && m.text) || "").length)) });
     const bad = chatInvalid(messages);
     if (bad) return { ok: false, error: bad, code: "invalid", maybeExecuted: false };
     const t0 = Date.now();

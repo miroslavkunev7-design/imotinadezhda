@@ -65,7 +65,7 @@ function createFixture() {
     state.unexpected.push(pathname);
     throw Error("Unexpected request to a disabled service");
   };
-  const model = {id:"onyx-7.3",provider:"onyx",name:"Onyx 7.3 (лично наш)"};
+  const model = {id:"onyx-7.3",provider:"onyx",name:"Onyx 7.3"};
   const adapters = {
     "node:crypto":require("node:crypto"),
     "../packages/memory/pii.js":require("../packages/memory/pii.js"),

@@ -5,7 +5,7 @@
 //  - OpenRouter (OPENROUTER_API_KEY – има и безплатни модели „:free“)
 //  - Vercel AI Gateway (AI_GATEWAY_KEY / VERCEL_AI_GATEWAY_KEY – Claude, ChatGPT и др. с кредитите във Vercel)
 // Stage 03: същият Model Router като apps/worker/ (packages/ai) — routing, fallback, usage_events.
-// Чатът с Тед не избира от тях: там са само агентите в n8n и Onyx 7.3 (лично наш) – chatCatalog/chatPick, api/_onyx.js.
+// Чатът с Тед не избира от тях: там са само агентите в n8n и Onyx 7.3 – chatCatalog/chatPick, api/_onyx.js.
 // Ключовете са само във Vercel. Списъкът с модели може да се настрои с *_MODELS (запетая: id|Име|описание).
 // Отделно: „Вашият ChatGPT Pro (API)“ – OpenAI с ключа на самия служител (Плъгини → Конектори), само за него и само по
 // негов избор: userModels(uid) чете криптирания ключ при всяка заявка; отговорите са през Responses API (api/_openai.js).
@@ -46,7 +46,7 @@ function pick(id) { const c = catalog(); return c.find((m) => m.id === id) || c[
 /* Чатът (общ, временен и Dot): само Onyx 7.3 и агентите в n8n. catalog/pick по-горе остават за „Сделка“, резюмета, видео,
    преводи и всичко друго извън чата. Старите запазени избори (gemini-…, oai:…, ant:…) се поемат от Onyx: replaced = кажи го с бележка. */
 const chatCatalog = () => ONYX.list();
-function chatPick(id) { const m = ONYX.list()[0]; return m ? Object.assign({}, m, id && id !== m.id ? { replaced: true } : {}) : null; }
+function chatPick(id) { const m = ONYX.list()[0]; return m ? Object.assign({}, m, id && !ONYX.same(id) ? { replaced: true } : {}) : null; }
 /* моделите „Вашият ChatGPT Pro (API)“ на служителя: само ако е свързал свой OpenAI ключ. Ключът е неизброимо поле –
    JSON.stringify / Object.assign никога не го пренасят (не стига до клиента, паметта или логовете). */
 /* + „Real Claude“ (ключ от console.anthropic.com). live:true (само менюто с модели) → живият списък се опреснява,

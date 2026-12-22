@@ -10,7 +10,7 @@ export function mount(bridge) {
     homeSkill,setSkill,openTedTool,setMode,MODES,openUi,embedded,skills,stopAll,followChat}=bridge;
   let skill=bridge.skill;
   /* В чата се избират само нашият Onyx и агентите от n8n; n8n работи само в общия чат. */
-  const ONYX={id:'onyx-7.3',name:'Onyx 7.3 (лично наш)',note:'нашият модел на нашия сървър · клиенти, имоти, календар, документи'};
+  const ONYX={id:'onyx-7.3',name:'Onyx 7.3',note:'нашият модел на нашия сървър · клиенти, имоти, календар, документи'};
   const OLD_MODEL='Избраният преди модел вече не се предлага – отговори '+ONYX.name+'.';
   const modelName=()=>channel==='chat'&&skill===n8nSkill?'n8n · '+n8nModelName():ONYX.name;
   const paths={
@@ -2415,7 +2415,7 @@ function privateThread(root,ctx,thread,temporary) {
       if(!current(t)) return;
       if(!token) return showError('Влез отново в CRM.');
       const payload={action:temporary?'temporary_chat':'dot_chat',ownerId:owner,
-        model,privateMessages,personalization:ctx.personal()};
+        model,effort:ctx.effort?.(),privateMessages,personalization:ctx.personal()};
       if(!temporary) t.task=ctx.createTask(sent);
       const autoTitle=!messages.length && !temporary && (!thread.title || thread.title==='Нов чат');
       const firstTitle=sent.replace(/\s+/g,' ').slice(0,72);
@@ -2431,7 +2431,7 @@ function privateThread(root,ctx,thread,temporary) {
       resize();
       list.querySelector('.tg-empty')?.remove();
       const userBubble=display(t.user,messages.length-1);
-      t.wait=node(list,'div','nda-m a wait','Обмислям');
+      t.wait=node(list,'div','nda-m a wait','Обмислям');ctx.waitNote?.(t.wait);
       tail();
       const response=await fetch('/api/assistant',{
         method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
@@ -2843,9 +2843,9 @@ function privateThread(root,ctx,thread,temporary) {
       controller=privateThread(privateRoot,{
         ...context(),name:profile?.name||'Временен чат',avatar:()=>profile?avatar(profile):icon('temporary'),
         isOwner:()=>principal()&&active===viewId,
-        token,fmt,fileData,model:()=>ONYX.id,agents:toAgents,
+        token,fmt,fileData,model:()=>ONYX.id,effort:bridge.level,waitNote:bridge.waitNote,agents:toAgents,
         // Стар избран модел в профила: отпада след първия отговор, с една бележка.
-        oldModel:()=>{const old=profile?.model;if(!old||old===ONYX.id)return false;profile.model=ONYX.id;return true},
+        oldModel:()=>{const old=profile?.model;if(!old||old===ONYX.id||bridge.isOnyx?.(old))return false;profile.model=ONYX.id;return true},
         personal:()=>profile?{name:profile.name,nick:profile.nick,tone:profile.tone,instructions:
           [data.dailyInstructions,profile.instructions,dot().projects.find(p=>p.id===data.projectId)?.instructions,profile.note].filter(Boolean).join('\n').slice(0,9600)}:{},
         canSend:()=>principal()&&!stores[k]?.conflict,
@@ -3288,6 +3288,7 @@ function privateThread(root,ctx,thread,temporary) {
       el(c,'button.att').after(button)
     }
     button.textContent=modelName();button.title='Избери модел · '+button.textContent;
+    bridge.levelButton?.(c,!(channel==='chat'&&skill===n8nSkill));
   }
   function syncFooter(){
     const c=el(foot,'.nda-c');if(!c)return;

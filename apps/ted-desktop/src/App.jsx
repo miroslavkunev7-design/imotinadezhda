@@ -21,8 +21,8 @@ import TopBar, { ModeToggle } from "./components/layout/TopBar.jsx";
 import Home, { HomeChips, HomePlugins } from "./components/layout/Home.jsx";
 import Composer from "./components/layout/Composer.jsx";
 import PlusMenu from "./components/layout/PlusMenu.jsx";
-import { EffortItems, ModelItems } from "./components/layout/ModelEffortPill.jsx";
-import { chatModels, isN8n } from "./lib/ownModels.js";
+import { EffortItems, LevelPop, ModelItems } from "./components/layout/ModelEffortPill.jsx";
+import { chatModels, isN8n, isOnyxChoice } from "./lib/ownModels.js";
 import SettingsView, { SHORTCUTS } from "./components/layout/SettingsView.jsx";
 import ProjectsPage from "./components/layout/ProjectsPage.jsx";
 import ScheduledPage from "./components/layout/ScheduledPage.jsx";
@@ -45,7 +45,7 @@ import OpenInChatGptCard from "./components/agent/OpenInChatGptCard.jsx";
 import VideoCard from "./components/agent/VideoCard.jsx";
 import { agentSnapshot, useAgentEvents } from "./lib/agent.js";
 import { answerMedia, fmtDur, limitText } from "./lib/agent.js";
-import { DEF_SETTINGS, ENGINE_NOTE, GROUPS, NOTIFY_DEF, OLD_MODEL_NOTE, ONYX_NAME, REAL_GPT, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT, SESSION_NOTE, WRITE_EX, effortName, hintOf, modeOf, roleOf } from "./lib/consts.js";
+import { DEF_SETTINGS, ENGINE_NOTE, GROUPS, NOTIFY_DEF, OLD_MODEL_NOTE, ONYX_NAME, REAL_GPT, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT, SESSION_NOTE, WRITE_EX, effortName, hintOf, levelOf, modeOf, roleOf } from "./lib/consts.js";
 import { dayGroup, extOf, firstName, fmtDate, fmtSize, initials, now, uid } from "./lib/format.js";
 import { LIMITS, addFiles, chipOf, composeText, engineProblem, libItem } from "./lib/files.js";
 import { affirmGuard, answerChanged, chatMarkdown, cleanChats, unfinished, emailBlock, emailResult, histText, markFromReply, newestEmailId, newestInterrupted, raiseMark, readMark, retryOffered, rgHistory, rgModelGone, rgModelsView, safeFileName, serverHistory } from "./lib/chat.js";
@@ -228,11 +228,12 @@ const waitHint = (ms) => (ms < 4000 ? "Тед работи на сървъра�
 
 // ONE activity line like ChatGPT and like Real GPT's (review: one label, the same „1 с / 1 мин 5 с“ time): the label
 // is „Тед работи на сървъра…“ and after 4 s a hint chosen by time (marked as such, never a claimed step), then „Спри“.
-function Waiting({ t0, onStop }) {
+function Waiting({ t0, level, onStop }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(t); }, []);
   const ms = now() - t0;
-  const label = ms < 4000 ? "Тед работи на сървъра…" : waitHint(ms);
+  // Ultra и UltraCode мислят с минути – казва се веднага, не чак когато отговорът се забави.
+  const label = level && /^ultra/.test(level) && ms < 240000 ? "Onyx 7.3 мисли на ниво " + levelOf(level).name + " – до 5 минути" : ms < 4000 ? "Тед работи на сървъра…" : waitHint(ms);
   return (
     <div className="msg a"><span className="mav"><img src={avatar} alt="" /></span><div className="mbody"><div className="ans">
       <div className="act live srv-wait">
@@ -580,7 +581,8 @@ function App({ user, remembered, onLogout }) {
       if (off) return;
       const nextS = { ...DEF_SETTINGS, ...(st && typeof st === "object" ? st : {}) };
       // Избран преди друг модел или „Real GPT“: отговаря нашият Onyx и се казва веднъж. Агентът от n8n остава избран.
-      const oldEngine = !REAL_GPT && nextS.engine !== "server", oldModel = !REAL_GPT && !!nextS.model && !isN8n({ id: nextS.model });
+      const oldEngine = !REAL_GPT && nextS.engine !== "server", oldModel = !REAL_GPT && !isOnyxChoice(nextS.model) && !isN8n({ id: nextS.model });
+      if (isOnyxChoice(nextS.model)) nextS.model = ""; // и записан под предишното име – същият модел, без бележка
       if (oldEngine) nextS.engine = "server";
       if (oldModel || (oldEngine && st.engine === "realgpt")) { nextS.model = ""; toast(OLD_MODEL_NOTE); }
       if (oldEngine || oldModel) Promise.resolve(ted.store.setSettings({ engine: nextS.engine, model: nextS.model })).catch(() => {});
@@ -1495,7 +1497,8 @@ function App({ user, remembered, onLogout }) {
       updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: under(c.messages, { id: uid("m_"), role: "assistant", engine: "server", text: "", time: now(), retry: userMsg.id, error: { text: prep.error, code: "invalid" } }) }));
       finish("", null, prep.error); return;
     }
-    setBusy({ chatId: cid, requestId, engine: "server", t0: now(), cut: userMsg.id });
+    const level = isOnyxChoice(s.model) ? levelOf(s.onyxEffort).id : null; // нивото е само за Onyx 7.3, не за агентите от n8n
+    setBusy({ chatId: cid, requestId, engine: "server", t0: now(), cut: userMsg.id, level });
     // Saved with the chat until the answer arrives: if the program closes meanwhile, the next start shows
     // "interrupted - actions may have run" instead of a question without an answer (lib/chat.js cleanChats).
     updMsg(cid, userMsg.id, (m) => ({ ...m, pending: true }));
@@ -1507,7 +1510,7 @@ function App({ user, remembered, onLogout }) {
     const messages = o.caseId ? [] : serverHistory(prior);
     messages.push(prep.files.length ? { role: "user", text: prep.text, files: prep.files } : { role: "user", text: prep.text });
     let r;
-    try { r = await ted.api.chat({ requestId, messages, ...(s.model ? { model: s.model } : {}), ...(s.role !== "auto" ? { mode: s.role } : {}), ...(o.caseId ? { caseId: o.caseId } : {}), ...(/^n8n:/.test(s.model || "") ? { session: cid } : {}) }); }
+    try { r = await ted.api.chat({ requestId, messages, ...(s.model ? { model: s.model } : {}), ...(level ? { effort: level } : {}), ...(s.role !== "auto" ? { mode: s.role } : {}), ...(o.caseId ? { caseId: o.caseId } : {}), ...(/^n8n:/.test(s.model || "") ? { session: cid } : {}) }); }
     catch { r = { ok: false, error: "Вътрешна грешка в програмата. Не е ясно дали заявката е изпълнена.", code: "internal", maybeExecuted: true }; }
     setBusy(null); track(r);
     const mid = uid("m_");
@@ -1852,6 +1855,7 @@ function App({ user, remembered, onLogout }) {
       pill={{ label: rgOn ? modelLabel + " · " + effortName(S.rgEffort) : serverLabel, engine: rgOn ? "realgpt" : "server", open: pop && pop.id === "model",
         title: (rgOn ? "Real GPT – " + ENGINE_NOTE.realgpt : "Избор на модел · " + serverLabel + ". " + ENGINE_NOTE.server) + ".",
         onClick: (e) => { setSub(null); openPop("model", e); },
+        level: !rgOn && isOnyxChoice(S.model) ? { name: levelOf(S.onyxEffort).name, open: pop && pop.id === "level", title: "Ниво на " + ONYX_NAME + ": " + levelOf(S.onyxEffort).name, onClick: (e) => { setSub(null); openPop("level", e); } } : null,
         chip: S.mode === "work" && !chat ? <button className="tchip-b" onClick={(e) => { setSub("projects"); openPop("plus", e); }} data-testid="proj-chip-btn">{curCase ? "Казус: " + curCase.title : "Избери проект"} ▾</button> : null }}
       canvasTag={canvas && rgTools && (!canvas.chatId || canvas.chatId === active) ? { title: String(canvas.title || "Документ").slice(0, 40), drop: () => setCanvas(null) } : null}
       disc={home && !phone ? null : discEl} home={home} above={home ? rgBanner : !chat && phone ? <>{rgBanner}{homePlugins}</> : rgBanner} />
@@ -1965,7 +1969,7 @@ function App({ user, remembered, onLogout }) {
           if (!(ted && ted.connectors && typeof ted.connectors.call === "function")) return { ok: false, error: "Vault не е достъпен." };
           return ted.connectors.call({ action: "vault_put", kind: payload.kind, label: payload.label, value: payload.value });
         }} /> : null}
-        {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} onStop={stop} /> : null}
+        {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} level={busy.level} onStop={stop} /> : null}
       </div>
     </div>
   ) : null;
@@ -2058,6 +2062,7 @@ function App({ user, remembered, onLogout }) {
         </Pop>
       );
     }
+    if (id === "level") return <LevelPop pop={pop} onClose={closeAll} value={S.onyxEffort} onPick={(v) => set("onyxEffort", v)} />;
     if (id === "auto-ex") return (
       <Pop pop={pop} onClose={closeAll} width={340}>
         <div className="hd">Автоматизирай<small>попълват полето, нищо не се изпраща</small></div>

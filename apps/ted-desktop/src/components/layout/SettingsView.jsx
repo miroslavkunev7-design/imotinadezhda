@@ -2,9 +2,9 @@ import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
 import { Avatar, Modal, Opt, Sw } from "../ui.jsx";
 import { ted } from "../../bridge.js";
-import { BROWSE_DEF, EFFORTS, NOTIFY_DEF, ONYX_NAME, ONYX_NOTE, README_URL, REAL_GPT, RG_LIMITS, ROLES, SESSION_NOTE, SPEAK, STYLES, VOICES, provEm } from "../../lib/consts.js";
+import { BROWSE_DEF, EFFORTS, LEVELS, NOTIFY_DEF, ONYX_NAME, ONYX_NOTE, README_URL, REAL_GPT, RG_LIMITS, ROLES, SESSION_NOTE, SPEAK, STYLES, VOICES, levelOf, provEm } from "../../lib/consts.js";
 import { fmtDate, fmtSize, initials } from "../../lib/format.js";
-import { isN8n, isOnyx } from "../../lib/ownModels.js";
+import { isN8n, isOnyx, isOnyxChoice } from "../../lib/ownModels.js";
 import { openCrm } from "../Cards.jsx";
 import { PluginList } from "./PluginsPage.jsx";
 import MemoryPanel from "../MemoryPanel.jsx";
@@ -284,6 +284,9 @@ export default function SettingsView(p) {
       {tab === "model" && <>
         <H k="model" lead="Кой отговаря в чата. Под всеки отговор пише реално използваният модел." />
         <button className={"radio" + (S.engine === "server" && !isN8n({ id: S.model }) ? " on" : "")} onClick={() => patch({ engine: "server", model: "" })}><span className="rd" /><span className="tx"><b>{ONYX_NAME}</b><small>{onyx && onyx.configured === false ? onyx.message : (models.find(isOnyx) || {}).note || ONYX_NOTE}</small></span><span className="prov">{provEm("onyx")} Onyx</span></button>
+        {S.engine === "server" && isOnyxChoice(S.model) ? <div className="lv-set" role="group" aria-label={"Ниво на " + ONYX_NAME} data-testid="set-levels">
+          {LEVELS.map((l) => { const on = levelOf(S.onyxEffort).id === l.id; return <button key={l.id} className={on ? "on" : ""} aria-pressed={on} onClick={() => patch({ onyxEffort: l.id })}><b>{l.name}</b><small>{l.note}</small></button>; })}
+        </div> : null}
         {models.some(isN8n) ? <div className="sec-h mt">Агенти n8n</div> : null}
         {models.filter(isN8n).map((m) => <button key={m.id} className={"radio" + (S.engine === "server" && S.model === m.id ? " on" : "")} onClick={() => patch({ engine: "server", model: m.id })}><span className="rd" /><span className="tx"><b>{m.name}</b><small>{[m.note, m.vision ? "снимки" : "без снимки", m.pdf ? "PDF" : "без PDF"].filter(Boolean).join(" · ")}</small></span><span className="prov">{provEm(m.provider)} {m.provider}</span></button>)}
         {modelsErr ? <div className="err" role="alert">⚠️ Списъкът с модели не се зареди: {modelsErr} <button className="b" onClick={refreshModels}><Icon n="refresh" />Опитай отново</button></div> : null}

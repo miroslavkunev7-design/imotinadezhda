@@ -47,7 +47,7 @@ test("send → live waiting timer → answer with the server's step statuses", a
   await expect(a1.locator(".ribbon")).toHaveText("промени в CRM");
   await expect(a1.locator(".steps li")).toHaveCount(3);
   await expect(a1.locator('.steps li[data-ok="0"]')).toContainText("Търсене на документ");
-  await expect(a1.getByTestId("model-chip")).toHaveText("Сървър · Onyx 7.3 (лично наш)");
+  await expect(a1.getByTestId("model-chip")).toHaveText("Сървър · Onyx 7.3");
 
   await send(page, "Дай ми справка за месеца");
   await expect(page.locator(".msg.a[data-engine=server]")).toHaveCount(2, { timeout: 15000 });

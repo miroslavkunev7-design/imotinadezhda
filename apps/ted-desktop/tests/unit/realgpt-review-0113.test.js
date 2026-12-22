@@ -78,9 +78,9 @@ describe("„Без препращане“: ChatGPT opens only on the employee'
     expect(read("electron/agent/tools-spec.js")).toContain("Проучване, анализ, текст и документи правиш тук сам, без карта.");
   });
 
-  it("CRM site's Тед: „Real ChatGPT“ is gone – the chat offers only Onyx 7.3 (лично наш) and the n8n agents, nothing opens chatgpt.com by itself", () => {
+  it("CRM site's Тед: „Real ChatGPT“ is gone – the chat offers only Onyx 7.3 and the n8n agents, nothing opens chatgpt.com by itself", () => {
     const ash = read("../../mobile/ash.js");
-    expect(ash).toContain('"Onyx 7.3 (лично наш)"');
+    expect(ash).toContain('"Onyx 7.3"');
     expect(ash).not.toContain("Real ChatGPT");
     expect(ash).not.toMatch(/openGpt\(/);
   });

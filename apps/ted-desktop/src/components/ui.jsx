@@ -92,9 +92,9 @@ export function Pop({ pop, onClose, children, align, width, side, minTop, onPlac
 }
 
 // ci = a full-colour icon (ColorIcon.jsx) – the „+“ menu and the account menu (0.1.5); icon = the monochrome one.
-export function It({ icon, ci, em, title, sub, onClick, check, danger, prov, right, disabled }) {
+export function It({ icon, ci, em, title, sub, onClick, check, danger, prov, right, disabled, current, testid }) {
   return (
-    <button className={"it" + (danger ? " danger" : "") + (disabled ? " dis" : "")} role="menuitem" onClick={disabled ? undefined : onClick} aria-disabled={disabled || undefined} title={typeof sub === "string" ? sub : undefined}>
+    <button className={"it" + (danger ? " danger" : "") + (disabled ? " dis" : "")} role="menuitem" onClick={disabled ? undefined : onClick} aria-disabled={disabled || undefined} aria-current={current || undefined} data-testid={testid} title={typeof sub === "string" ? sub : undefined}>
       {ci || ICON_EMOJI[icon] ? <span className="em ci-tile emo-tile" data-ci={ci || ICON_EMOJI[icon]} data-icon={ci ? undefined : icon}><Emo n={ci || ICON_EMOJI[icon]} /></span> : em ? <span className="em">{em}</span> : icon ? <Icon n={icon} /> : null}
       <span className="tx">{title}{sub ? <small>{sub}</small> : null}</span>
       {prov ? <span className="prov">{prov}</span> : null}

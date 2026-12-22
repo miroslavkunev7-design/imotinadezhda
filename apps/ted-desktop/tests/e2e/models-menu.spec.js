@@ -1,10 +1,10 @@
-// Менюто с модели: в чата се избират само нашият Onyx 7.3 (лично наш) и агентите от n8n; какво се случва със стар запазен
+// Менюто с модели: в чата се избират само нашият Onyx 7.3 и агентите от n8n; какво се случва със стар запазен
 // избор и когато Onyx или n8n не отговори. Срещу мок моста (тестови данни). Последните тестове са за „Real GPT“ и
 // „Real Claude“ (rgui=1 – само в тестовата версия) и за долната лента на телефона.
 import { test, expect } from "@playwright/test";
 import { guard, login, openSettings, PHONE, noHorizontalScroll, openModelMenu, send, lastAnswer, mockCalls, shot } from "./helpers.js";
 
-const ONYX = "Onyx 7.3 (лично наш)";
+const ONYX = "Onyx 7.3";
 const N8N = ["Groq Qwen 3.8", "Groq GPT-OSS 120B", "Gemini", "ChatGPT", "Claude"];
 const GONE = /Стар Gemini|Стар OpenAI|Стара Лама|Ollama|Real GPT|Real Claude|Вашият ChatGPT|GPT-6|Тест Claude|По подразбиране|Свържи/;
 const lastFail = (page) => page.locator(".msg.a").last();
@@ -36,6 +36,89 @@ for (const [name, size] of [["390 px", { width: 390, height: 844 }], ["1440 px",
     await g.check();
   });
 }
+
+const LEVELS = [["Basic", "бързи отговори"], ["Pro", "за всеки ден"], ["Ultra", "дълбок анализ и проверка"], ["UltraCode", "код, проверен преди да го видиш"]];
+for (const [name, size] of [["390 px", { width: 390, height: 844 }], ["1280 px", { width: 1280, height: 800 }]]) {
+  test(`${name}: the level of Onyx 7.3 – one tap opens, one chooses, 44 px, remembered, sent with the question`, async ({ page }) => {
+    const g = guard(page);
+    await page.setViewportSize(size);
+    await login(page, "lat=150");
+    const btn = page.getByTestId("level-btn"), pop = page.locator(".pop.pop-levels");
+    await expect(btn).toHaveText("Pro"); // видим и с празно поле
+    const box = await btn.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(await whole(btn)).toBe(true);
+    await btn.click();
+    await expect(pop).toBeVisible();
+    await expect(btn).toHaveAttribute("aria-expanded", "true");
+    await expect(pop.getByRole("menuitem").locator(".tx")).toHaveText(LEVELS.map(([n, note]) => n + note));
+    for (const it of await pop.getByRole("menuitem").all()) expect((await it.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await expect(pop.locator('[aria-current="true"]')).toContainText("Pro");
+    await noHorizontalScroll(page);
+    await shot(page, "onyx-levels-" + size.width + ".png");
+    await pop.getByRole("menuitem", { name: /UltraCode/ }).click();
+    await expect(pop).toHaveCount(0);
+    await expect(btn).toHaveText("UltraCode");
+    await page.fill("#composer", "Напиши ми формула");
+    await page.waitForTimeout(350);
+    expect(await whole(btn)).toBe(true); expect(await whole(page.getByTestId("model-btn"))).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · " + ONYX);
+    expect((await mockCalls(page)).chat.at(-1)).toMatchObject({ effort: "ultracode" });
+    expect(await page.evaluate(async () => (await window.__tedMock.bridge.store.getSettings()).onyxEffort)).toBe("ultracode");
+    await g.check();
+  });
+}
+
+test("the level is only for Onyx: an n8n agent has no button and gets no effort; back on Onyx the choice is still there", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=150");
+  const btn = page.getByTestId("level-btn"), models = page.locator(".pop.pop-lvl");
+  await btn.click(); await page.getByTestId("level-basic").click();
+  await openModelMenu(page); await models.getByRole("menuitem", { name: /Groq GPT-OSS 120B/ }).click();
+  await expect(btn).toHaveCount(0);
+  await send(page, "Здравей");
+  await expect(lastAnswer(page).getByTestId("model-chip")).toContainText("Groq GPT-OSS 120B");
+  expect((await mockCalls(page)).chat.at(-1).effort).toBeUndefined();
+  await openModelMenu(page); await models.getByRole("menuitem", { name: /^\S*\s*Onyx 7\.3/ }).click();
+  await expect(btn).toHaveText("Basic");
+  await send(page, "Още един въпрос");
+  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · " + ONYX);
+  expect((await mockCalls(page)).chat.at(-1).effort).toBe("basic");
+  await g.check();
+});
+
+test("Ultra says at once that it may take minutes; the level is also in the settings, only for Onyx", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=2500");
+  await openSettings(page, "model");
+  const pane = page.locator('.pane[data-pane="model"]'), levels = pane.getByTestId("set-levels");
+  await expect(levels.getByRole("button").locator("b")).toHaveText(LEVELS.map(([n]) => n));
+  await expect(levels.locator('[aria-pressed="true"] b')).toHaveText("Pro");
+  await levels.getByRole("button", { name: /^Ultra дълбок/ }).click();
+  await expect(levels.locator('[aria-pressed="true"] b')).toHaveText("Ultra");
+  await shot(page, "onyx-levels-settings.png");
+  await pane.locator(".radio", { hasText: "Groq Qwen 3.8" }).click(); await expect(levels).toHaveCount(0);
+  await pane.locator(".radio", { hasText: ONYX }).first().click(); await expect(levels).toBeVisible();
+  await page.keyboard.press("Escape");
+  await send(page, "Анализирай офертата");
+  await expect(page.getByTestId("waiting")).toHaveText("Onyx 7.3 мисли на ниво Ultra – до 5 минути");
+  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · " + ONYX);
+  await g.check();
+});
+
+test("a choice saved under an earlier name of our model opens the same model, without a note", async ({ page }) => {
+  const g = guard(page);
+  for (const saved of ["onyx-7.3", "Onyx 7.3 (стар надпис)"]) {
+    await login(page, "lat=150&saved=" + encodeURIComponent(saved));
+    await expect(page.getByTestId("model-btn")).toHaveText(ONYX);
+    await expect(page.getByTestId("level-btn")).toHaveText("Pro");
+    await expect(page.locator(".toast")).toHaveCount(0);
+  }
+  await send(page, "Здравей");
+  expect((await mockCalls(page)).chat.at(-1)).toMatchObject({ effort: "pro" });
+  await g.check();
+});
 
 test("an n8n agent answers when chosen (with the chat id as session); then Onyx again, without a session", async ({ page }) => {
   const g = guard(page);

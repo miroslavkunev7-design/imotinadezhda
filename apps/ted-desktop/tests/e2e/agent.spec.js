@@ -262,7 +262,7 @@ test("„+“ with Real GPT: „Създай изображение“ and „О
   await expect(page.getByTestId("engine-note-n8n")).toContainText("агентът на Тед в n8n");
   await page.locator(".pop").getByRole("menuitem", { name: /Onyx 7\.3/ }).click();
   await expect(page.getByTestId("model-btn")).toHaveAttribute("data-engine", "server");
-  await expect(page.getByTestId("model-btn")).toHaveText("Onyx 7.3 (лично наш)");
+  await expect(page.getByTestId("model-btn")).toHaveText("Onyx 7.3");
   await page.locator(".c-plus").click();
   await page.locator(".pop").getByRole("menuitem", { name: /^Още/ }).click();
   await expect(page.locator(".pop").getByRole("menuitem", { name: /^Видео на имот/ })).toBeVisible();

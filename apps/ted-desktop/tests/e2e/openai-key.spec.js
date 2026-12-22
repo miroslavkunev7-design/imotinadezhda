@@ -28,7 +28,7 @@ test("OpenAI card: private key form with the how-to, honest errors, masked statu
   await expect(oa.locator(".status")).toHaveText("Не е свързан");
   await oa.getByTestId("conn-oai-connect").click();
   const modal = page.locator(".modal");
-  await expect(modal).toContainText("В чата отговаря Onyx 7.3 (лично наш) или избраният агент от n8n, не OpenAI.");
+  await expect(modal).toContainText("В чата отговаря Onyx 7.3 или избраният агент от n8n, не OpenAI.");
   await expect(modal.getByTestId("conn-oai-howto")).toContainText("Settings → Billing");
   await expect(modal.getByTestId("conn-oai-howto")).toContainText("platform.openai.com → API keys");
   await expect(modal.locator("#cn-ok")).toHaveAttribute("type", "password");

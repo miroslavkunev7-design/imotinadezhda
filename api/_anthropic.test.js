@@ -159,7 +159,7 @@ test("models: only Onyx 7.3 and Тед (n8n) are offered; the personal keys keep
   assert.strictEqual(oc.body.ok, true);
   const r = await ask({ action: "models" });
   assert.strictEqual(r.body.ok, true);
-  assert.deepStrictEqual(r.body.models.map((m) => [m.id, m.name, m.provider]), [["onyx-7.3", "Onyx 7.3 (лично наш)", "onyx"]]);
+  assert.deepStrictEqual(r.body.models.map((m) => [m.id, m.name, m.provider]), [["onyx-7.3", "Onyx 7.3", "onyx"]]);
   const own = await LLM.userModels(UID);
   assert.deepStrictEqual(own.filter((m) => m.provider === "anthropic_key").map((m) => m.id), ["ant:claude-opus-9-test", "ant:claude-sonnet-9-test", "ant:claude-haiku-9-test"]);
   assert.deepStrictEqual(own.filter((m) => m.provider === "openai_key").map((m) => m.id), ["oai:gpt-6.2-sol", "oai:gpt-6-luna", "oai:gpt-4.1-mini", "oai:o4-mini"]); /* без снимки, вграждания и датирани копия */
@@ -224,7 +224,7 @@ test("chat: a saved Real Claude choice is answered by Onyx with one short note; 
   calls.length = 0; gemini = onyx = 0;
   const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "ant:claude-opus-9-test" });
   assert.strictEqual(r.body.ok, true); assert.strictEqual(r.body.model, "onyx-7.3");
-  assert.strictEqual(r.body.fallback, "Избраният преди модел вече не се предлага – отговори Onyx 7.3 (лично наш)");
+  assert.strictEqual(r.body.fallback, "Избраният преди модел вече не се предлага – отговори Onyx 7.3");
   assert.strictEqual(onyx, 1); assert.strictEqual(gemini, 0);
   assert.ok(!calls.some((c) => /anthropic\.com|openai\.com/.test(c.url)));
 });
@@ -270,7 +270,7 @@ test("Тед (n8n): n8n down (HTTP 500) → Onyx 7.3 answers with a note; a time
   gemini = onyx = 0;
   n8n = () => json({ message: "Workflow execution limit" }, 500);
   const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:groq-llama" });
-  assert.strictEqual(r.body.ok, true); assert.match(r.body.fallback, /Агентът в n8n не отговори \(n8n върна HTTP 500\) – отговори Onyx 7\.3 \(лично наш\)/); assert.strictEqual(onyx, 1); assert.strictEqual(gemini, 0);
+  assert.strictEqual(r.body.ok, true); assert.match(r.body.fallback, /Агентът в n8n не отговори \(n8n върна HTTP 500\) – отговори Onyx 7\.3/); assert.strictEqual(onyx, 1); assert.strictEqual(gemini, 0);
   let hits = 0;
   n8n = () => { hits++; throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }); };
   const t = await ask({ messages: [{ role: "user", text: "Създай клиент" }], model: "n8n:groq-llama" });

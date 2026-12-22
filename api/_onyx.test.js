@@ -1,5 +1,5 @@
 "use strict";
-// Onyx 7.3 (лично наш) в чата с Тед, без мрежа: изборът на модел, един опит и ясни съобщения при отказ, инструментите,
+// Onyx 7.3 в чата с Тед, без мрежа: изборът на модел, един опит и ясни съобщения при отказ, инструментите,
 // потвържденията, снимките и PDF, размерът на указанията, паметта. Фалшив fetch (Supabase, Onyx, /api/tools, n8n).
 // Пускане: node --test api/_onyx.test.js
 const test = require("node:test");
@@ -14,7 +14,7 @@ const ON = () => { process.env.ONYX_API_URL = "https://onyx.example.test/"; proc
 ON();
 
 /* ---------- фалшива мрежа ---------- */
-const UID = "user-onyx-1", NOTE = "Избраният преди модел вече не се предлага – отговори Onyx 7.3 (лично наш)";
+const UID = "user-onyx-1", NOTE = "Избраният преди модел вече не се предлага – отговори Onyx 7.3";
 let calls = [], model = [], fileText = null, tools = {}, n8n = null, logs = [];
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ "Content-Type": "application/json" }, h) });
 const says = (content, finish_reason = "stop") => json({ choices: [{ index: 0, finish_reason, message: { role: "assistant", content } }] });
@@ -66,7 +66,7 @@ const lastUser = (c) => c.body.messages.filter((m) => m.role === "user").slice(-
 test("models: exactly one AI model with the exact label, the five n8n agents, and every other field as before", async () => {
   start();
   const r = await ask({ action: "models" });
-  assert.deepStrictEqual(r.body.models.map(({ note, ...m }) => m), [{ id: "onyx-7.3", name: "Onyx 7.3 (лично наш)", provider: "onyx", vision: true, pdf: true }]);
+  assert.deepStrictEqual(r.body.models.map(({ note, ...m }) => m), [{ id: "onyx-7.3", name: "Onyx 7.3", provider: "onyx", vision: true, pdf: true }]);
   assert.ok(r.body.models[0].note); assert.strictEqual(r.body.onyx, undefined);
   assert.deepStrictEqual(r.body.n8n_models.map((m) => m.id), ["n8n:groq-llama", "n8n:groq", "n8n:gemini", "n8n:gpt", "n8n:claude"]);
   assert.deepStrictEqual(r.body.keys, { openai: "off", anthropic: "off" });
@@ -79,7 +79,7 @@ test("models: without the two variables the list is empty and says so; the n8n a
     const keep = process.env[off]; delete process.env[off];
     const r = await ask({ action: "models" }); process.env[off] = keep;
     assert.deepStrictEqual(r.body.models, []); assert.strictEqual(r.body.onyx.configured, false);
-    assert.strictEqual(r.body.onyx.message, "Onyx 7.3 още не е настроен на сървъра. Изберете агент от групата „Агенти n8n“.");
+    assert.strictEqual(r.body.onyx.message, "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“.");
     assert.strictEqual(r.body.n8n_models.length, 5);
   }
 });
@@ -102,7 +102,7 @@ test("chat: Onyx decides, Ted's tools run here with the employee's rights, no ot
   process.env.ONYX_DEFAULT_AGENT_ID = "agent-7";
   const r = await chat("намери Иван", { body: { model: "onyx-7.3", page: "Клиенти" } }); delete process.env.ONYX_DEFAULT_AGENT_ID;
   assert.strictEqual(r.status, 200); assert.strictEqual(r.body.text, "Намерих Иван Петров, 0888 123 456.");
-  assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.model_name, "Onyx 7.3 (лично наш)"); assert.strictEqual(r.body.fallback, null);
+  assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.model_name, "Onyx 7.3"); assert.strictEqual(r.body.fallback, null);
   assert.deepStrictEqual(r.body.actions, ["clients.search"]);
   const [a, b] = toOnyx();
   assert.strictEqual(a.h.authorization, "Bearer " + TOKEN); assert.strictEqual(a.init.redirect, "error"); assert.ok(a.init.signal);
@@ -126,9 +126,43 @@ test("chat: every old saved model id is answered by Onyx with one short note, ne
   start(says("Здравейте!")); assert.strictEqual((await chat("Здравей")).body.fallback, null);
 });
 
+test("chat: a choice saved under an earlier name of the model opens the same model, without a note", async () => {
+  for (const id of ["onyx-7.3", "Onyx 7.3", "Onyx 7.3 (стар надпис)"]) {
+    start(says("Здравейте!"));
+    const r = await chat("Здравей", { body: { model: id } });
+    assert.strictEqual(r.body.model, "onyx-7.3", id); assert.strictEqual(r.body.model_name, "Onyx 7.3", id); assert.strictEqual(r.body.fallback, null, id);
+  }
+  for (const id of ["onyx-7.30", "onyx-8", "n8n:onyx-7.3", ""]) assert.strictEqual(ONYX.same(id), false, id);
+});
+
+test("effort: one of four values reaches Onyx, anything else is pro; each level has its own time and all fit in 300 s", async () => {
+  assert.deepStrictEqual(Object.keys(ONYX.LEVELS), ["basic", "pro", "ultra", "ultracode"]);
+  const most = {};
+  for (const [sent, got] of [["basic", "basic"], ["pro", "pro"], ["ultra", "ultra"], ["ultracode", "ultracode"], [undefined, "pro"], ["max", "pro"], ["Ultra", "pro"], ["__proto__", "pro"], ["constructor", "pro"], [{ a: 1 }, "pro"], [["ultra"], "pro"], [7, "pro"]]) {
+    start(does(crm("clients.search", { query: "Иван" })), says("Готово."));
+    assert.strictEqual((await chat("намери Иван", { body: { effort: sent } })).body.ok, true);
+    assert.deepStrictEqual(toOnyx().map((c) => c.body.effort), [got, got], "изпратено: " + JSON.stringify(sent)); /* и след инструмент */
+    const ms = toOnyx()[0].body.deadline_ms; assert.ok(ms <= ONYX.LEVELS[got].stepMs && ms > ONYX.LEVELS[got].stepMs - 5000, got + " " + ms); most[got] = ms;
+  }
+  assert.ok(most.basic < most.pro && most.pro < most.ultra);
+  const max = require("../vercel.json").functions["api/assistant.js"].maxDuration * 1000;
+  for (const [id, l] of Object.entries(ONYX.LEVELS)) assert.ok(l.stepMs <= l.totalMs && l.totalMs <= max - 25000 && l.answerMs < l.totalMs && l.stepMs <= 290000, id);
+});
+
+test("effort: a slow deep answer points to Pro; the private chat uses the level; an n8n agent gets none", async () => {
+  const slow = () => refuse(504, "timeout");
+  start(slow); assert.match((await chat("анализ", { body: { effort: "ultra" } })).body.error, /не отговори навреме\. Опитайте на ниво Pro или изберете агент от групата „Агенти n8n“\.$/);
+  start(slow); assert.match((await chat("анализ", { body: { effort: "pro" } })).body.error, /не отговори навреме\. Опитайте с по-кратка задача/);
+  start(says("Ето.")); await ask({ action: "private_chat", effort: "ultra", messages: [{ role: "user", text: "Обясни ми нещо" }] });
+  assert.strictEqual(toOnyx()[0].body.effort, "ultra");
+  start(slow); assert.match((await ask({ action: "private_chat", effort: "ultracode", messages: [{ role: "user", text: "Обясни ми нещо" }] })).body.error, /Опитайте на ниво Pro/);
+  start(); n8n = (b) => { assert.ok(!("effort" in b)); return json({ output: "От агента" }); };
+  assert.strictEqual((await chat("Здравей", { body: { model: "n8n:groq", effort: "ultra" } })).body.text, "От агента"); assert.strictEqual(toOnyx().length, 0);
+});
+
 test("chat: each failure is one attempt, the right code and status, a clear Bulgarian text, no other model", async () => {
   const cases = [
-    [() => refuse(503, "offline"), 503, "onyx_offline", /не е достъпен\. Опитайте след малко или изберете агент от групата „Агенти n8n“\.$/],
+    [() => refuse(503, "offline"), 503, "onyx_offline", /не е достъпен – опитайте след малко или изберете агент от групата „Агенти n8n“\.$/],
     [() => { throw new TypeError("fetch failed: connect ECONNREFUSED onyx.example.test " + TOKEN); }, 503, "onyx_offline", /не е достъпен/],
     [() => new Response("<html>502</html>", { status: 502 }), 503, "onyx_offline", /не е достъпен/],
     [() => refuse(429, "busy"), 503, "onyx_busy", /обработва други задачи\. Опитайте след минута/],
@@ -179,12 +213,12 @@ test("n8n 504 or 524: the agent may have started, so Onyx does not repeat the ta
 test("n8n down → Onyx answers and says so; n8n switched off → the same with its own reason", async () => {
   start(says("Здравейте!")); n8n = () => json({}, 500);
   const r = await chat("Здравей", { body: { model: "n8n:gpt" } });
-  assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.fallback, "Агентът в n8n не отговори (n8n върна HTTP 500) – отговори Onyx 7.3 (лично наш)");
+  assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.fallback, "Агентът в n8n не отговори (n8n върна HTTP 500) – отговори Onyx 7.3");
   process.env.N8N_AGENT_URL = "off"; start(says("Здравейте!"));
   const off = await chat("Здравей", { body: { model: "n8n:gpt" } });
   start(refuse(503, "offline")); const none = await chat("Здравей"); delete process.env.N8N_AGENT_URL;
-  assert.strictEqual(off.body.fallback, "Агентите в n8n не са настроени – отговори Onyx 7.3 (лично наш)");
-  assert.strictEqual(none.body.error, "Onyx 7.3 в момента не е достъпен. Опитайте след малко.");
+  assert.strictEqual(off.body.fallback, "Агентите в n8n не са настроени – отговори Onyx 7.3");
+  assert.strictEqual(none.body.error, "Onyx 7.3 в момента не е достъпен – опитайте след малко.");
 });
 
 test("runtime_start always sends the chat to the JSON route: the separate worker uses other models", async () => {

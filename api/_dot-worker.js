@@ -22,7 +22,7 @@ async function generate(job) {
   const profile=job.profile || {};
   const id=profile.model || "";
   if(/^n8n(:|$)/.test(id))
-    return {p_error:"Dot работи само с Onyx 7.3 (лично наш). Избери го в настройките на Dot.",p_result:null};
+    return {p_error:"Dot работи само с Onyx 7.3. Избери го в настройките на Dot.",p_result:null};
   // Models saved before Onyx (gemini-…, oai:…, ant:…) are answered by Onyx, with a note.
   const model=LLM.chatPick(id);
   if(!model)throw new ONYX.OnyxError("not_configured");

@@ -34,7 +34,7 @@ const AUDIO = /^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|m4a|x-m4a|3gpp|flac)
 const MEDIA = /^(image\/(jpeg|png|webp)|application\/pdf)$/;
 const fail = (status,error) => ({status,body:{ok:false,privateChat:true,error}});
 // n8n is not offered here: a private conversation never leaves for a workflow.
-const denied = error => { const f = ONYX.failure(error); return {status:f.status,body:{...f.body,privateChat:true}}; };
+const denied = (error,effort) => { const f = ONYX.failure(error,{effort}); return {status:f.status,body:{...f.body,privateChat:true}}; };
 const lower = value => String(value ?? "").toLocaleLowerCase("bg").trim();
 
 // Choose once, before sending any bytes. A failed request never changes providers.
@@ -138,7 +138,7 @@ function reader(token,tenantId,userId) {
   };
 }
 
-module.exports = async function privateTurn({token,userId,tenantId,messages,model,day,dot,style}) {
+module.exports = async function privateTurn({token,userId,tenantId,messages,model,effort,day,dot,style}) {
   if (!token || !tenantId || !userId || !Array.isArray(messages) || messages.at(-1)?.role !== "user")
     return fail(400,"Липсва лично съобщение.");
   const msgs = [], src = messages.slice(-16);
@@ -165,7 +165,7 @@ module.exports = async function privateTurn({token,userId,tenantId,messages,mode
   if (model != null && typeof model !== "string") return fail(400,"Невалиден модел.");
   const id = model || "";
   // Never pass a private message on to a workflow or another provider on failure.
-  if (/^n8n(:|$)/.test(id)) return fail(400,"Личният разговор работи само с Onyx 7.3 (лично наш). Изберете го от менюто с модели.");
+  if (/^n8n(:|$)/.test(id)) return fail(400,"Личният разговор работи само с Onyx 7.3. Изберете го от менюто с модели.");
   // Models saved before Onyx (gemini-…, oai:…, ant:…) are answered by Onyx, with a note.
   const chosen = LLM.chatPick(id), until = Date.now() + 265000;
   if (!chosen) return denied(new ONYX.OnyxError("not_configured"));
@@ -195,12 +195,12 @@ module.exports = async function privateTurn({token,userId,tenantId,messages,mode
     const last = msgs.at(-1), read = await TURN.files(last.files);
     const question = "Днес е " + day + " (Europe/Sofia)." + (style || "") + "\n\nСЪОБЩЕНИЕ\n" + (last.text || "(без текст)") + (read.block ? "\n\n" + read.block : "");
     const text = await LLM.chatPrivate(chosen, {system,msgs:PROMPT.history(msgs.slice(0,-1),6000).concat({role:"user",text:question}),
-      tools:TOOLS,run:reader(token,tenantId,userId),budgetMs:until - Date.now(),maxSteps:6,uid:userId,tenantId});
+      tools:TOOLS,run:reader(token,tenantId,userId),effort,budgetMs:until - Date.now(),maxSteps:6,uid:userId,tenantId});
     if (typeof text !== "string" || !text.trim()) return fail(502,"Моделът не върна отговор. Опитайте с по-кратка задача.");
     return {status:200,body:{ok:true,privateChat:true,actions:[],staff:true,text:text + read.notes.map(n=>"\n\nБележка: " + n).join(""),transcript,
       model:chosen.id,model_name:chosen.name,
       fallback:chosen.replaced ? "Избраният преди модел вече не се предлага – отговори " + chosen.name : null}};
   } catch (e) {
-    return denied(e);
+    return denied(e,effort);
   }
 };

@@ -240,7 +240,7 @@ test("/api/assistant: a saved oai:… choice is answered by Onyx with a note and
     const r = await ask({ messages: [{ role: "user", text: "Направи снимка на обзаведен хол" }], model: "oai:gpt-6.2-sol" });
     assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true, JSON.stringify(r.body));
     assert.match(r.body.text, /AI снимка 1/);
-    assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.model_name, "Onyx 7.3 (лично наш)"); assert.match(r.body.fallback, /вече не се предлага/);
+    assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.model_name, "Onyx 7.3"); assert.match(r.body.fallback, /вече не се предлага/);
     assert.deepStrictEqual(r.body.actions, ["images.generate"]);
     assert.deepStrictEqual(toolsSeen, [{ tool: "images.generate", input: { prompt: "обзаведен хол" } }]);
     assert.ok(!calls.some((c) => c.url.includes("api.openai.com")), "the employee's OpenAI key is not used for the chat");

@@ -1,9 +1,10 @@
 // Какво се избира в чата (Onyx 7.3 и агентите от n8n) и ключът за Claude, който може само да се изтрие (0.2.1).
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { cleanConnectorArgs, createConnectors, CONNECTOR_ACTIONS } from "../../electron/backend/connectors.js";
 import { createMockConnectors } from "../../src/mock/connectors.mock.js";
-import { ANT_PROVIDER, OWN_PROVIDER, chatModels, isAnt, isN8n, isOnyx } from "../../src/lib/ownModels.js";
-import { ONYX_ID, ONYX_NAME, REAL_GPT, provEm } from "../../src/lib/consts.js";
+import { ANT_PROVIDER, OWN_PROVIDER, chatModels, isAnt, isN8n, isOnyx, isOnyxChoice } from "../../src/lib/ownModels.js";
+import { DEF_SETTINGS, LEVELS, ONYX_ID, ONYX_NAME, REAL_GPT, levelOf, provEm } from "../../src/lib/consts.js";
 import { retryOffered } from "../../src/lib/chat.js";
 
 const KEY = "sk-ant-api03-TestKeyForUnitTestsOnly_00000000wxyz";
@@ -59,7 +60,7 @@ describe("Real Claude: the test connector of the mock bridge", () => {
 
 describe("what the chat offers", () => {
   const list = [
-    { id: "onyx-7.3", name: "Onyx 7.3 (лично наш)", provider: "onyx" },
+    { id: "onyx-7.3", name: "Onyx 7.3", provider: "onyx" },
     { id: "g1", name: "Gemini 3 Flash", provider: "gemini" },
     { id: "o1", name: "Llama 4", provider: "ollama" },
     { id: "x1", name: "Grok", provider: "xai" },
@@ -72,10 +73,23 @@ describe("what the chat offers", () => {
   it("only our Onyx and the n8n agents, even when a server still lists other models; Real GPT is off", () => {
     expect(REAL_GPT).toBe(false);
     expect(ONYX_ID).toBe("onyx-7.3");
-    expect(ONYX_NAME).toBe("Onyx 7.3 (лично наш)");
+    expect(ONYX_NAME).toBe("Onyx 7.3");
     expect(chatModels(list).map((m) => m.id)).toEqual(["onyx-7.3", "n8n:groq", "n8n:claude"]);
     expect(chatModels(null)).toEqual([]);
     expect(isOnyx({ id: "n8n:onyx" })).toBe(false);
+  });
+  it("the four levels of Onyx 7.3: same names and order everywhere, Pro by default and for anything unknown", () => {
+    expect(LEVELS.map((l) => [l.id, l.name])).toEqual([["basic", "Basic"], ["pro", "Pro"], ["ultra", "Ultra"], ["ultracode", "UltraCode"]]);
+    expect(LEVELS.every((l) => l.note)).toBe(true);
+    expect(DEF_SETTINGS.onyxEffort).toBe("pro");
+    for (const v of [undefined, "", "max", null]) expect(levelOf(v).id).toBe("pro");
+    expect(levelOf("ultracode").name).toBe("UltraCode");
+    const ash = readFileSync(new URL("../../../../mobile/ash.js", import.meta.url), "utf8"); // чатът на CRM – със същите думи
+    for (const l of LEVELS) { expect(ash).toContain(l.name); expect(ash).toContain(l.note); }
+  });
+  it("a saved choice of Onyx is recognised by id, by name and by an earlier name with words in brackets", () => {
+    for (const v of ["", null, undefined, "onyx-7.3", "Onyx 7.3", "Onyx 7.3 (стар надпис)"]) expect(isOnyxChoice(v), String(v)).toBe(true);
+    for (const v of ["n8n:groq", "gemini-x", "onyx-8", "n8n:onyx-7.3"]) expect(isOnyxChoice(v), v).toBe(false);
   });
   it("n8n and Real Claude models are told apart; each has its own icon", () => {
     expect(isN8n({ id: "n8n:groq", provider: "n8n" })).toBe(true);

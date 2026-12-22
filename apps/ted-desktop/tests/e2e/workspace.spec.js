@@ -44,7 +44,7 @@ test("model menu lists Onyx and the n8n agents; the choice is sent", async ({ pa
   await login(page, "lat=200");
   await page.getByTestId("model-btn").click();
   const pop = page.locator(".pop");
-  for (const t of ["Onyx 7.3 (лично наш)", "Агенти n8n", "Groq Qwen 3.8", "Groq GPT-OSS 120B"]) await expect(pop).toContainText(t);
+  for (const t of ["Onyx 7.3", "Агенти n8n", "Groq Qwen 3.8", "Groq GPT-OSS 120B"]) await expect(pop).toContainText(t);
   await pop.getByRole("menuitem", { name: /Groq GPT-OSS 120B/ }).click();
   await expect(page.getByTestId("model-btn")).toContainText("Тед (n8n) · Groq GPT-OSS 120B");
   await send(page, "Кратък въпрос");

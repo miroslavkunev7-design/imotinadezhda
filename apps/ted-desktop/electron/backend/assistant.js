@@ -51,8 +51,12 @@ function cleanFiles(files) {
   return out;
 }
 
+// Силата на Onyx 7.3. Всичко извън четирите стойности е „pro“ – същото правило като на сървъра (api/_onyx.js).
+const EFFORTS = ["basic", "pro", "ultra", "ultracode"];
+export const effortOf = (v) => (EFFORTS.includes(v) ? v : "pro");
+
 // Builds the request body or throws {code:"invalid", message}. Pure: no network, no state.
-export function buildBody({ messages, model, mode, caseId, session } = {}) {
+export function buildBody({ messages, model, effort, mode, caseId, session } = {}) {
   if (!Array.isArray(messages) || !messages.length) throw invalid("Празно съобщение.");
   const case_id = optionalId(caseId, 64, "казус");
   // Inside a case the server rebuilds the history itself: only the current message is sent.
@@ -83,6 +87,7 @@ export function buildBody({ messages, model, mode, caseId, session } = {}) {
   const m1 = optionalId(model, 80, "модел");
   const m2 = optionalId(mode, 32, "роля");
   if (m1) body.model = m1;
+  if (effort != null && !/^n8n:/.test(m1 || "")) body.effort = effortOf(effort); // агентите от n8n нямат нива
   if (m2) body.mode = m2;
   if (case_id) body.case_id = case_id;
   // „Тед (n8n)“ помни разговора по чата: само идентификаторът на чата в програмата (сървърът го хешира).
@@ -240,7 +245,7 @@ export function createAssistant({ session, log, now = Date.now }) {
     if (ONYX_CODES.has(code)) {
       const actions = (Array.isArray(j.actions) ? j.actions : []).map((a) => parseAction(a, manifest || new Set(KNOWN_TOOLS)));
       const wrote = (a) => a.ok && (a.mutating || (/^[a-z_]+\.[a-z0-9_]+$/.test(a.raw) && isMutating(a.raw)));
-      return { ok: false, error: serverText(j) || "Onyx 7.3 в момента не е достъпен. Опитайте след малко или изберете агент от групата „Агенти n8n“.", code, status: res.status, maybeExecuted: actions.some(wrote) || /Проверете в CRM/.test(serverText(j)), actions };
+      return { ok: false, error: serverText(j) || "Onyx 7.3 в момента не е достъпен – опитайте след малко или изберете агент от групата „Агенти n8n“.", code, status: res.status, maybeExecuted: actions.some(wrote) || /Проверете в CRM/.test(serverText(j)), actions };
     }
     if (j && j.quota) {
       return { ok: false, error: serverText(j) || "Лимитът на AI модела е изчерпан за момента. Опитайте отново след минута.", code: "quota", status: res.status, maybeExecuted };
@@ -350,7 +355,7 @@ export function createAssistant({ session, log, now = Date.now }) {
       ok: true,
       models: j.models.filter((m) => m && m.id).map(one).concat(n8n.map(one)),
       // Onyx не е настроен на сървъра: менюто го казва под името му
-      ...(j.onyx && j.onyx.configured === false ? { onyx: { configured: false, message: str(j.onyx.message).slice(0, 300) || "Onyx 7.3 още не е настроен на сървъра. Изберете агент от групата „Агенти n8n“." } } : {}),
+      ...(j.onyx && j.onyx.configured === false ? { onyx: { configured: false, message: str(j.onyx.message).slice(0, 300) || "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“." } } : {}),
       modes: (Array.isArray(j.modes) ? j.modes : []).filter((m) => m && m.id).map((m) => ({ id: str(m.id), name: str(m.name) })),
       // зелената точка до „Real GPT“ / „Real Claude“: ключът е свързан и проверен на сървъра
       keys: { openai: key(j.keys && j.keys.openai), anthropic: key(j.keys && j.keys.anthropic) },

@@ -1,6 +1,6 @@
 // CHROMIUM_PATH=/path/to/chrome node tests/ted-web-onyx.cjs
 // TED_SHOTS=/папка записва снимки. Без външни услуги: браузърът е офлайн, а сайтът и входът са заместени.
-// Сглобеният уеб Тед (mobile/ted): в менюто са само „Onyx 7.3 (лично наш)“ и петте агента от n8n, каквото и да върне сървърът; старият избор, грешките на Onyx и четирите допълнителни скрипта на страницата.
+// Сглобеният уеб Тед (mobile/ted): в менюто са само „Onyx 7.3“ и петте агента от n8n, каквото и да върне сървърът; старият избор, грешките на Onyx и четирите допълнителни скрипта на страницата.
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -8,7 +8,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const root = path.resolve(__dirname, ".."), web = path.join(root, "mobile", "ted");
 const site = "https://imotinadezhda.bg", base = "https://hyvwfsmjbaynozceookv.supabase.co";
-const ONYX = "Onyx 7.3 (лично наш)", OWN = { id: "onyx-7.3", name: ONYX, note: "нашият модел", provider: "onyx", vision: true, pdf: true };
+const ONYX = "Onyx 7.3", OWN = { id: "onyx-7.3", name: ONYX, note: "нашият модел", provider: "onyx", vision: true, pdf: true };
 const AGENTS = [["groq-llama", "Groq Qwen 3.8"], ["groq", "Groq GPT-OSS 120B"], ["gemini", "Gemini"], ["gpt", "ChatGPT"], ["claude", "Claude"]].map(([id, name]) => ({ id: "n8n:" + id, name, note: "безплатен", provider: "n8n", vision: true, pdf: true }));
 const OLD = [{ id: "gemini-old", name: "Стар Gemini", provider: "gemini" }, { id: "oai:gpt-x", name: "GPT X", provider: "openai_key" }, { id: "ant:claude-x", name: "Claude X", provider: "anthropic_key" }];
 const GONE = /Real GPT|Real Claude|Стар Gemini|GPT X|Claude X|По подразбиране|Вашите акаунти|Свържи/;
@@ -32,12 +32,12 @@ async function open(browser, size, opts = {}) {
     if (url.pathname === "/api/register") return json({ ok: true, access_token: jwt, refresh_token: "test-refresh" });
     if (url.pathname === "/api/assistant" && req.method() === "POST") {
       const b = req.postDataJSON();
-      if (b.action === "models") return json({ ok: true, models: (opts.off ? [] : [OWN]).concat(OLD), n8n: true, n8n_models: AGENTS, modes: [], keys: { openai: "connected", anthropic: "connected" }, ...(opts.off ? { onyx: { configured: false, message: "Onyx 7.3 още не е настроен на сървъра. Изберете агент от групата „Агенти n8n“." } } : {}) });
+      if (b.action === "models") return json({ ok: true, models: (opts.off ? [] : [OWN]).concat(OLD), n8n: true, n8n_models: AGENTS, modes: [], keys: { openai: "connected", anthropic: "connected" }, ...(opts.off ? { onyx: { configured: false, message: "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“." } } : {}) });
       if (b.action === "runtime_start") return json({ ok: true, fallback: true });
       if (b.action) return json({ ok: true, items: [], messages: [], approvals: [] });
       state.chats.push(b);
       const n8n = /^n8n:/.test(b.model || "");
-      if (opts.fail && !n8n) return json({ ok: false, code: opts.fail, error: "Onyx 7.3 в момента не е достъпен. Опитайте след малко или изберете агент от групата „Агенти n8n“.", actions: [] }, 503);
+      if (opts.fail && !n8n) return json({ ok: false, code: opts.fail, error: "Onyx 7.3 в момента не е достъпен – опитайте след малко или изберете агент от групата „Агенти n8n“.", actions: [] }, 503);
       return json({ ok: true, text: n8n ? "Отговор от n8n" : "Отговор от Onyx", actions: [], staff: true, model: n8n ? b.model : "onyx-7.3", model_name: n8n ? "Тед (n8n) · Groq Qwen 3.8" : ONYX });
     }
     if (url.pathname.startsWith("/api/")) return json({ ok: true, tools: [], items: [], cases: [], results: [] });
@@ -78,6 +78,25 @@ const cases = {
     await t.send("Здравей"); await t.page.getByText("Отговор от Onyx").waitFor();
     assert.ok(!t.state.chats[0].model || t.state.chats[0].model === "onyx-7.3");
     await shot(t, "answer", size);
+    await t.close();
+  },
+  "нивото на Onyx: едно докосване отваря, едно избира, помни се и тръгва с въпроса": async (browser, size) => {
+    const t = await open(browser, size, { settings: { engine: "server", model: "Onyx 7.3 (стар надпис)", onyxEffort: "max" } });
+    const btn = t.page.getByTestId("level-btn"), pop = t.page.locator(".pop.pop-levels");
+    await btn.waitFor(); assert.equal((await btn.innerText()).trim(), "Pro"); // непозната стойност е Pro
+    const box = await btn.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44, JSON.stringify(box));
+    await btn.click(); await pop.waitFor();
+    assert.deepEqual((await pop.getByRole("menuitem").allInnerTexts()).map((x) => x.split("\n").map((y) => y.trim()).filter(Boolean)), [["Basic", "бързи отговори"], ["Pro", "за всеки ден"], ["Ultra", "дълбок анализ и проверка"], ["UltraCode", "код, проверен преди да го видиш"]]);
+    await shot(t, "levels", size);
+    await pop.getByRole("menuitem", { name: /дълбок анализ/ }).click(); await pop.waitFor({ state: "detached" });
+    assert.equal((await btn.innerText()).trim(), "Ultra");
+    await t.send("Здравей"); await t.page.getByText("Отговор от Onyx").waitFor();
+    assert.equal(t.state.chats[0].effort, "ultra"); assert.equal(await t.page.getByText("вече не се предлага").count(), 0);
+    assert.equal(await t.page.evaluate(() => JSON.parse(localStorage.getItem("ted-web:settings")).onyxEffort), "ultra");
+    await t.menu(); await t.pop.getByRole("menuitem", { name: /Groq Qwen/ }).click();
+    await btn.waitFor({ state: "detached" });
+    await t.send("Здравей"); await t.page.getByText("Отговор от n8n").waitFor();
+    assert.ok(!("effort" in t.state.chats[1]));
     await t.close();
   },
   "старият избор минава към Onyx с една бележка; агентът от n8n остава": async (browser, size) => {

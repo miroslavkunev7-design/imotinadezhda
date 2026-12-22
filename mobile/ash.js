@@ -23,6 +23,7 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var I = {
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5 11-11"/></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5M8 22h8"/></svg>',
@@ -99,6 +100,10 @@
     ".nda-c .mic.rec{background:radial-gradient(circle at 35% 30%,#e0425f,#a3112f 60%,#6b0a1c);color:#fff;border-color:#ffd27a;animation:ndaRec 1.2s ease-in-out infinite}" +
     "@keyframes ndaRec{0%,100%{box-shadow:0 0 0 0 rgba(224,66,95,.55),0 0 12px rgba(255,190,120,.6)}50%{box-shadow:0 0 0 9px rgba(224,66,95,0),0 0 18px rgba(255,190,120,.9)}}" +
     ".nda-c textarea.rec{color:#a3112f;font-weight:700}" +
+    /* нивото на Onyx 7.3: бутон в полето и списък с четирите нива над него */
+    ".nda-c .nda-lv{width:auto;min-width:44px;height:44px;display:flex;align-items:center;gap:3px;padding:0 8px 0 13px;border-radius:22px;border-color:#edc47a;background:linear-gradient(180deg,#fffefb,#fbeee0);color:#7a0f22;font:700 15px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;white-space:nowrap}.nda-c .nda-lv[hidden]{display:none}.nda-c .nda-lv span{display:flex;align-items:center;gap:3px}.nda-c .nda-lv svg{width:15px;height:15px}" +
+    ".nda-lvs{position:absolute;right:12px;bottom:calc(100% - 2px);z-index:9;box-sizing:border-box;width:min(300px,calc(100% - 24px));padding:7px;border-radius:20px;background:#fffaf3;color:#3a0c12;box-shadow:0 0 0 1.5px rgba(227,178,94,.9),0 14px 34px -8px rgba(60,6,18,.5);text-align:left}.nda-lvs .g{padding:7px 11px 5px;font:700 12.5px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#7d5a2c}" +
+    ".nda-lvs button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0;padding:7px 11px;border:0;border-radius:14px;background:none;color:inherit;text-align:left;cursor:pointer;font:700 15.5px/1.25 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}.nda-lvs button .t{flex:1;min-width:0}.nda-lvs button small{display:block;margin-top:2px;font-weight:400;font-size:13.5px;color:#6b4a40}.nda-lvs button svg{flex:none;width:20px;height:20px;visibility:hidden}.nda-lvs button[aria-checked=true]{background:#fbeadb}.nda-lvs button[aria-checked=true] svg{visibility:visible}.nda-lvs button:hover{background:#fdf1e4}.nda-lvs button:focus-visible,.nda-c .nda-lv:focus-visible{outline:2px solid #7a0f22;outline-offset:-2px}" +
     ".nda-dl{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:7px 13px;margin:3px 0;border-radius:14px;font-weight:700;color:#5e0a1a;text-decoration:none;background:linear-gradient(180deg,#fffefb,#fbeee0);box-shadow:0 0 0 1.5px rgba(227,178,94,.85),inset 0 1px 0 #fff,0 4px 10px -4px rgba(94,10,26,.25),0 0 12px rgba(255,214,150,.55);word-break:break-all;transition:transform .2s,box-shadow .2s}.nda-dl:hover{transform:translateY(-1px);box-shadow:0 0 0 1.5px #f6d68c,inset 0 1px 0 #fff,0 6px 14px -4px rgba(94,10,26,.3),0 0 18px rgba(255,214,150,.9)}.nda-say{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:6px 0 0 6px;float:right;border-radius:50%;border:1.5px solid #e3b25e;background:radial-gradient(circle at 35% 28%,#c42a4a,#7a0f22 58%,#4a0613);color:#fff3dc;cursor:pointer;padding:0;box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 0 10px rgba(255,190,120,.6)}" +
     ".nda-img{display:block;max-width:100%;max-height:260px;margin:8px 0 2px;border-radius:16px;border:1.5px solid #edc47a;box-shadow:0 8px 18px -10px rgba(94,10,26,.5),0 0 14px rgba(255,214,150,.55);object-fit:cover}.nda-say svg{width:16px;height:16px}.nda-say.on{background:linear-gradient(150deg,#fff0aa,#f3a518);color:#640319;animation:ndaRec 1.2s ease-in-out infinite}.nda-say.ld{opacity:.6}" +
     /* преглед на файл в самия прозорец (снимка, PDF, Word/Excel) – без нова страница */
@@ -170,12 +175,13 @@
   }
   /* history: [{role:'user'|'assistant', text, files?}] -> {ok,text,actions,staff} */
   /* ---- настройки на чата (пазят се за този брокер в браузъра) ---- */
-  var PREF_KEY = "nd-ted-prefs", DEFP = { voice: "male", autoSpeak: "voice", style: "calm", model: "", n8nModel: "", big: false, enterSend: true, showActions: true, dictAuto: true, keepHist: true };
+  var PREF_KEY = "nd-ted-prefs", DEFP = { voice: "male", autoSpeak: "voice", style: "calm", model: "", n8nModel: "", onyxEffort: "pro", big: false, enterSend: true, showActions: true, dictAuto: true, keepHist: true };
   var prefs = (function () { try { return Object.assign({}, DEFP, JSON.parse(localStorage.getItem(PREF_KEY) || "{}")); } catch (e) { return Object.assign({}, DEFP); } })();
   try { var oldM = localStorage.getItem("nd-ted-model"); if (oldM && !prefs.model) prefs.model = oldM; } catch (e) {}
   /* еднократно: в чата се избират само нашият Onyx и агентите от n8n. Старият избран модел отпада и отговаря Onyx (с една бележка под
      първия отговор); който е избрал агент от n8n, остава на него */
   if (!prefs.onyx1) {
+    if (isOnyx(prefs.model)) prefs.model = "";
     if (prefs.model === "n8n") prefs.crmEngine = "n8n";
     else if (prefs.crmEngine !== "n8n" && ((prefs.free1 && prefs.model) || prefs.crmEngine === "chatgpt")) prefs.oldModel = true;
     if (prefs.crmEngine === "chatgpt") prefs.crmEngine = "site";
@@ -198,10 +204,67 @@
   function n8nModelId() { var v = prefs.n8nModel; return N8N_MODELS.some(function (m) { return m[0] === v; }) ? v : "groq-llama"; }
   function n8nModelName() { var id = n8nModelId(); return N8N_MODELS.filter(function (m) { return m[0] === id; })[0][1]; }
   /* нашият модел – името се показва цяло навсякъде, също и на бутона в чата */
-  var ONYX_ID = "onyx-7.3", ONYX_NAME = "Onyx 7.3 (лично наш)";
+  var ONYX_ID = "onyx-7.3", ONYX_NAME = "Onyx 7.3";
   var ONYX = { id: ONYX_ID, name: ONYX_NAME, note: "нашият модел на нашия сървър · клиенти, имоти, календар, документи", provider: "onyx", vision: true, pdf: true };
   var OLD_MODEL_NOTE = "Избраният преди модел вече не се предлага – отговори " + ONYX_NAME + ".";
-  var ONYX_OFF = "Onyx 7.3 още не е настроен на сървъра. Изберете агент от групата „Агенти n8n“.";
+  /* записан избор на Onyx: по код или по име, и с пояснение в скоби, каквото името имаше преди */
+  function isOnyx(id) { return /^onyx[ -]7\.3(\s*\([^)]*\))?$/i.test(String(id || "").trim()); }
+  /* силата на Onyx 7.3 – четири нива; изборът се помни (prefs.onyxEffort) и тръгва със съобщението като "effort". Агентите в n8n нямат нива. */
+  var LEVELS = [["basic", "Basic", "бързи отговори"], ["pro", "Pro", "за всеки ден"], ["ultra", "Ultra", "дълбок анализ и проверка"], ["ultracode", "UltraCode", "код, проверен преди да го видиш"]];
+  function levelOf(id) { return LEVELS.filter(function (l) { return l[0] === id; })[0] || LEVELS[1]; }
+  function level() { return levelOf(prefs.onyxEffort)[0]; }
+  function levelName() { return levelOf(prefs.onyxEffort)[1]; }
+  function setLevel(id) {
+    prefs.onyxEffort = levelOf(id)[0]; savePrefs();
+    [].forEach.call(document.querySelectorAll(".nda-lv"), paintLevel);
+  }
+  function paintLevel(b) {
+    b.querySelector("b").textContent = levelName();
+    b.title = "Ниво на " + ONYX_NAME + ": " + levelName(); b.setAttribute("aria-label", b.title);
+  }
+  function closeLevels(focus) {
+    var l = document.querySelector(".nda-lvs"), b = document.querySelector('.nda-lv[aria-expanded="true"]');
+    if (l) l.remove(); if (b) { b.setAttribute("aria-expanded", "false"); if (focus) b.focus({ preventScroll: true }); }
+  }
+  /* c – редът на полето (.nda-c); show=false скрива бутона: при агент от n8n няма нива */
+  function levelButton(c, show) {
+    if (!c) return;
+    var b = c.querySelector(".nda-lv");
+    if (!b) {
+      b = document.createElement("button"); b.type = "button"; b.className = "nda-lv"; b.innerHTML = "<span><b></b>" + I.chev + "</span>";
+      b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+      /* натискането не мести фокуса: иначе полето се преподрежда под пръста и докосването се губи */
+      b.onmousedown = function (e) { e.preventDefault(); };
+      b.onclick = function (e) { e.stopPropagation(); if (b.getAttribute("aria-expanded") === "true") closeLevels(); else openLevels(b, c, !e.detail); };
+      c.insertBefore(b, c.querySelector("textarea").nextSibling);
+    }
+    if (b.hidden === !show && b.title) return;
+    b.hidden = !show; paintLevel(b); if (!show) closeLevels();
+  }
+  function openLevels(b, c, keys) {
+    closeLevels(); var now = level(), l = document.createElement("div");
+    l.className = "nda-lvs"; l.setAttribute("role", "menu"); l.setAttribute("aria-label", "Ниво на " + ONYX_NAME);
+    l.innerHTML = '<div class="g">Ниво на ' + ONYX_NAME + "</div>" + LEVELS.map(function (x) {
+      return '<button type="button" role="menuitemradio" aria-checked="' + (x[0] === now) + '" data-lv="' + x[0] + '"><span class="t">' + x[1] + "<small>" + x[2] + "</small></span>" + I.ok + "</button>";
+    }).join("");
+    l.onmousedown = function (e) { e.preventDefault(); };
+    l.onclick = function (e) { var t = e.target.closest("[data-lv]"); if (t) { setLevel(t.getAttribute("data-lv")); closeLevels(l.contains(document.activeElement)); } };
+    l.onkeydown = function (e) {
+      var all = [].slice.call(l.querySelectorAll("[data-lv]")), i = all.indexOf(document.activeElement), k = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (k) { e.preventDefault(); all[(i + k + all.length) % all.length].focus(); }
+    };
+    c.parentNode.appendChild(l); b.setAttribute("aria-expanded", "true");
+    if (keys) l.querySelector('[aria-checked="true"]').focus({ preventScroll: true });
+  }
+  document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".nda-lvs")) closeLevels(); });
+  window.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.querySelector(".nda-lvs")) { e.stopImmediatePropagation(); closeLevels(true); } }, true);
+  /* честно за чакането: Ultra и UltraCode мислят с минути; на Basic и Pro се казва едва когато отговорът се забави */
+  function waitNote(w) {
+    var slow = /^ultra/.test(level());
+    if (slow) w.textContent = "Мисля на ниво " + levelName() + " – може да отнеме до 5 минути";
+    else setTimeout(function () { if (w.isConnected && w.classList.contains("wait")) w.textContent = "Още мисля – понякога отнема няколко минути"; }, 30000);
+  }
+  var ONYX_OFF = "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“.";
   var models = null, onyxOff = "";
   /* сървърът връща само нашия модел; ако не е настроен – празен списък и съобщение, което стои под името му в менюто */
   function loadModels() {
@@ -239,6 +302,7 @@
       var viaN = isN8n(), own = curModel();
       html += '<div class="nda-sec"><h4>Модел</h4><p>Активен: <b>' + esc(viaN ? "n8n · " + n8nModelName() : own.name) + "</b>. Всички модели работят с едни и същи инструменти – клиенти, имоти, огледи, имейли, документи и преводи. Изборът се помни и се сменя и от името на модела в чата.</p>" +
         '<button type="button" class="nda-opt' + (viaN ? "" : " on") + '" data-m="' + ONYX_ID + '"><i></i><span class="d">' + esc(own.name) + "<small>" + esc(onyxOff || own.note) + "</small></span><em>Onyx</em></button></div>" +
+        (viaN ? "" : '<div class="nda-sec"><h4>Ниво на ' + ONYX_NAME + "</h4>" + LEVELS.map(function (x) { return '<button type="button" class="nda-opt' + (level() === x[0] ? " on" : "") + '" data-lv="' + x[0] + '"><i></i><span class="d">' + x[1] + "<small>" + x[2] + "</small></span></button>"; }).join("") + "</div>") +
         '<div class="nda-sec"><h4>Агенти n8n</h4>' +
         N8N_MODELS.map(function (m) { return '<button type="button" class="nda-opt' + (viaN && n8nModelId() === m[0] ? " on" : "") + '" data-n8nm="' + m[0] + '"><i></i><span class="d">' + esc(m[1]) + "<small>" + esc(m[2]) + "</small></span><em>" + (/^groq/.test(m[0]) ? "Groq" : m[0] === "gemini" ? "Google" : m[0] === "gpt" ? "OpenAI" : "Anthropic") + "</em></button>"; }).join("") + "</div>";
     } else if (setTab === "chat") {
@@ -277,6 +341,7 @@
       if ((t = e.target.closest("[data-auto]"))) { prefs.autoSpeak = t.getAttribute("data-auto"); savePrefs(); renderSettings(); return; }
       if ((t = e.target.closest("[data-n8nm]"))) { pickN8nModel(t.getAttribute("data-n8nm")); renderSettings(); return; }
       if ((t = e.target.closest("[data-m]"))) { pickOnyx(); renderSettings(); return; }
+      if ((t = e.target.closest("[data-lv]"))) { setLevel(t.getAttribute("data-lv")); renderSettings(); return; }
       if ((t = e.target.closest("[data-sw]"))) { var k = t.getAttribute("data-sw"); prefs[k] = !prefs[k]; savePrefs(); applyPrefs(); renderSettings(); return; }
       if (e.target.closest("[data-clear]")) { hist = []; save(); try { N8N_SID = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("nd-ted-n8n-sid", N8N_SID); } catch (x) {} list.innerHTML = ""; sb.hidden = true; win.querySelector(".nda-gear").classList.remove("on"); add("bot", "Разговорът е изчистен."); return; }
     };
@@ -589,7 +654,7 @@
     extra = extra || {};
     return token().then(function (tok) {
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
-      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : level(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
     }).then(function (r) { return r.json().catch(function () { return { ok: false, code: "onyx_offline", error: ONYX_NAME + " не отговори (HTTP " + r.status + "). Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; }); })
       .catch(function (e) { return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." : "Няма връзка със сървъра. Ако Тед вече е започнал действие, то може да е изпълнено – проверете в CRM, преди да опитате отново." }; });
   }
@@ -623,7 +688,7 @@
     return token().then(function (tok) {
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
       extra._headers = h;
-      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : level(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
     }).then(function (r) { return r.json().catch(function () { return { ok: false, fallback: true }; }); })
       .then(function (j) {
         if (!j || j.fallback || !j.taskId) return null;
@@ -1186,6 +1251,7 @@
       var rb = el.querySelector(".nda-case-btn.role"); rb.hidden = !staffCtx; renderRoleBtn(); rb.onclick = function (e) { e.stopPropagation(); openSkills(api); };
       if (me.placeholder) ta.placeholder = me.placeholder;
       var lastTry = null;
+      levelButton(el.querySelector(".nda-c"), !isN8n());
       function showFiles() {
         fl.textContent = '';
         files.forEach(function(f,index){var item=document.createElement('div');item.className='ted-file';
@@ -1261,7 +1327,7 @@
         lastTry = voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
         busy = true; deskBusy = true; if(desk)desk.changed(); ta.value = ""; ta.style.height = ""; var fs = files; files = []; showFiles();
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
-        var w = api.add("a", voice ? "Слушам" : "Мисля", "wait");
+        var w = api.add("a", voice ? "Слушам" : "Мисля", "wait"); if (!isN8n()) waitNote(w);
         var anyF = isN8n();
         var ctrl = new AbortController(), settled = false, runTaskId = null;
         window.__tedRunTask = function () { return runTaskId; };
@@ -1800,10 +1866,10 @@
     inboxStart();
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26onyx1";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26onyx2";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([import("/mobile/ted-desk.mjs?v=26onyx1"),styled]).then(function(parts){
+      Promise.all([import("/mobile/ted-desk.mjs?v=26onyx2"),styled]).then(function(parts){
         desk=parts[0].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,
@@ -1811,7 +1877,7 @@
           get skill(){return skill;},get history(){return hist;},get group(){return curCase;},
           get busy(){return deskBusy;}, get model(){return modelId;},get mode(){return curMode;},
           setHistory:function(data){hist=data;}, setCase:setCase,
-          chooseModel:pickOnyx, chooseN8n:pickN8nModel, onyxOff:function(){return onyxOff;},
+          chooseModel:pickOnyx, chooseN8n:pickN8nModel, isOnyx:isOnyx, level:level, levelButton:levelButton, waitNote:waitNote, onyxOff:function(){return onyxOff;},
           legacy:function(tab){setTab=tab;loadModels().then(function(){renderSettings();setBox.hidden=false;});},
           close:closeChat
         });

@@ -13,6 +13,14 @@ const invalid = (args) => {
 };
 
 describe("buildBody", () => {
+  it("effort: the four levels of Onyx 7.3, anything else is pro; none for an n8n agent or when nothing is sent", () => {
+    const of = (o) => buildBody({ messages: [user("x")], ...o }).effort;
+    for (const v of ["basic", "pro", "ultra", "ultracode"]) expect(of({ effort: v })).toBe(v);
+    for (const v of ["", "max", "ULTRA", "__proto__", 3, {}]) expect(of({ effort: v }), String(v)).toBe("pro");
+    expect(of({ effort: "ultra", model: "onyx-7.3" })).toBe("ultra");
+    expect(of({ effort: "ultra", model: "n8n:groq" })).toBeUndefined();
+    expect("effort" in buildBody({ messages: [user("x")] })).toBe(false);
+  });
   it("general chat: sends the history plus the current message and the fixed page name", () => {
     const body = buildBody({ messages: [user("здравей"), bot("Здравейте!"), user("какво имам утре?")] });
     expect(body).toEqual({
@@ -267,7 +275,7 @@ describe("chat", () => {
   });
 
   it("onyx_*: the server's text and its executed actions come through; „може да е изпълнено“ only when it changed something", async () => {
-    const error = "Onyx 7.3 в момента не е достъпен. Опитайте след малко или изберете агент от групата „Агенти n8n“.";
+    const error = "Onyx 7.3 в момента не е достъпен – опитайте след малко или изберете агент от групата „Агенти n8n“.";
     const s = session(() => reply(503, { ok: false, code: "onyx_offline", error, actions: [] }));
     const out = await createAssistant({ session: s }).chat(args());
     expect(out).toEqual({ ok: false, error, code: "onyx_offline", status: 503, maybeExecuted: false, actions: [] });
@@ -283,10 +291,10 @@ describe("chat", () => {
   });
 
   it("models: our own model and the n8n agents; a server without Onyx says so in words", async () => {
-    const own = { id: "onyx-7.3", name: "Onyx 7.3 (лично наш)", note: "наш", provider: "onyx", vision: true, pdf: true };
+    const own = { id: "onyx-7.3", name: "Onyx 7.3", note: "наш", provider: "onyx", vision: true, pdf: true };
     const n8n_models = [{ id: "n8n:groq", name: "Groq GPT-OSS 120B", note: "безплатен" }];
     const on = await createAssistant({ session: session(() => reply(200, { ok: true, models: [own], n8n_models, modes: [] })) }).models();
-    expect(on.models.map((m) => [m.id, m.name])).toEqual([["onyx-7.3", "Onyx 7.3 (лично наш)"], ["n8n:groq", "Groq GPT-OSS 120B"]]);
+    expect(on.models.map((m) => [m.id, m.name])).toEqual([["onyx-7.3", "Onyx 7.3"], ["n8n:groq", "Groq GPT-OSS 120B"]]);
     expect(on.onyx).toBeUndefined();
     const off = await createAssistant({ session: session(() => reply(200, { ok: true, models: [], n8n_models, modes: [], onyx: { configured: false, message: "Onyx 7.3 още не е настроен на сървъра." } })) }).models();
     expect(off.models.map((m) => m.id)).toEqual(["n8n:groq"]);
