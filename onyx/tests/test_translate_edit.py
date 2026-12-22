@@ -38,9 +38,9 @@ def test_translate_document_writes_new_file(tmp_path: Path) -> None:
         title="Src",
         paragraphs=["Здравей"],
     )
-    Path(written["path"]).replace(settings.onyx_workspace_dir / "src.docx")
+    (settings.onyx_workspace_dir / written["path"]).replace(settings.onyx_workspace_dir / "src.docx")
     result = asyncio.run(
         translate_document(settings, FakeLLM(), "src.docx", "bg", "en", output_name="src.en.docx")
     )
-    assert Path(result["path"]).is_file()
+    assert (settings.onyx_workspace_dir / result["path"]).is_file()
     assert result["text"] == "Hello Miro"

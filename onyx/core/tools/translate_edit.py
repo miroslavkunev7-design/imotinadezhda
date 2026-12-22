@@ -114,7 +114,8 @@ async def translate_document(
         settings,
         filename=filename,
         kind=kind if kind in {"docx", "xlsx", "csv", "pdf"} else "docx",
-        title=f"Translated {Path(path).name}",
+        # Преводът започва със заглавието на самия документ. Друго заглавие клиентът не бива да вижда.
+        title="",
         paragraphs=translated["text"].splitlines() or [translated["text"]],
         rows=[line.split(",") for line in translated["text"].splitlines()] if kind == "csv" else None,
     )
