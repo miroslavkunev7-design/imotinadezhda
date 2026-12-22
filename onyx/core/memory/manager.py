@@ -140,6 +140,16 @@ class MemoryManager:
         total = self.db.count_messages(session_id) if hasattr(self.db, "count_messages") else 0
         return self.db.list_messages(session_id, limit=limit + max(0, total - limit) % 8)
 
+    def session_params(self, session_id: UUID | None) -> dict[str, Any]:
+        """The numbers and units stated earlier in this conversation. A routine has no conversation and gets nothing."""
+        if not session_id or not hasattr(self.db, "get_session_params"):
+            return {}
+        return self.db.get_session_params(session_id) or {}
+
+    def save_session_params(self, session_id: UUID | None, state: dict[str, Any]) -> None:
+        if session_id and hasattr(self.db, "set_session_params"):
+            self.db.set_session_params(session_id, state)
+
     def memory_context(self, memories: list[dict[str, Any]]) -> str:
         if not memories:
             return ""

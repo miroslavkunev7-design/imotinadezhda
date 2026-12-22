@@ -246,6 +246,12 @@ class FakeDatabase:
     def set_session_title(self, session_id: UUID, title: str) -> None:
         self.sessions[session_id]["title"] = title
 
+    def get_session_params(self, session_id: UUID) -> dict[str, Any]:
+        return dict(self.sessions[session_id].get("params") or {}) if session_id in self.sessions else {}
+
+    def set_session_params(self, session_id: UUID, params: dict[str, Any]) -> None:
+        self.sessions[session_id]["params"] = dict(params)
+
     def delete_session(self, session_id: UUID) -> bool:
         self.messages = [item for item in self.messages if item["session_id"] != session_id]
         return self.sessions.pop(session_id, None) is not None
