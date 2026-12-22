@@ -140,6 +140,20 @@ class Database:
             row = conn.execute("DELETE FROM sessions WHERE id = %s RETURNING id", (session_id,)).fetchone()
         return bool(row)
 
+    def get_session_params(self, session_id: UUID) -> dict[str, Any]:
+        """The numbers and units the conversation has settled so far."""
+        with self.pool.connection() as conn:
+            row = conn.execute("SELECT params FROM sessions WHERE id = %s", (session_id,)).fetchone()
+        params = row["params"] if row else None
+        return dict(params) if isinstance(params, dict) else {}
+
+    def set_session_params(self, session_id: UUID, params: dict[str, Any]) -> None:
+        with self.pool.connection() as conn:
+            conn.execute(
+                "UPDATE sessions SET params = %s::jsonb WHERE id = %s",
+                (json.dumps(params, ensure_ascii=False, default=str), session_id),
+            )
+
     def touch_session(self, session_id: UUID) -> None:
         with self.pool.connection() as conn:
             conn.execute(

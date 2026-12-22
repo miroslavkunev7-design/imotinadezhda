@@ -51,6 +51,18 @@ _OTHER_TOPIC = re.compile(
     r"|\bпечел\w+\b|\bшофьор\w*\b",
     re.IGNORECASE,
 )
+# Разказ в минало време или за чужда кола („платих“, „беше“, „на колегата“) не е въпрос, освен ако в същото
+# съобщение не се пита за предстоящ внос: „за транспорт платих 1 500 $, колко ще излезе?“ се смята както винаги.
+_PAST = re.compile(r"\b(?:платих(?:ме)?|платил\w*|плати|платиха|беше|бяха|дадох(?:ме)?|даде|дадоха|излязоха|колегата|колежката)\b", re.IGNORECASE)
+_AHEAD = re.compile(
+    r"\bколко\b(?!\s+(?:\w+\s+)?(?:платих(?:ме)?|платил\w*|плати|платиха|беше|бяха|дадох(?:ме)?|даде|дадоха)\b)|\bсметн\w+|\bизчисл\w+|\bкалкул\w+"
+    r"|\bкаква (?:е|ще е|ще бъде) (?:крайната )?цена|\bще (?:ми |ни |ме |го )?(?:струва|излезе)\b",
+    re.IGNORECASE,
+)
+# Сума, до която стои мито, ДДС, такса или данък („2 000 евро мито“, „митото е 2 000 евро“), е този налог, не цената.
+_DUTY = r"(?:мито\w*|ддс|такс(?:а|и|ата|ите)|данъ\w*)(?!\w)"
+_DUTY_AFTER = re.compile(rf"\s*(?:за\s+)?{_DUTY}", re.IGNORECASE)
+_DUTY_BEFORE = re.compile(rf"(?<!\w)(?<!с )(?<!със )(?<!без )(?<!вкл\. ){_DUTY}\s*(?:(?:ще\s+)?(?:е|са|беше|бяха|бъде|излезе|около)\s+){{0,2}}[:=–-]?\s*$", re.IGNORECASE)
 
 _NOT = re.compile(r"\b(?:без|няма\w*|не|липсва\w*)\b[^,.;!?]{0,24}$", re.IGNORECASE)
 _COMPANY = re.compile(
@@ -67,7 +79,9 @@ _FUEL = (("electric", r"\bелектр\w+|\belectric\b"), ("hybrid", r"\bхиб�
 _YEAR = re.compile(r"(?<![\d.,])(20[0-3]\d|19[89]\d)(?=\s*(?:г\b|год|[,.;!?)]|$)|\s+(?:за|от|с|на|дизел|бензин)\b)", re.IGNORECASE)
 _AGE = re.compile(r"\bна\s+(\d{1,2})\s+годин", re.IGNORECASE)
 
-_AMOUNT = r"(?<![\d.,])(?:\d{1,3}(?:[ .,'\u00a0]\d{3})+|\d+)(?:[.,]\d{1,2})?(?!\d)"
+# Групите хиляди са най-много три и притежателни ({1,3}+): от всяко място се четат най-много 15 знака напред,
+# затова дълъг ред числа се чете за линейно време, а не наново до края от всяко число.
+_AMOUNT = r"(?<![\d.,])(?:\d{1,3}(?:[ .,'\u00a0]\d{3}){1,3}+|\d{1,9})(?:[.,]\d{1,2})?(?!\d)"
 _SCALE = r"(?:хил\w*\.?|k\b|к\b|милион\w*|млн\.?)"
 _SIGNS = r"us\$|c\$|\$|€|£|¥|₩|usd|eur|chf|cad|aed|jpy|gbp|krw|bgn"
 _WORDS = (
@@ -80,6 +94,7 @@ _MONEY = re.compile(
     re.IGNORECASE,
 )
 _BARE_COST = re.compile(rf"(?P<b>{_AMOUNT})\s*(?P<kb>{_SCALE})?(?!\s*(?:км|г\b|год|мес|дни|ден|%|процент|на сто))", re.IGNORECASE)
+_SAID_REPAIR = re.compile(r"(?:ремонт\w*|поправк\w*)(?!\s+за\b)\D{0,20}", re.IGNORECASE)
 _CODES = (
     ("CAD", r"cad|c\$|канадски"), ("USD", r"us\$|\$|usd|долар"), ("CHF", r"chf|франк"), ("AED", r"aed|дирхам"),
     ("JPY", r"jpy|¥|йен"), ("GBP", r"gbp|£|паунд|лир"), ("만원", r"만원"), ("KRW", r"krw|₩|вон"), ("BGN", r"лв|лева|bgn"), ("EUR", r"€|eur|евро"),
@@ -188,6 +203,10 @@ def buyer_facts(message: str, today: date | None = None) -> dict[str, Any]:
     return facts
 
 
+def _is_duty(match: re.Match[str], text: str) -> bool:
+    return bool(_DUTY_AFTER.match(text, match.end()) or _DUTY_BEFORE.search(text[max(0, match.start() - 40) : match.start()]))
+
+
 def _amounts(text: str) -> tuple[list[tuple[float, str]], dict[str, tuple[float, str]]]:
     """Possible car prices, and the costs the person already knows with their currency."""
     prices: list[tuple[float, str]] = []
@@ -198,16 +217,23 @@ def _amounts(text: str) -> tuple[list[tuple[float, str]], dict[str, tuple[float,
         amount = _money(match)
         if name:
             costs.setdefault(name, amount)
-        elif not _BUDGET.search(text[max(end, match.start() - 40) : match.start()]):
+        elif not _BUDGET.search(text[max(end, match.start() - 40) : match.start()]) and not _is_duty(match, text):
             prices.append(amount)
         end = match.end()
     if "repair" not in costs:
-        # „ремонт около 3000“ без валута се приема за евро.
-        said = re.search(r"(?:ремонт\w*|поправк\w*)(?!\s+за\b)\D{0,20}", text, re.IGNORECASE)
-        bare = _BARE_COST.match(text, said.end()) if said else None
-        if bare and not _MONEY.match(text, said.end()):
+        bare = bare_repair(text)
+        if bare:
             costs["repair"] = (_number(bare["b"], bare["kb"]), "EUR")
     return [item for item in prices if item[0] >= 200], costs
+
+
+def bare_repair(text: str) -> re.Match[str] | None:
+    """„ремонт около 3000“ without a currency word: the match of the amount, taken as euro. None when there is none."""
+    said = _SAID_REPAIR.search(text)
+    bare = _BARE_COST.match(text, said.end()) if said else None
+    if bare and not _MONEY.match(text, said.end()):
+        return bare
+    return None
 
 
 def listing_facts(message: str) -> dict[str, Any]:
@@ -228,6 +254,8 @@ def import_arguments(message: str) -> dict[str, Any] | None:
         return None
     asked = _PLAN.search(text) or _ASK.search(text) and (_MOVE.search(text) or _FROM.search(text) or any(name in text.lower() for name, _ in _SITES))
     if not asked and not _STARTS_WITH_IMPORT.search(text):
+        return None
+    if _PAST.search(text) and not (_AHEAD.search(text) or _PLAN.search(text)):
         return None
     origin = _origin(text)
     prices, costs = _amounts(text)

@@ -36,6 +36,9 @@ class Script:
         # Проверката на логиката: какво връща моделът (JSON или суров текст) и какво е бил питан.
         self.logic = logic
         self.logic_prompts: list[list[dict[str, str]]] = []
+        # Четенето на параметри (core/params): въпросите към модела и отговорите, които да даде по ред.
+        self.readings: list[list[dict[str, str]]] = []
+        self.params: list[str] = []
         self.pause = 0.0
         monkeypatch.setattr(llm, "chat", self.chat)
         monkeypatch.setattr(llm, "chat_stream", self.chat_stream)
@@ -62,6 +65,9 @@ class Script:
         if LOGIC_PROMPT in blob:
             self.logic_prompts.append(messages)
             return self.logic if isinstance(self.logic, str) else json.dumps(self.logic or NOTHING, ensure_ascii=False)
+        if "Ти четеш параметри от едно съобщение" in blob:
+            self.readings.append(messages)
+            return self.params.pop(0) if self.params else '{"about":"other","changed":{},"not_a_parameter":[]}'
         self.prompts.append(messages)
         return self.answers.pop(0) if self.answers else "Добре."
 

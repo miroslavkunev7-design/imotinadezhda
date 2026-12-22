@@ -40,10 +40,11 @@ from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.skills import skills_prompt
 from core.domain.auto_import import analyze_listing, listing_context
-from core.domain.import_intent import import_arguments, listing_facts
+from core.domain.import_intent import listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
 from core.reasoning import Reviewer, logic_block
+from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -113,6 +114,9 @@ class Turn:
     links: list[Page] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     tool_results: list[dict[str, Any]] = field(default_factory=list)
+    # Параметрите на разговора: цена, срок, държава … (core/params), и прочетеното от модела за това съобщение.
+    params: dict[str, Any] = field(default_factory=dict)
+    reading: dict[str, Any] | None = None
     # В заявката има текст от страница, дори когато тя не се е прочела добре.
     page_text: bool = False
     # Защо правилата на собственика спряха страница. Човекът го вижда в отговора.
@@ -534,6 +538,7 @@ class ChatEngine:
             turn.teachings = self.teachings.list_teachings(turn.agent_id)
             remind_due_auctions(self.watches, self.notifications, turn.agent_id)
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
+        turn.params = await self._parameters(turn, emit)
         urls = [match.rstrip(").,;!?»") for match in _URL.findall(turn.message)]
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
@@ -596,14 +601,47 @@ class ChatEngine:
         turn.refused = f"Страницата не е отворена: {why}"
         turn.notes.append(f"Адрес {url}. {turn.refused} Не измисляй какво пише на нея.")
 
+    async def _parameters(self, turn: Turn, emit: Emit) -> dict[str, Any]:
+        """This message's parameters on top of those from earlier turns. A changed value replaces only itself.
+
+        The model is asked once, and only when the gate opens: a digit with a unit, or a short follow-up question in
+        a conversation with a computed import. A routine's input, a webhook and a full import question (read by code)
+        are never sent to it. With a computed import the car's values change only from a message about the car.
+        """
+        previous = self.memory.session_params(turn.session_id)
+        turn.reading = None
+        if not (turn.routine or turn.untrusted) and gate(turn.message, previous) and not direct_import(turn.message):
+            emit({"status": "Чета параметрите"})
+            turn.reading = await read_parameters(self.llm, turn.message, previous, turn.decision.model)
+        state = merge(previous, accepted_changes(turn.reading, previous))
+        # „Благодаря“ не променя нищо: тогава редът в базата не се пише наново.
+        if state["values"] != (previous.get("values") or {}):
+            self.memory.save_session_params(turn.session_id, state)
+        block = params_prompt(state)
+        if block:
+            turn.blocks.append(block)
+        return state
+
+    def _refresh_params_block(self, turn: Turn) -> None:
+        """After a recomputation the prompt names the values the calculator used, not the apartment's price from before."""
+        block = params_prompt(turn.params)
+        places = [index for index, text in enumerate(turn.blocks) if text.startswith(PARAMS_PREFIX)]
+        if places and block:
+            turn.blocks[places[0]] = block
+        elif block:
+            turn.blocks.append(block)
+
     async def _import_cost(self, turn: Turn, emit: Emit) -> bool:
-        arguments = import_arguments(turn.message)
+        arguments = import_request(turn.message, turn.params, turn.reading)
         if not arguments or (turn.allowed and "calculate_car_import" not in turn.allowed):
             return False
         emit({"status": "Смятам вноса"})
         result = await self.tools.run("calculate_car_import", arguments, agent_id=turn.agent_id or None)
         if not result.get("ok"):
             return False
+        remember_import(turn.params, arguments)
+        self.memory.save_session_params(turn.session_id, turn.params)
+        self._refresh_params_block(turn)
         turn.tool_results.append(result)
         cost = result["result"]
         turn.blocks.append(
