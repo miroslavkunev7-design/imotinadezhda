@@ -49,6 +49,7 @@ from core.computer.session import ComputerError, ComputerRuntime
 from core.tools.ssrf import SSRFError
 from core.domain.property_auctions import PropertyWatchStore, extract_auction, remind_due_auctions
 from core.permissions import PRESETS, PermissionStore
+from core.site_chat import SiteChat, build_router
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, skill_registry
 from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
 from core.canvas import CanvasError, CanvasStore
@@ -1900,6 +1901,7 @@ def create_app(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    app.include_router(build_router(settings, SiteChat(settings, llm)))
     return app
 
 
