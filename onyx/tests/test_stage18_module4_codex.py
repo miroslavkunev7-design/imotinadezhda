@@ -26,6 +26,7 @@ from core.tools.codex import (
     status,
 )
 from core.tools.registry import ToolRegistry
+from tests.code_runner import LocalRunner
 
 
 def _settings(tmp_path: Path) -> Settings:
@@ -136,14 +137,14 @@ def test_codex_workspace_search_edit_git_and_pytest(tmp_path: Path) -> None:
     committed = git_commit(settings, "fix: greet in bg", "cloned")
     assert committed["commit"]
     assert committed["branch"] == "fix-greet"
-    tests = run_checks(settings, "cloned", suite="pytest", timeout=40)
+    tests = run_checks(settings, "cloned", suite="pytest", timeout=40, runner=LocalRunner())
     assert tests["passed"] is False
     (settings.onyx_workspace_dir / "codex" / "cloned" / "test_app.py").write_text(
         "from app import greet\n\ndef test_greet():\n    assert greet('onyx') == 'здравей onyx'\n",
         encoding="utf-8",
     )
     git_commit(settings, "test: match greeting", "cloned")
-    passed = run_checks(settings, "cloned", suite="pytest", timeout=40)
+    passed = run_checks(settings, "cloned", suite="pytest", timeout=40, runner=LocalRunner())
     assert passed["passed"] is True
     with pytest.raises(CodexError):
         git_reset_hard(settings, "cloned", approve=False)

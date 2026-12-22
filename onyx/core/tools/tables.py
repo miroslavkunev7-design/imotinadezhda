@@ -120,7 +120,7 @@ def analyze_data(
     *,
     group_by: str | None = None,
     agg: str | None = None,
-    filter: Any = None,  # noqa: A002 - така се казва и в описанието за модела
+    filter: Any = None,
     sort: str | None = None,
     limit: Any = None,
     date_by: str | None = None,
@@ -567,7 +567,7 @@ def load_table(settings: Settings, path: str, sheet: str | None = None) -> Table
         grid, notes, records = _read(source, sheet)
     except CodingError:
         raise
-    except Exception as exc:  # noqa: BLE001 - библиотеките за таблици хвърлят много различни английски грешки
+    except Exception as exc:
         raise CodingError(f"„{source.name}“ не можа да се прочете като таблица") from exc
     names, body = _header(grid) if not records else (grid[0] if grid else [], grid[1:])
     body = [row for row in body if any(_plain(cell) not in _EMPTY for cell in row)]

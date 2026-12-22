@@ -24,7 +24,10 @@ def test_permission_modes_override_bulk_and_approvals(
     assert listed.status_code == 200
     names = {item["name"] for item in listed.json()["tools"]}
     assert {"web_search", "code_sandbox", "generate_image"} <= names
-    assert all(item["effective_policy"] == "always_allow" for item in listed.json()["tools"])
+    # Проектите с чужд код се питат още от началото; другото е свободно, докато човекът не реши друго.
+    policies = {item["name"]: item["effective_policy"] for item in listed.json()["tools"]}
+    assert policies.pop("codex") == "needs_approval"
+    assert set(policies.values()) == {"always_allow"}
 
     blocked = client.put(
         "/api/permissions/tools",

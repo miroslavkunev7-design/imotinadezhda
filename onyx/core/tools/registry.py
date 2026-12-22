@@ -15,10 +15,7 @@ from typing import Any
 
 from core.config import Settings
 from core.textmatch import web_data
-from core.tools.code_sandbox import run_code_sandbox
-from core.tools.codex import dispatch as codex_dispatch
-from core.tools.codex import resolve_coder_model
-from core.tools.coding import analyze_data, compute_math, debug_code, execute_code, explain_code, generate_code
+from core.tools import code_tools
 from core.tools.documents import edit_document, read_document, write_report
 from core.tools.file_convert import convert_file
 from core.tools.images import edit_image, generate_image
@@ -60,19 +57,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "properties": {"url": {"type": "string"}},
         },
     },
-    "code_sandbox": {
-        "name": "code_sandbox",
-        "description": "Изпълнява Python или Bash в изолиран Docker без мрежа.",
-        "timeout_seconds": 30,
-        "parameters": {
-            "type": "object",
-            "required": ["code"],
-            "properties": {
-                "code": {"type": "string"},
-                "language": {"type": "string", "enum": ["python", "bash"]},
-            },
-        },
-    },
+    "code_sandbox": code_tools.SCHEMAS["code_sandbox"],
     "documents": {
         "name": "documents",
         "description": "Чете PDF/DOCX/XLSX/CSV или генерира отчет в workspace/outputs.",
@@ -439,105 +424,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "generate_code": {
-        "name": "generate_code",
-        "description": "Генерира код локално с coder/core модела. Module 4 #21.",
-        "timeout_seconds": 120,
-        "parameters": {
-            "type": "object",
-            "required": ["prompt"],
-            "properties": {
-                "prompt": {"type": "string"},
-                "language": {"type": "string"},
-                "model": {"type": "string"},
-            },
-        },
-    },
-    "explain_code": {
-        "name": "explain_code",
-        "description": "Обяснява подаден код на български. Module 4 #22.",
-        "timeout_seconds": 120,
-        "parameters": {
-            "type": "object",
-            "required": ["code"],
-            "properties": {
-                "code": {"type": "string"},
-                "language": {"type": "string"},
-                "model": {"type": "string"},
-            },
-        },
-    },
-    "debug_code": {
-        "name": "debug_code",
-        "description": "Диагностицира грешка в код и предлага поправка. Module 4 #23.",
-        "timeout_seconds": 120,
-        "parameters": {
-            "type": "object",
-            "required": ["code"],
-            "properties": {
-                "code": {"type": "string"},
-                "error": {"type": "string"},
-                "language": {"type": "string"},
-                "model": {"type": "string"},
-            },
-        },
-    },
-    "execute_code": {
-        "name": "execute_code",
-        "description": "Изпълнява Python или Bash в изолирания sandbox. Module 4 #24.",
-        "timeout_seconds": 30,
-        "parameters": {
-            "type": "object",
-            "required": ["code"],
-            "properties": {
-                "code": {"type": "string"},
-                "language": {"type": "string", "enum": ["python", "bash"]},
-            },
-        },
-    },
-    "analyze_data": {
-        "name": "analyze_data",
-        "description": "Смята статистики и корелации върху локален CSV/JSON. Module 4 #25.",
-        "timeout_seconds": 20,
-        "parameters": {
-            "type": "object",
-            "required": ["path"],
-            "properties": {"path": {"type": "string"}, "target": {"type": "string"}},
-        },
-    },
-    "compute_math": {
-        "name": "compute_math",
-        "description": "Смята математически израз без eval. Module 4 #26.",
-        "timeout_seconds": 10,
-        "parameters": {
-            "type": "object",
-            "required": ["expression"],
-            "properties": {"expression": {"type": "string"}, "variables": {"type": "object"}},
-        },
-    },
-    "codex": {
-        "name": "codex",
-        "description": "Локален repo агент: workspace, търсене, четене, patch, git и тестове. Module 4 #27.",
-        "timeout_seconds": 90,
-        "parameters": {
-            "type": "object",
-            "required": ["action"],
-            "properties": {
-                "action": {"type": "string"},
-                "repo": {"type": "string"},
-                "source": {"type": "string"},
-                "path": {"type": "string"},
-                "query": {"type": "string"},
-                "old": {"type": "string"},
-                "new": {"type": "string"},
-                "branch": {"type": "string"},
-                "create": {"type": "boolean"},
-                "message": {"type": "string"},
-                "suite": {"type": "string"},
-                "approve": {"type": "boolean"},
-            },
-        },
-    },
+    **{name: schema for name, schema in code_tools.SCHEMAS.items() if name != "code_sandbox"},
     "render_dynamic_ui": {
         "name": "render_dynamic_ui",
         "description": "Рендира безопасен JSON UI (карти, мрежи, табове, метрики). Module 5 #28.",
@@ -672,7 +559,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
 
 
 # Търсенето и страниците минават през проучването (NEED_RESEARCH), а не през ръчно извикване.
-PROMPT_HIDDEN = {"web_search", "web_browse", "computer_navigate", "browse_platform"}
+# code_sandbox е старото име на execute_code и остава за записаните разрешения.
+PROMPT_HIDDEN = {"web_search", "web_browse", "computer_navigate", "browse_platform", "code_sandbox"}
 IMPORT_ARGUMENTS = (
     "repair", "fta", "eur1", "margin_scheme", "platform", "currency", "buyer", "new_vehicle", "parts", "shipping",
     "pickup", "delivery", "insurance", "auction_fee", "technotest", "first_registration", "mileage_km",
@@ -706,6 +594,8 @@ class ToolCall:
     agent_id: str | None
     conversation_id: str | None
     settings: Settings
+    # Само за изпълнение на одобрен от човек ред; моделът не може да го зададе.
+    approved: bool = False
 
 
 class ToolRegistry:
@@ -766,8 +656,10 @@ class ToolRegistry:
 
     def tools_prompt(self, allowed: list[str] | None = None, excluded: set[str] | None = None) -> str:
         hidden = PROMPT_HIDDEN | (excluded or set())
+        if allowed and "execute_code" not in allowed:
+            hidden = hidden - ({"code_sandbox"} - (excluded or set()))
         rows = [
-            f"- {name}({', '.join(list(schema['parameters']['properties'])[:9])}): {schema['description']}"
+            f"- {name}({', '.join(list(schema['parameters']['properties'])[: 16 if name == 'codex' else 9])}): {schema['description']}"
             for name, schema in TOOL_SCHEMAS.items()
             if (not allowed or name in allowed) and name not in hidden
         ]
@@ -777,11 +669,13 @@ class ToolRegistry:
         lines = [
             "Вътрешни инструменти. Те са само за теб: не ги изброявай, не ги назовавай и не говори за тях.",
             *rows,
-            "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос, точна сметка с числа), "
+            "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос, точна сметка с числа, код, таблица), "
             "първият ред на отговора е само това, без друг текст:",
             'TOOL_CALL {"name":"...","arguments":{...}}',
             "Резултатът се връща при теб и тогава отговаряш. За обикновен разговор не викаш инструмент.",
         ]
+        if "execute_code" in names:
+            lines.append(code_tools.WHEN)
         if "apply_letterhead_pdf" in names:
             lines.append(
                 "«сложи шапка» / «добави шапка» → apply_letterhead_pdf with_letterhead=true. "
@@ -816,7 +710,7 @@ class ToolRegistry:
                 return decision
         timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
         try:
-            call = ToolCall(agent, conversation_id, self.settings_for(agent))
+            call = ToolCall(agent, conversation_id, self.settings_for(agent), approved=bypass_policy)
             self.ensure_workspace(call.settings)
             payload = await asyncio.wait_for(self._dispatch(tool, args, call), timeout=timeout)
             result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in WEB_TOOLS else payload}
@@ -830,7 +724,7 @@ class ToolRegistry:
     def _authorize(self, tool: str, args: dict[str, Any], agent_id: str | None) -> dict[str, Any] | None:
         from core.permissions import classify_risk
 
-        policy = self.permissions.get_policy(tool, agent_id)
+        policy = code_tools.policy_for(self.permissions, tool, args, agent_id)
         if policy == "blocked":
             result = {
                 "ok": False,
@@ -894,14 +788,16 @@ class ToolRegistry:
             return await web_search(settings, str(args.get("query") or ""), int(args.get("limit") or 5))
         if name == "web_browse":
             return await web_browse(str(args.get("url") or ""), chromium=settings.onyx_chromium_path)
-        if name == "code_sandbox":
-            return await asyncio.to_thread(
-                run_code_sandbox,
+        if name in code_tools.NAMES:
+            return await code_tools.call(
+                name,
+                args,
                 settings,
-                code=str(args.get("code") or ""),
-                language=str(args.get("language") or "python"),
-                timeout=30,
+                llm=self.llm,
                 runner=self.sandbox_runner,
+                permissions=self.permissions,
+                agent_id=call.agent_id,
+                approved=call.approved,
             )
         if name == "documents":
             action = str(args.get("action") or "read")
@@ -1090,58 +986,6 @@ class ToolRegistry:
                 output_name=args.get("output_name"),
                 page=int(page) if page not in (None, "") else None,
             )
-        if name == "generate_code":
-            if self.llm is None:
-                raise RuntimeError("липсва локален LLM за генериране на код")
-            model = str(args.get("model") or resolve_coder_model(settings)["model"])
-            return await generate_code(
-                self.llm,
-                prompt=str(args.get("prompt") or ""),
-                language=str(args.get("language") or "python"),
-                model=model,
-            )
-        if name == "explain_code":
-            if self.llm is None:
-                raise RuntimeError("липсва локален LLM за обяснение на код")
-            model = str(args.get("model") or resolve_coder_model(settings)["model"])
-            return await explain_code(
-                self.llm,
-                code=str(args.get("code") or ""),
-                language=str(args.get("language") or "python"),
-                model=model,
-            )
-        if name == "debug_code":
-            if self.llm is None:
-                raise RuntimeError("липсва локален LLM за debug")
-            model = str(args.get("model") or resolve_coder_model(settings)["model"])
-            return await debug_code(
-                self.llm,
-                code=str(args.get("code") or ""),
-                error=str(args.get("error") or ""),
-                language=str(args.get("language") or "python"),
-                model=model,
-            )
-        if name == "execute_code":
-            return await asyncio.to_thread(
-                execute_code,
-                settings,
-                code=str(args.get("code") or ""),
-                language=str(args.get("language") or "python"),
-                timeout=30,
-                runner=self.sandbox_runner,
-            )
-        if name == "analyze_data":
-            return await asyncio.to_thread(
-                analyze_data,
-                settings,
-                path=str(args.get("path") or ""),
-                target=args.get("target"),
-            )
-        if name == "compute_math":
-            variables = args.get("variables") if isinstance(args.get("variables"), dict) else None
-            return compute_math(str(args.get("expression") or ""), variables)
-        if name == "codex":
-            return await asyncio.to_thread(codex_dispatch, settings, str(args.get("action") or "status"), args)
         if name == "calculate":
             from core.calc import run_calculation
 

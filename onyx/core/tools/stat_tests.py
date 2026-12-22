@@ -67,7 +67,7 @@ def analyze_statistics(
     target: str | None = None,
     group: str | None = None,
     method: str | None = None,
-    filter: Any = None,  # noqa: A002
+    filter: Any = None,
     sheet: str | None = None,
 ) -> dict[str, Any]:
     """Which method fits these two columns, its result with n and p, and what it does not prove."""

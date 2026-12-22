@@ -12,6 +12,7 @@ import math
 import operator
 import re
 import statistics
+import time
 from collections.abc import Iterable
 from typing import Any
 
@@ -27,10 +28,12 @@ from core.tools.code_text import (
     unified,
     without_blocks,
 )
+from core.tools.stat_tests import METHODS as STAT_METHODS
 from core.tools.stat_tests import analyze_statistics
 from core.tools.tables import CodingError, analyze_data
 
 __all__ = [
+    "STAT_METHODS",
     "CodingError",
     "analyze_data",
     "analyze_statistics",
@@ -49,8 +52,15 @@ MAX_VALUE = 1e300
 DEBUG_ROUNDS = 3
 ANSWER_TOKENS = 1600
 EXPLAIN_TOKENS = 700
+# Моделът пише бавно на процесор. До този срок се връща най-доброто намерено, вместо общата грешка за изтекло време.
+GENERATE_SECONDS = 260
+DEBUG_SECONDS = 360
 RUNNABLE = {"python", "bash"}
 NO_ENVIRONMENT = "няма изолирана среда, в която да се пусне"
+
+
+class _NoTimeError(CodingError):
+    pass
 
 
 async def generate_code(
@@ -68,19 +78,21 @@ async def generate_code(
     if not task:
         raise CodingError("липсва описание на кода")
     lang = language_name(language)
+    deadline = time.monotonic() + GENERATE_SECONDS
     sample = " Накрая добави кратка проверка с примерни стойности, която печата резултата." if run else ""
     text = await _ask(
         llm,
         model,
         f"Напиши само кода, без обяснение извън коментарите. Език: {lang}. Ако са няколко файла, всеки е в отделен блок ``` "
         f"с името му над блока.{sample} Задача:\n{task[:4000]}",
+        deadline=deadline,
     )
     blocks = code_blocks(text, lang) or [{"language": lang, "name": "", "code": text.strip()}]
     error, note = "", ""
     for block in blocks:
         problem, why = await _check(block, settings, runner)
         if problem:
-            fixed = await _repair(llm, model, block["code"], block["language"], problem)
+            fixed = await _repair(llm, model, block["code"], block["language"], problem, deadline)
             if fixed:
                 again, why = await _check({**block, "code": fixed}, settings, runner)
                 # Втори неуспех не влошава нещата: остава последният вариант, с грешката до него.
@@ -93,7 +105,7 @@ async def generate_code(
     checked = not error and not note
     outcome: dict[str, Any] = {}
     if run and checked and len(blocks) == 1 and main["language"] in RUNNABLE:
-        outcome = await _until_it_runs(llm, model, main["code"], main["language"], "", settings, runner, rounds=2)
+        outcome = await _until_it_runs(llm, model, main["code"], main["language"], "", settings, runner, rounds=2, deadline=deadline)
         main["code"] = outcome["fixed_code"] or main["code"]
         error, note = outcome["last_error"], outcome["note"]
     ran = bool(outcome.get("verified"))
@@ -164,7 +176,17 @@ async def debug_code(
     if lang == "python" and re.match(r"\s*(?:#!.*\b(?:bash|sh)\b)", source):
         lang = "bash"
     outcome = await _until_it_runs(
-        llm, model, source, lang, (error or "").strip(), settings, runner, rounds=DEBUG_ROUNDS, files=files, run=run
+        llm,
+        model,
+        source,
+        lang,
+        (error or "").strip(),
+        settings,
+        runner,
+        rounds=DEBUG_ROUNDS,
+        files=files,
+        run=run,
+        deadline=time.monotonic() + DEBUG_SECONDS,
     )
     found = read_error(outcome["error_before"], source)
     return {
@@ -228,6 +250,7 @@ async def _until_it_runs(
     runner: Any | None,
     *,
     rounds: int,
+    deadline: float,
     files: Iterable[str] | None = None,
     run: bool = True,
 ) -> dict[str, Any]:
@@ -249,7 +272,12 @@ async def _until_it_runs(
     current, error, shown = source, trial["error"] or symptom, trial["output"]
     said = symptom if symptom and symptom != error else ""
     for number in range(1, rounds + 1):
-        answer = await _ask(llm, model, _debug_prompt(current, lang, error, said, shown))
+        try:
+            answer = await _ask(llm, model, _debug_prompt(current, lang, error, said, shown), deadline=deadline)
+        except _NoTimeError:
+            if number == 1:
+                raise
+            break
         fixed = next((block["code"] for block in code_blocks(answer, lang) if block["language"] == lang), "")
         result["rounds"] = number
         result["diagnosis"] = result["diagnosis"] or without_blocks(answer)
@@ -338,26 +366,32 @@ async def _check(block: dict[str, str], settings: Settings | None, runner: Any |
     return problem, "" if problem is not None else "Кодът не е проверен: за този език няма проверка тук."
 
 
-async def _repair(llm: Any, model: str | None, code: str, lang: str, problem: str) -> str:
+async def _repair(llm: Any, model: str | None, code: str, lang: str, problem: str, deadline: float) -> str:
     found = read_error(problem, code)
     around = f"\n{found['around']}" if found["around"] else ""
-    answer = await _ask(
-        llm,
-        model,
+    prompt = (
         f"Кодът има грешка: {problem}{around}\nВърни целия поправен код в един блок ```{lang}, без обяснения.\n"
-        f"```{lang}\n{_for_model(code)}\n```",
+        f"```{lang}\n{_for_model(code)}\n```"
     )
+    try:
+        answer = await _ask(llm, model, prompt, deadline=deadline)
+    except _NoTimeError:
+        return ""
     fixed = next((block["code"] for block in code_blocks(answer, lang)), "" if "```" in answer else answer.strip())
     return fixed if fixed.strip() != code.strip() else ""
 
 
-async def _ask(llm: Any, model: str | None, prompt: str, tokens: int = ANSWER_TOKENS) -> str:
+async def _ask(llm: Any, model: str | None, prompt: str, tokens: int = ANSWER_TOKENS, deadline: float | None = None) -> str:
     if llm is None:
         raise CodingError("локалният модел не е на разположение")
     extra: dict[str, Any] = {}
     if "options" in inspect.signature(llm.chat).parameters:
         extra["options"] = {"num_predict": tokens, "temperature": 0.2}
-    text = await llm.chat([{"role": "user", "content": prompt}], model=model, stream=False, **extra)
+    asked = llm.chat([{"role": "user", "content": prompt}], model=model, stream=False, **extra)
+    try:
+        text = await (asked if deadline is None else asyncio.wait_for(asked, timeout=max(0.1, deadline - time.monotonic())))
+    except TimeoutError as exc:
+        raise _NoTimeError("времето за писане на кода не стигна. Опитай с по-малка задача") from exc
     cleaned = str(text or "").strip()
     if not cleaned:
         raise CodingError("локалният модел върна празен отговор")
