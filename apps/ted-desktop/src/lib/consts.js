@@ -56,9 +56,16 @@ export const EFFORTS = [
 export const effortName = (id) => (EFFORTS.find((e) => e.id === id) || { name: "Стандартно" }).name;
 // Real GPT = only the employee's ChatGPT plan (docs/CONTRACT.md §9.6). No other AI is used in this engine.
 export const RG_LIMITS = "Real GPT ползва само вашия ChatGPT план – никакъв друг изкуствен интелект (Gemini, Тед на сървъра, AI видео). Рисуването и видеото на ChatGPT (gpt-image, Sora), Code Interpreter, търсенето на OpenAI и Agent mode не се дават на външни програми: снимки и видео Тед подготвя като заявка, която отваряте в приложението ChatGPT; документите се правят на този компютър; търсенето в интернет е от този компютър. Единственото изключение е гласът („Чуй“, диктовка, гласов режим): той е на сървъра на Тед (Google Gemini), тръгва само когато го пуснете и програмата пита първо – отговорите на Real GPT не се четат на глас сами.";
+// Кой отговаря в чата (решение на собственика): само нашият Onyx и агентите от n8n. „Real GPT“ и „Real Claude“ не се
+// предлагат никъде; двигателят им (electron/realgpt) остава в кода и се вижда само в тестовата версия с ?rgui=1.
+export const REAL_GPT = import.meta.env.MODE === "mock" && /[?&]rgui=1\b/.test(window.location.search);
+export const ONYX_ID = "onyx-7.3";
+export const ONYX_NAME = "Onyx 7.3 (лично наш)";
+export const ONYX_NOTE = "нашият модел на нашия сървър · клиенти, имоти, календар, документи";
+export const OLD_MODEL_NOTE = "Избраният преди модел вече не се предлага – отговаря " + ONYX_NAME + ".";
 // The two engines, as the model menu and the composer name them.
 export const ENGINE_NOTE = {
-  server: "Тед на сървъра – моделите на сървъра (Gemini и др.), снимки и AI видео от сървъра",
+  server: "Тед на сървъра – отговаря нашият Onyx 7.3 или агент от n8n, със същите инструменти за CRM",
   realgpt: "само вашият ChatGPT план – без друг изкуствен интелект",
 };
 
@@ -104,7 +111,7 @@ export const RG_SIGNIN_CODES = ["plan_disabled", "reauth", "not_connected"];
 // and never redirects back, so the only way out is a new registration.
 export const RG_NEW_ACCOUNT_CODES = ["registration", "account_mismatch", "oauth", "id_token", "signin_timeout"];
 
-const PROV = { google: "🔷", gemini: "🔷", openai: "⚪", openai_key: "🔑", anthropic: "🟠", anthropic_key: "🟠", claude: "🟠", n8n: "🧩", openrouter: "🛰️", ollama: "🦙", gateway: "🌐" };
+const PROV = { onyx: "💎", google: "🔷", gemini: "🔷", openai: "⚪", openai_key: "🔑", anthropic: "🟠", anthropic_key: "🟠", claude: "🟠", n8n: "🧩", openrouter: "🛰️", ollama: "🦙", gateway: "🌐" };
 export const provEm = (p) => PROV[String(p || "").toLowerCase()] || "🤖";
 
 export const DEF_SETTINGS = {

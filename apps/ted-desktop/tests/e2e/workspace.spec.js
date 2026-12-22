@@ -39,24 +39,24 @@ test("cases: list from the server, open with server history, create and chat ins
   await g.check();
 });
 
-test("model menu lists the server models and the Real GPT group; the choice is sent", async ({ page }) => {
+test("model menu lists Onyx and the n8n agents; the choice is sent", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=200");
   await page.getByTestId("model-btn").click();
   const pop = page.locator(".pop");
-  for (const t of ["По подразбиране", "Тестов модел А", "Тестов модел Б", "Real GPT", "Продължи с ChatGPT"]) await expect(pop).toContainText(t);
-  await pop.getByRole("menuitem", { name: /Тестов модел Б/ }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Тестов модел Б");
+  for (const t of ["Onyx 7.3 (лично наш)", "Агенти n8n", "Groq Qwen 3.8", "Groq GPT-OSS 120B"]) await expect(pop).toContainText(t);
+  await pop.getByRole("menuitem", { name: /Groq GPT-OSS 120B/ }).click();
+  await expect(page.getByTestId("model-btn")).toContainText("Тед (n8n) · Groq GPT-OSS 120B");
   await send(page, "Кратък въпрос");
-  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · Тестов модел Б");
+  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · Тед (n8n) · Groq GPT-OSS 120B");
   const calls = await mockCalls(page);
-  expect(calls.chat[0].model).toBe("test-model-b");
+  expect(calls.chat[0].model).toBe("n8n:groq");
   await g.check();
 });
 
 test("settings: every section opens; memory search, remember and forget go through the bridge", async ({ page }) => {
   const g = guard(page);
-  await login(page, "lat=200");
+  await login(page, "lat=200&rgui=1"); // редовете „ChatGPT акаунт“, „Използване“ и „Браузър“ ги има само с Real GPT
   await openSettings(page);
   // The 0.1.2 panes keep their keys (now in the ChatGPT order and names); „Относно“ is last.
   const rows = { personal: "Персонализиране", memory: "Памет", apps: "Плъгини", account: "Имейл", chatgpt: "ChatGPT акаунт", usage: "Използване и лимити", model: "Модел",
@@ -68,7 +68,7 @@ test("settings: every section opens; memory search, remember and forget go throu
   }
   await expect(page.getByTestId("app-version")).toHaveText("0.1.0-mock");
   await page.getByRole("button", { name: "Провери" }).click();
-  await expect(page.getByTestId("conn-ok")).toContainText("7 модела");   // 2 on the server + 5 „Тед (n8n)“ (0.2.1)
+  await expect(page.getByTestId("conn-ok")).toContainText("6 модела");   // Onyx + 5 агента от n8n
 
   await page.locator('.modal .set-row[data-row="memory"]').click();
   await page.fill("#mem-q", "кратки");

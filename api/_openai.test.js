@@ -216,53 +216,46 @@ test("chat: exhausted credits throw an honest quota error (no key in it)", async
 /* ================================================================ /api/assistant */
 const A = require("./assistant.js");
 const ask = (body) => run(A, body, "/api/assistant");
-test("/api/assistant models: the group „Вашият ChatGPT Pro (API)“ appears only with a key, without the key", async () => {
+test("/api/assistant models: a connected OpenAI key adds nothing to the chat – its models stay for the other features, the green dot stays", async () => {
   const r = await ask({ action: "models" });
   assert.strictEqual(r.body.ok, true);
-  const own = r.body.models.filter((m) => m.provider === "openai_key");
+  assert.deepStrictEqual(r.body.models, []); assert.strictEqual(r.body.onyx.configured, false);
+  assert.strictEqual(r.body.keys.openai, "connected");
+  noKey(r.raw, KEY);
+  const own = (await LLM.userModels(UID)).filter((m) => m.provider === "openai_key");
   assert.deepStrictEqual(own.map((m) => m.id), ["oai:gpt-6.2-sol", "oai:gpt-6.2-astra", "oai:gpt-6.1-terra", "oai:gpt-6-luna"]);
   assert.strictEqual(own[0].group, "Вашият ChatGPT Pro (API)"); assert.strictEqual(own[0].vision, true);
-  noKey(r.raw, KEY);
-  await conn({ action: "oai.disconnect" });
-  assert.deepStrictEqual((await ask({ action: "models" })).body.models.filter((m) => m.provider === "openai_key"), []);
-  await conn({ action: "oai.connect", key: KEY });
 });
 
-test("/api/assistant chat with oai:gpt-6.2-sol answers with the employee's key and runs Ted's server tools", async () => {
+test("/api/assistant: a saved oai:… choice is answered by Onyx with a note and Ted's server tools still run", async () => {
   toolsSeen = []; calls.length = 0;
-  script = [
-    () => json({ id: "r1", output: [{ type: "function_call", id: "fc_9", call_id: "call_9", name: "crm", arguments: JSON.stringify({ tool: "images.generate", input_json: JSON.stringify({ prompt: "обзаведен хол" }) }) }] }),
-    () => json({ id: "r2", output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Готово: [AI снимка 1](https://imotinadezhda.bg/f/test123.jpg?k=x)" }] }] }),
+  process.env.ONYX_API_URL = "https://onyx.example.test"; process.env.ONYX_API_TOKEN = "test-onyx-token";
+  const answers = [
+    { tool_calls: [{ id: "call_9", type: "function", function: { name: "crm", arguments: JSON.stringify({ tool: "images.generate", input_json: JSON.stringify({ prompt: "обзаведен хол" }) }) } }] },
+    { content: "Готово: [AI снимка 1](https://imotinadezhda.bg/f/test123.jpg?k=x)" }
   ];
-  const r = await ask({ messages: [{ role: "user", text: "Направи снимка на обзаведен хол" }], model: "oai:gpt-6.2-sol" });
-  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true, JSON.stringify(r.body));
-  assert.match(r.body.text, /AI снимка 1/);
-  assert.strictEqual(r.body.model, "oai:gpt-6.2-sol"); assert.strictEqual(r.body.model_name, "GPT-6.2 Sol"); assert.strictEqual(r.body.fallback, null);
-  assert.deepStrictEqual(r.body.actions, ["images.generate"]);
-  assert.deepStrictEqual(toolsSeen, [{ tool: "images.generate", input: { prompt: "обзаведен хол" } }]);
-  assert.ok(calls.filter((c) => c.url.endsWith("/v1/responses")).every((c) => c.auth === "Bearer " + KEY));
-  noKey(r.raw, KEY);
-  script = null;
+  const prev = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).startsWith("https://onyx.example.test/") ? json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: null, ...answers.shift() } }] }) : prev(url, init));
+  try {
+    const r = await ask({ messages: [{ role: "user", text: "Направи снимка на обзаведен хол" }], model: "oai:gpt-6.2-sol" });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true, JSON.stringify(r.body));
+    assert.match(r.body.text, /AI снимка 1/);
+    assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.model_name, "Onyx 7.3 (лично наш)"); assert.match(r.body.fallback, /вече не се предлага/);
+    assert.deepStrictEqual(r.body.actions, ["images.generate"]);
+    assert.deepStrictEqual(toolsSeen, [{ tool: "images.generate", input: { prompt: "обзаведен хол" } }]);
+    assert.ok(!calls.some((c) => c.url.includes("api.openai.com")), "the employee's OpenAI key is not used for the chat");
+    noKey(r.raw, KEY);
+  } finally { globalThis.fetch = prev; delete process.env.ONYX_API_URL; delete process.env.ONYX_API_TOKEN; }
 });
 
-test("/api/assistant: exhausted credits → honest error (not the Gemini text); missing key → default model with a note", async () => {
-  await conn({ action: "oai.connect", key: EMPTY });
-  const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "oai:gpt-6.2-sol" });
-  assert.strictEqual(r.body.ok, false); assert.strictEqual(r.body.quota, true);
-  assert.match(r.body.error, /Кредитите за месеца свършиха/); assert.ok(!/Gemini/.test(r.body.error)); noKey(r.raw, EMPTY);
-  /* с друг доставчик на сървъра: отговаря той, с бележка защо */
-  process.env.OPENROUTER_API_KEY = "test-openrouter";
-  const prev = globalThis.fetch;
-  globalThis.fetch = async (url, init) => (String(url).startsWith("https://openrouter.ai/") ? json({ choices: [{ message: { content: "Резервен отговор (тест)." } }] }) : prev(url, init));
+test("/api/assistant without Onyx: a clear message, never a silent switch to another provider that has a key", async () => {
+  process.env.OPENROUTER_API_KEY = "test-openrouter"; calls.length = 0;
   try {
-    const f = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "oai:gpt-6.2-sol" });
-    assert.strictEqual(f.body.ok, true); assert.strictEqual(f.body.text, "Резервен отговор (тест).");
-    assert.match(f.body.fallback, /^GPT-6.2 Sol: Кредитите за месеца свършиха.*Отговори Llama/);
-    await conn({ action: "oai.disconnect" });
-    const g = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "oai:gpt-6.2-sol" });
-    assert.strictEqual(g.body.ok, true); assert.match(g.body.fallback, /Вашият OpenAI ключ не е свързан/);
-  } finally { globalThis.fetch = prev; delete process.env.OPENROUTER_API_KEY; }
-  await conn({ action: "oai.connect", key: KEY });
+    const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "oai:gpt-6.2-sol" });
+    assert.strictEqual(r.status, 503); assert.strictEqual(r.body.ok, false); assert.strictEqual(r.body.code, "onyx_not_configured");
+    assert.match(r.body.error, /още не е настроен/);
+    assert.ok(!calls.some((c) => /openai\.com|openrouter\.ai/.test(c.url)));
+  } finally { delete process.env.OPENROUTER_API_KEY; }
 });
 
 /* ================================================================ снимки */

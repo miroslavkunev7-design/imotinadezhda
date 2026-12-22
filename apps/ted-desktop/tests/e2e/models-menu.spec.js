@@ -1,37 +1,51 @@
-// 0.2.1 – менюто с модели по групи и телефонът като артефакта: „Ollama (Лама) ›“, „Тед (n8n) ›“, „Real GPT“ и
-// „Real Claude“ със „Свържи“ и зелена точка; долната лента Начало · Работа · Още. Срещу мок моста (тестови данни).
+// Менюто с модели: в чата се избират само нашият Onyx 7.3 (лично наш) и агентите от n8n; какво се случва със стар запазен
+// избор и когато Onyx или n8n не отговори. Срещу мок моста (тестови данни). Последните тестове са за „Real GPT“ и
+// „Real Claude“ (rgui=1 – само в тестовата версия) и за долната лента на телефона.
 import { test, expect } from "@playwright/test";
-import { guard, login, PHONE, noHorizontalScroll, openModelMenu, send, lastAnswer, mockCalls } from "./helpers.js";
+import { guard, login, openSettings, PHONE, noHorizontalScroll, openModelMenu, send, lastAnswer, mockCalls, shot } from "./helpers.js";
 
-test("families open in place: all Ollama models in one „Ollama (Лама)“ group", async ({ page }) => {
-  const g = guard(page);
-  await login(page, "lat=150&ollama=1");
-  await openModelMenu(page);
-  const pop = page.locator(".pop.pop-lvl");
-  const acc = pop.getByTestId("acc-f-ollama");
-  await expect(acc).toContainText("Ollama (Лама)");
-  await expect(acc).toContainText("3 модела");
-  await expect(acc).toHaveAttribute("aria-expanded", "false");
-  await expect(pop.getByRole("menuitem", { name: /Тестова Лама А/ })).toHaveCount(0);
-  await acc.click();
-  await expect(acc).toHaveAttribute("aria-expanded", "true");
-  await expect(pop.getByRole("menuitem", { name: /Тестова Лама А/ })).toBeVisible();
-  await pop.getByRole("menuitem", { name: /Тестова Лама Б/ }).click();
-  await expect(page.getByTestId("model-btn")).toContainText("Тестова Лама Б");
-  // reopened: the group with the chosen model is open and says which one is chosen
-  await openModelMenu(page);
-  await expect(pop.getByTestId("acc-f-ollama")).toHaveAttribute("aria-expanded", "true");
-  await expect(pop.getByTestId("acc-f-ollama")).toContainText("избран: Тестова Лама Б");
-  await g.check();
-});
+const ONYX = "Onyx 7.3 (лично наш)";
+const N8N = ["Groq Qwen 3.8", "Groq GPT-OSS 120B", "Gemini", "ChatGPT", "Claude"];
+const GONE = /Стар Gemini|Стар OpenAI|Стара Лама|Ollama|Real GPT|Real Claude|Вашият ChatGPT|GPT-6|Тест Claude|По подразбиране|Свържи/;
+const lastFail = (page) => page.locator(".msg.a").last();
+// Надписът се вижда целият: нищо от него не е отрязано с многоточие и бутонът е в екрана.
+const whole = (el) => el.evaluate((b) => { const r = b.getBoundingClientRect(); return [b, ...b.querySelectorAll("*")].every((x) => x.scrollWidth <= x.clientWidth + 1 || getComputedStyle(x).display === "inline") && r.left >= 0 && r.right <= innerWidth; });
 
-test("Тед (n8n): its models are in one group; the chat is sent with the n8n model and the chat id as session", async ({ page }) => {
+for (const [name, size] of [["390 px", { width: 390, height: 844 }], ["1440 px", { width: 1440, height: 900 }]]) {
+  test(`${name}: only our Onyx and the five n8n agents, whatever else a server lists; the full name is on the button`, async ({ page }) => {
+    const g = guard(page);
+    await page.setViewportSize(size);
+    await login(page, "lat=150&old=1&conn=all");
+    await page.fill("#composer", "Здравей"); // на телефона бутонът с модела се показва, щом има текст
+    const btn = page.getByTestId("model-btn");
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveText(new RegExp("^" + ONYX.replace(/[().]/g, "\\$&") + "$"));
+    await page.waitForTimeout(350); // анимацията на полето
+    expect(await whole(btn)).toBe(true);
+    await shot(page, "onyx-composer-" + size.width + ".png");
+    await openModelMenu(page);
+    const pop = page.locator(".pop.pop-lvl");
+    await expect(pop.locator(".it, [role=menuitem]").filter({ hasText: "Groq Qwen" }).first()).toBeVisible();
+    const items = await pop.getByRole("menuitem").allInnerTexts();
+    expect(items.map((t) => t.split("\n").map((x) => x.trim()).filter((x) => /[А-Яа-яA-Za-z]/.test(x))[0])).toEqual([ONYX, "Агенти n8n", ...N8N]);
+    expect(await pop.innerText()).not.toMatch(GONE);
+    await expect(pop.getByTestId("acc-n8n")).toContainText("5 модела");
+    await expect(pop.getByTestId("lvl-range")).toHaveCount(0); // „Мислене“ беше само за Real GPT
+    await noHorizontalScroll(page);
+    await shot(page, "onyx-menu-" + size.width + ".png");
+    await g.check();
+  });
+}
+
+test("an n8n agent answers when chosen (with the chat id as session); then Onyx again, without a session", async ({ page }) => {
   const g = guard(page);
   await login(page, "lat=150");
+  await send(page, "Първи въпрос");
+  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · " + ONYX);
+  expect((await mockCalls(page)).chat.at(-1).model || "").toBe("");
   await openModelMenu(page);
   const pop = page.locator(".pop.pop-lvl");
-  await pop.getByTestId("acc-n8n").click();
-  await expect(pop.getByTestId("engine-note-n8n")).toContainText("агентът на Тед в n8n");
+  await expect(pop.getByTestId("engine-note-n8n")).toContainText("Ако n8n не приеме задачата, отговаря " + ONYX);
   await pop.getByRole("menuitem", { name: /Groq GPT-OSS 120B/ }).click();
   await expect(page.getByTestId("model-btn")).toContainText("Тед (n8n) · Groq GPT-OSS 120B");
   await send(page, "Здравей");
@@ -40,17 +54,130 @@ test("Тед (n8n): its models are in one group; the chat is sent with the n8n m
   expect(last.model).toBe("n8n:groq");
   expect(typeof last.session).toBe("string");
   expect(last.session.length).toBeGreaterThan(3);
-  // other models never send a session (nothing new goes to the server for them)
   await openModelMenu(page);
-  await pop.getByRole("menuitem", { name: /По подразбиране/ }).click();
+  await expect(pop.getByTestId("acc-n8n")).toContainText("избран: Groq GPT-OSS 120B");
+  await pop.getByRole("menuitem", { name: /^\S*\s*Onyx 7\.3/ }).click();
   await send(page, "Още един въпрос");
   expect((await mockCalls(page)).chat.at(-1).session).toBeUndefined();
   await g.check();
 });
 
+test("a model saved by an older version: Onyx answers, one note says it, and the choice is stored", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=150&saved=test-gemini&old=1");
+  await expect(page.locator(".toast")).toHaveText("Избраният преди модел вече не се предлага – отговаря " + ONYX + ".");
+  await expect(page.getByTestId("model-btn")).toHaveText(ONYX);
+  await send(page, "Здравей");
+  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · " + ONYX);
+  expect((await mockCalls(page)).chat.at(-1).model || "").toBe("");
+  expect(await page.evaluate(async () => { return (await window.__tedMock.bridge.store.getSettings()).model; })).toBe("");
+  await g.check();
+});
+
+test("a saved „Real GPT“ goes to Onyx; a saved n8n agent stays, without any note", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=150&rg=1&eng=rg&rgui=0");
+  await expect(page.locator(".toast")).toContainText("отговаря " + ONYX);
+  await expect(page.getByTestId("model-btn")).toHaveText(ONYX);
+  await send(page, "Здравей");
+  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · " + ONYX);
+  await login(page, "lat=150&saved=n8n:claude");
+  await expect(page.getByTestId("model-btn")).toHaveText("Тед (n8n) · Claude");
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await send(page, "Здравей");
+  expect((await mockCalls(page)).chat.at(-1).model).toBe("n8n:claude");
+  await g.check();
+});
+
+test("Onyx is offline: a clear message, no other model by itself; „Избери агент n8n“ and „Опитай отново“ finish the question", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=100&onyxFail=onyx_offline");
+  await page.fill("#composer", "Какво имам утре?");
+  await page.keyboard.press("Enter");
+  const err = lastFail(page).getByTestId("error-banner");
+  await expect(err).toContainText("Onyx 7.3 в момента не е достъпен");
+  await expect(err.getByTestId("maybe-note")).toHaveCount(0);
+  expect((await mockCalls(page)).chat).toHaveLength(1);
+  await shot(page, "onyx-offline.png");
+  await err.getByTestId("pick-n8n").click();
+  await page.locator(".pop.pop-lvl").getByRole("menuitem", { name: /Groq Qwen 3\.8/ }).click();
+  await expect(err.getByTestId("pick-n8n")).toHaveCount(0);
+  await err.getByRole("button", { name: "Опитай отново" }).click();
+  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText(/Тед \(n8n\) · Groq Qwen 3\.8/);
+  const calls = (await mockCalls(page)).chat;
+  expect(calls.map((c) => c.last)).toEqual(["Какво имам утре?", "Какво имам утре?"]);
+  expect(calls[1].model).toBe("n8n:groq-llama");
+  await g.check();
+});
+
+test("Onyx stopped after it changed CRM: the finished step is shown and a retry asks first", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=100&onyxFail=onyx_timeout&onyxDid=1");
+  await page.fill("#composer", "Запиши оглед утре в 10");
+  await page.keyboard.press("Enter");
+  const row = lastFail(page), err = row.getByTestId("error-banner");
+  await expect(err).toContainText("Onyx 7.3 не отговори навреме. Проверете в CRM");
+  await expect(row).toContainText("промени в CRM"); // изпълнената стъпка остава на реда за дейността
+  await err.getByRole("button", { name: "Опитай отново" }).click();
+  await expect(page.locator(".modal, [role=alertdialog], [role=dialog]").last()).toContainText("Да опитам ли отново?");
+  expect((await mockCalls(page)).chat).toHaveLength(1);
+  await g.check();
+});
+
+test("Onyx is not set up on the server: its row says so, the n8n agents work, a retry appears after one is chosen", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=100&onyx=0");
+  await page.fill("#composer", "Здравей");
+  await page.keyboard.press("Enter");
+  const err = lastFail(page).getByTestId("error-banner");
+  await expect(err).toContainText("още не е настроен на сървъра");
+  await expect(err.getByRole("button", { name: "Опитай отново" })).toHaveCount(0);
+  await err.getByTestId("pick-n8n").click();
+  const pop = page.locator(".pop.pop-lvl");
+  await expect(pop.getByRole("menuitem", { name: /Onyx 7\.3/ })).toContainText("още не е настроен на сървъра");
+  await pop.getByRole("menuitem", { name: /Groq Qwen 3\.8/ }).click();
+  await err.getByRole("button", { name: "Опитай отново" }).click();
+  await expect(lastAnswer(page).getByTestId("model-chip")).toContainText("Groq Qwen 3.8");
+  await g.check();
+});
+
+test("n8n does not take the task: Onyx answers and says so", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=100&n8nFail=1&saved=n8n:gpt");
+  await send(page, "Здравей");
+  await expect(lastAnswer(page)).toContainText("Агентът в n8n не отговори – отговори " + ONYX);
+  await expect(lastAnswer(page).getByTestId("model-chip")).toHaveText("Сървър · " + ONYX);
+  await g.check();
+});
+
+test("settings and Плъгини: the same choice; nothing offers Real GPT or a ChatGPT plan", async ({ page }) => {
+  const g = guard(page);
+  await login(page, "lat=100&old=1");
+  await openSettings(page, "model");
+  const pane = page.locator('.pane[data-pane="model"]');
+  await expect(pane.locator(".radio")).toHaveCount(6);
+  await expect(pane.locator(".radio b")).toHaveText([ONYX, ...N8N]);
+  await expect(pane.locator(".radio.on b")).toHaveText(ONYX);
+  await pane.locator(".radio", { hasText: "Groq Qwen 3.8" }).click();
+  await expect(pane.locator(".radio.on b")).toHaveText("Groq Qwen 3.8");
+  for (const k of ["chatgpt", "usage", "browser"]) await expect(page.locator(`.modal .set-row[data-row="${k}"]`)).toHaveCount(0);
+  for (const k of ["model", "personal", "voice", "notify", "helpc", "privacy", "safety"]) {
+    await page.locator(`.modal .set-row[data-row="${k}"]`).click();
+    expect(await page.locator(`.pane[data-pane="${k}"]`).innerText(), k).not.toMatch(/Real GPT|Real Claude|ChatGPT план/);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("model-btn")).toContainText("Groq Qwen 3.8");
+  await page.getByTestId("side-plugins").click();
+  await expect(page.locator('[data-plugin="chatgpt"]')).toHaveCount(0);
+  await expect(page.locator('[data-conn="openai"]')).toContainText("OpenAI · ключ за снимки");
+  await expect(page.locator('[data-conn="anthropic"]')).toHaveCount(0);
+  expect(await page.locator(".page").innerText()).not.toMatch(/Real GPT|Real Claude|ChatGPT план/);
+  await g.check();
+});
+
 test("Real Claude: „Свържи“ opens the key form (Max/Pro honesty), refuses a subscription token, then goes green with its models", async ({ page }) => {
   const g = guard(page);
-  await login(page, "lat=150");
+  await login(page, "lat=150&rgui=1");
   await openModelMenu(page);
   const pop = page.locator(".pop.pop-lvl");
   await expect(pop.getByTestId("claude-connect")).toHaveText("Свържи");
@@ -100,7 +227,7 @@ test("phone: the bar is Начало · Работа · Още; Работа swi
 test("phone: the model sheet shows the groups and Real GPT / Real Claude without horizontal scroll", async ({ page }) => {
   const g = guard(page);
   await page.setViewportSize(PHONE);
-  await login(page, "lat=150&ollama=1&conn=all");
+  await login(page, "lat=150&conn=all&rgui=1");
   await openModelMenu(page);
   const pop = page.locator(".pop.pop-lvl");
   await expect(pop.getByTestId("acc-realgpt")).toContainText("Свързан");

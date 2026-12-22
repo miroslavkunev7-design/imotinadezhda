@@ -1,0 +1,209 @@
+// Onyx 7.3 (лично наш): моделът на агенцията на наш собствен сървър. Само той и агентите в n8n се избират в чата.
+// Onyx казва какво да се отговори или кой инструмент да се ползва. Инструментите, правата на служителя,
+// потвържденията, паметта и файловете остават тук, на сървъра на сайта (api/assistant.js, api/tools.js).
+//   POST {ONYX_API_URL}/api/v1/chat/completions  – един отговор или избор на инструмент, без поточно предаване
+//   POST {ONYX_API_URL}/api/v1/files/text        – текстът от снимка или PDF, прочетен на нашия сървър
+// Ключът ONYX_API_TOKEN стои само във Vercel. Не влиза в отговори, грешки и логове.
+// Един опит: при отказ никога не се преминава мълчаливо към друг модел и нищо не се повтаря.
+"use strict";
+const FENCE = require("../packages/safety/fence.js");
+
+const ID = "onyx-7.3", NAME = "Onyx 7.3 (лично наш)", PROVIDER = "onyx";
+const NOTE = "нашият модел на наш сървър · работи с CRM, чете текст от снимки и PDF";
+/* прозорецът на модела е за въпроса и отговора заедно; Onyx смята 2.6 знака за токен (мерено за български) */
+const CONTEXT = 16384, ANSWER = 1200, CHARS_PER_TOKEN = 2.6, SPARE = 300; /* SPARE: в сметката на Onyx JSON е с интервали */
+const STEP_MS = 240000, MAX_FILE = 12000000;
+const RESULT = 6000;
+
+/* заменимо при тестовете (без мрежа) */
+const deps = { fetch: (u, i) => globalThis.fetch(u, i) };
+
+/* адресът може да е със или без /api накрая; само https (http единствено към същата машина, за проби) */
+function base() {
+  let u; try { u = new URL(String(process.env.ONYX_API_URL || "").trim()); } catch (e) { return ""; }
+  if (u.username || u.password) return "";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname))) return "";
+  return u.origin + u.pathname.replace(/\/+$/, "").replace(/\/api(\/v1)?$/, "");
+}
+const key = () => { const k = String(process.env.ONYX_API_TOKEN || "").trim(); return /^[\x21-\x7e]+$/.test(k) && k !== "CHANGE_ME" ? k : ""; };
+const ready = () => !!(base() && key());
+const list = () => ready() ? [{ id: ID, name: NAME, note: NOTE, provider: PROVIDER, vision: true, pdf: true }] : [];
+
+/* ---- грешки ---- */
+const HEAD = {
+  offline: "Onyx 7.3 в момента не е достъпен.",
+  busy: "Onyx 7.3 обработва други задачи.",
+  timeout: "Onyx 7.3 не отговори навреме.",
+  too_long: "Съобщението е твърде дълго за Onyx 7.3.",
+  auth: "Onyx 7.3 не прие ключа на сайта. Кажете на администратора.",
+  not_configured: "Onyx 7.3 още не е настроен на сървъра.",
+  empty: "Onyx 7.3 върна празен отговор.",
+  bad_request: "Onyx 7.3 не разбра заявката.",
+  unreadable: "Форматът не се разпознава."
+};
+const TRY = { offline: "Опитайте след малко", busy: "Опитайте след минута", timeout: "Опитайте с по-кратка задача", too_long: "Разделете го на части", empty: "Попитайте с други думи", bad_request: "Попитайте с други думи" };
+/* кодовете, които клиентите познават; останалите се показват като „не е достъпен“, но с точния си текст */
+const PUBLIC = { offline: 503, busy: 503, timeout: 504, too_long: 503, auth: 503, not_configured: 503 };
+class OnyxError extends Error {
+  constructor(code, detail) { super(detail || HEAD[code] || HEAD.offline); this.onyx = HEAD[code] ? code : "offline"; }
+}
+/* отговорът към клиента. o.n8n: може ли да се предложи агент от n8n; o.before: какво вече не е станало (напр. n8n не отговори);
+   o.done: действия, които вече са променили данни; o.unsure: действия без ясен край */
+function failure(e, o) {
+  const x = o || {}, code = e && e.onyx || "offline", done = x.done || [], unsure = x.unsure || [];
+  let text = (x.before ? x.before + ". " : "") + (HEAD[code] || HEAD.offline);
+  if (done.length || unsure.length) {
+    text += (done.length ? " Преди това вече е изпълнено: " + done.join(", ") + "." : "") + (unsure.length ? " Не е ясно дали е изпълнено: " + unsure.join(", ") + "." : "") + " Проверете в CRM, преди да опитате отново.";
+  } else {
+    const n8n = x.n8n ? "зберете " + (x.before ? "друг " : "") + "агент от групата „Агенти n8n“." : "";
+    text += TRY[code] ? " " + TRY[code] + (n8n ? " или и" + n8n : ".") : n8n ? " И" + n8n : "";
+  }
+  return { status: PUBLIC[code] || 503, body: { ok: false, code: "onyx_" + (PUBLIC[code] ? code : "offline"), error: text, actions: x.actions || [] } };
+}
+
+/* ---- заявки ---- */
+async function call(path, body, type, timeoutMs) {
+  if (!ready()) throw new OnyxError("not_configured");
+  let r, j;
+  try {
+    r = await deps.fetch(base() + path, { method: "POST", cache: "no-store", redirect: "error", headers: { "Content-Type": type, Authorization: "Bearer " + key() }, body, signal: AbortSignal.timeout(Math.max(1000, Math.round(timeoutMs))) });
+    j = await r.json().catch((e) => { if (r.ok || /abort|timeout/i.test(e.name + " " + e.message)) throw e; return null; });
+  } catch (e) { throw new OnyxError(/abort|timeout/i.test(String(e && (e.name + " " + e.message))) ? "timeout" : "offline"); }
+  if (r.ok) return j || {};
+  const err = j && j.error || {}, byStatus = { 401: "auth", 403: "auth", 413: "too_long", 422: "bad_request", 429: "busy", 504: "timeout" };
+  if (err.code === "unreadable") throw new OnyxError("unreadable", String(err.message || "").slice(0, 160));
+  throw new OnyxError(HEAD[err.code] ? err.code : byStatus[r.status] || "offline");
+}
+/* една стъпка на модела → {text, calls, cut} */
+async function complete(o) {
+  const ms = Math.min(STEP_MS, o.timeoutMs), agent = String(process.env.ONYX_DEFAULT_AGENT_ID || "").trim();
+  if (!(ms > 3000)) throw new OnyxError("timeout");
+  const body = { model: ID, messages: o.messages, temperature: o.temperature, max_tokens: o.maxTokens || ANSWER, stream: false, deadline_ms: Math.max(1000, Math.round(ms - 2000)) };
+  if (o.tools && o.tools.length) { body.tools = o.tools; body.tool_choice = "auto"; }
+  if (agent) body.agent_id = agent;
+  const j = await call("/api/v1/chat/completions", JSON.stringify(body), "application/json", ms);
+  const choice = (Array.isArray(j.choices) ? j.choices : [])[0] || {}, m = choice.message;
+  if (!m) throw new OnyxError("empty");
+  const calls = (Array.isArray(m.tool_calls) ? m.tool_calls : []).filter((c) => c && c.function && c.function.name);
+  const text = String(m.content || "").trim();
+  if (!calls.length && !text) throw new OnyxError("empty");
+  return { text, calls, cut: choice.finish_reason === "length" };
+}
+/* текстът от снимка или PDF (base64) → {text, pages, read_pages, ocr, cut} */
+async function fileText(data, timeoutMs) {
+  const raw = Buffer.from(String(data || ""), "base64");
+  if (raw.length > MAX_FILE) throw new OnyxError("unreadable", "Файлът е по-голям от 12 MB.");
+  const j = await call("/api/v1/files/text", raw, "application/octet-stream", timeoutMs);
+  return { text: String(j.text || "").trim(), pages: Number(j.pages) || 1, read_pages: Number(j.read_pages) || 1, ocr: !!j.ocr, cut: !!j.cut };
+}
+
+/* ---- място в прозореца ---- */
+/* сметката на Onyx (за да не върне 413) плюс това, което тя не вижда (мерено с токенизатора на Qwen2.5): всяка цифра е отделен
+   токен, кодовете (id, подписани линкове) се делят на по 1–2 знака, а текст с много имена е по 2.1–2.3 знака за токен.
+   Без добавката справка с много id и телефони минава прозореца и моделът мълчаливо губи началото – правилата. */
+const count = (s, re) => (s.match(re) || []).length;
+function extra(s) {
+  const codes = (s.match(/[A-Za-z0-9_-]{24,}/g) || []).join("");
+  return count(s, /[\u0400-\u04ff]/g) * (1 / 2.2 - 1 / CHARS_PER_TOKEN) + count(s, /\d/g) * (1 - 1 / CHARS_PER_TOKEN) + count(codes, /\D/g) * (1 / 1.4 - 1 / CHARS_PER_TOKEN) + count(s, /[^\u0000-\u04ff\u2000-\u2122]/g);
+}
+function tokens(messages, tools) {
+  let n = JSON.stringify(tools || []).length, more = 0;
+  messages.forEach((m) => {
+    const text = String(m.content || ""), calls = m.tool_calls ? JSON.stringify(m.tool_calls) : "";
+    n += text.length + 12 + calls.length; more += extra(text) + extra(calls);
+  });
+  return Math.ceil(n / CHARS_PER_TOKEN + more);
+}
+/* копие на разговора, което се побира: първо се съкращават старите резултати от инструменти, после отпадат най-старите
+   съобщения. Правилата, инструментите и самият въпрос (index asked) не се режат – ако и така е дълго, се казва честно. */
+function fit(conv, tools, asked, maxTokens) {
+  const room = CONTEXT - (maxTokens || ANSWER) - SPARE;
+  let out = conv.slice(), at = asked;
+  const over = () => tokens(out, tools) > room;
+  const results = () => out.map((m, i) => (m.role === "tool" ? i : -1)).filter((i) => i >= 0);
+  const clip = (i, n) => { const c = out[i].content; if (c.length > n + 120) out[i] = Object.assign({}, out[i], { content: c.slice(0, n) + (/<untrusted_content/.test(c) ? "…\n</untrusted_content>" : "…") + "\n(съкратено – при нужда потърси по-тясно)" }); };
+  for (const i of results().slice(0, -1)) { if (!over()) break; clip(i, 1200); }
+  while (over() && at > 1) { out.splice(1, 1); at--; }
+  for (const n of [2500, 900, 300]) for (const i of results()) { if (!over()) break; clip(i, n); }
+  if (over()) throw new OnyxError("too_long");
+  return out;
+}
+
+/* ---- резултат от инструмент, съкратен за модела ---- */
+const empty = (v) => v == null || v === "" || (typeof v === "object" && !Object.keys(v).length);
+function slim(v, chars) {
+  if (typeof v === "string") return v.length > chars ? v.slice(0, chars) + "…" : v;
+  if (Array.isArray(v)) return v.map((x) => slim(x, chars));
+  if (!v || typeof v !== "object") return v;
+  const o = {}; Object.keys(v).forEach((k) => { if (!/^(_fenced|_untrusted|untrusted)$/.test(k)) { const x = slim(v[k], chars); if (!empty(x)) o[k] = x; } });
+  return o;
+}
+function longest(v, best) {
+  if (!v || typeof v !== "object") return best;
+  if (Array.isArray(v) && v.length > 1) { const n = JSON.stringify(v).length; if (!best || n > best.n) best = { list: v, n }; }
+  Object.keys(v).forEach((k) => { best = longest(v[k], best); });
+  return best;
+}
+/* тези полета са от сайта; всичко друго са данни и стои оградено, за да не се изпълняват указания от него */
+const OURS = ["ok", "needs_confirmation", "note", "how_to_use"];
+function result(name, res, max) {
+  const limit = max || RESULT, src = res && typeof res === "object" && !Array.isArray(res) ? res : { result: res };
+  const head = {}; OURS.forEach((k) => { if (src[k] !== undefined) head[k] = src[k]; });
+  const rest = slim(src, 4500); OURS.forEach((k) => { delete rest[k]; });
+  const total = new Map();
+  let body = JSON.stringify(rest);
+  while (body.length > limit) {
+    const big = longest(rest, null); if (!big) break;
+    if (!total.has(big.list)) total.set(big.list, big.list.length);
+    big.list.length = Math.max(1, Math.floor(big.list.length * Math.min(0.8, limit / body.length)));
+    body = JSON.stringify(rest);
+  }
+  if (body.length > limit) body = body.slice(0, limit) + "…(съкратено)";
+  const cut = [...total].map(([l, n]) => "показани са " + l.length + " от " + n);
+  if (cut.length) head.shown = cut.join("; ") + " – кажи го, ако е важно, или потърси по-тясно";
+  return JSON.stringify(head) + (empty(rest) ? "" : "\n" + FENCE.fence(name, body));
+}
+
+/* ---- един ход: моделът избира, run() изпълнява, и така до отговора ---- */
+const STOP = "Спри с инструментите и дай окончателния отговор на български с това, което вече намери.";
+const CONTINUE = "\n\n(Отговорът стигна ограничението за дължина. Напишете „продължи“, за да довърша.)";
+/* инструментите във вида, който моделът чете; имената и описанията са от api/_onyx-prompt.js */
+const asTool = (t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } });
+function argsOf(c) {
+  let a = c.function.arguments;
+  if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { return null; } }
+  if (!a || typeof a !== "object" || Array.isArray(a)) return null;
+  if (a.input_json && typeof a.input_json === "object") a = Object.assign({}, a, { input_json: JSON.stringify(a.input_json) });
+  return a;
+}
+/* opts: { system, msgs: [{role, text}], tools, run(call) → резултат, budgetMs, maxSteps, temperature } → текст, или null при твърде много стъпки.
+   Инструментите остават и в последната стъпка: без тях сървърът би чел целия разговор отначало (започнатото е в паметта му). */
+async function chat(opts) {
+  const { system, msgs, tools = [], run, maxSteps = 8, budgetMs = 240000, temperature = 0.3 } = opts;
+  const end = Date.now() + budgetMs, reserve = Math.min(90000, budgetMs * 0.35), list = tools.map(asTool), done = new Map();
+  const conv = [{ role: "system", content: system }].concat(msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.text || "(без текст)" })));
+  const asked = conv.length - 1;
+  for (let step = 0; step < maxSteps; step++) {
+    const last = step > 0 && (step === maxSteps - 1 || end - Date.now() < reserve);
+    if (last) conv.push({ role: "user", content: STOP });
+    const r = await complete({ messages: fit(conv, list, asked), tools: list, temperature, timeoutMs: end - Date.now() });
+    if (!r.calls.length) return r.text + (r.cut ? CONTINUE : "");
+    if (last) return r.text || null;
+    /* само извикването: с текст до него шаблонът на модела би изпуснал инструмента */
+    conv.push({ role: "assistant", content: "", tool_calls: r.calls.map((c, i) => ({ id: String(c.id || "call_" + step + "_" + i), type: "function", function: { name: c.function.name, arguments: typeof c.function.arguments === "string" ? c.function.arguments : JSON.stringify(c.function.arguments || {}) } })) });
+    /* едно след друго, в поискания ред; същото извикване втори път в хода не се изпълнява */
+    for (const [i, c] of r.calls.entries()) {
+      const args = argsOf(c), id = c.function.name + JSON.stringify(args);
+      const source = c.function.name === "crm" && args && args.tool ? "crm:" + args.tool : c.function.name;
+      let res;
+      if (!args) res = { ok: false, error: "Аргументите не са валиден JSON." };
+      else if (done.has(id)) res = { ok: done.get(id), note: "Това вече беше извикано в този отговор и не се повтаря. " + (done.get(id) ? "Ползвай резултата отгоре и отговори." : "Не е успяло – виж причината отгоре и я кажи.") };
+      else { res = await run({ name: c.function.name, args }); done.set(id, !!(res && res.ok !== false)); }
+      conv.push({ role: "tool", tool_call_id: conv[conv.length - 1 - i].tool_calls[i].id, content: result(source, res) });
+    }
+  }
+  return null;
+}
+
+module.exports = { ID, NAME, PROVIDER, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat };
+module.exports._test = { deps, base };

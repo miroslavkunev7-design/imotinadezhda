@@ -25,6 +25,7 @@ class ToolError extends Error { constructor(m, status = 400) { super(m); this.st
 /* ---------- small input validator (same contract as the zod schemas: safeParse) ---------- */
 function schema(spec) {
   return {
+    fields: spec, /* имената и видовете на полетата – за краткото описание към Onyx (api/_onyx-prompt.js) */
     safeParse(input) {
       const out = {}, issues = []; input = input && typeof input === "object" ? input : {};
       for (const k of Object.keys(spec)) {

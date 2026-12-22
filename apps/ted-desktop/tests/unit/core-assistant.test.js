@@ -241,14 +241,14 @@ describe("chat", () => {
   const chats = (s) => s.calls.filter((c) => c.method === "POST");
   const args = (over = {}) => ({ requestId: "r1", messages: [user("какво имам утре?")], ...over });
 
-  it("POSTs the validated body with Bearer handled by the session and a 115 s timeout", async () => {
+  it("POSTs the validated body with Bearer handled by the session and a 295 s timeout", async () => {
     const s = session(() => reply(200, ok));
     const out = await createAssistant({ session: s }).chat(args({ model: "m1", mode: "secretary" }));
     expect(out).toMatchObject({ ok: true, text: ok.text, mode: "secretary", model: "m1", modelName: "Модел 1" });
     expect(out.durationMs).toBeGreaterThanOrEqual(0);
     expect(chats(s)).toHaveLength(1);
     expect(chats(s)[0]).toMatchObject({
-      url: SITE + "/api/assistant", method: "POST", timeoutMs: 115000,
+      url: SITE + "/api/assistant", method: "POST", timeoutMs: 295000,
       json: { messages: [{ role: "user", text: "какво имам утре?" }], page: "Тед за Windows", model: "m1", mode: "secretary" },
     });
     expect(chats(s)[0].signal).toBeInstanceOf(AbortSignal);
@@ -264,6 +264,33 @@ describe("chat", () => {
       expect(typeof out.error).toBe("string");
     }
     expect(s.calls).toHaveLength(0);
+  });
+
+  it("onyx_*: the server's text and its executed actions come through; „може да е изпълнено“ only when it changed something", async () => {
+    const error = "Onyx 7.3 в момента не е достъпен. Опитайте след малко или изберете агент от групата „Агенти n8n“.";
+    const s = session(() => reply(503, { ok: false, code: "onyx_offline", error, actions: [] }));
+    const out = await createAssistant({ session: s }).chat(args());
+    expect(out).toEqual({ ok: false, error, code: "onyx_offline", status: 503, maybeExecuted: false, actions: [] });
+    expect(chats(s)).toHaveLength(1); // не се повтаря и не минава сам към друг модел
+    const late = session(() => reply(504, { ok: false, code: "onyx_timeout", error: "Onyx 7.3 не отговори навреме.", actions: ["calendar.create", "clients.search"] }));
+    const did = await createAssistant({ session: late }).chat(args());
+    expect(did).toMatchObject({ ok: false, code: "onyx_timeout", status: 504, maybeExecuted: true });
+    expect(did.actions.map((a) => [a.raw, a.ok])).toEqual([["calendar.create", true], ["clients.search", true]]);
+    const read = session(() => reply(503, { ok: false, code: "onyx_busy", error: "Onyx 7.3 обработва други задачи.", actions: ["clients.search", "calendar.create ✗"] }));
+    expect(await createAssistant({ session: read }).chat(args())).toMatchObject({ code: "onyx_busy", maybeExecuted: false });
+    const unsure = session(() => reply(503, { ok: false, code: "onyx_offline", error: "Onyx 7.3 в момента не е достъпен. Не е ясно дали е изпълнено: създаване (клиент). Проверете в CRM, преди да опитате отново.", actions: [] }));
+    expect(await createAssistant({ session: unsure }).chat(args())).toMatchObject({ code: "onyx_offline", maybeExecuted: true });
+  });
+
+  it("models: our own model and the n8n agents; a server without Onyx says so in words", async () => {
+    const own = { id: "onyx-7.3", name: "Onyx 7.3 (лично наш)", note: "наш", provider: "onyx", vision: true, pdf: true };
+    const n8n_models = [{ id: "n8n:groq", name: "Groq GPT-OSS 120B", note: "безплатен" }];
+    const on = await createAssistant({ session: session(() => reply(200, { ok: true, models: [own], n8n_models, modes: [] })) }).models();
+    expect(on.models.map((m) => [m.id, m.name])).toEqual([["onyx-7.3", "Onyx 7.3 (лично наш)"], ["n8n:groq", "Groq GPT-OSS 120B"]]);
+    expect(on.onyx).toBeUndefined();
+    const off = await createAssistant({ session: session(() => reply(200, { ok: true, models: [], n8n_models, modes: [], onyx: { configured: false, message: "Onyx 7.3 още не е настроен на сървъра." } })) }).models();
+    expect(off.models.map((m) => m.id)).toEqual(["n8n:groq"]);
+    expect(off.onyx).toEqual({ configured: false, message: "Onyx 7.3 още не е настроен на сървъра." });
   });
 
   it("quota -> code quota with the server text, no retry, outcome flagged as unknown", async () => {

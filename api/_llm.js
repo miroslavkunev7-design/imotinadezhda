@@ -5,6 +5,7 @@
 //  - OpenRouter (OPENROUTER_API_KEY – има и безплатни модели „:free“)
 //  - Vercel AI Gateway (AI_GATEWAY_KEY / VERCEL_AI_GATEWAY_KEY – Claude, ChatGPT и др. с кредитите във Vercel)
 // Stage 03: същият Model Router като apps/worker/ (packages/ai) — routing, fallback, usage_events.
+// Чатът с Тед не избира от тях: там са само агентите в n8n и Onyx 7.3 (лично наш) – chatCatalog/chatPick, api/_onyx.js.
 // Ключовете са само във Vercel. Списъкът с модели може да се настрои с *_MODELS (запетая: id|Име|описание).
 // Отделно: „Вашият ChatGPT Pro (API)“ – OpenAI с ключа на самия служител (Плъгини → Конектори), само за него и само по
 // негов избор: userModels(uid) чете криптирания ключ при всяка заявка; отговорите са през Responses API (api/_openai.js).
@@ -17,6 +18,7 @@ const GEM = require("./_gem.js");
 const OAI = require("./_openai.js");
 const ANT = require("./_anthropic.js");
 const AI = require("../packages/ai/index.js");
+const ONYX = require("./_onyx.js");
 /* Vercel AI Gateway (кредити във Vercel): OpenAI-съвместим адрес, модели "anthropic/…", "openai/…" */
 /* официалното име е AI_GATEWAY_API_KEY; AI_GATEWAY_KEY/AI_GATEWAY_URL може да са останали от старата Lovable връзка – ползват се последни и само към vercel.sh */
 /* във Vercel функциите ключ не е нужен: AI Gateway приема OIDC токена на проекта (x-vercel-oidc-token / VERCEL_OIDC_TOKEN) */
@@ -41,6 +43,10 @@ function catalog() {
   return out;
 }
 function pick(id) { const c = catalog(); return c.find((m) => m.id === id) || c[0] || null; }
+/* Чатът (общ, временен и Dot): само Onyx 7.3 и агентите в n8n. catalog/pick по-горе остават за „Сделка“, резюмета, видео,
+   преводи и всичко друго извън чата. Старите запазени избори (gemini-…, oai:…, ant:…) се поемат от Onyx: replaced = кажи го с бележка. */
+const chatCatalog = () => ONYX.list();
+function chatPick(id) { const m = ONYX.list()[0]; return m ? Object.assign({}, m, id && id !== m.id ? { replaced: true } : {}) : null; }
 /* моделите „Вашият ChatGPT Pro (API)“ на служителя: само ако е свързал свой OpenAI ключ. Ключът е неизброимо поле –
    JSON.stringify / Object.assign никога не го пренасят (не стига до клиента, паметта или логовете). */
 /* + „Real Claude“ (ключ от console.anthropic.com). live:true (само менюто с модели) → живият списък се опреснява,
@@ -116,6 +122,7 @@ async function logChatUsage(model, opts, started, text, err) {
   } catch (e) { /* usage logging must never break the chat response */ }
 }
 async function chatCore(model, opts) {
+  if (model.provider === ONYX.PROVIDER) return ONYX.chat(opts);
   const { system, msgs, tools, run, maxSteps = 10, budgetMs = 38000, temperature = 0.3 } = opts;
   const t0 = Date.now();
   const stop = (step) => step === maxSteps - 1 || Date.now() - t0 > budgetMs;
@@ -257,7 +264,7 @@ async function chatCore(model, opts) {
   return null;
 }
 module.exports = {
-  catalog, pick, chat, chatPrivate, toSchema, userModels,
+  catalog, pick, chatCatalog, chatPick, chat, chatPrivate, toSchema, userModels,
   complete: AI.complete,
   classifyTask: AI.classifyTask,
   selectRoute: AI.selectRoute,

@@ -48,7 +48,7 @@ export default function PlusMenu({ pop, onClose, phone, sub, setSub, hints, onHi
       <It ci="house" title="Имот от CRM" sub="търсене в имотите на агенцията" onClick={a.prop} />
       <It ci="folderPlus" title="Нов проект" sub="казус с памет на сървъра на Тед" onClick={a.newCase} />
       <It ci="bot" title="Умения и роли" sub="ролите на Тед и вградените умения" onClick={a.agents} />
-      <It ci="plug" title="Свързани услуги" sub="CRM, ChatGPT план, интернет, имейл, календар" onClick={a.plugins} />
+      <It ci="plug" title="Свързани услуги" sub="CRM, интернет, имейл, календар" onClick={a.plugins} />
     </>;
   } else if (sub === "projects") {
     body = <>

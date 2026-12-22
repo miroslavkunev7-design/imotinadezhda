@@ -1,4 +1,4 @@
-// Chat with Ted through the production endpoint POST /api/assistant (non-streaming, up to ~108 s).
+// Chat with Ted through the production endpoint POST /api/assistant (non-streaming, up to ~290 s).
 // Requests are validated before anything leaves the machine and are NEVER retried automatically:
 // a retry could repeat a CRM write. The only exception (one 401 refresh + retry) lives in session.authed.
 import { SITE, PAGE } from "./config.js";
@@ -8,11 +8,12 @@ import { isMutating } from "./tools.js";
 export const LIMITS = { messages: 16, textChars: 8000, files: 3, base64Chars: Math.floor(3.8 * 1024 * 1024) };
 export const FILES_ONLY_TEXT = "Анализирай прикачените файлове."; // what the website sends for a files-only message
 export const VOICE_ONLY_TEXT = "(гласово съобщение)"; // what the website sends with a voice note
-const CHAT_TIMEOUT_MS = 115000; // server budget 108 s, function limit 120 s
+const CHAT_TIMEOUT_MS = 295000; // the server works up to ~290 s (function limit 300 s): Onyx and the n8n agents may think longer than 2 min
 const DOC_MIME = /^(image\/(jpeg|png|webp)|application\/pdf)$/;
 // Voice-note types the server transcribes; anything else it would silently drop.
 const AUDIO_MIME = /^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|m4a|x-m4a|3gpp|flac)$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const ONYX_CODES = new Set(["onyx_offline", "onyx_busy", "onyx_timeout", "onyx_too_long", "onyx_not_configured", "onyx_auth"]);
 const PANELS = ["upload", "collect", "mail", "video"];
 // Server steps that are not CRM tools but still save data (found listings go into "Събрани").
 const INFO_WRITES = /^(събиране|обяви от собственици)/;
@@ -233,6 +234,14 @@ export function createAssistant({ session, log, now = Date.now }) {
     // A quota reply can come after the server already ran a step, and failed replies carry no action
     // list - so only a 4xx (rejected before execution) is known to have done nothing.
     const maybeExecuted = !(res.status >= 400 && res.status < 500);
+    // Onyx не отговори: сървърът казва защо, какво вече е изпълнил и за какво не е сигурен („Проверете в CRM…“), затова
+    // „може да е изпълнено“ е само тогава. Не се опитва сам друг модел – служителят избира агент от n8n.
+    const code = j && typeof j.code === "string" ? j.code : "";
+    if (ONYX_CODES.has(code)) {
+      const actions = (Array.isArray(j.actions) ? j.actions : []).map((a) => parseAction(a, manifest || new Set(KNOWN_TOOLS)));
+      const wrote = (a) => a.ok && (a.mutating || (/^[a-z_]+\.[a-z0-9_]+$/.test(a.raw) && isMutating(a.raw)));
+      return { ok: false, error: serverText(j) || "Onyx 7.3 в момента не е достъпен. Опитайте след малко или изберете агент от групата „Агенти n8n“.", code, status: res.status, maybeExecuted: actions.some(wrote) || /Проверете в CRM/.test(serverText(j)), actions };
+    }
     if (j && j.quota) {
       return { ok: false, error: serverText(j) || "Лимитът на AI модела е изчерпан за момента. Опитайте отново след минута.", code: "quota", status: res.status, maybeExecuted };
     }
@@ -340,6 +349,8 @@ export function createAssistant({ session, log, now = Date.now }) {
     return {
       ok: true,
       models: j.models.filter((m) => m && m.id).map(one).concat(n8n.map(one)),
+      // Onyx не е настроен на сървъра: менюто го казва под името му
+      ...(j.onyx && j.onyx.configured === false ? { onyx: { configured: false, message: str(j.onyx.message).slice(0, 300) || "Onyx 7.3 още не е настроен на сървъра. Изберете агент от групата „Агенти n8n“." } } : {}),
       modes: (Array.isArray(j.modes) ? j.modes : []).filter((m) => m && m.id).map((m) => ({ id: str(m.id), name: str(m.name) })),
       // зелената точка до „Real GPT“ / „Real Claude“: ключът е свързан и проверен на сървъра
       keys: { openai: key(j.keys && j.keys.openai), anthropic: key(j.keys && j.keys.anthropic) },

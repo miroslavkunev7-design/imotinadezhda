@@ -136,7 +136,7 @@ test("every refused attachment is named, not only the first", async ({ page }) =
 
 test("a sign-in that timed out offers a fresh registration (dead issued client id)", async ({ page }) => {
   const g = guard(page);
-  await login(page, "lat=200&rgFail=signin_timeout");
+  await login(page, "lat=200&rgFail=signin_timeout&rgui=1");
   await page.getByTestId("model-btn").click();
   await page.locator(".pop").getByRole("menuitem", { name: /Продължи с ChatGPT/ }).click();
   await page.getByTestId("rg-continue").click();

@@ -47,7 +47,7 @@ test("send → live waiting timer → answer with the server's step statuses", a
   await expect(a1.locator(".ribbon")).toHaveText("промени в CRM");
   await expect(a1.locator(".steps li")).toHaveCount(3);
   await expect(a1.locator('.steps li[data-ok="0"]')).toContainText("Търсене на документ");
-  await expect(a1.getByTestId("model-chip")).toHaveText("Сървър · Тестов модел А");
+  await expect(a1.getByTestId("model-chip")).toHaveText("Сървър · Onyx 7.3 (лично наш)");
 
   await send(page, "Дай ми справка за месеца");
   await expect(page.locator(".msg.a[data-engine=server]")).toHaveCount(2, { timeout: 15000 });
@@ -220,7 +220,7 @@ test("quota: amber banner with the may-have-run warning; retry asks first and is
   await expect(page.locator(".modal").getByText("Да опитам ли отново?")).toBeVisible();
   await page.locator(".modal .mf").getByRole("button", { name: "Отказ" }).click();
   await banner.getByRole("button", { name: "Избери друг модел" }).click();
-  await expect(page.locator(".pop")).toContainText("Тестов модел Б");
+  await expect(page.locator(".pop")).toContainText("Groq GPT-OSS 120B");
   await page.keyboard.press("Escape");
   const calls = await mockCalls(page);
   expect(calls.chat.length).toBe(1);

@@ -1,9 +1,10 @@
-// 0.2.1 – Real Claude (API ключ от console.anthropic.com) в програмата, „Тед (n8n)“ и семействата в менюто с модели.
+// Какво се избира в чата (Onyx 7.3 и агентите от n8n) и ключът за Claude, който може само да се изтрие (0.2.1).
 import { describe, it, expect } from "vitest";
 import { cleanConnectorArgs, createConnectors, CONNECTOR_ACTIONS } from "../../electron/backend/connectors.js";
 import { createMockConnectors } from "../../src/mock/connectors.mock.js";
-import { ANT_PROVIDER, isAnt, isN8n, familyOf, families } from "../../src/lib/ownModels.js";
-import { provEm } from "../../src/lib/consts.js";
+import { ANT_PROVIDER, OWN_PROVIDER, chatModels, isAnt, isN8n, isOnyx } from "../../src/lib/ownModels.js";
+import { ONYX_ID, ONYX_NAME, REAL_GPT, provEm } from "../../src/lib/consts.js";
+import { retryOffered } from "../../src/lib/chat.js";
 
 const KEY = "sk-ant-api03-TestKeyForUnitTestsOnly_00000000wxyz";
 function fakeSession(reply) {
@@ -56,27 +57,38 @@ describe("Real Claude: the test connector of the mock bridge", () => {
   });
 });
 
-describe("model menu groups", () => {
-  it("Ollama models are one „Ollama (Лама)“ group whatever their name; others go by family, order kept", () => {
-    const list = [
-      { id: "g1", name: "Gemini 3 Flash", provider: "gemini" },
-      { id: "o1", name: "Llama 4", provider: "ollama" },
-      { id: "o2", name: "Qwen 3", provider: "ollama" },
-      { id: "or1", name: "Meta Llama 4 Scout", provider: "groq" },
-      { id: "g2", name: "Gemini 3 Pro", provider: "gemini" },
-    ];
-    expect(familyOf(list[1])).toMatchObject({ id: "ollama", name: "Ollama (Лама)" });
-    expect(familyOf(list[3]).id).toBe("llama");
-    const f = families(list);
-    expect(f.map((x) => x.id)).toEqual(["gemini", "ollama", "llama"]);
-    expect(f[0].models.map((x) => x.id)).toEqual(["g1", "g2"]);
-    expect(f[1].models.map((x) => x.id)).toEqual(["o1", "o2"]);
+describe("what the chat offers", () => {
+  const list = [
+    { id: "onyx-7.3", name: "Onyx 7.3 (лично наш)", provider: "onyx" },
+    { id: "g1", name: "Gemini 3 Flash", provider: "gemini" },
+    { id: "o1", name: "Llama 4", provider: "ollama" },
+    { id: "x1", name: "Grok", provider: "xai" },
+    { id: "or1", name: "Meta Llama 4 Scout", provider: "openrouter" },
+    { id: "oai:gpt-6.2-sol", name: "GPT-6.2 Sol", provider: OWN_PROVIDER },
+    { id: "ant:claude-x", name: "Claude X", provider: ANT_PROVIDER },
+    { id: "n8n:groq", name: "Groq GPT-OSS 120B", provider: "n8n" },
+    { id: "n8n:claude", name: "Claude", provider: "n8n" },
+  ];
+  it("only our Onyx and the n8n agents, even when a server still lists other models; Real GPT is off", () => {
+    expect(REAL_GPT).toBe(false);
+    expect(ONYX_ID).toBe("onyx-7.3");
+    expect(ONYX_NAME).toBe("Onyx 7.3 (лично наш)");
+    expect(chatModels(list).map((m) => m.id)).toEqual(["onyx-7.3", "n8n:groq", "n8n:claude"]);
+    expect(chatModels(null)).toEqual([]);
+    expect(isOnyx({ id: "n8n:onyx" })).toBe(false);
   });
-  it("n8n and Real Claude models are told apart; both have their own icon", () => {
+  it("n8n and Real Claude models are told apart; each has its own icon", () => {
     expect(isN8n({ id: "n8n:groq", provider: "n8n" })).toBe(true);
     expect(isN8n({ id: "groq" })).toBe(false);
     expect(isAnt({ id: "ant:claude-x", provider: ANT_PROVIDER })).toBe(true);
-    expect(provEm("anthropic_key")).not.toBe(provEm("unknown-xyz"));
-    expect(provEm("n8n")).not.toBe(provEm("unknown-xyz"));
+    for (const p of ["anthropic_key", "n8n", "onyx"]) expect(provEm(p), p).not.toBe(provEm("unknown-xyz"));
+  });
+  it("a failure that will not change is retried only after an n8n agent is chosen", () => {
+    const m = (code) => ({ role: "assistant", engine: "server", text: "", retry: "u", error: { text: "x", code } });
+    for (const code of ["onyx_offline", "onyx_busy", "onyx_timeout"]) expect(retryOffered(m(code)), code).toBe(true);
+    for (const code of ["onyx_not_configured", "onyx_auth", "onyx_too_long"]) {
+      expect(retryOffered(m(code)), code).toBe(false);
+      expect(retryOffered(m(code), true), code).toBe(true);
+    }
   });
 });

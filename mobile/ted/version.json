@@ -1,21 +1,21 @@
 {
- "version": "0.2.2-web",
+ "version": "0.2.2.1-web",
  "files": [
   {
    "path": "assets/avatar-DwwV80Pj.webp",
    "size": 22324
   },
   {
-   "path": "assets/bridge.web-Bcr3fXDm.js",
-   "size": 65216
+   "path": "assets/bridge.web-DWD2l_XZ.js",
+   "size": 66050
   },
   {
    "path": "assets/house-kA3kMyAG.webp",
    "size": 166040
   },
   {
-   "path": "assets/index-4tZx62TC.js",
-   "size": 768781
+   "path": "assets/index-CcFl0O9k.js",
+   "size": 742415
   },
   {
    "path": "assets/index-DLjGLm9Q.css",

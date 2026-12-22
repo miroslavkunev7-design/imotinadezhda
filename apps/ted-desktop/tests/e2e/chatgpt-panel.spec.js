@@ -450,12 +450,26 @@ test("the note about a page outside the panel: „Отвори в браузър
   await g.check();
 });
 
-// 0.2.2: „ChatGPT ↗“ is the small „Свържи“ of Real GPT (sign-in in the employee's browser), not the page; Google's
-// refusal inside the panel becomes the panel's own note with „Свържи ChatGPT с Тед“.
-test("„ChatGPT ↗“ opens the small Real GPT connect (browser sign-in); the panel is a secondary link; Google in the panel → Свържи", async ({ page }) => {
+test("„ChatGPT ↗“ opens ChatGPT itself: no Real GPT connect; Google's refusal points to the browser", async ({ page }) => {
   const g = guard(page);
   await page.setViewportSize({ width: 1366, height: 820 });
   await login(page, SERVER);
+  await page.getByTestId("top-chatgpt").click();
+  await expectOver(page);
+  await expect(page.locator(".modal")).toHaveCount(0);
+  await page.evaluate(() => window.__tedMock.panelBlocked({ host: "accounts.google.com", google: true }));
+  const note = page.getByTestId("chatgpt-panel").getByTestId("chatgpt-blocked");
+  await expect(note).toContainText("Натиснете „Отвори в браузъра“ горе");
+  await expect(note.getByTestId("chatgpt-google-connect")).toHaveCount(0);
+  await g.check();
+});
+
+// rgui=1 (0.2.2): „ChatGPT ↗“ is the small „Свържи“ of Real GPT (sign-in in the employee's browser), not the page; Google's
+// refusal inside the panel becomes the panel's own note with „Свържи ChatGPT с Тед“.
+test("rgui=1: „ChatGPT ↗“ opens the small Real GPT connect (browser sign-in); the panel is a secondary link; Google in the panel → Свържи", async ({ page }) => {
+  const g = guard(page);
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await login(page, SERVER + "&rgui=1");
   await page.getByTestId("top-chatgpt").click();
   const modal = page.locator(".modal");
   await expect(modal.locator(".mh h2")).toHaveText("Real GPT");

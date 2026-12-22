@@ -103,7 +103,7 @@ export default function ChatGptPanel({ phone, st, onClose, onAddImage, adding, o
       {blocked ? (
         <div className="cgp-note" role="status" data-testid="chatgpt-blocked">
           {blocked.google
-            ? <>Google не позволява вход с Google акаунт във вграден прозорец на програма – затова „Couldn't sign you in“; акаунтът ви е наред. За да ползвате своя ChatGPT план в Тед, свържете го: входът става във вашия браузър, където Google работи.{" "}
+            ? <>Google не позволява вход с Google акаунт във вграден прозорец на програма – затова „Couldn't sign you in“; акаунтът ви е наред. {onConnect ? "За да ползвате своя ChatGPT план в Тед, свържете го: входът става във вашия браузър, където Google работи." : "Натиснете „Отвори в браузъра“ горе – там входът с Google работи."}{" "}
               {onConnect ? <button className="b wine cgp-nb" data-testid="chatgpt-google-connect" onClick={onConnect}>Свържи ChatGPT с Тед</button> : null}</>
             : blocked.download
             ? <>Изтеглянето от „{blocked.host}“ е спряно – от панела се запазват само снимки и документи от ChatGPT, след ваше натискане. Ако файлът ви трябва, отворете ChatGPT в браузъра.</>

@@ -39,7 +39,7 @@ describe("Real GPT review fixes in the window (src/App.jsx)", () => {
   });
 
   it("F19: „Опитай отново“ follows retryOffered", () => {
-    expect(app).toMatch(/const canRetry = retryOffered\(m\);/);
+    expect(app).toMatch(/const canRetry = retryOffered\(m, n8nOn\);/);
   });
 
   it("F20: „Рестартирай“ while Тед answers asks first", () => {
@@ -50,10 +50,10 @@ describe("Real GPT review fixes in the window (src/App.jsx)", () => {
 describe("„Без препращане“: ChatGPT opens only on the employee's click", () => {
   it("the window opens the ChatGPT panel only from the top-bar button and the card's buttons", () => {
     const calls = [...app.matchAll(/^.*openPanel\(.*$/gm)].map((m) => m[0].trim());
-    // 0.2.2: on the desktop „ChatGPT ↗“ opens the small Real GPT connect; the panel is its link (a click there too)
+    // „ChatGPT ↗“ opens ChatGPT itself; only the test build with REAL_GPT opens the small Real GPT connect (0.2.2)
     expect(calls.length).toBe(5);
     for (const line of calls) {
-      expect(line, line).toMatch(/async function openPanel\(args\)|onPanel=\{\(args\) => a\(\)\.openPanel\(args\)\}|onChatGpt=\{\(\) => \(ted\.web \? openPanel\(\{ bare: true \}\) : setModal\("realgpt"\)\)\}|onPanel=\{ted\.web \? null : \(\) => \{ close\(\); openPanel\(\{ bare: true \}\); \}\}/);
+      expect(line, line).toMatch(/async function openPanel\(args\)|onPanel=\{\(args\) => a\(\)\.openPanel\(args\)\}|onChatGpt=\{\(\) => \(ted\.web \|\| !REAL_GPT \? openPanel\(\{ bare: true \}\) : setModal\("realgpt"\)\)\}|onPanel=\{ted\.web \? null : \(\) => \{ close\(\); openPanel\(\{ bare: true \}\); \}\}/);
     }
     // No other path of the renderer calls the panel or the browser link of ChatGPT.
     const src = fs.readdirSync(path.join(root, "src"), { recursive: true }).map(String)
@@ -78,18 +78,10 @@ describe("„Без препращане“: ChatGPT opens only on the employee'
     expect(read("electron/agent/tools-spec.js")).toContain("Проучване, анализ, текст и документи правиш тук сам, без карта.");
   });
 
-  it("CRM site's Тед („Real ChatGPT“): ➤ keeps the request in the chat; chatgpt.com opens only from its button", () => {
+  it("CRM site's Тед: „Real ChatGPT“ is gone – the chat offers only Onyx 7.3 (лично наш) and the n8n agents, nothing opens chatgpt.com by itself", () => {
     const ash = read("../../mobile/ash.js");
-    const start = ash.indexOf('if (me.id === "chatgpt") {');
-    const end = ash.indexOf("lastTry = voice", start);
-    expect(start).toBeGreaterThan(0);
-    const branch = ash.slice(start, end);
-    const opens = [...branch.matchAll(/openGpt\(/g)];
-    expect(opens).toHaveLength(1);
-    expect(branch).toMatch(/gob\.onclick = function \(\) \{\s*var g = openGpt\(text\);/);
-    expect(branch).toContain('gob.textContent = "Отвори в ChatGPT ↗"');
-    expect(branch).toContain('gcb.textContent = "Копирай заявката"');
-    expect(branch).toMatch(/if \(text\) \{ agentBump\("chatgpt"\); agentDone\("chatgpt"\); agentUse\("chatgpt"\); \}/); // counts unchanged
-    expect(ash).not.toContain("отваря се chatgpt.com с нея до CRM");
+    expect(ash).toContain('"Onyx 7.3 (лично наш)"');
+    expect(ash).not.toContain("Real ChatGPT");
+    expect(ash).not.toMatch(/openGpt\(/);
   });
 });

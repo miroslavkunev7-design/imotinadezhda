@@ -3,6 +3,7 @@ import Icon from "../Icon.jsx";
 import { ted } from "../../bridge.js";
 import { fmtDate } from "../../lib/format.js";
 import { openCrm } from "../Cards.jsx";
+import { REAL_GPT } from "../../lib/consts.js";
 
 const call = async (fn) => { try { return await fn(); } catch { return { ok: false, error: "Вътрешна грешка в програмата." }; } };
 const REPEAT = [["none", "Веднъж"], ["daily", "Всеки ден"], ["weekdays", "В делнични дни"], ["weekly", "Всяка седмица"], ["monthly", "Всеки месец"]];
@@ -93,7 +94,7 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
         <div className="fld"><label htmlFor="sc-title">Заглавие</label><input id="sc-title" className="inp" maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Напр. Седмична справка" /></div>
         <div className="hrow">
           <div className="seg">{[["reminder", "Напомняне"], ["prompt", "Въпрос към Тед"]].map(([k, l]) => <button key={k} className={form.kind === k ? "on" : ""} onClick={() => setForm({ ...form, kind: k })}>{l}</button>)}</div>
-          {form.kind === "prompt" ? <select className="inp auto" value={form.engine} onChange={(e) => setForm({ ...form, engine: e.target.value })} aria-label="Кой отговаря"><option value="server">Тед (сървър)</option><option value="realgpt" disabled={!rgReady}>Real GPT{rgReady ? "" : " (не е свързан)"}</option></select> : null}
+          {REAL_GPT && form.kind === "prompt" ? <select className="inp auto" value={form.engine} onChange={(e) => setForm({ ...form, engine: e.target.value })} aria-label="Кой отговаря"><option value="server">Тед (сървър)</option><option value="realgpt" disabled={!rgReady}>Real GPT{rgReady ? "" : " (не е свързан)"}</option></select> : null}
         </div>
         <div className="fld mt"><label htmlFor="sc-text">{form.kind === "prompt" ? "Какво да направи Тед" : "Текст на напомнянето (по желание)"}</label><textarea id="sc-text" className="inp" maxLength={4000} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} placeholder={form.kind === "prompt" ? "Напр. Направи обобщена справка за агенцията за изминалата седмица" : ""} /></div>
         <div className="hrow">
@@ -110,7 +111,7 @@ export default function ScheduledPage({ read, toast, missed, onRunNow, onDismiss
         {st.items.map((t) => (
           <div className="task" key={t.id} data-testid="sched-item">
             <span className="ti"><Icon n={t.kind === "prompt" ? "chat" : "bell"} /></span>
-            <div className="tx"><b>{t.title}</b><small>{[t.kind === "prompt" ? "Въпрос към " + (t.engine === "realgpt" ? "Real GPT" : "Тед (сървър)") : "Напомняне", repeatName(t.repeat), t.enabled ? "следващо: " + fmtDate(t.nextRun || t.at) : "изключена"].join(" · ")}</small>
+            <div className="tx"><b>{t.title}</b><small>{[t.kind === "prompt" ? "Въпрос към " + (REAL_GPT && t.engine === "realgpt" ? "Real GPT" : "Тед (сървър)") : "Напомняне", repeatName(t.repeat), t.enabled ? "следващо: " + fmtDate(t.nextRun || t.at) : "изключена"].join(" · ")}</small>
               {t.lastResult ? <small>{t.lastResult.ok ? "Последно: изпълнено " + (t.lastRun ? fmtDate(t.lastRun) : "") : "Последно: не е изпълнено – " + (t.lastResult.error || "грешка")}</small> : null}</div>
             <div className="acts"><button className="b" onClick={() => toggle(t)}>{t.enabled ? "Изключи" : "Включи"}</button><button className="b" onClick={() => edit(t)}><Icon n="pencil" />Промени</button><button className="b" onClick={() => remove(t)}><Icon n="trash" />Изтрий</button></div>
           </div>

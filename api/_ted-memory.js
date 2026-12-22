@@ -20,7 +20,8 @@ const STOP = /^(и|в|на|за|от|с|със|да|не|се|по|до|при|�
 function keywords(text, n) { const seen = {}; return String(text || "").toLocaleLowerCase("bg").replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.test(w) && !seen[w] && (seen[w] = 1)).sort((a, b) => b.length - a.length).slice(0, n || 4); }
 const missing = (e) => e && (e.status === 404 || /relation .* does not exist|Could not find the table/i.test(e.message || ""));
 
-async function load(token, userId, caseId, question, tenantId) {
+/* opts.local: фактите се извличат и търсят на самия сървър, без друг AI доставчик – така е в чата с Onyx 7.3 */
+async function load(token, userId, caseId, question, tenantId, opts) {
   const out = { facts: [], kase: null, recent: [], related: [], enabled: true, profile: "" };
   try {
     out.facts = (await q(token, "nd_ted_memory?select=id,content,created_at&kind=eq.fact&case_id=is.null&order=created_at.desc&limit=" + FACTS)) || [];
@@ -41,7 +42,7 @@ async function load(token, userId, caseId, question, tenantId) {
   } catch (e) { if (missing(e)) out.enabled = false; else console.error("ted memory load", e.message); }
   if (ENGINE && tenantId) {
     try {
-      const ctx = { token, tenantId, userId, forceLocalEmbed: !process.env.OPENAI_API_KEY };
+      const ctx = { token, tenantId, userId, forceLocalEmbed: !!(opts && opts.local) || !process.env.OPENAI_API_KEY };
       out.profile = await ENGINE.profilePrompt(ctx);
       if (question) {
         const hits = await ENGINE.searchMemories(ctx, question, { limit: 6 }).catch(() => []);
@@ -86,7 +87,7 @@ async function save(token, userId, caseId, userText, answer, opts) {
     if (answer) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "assistant", content: scrub(answer).slice(0, 12000), meta: opts && opts.meta || null });
     if (rows.length) await q(token, "nd_ted_memory", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) }).catch((e) => { if (!missing(e)) throw e; });
     if (ENGINE && opts && opts.tenantId) {
-      await ENGINE.ingestTurn({ token, tenantId: opts.tenantId, userId, forceLocalEmbed: !process.env.OPENAI_API_KEY, source: "chat" }, [
+      await ENGINE.ingestTurn({ token, tenantId: opts.tenantId, userId, forceLocal: !!opts.local, forceLocalEmbed: !!opts.local || !process.env.OPENAI_API_KEY, source: "chat" }, [
         userText ? { role: "user", text: userText } : null,
         answer ? { role: "assistant", text: answer } : null
       ].filter(Boolean)).catch(() => null);

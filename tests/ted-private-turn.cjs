@@ -15,11 +15,14 @@ const body = (extra={}) => ({
   personalization:prefs,...extra
 });
 const crm = (tool,f={}) => ({name:"crm",args:{tool,input_json:JSON.stringify(f)}});
+// What the site sent back to Onyx in the last step, one text per tool call.
+const answersOf = prompt => prompt.messages.filter(m=>m.role==="tool").map(m=>m.content);
+const okOf = text => JSON.parse(text.split("\n")[0]).ok;
 
 function harness(overrides={}) {
   const local = "https://crm.invalid";
-  const state = {prompts:[],usage:[],reads:[],shared:[],blocked:[],audio:[],own:[],rate:[],db:{},calls:[]};
-  const env = {GEMINI_API_KEY:"fake-key",TED_USAGE_LOG_TIMEOUT_MS:"50",...overrides};
+  const state = {prompts:[],usage:[],reads:[],shared:[],blocked:[],audio:[],own:[],rate:[],db:{},calls:[],files:[]};
+  const env = {GEMINI_API_KEY:"fake-key",ONYX_API_URL:"https://onyx.invalid",ONYX_API_TOKEN:"onyx-key",TED_USAGE_LOG_TIMEOUT_MS:"50",...overrides};
   state.openAudio=[];
   const result = (data,status=200) => ({ok:status<300,status,json:async()=>data});
   const fetch = async (url,opt={}) => {
@@ -27,6 +30,14 @@ function harness(overrides={}) {
     if(url==="https://api.openai.com/v1/chat/completions" && token==="fake-open") {
       state.prompts.push(JSON.parse(opt.body));
       return result({choices:[{message:{content:"Отговор"}}]});
+    }
+    if(u.origin==="https://onyx.invalid" && token==="onyx-key") {
+      if(u.pathname==="/api/v1/files/text") {state.files.push(opt);return result({ok:true,text:"Текст от файла",pages:1,read_pages:1,ocr:true,cut:false});}
+      state.prompts.push(JSON.parse(opt.body));
+      if(state.err) throw state.err;
+      if(state.busy) return result({error:{message:"SECRET",code:"busy"}},429);
+      const tool_calls=state.calls.splice(0).map((c,i)=>({id:"c"+i,type:"function",function:{name:c.name,arguments:JSON.stringify(c.args)}}));
+      return result({choices:[{finish_reason:"stop",message:tool_calls.length?{content:null,tool_calls}:{content:"Тестов отговор"}}]});
     }
     const id = token === "bob" ? "broker-b" : "broker-a";
     const tenant = token === "legacy" ? deps["./_tenant-auth.js"].DEFAULT_TENANT_ID : "firm-a";
@@ -82,7 +93,8 @@ function harness(overrides={}) {
     "./_ted-learning.js":{turn:shared("learn"),isCommand:()=>false,context:shared("context")},
     "./_n8n-agent.js":{isN8n:id=>id==="n8n",enabled:()=>true,inbox:shared("inbox"),ask:shared("ask"),proxy:shared("proxy")},
     "./_ted-modes.js":{ALL:"",prompt:()=>"",detect:()=>""},
-    "./_ted-skills.js":{names:[],SPEC:""}, "./_nc-tools.js":{names:[],SPEC:""},
+    "./_ted-skills.js":{names:[],SPEC:"",tools:{}}, "./_nc-tools.js":{names:[],SPEC:"",tools:{}},
+    "../packages/safety/fence.js":require("../packages/safety/fence.js"),
     "./_web.js":{}, "./_owners.js":{}, "./_contract-fields.js":{}
   };
   function localRequire(id) {
@@ -91,11 +103,11 @@ function harness(overrides={}) {
     state.blocked.push(id);
     throw Error("Missing stub "+id);
   }
-  for (const id of ["./_tenant-auth.js","./_llm.js","./_ted-private.js","./assistant.js"]) {
+  for (const id of ["./_tenant-auth.js","./_onyx.js","./_onyx-prompt.js","./_onyx-turn.js","./_llm.js","./_ted-private.js","./assistant.js"]) {
     const filename = path.join(__dirname,"..","api",id);
     const module = {exports:{}};
     vm.runInNewContext(fs.readFileSync(filename,"utf8"),{
-      module,require:localRequire,fetch,URL,AbortSignal,Buffer,Blob,FormData,process:{env},setTimeout
+      module,require:localRequire,fetch,URL,AbortSignal,Buffer,Blob,FormData,process:{env},setTimeout,clearTimeout
     },{filename});
     deps[id] = module.exports;
   }
@@ -111,7 +123,7 @@ function harness(overrides={}) {
     assert.equal(headers["Cache-Control"],"no-store");
     return output.data;
   }
-  return {state,post};
+  return {state,post,llm:deps["./_llm.js"]};
 }
 
 test("Private modes reject anonymous, nonstaff, cross-account, malformed or ambiguous turns and respect rate limits",async()=>{
@@ -126,7 +138,7 @@ test("Private modes reject anonymous, nonstaff, cross-account, malformed or ambi
     await post(body({action,privateMessages:[{role:"system",text:"bad"},user("X")]}),"alice",400);
     await post(body({action,privateMessages:[user("  ")]}),"alice",400);
     await post(body({action,model:"n8n"}),"alice",400);
-    await post(body({action,model:"ant:missing"}),"alice",400);
+    await post(body({action,model:"n8n:groq"}),"alice",400);
   }
   await post(body({action:"runtime_start"}),"alice",400);
   state.limited=true;
@@ -148,7 +160,9 @@ test("Dot and temporary use only the selected turn, no learned instructions, mai
     assert.match(all,/Лична заявка/);
     for(const field of ["nick","tone","instructions"]) assert.ok(all.includes(prefs[field]));
     assert.equal(all.includes(prefs.name),action==="dot_chat");
-    assert.deepEqual(prompt.tools[0].function_declarations.map(d=>d.name),["crm"]);
+    assert.deepEqual(prompt.tools.map(d=>d.function.name),["crm"]);
+    // The fixed part is the same for everyone; the day and the preferences go with the question.
+    assert.doesNotMatch(prompt.messages[0].content,/20\d\d-|Лъчо|Кратки параграфи/);
   }
   assert.equal(state.usage.length,2);
   assert.equal(state.rate.length,2);
@@ -172,7 +186,7 @@ test("Bounded CRM lookups use only the broker's authenticated read scope, fixed 
     assert.equal(new URL(url).searchParams.get("tenant_id"),"eq.firm-a");
     assert.doesNotMatch(decodeURIComponent(url),/private-filter|Ива|SECRET|notes|docs|email/);
   }
-  const visible=JSON.stringify(state.prompts.at(-1).contents.at(-1));
+  const visible=JSON.stringify(answersOf(state.prompts.at(-1)));
   assert.doesNotMatch(visible,/SECRET/);
   for(const s of ["Стая","Ива","Оглед"]) assert.ok(visible.includes(s));
   assert.deepEqual(state.shared,[]);
@@ -183,7 +197,7 @@ test("The tools quota blocks lookups without switching to the shared runner",asy
   state.toolsLimited=true;
   state.calls=[crm("properties.search")];
   await post(body());
-  assert.equal(state.prompts.at(-1).contents.at(-1).parts[0].functionResponse.response.result.ok,false);
+  assert.equal(okOf(answersOf(state.prompts.at(-1))[0]),false);
   assert.deepEqual([state.shared,state.reads],[[],[]]);
 });
 
@@ -192,9 +206,9 @@ test("Model output cannot opt in to writes, unapproved CRM fields, internet, sha
   state.calls=["clients.create","clients.get","email.send","memory.remember","calendar.create","tasks.list","__proto__"].map(name=>crm(name));
   state.calls.push(crm("clients.search",{tenant_id:"bad"}),{name:"web_search",args:{query:"SECRET"}},{name:"read_page",args:{}});
   await post(body());
-  const answers=state.prompts.at(-1).contents.at(-1).parts;
+  const answers=answersOf(state.prompts.at(-1));
   assert.equal(answers.length,10);
-  assert.ok(answers.every(r=>r.functionResponse.response.result.ok===false));
+  assert.ok(answers.every(text=>okOf(text)===false));
   assert.deepEqual([state.shared,state.reads],[[],[]]);
 });
 
@@ -206,41 +220,49 @@ test("Only default-agency legacy tables can retry a missing tenant column, never
     state.reads=[];state.deny=deny;state.calls=[crm("clients.search")];
     await post(body(),key);
     assert.equal(state.reads.length,count);
-    assert.equal(state.prompts.at(-1).contents.at(-1).parts[0].functionResponse.response.result.ok,ok);
+    assert.equal(okOf(answersOf(state.prompts.at(-1))[0]),ok);
   }
 });
 
-test("Voice, project context, PDF and image data reach the selected model only as intended",async()=>{
+test("Voice, project context, PDF and image reach Onyx as text; files are read, never stored or sent elsewhere",async()=>{
   const {state,post}=harness();
   const files=["audio/webm;codecs=opus","image/png","application/pdf"].map(mime=>({mime,data:"YQ==",url:"SECRET"}));
   const answer=await post(body({privateMessages:[user("Проект",files)]}));
   assert.equal(state.audio.length,1);
   assert.match(answer.transcript,/поверителен глас/);
-  const parts=state.prompts.at(-1).contents.at(-1).parts;
-  assert.match(parts[0].text,/Проект/);
-  assert.deepEqual(parts.slice(1).map(p=>p.inline_data.mime_type),["image/png","application/pdf"]);
-  assert.doesNotMatch(JSON.stringify(parts),/SECRET/);
+  const question=state.prompts.at(-1).messages.at(-1).content;
+  assert.match(question,/Проект/);
+  assert.match(question,/Файл 1: „снимка 1\.png“[\s\S]*Текст от файла[\s\S]*Файл 2: „документ 2\.pdf“/);
+  assert.equal(state.files.length,2);
+  assert.ok(state.files.every(f=>String(f.body)==="a" && f.redirect==="error"));
+  assert.doesNotMatch(question,/SECRET|YQ==|ATTACHMENTS/);
   await post(body({privateMessages:[user("X",[{mime:"image/png",data:"https://bad.invalid"}])]}),"alice",400);
-  await post(body({model:"oai:own",privateMessages:[user("X",[files[2]])]}),"alice",400);
   assert.deepEqual(state.shared,[]);
 });
 
-test("Personal model selection is bound to the resolved account, usage is recorded without prompt or raw provider errors",async()=>{
+test("Models saved before Onyx are answered by Onyx with a note; usage is recorded without prompt or raw provider errors",async()=>{
   const {state,post}=harness();
   const answer=await post(body({ownerId:"broker-b",model:"oai:own"}),"bob");
-  assert.equal(answer.text,"Личен модел");
-  assert.equal(state.own[0].key,"secret:broker-b");
-  assert.equal(state.own[0].body.store,false);
-  state.err=Object.assign(new Error("SECRET Лична заявка"),{quota:true});
-  const quota=await post(body());
-  assert.equal(quota.quota,true);
-  state.err=new Error("SECRET");
-  const err=await post(body(),"alice",502);
+  assert.equal(answer.text,"Тестов отговор");
+  assert.equal(answer.model,"onyx-7.3");
+  assert.equal(answer.fallback,"Избраният преди модел вече не се предлага – отговори Onyx 7.3 (лично наш)");
+  assert.deepEqual(state.own,[]);
+  state.busy=true;
+  const quota=await post(body(),"alice",503);
+  assert.equal(quota.code,"onyx_busy");
+  assert.equal(quota.privateChat,true);
+  state.busy=false;
+  state.err=new Error("SECRET Лична заявка");
+  const err=await post(body(),"alice",503);
+  assert.equal(err.code,"onyx_offline");
+  // One attempt each, no other provider, and n8n is not suggested: private text never goes there.
+  assert.equal(state.prompts.length,3);
+  assert.doesNotMatch(quota.error+err.error,/n8n/);
   assert.equal(state.usage.length,3);
   assert.equal(state.usage[0].user_id,"broker-b");
   assert.equal(state.usage[0].prompt_tokens,131);
   assert.equal(state.usage.at(-1).failover_reason,"provider_error");
-  assert.doesNotMatch(JSON.stringify([state.usage,err,quota]),/SECRET|secret:|Лична заявка|Зора|Личен модел/);
+  assert.doesNotMatch(JSON.stringify([state.usage,err,quota]),/SECRET|secret:|Лична заявка|Зора|onyx-key|onyx\.invalid/);
   assert.deepEqual(state.shared,[]);
 });
 
@@ -252,7 +274,7 @@ test("Ordinary personalized chat uses JSON fallback and preserves the original m
   assert.deepEqual(state.shared,[]);
   const res=await post(ordinary);
   assert.equal(res.text,"Тестов отговор");
-  assert.match(state.prompts.at(-1).system_instruction.parts[0].text,/Кратки параграфи/);
+  assert.match(state.prompts.at(-1).messages.at(-1).content,/Кратки параграфи/);
   assert.ok(state.shared.some(c=>c.name==="history"));
   assert.match(JSON.stringify(state.shared),/Здравейте/);
   assert.doesNotMatch(JSON.stringify(state.shared),/Лъчо|Кратки параграфи|Зора/);
@@ -311,11 +333,12 @@ test("Voice access, billing and format checks run before OpenAI",async()=>{
   assert.equal(state.openAudio.length,1);
   assert.deepEqual([state.audio,state.shared,state.prompts],[[],[],[]]);
 });
-test("OpenAI private chat passes an attached PDF inline, without a public URL or original name",async()=>{
-  const {state,post}=harness(openOnly);
+test("The OpenAI adapter still passes an attached PDF inline, without a public URL or original name",async()=>{
+  const {state,llm}=harness(openOnly);
   const bytes=Buffer.from("%PDF-1.4\n%%EOF").toString("base64");
-  const reply=await post(body({privateMessages:[user("Провери файла",[{mime:"application/pdf",data:bytes,name:"private-client.pdf"}])]}));
-  assert.equal(reply.text,"Отговор");
+  const reply=await llm.chatPrivate({id:"gpt-4.1-mini",provider:"openai",vision:true},{system:"s",tools:[],run:async()=>({}),
+    msgs:[user("Провери файла",[{mime:"application/pdf",data:bytes,name:"private-client.pdf"}])]});
+  assert.equal(reply,"Отговор");
   const payload=state.prompts[0].messages.at(-1).content;
   assert.deepEqual(payload[1],{type:"file",file:{filename:"document-1.pdf",file_data:"data:application/pdf;base64,"+bytes}});
   assert.doesNotMatch(JSON.stringify(state.usage),/private-client|file_data|Провери файла/);

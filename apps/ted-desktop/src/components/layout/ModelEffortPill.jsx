@@ -2,10 +2,10 @@ import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
 import { It, Pop } from "../ui.jsx";
 import { ted } from "../../bridge.js";
-import { EFFORTS, ENGINE_NOTE, RG_LIMITS, effortName, provEm } from "../../lib/consts.js";
-import { OWN_NOTE, families, isAnt, isN8n, isOwn, takeModelsStale } from "../../lib/ownModels.js";
+import { EFFORTS, ENGINE_NOTE, ONYX_NAME, ONYX_NOTE, REAL_GPT, RG_LIMITS, effortName, provEm } from "../../lib/consts.js";
+import { OWN_NOTE, isAnt, isN8n, isOnyx, isOwn, takeModelsStale } from "../../lib/ownModels.js";
 
-// A row that opens its own list in place (Llama ›, Тед (n8n) ›, Real GPT ›, Real Claude ›). A plain button with the
+// A row that opens its own list in place (Агенти n8n ›; Real GPT › and Real Claude › only in the test build). A plain button with the
 // menu-item look: no buttons inside it. dot: "on" (зелено – реално свързано), "warn" (ключът спря да работи), "off".
 function Acc({ id, em, title, sub, dot, right, open, onClick, children }) {
   return (
@@ -22,19 +22,36 @@ function Acc({ id, em, title, sub, dot, right, open, onClick, children }) {
 }
 const n = (k) => k + (k === 1 ? " модел" : " модела");
 
-// The model list: shared by the top-bar model button („Тед ▾“ / „Real GPT · … ▾“) and „Разширени → Модел ›“.
-// Сървърът: „По подразбиране“, единичните модели направо, семействата (Llama, Gemini, ChatGPT, Claude…) като падащи
-// менюта, „Тед (n8n) ›“. После „Real GPT“ и „Real Claude“: „Свържи“ отваря истинското свързване, зелената точка свети само
-// при реално свързан акаунт/ключ (състоянието идва от сървъра), а натиснати показват моделите, достъпни за вашия акаунт.
+// The model list of the composer's model button: нашият Onyx и „Агенти n8n ›“ – нищо друго. Когато Onyx не е настроен
+// на сървъра, редът му го казва; агентите в n8n работят и тогава.
 export function ModelItems({ m, close }) {
-  const { S, patch, models, modelsErr, refreshModels, rg, rgModels, rgErr, loadRgModels, openRealGpt, rgSignOut, manageUsage } = m;
-  const keys = m.modelKeys || {};
-  const connectKey = m.connectKey || (() => {});
+  const { S, patch, models, modelsErr, refreshModels, onyx } = m;
   // A key was connected/removed in Плъгини → Конектори: once a fresh list from the server (not MAIN's cache).
   useEffect(() => { if (takeModelsStale() && refreshModels) refreshModels(true); }, []);
-  const n8n = models.filter(isN8n), own = models.filter(isOwn), ant = models.filter(isAnt);
-  const base = models.filter((x) => !isOwn(x) && !isAnt(x) && !isN8n(x));
-  const fams = families(base);
+  const n8n = models.filter(isN8n), own = models.find(isOnyx);
+  const server = S.engine === "server", sel = models.find((x) => server && x.id === S.model);
+  const [open, setOpen] = useState(true); // само една група – отворена, за да се виждат агентите веднага
+  const off = onyx && onyx.configured === false;
+  return <>
+    <div className="grp">Кой да отговаря</div>
+    <It em={provEm("onyx")} title={ONYX_NAME} sub={off ? onyx.message : (own && own.note) || ONYX_NOTE} check={server && !(sel && !isOnyx(sel))} onClick={() => { patch({ engine: "server", model: "" }); close(); }} />
+    {n8n.length ? <Acc id="n8n" em={provEm("n8n")} title="Агенти n8n" sub={n(n8n.length) + (isN8n(sel) ? " · избран: " + sel.name : " · инструментите в n8n")} open={open} onClick={() => setOpen(!open)}>
+      <div className="grp-note" data-testid="engine-note-n8n">Отговаря агентът на Тед в n8n – същият като в чата на сайта, със същите инструменти за CRM. Ако n8n не приеме задачата, отговаря {ONYX_NAME} и го казва.</div>
+      {n8n.map((x) => <ModelRow key={x.id} x={x} prov="n8n" m={m} close={close} />)}
+    </Acc> : null}
+    {modelsErr ? <div className="info pop-info">Списъкът с модели не се зареди: {modelsErr} <button className="lnk" onClick={refreshModels}>Опитай отново</button></div> : null}
+    {REAL_GPT ? <RealAccounts m={m} close={close} /> : null}
+  </>;
+}
+const ModelRow = ({ x, prov, m, close }) => <It em={provEm(x.provider)} title={x.name} sub={[x.note, x.vision ? "снимки" : "", x.pdf ? "PDF" : ""].filter(Boolean).join(" · ")} prov={prov} check={m.S.engine === "server" && m.S.model === x.id} onClick={() => { m.patch({ engine: "server", model: x.id }); close(); }} />;
+
+// „Real GPT“ и „Real Claude“ (само в тестовата версия, REAL_GPT): „Свържи“ отваря истинското свързване, зелената точка
+// свети само при реално свързан акаунт/ключ, а натиснати показват моделите, достъпни за вашия акаунт.
+function RealAccounts({ m, close }) {
+  const { S, patch, models, refreshModels, rg, rgModels, rgErr, loadRgModels, openRealGpt, rgSignOut, manageUsage } = m;
+  const keys = m.modelKeys || {};
+  const connectKey = m.connectKey || (() => {});
+  const own = models.filter(isOwn), ant = models.filter(isAnt);
   const onServer = (x) => S.engine === "server" && S.model === x.id;
   const planOn = !ted.web && !!rg.connected;
   const oaiKey = keys.openai || (own.length ? "connected" : "off"), antKey = keys.anthropic || (ant.length ? "connected" : "off");
@@ -43,28 +60,15 @@ export function ModelItems({ m, close }) {
   // Отворено: групата с избрания модел, а Real GPT – и когато има проблем за решаване (планът не е разрешен, грешка).
   const [open, setOpen] = useState(() => {
     const o = {};
-    fams.forEach((f) => { if (f.models.some(onServer)) o["f-" + f.id] = true; });
-    if (n8n.some(onServer)) o.n8n = true;
     if (gptSel || (planOn && rg.planEnabled === false) || (planOn && rgErr)) o.realgpt = true;
     if (claudeSel) o.claude = true;
     return o;
   });
   const flip = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
-  const item = (x, prov) => <It key={x.id} em={provEm(x.provider)} title={x.name} sub={[x.note, x.vision ? "снимки" : "", x.pdf ? "PDF" : ""].filter(Boolean).join(" · ")} prov={prov || x.provider} check={onServer(x)} onClick={() => { patch({ engine: "server", model: x.id }); close(); }} />;
+  const item = (x, prov) => <ModelRow key={x.id} x={x} prov={prov} m={m} close={close} />;
   const picked = (list) => { const x = list.find(onServer); return x ? " · избран: " + x.name : ""; };
   const connectGpt = () => { close(); if (ted.web) connectKey("oai", oaiKey === "error"); else openRealGpt(); };
   return <>
-    <div className="grp">Тед Асистент · Сървър</div>
-    <div className="grp-note" data-testid="engine-note-server">{ENGINE_NOTE.server}</div>
-    <It em="🤖" title="По подразбиране" sub="моделът, който сървърът на Тед избира сам" check={S.engine === "server" && !S.model} onClick={() => { patch({ engine: "server", model: "" }); close(); }} />
-    {fams.map((f) => f.models.length < 2 ? f.models.map((x) => item(x))
-      : <Acc key={f.id} id={"f-" + f.id} em={f.em || provEm(f.models[0].provider)} title={f.name} sub={n(f.models.length) + picked(f.models)} open={open["f-" + f.id]} onClick={() => flip("f-" + f.id)}>{f.models.map((x) => item(x))}</Acc>)}
-    {n8n.length ? <Acc id="n8n" em="🧩" title="Тед (n8n)" sub={"агентът на Тед от n8n · " + n(n8n.length) + picked(n8n)} open={open.n8n} onClick={() => flip("n8n")}>
-      <div className="grp-note" data-testid="engine-note-n8n">Отговаря агентът на Тед в n8n – същият като в чата на сайта, със същите инструменти за CRM. Ако n8n не отговаря, Тед продължава с вградения модел и го казва.</div>
-      {n8n.map((x) => item(x, "n8n"))}
-    </Acc> : null}
-    {modelsErr ? <div className="info pop-info">Списъкът с модели не се зареди: {modelsErr} <button className="lnk" onClick={refreshModels}>Опитай отново</button></div> : null}
-
     <div className="grp" data-testid="grp-real">Вашите акаунти</div>
     {!gptOn ? <Acc id="realgpt" em="✴️" title="Real GPT" dot={oaiKey === "error" ? "warn" : "off"}
       sub={oaiKey === "error" ? "OpenAI ключът спря да работи – въведете нов" : ted.web ? "Свържи с OpenAI API ключ (кредитите на вашия план)" : "Продължи с ChatGPT – вход с вашия акаунт в браузъра"}

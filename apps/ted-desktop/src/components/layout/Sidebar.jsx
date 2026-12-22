@@ -12,7 +12,7 @@ export const NAV = [
   { v: "projects", icon: "folder", name: "Проекти", tid: "side-projects", title: "Казусите на Тед – теми с памет на сървъра" },
   { v: "scheduled", icon: "clock", name: "Планирани", tid: "side-scheduled", title: "Напомняния и задачи по график + календарът в CRM" },
   { v: "library", icon: "library", name: "Библиотека", tid: "side-library", title: "Снимки, документи и видео от чатовете" },
-  { v: "plugins", icon: "plug", name: "Плъгини", tid: "side-plugins", title: "Свързани услуги: CRM, ChatGPT план, интернет, имейл, календар" },
+  { v: "plugins", icon: "plug", name: "Плъгини", tid: "side-plugins", title: "Свързани услуги: CRM, интернет, имейл, календар" },
   { v: "agents", icon: "bot", name: "Агенти", tid: "side-agents", title: "Умения и роли на Тед" },
 ];
 const CASES_SHOWN = 5;

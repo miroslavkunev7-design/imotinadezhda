@@ -32,7 +32,7 @@ test("connectors: real status on open only, the existing rows stay, nothing poll
   await login(page, "lat=150");
   expect(await connCalls(page)).toEqual([]); // нищо преди отваряне на раздела
   const sec = await openPlugins(page);
-  for (const p of ["crm", "chatgpt", "web", "mail", "cal"]) await expect(page.locator(`.conn[data-plugin="${p}"]`)).toBeVisible();
+  for (const p of ["crm", "web", "mail", "cal"]) await expect(page.locator(`.conn[data-plugin="${p}"]`)).toBeVisible();
   await expect(page.getByTestId("marketplace-page")).toBeVisible();
   for (const id of ["email", "meta", "hooks", "telegram", "mcp", "sites"]) await expect(card(sec, id)).toBeVisible();
   for (const id of ["email", "meta", "telegram"]) await expect(card(sec, id).locator(".status")).toHaveText("Не е свързан");

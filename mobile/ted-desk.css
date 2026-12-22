@@ -205,7 +205,7 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk){
  & .tg-filter{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:45px;border-radius:28px;background:var(--tg-blush);color:var(--tg-wine);border:1px solid #e1cdd4;margin:5px 13px 10px}
  & .tg-filter input{width:100%;min-width:0;background:none;color:var(--tg-ink);text-align:center;border:0;outline:none;font-size:16px}
  & .tg-filter input::placeholder{color:#795e68}
- & .tg-skills .tg-row-text small{white-space:normal;line-height:1.35}
+ & :is(.tg-skills,.tg-models) .tg-row-text small{white-space:normal;line-height:1.35}
  & .tg-hello,& .tg-header .tg-voice,& .nda-c button.tg-pick-model{display:none!important}
  & .nda-c:has(.tg-pick-model):is(:focus-within,:has(textarea:not(:placeholder-shown))){
    display:grid;grid-template-columns:39px minmax(0,1fr) 39px 39px;grid-template-rows:auto auto;gap:6px;border-radius:26px;
@@ -424,6 +424,8 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m:is(.u,.a,.bo
   }
   & table {width:100%;border-collapse:separate;border-spacing:0;white-space:normal}
   & :is(td,th) {padding:7px 9px;white-space:normal;text-align:start;vertical-align:top}
+  & .nda-fb {color:var(--msg-muted);font:inherit;font-size:13px;line-height:1.4;margin-top:6px}
+  & .nda-rt button {font-family:inherit;color:#77172d;background:#fff6ed}
   & :is(td:first-child,th,.nda-mc dt) {color:var(--msg-muted);font-weight:700}
   & tr+tr > * {border-top:1px solid #d5eeff2e}
   & .nda-mc {padding:10px}

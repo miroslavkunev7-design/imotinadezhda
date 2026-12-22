@@ -3,10 +3,11 @@ import Icon from "../Icon.jsx";
 import { Modal } from "../ui.jsx";
 import { ted } from "../../bridge.js";
 import { CloudComputer } from "../dot/Cloud.jsx";
+import { ONYX_NAME, REAL_GPT } from "../../lib/consts.js";
 import { markModelsStale } from "../../lib/ownModels.js";
 import "../../styles/connectors.css";
 
-// Плъгини → „Конектори“ (§24.2): истинските връзки на служителя – OpenAI · ChatGPT Pro кредити, Real Claude (Anthropic), Моята поща, Meta
+// Плъгини → „Конектори“ (§24.2): истинските връзки на служителя – OpenAI (ключ за снимки), Моята поща, Meta
 // (Facebook + Instagram), n8n, Telegram бот, MCP по линк, сайтове с вход (облачния браузър на Дот). Състоянието идва от сървъра при отваряне на
 // раздела или при „Провери“ – без таймери. Ключовете се въвеждат само в частните форми и не се връщат обратно.
 const call = async (a) => { try { return (await ted.connectors.call(a)) || { ok: false, error: "Няма отговор." }; } catch { return { ok: false, error: "Вътрешна грешка." }; } };
@@ -60,7 +61,7 @@ function Confirm({ text, okLabel, onYes, onClose }) {
   );
 }
 
-/* ---------- OpenAI · ChatGPT Pro кредити (api/_connectors.js → api/_openai.js) ---------- */
+/* ---------- OpenAI · ключ за снимки (api/_connectors.js → api/_openai.js) ---------- */
 const CREDITS = { ok: "има кредити", empty: "кредитите за месеца свършиха", none: "няма заявени API кредити", unknown: "кредитите не са проверени" };
 const oaiLine = (o) => [o.key, CREDITS[o.credits] || CREDITS.unknown].filter(Boolean).join(" · ");
 const oaiText = (o) => "Модели: " + ((o.models || []).join(", ") || "—") + ((o.image || []).length ? " · снимки: " + o.image[0] : "") + " · " + (CREDITS[o.credits] || CREDITS.unknown) + "." + (o.credits !== "ok" && o.note ? " " + o.note : "");
@@ -73,16 +74,16 @@ export function OaiModal({ change, onClose, onDone }) {
     if (!r.ok) return setErr(errText(r));
     markModelsStale();
     const o = r.openai || {};
-    onDone("Свързано · " + oaiText(o) + (o.credits === "ok" ? " Изберете модел от „Real GPT“ в менюто с модели." : ""), "", o.credits === "ok");
+    onDone("Свързано · " + oaiText(o) + (o.credits === "ok" ? " Снимките вече се правят с вашия ключ." : ""), "", o.credits === "ok");
   }
   return (
-    <Form title={change ? "Смени OpenAI ключа" : "Свържи OpenAI · ChatGPT Pro кредити"} onClose={onClose} onSubmit={submit} busy={busy} err={err} okLabel="Провери и свържи">
+    <Form title={change ? "Смени OpenAI ключа" : "Свържи OpenAI ключ за снимки"} onClose={onClose} onSubmit={submit} busy={busy} err={err} okLabel="Провери и свържи">
       <ol className="cn-steps" data-testid="conn-oai-howto">
         <li>Заявете API кредитите: в <b>ChatGPT → Settings → Billing</b> („API credits“) със същия имейл като абонамента Pro изберете API организацията и потвърдете. Абонаментът трябва да е платен поне 7 дни; първият месец е пропорционален, неизползваното не се прехвърля.</li>
         <li>В <b>platform.openai.com → API keys</b> (същата организация) натиснете „Create new secret key“ – ключ на проект <code>sk-proj-…</code>. Препоръка: срок на валидност и месечен лимит на разходите.</li>
         <li>Поставете ключа тук. Сървърът го проверява с истинска заявка към OpenAI и казва дали има кредити.</li>
       </ol>
-      <div className="info">Ключът е само ваш: пази се криптиран на сървъра, не се показва повече и не се пише в чата. Тед отговаря с него в своя чат и прави снимки – разговорите не влизат в историята на chatgpt.com и Тед не вижда паметта и проектите от ChatGPT.</div>
+      <div className="info">Ключът е само ваш: пази се криптиран на сървъра, не се показва повече и не се пише в чата. Служи за снимки: когато помолите Тед да направи или промени снимка, той ползва GPT Image с вашите кредити. В чата отговаря {ONYX_NAME} или избраният агент от n8n, не OpenAI.</div>
       <Fld id="cn-ok" label="OpenAI API ключ" hint="Пази се криптиран само на сървъра и не се показва повече."><input id="cn-ok" className="inp" type="password" autoComplete="new-password" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-proj-…" required /></Fld>
     </Form>
   );
@@ -397,25 +398,26 @@ export default function Connectors() {
       {L.error ? <div className="err" role="alert"><span>⚠️ {L.error}</span><button className="b" onClick={load}><Icon n="refresh" />Опитай пак</button></div> : null}
       <div className="ted-connection-list">
 
-        <Card id="openai" icon="sparkle" name="OpenAI · ChatGPT Pro кредити" s={oa} account={oaiLine(oa)}
-          desc="Вашият ChatGPT Pro направо в Тед: месечните API кредити ($100 при Pro 100) за отговори с GPT-6.2 и снимки с GPT Image – без пренасочване към ChatGPT."
+        <Card id="openai" icon="sparkle" name="OpenAI · ключ за снимки" s={oa} account={oaiLine(oa)}
+          desc={"За снимки: с вашия OpenAI ключ Тед прави и променя снимки с GPT Image (от API кредитите на ChatGPT Pro). В чата отговаря " + ONYX_NAME + " или агент от n8n."}
           acts={!oaOn ? <button className="b wine" onClick={() => setModal({ k: "oai" })} data-testid="conn-oai-connect">Свържи</button> : <>
             <button className="b" onClick={() => run("oai", "Проверявам ключа и кредитите в OpenAI…", { action: "check", id: "openai" }, (x) => ({ ok: x.openai.credits === "ok", text: (x.openai.credits === "ok" ? "Работи · " : "Ключът е валиден, но ") + oaiText(x.openai) })).then(load)} data-testid="conn-oai-check"><Icon n="refresh" />Провери</button>
             <button className="b" onClick={() => setModal({ k: "oai", change: true })} data-testid="conn-oai-change">Смени ключа</button>
-            <button className="b ghost" onClick={() => setAsk({ text: "Да прекъсна ли OpenAI? Ключът се изтрива от сървъра, а моделите „Вашият ChatGPT Pro (API)“ изчезват от менюто.", ok: "Прекъсни", fn: async () => { await run("oai", "Прекъсвам…", { action: "oai.disconnect" }, () => ({ text: "OpenAI е прекъснат – ключът е изтрит от сървъра." })); markModelsStale(); load(); } })} data-testid="conn-oai-disconnect">Прекъсни</button></>}>
+            <button className="b ghost" onClick={() => setAsk({ text: "Да прекъсна ли OpenAI? Ключът се изтрива от сървъра и снимките вече няма да се правят с него.", ok: "Прекъсни", fn: async () => { await run("oai", "Прекъсвам…", { action: "oai.disconnect" }, () => ({ text: "OpenAI е прекъснат – ключът е изтрит от сървъра." })); markModelsStale(); load(); } })} data-testid="conn-oai-disconnect">Прекъсни</button></>}>
           {oa.status === "connected" ? <div className={"cn-oai" + (oa.credits === "ok" ? "" : " warn")} data-testid="conn-oai-info"><span>{(oa.models || []).length ? "Модели: " + oa.models.join(", ") : "Моделите се показват след проверка"}</span>{(oa.image || []).length ? <span>Снимки: {oa.image[0]}</span> : null}{oa.credits !== "ok" ? <span className="cn-oai-w">{oa.note || CREDITS[oa.credits] || CREDITS.unknown}</span> : null}</div> : null}
           <Out r={out.oai} />
         </Card>
 
-        <Card id="anthropic" icon="sparkle" name="Anthropic · Real Claude" s={an} account={antLine(an)}
-          desc="Claude в чата на Тед с вашия API ключ от Claude Console – моделите, до които има достъп вашият ключ, със същите инструменти за CRM."
+        {/* Claude с личен ключ вече не се избира в чата: картата стои само при запазен ключ, за да може да се изтрие. */}
+        {REAL_GPT || anOn ? <Card id="anthropic" icon="sparkle" name={REAL_GPT ? "Anthropic · Real Claude" : "Anthropic · запазен ключ"} s={an} account={antLine(an)}
+          desc={REAL_GPT ? "Claude в чата на Тед с вашия API ключ от Claude Console – моделите, до които има достъп вашият ключ, със същите инструменти за CRM." : "Ключът вече не се ползва в чата на Тед. Можете да го прекъснете – изтрива се от сървъра."}
           acts={!anOn ? <button className="b wine" onClick={() => setModal({ k: "ant" })} data-testid="conn-ant-connect">Свържи</button> : <>
             <button className="b" onClick={() => run("ant", "Проверявам ключа и кредитите в Anthropic…", { action: "check", id: "anthropic" }, (x) => ({ ok: x.anthropic.credits === "ok", text: (x.anthropic.credits === "ok" ? "Работи · " : "Ключът е валиден, но ") + antText(x.anthropic) })).then(() => { markModelsStale(); load(); })} data-testid="conn-ant-check"><Icon n="refresh" />Провери</button>
-            <button className="b" onClick={() => setModal({ k: "ant", change: true })} data-testid="conn-ant-change">Смени ключа</button>
-            <button className="b ghost" onClick={() => setAsk({ text: "Да прекъсна ли Real Claude? Ключът се изтрива от сървъра, а моделите на Claude изчезват от менюто.", ok: "Прекъсни", fn: async () => { await run("ant", "Прекъсвам…", { action: "ant.disconnect" }, () => ({ text: "Real Claude е прекъснат – ключът е изтрит от сървъра." })); markModelsStale(); load(); } })} data-testid="conn-ant-disconnect">Прекъсни</button></>}>
+            {REAL_GPT ? <button className="b" onClick={() => setModal({ k: "ant", change: true })} data-testid="conn-ant-change">Смени ключа</button> : null}
+            <button className="b ghost" onClick={() => setAsk({ text: "Да прекъсна ли Claude? Ключът се изтрива от сървъра.", ok: "Прекъсни", fn: async () => { await run("ant", "Прекъсвам…", { action: "ant.disconnect" }, () => ({ text: "Claude е прекъснат – ключът е изтрит от сървъра." })); markModelsStale(); load(); } })} data-testid="conn-ant-disconnect">Прекъсни</button></>}>
           {an.status === "connected" ? <div className={"cn-oai" + (an.credits === "ok" ? "" : " warn")} data-testid="conn-ant-info"><span>{(an.models || []).length ? "Модели: " + an.models.join(", ") : "Моделите се показват след проверка"}</span>{an.credits !== "ok" ? <span className="cn-oai-w">{an.note || CREDITS[an.credits] || CREDITS.unknown}</span> : null}</div> : null}
           <Out r={out.ant} />
-        </Card>
+        </Card> : null}
 
         <Card id="email" icon="mail" name="Моята поща (Gmail, ABV…)" s={em} account={(em.account || "") + (em.provider ? " · " + em.provider : "")}
           desc={"Изпращане от вашата поща – Тед праща имейли с документи след вашето „Да“." + (em.agency ? " Без своя поща праща от общата поща на агенцията." : "")}
