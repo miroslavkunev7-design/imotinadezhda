@@ -553,5 +553,5 @@ sudo bash scripts/stage22-effort.sh --check      # какво има и какв
 sudo bash scripts/stage22-effort.sh              # изтегля около 34 GB, създава и мери
 sudo bash scripts/stage22-effort.sh --rollback   # маха новите модели и настройките
 
-.venv/bin/python scripts/bench.py                # секунди на всяко ниво
+/opt/onyx/.venv/bin/python scripts/bench.py       # секунди на всяко ниво
 ```

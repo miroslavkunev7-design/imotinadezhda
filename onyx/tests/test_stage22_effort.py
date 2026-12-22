@@ -835,3 +835,11 @@ def test_speed_test_tells_when_nothing_answers(settings, server, llm) -> None:
     server.installed[:] = []
     row = asyncio.run(bench.measure(settings, llm, get_level("basic"), False, "Правила"))
     assert row["cold"]["all"] is None and row["problems"][0] == "кратък отговор: моделът го няма на сървъра"
+
+
+def test_spoken_question_is_answered_at_the_chosen_level(studio, auth_header, server) -> None:
+    for level in ("basic", "ultra"):
+        sound = {"file": ("speech.wav", b"RIFF0000WAVE", "audio/wav")}
+        body = studio.post(f"/api/voice/converse?effort={level}", headers=auth_header, files=sound).json()
+        assert body["effort"]["id"] == level and body["reply"]
+    assert [item["model"] for item in server.talks] == ["onyx:basic", "onyx:ultra"]

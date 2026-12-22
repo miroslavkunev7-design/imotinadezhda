@@ -182,7 +182,7 @@ models() {
   if ((${#failed[@]})); then
     die "не са готови: $(printf '%s, ' "${failed[@]}" | sed 's/, $//'). Onyx ще отговаря с най-доброто, което е налично. Пусни скрипта пак."
   fi
-  log "готово. Onyx вижда новите модели до минута, без рестарт. Времена по нива: python scripts/bench.py"
+  log "готово. Onyx вижда новите модели до минута, без рестарт. Времена по нива: /opt/onyx/.venv/bin/python scripts/bench.py"
 }
 
 rollback() {

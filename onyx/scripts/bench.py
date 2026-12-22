@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """How long Onyx takes on every level: a short answer, a one-page translation and a picture.
 
-    cd /opt/onyx && .venv/bin/python scripts/bench.py                  every level
-    cd /opt/onyx && .venv/bin/python scripts/bench.py --levels basic,pro --no-image
+    /opt/onyx/.venv/bin/python scripts/bench.py                  every level
+    /opt/onyx/.venv/bin/python scripts/bench.py --levels basic,pro --no-image
 
 It works with the settings of the server and the models that are on it. A level whose model is missing is measured with
 the model that would answer instead of it, and the table says so. Nothing is saved in any conversation.
