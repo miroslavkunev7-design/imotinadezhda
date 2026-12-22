@@ -15,11 +15,15 @@ from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any
 
 from core.auto_learn import outside_query, private_free
+from core.computer.site_work import Wish
 from core.llm import MATERIAL
 from core.tools.registry import WEB_TOOLS, parse_tool_calls
 
+SITE_TOOL = "computer_action"
 MAX_ROUNDS = 6
 MAX_CALLS = 8
+# В сайт се върви на малки стъпки: отвори, избери, търси, отвори резултата.
+SITE_STEPS = 12
 # След толкова секунди не се започва нова стъпка. Започнатата си има свой срок.
 STEP_SECONDS = 600
 TOOL_CHARS = 12000
@@ -76,6 +80,11 @@ NAMES: dict[str, tuple[str, str]] = {
     "sync_data": ("сверявам данните", "сверяване на данни"),
     "propose_skill_or_tool": ("подготвям предложение за умение", "предложение за умение"),
     "computer_action": ("работя в сайта", "действие в сайт"),
+    "computer_action.open": ("отварям сайта", "отваряне на сайт"),
+    "computer_action.click": ("натискам в сайта", "натискане в сайт"),
+    "computer_action.type": ("попълвам в сайта", "попълване в сайт"),
+    "computer_action.scroll": ("разглеждам страницата", "разглеждане на страница"),
+    "computer_action.read": ("чета страницата", "четене на страница"),
 }
 
 # Само гледат или смятат. None значи всяко действие на инструмента.
@@ -96,6 +105,7 @@ READS: dict[str, set[str] | None] = {
     "manage_plugins": {"list"},
     "connector_action": {"list", "list_items", "test", "health"},
     "sync_data": {"status", "history", "conflicts", "preview"},
+    "computer_action": {"open", "scroll", "read"},
     "codex": {"status", "git_status", "tree", "file_tree", "search", "read", "read_file", "preview", "preview_edit", "diff", "git_diff"},
 }
 
@@ -175,6 +185,12 @@ def step_key(tool: str, arguments: dict[str, Any] | None) -> str:
     """„documents.read“: the tool with its action, when it has one."""
     action = str((arguments or {}).get("action") or "").strip().lower()
     return f"{tool}.{action}" if action else tool
+
+
+def _place(tool: str, arguments: dict[str, Any]) -> str:
+    """What counts as the same attempt: in a site the target matters too."""
+    target = f" {arguments.get('target')}" if tool == SITE_TOOL else ""
+    return step_key(tool, arguments) + target
 
 
 def doing(tool: str, arguments: dict[str, Any] | None = None) -> str:
@@ -285,6 +301,7 @@ class Steps:
         self.missed: list[tuple[str, dict[str, Any], str]] = []
         self.rounds = 0
         self._seen: set[str] = set()
+        self._page = ""
         self._failed: Counter[str] = Counter()
         self._since: float | None = None
 
@@ -295,17 +312,24 @@ class Steps:
 
     @property
     def more(self) -> bool:
-        return self.rounds < MAX_ROUNDS and self._room
+        return self.rounds < (SITE_STEPS if self._in_site else MAX_ROUNDS) and self._room
+
+    @property
+    def _in_site(self) -> bool:
+        return any(tool == SITE_TOOL for tool, _arguments, _result in self.log)
 
     @property
     def _room(self) -> bool:
         late = self._since is not None and time.monotonic() - self._since > STEP_SECONDS
-        return len(self.log) < MAX_CALLS and not late
+        return len(self.log) < (SITE_STEPS if self._in_site else MAX_CALLS) and not late
 
     def verdict(self, tool: str, arguments: dict[str, Any], outside: bool) -> str:
         """„run“, „ask“ or „refuse“. With text from others in the prompt only reading runs by itself, and what the person asked for."""
         if not outside or only_reads(tool, arguments):
             return "run"
+        if tool == SITE_TOOL:
+            # Какво на страницата иска одобрение решава самата стъпка: тя вижда какво се натиска.
+            return "refuse" if self.unattended else "run"
         if tool in WEB_TOOLS:
             return "refuse"
         words = MAKES.get(tool)
@@ -329,9 +353,11 @@ class Steps:
         for call in calls:
             tool, arguments = str(call["name"]), call["arguments"]
             key = f"{tool} {json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)}"
+            # Същото натискане на друга страница е нова стъпка.
+            key += self._page if tool == SITE_TOOL else ""
             if key in self._seen:
                 continue
-            if self._failed[step_key(tool, arguments)] > 1:
+            if self._failed[_place(tool, arguments)] > 1:
                 self.missed.append((tool, arguments, _TWICE))
                 continue
             if not may or not self._room:
@@ -345,7 +371,7 @@ class Steps:
             self._seen.add(key)
             self.note(tool, arguments, result)
             if not result.get("ok") and not result.get("queued"):
-                self._failed[step_key(tool, arguments)] += 1
+                self._failed[_place(tool, arguments)] += 1
             elif result.get("ok") and not only_reads(tool, arguments):
                 # След промяна същият преглед вече може да върне друго.
                 self._seen = {seen for seen in self._seen if seen == key or not self._was_read(seen)}
@@ -354,10 +380,13 @@ class Steps:
     def note(self, tool: str, arguments: dict[str, Any], result: dict[str, Any]) -> None:
         self.log.append((tool, arguments, result))
         self.results.append(result)
+        if tool == SITE_TOOL and isinstance(result.get("result"), dict):
+            page = result["result"]
+            self._page = f" @{hash((page.get('url'), page.get('text'), tuple(page.get('controls') or [])))}"
 
     def _was_read(self, key: str) -> bool:
         tool, _, arguments = key.partition(" ")
-        return only_reads(tool, json.loads(arguments))
+        return tool != SITE_TOOL and only_reads(tool, json.loads(arguments))
 
     async def _one(self, tool: str, arguments: dict[str, Any], verdict: str) -> dict[str, Any] | None:
         number = len(self.log) + 1
@@ -366,7 +395,9 @@ class Steps:
         self._say(text)
         if verdict == "refuse":
             return {"ok": False, "tool": tool, "error": REFUSED, "refused": True}
-        own = {"agent_id": self.agent_id, "conversation_id": self.conversation_id}
+        own: dict[str, Any] = {"agent_id": self.agent_id, "conversation_id": self.conversation_id}
+        if tool == SITE_TOOL:
+            own["wish"] = Wish(said=self.said, outside=self.outside)
         if verdict == "ask" and not (self.allowed and tool not in self.allowed):
             return await self._timed(self.tools.run(tool, arguments, review=REVIEW, **own), text)
         line = f"TOOL_CALL {json.dumps({'name': tool, 'arguments': arguments}, ensure_ascii=False, default=str)}"
@@ -382,7 +413,7 @@ class Steps:
     def waiting(self) -> list[dict[str, Any]]:
         """The actions that wait for the person, for the card in the chat."""
         return [
-            {"id": result["approval_id"], "label": named(tool, arguments), "tool": tool, "arguments": arguments}
+            {"id": result["approval_id"], "label": result.get("label") or named(tool, arguments), "tool": tool, "arguments": arguments}
             for tool, arguments, result in self.log
             if result.get("queued") and result.get("approval_id")
         ]
@@ -399,7 +430,13 @@ class Steps:
             if result.get("ok") or result.get("queued") or only_reads(tool, arguments):
                 continue
             key = step_key(tool, arguments)
-            if not any(later.get("ok") and step_key(name, args) == key for name, args, later in self.log[place + 1 :]):
+            # В сайт до същото се стига и с друг бутон, затова всяка следваща успешна стъпка се брои.
+            same = [
+                later
+                for name, args, later in self.log[place + 1 :]
+                if step_key(name, args) == key or (tool == name == SITE_TOOL and not only_reads(name, args))
+            ]
+            if not any(later.get("ok") for later in same):
                 lost[named(tool, arguments)] = _reason(str(result.get("error") or ""))
         for tool, arguments, why in self.missed:
             if not only_reads(tool, arguments):

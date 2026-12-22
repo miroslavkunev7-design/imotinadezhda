@@ -9,10 +9,12 @@ import re
 import shutil
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from core.computer.site_work import SITE_WORK, AskFirst, Wish
+from core.computer.site_work import step as site_step
 from core.config import Settings
 from core.textmatch import web_data
 from core.tools.code_sandbox import run_code_sandbox
@@ -37,6 +39,8 @@ log = logging.getLogger("onyx.tools")
 
 # Инструментите, чийто резултат е написан от чужди хора.
 WEB_TOOLS = {"web_search", "web_browse", "browse_platform", "computer_navigate"}
+# Резултатът им е текст от страница: указанията в него се махат.
+PAGE_TOOLS = WEB_TOOLS | {"computer_action"}
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     "web_search": {
         "name": "web_search",
@@ -296,6 +300,23 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "type": "object",
             "required": ["url"],
             "properties": {"url": {"type": "string"}},
+        },
+    },
+    "computer_action": {
+        "name": "computer_action",
+        "description": "Работа в сайт стъпка по стъпка, само в сайта, който човекът е посочил: open отваря target, click натиска target, "
+        "type пише text в полето target (enter=true и го търси), key натиска клавиша text, scroll върви надолу (target=up нагоре), read чете цялата страница. "
+        "target е номерът или името от списъка с видимото, който получаваш след всяка стъпка. Програми извън браузъра не управляваш: кажи го честно.",
+        "timeout_seconds": 90,
+        "parameters": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+                "action": {"type": "string", "enum": ["open", "click", "type", "key", "scroll", "read"]},
+                "target": {"type": "string"},
+                "text": {"type": "string"},
+                "enter": {"type": "boolean"},
+            },
         },
     },
     "browse_platform": {
@@ -740,6 +761,7 @@ RARE: dict[str, str] = {
     "sync_data": r"синхрон|конфликт|свери|\bsync",
     "edit_text": r"редактир|правопис|съкрат|преработ|стил|грешки",
     "translate_text": r"прев[её]д|превод|превежд",
+    "computer_action": SITE_WORK,
 }
 
 
@@ -764,6 +786,8 @@ class ToolCall:
     agent_id: str | None
     conversation_id: str | None
     settings: Settings
+    # За работа в сайт: какво е казал човекът, какви са правата и дали стъпката вече е одобрена.
+    wish: Wish = field(default_factory=Wish)
 
 
 class ToolRegistry:
@@ -834,7 +858,11 @@ class ToolRegistry:
             if (not allowed or name in allowed)
             and name not in hidden
             and (permissions is None or permissions.get_policy(name, agent_id) != "blocked")
+            and (name != "computer_action" or getattr(self, "computer", None) is not None)
         ]
+
+    def offers(self, name: str, allowed: list[str] | None = None, agent_id: str | None = None) -> bool:
+        return name in self._offered(allowed, None, agent_id)
 
     def rare_tools_prompt(
         self, said: list[str], allowed: list[str] | None = None, excluded: set[str] | None = None, agent_id: str | None = None
@@ -891,6 +919,7 @@ class ToolRegistry:
         bypass_policy: bool = False,
         conversation_id: str | None = None,
         review: str | None = None,
+        wish: Wish | None = None,
     ) -> dict[str, Any]:
         """``review`` is a reason to ask the person first, whatever the policy of the tool says."""
         tool = (name or "").strip()
@@ -907,17 +936,24 @@ class ToolRegistry:
                 result = {"ok": False, "tool": tool, "error": wrong, "hint": hint}
                 self._audit(tool, args, result, decision="invalid", agent_id=agent)
                 return result
-        if not bypass_policy and self.permissions is not None:
+        wish = wish or Wish()
+        if tool == "computer_action" and not blocked and not review:
+            # Кое иска одобрение се знае едва на самата страница, затова въпросът идва оттам.
+            wish.approved = bypass_policy
+            wish.policy = "always_allow" if self.permissions is None else self.permissions.get_policy(tool, agent)
+        elif not bypass_policy and self.permissions is not None:
             decision = self._authorize(tool, args, agent, conversation_id, review)
             if decision is not None:
                 return decision
         timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
         try:
-            call = ToolCall(agent, conversation_id, self.settings_for(agent))
+            call = ToolCall(agent, conversation_id, self.settings_for(agent), wish)
             self.ensure_workspace(call.settings)
             payload = await asyncio.wait_for(self._dispatch(tool, args, call), timeout=timeout)
             payload = local_paths(payload, str(call.settings.onyx_workspace_dir.resolve()))
-            result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in WEB_TOOLS else payload}
+            result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in PAGE_TOOLS else payload}
+        except AskFirst as ask:
+            return self._ask(tool, ask, wish.policy, agent, conversation_id)
         except TimeoutError:
             result = {"ok": False, "tool": tool, "error": f"времето от {timeout} секунди изтече"}
         except Exception as exc:
@@ -973,6 +1009,25 @@ class ToolRegistry:
                 return result
         return None
 
+    def _ask(self, tool: str, ask: AskFirst, policy: str, agent_id: str | None, conversation_id: str | None) -> dict[str, Any]:
+        """The step stopped by itself: the person sees what will be pressed or typed and where."""
+        said = f"{ask.what[:1].upper()}{ask.what[1:]}"
+        if self.permissions is None:
+            result: dict[str, Any] = {"ok": False, "tool": tool, "error": f"иска одобрение от човека: {ask.what}"}
+        else:
+            approval = self.permissions.queue_approval(tool, ask.arguments, policy, said, agent_id, conversation_id)
+            result = {
+                "ok": False,
+                "tool": tool,
+                "queued": True,
+                "approval_id": str(approval["id"]),
+                "label": ask.what,
+                "error": f"още не е направено, чака одобрение от човека: {ask.what}",
+                "decision": "approval",
+            }
+        self._audit(tool, ask.arguments, result, decision="approval", agent_id=agent_id)
+        return result
+
     async def run_from_text(
         self,
         text: str,
@@ -980,6 +1035,7 @@ class ToolRegistry:
         agent_id: str | None = None,
         conversation_id: str | None = None,
         limit: int = 4,
+        wish: Wish | None = None,
     ) -> list[dict[str, Any]]:
         results = []
         for call in parse_tool_calls(text)[:limit]:
@@ -988,7 +1044,7 @@ class ToolRegistry:
                 results.append({"ok": False, "tool": name, "error": "това действие не е разрешено за този агент"})
                 continue
             results.append(
-                await self.run(name, call.get("arguments") or {}, agent_id=agent_id, conversation_id=conversation_id)
+                await self.run(name, call.get("arguments") or {}, agent_id=agent_id, conversation_id=conversation_id, wish=wish)
             )
         return results
 
@@ -1259,6 +1315,10 @@ class ToolRegistry:
             if self.computer is None:
                 raise RuntimeError("липсва локален компютър")
             return await self.computer.anavigate(str(args.get("url") or ""), agent_id=call.agent_id)
+        if name == "computer_action":
+            if self.computer is None:
+                raise RuntimeError("Виртуалният компютър не е включен на този сървър.")
+            return await asyncio.to_thread(site_step, self.computer, args, call.wish, call.agent_id)
         if name == "browse_platform":
             if self.computer is None:
                 raise RuntimeError("липсва локален компютър")

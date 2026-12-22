@@ -768,6 +768,8 @@ def create_app(
     @app.post("/api/computer/action", dependencies=[Depends(require_auth)])
     async def computer_action(body: dict[str, Any]) -> dict[str, Any]:
         own, _private = agent_scope(body.get("agent_id"))
+        if str(body.get("action")) in {"click", "type_text", "press_key"} and permissions.get_policy("computer_action", own) == "blocked":
+            raise HTTPException(status_code=403, detail="Работата в сайтове е забранена за този агент. Разреши я в правата му.")
         try:
             return await computer.aaction(str(body.get("action") or ""), body, agent_id=own)
         except (SSRFError, ComputerError) as exc:

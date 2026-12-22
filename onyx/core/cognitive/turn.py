@@ -39,7 +39,7 @@ from core.brain import StreamFilter, clean_reply, now_line, research_query, soun
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
-from core.cognitive.steps import DO_OR_SAY, MAX_ROUNDS, NOTHING_DONE, Steps, brief as _brief, material as tools_material, named
+from core.cognitive.steps import DO_OR_SAY, NOTHING_DONE, SITE_STEPS, SITE_TOOL, Steps, brief as _brief, material as tools_material, named
 from core.cognitive.subtasks import (
     PlanCard,
     PlanError,
@@ -62,7 +62,8 @@ from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
-from core.tools.registry import WEB_TOOLS
+from core.computer.site_work import IN_SITE, site_order
+from core.tools.registry import PAGE_TOOLS
 
 log = logging.getLogger("onyx.turn")
 
@@ -171,7 +172,7 @@ class Turn:
 
     @property
     def web_in_prompt(self) -> bool:
-        used = any(item.get("tool") in WEB_TOOLS and item.get("ok") for item in self.tool_results)
+        used = any(item.get("tool") in PAGE_TOOLS and item.get("ok") for item in self.tool_results)
         return self.untrusted or self.page_text or bool(self.pages) or used
 
     @property
@@ -296,7 +297,7 @@ class ChatEngine:
         if not session or not agent or str(session.get("agent_id") or agent["id"]) != str(agent["id"]):
             return False
         tool, arguments = str(approval["tool_name"]), dict(approval.get("arguments") or {})
-        name = named(tool, arguments)
+        name = str((arguments.get("asked") if tool == SITE_TOOL else "") or named(tool, arguments))
         if result is None:
             self.db.add_message(session["id"], "assistant", f"Добре, не го правя: {name}. Кажи ми, ако искаш да стане по друг начин.")
             if self.tasks:
@@ -660,6 +661,10 @@ class ChatEngine:
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
         if self.tasks and turn.agent_id and not turn.routine and (doings := self.tasks.context(turn.agent_id, turn.message)):
             turn.blocks.append(doings)
+        if site_order(turn.message) and self.tools.offers(SITE_TOOL, turn.allowed, turn.agent_id or None):
+            # „Отвори imot.bg и избери София“ се прави на място, а не се търси в мрежата.
+            turn.blocks.append(IN_SITE)
+            return
         turn.params = await self._parameters(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
@@ -999,7 +1004,7 @@ class ChatEngine:
 
     async def _write(self, turn: Turn, emit: Emit, replace: bool = False) -> None:
         steps = self._steps(turn, emit)
-        for _round in range(MAX_ROUNDS + 4):
+        for _round in range(SITE_STEPS + 4):
             if turn.partial and not replace:
                 # Започнатият текст отпада: след проверката или инструмента отговорът се пише наново.
                 turn.partial = ""

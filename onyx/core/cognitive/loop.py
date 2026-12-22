@@ -6,7 +6,7 @@ import inspect
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from core.cognitive.steps import MAX_ROUNDS, Steps, material, tool_lines
+from core.cognitive.steps import SITE_STEPS, Steps, material, tool_lines
 from core.llm import MATERIAL
 from core.reasoning import reflect_material
 
@@ -61,7 +61,7 @@ class PlanActReflectLoop:
         facts: list[dict[str, str]] = []
         draft = ""
         text = plan
-        for _round in range(MAX_ROUNDS + 1):
+        for _round in range(SITE_STEPS + 1):
             try:
                 # Планът е без думи от мрежата, черновата вече може да ги е видяла.
                 acted = bool(steps) and await steps.act(text, outside=bool(plan_messages) and text is not plan)

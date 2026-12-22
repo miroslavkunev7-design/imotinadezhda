@@ -28,6 +28,8 @@ from uuid import uuid4
 import psutil
 
 from core.computer.guards import BLOCK_KINDS, NetworkGuard, Resolver, block_info, detect_block
+from core.computer.look import CONTROL_JS, FOCUSED_JS, LOOK_JS, MAX_CONTROLS, PAGE_TEXT, SCREEN_TEXT
+from core.computer.site import ComputerError, site_of
 from core.computer.ssrf import assert_computer_url
 from core.config import Settings, get_settings
 from core.tools.ssrf import SSRFError
@@ -67,24 +69,24 @@ _PROFILE_ARG = "--user-data-dir="
 _PROFILE_PREFIX = "playwright_chromiumdev_profile-"
 
 FLAT_FIELDS = ("price", "currency", "make", "model", "year", "mileage")
-ACTIONS = ("click", "type_text", "press_key", "scroll", "screenshot", "extract_page")
+ACTIONS = ("click", "type_text", "press_key", "scroll", "back", "screenshot", "extract_page")
+# Стъпката на агента и името ѝ в историята на компютъра.
+STEPS = {"click": "click", "type": "type_text", "key": "press_key"}
+# Толкова чака страницата, докато човекът реши за натискане, за което е попитан.
+HOLD_SECONDS = 1800
 
 STOPPED = "Виртуалният компютър беше спрян."
 OUT_OF_TIME = "Времето за тази задача изтече."
 UNKNOWN_SITE = "Адресът на сайта не беше намерен. Провери дали линкът е изписан вярно."
 NO_PAGE = "Няма отворена страница. Първо отвори адрес."
+CHANGED = "Страницата се е променила и това вече не е на нея. Погледни я пак."
+
+# Какво ще се направи, както го казва страницата в този миг. Отказът и въпросът към човека идват като ComputerError.
+Allow = Callable[[str, dict[str, Any] | None, str], None]
 
 
 def browser_env() -> dict[str, str]:
     return {name: value for name, value in os.environ.items() if _BROWSER_ENV.match(name)}
-
-
-class ComputerError(RuntimeError):
-    """Message in plain Bulgarian; `kind` is a block kind when the site is the cause."""
-
-    def __init__(self, message: str, kind: str | None = None) -> None:
-        super().__init__(message)
-        self.kind = kind
 
 
 class _UnknownSite(ComputerError):
@@ -139,6 +141,19 @@ class FakeDriver:
 
     def scroll(self, dy: int) -> dict[str, Any]:
         return {"scrolled": dy}
+
+    def back(self) -> dict[str, Any]:
+        return {"url": self.url, "title": self.title}
+
+    def click_at(self, x: int, y: int) -> dict[str, Any]:
+        return {"clicked": f"{x}, {y}"}
+
+    def look(self, whole: bool = False) -> dict[str, Any]:
+        return {"url": self.url, "title": self.title, "text": self.text, "controls": [], "more": 0, "at_end": True}
+
+    def operate(self, step: str, target: str, text: str, allow: Allow) -> dict[str, Any]:
+        allow(step, {"kind": "button" if step == "click" else "field", "name": target, "form": None, "sends": False}, self.url)
+        return {"clicked": target} if step == "click" else {"typed": text, "selector": target} if step == "type" else {"key": text}
 
     def screenshot(self, path: Path) -> Path:
         path.write_bytes(
@@ -325,6 +340,9 @@ class PlaywrightDriver:
         # Frames that asked for a new address and have no answer yet.
         self._awaiting: set[Any] = set()
         self._cookie_choice: str | None = None
+        # Елементите от последния поглед по номер и тези, за които човекът е попитан.
+        self._seen: list[Any] = []
+        self._held: dict[str, Any] = {}
         _LIVE_DRIVERS.add(self)
 
     @property
@@ -351,8 +369,26 @@ class PlaywrightDriver:
     def scroll(self, dy: int) -> dict[str, Any]:
         return self._call(self._do_scroll, dy, soft=6)
 
+    def back(self) -> dict[str, Any]:
+        return self._call(self._do_back, soft=16)
+
+    def click_at(self, x: int, y: int) -> dict[str, Any]:
+        """Where a person pressed on the picture."""
+        return self._call(self._do_click_at, x, y, soft=16)
+
+    def look(self, whole: bool = False) -> dict[str, Any]:
+        """What is on the screen now: its text and the numbered controls. ``whole`` reads the text of the entire page."""
+        return self._call(self._do_look, whole, soft=10)
+
+    def operate(self, step: str, target: str, text: str, allow: Allow) -> dict[str, Any]:
+        """One step an agent takes: ``allow`` sees what the target is at that very moment and may stop it."""
+        return self._call(self._do_operate, step, target, text, allow, soft=20)
+
     def screenshot(self, path: Path) -> Path:
         return self._call(self._do_screenshot, Path(path), soft=8)
+
+    def leave(self) -> None:
+        self._call(lambda _budget: self._leave_page(), soft=4)
 
     def extract_page(self) -> dict[str, Any]:
         page = self._call(self._do_extract, soft=12)
@@ -811,8 +847,6 @@ class PlaywrightDriver:
         return {**self._page_info(), "navigated": moved}
 
     def _do_click(self, budget: float, selector: str) -> dict[str, Any]:
-        from playwright.sync_api import Error
-
         self._need_page()
         page = self._page
         target = self._find(
@@ -829,6 +863,11 @@ class PlaywrightDriver:
             lambda: page.get_by_text(selector, exact=True),
             lambda: page.get_by_text(selector),
         )
+        return self._press_on(target, selector)
+
+    def _press_on(self, target: Any, name: str) -> dict[str, Any]:
+        from playwright.sync_api import Error
+
         self._begin()
         pages = list(self._context.pages)
         try:
@@ -837,13 +876,101 @@ class PlaywrightDriver:
         except Error as exc:
             self._raise_if_gone(exc)
             raise ComputerError(
-                f"Намерих „{selector}“, но не може да се натисне. Вероятно друг прозорец на страницата го закрива."
+                f"Намерих „{name}“, но не може да се натисне. Вероятно друг прозорец на страницата го закрива."
             ) from exc
-        return {"clicked": selector, **self._after_input(pages)}
+        return {"clicked": name, **self._after_input(pages)}
 
-    def _do_type(self, budget: float, selector: str, text: str) -> dict[str, Any]:
+    def _do_click_at(self, budget: float, x: int, y: int) -> dict[str, Any]:
+        self._need_page()
+        if not (0 <= x < VIEWPORT["width"] and 0 <= y < VIEWPORT["height"]):
+            raise ComputerError("Мястото е извън екрана на страницата.")
+        self._begin()
+        pages = list(self._context.pages)
+        element = self._page.evaluate_handle("([x, y]) => document.elementFromPoint(x, y)", [x, y]).as_element()
+        name = ((element and element.evaluate(CONTROL_JS)) or {}).get("name")
+        self._page.mouse.click(x, y)
+        return {"clicked": name or f"{x}, {y}", **self._after_input(pages)}
+
+    def _do_back(self, budget: float) -> dict[str, Any]:
         from playwright.sync_api import Error
 
+        self._need_page()
+        self._begin()
+        before = self._page.url
+        with suppress(Error):
+            self._page.go_back(wait_until="commit", timeout=8000)
+        if self._page.url in {"about:blank", before}:
+            if self._page.url != before:
+                self._page.go_forward(wait_until="commit", timeout=8000)
+            raise ComputerError("Няма предишна страница.")
+        self._settle(time.monotonic() + 4)
+        self._check_landing()
+        return {**self._page_info(), "navigated": True}
+
+    def _do_look(self, budget: float, whole: bool) -> dict[str, Any]:
+        self._need_page()
+        self._await_answer(5)
+        self._check_landing()
+        self._evaluate("() => document.readyState")
+        found = self._page.evaluate_handle(LOOK_JS, [MAX_CONTROLS, PAGE_TEXT if whole else SCREEN_TEXT, whole])
+        page = found.get_property("page").json_value()
+        elements = found.get_property("els")
+        self._seen = [elements.get_property(str(place)).as_element() for place in range(len(page["controls"]))]
+        return {"url": self._page.url, "title": self._page.title(), **page}
+
+    def _do_operate(self, budget: float, step: str, target: str, text: str, allow: Allow) -> dict[str, Any]:
+        from playwright.sync_api import Error
+
+        self._need_page()
+        element = self._target(target, budget) if target or step != "key" else self._focused()
+        facts = None
+        if element:
+            with suppress(Error):
+                facts = element.evaluate(CONTROL_JS)
+            if facts is None:
+                raise ComputerError(CHANGED)
+        try:
+            allow(step, facts, self._page.url)
+        except ComputerError as exc:
+            if element and getattr(exc, "token", None):
+                self._held = dict([*self._held.items(), (exc.token, element)][-5:])
+            raise
+        name = (facts or {}).get("name") or target
+        if step == "click":
+            return self._press_on(element, name)
+        if step == "type":
+            return self._fill(element, name, text)
+        if element:
+            element.focus()
+        return self._do_press(budget, text)
+
+    def _target(self, wanted: str, budget: float) -> Any:
+        """A number from the last look, something a person was asked about, or visible words."""
+        if wanted in self._held:
+            return self._held[wanted]
+        if wanted.isdigit():
+            place = int(wanted) - 1
+            if 0 <= place < len(self._seen):
+                return self._seen[place]
+            raise ComputerError(f"На страницата няма номер {wanted}. Погледни я пак.")
+        page = self._page
+        found = self._find(
+            f"„{wanted}“",
+            budget,
+            lambda: page.get_by_label(wanted),
+            lambda: page.get_by_placeholder(wanted),
+            *(
+                lambda role=role: page.get_by_role(role, name=wanted)
+                for role in ("button", "link", "searchbox", "textbox", "combobox", "tab", "menuitem", "checkbox", "radio")
+            ),
+            lambda: page.get_by_text(wanted, exact=True),
+        )
+        return found.element_handle(timeout=2000)
+
+    def _focused(self) -> Any:
+        return self._page.evaluate_handle(FOCUSED_JS).as_element()
+
+    def _do_type(self, budget: float, selector: str, text: str) -> dict[str, Any]:
         self._need_page()
         page = self._page
         wanted = selector.strip()
@@ -861,7 +988,11 @@ class PlaywrightDriver:
                 lambda: page.get_by_role("combobox", name=wanted),
                 lambda: page.locator(f'[name="{quoted}"]').and_(page.locator(_EDITABLE)),
             ]
-        target = self._find(f"поле „{wanted}“" if wanted else "поле за писане", budget, *ways)
+        return self._fill(self._find(f"поле „{wanted}“" if wanted else "поле за писане", budget, *ways), selector, text)
+
+    def _fill(self, target: Any, name: str, text: str) -> dict[str, Any]:
+        from playwright.sync_api import Error
+
         try:
             kind = target.evaluate("el => el.tagName === 'SELECT' ? 'select' : (el.type || '')")
             if kind == "select":
@@ -871,7 +1002,7 @@ class PlaywrightDriver:
         except Error as exc:
             self._raise_if_gone(exc)
             raise ComputerError("В това поле не може да се въведе този текст.") from exc
-        return {"typed": "••••" if kind == "password" else text, "selector": selector}
+        return {"typed": "••••" if kind == "password" else text, "selector": name}
 
     def _find(self, wanted: str, budget: float, *ways: Callable[[], Any]) -> Any:
         from playwright.sync_api import Error
@@ -1038,6 +1169,9 @@ class _Session:
     last_used: float = field(default_factory=time.time)
     closed: bool = False
     stopped: bool = False
+    # Сайтовете на отворения адрес: по тях агентът може да върви сам.
+    sites: set[str] = field(default_factory=set)
+    held_until: float = 0.0
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -1142,6 +1276,19 @@ class ComputerRuntime:
             raise ComputerError(f"непознато действие: {name}")
         return self._work(agent_id, ACTION_TIMEOUT_S, lambda turn: self._act(turn, name, args), retry=False)
 
+    def step(self, name: str, args: dict[str, Any], allow: Allow, *, agent_id: str | None = None) -> dict[str, Any]:
+        """One step the agent takes by itself, followed by a look at the page. ``allow`` decides just before it."""
+        if name == "open":
+            allow("open", None, str(args["target"]))
+            safe = self._check_url(str(args["target"]), agent_id)
+            return self._work(agent_id, NAVIGATE_TIMEOUT_S, lambda turn: self._step(turn, name, {**args, "target": safe}, allow))
+        return self._work(agent_id, NAVIGATE_TIMEOUT_S, lambda turn: self._step(turn, name, args, allow), retry=False)
+
+    def open_sites(self, agent_id: str | None = None) -> set[str]:
+        """The sites of the page now open for this agent."""
+        with self._lock:
+            return next((set(row.sites) for row in self.sessions.values() if row.key == _key(agent_id) and not row.closed), set())
+
     def browse_platform(self, url: str, steps: int = 3, *, agent_id: str | None = None) -> dict[str, Any]:
         """Open a page and read it while scrolling. A page that refuses is a result, not an error."""
         try:
@@ -1185,7 +1332,7 @@ class ComputerRuntime:
         limit = float(getattr(self.settings, "onyx_computer_idle_seconds", 600))
         moment = time.time() if now is None else now
         with self._lock:
-            idle = [s for s in self.sessions.values() if not s.leases and moment - s.last_used >= limit]
+            idle = [s for s in self.sessions.values() if not s.leases and moment - s.last_used >= limit and moment >= s.held_until]
             for session in idle:
                 self._detach(session)
         for session in idle:
@@ -1387,6 +1534,7 @@ class ComputerRuntime:
         with self._lock:
             session.url = result.get("url") or url
             session.title = result.get("title") or None
+            session.sites = {site_of(url), site_of(session.url)}
             state.blocked = block
             state.last_error = None
             state.updated_at = time.time()
@@ -1419,10 +1567,63 @@ class ComputerRuntime:
                 fields = _block_fields(state.blocked)
             session.url = result.get("url") or session.url
             session.title = result.get("title") or session.title
+            if moved:
+                # Тук натиска човекът: където отиде, там може да го последва и агентът.
+                session.sites.add(site_of(session.url or ""))
             state.last_error = None
         shot = result.get("screenshot") or self._shot(turn)
         self._record(state, name, {**result, "screenshot": shot, **fields})
         return {"ok": True, "session_id": session.id, **result, "screenshot": shot, **fields}
+
+    def _step(self, turn: _Turn, name: str, args: dict[str, Any], allow: Allow) -> dict[str, Any]:
+        session, target, text = turn.session, str(args.get("target") or ""), str(args.get("text") or "")
+        done: dict[str, Any] = {}
+        if name == "open":
+            done = self._open(turn, target)
+        elif name == "scroll":
+            done = self._act(turn, "scroll", {"dy": -700 if target == "up" else 700})
+        elif name in STEPS:
+            try:
+                done = self._drive(turn, lambda driver: driver.operate(name, target, text, allow), reserve=8)
+            except (ComputerError, SSRFError) as exc:
+                if getattr(exc, "token", None):
+                    session.held_until = time.time() + HOLD_SECONDS
+                else:
+                    self._fail(turn, STEPS[name], exc, {})
+                raise
+            done |= self._after_step(turn, STEPS[name], done)
+        if done.get("blocked"):
+            raise ComputerError(str(done["message"]), kind=str(done["block_kind"]))
+        self._stay(turn)
+        page = self._drive(turn, lambda driver: driver.look(whole=name == "read"), reserve=2)
+        return {**page, **{key: done[key] for key in ("clicked", "typed", "selector", "key", "screenshot") if key in done}}
+
+    def _after_step(self, turn: _Turn, name: str, result: dict[str, Any]) -> dict[str, Any]:
+        """Remember where the step has led, with a picture, as for every other action."""
+        state, session = turn.state, turn.session
+        probe, moved = result.pop("probe", None), result.pop("navigated", False)
+        with self._lock:
+            if moved and probe is not None:
+                state.blocked = detect_block(result.get("status"), result.get("title"), probe.get("text"), probe.get("html_len"))
+            session.url = result.get("url") or session.url
+            session.title = result.get("title") or session.title
+            state.last_error = None
+        rest = {"screenshot": self._shot(turn), **(_block_fields(state.blocked) if moved else {})}
+        self._record(state, name, {**result, **rest})
+        return rest
+
+    def _stay(self, turn: _Turn) -> None:
+        """The agent works only in the site it was sent to. Sent elsewhere by the page, it leaves and says so."""
+        session = turn.session
+        landed = site_of(session.url or "")
+        if not session.sites or landed in session.sites:
+            return
+        with self._lock:
+            session.url = session.title = None
+            session.sites = set()
+        with suppress(ComputerError, SSRFError):
+            self._drive(turn, lambda driver: driver.leave() if hasattr(driver, "leave") else None)
+        raise ComputerError(f"Страницата препрати към друг сайт ({landed}), затова спрях. За да продължа там, човекът трябва сам да даде адреса.")
 
     def _browse(self, turn: _Turn, safe: str, limit: int) -> dict[str, Any]:
         extracted: list[dict[str, Any]] = []
@@ -1558,6 +1759,14 @@ def _close_driver(session: _Session) -> None:
 
 
 def _dispatch(driver: Any, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name == "back":
+        return driver.back()
+    if name == "click" and args.get("x") is not None and args.get("y") is not None:
+        try:
+            place = int(args["x"]), int(args["y"])
+        except (TypeError, ValueError) as exc:
+            raise ComputerError("Мястото на екрана се дава с две цели числа.") from exc
+        return driver.click_at(*place)
     if name == "click":
         return driver.click(str(args.get("selector") or "body"))
     if name == "type_text":
