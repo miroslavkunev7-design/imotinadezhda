@@ -84,6 +84,14 @@ class ToolRunRequest(BaseModel):
     agent_id: UUID | None = None
 
 
+class FileConvertRequest(BaseModel):
+    path: str = Field(min_length=1)
+    target: str = Field(min_length=1)
+    output_name: str | None = None
+    page: int | None = None
+    agent_id: UUID | None = None
+
+
 class PermissionUpdateRequest(BaseModel):
     tool_name: str | None = None
     policy: str | None = None
@@ -651,6 +659,26 @@ def create_app(
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return send_file(target, "inline" if target.suffix.lower() in VIEWABLE else "attachment")
+
+    @app.post("/api/files/convert", dependencies=[Depends(require_auth)])
+    async def convert_workspace_file(body: FileConvertRequest, agent_id: str | None = None) -> dict[str, Any]:
+        from core.tools.file_convert import ConvertError, convert_file
+
+        scoped = files_for(agent_id or (str(body.agent_id) if body.agent_id else None))
+        try:
+            result = await asyncio.to_thread(
+                convert_file,
+                scoped,
+                body.path,
+                body.target,
+                body.output_name,
+                body.page,
+            )
+        except ConvertError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except DocumentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, **result}
 
     @app.get("/api/agents", dependencies=[Depends(require_auth)])
     async def list_agents() -> dict[str, Any]:

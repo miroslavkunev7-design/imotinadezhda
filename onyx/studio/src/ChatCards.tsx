@@ -5,9 +5,29 @@ import { ChatFile, ChatLine } from "./chatState";
 import { Icon } from "./icons";
 import { ErrorNote, Spinner, Tag, useAction } from "./ui";
 
-/** A file made in this answer. A PDF is also shown on the spot and can get or lose the letterhead. */
+const IMAGE_KINDS = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
+
+function downloadLabel(kind: string): string {
+  if (kind === "pdf") return "Изтегли PDF";
+  if (kind === "pptx") return "Изтегли презентацията";
+  if (IMAGE_KINDS.has(kind)) return "Изтегли снимката";
+  return "Изтегли файла";
+}
+
+function kindLabel(kind: string): string {
+  if (kind === "pptx") return "PowerPoint";
+  if (kind === "pdf") return "PDF";
+  if (kind === "docx") return "Word";
+  if (kind === "xlsx") return "Excel";
+  if (kind === "csv") return "CSV";
+  if (IMAGE_KINDS.has(kind)) return kind.toUpperCase();
+  return kind.toUpperCase() || "Файл";
+}
+
+/** A file made in this answer. PDF and images are shown on the spot; PPTX and converted files stay tap-to-download. */
 export function FileCard({ file, line, agentId }: { file: ChatFile; line: ChatLine; agentId: string }) {
   const isPdf = file.kind === "pdf";
+  const isImage = IMAGE_KINDS.has(file.kind);
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const { busy, error, setError, run } = useAction();
@@ -16,15 +36,16 @@ export function FileCard({ file, line, agentId }: { file: ChatFile; line: ChatLi
     : forAgent(`/api/files/download?path=${encodeURIComponent(file.path)}`, agentId);
 
   useEffect(() => {
-    if (!isPdf) return;
+    if (!isPdf && !isImage) return;
     let created = "";
     let active = true;
     setFailed(false);
     apiBlob(source)
       .then((blob) => {
         if (!active) return;
-        // Only ever a PDF: a page of another kind in the frame would run with the rights of the Studio.
-        created = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+        // Only ever a PDF or an image: a page of another kind in the frame would run with the rights of the Studio.
+        const type = isPdf ? "application/pdf" : blob.type || `image/${file.kind === "jpg" ? "jpeg" : file.kind}`;
+        created = URL.createObjectURL(new Blob([blob], { type }));
         setUrl(created);
       })
       .catch(() => {
@@ -35,17 +56,26 @@ export function FileCard({ file, line, agentId }: { file: ChatFile; line: ChatLi
       if (created) URL.revokeObjectURL(created);
       setUrl("");
     };
-  }, [isPdf, source, file.version]);
+  }, [isPdf, isImage, source, file.version, file.kind]);
+
+  const slides = file.slide_count || (typeof file.preview?.slide_count === "number" ? file.preview.slide_count : 0);
 
   return (
-    <div className="mt-3 rounded-xl border border-white/10 bg-onyx-950 p-3">
-      <p className="prose-text mb-2 flex items-center gap-2 text-sm font-medium">
-        <Icon name="file" className="h-4 w-4 text-onyx-accent" />
-        <span className="min-w-0">{file.name}</span>
+    <div className="mt-3 w-full min-w-0 rounded-xl border border-white/10 bg-onyx-950 p-3">
+      <p className="prose-text mb-2 flex min-w-0 items-center gap-2 text-sm font-medium">
+        <Icon name="file" className="h-4 w-4 shrink-0 text-onyx-accent" />
+        <span className="min-w-0 truncate">{file.name}</span>
+        <Tag>{kindLabel(file.kind)}</Tag>
       </p>
-      {url ? (
+      {file.summary ? <p className="hint prose-text mb-2">{file.summary}</p> : null}
+      {file.kind === "pptx" ? (
+        <p className="hint mb-2">{slides ? `${slides} слайда · докосни, за да изтеглиш` : "Презентацията е готова за изтегляне."}</p>
+      ) : null}
+      {url && isPdf ? (
         <iframe title={`Преглед на ${file.name}`} src={url} className="h-72 w-full rounded-lg bg-white md:h-96" />
-      ) : isPdf ? (
+      ) : url && isImage ? (
+        <img src={url} alt={file.name} className="max-h-72 w-full rounded-lg object-contain md:max-h-96" />
+      ) : isPdf || isImage ? (
         <p className="hint py-4">
           {failed ? "Прегледът не се зареди. Опитай да изтеглиш файла." : <Spinner label="Зареждане на документа…" />}
         </p>
@@ -56,17 +86,17 @@ export function FileCard({ file, line, agentId }: { file: ChatFile; line: ChatLi
           type="button"
           disabled={Boolean(busy)}
           onClick={() => run("download", async () => saveBlob(await apiBlob(source), file.name))}
-          className="btn-primary"
+          className="btn-primary min-h-11 w-full sm:w-auto"
         >
           {busy === "download" ? <Spinner /> : <Icon name="download" />}
-          {isPdf ? "Изтегли PDF" : "Изтегли файла"}
+          {downloadLabel(file.kind)}
         </button>
         {isPdf ? (
           <button
             type="button"
             disabled={Boolean(busy)}
             onClick={() => run("letterhead", () => toggleLetterhead(agentId, line, file, !file.letterhead))}
-            className="btn-soft"
+            className="btn-soft min-h-11 w-full sm:w-auto"
           >
             {busy === "letterhead" ? <Spinner /> : null}
             {file.letterhead ? "Махни шапка" : "Сложи шапка"}

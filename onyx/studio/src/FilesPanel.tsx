@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
-import { Agent, api, downloadFile, forAgent, uploadFile } from "./api";
+import { Agent, api, convertFile, downloadFile, forAgent, uploadFile } from "./api";
 import { Icon } from "./icons";
-import { Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, useAction, useLoad } from "./ui";
+import { Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, Tag, useAction, useLoad } from "./ui";
 
 type Entry = { name: string; type: "dir" | "file" };
 
@@ -10,6 +10,25 @@ const PLACES = [
   { path: "outputs", label: "Готови" },
   { path: "", label: "Всички" },
 ];
+
+const TARGETS: Record<string, string[]> = {
+  docx: ["pdf"],
+  pdf: ["docx", "png", "jpg"],
+  xlsx: ["csv"],
+  csv: ["xlsx"],
+  md: ["pdf", "docx"],
+  html: ["pdf", "docx"],
+  htm: ["pdf", "docx"],
+  txt: ["pdf", "docx"],
+  png: ["jpg", "webp", "pdf"],
+  jpg: ["png", "webp", "pdf"],
+  jpeg: ["png", "webp", "pdf"],
+  webp: ["png", "jpg", "pdf"],
+};
+
+function extOf(name: string): string {
+  return name.split(".").pop()?.toLowerCase() || "";
+}
 
 export default function FilesPanel({ agent }: { agent: Agent }) {
   const [path, setPath] = useState("uploads");
@@ -92,37 +111,71 @@ export default function FilesPanel({ agent }: { agent: Agent }) {
       {!list.data && list.loading ? <Loading /> : null}
       {list.data && !entries.length ? <Empty title="Тук няма файлове" /> : null}
       <ul className="space-y-2">
-        {entries.map((item) => (
-          <li key={item.name} className="flex items-center gap-2 rounded-xl bg-onyx-800 pl-3">
-            <Icon name={item.type === "dir" ? "folder" : "file"} className="h-5 w-5 text-slate-400" />
-            {item.type === "dir" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  list.setData(null);
-                  setPath(join(item.name));
-                }}
-                className="flex min-h-11 min-w-0 flex-1 items-center text-left text-sm"
-              >
-                <span className="truncate">{item.name}</span>
-              </button>
-            ) : (
-              <>
-                <span className="prose-text min-w-0 flex-1 py-2 text-sm">{item.name}</span>
-                <button
-                  type="button"
-                  disabled={Boolean(busy)}
-                  onClick={() => run(item.name, () => downloadFile(join(item.name), agent.id))}
-                  className="btn-quiet text-[#b4c4ff]"
-                  aria-label={`Свали ${item.name}`}
-                >
-                  {busy === item.name ? <Spinner /> : <Icon name="download" className="h-4 w-4" />}
-                  Свали
-                </button>
-              </>
-            )}
-          </li>
-        ))}
+        {entries.map((item) => {
+          const targets = item.type === "file" ? TARGETS[extOf(item.name)] || [] : [];
+          return (
+            <li key={item.name} className="rounded-xl border border-white/10 bg-onyx-800 p-3">
+              <div className="flex min-w-0 items-start gap-2">
+                <Icon name={item.type === "dir" ? "folder" : "file"} className="mt-2 h-5 w-5 shrink-0 text-slate-400" />
+                {item.type === "dir" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      list.setData(null);
+                      setPath(join(item.name));
+                    }}
+                    className="flex min-h-11 min-w-0 flex-1 items-center text-left text-sm"
+                  >
+                    <span className="truncate">{item.name}</span>
+                  </button>
+                ) : (
+                  <div className="min-w-0 flex-1">
+                    <p className="prose-text truncate text-sm font-medium">{item.name}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <Tag>{extOf(item.name).toUpperCase() || "ФАЙЛ"}</Tag>
+                      {item.name.toLowerCase().endsWith(".pptx") ? <span className="hint">Докосни „Свали“ на телефона</span> : null}
+                    </div>
+                  </div>
+                )}
+              </div>
+              {item.type === "file" ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => run(item.name, () => downloadFile(join(item.name), agent.id))}
+                    className="btn-primary min-h-11 w-full sm:w-auto"
+                    aria-label={`Свали ${item.name}`}
+                  >
+                    {busy === item.name ? <Spinner /> : <Icon name="download" className="h-4 w-4" />}
+                    Свали
+                  </button>
+                  {targets.map((target) => (
+                    <button
+                      key={target}
+                      type="button"
+                      disabled={Boolean(busy)}
+                      onClick={() =>
+                        run(`${item.name}-${target}`, async () => {
+                          await convertFile(join(item.name), target, agent.id);
+                          if (path === "outputs") await list.reload();
+                          else {
+                            list.setData(null);
+                            setPath("outputs");
+                          }
+                        })
+                      }
+                      className="btn-soft min-h-11 w-full sm:w-auto"
+                    >
+                      {busy === `${item.name}-${target}` ? <Spinner /> : null}
+                      Към {target.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </Panel>
   );

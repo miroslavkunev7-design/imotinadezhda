@@ -17,8 +17,10 @@ from core.config import Settings
 from core.textmatch import web_data
 from core.tools.code_sandbox import run_code_sandbox
 from core.tools.documents import edit_document, read_document, write_report
+from core.tools.file_convert import convert_file
 from core.tools.images import edit_image, generate_image
 from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pdf
+from core.tools.presentations import generate_presentation
 from core.tools.translate_edit import edit_text, translate_document, translate_text
 from core.tools.web_browse import web_browse
 from core.tools.web_search import web_search
@@ -300,6 +302,38 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "description": {"type": "string"},
                 "skill_markdown": {"type": "string"},
                 "tool_name": {"type": "string"},
+            },
+        },
+    },
+    "generate_presentation": {
+        "name": "generate_presentation",
+        "description": "Прави локална PowerPoint презентация (.pptx) с кирилица, бележки и теми dark или corporate-blue.",
+        "timeout_seconds": 30,
+        "parameters": {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+                "title": {"type": "string"},
+                "subtitle": {"type": "string"},
+                "slides": {"type": "array"},
+                "theme": {"type": "string", "enum": ["dark", "corporate-blue"]},
+                "filename": {"type": "string"},
+                "author": {"type": "string"},
+            },
+        },
+    },
+    "convert_file": {
+        "name": "convert_file",
+        "description": "Конвертира локален файл: DOCX/PDF, XLSX/CSV, MD/HTML/TXT към PDF или DOCX, PDF към PNG/JPG, снимки към PNG/JPG/PDF.",
+        "timeout_seconds": 60,
+        "parameters": {
+            "type": "object",
+            "required": ["path", "target"],
+            "properties": {
+                "path": {"type": "string"},
+                "target": {"type": "string"},
+                "output_name": {"type": "string"},
+                "page": {"type": "integer"},
             },
         },
     },
@@ -637,6 +671,27 @@ class ToolRegistry:
             return self._propose_skill_or_tool(args, call)
         if name == "calculate_car_import":
             return await asyncio.to_thread(self._calculate_car_import, args)
+        if name == "generate_presentation":
+            return await asyncio.to_thread(
+                generate_presentation,
+                settings,
+                title=str(args.get("title") or "Onyx презентация"),
+                slides=args.get("slides"),
+                theme=str(args.get("theme") or "dark"),
+                filename=args.get("filename"),
+                subtitle=args.get("subtitle"),
+                author=args.get("author"),
+            )
+        if name == "convert_file":
+            page = args.get("page")
+            return await asyncio.to_thread(
+                convert_file,
+                settings,
+                path=str(args.get("path") or ""),
+                target=str(args.get("target") or args.get("format") or ""),
+                output_name=args.get("output_name"),
+                page=int(page) if page not in (None, "") else None,
+            )
         if name == "computer_navigate":
             if self.computer is None:
                 raise RuntimeError("липсва локален компютър")

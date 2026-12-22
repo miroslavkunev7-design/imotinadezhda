@@ -1,4 +1,4 @@
-"""Local Onyx tools: search, browse, sandbox, documents."""
+"""Local Onyx tools: search, browse, sandbox, documents, presentations, conversion."""
 
 from core.tools.registry import ToolRegistry
 

@@ -22,16 +22,34 @@ function fileFrom(value: unknown): FoundFile[] {
   const path = String(row?.path || row?.name || "").trim();
   const name = fileName(String(row?.name || path).trim());
   if (!name) return [];
-  return [{ name, path: path || name, kind: String(row?.kind || name.split(".").pop() || "").toLowerCase() }];
+  const kind = String(row?.kind || name.split(".").pop() || "").toLowerCase();
+  const file: FoundFile = { name, path: path || name, kind };
+  if (typeof row?.summary === "string") file.summary = row.summary;
+  if (typeof row?.slide_count === "number") file.slide_count = row.slide_count;
+  const preview = asRecord(row?.preview);
+  if (preview) file.preview = preview;
+  if (typeof row?.letterhead === "boolean") file.letterhead = row.letterhead;
+  return [file];
 }
 
 function pdfFromTool(value: unknown): FoundFile[] {
   const row = asRecord(value);
   const result = asRecord(row?.result) || row;
-  const path = result?.pdf_path;
-  if (typeof path !== "string" || !path.toLowerCase().endsWith(".pdf")) return [];
+  const nested = asRecord(result?.file);
+  const path = result?.pptx_path || result?.pdf_path || nested?.path || result?.path;
+  if (typeof path !== "string" || !/\.[a-z0-9]+$/i.test(path)) return [];
+  const name = fileName(path);
+  const kind = String(result?.kind || nested?.kind || name.split(".").pop() || "").toLowerCase();
+  if (!kind) return [];
+  const file: FoundFile = { name, path, kind };
   const letterhead = typeof result?.with_letterhead === "boolean" ? result.with_letterhead : undefined;
-  return [{ name: fileName(path), path, kind: "pdf", letterhead }];
+  if (letterhead !== undefined) file.letterhead = letterhead;
+  const summary = result?.summary || nested?.summary;
+  if (typeof summary === "string") file.summary = summary;
+  if (typeof result?.slide_count === "number") file.slide_count = result.slide_count;
+  const preview = asRecord(result?.preview);
+  if (preview) file.preview = preview;
+  return [file];
 }
 
 /** The same file may come with the result of the tool and as an event of its own. It is one file. */

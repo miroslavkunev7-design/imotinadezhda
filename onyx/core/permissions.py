@@ -32,6 +32,8 @@ TOOL_META: dict[str, dict[str, str]] = {
     "computer_navigate": {"category": "computer", "risk": "medium"},
     "browse_platform": {"category": "computer", "risk": "medium"},
     "calculate_car_import": {"category": "auto", "risk": "low"},
+    "generate_presentation": {"category": "files", "risk": "medium"},
+    "convert_file": {"category": "files", "risk": "medium"},
 }
 
 RISKY_PATTERN = re.compile(
@@ -59,6 +61,8 @@ PRESETS: dict[str, dict[str, str]] = {
         "computer_navigate": "auto_review",
         "browse_platform": "auto_review",
         "calculate_car_import": "always_allow",
+        "generate_presentation": "auto_review",
+        "convert_file": "auto_review",
     },
     "free": {name: "always_allow" for name in TOOL_META},
     "strict": {
@@ -80,6 +84,8 @@ PRESETS: dict[str, dict[str, str]] = {
         "computer_navigate": "needs_approval",
         "browse_platform": "needs_approval",
         "calculate_car_import": "always_allow",
+        "generate_presentation": "needs_approval",
+        "convert_file": "needs_approval",
     },
 }
 
