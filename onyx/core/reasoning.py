@@ -5,6 +5,10 @@ and area, deadline, required features), ``check`` finds the places where an answ
 finds an answer that disagrees with itself. Everything stays strict: only an amount with a currency is money, only a
 labelled quantity in the definite form is compared with itself, and an answer that lists several properties is checked
 one property at a time.
+
+The rule throughout is silence over a false alarm: a line is written only when the evidence allows one reading. When
+two readings are possible (a gross and a living area, a comparison of two offers in one sentence, a price per square
+metre next to a total, a date that may not be the hand-over), nothing is said and the answer is left to the model.
 """
 
 from __future__ import annotations
@@ -29,9 +33,11 @@ _MONEY = re.compile(
     re.IGNORECASE,
 )
 _MONTH = "|".join(_MONTHS)
-# Число с точка е дата само когато след него не идва процент, час или още една десетична част: „2.5%“ и „10.12 ч.“ не са дати.
+# Число с точка е дата само когато след него не идва процент, час, още една десетична част, мярка или дума за мащаб:
+# „2.5%“, „10.12 ч.“ и „3.5 милиона евро“ не са дати.
+_NOT_DATE_AFTER = r"%|процент\w*|ч\b|часа|млн|милион\w*|млрд|милиард\w*|хил\w*|хиляди|пъти|км\b|м\b|м²|м2|кв\b|мм\b|см\b|кг\b|тон\w*|€|евро|лв\b|лева|\$|долара|стаи|бани|години|г\."
 _DATE = re.compile(
-    rf"(?<!\d)(?:(\d{{1,2}})(?:-?(?:ви|ри|ти|ми))?\s*(?:[./]\s*(\d{{1,2}})(?:[./]\s*(\d{{4}})|(?![\d,%]|\.\d|\s*(?:%|процент|ч\b|часа)))"
+    rf"(?<!\d)(?:(\d{{1,2}})(?:-?(?:ви|ри|ти|ми))?\s*(?:[./]\s*(\d{{1,2}})(?:[./]\s*(\d{{4}})|(?![\d,%]|\.\d|\s*(?:{_NOT_DATE_AFTER})))"
     rf"|\s+({_MONTH})(?:\s+(\d{{4}}))?)"
     rf"|(края|средата|началото) на ({_MONTH})(?:\s+(\d{{4}}))?)(?!\d)",
     re.IGNORECASE,
@@ -125,16 +131,26 @@ _BEDROOMS_AND = re.compile(r"спални\s+и\s*$", re.IGNORECASE)
 _AREA = re.compile(rf"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*{_AREA_UNIT}", re.IGNORECASE)
 _PART = re.compile(r"терас|балкон|мазе|таван|двор|градин|гараж|склад|кухн|спалн|бан|хол|дневн|паркомяст|парцел", re.IGNORECASE)
 _PART_NEXT = re.compile(rf"^\s*(?:(?:за|на)\s+)?(?:{_PART.pattern})", re.IGNORECASE)
-# Сума, която не е цената на самото нещо: част от сметката, или цена на месец, на ден и на квадрат.
+# Сума, която не е цената на самото нещо: част от сметката, заем или върната сума (гледат се последните няколко думи
+# пред сумата), или цена на месец, на ден и на квадрат.
 _PART_BEFORE = re.compile(
-    r"(?:депозит|капаро|гаранци|такс|комисион|данък|нотариу|ремонт|вноск|лихв|отстъпк|разлик|спестяван|печалб|доход|заплат|такса)\w*\W+(?:\w+\W+){0,3}$",
+    r"\b(?:депозит|капаро|гаранци|такс|комисион|данък|нотариу|ремонт|вноск|лихв|отстъпк|разлик|спестяван|печалб|доход|заплат"
+    r"|върнат|обща(?:та)? сума за срока|оскъпяван|кредит|заем|финансир|ипотек|одобр|отпуска|самоучасти|собствени средства|режийн|издръжк)",
     re.IGNORECASE,
 )
 _PART_AFTER = re.compile(
     r"^\W*(?:/\s*(?:кв|м²|м2|квадрат|месец|ден|год)|(?:на|за)\s+(?:месец|година|ден|нощувка|човек|кв\.?\s?м|квадрат|м²|м2)|месечно|годишно|дневно)",
     re.IGNORECASE,
 )
-_OVER_SAID = re.compile(r"над бюджет|надвишава|надхвърля|извън бюджет|над лимит|над горната граница|повече от бюджет|не влиза в бюджет|не се вмества", re.IGNORECASE)
+# Отговорът сам казва, че сумата е над бюджета: достатъчен е коренът на думата („надвишава“, „да надвишите“, „надхвърлящ“).
+_OVER_SAID = re.compile(
+    r"над бюджет|надвиш|надхвърл|извън бюджет|над лимит|над горната граница|повече от бюджет|не влиза в бюджет|не се вмества|не се побира|над възможностите|над тавана",
+    re.IGNORECASE,
+)
+# Цена на квадратен метър: бюджет „до 1 500 евро на кв.м“ се сравнява само с цени на квадрат.
+_PER_SQM = re.compile(r"^\W*(?:/\s*(?:кв|м²|м2|квадрат)|(?:на|за)\s+(?:кв\.?\s?м|квадрат\w*|м²|м2))", re.IGNORECASE)
+# Цена от миналото: за колко е продаден или купен, колко струваше, не колко струва сега.
+_SOLD = re.compile(r"\b(?:продаден|продадох|продали|продаде|купен|купих|купил|купи\b|плати[лх]|платен|платили|струваше|струваха|беше|бяха|бил[аио]?\b|първоначалн)", re.IGNORECASE)
 _RANGE = re.compile(r"\d\s*[-–—]\s*\d|\bот\s+\d[\d \u00a0]*\s+до\s+\d|между\s+\d", re.IGNORECASE)
 # Изречение за пазара, не за конкретна оферта.
 _MARKET = re.compile(r"средн\w*|обикновено|варира|на пазара|пазарн\w*|цените в района|в района (?:са|се|вървят|струват)|типичн\w*|обичайн\w*", re.IGNORECASE)
@@ -146,17 +162,36 @@ _ITEM_START = re.compile(
     r"|(?i:\b(?:обява|вариант|оферта|имот)\s*(?:№\s*)?\d+\b(?!\s*(?:кв|м²|м2|ста|€|лв|евро)))"
     r"|(?i:\b(?:първи|втори|трети|четвърти)(?:ят|я|то|та)?\s+(?:вариант|апартамент|имот|обява|оферта|жилище|къща)\b)"
 )
+# Сравнение на няколко имота в свободен текст: „два варианта“, „другият“, „единият ... а другият“. Тогава „има гараж“ и
+# „няма гараж“ са за различни имоти и не се сравняват.
+_COMPARES = re.compile(
+    r"\b(?:два|две|три|четири|пет|няколко|различни|други|повече|още)\s+(?:варианта|оферти|имота|предложения|апартамента|жилища|къщи|обяви|възможности)\b"
+    r"|\bили друг|\bдруг(?:ият|ия|ата|ото)\b|\bедин(?:ият|ия)\b|\bедната\b|\bедното\b|\bсъседн(?:ият|ия|ата|ото)\b"
+    r"|\bпърв(?:ият|ия|ата|ото)\b|\bвтор(?:ият|ия|ата|ото)\b|\bтрет(?:ият|ия|ата|ото)\b|\bвариант(?:а|и|ите)\b",
+    re.IGNORECASE,
+)
+# Дата в отговора се мери със срока само когато изречението е за готовност, нанасяне или сделка: денят на огледа или на
+# плащането на данъка не е срокът на човека.
+_READY = re.compile(
+    r"готов|нанасян|нанес|освобо|свобод|предава|предаде|предаван|въвеждане|акт\s*1[56]|ключ|сделк|нотариу|подпис|изповяд|финализ|приключ|достъпен|налич|влез|влиза|покупк|продажб|купи|прехвърл",
+    re.IGNORECASE,
+)
+# Обща, застроена или разгъната площ: с общите части, не жилищната.
+_GROSS = re.compile(r"обща|общата|застроен|разгънат|бруто|РЗП|общи(?:те)? части", re.IGNORECASE)
 _NOUN = r"(?:имота|апартамента|къщата|жилището|обявата|парцела|офиса|колата|автомобила|сделката|наема|покупката)"
 _IS = r"(?:е|излиза|възлиза на|е около|е приблизително|е към)"
-_LABELLED: list[tuple[str, str, re.Pattern[str]]] = [
-    ("цена", "цената", re.compile(rf"(?:цената|обща(?:та)? (?:цена|сума)|крайна(?:та)? цена|стойността)(?: на {_NOUN})?\s+{_IS}\s+(?={_MONEY.pattern})", re.IGNORECASE)),
-    ("площ", "площта", re.compile(rf"(?:площта|квадратурата)(?: на {_NOUN})?\s+{_IS}\s+(\d+(?:[.,]\d+)?)\s*{_AREA_UNIT}", re.IGNORECASE)),
-    ("площ", "площта", re.compile(rf"(?:обща(?:та)?|жилищна(?:та)?|застроена(?:та)?) площ(?: на {_NOUN})?\s+{_IS}\s+(\d+(?:[.,]\d+)?)\s*{_AREA_UNIT}", re.IGNORECASE)),
-    ("етаж", "етажът", re.compile(rf"етажът {_IS}\s+(\d+)(?:-?\s*(?:ви|ри|ти|ми|ият|ия))?(?:\s*етаж)?(?![\dа-я])", re.IGNORECASE)),
-    ("етаж", "етажът", re.compile(r"(?:(?:апартаментът|жилището|имотът|офисът) (?:е|се намира) на|намира се на|разположен[аои]? (?:е )?на)\s+(\d+)(?:-?\s*(?:ви|ри|ти|ми|ият|ия))?\s*етаж(?!а)", re.IGNORECASE)),
-    ("година", "годината на строеж", re.compile(r"(?:построен[аио]?|строена|година(?:та)? на строеж(?:а)?)(?:\s*(?:е|беше|през|в|:))*\s*(\d{4})(?!\d)", re.IGNORECASE)),
-    ("срок", "срокът", re.compile(rf"(?:срокът|крайният срок|срок(?:ът)? за \w+)\s+(?:е|изтича|е до|до)\s+(?={_DATE.pattern})", re.IGNORECASE)),
+# Етикетирана величина. Ключът е точно това, което е етикетирано: „общата площ“ и „жилищната площ“ са две величини, „цената
+# на наема“ и „цената на имота“ също; голата „площта“ или „цената“ е трета и не се сравнява с етикетираните.
+_QUALIFIER = r"(?P<q>обща(?:та)?|жилищна(?:та)?|застроена(?:та)?|чиста(?:та)?|нетна(?:та)?|разгъната(?:та)?|използваема(?:та)?)"
+_LABELLED: list[tuple[str, re.Pattern[str]]] = [
+    ("цена", re.compile(rf"(?:цената|обща(?:та)? (?:цена|сума)|крайна(?:та)? цена|стойността)(?: на (?P<n>{_NOUN}))?\s+{_IS}\s+(?={_MONEY.pattern})", re.IGNORECASE)),
+    ("площ", re.compile(rf"(?:{_QUALIFIER}\s+площ|площта|квадратурата)(?: на (?P<n>{_NOUN}))?\s+{_IS}\s+(?P<v>\d+(?:[.,]\d+)?)\s*{_AREA_UNIT}", re.IGNORECASE)),
+    ("етаж", re.compile(rf"етажът {_IS}\s+(?P<v>\d+)(?:-?\s*(?:ви|ри|ти|ми|ият|ия))?(?:\s*етаж)?(?![\dа-я])", re.IGNORECASE)),
+    ("етаж", re.compile(r"(?:(?:апартаментът|жилището|имотът|офисът) (?:е|се намира) на|намира се на|разположен[аои]? (?:е )?на)\s+(?P<v>\d+)(?:-?\s*(?:ви|ри|ти|ми|ият|ия))?\s*етаж(?!а)", re.IGNORECASE)),
+    ("година", re.compile(r"(?:построен[аио]?|строена|година(?:та)? на строеж(?:а)?)(?:\s*(?:е|беше|през|в|:))*\s*(?P<v>\d{4})(?!\d)", re.IGNORECASE)),
+    ("срок", re.compile(rf"(?:срокът|крайният срок|срок(?:ът)? за \w+)\s+(?:е|изтича|е до|до)\s+(?={_DATE.pattern})", re.IGNORECASE)),
 ]
+_LABELS = {"цена": "цената", "площ": "площта", "етаж": "етажът", "година": "годината на строеж", "срок": "срокът"}
 _PROPERTY_LIMITS = {"budget", "min_rooms", "min_area", "max_area"}
 
 
@@ -212,8 +247,8 @@ def _limits(text: str, today: date) -> list[Constraint]:
     budgets: dict[str, list[tuple[re.Match[str], Constraint]]] = {}
     for match in _BUDGET.finditer(text):
         amount, currency = _money(match.group(1), match.group(2), match.group(3))
-        monthly = bool(_MONTHLY.search(text[match.end() : match.end() + 24]))
-        period = "месец" if monthly else ""
+        after = text[match.end() : match.end() + 24]
+        period = "кв.м" if _PER_SQM.match(after) else "месец" if _MONTHLY.search(after) else ""
         budgets.setdefault(period, []).append((match, Constraint("budget", amount, match.group(0).strip(), currency, period)))
     found += [_one_budget(text, group) for group in budgets.values()]
     for match in _MIN_ROOMS.finditer(text):
@@ -284,20 +319,27 @@ def _topic(text: str) -> str:
 # ------------------------------------------------------------------ the answer against the conditions
 
 
+# Една сума в отговора: както е изписана, стойност, валута, мярка („кв.м“, „месец“, „друго“ или празно за цялата цена)
+# и дали е наем.
+_Amount = tuple[str, float, str, str, bool]
+
+
 def check(answer: str, limits: Iterable[Constraint], today: date | None = None) -> list[str]:
     """Where the answer breaks a stated condition, in plain Bulgarian. Nothing when it keeps them all."""
     text = answer or ""
     now = today or date.today()
     problems: list[str] = []
+    amounts: list[_Amount] | None = None
     for limit in limits:
         if limit.kind == "budget":
-            problems += _over_budget(text, limit)
+            amounts = _amounts(text) if amounts is None else amounts  # сумите се четат веднъж за всички бюджети
+            problems += _over_budget(amounts, limit)
         elif limit.kind == "min_rooms":
             for shown, count in _rooms(text):
                 if count < limit.value:
                     problems.append(f"посочен е имот с {_rooms_text(count)} ({shown}), а условието е {limit.text}")
         elif limit.kind in {"min_area", "max_area"}:
-            for shown, area in _areas(text, largest=limit.kind == "min_area"):
+            for shown, area in _areas(text, pick="largest" if limit.kind == "min_area" else "smallest"):
                 if (limit.kind == "min_area" and area < limit.value) or (limit.kind == "max_area" and area > limit.value):
                     problems.append(f"посочени са {shown}, а условието е {limit.text}")
         elif limit.kind == "deadline":
@@ -305,30 +347,54 @@ def check(answer: str, limits: Iterable[Constraint], today: date | None = None) 
                 if day > limit.value:
                     problems.append(f"{shown} е след срока ({limit.text})")
         elif limit.kind == "feature":
-            if _lacks(text, limit.value) and not _many(text):
+            if _lacks(text, limit.value) and not _many(text) and not _COMPARES.search(text):
                 problems.append(f"в отговора няма {limit.value}, а това е задължително условие ({limit.text})")
     return _unique(problems)
 
 
-def _over_budget(text: str, limit: Constraint) -> list[str]:
-    out: list[str] = []
-    budget = limit.value * _RATE.get(limit.currency or "€", 1.0)
+def _amounts(text: str) -> list[_Amount]:
+    """The amounts an answer offers: not a part of the bill, a loan, a past price, a market range or an admitted overrun."""
+    out: list[_Amount] = []
     for sentence in _sentences(text):
         if _OVER_SAID.search(sentence) or _RANGE.search(sentence) or _MARKET.search(sentence):
             continue
         for match in _MONEY.finditer(sentence):
             before, after = sentence[max(0, match.start() - 40) : match.start()], sentence[match.end() : match.end() + 24]
-            if _PART_BEFORE.search(before):
-                continue
-            monthly = bool(_MONTHLY.search(after[:16])) or (bool(limit.period) and "наем" in before.lower())
-            if bool(limit.period) != monthly or (not limit.period and _PART_AFTER.match(after)):
+            if _PART_BEFORE.search(_words(before, 4)) or _SOLD.search(_words(_before(sentence, match.start()), 5)):
                 continue
             amount, currency = _money(match.group(1), match.group(2), match.group(3))
-            value = amount * _RATE.get(currency, 1.0)
-            slack = 0.005 * budget if currency != (limit.currency or "€") else 0.0
-            if value > budget + slack:
-                out.append(f"{match.group(0).strip()} е над посочения бюджет ({limit.text})")
+            out.append((match.group(0).strip(), amount, currency, _unit(after), "наем" in before.lower()))
     return out
+
+
+def _over_budget(amounts: list[_Amount], limit: Constraint) -> list[str]:
+    """Amounts above the budget, in the budget's own unit: a monthly budget judges rents, a per-square-metre one prices per square metre."""
+    out: list[str] = []
+    budget = limit.value * _RATE.get(limit.currency or "€", 1.0)
+    for shown, amount, currency, unit, rent in amounts:
+        if not unit and rent and limit.period == "месец":
+            unit = "месец"
+        if unit != limit.period:
+            continue
+        value = amount * _RATE.get(currency, 1.0)
+        slack = 0.005 * budget if currency != (limit.currency or "€") else 0.0
+        if value > budget + slack:
+            out.append(f"{shown} е над посочения бюджет ({limit.text})")
+    return out
+
+
+def _unit(after: str) -> str:
+    """The unit of an amount: per square metre, per month, some other period, or empty for the whole price."""
+    if _PER_SQM.match(after):
+        return "кв.м"
+    if _MONTHLY.search(after[:16]):
+        return "месец"
+    return "друго" if _PART_AFTER.match(after) else ""
+
+
+def _words(text: str, count: int) -> str:
+    """The last ``count`` words of a text, for a check of what stands right before an amount."""
+    return " ".join(re.findall(r"\w+", text)[-count:])
 
 
 def _rooms(text: str) -> list[tuple[str, int]]:
@@ -351,33 +417,53 @@ def _rooms_text(count: int) -> str:
     return f"{count} {'стая' if count == 1 else 'стаи'}"
 
 
-def _areas(text: str, largest: bool = False) -> list[tuple[str, float]]:
-    """Areas that are the property itself, not a terrace or a cellar. With ``largest`` only the biggest per sentence."""
+def _areas(text: str, pick: str = "") -> list[tuple[str, float]]:
+    """Areas that are the property itself, not a terrace or a cellar.
+
+    With ``pick`` only one per sentence: the largest against a minimum, the smallest against a maximum. A gross area
+    (with the common parts) is never held against a maximum: the person means the living area.
+    """
     out: list[tuple[str, float]] = []
     for sentence in _sentences(text):
         found: list[tuple[str, float]] = []
         for match in _AREA.finditer(sentence):
-            clause = re.split(r"[,;:(]", sentence[: match.start()])[-1][-40:]
-            if _PART.search(clause) or _PART_NEXT.match(sentence[match.end() : match.end() + 20]):
+            clause, after = _before(sentence, match.start()), sentence[match.end() : match.end() + 24]
+            if _PART.search(clause) or _PART_NEXT.match(after[:20]):
                 continue  # терасата или дворът не са жилищната площ
+            if pick == "smallest" and (_GROSS.search(clause) or _GROSS.search(after)):
+                continue  # общата площ не нарушава таван за жилищната
             found.append((match.group(0).strip(), float(match.group(1).replace(",", "."))))
-        if largest and found:
-            found = [max(found, key=lambda pair: pair[1])]
+        if pick and found:
+            found = [(max if pick == "largest" else min)(found, key=lambda pair: pair[1])]
         out += found
     return out
 
 
 def _dates(text: str, today: date) -> list[tuple[str, date]]:
-    """Dates in the answer that speak of the future; a sentence about when something was built or published is skipped."""
+    """Dates in the answer that say when the property is ready or the deal is done.
+
+    A sentence about when something was built or published is skipped, and so is one about anything else (a viewing,
+    a tax due date): only a readiness sentence is measured against the person's deadline.
+    """
     out: list[tuple[str, date]] = []
     for sentence in _sentences(text):
-        if _PAST.search(sentence):
+        if _PAST.search(sentence) or not _READY.search(sentence):
             continue
         for match in _DATE.finditer(sentence):
+            if not _READY.search(_clause(sentence, match)):
+                continue  # „данъкът се плаща до 30 април“ не е срокът за нанасяне
             day = _resolved(sentence, match, today)
             if day:
                 out.append((match.group(0).strip(), day))
     return out
+
+
+def _clause(sentence: str, match: re.Match[str], reach: int = 80) -> str:
+    """The part of the sentence between the commas around ``match``, at most ``reach`` characters each way."""
+    start, end = max(0, match.start() - reach), min(len(sentence), match.end() + reach)
+    left = max(sentence.rfind(mark, start, match.start()) for mark in ",;:")
+    rights = [index for index in (sentence.find(mark, match.end(), end) for mark in ",;:") if index >= 0]
+    return sentence[max(left + 1, start) : min(rights) if rights else end]
 
 
 def _resolved(text: str, match: re.Match[str] | None, today: date) -> date | None:
@@ -401,10 +487,13 @@ def contradictions(answer: str, with_total: bool = True) -> list[str]:
     """Places where the answer disagrees with itself. With ``with_total`` the sum of a listed cost table is checked too.
 
     An answer with several properties is checked one property at a time: two prices in two offers are no contradiction.
+    A comparison in prose („два варианта“, „другият“) is left alone: its two readings cannot be told apart in code.
     """
     text = answer or ""
     problems: list[str] = []
     for item in _items(text):
+        if _COMPARES.search(item):
+            continue
         problems += _twice(item)
         has = {pair for pair in _mentions(item, _HAS, ("да", "има", "налич"))}
         lacks = {pair for pair in _mentions(item, _LACKS, ("не", "няма", "липсва"))}
@@ -418,35 +507,40 @@ def contradictions(answer: str, with_total: bool = True) -> list[str]:
 
 def _twice(text: str) -> list[str]:
     """The same labelled quantity with two different values."""
-    seen: dict[str, dict[str, tuple[str, Any]]] = {}
-    for key, label, pattern in _LABELLED:
+    seen: dict[tuple[str, str], dict[str, Any]] = {}
+    for kind, pattern in _LABELLED:
         for match in pattern.finditer(text):
-            shown, value = _labelled_value(key, text, match)
+            shown, value = _labelled_value(kind, text, match)
             if value is None:
                 continue
-            values = seen.setdefault(key, {})
-            if not any(_same(value, other, exact=key in {"година", "етаж"}) for other, _shown in values.values()):
-                values[shown] = (value, label)
-    out = []
-    for key, values in seen.items():
-        if len(values) > 1:
-            label = next(iter(values.values()))[1]
-            out.append(f"{label} се среща два пъти с различни стойности: {' и '.join(values)}")
-    return out
+            values = seen.setdefault((kind, _label(kind, match)), {})
+            if not any(_same(value, other, exact=kind in {"година", "етаж"}) for other in values.values()):
+                values[shown] = value
+    return [f"{label} се среща два пъти с различни стойности: {' и '.join(values)}" for (_kind, label), values in seen.items() if len(values) > 1]
 
 
-def _labelled_value(key: str, text: str, match: re.Match[str]) -> tuple[str, Any]:
-    if key == "цена":
+def _label(kind: str, match: re.Match[str]) -> str:
+    """What exactly was labelled: „общата площ“, „цената на наема“, or the bare „площта“."""
+    groups = match.groupdict()
+    qualifier = (groups.get("q") or "").lower()
+    if qualifier:
+        return f"{qualifier.removesuffix('та')}та площ"
+    noun = (groups.get("n") or "").lower()
+    return f"{_LABELS[kind]} на {noun}" if noun else _LABELS[kind]
+
+
+def _labelled_value(kind: str, text: str, match: re.Match[str]) -> tuple[str, Any]:
+    if kind == "цена":
         money = _MONEY.match(text, match.end())
-        if not money:
-            return "", None
+        if not money or _unit(text[money.end() : money.end() + 24]):
+            return "", None  # цена на квадрат или на месец не е цената на имота
         amount, currency = _money(money.group(1), money.group(2), money.group(3))
         return money.group(0).strip(), amount * _RATE.get(currency, 1.0)
-    if key == "срок":
+    if kind == "срок":
         when = _DATE.match(text, match.end())
         day = _date(when, date.today().year) if when else None
         return (when.group(0).strip(), day) if day else ("", None)
-    raw = match.group(1)
+    raw = match.group("v")
     return raw, float(raw.replace(",", "."))
 
 
@@ -560,8 +654,32 @@ def _month_end(year: int, month: int) -> int:
     return (following - date(year, month, 1)).days
 
 
+# Точка след съкращение, следвана от малка буква или число („2019 г. за“, „тел. 0888“), не е край на изречение.
+_ABBREVIATION = re.compile(
+    r"(?:^|[\s(\d])(?:г|кв|тел|ул|бул|м|хил|млн|млрд|гр|с|ж\.к|бр|ет|напр|т\.е|т\.н|св|пл|вкл|прибл|ок|лв|стр|ап|вх|№)\.$", re.IGNORECASE
+)
+
+
 def _sentences(text: str) -> list[str]:
-    return [part for part in re.split(r"(?<=[.!?;])\s+|\n+", text) if part.strip()]
+    """The sentences of a text. A new line always starts one; a dot after an abbreviation, before a small letter or a digit, never does."""
+    out: list[str] = []
+    glue = ""
+    for index, part in enumerate(re.split(r"((?<=[.!?;])\s+|\n+)", text)):
+        if index % 2:
+            glue = part if "\n" not in part and out and _ABBREVIATION.search(out[-1][-12:]) else ""
+            continue
+        if not part.strip():
+            continue
+        if glue and (part[0].islower() or part[0].isdigit()):
+            out[-1] += glue + part
+        else:
+            out.append(part)
+    return out
+
+
+def _before(sentence: str, start: int, reach: int = 40) -> str:
+    """The clause right before ``start``: at most ``reach`` characters, cut at the last comma, colon or bracket."""
+    return re.split(r"[,;:(]", sentence[max(0, start - reach) : start])[-1]
 
 
 def _text(item: Any) -> str:

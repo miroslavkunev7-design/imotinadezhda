@@ -403,6 +403,22 @@ def test_a_sound_answer_gets_no_logic_block(client, auth_header, web, monkeypatc
     assert reply == "Има тристаен за 78 000 € с гараж."
 
 
+@pytest.mark.parametrize(
+    ("message", "answer"),
+    [
+        ("Опиши ми обявата за тристайния.", "Жилищната площ е 85 кв.м, а застроената площ е 92 кв.м."),
+        ("Опиши ми обявата за тристайния.", "Площта е 85 кв.м. Общата площ е 92 кв.м с общите части."),
+        ("Обобщи ми условията по обявата.", "Цената на наема е 400 €. Цената на имота е 80 000 €."),
+        ("Търся до 1 500 евро на кв.м", "Цената е 1 200 €/кв.м, общо 96 000 €."),
+        ("Търся двустаен до 70 000 евро с гараж", "Имам два варианта: двустаен за 65 000 € без гараж и двустаен за 69 000 € с гараж."),
+    ],
+)
+def test_two_areas_two_prices_or_two_offers_leave_the_reply_unchanged(client, auth_header, web, monkeypatch, message: str, answer: str) -> None:
+    Script(client.app.state.llm, monkeypatch, answer)
+    reply = ask(client, auth_header, message)["reply"]
+    assert reply == answer and "Проверка на логиката" not in reply
+
+
 def test_the_input_data_of_a_routine_states_no_condition(client, monkeypatch) -> None:
     turn = SimpleNamespace(history=[{"role": "user", "content": f"Обобщи обявата.\n\n{DATA_MARK}\nТърся до 80 000 евро, с гараж."}, {"role": "assistant", "content": "Добре."}])
     assert _asked(turn) == ["Обобщи обявата.\n\n"]
