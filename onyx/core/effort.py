@@ -252,11 +252,13 @@ class Choice:
 def choose(settings: Any, level: EffortLevel, installed: Iterable[str] | None) -> Choice:
     """The model for a level, with a plain sentence when it is not the level's own."""
     model = resolve_model(settings, model_of(settings, level), installed, level)
-    if installed is None or plain_name(model) == plain_name(model_of(settings, level)):
+    if installed is None:
         return Choice(level, model)
     missing = f"Ниво {level.title} още не е готово на сървъра"
     if installed_model(_chain(settings, level), installed) is None:
         return Choice(level, model, f"{missing} и няма с кое да го заменя.")
+    if plain_name(model) == plain_name(model_of(settings, level)):
+        return Choice(level, model)
     if model in {str(getattr(settings, name)) for name in _LEGACY}:
         # За Ultra това е същата сила, качена под старото си име. За по-леките нива е по-тежката.
         heavier = level.id not in {"ultra", "ultracode"}

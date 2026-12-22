@@ -141,12 +141,13 @@ settings() {
 # Един въпрос със същите настройки, с които пита и ядрото. Печата скоростта.
 ask() {
   local name="$1" text="$2" expected="$3" answer
+  # Очакваното се търси с jq: grep не чете кирилица, когато сървърът е с LANG=C.
   answer="$(jq -n --arg model "onyx:${name}" --arg text "${text}" \
     --argjson ctx "$(from_file "${name}" num_ctx)" --argjson threads "$(threads)" \
     '{model:$model, stream:false, think:false, messages:[{role:"user",content:$text}],
       options:{num_predict:120, num_ctx:$ctx, num_thread:$threads}}' |
     curl -fsS --max-time 900 "${OLLAMA_URL}/api/chat" -d @-)" || return 1
-  printf '%s\n' "${answer}" | jq -r '.message.content' | grep -q "${expected}" || return 1
+  printf '%s\n' "${answer}" | jq -e --arg expected "${expected}" '.message.content | test($expected)' >/dev/null || return 1
   printf '%s\n' "${answer}" | jq -r '
     def speed(count; time): if (time // 0) > 0 then ((count // 0) / (time / 1e9) * 10 | round / 10 | tostring) else "?" end;
     "чете \(speed(.prompt_eval_count; .prompt_eval_duration)) и пише \(speed(.eval_count; .eval_duration)) токена в секунда, зареждане \((.load_duration // 0) / 1e9 | round) сек"'
@@ -169,7 +170,7 @@ models() {
     if [[ "${name}" == coder ]]; then
       speed="$(ask "${name}" "${CODE_QUESTION}" 'def ')" || speed=""
     else
-      speed="$(ask "${name}" "${QUESTION}" '[а-яА-Я]')" || speed=""
+      speed="$(ask "${name}" "${QUESTION}" '\p{Cyrillic}')" || speed=""
     fi
     if [[ -n "${speed}" ]]; then
       log "${TITLE[${name}]}: отговори правилно, ${speed}"
