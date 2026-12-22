@@ -1,17 +1,18 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Agent, send } from "./api";
 import { AgentActions, MEMORY_CHOICES } from "./AgentActions";
-import { DEPTHS, MODES, roleText } from "./format";
+import { isBelow, LEVELS, pickLevel, startLevel } from "./effort";
+import { MODES, roleText } from "./format";
 import { Choice, ErrorNote, Labeled, Panel, PanelHead, Spinner, useAction } from "./ui";
 
-type Draft = Pick<Agent, "name" | "system_prompt" | "default_mode" | "default_depth" | "memory_scope"> & { role: string };
+type Draft = Pick<Agent, "name" | "system_prompt" | "default_mode" | "memory_scope"> & { role: string; default_effort: string };
 
 const draftOf = (agent: Agent): Draft => ({
   name: agent.name,
   role: roleText(agent.role),
   system_prompt: agent.system_prompt || "",
   default_mode: agent.default_mode || "ops",
-  default_depth: agent.default_depth || "auto",
+  default_effort: startLevel(agent),
   memory_scope: agent.memory_scope,
 });
 
@@ -51,6 +52,8 @@ export default function AgentProfile({
       const patch = Object.fromEntries(changed.map((key) => [key, typeof draft[key] === "string" ? draft[key].trim() : draft[key]]));
       const data = await send<{ agent: Agent; note?: string }>(`/api/agents/${agent.id}`, "PATCH", patch);
       onUpdated(data.agent);
+      // The chat remembers the last picked level, which would otherwise hide the one just set here.
+      if ("default_effort" in patch) pickLevel(agent.id, startLevel(data.agent));
       setDraft(draftOf(data.agent));
       // The server explains what happens to the files when the memory becomes separate or common.
       setSaved(`Запазено. ${data.note || ""}`.trim());
@@ -105,12 +108,12 @@ export default function AgentProfile({
               </select>
             )}
           </Labeled>
-          <Labeled label="Колко да мисли" hint={DEPTHS.find((depth) => depth.id === draft.default_depth)?.hint}>
+          <Labeled label="Ниво в началото" hint={LEVELS.find((level) => level.id === draft.default_effort)?.hint}>
             {(id) => (
-              <select id={id} value={draft.default_depth} onChange={(event) => edit("default_depth", event.target.value)} className="field">
-                {DEPTHS.map((depth) => (
-                  <option key={depth.id} value={depth.id}>
-                    {depth.label}
+              <select id={id} value={draft.default_effort} onChange={(event) => edit("default_effort", event.target.value)} className="field">
+                {LEVELS.map((level) => (
+                  <option key={level.id} value={level.id} disabled={isBelow(level.id, agent.min_effort)}>
+                    {level.title}
                   </option>
                 ))}
               </select>

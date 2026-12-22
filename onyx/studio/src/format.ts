@@ -327,9 +327,3 @@ export const MODES = [
   { id: "strategist", label: "Стратег", hint: "Варианти, рискове и препоръка." },
   { id: "builder", label: "Строител", hint: "План за изпълнение и проверки." },
 ];
-
-export const DEPTHS = [
-  { id: "auto", label: "Автоматично", hint: "Агентът сам решава колко да мисли." },
-  { id: "fast", label: "Бързо", hint: "Отговаря веднага." },
-  { id: "deep", label: "Задълбочено", hint: "По-бавно, но с план и самопроверка." },
-];

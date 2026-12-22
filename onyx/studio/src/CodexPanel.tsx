@@ -109,7 +109,7 @@ export default function CodexPanel({ agent }: { agent: Agent }) {
               <Tag>{data.repo}</Tag>
               <Tag tone="calm">{data.branch || "без клон"}</Tag>
               <Tag tone={data.clean ? "good" : "warn"}>{data.clean ? "чисто" : `${files.length} промени`}</Tag>
-              {data.model?.fallback ? <Tag tone="warn">модел: {data.model.model}</Tag> : <Tag tone="good">{data.model?.model || "onyx:coder"}</Tag>}
+              <Tag tone={data.model?.fallback ? "warn" : "good"}>Onyx 7.3</Tag>
             </div>
             {data.model?.fallback ? <p className="hint">{data.model.reason}</p> : null}
             <div className="grid gap-2 sm:grid-cols-2">

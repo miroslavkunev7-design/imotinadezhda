@@ -13,6 +13,7 @@ import {
   patchConversation,
   patchLine,
 } from "./chatState";
+import { levelOf } from "./effort";
 import { withToolLabels } from "./format";
 import { mergeHistory } from "./history";
 import { loadLearned, loadTeachings } from "./learning";
@@ -158,7 +159,7 @@ export async function sendMessage({ agent, text, onAnswer }: SendOptions) {
         session_id: before.sessionId,
         agent_id: agentId,
         mode: before.mode || agent.default_mode || "ops",
-        depth: before.depth || agent.default_depth || "auto",
+        effort: levelOf(agent),
         include_reasoning: true,
       },
       (event) => {
@@ -230,7 +231,7 @@ export async function sendVoice(agent: Agent, recording: Blob) {
         agentId,
         sessionId: before.sessionId,
         mode: before.mode || agent.default_mode || "ops",
-        depth: before.depth || agent.default_depth || "auto",
+        effort: levelOf(agent),
       },
       mine.controller.signal,
     );
@@ -440,8 +441,9 @@ function lostSession(agentId: string, sessionId: string) {
 }
 
 /** Called when the chat is shown again: after a reload, another agent, another screen or a phone that slept. */
-export function enterChat(agentId: string) {
-  warm(agentId);
+export function enterChat(agent: Agent) {
+  const agentId = agent.id;
+  warm(agent);
   if (!isOpened(agentId)) {
     const sessionId = rememberedSession(agentId);
     void loadSessions(agentId).catch(() => undefined);
@@ -461,10 +463,14 @@ export function refreshChat(agentId: string) {
 }
 
 /** The model reads the rules of the agent while the person is still typing. Only for speed, so failures stay silent. */
-export function warm(agentId: string) {
-  if (Date.now() - (warmed.get(agentId) ?? -Infinity) < WARM_EVERY_MS) return;
-  warmed.set(agentId, Date.now());
-  send(forAgent("/api/chat/warm", agentId), "POST").catch(() => undefined);
+export function warm(agent: Agent) {
+  const effort = levelOf(agent);
+  const key = `${agent.id} ${effort}`;
+  if (Date.now() - (warmed.get(key) ?? -Infinity) < WARM_EVERY_MS) return;
+  // The server keeps one conversation ready, so going back to an earlier level is a new start.
+  warmed.clear();
+  warmed.set(key, Date.now());
+  send(forAgent(`/api/chat/warm?effort=${effort}`, agent.id), "POST").catch(() => undefined);
 }
 
 function giveUpSilent(agentId: string, mine: Running, limit: number) {

@@ -74,11 +74,11 @@ export type VoiceTurn = { transcript: string; reply: string; session_id: string;
 
 export function converse(
   blob: Blob,
-  options: { agentId: string; sessionId: string | null; mode: string; depth: string },
+  options: { agentId: string; sessionId: string | null; mode: string; effort: string },
   signal: AbortSignal,
 ): Promise<VoiceTurn> {
   const extension = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
-  const fields: Record<string, string> = { agent_id: options.agentId, mode: options.mode, depth: options.depth };
+  const fields: Record<string, string> = { agent_id: options.agentId, mode: options.mode, effort: options.effort };
   if (options.sessionId) fields.session_id = options.sessionId;
   const body = new FormData();
   body.append("file", blob, `speech.${extension}`);

@@ -140,6 +140,7 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
           <Spinner label={progress(line.status)} />
         </p>
       ) : null}
+      {line.levelNote && line.text ? <p className="hint mt-2">{line.levelNote}</p> : null}
       {line.stopped ? <p className="hint mt-1">Спряно от теб.</p> : null}
       {line.unanswered || (line.interrupted && !line.error) ? (
         <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${line.text ? "mt-2" : ""}`}>

@@ -95,7 +95,7 @@ LEVELS: tuple[EffortLevel, ...] = (
     EffortLevel(
         id="ultracode",
         title="UltraCode",
-        hint="Ultra за програмиране. Пуска кода и го поправя, преди да ти го покаже.",
+        hint="Ultra за програмиране. Проверява кода и го поправя, преди да ти го покаже.",
         # Същият модел като Ultra и същият num_ctx, за да не се зарежда втори път.
         model_setting="onyx_ultra_model",
         num_ctx=32768,

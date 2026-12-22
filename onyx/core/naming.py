@@ -89,7 +89,6 @@ class _Introduction:
     foreign: bool
     # Изречението е завършено, следователно нищо повече няма да се промени.
     closed: bool
-    english: bool = False
 
 
 def _introductions(text: str) -> Iterator[_Introduction]:
@@ -101,7 +100,7 @@ def _introductions(text: str) -> Iterator[_Introduction]:
                 # Точката може да е от „3.1“, затова краят се търси и в самата дума.
                 stop = _SENTENCE_END.search(text, at - 1)
                 closed = bool(stop) and (stop[0] != "." or stop.end() < len(text))
-                yield _Introduction(lead.end(), stop.start() if stop else len(text), True, closed, lead[0][:1].lower() in "im")
+                yield _Introduction(lead.end(), stop.start() if stop else len(text), True, closed)
                 break
             if at == len(text) or not _FILLER.fullmatch(word[1]):
                 break
@@ -111,11 +110,7 @@ def _introductions(text: str) -> Iterator[_Introduction]:
 
 def _edits(text: str, name: str, subject: bool) -> list[tuple[int, int, str]]:
     """What has to be replaced: from, to and the new words, in order and without overlaps."""
-    found = [
-        (item.start, item.end, f" {name}, {'your personal assistant' if item.english else 'твоят личен помощник'}")
-        for item in _introductions(text)
-        if item.foreign
-    ]
+    found = [(item.start, item.end, f" {name}") for item in _introductions(text) if item.foreign]
     if not subject:
         found += [(match.end("lead"), match.end(), name) for match in _USED.finditer(text)]
     found += [(match.start(), match.end(), name) for match in (_ONLY_OWN if subject else _INTERNAL).finditer(text)]

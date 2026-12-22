@@ -35,6 +35,8 @@ export type ChatLine = {
   at?: string;
   pending?: boolean;
   status?: string;
+  /** Said when the answer came from another level than the one that was picked. */
+  levelNote?: string;
   error?: string;
   stopped?: boolean;
   /** Something on the server cut the answer off; the words up to there are kept. */
@@ -88,7 +90,6 @@ export type Conversation = {
   attachment: string;
   /** Empty means "as set in the agent's profile". */
   mode: string;
-  depth: string;
 };
 
 const BLANK: Conversation = {
@@ -100,7 +101,6 @@ const BLANK: Conversation = {
   draft: "",
   attachment: "",
   mode: "",
-  depth: "",
 };
 
 const store = createStore<Record<string, Conversation>>({});

@@ -84,6 +84,8 @@ export function applyEvent(line: ChatLine, event: StreamEvent): Partial<ChatLine
   if (typeof event.reply === "string") change.text = event.reply;
   if (typeof event.replace === "string") change.text = event.replace;
   if (typeof event.token === "string") change.text = (change.text ?? line.text) + event.token;
+  const level = asRecord(event.effort);
+  if (typeof level?.note === "string") change.levelNote = level.note;
   const reasoning = asRecord(event.reasoning);
   if (reasoning) change.reasoning = reasoning;
   const tools = toolNames(event.tools_used);

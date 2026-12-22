@@ -7,8 +7,9 @@ import { enterChat, newConversation, refreshChat, retryLine, sendMessage, sendVo
 import { ChatMessage } from "./ChatMessage";
 import { ChatLine, fileName, patchConversation, useConversation } from "./chatState";
 import { ConversationPanel, ConversationSheet, useOpenTitle } from "./Conversations";
-import { count, dayWords, DEPTHS, MODES } from "./format";
+import { count, dayWords } from "./format";
 import { Icon } from "./icons";
+import { LevelButton } from "./LevelMenu";
 import { useSessions } from "./sessions";
 import { ErrorNote, Loading, Spinner, useMedia } from "./ui";
 import CanvasEditor from "./CanvasEditor";
@@ -74,12 +75,15 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   }, [toBottom]);
 
   // Before the first paint, so a remembered conversation does not start with the greeting of an empty one.
-  useLayoutEffect(() => enterChat(agent.id), [agent.id]);
+  // Only another agent is a new entry. A renamed one is the same conversation.
+  const agentRef = useRef(agent);
+  agentRef.current = agent;
+  useLayoutEffect(() => enterChat(agentRef.current), [agent.id]);
 
   useEffect(() => {
     const back = () => {
       if (document.hidden) return;
-      warm(agent.id);
+      warm(agentRef.current);
       refreshChat(agent.id);
     };
     document.addEventListener("visibilitychange", back);
@@ -430,6 +434,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
             </div>
 
             <div className="scroll-row fade-right !pr-8 lg:flex-wrap lg:!pr-1">
+              <LevelButton agent={agent} />
               {/* A phone held sideways has no room for the row above the messages. */}
               {wide ? null : (
                 <button type="button" onClick={() => setSheet(true)} className="btn-soft hidden short:inline-flex">
@@ -520,33 +525,6 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                 <Icon name="volume" className="h-4 w-4" />
                 {readAloud ? "Чета на глас" : "Чети на глас"}
               </button>
-              {/* Together, so that on a narrow desktop they move to the next row as a pair. */}
-              <div className="flex shrink-0 gap-2">
-                <select
-                  aria-label="Режим на работа"
-                  value={chat.mode || agent.default_mode || "ops"}
-                  onChange={(event) => patchConversation(agent.id, { mode: event.target.value })}
-                  className="field w-auto shrink-0 pr-2 [@media(pointer:fine)]:text-sm"
-                >
-                  {MODES.map((mode) => (
-                    <option key={mode.id} value={mode.id}>
-                      {mode.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Колко да мисли"
-                  value={chat.depth || agent.default_depth || "auto"}
-                  onChange={(event) => patchConversation(agent.id, { depth: event.target.value })}
-                  className="field w-auto shrink-0 pr-2 [@media(pointer:fine)]:text-sm"
-                >
-                  {DEPTHS.map((depth) => (
-                    <option key={depth.id} value={depth.id}>
-                      {depth.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
             </div>
           </div>
         </form>

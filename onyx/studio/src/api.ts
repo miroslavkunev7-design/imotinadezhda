@@ -9,6 +9,9 @@ export type Agent = {
   system_prompt: string;
   default_mode: string;
   default_depth: string;
+  default_effort?: string;
+  /** A strict agent has a floor below which it does not work. */
+  min_effort?: string;
   allowed_tools: string[];
   memory_scope: MemoryScope;
   is_default: boolean;
