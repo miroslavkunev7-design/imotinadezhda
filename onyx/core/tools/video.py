@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import subprocess
 import tempfile
@@ -11,8 +12,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 from core.config import Settings
+from core.jobs import plain_error
 from core.tools.documents import DocumentError, resolve_inside, workspace_paths
 from core.tools.vision import VisionError, analyze_image, prepare_image, save_thumbnail
+
+log = logging.getLogger("onyx.video")
 
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mov", ".mkv", ".avi"}
 MAX_VIDEO_BYTES = 80 * 1024 * 1024
@@ -172,36 +176,25 @@ def _copy_frame(settings: Settings, frame: Path, index: int) -> str:
     return str(target.relative_to(paths["root"]))
 
 
-def _maybe_transcript(
+def _transcript(
     settings: Settings,
     source: Path,
     transcriber: Callable[[Path], str] | None = None,
-    runner: Callable[..., Any] | None = None,
-) -> str:
-    if transcriber is not None:
-        try:
-            return str(transcriber(source) or "").strip()
-        except Exception:
-            return ""
-    ffmpeg = ffmpeg_bin(settings)
-    if not _which(ffmpeg):
-        return ""
-    work = Path(tempfile.mkdtemp(prefix="onyx-video-audio-"))
-    wav = work / "audio.wav"
-    command = [ffmpeg, "-y", "-i", str(source), "-ac", "1", "-ar", "16000", "-vn", str(wav)]
-    execute = runner or subprocess.run
+    stt: Any | None = None,
+) -> tuple[str, str]:
+    """(what is said in the video, why there is no text). The frames are described also when the sound is not readable."""
     try:
-        completed = execute(command, check=False, capture_output=True, text=True, timeout=40)
-        if getattr(completed, "returncode", 1) != 0 or not wav.is_file() or wav.stat().st_size < 64:
-            return ""
-        from core.voice.stt import SpeechToText
+        if transcriber is not None:
+            text = str(transcriber(source) or "").strip()
+        else:
+            # Общото разпознаване на сървъра, за да не се зарежда втори път същият модел.
+            from core.voice.stt import SpeechToText
 
-        text = SpeechToText(settings).transcribe_bytes("clip.wav", wav.read_bytes()).get("text") or ""
-        return str(text).strip()
-    except Exception:
-        return ""
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+            text = str((stt or SpeechToText(settings)).transcribe_file(source)["text"])
+    except Exception as exc:  # noqa: BLE001 - видеото остава разбрано по кадрите, а причината се казва
+        log.warning("звукът на видеото не се разчете: %s", exc)
+        return "", plain_error(exc)
+    return text, "" if text else "във видеото не се чува говор"
 
 
 def analyze_video(
@@ -215,6 +208,7 @@ def analyze_video(
     frame_runner: Callable[..., Any] | None = None,
     extractor: Callable[..., Any] | None = None,
     transcriber: Callable[[Path], str] | None = None,
+    stt: Any | None = None,
     available_models: list[str] | None = None,
 ) -> dict[str, Any]:
     source = resolve_video(settings, path)
@@ -268,7 +262,7 @@ def analyze_video(
                 }
             )
 
-        transcript = _maybe_transcript(settings, source, transcriber=transcriber) if transcribe else ""
+        transcript, silent = _transcript(settings, source, transcriber, stt) if transcribe else ("", "")
         timeline = "\n".join(f"{row['t']}s: {row['summary']}" for row in scenes)
         first = Path(settings.onyx_workspace_dir) / scenes[0]["path"]
         thumbnail = save_thumbnail(settings, prepare_image(first), stem="video")
@@ -281,6 +275,7 @@ def analyze_video(
             "frames": scenes,
             "frame_count": len(scenes),
             "transcript": transcript,
+            "transcript_note": silent,
             "timeline": timeline,
             "summary": summary[:800],
             "thumbnail": thumbnail,

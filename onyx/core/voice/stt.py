@@ -22,11 +22,11 @@ from core.config import Settings
 log = logging.getLogger("onyx.stt")
 
 ALLOWED_SUFFIXES = {
-    ".webm", ".ogg", ".oga", ".opus", ".mp4", ".m4a", ".wav", ".mp3", ".aac", ".flac", ".3gp", ".amr", ".caf", ".mov", ".mkv",
+    ".webm", ".ogg", ".oga", ".opus", ".mp4", ".m4a", ".wav", ".mp3", ".aac", ".flac", ".3gp", ".amr", ".caf", ".mov", ".mkv", ".avi",
 }
 ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"}
 # Само записи. Списък за изпълнение (m3u8, concat) с аудио разширение би отворил чужди файлове или адреси.
-FORMATS = "matroska,webm,ogg,mov,mp4,m4a,3gp,wav,mp3,aac,flac,amr,caf"
+FORMATS = "matroska,webm,ogg,mov,mp4,m4a,3gp,wav,mp3,aac,flac,amr,caf,avi"
 FFMPEG_SECONDS = 120
 # Дотук се отговаря веднага, докато човекът чака. По-дългото се преписва като файл.
 DIRECT_SECONDS = 10 * 60

@@ -19,7 +19,7 @@ from core.voice.stt import is_audio
 _ATTACHED = re.compile(r"(?:^|\n)\s*Файл:\s*(\S[^\n]*?)\s*$")
 _NOTHING_SAID = "Прегледай този файл."
 # В тези файлове може да има и картина, затова се преписват само когато човекът го поиска.
-_WITH_PICTURE = {".mp4", ".webm", ".mov", ".mkv", ".3gp"}
+_WITH_PICTURE = {".mp4", ".webm", ".mov", ".mkv", ".avi", ".3gp"}
 _DOCUMENTS = {".pdf", *IMAGES, *OFFICE, *PLAIN}
 
 _TRANSCRIBE = re.compile(

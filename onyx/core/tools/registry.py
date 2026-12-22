@@ -1018,6 +1018,7 @@ class ToolRegistry:
                 transcribe=True if args.get("transcribe") is None else bool(args.get("transcribe")),
                 vision_runner=self.vision_runner,
                 extractor=self.video_extractor,
+                stt=self.language.stt,
             )
         if name == "understand_screen":
             return await asyncio.to_thread(
