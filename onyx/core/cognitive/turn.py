@@ -40,6 +40,7 @@ from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
+from core.cognitive.surfaces import OTHER_COMMANDS, SURFACE_TOOLS, SurfaceDesk, surface_of
 from core.cognitive.subtasks import (
     PlanCard,
     PlanError,
@@ -60,6 +61,7 @@ from core.domain.property_auctions import auction_prompt, property_context, remi
 from core.llm import MATERIAL, cjk_wanted
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
+from core.slash import parse_slash
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -102,6 +104,8 @@ class TurnRequest:
     title: str | None = None
     include_reasoning: bool = False
     stream: bool = False
+    # Черновата, която е отворена до разговора: „скъси го“ е за нея.
+    draft_id: str | None = None
 
 
 @dataclass
@@ -205,6 +209,7 @@ class ChatEngine:
         self.learner = learner
         self.watches = watches
         self.notifications = notifications
+        self.surfaces = SurfaceDesk(self)
         self._warm: tuple[str, float] = ("", 0.0)
         # Разговор → незавършените му ходове по реда, в който са дошли.
         self._running: dict[str, dict[asyncio.Task[None], Turn]] = {}
@@ -374,9 +379,10 @@ class ChatEngine:
         self._save(turn, "user", turn.message)
         if (
             self._teach(turn)
-            or await self._graphics_card(turn)
-            or await self._module5_command(turn)
-            or await self._module6_command(turn)
+            or self.surfaces.blocked(turn)
+            or await self.surfaces.command(turn, emit)
+            or (parse_slash(turn.message, OTHER_COMMANDS) and await self._module6_command(turn))
+            or await self._natural_surface(turn, emit)
         ):
             emit({"token": turn.reply})
             extra = {
@@ -388,9 +394,13 @@ class ChatEngine:
                 emit(extra)
             self._save(turn, "assistant", turn.reply)
             return
-        turn.history = self.memory.session_history(turn.session_id)
         await self._compose(turn, emit)
         self._save(turn, "assistant", turn.reply, turn.decision.model)
+
+    async def _natural_surface(self, turn: Turn, emit: Emit) -> bool:
+        """„Направи графика …“ without a slash. What the desk does not take goes on to the ordinary answer."""
+        turn.history = self.memory.session_history(turn.session_id)
+        return await self.surfaces.natural(turn, emit)
 
     async def _compose(self, turn: Turn, emit: Emit) -> None:
         await self._gather(turn, emit)
@@ -446,64 +456,6 @@ class ChatEngine:
         turn.reply = self.teachings.badge(str(turn.agent.get("name") or "агента"), saved)
         turn.result.update(badge=turn.reply, teaching=jsonable(saved))
         return True
-
-    async def _graphics_card(self, turn: Turn) -> bool:
-        command = "/graphics-card"
-        text = turn.message.strip()
-        if not text.lower().startswith(command):
-            return False
-        turn.result["command"] = "graphics-card"
-        topic = text[len(command) :].strip() or "Onyx план"
-        result = await self.tools.run(
-            "render_visual_card",
-            {"topic": topic, "card_type": "composite"},
-            agent_id=turn.agent_id or None,
-            conversation_id=str(turn.session_id),
-        )
-        if not result.get("ok"):
-            raise TurnError(400, str(result.get("error") or "картата не беше създадена"))
-        turn.reply = f"Готова е визуална карта за {topic}."
-        turn.result.update(visual_card=result.get("result") or {}, route="graphics-card")
-        return True
-
-    async def _module5_command(self, turn: Turn) -> bool:
-        text = turn.message.strip()
-        lowered = text.lower()
-        commands = (
-            ("/dynamic-ui", "render_dynamic_ui", "Готов е динамичният изглед"),
-            ("/interactive-card", "render_interactive_card", "Готова е интерактивната карта"),
-            ("/chart", "render_chart", "Готова е графиката"),
-            ("/form", "render_form", "Готова е формата"),
-            ("/table", "render_table", "Готова е таблицата"),
-            ("/map", "render_map", "Готова е картата"),
-            ("/web-app", "generate_web_app", "Готово е уеб приложението"),
-            ("/canvas", "manage_canvas", "Canvas документът е записан"),
-        )
-        for prefix, tool, reply in commands:
-            if not lowered.startswith(prefix):
-                continue
-            topic = text[len(prefix) :].strip() or "Onyx"
-            arguments: dict[str, Any] = {"topic": topic, "title": topic}
-            if tool == "manage_canvas":
-                arguments = {"action": "create", "title": topic, "content": f"# {topic}\n", "kind": "markdown"}
-            result = await self.tools.run(
-                tool,
-                arguments,
-                agent_id=turn.agent_id or None,
-                conversation_id=str(turn.session_id),
-            )
-            if not result.get("ok"):
-                raise TurnError(400, str(result.get("error") or "изгледът не беше създаден"))
-            payload = result.get("result") or {}
-            turn.reply = f"{reply} за {topic}."
-            turn.result["command"] = prefix[1:]
-            turn.result["route"] = prefix[1:]
-            if tool == "manage_canvas":
-                turn.result["canvas"] = payload
-            else:
-                turn.result["surface"] = payload
-            return True
-        return False
 
     async def _module6_command(self, turn: Turn) -> bool:
         text = turn.message.strip()
@@ -565,6 +517,7 @@ class ChatEngine:
             turn.teachings = self.teachings.list_teachings(turn.agent_id)
             remind_due_auctions(self.watches, self.notifications, turn.agent_id)
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
+        turn.blocks.append(self.surfaces.draft_block(turn))
         turn.params = await self._parameters(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
@@ -668,7 +621,7 @@ class ChatEngine:
         remember_import(turn.params, arguments)
         self.memory.save_session_params(turn.session_id, turn.params)
         self._refresh_params_block(turn)
-        turn.tool_results.append(result)
+        turn.tool_results.append({**result, "arguments": arguments})
         cost = result["result"]
         turn.blocks.append(
             "Готова сметка от калкулатора за внос. Числата са точни по действащите ставки, не ги преизчислявай и не ги "
@@ -698,7 +651,7 @@ class ChatEngine:
             return False
         # „Смятам“ се показва едва когато има сметка: отказ на инструмента не бива да обещава число.
         emit({"status": "Смятам"})
-        turn.tool_results.append(result)
+        turn.tool_results.append({**result, "arguments": {"operation": asked.operation, **asked.arguments}})
         turn.blocks.append(ready_block(result["result"]))
         return True
 
@@ -1119,17 +1072,10 @@ class ChatEngine:
             if item.get("tool") == "render_visual_card" and payload:
                 turn.result["visual_card"] = payload
                 emit({"visual_card": payload})
-            if item.get("tool") in {
-                "render_dynamic_ui",
-                "render_interactive_card",
-                "render_chart",
-                "render_form",
-                "render_table",
-                "render_map",
-                "generate_web_app",
-            } and payload:
-                turn.result["surface"] = payload
-                emit({"surface": payload})
+            surface = surface_of(str(item.get("tool")), item, item.get("arguments") or {}, self.settings)
+            if surface and (item.get("tool") in SURFACE_TOOLS or "surface" not in turn.result):
+                turn.result["surface"] = surface
+                emit({"surface": surface})
             if item.get("tool") == "manage_canvas" and payload:
                 turn.result["canvas"] = payload
                 emit({"canvas": payload})

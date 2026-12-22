@@ -274,14 +274,17 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "render_visual_card": {
         "name": "render_visual_card",
-        "description": "Създава локална визуална карта или план за Studio.",
+        "description": (
+            "План със стъпки за отмятане в чата, напредъкът се брои сам: "
+            '{"title":"Продажба","stages":[{"title":"Подготовка","subtasks":["Снимай стаите","Събери документите"]}]} или {"title":"...","steps":["..."]}.'
+        ),
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
             "properties": {
-                "topic": {"type": "string"},
-                "card_type": {"type": "string"},
-                "conversation_id": {"type": "string"},
+                "title": {"type": "string"},
+                "steps": {"type": "array"},
+                "stages": {"type": "array"},
                 "payload": {"type": "object"},
             },
         },
@@ -540,75 +543,87 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "render_dynamic_ui": {
         "name": "render_dynamic_ui",
-        "description": "Рендира безопасен JSON UI (карти, мрежи, табове, метрики). Module 5 #28.",
+        "description": (
+            "Изглед от карти, показатели и раздели в чата. layout е списък от елементи: metric{label,value}, text{text}, card{title,children}, "
+            "grid{columns,children}, tabs{tabs:[{label,children}]}, checklist{items}, accordion{items:[{title,body}]}, badge и callout{text,tone}, "
+            'chart, table, form, map{spec}, button{label,action:copy|canvas|message|link,value}. Пример: {"title":"Оферта","layout":[{"kind":"metric","label":"Цена","value":"210 000 €"}]}.'
+        ),
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {
-                "title": {"type": "string"},
-                "topic": {"type": "string"},
-                "layout": {"type": "array"},
-                "payload": {"type": "object"},
-            },
+            "properties": {"title": {"type": "string"}, "layout": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_interactive_card": {
         "name": "render_interactive_card",
-        "description": "Интерактивна карта с факти и действия. Module 5 #29.",
+        "description": 'Една карта с факти: {"title":"Апартамент","subtitle":"Лозенец","facts":[{"label":"Цена","value":"210 000 €"}],"actions":[{"label":"Копирай","action":"copy|canvas|message|link","value":"..."}]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "subtitle": {"type": "string"}, "facts": {"type": "array"}, "actions": {"type": "array"}, "payload": {"type": "object"}},
+        },
+    },
+    "render_calculator": {
+        "name": "render_calculator",
+        "description": (
+            "Калкулатор в чата, който се преизчислява при всяка промяна. Готов: calculator е loan_payment, purchase_costs, rent_yield или car_import, с values. "
+            'Свой: {"title":"Ремонт","fields":[{"id":"area","label":"Площ","unit":"м²","value":80},{"id":"price","label":"Цена на м²","unit":"€"}],"outputs":[{"label":"Общо","formula":"area * price","unit":"€"}]}.'
+        ),
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "calculator": {"type": "string"}, "values": {"type": "object"}, "fields": {"type": "array"}, "outputs": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_chart": {
         "name": "render_chart",
-        "description": "Локална графика bar/line/donut без CDN. Module 5 #30.",
+        "description": 'Графика в чата от известни числа: {"title":"Продажби","chart":"line|bar|donut|scatter","unit":"€","labels":["април","май"],"series":[{"name":"2026","values":[3,7]}]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "chart": {"type": "string"}, "series": {"type": "array"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "chart": {"type": "string"}, "unit": {"type": "string"}, "labels": {"type": "array"}, "series": {"type": "array"}, "points": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_form": {
         "name": "render_form",
-        "description": "Локална форма с полета за Studio. Module 5 #31.",
+        "description": 'Форма в чата, попълненото се записва: {"title":"Запитване","fields":[{"label":"Име","kind":"text|number|email|tel|date|time|select|textarea|checkbox","required":true,"options":["за select"]}]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "fields": {"type": "array"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "fields": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_table": {
         "name": "render_table",
-        "description": "Интерактивна таблица с търсене, сортиране и CSV. Module 5 #32.",
+        "description": 'Таблица в чата с подреждане, търсене и CSV, от известни данни: {"title":"Имоти","columns":["Квартал","Цена"],"rows":[["Лозенец","210 000 €"]]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "columns": {"type": "array"}, "rows": {"type": "array"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "columns": {"type": "array"}, "rows": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_map": {
         "name": "render_map",
-        "description": "Карта OpenStreetMap с маркери и маршрути, без API ключ. Module 5 #33.",
+        "description": 'Карта в чата по имена на градове, села и квартали, координати не се измислят: {"title":"Огледи","markers":[{"place":"Лозенец, София","title":"Оглед"}],"routes":[{"places":["София","Пловдив"]}]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "markers": {"type": "array"}, "polylines": {"type": "array"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "markers": {"type": "array"}, "routes": {"type": "array"}, "city": {"type": "string"}, "payload": {"type": "object"}},
         },
     },
     "generate_web_app": {
         "name": "generate_web_app",
-        "description": "Локален HTML/CSS/JS преглед в sandbox iframe. Module 5 #34.",
-        "timeout_seconds": 10,
+        "description": "Малко приложение в чата, пише се на място по думите на човека: request казва какво да прави; app_id само за промяна на вече направено. Отнема минути.",
+        # Локалният модел пише кода на процесор, понякога два пъти.
+        "timeout_seconds": 1300,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "html": {"type": "string"}, "css": {"type": "string"}, "js": {"type": "string"}, "payload": {"type": "object"}},
+            "properties": {"request": {"type": "string"}, "title": {"type": "string"}, "app_id": {"type": "string"}, "html": {"type": "string"}, "css": {"type": "string"}, "js": {"type": "string"}, "payload": {"type": "object"}},
         },
     },
     "manage_canvas": {
         "name": "manage_canvas",
-        "description": "Създава и редактира Canvas документи в SQLite на агента. Module 5 #35.",
+        "description": "Чернови до разговора: action create с title и content; update с новия цял content (без id е последната чернова в разговора); get, list, delete, restore с version.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -618,6 +633,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "title": {"type": "string"},
                 "content": {"type": "string"},
                 "kind": {"type": "string"},
+                "version": {"type": "integer"},
             },
         },
     },
@@ -699,6 +715,24 @@ def _amount(value: Any, name: str) -> float:
     return number
 
 
+def import_cost(args: dict[str, Any], settings: Any | None) -> dict[str, Any]:
+    """The price of a car import from the arguments of a tool call or of the calculator in the chat."""
+    from core.car_import import calculate_turnkey_import
+    from core.domain.fx import convert_to_eur
+
+    extra = {key: args[key] for key in IMPORT_ARGUMENTS if args.get(key) is not None}
+    for key in ("fta", "eur1", "margin_scheme", "new_vehicle"):
+        if key in extra:
+            extra[key] = _yes(extra[key])
+    for key in IMPORT_NUMBERS & extra.keys():
+        extra[key] = _amount(extra[key], key)
+    currencies = args.get("cost_currencies")
+    for key, code in (currencies if isinstance(currencies, dict) else {}).items():
+        if key in IMPORT_NUMBERS and key in extra:
+            extra[key] = convert_to_eur(extra[key], str(code), settings=settings)["eur"]
+    return calculate_turnkey_import(str(args.get("origin") or ""), _amount(args.get("price"), "price"), settings=settings, **extra)
+
+
 @dataclass(frozen=True)
 class ToolCall:
     """Whose call this is. Passed along explicitly, so parallel chats of different agents never mix."""
@@ -723,6 +757,7 @@ class ToolRegistry:
         proposals: Any | None = None,
         visual_cards: Any | None = None,
         canvas: Any | None = None,
+        web_apps: Any | None = None,
         computer: Any | None = None,
         settings_for: Callable[[str | None], Settings] | None = None,
         vision_runner: Any | None = None,
@@ -744,6 +779,7 @@ class ToolRegistry:
         self.proposals = proposals
         self.visual_cards = visual_cards
         self.canvas = canvas
+        self.web_apps = web_apps
         self.computer = computer
         self.vision_runner = vision_runner
         self.video_extractor = video_extractor
@@ -777,11 +813,17 @@ class ToolRegistry:
         lines = [
             "Вътрешни инструменти. Те са само за теб: не ги изброявай, не ги назовавай и не говори за тях.",
             *rows,
-            "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос, точна сметка с числа), "
+            "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос, точна сметка с числа, нещо за екрана), "
             "първият ред на отговора е само това, без друг текст:",
             'TOOL_CALL {"name":"...","arguments":{...}}',
             "Резултатът се връща при теб и тогава отговаряш. За обикновен разговор не викаш инструмент.",
         ]
+        if names & {"render_chart", "render_table", "render_map", "render_form", "render_calculator", "manage_canvas"}:
+            lines.append(
+                "Екранът показва и повече от текст, само с истински данни от разговора или от инструмент: числа по време или по части са графика, "
+                "сравнение на няколко неща по няколко белега е таблица, места са карта, въпроси за попълване са форма, сметка с промени е калкулатор, "
+                "дълъг текст за писане е чернова. Без данни не ги викай, попитай."
+            )
         if "apply_letterhead_pdf" in names:
             lines.append(
                 "«сложи шапка» / «добави шапка» → apply_letterhead_pdf with_letterhead=true. "
@@ -882,9 +924,9 @@ class ToolRegistry:
             if allowed and name not in allowed:
                 results.append({"ok": False, "error": f"инструментът {name} не е разрешен за този агент"})
                 continue
-            results.append(
-                await self.run(name, call.get("arguments") or {}, agent_id=agent_id, conversation_id=conversation_id)
-            )
+            arguments = call.get("arguments") or {}
+            result = await self.run(name, arguments, agent_id=agent_id, conversation_id=conversation_id)
+            results.append({**result, "arguments": arguments})
         return results
 
     async def _dispatch(self, name: str, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
@@ -1056,9 +1098,11 @@ class ToolRegistry:
             "render_form",
             "render_table",
             "render_map",
-            "generate_web_app",
+            "render_calculator",
         }:
-            return self._render_module5(name, args)
+            return self._render_module5(name, args, call)
+        if name == "generate_web_app":
+            return await self._generate_web_app(args, call)
         if name == "manage_canvas":
             return self._manage_canvas(args, call)
         if name == "create_automation":
@@ -1171,21 +1215,9 @@ class ToolRegistry:
         raise RuntimeError(f"няма dispatcher за {name}")
 
     def _calculate_car_import(self, args: dict[str, Any]) -> dict[str, Any]:
-        from core.car_import import calculate_turnkey_import, format_breakdown_bg
-        from core.domain.fx import convert_to_eur
+        from core.car_import import format_breakdown_bg
 
-        extra = {key: args[key] for key in IMPORT_ARGUMENTS if args.get(key) is not None}
-        for key in ("fta", "eur1", "margin_scheme", "new_vehicle"):
-            if key in extra:
-                extra[key] = _yes(extra[key])
-        for key in IMPORT_NUMBERS & extra.keys():
-            extra[key] = _amount(extra[key], key)
-        currencies = args.get("cost_currencies")
-        for key, code in (currencies if isinstance(currencies, dict) else {}).items():
-            if key in IMPORT_NUMBERS and key in extra:
-                extra[key] = convert_to_eur(extra[key], str(code), settings=self.settings)["eur"]
-        price = _amount(args.get("price"), "price")
-        result = calculate_turnkey_import(str(args.get("origin") or ""), price, settings=self.settings, **extra)
+        result = import_cost(args, self.settings)
         return {**result, "table": format_breakdown_bg(result)}
 
     def _propose_skill_or_tool(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
@@ -1201,18 +1233,14 @@ class ToolRegistry:
         return {"skill_proposal": created}
 
     def _render_visual_card(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
-        from core.visual_cards import VisualCardError, build_card, validate_card
+        from core.visual_cards import SHAPE, VisualCardError, card_from
 
         if self.visual_cards is None:
-            raise RuntimeError("липсва visual card store")
+            raise RuntimeError("картите не са налични в момента")
         try:
-            payload = args.get("payload") or build_card(
-                str(args.get("topic") or "Onyx план"),
-                str(args.get("card_type") or "composite"),
-            )
-            card = validate_card(payload) if args.get("payload") else payload
+            card = card_from(args)
         except VisualCardError as exc:
-            raise RuntimeError(str(exc)) from exc
+            raise RuntimeError(f"{exc}. Приема се: {SHAPE}") from exc
         conversation_id = call.conversation_id or args.get("conversation_id")
         stored = self.visual_cards.create(
             card,
@@ -1225,56 +1253,47 @@ class ToolRegistry:
             for key, value in stored.items()
         }
 
-    def _render_module5(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        from core.tools.dynamic_ui import (
-            DynamicUIError,
-            sample_chart,
-            sample_dynamic_ui,
-            sample_form,
-            sample_interactive_card,
-            sample_map,
-            sample_table,
-            sample_web_app,
-            validate_chart,
-            validate_dynamic_ui,
-            validate_form,
-            validate_interactive_card,
-            validate_map,
-            validate_table,
-            validate_web_app,
-        )
+    def _render_module5(self, name: str, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
+        """The checked surface. A spec without data is an error that tells the model what is accepted, never an example."""
+        from core.tools.dynamic_ui import VALIDATORS, DynamicUIError
 
-        topic = str(args.get("topic") or args.get("title") or "Onyx")
         payload = args.get("payload") if isinstance(args.get("payload"), dict) else args
         try:
-            if name == "render_dynamic_ui":
-                spec = payload if payload.get("layout") else sample_dynamic_ui(topic)
-                return validate_dynamic_ui(spec)
-            if name == "render_interactive_card":
-                spec = payload if payload.get("facts") else sample_interactive_card(topic)
-                return validate_interactive_card(spec)
-            if name == "render_chart":
-                spec = payload if payload.get("series") or payload.get("slices") else sample_chart(topic)
-                return validate_chart(spec)
-            if name == "render_form":
-                spec = payload if payload.get("fields") else sample_form(topic)
-                return validate_form(spec)
-            if name == "render_table":
-                spec = payload if payload.get("columns") else sample_table(topic)
-                return validate_table(spec)
-            if name == "render_map":
-                spec = payload if payload.get("markers") else sample_map(topic)
-                return validate_map(spec)
-            spec = payload if payload.get("html") or payload.get("document") else sample_web_app(topic)
-            return validate_web_app(spec)
+            if name in {"render_calculator", "render_dynamic_ui"}:
+                return VALIDATORS[name](payload, call.settings)
+            return VALIDATORS[name](payload)
         except DynamicUIError as exc:
-            raise RuntimeError(str(exc)) from exc
+            raise RuntimeError(exc.for_model()) from exc
+
+    async def _generate_web_app(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
+        """Code that is given is checked and kept; a request in words goes to the local coder model first."""
+        from core.tools.codex import _local_models
+        from core.web_apps import write_app
+
+        if self.web_apps is None:
+            raise RuntimeError("приложенията не са налични в момента")
+        payload = args.get("payload") if isinstance(args.get("payload"), dict) else args
+        request = str(args.get("request") or args.get("topic") or "").strip()
+        app = self.web_apps.find(args.get("app_id"), call.agent_id) if args.get("app_id") else None
+        if args.get("app_id") and not app:
+            raise RuntimeError("приложението не е намерено")
+        if payload.get("html") or payload.get("document") or payload.get("js"):
+            spec = self._render_module5("generate_web_app", args, call)
+        elif not request:
+            raise RuntimeError("липсва какво да прави приложението: дай request с думите на човека")
+        elif self.llm is None:
+            raise RuntimeError("липсва локален модел за код")
+        else:
+            available = await asyncio.to_thread(_local_models, call.settings)
+            model = str(resolve_coder_model(call.settings, available)["model"])
+            spec = await write_app(self.llm, model, request, str(args.get("title") or ""), self.web_apps.code(app) | {"title": app["title"]} if app else None)
+        return self.web_apps.save(spec, request, call.agent_id, call.conversation_id, app["id"] if app else None)
 
     def _manage_canvas(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
         from core.canvas import CanvasError, manage_canvas
 
         if self.canvas is None:
-            raise RuntimeError("липсва canvas store")
+            raise RuntimeError("черновите не са налични в момента")
         try:
             return manage_canvas(self.canvas, args, call.agent_id, call.conversation_id)
         except CanvasError as exc:

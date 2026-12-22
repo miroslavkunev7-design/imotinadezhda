@@ -51,8 +51,11 @@ from core.domain.property_auctions import PropertyWatchStore, extract_auction, r
 from core.permissions import PRESETS, PermissionStore
 from core.site_chat import SiteChat, build_router
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, skill_registry
-from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
-from core.canvas import CanvasError, CanvasStore
+from core.visual_cards import VisualCardError, VisualCardStore, card_from, toggle_subtask
+from core.canvas import CanvasConflict, CanvasError, CanvasStore, move_old_files
+from core.forms import FormStore
+from core.ui_api import brief_versions, build_ui_router
+from core.web_apps import WebAppStore
 from core.connectors import ConnectorError, ConnectorStore
 from core.data_sync import SyncEngine, SyncError
 from core.plugins import PluginError, PluginStore
@@ -73,6 +76,8 @@ class ChatRequest(BaseModel):
     depth: Literal["auto", "fast", "deep"] | None = None
     include_reasoning: bool = False
     agent_id: UUID | None = None
+    # Черновата, която е отворена до разговора.
+    draft_id: UUID | None = None
 
 
 class MemoryAddRequest(BaseModel):
@@ -188,8 +193,9 @@ class SkillProposalRequest(BaseModel):
 
 
 class VisualCardCreateRequest(BaseModel):
-    topic: str = "Onyx план"
-    card_type: str = "composite"
+    topic: str = ""
+    steps: list[Any] | None = None
+    stages: list[Any] | None = None
     conversation_id: UUID | None = None
     agent_id: UUID | None = None
     payload: dict[str, Any] | None = None
@@ -206,6 +212,8 @@ class CanvasWriteRequest(BaseModel):
     kind: str = "markdown"
     conversation_id: UUID | None = None
     agent_id: UUID | None = None
+    # Версията, върху която е писано. По-нова на сървъра значи, че някой друг е записал междувременно.
+    version: int | None = None
 
 
 class PluginInstallRequest(BaseModel):
@@ -448,8 +456,10 @@ def create_app(
         return settings_for_agent(settings, agent)
 
     tools.settings_for = files_of
-    canvas = CanvasStore(lambda agent_id: files_of(agent_id).onyx_workspace_dir)
+    canvas = CanvasStore(db)
+    web_apps = WebAppStore(db)
     tools.canvas = canvas
+    tools.web_apps = web_apps
     plugins = PluginStore(settings, lambda agent_id: files_of(agent_id).onyx_workspace_dir, permissions=permissions)
     connectors = ConnectorStore(settings, lambda agent_id: files_of(agent_id).onyx_workspace_dir)
     sync = SyncEngine(connectors, lambda agent_id: files_of(agent_id).onyx_workspace_dir)
@@ -499,6 +509,12 @@ def create_app(
     automation_engine.sleep_runner = consolidator.run
     auth = AuthService(settings)
 
+    def move_old_drafts() -> None:
+        """Drafts used to be a file in the folder of each agent. They go into Postgres once, with their history."""
+        agents = {str(agent["id"]): agent for agent in agent_store.list_agents()}
+        folders = {settings.onyx_workspace_dir, *(settings_for_agent(settings, agent).onyx_workspace_dir for agent in agents.values())}
+        move_old_files(canvas, sorted(folders), lambda agent_id: agent_id in agents)
+
     async def close_idle_browsers() -> None:
         while True:
             await asyncio.sleep(IDLE_CHECK_SECONDS)
@@ -516,6 +532,7 @@ def create_app(
         settings.onyx_workspace_dir.mkdir(parents=True, exist_ok=True)
         settings.onyx_inbox_dir.mkdir(parents=True, exist_ok=True)
         await asyncio.to_thread(tools.move_old_audit)
+        await asyncio.to_thread(move_old_drafts)
         if start_scheduler:
             automation_engine.start()
             if automation_engine.scheduler is not None:
@@ -1611,6 +1628,8 @@ def create_app(
             return {"ok": True, "path": path, "entries": [{"name": target.name, "type": "file"}]}
         entries = []
         for child in sorted(target.iterdir(), key=lambda item: item.name):
+            if child.name.startswith((".", "canvas.sqlite")):
+                continue
             entries.append({"name": child.name, "type": "dir" if child.is_dir() else "file"})
         return {"ok": True, "path": str(target.relative_to(root)), "entries": entries}
 
@@ -1626,17 +1645,14 @@ def create_app(
 
     @app.post("/api/visual-cards", dependencies=[Depends(require_auth)])
     async def create_visual_card(body: VisualCardCreateRequest) -> dict[str, Any]:
-        from core.visual_cards import build_card
-
         try:
-            payload = body.payload or build_card(body.topic, body.card_type)
-            validate_card(payload)
+            payload = card_from(body.model_dump(include={"topic", "steps", "stages", "payload"}))
         except VisualCardError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         row = visual_cards.create(
             payload,
             conversation_id=str(body.conversation_id) if body.conversation_id else None,
-            topic=body.topic,
+            topic=body.topic or payload["title"],
             agent_id=agent_scope(body.agent_id)[0],
         )
         return {"ok": True, "card": _jsonable_card(row)}
@@ -1677,31 +1693,39 @@ def create_app(
 
     @app.get("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
     async def get_canvas(doc_id: str, agent_id: str | None = None) -> dict[str, Any]:
-        own, _private = agent_scope(agent_id)
-        row = canvas.get(doc_id, own)
-        if not row or (own and str(row.get("agent_id") or "") not in {"", own}):
-            raise HTTPException(status_code=404, detail="документът не е намерен")
-        if not own and row.get("agent_id") and is_isolated(agent_store.get_agent(str(row.get("agent_id")))):
-            raise HTTPException(status_code=404, detail="документът не е намерен")
-        return {"ok": True, "document": row, "versions": canvas.versions(doc_id, own)}
+        row = need_row(canvas.get(doc_id), agent_id, "черновата не е намерена")
+        return {"ok": True, "document": row, "versions": brief_versions(canvas.versions(doc_id))}
 
     @app.put("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
     async def update_canvas(doc_id: str, body: CanvasWriteRequest) -> dict[str, Any]:
-        own = agent_scope(body.agent_id)[0]
+        need_row(canvas.get(doc_id), body.agent_id, "черновата не е намерена")
         try:
-            saved = canvas.update(doc_id, title=body.title, content=body.content, kind=body.kind, agent_id=own)
+            saved = canvas.update(doc_id, title=body.title, content=body.content, kind=body.kind, expected=body.version)
+        except CanvasConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except CanvasError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        if not saved:
-            raise HTTPException(status_code=404, detail="документът не е намерен")
         return {"ok": True, "document": saved}
 
     @app.delete("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
     async def delete_canvas(doc_id: str, agent_id: str | None = None) -> dict[str, Any]:
-        own, _private = agent_scope(agent_id)
-        if not canvas.delete(doc_id, own):
-            raise HTTPException(status_code=404, detail="документът не е намерен")
+        need_row(canvas.get(doc_id), agent_id, "черновата не е намерена")
+        canvas.delete(doc_id)
         return {"ok": True, "deleted": doc_id}
+
+    app.include_router(
+        build_ui_router(
+            settings=settings,
+            llm=llm,
+            canvas=canvas,
+            web_apps=web_apps,
+            forms=FormStore(db),
+            require_auth=require_auth,
+            agent_scope=agent_scope,
+            need_row=need_row,
+            listed=listed,
+        )
+    )
 
     def _integrations_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=400, detail=str(exc))
@@ -1883,6 +1907,7 @@ def create_app(
                     title=body.title,
                     include_reasoning=body.include_reasoning,
                     stream=body.stream,
+                    draft_id=str(body.draft_id) if body.draft_id else None,
                 )
             )
             if not body.stream:

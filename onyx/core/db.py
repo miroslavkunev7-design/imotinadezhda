@@ -16,6 +16,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from core.config import Settings
+from core.surface_db import SurfaceQueries
 
 
 def _configure_connection(conn: Any) -> None:
@@ -49,7 +50,7 @@ def _memory_scope(agent_id: Any, isolated: bool) -> tuple[str, dict[str, Any]]:
     )
 
 
-class Database:
+class Database(SurfaceQueries):
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.pool = ConnectionPool(

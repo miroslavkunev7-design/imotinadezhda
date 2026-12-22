@@ -21,6 +21,7 @@ from core.memory.manager import MemoryManager
 from core.computer.session import ComputerRuntime, FakeDriver
 from core.voice.stt import SpeechToText, safe_audio_filename
 from core.voice.tts import TextToSpeech, silent_wav
+from fake_surfaces import FakeSurfaces
 
 TEST_PASSWORD = "studio-secret"
 TEST_PASSWORD_HASH = bcrypt.hashpw(TEST_PASSWORD.encode("utf-8"), bcrypt.gensalt(rounds=4)).decode("utf-8")
@@ -37,7 +38,7 @@ def cosine(a: list[float], b: list[float]) -> float:
     return dot / (na * nb)
 
 
-class FakeDatabase:
+class FakeDatabase(FakeSurfaces):
     def __init__(self) -> None:
         self.sessions: dict[UUID, dict[str, Any]] = {}
         self.messages: list[dict[str, Any]] = []
