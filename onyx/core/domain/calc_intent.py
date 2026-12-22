@@ -83,17 +83,23 @@ _CURRENCIES: dict[str, tuple[str, re.Pattern[str]]] = {
 
 # --------------------------------------------------------------------------- the gate
 
+# Дума за сметка или знак между две числа. „колко“ и голото число не стигат: „Колко стаи има имотът на ул. Раковски 100?“.
 _GATE_WORD = re.compile(
-    r"колко|сметни|изчисли|пресметни|вноск|лихв|кредит|процент|%|комисион|данък|нотариус|ддс|на\s+кв\.?\s?м|доходност|общо|прави|излиза|струва",
+    r"%|\d\s*(?:плюс|минус)\s*\d|\b(?:сметн|сметк|изчисл|пресметн|вноск|лихв|кредит|заем|ипотек|процент|комисион|данък|нотариус|ддс|кв\.?\s?м|квадрат|доходност|общо|прави|излиза|струва)",
     re.IGNORECASE,
 )
-_IMPERATIVE = re.compile(r"\b(?:сметни|изчисли|пресметни)\b", re.IGNORECASE)
-# Думи, с които човек пита за число: „колко“, „каква е“, „какво прави“, „сметката“.
-_ASKS_FIGURE = re.compile(r"колко|как(?:ва|ъв|во)\s+(?:е|ще|би|прави|излиза|става|струва)|сметни|изчисли|пресметни|сметк", re.IGNORECASE)
+_IMPERATIVE = re.compile(r"\b(?:сметни|сметнете|сметнеш|изчисли|изчислете|изчислиш|пресметни|пресметнете|пресметнеш)\b", re.IGNORECASE)
+# Думи, с които човек пита за число: „колко“, „каква е“, „какво прави“, „каква вноска“, „сметката“.
+_ASKS_FIGURE = re.compile(r"\bколко\b|\bкак(?:ва|ъв|во)\s+(?:е|ще|би|прави|излиза|става|струва|(?:месечна\s+)?вноска|сума|доходност)\b|\bсметк", re.IGNORECASE)
+# „Колко време“, „колко често“, „колко стаи“: брой или срок, не сума.
+_COUNTS = re.compile(r"\bколко\s+(?:време|често|дълго|бързо|дни|седмици|месеца|години|пъти|стаи|етажа|имота|апартамента|огледа|оферти|души|човека)\b", re.IGNORECASE)
 # Въпрос „ли“ иска да или не, не число.
 _YES_NO = re.compile(r"\b(?:ли|нали)\b", re.IGNORECASE)
-# „А при 3,5%?“, „И за 25 години?“: кратко продължение на предишния въпрос за сметка.
-_FOLLOW_UP = re.compile(r"^(?:а|и|ами|или)\b", re.IGNORECASE)
+# „А при 3,5%?“, „И за 25 години?“, „Колко е при 3%?“: кратко продължение, условие и число веднага след началото.
+_FOLLOW_UP = re.compile(
+    r"^(?:(?:а|и|ами|или)\s+(?:ако\s+|(?:при|за|с|със|без|от|на)\s+)|(?:а\s+)?колко\s+(?:е|става|излиза|ще\s+е)\s+(?:при|за|с|със)\s+)\D{0,20}\d",
+    re.IGNORECASE,
+)
 FOLLOW_UP_CHARS = 60
 
 # --------------------------------------------------------------------------- grounding
@@ -102,8 +108,8 @@ _NUMBER = r"\d(?:[\d \u00a0\u202f.,']*\d)?"
 _TOKEN = re.compile(rf"(?<![\w.,+])(?P<number>{_NUMBER})(?!\d|[.,]\d)")
 _GROUPED = re.compile(r"(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f'.]\d{3})+(?:,\d+)?(?![\d.,])")
 _DECIMAL = re.compile(r"(?<![\d.,])\d+(?:[.,]\d+)?(?![\d.,])")
-# „80 хил.“, „26к“, „26k“: хиляди.
-_THOUSANDS = re.compile(r"\s*(?:хил(?:яди|\.)?|k|к)(?![а-яa-z])", re.IGNORECASE)
+# „80 хил.“, „26к“, „26k“: хиляди; „1,2 млн.“: милиони.
+_THOUSANDS = re.compile(r"\s*(?:(?P<million>млн\.?|милион\w*)|хил(?:яди|\.)?|k|к)(?![а-яa-z])", re.IGNORECASE)
 # Телефон, ЕГН, номер на обява: число, което никога не е сума.
 _ID_BEFORE = re.compile(r"(?:№|\bтел\.?|\bЕГН|\+359|\bномер)\s*[:.]?\s*$", re.IGNORECASE)
 # Какво стои непосредствено след числото и казва вида му: „3%“, „78 000 евро“, „65 кв.м“, „20 години“, „36 месеца“.
@@ -126,52 +132,103 @@ _CLOCK = re.compile(r"\d{1,2}:\d{2}")
 _DATE = re.compile(r"\d{1,2}[./]\d{1,2}[./]\d{2,4}")
 # Еднакъв запис на знаците, за да се сравни изразът на модела с написаното от човека.
 _SAME_SIGNS = {"×": "*", "·": "*", "∙": "*", "х": "*", "Х": "*", "x": "*", "X": "*", "÷": "/", ":": "/", "−": "-", "–": "-", "—": "-", "^": "**", "'": ""}
-# Знак или цифра, залепени за израза в текста, значат, че моделът е взел само част от него.
-_GLUE = set("0123456789.,%+-*/()")
+# „78 000 евро + 3%“, „100 плюс 20“: валутата и думата за знак не променят поредицата от числа и знаци.
+_MONEY_WORD = re.compile(r"(?<=\d)\s*(?:€|\$|евро\b|лв\.?|лева\b)", re.IGNORECASE)
+_SIGN_WORDS = ((re.compile(r"(?<=[\d%])\s*\bплюс\b\s*(?=\d)", re.IGNORECASE), "+"), (re.compile(r"(?<=[\d%])\s*\bминус\b\s*(?=\d)", re.IGNORECASE), "-"))
+
+# Чужди етикети: „20% самоучастие“ не е лихва, „наем 400 евро“ не е цена.
+_LABELS: dict[str, str] = {
+    "commission": r"комисион",
+    "tax": r"данък|местн",
+    "vat": r"ддс|ставк",
+    "rate": r"лихв",
+    "rent": r"наем",
+    "notary": r"нотариус|нотариал|вписван",
+    "loan": r"кредит|заем|ипотек|главниц",
+    "property": r"цена|имот|апартамент|къща|жилищ|парцел|офис|гараж|магазин|обект|струва|покупк|продаж|стойност|оферт",
+    "other": r"самоучаст|първоначалн|депозит|капаро|отстъпк|оскъпяв|доходн|неустойк|гпр|такс|спестяв",
+}
+
+
+def _labels(*names: str) -> re.Pattern[str]:
+    return re.compile("|".join(_LABELS[name] for name in names), re.IGNORECASE)
 
 
 @dataclass(frozen=True)
 class _Cue:
-    """Where the label word of an input may stand: `before` words before the number, `after` words after its unit."""
+    """How an input is recognised in the text.
 
-    label: re.Pattern[str] | None
+    `label` is its own word, `weak` a word that is enough only for a number with no unit and no rival, `foreign` the
+    words that make the number something else, `veto` a phrase right after it that does the same. `before` and `after`
+    say how many words around the number and its unit are read.
+    """
+
+    label: re.Pattern[str] | None = None
+    weak: re.Pattern[str] | None = None
+    foreign: re.Pattern[str] | None = None
+    veto: re.Pattern[str] | None = None
     required: bool = False
     before: int = 3
     after: int = 1
 
 
+_ANY_LABEL = re.compile(r"ддс|сума|цена|стойност|наем|комисион|хонорар|такс|фактур|\b(?:от|върху|на|за)\b", re.IGNORECASE)
+_PER_SQM = re.compile(r"^\s*(?:/|(?:на|за)\s)\s*(?:един\s+|квадратен\s+)?(?:кв|м2|m2|метър)", re.IGNORECASE)
+_PER_YEAR = re.compile(r"^\s*(?:/|на\s+|за\s+)?\s*(?:годи(?:на|шно|шен)|г\.)", re.IGNORECASE)
+_PER_MONTH = re.compile(r"^\s*(?:/|на\s+|за\s+)?\s*(?:месец\b|месечн)", re.IGNORECASE)
 # Етикетът на всяко число. Задължителен е там, където две суми или два процента в едно изречение могат да се разменят.
 _CUES: dict[str, _Cue] = {
-    "percent": _Cue(re.compile(r"процент|на сто", re.IGNORECASE), after=3),
-    "commission_percent": _Cue(re.compile(r"комисион", re.IGNORECASE), required=True, after=3),
-    "tax_percent": _Cue(re.compile(r"данък|такс", re.IGNORECASE), required=True, after=3),
-    "vat_percent": _Cue(re.compile(r"ддс|ставк", re.IGNORECASE), required=True, after=3),
-    "annual_rate": _Cue(re.compile(r"лихв|процент|годишн", re.IGNORECASE), after=3),
-    "amount": _Cue(re.compile(r"\b(?:от|върху|на)\b|сума|стойност|цена", re.IGNORECASE)),
-    "price": _Cue(re.compile(r"цена|имот|апартамент|къща|жилищ|парцел|офис|гараж|магазин|обект|струва|покупк|продаж|стойност|оферт|\bза\b", re.IGNORECASE)),
-    "principal": _Cue(re.compile(r"кредит|заем|ипотек|главниц|сума|\bза\b", re.IGNORECASE)),
-    "notary_fee": _Cue(re.compile(r"нотариус|нотариал|вписван|такс", re.IGNORECASE), required=True, after=3),
-    "gross": _Cue(re.compile(r"ддс|сума|цена|стойност|наем|комисион|хонорар|такс|фактур", re.IGNORECASE), after=3),
-    "net": _Cue(re.compile(r"ддс|сума|цена|стойност|наем|комисион|хонорар|такс|фактур", re.IGNORECASE), after=3),
-    "sqm_price": _Cue(re.compile(r"кв|м2|m2|квадрат", re.IGNORECASE), required=True, after=3),
-    "monthly_rent": _Cue(re.compile(r"наем|месеч", re.IGNORECASE), required=True),
-    "area": _Cue(re.compile(r"площ|квадратур", re.IGNORECASE), after=0),
-    "years": _Cue(None),
-    "months": _Cue(None),
+    "percent": _Cue(weak=re.compile(r"процент|сто", re.IGNORECASE), after=3),
+    "commission_percent": _Cue(_labels("commission"), foreign=_labels("tax", "vat", "rate", "other"), required=True, after=3),
+    "tax_percent": _Cue(_labels("tax"), foreign=_labels("commission", "vat", "rate", "other"), required=True, after=3),
+    "vat_percent": _Cue(_labels("vat"), foreign=_labels("commission", "tax", "rate", "other"), required=True, after=3),
+    "annual_rate": _Cue(_labels("rate"), weak=re.compile(r"процент|годишн", re.IGNORECASE), foreign=_labels("commission", "tax", "vat", "other"), veto=_PER_MONTH, after=3),
+    "amount": _Cue(weak=re.compile(r"\b(?:от|върху|на)\b|сума|стойност|цена", re.IGNORECASE)),
+    "price": _Cue(_labels("property"), weak=re.compile(r"\bза\b", re.IGNORECASE), foreign=_labels("rent", "notary", "loan", "other"), veto=_PER_SQM),
+    "principal": _Cue(_labels("loan"), weak=re.compile(r"сума|\bза\b", re.IGNORECASE), foreign=_labels("rent", "notary", "other"), veto=_PER_SQM),
+    "notary_fee": _Cue(re.compile(_LABELS["notary"] + r"|\bтакс", re.IGNORECASE), foreign=_labels("property", "rent", "commission"), required=True, after=3),
+    "gross": _Cue(weak=_ANY_LABEL, after=3),
+    "net": _Cue(weak=_ANY_LABEL, after=3),
+    "sqm_price": _Cue(re.compile(r"кв|м2|m2", re.IGNORECASE), required=True, after=3),
+    "monthly_rent": _Cue(re.compile(r"наем|месеч", re.IGNORECASE), foreign=_labels("property"), veto=_PER_YEAR, required=True),
+    "area": _Cue(weak=re.compile(r"площ|квадратур", re.IGNORECASE), after=0),
+    "years": _Cue(),
+    "months": _Cue(),
 }
+# Над толкова цена на кв.м няма: „апартамент 65 кв.м 78 000 евро“ е обща цена, не цена на квадрат.
+MAX_SQM_PRICE = 20_000
 # Думите, без които сметката не е тази: вноска без дума за кредит или ДДС без „ДДС“ е прочит на модела, не въпрос на човека.
 _FITS: dict[str, re.Pattern[str]] = {
     "percent_of": re.compile(r"%|процент|на сто", re.IGNORECASE),
     "commission": re.compile(r"комисион", re.IGNORECASE),
     "purchase_costs": re.compile(r"комисион|данък|нотариус|нотариал|разход|покупк", re.IGNORECASE),
     "loan_payment": re.compile(r"вноск|кредит|заем|ипотек", re.IGNORECASE),
-    "total_interest": re.compile(r"лихв|кредит|заем|ипотек", re.IGNORECASE),
+    "total_interest": re.compile(r"лихв", re.IGNORECASE),
     "net_from_gross": re.compile(r"ддс", re.IGNORECASE),
     "gross_from_net": re.compile(r"ддс", re.IGNORECASE),
     "price_per_sqm": re.compile(r"кв|м2|m2|квадрат", re.IGNORECASE),
     "area_price": re.compile(r"кв|м2|m2|квадрат", re.IGNORECASE),
-    "rent_yield": re.compile(r"наем|доходност", re.IGNORECASE),
+    "rent_yield": re.compile(r"доходност|възвръщ|възвращ", re.IGNORECASE),
 }
+# Думи, при които сметката отговаря на друг въпрос: „колко остава след 3%“ не е самата комисиона.
+_MISFITS: dict[str, re.Pattern[str]] = {
+    "percent_of": re.compile(r"\bостава|\bостан", re.IGNORECASE),
+    "commission": re.compile(r"\bостава|\bостан|\bструва\b(?!\s+комисион)", re.IGNORECASE),
+}
+# Общият разход за покупка се пита с дума за всичко, не с „колко е нотариусът“.
+_ASKS_TOTAL = re.compile(r"общо|всичко|струва|излиза|излезе|разход|покупк|плат", re.IGNORECASE)
+# „78 000 с 3% отстъпка“, „падна с 5%“: процентът се прибавя или вади, не се пита самият той.
+_CHANGES_BY = re.compile(r"\b(?:с|със|без|след|плюс|минус)$", re.IGNORECASE)
+# „3% от“: процентът вече си има сума.
+_PERCENT_OF = re.compile(r"\b(?:от|върху|на)\b", re.IGNORECASE)
+# Страните на ДДС: „с ДДС“ и „без ДДС“.
+_VAT_SIDE = re.compile(r"(?P<net>\bбез\s+(?:ддс|\?)|\b(?:махн|извад|приспадн)\w*\s+ддс)|(?P<gross>(?:\b(?:с|със|плюс)|\+)\s*(?:\d+\s*%\s*)?(?:ддс|\?)|\bначисл\w*\s+ддс)", re.IGNORECASE)
+_ASK_POINT = re.compile(r"\bколко\b|\bкак(?:ва|ъв|во)\b|\b(?:сметн|изчисл|пресметн)\w*", re.IGNORECASE)
+_ASKS_VAT_ITSELF = re.compile(r"^\s*(?:(?:ми|е|са|прави|излиза|ще|бъде)\s+)*ддс", re.IGNORECASE)
+# „20 или 25 години“, „3-4%“: два варианта, човекът не е казал кой.
+_OR_WORD = re.compile(r"\s*(?:или|до)\s*", re.IGNORECASE)
+_RANGE_DASH = re.compile(r"\s*[-–—]\s*")
+_CURRENT = "\nСегашно съобщение: "
 
 Span = tuple[int, int]
 
@@ -194,33 +251,32 @@ class CalcRequest:
 
         rows = []
         for key, value in self.arguments.items():
-            if key in {"unit", "expression"} or value in (None, ""):
+            if key not in NAMES or key in {"unit", "expression"} or value in (None, ""):
                 continue
             number = parse_amount(value)
             shown = format_number(number, 0 if number == number.to_integral_value() else 2, "%" if key in _PERCENT_INPUTS else "") if number is not None else str(value)
-            rows.append(f"{NAMES.get(key, key)}: {shown}")
+            rows.append(f"{NAMES[key]}: {shown}")
         return rows
 
 
 def calc_gate(message: str, previous: str = "") -> str:
     """The head of the message when it may ask for a sum, else ''.
 
-    Needed: a digit, a word about a sum, and either an order („сметни“) or a „?“ with a word that asks for a figure
-    („колко“, „каква е“) and no „ли“; a short „А при 3,5%?“ borrows the asking word from the previous message when
-    that one passed the gate. Every open gate costs one local-model call (seconds on Gemma 4) before the ordinary
-    reply, so a bare digit, a verb like „струва“ alone or a „ли“ question must not open it: on a battery of 49 agency
-    messages this gate opens for all 7 sums and for 9 of the 42 others.
+    Needed: a digit, a word about a sum (or a sign between two numbers), and either an order („сметни“) or a „?“ with a
+    word that asks for a figure („колко“, „каква е“) and no „ли“. A short „А при 3,5%?“ borrows these words from the
+    previous message when that one passed the gate.
+
+    The cost: every open gate is one local-model call before the ordinary reply (about 500 tokens in, up to
+    NUM_PREDICT out, at most READ_SECONDS), so a bare digit, a verb like „струва“ alone, a count („колко стаи“) or a
+    „ли“ question must not open it. The two message lists in tests/test_calc.py hold this measure.
     """
     text = " ".join(_head(message or "", MAX_CHARS).split())
-    if not text or not re.search(r"\d", text) or not _GATE_WORD.search(text):
+    if not text or not re.search(r"\d", text):
         return ""
-    if _IMPERATIVE.search(text):
-        return text
-    if "?" not in text or _YES_NO.search(text):
-        return ""
-    if _ASKS_FIGURE.search(text):
-        return text
-    if previous and len(text) <= FOLLOW_UP_CHARS and _FOLLOW_UP.match(text) and calc_gate(previous):
+    if _GATE_WORD.search(text) or _OPERATOR_BETWEEN.search(_CLOCK.sub(" ", _DATE.sub(" ", text))):
+        if _IMPERATIVE.search(text) or ("?" in text and _wants_figure(text)):
+            return text
+    if "?" in text and previous and _is_follow_up(text) and calc_gate(previous):
         return text
     return ""
 
@@ -252,16 +308,22 @@ def calc_request(parsed: Any, material: str) -> CalcRequest | None:
     raw = parsed.get("parameters")
     if not isinstance(raw, dict):
         return None
-    fit = _FITS.get(operation)
-    if fit is not None and not fit.search(material):
+    # Каквото човекът пита, е в сегашното съобщение; предишното дава само стойности, а думите си – само на „А при 4%?“.
+    split = material.find(_CURRENT)
+    border = split + len(_CURRENT) if split >= 0 else 0
+    current, before = material[border:], material[: max(split, 0)]
+    asked = current
+    if before and _is_follow_up(current) and not (operation in _FITS and _FITS[operation].search(current)):
+        asked = before
+    if not _fits(operation, asked):
         return None
     found = _numbers(material)
     if operation == "expression":
-        expression = _expression(raw.get("expression"), material, found)
+        expression = _expression(raw.get("expression"), current)
         return CalcRequest("expression", {"expression": expression}, []) if expression else None
     values: dict[str, Decimal] = {}
+    places: dict[str, Span] = {}
     written: list[str] = []
-    used: list[Span] = []
     invented = False
     for key, value in raw.items():
         if key not in _NUMBER_KEYS or value is None:
@@ -270,27 +332,32 @@ def calc_request(parsed: Any, material: str) -> CalcRequest | None:
         if number == 0 and key == "annual_rate" and _ZERO_RATE.search(material):
             values[key] = number
             continue
-        hit = _ground(key, number, material, found, used) if number is not None else None
+        hit = _ground(key, number, material, found, list(places.values()), border) if number is not None else None
         if hit is None:
             # Число, което го няма в текста до смисъла си, е измислено, сметнато или разместено от модела: пада, а с него и правото да се пита.
             invented = True
             continue
         span, kind, suffix = hit
-        used.append(span)
         if key == "months" and kind == "years":
             # Моделът е записал годините в месеците: текстът казва „години“, кодът ги умножава.
             key = "years"
         if kind == "money":
             written.append(suffix)
+        places[key] = span
         values[key] = number
     # Годините са в текста, месеците ги смята кодът.
     if "months" not in values and "years" in values:
         values["months"] = values["years"] * 12
+    if not _whole_reading(operation, places, material, found, border):
+        return None
+    if len({unit for suffix in written for unit in _currencies(suffix)}) > 1:
+        # „78 000 евро“ и „1 100 лв.“ не се събират без курс.
+        return None
     _function, required, optional = FORMULAS[operation]
     arguments: dict[str, Any] = {key: format(values[key].normalize(), "f") for key in (*required, *optional) if key in values}
     arguments["unit"] = _unit(raw.get("currency"), material, written)
     absent = missing(arguments, required)
-    if absent and (invented or not _ASKS_FIGURE.search(material) or _YES_NO.search(material)):
+    if absent and (invented or not _wants_figure(asked)):
         # Пита се за липсващо само когато човекът наистина иска число; съвет или въпрос „ли“ не е повод за разпит.
         return None
     return CalcRequest(operation, arguments, absent)
@@ -325,10 +392,53 @@ def _head(message: str, limit: int) -> str:
     return head[: head.rfind(" ")] if " " in head else head
 
 
+def _wants_figure(text: str) -> bool:
+    """An order to count, or a word that asks for a figure in a question that is neither „ли“ nor a count of things."""
+    if _IMPERATIVE.search(text):
+        return True
+    return bool(_ASKS_FIGURE.search(text)) and not _YES_NO.search(text) and not _COUNTS.search(text)
+
+
+def _is_follow_up(text: str) -> bool:
+    """„А при 3,5%?“: short, and a condition with a number comes right away. „А защо ми предлагат 3,5%?“ is not one."""
+    return len(text) <= FOLLOW_UP_CHARS and bool(_FOLLOW_UP.match(text)) and not _YES_NO.search(text)
+
+
 def _material(text: str, previous: str) -> str:
-    """Only what the model needs: the message, and before it the person's previous message when there is one."""
-    before = " ".join(_head(previous or "", PREVIOUS_CHARS).split())
-    return f"Предишно съобщение: {before}\nСегашно съобщение: {text}" if before else text
+    """Only what the model needs, MAX_CHARS at most: the message, and before it the person's previous message if there is room."""
+    room = min(PREVIOUS_CHARS, MAX_CHARS - len(text))
+    before = " ".join(_head(previous or "", room).split()) if room > 0 else ""
+    return f"Предишно съобщение: {before}{_CURRENT}{text}" if before else text
+
+
+def _fits(operation: str, text: str) -> bool:
+    """Whether the message asks for this kind of sum: a loan word for a loan, „ДДС“ on the right side for VAT."""
+    fit, misfit = _FITS.get(operation), _MISFITS.get(operation)
+    if (fit is not None and not fit.search(text)) or (misfit is not None and misfit.search(text)):
+        return False
+    if operation == "purchase_costs":
+        return bool(_ASKS_TOTAL.search(text))
+    if operation in ("net_from_gross", "gross_from_net"):
+        return _vat_operation(text) == operation
+    return True
+
+
+def _vat_operation(text: str) -> str:
+    """Which way the VAT goes: „1 000 евро с ДДС?“ adds it, „1 200 евро без ДДС?“ takes it out.
+
+    The side after the asking word is the asked one, unless it belongs to a number and another side follows it („1 200
+    с ДДС без ДДС?“). With no side there, the stated one is turned around: „Цената с ДДС е 1 200, колко е ДДС?“.
+    """
+    points = list(_ASK_POINT.finditer(text))
+    start = points[-1].end() if points else 0
+    tail = text[start:]
+    sides = list(_VAT_SIDE.finditer(tail))
+    if sides and not _ASKS_VAT_ITSELF.match(tail):
+        stated = re.search(r"\d\s*(?:€|\$|евро|лв\.?|лева)?\s*$", tail[: sides[0].start()], re.IGNORECASE)
+        side = sides[1] if len(sides) > 1 and stated else sides[0]
+        return "net_from_gross" if side.group("net") else "gross_from_net"
+    known = sides or list(_VAT_SIDE.finditer(text[:start]))
+    return "net_from_gross" if known and known[-1].group("gross") else "gross_from_net"
 
 
 def _clean(key: str, value: Any) -> Decimal | None:
@@ -376,7 +486,7 @@ def _numbers(text: str) -> dict[Decimal, list[Span]]:
                 taken.append((start, end))
             thousands = _THOUSANDS.match(text, end)
             if thousands:
-                found.setdefault(value * 1000, []).append((start, thousands.end()))
+                found.setdefault(value * (1_000_000 if thousands.group("million") else 1000), []).append((start, thousands.end()))
             else:
                 found.setdefault(value, []).append((start, end))
     return found
@@ -391,76 +501,206 @@ def _is_an_id(raw: str, text: str, start: int) -> bool:
     return bool(_ID_BEFORE.search(text[max(0, start - 12) : start]))
 
 
-def _before(text: str, start: int, words: int) -> str:
-    """The last `words` words before the number, within the same clause."""
-    segment = _STOP.split(text[max(0, start - 80) : start])[-1]
-    return " ".join(segment.split()[-words:]) if words else ""
+def _before(text: str, start: int, words: int) -> list[str]:
+    """The last `words` words before the number, nearest first, within the clause and without the previous number's unit."""
+    window = text[max(0, start - 80) : start]
+    stops = list(_STOP.finditer(window))
+    if stops:
+        last = stops[-1]
+        window = window[last.end() :]
+        if last.group(0).isdigit():
+            scale = _THOUSANDS.match(window)
+            window = window[scale.end() :] if scale else window
+            unit = _SUFFIX.match(window)
+            window = window[unit.end() :] if unit else window
+    return window.split()[::-1][:words]
 
 
-def _after(text: str, end: int, words: int) -> str:
+def _after(text: str, end: int, words: int) -> list[str]:
     """The first `words` words after the number and its unit, within the same clause."""
-    segment = text[end : end + 80]
-    stop = _STOP.search(segment)
-    if stop:
-        segment = segment[: stop.start()]
-    return " ".join(segment.split()[:words]) if words else ""
+    window = text[end : end + 80]
+    stop = _STOP.search(window)
+    return (window[: stop.start()] if stop else window).split()[:words]
 
 
-def _ground(key: str, value: Decimal, text: str, found: dict[Decimal, list[Span]], used: list[Span]) -> tuple[Span, str | None, str] | None:
-    """The place where `value` stands next to the meaning of `key`: its span, the kind of its suffix and the suffix text.
+def _distance(pattern: re.Pattern[str] | None, before: list[str], after: list[str]) -> int:
+    """How many words away the nearest match stands; 99 when there is none."""
+    if pattern is None:
+        return 99
+    return min((index for side in (before, after) for index, word in enumerate(side, 1) if pattern.search(word)), default=99)
 
-    A number is accepted for an input only when the unit after it is of the input's kind („%“ for a rate, „евро“ for a
-    sum, „кв.м“ for an area, „години“ or „месеца“ for a term) or, with no unit, when the label word stands within a
-    few words of it („кредит“, „наем“, „комисиона“). Some labels are required even with a unit, so that two sums in
-    one sentence cannot be swapped. Each place serves one input.
+
+def _suffix(text: str, end: int) -> tuple[str | None, str, int]:
+    """The kind of the unit right after a number, the unit itself and where it ends."""
+    match = _SUFFIX.match(text, end)
+    if match is None:
+        return None, "", end
+    return next(name for name, hit in match.groupdict().items() if hit), match.group(0).strip(), match.end()
+
+
+def _standing(key: str, span: Span, text: str) -> str:
+    """„own“ when the nearest label word is this input's, „foreign“ when it is another's or as near, else „none“."""
+    cue = _CUES[key]
+    tail = _suffix(text, span[1])[2]
+    before, after = _before(text, span[0], cue.before), _after(text, tail, cue.after)
+    own, foreign = _distance(cue.label, before, after), _distance(cue.foreign, before, after)
+    return "own" if own < foreign else "foreign" if foreign < 99 else "none"
+
+
+def _ground(key: str, value: Decimal, text: str, found: dict[Decimal, list[Span]], used: list[Span], border: int) -> tuple[Span, str | None, str] | None:
+    """The place where `value` stands next to the meaning of `key`: its span, the kind of its unit and the unit text.
+
+    The unit after the number must be of the input's kind („%“ for a rate, „евро“ for a sum, „години“ for a term) or,
+    with no unit, a label word must stand within a few words. The label of another input that is as near turns the
+    number down, and so does a rival number that does carry the label. Each place serves one input; the current
+    message goes before the previous one.
     """
     kind, cue = _KIND[key], _CUES[key]
-    for span in found.get(value, ()):
+    for span in sorted(found.get(value, ()), key=lambda place: place[0] < border):
         start, end = span
         if any(s < end and start < e for s, e in used):
             continue
-        suffix = _SUFFIX.match(text, end)
-        suffix_kind = next((name for name, hit in suffix.groupdict().items() if hit), None) if suffix else None
-        if key == "months" and suffix_kind == "years":
-            return span, "years", ""
-        if suffix_kind not in (None, kind):
+        unit_kind, unit, tail = _suffix(text, end)
+        if key == "months" and unit_kind == "years":
+            kind = "years"
+        if unit_kind not in (None, kind) or (kind in ("years", "months") and unit_kind is None):
             continue
-        if kind in ("years", "months") and suffix_kind is None:
+        if kind != "area" and _has_an_alternative(span, kind, text, found):
             continue
-        tail = suffix.end() if suffix else end
-        labelled = cue.label is not None and bool(cue.label.search(_before(text, start, cue.before)) or cue.label.search(_after(text, tail, cue.after)))
-        if (cue.required or suffix_kind is None) and not labelled:
+        if cue.veto is not None and cue.veto.match(text[tail : tail + 40]) and not (cue.veto is _PER_SQM and value > MAX_SQM_PRICE):
             continue
-        return span, suffix_kind, (suffix.group(0).strip() if suffix else "")
+        if key == "annual_rate" and re.search(r"месечн\w*\s+лихв\w*\s*(?:от|е|на)?\s*$", text[max(0, start - 40) : start], re.IGNORECASE):
+            continue
+        if key == "sqm_price" and value > MAX_SQM_PRICE:
+            continue
+        if kind == "money" and unit_kind is None and _is_a_year(value, text, start):
+            continue
+        standing = _standing(key, span, text)
+        if standing == "foreign" or (cue.required and standing != "own" and not (key == "commission_percent" and _is_the_only_rate(span, text, tail, found))):
+            continue
+        if standing == "none":
+            if unit_kind is None and _distance(cue.weak, _before(text, start, cue.before), _after(text, tail, cue.after)) == 99:
+                continue
+            if cue.label is not None and _has_a_rival(key, value, kind, text, found):
+                continue
+            if key == "principal" and re.search(r"самоучаст|първоначалн", text, re.IGNORECASE):
+                # Кредитът е цената без самоучастието; коя от сумите е той, не е казано.
+                continue
+        return span, unit_kind, unit
     return None
 
 
+def _has_a_rival(key: str, value: Decimal, kind: str, text: str, found: dict[Decimal, list[Span]]) -> bool:
+    """Another number of the same kind that does carry the label: „апартамент 120 000 евро с кредит 90 000 евро“."""
+    return any(
+        _suffix(text, span[1])[0] in (None, kind) and _standing(key, span, text) == "own"
+        for other, spans in found.items()
+        if other != value
+        for span in spans
+        if _suffix(text, span[1])[0] == kind or other >= 1000
+    )
+
+
+def _is_the_only_rate(span: Span, text: str, tail: int, found: dict[Decimal, list[Span]]) -> bool:
+    """„Колко е комисионата за имот 78 000 евро при 3%?“: one percent, one thing it can be, and not a change of the price."""
+    if not _CUES["commission_percent"].label.search(text) or _CUES["commission_percent"].foreign.search(text):
+        return False
+    if any(place != span and _suffix(text, place[1])[0] == "percent" for places in found.values() for place in places):
+        return False
+    return bool(re.search(r"\b(?:при|от|по)\s*$", text[max(0, span[0] - 6) : span[0]], re.IGNORECASE)) and not re.match(r"\s*по-", text[tail:])
+
+
+def _has_an_alternative(span: Span, kind: str, text: str, found: dict[Decimal, list[Span]]) -> bool:
+    """„20 или 25 години“, „3-4%“: a second variant right beside the number, so the person has not said which one."""
+    for spans in found.values():
+        for other in spans:
+            left, right = (other, span) if other[0] < span[0] else (span, other)
+            if left == right or right[0] - left[1] > 24:
+                continue
+            left_kind, _unit_text, left_end = _suffix(text, left[1])
+            right_kind = _suffix(text, right[1])[0]
+            between = text[left_end : right[0]]
+            word = bool(_OR_WORD.fullmatch(between)) and kind != "money"
+            if not word and not _RANGE_DASH.fullmatch(between):
+                continue
+            if left_kind in (None, kind) and right_kind == kind or word and left_kind == kind and right_kind is None:
+                return True
+    return False
+
+
+def _is_a_year(value: Decimal, text: str, start: int) -> bool:
+    """„продажбите за 2024“: a bare year after a word about time, not a sum."""
+    if value != value.to_integral_value() or not 1990 <= value <= 2099:
+        return False
+    return bool(re.search(r"\b(?:за|през|към|до|година|след|преди)\s*$", text[max(0, start - 12) : start], re.IGNORECASE))
+
+
+def _whole_reading(operation: str, places: dict[str, Span], text: str, found: dict[Decimal, list[Span]], border: int) -> bool:
+    """Whether the reading leaves out nothing that would change the sum: the current message's numbers, a stated VAT rate, the percent of this very amount."""
+    used = list(places.values())
+    unused = [span for spans in found.values() for span in spans if not any(s < span[1] and span[0] < e for s, e in used)]
+    if border and any(start < border for start, _end in used) and any(start >= border for start, _end in unused):
+        # „А при 3,5%?“, а моделът взима старите 4%: стойност от предишното съобщение само допълва сегашното.
+        return False
+    if operation in ("net_from_gross", "gross_from_net") and "vat_percent" not in places:
+        # „с 9% ДДС“ без прочетена ставка щеше да мине с обичайните 20%.
+        return not any(_suffix(text, end)[0] == "percent" and (start >= border or _standing("vat_percent", (start, end), text) == "own") for start, end in unused)
+    if operation == "percent_of" and "percent" in places:
+        start, end = places["percent"]
+        words = _before(text, start, 1)
+        if words and _CHANGES_BY.search(words[0]):
+            return False
+        if "amount" in places:
+            amount = places["amount"]
+            tail = _suffix(text, end)[2]
+            # Процентът и сумата трябва да са съседи: в „3% от 78 000 евро и 20% ДДС“ двайсетте не са от тази сума.
+            if end > amount[0] and any(e <= amount[0] and _suffix(text, e)[0] == "percent" and _PERCENT_OF.search(text[e : amount[0]]) for _s, e in unused):
+                return False
+            low, high = (tail, amount[0]) if end <= amount[0] else (amount[1], start)
+            return not any(low <= s and e <= high for s, e in unused)
+    return True
+
+
 def _compact(text: str) -> str:
-    """The signs written one way and no spaces, so that „3 х 4“ and „3*4“ compare equal."""
+    """The signs written one way, no currency words and no spaces, so that „3 х 4 евро“ and „3*4“ compare equal."""
+    if len(_currencies(text)) < 2:
+        # С две валути думите остават: „10 000 евро + 5 000 лв“ не е сбор без курс.
+        text = _MONEY_WORD.sub(" ", text)
+    for pattern, sign in _SIGN_WORDS:
+        text = pattern.sub(sign, text)
     for sign, plain in _SAME_SIGNS.items():
         text = text.replace(sign, plain)
     return re.sub(r"\s+", "", text)
 
 
-def _expression(value: Any, material: str, found: dict[Decimal, list[Span]]) -> str:
+def _expression(value: Any, text: str) -> str:
     """An expression the person really wrote: the same numbers and signs in the same order, whole, not a part of it."""
-    if not isinstance(value, str):
+    if not isinstance(value, str) or len(value) > 2 * MAX_EXPRESSION:
         return ""
     body = " ".join(value.split()).strip().rstrip("?=").strip()
+    if len(_currencies(body)) < 2:
+        body = " ".join(_MONEY_WORD.sub(" ", body).split())
     if not body or len(body) > MAX_EXPRESSION or not _EXPRESSION.fullmatch(body) or not _OPERATOR_BETWEEN.search(body):
         return ""
     if _CLOCK.search(body) or _DATE.search(body):
         return ""
-    numbers = set(_numbers(body))
-    if not numbers or not numbers <= set(found):
-        return ""
-    compact, text = _compact(body), _compact(material)
-    for match in re.finditer(re.escape(compact), text):
-        before = text[match.start() - 1] if match.start() else ""
-        after = text[match.end()] if match.end() < len(text) else ""
-        if before not in _GLUE and after not in _GLUE:
+    compact, written = _compact(body), _compact(text)
+    for match in re.finditer(re.escape(compact), written):
+        if not _goes_on(written, match.start(), match.end()):
             return body
     return ""
+
+
+def _goes_on(text: str, start: int, end: int) -> bool:
+    """Whether the expression in the text is longer than this piece. „Сметни: 5 + 3.“ ends here; „2,5 + 3“ does not start at 5."""
+    before, after = text[:start][-2:], text[end:][:2]
+    if re.search(r"[\d(%+\-]$|[\d%)][*/.,]$", before) or before.endswith("**"):
+        return True
+    return bool(re.match(r"[\d%*/+\-)(]|[.,]\d", after))
+
+
+def _currencies(text: str) -> set[str]:
+    return {unit for unit, pattern in _CURRENCIES.values() if pattern.search(text)}
 
 
 def _unit(currency: Any, text: str, written: list[str]) -> str:

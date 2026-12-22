@@ -27,7 +27,7 @@ from core.calc import (
     total_interest,
     vat_amount,
 )
-from core.domain.calc_intent import CALC_PROMPT, MAX_CHARS, OPERATIONS, READ_SECONDS, ask_block, calc_gate, calc_request, read_calc_request, ready_block
+from core.domain.calc_intent import CALC_PROMPT, MAX_CHARS, OPERATIONS, READ_SECONDS, _material, ask_block, calc_gate, calc_request, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments
 from core.permissions import PRESETS, TOOL_META
 from core.textmatch import evidence_numbers
@@ -320,23 +320,26 @@ QUIET = [
     "Има ли 20% ДДС върху комисионата?",
     "Какво общо има 2024 с това?",
     "Да приема ли 3% комисиона при 78 000 евро?",
+    # „колко“ за време, за брой или без дума за сметка.
+    "Колко често се сменя лихвата по кредит за 100 000 евро?",
+    "Колко време отнема кредит за 100 000 евро?",
+    "Колко са офертите за имот 12345 над 70 000 евро?",
+    "Колко време отнема прехвърляне на имот за 78 000 евро?",
+    "Колко стаи има имотът на ул. Раковски 100?",
+    "Имаме няколко оферти с 3% комисиона, как да отговоря?",
+    "Колко души идват на 19.12.2026 в 14:30?",
 ]
 
 # Въпроси, които минават портата, но не са сметка: моделът казва „none“ и чатът отговаря както преди.
 NONE = '{"operation": "none", "parameters": {}, "asked": null}'
 NOT_A_SUM = [
-    "Колко често се сменя лихвата по кредит за 100 000 евро?",
-    "Колко време отнема кредит за 100 000 евро?",
-    "Колко са офертите за имот 12345 над 70 000 евро?",
     "Колко струва огледът на апартамент №4521 за 78 000 евро?",
-    "Колко време отнема прехвърляне на имот за 78 000 евро?",
     "Колко е цената на кв.м в София през 2026?",
     "Колко е ДДС при продажба на нов апартамент за 120 000 евро с ДДС?",
     "Каква е комисионата ви за имот за 78 000 евро?",
     "Колко общо продадохме миналата година, 12 имота за 950 000 евро?",
     "Колко е средно на апартамент при 12 апартамента за 950 000 евро общо?",
     "Каква е лихвата за кредит 100 000 евро?",
-    "Колко стаи има имотът на ул. Раковски 100?",
 ]
 
 
@@ -988,3 +991,152 @@ def test_shared_number_helpers_keep_their_old_behaviour() -> None:
     assert evidence_numbers("12 500,00 лв. и 12.500 и 12500") == {"12500"}
     assert evidence_numbers("5 от 12 500 и 0,50") == {"5", "12500", "0.5"}
     assert format_number(Decimal("83780"), 2, "€") == "83 780,00 €" and format_number(Decimal("11700"), 2, "") == "11 700,00"
+
+
+# ----------------------------------------------------------------- readings that are grounded and still wrong
+
+
+def total(operation: str, parameters: dict, text: str, previous: str = "") -> str | None:
+    """What the person would see: the total, None for silence, „пита“ when a value is asked for."""
+    asked = calc_request({"operation": operation, "parameters": parameters}, _material(text, previous))
+    if asked is None:
+        return None
+    return "пита" if asked.missing else run_calculation(asked.operation, asked.arguments)["total_text"]
+
+
+@pytest.mark.parametrize(
+    ("text", "operation", "amount"),
+    [
+        ("Колко е 1 000 евро с ДДС?", "gross_from_net", "1 200,00 €"),
+        ("Цената без ДДС е 1 000 евро, колко е с ДДС?", "gross_from_net", "1 200,00 €"),
+        ("Колко е 1 000 евро + 20% ДДС?", "gross_from_net", "1 200,00 €"),
+        ("Колко е ДДС върху 1 000 евро?", "gross_from_net", "1 200,00 €"),
+        ("Колко е 1 200 евро без ДДС?", "net_from_gross", "1 000,00 €"),
+        ("Цената с ДДС е 1 200 евро, колко е без?", "net_from_gross", "1 000,00 €"),
+        ("Цената с ДДС е 1 200 евро, колко е ДДС?", "net_from_gross", "1 000,00 €"),
+        ("Колко е 1 200 евро с ДДС без ДДС?", "net_from_gross", "1 000,00 €"),
+    ],
+)
+def test_the_vat_direction_must_fit_the_question(text, operation, amount) -> None:
+    """Обърнатата посока („1 000 евро с ДДС“ -> 833,33 €) е заземена, но не е въпросът на човека."""
+    number = 1000 if "1 000" in text else 1200
+    keys = {"gross_from_net": "net", "net_from_gross": "gross"}
+    vat = {"vat_percent": 20} if "20%" in text else {}
+    assert total(operation, {keys[operation]: number, **vat}, text) == amount
+    other = next(name for name in keys if name != operation)
+    assert total(other, {keys[other]: number, **vat}, text) is None
+
+
+def test_a_stated_vat_rate_is_never_replaced_by_the_usual_one() -> None:
+    text = "Колко е 1 000 евро с 9% ДДС?"
+    assert total("gross_from_net", {"net": 1000, "vat_percent": 9}, text) == "1 090,00 €"
+    assert total("gross_from_net", {"net": 1000}, text) is None
+    # Процент от предишно съобщение за друго не пречи.
+    assert total("gross_from_net", {"net": 1000}, "Колко е 1 000 евро с ДДС?", "Комисионата ни е 3%.") == "1 200,00 €"
+
+
+@pytest.mark.parametrize(
+    ("text", "parameters"),
+    [
+        ("Каква е вноската за кредит 90 000 евро при 20% самоучастие и 4% лихва за 20 години?", {"principal": 90000, "annual_rate": 20, "years": 20}),
+        ("Каква е вноската за апартамент 120 000 евро с кредит 90 000 евро при 4% за 20 години?", {"principal": 120000, "annual_rate": 4, "years": 20}),
+        ("Каква е вноската за имот 100 000 евро при 4% за 20 години и 20 000 евро самоучастие?", {"principal": 100000, "annual_rate": 4, "years": 20}),
+        ("Каква е вноската за кредит 100 000 евро, такса 1%, лихва 4%, за 20 години?", {"principal": 100000, "annual_rate": 1, "years": 20}),
+        ("Каква е вноската за кредит 100 000 евро при 1% на месец за 20 години?", {"principal": 100000, "annual_rate": 1, "years": 20}),
+        ("Каква е вноската за кредит 90 000 евро при 4% за 20-25 години?", {"principal": 90000, "annual_rate": 4, "years": 25}),
+        ("Каква е вноската за кредит 90 000 евро при 4% за 20 или 25 години?", {"principal": 90000, "annual_rate": 4, "years": 25}),
+        ("Каква е вноската за кредит 90 000 евро при 3-4% за 20 години?", {"principal": 90000, "annual_rate": 4, "years": 20}),
+    ],
+)
+def test_a_loan_takes_only_the_loan_its_rate_and_a_single_term(text, parameters) -> None:
+    assert total("loan_payment", parameters, text) is None
+
+
+def test_the_right_reading_of_the_same_loans_still_counts() -> None:
+    assert total("loan_payment", {"principal": 90000, "annual_rate": 4, "years": 20}, "Каква е вноската за кредит 90 000 евро при 20% самоучастие и 4% лихва за 20 години?") == "545,38 €"
+    assert total("loan_payment", {"principal": 90000, "annual_rate": 4, "years": 20}, "Каква е вноската за апартамент 120 000 евро с кредит 90 000 евро при 4% за 20 години?") == "545,38 €"
+    assert total("loan_payment", {"principal": 100000, "annual_rate": 4, "years": 20}, "Каква вноска ще плащам за ипотека 100 000 евро, 4% лихва, 20 години?") == "605,98 €"
+    assert total("loan_payment", {"principal": 100000, "annual_rate": 4, "months": 240}, "Каква е месечната вноска за 100 хил. евро на 4% за 240 месеца?") == "605,98 €"
+
+
+def test_a_total_price_is_not_a_price_per_square_metre() -> None:
+    """„апартамент 65 кв.м 78 000 евро“: „кв.м“ е единицата на 65, не етикет на 78 000 (ставаше 5 070 000 €)."""
+    text = "Колко е на кв.м апартамент 65 кв.м 78 000 евро?"
+    assert total("area_price", {"sqm_price": 78000, "area": 65}, text) is None
+    assert total("price_per_sqm", {"price": 78000, "area": 65}, text) == "1 200,00 €/кв.м"
+    assert total("price_per_sqm", {"price": 78000, "area": 65}, "Колко излиза 78 000 евро на кв.м при 65 кв.м?") == "1 200,00 €/кв.м"
+    assert total("commission", {"price": 1200, "commission_percent": 3}, "Колко е комисионата 3% за 65 кв.м на 1 200 евро/кв.м?") is None
+
+
+def test_the_sum_answers_the_question_that_was_asked() -> None:
+    """Процентът от сума не е „колко става с 3% отстъпка“, комисионата не е „колко остава“, годишният наем не е месечен."""
+    assert total("percent_of", {"percent": 3, "amount": 78000}, "Колко става 78 000 евро с 3% отстъпка?") is None
+    assert total("percent_of", {"percent": 5, "amount": 78000}, "Колко е 5% отстъпка от 78 000 евро?") == "3 900,00 €"
+    assert total("percent_of", {"percent": 20, "amount": 78000}, "Колко е 3% от 78 000 евро при 20% ДДС?") is None
+    assert total("commission", {"price": 78000, "commission_percent": 3}, "Колко остава след 3% комисиона от 78 000 евро?") is None
+    assert total("commission", {"price": 78000, "commission_percent": 5}, "Колко е комисионата, ако цената 78 000 евро падне с 5%?") is None
+    assert total("commission", {"price": 78000, "commission_percent": 3}, "Колко е комисионата за имот 78 000 евро при 3%?") == "2 340,00 €"
+    assert total("purchase_costs", {"price": 78000}, "Колко е нотариусът за имот за 78 000 евро?") is None
+    assert total("rent_yield", {"price": 78000, "monthly_rent": 4800}, "Каква е доходността на имот за 78 000 евро при наем 4 800 евро годишно?") is None
+    assert total("rent_yield", {"price": 78000, "monthly_rent": 400}, "Каква е доходността на имот за 78 000 евро, ако наемът е 400 евро месечно?") == "6,15%"
+
+
+def test_two_currencies_are_never_added() -> None:
+    text = "Колко струва общо имот за 78 000 евро с 3% комисиона, 3% данък и 1 100 лв. нотариус?"
+    assert total("purchase_costs", {"price": 78000, "commission_percent": 3, "tax_percent": 3, "notary_fee": 1100}, text) is None
+    assert total("expression", {"expression": "10 000 + 5 000"}, "Колко е 10 000 евро + 5 000 лв?") is None
+
+
+def test_millions_and_bare_years_are_read_as_what_they_are() -> None:
+    """„1,2 млн.“ минаваше за 1,2, „за 2024“ за сума."""
+    assert total("percent_of", {"percent": 3, "amount": 1.2}, "Колко е 3% от 1,2 млн. евро?") is None
+    assert total("percent_of", {"percent": 3, "amount": 1200000}, "Колко е 3% от 1,2 млн. евро?") == "36 000,00 €"
+    assert total("percent_of", {"percent": 3, "amount": 2024}, "Колко е 3% от продажбите за 2024?") is None
+    assert total("percent_of", {"percent": 3, "amount": 2000}, "Колко е 3% от 2000?") == "60,00"
+
+
+def test_the_previous_message_only_fills_in_and_never_replaces() -> None:
+    """„А при 3,5%?“, а моделът връща старите 4%: заземено в предишното съобщение, но не отговаря на сегашното."""
+    assert total("loan_payment", {"principal": 100000, "annual_rate": 4, "years": 20}, "А при 3,5%?", LOAN) is None
+    assert total("loan_payment", {"principal": 100000, "annual_rate": 3.5, "years": 20}, "А при 3,5%?", LOAN) == "579,96 €"
+    assert calc_gate("А за 25 години?", LOAN) and total("loan_payment", {"principal": 100000, "annual_rate": 4, "years": 25}, "А за 25 години?", LOAN) == "527,84 €"
+    # Нов въпрос след кредит: нито старата сума, нито старата сметка.
+    assert total("percent_of", {"percent": 3, "amount": 100000}, "Колко е 3% от 78 000 евро?", LOAN) is None
+    assert total("loan_payment", {"principal": 78000, "annual_rate": 3, "years": 20}, "Колко е 3% от 78 000 евро?", LOAN) is None
+    assert total("percent_of", {"percent": 3, "amount": 78000}, "Колко е 3% от 78 000 евро?", LOAN) == "2 340,00 €"
+    assert total("commission", {"price": 78000, "commission_percent": 3}, "Колко е 3% комисиона?", "Апартаментът е 78 000 евро.") == "2 340,00 €"
+
+
+def test_the_expression_is_found_in_ordinary_writing() -> None:
+    """Двоеточие, точка, валута и „плюс“ около израза не са част от поредицата; минус или множител пред него са."""
+    for text, expression, value in (
+        ("Сметни: 5 + 3", "5 + 3", "8"),
+        ("Сметни 5 + 3.", "5 + 3", "8"),
+        ("Колко е 78 000 евро + 3%?", "78 000 + 3%", "80 340"),
+        ("Колко е 100 плюс 20?", "100 + 20", "120"),
+    ):
+        assert calc_gate(text) and total("expression", {"expression": expression}, text) == value, text
+    for text in ("Колко е -5 + 3?", "Колко е 2 * 5 + 3?", "Колко е 5 + 3,5?", "Колко е 5 + 3 * 2?", "Колко е 5 - 3?"):
+        assert total("expression", {"expression": "5 + 3"}, text) is None, text
+
+
+def test_a_polite_order_opens_the_gate_and_a_count_does_not() -> None:
+    assert calc_gate("Можеш ли да сметнеш 3% от 78 000 евро?")
+    assert calc_gate("Каква вноска ще плащам за ипотека 100 000 евро, 4% лихва, 20 години?")
+    assert calc_gate("Колко години ще изплащам кредит 100 000 евро?") == ""
+    # Мярката: никое от обикновените съобщения, и само малкото въпроси с „колко“ и дума за пари.
+    assert not [message for message in QUIET if calc_gate(message)] and len(NOT_A_SUM) <= 9
+
+
+def test_the_material_for_the_model_stays_small() -> None:
+    long = "Колко е 3% от 78 000 евро? " + "обява " * 400
+    assert len(_material(calc_gate(long), LOAN * 20)) <= MAX_CHARS + 60
+    assert len(_material("А при 3,5%?", LOAN * 20)) <= 500
+
+
+def test_checking_a_text_full_of_numbers_is_fast() -> None:
+    text = " ".join(f"{number} евро" for number in range(1000, 1140)) + " колко кредит лихва комисиона общо %?"
+    started = time.perf_counter()
+    for operation in OPERATIONS:
+        calc_request({"operation": operation, "parameters": {"price": 1000, "principal": 1001, "amount": 1002, "annual_rate": 4, "years": 5}}, text)
+    assert time.perf_counter() - started < 1.0
