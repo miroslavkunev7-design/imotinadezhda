@@ -6,17 +6,20 @@ They stand behind the transport of the connections, so the tests see the exact r
 from __future__ import annotations
 
 import base64
+import imaplib
 import json
 import re
 import smtplib
-import imaplib
 import socketserver
+import sys
 import threading
 from datetime import datetime, timedelta, timezone
 from email import message_from_bytes, policy
 from email.message import EmailMessage
 from typing import Any
 from urllib.parse import unquote, urlparse
+
+from core.plugin_sandbox import Job
 
 STAMP = "2026-12-20T10:00:00Z"
 
@@ -531,3 +534,14 @@ class _Smtp(socketserver.StreamRequestHandler):
                 return
             else:
                 self._say("250 ok")
+
+
+class LocalRunner:
+    """The container of the plugins, played by this machine: the same line protocol, an empty environment and no network."""
+
+    def __init__(self) -> None:
+        self.started: list[dict] = []
+
+    def start(self, folder, plugin_id: str, argv: list[str], network: bool = False) -> Job:
+        self.started.append({"folder": folder, "plugin": plugin_id, "argv": argv, "network": network})
+        return Job(["unshare", "-rn", sys.executable, "-I", "-u", *argv], cwd=folder)
