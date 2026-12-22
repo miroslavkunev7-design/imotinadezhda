@@ -277,7 +277,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         "description": "Точна сметка без странични ефекти. operation е expression (expression: израз с + - * / ** % и скоби), "
         "percent_of (percent, amount), commission (price, commission_percent), purchase_costs (price, commission_percent, "
         "tax_percent, notary_fee), loan_payment или total_interest (principal, annual_rate, months), net_from_gross (gross, "
-        "vat_percent), gross_from_net (net, vat_percent), price_per_sqm (price, area), rent_yield (price, monthly_rent). "
+        "vat_percent), gross_from_net (net, vat_percent), vat_amount (amount, vat_percent), price_per_sqm (price, area), "
+        "area_price (sqm_price, area), rent_yield (price, monthly_rent), after_commission (price, commission_percent). "
         "Връща редовете и общото. Ако вход липсва, грешката казва кой: попитай човека, не го предполагай.",
         "timeout_seconds": 10,
         "parameters": {
@@ -288,7 +289,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                     "type": "string",
                     "enum": [
                         "expression", "percent_of", "commission", "purchase_costs", "loan_payment", "total_interest",
-                        "net_from_gross", "gross_from_net", "price_per_sqm", "rent_yield",
+                        "net_from_gross", "gross_from_net", "vat_amount", "price_per_sqm", "area_price", "rent_yield", "after_commission",
                     ],
                 },
                 "expression": {"type": "string"},
@@ -305,6 +306,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "net": {"type": "number"},
                 "vat_percent": {"type": "number"},
                 "area": {"type": "number"},
+                "sqm_price": {"type": "number"},
                 "monthly_rent": {"type": "number"},
                 "unit": {"type": "string"},
             },

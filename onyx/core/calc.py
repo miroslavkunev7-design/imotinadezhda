@@ -43,6 +43,7 @@ NAMES: dict[str, str] = {
     "net": "сумата без ДДС",
     "vat_percent": "ставката на ДДС",
     "area": "площта в кв.м",
+    "sqm_price": "цената на кв.м",
     "monthly_rent": "месечният наем",
 }
 
@@ -57,7 +58,10 @@ TITLES: dict[str, str] = {
     "net_from_gross": "сума без ДДС",
     "gross_from_net": "сума с ДДС",
     "price_per_sqm": "цена на кв.м",
+    "area_price": "обща цена по площ",
     "rent_yield": "доходност от наем",
+    "vat_amount": "ДДС върху сума",
+    "after_commission": "сума след комисиона",
 }
 
 
@@ -184,6 +188,12 @@ _OPERATORS = {
 
 def compute(expression: str) -> Decimal:
     """„(78 000 + 3%) * 2“ as an exact number. Names, calls, huge powers and anything else are refused."""
+    value, percent = _compute(expression)
+    return _CONTEXT.divide(value, Decimal(100)) if percent else value
+
+
+def _compute(expression: str) -> tuple[Decimal, bool]:
+    """The value and whether it is a percentage („3,5% + 1,2%“ is 4,7%, not 0,047)."""
     text = (expression or "").strip()
     if not text:
         raise CalcError("няма израз за смятане")
@@ -200,10 +210,10 @@ def compute(expression: str) -> Decimal:
         raise CalcError("делене на нула") from exc
     except (Overflow, InvalidOperation) as exc:
         raise CalcError("числото е твърде голямо") from exc
-    result = Decimal(value) / 100 if isinstance(value, _Percent) else value
+    result = Decimal(value)
     if not result.is_finite():
         raise CalcError("числото е твърде голямо")
-    return result
+    return result, isinstance(value, _Percent)
 
 
 def _prepare(text: str) -> str:
@@ -462,6 +472,57 @@ def rent_yield(price: Any, monthly_rent: Any, unit: str = "€") -> Calculation:
     )
 
 
+def area_price(sqm_price: Any, area: Any, unit: str = "€") -> Calculation:
+    """2 500 per kv.m for 65 kv.m is 162 500."""
+    per, size = _money(sqm_price, "sqm_price"), _money(area, "area")
+    total = _cents(per * size)
+    return Calculation(
+        "area_price",
+        "Обща цена по площ",
+        [
+            f"Цена на кв.м: {format_number(per, 2, unit + '/кв.м')}",
+            f"Площ: {format_number(size, _places(size), 'кв.м')}",
+            f"Обща цена: {format_number(total, 2, unit)}",
+        ],
+        total,
+        unit,
+    )
+
+
+def vat_amount(amount: Any, vat_percent: Any = 20, unit: str = "€") -> Calculation:
+    """The VAT on 1 000 is 200."""
+    base, rate = _money(amount, "amount"), _money(vat_percent, "vat_percent")
+    vat = _cents(base * rate / 100)
+    return Calculation(
+        "vat_amount",
+        "ДДС върху сума",
+        [
+            f"Сума без ДДС: {format_number(base, 2, unit)}",
+            f"ДДС {format_number(rate, _places(rate), '%')}: {format_number(vat, 2, unit)}",
+            f"С ДДС: {format_number(base + vat, 2, unit)}",
+        ],
+        vat,
+        unit,
+    )
+
+
+def after_commission(price: Any, commission_percent: Any, unit: str = "€") -> Calculation:
+    """What the seller keeps after the agency's fee."""
+    base, rate = _money(price, "price"), _money(commission_percent, "commission_percent")
+    fee = _cents(base * rate / 100)
+    return Calculation(
+        "after_commission",
+        "Сума след комисиона",
+        [
+            f"Цена: {format_number(base, 2, unit)}",
+            f"Комисиона {format_number(rate, _places(rate), '%')}: {format_number(fee, 2, unit)}",
+            f"Остава: {format_number(base - fee, 2, unit)}",
+        ],
+        base - fee,
+        unit,
+    )
+
+
 def _places(value: Decimal) -> int:
     """„3%“, „2,5%“, „65 кв.м“: only the decimals a rate or an area really has, at most two."""
     exponent = value.normalize().as_tuple().exponent
@@ -481,7 +542,10 @@ FORMULAS: dict[str, tuple[Any, tuple[str, ...], tuple[str, ...]]] = {
     "net_from_gross": (net_from_gross, ("gross",), ("vat_percent",)),
     "gross_from_net": (gross_from_net, ("net",), ("vat_percent",)),
     "price_per_sqm": (price_per_sqm, ("price", "area"), ()),
+    "area_price": (area_price, ("sqm_price", "area"), ()),
     "rent_yield": (rent_yield, ("price", "monthly_rent"), ()),
+    "vat_amount": (vat_amount, ("amount",), ("vat_percent",)),
+    "after_commission": (after_commission, ("price", "commission_percent"), ()),
 }
 _ALIASES = {"percent": "commission_percent", "rate": "annual_rate", "fee": "notary_fee", "rent": "monthly_rent", "term": "months"}
 
@@ -509,9 +573,10 @@ def run_calculation(operation: str, arguments: dict[str, Any]) -> dict[str, Any]
     unit = str(values.get("unit") or "€")
     if name == "expression":
         expression = str(values["expression"])
-        result = compute(expression)
-        calculation = Calculation("expression", "Сметка", [f"{expression.strip()} = {format_number(result, _result_places(result))}"], result, "")
-        calculation.places = _result_places(result)
+        result, percent = _compute(expression)
+        places = _result_places(result)
+        calculation = Calculation("expression", "Сметка", [f"{expression.strip()} = {format_number(result, places, '%' if percent else '')}"], result, "%" if percent else "")
+        calculation.places = places
         return calculation.as_dict()
     inputs = {key: values[key] for key in (*required, *optional) if values.get(key) not in (None, "")}
     return function(**inputs, unit=unit).as_dict()
