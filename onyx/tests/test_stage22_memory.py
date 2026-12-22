@@ -806,6 +806,11 @@ def test_a_newer_preference_changes_the_lesson_on_the_same_subject(api) -> None:
     assert [row["content"] for row in api.call("get", f"/api/agents/{agent}/teachings")["teachings"]] == ["подробни отговори"]
 
 
+def test_from_now_on_is_a_lasting_wish_however_it_is_written() -> None:
+    for text in ("Отсега отговаряй ми кратко, до три изречения.", "От сега отговаряй ми кратко", "Отсега нататък отговаряй ми кратко"):
+        assert standing_instruction(text)["topic"], text
+
+
 @pytest.mark.parametrize(
     "text",
     [
