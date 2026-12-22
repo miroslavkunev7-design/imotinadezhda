@@ -269,3 +269,18 @@ Stage 9 добавя локални политики за всеки инстр�
 Режими: `always_allow`, `auto_review`, `needs_approval`, `blocked`. Studio отваря конфигурация при клик върху агент, включително Onyx 7.3.
 
 След успешен Stage 8, от checkout на `onyx/stage-9-permissions-studio`, приложи миграцията `005_permissions.sql` и rebuild-ни Studio. Не сливай Stage 9 и не пускай Stage 10 преди преглед от Миро.
+
+## Stage 13 — учене на агенти, авто внос и търгове (Onyx 7.3)
+
+Stage 13 тръгва от Stage 9 и не зависи от етапи 10–12. Всичко е локално: без n8n и без платени API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/migrations/008_agent_teachings.sql` | `agent_teachings` и `property_watches` |
+| `onyx/core/teachings.py` | `/teach`, български тригер, версии |
+| `onyx/core/domain/auto_import.py` | калкулатор USA/Korea/EU/CH и HTML обяви |
+| `onyx/core/domain/property_auctions.py` | ЧСИ/НАП/общински търгове |
+
+В чата: `/teach <урок>`, `/teach тема :: урок`, `/teach list` или „Искам да те науча на това“. Уроците на един агент не се виждат от друг.
+
+Не сливай Stage 13. Чака преглед от Миро.
