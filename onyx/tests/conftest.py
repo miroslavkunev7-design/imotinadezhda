@@ -593,9 +593,13 @@ def pg_db(tmp_path: Path):
 
 @pytest.fixture
 def client(settings: Settings, fake_db: FakeDatabase) -> TestClient:
+    with make_client(settings, fake_db, FakeEmbeddings()) as test_client:
+        yield test_client
+
+
+def make_client(settings: Settings, db: Any, embeddings: Any) -> TestClient:
     llm = FakeLLM()
-    embeddings = FakeEmbeddings()
-    memory = MemoryManager(settings, fake_db, llm, embeddings)
+    memory = MemoryManager(settings, db, llm, embeddings)
     stt = SpeechToText(
         settings,
         transcriber=lambda _wav: "здравей от микрофона",
@@ -605,7 +609,7 @@ def client(settings: Settings, fake_db: FakeDatabase) -> TestClient:
     computer = ComputerRuntime(settings, driver_factory=FakeDriver)
     app = create_app(
         settings=settings,
-        db=fake_db,
+        db=db,
         llm=llm,
         embeddings=embeddings,
         memory=memory,
@@ -615,8 +619,7 @@ def client(settings: Settings, fake_db: FakeDatabase) -> TestClient:
         run_migrations=False,
         start_scheduler=False,
     )
-    with TestClient(app) as test_client:
-        yield test_client
+    return TestClient(app)
 
 
 @pytest.fixture

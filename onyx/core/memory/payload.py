@@ -109,7 +109,7 @@ def history_messages(history: list[dict[str, Any]], room: int) -> tuple[list[dic
 
 
 def _surface(card: dict[str, Any]) -> str:
-    title = _title(card)
+    title = re.sub(r"„(?:Таблица|Графика|Форма|Карта)[:\s]+", "„", _title(card))
     kind = card.get("type")
     if kind == "chart":
         points = "; ".join(f"{row.get('label')}: {_plain(row.get('value'))}" for row in _dicts(card.get("series")))

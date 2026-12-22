@@ -1245,7 +1245,12 @@ class ChatEngine:
                 emit({"file": file_event})
 
     def _save(self, turn: Turn, role: str, text: str, model: str | None = None) -> None:
-        payload = compact(turn.result, turn.tool_results) if role == "assistant" else None
+        payload = None
+        if role == "assistant":
+            try:
+                payload = compact(turn.result, turn.tool_results)
+            except Exception:  # noqa: BLE001 - необичаен резултат не бива да изгуби самия отговор
+                log.exception("показаното не се запази с отговора")
         row = self.db.add_message(turn.session_id, role, text, model_used=model, **({"payload": payload} if payload else {}))
         turn.saved.add(role)
         if role == "assistant":

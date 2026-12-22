@@ -582,6 +582,7 @@ def create_app(
     app.state.computer = computer
     app.state.learner = learner
     app.state.engine = engine
+    app.state.projects = projects
     app.state.profiles = profiles
     app.state.auth = auth
 

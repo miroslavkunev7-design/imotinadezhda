@@ -63,7 +63,8 @@ async def roll_summary(
     state = db.get_session_summary(session_id)
     total = db.count_messages(session_id)
     rows = db.list_messages(session_id, limit=max(total - state["count"], 1))
-    upcoming = [*rows[-window(total + 1, limit) :], {"role": "user", "content": "x" * NEXT_QUESTION}]
+    # Прозорецът тук е обичайният. Разширеният в window() е само докато обобщението закъснява.
+    upcoming = [*rows[-(window(total + 1, limit, total + 1) - 1) :], {"role": "user", "content": "x" * NEXT_QUESTION}]
     left_out = total - (history_messages(upcoming, room)[1] - 1)
     if left_out <= state["count"]:
         return False

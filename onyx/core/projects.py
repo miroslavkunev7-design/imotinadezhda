@@ -167,7 +167,7 @@ class Projects:
         best: tuple[int, dict[str, Any]] | None = None
         for row in self.db.list_projects(agent_id, isolated):
             name = stems(str(row["name"])) - {"проек"}
-            if name and name <= said and any(len(word) > 3 for word in name) and (best is None or len(name) > best[0]):
+            if name and name <= said and re.search(r"\w{4,}", str(row["name"])) and (best is None or len(name) > best[0]):
                 best = (len(name), row)
         return best[1] if best else None
 
