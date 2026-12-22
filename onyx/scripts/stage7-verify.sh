@@ -69,8 +69,10 @@ check_voice_api() {
   fi
   tts="$(curl -fsS "${API_URL}/api/voice/tts" -H 'Content-Type: application/json' -H "$(auth_header)" \
     -d '{"text":"**Здравей**, Миро."}')" || true
-  if printf '%s\n' "${tts}" | jq -e '.ok == true and .audio_base64 != null' >/dev/null; then
-    record PASS "POST /api/voice/tts" "върна WAV"
+  if printf '%s\n' "${tts}" | jq -e '.ok == true and .audio_base64 != null and .engine == "piper"' >/dev/null; then
+    record PASS "POST /api/voice/tts" "върна WAV с българския глас"
+  elif printf '%s\n' "${tts}" | jq -e '.ok == true and .audio_base64 != null' >/dev/null; then
+    record FAIL "POST /api/voice/tts" "чува се резервният глас, а не българският. Провери ONYX_PIPER_BIN и ONYX_PIPER_MODEL"
   else
     record FAIL "POST /api/voice/tts" "няма audio_base64"
   fi
@@ -82,8 +84,10 @@ check_voice_api() {
     record FAIL "POST /api/voice/livekit/token" "няма token"
   fi
   status="$(curl -fsS "${API_URL}/api/voice/livekit/status" -H "$(auth_header)")" || true
-  if printf '%s\n' "${status}" | jq -e '.ok == true and .cloud == false' >/dev/null; then
-    record PASS "GET /api/voice/livekit/status" "self-hosted статус"
+  if printf '%s\n' "${status}" | jq -e '.ok == true and .cloud == false and .ready == true' >/dev/null; then
+    record PASS "GET /api/voice/livekit/status" "разговорите на живо са готови"
+  elif printf '%s\n' "${status}" | jq -e '.ok == true and .cloud == false' >/dev/null; then
+    record FAIL "GET /api/voice/livekit/status" "$(printf '%s\n' "${status}" | jq -r '.reason')"
   else
     record FAIL "GET /api/voice/livekit/status" "неочакван статус"
   fi

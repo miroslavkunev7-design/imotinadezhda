@@ -22,6 +22,8 @@ export type ChatFile = {
   summary?: string;
   slide_count?: number;
   preview?: Record<string, unknown>;
+  /** The file is still being made at the server; the card shows how far it has come. */
+  job_id?: string;
   /** Grows when the same file is written anew, so the preview is loaded again. */
   version: number;
 };
@@ -75,6 +77,7 @@ export type VisionRecord = {
   text?: string;
   timeline?: string;
   transcript?: string;
+  transcript_note?: string;
 };
 
 export type Conversation = {

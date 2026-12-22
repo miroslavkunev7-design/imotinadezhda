@@ -9,6 +9,7 @@ import { ChatLine, fileName, patchConversation, useConversation } from "./chatSt
 import { ConversationPanel, ConversationSheet, useOpenTitle } from "./Conversations";
 import { count, dayWords, DEPTHS, MODES } from "./format";
 import { Icon } from "./icons";
+import { attachmentRequests } from "./language";
 import { useSessions } from "./sessions";
 import { ErrorNote, Loading, Spinner, useMedia } from "./ui";
 import CanvasEditor from "./CanvasEditor";
@@ -137,9 +138,9 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
     return quick;
   }
 
-  function submit(event?: FormEvent) {
+  function submit(event?: FormEvent, ready = "") {
     event?.preventDefault();
-    const text = chat.draft.trim();
+    const text = ready || chat.draft.trim();
     if (chat.busy || !canSend) return;
     if (readAloud) unlockAudio();
     setError("");
@@ -377,6 +378,15 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                 >
                   <Icon name="close" className="h-4 w-4" />
                 </button>
+              </div>
+            ) : null}
+            {chat.attachment && !chat.draft.trim() && attachmentRequests(chat.attachment).length ? (
+              <div className="scroll-row" aria-label="Какво да направя с файла">
+                {attachmentRequests(chat.attachment).map((item) => (
+                  <button key={item.text} type="button" disabled={chat.busy || !canSend} onClick={() => submit(undefined, item.text)} className="btn-soft">
+                    {item.label}
+                  </button>
+                ))}
               </div>
             ) : null}
 

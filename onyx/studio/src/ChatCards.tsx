@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { apiBlob, forAgent, saveBlob } from "./api";
 import { decideProposal, toggleLetterhead } from "./chat";
-import { ChatFile, ChatLine } from "./chatState";
+import { ChatFile, ChatLine, fileName, patchLine } from "./chatState";
 import { Icon } from "./icons";
+import { isOver, JobProgress, useJob } from "./language";
 import { ErrorNote, Spinner, Tag, useAction } from "./ui";
 
 const IMAGE_KINDS = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
@@ -24,8 +25,31 @@ function kindLabel(kind: string): string {
   return kind.toUpperCase() || "Файл";
 }
 
-/** A file made in this answer. PDF and images are shown on the spot; PPTX and converted files stay tap-to-download. */
+/** A long translation or transcription: how far it is, and then the finished file in the same place. */
 export function FileCard({ file, line, agentId }: { file: ChatFile; line: ChatLine; agentId: string }) {
+  const { job, setJob, missing } = useJob(agentId, file.job_id);
+  useEffect(() => {
+    if (job?.status !== "done" || !job.file) return;
+    const ready = { path: job.file, name: fileName(job.file), job_id: undefined };
+    patchLine(agentId, line.id, (current) => ({
+      files: current.files?.map((item) => (item.job_id === job.id ? { ...item, ...ready, summary: job.warning || item.summary } : item)),
+    }));
+  }, [job, agentId, line.id]);
+  if (!file.job_id || missing) return <ReadyFile file={file} line={line} agentId={agentId} />;
+  return (
+    <div className="mt-3 w-full min-w-0 space-y-2 rounded-xl border border-white/10 bg-onyx-950 p-3">
+      <p className="prose-text flex min-w-0 items-center gap-2 text-sm font-medium">
+        <Icon name="file" className="h-4 w-4 shrink-0 text-onyx-accent" />
+        <span className="min-w-0 truncate">{job?.title || file.name}</span>
+        {job && isOver(job) ? null : <Tag>прави се</Tag>}
+      </p>
+      <JobProgress job={job} agentId={agentId} onChange={setJob} />
+    </div>
+  );
+}
+
+/** A file made in this answer. PDF and images are shown on the spot; PPTX and converted files stay tap-to-download. */
+function ReadyFile({ file, line, agentId }: { file: ChatFile; line: ChatLine; agentId: string }) {
   const isPdf = file.kind === "pdf";
   const isImage = IMAGE_KINDS.has(file.kind);
   const [url, setUrl] = useState("");

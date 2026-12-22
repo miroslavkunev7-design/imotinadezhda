@@ -30,6 +30,7 @@ function fileFrom(value: unknown): FoundFile[] {
   const preview = asRecord(row?.preview);
   if (preview) file.preview = preview;
   if (typeof row?.letterhead === "boolean") file.letterhead = row.letterhead;
+  if (typeof row?.job_id === "string") file.job_id = row.job_id;
   return [file];
 }
 
@@ -50,6 +51,7 @@ function pdfFromTool(value: unknown): FoundFile[] {
   if (typeof result?.slide_count === "number") file.slide_count = result.slide_count;
   const preview = asRecord(result?.preview);
   if (preview) file.preview = preview;
+  if (typeof result?.job_id === "string") file.job_id = result.job_id;
   return [file];
 }
 

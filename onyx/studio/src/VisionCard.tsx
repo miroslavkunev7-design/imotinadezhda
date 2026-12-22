@@ -94,7 +94,7 @@ export default function VisionCard({
       ) : null}
       {result.summary ? <p className="prose-text text-sm text-slate-100">{result.summary}</p> : null}
       {result.text ? <p className="prose-text mt-2 whitespace-pre-wrap text-sm text-slate-200">{result.text}</p> : null}
-      {result.transcript ? <p className="hint mt-2">Звук: {result.transcript}</p> : null}
+      {result.transcript ? <p className="hint mt-2">Звук: {result.transcript}</p> : result.transcript_note ? <p className="hint mt-2">{result.transcript_note}</p> : null}
       {bullets.length ? (
         <ul className="mt-2 space-y-1 text-sm text-slate-300">
           {bullets.map((item) => (
