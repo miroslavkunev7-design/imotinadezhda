@@ -43,6 +43,7 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
+from core.reasoning import constraints, logic_block, review, reviewer
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -718,6 +719,7 @@ class ChatEngine:
                 excluded=ROUTINE_BLOCKED if turn.routine else None,
                 said=[turn.message, *_said(turn)],
                 plan_messages=self._messages(changed(turn, learned=[])) if turn.learned else None,
+                reflect_check=reviewer(turn.message, _said(turn)),
             ),
             emit,
             "Обмислям задълбочено",
@@ -748,7 +750,7 @@ class ChatEngine:
             task.cancel()
 
     def _clean(self, turn: Turn, raw: str) -> str:
-        reply = clean_reply(raw, keep_cjk=cjk_wanted([{"role": "user", "content": turn.message}]))
+        reply = body = clean_reply(raw, keep_cjk=cjk_wanted([{"role": "user", "content": turn.message}]))
         if turn.pages and reply:
             loose = self._unproven(turn, reply)
             if loose:
@@ -756,6 +758,10 @@ class ChatEngine:
         wrong = wrong_total(reply)
         if wrong:
             reply += f"\n\n**Проверка на сметката:** изброените суми правят общо {wrong[1]}, а не {wrong[0]}."
+        # Логиката: условията на човека срещу отговора и отговорът срещу себе си. Сборът вече е проверен по-горе.
+        found = review(body, constraints(turn.message, _said(turn)), with_total=False) if body else []
+        if found:
+            reply += logic_block(found)
         if turn.refused and reply and turn.refused not in reply:
             reply += f"\n\n{turn.refused}"
         return reply

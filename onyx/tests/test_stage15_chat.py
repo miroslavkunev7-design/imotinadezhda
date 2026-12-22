@@ -387,3 +387,28 @@ def test_finished_pdf_is_sent_as_its_own_event(client, auth_header, monkeypatch)
     monkeypatch.setattr(client.app.state.tools, "run_from_text", run)
     rows = events(client, auth_header, "Преведи този документ за банката")
     assert {"file": {"kind": "pdf", "name": "a-bg.pdf", "path": "outputs/a-bg.pdf"}} in rows
+
+
+def test_an_answer_that_breaks_the_stated_budget_ends_with_the_logic_check(client, auth_header, web, monkeypatch) -> None:
+    Script(client.app.state.llm, monkeypatch, "Намерих хубав двустаен в центъра за 85 000 €, построен 2010 г., тел. 0888 123 456.")
+    reply = ask(client, auth_header, "Търся тристаен апартамент в Габрово до 80 000 евро.")["reply"]
+    assert reply.startswith("Намерих хубав двустаен")
+    assert reply.endswith("**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)")
+
+
+def test_a_sound_answer_gets_no_logic_block(client, auth_header, web, monkeypatch) -> None:
+    Script(client.app.state.llm, monkeypatch, "Има тристаен за 78 000 € с гараж.")
+    reply = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.")["reply"]
+    assert reply == "Има тристаен за 78 000 € с гараж."
+
+
+def test_deep_reflection_sees_the_logical_problems_of_the_draft(client, auth_header, web, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", "Тристаен за 78 000 € с гараж.")
+    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep", include_reasoning=True)
+    assert body["reply"] == "Тристаен за 78 000 € с гараж."
+    reflect = script.prompts[-1]
+    assert reflect[-1]["content"].startswith("REFLECT:")
+    note = reflect[-2]["content"]
+    assert note.startswith(MATERIAL) and "Проверка на логиката на черновата" in note
+    assert "85 000 € е над посочения бюджет (до 80 000 евро)" in note and "няма гараж" in note
+    assert body["reasoning"]["logic"][0].startswith("85 000 €")
