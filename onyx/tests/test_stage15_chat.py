@@ -27,6 +27,9 @@ class Script:
     def __init__(self, llm, monkeypatch, *answers: str) -> None:
         self.answers = list(answers)
         self.prompts: list[list[dict[str, str]]] = []
+        # Четенето на параметри (core/params): въпросите към модела и отговорите, които да даде по ред.
+        self.readings: list[list[dict[str, str]]] = []
+        self.params: list[str] = []
         self.pause = 0.0
         monkeypatch.setattr(llm, "chat", self.chat)
         monkeypatch.setattr(llm, "chat_stream", self.chat_stream)
@@ -50,6 +53,9 @@ class Script:
             )
         if "Извлечи само устойчиви факти" in blob:
             return '{"memories":[{"category":"fact","content":"Живее в Габрово","importance":4}]}'
+        if "Ти четеш параметри от едно съобщение" in blob:
+            self.readings.append(messages)
+            return self.params.pop(0) if self.params else '{"about":"other","changed":{},"not_a_parameter":[]}'
         self.prompts.append(messages)
         return self.answers.pop(0) if self.answers else "Добре."
 

@@ -297,6 +297,8 @@ class FakeLLM:
         blob = "\n".join(item.get("content") or "" for item in messages)
         if "Извлечи само устойчиви факти" in blob:
             return self.extract_payload
+        if "Ти четеш параметри от едно съобщение" in blob:
+            return '{"about":"other","changed":{},"not_a_parameter":[]}'
         if "нощният консолидатор" in blob or "Сутрешен" in blob:
             self.last_messages = messages
             return (

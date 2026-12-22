@@ -43,7 +43,7 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
-from core.params import PARAMS_PREFIX, import_request, params_prompt, remember_import, track
+from core.params import PARAMS_PREFIX, direct_import, gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -111,8 +111,9 @@ class Turn:
     links: list[Page] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     tool_results: list[dict[str, Any]] = field(default_factory=list)
-    # Числата с мерни единици от разговора: цена, срок, държава … (core/params).
+    # Параметрите на разговора: цена, срок, държава … (core/params), и прочетеното от модела за това съобщение.
     params: dict[str, Any] = field(default_factory=dict)
+    reading: dict[str, Any] | None = None
     # В заявката има текст от страница, дори когато тя не се е прочела добре.
     page_text: bool = False
     # Защо правилата на собственика спряха страница. Човекът го вижда в отговора.
@@ -445,7 +446,7 @@ class ChatEngine:
             turn.teachings = self.teachings.list_teachings(turn.agent_id)
             remind_due_auctions(self.watches, self.notifications, turn.agent_id)
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
-        turn.params = self._parameters(turn)
+        turn.params = await self._parameters(turn, emit)
         urls = [match.rstrip(").,;!?»") for match in _URL.findall(turn.message)]
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
@@ -508,12 +509,20 @@ class ChatEngine:
         turn.refused = f"Страницата не е отворена: {why}"
         turn.notes.append(f"Адрес {url}. {turn.refused} Не измисляй какво пише на нея.")
 
-    def _parameters(self, turn: Turn) -> dict[str, Any]:
-        """This message's numbers and units on top of those from earlier turns. A changed value replaces only itself."""
+    async def _parameters(self, turn: Turn, emit: Emit) -> dict[str, Any]:
+        """This message's parameters on top of those from earlier turns. A changed value replaces only itself.
+
+        The model is asked once, and only when the gate opens: a digit with a unit, or a computed import in this
+        conversation. A routine's input, a webhook and a full import question (read by code) are never sent to it.
+        """
         previous = self.memory.session_params(turn.session_id)
-        state = track(previous, turn.message)
+        turn.reading = None
+        if not (turn.routine or turn.untrusted) and gate(turn.message, previous) and not direct_import(turn.message):
+            emit({"status": "Чета параметрите"})
+            turn.reading = await read_parameters(self.llm, turn.message, previous, turn.decision.model)
+        state = merge(previous, (turn.reading or {}).get("changed") or {})
         # „Благодаря“ не променя нищо: тогава редът в базата не се пише наново.
-        if state["values"] != (previous.get("values") or {}) or state.get("import") != previous.get("import"):
+        if state["values"] != (previous.get("values") or {}):
             self.memory.save_session_params(turn.session_id, state)
         block = params_prompt(state)
         if block:
@@ -530,7 +539,7 @@ class ChatEngine:
             turn.blocks.append(block)
 
     async def _import_cost(self, turn: Turn, emit: Emit) -> bool:
-        arguments = import_request(turn.message, turn.params)
+        arguments = import_request(turn.message, turn.params, turn.reading)
         if not arguments or (turn.allowed and "calculate_car_import" not in turn.allowed):
             return False
         emit({"status": "Смятам вноса"})
