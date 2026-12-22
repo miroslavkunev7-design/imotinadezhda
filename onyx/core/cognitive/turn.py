@@ -38,6 +38,19 @@ from core.auto_learn import (
 from core.brain import StreamFilter, clean_reply, now_line, research_query, sounds_unsure, system_prompt
 from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
+from core.cognitive.next_steps import (
+    PLAN_RULE,
+    PlanBoard,
+    answered_by,
+    asks_next,
+    finished_by,
+    goal_of,
+    plan_block,
+    reports,
+    steps_of,
+    supplied,
+    wants_plan,
+)
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
 from core.cognitive.subtasks import (
@@ -430,6 +443,7 @@ class ChatEngine:
             turn.reply = next(iter(tables), "") or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
         self._report(turn, emit)
+        self._keep_plan(turn, emit)
 
     async def _after(self, turn: Turn, emit: Emit) -> None:
         if turn.result.get("command"):
@@ -614,6 +628,7 @@ class ChatEngine:
             remind_due_auctions(self.watches, self.notifications, turn.agent_id)
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
         turn.params = await self._parameters(turn, emit)
+        self._plan_so_far(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
         if urls or await self._parts(turn, emit):
@@ -764,6 +779,54 @@ class ChatEngine:
             self._refresh_params_block(turn)
         return True
 
+    # ------------------------------------------------------------------ the plan of the conversation
+
+    def _board(self, turn: Turn) -> PlanBoard:
+        mine = not (turn.routine or turn.untrusted)
+        return PlanBoard(getattr(self.tools, "visual_cards", None), str(turn.session_id or "") if mine else None, turn.agent_id or None)
+
+    def _show_card(self, turn: Turn, card: dict[str, Any], emit: Emit) -> None:
+        turn.result["visual_card"] = card
+        emit({"visual_card": card})
+
+    def _plan_so_far(self, turn: Turn, emit: Emit) -> None:
+        """„Направи ми план“ gets its rule, „снимките са готови“ ticks a step, „какво следва?“ brings the plan. No model call."""
+        board = self._board(turn)
+        if board.store is None:
+            return
+        if wants_plan(turn.message):
+            turn.blocks.append(PLAN_RULE)
+            return
+        asked = asks_next(turn.message)
+        row = board.current() if asked or reports(turn.message) else None
+        if not row:
+            return
+        last = next((str(item.get("content") or "") for item in reversed(turn.history[:-1]) if item.get("role") == "assistant"), "")
+        ready = finished_by(turn.message, row["payload"], last)
+        if not (ready or asked):
+            return
+        card = board.tick(row, ready) if ready else board.show(row)
+        if card:
+            turn.blocks.append(plan_block(row["payload"], ready, asked))
+            self._show_card(turn, card, emit)
+
+    def _keep_plan(self, turn: Turn, emit: Emit) -> None:
+        """After the answer: its numbered steps become a card with ticks; a sum or a web check ticks the step it answers."""
+        board = self._board(turn)
+        if board.store is None or turn.result.get("visual_card"):
+            return
+        if wants_plan(turn.message):
+            steps = steps_of(turn.reply)
+            card = board.create(goal_of(turn.message), steps) if steps else None
+        else:
+            used = [str(item["tool"]) for item in turn.tool_results if item.get("ok") and item.get("tool") in {"calculate", "calculate_car_import"}]
+            row = board.current() if used or turn.pages else None
+            ready = [task for tool in used for task in supplied(tool, row["payload"])] or answered_by(turn.message, row["payload"]) if row else []
+            hosts = research_note(turn.researches[-1]) if turn.researches and turn.researches[-1].pages else ""
+            card = board.tick(row, ready, "сметнато в разговора" if used else hosts) if row and ready else None
+        if card:
+            self._show_card(turn, card, emit)
+
     # ------------------------------------------------------------------ several asks in one message
 
     def _may_have_parts(self, turn: Turn) -> bool:
@@ -864,12 +927,13 @@ class ChatEngine:
             if await self._import_cost(turn, emit, arguments=payload):
                 return "готова сметка от калкулатора за внос"
             # Неуспехът е причина, не празнота: частта се отбелязва, планът остава и вносът не се смята втори път.
-            raise PlanError("сметката за вноса не се получи")
+            raise PlanError("сметката за вноса не се получи", tool="calculate_car_import")
         if kind == "sum":
             if await self._calculation(turn, emit, *payload):
                 return "готова сметка"
             if turn.missing:
-                raise PlanError(f"за сметката липсва: {', '.join(turn.missing)}")
+                missing = ", ".join(turn.missing)
+                raise PlanError(f"за сметката липсва: {missing}", missing=missing, tool="calculate")
             return ""
         await self._research(turn, payload, emit)
         research = turn.researches[-1]

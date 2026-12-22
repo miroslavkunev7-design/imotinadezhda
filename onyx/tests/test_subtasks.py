@@ -379,6 +379,7 @@ def test_plan_tracks_status_and_result_of_every_part() -> None:
         "texts": ["Колко е митото за автомобили?", "Колко е ДДС при внос на кола?"],
         "statuses": ["done", "failed"],
         "results": ["проучено: customs.bg", "подготовката не успя"],
+        "next": ["Опитай пак „Колко е ДДС при внос на кола?“: подготовката не успя"],
     }
     card = validate_card(plan.as_card())
     assert card["title"].startswith("План: Колко е митото за автомобили?")

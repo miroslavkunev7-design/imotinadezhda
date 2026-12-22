@@ -41,6 +41,7 @@ PART_SECONDS = 40.0
 SHORTEST_PART = 8
 _SHORT = 70
 KINDS = ("question", "task", "statement")
+FAILED_MARK = " (не се подготви)"
 # Видовете, които са молба към Оникс. Твърдение, описание, поздрав остават с частта до тях.
 _ASK_KINDS = ("question", "task")
 
@@ -124,7 +125,14 @@ PARTS_SCHEMA = {
 
 
 class PlanError(ValueError):
-    """A plan that cannot be carried out as given. The message is for the person, in Bulgarian."""
+    """A plan that cannot be carried out as given. The message is for the person, in Bulgarian.
+
+    ``missing`` names what the person has to say, and ``tool`` what finishes the part once it is said.
+    """
+
+    def __init__(self, message: str, missing: str = "", tool: str = "") -> None:
+        super().__init__(message)
+        self.missing, self.tool = missing, tool
 
 
 # --------------------------------------------------------------------------- the gate
@@ -400,6 +408,9 @@ class Step:
     status: str = "pending"
     # Какво се събра за тази част: източници, сметка или защо не стана.
     result: str = ""
+    # Инструментът, чийто резултат липсва още: с него частта се довършва по-късно в разговора.
+    tool: str = ""
+    missing: str = ""
 
 
 @dataclass
@@ -440,17 +451,30 @@ class Plan:
         """Whether preparing any part brought something: a calculation, a web check or at least an attempt that failed."""
         return any(step.result for step in self.steps)
 
+    @property
+    def next_steps(self) -> list[tuple[str, str]]:
+        """What has to happen next, chosen from what came and what did not: (text, the tool that finishes it)."""
+        steps = []
+        for step in self.steps:
+            if step.status != "failed":
+                continue
+            what = f"„{_shorten(step.text, _SHORT)}“"
+            steps.append((f"Кажи {step.missing}, за да сметна {what}" if step.missing else f"Опитай пак {what}: {step.result or 'не се подготви'}", step.tool))
+        return steps
+
     def progress(self, step: Step) -> str:
         """„Част 2 от 3: …“ for the screen while the part is being prepared."""
         number = self.steps.index(step) + 1
         return f"Част {number} от {len(self.steps)}: {_shorten(step.text, _SHORT)}"
 
     def as_dict(self) -> dict[str, Any]:
+        ahead = [text for text, _tool in self.next_steps] if self.finished else []
         return {
             "ids": [step.id for step in self.steps],
             "texts": [step.text for step in self.steps],
             "statuses": [step.status for step in self.steps],
             "results": [step.result for step in self.steps],
+            **({"next": ahead} if ahead else {}),
         }
 
     def as_card(self) -> dict[str, Any]:
@@ -466,14 +490,23 @@ class Plan:
                     "subtasks": [
                         {
                             "id": step.id,
-                            "text": f"{step.text} (не се подготви)" if step.status == "failed" else step.text,
+                            "text": f"{step.text}{FAILED_MARK}" if step.status == "failed" else step.text,
                             "done": step.status == "done",
+                            **({"tool": step.tool} if step.tool else {}),
                         }
                         for step in self.steps
                     ],
-                }
+                },
+                *self._next_stage(),
             ],
         }
+
+    def _next_stage(self) -> list[dict[str, Any]]:
+        tasks = [
+            {"id": f"next-{index}", "text": text, "done": False, **({"tool": tool} if tool else {})}
+            for index, (text, tool) in enumerate(self.next_steps, start=1)
+        ]
+        return [{"title": "Следващи стъпки", "icon": "2", "subtasks": tasks}] if tasks else []
 
     def prompt(self) -> str:
         """The block for the model: the parts in order, with what was gathered for each."""
@@ -489,6 +522,8 @@ class Plan:
             else:
                 note = step.result or "без проучване: отговори с това, което знаеш сигурно"
             lines.append(f"{number}. {step.text} ({note})")
+        if ahead := self.next_steps:
+            lines.append("Завърши с кратък ред „Следващи стъпки“: " + "; ".join(text for text, _tool in ahead) + ".")
         return "\n".join(lines)
 
 
@@ -515,6 +550,7 @@ async def run_plan(
         except PlanError as error:
             # Подготовката каза защо не стана (сметката не се получи): причината отива в плана и в указанието.
             plan.fail(step, str(error) or "подготовката на тази част не успя")
+            step.missing, step.tool = error.missing, error.tool
         except Exception:  # noqa: BLE001 - останалите части и общият отговор продължават
             log.exception("частта от въпроса не се подготви")
             plan.fail(step, "подготовката на тази част не успя")
