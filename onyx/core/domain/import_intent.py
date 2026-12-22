@@ -44,16 +44,25 @@ _PLAN = re.compile(
     r"\b(?:искам|искаме|мисля|мислим|планирам|смятам|обмислям|ще)\s+(?:да\s+)?(?:си\s+)?(?:внес(?:а|ем)|внасям(?:е)?|докарам(?:е)?)\b", re.IGNORECASE
 )
 _STARTS_WITH_IMPORT = re.compile(r"^\s*(?:моля\s*,?\s*)?внос\b", re.IGNORECASE)
-# Продажба, готов текст, минал внос, път, наем и ремонт на своята кола не са въпрос за цена на внос. Нито разказ
-# в минало време или за чужда кола („платих“, „беше“, „на колегата“): сметка се прави само за това, което предстои.
+# Продажба, готов текст, минал внос, път, наем и ремонт на своята кола не са въпрос за цена на внос.
 _OTHER_TOPIC = re.compile(
     r"\bпродавам\b|\bпродам\b|\bнапиши\b|\bсъстави\b|\bпреведи\b|\bвнесох(?:ме)?\b|\bдокарах(?:ме)?\b|\bвнесен\w*\b|\bпод наем\b|\bнаем\w*\b"
     r"|\bзаплата\b|\bбилет\w*\b|\bколко (?:гориво|бензин|дизел|километра|часа|време|литра)\b|\bза (?:гориво|бензин|нафта|път)\b|\bсмяна\w* на\b"
-    r"|\bпечел\w+\b|\bшофьор\w*\b|\bплатих(?:ме)?\b|\bплатил\w*\b|\bбеше\b|\bбяха\b|\bколегата\b|\bколежката\b",
+    r"|\bпечел\w+\b|\bшофьор\w*\b",
     re.IGNORECASE,
 )
-# Сума, след която веднага стои мито, ДДС, такса или данък, е този налог, не цената на колата.
-_DUTY_AFTER = re.compile(r"\s*(?:мито\w*|ддс|такс\w*|данъ\w*)(?!\w)", re.IGNORECASE)
+# Разказ в минало време или за чужда кола („платих“, „беше“, „на колегата“) не е въпрос, освен ако в същото
+# съобщение не се пита за предстоящ внос: „за транспорт платих 1 500 $, колко ще излезе?“ се смята както винаги.
+_PAST = re.compile(r"\b(?:платих(?:ме)?|платил\w*|плати|платиха|беше|бяха|дадох(?:ме)?|даде|дадоха|излязоха|колегата|колежката)\b", re.IGNORECASE)
+_AHEAD = re.compile(
+    r"\bколко\b(?!\s+(?:\w+\s+)?(?:платих(?:ме)?|платил\w*|плати|платиха|беше|бяха|дадох(?:ме)?|даде|дадоха)\b)|\bсметн\w+|\bизчисл\w+|\bкалкул\w+"
+    r"|\bкаква (?:е|ще е|ще бъде) (?:крайната )?цена|\bще (?:ми |ни |ме |го )?(?:струва|излезе)\b",
+    re.IGNORECASE,
+)
+# Сума, до която стои мито, ДДС, такса или данък („2 000 евро мито“, „митото е 2 000 евро“), е този налог, не цената.
+_DUTY = r"(?:мито\w*|ддс|такс(?:а|и|ата|ите)|данъ\w*)(?!\w)"
+_DUTY_AFTER = re.compile(rf"\s*(?:за\s+)?{_DUTY}", re.IGNORECASE)
+_DUTY_BEFORE = re.compile(rf"(?<!\w)(?<!с )(?<!със )(?<!без )(?<!вкл\. ){_DUTY}\s*(?:(?:ще\s+)?(?:е|са|беше|бяха|бъде|излезе|около)\s+){{0,2}}[:=–-]?\s*$", re.IGNORECASE)
 
 _NOT = re.compile(r"\b(?:без|няма\w*|не|липсва\w*)\b[^,.;!?]{0,24}$", re.IGNORECASE)
 _COMPANY = re.compile(
@@ -194,6 +203,10 @@ def buyer_facts(message: str, today: date | None = None) -> dict[str, Any]:
     return facts
 
 
+def _is_duty(match: re.Match[str], text: str) -> bool:
+    return bool(_DUTY_AFTER.match(text, match.end()) or _DUTY_BEFORE.search(text[max(0, match.start() - 40) : match.start()]))
+
+
 def _amounts(text: str) -> tuple[list[tuple[float, str]], dict[str, tuple[float, str]]]:
     """Possible car prices, and the costs the person already knows with their currency."""
     prices: list[tuple[float, str]] = []
@@ -204,7 +217,7 @@ def _amounts(text: str) -> tuple[list[tuple[float, str]], dict[str, tuple[float,
         amount = _money(match)
         if name:
             costs.setdefault(name, amount)
-        elif not _BUDGET.search(text[max(end, match.start() - 40) : match.start()]) and not _DUTY_AFTER.match(text, match.end()):
+        elif not _BUDGET.search(text[max(end, match.start() - 40) : match.start()]) and not _is_duty(match, text):
             prices.append(amount)
         end = match.end()
     if "repair" not in costs:
@@ -241,6 +254,8 @@ def import_arguments(message: str) -> dict[str, Any] | None:
         return None
     asked = _PLAN.search(text) or _ASK.search(text) and (_MOVE.search(text) or _FROM.search(text) or any(name in text.lower() for name, _ in _SITES))
     if not asked and not _STARTS_WITH_IMPORT.search(text):
+        return None
+    if _PAST.search(text) and not (_AHEAD.search(text) or _PLAN.search(text)):
         return None
     origin = _origin(text)
     prices, costs = _amounts(text)
