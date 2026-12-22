@@ -569,6 +569,17 @@ def test_the_instructions_of_a_chosen_project_stand_in_every_answer(api) -> None
     assert "Отговаряй само с точки." not in api.prompt, "разговорът може да се извади от проекта"
 
 
+def test_a_spoken_question_keeps_the_chosen_project(api) -> None:
+    made = api.call("post", "/api/projects", name="Обект Липник", instructions="Всички цени се дават без ДДС.")["project"]
+    said = api.client.post(
+        "/api/voice/converse", headers=api.headers, params={"project_id": made["id"]}, files={"file": ("speech.webm", b"RIFF0000", "audio/webm")}
+    )
+    assert said.status_code == 200, said.text
+    assert "Всички цени се дават без ДДС." in api.prompt
+    row = next(row for row in api.call("get", "/api/sessions")["sessions"] if row["id"] == said.json()["session_id"])
+    assert row["project_id"] == made["id"]
+
+
 def test_the_files_of_a_project_are_read_and_quoted(api, settings, meaning) -> None:
     agent = api.agent("Анна")
     project = api.call("post", "/api/projects", agent_id=agent, name="Лозята")["project"]["id"]

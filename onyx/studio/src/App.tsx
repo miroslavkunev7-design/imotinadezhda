@@ -19,6 +19,7 @@ import LearnedPanel from "./LearnedPanel";
 import { forgetLearning } from "./learning";
 import Login from "./Login";
 import MemoryPanel from "./MemoryPanel";
+import ProjectsPanel from "./ProjectsPanel";
 import { resetStores } from "./store";
 import { CardsPanel, NoticesPanel, SystemPanel } from "./SystemPanels";
 import { ErrorNote, Guard, Loading, Modal } from "./ui";
@@ -30,6 +31,7 @@ const SCREENS = [
   { id: "computer", label: "Компютър" },
   { id: "codex", label: "Codex" },
   { id: "memory", label: "Памет" },
+  { id: "projects", label: "Проекти" },
   { id: "automations", label: "Автоматизации" },
   { id: "integrations", label: "Интеграции" },
   { id: "cards", label: "Карти и планове" },
@@ -290,6 +292,7 @@ export default function App() {
                 {screen === "computer" ? <ComputerPanel agent={agent} onOpenLearned={() => show("learned")} /> : null}
                 {screen === "codex" ? <CodexPanel agent={agent} /> : null}
                 {screen === "memory" ? <MemoryPanel agent={agent} /> : null}
+                {screen === "projects" ? <ProjectsPanel agent={agent} onOpenChat={() => show("chat")} /> : null}
                 {screen === "automations" ? <AutomationsPanel agent={agent} /> : null}
                 {screen === "integrations" ? <IntegrationsPanel agent={agent} /> : null}
                 {screen === "cards" ? <CardsPanel agent={agent} /> : null}

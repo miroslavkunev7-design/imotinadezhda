@@ -8,7 +8,11 @@ export type Session = {
   created_at?: string;
   updated_at?: string;
   messages?: number;
+  project_id?: string | null;
 };
+
+/** A conversation found by its title or by what was said in it. */
+export type Found = { session_id: string; title?: string | null; at?: string; snippet: string; role?: string | null };
 
 export const SESSION_LIMIT = 200;
 const TITLE_LENGTH = 70;
@@ -48,6 +52,11 @@ export async function loadSessions(agentId: string): Promise<Session[]> {
     patch(agentId, () => ({ error: errorText(err) }));
     throw err;
   }
+}
+
+export async function searchSessions(agentId: string, query: string): Promise<Found[]> {
+  const data = await api<{ results?: Found[] }>(forAgent(`/api/sessions/search?q=${encodeURIComponent(query)}`, agentId));
+  return (data.results || []).filter((item) => !gone.has(item.session_id));
 }
 
 export type SessionMessages = { busy?: boolean; messages?: ServerMessage[] };

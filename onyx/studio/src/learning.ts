@@ -10,6 +10,10 @@ export type Teaching = {
   history?: Array<{ version: number; content: string; archived_at?: string }>;
   created_at?: string;
   updated_at?: string;
+  /** False when the lessons are too many and this one is left out of the answers. */
+  in_use?: boolean;
+  /** Only the beginning of a very long lesson is used. */
+  shortened?: boolean;
 };
 
 export type Learned = {

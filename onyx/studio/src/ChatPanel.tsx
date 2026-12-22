@@ -9,6 +9,7 @@ import { ChatLine, fileName, patchConversation, useConversation } from "./chatSt
 import { ConversationPanel, ConversationSheet, useOpenTitle } from "./Conversations";
 import { count, dayWords, DEPTHS, MODES } from "./format";
 import { Icon } from "./icons";
+import { loadProjects, useProjects } from "./projects";
 import { useSessions } from "./sessions";
 import { ErrorNote, Loading, Spinner, useMedia } from "./ui";
 import CanvasEditor from "./CanvasEditor";
@@ -35,7 +36,10 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const [sheet, setSheet] = useState(false);
   const wide = useMedia("(min-width: 1280px)");
   const title = useOpenTitle(agent.id);
-  const saved = useSessions(agent.id).items?.length || 0;
+  const sessions = useSessions(agent.id).items;
+  const saved = sessions?.length || 0;
+  const projects = useProjects(agent.id).items || [];
+  const project = chat.project ?? sessions?.find((item) => item.id === chat.sessionId)?.project_id ?? "";
   const listRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -48,6 +52,12 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const [said, setSaid] = useState("");
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasFocus, setCanvasFocus] = useState("");
+  const liveRef = useRef("");
+  const shownRef = useRef("");
+  const openCanvas = useCallback((id: string) => {
+    setCanvasFocus(id);
+    setCanvasOpen(true);
+  }, []);
   const [visionBusy, setVisionBusy] = useState("");
   const [vision, setVision] = useState<VisionRecord | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -75,6 +85,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
 
   // Before the first paint, so a remembered conversation does not start with the greeting of an empty one.
   useLayoutEffect(() => enterChat(agent.id), [agent.id]);
+  useEffect(() => void loadProjects(agent.id).catch(() => undefined), [agent.id]);
 
   useEffect(() => {
     const back = () => {
@@ -256,14 +267,16 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const unread = chat.loading || Boolean(chat.sessionId && chat.loadError && !chat.lines.length);
   const canSend = Boolean(chat.draft.trim() || chat.attachment) && !uploading && !recording && !unread;
 
+  // Opens by itself once, for an answer that arrived now; from an old answer it opens with a button.
   useEffect(() => {
-    const last = [...chat.lines].reverse().find((line) => line.canvas);
+    const last = chat.lines[chat.lines.length - 1];
+    if (last?.pending) liveRef.current = last.id;
     const document = last?.canvas?.document as { id?: string } | undefined;
-    if (document?.id) {
-      setCanvasFocus(document.id);
-      setCanvasOpen(true);
+    if (document?.id && liveRef.current === last.id && shownRef.current !== last.id) {
+      shownRef.current = last.id;
+      openCanvas(document.id);
     }
-  }, [chat.lines]);
+  }, [chat.lines, openCanvas]);
 
   return (
     <div className="flex h-full min-h-0 min-w-0">
@@ -315,6 +328,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                       onRetry={retry}
                       onContinue={resume}
                       onOpenLearned={onOpenLearned}
+                      onOpenCanvas={openCanvas}
                     />
                   </Fragment>
                 ))
@@ -520,6 +534,21 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                 <Icon name="volume" className="h-4 w-4" />
                 {readAloud ? "Чета на глас" : "Чети на глас"}
               </button>
+              {projects.length ? (
+                <select
+                  aria-label="Проект на разговора"
+                  value={projects.some((item) => item.id === project) ? project : ""}
+                  onChange={(event) => patchConversation(agent.id, { project: event.target.value })}
+                  className="field w-auto max-w-56 shrink-0 pr-2 [@media(pointer:fine)]:text-sm"
+                >
+                  <option value="">Без проект</option>
+                  {projects.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      Проект: {item.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
               {/* Together, so that on a narrow desktop they move to the next row as a pair. */}
               <div className="flex shrink-0 gap-2">
                 <select

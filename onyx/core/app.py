@@ -1410,6 +1410,7 @@ def create_app(
         agent_id: str | None = None,
         mode: str | None = None,
         depth: str | None = None,
+        project_id: str | None = None,
     ) -> dict[str, Any]:
         try:
             transcript = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read())
@@ -1420,6 +1421,7 @@ def create_app(
         try:
             parsed_session = UUID(session_id) if session_id else None
             parsed_agent = UUID(agent_id) if agent_id else None
+            parsed_project = UUID(project_id) if project_id else project_id
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="невалиден идентификатор") from exc
         chat_body = ChatRequest(
@@ -1429,6 +1431,7 @@ def create_app(
             mode=mode,
             depth=depth if depth in {"auto", "fast", "deep"} else None,
             stream=False,
+            project_id=parsed_project,
         )
         chat_result = await _handle_chat(chat_body, wait_for_learning=False)
         own = str(chat_result.get("agent_id") or "") or None

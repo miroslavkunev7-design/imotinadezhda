@@ -1,3 +1,4 @@
+import { applyEvent } from "./chatEvents";
 import { ChatLine } from "./chatState";
 
 export type ServerMessage = {
@@ -5,6 +6,8 @@ export type ServerMessage = {
   role: string;
   content: string;
   created_at?: string;
+  /** What the answer has shown: a card, a table, a photo, a file or the sources. */
+  payload?: Record<string, unknown> | null;
 };
 
 /** A question with everything said after it. */
@@ -55,15 +58,27 @@ function mergeQuestion(local: ChatLine | undefined, message: ServerMessage): Cha
   };
 }
 
-/** The words come from the server; sources, files and cards are known only to the screen that saw them arrive. */
+/** The cards of an old answer, only those that the screen does not have already. */
+function shownAgain(local: ChatLine | undefined, message: ServerMessage): Partial<ChatLine> {
+  if (!message.payload) return {};
+  const blank: ChatLine = { id: "", role: "assistant", text: "" };
+  const { card, surface, canvas, vision, files, sources, taught } = applyEvent(blank, message.payload);
+  const found = { card, surface, canvas, vision, files, sources, taught };
+  const missing = Object.entries(found).filter(([key, value]) => value !== undefined && local?.[key as keyof ChatLine] === undefined);
+  return Object.fromEntries(missing);
+}
+
+/** The words come from the server; the cards too, unless this screen saw them arrive. */
 function mergeReply(local: ChatLine | undefined, message: ServerMessage, question?: string): ChatLine {
   const cut = message.content.match(CUT)?.[1];
   const text = cut ? message.content.replace(CUT, "") : message.content;
   const interrupted = cut === "прекъснато";
-  const settled = local && !local.pending && !local.unanswered && (interrupted ? local.interrupted : !local.error);
+  const again = shownAgain(local, message);
+  const settled = local && !Object.keys(again).length && !local.pending && !local.unanswered && (interrupted ? local.interrupted : !local.error);
   if (settled && local.messageId === message.id && local.text === text) return local;
   return {
     ...(local || { id: `m-${message.id}`, role: "assistant", question }),
+    ...again,
     text,
     messageId: message.id,
     at: message.created_at,

@@ -89,6 +89,8 @@ export type Conversation = {
   /** Empty means "as set in the agent's profile". */
   mode: string;
   depth: string;
+  /** The project the person chose here; empty means none. Without a choice it stays as saved with the conversation. */
+  project?: string;
 };
 
 const BLANK: Conversation = {
