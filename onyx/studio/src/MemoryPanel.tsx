@@ -1,7 +1,10 @@
 import { FormEvent, useCallback, useState } from "react";
 import { Agent, api, forAgent, send } from "./api";
+import Decisions from "./Decisions";
 import { formatDate, memoryKind } from "./format";
 import { Icon } from "./icons";
+import Preferences from "./Preferences";
+import { loadDecisions } from "./projects";
 import { Confirm, Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, Tag, useAction, useLoad } from "./ui";
 
 type Memory = { id: string; content: string; category?: string; created_at?: string; agent_id?: string | null };
@@ -21,6 +24,7 @@ export default function MemoryPanel({ agent }: { agent: Agent }) {
     return all.memories || [];
   }, [agent.id, query]);
   const list = useLoad(load);
+  const decisions = useLoad(useCallback(() => loadDecisions(agent.id), [agent.id]));
 
   function add(event: FormEvent) {
     event.preventDefault();
@@ -42,6 +46,17 @@ export default function MemoryPanel({ agent }: { agent: Agent }) {
             : "Обща памет: виждат я всички агенти, които са на обща памет."
         }
       />
+      <Preferences agent={agent} />
+      <ErrorNote message={decisions.error} onRetry={() => void decisions.reload()} />
+      {decisions.data ? (
+        <Decisions
+          agent={agent}
+          rows={decisions.data}
+          hint="Решеното в разговорите се записва само и се ползва по-късно. По-новото важи пред по-старото."
+          onChanged={decisions.reload}
+        />
+      ) : null}
+      <h2 className="text-lg font-semibold">Спомени</h2>
       <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
         <input
           value={fact}

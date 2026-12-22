@@ -73,7 +73,7 @@ type Sent = { text: string; voice: boolean; at: number; known: Set<string> | nul
 type OnAnswer = (text: string, lineId: string) => void;
 
 const running = new Map<string, Running>();
-/** Sources and cards of conversations opened since the page was loaded; the server keeps only the words. */
+/** Conversations opened since the page was loaded, so the next opening shows them at once. */
 const kept = new Map<string, ChatLine[]>();
 const warmed = new Map<string, number>();
 
@@ -161,6 +161,7 @@ export async function sendMessage({ agent, text, onAnswer }: SendOptions) {
         mode: before.mode || agent.default_mode || "ops",
         effort: levelOf(agent),
         include_reasoning: true,
+        ...(before.project === undefined ? {} : { project_id: before.project }),
       },
       (event) => {
         mine.lastEvent = Date.now();
@@ -232,6 +233,7 @@ export async function sendVoice(agent: Agent, recording: Blob) {
         sessionId: before.sessionId,
         mode: before.mode || agent.default_mode || "ops",
         effort: levelOf(agent),
+        project: before.project,
       },
       mine.controller.signal,
     );
@@ -521,17 +523,17 @@ function leave(agentId: string) {
   if (kept.size > KEEP_CONVERSATIONS) kept.delete(kept.keys().next().value!);
 }
 
-export function newConversation(agentId: string) {
+export function newConversation(agentId: string, project?: string) {
   leave(agentId);
   rememberSession(agentId, null);
-  patchConversation(agentId, { lines: [], sessionId: null, busy: false, loading: false, loadError: "" });
+  patchConversation(agentId, { lines: [], sessionId: null, busy: false, loading: false, loadError: "", project });
 }
 
 export async function openConversation(agentId: string, sessionId: string) {
   if (conversationOf(agentId).sessionId === sessionId) return refreshChat(agentId);
   leave(agentId);
   rememberSession(agentId, sessionId);
-  patchConversation(agentId, { lines: kept.get(sessionId) || [], sessionId, busy: false, loadError: "" });
+  patchConversation(agentId, { lines: kept.get(sessionId) || [], sessionId, busy: false, loadError: "", project: undefined });
   await load(agentId, sessionId);
 }
 
@@ -556,7 +558,7 @@ async function load(agentId: string, sessionId: string) {
   }
 }
 
-/** The words of an old answer say only that a card is ready; the card itself is kept separately. */
+/** Answers from before the cards were saved with them say only that a card is ready; it is kept separately. */
 async function attachCards(agentId: string, sessionId: string) {
   const { lines } = conversationOf(agentId);
   if (!lines.some((line) => line.role === "assistant" && !line.card)) return;

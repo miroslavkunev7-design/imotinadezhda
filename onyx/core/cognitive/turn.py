@@ -63,7 +63,12 @@ from core.llm import MATERIAL, cjk_wanted
 from core.naming import PUBLIC_MODEL, about_models, own_name, public_fields
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
-from core.teachings import parse_teach_command, teachings_prompt
+from core.memory.history_search import past_prompt, refers_to_past
+from core.memory.payload import compact, history_messages, proof_text
+from core.memory.preferences import KEYS as PREFERENCE_KEYS, preferences_prompt
+from core.memory.summary import summary_prompt
+from core.projects import project_rules
+from core.teachings import parse_teach_command, standing_instruction, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
 
@@ -107,6 +112,8 @@ class TurnRequest:
     title: str | None = None
     include_reasoning: bool = False
     stream: bool = False
+    # Проект за този разговор. Празният низ го изважда от проекта, None не променя нищо.
+    project_id: str | None = None
 
 
 @dataclass
@@ -130,6 +137,12 @@ class Turn:
     memories: list[dict[str, Any]] = field(default_factory=list)
     learned: list[dict[str, Any]] = field(default_factory=list)
     teachings: list[dict[str, Any]] = field(default_factory=list)
+    preferences: list[dict[str, Any]] = field(default_factory=list)
+    project: dict[str, Any] | None = None
+    # Обобщение на съобщенията, които вече не се побират, и намереното в други разговори (core/memory).
+    summary: str = ""
+    past: str = ""
+    asks_past: bool = False
     blocks: list[str] = field(default_factory=list)
     researches: list[Research] = field(default_factory=list)
     links: list[Page] = field(default_factory=list)
@@ -150,6 +163,7 @@ class Turn:
     logic: Reviewer | None = None
     body: str = ""
     saved: set[str] = field(default_factory=set)
+    answer_id: Any = None
     answered: asyncio.Event = field(default_factory=asyncio.Event)
     result: dict[str, Any] = field(default_factory=dict)
     error: TurnError | None = None
@@ -208,6 +222,7 @@ class ChatEngine:
         learner: AutoLearner,
         watches: Any,
         notifications: Any,
+        projects: Any = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -223,6 +238,7 @@ class ChatEngine:
         self.learner = learner
         self.watches = watches
         self.notifications = notifications
+        self.projects = projects
         self._warm: tuple[str, float] = ("", 0.0)
         # Разговор → незавършените му ходове по реда, в който са дошли.
         self._running: dict[str, dict[asyncio.Task[None], Turn]] = {}
@@ -251,7 +267,19 @@ class ChatEngine:
             title = request.title or " ".join(request.message.split())[:70]
             session = self.db.create_session(title=title, mode=turn.mode, agent_id=turn.agent_id or None)
         turn.session_id = session["id"]
+        self._choose_project(turn, session)
         return turn
+
+    def _choose_project(self, turn: Turn, session: dict[str, Any]) -> None:
+        """The project of the conversation. It must belong to the same agent, otherwise it does not exist here."""
+        if not self.projects:
+            return
+        wanted = turn.request.project_id
+        turn.project = self.projects.get(session.get("project_id") if wanted is None else wanted, turn.agent_id or None, turn.isolated)
+        if wanted and not turn.project:
+            raise TurnError(404, "проектът не е намерен")
+        if wanted is not None and str(session.get("project_id") or "") != wanted:
+            self.db.set_session_project(session["id"], wanted or None)
 
     async def stream(self, turn: Turn) -> AsyncIterator[dict[str, Any]]:
         """Events as they happen. The turn itself goes on if the phone locks or the connection drops."""
@@ -295,6 +323,7 @@ class ChatEngine:
 
     async def _warm_up(self, turn: Turn) -> bool:
         turn.teachings = self.teachings.list_teachings(turn.agent_id) if turn.agent_id else []
+        turn.preferences = self.memory.preferences(turn.agent_id or None, turn.isolated)
         system = self._messages(turn)[0]
         read = f"{turn.decision.model}\n{system['content']}"
         key, moment = self._warm
@@ -418,6 +447,10 @@ class ChatEngine:
             self._save(turn, "assistant", turn.reply)
             return
         turn.history = self.memory.session_history(turn.session_id)
+        turn.summary = self.memory.session_summary(turn.session_id)
+        if self._standing(turn, emit):
+            self._save(turn, "assistant", turn.reply)
+            return
         await self._compose(turn, emit)
         self._save(turn, "assistant", turn.reply, turn.decision.model)
 
@@ -440,7 +473,7 @@ class ChatEngine:
         else:
             await self._write(turn, emit)
         doubtful = sounds_unsure(turn.reply) or (turn.strict and bool(self._unproven(turn, turn.body)))
-        if self._can_check(turn) and (doubtful and "?" in turn.message):
+        if self._can_check(turn) and not turn.asks_past and (doubtful and "?" in turn.message):
             # Отговорът призна, че не е сигурен. По-добре да провери, отколкото да остави човека така.
             need = recheck_need(turn.asked)
             try:
@@ -471,7 +504,27 @@ class ChatEngine:
             isolated=turn.isolated,
             messages=self._messages(turn) if plain else None,
             model=turn.decision.model if plain else None,
+            project_id=(turn.project or {}).get("id"),
+            lessons=bool(turn.result.get("teaching")),
         )
+        self._newer_wish(turn)
+        await self.memory.remember_exchange(turn.answer_id, turn.message, turn.reply)
+        await self.memory.roll_summary(
+            turn.session_id,
+            turn.history,
+            HISTORY_CHARS,
+            messages=self._messages(turn) if plain else None,
+            reply=turn.reply,
+            model=turn.decision.model,
+        )
+
+    def _newer_wish(self, turn: Turn) -> None:
+        """A lesson on the same subject would win over a newer preference, so the lesson takes the new words."""
+        for item in (turn.result["extract"] or {}).get("preferences") or []:
+            old = next((row for row in turn.teachings if str(row.get("title") or "").lower() == item["key"]), None)
+            if old:
+                self.teachings.upsert(turn.agent_id, old["title"], item["value"])
+                self.db.delete_preference(item["key"], turn.agent_id or None, turn.isolated)
 
     # ------------------------------------------------------------------ commands
 
@@ -488,6 +541,24 @@ class ChatEngine:
         saved = self.teachings.upsert(turn.agent_id, command.get("topic") or "", command.get("lesson") or "")
         turn.reply = self.teachings.badge(str(turn.agent.get("name") or "агента"), saved)
         turn.result.update(badge=turn.reply, teaching=jsonable(saved))
+        return True
+
+    def _standing(self, turn: Turn, emit: Emit) -> bool:
+        """„Занапред пиши на Вие“ is a lesson, also without the command. True when the message holds nothing else to answer."""
+        found = standing_instruction(turn.message) if turn.agent_id else None
+        if not found:
+            return False
+        saved = self.teachings.upsert(turn.agent_id, found["topic"], found["lesson"])
+        if found["topic"].lower() in PREFERENCE_KEYS:
+            self.db.delete_preference(found["topic"].lower(), turn.agent_id, turn.isolated)
+        turn.result.update(badge=self.teachings.badge(str((turn.agent or {}).get("name") or "агента"), saved), teaching=jsonable(saved))
+        emit({"badge": turn.result["badge"], "teaching": turn.result["teaching"]})
+        if not found["alone"]:
+            turn.notes.append(f"Записано е като постоянно указание: „{found['lesson']}“. Спазвай го още сега и отговори на останалото.")
+            return False
+        turn.result.update(command="teach", route="teach")
+        turn.reply = f"Записах го като постоянно указание: „{found['lesson']}“. Ще го спазвам във всеки разговор. Можеш да го промениш или махнеш в „Научено“."
+        emit({"token": turn.reply})
         return True
 
     async def _graphics_card(self, turn: Turn) -> bool:
@@ -608,14 +679,45 @@ class ChatEngine:
             turn.teachings = self.teachings.list_teachings(turn.agent_id)
             remind_due_auctions(self.watches, self.notifications, turn.agent_id)
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
+        turn.preferences = self.memory.preferences(turn.agent_id or None, turn.isolated)
+        await self._project(turn)
+        turn.asks_past = not turn.routine and refers_to_past(turn.message)
+        if turn.asks_past:
+            await self._past(turn)
         turn.params = await self._parameters(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
         if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit) or await self._calculation(turn, emit):
             return
-        need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) else None
+        # Какво е казано преди, стои в разговорите, а не в интернет.
+        need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) and not turn.asks_past else None
+        if not need and not turn.asks_past and not turn.memories:
+            await self._past(turn)
         if need and self._names_nobody(turn, need.query):
             await self._research(turn, need.query, emit)
+
+    async def _project(self, turn: Turn) -> None:
+        """What the project of the conversation, or the one named in the question, brings to this answer."""
+        if not self.projects:
+            return
+        own, chosen = turn.agent_id or None, bool(turn.project)
+        project = turn.project or self.projects.named_in(turn.asked, own, turn.isolated)
+        if project:
+            turn.blocks.append(await self.projects.context(project, turn.asked, own, turn.isolated, chosen))
+            if chosen:
+                for file in await self.projects.changed_files(project, own):
+                    self.background(self.projects.read_file(file, own))
+        turn.blocks.append(self.projects.decisions(turn.asked, own, turn.isolated, (project or {}).get("id")))
+
+    async def _past(self, turn: Turn) -> None:
+        """Earlier conversations of this agent. A routine has none of its own and does not read those of the person."""
+        if turn.routine:
+            return
+        rows = await self.memory.past(
+            turn.asked, agent_id=turn.agent_id or None, include_unowned=bool((turn.agent or {}).get("is_default")),
+            session_id=turn.session_id, asked=turn.asks_past,
+        )
+        turn.past = past_prompt(rows, turn.asks_past)
 
     def skills_for(self, agent_id: str, message: str) -> list[Any]:
         """Common skills by topic, plus everything this agent has switched on. Skills of other agents are never read."""
@@ -924,12 +1026,15 @@ class ChatEngine:
             tools_block=self.tools.tools_prompt(turn.allowed, ROUTINE_BLOCKED if turn.routine else None),
             agent_prompt=agent_prompt(turn.agent),
             agent_name=turn.name,
-            teachings_block=teachings_prompt(turn.teachings),
+            teachings_block="\n\n".join(
+                filter(None, [teachings_prompt(turn.teachings), preferences_prompt(turn.preferences), project_rules(turn.project)])
+            ),
             learned_block=learned_prompt(turn.learned),
-            blocks=turn.blocks,
+            blocks=[*turn.blocks, turn.past],
             now=turn.now,
             research=self.learner.enabled,
             room=turn.level.history_chars,
+            summary=turn.summary,
         )
         extra: list[str] = []
         material = Research(query=turn.message, pages=turn.pages)
@@ -1138,6 +1243,7 @@ class ChatEngine:
                 *turn.blocks,
                 learned_prompt(turn.learned),
                 teachings_prompt(turn.teachings),
+                *(proof_text(row) for row in turn.history),
                 self.memory.memory_context(turn.memories),
                 turn.message,
                 *_said(turn),
@@ -1193,8 +1299,16 @@ class ChatEngine:
                 emit({"file": file_event})
 
     def _save(self, turn: Turn, role: str, text: str, model: str | None = None) -> None:
-        self.db.add_message(turn.session_id, role, text, model_used=model)
+        payload = None
+        if role == "assistant":
+            try:
+                payload = compact(turn.result, turn.tool_results)
+            except Exception:  # noqa: BLE001 - необичаен резултат не бива да изгуби самия отговор
+                log.exception("показаното не се запази с отговора")
+        row = self.db.add_message(turn.session_id, role, text, model_used=model, **({"payload": payload} if payload else {}))
         turn.saved.add(role)
+        if role == "assistant":
+            turn.answer_id = (row or {}).get("id")
 
     def _keep_partial(self, turn: Turn, why: str) -> None:
         """What the person already saw stays in the conversation. The mark is only for a text that was cut off."""
@@ -1250,6 +1364,7 @@ def build_messages(
     now: str = "",
     research: bool = True,
     room: int = HISTORY_CHARS,
+    summary: str = "",
 ) -> list[dict[str, str]]:
     """The fixed rules, then the conversation, then what belongs only to this question, then the question.
 
@@ -1271,9 +1386,10 @@ def build_messages(
         *(blocks or []),
     ]
     context = "\n\n".join(part.strip() for part in parts if part and part.strip())
-    kept = _within(history, room)
+    kept, _rows = history_messages(history, room)
+    earlier = [{"role": "user", "content": summary_prompt(summary)}] if summary else []
     material = [{"role": "user", "content": f"{MATERIAL} {context}"}] if context else []
-    return [{"role": "system", "content": system}, *kept[:-1], *material, *kept[-1:]]
+    return [{"role": "system", "content": system}, *earlier, *kept[:-1], *material, *kept[-1:]]
 
 
 def _within(history: list[dict[str, Any]], room: int) -> list[dict[str, str]]:

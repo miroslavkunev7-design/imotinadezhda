@@ -1,13 +1,14 @@
-import { FormEvent, useState } from "react";
-import { Agent } from "./api";
+import { FormEvent, useEffect, useState } from "react";
+import { Agent, errorText } from "./api";
 import { openConversation, removeConversation } from "./chat";
 import { useConversation } from "./chatState";
 import { agoWords, count } from "./format";
 import { Icon } from "./icons";
-import { loadSessions, renameSession, Session, SESSION_LIMIT, sessionTitle, useSessions } from "./sessions";
+import { Found, loadSessions, renameSession, searchSessions, Session, SESSION_LIMIT, sessionTitle, useSessions } from "./sessions";
 import { Confirm, Empty, ErrorNote, Labeled, Loading, Modal, Spinner, useAction } from "./ui";
 
-const SEARCH_FROM = 8;
+const SEARCH_FROM = 2;
+const TYPING_MS = 350;
 
 type ListProps = {
   agent: Agent;
@@ -26,8 +27,31 @@ export function useOpenTitle(agentId: string): string {
   return known ? sessionTitle(known.title) : sessionTitle(lines.find((line) => line.role === "user")?.text);
 }
 
+/** What was said in the conversations is searched on the server, once the person stops typing. */
+function useSearch(agentId: string, query: string) {
+  const [state, setState] = useState<{ query: string; items: Found[]; error: string }>({ query: "", items: [], error: "" });
+  const [turn, setTurn] = useState(0);
+  const active = query.length >= SEARCH_FROM;
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      searchSessions(agentId, query)
+        .then((items) => current && setState({ query, items, error: "" }))
+        .catch((err) => current && setState({ query, items: [], error: errorText(err) }));
+    }, TYPING_MS);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [agentId, query, active, turn]);
+  const ready = active && state.query === query;
+  return { searching: active && !ready, found: ready ? state.items : [], error: ready ? state.error : "", retry: () => setTurn((value) => value + 1) };
+}
+
 function Row({
   session,
+  snippet,
   open,
   busy,
   onOpen,
@@ -35,6 +59,8 @@ function Row({
   onDelete,
 }: {
   session: Session;
+  /** The words of the conversation that were searched for. */
+  snippet?: string;
   open: boolean;
   busy: boolean;
   onOpen: () => void;
@@ -57,6 +83,7 @@ function Row({
           className="min-h-14 min-w-0 flex-1 rounded-xl py-2 pl-3 text-left"
         >
           <span className="prose-text line-clamp-2 text-sm font-medium leading-snug text-slate-100">{title}</span>
+          {snippet ? <span className="prose-text mt-0.5 line-clamp-3 text-xs leading-relaxed text-slate-300">{snippet}</span> : null}
           <span className="mt-0.5 block text-xs text-slate-400">
             {busy ? "отговаря…" : agoWords(session.updated_at || session.created_at)}
             {session.messages ? ` · ${count(session.messages, "съобщение", "съобщения")}` : ""}
@@ -124,11 +151,18 @@ function ConversationList({ agent, onChosen, onNew, onClose }: ListProps) {
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<Session | null>(null);
   const [removing, setRemoving] = useState<Session | null>(null);
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = (items || []).filter((item) => {
+  const asked = query.trim();
+  const search = useSearch(agent.id, asked);
+  const words = asked.toLowerCase().split(/\s+/).filter(Boolean);
+  const named = (items || []).filter((item) => {
     const title = sessionTitle(item.title).toLowerCase();
     return words.every((word) => title.includes(word));
   });
+  const snippets = new Map(search.found.map((item) => [item.session_id, item.snippet]));
+  const said = search.found
+    .filter((item) => !named.some((session) => session.id === item.session_id))
+    .map((item): Session => items?.find((session) => session.id === item.session_id) || { id: item.session_id, title: item.title, updated_at: item.at });
+  const shown = [...named, ...said];
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-[3.75rem] items-center justify-between gap-2 pl-4 pr-2">
@@ -151,16 +185,16 @@ function ConversationList({ agent, onChosen, onNew, onClose }: ListProps) {
           <Icon name="plus" />
           Нов разговор
         </button>
-        {items && (query || items.length >= SEARCH_FROM) ? (
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label="Търси в заглавията"
-            placeholder="Търси в заглавията"
-            className="field"
-          />
-        ) : null}
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          maxLength={200}
+          aria-label="Търси в разговорите"
+          placeholder="Търси в разговорите"
+          className="field"
+        />
+        <ErrorNote message={search.error} onRetry={search.retry} />
         <ErrorNote message={error} onRetry={() => void loadSessions(agent.id).catch(() => undefined)} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
@@ -170,9 +204,14 @@ function ConversationList({ agent, onChosen, onNew, onClose }: ListProps) {
             <Empty title="Още няма разговори">Напиши нещо и разговорът ще се запази тук.</Empty>
           </div>
         ) : null}
-        {items?.length && !shown.length ? (
+        {search.searching ? (
+          <p className="hint px-3 pb-2">
+            <Spinner label="Търся в разговорите…" />
+          </p>
+        ) : null}
+        {items?.length && !shown.length && !search.searching && !search.error ? (
           <div className="px-1">
-            <Empty title="Няма разговор с тези думи">Търси се само в заглавията.</Empty>
+            <Empty title="Няма разговор с тези думи">Опитай с друга дума от разговора.</Empty>
           </div>
         ) : null}
         <ul className="space-y-1">
@@ -180,6 +219,7 @@ function ConversationList({ agent, onChosen, onNew, onClose }: ListProps) {
             <Row
               key={item.id}
               session={item}
+              snippet={asked ? snippets.get(item.id) : undefined}
               open={item.id === chat.sessionId}
               busy={item.id === chat.sessionId && chat.busy}
               onOpen={() => {
@@ -191,7 +231,7 @@ function ConversationList({ agent, onChosen, onNew, onClose }: ListProps) {
             />
           ))}
         </ul>
-        {items && items.length >= SESSION_LIMIT ? (
+        {items && !asked && items.length >= SESSION_LIMIT ? (
           <p className="hint px-3 py-3">Показани са последните {SESSION_LIMIT} разговора.</p>
         ) : null}
       </div>

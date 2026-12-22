@@ -19,6 +19,7 @@ type Props = {
   onRetry: (line: ChatLine) => void;
   onContinue: () => void;
   onOpenLearned: () => void;
+  onOpenCanvas: (id: string) => void;
 };
 
 const STEPS: Array<[string, string]> = [
@@ -120,9 +121,21 @@ function SpeakButton({ line, agentId }: { line: ChatLine; agentId: string }) {
   );
 }
 
+function CanvasLink({ canvas, onOpen }: { canvas: NonNullable<ChatLine["canvas"]>; onOpen: (id: string) => void }) {
+  const document = canvas.document as { id?: string; title?: string } | undefined;
+  const title = `Canvas: ${document?.title || canvas.title || "документ"}`;
+  if (!document?.id) return <p className="hint mt-2">{title}</p>;
+  return (
+    <button type="button" onClick={() => onOpen(document.id!)} className="btn-soft mt-2 max-w-full">
+      <Icon name="file" className="h-4 w-4" />
+      <span className="min-w-0 truncate">{title}</span>
+    </button>
+  );
+}
+
 const progress = (status?: string) => `${(status || "Мисля").replace(/[.…]+$/, "")}…`;
 
-export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, onRetry, onContinue, onOpenLearned }: Props) {
+export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, onRetry, onContinue, onOpenLearned, onOpenCanvas }: Props) {
   if (line.role === "user") {
     return (
       <article aria-label="Ти" className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-onyx-700 px-4 py-3 md:max-w-[75%]">
@@ -161,9 +174,7 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
       {line.card ? <VisualCard card={line.card} agentId={agent.id} onChange={(card) => replaceCard(agent.id, card)} /> : null}
       {line.surface ? <Module5Surface spec={line.surface} /> : null}
       {line.vision ? <VisionCard result={line.vision} agentId={agent.id} title="Находки от снимка, видео или екран" /> : null}
-      {line.canvas ? (
-        <p className="hint mt-2">Canvas: {String((line.canvas.document as { title?: string } | undefined)?.title || line.canvas.title || "документ")}</p>
-      ) : null}
+      {line.canvas ? <CanvasLink canvas={line.canvas} onOpen={onOpenCanvas} /> : null}
       {line.files?.map((file) => <FileCard key={file.name} file={file} line={line} agentId={agent.id} />)}
       {line.proposal ? <ProposalCard line={line} agentId={agent.id} onContinue={onContinue} /> : null}
       <Sources line={line} />

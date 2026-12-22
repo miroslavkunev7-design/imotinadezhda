@@ -16,6 +16,8 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from core.config import Settings
+from core.memory.tables import MemoryTables, word_patterns
+from core.textmatch import stems
 
 
 def _configure_connection(conn: Any) -> None:
@@ -49,7 +51,7 @@ def _memory_scope(agent_id: Any, isolated: bool) -> tuple[str, dict[str, Any]]:
     )
 
 
-class Database:
+class Database(MemoryTables):
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.pool = ConnectionPool(
@@ -90,22 +92,23 @@ class Database:
         title: str | None = None,
         mode: str = "ops",
         agent_id: str | UUID | None = None,
+        project_id: str | UUID | None = None,
     ) -> dict[str, Any]:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO sessions (title, mode, agent_id)
-                VALUES (%s, %s, %s)
-                RETURNING id, title, mode, agent_id, created_at, updated_at
+                INSERT INTO sessions (title, mode, agent_id, project_id)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id, title, mode, agent_id, project_id, created_at, updated_at
                 """,
-                (title, mode, agent_id),
+                (title, mode, agent_id, project_id),
             ).fetchone()
         return dict(row)
 
     def get_session(self, session_id: UUID) -> dict[str, Any] | None:
         with self.pool.connection() as conn:
             row = conn.execute(
-                "SELECT id, title, mode, agent_id, created_at, updated_at FROM sessions WHERE id = %s",
+                "SELECT id, title, mode, agent_id, project_id, created_at, updated_at FROM sessions WHERE id = %s",
                 (session_id,),
             ).fetchone()
         return dict(row) if row else None
@@ -115,19 +118,21 @@ class Database:
         agent_id: str | UUID,
         include_unowned: bool = False,
         limit: int = 50,
+        project_id: str | UUID | None = None,
     ) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT s.id, s.title, s.mode, s.agent_id, s.created_at, s.updated_at, count(m.id) AS messages
+                SELECT s.id, s.title, s.mode, s.agent_id, s.project_id, s.created_at, s.updated_at, count(m.id) AS messages
                 FROM sessions s
                 JOIN messages m ON m.session_id = s.id
-                WHERE s.agent_id = %s OR (%s AND s.agent_id IS NULL)
+                WHERE (s.agent_id = %(agent)s OR (%(unowned)s AND s.agent_id IS NULL))
+                  AND (%(project)s::uuid IS NULL OR s.project_id = %(project)s::uuid)
                 GROUP BY s.id
                 ORDER BY s.updated_at DESC
-                LIMIT %s
+                LIMIT %(limit)s
                 """,
-                (agent_id, include_unowned, limit),
+                {"agent": agent_id, "unowned": include_unowned, "project": project_id, "limit": limit},
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -167,15 +172,18 @@ class Database:
         role: str,
         content: str,
         model_used: str | None = None,
+        payload: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        """`payload` is the compact result of a command or a tool, see core/memory/payload.py."""
+        stored = json.dumps(payload, ensure_ascii=False, default=str) if payload else None
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO messages (session_id, role, content, model_used)
-                VALUES (%s, %s, %s, %s)
-                RETURNING id, session_id, role, content, model_used, created_at
+                INSERT INTO messages (session_id, role, content, model_used, payload)
+                VALUES (%s, %s, %s, %s, %s::jsonb)
+                RETURNING id, session_id, role, content, model_used, payload, created_at
                 """,
-                (session_id, role, content, model_used),
+                (session_id, role, content, model_used, stored),
             ).fetchone()
         self.touch_session(session_id)
         return dict(row)
@@ -189,7 +197,7 @@ class Database:
         with self.pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT id, session_id, role, content, model_used, created_at
+                SELECT id, session_id, role, content, model_used, payload, created_at
                 FROM messages
                 WHERE session_id = %s
                 ORDER BY created_at DESC
@@ -227,123 +235,32 @@ class Database:
         agent_id: str | UUID | None = None,
         isolated: bool = False,
     ) -> list[dict[str, Any]]:
-        like = f"%{query}%"
+        """The closest memories. A row without a vector, and every row when the question has none, is found by its words."""
         visible, owner = _memory_scope(agent_id, isolated)
+        words = word_patterns(sorted(stems(query)))
         with self.pool.connection() as conn:
-            if embedding is None:
-                rows = conn.execute(
-                    f"""
-                    SELECT id, category, content, importance, source_session_id, agent_id, created_at,
-                           0.0 AS cosine,
-                           (importance::float / 5.0) AS score
-                    FROM memories m
-                    WHERE {visible} AND (content ILIKE %(like)s OR category ILIKE %(like)s)
-                    ORDER BY importance DESC, created_at DESC
-                    LIMIT %(limit)s
-                    """,
-                    {"like": like, "limit": limit, **owner},
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    f"""
-                    SELECT id, category, content, importance, source_session_id, agent_id, created_at,
-                           CASE
-                             WHEN embedding IS NULL THEN 0.0
-                             ELSE 1 - (embedding <=> %(vector)s::vector)
-                           END AS cosine,
-                           (
-                             0.70 * CASE
-                               WHEN embedding IS NULL THEN 0.0
-                               ELSE 1 - (embedding <=> %(vector)s::vector)
-                             END
-                             + 0.20 * (importance::float / 5.0)
-                             + 0.10 * CASE WHEN content ILIKE %(like)s THEN 1.0 ELSE 0.0 END
-                           ) AS score
+            rows = conn.execute(
+                f"""
+                SELECT id, category, content, importance, source_session_id, agent_id, created_at, updated_at,
+                       COALESCE(near, 0.0) AS cosine,
+                       (
+                         0.70 * COALESCE(near, 0.7 * words)
+                         + 0.20 * (importance::float / 5.0)
+                         + 0.10 * CASE WHEN words > 0 THEN 1.0 ELSE 0.0 END
+                       ) AS score
+                FROM (
+                    SELECT m.*,
+                           CASE WHEN %(vector)s::vector IS NULL THEN NULL ELSE 1 - (m.embedding <=> %(vector)s::vector) END AS near,
+                           (SELECT count(*) FROM unnest(%(words)s::text[]) w WHERE m.content ~* w)::float
+                               / GREATEST(cardinality(%(words)s::text[]), 1) AS words
                     FROM memories m
                     WHERE {visible}
-                    ORDER BY score DESC, importance DESC, created_at DESC
-                    LIMIT %(limit)s
-                    """,
-                    {"vector": embedding, "like": like, "limit": limit, **owner},
-                ).fetchall()
-        return [dict(row) for row in rows]
-
-    def upsert_preference(self, key: str, value: str) -> None:
-        with self.pool.connection() as conn:
-            conn.execute(
-                """
-                INSERT INTO preferences (key, value, updated_at)
-                VALUES (%s, %s, now())
-                ON CONFLICT (key) DO UPDATE
-                SET value = EXCLUDED.value, updated_at = now()
+                ) found
+                WHERE near IS NOT NULL OR words > 0 OR category = lower(%(query)s)
+                ORDER BY score DESC, importance DESC, created_at DESC
+                LIMIT %(limit)s
                 """,
-                (key, value),
-            )
-
-    def list_preferences(self) -> list[dict[str, Any]]:
-        with self.pool.connection() as conn:
-            rows = conn.execute(
-                "SELECT key, value, updated_at FROM preferences ORDER BY key"
-            ).fetchall()
-        return [dict(row) for row in rows]
-
-    def upsert_project(
-        self,
-        name: str,
-        status: str = "active",
-        summary: str | None = None,
-        next_steps: str | None = None,
-    ) -> None:
-        with self.pool.connection() as conn:
-            conn.execute(
-                """
-                INSERT INTO projects (name, status, summary, next_steps, updated_at)
-                VALUES (%s, %s, %s, %s, now())
-                ON CONFLICT (name) DO UPDATE
-                SET status = EXCLUDED.status,
-                    summary = COALESCE(EXCLUDED.summary, projects.summary),
-                    next_steps = COALESCE(EXCLUDED.next_steps, projects.next_steps),
-                    updated_at = now()
-                """,
-                (name, status, summary, next_steps),
-            )
-
-    def list_projects(self) -> list[dict[str, Any]]:
-        with self.pool.connection() as conn:
-            rows = conn.execute(
-                """
-                SELECT id, name, status, summary, next_steps, updated_at
-                FROM projects
-                ORDER BY updated_at DESC, name
-                """
-            ).fetchall()
-        return [dict(row) for row in rows]
-
-    def add_decision(
-        self,
-        topic: str,
-        decision: str,
-        rationale: str | None = None,
-    ) -> None:
-        with self.pool.connection() as conn:
-            conn.execute(
-                """
-                INSERT INTO decisions (topic, decision, rationale)
-                VALUES (%s, %s, %s)
-                """,
-                (topic, decision, rationale),
-            )
-
-    def list_decisions(self, limit: int = 50) -> list[dict[str, Any]]:
-        with self.pool.connection() as conn:
-            rows = conn.execute(
-                """
-                SELECT id, topic, decision, rationale, created_at
-                FROM decisions
-                ORDER BY created_at DESC
-                LIMIT %s
-                """,
-                (limit,),
+                {"vector": embedding, "words": words, "query": query.strip(), "limit": limit, **owner},
             ).fetchall()
         return [dict(row) for row in rows]
 

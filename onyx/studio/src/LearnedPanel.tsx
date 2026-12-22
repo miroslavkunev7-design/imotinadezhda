@@ -69,6 +69,8 @@ function TeachingCard({ row, onDelete }: { row: Teaching; onDelete: () => void }
           <h4 className="prose-text font-medium">{row.title}</h4>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
             <Tag>версия {row.version}</Tag>
+            {row.in_use === false ? <Tag tone="warn">не се прилага</Tag> : null}
+            {row.shortened ? <Tag tone="warn">прилага се само началото</Tag> : null}
             {formatDate(row.updated_at || row.created_at)}
           </p>
         </div>
@@ -159,6 +161,11 @@ function Teachings({ agent, state, headingId }: { agent: Agent; state: Learning;
         <Empty title="Още няма лични уроци">Запиши правило тук или напиши в чата „Искам да те науча на това: …“.</Empty>
       ) : null}
       {rows?.length && !shown.length ? <Empty title="Няма урок с тези думи" /> : null}
+      {rows?.some((row) => row.in_use === false) ? (
+        <p role="status" className="rounded-xl bg-amber-400/15 px-3 py-2 text-sm text-amber-100">
+          Уроците са повече, отколкото {agent.name} може да спазва наведнъж. Прилагат се най-новите. Изтрий ненужните или ги съкрати.
+        </p>
+      ) : null}
       <ul className="space-y-3">
         {shown.map((row) => (
           <TeachingCard key={row.id} row={row} onDelete={() => setRemoving(row)} />
