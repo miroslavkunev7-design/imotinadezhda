@@ -1,0 +1,377 @@
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Agent, api, apiBlob, ApiError, errorText, forAgent, send } from "./api";
+import { domainOf, formatDateTime, formatTime, safeUrl } from "./format";
+import { Icon } from "./icons";
+import { ErrorNote, Loading, Modal, PanelHead, Spinner, Tag } from "./ui";
+
+type Blocked = { kind?: string; message?: string };
+type Status = {
+  active?: boolean;
+  busy?: boolean;
+  url?: string | null;
+  title?: string | null;
+  updated_at?: string | number | null;
+  last_error?: string | null;
+  blocked?: Blocked | null;
+  latest_screenshot?: string | null;
+  action_count?: number;
+};
+type Step = { action: string; ts?: number | string; payload?: Record<string, unknown> };
+type Result = { ok?: boolean; blocked?: boolean; block_kind?: string; message?: string };
+
+const FAST_MS = 2_000;
+const IDLE_MS = 12_000;
+
+function describe(step: Step): string {
+  const data = step.payload || {};
+  const text = (key: string) => (typeof data[key] === "string" ? (data[key] as string).trim() : "");
+  const place = domainOf(data.url) || text("title");
+  if (data.blocked) return place ? `${place} не допусна автоматичен достъп` : "Сайтът не допусна автоматичен достъп";
+  // A failed step keeps the name of the action; without this it would read as if it had worked.
+  if (text("error")) {
+    const failed = step.action === "navigate" && place ? `Не отворих ${place}` : "Не се получи";
+    return `${failed}: ${text("error")}`;
+  }
+  switch (step.action) {
+    case "navigate":
+    case "open_url":
+      return place ? `Отворих ${place}` : "Отворих страница";
+    case "browse":
+    case "browse_platform":
+      return place ? `Разгледах ${place}` : "Разгледах сайта";
+    case "click":
+      return "Натиснах елемент в страницата";
+    case "type_text":
+      return "Попълних поле";
+    case "press_key":
+      return text("key") ? `Натиснах клавиш ${text("key")}` : "Натиснах клавиш";
+    case "scroll":
+      return Number(data.scrolled ?? data.dy) < 0 ? "Превъртях нагоре" : "Превъртях надолу";
+    case "screenshot":
+      return "Направих снимка на екрана";
+    case "extract_page":
+      return text("title") ? `Прочетох „${text("title")}“` : "Прочетох страницата";
+    case "stop":
+      return "Спрях браузъра";
+    default:
+      return step.action.replace(/_/g, " ");
+  }
+}
+
+function toAddress(value: string): string | null {
+  const raw = value.trim();
+  if (!raw) return null;
+  return safeUrl(/^[a-z][a-z\d+.-]*:/i.test(raw) && !/^[^/]+:\d+(\/|$)/.test(raw) ? raw : `https://${raw}`);
+}
+
+/** Polls status, and the picture only when the server says there is a new one. */
+function useComputer(agentId: string) {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [shot, setShot] = useState("");
+  const [error, setError] = useState("");
+  const shotUrl = useRef("");
+  const shotKey = useRef("");
+  const historyKey = useRef("");
+  const wake = useRef<() => void>(() => undefined);
+  /** Set while a command is on its way: the server may not report "busy" yet. */
+  const hurry = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    let running = false;
+    let again = false;
+    let timer = 0;
+
+    const pull = async () => {
+      if (!alive || document.hidden) return;
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      window.clearTimeout(timer);
+      let delay = IDLE_MS;
+      try {
+        const next = await api<Status>(forAgent("/api/computer/status", agentId));
+        if (!alive) return;
+        setStatus(next);
+        setError("");
+        if (next.active || next.busy || hurry.current) delay = FAST_MS;
+
+        const nextHistory = `${next.action_count ?? ""}|${next.updated_at ?? ""}|${next.active}|${next.latest_screenshot ?? ""}`;
+        if (nextHistory !== historyKey.current) {
+          const data = await api<{ history?: Step[] }>(forAgent("/api/computer/history", agentId));
+          if (!alive) return;
+          setSteps(data.history || []);
+          historyKey.current = nextHistory;
+        }
+
+        const name = next.latest_screenshot || "";
+        const nextShot = name ? `${name}|${next.updated_at ?? ""}` : "";
+        if (nextShot !== shotKey.current) {
+          let blob: Blob | null = null;
+          try {
+            if (name) blob = await apiBlob(forAgent(`/api/computer/screenshot?name=${encodeURIComponent(name)}`, agentId));
+          } catch (err) {
+            if (!(err instanceof ApiError) || err.status !== 404) throw err;
+          }
+          if (!alive) return;
+          const old = shotUrl.current;
+          shotUrl.current = blob ? URL.createObjectURL(blob) : "";
+          setShot(shotUrl.current);
+          // Kept also for a missing picture, so it is not asked for again until the server has a newer one.
+          shotKey.current = nextShot;
+          if (old) window.setTimeout(() => URL.revokeObjectURL(old), 1_000);
+        }
+      } catch (err) {
+        if (alive) setError(errorText(err));
+      } finally {
+        running = false;
+        if (alive && !document.hidden) {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(pull, again ? 0 : delay);
+          again = false;
+        }
+      }
+    };
+
+    const onVisibility = () => {
+      window.clearTimeout(timer);
+      if (!document.hidden) void pull();
+    };
+    wake.current = () => void pull();
+    document.addEventListener("visibilitychange", onVisibility);
+    void pull();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      wake.current = () => undefined;
+      if (shotUrl.current) URL.revokeObjectURL(shotUrl.current);
+      shotUrl.current = "";
+      shotKey.current = "";
+      historyKey.current = "";
+    };
+  }, [agentId]);
+
+  const refresh = useCallback(() => wake.current(), []);
+  return { status, steps, shot, error, refresh, hurry };
+}
+
+export default function ComputerPanel({ agent }: { agent: Agent }) {
+  const { status, steps, shot, error: pollError, refresh, hurry } = useComputer(agent.id);
+  const [address, setAddress] = useState("");
+  const [working, setWorking] = useState("");
+  const [error, setError] = useState("");
+  const [blockedNow, setBlockedNow] = useState<Blocked | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  async function act(key: string, path: string, body: Record<string, unknown>) {
+    if (working && key !== "stop") return;
+    setWorking(key);
+    setError("");
+    setBlockedNow(null);
+    hurry.current = true;
+    const pending = send<Result>(path, "POST", { ...body, agent_id: agent.id });
+    window.setTimeout(refresh, 300);
+    try {
+      const result = await pending;
+      if (!alive.current) return;
+      if (result?.blocked) setBlockedNow({ kind: result.block_kind, message: result.message });
+      else if (result?.ok === false && result.message) setError(result.message);
+    } catch (err) {
+      if (alive.current) setError(errorText(err));
+    } finally {
+      if (alive.current) {
+        setWorking((current) => (current === key ? "" : current));
+        hurry.current = false;
+        refresh();
+      }
+    }
+  }
+
+  function open(event: FormEvent) {
+    event.preventDefault();
+    const url = toAddress(address);
+    if (!url) {
+      setError("Това не прилича на адрес на сайт. Пример: example.com");
+      return;
+    }
+    setAddress(url);
+    void act("open", "/api/computer/navigate", { url });
+  }
+
+  const active = Boolean(status?.active);
+  const busy = Boolean(working || status?.busy);
+  const blocked = blockedNow || status?.blocked || null;
+  const page = safeUrl(status?.url);
+  const state = blocked
+    ? { tone: "warn" as const, text: "блокиран от сайта" }
+    : pollError
+      ? { tone: "bad" as const, text: "няма връзка" }
+      : active || busy
+        ? { tone: "good" as const, text: "работи" }
+        : { tone: "calm" as const, text: "спрян" };
+  const updated = formatDateTime(status?.updated_at);
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-4">
+      <PanelHead title="Компютър" hint={`Собственият браузър на ${agent.name}. Гледаш на живо какво прави.`}>
+        {active || busy ? (
+          <button type="button" onClick={() => void act("stop", "/api/computer/stop", {})} disabled={working === "stop"} className="btn-soft">
+            {working === "stop" ? <Spinner /> : <Icon name="stop" className="h-4 w-4" />}
+            Спри браузъра
+          </button>
+        ) : null}
+      </PanelHead>
+
+      <form onSubmit={open} className="flex flex-col gap-2 sm:flex-row">
+        <input
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={address}
+          onChange={(event) => setAddress(event.target.value)}
+          aria-label="Адрес на сайт"
+          placeholder="Адрес на сайт, напр. example.com"
+          className="field"
+        />
+        <button disabled={Boolean(working) || !address.trim()} className="btn-primary">
+          {working === "open" ? <Spinner /> : null}
+          {working === "open" ? "Отварям…" : "Отвори"}
+        </button>
+      </form>
+
+      <ErrorNote message={error} onClose={() => setError("")} />
+      <ErrorNote message={pollError} onRetry={refresh} />
+      {!error && !blocked && status?.last_error ? <ErrorNote message={status.last_error} /> : null}
+      {blocked ? (
+        <div role="status" className="rounded-xl border border-amber-300/30 bg-amber-400/10 p-3 text-sm text-amber-100">
+          <p className="font-medium">Сайтът не допуска автоматичен достъп</p>
+          <p className="prose-text mt-1">
+            {blocked.message || "Onyx не заобикаля такава защита. Отвори страницата сам и копирай нужното в чата."}
+          </p>
+          {page ? (
+            <a
+              href={page}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex min-h-11 items-center gap-1 font-medium underline underline-offset-2"
+            >
+              Отвори {domainOf(page)} при теб
+              <Icon name="external" className="h-4 w-4" />
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section aria-label="Екран на браузъра" className="overflow-hidden rounded-2xl border border-white/10 bg-onyx-900">
+          <div className="flex min-w-0 items-center gap-2 border-b border-white/10 px-3 py-2 text-sm">
+            <span role="status">
+              <Tag tone={state.tone}>{state.text}</Tag>
+            </span>
+            <span className="min-w-0 flex-1 truncate text-slate-300" title={page || undefined}>
+              {status?.title || domainOf(page) || (status ? "Няма отворена страница" : "")}
+            </span>
+            {busy ? <Spinner /> : null}
+          </div>
+          {shot ? (
+            <button type="button" onClick={() => setZoomed(true)} className="block w-full" aria-label="Увеличи снимката на екрана">
+              <img src={shot} alt={`Екранът на браузъра${status?.title ? `: ${status.title}` : ""}`} className="block w-full" />
+            </button>
+          ) : (
+            <div className="grid aspect-video place-items-center p-4 text-center text-sm text-slate-400">
+              {status ? (
+                <p className="max-w-sm">
+                  Напиши адрес по-горе или помоли {agent.name} в чата да отвори сайт. Екранът и всяка стъпка ще се виждат тук.
+                </p>
+              ) : pollError ? (
+                "Няма връзка с браузъра."
+              ) : (
+                <Loading />
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-x-2 border-t border-white/10 px-3 py-1 text-xs text-slate-400">
+            <span className="min-w-0 flex-1 basis-32 py-2">{updated ? `Последна промяна: ${updated}` : "Без промени засега"}</span>
+            {active ? (
+              <>
+                <button
+                  type="button"
+                  disabled={Boolean(working)}
+                  onClick={() => void act("up", "/api/computer/action", { action: "scroll", dy: -600 })}
+                  className="btn-icon text-slate-200 hover:bg-white/5"
+                  aria-label="Превърти страницата нагоре"
+                >
+                  <Icon name="up" />
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(working)}
+                  onClick={() => void act("down", "/api/computer/action", { action: "scroll", dy: 600 })}
+                  className="btn-icon text-slate-200 hover:bg-white/5"
+                  aria-label="Превърти страницата надолу"
+                >
+                  <Icon name="down" />
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              disabled={Boolean(working)}
+              onClick={() => (active ? void act("shot", "/api/computer/action", { action: "screenshot" }) : refresh())}
+              className="btn-icon text-slate-200 hover:bg-white/5"
+              aria-label="Обнови снимката"
+            >
+              {working === "shot" ? <Spinner /> : <Icon name="refresh" />}
+            </button>
+          </div>
+        </section>
+
+        <section aria-label="Какво е направено" className="card">
+          <h3 className="font-medium">Какво направих</h3>
+          {steps.length ? (
+            <ol tabIndex={0} className="mt-2 max-h-[28rem] divide-y divide-white/5 overflow-y-auto text-sm">
+              {[...steps].reverse().map((step, index) => (
+                <li key={`${step.ts}-${steps.length - index}`} className="flex gap-3 py-2">
+                  <time className="w-11 shrink-0 tabular-nums text-slate-400">{formatTime(step.ts)}</time>
+                  <span className="prose-text min-w-0">{describe(step)}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="hint mt-1">Още няма действия.</p>
+          )}
+        </section>
+      </div>
+
+      {zoomed && shot ? (
+        <Modal title="Снимка на екрана" variant="full" onClose={() => setZoomed(false)}>
+          <div className="flex h-full flex-col">
+            <div className="safe-top flex items-center justify-between gap-2 border-b border-white/10 px-3 py-1">
+              <p className="truncate text-sm">{status?.title || domainOf(page) || "Екран"}</p>
+              <button type="button" onClick={() => setZoomed(false)} className="btn-quiet">
+                <Icon name="close" />
+                Затвори снимката
+              </button>
+            </div>
+            <div tabIndex={0} role="group" aria-label="Увеличена снимка" className="min-h-0 flex-1 overflow-auto bg-onyx-950">
+              <img src={shot} alt="Увеличен екран на браузъра" className="block w-[1280px] max-w-none" />
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
