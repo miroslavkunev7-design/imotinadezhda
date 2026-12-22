@@ -396,3 +396,12 @@ def test_the_model_reads_every_codex_action(client: TestClient) -> None:
         assert action in line
     schema = next(item for item in client.app.state.tools.list_tools() if item["name"] == "codex")
     assert set(schema["parameters"]["properties"]["action"]["enum"]) == set(codex.ACTIONS)
+
+
+def test_an_empty_file_can_be_filled(own: Settings) -> None:
+    codex.dispatch(own, "open", {"repo": "p"})
+    codex.dispatch(own, "create", {"path": "a.txt", "content": ""})
+    codex.dispatch(own, "edit", {"path": "a.txt", "old": "", "new": "едно\n"})
+    assert codex.dispatch(own, "read", {"path": "a.txt"})["content"] == "   1|едно"
+    with pytest.raises(codex.CodexError, match="липсва старият текст"):
+        codex.dispatch(own, "edit", {"path": "a.txt", "old": "", "new": "две"})

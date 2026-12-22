@@ -1,4 +1,5 @@
 import { memo, ReactNode } from "react";
+import { CodeBlock } from "./CodeBlock";
 import { safeUrl } from "./format";
 
 const INLINE =
@@ -51,7 +52,8 @@ const cells = (line: string) =>
     .split("|")
     .map((cell) => cell.trim());
 
-const FENCE = /^\s*```/;
+const FENCE = /^\s*(`{3,})\s*([\w+#.-]*)/;
+const ONE_LINE = /^\s*```([^`]+)```\s*$/;
 const HEADING = /^\s*#{1,6}\s+(.*)$/;
 const ITEM = /^(\s*)(?:[-*•]|(\d{1,3})[.)])\s+(.*)$/;
 const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
@@ -67,14 +69,15 @@ function blocks(source: string): ReactNode[] {
     const key = at;
     if (!line.trim() || RULE.test(line)) {
       at += 1;
+    } else if (ONE_LINE.test(line)) {
+      out.push(<CodeBlock key={key} code={(line.match(ONE_LINE) as RegExpMatchArray)[1].trim()} language="" />);
+      at += 1;
     } else if (FENCE.test(line)) {
+      const [, fence, language] = line.match(FENCE) as RegExpMatchArray;
       const start = ++at;
-      while (at < lines.length && !FENCE.test(lines[at])) at += 1;
-      out.push(
-        <pre key={key} tabIndex={0} className="overflow-x-auto rounded-xl bg-onyx-950 p-3 text-xs leading-relaxed">
-          {lines.slice(start, at).join("\n")}
-        </pre>,
-      );
+      // A longer frame may hold a shorter one: code that itself contains ```.
+      while (at < lines.length && !(lines[at].trim().startsWith(fence) && /^`+$/.test(lines[at].trim()))) at += 1;
+      out.push(<CodeBlock key={key} code={lines.slice(start, at).join("\n")} language={language} />);
       at += 1;
     } else if (line.includes("|") && lines[at + 1]?.includes("-") && lines[at + 1].includes("|") && DIVIDER.test(lines[at + 1])) {
       const head = cells(line);

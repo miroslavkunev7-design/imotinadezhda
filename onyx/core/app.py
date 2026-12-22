@@ -141,7 +141,7 @@ class CodexSearchRequest(BaseModel):
 
 class CodexPatchRequest(BaseModel):
     path: str = Field(min_length=1)
-    old: str = Field(min_length=1)
+    old: str = ""
     new: str = ""
     repo: str | None = None
     preview: bool = True

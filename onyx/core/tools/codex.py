@@ -574,7 +574,7 @@ def _write(target: Path, text: str) -> None:
 
 
 def _edited(repo: Path, target: Path, original: str, old: str, new: str) -> tuple[dict[str, Any], str]:
-    if not old:
+    if not old and original:
         raise CodexError("липсва старият текст, който се сменя")
     if "\r\n" in original and "\r\n" not in old:
         old, new = old.replace("\n", "\r\n"), new.replace("\r\n", "\n").replace("\n", "\r\n")
