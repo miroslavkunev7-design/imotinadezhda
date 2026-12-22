@@ -851,16 +851,19 @@ class Database:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO tool_approvals (tool_name, arguments, agent_id, policy, reason, status)
-                VALUES (%s, %s::jsonb, %s, %s, %s, 'pending')
-                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                INSERT INTO tool_approvals
+                    (tool_name, arguments, agent_id, policy, reason, conversation_id, arguments_ciphertext, status)
+                VALUES (%s, %s::jsonb, %s, %s, %s, %s, %s, 'pending')
+                RETURNING id, tool_name, arguments, agent_id, conversation_id, policy, reason, status, result, created_at, decided_at
                 """,
                 (
                     payload["tool_name"],
-                    json.dumps(payload.get("arguments") or {}, ensure_ascii=False),
+                    json.dumps(payload.get("arguments") or {}, ensure_ascii=False, default=str),
                     payload.get("agent_id"),
                     payload["policy"],
                     payload.get("reason"),
+                    payload.get("conversation_id"),
+                    payload.get("arguments_ciphertext"),
                 ),
             ).fetchone()
         return dict(row)
@@ -871,7 +874,7 @@ class Database:
         agent_id: str | None = None,
     ) -> list[dict[str, Any]]:
         query = """
-            SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+            SELECT id, tool_name, arguments, agent_id, conversation_id, policy, reason, status, result, created_at, decided_at
             FROM tool_approvals
         """
         clauses: list[str] = []
@@ -889,11 +892,13 @@ class Database:
             rows = conn.execute(query, tuple(params)).fetchall()
         return [dict(row) for row in rows]
 
-    def get_tool_approval(self, approval_id: str) -> dict[str, Any] | None:
+    def get_tool_approval(self, approval_id: str, sealed: bool = False) -> dict[str, Any] | None:
+        """With sealed the encrypted call comes too. Only its execution needs it."""
         with self.pool.connection() as conn:
             row = conn.execute(
-                """
-                SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                f"""
+                SELECT id, tool_name, arguments, agent_id, conversation_id, policy, reason, status, result, created_at, decided_at
+                       {", arguments_ciphertext" if sealed else ""}
                 FROM tool_approvals WHERE id = %s
                 """,
                 (approval_id,),
@@ -912,14 +917,16 @@ class Database:
             row = conn.execute(
                 """
                 UPDATE tool_approvals
-                SET status = %s, result = %s::jsonb, decided_at = now()
+                SET status = %s, result = %s::jsonb, decided_at = now(),
+                    arguments_ciphertext = CASE WHEN %s THEN NULL ELSE arguments_ciphertext END
                 WHERE id = %s AND (status = 'pending' OR NOT %s)
-                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                RETURNING id, tool_name, arguments, agent_id, conversation_id, policy, reason, status, result, created_at, decided_at
                 """,
                 (
                     status,
                     # Резултатът на рутина съдържа идентификатори и дати, които JSON не познава.
                     json.dumps(result, ensure_ascii=False, default=str) if result is not None else None,
+                    result is not None,
                     approval_id,
                     only_pending,
                 ),
@@ -930,7 +937,7 @@ class Database:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                SELECT agent_id, skills, notifications_enabled, piper_voice, updated_at
+                SELECT agent_id, skills, notifications_enabled, piper_voice, safety_level, updated_at
                 FROM agent_settings WHERE agent_id = %s
                 """,
                 (agent_id,),
@@ -941,20 +948,22 @@ class Database:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO agent_settings (agent_id, skills, notifications_enabled, piper_voice, updated_at)
-                VALUES (%s, %s::jsonb, %s, %s, now())
+                INSERT INTO agent_settings (agent_id, skills, notifications_enabled, piper_voice, safety_level, updated_at)
+                VALUES (%s, %s::jsonb, %s, %s, %s, now())
                 ON CONFLICT (agent_id) DO UPDATE
                 SET skills = EXCLUDED.skills,
                     notifications_enabled = EXCLUDED.notifications_enabled,
                     piper_voice = EXCLUDED.piper_voice,
+                    safety_level = EXCLUDED.safety_level,
                     updated_at = now()
-                RETURNING agent_id, skills, notifications_enabled, piper_voice, updated_at
+                RETURNING agent_id, skills, notifications_enabled, piper_voice, safety_level, updated_at
                 """,
                 (
                     agent_id,
                     json.dumps(payload.get("skills") or [], ensure_ascii=False),
                     bool(payload.get("notifications_enabled", True)),
                     payload.get("piper_voice"),
+                    payload.get("safety_level") or "standard",
                 ),
             ).fetchone()
         return dict(row)

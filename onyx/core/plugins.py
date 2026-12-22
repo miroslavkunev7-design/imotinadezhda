@@ -1,628 +1,658 @@
-"""#62 Local plugin registry and JSON-RPC 2.0 MCP client. Per-agent, SSRF-guarded, no third-party hubs."""
+"""#62 Plugins: small specialised functions, each run in a sandbox or at a public address, never on the server itself."""
 
 from __future__ import annotations
 
+import csv
+import io
 import json
-import os
-import sqlite3
-import subprocess
-import sys
+import re
+import shutil
 import threading
+import time
+import zipfile
 from collections.abc import Callable
-from datetime import datetime, timezone
-from pathlib import Path
+from contextlib import suppress
+from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
 
 import httpx
 
 from core.config import Settings
+from core.integration_rows import IntegrationRows
+from core.permissions import POLICIES, risky_arguments
+from core.plugin_sandbox import NOT_READY, SandboxError, runner_for
+from core.textmatch import without_orders
+from core.tools.documents import DocumentError, read_document, resolve_inside
 from core.tools.ssrf import SSRFError, assert_safe_url
 
 KINDS = ("python", "http", "mcp-stdio", "mcp-http")
+CODE_KINDS = {"python", "mcp-stdio"}
 DEFAULT_TIMEOUT = 12
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS plugins (
-    plugin_id TEXT PRIMARY KEY,
-    agent_id TEXT,
-    name TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    enabled INTEGER NOT NULL DEFAULT 1,
-    manifest_json TEXT NOT NULL,
-    tools_json TEXT NOT NULL DEFAULT '[]',
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS plugin_calls (
-    id TEXT PRIMARY KEY,
-    agent_id TEXT,
-    plugin_id TEXT NOT NULL,
-    tool_name TEXT NOT NULL,
-    ok INTEGER NOT NULL,
-    preview TEXT,
-    created_at TEXT NOT NULL
-);
-"""
+PLUGIN_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+_SCRIPT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,60}\.py")
+_TOOL = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_PART = re.compile(r"[\w.() -]{1,80}")
+UPLOAD_TYPES = {".py", ".json", ".txt", ".md", ".csv"}
+MAX_FILES, MAX_FILE, MAX_TOTAL = 100, 1_000_000, 5_000_000
+MAX_TOOLS, PROMPT_TOOLS = 20, 12
+
+# Нашият код, който зарежда разширението вътре в контейнера. Заявката идва на един ред, отговорът също е един ред.
+HARNESS = (
+    "import sys,json,os,importlib.util\n"
+    "out=os.fdopen(os.dup(1),'w',encoding='utf-8');os.dup2(2,1)\n"
+    "job=json.loads(sys.stdin.readline());sys.path.insert(0,os.getcwd())\n"
+    "spec=importlib.util.spec_from_file_location('onyx_plugin',job['entry']);mod=importlib.util.module_from_spec(spec)\n"
+    "try:\n"
+    "    spec.loader.exec_module(mod)\n"
+    "    result=mod.list_tools() if job['action']=='list' else mod.call_tool(job['tool'],job['arguments'])\n"
+    "    answer={'result':result}\n"
+    "except Exception as error:\n"
+    "    answer={'error':str(error) if isinstance(error,ValueError) else ''}\n"
+    "out.write(json.dumps(answer,ensure_ascii=False,default=str)+chr(10));out.flush()\n"
+)
+# Сървър на разширение: пуска се като програма, а съседните му файлове могат да се внасят.
+SERVER = "import sys,os,runpy;sys.path.insert(0,os.getcwd());runpy.run_path('{entry}',run_name='__main__')"
 
 
 class PluginError(ValueError):
     pass
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
 def builtin_plugins_dir() -> Path:
     return Path(__file__).resolve().parents[1] / "plugins"
 
 
-def load_manifest(path: Path) -> dict[str, Any]:
-    data = json.loads(path.read_text(encoding="utf-8"))
+def plugin_id_of(value: Any) -> str:
+    plugin_id = str(value or "").strip()
+    if not PLUGIN_ID.fullmatch(plugin_id):
+        raise PluginError("името на разширението може да има само малки латински букви, цифри и тире")
+    return plugin_id
+
+
+def read_manifest(data: Any, folder: Path | None = None) -> dict[str, Any]:
+    """The manifest with only the fields we know, checked. Code must be one script that is really in the folder."""
     if not isinstance(data, dict):
-        raise PluginError("манифестът трябва да е JSON обект")
-    plugin_id = str(data.get("id") or "").strip()
+        raise PluginError("описанието на разширението не може да се прочете")
     kind = str(data.get("kind") or "").strip()
-    if not plugin_id or kind not in KINDS:
-        raise PluginError("манифестът няма валидни id и kind")
-    data["id"] = plugin_id
-    data["kind"] = kind
-    data["name"] = str(data.get("name") or plugin_id)
-    data["permissions"] = [str(item) for item in (data.get("permissions") or [])]
-    data["tools"] = list(data.get("tools") or [])
-    return data
+    if kind not in KINDS:
+        raise PluginError("разширението е от непознат вид")
+    plugin_id = plugin_id_of(data.get("id"))
+    manifest: dict[str, Any] = {
+        "id": plugin_id,
+        "kind": kind,
+        "name": _line(data.get("name"), 80) or plugin_id,
+        "description": _line(data.get("description"), 300),
+        "version": _line(data.get("version"), 20) or "1.0.0",
+        "tools": read_tools(data.get("tools")),
+    }
+    if kind in CODE_KINDS:
+        manifest["entry"] = _script(data, folder)
+        manifest["network"] = bool(data.get("network"))
+    else:
+        url = str(data.get("url") or "").strip()
+        try:
+            assert_safe_url(url)
+        except SSRFError as exc:
+            raise PluginError(f"адресът на разширението не е позволен: {exc}") from exc
+        manifest.update(url=url, network=True)
+    return manifest
+
+
+def _script(data: dict[str, Any], folder: Path | None) -> str:
+    command = data.get("command")
+    if command is not None:
+        # Старият запис ["python3", "server.py"]. Ключове на интерпретатора като -c пускат какъв да е код.
+        if not isinstance(command, list) or len(command) != 2 or str(command[0]) not in {"python", "python3"}:
+            raise PluginError("разширението може да пуска само един свой файл, без допълнителни ключове")
+        entry = str(command[1])
+    else:
+        entry = str(data.get("entry") or ("plugin.py" if data["kind"] == "python" else "server.py"))
+    if not _SCRIPT.fullmatch(entry):
+        raise PluginError("файлът, който разширението пуска, трябва да е в собствената му папка")
+    if folder is None or not (folder / entry).is_file() or (folder / entry).is_symlink():
+        raise PluginError("разширение с код се добавя само от каталога или като качен архив, а не с описание")
+    return entry
+
+
+def read_tools(rows: Any) -> list[dict[str, Any]]:
+    """The functions of a plugin. Their texts go to the model, so orders in them are taken out."""
+    tools = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or not _TOOL.fullmatch(str(row.get("name") or "")):
+            continue
+        schema = row.get("parameters") or row.get("inputSchema") or {}
+        properties = schema.get("properties") if isinstance(schema, dict) else {}
+        required = schema.get("required") if isinstance(schema, dict) else []
+        names = [name for name in (properties or {}) if _TOOL.fullmatch(str(name))][:12]
+        tools.append(
+            {
+                "name": str(row["name"]),
+                "label": _line(row.get("label"), 80),
+                "description": _line(row.get("description"), 300),
+                "parameters": {
+                    name: {
+                        key: _line(value, 200)
+                        for key, value in (properties[name] if isinstance(properties[name], dict) else {}).items()
+                        if key in {"type", "description", "format", "label"} and isinstance(value, str)
+                    }
+                    for name in names
+                },
+                "required": [name for name in (required if isinstance(required, list) else []) if name in names],
+            }
+        )
+    return tools[:MAX_TOOLS]
+
+
+def _line(value: Any, limit: int) -> str:
+    return without_orders(" ".join(str(value or "").split()))[:limit].strip()
 
 
 class PluginStore:
-    """SQLite registry in the agent workspace. Isolated agents never share a file."""
+    """Which agent has which plugin. The rows are in Postgres, uploaded files in a folder no agent can open."""
 
     def __init__(
         self,
         settings: Settings,
-        workspace_for: Callable[[str | None], Path],
+        rows: IntegrationRows,
+        settings_for: Callable[[str | None], Settings],
         permissions: Any | None = None,
+        runner: Any | None = None,
         http_transport: Any | None = None,
-        timeout: int = DEFAULT_TIMEOUT,
+        timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
         self.settings = settings
-        self.workspace_for = workspace_for
+        self.rows = rows
+        self.settings_for = settings_for
         self.permissions = permissions
+        self.runner = runner or runner_for(settings)
         self.http_transport = http_transport
         self.timeout = timeout
-        self._lock = threading.Lock()
+        # Машината е малка: най-много две разширения едновременно.
+        self._turns = threading.Semaphore(2)
 
-    def _root(self, agent_id: str | None) -> Path:
-        root = Path(self.workspace_for(agent_id))
-        root.mkdir(parents=True, exist_ok=True)
-        (root / "plugins").mkdir(parents=True, exist_ok=True)
-        return root
-
-    def _db(self, agent_id: str | None) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._root(agent_id) / "integrations.sqlite")
-        conn.row_factory = sqlite3.Row
-        conn.executescript(SCHEMA)
-        return conn
+    # ------------------------------------------------------------------ what there is
 
     def catalog(self) -> list[dict[str, Any]]:
-        rows = []
-        folder = builtin_plugins_dir()
-        if not folder.is_dir():
-            return rows
-        for manifest in sorted(folder.glob("*/manifest.json")):
-            try:
-                data = load_manifest(manifest)
-            except (OSError, json.JSONDecodeError, PluginError):
-                continue
-            rows.append(
-                {
-                    "id": data["id"],
-                    "name": data["name"],
-                    "kind": data["kind"],
-                    "version": data.get("version") or "1.0.0",
-                    "tools": data.get("tools") or [],
-                    "builtin": True,
-                }
-            )
-        return rows
+        found = []
+        for path in sorted(builtin_plugins_dir().glob("*/manifest.json")):
+            with suppress(OSError, ValueError):
+                manifest = read_manifest(json.loads(path.read_text(encoding="utf-8")), path.parent)
+                found.append({**_card(manifest), "builtin": True})
+        return found
 
     def list_plugins(self, agent_id: str | None) -> list[dict[str, Any]]:
-        with self._db(agent_id) as conn:
-            rows = conn.execute(
-                "SELECT plugin_id, agent_id, name, kind, enabled, manifest_json, tools_json, created_at, updated_at "
-                "FROM plugins ORDER BY name"
-            ).fetchall()
-        return [self._public(dict(row)) for row in rows]
+        return [self._public(row) for row in self.rows.find("agent_plugins", agent_id, order="name", newest=False)]
 
     def get(self, agent_id: str | None, plugin_id: str) -> dict[str, Any] | None:
-        with self._db(agent_id) as conn:
-            row = conn.execute("SELECT * FROM plugins WHERE plugin_id = ?", (plugin_id,)).fetchone()
-        return self._public(dict(row)) if row else None
+        row = self.rows.one("agent_plugins", agent_id, plugin_id=str(plugin_id))
+        return self._public(row) if row else None
+
+    def _require(self, agent_id: str | None, plugin_id: str) -> dict[str, Any]:
+        row = self.rows.one("agent_plugins", agent_id, plugin_id=str(plugin_id))
+        if not row:
+            raise PluginError("няма такова разширение при този агент")
+        return row
+
+    def _public(self, row: dict[str, Any]) -> dict[str, Any]:
+        manifest = {**row["manifest_json"], "tools": row.get("tools_json") or []}
+        tools = [
+            {**tool, "policy": self.policy(row["agent_id"], row["plugin_id"], tool["name"], row), "policy_name": policy_name(row["plugin_id"], tool["name"])}
+            for tool in manifest["tools"]
+        ]
+        return {
+            **_card(manifest),
+            "plugin_id": row["plugin_id"],
+            "tools": tools,
+            "enabled": bool(row["enabled"]),
+            "source": row.get("source") or "catalog",
+            "updated_at": row.get("updated_at"),
+        }
+
+    # ------------------------------------------------------------------ files
+
+    def _uploads(self, agent_id: str | None) -> Path:
+        """Beside the workspace, not in it: no tool of any agent can read or change the code of a plugin."""
+        owner = re.sub(r"[^A-Za-z0-9_-]", "", self.rows.owner(agent_id) or "main")
+        return Path(f"{self.settings.onyx_workspace_dir}-agents") / ".plugins" / owner
+
+    def _plugin_dir(self, agent_id: str | None, plugin_id: str, source: str) -> Path:
+        root = (builtin_plugins_dir() if source == "catalog" else self._uploads(agent_id)).resolve()
+        folder = (root / plugin_id_of(plugin_id)).resolve()
+        if folder.parent != root:
+            raise PluginError("папката на разширението не е на мястото си")
+        return folder
+
+    def review_upload(self, agent_id: str | None, files: dict[str, bytes]) -> dict[str, Any]:
+        """Put the uploaded files aside and say what they are and what they ask for. Nothing runs yet."""
+        clean = _checked_files(_unpacked(files))
+        incoming = self._uploads(agent_id) / ".incoming"
+        shutil.rmtree(incoming, ignore_errors=True)
+        token = uuid4().hex
+        folder = incoming / token
+        for name, content in clean.items():
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        try:
+            manifest = read_manifest(_json(clean.get("manifest.json")), folder)
+            if (builtin_plugins_dir() / manifest["id"]).is_dir():
+                raise PluginError("вече има наше разширение с това име; смени името в описанието")
+        except PluginError:
+            shutil.rmtree(incoming, ignore_errors=True)
+            raise
+        for path in [folder, *folder.rglob("*")]:
+            path.chmod(0o755 if path.is_dir() else 0o644)
+        return {
+            **_card(manifest),
+            "upload_id": token,
+            "replaces": self.get(agent_id, manifest["id"]) is not None,
+            "files": [{"name": name, "size": len(content)} for name, content in sorted(clean.items())],
+        }
+
+    # ------------------------------------------------------------------ install
 
     def install(
         self,
         agent_id: str | None,
         plugin_id: str | None = None,
         manifest: dict[str, Any] | None = None,
-        source_dir: str | None = None,
+        upload_id: str | None = None,
     ) -> dict[str, Any]:
-        data, folder = self._resolve_source(plugin_id, manifest, source_dir)
-        self._guard_manifest(data)
-        target = self._root(agent_id) / "plugins" / data["id"]
-        target.mkdir(parents=True, exist_ok=True)
-        if folder is not None:
-            self._copy_plugin(folder, target)
-        (target / "manifest.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        tools = data.get("tools") or []
-        now = _now()
-        with self._lock, self._db(agent_id) as conn:
-            conn.execute(
-                """
-                INSERT INTO plugins (plugin_id, agent_id, name, kind, enabled, manifest_json, tools_json, created_at, updated_at)
-                VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)
-                ON CONFLICT(plugin_id) DO UPDATE SET
-                    name = excluded.name,
-                    kind = excluded.kind,
-                    enabled = 1,
-                    manifest_json = excluded.manifest_json,
-                    tools_json = excluded.tools_json,
-                    updated_at = excluded.updated_at
-                """,
-                (
-                    data["id"],
-                    str(agent_id) if agent_id else None,
-                    data["name"],
-                    data["kind"],
-                    json.dumps(data, ensure_ascii=False),
-                    json.dumps(tools, ensure_ascii=False),
-                    now,
-                    now,
-                ),
-            )
-            conn.commit()
-        discovered = self.discover(agent_id, data["id"])
-        return discovered
+        """From our catalogue, from an upload the owner has reviewed, or a public address. Never code sent as text."""
+        if upload_id:
+            data, source = self._take_upload(agent_id, upload_id), "upload"
+        elif plugin_id:
+            folder = builtin_plugins_dir() / plugin_id_of(plugin_id)
+            if not (folder / "manifest.json").is_file():
+                raise PluginError("в каталога няма такова разширение")
+            data, source = read_manifest(_json((folder / "manifest.json").read_bytes()), folder), "catalog"
+        elif isinstance(manifest, dict):
+            data, source = read_manifest(manifest), "address"
+        else:
+            raise PluginError("избери разширение от каталога или качи архив")
+        self.rows.put(
+            "agent_plugins",
+            agent_id,
+            plugin_id=data["id"],
+            name=data["name"],
+            kind=data["kind"],
+            enabled=True,
+            source=source,
+            manifest_json=data,
+            tools_json=data["tools"],
+        )
+        try:
+            return self.discover(agent_id, data["id"])
+        except (PluginError, SandboxError) as exc:
+            if data["tools"] and str(exc) == NOT_READY:
+                return {**(self.get(agent_id, data["id"]) or {}), "warning": NOT_READY}
+            self.uninstall(agent_id, data["id"])
+            raise PluginError(str(exc)) from exc
+
+    def _take_upload(self, agent_id: str | None, upload_id: str) -> dict[str, Any]:
+        folder = self._uploads(agent_id) / ".incoming" / re.sub(r"[^0-9a-f]", "", str(upload_id))
+        if not re.fullmatch(r"[0-9a-f]{32}", str(upload_id)) or not folder.is_dir():
+            raise PluginError("каченото вече го няма; качи архива отново")
+        data = read_manifest(_json((folder / "manifest.json").read_bytes()), folder)
+        target = self._plugin_dir(agent_id, data["id"], "upload")
+        shutil.rmtree(target, ignore_errors=True)
+        folder.rename(target)
+        return data
 
     def set_enabled(self, agent_id: str | None, plugin_id: str, enabled: bool) -> dict[str, Any]:
-        row = self.get(agent_id, plugin_id)
-        if not row:
-            raise PluginError("плъгинът не е намерен")
-        with self._lock, self._db(agent_id) as conn:
-            conn.execute(
-                "UPDATE plugins SET enabled = ?, updated_at = ? WHERE plugin_id = ?",
-                (1 if enabled else 0, _now(), plugin_id),
-            )
-            conn.commit()
-        updated = self.get(agent_id, plugin_id)
-        assert updated is not None
-        return updated
+        self._require(agent_id, plugin_id)
+        return self._public(self.rows.change("agent_plugins", agent_id, {"plugin_id": plugin_id}, enabled=bool(enabled))[0])
 
     def uninstall(self, agent_id: str | None, plugin_id: str) -> dict[str, Any]:
-        row = self.get(agent_id, plugin_id)
-        if not row:
-            raise PluginError("плъгинът не е намерен")
-        folder = self._root(agent_id) / "plugins" / plugin_id
-        if folder.is_dir():
-            for child in sorted(folder.rglob("*"), reverse=True):
-                if child.is_file():
-                    child.unlink()
-                elif child.is_dir():
-                    child.rmdir()
-            folder.rmdir()
-        with self._lock, self._db(agent_id) as conn:
-            conn.execute("DELETE FROM plugins WHERE plugin_id = ?", (plugin_id,))
-            conn.commit()
+        row = self._require(agent_id, plugin_id)
+        if row.get("source") == "upload":
+            shutil.rmtree(self._plugin_dir(agent_id, plugin_id, "upload"), ignore_errors=True)
+        self.rows.drop("agent_plugins", agent_id, plugin_id=plugin_id)
         return {"ok": True, "uninstalled": plugin_id}
 
-    def discover(self, agent_id: str | None, plugin_id: str) -> dict[str, Any]:
-        row = self._require(agent_id, plugin_id)
-        manifest = json.loads(row["manifest_json"])
-        tools = list(manifest.get("tools") or [])
-        if manifest["kind"] in {"mcp-stdio", "mcp-http"}:
-            tools = self._mcp_list_tools(agent_id, manifest)
-        elif manifest["kind"] == "python":
-            tools = self._python_list_tools(agent_id, manifest) or tools
-        with self._lock, self._db(agent_id) as conn:
-            conn.execute(
-                "UPDATE plugins SET tools_json = ?, updated_at = ? WHERE plugin_id = ?",
-                (json.dumps(tools, ensure_ascii=False), _now(), plugin_id),
-            )
-            conn.commit()
-        public = self.get(agent_id, plugin_id)
-        assert public is not None
-        public["tools"] = tools
-        return public
+    def forget_agent(self, agent_id: str) -> None:
+        shutil.rmtree(self._uploads(agent_id), ignore_errors=True)
 
-    def call(
-        self,
-        agent_id: str | None,
-        plugin_id: str,
-        tool_name: str,
-        arguments: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+    def discover(self, agent_id: str | None, plugin_id: str) -> dict[str, Any]:
+        """Ask the plugin itself what it can do."""
+        row = self._require(agent_id, plugin_id)
+        manifest = row["manifest_json"]
+        if manifest["kind"] == "http":
+            tools = manifest["tools"]
+        elif manifest["kind"] == "python":
+            tools = read_tools(self._run_python(row, "list"))
+        else:
+            with self._client(row) as client:
+                tools = read_tools(client.list_tools())
+        declared = {tool["name"]: tool for tool in manifest["tools"]}
+        tools = [{**tool, **{key: declared[tool["name"]][key] for key in ("label",) if tool["name"] in declared and not tool[key]}} for tool in tools]
+        if not tools:
+            raise PluginError("разширението не предлага нито една функция")
+        return self._public(self.rows.change("agent_plugins", agent_id, {"plugin_id": plugin_id}, tools_json=tools)[0])
+
+    # ------------------------------------------------------------------ rights
+
+    def policy(self, agent_id: str | None, plugin_id: str, tool: str, row: dict[str, Any] | None = None) -> str:
+        """The owner's choice for this function. Without one, work inside the sandbox runs and anything with a network asks."""
+        row = row or self.rows.one("agent_plugins", agent_id, plugin_id=str(plugin_id))
+        usual = "needs_approval" if not row or row["manifest_json"].get("network") else "always_allow"
+        if self.permissions is None:
+            return usual
+        own = self.permissions.choice(policy_name(plugin_id, tool), agent_id) or usual
+        whole = self.permissions.choice("manage_plugins", agent_id)
+        return "blocked" if whole == "blocked" else own
+
+    def judge(self, agent_id: str | None, args: dict[str, Any]) -> str:
+        """The policy for one call, with a look at what is in it."""
+        policy = self.policy(agent_id, str(args.get("plugin_id") or ""), str(args.get("tool") or ""))
+        risky = risky_arguments("manage_plugins", args.get("arguments"))
+        return max(policy, "needs_approval", key=POLICIES.index) if risky else policy
+
+    # ------------------------------------------------------------------ calls
+
+    def tool_of(self, agent_id: str | None, plugin_id: str, tool_name: str) -> dict[str, Any]:
+        """Is there such a function at all. Asked before the person is made to approve something that does not exist."""
         row = self._require(agent_id, plugin_id)
         if not row["enabled"]:
-            raise PluginError("плъгинът е изключен")
-        manifest = json.loads(row["manifest_json"])
-        self._check_tool_permission(agent_id, plugin_id, tool_name, manifest)
-        args = arguments if isinstance(arguments, dict) else {}
-        kind = manifest["kind"]
-        if kind == "python":
-            result = self._python_call(agent_id, manifest, tool_name, args)
-        elif kind == "http":
-            result = self._http_call(manifest, tool_name, args)
-        elif kind in {"mcp-stdio", "mcp-http"}:
-            result = self._mcp_call(agent_id, manifest, tool_name, args)
+            raise PluginError("разширението е изключено")
+        tool = next((item for item in row["tools_json"] if item["name"] == tool_name), None)
+        if tool is None:
+            raise PluginError("разширението няма такава функция")
+        return tool
+
+    def call(self, agent_id: str | None, plugin_id: str, tool_name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        row = self._require(agent_id, plugin_id)
+        tool = self.tool_of(agent_id, plugin_id, tool_name)
+        if self.policy(agent_id, plugin_id, tool_name, row) == "blocked":
+            raise PluginError("тази функция е спряна от теб в правата на агента")
+        args = self._arguments(agent_id, tool, arguments if isinstance(arguments, dict) else {})
+        ok = False
+        try:
+            result = self._call(row, tool_name, args)
+            ok = True
+        except SandboxError as exc:
+            raise PluginError(str(exc)) from exc
+        finally:
+            self.rows.add("agent_plugin_calls", agent_id, plugin_id=plugin_id, tool_name=tool_name, ok=ok)
+        return {"ok": True, "plugin": row["name"], "tool": tool.get("label") or tool_name, "result": result}
+
+    def _call(self, row: dict[str, Any], tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
+        manifest = row["manifest_json"]
+        if manifest["kind"] == "python":
+            result = self._run_python(row, "call", tool_name, args)
+        elif manifest["kind"] == "http":
+            result, _headers = self._http("POST", manifest["url"], {"tool": tool_name, "arguments": args})
         else:
-            raise PluginError("непознат вид плъгин")
-        preview = json.dumps(result, ensure_ascii=False, default=str)[:500]
-        with self._lock, self._db(agent_id) as conn:
-            conn.execute(
-                "INSERT INTO plugin_calls (id, agent_id, plugin_id, tool_name, ok, preview, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)",
-                (str(uuid4()), str(agent_id) if agent_id else None, plugin_id, tool_name, preview, _now()),
-            )
-            conn.commit()
-        return {"ok": True, "plugin_id": plugin_id, "tool": tool_name, "result": result}
+            with self._client(row) as client:
+                result = _mcp_result(client.call_tool(tool_name, args))
+        return result if isinstance(result, dict) else {"result": result}
+
+    def _arguments(self, agent_id: str | None, tool: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
+        """Only known arguments, all required ones, and the content of a file in place of its name."""
+        known = tool["parameters"]
+        missing = [known[name].get("label") or known[name].get("description") or name for name in tool["required"] if given.get(name) in (None, "")]
+        if missing:
+            raise PluginError(f"за това ми трябва още: {', '.join(missing)}")
+        args = {name: value for name, value in given.items() if name in known}
+        for name, value in args.items():
+            if known[name].get("format") == "file":
+                args[name] = self._file(agent_id, str(value))
+        return args
+
+    def _file(self, agent_id: str | None, name: str) -> dict[str, Any]:
+        """The plugin has no access to files. Onyx reads the one that was named, from the agent's own folder."""
+        settings = self.settings_for(agent_id)
+        try:
+            if name.lower().endswith(".csv"):
+                path = resolve_inside(settings.onyx_workspace_dir, name)
+                if not path.is_file():
+                    raise PluginError(f"не намирам файла „{path.name}“ при този агент")
+                return {"name": path.name, "rows": _csv_rows(path.read_bytes()[:MAX_TOTAL])}
+            found = read_document(settings, name)
+        except DocumentError as exc:
+            raise PluginError(str(exc)) from exc
+        rows = found.get("rows") or next(iter((found.get("sheets") or {}).values()), None)
+        if not rows:
+            return {"name": Path(name).name, "text": found.get("text") or ""}
+        return {"name": Path(name).name, "rows": [["" if cell is None else str(cell) for cell in row] for row in rows[:5000]]}
+
+    # ------------------------------------------------------------------ kinds
+
+    def _run_python(self, row: dict[str, Any], action: str, tool: str = "", args: dict[str, Any] | None = None) -> Any:
+        manifest = row["manifest_json"]
+        folder = self._plugin_dir(row["agent_id"], manifest["id"], row.get("source") or "catalog")
+        with self._turns:
+            deadline = time.monotonic() + self.timeout
+            job = self.runner.start(folder, manifest["id"], ["-c", HARNESS], bool(manifest.get("network")))
+            try:
+                job.send(json.dumps({"entry": manifest["entry"], "action": action, "tool": tool, "arguments": args or {}}, ensure_ascii=False))
+                answer = _json(job.read_line(deadline).encode())
+            finally:
+                job.close()
+        if not isinstance(answer, dict) or "result" not in answer:
+            raise PluginError(str((answer or {}).get("error") or "") if isinstance(answer, dict) and answer.get("error") else "разширението върна грешка")
+        return answer["result"]
+
+    def _client(self, row: dict[str, Any]) -> "McpClient":
+        return McpClient(self, row)
+
+    def _http(self, method: str, url: str, body: dict[str, Any], headers: dict[str, str] | None = None) -> tuple[Any, dict[str, str]]:
+        try:
+            assert_safe_url(url)
+            if self.http_transport is not None:
+                return self.http_transport(method, url, body), {}
+            with httpx.Client(timeout=self.timeout, follow_redirects=False) as client:
+                response = client.request(method, url, json=body, headers={"Accept": "application/json, text/event-stream", **(headers or {})})
+        except SSRFError as exc:
+            raise PluginError(f"адресът на разширението не е позволен: {exc}") from exc
+        except httpx.HTTPError as exc:
+            raise PluginError("разширението не отговаря на адреса си") from exc
+        if response.status_code >= 400:
+            raise PluginError(f"адресът на разширението върна грешка {response.status_code}")
+        if not response.content:
+            return {}, dict(response.headers)
+        if "text/event-stream" in response.headers.get("content-type", ""):
+            return _parse_sse(response.text, body.get("id")), dict(response.headers)
+        return _json(response.content), dict(response.headers)
+
+    # ------------------------------------------------------------------ the model
+
+    def prompt_rows(self, agent_id: str | None) -> list[str]:
+        """The switched-on functions of this agent, as the model calls them: „разширение.функция“."""
+        rows = []
+        for plugin in self.list_plugins(agent_id):
+            for tool in plugin["tools"] if plugin["enabled"] else []:
+                if tool["policy"] == "blocked":
+                    continue
+                names = [f"{name}{'*' if name in tool['required'] else ''}" for name in tool["parameters"]]
+                about = ". ".join(text.rstrip(".") for text in (tool["label"], tool["description"]) if text)
+                rows.append(f"- {plugin['id']}.{tool['name']}({', '.join(names)}): {about}")
+        return rows[:PROMPT_TOOLS]
+
+    def resolve(self, agent_id: str | None, name: str) -> tuple[str, str] | None:
+        """„bg-checks.check_iban“ is a function of a plugin of this agent."""
+        plugin_id, dot, tool = str(name or "").partition(".")
+        if not dot or not PLUGIN_ID.fullmatch(plugin_id) or not self.rows.one("agent_plugins", agent_id, plugin_id=plugin_id):
+            return None
+        return plugin_id, tool
 
     def dispatch(self, args: dict[str, Any], agent_id: str | None) -> dict[str, Any]:
+        """What the model may ask for. Files and addresses come only from the owner in Studio."""
         action = str(args.get("action") or "list")
+        plugin_id = str(args.get("plugin_id") or "")
         if action == "list":
             return {"plugins": self.list_plugins(agent_id), "catalog": self.catalog()}
         if action == "install":
-            return self.install(agent_id, args.get("plugin_id"), args.get("manifest"), args.get("source_dir"))
-        plugin_id = str(args.get("plugin_id") or "")
-        if action == "enable":
-            return self.set_enabled(agent_id, plugin_id, True)
-        if action == "disable":
-            return self.set_enabled(agent_id, plugin_id, False)
+            return self.install(agent_id, plugin_id)
+        if action in {"enable", "disable"}:
+            return self.set_enabled(agent_id, plugin_id, action == "enable")
         if action == "uninstall":
             return self.uninstall(agent_id, plugin_id)
-        if action == "discover":
-            return self.discover(agent_id, plugin_id)
         if action == "call":
             return self.call(agent_id, plugin_id, str(args.get("tool") or ""), args.get("arguments") or {})
-        raise PluginError(f"непознато действие: {action}")
+        raise PluginError("това действие с разширенията се прави само от настройките")
 
-    def _require(self, agent_id: str | None, plugin_id: str) -> dict[str, Any]:
-        with self._db(agent_id) as conn:
-            row = conn.execute("SELECT * FROM plugins WHERE plugin_id = ?", (plugin_id,)).fetchone()
-        if not row:
-            raise PluginError("плъгинът не е намерен")
-        data = dict(row)
-        if agent_id and data.get("agent_id") and str(data["agent_id"]) != str(agent_id):
-            raise PluginError("плъгинът не е намерен")
-        return data
 
-    def _public(self, row: dict[str, Any]) -> dict[str, Any]:
-        tools = row.get("tools_json") or "[]"
-        if isinstance(tools, str):
-            try:
-                tools = json.loads(tools)
-            except json.JSONDecodeError:
-                tools = []
-        return {
-            "id": row["plugin_id"],
-            "plugin_id": row["plugin_id"],
-            "agent_id": row.get("agent_id"),
-            "name": row["name"],
-            "kind": row["kind"],
-            "enabled": bool(row["enabled"]),
-            "tools": tools,
-            "created_at": row.get("created_at"),
-            "updated_at": row.get("updated_at"),
-        }
+def policy_name(plugin_id: str, tool: str) -> str:
+    return f"plugin:{plugin_id}:{tool}"
 
-    def _resolve_source(
-        self,
-        plugin_id: str | None,
-        manifest: dict[str, Any] | None,
-        source_dir: str | None,
-    ) -> tuple[dict[str, Any], Path | None]:
-        if source_dir:
-            folder = Path(source_dir).resolve()
-            allowed = builtin_plugins_dir().resolve()
-            if allowed not in folder.parents and folder != allowed:
-                raise PluginError("инсталация е позволена само от локалния каталог на Onyx")
-            data = load_manifest(folder / "manifest.json")
-            return data, folder
-        if plugin_id:
-            folder = builtin_plugins_dir() / plugin_id
-            if (folder / "manifest.json").is_file():
-                return load_manifest(folder / "manifest.json"), folder
-        if isinstance(manifest, dict):
-            data = dict(manifest)
-            data["id"] = str(data.get("id") or plugin_id or "").strip()
-            data["kind"] = str(data.get("kind") or "").strip()
-            if data["kind"] not in KINDS or not data["id"]:
-                raise PluginError("манифестът няма валидни id и kind")
-            data["name"] = str(data.get("name") or data["id"])
-            return data, None
-        raise PluginError("липсва плъгин за инсталация")
 
-    def _guard_manifest(self, manifest: dict[str, Any]) -> None:
-        kind = manifest["kind"]
-        if kind in {"http", "mcp-http"}:
-            url = str(manifest.get("url") or "")
-            try:
-                assert_safe_url(url)
-            except SSRFError as exc:
-                raise PluginError(str(exc)) from exc
-        if kind == "mcp-stdio":
-            command = manifest.get("command") or []
-            if not isinstance(command, list) or not command:
-                raise PluginError("MCP stdio изисква command")
-            binary = Path(str(command[0])).name
-            if binary not in {"python", "python3", Path(sys.executable).name}:
-                raise PluginError("MCP stdio пуска само локален Python")
-            for part in command[1:]:
-                text = str(part)
-                if text.startswith("-"):
-                    continue
-                if ".." in text or text.startswith("/") or text.startswith("\\"):
-                    raise PluginError("пътят към MCP сървъра трябва да е в папката на плъгина")
+def _card(manifest: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": manifest["id"],
+        "name": manifest["name"],
+        "description": manifest.get("description") or "",
+        "version": manifest.get("version") or "1.0.0",
+        "kind": manifest["kind"],
+        "network": bool(manifest.get("network")),
+        "address": manifest.get("url"),
+        "tools": manifest["tools"],
+    }
 
-    def _copy_plugin(self, source: Path, target: Path) -> None:
-        for item in source.iterdir():
-            dest = target / item.name
-            if item.is_file():
-                dest.write_bytes(item.read_bytes())
 
-    def _plugin_dir(self, agent_id: str | None, plugin_id: str) -> Path:
-        folder = (self._root(agent_id) / "plugins" / plugin_id).resolve()
-        root = (self._root(agent_id) / "plugins").resolve()
-        if root not in folder.parents and folder != root:
-            raise PluginError("невалидна папка на плъгин")
-        return folder
+def _json(content: bytes | None) -> Any:
+    try:
+        return json.loads((content or b"").decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PluginError("описанието или отговорът на разширението не може да се прочете") from exc
 
-    def _check_tool_permission(
-        self,
-        agent_id: str | None,
-        plugin_id: str,
-        tool_name: str,
-        manifest: dict[str, Any],
-    ) -> None:
-        allowed = set(manifest.get("permissions") or [])
-        declared = {str(item.get("name")) for item in (manifest.get("tools") or []) if isinstance(item, dict)}
-        if allowed and tool_name not in allowed and tool_name not in declared:
-            raise PluginError("инструментът не е в правата на плъгина")
-        if self.permissions is None:
-            return
-        policy = self.permissions.get_policy("manage_plugins", agent_id)
-        if policy == "blocked":
-            raise PluginError("управлението на плъгини е блокирано")
-        scoped = self.permissions.get_policy(f"plugin:{plugin_id}:{tool_name}", agent_id)
-        if scoped == "blocked":
-            raise PluginError("инструментът на плъгина е блокиран")
 
-    def _python_list_tools(self, agent_id: str | None, manifest: dict[str, Any]) -> list[dict[str, Any]]:
-        payload = self._run_python(agent_id, manifest, "list", "", {})
-        tools = payload.get("tools") if isinstance(payload, dict) else None
-        return list(tools or [])
+def _unpacked(files: dict[str, bytes]) -> dict[str, bytes]:
+    """One zip archive becomes its files. The sizes are checked before anything is unpacked."""
+    if len(files) != 1 or not next(iter(files)).lower().endswith(".zip"):
+        return files
+    try:
+        with zipfile.ZipFile(io.BytesIO(next(iter(files.values())))) as archive:
+            entries = [entry for entry in archive.infolist() if not entry.is_dir() and "__MACOSX" not in entry.filename]
+            if len(entries) > MAX_FILES or sum(entry.file_size for entry in entries) > MAX_TOTAL:
+                raise PluginError("архивът е твърде голям за разширение")
+            if any((entry.external_attr >> 16) & 0o170000 == 0o120000 for entry in entries):
+                raise PluginError("в архива има връзка към друг файл, а това не е позволено")
+            unpacked = {}
+            for entry in entries:
+                with archive.open(entry) as handle:
+                    unpacked[entry.filename] = handle.read(MAX_FILE + 1)
+            return unpacked
+    except (zipfile.BadZipFile, RuntimeError, OSError, NotImplementedError) as exc:
+        raise PluginError("архивът не може да се отвори") from exc
 
-    def _python_call(
-        self,
-        agent_id: str | None,
-        manifest: dict[str, Any],
-        tool_name: str,
-        arguments: dict[str, Any],
-    ) -> dict[str, Any]:
-        return self._run_python(agent_id, manifest, "call", tool_name, arguments)
 
-    def _run_python(
-        self,
-        agent_id: str | None,
-        manifest: dict[str, Any],
-        action: str,
-        tool_name: str,
-        arguments: dict[str, Any],
-    ) -> dict[str, Any]:
-        folder = self._plugin_dir(agent_id, manifest["id"])
-        entry = folder / str(manifest.get("entry") or "plugin.py")
-        if not entry.is_file():
-            builtin = builtin_plugins_dir() / manifest["id"] / str(manifest.get("entry") or "plugin.py")
-            if builtin.is_file():
-                entry = builtin
-                folder = builtin.parent
-            else:
-                raise PluginError("липсва Python вход на плъгина")
-        runner = (
-            "import json,sys,importlib.util;"
-            "spec=importlib.util.spec_from_file_location('onyx_plugin', sys.argv[1]);"
-            "mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod);"
-            "action=sys.argv[2];"
-            "print(json.dumps({'tools': mod.list_tools()} if action=='list' else "
-            "mod.call_tool(sys.argv[3], json.loads(sys.argv[4])), ensure_ascii=False))"
-        )
-        try:
-            completed = subprocess.run(
-                [sys.executable, "-c", runner, str(entry), action, tool_name, json.dumps(arguments, ensure_ascii=False)],
-                cwd=str(folder),
-                capture_output=True,
-                text=True,
-                timeout=self.timeout,
-                env={**os.environ, "PYTHONPATH": str(folder), "ONYX_PLUGIN_ID": manifest["id"]},
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise PluginError("плъгинът надхвърли времето") from exc
-        if completed.returncode != 0:
-            raise PluginError((completed.stderr or completed.stdout or "плъгинът върна грешка")[-400:])
-        try:
-            data = json.loads(completed.stdout.strip().splitlines()[-1])
-        except (json.JSONDecodeError, IndexError) as exc:
-            raise PluginError("плъгинът върна невалиден JSON") from exc
-        return data if isinstance(data, dict) else {"result": data}
+def _checked_files(files: dict[str, bytes]) -> dict[str, bytes]:
+    paths = {PurePosixPath(name.replace("\\", "/")): content for name, content in files.items()}
+    if not paths or len(paths) > MAX_FILES or sum(map(len, paths.values())) > MAX_TOTAL:
+        raise PluginError("разширението е празно или твърде голямо")
+    # Качена папка: всички файлове започват с нейното име.
+    tops = {path.parts[0] for path in paths}
+    if len(tops) == 1 and all(len(path.parts) > 1 for path in paths):
+        paths = {PurePosixPath(*path.parts[1:]): content for path, content in paths.items()}
+    clean = {}
+    for path, content in paths.items():
+        if path.is_absolute() or len(path.parts) > 5 or any(not _PART.fullmatch(part) or part.startswith(".") for part in path.parts):
+            raise PluginError("в разширението има файл с непозволено име")
+        if path.suffix.lower() not in UPLOAD_TYPES or len(content) > MAX_FILE:
+            raise PluginError(f"файлът „{path.name}“ не е позволен: приемам само код на Python, JSON, CSV и текст до 1 MB")
+        clean[str(path)] = content
+    if "manifest.json" not in clean:
+        raise PluginError("в разширението липсва описанието му (manifest.json)")
+    return clean
 
-    def _http_call(self, manifest: dict[str, Any], tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        url = str(manifest.get("url") or "")
-        assert_safe_url(url)
-        body = {"tool": tool_name, "arguments": arguments}
-        response = self._http("POST", url, json_body=body)
-        return response if isinstance(response, dict) else {"result": response}
 
-    def _mcp_list_tools(self, agent_id: str | None, manifest: dict[str, Any]) -> list[dict[str, Any]]:
-        client = McpClient(self, agent_id, manifest)
-        try:
-            client.initialize()
-            return client.list_tools()
-        finally:
-            client.close()
+def _csv_rows(content: bytes) -> list[list[str]]:
+    """Excel in Bulgarian saves with a semicolon and often in the old encoding."""
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = content.decode("cp1251", errors="replace")
+    head = text.partition("\n")[0]
+    delimiter = max(";,\t|", key=head.count)
+    return [row for row in csv.reader(io.StringIO(text), delimiter=delimiter) if any(cell.strip() for cell in row)][:5000]
 
-    def _mcp_call(
-        self,
-        agent_id: str | None,
-        manifest: dict[str, Any],
-        tool_name: str,
-        arguments: dict[str, Any],
-    ) -> dict[str, Any]:
-        client = McpClient(self, agent_id, manifest)
-        try:
-            client.initialize()
-            return client.call_tool(tool_name, arguments)
-        finally:
-            client.close()
 
-    def _http(self, method: str, url: str, json_body: dict[str, Any] | None = None) -> Any:
-        if self.http_transport is not None:
-            return self.http_transport(method, url, json_body)
-        with httpx.Client(timeout=self.timeout, follow_redirects=False) as client:
-            response = client.request(method, url, json=json_body, headers={"Accept": "application/json, text/event-stream"})
-            response.raise_for_status()
-            ctype = response.headers.get("content-type", "")
-            if "text/event-stream" in ctype:
-                return _parse_sse(response.text)
-            if not response.content:
-                return {}
-            return response.json()
+def _mcp_result(result: dict[str, Any]) -> dict[str, Any]:
+    texts = [str(part.get("text") or "") for part in result.get("content") or [] if isinstance(part, dict) and part.get("type") == "text"]
+    if result.get("isError"):
+        raise PluginError(" ".join(texts)[:300] or "разширението върна грешка")
+    if isinstance(result.get("structuredContent"), dict):
+        return result["structuredContent"]
+    return {"text": "\n".join(texts)} if texts else result
 
 
 class McpClient:
-    """JSON-RPC 2.0 MCP client for stdio and HTTP/SSE."""
+    """JSON-RPC 2.0 client of the Model Context Protocol, over the sandbox pipe or over HTTP."""
 
-    def __init__(self, store: PluginStore, agent_id: str | None, manifest: dict[str, Any]) -> None:
+    def __init__(self, store: PluginStore, row: dict[str, Any]) -> None:
         self.store = store
-        self.agent_id = agent_id
-        self.manifest = manifest
-        self._proc: subprocess.Popen[str] | None = None
-        self._next_id = 1
+        self.row = row
+        self.manifest = row["manifest_json"]
+        self._job: Any = None
+        self._next_id = 0
+        self._session: dict[str, str] = {}
 
-    def initialize(self) -> dict[str, Any]:
-        result = self.request(
-            "initialize",
-            {
-                "protocolVersion": "2024-11-05",
-                "capabilities": {},
-                "clientInfo": {"name": "onyx-7.3", "version": "7.3"},
-            },
-        )
-        self.notify("notifications/initialized", {})
-        return result if isinstance(result, dict) else {}
+    def __enter__(self) -> "McpClient":
+        self.store._turns.acquire()
+        try:
+            self._deadline = time.monotonic() + self.store.timeout
+            if self.manifest["kind"] == "mcp-stdio":
+                folder = self.store._plugin_dir(self.row["agent_id"], self.manifest["id"], self.row.get("source") or "catalog")
+                self._job = self.store.runner.start(folder, self.manifest["id"], ["-c", SERVER.format(entry=self.manifest["entry"])], bool(self.manifest.get("network")))
+            self.request(
+                "initialize",
+                {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "onyx", "version": "7.3"}},
+            )
+            self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        except BaseException:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        if self._job is not None:
+            self._job.close()
+        self.store._turns.release()
 
     def list_tools(self) -> list[dict[str, Any]]:
         result = self.request("tools/list", {})
-        tools = (result or {}).get("tools") if isinstance(result, dict) else []
-        return list(tools or [])
+        return list(result.get("tools") or [])
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        result = self.request("tools/call", {"name": name, "arguments": arguments})
-        return result if isinstance(result, dict) else {"result": result}
+        return self.request("tools/call", {"name": name, "arguments": arguments})
 
-    def request(self, method: str, params: dict[str, Any]) -> Any:
-        msg_id = self._next_id
+    def request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         self._next_id += 1
-        payload = {"jsonrpc": "2.0", "id": msg_id, "method": method, "params": params}
-        message = self._roundtrip(payload)
+        message = self._send({"jsonrpc": "2.0", "id": self._next_id, "method": method, "params": params})
+        while self._job is not None and message.get("id") != self._next_id:
+            # Известията на сървъра идват между отговорите и се прескачат.
+            message = self._read()
         if message.get("error"):
-            raise PluginError(str(message["error"]))
-        return message.get("result")
+            raise PluginError("разширението отказа заявката")
+        if not isinstance(message.get("result"), dict):
+            raise PluginError("разширението върна неочакван отговор")
+        return message["result"]
 
-    def notify(self, method: str, params: dict[str, Any]) -> None:
-        payload = {"jsonrpc": "2.0", "method": method, "params": params}
-        if self.manifest["kind"] == "mcp-stdio":
-            proc = self._ensure_proc()
-            assert proc.stdin is not None
-            proc.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
-            proc.stdin.flush()
+    def _send(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if self._job is not None:
+            self._job.send(json.dumps(payload, ensure_ascii=False))
+            return {}
+        data, headers = self.store._http("POST", self.manifest["url"], payload, self._session)
+        if session := {name.lower(): value for name, value in headers.items()}.get("mcp-session-id"):
+            self._session = {"Mcp-Session-Id": session}
+        return data if isinstance(data, dict) else {}
 
-    def close(self) -> None:
-        if self._proc is None:
-            return
-        with_suppress_kill(self._proc)
-        self._proc = None
-
-    def _roundtrip(self, payload: dict[str, Any]) -> dict[str, Any]:
-        if self.manifest["kind"] == "mcp-http":
-            url = str(self.manifest.get("url") or "")
-            assert_safe_url(url)
-            data = self.store._http("POST", url, json_body=payload)
-            if isinstance(data, dict) and data.get("jsonrpc") == "2.0":
-                return data
-            if isinstance(data, dict) and "result" in data:
-                return {"jsonrpc": "2.0", "id": payload["id"], "result": data["result"]}
-            raise PluginError("MCP HTTP върна неочакван отговор")
-        proc = self._ensure_proc()
-        assert proc.stdin is not None and proc.stdout is not None
-        proc.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
-        proc.stdin.flush()
-        line = proc.stdout.readline()
-        if not line:
-            err = proc.stderr.read() if proc.stderr else ""
-            raise PluginError(f"MCP stdio спря: {err[-300:]}")
+    def _read(self) -> dict[str, Any]:
         try:
-            message = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise PluginError("MCP stdio върна невалиден JSON") from exc
-        if not isinstance(message, dict):
-            raise PluginError("MCP stdio върна неочакван отговор")
-        return message
-
-    def _ensure_proc(self) -> subprocess.Popen[str]:
-        if self._proc is not None:
-            return self._proc
-        folder = self.store._plugin_dir(self.agent_id, self.manifest["id"])
-        command = [str(part) for part in (self.manifest.get("command") or ["python3", "server.py"])]
-        resolved = []
-        for index, part in enumerate(command):
-            if index == 0:
-                resolved.append(sys.executable if Path(part).name in {"python", "python3"} else part)
-                continue
-            candidate = (folder / part).resolve()
-            if candidate.is_file() and folder in candidate.parents:
-                resolved.append(str(candidate))
-            else:
-                resolved.append(part)
-        self._proc = subprocess.Popen(
-            resolved,
-            cwd=str(folder),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        return self._proc
-
-
-def with_suppress_kill(proc: subprocess.Popen[str]) -> None:
-    try:
-        if proc.stdin:
-            proc.stdin.close()
-        proc.terminate()
-        proc.wait(timeout=2)
-    except Exception:
-        proc.kill()
-
-
-def _parse_sse(text: str) -> dict[str, Any]:
-    last: dict[str, Any] = {}
-    for line in text.splitlines():
-        if not line.startswith("data:"):
-            continue
-        blob = line[5:].strip()
-        if not blob or blob == "[DONE]":
-            continue
-        try:
-            parsed = json.loads(blob)
+            message = json.loads(self._job.read_line(self._deadline))
         except json.JSONDecodeError:
-            continue
-        if isinstance(parsed, dict):
-            last = parsed
-    return last
+            return {}
+        return message if isinstance(message, dict) else {}
+
+
+def _parse_sse(text: str, wanted: Any) -> dict[str, Any]:
+    """The answer with our number in a stream of events, not simply the last event."""
+    for line in text.splitlines():
+        if line.startswith("data:"):
+            with suppress(json.JSONDecodeError):
+                message = json.loads(line[5:].strip())
+                if isinstance(message, dict) and (wanted is None or message.get("id") == wanted):
+                    return message
+    return {}

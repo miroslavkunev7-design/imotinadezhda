@@ -1,0 +1,25 @@
+{
+  "id": "property-costs",
+  "name": "Разходи при покупка на имот",
+  "description": "Смята нотариалната такса с ДДС, вписването и местния данък по цената и процента на общината.",
+  "kind": "mcp-stdio",
+  "version": "1.0.0",
+  "entry": "server.py",
+  "network": false,
+  "tools": [
+    {
+      "name": "purchase_costs",
+      "label": "Разходи при покупка",
+      "description": "Нотариална такса, вписване и местен данък в евро. Процента на местния данък го определя общината: питай човека, не го измисляй",
+      "parameters": {
+        "type": "object",
+        "required": ["price_eur", "local_tax_percent"],
+        "properties": {
+          "price_eur": {"type": "number", "label": "цена на имота в евро"},
+          "local_tax_percent": {"type": "number", "label": "процент на местния данък в общината (от 0,1 до 3)"},
+          "tax_value_eur": {"type": "number", "label": "данъчна оценка в евро"}
+        }
+      }
+    }
+  ]
+}

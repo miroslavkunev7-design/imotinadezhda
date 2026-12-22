@@ -190,6 +190,7 @@ class ChatEngine:
         learner: AutoLearner,
         watches: Any,
         notifications: Any,
+        safety: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -205,6 +206,7 @@ class ChatEngine:
         self.learner = learner
         self.watches = watches
         self.notifications = notifications
+        self.safety = safety
         self._warm: tuple[str, float] = ("", 0.0)
         # Разговор → незавършените му ходове по реда, в който са дошли.
         self._running: dict[str, dict[asyncio.Task[None], Turn]] = {}
@@ -310,6 +312,8 @@ class ChatEngine:
         turn.untrusted = bool(data)
         note = f"\n\n{DATA_MARK}\n{data[:TOOL_CHARS]}" if data else ""
         turn.history = [{"role": "user", "content": f"{prompt}{note}"}]
+        if await self._unsafe(turn):
+            return turn.reply
         await self._compose(turn, lambda _event: None)
         await self._learn(turn, lambda _event: None)
         return turn.reply
@@ -372,6 +376,10 @@ class ChatEngine:
 
     async def _answer(self, turn: Turn, emit: Emit) -> None:
         self._save(turn, "user", turn.message)
+        if await self._unsafe(turn):
+            emit({"token": turn.reply})
+            self._save(turn, "assistant", turn.reply)
+            return
         if (
             self._teach(turn)
             or await self._graphics_card(turn)
@@ -411,7 +419,29 @@ class ChatEngine:
             tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") in {"calculate_car_import", "calculate"}]
             turn.reply = next(iter(tables), "") or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
+        await self._safe_reply(turn, emit)
         self._report(turn, emit)
+
+    async def _unsafe(self, turn: Turn) -> bool:
+        """A request to do harm gets a short refusal, or care, before anything else is spent on it."""
+        if self.safety is None:
+            return False
+        found = await self.safety.read(turn.message, "input", turn.agent_id or None, str(turn.session_id or "") or None, turn.decision.model)
+        if found.allow:
+            return False
+        turn.reply = found.reply
+        # Без спомени и поуки от това съобщение.
+        turn.result["command"] = "safety"
+        return True
+
+    async def _safe_reply(self, turn: Turn, emit: Emit) -> None:
+        """The finished answer once more, by the rules alone: the model is not asked about its own words."""
+        if self.safety is None:
+            return
+        found = await self.safety.read(turn.reply, "output", turn.agent_id or None, str(turn.session_id or "") or None, ask=False)
+        if not found.allow:
+            turn.reply = turn.partial = found.reply
+            emit({"replace": turn.reply})
 
     async def _after(self, turn: Turn, emit: Emit) -> None:
         if turn.result.get("command"):
@@ -878,7 +908,7 @@ class ChatEngine:
             turn.history,
             mode=turn.mode,
             skills_block=skills_prompt(turn.skills) if turn.skills else "",
-            tools_block=self.tools.tools_prompt(turn.allowed, ROUTINE_BLOCKED if turn.routine else None),
+            tools_block=self.tools.tools_prompt(turn.allowed, ROUTINE_BLOCKED if turn.routine else None, turn.agent_id or None),
             agent_prompt=agent_prompt(turn.agent),
             agent_name=str((turn.agent or {}).get("name") or "Onyx 7.3"),
             teachings_block=teachings_prompt(turn.teachings),

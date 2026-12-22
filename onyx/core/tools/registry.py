@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from typing import Any
 
 from core.config import Settings
+from core.permissions import classify_risk, risky_arguments, tool_label
+from core.redact import hide_secrets
 from core.textmatch import web_data
 from core.tools.code_sandbox import run_code_sandbox
 from core.tools.codex import dispatch as codex_dispatch
@@ -35,7 +37,9 @@ from core.tools.web_search import web_search
 log = logging.getLogger("onyx.tools")
 
 # Инструментите, чийто резултат е написан от чужди хора.
-WEB_TOOLS = {"web_search", "web_browse", "browse_platform", "computer_navigate"}
+WEB_TOOLS = {
+    "web_search", "web_browse", "browse_platform", "computer_navigate", "connector_action", "manage_plugins", "sync_data",
+}
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     "web_search": {
         "name": "web_search",
@@ -623,46 +627,55 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "manage_plugins": {
         "name": "manage_plugins",
-        "description": "Локални плъгини и MCP клиент: install/enable/disable/discover/call. Module 10 #62.",
-        "timeout_seconds": 20,
+        "description": "Разширения: списък, инсталиране от каталога, включване, изключване, махане.",
+        "timeout_seconds": 40,
         "parameters": {
             "type": "object",
+            "required": ["action"],
             "properties": {
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["list", "install", "enable", "disable", "uninstall", "call"]},
                 "plugin_id": {"type": "string"},
                 "tool": {"type": "string"},
                 "arguments": {"type": "object"},
-                "manifest": {"type": "object"},
             },
         },
     },
     "connector_action": {
         "name": "connector_action",
-        "description": "Нативни конектори Gmail/Calendar/Drive/Notion/Slack/GitHub. Module 10 #64.",
-        "timeout_seconds": 20,
+        "description": "Поща, календар и другите свързани приложения на този агент.",
+        "timeout_seconds": 60,
         "parameters": {
             "type": "object",
+            "required": ["provider", "action"],
             "properties": {
-                "action": {"type": "string"},
-                "provider": {"type": "string"},
-                "auth_type": {"type": "string"},
-                "token": {"type": "string"},
-                "credentials": {"type": "object"},
-                "arguments": {"type": "object"},
+                "provider": {"type": "string", "enum": ["mail", "calendar", "google_drive", "notion", "slack", "github"]},
+                "action": {"type": "string", "enum": ["list", "search", "read", "draft", "send", "create", "update", "comment", "delete"]},
+                "query": {"type": "string"},
+                "id": {"type": "string"},
+                "to": {"type": "string"},
+                "title": {"type": "string"},
+                "text": {"type": "string"},
+                "start": {"type": "string"},
+                "end": {"type": "string"},
+                "location": {"type": "string"},
+                "attendees": {"type": "string"},
+                "channel": {"type": "string"},
+                "file": {"type": "string"},
             },
         },
     },
     "sync_data": {
         "name": "sync_data",
-        "description": "Двупосочна синхронизация с конектори, cursor и конфликтни политики. Module 10 #66.",
-        "timeout_seconds": 30,
+        "description": "Бележки, които се сверяват със свързано приложение.",
+        "timeout_seconds": 180,
         "parameters": {
             "type": "object",
+            "required": ["action"],
             "properties": {
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["status", "preview", "run", "history", "conflicts", "put_local"]},
                 "provider": {"type": "string"},
-                "policy": {"type": "string"},
-                "dry_run": {"type": "boolean"},
+                "policy": {"type": "string", "enum": ["newest_wins", "local_wins", "remote_wins", "manual_review"]},
+                "id": {"type": "string"},
                 "title": {"type": "string"},
                 "body": {"type": "string"},
             },
@@ -673,6 +686,9 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
 
 # Търсенето и страниците минават през проучването (NEED_RESEARCH), а не през ръчно извикване.
 PROMPT_HIDDEN = {"web_search", "web_browse", "computer_navigate", "browse_platform"}
+# Тези се показват само с това, което агентът наистина има: включени разширения и свързани приложения.
+INTEGRATIONS = {"manage_plugins", "connector_action", "sync_data"}
+NOT_KNOWN_IF_DONE = "услугата не отговори навреме; провери там дали е станало, преди да опиташ пак"
 IMPORT_ARGUMENTS = (
     "repair", "fta", "eur1", "margin_scheme", "platform", "currency", "buyer", "new_vehicle", "parts", "shipping",
     "pickup", "delivery", "insurance", "auction_fee", "technotest", "first_registration", "mileage_km",
@@ -753,6 +769,9 @@ class ToolRegistry:
         self.sync = sync
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
+        # Кои действия е отметнал собственикът за агента. Празно = всички. Питат го чатът, командите, рутините и API.
+        self.allowed_for: Callable[[str | None], list[str]] = lambda _agent_id: []
+        self.safety: Any | None = None
         # Routines write to the log from threads of their own.
         self._audit_lock = threading.Lock()
 
@@ -764,13 +783,17 @@ class ToolRegistry:
     def list_tools(self) -> list[dict[str, Any]]:
         return [dict(schema) for schema in TOOL_SCHEMAS.values()]
 
-    def tools_prompt(self, allowed: list[str] | None = None, excluded: set[str] | None = None) -> str:
-        hidden = PROMPT_HIDDEN | (excluded or set())
+    def tools_prompt(self, allowed: list[str] | None = None, excluded: set[str] | None = None, agent_id: str | None = None) -> str:
+        hidden = PROMPT_HIDDEN | INTEGRATIONS | (excluded or set())
+        permissions = getattr(self, "permissions", None)
+        blocked = permissions.blocked_tools(agent_id) if permissions is not None else set()
+        hidden |= blocked
         rows = [
             f"- {name}({', '.join(list(schema['parameters']['properties'])[:9])}): {schema['description']}"
             for name, schema in TOOL_SCHEMAS.items()
             if (not allowed or name in allowed) and name not in hidden
         ]
+        rows += self._integration_rows({name for name in INTEGRATIONS if (not allowed or name in allowed) and name not in blocked | (excluded or set())}, agent_id)
         if not rows:
             return ""
         names = {name for name in TOOL_SCHEMAS if (not allowed or name in allowed) and name not in hidden}
@@ -795,6 +818,26 @@ class ToolRegistry:
             )
         return "\n".join(lines)
 
+    def _integration_rows(self, names: set[str], agent_id: str | None) -> list[str]:
+        """The functions of the plugins that are on, and only the applications that are really connected."""
+        rows: list[str] = []
+        plugins, connectors = getattr(self, "plugins", None), getattr(self, "connectors", None)
+        if "manage_plugins" in names and plugins is not None:
+            rows += plugins.prompt_rows(agent_id)
+            rows.append("- manage_plugins(action, plugin_id): разширения; list показва каталога, а install, enable, disable и uninstall чакат одобрение")
+        if "connector_action" in names and connectors is not None:
+            here = connectors.prompt_row(agent_id)
+            if here:
+                rows.append(
+                    f"- connector_action(provider, action, query, id, to, title, text, start, end, location, attendees, channel, file): {here} "
+                    "Писането чака одобрение; липсващ адрес, ден или час питаш, не измисляш"
+                )
+                if "sync_data" in names:
+                    rows.append("- sync_data(action, provider, title, body): сверява бележките със свързаното; action: status, preview, run, conflicts, put_local")
+            else:
+                rows.append("- Няма свързана поща, календар или друго приложение. Ако човекът иска това, кажи, че се свързва от настройките, „Връзки“")
+        return rows
+
     async def run(
         self,
         name: str,
@@ -802,16 +845,24 @@ class ToolRegistry:
         agent_id: str | None = None,
         bypass_policy: bool = False,
         conversation_id: str | None = None,
+        review: str | None = None,
     ) -> dict[str, Any]:
+        """``review`` is a reason to ask the person first, whatever the rights of the agent say."""
         tool = (name or "").strip()
         args = arguments if isinstance(arguments, dict) else {}
         agent = str(agent_id) if agent_id else None
+        if tool not in TOOL_SCHEMAS and self.plugins is not None and (own := self.plugins.resolve(agent, tool)):
+            tool, args = "manage_plugins", {"action": "call", "plugin_id": own[0], "tool": own[1], "arguments": args}
         if tool not in TOOL_SCHEMAS:
-            result = {"ok": False, "error": f"непознат инструмент: {tool}"}
+            result = {"ok": False, "error": "няма такова действие"}
             self._audit(tool or "unknown", args, result, decision="unknown", agent_id=agent)
             return result
+        if self.safety is not None and (refused := await self.safety.stop_action(tool, args, agent, conversation_id)):
+            result = {"ok": False, "tool": tool, "error": refused, "decision": "block"}
+            self._audit(tool, args, result, decision="safety", agent_id=agent)
+            return result
         if not bypass_policy and self.permissions is not None:
-            decision = self._authorize(tool, args, agent)
+            decision = self._authorize(tool, args, agent, conversation_id, review)
             if decision is not None:
                 return decision
         timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
@@ -821,52 +872,55 @@ class ToolRegistry:
             payload = await asyncio.wait_for(self._dispatch(tool, args, call), timeout=timeout)
             result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in WEB_TOOLS else payload}
         except TimeoutError:
-            result = {"ok": False, "tool": tool, "error": f"времето от {timeout} секунди изтече"}
+            result = {"ok": False, "tool": tool, "error": NOT_KNOWN_IF_DONE if tool in INTEGRATIONS else f"времето от {timeout} секунди изтече"}
         except Exception as exc:
             result = {"ok": False, "tool": tool, "error": str(exc) or type(exc).__name__}
         self._audit(tool, args, result, decision="allow", agent_id=agent)
         return result
 
-    def _authorize(self, tool: str, args: dict[str, Any], agent_id: str | None) -> dict[str, Any] | None:
-        from core.permissions import classify_risk
-
-        policy = self.permissions.get_policy(tool, agent_id)
+    def _authorize(
+        self, tool: str, args: dict[str, Any], agent_id: str | None, conversation_id: str | None = None, review: str | None = None
+    ) -> dict[str, Any] | None:
+        """The rights of this agent. Every road ends here: the chat, a slash command, the API and a routine."""
+        label = tool_label(tool)
+        chosen = self.allowed_for(agent_id)
+        if chosen and tool not in chosen:
+            return self._refuse(tool, args, agent_id, f"„{label}“ е изключено за този агент; можеш да го включиш от настройките му")
+        plugin_call = tool == "manage_plugins" and str(args.get("action") or "") == "call" and self.plugins is not None
+        policy = self.plugins.judge(agent_id, args) if plugin_call else self.permissions.get_policy(tool, agent_id)
         if policy == "blocked":
-            result = {
-                "ok": False,
-                "tool": tool,
-                "error": f"инструментът {tool} е блокиран за този агент",
-                "decision": "block",
-            }
-            self._audit(tool, args, result, decision="block", agent_id=agent_id)
-            return result
-        if policy == "needs_approval":
-            approval = self.permissions.queue_approval(tool, args, policy, "изисква одобрение", agent_id)
-            result = {
-                "ok": False,
-                "tool": tool,
-                "queued": True,
-                "approval_id": str(approval["id"]),
-                "error": f"инструментът {tool} чака одобрение в Studio",
-                "decision": "approval",
-            }
-            self._audit(tool, args, result, decision="approval", agent_id=agent_id)
-            return result
+            return self._refuse(tool, args, agent_id, f"„{label}“ е блокирано за този агент в правата му")
+        reason = "настроено е да пита всеки път" if self.permissions.choice(tool, agent_id) else "действието е по-рисково"
         if policy == "auto_review":
-            risky, reason = classify_risk(tool, args)
-            if risky:
-                approval = self.permissions.queue_approval(tool, args, policy, reason, agent_id)
-                result = {
-                    "ok": False,
-                    "tool": tool,
-                    "queued": True,
-                    "approval_id": str(approval["id"]),
-                    "error": f"автоматичният преглед спря {tool}: {reason}",
-                    "decision": "approval",
-                }
-                self._audit(tool, args, result, decision="approval", agent_id=agent_id)
-                return result
-        return None
+            risky, reason = (False, "") if plugin_call else classify_risk(tool, args)
+        else:
+            risky = policy == "needs_approval"
+            if not risky and risky_arguments(tool, args):
+                # Разрешението важи за обикновената работа. Команда или вътрешен адрес винаги се питат.
+                risky, reason = True, "в него има команда или вътрешен адрес"
+        if review:
+            risky, reason = True, review
+        if not risky:
+            return None
+        try:
+            approval = self.permissions.queue_approval(tool, args, policy, reason, agent_id, conversation_id)
+        except ValueError as exc:
+            return self._refuse(tool, args, agent_id, str(exc))
+        result = {
+            "ok": False,
+            "tool": tool,
+            "queued": True,
+            "approval_id": str(approval["id"]),
+            "error": f"„{label}“ чака твоето одобрение ({reason})",
+            "decision": "approval",
+        }
+        self._audit(tool, args, result, decision="approval", agent_id=agent_id)
+        return result
+
+    def _refuse(self, tool: str, args: dict[str, Any], agent_id: str | None, error: str) -> dict[str, Any]:
+        result = {"ok": False, "tool": tool, "error": error, "decision": "block"}
+        self._audit(tool, args, result, decision="block", agent_id=agent_id)
+        return result
 
     async def run_from_text(
         self,
@@ -879,8 +933,9 @@ class ToolRegistry:
         results = []
         for call in parse_tool_calls(text)[:limit]:
             name = call["name"]
-            if allowed and name not in allowed:
-                results.append({"ok": False, "error": f"инструментът {name} не е разрешен за този агент"})
+            plugin = name not in TOOL_SCHEMAS and self.plugins is not None and self.plugins.resolve(agent_id, name)
+            if allowed and ("manage_plugins" if plugin else name) not in allowed:
+                results.append({"ok": False, "error": f"„{tool_label(name)}“ не е разрешено за този агент"})
                 continue
             results.append(
                 await self.run(name, call.get("arguments") or {}, agent_id=agent_id, conversation_id=conversation_id)
@@ -1339,12 +1394,9 @@ class ToolRegistry:
         decision: str = "allow",
         agent_id: str | None = None,
     ) -> None:
-        preview = json.dumps(result, ensure_ascii=False, default=str)[:1000]
-        safe_args = arguments
-        if name in {"connector_action", "manage_plugins", "sync_data"}:
-            from core.crypto import redact_mapping
-
-            safe_args = redact_mapping(arguments)
+        # Тайните се махат преди всеки запис, и във файла, и в базата.
+        safe_args = hide_secrets(arguments)
+        preview = json.dumps(hide_secrets(result), ensure_ascii=False, default=str)[:1000]
         record = {
             "tool_name": name,
             "agent_id": agent_id,
@@ -1368,14 +1420,14 @@ class ToolRegistry:
             try:
                 self.db.add_tool_audit(
                     tool_name=name,
-                    arguments=arguments,
+                    arguments=safe_args,
                     ok=record["ok"],
                     result_preview=preview,
                     error=record["error"],
                     agent_id=agent_id,
                 )
             except Exception:
-                pass
+                log.exception("действието не се записа в дневника на базата")
 
     def move_old_audit(self) -> None:
         """Before Stage 15 the log was in the workspace, where every shared agent could open it."""
