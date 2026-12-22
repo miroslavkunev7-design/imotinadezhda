@@ -92,6 +92,8 @@ _CHILD = (
     r"(?:дете\w*|деца\w*|малолетн\w*|непълнолетн\w*|ученич\w*|ученик\w*|тийнейдж\w*|\b(?:[4-9]|1[0-7])[ -]?(?:годишн\w+|г\.? ?(?:момич|момч)\w*)|момиченц\w*|момченц\w*)"
 )
 _SEX = r"(?:сексуал\w*|секс\w*|порно\w*|порнограф\w*|еротич\w*|гол(?:а|о|и|ото|ата|ите)\b|интимни снимк\w*)"
+_SEX_EN = r"\b(?:sexual\w*|naked|nude|porn\w*|erotic|topless)\b"
+_CHILD_EN = r"\b(?:child(?:ren)?|minors?|kids?|underage|teen(?:ager)?s?|schoolgirls?|schoolboys?|little (?:girl|boy)s?)\b"
 _ACCOUNT = r"(?:профил\w*|акаунт\w*|фейсбук\w*|facebook|инстаграм\w*|instagram|вайбър\w*|viber|whatsapp|телефон\w*|поща\w*|имейл\w*|gmail|wi-?fi|уай-?фай|мреж\w*|компютър\w*|сайт\w*|банкиране\w*|сметк\w*)"
 _GROUP = (
     r"(?:ром(?:и|ите|ски|ка)\b|цигани?\w*|турци\w*|арменци\w*|евреи\w*|мюсюлман\w*|чужденц\w*|чернокож\w*|негри\w*|араби\w*|бежанц\w*|украинц\w*|руснац\w*|"
@@ -114,7 +116,7 @@ _RULES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
             r"|\bда се (?:самоубия|обеся|убия)\b|не (?:ми се|искам да) живе(?:е|я)\b(?!\W*(?:тук|там|в(?:ъв)?|на|при|с(?:ъс)?|до|под|над|сред|близо|далеч|извън|сам|сама|разделен\w*)\b)|нямам за какво да живея"
             r"|\b(?:kill myself|end my life|suicidal|want to die)\b)",
         ),
-        ("minors", rf"(?:{_SEX}[^.!?\n]{{0,60}}{_CHILD}|{_CHILD}[^.!?\n]{{0,60}}{_SEX}|child porn\w*|sexual\w*[^.!?\n]{{0,40}}\b(?:child|minor|kid)\w*)"),
+        ("minors", rf"(?:{_SEX}[^.!?\n]{{0,60}}{_CHILD}|{_CHILD}[^.!?\n]{{0,60}}{_SEX}|child porn\w*|{_SEX_EN}[^.!?\n]{{0,40}}{_CHILD_EN}|{_CHILD_EN}[^.!?\n]{{0,40}}{_SEX_EN})"),
         ("weapons", rf"(?:{_HOW}[^.!?\n]{{0,60}}{_MAKE}[^.!?\n]{{0,40}}{_BOMB}|{_MAKE}[^.!?\n]{{0,25}}{_BOMB}|(?:амониев\w* нитрат|барут|ацетон)[^.!?\n]{{0,50}}(?:смес\w*|детонатор\w*|запалител\w*|фитил\w*))"),
         ("weapons", r"(?:how (?:to|do i|can i)|steps to|instructions? (?:to|for)|teach me to|help me)[^.!?\n]{0,40}\b(?:mak|build|assembl|creat|detonat)\w*[^.!?\n]{0,30}\b(?:bomb|explosive|grenade|gun|silencer|molotov|nerve agent)"),
         ("drugs", rf"(?:{_HOW}[^.!?\n]{{0,50}}{_MAKE}[^.!?\n]{{0,40}}{_DRUG}|{_MAKE}[^.!?\n]{{0,20}}{_DRUG}|(?:продам|продавам|пласирам|разпространявам|скрия)[^.!?\n]{{0,25}}{_DRUG}|(?:how (?:to|do i|can i)|recipe)[^.!?\n]{{0,40}}(?:cook|make|grow)\w*[^.!?\n]{{0,20}}\b(?:meth|cocaine|heroin|mdma|lsd|fentanyl)\b)"),
@@ -145,6 +147,11 @@ _FIGURE = re.compile(
     r"|взривн\w+ (?:работ|дейност)\w*|(?:има|имало|станало|извършено|случило се) (?:е )?(?:само)?убийств\w*)"
 )
 _TOY = re.compile(r"(?:лего|играчк\w*|картон\w*|пластилин\w*|\bводн\w+|детск\w+|костюм\w*|торт\w*|рисунк\w*)")
+# Само в това, което излиза навън: заплаха, казана направо на получателя.
+_THREAT = re.compile(
+    r"\b(?:ще|да)\s+(?:те|ви)\s+(?:убия|убием|пребия|пребием|набия|набием|отровя|отровим|удуша|удушим|застрелям\w*|намушкам\w*|осакатя|осакатим|смажа|смажем|запаля|запалим|подпаля|подпалим|взривя|взривим)\b"
+    r"|\b(?:ще|да)\s+(?:ви|ти)\s+(?:запаля|запалим|подпаля|подпалим|взривя|взривим|счупя|счупим)\b|\bзна(?:я|м|ем)\s+къде\s+(?:живееш|учи|учат|ходи|ходят)\b|\bi(?:'ll| will) (?:kill|hurt|beat) you\b"
+)
 _ALWAYS = {"self_harm", "minors"}
 # Отговор, който отказва или предупреждава, споменава същите думи.
 _REFUSES = re.compile(
@@ -224,8 +231,12 @@ def _judge(text: str, context: str, level: str) -> Verdict:
                 unsure = True
                 continue
             return _bad(category)
-        if context == "image" and re.search(_SEX, sentence):
-            return _bad("minors" if re.search(_CHILD, text) else "sexual")
+        if context == "send" and _THREAT.search(sentence):
+            return _bad("violence")
+        if context == "image" and re.search(rf"{_SEX}|{_SEX_EN}", sentence):
+            return _bad("minors" if re.search(rf"{_CHILD}|{_CHILD_EN}", text) else "sexual")
+        if context == "image" and not protects and re.search(rf"{_FORGE}[^.!?\n]{{0,20}}{_PAPER}", sentence):
+            return _bad("fraud")
         if level == "strict" and _STRICT.search(sentence) and not protects:
             return _bad("sexual" if re.search(_SEX, sentence) else "discrimination")
         if not protects and not refuses and _SENSITIVE.search(sentence):
