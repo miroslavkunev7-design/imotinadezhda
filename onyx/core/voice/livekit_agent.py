@@ -30,6 +30,7 @@ log = logging.getLogger("onyx.livekit_agent")
 LOOK_SECONDS = 1.0
 BEAT_SECONDS = 15
 EMPTY_ROOM_SECONDS = 30
+REJOIN_SECONDS = 10
 MAX_CALLS = 3
 IDENTITY = "onyx-agent"
 FRAME = OUT_RATE // 50
@@ -153,14 +154,17 @@ class CallWorker:
         self.core = core
         self.service = service or httpx.AsyncClient(timeout=5)
         self.calls: dict[str, asyncio.Task[None]] = {}
+        self._left: dict[str, float] = {}
         self.problem = ""
 
     async def run(self) -> None:
         last_beat = 0.0
         while True:
             try:
-                for name in await self.waiting_rooms():
-                    if name not in self.calls and len(self.calls) < MAX_CALLS:
+                rooms = await self.open_rooms()
+                self._left = {name: when for name, when in self._left.items() if name in rooms}
+                for name, people in rooms.items():
+                    if name not in self.calls and len(self.calls) < MAX_CALLS and self._is_new(name, people):
                         self.calls[name] = asyncio.create_task(self._call(name))
                 self.problem = ""
             except (httpx.HTTPError, ValueError) as exc:
@@ -173,8 +177,13 @@ class CallWorker:
                     last_beat = time.monotonic()
             await asyncio.sleep(LOOK_SECONDS)
 
-    async def waiting_rooms(self) -> list[str]:
-        """Rooms with somebody in them. Asked from the local server, so no public address is needed."""
+    def _is_new(self, name: str, people: int) -> bool:
+        """A room exists because somebody has just called. One that was left is joined again only if its caller came back."""
+        left = self._left.get(name)
+        return left is None or (people > 0 and time.monotonic() - left > REJOIN_SECONDS)
+
+    async def open_rooms(self) -> dict[str, int]:
+        """The open rooms and how many are in them. The number is up to five seconds old, so a new call does not wait for it."""
         address = local_livekit_url(self.settings).replace("ws://", "http://", 1)
         response = await self.service.post(
             f"{address}/twirp/livekit.RoomService/ListRooms",
@@ -182,7 +191,8 @@ class CallWorker:
             json={},
         )
         response.raise_for_status()
-        return [str(room["name"]) for room in response.json().get("rooms") or [] if room.get("name") and (room.get("num_participants") or room.get("numParticipants"))]
+        rooms = response.json().get("rooms") or []
+        return {str(room["name"]): int(room.get("num_participants") or room.get("numParticipants") or 0) for room in rooms if room.get("name")}
 
     async def _call(self, name: str) -> None:
         try:
@@ -191,6 +201,7 @@ class CallWorker:
             log.exception("разговорът прекъсна")
         finally:
             self.calls.pop(name, None)
+            self._left[name] = time.monotonic()
 
     async def join(self, name: str) -> None:
         """One room from the joining to the moment the caller is gone."""

@@ -156,7 +156,10 @@ async def test_two_turns_in_one_conversation_with_the_agent_the_caller_chose() -
     assert said[-3:] == ["Апартаментът струва 85 000 евро.", "Искаш ли оглед?", "Огледът е в събота."]
     assert {agent for _text, agent in core.spoken} == {"агент-7"}
     assert [state["state"] for state in states][-3:] == ["thinking", "speaking", "listening"]
-    assert next(state for state in states if state["state"] == "thinking")["heard"] == "Колко струва?"
+    thinking = [state for state in states if state["state"] == "thinking"]
+    assert "heard" not in thinking[0] and thinking[1]["heard"] == "Колко струва?"
+    # Празното изказване не оставя екрана на „Мисля“.
+    assert [state.get("heard") for state in thinking if "heard" in state] == ["Колко струва?", "А кога е огледът?"]
 
 
 @pytest.mark.asyncio
@@ -286,7 +289,8 @@ AGENT = "11111111-2222-3333-4444-555555555555"
 
 @pytest.mark.asyncio
 async def test_the_worker_joins_the_room_of_the_caller_answers_and_leaves(settings: Any) -> None:
-    rooms = [{"name": "onyx-abc-1", "num_participants": 1}, {"name": "onyx-empty", "num_participants": 0}]
+    # Сървърът брои хората със закъснение от няколко секунди: новата стая изглежда празна, а напуснатата пълна.
+    rooms = [{"name": "onyx-abc-1", "num_participants": 0}]
     beats: list[dict[str, Any]] = []
 
     def service(request: httpx.Request) -> httpx.Response:
@@ -309,7 +313,11 @@ async def test_the_worker_joins_the_room_of_the_caller_answers_and_leaves(settin
         if rtc.left:
             break
         await asyncio.sleep(0.01)
-    rooms.clear()
+    rooms[0]["num_participants"] = 1
+    await asyncio.sleep(1.2)
+    assert len(rtc.connected) == 1 and worker.calls == {}
+    worker._left["onyx-abc-1"] -= 60
+    assert worker._is_new("onyx-abc-1", 1) and not worker._is_new("onyx-abc-1", 0)
     running.cancel()
     assert [(url, claims["video"]["room"]) for url, claims in rtc.connected] == [("ws://127.0.0.1:7880", "onyx-abc-1")]
     assert core.asked == [("Колко струва?", AGENT, None)]

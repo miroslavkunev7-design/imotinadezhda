@@ -110,6 +110,7 @@ class Call:
                     if isinstance(event, str) and event == STARTED:
                         if self._speaking:
                             await self._hush()
+                            await self._state("listening")
                     else:
                         self._heard.put_nowait(to_wav(event))
         finally:
@@ -121,6 +122,10 @@ class Call:
     async def _read(self) -> None:
         while True:
             wav = await self._heard.get()
+            idle = self._answering is None or self._answering.done()
+            if idle:
+                # Разпознаването отнема секунди. Човекът вижда, че е чут, още преди думите да са готови.
+                await self._state("thinking")
             try:
                 text = await self.core.hear(wav)
             except Exception:  # noqa: BLE001 - едно неразбрано изказване не прекъсва разговора
@@ -129,6 +134,8 @@ class Call:
                 self._answering = asyncio.create_task(self._say_once(TROUBLE))
                 continue
             if not text:
+                if idle:
+                    await self._state("listening")
                 continue
             # Човекът каза нещо ново: старият отговор вече не му трябва.
             await self._hush()

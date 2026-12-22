@@ -22,7 +22,7 @@ def public_livekit_url(settings: Settings) -> str:
         return settings.onyx_livekit_url
     if settings.onyx_domain:
         return f"wss://{settings.onyx_domain}/livekit"
-    return "ws://127.0.0.1:7880"
+    return local_livekit_url(settings)
 
 
 def local_livekit_url(settings: Settings) -> str:
