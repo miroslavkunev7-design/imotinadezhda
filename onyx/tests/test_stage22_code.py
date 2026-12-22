@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from core.config import Settings
 from core.tools import code_sandbox, codex
 from core.tools.code_sandbox import SandboxError, run_code_sandbox
-from core.tools.code_text import code_blocks, read_error, without_blocks
+from core.tools.code_text import code_blocks, read_error, short_error, without_blocks
 from core.tools.coding import CodingError, compute_math, debug_code, execute_code, generate_code
 from core.tools.registry import ToolRegistry
 from tests.code_runner import LocalRunner, no_docker
@@ -438,3 +438,22 @@ def test_run_results_carry_no_server_details(own: Settings) -> None:
     result = asyncio.run(ToolRegistry(own, sandbox_runner=LocalRunner()).run("execute_code", {"code": "import sys; print(sys.argv[0]); x"}))
     assert str(own.onyx_workspace_dir) not in json.dumps(result, ensure_ascii=False)
     assert "command" not in result["result"] and "workdir" not in result["result"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "said"),
+    [
+        ("Traceback (most recent call last):\n  File \"/work/main.py\", line 1, in <module>\nZeroDivisionError: division by zero", "деление на нула (ZeroDivisionError, ред 1)"),
+        ("NameError: name 'x' is not defined", "използва се името „x“, което не е зададено (NameError)"),
+        ("TypeError: unsupported operand type(s) for +: 'int' and 'str'", "действието + не може да се извърши между int и str (TypeError)"),
+        ("SyntaxError: '(' was never closed (ред 3)", "скобата „(“ не е затворена (SyntaxError, ред 3)"),
+        ("CustomError: нещо свое", "CustomError: нещо свое"),
+    ],
+)
+def test_an_error_is_told_in_bulgarian_with_its_name(raw: str, said: str) -> None:
+    assert short_error(raw) == said
+
+
+def test_a_script_may_write_into_an_output_folder(own: Settings) -> None:
+    result = run_code_sandbox(own, "open('output/x.txt', 'w').write('1')", runner=LocalRunner())
+    assert result["returncode"] == 0 and [row["name"] for row in result["files"]] == ["x.txt"]

@@ -866,3 +866,24 @@ def one_date(value: Any) -> date | None:
     except ValueError:
         return None
     return None
+
+
+def describe_file(settings: Settings, path: str) -> str:
+    """How a script has to open this file: the place, the kind, the separator and the columns as they really are."""
+    source = workspace_file(settings, path)
+    with source.open("rb") as handle:
+        start = handle.read(200_000)
+    place = f"input/{source.name}"
+    if start.startswith((b"PK", b"\xd0\xcf\x11\xe0")) or source.suffix.lower() == ".json":
+        table = load_table(settings, path)
+        shown = ", ".join(f"{column.name} ({_shown(next((cell for cell in column.raw if cell not in (None, '')), ''))})" for column in table.columns[:20])
+        return f"Файл {place} ({'JSON' if source.suffix.lower() == '.json' else 'Excel'}). Колони с пример: {shown}."
+    encoding = "utf-16" if start.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    try:
+        # Отрязаният последен знак не е грешка в кодирането.
+        start.rsplit(b"\n", 1)[0].decode(encoding)
+    except UnicodeDecodeError:
+        encoding = "cp1251"
+    text = start.decode(encoding, "replace")
+    lines = [line for line in text.splitlines() if line.strip()][:3]
+    return f"Файл {place}: текст с кодиране {encoding} и разделител {_delimiter(text)!r}. Първите редове:\n" + "\n".join(line[:300] for line in lines)

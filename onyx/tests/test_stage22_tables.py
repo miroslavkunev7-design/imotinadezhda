@@ -205,7 +205,7 @@ TIED = [1, 2, 2, 3, 4, 5, 5, 6, 7, 90], [4, 5, 6, 7, 8, 9, 9, 10, 11, 12]
 
 
 def test_the_methods_match_scipy() -> None:
-    near = lambda value: pytest.approx(value, rel=1e-9)  # noqa: E731
+    near = lambda value: pytest.approx(value, rel=1e-9)
     assert pearson(X, Y) == near(0.9860115152377457) and stat.correlation_p(pearson(X, Y), 10) == near(1.6472209423839648e-07)
     rho = pearson(stat.ranks(X), stat.ranks(Y))
     assert rho == near(0.9636363636363635) and stat.correlation_p(rho, 10) == near(7.3209748095299185e-06)

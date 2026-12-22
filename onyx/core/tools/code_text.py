@@ -47,6 +47,39 @@ _LAST = re.compile(r"(?m)^(?P<kind>[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interr
 _MISSING = re.compile(r"(?:ModuleNotFoundError|ImportError): No module named '([\w.]+)'")
 
 
+# Най-честите грешки на Python, казани на български. Непознатата остава с оригиналния си текст.
+_MEANING = (
+    (r"^ZeroDivisionError", "деление на нула"),
+    (r"^NameError: name '([^']+)'", "използва се името „{}“, което не е зададено"),
+    (r"^UnboundLocalError: .*?'([^']+)'", "използва се „{}“, преди да получи стойност"),
+    (r"^ModuleNotFoundError: No module named '([^']+)'", "липсва пакетът „{}“"),
+    (r"^ImportError", "нещо не може да се вземе от пакет"),
+    (r"^KeyError: (.+)", "няма ключ {}"),
+    (r"^IndexError", "търси се място извън списъка"),
+    (r"^AttributeError: '([^']+)' object has no attribute '([^']+)'", "типът {} няма „{}“"),
+    (r"^TypeError: unsupported operand type\(s\) for ([^:]+): '([^']+)' and '([^']+)'", "действието {} не може да се извърши между {} и {}"),
+    (r"^TypeError: can only concatenate str", "към текст може да се добави само текст"),
+    (r"^TypeError: '([^']+)' object is not (?:callable|iterable|subscriptable)", "типът {} не може да се ползва по този начин"),
+    (r"^TypeError: .*(?:missing \d+ required|takes .* argument|unexpected keyword)", "функцията е извикана с грешен брой или вид стойности"),
+    (r"^ValueError: could not convert string to float: (.+)", "текстът {} не е число"),
+    (r"^ValueError: invalid literal for int\(\) with base \d+: (.+)", "текстът {} не е цяло число"),
+    (r"^FileNotFoundError: .*?: (.+)", "няма файл {}"),
+    (r"^PermissionError", "няма право да пипа този файл"),
+    (r"^UnicodeDecodeError", "файлът е записан с друго кодиране"),
+    (r"^RecursionError", "функцията вика себе си безкрайно"),
+    (r"^MemoryError", "паметта не стигна"),
+    (r"^EOFError", "програмата чака въвеждане, а тук няма кой да пише"),
+    (r"^AssertionError: (.+)", "проверката не мина: {}"),
+    (r"^AssertionError", "проверката не мина"),
+    (r"^SyntaxError: '?(.)'? was never closed", "скобата „{}“ не е затворена"),
+    (r"^SyntaxError: unterminated string", "текстът в кавички не е затворен"),
+    (r"^SyntaxError: expected ':'", "липсва двоеточие"),
+    (r"^SyntaxError: (?!.*[а-я]{3})", "кодът не е написан правилно"),
+    (r"^(?:IndentationError|TabError)", "отстъпът на редовете не е правилен"),
+    (r"^JSONDecodeError", "това не е правилен JSON"),
+)
+
+
 def language_name(value: str | None, default: str = "python") -> str:
     name = (value or "").strip().lower()
     return ALIASES.get(name, name) or default
@@ -156,12 +189,17 @@ def read_error(text: str, code: str = "") -> dict[str, Any]:
 
 
 def short_error(text: str) -> str:
-    """One line for the answer: „TypeError: … (ред 1)“."""
+    """One line for a person: „деление на нула (ZeroDivisionError, ред 1)“. The name stays: with it people search."""
     found = read_error(text)
     if not found["type"]:
         return found["message"]
-    line = f" (ред {found['line']})" if found["line"] and "(ред" not in found["message"] else ""
-    return f"{found['type']}: {found['message']}".rstrip(": ") + line
+    message = found["message"]
+    place = f", ред {found['line']}" if found["line"] else ""
+    said = next((words.format(*match.groups()) for pattern, words in _MEANING if (match := re.search(pattern, f"{found['type']}: {message}"))), "")
+    if said:
+        return f"{said} ({found['type']}{place})"
+    message = re.sub(r"\s*\(ред \d+\)$", "", message)
+    return f"{found['type']}: {message}".rstrip(": ") + (f" (ред {found['line']})" if found["line"] else "")
 
 
 def unified(before: str, after: str, name: str = "", limit: int = 80_000) -> str:

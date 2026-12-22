@@ -218,6 +218,8 @@ def run_code_sandbox(
         script = "main.py" if lang == "python" else "main.sh"
         (run_dir / script).write_text(source, encoding="utf-8")
         brought = _bring(settings, files or [], run_dir)
+        # Моделите пишат ту тук, ту до скрипта; и двете места стигат до човека.
+        _folder(run_dir / "output")
         before = _snapshot(run_dir)
         program = ["python" if lang == "python" else "bash", f"/work/{script}"]
         seconds = max(1, min(int(timeout or RUN_SECONDS), RUN_SECONDS))

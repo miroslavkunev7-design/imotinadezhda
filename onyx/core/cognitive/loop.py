@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from core.auto_learn import outside_query, private_free
+from core.domain.code_intent import fill_arguments
 from core.llm import MATERIAL
 from core.reasoning import reflect_material
 from core.tools.registry import parse_tool_calls
@@ -31,6 +32,8 @@ def tool_lines(text: str, excluded: set[str] | None = None, said: list[str] | No
             if not query:
                 continue
             call = {**call, "arguments": {**arguments, "query": query}}
+        elif isinstance(call.get("arguments"), dict):
+            call = {**call, "arguments": fill_arguments(str(call["name"]), call["arguments"], said or [])}
         calls.append(call)
     return "\n".join(f"TOOL_CALL {json.dumps(call, ensure_ascii=False)}" for call in calls)
 
