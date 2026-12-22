@@ -479,3 +479,25 @@ sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-bul
 ollama pull qwen2.5vl:7b
 ollama create onyx:vision -f onyx/modelfiles/onyx-vision.Modelfile
 ```
+
+## Stage 21 — Module 10 интеграции и сигурност (Onyx 7.3)
+
+Stage 21 завършва Module 10: локални плъгини и MCP клиент (#62), нативни конектори (#64) и двупосочна синхронизация (#66). Запазени са API (#63), външни действия (#65), права (#67), безопасност (#68) и sandbox (#69). Няма n8n, Zapier/Make и няма външни LLM API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/plugins.py` | регистър, манифести, MCP JSON-RPC stdio/HTTP |
+| `onyx/core/connectors.py` | Gmail, Calendar, Drive, Notion, Slack, GitHub |
+| `onyx/core/data_sync.py` | cursor, hash, конфликтни политики, dry-run |
+| `onyx/core/crypto.py` | Fernet за токени |
+| `onyx/core/migrations/012_integrations.sql` | огледални таблици |
+| Studio екран „Интеграции“ | Плъгини / MCP, Конектори, Синхронизация |
+
+API: `/api/plugins`, `/api/connectors`, `/api/sync`. Инструменти: `manage_plugins`, `connector_action`, `sync_data`.
+
+```bash
+sudo bash onyx/scripts/stage21-integrations-setup.sh
+# задължително на VPS:
+# ONYX_CONNECTOR_KEY=дълъг-случаен-ключ
+# или файл /opt/onyx/ops/connector.key с права 600
+```

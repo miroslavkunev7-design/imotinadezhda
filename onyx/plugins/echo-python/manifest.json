@@ -1,0 +1,15 @@
+{
+  "id": "echo-python",
+  "name": "Локално ехо",
+  "kind": "python",
+  "version": "1.0.0",
+  "entry": "plugin.py",
+  "permissions": ["echo"],
+  "tools": [
+    {
+      "name": "echo",
+      "description": "Връща подадения текст без мрежа.",
+      "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}}
+    }
+  ]
+}

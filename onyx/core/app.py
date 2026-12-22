@@ -52,6 +52,9 @@ from core.permissions import PRESETS, PermissionStore
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, skill_registry
 from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
 from core.canvas import CanvasError, CanvasStore
+from core.connectors import ConnectorError, ConnectorStore
+from core.data_sync import SyncEngine, SyncError
+from core.plugins import PluginError, PluginStore
 from core.teachings import TeachingStore
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
@@ -201,6 +204,60 @@ class CanvasWriteRequest(BaseModel):
     content: str = ""
     kind: str = "markdown"
     conversation_id: UUID | None = None
+    agent_id: UUID | None = None
+
+
+class PluginInstallRequest(BaseModel):
+    plugin_id: str | None = None
+    manifest: dict[str, Any] | None = None
+    agent_id: UUID | None = None
+
+
+class PluginCallRequest(BaseModel):
+    tool: str = Field(min_length=1)
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    agent_id: UUID | None = None
+
+
+class ConnectorConnectRequest(BaseModel):
+    provider: str = Field(min_length=1)
+    auth_type: str = "pat"
+    token: str | None = None
+    credentials: dict[str, Any] = Field(default_factory=dict)
+    account_label: str | None = None
+    agent_id: UUID | None = None
+
+
+class ConnectorActionRequest(BaseModel):
+    action: str = "list"
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    agent_id: UUID | None = None
+
+
+class SyncRunRequest(BaseModel):
+    provider: str = Field(min_length=1)
+    policy: str | None = None
+    dry_run: bool = False
+    agent_id: UUID | None = None
+
+
+class SyncConfigRequest(BaseModel):
+    provider: str = Field(min_length=1)
+    policy: str | None = None
+    schedule_seconds: int | None = None
+    agent_id: UUID | None = None
+
+
+class SyncLocalRequest(BaseModel):
+    title: str = "Бележка"
+    body: str = ""
+    kind: str = "note"
+    id: str | None = None
+    agent_id: UUID | None = None
+
+
+class SyncResolveRequest(BaseModel):
+    winner: str = Field(min_length=1)
     agent_id: UUID | None = None
 
 
@@ -392,6 +449,12 @@ def create_app(
     tools.settings_for = files_of
     canvas = CanvasStore(lambda agent_id: files_of(agent_id).onyx_workspace_dir)
     tools.canvas = canvas
+    plugins = PluginStore(settings, lambda agent_id: files_of(agent_id).onyx_workspace_dir, permissions=permissions)
+    connectors = ConnectorStore(settings, lambda agent_id: files_of(agent_id).onyx_workspace_dir)
+    sync = SyncEngine(connectors, lambda agent_id: files_of(agent_id).onyx_workspace_dir)
+    tools.plugins = plugins
+    tools.connectors = connectors
+    tools.sync = sync
     learner = AutoLearner(settings, LearnedStore(db), llm, embeddings, tools)
     engine = ChatEngine(
         settings=settings,
@@ -454,6 +517,9 @@ def create_app(
         await asyncio.to_thread(tools.move_old_audit)
         if start_scheduler:
             automation_engine.start()
+            if automation_engine.scheduler is not None:
+                sync.attach_scheduler(automation_engine.scheduler)
+                sync.restore_schedules([str(agent["id"]) for agent in agent_store.list_agents()] or [None])
         reaper = asyncio.create_task(close_idle_browsers())
         engine.background(engine.warm())
         try:
@@ -497,6 +563,9 @@ def create_app(
     app.state.proposals = proposals
     app.state.visual_cards = visual_cards
     app.state.canvas = canvas
+    app.state.plugins = plugins
+    app.state.connectors = connectors
+    app.state.sync = sync
     app.state.teachings = teachings
     app.state.watches = watches
     app.state.computer = computer
@@ -1632,6 +1701,160 @@ def create_app(
         if not canvas.delete(doc_id, own):
             raise HTTPException(status_code=404, detail="документът не е намерен")
         return {"ok": True, "deleted": doc_id}
+
+    def _integrations_error(exc: Exception) -> HTTPException:
+        return HTTPException(status_code=400, detail=str(exc))
+
+    @app.get("/api/plugins", dependencies=[Depends(require_auth)])
+    async def list_plugins(agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        return {"ok": True, "plugins": plugins.list_plugins(own), "catalog": plugins.catalog()}
+
+    @app.post("/api/plugins/install", dependencies=[Depends(require_auth)])
+    async def install_plugin(body: PluginInstallRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        try:
+            row = await asyncio.to_thread(plugins.install, own, body.plugin_id, body.manifest)
+        except PluginError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "plugin": row}
+
+    @app.post("/api/plugins/{plugin_id}/enable", dependencies=[Depends(require_auth)])
+    async def enable_plugin(plugin_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        try:
+            row = plugins.set_enabled(own, plugin_id, True)
+        except PluginError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "plugin": row}
+
+    @app.post("/api/plugins/{plugin_id}/disable", dependencies=[Depends(require_auth)])
+    async def disable_plugin(plugin_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        try:
+            row = plugins.set_enabled(own, plugin_id, False)
+        except PluginError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "plugin": row}
+
+    @app.delete("/api/plugins/{plugin_id}", dependencies=[Depends(require_auth)])
+    async def uninstall_plugin(plugin_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        try:
+            result = plugins.uninstall(own, plugin_id)
+        except PluginError as exc:
+            raise _integrations_error(exc) from exc
+        return result
+
+    @app.post("/api/plugins/{plugin_id}/discover", dependencies=[Depends(require_auth)])
+    async def discover_plugin(plugin_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        try:
+            row = await asyncio.to_thread(plugins.discover, own, plugin_id)
+        except PluginError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "plugin": row}
+
+    @app.post("/api/plugins/{plugin_id}/call", dependencies=[Depends(require_auth)])
+    async def call_plugin(plugin_id: str, body: PluginCallRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        try:
+            result = await asyncio.to_thread(plugins.call, own, plugin_id, body.tool, body.arguments)
+        except PluginError as exc:
+            raise _integrations_error(exc) from exc
+        return result
+
+    @app.get("/api/connectors", dependencies=[Depends(require_auth)])
+    async def list_connectors(agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        return {"ok": True, "connectors": connectors.list_connectors(own), "catalog": connectors.catalog()}
+
+    @app.post("/api/connectors/connect", dependencies=[Depends(require_auth)])
+    async def connect_connector(body: ConnectorConnectRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        creds = dict(body.credentials)
+        if body.token:
+            creds.setdefault("token", body.token)
+        try:
+            row = connectors.connect(own, body.provider, body.auth_type, creds, body.account_label)
+        except ConnectorError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "connector": row}
+
+    @app.post("/api/connectors/{provider}/test", dependencies=[Depends(require_auth)])
+    async def test_connector(provider: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        try:
+            row = await asyncio.to_thread(connectors.test, own, provider)
+        except ConnectorError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "connector": row}
+
+    @app.post("/api/connectors/{provider}/disconnect", dependencies=[Depends(require_auth)])
+    async def disconnect_connector(provider: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        try:
+            result = connectors.disconnect(own, provider)
+        except ConnectorError as exc:
+            raise _integrations_error(exc) from exc
+        return result
+
+    @app.post("/api/connectors/{provider}/action", dependencies=[Depends(require_auth)])
+    async def connector_action(provider: str, body: ConnectorActionRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        try:
+            result = await asyncio.to_thread(connectors.action, own, provider, body.action, body.arguments)
+        except ConnectorError as exc:
+            raise _integrations_error(exc) from exc
+        return result
+
+    @app.get("/api/sync/status", dependencies=[Depends(require_auth)])
+    async def sync_status(agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        return sync.status(own)
+
+    @app.post("/api/sync/local", dependencies=[Depends(require_auth)])
+    async def sync_local(body: SyncLocalRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        row = sync.put_local(own, body.title, body.body, body.kind, body.id)
+        return {"ok": True, "record": row}
+
+    @app.put("/api/sync/config", dependencies=[Depends(require_auth)])
+    async def sync_config(body: SyncConfigRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        try:
+            state = sync.configure(own, body.provider, body.policy, body.schedule_seconds)
+        except SyncError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "state": state}
+
+    @app.post("/api/sync/run", dependencies=[Depends(require_auth)])
+    async def sync_run(body: SyncRunRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        try:
+            result = await asyncio.to_thread(sync.run, own, body.provider, body.policy, body.dry_run)
+        except (SyncError, ConnectorError) as exc:
+            raise _integrations_error(exc) from exc
+        return result
+
+    @app.get("/api/sync/history", dependencies=[Depends(require_auth)])
+    async def sync_history(agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        return {"ok": True, "history": sync.history(own)}
+
+    @app.get("/api/sync/conflicts", dependencies=[Depends(require_auth)])
+    async def sync_conflicts(agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        return {"ok": True, "conflicts": sync.conflicts(own)}
+
+    @app.post("/api/sync/conflicts/{conflict_id}/resolve", dependencies=[Depends(require_auth)])
+    async def sync_resolve(conflict_id: str, body: SyncResolveRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        try:
+            result = sync.resolve_conflict(own, conflict_id, body.winner)
+        except (SyncError, ConnectorError) as exc:
+            raise _integrations_error(exc) from exc
+        return result
 
     @app.post("/api/chat", dependencies=[Depends(require_auth)])
     async def chat(body: ChatRequest) -> Any:

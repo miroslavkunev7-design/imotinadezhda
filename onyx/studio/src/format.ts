@@ -140,6 +140,9 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   analyze_data: ["Анализ на данни", "Смята статистики върху локална таблица CSV или JSON."],
   compute_math: ["Математика", "Смята израз безопасно, без eval."],
   codex: ["Codex хранилище", "Отваря локално repo, търси, редактира, пуска git и тестове."],
+  manage_plugins: ["Плъгини и MCP", "Инсталира локални плъгини и вика техните инструменти."],
+  connector_action: ["Конектор към приложение", "Работи с Gmail, Calendar, Drive, Notion, Slack или GitHub."],
+  sync_data: ["Синхронизация", "Сверява локалните бележки със свързаното приложение."],
 };
 
 export function toolLabel(name: string): string {

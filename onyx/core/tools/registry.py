@@ -581,6 +581,53 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "manage_plugins": {
+        "name": "manage_plugins",
+        "description": "Локални плъгини и MCP клиент: install/enable/disable/discover/call. Module 10 #62.",
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string"},
+                "plugin_id": {"type": "string"},
+                "tool": {"type": "string"},
+                "arguments": {"type": "object"},
+                "manifest": {"type": "object"},
+            },
+        },
+    },
+    "connector_action": {
+        "name": "connector_action",
+        "description": "Нативни конектори Gmail/Calendar/Drive/Notion/Slack/GitHub. Module 10 #64.",
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string"},
+                "provider": {"type": "string"},
+                "auth_type": {"type": "string"},
+                "token": {"type": "string"},
+                "credentials": {"type": "object"},
+                "arguments": {"type": "object"},
+            },
+        },
+    },
+    "sync_data": {
+        "name": "sync_data",
+        "description": "Двупосочна синхронизация с конектори, cursor и конфликтни политики. Module 10 #66.",
+        "timeout_seconds": 30,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string"},
+                "provider": {"type": "string"},
+                "policy": {"type": "string"},
+                "dry_run": {"type": "boolean"},
+                "title": {"type": "string"},
+                "body": {"type": "string"},
+            },
+        },
+    },
 }
 
 
@@ -641,6 +688,9 @@ class ToolRegistry:
         vision_runner: Any | None = None,
         video_extractor: Any | None = None,
         ocr_runner: Any | None = None,
+        plugins: Any | None = None,
+        connectors: Any | None = None,
+        sync: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -658,6 +708,9 @@ class ToolRegistry:
         self.vision_runner = vision_runner
         self.video_extractor = video_extractor
         self.ocr_runner = ocr_runner
+        self.plugins = plugins
+        self.connectors = connectors
+        self.sync = sync
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
         # Routines write to the log from threads of their own.
@@ -1059,6 +1112,18 @@ class ToolRegistry:
             return await self.computer.abrowse_platform(
                 str(args.get("url") or ""), int(args.get("steps") or 3), agent_id=call.agent_id
             )
+        if name == "manage_plugins":
+            if self.plugins is None:
+                raise RuntimeError("липсва plugin store")
+            return await asyncio.to_thread(self.plugins.dispatch, args, call.agent_id)
+        if name == "connector_action":
+            if self.connectors is None:
+                raise RuntimeError("липсва connector store")
+            return await asyncio.to_thread(self.connectors.dispatch, args, call.agent_id)
+        if name == "sync_data":
+            if self.sync is None:
+                raise RuntimeError("липсва sync engine")
+            return await asyncio.to_thread(self.sync.dispatch, args, call.agent_id)
         raise RuntimeError(f"няма dispatcher за {name}")
 
     def _calculate_car_import(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -1231,10 +1296,15 @@ class ToolRegistry:
         agent_id: str | None = None,
     ) -> None:
         preview = json.dumps(result, ensure_ascii=False, default=str)[:1000]
+        safe_args = arguments
+        if name in {"connector_action", "manage_plugins", "sync_data"}:
+            from core.crypto import redact_mapping
+
+            safe_args = redact_mapping(arguments)
         record = {
             "tool_name": name,
             "agent_id": agent_id,
-            "arguments": arguments,
+            "arguments": safe_args,
             "ok": bool(result.get("ok")),
             "result_preview": preview,
             "error": result.get("error"),

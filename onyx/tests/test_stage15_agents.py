@@ -58,7 +58,7 @@ def test_nothing_crosses_between_agents(client, auth_header, pair) -> None:
     client.app.state.automation_store.add_notification("Лично", "само за Анна", agent_id=anna)
     client.post(f"/api/files/upload?agent_id={anna}", headers=auth_header, files={"file": ("тайна.txt", b"anna", "text/plain")})
     client.put(f"/api/agents/{anna}/settings", headers=auth_header, json={"piper_voice": "bg_BG-anna-low"})
-    client.post("/api/computer/navigate", headers=auth_header, json={"url": "https://example.com", "agent_id": anna})
+    client.post("/api/computer/navigate", headers=auth_header, json={"url": "https://1.1.1.1", "agent_id": anna})
 
     def view(agent: str) -> dict[str, int]:
         root = f"/api/agents/{agent}"
@@ -282,7 +282,7 @@ def test_delete_removes_everything_and_keeps_files_aside(client, auth_header, pa
     anna, boris = pair
     fill(client, auth_header, anna)
     client.post(f"/api/files/upload?agent_id={anna}", headers=auth_header, files={"file": ("важно.txt", b"1", "text/plain")})
-    client.post("/api/computer/navigate", headers=auth_header, json={"url": "https://example.com", "agent_id": anna})
+    client.post("/api/computer/navigate", headers=auth_header, json={"url": "https://1.1.1.1", "agent_id": anna})
     body = client.delete(f"/api/agents/{anna}", headers=auth_header).json()
     assert body["deleted"] and body["files_kept"]
     state = client.app.state
