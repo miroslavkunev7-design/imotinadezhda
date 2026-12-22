@@ -393,6 +393,23 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "manage_tasks": {
+        "name": "manage_tasks",
+        "description": "Дълга задача, която продължаваш сам на стъпки и след този разговор: create с goal, само когато човекът я възлага "
+        "за по-дълго («следи», «работи по това и ми пиши»). list ги показва с докъде са стигнали, pause спира, resume продължава, "
+        "delete трие. Задачата се посочва с id. За час и повторение е create_automation.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+                "action": {"type": "string", "enum": ["create", "list", "pause", "resume", "delete"]},
+                "goal": {"type": "string"},
+                "id": {"type": "string"},
+                "every_minutes": {"type": "number", "minimum": 1},
+            },
+        },
+    },
     "propose_skill_or_tool": {
         "name": "propose_skill_or_tool",
         "description": "Предлага ново умение или локален инструмент, когато липсва нужно умение или инструментът е изключен.",
@@ -754,6 +771,8 @@ class ToolRegistry:
         self.plugins = plugins
         self.connectors = connectors
         self.sync = sync
+        # The tasks agents go on with by themselves (core/agent_tasks). create_app puts them here.
+        self.tasks: Any = None
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
         # Routines write to the log from threads of their own.
@@ -1078,6 +1097,10 @@ class ToolRegistry:
             return self._create_automation(args, call)
         if name == "manage_automation":
             return await self._manage_automation(args, call)
+        if name == "manage_tasks":
+            if self.tasks is None:
+                raise RuntimeError("задачите не работят в момента")
+            return self.tasks.from_chat(args, call.agent_id, call.conversation_id)
         if name == "propose_skill_or_tool":
             return self._propose_skill_or_tool(args, call)
         if name == "calculate_car_import":

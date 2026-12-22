@@ -67,7 +67,7 @@ from core.tools.registry import WEB_TOOLS
 log = logging.getLogger("onyx.turn")
 
 Emit = Callable[[dict[str, Any]], None]
-ROUTINE_BLOCKED = {"create_automation", "manage_automation"}
+ROUTINE_BLOCKED = {"create_automation", "manage_automation", "manage_tasks"}
 BEAT_SECONDS = 12
 WARM_SECONDS = 10 * 60
 HISTORY_CHARS = 14000
@@ -136,6 +136,10 @@ class Turn:
     tool_results: list[dict[str, Any]] = field(default_factory=list)
     # Действие, което човекът току-що е одобрил: ходът продължава от неговия резултат.
     approved: dict[str, Any] | None = None
+    # Стъпка по задача (core/agent_tasks): цялата поръчка, указанието за стъпката и кой прави от отговора съобщение.
+    order: str = ""
+    guide: str = ""
+    finish: Callable[[Turn], str] | None = None
     # Действията на този ход (core/cognitive/steps): граници, какво е станало и какво чака човека.
     steps: Steps | None = None
     # Параметрите на разговора: цена, срок, държава … (core/params), и прочетеното от модела за това съобщение.
@@ -214,6 +218,8 @@ class ChatEngine:
         self.learner = learner
         self.watches = watches
         self.notifications = notifications
+        # Задачите, които агентите вършат сами (core/agent_tasks). Слага ги create_app.
+        self.tasks: Any = None
         self._warm: tuple[str, float] = ("", 0.0)
         # Разговор → незавършените му ходове по реда, в който са дошли.
         self._running: dict[str, dict[asyncio.Task[None], Turn]] = {}
@@ -265,6 +271,21 @@ class ChatEngine:
             raise turn.error
         return self._payload(turn)
 
+    @property
+    def talking(self) -> bool:
+        """Whether a person waits for an answer now. The agents' own tasks wait for them."""
+        return any(not turn.finish for turns in list(self._running.values()) for turn in list(turns.values()))
+
+    def task_turn(self, agent_id: str, session_id: UUID, goal: str, piece: str, guide: str, finish: Callable[[Turn], str]) -> Turn:
+        """One step of a task as a turn in its conversation. ``finish`` makes the message out of the answer."""
+        agent = self.agents.get_agent(agent_id)
+        if not agent:
+            raise TurnError(404, "агентът не е намерен")
+        turn = self._turn(TurnRequest(message=piece, session_id=session_id, depth="fast"), agent)
+        turn.session_id, turn.routine = session_id, True
+        turn.order, turn.guide, turn.finish = goal, guide, finish
+        return turn
+
     def go_on(self, approval: dict[str, Any], result: dict[str, Any] | None) -> bool:
         """The person has decided about an action that waited: the conversation continues from there.
 
@@ -278,6 +299,8 @@ class ChatEngine:
         name = named(tool, arguments)
         if result is None:
             self.db.add_message(session["id"], "assistant", f"Добре, не го правя: {name}. Кажи ми, ако искаш да стане по друг начин.")
+            if self.tasks:
+                self.tasks.answered(str(session["id"]))
             return True
         rows = self.memory.session_history(session["id"])
         before = [row for row in rows if row.get("role") == "user" and _not_after(row, approval)]
@@ -380,6 +403,8 @@ class ChatEngine:
                 await self._answer(turn, emit)
                 turn.answered.set()
                 emit({"answer_done": True})
+                if self.tasks and not turn.finish:
+                    self.tasks.answered(key)
                 await self._after(turn, emit)
             except asyncio.CancelledError:
                 self._keep_partial(turn, "спряно")
@@ -407,6 +432,9 @@ class ChatEngine:
         if turn.approved:
             await self._after_approval(turn, emit)
             return
+        if turn.finish:
+            await self._task_step(turn, emit)
+            return
         self._save(turn, "user", turn.message)
         if (
             self._teach(turn)
@@ -427,6 +455,16 @@ class ChatEngine:
         turn.history = self.memory.session_history(turn.session_id)
         await self._compose(turn, emit)
         self._save(turn, "assistant", turn.reply, turn.decision.model)
+
+    async def _task_step(self, turn: Turn, emit: Emit) -> None:
+        turn.saved.add("user")
+        turn.result["command"] = "task"
+        turn.history = [*self.memory.session_history(turn.session_id), {"role": "user", "content": turn.guide}]
+        await self._compose(turn, emit)
+        if turn.finish:
+            turn.reply = turn.finish(turn)
+        self._save(turn, "assistant", turn.reply, turn.decision.model)
+        await self._learn(turn, emit)
 
     async def _after_approval(self, turn: Turn, emit: Emit) -> None:
         """The approved action has run. The model sees its result, does the steps that are left and says what came of it."""
@@ -620,6 +658,8 @@ class ChatEngine:
             turn.teachings = self.teachings.list_teachings(turn.agent_id)
             remind_due_auctions(self.watches, self.notifications, turn.agent_id)
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
+        if self.tasks and turn.agent_id and not turn.routine and (doings := self.tasks.context(turn.agent_id, turn.message)):
+            turn.blocks.append(doings)
         turn.params = await self._parameters(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
@@ -990,7 +1030,7 @@ class ChatEngine:
                 allowed=turn.allowed,
                 agent_id=turn.agent_id or None,
                 conversation_id=str(turn.session_id or "") or None,
-                said=[*_asked(turn)[:-1], turn.message],
+                said=[*_asked(turn)[:-1], *([turn.order] if turn.order else []), turn.message],
                 excluded=ROUTINE_BLOCKED if turn.routine else None,
                 outside=lambda: turn.web_in_prompt,
                 unattended=turn.untrusted,

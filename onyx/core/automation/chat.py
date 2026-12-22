@@ -138,10 +138,10 @@ def _scheduled(row: dict[str, Any]) -> str:
     if row.get("trigger_type") == "webhook":
         return f"{line} Адресът и ключът за нея са в „Автоматизации“."
     if row.get("trigger_type") in {"cron", "interval"} and (moment := row.get("next_run_at")):
-        return f"{line} Следващо пускане: {_moment(moment)}"
+        return f"{line} Следващо пускане: {moment_words(moment)}"
     return line
 
 
-def _moment(value: datetime | str) -> str:
+def moment_words(value: datetime | str) -> str:
     moment = (datetime.fromisoformat(value) if isinstance(value, str) else value).astimezone(ZoneInfo(TIMEZONE))
     return f"{DAYS[(moment.weekday() + 1) % 7]}, {moment:%d.%m.%Y} г. в {moment.hour}:{moment.minute:02d} ч."

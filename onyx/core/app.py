@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from core.agent_files import retire_files, scope_note, settings_for_agent
 from core.agent_profile import AgentProfiles, ProfileError
+from core.agent_tasks import AgentTasks, TaskStore
 from core.agents import AgentStore, is_isolated
 from core.auth import COOKIE_NAME, AuthService
 from core.auto_learn import AutoLearner, LearnedStore, page_from_tool, public_row
@@ -285,6 +286,16 @@ class AutomationCreateRequest(BaseModel):
     agent_id: UUID | None = None
 
 
+class TaskRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=2000)
+    max_steps: int | None = None
+    every_seconds: int | None = None
+
+
+class TaskPatch(BaseModel):
+    action: Literal["pause", "resume"]
+
+
 class AutomationPatchRequest(BaseModel):
     name: str | None = None
     enabled: bool | None = None
@@ -487,6 +498,8 @@ def create_app(
         automations=automation_store,
     )
     automation_runner.executor = engine.run_task
+    agent_tasks = AgentTasks(TaskStore(db), engine, db, automation_store, permissions)
+    engine.tasks = tools.tasks = agent_tasks
     automation_engine.settings_for = files_of
     automation_runner.notify_success = lambda agent_id: (
         not agent_id or permissions.get_settings(str(agent_id)).get("notifications_enabled") is not False
@@ -527,10 +540,16 @@ def create_app(
                 sync.attach_scheduler(automation_engine.scheduler)
                 sync.restore_schedules([str(agent["id"]) for agent in agent_store.list_agents()] or [None])
         reaper = asyncio.create_task(close_idle_browsers())
+        ticker = asyncio.create_task(agent_tasks.forever()) if start_scheduler else None
         engine.background(engine.warm())
         try:
             yield
         finally:
+            if ticker:
+                # Преди разговорите: започнатата стъпка остава „работи“ и след рестарта се подхваща пак.
+                ticker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await ticker
             reaper.cancel()
             with suppress(asyncio.CancelledError):
                 await reaper
@@ -577,6 +596,7 @@ def create_app(
     app.state.computer = computer
     app.state.learner = learner
     app.state.engine = engine
+    app.state.agent_tasks = agent_tasks
     app.state.profiles = profiles
     app.state.auth = auth
 
@@ -1061,6 +1081,7 @@ def create_app(
         for row in watches.list_watches(agent_id):
             watches.delete_watch(agent_id, str(row["id"]))
         permissions.forget_agent(agent_id)
+        agent_tasks.store.forget_agent(agent_id)
         learner.store.forget_agent(agent_id)
         await computer.aforget_agent(agent_id)
         await asyncio.to_thread(tools.forget_agent, agent_id)
@@ -1163,6 +1184,34 @@ def create_app(
             agent_id=UUID(str(agent["id"])),
         )
         return await _handle_chat(chat_body)
+
+    @app.get("/api/agents/{agent_id}/tasks", dependencies=[Depends(require_auth)])
+    async def list_agent_tasks(agent_id: str) -> dict[str, Any]:
+        own = str(need_agent(agent_id)["id"])
+        return {"ok": True, "tasks": [_jsonable(row) for row in agent_tasks.store.list(own)]}
+
+    @app.post("/api/agents/{agent_id}/tasks", dependencies=[Depends(require_auth)])
+    async def create_agent_task(agent_id: str, body: TaskRequest) -> dict[str, Any]:
+        own = str(need_agent(agent_id)["id"])
+        try:
+            task = agent_tasks.store.create(own, body.goal, max_steps=body.max_steps, every_seconds=body.every_seconds)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "task": _jsonable(task)}
+
+    def need_task(agent_id: str, task_id: str) -> dict[str, Any]:
+        task = agent_tasks.store.get(task_id, str(need_agent(agent_id)["id"]))
+        if not task:
+            raise HTTPException(status_code=404, detail="задачата не е намерена")
+        return task
+
+    @app.patch("/api/agents/{agent_id}/tasks/{task_id}", dependencies=[Depends(require_auth)])
+    async def change_agent_task(agent_id: str, task_id: str, body: TaskPatch) -> dict[str, Any]:
+        return {"ok": True, "task": _jsonable(agent_tasks.change(need_task(agent_id, task_id), body.action))}
+
+    @app.delete("/api/agents/{agent_id}/tasks/{task_id}", dependencies=[Depends(require_auth)])
+    async def delete_agent_task(agent_id: str, task_id: str) -> dict[str, Any]:
+        return {"ok": True, "deleted": agent_tasks.remove(need_task(agent_id, task_id))}
 
     @app.get("/api/automations", dependencies=[Depends(require_auth)])
     async def list_automations(agent_id: str | None = None) -> dict[str, Any]:
