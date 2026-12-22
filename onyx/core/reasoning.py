@@ -8,7 +8,10 @@ fixed instruction, trimmed material) and returns a small JSON: conditions, viola
 The CODE then validates strictly: only the expected keys with the right types, every quoted text a substring of the
 material the model saw, every number grounded in that material, every comparison redone here in the same unit and
 period, a condition the person relaxed dropped, a contradiction kept only for one and the same item with both values
-in the answer. A missing, invalid or empty JSON changes nothing. Nothing here ever raises into the chat.
+in the answer. Every word shown to the person (a feature, a quantity) comes from the code's own lists, never from the
+model. A missing, invalid or empty JSON changes nothing. Nothing here ever raises into the chat. Each found line
+keeps the answer quotes it rests on, so a later text (the final reply after a checked draft) is re-judged by the
+code alone, without a second model call.
 """
 
 from __future__ import annotations
@@ -29,10 +32,15 @@ _CURRENCY = {"€": "€", "евро": "€", "eur": "€", "лв": "лв", "л�
 _MONTHS = ("януари", "февруари", "март", "април", "май", "юни", "юли", "август", "септември", "октомври", "ноември", "декември")
 _KINDS = {"едностаен": 1, "двустаен": 2, "тристаен": 3, "четиристаен": 4, "петстаен": 5, "гарсониера": 1, "боксониера": 1}
 
-# Колко от думите на човека и от отговора вижда моделът, и колко може да напише.
-SAID_CHARS = 1500
-ANSWER_CHARS = 1500
+# Колко от думите на човека и от отговора вижда моделът (общо около 1500 знака, т.е. ~500 токена на кирилица),
+# и колко може да напише.
+SAID_CHARS = 600
+ANSWER_CHARS = 900
 NUM_PREDICT = 250
+# Най-дълъг цитат, който се приема: условие от думите на човека, откъс от отговора, стойност в противоречие.
+CONDITION_CHARS = 80
+QUOTE_CHARS = 160
+VALUE_CHARS = 40
 
 _MONEY = re.compile(
     rf"(?<![\d.,])({NUMBER})(\s*(?:хил\.?|хиляди)|[кk](?=[\s€$]|$))?\s?(€|евро|eur(?![a-z])|лв\.?(?![а-я])|лева|bgn(?![a-z])|\$|долара|usd(?![a-z]))",
@@ -77,10 +85,23 @@ _LACKS = r"(?:няма(?: да има)?|без|липсва|липсват|не 
 
 # ------------------------------------------------------------------ the gate
 
-# Дума за граница до число или до черта в думите на човека: тогава (и само тогава) си струва моделът да прочете.
+# Дума за граница до число, месец или черта в думите на човека: тогава (и само тогава) си струва моделът да прочете.
+# Цената на отворена порта е едно извикване на модела (~500 входни токена, до 250 изходни) и 1-3 s чакане, затова
+# само число („85 000 €“), само мярка („72 кв.м“) или само глагол („струва“) не я отварят: трябва и дума за граница.
 _LIMIT = r"(?:до|поне|максимум|минимум|не повече|най-малко|бюджет\w*|над|под|срок\w*|задължително|искам|търся)"
-_THING = rf"(?:\d|{'|'.join(FEATURES.values())}|{_ROOM_UNIT}|{_AREA_UNIT}|{'|'.join(_KINDS)})"
+_THING = rf"(?:\d|{_MONTH}|края|средата|началото|{'|'.join(FEATURES.values())}|{_ROOM_UNIT}|{_AREA_UNIT}|{'|'.join(_KINDS)})"
 _GATE_SAID = re.compile(rf"\b{_LIMIT}\b(?:\W+\w+){{0,3}}\W+{_THING}|{_THING}\w*(?:\W+\w+){{0,3}}\W+{_LIMIT}\b", re.IGNORECASE)
+# Думите, с които човек поставя условие от даден вид; стоят в цитата или малко преди него. Без тях числото е факт, не граница.
+_ASKS = {
+    "budget": re.compile(r"\b(?:до|максимум|максимално|не повече|най-много|под|бюджет\w*|разполагам|мога да дам|не над)\b", re.IGNORECASE),
+    "min_rooms": re.compile(r"\b(?:поне|минимум|минимално|най-малко|над|повече|от|искам|търся)\b", re.IGNORECASE),
+    "min_area": re.compile(r"\b(?:поне|минимум|минимално|най-малко|над|повече|от)\b", re.IGNORECASE),
+    "max_area": re.compile(r"\b(?:до|максимум|максимално|не повече|най-много|под)\b", re.IGNORECASE),
+    "deadline": re.compile(r"\b(?:до|срок\w*|преди|най-късно|крайн\w*|нанес\w*)\b", re.IGNORECASE),
+    "feature": re.compile(r"\b(?:с(?:ъс)?|задължително|непременно|искам|търся|трябва|да има)\b", re.IGNORECASE),
+}
+# Сума в отговора, която не е оферта: кредит, депозит, такса, минала или средна цена.
+_NOT_AN_OFFER = re.compile(r"кредит|банк|ипотек|депозит|капаро|такс|комисион|беше|продаде|продаден|минал\w*|средн\w*", re.IGNORECASE)
 # Етикетирана величина в отговора: „цената е“, „общата площ е“, „срокът за плащане е“. Два пъти същият етикет отваря портата.
 _LABEL = re.compile(
     r"\b((?:(?:обща(?:та)?|жилищна(?:та)?|застроена(?:та)?|чиста(?:та)?|нетна(?:та)?|разгъната(?:та)?|използваема(?:та)?)\s+площ(?:та)?"
@@ -129,16 +150,16 @@ def _trim(text: str, limit: int) -> str:
 
 # ------------------------------------------------------------------ the model
 
-LOGIC_RULES = """Ти проверяваш логиката на отговор към клиент на агенция за имоти.
-Върни само JSON с три списъка, без друг текст.
-"conditions": изричните ограничения, които клиентът е поставил: kind (budget, min_rooms, min_area, max_area, deadline или feature), value (число; за feature думата за чертата), unit (EUR, BGN или USD), per (total, month или sqm), text (точен цитат от думите на клиента), relaxed (true, ако клиентът после е отменил или разширил условието).
-"violations": оферти в отговора, които нарушават условие: condition (text на условието), answer_text (точен цитат от отговора), value (число). Сума на банка или кредит, депозит, такса, минала цена или пазарна средна не е оферта.
-"contradictions": една и съща величина на един и същ имот с две различни стойности: quantity (думата от отговора), values (два точни цитата от отговора), same_item (true само когато е същият имот).
-Преписвай числата и цитатите точно както са написани. Не предполагай и не пресмятай нищо: когато нещо не е казано, пиши null или празен списък."""
+LOGIC_RULES = """Ти проверяваш логиката на отговор към клиент на агенция за имоти. Върни само JSON с три списъка.
+"conditions": изричните условия на клиента: kind (budget, min_rooms, min_area, max_area, deadline или feature), value (число; за feature думата за чертата), unit (EUR, BGN, USD или null), per (total, month или sqm), text (кратък точен цитат от думите на клиента), relaxed (true, ако клиентът после е отменил или разширил условието).
+"violations": оферти в отговора срещу условие: condition (text на условието), answer_text (кратък точен цитат от отговора), value (число). Кредит, депозит, такса, минала или средна цена не са оферта.
+"contradictions": една величина на един и същ имот с две стойности: quantity (думата от отговора), values (два точни цитата от отговора), same_item (true само при същия имот).
+Преписвай числата и цитатите точно както са написани. Не предполагай и не пресмятай: когато нещо не е казано, пиши null или празен списък."""
 
 KINDS = ("budget", "min_rooms", "min_area", "max_area", "deadline", "feature")
 _NULLABLE_STRING = {"type": ["string", "null"]}
-_NULLABLE_NUMBER = {"type": ["number", "string", "null"]}
+# Само число: текст като „80 000“ не се превръща, а отпада, за да не се приеме погрешно прочетена стойност.
+_NULLABLE_NUMBER = {"type": ["number", "null"]}
 LOGIC_SCHEMA = {
     "type": "object",
     "properties": {
@@ -193,7 +214,9 @@ def logic_messages(asked: str, answer: str) -> list[dict[str, str]]:
 class Reviewer:
     """The check with the person's words fixed, as a function of the answer alone, for the chat and for the deep loop.
 
-    Counts its model calls, so the engine can keep them to one per turn. Never raises: a failed call is silence.
+    Counts its model calls, so the engine can keep them to one per turn, and keeps what the last call found, so a
+    later text (the final reply after a checked draft) can be re-judged without the model. Never raises: a failed
+    call, or a JSON the code cannot read, is silence.
     """
 
     def __init__(self, llm: Any, model: str | None, asked: Iterable[Any], today: date | None = None) -> None:
@@ -202,17 +225,26 @@ class Reviewer:
         self.today = today
         self.material = said(asked)
         self.calls = 0
+        self.found: list[Finding] = []
 
     async def __call__(self, answer: str) -> list[str]:
         shown = _trim(answer or "", ANSWER_CHARS)
         if not shown.strip() or not gate(self.material, shown):
             return []
         self.calls += 1
+        self.found = []
         try:
             data = await ask_json(self.llm, logic_messages(self.material, shown), self.model, LOGIC_SCHEMA, num_predict=NUM_PREDICT)
+            # Проверката на JSON-а е в същия try: каквото и да върне моделът, то не може да спре отговора.
+            self.found = findings(self.material, shown, data, self.today)
         except Exception:  # noqa: BLE001 - проверката никога не спира отговора
-            return []
-        return decide(self.material, shown, data, self.today)
+            self.found = []
+        return [item.line for item in self.found]
+
+    def recheck(self, answer: str) -> list[str]:
+        """The lines of the last call that still hold for another text: every quoted piece still stands in it. No model call."""
+        body = _squeeze(answer or "").lower()
+        return [item.line for item in self.found if all(quote.lower() in body for quote in item.quotes)]
 
 
 # ------------------------------------------------------------------ the code: validation and the real comparisons
@@ -229,19 +261,36 @@ class Constraint:
     period: str = ""
 
 
+@dataclass(frozen=True)
+class Finding:
+    """One line for the person and the quoted pieces of the answer it rests on."""
+
+    line: str
+    quotes: tuple[str, ...]
+
+
 def decide(asked: str, answer: str, data: Any, today: date | None = None, limit: int = 3) -> list[str]:
     """The lines for the person out of the model's JSON, after the code has checked every piece of it.
 
     Anything missing, of the wrong type, not quoted from the material or not grounded in it is dropped; every
     comparison is redone here. Violations first, then contradictions; at most ``limit`` lines.
     """
+    return [item.line for item in findings(asked, answer, data, today, limit)]
+
+
+def findings(asked: str, answer: str, data: Any, today: date | None = None, limit: int = 3) -> list[Finding]:
+    """The lines of ``decide`` with the quotes of the answer each one rests on."""
     if not isinstance(data, dict):
         return []
     now = today or date.today()
     found = _conditions(asked, _rows(data.get("conditions")), now)
-    lines = [_violation(answer, row, found, now) for row in _rows(data.get("violations"))]
-    lines += [_contradiction(answer, row) for row in _rows(data.get("contradictions"))]
-    return _unique(lines)[:limit]
+    items = [_violation(answer, row, found, now) for row in _rows(data.get("violations"))]
+    items += [_contradiction(answer, row) for row in _rows(data.get("contradictions"))]
+    seen: dict[str, Finding] = {}
+    for item in items:
+        if item is not None and item.line not in seen:
+            seen[item.line] = item
+    return list(seen.values())[:limit]
 
 
 def _rows(value: Any) -> list[dict[str, Any]]:
@@ -255,7 +304,7 @@ def _conditions(asked: str, rows: list[dict[str, Any]], today: date) -> list[Con
     body = _squeeze(asked).lower()
     for row in rows:
         item = _condition(asked, row, today)
-        if item is None or row.get("relaxed") is True:
+        if item is None or row.get("relaxed") in (True, "true"):
             continue
         if item.kind == "feature":
             features[item.value] = item
@@ -268,14 +317,20 @@ def _conditions(asked: str, rows: list[dict[str, Any]], today: date) -> list[Con
 
 
 def _condition(asked: str, row: dict[str, Any], today: date) -> Constraint | None:
+    """One condition out of the model's row: a short quote of the person's words with an ask word of its kind, its value read from the quote."""
     kind, text, value = row.get("kind"), row.get("text"), row.get("value")
     if kind not in KINDS or not isinstance(text, str):
         return None
-    quote = _quoted(asked, text)
+    quote = _quoted(asked, text, CONDITION_CHARS)
     if quote is None:
         return None
+    # Думата за условие (до, поне, срок, с...) стои в цитата или до 30 знака преди него: число без нея е факт, не граница.
+    body = _squeeze(asked).lower()
+    position = body.find(quote.lower())
+    if not _ASKS[kind].search(body[max(0, position - 30) : position + len(quote)]):
+        return None
     if kind == "feature":
-        if not isinstance(value, str) or not value.strip():
+        if not isinstance(value, str) or not value.strip() or len(value) > VALUE_CHARS:
             return None
         name = _feature_name(value, quote)
         return Constraint("feature", name, quote) if name else None
@@ -292,17 +347,24 @@ def _condition(asked: str, row: dict[str, Any], today: date) -> Constraint | Non
             if not _same(amount, float(value), tolerance=0.01):
                 return None
         else:
-            currency = _CURRENCY.get(str(row.get("unit") or "").lower().rstrip("."), "")
+            # Без валута до числото тя е единствената валута, която човекът изобщо споменава; думата на модела не стига.
+            currency = _only_currency(asked)
             if not currency or not _grounded(value, quote):
                 return None
             amount = float(value)
         return Constraint("budget", amount, quote, currency, _period(quote, row.get("per")))
+    # Стаи и площ се приемат само с мярката до числото („3 стаи“, „70 кв.м“), за да не мине разменено число.
     own = _rooms_in(quote) if kind == "min_rooms" else _area_in(quote)
-    if own is not None and own[1] != float(value):
+    if own is None or own[1] != float(value):
         return None
-    if own is None and not _grounded(value, quote):
-        return None
-    return Constraint(kind, own[1] if own else float(value), quote)
+    return Constraint(kind, own[1], quote)
+
+
+def _only_currency(asked: str) -> str:
+    """The one currency the person's words name anywhere, or nothing when they name none or several."""
+    found = {_CURRENCY[match.group(3).lower().rstrip(".")] for match in _MONEY.finditer(asked)}
+    found |= {_CURRENCY[word] for word in ("евро", "лева", "долара") if re.search(rf"\b{word}\b", asked, re.IGNORECASE)}
+    return next(iter(found)) if len(found) == 1 else ""
 
 
 def _period(quote: str, per: Any) -> str:
@@ -315,44 +377,45 @@ def _period(quote: str, per: Any) -> str:
 
 
 def _feature_name(value: str, quote: str) -> str:
-    """The feature the model names, as a known feature when it is one; it must stand in the person's quote."""
+    """The known feature the model names (the list is the code's, never the model's word), standing in the person's quote."""
     for name, pattern in FEATURES.items():
         if re.fullmatch(pattern, value.strip(), re.IGNORECASE) or value.strip().lower() == name:
             return name if re.search(pattern, quote, re.IGNORECASE) else ""
-    word = value.strip().lower()
-    return word if word in quote.lower() else ""
+    return ""
 
 
-def _violation(answer: str, row: dict[str, Any], found: list[Constraint], today: date) -> str:
+def _violation(answer: str, row: dict[str, Any], found: list[Constraint], today: date) -> Finding | None:
     condition, shown, value = row.get("condition"), row.get("answer_text"), row.get("value")
     if not isinstance(condition, str) or not isinstance(shown, str) or (value is not None and not _number(value)):
-        return ""
+        return None
     limit = _matching(found, condition)
-    quote = _quoted(answer, shown)
+    quote = _quoted(answer, shown, QUOTE_CHARS)
     if limit is None or quote is None:
-        return ""
+        return None
     if limit.kind == "budget":
-        return _over_budget(answer, quote, value, limit)
+        line = _over_budget(answer, quote, value, limit)
+        return Finding(line, (quote,)) if line else None
     if limit.kind == "min_rooms":
         rooms = _rooms_in(quote)
         if rooms is None or (value is not None and rooms[1] != float(value)) or rooms[1] >= limit.value:
-            return ""
-        return f"посочен е имот с {_rooms_text(int(rooms[1]))} ({rooms[0]}), а условието е {limit.text}"
+            return None
+        return Finding(f"посочен е имот с {_rooms_text(int(rooms[1]))} ({rooms[0]}), а условието е {limit.text}", (quote,))
     if limit.kind in {"min_area", "max_area"}:
         area = _area_in(quote)
         if area is None or (value is not None and area[1] != float(value)):
-            return ""
+            return None
         if (limit.kind == "min_area" and area[1] < limit.value) or (limit.kind == "max_area" and area[1] > limit.value):
-            return f"посочени са {area[0]}, а условието е {limit.text}"
-        return ""
+            return Finding(f"посочени са {area[0]}, а условието е {limit.text}", (quote,))
+        return None
     if limit.kind == "deadline":
         when = _DATE.search(quote)
         day = _resolved(quote, when, today) if when else None
-        return f"{when.group(0).strip()} е след срока ({limit.text})" if when and day and day > limit.value else ""
-    pattern = FEATURES.get(limit.value) or re.escape(limit.value)
-    if re.search(rf"{_LACKS}(?:{pattern})", quote, re.IGNORECASE):
-        return f"в отговора няма {limit.value}, а това е задължително условие ({limit.text})"
-    return ""
+        if when and day and day > limit.value:
+            return Finding(f"{when.group(0).strip()} е след срока ({limit.text})", (quote,))
+        return None
+    if re.search(rf"{_LACKS}(?:{FEATURES[limit.value]})", quote, re.IGNORECASE):
+        return Finding(f"в отговора няма {limit.value}, а това е задължително условие ({limit.text})", (quote,))
+    return None
 
 
 def _over_budget(answer: str, quote: str, value: Any, limit: Constraint) -> str:
@@ -366,7 +429,10 @@ def _over_budget(answer: str, quote: str, value: Any, limit: Constraint) -> str:
     body = _squeeze(answer)
     start = body.lower().find(quote.lower())
     after = quote[money.end() :] + body[start + len(quote) : start + len(quote) + 24]
-    before = re.split(r"[,;:(]", body[max(0, start - 40) : start] + quote[: money.start()])[-1]
+    # Клаузата пред сумата: до запетая, двоеточие, скоба или край на изречение.
+    before = re.split(r"[,;:(]|[.!?](?=\s)", body[max(0, start - 40) : start] + quote[: money.start()])[-1]
+    if _NOT_AN_OFFER.search(before):
+        return ""  # „кредит до 90 000 €“, „продаде за 95 000 €“: сума, но не оферта, каквото и да е казал моделът
     unit = _unit(after)
     if not unit and limit.period == "месец" and _RENT.search(before) and not _SALE.search(before):
         unit = "месец"  # „наемът е 520 €“ е сума на месец; „продава се за 85 000 €“ в същата клауза не е
@@ -390,23 +456,45 @@ def _unit(after: str) -> str:
     return "друго" if _OTHER_PERIOD.match(head) else ""
 
 
-def _contradiction(answer: str, row: dict[str, Any]) -> str:
-    """One quantity of one item with two values in the answer, both quoted, of the same kind and really different."""
+def _contradiction(answer: str, row: dict[str, Any]) -> Finding | None:
+    """One quantity of one item with two values in the answer, both quoted, of the same kind and really different.
+
+    The quantity shown to the person is never the model's word: it is the label the code finds in the answer
+    (``_LABEL``) right before each of the two values, the same label both times, and the model's word must be it.
+    """
     quantity, values = row.get("quantity"), row.get("values")
     if row.get("same_item") is not True or not isinstance(quantity, str) or not isinstance(values, list):
-        return ""
-    label = _quoted(answer, quantity)
-    quotes = [_quoted(answer, item) for item in values if isinstance(item, str)]
-    if label is None or len(quotes) < 2 or any(quote is None for quote in quotes):
-        return ""
+        return None
+    wanted = _squeeze(quantity).lower()
+    quotes = [_quoted(answer, item, VALUE_CHARS) for item in values if isinstance(item, str)]
+    if not wanted or len(quotes) < 2 or any(quote is None for quote in quotes):
+        return None
+    labels = {_label_before(answer, quote) for quote in quotes if quote}
+    if len(labels) != 1:
+        return None
+    label = labels.pop()
+    if not label or wanted not in {label, label.split(" на ")[0]}:
+        return None
     readings = [_reading(quote) for quote in quotes if quote]
     if any(reading is None for reading in readings) or len({reading[0] for reading in readings if reading}) != 1:
-        return ""
+        return None
     first = readings[0]
     for shown, reading in zip(quotes[1:], readings[1:]):
         if first and reading and not _same(first[1], reading[1], tolerance=0.01 if first[0].startswith("money") else 0.0):
-            return f"{label.lower()} се среща два пъти с различни стойности: {quotes[0]} и {shown}"
-    return ""
+            return Finding(f"{label} се среща два пъти с различни стойности: {quotes[0]} и {shown}", tuple(quote for quote in quotes if quote))
+    return None
+
+
+def _label_before(answer: str, quote: str) -> str:
+    """The labelled quantity (from the code's vocabulary) that stands within 60 characters before the quoted value in the answer."""
+    body = _squeeze(answer)
+    lowered = body.lower()
+    best = ""
+    for match in _LABEL.finditer(body):
+        start = lowered.find(quote.lower(), match.end())
+        if start != -1 and start - match.end() <= 60:
+            best = _squeeze(match.group(1)).lower()
+    return best
 
 
 def _reading(quote: str) -> tuple[str, Any] | None:
@@ -429,10 +517,10 @@ def _reading(quote: str) -> tuple[str, Any] | None:
 # ------------------------------------------------------------------ grounding
 
 
-def _quoted(text: str, piece: str) -> str | None:
-    """The piece as the model quoted it, when it really stands in the text (spacing and case aside); otherwise nothing."""
+def _quoted(text: str, piece: str, limit: int = QUOTE_CHARS) -> str | None:
+    """The piece as the model quoted it, when it really stands in the text (spacing and case aside) and is short; otherwise nothing."""
     wanted = _squeeze(piece)
-    if not wanted:
+    if not wanted or len(wanted) > limit:
         return None
     return wanted if wanted.lower() in _squeeze(text).lower() else None
 
@@ -451,7 +539,13 @@ def _canonical(value: float) -> str:
 
 
 def _number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    """A real number of a sensible size: no bool, no text, no NaN or infinity, no integer that overflows a float."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value)) and abs(float(value)) < 1e15
+    except (OverflowError, ValueError):
+        return False
 
 
 def _matching(found: list[Constraint], text: str) -> Constraint | None:
@@ -561,6 +655,3 @@ def _text(item: Any) -> str:
 def _is_user(item: Any) -> bool:
     return item.get("role", "user") == "user" if isinstance(item, dict) else True
 
-
-def _unique(lines: list[str]) -> list[str]:
-    return list(dict.fromkeys(line for line in lines if line))

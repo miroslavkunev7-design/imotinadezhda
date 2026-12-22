@@ -610,3 +610,27 @@ def test_deep_reflection_sees_the_logical_problems_of_the_draft(client, auth_hea
     assert body["reasoning"]["logic"][0].startswith("85 000 €")
     # Една заявка към модела за проверка на целия ход: черновата е проверена, финалът не се проверява пак.
     assert len(script.logic_prompts) == 1
+
+
+def test_deep_problems_the_model_ignored_reach_the_person_without_another_call(client, auth_header, web, monkeypatch) -> None:
+    found = logic(
+        BUDGET_80K,
+        {"kind": "feature", "value": "гараж", "text": "с гараж", "relaxed": False},
+        violations=[
+            {"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000},
+            {"condition": "с гараж", "answer_text": "няма гараж", "value": None},
+        ],
+    )
+    final = "Двустаен за 85 000 €, за съжаление няма гараж."
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", final, logic=found)
+    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep", include_reasoning=True)
+    assert body["reply"] == final + (
+        "\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)"
+        "\n- в отговора няма гараж, а това е задължително условие (с гараж)"
+    )
+    # Финалът, който поправи само едното, носи само другото; и пак без второ извикване на модела.
+    assert len(script.logic_prompts) == 1
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", "Двустаен за 85 000 € с гараж.", logic=found)
+    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep")
+    assert body["reply"] == "Двустаен за 85 000 € с гараж.\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)"
+    assert len(script.logic_prompts) == 1

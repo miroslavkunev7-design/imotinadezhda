@@ -777,13 +777,14 @@ class ChatEngine:
     async def _logic(self, turn: Turn, reply: str) -> str:
         """The finished reply with the logic block when the check finds something.
 
-        The gate decides whether the model is asked at all; one such call per turn at most, so a draft already
-        checked in the deep loop leaves the final reply alone. The block goes before the owner's refusal line.
+        The gate decides whether the model is asked at all; one such call per turn at most. A draft already checked
+        in the deep loop spends that call, so the final reply is only re-judged by the code: the problems of the
+        draft that still stand in it word for word are shown. The block goes before the owner's refusal line.
         """
         checker = self._reviewer(turn)
-        if not reply or not turn.body or checker.calls or "**Проверка на логиката:**" in reply:
+        if not reply or not turn.body or "**Проверка на логиката:**" in reply:
             return reply
-        found = await checker(turn.body)
+        found = checker.recheck(turn.body) if checker.calls else await checker(turn.body)
         if not found:
             return reply
         tail = f"\n\n{turn.refused}" if turn.refused and reply.endswith(turn.refused) else ""
