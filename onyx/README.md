@@ -518,3 +518,40 @@ sudo bash onyx/scripts/stage21-integrations-setup.sh
 # ONYX_CONNECTOR_KEY=дълъг-случаен-ключ
 # или файл /opt/onyx/ops/connector.key с права 600
 ```
+
+## Stage 22 — нива Basic, Pro, Ultra и UltraCode, едно име и Obsidian 7.1 (Onyx 7.3)
+
+Навсякъде моделът се казва само „Onyx 7.3“. До полето за писане стои бутон „Ниво“ с четири нива и режимите на работа. Изборът се помни за всеки агент.
+
+| Ниво | Модел | Разговор | Какво добавя |
+| --- | --- | --- | --- |
+| Basic | `gemma4:e2b-it-qat` | 16 384 токена | всички функции, най-бързо |
+| Pro | `gemma4:e4b-it-qat` | 24 576 токена | план и самопреглед при сложен въпрос |
+| Ultra | `gemma4:26b-a4b-it-qat` | 32 768 токена | преглед на всеки по-дълъг отговор, повече източници |
+| UltraCode | същият и `qwen2.5-coder:7b` за поправките | 32 768 токена | кодът се проверява, пуска се в пясъчника и се поправя до два пъти, преди да се покаже |
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/effort.py` | нивата като данни и изборът на модел |
+| `onyx/core/naming.py` | едно име за хората, без вътрешни имена |
+| `onyx/core/cognitive/strengthen.py` | втори поглед върху отговора и проверка на кода |
+| `onyx/core/migrations/023_effort.sql` | ниво на агента и агентът Obsidian 7.1 (добавя се веднъж) |
+| `onyx/modelfiles/onyx-basic.Modelfile`, `onyx-pro`, `onyx-ultra` | моделите на нивата |
+| `onyx/scripts/stage22-effort.sh` | изтегля, създава, пита и мери моделите, настройва Ollama |
+| `onyx/scripts/bench.py` | секунди за кратък отговор, страница превод и картинка на всяко ниво |
+
+Ако моделът на едно ниво липсва, отговаря най-добрият наличен и това се казва в отговора и в менюто.
+
+Obsidian 7.1 е втори агент: работи най-малко на Ultra, първо планира, проверява числата и казва кое не е доказано. Ако го изтриеш, не се връща.
+
+`/api/chat`, `/api/chat/warm`, `/api/voice/converse` и `/api/v1/chat/completions` приемат `effort` (`basic|pro|ultra|ultracode`). Старото `depth` работи: `fast` е Basic, `deep` е Ultra. `GET /api/effort` казва кои нива са готови. Без `effort` сайтът отговаря на нивото от `ONYX_SITE_EFFORT`. Ключът на сайта никога не пуска код, той само се чете за грешки.
+
+Моделите се зареждат винаги с едни и същи `num_ctx` и `num_thread`, иначе Ollama ги зарежда отново. Правилата на агента стоят първи и са еднакви до последния знак, за да не се четат при всеки въпрос. Имената и границите са в `.env.example`: `ONYX_BASIC_MODEL`, `ONYX_PRO_MODEL`, `ONYX_ULTRA_MODEL`, `ONYX_FAST_MODEL`, `ONYX_NUM_THREAD`, `ONYX_FIRST_TOKEN_TIMEOUT`, `ONYX_ANSWER_TIMEOUT`.
+
+```bash
+sudo bash scripts/stage22-effort.sh --check      # какво има и какво липсва
+sudo bash scripts/stage22-effort.sh              # изтегля около 34 GB, създава и мери
+sudo bash scripts/stage22-effort.sh --rollback   # маха новите модели и настройките
+
+.venv/bin/python scripts/bench.py                # секунди на всяко ниво
+```

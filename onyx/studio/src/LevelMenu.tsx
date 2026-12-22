@@ -29,7 +29,7 @@ function LevelMenu({ agent, onClose }: { agent: Agent; onClose: () => void }) {
   return (
     <Modal title="Ниво" onClose={onClose}>
       <p className="hint mb-3">
-        {agent.name} помни избора ти. Всичко работи и на Basic, а по-високите нива са по-силни и по-бавни.
+        {agent.name} помни избора ти. {agent.min_effort ? "По" : "Всичко работи и на Basic, а по"}-високите нива са по-силни и по-бавни.
       </p>
       <div role="group" aria-label="Ниво" className="space-y-2">
         {LEVELS.map((item) => {
