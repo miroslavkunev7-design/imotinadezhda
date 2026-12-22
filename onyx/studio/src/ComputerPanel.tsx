@@ -288,12 +288,13 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
     setWorking("vision");
     setError("");
     try {
-      if (active) await send("/api/computer/action", "POST", { action: "screenshot", agent_id: agent.id });
+      // The server photographs the open page anew, so the finding is about what is there now.
       const result = await api<VisionRecord>(forAgent("/api/vision/screen", agent.id), {
         method: "POST",
         body: JSON.stringify({ source: "computer", agent_id: agent.id }),
       });
       if (alive.current) setVision(result);
+      if (alive.current) refresh();
     } catch (err) {
       if (alive.current) setError(errorText(err, "Екранът не беше разбран."));
     } finally {

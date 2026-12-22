@@ -1,4 +1,5 @@
 import type { Source } from "./learning";
+import type { Look } from "./media";
 import { createStore, useStore } from "./store";
 import type { VisualCardRecord } from "./VisualCard";
 import type { SurfaceRecord } from "./DynamicUIRenderer";
@@ -62,8 +63,15 @@ export type ChatLine = {
 export type VisionRecord = {
   capability?: number;
   summary?: string;
+  question?: string;
+  answer?: string;
   thumbnail?: string;
   path?: string;
+  duration?: number;
+  /** How the text was read. */
+  why?: string;
+  note?: string;
+  notes?: string[];
   mode?: string;
   frames?: Array<{ path?: string; t?: number; summary?: string }>;
   findings?: Record<string, unknown>;
@@ -86,6 +94,8 @@ export type Conversation = {
   loadError: string;
   draft: string;
   attachment: string;
+  /** A photo, a clip or a screen that waits for the question about it. */
+  look: Look | null;
   /** Empty means "as set in the agent's profile". */
   mode: string;
   depth: string;
@@ -99,6 +109,7 @@ const BLANK: Conversation = {
   loadError: "",
   draft: "",
   attachment: "",
+  look: null,
   mode: "",
   depth: "",
 };

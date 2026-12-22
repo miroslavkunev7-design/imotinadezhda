@@ -1,5 +1,5 @@
 import { FormEvent, Fragment, KeyboardEvent, MouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Agent, api, errorText, forAgent, uploadFile } from "./api";
+import { Agent, errorText, uploadFile } from "./api";
 import { useApprovals } from "./approvals";
 import { openRecorder, speak, unlockAudio } from "./audio";
 import { AgentAvatar } from "./branding";
@@ -12,8 +12,8 @@ import { Icon } from "./icons";
 import { useSessions } from "./sessions";
 import { ErrorNote, Loading, Spinner, useMedia } from "./ui";
 import CanvasEditor from "./CanvasEditor";
-import VisionCard from "./VisionCard";
-import { VisionRecord } from "./chatState";
+import { lookMessage } from "./media";
+import { LookChip, MediaButtons } from "./MediaBar";
 
 type Props = {
   agent: Agent;
@@ -48,10 +48,6 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const [said, setSaid] = useState("");
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasFocus, setCanvasFocus] = useState("");
-  const [visionBusy, setVisionBusy] = useState("");
-  const [vision, setVision] = useState<VisionRecord | null>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
-  const videoRef = useRef<HTMLInputElement>(null);
 
   const toBottom = useCallback(() => {
     const list = listRef.current;
@@ -140,12 +136,17 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   function submit(event?: FormEvent) {
     event?.preventDefault();
     const text = chat.draft.trim();
-    if (chat.busy || !canSend) return;
+    if (!canSend) return;
+    if (chat.look) ask(lookMessage(chat.look, text));
+    else ask(chat.attachment ? `${text || "Прегледай този файл."}\n\nФайл: ${chat.attachment}` : text);
+  }
+
+  function ask(message: string) {
+    if (chat.busy) return;
     if (readAloud) unlockAudio();
     setError("");
     followRef.current = true;
-    const message = chat.attachment ? `${text || "Прегледай този файл."}\n\nФайл: ${chat.attachment}` : text;
-    patchConversation(agent.id, { draft: "", attachment: "" });
+    patchConversation(agent.id, { draft: "", attachment: "", look: null });
     void sendMessage({ agent, text: message, onAnswer });
   }
 
@@ -191,43 +192,11 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
     setUploading(true);
     setError("");
     try {
-      patchConversation(agent.id, { attachment: await uploadFile(file, agent.id) });
+      patchConversation(agent.id, { attachment: await uploadFile(file, agent.id), look: null });
     } catch (err) {
       setError(errorText(err, "Файлът не се качи."));
     } finally {
       setUploading(false);
-    }
-  }
-
-  async function analyzeUpload(file: File, kind: "image" | "video") {
-    setVisionBusy(kind);
-    setError("");
-    try {
-      const path = await uploadFile(file, agent.id);
-      const endpoint = kind === "video" ? "/api/vision/video" : "/api/vision/analyze";
-      const body = kind === "video" ? { path, agent_id: agent.id, max_frames: 8 } : { path, agent_id: agent.id, mode: "describe" };
-      const result = await api<VisionRecord>(forAgent(endpoint, agent.id), { method: "POST", body: JSON.stringify(body) });
-      setVision(result);
-    } catch (err) {
-      setError(errorText(err, "Анализът не успя."));
-    } finally {
-      setVisionBusy("");
-    }
-  }
-
-  async function analyzeScreen() {
-    setVisionBusy("screen");
-    setError("");
-    try {
-      const result = await api<VisionRecord>(forAgent("/api/vision/screen", agent.id), {
-        method: "POST",
-        body: JSON.stringify({ source: "computer", agent_id: agent.id }),
-      });
-      setVision(result);
-    } catch (err) {
-      setError(errorText(err, "Екранът не беше разбран."));
-    } finally {
-      setVisionBusy("");
     }
   }
 
@@ -254,7 +223,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const recording = Boolean(recorder);
   // Until the old messages are here, a new question could be taken for an old one with the same words.
   const unread = chat.loading || Boolean(chat.sessionId && chat.loadError && !chat.lines.length);
-  const canSend = Boolean(chat.draft.trim() || chat.attachment) && !uploading && !recording && !unread;
+  const canSend = Boolean(chat.draft.trim() || chat.attachment || chat.look) && !uploading && !recording && !unread;
 
   useEffect(() => {
     const last = [...chat.lines].reverse().find((line) => line.canvas);
@@ -364,7 +333,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
               onRetry={chat.sessionId ? () => refreshChat(agent.id) : undefined}
               onClose={chat.sessionId ? undefined : () => patchConversation(agent.id, { loadError: "" })}
             />
-            {vision ? <VisionCard result={vision} agentId={agent.id} title="Находки" /> : null}
+            {chat.look ? <LookChip look={chat.look} agentId={agent.id} /> : null}
             {chat.attachment ? (
               <div className="flex items-center gap-2 rounded-xl bg-onyx-800 pl-3 text-sm">
                 <Icon name="file" className="h-4 w-4 text-onyx-accent" />
@@ -437,44 +406,18 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                   Разговори
                 </button>
               )}
-              <div className="relative shrink-0">
-                <button type="button" className="btn-soft" disabled={Boolean(visionBusy)} onClick={() => photoRef.current?.click()}>
-                  {visionBusy === "image" ? <Spinner /> : <Icon name="eye" className="h-4 w-4" />}
-                  Снимка
-                </button>
-                <input
-                  ref={photoRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void analyzeUpload(file, "image");
-                  }}
-                />
-              </div>
-              <div className="relative shrink-0">
-                <button type="button" className="btn-soft" disabled={Boolean(visionBusy)} onClick={() => videoRef.current?.click()}>
-                  {visionBusy === "video" ? <Spinner /> : <Icon name="video" className="h-4 w-4" />}
-                  Видео
-                </button>
-                <input
-                  ref={videoRef}
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime"
-                  className="sr-only"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void analyzeUpload(file, "video");
-                  }}
-                />
-              </div>
-              <button type="button" className="btn-soft" disabled={Boolean(visionBusy)} onClick={() => void analyzeScreen()}>
-                {visionBusy === "screen" ? <Spinner /> : <Icon name="eye" className="h-4 w-4" />}
-                Анализирай екрана
-              </button>
+              <MediaButtons
+                agentId={agent.id}
+                disabled={uploading || unread}
+                answering={chat.busy}
+                onError={setError}
+                onReady={() => fieldRef.current?.focus()}
+                onScreen={() => ask(`/screen ${chat.draft.trim()}`)}
+                onDraw={() => {
+                  patchConversation(agent.id, { draft: `/image ${chat.draft.replace(/^\/image\s*/, "")}` });
+                  fieldRef.current?.focus();
+                }}
+              />
               <label className="btn-soft relative cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-onyx-accent">
                 {uploading ? <Spinner /> : <Icon name="attach" className="h-4 w-4" />}
                 {uploading ? "Качвам…" : "Файл"}

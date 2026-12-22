@@ -1,5 +1,6 @@
 import { api, ApiError, errorText, forAgent, send } from "./api";
 import type { ServerMessage } from "./history";
+import { mediaWords } from "./media";
 import { createStore, useStore } from "./store";
 
 export type Session = {
@@ -78,7 +79,8 @@ export function forgetSession(agentId: string, sessionId: string) {
 
 /** The first words of the conversation are its title, so commands and file names are cleaned for reading. */
 export function sessionTitle(title?: string | null): string {
-  const text = (title || "")
+  const media = mediaWords(title || "");
+  const text = (media ? [media.label, media.words || media.file].filter(Boolean).join(": ") : title || "")
     .replace(/^\/graphics-card\s*/i, "Карта с план: ")
     .replace(/^\/teach\s*/i, "Урок: ")
     .replace(/\s*Файл: (uploads\/)?/, " · ")

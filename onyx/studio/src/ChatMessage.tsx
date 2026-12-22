@@ -6,6 +6,7 @@ import { FileCard, ProposalCard } from "./ChatCards";
 import { ChatLine, LearnedNote, replaceCard } from "./chatState";
 import { domainOf, safeUrl, toolLabel } from "./format";
 import { Icon } from "./icons";
+import { mediaWords } from "./media";
 import { RichText } from "./RichText";
 import { ErrorNote, Spinner } from "./ui";
 import VisualCard from "./VisualCard";
@@ -124,14 +125,22 @@ const progress = (status?: string) => `${(status || "Мисля").replace(/[.…
 
 export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, onRetry, onContinue, onOpenLearned }: Props) {
   if (line.role === "user") {
+    const media = mediaWords(line.text);
+    const words = media ? media.words : line.text;
     return (
       <article aria-label="Ти" className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-onyx-700 px-4 py-3 md:max-w-[75%]">
-        <p className="prose-text whitespace-pre-wrap text-[15px] leading-relaxed">{line.text}</p>
+        {media ? (
+          <p className="flex min-w-0 items-center gap-2 text-sm text-slate-300">
+            <Icon name={media.icon} className="h-4 w-4 text-onyx-accent" />
+            <span className="prose-text min-w-0">{media.file ? `${media.label}: ${media.file}` : media.label}</span>
+          </p>
+        ) : null}
+        {words ? <p className={`prose-text whitespace-pre-wrap text-[15px] leading-relaxed ${media ? "mt-1" : ""}`}>{words}</p> : null}
       </article>
     );
   }
   const finished = !line.pending;
-  const wide = line.card || line.surface || line.canvas || line.files?.length ? "w-full" : "w-fit";
+  const wide = line.card || line.surface || line.canvas || line.vision || line.files?.length ? "w-full" : "w-fit";
   return (
     <article aria-label={agent.name} className={`${wide} min-w-0 max-w-full rounded-2xl rounded-bl-md bg-onyx-800 px-4 py-3`}>
       {line.text ? <RichText text={line.text} /> : null}
@@ -159,7 +168,7 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
       />
       {line.card ? <VisualCard card={line.card} agentId={agent.id} onChange={(card) => replaceCard(agent.id, card)} /> : null}
       {line.surface ? <Module5Surface spec={line.surface} /> : null}
-      {line.vision ? <VisionCard result={line.vision} agentId={agent.id} title="Находки от снимка, видео или екран" /> : null}
+      {line.vision ? <VisionCard result={line.vision} agentId={agent.id} brief={Boolean(line.text)} /> : null}
       {line.canvas ? (
         <p className="hint mt-2">Canvas: {String((line.canvas.document as { title?: string } | undefined)?.title || line.canvas.title || "документ")}</p>
       ) : null}

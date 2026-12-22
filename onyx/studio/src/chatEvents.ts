@@ -33,8 +33,12 @@ function fileFrom(value: unknown): FoundFile[] {
   return [file];
 }
 
+/** These tools only look at a file of the person. Nothing new was made. */
+const LOOKING = new Set(["analyze_image", "analyze_video", "understand_screen", "extract_ocr"]);
+
 function pdfFromTool(value: unknown): FoundFile[] {
   const row = asRecord(value);
+  if (LOOKING.has(String(row?.tool))) return [];
   const result = asRecord(row?.result) || row;
   const nested = asRecord(result?.file);
   const path = result?.pptx_path || result?.pdf_path || nested?.path || result?.path;
