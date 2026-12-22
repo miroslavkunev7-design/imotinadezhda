@@ -107,6 +107,10 @@ class AutomationRunner:
                 with suppress(RuntimeError):
                     task.get_loop().call_soon_threadsafe(task.cancel)
 
+    def _model(self, setting: str) -> str | None:
+        """The name comes from the settings of the model client. Without them it chooses by itself."""
+        return getattr(getattr(self.llm, "settings", None), setting, None)
+
     async def _execute(self, automation: dict[str, Any], payload: dict[str, Any]) -> str:
         prompt = automation.get("prompt_template") or automation.get("prompt") or ""
         data = json.dumps(payload, ensure_ascii=False, default=str) if payload else ""
@@ -124,7 +128,7 @@ class AutomationRunner:
             {"role": "user", "content": prompt},
         ]
         if self.loop is not None and automation.get("depth") == "deep":
-            result = await self.loop.run(messages, model="onyx:deep", include_reasoning=False)
+            result = await self.loop.run(messages, model=self._model("onyx_deep_model"), include_reasoning=False)
             return str(result.get("reply") or "")
-        reply = await self.llm.chat(messages, model="onyx:core", stream=False)
+        reply = await self.llm.chat(messages, model=self._model("onyx_core_model"), stream=False)
         return str(reply)

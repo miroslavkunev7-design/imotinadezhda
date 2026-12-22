@@ -91,7 +91,7 @@ def resolve_coder_model(settings: Settings, available: list[str] | None = None) 
         "fallback": True,
         "available": sorted(names),
         "setup": setup_snippet(),
-        "reason": "coder моделът още не е изтеглен; ползва се onyx:core",
+        "reason": "Помощникът за код още не е качен на сървъра. Кодът се пише с общата сила на Onyx 7.3.",
     }
 
 

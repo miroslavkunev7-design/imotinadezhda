@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import inspect
 import json
+import logging
 import re
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
 
+from core import effort
 from core.config import Settings
 
+log = logging.getLogger("onyx.llm")
 
 # Съобщение, подготвено от Onyx, а не написано от човека: спомени, страници, резултати.
 MATERIAL = "[Материал]"
@@ -28,6 +32,9 @@ _CJK_WANTED = re.compile(
     r"\bна\s+(?:китайски|японски|корейски)\b|йероглиф|\bin(?:to)?\s+(?:chinese|japanese|korean|mandarin)\b",
     re.IGNORECASE,
 )
+# Списъкът с моделите се пита най-много веднъж в минута.
+INSTALLED_SECONDS = 60
+CUT_NOTE = "\n\n(Отговорът стигна най-голямата си дължина. Напиши „продължи“ и ще го довърша.)"
 
 
 class OllamaError(RuntimeError):
@@ -107,13 +114,70 @@ async def ask_json(
 
 
 class OllamaClient:
-    def __init__(self, settings: Settings, timeout: float = 900.0) -> None:
+    def __init__(self, settings: Settings, timeout: float | None = None) -> None:
         self.settings = settings
         self.timeout = timeout
         self.base_url = settings.ollama_url.rstrip("/")
+        self._installed: tuple[float, frozenset[str] | None] | None = None
 
-    def resolve_model(self, model: str | None = None) -> str:
-        return model or self.settings.onyx_core_model
+    async def installed(self) -> frozenset[str] | None:
+        """The models on the server, or None when it does not say."""
+        if self._installed is None or time.monotonic() - self._installed[0] > INSTALLED_SECONDS:
+            known = self._installed[1] if self._installed else None
+            try:
+                async with httpx.AsyncClient(timeout=5.0) as client:
+                    response = await client.get(f"{self.base_url}/api/tags")
+                    response.raise_for_status()
+                    known = frozenset(str(row.get("name") or "") for row in response.json().get("models") or [])
+            except (httpx.HTTPError, ValueError):
+                log.warning("списъкът с модели не се прочете")
+            self._installed = (time.monotonic(), known)
+        return self._installed[1]
+
+    async def resolve_model(self, model: str | None = None) -> str:
+        """The model that will answer: the asked one when it is here, otherwise the best for the level of this answer."""
+        return effort.resolve_model(self.settings, model, await self.installed())
+
+    async def choose(self, level: effort.EffortLevel) -> effort.Choice:
+        return effort.choose(self.settings, level, await self.installed())
+
+    async def _payload(
+        self, messages: list[dict[str, Any]], model: str | None, options: dict[str, Any], stream: bool
+    ) -> dict[str, Any]:
+        """One shape for every call. The options that load a model never differ, or it would be loaded again."""
+        level = effort.current()
+        name = await self.resolve_model(model)
+        main = await self.resolve_model(effort.model_of(self.settings, level))
+        return {
+            "model": name,
+            "messages": messages,
+            "stream": stream,
+            "think": name == main and effort.thinks(self.settings, level),
+            "keep_alive": effort.keep_alive(self.settings, name, main),
+            "options": {"num_predict": level.num_predict, **effort.model_options(self.settings, name), **options},
+        }
+
+    def _limits(self) -> tuple[float, float]:
+        """Seconds to the first word and for the whole answer."""
+        level = effort.current()
+        first = self.timeout or self.settings.onyx_first_token_timeout or level.first_token_seconds
+        total = self.timeout or self.settings.onyx_answer_timeout or level.total_seconds
+        return float(min(first, total)), float(total)
+
+    async def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(self._limits()[1], connect=10.0)) as client:
+            response = await client.post(f"{self.base_url}/api/chat", json=payload)
+            if response.status_code == 400 and payload["think"]:
+                # Моделът не може да мисли на глас: отговаря направо.
+                response = await client.post(f"{self.base_url}/api/chat", json={**payload, "think": False})
+            self._checked(response)
+            return response.json()
+
+    def _checked(self, response: httpx.Response) -> None:
+        if response.status_code == 404:
+            # Моделът е махнат след последната проверка. Следващият въпрос пита наново какво има.
+            self._installed = None
+        response.raise_for_status()
 
     async def ping(self) -> bool:
         try:
@@ -133,23 +197,18 @@ class OllamaClient:
         options: dict[str, Any] | None = None,
     ) -> str | AsyncIterator[str]:
         if stream:
-            return self.chat_stream(messages, model=model)
-        payload: dict[str, Any] = {
-            "model": self.resolve_model(model),
-            "messages": messages,
-            "stream": False,
-            "think": False,
-            "options": {"stop": STOP, **(options or {})},
-        }
+            return self.chat_stream(messages, model=model, options=options)
+        asked = {"stop": STOP, **(options or {})}
+        payload = await self._payload(messages, model, asked, stream=False)
         if response_format:
-            payload["format"] = response_format
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            response = await client.post(f"{self.base_url}/api/chat", json=payload)
-            response.raise_for_status()
-            data = response.json()
+            payload |= {"format": response_format, "think": False}
+        data = await self._post(payload)
         content = str(((data.get("message") or {}).get("content")) or data.get("response") or "")
         if not content.strip():
             raise OllamaError("празен отговор от локалния модел")
+        if data.get("done_reason") == "length" and "num_predict" not in (options or {}):
+            # Дълъг текст, например превод: довършва се веднъж, вместо да се върне отрязан.
+            content += "".join([part async for part in self._write(messages, model, start=content)])
         if not CJK.search(content) or cjk_wanted(messages):
             return content
         if response_format:
@@ -164,17 +223,9 @@ class OllamaClient:
         options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """One raw reply: text and token counts, exactly as the local model gave them."""
-        payload: dict[str, Any] = {
-            "model": self.resolve_model(model),
-            "messages": messages,
-            "stream": False,
-            "think": False,
-            "options": options or {},
-        }
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            response = await client.post(f"{self.base_url}/api/chat", json=payload)
-            response.raise_for_status()
-            return response.json()
+        payload = await self._payload(messages, model, options or {}, stream=False)
+        # Разговорът на сайта също си пази прочетеното между два въпроса.
+        return await self._post(payload | {"think": False, "keep_alive": self.settings.onyx_keep_alive})
 
     def continue_from(self, messages: list[dict[str, Any]], model: str | None, start: str) -> AsyncIterator[str]:
         """The rest of an answer that slipped into Chinese after `start`."""
@@ -184,15 +235,24 @@ class OllamaClient:
         self,
         messages: list[dict[str, str]],
         model: str | None = None,
+        options: dict[str, Any] | None = None,
     ) -> AsyncIterator[str]:
-        if cjk_wanted(messages):
-            async for chunk in self._tokens(messages, model, {}):
-                yield chunk
-            return
-        async for chunk in self._write(messages, model):
+        end: dict[str, Any] = {}
+        asked = options or {}
+        answer = self._tokens(messages, model, asked, end) if cjk_wanted(messages) else self._write(messages, model, options=asked, end=end)
+        async for chunk in answer:
             yield chunk
+        if end.get("done_reason") == "length" and "num_predict" not in asked:
+            yield CUT_NOTE
 
-    async def _write(self, messages: list[dict[str, str]], model: str | None, start: str = "") -> AsyncIterator[str]:
+    async def _write(
+        self,
+        messages: list[dict[str, str]],
+        model: str | None,
+        start: str = "",
+        options: dict[str, Any] | None = None,
+        end: dict[str, Any] | None = None,
+    ) -> AsyncIterator[str]:
         """The answer without stray East Asian characters.
 
         Deleting them leaves half a sentence. So the last two words are held back, and when such a
@@ -204,7 +264,8 @@ class OllamaClient:
             again = attempt > 0 or bool(start)
             prompt = [*messages, {"role": "assistant", "content": written.rstrip()}] if written.strip() else messages
             held, met = "", False
-            async for chunk in self._tokens(prompt, model, {"temperature": 0.7 + 0.1 * attempt} if again else {}):
+            freer = {"temperature": 0.7 + 0.1 * attempt} if again else {}
+            async for chunk in self._tokens(prompt, model, {**(options or {}), **freer}, end):
                 if CJK.search(chunk):
                     if not last_try:
                         met = True
@@ -222,27 +283,33 @@ class OllamaClient:
                 return
 
     async def _tokens(
-        self, messages: list[dict[str, str]], model: str | None, options: dict[str, Any]
+        self, messages: list[dict[str, str]], model: str | None, options: dict[str, Any], end: dict[str, Any] | None = None
     ) -> AsyncIterator[str]:
-        payload = {
-            "model": self.resolve_model(model),
-            "messages": messages,
-            "stream": True,
-            "think": False,
-            "options": {"stop": STOP, **options},
-        }
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            async with client.stream("POST", f"{self.base_url}/api/chat", json=payload) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if not line:
+        """The words as they come. ``end`` receives the last line of the server: why it stopped and how long it took."""
+        payload = await self._payload(messages, model, {"stop": STOP, **options}, stream=True)
+        first, total = self._limits()
+        until = time.monotonic() + total
+        # Чака се първата дума (а после всяка следваща) и отделно целият отговор.
+        async with httpx.AsyncClient(timeout=httpx.Timeout(first, connect=10.0)) as client:
+            for ask in (payload, {**payload, "think": False}):
+                async with client.stream("POST", f"{self.base_url}/api/chat", json=ask) as response:
+                    if response.status_code == 400 and ask["think"]:
                         continue
-                    try:
-                        data: dict[str, Any] = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    chunk = str(((data.get("message") or {}).get("content")) or "")
-                    if chunk:
-                        yield chunk
-                    if data.get("done"):
-                        break
+                    self._checked(response)
+                    async for line in response.aiter_lines():
+                        if time.monotonic() > until:
+                            raise httpx.ReadTimeout("отговорът надхвърли времето си")
+                        if not line:
+                            continue
+                        try:
+                            data: dict[str, Any] = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        chunk = str(((data.get("message") or {}).get("content")) or "")
+                        if chunk:
+                            yield chunk
+                        if data.get("done"):
+                            if end is not None:
+                                end.update(data)
+                            break
+                    return

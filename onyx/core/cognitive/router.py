@@ -1,11 +1,13 @@
-"""Route chat requests to onyx:core or onyx:deep."""
+"""Decide how much work a question needs: a direct answer, or plan, answer and review."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from core.auto_learn import courtesy_only
 from core.cognitive.modes import normalize_mode
 from core.config import Settings
+from core.effort import EffortLevel, model_of
 
 # Причината, когато дълбокият път е избран само заради няколко въпроса в едно съобщение.
 COMPOSITE_QUESTION = "съставен въпрос"
@@ -27,6 +29,8 @@ DEEP_KEYWORDS = (
 )
 
 COMPLEX_MODES = {"strategist", "builder"}
+# По-кратък въпрос към строгия агент не иска план, а само преглед на отговора.
+STRICT_CHARS = 40
 
 
 @dataclass(frozen=True)
@@ -47,7 +51,18 @@ class CognitiveRouter:
         message: str,
         mode: str | None = "ops",
         depth: str | None = "auto",
+        effort: EffortLevel | None = None,
+        strict: bool = False,
     ) -> RouteDecision:
+        """With ``effort`` the level names the model, and the question only says whether it is worth a plan."""
+        if effort is None:
+            return self._classify(message, mode, depth)
+        decision = self._classify(message, mode, "fast" if effort.second_pass == "never" else depth)
+        if strict and decision.route == "fast" and len(message.strip()) >= STRICT_CHARS and not courtesy_only(message):
+            decision = self._decision("deep", decision.mode, "строг агент")
+        return replace(decision, model=model_of(self.settings, effort))
+
+    def _classify(self, message: str, mode: str | None, depth: str | None) -> RouteDecision:
         resolved_mode = normalize_mode(mode)
         requested = (depth or "auto").strip().lower()
         if requested not in {"auto", "fast", "deep"}:

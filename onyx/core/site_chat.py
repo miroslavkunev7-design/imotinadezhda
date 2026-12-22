@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import secrets
 import time
@@ -20,10 +21,15 @@ from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
+from core.cognitive.strengthen import check_code, second_look, worth_second_look
+from core.effort import EffortId, EffortLevel, context_of, get_level, model_of, working_at
 from core.file_text import MAX_BYTES, FileTextError, read_file_text
 from core.llm import CJK, before_cjk, cjk_wanted, strip_cjk
+from core.naming import PUBLIC_MODEL, about_models, own_name
 
-MODEL_NAME = "onyx-7.3"
+log = logging.getLogger("onyx.site")
+
+# Сайтът може да праща и „onyx-7.3“. Каквото и да пише там, отговаря Onyx 7.3 на избраното ниво.
 # Предпазлива мярка: с токенизатора на Qwen2.5 един токен е 2,6 знака на български, а с този на Gemma 4 около 3.
 CHARS_PER_TOKEN = 2.6
 MAX_WAITING = 4
@@ -48,7 +54,8 @@ For each function call, return a json object with function name and arguments wi
 
 
 class SiteChatRequest(BaseModel):
-    model: str = MODEL_NAME
+    model: str = PUBLIC_MODEL
+    effort: EffortId | None = None
     messages: list[dict[str, Any]] = Field(min_length=1, max_length=200)
     tools: list[dict[str, Any]] = Field(default_factory=list, max_length=64)
     tool_choice: Any = "auto"
@@ -216,7 +223,10 @@ class SiteChat:
     async def answer(self, body: SiteChatRequest) -> dict[str, Any]:
         messages = model_messages(body.messages)
         tools = [] if body.tool_choice == "none" else body.tools
-        room = int(self.settings.onyx_site_context) - body.max_tokens
+        level = get_level(body.effort or self.settings.onyx_site_effort)
+        model = await self._model(level, chosen=bool(body.effort))
+        # По-дълго от това процесорът не успява да прочете в срока на сайта, и моделът да може.
+        room = min(int(self.settings.onyx_site_context), context_of(self.settings, model)) - body.max_tokens
         needed = estimated_tokens(messages, tools)
         if needed > room:
             # Ollama би отрязал началото мълчаливо, а там са правилата.
@@ -227,7 +237,12 @@ class SiteChat:
         try:
             async with asyncio.timeout(body.deadline_ms / 1000):
                 async with self._turn:
-                    message, usage = await self._ask(messages, tools, body)
+                    with working_at(level):
+                        started = time.monotonic()
+                        message, usage = await self._ask(messages, tools, body, model)
+                        if body.effort and message["content"] and not message.get("tool_calls"):
+                            spent = time.monotonic() - started
+                            await self._strengthen(message, with_tools(messages, tools), level, model, body.deadline_ms / 1000 - spent, spent)
         except TimeoutError:
             raise SiteChatError(504, "timeout", "Onyx 7.3 не отговори навреме.") from None
         except httpx.HTTPError as exc:
@@ -239,16 +254,58 @@ class SiteChat:
             "id": f"onyx-{uuid4().hex}",
             "object": "chat.completion",
             "created": int(time.time()),
-            "model": MODEL_NAME,
+            "model": PUBLIC_MODEL,
             "choices": [{"index": 0, "finish_reason": "tool_calls" if calls else usage.pop("reason"), "message": message}],
             "usage": {key: value for key, value in usage.items() if key != "reason"},
         }
 
+    async def _model(self, level: EffortLevel, chosen: bool) -> str:
+        """The site's own model from the settings, unless the site asked for a level."""
+        if self.settings.onyx_site_model and not chosen:
+            return str(self.settings.onyx_site_model)
+        choose = getattr(self.llm, "choose", None)
+        return (await choose(level)).model if choose else model_of(self.settings, level)
+
+    async def _strengthen(
+        self, message: dict[str, Any], messages: list[dict[str, Any]], level: EffortLevel, model: str, left: float, spent: float
+    ) -> None:
+        """A second look and a reading of the code, when the site asked for such a level and there is time for it.
+
+        The key of the site never runs code: here it is only read for mistakes.
+        """
+
+        async def ask(rows: list[dict[str, str]], name: str = model) -> str:
+            data = await self.llm.complete(rows, model=name, options={"temperature": 0.2, "num_predict": level.num_predict})
+            return str((data.get("message") or {}).get("content") or "")
+
+        async def fix(rows: list[dict[str, str]]) -> str:
+            return await ask(rows, self.settings.onyx_coder_model)
+
+        first = str(message["content"])
+        # Преработеният отговор се пише толкова дълго, колкото първия. Без време за това остава първият.
+        if level.second_pass != "always" or left < 1.5 * spent + 5:
+            return
+        try:
+            async with asyncio.timeout(left - 3):
+                if worth_second_look(first):
+                    said = await second_look(ask, messages, first)
+                    if said and not calls_in_text(said)[1]:
+                        message["content"] = self._own(messages, strip_cjk(said) if not cjk_wanted(messages) else said)
+                if level.code_check:
+                    task = next((str(row["content"]) for row in reversed(messages) if row["role"] == "user"), "")
+                    message["content"] = await check_code(str(message["content"]), task, fix, None)
+        except TimeoutError:
+            log.info("нямаше време за преглед на отговора")
+        except Exception:  # noqa: BLE001 - първият отговор остава
+            log.exception("прегледът на отговора не успя")
+
+    def _own(self, messages: list[dict[str, Any]], text: str) -> str:
+        return own_name(text, subject=about_models([str(row["content"]) for row in messages if row["role"] == "user"]))
+
     async def _ask(
-        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], body: SiteChatRequest
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], body: SiteChatRequest, model: str
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         options = {"temperature": body.temperature, "num_predict": body.max_tokens}
-        model = self.settings.onyx_site_model or None
         data = await self.llm.complete(with_tools(messages, tools), model=model, options=options)
         raw = data.get("message") or {}
         known = _tools_by_name(tools)
@@ -260,7 +317,7 @@ class SiteChat:
             content = "Не успях да избера правилното действие. Кажи ми го с малко повече подробности."
         if CJK.search(content) and not cjk_wanted(messages):
             content = strip_cjk(content) if calls else await self._finish(messages, model, content)
-        message: dict[str, Any] = {"role": "assistant", "content": content.strip() or None}
+        message: dict[str, Any] = {"role": "assistant", "content": self._own(messages, content).strip() or None}
         if calls:
             message["tool_calls"] = [
                 {
@@ -276,7 +333,7 @@ class SiteChat:
         usage = {"prompt_tokens": prompt, "completion_tokens": answer, "total_tokens": prompt + answer}
         return message, {**usage, "reason": "length" if data.get("done_reason") == "length" else "stop"}
 
-    async def _finish(self, messages: list[dict[str, Any]], model: str | None, content: str) -> str:
+    async def _finish(self, messages: list[dict[str, Any]], model: str, content: str) -> str:
         kept = before_cjk(content)
         return kept + "".join([part async for part in self.llm.continue_from(messages, model, kept)])
 

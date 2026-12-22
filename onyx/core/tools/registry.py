@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from core.config import Settings
+from core.naming import public_fields
 from core.textmatch import web_data
 from core.tools.code_sandbox import run_code_sandbox
 from core.tools.codex import dispatch as codex_dispatch
@@ -699,6 +700,21 @@ def _amount(value: Any, name: str) -> float:
     return number
 
 
+# Кое на какво стъпва и че всичко е локално не помага при избора, а моделът го чете при всяко ново начало.
+_NOT_NEEDED = re.compile(
+    r"\s*Module \d+ #\d+\.?|,?\s*\bбез (?:CDN|API ключ|eval|нов LLM превод)\b"
+    r"|\s*\b(?:чрез|с) (?:Ollama|stable-diffusion\.cpp(?: или diffusers)?|ffmpeg|coder/core модела|локален (?:SearXNG|Chromium))\b",
+    re.IGNORECASE,
+)
+_LOCAL = re.compile(r"\b(?:локал(?:ен|на|но|ни|ния|ната)|нативни)\b\s*", re.IGNORECASE)
+
+
+def _plain_words(description: str) -> str:
+    """The description of a tool for the prompt: only what helps to choose it."""
+    text = re.sub(r"\s+([,.])", r"\1", _LOCAL.sub("", _NOT_NEEDED.sub("", description))).strip()
+    return text[:1].upper() + text[1:]
+
+
 @dataclass(frozen=True)
 class ToolCall:
     """Whose call this is. Passed along explicitly, so parallel chats of different agents never mix."""
@@ -767,7 +783,7 @@ class ToolRegistry:
     def tools_prompt(self, allowed: list[str] | None = None, excluded: set[str] | None = None) -> str:
         hidden = PROMPT_HIDDEN | (excluded or set())
         rows = [
-            f"- {name}({', '.join(list(schema['parameters']['properties'])[:9])}): {schema['description']}"
+            f"- {name}({', '.join([key for key in schema['parameters']['properties'] if key != 'model'][:9])}): {_plain_words(schema['description'])}"
             for name, schema in TOOL_SCHEMAS.items()
             if (not allowed or name in allowed) and name not in hidden
         ]
@@ -819,7 +835,7 @@ class ToolRegistry:
             call = ToolCall(agent, conversation_id, self.settings_for(agent))
             self.ensure_workspace(call.settings)
             payload = await asyncio.wait_for(self._dispatch(tool, args, call), timeout=timeout)
-            result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in WEB_TOOLS else payload}
+            result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in WEB_TOOLS else public_fields(payload)}
         except TimeoutError:
             result = {"ok": False, "tool": tool, "error": f"времето от {timeout} секунди изтече"}
         except Exception as exc:

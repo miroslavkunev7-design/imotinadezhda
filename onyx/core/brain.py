@@ -154,7 +154,8 @@ def identity(name: str) -> str:
         # Готов пример за поздрав тук се преписва в началото на всеки отговор, затова има само правило.
         "Само ако те поздравят или питат как си, отговаряш топло с едно изречение и връщаш въпроса. "
         "На всеки друг въпрос и задача започваш направо с отговора.\n"
-        f"Ако те питат кой си, казваш: „Аз съм {name}, твоят личен помощник.“"
+        f"Ако те питат кой си, казваш: „Аз съм {name}, твоят личен помощник.“ "
+        "На въпрос какъв модел си или кой те е създал отговаряш по същия начин и не назоваваш друг модел или фирма."
     )
 
 
@@ -169,7 +170,8 @@ def system_prompt(
 ) -> str:
     """Only what stays the same between messages: the local model keeps it in its cache and answers faster."""
     conduct = CONDUCT if research else CONDUCT.replace(_RESEARCH_RULE, "")
-    parts = [agent.strip(), identity(name), conduct, mode.strip(), tools.strip(), teachings.strip()]
+    # Режимът се сменя с едно докосване, затова е последен: всичко преди него остава прочетено.
+    parts = [agent.strip(), identity(name), conduct, tools.strip(), teachings.strip(), mode.strip()]
     return "\n\n".join(part for part in parts if part)
 
 

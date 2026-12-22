@@ -31,6 +31,23 @@ class Settings(BaseSettings):
 
     onyx_api_token: str = "CHANGE_ME"
     ollama_url: str = "http://127.0.0.1:11434"
+    # Нивата на усилие (core/effort.py). UltraCode е моделът на Ultra плюс onyx_coder_model за поправките на код.
+    onyx_basic_model: str = "onyx:basic"
+    onyx_pro_model: str = "onyx:pro"
+    onyx_ultra_model: str = "onyx:ultra"
+    # Кратките помощни четения. Празно = моделът на Basic.
+    onyx_fast_model: str = ""
+    # 0 = всички ядра без две.
+    onyx_num_thread: int = Field(default=0, ge=0, le=256)
+    # Моделът на разговора стои най-дълго, за да не чете правилата си отначало. Помощните излизат първи.
+    onyx_keep_alive: str = "30m"
+    onyx_helper_keep_alive: str = "5m"
+    # Мислене на глас за Ultra и UltraCode. На процесор добавя минути преди първата дума.
+    onyx_thinking: bool = False
+    # Секунди до първата дума и за целия отговор. 0 = според нивото.
+    onyx_first_token_timeout: int = Field(default=0, ge=0, le=7200)
+    onyx_answer_timeout: int = Field(default=0, ge=0, le=14400)
+    # Старите имена: core следва нивото на разговора, deep е Ultra. Ползват се и докато новите още ги няма.
     onyx_core_model: str = "onyx:core"
     onyx_deep_model: str = "onyx:deep"
     onyx_coder_model: str = "onyx:coder"
@@ -40,7 +57,9 @@ class Settings(BaseSettings):
     onyx_embed_model: str = "bge-m3"
     # Ключ само за чата на сайта на агенцията. Празно = сайтът ползва главния ключ, което не е препоръчително.
     onyx_site_token: str = ""
-    # Празно = основният модел. Контекстът трябва да отговаря на num_ctx в неговия Modelfile.
+    # Нивото за сайта, когато той не поиска друго: basic, pro, ultra или ultracode.
+    onyx_site_effort: str = "ultra"
+    # Празно = моделът на нивото. Контекстът е и таванът за дължината на разговора на сайта.
     onyx_site_model: str = ""
     onyx_site_context: int = Field(default=16384, ge=4096)
     onyx_memory_dir: Path = Path("/opt/onyx/memory")

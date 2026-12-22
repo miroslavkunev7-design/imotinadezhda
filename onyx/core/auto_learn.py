@@ -20,6 +20,7 @@ from uuid import uuid4
 from core.brain import describe_day
 from core.config import Settings
 from core.db import Database
+from core.effort import sources
 from core.llm import MATERIAL, ask_json, strip_cjk
 from core.textmatch import ORDERS, evidence_numbers, similar, stems, without_orders
 
@@ -844,8 +845,9 @@ class AutoLearner:
         if not found.get("ok"):
             result.message = "Търсенето в интернет не успя."
             return result
+        enough = sources(self.settings)
         for item in pick_results((found.get("result") or {}).get("results") or [], query):
-            if len(result.pages) >= self.settings.onyx_autolearn_max_pages:
+            if len(result.pages) >= enough:
                 break
             tell(f"Чета {host_of(item['url'])}")
             page = await self.read_page(agent_id, item["url"], allowed)

@@ -8,6 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 from core.db import Database
+from core.effort import level_id
 
 # Личният мозък на Onyx живее само на сървъра и не е в хранилището. Без него важи краткият текст.
 BRAIN_PATH = Path("/opt/onyx/models/onyx-brain.txt")
@@ -35,6 +36,8 @@ DEFAULT_AGENT = {
     "allowed_tools": [],
     "memory_scope": "shared",
     "is_default": True,
+    "default_effort": "",
+    "min_effort": "",
 }
 
 
@@ -143,4 +146,7 @@ def _normalize(payload: dict[str, Any]) -> dict[str, Any]:
         "allowed_tools": payload.get("allowed_tools") or [],
         "memory_scope": scope,
         "is_default": False,
+        # Празно = без собствен избор: важи нивото от чата, после Pro.
+        "default_effort": level_id(payload.get("default_effort")),
+        "min_effort": level_id(payload.get("min_effort")),
     }

@@ -6,6 +6,9 @@ import httpx
 
 from core.config import Settings
 
+# По-кратко от модела на разговора: когато трябва място, първо излиза търсещият модел, той се зарежда за секунда.
+EMBED_KEEP_ALIVE = "10m"
+
 
 class EmbeddingError(RuntimeError):
     pass
@@ -39,7 +42,7 @@ class EmbeddingClient:
         raise EmbeddingError("локалното вграждане се провали: " + " | ".join(errors))
 
     async def _embed_new(self, text: str) -> list[float]:
-        payload = {"model": self.settings.onyx_embed_model, "input": text}
+        payload = {"model": self.settings.onyx_embed_model, "input": text, "keep_alive": EMBED_KEEP_ALIVE}
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(f"{self.base_url}/api/embed", json=payload)
             response.raise_for_status()
@@ -52,7 +55,7 @@ class EmbeddingClient:
         raise EmbeddingError("/api/embed не върна вектор")
 
     async def _embed_legacy(self, text: str) -> list[float]:
-        payload = {"model": self.settings.onyx_embed_model, "prompt": text}
+        payload = {"model": self.settings.onyx_embed_model, "prompt": text, "keep_alive": EMBED_KEEP_ALIVE}
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(f"{self.base_url}/api/embeddings", json=payload)
             response.raise_for_status()

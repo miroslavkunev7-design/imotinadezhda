@@ -719,7 +719,7 @@ class Database:
             rows = conn.execute(
                 """
                 SELECT id, name, slug, icon, role, system_prompt, default_mode, default_depth,
-                       allowed_tools, memory_scope, is_default, created_at, updated_at
+                       allowed_tools, memory_scope, is_default, default_effort, min_effort, created_at, updated_at
                 FROM agents
                 ORDER BY is_default DESC, name
                 """
@@ -731,7 +731,7 @@ class Database:
             row = conn.execute(
                 """
                 SELECT id, name, slug, icon, role, system_prompt, default_mode, default_depth,
-                       allowed_tools, memory_scope, is_default, created_at, updated_at
+                       allowed_tools, memory_scope, is_default, default_effort, min_effort, created_at, updated_at
                 FROM agents WHERE id = %s
                 """,
                 (agent_id,),
@@ -744,11 +744,11 @@ class Database:
                 """
                 INSERT INTO agents (
                     name, slug, icon, role, system_prompt, default_mode, default_depth,
-                    allowed_tools, memory_scope, is_default
+                    allowed_tools, memory_scope, is_default, default_effort, min_effort
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, false)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, false, %s, %s)
                 RETURNING id, name, slug, icon, role, system_prompt, default_mode, default_depth,
-                          allowed_tools, memory_scope, is_default, created_at, updated_at
+                          allowed_tools, memory_scope, is_default, default_effort, min_effort, created_at, updated_at
                 """,
                 (
                     payload["name"],
@@ -760,6 +760,8 @@ class Database:
                     payload.get("default_depth") or "auto",
                     json.dumps(payload.get("allowed_tools") or [], ensure_ascii=False),
                     payload.get("memory_scope") or "shared",
+                    payload.get("default_effort") or "",
+                    payload.get("min_effort") or "",
                 ),
             ).fetchone()
         return dict(row)
@@ -778,10 +780,10 @@ class Database:
                 UPDATE agents
                 SET name = %s, slug = %s, icon = %s, role = %s, system_prompt = %s,
                     default_mode = %s, default_depth = %s, allowed_tools = %s::jsonb,
-                    memory_scope = %s, updated_at = now()
+                    memory_scope = %s, default_effort = %s, min_effort = %s, updated_at = now()
                 WHERE id = %s
                 RETURNING id, name, slug, icon, role, system_prompt, default_mode, default_depth,
-                          allowed_tools, memory_scope, is_default, created_at, updated_at
+                          allowed_tools, memory_scope, is_default, default_effort, min_effort, created_at, updated_at
                 """,
                 (
                     merged["name"],
@@ -793,6 +795,8 @@ class Database:
                     merged["default_depth"],
                     json.dumps(merged.get("allowed_tools") or [], ensure_ascii=False),
                     merged["memory_scope"],
+                    merged["default_effort"],
+                    merged["min_effort"],
                     agent_id,
                 ),
             ).fetchone()

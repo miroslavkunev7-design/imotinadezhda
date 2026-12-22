@@ -37,10 +37,12 @@ from core.cognitive.turn import build_messages as _build_messages
 from core.cognitive.turn import jsonable as _jsonable
 from core.config import Settings, get_settings
 from core.db import Database
+from core.effort import EffortId, level_id, levels_status, pick_level
 from core.files import resolve_download, save_upload
 from core.llm import OllamaClient
 from core.memory.embeddings import EmbeddingClient
 from core.memory.manager import MemoryManager
+from core.naming import PUBLIC_MODEL
 from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
@@ -70,6 +72,7 @@ class ChatRequest(BaseModel):
     stream: bool = False
     mode: str | None = None
     title: str | None = None
+    effort: EffortId | None = None
     depth: Literal["auto", "fast", "deep"] | None = None
     include_reasoning: bool = False
     agent_id: UUID | None = None
@@ -309,6 +312,7 @@ class AgentCreateRequest(BaseModel):
     system_prompt: str | None = None
     default_mode: str = "ops"
     default_depth: str = "auto"
+    default_effort: EffortId | None = None
     allowed_tools: list[str] = Field(default_factory=list)
     memory_scope: Literal["shared", "isolated"] = "isolated"
 
@@ -321,6 +325,8 @@ class AgentPatchRequest(BaseModel):
     system_prompt: str | None = None
     default_mode: str | None = None
     default_depth: str | None = None
+    # Празен текст маха собствения избор на агента.
+    default_effort: EffortId | Literal[""] | None = None
     allowed_tools: list[str] | None = None
     memory_scope: Literal["shared", "isolated"] | None = None
 
@@ -899,9 +905,10 @@ def create_app(
         from core.tools.codex import CodexError, dispatch
 
         try:
-            return dispatch(scoped, action, args)
+            result = dispatch(scoped, action, args)
         except CodexError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return result | {"model": _coder_note(result["model"])} if isinstance(result.get("model"), dict) else result
 
     @app.get("/api/codex/status", dependencies=[Depends(require_auth)])
     async def codex_status(agent_id: str | None = None, repo: str | None = None) -> dict[str, Any]:
@@ -921,7 +928,7 @@ def create_app(
                     "changed_files": [],
                     "diff": "",
                     "repos": [],
-                    "model": resolve_coder_model(scoped),
+                    "model": _coder_note(resolve_coder_model(scoped)),
                     "tests": None,
                     "empty": True,
                 }
@@ -1391,6 +1398,7 @@ def create_app(
         agent_id: str | None = None,
         mode: str | None = None,
         depth: str | None = None,
+        effort: str | None = None,
     ) -> dict[str, Any]:
         try:
             transcript = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read())
@@ -1408,6 +1416,7 @@ def create_app(
             session_id=parsed_session,
             agent_id=parsed_agent,
             mode=mode,
+            effort=level_id(effort) or None,
             depth=depth if depth in {"auto", "fast", "deep"} else None,
             stream=False,
         )
@@ -1422,6 +1431,7 @@ def create_app(
             "session_id": chat_result.get("session_id"),
             "agent_id": chat_result.get("agent_id"),
             "mode": chat_result.get("mode"),
+            "effort": chat_result.get("effort"),
             "sources": chat_result.get("sources") or [],
             "audio_base64": base64.b64encode(audio).decode("ascii"),
             "audio_url": save_voice(files_for(own), audio, own),
@@ -1862,10 +1872,23 @@ def create_app(
         return await _handle_chat(body)
 
     @app.post("/api/chat/warm", dependencies=[Depends(require_auth)])
-    async def warm_chat(agent_id: str | None = None) -> dict[str, Any]:
+    async def warm_chat(agent_id: str | None = None, effort: str | None = None) -> dict[str, Any]:
         """Studio calls this when a chat opens. The answer comes at once, the reading goes on in the background."""
-        engine.background(engine.warm(agent_scope(agent_id)[0]))
+        engine.background(engine.warm(agent_scope(agent_id)[0], effort))
         return {"ok": True}
+
+    @app.get("/api/effort", dependencies=[Depends(require_auth)])
+    async def effort_levels(agent_id: str | None = None) -> dict[str, Any]:
+        """The levels for the menu: which are ready on this server, which one this agent starts with and its floor."""
+        agent = need_agent(agent_id) if agent_id else agent_store.get_default()
+        installed = await llm.installed() if hasattr(llm, "installed") else None
+        return {
+            "ok": True,
+            "name": PUBLIC_MODEL,
+            "levels": levels_status(settings, installed),
+            "default": pick_level(agent=agent).id,
+            "minimum": level_id((agent or {}).get("min_effort")),
+        }
 
     @app.post("/api/chat/stop", dependencies=[Depends(require_auth)])
     async def stop_chat(body: StopRequest) -> dict[str, Any]:
@@ -1879,6 +1902,7 @@ def create_app(
                     session_id=body.session_id,
                     agent_id=str(body.agent_id) if body.agent_id else None,
                     mode=body.mode,
+                    effort=body.effort,
                     depth=body.depth,
                     title=body.title,
                     include_reasoning=body.include_reasoning,
@@ -1944,6 +1968,11 @@ class BodyLimit:
             return message
 
         await self.app(scope, counted, send)
+
+
+def _coder_note(profile: dict[str, Any]) -> dict[str, Any]:
+    """Which strength writes the code, without the names and the commands that are only for the server."""
+    return {"model": PUBLIC_MODEL, "fallback": bool(profile.get("fallback")), "reason": str(profile.get("reason") or "")}
 
 
 def _jsonable_card(row: dict[str, Any]) -> dict[str, Any]:

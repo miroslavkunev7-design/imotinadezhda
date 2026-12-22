@@ -23,7 +23,7 @@ LAYERS = [
     "Studio",
     "FastAPI core",
     "Postgres + Native Automations",
-    "Ollama onyx:core / onyx:deep",
+    "Локални езикови модели",
 ]
 
 

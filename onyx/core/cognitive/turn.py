@@ -40,6 +40,7 @@ from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
+from core.cognitive.strengthen import LiveText, before_code, strengthen
 from core.cognitive.subtasks import (
     PlanCard,
     PlanError,
@@ -57,7 +58,9 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
+from core.effort import Choice, EffortLevel, fast_model, get_level, is_strict, level_id, pick_level, set_current, working_at
 from core.llm import MATERIAL, cjk_wanted
+from core.naming import PUBLIC_MODEL, about_models, own_name, public_fields
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.teachings import parse_teach_command, teachings_prompt
@@ -98,6 +101,8 @@ class TurnRequest:
     session_id: UUID | None = None
     agent_id: str | None = None
     mode: str | None = None
+    # Нивото: basic, pro, ultra или ultracode. Старото depth (auto, fast, deep) продължава да работи.
+    effort: str | None = None
     depth: str | None = None
     title: str | None = None
     include_reasoning: bool = False
@@ -115,6 +120,7 @@ class Turn:
     allowed: list[str] | None
     session_id: UUID | None = None
     now: str = ""
+    level: EffortLevel = field(default_factory=lambda: get_level(None))
     routine: bool = False
     # Вход отвън (webhook). Чете се като данни и с него не се викат инструменти.
     untrusted: bool = False
@@ -151,6 +157,18 @@ class Turn:
     @property
     def message(self) -> str:
         return self.request.message
+
+    @property
+    def strict(self) -> bool:
+        return is_strict(self.agent)
+
+    @property
+    def name(self) -> str:
+        return str((self.agent or {}).get("name") or PUBLIC_MODEL)
+
+    @property
+    def about_models(self) -> bool:
+        return about_models([self.message, *_said(self)])
 
     @property
     def pages(self) -> list[Page]:
@@ -268,17 +286,22 @@ class ChatEngine:
         """True while an answer is still being written, also after the phone went to sleep."""
         return str(session_id) in self._running
 
-    async def warm(self, agent_id: str | None = None) -> bool:
+    async def warm(self, agent_id: str | None = None, effort: str | None = None) -> bool:
         """Let the model read the agent's fixed rules before the first question, while the person is still typing."""
         agent = self.agents.get_agent(agent_id) if agent_id else self.agents.get_default()
-        turn = self._turn(TurnRequest(message="Здравей"), agent)
+        turn = self._turn(TurnRequest(message="Здравей", effort=effort), agent)
+        with working_at(turn.level):
+            return await self._warm_up(turn)
+
+    async def _warm_up(self, turn: Turn) -> bool:
         turn.teachings = self.teachings.list_teachings(turn.agent_id) if turn.agent_id else []
         system = self._messages(turn)[0]
+        read = f"{turn.decision.model}\n{system['content']}"
         key, moment = self._warm
-        fresh = key == system["content"] and time.monotonic() - moment < WARM_SECONDS
+        fresh = key == read and time.monotonic() - moment < WARM_SECONDS
         if self._running or fresh or "options" not in inspect.signature(self.llm.chat).parameters:
             return False
-        self._warm = (system["content"], time.monotonic())
+        self._warm = (read, time.monotonic())
         try:
             await self.llm.chat(
                 [system, {"role": "user", "content": "Здравей"}], model=turn.decision.model, options={"num_predict": 1}
@@ -310,22 +333,26 @@ class ChatEngine:
         turn.untrusted = bool(data)
         note = f"\n\n{DATA_MARK}\n{data[:TOOL_CHARS]}" if data else ""
         turn.history = [{"role": "user", "content": f"{prompt}{note}"}]
-        await self._compose(turn, lambda _event: None)
-        await self._learn(turn, lambda _event: None)
+        with working_at(turn.level):
+            await self._compose(turn, lambda _event: None)
+            await self._learn(turn, lambda _event: None)
         return turn.reply
 
     # ------------------------------------------------------------------ the turn
 
     def _turn(self, request: TurnRequest, agent: dict[str, Any] | None) -> Turn:
         mode = normalize_mode(request.mode or (agent or {}).get("default_mode") or "ops")
-        depth = request.depth or (agent or {}).get("default_depth") or "auto"
+        level = pick_level(request.effort, request.depth, agent)
         return Turn(
             request=request,
             agent=agent,
             agent_id=str(agent["id"]) if agent else "",
             isolated=is_isolated(agent),
             mode=mode,
-            decision=self.router.classify(request.message, mode=mode, depth=depth),
+            decision=self.router.classify(
+                request.message, mode=mode, depth=_depth(request, agent), effort=level, strict=is_strict(agent)
+            ),
+            level=level,
             allowed=list((agent or {}).get("allowed_tools") or []) or None,
             now=now_line(self.settings.onyx_timezone),
         )
@@ -338,6 +365,8 @@ class ChatEngine:
         async def run() -> None:
             try:
                 emit({"session_id": key})
+                # Всичко в тази задача, също инструментите и проучването, работи на избраното ниво.
+                set_current(turn.level)
                 self._warm = ("", 0.0)
                 if before and not before.answered.is_set():
                     # Въпрос от друг екран чака предишният отговор да се запише, за да не се разместят в разговора.
@@ -392,13 +421,26 @@ class ChatEngine:
         await self._compose(turn, emit)
         self._save(turn, "assistant", turn.reply, turn.decision.model)
 
+    async def _choose_model(self, turn: Turn, emit: Emit) -> None:
+        """Which model answers for this level. When it is not the level's own, the person is told."""
+        choose = getattr(self.llm, "choose", None)
+        choice = await choose(turn.level) if choose else Choice(turn.level, turn.decision.model)
+        turn.decision = changed(turn.decision, model=choice.model)
+        turn.result["effort"] = choice.as_dict()
+        asked = level_id(turn.request.effort)
+        if asked and asked != turn.level.id and not choice.note:
+            turn.result["effort"]["note"] = f"{turn.name} работи най-малко на {turn.level.title}."
+        emit({"effort": turn.result["effort"]})
+
     async def _compose(self, turn: Turn, emit: Emit) -> None:
+        await self._choose_model(turn, emit)
         await self._gather(turn, emit)
         if turn.decision.route == "deep":
             await self._think_deep(turn, emit)
         else:
             await self._write(turn, emit)
-        if self._can_check(turn) and (sounds_unsure(turn.reply) and "?" in turn.message):
+        doubtful = sounds_unsure(turn.reply) or (turn.strict and bool(self._unproven(turn, turn.body)))
+        if self._can_check(turn) and (doubtful and "?" in turn.message):
             # Отговорът призна, че не е сигурен. По-добре да провери, отколкото да остави човека така.
             need = recheck_need(turn.asked)
             try:
@@ -411,6 +453,7 @@ class ChatEngine:
             tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") in {"calculate_car_import", "calculate"}]
             turn.reply = next(iter(tables), "") or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
+        await strengthen(self, turn, emit)
         self._report(turn, emit)
 
     async def _after(self, turn: Turn, emit: Emit) -> None:
@@ -549,7 +592,7 @@ class ChatEngine:
         turn.skills = self.skills_for(turn.agent_id, turn.message)
         urls = [match.rstrip(").,;!?»") for match in _URL.findall(turn.message)]
         if not urls and self._may_have_parts(turn):
-            turn.parts_reading = asyncio.create_task(read_parts(self.llm, turn.decision.model, turn.message))
+            turn.parts_reading = asyncio.create_task(read_parts(self.llm, fast_model(self.settings), turn.message))
         try:
             await self._context(turn, urls, emit)
         finally:
@@ -638,7 +681,7 @@ class ChatEngine:
         turn.reading = None
         if not (turn.routine or turn.untrusted) and params_gate(turn.message, previous) and not direct_import(turn.message):
             emit({"status": "Чета параметрите"})
-            turn.reading = await read_parameters(self.llm, turn.message, previous, turn.decision.model)
+            turn.reading = await read_parameters(self.llm, turn.message, previous, fast_model(self.settings))
         state = merge(previous, accepted_changes(turn.reading, previous))
         # „Благодаря“ не променя нищо: тогава редът в базата не се пише наново.
         if state["values"] != (previous.get("values") or {}):
@@ -685,7 +728,7 @@ class ChatEngine:
         if not calc_gate(turn.message, turn.previous) or (turn.allowed and "calculate" not in turn.allowed):
             return False
         asked = await self._patiently(
-            read_calc_request(self.llm, turn.message, turn.decision.model, previous=turn.previous), emit, "Преглеждам числата"
+            read_calc_request(self.llm, turn.message, fast_model(self.settings), previous=turn.previous), emit, "Преглеждам числата"
         )
         if not asked:
             return False
@@ -725,7 +768,7 @@ class ChatEngine:
         """
         if not self._may_have_parts(turn):
             return False
-        reading = turn.parts_reading or asyncio.create_task(read_parts(self.llm, turn.decision.model, turn.message))
+        reading = turn.parts_reading or asyncio.create_task(read_parts(self.llm, fast_model(self.settings), turn.message))
         parts = await self._patiently(reading, emit, "Мисля")
         plan = make_plan(turn.message, parts)
         if not plan:
@@ -880,12 +923,13 @@ class ChatEngine:
             skills_block=skills_prompt(turn.skills) if turn.skills else "",
             tools_block=self.tools.tools_prompt(turn.allowed, ROUTINE_BLOCKED if turn.routine else None),
             agent_prompt=agent_prompt(turn.agent),
-            agent_name=str((turn.agent or {}).get("name") or "Onyx 7.3"),
+            agent_name=turn.name,
             teachings_block=teachings_prompt(turn.teachings),
             learned_block=learned_prompt(turn.learned),
             blocks=turn.blocks,
             now=turn.now,
             research=self.learner.enabled,
+            room=turn.level.history_chars,
         )
         extra: list[str] = []
         material = Research(query=turn.message, pages=turn.pages)
@@ -919,9 +963,14 @@ class ChatEngine:
                 continue
             break
         turn.reply = await self._logic(turn, self._clean(turn, raw) or (turn.reply if replace else ""))
-        if replace or turn.partial.strip() != turn.reply:
-            emit({"replace": turn.reply})
-        turn.partial = turn.reply
+        shown = self._shown(turn)
+        if replace or turn.partial.strip() != shown:
+            emit({"replace": shown})
+        turn.partial = shown
+
+    def _shown(self, turn: Turn) -> str:
+        """The whole answer, or the text before the code when the code still waits for its check."""
+        return before_code(turn.reply) if turn.level.code_check else turn.reply
 
     async def _use_tools(self, turn: Turn, raw: str, emit: Emit) -> bool:
         if turn.tool_results:
@@ -950,14 +999,15 @@ class ChatEngine:
             return str(await self._patiently(self.llm.chat(messages, model=model, stream=False), emit, "Мисля"))
         turn.partial = ""
         text = StreamFilter()
+        words = LiveText(turn.name, turn.about_models, hide_code=turn.level.code_check)
         async for token in self._tokens(messages, model, emit):
-            visible = text.feed(token)
+            visible = words.feed(text.feed(token))
             if visible and live:
                 turn.partial += visible
                 emit({"token": visible})
             if text.internal and "\n" in text.raw.strip() and research_query(text.raw):
                 break
-        rest = text.finish()
+        rest = words.feed(text.finish()) + words.finish()
         if rest and live:
             turn.partial += rest
             emit({"token": rest})
@@ -1023,8 +1073,9 @@ class ChatEngine:
         if not reply:
             await self._write(turn, emit)
             return
-        turn.reply = turn.partial = reply
-        emit({"token": turn.reply})
+        turn.reply = reply
+        turn.partial = self._shown(turn)
+        emit({"token": turn.partial})
 
     async def _patiently(self, work: Coroutine[Any, Any, Any] | asyncio.Task[Any], emit: Emit, text: str) -> Any:
         task = work if isinstance(work, asyncio.Task) else asyncio.create_task(work)
@@ -1036,11 +1087,14 @@ class ChatEngine:
             task.cancel()
 
     def _clean(self, turn: Turn, raw: str) -> str:
-        reply = body = clean_reply(raw, keep_cjk=cjk_wanted([{"role": "user", "content": turn.message}]))
-        if turn.pages and reply:
+        reply = body = own_name(
+            clean_reply(raw, keep_cjk=cjk_wanted([{"role": "user", "content": turn.message}])), turn.name, turn.about_models
+        )
+        if (turn.pages or turn.strict) and reply:
             loose = self._unproven(turn, reply)
             if loose:
-                reply += f"\n\nНепотвърдено от източниците: {', '.join(loose)}. Провери тези числа, преди да разчиташ на тях."
+                where = "Непотвърдено от източниците" if turn.pages else "Без потвърден източник"
+                reply += f"\n\n{where}: {', '.join(loose)}. Провери тези числа, преди да разчиташ на тях."
         wrong = wrong_total(reply)
         if wrong:
             reply += f"\n\n**Проверка на сметката:** изброените суми правят общо {wrong[1]}, а не {wrong[0]}."
@@ -1160,7 +1214,8 @@ class ChatEngine:
             "session_id": str(turn.session_id),
             "reply": turn.reply,
             "agent_id": turn.agent_id or None,
-            "model": turn.decision.model,
+            "model": PUBLIC_MODEL,
+            "effort": turn.result.get("effort") or {"id": turn.level.id, "title": turn.level.title},
             "route": turn.result.get("route") or turn.decision.route,
             "mode": turn.mode,
             "skills_used": [skill.slug for skill in turn.skills],
@@ -1194,6 +1249,7 @@ def build_messages(
     blocks: list[str] | None = None,
     now: str = "",
     research: bool = True,
+    room: int = HISTORY_CHARS,
 ) -> list[dict[str, str]]:
     """The fixed rules, then the conversation, then what belongs only to this question, then the question.
 
@@ -1215,20 +1271,42 @@ def build_messages(
         *(blocks or []),
     ]
     context = "\n\n".join(part.strip() for part in parts if part and part.strip())
-    room = HISTORY_CHARS
-    kept: list[dict[str, str]] = []
-    for index, item in enumerate(reversed(history)):
-        role = item.get("role") if item.get("role") in {"user", "assistant", "system"} else "user"
-        content = str(item.get("content") or "")
-        if index and len(content) > 3000:
-            content = f"{content[:3000]} …"
-        room -= len(content)
-        if index and room < 0:
-            break
-        kept.append({"role": str(role), "content": content})
-    kept.reverse()
+    kept = _within(history, room)
     material = [{"role": "user", "content": f"{MATERIAL} {context}"}] if context else []
     return [{"role": "system", "content": system}, *kept[:-1], *material, *kept[-1:]]
+
+
+def _within(history: list[dict[str, Any]], room: int) -> list[dict[str, str]]:
+    """The last part of the conversation that fits, always with the question.
+
+    The oldest messages leave in steps of a third of the room. If one left at every turn, the start would change each
+    time and the local model would read the whole conversation again.
+    """
+    rows = []
+    for index, item in enumerate(history, start=1):
+        role = item.get("role") if item.get("role") in {"user", "assistant", "system"} else "user"
+        content = str(item.get("content") or "")
+        if index < len(history) and len(content) > 3000:
+            content = f"{content[:3000]} …"
+        rows.append({"role": str(role), "content": content})
+    step = max(1, room // 3)
+    over = sum(len(row["content"]) for row in rows) - room
+    leave = -(-over // step) * step if over > 0 else 0
+    gone = first = 0
+    while gone < leave and first < len(rows) - 1:
+        gone += len(rows[first]["content"])
+        first += 1
+    return rows[first:]
+
+
+def _depth(request: TurnRequest, agent: dict[str, Any] | None) -> str:
+    """The old field still decides when it is the only one. A chosen level leaves the question to say how deep to go."""
+    own = agent or {}
+    if request.depth == "deep":
+        return "deep"
+    if level_id(request.effort):
+        return "auto"
+    return request.depth or ("auto" if level_id(own.get("default_effort")) else own.get("default_depth")) or "auto"
 
 
 def _file_from_tool(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -1266,7 +1344,8 @@ def jsonable(row: dict[str, Any]) -> dict[str, Any]:
             out[key] = str(value)
         else:
             out[key] = value.isoformat() if hasattr(value, "isoformat") else value
-    return out
+    # В базата стои истинското име на модела, за човека е едно.
+    return public_fields(out)
 
 
 def _brief(item: dict[str, Any]) -> dict[str, Any]:

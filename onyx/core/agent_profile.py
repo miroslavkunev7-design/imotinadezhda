@@ -119,7 +119,9 @@ class AgentProfiles:
             "exported_at": datetime.now(timezone.utc).isoformat(),
             "agent": {
                 key: agent.get(key)
-                for key in ("name", "icon", "role", "default_mode", "default_depth", "allowed_tools", "memory_scope")
+                for key in (
+                    "name", "icon", "role", "default_mode", "default_depth", "default_effort", "min_effort", "allowed_tools", "memory_scope"
+                )
             }
             | {"system_prompt": agent_prompt(agent)},
             "settings": {
@@ -166,7 +168,7 @@ class AgentProfiles:
             {
                 **{
                     key: source.get(key)
-                    for key in ("icon", "role", "default_mode", "default_depth", "allowed_tools", "memory_scope")
+                    for key in ("icon", "role", "default_mode", "default_depth", "default_effort", "min_effort", "allowed_tools", "memory_scope")
                 },
                 "system_prompt": agent_prompt(source),
                 "name": (name or "").strip() or self._free_name(f"{source['name']} (копие)"),
@@ -244,6 +246,8 @@ class AgentProfiles:
                 "system_prompt": _text(described.get("system_prompt"), 20000),
                 "default_mode": described.get("default_mode") if described.get("default_mode") in {"ops", "strategist", "builder"} else "ops",
                 "default_depth": described.get("default_depth") if described.get("default_depth") in {"auto", "fast", "deep"} else "auto",
+                "default_effort": described.get("default_effort"),
+                "min_effort": described.get("min_effort"),
                 # Празен списък значи „всичко е позволено“, затова ограничение само с непознати имена остава.
                 "allowed_tools": known or tools[:1],
                 # Чужд файл не си избира сам общата памет: иначе чете всичко в нея и добавя свое.

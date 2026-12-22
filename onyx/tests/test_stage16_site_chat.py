@@ -87,7 +87,7 @@ def ask(client: TestClient, token: str = "site-only", **body):
 def test_plain_answer_has_the_openai_shape(site) -> None:
     model = Model({"content": "Здравей! С какво да помогна?"})
     data = ask(site(model)).json()
-    assert data["model"] == "onyx-7.3" and data["object"] == "chat.completion"
+    assert data["model"] == "Onyx 7.3" and data["object"] == "chat.completion"
     assert data["choices"][0]["message"] == {"role": "assistant", "content": "Здравей! С какво да помогна?"}
     assert data["choices"][0]["finish_reason"] == "stop"
     assert data["usage"] == {"prompt_tokens": 90, "completion_tokens": 10, "total_tokens": 100}
@@ -215,7 +215,8 @@ def test_client_asks_ollama_without_streaming(settings, monkeypatch) -> None:
     monkeypatch.setattr("core.llm.httpx.AsyncClient", lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
     asyncio.run(OllamaClient(settings).complete([{"role": "user", "content": "а"}], options={"temperature": 0.3}))
     # Given as `tools`, a call with a wrong name would vanish inside Ollama.
-    assert "tools" not in sent[0] and sent[0]["stream"] is False and sent[0]["think"] is False and sent[0]["options"] == {"temperature": 0.3}
+    assert "tools" not in sent[0] and sent[0]["stream"] is False and sent[0]["think"] is False
+    assert sent[0]["options"]["temperature"] == 0.3 and "stop" not in sent[0]["options"]
 
 
 def test_a_wrong_or_broken_call_is_never_an_empty_answer(site) -> None:

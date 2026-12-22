@@ -29,7 +29,8 @@ def test_chat_fast_route_keeps_stage2_fields(client: TestClient, auth_header: di
     assert body["reply"]
     assert body["session_id"]
     assert body["route"] == "fast"
-    assert body["model"] == "onyx:core"
+    # Името на модела за човека е едно. Кое ниво е отговорило, пише отделно.
+    assert body["model"] == "Onyx 7.3" and body["effort"] == {"id": "pro", "title": "Pro"}
     assert body["mode"] == "ops"
     assert "skills_used" in body
     assert "reasoning" not in body
@@ -50,7 +51,7 @@ def test_chat_deep_strategy_and_reasoning(client: TestClient, auth_header: dict[
     body = response.json()
     assert response.status_code == 200
     assert body["route"] == "deep"
-    assert body["model"] == "onyx:deep"
+    assert body["model"] == "Onyx 7.3"
     assert body["mode"] == "strategist"
     assert "real-estate-strategist" in body["skills_used"]
     assert body["reasoning"]["plan"]
