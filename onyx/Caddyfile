@@ -14,6 +14,9 @@
 		reverse_proxy 127.0.0.1:7880
 	}
 	handle {
+		# The web apps of the chat run in a frame: it may not leave the Studio, and nobody may put the Studio in a frame.
+		header Content-Security-Policy "frame-src 'self' blob:; base-uri 'self'; frame-ancestors 'self'"
+		header X-Content-Type-Options nosniff
 		root * /opt/onyx/studio/dist
 		try_files {path} /index.html
 		file_server

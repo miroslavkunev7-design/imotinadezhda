@@ -160,6 +160,7 @@ export async function sendMessage({ agent, text, onAnswer }: SendOptions) {
         mode: before.mode || agent.default_mode || "ops",
         depth: before.depth || agent.default_depth || "auto",
         include_reasoning: true,
+        ...(before.openDraft ? { draft_id: before.openDraft } : {}),
       },
       (event) => {
         mine.lastEvent = Date.now();

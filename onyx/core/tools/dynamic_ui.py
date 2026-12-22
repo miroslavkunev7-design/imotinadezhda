@@ -232,6 +232,8 @@ CSP = (
     "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
     "media-src data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'"
 )
+# Без allow-forms браузърът спира и самото събитие „submit“, и Enter в поле не прави нищо. Пращането навън го спира form-action.
+SANDBOX = "allow-scripts allow-forms"
 # Грешките излизат навън само като текст. Паметта на браузъра е забранена в пясъчника, затова има заместител в паметта.
 BRIDGE = (
     "<script>(function(){"
@@ -275,7 +277,7 @@ def validate_web_app(payload: dict[str, Any]) -> dict[str, Any]:
         "css": css,
         "js": js,
         "document": wrap_web_app(markup, css, js, title),
-        "sandbox": "allow-scripts",
+        "sandbox": SANDBOX,
     }
 
 

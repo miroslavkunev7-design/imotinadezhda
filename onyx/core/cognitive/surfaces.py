@@ -269,8 +269,7 @@ def describe(tool: str, payload: dict[str, Any]) -> str:
     if tool == "render_visual_card":
         card = payload.get("payload") or {}
         steps = card_steps(card)
-        numbered = "\n".join(f"{index}. {step}" for index, step in enumerate(steps, start=1))
-        return f"Готов е планът „{card.get('title')}“ с {len(steps)} {'стъпка' if len(steps) == 1 else 'стъпки'}. Отмятай ги направо в картата.\n\n{numbered}"
+        return f"Готов е планът „{card.get('title')}“ с {len(steps)} {'стъпка' if len(steps) == 1 else 'стъпки'}. Отмятай ги направо в картата, напредъкът се смята сам."
     if tool == "render_chart":
         if payload["points"]:
             return f"Готова е графиката „{title}“ с {len(payload['points'])} точки."
@@ -281,10 +280,10 @@ def describe(tool: str, payload: dict[str, Any]) -> str:
             parts.append((f"{series['name']}: " if len(payload["series"]) > 1 and series["name"] else "") + _listed(pairs))
         return f"Готова е графиката „{title}“: {'; '.join(parts)}."
     if tool == "render_table":
-        rows, more = payload["rows"], payload["total_rows"] - len(payload["rows"])
-        text = f"Готова е таблицата „{title}“: {payload['total_rows']} реда. Натисни име на колона, за да я подредиш."
-        lines = ["; ".join(f"{column['label']}: {row[column['key']]}" for column in payload["columns"] if row[column["key"]] != "") for row in rows[:10]]
-        return text + "\n\n" + "\n".join(f"- {line}" for line in lines) + (f"\n\nПоказани са първите {len(rows)}." if more > 0 else "")
+        rows, total, first = payload["rows"], payload["total_rows"], payload["columns"][0]["key"]
+        names = _listed([str(row[first]) for row in rows if row[first] not in ("", None)])
+        text = f"Готова е таблицата „{title}“, {total} {'ред' if total == 1 else 'реда'}: {names}. Натисни име на колона, за да я подредиш."
+        return text + (f" Показани са първите {len(rows)}." if total > len(rows) else "")
     if tool == "render_map":
         names = [marker["title"] for marker in payload["markers"]]
         text = f"Готова е картата „{title}“" + (f": {_listed(names)}." if names else ".")

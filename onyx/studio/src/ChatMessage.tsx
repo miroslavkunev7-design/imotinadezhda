@@ -11,6 +11,8 @@ import { ErrorNote, Spinner } from "./ui";
 import VisualCard from "./VisualCard";
 import Module5Surface from "./Module5Surface";
 import VisionCard from "./VisionCard";
+import { useSurface } from "./surface";
+import type { SurfaceRecord } from "./DynamicUIRenderer";
 
 type Props = {
   line: ChatLine;
@@ -120,6 +122,20 @@ function SpeakButton({ line, agentId }: { line: ChatLine; agentId: string }) {
   );
 }
 
+/** The draft an answer has written or changed, one press away. */
+function DraftLink({ canvas }: { canvas: SurfaceRecord }) {
+  const { openDraft } = useSurface();
+  const draft = (canvas.document || {}) as { id?: string; title?: string; version?: number };
+  const title = String(draft.title || canvas.title || "Без заглавие");
+  if (!draft.id) return <p className="hint mt-2">Чернова: „{title}“</p>;
+  return (
+    <button type="button" onClick={() => openDraft(draft.id!)} className="btn-soft mt-2 max-w-full">
+      <Icon name="file" className="h-4 w-4" />
+      <span className="truncate">Отвори черновата „{title}“</span>
+    </button>
+  );
+}
+
 const progress = (status?: string) => `${(status || "Мисля").replace(/[.…]+$/, "")}…`;
 
 export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, onRetry, onContinue, onOpenLearned }: Props) {
@@ -161,7 +177,7 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
       {line.surface ? <Module5Surface spec={line.surface} /> : null}
       {line.vision ? <VisionCard result={line.vision} agentId={agent.id} title="Находки от снимка, видео или екран" /> : null}
       {line.canvas ? (
-        <p className="hint mt-2">Canvas: {String((line.canvas.document as { title?: string } | undefined)?.title || line.canvas.title || "документ")}</p>
+        <DraftLink canvas={line.canvas} />
       ) : null}
       {line.files?.map((file) => <FileCard key={file.name} file={file} line={line} agentId={agent.id} />)}
       {line.proposal ? <ProposalCard line={line} agentId={agent.id} onContinue={onContinue} /> : null}

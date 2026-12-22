@@ -1,5 +1,6 @@
 import { memo, ReactNode } from "react";
 import { safeUrl } from "./format";
+import { DataTable } from "./InteractiveTable";
 
 const INLINE =
   /(`[^`\n]+`)|\*\*([^\n]+?)\*\*|\[([^\]\n]+)\]\(((?:[^\s()]|\([^\s()]*\))+)(?:\s+"[^"\n]*")?\)|(https?:\/\/(?:[^\s<>"'()\]]|\([^\s<>"'()]*\))+)|\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])/g;
@@ -51,6 +52,31 @@ const cells = (line: string) =>
     .split("|")
     .map((cell) => cell.trim());
 
+/** What a cell says without the marks of the formatting, for the order and for the file. */
+const plain = (cell: string) =>
+  cell
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/\*\*([^*]+)\*\*|`([^`]+)`/g, "$1$2")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .trim();
+
+/** A table in the text of an answer sorts and downloads as every other table. */
+const TextTable = memo(
+  function TextTable({ head, rows }: { head: string[]; rows: string[][] }) {
+    const written = new Map(rows.flat().map((cell) => [plain(cell), cell]));
+    return (
+      <DataTable
+        title="Таблица"
+        columns={head.map((label, index) => ({ key: `c${index}`, label }))}
+        rows={rows.map((row) => Object.fromEntries(head.map((_, index) => [`c${index}`, plain(row[index] || "")])))}
+        head={inline}
+        show={(value) => inline(written.get(String(value ?? "")) ?? String(value ?? ""))}
+      />
+    );
+  },
+  (before, after) => JSON.stringify(before) === JSON.stringify(after),
+);
+
 const FENCE = /^\s*```/;
 const HEADING = /^\s*#{1,6}\s+(.*)$/;
 const ITEM = /^(\s*)(?:[-*•]|(\d{1,3})[.)])\s+(.*)$/;
@@ -81,32 +107,7 @@ function blocks(source: string): ReactNode[] {
       const rows: string[][] = [];
       at += 2;
       while (at < lines.length && lines[at].includes("|")) rows.push(cells(lines[at++]));
-      out.push(
-        <div key={key} tabIndex={0} role="group" aria-label="Таблица" className="overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full border-collapse text-left text-sm tabular-nums">
-            <thead className="bg-onyx-950 text-slate-300">
-              <tr>
-                {head.map((cell, index) => (
-                  <th key={index} className="px-3 py-2 font-medium">
-                    {inline(cell)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => (
-                <tr key={index} className="border-t border-white/10">
-                  {head.map((_, cell) => (
-                    <td key={cell} className="whitespace-pre-line px-3 py-2 align-top">
-                      {inline(row[cell] || "")}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>,
-      );
+      out.push(<TextTable key={key} head={head} rows={rows} />);
     } else if (HEADING.test(line)) {
       out.push(
         <p key={key} className="pt-1 text-base font-semibold text-white">

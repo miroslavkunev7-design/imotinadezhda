@@ -89,6 +89,8 @@ export type Conversation = {
   /** Empty means "as set in the agent's profile". */
   mode: string;
   depth: string;
+  /** The draft open next to the chat, so „скъси го“ is about it. */
+  openDraft: string;
 };
 
 const BLANK: Conversation = {
@@ -101,6 +103,7 @@ const BLANK: Conversation = {
   attachment: "",
   mode: "",
   depth: "",
+  openDraft: "",
 };
 
 const store = createStore<Record<string, Conversation>>({});

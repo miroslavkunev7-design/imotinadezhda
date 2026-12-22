@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { forAgent, send } from "./api";
+import { Donut } from "./ChartCard";
 import { Icon } from "./icons";
 import { ErrorNote, Guard, useAction } from "./ui";
 
@@ -169,56 +169,12 @@ function ProgressKpi({ payload }: { payload: Payload }) {
 }
 
 function DonutChart({ payload }: { payload: Payload }) {
-  const slices = asArray<{ label: string; value: number; color: string }>(payload.slices);
-  const total = slices.reduce((sum, item) => sum + (Number(item.value) || 0), 0) || 1;
-  const radius = 42;
-  const circumference = 2 * Math.PI * radius;
-  const [active, setActive] = useState(-1);
-  let offset = 0;
+  const slices = asArray<{ label: string; value: number }>(payload.slices).filter((slice) => Number(slice.value) > 0);
+  const title = String(payload.title || "Разпределение");
   return (
     <section className="space-y-3">
-      <h3 className="prose-text font-semibold">{String(payload.title || "Разпределение")}</h3>
-      <div className="flex flex-col items-center gap-4 sm:flex-row">
-        <svg viewBox="0 0 120 120" className="h-36 w-36 shrink-0" aria-hidden="true">
-          {slices.map((slice, index) => {
-            const length = ((Number(slice.value) || 0) / total) * circumference;
-            // A 1.5 gap keeps neighbouring slices apart without relying on colour alone.
-            const visible = Math.max(0, length - (slices.length > 1 ? 1.5 : 0));
-            const start = offset;
-            offset += length;
-            return (
-              <circle
-                key={slice.label}
-                cx="60"
-                cy="60"
-                r={radius}
-                fill="none"
-                stroke={slice.color}
-                strokeWidth={active === index ? 20 : 16}
-                strokeDasharray={`${visible} ${circumference - visible}`}
-                strokeDashoffset={-start}
-                transform="rotate(-90 60 60)"
-                onPointerEnter={() => setActive(index)}
-                onPointerLeave={() => setActive(-1)}
-              />
-            );
-          })}
-        </svg>
-        <ul className="w-full min-w-0 space-y-2">
-          {slices.map((slice, index) => (
-            <li key={slice.label} className={`flex items-center gap-2 ${active === index ? "text-white" : ""}`}>
-              <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} />
-              <span className="prose-text min-w-0 flex-1">{slice.label}</span>
-              {total === 100 ? null : (
-                <span className="tabular-nums text-slate-400">{(Number(slice.value) || 0).toLocaleString("bg-BG")}</span>
-              )}
-              <span className="w-12 text-right font-medium tabular-nums">
-                {share(((Number(slice.value) || 0) / total) * 100)}%
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <h3 className="prose-text font-semibold">{title}</h3>
+      <Donut labels={slices.map((slice) => String(slice.label))} values={slices.map((slice) => Number(slice.value))} unit={String(payload.unit || "")} title={title} />
     </section>
   );
 }

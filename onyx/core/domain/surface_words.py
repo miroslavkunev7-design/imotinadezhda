@@ -130,7 +130,9 @@ def _chart_title(lead: str) -> str:
 
 def _subject(lead: str) -> str:
     """What stands after the order: „Направи графика на продажбите“ → „на продажбите“."""
-    rest = _IN_FORM.sub("", _LEAD.sub("", lead or "", count=1)).strip(" ,:–—-")
+    rest = _IN_FORM.sub("", _LEAD.sub("", lead or "", count=1))
+    # „графика стълбове печалба“: видът е казан за рисунката и не е част от името ѝ.
+    rest = re.sub(r"^\s*(?:с(?:ъс)?\s+|като\s+)?(?:стълбове|стълбчета|колони|линия|кръг|точки)\b(?:\s+(?:с|на|за)\b(?=\s*$))?", "", rest, flags=re.IGNORECASE).strip(" ,:–—-")
     return re.sub(r"\s+", " ", rest)[:100]
 
 
