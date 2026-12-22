@@ -27,6 +27,7 @@ TOOL_META: dict[str, dict[str, str]] = {
     "manage_automation": {"category": "automation", "risk": "medium"},
     "translate_document_pdf": {"category": "files", "risk": "medium"},
     "apply_letterhead_pdf": {"category": "files", "risk": "low"},
+    "propose_skill_or_tool": {"category": "skills", "risk": "low"},
 }
 
 RISKY_PATTERN = re.compile(
@@ -49,6 +50,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "manage_automation": "needs_approval",
         "translate_document_pdf": "auto_review",
         "apply_letterhead_pdf": "always_allow",
+        "propose_skill_or_tool": "always_allow",
     },
     "free": {name: "always_allow" for name in TOOL_META},
     "strict": {
@@ -65,6 +67,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "manage_automation": "blocked",
         "translate_document_pdf": "needs_approval",
         "apply_letterhead_pdf": "needs_approval",
+        "propose_skill_or_tool": "always_allow",
     },
 }
 

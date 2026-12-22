@@ -5,6 +5,16 @@ import AgentConfig from "./AgentConfig";
 
 type Screen = "chat" | "memory" | "automations" | "system" | "notices";
 
+type SkillProposal = {
+  id: string;
+  kind: "skill" | "tool";
+  title: string;
+  description: string;
+  skill_markdown?: string | null;
+  tool_name?: string | null;
+  status?: string;
+};
+
 type ChatLine = {
   role: "user" | "assistant";
   text: string;
@@ -12,6 +22,8 @@ type ChatLine = {
   tools?: unknown;
   pdfPath?: string;
   letterhead?: boolean;
+  proposal?: SkillProposal;
+  proposalState?: "pending" | "declined" | "installed";
 };
 
 const SCREENS: { id: Screen; label: string }[] = [
@@ -225,6 +237,8 @@ export default function App() {
               reasoning: eventData.reasoning ?? last.reasoning,
               tools: eventData.tools_used ?? last.tools,
               pdfPath: pdfFromTools(eventData.tools_used) || last.pdfPath,
+              proposal: (eventData.skill_proposal as SkillProposal | undefined) ?? last.proposal,
+              proposalState: eventData.skill_proposal ? "pending" : last.proposalState,
             };
             return next;
           });
@@ -608,6 +622,71 @@ export default function App() {
                         downloadFile().catch((err: Error) => setError(err.message));
                       }}
                     />
+                  ) : null}
+                  {line.proposal ? (
+                    <div className="mt-3 rounded-xl border border-white/10 bg-onyx-950 p-3">
+                      <span className="rounded-full bg-onyx-700 px-2 py-0.5 text-[10px] uppercase tracking-wide">
+                        {line.proposal.kind === "tool" ? "ИНСТРУМЕНТ" : "SKILL"}
+                      </span>
+                      <p className="mt-2 text-sm font-medium">{line.proposal.title}</p>
+                      <p className="text-xs text-slate-400">{line.proposal.description}</p>
+                      {line.proposal.skill_markdown ? (
+                        <details className="mt-2 text-xs text-slate-400">
+                          <summary>SKILL.md</summary>
+                          <pre className="mt-1 whitespace-pre-wrap">{line.proposal.skill_markdown}</pre>
+                        </details>
+                      ) : null}
+                      {line.proposalState === "declined" ? <p className="mt-2 text-xs text-slate-400">Отказано</p> : null}
+                      {line.proposalState === "installed" ? (
+                        <div className="mt-2 flex gap-2">
+                          <p className="text-xs text-emerald-400">Инсталирано ✓</p>
+                          <button
+                            className="text-xs text-onyx-accent"
+                            onClick={() => {
+                              setDraft("Продължи със задачата след инсталацията.");
+                            }}
+                          >
+                            Продължи
+                          </button>
+                        </div>
+                      ) : null}
+                      {!line.proposalState || line.proposalState === "pending" ? (
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            className="rounded-lg bg-onyx-800 px-2 py-1 text-xs"
+                            onClick={() =>
+                              api(`/api/skill-proposals/${line.proposal?.id}/decline`, { method: "POST" })
+                                .then(() =>
+                                  setLines((current) =>
+                                    current.map((item, itemIndex) =>
+                                      itemIndex === index ? { ...item, proposalState: "declined" } : item,
+                                    ),
+                                  ),
+                                )
+                                .catch((err: Error) => setError(err.message))
+                            }
+                          >
+                            Откажи
+                          </button>
+                          <button
+                            className="rounded-lg bg-onyx-accent px-2 py-1 text-xs text-onyx-950"
+                            onClick={() =>
+                              api(`/api/skill-proposals/${line.proposal?.id}/install`, { method: "POST" })
+                                .then(() =>
+                                  setLines((current) =>
+                                    current.map((item, itemIndex) =>
+                                      itemIndex === index ? { ...item, proposalState: "installed" } : item,
+                                    ),
+                                  ),
+                                )
+                                .catch((err: Error) => setError(err.message))
+                            }
+                          >
+                            Инсталирай
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                   ) : null}
                 </article>
               ))}
