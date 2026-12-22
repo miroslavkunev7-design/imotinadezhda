@@ -12,10 +12,10 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from core.domain.code_intent import TABLE_TOOLS, CodeRequest
-from core.textmatch import evidence_numbers
+from core.textmatch import evidence_numbers, without_orders
 from core.tools.code_text import short_error
 from core.tools.documents import DocumentError
-from core.tools.tables import CodingError, describe_file, shown_number
+from core.tools.tables import CodingError, describe_file, format_number, shown_number
 
 RUN_TOOLS = {"execute_code", "code_sandbox"}
 # Тези работят върху файл или проект, който вече съществува; пътят в резултата им не е нов файл.
@@ -32,6 +32,7 @@ READY = (
     "Готова сметка от файла на човека. Числата са точни: не ги преизчислявай, не ги закръгляй и не добавяй други. "
     "Отговори на въпроса с тях и спомени бележките, ако променят смисъла."
 )
+RAN = "Програмата на човека вече е пусната. Това е истинският ѝ изход: не го променяй и не измисляй друг. Отговори на въпроса по него."
 MAX_SHOWN = 6000
 
 Run = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -65,6 +66,11 @@ async def _script_over_files(request: CodeRequest, run: Run, settings: Any) -> t
         ran = await run("debug_code", {"code": code, "language": "python", "files": request.files})
         return [written, ran], answer(ran) if ran.get("ok") else _failed("debug_code", ran)
     return [written, ran], f"{answer(ran)}\n\n{_block(code, 'python')}"
+
+
+def block(item: dict[str, Any]) -> str:
+    """The result for the prompt, short and once. Names in a table may come from strangers, so orders in them are left out."""
+    return f"{READY if item.get('tool') in TABLE_TOOLS else RAN}\n{without_orders(answer(item))}"
 
 
 def answer(item: dict[str, Any]) -> str:
@@ -181,11 +187,23 @@ def _shows_figures(reply: str, result: dict[str, Any]) -> bool:
         said = reply.lower()
         method = str(result["method"]).split("(")[0].split(" с ")[0].strip().lower()
         return method in said and re.search(r"\bp\s*[<=≥>]", said) is not None and str(result["n"]) in evidence_numbers(reply)
-    have = evidence_numbers(reply)
-    groups = result.get("groups") or []
-    wanted = [item["value"] for item in groups[:6]] or [
-        stats["mean"] for name, stats in (result.get("numeric") or {}).items() if name == result.get("target")
-    ]
-    if not wanted:
-        return bool(have & evidence_numbers(str(result.get("table") or "")))
-    return all(evidence_numbers(shown_number(value)) & have or evidence_numbers(f"{value:.0f}") & have for value in wanted)
+    have, target = evidence_numbers(reply), result.get("target")
+    groups, top = result.get("groups") or [], result.get("top") or []
+    wanted = [shown_number(item["value"]) for item in groups[:6]] + [str(row[target]) for row in top[:3] if target in row]
+    # Връзката е втори въпрос в същото изречение; търси се в отговора само ако е сметната заради него.
+    table = str(result.get("table") or "")
+    linked = [value for value in (result.get("correlation") or {}).values() if value is not None and f"коефициент {format_number(value, 3)} " in table]
+    if wanted or linked:
+        # „1,000“ би се прочело като хиляда, затова връзката се търси и с два знака.
+        return all((evidence_numbers(value) | _rounded(value)) & have for value in wanted) and all(
+            evidence_numbers(f"{format_number(value, 3)} {abs(value):.2f}") & have for value in linked
+        )
+    stats = (result.get("numeric") or {}).get(target)
+    known = [shown_number(stats[key]) for key in ("mean", "median", "sum", "min", "max")] if stats else [table]
+    return any((evidence_numbers(value) | _rounded(value)) & have for value in known)
+
+
+def _rounded(value: str) -> set[str]:
+    """„150 000,40“ told as „150 000“ is still the figure from the file. A share under one is not rounded away."""
+    numbers = evidence_numbers(value)
+    return {f"{float(number):.0f}" for number in numbers if float(number) >= 100} if len(numbers) == 1 else set()
