@@ -148,7 +148,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         "description": (
             "Променя копие на снимка. action: resize (width и/или height), crop (box или aspect като 16:9), rotate (angle по часовника), "
             "text и watermark (text, position като „долу вдясно“, color, size в % от височината, opacity 0-1), brightness, contrast, "
-            "filter (image_filter: sharpen, blur, contour, detail), convert (fmt: png, jpg, webp), remove_background."
+            "filter (image_filter: sharpen, blur, contour, detail), convert (fmt: png, jpg, webp), remove_background. "
+            "Не може да маха или подменя предмети в снимката; кажи го, ако човекът иска това."
         ),
         "timeout_seconds": 60,
         "parameters": {

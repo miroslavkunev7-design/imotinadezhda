@@ -624,11 +624,11 @@ def test_a_browser_recording_without_length_is_measured(work: Settings) -> None:
 
 
 @needs_ffmpeg
-def test_a_playlist_dressed_as_a_clip_is_refused(work: Settings) -> None:
-    secret = work.onyx_workspace_dir.parent / "secret.mp4"
-    shutil.copy(work.onyx_workspace_dir / _clip(work, "own.mp4"), secret)
+@pytest.mark.parametrize("listing", ["ffconcat version 1.0\nfile {name}\n", "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nfile://{path}\n#EXT-X-ENDLIST\n"])
+def test_a_list_of_other_files_dressed_as_a_clip_is_refused(work: Settings, listing: str) -> None:
+    other = work.onyx_workspace_dir / _clip(work, "own.mp4")
     fake = work.onyx_workspace_dir / "uploads" / "fake.mp4"
-    fake.write_text(f"#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nfile://{secret}\n#EXT-X-ENDLIST\n", encoding="utf-8")
+    fake.write_text(listing.format(name=other.name, path=other), encoding="utf-8")
     with pytest.raises(VideoError, match="не може да се отвори"):
         analyze_video(work, "uploads/fake.mp4", vision_runner=_color_runner)
 
@@ -711,6 +711,12 @@ def test_an_old_shot_says_when_it_is_from_and_a_very_old_one_is_refused(work: Se
         ("/screen какво да натисна", "understand_screen", {"source": "computer", "prompt": "какво да натисна"}),
         ("/screen uploads/s.png\nкъде е цената", "understand_screen", {"source": "upload", "path": "uploads/s.png", "prompt": "къде е цената"}),
         ("/ocr uploads/акт.pdf", "extract_ocr", {"path": "uploads/акт.pdf"}),
+        # Точно така ги изпращат бутоните на Студиото.
+        ('/vision щети "uploads/кола (1).jpg"\nМоже ли да се кара?', "analyze_image", {"mode": "car_damage_inspect", "path": "uploads/кола (1).jpg", "prompt": "Може ли да се кара?"}),
+        ('/vision надписи "uploads/tabela.webp"', "analyze_image", {"mode": "ocr_extract", "path": "uploads/tabela.webp"}),
+        ('/video "uploads/obhod.MOV"\nКъде е кухнята?', "analyze_video", {"path": "uploads/obhod.MOV", "prompt": "Къде е кухнята?"}),
+        ('/screen "uploads/ekran-17.png"', "understand_screen", {"source": "upload", "path": "uploads/ekran-17.png"}),
+        ('/ocr "uploads/акт.docx"', "extract_ocr", {"path": "uploads/акт.docx"}),
         ("/image 3 къща край морето", "generate_image", {"prompt": "къща край морето", "level": 3}),
         ("/image 3 стаи с изглед", "generate_image", {"prompt": "стаи с изглед", "level": 3}),
         ("/image къща с 3 етажа", "generate_image", {"prompt": "къща с 3 етажа"}),

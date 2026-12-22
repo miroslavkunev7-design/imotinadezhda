@@ -42,7 +42,8 @@ export function lookMessage(look: Look, question: string): string {
 export type MediaWords = { label: string; icon: IconName; file: string; words: string };
 
 const COMMAND = /^\/(vision|video|screen|ocr|image)(?=\s|$)\s*/i;
-const FILE = /^["“„]([^"“”\n]+)["“”]|^([^\n]+?\.(?:png|jpe?g|webp|mp4|webm|mov|mkv|avi|pdf|docx|txt|md))(?=\s|$)/i;
+// A title is cut by the server at a fixed length, sometimes in the middle of the name of the file.
+const FILE = /^["“„]([^"“”\n]+)(?:["“”]|$)|^([^\n]+?\.(?:png|jpe?g|webp|mp4|webm|mov|mkv|avi|pdf|docx|txt|md))(?=\s|$)/i;
 
 /** A sent command as a person would say it. Null for an ordinary message. */
 export function mediaWords(text: string): MediaWords | null {
