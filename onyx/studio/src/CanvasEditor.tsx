@@ -71,7 +71,8 @@ export default function CanvasEditor({ agentId, sessionId, open, onClose, focus,
     setSuggestion(null);
     setSaved(false);
     setMarked(false);
-  }, []);
+    setError("");
+  }, [setError]);
 
   const loadList = useCallback(async () => {
     const data = await api<{ documents: CanvasDoc[] }>(forAgent("/api/canvas", agentId));
@@ -111,8 +112,9 @@ export default function CanvasEditor({ agentId, sessionId, open, onClose, focus,
   }, [dirty]);
 
   /** `over` is the version to write upon: the one that was read, or the newer one when the person chose their own text. */
-  const save = (over?: number) =>
-    run("save", async () => {
+  const save = async (over?: number) => {
+    let clash = false;
+    const good = await run("save", async () => {
       if (!active) return;
       try {
         const data = await send<{ document: CanvasDoc }>(forAgent(`/api/canvas/${active.id}`, agentId), "PUT", {
@@ -127,12 +129,17 @@ export default function CanvasEditor({ agentId, sessionId, open, onClose, focus,
         setNewer(null);
         setSaved(true);
       } catch (err) {
-        if (err instanceof ApiError && err.status === 409) setNewer((await read(active.id)).document);
-        throw err;
+        if (!(err instanceof ApiError && err.status === 409)) throw err;
+        // The note about the newer version says it, with the two ways out.
+        clash = true;
+        setNewer((await read(active.id)).document);
+        return;
       }
       await loadList();
       setVersions((await read(active.id)).versions);
     });
+    return good && !clash;
+  };
   saveRef.current = open && dirty ? () => save() : null;
   useEffect(
     () => () => {
@@ -190,13 +197,14 @@ export default function CanvasEditor({ agentId, sessionId, open, onClose, focus,
     setDraft(draft.slice(0, at) + after + draft.slice(at + before.length));
     setSuggestion(null);
     setSaved(false);
+    setMarked(false);
   };
   const download = (extension: "md" | "txt") => saveBlob(new Blob([draft], { type: "text/plain;charset=utf-8" }), `${safeName(title, "Чернова")}.${extension}`);
   const working = Boolean(busy);
 
   return (
-    <aside aria-label="Чернови" className="fixed inset-0 z-30 flex justify-end bg-black/50 lg:static lg:z-0 lg:w-[28rem] lg:shrink-0 lg:bg-transparent">
-      <div className="safe-top safe-bottom flex h-full w-full max-w-full flex-col border-l border-white/10 bg-onyx-900 md:max-w-lg lg:max-w-none">
+    <aside aria-label="Чернови" className="fixed inset-0 z-30 flex justify-end bg-black/50 xl:static xl:z-0 xl:w-[28rem] xl:shrink-0 xl:bg-transparent">
+      <div className="safe-top safe-bottom flex h-full w-full max-w-full flex-col border-l border-white/10 bg-onyx-900 md:max-w-lg xl:max-w-none">
         <header className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
           <h2 className="min-w-0 flex-1 truncate font-semibold">Чернови</h2>
           <button type="button" className="btn-icon" disabled={working} onClick={create} aria-label="Нова чернова" title="Нова чернова">
@@ -256,7 +264,7 @@ export default function CanvasEditor({ agentId, sessionId, open, onClose, focus,
                   className={`field min-h-[14rem] flex-1 resize-none ${active.kind === "code" ? "font-mono text-sm" : "leading-relaxed"}`}
                   value={draft}
                   spellCheck={active.kind !== "code"}
-                  onChange={(event) => { setDraft(event.target.value); setSaved(false); }}
+                  onChange={(event) => { setDraft(event.target.value); setSaved(false); setMarked(false); }}
                   onSelect={(event) => setMarked(event.currentTarget.selectionEnd > event.currentTarget.selectionStart)}
                   aria-label="Текст на черновата"
                   placeholder="Пиши тук или кажи в разговора какво да напиша."

@@ -37,7 +37,8 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null);
   const [away, setAway] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const wide = useMedia("(min-width: 1280px)");
+  const large = useMedia("(min-width: 1280px)");
+  const huge = useMedia("(min-width: 1700px)");
   const title = useOpenTitle(agent.id);
   const saved = useSessions(agent.id).items?.length || 0;
   const listRef = useRef<HTMLDivElement>(null);
@@ -51,6 +52,8 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const tapRef = useRef({ at: -Infinity, busy: false });
   const [said, setSaid] = useState("");
   const [canvasOpen, setCanvasOpen] = useState(false);
+  // With the drafts beside the conversation the list of conversations gives its place, or the chat is too narrow to read.
+  const wide = canvasOpen ? huge : large;
   const [canvasFocus, setCanvasFocus] = useState<DraftFocus | null>(null);
   const saveDraft = useRef<(() => Promise<boolean>) | null>(null);
   const [visionBusy, setVisionBusy] = useState("");

@@ -154,6 +154,21 @@
   font-size: 22px !important;
 }
 
+.onyx-map .leaflet-bar {
+  border-color: rgb(255 255 255 / 0.15);
+}
+
+.onyx-map .leaflet-bar a,
+.onyx-map .leaflet-bar a:hover {
+  border-bottom-color: rgb(255 255 255 / 0.15);
+  background: #151922;
+  color: #e8ecf4;
+}
+
+.onyx-map .leaflet-bar a.leaflet-disabled {
+  color: #64748b;
+}
+
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background: #151922;
@@ -186,6 +201,10 @@
 
 .leaflet-tooltip-top.onyx-map-tip::before {
   border-top-color: #151922;
+}
+
+.leaflet-tooltip-bottom.onyx-map-tip::before {
+  border-bottom-color: #151922;
 }
 
 .onyx-map-place span {

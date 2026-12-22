@@ -11,7 +11,7 @@ type Line = { points: Point[]; label: string; km: number | null; note: string };
 type Config = { tiles: string; attribution: string };
 type Place = { name: string; lat: number; lng: number; people: number };
 
-const OWN: Config = { tiles: "", attribution: "Собствена основа на Onyx." };
+const OWN: Config = { tiles: "", attribution: "Собствена основа на Onyx: граница, реки и пътища от Natural Earth, имена на места от GeoNames (CC BY 4.0)." };
 const MARK = "#8aa4ff";
 /** After so many pictures that did not come and none that did, the address of the owner does not answer. */
 const LOST_TILES = 4;
@@ -127,12 +127,14 @@ export function MapBody({ spec }: { spec: SurfaceRecord }) {
       setBase(chosen);
       const touch = window.matchMedia("(pointer: coarse)").matches;
       // One finger keeps scrolling the conversation; two fingers move the map.
-      map = leaflet.map(node, { attributionControl: false, scrollWheelZoom: false, dragging: !touch, zoomSnap: 0.5, minZoom: 5, maxZoom: chosen.tiles ? 19 : 14 });
+      map = leaflet.map(node, { attributionControl: false, zoomControl: false, scrollWheelZoom: false, dragging: !touch, zoomSnap: 0.5, minZoom: 5, maxZoom: chosen.tiles ? 19 : 14 });
       const shown = map;
+      leaflet.control.zoom({ zoomInTitle: "Приближи", zoomOutTitle: "Отдалечи" }).addTo(shown);
+      shown.on("popupopen", (event) => event.popup.getElement()?.querySelector(".leaflet-popup-close-button")?.setAttribute("aria-label", "Затвори"));
       const marked = markers.map((item): Point => [item.lat, item.lng]);
       const points: Point[] = [...marked, ...lines.flatMap((line) => line.points)];
       const near = Number(spec.zoom) || (chosen.tiles ? 14 : 10);
-      if (points.length > 1) shown.fitBounds(points as LatLngBoundsLiteral, { padding: [36, 36], maxZoom: near });
+      if (points.length > 1) shown.fitBounds(points as LatLngBoundsLiteral, { paddingTopLeft: [92, 44], paddingBottomRight: [40, 40], maxZoom: near });
       else shown.setView(points[0] || (point(spec.center) ?? [42.7, 25.4]), points.length ? near : 7);
       if (chosen.tiles) {
         const tiles = leaflet.tileLayer(chosen.tiles, { maxZoom: 19 });
@@ -158,12 +160,18 @@ export function MapBody({ spec }: { spec: SurfaceRecord }) {
           .addTo(shown)
           .bindPopup(words(line.label || "Маршрут", line.km ? `${line.km.toLocaleString("bg-BG")} км${line.note ? `, ${line.note}` : ""}` : line.note));
       });
+      // Two names side by side do not lie over each other: the second one goes under its point.
+      const named: Array<[number, number, number]> = [];
       markers.forEach((marker) => {
+        const at = shown.latLngToContainerPoint([marker.lat, marker.lng]);
+        const half = Math.min(112, marker.title.length * 4 + 10);
+        const clash = named.some(([x, y, other]) => Math.abs(at.x - x) < half + other && Math.abs(at.y - y) < 30);
+        if (!clash) named.push([at.x, at.y, half]);
         leaflet
           .circleMarker([marker.lat, marker.lng], { radius: 9, color: "#07080b", weight: 2, fillColor: MARK, fillOpacity: 1 })
           .addTo(shown)
           .bindPopup(words(marker.title, marker.popup, marker.note))
-          .bindTooltip(words(marker.title), { permanent: markers.length <= 6, direction: "top", offset: [0, -8], className: "onyx-map-tip" });
+          .bindTooltip(words(marker.title), { permanent: markers.length <= 6, direction: clash ? "bottom" : "top", offset: [0, clash ? 8 : -8], className: "onyx-map-tip" });
       });
       window.setTimeout(() => open && shown.invalidateSize(), 80);
     })().catch(() => open && setProblem("Картата не можа да се отвори. Местата са изписани отдолу."));

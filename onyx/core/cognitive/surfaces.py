@@ -271,14 +271,16 @@ def describe(tool: str, payload: dict[str, Any]) -> str:
         steps = card_steps(card)
         return f"Готов е планът „{card.get('title')}“ с {len(steps)} {'стъпка' if len(steps) == 1 else 'стъпки'}. Отмятай ги направо в картата, напредъкът се смята сам."
     if tool == "render_chart":
+        # „Графика на продажбите“ се казва „графиката на продажбите“, не „графиката „Графика на продажбите““.
+        name = f"графиката {title.removeprefix('Графика').strip()}".strip() if title.startswith("Графика") else f"графиката „{title}“"
         if payload["points"]:
-            return f"Готова е графиката „{title}“ с {len(payload['points'])} точки."
+            return f"Готова е {name} с {len(payload['points'])} точки."
         unit, labels = payload["unit"], payload["labels"]
         parts = []
         for series in payload["series"]:
             pairs = [f"{label} {_shown(value, unit)}" for label, value in zip(labels, series["values"]) if value is not None]
             parts.append((f"{series['name']}: " if len(payload["series"]) > 1 and series["name"] else "") + _listed(pairs))
-        return f"Готова е графиката „{title}“: {'; '.join(parts)}."
+        return f"Готова е {name}: {'; '.join(parts)}."
     if tool == "render_table":
         rows, total, first = payload["rows"], payload["total_rows"], payload["columns"][0]["key"]
         names = _listed([str(row[first]) for row in rows if row[first] not in ("", None)])
