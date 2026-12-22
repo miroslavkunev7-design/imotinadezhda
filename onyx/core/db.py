@@ -1268,6 +1268,87 @@ class Database:
             ).fetchone()
         return bool(row)
 
+    # ------------------------------------------------------------------ library of files (core/library.py)
+    # ``owner`` е изолираният агент или None за общата папка. „IS NOT DISTINCT FROM“ пази и двете страни отделени.
+
+    def library_index(self, owner: str | None) -> dict[str, dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT path, bytes, modified, complete, embedding IS NOT NULL AS has_vector
+                FROM library_files WHERE agent_id IS NOT DISTINCT FROM %s::uuid
+                """,
+                (owner,),
+            ).fetchall()
+        return {row["path"]: dict(row) for row in rows}
+
+    def save_library_file(self, owner: str | None, row: dict[str, Any]) -> None:
+        columns = ("path", "name", "kind", "bytes", "modified", "sha256", "body", "complete", "name_words", "body_words")
+        with self.pool.connection() as conn:
+            conn.execute(
+                f"""
+                INSERT INTO library_files (agent_id, {", ".join(columns)})
+                VALUES (%s, {", ".join(["%s"] * len(columns))})
+                ON CONFLICT (COALESCE(agent_id, '00000000-0000-0000-0000-000000000000'::uuid), path) DO UPDATE
+                SET {", ".join(f"{name} = EXCLUDED.{name}" for name in columns[1:])}, updated_at = NOW(),
+                    embedding = CASE WHEN library_files.sha256 = EXCLUDED.sha256 THEN library_files.embedding END
+                """,
+                (owner, *(row[name] for name in columns)),
+            )
+
+    def drop_library_files(self, owner: str | None, paths: list[str]) -> None:
+        with self.pool.connection() as conn:
+            conn.execute("DELETE FROM library_files WHERE agent_id IS NOT DISTINCT FROM %s::uuid AND path = ANY(%s)", (owner, paths))
+
+    def match_library(self, owner: str | None, words: list[str], kinds: list[str]) -> list[dict[str, Any]]:
+        """Files with any of the words, and which words are in the name and which in the text. Without words: all files."""
+        # Късата основа е начало на дума: „наем“ стои и в „наемна“.
+        short = "CASE WHEN length(w) < 5 AND w !~ '^[0-9]' THEN ':*' ELSE ':' END"
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT f.path, f.name, f.kind, f.bytes, f.modified,
+                       ARRAY(SELECT w FROM unnest(%(words)s::text[]) w WHERE f.tsv @@ (quote_literal(w) || {short} || 'A')::tsquery) AS in_name,
+                       ARRAY(SELECT w FROM unnest(%(words)s::text[]) w WHERE f.tsv @@ (quote_literal(w) || {short} || 'B')::tsquery) AS in_body
+                FROM library_files f
+                WHERE f.agent_id IS NOT DISTINCT FROM %(owner)s::uuid
+                  AND (cardinality(%(kinds)s::text[]) = 0 OR f.kind = ANY(%(kinds)s::text[]))
+                  AND (cardinality(%(words)s::text[]) = 0 OR f.tsv @@ (
+                      SELECT string_agg(quote_literal(w) || {short} || 'AB', ' | ')::tsquery FROM unnest(%(words)s::text[]) w))
+                ORDER BY f.modified DESC
+                LIMIT 2000
+                """,
+                {"owner": owner, "words": words, "kinds": kinds},
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def near_library(self, owner: str | None, vector: list[float], kinds: list[str], limit: int = 10) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT path, name, kind, bytes, modified, 1 - (embedding <=> %(vector)s::vector) AS cosine
+                FROM library_files
+                WHERE agent_id IS NOT DISTINCT FROM %(owner)s::uuid AND embedding IS NOT NULL
+                  AND (cardinality(%(kinds)s::text[]) = 0 OR kind = ANY(%(kinds)s::text[]))
+                ORDER BY cosine DESC LIMIT %(limit)s
+                """,
+                {"owner": owner, "vector": vector, "kinds": kinds, "limit": limit},
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def library_bodies(self, owner: str | None, paths: list[str]) -> dict[str, str]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT path, body FROM library_files WHERE agent_id IS NOT DISTINCT FROM %s::uuid AND path = ANY(%s)", (owner, paths)
+            ).fetchall()
+        return {row["path"]: row["body"] for row in rows}
+
+    def set_library_vector(self, owner: str | None, path: str, vector: list[float]) -> None:
+        with self.pool.connection() as conn:
+            conn.execute(
+                "UPDATE library_files SET embedding = %s::vector WHERE agent_id IS NOT DISTINCT FROM %s::uuid AND path = %s", (vector, owner, path)
+            )
+
     def list_property_watches(self, agent_id: str) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(

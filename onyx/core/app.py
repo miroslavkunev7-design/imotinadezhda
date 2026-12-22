@@ -38,6 +38,8 @@ from core.cognitive.turn import jsonable as _jsonable
 from core.config import Settings, get_settings
 from core.db import Database
 from core.files import resolve_download, save_upload
+from core.files_api import files_router, folder_entries
+from core.library import FileLibrary
 from core.llm import OllamaClient
 from core.memory.embeddings import EmbeddingClient
 from core.memory.manager import MemoryManager
@@ -90,7 +92,8 @@ class ToolRunRequest(BaseModel):
 
 
 class FileConvertRequest(BaseModel):
-    path: str = Field(min_length=1)
+    # Списък е само от снимки: те стават един PDF.
+    path: str | list[str] = Field(min_length=1)
     target: str = Field(min_length=1)
     output_name: str | None = None
     page: int | None = None
@@ -448,6 +451,8 @@ def create_app(
         return settings_for_agent(settings, agent)
 
     tools.settings_for = files_of
+    library = FileLibrary(settings, db, embeddings, files_of)
+    tools.library = library
     canvas = CanvasStore(lambda agent_id: files_of(agent_id).onyx_workspace_dir)
     tools.canvas = canvas
     plugins = PluginStore(settings, lambda agent_id: files_of(agent_id).onyx_workspace_dir, permissions=permissions)
@@ -523,6 +528,7 @@ def create_app(
                 sync.restore_schedules([str(agent["id"]) for agent in agent_store.list_agents()] or [None])
         reaper = asyncio.create_task(close_idle_browsers())
         engine.background(engine.warm())
+        engine.background(library.keep_up([None, *(str(agent["id"]) for agent in agent_store.list_agents() if is_isolated(agent))]))
         try:
             yield
         finally:
@@ -572,6 +578,7 @@ def create_app(
     app.state.computer = computer
     app.state.learner = learner
     app.state.engine = engine
+    app.state.library = library
     app.state.profiles = profiles
     app.state.auth = auth
 
@@ -795,6 +802,7 @@ def create_app(
             saved = await asyncio.to_thread(save_upload, scoped, file.filename or "upload.bin", file.file)
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        engine.background(library.keep_up([agent_id or form_agent_id]))
         return {"ok": True, **saved}
 
     @app.get("/api/files/outputs/{filename}", dependencies=[Depends(require_auth)])
@@ -1609,9 +1617,7 @@ def create_app(
             return {"ok": True, "path": path, "entries": []}
         if target.is_file():
             return {"ok": True, "path": path, "entries": [{"name": target.name, "type": "file"}]}
-        entries = []
-        for child in sorted(target.iterdir(), key=lambda item: item.name):
-            entries.append({"name": child.name, "type": "dir" if child.is_dir() else "file"})
+        entries = await asyncio.to_thread(folder_entries, target)
         return {"ok": True, "path": str(target.relative_to(root)), "entries": entries}
 
     @app.get("/api/visual-cards", dependencies=[Depends(require_auth)])
@@ -1902,6 +1908,7 @@ def create_app(
         )
 
     app.include_router(build_router(settings, SiteChat(settings, llm)))
+    app.include_router(files_router(library, files_for, require_auth))
     return app
 
 
