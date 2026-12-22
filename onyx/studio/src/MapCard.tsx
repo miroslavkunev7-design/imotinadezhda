@@ -88,7 +88,7 @@ async function drawOwnBase(leaflet: typeof import("leaflet"), map: LeafletMap, a
     // The biggest places take their room first; a name that would lie over another one is left out.
     const taken = marked.map((item): [number, number, number, number] => {
       const at = map.latLngToContainerPoint(item);
-      return [at.x - 14, at.y - 34, at.x + 14, at.y + 12];
+      return [at.x - 40, at.y - 34, at.x + 40, at.y + 34];
     });
     [...found.places]
       .sort((left, right) => right.people - left.people)

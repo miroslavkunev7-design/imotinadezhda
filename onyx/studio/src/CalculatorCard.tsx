@@ -129,10 +129,10 @@ export function CalculatorBody({ spec }: { spec: SurfaceRecord }) {
 
 function More({ label, open, children }: { label: string; open?: boolean; children: ReactNode }) {
   return (
-    <details open={open || undefined} className="group rounded-xl border border-white/10">
+    <details open={open || undefined} className="group/inner rounded-xl border border-white/10">
       <summary className="flex min-h-11 list-none items-center gap-2 px-3 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">{label}</span>
-        <Icon name="down" className="h-4 w-4 transition-transform group-open:rotate-180" />
+        <Icon name="down" className="h-4 w-4 transition-transform group-open/inner:rotate-180" />
       </summary>
       <div className="px-3 pb-3">{children}</div>
     </details>

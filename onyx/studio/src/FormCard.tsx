@@ -119,10 +119,10 @@ export function FormBody({ spec }: { spec: SurfaceRecord }) {
       ) : null}
       <ErrorNote message={listError} onRetry={() => void load()} />
       {entries.length ? (
-        <details className="group rounded-xl bg-onyx-900">
+        <details className="group/inner rounded-xl bg-onyx-900">
           <summary className="flex min-h-11 list-none items-center gap-2 px-3 [&::-webkit-details-marker]:hidden">
             <span className="min-w-0 flex-1">Записани отговори: {entries.length}</span>
-            <Icon name="down" className="h-4 w-4 transition-transform group-open:rotate-180" />
+            <Icon name="down" className="h-4 w-4 transition-transform group-open/inner:rotate-180" />
           </summary>
           <ul className="space-y-2 px-3 pb-2">
             {entries.map((entry) => (
