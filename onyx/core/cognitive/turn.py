@@ -57,6 +57,9 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
+from core import progress
+from core.language import begin_turn
+from core.language_chat import answer_language
 from core.llm import MATERIAL, cjk_wanted
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
@@ -310,6 +313,7 @@ class ChatEngine:
         turn.untrusted = bool(data)
         note = f"\n\n{DATA_MARK}\n{data[:TOOL_CHARS]}" if data else ""
         turn.history = [{"role": "user", "content": f"{prompt}{note}"}]
+        begin_turn(prompt, lambda _text: None)
         await self._compose(turn, lambda _event: None)
         await self._learn(turn, lambda _event: None)
         return turn.reply
@@ -338,6 +342,7 @@ class ChatEngine:
         async def run() -> None:
             try:
                 emit({"session_id": key})
+                begin_turn(turn.message, lambda text: emit({"status": text}))
                 self._warm = ("", 0.0)
                 if before and not before.answered.is_set():
                     # Въпрос от друг екран чака предишният отговор да се запише, за да не се разместят в разговора.
@@ -377,11 +382,13 @@ class ChatEngine:
             or await self._graphics_card(turn)
             or await self._module5_command(turn)
             or await self._module6_command(turn)
+            or await answer_language(self, turn, emit)
         ):
-            emit({"token": turn.reply})
+            # „replace“, защото дълъг превод вече е показан на части.
+            emit({"replace" if turn.result.get("route") == "language" else "token": turn.reply})
             extra = {
                 key: turn.result[key]
-                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas", "vision")
+                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas", "vision", "file", "tools_used")
                 if key in turn.result
             }
             if extra:
@@ -1030,7 +1037,7 @@ class ChatEngine:
         task = work if isinstance(work, asyncio.Task) else asyncio.create_task(work)
         try:
             while not (await asyncio.wait({task}, timeout=BEAT_SECONDS))[0]:
-                emit({"status": text})
+                emit({"status": progress.latest() or text})
             return task.result()
         finally:
             task.cancel()
@@ -1251,6 +1258,9 @@ def _file_from_tool(payload: dict[str, Any]) -> dict[str, Any] | None:
     summary = payload.get("summary") or nested.get("summary")
     if summary:
         event["summary"] = str(summary)
+    if payload.get("job_id"):
+        # Файлът още се прави на заден план (core/jobs) и картата показва докъде е стигнал.
+        event["job_id"] = str(payload["job_id"])
     if payload.get("slide_count") is not None:
         event["slide_count"] = payload["slide_count"]
     preview = payload.get("preview")

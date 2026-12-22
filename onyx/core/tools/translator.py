@@ -211,8 +211,12 @@ class Translator:
         # Работата на заден план отстъпва, докато човекът чака отговор в чата.
         self.wait = wait
 
-    async def translate(self, units: Sequence[str], brief: Brief, label: str = "") -> Translation:
+    async def translate(
+        self, units: Sequence[str], brief: Brief, label: str = "", written: Callable[[str], None] | None = None
+    ) -> Translation:
+        """`written` gets the text as its pieces become ready, in order."""
         pieces = plan_pieces(units)
+        shown = 0
         found: dict[int, dict[int, str]] = {}
         result = Translation(units=list(units), pieces=len(pieces))
         tail = ""
@@ -234,10 +238,17 @@ class Translator:
                     self.store.put(key, texts)
             for (unit, part), text in zip(piece.places, texts, strict=True):
                 found.setdefault(unit, {})[part] = text
+                before, after = _edges(units[unit])
+                parts = found[unit]
+                result.units[unit] = before + " ".join(parts[at] for at in sorted(parts)) + after
             tail = texts[-1][-TAIL_CHARS:]
-        for unit, parts in found.items():
-            before, after = _edges(units[unit])
-            result.units[unit] = before + " ".join(parts[part] for part in sorted(parts)) + after
+            if written:
+                # Редовете до следващата част вече са окончателни.
+                until = pieces[number].places[0][0] if number < len(pieces) else len(units)
+                split = number < len(pieces) and pieces[number].places[0][1] > 0
+                ready = "\n".join(result.units[: until + 1 if split else until])
+                written(ready[shown:] + ("" if split or number == len(pieces) else "\n"))
+                shown = len(ready) + (0 if split or number == len(pieces) else 1)
         return result
 
     async def _piece(self, piece: Piece, brief: Brief, tail: str, many: bool) -> tuple[list[str], list[Problem]]:

@@ -65,7 +65,7 @@ def is_long(seconds: float, size: int) -> bool:
 def too_long(seconds: float) -> str:
     if seconds <= MAX_SECONDS:
         return ""
-    return f"записът е {_length(seconds)}, а най-дългият, който мога да препиша, е {MAX_SECONDS // 3600} часа. Раздели го на части"
+    return f"записът е {length_words(seconds)}, а най-дългият, който мога да препиша, е {MAX_SECONDS // 3600} часа. Раздели го на части"
 
 
 def transcribe_audio(
@@ -138,10 +138,12 @@ def clock(seconds: float) -> str:
     return f"{hours}:{rest // 60:02d}:{rest % 60:02d}" if hours else f"{rest // 60:02d}:{rest % 60:02d}"
 
 
-def _length(seconds: float) -> str:
-    minutes = round(seconds / 60)
-    if minutes < 1:
-        return f"{max(1, round(seconds))} сек."
+def length_words(seconds: float) -> str:
+    whole = max(1, round(seconds))
+    if whole < 600:
+        parts = [f"{whole // 60} мин." if whole >= 60 else "", f"{whole % 60} сек." if whole % 60 else ""]
+        return " ".join(filter(None, parts))
+    minutes = round(whole / 60)
     return f"{minutes} мин." if minutes < 60 else f"{minutes // 60} ч. {minutes % 60} мин."
 
 
@@ -158,7 +160,7 @@ def save_transcript(target: Path, name: str, heard: dict[str, Any], paragraphs: 
     for run in title.runs:
         run.font.color.rgb = RGBColor(0x16, 0x4C, 0x86)
     language = name_bg(str(heard.get("language") or ""))
-    details = [f"Времетраене {_length(float(heard['duration']))}", f"език {language}" if language else ""]
+    details = [f"Времетраене {length_words(float(heard['duration']))}", f"език {language}" if language else ""]
     details.append(f"преписан на {datetime.now(timezone.utc).astimezone():%d.%m.%Y}")
     note = document.add_paragraph(", ".join(filter(None, details)) + ". Преписът е машинен, провери имената и числата по записа.")
     note.runs[0].font.size = Pt(9)

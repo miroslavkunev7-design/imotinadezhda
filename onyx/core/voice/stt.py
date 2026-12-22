@@ -22,7 +22,7 @@ from core.config import Settings
 log = logging.getLogger("onyx.stt")
 
 ALLOWED_SUFFIXES = {
-    ".webm", ".ogg", ".oga", ".opus", ".mp4", ".m4a", ".wav", ".mp3", ".aac", ".flac", ".3gp", ".amr", ".caf",
+    ".webm", ".ogg", ".oga", ".opus", ".mp4", ".m4a", ".wav", ".mp3", ".aac", ".flac", ".3gp", ".amr", ".caf", ".mov", ".mkv",
 }
 ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"}
 # Само записи. Списък за изпълнение (m3u8, concat) с аудио разширение би отворил чужди файлове или адреси.
@@ -35,6 +35,8 @@ SAMPLE_RATE = 16000
 # Дълъг запис се чете на парчета: наведнъж три часа биха заели няколко гигабайта памет.
 WINDOW_SECONDS = 10 * 60
 QUIET_SEARCH_SECONDS = 20
+# Малкият модел бърка близки езици. Под тази увереност важи езикът от настройките.
+SURE_LANGUAGE = 0.7
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 ProgressFn = Callable[[float, float], None]
@@ -186,11 +188,11 @@ class SpeechToText:
         progress: ProgressFn | None = None,
         stop: threading.Event | None = None,
     ) -> dict[str, Any]:
-        """A recording on the disk, up to three hours long. `progress` gets the seconds read so far and the total."""
+        """A recording on the disk, up to three hours long, in any language. `progress` gets the seconds read and the total."""
         safe_audio_filename(source.name)
         with tempfile.TemporaryDirectory(prefix="onyx-stt-") as folder:
             model = self.settings.onyx_whisper_file_model or self.settings.onyx_whisper_model
-            return self._read(source, Path(folder), language, model, MAX_SECONDS, progress, stop)
+            return self._read(source, Path(folder), language or "auto", model, MAX_SECONDS, progress, stop)
 
     def ready(self) -> bool:
         """Whether recognition can work at all, without loading anything."""
@@ -271,10 +273,9 @@ class SpeechToText:
                 if not has_speech(samples):
                     continue
                 engine = self._model(model or self.settings.onyx_whisper_model)
+                language = language or self._heard_language(engine, samples)
                 # Без пренасяне на предишния текст едно повторение не се проточва до края на записа.
-                segments, info = engine.transcribe(samples, language=language, vad_filter=True, condition_on_previous_text=False)
-                # Езикът се познава от първото парче с говор и важи за целия запис.
-                language = language or getattr(info, "language", None)
+                segments, _info = engine.transcribe(samples, language=language, vad_filter=True, condition_on_previous_text=False)
                 for segment in segments:
                     if stop is not None and stop.is_set():
                         raise VoiceError("преписването е спряно")
@@ -295,6 +296,12 @@ class SpeechToText:
             "language": language,
             "duration": total,
         }
+
+    def _heard_language(self, engine: Any, samples: Any) -> str | None:
+        """The language of the first piece with speech, which then holds for the whole recording."""
+        found, sure, _all = engine.detect_language(samples, vad_filter=True)
+        usual = (self.settings.onyx_whisper_language or "").strip().lower()
+        return found if sure >= SURE_LANGUAGE or usual in {"", "auto"} else usual
 
     def _model(self, name: str) -> Any:
         """The loaded model. The lock keeps parallel first requests from loading it several times."""

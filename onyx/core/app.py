@@ -15,7 +15,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from psycopg.errors import InvalidTextRepresentation
 from pydantic import BaseModel, Field
 
@@ -58,7 +58,11 @@ from core.data_sync import SyncEngine, SyncError
 from core.plugins import PluginError, PluginStore
 from core.teachings import TeachingStore
 from core.sleep.consolidate import NightConsolidator
-from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
+from core.glossary import TermStore
+from core.jobs import JobRunner, JobStore
+from core.language import LanguageTools, job_message
+from core.language_api import build_language_router
+from core.voice.livekit import LiveKitError, WorkerWatch, default_room, issue_livekit_token
 from core.voice.stt import SpeechToText, VoiceError
 from core.voice.tts import TextToSpeech
 from ops.watchdog import Watchdog
@@ -494,6 +498,21 @@ def create_app(
     automation_engine.auction_reminder = remind_all_auctions
     stt = stt or SpeechToText(settings)
     tts = tts or TextToSpeech(settings)
+
+    def tell_finished(job: dict[str, Any]) -> None:
+        """A long translation or transcription is over: a notification, and a message in its own conversation."""
+        title, text = job_message(job)
+        owner = job["agent_id"]
+        if job["status"] != "done" or automation_runner.notify_success(owner):
+            automation_store.add_notification(title, text, "info" if job["status"] == "done" else "warning", agent_id=owner)
+        if job["session_id"]:
+            db.add_message(UUID(str(job["session_id"])), "assistant", text)
+
+    jobs = JobRunner(JobStore(db), busy=lambda: bool(engine._running), finished=tell_finished)
+    terms = TermStore(db)
+    worker_watch = WorkerWatch()
+    tools.language = LanguageTools(llm, stt, terms, jobs)
+    tools.language.settings_for = files_of
     consolidator = NightConsolidator(settings, db, llm, automation_store)
     watchdog = Watchdog(settings, automation_store)
     automation_engine.sleep_runner = consolidator.run
@@ -523,6 +542,7 @@ def create_app(
                 sync.restore_schedules([str(agent["id"]) for agent in agent_store.list_agents()] or [None])
         reaper = asyncio.create_task(close_idle_browsers())
         engine.background(engine.warm())
+        jobs.start()
         try:
             yield
         finally:
@@ -530,6 +550,7 @@ def create_app(
             with suppress(asyncio.CancelledError):
                 await reaper
             automation_engine.shutdown()
+            await jobs.close()
             await engine.close()
             await computer.ashutdown()
         if hasattr(db, "close"):
@@ -558,6 +579,8 @@ def create_app(
     app.state.agent_store = agent_store
     app.state.stt = stt
     app.state.tts = tts
+    app.state.jobs = jobs
+    app.state.terms = terms
     app.state.consolidator = consolidator
     app.state.watchdog = watchdog
     app.state.permissions = permissions
@@ -1373,13 +1396,17 @@ def create_app(
         return {"ok": True, **result}
 
     @app.post("/api/voice/tts", dependencies=[Depends(require_auth)])
-    async def voice_tts(body: TtsRequest) -> dict[str, Any]:
+    async def voice_tts(body: TtsRequest, raw: bool = False) -> Any:
         own, _private = agent_scope(body.agent_id)
         spoken = await speak(body.text, own)
+        if raw:
+            # За живия разговор: само звукът, без файл за всяко изречение.
+            return Response(spoken["audio"], media_type="audio/wav")
         return {
             "ok": True,
             "text": spoken["text"],
             "engine": spoken["engine"],
+            "fallback": spoken["fallback"],
             "audio_base64": base64.b64encode(spoken["audio"]).decode("ascii"),
             "audio_url": save_voice(files_for(own), spoken["audio"], own),
         }
@@ -1423,6 +1450,8 @@ def create_app(
             "agent_id": chat_result.get("agent_id"),
             "mode": chat_result.get("mode"),
             "sources": chat_result.get("sources") or [],
+            "engine": spoken["engine"],
+            "fallback": spoken["fallback"],
             "audio_base64": base64.b64encode(audio).decode("ascii"),
             "audio_url": save_voice(files_for(own), audio, own),
         }
@@ -1444,9 +1473,20 @@ def create_app(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         return {"ok": True, **issued}
 
-    @app.get("/api/voice/livekit/status", dependencies=[Depends(require_auth)])
-    async def livekit_status_endpoint() -> dict[str, Any]:
-        return {"ok": True, **livekit_status(settings)}
+    app.include_router(
+        build_language_router(
+            settings=settings,
+            tools=tools,
+            jobs=jobs,
+            terms=terms,
+            stt=stt,
+            tts=tts,
+            worker=worker_watch,
+            require_auth=require_auth,
+            agent_scope=agent_scope,
+            main_agent_id=main_agent_id,
+        )
+    )
 
     @app.get("/api/permissions/tools", dependencies=[Depends(require_auth)])
     async def list_tool_permissions(agent_id: str | None = None) -> dict[str, Any]:

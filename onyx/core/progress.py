@@ -13,8 +13,9 @@ from contextvars import ContextVar
 
 
 class Progress:
-    def __init__(self, tell: Callable[[str], None]) -> None:
+    def __init__(self, tell: Callable[[str], None], write: Callable[[str], None] | None = None) -> None:
         self._tell = tell
+        self.write = write
         self._loop = asyncio.get_running_loop()
         self.latest = ""
 
@@ -36,9 +37,12 @@ class Progress:
 _current: ContextVar[Progress | None] = ContextVar("onyx_progress", default=None)
 
 
-def listen(tell: Callable[[str], None]) -> Progress:
-    """From here on the reports of this task, and of everything it starts, go to `tell`."""
-    progress = Progress(tell)
+def listen(tell: Callable[[str], None], write: Callable[[str], None] | None = None) -> Progress:
+    """From here on the reports of this task, and of everything it starts, go to `tell`.
+
+    `write` gets finished pieces of the answer itself, so that a long translation is read while the rest is made.
+    """
+    progress = Progress(tell, write)
     _current.set(progress)
     return progress
 
@@ -48,6 +52,17 @@ def report(text: str) -> None:
     progress = _current.get()
     if progress is not None:
         progress.say(text)
+
+
+def write(text: str) -> None:
+    """The next finished piece of a text that is itself the answer. From the loop of the listener only."""
+    progress = _current.get()
+    if progress is not None and progress.write is not None and text:
+        progress.write(text)
+
+
+def current() -> Progress | None:
+    return _current.get()
 
 
 def latest() -> str:

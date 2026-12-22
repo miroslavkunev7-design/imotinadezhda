@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from core.config import Settings
-from core.language import LANGUAGE_TOOLS, LanguageTools
+from core.language import LANGUAGE_TOOLS, LanguageTools, own_words_only
 from core.textmatch import web_data
 from core.tools.code_sandbox import run_code_sandbox
 from core.tools.codex import dispatch as codex_dispatch
@@ -826,6 +826,7 @@ class ToolRegistry:
     ) -> dict[str, Any]:
         tool = (name or "").strip()
         args = arguments if isinstance(arguments, dict) else {}
+        args = own_words_only(tool, args)
         agent = str(agent_id) if agent_id else None
         if tool not in TOOL_SCHEMAS:
             result = {"ok": False, "error": f"непознат инструмент: {tool}"}

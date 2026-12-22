@@ -65,7 +65,7 @@ async def translate_text(
         raise TranslateEditError(f"текстът вече е на {name_bg(target)}. Кажи ми на кой език да го преведа")
     brief = make_brief(text, source, target, terms_for(source, target) if terms_for else (), context)
     try:
-        translated = await Translator(llm, str(model or ""), fallback_model).translate(text.split("\n"), brief)
+        translated = await Translator(llm, str(model or ""), fallback_model).translate(text.strip().split("\n"), brief, written=progress.write)
     except TranslationError as exc:
         raise TranslateEditError(str(exc)) from exc
     progress.report("")

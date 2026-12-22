@@ -47,6 +47,13 @@ def begin_turn(message: str, tell: Callable[[str], None]) -> progress.Progress:
     return progress.listen(tell)
 
 
+def own_words_only(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Before any permission or approval: a letterhead the person did not ask for is not even proposed."""
+    if name == "translate_document_pdf" and "with_letterhead" in args and not letterhead_allowed():
+        return {**args, "with_letterhead": False}
+    return args
+
+
 def letterhead_allowed() -> bool:
     """The letterhead of the company is put only when the person asks for it in his own words, never by the model."""
     words = _heard.get()
@@ -151,12 +158,13 @@ class LanguageTools:
         if not as_pdf and source.suffix.lower() not in OFFICE | PLAIN:
             raise DocumentError("превеждам PDF, Word, PowerPoint, Excel, CSV, TXT и снимки JPG, PNG и WEBP")
         pieces = count_pieces(opened[1]) if opened else await asyncio.to_thread(count_file_pieces, source)
-        if self.jobs is not None and pieces > DIRECT_PIECES:
+        if self.jobs is not None and (pieces > DIRECT_PIECES or _flag(args.get("background"))):
             job = self.jobs.submit("translate", f"Превод на „{source.name}“ на {name_bg(order['target'])}", order, agent_id, conversation_id)
             progress.report("")
             ending = ".pdf" if as_pdf else source.suffix.lower()
             stem = Path(str(order["output_name"])).stem if order["output_name"] else source.stem if as_pdf else f"{source.stem}.{order['target']}"
-            return _waiting(job, f"outputs/{stem}{ending}", f"Документът е дълъг, {pieces} части. Превеждам го на заден план и ще се обадя тук, когато е готов.")
+            why = f"Документът е дълъг, {pieces} части. " if pieces > DIRECT_PIECES else ""
+            return _waiting(job, f"outputs/{stem}{ending}", f"{why}Превеждам го на заден план и ще се обадя тук, когато е готов.")
         return await self._translate(order, settings, agent_id, opened)
 
     async def _translate(self, order: dict[str, Any], settings: Settings, agent_id: str | None, opened: Any = None, wait: Any = None) -> dict[str, Any]:
@@ -198,10 +206,11 @@ class LanguageTools:
         seconds = await asyncio.to_thread(recording_seconds, settings, source)
         if note := too_long(seconds):
             raise LanguageToolError(note)
-        if self.jobs is not None and is_long(seconds, source.stat().st_size):
+        long = is_long(seconds, source.stat().st_size)
+        if self.jobs is not None and (long or _flag(args.get("background"))):
             job = self.jobs.submit("transcribe", f"Препис на „{source.name}“", {"path": path, "language": language}, agent_id, conversation_id)
-            length = f", {round(seconds / 60)} минути" if seconds else ""
-            return _waiting(job, f"outputs/{source.stem}-препис.docx", f"Записът е дълъг{length}. Преписвам го на заден план и ще се обадя тук, когато е готов.")
+            why = f"Записът е дълъг{f', {round(seconds / 60)} минути' if seconds else ''}. " if long else ""
+            return _waiting(job, f"outputs/{source.stem}-препис.docx", f"{why}Преписвам го на заден план и ще се обадя тук, когато е готов.")
         return _bounded(await asyncio.to_thread(transcribe_audio, settings, self.stt, path, language))
 
     async def _transcribe_job(self, job: dict[str, Any], stop: threading.Event) -> dict[str, Any]:
