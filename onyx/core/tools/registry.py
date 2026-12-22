@@ -169,7 +169,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "manage_automation": {
+        "manage_automation": {
         "name": "manage_automation",
         "description": "Пуска, паузира, обновява или трие автоматизация.",
         "timeout_seconds": 10,
@@ -180,6 +180,23 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "action": {"type": "string", "enum": ["list", "run", "pause", "resume", "delete"]},
                 "id": {"type": "string"},
                 "slug": {"type": "string"},
+            },
+        },
+    },
+    "propose_skill_or_tool": {
+        "name": "propose_skill_or_tool",
+        "description": "Предлага ново умение или локален инструмент, когато липсва нужно умение или инструментът е изключен.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "required": ["kind", "slug", "title", "description"],
+            "properties": {
+                "kind": {"type": "string", "enum": ["skill", "tool"]},
+                "slug": {"type": "string"},
+                "title": {"type": "string"},
+                "description": {"type": "string"},
+                "skill_markdown": {"type": "string"},
+                "tool_name": {"type": "string"},
             },
         },
     },
@@ -198,6 +215,7 @@ class ToolRegistry:
         automation_runner: Any | None = None,
         automation_engine: Any | None = None,
         permissions: Any | None = None,
+        proposals: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -208,7 +226,10 @@ class ToolRegistry:
         self.automation_runner = automation_runner
         self.automation_engine = automation_engine
         self.permissions = permissions
+        self.proposals = proposals
         self.current_agent_id: str | None = None
+        self.current_conversation_id: str | None = None
+        self.last_proposal: dict[str, Any] | None = None
 
     def ensure_workspace(self) -> None:
         self.settings.onyx_workspace_dir.mkdir(parents=True, exist_ok=True)
@@ -226,6 +247,10 @@ class ToolRegistry:
             lines.append(f"- {schema['name']}: {schema['description']}")
         lines.append(
             'Ако трябва инструмент, върни в плана ред: TOOL_CALL {"name":"...","arguments":{...}}'
+        )
+        lines.append(
+            "Ако липсва нужно умение или инструментът е изключен/блокиран, не казвай само че не можеш. "
+            'Извикай TOOL_CALL {"name":"propose_skill_or_tool","arguments":{"kind":"skill|tool","slug":"...","title":"...","description":"...","skill_markdown":"...","tool_name":"..."}}.'
         )
         return "\n".join(lines)
 
@@ -408,7 +433,22 @@ class ToolRegistry:
             return self._create_automation(args)
         if name == "manage_automation":
             return await self._manage_automation(args)
+        if name == "propose_skill_or_tool":
+            return self._propose_skill_or_tool(args)
         raise RuntimeError(f"няма dispatcher за {name}")
+
+    def _propose_skill_or_tool(self, args: dict[str, Any]) -> dict[str, Any]:
+        if self.proposals is None:
+            raise RuntimeError("липсва proposal store")
+        created = self.proposals.create(
+            {
+                **args,
+                "agent_id": args.get("agent_id") or self.current_agent_id,
+                "conversation_id": self.current_conversation_id,
+            }
+        )
+        self.last_proposal = created
+        return {"skill_proposal": created}
 
     def _create_automation(self, args: dict[str, Any]) -> dict[str, Any]:
         from core.automation.nl_compiler import compile_nl_routine
@@ -462,7 +502,7 @@ class ToolRegistry:
         result: dict[str, Any],
         decision: str = "allow",
     ) -> None:
-        preview = json.dumps(result, ensure_ascii=False)[:1000]
+        preview = json.dumps(result, ensure_ascii=False, default=str)[:1000]
         record = {
             "tool_name": name,
             "arguments": arguments,
@@ -475,7 +515,7 @@ class ToolRegistry:
         self.ensure_workspace()
         log_path = self.settings.onyx_workspace_dir / "audit.jsonl"
         with log_path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            handle.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
         if self.db is not None and hasattr(self.db, "add_tool_audit"):
             try:
                 self.db.add_tool_audit(

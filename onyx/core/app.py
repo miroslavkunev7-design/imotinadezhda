@@ -34,6 +34,7 @@ from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
 from core.permissions import PRESETS, PermissionStore
+from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, workspace_skills_dir
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
 from core.voice.stt import SpeechToText, VoiceError
@@ -71,6 +72,17 @@ class PermissionUpdateRequest(BaseModel):
     agent_id: UUID | None = None
     updates: list[dict[str, Any]] = Field(default_factory=list)
     preset: str | None = None
+
+
+class SkillProposalRequest(BaseModel):
+    kind: str = "skill"
+    slug: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    skill_markdown: str | None = None
+    tool_name: str | None = None
+    agent_id: UUID | None = None
+    conversation_id: UUID | None = None
 
 
 class AgentSettingsRequest(BaseModel):
@@ -174,11 +186,15 @@ def create_app(
     embeddings = embeddings or EmbeddingClient(settings)
     memory = memory or MemoryManager(settings, db, llm, embeddings)
     router = router or CognitiveRouter(settings)
-    skills = skills or SkillRegistry(settings.onyx_skills_dir)
+    skills = skills or SkillRegistry(
+        settings.onyx_skills_dir,
+        extra_dirs=[settings.onyx_workspace_dir / "skills"],
+    )
     automation_store = automation_store or AutomationStore(db)
     automation_runner = automation_runner or AutomationRunner(automation_store, llm, tools=None, loop=None)
     automation_engine = automation_engine or AutomationEngine(settings, automation_store, automation_runner)
     permissions = PermissionStore(db)
+    proposals = ProposalStore(db)
     tools = tools or ToolRegistry(
         settings,
         db=db,
@@ -187,8 +203,10 @@ def create_app(
         automation_runner=automation_runner,
         automation_engine=automation_engine,
         permissions=permissions,
+        proposals=proposals,
     )
     tools.permissions = permissions
+    tools.proposals = proposals
     automation_runner.tools = tools
     loop = loop or PlanActReflectLoop(llm, tools=tools)
     automation_runner.loop = loop
@@ -236,6 +254,7 @@ def create_app(
     app.state.consolidator = consolidator
     app.state.watchdog = watchdog
     app.state.permissions = permissions
+    app.state.proposals = proposals
     app.state.auth = auth
 
     def require_auth(
@@ -317,8 +336,18 @@ def create_app(
         return {"ok": True, "modes": list_modes()}
 
     @app.get("/api/skills", dependencies=[Depends(require_auth)])
-    async def list_loaded_skills() -> dict[str, Any]:
-        return {"ok": True, "skills": skills.list_skills()}
+    async def list_loaded_skills(agent_id: str | None = None) -> dict[str, Any]:
+        rows = skills.list_skills()
+        if agent_id:
+            enabled = set(permissions.get_settings(agent_id).get("skills") or [])
+            if enabled:
+                rows = [row for row in rows if row.get("slug") in enabled or not str(row.get("path") or "").endswith("SKILL.md")]
+                installed = [row for row in skills.list_skills() if row.get("slug") in enabled]
+                known = {row["slug"] for row in rows}
+                for row in installed:
+                    if row["slug"] not in known:
+                        rows.append(row)
+        return {"ok": True, "skills": rows}
 
     @app.get("/api/tools", dependencies=[Depends(require_auth)])
     async def list_tools() -> dict[str, Any]:
@@ -326,7 +355,12 @@ def create_app(
 
     @app.post("/api/tools/run", dependencies=[Depends(require_auth)])
     async def run_tool(body: ToolRunRequest) -> dict[str, Any]:
-        return await tools.run(body.name, body.arguments, agent_id=str(body.agent_id) if body.agent_id else None)
+        previous = tools.current_agent_id
+        tools.current_agent_id = str(body.agent_id) if body.agent_id else None
+        try:
+            return await tools.run(body.name, body.arguments, agent_id=str(body.agent_id) if body.agent_id else None)
+        finally:
+            tools.current_agent_id = previous
 
     @app.get("/api/system/stats", dependencies=[Depends(require_auth)])
     async def stats() -> dict[str, Any]:
@@ -686,6 +720,32 @@ def create_app(
         saved = permissions.save_settings(agent_id, body.model_dump())
         return {"ok": True, "settings": _jsonable(saved)}
 
+    @app.get("/api/skill-proposals", dependencies=[Depends(require_auth)])
+    async def list_skill_proposals(agent_id: str | None = None, status: str | None = None) -> dict[str, Any]:
+        return {"ok": True, "proposals": [_jsonable(row) for row in proposals.list(agent_id, status)]}
+
+    @app.post("/api/skill-proposals", dependencies=[Depends(require_auth)])
+    async def create_skill_proposal(body: SkillProposalRequest) -> dict[str, Any]:
+        try:
+            created = proposals.create(body.model_dump())
+        except ProposalError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "proposal": _jsonable(created), "skill_proposal": _jsonable(created)}
+
+    @app.post("/api/skill-proposals/{proposal_id}/install", dependencies=[Depends(require_auth)])
+    async def install_skill_proposal(proposal_id: str) -> dict[str, Any]:
+        try:
+            return install_proposal(settings, proposals, permissions, proposal_id)
+        except (ProposalError, DocumentError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/skill-proposals/{proposal_id}/decline", dependencies=[Depends(require_auth)])
+    async def decline_skill_proposal(proposal_id: str) -> dict[str, Any]:
+        try:
+            return decline_proposal(proposals, proposal_id)
+        except ProposalError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @app.get("/api/files/list", dependencies=[Depends(require_auth)])
     async def list_files(path: str = Query(default="")) -> dict[str, Any]:
         from core.tools.documents import DocumentError, resolve_inside
@@ -723,8 +783,18 @@ def create_app(
             depth = "auto"
         session = _resolve_session(db, body, mode=mode, agent_id=(agent or {}).get("id"))
         session_id = session["id"]
+        tools.current_agent_id = str(agent["id"]) if agent else None
+        tools.current_conversation_id = str(session_id)
+        tools.last_proposal = None
         decision = router.classify(body.message, mode=mode, depth=depth)
         matched = skills.match(body.message)
+        if agent:
+            enabled = set(permissions.get_settings(str(agent["id"])).get("skills") or [])
+            if enabled:
+                matched = [skill for skill in matched if skill.slug in enabled or not skill.path.endswith("SKILL.md")]
+                for skill in skills.load_all():
+                    if skill.slug in enabled and skill not in matched:
+                        matched.append(skill)
         db.add_message(session_id, "user", body.message)
         history = memory.session_history(session_id)
         relevant: list[dict[str, Any]] = []
@@ -755,6 +825,7 @@ def create_app(
                     route=decision.route,
                     allowed_tools=allowed or None,
                     agent_id=str(agent["id"]) if agent else None,
+                    tools=tools,
                 ),
                 media_type="text/event-stream",
             )
@@ -791,6 +862,8 @@ def create_app(
         }
         if body.include_reasoning and reasoning is not None:
             payload["reasoning"] = reasoning
+        if tools.last_proposal:
+            payload["skill_proposal"] = _jsonable(tools.last_proposal)
         return payload
 
     return app
@@ -829,7 +902,8 @@ def _build_messages(
                 f"{prompt}\n\n"
                 f"{mode_system_prompt(mode)}\n\n"
                 "Използвай локалната памет, уменията и инструментите по-долу, ако са релевантни. "
-                "Не измисляй факти.\n\n"
+                "Не измисляй факти. Ако липсва умение или инструмент, предложи го чрез propose_skill_or_tool "
+                "вместо само да кажеш, че не можеш.\n\n"
                 f"Памет:\n{memory_block}\n\n"
                 f"Умения:\n{skills_block}\n\n"
                 f"Инструменти:\n{tools_block}"
@@ -857,6 +931,7 @@ async def _stream_chat(
     route: str = "fast",
     allowed_tools: list[str] | None = None,
     agent_id: str | None = None,
+    tools: Any | None = None,
 ) -> AsyncIterator[str]:
     reasoning = None
     tools_used: list[Any] = []
@@ -886,6 +961,14 @@ async def _stream_chat(
     if reply:
         db.add_message(session_id, "assistant", reply, model_used=model)
         await memory.extract_after_chat(session_id, user_text, reply)
+    if tools is not None and getattr(tools, "last_proposal", None):
+        proposal = tools.last_proposal
+        safe = {}
+        for key, value in proposal.items():
+            safe[key] = str(value) if isinstance(value, UUID) else value
+            if hasattr(value, "isoformat"):
+                safe[key] = value.isoformat()
+        yield f"data: {json.dumps({'skill_proposal': safe}, ensure_ascii=False, default=str)}\n\n"
     yield "data: {\"done\": true, \"session_id\": \"%s\"}\n\n" % session_id
 
 
