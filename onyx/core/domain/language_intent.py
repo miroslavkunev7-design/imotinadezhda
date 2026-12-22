@@ -49,6 +49,8 @@ _TEXT_GIVEN = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 _QUOTED = re.compile(r"[„“\"«]([^„“”\"«»]{2,})[“”\"»]")
+# „Преведи ги на Иван“ е за пари, а не за език.
+_TO_SOMEBODY = re.compile(rf"\b(?:на|по|към|в)\s+(?!(?:{'|'.join(_NAMES)}|текст|word|pdf)\b)\w+", re.IGNORECASE)
 _POINTS_BACK = re.compile(r"\b(?:го|я|ги|това|горното|файла|документа|записа|договора|писмото|отговора|текста)\b", re.IGNORECASE)
 
 
@@ -102,7 +104,7 @@ def read_request(message: str) -> LanguageRequest | None:
     quoted = _QUOTED.search(words)
     if quoted and _TRANSLATE.search(words) and len(words) - len(quoted[0]) <= 60:
         return _text(quoted[1].strip(), words.replace(quoted[0], " "))
-    if len(words) <= 90 and _POINTS_BACK.search(words) and not _MORE.search(words):
+    if len(words) <= 90 and _POINTS_BACK.search(words) and not _MORE.search(words) and not _TO_SOMEBODY.search(words):
         return LanguageRequest("", {}, needs_history=True, words=words)
     return None
 
