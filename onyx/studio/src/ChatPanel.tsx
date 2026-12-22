@@ -1,5 +1,5 @@
 import { FormEvent, Fragment, KeyboardEvent, MouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Agent, errorText, uploadFile } from "./api";
+import { Agent, api, errorText, forAgent, uploadFile } from "./api";
 import { useApprovals } from "./approvals";
 import { openRecorder, speak, unlockAudio } from "./audio";
 import { AgentAvatar } from "./branding";
@@ -12,6 +12,8 @@ import { Icon } from "./icons";
 import { useSessions } from "./sessions";
 import { ErrorNote, Loading, Spinner, useMedia } from "./ui";
 import CanvasEditor from "./CanvasEditor";
+import VisionCard from "./VisionCard";
+import { VisionRecord } from "./chatState";
 
 type Props = {
   agent: Agent;
@@ -46,6 +48,10 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const [said, setSaid] = useState("");
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasFocus, setCanvasFocus] = useState("");
+  const [visionBusy, setVisionBusy] = useState("");
+  const [vision, setVision] = useState<VisionRecord | null>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLInputElement>(null);
 
   const toBottom = useCallback(() => {
     const list = listRef.current;
@@ -193,6 +199,38 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
     }
   }
 
+  async function analyzeUpload(file: File, kind: "image" | "video") {
+    setVisionBusy(kind);
+    setError("");
+    try {
+      const path = await uploadFile(file, agent.id);
+      const endpoint = kind === "video" ? "/api/vision/video" : "/api/vision/analyze";
+      const body = kind === "video" ? { path, agent_id: agent.id, max_frames: 8 } : { path, agent_id: agent.id, mode: "describe" };
+      const result = await api<VisionRecord>(forAgent(endpoint, agent.id), { method: "POST", body: JSON.stringify(body) });
+      setVision(result);
+    } catch (err) {
+      setError(errorText(err, "Анализът не успя."));
+    } finally {
+      setVisionBusy("");
+    }
+  }
+
+  async function analyzeScreen() {
+    setVisionBusy("screen");
+    setError("");
+    try {
+      const result = await api<VisionRecord>(forAgent("/api/vision/screen", agent.id), {
+        method: "POST",
+        body: JSON.stringify({ source: "computer", agent_id: agent.id }),
+      });
+      setVision(result);
+    } catch (err) {
+      setError(errorText(err, "Екранът не беше разбран."));
+    } finally {
+      setVisionBusy("");
+    }
+  }
+
   const retry = useCallback((line: ChatLine) => retryLine({ agent, onAnswer }, line), [agent, onAnswer]);
   const resume = useCallback(() => {
     patchConversation(agent.id, { draft: "Продължи със задачата след инсталацията." });
@@ -308,8 +346,8 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
           ) : null}
         </div>
 
-        <form onSubmit={submit} className="shrink-0 border-t border-white/10 bg-onyx-950 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2">
-          <div className="mx-auto max-w-[52rem] space-y-2">
+        <form onSubmit={submit} className="min-w-0 shrink-0 overflow-x-hidden border-t border-white/10 bg-onyx-950 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2">
+          <div className="mx-auto min-w-0 max-w-[52rem] space-y-2">
             {approvals ? (
               <button
                 type="button"
@@ -326,6 +364,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
               onRetry={chat.sessionId ? () => refreshChat(agent.id) : undefined}
               onClose={chat.sessionId ? undefined : () => patchConversation(agent.id, { loadError: "" })}
             />
+            {vision ? <VisionCard result={vision} agentId={agent.id} title="Находки" /> : null}
             {chat.attachment ? (
               <div className="flex items-center gap-2 rounded-xl bg-onyx-800 pl-3 text-sm">
                 <Icon name="file" className="h-4 w-4 text-onyx-accent" />
@@ -398,7 +437,45 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                   Разговори
                 </button>
               )}
-              <label className="btn-soft cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-onyx-accent">
+              <div className="relative shrink-0">
+                <button type="button" className="btn-soft" disabled={Boolean(visionBusy)} onClick={() => photoRef.current?.click()}>
+                  {visionBusy === "image" ? <Spinner /> : <Icon name="eye" className="h-4 w-4" />}
+                  Снимка
+                </button>
+                <input
+                  ref={photoRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void analyzeUpload(file, "image");
+                  }}
+                />
+              </div>
+              <div className="relative shrink-0">
+                <button type="button" className="btn-soft" disabled={Boolean(visionBusy)} onClick={() => videoRef.current?.click()}>
+                  {visionBusy === "video" ? <Spinner /> : <Icon name="video" className="h-4 w-4" />}
+                  Видео
+                </button>
+                <input
+                  ref={videoRef}
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void analyzeUpload(file, "video");
+                  }}
+                />
+              </div>
+              <button type="button" className="btn-soft" disabled={Boolean(visionBusy)} onClick={() => void analyzeScreen()}>
+                {visionBusy === "screen" ? <Spinner /> : <Icon name="eye" className="h-4 w-4" />}
+                Анализирай екрана
+              </button>
+              <label className="btn-soft relative cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-onyx-accent">
                 {uploading ? <Spinner /> : <Icon name="attach" className="h-4 w-4" />}
                 {uploading ? "Качвам…" : "Файл"}
                 <input

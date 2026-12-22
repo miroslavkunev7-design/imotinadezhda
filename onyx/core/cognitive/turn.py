@@ -345,11 +345,16 @@ class ChatEngine:
 
     async def _answer(self, turn: Turn, emit: Emit) -> None:
         self._save(turn, "user", turn.message)
-        if self._teach(turn) or await self._graphics_card(turn) or await self._module5_command(turn):
+        if (
+            self._teach(turn)
+            or await self._graphics_card(turn)
+            or await self._module5_command(turn)
+            or await self._module6_command(turn)
+        ):
             emit({"token": turn.reply})
             extra = {
                 key: turn.result[key]
-                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas")
+                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas", "vision")
                 if key in turn.result
             }
             if extra:
@@ -470,6 +475,44 @@ class ChatEngine:
                 turn.result["canvas"] = payload
             else:
                 turn.result["surface"] = payload
+            return True
+        return False
+
+    async def _module6_command(self, turn: Turn) -> bool:
+        text = turn.message.strip()
+        lowered = text.lower()
+        commands = (
+            ("/vision", "analyze_image", "Готов е анализът на снимката"),
+            ("/video", "analyze_video", "Готов е анализът на видеото"),
+            ("/screen", "understand_screen", "Готов е анализът на екрана"),
+            ("/ocr", "extract_ocr", "Готов е прочетеният текст"),
+        )
+        for prefix, tool, reply in commands:
+            if not lowered.startswith(prefix):
+                continue
+            rest = text[len(prefix) :].strip()
+            arguments: dict[str, Any]
+            if tool == "understand_screen":
+                arguments = {"source": "computer" if not rest else "upload", "path": rest or None, "prompt": rest}
+            elif tool == "analyze_image":
+                arguments = {"path": rest, "mode": "describe"}
+            else:
+                arguments = {"path": rest}
+            if tool != "understand_screen" and not rest:
+                raise TurnError(400, "посочи път към файла след командата")
+            result = await self.tools.run(
+                tool,
+                arguments,
+                agent_id=turn.agent_id or None,
+                conversation_id=str(turn.session_id),
+            )
+            if not result.get("ok"):
+                raise TurnError(400, str(result.get("error") or "анализът не успя"))
+            payload = result.get("result") or {}
+            turn.reply = f"{reply}."
+            turn.result["command"] = prefix[1:]
+            turn.result["route"] = prefix[1:]
+            turn.result["vision"] = payload
             return True
         return False
 
@@ -900,7 +943,7 @@ class ChatEngine:
             "memory_used": [jsonable(item) for item in turn.memories],
             "extract": turn.result.get("extract"),
         }
-        for key in ("sources", "learned", "skill_proposal", "visual_card", "surface", "canvas", "file", "badge", "teaching", "teachings"):
+        for key in ("sources", "learned", "skill_proposal", "visual_card", "surface", "canvas", "vision", "file", "badge", "teaching", "teachings"):
             if key in turn.result:
                 payload[key] = turn.result[key]
         if turn.request.include_reasoning and turn.result.get("reasoning") is not None:

@@ -10,6 +10,7 @@ import { RichText } from "./RichText";
 import { ErrorNote, Spinner } from "./ui";
 import VisualCard from "./VisualCard";
 import Module5Surface from "./Module5Surface";
+import VisionCard from "./VisionCard";
 
 type Props = {
   line: ChatLine;
@@ -158,6 +159,7 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
       />
       {line.card ? <VisualCard card={line.card} agentId={agent.id} onChange={(card) => replaceCard(agent.id, card)} /> : null}
       {line.surface ? <Module5Surface spec={line.surface} /> : null}
+      {line.vision ? <VisionCard result={line.vision} agentId={agent.id} title="Находки от снимка, видео или екран" /> : null}
       {line.canvas ? (
         <p className="hint mt-2">Canvas: {String((line.canvas.document as { title?: string } | undefined)?.title || line.canvas.title || "документ")}</p>
       ) : null}

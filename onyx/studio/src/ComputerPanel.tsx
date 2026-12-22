@@ -4,6 +4,8 @@ import { domainOf, formatDateTime, formatTime, safeUrl, Tone } from "./format";
 import { Icon } from "./icons";
 import { dismissPage, Learned, rememberPage, useLearning } from "./learning";
 import { ErrorNote, Loading, Modal, PanelHead, Spinner, Tag } from "./ui";
+import VisionCard from "./VisionCard";
+import { VisionRecord } from "./chatState";
 
 type Blocked = { kind?: string; message?: string };
 type Status = {
@@ -236,6 +238,7 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
   const [error, setError] = useState("");
   const [blockedNow, setBlockedNow] = useState<Blocked | null>(null);
   const [zoomed, setZoomed] = useState(false);
+  const [vision, setVision] = useState<VisionRecord | null>(null);
   const remembering = useLearning(agent.id).page.running;
   const alive = useRef(true);
   useEffect(() => {
@@ -278,6 +281,24 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
     }
     setAddress(url);
     void act("open", "/api/computer/navigate", { url });
+  }
+
+  async function analyzeScreen() {
+    if (working) return;
+    setWorking("vision");
+    setError("");
+    try {
+      if (active) await send("/api/computer/action", "POST", { action: "screenshot", agent_id: agent.id });
+      const result = await api<VisionRecord>(forAgent("/api/vision/screen", agent.id), {
+        method: "POST",
+        body: JSON.stringify({ source: "computer", agent_id: agent.id }),
+      });
+      if (alive.current) setVision(result);
+    } catch (err) {
+      if (alive.current) setError(errorText(err, "Екранът не беше разбран."));
+    } finally {
+      if (alive.current) setWorking((current) => (current === "vision" ? "" : current));
+    }
   }
 
   const active = Boolean(status?.active);
@@ -409,8 +430,17 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
                 {working === "shot" ? <Spinner /> : <Icon name="refresh" />}
               </button>
             </div>
-            {active && page && !blocked ? (
-              <div className="border-t border-white/10 p-3">
+            <div className="flex flex-wrap gap-2 border-t border-white/10 p-3">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void analyzeScreen()}
+                className="btn-primary w-full sm:w-auto"
+              >
+                {working === "vision" ? <Spinner /> : <Icon name="eye" className="h-4 w-4" />}
+                Анализирай екрана
+              </button>
+              {active && page && !blocked ? (
                 <button
                   type="button"
                   disabled={busy || remembering}
@@ -420,9 +450,10 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
                   {remembering ? <Spinner /> : <Icon name="book" className="h-5 w-5 text-onyx-accent" />}
                   {remembering ? "Запомням…" : "Запомни от страницата"}
                 </button>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </section>
+          {vision ? <VisionCard result={vision} agentId={agent.id} title="Какво има на екрана" /> : null}
           <PageLesson agent={agent} onOpenLearned={onOpenLearned} />
         </div>
 

@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     onyx_core_model: str = "onyx:core"
     onyx_deep_model: str = "onyx:deep"
     onyx_coder_model: str = "onyx:coder"
+    onyx_vision_model: str = "onyx:vision"
+    onyx_vision_timeout: int = Field(default=120, ge=10, le=600)
+    onyx_tesseract_bin: str = "tesseract"
     onyx_embed_model: str = "bge-m3"
     onyx_memory_dir: Path = Path("/opt/onyx/memory")
     onyx_skills_dir: Path = Path("/opt/onyx/skills")

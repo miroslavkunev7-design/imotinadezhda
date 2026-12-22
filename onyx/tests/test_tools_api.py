@@ -23,6 +23,10 @@ def test_list_tools_includes_new_stage4_tools(client: TestClient, auth_header: d
         "edit_text",
         "edit_image",
         "generate_image",
+        "extract_ocr",
+        "analyze_image",
+        "analyze_video",
+        "understand_screen",
     } <= names
 
 
