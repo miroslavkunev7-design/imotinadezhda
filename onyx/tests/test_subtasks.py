@@ -25,15 +25,19 @@ from core.cognitive.subtasks import (
     make_plan,
     material,
     order,
+    plain_parts,
     read_parts,
     run_plan,
+    small_talk,
     standalone,
     with_context,
     worth_checking,
 )
 from core.cognitive.turn import TurnRequest
+from core.domain.calc_intent import CALC_PROMPT
 from core.visual_cards import validate_card
 
+CALC_LINE = CALC_PROMPT.splitlines()[0]
 TWO_PARTS = "Колко е митото за автомобили? И също колко е ДДС при внос на кола?"
 
 
@@ -42,7 +46,13 @@ def parts_json(*items: tuple[str, str | None]) -> str:
     return json.dumps({"parts": [{"text": text, "kind": kind} for text, kind in items]}, ensure_ascii=False)
 
 
+# Само моделът може да раздели това: молба и въпрос в едно изречение, без втора въпросителна.
+ORDERS = "Провери митото за кола от САЩ и също какви документи трябват за КАТ."
+ORDERS_PARTS = ("Провери митото за кола от САЩ", "какви документи трябват за КАТ.")
 TWO_PARTS_JSON = parts_json(("Колко е митото за автомобили?", "question"), ("колко е ДДС при внос на кола?", "question"))
+
+
+ORDERS_JSON = parts_json((ORDERS_PARTS[0], "task"), (ORDERS_PARTS[1], "question"))
 
 
 class Reader:
@@ -447,9 +457,8 @@ def test_two_part_message_is_researched_part_by_part_and_answered_once(client, a
     plan = [row["plan"] for row in rows if "plan" in row][-1]
     assert plan["ids"] == ["part-1", "part-2"] and plan["statuses"] == ["done", "done"]
     assert plan["results"] == ["проучено: customs.bg", "проучено: customs.bg"]
-    assert len(script.part_prompts) == 1, "една допълнителна сметка на модела за частите"
+    assert script.part_prompts == [], "два цели въпроса се разделят от кода, без четене от модела"
     assert len(script.prompts) == 1, "една сметка на модела за всички части"
-    assert "\n".join(item["content"] for item in script.part_prompts[0]).count(TWO_PARTS) == 1
     prompt = "\n".join(item["content"] for item in script.prompts[0])
     assert "Въпросът на човека има 2 части" in prompt and "2. колко е ДДС при внос на кола? (проучено: customs.bg)" in prompt
     assert next(row for row in rows if "sources" in row)["sources"][0]["url"] == PAGE["url"]
@@ -458,6 +467,16 @@ def test_two_part_message_is_researched_part_by_part_and_answered_once(client, a
     assert [task["done"] for task in card["payload"]["stages"][0]["subtasks"]] == [True, True]
     stored = client.get("/api/visual-cards", headers=auth_header, params={"conversation_id": rows[0]["session_id"]}).json()["cards"]
     assert [row["id"] for row in stored] == [card["id"]]
+
+
+def test_an_order_and_a_question_in_one_sentence_are_read_once_by_the_model(client, auth_header, web, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "1. Митото е 10%. 2. Документите.")
+    script.parts = ORDERS_JSON
+    body = ask(client, auth_header, ORDERS)
+    assert body["plan"]["texts"] == list(ORDERS_PARTS) and body["plan"]["statuses"] == ["done", "done"]
+    assert len(script.part_prompts) == 1 and len(script.prompts) == 1 and script.readings == [], "едно четене преди отговора и едно писане"
+    assert "\n".join(item["content"] for item in script.part_prompts[0]).count(ORDERS) == 1
+    assert [query for kind, query, _agent in web if kind == "search"] == ["митото за кола от САЩ", "какви документи трябват за КАТ"]
 
 
 @pytest.mark.parametrize(
@@ -470,7 +489,7 @@ def test_two_part_message_is_researched_part_by_part_and_answered_once(client, a
         ),
         (
             "Купих BMW X3 от Германия за 18 000 €. Колко ще ми струва вносът? И какви документи трябват за КАТ?",
-            ("Колко ще ми струва вносът?", "И какви документи трябват за КАТ?"),
+            ("Колко ще ми струва вносът?", "какви документи трябват за КАТ?"),
             ["какви документи трябват за КАТ"],
         ),
         (
@@ -478,11 +497,29 @@ def test_two_part_message_is_researched_part_by_part_and_answered_once(client, a
             ("Колко жители има Плевен според последното преброяване?", "А Габрово?"),
             None,
         ),
+        # „А ДДС-то?“ пита за същата кола: думите на откъса не се режат, а името „САЩ“ остава.
+        (
+            "Колко е митото за кола от САЩ за частно лице? А ДДС-то?",
+            ("Колко е митото за кола от САЩ за частно лице?", "А ДДС-то?"),
+            ["Колко е митото за кола от САЩ за частно лице", "Колко е митото за кола от САЩ за частно лице ДДС-то"],
+        ),
+        (
+            "Колко струва двустаен апартамент в центъра на Габрово според последните обяви от тази седмица онлайн? А ДДС-то?",
+            ("Колко струва двустаен апартамент в центъра на Габрово според последните обяви от тази седмица онлайн?", "А ДДС-то?"),
+            [
+                "Колко струва двустаен апартамент в центъра на Габрово според последните обяви от тази седмица",
+                "Колко струва двустаен апартамент в центъра на Габрово според последните обяви от тази ДДС-то",
+            ],
+        ),
+        (
+            "Колко е митото за кола от САЩ? А от Канада?",
+            ("Колко е митото за кола от САЩ?", "А от Канада?"),
+            ["Колко е митото за кола от САЩ", "Колко е митото за кола от Канада"],
+        ),
     ],
 )
 def test_a_fragment_part_is_researched_with_its_context(client, auth_header, web, monkeypatch, message, parts, searches) -> None:
     script = Script(client.app.state.llm, monkeypatch, "1. Едното. 2. Другото.")
-    script.parts = parts_json(*((part, "question") for part in parts))
     body = ask(client, auth_header, message, agent_id=new_agent(client, auth_header, "Откъси"))
     assert body["plan"]["texts"] == list(parts), "на екрана частта остава дума по дума"
     found = [query for kind, query, _agent in web if kind == "search"]
@@ -490,6 +527,7 @@ def test_a_fragment_part_is_researched_with_its_context(client, auth_header, web
         assert len(found) == 2 and "Плевен" in found[0] and "Габрово" in found[1] and "жители" in found[1], found
     else:
         assert found == searches
+    assert script.part_prompts == []
 
 
 def test_plan_card_is_one_write_at_the_end(client, auth_header, web, monkeypatch) -> None:
@@ -533,6 +571,7 @@ def test_two_question_marks_alone_are_answered_in_one_write(client, auth_header,
 
 def test_deep_keyword_with_two_asks_keeps_the_deep_loop(client, auth_header, web, monkeypatch) -> None:
     script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "1. Анализ. 2. Стратегия.")
+    # „Направи анализ: …“ е молба и отива при модела за частите.
     script.parts = parts_json(("колко е митото за автомобили?", "question"), ("колко е ДДС при внос на кола?", "question"))
     body = ask(client, auth_header, "Направи анализ: колко е митото за автомобили? И също колко е ДДС при внос на кола?")
     assert body["plan"]["statuses"] == ["done", "done"]
@@ -582,24 +621,23 @@ def test_calculator_part_and_researched_part_in_one_message(client, auth_header,
     [
         "не е JSON {",
         "",
-        '{"parts": [{"text": "Колко е митото за автомобили?", "kind": "question"}',
-        parts_json(("Колко е митото за кола за 15 000 €?", "question"), ("колко е ДДС при внос на кола?", "question")),
-        parts_json(("Колко е митото за автомобили и ДДС-то?", "question"), ("колко е ДДС при внос на кола?", "question")),
-        '{"parts": "Колко е митото за автомобили?"}',
-        '{"parts": [{"text": 5, "kind": "question"}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]}',
-        parts_json(("Колко е митото за автомобили?", "въпрос"), ("колко е ДДС при внос на кола?", "задача")),
-        parts_json(("Колко е митото за автомобили?", None), ("колко е ДДС при внос на кола?", None)),
-        parts_json(("Колко е митото за автомобили?", "question")),
+        '{"parts": [{"text": "Провери митото за кола от САЩ", "kind": "task"}',
+        parts_json(("Провери митото за кола за 15 000 €", "task"), (ORDERS_PARTS[1], "question")),
+        parts_json(("Провери митото и ДДС-то за кола от САЩ", "task"), (ORDERS_PARTS[1], "question")),
+        '{"parts": "Провери митото за кола от САЩ"}',
+        '{"parts": [{"text": 5, "kind": "question"}, {"text": "какви документи трябват за КАТ.", "kind": "question"}]}',
+        parts_json((ORDERS_PARTS[0], "въпрос"), (ORDERS_PARTS[1], "задача")),
+        parts_json((ORDERS_PARTS[0], None), (ORDERS_PARTS[1], None)),
+        parts_json((ORDERS_PARTS[0], "task")),
         '{"parts": []}',
     ],
 )
 def test_broken_json_a_made_up_number_or_wrong_types_change_nothing(client, auth_header, web, monkeypatch, answer) -> None:
-    # Без план двата въпроса вървят по дълбокия път, както преди клона: план, чернова, отговор.
-    script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Митото е 10% (customs.bg).")
+    script = Script(client.app.state.llm, monkeypatch, "Митото е 10% (customs.bg).")
     script.parts = answer
-    rows = events(client, auth_header, TWO_PARTS)
+    rows = events(client, auth_header, ORDERS)
     assert shown(rows) == "Митото е 10% (customs.bg)." and not any("error" in row for row in rows)
-    assert len(script.part_prompts) == 1, "вратата се отваря за двата въпроса, моделът е питан веднъж"
+    assert len(script.part_prompts) == 1 and len(script.prompts) == 1, "моделът е питан веднъж за частите и пише веднъж"
     assert not any("plan" in row or "visual_card" in row for row in rows)
     assert not any(str(row.get("status", "")).startswith("Част ") for row in rows)
     # Пътят на цялото съобщение върви както преди: едно проучване за всичко.
@@ -608,18 +646,27 @@ def test_broken_json_a_made_up_number_or_wrong_types_change_nothing(client, auth
         assert "Въпросът на човека има" not in "\n".join(item["content"] for item in prompts)
 
 
-def test_a_failing_model_call_for_the_parts_never_reaches_the_person(client, auth_header, web, monkeypatch) -> None:
-    script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Митото е 10% (customs.bg).")
+def test_a_failing_or_slow_model_call_for_the_parts_never_reaches_the_person(client, auth_header, web, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "Митото е 10% (customs.bg).", "Митото е 10% (customs.bg).")
     chat = script.chat
+    monkeypatch.setattr("core.cognitive.subtasks.PART_SECONDS", 0.05)
 
-    async def shaky(messages, model=None, stream=False):
-        if PARTS_LINE in "\n".join(item["content"] for item in messages):
-            raise RuntimeError("моделът падна")
-        return await chat(messages, model=model, stream=stream)
+    async def broken() -> str:
+        raise RuntimeError("моделът падна")
 
-    monkeypatch.setattr(client.app.state.llm, "chat", shaky)
-    body = ask(client, auth_header, TWO_PARTS)
-    assert body["reply"] == "Митото е 10% (customs.bg)." and "plan" not in body and body.get("route") != "plan"
+    async def slow() -> str:
+        await asyncio.sleep(30)
+        return ORDERS_JSON
+
+    for answer in (broken, slow):
+        async def shaky(messages, model=None, stream=False, answer=answer):
+            return await answer() if PARTS_LINE in "\n".join(item["content"] for item in messages) else await chat(messages, model=model, stream=stream)
+
+        monkeypatch.setattr(client.app.state.llm, "chat", shaky)
+        started = time.perf_counter()
+        body = ask(client, auth_header, ORDERS)
+        assert body["reply"] == "Митото е 10% (customs.bg)." and "plan" not in body and body.get("route") != "plan"
+        assert time.perf_counter() - started < 5, "бавното четене на частите не задържа отговора"
 
 
 def test_abandoned_plan_still_runs_the_whole_message_research(client, auth_header, web, monkeypatch) -> None:
@@ -631,7 +678,7 @@ def test_abandoned_plan_still_runs_the_whole_message_research(client, auth_heade
     monkeypatch.setattr("core.cognitive.turn.research_need", only_whole)
     script = Script(client.app.state.llm, monkeypatch, "Цените са според customs.bg.")
     body = ask(client, auth_header, message)
-    assert len(script.part_prompts) == 1 and [query for kind, query, _agent in web if kind == "search"] == ["цени на имоти в Габрово"]
+    assert script.part_prompts == [] and [query for kind, query, _agent in web if kind == "search"] == ["цени на имоти в Габрово"]
     assert "plan" not in body and body["sources"][0]["url"] == PAGE["url"]
 
 
@@ -646,10 +693,9 @@ def test_single_question_path_is_untouched(client, auth_header, web, monkeypatch
 
 def test_a_plan_with_nothing_to_prepare_is_no_plan(client, auth_header, web, monkeypatch) -> None:
     message = "Как се казваш? Откъде си? Колко си голям?"
-    script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Оникс, от Габрово.")
-    script.parts = parts_json(("Как се казваш?", "question"), ("Откъде си?", "question"), ("Колко си голям?", "question"))
+    script = Script(client.app.state.llm, monkeypatch, "Оникс, от Габрово.")
     rows = events(client, auth_header, message)
-    assert len(script.part_prompts) == 1 and shown(rows) == "Оникс, от Габрово."
+    assert script.part_prompts == [] and len(script.prompts) == 1 and shown(rows) == "Оникс, от Габрово."
     assert not any("plan" in row or "visual_card" in row or str(row.get("status", "")).startswith("Част ") for row in rows)
     assert web == []
 
@@ -663,10 +709,9 @@ def test_a_greeting_before_one_question_is_no_plan(client, auth_header, web, mon
         ("Здравей! Как си? Колко жители има Плевен?", "Колко жители има Плевен?"),
     ):
         web.clear()
-        script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Добре съм. Ето отговора.")
-        script.parts = parts_json((message[: message.index(question)].strip(), "statement"), (question, "question"))
+        script = Script(client.app.state.llm, monkeypatch, "Добре съм. Ето отговора.")
         rows = events(client, auth_header, message)
-        assert len(script.part_prompts) == (1 if gate(message) else 0), message
+        assert script.part_prompts == [] and len(script.prompts) == 1 and question in message, message
         assert shown(rows) == "Добре съм. Ето отговора."
         assert not any("plan" in row or "visual_card" in row for row in rows), message
         assert not any(str(row.get("status", "")).startswith("Част ") for row in rows), message
@@ -678,18 +723,17 @@ def test_a_property_description_in_a_list_before_one_question_is_no_plan(client,
     cases = (
         (
             "Плюсове:\n- тераса\n- гараж\nМинуси:\n- няма асансьор\nКаква е средната цена на кв.м в Габрово?",
-            (("Плюсове: - тераса - гараж", "statement"), ("Минуси: - няма асансьор", "statement"), ("Каква е средната цена на кв.м в Габрово?", "question")),
+            "Каква е средната цена на кв.м в Габрово?",
         ),
         (
             "Имотът:\n1. Двустаен\n2. 62 кв.м\n3. Етаж 3\nКакъв е данъкът при продажба на имот?",
-            (("Имотът: 1. Двустаен 2. 62 кв.м 3. Етаж 3", "statement"), ("Какъв е данъкът при продажба на имот?", "question")),
+            "Какъв е данъкът при продажба на имот?",
         ),
     )
-    for message, parts in cases:
-        script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Ето отговора.")
-        script.parts = parts_json(*parts)
+    for message, question in cases:
+        script = Script(client.app.state.llm, monkeypatch, "Ето отговора.")
         rows = events(client, auth_header, message)
-        assert gate(message) and len(script.part_prompts) == 1, message
+        assert gate(message) and message.endswith(question) and script.part_prompts == [] and script.readings == [], message
         assert shown(rows) == "Ето отговора."
         assert not any("plan" in row or "visual_card" in row for row in rows), message
         assert not any(str(row.get("status", "")).startswith("Част ") for row in rows), message
@@ -702,10 +746,9 @@ def test_a_property_description_in_a_list_before_one_question_is_no_plan(client,
 
 def test_one_question_read_as_a_question_and_its_clause_is_no_plan(client, auth_header, web, monkeypatch) -> None:
     message = "Колко е митото за автомобили от САЩ? Знаеш ли го точно?"
-    script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Митото е 10% (customs.bg).")
-    script.parts = parts_json(("Колко е митото за автомобили от САЩ?", "question"), ("митото за автомобили от САЩ?", "question"))
+    script = Script(client.app.state.llm, monkeypatch, "Митото е 10% (customs.bg).")
     rows = events(client, auth_header, message)
-    assert gate(message) and len(script.part_prompts) == 1
+    assert gate(message) and script.part_prompts == [] and len(script.prompts) == 1
     assert shown(rows) == "Митото е 10% (customs.bg)."
     assert not any("plan" in row or "visual_card" in row for row in rows)
     assert not any(str(row.get("status", "")).startswith("Част ") for row in rows)
@@ -738,13 +781,12 @@ def test_a_failed_calculator_part_keeps_the_plan_and_the_calculator_runs_once(cl
     assert not any("calculate_car_import" in (row.get("tools_used") or []) for row in rows), "неуспялата сметка не е използван инструмент"
     # И когато единствената подготвена част е сметката: планът остава, вносът пак е една сметка.
     web.clear(), calls.clear()
-    script = Script(client.app.state.llm, monkeypatch, "1. Сметката не се получи. 2. Добре съм.")
-    script.parts = parts_json(("Колко ще ми излезе BMW X5 от САЩ за 12 000 $?", "question"), ("как си днес, Оникс?", "question"))
-    rows = events(client, auth_header, "Колко ще ми излезе BMW X5 от САЩ за 12 000 $? И също как си днес, Оникс?")
+    script = Script(client.app.state.llm, monkeypatch, "1. Сметката не се получи. 2. Червена.")
+    rows = events(client, auth_header, "Колко ще ми излезе BMW X5 от САЩ за 12 000 $? И също какъв цвят ти харесва?")
     statuses = [row["status"] for row in rows if "status" in row]
-    assert statuses.count("Смятам вноса") == 1 and len(calls) == 1
+    assert statuses.count("Смятам вноса") == 1 and len(calls) == 1 and script.part_prompts == []
     assert [row["plan"] for row in rows if "plan" in row][-1]["statuses"] == ["failed", "done"]
-    assert shown(rows) == "1. Сметката не се получи. 2. Добре съм."
+    assert shown(rows) == "1. Сметката не се получи. 2. Червена."
 
 
 def test_car_and_price_in_different_parts_still_run_the_whole_message_calculator(client, auth_header, web, monkeypatch) -> None:
@@ -789,8 +831,7 @@ def test_a_heading_that_only_announces_the_list_is_not_in_the_parts(client, auth
 def test_an_agent_without_web_search_takes_the_usual_path(client, auth_header, web, monkeypatch) -> None:
     message = "Колко е митото за кола от САЩ? Какви документи трябват за КАТ?"
     agent = new_agent(client, auth_header, "Само сметки", allowed_tools=["calculate_car_import"])
-    script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Не мога да го проверя.")
-    script.parts = parts_json(("Колко е митото за кола от САЩ?", "question"), ("Какви документи трябват за КАТ?", "question"))
+    script = Script(client.app.state.llm, monkeypatch, "Не мога да го проверя.")
     rows = events(client, auth_header, message, agent_id=agent)
     assert gate(message) and script.part_prompts == [], "без търсене и без сметка няма какво да се подготви и моделът не се пита"
     assert shown(rows) == "Не мога да го проверя." and web == []
@@ -799,7 +840,6 @@ def test_an_agent_without_web_search_takes_the_usual_path(client, auth_header, w
     # Със сметка за внос планът остава, но частта за търсене не се отчита като проверена.
     message = "Колко ще ми излезе BMW X5 от САЩ за 12 000 $? И какъв е срокът за регистрация?"
     script = Script(client.app.state.llm, monkeypatch, "Ето сметката.")
-    script.parts = parts_json(("Колко ще ми излезе BMW X5 от САЩ за 12 000 $?", "question"), ("И какъв е срокът за регистрация?", "question"))
     body = ask(client, auth_header, message, agent_id=agent)
     assert body["plan"]["results"] == ["готова сметка от калкулатора за внос", ""] and web == []
 
@@ -836,13 +876,12 @@ def test_a_greeting_and_thanks_get_no_part_status(client, auth_header, web, monk
 
 
 def test_an_alternative_gets_no_part_status(client, auth_header, web, monkeypatch) -> None:
-    # Второто съобщение отваря вратата заради „а също“, така че и проверката на частите се минава.
+    # Второто съобщение отваря вратата заради „а също“, така че и разделянето от кода се минава.
     first = "Какво мислиш, да намаля ли цената на двустайния?"
     for message in (f"{first} Или да изчакам още месец?", f"Клиентът се колебае, а също бърза. {first} Или да изчакам още месец?"):
-        script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Изчакай.")
-        script.parts = parts_json((first, "question"), ("Или да изчакам още месец?", "question"))
+        script = Script(client.app.state.llm, monkeypatch, "Изчакай.")
         rows = events(client, auth_header, message)
-        assert len(script.part_prompts) == (1 if gate(message) else 0), message
+        assert script.part_prompts == [] and len(script.prompts) == 1 and shown(rows) == "Изчакай.", message
         assert not any("plan" in row or "visual_card" in row for row in rows), message
         assert not any(str(row.get("status", "")).startswith("Част ") for row in rows), message
         for prompts in script.prompts:
@@ -851,12 +890,12 @@ def test_an_alternative_gets_no_part_status(client, auth_header, web, monkeypatc
 
 def test_parts_are_not_read_when_nothing_could_be_prepared(client, auth_header, web, monkeypatch) -> None:
     script = Script(client.app.state.llm, monkeypatch)
-    script.parts = TWO_PARTS_JSON
+    script.parts = ORDERS_JSON
     monkeypatch.setattr(AutoLearner, "enabled", property(lambda _self: False))
-    body = ask(client, auth_header, "Колко е таксата при нотариуса? И също колко е общинската такса?")
-    assert script.part_prompts == [] and "plan" not in body, "изключено учене и никаква кола: моделът не се пита за части"
-    script.parts = parts_json(("Колко ще ми излезе BMW X5 от САЩ за 12 000 $?", "question"), ("как си днес, Оникс?", "question"))
-    body = ask(client, auth_header, "Колко ще ми излезе BMW X5 от САЩ за 12 000 $? И също как си днес, Оникс?")
+    body = ask(client, auth_header, ORDERS)
+    assert script.part_prompts == [] and "plan" not in body, "изключено учене и никаква сметка: моделът не се пита за части"
+    script.parts = parts_json(("Сметни колко ще ми излезе BMW X5 от САЩ за 12 000 $", "task"), ("напиши обява за нея.", "task"))
+    body = ask(client, auth_header, "Сметни колко ще ми излезе BMW X5 от САЩ за 12 000 $ и също напиши обява за нея.")
     assert len(script.part_prompts) == 1 and body["plan"]["results"][0] == "готова сметка от калкулатора за внос"
 
 
@@ -870,9 +909,9 @@ def test_the_parts_are_read_while_the_memories_are_recalled(client, auth_header,
         return await recall(*args, **kw)
 
     monkeypatch.setattr(engine.memory, "recall", slow_recall)
-    script = Script(client.app.state.llm, monkeypatch, "1. Мито. 2. ДДС.")
-    script.parts = TWO_PARTS_JSON
-    body = ask(client, auth_header, TWO_PARTS)
+    script = Script(client.app.state.llm, monkeypatch, "1. Мито. 2. Документи.")
+    script.parts = ORDERS_JSON
+    body = ask(client, auth_header, ORDERS)
     assert order_seen[0] == 1 and len(script.part_prompts) == 1, "едно четене, тръгнало преди спомените да са готови"
     assert body["plan"]["statuses"] == ["done", "done"]
 
@@ -930,31 +969,34 @@ ORDINARY = [
 ]
 
 
-def test_ordinary_agency_chat_is_left_to_the_model(client, auth_header, web, monkeypatch) -> None:
-    """For ordinary chat the hook answers False, shows nothing and touches nothing: the gate stays quiet, or the model
-    is asked once and says „no parts“."""
+# Единственото от тези, което е истински две питания: кодът го разделя сам.
+TWO_ASKS = "Колко е таксата при нотариуса за имот на стойност 85 000 €? А общинската такса?"
+
+
+def test_ordinary_agency_chat_costs_no_reading_and_starts_no_plan(client, auth_header, web, monkeypatch) -> None:
+    """The gate stays quiet or the code settles it alone: no model reading, nothing shown and nothing touched."""
     engine = client.app.state.engine
     agent = engine.agents.get_default()
     assert len(ORDINARY) >= 40 and engine.learner.enabled and agent, "проверката важи с включено учене и агент"
     script = Script(client.app.state.llm, monkeypatch)
-    quiet = [message for message in ORDINARY if not gate(message)]
-    assert len(quiet) >= 15, quiet
+    assert len([message for message in ORDINARY if gate(message)]) >= 5
     for message in ORDINARY:
-        asked = len(script.part_prompts)
         turn = engine._turn(TurnRequest(message=message), agent)
+        turn.one_reading = engine._one_reading(turn)
+        assert turn.one_reading == "", message
+        if message == TWO_ASKS:
+            assert turn.asks == ["Колко е таксата при нотариуса за имот на стойност 85 000 €?", "А общинската такса?"]
+            continue
         emitted: list[dict] = []
         before = (list(turn.blocks), dict(turn.result), list(turn.notes))
         assert asyncio.run(engine._parts(turn, emitted.append)) is False, message
         assert emitted == [] and not turn.researches and not turn.tool_results, message
         assert (turn.blocks, turn.result, turn.notes) == before, message
-        assert len(script.part_prompts) - asked == (1 if gate(message) else 0), message
-    assert len(script.part_prompts) == len(ORDINARY) - len(quiet), "моделът е питан само когато вратата се отвори"
-    for prompts in script.part_prompts:
-        assert len(prompts) == 2 and prompts[0]["content"] == PARTS_RULES, "само указанието и съобщението"
+    assert script.part_prompts == [] and script.readings == [] and script.prompts == []
     assert web == [], "нищо не се търси и не се смята предварително за обикновен разговор"
 
 
-@pytest.mark.parametrize("message", [message for message in ORDINARY if gate(message)][:8])
+@pytest.mark.parametrize("message", [message for message in ORDINARY if gate(message) and message != TWO_ASKS])
 def test_gated_ordinary_chat_answers_exactly_as_with_the_hook_off(client, auth_header, web, monkeypatch, message) -> None:
     engine = client.app.state.engine
     parts = engine._parts
@@ -965,23 +1007,134 @@ def test_gated_ordinary_chat_answers_exactly_as_with_the_hook_off(client, auth_h
     # Всеки от двата пътя тръгва от чист агент: наученото от първия иначе спестява проучването на втория.
     monkeypatch.setattr(engine, "_parts", off)
     Script(client.app.state.llm, monkeypatch, "Добре.")
-    before = new_agent(client, auth_header, "Без кука")
-    baseline_rows = events(client, auth_header, message, agent_id=before)
-    baseline = ask(client, auth_header, message, agent_id=before)
+    baseline = ask(client, auth_header, message, agent_id=new_agent(client, auth_header, "Без кука"))
     searched = list(web)
     web.clear()
     monkeypatch.setattr(engine, "_parts", parts)
     script = Script(client.app.state.llm, monkeypatch, "Добре.")
-    after = new_agent(client, auth_header, "С кука")
-    rows = events(client, auth_header, message, agent_id=after)
-    body = ask(client, auth_header, message, agent_id=after)
-    assert len(script.part_prompts) == 2 and script.parts == '{"parts": []}', "моделът е питан, казва „няма части“"
+    body = ask(client, auth_header, message, agent_id=new_agent(client, auth_header, "С кука"))
+    assert script.part_prompts == [] and script.readings == [] and len(script.prompts) == 1, "нито едно допълнително повикване"
     for key in ("reply", "route", "tools_used", "plan", "visual_card", "sources"):
         assert body.get(key) == baseline.get(key), key
-    statuses = [row["status"] for row in rows if "status" in row]
-    assert statuses == [row["status"] for row in baseline_rows if "status" in row] and shown(rows) == shown(baseline_rows)
     assert [row[:2] for row in web] == [row[:2] for row in searched], "същите проучвания, нито едно повече"
-    assert not any("plan" in row or "visual_card" in row for row in rows)
-    assert not any(status.startswith("Част ") for status in statuses)
-    stored = client.get("/api/visual-cards", headers=auth_header, params={"conversation_id": rows[0]["session_id"]}).json()["cards"]
+    assert "plan" not in body and "visual_card" not in body
+    stored = client.get("/api/visual-cards", headers=auth_header, params={"conversation_id": body["session_id"]}).json()["cards"]
     assert stored == []
+
+
+# ----------------------------------------------------------------- the code reads the parts, advice stays advice
+
+
+def test_the_code_splits_only_whole_questions() -> None:
+    assert plain_parts(TWO_PARTS) == ["Колко е митото за автомобили?", "колко е ДДС при внос на кола?"]
+    assert plain_parts("Виж:\n1. Колко е митото за кола от САЩ?\n2. Какви документи трябват за КАТ?") is None, "„виж“ е молба: решава моделът"
+    assert plain_parts("1. Колко е митото за кола от САЩ?\n2. Какви документи трябват за КАТ?") == ["Колко е митото за кола от САЩ?", "Какви документи трябват за КАТ?"]
+    assert plain_parts("Банката предлага кредит. Колко е таксата? Какъв е срокът за отговор?") == ["Колко е таксата?", "Какъв е срокът за отговор?"]
+    for message in (
+        ORDERS,
+        "Колко е митото за кола от САЩ и също какви документи трябват за КАТ? Кога да започна?",
+        "Напиши обява за двустайния. Колко е таксата при нотариуса?",
+        "Колко е митото за кола от САЩ? какви документи трябват за КАТ",
+    ):
+        assert plain_parts(message) is None, message
+    # Описание, поздрав, благодарност и дума за разговор не са част; с една останала няма план.
+    for message in ("Двустаен, 62 кв.м, 3 етаж. Колко струва?", "Благодаря! Как си? Колко е митото за кола от САЩ?", ""):
+        assert plain_parts(message) == [], message
+
+
+@pytest.mark.parametrize("talk", ["Как си днес?", "Как върви денят?", "Мога ли да те питам нещо?", "Имаш ли минутка?", "Какво правиш?"])
+def test_small_talk_is_never_a_part(client, auth_header, web, monkeypatch, talk) -> None:
+    question = "Колко е митото за кола от САЩ?"
+    assert small_talk(talk) and small_talk(f"Здравей, Оникс! {talk}")
+    assert plain_parts(f"Здравей, Оникс! {talk} {question}") == []
+    # И когато моделът го нарече въпрос.
+    assert grounded_parts(json.loads(parts_json((talk, "question"), (question, "question"))), f"{talk} {question}") == []
+    script = Script(client.app.state.llm, monkeypatch, "Добре съм. Митото е 10% (customs.bg).")
+    rows = events(client, auth_header, f"Здравей, Оникс! {talk} {question}")
+    assert not any("plan" in row or "visual_card" in row or str(row.get("status", "")).startswith("Част ") for row in rows)
+    assert len(script.prompts) == 1 and script.part_prompts == [] and len([row for row in web if row[0] == "search"]) == 1
+
+
+def test_a_question_that_only_starts_like_small_talk_stays_a_part() -> None:
+    message = "Как си с документите за КАТ? Колко е митото за кола от САЩ?"
+    assert not small_talk("Как си с документите за КАТ?")
+    assert plain_parts(message) == ["Как си с документите за КАТ?", "Колко е митото за кола от САЩ?"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Мерси много, лека нощ!", "Благодаря ти, Оникс!", "Здравей, мила Оникс!", "Привет, скъпа Оникс!", "Благодаря предварително за помощта!"],
+)
+def test_a_courtesy_with_an_address_is_no_part(text) -> None:
+    assert courtesy_only(text)
+    parsed = json.loads(parts_json((text, "task"), ("Колко е митото за кола от САЩ?", "question")))
+    assert grounded_parts(parsed, f"{text} Колко е митото за кола от САЩ?") == []
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Как да отговоря на клиент, който казва, че е скъпо? Да сваля ли цената веднага?",
+        "Как да започна разговора с наемателя? Да вдигна ли наема още сега?",
+        "Как да започна разговора с наемателя? Наемът не е ли висок за квартала?",
+    ],
+)
+def test_a_message_that_asks_for_advice_gets_no_plan_card_and_no_search(client, auth_header, web, monkeypatch, message) -> None:
+    assert gate(message)
+    script = Script(client.app.state.llm, monkeypatch, "Спокойно.")
+    rows = events(client, auth_header, message)
+    assert shown(rows) == "Спокойно." and web == [], [row for row in web if row[0] == "search"]
+    assert not any("plan" in row or "visual_card" in row or str(row.get("status", "")).startswith("Част ") for row in rows)
+    assert len(script.prompts) == 1 and script.part_prompts == [] and script.readings == []
+
+
+# ----------------------------------------------------------------- sums and web checks in one message
+
+
+def test_a_sum_and_a_fact_in_one_message_both_get_their_result(client, auth_header, web, monkeypatch) -> None:
+    for message, plan in (
+        ("Каква е вноската за кредит 100 000 евро при 4% за 20 години? Какви са лихвите в ДСК в момента?", ["готова сметка", "проучено: customs.bg"]),
+        ("Каква е вноската за кредит 100 000 евро при 4% за 20 години и какви са лихвите в ДСК в момента?", None),
+    ):
+        web.clear()
+        script = Script(client.app.state.llm, monkeypatch, "1. Вноската. 2. Лихвите.")
+        body = ask(client, auth_header, message, agent_id=new_agent(client, auth_header, "Смесено"))
+        assert body["tools_used"] == ["calculate"] and (body.get("plan") or {}).get("results") == plan, message
+        assert [query.lower() for kind, query, _agent in web if kind == "search"] == ["какви са лихвите в дск в момента"], message
+        prompt = "\n".join(item["content"] for item in script.prompts[-1])
+        assert "605,98" in prompt and PAGE["title"] in prompt and len(script.prompts) == 1 and script.part_prompts == [], message
+    # Сама сметка не тръгва да търси.
+    web.clear()
+    body = ask(client, auth_header, "Каква е вноската за кредит 100 000 евро при 4% за 20 години?")
+    assert body["tools_used"] == ["calculate"] and web == []
+
+
+def test_a_part_with_a_missing_number_says_what_is_missing(client, auth_header, web, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "1. За колко години? 2. Митото е 10%.")
+    body = ask(client, auth_header, "Каква е вноската за кредит 100 000 евро при 4%? Колко е митото за кола от САЩ?")
+    assert body["plan"]["statuses"] == ["failed", "done"] and body["plan"]["results"][0].startswith("за сметката липсва: ")
+    assert "срок" in body["plan"]["results"][0] and body["tools_used"] == []
+    task = body["visual_card"]["payload"]["stages"][0]["subtasks"][0]
+    assert task["done"] is False and "(не се подготви)" in task["text"]
+    assert "за сметката липсва" in "\n".join(item["content"] for item in script.prompts[0])
+
+
+def test_several_open_gates_cost_one_reading_before_the_answer(client, auth_header, web, monkeypatch) -> None:
+    """Parts, sum and parameters at once: the model is asked at most once before it writes and never for what the code knows."""
+    engine = client.app.state.engine
+    cases = {
+        # Кола със сметка и нова цена „ако“ без ясна стойност, плюс молба: спорят частите и параметрите.
+        "Колко ще ми излезе BMW X5 от САЩ за 12 000 $ и също напиши обява за нея.": "parts",
+        "Провери митото за кола от САЩ и също сметни вноската по кредита ми, около сто хиляди за двайсет години при четири процента.": None,
+        TWO_PARTS: "",
+        ORDERS: "parts",
+    }
+    for message, expected in cases.items():
+        script = Script(client.app.state.llm, monkeypatch)
+        turn = engine._turn(TurnRequest(message=message), engine.agents.get_default())
+        reading = engine._one_reading(turn)
+        assert reading in {"", "sum", "parts", "params"} and (expected is None or reading == expected), (message, reading)
+        ask(client, auth_header, message)
+        sums = [prompt for prompt in script.prompts if CALC_LINE in prompt[0]["content"]]
+        before = len(script.part_prompts) + len(script.readings) + len(sums)
+        assert before == (1 if reading else 0) and len(script.prompts) - len(sums) == 1 and len(script.logic_prompts) <= 1, (message, reading, before)

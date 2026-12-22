@@ -171,13 +171,22 @@ _TOLD_NAME = re.compile(
     rf"|(?<!\bв )(?<!\bот )(?P<family>(?:{_CAPITALS}\s+)?[А-Я][а-я]+(?:ов|ев)а?)\b"
 )
 _NAME = re.compile(r"(?<=\s)[А-ЯA-Z][\wа-я-]{2,}(?:\s+[А-ЯA-Z][\wа-я-]+)*")
-_BARE_NAME = re.compile(r"^\s*(?i:а|ами|и)\s+(?i:(?:за|в|на|при)\s+)?([А-ЯA-Z][\wа-я-]+(?:\s+[А-ЯA-Z\d][\wа-я-]*)*)\s*\?*\s*$")
+_BARE_NAME = re.compile(r"^\s*(?i:а|ами|и)\s+(?i:(?:за|в|на|при|от)\s+)?([А-ЯA-Z][\wа-я-]+(?:\s+[А-ЯA-Z\d][\wа-я-]*)*)\s*\?*\s*$")
 _FOOTNOTE = re.compile(r"\[(?:\d{1,3}|редактиране[^\]]{0,40})\]")
 _PROPER = re.compile(r"(?:^|(?<=[.!?…]\s))[А-ЯA-Z][\w-]*(?:\s+[А-ЯA-Z][\w-]*)+|(?<=[^\s.!?…]\s)[А-ЯA-Z][\w-]+(?:\s+[А-ЯA-Z][\w-]*)*")
 _CHAT_ONLY = re.compile(
     r"^\s*(?:здравей(?:те)?|здрасти|привет|добро утро|добър ден|добър вечер|лека нощ|благодаря|мерси|как си|ок(?:ей)?)\b[\s,.!?…–-]*", re.IGNORECASE
 )
-_ADDRESS = re.compile(r"^[\s,.!…;:–-]*(?:(?:оникс|onyx)\b[\s,.!…;:–-]*)?", re.IGNORECASE)
+_ADDRESS = re.compile(r"^[\s,.!…;:–-]*(?:(?:(?:скъп|мил|драг|уважаем)\w*\s+)?(?:оникс|onyx)\b[\s,.!…;:–-]*)?", re.IGNORECASE)
+# „Благодаря ти много за помощта“: остатъкът е част от благодарността само когато започва така.
+_THANKS_TAIL = re.compile(r"\s*(?:ти|ви|много|предварително|за|от)\b[^,.!…;:]*", re.IGNORECASE)
+# Молба с глагол вместо с „?“: „напиши обява“, „искам сметка“, „проверете митото“.
+ORDER_WORDS = re.compile(
+    r"\b(?:напиши|направи|провери|виж|сметни|изчисли|пресметни|намери|потърси|проучи|кажи|дай|обясни|подготви|преведи|изпрати|прати|пусни"
+    r"|създай|състави|обобщи|сравни|покажи|добави|промени|запиши|запомни|напомни|помогни|предложи|разкажи|отвори|прочети|анализирай|оцени"
+    r"|избери|изброй|препоръчай|посъветвай|искам|трябва\s+ми|нуж(?:ен|на|но|ни)\s+ми|интересува\s+ме|(?!здравейте)\w{3,}(?:ете|йте))\b",
+    re.IGNORECASE,
+)
 _FAST_CHANGE = re.compile(r"новин|прогноз|времето|резултат|спечели|курс", re.IGNORECASE)
 _PRICE = re.compile(r"\bцен[аи]|струва|обяв|оферт|наличн|търг|аукцион|наем|лихв|copart|iaai|mobile", re.IGNORECASE)
 _RULES = re.compile(r"закон|наредб|кодекс|чл\.|член|данъ|ддс|мито|мита|акциз|такс|ставк|срок|осигур|глоб|изискван|давност|субсид", re.IGNORECASE)
@@ -273,7 +282,8 @@ def follow_up(message: str, previous: str) -> str:
     """„А Габрово?“ след „Колко жители има Плевен?“ значи „Колко жители има Габрово?“."""
     bare = _BARE_NAME.match(message or "") if len(message or "") < LONGEST else None
     names = list(_NAME.finditer(previous or ""))
-    if not bare or not names:
+    if not bare or not names or _CHANGING.search(bare.group(1)):
+        # „А ДДС-то?“ е нова тема за същата кола, не име на мястото на „САЩ“.
         return message
     last = names[-1]
     return f"{previous[: last.start()]}{bare.group(1)}{previous[last.end() :]}"
@@ -286,7 +296,10 @@ def search_query(message: str, previous: str = "") -> str:
     query = _POLITE.sub(" ", private_free(message))
     previous = public_part(previous)
     if previous and len(stems(query)) < 2:
-        query = f"{_POLITE.sub(' ', private_free(previous))} {query}"
+        # Думите на самия откъс („А ДДС-то?“) никога не се режат; за тях се скъсява предишният въпрос.
+        own = re.sub(r"^\s*(?:а|ами|и)\s+", "", query, flags=re.IGNORECASE)
+        before = " ".join(re.sub(r"[^\w\s.,%/€$-]+", " ", _POLITE.sub(" ", private_free(previous))).split()[: max(0, 14 - len(own.split()))])
+        query = f"{before} {own}"
     query = re.sub(r"[^\w\s.,%/€$-]+", " ", query)
     return " ".join(query.split()[:14]).strip(" .,-")
 
@@ -374,10 +387,8 @@ def courtesy_only(text: str) -> bool:
         greeted = True
         rest = rest[greeting.end() :]
         said = greeting.group().strip().lower()
-        if said in {"благодаря", "мерси"}:
-            # „Благодаря ти много за помощта“: краткият остатък до първия знак е част от благодарността.
-            tail = re.split(r"[,.!…;:]", rest, maxsplit=1)[0]
-            rest = rest[len(tail) :] if len(tail.split()) <= 5 else rest
+        if said in {"благодаря", "мерси"} and (tail := _THANKS_TAIL.match(rest)) and not ORDER_WORDS.search(tail.group()):
+            rest = rest[tail.end() :]
         rest = _ADDRESS.sub("", rest)
     # След поздрава остава най-много обръщение от една дума: „колега!“.
     return greeted and len(re.findall(r"\w+", rest)) < 2

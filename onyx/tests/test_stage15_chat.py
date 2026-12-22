@@ -49,6 +49,8 @@ class Script:
         self.params: list[str] = []
         self.parts = '{"parts": []}'
         self.part_prompts: list[list[dict[str, str]]] = []
+        # Паметта пита след отговора само когато човекът е казал нещо за себе си.
+        self.extractions = 0
         self.pause = 0.0
         monkeypatch.setattr(llm, "chat", self.chat)
         monkeypatch.setattr(llm, "chat_stream", self.chat_stream)
@@ -74,6 +76,7 @@ class Script:
                 ensure_ascii=False,
             )
         if "Извлечи само устойчиви факти" in blob:
+            self.extractions += 1
             return '{"memories":[{"category":"fact","content":"Живее в Габрово","importance":4}]}'
         if LOGIC_PROMPT in blob:
             self.logic_prompts.append(messages)

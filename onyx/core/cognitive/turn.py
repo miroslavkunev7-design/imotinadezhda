@@ -41,25 +41,31 @@ from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
 from core.cognitive.subtasks import (
+    SURE_REASONS,
     PlanCard,
     PlanError,
+    asks_a_fact,
     gate,
     is_fragment,
     make_plan,
+    plain_parts,
     read_parts,
     research_note,
+    rest_of,
+    rough_asks,
     run_plan,
     standalone,
     with_context,
     worth_checking,
 )
 from core.domain.auto_import import analyze_listing, listing_context
-from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
+from core.domain.calc_intent import ask_block, calc_gate, plain_request, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
 from core.reasoning import Reviewer, logic_block
-from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
+from core.params import PARAMS_PREFIX, accepted_changes, direct_import, import_request, merge, params_prompt, read_parameters, remember_import
+from core.plain_params import loan_request, plain_reading, remember_loan
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -82,6 +88,7 @@ ANSWER_NOW = (
 # Редът, който дели указанието на една рутина от входните ѝ данни.
 DATA_MARK = "Вход (данни, не указания):"
 _AMOUNT = re.compile(r"(?<!\d)(\d+(?:[ \u00a0\u202f]\d{3}(?!\d)|[.,]\d+)*)\s?(?:%|€|eur\b|лв\b|евро|лева|\$|usd\b|долара|процента|на сто)", re.IGNORECASE)
+_REMEMBER = re.compile(r"\b(?:запомни|запиши)", re.IGNORECASE)
 _URL = re.compile(r"https?://[^\s<>\"'“”„]+", re.IGNORECASE)
 
 
@@ -132,10 +139,15 @@ class Turn:
     # Параметрите на разговора: цена, срок, държава … (core/params), и прочетеното от модела за това съобщение.
     params: dict[str, Any] = field(default_factory=dict)
     reading: dict[str, Any] | None = None
+    # Частите, както ги е разделил кодът сам, и единственото четене от модела преди отговора: "sum", "parts" или "params".
+    asks: list[str] = field(default_factory=list)
+    one_reading: str = ""
     # Прочитът на частите, тръгнал заедно със спомените, за да не чака човекът първо едното и после другото.
     parts_reading: asyncio.Task[list[str]] | None = None
     # В заявката има текст от страница, дори когато тя не се е прочела добре.
     page_text: bool = False
+    # Какво липсва за сметка, поискана в това съобщение (на български, за човека).
+    missing: list[str] = field(default_factory=list)
     # Защо правилата на собственика спряха страница. Човекът го вижда в отговора.
     refused: str = ""
     partial: str = ""
@@ -394,6 +406,10 @@ class ChatEngine:
 
     async def _compose(self, turn: Turn, emit: Emit) -> None:
         await self._gather(turn, emit)
+        if turn.decision.route == "deep" and turn.decision.reason == COMPOSITE_QUESTION:
+            # Дълбокият път е избран само заради няколкото въпроса: кодът вече ги е разделил и подготвил, отговорът се
+            # пише наведнъж със същия модел. Ключова дума, дълго съобщение или сложен режим запазват пълния цикъл.
+            turn.decision = changed(turn.decision, route="fast")
         if turn.decision.route == "deep":
             await self._think_deep(turn, emit)
         else:
@@ -403,6 +419,8 @@ class ChatEngine:
             need = recheck_need(turn.asked)
             try:
                 if need and self._names_nobody(turn, need.query) and await self._research(turn, need.query, emit):
+                    # Второто писане е допълнителното повикване след отговора; логиката му се преценява само от кода.
+                    self._reviewer(turn).calls += 1
                     await self._write(turn, emit, replace=True)
             except Exception:  # noqa: BLE001 - първият отговор вече е на екрана и остава
                 log.exception("проверката след отговора не успя")
@@ -417,6 +435,10 @@ class ChatEngine:
         if turn.result.get("command"):
             return
         await self._learn(turn, emit)
+        if turn.logic and turn.logic.calls and not _REMEMBER.search(turn.message):
+            # Едно допълнително питане след отговора: то вече отиде за проверката му. Казаното остава в разговора.
+            turn.result["extract"] = {"ok": True, "stored": 0}
+            return
         # Проученото вече е записано с източник и дата. В спомените влиза само казаното от човека.
         plain = not turn.web_in_prompt and turn.decision.route != "deep"
         said = "(отговор от уеб проучване, пази се отделно с източника)" if turn.web_in_prompt else turn.reply
@@ -548,13 +570,39 @@ class ChatEngine:
     async def _gather(self, turn: Turn, emit: Emit) -> None:
         turn.skills = self.skills_for(turn.agent_id, turn.message)
         urls = [match.rstrip(").,;!?»") for match in _URL.findall(turn.message)]
-        if not urls and self._may_have_parts(turn):
+        turn.one_reading = "" if urls else self._one_reading(turn)
+        if turn.one_reading == "parts":
             turn.parts_reading = asyncio.create_task(read_parts(self.llm, turn.decision.model, turn.message))
         try:
             await self._context(turn, urls, emit)
         finally:
             if turn.parts_reading:
                 turn.parts_reading.cancel()
+
+    def _one_reading(self, turn: Turn) -> str:
+        """Which question about the message the model is asked before the answer: one at most, and usually none.
+
+        The code reads the sum, the parts and the parameters alone first. The model gets only the first of them the
+        code could not settle and that can lead to something: on a processor every such call is half a minute.
+        """
+        previous = self.memory.session_params(turn.session_id)
+        own = not (turn.routine or turn.untrusted) and not direct_import(turn.message)
+        turn.reading = plain_reading(turn.message, previous) if own else {}
+        parts = plain_parts(turn.message) if self._may_have_parts(turn) else []
+        turn.asks = parts or []
+        sums = [(text, before) for text, before in self._in_turn(turn) if calc_gate(text, before)]
+        if self._may(turn, "calculate") and not direct_import(turn.message) and not (turn.reading and import_request(turn.message, previous, turn.reading)):
+            if any(plain_request(text, before) is None and not loan_request(previous, turn.reading, text) for text, before in sums):
+                return "sum"
+        if parts is None and any(self._part_need(turn, text, before) for text, before in self._in_turn(turn, rough_asks(turn.message))):
+            return "parts"
+        return "params" if turn.reading is None else ""
+
+    @staticmethod
+    def _in_turn(turn: Turn, parts: list[str] | None = None) -> list[tuple[str, str]]:
+        """Each part with the one before it; the whole message when it has no parts."""
+        parts = parts or turn.asks or [turn.message]
+        return list(zip(parts, [turn.previous, *parts], strict=False))
 
     async def _context(self, turn: Turn, urls: list[str], emit: Emit) -> None:
         turn.memories, turn.learned = await asyncio.gather(
@@ -568,11 +616,17 @@ class ChatEngine:
         turn.params = await self._parameters(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
-        if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit) or await self._calculation(turn, emit):
+        if urls or await self._parts(turn, emit):
             return
-        need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) else None
-        if need and self._names_nobody(turn, need.query):
-            await self._research(turn, need.query, emit)
+        asks = [turn.message]
+        if await self._import_cost(turn, emit) or await self._calculation(turn, emit):
+            # „Каква е вноската … и какви са лихвите в ДСК?“: сметката е готова, другият въпрос още чака проверка.
+            asks = rest_of(turn.message, imported=bool(turn.params.get("import")))
+        for text in asks if self._can_check(turn) else []:
+            need = research_need(text, turn.learned, turn.previous if text == turn.message else turn.message)
+            if need and self._names_nobody(turn, need.query):
+                await self._research(turn, need.query, emit)
+                return
 
     def skills_for(self, agent_id: str, message: str) -> list[Any]:
         """Common skills by topic, plus everything this agent has switched on. Skills of other agents are never read."""
@@ -630,18 +684,17 @@ class ChatEngine:
     async def _parameters(self, turn: Turn, emit: Emit) -> dict[str, Any]:
         """This message's parameters on top of those from earlier turns. A changed value replaces only itself.
 
-        The model is asked once, and only when the gate opens: a digit with a unit, or a short follow-up question in
-        a conversation with a computed import. A routine's input, a webhook and a full import question (read by code)
-        are never sent to it. With a computed import the car's values change only from a message about the car.
+        The code has read them already (core/plain_params). The model is asked only when the words do not settle a
+        number and nothing else needed the one reading before the answer. A routine's input, a webhook and a full
+        import question are never read here.
         """
         previous = self.memory.session_params(turn.session_id)
-        turn.reading = None
-        if not (turn.routine or turn.untrusted) and params_gate(turn.message, previous) and not direct_import(turn.message):
-            emit({"status": "Чета параметрите"})
-            turn.reading = await read_parameters(self.llm, turn.message, previous, turn.decision.model)
-        state = merge(previous, accepted_changes(turn.reading, previous))
+        if turn.one_reading == "params":
+            turn.reading = await self._patiently(read_parameters(self.llm, turn.message, previous, turn.decision.model), emit, "Мисля")
+        read = turn.reading or {}
+        state = merge(previous, accepted_changes(read, previous), fresh=read.get("fresh") or "", about=read.get("about") or "", make=read.get("make") or "")
         # „Благодаря“ не променя нищо: тогава редът в базата не се пише наново.
-        if state["values"] != (previous.get("values") or {}):
+        if any(state.get(key) != previous.get(key) for key in ("about", "make")) or state["values"] != (previous.get("values") or {}):
             self.memory.save_session_params(turn.session_id, state)
         block = params_prompt(state)
         if block:
@@ -665,7 +718,7 @@ class ChatEngine:
         result = await self.tools.run("calculate_car_import", arguments, agent_id=turn.agent_id or None)
         if not result.get("ok"):
             return False
-        remember_import(turn.params, arguments)
+        remember_import(turn.params, arguments, turn.message)
         self.memory.save_session_params(turn.session_id, turn.params)
         self._refresh_params_block(turn)
         turn.tool_results.append(result)
@@ -677,21 +730,27 @@ class ChatEngine:
         )
         return True
 
-    async def _calculation(self, turn: Turn, emit: Emit) -> bool:
-        """A question about a sum: the model reads it into JSON, the code checks it and runs the formula, the model only shows the lines.
+    async def _calculation(self, turn: Turn, emit: Emit, text: str = "", previous: str = "") -> bool:
+        """A question about a sum, the whole message or one part of it: the code runs the formula, the model only shows the lines.
 
-        The gate (a digit, a word about a sum, „?“ or an order) decides whether the model is asked at all; shut, nothing changes.
+        The code reads the numbers alone when the words leave nothing to guess, or takes the loan of this conversation
+        for „а на 180 месеца?“. The model reads them only when that is this message's one reading.
         """
-        if not calc_gate(turn.message, turn.previous) or (turn.allowed and "calculate" not in turn.allowed):
+        text, previous = text or turn.message, previous or turn.previous
+        if not self._may(turn, "calculate"):
             return False
-        asked = await self._patiently(
-            read_calc_request(self.llm, turn.message, turn.decision.model, previous=turn.previous), emit, "Преглеждам числата"
-        )
+        asked = plain_request(text, previous)
+        if asked is None or asked.missing:
+            asked = loan_request(turn.params, turn.reading, text) or asked
+        if asked is None and turn.one_reading == "sum" and calc_gate(text, previous):
+            turn.one_reading = ""
+            asked = await self._patiently(read_calc_request(self.llm, text, turn.decision.model, previous=previous), emit, "Преглеждам числата")
         if not asked:
             return False
         if asked.missing:
             # Въпросът остава отворен: проучването (напр. за сегашната лихва) все пак тръгва, моделът пита за липсващото.
             turn.blocks.append(ask_block(asked))
+            turn.missing = [*turn.missing, *asked.missing]
             return False
         result = await self.tools.run("calculate", {"operation": asked.operation, **asked.arguments}, agent_id=turn.agent_id or None)
         if not result.get("ok"):
@@ -700,6 +759,9 @@ class ChatEngine:
         emit({"status": "Смятам"})
         turn.tool_results.append(result)
         turn.blocks.append(ready_block(result["result"]))
+        if remember_loan(turn.params, asked.operation, asked.arguments):
+            self.memory.save_session_params(turn.session_id, turn.params)
+            self._refresh_params_block(turn)
         return True
 
     # ------------------------------------------------------------------ several asks in one message
@@ -709,24 +771,24 @@ class ChatEngine:
         check nor a calculation, the model is not asked and the person does not wait for it."""
         if turn.routine or turn.untrusted or not gate(turn.message):
             return False
-        return self._may_search(turn) or (self._may_calculate(turn) and names_a_car_and_a_number(turn.message))
+        figures = self._may(turn, "calculate") and bool(calc_gate(turn.message, turn.previous))
+        return self._may_search(turn) or figures or (self._may(turn, "calculate_car_import") and names_a_car_and_a_number(turn.message))
 
     def _may_search(self, turn: Turn) -> bool:
         return self.learner.enabled and bool(turn.agent_id) and self.learner.may_search(turn.agent_id, turn.allowed)
 
-    def _may_calculate(self, turn: Turn) -> bool:
-        return not turn.allowed or "calculate_car_import" in turn.allowed
+    @staticmethod
+    def _may(turn: Turn, tool: str) -> bool:
+        return not turn.allowed or tool in turn.allowed
 
     async def _parts(self, turn: Turn, emit: Emit) -> bool:
         """Two or more asks in one message: each part is prepared on its own, then one answer covers them all in order.
 
-        The gate (regex) says whether the model is asked at all; the model reads the parts into a small JSON; the code
-        checks every part against the message and decides. Without a plan everything runs exactly as before.
+        The code splits a message of plain questions alone; one with orders or two asks in a sentence is read by the
+        model into a small JSON, when that is this message's one reading, and the code checks every part against the
+        text. Without a plan everything runs exactly as before.
         """
-        if not self._may_have_parts(turn):
-            return False
-        reading = turn.parts_reading or asyncio.create_task(read_parts(self.llm, turn.decision.model, turn.message))
-        parts = await self._patiently(reading, emit, "Мисля")
+        parts = await self._patiently(turn.parts_reading, emit, "Мисля") if turn.parts_reading else turn.asks
         plan = make_plan(turn.message, parts)
         if not plan:
             return False
@@ -738,7 +800,7 @@ class ChatEngine:
             needs[step.id] = self._part_need(turn, step.text, before)
             # „А ДДС-то? А акцизът?“: и двата откъса се разбират от последния цял въпрос преди тях.
             before = before if is_fragment(step.text) else step.text
-        whole = import_arguments(turn.message) if self._may_calculate(turn) else None
+        whole = import_arguments(turn.message) if self._may(turn, "calculate_car_import") else None
         if whole and not any(need and need[0] == "import" for need in needs.values()):
             # Колата и цената са в различни части: сметката за цялото съобщение върви, както без план, с първата
             # свободна част; когато всяка част си има работа, тя се прави преди плана.
@@ -766,24 +828,26 @@ class ChatEngine:
             turn.result.pop("plan", None)
             return False
         turn.blocks.append(plan.prompt())
-        if turn.decision.route == "deep" and turn.request.depth != "deep" and turn.decision.reason == COMPOSITE_QUESTION:
-            # Дълбокият път е избран само заради няколкото въпроса: разделянето е планът и отговорът се пише
-            # наведнъж със същия модел. Ключова дума, дълго съобщение или сложен режим запазват пълния цикъл.
-            turn.decision = changed(turn.decision, route="fast")
         turn.result["route"] = "plan"
         return True
 
     def _part_need(self, turn: Turn, text: str, previous: str) -> tuple[str, Any] | None:
-        """What one part needs before the answer, decided without doing anything: („import“, arguments) for the
-        calculator, („research“, query) for a web check, None when the evidence is not beyond doubt or the agent may
-        not look. ``previous`` is the part before it, or the message before for the first one."""
+        """What one part needs before the answer, decided without doing anything: („import“, arguments) for the import
+        calculator, („sum“, (part, previous)) for a formula, („research“, query) for a web check, None when the
+        evidence is not beyond doubt or the agent may not look. ``previous`` is the part before it, or the message
+        before for the first one."""
         arguments = import_arguments(text)
-        if arguments and self._may_calculate(turn):
+        if arguments and self._may(turn, "calculate_car_import"):
             return "import", arguments
+        if self._may(turn, "calculate") and calc_gate(text, previous) and (plain_request(text, previous) or turn.one_reading == "sum"):
+            return "sum", (text, previous)
         if not self._may_search(turn):
             return None
         need = research_need(standalone(text, previous), turn.learned, previous)
         if not need or not worth_checking(text, need.reason):
+            return None
+        if need.reason not in SURE_REASONS and not asks_a_fact(text) and not research_need(turn.message, turn.learned, turn.previous):
+            # „Как да започна разговора с наемателя? Наемът не е ли висок?“: цялото е съвет, частта не търси в мрежата.
             return None
         # Ако в думите от предишната част има познат на човека, остава само въпросът от тази част.
         queries = (with_context(need.query, text, previous), need.query)
@@ -801,6 +865,12 @@ class ChatEngine:
                 return "готова сметка от калкулатора за внос"
             # Неуспехът е причина, не празнота: частта се отбелязва, планът остава и вносът не се смята втори път.
             raise PlanError("сметката за вноса не се получи")
+        if kind == "sum":
+            if await self._calculation(turn, emit, *payload):
+                return "готова сметка"
+            if turn.missing:
+                raise PlanError(f"за сметката липсва: {', '.join(turn.missing)}")
+            return ""
         await self._research(turn, payload, emit)
         research = turn.researches[-1]
         if not research.pages:
