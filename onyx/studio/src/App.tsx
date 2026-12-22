@@ -9,6 +9,7 @@ import { AgentAvatar, loadBranding } from "./branding";
 import { CallBar, useCall } from "./call";
 import { disconnectChats, forgetConversation } from "./chat";
 import ChatPanel from "./ChatPanel";
+import IntegrationsPanel from "./IntegrationsPanel";
 import { useBusyAgents } from "./chatState";
 import CodexPanel from "./CodexPanel";
 import ComputerPanel from "./ComputerPanel";
@@ -30,6 +31,7 @@ const SCREENS = [
   { id: "codex", label: "Codex" },
   { id: "memory", label: "Памет" },
   { id: "automations", label: "Автоматизации" },
+  { id: "integrations", label: "Интеграции" },
   { id: "cards", label: "Карти и планове" },
   { id: "notices", label: "Известия" },
   { id: "system", label: "Система" },
@@ -289,6 +291,7 @@ export default function App() {
                 {screen === "codex" ? <CodexPanel agent={agent} /> : null}
                 {screen === "memory" ? <MemoryPanel agent={agent} /> : null}
                 {screen === "automations" ? <AutomationsPanel agent={agent} /> : null}
+                {screen === "integrations" ? <IntegrationsPanel agent={agent} /> : null}
                 {screen === "cards" ? <CardsPanel agent={agent} /> : null}
                 {screen === "notices" ? <NoticesPanel agent={agent} /> : null}
                 {screen === "system" ? <SystemPanel /> : null}

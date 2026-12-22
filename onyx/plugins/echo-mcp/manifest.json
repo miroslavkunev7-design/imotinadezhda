@@ -1,0 +1,15 @@
+{
+  "id": "echo-mcp",
+  "name": "Локален MCP ехо",
+  "kind": "mcp-stdio",
+  "version": "1.0.0",
+  "command": ["python3", "server.py"],
+  "permissions": ["echo"],
+  "tools": [
+    {
+      "name": "echo",
+      "description": "MCP JSON-RPC ехо.",
+      "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}}
+    }
+  ]
+}

@@ -53,6 +53,9 @@ TOOL_META: dict[str, dict[str, str]] = {
     "render_map": {"category": "studio", "risk": "low"},
     "generate_web_app": {"category": "studio", "risk": "medium"},
     "manage_canvas": {"category": "studio", "risk": "low"},
+    "manage_plugins": {"category": "integrations", "risk": "high"},
+    "connector_action": {"category": "integrations", "risk": "high"},
+    "sync_data": {"category": "integrations", "risk": "medium"},
 }
 
 RISKY_PATTERN = re.compile(
@@ -101,6 +104,9 @@ PRESETS: dict[str, dict[str, str]] = {
         "render_map": "always_allow",
         "generate_web_app": "always_allow",
         "manage_canvas": "always_allow",
+        "manage_plugins": "needs_approval",
+        "connector_action": "needs_approval",
+        "sync_data": "auto_review",
     },
     "free": {name: "always_allow" for name in TOOL_META},
     "strict": {
@@ -143,6 +149,9 @@ PRESETS: dict[str, dict[str, str]] = {
         "render_map": "always_allow",
         "generate_web_app": "needs_approval",
         "manage_canvas": "always_allow",
+        "manage_plugins": "blocked",
+        "connector_action": "blocked",
+        "sync_data": "needs_approval",
     },
 }
 

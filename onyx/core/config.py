@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     onyx_api_port: int = 8000
     onyx_embed_dim: int = 1024
     onyx_history_limit: int = Field(default=16, ge=2, le=64)
+    # Празно = извежда се от JWT/API token. За VPS сложи отделен ключ и не го комитвай.
+    onyx_connector_key: str = ""
+    onyx_connector_key_file: str = "/opt/onyx/ops/connector.key"
 
     @property
     def database_url(self) -> str:
