@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     onyx_deep_model: str = "onyx:deep"
     onyx_coder_model: str = "onyx:coder"
     onyx_vision_model: str = "onyx:vision"
-    onyx_vision_timeout: int = Field(default=120, ge=10, le=600)
+    onyx_vision_timeout: int = Field(default=300, ge=10, le=600)
     onyx_tesseract_bin: str = "tesseract"
     onyx_embed_model: str = "bge-m3"
     # Ключ само за чата на сайта на агенцията. Празно = сайтът ползва главния ключ, което не е препоръчително.
@@ -87,8 +87,11 @@ class Settings(BaseSettings):
     onyx_agent_version: str = "7.3"
     onyx_image_backend: str = "sdcpp"
     onyx_sd_bin: str = "/opt/onyx/bin/sd"
-    onyx_sd_model: str = "/opt/onyx/models/sdxl-turbo.gguf"
-    onyx_image_timeout: int = 180
+    onyx_sd_model: str = "/opt/onyx/models/sd_turbo-f16-q8_0.gguf"
+    onyx_sd_taesd: str = "/opt/onyx/models/taesd.safetensors"
+    onyx_image_threads: int = Field(default=0, ge=0, le=128)
+    onyx_image_timeout: int = Field(default=420, ge=10, le=780)
+    onyx_cutout_model: str = "/opt/onyx/models/u2netp.onnx"
     onyx_timezone: str = "Europe/Sofia"
     onyx_inbox_dir: Path = Path("/opt/onyx/workspace/inbox")
     onyx_password_hash: str = ""

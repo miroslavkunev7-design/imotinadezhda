@@ -95,8 +95,8 @@ ensure_stage4_env() {
   append_env_if_missing "ONYX_AGENT_VERSION" "7.3"
   append_env_if_missing "ONYX_IMAGE_BACKEND" "sdcpp"
   append_env_if_missing "ONYX_SD_BIN" "/opt/onyx/bin/sd"
-  append_env_if_missing "ONYX_SD_MODEL" "/opt/onyx/models/sdxl-turbo.gguf"
-  append_env_if_missing "ONYX_IMAGE_TIMEOUT" "180"
+  append_env_if_missing "ONYX_SD_MODEL" "/opt/onyx/models/sd_turbo-f16-q8_0.gguf"
+  append_env_if_missing "ONYX_IMAGE_TIMEOUT" "420"
 }
 
 ensure_searx_secret() {
@@ -156,7 +156,7 @@ prepare_local_sd() {
     log "копирах съществуващ sd CLI"
     return
   fi
-  log "sd CLI липсва — generate_image ще чака ONYX_SD_BIN/ONYX_SD_MODEL; Pillow edit остава наличен"
+  log "sd CLI липсва — рисуването се инсталира с scripts/stage22-media.sh, обработката на снимки работи и без него"
 }
 
 restart_core() {

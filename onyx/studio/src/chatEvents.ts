@@ -33,12 +33,12 @@ function fileFrom(value: unknown): FoundFile[] {
   return [file];
 }
 
-/** These name the file they worked on, not one they made. */
-const READ_ONLY = new Set(["analyze_data", "analyze_statistics", "codex"]);
+/** These tools read or look at a file of the person. Nothing new was made. */
+const LOOKING = new Set(["analyze_data", "analyze_statistics", "codex", "analyze_image", "analyze_video", "understand_screen", "extract_ocr"]);
 
 function pdfFromTool(value: unknown): FoundFile[] {
   const row = asRecord(value);
-  if (READ_ONLY.has(String(row?.tool || row?.name || ""))) return [];
+  if (LOOKING.has(String(row?.tool || row?.name || ""))) return [];
   const result = asRecord(row?.result) || row;
   const nested = asRecord(result?.file);
   const path = result?.pptx_path || result?.pdf_path || nested?.path || result?.path;
