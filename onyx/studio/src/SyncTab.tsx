@@ -1,13 +1,12 @@
 import { useCallback, useState } from "react";
 import { Agent, api, forAgent, send } from "./api";
 import { formatDateTime } from "./format";
-import { Conflict, INTERVALS, Note, PLANNED, POLICIES, Side, SyncResult, SyncState, SyncStatus, waits } from "./integrations";
+import { Conflict, CONFLICT_RULES, INTERVALS, Note, PLANNED, Side, SyncResult, SyncState, SyncStatus, waits } from "./integrations";
 import { Confirm, Empty, ErrorNote, Labeled, Loading, Modal, Spinner, Tag, useAction, useLoad } from "./ui";
 
-/** „2027-01-05T10:00:00+02:00“ and a whole day both become what the time field of the browser takes. */
+/** „2027-01-05T10:00:00+02:00“ becomes what the time field of the browser takes, in the hours of the person. */
 function forInput(value?: string): string {
   if (!value) return "";
-  if (value.length === 10) return `${value}T00:00`;
   const moment = new Date(value);
   if (Number.isNaN(moment.getTime())) return "";
   return new Date(moment.getTime() - moment.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -67,7 +66,9 @@ function NoteForm({ note, states, agent, onClose, onDone }: { note: Note | null;
   const { busy, error, run } = useAction();
   const [title, setTitle] = useState(note?.title || "");
   const [body, setBody] = useState(note?.body || "");
-  const [start, setStart] = useState(forInput(note?.start));
+  const wholeDay = note?.start?.length === 10;
+  const asked = wholeDay ? note?.start || "" : forInput(note?.start);
+  const [start, setStart] = useState(asked);
   const [place, setPlace] = useState(note?.location || "");
   const [share, setShare] = useState<string[]>(note?.share_with || []);
   const ours = !note || note.origin === "local";
@@ -84,8 +85,8 @@ function NoteForm({ note, states, agent, onClose, onDone }: { note: Note | null;
               title,
               body,
               kind: start ? "event" : "note",
-              start: start && start !== forInput(note?.start) ? new Date(start).toISOString() : undefined,
-              location: place || undefined,
+              start: start && start !== asked ? (wholeDay ? start : new Date(start).toISOString()) : undefined,
+              location: note || place ? place : undefined,
               share_with: ours ? share : undefined,
               agent_id: agent.id,
             });
@@ -99,8 +100,17 @@ function NoteForm({ note, states, agent, onClose, onDone }: { note: Note | null;
           {(id) => <textarea id={id} className="field min-h-28" value={body} onChange={(event) => setBody(event.target.value)} />}
         </Labeled>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Labeled label="Час, ако е среща (по желание)">
-            {(id) => <input id={id} type="datetime-local" className="field" value={start} onChange={(event) => setStart(event.target.value)} />}
+          <Labeled label={asked ? "Кога" : "Кога, ако е среща (по желание)"}>
+            {(id) => (
+              <input
+                id={id}
+                type={wholeDay ? "date" : "datetime-local"}
+                className="field"
+                required={Boolean(asked)}
+                value={start}
+                onChange={(event) => setStart(event.target.value)}
+              />
+            )}
           </Labeled>
           <Labeled label="Място (по желание)">{(id) => <input id={id} className="field" value={place} onChange={(event) => setPlace(event.target.value)} />}</Labeled>
         </div>
@@ -132,7 +142,7 @@ function NoteForm({ note, states, agent, onClose, onDone }: { note: Note | null;
   );
 }
 
-function ServiceSync({ state, agent, onDone }: { state: SyncState; agent: Agent; onDone: () => Promise<void> }) {
+function ServiceSync({ state, agent, choices, onDone }: { state: SyncState; agent: Agent; choices: number; onDone: () => Promise<void> }) {
   const { busy, error, setError, run } = useAction();
   const [result, setResult] = useState<SyncResult | null>(null);
   const [waiting, setWaiting] = useState("");
@@ -152,6 +162,8 @@ function ServiceSync({ state, agent, onDone }: { state: SyncState; agent: Agent;
       await onDone();
     });
   };
+  // Once every choice is made, the list that asked for it is an old one.
+  const shown = result && (result.dry_run || choices || !result.planned?.some((item) => item.op === "conflict")) ? result : null;
   const seconds = state.schedule_seconds || 0;
   const intervals = INTERVALS.some((item) => item.seconds === seconds) ? INTERVALS : [...INTERVALS, { seconds, label: `На ${Math.round(seconds / 60)} минути` }];
   return (
@@ -182,7 +194,7 @@ function ServiceSync({ state, agent, onDone }: { state: SyncState; agent: Agent;
           <Labeled label="Ако е променено и на двете места">
             {(id) => (
               <select id={id} className="field" value={state.policy} disabled={Boolean(busy)} onChange={(event) => keep("policy", { policy: event.target.value })}>
-                {POLICIES.map((item) => (
+                {CONFLICT_RULES.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.label}
                   </option>
@@ -208,21 +220,21 @@ function ServiceSync({ state, agent, onDone }: { state: SyncState; agent: Agent;
           {waiting}
         </p>
       ) : null}
-      {result ? (
+      {shown ? (
         <div className="space-y-2">
           <p role="status" className="text-sm text-emerald-300">
-            {result.message}
+            {shown.message}
           </p>
-          {(result.planned || []).length ? (
+          {(shown.planned || []).length ? (
             <ul className="max-h-80 space-y-2 overflow-y-auto">
-              {(result.planned || []).map((item, index) => (
+              {(shown.planned || []).map((item, index) => (
                 <li key={`${item.op}-${index}`} className="rounded-lg bg-onyx-950 p-3 text-sm">
                   <p className="font-medium">
                     {PLANNED[item.op] || "Промяна"}: {item.title}
                   </p>
                   {item.reason ? <p className="hint">{item.reason}</p> : null}
-                  {item.before ? <p className="prose-text text-slate-400">Преди: {item.before}</p> : null}
-                  {item.after ? <p className="prose-text text-slate-200">{item.before ? "След" : "Ново"}: {item.after}</p> : null}
+                  {item.before ? <p className="prose-text text-slate-400">{item.op === "conflict" ? "Тук" : "Преди"}: {item.before}</p> : null}
+                  {item.after ? <p className="prose-text text-slate-200">{item.op === "conflict" ? "Там" : item.before ? "След" : "Ново"}: {item.after}</p> : null}
                 </li>
               ))}
             </ul>
@@ -262,7 +274,13 @@ export default function SyncTab({ agent, onConnect }: { agent: Agent; onConnect:
         </div>
       ) : null}
       {states.map((state) => (
-        <ServiceSync key={state.provider} state={state} agent={agent} onDone={list.reload} />
+        <ServiceSync
+          key={state.provider}
+          state={state}
+          agent={agent}
+          choices={(list.data?.conflicts || []).filter((item) => item.provider === state.provider).length}
+          onDone={list.reload}
+        />
       ))}
       {list.data ? (
         <div className="space-y-2">

@@ -105,3 +105,18 @@ def shown(value: Any) -> str:
     """„23.12.2026, 10:00“ in Bulgarian time, for the person."""
     moment = to_utc(value)
     return moment.astimezone(SOFIA).strftime("%d.%m.%Y, %H:%M") if moment else str(value or "")
+
+
+def settled(args: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
+    """„утре в 10“ becomes a date at the moment it is said. A call may wait for approval past midnight."""
+    fixed = {name: settled(value, now) if name == "arguments" and isinstance(value, dict) else value for name, value in args.items()}
+    try:
+        if fixed.get("start"):
+            begins, ends = event_span(fixed["start"], fixed.get("end"), now)
+            fixed["start"] = begins.isoformat()
+            if fixed.get("end"):
+                fixed["end"] = ends.isoformat()
+    except WhenError:
+        # Каквото не се разбира, остава както е казано: приложението само ще попита за него.
+        pass
+    return fixed

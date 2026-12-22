@@ -291,7 +291,7 @@ export default function App() {
                 {screen === "codex" ? <CodexPanel agent={agent} /> : null}
                 {screen === "memory" ? <MemoryPanel agent={agent} /> : null}
                 {screen === "automations" ? <AutomationsPanel agent={agent} /> : null}
-                {screen === "integrations" ? <IntegrationsPanel agent={agent} /> : null}
+                {screen === "integrations" ? <IntegrationsPanel agent={agent} onOpenRights={() => setConfig("tools")} /> : null}
                 {screen === "cards" ? <CardsPanel agent={agent} /> : null}
                 {screen === "notices" ? <NoticesPanel agent={agent} /> : null}
                 {screen === "system" ? <SystemPanel /> : null}

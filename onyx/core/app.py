@@ -50,7 +50,7 @@ from core.computer.session import ComputerError, ComputerRuntime
 from core.tools.ssrf import SSRFError
 from core.domain.property_auctions import PropertyWatchStore, extract_auction, remind_due_auctions
 from core.permissions import PRESETS, PermissionStore
-from core.approvals import denied_text, outcome_text
+from core.approvals import card, denied_text, outcome_text, readable
 from core.site_chat import SiteChat, build_router
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, skill_registry
 from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
@@ -1536,7 +1536,7 @@ def create_app(
     async def list_approvals(status: str | None = "pending", agent_id: str | None = None) -> dict[str, Any]:
         own, _private = agent_scope(agent_id)
         rows = listed(permissions.list_approvals(status, own), own)
-        return {"ok": True, "approvals": [_jsonable(row) for row in rows]}
+        return {"ok": True, "approvals": [{**_jsonable(row), **card(row, plugins, connectors)} for row in rows]}
 
     @app.post("/api/approvals/{approval_id}/approve", dependencies=[Depends(require_auth)])
     async def approve_tool(approval_id: str, agent_id: str | None = None) -> dict[str, Any]:
@@ -1865,7 +1865,8 @@ def create_app(
             plugins.tool_of(own, plugin_id, body.tool)
         except PluginError as exc:
             raise _integrations_error(exc) from exc
-        return await _run_for_person("manage_plugins", {"action": "call", "plugin_id": plugin_id, "tool": body.tool, "arguments": body.arguments}, own)
+        done = await _run_for_person("manage_plugins", {"action": "call", "plugin_id": plugin_id, "tool": body.tool, "arguments": body.arguments}, own)
+        return {**done, "text": readable(done.get("result"))} if isinstance(done, dict) else done
 
     @app.get("/api/connectors", dependencies=[Depends(require_auth)])
     async def list_connectors(agent_id: str | None = None) -> dict[str, Any]:

@@ -41,16 +41,18 @@ MAX_TOOLS, PROMPT_TOOLS = 20, 12
 
 # Нашият код, който зарежда разширението вътре в контейнера. Заявката идва на един ред, отговорът също е един ред.
 HARNESS = (
-    "import sys,json,os,importlib.util\n"
+    "import sys,json,os,importlib.util,traceback\n"
     "out=os.fdopen(os.dup(1),'w',encoding='utf-8');os.dup2(2,1)\n"
     "job=json.loads(sys.stdin.readline());sys.path.insert(0,os.getcwd())\n"
     "spec=importlib.util.spec_from_file_location('onyx_plugin',job['entry']);mod=importlib.util.module_from_spec(spec)\n"
     "try:\n"
     "    spec.loader.exec_module(mod)\n"
-    "    result=mod.list_tools() if job['action']=='list' else mod.call_tool(job['tool'],job['arguments'])\n"
+    "    tools=getattr(mod,'list_tools',None)\n"
+    "    result=(tools() if tools else None) if job['action']=='list' else mod.call_tool(job['tool'],job['arguments'])\n"
     "    answer={'result':result}\n"
     "except Exception as error:\n"
-    "    answer={'error':str(error) if isinstance(error,ValueError) else ''}\n"
+    "    line=error.lineno if isinstance(error,SyntaxError) else traceback.extract_tb(error.__traceback__)[-1].lineno\n"
+    "    answer={'error':str(error) if type(error) is ValueError else '','line':line}\n"
     "out.write(json.dumps(answer,ensure_ascii=False,default=str)+chr(10));out.flush()\n"
 )
 # Сървър на разширение: пуска се като програма, а съседните му файлове могат да се внасят.
@@ -323,7 +325,9 @@ class PluginStore:
         if manifest["kind"] == "http":
             tools = manifest["tools"]
         elif manifest["kind"] == "python":
-            tools = read_tools(self._run_python(row, "list"))
+            # Разширение само с описание в manifest.json и без своя list_tools() също е редовно.
+            said = self._run_python(row, "list")
+            tools = manifest["tools"] if said is None else read_tools(said)
         else:
             with self._client(row) as client:
                 tools = read_tools(client.list_tools())
@@ -350,6 +354,14 @@ class PluginStore:
         policy = self.policy(agent_id, str(args.get("plugin_id") or ""), str(args.get("tool") or ""))
         risky = risky_arguments("manage_plugins", args.get("arguments"))
         return max(policy, "needs_approval", key=POLICIES.index) if risky else policy
+
+    def why(self, agent_id: str | None, args: dict[str, Any]) -> str:
+        """Why this call waits: the choice of the owner, or that something leaves the server."""
+        plugin_id = str(args.get("plugin_id") or "")
+        if self.permissions is not None and self.permissions.choice(policy_name(plugin_id, str(args.get("tool") or "")), agent_id):
+            return "настроено е да пита всеки път"
+        row = self.rows.one("agent_plugins", agent_id, plugin_id=plugin_id)
+        return "разширението ползва интернет" if row and row["manifest_json"].get("network") else "действието е по-рисково"
 
     # ------------------------------------------------------------------ calls
 
@@ -433,7 +445,7 @@ class PluginStore:
             finally:
                 job.close()
         if not isinstance(answer, dict) or "result" not in answer:
-            raise PluginError(str((answer or {}).get("error") or "") if isinstance(answer, dict) and answer.get("error") else "разширението върна грешка")
+            raise PluginError(_why(answer))
         return answer["result"]
 
     def _client(self, row: dict[str, Any]) -> "McpClient":
@@ -581,6 +593,14 @@ def _csv_rows(content: bytes) -> list[list[str]]:
     head = text.partition("\n")[0]
     delimiter = max(";,\t|", key=head.count)
     return [row for row in csv.reader(io.StringIO(text), delimiter=delimiter) if any(cell.strip() for cell in row)][:5000]
+
+
+def _why(answer: Any) -> str:
+    """The plugin's own words when it has them. A fault in its code is told with the line, for whoever wrote it."""
+    if not isinstance(answer, dict):
+        return "разширението не отговори разбираемо"
+    line, said = answer.get("line"), str(answer.get("error") or "")
+    return said if re.search("[а-яА-Я]", said) else ("в кода на разширението има грешка" + (f" около ред {line}" if isinstance(line, int) else ""))
 
 
 def _mcp_result(result: dict[str, Any]) -> dict[str, Any]:

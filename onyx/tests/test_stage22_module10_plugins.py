@@ -88,6 +88,13 @@ def test_the_costs_come_from_a_real_protocol_server(store, runner) -> None:
     assert all(start["network"] is False for start in runner.started)
 
 
+@pytest.mark.parametrize("price", ["100.000", "100 000", "100,000.00", "100000,00", "100000", "100 000 €"])
+def test_a_price_written_by_hand_is_read_as_it_is_meant(store, price) -> None:
+    store.install(ANA, "property-costs")
+    result = store.call(ANA, "property-costs", "purchase_costs", {"price_eur": price, "local_tax_percent": "3,0"})["result"]
+    assert result["base_eur"] == 100_000 and result["total_eur"] == pytest.approx(3665.49)
+
+
 def test_a_price_is_found_in_the_file_of_the_agent_and_nowhere_else(store, settings) -> None:
     (settings.onyx_workspace_dir / "Цени.csv").write_bytes("Продукт;Цена\nБоя бяла;12,50\nБоя синя;14,00\nЛепило;8,20\n".encode("cp1251"))
     store.install(ANA, "price-list")
@@ -167,6 +174,20 @@ def test_a_plugin_that_hangs_crashes_or_floods_is_stopped(store) -> None:
     upload(store, pack(mine(one_tool("return {'x': 'a' * 5_000_000}"))))
     with pytest.raises(PluginError, match="твърде много данни"):
         store.call(ANA, "moe", "go")
+
+
+def test_whoever_writes_a_plugin_is_told_the_line_and_never_an_english_error(store) -> None:
+    for code in (one_tool("x = 1\nreturn int('abc')"), "def broken(:\n", "import nyama_takav\n"):
+        with pytest.raises(PluginError, match=r"в кода на разширението има грешка около ред \d") as error:
+            upload(store, pack(mine(code)))
+            store.call(ANA, "moe", "go")
+        assert "invalid" not in str(error.value) and "nyama_takav" not in str(error.value)
+
+
+def test_a_plugin_may_describe_its_functions_only_in_the_manifest(store) -> None:
+    tools = [{"name": "hello", "label": "Поздрав", "description": "Казва здравей", "parameters": {"required": ["name"], "properties": {"name": {"type": "string", "label": "име"}}}}]
+    upload(store, pack(mine("def call_tool(name, arguments):\n    return {'message': 'Здравей, ' + arguments['name']}\n", tools=tools)))
+    assert store.call(ANA, "moe", "hello", {"name": "Миро"})["result"] == {"message": "Здравей, Миро"}
 
 
 def test_what_a_plugin_prints_does_not_break_the_answer(store) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -38,9 +39,15 @@ def notary_fee(value_eur: Decimal) -> Decimal:
 
 
 def number(arguments: dict, name: str) -> Decimal | None:
-    raw = str(arguments.get(name) if arguments.get(name) is not None else "").replace("\u00a0", "").replace(" ", "").replace(",", ".").rstrip("€%")
+    given = arguments.get(name)
+    raw = str(given if given is not None else "").replace("\u00a0", "").replace(" ", "").rstrip("€%")
     if not raw:
         return None
+    grouped = re.fullmatch(r"(\d{1,3}(?:[.,]\d{3})+)([.,]\d{1,2})?", raw)
+    if grouped and isinstance(given, str) and name.endswith("_eur"):
+        # „100.000“, written by hand, is a hundred thousand and not a hundred.
+        raw = re.sub(r"[.,]", "", grouped[1]) + (grouped[2] or "")
+    raw = raw.replace(",", ".")
     try:
         value = Decimal(raw)
     except ArithmeticError:

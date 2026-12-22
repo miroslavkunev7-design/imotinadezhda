@@ -114,7 +114,7 @@ export function ProposalCard({ line, agentId, onContinue }: { line: ChatLine; ag
   const pending = !line.proposalState || line.proposalState === "pending";
   return (
     <div className="mt-3 rounded-xl border border-white/10 bg-onyx-950 p-3">
-      <Tag>{proposal.kind === "tool" ? "Предложен инструмент" : "Предложено умение"}</Tag>
+      <Tag>{proposal.kind === "tool" ? "Предложено право" : "Предложено умение"}</Tag>
       <p className="mt-2 font-medium">{proposal.title}</p>
       <p className="hint prose-text">{proposal.description}</p>
       {proposal.skill_markdown ? (

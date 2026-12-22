@@ -1,8 +1,11 @@
-import { useCallback, useRef, useState } from "react";
+import { ChangeEvent, useCallback, useRef, useState } from "react";
 import { Agent, api, forAgent, send } from "./api";
 import { count } from "./format";
-import { Plugin, PluginCard, PluginTool, readable, reviewUpload, UploadReview, waits } from "./integrations";
+import { POLICIES } from "./SettingsPanels";
+import { Plugin, PluginCard, PluginTool, reviewUpload, UploadReview, waits } from "./integrations";
 import { Confirm, Empty, ErrorNote, Labeled, Loading, Modal, Spinner, Tag, useAction, useLoad } from "./ui";
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function Tools({ tools }: { tools: PluginTool[] }) {
   return (
@@ -28,6 +31,43 @@ function Rights({ plugin }: { plugin: PluginCard }) {
   );
 }
 
+/** Every function has its own right, the same four choices as in „Инструменти и права“. */
+function Functions({ plugin, agent, onDone }: { plugin: Plugin; agent: Agent; onDone: () => Promise<void> }) {
+  const { busy, error, setError, run } = useAction();
+  return (
+    <div className="space-y-2">
+      {plugin.tools.map((tool) => (
+        <div key={tool.name} className="flex flex-col gap-2 rounded-lg bg-onyx-950 p-3 text-sm md:flex-row md:items-center">
+          <p className="prose-text min-w-0 flex-1">
+            <span className="font-medium">{tool.label || tool.name}</span>
+            {tool.description ? <span className="block text-xs text-slate-400">{tool.description}</span> : null}
+          </p>
+          <select
+            aria-label={`Права за: ${tool.label || tool.name}`}
+            className="field shrink-0 md:w-56"
+            value={tool.policy}
+            disabled={Boolean(busy)}
+            onChange={(event) => {
+              const policy = event.target.value;
+              void run(tool.name, async () => {
+                await send("/api/permissions/tools", "PUT", { tool_name: tool.policy_name, policy, agent_id: agent.id });
+                await onDone();
+              });
+            }}
+          >
+            {POLICIES.map((policy) => (
+              <option key={policy.id} value={policy.id}>
+                {policy.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+      <ErrorNote message={error} onClose={() => setError("")} />
+    </div>
+  );
+}
+
 function TryTool({ plugin, agent, onClose }: { plugin: Plugin; agent: Agent; onClose: () => void }) {
   const { busy, error, run } = useAction();
   const [chosen, setChosen] = useState(plugin.tools[0]?.name || "");
@@ -43,8 +83,8 @@ function TryTool({ plugin, agent, onClose }: { plugin: Plugin; agent: Agent; onC
           setResult("");
           void run("try", async () => {
             const given = Object.fromEntries(Object.entries(values).filter(([, value]) => value.trim()));
-            const data = await send<{ result?: unknown }>(`/api/plugins/${plugin.id}/call`, "POST", { tool: chosen, arguments: given, agent_id: agent.id });
-            setResult(waits(data) || readable(data.result));
+            const data = await send<{ text?: string }>(`/api/plugins/${plugin.id}/call`, "POST", { tool: chosen, arguments: given, agent_id: agent.id });
+            setResult(waits(data) || data.text || "Готово.");
           });
         }}
       >
@@ -73,7 +113,7 @@ function TryTool({ plugin, agent, onClose }: { plugin: Plugin; agent: Agent; onC
         {Object.entries(tool?.parameters || {}).map(([name, about]) => (
           <Labeled
             key={name}
-            label={`${about.label || about.description || name}${tool?.required.includes(name) ? "" : " (по желание)"}`}
+            label={`${capital(about.label || about.description || name)}${tool?.required.includes(name) ? "" : " (по желание)"}`}
             hint={about.format === "file" ? "Името на файл от „Файлове“ на този агент." : undefined}
           >
             {(id) => (
@@ -154,11 +194,17 @@ export default function PluginsTab({ agent }: { agent: Agent }) {
   const load = useCallback(() => api<{ plugins: Plugin[]; catalog: PluginCard[] }>(forAgent("/api/plugins", agent.id)), [agent.id]);
   const list = useLoad(load);
   const picker = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement | null>(null);
   const [review, setReview] = useState<UploadReview | null>(null);
   const [trying, setTrying] = useState<Plugin | null>(null);
   const [removing, setRemoving] = useState<Plugin | null>(null);
   const [warning, setWarning] = useState("");
   const mine = list.data?.plugins || [];
+  const upload = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files || [])];
+    event.target.value = "";
+    if (files.length) void run("upload", async () => setReview(await reviewUpload(files, agent.id)));
+  };
   const more = (list.data?.catalog || []).filter((item) => !mine.some((plugin) => plugin.id === item.id));
 
   return (
@@ -178,7 +224,7 @@ export default function PluginsTab({ agent }: { agent: Agent }) {
             </div>
             <Tag tone={plugin.enabled ? "good" : "warn"}>{plugin.enabled ? "включено" : "изключено"}</Tag>
           </div>
-          <Tools tools={plugin.tools} />
+          <Functions plugin={plugin} agent={agent} onDone={list.reload} />
           <Rights plugin={plugin} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-primary" disabled={Boolean(busy) || !plugin.enabled} onClick={() => setTrying(plugin)}>
@@ -231,7 +277,7 @@ export default function PluginsTab({ agent }: { agent: Agent }) {
       <div className="row space-y-3">
         <div>
           <h3 className="font-medium">Свое разширение</h3>
-          <p className="hint">Качи го като архив (.zip). Първо ще видиш какво прави и какво иска, и чак тогава решаваш.</p>
+          <p className="hint">Качи го като архив (.zip) или папка. Първо ще видиш какво прави и какво иска, и чак тогава решаваш.</p>
         </div>
         <input
           ref={picker}
@@ -239,16 +285,28 @@ export default function PluginsTab({ agent }: { agent: Agent }) {
           accept=".zip,application/zip"
           className="hidden"
           aria-label="Архив с разширение"
-          onChange={(event) => {
-            const files = [...(event.target.files || [])];
-            event.target.value = "";
-            if (files.length) void run("upload", async () => setReview(await reviewUpload(files, agent.id)));
-          }}
+          onChange={upload}
         />
-        <button type="button" className="btn-soft w-full sm:w-auto" disabled={Boolean(busy)} onClick={() => picker.current?.click()}>
-          {busy === "upload" ? <Spinner /> : null}
-          Качи архив
-        </button>
+        <input
+          ref={(input) => {
+            input?.setAttribute("webkitdirectory", "");
+            folder.current = input;
+          }}
+          type="file"
+          multiple
+          className="hidden"
+          aria-label="Папка с разширение"
+          onChange={upload}
+        />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-soft" disabled={Boolean(busy)} onClick={() => picker.current?.click()}>
+            {busy === "upload" ? <Spinner /> : null}
+            Качи архив
+          </button>
+          <button type="button" className="btn-soft" disabled={Boolean(busy)} onClick={() => folder.current?.click()}>
+            Качи папка
+          </button>
+        </div>
       </div>
       {review ? <Review review={review} agent={agent} onClose={() => setReview(null)} onDone={list.reload} /> : null}
       {trying ? <TryTool plugin={trying} agent={agent} onClose={() => setTrying(null)} /> : null}

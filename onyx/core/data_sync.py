@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import threading
 from collections import defaultdict
 from collections.abc import Callable
@@ -20,7 +21,7 @@ from core.connector_base import SYNC_LIMIT, BaseAdapter, Changes, ConnectorError
 from core.connectors import ADAPTERS, ConnectorStore, name_of, provider_of
 from core.integration_rows import IntegrationRows
 from core.safety import check
-from core.when import SOFIA, to_utc
+from core.when import SOFIA, WhenError, parse_when, to_utc
 
 log = logging.getLogger(__name__)
 POLICIES = ("local_wins", "remote_wins", "newest_wins", "manual_review")
@@ -89,8 +90,8 @@ class SyncEngine:
         if not title:
             raise SyncError("сложи заглавие на бележката")
         old = self._record(agent_id, record_id) if record_id else None
-        place = {name: value for name, value in place.items() if name in PLACES and value}
-        values: dict[str, Any] = {"title": title, "body": str(body or "").strip(), "meta": {**(old or {}).get("meta", {}), **place}}
+        kept = {**(old or {}).get("meta", {}), **_places(place, (old or {}).get("meta", {}))}
+        values: dict[str, Any] = {"title": title, "body": str(body or "").strip(), "meta": {name: value for name, value in kept.items() if value != ""}}
         if share_with is not None:
             values["share_with"] = self._shares(agent_id, share_with, old)
         if old is None:
@@ -634,6 +635,26 @@ class _Run:
             return "Остава твоето, но само тук: отсреща не може да се запише."
         self._send(record, remote_id)
         return "Остава твоето и е записано и отсреща."
+
+
+def _places(given: dict[str, Any], old: dict[str, Any]) -> dict[str, Any]:
+    """The hours as the calendars take them. A meeting that only moves keeps its length, and an empty place is erased."""
+    place = {name: str(value).strip() for name, value in given.items() if name in PLACES and value is not None}
+    place = {name: value for name, value in place.items() if value or name == "location"}
+    for name in ("start", "end"):
+        if name in place and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", place[name]):
+            try:
+                place[name] = parse_when(place[name]).isoformat()
+            except WhenError as exc:
+                raise SyncError(str(exc)) from exc
+    was, until = to_utc(old.get("start")), to_utc(old.get("end"))
+    if "start" in place and "end" not in place and was and until:
+        moved = to_utc(place["start"]) + (until - was)
+        place["end"] = moved.date().isoformat() if len(place["start"]) == 10 else moved.astimezone(SOFIA).isoformat()
+    start, end = to_utc(place.get("start") or old.get("start")), to_utc(place.get("end") or old.get("end"))
+    if start and end and end < start and ("start" in place or "end" in place):
+        raise SyncError("краят на срещата е преди началото ѝ")
+    return place
 
 
 def _side(record: dict[str, Any]) -> dict[str, Any]:

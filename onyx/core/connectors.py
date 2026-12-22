@@ -23,6 +23,7 @@ from core.google_services import DriveAdapter, GmailAdapter, GoogleCalendarAdapt
 from core.integration_rows import IntegrationRows
 from core.mailbox import MailAdapter
 from core.tools.documents import DocumentError, resolve_inside
+from core.when import shown
 from core.work_services import GitHubAdapter, NotionAdapter, SlackAdapter
 
 ADAPTERS: dict[str, type[BaseAdapter]] = {
@@ -373,6 +374,19 @@ class ConnectorStore:
                 self._note(agent_id, provider, str(exc), ok=False)
             raise
         return {"ok": True, "provider": provider, "service": name_of(provider), "action": action, "result": result}
+
+    def subject(self, agent_id: str | None, args: dict[str, Any]) -> str:
+        """Which letter, meeting or page the call is about. The person approves a name, not the number the service gave it."""
+        inner = args.get("arguments") if isinstance(args.get("arguments"), dict) else {}
+        known = str(inner.get("id") or args.get("id") or "").strip()
+        if not known or str(args.get("action") or "") in {"", "list", "search", "read"}:
+            return ""
+        try:
+            found = (self.action(agent_id, str(args.get("provider") or ""), "read", {"id": known})["result"] or {}).get("item") or {}
+        except ConnectorError:
+            return ""
+        when = shown(found.get("start")) if found.get("start") else ""
+        return ", ".join(part for part in (str(found.get("title") or "")[:120], when) if part)
 
     def dispatch(self, args: dict[str, Any], agent_id: str | None) -> dict[str, Any]:
         """What the model may ask for. Connecting and disconnecting are only for the owner, in Studio."""

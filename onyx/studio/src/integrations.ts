@@ -56,7 +56,7 @@ export type SyncResult = { message: string; dry_run: boolean; planned?: Planned[
 export type SyncRun = { id: string; provider: string; name: string; dry_run: boolean; created_at?: string; summary?: Record<string, number> };
 export type SyncStatus = { local: Note[]; states: SyncState[]; history: SyncRun[]; conflicts: Conflict[] };
 
-export const POLICIES = [
+export const CONFLICT_RULES = [
   { id: "newest_wins", label: "По-новото остава" },
   { id: "local_wins", label: "Остава моето тук" },
   { id: "remote_wins", label: "Остава отсрещното" },
@@ -85,7 +85,7 @@ export type Waiting = { queued?: boolean; detail?: string };
 
 export function waits(data: unknown): string {
   const row = data as Waiting | null;
-  return row?.queued ? `${row.detail || "Действието чака одобрението ти."} Ще го намериш в „Инструменти и права“.` : "";
+  return row?.queued ? `${(row.detail || "Действието чака одобрението ти").replace(/\.$/, "")}. Ще го намериш в „Инструменти и права“.` : "";
 }
 
 export async function reviewUpload(files: File[], agentId: string): Promise<UploadReview> {
@@ -96,42 +96,3 @@ export async function reviewUpload(files: File[], agentId: string): Promise<Uplo
   if (!data.review) throw new ApiError("Архивът не можа да се прочете.", 400);
   return data.review;
 }
-
-/** A result of a plugin as lines a person reads: names with values, without braces. */
-export function readable(value: unknown, depth = 0): string {
-  if (value === null || value === undefined || value === "") return "няма";
-  if (typeof value === "boolean") return value ? "да" : "не";
-  if (typeof value === "number") return value.toLocaleString("bg-BG");
-  if (typeof value === "string") return value;
-  const pad = "  ".repeat(depth);
-  if (Array.isArray(value)) return value.length ? value.map((item) => `${pad}• ${readable(item, depth + 1).trim()}`).join("\n") : "няма";
-  return Object.entries(value as Record<string, unknown>)
-    .map(([name, item]) => {
-      const nested = item !== null && typeof item === "object";
-      const label = RESULT[name] ?? (/[а-я]/i.test(name) ? name : "");
-      const text = readable(item, nested ? depth + 1 : depth);
-      return `${pad}${label ? `${label}:${nested ? "\n" : " "}` : ""}${text}`;
-    })
-    .join("\n");
-}
-
-const RESULT: Record<string, string> = {
-  valid: "Вярно",
-  message: "",
-  note: "Бележка",
-  text: "",
-  iban: "IBAN",
-  bank: "Банка",
-  kind: "Вид",
-  born: "Роден на",
-  sex: "Пол",
-  costs_eur: "Разходи в евро",
-  total_eur: "Общо в евро",
-  base_eur: "Смятано върху, в евро",
-  found: "Намерени",
-  rows: "Редове",
-  columns: "Колони",
-  lowest: "Най-ниска",
-  average: "Средна",
-  highest: "Най-висока",
-};

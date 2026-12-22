@@ -143,6 +143,29 @@ def test_an_edit_on_each_side_moves_only_the_changed_one(world) -> None:
     assert len(world.web.writes()) == 1
 
 
+def test_a_meeting_that_only_moves_keeps_its_length(world) -> None:
+    connect(world, "google_calendar")
+    event = world.web.calendar.add("Оглед Лозенец", "2027-01-05T10:00:00+02:00", "2027-01-05T11:30:00+02:00")
+    world.sync.run(world.agent, "google_calendar")
+    note = world.sync.list_local(world.agent)[0]
+    moved = world.sync.put_local(world.agent, note["title"], note["body"], record_id=note["id"], start="2027-01-07T16:00", location="ул. Крива 1")
+    assert (moved["start"], moved["end"]) == ("2027-01-07T16:00:00+02:00", "2027-01-07T17:30:00+02:00")
+    world.sync.run(world.agent, "google_calendar")
+    assert world.web.calendar.events[event]["end"]["dateTime"].startswith("2027-01-07T17:30")
+    assert "location" not in world.sync.put_local(world.agent, note["title"], note["body"], record_id=note["id"], location="")
+
+
+def test_an_hour_that_is_no_hour_is_asked_for(world) -> None:
+    day = world.sync.put_local(world.agent, "Почивка", "", start="2027-01-05", end="2027-01-06")
+    assert (day["start"], day["end"]) == ("2027-01-05", "2027-01-06"), "целият ден остава цял ден"
+    moved = world.sync.put_local(world.agent, "Почивка", "", record_id=day["id"], start="2027-02-01")
+    assert (moved["start"], moved["end"]) == ("2027-02-01", "2027-02-02")
+    for start, end, said in (("някой път", None, "не разбирам кога"), ("2027-01-05T10:00", "2027-01-05T09:00", "преди началото")):
+        with pytest.raises(SyncError, match=said):
+            world.sync.put_local(world.agent, "Оглед", "", start=start, end=end)
+    assert len(world.sync.list_local(world.agent)) == 1
+
+
 def test_a_page_with_only_its_title_never_wipes_the_text(world) -> None:
     connect(world, "notion")
     page = world.web.notion.add("Клиент Иванов", ["Телефон 0888", "иска двустаен"])

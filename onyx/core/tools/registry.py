@@ -33,6 +33,7 @@ from core.tools.presentations import generate_presentation
 from core.tools.translate_edit import edit_text, translate_document, translate_text
 from core.tools.web_browse import web_browse
 from core.tools.web_search import web_search
+from core.when import settled
 
 log = logging.getLogger("onyx.tools")
 
@@ -865,12 +866,15 @@ class ToolRegistry:
             result = {"ok": False, "error": "няма такова действие"}
             self._audit(tool or "unknown", args, result, decision="unknown", agent_id=agent)
             return result
+        if tool in {"connector_action", "sync_data"}:
+            args = settled(args)
         if self.safety is not None and (refused := await self.safety.stop_action(tool, args, agent, conversation_id)):
             result = {"ok": False, "tool": tool, "error": refused, "decision": "block"}
             self._audit(tool, args, result, decision="safety", agent_id=agent)
             return result
         if self.permissions is not None:
-            decision = self._authorize(tool, args, agent, conversation_id, review, agreed=bypass_policy)
+            subject = "" if bypass_policy else await self._subject(tool, args, agent)
+            decision = self._authorize(tool, args, agent, conversation_id, review, agreed=bypass_policy, subject=subject)
             if decision is not None:
                 return decision
         timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
@@ -894,6 +898,7 @@ class ToolRegistry:
         conversation_id: str | None = None,
         review: str | None = None,
         agreed: bool = False,
+        subject: str = "",
     ) -> dict[str, Any] | None:
         """The rights of this agent. Every road ends here: the chat, a slash command, the API and a routine.
 
@@ -910,6 +915,8 @@ class ToolRegistry:
         if agreed:
             return None
         reason = "настроено е да пита всеки път" if self.permissions.choice(tool, agent_id) else "действието е по-рисково"
+        if plugin_call:
+            reason = self.plugins.why(agent_id, args)
         if policy == "auto_review":
             risky, reason = (False, "") if plugin_call else classify_risk(tool, args)
         else:
@@ -922,7 +929,9 @@ class ToolRegistry:
         if not risky:
             return None
         try:
-            approval = self.permissions.queue_approval(tool, args, policy, reason, agent_id, conversation_id)
+            # Името идва отвън, затова е само за човека и не отива при модела.
+            told = f"{reason}; отнася се за „{subject}“" if subject else reason
+            approval = self.permissions.queue_approval(tool, args, policy, told, agent_id, conversation_id)
         except ValueError as exc:
             return self._refuse(tool, args, agent_id, str(exc))
         result = {
@@ -935,6 +944,18 @@ class ToolRegistry:
         }
         self._audit(tool, args, result, decision="approval", agent_id=agent_id)
         return result
+
+    async def _subject(self, tool: str, args: dict[str, Any], agent_id: str | None) -> str:
+        """The name of what will be changed, when the call will surely stop for the person. A service that is late says nothing."""
+        chosen = self.allowed_for(agent_id)
+        if tool != "connector_action" or self.connectors is None or (chosen and tool not in chosen):
+            return ""
+        if self.permissions.get_policy(tool, agent_id) not in {"auto_review", "needs_approval"}:
+            return ""
+        try:
+            return await asyncio.wait_for(asyncio.to_thread(self.connectors.subject, agent_id, args), timeout=10)
+        except Exception:
+            return ""
 
     def _refuse(self, tool: str, args: dict[str, Any], agent_id: str | None, error: str) -> dict[str, Any]:
         result = {"ok": False, "tool": tool, "error": error, "decision": "block"}
