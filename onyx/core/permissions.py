@@ -12,6 +12,8 @@ from core.db import Database
 
 POLICIES = ("always_allow", "auto_review", "needs_approval", "blocked")
 DEFAULT_POLICY = "always_allow"
+# Проект отвън носи чужд код. Докато човекът не реши друго, промените и тестовете по него се питат (четенето – не).
+DEFAULT_POLICIES = {"codex": "needs_approval"}
 
 TOOL_META: dict[str, dict[str, str]] = {
     "web_search": {"category": "web", "risk": "low"},
@@ -43,6 +45,7 @@ TOOL_META: dict[str, dict[str, str]] = {
     "debug_code": {"category": "code", "risk": "medium"},
     "execute_code": {"category": "code", "risk": "high"},
     "analyze_data": {"category": "code", "risk": "low"},
+    "analyze_statistics": {"category": "code", "risk": "low"},
     "compute_math": {"category": "code", "risk": "low"},
     "codex": {"category": "code", "risk": "high"},
     "render_dynamic_ui": {"category": "studio", "risk": "low"},
@@ -95,6 +98,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "debug_code": "auto_review",
         "execute_code": "needs_approval",
         "analyze_data": "always_allow",
+        "analyze_statistics": "always_allow",
         "compute_math": "always_allow",
         "codex": "needs_approval",
         "render_dynamic_ui": "always_allow",
@@ -141,6 +145,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "debug_code": "needs_approval",
         "execute_code": "blocked",
         "analyze_data": "always_allow",
+        "analyze_statistics": "always_allow",
         "compute_math": "always_allow",
         "codex": "blocked",
         "render_dynamic_ui": "always_allow",
@@ -190,10 +195,10 @@ class PermissionStore:
             override = self._read_policy(tool_name, agent_id)
             if override:
                 return override
-        return self._read_policy(tool_name, None) or DEFAULT_POLICY
+        return self._read_policy(tool_name, None) or DEFAULT_POLICIES.get(tool_name, DEFAULT_POLICY)
 
     def global_policy(self, tool_name: str) -> str:
-        return self._read_policy(tool_name, None) or DEFAULT_POLICY
+        return self._read_policy(tool_name, None) or DEFAULT_POLICIES.get(tool_name, DEFAULT_POLICY)
 
     def set_policy(self, tool_name: str, policy: str, agent_id: str | None = None) -> dict[str, Any]:
         if policy not in POLICIES:

@@ -1,26 +1,65 @@
-"""Module 4 local coding tools: generate, explain, debug, execute, analyze, math."""
+"""Module 4 local coding tools: write, explain, repair and run code, and exact math.
+
+Code is shown to the person only together with what is known about it: checked, run, or honestly neither.
+"""
 
 from __future__ import annotations
 
 import ast
-import csv
-import json
+import asyncio
+import inspect
 import math
 import operator
+import re
 import statistics
-from pathlib import Path
+import time
+from collections.abc import Iterable
 from typing import Any
 
 from core.config import Settings
-from core.tools.code_sandbox import SandboxError, run_code_sandbox
-from core.tools.documents import DocumentError, resolve_inside, workspace_paths
+from core.tools.code_sandbox import SandboxError, SandboxUnavailable, check_in_container, run_code_sandbox, stoppable
+from core.tools.code_text import (
+    code_blocks,
+    language_name,
+    missing_package,
+    read_error,
+    short_error,
+    syntax_error,
+    unified,
+    without_blocks,
+)
+from core.tools.stat_tests import METHODS as STAT_METHODS
+from core.tools.stat_tests import analyze_statistics
+from core.tools.tables import CodingError, analyze_data
+
+__all__ = [
+    "STAT_METHODS",
+    "CodingError",
+    "analyze_data",
+    "analyze_statistics",
+    "compute_math",
+    "debug_code",
+    "execute_code",
+    "explain_code",
+    "generate_code",
+]
 
 MAX_CODE = 80_000
+# Колкото се събира в прозореца на модела заедно с указанието и отговора.
+MODEL_CODE = 16_000
 MAX_MATH = 500
-MAX_ROWS = 5_000
+MAX_VALUE = 1e300
+DEBUG_ROUNDS = 3
+ANSWER_TOKENS = 1600
+EXPLAIN_TOKENS = 700
+# Моделът пише бавно на процесор. До този срок се връща най-доброто намерено, вместо общата грешка за изтекло време.
+GENERATE_SECONDS = 260
+DEBUG_SECONDS = 360
+RUNNABLE = {"python", "bash"}
+NO_ENVIRONMENT = "няма изолирана среда, в която да се пусне"
 
 
-class CodingError(RuntimeError):
+class _NoTimeError(CodingError):
     pass
 
 
@@ -29,20 +68,67 @@ async def generate_code(
     prompt: str,
     language: str = "python",
     model: str | None = None,
+    *,
+    settings: Settings | None = None,
+    runner: Any | None = None,
+    run: bool = False,
 ) -> dict[str, Any]:
-    """#21 Code Generation via the local Ollama coder/core model."""
+    """#23: code for a task. Its grammar is checked; a broken one goes back to the model once with the exact error."""
     task = (prompt or "").strip()
     if not task:
         raise CodingError("липсва описание на кода")
-    lang = (language or "python").strip().lower() or "python"
+    lang = language_name(language)
+    deadline = time.monotonic() + GENERATE_SECONDS
+    sample = " Накрая добави кратка проверка с примерни стойности, която печата резултата." if run else ""
     text = await _ask(
         llm,
         model,
-        "Напиши само кода, без обяснение извън коментарите. Език: "
-        f"{lang}. Задача:\n{task[:4000]}",
+        f"Напиши само кода, без обяснение извън коментарите. Език: {lang}. Ако са няколко файла, всеки е в отделен блок ``` "
+        f"с името му над блока.{sample} Задача:\n{task[:4000]}",
+        deadline=deadline,
     )
-    code = _extract_code(text)
-    return {"capability": 21, "language": lang, "code": code, "model": model or "", "summary": f"генериран {lang} код"}
+    blocks = code_blocks(text, lang) or [{"language": lang, "name": "", "code": text.strip()}]
+    error, note = "", ""
+    for block in blocks:
+        problem, why = await _check(block, settings, runner)
+        if problem:
+            fixed = await _repair(llm, model, block["code"], block["language"], problem, deadline)
+            if fixed:
+                again, why = await _check({**block, "code": fixed}, settings, runner)
+                # Втори неуспех не влошава нещата: остава последният вариант, с грешката до него.
+                block["code"], problem = fixed, again
+        if problem is None:
+            note = note or why
+        elif problem:
+            error = error or (f"{block['name']}: " if block["name"] else "") + short_error(problem)
+    main = blocks[0]
+    checked = not error and not note
+    outcome: dict[str, Any] = {}
+    if run and checked and len(blocks) == 1 and main["language"] in RUNNABLE:
+        outcome = await _until_it_runs(llm, model, main["code"], main["language"], "", settings, runner, rounds=2, deadline=deadline)
+        main["code"] = outcome["fixed_code"] or main["code"]
+        error, note = outcome["last_error"], outcome["note"]
+    ran = bool(outcome.get("verified"))
+    if error:
+        summary = f"кодът още има грешка: {error}"
+    elif ran:
+        summary = "кодът е написан и пуснат без грешка"
+    elif checked:
+        summary = "кодът е написан и синтаксисът му е проверен, но не е пускан"
+    else:
+        summary = "кодът е написан, но не е проверен"
+    return {
+        "capability": 21,
+        "language": main["language"],
+        "code": main["code"],
+        "blocks": blocks,
+        "checked": checked and not error,
+        "ran": ran,
+        "output": outcome.get("output", ""),
+        "error": error,
+        "note": note,
+        "summary": summary,
+    }
 
 
 async def explain_code(
@@ -51,20 +137,20 @@ async def explain_code(
     language: str = "python",
     model: str | None = None,
 ) -> dict[str, Any]:
-    """#22 Code Explanation."""
+    """Code Explanation."""
     source = _require_code(code)
-    lang = (language or "python").strip().lower() or "python"
+    lang = language_name(language)
     explanation = await _ask(
         llm,
         model,
-        f"Обясни на български какво прави този {lang} код, стъпка по стъпка, без да измисляш:\n{source}",
+        f"Обясни на български какво прави този {lang} код, стъпка по стъпка, без да измисляш:\n{_for_model(source)}",
+        EXPLAIN_TOKENS,
     )
     return {
         "capability": 22,
         "language": lang,
         "explanation": explanation,
         "lines": source.count("\n") + 1,
-        "model": model or "",
         "summary": "обяснение на код",
     }
 
@@ -75,25 +161,49 @@ async def debug_code(
     error: str = "",
     language: str = "python",
     model: str | None = None,
+    *,
+    settings: Settings | None = None,
+    runner: Any | None = None,
+    files: Iterable[str] | None = None,
+    run: bool = True,
 ) -> dict[str, Any]:
-    """#23 Debugging: local diagnosis plus a suggested fix."""
+    """#24: reproduces the error, asks for a corrected program and runs it again, at most three times.
+
+    ``verified`` is true only when the corrected program really ran to its end in the isolated environment.
+    """
     source = _require_code(code)
-    lang = (language or "python").strip().lower() or "python"
-    symptom = (error or "").strip()
-    local = _local_debug(source, symptom, lang)
-    advice = await _ask(
+    lang = language_name(language)
+    if lang == "python" and re.match(r"\s*(?:#!.*\b(?:bash|sh)\b)", source):
+        lang = "bash"
+    outcome = await _until_it_runs(
         llm,
         model,
-        "Намери грешката и предложи поправка. Код:\n"
-        f"{source}\n\nГрешка или симптом:\n{symptom or '(няма)'}\n\nЛокален анализ:\n{local['notes']}",
+        source,
+        lang,
+        (error or "").strip(),
+        settings,
+        runner,
+        rounds=DEBUG_ROUNDS,
+        files=files,
+        run=run,
+        deadline=time.monotonic() + DEBUG_SECONDS,
     )
+    found = read_error(outcome["error_before"], source)
     return {
         "capability": 23,
         "language": lang,
-        "diagnosis": advice,
-        "local": local,
-        "model": model or "",
-        "summary": local["summary"],
+        "diagnosis": outcome["diagnosis"],
+        "error_before": outcome["error_before"],
+        "fixed_code": outcome["fixed_code"],
+        "diff": unified(source, outcome["fixed_code"]) if outcome["fixed_code"] else "",
+        "verified": outcome["verified"],
+        "output": outcome["output"],
+        "files": outcome["files"],
+        "last_error": outcome["last_error"],
+        "rounds": outcome["rounds"],
+        "note": outcome["note"],
+        "local": {"notes": outcome["error_before"], "line": found["line"], "type": found["type"]},
+        "summary": outcome["summary"],
     }
 
 
@@ -103,92 +213,185 @@ def execute_code(
     language: str = "python",
     timeout: int = 30,
     runner: Any | None = None,
+    files: Iterable[str] | None = None,
+    stop: Any | None = None,
 ) -> dict[str, Any]:
-    """#24 Code Execution through the existing isolated sandbox."""
+    """#21 and #22: runs a script in the isolated environment, over copies of the person's files when they are given."""
     try:
-        result = run_code_sandbox(settings, code=code, language=language, timeout=timeout, runner=runner)
+        result = run_code_sandbox(
+            settings, code=code, language=language_name(language), timeout=timeout, runner=runner, files=files, stop=stop
+        )
     except SandboxError as exc:
         raise CodingError(str(exc)) from exc
+    passed = result["returncode"] == 0
+    problem = "" if passed else (result["note"] or short_error(result["stderr"]) or "програмата спря с грешка")
+    package = missing_package(result["stderr"])
+    if package:
+        result["note"] = f"Липсва пакетът {package}. Средата е без интернет и не може да го инсталира."
     return {
         "capability": 24,
         **result,
-        "passed": result.get("returncode") == 0,
-        "summary": "кодът мина" if result.get("returncode") == 0 else "кодът върна грешка",
+        "passed": passed,
+        "error": problem,
+        "summary": "кодът мина" if passed else f"кодът върна грешка: {problem}",
     }
 
 
-def analyze_data(settings: Settings, path: str, target: str | None = None) -> dict[str, Any]:
-    """#25 Data Analysis over a local CSV or JSON table."""
-    paths = workspace_paths(settings)
-    paths["root"].mkdir(parents=True, exist_ok=True)
+# --------------------------------------------------------------------------- the repair loop
+
+
+async def _until_it_runs(
+    llm: Any,
+    model: str | None,
+    source: str,
+    lang: str,
+    symptom: str,
+    settings: Settings | None,
+    runner: Any | None,
+    *,
+    rounds: int,
+    deadline: float,
+    files: Iterable[str] | None = None,
+    run: bool = True,
+) -> dict[str, Any]:
+    brought = list(files or [])
+    result: dict[str, Any] = {
+        "diagnosis": "", "error_before": "", "fixed_code": "", "verified": False, "output": "", "files": [],
+        "last_error": "", "rounds": 0, "note": "", "summary": "",
+    }
+    trial = await _try(source, lang, settings, runner, brought, run)
+    if trial["error"]:
+        result["error_before"] = trial["error"]
+    elif trial["ran"] and not symptom:
+        result.update(verified=True, output=trial["output"], files=trial["files"])
+        result["summary"] = "кодът тръгва без грешка"
+        return result
+    else:
+        # Програмата върви, но не прави каквото трябва: за модела важи казаното от човека и показаното от нея.
+        result["error_before"] = symptom
+    current, error, shown = source, trial["error"] or symptom, trial["output"]
+    said = symptom if symptom and symptom != error else ""
+    for number in range(1, rounds + 1):
+        try:
+            answer = await _ask(llm, model, _debug_prompt(current, lang, error, said, shown), deadline=deadline)
+        except _NoTimeError:
+            if number == 1:
+                raise
+            break
+        fixed = next((block["code"] for block in code_blocks(answer, lang) if block["language"] == lang), "")
+        result["rounds"] = number
+        result["diagnosis"] = result["diagnosis"] or without_blocks(answer)
+        if not fixed or fixed.strip() == current.strip():
+            break
+        current = result["fixed_code"] = fixed
+        trial = await _try(fixed, lang, settings, runner, brought, run)
+        result.update(last_error=trial["error"], output=trial["output"], files=trial["files"])
+        if not trial["error"]:
+            result["verified"] = trial["ran"]
+            break
+        error, shown = trial["error"], trial["output"]
+    result["note"] = _debug_note(result, source, trial, run)
+    if result["verified"]:
+        result["summary"] = "поправено и проверено с пускане"
+    elif result["fixed_code"]:
+        result["summary"] = "има предложена поправка, но тя не е проверена" if not result["last_error"] else "поправката още дава грешка"
+    else:
+        result["summary"] = short_error(result["error_before"]) or "няма намерена поправка"
+    return result
+
+
+async def _try(
+    code: str, lang: str, settings: Settings | None, runner: Any | None, files: list[str], run: bool
+) -> dict[str, Any]:
+    """{error, ran, output, files, why}: grammar first, because that needs no container."""
+    outcome: dict[str, Any] = {"error": syntax_error(code, lang) or "", "ran": False, "output": "", "files": [], "why": ""}
+    if outcome["error"]:
+        return outcome
+    if not run:
+        return {**outcome, "why": "пускането не е разрешено"}
+    if settings is None:
+        return {**outcome, "why": NO_ENVIRONMENT}
+    if lang not in RUNNABLE:
+        return {**outcome, "why": "тук се пускат само Python и Bash"}
     try:
-        source = resolve_inside(paths["root"], path)
-    except DocumentError as exc:
-        raise CodingError(str(exc)) from exc
-    if not source.is_file():
-        raise CodingError(f"файлът липсва: {source.name}")
-    rows = _load_table(source)
-    if not rows:
-        raise CodingError("таблицата е празна")
-    columns = list(rows[0].keys())
-    numeric = {name: _numeric_column(rows, name) for name in columns}
-    stats = {
-        name: _describe(values)
-        for name, values in numeric.items()
-        if values
-    }
-    chosen = (target or "").strip()
-    correlation = None
-    if chosen and chosen in stats:
-        correlation = {
-            name: _pearson(numeric[chosen], numeric[name])
-            for name in stats
-            if name != chosen and numeric[name]
-        }
-    preview = rows[:8]
-    return {
-        "capability": 25,
-        "path": str(source.relative_to(paths["root"])),
-        "rows": len(rows),
-        "columns": columns,
-        "numeric": stats,
-        "target": chosen or None,
-        "correlation": correlation,
-        "preview": preview,
-        "summary": f"{len(rows)} реда, {len(columns)} колони",
-    }
+        done = await stoppable(run_code_sandbox, settings, code=code, language=lang, runner=runner, files=files)
+    except SandboxUnavailable:
+        return {**outcome, "why": NO_ENVIRONMENT}
+    except SandboxError as exc:
+        return {**outcome, "why": str(exc)}
+    error = "" if done["returncode"] == 0 else (done["stderr"].strip()[-3000:] or done["note"] or "програмата спря с грешка")
+    if done["timed_out"]:
+        error = done["note"]
+    return {**outcome, "ran": True, "error": error, "output": done["stdout"], "files": done["files"]}
 
 
-def compute_math(expression: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
-    """#26 Mathematical Computation with a safe AST evaluator. No eval()."""
-    raw = (expression or "").strip()
-    if not raw:
-        raise CodingError("липсва израз")
-    if len(raw) > MAX_MATH:
-        raise CodingError("изразът е твърде дълъг")
-    names = {str(key): _as_number(value) for key, value in (variables or {}).items()}
+def _debug_prompt(code: str, lang: str, error: str, said: str, shown: str) -> str:
+    found = read_error(error, code)
+    where = f"\nРедът с грешката:\n{found['around']}" if found["around"] else ""
+    extra = f"\nЧовекът казва: {said[:600]}" if said else ""
+    output = f"\nПрограмата отпечата:\n{shown[-600:]}" if shown.strip() else ""
+    return (
+        "Намери грешката и предложи поправка. Първо обясни на български с едно-две изречения каква е причината, после дай "
+        f"целия поправен код в един блок ```{lang}. Запази останалото както е.\n\nКод:\n```{lang}\n{_for_model(code)}\n```\n\n"
+        f"Грешка или симптом:\n{error[-1500:] or '(няма)'}{where}{extra}{output}"
+    )
+
+
+def _debug_note(result: dict[str, Any], source: str, trial: dict[str, Any], run: bool) -> str:
+    notes = []
+    fixed = result["fixed_code"]
+    if not fixed:
+        notes.append("Не се получи поправен код.")
+    elif result["last_error"]:
+        notes.append(f"Поправката не е успешна: {short_error(result['last_error'])}")
+    elif not result["verified"]:
+        notes.append(f"Поправката не е проверена: {trial['why'] or NO_ENVIRONMENT}.")
+    kept = [line for line in fixed.splitlines() if line.strip()]
+    if fixed and len(kept) * 2 < len([line for line in source.splitlines() if line.strip()]):
+        notes.append("Поправката маха голяма част от кода. Прегледай я, преди да я ползваш.")
+    return " ".join(notes)
+
+
+async def _check(block: dict[str, str], settings: Settings | None, runner: Any | None) -> tuple[str | None, str]:
+    """(error, reason): "" is right, None means nobody checked it and the reason says why."""
+    problem = syntax_error(block["code"], block["language"])
+    if problem is not None:
+        return problem, ""
+    if settings is None:
+        return None, "Кодът не е проверен: " + NO_ENVIRONMENT + "."
     try:
-        tree = ast.parse(raw, mode="eval")
-        value = _eval_math(tree.body, names)
-    except CodingError:
-        raise
-    except Exception as exc:
-        raise CodingError(f"изразът не може да се сметне: {exc}") from exc
-    if isinstance(value, float) and not math.isfinite(value):
-        raise CodingError("резултатът не е крайно число")
-    return {
-        "capability": 26,
-        "expression": raw,
-        "variables": names,
-        "value": value,
-        "summary": f"{raw} = {value}",
-    }
+        problem = await stoppable(check_in_container, settings, block["code"], block["language"], runner=runner)
+    except SandboxError:
+        return None, "Кодът не е проверен: " + NO_ENVIRONMENT + "."
+    return problem, "" if problem is not None else "Кодът не е проверен: за този език няма проверка тук."
 
 
-async def _ask(llm: Any, model: str | None, prompt: str) -> str:
+async def _repair(llm: Any, model: str | None, code: str, lang: str, problem: str, deadline: float) -> str:
+    found = read_error(problem, code)
+    around = f"\n{found['around']}" if found["around"] else ""
+    prompt = (
+        f"Кодът има грешка: {problem}{around}\nВърни целия поправен код в един блок ```{lang}, без обяснения.\n"
+        f"```{lang}\n{_for_model(code)}\n```"
+    )
+    try:
+        answer = await _ask(llm, model, prompt, deadline=deadline)
+    except _NoTimeError:
+        return ""
+    fixed = next((block["code"] for block in code_blocks(answer, lang)), "" if "```" in answer else answer.strip())
+    return fixed if fixed.strip() != code.strip() else ""
+
+
+async def _ask(llm: Any, model: str | None, prompt: str, tokens: int = ANSWER_TOKENS, deadline: float | None = None) -> str:
     if llm is None:
-        raise CodingError("липсва локален LLM")
-    text = await llm.chat([{"role": "user", "content": prompt}], model=model, stream=False)
+        raise CodingError("локалният модел не е на разположение")
+    extra: dict[str, Any] = {}
+    if "options" in inspect.signature(llm.chat).parameters:
+        extra["options"] = {"num_predict": tokens, "temperature": 0.2}
+    asked = llm.chat([{"role": "user", "content": prompt}], model=model, stream=False, **extra)
+    try:
+        text = await (asked if deadline is None else asyncio.wait_for(asked, timeout=max(0.1, deadline - time.monotonic())))
+    except TimeoutError as exc:
+        raise _NoTimeError("времето за писане на кода не стигна. Опитай с по-малка задача") from exc
     cleaned = str(text or "").strip()
     if not cleaned:
         raise CodingError("локалният модел върна празен отговор")
@@ -204,92 +407,11 @@ def _require_code(code: str) -> str:
     return source
 
 
-def _extract_code(text: str) -> str:
-    fenced = text.strip()
-    if "```" in fenced:
-        parts = fenced.split("```")
-        if len(parts) >= 3:
-            body = parts[1]
-            if "\n" in body:
-                first, rest = body.split("\n", 1)
-                if first.strip().isalpha() or first.strip() in {"python", "py", "js", "ts", "bash"}:
-                    return rest.strip()
-            return body.strip()
-    return fenced
+def _for_model(code: str) -> str:
+    return code if len(code) <= MODEL_CODE else f"{code[:MODEL_CODE]}\n# … останалата част не се събира"
 
 
-def _local_debug(code: str, error: str, language: str) -> dict[str, Any]:
-    notes: list[str] = []
-    if language in {"python", "py"}:
-        try:
-            ast.parse(code)
-            notes.append("синтаксисът на Python е валиден")
-        except SyntaxError as exc:
-            notes.append(f"SyntaxError ред {exc.lineno}: {exc.msg}")
-    lowered = error.lower()
-    if "traceback" in lowered or "error" in lowered:
-        notes.append("подаден е traceback или съобщение за грешка")
-    if "nameerror" in lowered:
-        notes.append("вероятно липсва дефинирано име")
-    if "typeerror" in lowered:
-        notes.append("вероятно несъвместими типове")
-    return {"notes": "; ".join(notes) or "няма локални синтактични бележки", "summary": notes[0] if notes else "нужен е преглед"}
-
-
-def _load_table(path: Path) -> list[dict[str, Any]]:
-    suffix = path.suffix.lower()
-    if suffix == ".json":
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("rows"), list):
-            data = data["rows"]
-        if not isinstance(data, list):
-            raise CodingError("JSON трябва да е списък от обекти")
-        rows = [row for row in data if isinstance(row, dict)]
-        return rows[:MAX_ROWS]
-    if suffix not in {".csv", ".txt"}:
-        raise CodingError("анализът приема CSV или JSON")
-    with path.open(encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        return [dict(row) for row in reader][:MAX_ROWS]
-
-
-def _numeric_column(rows: list[dict[str, Any]], name: str) -> list[float]:
-    values: list[float] = []
-    for row in rows:
-        raw = row.get(name)
-        if raw in (None, ""):
-            continue
-        try:
-            values.append(float(str(raw).replace(",", ".").replace(" ", "")))
-        except ValueError:
-            return []
-    return values
-
-
-def _describe(values: list[float]) -> dict[str, float]:
-    return {
-        "count": float(len(values)),
-        "min": min(values),
-        "max": max(values),
-        "mean": statistics.fmean(values),
-        "stdev": statistics.pstdev(values) if len(values) > 1 else 0.0,
-        "sum": float(sum(values)),
-    }
-
-
-def _pearson(left: list[float], right: list[float]) -> float | None:
-    n = min(len(left), len(right))
-    if n < 2:
-        return None
-    xs, ys = left[:n], right[:n]
-    mean_x, mean_y = statistics.fmean(xs), statistics.fmean(ys)
-    num = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True))
-    den_x = math.sqrt(sum((x - mean_x) ** 2 for x in xs))
-    den_y = math.sqrt(sum((y - mean_y) ** 2 for y in ys))
-    if den_x == 0 or den_y == 0:
-        return None
-    return num / (den_x * den_y)
-
+# --------------------------------------------------------------------------- exact math
 
 _BINOPS = {
     ast.Add: operator.add,
@@ -303,9 +425,13 @@ _BINOPS = {
 _UNARY = {ast.UAdd: operator.pos, ast.USub: operator.neg}
 _FUNCS = {
     "abs": abs,
-    "round": round,
+    "round": lambda value, places=0: round(value, int(places)),
     "min": min,
     "max": max,
+    "sum": lambda *values: math.fsum(values),
+    "mean": lambda *values: statistics.fmean(values),
+    "median": lambda *values: statistics.median(values),
+    "stdev": lambda *values: statistics.stdev(values),
     "sqrt": math.sqrt,
     "sin": math.sin,
     "cos": math.cos,
@@ -317,7 +443,63 @@ _FUNCS = {
     "ceil": math.ceil,
     "pow": math.pow,
     "fabs": math.fabs,
+    "pct": lambda value: value / 100,
 }
+_FUNCS_BG = {"корен": "sqrt", "средно": "mean", "медиана": "median", "сума": "sum", "закръгли": "round", "мин": "min", "макс": "max"}
+_SIGNS = str.maketrans({"×": "*", "·": "*", "÷": "/", "−": "-", "–": "-", "—": "-", "\u00a0": " ", "\u202f": " "})
+
+
+def compute_math(expression: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A formula with a safe AST evaluator. No eval(). Understands ``^``, 15% and a decimal comma."""
+    raw = (expression or "").strip()
+    if not raw:
+        raise CodingError("липсва израз")
+    if len(raw) > MAX_MATH:
+        raise CodingError("изразът е твърде дълъг")
+    names = {str(key): _as_number(value) for key, value in (variables or {}).items()}
+    try:
+        value = _eval_math(ast.parse(_plain_math(raw), mode="eval").body, names)
+    except CodingError:
+        raise
+    except ZeroDivisionError as exc:
+        raise CodingError("в израза се дели на нула") from exc
+    except OverflowError as exc:
+        raise CodingError("резултатът е твърде голям") from exc
+    except SyntaxError as exc:
+        raise CodingError("изразът не е записан правилно") from exc
+    except (ValueError, TypeError, statistics.StatisticsError, RecursionError, MemoryError) as exc:
+        raise CodingError("изразът не може да се сметне с тези числа") from exc
+    if not math.isfinite(value):
+        raise CodingError("резултатът не е крайно число")
+    return {
+        "capability": 26,
+        "expression": raw,
+        "variables": names,
+        "value": value,
+        "summary": f"{raw} = {value:.12g}",
+    }
+
+
+def _plain_math(text: str) -> str:
+    """„2^3“, „15% * 200“ and „1,5 + 2“ as Python writes them. In „max(1,2)“ the comma still separates."""
+    text = text.translate(_SIGNS).strip().rstrip("=?").replace("^", "**")
+    # Интервалът дели хиляди само пред точно три цифри.
+    text = re.sub(r"(?<=\d) (?=\d{3}(?!\d))", "", text)
+    out, inside = [], []
+    for index, char in enumerate(text):
+        if char == "(":
+            # Скоба след име е списък от аргументи, иначе е просто скоба.
+            inside.append(bool(re.search(r"[^\W\d]\w*\s*$", text[:index])))
+        elif char == ")" and inside:
+            inside.pop()
+        digits = 0 < index < len(text) - 1 and text[index - 1].isdigit() and text[index + 1].isdigit()
+        out.append("." if char == "," and digits and not any(inside) else char)
+    # „15% * 200“ е процент, „10 % 3“ и „10%3“ са остатък.
+    return re.sub(r"(\d+(?:\.\d+)?|\))\s*%(?!\s*[\w(])", _percent, "".join(out))
+
+
+def _percent(match: re.Match[str]) -> str:
+    return ")/100" if match[1] == ")" else f"pct({match[1]})"
 
 
 def _eval_math(node: ast.AST, names: dict[str, float]) -> float:
@@ -336,20 +518,40 @@ def _eval_math(node: ast.AST, names: dict[str, float]) -> float:
     if isinstance(node, ast.BinOp) and type(node.op) in _BINOPS:
         left = _eval_math(node.left, names)
         right = _eval_math(node.right, names)
-        if isinstance(node.op, ast.Pow) and abs(right) > 12:
-            raise CodingError("степента е твърде голяма")
-        return float(_BINOPS[type(node.op)](left, right))
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _FUNCS:
+        if isinstance(node.op, (ast.Add, ast.Sub)) and _is_percent(node.right):
+            # „200 + 15%“ е 230, както го казва човек.
+            right *= left
+        # Всичко е с плаваща запетая, затова и голяма степен е една бърза стъпка; граница има само резултатът.
+        return _real(_BINOPS[type(node.op)](left, right))
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        function = _FUNCS.get(_FUNCS_BG.get(node.func.id.lower(), node.func.id))
+        if function is None:
+            raise CodingError("изразът съдържа непозволена операция")
         if node.keywords:
             raise CodingError("именувани аргументи не се приемат")
-        args = [_eval_math(arg, names) for arg in node.args]
-        return float(_FUNCS[node.func.id](*args))
+        return _real(function(*[_eval_math(arg, names) for arg in node.args]))
     raise CodingError("изразът съдържа непозволена операция")
+
+
+def _is_percent(node: ast.AST) -> bool:
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "pct"
+
+
+def _real(value: Any) -> float:
+    if isinstance(value, complex):
+        raise CodingError("резултатът не е реално число")
+    number = float(value)
+    if abs(number) > MAX_VALUE:
+        raise CodingError("резултатът е твърде голям")
+    return number
 
 
 def _as_number(value: Any) -> float:
     if isinstance(value, bool) or value is None:
         raise CodingError("променливите трябва да са числа")
+    if isinstance(value, str):
+        value = value.strip().replace("\u00a0", "").replace(" ", "")
+        value = value.replace(",", ".") if value.count(",") == 1 and "." not in value else value
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:

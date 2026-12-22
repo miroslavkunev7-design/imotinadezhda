@@ -16,7 +16,7 @@ def test_production_fix_markers() -> None:
     assert "num_ctx 32768" in core and "num_predict -1" in core
     assert "num_ctx 32768" in deep and "num_predict -1" in deep
     llm = (ROOT / "core" / "llm.py").read_text(encoding="utf-8")
-    assert "timeout: float = 900.0" in llm
+    assert "level.first_token_seconds" in llm and "level.total_seconds" in llm
     stage1 = (ROOT / "scripts" / "stage1-verify.sh").read_text(encoding="utf-8")
     stage2 = (ROOT / "scripts" / "stage2-verify.sh").read_text(encoding="utf-8")
     assert r"grep -qP '[\x{0400}-\x{04FF}]'" in stage1

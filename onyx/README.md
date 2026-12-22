@@ -442,21 +442,27 @@ sudo apt-get install -y poppler-utils fonts-dejavu-core libreoffice-writer libre
 
 ## Stage 18 — Module 4 Codex и локален coding слой (Onyx 7.3)
 
-Stage 18 завършва Module 4: генериране, обяснение, debug, изпълнение, анализ, математика и локален repo агент Codex. Няма външни LLM API, n8n или облачни модели.
+Module 4: писане, обяснение, поправка и пускане на код, таблици, статистика и работа по проект (Codex). Няма външни LLM API, n8n или облачни модели.
 
 | Файл | Роля |
 | --- | --- |
-| `onyx/core/tools/coding.py` | #21–#26: generate/explain/debug/execute/analyze/math |
-| `onyx/core/tools/codex.py` | #27: sandbox repo, search, patch, git, pytest/npm |
-| `onyx/modelfiles/onyx-coder.Modelfile` | `onyx:coder` върху `qwen2.5-coder:7b` |
-| Studio екран „Codex“ | клон, diff, pass/fail на 390px и настолен екран |
+| `onyx/core/tools/code_sandbox.py` | #21: заключен контейнер без мрежа, без права, с лимит за време, изход и диск |
+| `onyx/core/tools/coding.py`, `code_text.py` | #22–#24: пише, обяснява, пуска и поправя код; поправката се показва само след истинско пускане |
+| `onyx/core/tools/tables.py`, `stat_tests.py` | #25–#26: Excel (и .xls), CSV, JSON; групи, филтри, тенденции; избор на статистически метод |
+| `onyx/core/tools/codex.py`, `codex_git.py`, `codex_checks.py` | #27: проект, търсене, промени, git и тестове само в контейнера |
+| `onyx/core/domain/code_intent.py`, `onyx/core/cognitive/code_turn.py` | чат: „пусни“, „оправи“, „напиши“ и въпроси по прикачена таблица |
+| Studio екран „Codex“ | файлове, търсене, промяна с преглед, клонове, тестове, история; одобрението става на място |
 
-API: `/api/codex/status`, `tree`, `file`, `diff`, `open`, `search`, `patch`, `branch`, `commit`, `tests`. Всяко е в папката на агента.
+- Код и тестове никога не вървят на самия сървър. Без Docker или без образа Onyx казва, че нищо не е пуснато.
+- Codex чете свободно, но промените, изтеглянето и тестовете чакат одобрение, докато не ги разрешиш в „Настройки“. Отказът от незаписани промени се пита винаги.
+- `code_sandbox` и `execute_code` са едно и също пускане; важи по-строгото от двете разрешения.
+- Моделът за код се ползва, когато е инсталиран; иначе кодът се пише с основния и това се казва.
+
+API: `/api/codex/status`, `tree`, `file` (GET чете; POST създава, трие, преименува), `diff`, `open`, `search`, `patch`, `branch`, `commit`, `tests`, `reset`. Отговор 202 значи, че действието чака одобрение.
 
 ```bash
-ollama pull qwen2.5-coder:7b
-ollama create onyx:coder -f onyx/modelfiles/onyx-coder.Modelfile
-# ако coder моделът липсва, Onyx ползва onyx:core
+bash onyx/scripts/stage22-code.sh                  # пакети, изолирана среда, проверка, модел за код
+bash onyx/scripts/stage22-code.sh --without-model  # без изтегляне на модела
 ```
 
 ## Stage 19 — Module 5 динамичен интерфейс (Onyx 7.3)

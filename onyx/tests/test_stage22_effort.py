@@ -374,7 +374,7 @@ def test_opening_a_chat_reads_the_rules_with_the_model_of_the_level(studio, serv
 
 def test_prompt_of_the_tools_is_shorter_and_keeps_every_tool(settings) -> None:
     text = ToolRegistry(settings).tools_prompt()
-    assert len(text) < 6000
+    assert len(text) < 7500
     assert not re.search(r"Module \d|#\d|ollama|coder|\bmodel\b|локал", text, re.IGNORECASE)
     for name in ("web_search", "translate_document_pdf", "calculate", "calculate_car_import", "generate_image", "codex", "create_automation"):
         assert f"- {name}(" in text or name == "web_search"
@@ -441,7 +441,7 @@ def sandbox(monkeypatch, *results: dict) -> list[str]:
         ran.append(code)
         return prepared.pop(0) if prepared else {"returncode": 0, "stdout": "5", "stderr": ""}
 
-    monkeypatch.setattr("core.tools.registry.execute_code", execute)
+    monkeypatch.setattr("core.tools.coding.execute_code", execute)
     return ran
 
 
@@ -571,7 +571,7 @@ def test_internal_names_do_not_reach_the_person(studio, auth_header, server, mon
 
     done = asyncio.run(studio.app.state.tools.run("translate_text", {"text": "Hello", "target_lang": "bg"}, agent_id=None))
     assert done["ok"] and done["result"]["model"] in (None, PUBLIC_MODEL)
-    assert not FOREIGN.search(json.dumps(studio.get("/api/codex/status", headers=auth_header).json()["model"], ensure_ascii=False))
+    assert not FOREIGN.search(json.dumps(studio.get("/api/codex/status", headers=auth_header).json(), ensure_ascii=False))
     assert not FOREIGN.search(json.dumps(build_card("Как работи Onyx", "diagram"), ensure_ascii=False))
 
 
