@@ -2,17 +2,12 @@
 
 from __future__ import annotations
 
-import os
-from urllib.parse import urlparse
 from uuid import uuid4
 
 import pytest
 
-from core.config import Settings
-from core.db import Database
 from core.integration_rows import IntegrationRows
-
-URL = os.environ.get("ONYX_TEST_DATABASE_URL", "")
+from tests.integration_fakes import postgres_rows
 
 
 @pytest.fixture(params=["memory", "postgres"])
@@ -20,30 +15,8 @@ def rows(request, tmp_path):
     if request.param == "memory":
         yield IntegrationRows(), str(uuid4()), str(uuid4())
         return
-    if not URL:
-        pytest.skip("няма тестов Postgres")
-    where = urlparse(URL)
-    db = Database(
-        Settings(
-            postgres_host=where.hostname, postgres_port=where.port, postgres_user=where.username,
-            postgres_password=where.password or "x", postgres_db=where.path[1:], onyx_workspace_dir=tmp_path,
-        )
-    )
-    db.open()
-    db.apply_migrations()
-    db.apply_migrations()  # всеки старт на сървъра ги пуска наново
-    made = [db.create_agent(_agent(f"Проба {uuid4().hex[:8]}")) for _ in range(2)]
-    yield IntegrationRows(db), str(made[0]["id"]), str(made[1]["id"])
-    for agent in made:
-        db.delete_agent(str(agent["id"]))
-    db.close()
-
-
-def _agent(name: str) -> dict:
-    return {
-        "name": name, "slug": name, "icon": "agent", "role": "custom", "system_prompt": "x", "default_mode": "ops",
-        "default_depth": "auto", "allowed_tools": [], "memory_scope": "shared", "is_default": False,
-    }
+    with postgres_rows(tmp_path) as made:
+        yield made
 
 
 def test_each_agent_has_its_own_connection_and_a_second_save_replaces_it(rows) -> None:

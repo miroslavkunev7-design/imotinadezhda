@@ -8,17 +8,25 @@ from __future__ import annotations
 import base64
 import imaplib
 import json
+import os
 import re
 import smtplib
 import socketserver
 import sys
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from email import message_from_bytes, policy
 from email.message import EmailMessage
 from typing import Any
 from urllib.parse import unquote, urlparse
+from uuid import uuid4
 
+import pytest
+
+from core.config import Settings
+from core.db import Database
+from core.integration_rows import IntegrationRows
 from core.plugin_sandbox import Job
 
 STAMP = "2026-12-20T10:00:00Z"
@@ -545,3 +553,33 @@ class LocalRunner:
     def start(self, folder, plugin_id: str, argv: list[str], network: bool = False) -> Job:
         self.started.append({"folder": folder, "plugin": plugin_id, "argv": argv, "network": network})
         return Job(["unshare", "-rn", sys.executable, "-I", "-u", *argv], cwd=folder)
+
+
+@contextmanager
+def postgres_rows(folder):
+    """The rows in a real Postgres with two agents, when ONYX_TEST_DATABASE_URL points to one."""
+    url = os.environ.get("ONYX_TEST_DATABASE_URL", "")
+    if not url:
+        pytest.skip("няма тестов Postgres")
+    where = urlparse(url)
+    db = Database(
+        Settings(
+            postgres_host=where.hostname, postgres_port=where.port, postgres_user=where.username,
+            postgres_password=where.password or "x", postgres_db=where.path[1:], onyx_workspace_dir=folder,
+        )
+    )  # fmt: skip
+    db.open()
+    db.apply_migrations()
+    db.apply_migrations()  # всеки старт на сървъра ги пуска наново
+    agent = {
+        "slug": "", "icon": "agent", "role": "custom", "system_prompt": "x", "default_mode": "ops",
+        "default_depth": "auto", "allowed_tools": [], "memory_scope": "shared", "is_default": False,
+    }  # fmt: skip
+    names = [f"Проба {uuid4().hex[:8]}" for _ in range(2)]
+    made = [str(db.create_agent({**agent, "name": name, "slug": name})["id"]) for name in names]
+    try:
+        yield IntegrationRows(db), *made
+    finally:
+        for agent_id in made:
+            db.delete_agent(agent_id)
+        db.close()
