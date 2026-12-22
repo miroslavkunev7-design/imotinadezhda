@@ -40,7 +40,7 @@ from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
-from core.cognitive.subtasks import PlanCard, gate, make_plan, read_parts, research_note, run_plan, worth_checking
+from core.cognitive.subtasks import PlanCard, PlanError, gate, make_plan, read_parts, research_note, run_plan, worth_checking
 from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
@@ -563,7 +563,8 @@ class ChatEngine:
 
         await run_plan(plan, lambda step: self._gather_part(turn, needs[step.id], emit), emit, show)
         if not plan.gathered:
-            # Подготовката не донесе нищо (сметката не се получи): всичко остава както без план.
+            # Предпазно: всяка подготвена част оставя бележка или причина, така че планът остава и сметката за
+            # цялото съобщение не се пуска втори път.
             turn.result.pop("plan", None)
             return False
         turn.blocks.append(plan.prompt())
@@ -588,12 +589,16 @@ class ChatEngine:
         return "research", need.query
 
     async def _gather_part(self, turn: Turn, need: tuple[str, Any] | None, emit: Emit) -> str:
-        """Does what ``_part_need`` decided for one part. Returns a note on what came, empty when nothing was needed."""
+        """Does what ``_part_need`` decided for one part. Returns a note on what came, empty when nothing was needed;
+        a ``PlanError`` names why a calculation did not come."""
         if not need:
             return ""
         kind, payload = need
         if kind == "import":
-            return "готова сметка от калкулатора за внос" if await self._import_cost(turn, emit, arguments=payload) else ""
+            if await self._import_cost(turn, emit, arguments=payload):
+                return "готова сметка от калкулатора за внос"
+            # Неуспехът е причина, не празнота: частта се отбелязва, планът остава и вносът не се смята втори път.
+            raise PlanError("сметката за вноса не се получи")
         await self._research(turn, payload, emit)
         return research_note(turn.researches[-1])
 

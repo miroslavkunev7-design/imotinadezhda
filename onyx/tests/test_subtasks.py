@@ -9,10 +9,13 @@ from test_stage15_chat import PAGE, PARTS_LINE, Script, ask, events, new_agent, 
 
 from core.auto_learn import Need
 from core.cognitive.subtasks import (
+    KINDS,
     MOST_PARTS,
     PART_CHARS,
     PART_TOKENS,
     PARTS_RULES,
+    PARTS_SCHEMA,
+    SHORTEST_PART,
     Plan,
     PlanError,
     Step,
@@ -72,6 +75,10 @@ def test_gate_stays_quiet_for_one_ask_short_chat_and_numbers_in_text() -> None:
     assert not gate("Срещата е на 15.03.2026 в 10:30. Обади ми се в 17.30 или в 9.30 утре.")
     assert not gate("Клиентът кара BMW 320d, Euro 5, 2012 г. Иска да я продаде преди да купи апартамента.")
     assert not gate("1) мито") and not gate("") and not gate("   ")
+    # Самотна цифра или глагол като „струва“ не отварят вратата: всяко отваряне струва едно четене от модела.
+    assert not gate("Апартаментът е на етаж 3, има 2 тераси и 1 гараж, а изгледът е към Балкана и центъра.")
+    assert not gate("Апартаментът струва 85 000 евро, а гаражът струва още 10 000 евро според собственика.")
+    assert not gate("Колко струва апартаментът на улица Опълченска 5 в Габрово според последната оценка?")
 
 
 def test_gate_and_grounding_pass_a_50_kb_message_fast() -> None:
@@ -146,8 +153,58 @@ def test_wrong_shapes_and_types_give_nothing() -> None:
         {"parts": [{"text": "Колко е митото за автомобили?"}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]},
         {"parts": [{"text": "Колко е митото за автомобили?", "kind": None}, {"text": "колко е ДДС при внос на кола?", "kind": None}]},
         {"steps": [{"text": "Колко е митото за автомобили?", "kind": "question"}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]},
+        # Една дума не е част: „ДДС“ и „кола“ не получават свой статус „Част 1 от 2: ДДС“.
+        {"parts": [{"text": "ДДС", "kind": "question"}, {"text": "кола", "kind": "question"}]},
+        {"parts": [{"text": "митото", "kind": "question"}, {"text": "ДДС при внос на кола?", "kind": "question"}]},
+        # Булеви стойности, списъци, речници и огромни низове се отхвърлят, не се преобразуват.
+        {"parts": [{"text": True, "kind": "question"}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]},
+        {"parts": [{"text": "Колко е митото за автомобили?", "kind": True}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]},
+        {"parts": [{"text": ["Колко е митото за автомобили?"], "kind": "question"}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]},
+        {"parts": [{"text": "Колко е митото за автомобили?", "kind": ["question"]}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]},
+        {"parts": [{"text": {"text": "Колко е митото за автомобили?"}, "kind": "question"}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]},
+        {"parts": [{"text": "Колко е митото за автомобили?", "kind": "Question"}, {"text": "колко е ДДС при внос на кола?", "kind": "none"}]},
+        {"parts": [{"text": "Колко е митото за автомобили? " * 4000, "kind": "question"}, {"text": "колко е ДДС при внос на кола?", "kind": "question"}]},
+        {"parts": [{"text": "Колко е митото за автомобили?", "kind": "question"}, {"text": 1e308, "kind": "question"}]},
+        {"parts": [{"text": "Колко е митото за автомобили?", "kind": "question"}, {"text": float("nan"), "kind": "question"}]},
     ):
         assert grounded_parts(bad, TWO_PARTS) == [], bad
+    assert SHORTEST_PART >= 8
+    assert PARTS_SCHEMA["properties"]["parts"]["items"]["properties"]["kind"]["enum"] == [*KINDS, None] == ["question", "task", "statement", None]
+
+
+def test_a_part_and_its_own_clause_are_one_part() -> None:
+    message = "Колко е митото за автомобили от САЩ? Знаеш ли?"
+    # Въпросът и негова подчаст: един отрязък от текста, не две части.
+    parsed = json.loads(parts_json(("Колко е митото за автомобили от САЩ?", "question"), ("митото за автомобили от САЩ?", "question")))
+    assert grounded_parts(parsed, message) == []
+    # Цялото съобщение плюс една част.
+    parsed = json.loads(parts_json((message, "question"), ("Колко е митото за автомобили от САЩ?", "question")))
+    assert grounded_parts(parsed, message) == []
+    # Стълбица от начала.
+    parsed = json.loads(
+        parts_json(("Колко е митото", "question"), ("Колко е митото за автомобили", "question"), ("Колко е митото за автомобили от САЩ?", "question"))
+    )
+    assert grounded_parts(parsed, message) == []
+    # Най-дългият отрязък печели мястото си; подчастта му отпада; несвързаната част остава, в реда на текста.
+    parsed = json.loads(
+        parts_json(("ДДС при внос на кола?", "question"), ("Колко е митото за автомобили? И също колко е", "question"), ("Колко е митото за автомобили?", "question"))
+    )
+    assert grounded_parts(parsed, TWO_PARTS) == ["Колко е митото за автомобили? И също колко е", "ДДС при внос на кола?"]
+    # Един и същ откъс на две места в текста е две части само ако има две свободни места.
+    twice = "Колко струва ремонтът? И също колко струва ремонтът?"
+    parsed = json.loads(parts_json(("Колко струва ремонтът?", "question"), ("колко струва ремонтът?", "question")))
+    assert grounded_parts(parsed, twice) == []
+    parsed = json.loads(parts_json(("Колко струва ремонтът? И също", "question"), ("колко струва ремонтът?", "question")))
+    assert grounded_parts(parsed, twice) == ["Колко струва ремонтът? И също", "колко струва ремонтът?"]
+
+
+def test_a_capitalised_part_is_kept_as_written_in_the_message() -> None:
+    parsed = json.loads(parts_json(("Колко е митото за автомобили?", "question"), ("Колко е ДДС при внос на кола?", "question")))
+    assert grounded_parts(parsed, TWO_PARTS) == ["Колко е митото за автомобили?", "колко е ДДС при внос на кола?"]
+    parsed = json.loads(parts_json(("КОЛКО Е МИТОТО ЗА АВТОМОБИЛИ?", "question"), ("колко е ддс при внос на кола?", "question")))
+    assert grounded_parts(parsed, TWO_PARTS) == ["Колко е митото за автомобили?", "колко е ДДС при внос на кола?"]
+    for part in grounded_parts(parsed, TWO_PARTS):
+        assert part in TWO_PARTS, "показаното е дума по дума от съобщението"
 
 
 def test_too_many_parts_are_bounded_without_a_repeated_heading() -> None:
@@ -155,6 +212,7 @@ def test_too_many_parts_are_bounded_without_a_repeated_heading() -> None:
     parsed = json.loads(parts_json(*((f"Колко струва етап {index} на ремонта?", "question") for index in range(1, 9))))
     parts = grounded_parts(parsed, message)
     assert len(parts) == MOST_PARTS and "етап 8" in parts[-1] and "Провери" not in parts[-1]
+    assert parts[-1].startswith("Колко струва етап 5") and parts[-1] in " ".join(message.split()), "и слятата опашка е откъс от текста"
 
 
 @pytest.mark.asyncio
@@ -167,7 +225,7 @@ async def test_read_parts_sends_only_the_message_and_a_short_budget() -> None:
     assert [item["role"] for item in messages] == ["system", "user"]
     assert messages[0]["content"] == PARTS_RULES and messages[0]["content"].startswith(PARTS_LINE)
     assert messages[1]["content"] == f"<съобщение>\n{TWO_PARTS}\n</съобщение>", "само съобщението, не целият разговор"
-    assert len(PARTS_RULES) <= 900, "указанието е кратко: моделът чете бавно на процесор"
+    assert len(PARTS_RULES) <= 700 and PART_CHARS <= 900, "указанието и материалът са кратки: моделът чете бавно на процесор"
     for word in ("JSON", "null", "не предполагай", "не измисляй"):
         assert word in PARTS_RULES
     assert isinstance(schema, dict) and schema["required"] == ["parts"]
@@ -189,6 +247,16 @@ async def test_read_parts_gives_nothing_on_broken_json_or_a_failing_model() -> N
     for answer in ("не е JSON {", "", '{"parts": [{"text": "Колко е митото за автомобили?", "kind": "question"}', "[]", RuntimeError("моделът падна")):
         assert await read_parts(Reader(answer), None, TWO_PARTS) == [], answer
     assert await read_parts(Reader(TWO_PARTS_JSON), None, "") == []
+
+
+@pytest.mark.asyncio
+async def test_a_check_that_raises_on_the_model_answer_gives_nothing(monkeypatch) -> None:
+    # Проверката стои в същия try като сметката: каквото и да върне моделът, нищо не стига до съобщението.
+    def explode(parsed, text):
+        raise TypeError("неочаквана форма")
+
+    monkeypatch.setattr("core.cognitive.subtasks.grounded_parts", explode)
+    assert await read_parts(Reader(TWO_PARTS_JSON), None, TWO_PARTS) == []
 
 
 def test_own_figures_are_not_checked_on_the_web() -> None:
@@ -260,6 +328,14 @@ async def test_run_plan_goes_on_after_a_failed_part() -> None:
     assert shows == [False, False, True], "показ преди всяка част и един окончателен"
     assert plan.gathered, "и неуспешният опит е събрано нещо"
     assert not Plan([Step(id="a", text="първо"), Step(id="b", text="второ")]).gathered
+
+    async def named(step: Step) -> str:
+        raise PlanError("сметката за вноса не се получи")
+
+    plan = Plan([Step(id="a", text="първо")])
+    await run_plan(plan, named, seen.append, shows.append)
+    assert plan.as_dict()["statuses"] == ["failed"] and plan.as_dict()["results"] == ["сметката за вноса не се получи"]
+    assert "сметката за вноса не се получи: отговори само с това, което знаеш сигурно" in plan.prompt()
 
 
 def test_plan_card_is_stored_only_when_final() -> None:
@@ -522,6 +598,53 @@ def test_a_property_description_in_a_list_before_one_question_is_no_plan(client,
             assert "Въпросът на човека има" not in blob and "1. Плюсове" not in blob
         stored = client.get("/api/visual-cards", headers=auth_header, params={"conversation_id": rows[0]["session_id"]}).json()["cards"]
         assert stored == []
+
+
+def test_one_question_read_as_a_question_and_its_clause_is_no_plan(client, auth_header, web, monkeypatch) -> None:
+    message = "Колко е митото за автомобили от САЩ? Знаеш ли?"
+    script = Script(client.app.state.llm, monkeypatch, "План.", "Чернова.", "Митото е 10% (customs.bg).")
+    script.parts = parts_json(("Колко е митото за автомобили от САЩ?", "question"), ("митото за автомобили от САЩ?", "question"))
+    rows = events(client, auth_header, message)
+    assert gate(message) and len(script.part_prompts) == 1
+    assert shown(rows) == "Митото е 10% (customs.bg)."
+    assert not any("plan" in row or "visual_card" in row for row in rows)
+    assert not any(str(row.get("status", "")).startswith("Част ") for row in rows)
+    assert len([row for row in web if row[0] == "search"]) == 1, "едно проучване за цялото съобщение, не две почти еднакви"
+    for prompts in script.prompts:
+        assert "Въпросът на човека има" not in "\n".join(item["content"] for item in prompts)
+
+
+def test_a_failed_calculator_part_keeps_the_plan_and_the_calculator_runs_once(client, auth_header, web, monkeypatch) -> None:
+    engine = client.app.state.engine
+    run, calls = engine.tools.run, []
+
+    async def failing(name, arguments=None, **kw):
+        if name == "calculate_car_import":
+            calls.append(arguments)
+            return {"ok": False, "error": "калкулаторът не отговори"}
+        return await run(name, arguments, **kw)
+
+    monkeypatch.setattr(engine.tools, "run", failing)
+    script = Script(client.app.state.llm, monkeypatch, "1. Сметката не се получи. 2. Срокът е около месец.")
+    script.parts = parts_json(("Колко ще ми излезе BMW X5 от САЩ за 12 000 $?", "question"), ("какъв е срокът за регистрация?", "question"))
+    rows = events(client, auth_header, "Колко ще ми излезе BMW X5 от САЩ за 12 000 $? И какъв е срокът за регистрация?")
+    statuses = [row["status"] for row in rows if "status" in row]
+    assert statuses.count("Смятам вноса") == 1 and len(calls) == 1, "вносът се смята веднъж, не втори път за цялото съобщение"
+    plan = [row["plan"] for row in rows if "plan" in row][-1]
+    assert plan["statuses"] == ["failed", "done"] and plan["results"] == ["сметката за вноса не се получи", "проучено: customs.bg"]
+    assert shown(rows) == "1. Сметката не се получи. 2. Срокът е около месец."
+    prompt = "\n".join(item["content"] for item in script.prompts[0])
+    assert "1. Колко ще ми излезе BMW X5 от САЩ за 12 000 $? (сметката за вноса не се получи: отговори само с това, което знаеш сигурно" in prompt
+    assert not any("calculate_car_import" in (row.get("tools_used") or []) for row in rows), "неуспялата сметка не е използван инструмент"
+    # И когато единствената подготвена част е сметката: планът остава, вносът пак е една сметка.
+    web.clear(), calls.clear()
+    script = Script(client.app.state.llm, monkeypatch, "1. Сметката не се получи. 2. Добре съм.")
+    script.parts = parts_json(("Колко ще ми излезе BMW X5 от САЩ за 12 000 $?", "question"), ("как си днес, Оникс?", "question"))
+    rows = events(client, auth_header, "Колко ще ми излезе BMW X5 от САЩ за 12 000 $? И също как си днес, Оникс?")
+    statuses = [row["status"] for row in rows if "status" in row]
+    assert statuses.count("Смятам вноса") == 1 and len(calls) == 1
+    assert [row["plan"] for row in rows if "plan" in row][-1]["statuses"] == ["failed", "done"]
+    assert shown(rows) == "1. Сметката не се получи. 2. Добре съм."
 
 
 def test_car_and_price_in_different_parts_still_run_the_whole_message_calculator(client, auth_header, web, monkeypatch) -> None:
