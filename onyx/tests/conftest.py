@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
 import math
+import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,8 +11,10 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import bcrypt
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.errors import UniqueViolation
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -17,7 +22,9 @@ if str(ROOT) not in sys.path:
 
 from core.app import create_app
 from core.config import Settings
+from core.db import Database
 from core.memory.manager import MemoryManager
+from core.textmatch import stems
 from core.computer.session import ComputerRuntime, FakeDriver
 from core.voice.stt import SpeechToText, safe_audio_filename
 from core.voice.tts import TextToSpeech, silent_wav
@@ -37,13 +44,23 @@ def cosine(a: list[float], b: list[float]) -> float:
     return dot / (na * nb)
 
 
+def _starts(text: str, term: str) -> bool:
+    """Same as word_queries and word_patterns: a stem matches the start of a word, a number only itself."""
+    words = re.findall(r"\w+", text.lower())
+    return term in words if term.isdigit() else any(word.startswith(term) for word in words)
+
+
 class FakeDatabase:
+    """The tables in memory. Every search filters as the SQL in core/db.py and core/memory/tables.py does."""
+
     def __init__(self) -> None:
         self.sessions: dict[UUID, dict[str, Any]] = {}
         self.messages: list[dict[str, Any]] = []
         self.memories: list[dict[str, Any]] = []
-        self.preferences: dict[str, dict[str, Any]] = {}
-        self.projects: dict[str, dict[str, Any]] = {}
+        self.preferences: list[dict[str, Any]] = []
+        self.projects: list[dict[str, Any]] = []
+        self.project_files: list[dict[str, Any]] = []
+        self.project_chunks: list[dict[str, Any]] = []
         self.decisions: list[dict[str, Any]] = []
         self.tool_audit: list[dict[str, Any]] = []
         self.private_agents: set[str] = set()
@@ -66,12 +83,14 @@ class FakeDatabase:
         title: str | None = None,
         mode: str = "ops",
         agent_id: Any = None,
+        project_id: Any = None,
     ) -> dict[str, Any]:
         row = {
             "id": uuid4(),
             "title": title,
             "mode": mode,
             "agent_id": agent_id,
+            "project_id": project_id,
             "created_at": _now(),
             "updated_at": _now(),
         }
@@ -87,6 +106,7 @@ class FakeDatabase:
         role: str,
         content: str,
         model_used: str | None = None,
+        payload: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         row = {
             "id": uuid4(),
@@ -94,6 +114,8 @@ class FakeDatabase:
             "role": role,
             "content": content,
             "model_used": model_used,
+            # През JSON, както в базата: каквото не се записва там, не минава и тук.
+            "payload": json.loads(json.dumps(payload, ensure_ascii=False, default=str)) if payload else None,
             "created_at": _now(),
         }
         self.messages.append(row)
@@ -136,64 +158,227 @@ class FakeDatabase:
         agent_id: Any = None,
         isolated: bool = False,
     ) -> list[dict[str, Any]]:
+        words = stems(query)
         scored: list[dict[str, Any]] = []
-        query_l = query.lower()
         for item in self._visible(agent_id, isolated):
-            cosine_score = 0.0
-            if embedding is not None and item.get("embedding"):
-                cosine_score = cosine(embedding, item["embedding"])
-            keyword = 1.0 if query_l in item["content"].lower() else 0.0
-            # crude synonym boost used by tests
-            if "кафе" in item["content"].lower() and "кафе" in query_l:
-                keyword = 1.0
-            if "кафе" in item["content"].lower() and "сутрешно" in query_l:
-                cosine_score = max(cosine_score, 0.91)
-            score = 0.70 * cosine_score + 0.20 * (item["importance"] / 5.0) + 0.10 * keyword
+            near = cosine(embedding, item["embedding"]) if embedding is not None and item.get("embedding") else None
+            hits = sum(_starts(item["content"], word) for word in words) / max(len(words), 1)
+            if near is None and not hits and item["category"] != query.strip().lower():
+                continue
             row = {k: v for k, v in item.items() if k != "embedding"}
-            row["cosine"] = cosine_score
-            row["score"] = score
+            row["cosine"] = near or 0.0
+            row["score"] = 0.70 * (0.7 * hits if near is None else near) + 0.20 * (item["importance"] / 5.0) + 0.10 * bool(hits)
             scored.append(row)
         scored.sort(key=lambda row: row["score"], reverse=True)
         return scored[:limit]
 
-    def upsert_preference(self, key: str, value: str) -> None:
-        self.preferences[key] = {"key": key, "value": value, "updated_at": _now()}
+    def _pool(self, rows: list[dict[str, Any]], agent_id: Any, isolated: bool) -> list[dict[str, Any]]:
+        """Same rule as pool_scope in core/memory/tables.py."""
+        if agent_id and isolated:
+            return [row for row in rows if row.get("agent_id") == str(agent_id)]
+        return [row for row in rows if row.get("agent_id") not in self.private_agents]
 
-    def list_preferences(self) -> list[dict[str, Any]]:
-        return list(self.preferences.values())
+    def upsert_preference(self, key: str, value: str, agent_id: Any = None, isolated: bool = False) -> dict[str, Any]:
+        self.delete_preference(key, agent_id, isolated)
+        row = {"id": uuid4(), "agent_id": str(agent_id) if agent_id else None, "key": key, "value": value, "updated_at": _now()}
+        self.preferences.append(row)
+        return dict(row)
+
+    def list_preferences(self, agent_id: Any = None, isolated: bool = False) -> list[dict[str, Any]]:
+        return sorted((dict(row) for row in self._pool(self.preferences, agent_id, isolated)), key=lambda row: row["key"])
+
+    def delete_preference(self, key: str, agent_id: Any = None, isolated: bool = False) -> bool:
+        gone = [row for row in self._pool(self.preferences, agent_id, isolated) if row["key"] == key]
+        self.preferences = [row for row in self.preferences if row not in gone]
+        return bool(gone)
 
     def upsert_project(
         self,
         name: str,
-        status: str = "active",
+        status: str | None = None,
         summary: str | None = None,
         next_steps: str | None = None,
-    ) -> None:
-        self.projects[name] = {
-            "id": uuid4(),
-            "name": name,
-            "status": status,
-            "summary": summary,
-            "next_steps": next_steps,
-            "updated_at": _now(),
+        agent_id: Any = None,
+        isolated: bool = False,
+        instructions: str | None = None,
+    ) -> dict[str, Any]:
+        given = {"status": status, "summary": summary, "next_steps": next_steps, "instructions": instructions}
+        given = {key: value for key, value in given.items() if value is not None}
+        found = next((row for row in self._pool(self.projects, agent_id, isolated) if row["name"].lower() == name.lower()), None)
+        if found:
+            found.update(given, updated_at=_now())
+            return dict(found)
+        row = {
+            "id": uuid4(), "agent_id": str(agent_id) if agent_id else None, "name": name, "status": "active", "summary": None,
+            "next_steps": None, "instructions": None, "created_at": _now(), "updated_at": _now(), **given,
         }
+        self.projects.append(row)
+        return dict(row)
 
-    def list_projects(self) -> list[dict[str, Any]]:
-        return list(self.projects.values())
-
-    def add_decision(self, topic: str, decision: str, rationale: str | None = None) -> None:
-        self.decisions.append(
+    def list_projects(self, agent_id: Any = None, isolated: bool = False) -> list[dict[str, Any]]:
+        rows = sorted(self._pool(self.projects, agent_id, isolated), key=lambda row: row["updated_at"], reverse=True)
+        return [
             {
-                "id": uuid4(),
-                "topic": topic,
-                "decision": decision,
-                "rationale": rationale,
-                "created_at": _now(),
+                **row,
+                "files": sum(item["project_id"] == row["id"] for item in self.project_files),
+                "sessions": sum(str(item.get("project_id")) == str(row["id"]) for item in self.sessions.values()),
             }
-        )
+            for row in rows
+        ]
 
-    def list_decisions(self, limit: int = 50) -> list[dict[str, Any]]:
-        return self.decisions[:limit]
+    def get_project(self, project_id: Any, agent_id: Any = None, isolated: bool = False) -> dict[str, Any] | None:
+        return next((dict(row) for row in self._pool(self.projects, agent_id, isolated) if str(row["id"]) == str(project_id)), None)
+
+    def update_project(self, project_id: Any, patch: dict[str, Any]) -> dict[str, Any] | None:
+        row = next((row for row in self.projects if str(row["id"]) == str(project_id)), None)
+        if not row:
+            return None
+        if any(other is not row and (other["agent_id"], other["name"]) == (row["agent_id"], patch.get("name")) for other in self.projects):
+            raise UniqueViolation("projects_agent_name_idx")
+        row.update({key: patch[key] for key in ("name", "status", "summary", "next_steps", "instructions") if key in patch}, updated_at=_now())
+        return dict(row)
+
+    def delete_project(self, project_id: Any) -> bool:
+        before = len(self.projects)
+        self.projects = [row for row in self.projects if str(row["id"]) != str(project_id)]
+        self.project_files = [row for row in self.project_files if str(row["project_id"]) != str(project_id)]
+        self.project_chunks = [row for row in self.project_chunks if str(row["project_id"]) != str(project_id)]
+        for row in (*self.sessions.values(), *self.decisions):
+            if str(row.get("project_id")) == str(project_id):
+                row["project_id"] = None
+        return len(self.projects) < before
+
+    def add_decision(
+        self, topic: str, decision: str, rationale: str | None = None, agent_id: Any = None, project_id: Any = None
+    ) -> dict[str, Any]:
+        row = {
+            "id": uuid4(), "agent_id": str(agent_id) if agent_id else None, "project_id": project_id, "topic": topic,
+            "decision": decision, "rationale": rationale, "created_at": _now(),
+        }
+        self.decisions.append(row)
+        return dict(row)
+
+    def list_decisions(
+        self, limit: int = 50, agent_id: Any = None, isolated: bool = False, project_id: Any = None, terms: list[str] | None = None
+    ) -> list[dict[str, Any]]:
+        rows = []
+        for row in self._pool(self.decisions, agent_id, isolated):
+            text = " ".join(str(row[key]) for key in ("topic", "decision", "rationale") if row[key])
+            hits = sum(_starts(text, term) for term in terms or [])
+            if (project_id is None or str(row["project_id"]) == str(project_id)) and (hits or terms is None):
+                rows.append({**row, "hits": hits})
+        return sorted(rows, key=lambda row: (row["hits"], row["created_at"]), reverse=True)[:limit]
+
+    def delete_decision(self, decision_id: Any, agent_id: Any = None, isolated: bool = False) -> bool:
+        gone = [row for row in self._pool(self.decisions, agent_id, isolated) if str(row["id"]) == str(decision_id)]
+        self.decisions = [row for row in self.decisions if row not in gone]
+        return bool(gone)
+
+    def list_project_files(self, project_id: Any) -> list[dict[str, Any]]:
+        return [dict(row) for row in self.project_files if str(row["project_id"]) == str(project_id)]
+
+    def add_project_file(self, project_id: Any, path: str, title: str) -> dict[str, Any]:
+        row = next((row for row in self.project_files if str(row["project_id"]) == str(project_id) and row["path"] == path), None)
+        if not row:
+            row = {"id": uuid4(), "project_id": project_id, "path": path, "stamp": None, "added_at": _now()}
+            self.project_files.append(row)
+        row.update(title=title, state="reading", note=None)
+        return dict(row)
+
+    def set_project_file(self, file_id: Any, state: str, note: str | None = None, stamp: str | None = None) -> None:
+        for row in self.project_files:
+            if str(row["id"]) == str(file_id):
+                row.update(state=state, note=note, stamp=stamp)
+
+    def delete_project_file(self, project_id: Any, file_id: Any) -> bool:
+        gone = [row for row in self.project_files if (str(row["id"]), str(row["project_id"])) == (str(file_id), str(project_id))]
+        self.project_files = [row for row in self.project_files if row not in gone]
+        if gone:
+            self.project_chunks = [row for row in self.project_chunks if str(row["file_id"]) != str(file_id)]
+        return bool(gone)
+
+    def save_project_chunks(self, file_id: Any, project_id: Any, texts: list[str]) -> None:
+        self.project_chunks = [row for row in self.project_chunks if str(row["file_id"]) != str(file_id)]
+        if any(str(row["id"]) == str(file_id) for row in self.project_files):
+            self.project_chunks += [
+                {"id": uuid4(), "file_id": file_id, "project_id": project_id, "position": at, "content": text, "embedding": None}
+                for at, text in enumerate(texts, 1)
+            ]
+
+    def list_chunks_without_vector(self, limit: int = 100, file_id: Any = None) -> list[dict[str, Any]]:
+        rows = [row for row in self.project_chunks if row["embedding"] is None and (file_id is None or str(row["file_id"]) == str(file_id))]
+        return [{"id": row["id"], "content": row["content"]} for row in rows][:limit]
+
+    def search_project_chunks(
+        self, project_id: Any, terms: list[str], embedding: list[float] | None, limit: int = 4
+    ) -> list[dict[str, Any]]:
+        titles = {str(row["id"]): row["title"] for row in self.project_files}
+        rows = []
+        for row in self.project_chunks:
+            if str(row["project_id"]) != str(project_id):
+                continue
+            near = cosine(embedding, row["embedding"]) if embedding is not None and row["embedding"] else 0.0
+            words = sum(_starts(row["content"], term) for term in terms) / max(len(terms), 1)
+            if near > 0.4 or words:
+                rows.append({**row, "title": titles[str(row["file_id"])], "cosine": near, "words": words})
+        rows.sort(key=lambda row: (-(0.7 * row["cosine"] + 0.5 * row["words"]), row["position"]))
+        return rows[:limit]
+
+    def set_session_project(self, session_id: Any, project_id: Any) -> None:
+        self.sessions[session_id]["project_id"] = project_id
+
+    def get_session_summary(self, session_id: Any) -> dict[str, Any]:
+        row = self.sessions.get(session_id) or {}
+        return {"summary": row.get("summary") or "", "count": row.get("summary_count") or 0}
+
+    def set_session_summary(self, session_id: Any, summary: str, count: int) -> None:
+        self.sessions[session_id].update(summary=summary, summary_count=count)
+
+    def search_messages(
+        self,
+        query: str,
+        embedding: list[float] | None = None,
+        agent_id: Any = None,
+        include_unowned: bool = False,
+        exclude_session_id: Any = None,
+        limit: int = 10,
+        terms: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        phrase = query.strip().lower()
+        rows = []
+        for at, item in enumerate(self.messages):
+            session = self.sessions.get(item["session_id"])
+            if not session or item["role"] not in {"user", "assistant"} or str(item["session_id"]) == str(exclude_session_id):
+                continue
+            if str(session.get("agent_id")) != str(agent_id) and not (include_unowned and session.get("agent_id") is None):
+                continue
+            hits = sum(_starts(item["content"], term) for term in terms or [])
+            whole = len(phrase) > 2 and phrase in item["content"].lower()
+            near = cosine(embedding, item["embedding"]) if embedding is not None and item.get("embedding") else 0.0
+            if not (hits or whole or near > 0.55):
+                continue
+            same = [row for row in self.messages if row["session_id"] == item["session_id"]]
+            place = same.index(item)
+            around = same[place + 1 :] if item["role"] == "user" else same[:place][::-1]
+            wanted = "assistant" if item["role"] == "user" else "user"
+            other = next((row["content"] for row in around if row["role"] == wanted), None)
+            rows.append(
+                {key: item[key] for key in ("id", "session_id", "role", "content", "created_at")}
+                | {"title": session.get("title"), "hits": hits, "whole": whole, "cosine": near, "other": other, "_at": at}
+            )
+        rows.sort(key=lambda row: (row["whole"], row["hits"] + 2 * row["cosine"], row["_at"]), reverse=True)
+        return rows[:limit]
+
+    def list_without_vector(self, table: str, limit: int = 200) -> list[dict[str, Any]]:
+        if table == "project_chunks":
+            return self.list_chunks_without_vector(limit)
+        rows = self.memories if table == "memories" else [row for row in self.messages if row["role"] == "assistant"]
+        return [{"id": row["id"], "content": row["content"]} for row in rows if row.get("embedding") is None][:limit]
+
+    def set_vector(self, table: str, row_id: Any, embedding: list[float]) -> None:
+        for row in {"memories": self.memories, "messages": self.messages, "project_chunks": self.project_chunks}[table]:
+            if str(row["id"]) == str(row_id):
+                row["embedding"] = embedding
 
     def add_tool_audit(
         self,
@@ -232,11 +417,14 @@ class FakeDatabase:
     def list_own_memories(self, agent_id: Any, limit: int | None = None) -> list[dict[str, Any]]:
         return [item for item in self.memories if item.get("agent_id") == str(agent_id)][:limit]
 
-    def list_sessions(self, agent_id: Any, include_unowned: bool = False, limit: int = 50) -> list[dict[str, Any]]:
+    def list_sessions(
+        self, agent_id: Any, include_unowned: bool = False, limit: int = 50, project_id: Any = None
+    ) -> list[dict[str, Any]]:
         rows = [
             {**row, "messages": sum(item["session_id"] == row["id"] for item in self.messages)}
             for row in self.sessions.values()
-            if str(row.get("agent_id")) == str(agent_id) or (include_unowned and row.get("agent_id") is None)
+            if (str(row.get("agent_id")) == str(agent_id) or (include_unowned and row.get("agent_id") is None))
+            and (project_id is None or str(row.get("project_id")) == str(project_id))
         ]
         return sorted(rows, key=lambda row: row["updated_at"], reverse=True)[:limit]
 
@@ -267,7 +455,7 @@ class FakeDatabase:
 
     def list_recent_memories(self, since: Any) -> list[dict[str, Any]]:
         rows = []
-        for item in self.memories:
+        for item in self._visible(None, False):
             stamp = item.get("created_at") or item.get("updated_at")
             if stamp and stamp >= since:
                 rows.append(dict(item))
@@ -365,6 +553,38 @@ def settings(tmp_path: Path) -> Settings:
 @pytest.fixture
 def fake_db() -> FakeDatabase:
     return FakeDatabase()
+
+
+@pytest.fixture
+def pg_db(tmp_path: Path):
+    """The real Database in an empty database of its own.
+
+    ONYX_TEST_PG=postgresql://postgres@127.0.0.1:5432 names a server with pgvector where a test may create one.
+    """
+    server = os.environ.get("ONYX_TEST_PG", "").rstrip("/")
+    if not server:
+        pytest.skip("няма Postgres за проба (ONYX_TEST_PG)")
+    name = f"onyx_test_{uuid4().hex[:10]}"
+    with psycopg.connect(f"{server}/postgres", autocommit=True) as conn:
+        conn.execute(f"CREATE DATABASE {name}")
+    parts = psycopg.conninfo.conninfo_to_dict(server)
+    db = Database(
+        Settings(
+            postgres_user=str(parts.get("user") or "postgres"),
+            postgres_password=str(parts.get("password") or ""),
+            postgres_host=str(parts.get("host") or "127.0.0.1"),
+            postgres_port=int(parts.get("port") or 5432),
+            postgres_db=name,
+        )
+    )
+    try:
+        db.open()
+        db.apply_migrations()
+        yield db
+    finally:
+        db.close()
+        with psycopg.connect(f"{server}/postgres", autocommit=True) as conn:
+            conn.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
 
 
 @pytest.fixture
