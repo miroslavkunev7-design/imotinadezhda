@@ -28,6 +28,7 @@ TOOL_META: dict[str, dict[str, str]] = {
     "translate_document_pdf": {"category": "files", "risk": "medium"},
     "apply_letterhead_pdf": {"category": "files", "risk": "low"},
     "propose_skill_or_tool": {"category": "skills", "risk": "low"},
+    "render_visual_card": {"category": "studio", "risk": "low"},
 }
 
 RISKY_PATTERN = re.compile(

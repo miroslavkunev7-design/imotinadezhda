@@ -35,6 +35,7 @@ from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
 from core.permissions import PRESETS, PermissionStore
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, workspace_skills_dir
+from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
 from core.voice.stt import SpeechToText, VoiceError
@@ -83,6 +84,18 @@ class SkillProposalRequest(BaseModel):
     tool_name: str | None = None
     agent_id: UUID | None = None
     conversation_id: UUID | None = None
+
+
+class VisualCardCreateRequest(BaseModel):
+    topic: str = "Onyx план"
+    card_type: str = "composite"
+    conversation_id: UUID | None = None
+    payload: dict[str, Any] | None = None
+
+
+class VisualSubtaskRequest(BaseModel):
+    subtask_id: str = Field(min_length=1)
+    done: bool
 
 
 class AgentSettingsRequest(BaseModel):
@@ -195,6 +208,7 @@ def create_app(
     automation_engine = automation_engine or AutomationEngine(settings, automation_store, automation_runner)
     permissions = PermissionStore(db)
     proposals = ProposalStore(db)
+    visual_cards = VisualCardStore(db)
     tools = tools or ToolRegistry(
         settings,
         db=db,
@@ -204,9 +218,11 @@ def create_app(
         automation_engine=automation_engine,
         permissions=permissions,
         proposals=proposals,
+        visual_cards=visual_cards,
     )
     tools.permissions = permissions
     tools.proposals = proposals
+    tools.visual_cards = visual_cards
     automation_runner.tools = tools
     loop = loop or PlanActReflectLoop(llm, tools=tools)
     automation_runner.loop = loop
@@ -255,6 +271,7 @@ def create_app(
     app.state.watchdog = watchdog
     app.state.permissions = permissions
     app.state.proposals = proposals
+    app.state.visual_cards = visual_cards
     app.state.auth = auth
 
     def require_auth(
@@ -774,11 +791,53 @@ def create_app(
             entries.append({"name": child.name, "type": "dir" if child.is_dir() else "file"})
         return {"ok": True, "path": str(target.relative_to(root)), "entries": entries}
 
+    @app.get("/api/visual-cards", dependencies=[Depends(require_auth)])
+    async def list_visual_cards(conversation_id: str | None = None) -> dict[str, Any]:
+        return {"ok": True, "cards": [_jsonable_card(row) for row in visual_cards.list(conversation_id)]}
+
+    @app.get("/api/visual-cards/{card_id}", dependencies=[Depends(require_auth)])
+    async def get_visual_card(card_id: str) -> dict[str, Any]:
+        row = visual_cards.get(card_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="картата не е намерена")
+        return {"ok": True, "card": _jsonable_card(row)}
+
+    @app.post("/api/visual-cards", dependencies=[Depends(require_auth)])
+    async def create_visual_card(body: VisualCardCreateRequest) -> dict[str, Any]:
+        from core.visual_cards import build_card
+
+        try:
+            payload = body.payload or build_card(body.topic, body.card_type)
+            validate_card(payload)
+        except VisualCardError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        row = visual_cards.create(
+            payload,
+            conversation_id=str(body.conversation_id) if body.conversation_id else None,
+            topic=body.topic,
+        )
+        return {"ok": True, "card": _jsonable_card(row)}
+
+    @app.patch("/api/visual-cards/{card_id}/subtask", dependencies=[Depends(require_auth)])
+    async def patch_visual_subtask(card_id: str, body: VisualSubtaskRequest) -> dict[str, Any]:
+        row = visual_cards.get(card_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="картата не е намерена")
+        payload = dict(row.get("payload") or {})
+        try:
+            updated = toggle_subtask(payload, body.subtask_id, body.done)
+        except VisualCardError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        saved = visual_cards.save_payload(card_id, updated)
+        return {"ok": True, "card": _jsonable_card(saved or row)}
+
     @app.post("/api/chat", dependencies=[Depends(require_auth)])
     async def chat(body: ChatRequest) -> Any:
         return await _handle_chat(body)
 
     async def _handle_chat(body: ChatRequest) -> Any:
+        if body.message.strip().lower().startswith("/graphics-card"):
+            return await _graphics_card_chat(body)
         agent = None
         if body.agent_id:
             agent = agent_store.get_agent(str(body.agent_id))
@@ -875,7 +934,39 @@ def create_app(
             payload["skill_proposal"] = _jsonable(tools.last_proposal)
         return payload
 
+    async def _graphics_card_chat(body: ChatRequest) -> dict[str, Any]:
+        agent = agent_store.get_agent(str(body.agent_id)) if body.agent_id else agent_store.get_default()
+        session = _resolve_session(db, body, mode="ops", agent_id=(agent or {}).get("id"))
+        topic = body.message.strip()[len("/graphics-card") :].strip() or "Onyx план"
+        result = await tools.run(
+            "render_visual_card",
+            {"topic": topic, "card_type": "composite", "conversation_id": str(session["id"])},
+            agent_id=str(agent["id"]) if agent else None,
+        )
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=str(result.get("error") or "картата не беше създадена"))
+        card = result.get("result") or {}
+        reply = f"Готова е визуална карта за {topic}."
+        db.add_message(session["id"], "user", body.message)
+        db.add_message(session["id"], "assistant", reply)
+        return {
+            "ok": True,
+            "session_id": str(session["id"]),
+            "reply": reply,
+            "visual_card": _jsonable_card(card),
+            "route": "graphics-card",
+        }
+
     return app
+
+
+def _jsonable_card(row: dict[str, Any]) -> dict[str, Any]:
+    payload = row.get("payload")
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    out = _jsonable(row)
+    out["payload"] = payload
+    return out
 
 
 def _resolve_session(

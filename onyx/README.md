@@ -285,3 +285,17 @@ WeasyPrint изисква `libpango-1.0-0`, `libpangocairo-1.0-0`, `libgdk-pixbu
 Етикетът `Превод от <език>` е само на страница 1, navy `#164C86`. Шапка Тина 96 се слага с `with_letterhead=true` или «сложи шапка» и се маха с «махни шапка», без нов LLM превод.
 
 Не сливай Stage 10 и не пускай Stage 11 преди преглед от Миро.
+
+## Stage 12 — визуални карти и планове (Onyx 7.3)
+
+Stage 12 тръгва само от Stage 9 и добавя локални визуални карти в Studio. Няма chart CDN, външни API, n8n или Supabase.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/migrations/007_visual_cards.sql` | таблица `visual_cards` |
+| `onyx/core/visual_cards.py` | схеми, `/graphics-card`, отмятане на подзадачи |
+| `onyx/studio/src/VisualCard.tsx` | plan, KPI, donut, diagram, composite |
+
+В чата: `/graphics-card тема`. Картите остават след reload. Подзадачите се отмятат с PATCH. Екранът `Карти / Планове` ги показва отново.
+
+Не сливай Stage 12 и чакай преглед от Миро.
