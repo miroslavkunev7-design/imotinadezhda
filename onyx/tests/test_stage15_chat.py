@@ -3,12 +3,13 @@
 import asyncio
 import json
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from core.brain import StreamFilter, clean_reply, research_query, sounds_unsure
-from core.cognitive.turn import TurnRequest, build_messages
+from core.cognitive.turn import DATA_MARK, TurnRequest, _asked, build_messages
 from core.domain.import_intent import import_arguments
 from core.llm import MATERIAL, cjk_wanted, strip_cjk
 from core.memory.manager import worth_remembering
@@ -400,6 +401,15 @@ def test_a_sound_answer_gets_no_logic_block(client, auth_header, web, monkeypatc
     Script(client.app.state.llm, monkeypatch, "Има тристаен за 78 000 € с гараж.")
     reply = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.")["reply"]
     assert reply == "Има тристаен за 78 000 € с гараж."
+
+
+def test_the_input_data_of_a_routine_states_no_condition(client, monkeypatch) -> None:
+    turn = SimpleNamespace(history=[{"role": "user", "content": f"Обобщи обявата.\n\n{DATA_MARK}\nТърся до 80 000 евро, с гараж."}, {"role": "assistant", "content": "Добре."}])
+    assert _asked(turn) == ["Обобщи обявата.\n\n"]
+    state = client.app.state
+    Script(state.llm, monkeypatch, "Двустаен за 85 000 €, няма гараж.")
+    reply = client.portal.call(lambda: state.engine.run_task(None, "Обобщи обявата.", data="Търся до 80 000 евро, с гараж."))
+    assert reply == "Двустаен за 85 000 €, няма гараж."
 
 
 def test_deep_reflection_sees_the_logical_problems_of_the_draft(client, auth_header, web, monkeypatch) -> None:

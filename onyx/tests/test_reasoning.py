@@ -1,10 +1,12 @@
 """Logical reasoning: the person's conditions are read from Bulgarian text, the answer is checked against them and against itself."""
 
+import time
 from datetime import date
 
 import pytest
 
 from core.reasoning import Constraint, check, constraints, contradictions, logic_block, review, reviewer
+from core.textmatch import evidence_numbers, wrong_total
 
 TODAY = date(2026, 1, 10)
 
@@ -119,15 +121,15 @@ def test_fewer_rooms_and_less_area_than_required() -> None:
 
 def test_a_date_after_the_deadline_and_a_missing_required_feature() -> None:
     limits = constraints("с гараж, до 15 март", today=TODAY)
-    found = check("Ще е готов на 20 април. Имотът няма гараж, но има паркомясто.", limits)
+    found = check("Ще е готов на 20 април. Имотът няма гараж, но има паркомясто.", limits, today=TODAY)
     assert found == ["20 април е след срока (до 15 март)", "в отговора няма гараж, а това е задължително условие (гараж)"]
-    assert check("Готов е на 1 март, с гараж.", limits) == []
+    assert check("Готов е на 1 март, с гараж.", limits, today=TODAY) == []
 
 
 def test_a_clean_answer_gives_nothing() -> None:
     limits = constraints("Търся тристаен до 80 000 евро, над 60 кв.м, с гараж, до 15 март.", today=TODAY)
     answer = "Тристаен за 78 000 €, 72 кв.м, с гараж и асансьор, нанасяне на 1 март. Построен през 2015 г., данък 3% = 2 340 €."
-    assert check(answer, limits) == [] and contradictions(answer) == [] and review(answer, limits) == []
+    assert check(answer, limits, today=TODAY) == [] and contradictions(answer) == [] and review(answer, limits, today=TODAY) == []
     assert logic_block([]) == ""
 
 
@@ -187,3 +189,132 @@ def test_reviewer_reads_the_history_once_and_checks_every_draft() -> None:
     judge = reviewer("А двустаен?", ["Бюджетът ми е до 60 000 евро"])
     assert judge("Има един за 65 000 €.") == ["65 000 € е над посочения бюджет (Бюджетът ми е до 60 000 евро)"]
     assert judge("Има един за 55 000 €.") == []
+
+
+# ----------------------------------------------------------------- the review findings, one regression each
+
+
+def test_a_numbered_list_of_offers_is_checked_one_offer_at_a_time() -> None:
+    limits = constraints("Търся апартамент до 80 000 евро с гараж.")
+    wrong = ("цената се среща два пъти с различни стойности", "веднъж пише, че има гараж, и веднъж, че няма", "в отговора няма гараж, а това е задължително условие")
+    for answer in (
+        "1. Двустаен в центъра: цената е 72 000 €, има гараж.\n2. Тристаен в Бичкиня: цената е 95 000 €, няма гараж.",
+        "Обява 1: двустаен, цената е 72 000 €, има гараж. Обява 2: тристаен, цената е 95 000 €, няма гараж.",
+        "- Двустаен: цената е 72 000 €, има гараж.\n- Тристаен: цената е 95 000 €, няма гараж.",
+    ):
+        found = review(answer, limits)
+        assert found == ["95 000 € е над посочения бюджет (до 80 000 евро)"], answer
+        assert not any(phrase in line for line in found for phrase in wrong)
+    # Един имот, който сам си противоречи, се вижда и в списък.
+    assert contradictions("1. Двустаен: цената е 72 000 €, има гараж, но няма гараж.\n2. Тристаен: цената е 95 000 €.") == [
+        "веднъж пише, че има гараж, и веднъж, че няма"
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Колко струва апартамент с гараж в Габрово?",
+        "Какво да правя с гаража?",
+        "Търся работа в Габрово и гараж за колата",
+        "В сградата не трябва да има гараж",
+    ],
+)
+def test_a_bare_with_or_and_before_a_feature_is_no_condition(text: str) -> None:
+    assert constraints(text) == []
+
+
+def test_a_price_question_gets_an_honest_answer_about_both_variants() -> None:
+    limits = constraints("Колко струва апартамент с гараж в Габрово?", ["Търся апартамент с гараж до 80 000 евро"])
+    assert review("Апартамент без гараж струва около 70 000 €, с гараж около 80 000 €", limits) == []
+    assert kinds(constraints("Търся апартамент с гараж и асансьор. Трябва да има мазе.")) == {"feature:гараж": "гараж", "feature:асансьор": "асансьор", "feature:мазе": "мазе"}
+
+
+def test_balcony_and_terrace_garden_and_yard_are_different_features() -> None:
+    limits = constraints("Търся с тераса")
+    found = review("Има балкон, но без тераса", limits)
+    assert found == ["в отговора няма тераса, а това е задължително условие (тераса)"]
+    assert "веднъж пише, че има тераса, и веднъж, че няма" not in found
+    assert contradictions("Има двор, но няма градина") == []
+    assert contradictions("Апартаментът е без гараж. Цената с гараж би била 90 000 €.") == []
+    assert contradictions("Апартаментът има тераса. Апартаментът няма тераса.") == ["веднъж пише, че има тераса, и веднъж, че няма"]
+
+
+@pytest.mark.parametrize("answer", ["Тристаен 72 кв.м, от които 12 кв.м тераса", "Тристаен 72 кв.м. Има и 6 кв.м мазе", "Терасата е 12 кв.м, а апартаментът е 72 кв.м"])
+def test_a_part_named_after_its_area_is_not_the_living_area(answer: str) -> None:
+    found = check(answer, constraints("над 60 кв.м"))
+    assert found == [] and "посочени са 12 кв.м, а условието е над 60 кв.м" not in found
+
+
+def test_a_percentage_or_an_hour_is_not_a_date() -> None:
+    limits = constraints("до 15 март", today=TODAY)
+    assert check("Лихвата е 2.5% годишно", limits, today=TODAY) == []
+    assert "2.5 е след срока (до 15 март)" not in check("Лихвата е 2.5 % годишно", limits, today=TODAY)
+    assert check("Оглед в 10.12 ч.", limits, today=TODAY) == []
+    assert constraints("лихва до 3.5%", today=TODAY) == [] and constraints("кредит с лихва до 3.5", today=TODAY) == []
+    assert check("Нанасяне на 20.04.", limits, today=TODAY) == ["20.04 е след срока (до 15 март)"]
+
+
+def test_a_date_in_the_answer_is_resolved_like_the_person_means_it() -> None:
+    today = date(2026, 12, 22)
+    limits = constraints("до 15 март", today=today)
+    assert [item.value for item in limits] == [date(2027, 3, 15)]
+    assert check("Обявата е публикувана на 20 декември", limits, today=today) == []
+    assert check("Построен е на 20 декември 2025 г.", limits, today=today) == []
+    assert check("Ще е готов на 20 април", limits, today=today) == ["20 април е след срока (до 15 март)"]
+    assert check("Нанасяне на 1 март.", limits, today=today) == []
+
+
+def test_only_the_largest_room_count_in_a_sentence_is_the_property() -> None:
+    limits = constraints("поне 3 стаи")
+    found = check("Тристаен с 2 спални и 1 стая за гости, 85 кв.м", limits)
+    assert found == [] and "посочен е имот с 1 стаи (1 стая), а условието е поне 3 стаи" not in found
+    assert check("Гарсониера с 1 стая.", limits) == ["посочен е имот с 1 стая (Гарсониера), а условието е поне 3 стаи"]
+    assert check("Двустаен, 2 стаи.", limits) == ["посочен е имот с 2 стаи (Двустаен), а условието е поне 3 стаи"]
+
+
+def test_an_old_budget_does_not_judge_a_general_price_question() -> None:
+    history = ["Търся апартамент до 80 000 евро"]
+    found = review("Средно около 120 000 €", constraints("А колко струва средно къща в Габрово?", history))
+    assert found == [] and "120 000 € е над посочения бюджет" not in found
+    assert review("Средната цена на тристаен в Габрово е 95 000 €, но има и оферти под 80 000 €", constraints("Какво предлагаш?", history)) == []
+    assert review("Намерих двустаен за 95 000 €", constraints("Какво предлагаш?", history)) == ["95 000 € е над посочения бюджет (до 80 000 евро)"]
+
+
+def test_a_budget_is_forgotten_when_the_talk_moves_to_another_object() -> None:
+    history = ["Търся апартамент до 80 000 евро, поне 3 стаи"]
+    assert constraints("Покажи ми къщи в Габрово", history) == []
+    assert kinds(constraints("Или къща?", history))["budget"] == 80000
+    assert kinds(constraints("А в центъра?", history))["budget"] == 80000
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["Цената беше 90 000 €, сега цената е 80 000 €", "Цената е 80 000 €. С гаража цената става 90 000 €.", "Построена 2010, завършена 2012"],
+)
+def test_a_changed_price_or_a_finishing_year_is_no_contradiction(answer: str) -> None:
+    found = contradictions(answer)
+    assert found == [] and not any("се среща два пъти" in line for line in found)
+
+
+def test_several_budget_amounts_in_one_message() -> None:
+    [budget] = constraints("Разполагам с 50 000 евро и кредит до 40 000 евро")
+    assert budget.value == 90000 and budget.text == "Разполагам с 50 000 евро и до 40 000 евро"
+    assert review("Общо 90 000 € са достатъчни за двустаен за 85 000 €", [budget]) == []
+    [budget] = constraints("до 80 000 евро, а в краен случай до 90 000 евро")
+    assert budget.value == 90000
+    found = kinds(constraints("до 80 000 евро за покупка или наем до 500 евро на месец"))
+    assert found["budget"] in {80000, 500}
+    assert {item.period for item in constraints("до 80 000 евро за покупка или наем до 500 евро на месец")} == {"", "месец"}
+
+
+def test_a_long_list_of_numbers_is_checked_in_linear_time() -> None:
+    line = ",".join(str(number) for number in range(1, 3001))
+    started = time.perf_counter()
+    assert wrong_total(line) is None
+    assert evidence_numbers("1 300,50 € и 1.300.000 € и 1,5 хил. евро") >= {"1300.5", "1300000", "1.5"}
+    limits = constraints("Търся апартамент до 80 000 евро, с гараж, поне 3 стаи, над 60 кв.м, до 15 март.", today=TODAY)
+    assert review(line, limits, today=TODAY) == []
+    answer = "\n".join(f"{index}. Тристаен в центъра: цената е 7{index % 9} 000 €, има гараж, 65 кв.м, готов на 1 март." for index in range(1, 301))
+    assert review(answer, limits, today=TODAY) == []
+    assert time.perf_counter() - started < 0.2
