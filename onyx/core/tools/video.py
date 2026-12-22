@@ -221,7 +221,7 @@ def analyze_video(
     frames_wanted = max(MIN_FRAMES, min(int(max_frames or DEFAULT_FRAMES), MAX_FRAMES))
     gap = float(interval or 2.0)
     if gap <= 0:
-        raise VideoError("interval трябва да е положително число")
+        raise VideoError("кадрите се гледат през положителен брой секунди")
 
     meta = probe_video(settings, source, runner=probe_runner)
     duration = float(meta.get("duration") or 0)

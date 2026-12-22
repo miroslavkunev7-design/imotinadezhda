@@ -329,9 +329,10 @@ def test_an_upload_starts_only_the_routine_of_its_agent(live) -> None:
     time.sleep(0.5)
     [(owner, data)] = asked
     assert owner == anna and json.loads(data) == {"file": "inbox/оферта.txt", "bytes": len("Цена 90 000 евро".encode()), "text": "Цена 90 000 евро"}
-    run = live.app.state.tools
-    read = live.portal.call(lambda: run.run("documents", {"action": "list"}, agent_id=anna))
-    assert read["ok"]
+    live.post(f"/api/files/upload?agent_id={anna}&folder=inbox", files={"file": ("цени.csv", "град,цена\nСофия,90000\n", "text/csv")})
+    tools = live.app.state.tools
+    read = live.portal.call(lambda: tools.run("documents", {"action": "read", "path": "inbox/цени.csv"}, agent_id=anna))
+    assert read["ok"] and read["result"]["rows"][1] == ["София", "90000"]
     assert live.get(f"/api/files/list?agent_id={boris}&path=inbox").json()["entries"] == []
 
 

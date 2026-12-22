@@ -227,7 +227,8 @@ def brief(item: dict[str, Any]) -> dict[str, Any]:
             for key, value in result.items()
             if key not in {"steps", "screenshot", "command", "workdir", "opened"}
         }
-    return {"tool": item.get("tool"), "ok": item.get("ok"), "result": result, "error": item.get("error")}
+    short = {"tool": item.get("tool"), "ok": item.get("ok"), "result": result, "error": item.get("error")}
+    return short | ({"hint": item["hint"]} if item.get("hint") else {})
 
 
 def results_text(items: list[dict[str, Any]], room: int = TOOL_CHARS) -> str:

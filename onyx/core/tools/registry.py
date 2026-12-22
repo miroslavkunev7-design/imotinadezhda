@@ -22,6 +22,7 @@ from core.tools.coding import analyze_data, compute_math, debug_code, execute_co
 from core.tools.documents import edit_document, read_document, write_report
 from core.tools.file_convert import convert_file
 from core.tools.images import edit_image, generate_image
+from core.tools.arguments import check, signature
 from core.tools.ocr import extract_ocr
 from core.tools.screen_vision import understand_screen
 from core.tools.video import analyze_video
@@ -84,7 +85,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "action": {"type": "string", "enum": ["read", "write"]},
                 "path": {"type": "string"},
                 "filename": {"type": "string"},
-                "kind": {"type": "string"},
+                "kind": {"type": "string", "enum": ["xlsx", "csv", "docx", "pdf"]},
                 "title": {"type": "string"},
                 "rows": {"type": "array"},
                 "paragraphs": {"type": "array"},
@@ -100,7 +101,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "required": ["path", "action"],
             "properties": {
                 "path": {"type": "string"},
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["replace", "add_row", "update_cell", "add_paragraph", "merge", "add_page"]},
                 "find": {"type": "string"},
                 "replace": {"type": "string"},
                 "paragraph": {"type": "string"},
@@ -151,7 +152,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "required": ["path", "action"],
             "properties": {
                 "path": {"type": "string"},
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["resize", "crop", "rotate", "text", "watermark", "brightness", "contrast", "filter", "convert"]},
                 "output_name": {"type": "string"},
                 "width": {"type": "integer"},
                 "height": {"type": "integer"},
@@ -160,8 +161,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "text": {"type": "string"},
                 "brightness": {"type": "number"},
                 "contrast": {"type": "number"},
-                "image_filter": {"type": "string"},
-                "fmt": {"type": "string"},
+                "image_filter": {"type": "string", "enum": ["sharpen", "blur", "contour", "detail"]},
+                "fmt": {"type": "string", "enum": ["png", "jpg", "webp"]},
             },
         },
     },
@@ -180,7 +181,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "extract_ocr": {
         "name": "extract_ocr",
-        "description": "Локален OCR: tesseract или vision модел чете текст от снимка, PDF или документ. Module 6 #39.",
+        "description": "Локален OCR: tesseract или vision модел чете текст от снимка, PDF или документ.",
         "timeout_seconds": 60,
         "parameters": {
             "type": "object",
@@ -193,28 +194,28 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "analyze_image": {
         "name": "analyze_image",
-        "description": "Локален vision анализ на PNG/JPG/WEBP: describe, objects, ocr_extract, real_estate_inspect, car_damage_inspect. Module 6 #38.",
+        "description": "Локален vision анализ на PNG/JPG/WEBP: describe, objects, ocr_extract, real_estate_inspect, car_damage_inspect.",
         "timeout_seconds": 120,
         "parameters": {
             "type": "object",
             "required": ["path"],
             "properties": {
                 "path": {"type": "string"},
-                "mode": {"type": "string"},
+                "mode": {"type": "string", "enum": ["describe", "objects", "ocr_extract", "real_estate_inspect", "car_damage_inspect"]},
                 "prompt": {"type": "string"},
             },
         },
     },
     "analyze_video": {
         "name": "analyze_video",
-        "description": "Локален видео анализ: кадри с ffmpeg, Whisper транскрипт и сцена по сцена обобщение. Module 6 #40.",
+        "description": "Локален видео анализ: кадри с ffmpeg, Whisper транскрипт и сцена по сцена обобщение.",
         "timeout_seconds": 300,
         "parameters": {
             "type": "object",
             "required": ["path"],
             "properties": {
                 "path": {"type": "string"},
-                "interval": {"type": "number"},
+                "interval": {"type": "number", "minimum": 0.2},
                 "max_frames": {"type": "integer"},
                 "transcribe": {"type": "boolean"},
             },
@@ -222,7 +223,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "understand_screen": {
         "name": "understand_screen",
-        "description": "Разбира екран от Компютър или качена снимка: бутони, форми, грешки, цени, следващи стъпки. Module 6 #41.",
+        "description": "Разбира екран от Компютър или качена снимка: бутони, форми, грешки, цени, следващи стъпки.",
         "timeout_seconds": 120,
         "parameters": {
             "type": "object",
@@ -281,7 +282,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "type": "object",
             "properties": {
                 "topic": {"type": "string"},
-                "card_type": {"type": "string"},
+                "card_type": {"type": "string", "enum": ["composite", "plan_accordion", "progress_kpi", "donut_chart", "diagram"]},
                 "conversation_id": {"type": "string"},
                 "payload": {"type": "object"},
             },
@@ -453,7 +454,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "required": ["path", "target"],
             "properties": {
                 "path": {"type": "string"},
-                "target": {"type": "string"},
+                "target": {"type": "string", "enum": ["pdf", "docx", "xlsx", "csv", "png", "jpg", "webp", "html", "md", "txt"]},
                 "output_name": {"type": "string"},
                 "page": {"type": "integer"},
             },
@@ -461,7 +462,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "generate_code": {
         "name": "generate_code",
-        "description": "Генерира код локално с coder/core модела. Module 4 #21.",
+        "description": "Генерира код локално с coder/core модела.",
         "timeout_seconds": 120,
         "parameters": {
             "type": "object",
@@ -475,7 +476,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "explain_code": {
         "name": "explain_code",
-        "description": "Обяснява подаден код на български. Module 4 #22.",
+        "description": "Обяснява подаден код на български.",
         "timeout_seconds": 120,
         "parameters": {
             "type": "object",
@@ -489,7 +490,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "debug_code": {
         "name": "debug_code",
-        "description": "Диагностицира грешка в код и предлага поправка. Module 4 #23.",
+        "description": "Диагностицира грешка в код и предлага поправка.",
         "timeout_seconds": 120,
         "parameters": {
             "type": "object",
@@ -504,7 +505,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "execute_code": {
         "name": "execute_code",
-        "description": "Изпълнява Python или Bash в изолирания sandbox. Module 4 #24.",
+        "description": "Изпълнява Python или Bash в изолирания sandbox.",
         "timeout_seconds": 30,
         "parameters": {
             "type": "object",
@@ -517,7 +518,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "analyze_data": {
         "name": "analyze_data",
-        "description": "Смята статистики и корелации върху локален CSV/JSON. Module 4 #25.",
+        "description": "Смята статистики и корелации върху локален CSV/JSON.",
         "timeout_seconds": 20,
         "parameters": {
             "type": "object",
@@ -527,7 +528,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "compute_math": {
         "name": "compute_math",
-        "description": "Смята математически израз без eval. Module 4 #26.",
+        "description": "Смята математически израз без eval.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -537,13 +538,13 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "codex": {
         "name": "codex",
-        "description": "Локален repo агент: workspace, търсене, четене, patch, git и тестове. Module 4 #27.",
+        "description": "Локален repo агент: workspace, търсене, четене, patch, git и тестове.",
         "timeout_seconds": 90,
         "parameters": {
             "type": "object",
             "required": ["action"],
             "properties": {
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["status", "open", "clone", "tree", "search", "read", "preview", "edit", "diff", "branch", "commit", "test", "reset"]},
                 "repo": {"type": "string"},
                 "source": {"type": "string"},
                 "path": {"type": "string"},
@@ -560,7 +561,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "render_dynamic_ui": {
         "name": "render_dynamic_ui",
-        "description": "Рендира безопасен JSON UI (карти, мрежи, табове, метрики). Module 5 #28.",
+        "description": "Рендира безопасен JSON UI (карти, мрежи, табове, метрики).",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -574,7 +575,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "render_interactive_card": {
         "name": "render_interactive_card",
-        "description": "Интерактивна карта с факти и действия. Module 5 #29.",
+        "description": "Интерактивна карта с факти и действия.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -583,7 +584,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "render_chart": {
         "name": "render_chart",
-        "description": "Локална графика bar/line/donut без CDN. Module 5 #30.",
+        "description": "Локална графика bar/line/donut без CDN.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -592,7 +593,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "render_form": {
         "name": "render_form",
-        "description": "Локална форма с полета за Studio. Module 5 #31.",
+        "description": "Локална форма с полета за Studio.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -601,7 +602,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "render_table": {
         "name": "render_table",
-        "description": "Интерактивна таблица с търсене, сортиране и CSV. Module 5 #32.",
+        "description": "Интерактивна таблица с търсене, сортиране и CSV.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -610,7 +611,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "render_map": {
         "name": "render_map",
-        "description": "Карта OpenStreetMap с маркери и маршрути, без API ключ. Module 5 #33.",
+        "description": "Карта OpenStreetMap с маркери и маршрути, без API ключ.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -619,7 +620,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "generate_web_app": {
         "name": "generate_web_app",
-        "description": "Локален HTML/CSS/JS преглед в sandbox iframe. Module 5 #34.",
+        "description": "Локален HTML/CSS/JS преглед в sandbox iframe.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -628,12 +629,12 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "manage_canvas": {
         "name": "manage_canvas",
-        "description": "Създава и редактира Canvas документи в SQLite на агента. Module 5 #35.",
+        "description": "Пише и редактира документи в Canvas: create, list, get, update, delete.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
             "properties": {
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["create", "list", "get", "update", "delete"]},
                 "id": {"type": "string"},
                 "title": {"type": "string"},
                 "content": {"type": "string"},
@@ -643,12 +644,13 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "manage_plugins": {
         "name": "manage_plugins",
-        "description": "Локални плъгини и MCP клиент: install/enable/disable/discover/call. Module 10 #62.",
+        "description": "Локални плъгини и MCP клиент: install/enable/disable/discover/call.",
         "timeout_seconds": 20,
         "parameters": {
             "type": "object",
+            "required": ["action"],
             "properties": {
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["list", "install", "enable", "disable", "uninstall", "discover", "call"]},
                 "plugin_id": {"type": "string"},
                 "tool": {"type": "string"},
                 "arguments": {"type": "object"},
@@ -658,14 +660,15 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "connector_action": {
         "name": "connector_action",
-        "description": "Нативни конектори Gmail/Calendar/Drive/Notion/Slack/GitHub. Module 10 #64.",
+        "description": "Нативни конектори Gmail/Calendar/Drive/Notion/Slack/GitHub.",
         "timeout_seconds": 20,
         "parameters": {
             "type": "object",
+            "required": ["action"],
             "properties": {
-                "action": {"type": "string"},
-                "provider": {"type": "string"},
-                "auth_type": {"type": "string"},
+                "action": {"type": "string", "enum": ["list", "connect", "disconnect", "test", "list_items", "create", "update"]},
+                "provider": {"type": "string", "enum": ["gmail", "google_calendar", "google_drive", "notion", "slack", "github"]},
+                "auth_type": {"type": "string", "enum": ["pat", "oauth2", "imap"]},
                 "token": {"type": "string"},
                 "credentials": {"type": "object"},
                 "arguments": {"type": "object"},
@@ -674,17 +677,20 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "sync_data": {
         "name": "sync_data",
-        "description": "Двупосочна синхронизация с конектори, cursor и конфликтни политики. Module 10 #66.",
+        "description": "Двупосочна синхронизация с конектори, cursor и конфликтни политики.",
         "timeout_seconds": 30,
         "parameters": {
             "type": "object",
+            "required": ["action"],
             "properties": {
-                "action": {"type": "string"},
-                "provider": {"type": "string"},
-                "policy": {"type": "string"},
+                "action": {"type": "string", "enum": ["status", "run", "preview", "configure", "put_local", "history", "conflicts", "resolve"]},
+                "provider": {"type": "string", "enum": ["gmail", "google_calendar", "google_drive", "notion", "slack", "github"]},
+                "policy": {"type": "string", "enum": ["newest_wins", "local_wins", "remote_wins", "manual_review"]},
                 "dry_run": {"type": "boolean"},
                 "title": {"type": "string"},
                 "body": {"type": "string"},
+                "id": {"type": "string"},
+                "winner": {"type": "string", "enum": ["local", "remote"]},
             },
         },
     },
@@ -693,6 +699,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
 
 # Търсенето и страниците минават през проучването (NEED_RESEARCH), а не през ръчно извикване.
 PROMPT_HIDDEN = {"web_search", "web_browse", "computer_navigate", "browse_platform"}
+# Калкулаторите и насрочването сами четат казаното и питат точно за липсващото.
+OWN_CHECK = {"calculate", "calculate_car_import", "create_automation"}
 IMPORT_ARGUMENTS = (
     "repair", "fta", "eur1", "margin_scheme", "platform", "currency", "buyer", "new_vehicle", "parts", "shipping",
     "pickup", "delivery", "insurance", "auction_fee", "technotest", "first_registration", "mileage_km",
@@ -703,6 +711,36 @@ IMPORT_NUMBERS = {
     "vehicle_age_years", "power_kw", "port", "broker", "kat", "eco",
 }
 MAX_AMOUNT = 1e12
+_PICTURE = r"снимк|изображ|картин|фото|рисун|нарису|скан|скрийн|\bocr\b|\.(?:png|jpe?g|webp)"
+_CODE = r"\bкод\w*|python|пайтън|bash|javascript|html|скрипт|програмир|функци|\bsql\b|\bбъг"
+# Специалните инструменти се описват само когато думите на човека са за тях. Всички са достъпни и иначе.
+RARE: dict[str, str] = {
+    "code_sandbox": _CODE,
+    "generate_code": _CODE,
+    "explain_code": _CODE,
+    "debug_code": _CODE,
+    "execute_code": _CODE,
+    "codex": r"хранилищ|\bрепо|\brepo|\bgit|commit|къмит|branch|клон\w* на код|тестове",
+    "compute_math": r"израз|формул|уравнени|корен|синус|логарит|степен",
+    "analyze_data": r"csv|json|таблиц|данни|статистик|корелац|файл",
+    "edit_image": _PICTURE,
+    "generate_image": _PICTURE,
+    "extract_ocr": rf"{_PICTURE}|разчет|прочети|pdf",
+    "analyze_image": _PICTURE,
+    "analyze_video": r"видео|клип|запис|\.(?:mp4|mov|webm)",
+    "understand_screen": r"екран|скрийн|браузър|компютър",
+    "render_dynamic_ui": r"изглед|табло|панел|метрик|дашборд|dashboard",
+    "render_interactive_card": r"\bкарт",
+    "render_form": r"\bформ|анкет|въпросник",
+    "render_map": r"\bкарта|маршрут|местополож|на картата",
+    "generate_web_app": r"приложен|уеб|сайт|страниц|калкулатор|игра",
+    "manage_canvas": r"canvas|канвас|чернов|документ|бележк",
+    "manage_plugins": r"плъгин|добавк|plugin|\bmcp\b",
+    "connector_action": r"gmail|имейл|мейл|\bпоща|писм|календар|calendar|google drive|гугъл драйв|\bdrive\b|notion|slack|github|конектор|свържи",
+    "sync_data": r"синхрон|конфликт|свери|\bsync",
+    "edit_text": r"редактир|правопис|съкрат|преработ|стил|грешки",
+    "translate_text": r"прев[её]д|превод|превежд",
+}
 
 
 def _yes(value: Any) -> bool:
@@ -786,22 +824,50 @@ class ToolRegistry:
     def list_tools(self) -> list[dict[str, Any]]:
         return [dict(schema) for schema in TOOL_SCHEMAS.values()]
 
-    def tools_prompt(self, allowed: list[str] | None = None, excluded: set[str] | None = None) -> str:
+    def _offered(self, allowed: list[str] | None, excluded: set[str] | None, agent_id: str | None) -> list[str]:
+        """The tools this agent may use now. A forbidden one is not even described."""
+        permissions = getattr(self, "permissions", None)
         hidden = PROMPT_HIDDEN | (excluded or set())
-        rows = [
-            f"- {name}({', '.join(list(schema['parameters']['properties'])[:9])}): {schema['description']}"
-            for name, schema in TOOL_SCHEMAS.items()
-            if (not allowed or name in allowed) and name not in hidden
+        return [
+            name
+            for name in TOOL_SCHEMAS
+            if (not allowed or name in allowed)
+            and name not in hidden
+            and (permissions is None or permissions.get_policy(name, agent_id) != "blocked")
         ]
+
+    def rare_tools_prompt(
+        self, said: list[str], allowed: list[str] | None = None, excluded: set[str] | None = None, agent_id: str | None = None
+    ) -> str:
+        """The tools for special work, only when the person's words are about it.
+
+        They stand late in the prompt and not among the fixed rules, so the model does not read those from the start again.
+        """
+        if allowed:
+            return ""
+        text = "\n".join(said[-3:]).lower()
+        names = [name for name in self._offered(None, excluded, agent_id) if name in RARE and re.search(RARE[name], text)]
+        return "Още вътрешни инструменти за тази задача, по същите правила:\n" + "\n".join(_described(names)) if names else ""
+
+    def tools_prompt(
+        self,
+        allowed: list[str] | None = None,
+        excluded: set[str] | None = None,
+        agent_id: str | None = None,
+        everything: bool = True,
+    ) -> str:
+        """The rules and the everyday tools. With ``everything=False`` the rare ones are left to ``rare_tools_prompt``."""
+        names = [name for name in self._offered(allowed, excluded, agent_id) if allowed or everything or name not in RARE]
+        rows = _described(names)
         if not rows:
             return ""
-        names = {name for name in TOOL_SCHEMAS if (not allowed or name in allowed) and name not in hidden}
         lines = [
             "Вътрешни инструменти. Те са само за теб: не ги изброявай, не ги назовавай и не говори за тях.",
             *rows,
             "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос, точна сметка с числа), "
             "първият ред на отговора е само това, без друг текст:",
             'TOOL_CALL {"name":"...","arguments":{...}}',
+            "Знакът * е задължителен аргумент, | дели позволените стойности. Липсва ли нещо, попитай човека, не го измисляй.",
             "Резултатът се връща при теб и тогава отговаряш. За обикновен разговор не викаш инструмент.",
         ]
         if "apply_letterhead_pdf" in names:
@@ -834,6 +900,13 @@ class ToolRegistry:
             result = {"ok": False, "error": f"непознат инструмент: {tool}"}
             self._audit(tool or "unknown", args, result, decision="unknown", agent_id=agent)
             return result
+        blocked = not bypass_policy and self.permissions is not None and self.permissions.get_policy(tool, agent) == "blocked"
+        if not blocked and tool not in OWN_CHECK:
+            args, wrong, hint = check(TOOL_SCHEMAS[tool], args)
+            if wrong:
+                result = {"ok": False, "tool": tool, "error": wrong, "hint": hint}
+                self._audit(tool, args, result, decision="invalid", agent_id=agent)
+                return result
         if not bypass_policy and self.permissions is not None:
             decision = self._authorize(tool, args, agent, conversation_id, review)
             if decision is not None:
@@ -848,7 +921,7 @@ class ToolRegistry:
         except TimeoutError:
             result = {"ok": False, "tool": tool, "error": f"времето от {timeout} секунди изтече"}
         except Exception as exc:
-            result = {"ok": False, "tool": tool, "error": str(exc) or type(exc).__name__}
+            result = {"ok": False, "tool": tool, "error": _in_words(tool, exc)}
         self._audit(tool, args, result, decision="allow", agent_id=agent)
         return result
 
@@ -944,7 +1017,7 @@ class ToolRegistry:
                 settings,
                 filename=str(args.get("filename") or "report.xlsx"),
                 kind=str(args.get("kind") or "xlsx"),
-                title=str(args.get("title") or "Onyx report"),
+                title=str(args.get("title") or "Отчет"),
                 rows=args.get("rows"),
                 paragraphs=args.get("paragraphs"),
             )
@@ -1412,6 +1485,19 @@ def _written_by(line: str, agent_id: str) -> bool:
         return str(json.loads(line).get("agent_id")) == agent_id
     except (AttributeError, ValueError):
         return False
+
+
+def _in_words(tool: str, exc: Exception) -> str:
+    """Our own errors are in Bulgarian. A library's English one goes to the log, and the person reads that it failed."""
+    said = str(exc)
+    if re.search(r"[а-яА-Я]", said):
+        return said
+    logging.getLogger(__name__).warning("%s failed: %s: %s", tool, type(exc).__name__, said)
+    return "нещо се обърка при изпълнението. Опитай пак или дай друг файл или адрес"
+
+
+def _described(names: list[str]) -> list[str]:
+    return [f"- {signature(TOOL_SCHEMAS[name], plain=name in OWN_CHECK)}: {TOOL_SCHEMAS[name]['description']}" for name in names]
 
 
 def local_paths(value: Any, root: str) -> Any:

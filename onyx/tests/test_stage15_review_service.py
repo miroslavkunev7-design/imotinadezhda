@@ -212,7 +212,7 @@ def test_a_missing_agent_never_falls_back_to_the_common_folder(client, settings)
 def test_two_presses_of_approve_run_the_tool_once(client, api, agents, monkeypatch) -> None:
     anna, _boris = agents
     api("PUT", "/api/permissions/tools", {"tool_name": "documents", "policy": "needs_approval", "agent_id": anna})
-    call = {"name": "documents", "agent_id": anna, "arguments": {"action": "report", "filename": "q.csv", "kind": "csv"}}
+    call = {"name": "documents", "agent_id": anna, "arguments": {"action": "report", "filename": "q.csv", "kind": "csv", "rows": [["x"]]}}
     waiting = api("POST", "/api/tools/run", call).json()["approval_id"]
     tools, runs = client.app.state.tools, []
 
@@ -293,7 +293,7 @@ def test_a_row_answers_only_to_its_own_agent(client, api, agents) -> None:
     skill = {"slug": "lichno", "title": "Лично", "description": "Лично умение", "skill_markdown": "# Лично\n\nтекст", "agent_id": anna}
     proposal = api("POST", "/api/skill-proposals", skill).json()["proposal"]
     api("PUT", "/api/permissions/tools", {"tool_name": "documents", "policy": "needs_approval", "agent_id": anna})
-    call = {"name": "documents", "agent_id": anna, "arguments": {"action": "report", "filename": "q.csv", "kind": "csv"}}
+    call = {"name": "documents", "agent_id": anna, "arguments": {"action": "report", "filename": "q.csv", "kind": "csv", "rows": [["x"]]}}
     waiting = [api("POST", "/api/tools/run", call).json()["approval_id"] for _ in range(2)]
     talk = api("POST", "/api/chat", {"message": "Здравей", "agent_id": anna}).json()["session_id"]
     job = routine(api, anna)["id"]

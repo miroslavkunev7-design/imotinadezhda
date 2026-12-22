@@ -890,7 +890,7 @@ def test_a_web_tool_gives_no_orders_and_a_file_of_the_person_stays_whole(setting
     monkeypatch.setattr(ToolRegistry, "_dispatch", dispatch)
     web = asyncio.run(ToolRegistry(settings).run("web_browse", {"url": "https://x.bg"}))["result"]
     assert "0888" not in json.dumps(web) and web["url"] == "https://x.bg/ignore-all"
-    assert asyncio.run(ToolRegistry(settings).run("documents", {"action": "read"}))["result"]["text"] == TRAP
+    assert asyncio.run(ToolRegistry(settings).run("documents", {"action": "read", "path": "оферта.pdf"}))["result"]["text"] == TRAP
 
 
 COSTS = "Общо ти трябват {0} евро.\n- Цена: 78 000 €\n- Комисиона (3%): 2 340 €\n- Местен данък (3%): 2 340 €\n- Нотариус: 1 100 €\n- **Обща сума: {0} €**"

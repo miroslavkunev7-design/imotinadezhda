@@ -973,7 +973,7 @@ class ChatEngine:
             turn.history,
             mode=turn.mode,
             skills_block=skills_prompt(turn.skills) if turn.skills else "",
-            tools_block=self.tools.tools_prompt(turn.allowed, ROUTINE_BLOCKED if turn.routine else None),
+            tools_block=self.tools.tools_prompt(turn.allowed, ROUTINE_BLOCKED if turn.routine else None, turn.agent_id or None, everything=False),
             agent_prompt=agent_prompt(turn.agent),
             agent_name=str((turn.agent or {}).get("name") or "Onyx 7.3"),
             teachings_block=teachings_prompt(turn.teachings),
@@ -983,6 +983,9 @@ class ChatEngine:
             research=self.learner.enabled,
         )
         extra: list[str] = []
+        words = [text for text in (*_asked(turn), turn.order, turn.message) if text]
+        if rare := self.tools.rare_tools_prompt(words, turn.allowed, ROUTINE_BLOCKED if turn.routine else None, turn.agent_id or None):
+            extra.append(f"{MATERIAL} {rare}")
         material = Research(query=turn.message, pages=turn.pages)
         if material.pages:
             extra.append(pages_prompt(material, turn.message))

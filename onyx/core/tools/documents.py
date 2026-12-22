@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +74,19 @@ def read_document(settings: Settings, path: str) -> dict[str, Any]:
     raise DocumentError("поддържат се PDF, DOCX, XLSX и CSV")
 
 
+def _table(rows: Any) -> list[list[Any]]:
+    """Rows as lists. The model also writes them as objects, whose keys then become the first row."""
+    given = rows if isinstance(rows, list) else []
+    if given and all(isinstance(row, dict) for row in given):
+        head = list(dict.fromkeys(key for row in given for key in row))
+        return [head, *([_cell(row.get(key)) for key in head] for row in given)]
+    return [[_cell(value) for value in row] if isinstance(row, list | tuple) else [_cell(row)] for row in given]
+
+
+def _cell(value: Any) -> Any:
+    return json.dumps(value, ensure_ascii=False) if isinstance(value, dict | list) else value
+
+
 def write_report(
     settings: Settings,
     filename: str,
@@ -85,7 +99,10 @@ def write_report(
     paths["outputs"].mkdir(parents=True, exist_ok=True)
     target = resolve_inside(paths["outputs"], _safe_output_name(filename))
     kind_l = (kind or "").lower()
-    rows = rows or [["колона", "стойност"], ["пример", "1"]]
+    if kind_l in {"xlsx", "excel", "csv"}:
+        rows = _table(rows)
+        if not rows:
+            raise DocumentError("няма данни за таблицата. Кажи какви редове да има")
     paragraphs = paragraphs or [title]
 
     if kind_l in {"xlsx", "excel"}:
