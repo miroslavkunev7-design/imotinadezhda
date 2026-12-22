@@ -455,3 +455,27 @@ Stage 19 завършва Module 5: generative UI, карти, графики, �
 В чата: `/dynamic-ui`, `/interactive-card`, `/chart`, `/form`, `/table`, `/map`, `/web-app`, `/canvas`. API: `GET/POST /api/canvas`, `GET/PUT/DELETE /api/canvas/{id}`.
 
 Studio: `npm install leaflet` и rebuild. Картата ползва плочки на OpenStreetMap без ключ; без мрежа остава SVG схема.
+
+## Stage 20 — Module 6 изображения, видео и екран (Onyx 7.3)
+
+Stage 20 завършва Module 6: генериране и редакция на снимки, OCR, computer vision, video understanding и screen understanding. Всичко е локално: Ollama VLM, Pillow, ffmpeg и по желание Tesseract/Whisper. Няма външни vision API, n8n или облак.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/tools/images.py` | #36 generate_image, #37 edit_image |
+| `onyx/core/tools/vision.py` | #38 analyze_image през Ollama `/api/chat` |
+| `onyx/core/tools/ocr.py` | #39 extract_ocr |
+| `onyx/core/tools/video.py` | #40 analyze_video |
+| `onyx/core/tools/screen_vision.py` | #41 understand_screen |
+| `onyx/modelfiles/onyx-vision.Modelfile` | `onyx:vision` върху `qwen2.5vl:7b` |
+| Studio чат и Компютър | качване на снимка/видео и „Анализирай екрана“ |
+
+API: `POST /api/vision/analyze`, `/api/vision/video`, `/api/vision/screen`, `/api/vision/ocr`. В чата: `/vision`, `/video`, `/screen`, `/ocr`.
+
+```bash
+sudo bash onyx/scripts/stage20-vision-setup.sh
+# или на ръка:
+sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-bul
+ollama pull qwen2.5vl:7b
+ollama create onyx:vision -f onyx/modelfiles/onyx-vision.Modelfile
+```

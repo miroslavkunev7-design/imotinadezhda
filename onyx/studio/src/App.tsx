@@ -210,7 +210,7 @@ export default function App() {
         </Modal>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <header className="safe-top shrink-0 border-b border-white/10 bg-onyx-950">
           <div className="flex items-center gap-2 px-4 pt-2">
             <button
@@ -235,8 +235,8 @@ export default function App() {
               Настройки
             </button>
           </div>
-          <nav aria-label="Екрани" className="fade-right">
-            <div className="flex gap-2 overflow-x-auto py-2 pl-4 pr-8 [scrollbar-width:none]">
+          <nav aria-label="Екрани" className="fade-right min-w-0 overflow-x-hidden">
+            <div className="flex min-w-0 gap-2 overflow-x-auto py-2 pl-4 pr-8 [scrollbar-width:none]">
               {SCREENS.map((item) => (
                 <button
                   key={item.id}

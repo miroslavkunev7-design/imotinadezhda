@@ -22,6 +22,10 @@ from core.tools.coding import analyze_data, compute_math, debug_code, execute_co
 from core.tools.documents import edit_document, read_document, write_report
 from core.tools.file_convert import convert_file
 from core.tools.images import edit_image, generate_image
+from core.tools.ocr import extract_ocr
+from core.tools.screen_vision import understand_screen
+from core.tools.video import analyze_video
+from core.tools.vision import analyze_image
 from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pdf
 from core.tools.presentations import generate_presentation
 from core.tools.translate_edit import edit_text, translate_document, translate_text
@@ -171,6 +175,61 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "properties": {
                 "prompt": {"type": "string"},
                 "output_name": {"type": "string"},
+            },
+        },
+    },
+    "extract_ocr": {
+        "name": "extract_ocr",
+        "description": "Локален OCR: tesseract или vision модел чете текст от снимка, PDF или документ. Module 6 #39.",
+        "timeout_seconds": 60,
+        "parameters": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+                "path": {"type": "string"},
+                "prefer": {"type": "string"},
+            },
+        },
+    },
+    "analyze_image": {
+        "name": "analyze_image",
+        "description": "Локален vision анализ на PNG/JPG/WEBP: describe, objects, ocr_extract, real_estate_inspect, car_damage_inspect. Module 6 #38.",
+        "timeout_seconds": 120,
+        "parameters": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+                "path": {"type": "string"},
+                "mode": {"type": "string"},
+                "prompt": {"type": "string"},
+            },
+        },
+    },
+    "analyze_video": {
+        "name": "analyze_video",
+        "description": "Локален видео анализ: кадри с ffmpeg, Whisper транскрипт и сцена по сцена обобщение. Module 6 #40.",
+        "timeout_seconds": 300,
+        "parameters": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+                "path": {"type": "string"},
+                "interval": {"type": "number"},
+                "max_frames": {"type": "integer"},
+                "transcribe": {"type": "boolean"},
+            },
+        },
+    },
+    "understand_screen": {
+        "name": "understand_screen",
+        "description": "Разбира екран от Компютър или качена снимка: бутони, форми, грешки, цени, следващи стъпки. Module 6 #41.",
+        "timeout_seconds": 120,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "source": {"type": "string"},
+                "prompt": {"type": "string"},
             },
         },
     },
@@ -579,6 +638,9 @@ class ToolRegistry:
         canvas: Any | None = None,
         computer: Any | None = None,
         settings_for: Callable[[str | None], Settings] | None = None,
+        vision_runner: Any | None = None,
+        video_extractor: Any | None = None,
+        ocr_runner: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -593,6 +655,9 @@ class ToolRegistry:
         self.visual_cards = visual_cards
         self.canvas = canvas
         self.computer = computer
+        self.vision_runner = vision_runner
+        self.video_extractor = video_extractor
+        self.ocr_runner = ocr_runner
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
         # Routines write to the log from threads of their own.
@@ -847,6 +912,47 @@ class ToolRegistry:
                 prompt=str(args.get("prompt") or ""),
                 output_name=args.get("output_name"),
                 runner=self.image_runner,
+            )
+        if name == "extract_ocr":
+            return await asyncio.to_thread(
+                extract_ocr,
+                settings,
+                path=str(args.get("path") or ""),
+                vision_runner=self.vision_runner,
+                tesseract_runner=self.ocr_runner,
+                prefer=str(args.get("prefer") or "auto"),
+            )
+        if name == "analyze_image":
+            return await asyncio.to_thread(
+                analyze_image,
+                settings,
+                path=str(args.get("path") or ""),
+                mode=str(args.get("mode") or "describe"),
+                prompt=args.get("prompt"),
+                runner=self.vision_runner,
+            )
+        if name == "analyze_video":
+            frames = args.get("max_frames")
+            return await asyncio.to_thread(
+                analyze_video,
+                settings,
+                path=str(args.get("path") or ""),
+                interval=float(args.get("interval") or 2.0),
+                max_frames=int(frames) if frames not in (None, "") else 8,
+                transcribe=True if args.get("transcribe") is None else bool(args.get("transcribe")),
+                vision_runner=self.vision_runner,
+                extractor=self.video_extractor,
+            )
+        if name == "understand_screen":
+            return await asyncio.to_thread(
+                understand_screen,
+                settings,
+                path=args.get("path"),
+                source=str(args.get("source") or ("computer" if not args.get("path") else "upload")),
+                prompt=args.get("prompt"),
+                computer=self.computer,
+                agent_id=call.agent_id,
+                runner=self.vision_runner,
             )
         if name == "render_visual_card":
             return self._render_visual_card(args, call)

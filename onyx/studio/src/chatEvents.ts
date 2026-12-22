@@ -106,6 +106,8 @@ export function applyEvent(line: ChatLine, event: StreamEvent): Partial<ChatLine
   if (surface?.type) change.surface = surface as SurfaceRecord;
   const canvas = asRecord(event.canvas);
   if (canvas?.type === "canvas" || canvas?.document) change.canvas = canvas as SurfaceRecord;
+  const vision = asRecord(event.vision);
+  if (vision?.capability || vision?.summary) change.vision = vision as ChatLine["vision"];
   if (event.badge || event.teaching) change.taught = true;
   if (event.stopped) change.stopped = true;
   if (typeof event.error === "string" && event.error) change.error = bulgarian(event.error, "Отговорът прекъсна. Опитай пак.");

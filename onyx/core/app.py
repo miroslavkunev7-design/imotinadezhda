@@ -93,6 +93,34 @@ class FileConvertRequest(BaseModel):
     agent_id: UUID | None = None
 
 
+class VisionAnalyzeRequest(BaseModel):
+    path: str = Field(min_length=1)
+    mode: str = "describe"
+    prompt: str | None = None
+    agent_id: UUID | None = None
+
+
+class VisionVideoRequest(BaseModel):
+    path: str = Field(min_length=1)
+    interval: float = 2.0
+    max_frames: int = Field(default=8, ge=1, le=12)
+    transcribe: bool = True
+    agent_id: UUID | None = None
+
+
+class VisionScreenRequest(BaseModel):
+    path: str | None = None
+    source: str = "computer"
+    prompt: str | None = None
+    agent_id: UUID | None = None
+
+
+class VisionOcrRequest(BaseModel):
+    path: str = Field(min_length=1)
+    prefer: str = "auto"
+    agent_id: UUID | None = None
+
+
 class CodexOpenRequest(BaseModel):
     name: str = "repo"
     source: str | None = None
@@ -734,6 +762,65 @@ def create_app(
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, **result}
+
+    @app.get("/api/vision/status", dependencies=[Depends(require_auth)])
+    async def vision_status() -> dict[str, Any]:
+        from core.tools.vision import vision_status as read_vision_status
+
+        return await asyncio.to_thread(read_vision_status, settings)
+
+    @app.post("/api/vision/analyze", dependencies=[Depends(require_auth)])
+    async def vision_analyze(body: VisionAnalyzeRequest, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id or (str(body.agent_id) if body.agent_id else None))
+        result = await tools.run(
+            "analyze_image",
+            {"path": body.path, "mode": body.mode, "prompt": body.prompt},
+            agent_id=own,
+        )
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=str(result.get("error") or "анализът не успя"))
+        return {"ok": True, **(result.get("result") or {})}
+
+    @app.post("/api/vision/video", dependencies=[Depends(require_auth)])
+    async def vision_video(body: VisionVideoRequest, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id or (str(body.agent_id) if body.agent_id else None))
+        result = await tools.run(
+            "analyze_video",
+            {
+                "path": body.path,
+                "interval": body.interval,
+                "max_frames": body.max_frames,
+                "transcribe": body.transcribe,
+            },
+            agent_id=own,
+        )
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=str(result.get("error") or "видео анализът не успя"))
+        return {"ok": True, **(result.get("result") or {})}
+
+    @app.post("/api/vision/screen", dependencies=[Depends(require_auth)])
+    async def vision_screen(body: VisionScreenRequest, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id or (str(body.agent_id) if body.agent_id else None))
+        result = await tools.run(
+            "understand_screen",
+            {"path": body.path, "source": body.source, "prompt": body.prompt},
+            agent_id=own,
+        )
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=str(result.get("error") or "екранът не беше разбран"))
+        return {"ok": True, **(result.get("result") or {})}
+
+    @app.post("/api/vision/ocr", dependencies=[Depends(require_auth)])
+    async def vision_ocr(body: VisionOcrRequest, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id or (str(body.agent_id) if body.agent_id else None))
+        result = await tools.run(
+            "extract_ocr",
+            {"path": body.path, "prefer": body.prefer},
+            agent_id=own,
+        )
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=str(result.get("error") or "OCR не успя"))
+        return {"ok": True, **(result.get("result") or {})}
 
     def _codex_settings(agent_id: Any, body_agent: Any = None) -> Settings:
         return files_for(agent_id or (str(body_agent) if body_agent else None))

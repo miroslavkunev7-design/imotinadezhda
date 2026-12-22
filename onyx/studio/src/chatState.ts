@@ -55,7 +55,26 @@ export type ChatLine = {
   card?: VisualCardRecord;
   surface?: SurfaceRecord;
   canvas?: SurfaceRecord;
+  vision?: VisionRecord;
   taught?: boolean;
+};
+
+export type VisionRecord = {
+  capability?: number;
+  summary?: string;
+  thumbnail?: string;
+  path?: string;
+  mode?: string;
+  frames?: Array<{ path?: string; t?: number; summary?: string }>;
+  findings?: Record<string, unknown>;
+  buttons?: string[];
+  forms?: string[];
+  errors?: string[];
+  prices?: string[];
+  next_steps?: string[];
+  text?: string;
+  timeline?: string;
+  transcript?: string;
 };
 
 export type Conversation = {
