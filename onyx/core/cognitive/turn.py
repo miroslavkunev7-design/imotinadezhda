@@ -37,7 +37,7 @@ from core.auto_learn import (
     safe_title,
 )
 from core.brain import StreamFilter, clean_reply, now_line, research_query, sounds_unsure, system_prompt
-from core.claims import cite, disagreement_line, disagreements, loose_claims
+from core.claims import cite, disagreement_line, disagreements, fact_dispute, loose_claims
 from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
@@ -56,7 +56,19 @@ from core.cognitive.subtasks import (
     worth_checking,
 )
 from core.cognitive.webwork import URL as _URL
-from core.cognitive.webwork import browser_goal, browser_note, browser_reply, browser_stop, deep_asked, links_in, may_go_on, shown_sources, tool_pages
+from core.cognitive.webwork import (
+    browser_goal,
+    browser_note,
+    browser_reply,
+    browser_stop,
+    deep_asked,
+    learned_pages,
+    links_in,
+    may_go_on,
+    shown_sources,
+    tool_pages,
+    used_facts,
+)
 from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
@@ -1092,6 +1104,12 @@ class ChatEngine:
                 reply += f"\n\nНепотвърдено от източниците: {', '.join(loose)}. Провери тези числа, преди да разчиташ на тях."
             if split := disagreement_line(disagreements(turn.pages, turn.asked), body):
                 reply += f"\n\n{split}"
+        elif turn.learned and reply:
+            # Отговор от вече наученото: същите източници и същата честност, без ново търсене.
+            reply = body = cite(reply, learned_pages(turn.learned, reply))
+            disputes = [fact_dispute(fact) for _row, fact in used_facts(turn.learned, body)]
+            if split := disagreement_line([group for group in disputes if group], body):
+                reply += f"\n\n{split}"
         wrong = wrong_total(reply)
         if wrong:
             reply += f"\n\n**Проверка на сметката:** изброените суми правят общо {wrong[1]}, а не {wrong[0]}."
@@ -1161,8 +1179,8 @@ class ChatEngine:
         turn.result["tools_used"] = used
         if used:
             emit({"tools_used": used})
-        if turn.pages:
-            turn.result["sources"] = shown_sources(turn.pages, turn.reply)
+        if pages := turn.pages or learned_pages(turn.learned, turn.reply):
+            turn.result["sources"] = shown_sources(pages, turn.reply)
             emit({"sources": turn.result["sources"]})
         for item in turn.tool_results:
             payload = item.get("result") if item.get("ok") else None

@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from core.auto_learn import Page, Research, deep_wanted, page_from_tool, page_key
+from core.auto_learn import Page, Research, as_list, deep_wanted, host_of, page_from_tool, page_key
 from core.textmatch import evidence_numbers, similar, stems
 from core.tools.page_date import read_date
 
@@ -107,6 +107,35 @@ def tool_pages(results: Iterable[dict[str, Any]]) -> list[Page]:
         elif item.get("tool") in {"web_browse", "browse_platform", "computer_navigate"}:
             pages.append(page_from_tool("", payload))
     return [page for page in pages if page.url and page.text and not page.note]
+
+
+def used_facts(rows: list[dict[str, Any]], reply: str) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """The learned facts the answer really stands on: the row and the fact. The rest was only in the prompt."""
+    numbers, words = evidence_numbers(reply), stems(reply)
+    used = []
+    for row in rows:
+        for fact in as_list(row.get("facts_json")):
+            text = str(fact.get("text") or "")
+            given, about = evidence_numbers(text), {word for word in stems(text) if not word.isdigit()}
+            shared = len(about & words) / len(about) if about else 0
+            if (given & numbers and shared >= 0.3) or (not given and shared >= 0.6):
+                used.append((row, fact))
+    return used
+
+
+def learned_pages(rows: list[dict[str, Any]], reply: str) -> list[Page]:
+    """What was learned earlier, as the pages it came from, so the answer shows its sources without a new search."""
+    pages: dict[str, Page] = {}
+    for row, fact in used_facts(rows, reply):
+        for url in filter(None, (str(fact.get("url") or ""), *(fact.get("agrees") or []))):
+            title = str(row.get("source_title") or "") if url == row.get("source_url") else ""
+            published = str(fact.get("published") or "") if url == fact.get("url") else ""
+            page = pages.setdefault(url, Page(url=url, title=title or host_of(url), published=published))
+            page.text += f"{fact.get('text')}\n"
+        for item in fact.get("conflicts") or []:
+            # Сайтът, който казва друго, също се вижда под отговора: човекът може да го отвори и да прецени.
+            pages.setdefault(str(item["url"]), Page(url=str(item["url"]), title=host_of(str(item["url"])), text=str(item.get("value") or "")))
+    return list(pages.values())
 
 
 def shown_sources(pages: list[Page], reply: str) -> list[dict[str, Any]]:

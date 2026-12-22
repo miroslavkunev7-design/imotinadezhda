@@ -331,7 +331,7 @@ _CONTROLS_JS = """(limit) => {
     });
   }
   return {controls, forms: forms.map(({form}) => ({
-    method: (form.getAttribute('method') || 'get').toLowerCase(),
+    method: (form.getAttribute('method') || '').toLowerCase(),
     search: form.getAttribute('role') === 'search' || Boolean(form.querySelector('input[type=search]')),
     fields: [...form.elements].filter((el) => !/^(hidden|submit|button|reset|image|fieldset)$/.test(el.type || ''))
       .map((el) => ({type: (el.type || '').toLowerCase(), name: el.name || '', label: label(el)})).slice(0, 40),

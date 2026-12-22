@@ -66,7 +66,13 @@ export function addFiles(current: ChatFile[] | undefined, found: FoundFile[]): C
 
 export function sourcesFrom(value: unknown): Source[] | undefined {
   if (!Array.isArray(value)) return undefined;
-  return value.map(asRecord).flatMap((row) => (row?.url ? [{ url: String(row.url), title: String(row.title || "") }] : []));
+  return value.map(asRecord).flatMap((row) => {
+    if (!row?.url) return [];
+    const source: Source = { url: String(row.url), title: String(row.title || "") };
+    if (row.published) source.published = String(row.published);
+    if (row.excerpt) source.excerpt = true;
+    return [source];
+  });
 }
 
 function learnedFrom(value: unknown): LearnedNote[] | undefined {

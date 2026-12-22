@@ -305,6 +305,20 @@ def test_a_dispute_is_marked_in_what_is_learned_even_when_the_model_missed_it(se
     assert row["facts_json"][0]["agrees"] == ["https://b.bg/1"] and "conflicts" not in row["facts_json"][0] and row["confidence"] == 0.8
 
 
+def test_the_answers_to_two_questions_are_two_records_even_when_the_vectors_are_close(settings) -> None:
+    learner = make_learner(settings)
+
+    async def close(_text: str) -> list[float]:
+        return [1.0] + [0.0] * 1023
+
+    learner.embeddings.embed = close
+    texts = {"Нотариална такса при продажба": "Нотариалната такса при продажба е 0,75% върху цената", "Данък при покупка": "Местният данък при покупка е 3% от цената"}
+    for topic, text in texts.items():
+        learner.llm.payload = {"topic": topic, "summary": "", "facts": [{"text": text, "quote": text, "page": 1}]}
+        asyncio.run(learner.learn(AGENT_A, topic, [Page(url="https://a.bg/1", text=f"{text}.\n" * 3)]))
+    assert sorted(row["version"] for row in learner.store.list(AGENT_A)) == [1, 1]
+
+
 def test_a_check_reads_every_source_and_says_which_did_not_open(settings) -> None:
     both = conflict_payload()
     both["facts"].append({"text": "Таксата за оценка на имота е 200 евро", "quote": "Таксата за оценка на имота е 200 евро", "page": 2})
@@ -366,6 +380,25 @@ def test_the_answer_says_that_the_sources_differ_and_shows_their_dates(app, net:
     assert reply.endswith("Източниците се разминават: banka.test 2,40%, bankb.test 3,90%.")
     assert [source.get("published") for source in value(rows, "sources")] == ["2019-02-02", "2026-11-20"]
     assert "Източниците се разминават: banka.test 2,40%, bankb.test 3,90%" in brain.prompts[-1] and "02.02.2019 г., СТАРА" in brain.prompts[-1]
+
+
+@needs_chromium
+def test_an_answer_from_what_is_already_learned_keeps_its_sources_and_the_dispute(app, net: Internet, brain: Brain) -> None:
+    net.search = rates(net)
+    brain.facts = [("Лихвата по ипотечен кредит е 2,40%", "Лихвата по ипотечен кредит е 2,40%")]
+    brain.answers = ["Лихвата е 2,40% [1].", "Лихвата по ипотечен кредит е 2,40% [3].", "Здравей!"]
+    talk(app, "Колко е лихвата по ипотечни кредити в България?")
+    reply, rows = talk(app, "Колко е лихвата по ипотечни кредити в България?")
+    assert len(net.queries) == 1
+    assert reply == (
+        f"Лихвата по ипотечен кредит е 2,40% ([banka.test]({net.url('banka.test/a')})).\n\n"
+        "Източниците се разминават: banka.test 2,40%, bankb.test 3,90%."
+    )
+    assert value(rows, "sources") == [
+        {"title": "Банка А", "url": net.url("banka.test/a"), "published": "2019-02-02"}, {"title": "bankb.test", "url": net.url("bankb.test/b")},
+    ]
+    # Научено, което отговорът не ползва, не се показва като негов източник.
+    assert value(talk(app, "Разкажи ми виц за лихвата по ипотечни кредити")[1], "sources") is None
 
 
 # ------------------------------------------------------------- 19: documents behind a link

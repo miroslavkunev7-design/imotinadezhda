@@ -20,7 +20,7 @@ function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent
   const { busy, error, run } = useAction();
   const decide = (decision: "approve" | "deny") =>
     run(decision, async () => {
-      const data = await send<{ result?: { ok?: boolean; error?: string } }>(
+      const data = await send<{ result?: { ok?: boolean; error?: string; result?: { message?: string } | null } }>(
         forAgent(`/api/approvals/${item.id}/${decision}`, agent.id),
         "POST",
       );
@@ -30,7 +30,11 @@ function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent
       else if (data.result?.ok === false) {
         const why = withToolLabels(bulgarian(data.result.error, "Сървърът не каза защо."));
         onOutcome({ good: false, text: `${name} не успя. ${why}` });
-      } else onOutcome({ good: true, text: `${name} е изпълнено.` });
+      } else {
+        // What the site answered after a form was sent matters more than that the button was pressed.
+        const said = item.tool_name === "browser_task" ? bulgarian(data.result?.result?.message, "") : "";
+        onOutcome({ good: true, text: said || `${name} е изпълнено.` });
+      }
       await loadApprovals(agent.id);
     });
   return (

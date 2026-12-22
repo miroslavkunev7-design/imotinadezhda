@@ -240,6 +240,12 @@ def compare(left: str, right: str) -> str:
     return Claim(left).compare(Claim(right))
 
 
+def same_subject(left: str, right: str) -> bool:
+    """Whether two topics can be one. „Такса при продажба“ and „данък при покупка“ only sound alike to an embedding."""
+    one, two = Claim(left), Claim(right)
+    return bool(one.subject & two.subject) and all(not mine or not theirs or mine & theirs for mine, theirs in zip(one.kinds, two.kinds, strict=True))
+
+
 def sentences(text: str) -> list[str]:
     parts = re.split(r"\n+|(?<=[.!?…])\s+(?=[А-ЯA-Z„\"])", text or "")
     return [part.strip() for part in parts if 12 <= len(part.strip()) <= 400]
@@ -297,6 +303,19 @@ def disagreements(pages: list[Any], about: str) -> list[list[tuple[str, str]]]:
 
 def told_difference(group: list[tuple[str, str]]) -> str:
     return ", ".join(f"{host_of(url)} {value}" for url, value in group)
+
+
+def fact_dispute(fact: dict[str, Any]) -> list[tuple[str, str]]:
+    """A learned fact and the sites that say another number, in the form of ``disagreements``."""
+    mine = measures(str(fact.get("text") or ""))
+    group: list[tuple[str, str]] = []
+    for item in fact.get("conflicts") or []:
+        value = str(item.get("value") or "")
+        same = next((kind for kind in measures(value) if kind in mine), None)
+        if same:
+            group = group or [(str(fact.get("url") or ""), next(iter(mine[same].values())))]
+            group.append((str(item.get("url") or ""), value))
+    return group
 
 
 def disagreement_line(groups: list[list[tuple[str, str]]], reply: str) -> str:

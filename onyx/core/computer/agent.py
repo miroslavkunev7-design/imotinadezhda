@@ -109,6 +109,12 @@ def personal_form(form: dict[str, Any] | None) -> bool:
     )
 
 
+def _only_searches(form: dict[str, Any] | None) -> bool:
+    """A form that says nothing about its method may be sent by a script, so „Изпрати“ in it is not a search."""
+    fields = (form or {}).get("fields") or []
+    return bool(form) and (form.get("method") == "get" or form.get("search") or any(_is_search(f"{row.get('label')} {row.get('name')}") for row in fields))
+
+
 def waits_for_person(control: dict[str, Any], form: dict[str, Any] | None, pressed: bool = False) -> str:
     """Why pressing this needs the person's approval. Empty for ordinary reading, searching and moving around."""
     label = f"{control.get('label')} {control.get('name') if control.get('kind') == 'button' else ''}"
@@ -120,7 +126,7 @@ def waits_for_person(control: dict[str, Any], form: dict[str, Any] | None, press
         return ""
     if form and personal_form(form) and (pressed or control.get("submits") or _SENDING.search(label)):
         return "формата изпраща лични данни или съобщение"
-    if _SENDING.search(label) and not (form and form.get("method") == "get"):
+    if _SENDING.search(label) and not _only_searches(form):
         return "бутонът изпраща данни към сайта"
     return ""
 
@@ -209,7 +215,7 @@ class BrowserTask:
                 self.message = f"На страницата вече няма поле „{label}“. Не изпратих нищо."
                 return self.result()
             await self._put(control, str(value))
-        look = await self._look()
+        before = look = await self._look()
         control = _named(look, press, {"button", "link"}) if press else None
         if press and control is None:
             self.message = f"На страницата вече няма бутон „{press}“. Не изпратих нищо."
@@ -219,8 +225,14 @@ class BrowserTask:
         else:
             await self._act("press_key", {"key": "Enter"})
         self.done.append(f"натиснах „{press}“ с твоето одобрение" if press else "изпратих формата с твоето одобрение")
-        await self._look()
+        after = await self._look()
         self.finished = True
+        said = " ".join(best_passages(after.text, f"благодарим получено изпратено грешка невалиден {press}", 260).split())[:260]
+        if (after.url, after.text) == (before.url, before.text):
+            # Браузърът или сайтът може да не е приел формата: човекът трябва да го знае, а не да чуе „готово“.
+            self.message = f"Натиснах „{press or 'Enter'}“, но страницата остана същата. Възможно е сайтът да не е приел формата, провери я."
+        else:
+            self.message = f"Натиснах „{press or 'Enter'}“. Сайтът сега показва: {said or after.title or 'празна страница'}"
         return self.result()
 
     def ask_first(self, url: str, fill: dict[str, Any], press: str) -> dict[str, Any]:
@@ -307,7 +319,7 @@ class BrowserTask:
             return await self._open(earlier[-1])
         if action == "enter":
             control = self.last or {}
-            if reason := waits_for_person(control, self._form(look), pressed=True):
+            if reason := waits_for_person(control, self._form(look), pressed=True) or self._prepared(control):
                 return self._wait(look, "", reason)
             await self._act("press_key", {"key": "Enter"})
             self.done.append("натиснах Enter")
@@ -320,11 +332,15 @@ class BrowserTask:
             self.filled[str(control.get("label"))] = "отметнато"
             self.done.append(f"подготвих отметката „{control.get('label')}“")
             return True
-        if reason := waits_for_person(control, look.form_of(control)):
+        if reason := waits_for_person(control, look.form_of(control)) or self._prepared(control):
             return self._wait(look, str(control.get("label") or "бутона"), reason)
         await self._press(control)
         self.done.append(f"натиснах „{control.get('label')}“")
         return True
+
+    def _prepared(self, control: dict[str, Any]) -> str:
+        """Values were prepared but not written: any button now may send them, also outside of a real form."""
+        return "подготвени са лични данни за изпращане" if self.filled and control.get("kind") != "link" else ""
 
     def _form(self, look: Look) -> dict[str, Any] | None:
         same = _named(look, str((self.last or {}).get("label") or ""), {"field", "select"}) if self.last else None
@@ -352,7 +368,8 @@ class BrowserTask:
         if control.get("kind") == "select":
             text = _option(control, text)
         if control.get("kind") == "check":
-            await self._press(control)
+            if control.get("value") != "true":
+                await self._press(control)
             return
         await self._act("type_text", {"selector": f'[data-onyx="{control["n"]}"]', "label": control.get("label") or "полето", "text": text})
 
@@ -361,7 +378,7 @@ class BrowserTask:
 
     def _wait(self, look: Look, press: str, reason: str) -> bool:
         """The filled form and its button go to the approvals. Nothing was sent."""
-        arguments = {"goal": self.goal, "url": look.url, "fill": dict(self.filled), "press": press}
+        arguments = {"url": look.url, "fill": dict(self.filled), "press": press, "goal": self.goal}
         self.message = f"Спрях преди „{press or 'изпращането'}“ на {host_of(look.url)}: {reason}. Чака твоето одобрение и нищо не е изпратено."
         self.approval = self.queue(arguments, f"{reason[:1].upper()}{reason[1:]} на {host_of(look.url)}") if self.queue else None
         if self.approval is None:

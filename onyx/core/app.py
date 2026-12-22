@@ -57,6 +57,7 @@ from core.connectors import ConnectorError, ConnectorStore
 from core.data_sync import SyncEngine, SyncError
 from core.plugins import PluginError, PluginStore
 from core.teachings import TeachingStore
+from core.research import LEARN_SECONDS
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
 from core.voice.stt import SpeechToText, VoiceError
@@ -1105,10 +1106,12 @@ def create_app(
     @app.post("/api/agents/{agent_id}/learned/research", dependencies=[Depends(require_auth)])
     async def research_topic(agent_id: str, body: LearnRequest) -> dict[str, Any]:
         agent = need_agent(agent_id)
+        end = time.monotonic() + LEARN_SECONDS
         search = learner.deep_research if body.depth == "deep" else learner.research
         research = await search(agent_id, body.query, list(agent.get("allowed_tools") or []) or None)
         topics = by_query(research) if body.depth == "deep" else [(body.query, research.pages)]
-        outcomes = [await learner.learn(agent_id, topic, pages) for topic, pages in topics[:5] if pages]
+        # Прочетеното след крайния срок не се губи тихо: източниците се връщат, но нови записи не се правят.
+        outcomes = [await learner.learn(agent_id, topic, pages) for topic, pages in topics[:5] if pages and time.monotonic() < end]
         rows = {str(outcome["row"]["id"]): public_row(outcome["row"]) for outcome in outcomes if outcome}
         message = "Записано с източник и дата." if rows else research.message
         if research.pages and not rows:

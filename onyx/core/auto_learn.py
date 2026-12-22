@@ -20,7 +20,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from core.brain import describe_day
-from core.claims import EMPTY_WORDS, TURNS, compare, disagreements, host_of, mark_facts, same_names, told_difference
+from core.claims import EMPTY_WORDS, TURNS, compare, disagreements, host_of, mark_facts, same_names, same_subject, told_difference
 from core.claims import names as _names
 from core.claims import plain as _plain
 from core.claims import words as _words
@@ -472,7 +472,7 @@ def recheck_need(message: str) -> Need | None:
 
 def covers(question: str, row: dict[str, Any]) -> bool:
     """The row is about the same country, model and year as the question, not only about something close to it."""
-    facts = (str(fact.get("text") or "") for fact in _as_list(row.get("facts_json")))
+    facts = (str(fact.get("text") or "") for fact in as_list(row.get("facts_json")))
     known = " ".join([str(row.get("topic") or ""), str(row.get("summary") or ""), *facts])
     return _names(question) <= _words(known) and evidence_numbers(question) <= evidence_numbers(known)
 
@@ -573,12 +573,12 @@ def public_row(row: dict[str, Any]) -> dict[str, Any]:
         "topic_key": row["topic_key"],
         "topic": row.get("topic") or row["topic_key"].replace("-", " "),
         "summary": row["summary"],
-        "facts": _as_list(row.get("facts_json")),
+        "facts": as_list(row.get("facts_json")),
         "source_url": row["source_url"],
         "source_title": row.get("source_title") or host_of(row["source_url"]),
         "confidence": round(float(row.get("confidence") or 0), 2),
         "version": int(row.get("version") or 1),
-        "history": _as_list(row.get("history_json")),
+        "history": as_list(row.get("history_json")),
         "learned_at": stamp(row.get("learned_at")),
         "verified_at": stamp(row.get("verified_at")),
         "updated_at": stamp(row.get("updated_at")),
@@ -588,7 +588,7 @@ def public_row(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _as_list(value: Any) -> list[Any]:
+def as_list(value: Any) -> list[Any]:
     if isinstance(value, str):
         value = json.loads(value)
     return list(value or [])
@@ -621,7 +621,7 @@ def learned_prompt(rows: list[dict[str, Any]]) -> str:
         age = "ОСТАРЯЛО, кажи че трябва нова проверка" if is_stale(row) else "проверено"
         date = describe_day(row.get("verified_at") or row.get("updated_at"))
         lines.append(f"- {row.get('topic') or row['topic_key']} ({host_of(row['source_url'])}, {age} на {date}): {row['summary']}")
-        lines += [f"  • {_told(fact)}" for fact in _as_list(row.get("facts_json"))[:5]]
+        lines += [f"  • {_told(fact)}" for fact in as_list(row.get("facts_json"))[:5]]
     return "\n".join(lines)
 
 
@@ -846,7 +846,7 @@ def merge(current: dict[str, Any] | None, new: dict[str, Any], now: datetime) ->
     """The row to write and what happened. A changed topic keeps its old version in the history."""
     if current is None:
         return {**new, "version": 1, "history_json": [], "learned_at": now, "verified_at": now, "updated_at": now}, "new"
-    old_facts = _as_list(current.get("facts_json"))
+    old_facts = as_list(current.get("facts_json"))
     if _same_facts(old_facts, new["facts_json"]):
         facts = _confirmed(old_facts, new["facts_json"], now)
         return {
@@ -858,7 +858,7 @@ def merge(current: dict[str, Any] | None, new: dict[str, Any], now: datetime) ->
             **({"embedding": new["embedding"]} if new.get("embedding") is not None else {}),
         }, "confirmed"
     learned = current.get("updated_at")
-    history = _as_list(current.get("history_json"))
+    history = as_list(current.get("history_json"))
     history.append(
         {
             "version": int(current.get("version") or 1),
@@ -1124,7 +1124,7 @@ class AutoLearner:
         own = None
         for row in self.store.search(agent_id, vector, 3):
             other = str(row.get("topic") or "")
-            if numbers != evidence_numbers(other) or not same_names(topic, other):
+            if numbers != evidence_numbers(other) or not same_names(topic, other) or not same_subject(topic, other):
                 continue
             if float(row.get("cosine") or 0) >= SAME_TOPIC:
                 return str(row["topic_key"])
@@ -1146,7 +1146,7 @@ class AutoLearner:
         if row is None:
             return None
         main = str(row["source_url"])
-        facts = [{**fact, "url": str(fact.get("url") or main)} for fact in _as_list(row.get("facts_json"))]
+        facts = [{**fact, "url": str(fact.get("url") or main)} for fact in as_list(row.get("facts_json"))]
         urls = list(dict.fromkeys([main, *(fact["url"] for fact in facts)]))[:REFRESH_SOURCES]
         pages: list[Page] = []
         closed = {fact["url"]: "" for fact in facts if fact["url"] not in urls}

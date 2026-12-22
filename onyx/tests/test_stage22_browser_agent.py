@@ -104,6 +104,26 @@ def test_a_contact_form_waits_for_the_person_and_is_sent_only_once_approved(app,
     assert "Запитването е получено" in done["result"]["pages"][-1]["text"]
 
 
+def test_data_prepared_outside_a_form_waits_too_and_a_refused_form_is_told(app, net: Internet, brain: Brain) -> None:
+    net.pages["imoti.test/chat"] = (
+        "<title>Чат</title><p>Пиши на брокера, той отговаря в работно време.</p><label>Съобщение <input name=m></label>"
+        "<button onclick=\"document.title='изпратено'\">OK</button>"
+    )
+    brain.moves = [pick("поле", "Съобщение", "type", "Искам оглед утре"), pick("бутон", "OK")]
+    reply, _rows = talk(app, f"Отвори {net.url('imoti.test/chat')} и изпрати съобщение: искам оглед утре")
+    assert "Чака твоето одобрение" in reply
+    [waiting] = approvals(app)
+    # Одобреното е изпълнено, но страницата не е помръднала: това се казва.
+    done = app.post(f"/api/approvals/{waiting['id']}/approve", headers=HEADERS, json={}).json()["result"]
+    assert done["ok"] and "остана същата" in done["result"]["message"]
+
+    net.pages["imoti.test/chat"] = "<title>Чат</title><p>Чатът е затворен до понеделник, пиши ни тогава отново.</p>"
+    arguments = {**waiting["arguments"]}
+    row = app.app.state.permissions.queue_approval("browser_task", arguments, "needs_approval", "проверка", waiting["agent_id"])
+    failed = app.post(f"/api/approvals/{row['id']}/approve", headers=HEADERS, json={}).json()["result"]
+    assert not failed["ok"] and "вече няма поле „Съобщение“. Не изпратих нищо" in failed["error"]
+
+
 def test_missing_personal_data_is_asked_for_and_never_invented(app, net: Internet, brain: Brain) -> None:
     brain.moves = [pick("поле", "Имейл", "type", "ivan@gmail.com")]
     reply, _rows = talk(app, f"Отвори {net.url('imoti.test/kontakt')} и попълни формата за оглед")
@@ -187,6 +207,8 @@ def test_what_waits_and_what_does_not() -> None:
     assert waits_for_person({**button, "label": "OK"}, contact)
     assert waits_for_person({**button, "label": "Изпрати"}, None)
     assert waits_for_person({**button, "label": "Плати"}, search)
+    # Анкета без посочен начин на изпращане не е търсене.
+    assert waits_for_person({**button, "label": "Изпрати"}, {"method": "", "fields": [{"type": "radio", "name": "a", "label": "Да"}]})
     assert waits_for_person({"kind": "link", "href": "https://a.bg/buy", "label": "Купи сега"}, None)
     assert not waits_for_person({"kind": "link", "href": "https://a.bg/login", "label": "Вход"}, None)
     assert personal_field({"kind": "field", "type": "text", "label": "Вашето име", "name": ""})

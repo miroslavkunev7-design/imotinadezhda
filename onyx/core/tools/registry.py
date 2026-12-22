@@ -1215,7 +1215,11 @@ class ToolRegistry:
         fill = args.get("fill") if isinstance(args.get("fill"), dict) else {}
         if not call.approved:
             return task.ask_first(url, fill, str(args.get("press") or ""))
-        return await task.confirm(url, fill, str(args.get("press") or ""))
+        sent = await task.confirm(url, fill, str(args.get("press") or ""))
+        if not sent["finished"]:
+            # Одобреното не е станало: това е грешка, а не „изпълнено“.
+            raise RuntimeError(sent["message"] or "страницата не се отвори")
+        return sent
 
     def _calculate_car_import(self, args: dict[str, Any]) -> dict[str, Any]:
         from core.car_import import calculate_turnkey_import, format_breakdown_bg
