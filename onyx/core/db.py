@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -920,6 +921,122 @@ class Database:
                 (json.dumps(payload, ensure_ascii=False), card_id),
             ).fetchone()
         return dict(row) if row else None
+
+    def list_teachings(self, agent_id: str) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, agent_id, topic_key, title, content, version, history, created_at, updated_at
+                FROM agent_teachings
+                WHERE agent_id = %s
+                ORDER BY updated_at DESC
+                """,
+                (agent_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def upsert_teaching(self, agent_id: str, topic_key: str, title: str, content: str) -> dict[str, Any]:
+        current = None
+        with self.pool.connection() as conn:
+            current = conn.execute(
+                """
+                SELECT id, agent_id, topic_key, title, content, version, history, created_at, updated_at
+                FROM agent_teachings WHERE agent_id = %s AND topic_key = %s
+                """,
+                (agent_id, topic_key),
+            ).fetchone()
+        if current:
+            history = list(current.get("history") or [])
+            history.append(
+                {
+                    "version": current["version"],
+                    "content": current["content"],
+                    "archived_at": datetime.now(timezone.utc).isoformat(),
+                }
+            )
+            with self.pool.connection() as conn:
+                row = conn.execute(
+                    """
+                    UPDATE agent_teachings
+                    SET title = %s, content = %s, version = %s, history = %s::jsonb, updated_at = now()
+                    WHERE id = %s
+                    RETURNING id, agent_id, topic_key, title, content, version, history, created_at, updated_at
+                    """,
+                    (title, content, int(current["version"]) + 1, json.dumps(history, ensure_ascii=False), current["id"]),
+                ).fetchone()
+            result = dict(row)
+            result["upgraded"] = True
+            return result
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO agent_teachings (agent_id, topic_key, title, content)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id, agent_id, topic_key, title, content, version, history, created_at, updated_at
+                """,
+                (agent_id, topic_key, title, content),
+            ).fetchone()
+        result = dict(row)
+        result["upgraded"] = False
+        return result
+
+    def delete_teaching(self, agent_id: str, teaching_id: str) -> bool:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "DELETE FROM agent_teachings WHERE id = %s AND agent_id = %s RETURNING id",
+                (teaching_id, agent_id),
+            ).fetchone()
+        return bool(row)
+
+    def list_property_watches(self, agent_id: str) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, agent_id, source_url, city, property_type, start_price, deposit,
+                       starts_at, ends_at, case_number, encumbrances, payload, created_at, updated_at
+                FROM property_watches
+                WHERE agent_id = %s
+                ORDER BY created_at DESC
+                """,
+                (agent_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def create_property_watch(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO property_watches (
+                    agent_id, source_url, city, property_type, start_price, deposit,
+                    starts_at, ends_at, case_number, encumbrances, payload
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
+                RETURNING id, agent_id, source_url, city, property_type, start_price, deposit,
+                          starts_at, ends_at, case_number, encumbrances, payload, created_at, updated_at
+                """,
+                (
+                    payload["agent_id"],
+                    payload["source_url"],
+                    payload.get("city"),
+                    payload.get("property_type"),
+                    payload.get("start_price"),
+                    payload.get("deposit"),
+                    payload.get("starts_at"),
+                    payload.get("ends_at"),
+                    payload.get("case_number"),
+                    json.dumps(payload.get("encumbrances") or [], ensure_ascii=False),
+                    json.dumps(payload.get("payload") or {}, ensure_ascii=False),
+                ),
+            ).fetchone()
+        return dict(row)
+
+    def delete_property_watch(self, agent_id: str, watch_id: str) -> bool:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "DELETE FROM property_watches WHERE id = %s AND agent_id = %s RETURNING id",
+                (watch_id, agent_id),
+            ).fetchone()
+        return bool(row)
 
     def schema_report(self) -> dict[str, Any]:
         with self.pool.connection() as conn:

@@ -299,3 +299,18 @@ Stage 12 тръгва само от Stage 9 и добавя локални ви�
 В чата: `/graphics-card тема`. Картите остават след reload. Подзадачите се отмятат с PATCH. Екранът `Карти / Планове` ги показва отново.
 
 Не сливай Stage 12 и чакай преглед от Миро.
+
+## Stage 13 — учене на агенти, авто внос и търгове (Onyx 7.3)
+
+Stage 13 тръгва от Stage 9 и не зависи от етапи 10–12. Всичко е локално: без n8n и без платени API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/migrations/008_agent_teachings.sql` | `agent_teachings` и `property_watches` |
+| `onyx/core/teachings.py` | `/teach`, български тригер, версии |
+| `onyx/core/domain/auto_import.py` | калкулатор USA/Korea/EU/CH и HTML обяви |
+| `onyx/core/domain/property_auctions.py` | ЧСИ/НАП/общински търгове |
+
+В чата: `/teach <урок>`, `/teach тема :: урок`, `/teach list` или „Искам да те науча на това“. Уроците на един агент не се виждат от друг.
+
+Не сливай Stage 13. Чака преглед от Миро.

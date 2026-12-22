@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -33,9 +34,12 @@ from core.memory.manager import MemoryManager
 from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
+from core.domain.auto_import import analyze_listing, listing_context
+from core.domain.property_auctions import PropertyWatchStore, auction_prompt, extract_auction, remind_due_auctions
 from core.permissions import PRESETS, PermissionStore
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, workspace_skills_dir
 from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
+from core.teachings import TeachingStore, parse_teach_command, teachings_prompt
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
 from core.voice.stt import SpeechToText, VoiceError
@@ -209,6 +213,8 @@ def create_app(
     permissions = PermissionStore(db)
     proposals = ProposalStore(db)
     visual_cards = VisualCardStore(db)
+    teachings = TeachingStore(db)
+    watches = PropertyWatchStore(db)
     tools = tools or ToolRegistry(
         settings,
         db=db,
@@ -272,6 +278,8 @@ def create_app(
     app.state.permissions = permissions
     app.state.proposals = proposals
     app.state.visual_cards = visual_cards
+    app.state.teachings = teachings
+    app.state.watches = watches
     app.state.auth = auth
 
     def require_auth(
@@ -772,6 +780,54 @@ def create_app(
         except ProposalError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @app.get("/api/agents/{agent_id}/teachings", dependencies=[Depends(require_auth)])
+    async def list_agent_teachings(agent_id: str) -> dict[str, Any]:
+        if not agent_store.get_agent(agent_id):
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        return {"ok": True, "teachings": [_jsonable(row) for row in teachings.list_teachings(agent_id)]}
+
+    @app.post("/api/agents/{agent_id}/teachings", dependencies=[Depends(require_auth)])
+    async def create_agent_teaching(agent_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        agent = agent_store.get_agent(agent_id)
+        if not agent:
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        try:
+            saved = teachings.upsert(agent_id, str(body.get("topic") or body.get("title") or ""), str(body.get("content") or body.get("lesson") or ""))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "teaching": _jsonable(saved), "badge": teachings.badge(str(agent.get("name") or "агента"), saved)}
+
+    @app.delete("/api/agents/{agent_id}/teachings/{teaching_id}", dependencies=[Depends(require_auth)])
+    async def delete_agent_teaching(agent_id: str, teaching_id: str) -> dict[str, Any]:
+        deleted = teachings.delete(agent_id, teaching_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="урокът не е намерен")
+        return {"ok": True, "deleted": True}
+
+    @app.get("/api/agents/{agent_id}/auctions", dependencies=[Depends(require_auth)])
+    async def list_agent_auctions(agent_id: str) -> dict[str, Any]:
+        if not agent_store.get_agent(agent_id):
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        return {"ok": True, "auctions": [_jsonable(row) for row in watches.list_watches(agent_id)]}
+
+    @app.post("/api/agents/{agent_id}/auctions", dependencies=[Depends(require_auth)])
+    async def create_agent_auction(agent_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        if not agent_store.get_agent(agent_id):
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        parsed = extract_auction(str(body.get("url") or ""), html=body.get("html"))
+        if not parsed.get("ok"):
+            raise HTTPException(status_code=400, detail=str(parsed.get("error") or "невалиден търг"))
+        saved = watches.create_watch(agent_id, parsed)
+        remind_due_auctions(watches, automation_store, agent_id)
+        return {"ok": True, "auction": _jsonable(saved)}
+
+    @app.delete("/api/agents/{agent_id}/auctions/{watch_id}", dependencies=[Depends(require_auth)])
+    async def delete_agent_auction(agent_id: str, watch_id: str) -> dict[str, Any]:
+        deleted = watches.delete_watch(agent_id, watch_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="следенето не е намерено")
+        return {"ok": True, "deleted": True}
+
     @app.get("/api/files/list", dependencies=[Depends(require_auth)])
     async def list_files(path: str = Query(default="")) -> dict[str, Any]:
         from core.tools.documents import DocumentError, resolve_inside
@@ -869,6 +925,36 @@ def create_app(
         if not agent or agent.get("memory_scope") != "isolated":
             relevant = await memory.search(body.message, limit=5)
         allowed = list((agent or {}).get("allowed_tools") or [])
+        agent_key = str(agent["id"]) if agent else ""
+        teach = parse_teach_command(body.message)
+        if teach and agent_key:
+            if teach["action"] == "list":
+                rows = teachings.list_teachings(agent_key)
+                reply = "Няма записани уроци." if not rows else "\n".join(
+                    f"- {row['title']} (v{row['version']}): {row['content']}" for row in rows
+                )
+                db.add_message(session_id, "assistant", reply)
+                return {"ok": True, "session_id": str(session_id), "reply": reply, "teachings": [_jsonable(row) for row in rows]}
+            saved = teachings.upsert(agent_key, teach.get("topic") or "", teach.get("lesson") or "")
+            badge = teachings.badge(str(agent.get("name") or "агента"), saved)
+            db.add_message(session_id, "assistant", badge)
+            return {
+                "ok": True,
+                "session_id": str(session_id),
+                "reply": badge,
+                "badge": badge,
+                "teaching": _jsonable(saved),
+            }
+        domain_bits = []
+        url_match = re.search(r"https?://\S+", body.message)
+        if url_match:
+            listing = analyze_listing(url_match.group(0).rstrip(").,;"))
+            if listing.get("source") or listing.get("ok"):
+                domain_bits.append(listing_context(listing))
+        if agent_key:
+            remind_due_auctions(watches, automation_store, agent_key)
+            domain_bits.append(auction_prompt(watches.upcoming(agent_key)))
+            domain_bits.append(teachings_prompt(teachings.list_teachings(agent_key)))
         messages = _build_messages(
             memory.memory_context(relevant),
             history,
@@ -876,6 +962,7 @@ def create_app(
             skills_block=skills_prompt(matched),
             tools_block=tools.tools_prompt(allowed or None),
             agent_prompt=str((agent or {}).get("system_prompt") or ""),
+            teachings_block="\n\n".join(bit for bit in domain_bits if bit),
         )
 
         if body.stream:
@@ -993,8 +1080,10 @@ def _build_messages(
     skills_block: str = "",
     tools_block: str = "",
     agent_prompt: str = "",
+    teachings_block: str = "",
 ) -> list[dict[str, str]]:
     prompt = agent_prompt.strip() or "Ти си Onyx 7.3 — локалният оперативен мозък на Миро."
+    extra = f"\n\n{teachings_block}" if teachings_block else ""
     messages = [
         {
             "role": "system",
@@ -1007,6 +1096,7 @@ def _build_messages(
                 f"Памет:\n{memory_block}\n\n"
                 f"Умения:\n{skills_block}\n\n"
                 f"Инструменти:\n{tools_block}"
+                f"{extra}"
             ),
         }
     ]

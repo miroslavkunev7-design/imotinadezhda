@@ -35,7 +35,21 @@ class AutomationEngine:
         self.restore()
         self._start_file_watch()
         self.schedule_sleep()
+        self.schedule_auction_reminders()
         self._started = True
+
+    def schedule_auction_reminders(self) -> None:
+        if self.scheduler is None:
+            return
+        if self.scheduler.get_job("onyx-auction-reminders"):
+            self.scheduler.remove_job("onyx-auction-reminders")
+        self.scheduler.add_job(self._run_auction_reminders, "interval", hours=6, id="onyx-auction-reminders")
+
+    def _run_auction_reminders(self) -> None:
+        callback = getattr(self, "auction_reminder", None)
+        if callback is None:
+            return
+        callback()
 
     def schedule_sleep(self) -> None:
         if self.scheduler is None:

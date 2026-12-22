@@ -26,6 +26,7 @@ type ChatLine = {
   proposal?: SkillProposal;
   proposalState?: "pending" | "declined" | "installed";
   card?: VisualCardRecord;
+  badge?: string;
 };
 
 const SCREENS: { id: Screen; label: string }[] = [
@@ -219,6 +220,25 @@ export default function App() {
     setDraft("");
     setBusy(true);
     setLines((current) => [...current, { role: "user", text: message }, { role: "assistant", text: "" }]);
+    const teachLike = /^\/teach\b/i.test(message) || /^искам да те науча на това/i.test(message);
+    if (teachLike) {
+      try {
+        const data = (await api("/api/chat", {
+          method: "POST",
+          body: JSON.stringify({ message, agent_id: activeAgent.id, stream: false }),
+        })) as { reply: string; badge?: string };
+        setLines((current) => {
+          const next = [...current];
+          next[next.length - 1] = { role: "assistant", text: data.reply, badge: data.badge || data.reply };
+          return next;
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "урокът не се записа");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       if (message.toLowerCase().startsWith("/graphics-card")) {
         const data = (await api("/api/chat", {
@@ -639,6 +659,9 @@ export default function App() {
                         setCards((current) => current.map((item) => (item.id === next.id ? next : item)));
                       }}
                     />
+                  ) : null}
+                  {line.badge ? (
+                    <p className="mt-2 inline-block rounded-full bg-onyx-950 px-2 py-1 text-xs text-onyx-accent">{line.badge}</p>
                   ) : null}
                   {line.role === "assistant" && line.text ? (
                     <button
