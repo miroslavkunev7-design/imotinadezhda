@@ -25,6 +25,8 @@ TOOL_META: dict[str, dict[str, str]] = {
     "generate_image": {"category": "media", "risk": "medium"},
     "create_automation": {"category": "automation", "risk": "medium"},
     "manage_automation": {"category": "automation", "risk": "medium"},
+    "computer_navigate": {"category": "computer", "risk": "medium"},
+    "browse_platform": {"category": "computer", "risk": "medium"},
 }
 
 RISKY_PATTERN = re.compile(

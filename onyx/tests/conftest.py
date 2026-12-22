@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 from core.app import create_app
 from core.config import Settings
 from core.memory.manager import MemoryManager
+from core.computer.session import ComputerRuntime, FakeDriver
 from core.voice.stt import SpeechToText, safe_audio_filename
 from core.voice.tts import TextToSpeech, silent_wav
 
@@ -297,6 +298,7 @@ def settings(tmp_path: Path) -> Settings:
         onyx_workspace_dir=tmp_path / "workspace",
         onyx_inbox_dir=tmp_path / "workspace" / "inbox",
         ollama_url="http://127.0.0.1:11434",
+        onyx_computer_shots_dir=tmp_path / "computer-shots",
         onyx_password_hash=TEST_PASSWORD_HASH,
         onyx_jwt_secret="test-jwt-secret",
         onyx_cookie_secure=False,
@@ -322,6 +324,7 @@ def client(settings: Settings, fake_db: FakeDatabase) -> TestClient:
         converter=lambda _settings, source, destination: destination.write_bytes(source.read_bytes()) or destination,
     )
     tts = TextToSpeech(settings, synthesizer=lambda _text: silent_wav())
+    computer = ComputerRuntime(settings, driver_factory=FakeDriver)
     app = create_app(
         settings=settings,
         db=fake_db,
@@ -330,6 +333,7 @@ def client(settings: Settings, fake_db: FakeDatabase) -> TestClient:
         memory=memory,
         stt=stt,
         tts=tts,
+        computer=computer,
         run_migrations=False,
         start_scheduler=False,
     )

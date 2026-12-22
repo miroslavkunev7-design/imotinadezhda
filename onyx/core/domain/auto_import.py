@@ -25,6 +25,18 @@ LISTING_HOSTS = {
     "www.iaai.com": "iaai",
     "encar.com": "encar",
     "www.encar.com": "encar",
+    "manheim.com": "manheim",
+    "www.manheim.com": "manheim",
+    "autowini.com": "autowini",
+    "www.autowini.com": "autowini",
+    "bca.com": "bca",
+    "www.bca.com": "bca",
+    "openlane.eu": "openlane",
+    "www.openlane.eu": "openlane",
+    "autoscout24.ch": "autoscout24.ch",
+    "www.autoscout24.ch": "autoscout24.ch",
+    "cars.bg": "cars.bg",
+    "www.cars.bg": "cars.bg",
 }
 
 # Local documented fee schedule used by tests. Amounts are EUR unless noted.
@@ -195,6 +207,12 @@ def parse_listing_html(url: str, html: str) -> dict[str, Any]:
         "copart": "US",
         "iaai": "US",
         "encar": "KR",
+        "manheim": "US",
+        "autowini": "KR",
+        "bca": "EU",
+        "openlane": "EU",
+        "autoscout24.ch": "CH",
+        "cars.bg": "BG",
     }.get(source)
     return {
         "ok": True,
@@ -231,7 +249,20 @@ def analyze_listing(url: str, html: str | None = None, fetcher: Any | None = Non
                 "error": f"обявата не можа да се извлече: {exc}",
             }
     parsed = parse_listing_html(url, page or "")
-    origin = {"copart": "usa", "iaai": "usa", "encar": "korea", "mobile.de": "eu", "autoscout24": "eu"}.get(source)
+    origin = {
+        "copart": "usa",
+        "iaai": "usa",
+        "manheim": "usa",
+        "encar": "korea",
+        "autowini": "korea",
+        "mobile.de": "eu",
+        "autoscout24": "eu",
+        "bca": "eu",
+        "openlane": "eu",
+        "autoscout24.ch": "ch",
+        "mobile.bg": "eu",
+        "cars.bg": "eu",
+    }.get(source)
     if origin and parsed.get("price"):
         house = "iaai" if source == "iaai" else "copart"
         parsed["import_cost"] = calculate_car_import_cost(origin, float(parsed["price"]), auction_house=house)

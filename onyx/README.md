@@ -284,3 +284,18 @@ Stage 13 тръгва от Stage 9 и не зависи от етапи 10–12.
 В чата: `/teach <урок>`, `/teach тема :: урок`, `/teach list` или „Искам да те науча на това“. Уроците на един агент не се виждат от друг.
 
 Не сливай Stage 13. Чака преглед от Миро.
+
+## Stage 14 — локален компютър и световен авто внос (Onyx 7.3)
+
+Stage 14 добавя локален виртуален компютър с Playwright/Chromium и turnkey калкулатор за внос от много държави. Няма n8n и няма платени API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/computer/` | сесии, SSRF, действия, снимки |
+| `onyx/core/car_import.py` | turnkey внос до България |
+| `onyx/scripts/setup-local-computer.sh` | Playwright, Chromium, Xvfb |
+| Studio екран „Компютър“ | статус, URL, снимка, история |
+
+API: `/api/computer/status`, `navigate`, `action`, `screenshot`, `stop`, `history`. Инструментите `computer_navigate` и `browse_platform` минават през Stage 9 правата.
+
+Не сливай Stage 14. Чака преглед от Миро.
