@@ -43,7 +43,7 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
-from core.params import import_request, params_prompt, remember_import, track
+from core.params import PARAMS_PREFIX, import_request, params_prompt, remember_import, track
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -520,6 +520,15 @@ class ChatEngine:
             turn.blocks.append(block)
         return state
 
+    def _refresh_params_block(self, turn: Turn) -> None:
+        """After a recomputation the prompt names the values the calculator used, not the apartment's price from before."""
+        block = params_prompt(turn.params)
+        places = [index for index, text in enumerate(turn.blocks) if text.startswith(PARAMS_PREFIX)]
+        if places and block:
+            turn.blocks[places[0]] = block
+        elif block:
+            turn.blocks.append(block)
+
     async def _import_cost(self, turn: Turn, emit: Emit) -> bool:
         arguments = import_request(turn.message, turn.params)
         if not arguments or (turn.allowed and "calculate_car_import" not in turn.allowed):
@@ -530,6 +539,7 @@ class ChatEngine:
             return False
         remember_import(turn.params, arguments)
         self.memory.save_session_params(turn.session_id, turn.params)
+        self._refresh_params_block(turn)
         turn.tool_results.append(result)
         cost = result["result"]
         turn.blocks.append(

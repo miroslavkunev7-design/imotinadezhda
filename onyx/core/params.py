@@ -2,7 +2,8 @@
 
 „А ако е 37 200?“ after a full question changes only the price: the origin, the term and the rest stay as they were,
 and the import calculator runs again with the remembered values. Nothing here guesses: a number without a unit is
-taken only as a price, and only when it is large enough to be one.
+taken only as a price, and only when it is large enough to be one and nothing else can be meant. Silence beats a
+false alarm: when a message allows two readings of a value, the value is left out and the model decides.
 """
 
 from __future__ import annotations
@@ -11,7 +12,23 @@ import re
 from datetime import date
 from typing import Any
 
-from core.domain.import_intent import _SCALE, _VEHICLE, _amounts, _number, _origin, buyer_facts, import_arguments
+from core.domain.import_intent import (
+    _FROM,
+    _MONEY,
+    _PLACES,
+    _SCALE,
+    _SIGNS,
+    _VEHICLE,
+    _WORDS,
+    _amounts,
+    _cost_name,
+    _money as money_of,
+    _number,
+    _origin,
+    bare_repair,
+    buyer_facts,
+    import_arguments,
+)
 from core.domain.listings import match_make
 
 HISTORY_LIMIT = 40
@@ -24,8 +41,9 @@ NUMBERS_LIMIT = 40
 MAX_BARE_DIGITS = 7
 FIRST_YEAR = 1990
 
-# Групите хиляди са притежателни (++): без връщане назад дълъг ред числа се чете за линейно време.
-_AMOUNT = r"(?<![\d.,])(?:\d{1,3}(?:[ .,'\u00a0]\d{3})++|\d+)(?:[.,]\d{1,2})?(?!\d)"
+# Групите хиляди са най-много три и притежателни ({1,3}+): от всяко място се четат най-много 15 знака напред,
+# затова дълъг ред числа се чете за линейно време.
+_AMOUNT = r"(?<![\d.,])(?:\d{1,3}(?:[ .,'\u00a0]\d{3}){1,3}+|\d{1,9})(?:[.,]\d{1,2})?(?!\d)"
 _AMOUNT_RE = re.compile(_AMOUNT)
 _NUM = rf"(?P<n>{_AMOUNT})\s*(?P<k>{_SCALE})?"
 _SMALL = r"(?P<n>(?<![\d.,])\d{1,3}(?:[.,]\d{1,2})?(?![\d]))"
@@ -41,9 +59,16 @@ _INTEREST = re.compile(r"лихв\w*|гпр|годишн\w*", re.IGNORECASE)
 _AREA = re.compile(rf"{_NUM}\s*(?:кв\.?\s?м\.?|квадрат\w*|m2|м2|м²)(?!\w)", re.IGNORECASE)
 _ROOMS = re.compile(r"(?P<n>(?<![\d.,])\d{1,2})\s*-?\s*(?:стаен|стайн\w*|стаи|стая)\b", re.IGNORECASE)
 _ROOM_WORDS = (("едностаен", 1), ("гарсониера", 1), ("двустаен", 2), ("тристаен", 3), ("четиристаен", 4), ("петстаен", 5))
-_FLOOR = re.compile(r"(?P<n>(?<![\d.,])\d{1,2})\s*-?\s*(?:ти|ви|ри|ми|и)?\s*етаж|етаж\s*(?P<v>(?<![\d.,])\d{1,2})(?!\d)", re.IGNORECASE)
+# „на 2 етажа“ и „2-етажна къща“ са етажи на сградата, не етажът на жилището.
+_FLOOR = re.compile(r"(?P<n>(?<![\d.,])\d{1,2})\s*-?\s*(?:ти|ви|ри|ми|и)?\s*етаж(?!а\b|н)|етаж\s*(?P<v>(?<![\d.,])\d{1,2})(?!\d)", re.IGNORECASE)
 _FLOOR_WORDS = (("партер", 0), ("първи етаж", 1), ("втори етаж", 2), ("трети етаж", 3), ("четвърти етаж", 4), ("пети етаж", 5), ("шести етаж", 6))
-_YEAR = re.compile(r"(?<![\d.,])(?P<n>19[89]\d|20[0-3]\d)(?![\d.,]*\d)\s*(?:г\.|г\b|год\w*)|(?:от|модел|производство|произведен\w*)\s+(?P<v>19[89]\d|20[0-3]\d)(?![\d.,])", re.IGNORECASE)
+# „от 2000 евро“ и „2000 хил.“ са пари, не година на производство.
+_NOT_MONEY_AFTER = rf"(?!\s*(?:{_SIGNS}|{_WORDS}|{_SCALE}))"
+_YEAR = re.compile(
+    rf"(?<![\d.,])(?P<n>19[89]\d|20[0-3]\d)(?![\d.,]*\d){_NOT_MONEY_AFTER}\s*(?:г\.|г\b|год\w*)"
+    rf"|(?:от|модел|производство|произведен\w*)\s+(?P<v>19[89]\d|20[0-3]\d)(?![\d.,]){_NOT_MONEY_AFTER}",
+    re.IGNORECASE,
+)
 _MILEAGE = re.compile(rf"{_NUM}\s*(?:км\b|километра)(?!\s*(?:от|до|път)\b)", re.IGNORECASE)
 _ENGINE = re.compile(rf"{_NUM}\s*(?:куб\.?\s?см\.?|см3|см³|cc\b|кубика)", re.IGNORECASE)
 _KW = re.compile(rf"{_NUM}\s*(?:kw\b|квт\.?|киловат\w*)", re.IGNORECASE)
@@ -54,8 +79,11 @@ _TEXT_DATE = re.compile(
     rf"(?<!\d)(?P<d>\d{{1,2}})(?:-?(?:ти|ви|ри|ми))?\s+(?P<mon>{'|'.join(_MONTH_NAMES)})(?:\s+(?P<y>\d{{4}}))?", re.IGNORECASE
 )
 _DEADLINE = re.compile(r"\b(?:до|срок|краен\w*|най-късно|преди|падеж\w*)\b", re.IGNORECASE)
-# Друга валута без число: „а в долари?“ сменя само валутата.
-_ONLY_CURRENCY = re.compile(r"\b(?:в|във|на)\s+(?P<word>долар\w*|евро|лева?\b|лв\.?|паунд\w*|франк\w*|йен\w*)", re.IGNORECASE)
+# Друга валута без число: „а в долари?“ сменя само валутата. „на Евро 5“ е екологична категория, „във Франкфурт“ е град.
+_ONLY_CURRENCY = re.compile(
+    r"\b(?:в|във|на)\s+(?P<word>долар(?:а|и|ите)?|евро|лева?|лв\.?|паунд(?:а|и|ите)?|франк(?:а|ове|овете)?|йен(?:а|и|ите)?)(?!\w)(?!\s*\d(?!\d|\s?\d{3}))",
+    re.IGNORECASE,
+)
 _CURRENCY_WORDS = (("USD", r"долар"), ("EUR", r"евро"), ("BGN", r"лев|лв"), ("GBP", r"паунд"), ("CHF", r"франк"), ("JPY", r"йен"))
 _ANY_CURRENCY = re.compile(r"долар|евро|\bлева?\b|\bлв\b|паунд|франк|йен|[$€£¥]|\b(?:usd|eur|bgn|gbp|chf|jpy)\b", re.IGNORECASE)
 _CLAUSE_END = re.compile(r"[,;:.!?]")
@@ -66,20 +94,64 @@ _CITIES = (
     "Димитровград", "Горна Оряховица", "Несебър", "Созопол", "Банско", "Сандански", "Карлово", "Свищов", "Ботевград", "Самоков",
 )
 _CITY = re.compile(rf"(?<!\w)(?P<city>{'|'.join(sorted(_CITIES, key=len, reverse=True))})(?!\w)", re.IGNORECASE)
-# Числа с тези единици не са цена; другите голи числа са.
-_UNITS = r"км|километра|месец|мес\.|години|год|г\.|%|процент|на сто|кв|квадрат|m2|м2|м²|стаи|стая|стаен|етаж|куб|см3|см³|cc|кубика|kw|квт|к\.\s?с|кс\b|hp|конски|вноск|бр\.|броя|души|човека|дни|ден|часа|часове|минути|литра|л\b|тона|кг"
-_BARE = re.compile(rf"{_NUM}(?!\s*(?:{_UNITS}))(?![\d.,/:])", re.IGNORECASE)
+# Числа с тези единици не са цена; „350 000 души“ не се чете и като 350.
+_UNITS = r"км|километра|месец|мес\.|години|год|г\.|%|процент|на сто|кв|квадрат|m2|м2|м²|стаи|стая|стаен|етаж|куб|см3|см³|cc|кубика|kw|квт|к\.\s?с|кс\b|hp|конски|вноск|бр\.|броя|души|човека|дни|ден|часа|часове|минути|литра|л\b|тона|кг|пъти|благодар\w*"
+_BARE = re.compile(rf"{_NUM}(?!\s*(?:{_UNITS}))(?![\d.,/:])(?!\s\d{{3}}(?!\d))", re.IGNORECASE)
 _NOT_PRICE_BEFORE = re.compile(
-    r"(?:\bпреди|\bслед|\bетаж|\bгодина|\bмодел|\bтелефон\w*|\bтел\.?|\bегн|\bкод|\biban|\bсметка|\bномер|№|\bстр\.?|\bчл\.?)\s*:?\s*$"
+    r"(?:\bпреди|\bслед|\bетаж|\bгодина|\bмодел|\bтелефон\w*|\bтел\.?|\bегн|\bкод\w*|\biban|\bсметка|\bномер|№|\bстр\.?|\bчл\.?"
+    r"|\bобяв\w*|\bоферт\w*|\bап\.?|\bпарол\w*|\bid|\bзала|\bстая|\bул\.?|\bбул\.?|\bбл\.?|\bвх\.?|\bкв\.?)\s*:?\s*$"
     r"|\+\s*$",
     re.IGNORECASE,
 )
+# Голо число, след което идва дума, брои нещо („350 клиенти“, „2500 апартамента“); цена е само числото, след което
+# изречението свършва или продължава със служебна дума: „а ако е 37 200?“, „при 25 000 от Германия“.
+_FUNCTION_WORDS = frozenset(
+    "и или а но от за с със в във на при до ако ли е са ще да го я ги му ѝ й ме ни ви се си не пък обаче тогава та че"
+    " като когато който която което които колко къде как защо дали значи то това тези онзи онази онова".split()
+)
+_NEXT_WORD = re.compile(r"\s*([^\W\d_]+)")
+# Минала сделка: „купихме я за 8 500 евро от Италия“ не казва нито цена, нито държава за сега.
+_PAST = r"прода(?:де|дох|дохме|доха|л|ла|ли)\b|подписа\w*|плати(?:х|хме|ха)\b|купи(?:х|хме|ха)\b|взе(?:х|хме|ха)\b|видях\w*|бяха|беше|минал\w*|вчера|лани"
+_PAST_RE = re.compile(_PAST, re.IGNORECASE)
+# Сума след тези думи е доход, сметка, вноска или минала сделка, не цена, за която се пита сега.
+_NOT_A_PRICE = re.compile(
+    r"доход\w*|заплат\w*|сметката?\s+(?:е|беше|ще|излезе|излиза|стана|дойде|възлиза)|банк\w*|такс\w*|данъ[кц]\w*|лихв\w*|вноск\w*"
+    r"|комисион\w*|осигуровк\w*|глоб\w*|наем\w*|депозит\w*|капаро\w*|самоучасти\w*|бюджет\w*|спестяван\w*|заем\w*|кредит\w*|ипотек\w*"
+    rf"|{_PAST}",
+    re.IGNORECASE,
+)
+# Година на производство има само кола: „Фирмата е от 2015 г.“ не е година на нищо тук.
+_PRODUCTION = re.compile(r"модел|производств\w*|произведен\w*", re.IGNORECASE)
+# Казан ли е нечий доход, никоя сума в съобщението не е цена: „доходът ми е 3 500 лв., жена ми взима 2 800 лв.“
+_INCOME = re.compile(r"доход\w*|заплат\w*|печел\w*|взима\w*|получава\w*|изкарва\w*", re.IGNORECASE)
+# „1 800 евро на кв.м“, „650 евро на месец“: цена на единица или за период, не цена на вещта. „30 000 евро за 36
+# месеца“ остава цена: така се казва и колата на изплащане.
+_RATE_AFTER = re.compile(
+    r"\s*(?:на|/)\s*(?:месец|мес\.|годин|год\b|ден\b|дни|час|седмиц|кв\.?\s?м|м2|м²|квадрат|човек|бр\.|брой|нощ)"
+    r"|\s*за\s*(?:кв\.?\s?м|м2|м²|квадрат|човек|нощ|ден\b|час)",
+    re.IGNORECASE,
+)
+# „120-150 кв.м“, „24 или 36 месеца“, „до 15 март или до края на април“: избор или диапазон, не стойност.
+_CHOICE_BEFORE = re.compile(r"\d\s*(?:или|и|до|-|–|/)\s*$", re.IGNORECASE)
+_CHOICE_AFTER = re.compile(r"\s*(?:или|-|–|/)\s", re.IGNORECASE)
+# Гола година („а ако е 2018?“) е година на производство само след такава дума; „в 2025 - 55“ не е нищо.
+_YEAR_CUE = re.compile(r"\b(?:ако|при|от|модел|година|годината|производств\w*|произведен\w*)\b", re.IGNORECASE)
+# „през 2025 г.“ е събитие, не година на производство.
+_EVENT_BEFORE = re.compile(r"\b(?:през|в|във|до|след|преди|края на|началото на)\s*$", re.IGNORECASE)
+_CONDITIONAL = re.compile(r"\bако\b|\bпри\b", re.IGNORECASE)
+# Последващ въпрос по същата кола: „а …“, „ами …“, „ако …“, „при …“ или въпрос; изявление за друго не преизчислява.
+_FOLLOW_UP = re.compile(r"^\s*(?:а|ами|или|и)\b|\bако\b|\bпри\b|\bвместо\b|(?<!нали)(?<!нали )\?\s*$", re.IGNORECASE)
 # Въпрос за друго, а не за същата кола: по него калкулаторът не се пуска отново.
 _ELSEWHERE = re.compile(
     r"апартамент\w*|имот\w*|къща\w*|жилищ\w*|кредит\w*|ипотек\w*|лизинг\w*|заплат\w*|наем\w*|офис\w*|парцел\w*|терен\w*"
-    r"|прода(?:вам|м|жба)\w*|https?://",
+    r"|прода\w*|https?://|доход\w*|банк\w*|самоучасти\w*|сметката?\s+(?:е|беше|ще|излезе|излиза|стана|дойде|възлиза)"
+    r"|клиент\w*|купувач\w*|продавач\w*|оглед\w*|нотариус\w*|брокер\w*|агенци\w*|обяв\w*|оферт\w*|паркомяст\w*|мазе\w*|гараж\w*"
+    r"|стаен\b|стайн\w*|гарсониер\w*|партер\w*|етаж\w*|кв\.?\s?м\b|квадрат\w*",
     re.IGNORECASE,
 )
+# Фактите от думите на човека, които сами по себе си не променят сметката: горивото не влиза в нея.
+_SILENT_FACTS = frozenset({"fuel"})
+PARAMS_PREFIX = "Параметри от разговора:"
 
 IMPORT_TRIGGERS = frozenset({"price", "currency", "origin", "mileage_km", "year", "repair", "shipping", "insurance", "parts", "auction_fee", "power_kw"})
 # Казано в съобщението, което също влиза в сметката, без само по себе си да я пуска отново.
@@ -109,87 +181,95 @@ _COSTS = ("repair", "parts", "auction_fee", "insurance", "shipping")
 
 
 def extract(message: str, today: date | None = None) -> dict[str, Any]:
-    """Named parameters the message really states: {"price": 37200.0, "currency": "EUR", "months": 36, …}."""
+    """Named parameters the message really states: {"price": 37200.0, "currency": "EUR", "months": 36, …}.
+
+    A value named twice with different numbers („80 кв.м и 150 кв.м“, „24 или 36 месеца“) is left out: the message
+    allows two readings and the model is better placed to choose.
+    """
     today = today or date.today()
     text = re.sub(r"https?://\S+", " ", (message or "")[:TEXT_LIMIT])
-    found: dict[str, Any] = {}
+    candidates: dict[str, list[Any]] = {}
+    unclear: set[str] = set()
     taken: list[tuple[int, int]] = []
     if len(_AMOUNT_RE.findall(text)) > NUMBERS_LIMIT:
-        return found
+        return {}
 
     def claim(match: re.Match[str]) -> None:
         taken.append(match.span())
 
-    for match in _MILEAGE.finditer(text):
-        found.setdefault("mileage_km", _number(match["n"], match["k"]))
-        claim(match)
-    for match in _AREA.finditer(text):
-        found.setdefault("area_sqm", _number(match["n"], match["k"]))
-        claim(match)
-    for match in _ENGINE.finditer(text):
-        found.setdefault("engine_cc", _number(match["n"], match["k"]))
-        claim(match)
-    for match in _KW.finditer(text):
-        found.setdefault("power_kw", _number(match["n"], match["k"]))
-        claim(match)
-    for match in _HP.finditer(text):
-        found.setdefault("power_hp", _number(match["n"], match["k"]))
-        claim(match)
+    def put(key: str, value: Any, match: re.Match[str] | None = None) -> None:
+        if match is not None:
+            claim(match)
+            if _CHOICE_BEFORE.search(text[max(0, match.start() - 12) : match.start()]) or _CHOICE_AFTER.match(text, match.end()):
+                unclear.add(key)
+                return
+        candidates.setdefault(key, []).append(value)
+
+    for pattern, key in ((_MILEAGE, "mileage_km"), (_AREA, "area_sqm"), (_ENGINE, "engine_cc"), (_KW, "power_kw"), (_HP, "power_hp")):
+        for match in pattern.finditer(text):
+            put(key, _number(match["n"], match["k"]), match)
     for match in _PERCENT.finditer(text):
         around = text[max(0, match.start() - 30) : match.end() + 30]
-        found.setdefault("interest_rate" if _INTEREST.search(around) else "percent", _number(match["n"], None))
-        claim(match)
+        put("interest_rate" if _INTEREST.search(around) else "percent", _number(match["n"], None), match)
     for match in _MONTHS.finditer(text):
-        found.setdefault("months", int(float(_number(match["n"] or match["v"], None))))
-        claim(match)
-    _term_or_age(text, found, claim)
+        put("months", int(float(_number(match["n"] or match["v"], None))), match)
+    _term_or_age(text, put)
     for match in _ROOMS.finditer(text):
-        found.setdefault("rooms", int(match["n"]))
-        claim(match)
+        put("rooms", int(match["n"]), match)
     for word, count in _ROOM_WORDS:
-        if "rooms" not in found and re.search(rf"(?<!\w){word}", text, re.IGNORECASE):
-            found["rooms"] = count
+        if re.search(rf"(?<!\w){word}", text, re.IGNORECASE):
+            put("rooms", count)
     for match in _FLOOR.finditer(text):
-        found.setdefault("floor", int(match["n"] or match["v"]))
-        claim(match)
+        put("floor", int(match["n"] or match["v"]), match)
     for word, level in _FLOOR_WORDS:
-        if "floor" not in found and re.search(rf"(?<!\w){word}", text, re.IGNORECASE):
-            found["floor"] = level
-    _dates(text, found, claim, today)
-    for match in _YEAR.finditer(text):
+        if re.search(rf"(?<!\w){word}", text, re.IGNORECASE):
+            put("floor", level)
+    _dates(text, put, today)
+    # „а ако е от 2015 г.?“ е за колата от разговора и без дума за кола.
+    car = bool(_VEHICLE.search(text) or match_make(text) or _PRODUCTION.search(text) or _CONDITIONAL.search(text))
+    for match in _YEAR.finditer(text) if car else ():
         # „до 15 март 2027 г.“ е дата, не година на производство; бъдеща година също не е.
         year = int(match["n"] or match["v"])
-        if year <= today.year and not any(start <= match.start("n" if match["n"] else "v") < end for start, end in taken):
-            found.setdefault("year", year)
-            claim(match)
+        if year > today.year or any(start <= match.start("n" if match["n"] else "v") < end for start, end in taken):
+            continue
+        if match["n"] and _EVENT_BEFORE.search(text[max(0, match.start() - 16) : match.start()]):
+            continue
+        put("year", year, match)
+    found = {key: values[0] for key, values in candidates.items() if key not in unclear and len(set(values)) == 1}
     _money(text, found, taken, today)
-    origin = _origin(text)
-    if origin:
+    origin = _stated_origin(text)
+    if origin and not _PAST_RE.search(text):
         found["origin"] = origin
-    city = _CITY.search(text)
-    if city:
-        found["city"] = next(name for name in _CITIES if name.lower() == city["city"].lower())
+    cities = {city["city"].lower() for city in _CITY.finditer(text)}
+    if len(cities) == 1:
+        found["city"] = next(name for name in _CITIES if name.lower() in cities)
     return found
 
 
-def _term_or_age(text: str, found: dict[str, Any], claim: Any) -> None:
+def _stated_origin(text: str) -> str | None:
+    """„от Германия“, „американска кола“ or a site: the country the car comes from.
+
+    „продавачът живее в Германия“ names a country without saying the car stands there, and „от Германия или от
+    Швейцария“ names two: both are left to the model.
+    """
+    places = {code for code, pattern in _PLACES if re.search(rf"(?<!\w)(?:{pattern})(?!\w)", text, re.IGNORECASE)}
+    if len(places) > 1 or not (_FROM.search(text) or len(places) == 0):
+        return None
+    return _origin(text)
+
+
+def _term_or_age(text: str, put: Any) -> None:
     """„кредит за 5 години“ is a term, „кола на 3 години“ is an age.
 
     „на N години“ is a term only with a loan word shortly before it in the same clause: „ипотека на 20 години“.
     „Колата е на 3 години, кредит за 5 години“ keeps both the age and the term.
     """
-    ages: list[re.Match[str]] = []
     for match in _YEARS_TERM.finditer(text):
         if match[0].split()[0].lower() == "на" and not _TERM_WORDS.search(_clause_before(text, match.start())[-25:]):
-            ages.append(match)
+            if not _PERSON.search(_clause(text, match)):
+                put("age_years", int(float(_number(match["n"], None))), match)
             continue
-        found.setdefault("years", int(float(_number(match["n"], None))))
-        claim(match)
-    for match in ages:
-        if _PERSON.search(_clause(text, match)):
-            continue
-        found.setdefault("age_years", int(float(_number(match["n"], None))))
-        claim(match)
+        put("years", int(float(_number(match["n"], None))), match)
 
 
 def _clause_before(text: str, position: int) -> str:
@@ -204,14 +284,13 @@ def _clause(text: str, match: re.Match[str]) -> str:
     return _clause_before(text, match.start()) + match[0] + after
 
 
-def _dates(text: str, found: dict[str, Any], claim: Any, today: date) -> None:
+def _dates(text: str, put: Any, today: date) -> None:
     for match in _NUMERIC_DATE.finditer(text):
         try:
             when = date(int(match["y"]), int(match["m"]), int(match["d"]))
         except ValueError:
             continue
-        _place_date(text, match, when, found)
-        claim(match)
+        _place_date(text, match, when, put)
     for match in _TEXT_DATE.finditer(text):
         month = _MONTH_NAMES.index(match["mon"].lower()) + 1
         year = int(match["y"]) if match["y"] else today.year
@@ -221,52 +300,86 @@ def _dates(text: str, found: dict[str, Any], claim: Any, today: date) -> None:
             continue
         if not match["y"] and when < today:
             when = when.replace(year=year + 1)
-        _place_date(text, match, when, found)
-        claim(match)
+        _place_date(text, match, when, put)
 
 
-def _place_date(text: str, match: re.Match[str], when: date, found: dict[str, Any]) -> None:
+def _place_date(text: str, match: re.Match[str], when: date, put: Any) -> None:
     before = text[max(0, match.start() - 24) : match.start()]
-    found.setdefault("deadline" if _DEADLINE.search(before) else "date", when.isoformat())
+    put("deadline" if _DEADLINE.search(before) else "date", when.isoformat(), match)
 
 
 def _money(text: str, found: dict[str, Any], taken: list[tuple[int, int]], today: date) -> None:
+    """The price and the known costs. Every amount with a currency is claimed, so no bare number reads it again."""
     prices, costs = _amounts(text)
     for name, (value, code) in costs.items():
         found[name] = value
         if code != "EUR":
             found[f"{name}_currency"] = code
+    for match in _MONEY.finditer(text):
+        taken.append(match.span())
+    repair = bare_repair(text)
+    if repair:
+        taken.append(repair.span())
+    prices = [] if _INCOME.search(text) else [item for item in prices if not _about_other_money(text, item)]
     if prices:
-        found["price"], found["currency"] = prices[0]
+        # Две различни цени („10 000 долара, тоест 9 000 евро“) са две четения: нито една не се записва.
+        if len(set(prices)) == 1:
+            found["price"], found["currency"] = prices[0]
         return
     bare = _bare_price(text, taken, today)
     if bare is not None:
         found.setdefault(*bare)
-    # „а в долари 20 000?“: голата цена и казаната валута се записват заедно.
-    only = _ONLY_CURRENCY.search(text)
-    if only:
-        found["currency"] = next(code for code, pattern in _CURRENCY_WORDS if re.match(pattern, only["word"], re.IGNORECASE))
+    # „а в долари 20 000?“: голата цена и казаната валута се записват заедно. „в долари или в евро?“ не казва нищо.
+    codes = {_currency_code(only["word"]) for only in _ONLY_CURRENCY.finditer(text)}
+    if len(codes) == 1:
+        found["currency"] = codes.pop()
+
+
+def _currency_code(word: str) -> str:
+    return next(code for code, pattern in _CURRENCY_WORDS if re.match(pattern, word, re.IGNORECASE))
+
+
+def _about_other_money(text: str, item: tuple[float, str]) -> bool:
+    """„доход над 2500 лв.“, „сметката е 450 лева“: money that is no price of the thing talked about."""
+    return any(
+        money_of(match) == item
+        and (_NOT_A_PRICE.search(_clause_before(text, match.start())[-40:]) or _RATE_AFTER.match(text, match.end()))
+        for match in _MONEY.finditer(text)
+    )
 
 
 def _bare_price(text: str, taken: list[tuple[int, int]], today: date) -> tuple[str, Any] | None:
     """„а ако е 37 200?“: a number large enough to be a price, with no unit and not already read as something else.
 
-    „а ако е 2018?“ with no currency word anywhere is a year of production, not a price.
+    „а ако е 2018?“ with no currency word anywhere is a year of production, not a price. „транспорт 1500“ is the cost
+    it names. A number glued to a letter („320d“, „Е220“) or followed by a noun („350 клиенти“) is neither.
     """
     for match in _BARE.finditer(text):
         if any(start <= match.start() < end for start, end in taken):
+            continue
+        if (match.start() and text[match.start() - 1].isalpha()) or (match.end() < len(text) and text[match.end()].isalpha()):
             continue
         before = text[max(0, match.start() - 16) : match.start()]
         # Част от телефон, ЕГН, код или друг дълъг номер не е цена.
         if match["n"].startswith("0") or re.search(r"\d\s*$", before) or _NOT_PRICE_BEFORE.search(before):
             continue
+        following = _NEXT_WORD.match(text, match.end())
+        if following and following[1].lower() not in _FUNCTION_WORDS:
+            continue
         value = _number(match["n"], match["k"])
         if not match["k"] and value >= 10**MAX_BARE_DIGITS:
             continue
+        clause = _clause_before(text, match.start())[-40:]
         if not match["k"] and match["n"].isdigit() and FIRST_YEAR <= value <= today.year + 1 and not _ANY_CURRENCY.search(text):
-            return "year", int(value)
-        if value >= MIN_BARE_PRICE:
-            return "price", value
+            if _YEAR_CUE.search(clause):
+                return "year", int(value)
+            continue
+        if value < MIN_BARE_PRICE:
+            continue
+        if _NOT_A_PRICE.search(clause) or _INCOME.search(text) or _RATE_AFTER.match(text, match.end()):
+            return None
+        cost = _cost_name(text[: match.start()], text[match.end() : match.end() + 24])
+        return (cost or "price", value)
     return None
 
 
@@ -378,24 +491,34 @@ def import_request(message: str, state: dict[str, Any] | None, today: date | Non
     """Calculator arguments for this message, with what the conversation already settled filled in.
 
     A full question is read as before. A follow-up that changes only the price, the origin or another import value
-    reuses the last calculation with the change applied.
+    reuses the last calculation with the change applied. Only the first lines are read: a pasted text is long, a
+    parameter is short.
     """
-    direct = import_arguments(message)
+    message = message or ""
+    text = message[:TEXT_LIMIT]
+    direct = None if re.search(r"https?://", message) else import_arguments(text)
     if direct:
         return direct
     state = state or {}
     remembered = state.get("import")
-    if not remembered or _ELSEWHERE.search(message or ""):
+    if not remembered or _ELSEWHERE.search(text):
         return None
-    about_car = bool(_VEHICLE.search(message) or match_make(message))
-    facts = {key: value for key, value in buyer_facts(message, today).items() if about_car or key not in _CAR_FACTS}
+    about_car = bool(_VEHICLE.search(text) or match_make(text))
+    facts = {key: value for key, value in buyer_facts(text, today).items() if about_car or key not in _CAR_FACTS}
     # Само казаното в това съобщение се слага върху последната сметка: цената на апартамента отпреди не е на колата.
-    stated = extract(message, today)
+    stated = extract(text, today)
     if not about_car:
         stated.pop("age_years", None)
+        if not _FOLLOW_UP.search(text):
+            stated.pop("year", None)
     fields = import_fields({key: value for key, value in stated.items() if key in IMPORT_TRIGGERS or key in _SAID_FIELDS}, today)
     changed = {key for key, value in fields.items() if remembered.get(key) != value}
-    if not (changed or facts):
+    changed |= {key for key, value in facts.items() if key not in _SILENT_FACTS and remembered.get(key) != value}
+    if not changed:
+        return None
+    # Изявление („Той кара Mercedes от 2012 г.“, „Купувачът е от Варна, продавачът живее в Германия“) не е промяна
+    # по колата: преизчислява само въпрос или „а …“/„ако …“, или изрично казан разход по нея (ремонт, транспорт).
+    if not (_FOLLOW_UP.search(text) or changed & set(_COSTS)):
         return None
     arguments = {**remembered, **fields, **facts}
     if "cost_currencies" in fields or "cost_currencies" in remembered:
@@ -426,9 +549,16 @@ def import_fields(values: dict[str, Any], today: date | None = None) -> dict[str
 
 
 def remember_import(state: dict[str, Any], arguments: dict[str, Any]) -> None:
-    """Keep the arguments of the last calculation, so that the next change recomputes from them."""
+    """Keep the arguments of the last calculation, so that the next change recomputes from them.
+
+    The values the calculator used become the conversation's values: after „а апартамент за 90 000 евро?“ and
+    „а колата от Германия?“ the prompt names the car's 12 000 долара, the same number as the calculator's table.
+    """
     state["import"] = {key: value for key, value in arguments.items() if isinstance(value, (str, int, float, bool, dict, list))}
     values = state.setdefault("values", {})
+    history = list(state.get("history") or [])
     for key in ("price", "currency", "origin", "mileage_km"):
-        if key in arguments and key not in values:
+        if key in arguments and values.get(key) != arguments[key]:
+            history.append({"key": key, "from": values.get(key), "to": arguments[key]})
             values[key] = arguments[key]
+    state["history"] = history[-HISTORY_LIMIT:]

@@ -7,7 +7,19 @@ from uuid import uuid4
 
 import pytest
 
-from core.params import bg_day, extract, format_number, import_fields, import_request, merge, params_prompt, remember_import, track
+from core.domain.import_intent import buyer_facts, import_arguments
+from core.params import (
+    IMPORT_TRIGGERS,
+    bg_day,
+    extract,
+    format_number,
+    import_fields,
+    import_request,
+    merge,
+    params_prompt,
+    remember_import,
+    track,
+)
 from tests.test_stage15_chat import Script, ask
 
 TODAY = date(2026, 12, 22)
@@ -46,6 +58,23 @@ TODAY = date(2026, 12, 22)
         # Голата цена и казаната валута се записват заедно.
         ("а в долари 20 000?", {"price": 20000.0, "currency": "USD"}),
         ("Пощенски код 5300 Габрово", {"city": "Габрово"}),
+        # „от 2000 евро“ са пари, не година на производство.
+        ("Търся кола от 2000 евро до 5000", {"price": 2000.0, "currency": "EUR"}),
+        ("апартаменти от 2000 евро на кв.м", {}),
+        # Разход без валута е разходът, който назовава, не цена на колата.
+        ("а с ремонт 3000?", {"repair": 3000.0}),
+        ("ремонтът ще е около 2 000 лева", {"repair": 2000.0, "repair_currency": "BGN"}),
+        ("транспорт 1500", {"shipping": 1500.0}),
+        ("а ако платя в евро?", {"currency": "EUR"}),
+        ("а в лева?", {"currency": "BGN"}),
+        ("а ако е от 2015 г.?", {"year": 2015}),
+        ("Колата е от 2015 г., 180 000 км, дизел.", {"year": 2015, "mileage_km": 180000.0}),
+        # Две стойности за едно и също са две четения: нито една не се записва.
+        ("Апартамент 80 кв.м и къща 150 кв.м, кое да покажа?", {}),
+        ("Между 24 и 36 месеца, зависи от банката.", {}),
+        ("Паркомясто 12 000 евро, мазе 3 000 евро.", {}),
+        ("Клиентът избира между Германия или Швейцария.", {}),
+        ("Клиент търси до 100 000 евро в Пловдив или Варна.", {"price": 100000.0, "currency": "EUR"}),
     ],
 )
 def test_bulgarian_phrasings_are_read(message, expected) -> None:
@@ -65,10 +94,38 @@ def test_bulgarian_phrasings_are_read(message, expected) -> None:
         "Здрасти, как си?",
         "виж стр. 12 и чл. 45",
         "BMW X5",
+        # „Евро 5“ е екологична категория, не валута.
+        "Дизелът е на Евро 5, това влияе ли?",
+        "Колата е на евро 6",
+        # Голи числа от всекидневния разговор.
+        "1000 благодарности",
+        "Виж обява 2345678",
+        "а ако е 320d?",
+        "Да, 1000 пъти да",
+        "Сметката е 450 лева",
+        "Населението е 350 000 души",
+        "Имаме 350 клиенти в базата и 120 активни обяви.",
+        "В 2024 продадохме 40 имота, в 2025 - 55.",
+        # Етажи на сградата и няколко оферти в едно изречение.
+        "Къщата е на 2 етажа",
+        "2-етажна къща",
+        "Имаме 3 оферти: двустаен в Люлин, тристаен в Младост",
+        "във Франкфурт",
+        "Фирмата е от 2015 г.",
     ],
 )
 def test_numbers_that_are_no_parameter_are_left_alone(message) -> None:
     assert extract(message, TODAY) == {}
+
+
+def test_bank_and_income_talk_names_no_price() -> None:
+    assert extract("Банката иска 20% самоучастие и доход над 2500 лв.", TODAY) == {"percent": 20.0}
+    assert extract("Доходът ми е 3 500 лв., жена ми взима 2 800 лв.", TODAY) == {}
+    assert extract("Кредитът е 150 000 евро за 30 години.", TODAY) == {"years": 30}
+    assert extract("Наемът е 650 евро на месец плюс консумативи.", TODAY) == {}
+    assert extract("Цените в района са 1 800 евро на кв.м, миналата година бяха 1 650.", TODAY) == {}
+    # Срок на изплащане след цената не я прави наем: така се казва и колата на кредит.
+    assert extract("Кола от Германия за 30 000 евро за 36 месеца", TODAY) == {"price": 30000.0, "currency": "EUR", "origin": "germany", "months": 36}
 
 
 def test_a_pasted_price_list_is_read_in_linear_time() -> None:
@@ -81,6 +138,23 @@ def test_a_pasted_price_list_is_read_in_linear_time() -> None:
     assert extract(text, TODAY)["price"] == 12345.0
     assert time.perf_counter() - started < 0.2
     assert extract("а ако е 37 200?" + " бла" * 1000, TODAY) == {"price": 37200.0}, "параметрите в първите редове се четат"
+
+
+def test_a_long_follow_up_in_a_car_conversation_is_read_in_linear_time() -> None:
+    question = "Колко ще ми излезе BMW X5 от САЩ за 12 000 $?"
+    state = track(None, question)
+    remember_import(state, import_request(question, state))
+    pasted = "Тойота " + "123 456 " * 6000
+    started = time.perf_counter()
+    assert import_request(pasted, state, TODAY) is None
+    assert time.perf_counter() - started < 0.2
+    # Прекият път с дума за кола и въпрос, както и фактите за купувача, също не четат всяко число до края.
+    asked = "Колко ще ми излезе кола от САЩ за " + "123 456 " * 6000
+    started = time.perf_counter()
+    import_arguments(asked)
+    buyer_facts(asked)
+    assert time.perf_counter() - started < 0.2
+    assert import_request("Тойота 2015 г. " + "х" * 3000 + " а ако е 37 200?", state, TODAY) is None, "четат се първите редове"
 
 
 def test_a_later_message_changes_only_what_it_states() -> None:
@@ -138,6 +212,29 @@ def test_a_follow_up_recomputes_the_import_with_the_rest_remembered() -> None:
     state = track(state, "а ако е 2018?")
     older = import_request("а ако е 2018?", state, TODAY)
     assert older and older["vehicle_age_years"] == 8 and older["price"] == 15000.0, "гола година е година на производство, не цена"
+    remember_import(state, older)
+
+    # Разход без валута е разходът, който назовава: цената на колата не се сменя с него.
+    repaired = import_request("а с ремонт 3000?", track(state, "а с ремонт 3000?"), TODAY)
+    assert repaired and (repaired["price"], repaired["currency"], repaired["repair"]) == (15000.0, "EUR", 3000.0)
+    assert "cost_currencies" not in repaired
+    said = import_request("ремонтът ще е около 2 000 лева", track(state, "ремонтът ще е около 2 000 лева"), TODAY)
+    assert said and (said["price"], said["repair"], said["cost_currencies"]) == (15000.0, 2000.0, {"repair": "BGN"})
+    shipped = import_request("транспорт 1500", track(state, "транспорт 1500"), TODAY)
+    assert shipped and (shipped["price"], shipped["shipping"]) == (15000.0, 1500.0) and "repair" not in shipped
+
+    # „Евро 5“ е екологична категория, не смяна на валутата; горивото само по себе си не пуска сметката наново.
+    assert import_request("Дизелът е на Евро 5, това влияе ли?", track(state, "Дизелът е на Евро 5, това влияе ли?"), TODAY) is None
+    assert import_request("Колата е на евро 6", track(state, "Колата е на евро 6"), TODAY) is None
+    paid = import_request("а ако платя в евро?", track(state, "а ако платя в евро?"), TODAY)
+    assert paid is None, "валутата вече е евро"
+    dollars = import_request("а в долари?", track(state, "а в долари?"), TODAY)
+    assert dollars and (dollars["price"], dollars["currency"]) == (15000.0, "USD")
+
+    # Голи числа от всекидневния разговор не са цена на колата.
+    for message in ("1000 благодарности", "Виж обява 2345678", "а ако е 320d?", "Да, 1000 пъти да", "Сметката е 450 лева", "Населението е 350 000 души"):
+        assert import_request(message, track(state, message), TODAY) is None, message
+    assert import_request("Банката иска 20% самоучастие и доход над 2500 лв.", track(state, "Банката иска 20% самоучастие и доход над 2500 лв."), TODAY) is None
 
     assert import_request("Благодаря!", track(state, "Благодаря!"), TODAY) is None
     assert import_request("А апартамент в София за 90 000 евро?", track(state, "А апартамент в София за 90 000 евро?"), TODAY) is None
@@ -157,6 +254,10 @@ def test_the_apartment_price_is_not_billed_as_the_car() -> None:
     state = track(state, "а ако колата е от Германия?")
     moved = import_request("а ако колата е от Германия?", state, TODAY)
     assert moved and (moved["origin"], moved["price"], moved["currency"]) == ("germany", 12000.0, "USD")
+    remember_import(state, moved)
+    # Подсказката казва това, което смята калкулаторът, не цената на апартамента.
+    assert params_prompt(state).startswith("Параметри от разговора: цена 12 000 долара, от Германия, град София")
+    assert state["values"]["price"] == 12000.0 and {"key": "price", "from": 90000.0, "to": 12000.0} in state["history"]
 
     # Валутата от апартамента не се пренася, когато човекът я каже отново за колата.
     state = track(state, "а ако колата е 15 000 евро?")
@@ -191,6 +292,109 @@ def test_two_turns_in_one_conversation_recompute_the_import(client, auth_header,
     stored = fake_db.get_session_params(UUID(session))
     assert stored["values"]["price"] == 15000.0 and stored["import"]["origin"] == "usa"
     assert [row["key"] for row in stored["history"]][-2:] == ["price", "currency"]
+
+
+def test_the_prompt_after_an_apartment_names_the_cars_price(client, auth_header, fake_db, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "Ето сметката.", "За апартамента…", "Ето сметката от Германия.")
+    session = ask(client, auth_header, "Колко ще ми излезе BMW X5 от САЩ за 12 000 $?")["session_id"]
+    assert ask(client, auth_header, "А апартамент в София за 90 000 евро?", session_id=session)["tools_used"] == []
+    body = ask(client, auth_header, "а ако колата е от Германия?", session_id=session)
+    assert body["tools_used"] == ["calculate_car_import"]
+    runs = [row["arguments"] for row in fake_db.tool_audit if row["tool_name"] == "calculate_car_import"]
+    assert [(run["origin"], run["price"], run["currency"]) for run in runs] == [("usa", 12000.0, "USD"), ("germany", 12000.0, "USD")]
+    prompt = "\n".join(item["content"] for item in script.prompts[-1])
+    assert "Параметри от разговора: цена 12 000 долара, от Германия, град София" in prompt
+    assert "цена 90 000 евро" not in prompt and prompt.count("Параметри от разговора:") == 1
+
+
+# Обикновен разговор в агенцията: поздрави, съвети, обяви, банка, телефони, ЕГН, модели коли, дати, часове, проценти,
+# цени на квадрат, минали сделки, избори с „или“. Нито едно от тях не е параметър на вноса и не пуска калкулатора.
+EVERYDAY_CHAT = (
+    "Здравей! Как мога да помогна днес?",
+    "Добро утро, имаш ли време за оглед утре в 10:30?",
+    "Съветвам те да изчакаш до пролетта, пазарът ще се успокои.",
+    "Ето какво предлагам: оглед в сряда от 17:00, после кафе да обсъдим.",
+    "Препоръчвам ти да заложиш 10% буфер за нотариус и такси.",
+    "Разбира се! Ще ти пратя 3 оферти до 18:00.",
+    "Апартаментът е 85 кв.м чиста площ, 98 кв.м обща, на 3-ти етаж.",
+    "Двустаен 64 кв.м, 5-ти етаж от 6, с асансьор.",
+    "Тристаен в Люлин за 120 000 евро, двустаен в Младост за 95 000 евро и гарсониера в Дружба за 60 000.",
+    "Паркомясто 12 000 евро, мазе 3 000 евро.",
+    "Банката дава до 80% финансиране при 2,9% лихва за 25 години.",
+    "Банката иска 20% самоучастие и доход над 2500 лв.",
+    "Кредит 100 000 евро за 20 години при 3,2% лихва, вноска 565 евро на месец.",
+    "Кредитът е 150 000 евро за 30 години.",
+    "Обади се на 0888 123 456 или на 02 987 6543.",
+    "Пиши му на viber 0899 55 66 77 или на имейл.",
+    "ЕГН 7503124567, тел. 0877123456",
+    "Виж обява №2345678 и оферта 554433.",
+    "Обявата с номер 1234567 е свалена вчера.",
+    "Караше BMW 320d, преди това Mercedes E220 и Audi A180.",
+    "Колата е Euro 5, дизел, 2.0 TDI.",
+    "Дизелът е на Евро 5, това влияе ли?",
+    "Срещата е на 15.01.2027 в 14:00 ч.",
+    "Да уговорим огледа за 16:30 в петък, 20.02.2026.",
+    "Огледът е утре в 10:30 или в 15:00.",
+    "Офертата е валидна до 31.12.2026 г.",
+    "Пазарът падна с 5% през март, после се вдигна с 3%.",
+    "Нотариусът взима 1,5% такса, агенцията 3% комисион.",
+    "Цените в района са 1 800 евро на кв.м, миналата година бяха 1 650.",
+    "Съседът продаде на 2 300 евро/кв.м.",
+    "Миналата седмица подписахме за 240 000 евро, сега чакаме банката.",
+    "Купихме я за 8 500 евро от Италия миналата година.",
+    "Продадохме 25 имота през 2025 г.",
+    "В 2024 продадохме 40 имота, в 2025 - 55.",
+    "Той е роден през 1985 г. в Русе.",
+    "Сградата е от 1998 г., санирана през 2015 г.",
+    "Фирмата е от 2015 г.",
+    "Клиентът избира между Германия или Швейцария.",
+    "Купувачът е от Варна, продавачът живее в Германия.",
+    "Тристаен или четиристаен, не е решил още.",
+    "До 15 март или до края на април?",
+    "Между 24 и 36 месеца, зависи от банката.",
+    "Офисът е на ул. Раковски 120, вх. Б, ет. 3, ап. 12.",
+    "Нотариусът е на бул. Витоша 15, ет. 2, в 11:00.",
+    "Имаме 350 клиенти в базата и 120 активни обяви.",
+    "Да, 350 000 души живеят там, пазарът е активен.",
+    "Мерси, 1000 поздрави!",
+    "Капарото е 5 000 евро, остатъкът при нотариуса.",
+    "Наемът е 650 евро на месец плюс консумативи.",
+    "Доходът ми е 3 500 лв., жена ми взима 2 800 лв.",
+    "Платих 3000 лв. капаро, остават 57 000.",
+    "Готово, записах 14:30 в сряда.",
+    "Къщата е на 2 етажа, 2-етажна е и съседната.",
+    "Имаме 3 оферти: двустаен в Люлин, тристаен в Младост",
+)
+
+
+@pytest.mark.parametrize("message", EVERYDAY_CHAT)
+def test_everyday_agency_chat_changes_nothing(message) -> None:
+    question = "Колко ще ми излезе BMW X5 от САЩ за 12 000 $?"
+    state = track(None, question)
+    remember_import(state, import_request(question, state))
+    stated = extract(message, TODAY)
+    assert not (set(stated) & (IMPORT_TRIGGERS | {"age_years"})), f"{message!r} -> {stated}"
+    assert import_request(message, track(state, message), TODAY) is None, message
+
+
+def test_a_statement_about_another_car_is_left_to_the_model() -> None:
+    """A statement names a car without asking anything: the model decides whether to call the calculator itself."""
+    question = "Колко ще ми излезе BMW X5 от САЩ за 12 000 $?"
+    state = track(None, question)
+    remember_import(state, import_request(question, state))
+    for message in (
+        "Той кара Mercedes E220 CDI от 2012 г.",
+        "Голф 4, 1.9 TDI, 1999 г., 320 000 км, 1 500 евро.",
+        "Колата е от 2015 г., 180 000 км, дизел.",
+        "Това са 2 300 лева за 3 месеца, нали?",
+        "Вчера видях една за 9 000 евро в Пловдив.",
+    ):
+        assert import_request(message, track(state, message), TODAY) is None, message
+    # Въпрос или „а …“ по колата е последващ въпрос и се преизчислява.
+    asked = import_request("Струва ли си 9 000 евро?", track(state, "Струва ли си 9 000 евро?"), TODAY)
+    assert asked and (asked["price"], asked["currency"], asked["origin"]) == (9000.0, "EUR", "usa")
+    moved = import_request("ами ако е от Япония?", track(state, "ами ако е от Япония?"), TODAY)
+    assert moved and moved["origin"] == "japan" and moved["price"] == 12000.0
 
 
 def test_plain_talk_in_the_same_conversation_keeps_the_values(client, auth_header, fake_db, monkeypatch) -> None:
