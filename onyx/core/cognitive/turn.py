@@ -598,9 +598,10 @@ class ChatEngine:
         turn.params = await self._parameters(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
-        if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit) or await self._calculation(turn, emit):
+        own = self.tools.own_source(turn.message, turn.allowed, turn.agent_id or None)
+        if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit) or (own != "plugin" and await self._calculation(turn, emit)):
             return
-        need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) else None
+        need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) and not own else None
         if need and self._names_nobody(turn, need.query):
             await self._research(turn, need.query, emit)
 

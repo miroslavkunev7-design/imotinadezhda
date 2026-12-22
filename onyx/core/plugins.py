@@ -22,7 +22,7 @@ from core.config import Settings
 from core.integration_rows import IntegrationRows
 from core.permissions import POLICIES, risky_arguments
 from core.plugin_sandbox import NOT_READY, SandboxError, runner_for
-from core.textmatch import without_orders
+from core.textmatch import stems, without_orders
 from core.tools.documents import DocumentError, read_document, resolve_inside
 from core.tools.ssrf import SSRFError, assert_safe_url
 
@@ -32,6 +32,8 @@ DEFAULT_TIMEOUT = 12
 PLUGIN_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _SCRIPT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,60}\.py")
 _TOOL = re.compile(r"[A-Za-z0-9_-]{1,64}")
+# Думи от всеки разговор за имоти: по тях не личи, че въпросът е за точно това разширение.
+_COMMON = stems("имот апартамент къща цена евро лева сума номер файл проверка казва питай човека измисляй")
 _PART = re.compile(r"[\w.() -]{1,80}")
 UPLOAD_TYPES = {".py", ".json", ".txt", ".md", ".csv"}
 MAX_FILES, MAX_FILE, MAX_TOTAL = 100, 1_000_000, 5_000_000
@@ -469,6 +471,18 @@ class PluginStore:
                 about = ". ".join(text.rstrip(".") for text in (tool["label"], tool["description"]) if text)
                 rows.append(f"- {plugin['id']}.{tool['name']}({', '.join(names)}): {about}")
         return rows[:PROMPT_TOOLS]
+
+    def answers(self, agent_id: str | None, message: str) -> bool:
+        """The message is about something a plugin that is on works out, and it brings what the plugin needs."""
+        said = stems(message)
+        for plugin in self.list_plugins(agent_id):
+            for tool in plugin["tools"] if plugin["enabled"] else []:
+                needs_file = any(about.get("format") == "file" for about in tool["parameters"].values())
+                about = stems(f"{plugin['name']} {tool['label']} {tool['description']}") - _COMMON
+                # Въпрос без число („колко е данъкът в София“) не е сметка и остава за проучване.
+                if tool["policy"] != "blocked" and (needs_file or re.search(r"\d", message)) and len(said & about) >= 2:
+                    return True
+        return False
 
     def resolve(self, agent_id: str | None, name: str) -> tuple[str, str] | None:
         """„bg-checks.check_iban“ is a function of a plugin of this agent."""

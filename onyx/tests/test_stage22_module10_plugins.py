@@ -299,6 +299,27 @@ def test_the_chat_uses_a_plugin_without_being_told_its_name(client, auth_header,
     assert "bg-checks" not in str(model.prompts)
 
 
+@pytest.mark.parametrize(
+    ("message", "own"),
+    [
+        ("Колко са разходите при имот за 100 000 евро, данък 3%?", "plugin"),
+        ("Колко е нотариалната такса при 85 000 евро?", "plugin"),
+        ("Имот за 100 000 евро, комисиона 3%, колко е общо?", ""),
+        ("Колко е местният данък в София?", ""),
+        ("Каква е цената на апартамент от 60 кв.м в Лозенец?", ""),
+    ],
+)
+def test_a_plugin_is_asked_before_the_search_engine_only_for_its_own_work(client, auth_header, runner, message, own) -> None:
+    client.app.state.plugins.runner = runner
+    agent = new_agent(client, auth_header, "Анна")
+    client.post("/api/plugins/install", headers=auth_header, json={"plugin_id": "property-costs", "agent_id": agent})
+    source = client.app.state.tools.own_source
+    assert source(message, None, agent) == own
+    assert source(message, ["web_search"], agent) == "" and source(message, None, None) == ""
+    client.put("/api/permissions/tools", headers=auth_header, json={"tool_name": "manage_plugins", "policy": "blocked", "agent_id": agent})
+    assert source(message, None, agent) == ""
+
+
 def test_each_function_has_its_own_right(client, auth_header, anna, runner) -> None:
     put = lambda tool, policy: client.put("/api/permissions/tools", headers=auth_header, json={"tool_name": tool, "policy": policy, "agent_id": anna})  # noqa: E731
     call = lambda tool, args: client.post(f"/api/plugins/bg-checks/call", headers=auth_header, json={"tool": tool, "arguments": args, "agent_id": anna})  # noqa: E731, F541

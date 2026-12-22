@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import threading
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -392,6 +393,17 @@ class ConnectorStore:
         """One line for the model: only what this agent really has. An empty list would invite it to pretend."""
         here = [f"{name} ({', '.join([*ADAPTERS[name].reads, *ADAPTERS[name].writes])})" for name in self.connected(agent_id)]
         return f"Свързани: {'; '.join(here)}." if here else ""
+
+    def answers(self, agent_id: str | None, message: str) -> bool:
+        return any(re.search(_ABOUT[name], message, re.IGNORECASE) for name in self.connected(agent_id))
+
+
+# По какво личи, че човекът пита за нещо в свързаното приложение, а не за света.
+_ABOUT = {
+    "mail": r"\b(?:писм\w+|имейл\w*|поща\w*|пощат\w*|mail)", "gmail": r"\b(?:писм\w+|имейл\w*|поща\w*|пощат\w*|gmail)",
+    "calendar": r"\b(?:календар\w*|срещ[аи]\w*|оглед\w*|ангажимент\w*)", "google_calendar": r"\b(?:календар\w*|срещ[аи]\w*|оглед\w*|ангажимент\w*|calendar)",
+    "google_drive": r"\b(?:drive|драйв\w*)", "github": r"\b(?:github|гитхъб\w*|задач\w*)", "slack": r"\b(?:slack|слак\w*|канал\w*)", "notion": r"\b(?:notion|ноушън\w*|страниц\w*)",
+}  # fmt: skip
 
 
 def _whose(credentials: dict[str, Any]) -> list[Any]:

@@ -818,6 +818,14 @@ class ToolRegistry:
             )
         return "\n".join(lines)
 
+    def own_source(self, message: str, allowed: list[str] | None, agent_id: str | None) -> str:
+        """„plugin“ or „application“ when one of this agent knows the answer, so nothing else is asked before it."""
+        for kind, name, store in (("plugin", "manage_plugins", self.plugins), ("application", "connector_action", self.connectors)):
+            blocked = self.permissions is not None and self.permissions.get_policy(name, agent_id) == "blocked"
+            if store is not None and not blocked and (not allowed or name in allowed) and store.answers(agent_id, message):
+                return kind
+        return ""
+
     def _integration_rows(self, names: set[str], agent_id: str | None) -> list[str]:
         """The functions of the plugins that are on, and only the applications that are really connected."""
         rows: list[str] = []
