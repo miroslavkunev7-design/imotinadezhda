@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config import Settings
-from core.textmatch import stems, without_orders
+from core.textmatch import latin, stems, without_orders
 from core.tools import doc_blocks, doc_read
 from core.tools.doc_io import DocumentError, new_file, relative, resolve_inside, safe_name, source_file, workspace_paths
 
@@ -46,10 +46,6 @@ _KIND_WORDS = {
     "уърд": "word", "ворд": "word", "ексел": "excel", "таблиц": "excel", "презентац": "presentation", "повърпойнт": "presentation", "powerpoint": "presentation",
     "снимк": "picture", "изображен": "picture", "image": "picture", "текст": "text", "аудио": "audio", "запис": "audio", "видео": "video", "клип": "video",
 }
-_LATIN = str.maketrans({
-    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o",
-    "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sht", "ъ": "a", "ь": "y", "ю": "yu", "я": "ya",
-})
 # Думи, които казват на асистента какво да прави, а не какво пише във файла.
 _ASK = stems(
     "намери намерете търся потърси открий файл файла файлове документ документа документи папка качен качения библиотека отвори прочети виж кажи покажи дай ми "
@@ -67,11 +63,6 @@ def kinds_of(kind: Any) -> list[str]:
     if not group:
         raise DocumentError("видът може да е PDF, Word, Excel, презентация, снимка, текст, аудио или видео")
     return [text] if text in KINDS[group] and text != group else list(KINDS[group])
-
-
-def latin(text: str) -> str:
-    """„Иванов“ → „ivanov“: half of the files people send have names in Latin letters."""
-    return text.lower().translate(_LATIN)
 
 
 def words_of(text: str) -> set[str]:
@@ -315,7 +306,7 @@ class FileLibrary:
 
     # ------------------------------------------------------------------ search
 
-    async def search(self, agent_id: str | None, query: str = "", kind: str = "", limit: int = 8) -> dict[str, Any]:
+    async def search(self, agent_id: str | None, query: str = "", kind: str = "", limit: int = 8, matched: bool = False) -> dict[str, Any]:
         """The files that fit best, with the place in the text where the words stand. Without words: the newest."""
         kinds, limit = kinds_of(kind), max(1, min(int(limit or 8), 50))
         scoped, owner = self.scope(agent_id)
@@ -340,6 +331,7 @@ class FileLibrary:
                 "modified": datetime.fromtimestamp(row["modified"], timezone.utc).isoformat(timespec="seconds"),
                 "snippet": snippet(bodies.get(row["path"]) or "", set(flat)),
                 "all_words": bool(ways) and len(row["words"]) == len(ways),
+                **({"matched": row["words"]} if matched else {}),
             }
             for row in top
         ]

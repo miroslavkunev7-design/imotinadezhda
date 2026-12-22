@@ -28,17 +28,20 @@ PROMPT = """Раздели материала на слайдове за пре�
 async def plan_slides(llm: Any, blocks: list[Block], title: str = "", count: int = 0, model: str | None = None) -> tuple[str, list[dict[str, Any]]]:
     """(title, slides). When the model is slow or wrong the document is divided by its own headings."""
     text = without_orders(doc_blocks.to_text(blocks))
-    wanted = max(1, min(count - 1 if count else _natural(blocks), MOST))
+    # Таблиците влизат като слайдове и са част от искания брой, но поне един слайд остава за текста.
+    tables = _tables(blocks)[: max(0, count - 2) if count else 4]
+    wanted = max(1, min(count - 1 - len(tables) if count else _natural(blocks), MOST))
     material = text if len(text) <= SOURCE_CHARS else _digest([without_orders(part) for part in chunks(blocks)], SOURCE_CHARS)
     found: tuple[str, list[dict[str, Any]]] | None = None
     if llm is not None:
-        prompt = [{"role": "system", "content": PROMPT.replace("{count}", str(wanted))}, {"role": "user", "content": f"Заглавие: {title or 'по материала'}\n\nМатериал:\n{material}"}]
+        apart = f"\nТаблиците „{'“, „'.join(dict.fromkeys(table['title'] for table in tables))}“ вече са отделни слайдове. Не ги повтаряй." if tables else ""
+        prompt = [{"role": "system", "content": PROMPT.replace("{count}", str(wanted)) + apart}, {"role": "user", "content": f"Заглавие: {title or 'по материала'}\n\nМатериал:\n{material}"}]
         try:
             found = checked(await asyncio.wait_for(ask_json(llm, prompt, model, num_predict=220 * wanted + 200), PLAN_SECONDS), text, wanted)
         except Exception:  # noqa: BLE001 - без модела презентацията пак се прави, направо от документа
             log.warning("слайдовете не се разпределиха от модела", exc_info=True)
     name, slides = found or ("", by_headings(blocks, wanted))
-    return title or name or _first_heading(blocks), [*slides, *_tables(blocks, slides)]
+    return title or name or _first_heading(blocks), [*slides, *tables]
 
 
 def checked(parsed: Any, source: str, wanted: int) -> tuple[str, list[dict[str, Any]]] | None:
@@ -101,7 +104,7 @@ def by_headings(blocks: list[Block], wanted: int) -> list[dict[str, Any]]:
     return slides
 
 
-def _tables(blocks: list[Block], slides: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _tables(blocks: list[Block]) -> list[dict[str, Any]]:
     """The tables of the document go in as they are, not in the words of the model."""
     heading, found = "", []
     for block in blocks:
@@ -109,4 +112,4 @@ def _tables(blocks: list[Block], slides: list[dict[str, Any]]) -> list[dict[str,
             heading = block.text.strip()
         elif block.kind == "table" and len(block.rows) > 1 and len(block.rows[0]) <= 10:
             found.append({"type": "table", "title": heading or "Таблица", "rows": block.rows})
-    return found[:4]
+    return found

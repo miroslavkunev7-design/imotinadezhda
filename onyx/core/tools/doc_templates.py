@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from core.config import Settings
-from core.textmatch import evidence_numbers, stems
+from core.textmatch import evidence_numbers, latin, stems
 from core.tools import doc_blocks, doc_edit, doc_office, doc_render
 from core.tools.doc_blocks import open_docx
 from core.tools.doc_io import DocumentError, date_text, named, new_file, relative, resolve_inside, safe_name, workspace_paths, written
@@ -21,6 +21,7 @@ PLACE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 BLANK = "……………………"
 FILLS = ".fills"
 LETTERHEAD = "бланка"
+BUILT_IN = "onyx:"
 NOTE = "Образецът е общ. Преди подписване го прегледай с юрист."
 _TODAY = re.compile(r"(?i)днес|днешна(?:та)? дата|today")
 
@@ -33,20 +34,37 @@ def templates_folder(settings: Settings) -> Path:
 
 
 def list_templates(settings: Settings) -> list[dict[str, Any]]:
-    """The agent's own templates first, then the ones that come with Onyx. A broken file is shown as such."""
+    """The agent's own templates first, then the ones that come with Onyx. A broken file is shown as such.
+
+    A Word file with {{places}} that was simply uploaded is a template too: people do not think in folders.
+    """
+    root = workspace_paths(settings)["root"]
     rows = []
-    folder = templates_folder(settings)
-    for path in sorted(folder.glob("*.docx")) if folder.is_dir() else []:
-        if path.name.startswith((".", "~")):
-            continue
-        row = {"name": path.stem, "title": _title(path.stem), "own": True, "path": relative(settings, path), "letterhead": path.stem.lower().startswith(LETTERHEAD)}
-        try:
-            row["fields"] = fields_of(open_docx(path))
-        except DocumentError as exc:
-            row |= {"fields": [], "error": str(exc)}
-        rows.append(row)
+    for folder in (root / "templates", root / "uploads"):
+        files = [path for path in folder.glob("*.docx") if not path.name.startswith((".", "~"))] if folder.is_dir() else []
+        for path in sorted(files, key=lambda item: -item.stat().st_mtime)[:60]:
+            info = path.stat()
+            fields, head, error = _own_file(str(path), info.st_mtime_ns, info.st_size)
+            letterhead = path.stem.lower().startswith(LETTERHEAD)
+            if folder.name == "uploads" and (not fields or letterhead):
+                continue
+            row = {"id": relative(settings, path), "name": path.stem, "title": _title(path.stem), "own": True, "path": relative(settings, path), "letterhead": letterhead, "fields": list(fields), "head": head}
+            rows.append(row | ({"error": error} if error else {}))
     taken = {_key(row["name"]) for row in rows}
-    return rows + [{"name": path.stem, "title": _title(path.stem), "own": False, "letterhead": False, "fields": list(_own_fields(path))} for path in sorted(OWN.glob("*.md")) if _key(path.stem) not in taken]
+    return rows + [
+        {"id": f"{BUILT_IN}{path.stem}", "name": path.stem, "title": _title(path.stem), "own": False, "letterhead": False, "fields": list(_own_fields(path)), "head": ""}
+        for path in sorted(OWN.glob("*.md")) if _key(path.stem) not in taken
+    ]
+
+
+@lru_cache(maxsize=256)
+def _own_file(path: str, _changed: int, _size: int) -> tuple[tuple[str, ...], str, str]:
+    """(places, first line, error) of a Word file. Opened again only when it changes."""
+    try:
+        document = open_docx(Path(path))
+    except DocumentError as exc:
+        return (), "", str(exc)
+    return tuple(fields_of(document)), next((line.text.strip()[:120] for line in document.paragraphs if line.text.strip()), ""), ""
 
 
 def _title(stem: str) -> str:
@@ -71,22 +89,37 @@ def fields_of(document: Any) -> list[str]:
 
 
 def find_template(settings: Settings, wanted: str) -> dict[str, Any]:
-    """The template a person names: „договора за наем“, „протокол“, or the exact name."""
+    """The template a person names: „договора за наем“, „протокол“, or its id from the list."""
     rows = [row for row in list_templates(settings) if not row["letterhead"] and not row.get("error")]
-    text = _key(re.sub(r"\.docx$", "", str(wanted or "").removeprefix("templates/")))
-    if not text:
-        raise DocumentError(f"кажи кой шаблон. Има: {_names(rows)}")
-    if exact := next((row for row in rows if _key(row["name"]) == text), None):
+    wanted = str(wanted or "").strip()
+    if exact := next((row for row in rows if wanted in {row["id"], f"{row['name']}.docx"}), None):
         return exact
-    words = stems(text)
-    scored = [(len(words & stems(_key(row["name"]))) / max(1, len(stems(_key(row["name"])))), row["own"], row) for row in rows]
-    best = max(scored, key=lambda item: item[:2], default=None)
-    if best is None or best[0] < 0.5:
+    if not _key(wanted):
+        raise DocumentError(f"кажи кой шаблон. Има: {_names(rows)}")
+    best = closest(rows, wanted)
+    if not best:
         raise DocumentError(f"няма шаблон „{wanted}“. Има: {_names(rows)}. Можеш да качиш и свой")
-    rivals = [item[2]["title"] for item in scored if item[:2] == best[:2]]
-    if len(rivals) > 1:
-        raise DocumentError(f"кой от шаблоните: {', '.join(rivals)}?")
-    return best[2]
+    if len(best) > 1:
+        raise DocumentError(f"кой от шаблоните: {', '.join(row['title'] for row in best)}?")
+    return best[0]
+
+
+def closest(rows: list[dict[str, Any]], words: str, least: float = 0.5) -> list[dict[str, Any]]:
+    """The templates whose name stands in the words, several when they are equally close. An own one wins over ours."""
+    said = stems(words) | stems(latin(words))
+
+    def share(name: set[str]) -> float:
+        return len(name & said) / len(name) if name else 0.0
+
+    scored = []
+    for row in rows:
+        # „dogovor-naem.docx“ и файл „образец 2“ със заглавие „Договор за наем …“ са същият договор.
+        head = list(dict.fromkeys(stem for word in row.get("head", "").split() for stem in stems(word)))[:2]
+        score = max(share(stems(_key(row["name"]))), share(set(head)) if len(head) > 1 else 0.0)
+        if score >= least:
+            scored.append((score + (0.35 if row["own"] else 0), row))
+    top = max((score for score, _row in scored), default=0)
+    return [row for score, row in scored if score > top - 0.01]
 
 
 def _names(rows: list[dict[str, Any]]) -> str:
@@ -130,7 +163,7 @@ def save_template(settings: Settings, filename: str, source: BinaryIO) -> dict[s
 # --------------------------------------------------------------------------- filling
 
 
-def fill_template(settings: Settings, template: str = "", values: dict[str, Any] | None = None, output_name: str | None = None, kind: str = "docx", path: str = "") -> dict[str, Any]:
+def fill_template(settings: Settings, template: str = "", values: dict[str, Any] | None = None, output_name: str | None = None, kind: str = "docx", path: str = "", conversation: str = "") -> dict[str, Any]:
     """A filled document in outputs/. ``path`` is one filled before: the new values are added to those it already has."""
     given = dict(values or {}) if isinstance(values, dict) else {}
     if path:
@@ -156,7 +189,7 @@ def fill_template(settings: Settings, template: str = "", values: dict[str, Any]
             document.save(str(target))
         else:
             _as_pdf(document, target, row["title"])
-    _remember(settings, target, row["name"], ready)
+    _remember(settings, target, {"template": row["id"], "values": ready, "missing": missing, "conversation": conversation})
     summary = f"{row['title']}: попълнени са {len(ready)} от {len(ready) + len(missing)} места."
     if missing:
         summary += f" Празни останаха: {', '.join(missing)}."
@@ -249,10 +282,25 @@ def _item(group: str, columns: list[str], item: Any) -> dict[str, str]:
     return {f"{group}.{column}": _shown(value) for column, value in zip(columns, cells, strict=False) if value not in (None, "")}
 
 
-def _remember(settings: Settings, target: Path, template: str, values: dict[str, Any]) -> None:
+def _remember(settings: Settings, target: Path, record: dict[str, Any]) -> None:
+    """What was put in, so a later „наемодателят е Георги Колев“ fills the next blank of the same document."""
     folder = workspace_paths(settings)["root"] / FILLS
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{target.name}.json").write_text(json.dumps({"template": template, "values": values}, ensure_ascii=False), encoding="utf-8")
+    (folder / f"{target.name}.json").write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+
+
+def last_fill(settings: Settings, conversation: str) -> dict[str, Any] | None:
+    """The document filled last in this conversation, while its file is still there."""
+    folder = workspace_paths(settings)["root"] / FILLS
+    for item in sorted(folder.glob("*.json"), key=lambda path: -path.stat().st_mtime)[:20] if conversation and folder.is_dir() else []:
+        try:
+            record = json.loads(item.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        path = f"outputs/{item.name.removesuffix('.json')}"
+        if record.get("conversation") == conversation and (workspace_paths(settings)["root"] / path).is_file():
+            return {**record, "path": path}
+    return None
 
 
 def _remembered(settings: Settings, path: str) -> dict[str, Any]:

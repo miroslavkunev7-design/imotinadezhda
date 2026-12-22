@@ -133,10 +133,11 @@ SOURCE = "# Оферта\n\n## Цена\nЦената е 145 000 евро. Ка�
 
 def test_document_becomes_slides_without_invented_numbers() -> None:
     model = _Model({"title": "Двустаен в Лазур", "slides": [{"title": "Цена", "bullets": ["145 000 евро", "Отстъпка 5 000 евро"]}, {"title": "Имотът", "bullets": ["68 м²", "Четвърти етаж"]}]})
-    title, slides = asyncio.run(deck_plan.plan_slides(model, doc_blocks.from_markdown(SOURCE), count=3))
+    title, slides = asyncio.run(deck_plan.plan_slides(model, doc_blocks.from_markdown(SOURCE), count=4))
     assert title == "Двустаен в Лазур" and len(model.asked) == 1
     assert slides[0] == {"title": "Цена", "bullets": ["145 000 евро"]} and slides[1]["bullets"] == ["68 м²", "Четвърти етаж"]
-    assert slides[2]["rows"][1] == ["Хол", "24"]
+    # Таблицата е част от искания брой: заглавен, два с точки и таблицата са точно четири.
+    assert slides[2]["rows"][1] == ["Хол", "24"] and len(slides) == 3
 
 
 @pytest.mark.parametrize("answer", [RuntimeError("няма модел"), {"slides": []}, {"slides": [{"title": "Цена 999", "bullets": ["999 евро"]}]}, {"x": 1}])

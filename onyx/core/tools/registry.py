@@ -19,15 +19,13 @@ from core.tools.code_sandbox import run_code_sandbox
 from core.tools.codex import dispatch as codex_dispatch
 from core.tools.codex import resolve_coder_model
 from core.tools.coding import analyze_data, compute_math, debug_code, execute_code, explain_code, generate_code
-from core.tools.documents import edit_document, read_document, write_report
-from core.tools.file_convert import convert_file
+from core.tools.doc_tools import SCHEMAS as DOCUMENT_SCHEMAS, run_document_tool
 from core.tools.images import edit_image, generate_image
 from core.tools.ocr import extract_ocr
 from core.tools.screen_vision import understand_screen
 from core.tools.video import analyze_video
 from core.tools.vision import analyze_image
 from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pdf
-from core.tools.presentations import generate_presentation
 from core.tools.translate_edit import edit_text, translate_document, translate_text
 from core.tools.web_browse import web_browse
 from core.tools.web_search import web_search
@@ -73,45 +71,9 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "documents": {
-        "name": "documents",
-        "description": "Чете PDF/DOCX/XLSX/CSV или генерира отчет в workspace/outputs.",
-        "timeout_seconds": 20,
-        "parameters": {
-            "type": "object",
-            "required": ["action"],
-            "properties": {
-                "action": {"type": "string", "enum": ["read", "write"]},
-                "path": {"type": "string"},
-                "filename": {"type": "string"},
-                "kind": {"type": "string"},
-                "title": {"type": "string"},
-                "rows": {"type": "array"},
-                "paragraphs": {"type": "array"},
-            },
-        },
-    },
-    "edit_document": {
-        "name": "edit_document",
-        "description": "Редактира съществуващ CSV/XLSX/DOCX/PDF във workspace.",
-        "timeout_seconds": 20,
-        "parameters": {
-            "type": "object",
-            "required": ["path", "action"],
-            "properties": {
-                "path": {"type": "string"},
-                "action": {"type": "string"},
-                "find": {"type": "string"},
-                "replace": {"type": "string"},
-                "paragraph": {"type": "string"},
-                "cell": {"type": "string"},
-                "value": {},
-                "row": {"type": "array"},
-                "merge_path": {"type": "string"},
-                "output_name": {"type": "string"},
-            },
-        },
-    },
+    "documents": DOCUMENT_SCHEMAS["documents"],
+    "edit_document": DOCUMENT_SCHEMAS["edit_document"],
+    "find_files": DOCUMENT_SCHEMAS["find_files"],
     "translate_text": {
         "name": "translate_text",
         "description": "Локален превод чрез Ollama между BG/EN/DE/FR/ES и други.",
@@ -407,38 +369,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "generate_presentation": {
-        "name": "generate_presentation",
-        "description": "Прави локална PowerPoint презентация (.pptx) с кирилица, бележки и теми dark или corporate-blue.",
-        "timeout_seconds": 30,
-        "parameters": {
-            "type": "object",
-            "required": ["title"],
-            "properties": {
-                "title": {"type": "string"},
-                "subtitle": {"type": "string"},
-                "slides": {"type": "array"},
-                "theme": {"type": "string", "enum": ["dark", "corporate-blue"]},
-                "filename": {"type": "string"},
-                "author": {"type": "string"},
-            },
-        },
-    },
-    "convert_file": {
-        "name": "convert_file",
-        "description": "Конвертира локален файл: DOCX/PDF, XLSX/CSV, MD/HTML/TXT към PDF или DOCX, PDF към PNG/JPG, снимки към PNG/JPG/PDF.",
-        "timeout_seconds": 60,
-        "parameters": {
-            "type": "object",
-            "required": ["path", "target"],
-            "properties": {
-                "path": {"type": "string"},
-                "target": {"type": "string"},
-                "output_name": {"type": "string"},
-                "page": {"type": "integer"},
-            },
-        },
-    },
+    "generate_presentation": DOCUMENT_SCHEMAS["generate_presentation"],
+    "convert_file": DOCUMENT_SCHEMAS["convert_file"],
     "generate_code": {
         "name": "generate_code",
         "description": "Генерира код локално с coder/core модела. Module 4 #21.",
@@ -751,6 +683,8 @@ class ToolRegistry:
         self.plugins = plugins
         self.connectors = connectors
         self.sync = sync
+        # Търсене във файловете (core/library.py). Закача се от приложението.
+        self.library: Any | None = None
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
         # Routines write to the log from threads of their own.
@@ -903,34 +837,8 @@ class ToolRegistry:
                 timeout=30,
                 runner=self.sandbox_runner,
             )
-        if name == "documents":
-            action = str(args.get("action") or "read")
-            if action == "read":
-                return await asyncio.to_thread(read_document, settings, str(args.get("path") or ""))
-            return await asyncio.to_thread(
-                write_report,
-                settings,
-                filename=str(args.get("filename") or "report.xlsx"),
-                kind=str(args.get("kind") or "xlsx"),
-                title=str(args.get("title") or "Onyx report"),
-                rows=args.get("rows"),
-                paragraphs=args.get("paragraphs"),
-            )
-        if name == "edit_document":
-            return await asyncio.to_thread(
-                edit_document,
-                settings,
-                path=str(args.get("path") or ""),
-                action=str(args.get("action") or ""),
-                find=args.get("find"),
-                replace=args.get("replace"),
-                paragraph=args.get("paragraph"),
-                cell=args.get("cell"),
-                value=args.get("value"),
-                row=args.get("row"),
-                merge_path=args.get("merge_path"),
-                output_name=args.get("output_name"),
-            )
+        if name in DOCUMENT_SCHEMAS:
+            return await run_document_tool(name, args, settings, self.llm, self.library, call.agent_id, call.conversation_id)
         if name == "translate_document_pdf":
             if self.llm is None:
                 raise RuntimeError("липсва локален LLM за превод")
@@ -1069,27 +977,6 @@ class ToolRegistry:
             return self._propose_skill_or_tool(args, call)
         if name == "calculate_car_import":
             return await asyncio.to_thread(self._calculate_car_import, args)
-        if name == "generate_presentation":
-            return await asyncio.to_thread(
-                generate_presentation,
-                settings,
-                title=str(args.get("title") or "Onyx презентация"),
-                slides=args.get("slides"),
-                theme=str(args.get("theme") or "dark"),
-                filename=args.get("filename"),
-                subtitle=args.get("subtitle"),
-                author=args.get("author"),
-            )
-        if name == "convert_file":
-            page = args.get("page")
-            return await asyncio.to_thread(
-                convert_file,
-                settings,
-                path=str(args.get("path") or ""),
-                target=str(args.get("target") or args.get("format") or ""),
-                output_name=args.get("output_name"),
-                page=int(page) if page not in (None, "") else None,
-            )
         if name == "generate_code":
             if self.llm is None:
                 raise RuntimeError("липсва локален LLM за генериране на код")

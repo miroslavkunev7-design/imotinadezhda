@@ -396,6 +396,13 @@ def change_book(path: Path, target: Path, action: str, args: dict[str, Any]) -> 
     result: dict[str, Any] = {"summary": note, "sheet": title}
     if has_formulas and not computed:
         result["note"] = "Формулите ще се изчислят, когато отвориш файла в Excel. Тук няма с какво да ги сметна."
+    if action == "add_total":
+        after = next(item for item in read_sheets(target) if item.name == title)
+        head = heading_row(after.rows)
+        sums = {_column_name(after, head, at): _plain(after.rows[-1][at]) for at in range(after.total_columns) if f"{_letter(at + 1)}{after.total_rows}" in after.formulas}
+        result.update(totals=sums, formulas={place: formula for place, formula in after.formulas.items() if place.endswith(str(after.total_rows))})
+        if computed:
+            result["summary"] += ": " + ", ".join(f"{name} {number_text(value) if isinstance(value, (int, float)) else value}" for name, value in sums.items())
     place = args.get("range") or args.get("cell")
     if place and action in {"set_formula", "update_cell", "set_range", "clear_range"}:
         shown = part(next(item for item in read_sheets(target) if item.name == title), str(place)) if action != "clear_range" else None
@@ -407,6 +414,12 @@ def change_book(path: Path, target: Path, action: str, args: dict[str, Any]) -> 
                 result["value"] = _plain(shown.rows[0][0])
                 result["summary"] += f", резултат {_shown(shown.rows[0][0])}"
     return result
+
+
+def _letter(column: int) -> str:
+    from openpyxl.utils import get_column_letter
+
+    return get_column_letter(column)
 
 
 def read_sheets(path: Path) -> list[Sheet]:
@@ -448,6 +461,47 @@ def _set_formula(sheet: Any, args: dict[str, Any]) -> str:
     if sheet[origin].number_format == "General":
         _borrow_format(sheet, left, top, right, bottom)
     return f"формулата {formula} е в {args.get('range') or args.get('cell')}"
+
+
+def _add_total(sheet: Any, args: dict[str, Any]) -> str:
+    """A row „Общо“ under the list with a SUM formula in every column of amounts, or only in the one that was asked for."""
+    from openpyxl.utils import get_column_letter
+
+    view = _view(sheet)
+    head = heading_row(view.rows)
+    if view.total_rows and _is_total(view.rows[-1]):
+        raise DocumentError(f"в листа вече има сбор на ред {view.total_rows}")
+    if args.get("column") not in (None, ""):
+        columns = [find_column(view, args["column"])]
+    else:
+        # Сборът на формулите също се брои: в колоната с резултати стоят формули, а не числа.
+        plain = Sheet(view.name, [[1 if isinstance(cell, str) and cell.startswith("=") else cell for cell in row] for row in view.rows], total_rows=view.total_rows, total_columns=view.total_columns)
+        found = totals(plain)
+        columns = [at for at in range(view.total_columns) if _column_name(view, head, at) in found and not re.search(r"(?i)година|етаж|стая|стаи|дата|код", _column_name(view, head, at))]
+    if not columns or view.total_rows < head + 2:
+        raise DocumentError("не открих колона с числа за сбор. Кажи коя да събера")
+    row = view.total_rows + 1
+    first = head + 2
+    for at in columns:
+        letter = get_column_letter(at + 1)
+        cell = sheet.cell(row, at + 1)
+        above = sheet.cell(row - 1, at + 1)
+        if above.has_style:
+            cell._style = above._style.__copy__()
+        cell.value = f"=SUM({letter}{first}:{letter}{row - 1})"
+        _borrow_format(sheet, at + 1, row, at + 1, row)
+        _bold(cell)
+    label = next((at for at in range(view.total_columns) if at not in columns), None)
+    if label is not None and label < columns[0]:
+        sheet.cell(row, label + 1, "Общо")
+        _bold(sheet.cell(row, label + 1))
+    return f"добавен е ред {row} със сбор"
+
+
+def _bold(cell: Any) -> None:
+    font = cell.font.__copy__()
+    font.b = True
+    cell.font = font
 
 
 def _borrow_format(sheet: Any, left: int, top: int, right: int, bottom: int) -> None:
@@ -755,11 +809,12 @@ def _add_sheet(book: Any, args: dict[str, Any]) -> tuple[Any, str]:
 ACTIONS: dict[str, Callable[[Any, dict[str, Any]], str]] = {
     "update_cell": _update_cell, "set_range": _set_range, "clear_range": _clear_range, "set_formula": _set_formula, "add_row": _add_row,
     "delete_row": _delete_row, "delete_column": _delete_column, "sort": _sort, "filter": _filter, "number_format": _number_format, "replace": _replace,
+    "add_total": _add_total,
 }
 ACTION_NAMES = {
     "update_cell": "смяна на клетка", "set_range": "запис в клетки", "clear_range": "изчистване", "set_formula": "формула", "add_row": "нов ред",
     "delete_row": "триене на ред", "delete_column": "триене на колона", "sort": "подреждане", "filter": "филтър", "number_format": "вид на числата",
-    "replace": "замяна на текст", "add_sheet": "нов лист",
+    "replace": "замяна на текст", "add_sheet": "нов лист", "add_total": "ред със сбор",
 }
 
 
@@ -875,7 +930,7 @@ def change_csv(path: Path, target: Path, action: str, args: dict[str, Any]) -> d
             raise DocumentError(f"„{find}“ го няма в таблицата" if find else "липсва текст за търсене")
         file.rows = [[cell.replace(find, str(args.get("replace") or "")) for cell in row] for row in file.rows]
         note = f"сменени са {count} места"
-    elif action in ACTIONS and action not in {"set_formula", "filter", "number_format"}:
+    elif action in ACTIONS and action not in {"set_formula", "filter", "number_format", "add_total"}:
         # Таблицата минава през лист в паметта: едни и същи правила за клетки, редове и подреждане.
         from openpyxl import Workbook
 

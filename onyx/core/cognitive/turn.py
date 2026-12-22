@@ -57,12 +57,13 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
+from core.doc_context import FileDesk, blocked_with_files, remember
 from core.llm import MATERIAL, cjk_wanted
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
-from core.tools.registry import WEB_TOOLS
+from core.tools.registry import TOOL_SCHEMAS, WEB_TOOLS
 
 log = logging.getLogger("onyx.turn")
 
@@ -129,6 +130,8 @@ class Turn:
     links: list[Page] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     tool_results: list[dict[str, Any]] = field(default_factory=list)
+    # Файловете, чийто текст е в заявката (core/doc_context).
+    files: list[str] = field(default_factory=list)
     # Параметрите на разговора: цена, срок, държава … (core/params), и прочетеното от модела за това съобщение.
     params: dict[str, Any] = field(default_factory=dict)
     reading: dict[str, Any] | None = None
@@ -199,6 +202,7 @@ class ChatEngine:
         self.skills = skills
         self.loop = loop
         self.tools = tools
+        self.desk = FileDesk(tools, llm)
         self.permissions = permissions
         self.agents = agents
         self.teachings = teachings
@@ -418,7 +422,7 @@ class ChatEngine:
             return
         await self._learn(turn, emit)
         # Проученото вече е записано с източник и дата. В спомените влиза само казаното от човека.
-        plain = not turn.web_in_prompt and turn.decision.route != "deep"
+        plain = not turn.web_in_prompt and not turn.files and turn.decision.route != "deep"
         said = "(отговор от уеб проучване, пази се отделно с източника)" if turn.web_in_prompt else turn.reply
         turn.result["extract"] = await self.memory.extract_after_chat(
             turn.session_id,
@@ -565,6 +569,8 @@ class ChatEngine:
             turn.teachings = self.teachings.list_teachings(turn.agent_id)
             remind_due_auctions(self.watches, self.notifications, turn.agent_id)
             turn.blocks.append(auction_prompt(self.watches.upcoming(turn.agent_id)))
+        if not urls and await self.desk.prepare(turn, emit):
+            return
         turn.params = await self._parameters(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
@@ -929,7 +935,7 @@ class ChatEngine:
         if turn.learned:
             # Наученото е взето от уеб страници, затова за действие се решава само по казаното от човека.
             raw = await self._generate(changed(turn, learned=[]), emit, live=False)
-        text = tool_lines(raw, ROUTINE_BLOCKED if turn.routine else None, [turn.message, *_said(turn)])
+        text = tool_lines(raw, self._blocked(turn), [turn.message, *_said(turn)])
         if not text:
             return False
         emit({"status": "Работя по задачата"})
@@ -942,6 +948,9 @@ class ChatEngine:
         )
         turn.tool_results.extend(results)
         return bool(results)
+
+    def _blocked(self, turn: Turn) -> set[str]:
+        return (ROUTINE_BLOCKED if turn.routine else set()) | blocked_with_files(turn, TOOL_SCHEMAS)
 
     async def _generate(self, turn: Turn, emit: Emit, live: bool) -> str:
         messages = self._messages(turn)
@@ -1002,7 +1011,7 @@ class ChatEngine:
                 agent_id=turn.agent_id or None,
                 conversation_id=str(turn.session_id or "") or None,
                 use_tools=not turn.web_in_prompt and not turn.tool_results,
-                excluded=ROUTINE_BLOCKED if turn.routine else None,
+                excluded=self._blocked(turn),
                 said=[turn.message, *_said(turn)],
                 plan_messages=self._messages(changed(turn, learned=[])) if turn.learned else None,
                 reflect_check=self._reviewer(turn),
@@ -1137,6 +1146,7 @@ class ChatEngine:
             if file_event:
                 turn.result["file"] = file_event
                 emit({"file": file_event})
+                remember(self.tools.settings_for(turn.agent_id or None), str(turn.session_id or ""), str(file_event["path"]))
 
     def _save(self, turn: Turn, role: str, text: str, model: str | None = None) -> None:
         self.db.add_message(turn.session_id, role, text, model_used=model)
@@ -1233,6 +1243,9 @@ def build_messages(
 
 def _file_from_tool(payload: dict[str, Any]) -> dict[str, Any] | None:
     """A finished PDF keeps the old event shape. Presentations and conversions add summary fields."""
+    if payload.get("read"):
+        # Прочетен или намерен файл не е нов файл и не получава карта за сваляне.
+        return None
     if payload.get("pdf_path") and not payload.get("pptx_path") and payload.get("kind") in (None, "pdf"):
         path = str(payload["pdf_path"])
         event: dict[str, Any] = {"kind": "pdf", "name": path.rsplit("/", 1)[-1], "path": path}

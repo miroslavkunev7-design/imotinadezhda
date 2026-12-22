@@ -53,6 +53,17 @@ def _stem(word: str) -> str:
     return re.sub(r"[аеиоуъюя]$", "", word)[:5] if len(word) > 3 else word
 
 
+_LATIN = str.maketrans({
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o",
+    "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sht", "ъ": "a", "ь": "y", "ю": "yu", "я": "ya",
+})
+
+
+def latin(text: str) -> str:
+    """„Иванов“ → „ivanov“: half of the files people send have names in Latin letters."""
+    return text.lower().translate(_LATIN)
+
+
 def similar(left: str, right: str) -> float:
     a, b = stems(left), stems(right)
     return len(a & b) / len(a | b) if a and b else 0.0
