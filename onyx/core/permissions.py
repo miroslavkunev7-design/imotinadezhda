@@ -25,6 +25,8 @@ TOOL_META: dict[str, dict[str, str]] = {
     "generate_image": {"category": "media", "risk": "medium"},
     "create_automation": {"category": "automation", "risk": "medium"},
     "manage_automation": {"category": "automation", "risk": "medium"},
+    "translate_document_pdf": {"category": "files", "risk": "medium"},
+    "apply_letterhead_pdf": {"category": "files", "risk": "low"},
 }
 
 RISKY_PATTERN = re.compile(
@@ -45,6 +47,8 @@ PRESETS: dict[str, dict[str, str]] = {
         "generate_image": "needs_approval",
         "create_automation": "needs_approval",
         "manage_automation": "needs_approval",
+        "translate_document_pdf": "auto_review",
+        "apply_letterhead_pdf": "always_allow",
     },
     "free": {name: "always_allow" for name in TOOL_META},
     "strict": {
@@ -59,6 +63,8 @@ PRESETS: dict[str, dict[str, str]] = {
         "generate_image": "blocked",
         "create_automation": "needs_approval",
         "manage_automation": "blocked",
+        "translate_document_pdf": "needs_approval",
+        "apply_letterhead_pdf": "needs_approval",
     },
 }
 

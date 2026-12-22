@@ -10,6 +10,8 @@ type ChatLine = {
   text: string;
   reasoning?: unknown;
   tools?: unknown;
+  pdfPath?: string;
+  letterhead?: boolean;
 };
 
 const SCREENS: { id: Screen; label: string }[] = [
@@ -19,6 +21,46 @@ const SCREENS: { id: Screen; label: string }[] = [
   { id: "system", label: "Система" },
   { id: "notices", label: "Известия" },
 ];
+
+function PdfCard({
+  path,
+  letterhead,
+  onPreview,
+  onToggle,
+  onDownload,
+}: {
+  path: string;
+  letterhead: boolean;
+  onPreview: (path: string) => Promise<string>;
+  onToggle: (enabled: boolean) => void;
+  onDownload: () => void;
+}) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    let active = true;
+    onPreview(path)
+      .then((next) => {
+        if (active) setUrl(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [path, letterhead, onPreview]);
+  return (
+    <div className="mt-3 rounded-xl border border-white/10 bg-onyx-950 p-2">
+      {url ? <iframe title="Преглед на PDF" src={url} className="h-64 w-full rounded-lg bg-white" /> : <p className="text-xs text-slate-400">Зареждане на PDF…</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button onClick={onDownload} className="rounded-lg bg-onyx-accent px-3 py-1 text-sm text-onyx-950">
+          Изтегли PDF
+        </button>
+        <button onClick={() => onToggle(!letterhead)} className="rounded-lg bg-onyx-700 px-3 py-1 text-sm">
+          {letterhead ? "Махни шапка" : "Сложи шапка"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -119,6 +161,41 @@ export default function App() {
     setSidebarOpen(false);
   }
 
+  function pdfFromTools(tools: unknown): string | undefined {
+    if (!Array.isArray(tools)) return undefined;
+    for (const item of tools) {
+      const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+      const result = row.result && typeof row.result === "object" ? (row.result as Record<string, unknown>) : row;
+      const path = String(result.pdf_path || "");
+      if (path.endsWith(".pdf")) return path;
+    }
+    return undefined;
+  }
+
+  async function previewPdf(path: string) {
+    const name = path.split("/").pop() || path;
+    const response = await fetch(`/api/files/outputs/${encodeURIComponent(name)}`, { credentials: "include" });
+    if (!response.ok) throw new Error("прегледът на PDF неуспешен");
+    return URL.createObjectURL(await response.blob());
+  }
+
+  async function toggleLetterhead(lineIndex: number, enabled: boolean) {
+    const result = (await api("/api/tools/run", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "apply_letterhead_pdf",
+        arguments: { with_letterhead: enabled },
+        agent_id: activeAgent?.id,
+      }),
+    })) as { ok?: boolean; result?: { pdf_path?: string } };
+    const pdfPath = result.result?.pdf_path;
+    setLines((current) =>
+      current.map((line, index) =>
+        index === lineIndex ? { ...line, pdfPath: pdfPath || line.pdfPath, letterhead: enabled } : line,
+      ),
+    );
+  }
+
   async function sendChat(event: FormEvent) {
     event.preventDefault();
     if (!draft.trim() || !activeAgent) return;
@@ -147,6 +224,7 @@ export default function App() {
               text: typeof eventData.token === "string" ? last.text + eventData.token : last.text,
               reasoning: eventData.reasoning ?? last.reasoning,
               tools: eventData.tools_used ?? last.tools,
+              pdfPath: pdfFromTools(eventData.tools_used) || last.pdfPath,
             };
             return next;
           });
@@ -518,6 +596,18 @@ export default function App() {
                     >
                       Прочети на глас
                     </button>
+                  ) : null}
+                  {line.pdfPath ? (
+                    <PdfCard
+                      path={line.pdfPath}
+                      letterhead={Boolean(line.letterhead)}
+                      onPreview={previewPdf}
+                      onToggle={(enabled) => toggleLetterhead(index, enabled).catch((err: Error) => setError(err.message))}
+                      onDownload={() => {
+                        setDownloadPath(line.pdfPath || "");
+                        downloadFile().catch((err: Error) => setError(err.message));
+                      }}
+                    />
                   ) : null}
                 </article>
               ))}

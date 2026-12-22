@@ -256,6 +256,8 @@ class FakeLLM:
                 '"Запази едно решение от вчерашния разговор."]}'
             )
         self.last_messages = messages
+        if "Преведи документа на български" in blob:
+            return "Договор за наем\nНаемателят плаща сумата навреме."
         if "Преведи текста" in blob:
             return "Translated locally."
         if "Върни само редактирания текст" in blob:
