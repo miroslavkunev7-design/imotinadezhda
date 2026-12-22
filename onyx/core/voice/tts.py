@@ -28,6 +28,17 @@ _SPACE = re.compile(r"[ \t]+")
 _BLANK = re.compile(r"\n{2,}")
 
 
+_VOICE_NAME = re.compile(r"[A-Za-z0-9][\w.-]{0,79}")
+_LANGUAGES = {"bg": "български", "en": "английски", "de": "немски", "ru": "руски", "tr": "турски", "ro": "румънски"}
+
+
+def _voice_label(name: str) -> str:
+    match = re.fullmatch(r"([a-z]{2})_[A-Z]{2}-(.+?)(?:-(?:x_low|low|medium|high))?", name)
+    if not match:
+        return name
+    return f"{match[2].replace('_', ' ').title()} · {_LANGUAGES.get(match[1], match[1])}"
+
+
 def strip_markdown(text: str) -> str:
     cleaned = text or ""
     cleaned = _CODE_FENCE.sub(" ", cleaned)
@@ -68,14 +79,30 @@ class TextToSpeech:
         self.synthesizer = synthesizer
         self.runner = runner or subprocess.run
 
-    def speak(self, text: str) -> dict[str, Any]:
+    def voices(self) -> list[dict[str, str]]:
+        """Piper voices installed on this server."""
+        folder = Path(self.settings.onyx_voice_dir)
+        names = {path.stem for path in folder.glob("*.onnx")} if folder.is_dir() else set()
+        if Path(self.settings.onyx_piper_model).is_file():
+            names.add(Path(self.settings.onyx_piper_model).stem)
+        return [{"id": name, "label": _voice_label(name)} for name in sorted(names)]
+
+    def speak(self, text: str, voice: str | None = None) -> dict[str, Any]:
         spoken = strip_markdown(text)
         if not spoken:
             raise VoiceError("няма текст за изговор")
-        audio = self.synthesizer(spoken) if self.synthesizer else self._synthesize(spoken)
+        audio = self.synthesizer(spoken) if self.synthesizer else self._synthesize(spoken, voice)
         return {"text": spoken, "audio": audio, "engine": self.settings.onyx_tts_engine}
 
-    def _synthesize(self, text: str) -> bytes:
+    def _model_for(self, voice: str | None) -> Path:
+        """The agent's own voice when its model is here, otherwise the default one."""
+        if voice and _VOICE_NAME.fullmatch(voice):
+            model = Path(self.settings.onyx_voice_dir) / f"{voice}.onnx"
+            if model.is_file():
+                return model
+        return Path(self.settings.onyx_piper_model)
+
+    def _synthesize(self, text: str, voice: str | None = None) -> bytes:
         engine = (self.settings.onyx_tts_engine or "piper").lower()
         errors: list[str] = []
         order = [engine]
@@ -87,7 +114,7 @@ class TextToSpeech:
         for name in order:
             try:
                 if name == "piper":
-                    return self._piper(text)
+                    return self._piper(text, voice)
                 if name == "xtts":
                     return self._xtts(text)
                 if name in {"espeak", "espeak-ng"}:
@@ -96,8 +123,8 @@ class TextToSpeech:
                 errors.append(f"{name}: {exc}")
         raise VoiceError("локалният TTS не успя: " + "; ".join(errors))
 
-    def _piper(self, text: str) -> bytes:
-        model = Path(self.settings.onyx_piper_model)
+    def _piper(self, text: str, voice: str | None = None) -> bytes:
+        model = self._model_for(voice)
         if not model.is_file():
             raise VoiceError(f"липсва Piper модел: {model}")
         binary = self.settings.onyx_piper_bin

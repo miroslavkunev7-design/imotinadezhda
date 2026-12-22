@@ -46,6 +46,7 @@ class FakeDatabase:
         self.projects: dict[str, dict[str, Any]] = {}
         self.decisions: list[dict[str, Any]] = []
         self.tool_audit: list[dict[str, Any]] = []
+        self.private_agents: set[str] = set()
         self.opened = False
 
     def open(self) -> None:
@@ -109,9 +110,11 @@ class FakeDatabase:
         importance: int,
         embedding: list[float] | None,
         source_session_id: UUID | None = None,
+        agent_id: Any = None,
     ) -> dict[str, Any]:
         row = {
             "id": uuid4(),
+            "agent_id": str(agent_id) if agent_id else None,
             "category": category,
             "content": content,
             "importance": importance,
@@ -130,10 +133,12 @@ class FakeDatabase:
         query: str,
         embedding: list[float] | None,
         limit: int = 5,
+        agent_id: Any = None,
+        isolated: bool = False,
     ) -> list[dict[str, Any]]:
         scored: list[dict[str, Any]] = []
         query_l = query.lower()
-        for item in self.memories:
+        for item in self._visible(agent_id, isolated):
             cosine_score = 0.0
             if embedding is not None and item.get("embedding"):
                 cosine_score = cosine(embedding, item["embedding"])
@@ -197,9 +202,11 @@ class FakeDatabase:
         ok: bool,
         result_preview: str | None = None,
         error: str | None = None,
+        agent_id: str | None = None,
     ) -> None:
         self.tool_audit.append(
             {
+                "agent_id": agent_id,
                 "tool_name": tool_name,
                 "arguments": arguments,
                 "ok": ok,
@@ -208,9 +215,44 @@ class FakeDatabase:
             }
         )
 
-    def list_memories(self, limit: int = 50) -> list[dict[str, Any]]:
+    def _visible(self, agent_id: Any, isolated: bool) -> list[dict[str, Any]]:
+        """Same rule as _memory_scope in core/db.py. private_agents plays the role of agents.memory_scope."""
+        if agent_id and isolated:
+            return [
+                item
+                for item in self.memories
+                if item.get("agent_id") == str(agent_id)
+                or (item.get("agent_id") is None and item["category"] == "domain_expert")
+            ]
+        return [item for item in self.memories if item.get("agent_id") not in self.private_agents]
+
+    def get_memory(self, memory_id: Any) -> dict[str, Any] | None:
+        return next((item for item in self.memories if str(item["id"]) == str(memory_id)), None)
+
+    def list_own_memories(self, agent_id: Any, limit: int | None = None) -> list[dict[str, Any]]:
+        return [item for item in self.memories if item.get("agent_id") == str(agent_id)][:limit]
+
+    def list_sessions(self, agent_id: Any, include_unowned: bool = False, limit: int = 50) -> list[dict[str, Any]]:
+        rows = [
+            {**row, "messages": sum(item["session_id"] == row["id"] for item in self.messages)}
+            for row in self.sessions.values()
+            if str(row.get("agent_id")) == str(agent_id) or (include_unowned and row.get("agent_id") is None)
+        ]
+        return sorted(rows, key=lambda row: row["updated_at"], reverse=True)[:limit]
+
+    def count_messages(self, session_id: UUID) -> int:
+        return sum(item["session_id"] == session_id for item in self.messages)
+
+    def set_session_title(self, session_id: UUID, title: str) -> None:
+        self.sessions[session_id]["title"] = title
+
+    def delete_session(self, session_id: UUID) -> bool:
+        self.messages = [item for item in self.messages if item["session_id"] != session_id]
+        return self.sessions.pop(session_id, None) is not None
+
+    def list_memories(self, limit: int = 50, agent_id: Any = None, isolated: bool = False) -> list[dict[str, Any]]:
         rows = []
-        for item in self.memories[:limit]:
+        for item in self._visible(agent_id, isolated)[:limit]:
             rows.append({k: v for k, v in item.items() if k != "embedding"})
         return rows
 
@@ -227,7 +269,7 @@ class FakeDatabase:
 
     def delete_memory(self, memory_id: Any) -> bool:
         before = len(self.memories)
-        self.memories = [item for item in self.memories if item.get("id") != memory_id]
+        self.memories = [item for item in self.memories if str(item.get("id")) != str(memory_id)]
         return len(self.memories) < before
 
 
@@ -257,6 +299,8 @@ class FakeLLM:
                 '"Запази едно решение от вчерашния разговор."]}'
             )
         self.last_messages = messages
+        if "Преведи документа на български" in blob:
+            return "Договор за наем\nНаемателят плаща сумата навреме."
         if "Преведи текста" in blob:
             return "Translated locally."
         if "Върни само редактирания текст" in blob:
@@ -299,6 +343,8 @@ def settings(tmp_path: Path) -> Settings:
         onyx_inbox_dir=tmp_path / "workspace" / "inbox",
         ollama_url="http://127.0.0.1:11434",
         onyx_computer_shots_dir=tmp_path / "computer-shots",
+        onyx_fx_cache=tmp_path / "fx-rates.json",
+        onyx_fx_live=False,
         onyx_password_hash=TEST_PASSWORD_HASH,
         onyx_jwt_secret="test-jwt-secret",
         onyx_cookie_secure=False,

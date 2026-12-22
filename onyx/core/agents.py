@@ -3,23 +3,51 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from core.db import Database
+
+# Личният мозък на Onyx живее само на сървъра и не е в хранилището. Без него важи краткият текст.
+BRAIN_PATH = Path("/opt/onyx/models/onyx-brain.txt")
+FALLBACK_BRAIN = "Ти си Onyx 7.3 — локалният оперативен мозък на Миро."
+
+
+def load_brain(path: Path = BRAIN_PATH, fallback: str = FALLBACK_BRAIN) -> str:
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return fallback
+    return text or fallback
+
+
+_BRAIN = load_brain()
 
 DEFAULT_AGENT = {
     "name": "Onyx 7.3",
     "slug": "onyx-7-3",
     "icon": "onyx",
     "role": "default",
-    "system_prompt": "Ти си Onyx 7.3 — локалният оперативен мозък на Миро.",
+    "system_prompt": _BRAIN,
     "default_mode": "ops",
     "default_depth": "auto",
     "allowed_tools": [],
     "memory_scope": "shared",
     "is_default": True,
 }
+
+
+def agent_prompt(agent: dict[str, Any] | None) -> str:
+    """The agent's own instructions. The main agent uses the server brain until someone edits its prompt."""
+    own = str((agent or {}).get("system_prompt") or "").strip()
+    if not agent or (agent.get("is_default") and own in {"", FALLBACK_BRAIN}):
+        return _BRAIN
+    return own or f"Ти си {agent.get('name') or 'Onyx 7.3'}."
+
+
+def is_isolated(agent: dict[str, Any] | None) -> bool:
+    return bool(agent) and agent.get("memory_scope") == "isolated"
 
 
 def _now() -> datetime:
@@ -63,6 +91,10 @@ class AgentStore:
 
     def create_agent(self, payload: dict[str, Any]) -> dict[str, Any]:
         data = _normalize(payload)
+        taken, wanted, number = {str(row.get("slug")) for row in self.list_agents()}, data["slug"], 2
+        while data["slug"] in taken:
+            data["slug"] = f"{wanted}-{number}"
+            number += 1
         if self._use_db():
             return self.db.create_agent(data)
         row = {"id": str(uuid4()), **data, "created_at": _now(), "updated_at": _now()}

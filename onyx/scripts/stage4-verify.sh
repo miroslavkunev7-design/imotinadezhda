@@ -159,7 +159,7 @@ check_audit() {
     -H "$(auth_header)" \
     -d '{"name":"web_search","arguments":{"query":"onyx local","limit":3}}')" || true
   printf 'tools/run: %s\n' "${body}"
-  if [[ -f /opt/onyx/workspace/audit.jsonl ]] && grep -q 'web_search' /opt/onyx/workspace/audit.jsonl; then
+  if [[ -f /opt/onyx/data/audit.jsonl ]] && grep -q 'web_search' /opt/onyx/data/audit.jsonl; then
     record PASS "audit log" "записът е в audit.jsonl"
   else
     record FAIL "audit log" "липсва audit запис"

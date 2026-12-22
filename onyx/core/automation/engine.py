@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
 from core.automation.runner import AutomationRunner
 from core.automation.store import AutomationStore
+from core.automation.triggers import build_trigger
 from core.config import Settings
+
+log = logging.getLogger("onyx.automation")
 
 
 class AutomationEngine:
@@ -83,32 +88,39 @@ class AutomationEngine:
     def restore(self) -> list[str]:
         restored: list[str] = []
         for automation in self.store.list_automations():
-            if automation.get("enabled"):
+            if not automation.get("enabled"):
+                continue
+            try:
                 self.schedule(automation)
-                restored.append(str(automation["id"]))
+            except Exception:  # noqa: BLE001 - една грешна рутина не бива да спира целия сървър
+                log.exception("рутина %s не може да се насрочи и е спряна", automation["id"])
+                self._pause_broken(automation)
+                continue
+            restored.append(str(automation["id"]))
         return restored
+
+    def _pause_broken(self, automation: dict[str, Any]) -> None:
+        automation_id = str(automation["id"])
+        self.store.update_automation(automation_id, {"enabled": False})
+        self.store.add_notification(
+            title=f"Спряна рутина: {automation['name']}",
+            body="Не е ясно кога да тръгва, затова е на пауза. "
+            "Изтрий я и я създай отново с ясен час, например „всеки ден в 9:30“.",
+            severity="warn",
+            automation_id=automation_id,
+            agent_id=automation.get("agent_id"),
+        )
 
     def schedule(self, automation: dict[str, Any]) -> None:
         if self.scheduler is None:
             return
-        trigger_type = automation.get("trigger_type")
+        trigger = build_trigger(automation)
         job_id = f"auto-{automation['id']}"
         if self.scheduler.get_job(job_id):
             self.scheduler.remove_job(job_id)
-        if trigger_type == "cron":
-            from apscheduler.triggers.cron import CronTrigger
-
-            expr = (automation.get("trigger_config") or {}).get("cron") or "0 9 * * *"
-            trigger = CronTrigger.from_crontab(expr, timezone="Europe/Sofia")
-            self.scheduler.add_job(self._run_job, trigger, id=job_id, args=[str(automation["id"]), "cron"])
-        elif trigger_type == "interval":
-            seconds = int((automation.get("trigger_config") or {}).get("seconds") or 3600)
+        if trigger is not None:
             self.scheduler.add_job(
-                self._run_job,
-                "interval",
-                seconds=max(1, seconds),
-                id=job_id,
-                args=[str(automation["id"]), "interval"],
+                self._run_job, trigger, id=job_id, args=[str(automation["id"]), automation["trigger_type"]]
             )
 
     def unschedule(self, automation_id: str) -> None:
@@ -119,7 +131,9 @@ class AutomationEngine:
             self.scheduler.remove_job(job_id)
 
     def _run_job(self, automation_id: str, source: str) -> None:
-        asyncio.run(self.runner.run(automation_id, trigger_source=source))
+        # Рутината може да е изтрита, докато чака или работи.
+        with suppress(KeyError):
+            asyncio.run(self.runner.run(automation_id, trigger_source=source))
 
     def _start_file_watch(self) -> None:
         inbox = Path(self.settings.onyx_inbox_dir)

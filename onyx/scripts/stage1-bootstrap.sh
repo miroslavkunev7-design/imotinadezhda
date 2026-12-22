@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Onyx Stage 1 bootstrap — idempotent Ubuntu 24.04 setup for Contabo VPS.
 # Installs base packages, UFW, fail2ban, Docker Engine + Compose plugin, and local Ollama.
-# Pulls qwen2.5:7b and bge-m3, then builds onyx:core from the repo Modelfile.
+# Pulls Gemma 4 and bge-m3, then builds onyx:core from the repo Modelfile.
 # Does not touch the live imotinadezhda site, CRM, or production workflows.
 
 set -euo pipefail
@@ -202,8 +202,10 @@ assert_ollama_localhost_only() {
 }
 
 pull_and_create_models() {
-  log "изтеглям qwen2.5:7b и bge-m3"
-  ollama pull qwen2.5:7b
+  local base
+  base="$(awk '$1 == "FROM" { print $2; exit }' "${MODELFILE}")"
+  log "изтеглям ${base} и bge-m3"
+  ollama pull "${base}"
   ollama pull bge-m3
 
   log "създавам локалния модел onyx:core от ${MODELFILE}"

@@ -75,8 +75,10 @@ ensure_stage3_env() {
 }
 
 pull_and_create_deep_model() {
-  log "изтеглям qwen2.5:14b и създавам onyx:deep"
-  ollama pull qwen2.5:14b
+  local base
+  base="$(awk '$1 == "FROM" { print $2; exit }' "${MODELFILE}")"
+  log "изтеглям ${base} и създавам onyx:deep"
+  ollama pull "${base}"
   ollama create onyx:deep -f "${MODELFILE}"
   ollama list
 }

@@ -56,8 +56,9 @@ def test_turnkey_import_multiple_origins() -> None:
     japan = calculate_turnkey_import("jp", 4000)
     for row in (usa, korea, germany, swiss, canada, uae, japan):
         assert row["turnkey_total"] > row["price"]
-        assert row["technotest"] == 90
-        assert row["kat"] == 120
+        # Официалните такси: Технотест 233,15 € + удостоверение 51,13 €; кола с регистрация в ЕС или Швейцария не минава там.
+        assert row["technotest"] == (0 if row["origin"] in {"eu", "ch"} else 284.28)
+        assert row["kat"] == 62.90
     assert germany["duty"] == 0
     assert usa["duty"] > 0
     assert canada["duty_rate"] == 0.10

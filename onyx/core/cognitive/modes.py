@@ -58,7 +58,12 @@ def list_modes() -> list[dict[str, Any]]:
 
 def mode_system_prompt(mode: str | None) -> str:
     item = get_mode(mode)
+    if item["id"] == "ops":
+        # Повечето разговори минават оттук. Готовата структура кара малкия модел да лепи стъпки и под стихотворение.
+        return item["instructions"]
     return (
         f"{item['instructions']}\n"
-        f"Структура на отговора:\n{item['structure']}"
+        "Структура при работна задача (план, проблем, решение):\n"
+        f"{item['structure']}\n"
+        "При обикновен разговор, кратък въпрос или творческа молба не я ползвай, а отговори свободно и естествено."
     )

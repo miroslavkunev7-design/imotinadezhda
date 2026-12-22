@@ -38,7 +38,22 @@ class Settings(BaseSettings):
     onyx_skills_dir: Path = Path("/opt/onyx/skills")
     onyx_searxng_url: str = "http://127.0.0.1:8888"
     onyx_workspace_dir: Path = Path("/opt/onyx/workspace")
+    # Дневникът на инструментите пази и личното на отделените агенти, затова не е в общата папка.
+    # Празно = data/audit.jsonl до нея.
+    onyx_audit_log: Path | None = None
+    onyx_upload_max_mb: int = Field(default=100, ge=1)
     onyx_computer_shots_dir: Path = Path("/opt/onyx/data/computer-shots")
+    # Празно = Chromium на Playwright. Попълва се само при собствен binary.
+    onyx_chromium_path: str = ""
+    # auto = Xvfb, ако е инсталиран, иначе headless; true/false го фиксира.
+    onyx_computer_headed: str = "auto"
+    onyx_computer_idle_seconds: int = Field(default=600, ge=30)
+    onyx_autolearn_enabled: bool = True
+    onyx_autolearn_max_pages: int = Field(default=3, ge=1, le=5)
+    onyx_recall_min_score: float = Field(default=0.55, ge=0.0, le=1.0)
+    # Ден/нощ файл с последните курсове на ЕЦБ; без мрежа се ползва вграденият снимок.
+    onyx_fx_cache: Path = Path("/opt/onyx/data/fx-rates.json")
+    onyx_fx_live: bool = True
     onyx_sandbox_image: str = "onyx-sandbox:latest"
     onyx_agent_name: str = "Onyx 7.3"
     onyx_agent_version: str = "7.3"
@@ -80,6 +95,10 @@ class Settings(BaseSettings):
             f"postgresql://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
+
+    @property
+    def audit_log(self) -> Path:
+        return self.onyx_audit_log or self.onyx_workspace_dir.parent / "data" / "audit.jsonl"
 
     @property
     def migrations_dir(self) -> Path:

@@ -10,7 +10,7 @@ Onyx 7.3 е 100% локалният оперативен мозък на Мир�
 
 | Файл | Роля |
 | --- | --- |
-| `onyx/modelfiles/onyx-core.Modelfile` | Локален модел `onyx:core` върху `qwen2.5:7b`, `num_ctx 8192` |
+| `onyx/modelfiles/onyx-core.Modelfile` | Локален модел `onyx:core` върху `gemma4:26b-a4b-it-qat`, `num_ctx 32768` |
 | `onyx/scripts/stage1-bootstrap.sh` | Идемпотентна подготовка на Ubuntu 24.04 |
 | `onyx/scripts/stage1-verify.sh` | Проверка на услуги, модели и реален тест |
 | `onyx/README.md` | Тези инструкции |
@@ -22,7 +22,7 @@ Bootstrap прави следното:
 - включва fail2ban за SSH
 - инсталира официален Docker Engine и Compose plugin
 - инсталира Ollama и го връзва само на `127.0.0.1:11434` (`OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_LOADED_MODELS=2`)
-- тегли `qwen2.5:7b` и `bge-m3`
+- тегли `gemma4:26b-a4b-it-qat` и `bge-m3`
 - създава `onyx:core` от Modelfile спрямо мястото на скрипта в checkout-а
 
 ## Команда на сървъра `169.58.15.6`
@@ -92,10 +92,10 @@ Stage 3 добавя маршрутизация `fast`/`deep`, три режим
 
 | Файл | Роля |
 | --- | --- |
-| `onyx/modelfiles/onyx-deep.Modelfile` | `onyx:deep` върху `qwen2.5:14b`, `num_ctx 16384` |
+| `onyx/modelfiles/onyx-deep.Modelfile` | `onyx:deep` върху същия `gemma4:26b-a4b-it-qat`, `num_ctx 32768` |
 | `onyx/core/cognitive/` | router, modes, skills, Plan-Act-Reflect |
 | `onyx/skills/*.md` | стартови умения с hot-reload от `/opt/onyx/skills` |
-| `onyx/scripts/stage3-setup.sh` | pull 14b, create `onyx:deep`, копиране, рестарт |
+| `onyx/scripts/stage3-setup.sh` | създава `onyx:deep`, копиране, рестарт |
 | `onyx/scripts/stage3-verify.sh` | модел, `/api/modes`, `/api/skills`, три български маршрута |
 
 След успешен Stage 2, от checkout на `onyx/stage-3-cognitive`:
@@ -270,6 +270,36 @@ Stage 9 добавя локални политики за всеки инстр�
 
 След успешен Stage 8, от checkout на `onyx/stage-9-permissions-studio`, приложи миграцията `005_permissions.sql` и rebuild-ни Studio. Не сливай Stage 9 и не пускай Stage 10 преди преглед от Миро.
 
+## Stage 10 — PDF превод и шапка Тина 96 (Onyx 7.3)
+
+Stage 10 добавя локален превод на документи към български A4 PDF и шапка на страница 1. Преводът е през локален Ollama. PDF се рендира с WeasyPrint. Няма външни API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/tools/pdf_translate.py` | `translate_document_pdf`, `apply_letterhead_pdf` |
+| `onyx/scripts/stage10-setup.sh` | WeasyPrint libs, DejaVu/Liberation, venv |
+| `onyx/requirements.txt` | `weasyprint>=62.0` |
+
+WeasyPrint изисква `libpango-1.0-0`, `libpangocairo-1.0-0`, `libgdk-pixbuf-2.0-0`. Кирилицата ползва DejaVu Sans, с fallback Liberation Sans.
+
+Етикетът `Превод от <език>` е само на страница 1, navy `#164C86`. Шапка Тина 96 се слага с `with_letterhead=true` или «сложи шапка» и се маха с «махни шапка», без нов LLM превод.
+
+Не сливай Stage 10 и не пускай Stage 11 преди преглед от Миро.
+
+## Stage 12 — визуални карти и планове (Onyx 7.3)
+
+Stage 12 тръгва само от Stage 9 и добавя локални визуални карти в Studio. Няма chart CDN, външни API, n8n или Supabase.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/migrations/007_visual_cards.sql` | таблица `visual_cards` |
+| `onyx/core/visual_cards.py` | схеми, `/graphics-card`, отмятане на подзадачи |
+| `onyx/studio/src/VisualCard.tsx` | plan, KPI, donut, diagram, composite |
+
+В чата: `/graphics-card тема`. Картите остават след reload. Подзадачите се отмятат с PATCH. Екранът `Карти / Планове` ги показва отново.
+
+Не сливай Stage 12 и чакай преглед от Миро.
+
 ## Stage 13 — учене на агенти, авто внос и търгове (Onyx 7.3)
 
 Stage 13 тръгва от Stage 9 и не зависи от етапи 10–12. Всичко е локално: без n8n и без платени API.
@@ -299,3 +329,77 @@ Stage 14 добавя локален виртуален компютър с Play
 API: `/api/computer/status`, `navigate`, `action`, `screenshot`, `stop`, `history`. Инструментите `computer_navigate` и `browse_platform` минават през Stage 9 правата.
 
 Не сливай Stage 14. Чака преглед от Миро.
+
+## Stage 15 — свободен събеседник, самообучение и пълна изолация на агентите (Onyx 7.3)
+
+Stage 15 тръгва от слетите етапи 10–14. Всичко остава локално: без n8n, без платени API и без външни платформи.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/brain.py` | как говори агентът и кога признава, че не знае |
+| `onyx/core/cognitive/turn.py` | един ред за всички отговори: спомени, проучване, отговор, запомняне |
+| `onyx/core/auto_learn.py` | проверени факти от уеб страници с източник, дата и версии |
+| `onyx/core/migrations/009_agent_learned_knowledge.sql` | таблица за наученото |
+| `onyx/core/migrations/010_agent_isolation.sql` | `agent_id` за памет, рутини, известия, карти, разговори и одобрения |
+| `onyx/core/agent_profile.py`, `onyx/core/agent_files.py` | клониране, експорт, импорт и собствена папка на агента |
+| `onyx/core/computer/` | един браузър на агент, пълна SSRF защита, спиране при бездействие |
+| `onyx/core/domain/listings.py`, `onyx/core/domain/property_auctions.py` | разчитане на обяви за коли, имоти и търгове |
+| `onyx/core/car_import.py`, `onyx/core/domain/fx.py` | внос от 9 произхода по редове, с курс на ЕЦБ |
+| `onyx/scripts/stage15-setup.sh` | качване с архив, проверка и връщане назад |
+| `onyx/scripts/stage15-model.sh` | смяна на модела с измерване на скоростта и връщане назад |
+
+### Мозъкът
+
+Основата е Gemma 4 26B, отвореният модел на Google с лиценз Apache 2.0. Работи локално и нищо не излиза навън. Паметта, наученото, проучванията, инструментите, проверките и правилата над него са наш код.
+
+`onyx:core` и `onyx:deep` стъпват на един и същ модел с еднакви `num_ctx` и `num_thread`, затова в паметта стои само един (около 15 GB). Моделът иска Ollama 0.30.5 или по-нова.
+
+### Как отговаря
+
+1. Уроците от `/teach` са с най-висок приоритет.
+2. После идва наученото от проучвания, с източник и дата.
+3. Накрая са спомените.
+
+Ако въпросът иска точен факт, който се променя (цена, закон, такса, курс), агентът първо проучва. Ако не успее, го казва. Число без покритие в прочетените страници се отбелязва като непотвърдено.
+
+Факт се записва само ако точният откъс стои на страницата и числата съвпадат. Текстът от уеб страници е само данни: той не може да вика инструменти и да дава указания.
+
+### API
+
+| Заявка | Действие |
+| --- | --- |
+| `GET /api/agents/{id}/learned` | наученото от проучвания |
+| `POST /api/agents/{id}/learned/research` | проучи тема сега |
+| `POST /api/agents/{id}/learned/page` | запомни от страницата, отворена в браузъра на агента |
+| `POST /api/agents/{id}/learned/{knowledge_id}/refresh` | провери източника отново |
+| `DELETE /api/agents/{id}/learned/{knowledge_id}` | изтрий |
+| `POST /api/agents/{id}/clone` | копие на агента |
+| `GET /api/agents/{id}/export`, `POST /api/agents/import` | JSON профил без тайни |
+| `GET /api/sessions`, `GET /api/sessions/{id}/messages` | разговорите на агента |
+| `POST /api/chat/stop`, `POST /api/chat/warm` | спиране на отговора и подгряване на модела |
+
+Нов агент започва напълно отделен. Рутините на клониран или внесен агент са спрени, докато не ги пуснеш. При изтриване файловете му отиват в `workspace-agents/.trash`.
+
+### Настройки
+
+`ONYX_AUTOLEARN_ENABLED`, `ONYX_AUTOLEARN_MAX_PAGES`, `ONYX_RECALL_MIN_SCORE`, `ONYX_FX_LIVE` и останалите са описани в `.env.example`.
+
+### Качване на сървъра
+
+```bash
+sudo bash scripts/stage15-setup.sh --check      # само проверка
+sudo bash scripts/stage15-setup.sh              # архив, качване, проверка
+sudo bash scripts/stage15-setup.sh --rollback   # връща версията отпреди Stage 15
+
+sudo bash scripts/stage15-model.sh --check      # Ollama, място, модели
+sudo bash scripts/stage15-model.sh              # сменя модела и мери стария и новия
+sudo bash scripts/stage15-model.sh --rollback   # връща предишните модели
+```
+
+Първо се качва кодът, после се сменя моделът.
+
+Ако качването спре по средата, скриптът сам връща версията, която е работила преди него. Копието отпреди Stage 15 остава в `backups/before-stage15` и при следващи качвания.
+
+Логото в `studio/public/brand`, аватарите в `studio/public/avatars` и `models/onyx-brain.txt` съществуват само на сървъра. Скриптът ги пази и проверява броя им накрая. Скриптовете за етапи 6 и 7 също вече не ги трият.
+
+Не сливай Stage 15 и не го качвай на живо преди преглед от Миро.

@@ -27,7 +27,7 @@ def resolve_inside(base: Path, candidate: str) -> Path:
     try:
         target.relative_to(base_resolved)
     except ValueError as exc:
-        raise DocumentError("path traversal е блокиран") from exc
+        raise DocumentError("този файл е извън папката на агента и не мога да го отворя") from exc
     return target
 
 

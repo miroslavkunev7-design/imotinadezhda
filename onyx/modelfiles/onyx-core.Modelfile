@@ -1,14 +1,15 @@
-# Onyx core persona — Stage 1
-# Base: qwen2.5:7b (local Ollama). Target: Contabo VPS 12 vCPU / 48 GB RAM, no GPU.
-# Context and sampling stay conservative so two loaded models fit comfortably in RAM.
+# Onyx core persona — бързият режим
+# Base: Gemma 4 26B на Google (Apache 2.0). Target: Contabo VPS 12 vCPU / 48 GB RAM, no GPU.
+# core и deep стъпват на един и същ модел с еднакъв num_ctx и num_thread. Така Ollama го държи
+# зареден веднъж за двата режима, вместо да сменя два модела в паметта.
 
-FROM qwen2.5:7b
+FROM gemma4:26b-a4b-it-qat
 
-PARAMETER num_ctx 16384
+PARAMETER num_ctx 32768
 PARAMETER temperature 0.65
-PARAMETER top_p 0.9
-PARAMETER top_k 40
-PARAMETER repeat_penalty 1.08
+PARAMETER top_p 0.95
+PARAMETER top_k 64
+PARAMETER repeat_penalty 1.0
 PARAMETER num_predict -1
 PARAMETER num_thread 10
 
