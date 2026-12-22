@@ -21,6 +21,7 @@ import Login from "./Login";
 import MemoryPanel from "./MemoryPanel";
 import { resetStores } from "./store";
 import { CardsPanel, NoticesPanel, SystemPanel } from "./SystemPanels";
+import TasksPanel from "./TasksPanel";
 import { ErrorNote, Guard, Loading, Modal } from "./ui";
 import { useNewVersion } from "./updates";
 
@@ -30,6 +31,7 @@ const SCREENS = [
   { id: "computer", label: "Компютър" },
   { id: "codex", label: "Codex" },
   { id: "memory", label: "Памет" },
+  { id: "tasks", label: "Задачи" },
   { id: "automations", label: "Автоматизации" },
   { id: "integrations", label: "Интеграции" },
   { id: "cards", label: "Карти и планове" },
@@ -290,6 +292,7 @@ export default function App() {
                 {screen === "computer" ? <ComputerPanel agent={agent} onOpenLearned={() => show("learned")} /> : null}
                 {screen === "codex" ? <CodexPanel agent={agent} /> : null}
                 {screen === "memory" ? <MemoryPanel agent={agent} /> : null}
+                {screen === "tasks" ? <TasksPanel agent={agent} onOpenChat={() => show("chat")} /> : null}
                 {screen === "automations" ? <AutomationsPanel agent={agent} /> : null}
                 {screen === "integrations" ? <IntegrationsPanel agent={agent} /> : null}
                 {screen === "cards" ? <CardsPanel agent={agent} /> : null}

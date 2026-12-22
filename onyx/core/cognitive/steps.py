@@ -162,7 +162,7 @@ _ADMITS = re.compile(
     re.IGNORECASE,
 )
 # Дело, което не става само с думи: насрочване, спиране, запис на файл, пращане.
-_THING = r"(?:рутин|автоматизац|напомнян|презентац|файл|pdf|excel|ексел|имейл|мейл)\w*"
+_THING = r"(?:рутин|автоматизац|напомнян|презентац|файл|pdf|excel|ексел|имейл|мейл|запитван|съобщени|поръчк|формуляр)\w*"
 _DEED = r"(?<!не )(?:спрях|пуснах|създадох|насрочих|настроих|изтрих|записах|запазих|изпратих|генерирах|активирах|паузирах|включих|изключих|добавих)"
 _DONE = r"(?:спрян|пуснат|създаден|насрочен|настроен|изтрит|записан|запазен|изпратен|генериран|активиран|паузиран|включен|изключен|готов|активн)\w*"
 _CLAIM = re.compile(
@@ -445,12 +445,16 @@ class Steps:
 
     def honest(self, reply: str) -> str:
         """The reply with a line for what waits and for what was not done, when the model has not said it itself."""
+        lost = self.unfinished()
+        claimed = bool(_CLAIM.search(reply))
+        if claimed and (self.waiting or lost) and not self._changed():
+            # „Изпратих го“, докато още чака одобрение, не бива да стои над истината.
+            reply = without_claims(reply)
         lines = [line for line in self._told() if not _says(reply, line)]
         if self.waiting and "одобр" not in reply.lower():
             names = ", ".join(dict.fromkeys(item["label"] for item in self.waiting))
             lines.append(f"**Чака твоето одобрение:** {names}. Щом го одобриш, продължавам оттук.")
-        lost = self.unfinished()
-        if lost and (_CLAIM.search(reply) or not _ADMITS.search(reply)):
+        if lost and (claimed or not _ADMITS.search(reply)):
             lines.append(f"**Не е направено:** {'; '.join(lost)}.")
         return "\n\n".join(part for part in (reply, *lines) if part)
 
@@ -459,12 +463,30 @@ class Steps:
         results = [result.get("result") for _tool, _arguments, result in self.log if result.get("ok")]
         return list(dict.fromkeys(str(result["tell"]) for result in results if isinstance(result, dict) and result.get("tell")))
 
+    def _changed(self) -> bool:
+        """Whether something was really changed. Filling a form in a site changes nothing until it is sent with a yes."""
+        return any(
+            result.get("ok") and not only_reads(tool, arguments) and (tool != SITE_TOOL or "asked" in arguments)
+            for tool, arguments, result in self.log
+        )
+
     def empty_promise(self, reply: str) -> bool:
         """„Спрях рутината“, when the person asked for it and nothing in this turn has changed anything."""
         changed = any(not only_reads(tool, arguments) for tool, arguments, _result in self.log)
         if changed or not any(_WISH.search(text) for text in self.said[-2:]):
             return False
         return bool(_CLAIM.search(reply))
+
+
+def without_claims(text: str) -> str:
+    """The text without the sentences that say something was done."""
+    lines = []
+    for line in text.split("\n"):
+        pieces = re.split(r"(?<=[.!?…])(\s+)", line)
+        kept = "".join(piece + (pieces[at + 1] if at + 1 < len(pieces) else "") for at, piece in enumerate(pieces) if at % 2 == 0 and not _CLAIM.search(piece))
+        if kept.strip() or not line.strip():
+            lines.append(kept.rstrip())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def _says(reply: str, line: str) -> bool:

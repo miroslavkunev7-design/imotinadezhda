@@ -7,7 +7,7 @@ import time
 import pytest
 from test_stage15_chat import Script, ask, events, new_agent, shown
 
-from core.cognitive.steps import MAX_CALLS, NOTHING_DONE, Steps, material, only_reads, results_text
+from core.cognitive.steps import MAX_CALLS, NOTHING_DONE, Steps, material, only_reads, results_text, without_claims
 from core.cognitive.turn import TurnRequest
 
 
@@ -157,7 +157,7 @@ def test_a_step_that_failed_twice_is_not_tried_again(client, auth_header, monkey
     Script(client.app.state.llm, monkeypatch, *broken, "Готово, рутината е спряна.")
     body = ask(client, auth_header, "Спри рутината за пощата")
     assert len(body["tools_used"]) == 2
-    assert "Не е направено:** спиране на рутина" in body["reply"]
+    assert "Не е направено:** спиране на рутина" in body["reply"] and "е спряна" not in body["reply"]
 
 
 def test_old_results_are_shortened_first_and_it_says_so() -> None:
@@ -188,7 +188,7 @@ def test_a_claim_that_stays_false_is_corrected_in_the_answer(client, auth_header
     Script(client.app.state.llm, monkeypatch, call("manage_automation", action="list"), *["Рутината за новините е спряна."] * 3)
     body = ask(client, auth_header, "Спри рутината за новините")
     assert state(client, auth_header, row["id"]) is True
-    assert body["reply"].endswith(NOTHING_DONE)
+    assert body["reply"] == NOTHING_DONE
 
 
 @pytest.mark.parametrize("depth", ["fast", "deep"])
@@ -211,6 +211,23 @@ def test_a_failed_change_is_told_even_when_the_model_hides_it(client, auth_heade
 def test_honest_and_ordinary_answers_stay_as_they_are(client, auth_header, monkeypatch, message: str, reply: str) -> None:
     script = Script(client.app.state.llm, monkeypatch, reply)
     assert ask(client, auth_header, message)["reply"] == reply and len(script.prompts) == 1
+
+
+def test_only_the_false_sentence_is_taken_out() -> None:
+    text = "Ето новините за деня. Изпратих запитването. Утре в 9:30 ч. има оглед.\n\nРутината вече е спряна.\n\n- Файлът не е записан."
+    assert without_claims(text) == "Ето новините за деня. Утре в 9:30 ч. има оглед.\n\n- Файлът не е записан."
+    assert without_claims("Изпратих имейла.") == "" and without_claims("Да изпратя ли имейла?") == "Да изпратя ли имейла?"
+
+
+def test_what_was_done_stays_said_next_to_what_was_not(client, auth_header, monkeypatch) -> None:
+    row = routine(client, auth_header)
+    Script(
+        client.app.state.llm, monkeypatch,
+        call("manage_automation", action="pause", id=row["id"]), call("manage_automation", action="delete", id="няма"),
+        "Спрях рутината за новините и изтрих рутината за пощата.",
+    )  # fmt: skip
+    body = ask(client, auth_header, "Спри рутината за новините и изтрий рутината за пощата")
+    assert body["reply"].startswith("Спрях рутината за новините") and "Не е направено:** изтриване на рутина" in body["reply"]
 
 
 def test_a_stopped_answer_says_what_was_already_done(client, auth_header, monkeypatch) -> None:
@@ -237,6 +254,31 @@ def test_a_stopped_answer_says_what_was_already_done(client, auth_header, monkey
 def needs_approval(client, headers, tool: str, agent: str | None = None) -> None:
     body = {"tool_name": tool, "policy": "needs_approval", **({"agent_id": agent} if agent else {})}
     assert client.put("/api/permissions/tools", headers=headers, json=body).status_code == 200
+
+
+def test_waiting_for_a_yes_is_never_told_as_done(client, auth_header, monkeypatch) -> None:
+    needs_approval(client, auth_header, "create_automation")
+    Script(client.app.state.llm, monkeypatch, call("create_automation", text="всеки ден в 9 провери пощата"), "Насрочих рутината. Приятен ден!")
+    reply = ask(client, auth_header, "Насрочи провери пощата всеки ден в 9")["reply"]
+    assert "Насрочих" not in reply and reply.startswith("Приятен ден!") and "Чака твоето одобрение" in reply
+
+
+def test_the_conversation_says_that_the_agent_goes_on_after_an_approval(client, auth_header, monkeypatch) -> None:
+    needs_approval(client, auth_header, "create_automation")
+    script = Script(client.app.state.llm, monkeypatch, call("create_automation", text="всеки ден в 9 провери пощата"), "Чакам те.", "Рутината работи.")
+    body = ask(client, auth_header, "Насрочи провери пощата всеки ден в 9")
+    path = f"/api/sessions/{body['session_id']}/messages"
+    assert client.get(path, headers=auth_header).json()["continues"] is False
+
+    async def slowly(messages, **_kw):
+        await asyncio.sleep(0.4)
+        return script._next(messages)
+
+    monkeypatch.setattr(client.app.state.llm, "chat", slowly)
+    assert client.post(f"/api/approvals/{body['approvals'][0]['id']}/approve", headers=auth_header).json()["continues"] is True
+    assert client.get(path, headers=auth_header).json()["continues"] is True
+    wait_for(lambda: client.get(path, headers=auth_header).json()["continues"] is False)
+    assert client.get(path, headers=auth_header).json()["messages"][-1]["content"].startswith("Рутината работи.")
 
 
 def test_after_the_approval_the_task_goes_on_in_the_same_conversation(client, auth_header, monkeypatch, settings) -> None:

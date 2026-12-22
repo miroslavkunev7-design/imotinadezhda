@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Agent, api, bulgarian, forAgent, send } from "./api";
-import { Approval, loadApprovals, useApprovals } from "./approvals";
+import { Agent, api, forAgent, send } from "./api";
+import { Approval, askedFor, decideApproval, loadApprovals, useApprovals } from "./approvals";
 import { speak, stopSpeech, unlockAudio, useSpeech } from "./audio";
-import { categoryLabel, count, describeParam, formatDateTime, RISKS, skillLabel, toolHint, toolLabel, withToolLabels } from "./format";
+import { ApprovalFacts } from "./ChatApprovals";
+import { categoryLabel, count, formatDateTime, RISKS, skillLabel, toolHint, toolLabel, withToolLabels } from "./format";
 import { Icon } from "./icons";
 import { Confirm, Empty, ErrorNote, Labeled, Loading, Panel, PanelHead, Spinner, Tag, Toggle, useAction, useLoad } from "./ui";
 
@@ -14,45 +15,22 @@ async function readSettings(agent: Agent): Promise<Settings> {
   return (await api<{ settings?: Settings }>(settingsPath(agent))).settings || {};
 }
 
-type Outcome = { good: boolean; text: string };
-
-function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent; onOutcome: (outcome: Outcome | null) => void }) {
+function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent; onOutcome: (outcome: { good: boolean; text: string } | null) => void }) {
   const { busy, error, run } = useAction();
   const decide = (decision: "approve" | "deny") =>
     run(decision, async () => {
-      const data = await send<{ result?: { ok?: boolean; error?: string } }>(
-        forAgent(`/api/approvals/${item.id}/${decision}`, agent.id),
-        "POST",
-      );
       // The card goes away with the list below, so what happened is told above it.
-      const name = `„${toolLabel(item.tool_name)}“`;
-      if (decision === "deny") onOutcome({ good: true, text: `${name} е отказано.` });
-      else if (data.result?.ok === false) {
-        const why = withToolLabels(bulgarian(data.result.error, "Сървърът не каза защо."));
-        onOutcome({ good: false, text: `${name} не успя. ${why}` });
-      } else onOutcome({ good: true, text: `${name} е изпълнено.` });
-      await loadApprovals(agent.id);
+      const { good, text, continues } = await decideApproval(agent.id, item, decision);
+      onOutcome({ good, text: continues ? `${text} Продължавам в разговора.` : text });
     });
   return (
     <li className="rounded-xl bg-onyx-950 p-3 text-sm">
-      <p className="font-medium">{toolLabel(item.tool_name)}</p>
+      <p className="prose-text font-medium">{askedFor(item)}</p>
       <p className="hint">
-        {item.reason ? withToolLabels(item.reason) : null}
+        {item.arguments?.asked ? toolLabel(item.tool_name) : item.reason ? withToolLabels(item.reason) : null}
         {item.created_at ? ` · ${formatDateTime(item.created_at)}` : ""}
       </p>
-      {Object.keys(item.arguments || {}).length ? (
-        <dl className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-lg bg-onyx-900 p-2">
-          {Object.entries(item.arguments || {}).map(([key, value]) => {
-            const { label, text } = describeParam(key, value);
-            return (
-              <div key={key}>
-                <dt className="text-xs text-slate-400">{label}</dt>
-                <dd className="prose-text whitespace-pre-wrap">{text}</dd>
-              </div>
-            );
-          })}
-        </dl>
-      ) : null}
+      <ApprovalFacts item={item} />
       <ErrorNote message={error} className="mt-2" />
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={Boolean(busy)} onClick={() => void decide("approve")} className="btn-primary">
@@ -72,7 +50,7 @@ function Approvals({ agent }: { agent: Agent }) {
   useEffect(() => {
     void loadApprovals(agent.id);
   }, [agent.id]);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [outcome, setOutcome] = useState<{ good: boolean; text: string } | null>(null);
   const told = outcome ? (
     outcome.good ? (
       <p role="status" className="text-sm text-emerald-300">
@@ -121,7 +99,55 @@ const PRESETS = [
   { id: "strict", label: "Строго", hint: "Пита почти за всичко." },
 ];
 
-export function ToolsPanel({ agent }: { agent: Agent }) {
+/** An agent with a list knows and uses only what is in it. An empty list means everything. */
+function ToolChoice({ agent, tools, onUpdated }: { agent: Agent; tools: ToolRow[]; onUpdated: (agent: Agent) => void }) {
+  const { busy, error, setError, run } = useAction();
+  const chosen = agent.allowed_tools || [];
+  const limited = chosen.length > 0;
+  const save = (next: string[]) =>
+    void run("save", async () => {
+      onUpdated((await send<{ agent: Agent }>(`/api/agents/${agent.id}`, "PATCH", { allowed_tools: next })).agent);
+    });
+  return (
+    <section className="card">
+      <Toggle
+        label={`${agent.name} ползва само избрани инструменти`}
+        hint={limited ? `Избрани: ${chosen.length} от ${tools.length}. За останалите не знае и не ги ползва.` : "Сега ползва всички според правата по-долу."}
+        checked={limited}
+        disabled={Boolean(busy) || !tools.length}
+        onChange={(on) => save(on ? tools.map((tool) => tool.name) : [])}
+      />
+      <ErrorNote message={error} onClose={() => setError("")} className="mt-2" />
+      {limited ? (
+        <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">
+          {tools.map((tool) => {
+            const on = chosen.includes(tool.name);
+            return (
+              <li key={tool.name}>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={Boolean(busy)}
+                    onChange={() => {
+                      const next = on ? chosen.filter((name) => name !== tool.name) : [...chosen, tool.name];
+                      if (next.length) save(next);
+                      else setError("Остави поне един инструмент или изключи избора.");
+                    }}
+                    className="h-5 w-5 shrink-0 accent-onyx-accent"
+                  />
+                  <span className="prose-text min-w-0">{toolLabel(tool.name)}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+export function ToolsPanel({ agent, onUpdated }: { agent: Agent; onUpdated: (agent: Agent) => void }) {
   const [category, setCategory] = useState("");
   const { busy, error, setError, run } = useAction();
   const load = useCallback(
@@ -164,6 +190,7 @@ export function ToolsPanel({ agent }: { agent: Agent }) {
       <ErrorNote message={error} onClose={() => setError("")} />
       <ErrorNote message={list.error} onRetry={() => void list.reload()} />
       {!list.data && list.loading ? <Loading /> : null}
+      {list.data ? <ToolChoice agent={agent} tools={tools} onUpdated={onUpdated} /> : null}
       {categories.length > 1 ? (
         <Labeled label="Покажи">
           {(id) => (

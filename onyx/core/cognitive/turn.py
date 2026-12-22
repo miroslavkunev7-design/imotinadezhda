@@ -39,7 +39,7 @@ from core.brain import StreamFilter, clean_reply, now_line, research_query, soun
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
-from core.cognitive.steps import DO_OR_SAY, NOTHING_DONE, SITE_STEPS, SITE_TOOL, Steps, brief as _brief, material as tools_material, named
+from core.cognitive.steps import DO_OR_SAY, NOTHING_DONE, SITE_STEPS, SITE_TOOL, Steps, brief as _brief, material as tools_material, named, without_claims
 from core.cognitive.subtasks import (
     PlanCard,
     PlanError,
@@ -323,6 +323,10 @@ class ChatEngine:
     def busy(self, session_id: str) -> bool:
         """True while an answer is still being written, also after the phone went to sleep."""
         return str(session_id) in self._running
+
+    def going_on(self, session_id: str) -> bool:
+        """Whether an answer comes that nobody has just asked for: the work after an approval."""
+        return any(turn.approved and not turn.answered.is_set() for turn in list(self._running.get(str(session_id), {}).values()))
 
     async def warm(self, agent_id: str | None = None) -> bool:
         """Let the model read the agent's fixed rules before the first question, while the person is still typing."""
@@ -1158,7 +1162,7 @@ class ChatEngine:
             reply += f"\n\n**Проверка на сметката:** изброените суми правят общо {wrong[1]}, а не {wrong[0]}."
         if turn.steps and reply:
             told = turn.steps.honest(reply)
-            reply = f"{told}\n\n{NOTHING_DONE}" if told == reply and DO_OR_SAY in turn.notes and turn.steps.empty_promise(body) else told
+            reply = f"{without_claims(told)}\n\n{NOTHING_DONE}".strip() if told == reply and DO_OR_SAY in turn.notes and turn.steps.empty_promise(body) else told
         if turn.refused and reply and turn.refused not in reply:
             reply += f"\n\n{turn.refused}"
         turn.body = body

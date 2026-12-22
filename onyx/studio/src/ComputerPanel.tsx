@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Agent, api, apiBlob, ApiError, bulgarian, errorText, forAgent, send } from "./api";
 import { domainOf, formatDateTime, formatTime, safeUrl, Tone } from "./format";
 import { Icon } from "./icons";
@@ -24,6 +24,15 @@ type Result = { ok?: boolean; blocked?: boolean; block_kind?: string; message?: 
 
 const FAST_MS = 2_000;
 const IDLE_MS = 12_000;
+/** The size of the page in the browser of the agent. The picture is shown smaller. */
+const PAGE = { width: 1280, height: 720 };
+
+/** The name of what was pressed, when the page gave one; places and technical addresses are no name. */
+function named(value: string): string {
+  const name = value.trim();
+  if (!/\p{L}/u.test(name) || /^([#.[:]|body$|xpath=|css=)/i.test(name)) return "";
+  return `„${name.length > 60 ? `${name.slice(0, 60)}…` : name}“`;
+}
 
 function describe(step: Step): string {
   const data = step.payload || {};
@@ -44,11 +53,13 @@ function describe(step: Step): string {
     case "browse_platform":
       return place ? `Разгледах ${place}` : "Разгледах сайта";
     case "click":
-      return "Натиснах елемент в страницата";
+      return named(text("clicked")) ? `Натиснах ${named(text("clicked"))}` : "Натиснах в страницата";
     case "type_text":
-      return "Попълних поле";
+      return named(text("selector")) ? `Писах в ${named(text("selector"))}` : "Писах в поле";
     case "press_key":
       return text("key") ? `Натиснах клавиш ${text("key")}` : "Натиснах клавиш";
+    case "back":
+      return place ? `Върнах се на ${place}` : "Върнах се назад";
     case "scroll":
       return Number(data.scrolled ?? data.dy) < 0 ? "Превъртях нагоре" : "Превъртях надолу";
     case "screenshot":
@@ -231,6 +242,16 @@ function PageLesson({ agent, onOpenLearned }: { agent: Agent; onOpenLearned: () 
   );
 }
 
+function PressMark({ at }: { at: { x: number; y: number } }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-2 border-onyx-accent bg-onyx-accent/30"
+      style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+    />
+  );
+}
+
 export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; onOpenLearned: () => void }) {
   const { status, steps, shot, error: pollError, refresh, hurry } = useComputer(agent.id);
   const [address, setAddress] = useState("");
@@ -238,6 +259,9 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
   const [error, setError] = useState("");
   const [blockedNow, setBlockedNow] = useState<Blocked | null>(null);
   const [zoomed, setZoomed] = useState(false);
+  const [words, setWords] = useState("");
+  /** Where the person pressed, in parts of the picture, until the page answers. */
+  const [pressed, setPressed] = useState<{ x: number; y: number } | null>(null);
   const [vision, setVision] = useState<VisionRecord | null>(null);
   const remembering = useLearning(agent.id).page.running;
   const alive = useRef(true);
@@ -248,8 +272,8 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
     };
   }, []);
 
-  async function act(key: string, path: string, body: Record<string, unknown>) {
-    if (working && key !== "stop") return;
+  async function act(key: string, path: string, body: Record<string, unknown>): Promise<boolean> {
+    if (working && key !== "stop") return false;
     setWorking(key);
     setError("");
     setBlockedNow(null);
@@ -258,11 +282,13 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
     window.setTimeout(refresh, 300);
     try {
       const result = await pending;
-      if (!alive.current) return;
+      if (!alive.current) return true;
       if (result?.blocked) setBlockedNow({ kind: result.block_kind, message: result.message });
       else if (result?.ok === false && result.message) setError(bulgarian(result.message, "Не се получи. Опитай пак."));
+      return result?.ok !== false;
     } catch (err) {
       if (alive.current) setError(errorText(err));
+      return false;
     } finally {
       if (alive.current) {
         setWorking((current) => (current === key ? "" : current));
@@ -270,6 +296,25 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
         refresh();
       }
     }
+  }
+
+  const control = (key: string, body: Record<string, unknown>) => act(key, "/api/computer/action", { action: key, ...body });
+
+  function press(event: MouseEvent<HTMLElement>) {
+    if (working) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width;
+    const y = (event.clientY - box.top) / box.height;
+    // Enter on the keyboard has no place in the picture.
+    if (event.detail === 0 || x < 0 || y < 0 || x >= 1 || y >= 1) return;
+    setPressed({ x, y });
+    void control("click", { x: Math.floor(x * PAGE.width), y: Math.floor(y * PAGE.height) }).finally(() => alive.current && setPressed(null));
+  }
+
+  function write(event: FormEvent) {
+    event.preventDefault();
+    if (!words || working) return;
+    void control("type_text", { selector: ":focus", text: words }).then((done) => done && alive.current && setWords(""));
   }
 
   function open(event: FormEvent) {
@@ -380,8 +425,14 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
               {busy ? <Spinner /> : null}
             </div>
             {shot ? (
-              <button type="button" onClick={() => setZoomed(true)} className="block w-full" aria-label="Увеличи снимката на екрана">
+              <button
+                type="button"
+                onClick={active ? press : () => setZoomed(true)}
+                className={`relative block w-full ${active ? "cursor-crosshair" : ""}`}
+                aria-label={active ? "Екранът на браузъра. Натисни там, където да се натисне в страницата" : "Увеличи снимката на екрана"}
+              >
                 <img src={shot} alt={`Екранът на браузъра${status?.title ? `: ${status.title}` : ""}`} className="block w-full" />
+                {pressed && !zoomed ? <PressMark at={pressed} /> : null}
               </button>
             ) : (
               <div className="grid aspect-video place-items-center p-4 text-center text-sm text-slate-400">
@@ -420,6 +471,11 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
                   </button>
                 </>
               ) : null}
+              {shot ? (
+                <button type="button" onClick={() => setZoomed(true)} className="btn-icon text-slate-200 hover:bg-white/5" aria-label="Увеличи екрана" title="Увеличи">
+                  <Icon name="plus" />
+                </button>
+              ) : null}
               <button
                 type="button"
                 disabled={Boolean(working)}
@@ -430,6 +486,40 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
                 {working === "shot" ? <Spinner /> : <Icon name="refresh" />}
               </button>
             </div>
+            {active ? (
+              <div className="space-y-2 border-t border-white/10 p-3">
+                <form onSubmit={write} className="flex gap-2">
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    value={words}
+                    onChange={(event) => setWords(event.target.value)}
+                    aria-label="Текст за полето в страницата"
+                    placeholder="Текст за избраното поле"
+                    className="field"
+                  />
+                  <button disabled={Boolean(working) || !words} className="btn-soft">
+                    {working === "type_text" ? <Spinner /> : null}
+                    Напиши
+                  </button>
+                </form>
+                <div className="flex flex-wrap gap-2">
+                  {["Enter", "Tab"].map((key) => (
+                    <button key={key} type="button" disabled={Boolean(working)} onClick={() => void control("press_key", { key })} className="btn-soft">
+                      {key}
+                    </button>
+                  ))}
+                  <button type="button" disabled={Boolean(working)} onClick={() => void control("back", {})} className="btn-soft">
+                    {working === "back" ? <Spinner /> : null}
+                    Назад
+                  </button>
+                </div>
+                <p className="hint">
+                  Натисни върху картината, за да натиснеш там в страницата: първо полето, после „Напиши“. Управлява се само този браузър, не и други
+                  програми. {agent.name} може да прави същото от чата и пита преди изпращане.
+                </p>
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-2 border-t border-white/10 p-3">
               <button
                 type="button"
@@ -485,7 +575,10 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
               </button>
             </div>
             <div tabIndex={0} role="group" aria-label="Увеличена снимка" className="min-h-0 flex-1 overflow-auto bg-onyx-950">
-              <img src={shot} alt="Увеличен екран на браузъра" className="block w-[1280px] max-w-none" />
+              <div onClick={active ? press : undefined} className={`relative w-[1280px] ${active ? "cursor-crosshair" : ""}`}>
+                <img src={shot} alt="Увеличен екран на браузъра" className="block w-full max-w-none" />
+                {pressed ? <PressMark at={pressed} /> : null}
+              </div>
             </div>
           </div>
         </Modal>

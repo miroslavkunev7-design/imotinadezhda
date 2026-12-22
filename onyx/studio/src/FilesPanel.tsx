@@ -8,6 +8,7 @@ type Entry = { name: string; type: "dir" | "file" };
 const PLACES = [
   { path: "uploads", label: "Качени" },
   { path: "outputs", label: "Готови" },
+  { path: "inbox", label: "За автоматизации" },
   { path: "", label: "Всички" },
 ];
 
@@ -67,11 +68,12 @@ export default function FilesPanel({ agent }: { agent: Agent }) {
             event.target.value = "";
             if (!file) return;
             void run("upload", async () => {
-              await uploadFile(file, agent.id);
-              if (path === "uploads") await list.reload();
+              const folder = path === "inbox" ? "inbox" : "uploads";
+              await uploadFile(file, agent.id, folder);
+              if (path === folder) await list.reload();
               else {
                 list.setData(null);
-                setPath("uploads");
+                setPath(folder);
               }
             });
           }}
@@ -93,6 +95,9 @@ export default function FilesPanel({ agent }: { agent: Agent }) {
           </button>
         ))}
       </div>
+      {path === "inbox" ? (
+        <p className="hint">Всеки нов файл тук пуска автоматизациите от вида „когато дойде нов файл“. Качи го с бутона горе.</p>
+      ) : null}
       {inside ? (
         <button
           type="button"

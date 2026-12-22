@@ -1433,6 +1433,7 @@ def create_app(
             "ok": True,
             "session": _jsonable(row),
             "busy": engine.busy(str(session_id)),
+            "continues": engine.going_on(str(session_id)),
             "messages": [_jsonable(item) for item in rows],
         }
 
