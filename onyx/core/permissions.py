@@ -41,6 +41,14 @@ TOOL_META: dict[str, dict[str, str]] = {
     "analyze_data": {"category": "code", "risk": "low"},
     "compute_math": {"category": "code", "risk": "low"},
     "codex": {"category": "code", "risk": "high"},
+    "render_dynamic_ui": {"category": "studio", "risk": "low"},
+    "render_interactive_card": {"category": "studio", "risk": "low"},
+    "render_chart": {"category": "studio", "risk": "low"},
+    "render_form": {"category": "studio", "risk": "low"},
+    "render_table": {"category": "studio", "risk": "low"},
+    "render_map": {"category": "studio", "risk": "low"},
+    "generate_web_app": {"category": "studio", "risk": "medium"},
+    "manage_canvas": {"category": "studio", "risk": "low"},
 }
 
 RISKY_PATTERN = re.compile(
@@ -77,6 +85,14 @@ PRESETS: dict[str, dict[str, str]] = {
         "analyze_data": "always_allow",
         "compute_math": "always_allow",
         "codex": "needs_approval",
+        "render_dynamic_ui": "always_allow",
+        "render_interactive_card": "always_allow",
+        "render_chart": "always_allow",
+        "render_form": "always_allow",
+        "render_table": "always_allow",
+        "render_map": "always_allow",
+        "generate_web_app": "always_allow",
+        "manage_canvas": "always_allow",
     },
     "free": {name: "always_allow" for name in TOOL_META},
     "strict": {
@@ -107,6 +123,14 @@ PRESETS: dict[str, dict[str, str]] = {
         "analyze_data": "always_allow",
         "compute_math": "always_allow",
         "codex": "blocked",
+        "render_dynamic_ui": "always_allow",
+        "render_interactive_card": "always_allow",
+        "render_chart": "always_allow",
+        "render_form": "always_allow",
+        "render_table": "always_allow",
+        "render_map": "always_allow",
+        "generate_web_app": "needs_approval",
+        "manage_canvas": "always_allow",
     },
 }
 

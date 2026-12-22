@@ -138,6 +138,27 @@
   }
 }
 
+.leaflet-container {
+  width: 100%;
+  max-width: 100%;
+  background: #132033;
+  font: inherit;
+}
+
+.leaflet-control-zoom a {
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 44px !important;
+  font-size: 22px !important;
+}
+
+.leaflet-control-attribution,
+.leaflet-control-attribution a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

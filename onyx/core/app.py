@@ -51,6 +51,7 @@ from core.domain.property_auctions import PropertyWatchStore, extract_auction, r
 from core.permissions import PRESETS, PermissionStore
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, skill_registry
 from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
+from core.canvas import CanvasError, CanvasStore
 from core.teachings import TeachingStore
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
@@ -165,6 +166,14 @@ class VisualCardCreateRequest(BaseModel):
 class VisualSubtaskRequest(BaseModel):
     subtask_id: str = Field(min_length=1)
     done: bool
+
+
+class CanvasWriteRequest(BaseModel):
+    title: str = "Бележка"
+    content: str = ""
+    kind: str = "markdown"
+    conversation_id: UUID | None = None
+    agent_id: UUID | None = None
 
 
 class AgentSettingsRequest(BaseModel):
@@ -353,6 +362,8 @@ def create_app(
         return settings_for_agent(settings, agent)
 
     tools.settings_for = files_of
+    canvas = CanvasStore(lambda agent_id: files_of(agent_id).onyx_workspace_dir)
+    tools.canvas = canvas
     learner = AutoLearner(settings, LearnedStore(db), llm, embeddings, tools)
     engine = ChatEngine(
         settings=settings,
@@ -457,6 +468,7 @@ def create_app(
     app.state.permissions = permissions
     app.state.proposals = proposals
     app.state.visual_cards = visual_cards
+    app.state.canvas = canvas
     app.state.teachings = teachings
     app.state.watches = watches
     app.state.computer = computer
@@ -1484,6 +1496,55 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         saved = visual_cards.save_payload(card_id, updated)
         return {"ok": True, "card": _jsonable_card(saved or row)}
+
+    @app.get("/api/canvas", dependencies=[Depends(require_auth)])
+    async def list_canvas(conversation_id: str | None = None, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        rows = canvas.list(own, conversation_id)
+        return {"ok": True, "documents": listed(rows, own)}
+
+    @app.post("/api/canvas", dependencies=[Depends(require_auth)])
+    async def create_canvas(body: CanvasWriteRequest) -> dict[str, Any]:
+        own = agent_scope(body.agent_id)[0]
+        try:
+            document = canvas.create(
+                title=body.title,
+                content=body.content,
+                kind=body.kind,
+                agent_id=own,
+                conversation_id=str(body.conversation_id) if body.conversation_id else None,
+            )
+        except CanvasError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "document": document}
+
+    @app.get("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
+    async def get_canvas(doc_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        row = canvas.get(doc_id, own)
+        if not row or (own and str(row.get("agent_id") or "") not in {"", own}):
+            raise HTTPException(status_code=404, detail="документът не е намерен")
+        if not own and row.get("agent_id") and is_isolated(agent_store.get_agent(str(row.get("agent_id")))):
+            raise HTTPException(status_code=404, detail="документът не е намерен")
+        return {"ok": True, "document": row, "versions": canvas.versions(doc_id, own)}
+
+    @app.put("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
+    async def update_canvas(doc_id: str, body: CanvasWriteRequest) -> dict[str, Any]:
+        own = agent_scope(body.agent_id)[0]
+        try:
+            saved = canvas.update(doc_id, title=body.title, content=body.content, kind=body.kind, agent_id=own)
+        except CanvasError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not saved:
+            raise HTTPException(status_code=404, detail="документът не е намерен")
+        return {"ok": True, "document": saved}
+
+    @app.delete("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
+    async def delete_canvas(doc_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        if not canvas.delete(doc_id, own):
+            raise HTTPException(status_code=404, detail="документът не е намерен")
+        return {"ok": True, "deleted": doc_id}
 
     @app.post("/api/chat", dependencies=[Depends(require_auth)])
     async def chat(body: ChatRequest) -> Any:
