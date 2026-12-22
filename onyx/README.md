@@ -422,3 +422,22 @@ pip install python-pptx==1.0.2
 # по желание на Ubuntu:
 sudo apt-get install -y poppler-utils fonts-dejavu-core libreoffice-writer libreoffice-calc
 ```
+
+## Stage 18 — Module 4 Codex и локален coding слой (Onyx 7.3)
+
+Stage 18 завършва Module 4: генериране, обяснение, debug, изпълнение, анализ, математика и локален repo агент Codex. Няма външни LLM API, n8n или облачни модели.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/tools/coding.py` | #21–#26: generate/explain/debug/execute/analyze/math |
+| `onyx/core/tools/codex.py` | #27: sandbox repo, search, patch, git, pytest/npm |
+| `onyx/modelfiles/onyx-coder.Modelfile` | `onyx:coder` върху `qwen2.5-coder:7b` |
+| Studio екран „Codex“ | клон, diff, pass/fail на 390px и настолен екран |
+
+API: `/api/codex/status`, `tree`, `file`, `diff`, `open`, `search`, `patch`, `branch`, `commit`, `tests`. Всяко е в папката на агента.
+
+```bash
+ollama pull qwen2.5-coder:7b
+ollama create onyx:coder -f onyx/modelfiles/onyx-coder.Modelfile
+# ако coder моделът липсва, Onyx ползва onyx:core
+```

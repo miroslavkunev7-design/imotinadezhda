@@ -16,6 +16,9 @@ from typing import Any
 from core.config import Settings
 from core.textmatch import web_data
 from core.tools.code_sandbox import run_code_sandbox
+from core.tools.codex import dispatch as codex_dispatch
+from core.tools.codex import resolve_coder_model
+from core.tools.coding import analyze_data, compute_math, debug_code, execute_code, explain_code, generate_code
 from core.tools.documents import edit_document, read_document, write_report
 from core.tools.file_convert import convert_file
 from core.tools.images import edit_image, generate_image
@@ -334,6 +337,105 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "target": {"type": "string"},
                 "output_name": {"type": "string"},
                 "page": {"type": "integer"},
+            },
+        },
+    },
+    "generate_code": {
+        "name": "generate_code",
+        "description": "Генерира код локално с coder/core модела. Module 4 #21.",
+        "timeout_seconds": 120,
+        "parameters": {
+            "type": "object",
+            "required": ["prompt"],
+            "properties": {
+                "prompt": {"type": "string"},
+                "language": {"type": "string"},
+                "model": {"type": "string"},
+            },
+        },
+    },
+    "explain_code": {
+        "name": "explain_code",
+        "description": "Обяснява подаден код на български. Module 4 #22.",
+        "timeout_seconds": 120,
+        "parameters": {
+            "type": "object",
+            "required": ["code"],
+            "properties": {
+                "code": {"type": "string"},
+                "language": {"type": "string"},
+                "model": {"type": "string"},
+            },
+        },
+    },
+    "debug_code": {
+        "name": "debug_code",
+        "description": "Диагностицира грешка в код и предлага поправка. Module 4 #23.",
+        "timeout_seconds": 120,
+        "parameters": {
+            "type": "object",
+            "required": ["code"],
+            "properties": {
+                "code": {"type": "string"},
+                "error": {"type": "string"},
+                "language": {"type": "string"},
+                "model": {"type": "string"},
+            },
+        },
+    },
+    "execute_code": {
+        "name": "execute_code",
+        "description": "Изпълнява Python или Bash в изолирания sandbox. Module 4 #24.",
+        "timeout_seconds": 30,
+        "parameters": {
+            "type": "object",
+            "required": ["code"],
+            "properties": {
+                "code": {"type": "string"},
+                "language": {"type": "string", "enum": ["python", "bash"]},
+            },
+        },
+    },
+    "analyze_data": {
+        "name": "analyze_data",
+        "description": "Смята статистики и корелации върху локален CSV/JSON. Module 4 #25.",
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {"path": {"type": "string"}, "target": {"type": "string"}},
+        },
+    },
+    "compute_math": {
+        "name": "compute_math",
+        "description": "Смята математически израз без eval. Module 4 #26.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "required": ["expression"],
+            "properties": {"expression": {"type": "string"}, "variables": {"type": "object"}},
+        },
+    },
+    "codex": {
+        "name": "codex",
+        "description": "Локален repo агент: workspace, търсене, четене, patch, git и тестове. Module 4 #27.",
+        "timeout_seconds": 90,
+        "parameters": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+                "action": {"type": "string"},
+                "repo": {"type": "string"},
+                "source": {"type": "string"},
+                "path": {"type": "string"},
+                "query": {"type": "string"},
+                "old": {"type": "string"},
+                "new": {"type": "string"},
+                "branch": {"type": "string"},
+                "create": {"type": "boolean"},
+                "message": {"type": "string"},
+                "suite": {"type": "string"},
+                "approve": {"type": "boolean"},
             },
         },
     },
@@ -692,6 +794,58 @@ class ToolRegistry:
                 output_name=args.get("output_name"),
                 page=int(page) if page not in (None, "") else None,
             )
+        if name == "generate_code":
+            if self.llm is None:
+                raise RuntimeError("липсва локален LLM за генериране на код")
+            model = str(args.get("model") or resolve_coder_model(settings)["model"])
+            return await generate_code(
+                self.llm,
+                prompt=str(args.get("prompt") or ""),
+                language=str(args.get("language") or "python"),
+                model=model,
+            )
+        if name == "explain_code":
+            if self.llm is None:
+                raise RuntimeError("липсва локален LLM за обяснение на код")
+            model = str(args.get("model") or resolve_coder_model(settings)["model"])
+            return await explain_code(
+                self.llm,
+                code=str(args.get("code") or ""),
+                language=str(args.get("language") or "python"),
+                model=model,
+            )
+        if name == "debug_code":
+            if self.llm is None:
+                raise RuntimeError("липсва локален LLM за debug")
+            model = str(args.get("model") or resolve_coder_model(settings)["model"])
+            return await debug_code(
+                self.llm,
+                code=str(args.get("code") or ""),
+                error=str(args.get("error") or ""),
+                language=str(args.get("language") or "python"),
+                model=model,
+            )
+        if name == "execute_code":
+            return await asyncio.to_thread(
+                execute_code,
+                settings,
+                code=str(args.get("code") or ""),
+                language=str(args.get("language") or "python"),
+                timeout=30,
+                runner=self.sandbox_runner,
+            )
+        if name == "analyze_data":
+            return await asyncio.to_thread(
+                analyze_data,
+                settings,
+                path=str(args.get("path") or ""),
+                target=args.get("target"),
+            )
+        if name == "compute_math":
+            variables = args.get("variables") if isinstance(args.get("variables"), dict) else None
+            return compute_math(str(args.get("expression") or ""), variables)
+        if name == "codex":
+            return await asyncio.to_thread(codex_dispatch, settings, str(args.get("action") or "status"), args)
         if name == "computer_navigate":
             if self.computer is None:
                 raise RuntimeError("липсва локален компютър")

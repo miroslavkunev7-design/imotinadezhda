@@ -1,0 +1,8 @@
+# Same coder profile as onyx/modelfiles/onyx-coder.Modelfile
+FROM qwen2.5-coder:7b
+
+PARAMETER num_ctx 16384
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+PARAMETER num_predict 2048
+PARAMETER num_thread 10

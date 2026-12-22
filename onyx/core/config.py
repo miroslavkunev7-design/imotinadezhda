@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     onyx_core_model: str = "onyx:core"
     onyx_deep_model: str = "onyx:deep"
+    onyx_coder_model: str = "onyx:coder"
     onyx_embed_model: str = "bge-m3"
     onyx_memory_dir: Path = Path("/opt/onyx/memory")
     onyx_skills_dir: Path = Path("/opt/onyx/skills")
