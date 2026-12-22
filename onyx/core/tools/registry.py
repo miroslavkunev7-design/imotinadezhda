@@ -169,6 +169,26 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "computer_navigate": {
+        "name": "computer_navigate",
+        "description": "Отваря публичен URL в локалния виртуален компютър.",
+        "timeout_seconds": 30,
+        "parameters": {
+            "type": "object",
+            "required": ["url"],
+            "properties": {"url": {"type": "string"}},
+        },
+    },
+    "browse_platform": {
+        "name": "browse_platform",
+        "description": "Автономно разглежда автомобилна или търгова платформа с лимит на стъпки.",
+        "timeout_seconds": 45,
+        "parameters": {
+            "type": "object",
+            "required": ["url"],
+            "properties": {"url": {"type": "string"}, "steps": {"type": "integer"}},
+        },
+    },
     "manage_automation": {
         "name": "manage_automation",
         "description": "Пуска, паузира, обновява или трие автоматизация.",
@@ -198,6 +218,7 @@ class ToolRegistry:
         automation_runner: Any | None = None,
         automation_engine: Any | None = None,
         permissions: Any | None = None,
+        computer: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -208,6 +229,7 @@ class ToolRegistry:
         self.automation_runner = automation_runner
         self.automation_engine = automation_engine
         self.permissions = permissions
+        self.computer = computer
         self.current_agent_id: str | None = None
 
     def ensure_workspace(self) -> None:
@@ -408,6 +430,14 @@ class ToolRegistry:
             return self._create_automation(args)
         if name == "manage_automation":
             return await self._manage_automation(args)
+        if name == "computer_navigate":
+            if self.computer is None:
+                raise RuntimeError("липсва локален компютър")
+            return self.computer.navigate(str(args.get("url") or ""))
+        if name == "browse_platform":
+            if self.computer is None:
+                raise RuntimeError("липсва локален компютър")
+            return self.computer.browse_platform(str(args.get("url") or ""), int(args.get("steps") or 3))
         raise RuntimeError(f"няма dispatcher за {name}")
 
     def _create_automation(self, args: dict[str, Any]) -> dict[str, Any]:

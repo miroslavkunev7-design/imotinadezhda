@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     onyx_skills_dir: Path = Path("/opt/onyx/skills")
     onyx_searxng_url: str = "http://127.0.0.1:8888"
     onyx_workspace_dir: Path = Path("/opt/onyx/workspace")
+    onyx_computer_shots_dir: Path = Path("/opt/onyx/data/computer-shots")
     onyx_sandbox_image: str = "onyx-sandbox:latest"
     onyx_agent_name: str = "Onyx 7.3"
     onyx_agent_version: str = "7.3"
