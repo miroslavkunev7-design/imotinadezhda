@@ -1,10 +1,11 @@
 """The computational engine: exact arithmetic, the agency's formulas, the inputs still missing, and the chat trigger."""
 
 import asyncio
+import time
 from decimal import Decimal
 
 import pytest
-from test_stage15_chat import Script, ask, new_agent
+from test_stage15_chat import Script, ask, new_agent, web  # noqa: F401 - web е fixture
 
 from core.calc import (
     CalcError,
@@ -76,6 +77,8 @@ def test_not_a_number(text) -> None:
         ("100 : 4", "25"),
         ("2 ^ 3", "8"),
         ("3%", "0.03"),
+        ("3 х 4", "12"),
+        ("3х4", "12"),
     ],
 )
 def test_compute(expression, value) -> None:
@@ -104,6 +107,9 @@ def test_compute_is_exact_decimal() -> None:
         ("", "няма израз"),
         ("1+" * 120 + "1", "твърде дълъг"),
         ("1" * 50 + " + 1", "твърде дълго"),
+        ("1_000", "не разчитам израза"),
+        ("0x10", "не разчитам израза"),
+        ("1_000 + 1", "не разчитам израза"),
     ],
 )
 def test_compute_refuses(expression, reason) -> None:
@@ -219,6 +225,10 @@ def test_tool_says_what_is_missing_or_wrong(settings) -> None:
     assert not short["ok"] and short["error"] == "за сметката липсва: годишната лихва в проценти, срокът в месеци"
     unknown = run_tool(settings, operation="magic")
     assert not unknown["ok"] and "непозната сметка" in unknown["error"]
+    # Към модела и през API излизат българските имена на сметките, не вътрешните ключове.
+    assert "процент от сума" in unknown["error"] and "месечна вноска по кредит" in unknown["error"]
+    for internal in ("percent_of", "net_from_gross", "purchase_costs", "loan_payment", "expression"):
+        assert internal not in unknown["error"]
     unsafe = run_tool(settings, operation="expression", expression="__import__('os')")
     assert not unsafe["ok"] and "само числа" in unsafe["error"]
     assert run_calculation("gross_from_net", {"net": 1000})["total"] == 1200.0
@@ -245,6 +255,12 @@ def test_purchase_question_is_read_whole() -> None:
         ("Каква е доходността на апартамент за 78 000 евро при наем 400 евро?", "rent_yield", {"price": "78000", "monthly_rent": "400"}),
         ("Колко е без ДДС 1 200 евро с ДДС?", "net_from_gross", {"gross": "1200"}),
         ("Колко става с ДДС 1 000 евро?", "gross_from_net", {"net": "1000"}),
+        ("Колко става с ДДС 1 000 евро без ДДС?", "gross_from_net", {"net": "1000"}),
+        ("Цената е 1 000 евро без ДДС, колко е с ДДС?", "gross_from_net", {"net": "1000"}),
+        ("Колко прави 3 х 4?", "expression", {"expression": "3 х 4"}),
+        ("Колко е 15% от 500?", "percent_of", {"percent": "15", "amount": "500"}),
+        ("Каква е вноската за ипотека 150 000 евро с 20% самоучастие при 3,5% за 30 години?", "loan_payment", {"principal": "150000", "annual_rate": "3.5", "months": "360"}),
+        ("Каква е вноската за кредит 100 000 евро при 4% и 1% такса за 20 години?", "loan_payment", {"principal": "100000", "annual_rate": "4", "months": "240"}),
         ("Колко е 12 500 * 3 + 1 200?", "expression", {"expression": "12 500 * 3 + 1 200"}),
         ("Какъв е данъкът при покупка за 120 000 евро при 2,5% данък, 2,5% комисиона и 900 евро нотариус?", "purchase_costs", {"price": "120000", "tax_percent": "2.5", "commission_percent": "2.5", "notary_fee": "900"}),
     ],
@@ -274,10 +290,55 @@ def test_missing_inputs_are_asked_for_not_guessed() -> None:
         "Имам 3 деца и 2 котки, колко общо?",
         "Какво мислиш за кредитите?",
         "Колко ще ми излезе BMW X5 от САЩ за 12 000 $?",
+        # Число без мерна единица, брой, година или адрес не е сума за смятане.
+        "Кои са 3-те най-добри банки за ипотечен кредит?",
+        "Какви документи трябват за кредит през 2026?",
+        "Колко е цената на кв.м в София през 2026?",
+        "Колко струва общо имотът на ул. Витоша 15?",
+        "Каква е средната лихва по ипотеките в момента, около 3%?",
+        # ДДС като правило, не като сметка.
+        "Трябва ли ми ДДС регистрация при оборот 50 000 лв?",
+        "Какво е ДДС номер 123456789?",
+        # Час, не делене.
+        "Колко е 12:30?",
     ],
 )
 def test_other_talk_is_not_a_calculation(message) -> None:
     assert calc_request(message) is None
+
+
+def test_floor_and_room_counts_are_not_the_price() -> None:
+    """„апартамент на 3 етаж“ и „с 2 стаи“ не казват цената: тя е паричната стойност."""
+    whole = calc_request("Колко ще струва общо апартамент на 3 етаж за 78 000 евро с 3% комисиона, 3% данък и 1 100 нотариус?")
+    assert whole.operation == "purchase_costs" and whole.missing == []
+    assert whole.arguments == {"price": "78000", "commission_percent": "3", "tax_percent": "3", "notary_fee": "1100", "unit": "€"}
+    assert run_calculation(whole.operation, whole.arguments)["total_text"] == "83 780,00 €"
+    rent = calc_request("Каква е доходността на апартамент с 2 стаи за 78 000 евро при наем 400?")
+    assert rent.operation == "rent_yield" and rent.missing == []
+    assert rent.arguments["price"] == "78000" and rent.arguments["monthly_rent"] == "400"
+    assert run_calculation(rent.operation, rent.arguments)["total_text"] == "6,15%"
+    sqm = calc_request("Колко излиза на кв.м апартамент с 2 стаи за 78 000?")
+    assert sqm.operation == "price_per_sqm" and sqm.arguments["price"] == "78000" and sqm.arguments["area"] is None
+    assert sqm.missing == ["площта в кв.м"]
+
+
+def test_two_unlabelled_percents_leave_the_rate_to_ask_for() -> None:
+    asked = calc_request("Каква е вноската за кредит 100 000 евро при 4% или 5% за 20 години?")
+    assert asked.operation == "loan_payment" and asked.arguments["annual_rate"] is None
+    assert asked.missing == ["годишната лихва в проценти"]
+
+
+def test_long_message_is_read_in_linear_time() -> None:
+    """Пастната обява или дълъг текст не бива да бавят отговора: само началото се чете, с един проход."""
+    pasted = "апартамент 3 " * 2000 + "общо колко?"
+    assert len(pasted) == 26_011
+    started = time.perf_counter()
+    calc_request(pasted)
+    assert time.perf_counter() - started < 0.2
+    dense = "цена 1 000 евро и комисиона 3% " * 1500 + "колко струва общо?"
+    started = time.perf_counter()
+    calc_request(dense)
+    assert time.perf_counter() - started < 0.2
 
 
 def test_import_questions_keep_their_own_calculator() -> None:
@@ -309,6 +370,16 @@ def test_loan_question_without_the_rate_makes_the_model_ask(client, auth_header,
     script = Script(client.app.state.llm, monkeypatch, "Каква е годишната лихва и за колко месеца е кредитът?")
     body = ask(client, auth_header, "Каква е вноската за кредит 26 000 евро?")
     assert body["tools_used"] == [] and body["reply"].startswith("Каква е годишната лихва")
+    prompt = "\n".join(item["content"] for item in script.prompts[0])
+    assert "липсва: годишната лихва в проценти, срокът в месеци" in prompt and "Не смятай с предположени стойности" in prompt
+
+
+def test_open_calculation_does_not_stop_the_research(client, auth_header, web, monkeypatch) -> None:
+    """„при лихвата в момента“: моделът пита за лихвата, но проверката за сегашната лихва все пак тръгва."""
+    script = Script(client.app.state.llm, monkeypatch, "Каква е лихвата и срокът на кредита?")
+    body = ask(client, auth_header, "Каква е вноската за кредит 26 000 евро при лихвата в момента?")
+    assert body["tools_used"] == [] and body["reply"].startswith("Каква е лихвата")
+    assert any(kind == "search" for kind, _query, _agent in web), "проучването не бива да се пропуска заради отворената сметка"
     prompt = "\n".join(item["content"] for item in script.prompts[0])
     assert "липсва: годишната лихва в проценти, срокът в месеци" in prompt and "Не смятай с предположени стойности" in prompt
 

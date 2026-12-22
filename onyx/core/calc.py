@@ -25,6 +25,8 @@ _NUMBER_TOKEN = re.compile(rf"(?<![\w.,])\d(?:[\d{_GROUP_SPACES}.,']*\d)?(?![\w.
 # „3%“ е процент; „10 % 3“ остава остатък от деление.
 _PERCENT = re.compile(r"(?<=[\d)])\s*%(?!\s*[\d(_])")
 _SYMBOLS = {"×": "*", "·": "*", "∙": "*", ":": "/", "÷": "/", "^": "**", "−": "-", "–": "-", "—": "-", "，": ","}
+# Кирилското „х“ между две числа е знак за умножение („3 х 4“), не буква.
+_TIMES = re.compile(r"(?<=\d)\s*[хХ]\s*(?=\d)")
 
 NAMES: dict[str, str] = {
     "expression": "изразът за смятане",
@@ -42,6 +44,20 @@ NAMES: dict[str, str] = {
     "vat_percent": "ставката на ДДС",
     "area": "площта в кв.м",
     "monthly_rent": "месечният наем",
+}
+
+# Българските имена на сметките: само те се показват на човека и на модела, не вътрешните ключове.
+TITLES: dict[str, str] = {
+    "expression": "сметка",
+    "percent_of": "процент от сума",
+    "commission": "комисиона",
+    "purchase_costs": "общите разходи при покупка на имот",
+    "loan_payment": "месечна вноска по кредит",
+    "total_interest": "лихвата за целия срок на кредит",
+    "net_from_gross": "сума без ДДС",
+    "gross_from_net": "сума с ДДС",
+    "price_per_sqm": "цена на кв.м",
+    "rent_yield": "доходност от наем",
 }
 
 
@@ -191,6 +207,7 @@ def compute(expression: str) -> Decimal:
 
 
 def _prepare(text: str) -> str:
+    text = _TIMES.sub(" * ", text)
     for symbol, plain in _SYMBOLS.items():
         text = text.replace(symbol, plain)
     text = _NUMBER_TOKEN.sub(lambda match: _canonical(match.group(0)), text)
@@ -202,7 +219,10 @@ def _evaluate(node: ast.AST, source: str) -> Decimal:
         literal = ast.get_source_segment(source, node) or str(node.value)
         if sum(char.isdigit() for char in literal) > MAX_DIGITS:
             raise CalcError("числото е твърде дълго")
-        return _CONTEXT.create_decimal(literal)
+        try:
+            return _CONTEXT.create_decimal(literal)
+        except InvalidOperation as exc:  # „1_000“, „0x10“: Python ги чете, но не са числа за сметка
+            raise CalcError("не разчитам израза") from exc
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
         value = _evaluate(node.operand, source)
         if isinstance(node.op, ast.USub):
@@ -475,7 +495,7 @@ def run_calculation(operation: str, arguments: dict[str, Any]) -> dict[str, Any]
     """The local tool: a formula by name with its inputs. Raises CalcError naming what is wrong or missing."""
     name = str(operation or "").strip().lower()
     if name not in FORMULAS:
-        raise CalcError(f"непозната сметка: {name or 'без име'}. Възможни: {', '.join(FORMULAS)}")
+        raise CalcError(f"непозната сметка: {name or 'без име'}. Възможни: {', '.join(TITLES.values())}")
     function, required, optional = FORMULAS[name]
     values = {str(key): value for key, value in (arguments or {}).items()}
     for alias, real in _ALIASES.items():

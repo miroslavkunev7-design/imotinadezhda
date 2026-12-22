@@ -528,8 +528,9 @@ class ChatEngine:
         if not asked or (turn.allowed and "calculate" not in turn.allowed):
             return False
         if asked.missing:
+            # Въпросът остава отворен: проучването (напр. за сегашната лихва) все пак тръгва, моделът пита за липсващото.
             turn.blocks.append(ask_block(asked))
-            return True
+            return False
         emit({"status": "Смятам"})
         result = await self.tools.run("calculate", {"operation": asked.operation, **asked.arguments}, agent_id=turn.agent_id or None)
         if not result.get("ok"):
