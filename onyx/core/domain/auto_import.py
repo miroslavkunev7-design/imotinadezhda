@@ -15,12 +15,14 @@ import httpx
 from core.domain.fx import FxTable, format_amount, get_rates, to_decimal
 from core.domain.listings import (
     LISTING_HOSTS,
+    decode_html,
     detect_listing_source,
     listing_origin,
     parse_listing_html,
     platform_label,
     platform_origin,
 )
+from core.domain.property_auctions import fetch_page
 from core.tools.ssrf import SSRFError, assert_safe_url
 
 __all__ = [
@@ -545,12 +547,11 @@ _FIELDS: tuple[tuple[str, Callable[[dict[str, Any]], str], bool], ...] = (
 
 
 def _fetch(url: str) -> str:
-    # A redirect must not lead to an internal address either.
-    hooks = {"request": [lambda request: assert_safe_url(str(request.url))]}
-    with httpx.Client(timeout=12.0, follow_redirects=True, event_hooks=hooks) as client:
-        response = client.get(url, headers={"User-Agent": "OnyxLocal/7.3"})
-        response.raise_for_status()
-        return response.text
+    body, charset = fetch_page(url)
+    try:
+        return body.decode(charset, "replace") if charset else decode_html(body, url)
+    except LookupError:
+        return decode_html(body, url)
 
 
 def _fetch_error(exc: Exception) -> str:

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from core.agent_files import own_skills_dir
+from core.cognitive.skills import SkillRegistry
 from core.config import Settings
 from core.db import Database
 from core.memory.markdown_sync import atomic_write
-from core.tools.documents import DocumentError, resolve_inside
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -27,10 +27,20 @@ def safe_slug(value: str) -> str:
     return raw
 
 
-def workspace_skills_dir(settings: Settings) -> Path:
-    path = settings.onyx_workspace_dir / "skills"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+def skill_registry(settings: Settings) -> SkillRegistry:
+    """Built-in skills and those added before the agents had their own folders are common. New ones have one owner."""
+    return SkillRegistry(
+        settings.onyx_skills_dir,
+        extra_dirs=[settings.onyx_workspace_dir / "skills"],
+        own_dir=lambda agent_id: own_skills_dir(settings, agent_id),
+    )
+
+
+def free_slug(slug: str, taken: set[str]) -> str:
+    candidate, number = slug, 2
+    while candidate in taken:
+        candidate, number = f"{slug}-{number}", number + 1
+    return candidate
 
 
 class ProposalStore:
@@ -107,35 +117,28 @@ def install_proposal(
     store: ProposalStore,
     permissions: Any,
     proposal_id: str,
+    main_agent: str | None = None,
 ) -> dict[str, Any]:
+    """Give the proposal to its agent, or to the main one when nobody is named."""
     row = store.get(proposal_id)
     if not row or row.get("status") != "pending":
         raise ProposalError("предложението не е намерено")
+    agent_id = str(row.get("agent_id") or main_agent or "")
+    if not agent_id:
+        raise ProposalError("няма агент за това предложение")
     if row["kind"] == "skill":
-        slug = safe_slug(str(row["slug"]))
-        root = workspace_skills_dir(settings)
-        agent_id = str(row["agent_id"]) if row.get("agent_id") else None
-        mine = set(permissions.get_settings(agent_id).get("skills") or []) if agent_id and permissions is not None else set()
-        number, wanted = 2, slug
-        while (root / slug).exists() and slug not in mine:
-            # Едноименно умение на друг агент не се презаписва.
-            slug, number = f"{wanted}-{number}", number + 1
-        target_dir = resolve_inside(root, slug)
-        target_dir.mkdir(parents=True, exist_ok=True)
-        skill_path = resolve_inside(target_dir, "SKILL.md")
+        wanted = safe_slug(str(row["slug"]))
+        # Общото умение остава за всички както е. Агентът получава своя версия до него.
+        slug = free_slug(wanted, {skill.slug for skill in skill_registry(settings).load_all()})
+        skill_path = own_skills_dir(settings, agent_id) / slug / "SKILL.md"
         atomic_write(skill_path, str(row.get("skill_markdown") or f"# {row['title']}\n"))
-        if agent_id and permissions is not None:
-            current = permissions.get_settings(str(agent_id))
-            skills = list(current.get("skills") or [])
-            if slug not in skills:
-                skills.append(slug)
-            permissions.save_settings(str(agent_id), {"skills": skills})
+        skills = [item for item in permissions.get_settings(agent_id).get("skills") or [] if item not in {wanted, slug}]
+        permissions.save_settings(agent_id, {"skills": [*skills, slug]})
         store.resolve(proposal_id, "installed")
         return {"ok": True, "status": "installed", "skill_path": str(skill_path)}
     tool_name = str(row.get("tool_name") or "")
     if not tool_name:
         raise ProposalError("липсва tool_name")
-    agent_id = str(row["agent_id"]) if row.get("agent_id") else None
     permissions.set_policy(tool_name, "always_allow", agent_id)
     store.resolve(proposal_id, "installed")
     return {"ok": True, "status": "installed", "tool_name": tool_name}

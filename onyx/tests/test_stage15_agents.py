@@ -123,7 +123,7 @@ def test_tools_write_into_the_agents_own_folder(client, auth_header, pair, setti
     assert not agents_root(settings).is_relative_to(settings.onyx_workspace_dir)
 
 
-def test_agent_skill_is_private(client, auth_header, pair) -> None:
+def test_agent_skill_is_private(client, auth_header, pair, settings) -> None:
     anna, boris = pair
     slugs = []
     for agent in (anna, boris):
@@ -132,11 +132,12 @@ def test_agent_skill_is_private(client, auth_header, pair) -> None:
             headers=auth_header,
             json={"slug": "doklad", "title": "Доклад", "description": "как пиша", "skill_markdown": f"# Доклад\n\nза {agent}", "agent_id": agent},
         ).json()["proposal"]
-        client.post(f"/api/skill-proposals/{proposal['id']}/install", headers=auth_header)
+        client.post(f"/api/skill-proposals/{proposal['id']}/install?agent_id={agent}", headers=auth_header)
         slugs.append({row["slug"] for row in get(client, auth_header, "/api/skills", agent)["skills"] if row["installed"]})
-    assert slugs == [{"doklad"}, {"doklad-2"}], "еднаквите имена не се презаписват"
-    anna_sees = {row["slug"] for row in get(client, auth_header, "/api/skills", anna)["skills"]}
-    assert "doklad-2" not in anna_sees
+    assert slugs == [{"doklad"}, {"doklad"}]
+    for agent in (anna, boris):
+        text = (agents_root(settings) / agent / "skills" / "doklad" / "SKILL.md").read_text(encoding="utf-8")
+        assert text.endswith(f"за {agent}"), "еднаквите имена не се презаписват"
 
 
 def test_same_file_name_keeps_both_files(client, auth_header) -> None:
@@ -155,14 +156,14 @@ def test_routine_speaks_as_its_agent_and_reports_only_to_it(client, auth_header,
         headers=auth_header,
         json={"name": "Отчет", "prompt": "Направи кратък отчет", "trigger_type": "interval", "agent_id": anna},
     ).json()["automation"]
-    run = client.post(f"/api/automations/{routine['id']}/run", headers=auth_header).json()["run"]
+    run = client.post(f"/api/automations/{routine['id']}/run?agent_id={anna}", headers=auth_header).json()["run"]
     assert run["status"] == "success"
     blob = "\n".join(item["content"] for item in client.app.state.llm.last_messages)
     assert "Ти си Анна." in blob and "ПРАВИЛО-АННА" in blob
     assert len(get(client, auth_header, "/api/notifications", anna)["notifications"]) == 1
     assert get(client, auth_header, "/api/notifications", boris)["notifications"] == []
     client.put(f"/api/agents/{anna}/settings", headers=auth_header, json={"notifications_enabled": False})
-    client.post(f"/api/automations/{routine['id']}/run", headers=auth_header)
+    assert client.post(f"/api/automations/{routine['id']}/run?agent_id={anna}", headers=auth_header).status_code == 200
     assert len(get(client, auth_header, "/api/notifications", anna)["notifications"]) == 1
 
 
@@ -272,7 +273,9 @@ def test_hostile_import_is_cleaned(client, auth_header) -> None:
     assert agent["memory_scope"] == "isolated" and agent["default_mode"] == "ops" and agent["is_default"] is False
     assert body["imported"]["learned"] == body["imported"]["routines"] == body["imported"]["permissions"] == 0
     workspace = client.app.state.settings.onyx_workspace_dir
-    assert (workspace / "skills" / "evil" / "SKILL.md").is_file() and not (workspace.parent / "evil").exists()
+    own = agents_root(client.app.state.settings) / agent["id"] / "skills"
+    assert (own / "evil" / "SKILL.md").is_file() and not (workspace.parent / "evil").exists()
+    assert not (workspace / "skills" / "evil").exists(), "общата папка се чете от всички"
 
 
 def test_delete_removes_everything_and_keeps_files_aside(client, auth_header, pair, settings) -> None:

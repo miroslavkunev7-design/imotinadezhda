@@ -10,7 +10,7 @@ from core.config import Settings
 from core.llm import MATERIAL, OllamaClient, ask_json, parse_json_object
 from core.memory.embeddings import EmbeddingClient, EmbeddingError
 from core.memory.markdown_sync import sync_markdown
-from core.textmatch import evidence_numbers, similar
+from core.textmatch import evidence_numbers, similar, stems
 
 EXTRACT_PROMPT = """Извлечи само устойчиви факти от последния разговор.
 Върни ЕДИН JSON обект без markdown и без обяснения:
@@ -26,20 +26,48 @@ EXTRACT_PROMPT = """Извлечи само устойчиви факти от �
 _PERSONAL = re.compile(
     r"\b(?:аз|ми|мен|ме|мой|моя|моят|мое|моето|мои|моите|съм|имам|нямам|искам|обичам|мразя|предпочитам|работя|живея|казвам"
     r"|реших|решихме|запомни|запиши|планирам|планираме|винаги|никога|наш|наша|нашата|нашият|наше|нашето|нашите|нас|ни"
-    r"|сме|имаме|правя|правим|купих|купихме|продадох|продадохме|пия|ям|карам|ползвам|ползваме|проект\w*|клиент\w*)\b",
+    r"|сме|имаме|правя|правим|пия|ям|карам|ползвам|ползваме|проект\w*|клиент\w*|търся|търсим|той|тя|тежа|уча|учим|живеем|строя|строим|взех\w*"
+    r"|(?!голям)\w{3,}(?:[ая]ме?|[аяио]х(?:ме)?))\b",
     re.IGNORECASE,
 )
+_SMALL_TALK = re.compile(
+    r"[^,.!?\n]*\b(?:благодар\w*|мерси)\b[^,.!?\n]*|\bимам\s+(?:\w+\s+)?въпрос\w*|\bкак си\b|\b(?:много\s+)?ми\s+помогна\w*"
+    r"|\b(?:здравей(?:те)?|здрасти|привет|добро утро|добър ден|добър вечер|лека нощ|ок(?:ей)?|добре|супер|страхотно|чудесно|разбрах|ясно)\b",
+    re.IGNORECASE,
+)
+_ASKS = re.compile(
+    r"\?|^\W*(?:а\s+|и\s+|ами\s+)?(?:колко|как(?:ъв|в\w+)|кой|коя|кое|кои|кога|къде|как|защо|дали|има ли)\b|\bли\b", re.IGNORECASE
+)
+_REQUEST = re.compile(
+    r"^\W*(?:(?:моля|сега|а|и|може би|тогава)[\s,]+)*(?:искам да (?:ми|ни|знам|разбера|видя)|(?:напиши|кажи|дай|направи|провери|покажи|обясни"
+    r"|преведи|сметни|изчисли|пресметни|намери|потърси|разкажи|препоръчай|посъветвай|състави|създай|измисли|съчини|редактирай|поправи"
+    r"|преработи|пренапиши|съкрати|обобщи|сравни|опиши|изброй|отвори|прочети|виж|погледни|продължи|повтори|помогни|подготви|генерирай"
+    r"|анализирай|предложи|добави|махни|изтрий|промени|подреди|попълни|изпрати|нарисувай|пусни|спри)(?:те)?)\b",
+    re.IGNORECASE,
+)
+_PARTS = re.compile(r",|\s+и\s+(?=(?:колко|как|какво|какъв|каква|какви|кой|коя|кое|кои|кога|къде|защо|дали)\b)", re.IGNORECASE)
+_FOR_ME = re.compile(r"\b\w+[ий](?:те)?\s+(?:ми|ни)\b|\bискам\s+да\s+\w+", re.IGNORECASE)
 
 
 def worth_remembering(text: str) -> bool:
-    """A greeting or a plain question holds nothing about the person, so the slow extraction is skipped."""
-    clean = " ".join((text or "").split())
-    if len(clean) > 300:
+    """Greetings, plain questions and requests hold nothing about the person, so the slow extraction is skipped for them."""
+    clean = (text or "").strip()
+    if len(clean) > 300 or re.search(r"\b(?:запомни|запиши)", clean, re.IGNORECASE):
         return True
-    # „Напиши ми“, „кажи ми“ са молби, не са нещо за човека.
-    told = re.sub(r"[^.!?\n]*\?|\b\w+[ий]\s+(?:ми|ни)\b", " ", clean)
-    statement = _PERSONAL.search(told) or re.search(r"запомни|запиши", clean, re.IGNORECASE)
-    return bool(statement) and len(clean.split()) > 2
+    for sentence in re.split(r"(?<=[.!?…])\s+|\n+", _SMALL_TALK.sub(" ", clean)):
+        asks = bool(_ASKS.search(sentence))
+        if asks:
+            # „Преместихме се във Варна, какви документи трябват?“: казаното до въпроса е за човека.
+            told = [part for part in _PARTS.split(sentence.rstrip(" ?!")) if not _ASKS.search(part)]
+            sentence = ", ".join(told)
+        words = len(re.findall(r"\w+", sentence))
+        if asks or _REQUEST.match(sentence):
+            sentence = _FOR_ME.sub(" ", sentence)
+        elif words >= 3:
+            return True
+        if words >= 2 and _PERSONAL.search(sentence):
+            return True
+    return False
 
 
 CATEGORIES = {"fact", "preference", "project", "ops"}
@@ -103,7 +131,7 @@ class MemoryManager:
     ) -> list[dict[str, Any]]:
         """Memories that belong in this answer. Weak matches stay out: they pull the model off the question."""
         rows = await self.search(query, limit=limit * 2, agent_id=agent_id, isolated=isolated)
-        kept = [row for row in rows if _belongs(row)]
+        kept = [row for row in rows if _belongs(row, query)]
         return kept[:limit]
 
     def session_history(self, session_id: UUID) -> list[dict[str, Any]]:
@@ -266,13 +294,13 @@ class MemoryManager:
         return stored
 
 
-def _belongs(row: dict[str, Any]) -> bool:
+def _belongs(row: dict[str, Any], query: str) -> bool:
     if "cosine" not in row:
         return True
     score = float(row.get("cosine") or 0)
     if score == 0:
-        # Без вектор редът е намерен по дума.
-        return True
+        # Без вектор остават само думите. Базата връща и редове, които нямат нищо общо с въпроса.
+        return bool(stems(query) & stems(str(row.get("content") or "")))
     if row.get("category") == "preference" and int(row.get("importance") or 0) >= 4:
         return score >= 0.3
     return score >= MIN_SIMILARITY

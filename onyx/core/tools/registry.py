@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
+import shutil
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -18,6 +21,8 @@ from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pd
 from core.tools.translate_edit import edit_text, translate_document, translate_text
 from core.tools.web_browse import web_browse
 from core.tools.web_search import web_search
+
+log = logging.getLogger("onyx.tools")
 
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     "web_search": {
@@ -366,6 +371,8 @@ class ToolRegistry:
         self.computer = computer
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
+        # Routines write to the log from threads of their own.
+        self._audit_lock = threading.Lock()
 
     def ensure_workspace(self, settings: Settings | None = None) -> None:
         root = (settings or self.settings).onyx_workspace_dir
@@ -504,7 +511,7 @@ class ToolRegistry:
         if name == "web_search":
             return await web_search(settings, str(args.get("query") or ""), int(args.get("limit") or 5))
         if name == "web_browse":
-            return await web_browse(str(args.get("url") or ""))
+            return await web_browse(str(args.get("url") or ""), chromium=settings.onyx_chromium_path)
         if name == "code_sandbox":
             return await asyncio.to_thread(
                 run_code_sandbox,
@@ -701,7 +708,7 @@ class ToolRegistry:
             raise RuntimeError("липсва automation store")
         routine = args.get("routine") or compile_nl_routine(str(args.get("text") or ""))
         created = self.automation_store.create_automation({**routine, "agent_id": call.agent_id})
-        if self.automation_engine is not None:
+        if self.automation_engine is not None and created.get("enabled"):
             self.automation_engine.schedule(created)
         return created
 
@@ -716,8 +723,7 @@ class ToolRegistry:
             automation = self.automation_store.get_automation(str(args["id"]))
         elif args.get("slug"):
             automation = self.automation_store.get_by_slug(str(args["slug"]))
-        owner = str((automation or {}).get("agent_id") or "")
-        if not automation or (owner and call.agent_id and owner != call.agent_id):
+        if not automation or (call.agent_id and str(automation.get("agent_id") or "") != call.agent_id):
             raise RuntimeError("автоматизацията не е намерена")
         automation_id = str(automation["id"])
         if action == "run":
@@ -759,10 +765,15 @@ class ToolRegistry:
             "decision": decision,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-        self.ensure_workspace()
-        log_path = self.settings.onyx_workspace_dir / "audit.jsonl"
-        with log_path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        path = self.settings.audit_log
+        try:
+            with self._audit_lock:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        except OSError:
+            # The work is done already; a full disk must not turn it into an error.
+            log.exception("дневникът %s не може да се запише", path)
         if self.db is not None and hasattr(self.db, "add_tool_audit"):
             try:
                 self.db.add_tool_audit(
@@ -771,9 +782,47 @@ class ToolRegistry:
                     ok=record["ok"],
                     result_preview=preview,
                     error=record["error"],
+                    agent_id=agent_id,
                 )
             except Exception:
                 pass
+
+    def move_old_audit(self) -> None:
+        """Before Stage 15 the log was in the workspace, where every shared agent could open it."""
+        old, path = self.settings.onyx_workspace_dir / "audit.jsonl", self.settings.audit_log
+        if not old.is_file() or old.resolve() == path.resolve():
+            return
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with self._audit_lock, old.open("rb") as source, path.open("ab") as target:
+                shutil.copyfileobj(source, target)
+            old.unlink()
+        except OSError:
+            log.exception("старият дневник %s не можа да се премести", old)
+
+    def forget_agent(self, agent_id: str) -> None:
+        """Take the rows of a deleted agent out of the log file. In Postgres the foreign key does this."""
+        path = self.settings.audit_log
+        if not path.is_file():
+            return
+        rest = path.with_name(f"{path.name}.tmp")
+        text = {"encoding": "utf-8", "errors": "surrogateescape"}
+        try:
+            with self._audit_lock:
+                with path.open(**text) as source, rest.open("w", **text) as target:
+                    target.writelines(line for line in source if not _written_by(line, agent_id))
+                rest.replace(path)
+        except OSError:
+            log.exception("редовете на агент %s не можаха да се махнат от %s", agent_id, path)
+
+
+def _written_by(line: str, agent_id: str) -> bool:
+    if agent_id not in line:
+        return False
+    try:
+        return str(json.loads(line).get("agent_id")) == agent_id
+    except (AttributeError, ValueError):
+        return False
 
 
 def parse_tool_calls(text: str) -> list[dict[str, Any]]:

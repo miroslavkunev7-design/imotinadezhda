@@ -92,6 +92,9 @@ class NightConsolidator:
         parsed = parse_sleep_json(str(raw))
         day = current.astimezone(ZoneInfo(self.settings.onyx_timezone)).date().isoformat()
         written = self._write_markdown(day, parsed["summary"], messages, memories)
+        # Прочетени са само общите разговори. Отделните агенти не бива да научават за тях.
+        agents = self.db.list_agents() if hasattr(self.db, "list_agents") else []
+        main = next((str(row["id"]) for row in agents if row.get("is_default")), None)
         notes = []
         for insight in parsed["insights"]:
             notes.append(
@@ -99,6 +102,7 @@ class NightConsolidator:
                     title="Сутрешен Onyx Инсайт",
                     body=insight,
                     severity="info",
+                    agent_id=main,
                 )
             )
         return {

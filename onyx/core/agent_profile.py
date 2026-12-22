@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import math
 import re
+import shutil
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
+
+from psycopg import DataError
 
 from core.agents import agent_prompt, is_isolated
 from core.auto_learn import AutoLearner, is_official, public_row, topic_key_for
 from core.memory.markdown_sync import atomic_write
 from core.permissions import POLICIES, TOOL_META
+from core.skills.proposals import free_slug
 from core.tools.registry import TOOL_SCHEMAS
 
 FORMAT = "onyx-agent"
@@ -20,14 +25,49 @@ PART_NAMES = {"teachings": "уроци", "learned": "научено", "memories"
 PARTS = ("teachings", "learned", "memories", "permissions", "skills", "routines")
 HIDDEN = "[премахнато]"
 
+# „Паролата за рутера“, „ПИН кодът“, „код за сейфа“: след тях човек пише самата тайна с обикновени думи.
+_WORD = (
+    r"\b(?:парол\w{0,8}|password\w?|passwd|passphrase|pwd|пин(?:-?ът|а)?(?:[ -]?код\w{0,4})?|pin(?:[ -]?(?:code|код)\w{0,4})?|cv[vc]"
+    r"|код\w{0,4} (?:[^\W\d]{1,15} ){0,2}(?:за|на|от) (?:[^\W\d]{1,15} )?(?:сейф|врат|вход|аларм|карт|домофон|портал|гараж|достъп|влизан|sim|сим)\w{0,8}"
+    r"|(?:таен|тайни\w{0,2}|секретн\w{0,3}|секретен) код\w{0,4})\b"
+)
+_KEY = (
+    r"(?:\b[\w.-]{0,40}(?:password|passwd|token|secret|credential|api[ _-]?key|access[ _-]?key|private[ _-]?key)\w{0,20}"
+    r"|\b[A-Z][A-Z0-9_]{0,40}_(?:KEY|PASS|PWD)|\b(?:токен\w{0,4}|(?:api|апи|секрет\w{0,5})[ -]ключ\w{0,4}|ключ\w{0,4} за (?:api|апи)|jwt|pass|authorization))\b"
+)
+_GAP = r"(?:[ \t]+[^\s:=!?,;]{0,40}[^\s:=!?,;.]){0,5}?"
+# „Паролата, която ползвам за банката, е …“
+_ASIDE = r"(?:,[ \t]+ко(?:я|й|и)то[^,\n]{1,60},)?"
+_IS = r"[ \t]+(?:[еe]|са|is|are|беше|бяха|бъде)[ \t]+"
+# „Паролата е сменена вчера“ е обикновено изречение, а „сменена на X“ казва тайната.
+_PLAIN = (
+    r"(?!(?:не|поне|най-малко|в|във|при|под)[ \t])"
+    r"(?!(?:таен|тайн|сменен|забравен|изтекл|важе?н|нуже?н|задължителе?н|различн|еднакв|валиде?н)\w{0,2}\b(?![ \t]+(?:на|с|за)\b))"
+)
+# В кавички или до края на израза: „зелен кон 77“ е една парола.
+_VALUE = r"""(?:"[^"\n]{1,200}"|'[^'\n]{1,200}'|„[^“”"\n]{1,200}[“”"]|\S+(?:(?<![.!?,;])[ \t]+(?!(?:и|а|но|или|and|or|but)\b)\S+){0,5})"""
 _SECRETS = (
-    re.compile(
-        r"(?i)((?:парола\w*|password|passwd|pwd|token|токен|api[ _-]?key|api ключ|secret|секретен ключ|jwt)\s*(?:е|is)?\s*[:=]\s*)\S+"
-    ),
+    re.compile(r"()-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"),
+    # Няколко пароли в едно изречение: „паролите са X и Y“.
+    re.compile(rf"(?i)(\b(?:пароли\w{{0,4}}|passwords){_GAP}(?:\s*[:=]\s*|{_IS}{_PLAIN}))[^.!?;\n]{{1,160}}"),
+    re.compile(rf"(?i)({_WORD}{_GAP}{_ASIDE}[\"'“]?(?:\s*[:=]\s*|[ \t]+[–—-]+>?[ \t]+|{_IS}{_PLAIN})){_VALUE}"),
+    re.compile(rf"(?im)({_WORD}{_GAP}[ \t]*\n[ \t]*)\S+[ \t]*$"),
+    re.compile(rf"(?i)({_KEY}{_GAP}[\"'“]?\s*[:=]\s*){_VALUE}"),
+    re.compile(rf"(?i)({_KEY}{_GAP}{_IS})(?=\S*\d)[\w.~+/=-]{{6,}}"),
+    re.compile(rf"(?i)({_WORD}[ \t]+(?:[^\s\"'„]{{1,20}}[ \t]+)?)(?:\"[^\"\n]{{1,200}}\"|„[^“”\"\n]{{1,200}}[“”\"])"),
+    re.compile(rf"(?i)({_WORD}(?:[ \t]+[^\s\d]{{1,20}}){{0,3}}[ \t]+)\d[\d-]{{2,11}}\b"),
+    re.compile(rf"(?i)()(?<!\S)(?!(?:това|тази|тя|той|тук|ето|каква|коя|какъв|кой|не|това|this|what|here)\b)\S{{1,64}}(?=[ \t]+(?:[еe]|is)[ \t]+(?:my |the )?{_WORD})"),
     re.compile(r"(?i)(\bbearer\s+)[A-Za-z0-9._~+/=-]{12,}"),
     re.compile(r"()\b(?:sk|pk|rk|ghp|gho|ghs|github_pat|xox[abpr]|glpat|AIza|AKIA|hf)[-_A-Za-z0-9]{16,}"),
     re.compile(r"()\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*"),
-    re.compile(r"(\w+://[^\s:/@]+:)[^\s@/]+(?=@)"),
+    re.compile(r"()\b\d{8,10}:[A-Za-z0-9_-]{30,}"),
+    re.compile(r"(://[^\s:/@]{1,100}:)[^\s@/]{1,200}(?=@)"),
+)
+# Дума с букви и цифри малко след „парола“ или „токен“, без знак между тях. Адресите не са тайни.
+_NEAR = re.compile(rf"(?i){_WORD}|{_KEY}|\b(?:логин|login)")
+_MIXED = re.compile(r"(?<!\S)(?=\S*\d)(?=\S*[^\W\d_]{2})(?!\S*(?:://|@|www\.))\S{5,}")
+_SECRET_NAME = re.compile(
+    r"(?i)passw|passphrase|парол|secret|token|credential|authorization|cookie|jwt|(?:api|access|private)[ _-]?key|(?:^|[_-])(?:auth|pass|pwd|pin)(?:$|[_-])"
 )
 
 
@@ -39,11 +79,11 @@ def hide_secrets(value: Any) -> Any:
     if isinstance(value, str):
         for pattern in _SECRETS:
             value = pattern.sub(rf"\g<1>{HIDDEN}", value)
-        return value
+        return _MIXED.sub(lambda found: HIDDEN if _NEAR.search(value, max(0, found.start() - 120), found.end()) else found[0], value)
     if isinstance(value, list):
         return [hide_secrets(item) for item in value]
     if isinstance(value, dict):
-        return {key: hide_secrets(item) for key, item in value.items()}
+        return {key: HIDDEN if item and _SECRET_NAME.search(str(key)) else hide_secrets(item) for key, item in value.items()}
     return value
 
 
@@ -58,7 +98,6 @@ class AgentProfiles:
         learner: AutoLearner,
         skills: Any,
         automations: Any,
-        skills_dir: Any,
     ) -> None:
         self.db = db
         self.agents = agents
@@ -67,7 +106,6 @@ class AgentProfiles:
         self.learner = learner
         self.skills = skills
         self.automations = automations
-        self.skills_dir = skills_dir
 
     # ------------------------------------------------------------------ export
 
@@ -89,9 +127,7 @@ class AgentProfiles:
                 "piper_voice": settings.get("piper_voice"),
             },
             "permissions": self.permissions.agent_policies(agent_id),
-            "teachings": [
-                {"title": row["title"], "content": row["content"]} for row in reversed(self.teachings.list_teachings(agent_id))
-            ],
+            "teachings": [_lesson(row) for row in reversed(self.teachings.list_teachings(agent_id))],
             "learned": [
                 {
                     key: value
@@ -102,12 +138,13 @@ class AgentProfiles:
             ],
             "memories": [
                 {"category": row["category"], "content": row["content"], "importance": row["importance"]}
-                for row in (self._memories(agent_id) if memories else [])
+                # Най-новите са първи: ако файлът е по-дълъг, отколкото се приема, отпадат най-старите.
+                for row in reversed(self._memories(agent_id) if memories else [])
             ],
             "skills": [
                 {"slug": skill.slug, "title": skill.title}
-                | ({"markdown": skill.content} if skill.path.endswith("SKILL.md") else {})
-                for skill in self.skills.load_all()
+                | ({"markdown": skill.raw} if skill.made else {})
+                for skill in self.skills.load_all(agent_id)
                 if skill.slug in installed
             ],
             "routines": [
@@ -136,17 +173,27 @@ class AgentProfiles:
             }
         )
         target = str(created["id"])
+        try:
+            copied = await self._copy(source, target, wanted)
+        except BaseException:
+            self._discard(target)
+            raise
+        return {"agent": created, "copied": copied}
+
+    async def _copy(self, source: dict[str, Any], target: str, wanted: dict[str, bool]) -> dict[str, int]:
+        agent_id = str(source["id"])
         copied = dict.fromkeys(PARTS, 0)
         settings = self.permissions.get_settings(agent_id)
+        slugs = self._copy_skills(agent_id, target, settings.get("skills") or []) if wanted["skills"] else []
+        copied["skills"] = len(slugs)
         self.permissions.save_settings(
             target,
             {
-                "skills": list(settings.get("skills") or []) if wanted["skills"] else [],
+                "skills": slugs,
                 "notifications_enabled": settings.get("notifications_enabled", True),
                 "piper_voice": settings.get("piper_voice"),
             },
         )
-        copied["skills"] = len(settings.get("skills") or []) if wanted["skills"] else 0
         if wanted["permissions"]:
             for tool, policy in self.permissions.agent_policies(agent_id).items():
                 self.permissions.set_policy(tool, policy, target)
@@ -163,26 +210,32 @@ class AgentProfiles:
         if wanted["memories"] and is_isolated(source):
             # Агент с обща памет вече вижда същите спомени, затова там няма какво да се копира.
             for row in self._memories(agent_id):
-                await self._save_memory(target, row)
+                await self._save_memory(target, row, row.get("embedding"))
                 copied["memories"] += 1
         if wanted["routines"]:
             for row in self.automations.list_automations(agent_id):
                 self._save_routine(target, row)
                 copied["routines"] += 1
-        return {"agent": created, "copied": copied}
+        return copied
 
     # ------------------------------------------------------------------ import
 
     async def load(self, profile: Any, name: str | None = None) -> dict[str, Any]:
         if not isinstance(profile, dict) or profile.get("format") != FORMAT:
             raise ProfileError("това не е файл с агент на Onyx")
-        if int(profile.get("format_version") or 0) > FORMAT_VERSION:
+        if _number(profile.get("format_version"), 0, 0, 1000) > FORMAT_VERSION:
             raise ProfileError("файлът е от по-нова версия на Onyx")
         described = profile.get("agent") if isinstance(profile.get("agent"), dict) else {}
-        title = (name or str(described.get("name") or "")).strip()[:120]
+        title = _text(name or described.get("name"), 120)
         if not title:
             raise ProfileError("във файла липсва име на агент")
         skipped: list[str] = []
+        tools = [_text(tool, 80) for tool in _list(described.get("allowed_tools"))]
+        known = [tool for tool in tools if tool in TOOL_SCHEMAS]
+        if len(known) < len(tools):
+            skipped.append("част от позволените действия не съществуват тук и не са взети")
+        if described.get("memory_scope") == "shared":
+            skipped.append("агентът започва с отделна памет; ако искаш да ползва общата, смени я в профила му")
         created = self.agents.create_agent(
             {
                 "name": self._free_name(title),
@@ -191,26 +244,30 @@ class AgentProfiles:
                 "system_prompt": _text(described.get("system_prompt"), 20000),
                 "default_mode": described.get("default_mode") if described.get("default_mode") in {"ops", "strategist", "builder"} else "ops",
                 "default_depth": described.get("default_depth") if described.get("default_depth") in {"auto", "fast", "deep"} else "auto",
-                "allowed_tools": [tool for tool in _list(described.get("allowed_tools")) if tool in TOOL_SCHEMAS],
-                # Чужд файл не получава достъп до общата памет, освен ако изрично е бил с нея.
-                "memory_scope": "shared" if described.get("memory_scope") == "shared" else "isolated",
+                # Празен списък значи „всичко е позволено“, затова ограничение само с непознати имена остава.
+                "allowed_tools": known or tools[:1],
+                # Чужд файл не си избира сам общата памет: иначе чете всичко в нея и добавя свое.
+                "memory_scope": "isolated",
             }
         )
         target = str(created["id"])
         try:
             counts = await self._fill(target, profile, skipped)
-        except Exception:
-            self.agents.delete_agent(target)
+        except BaseException as exc:
+            self._discard(target)
+            if isinstance(exc, DataError):
+                raise ProfileError("файлът с агента е повреден") from exc
             raise
-        return {"agent": created, "imported": counts, "skipped": skipped}
+        return {"agent": created, "imported": counts, "skipped": list(dict.fromkeys(skipped))}
 
     async def _fill(self, target: str, profile: dict[str, Any], skipped: list[str]) -> dict[str, int]:
         counts = dict.fromkeys(PARTS, 0)
         for part, limit in LIMITS.items():
-            if len(_list(profile.get(part))) > limit:
-                skipped.append(f"{PART_NAMES[part]}: взети са първите {limit}")
+            found = len(_list(profile.get(part)))
+            if found > limit:
+                skipped.append(f"{PART_NAMES[part]}: взети са {limit} от {found}")
         settings = profile.get("settings") if isinstance(profile.get("settings"), dict) else {}
-        slugs = self._load_skills(_rows(profile, "skills"), skipped)
+        slugs = self._load_skills(target, _rows(profile, "skills"), skipped)
         counts["skills"] = len(slugs)
         self.permissions.save_settings(
             target,
@@ -221,16 +278,7 @@ class AgentProfiles:
             },
         )
         policies = profile.get("permissions") if isinstance(profile.get("permissions"), dict) else {}
-        for tool, policy in policies.items():
-            if tool not in TOOL_SCHEMAS or policy not in POLICIES:
-                skipped.append(f"разрешение за непознат инструмент: {str(tool)[:60]}")
-                continue
-            if policy == "always_allow" and TOOL_META.get(tool, {}).get("risk") == "high":
-                # Файл отвън не може сам да си даде право за рисково действие.
-                policy = "needs_approval"
-                skipped.append(f"{tool}: сменено на „иска одобрение“")
-            self.permissions.set_policy(tool, policy, target)
-            counts["permissions"] += 1
+        counts["permissions"] = self._load_permissions(target, policies, skipped)
         for row in _rows(profile, "teachings"):
             title, content = _text(row.get("title"), 200), _text(row.get("content"), 8000)
             if content:
@@ -239,11 +287,11 @@ class AgentProfiles:
         for row in _rows(profile, "learned"):
             values = _learned_values(row)
             if values is None:
-                skipped.append("научено без валиден източник")
+                skipped.append("научено без източник в интернет")
                 continue
             await self._save_learned(target, topic_key_for(str(row.get("topic_key") or values["topic"])), values)
             counts["learned"] += 1
-        for row in _rows(profile, "memories"):
+        for row in reversed(_rows(profile, "memories")):
             if _text(row.get("content"), 4000):
                 await self._save_memory(target, row)
                 counts["memories"] += 1
@@ -252,9 +300,9 @@ class AgentProfiles:
                 self._save_routine(target, row)
                 counts["routines"] += 1
             except ValueError:
-                skipped.append("непълна рутина")
+                skipped.append("непълна рутина: липсва задача или кога да тръгва")
         if counts["routines"]:
-            skipped.append("рутините са добавени на пауза")
+            skipped.append("рутините са добавени на пауза; прегледай ги, преди да ги пуснеш")
         return counts
 
     # ------------------------------------------------------------------ parts
@@ -276,14 +324,14 @@ class AgentProfiles:
     def _memories(self, agent_id: str) -> list[dict[str, Any]]:
         return self.db.list_own_memories(agent_id) if hasattr(self.db, "list_own_memories") else []
 
-    async def _save_memory(self, target: str, row: dict[str, Any]) -> None:
+    async def _save_memory(self, target: str, row: dict[str, Any], vector: Any = None) -> None:
         content = _text(row.get("content"), 4000)
         category = str(row.get("category") or "fact")
         self.db.add_memory(
             category=category if category in {"fact", "preference", "project", "ops"} else "fact",
             content=content,
-            importance=max(1, min(5, int(row.get("importance") or 3))),
-            embedding=await self.learner.embed(content),
+            importance=int(_number(row.get("importance"), 3, 1, 5)),
+            embedding=await self.learner.embed(content) if vector is None else vector,
             agent_id=target,
         )
 
@@ -300,39 +348,87 @@ class AgentProfiles:
                 "name": name,
                 "description": _text(row.get("description"), 1000) or None,
                 "trigger_type": kind if kind in {"cron", "interval", "webhook", "file_watch"} else "",
-                "trigger_config": {key: value for key, value in config.items() if "secret" not in key and "token" not in key},
+                "trigger_config": {
+                    key: _text(value, 500) if isinstance(value, str) else value
+                    for key, value in config.items()
+                    if isinstance(value, (str, int, float)) and not _SECRET_NAME.search(key)
+                },
                 "prompt_template": _text(row.get("prompt_template"), 8000),
-                "mode": row.get("mode") or "ops",
-                "max_retries": max(0, min(5, int(row.get("max_retries") or 0))),
+                "mode": _text(row.get("mode"), 40) or "ops",
+                "max_retries": int(_number(row.get("max_retries"), 0, 0, 5)),
                 "webhook_slug": f"r-{uuid4().hex[:12]}",
                 "enabled": False,
                 "agent_id": target,
             }
         )
 
-    def _load_skills(self, rows: list[dict[str, Any]], skipped: list[str]) -> list[str]:
-        known = {skill.slug: skill for skill in self.skills.load_all()}
+    def _load_permissions(self, target: str, given: dict[str, Any], skipped: list[str]) -> int:
+        """A file may make its agent more careful than a new agent here, never freer."""
+        known = {tool: policy for tool, policy in given.items() if tool in TOOL_SCHEMAS and policy in POLICIES}
+        if len(known) < len(given):
+            skipped.append("част от разрешенията са за действия, които тук не съществуват")
+        for tool in TOOL_SCHEMAS:
+            usual = self.permissions.global_policy(tool)
+            risky = TOOL_META.get(tool, {}).get("risk") == "high"
+            floor = max(usual, "needs_approval", key=POLICIES.index) if risky else usual
+            wanted = known.get(tool, usual)
+            policy = max(wanted, floor, key=POLICIES.index)
+            if policy != wanted:
+                skipped.append(
+                    "за рискови действия агентът ще иска твоето одобрение"
+                    if risky
+                    else "част от разрешенията са по-строги, отколкото иска файлът, защото такива са общите ти правила"
+                )
+            if policy != usual:
+                self.permissions.set_policy(tool, policy, target)
+        return len(known)
+
+    def _load_skills(self, target: str, rows: list[dict[str, Any]], skipped: list[str]) -> list[str]:
+        """The text goes into the agent's own folder. A name without a text can mean only a common skill."""
+        common = {skill.slug: skill for skill in self.skills.load_all()}
         slugs: list[str] = []
         for row in rows:
-            slug = re.sub(r"[^a-z0-9]+", "-", str(row.get("slug") or "").lower()).strip("-")[:60]
+            slug = re.sub(r"[^a-z0-9]+", "-", str(row.get("slug") or "").lower())[:60].strip("-") or "umenie"
             markdown = _text(row.get("markdown"), 40000)
-            present = known.get(slug)
-            if not slug or (not markdown and not present):
-                skipped.append(f"умение без съдържание: {slug or '?'}")
+            if not markdown and slug not in common:
+                skipped.append(f"умението „{_text(row.get('title'), 80) or slug}“ не е взето: във файла липсва текстът му")
                 continue
-            if markdown and not (present and present.content == markdown):
-                slug = free_slug(self.skills_dir, slug, set(known))
-                atomic_write(self.skills_dir / slug / "SKILL.md", markdown)
-            slugs.append(slug)
+            if markdown and not (slug in common and common[slug].raw == markdown):
+                slug = free_slug(slug, {*common, *slugs})
+                atomic_write(self.skills.own_dir(target) / slug / "SKILL.md", markdown)
+            if slug not in slugs:
+                slugs.append(slug)
         return slugs
 
+    def _copy_skills(self, source: str, target: str, enabled: list[str]) -> list[str]:
+        """The copy gets its own text, so a later change in one of the two agents does not reach the other."""
+        known = {skill.slug: skill for skill in self.skills.load_all(source)}
+        slugs = [slug for slug in enabled if slug in known]
+        for slug in slugs:
+            if known[slug].own:
+                atomic_write(self.skills.own_dir(target) / slug / "SKILL.md", known[slug].raw)
+        return slugs
 
-def free_slug(folder: Any, slug: str, taken: set[str]) -> str:
-    candidate, number = slug, 2
-    while candidate in taken or (folder / candidate).exists():
-        candidate = f"{slug}-{number}"
-        number += 1
-    return candidate
+    def _discard(self, target: str) -> None:
+        """Remove a half-made agent with everything written for it. In Postgres most rows go with the agent itself."""
+        shutil.rmtree(self.skills.own_dir(target).parent, ignore_errors=True)
+        for row in self._memories(target):
+            self.db.delete_memory(row["id"])
+        for row in self.automations.list_automations(target):
+            self.automations.delete_automation(str(row["id"]))
+        for row in self.teachings.list_teachings(target):
+            self.teachings.delete(target, str(row["id"]))
+        self.permissions.forget_agent(target)
+        self.learner.store.forget_agent(target)
+        self.agents.delete_agent(target)
+
+
+def _lesson(row: dict[str, Any]) -> dict[str, str]:
+    title, content = str(row["title"]), str(row["content"])
+    if _NEAR.search(title):
+        # „Парола за рутера“ в заглавието: тайната е в текста под него, без да е назована там.
+        content = HIDDEN if len(content.split()) < 4 else hide_secrets(f"парола {content}").removeprefix("парола ")
+    return {"title": title, "content": content}
 
 
 def _learned_values(row: dict[str, Any]) -> dict[str, Any] | None:
@@ -353,7 +449,8 @@ def _learned_values(row: dict[str, Any]) -> dict[str, Any] | None:
         except ValueError:
             return now
         parsed = parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-        return min(parsed, now)
+        # Година 1 се записва в базата, но после не може да се прочете.
+        return min(parsed, now) if parsed.year >= 2000 else now
 
     return {
         "topic": _text(row.get("topic"), 200) or summary[:80],
@@ -361,11 +458,11 @@ def _learned_values(row: dict[str, Any]) -> dict[str, Any] | None:
         "facts_json": facts,
         "source_url": url,
         "source_title": _text(row.get("source_title"), 300),
-        "confidence": max(0.0, min(0.95 if is_official(url) else 0.8, float(row.get("confidence") or 0.6))),
-        "version": max(1, int(row.get("version") or 1)),
+        "confidence": _number(row.get("confidence"), 0.6, 0.0, 0.95 if is_official(url) else 0.8),
+        "version": int(_number(row.get("version"), 1, 1, 10_000)),
         "history_json": [],
         "origin": "import",
-        "ttl_days": max(1, min(365, int(row.get("ttl_days") or 30))),
+        "ttl_days": int(_number(row.get("ttl_days"), 30, 1, 365)),
         "learned_at": moment(row.get("learned_at")),
         "verified_at": moment(row.get("verified_at")),
         "updated_at": moment(row.get("updated_at")),
@@ -374,6 +471,15 @@ def _learned_values(row: dict[str, Any]) -> dict[str, Any] | None:
 
 def _text(value: Any, limit: int) -> str:
     return str(value).replace("\x00", "").strip()[:limit] if value is not None else ""
+
+
+def _number(value: Any, default: float, low: float, high: float) -> float:
+    """A foreign file may hold a word, a list or infinity where a number belongs."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return default if math.isnan(number) else max(low, min(high, number))
 
 
 def _list(value: Any) -> list[Any]:

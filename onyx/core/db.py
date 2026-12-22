@@ -410,12 +410,12 @@ class Database:
             ).fetchall()
         return [dict(row) for row in rows]
 
-    def list_own_memories(self, agent_id: str | UUID, limit: int = 1000) -> list[dict[str, Any]]:
+    def list_own_memories(self, agent_id: str | UUID, limit: int | None = None) -> list[dict[str, Any]]:
         """Rows written by this agent only, for export and cloning."""
         with self.pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT id, category, content, importance, agent_id, created_at, updated_at
+                SELECT id, category, content, importance, embedding, agent_id, created_at, updated_at
                 FROM memories WHERE agent_id = %s
                 ORDER BY created_at ASC LIMIT %s
                 """,
@@ -430,14 +430,15 @@ class Database:
         ok: bool,
         result_preview: str | None = None,
         error: str | None = None,
+        agent_id: str | None = None,
     ) -> None:
         with self.pool.connection() as conn:
             conn.execute(
                 """
-                INSERT INTO tool_audit_log (tool_name, arguments, ok, result_preview, error)
-                VALUES (%s, %s::jsonb, %s, %s, %s)
+                INSERT INTO tool_audit_log (tool_name, arguments, ok, result_preview, error, agent_id)
+                VALUES (%s, %s::jsonb, %s, %s, %s, %s)
                 """,
-                (tool_name, json.dumps(arguments, ensure_ascii=False), ok, result_preview, error),
+                (tool_name, json.dumps(arguments, ensure_ascii=False), ok, result_preview, error, agent_id),
             )
 
     def list_automations(self, agent_id: str | None = None) -> list[dict[str, Any]]:
@@ -676,6 +677,17 @@ class Database:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def get_notification(self, notification_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, automation_id, source_run_id, agent_id, title, body, severity, read, created_at
+                FROM notifications WHERE id = %s
+                """,
+                (notification_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
     def mark_notification_read(self, notification_id: str) -> dict[str, Any] | None:
         with self.pool.connection() as conn:
             row = conn.execute(
@@ -879,16 +891,24 @@ class Database:
         approval_id: str,
         status: str,
         result: dict[str, Any] | None = None,
+        only_pending: bool = False,
     ) -> dict[str, Any] | None:
+        """With only_pending the first caller takes the row and everyone after it gets None."""
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
                 UPDATE tool_approvals
                 SET status = %s, result = %s::jsonb, decided_at = now()
-                WHERE id = %s
+                WHERE id = %s AND (status = 'pending' OR NOT %s)
                 RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
                 """,
-                (status, json.dumps(result, ensure_ascii=False) if result is not None else None, approval_id),
+                (
+                    status,
+                    # Резултатът на рутина съдържа идентификатори и дати, които JSON не познава.
+                    json.dumps(result, ensure_ascii=False, default=str) if result is not None else None,
+                    approval_id,
+                    only_pending,
+                ),
             ).fetchone()
         return dict(row) if row else None
 
@@ -924,13 +944,6 @@ class Database:
                 ),
             ).fetchone()
         return dict(row)
-
-    def claimed_skills(self) -> set[str]:
-        with self.pool.connection() as conn:
-            rows = conn.execute(
-                "SELECT DISTINCT jsonb_array_elements_text(skills) AS slug FROM agent_settings"
-            ).fetchall()
-        return {str(row["slug"]) for row in rows}
 
     def delete_agent(self, agent_id: str) -> bool:
         """Remove an agent with its private data. What a shared agent gave to the common memory stays."""
@@ -1153,7 +1166,7 @@ class Database:
             ).fetchone()
         return bool(row)
 
-    def list_learned(self, agent_id: str, limit: int = 500) -> list[dict[str, Any]]:
+    def list_learned(self, agent_id: str, limit: int | None = None) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(
                 f"""

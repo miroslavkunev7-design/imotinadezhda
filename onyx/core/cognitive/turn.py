@@ -13,15 +13,30 @@ import logging
 import re
 import time
 from collections.abc import AsyncIterator, Callable, Coroutine
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace as changed
 from typing import Any
 from uuid import UUID
 
 import httpx
 
 from core.agents import FALLBACK_BRAIN, agent_prompt, is_isolated
-from core.auto_learn import AutoLearner, Page, Research, follow_up, learned_prompt, page_from_tool, pages_prompt, public_row, research_need
+from core.auto_learn import (
+    AutoLearner,
+    Page,
+    Research,
+    follow_up,
+    learned_prompt,
+    outside_query,
+    page_from_tool,
+    pages_prompt,
+    public_row,
+    recheck_need,
+    refusal,
+    research_need,
+    safe_title,
+)
 from core.brain import StreamFilter, clean_reply, now_line, research_query, sounds_unsure, system_prompt
+from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.skills import skills_prompt
 from core.domain.auto_import import analyze_listing, listing_context
@@ -30,7 +45,6 @@ from core.domain.property_auctions import auction_prompt, property_context, remi
 from core.llm import MATERIAL, cjk_wanted
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers
-from core.tools.registry import parse_tool_calls
 
 log = logging.getLogger("onyx.turn")
 
@@ -41,7 +55,14 @@ BEAT_SECONDS = 12
 WARM_SECONDS = 10 * 60
 HISTORY_CHARS = 14000
 TOOL_CHARS = 12000
-_AMOUNT = re.compile(r"(\d+(?:[ \u00a0\u202f]\d{3}(?!\d)|[.,]\d+)*)\s?(?:%|€|eur\b|лв\b|евро|лева|\$|usd\b|долара|процента|на сто)", re.IGNORECASE)
+BGN_PER_EUR = 1.95583
+NO_ANSWER = "Не успях да съставя отговор. Кажи ми го с други думи и ще опитам пак."
+NOT_CHECKED = "Не успях да потвърдя това и не искам да налучквам. Опитай пак след малко или ми прати линк или текст, по който да отговоря."
+ANSWER_NOW = (
+    "Повече проверки и действия за този въпрос не са възможни. Отговори на човека сега с това, което имаш, и кажи честно "
+    "кое не е потвърдено или не е направено."
+)
+_AMOUNT = re.compile(r"(?<!\d)(\d+(?:[ \u00a0\u202f]\d{3}(?!\d)|[.,]\d+)*)\s?(?:%|€|eur\b|лв\b|евро|лева|\$|usd\b|долара|процента|на сто)", re.IGNORECASE)
 _URL = re.compile(r"https?://[^\s<>\"'“”„]+", re.IGNORECASE)
 
 
@@ -89,8 +110,14 @@ class Turn:
     links: list[Page] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     tool_results: list[dict[str, Any]] = field(default_factory=list)
+    # В заявката има текст от страница, дори когато тя не се е прочела добре.
+    page_text: bool = False
+    # Защо правилата на собственика спряха страница. Човекът го вижда в отговора.
+    refused: str = ""
     partial: str = ""
     reply: str = ""
+    saved: set[str] = field(default_factory=set)
+    answered: asyncio.Event = field(default_factory=asyncio.Event)
     result: dict[str, Any] = field(default_factory=dict)
     error: TurnError | None = None
 
@@ -104,7 +131,8 @@ class Turn:
 
     @property
     def web_in_prompt(self) -> bool:
-        return self.untrusted or bool(self.pages) or any(item.get("tool") in WEB_TOOLS and item.get("ok") for item in self.tool_results)
+        used = any(item.get("tool") in WEB_TOOLS and item.get("ok") for item in self.tool_results)
+        return self.untrusted or self.page_text or bool(self.pages) or used
 
     @property
     def previous(self) -> str:
@@ -151,7 +179,8 @@ class ChatEngine:
         self.watches = watches
         self.notifications = notifications
         self._warm: tuple[str, float] = ("", 0.0)
-        self._running: dict[str, asyncio.Task[None]] = {}
+        # Разговор → незавършените му ходове по реда, в който са дошли.
+        self._running: dict[str, dict[asyncio.Task[None], Turn]] = {}
         self._tasks: set[asyncio.Task[None]] = set()
 
     # ------------------------------------------------------------------ public
@@ -201,8 +230,7 @@ class ChatEngine:
         return self._payload(turn)
 
     def stop(self, session_id: str) -> bool:
-        task = self._running.get(str(session_id))
-        return bool(task and task.cancel())
+        return any([task.cancel() for task in list(self._running.get(str(session_id), {}))])
 
     def background(self, work: Coroutine[Any, Any, Any]) -> None:
         task = asyncio.create_task(work)
@@ -248,6 +276,8 @@ class ChatEngine:
     ) -> str:
         """A routine: the agent's own rules, lessons, permissions and research, without a saved conversation."""
         agent = self.agents.get_agent(agent_id) if agent_id else self.agents.get_default()
+        if agent_id and not agent:
+            raise TurnError(404, "агентът не е намерен")
         turn = self._turn(TurnRequest(message=prompt, mode=mode, depth=depth), agent)
         turn.routine = True
         turn.untrusted = bool(data)
@@ -275,45 +305,56 @@ class ChatEngine:
 
     def _start(self, turn: Turn, emit: Emit, finished: Callable[[], None]) -> None:
         key = str(turn.session_id)
+        running = self._running.setdefault(key, {})
+        before = next(reversed(running.values()), None)
 
         async def run() -> None:
             try:
                 emit({"session_id": key})
                 self._warm = ("", 0.0)
+                if before and not before.answered.is_set():
+                    # Въпрос от друг екран чака предишният отговор да се запише, за да не се разместят в разговора.
+                    waiting = "Довършвам предишния отговор"
+                    emit({"status": waiting})
+                    await self._patiently(before.answered.wait(), emit, waiting)
                 await self._answer(turn, emit)
+                turn.answered.set()
                 emit({"answer_done": True})
                 await self._after(turn, emit)
             except asyncio.CancelledError:
-                self._keep_partial(turn)
+                self._keep_partial(turn, "спряно")
                 emit({"stopped": True})
             except Exception as exc:  # noqa: BLE001 - човекът получава ясно съобщение, подробността е в дневника
                 turn.error = _explain(exc)
                 if turn.error is not exc:
                     log.exception("разговорът прекъсна")
+                self._keep_partial(turn, "прекъснато")
                 emit({"error": turn.error.detail})
             finally:
-                if self._running.get(key) is task:
+                turn.answered.set()
+                del running[task]
+                if not running:
                     del self._running[key]
                 emit({"done": True, "session_id": key})
                 finished()
 
         task = asyncio.create_task(run())
-        self._running[key] = task
+        running[task] = turn
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
     async def _answer(self, turn: Turn, emit: Emit) -> None:
-        self.db.add_message(turn.session_id, "user", turn.message)
+        self._save(turn, "user", turn.message)
         if self._teach(turn) or await self._graphics_card(turn):
             emit({"token": turn.reply})
             extra = {key: turn.result[key] for key in ("teaching", "teachings", "badge", "visual_card") if key in turn.result}
             if extra:
                 emit(extra)
-            self.db.add_message(turn.session_id, "assistant", turn.reply)
+            self._save(turn, "assistant", turn.reply)
             return
         turn.history = self.memory.session_history(turn.session_id)
         await self._compose(turn, emit)
-        self.db.add_message(turn.session_id, "assistant", turn.reply, model_used=turn.decision.model)
+        self._save(turn, "assistant", turn.reply, turn.decision.model)
 
     async def _compose(self, turn: Turn, emit: Emit) -> None:
         await self._gather(turn, emit)
@@ -323,11 +364,16 @@ class ChatEngine:
             await self._write(turn, emit)
         if self._can_check(turn) and (sounds_unsure(turn.reply) and "?" in turn.message):
             # Отговорът призна, че не е сигурен. По-добре да провери, отколкото да остави човека така.
-            need = research_need(f"провери {turn.asked}")
-            if need and await self._research(turn, need.query, emit):
-                await self._write(turn, emit, replace=True)
+            need = recheck_need(turn.asked)
+            try:
+                if need and self._names_nobody(turn, need.query) and await self._research(turn, need.query, emit):
+                    await self._write(turn, emit, replace=True)
+            except Exception:  # noqa: BLE001 - първият отговор вече е на екрана и остава
+                log.exception("проверката след отговора не успя")
+                turn.researches.clear()
         if not turn.reply:
-            turn.reply = "Не успях да съставя отговор. Кажи ми го с други думи и ще опитам пак."
+            tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") == "calculate_car_import"]
+            turn.reply = next(iter(tables), "") or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
         self._report(turn, emit)
 
@@ -402,22 +448,19 @@ class ChatEngine:
         if urls or await self._import_cost(turn, emit):
             return
         need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) else None
-        if need:
+        if need and self._names_nobody(turn, need.query):
             await self._research(turn, need.query, emit)
 
     def skills_for(self, agent_id: str, message: str) -> list[Any]:
-        """Built-in skills by topic, plus everything this agent installed. Skills of other agents stay hidden."""
+        """Common skills by topic, plus everything this agent has switched on. Skills of other agents are never read."""
         enabled = set(self.permissions.get_settings(agent_id).get("skills") or []) if agent_id else set()
-        claimed = self.permissions.claimed_skills()
-        chosen = [skill for skill in self.skills.match(message) if visible_skill(skill.slug, skill.path, enabled, claimed)]
-        if enabled:
-            known = {skill.slug for skill in chosen}
-            chosen += [skill for skill in self.skills.load_all() if skill.slug in enabled and skill.slug not in known]
-        return chosen
+        usable = [skill for skill in self.skills.load_all(agent_id or None) if usable_skill(skill, enabled)]
+        chosen = self.skills.match(message, skills=usable)
+        return chosen + [skill for skill in usable if skill.slug in enabled and skill not in chosen]
 
     async def _read_link(self, turn: Turn, url: str, emit: Emit) -> None:
         if turn.allowed and "browse_platform" not in turn.allowed:
-            turn.notes.append(f"Страницата {url} не е отворена: този агент няма право да чете уеб страници. Кажи го честно.")
+            self._refuse(turn, url, "този агент няма право да чете уеб страници.")
             return
         emit({"status": "Отварям страницата"})
         result = await self._patiently(
@@ -425,6 +468,9 @@ class ChatEngine:
             emit,
             "Чета страницата",
         )
+        if rule := refusal(result):
+            self._refuse(turn, url, rule)
+            return
         payload = result.get("result") or {} if result.get("ok") else {}
         try:
             listing = await asyncio.to_thread(
@@ -434,6 +480,7 @@ class ChatEngine:
             log.exception("обявата не се разчете")
             listing = {}
         page = page_from_tool(url, payload)
+        turn.page_text = turn.page_text or bool(payload or listing.get("source") or listing.get("ok"))
         if listing.get("source") or listing.get("ok"):
             turn.blocks.append(listing_context(listing))
         if payload.get("property"):
@@ -446,11 +493,16 @@ class ChatEngine:
         if page.usable:
             turn.links.append(page)
         else:
-            reason = page.note or str(result.get("error") or "страницата не върна четим текст")
+            # Текстът на самата грешка остава навън: в него може да има парче от страницата.
+            reason = page.note or "не се отвори или не върна четим текст"
             turn.notes.append(
                 f"Страницата {url} не можа да се прочете: {reason}. Кажи го честно, не измисляй какво пише на нея "
                 "и предложи човекът да постави текста или снимка на екрана."
             )
+
+    def _refuse(self, turn: Turn, url: str, why: str) -> None:
+        turn.refused = f"Страницата не е отворена: {why}"
+        turn.notes.append(f"Адрес {url}. {turn.refused} Не измисляй какво пише на нея.")
 
     async def _import_cost(self, turn: Turn, emit: Emit) -> bool:
         arguments = import_arguments(turn.message)
@@ -474,14 +526,23 @@ class ChatEngine:
     def _can_check(self, turn: Turn) -> bool:
         return self.learner.enabled and bool(turn.agent_id) and not turn.researches and not turn.links
 
+    def _wanted_search(self, turn: Turn, raw: str) -> str:
+        """What the model asked to look up, when that is possible and says nothing about the person's own life."""
+        query = research_query(raw)
+        if not query or turn.untrusted or not self._can_check(turn):
+            return ""
+        return outside_query(query, [turn.message, *_said(turn)])
+
+    def _names_nobody(self, turn: Turn, query: str) -> bool:
+        """„Къде живее Стоян Колев?“ stays inside when Стоян Колев is the tenant from an earlier message."""
+        return outside_query(query, [turn.message, *_said(turn)]) == query
+
     async def _research(self, turn: Turn, query: str, emit: Emit) -> bool:
         research = await self._patiently(
             self.learner.research(turn.agent_id, query, turn.allowed, lambda text: emit({"status": text})),
             emit,
             "Проучвам",
         )
-        stale = next((row for row in turn.learned if row.get("stale")), None)
-        research.topic_key = str(stale["topic_key"]) if stale else None
         turn.researches.append(research)
         if not research.pages:
             turn.notes.append(
@@ -493,20 +554,21 @@ class ChatEngine:
     async def _learn(self, turn: Turn, emit: Emit) -> None:
         if not self.learner.enabled or not turn.agent_id:
             return
-        jobs = [(research.query, research.pages, research.topic_key, "research") for research in turn.researches]
-        jobs += [(page.title or turn.message[:120], [page], None, "link") for page in turn.links]
+        jobs = [(research.query, research.pages, "research") for research in turn.researches]
+        said = _URL.sub(" ", turn.message[:160]).strip()
+        jobs += [(safe_title(page.title) or said, [page], "link") for page in turn.links]
         jobs += [
-            (turn.message[:160], [page_from_tool("", item["result"])], None, "browser")
+            (said, [page_from_tool("", item["result"])], "browser")
             for item in turn.tool_results
             if item.get("ok") and item.get("tool") in {"browse_platform", "web_browse", "computer_navigate"}
         ]
         saved = []
-        for topic, pages, topic_key, origin in jobs:
+        for topic, pages, origin in jobs:
             if not pages:
                 continue
             emit({"status": "Запомням наученото"})
             try:
-                outcome = await self.learner.learn(turn.agent_id, topic, pages, topic_key, origin)
+                outcome = await self.learner.learn(turn.agent_id, topic, pages, origin=origin)
             except Exception:  # noqa: BLE001 - отговорът вече е даден, ученето не бива да го разваля
                 log.exception("наученото не се записа")
                 continue
@@ -536,6 +598,7 @@ class ChatEngine:
             learned_block=learned_prompt(turn.learned),
             blocks=turn.blocks,
             now=turn.now,
+            research=self.learner.enabled,
         )
         extra: list[str] = []
         material = Research(query=turn.message, pages=turn.pages)
@@ -550,33 +613,39 @@ class ChatEngine:
         return [*messages[:-1], *({"role": "user", "content": text} for text in extra), *messages[-1:]]
 
     async def _write(self, turn: Turn, emit: Emit, replace: bool = False) -> None:
-        for _round in range(3):
+        for _round in range(4):
             if turn.partial and not replace:
                 # Започнатият текст отпада: след проверката или инструмента отговорът се пише наново.
                 turn.partial = ""
                 emit({"replace": ""})
             had_web = turn.web_in_prompt
             raw = await self._generate(turn, emit, live=not replace)
-            query = research_query(raw)
-            if query and self._can_check(turn) and not turn.untrusted:
+            query = self._wanted_search(turn, raw)
+            if query:
                 await self._research(turn, query, emit)
                 continue
             if not had_web and "TOOL_CALL" in raw and await self._use_tools(turn, raw, emit):
                 continue
+            asked_for_more = "TOOL_CALL" in raw or research_query(raw)
+            if asked_for_more and ANSWER_NOW not in turn.notes and not self._clean(turn, raw):
+                turn.notes.append(ANSWER_NOW)
+                continue
             break
-        turn.reply = self._clean(turn, raw)
+        turn.reply = self._clean(turn, raw) or (turn.reply if replace else "")
         if replace or turn.partial.strip() != turn.reply:
             emit({"replace": turn.reply})
         turn.partial = turn.reply
 
     async def _use_tools(self, turn: Turn, raw: str, emit: Emit) -> bool:
-        calls = parse_tool_calls(raw)
-        if not calls or turn.tool_results:
+        if turn.tool_results:
             return False
-        if turn.routine:
-            calls = [call for call in calls if call["name"] not in ROUTINE_BLOCKED]
+        if turn.learned:
+            # Наученото е взето от уеб страници, затова за действие се решава само по казаното от човека.
+            raw = await self._generate(changed(turn, learned=[]), emit, live=False)
+        text = tool_lines(raw, ROUTINE_BLOCKED if turn.routine else None, [turn.message, *_said(turn)])
+        if not text:
+            return False
         emit({"status": "Работя по задачата"})
-        text = "\n".join(f"TOOL_CALL {json.dumps(call, ensure_ascii=False)}" for call in calls)
         results = await self._patiently(
             self.tools.run_from_text(
                 text, allowed=turn.allowed, agent_id=turn.agent_id or None, conversation_id=str(turn.session_id or "") or None
@@ -646,6 +715,9 @@ class ChatEngine:
                 agent_id=turn.agent_id or None,
                 conversation_id=str(turn.session_id or "") or None,
                 use_tools=not turn.web_in_prompt and not turn.tool_results,
+                excluded=ROUTINE_BLOCKED if turn.routine else None,
+                said=[turn.message, *_said(turn)],
+                plan_messages=self._messages(changed(turn, learned=[])) if turn.learned else None,
             ),
             emit,
             "Обмислям задълбочено",
@@ -656,12 +728,14 @@ class ChatEngine:
             turn.result["reasoning"] = outcome["reasoning"]
             emit({"reasoning": outcome["reasoning"]})
         raw = str(outcome.get("reply") or "")
-        query = research_query(raw)
-        if query and self._can_check(turn) and not turn.untrusted:
+        query = self._wanted_search(turn, raw)
+        if query:
             await self._research(turn, query, emit)
+        reply = "" if query else self._clean(turn, raw)
+        if not reply:
             await self._write(turn, emit)
             return
-        turn.reply = turn.partial = self._clean(turn, raw)
+        turn.reply = turn.partial = reply
         emit({"token": turn.reply})
 
     async def _patiently(self, work: Coroutine[Any, Any, Any], emit: Emit, text: str) -> Any:
@@ -679,27 +753,40 @@ class ChatEngine:
             loose = self._unproven(turn, reply)
             if loose:
                 reply += f"\n\nНепотвърдено от източниците: {', '.join(loose)}. Провери тези числа, преди да разчиташ на тях."
+        if turn.refused and reply and turn.refused not in reply:
+            reply += f"\n\n{turn.refused}"
         return reply
 
     def _unproven(self, turn: Turn, reply: str) -> list[str]:
-        """Money and percentages in a researched answer that stand in no source and follow from no simple sum."""
+        """Money and percentages in a researched answer that stand in no source and follow from no calculation shown in it.
+
+        Earlier answers are no proof, and a sum counts only when its parts are in the answer or in the question:
+        on a page with many prices some two of them always give the invented number.
+        """
         known = " ".join(
             [
-                *(str(message["content"]) for message in self._messages(turn)),
                 *(page.text for page in turn.pages),
+                *(json.dumps(_brief(item), ensure_ascii=False, default=str) for item in turn.tool_results),
+                *turn.blocks,
+                learned_prompt(turn.learned),
+                teachings_prompt(turn.teachings),
+                self.memory.memory_context(turn.memories),
+                turn.message,
+                *_said(turn),
             ]
         )
         proven = evidence_numbers(known)
-        amounts = {number for match in _AMOUNT.finditer(known) for number in evidence_numbers(match[1])}
-        amounts |= evidence_numbers(turn.message)
-        values = [float(number) for number in amounts if len(number) < 12][:80]
+        amounts = [(match[0].strip(), number) for match in _AMOUNT.finditer(reply) for number in evidence_numbers(match[1])]
+        shown = {number for _text, number in amounts} & proven | evidence_numbers(turn.message)
+        values = sorted(float(number) for number in shown if len(number) < 12)[:40]
         loose: list[str] = []
-        for match in _AMOUNT.finditer(reply):
-            number = next(iter(evidence_numbers(match[1])), "")
-            if not number or number in proven or _derived(float(number), values):
+        for text, number in amounts:
+            if number in proven:
                 continue
-            if match[0] not in loose:
-                loose.append(match[0].strip())
+            if _derived(float(number), values):
+                values.append(float(number))
+            elif text not in loose:
+                loose.append(text)
         return loose[:5]
 
     def _report(self, turn: Turn, emit: Emit) -> None:
@@ -723,11 +810,21 @@ class ChatEngine:
                 turn.result["file"] = {"kind": "pdf", "name": path.rsplit("/", 1)[-1], "path": path}
                 emit({"file": turn.result["file"]})
 
-    def _keep_partial(self, turn: Turn) -> None:
+    def _save(self, turn: Turn, role: str, text: str, model: str | None = None) -> None:
+        self.db.add_message(turn.session_id, role, text, model_used=model)
+        turn.saved.add(role)
+
+    def _keep_partial(self, turn: Turn, why: str) -> None:
+        """What the person already saw stays in the conversation. The mark is only for a text that was cut off."""
         text = clean_reply(turn.partial)
-        if text and not turn.reply:
-            turn.reply = f"{text}\n\n(спряно)"
-            self.db.add_message(turn.session_id, "assistant", turn.reply, model_used=turn.decision.model)
+        turn.reply = turn.reply or (f"{text}\n\n({why})" if text else "")
+        try:
+            if "user" not in turn.saved:
+                self._save(turn, "user", turn.message)
+            if turn.reply and "assistant" not in turn.saved:
+                self._save(turn, "assistant", turn.reply, turn.decision.model)
+        except Exception:  # noqa: BLE001 - разговорът може вече да е изтрит
+            log.warning("започнатият отговор не се записа", exc_info=True)
 
     def _payload(self, turn: Turn) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -751,10 +848,9 @@ class ChatEngine:
         return payload
 
 
-def visible_skill(slug: str, path: str, enabled: set[str], claimed: set[str]) -> bool:
-    if slug in enabled or not path.endswith("SKILL.md"):
-        return True
-    return slug not in claimed and not enabled
+def usable_skill(skill: Any, enabled: set[str]) -> bool:
+    """A private skill works only while it is on. The common ones added on the server also before the agent chose its own."""
+    return skill.slug in enabled or not skill.made or not (skill.own or enabled)
 
 
 def build_messages(
@@ -769,6 +865,7 @@ def build_messages(
     learned_block: str = "",
     blocks: list[str] | None = None,
     now: str = "",
+    research: bool = True,
 ) -> list[dict[str, str]]:
     """The fixed rules, then the conversation, then what belongs only to this question, then the question.
 
@@ -780,6 +877,7 @@ def build_messages(
         mode=mode_system_prompt(mode),
         tools=tools_block,
         teachings=teachings_block,
+        research=research,
     )
     parts = [
         now,
@@ -827,13 +925,18 @@ def _brief(item: dict[str, Any]) -> dict[str, Any]:
     return {"tool": item.get("tool"), "ok": item.get("ok"), "result": result, "error": item.get("error")}
 
 
+def _said(turn: Turn) -> list[str]:
+    return [str(row.get("content") or "") for row in turn.history if row.get("role") == "user"]
+
+
 def _derived(value: float, known: list[float]) -> bool:
     """A sum, difference, product, share or VAT of two known amounts is a calculation, not an invention."""
+    places = 0 if value.is_integer() else len(str(value).partition(".")[2])
 
     def near(result: float) -> bool:
-        return abs(result - value) <= max(0.011, abs(result) * 0.002)
+        return abs(result - value) <= max(0.011, 0.5 * 10**-places)
 
-    if any(near(number) for number in known):
+    if any(near(number) or near(number * BGN_PER_EUR) or near(number / BGN_PER_EUR) for number in known):
         return True
     for a in known:
         for b in known:

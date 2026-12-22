@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import re
 from collections.abc import Iterator
@@ -50,6 +51,7 @@ AUCTION_HOSTS = {
     "sales.nra.bg": "nap",
 }
 CHSI_DEPOSIT_PERCENT = 10
+FETCH_SECONDS = 20.0
 
 try:
     SOFIA: Any = ZoneInfo("Europe/Sofia")
@@ -1081,21 +1083,36 @@ def _local(value: Any) -> str | None:
 
 
 def _fetch(url: str) -> bytes:
-    """Page bytes, with every redirect target checked like the first address."""
-    with httpx.Client(timeout=12.0, follow_redirects=False) as client:
+    return fetch_page(url)[0]
+
+
+def fetch_page(url: str) -> tuple[bytes, str | None]:
+    """Page bytes and the charset from the header. Call it from a worker thread.
+
+    The httpx timeout is for one read only, so a site that sends a byte now and then needs a limit for the whole page.
+    """
+    try:
+        return asyncio.run(asyncio.wait_for(_download(url), FETCH_SECONDS))
+    except TimeoutError as exc:
+        raise httpx.ReadTimeout("сайтът не отговори навреме") from exc
+
+
+async def _download(url: str) -> tuple[bytes, str | None]:
+    async with httpx.AsyncClient(timeout=12.0, follow_redirects=False) as client:
         for _ in range(6):
+            # A redirect must not lead to an internal address either.
             assert_safe_url(url)
-            with client.stream("GET", url, headers={"User-Agent": "OnyxLocal/7.3"}) as response:
+            async with client.stream("GET", url, headers={"User-Agent": "OnyxLocal/7.3"}) as response:
                 if response.is_redirect and response.headers.get("location"):
                     url = urljoin(url, response.headers["location"])
                     continue
                 response.raise_for_status()
                 body = bytearray()
-                for chunk in response.iter_bytes():
+                async for chunk in response.aiter_bytes():
                     body.extend(chunk)
                     if len(body) >= MAX_HTML_CHARS:
                         break
-                return bytes(body)
+                return bytes(body), response.charset_encoding
     raise httpx.HTTPError("твърде много пренасочвания")
 
 
@@ -1118,8 +1135,7 @@ def _end_of(value: Any) -> datetime | None:
     moment = _as_dt(value)
     if not moment or not _date_only(moment):
         return moment
-    day = moment.astimezone(timezone.utc).date() + timedelta(days=1)
-    return datetime.combine(day, time.min, SOFIA).astimezone(timezone.utc)
+    return datetime.combine(moment.astimezone(timezone.utc).date(), time.max, SOFIA).astimezone(timezone.utc)
 
 
 def _as_dt(value: Any) -> datetime | None:

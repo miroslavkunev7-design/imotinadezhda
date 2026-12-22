@@ -1,6 +1,6 @@
-from pathlib import Path
-
 from fastapi.testclient import TestClient
+
+from core.agent_files import own_skills_dir
 
 
 def test_create_proposal_via_tool_and_api(client: TestClient, auth_header: dict[str, str]) -> None:
@@ -60,7 +60,7 @@ def test_decline_does_not_write_skill(client: TestClient, auth_header: dict[str,
     declined = client.post(f"/api/skill-proposals/{created['id']}/decline", headers=auth_header)
     assert declined.status_code == 200
     assert declined.json()["status"] == "declined"
-    skill_path = Path(settings.onyx_workspace_dir) / "skills" / "decline-me" / "SKILL.md"
+    skill_path = own_skills_dir(settings, agent_id) / "decline-me" / "SKILL.md"
     assert not skill_path.exists()
 
 
@@ -87,7 +87,7 @@ def test_install_skill_writes_file_and_agent_skills(
     body = installed.json()
     assert body["ok"] is True
     assert body["status"] == "installed"
-    skill_path = Path(settings.onyx_workspace_dir) / "skills" / "installed-brief" / "SKILL.md"
+    skill_path = own_skills_dir(settings, agent_id) / "installed-brief" / "SKILL.md"
     assert skill_path.is_file()
     skills = client.get("/api/skills", headers=auth_header, params={"agent_id": agent_id}).json()["skills"]
     assert any(item["slug"] == "installed-brief" for item in skills)

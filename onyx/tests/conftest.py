@@ -202,9 +202,11 @@ class FakeDatabase:
         ok: bool,
         result_preview: str | None = None,
         error: str | None = None,
+        agent_id: str | None = None,
     ) -> None:
         self.tool_audit.append(
             {
+                "agent_id": agent_id,
                 "tool_name": tool_name,
                 "arguments": arguments,
                 "ok": ok,
@@ -227,7 +229,7 @@ class FakeDatabase:
     def get_memory(self, memory_id: Any) -> dict[str, Any] | None:
         return next((item for item in self.memories if str(item["id"]) == str(memory_id)), None)
 
-    def list_own_memories(self, agent_id: Any, limit: int = 1000) -> list[dict[str, Any]]:
+    def list_own_memories(self, agent_id: Any, limit: int | None = None) -> list[dict[str, Any]]:
         return [item for item in self.memories if item.get("agent_id") == str(agent_id)][:limit]
 
     def list_sessions(self, agent_id: Any, include_unowned: bool = False, limit: int = 50) -> list[dict[str, Any]]:

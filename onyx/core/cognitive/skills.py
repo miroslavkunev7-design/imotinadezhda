@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,14 @@ class Skill:
     keywords: list[str] = field(default_factory=list)
     content: str = ""
     path: str = ""
+    raw: str = ""
+    # Умение само на един агент. Останалите са общи: вградените и тези отпреди отделните папки.
+    own: bool = False
+
+    @property
+    def made(self) -> bool:
+        """Added on this server, not part of Onyx."""
+        return self.path.endswith("SKILL.md")
 
     def public_dict(self) -> dict[str, Any]:
         return {
@@ -29,38 +38,39 @@ class Skill:
 
 
 class SkillRegistry:
-    def __init__(self, skills_dir: Path, extra_dirs: list[Path] | None = None) -> None:
+    def __init__(
+        self,
+        skills_dir: Path,
+        extra_dirs: list[Path] | None = None,
+        own_dir: Callable[[str], Path] | None = None,
+    ) -> None:
         self.skills_dir = Path(skills_dir)
         self.extra_dirs = [Path(item) for item in (extra_dirs or [])]
+        self.own_dir = own_dir
 
-    def load_all(self) -> list[Skill]:
-        skills: list[Skill] = []
-        seen: set[str] = set()
-        if self.skills_dir.is_dir():
-            for path in sorted(self.skills_dir.glob("*.md")):
-                skill = self._parse(path)
-                if skill and skill.slug not in seen:
-                    skills.append(skill)
-                    seen.add(skill.slug)
-        for directory in self.extra_dirs:
-            if not directory.is_dir():
+    def load_all(self, agent_id: str | None = None) -> list[Skill]:
+        """The common skills and those of this agent. The folders of other agents are not even opened."""
+        own = self.own_dir(agent_id) if agent_id and self.own_dir else None
+        skills: dict[str, Skill] = {}
+        for folder in (own, self.skills_dir, *self.extra_dirs):
+            if folder is None or not folder.is_dir():
                 continue
-            for path in sorted(directory.glob("*/SKILL.md")):
-                skill = self._parse(path, slug=path.parent.name)
-                if skill and skill.slug not in seen:
-                    skills.append(skill)
-                    seen.add(skill.slug)
-        return skills
+            for path in sorted(folder.glob("*.md" if folder == self.skills_dir else "*/SKILL.md")):
+                skill = self._parse(path, slug=None if folder == self.skills_dir else path.parent.name)
+                if skill and skill.slug not in skills:
+                    skill.own = folder == own
+                    skills[skill.slug] = skill
+        return list(skills.values())
 
     def list_skills(self) -> list[dict[str, Any]]:
         return [skill.public_dict() for skill in self.load_all()]
 
-    def match(self, query: str, limit: int = 3) -> list[Skill]:
+    def match(self, query: str, limit: int = 3, skills: list[Skill] | None = None) -> list[Skill]:
         """Skills about the topic of the message. One common word somewhere in the text is not a topic."""
         text = (query or "").lower()
         words = stems(text)
         scored: list[tuple[int, Skill]] = []
-        for skill in self.load_all():
+        for skill in self.load_all() if skills is None else skills:
             names = [skill.title, skill.slug.replace("-", " "), *skill.tags, *skill.keywords]
             named = len(words & stems(" ".join(names)))
             told = len(words & stems(skill.content))
@@ -73,10 +83,10 @@ class SkillRegistry:
     def _parse(self, path: Path, slug: str | None = None) -> Skill | None:
         try:
             raw = path.read_text(encoding="utf-8")
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             return None
         meta, body = _split_frontmatter(raw)
-        title = str(meta.get("title") or _first_heading(body) or path.stem)
+        title = str(meta.get("title") or _first_heading(body) or slug or path.stem)
         tags = _as_list(meta.get("tags"))
         keywords = _as_list(meta.get("keywords"))
         return Skill(
@@ -86,6 +96,7 @@ class SkillRegistry:
             keywords=keywords,
             content=body.strip(),
             path=str(path),
+            raw=raw.strip(),
         )
 
 

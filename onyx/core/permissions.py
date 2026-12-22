@@ -191,11 +191,17 @@ class PermissionStore:
             return self.db.get_tool_approval(approval_id)
         return self._approvals.get(str(approval_id))
 
-    def decide(self, approval_id: str, status: str, result: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    def decide(
+        self,
+        approval_id: str,
+        status: str,
+        result: dict[str, Any] | None = None,
+        only_pending: bool = False,
+    ) -> dict[str, Any] | None:
         if self._use_db():
-            return self.db.decide_tool_approval(approval_id, status, result)
+            return self.db.decide_tool_approval(approval_id, status, result, only_pending)
         row = self._approvals.get(str(approval_id))
-        if not row:
+        if not row or (only_pending and row["status"] != "pending"):
             return None
         row["status"] = status
         row["result"] = result
@@ -214,12 +220,6 @@ class PermissionStore:
             return self.db.upsert_agent_settings(agent_id, current)
         self._settings[agent_id] = current
         return current
-
-    def claimed_skills(self) -> set[str]:
-        """Skills some agent installed for itself. For every other agent they do not exist."""
-        if self._use_db():
-            return self.db.claimed_skills()
-        return {str(slug) for row in self._settings.values() for slug in row.get("skills") or []}
 
     def forget_agent(self, agent_id: str) -> None:
         """In Postgres the foreign keys do this."""

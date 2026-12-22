@@ -382,8 +382,10 @@ Stage 15 тръгва от слетите етапи 10–14. Всичко ос�
 ```bash
 sudo bash scripts/stage15-setup.sh --check      # само проверка
 sudo bash scripts/stage15-setup.sh              # архив, качване, проверка
-sudo bash scripts/stage15-setup.sh --rollback   # връщане назад
+sudo bash scripts/stage15-setup.sh --rollback   # връща версията отпреди Stage 15
 ```
+
+Ако качването спре по средата, скриптът сам връща версията, която е работила преди него. Копието отпреди Stage 15 остава в `backups/before-stage15` и при следващи качвания.
 
 Логото в `studio/public/brand`, аватарите в `studio/public/avatars` и `models/onyx-brain.txt` съществуват само на сървъра. Скриптът ги пази и проверява броя им накрая. Скриптовете за етапи 6 и 7 също вече не ги трият.
 
