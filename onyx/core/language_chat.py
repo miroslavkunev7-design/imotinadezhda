@@ -6,6 +6,7 @@ permissions, and the answer is written here, so nothing is said to be ready befo
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -13,11 +14,12 @@ from typing import Any
 from core import progress
 from core.domain.language_intent import LanguageRequest, read_request, with_history
 from core.jobs import plain_error
-from core.tools.languages import name_bg
+from core.tools.languages import UNKNOWN, detect_language, name_bg
 from core.tools.transcribe import length_words
 
 Emit = Callable[[dict[str, Any]], None]
 SHOWN_CHARS = 3500
+WHICH_ONE = "Не виждам за кой файл или текст говориш. Прикачи го или го постави тук и ми кажи на кой език го искаш."
 CHECK_HEARD = "Имената, датите и сумите понякога се чуват грешно. Провери ги по записа, преди да ги ползваш."
 
 
@@ -28,6 +30,10 @@ async def answer_language(engine: Any, turn: Any, emit: Emit) -> bool:
         request = with_history(request, engine.memory.session_history(turn.session_id)[:-1])
     if request is None:
         return False
+    if request.tool in {"", "detect_language"}:
+        turn.reply = await _which_language(engine, turn, request.arguments) if request.tool else WHICH_ONE
+        turn.result["route"] = "language"
+        return True
     if request.tool == "translate_text" and "text" in request.arguments and (told := progress.current()):
         told.write = lambda text: emit({"token": text})
     try:
@@ -51,6 +57,19 @@ async def answer_language(engine: Any, turn: Any, emit: Emit) -> bool:
         turn.reply = await _finished(engine, turn, emit, request, payload)
     turn.result.update(command=request.tool, route="language", tools_used=[request.tool])
     return True
+
+
+async def _which_language(engine: Any, turn: Any, arguments: dict[str, Any]) -> str:
+    """Told by code (core/tools/languages). When it is not sure, it says so."""
+    path = str(arguments.get("path") or "")
+    try:
+        text = str(arguments.get("text") or "") or await engine.tools.language.text_of(path, turn.agent_id or None)
+    except Exception as exc:  # noqa: BLE001 - причината се казва с думи
+        return f"Не можах да отворя файла: {plain_error(exc).rstrip('.')}."
+    code = await asyncio.to_thread(detect_language, text)
+    if code == UNKNOWN:
+        return "Не мога да позная езика със сигурност. Дай ми малко повече текст."
+    return f"{'Документът' if path else 'Текстът'} е на {name_bg(code)}."
 
 
 async def _run(engine: Any, turn: Any, emit: Emit, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -110,7 +129,7 @@ def _transcript(payload: dict[str, Any]) -> str:
     text = str(payload["text"])
     lines = [f"**Препис** ({details})", _to_sentence(text, SHOWN_CHARS)]
     if payload.get("cut") or len(text) > SHOWN_CHARS:
-        lines.append("Това е началото. Целият препис е във файла.")
+        lines.append(f"Това е началото. Целият препис е във файла „{Path(str(payload['file'])).name}“.")
     return "\n\n".join([*lines, CHECK_HEARD])
 
 

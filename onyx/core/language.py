@@ -18,13 +18,12 @@ from core import progress
 from core.config import Settings
 from core.glossary import Term, TermStore, read_terms
 from core.jobs import JobRunner, public_job
-
 from core.tools.documents import DocumentError, resolve_inside, workspace_paths
 from core.tools.languages import LanguageError, name_bg, normalize_lang
 from core.tools.pdf_translate import PdfTranslateError, apply_letterhead_pdf, count_pieces, open_document, translate_document_pdf
 from core.tools.transcribe import is_long, recording_seconds, resolve_recording, too_long, transcribe_audio
 from core.tools.translate_edit import TranslateEditError, count_file_pieces, is_layout_document, translate_document, translate_text
-from core.tools.translate_files import OFFICE, PLAIN
+from core.tools.translate_files import OFFICE, PLAIN, read_office
 from core.tools.translator import plan_pieces, translation_model
 
 LANGUAGE_TOOLS = {"translate_text", "translate_document_pdf", "apply_letterhead_pdf", "transcribe_audio"}
@@ -86,6 +85,18 @@ class LanguageTools:
         if name == "translate_document_pdf" or path:
             return await self._document(name, args, path, settings, agent_id, conversation_id)
         return await self._text(args, settings, agent_id, conversation_id)
+
+    async def text_of(self, path: str, agent_id: str | None) -> str:
+        """The words of a file of this agent, only to tell its language."""
+        if self.settings_for is None:
+            raise LanguageToolError("папката на агента не е намерена")
+        settings = self.settings_for(agent_id)
+        source = resolve_inside(workspace_paths(settings)["root"], path)
+        if not source.is_file():
+            raise DocumentError(f"файлът липсва: {source.name}")
+        if source.suffix.lower() in OFFICE:
+            return "\n".join(await asyncio.to_thread(read_office, source))
+        return (await asyncio.to_thread(open_document, settings, path))[1].text
 
     # ------------------------------------------------------------------ translation
 

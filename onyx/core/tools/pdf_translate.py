@@ -229,6 +229,20 @@ def _safe_stem(name: str | None, fallback: str) -> str:
     return stem
 
 
+def _own_stem(outputs: Path, stem: str, path: str, target: str) -> str:
+    """The same document translated again replaces its PDF. Another file or another language never writes over it."""
+    for name in (stem, f"{stem}-{target}", *(f"{stem} {number}" for number in range(2, 1000))):
+        if not (outputs / f"{name}.pdf").exists():
+            return name
+        try:
+            made = json.loads((outputs / f"{name}.translation.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (made.get("source_path"), made.get("target_lang", "bg")) == (path, target):
+            return name
+    raise PdfTranslateError("вече има твърде много файлове с това име. Дай друго име на превода")
+
+
 def _render(settings: Settings, artifact: dict[str, Any], stem: str, with_letterhead: bool) -> None:
     """The PDF, and next to it what it was made from, so the letterhead comes and goes without a new translation."""
     outputs = workspace_paths(settings)["outputs"]
@@ -285,9 +299,7 @@ async def translate_document_pdf(
     if original == target:
         raise PdfTranslateError(f"документът вече е на {name_bg(target)}. Кажи ми на кой език да го преведа")
     outputs = workspace_paths(settings)["outputs"]
-    stem = _safe_stem(output_name, source.name)
-    if (outputs / f"{stem}.pdf").resolve() == source:
-        stem = f"{stem}-{target}"
+    stem = _own_stem(outputs, _safe_stem(output_name, source.name), path, target)
     terms = terms_for(original, target) if terms_for else ()
     brief = make_brief(pages.text, original, target, terms, context, task="Преведи документа")
     store = store_for(workspace_paths(settings)["runs"] / "translations", source.name, target)

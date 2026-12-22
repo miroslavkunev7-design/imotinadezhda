@@ -461,7 +461,7 @@ def test_clear_requests_are_read_by_code(message: str, tool: str, arguments: dic
 
 @pytest.mark.parametrize(
     "message",
-    ["Преведи 500 лв. по сметката на Иван", "Преведи ги на Иван", "Купих шапка за зимата", "Как се превежда „hello“?", "Преведи и обобщи\n\nФайл: uploads/d.pdf", "Прегледай този файл.\n\nФайл: uploads/v.mp4"],
+    ["Преведи 500 лв. по сметката на Иван", "Преведи ги на Иван", "На какъв език говориш?", "На кой език са тези договори в Германия и защо", "Купих шапка за зимата", "Как се превежда „hello“?", "Преведи и обобщи\n\nФайл: uploads/d.pdf", "Прегледай този файл.\n\nФайл: uploads/v.mp4"],
 )
 def test_everything_else_is_left_to_the_model(message: str) -> None:
     request = read_request(message)
@@ -476,3 +476,76 @@ def test_translate_it_means_the_last_file_or_the_last_answer() -> None:
     assert answer is not None and answer.arguments == {"text": "Готово е.", "target_lang": "en"}
     document = with_history(read_request("Преведи документа на английски"), history)
     assert document is not None and document.arguments == {"path": "uploads/d.pdf", "target_language": "en"}
+
+
+TRANSCRIPT = "**Препис** (1 сек., български)\n\nДобър ден. Цената е 85 000.\n\nИмената, датите и сумите понякога се чуват грешно. Провери ги."
+
+
+@pytest.mark.parametrize(
+    ("message", "before", "answer", "arguments"),
+    [
+        # Само думите от записа, без заглавието и бележката под тях.
+        ("А сега го преведи на английски", "Препиши\n\nФайл: uploads/a.m4a", TRANSCRIPT, {"text": "Добър ден. Цената е 85 000.", "target_lang": "en"}),
+        (
+            "Преведи записа на немски",
+            "Препиши\n\nФайл: uploads/a.m4a",
+            "Препис на „a.m4a“ е готов. Файлът е „a-препис 2.docx“ и е в „Библиотека и файлове“.",
+            {"document_path": "outputs/a-препис 2.docx", "target_lang": "de"},
+        ),
+        # „Преводът е готов“ не е текст за превод: „го“ е документът.
+        (
+            "Можеш ли да го преведеш на немски?",
+            "Преведи\n\nФайл: uploads/h.pdf",
+            "Преводът от нидерландски на български е готов и е записан в „h.pdf“.",
+            {"path": "uploads/h.pdf", "target_language": "de"},
+        ),
+        ("На какъв език е това?", "Bonjour mes amis", "Здравей!", {"text": "Bonjour mes amis"}),
+        ("На какъв език е документът?", "Виж\n\nФайл: uploads/h.pdf", "Видях го.", {"path": "uploads/h.pdf"}),
+    ],
+)
+def test_it_is_what_was_said_before(message: str, before: str, answer: str, arguments: dict[str, Any]) -> None:
+    request = read_request(message)
+    assert request is not None and request.needs_history
+    found = with_history(request, [{"role": "user", "content": before}, {"role": "assistant", "content": answer}])
+    assert found is not None and found.arguments == arguments
+
+
+def test_money_is_not_translated_and_a_missing_file_is_asked_for() -> None:
+    talk = [{"role": "user", "content": "Дължа 300 лв. на Иван"}, {"role": "assistant", "content": "Записах."}]
+    assert with_history(read_request("Преведи ги утре"), talk) is None
+    asked = with_history(read_request("Преведи договора"), talk)
+    assert asked is not None and asked.tool == ""
+
+
+def test_unknown_language_is_refused_and_not_turned_into_bulgarian(client: Any, auth_header: dict[str, str], settings: Any) -> None:
+    request = read_request("Преведи на шведски\n\nФайл: uploads/d.txt")
+    assert request is not None and request.arguments["target_language"] == "шведски"
+    agent = client.get("/api/agents", headers=auth_header).json()["agents"][0]["id"]
+    uploads = settings.onyx_workspace_dir / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    (uploads / "d.txt").write_text("Der Mieter zahlt die Miete an den Vermieter.", encoding="utf-8")
+    reply = _chat(client, auth_header, agent, "Преведи на шведски\n\nФайл: uploads/d.txt")["reply"]
+    assert reply.startswith("Не стана: не превеждам на") and "шведски" in reply and "немски" in reply
+    assert _chat(client, auth_header, agent, "Преведи договора")["reply"].startswith("Не виждам за кой файл")
+    assert _chat(client, auth_header, agent, "На какъв език е този файл?\n\nФайл: uploads/d.txt")["reply"] == "Документът е на немски."
+    assert _chat(client, auth_header, agent, "На какъв език пише: De huurder betaalt de huur aan de verhuurder")["reply"] == "Текстът е на нидерландски."
+
+
+def test_another_document_with_the_same_name_does_not_write_over_the_first(work: Any) -> None:
+    from core.tools.pdf_translate import translate_document_pdf
+
+    uploads = work.onyx_workspace_dir / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    for name in ("huur.txt", "huur.md"):
+        (uploads / name).write_text("De huurder betaalt de huur van 900 euro aan de verhuurder.", encoding="utf-8")
+
+    def made(name: str, target: str = "bg") -> str:
+        return str(asyncio.run(translate_document_pdf(work, ToBulgarian() if target == "bg" else Same(), f"uploads/{name}", target))["pdf_path"])
+
+    class Same(ToLatin):
+        def translated(self, body: str) -> str:
+            return body.replace("De huurder betaalt de huur van", "The tenant pays the rent of").replace("aan de verhuurder", "to the landlord")
+
+    assert made("huur.txt") == "outputs/huur.pdf" and made("huur.txt") == "outputs/huur.pdf"
+    assert made("huur.md") == "outputs/huur-bg.pdf" and made("huur.md") == "outputs/huur-bg.pdf"
+    assert made("huur.txt", "en") == "outputs/huur-en.pdf"

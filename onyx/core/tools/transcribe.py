@@ -97,7 +97,7 @@ def transcribe_audio(
     if not text:
         raise TranscribeError("в записа не чух говор. Провери дали е този файл и дали има звук")
     paragraphs = _paragraphs(heard["segments"]) or [(None, text)]
-    target = workspace_paths(settings)["outputs"] / f"{source.stem}-препис.docx"
+    target = _own_file(workspace_paths(settings)["outputs"], source)
     save_transcript(target, source.name, heard, paragraphs)
     return {
         "path": str(target),
@@ -112,6 +112,22 @@ def transcribe_audio(
         "cut": len(_shown(paragraphs)) > PREVIEW_CHARS,
         "segments": heard["segments"],
     }
+
+
+def _own_file(folder: Path, source: Path) -> Path:
+    """The same recording again replaces its transcript. „среща.m4a“ and „среща.mp3“ keep one each."""
+    from docx import Document
+
+    for number in range(1, 1000):
+        target = folder / f"{source.stem}-препис{f' {number}' if number > 1 else ''}.docx"
+        if not target.exists():
+            return target
+        try:
+            if Document(str(target)).core_properties.subject == source.name:
+                return target
+        except Exception:  # noqa: BLE001 - файл, който не се чете, не е наш и не се пипа
+            continue
+    raise TranscribeError("вече има твърде много преписи с това име. Преименувай записа")
 
 
 def _paragraphs(segments: list[dict[str, Any]]) -> list[tuple[float | None, str]]:
@@ -156,6 +172,7 @@ def save_transcript(target: Path, name: str, heard: dict[str, Any], paragraphs: 
     from docx.shared import Pt, RGBColor
 
     document = Document()
+    document.core_properties.subject = name[:255]
     title = document.add_heading(f"Препис на „{name}“", level=1)
     for run in title.runs:
         run.font.color.rgb = RGBColor(0x16, 0x4C, 0x86)

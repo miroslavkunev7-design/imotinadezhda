@@ -483,3 +483,15 @@ def test_real_round_trip_of_the_voice_and_the_recogniser(settings: Any, tmp_path
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp_path / "a.wav"), "-c:a", codec, str(tmp_path / name)], check=True)
         text = SpeechToText(real).transcribe_file(tmp_path / name)["text"].lower()
         assert "габрово" in text and "евро" in text
+
+
+def test_two_recordings_with_one_name_keep_a_transcript_each(tmp_path: Path) -> None:
+    from core.tools.transcribe import _own_file, save_transcript
+
+    heard = {"language": "bg", "duration": 3.0}
+    first = _own_file(tmp_path, Path("среща.m4a"))
+    save_transcript(first, "среща.m4a", heard, [(0.0, "Едно")])
+    second = _own_file(tmp_path, Path("среща.mp3"))
+    save_transcript(second, "среща.mp3", heard, [(0.0, "Две")])
+    assert (first.name, second.name) == ("среща-препис.docx", "среща-препис 2.docx")
+    assert _own_file(tmp_path, Path("среща.m4a")) == first and _own_file(tmp_path, Path("среща.mp3")) == second
