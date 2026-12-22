@@ -338,6 +338,7 @@ def check_formula(text: Any) -> str:
 
 
 _NEW_FUNCTIONS = {"IFERROR", "SUMIFS", "COUNTIFS", "AVERAGEIF", "AVERAGEIFS", "XLOOKUP", "MAXIFS", "MINIFS", "TEXTJOIN", "CONCAT", "IFS", "SWITCH", "FILTER", "SORT", "UNIQUE", "NETWORKDAYS.INTL", "WORKDAY.INTL"}
+_MONEY = re.compile(r"(?i)\b(?:цена|сума|наем|стойност|такса|разход|приход|общо|депозит|комисион\w*|вноска|заплата|price|amount|total)\b|€|евро|\bлв")
 FORMATS = {
     "евро": '#,##0.00\\ "€"', "eur": '#,##0.00\\ "€"', "€": '#,##0.00\\ "€"', "лева": '#,##0.00\\ "лв."', "лв": '#,##0.00\\ "лв."', "лв.": '#,##0.00\\ "лв."',
     "%": "0.00%", "процент": "0.00%", "проценти": "0.00%", "дата": "DD.MM.YYYY", "число": "#,##0.00", "цяло": "#,##0", "цяло число": "#,##0", "текст": "@",
@@ -913,11 +914,22 @@ def fill_sheet(sheet: Any, rows: list[list[Any]]) -> None:
             cell.alignment = Alignment(vertical="center", wrap_text=True)
         sheet.freeze_panes = "A2"
     for column in range(1, max((len(row) for row in rows), default=0) + 1):
+        _amounts(sheet, column, len(rows))
         longest = max((len(csv_cell(row[column - 1])) for row in rows if column <= len(row)), default=0)
         sheet.column_dimensions[get_column_letter(column)].width = min(max(longest + 3, 9), 60)
         for row in range(1, len(rows) + 1):
             if len(csv_cell(sheet.cell(row, column).value)) > 60:
                 sheet.cell(row, column).alignment = Alignment(wrap_text=True, vertical="top")
+
+
+def _amounts(sheet: Any, column: int, rows: int) -> None:
+    """Amounts look like amounts: 145000.5 is shown as 145 000,50. Codes and years stay as they are."""
+    cells = [cell for row in range(1, rows + 1) if isinstance((cell := sheet.cell(row, column)).value, (int, float)) and not isinstance(cell.value, bool) and cell.number_format == "General"]
+    cents = any(isinstance(cell.value, float) and cell.value != int(cell.value) for cell in cells)
+    if any(round(cell.value, 2) != cell.value for cell in cells) or not (cents or _MONEY.search(str(sheet.cell(1, column).value or ""))):
+        return
+    for cell in cells:
+        cell.number_format = "#,##0.00" if cents else "#,##0"
 
 
 def change_csv(path: Path, target: Path, action: str, args: dict[str, Any]) -> dict[str, Any]:

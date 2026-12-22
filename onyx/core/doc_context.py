@@ -153,16 +153,22 @@ class FileDesk:
     async def _find(self, turn: Any, emit: Emit, words: str) -> list[str] | None:
         """The files the person means. None when there is none; then the answer says so."""
         emit({"status": "Търся във файловете"})
-        result = await self._run(turn, emit, "find_files", {"query": words, "limit": 6, "matched": True}, "Търся във файловете")
+        names = proper_names(words)
+        result = await self._run(turn, emit, "find_files", {"query": words, "limit": 6, "names": names}, "Търся във файловете")
         if not result.get("ok"):
             turn.notes.append(f"Файловете не можаха да се претърсят: {_why(result)}.")
             return None
         rows = result["result"]["files"]
-        names = proper_names(words)
-        strong = [row for row in rows if names <= set(row["matched"])] if names else rows[:1] if len(rows) == 1 or (rows and rows[0]["all_words"] and not (len(rows) > 1 and rows[1]["all_words"])) else []
+        if names:
+            strong = [row for row in rows if row["named"]]
+            # „Кирилица“ не е „Кирилов“: файл само с начало като на името не се предлага.
+            alike = {stem for name in names for stem in stems(name)}
+            rows = [row for row in rows if set(row["words"]) - alike or row["named"]]
+            best = max((len(row["words"]) for row in strong), default=0)
+            strong = [row for row in strong if len(row["words"]) == best][:3]
+        else:
+            strong = rows[:1] if len(rows) == 1 or (rows and rows[0]["all_words"] and not rows[1]["all_words"]) else []
         if strong:
-            best = max(len(row["matched"]) for row in strong)
-            strong = [row for row in strong if len(row["matched"]) == best][:3]
             if _SHOW.search(words) and len(strong) == 1:
                 card = {key: strong[0][key] for key in ("kind", "name", "path")}
                 turn.result["file"] = card
@@ -355,16 +361,21 @@ def named_files(settings: Any, message: str) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(paths)), list(dict.fromkeys(unknown))
 
 
-def proper_names(words: str) -> set[str]:
-    """The stems of names and numbers in the question: they must stand in the file that is found."""
-    found = set()
+def proper_names(words: str) -> list[str]:
+    """The names and numbers in the question: they must stand in the file that is found."""
+    found = []
     for match in re.finditer(r"[А-ЯA-Z][а-яa-z]{2,}|\b\d{3,}\b", words):
         start = words[: match.start()].rstrip()
-        if (not start or start[-1] in ".!?:\n") and not match[0].isdigit():
-            continue
-        if match[0].lower() not in _NOT_NAMES:
-            found |= stems(match[0])
-    return found
+        first = not start or start[-1] in ".!?:\n"
+        if match[0].isdigit() or not (first or match[0].lower() in _NOT_NAMES):
+            found.append(match[0])
+    return list(dict.fromkeys(found))
+
+
+def ready_line(results: list[dict[str, Any]]) -> str:
+    """When the model said nothing about a finished file, the person still hears that it is ready."""
+    made = [item["result"] for item in results if item.get("ok") and item.get("tool") in {"documents", "edit_document", "convert_file", "generate_presentation"}]
+    return "\n".join(f"Готово: {str(row['summary']).rstrip('.')}." for row in made if row.get("summary") and not row.get("read"))
 
 
 def deck_source(words: str, history: list[dict[str, Any]]) -> str:

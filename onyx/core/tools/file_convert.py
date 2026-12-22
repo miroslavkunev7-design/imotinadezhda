@@ -91,7 +91,7 @@ def _convert(settings: Settings, path: str | list[str], target: str, output_name
     made, note = _make(settings, sources, wanted, outputs, name, page)
     for item in made:
         _check_size(settings, item)
-    return _payload(settings, source, made, note)
+    return _payload(settings, source, made, note, len(sources))
 
 
 def _source(settings: Settings, root: Path, path: str) -> Path:
@@ -125,10 +125,10 @@ def _check_size(settings: Settings, path: Path) -> None:
         raise ConvertError(f"файлът е твърде голям: най-много {settings.onyx_upload_max_mb} MB")
 
 
-def _payload(settings: Settings, source: Path, made: list[Path], note: str) -> dict[str, Any]:
+def _payload(settings: Settings, source: Path, made: list[Path], note: str, count: int = 1) -> dict[str, Any]:
     first = made[0]
     path, kind = relative(settings, first), first.suffix.lower().lstrip(".")
-    summary = f"{source.name} → {first.name}" + (f" и още {len(made) - 1}" if len(made) > 1 else "")
+    summary = f"{f'{count} снимки' if count > 1 else source.name} → {first.name}" + (f" и още {len(made) - 1}" if len(made) > 1 else "")
     payload: dict[str, Any] = {
         "path": path,
         "source_path": relative(settings, source),

@@ -216,7 +216,7 @@ def change_pdf(settings: Settings, source: Path, target: Path, action: str, args
             if not left:
                 raise DocumentError("така не остава нито една страница")
             doc_pdf.write_pages(reader, left, target)
-            return {"summary": f"изтрити са {len(gone)}, остават {doc_pdf.pages_word(len(left))}", "pages": len(left)}
+            return {"summary": (f"изтрити са {len(gone)}" if len(gone) > 1 else "изтрита е 1") + f", {'остава' if len(left) == 1 else 'остават'} {doc_pdf.pages_word(len(left))}", "pages": len(left)}
         if action == "rotate_pages":
             try:
                 angle = int(args.get("angle") or args.get("value") or 90)
@@ -226,7 +226,7 @@ def change_pdf(settings: Settings, source: Path, target: Path, action: str, args
                 raise DocumentError("ъгълът е 90, 180 или 270 градуса")
             chosen = everything if given in (None, "") else doc_pdf.page_list(given, total)
             doc_pdf.write_pages(reader, everything, target, dict.fromkeys(chosen, angle % 360))
-            return {"summary": f"завъртени са {doc_pdf.pages_word(len(chosen))}", "pages": total}
+            return {"summary": f"завъртени са {doc_pdf.pages_word(len(chosen))}" if len(chosen) > 1 else f"завъртяна е страница {chosen[0]}", "pages": total}
     raise DocumentError("в PDF мога: нова страница, сливане, изваждане, триене, завъртане и разделяне на страници")
 
 

@@ -184,7 +184,7 @@ async def run_document_tool(name: str, args: dict[str, Any], settings: Settings,
     if name == "find_files":
         if library is None:
             raise DocumentError("търсенето във файловете не е включено")
-        return await library.search(agent_id, str(args.get("query") or ""), str(args.get("kind") or ""), whole(args.get("limit")) or 8, matched=args.get("matched") is True)
+        return await library.search(agent_id, str(args.get("query") or ""), str(args.get("kind") or ""), whole(args.get("limit")) or 8, names=[str(item) for item in args.get("names") or []])
     if name == "edit_document":
         rest = {key: value for key, value in args.items() if key not in {"path", "action", "output_name"} and value is not None}
         return await asyncio.to_thread(edit_document, settings, str(args.get("path") or ""), str(args.get("action") or ""), args.get("output_name"), **rest)

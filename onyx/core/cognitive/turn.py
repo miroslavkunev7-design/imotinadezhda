@@ -57,7 +57,7 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
-from core.doc_context import FileDesk, blocked_with_files, remember
+from core.doc_context import FileDesk, blocked_with_files, ready_line, remember
 from core.llm import MATERIAL, cjk_wanted
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
@@ -413,7 +413,7 @@ class ChatEngine:
                 turn.researches.clear()
         if not turn.reply:
             tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") in {"calculate_car_import", "calculate"}]
-            turn.reply = next(iter(tables), "") or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
+            turn.reply = next(iter(tables), "") or ready_line(turn.tool_results) or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
         self._report(turn, emit)
 

@@ -8,7 +8,7 @@ import re
 from typing import Any
 
 from core.llm import ask_json
-from core.textmatch import evidence_numbers, without_orders
+from core.textmatch import evidence_numbers, names_in, stems, without_orders
 from core.tools import doc_blocks
 from core.tools.doc_blocks import Block
 from core.tools.doc_read import _digest, chunks
@@ -45,14 +45,20 @@ async def plan_slides(llm: Any, blocks: list[Block], title: str = "", count: int
 
 
 def checked(parsed: Any, source: str, wanted: int) -> tuple[str, list[dict[str, Any]]] | None:
-    """The model's slides without a number that is not in the source. None when too little is left."""
+    """The model's slides without what is not in the source: numbers, names, advantages. None when too little is left."""
     rows = parsed.get("slides") if isinstance(parsed, dict) else None
     if not isinstance(rows, list):
         return None
-    known = evidence_numbers(source)
+    known, words = evidence_numbers(source), stems(source)
 
     def true(text: Any) -> bool:
         return evidence_numbers(str(text)) <= known
+
+    def stands(text: Any) -> bool:
+        """At least half of the words and every name are from the source; „до Морската градина“ is not when nobody said it."""
+        own = stems(str(text))
+        names = re.findall(r"(?<=[а-яa-z0-9,] )[А-ЯA-Z][а-яa-z]{2,}", str(text))
+        return true(text) and names_in(names, source) and len(own & words) * 2 >= len(own)
 
     slides = []
     for row in rows[: wanted + 1]:
@@ -60,7 +66,7 @@ def checked(parsed: Any, source: str, wanted: int) -> tuple[str, list[dict[str, 
             continue
         if str(row.get("type") or "") == "title":
             continue
-        bullets = [str(item).strip() for item in row.get("bullets") or [] if isinstance(item, (str, int, float)) and str(item).strip() and true(item)] if isinstance(row.get("bullets"), list) else []
+        bullets = [str(item).strip() for item in row.get("bullets") or [] if isinstance(item, (str, int, float)) and str(item).strip() and stands(item)] if isinstance(row.get("bullets"), list) else []
         metrics = [item for item in row.get("metrics") or [] if isinstance(item, dict) and item.get("value") not in (None, "") and evidence_numbers(str(item["value"])) and true(item["value"])] if isinstance(row.get("metrics"), list) else []
         head = str(row["title"]).strip()
         if not true(head) or not (bullets or metrics):

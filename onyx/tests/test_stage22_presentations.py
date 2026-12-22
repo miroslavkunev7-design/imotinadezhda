@@ -147,6 +147,13 @@ def test_without_a_useful_model_the_headings_divide_it(answer: Any) -> None:
     assert slides[0]["bullets"] == ["Цената е 145 000 евро.", "Капарото е 10 %."]
 
 
+def test_invented_advantages_and_places_are_left_out() -> None:
+    """No number in them, so only the words can show that nobody said it."""
+    plan = {"slides": [{"title": "Имотът", "bullets": ["Площ 68 м²", "До Морската градина", "Отлична инвестиция с висока доходност"]}, {"title": "Цена", "bullets": ["Цената е 145 000 евро"]}]}
+    _title, slides = asyncio.run(deck_plan.plan_slides(_Model(plan), doc_blocks.from_markdown(SOURCE), count=4))
+    assert [slide.get("bullets") for slide in slides[:2]] == [["Площ 68 м²"], ["Цената е 145 000 евро"]]
+
+
 def test_wanted_number_of_slides_without_a_model(settings: Settings) -> None:
     blocks = doc_blocks.from_text(" ".join(f"Изречение номер {number}." for number in range(12)))
     _title, slides = asyncio.run(deck_plan.plan_slides(None, blocks, "Лазур", 5))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 STOP_WORDS = {
     "това", "този", "тази", "тези", "какво", "какъв", "каква", "какви", "колко", "кога", "къде", "защо", "който", "която",
@@ -62,6 +63,32 @@ _LATIN = str.maketrans({
 def latin(text: str) -> str:
     """„Иванов“ → „ivanov“: half of the files people send have names in Latin letters."""
     return text.lower().translate(_LATIN)
+
+
+_CYRILLIC = [("sht", "щ"), ("zh", "ж"), ("ts", "ц"), ("ch", "ч"), ("sh", "ш"), ("yu", "ю"), ("ya", "я"), ("ia", "ия"), *zip("abvgdezijklmnoprstufhcwqyx", "абвгдезийклмнопрстуфхцвяйх", strict=True)]
+
+
+def cyrillic(text: str) -> str:
+    """„ivanov“ → „иванов“: people also search in Latin letters for what stands in Cyrillic."""
+    text = text.lower()
+    for left, right in _CYRILLIC:
+        text = text.replace(left, right)
+    return text
+
+
+def names_in(names: Iterable[str], text: str) -> bool:
+    """True when every name stands in the text: „Иванов“ in „Иванова“ or „ivanov“, but „Кирилов“ is not in „кирилица“."""
+    plain, numbers = latin(text), evidence_numbers(text)
+    for name in names:
+        if name.isdigit():
+            if name not in numbers:
+                return False
+            continue
+        root = name.lower()
+        root = root[:-1] if len(root) > 5 and root[-1] in "аеиоуъюя" else root
+        if not re.search(rf"(?<![a-z0-9]){re.escape(latin(root))}[a-z]{{0,3}}(?![a-z0-9])", plain):
+            return False
+    return True
 
 
 def similar(left: str, right: str) -> float:

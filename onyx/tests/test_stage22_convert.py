@@ -158,10 +158,18 @@ def test_table_and_slides_to_pdf(settings: Settings) -> None:
     made = convert_file(settings, "w.xlsx", "pdf")
     pages = PdfReader(folder / made["path"]).pages
     # Всички колони са на една страница, а заглавията им се повтарят.
-    assert "стойност 0-11" in pages[0].extract_text() and "12Колона" in pages[-1].extract_text().replace(" ", "") and len(pages) <= 4
+    assert "стойност 0-11" in pages[0].extract_text() and "Колона 12" in pages[-1].extract_text() and 2 <= len(pages) <= 4
     deck = generate_presentation(settings, "Лазур", slides=[{"title": "Цена", "bullets": ["145 000 евро"]}])
     assert "145 000 евро" in _text(settings, convert_file(settings, deck["path"], "pdf")["path"])
     assert len(convert_file(settings, deck["path"], "png")["pages"]) == 2
+
+
+def test_amounts_from_csv_look_like_amounts(settings: Settings) -> None:
+    from openpyxl import load_workbook
+
+    (settings.onyx_workspace_dir / "i.csv").write_bytes("Имот;Цена;Година;Код\nДвустаен;145 000,50;2019;204123456\nТристаен;210000;2021;204123457\n".encode("cp1251"))
+    sheet = load_workbook(settings.onyx_workspace_dir / convert_file(settings, "i.csv", "xlsx")["path"]).active
+    assert sheet["B2"].value == 145000.5 and sheet["B3"].number_format == "#,##0.00" and sheet["C2"].number_format == sheet["D2"].number_format == "General"
 
 
 def test_text_and_markdown_come_out(settings: Settings) -> None:

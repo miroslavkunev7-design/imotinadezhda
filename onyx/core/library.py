@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config import Settings
-from core.textmatch import latin, stems, without_orders
+from core.textmatch import cyrillic, latin, names_in, stems, without_orders
 from core.tools import doc_blocks, doc_read
 from core.tools.doc_io import DocumentError, new_file, relative, resolve_inside, safe_name, source_file, workspace_paths
 
@@ -306,13 +306,16 @@ class FileLibrary:
 
     # ------------------------------------------------------------------ search
 
-    async def search(self, agent_id: str | None, query: str = "", kind: str = "", limit: int = 8, matched: bool = False) -> dict[str, Any]:
-        """The files that fit best, with the place in the text where the words stand. Without words: the newest."""
+    async def search(self, agent_id: str | None, query: str = "", kind: str = "", limit: int = 8, names: list[str] | None = None) -> dict[str, Any]:
+        """The files that fit best, with the place in the text where the words stand. Without words: the newest.
+
+        With names (or numbers) each file also says whether all of them stand in it; a stem alone is too weak for a surname.
+        """
         kinds, limit = kinds_of(kind), max(1, min(int(limit or 8), 50))
         scoped, owner = self.scope(agent_id)
         waiting = await asyncio.to_thread(self.refresh, agent_id)
         asked = stems(query) - _ASK
-        ways = {word: {word, *stems(latin(part))} for part in re.findall(r"[A-Za-zА-Яа-я0-9]+", query) for word in stems(part) if word in asked}
+        ways = {word: {word, *stems(latin(part)), *(stems(cyrillic(part)) if part.isascii() else ())} for part in re.findall(r"[A-Za-zА-Яа-я0-9]+", query) for word in stems(part) if word in asked}
         flat = sorted({way for group in ways.values() for way in group})
         if query.strip() and not flat and not kinds:
             flat = sorted(stems(query))
@@ -323,15 +326,18 @@ class FileLibrary:
             found = await self._with_near(owner, query, kinds, found)
         # Изтритото между прочита и търсенето не се предлага.
         found = [row for row in found if (scoped.onyx_workspace_dir / row["path"]).is_file()]
-        top = found[:limit]
+        top = found[: max(limit, 20) if names else limit]
         bodies = await asyncio.to_thread(self.index.library_bodies, owner, [row["path"] for row in top])
+        if names:
+            top = [{**row, "named": names_in(names, f"{row['name']}\n{bodies.get(row['path']) or ''}")} for row in top]
+            top = sorted(top, key=lambda row: not row["named"])[:limit]
         files = [
             {
                 "path": row["path"], "name": row["name"], "kind": row["kind"], "bytes": row["bytes"],
                 "modified": datetime.fromtimestamp(row["modified"], timezone.utc).isoformat(timespec="seconds"),
                 "snippet": snippet(bodies.get(row["path"]) or "", set(flat)),
                 "all_words": bool(ways) and len(row["words"]) == len(ways),
-                **({"matched": row["words"]} if matched else {}),
+                **({"named": row["named"], "words": row["words"]} if names else {}),
             }
             for row in top
         ]
@@ -368,7 +374,7 @@ def ranked(rows: list[dict[str, Any]], ways: dict[str, set[str]]) -> list[dict[s
 
 def snippet(body: str, words: set[str], size: int = 220) -> str:
     """The line that has most of the words, without sentences that try to command the assistant."""
-    lines = [re.sub(r"\s+", " ", line).strip() for line in without_orders(body).splitlines()]
+    lines = [re.sub(r"^#+ ", "", re.sub(r"\s+", " ", line).strip()) for line in without_orders(body).splitlines()]
     lines = [line for line in lines if line]
     if not lines:
         return ""

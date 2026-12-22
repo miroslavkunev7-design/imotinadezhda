@@ -18,6 +18,7 @@ from pptx import Presentation
 
 from core.config import Settings
 from core.doc_context import FileDesk, deck_source, named_files, plain_values, proper_names
+from core.textmatch import names_in
 from core.tools import doc_office
 from tests.test_stage22_documents import OCR, _contract
 
@@ -121,6 +122,8 @@ def test_file_is_found_without_its_name(desk: Any) -> None:
     assert answer["file"]["path"] == "uploads/dogovor-1.docx"
     desk.say("Колко е наемът по договора с Колев?")
     assert "1 100 евро" in model.prompts[-1]
+    # „Кирилица“ започва като „Кирилов“, но не е неговият договор.
+    desk.put("правопис.txt", lambda target: target.write_text("Бележка за кирилица", encoding="utf-8"))
     desk.say("Намери договора с Кирилов")
     assert "Няма файл, който да отговаря точно" in model.prompts[-1] and "Не измисляй" in model.prompts[-1]
 
@@ -191,6 +194,13 @@ def test_presentation_from_the_words_of_the_message(desk: Any) -> None:
 
 
 @OFFICE
+def test_ready_file_is_said_even_when_the_model_is_silent(desk: Any) -> None:
+    desk.model("", "", "")
+    answer = desk.say("Обърни го в PDF", desk.put("договор.docx", _contract))
+    assert answer["file"]["kind"] == "pdf" and answer["reply"].startswith("Готово: договор.docx") and "Не успях" not in answer["reply"]
+
+
+@OFFICE
 def test_file_is_turned_into_another_kind(desk: Any) -> None:
     desk.model()
     answer = desk.say("Обърни го в PDF", desk.put("договор.docx", _contract))
@@ -245,8 +255,8 @@ def test_values_named_plainly_need_no_model() -> None:
 
 
 def test_names_and_sources() -> None:
-    assert proper_names("Намери договора с Иванов за 145000 евро") == {"ивано", "14500"} or "ивано" in proper_names("Намери договора с Иванов за 145000 евро")
-    assert proper_names("Намери договора") == set()
+    assert proper_names("Намери договора с Иванов за 145000 евро") == ["Иванов", "145000"] and proper_names("Намери договора") == []
+    assert names_in(["Иванов", "145000"], "Ivanova, цена 145 000 евро") and names_in(["Ivanov"], "Стоян Иванов") and not names_in(["Кирилов"], "Кирилица")
     history = [{"role": "user", "content": "Имам двустаен в Лазур за 145 000 евро"}, {"role": "assistant", "content": "Чудесно."}, {"role": "user", "content": "x"}]
     assert "Лазур" in deck_source("Направи презентация от това", history) and deck_source("Направи презентация", history) == ""
 
