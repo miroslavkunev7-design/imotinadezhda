@@ -211,7 +211,8 @@ def _compute(expression: str) -> tuple[Decimal, bool]:
     except (Overflow, InvalidOperation) as exc:
         raise CalcError("числото е твърде голямо") from exc
     result = Decimal(value)
-    if not result.is_finite():
+    # От 28 цифри нагоре закръглянето излиза извън точността и би изхвърлило сурова грешка вместо българска причина.
+    if not result.is_finite() or result.adjusted() >= 28:
         raise CalcError("числото е твърде голямо")
     return result, isinstance(value, _Percent)
 

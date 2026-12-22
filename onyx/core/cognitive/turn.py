@@ -40,7 +40,7 @@ from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.skills import skills_prompt
 from core.domain.auto_import import analyze_listing, listing_context
-from core.domain.calc_intent import ask_block, calc_request, ready_block
+from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
@@ -523,18 +523,26 @@ class ChatEngine:
         return True
 
     async def _calculation(self, turn: Turn, emit: Emit) -> bool:
-        """A question about a sum: the formula runs here and the model only shows the lines, or asks for what is missing."""
-        asked = calc_request(turn.message)
-        if not asked or (turn.allowed and "calculate" not in turn.allowed):
+        """A question about a sum: the model reads it into JSON, the code checks it and runs the formula, the model only shows the lines.
+
+        The gate (a digit, a word about a sum, „?“ or an order) decides whether the model is asked at all; shut, nothing changes.
+        """
+        if not calc_gate(turn.message) or (turn.allowed and "calculate" not in turn.allowed):
+            return False
+        asked = await self._patiently(
+            read_calc_request(self.llm, turn.message, turn.decision.model, previous=turn.previous), emit, "Преглеждам числата"
+        )
+        if not asked:
             return False
         if asked.missing:
             # Въпросът остава отворен: проучването (напр. за сегашната лихва) все пак тръгва, моделът пита за липсващото.
             turn.blocks.append(ask_block(asked))
             return False
-        emit({"status": "Смятам"})
         result = await self.tools.run("calculate", {"operation": asked.operation, **asked.arguments}, agent_id=turn.agent_id or None)
         if not result.get("ok"):
             return False
+        # „Смятам“ се показва едва когато има сметка: отказ на инструмента не бива да обещава число.
+        emit({"status": "Смятам"})
         turn.tool_results.append(result)
         turn.blocks.append(ready_block(result["result"]))
         return True
