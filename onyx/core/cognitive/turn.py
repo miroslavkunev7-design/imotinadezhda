@@ -40,6 +40,7 @@ from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.skills import skills_prompt
 from core.domain.auto_import import analyze_listing, listing_context
+from core.domain.calc_intent import ask_block, calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
@@ -372,7 +373,7 @@ class ChatEngine:
                 log.exception("проверката след отговора не успя")
                 turn.researches.clear()
         if not turn.reply:
-            tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") == "calculate_car_import"]
+            tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") in {"calculate_car_import", "calculate"}]
             turn.reply = next(iter(tables), "") or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
         self._report(turn, emit)
@@ -445,7 +446,7 @@ class ChatEngine:
         urls = [match.rstrip(").,;!?»") for match in _URL.findall(turn.message)]
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
-        if urls or await self._import_cost(turn, emit):
+        if urls or await self._import_cost(turn, emit) or await self._calculation(turn, emit):
             return
         need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) else None
         if need and self._names_nobody(turn, need.query):
@@ -519,6 +520,22 @@ class ChatEngine:
             f"променяй. Покажи таблицата и кажи кои редове са ориентировъчни.\n{cost['table']}\n"
             + "\n".join(f"- {line}" for line in [*(cost.get("assumptions") or []), *(cost.get("warnings") or [])])
         )
+        return True
+
+    async def _calculation(self, turn: Turn, emit: Emit) -> bool:
+        """A question about a sum: the formula runs here and the model only shows the lines, or asks for what is missing."""
+        asked = calc_request(turn.message)
+        if not asked or (turn.allowed and "calculate" not in turn.allowed):
+            return False
+        if asked.missing:
+            turn.blocks.append(ask_block(asked))
+            return True
+        emit({"status": "Смятам"})
+        result = await self.tools.run("calculate", {"operation": asked.operation, **asked.arguments}, agent_id=turn.agent_id or None)
+        if not result.get("ok"):
+            return False
+        turn.tool_results.append(result)
+        turn.blocks.append(ready_block(result["result"]))
         return True
 
     # ------------------------------------------------------------------ research
