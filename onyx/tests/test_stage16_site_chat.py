@@ -32,6 +32,11 @@ CRM = {
 SEARCH = {"type": "function", "function": {"name": "web_search", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}}}}
 
 
+def called(name: str, arguments: dict) -> dict:
+    """What the local model writes when it wants a tool."""
+    return {"content": f"<tool_call>\n{json.dumps({'name': name, 'arguments': arguments}, ensure_ascii=False)}\n</tool_call>"}
+
+
 class Model:
     """Ollama as seen from the client: remembers what it got and answers from a list."""
 
@@ -42,8 +47,8 @@ class Model:
         self.pause = 0.0
         self.active = self.most = self.cancelled = 0
 
-    async def complete(self, messages, model=None, tools=None, options=None):
-        self.seen.append({"messages": messages, "model": model, "tools": tools, "options": options})
+    async def complete(self, messages, model=None, options=None):
+        self.seen.append({"messages": messages, "model": model, "options": options})
         self.active += 1
         self.most = max(self.most, self.active)
         try:
@@ -109,13 +114,15 @@ def test_default_key_is_never_accepted(site, settings) -> None:
 
 
 def test_tool_call_and_its_result_travel_both_ways(site) -> None:
-    model = Model({"content": "", "tool_calls": [{"function": {"name": "crm", "arguments": {"tool": "clients.search", "input_json": {"q": "Иванов"}}}}]})
+    model = Model(called("crm", {"tool": "clients.search", "input_json": {"q": "Иванов"}}))
     choice = ask(site(model), tools=[CRM]).json()["choices"][0]
     call = choice["message"]["tool_calls"][0]
     assert choice["finish_reason"] == "tool_calls" and choice["message"]["content"] is None
     assert call["type"] == "function" and call["id"]
     assert json.loads(call["function"]["arguments"]) == {"tool": "clients.search", "input_json": '{"q": "Иванов"}'}
-    assert model.seen[0]["tools"] == [CRM]
+    system = model.seen[0]["messages"][0]
+    assert system["role"] == "system" and system["content"].startswith("Ти си Тед.")
+    assert json.dumps(CRM, ensure_ascii=False) in system["content"] and len(model.seen[0]["messages"]) == 2
 
     follow = [
         {"role": "user", "content": "Намери Иванов"},
@@ -139,7 +146,7 @@ def test_wrong_names_and_calls_written_as_text_are_repaired() -> None:
 
 
 def test_unknown_tool_never_reaches_the_site(site) -> None:
-    reply = ask(site(Model({"content": "", "tool_calls": [{"function": {"name": "drop_table", "arguments": {}}}]})), tools=[CRM]).json()
+    reply = ask(site(Model(called("drop_table", {}))), tools=[CRM]).json()
     assert "tool_calls" not in reply["choices"][0]["message"] and reply["choices"][0]["message"]["content"]
 
 
@@ -148,7 +155,7 @@ def test_text_that_looks_like_a_call_stays_when_no_tools_are_offered(site) -> No
     assert ask(site(Model({"content": raw}))).json()["choices"][0]["message"]["content"] == raw
     model = Model({"content": "Добре."})
     ask(site(model), tools=[CRM], tool_choice="none")
-    assert model.seen[0]["tools"] == []
+    assert "<tools>" not in model.seen[0]["messages"][0]["content"]
 
 
 def test_too_long_prompt_is_refused_and_not_cut(site) -> None:
@@ -197,17 +204,33 @@ def test_nothing_is_stored(client, settings, monkeypatch, fake_db) -> None:
     assert client.get("/api/sessions", headers={"Authorization": "Bearer test-token"}).json() == before
 
 
-def test_client_sends_tools_to_ollama(settings, monkeypatch) -> None:
+def test_client_asks_ollama_without_streaming(settings, monkeypatch) -> None:
     sent: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         sent.append(json.loads(request.content))
-        return httpx.Response(200, json={"message": {"content": "", "tool_calls": []}})
+        return httpx.Response(200, json={"message": {"content": "Добре."}})
 
     original = httpx.AsyncClient
     monkeypatch.setattr("core.llm.httpx.AsyncClient", lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
-    asyncio.run(OllamaClient(settings).complete([{"role": "user", "content": "а"}], tools=[CRM], options={"temperature": 0.3}))
-    assert sent[0]["tools"] == [CRM] and sent[0]["stream"] is False and sent[0]["options"] == {"temperature": 0.3}
+    asyncio.run(OllamaClient(settings).complete([{"role": "user", "content": "а"}], options={"temperature": 0.3}))
+    # Given as `tools`, a call with a wrong name would vanish inside Ollama.
+    assert "tools" not in sent[0] and sent[0]["stream"] is False and sent[0]["options"] == {"temperature": 0.3}
+
+
+def test_a_wrong_or_broken_call_is_never_an_empty_answer(site) -> None:
+    inner = ask(site(Model(called("clients.search", {"q": "Иван Петров"}))), tools=[CRM]).json()["choices"][0]
+    assert json.loads(inner["message"]["tool_calls"][0]["function"]["arguments"])["tool"] == "clients.search"
+    unescaped = '<tool_call>\n{"name": "crm", "arguments": {"tool": "clients.search", "input_json": "{"q": "Иван"}"}}\n</tool_call>'
+    call = ask(site(Model({"content": unescaped})), tools=[CRM]).json()["choices"][0]["message"]["tool_calls"][0]
+    assert json.loads(call["function"]["arguments"])["input_json"] == '{"q": "Иван"}'
+    broken = ask(site(Model({"content": '<tool_call>\n{"name": "crm", "argu'})), tools=[CRM]).json()["choices"][0]
+    assert broken["finish_reason"] == "stop" and "tool_call" not in broken["message"]["content"]
+
+
+def test_two_calls_in_one_block_are_both_read() -> None:
+    block = '<tool_call>\n{"name": "a", "arguments": {"x": {"y": 1}}}\n{"name": "b", "arguments": {}}\n</tool_call>'
+    assert [call["name"] for call in calls_in_text(block)[1]] == ["a", "b"]
 
 
 # --------------------------------------------------------------------------- files

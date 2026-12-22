@@ -28,8 +28,23 @@ MODEL_NAME = "onyx-7.3"
 CHARS_PER_TOKEN = 2.6
 MAX_WAITING = 4
 MAX_BODY = 2_000_000
-_TAGGED = re.compile(r"<tool_call>\s*(\{.*?\})\s*(?:</tool_call>|$)", re.DOTALL)
+_TAGGED = re.compile(r"<tool_call>(.*?)(?:</tool_call>|(?=<tool_call>)|$)", re.DOTALL)
 _FENCED = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
+# The text Qwen2.5 is trained on.
+_TOOLS_HEAD = """# Tools
+
+You may call one or more functions to assist with the user query.
+
+You are provided with function signatures within <tools></tools> XML tags:
+<tools>
+"""
+_TOOLS_TAIL = """
+</tools>
+
+For each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:
+<tool_call>
+{"name": <function-name>, "arguments": <args-json-object>}
+</tool_call>"""
 
 
 class SiteChatRequest(BaseModel):
@@ -93,6 +108,17 @@ def model_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def with_tools(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The tools go in as text. Given to Ollama as `tools`, a call with a slightly wrong name disappears without a trace."""
+    if not tools:
+        return messages
+    signatures = "\n".join(json.dumps(item, ensure_ascii=False) for item in tools)
+    text = f"{_TOOLS_HEAD}{signatures}{_TOOLS_TAIL}"
+    if messages[0]["role"] == "system":
+        return [{**messages[0], "content": f"{messages[0]['content']}\n\n{text}"}, *messages[1:]]
+    return [{"role": "system", "content": text}, *messages]
+
+
 def estimated_tokens(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> int:
     size = sum(len(str(item.get("content") or "")) + 12 for item in messages)
     size += sum(len(json.dumps(item["tool_calls"], ensure_ascii=False)) for item in messages if item.get("tool_calls"))
@@ -144,18 +170,37 @@ def calls_in_text(content: str) -> tuple[str, list[dict[str, Any]]]:
     found: list[dict[str, Any]] = []
 
     def take(match: re.Match[str]) -> str:
-        call = _arguments(match.group(1))
-        if call.get("name") and ("arguments" in call or "parameters" in call):
-            found.append({"name": str(call["name"]), "arguments": call.get("arguments", call.get("parameters"))})
-            return ""
-        return match.group(0)
+        calls = _calls(match.group(1))
+        found.extend(calls)
+        # A broken call between the tags is never shown to the person.
+        return "" if calls or match.re is _TAGGED else match.group(0)
 
-    rest = _FENCED.sub(take, _TAGGED.sub(take, content))
-    if not found and content.strip().startswith("{") and content.strip().endswith("}"):
-        call = _arguments(content.strip())
-        if call.get("name") and ("arguments" in call or "parameters" in call):
-            return "", [{"name": str(call["name"]), "arguments": call.get("arguments", call.get("parameters"))}]
-    return rest.strip(), found
+    rest = _FENCED.sub(take, _TAGGED.sub(take, content)).strip()
+    if not found and rest.startswith("{") and rest.endswith("}"):
+        found = _calls(rest)
+        rest = "" if found else rest
+    return rest, found
+
+
+def _calls(text: str) -> list[dict[str, Any]]:
+    """Every {"name", "arguments"} object in the text; also when JSON inside JSON came without escaping."""
+    for version in (text, re.sub(r'\}"(?=\s*[,}])', "}", re.sub(r'(:\s*)"\{(?=\s*["}])', r"\1{", text))):
+        rows, at = [], version.find("{")
+        while at != -1:
+            try:
+                row, end = json.JSONDecoder().raw_decode(version, at)
+            except ValueError:
+                break
+            rows.append(row)
+            at = version.find("{", end)
+        calls = [
+            {"name": str(row["name"]), "arguments": row.get("arguments", row.get("parameters"))}
+            for row in rows
+            if isinstance(row, dict) and row.get("name") and ("arguments" in row or "parameters" in row)
+        ]
+        if calls:
+            return calls
+    return []
 
 
 # --------------------------------------------------------------------------- one answer
@@ -204,14 +249,14 @@ class SiteChat:
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         options = {"temperature": body.temperature, "num_predict": body.max_tokens}
         model = self.settings.onyx_site_model or None
-        data = await self.llm.complete(messages, model=model, tools=tools, options=options)
+        data = await self.llm.complete(with_tools(messages, tools), model=model, options=options)
         raw = data.get("message") or {}
         known = _tools_by_name(tools)
-        content, written = calls_in_text(str(raw.get("content") or "")) if known else (str(raw.get("content") or ""), [])
-        asked = [call.get("function") or {} for call in raw.get("tool_calls") or []] or written
+        written = str(raw.get("content") or "")
+        content, asked = calls_in_text(written) if known else (written, [])
         repaired = [repair_call(str(call.get("name") or ""), call.get("arguments"), known) for call in asked]
         calls = [call for call in repaired if call]
-        if asked and not calls and not content:
+        if known and written.strip() and not calls and not content:
             content = "Не успях да избера правилното действие. Кажи ми го с малко повече подробности."
         if CJK.search(content) and not cjk_wanted(messages):
             content = strip_cjk(content) if calls else await self._finish(messages, model, content)

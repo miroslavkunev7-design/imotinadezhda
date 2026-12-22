@@ -161,18 +161,15 @@ class OllamaClient:
         self,
         messages: list[dict[str, Any]],
         model: str | None = None,
-        tools: list[dict[str, Any]] | None = None,
         options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """One raw reply: text, tool calls and token counts, exactly as the local model gave them."""
+        """One raw reply: text and token counts, exactly as the local model gave them."""
         payload: dict[str, Any] = {
             "model": self.resolve_model(model),
             "messages": messages,
             "stream": False,
             "options": options or {},
         }
-        if tools:
-            payload["tools"] = tools
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(f"{self.base_url}/api/chat", json=payload)
             response.raise_for_status()
