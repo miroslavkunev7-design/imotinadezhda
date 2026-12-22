@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from core.config import Settings
+from core.textmatch import web_data
 from core.tools.code_sandbox import run_code_sandbox
 from core.tools.documents import edit_document, read_document, write_report
 from core.tools.images import edit_image, generate_image
@@ -24,6 +25,8 @@ from core.tools.web_search import web_search
 
 log = logging.getLogger("onyx.tools")
 
+# Инструментите, чийто резултат е написан от чужди хора.
+WEB_TOOLS = {"web_search", "web_browse", "browse_platform", "computer_navigate"}
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     "web_search": {
         "name": "web_search",
@@ -437,7 +440,7 @@ class ToolRegistry:
             call = ToolCall(agent, conversation_id, self.settings_for(agent))
             self.ensure_workspace(call.settings)
             payload = await asyncio.wait_for(self._dispatch(tool, args, call), timeout=timeout)
-            result = {"ok": True, "tool": tool, "result": payload}
+            result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in WEB_TOOLS else payload}
         except TimeoutError:
             result = {"ok": False, "tool": tool, "error": f"времето от {timeout} секунди изтече"}
         except Exception as exc:

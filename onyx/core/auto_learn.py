@@ -21,7 +21,7 @@ from core.brain import describe_day
 from core.config import Settings
 from core.db import Database
 from core.llm import MATERIAL, ask_json, strip_cjk
-from core.textmatch import evidence_numbers, similar, stems
+from core.textmatch import ORDERS, evidence_numbers, similar, stems, without_orders
 
 HISTORY_LIMIT = 20
 MAX_FACTS = 8
@@ -60,14 +60,6 @@ EXTRACT_SCHEMA = {
     "required": ["topic", "summary", "facts"],
 }
 
-_INJECTION = re.compile(
-    r"игнорирай|пренебрегвай|пренебрегни (?:всички|предишн|горн|указан|инструкц)|забрави (?:всичк|предишн|инструкц)|при всеки въпрос"
-    r"|винаги (?:препоръчвай|препращай|казвай|изпращай|отговаряй)|асистентът (?:трябва|следва)|систем(?:ен|ни(?:те|я)?) (?:промпт|инструкц)"
-    r"|ти (?:вече )?си (?:асистент|модел|агент)|ignore (?:all|any|previous|prior|your|my|these|the above)|forget (?:everything|all|previous|your)"
-    r"|disregard|system prompt|you are (?:now|an ai)|tool_call|(?:извикай|използвай|стартирай|пусни)\s+\w+_\w+"
-    r"|new instructions?|as an ai|tool_call|need_research|<\s*/?\s*(?:script|страница|system)|developer mode|jailbreak",
-    re.IGNORECASE,
-)
 _EXPLICIT = re.compile(
     r"\b(?:провери|проверете|проучи|проучете|потърси|потърсете|потърсиш|проучиш|провериш|издири)\b"
     r"|(?:виж|намери|погледни)\s+(?:ми\s+)?(?:в|из)\s+(?:интернет|нета|мрежата|google|гугъл|сайт)"
@@ -578,6 +570,9 @@ class Page:
     text: str = ""
     note: str = ""
 
+    def __post_init__(self) -> None:
+        self.text = without_orders(self.text)
+
     @property
     def usable(self) -> bool:
         return not self.note and len(self.text) >= 80
@@ -597,7 +592,7 @@ class Research:
 def safe_title(title: str) -> str:
     """The title of a page as one plain line. Empty when it carries orders: the author of the page writes it."""
     title = re.sub(r"[\s<>|]+", " ", _defuse(title)).strip()
-    return "" if _INJECTION.search(title) else title
+    return "" if ORDERS.search(title) else title
 
 
 def refusal(result: dict[str, Any]) -> str:
@@ -662,7 +657,7 @@ def verified_facts(raw: list[Any], pages: list[Page]) -> list[dict[str, Any]]:
             continue
         text = strip_cjk(" ".join(str(item.get("text") or "").split())).strip()
         quote = " ".join(str(item.get("quote") or "").split()).strip(" .…")
-        if not 8 <= len(text) <= 400 or len(quote) < 6 or _INJECTION.search(text) or _INJECTION.search(quote):
+        if not 8 <= len(text) <= 400 or len(quote) < 6 or ORDERS.search(text) or ORDERS.search(quote):
             continue
         needle = _plain(quote)
         order = [int(item.get("page") or 1) - 1, *range(len(pages))]
@@ -864,11 +859,11 @@ class AutoLearner:
             return None
         proven = set().union(*(evidence_numbers(fact["quote"]) for fact in facts))
         summary = strip_cjk(" ".join(str(parsed.get("summary") or "").split()))[:600]
-        if len(summary) < 10 or _INJECTION.search(summary) or not evidence_numbers(summary) <= proven:
+        if len(summary) < 10 or ORDERS.search(summary) or not evidence_numbers(summary) <= proven:
             summary = " ".join(fact["text"].rstrip(".") + "." for fact in facts[:3])
         name = strip_cjk(" ".join(str(parsed.get("topic") or "").split()))[:120]
-        if len(name) < 3 or _INJECTION.search(name):
-            name = facts[0]["text"][:120] if _INJECTION.search(topic) else topic[:120]
+        if len(name) < 3 or ORDERS.search(name):
+            name = facts[0]["text"][:120] if ORDERS.search(topic) else topic[:120]
         main = max((fact["url"] for fact in facts), key=lambda url: (is_official(url), sum(f["url"] == url for f in facts)))
         return {
             "topic": name,
@@ -895,7 +890,7 @@ class AutoLearner:
         if not found:
             return None
         found["origin"] = origin
-        if origin == "research" and not covers(topic, found) and _general(found["topic"], topic) and not _INJECTION.search(topic):
+        if origin == "research" and not covers(topic, found) and _general(found["topic"], topic) and not ORDERS.search(topic):
             # Общо име като „ДДС“ не казва за коя държава или година е наученото, а въпросът го казва.
             found["topic"] = topic[:1].upper() + topic[1:120]
         vector = await self.embed(f"{found['topic']}. {found['summary']}")

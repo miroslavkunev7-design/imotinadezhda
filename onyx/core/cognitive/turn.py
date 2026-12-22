@@ -44,12 +44,12 @@ from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
 from core.teachings import parse_teach_command, teachings_prompt
-from core.textmatch import evidence_numbers
+from core.textmatch import evidence_numbers, wrong_total
+from core.tools.registry import WEB_TOOLS
 
 log = logging.getLogger("onyx.turn")
 
 Emit = Callable[[dict[str, Any]], None]
-WEB_TOOLS = {"web_search", "web_browse", "browse_platform", "computer_navigate"}
 ROUTINE_BLOCKED = {"create_automation", "manage_automation"}
 BEAT_SECONDS = 12
 WARM_SECONDS = 10 * 60
@@ -753,6 +753,9 @@ class ChatEngine:
             loose = self._unproven(turn, reply)
             if loose:
                 reply += f"\n\nНепотвърдено от източниците: {', '.join(loose)}. Провери тези числа, преди да разчиташ на тях."
+        wrong = wrong_total(reply)
+        if wrong:
+            reply += f"\n\n**Проверка на сметката:** изброените суми правят общо {wrong[1]}, а не {wrong[0]}."
         if turn.refused and reply and turn.refused not in reply:
             reply += f"\n\n{turn.refused}"
         return reply
