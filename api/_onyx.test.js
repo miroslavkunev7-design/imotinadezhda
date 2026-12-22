@@ -233,6 +233,14 @@ test("the same call twice in one turn runs once; steps have a limit; a cut answe
   assert.match(toOnyx()[7].body.messages.slice(-1)[0].content, /^Спри с инструментите/);
 });
 
+test("a Bulgarian date reaches the calendar in the form it accepts; nothing else is touched", async () => {
+  const sent = [], guard = TURN.guard(async (c) => { sent.push(JSON.parse(c.args.input_json)); return { ok: true }; }, { actions: [] }), run = ([name, args]) => guard({ name, args });
+  for (const date of ["23.12.2026", "23.12.2026 г.", "2026-12-23"]) await run(crm("calendar.create", { type: "meeting", title: "Среща с Мария", date, from: "14:30" }));
+  for (const row of sent) assert.deepStrictEqual(row, { type: "meeting", title: "Среща с Мария", date: "2026-12-23", from: "14:30" });
+  await run(crm("calendar.list", { from: "1.1.2027", to: "31/01/2027" })); assert.deepStrictEqual(sent[3], { from: "2027-01-01", to: "2027-01-31" });
+  await run(crm("clients.add_note", { id: "c1", title: "23.12.2026", date: "45.13.2026" })); assert.deepStrictEqual(sent[4], { id: "c1", title: "23.12.2026", date: "45.13.2026" });
+});
+
 /* ================================================================ потвържденията */
 const Q = "Намерих го. Да изтрия ли клиента Иван Петров (Шумен)?";
 test("confirmation: only a real „да“ to the question asked just before", () => {

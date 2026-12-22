@@ -41,6 +41,18 @@ const ABOUT = [
 const DRAFT = /^(email\.send|telegram\.send|meta\.post|mcp\.call|automation\.run)$/;
 /* статусите на обектите в ново строителство са на английски; служителят ги казва така */
 const NC_STATUS = { free: ["свобод"], reserved: ["капар", "резерв"], sold: ["прода"] };
+/* Моделът понякога пише датата по български (23.12.2026 г.), а инструментите приемат само 2026-12-23. */
+const DATES = /(^|_)(date|from|to|start|end|due|until|day|birthday|deadline)(_|$)/i;
+function isoDates(input) {
+  let changed = false;
+  for (const [key, value] of Object.entries(input)) {
+    const m = typeof value === "string" && value.trim().match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:\s*г\.?)?$/);
+    if (!m || !DATES.test(key) || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) continue;
+    input[key] = m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"); changed = true;
+  }
+  return changed;
+}
+
 /* Обвива изпълнението на инструментите: последният въпрос и отговор решават дали confirm:true минава. */
 function guard(run, ctx, last, previous) {
   const seen = new Map(), drafts = new Set(), yes = confirmed(last, previous), q = questionOf(previous);
@@ -56,6 +68,7 @@ function guard(run, ctx, last, previous) {
     const tool = String(call.args.tool || "");
     let input = {}; try { input = JSON.parse(call.args.input_json || "{}") || {}; if (typeof input === "string") input = JSON.parse(input) || {}; } catch (e) { return timed(call); }
     if (typeof input !== "object") input = {};
+    if (isoDates(input)) call = { name: call.name, args: Object.assign({}, call.args, { input_json: JSON.stringify(input) }) };
     if (!READ.test(tool)) ctx.failed.set(tool, label(tool));
     if (input.confirm && input.confirm !== "false") {
       const about = ABOUT.find(([re]) => re.test(tool));
