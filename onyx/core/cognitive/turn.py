@@ -61,7 +61,7 @@ from core.llm import MATERIAL, cjk_wanted
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.memory.history_search import past_prompt, refers_to_past
-from core.memory.payload import compact, history_messages, result_text
+from core.memory.payload import compact, history_messages, proof_text
 from core.memory.preferences import KEYS as PREFERENCE_KEYS, preferences_prompt
 from core.memory.summary import summary_prompt
 from core.projects import project_rules
@@ -1189,7 +1189,7 @@ class ChatEngine:
                 *turn.blocks,
                 learned_prompt(turn.learned),
                 teachings_prompt(turn.teachings),
-                *(result_text(row) for row in turn.history),
+                *(proof_text(row) for row in turn.history),
                 self.memory.memory_context(turn.memories),
                 turn.message,
                 *_said(turn),

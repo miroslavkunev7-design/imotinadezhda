@@ -76,6 +76,12 @@ def result_text(row: dict[str, Any]) -> str:
     return str(payload.get("text") or "") if isinstance(payload, dict) else ""
 
 
+def proof_text(row: dict[str, Any]) -> str:
+    """The shown result as a proof for a number. What the model itself wrote in a card or a document proves nothing."""
+    payload = row.get("payload")
+    return "" if not isinstance(payload, dict) or {"canvas", "surface", "visual_card"} & payload.keys() else result_text(row)
+
+
 def history_messages(history: list[dict[str, Any]], room: int) -> tuple[list[dict[str, str]], int]:
     """The last messages that fit in `room` characters, oldest first, and how many rows of the history they come from.
 
