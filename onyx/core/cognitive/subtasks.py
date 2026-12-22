@@ -5,6 +5,9 @@ single-question path exactly as it was. Steps may depend on one another („afte
 
 The split runs synchronously in the event loop for every chat message, so it is linear in the text and gives up on a
 message longer than ``LONGEST``: one such message must never hold up everybody else's chat.
+
+Silence before a false alarm: a cut, a list number or a web check for one part happens only when the evidence is beyond
+doubt. Where two readings are possible nothing is done and the whole message goes to the model as before.
 """
 
 from __future__ import annotations
@@ -29,8 +32,9 @@ LONGEST = 4000
 _LEAST_STEMS = 2
 _SHORT = 70
 
-# „1) … 2) …“ или „1. … 2. …“: номер в началото или след интервал, скоба или точка, интервал.
-_ENUM = re.compile(r"(?:(?<=\s)|^)(\d{1,2})[).]\s+(?=\S)")
+# „1) … 2) …“ навсякъде след интервал; „1. … 2. …“ само в началото на текста или реда или след край на изречение:
+# „Етаж 1. Цена 85 000 €“ и „Вариант 1. Двустаен“ са номера в обикновен текст, не списък.
+_ENUM = re.compile(r"(?:(?<=\s)|^)(\d{1,2})\)\s+(?=\S)|(?:^\s*|(?<=[.!?:;])\s+|(?<=\n)\s*)(\d{1,2})\.\s+(?=\S)")
 _BULLET = re.compile(r"(?m)^[ \t]*[-•*][ \t]+(?=\S)")
 _QUESTION_END = re.compile(r"(?<=\?)[!.]*\s+(?=\S)")
 # Думите, с които човекът добавя втора молба към първата.
@@ -46,6 +50,22 @@ _LEAD = re.compile(
     r"|и\s+още\s+нещо|и\s+друго|също|и|а)\b[\s,:]*(?=\S)",
     re.IGNORECASE,
 )
+# Въпрос, който започва с „или“, е другият вариант на предишния въпрос, не втора молба.
+_OR = re.compile(r"^\s*или\b", re.IGNORECASE)
+# Молба се познава по въпросителна дума или повелителен глагол. Без такава дума парчето („А общинската такса?“,
+# „Той се колебае“) е опашка или увод към съседната молба: при две възможни четения не се реже.
+_ASK_WORD = re.compile(
+    r"\b(?:колко|как|какъв|каква|какво|какви|кой|коя|кое|кои|кога|къде|откъде|защо|дали|ли|нали|искам|искаме|трябва\s+(?:ми|ни)"
+    r"|каж(?:и|ете)|виж(?:те)?|провер(?:и|ете)|проуч(?:и|ете)|потърс(?:и|ете)|намер(?:и|ете)|направ(?:и|ете)|сметн(?:и|ете)"
+    r"|изчисл(?:и|ете)|пресметн(?:и|ете)|напиш(?:и|ете)|обясн(?:и|ете)|покаж(?:и|ете)|разкаж(?:и|ете)|дай(?:те)?"
+    r"|предлож(?:и|ете)|помогн(?:и|ете)|сравн(?:и|ете)|опиш(?:и|ете))\b",
+    re.IGNORECASE,
+)
+# Сума, процент, срок или квадратура с число: „85 000 €“, „2,9%“, „25 години“, „62 кв.м“. Част с такива числа носи
+# офертата на човека, не въпрос към света.
+_OWN_FIGURE = re.compile(r"\d\s*(?:%|€|\$|лв\.?|лева|евро|долар\w*|год(?:ини|\.)|кв\.?\s?м\b|м²|m2\b)", re.IGNORECASE)
+# Причините на research_need, при които проверката е извън съмнение.
+_SURE_REASONS = ("изрична молба за проверка", "точен факт за проверка")
 
 
 class PlanError(ValueError):
@@ -73,8 +93,10 @@ def split(message: str) -> list[str]:
 
 def _enumerated(text: str) -> list[str]:
     marks = list(_ENUM.finditer(text))
-    numbers = [int(mark.group(1)) for mark in marks]
-    if len(marks) < 2 or numbers != list(range(1, len(marks) + 1)):
+    numbers = [int(mark.group(1) or mark.group(2)) for mark in marks]
+    styles = {mark.group(1) is None for mark in marks}
+    # Един стил („1) 2)“ или „1. 2.“) и номерата поред: иначе числата са част от текста.
+    if len(marks) < 2 or len(styles) > 1 or numbers != list(range(1, len(marks) + 1)):
         return []
     parts = [text[mark.end() : (marks[index + 1].start() if index + 1 < len(marks) else len(text))] for index, mark in enumerate(marks)]
     return _with_lead(text[: marks[0].start()], parts)
@@ -100,17 +122,31 @@ def _with_lead(lead: str, parts: list[str]) -> list[str]:
 
 
 def _by_questions(text: str) -> list[str]:
-    """Sentences that end in a question mark are asks; a sentence without one belongs to the question next to it."""
+    """Sentences that end in a question mark and say what they ask are asks; any other sentence belongs to the ask next to it."""
     pieces: list[tuple[str, bool]] = []
     for sentence in _QUESTION_END.split(" ".join(text.split())):
         if not sentence.strip():
             continue
         cut = _by_joiners(sentence)
         if len(cut) > 1:
-            pieces.extend((piece, True) for piece in cut)
+            pieces.extend((piece, asks(piece)) for piece in cut)
         else:
-            pieces.append((sentence.strip(), "?" in sentence))
+            pieces.append((sentence.strip(), "?" in sentence and asks(sentence)))
     return _glued(pieces)
+
+
+def asks(text: str) -> bool:
+    """Whether the text asks for something on its own: a question word or a request verb. „А общинската такса?“ does not."""
+    return bool(_ASK_WORD.search(text or ""))
+
+
+def worth_checking(text: str, reason: str) -> bool:
+    """Whether one part of a message is read on the web: only when the need is beyond doubt.
+
+    An explicit request or a named fact always is. A question that carries the person's own figures („Лихвата е 2,9%
+    или 3,5%?“) is their offer, not a fact about the world: it is left to the model, which can still look it up itself.
+    """
+    return reason in _SURE_REASONS or not _OWN_FIGURE.search(text or "")
 
 
 def _by_joiners(sentence: str) -> list[str]:
@@ -148,8 +184,13 @@ def _glued(pieces: list[tuple[str, bool]]) -> list[str]:
     parts: list[str] = []
     lead = ""
     for text, ask in pieces:
-        if not ask:
-            lead = f"{lead} {text}".strip()
+        if not ask or (_OR.match(text) and parts):
+            # „Или да изчакам още месец?“ е вариант на предишния въпрос и остава с него.
+            if ask:
+                parts[-1] = " ".join(piece for piece in (parts[-1], lead, text) if piece)
+                lead = ""
+            else:
+                lead = f"{lead} {text}".strip()
             continue
         parts.append(f"{lead} {text}".strip())
         lead = ""
@@ -343,7 +384,7 @@ def make_plan(message: str) -> Plan | None:
 
 async def run_plan(
     plan: Plan,
-    work: Callable[[str], Awaitable[str]],
+    work: Callable[[Step], Awaitable[str]],
     emit: Callable[[dict[str, Any]], None],
     show: Callable[[bool], None],
 ) -> None:
@@ -356,7 +397,7 @@ async def run_plan(
         emit({"status": plan.progress(step)})
         show(False)
         try:
-            plan.finish(step, await work(step.text))
+            plan.finish(step, await work(step))
         except Exception:  # noqa: BLE001 - останалите части и общият отговор продължават
             log.exception("частта от въпроса не се подготви")
             plan.fail(step, "подготовката на тази част не успя")
@@ -410,4 +451,7 @@ def _shorten(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-__all__ = ["LONGEST", "MOST_PARTS", "STATUSES", "Plan", "PlanCard", "PlanError", "Step", "make_plan", "order", "research_note", "run_plan", "split"]
+__all__ = [
+    "LONGEST", "MOST_PARTS", "STATUSES", "Plan", "PlanCard", "PlanError", "Step", "asks", "make_plan", "order", "research_note",
+    "run_plan", "split", "worth_checking",
+]

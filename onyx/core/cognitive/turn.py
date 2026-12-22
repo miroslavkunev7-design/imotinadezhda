@@ -40,7 +40,7 @@ from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
-from core.cognitive.subtasks import PlanCard, make_plan, research_note, run_plan
+from core.cognitive.subtasks import PlanCard, make_plan, research_note, run_plan, worth_checking
 from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
@@ -506,8 +506,8 @@ class ChatEngine:
         turn.refused = f"Страницата не е отворена: {why}"
         turn.notes.append(f"Адрес {url}. {turn.refused} Не измисляй какво пише на нея.")
 
-    async def _import_cost(self, turn: Turn, emit: Emit, text: str = "") -> bool:
-        arguments = import_arguments(text or turn.message)
+    async def _import_cost(self, turn: Turn, emit: Emit, text: str = "", arguments: dict[str, Any] | None = None) -> bool:
+        arguments = arguments or import_arguments(text or turn.message)
         if not arguments or (turn.allowed and "calculate_car_import" not in turn.allowed):
             return False
         emit({"status": "Смятам вноса"})
@@ -530,6 +530,11 @@ class ChatEngine:
         plan = None if turn.routine or turn.untrusted else make_plan(turn.message)
         if not plan:
             return False
+        # Решава се преди да се покаже каквото и да е: без част, която има какво да се подготви, няма план, напредък
+        # „Част 1 от 2“ и карта, и съобщението върви по обичайния път като всяко друго.
+        needs = {step.id: self._part_need(turn, step.text) for step in plan.steps}
+        if not any(needs.values()):
+            return False
         card = PlanCard(getattr(self.tools, "visual_cards", None), str(turn.session_id or "") or None, turn.agent_id or None)
 
         def show(final: bool) -> None:
@@ -540,10 +545,9 @@ class ChatEngine:
                 turn.result["visual_card"] = shown
                 emit({"visual_card": shown})
 
-        await run_plan(plan, lambda text: self._gather_part(turn, text, emit), emit, show)
+        await run_plan(plan, lambda step: self._gather_part(turn, needs[step.id], emit), emit, show)
         if not plan.gathered:
-            # Разделянето не донесе нищо (ни сметка, ни проучване): обикновен разговор, който само прилича на
-            # няколко въпроса. Всичко остава както без план и съобщението върви по обичайния път.
+            # Подготовката не донесе нищо (сметката не се получи): всичко остава както без план.
             turn.result.pop("plan", None)
             return False
         turn.blocks.append(plan.prompt())
@@ -554,14 +558,27 @@ class ChatEngine:
         turn.result["route"] = "plan"
         return True
 
-    async def _gather_part(self, turn: Turn, text: str, emit: Emit) -> str:
-        """What one part needs before the answer: the import calculator or a web check. Returns a note on what came."""
-        if await self._import_cost(turn, emit, text):
-            return "готова сметка от калкулатора за внос"
-        need = research_need(text, turn.learned, turn.previous) if self.learner.enabled and turn.agent_id else None
-        if not need or not self._names_nobody(turn, need.query):
+    def _part_need(self, turn: Turn, text: str) -> tuple[str, Any] | None:
+        """What one part needs before the answer, decided without doing anything: („import“, arguments) for the
+        calculator, („research“, query) for a web check, None when the evidence is not beyond doubt."""
+        arguments = import_arguments(text)
+        if arguments and not (turn.allowed and "calculate_car_import" not in turn.allowed):
+            return "import", arguments
+        if not self.learner.enabled or not turn.agent_id:
+            return None
+        need = research_need(text, turn.learned, turn.previous)
+        if not need or not worth_checking(text, need.reason) or not self._names_nobody(turn, need.query):
+            return None
+        return "research", need.query
+
+    async def _gather_part(self, turn: Turn, need: tuple[str, Any] | None, emit: Emit) -> str:
+        """Does what ``_part_need`` decided for one part. Returns a note on what came, empty when nothing was needed."""
+        if not need:
             return ""
-        await self._research(turn, need.query, emit)
+        kind, payload = need
+        if kind == "import":
+            return "готова сметка от калкулатора за внос" if await self._import_cost(turn, emit, arguments=payload) else ""
+        await self._research(turn, payload, emit)
         return research_note(turn.researches[-1])
 
     # ------------------------------------------------------------------ research
