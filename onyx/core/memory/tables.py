@@ -207,6 +207,15 @@ class MemoryTables:
     def list_project_files(self, project_id: Any) -> list[dict[str, Any]]:
         return self._rows(f"SELECT {_FILE} FROM project_files WHERE project_id = %(id)s ORDER BY added_at, title", {"id": project_id})
 
+    def list_unread_files(self) -> list[dict[str, Any]]:
+        return self._rows(
+            """
+            SELECT f.id, f.project_id, f.path, f.title, p.agent_id
+            FROM project_files f JOIN projects p ON p.id = f.project_id WHERE f.state = 'reading' ORDER BY f.added_at
+            """,
+            {},
+        )
+
     def add_project_file(self, project_id: Any, path: str, title: str) -> dict[str, Any]:
         return self._row(
             f"""

@@ -9,6 +9,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from core.config import Settings
+from core.memory.manager import same_words
 from core.memory.markdown_sync import atomic_write, render_decisions, render_projects
 
 SLEEP_PROMPT = """Ти си нощният консолидатор на Onyx 7.3.
@@ -68,15 +69,19 @@ def parse_sleep_json(text: str) -> dict[str, Any]:
 
 
 class NightConsolidator:
-    def __init__(self, settings: Settings, db: Any, llm: Any, store: Any) -> None:
+    def __init__(self, settings: Settings, db: Any, llm: Any, store: Any, memory: Any = None) -> None:
         self.settings = settings
         self.db = db
         self.llm = llm
         self.store = store
+        self.memory = memory
 
     async def run(self, now: datetime | None = None) -> dict[str, Any]:
         current = now or datetime.now(timezone.utc)
         since = current - timedelta(hours=24)
+        if self.memory:
+            # Нощем има време и за разговорите: така и старите се намират по смисъл.
+            await self.memory.fill_vectors()
         messages = _recent(self.db, "list_recent_messages", since)
         memories = _recent(self.db, "list_recent_memories", since)
         merged = self._merge_duplicates(memories)
@@ -117,9 +122,12 @@ class NightConsolidator:
         }
 
     def _merge_duplicates(self, memories: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Only the same sentence of the same agent is a duplicate. Close vectors alone are not: „ап. 3“ and „ап. 4“ are close too."""
         merged: list[dict[str, Any]] = []
         removed: set[str] = set()
         for left, right, score in find_duplicate_pairs(memories):
+            if str(left.get("agent_id") or "") != str(right.get("agent_id") or "") or not same_words(str(left.get("content") or ""), str(right.get("content") or "")):
+                continue
             keep, drop = (left, right)
             if int(right.get("importance") or 0) > int(left.get("importance") or 0):
                 keep, drop = right, left

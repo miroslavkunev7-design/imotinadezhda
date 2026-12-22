@@ -41,6 +41,9 @@ from core.files import resolve_download, save_upload
 from core.llm import OllamaClient
 from core.memory.embeddings import EmbeddingClient
 from core.memory.manager import MemoryManager
+from core.memory.payload import shown_again
+from core.memory_api import memory_router
+from core.projects import Projects
 from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
@@ -56,7 +59,7 @@ from core.canvas import CanvasError, CanvasStore
 from core.connectors import ConnectorError, ConnectorStore
 from core.data_sync import SyncEngine, SyncError
 from core.plugins import PluginError, PluginStore
-from core.teachings import TeachingStore
+from core.teachings import TeachingStore, with_use
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
 from core.voice.stt import SpeechToText, VoiceError
@@ -73,6 +76,8 @@ class ChatRequest(BaseModel):
     depth: Literal["auto", "fast", "deep"] | None = None
     include_reasoning: bool = False
     agent_id: UUID | None = None
+    # Празен низ изважда разговора от проекта му.
+    project_id: UUID | Literal[""] | None = None
 
 
 class MemoryAddRequest(BaseModel):
@@ -457,6 +462,7 @@ def create_app(
     tools.connectors = connectors
     tools.sync = sync
     learner = AutoLearner(settings, LearnedStore(db), llm, embeddings, tools)
+    projects = Projects(db, memory.embed, files_of)
     engine = ChatEngine(
         settings=settings,
         db=db,
@@ -472,6 +478,7 @@ def create_app(
         learner=learner,
         watches=watches,
         notifications=automation_store,
+        projects=projects,
     )
     profiles = AgentProfiles(
         db=db,
@@ -494,7 +501,7 @@ def create_app(
     automation_engine.auction_reminder = remind_all_auctions
     stt = stt or SpeechToText(settings)
     tts = tts or TextToSpeech(settings)
-    consolidator = NightConsolidator(settings, db, llm, automation_store)
+    consolidator = NightConsolidator(settings, db, llm, automation_store, memory=memory)
     watchdog = Watchdog(settings, automation_store)
     automation_engine.sleep_runner = consolidator.run
     auth = AuthService(settings)
@@ -523,6 +530,9 @@ def create_app(
                 sync.restore_schedules([str(agent["id"]) for agent in agent_store.list_agents()] or [None])
         reaper = asyncio.create_task(close_idle_browsers())
         engine.background(engine.warm())
+        # Записаното, докато моделът за вграждане не е отговарял, и файлове, чието четене рестартът е прекъснал.
+        engine.background(memory.fill_vectors(("memories", "project_chunks")))
+        engine.background(projects.resume())
         try:
             yield
         finally:
@@ -1312,6 +1322,14 @@ def create_app(
         memory.sync_files()
         return {"ok": True, "deleted": True}
 
+    # Преди „/api/sessions/{session_id}“, иначе „search“ би се прочело като номер на разговор.
+    app.include_router(
+        memory_router(
+            require_auth, engine=engine, db=db, memory=memory, projects=projects,
+            need_agent=need_agent, main_agent=agent_store.get_default, files_for=files_for, jsonable=_jsonable,
+        )
+    )
+
     @app.get("/api/sessions", dependencies=[Depends(require_auth)])
     async def list_sessions(agent_id: str | None = None, limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
         agent = need_agent(agent_id) if agent_id else agent_store.get_default()
@@ -1344,7 +1362,7 @@ def create_app(
             "ok": True,
             "session": _jsonable(row),
             "busy": engine.busy(str(session_id)),
-            "messages": [_jsonable(item) for item in rows],
+            "messages": [_jsonable({**item, "payload": shown_again(item.get("payload"))}) for item in rows],
         }
 
     @app.patch("/api/sessions/{session_id}", dependencies=[Depends(require_auth)])
@@ -1554,7 +1572,7 @@ def create_app(
     @app.get("/api/agents/{agent_id}/teachings", dependencies=[Depends(require_auth)])
     async def list_agent_teachings(agent_id: str) -> dict[str, Any]:
         need_agent(agent_id)
-        return {"ok": True, "teachings": [_jsonable(row) for row in teachings.list_teachings(agent_id)]}
+        return {"ok": True, "teachings": [_jsonable(row) for row in with_use(teachings.list_teachings(agent_id))]}
 
     @app.post("/api/agents/{agent_id}/teachings", dependencies=[Depends(require_auth)])
     async def create_agent_teaching(agent_id: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -1883,6 +1901,7 @@ def create_app(
                     title=body.title,
                     include_reasoning=body.include_reasoning,
                     stream=body.stream,
+                    project_id=None if body.project_id is None else str(body.project_id),
                 )
             )
             if not body.stream:

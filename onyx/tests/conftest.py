@@ -277,6 +277,10 @@ class FakeDatabase:
     def list_project_files(self, project_id: Any) -> list[dict[str, Any]]:
         return [dict(row) for row in self.project_files if str(row["project_id"]) == str(project_id)]
 
+    def list_unread_files(self) -> list[dict[str, Any]]:
+        owners = {str(row["id"]): row["agent_id"] for row in self.projects}
+        return [{**row, "agent_id": owners[str(row["project_id"])]} for row in self.project_files if row["state"] == "reading"]
+
     def add_project_file(self, project_id: Any, path: str, title: str) -> dict[str, Any]:
         row = next((row for row in self.project_files if str(row["project_id"]) == str(project_id) and row["path"] == path), None)
         if not row:
