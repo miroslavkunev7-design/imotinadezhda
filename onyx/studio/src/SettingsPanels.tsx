@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Agent, api, forAgent, send } from "./api";
+import { Agent, api, bulgarian, forAgent, send } from "./api";
 import { Approval, loadApprovals, useApprovals } from "./approvals";
 import { speak, stopSpeech, unlockAudio, useSpeech } from "./audio";
-import { categoryLabel, count, formatDateTime, RISKS, skillLabel, toolHint, toolLabel } from "./format";
+import { categoryLabel, count, describeParam, formatDateTime, RISKS, skillLabel, toolHint, toolLabel, withToolLabels } from "./format";
 import { Icon } from "./icons";
 import { Confirm, Empty, ErrorNote, Labeled, Loading, Panel, PanelHead, Spinner, Tag, Toggle, useAction, useLoad } from "./ui";
 
@@ -14,34 +14,43 @@ async function readSettings(agent: Agent): Promise<Settings> {
   return (await api<{ settings?: Settings }>(settingsPath(agent))).settings || {};
 }
 
-function showValue(value: unknown): string {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return text.length > 400 ? `${text.slice(0, 400)}…` : text;
-}
+type Outcome = { good: boolean; text: string };
 
-function ApprovalCard({ item, agent }: { item: Approval; agent: Agent }) {
+function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent; onOutcome: (outcome: Outcome | null) => void }) {
   const { busy, error, run } = useAction();
   const decide = (decision: "approve" | "deny") =>
     run(decision, async () => {
-      const data = await send<{ result?: { ok?: boolean; error?: string } }>(`/api/approvals/${item.id}/${decision}`, "POST");
+      const data = await send<{ result?: { ok?: boolean; error?: string } }>(
+        forAgent(`/api/approvals/${item.id}/${decision}`, agent.id),
+        "POST",
+      );
+      // The card goes away with the list below, so what happened is told above it.
+      const name = `„${toolLabel(item.tool_name)}“`;
+      if (decision === "deny") onOutcome({ good: true, text: `${name} е отказано.` });
+      else if (data.result?.ok === false) {
+        const why = withToolLabels(bulgarian(data.result.error, "Сървърът не каза защо."));
+        onOutcome({ good: false, text: `${name} не успя. ${why}` });
+      } else onOutcome({ good: true, text: `${name} е изпълнено.` });
       await loadApprovals(agent.id);
-      if (decision === "approve" && data.result?.ok === false) throw new Error(data.result.error || "Действието не успя.");
     });
   return (
     <li className="rounded-xl bg-onyx-950 p-3 text-sm">
       <p className="font-medium">{toolLabel(item.tool_name)}</p>
       <p className="hint">
-        {item.reason}
+        {item.reason ? withToolLabels(item.reason) : null}
         {item.created_at ? ` · ${formatDateTime(item.created_at)}` : ""}
       </p>
       {Object.keys(item.arguments || {}).length ? (
         <dl className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-lg bg-onyx-900 p-2">
-          {Object.entries(item.arguments || {}).map(([key, value]) => (
-            <div key={key}>
-              <dt className="text-xs text-slate-400">{key}</dt>
-              <dd className="prose-text whitespace-pre-wrap">{showValue(value)}</dd>
-            </div>
-          ))}
+          {Object.entries(item.arguments || {}).map(([key, value]) => {
+            const { label, text } = describeParam(key, value);
+            return (
+              <div key={key}>
+                <dt className="text-xs text-slate-400">{label}</dt>
+                <dd className="prose-text whitespace-pre-wrap">{text}</dd>
+              </div>
+            );
+          })}
         </dl>
       ) : null}
       <ErrorNote message={error} className="mt-2" />
@@ -63,17 +72,37 @@ function Approvals({ agent }: { agent: Agent }) {
   useEffect(() => {
     void loadApprovals(agent.id);
   }, [agent.id]);
-  if (!items.length && !error) return <p className="hint">Няма действия, които чакат одобрение.</p>;
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const told = outcome ? (
+    outcome.good ? (
+      <p role="status" className="text-sm text-emerald-300">
+        {outcome.text}
+      </p>
+    ) : (
+      <ErrorNote message={outcome.text} onClose={() => setOutcome(null)} />
+    )
+  ) : null;
+  if (!items.length && !error) {
+    return (
+      <div className="space-y-2">
+        {told}
+        <p className="hint">Няма действия, които чакат одобрение.</p>
+      </div>
+    );
+  }
   return (
-    <section className="rounded-2xl border border-amber-300/30 bg-amber-400/10 p-3">
-      <h3 className="font-medium">{count(items.length, "действие чака", "действия чакат")} одобрение</h3>
-      <ErrorNote message={error} onRetry={() => void loadApprovals(agent.id)} className="mt-2" />
-      <ul className="mt-2 space-y-2">
-        {items.map((item) => (
-          <ApprovalCard key={item.id} item={item} agent={agent} />
-        ))}
-      </ul>
-    </section>
+    <div className="space-y-2">
+      {told}
+      <section className="rounded-2xl border border-amber-300/30 bg-amber-400/10 p-3">
+        <h3 className="font-medium">{count(items.length, "действие чака", "действия чакат")} одобрение</h3>
+        <ErrorNote message={error} onRetry={() => void loadApprovals(agent.id)} className="mt-2" />
+        <ul className="mt-2 space-y-2">
+          {items.map((item) => (
+            <ApprovalCard key={item.id} item={item} agent={agent} onOutcome={setOutcome} />
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
 
@@ -191,10 +220,10 @@ export function ToolsPanel({ agent }: { agent: Agent }) {
   );
 }
 
-type Skill = { slug: string; title?: string; path?: string };
+type Skill = { slug: string; title?: string; path?: string; installed?: boolean };
 
-/** Skills added on request live in their own folder; the built-in ones are single files. */
-const isAdded = (skill: Skill) => (skill.path || "").endsWith("SKILL.md");
+/** Skills made on request live in their own folder; the built-in ones are single files. */
+const isMade = (skill: Skill) => (skill.path || "").endsWith("SKILL.md");
 
 export function SkillsPanel({ agent }: { agent: Agent }) {
   const [removing, setRemoving] = useState<Skill | null>(null);
@@ -204,18 +233,21 @@ export function SkillsPanel({ agent }: { agent: Agent }) {
       api<{ skills?: Skill[] }>(forAgent("/api/skills", agent.id)),
       readSettings(agent),
     ]);
-    return { skills: own.skills || [], always: settings.skills || [] };
+    return { skills: own.skills || [], chosen: settings.skills || [] };
   }, [agent]);
   const list = useLoad(load);
-  const always = list.data?.always || [];
-  const added = (list.data?.skills || []).filter((skill) => isAdded(skill) && always.includes(skill.slug));
-  const builtIn = (list.data?.skills || []).filter((skill) => !added.includes(skill));
+  const rows = list.data?.skills || [];
+  const made = rows.filter(isMade);
+  const added = made.filter((skill) => skill.installed);
+  const available = made.filter((skill) => !skill.installed);
+  const builtIn = rows.filter((skill) => !isMade(skill));
 
   async function save(slug: string, on: boolean) {
-    const next = on ? [...always, slug] : always.filter((item) => item !== slug);
-    await send(settingsPath(agent), "PUT", { skills: next });
+    const others = (list.data?.chosen || []).filter((item) => item !== slug);
+    await send(settingsPath(agent), "PUT", { skills: on ? [...others, slug] : others });
     await list.reload();
   }
+
 
   return (
     <Panel>
@@ -223,7 +255,7 @@ export function SkillsPanel({ agent }: { agent: Agent }) {
       <ErrorNote message={error} onClose={() => setError("")} />
       <ErrorNote message={list.error} onRetry={() => void list.reload()} />
       {!list.data && list.loading ? <Loading /> : null}
-      {list.data && !list.data.skills.length ? <Empty title="Още няма добавени умения" /> : null}
+      {list.data && !rows.length ? <Empty title="Още няма добавени умения" /> : null}
       {added.length ? (
         <section>
           <h3 className="mb-2 font-medium">Добавени за този агент</h3>
@@ -245,6 +277,29 @@ export function SkillsPanel({ agent }: { agent: Agent }) {
           </ul>
         </section>
       ) : null}
+      {available.length ? (
+        <section>
+          <h3 className="font-medium">Можеш да добавиш</h3>
+          <p className="hint mb-2">Готови умения, които още не са добавени за {agent.name}.</p>
+          <ul className="space-y-2">
+            {available.map((skill) => (
+              <li key={skill.slug} className="row flex items-center gap-2 py-1">
+                <span className="prose-text min-w-0 flex-1 text-sm">{skillLabel(skill)}</span>
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => void run(skill.slug, () => save(skill.slug, true))}
+                  className="btn-soft"
+                  aria-label={`Добави умението „${skillLabel(skill)}“`}
+                >
+                  {busy === skill.slug ? <Spinner /> : <Icon name="plus" className="h-4 w-4" />}
+                  Добави
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {builtIn.length ? (
         <section>
           <h3 className="font-medium">Вградени</h3>
@@ -257,8 +312,8 @@ export function SkillsPanel({ agent }: { agent: Agent }) {
               <li key={skill.slug} className="rounded-xl bg-onyx-800 px-3 py-1">
                 <Toggle
                   label={skillLabel(skill)}
-                  hint={always.includes(skill.slug) ? "Във всеки разговор" : "Само по темата"}
-                  checked={always.includes(skill.slug)}
+                  hint={skill.installed ? "Във всеки разговор" : "Само по темата"}
+                  checked={Boolean(skill.installed)}
                   disabled={Boolean(busy)}
                   onChange={(on) => void run(skill.slug, () => save(skill.slug, on))}
                 />
@@ -277,7 +332,7 @@ export function SkillsPanel({ agent }: { agent: Agent }) {
             setRemoving(null);
           }}
         >
-          <p>{agent.name} няма да го ползва повече. Ако ти потрябва пак, поискай го в чата.</p>
+          <p>{agent.name} няма да го ползва повече. Можеш да го добавиш пак от този екран.</p>
         </Confirm>
       ) : null}
     </Panel>

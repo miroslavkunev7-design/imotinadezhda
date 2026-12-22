@@ -7,8 +7,9 @@ import { stopSpeech } from "./audio";
 import AutomationsPanel from "./AutomationsPanel";
 import { AgentAvatar, loadBranding } from "./branding";
 import { CallBar, useCall } from "./call";
-import { disconnectChats, forgetConversation, useBusyAgents } from "./chat";
+import { disconnectChats, forgetConversation } from "./chat";
 import ChatPanel from "./ChatPanel";
+import { useBusyAgents } from "./chatState";
 import ComputerPanel from "./ComputerPanel";
 import { roleText } from "./format";
 import { Icon } from "./icons";
@@ -18,7 +19,7 @@ import Login from "./Login";
 import MemoryPanel from "./MemoryPanel";
 import { resetStores } from "./store";
 import { CardsPanel, NoticesPanel, SystemPanel } from "./SystemPanels";
-import { ErrorNote, Loading, Modal } from "./ui";
+import { ErrorNote, Guard, Loading, Modal } from "./ui";
 import { useNewVersion } from "./updates";
 
 const SCREENS = [
@@ -33,6 +34,9 @@ const SCREENS = [
 ] as const;
 
 type Screen = (typeof SCREENS)[number]["id"];
+
+/** These screens are also sections of the settings, and read their rows only when they open. */
+const LISTS: ReadonlySet<Screen> = new Set<Screen>(["memory", "automations"]);
 
 const LAST_AGENT = "onyx-last-agent";
 
@@ -60,6 +64,8 @@ export default function App() {
   const [agentId, setAgentId] = useState(lastAgent);
   const [screen, setScreen] = useState<Screen>("chat");
   const [config, setConfig] = useState<ConfigSection | "">("");
+  /** Grows when the settings close: they may have changed what the screen under them shows. */
+  const [visit, setVisit] = useState(0);
   const [drawer, setDrawer] = useState(false);
   const [readAloud, setReadAloud] = useState(false);
   const activeTab = useRef<HTMLButtonElement>(null);
@@ -98,12 +104,15 @@ export default function App() {
     void loadBranding();
     start();
     setUnauthorizedHandler(() => {
+      // Behind the login there is no button to end the call or to stop the voice.
+      void hangUp();
+      stopSpeech();
       setNotice("Сесията изтече. Влез отново, разговорите ти са тук.");
       setConfig("");
       setDrawer(false);
       setAuth((current) => (current === "in" ? "out" : current));
     });
-  }, [start]);
+  }, [start, hangUp]);
 
   useEffect(() => {
     activeTab.current?.scrollIntoView({ block: "nearest", inline: "center" });
@@ -144,7 +153,16 @@ export default function App() {
   }
 
   async function logout() {
-    await send("/api/auth/logout", "POST").catch(() => undefined);
+    try {
+      await send("/api/auth/logout", "POST");
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 401) {
+        // Without the server the session stays open, and a reload would sign in again.
+        setDrawer(false);
+        setError(`Не излезе от профила. ${errorText(err)}`);
+        return;
+      }
+    }
     stopSpeech();
     void hangUp();
     disconnectChats();
@@ -250,25 +268,28 @@ export default function App() {
 
         <main className="min-h-0 flex-1">
           {screen === "chat" ? (
-            <ChatPanel
-              key={agent.id}
-              agent={agent}
-              readAloud={readAloud}
-              onReadAloud={setReadAloud}
-              callBusy={call.phase !== "idle"}
-              onCall={startCall}
-              onOpenLearned={() => show("learned")}
-              onOpenApprovals={() => setConfig("tools")}
-            />
+            <Guard key={agent.id}>
+              <ChatPanel
+                agent={agent}
+                readAloud={readAloud}
+                onReadAloud={setReadAloud}
+                callBusy={call.phase !== "idle"}
+                onCall={startCall}
+                onOpenLearned={() => show("learned")}
+                onOpenApprovals={() => setConfig("tools")}
+              />
+            </Guard>
           ) : (
-            <div key={`${agent.id}-${screen}`} className="h-full overflow-y-auto overflow-x-hidden overscroll-contain p-4 md:p-6">
-              {screen === "learned" ? <LearnedPanel agent={agent} /> : null}
-              {screen === "computer" ? <ComputerPanel agent={agent} /> : null}
-              {screen === "memory" ? <MemoryPanel agent={agent} /> : null}
-              {screen === "automations" ? <AutomationsPanel agent={agent} /> : null}
-              {screen === "cards" ? <CardsPanel agent={agent} /> : null}
-              {screen === "notices" ? <NoticesPanel agent={agent} /> : null}
-              {screen === "system" ? <SystemPanel /> : null}
+            <div key={`${agent.id}-${screen}-${LISTS.has(screen) ? visit : 0}`} className="h-full overflow-y-auto overflow-x-hidden overscroll-contain p-4 md:p-6">
+              <Guard>
+                {screen === "learned" ? <LearnedPanel agent={agent} /> : null}
+                {screen === "computer" ? <ComputerPanel agent={agent} onOpenLearned={() => show("learned")} /> : null}
+                {screen === "memory" ? <MemoryPanel agent={agent} /> : null}
+                {screen === "automations" ? <AutomationsPanel agent={agent} /> : null}
+                {screen === "cards" ? <CardsPanel agent={agent} /> : null}
+                {screen === "notices" ? <NoticesPanel agent={agent} /> : null}
+                {screen === "system" ? <SystemPanel /> : null}
+              </Guard>
               <div className="safe-bottom" />
             </div>
           )}
@@ -281,7 +302,10 @@ export default function App() {
           agent={agent}
           initialSection={config}
           callBusy={call.phase !== "idle"}
-          onClose={() => setConfig("")}
+          onClose={() => {
+            setConfig("");
+            setVisit((current) => current + 1);
+          }}
           onCall={startCall}
           onUpdated={updated}
           onOpenAgent={added}

@@ -25,6 +25,40 @@ export function formatDateTime(value: unknown): string {
   return `${formatDate(date)}, ${formatTime(date)} ч.`;
 }
 
+const WEEKDAYS = ["в неделя", "в понеделник", "във вторник", "в сряда", "в четвъртък", "в петък", "в събота"];
+
+const DAY = new Intl.DateTimeFormat("bg-BG", { day: "numeric", month: "long" });
+const DAY_OF_YEAR = new Intl.DateTimeFormat("bg-BG", { day: "numeric", month: "long", year: "numeric" });
+
+const daysBefore = (date: Date, today: Date) =>
+  Math.round(
+    (new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() -
+      new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()) /
+      864e5,
+  );
+
+/** „днес“, „вчера“, „във вторник“, „3 декември“: the day the way a person would say it. */
+export function dayWords(value: unknown): string {
+  const date = toDate(value);
+  if (!date) return "";
+  const today = new Date();
+  const days = daysBefore(date, today);
+  if (days <= 0) return "днес";
+  if (days === 1) return "вчера";
+  if (days < 7) return WEEKDAYS[date.getDay()];
+  return (date.getFullYear() === today.getFullYear() ? DAY : DAY_OF_YEAR).format(date);
+}
+
+export function agoWords(value: unknown): string {
+  const date = toDate(value);
+  if (!date) return "";
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
+  if (minutes < 1) return "току-що";
+  if (minutes < 60) return `преди ${count(minutes, "минута", "минути")}`;
+  const day = dayWords(date);
+  return day === "днес" || day === "вчера" ? `${day} в ${formatTime(date)} ч.` : day;
+}
+
 export function count(amount: number, one: string, many: string): string {
   return `${amount.toLocaleString("bg-BG")} ${amount === 1 ? one : many}`;
 }
@@ -70,7 +104,7 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   web_search: ["Търсене в интернет", "Търси през собствената търсачка на сървъра."],
   web_browse: ["Четене на уеб страница", "Отваря публична страница и чете текста и таблиците ѝ."],
   code_sandbox: ["Пускане на код в изолация", "Изпълнява кратък код без достъп до мрежата и до твоите файлове."],
-  documents: ["Четене на документи и отчети", "Чете PDF, Word и Excel и прави отчети."],
+  documents: ["Документи и отчети", "Чете PDF, Word и Excel и записва нови отчети."],
   edit_document: ["Редакция на документ", "Променя текст в качен документ."],
   translate_text: ["Превод на текст", "Превежда между български и други езици."],
   edit_text: ["Редакция на текст", "Поправя, скъсява или пренаписва текст."],
@@ -95,6 +129,118 @@ export function toolHint(name: string): string {
   return TOOLS[name]?.[1] || "";
 }
 
+/** The server names its tools inside some messages; a person reads their Bulgarian names. */
+export function withToolLabels(text: string): string {
+  return text.replace(/\b[a-z]+(?:_[a-z]+)*\b/g, (word) => (TOOLS[word] ? `„${TOOLS[word][0]}“` : word));
+}
+
+const PARAMS: Record<string, string> = {
+  action: "Действие",
+  angle: "Завъртане в градуси",
+  artifact_stem: "Документ",
+  auction_fee: "Такса на търга",
+  box: "Изрязване",
+  brightness: "Яркост",
+  buyer: "Купувач",
+  card_type: "Вид карта",
+  cell: "Клетка",
+  code: "Код",
+  contrast: "Контраст",
+  currency: "Валута",
+  description: "Описание",
+  document_path: "Документ",
+  filename: "Име на файла",
+  find: "Търси",
+  fmt: "Формат",
+  fuel: "Гориво",
+  height: "Височина",
+  id: "Номер",
+  image_filter: "Филтър",
+  insurance: "Застраховка",
+  instruction: "Указание",
+  kind: "Вид",
+  language: "Език",
+  merge_path: "Добави от файл",
+  mileage_km: "Пробег в км",
+  model: "Езиков модел",
+  new_vehicle: "Нов автомобил",
+  origin: "Държава",
+  output_name: "Име на готовия файл",
+  paragraph: "Абзац",
+  paragraphs: "Абзаци",
+  parts: "Части",
+  path: "Файл",
+  payload: "Съдържание",
+  platform: "Сайт",
+  power_kw: "Мощност в kW",
+  price: "Цена",
+  prompt: "Описание",
+  query: "Търсене",
+  repair: "Ремонт",
+  replace: "Замени с",
+  routine: "Автоматизация",
+  row: "Ред",
+  rows: "Редове",
+  shipping: "Транспорт",
+  slug: "Кратко име",
+  source_lang: "От език",
+  steps: "Стъпки",
+  target_lang: "На език",
+  target_language: "На език",
+  text: "Текст",
+  title: "Заглавие",
+  topic: "Тема",
+  url: "Адрес",
+  value: "Стойност",
+  vehicle_age_years: "Възраст в години",
+  width: "Ширина",
+  with_letterhead: "Фирмена шапка",
+};
+
+/** Fields with a fixed set of values. Free text is shown exactly as it is. */
+const FIXED = new Set(["action", "buyer", "fuel", "kind"]);
+
+const WORDS: Record<string, string> = {
+  read: "четене",
+  add_page: "нова страница",
+  add_paragraph: "нов абзац",
+  add_row: "нов ред",
+  merge: "сливане с друг файл",
+  replace: "замяна на текст",
+  update_cell: "промяна на клетка",
+  convert: "друг формат",
+  crop: "изрязване",
+  filter: "филтър",
+  text: "надпис",
+  watermark: "воден знак",
+  brightness: "яркост",
+  contrast: "контраст",
+  resize: "нов размер",
+  rotate: "завъртане",
+  write: "запис на нов файл",
+  run: "изпълнение",
+  pause: "пауза",
+  resume: "пускане",
+  delete: "изтриване",
+  list: "списък",
+  private: "частно лице",
+  company: "фирма",
+  petrol: "бензин",
+  diesel: "дизел",
+  hybrid: "хибрид",
+  electric: "електрически",
+  skill: "умение",
+  tool: "инструмент",
+};
+
+/** One argument of an action that waits for a permission: what it is and what it will be. */
+export function describeParam(name: string, value: unknown): { label: string; text: string } {
+  const label = PARAMS[name] || name.replace(/_/g, " ");
+  if (typeof value === "boolean") return { label, text: value ? "да" : "не" };
+  const text = typeof value === "string" ? (FIXED.has(name) && WORDS[value]) || value : (JSON.stringify(value) ?? "");
+  return { label, text: text.length > 400 ? `${text.slice(0, 400)}…` : text };
+}
+
 const CATEGORIES: Record<string, string> = {
   web: "Интернет",
   code: "Код",
@@ -108,6 +254,7 @@ const CATEGORIES: Record<string, string> = {
   learning: "Учене",
   auto: "Коли",
   domain: "Коли и имоти",
+  custom: "Други",
   other: "Други",
 };
 

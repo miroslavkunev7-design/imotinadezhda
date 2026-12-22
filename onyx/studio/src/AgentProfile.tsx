@@ -29,7 +29,7 @@ export default function AgentProfile({
   onDeleted: (agent: Agent) => void;
 }) {
   const [draft, setDraft] = useState(() => draftOf(agent));
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState("");
   const { busy, error, setError, run } = useAction();
   const original = draftOf(agent);
   const changed = (Object.keys(draft) as Array<keyof Draft>).filter((key) => draft[key] !== original[key]);
@@ -37,7 +37,7 @@ export default function AgentProfile({
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   function edit<K extends keyof Draft>(key: K, value: Draft[K]) {
-    setSaved(false);
+    setSaved("");
     setDraft((current) => ({ ...current, [key]: value }));
   }
 
@@ -49,10 +49,11 @@ export default function AgentProfile({
     }
     void run("save", async () => {
       const patch = Object.fromEntries(changed.map((key) => [key, typeof draft[key] === "string" ? draft[key].trim() : draft[key]]));
-      const data = await send<{ agent: Agent }>(`/api/agents/${agent.id}`, "PATCH", patch);
+      const data = await send<{ agent: Agent; note?: string }>(`/api/agents/${agent.id}`, "PATCH", patch);
       onUpdated(data.agent);
       setDraft(draftOf(data.agent));
-      setSaved(true);
+      // The server explains what happens to the files when the memory becomes separate or common.
+      setSaved(`Запазено. ${data.note || ""}`.trim());
     });
   }
 
@@ -126,7 +127,7 @@ export default function AgentProfile({
             Запази промените
           </button>
           <p role="status" className={`text-sm ${dirty ? "text-amber-200" : "text-emerald-300"}`}>
-            {dirty ? "Има незапазени промени." : saved ? "Запазено." : ""}
+            {dirty ? "Има незапазени промени." : saved}
           </p>
         </div>
       </form>

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useId, useMemo, useState } from "react";
 import { Agent } from "./api";
 import { confidence, count, domainOf, formatDate, safeUrl } from "./format";
 import { Icon } from "./icons";
@@ -90,7 +90,7 @@ function TeachingCard({ row, onDelete }: { row: Teaching; onDelete: () => void }
   );
 }
 
-function Teachings({ agent, state }: { agent: Agent; state: Learning }) {
+function Teachings({ agent, state, headingId }: { agent: Agent; state: Learning; headingId: string }) {
   const [topic, setTopic] = useState("");
   const [rule, setRule] = useState("");
   const [filter, setFilter] = useState("");
@@ -113,9 +113,9 @@ function Teachings({ agent, state }: { agent: Agent; state: Learning }) {
   }
 
   return (
-    <section aria-labelledby={`teachings-${agent.id}`} className="space-y-3">
+    <section aria-labelledby={headingId} className="space-y-3">
       <div>
-        <h3 id={`teachings-${agent.id}`} className="scroll-mt-4 text-lg font-semibold">
+        <h3 id={headingId} className="scroll-mt-4 text-lg font-semibold">
           Лични уроци (/teach)
         </h3>
         <p className="hint">Правила от теб. {agent.name} винаги ги спазва. Същата тема обновява стария урок.</p>
@@ -153,7 +153,7 @@ function Teachings({ agent, state }: { agent: Agent; state: Learning }) {
       </form>
 
       <ErrorNote message={state.teachingsError} onRetry={() => void loadTeachings(agent.id)} />
-      {rows && rows.length >= FILTER_FROM ? <Filter value={filter} onChange={setFilter} label="Търси в уроците" /> : null}
+      {rows && (filter || rows.length >= FILTER_FROM) ? <Filter value={filter} onChange={setFilter} label="Търси в уроците" /> : null}
       {!rows ? state.teachingsError ? null : <Loading /> : null}
       {rows && !rows.length ? (
         <Empty title="Още няма лични уроци">Запиши правило тук или напиши в чата „Искам да те науча на това: …“.</Empty>
@@ -295,7 +295,7 @@ function LearnedCard({ row, state, agentId, onDelete }: { row: Learned; state: L
   );
 }
 
-function FromResearch({ agent, state }: { agent: Agent; state: Learning }) {
+function FromResearch({ agent, state, headingId }: { agent: Agent; state: Learning; headingId: string }) {
   const [query, setQuery] = useState(state.research.running ? "" : state.research.query);
   const [filter, setFilter] = useState("");
   const [removing, setRemoving] = useState<Learned | null>(null);
@@ -319,9 +319,9 @@ function FromResearch({ agent, state }: { agent: Agent; state: Learning }) {
   }
 
   return (
-    <section aria-labelledby={`learned-${agent.id}`} className="space-y-3">
+    <section aria-labelledby={headingId} className="space-y-3">
       <div>
-        <h3 id={`learned-${agent.id}`} className="scroll-mt-4 text-lg font-semibold">
+        <h3 id={headingId} className="scroll-mt-4 text-lg font-semibold">
           Научено от проучвания
         </h3>
         <p className="hint">
@@ -380,7 +380,7 @@ function FromResearch({ agent, state }: { agent: Agent; state: Learning }) {
       </form>
 
       <ErrorNote message={state.learnedError} onRetry={() => void loadLearned(agent.id)} />
-      {rows && rows.length >= FILTER_FROM ? <Filter value={filter} onChange={setFilter} label="Търси в наученото" /> : null}
+      {rows && (filter || rows.length >= FILTER_FROM) ? <Filter value={filter} onChange={setFilter} label="Търси в наученото" /> : null}
       {!rows ? state.learnedError ? null : <Loading /> : null}
       {rows && !rows.length ? (
         <Empty title="Още няма научено от проучвания">
@@ -414,13 +414,22 @@ function FromResearch({ agent, state }: { agent: Agent; state: Learning }) {
 
 export default function LearnedPanel({ agent }: { agent: Agent }) {
   const state = useLearning(agent.id);
+  // The settings can show the same section over this screen.
+  const place = useId();
   useEffect(() => {
-    void loadTeachings(agent.id);
-    void loadLearned(agent.id);
+    const load = () => {
+      if (document.hidden) return;
+      void loadTeachings(agent.id);
+      void loadLearned(agent.id);
+    };
+    load();
+    // Something may have been learned while the phone slept.
+    document.addEventListener("visibilitychange", load);
+    return () => document.removeEventListener("visibilitychange", load);
   }, [agent.id]);
   const jumps = [
-    { id: `teachings-${agent.id}`, label: "Лични уроци", amount: state.teachings?.length },
-    { id: `learned-${agent.id}`, label: "От проучвания", amount: state.learned?.length },
+    { id: `${place}teachings`, label: "Лични уроци", amount: state.teachings?.length },
+    { id: `${place}learned`, label: "От проучвания", amount: state.learned?.length },
   ];
   return (
     <div className="mx-auto w-full max-w-6xl">
@@ -439,8 +448,8 @@ export default function LearnedPanel({ agent }: { agent: Agent }) {
         ))}
       </div>
       <div className="grid items-start gap-8 lg:grid-cols-2">
-        <Teachings agent={agent} state={state} />
-        <FromResearch agent={agent} state={state} />
+        <Teachings agent={agent} state={state} headingId={jumps[0].id} />
+        <FromResearch agent={agent} state={state} headingId={jumps[1].id} />
       </div>
     </div>
   );

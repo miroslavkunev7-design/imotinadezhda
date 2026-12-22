@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { Agent, api, forAgent, send } from "./api";
-import { replaceCard } from "./chat";
+import { Agent, api, bulgarian, forAgent, send } from "./api";
+import { replaceCard } from "./chatState";
 import { count, formatBytes, formatDateTime, Tone } from "./format";
 import { Icon } from "./icons";
 import { Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, Tag, useAction, useLoad } from "./ui";
@@ -177,7 +177,9 @@ export function NoticesPanel({ agent }: { agent: Agent }) {
                   {item.title}
                   {severity ? <Tag tone={severity.tone}>{severity.label}</Tag> : null}
                 </p>
-                <p className="prose-text mt-1 whitespace-pre-wrap text-sm text-slate-300">{item.body}</p>
+                <p className="prose-text mt-1 whitespace-pre-wrap text-sm text-slate-300">
+                  {item.severity === "critical" ? bulgarian(item.body, "Нещо на сървъра се повреди. Опитай пак след малко.") : item.body}
+                </p>
                 <p className="mt-1 text-xs text-slate-400">{formatDateTime(item.created_at)}</p>
               </div>
               {item.read ? null : (
@@ -186,7 +188,7 @@ export function NoticesPanel({ agent }: { agent: Agent }) {
                   disabled={busy === item.id}
                   onClick={() =>
                     run(item.id, async () => {
-                      await send(`/api/notifications/${item.id}/read`, "POST");
+                      await send(forAgent(`/api/notifications/${item.id}/read`, agent.id), "POST");
                       list.setData((current) => (current || []).map((row) => (row.id === item.id ? { ...row, read: true } : row)));
                     })
                   }
@@ -247,6 +249,7 @@ export function CardsPanel({ agent }: { agent: Agent }) {
         <VisualCard
           key={card.id}
           card={card}
+          agentId={agent.id}
           onChange={(next) => {
             list.setData((current) => (current || []).map((item) => (item.id === next.id ? next : item)));
             replaceCard(agent.id, next);

@@ -1,4 +1,4 @@
-import { api, errorText, send } from "./api";
+import { api, ApiError, errorText, send } from "./api";
 import { Tone } from "./format";
 import { createStore, useStore } from "./store";
 
@@ -47,6 +47,8 @@ export type Learning = {
   refreshing: Record<string, boolean>;
   notes: Record<string, Note>;
   research: { running: boolean; query: string; note: Note | null; sources: Source[] };
+  /** What was remembered from the page open in the agent's browser. */
+  page: { running: boolean; place: string; note: Note | null; found: Learned[] };
 };
 
 const BLANK: Learning = {
@@ -57,6 +59,7 @@ const BLANK: Learning = {
   refreshing: {},
   notes: {},
   research: { running: false, query: "", note: null, sources: [] },
+  page: { running: false, place: "", note: null, found: [] },
 };
 
 const store = createStore<Record<string, Learning>>({});
@@ -144,6 +147,34 @@ export async function refreshLearned(agentId: string, id: string) {
   });
 }
 
+/** The server goes on and saves what it finds, also when the phone loses the connection meanwhile. */
+const failure = (err: unknown): Note =>
+  err instanceof ApiError && err.unreachable
+    ? { text: "Връзката прекъсна, но работата продължава на сървъра. Ако има нещо сигурно, ще го видиш в „Научено“.", tone: "calm" }
+    : { text: errorText(err), tone: "bad" };
+
+export async function rememberPage(agentId: string, place: string) {
+  if (store.get()[agentId]?.page.running) return;
+  patch(agentId, () => ({ page: { running: true, place, note: null, found: [] } }));
+  let note: Note;
+  let found: Learned[] = [];
+  try {
+    const data = await send<{ learned?: Learned[]; message?: string }>(`/api/agents/${agentId}/learned/page`, "POST");
+    found = data.learned || [];
+    note = found.length
+      ? { text: data.message || "Записано с източник и дата.", tone: "good" }
+      : { text: `${data.message || "На страницата няма ясно потвърден факт."} Нищо не е записано.`, tone: "warn" };
+  } catch (err) {
+    note = failure(err);
+  }
+  patch(agentId, () => ({ page: { running: false, place, note, found } }));
+  await loadLearned(agentId);
+}
+
+export function dismissPage(agentId: string) {
+  patch(agentId, () => ({ page: BLANK.page }));
+}
+
 export async function research(agentId: string, query: string) {
   if (store.get()[agentId]?.research.running) return;
   patch(agentId, () => ({ research: { running: true, query, note: null, sources: [] } }));
@@ -163,7 +194,7 @@ export async function research(agentId: string, query: string) {
       : { text: data.message || "Не намерих нещо, което мога да потвърдя. Нищо не е записано.", tone: "warn" };
     if (!found) left = query;
   } catch (err) {
-    note = { text: errorText(err), tone: "bad" };
+    note = failure(err);
     left = query;
   }
   patch(agentId, () => ({ research: { running: false, query: left, note, sources } }));

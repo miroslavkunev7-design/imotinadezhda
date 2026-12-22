@@ -1,8 +1,9 @@
 import { memo, useState } from "react";
 import { Agent, errorText } from "./api";
 import { stopSpeech, unlockAudio, useSpeech } from "./audio";
-import { ChatLine, LearnedNote, replaceCard, speakLine } from "./chat";
-import { PdfCard, ProposalCard } from "./ChatCards";
+import { speakLine } from "./chat";
+import { FileCard, ProposalCard } from "./ChatCards";
+import { ChatLine, LearnedNote, replaceCard } from "./chatState";
 import { domainOf, safeUrl, toolLabel } from "./format";
 import { Icon } from "./icons";
 import { RichText } from "./RichText";
@@ -128,7 +129,7 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
     );
   }
   const finished = !line.pending;
-  const wide = line.card || line.pdfPath ? "w-full" : "w-fit";
+  const wide = line.card || line.files?.length ? "w-full" : "w-fit";
   return (
     <article aria-label={agent.name} className={`${wide} min-w-0 max-w-full rounded-2xl rounded-bl-md bg-onyx-800 px-4 py-3`}>
       {line.text ? <RichText text={line.text} /> : null}
@@ -138,13 +139,24 @@ export const ChatMessage = memo(function ChatMessage({ line, agent, canRetry, on
         </p>
       ) : null}
       {line.stopped ? <p className="hint mt-1">Спряно от теб.</p> : null}
+      {line.unanswered || (line.interrupted && !line.error) ? (
+        <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${line.text ? "mt-2" : ""}`}>
+          <p className="hint">{line.unanswered ? "Този въпрос остана без отговор." : "Отговорът прекъсна дотук."}</p>
+          {canRetry && line.question ? (
+            <button type="button" onClick={() => onRetry(line)} className="btn-soft">
+              <Icon name="refresh" className="h-4 w-4" />
+              Попитай пак
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <ErrorNote
         message={line.error || ""}
         onRetry={canRetry && line.question ? () => onRetry(line) : undefined}
         className={line.text ? "mt-2" : ""}
       />
-      {line.card ? <VisualCard card={line.card} onChange={(card) => replaceCard(agent.id, card)} /> : null}
-      {line.pdfPath ? <PdfCard line={line} agentId={agent.id} /> : null}
+      {line.card ? <VisualCard card={line.card} agentId={agent.id} onChange={(card) => replaceCard(agent.id, card)} /> : null}
+      {line.files?.map((file) => <FileCard key={file.name} file={file} line={line} agentId={agent.id} />)}
       {line.proposal ? <ProposalCard line={line} agentId={agent.id} onContinue={onContinue} /> : null}
       <Sources line={line} />
       {line.taught || line.learned?.length ? (

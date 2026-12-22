@@ -1,256 +1,155 @@
-import { Agent, errorText, send, streamChat, StreamEvent } from "./api";
+import { Agent, api, ApiError, bulgarian, errorText, forAgent, NO_VOICE, send, streamChat } from "./api";
 import { loadApprovals } from "./approvals";
-import { converse, playWav, speak } from "./audio";
-import { loadLearned, loadTeachings, Source } from "./learning";
-import { createStore, useStore } from "./store";
+import { converse, playWav, speak, stopSpeech } from "./audio";
+import { applyEvent, sourcesFrom } from "./chatEvents";
+import {
+  ChatFile,
+  ChatLine,
+  conversationOf,
+  dropConversation,
+  isOpened,
+  lineOf,
+  nextId,
+  patchConversation,
+  patchLine,
+} from "./chatState";
+import { withToolLabels } from "./format";
+import { mergeHistory } from "./history";
+import { loadLearned, loadTeachings } from "./learning";
+import {
+  deleteSession,
+  firstTitle,
+  forgetRememberedSessions,
+  forgetSession,
+  knownSessions,
+  loadSessions,
+  readMessages,
+  rememberedSession,
+  rememberSession,
+  SessionMessages,
+} from "./sessions";
 import type { VisualCardRecord } from "./VisualCard";
 
-export type SkillProposal = {
-  id: string;
-  kind: "skill" | "tool";
-  title: string;
-  description: string;
-  skill_markdown?: string | null;
-  tool_name?: string | null;
-};
+const POLL_MS = 3_000;
+const POLL_MAX_MS = 15_000;
+/** The server gives a sign of life every 12 seconds; a longer silence means a dead connection. */
+const SILENCE_MS = 45_000;
+const SILENCE_AFTER_WAKE_MS = 15_000;
+/** A spoken question and the learning after an answer are silent by nature. */
+const SILENCE_QUIET_MS = 5 * 60_000;
+/** After waking up the words waiting in the network get this long to come through. */
+const GRACE_MS = 2_500;
+/** A recording is first turned into text, and only then the server creates the message. */
+const VOICE_PATIENCE_MS = 90_000;
+/** Stopping is quick; when it is not, the words are read back later. */
+const STOP_MS = 600;
+const STOP_TRIES = 8;
+const WARM_EVERY_MS = 10 * 60_000;
+const KEEP_CONVERSATIONS = 12;
 
-export type LearnedNote = { id?: string; topic: string; action?: "new" | "updated" | "confirmed" };
+const WRITING = "Още работя по отговора";
+const OFFLINE = "Няма връзка. Ще продължа, щом се върне";
 
-export type ChatLine = {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  pending?: boolean;
-  status?: string;
-  error?: string;
-  stopped?: boolean;
-  /** The message that led to this answer, so a failed one can be sent again. */
-  question?: string;
-  reasoning?: Record<string, unknown>;
-  tools?: string[];
-  sources?: Source[];
-  learned?: LearnedNote[];
-  pdfPath?: string;
-  pdfVersion?: number;
-  letterhead?: boolean;
-  proposal?: SkillProposal;
-  proposalState?: "pending" | "declined" | "installed";
-  card?: VisualCardRecord;
-  taught?: boolean;
-};
-
-export type Conversation = {
-  lines: ChatLine[];
+type Running = {
+  controller: AbortController;
   sessionId: string | null;
-  busy: boolean;
-  draft: string;
-  attachment: string;
-  /** Empty means "as set in the agent's profile". */
-  mode: string;
-  depth: string;
+  /** The answer comes at once, without signs of life before it. */
+  voice: boolean;
+  /** The server has confirmed that the question arrived. */
+  reached: boolean;
+  lastEvent: number;
+  settled: boolean;
+  stopAsked: boolean;
+  /** The person opened another conversation. The server finishes this one on its own. */
+  left: boolean;
+  /** The connection fell silent and was given up; the messages are read from the server instead. */
+  lost: boolean;
+  wake: () => void;
 };
 
-const BLANK: Conversation = {
-  lines: [],
-  sessionId: null,
-  busy: false,
-  draft: "",
-  attachment: "",
-  mode: "",
-  depth: "",
-};
-
-const store = createStore<Record<string, Conversation>>({});
-/** The server finishes an answer even when the connection drops, so stopping needs its session id too. */
-type Running = { controller: AbortController; sessionId: string | null; stopAsked: boolean };
+/** What was sent, so it can be found on the server after a lost connection. */
+type Sent = { text: string; voice: boolean; at: number; known: Set<string> | null };
+type OnAnswer = (text: string, lineId: string) => void;
 
 const running = new Map<string, Running>();
-let counter = 0;
+/** Sources and cards of conversations opened since the page was loaded; the server keeps only the words. */
+const kept = new Map<string, ChatLine[]>();
+const warmed = new Map<string, number>();
 
-const nextId = () => `line-${++counter}`;
-
-export function useConversation(agentId: string): Conversation {
-  return useStore(store, (state) => state[agentId] || BLANK);
-}
-
-/** One string, so the list only changes when some agent starts or finishes, not on every word. */
-export function useBusyAgents(): string[] {
-  const ids = useStore(store, (state) =>
-    Object.keys(state)
-      .filter((id) => state[id].busy)
-      .join(","),
-  );
-  return ids ? ids.split(",") : [];
-}
-
-export function patchConversation(agentId: string, change: Partial<Conversation>) {
-  store.set((state) => ({ ...state, [agentId]: { ...(state[agentId] || BLANK), ...change } }));
-}
-
-export function patchLine(agentId: string, lineId: string, change: (line: ChatLine) => Partial<ChatLine>) {
-  store.set((state) => {
-    const current = state[agentId];
-    if (!current?.lines.some((line) => line.id === lineId)) return state;
-    const lines = current.lines.map((line) => (line.id === lineId ? { ...line, ...change(line) } : line));
-    return { ...state, [agentId]: { ...current, lines } };
-  });
-}
-
-export function replaceCard(agentId: string, card: VisualCardRecord) {
-  store.set((state) => {
-    const current = state[agentId];
-    if (!current?.lines.some((line) => line.card?.id === card.id)) return state;
-    const lines = current.lines.map((line) => (line.card?.id === card.id ? { ...line, card } : line));
-    return { ...state, [agentId]: { ...current, lines } };
-  });
-}
-
-export function newConversation(agentId: string) {
-  cutLoose(agentId);
-  const { mode, depth } = store.get()[agentId] || BLANK;
-  store.set((state) => ({ ...state, [agentId]: { ...BLANK, mode, depth } }));
-}
-
-export function forgetConversation(agentId: string) {
-  cutLoose(agentId);
-  store.set(({ [agentId]: _gone, ...rest }) => rest);
-}
-
-function stopOnServer(sessionId: string) {
-  return send("/api/chat/stop", "POST", { session_id: sessionId }).catch(() => undefined);
-}
-
-export function stopAnswer(agentId: string) {
+const isActive = (agentId: string) => {
   const current = running.get(agentId);
-  if (!current || current.stopAsked) return;
-  current.stopAsked = true;
-  // In a brand new conversation the id is still on its way; the stream stops as soon as it arrives.
-  if (!current.sessionId) return;
-  void stopOnServer(current.sessionId);
-  current.controller.abort();
+  return Boolean(current && !current.settled);
+};
+
+function begin(agentId: string, sessionId: string | null, voice = false): Running {
+  const mine: Running = {
+    controller: new AbortController(),
+    sessionId,
+    voice,
+    reached: false,
+    lastEvent: Date.now(),
+    settled: false,
+    stopAsked: false,
+    left: false,
+    lost: false,
+    wake: () => undefined,
+  };
+  running.set(agentId, mine);
+  return mine;
 }
 
-/** After signing out nothing may write into the emptied stores. The answers stay saved on the server. */
-export function disconnectChats() {
-  running.forEach((item) => item.controller.abort());
-  running.clear();
+function adopt(agentId: string, sessionId: string) {
+  if (conversationOf(agentId).sessionId === sessionId) return;
+  patchConversation(agentId, { sessionId });
+  rememberSession(agentId, sessionId);
 }
 
-/** Late events of the old answer must not reach the new conversation. */
-function cutLoose(agentId: string) {
-  stopAnswer(agentId);
-  running.delete(agentId);
+const stopOnServer = (sessionId: string) => send("/api/chat/stop", "POST", { session_id: sessionId });
+
+/** Ends the answer on the screen exactly once. */
+function settle(agentId: string, mine: Running, answerId: string, change: Partial<ChatLine> = {}, onAnswer?: OnAnswer) {
+  if (mine.settled) return;
+  mine.settled = true;
+  patchLine(agentId, answerId, (line) => {
+    const next = { ...line, ...change };
+    // "Готово" without a single word is still a failed answer; never leave an empty bubble.
+    const shown = next.text.trim() || next.error || next.stopped || next.card || next.proposal || next.files?.length;
+    return { ...change, pending: false, status: undefined, ...(shown ? {} : { error: "Не дойде отговор. Опитай пак." }) };
+  });
+  if (running.get(agentId) !== mine) return;
+  patchConversation(agentId, { busy: false });
+  const line = lineOf(agentId, answerId);
+  if (line?.text && !line.error && !line.stopped) onAnswer?.(line.text, answerId);
+  // The answer may be asking for a permission, and the learning after it can go on for a minute.
+  void loadApprovals(agentId);
+  // From here on the messages carry their ids from the database.
+  void sync(agentId).catch(() => undefined);
+  void loadSessions(agentId).catch(() => undefined);
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
+// --- sending
 
-function toolNames(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const names = value.map((item) => (typeof item === "string" ? item : String(asRecord(item)?.tool || asRecord(item)?.name || "")));
-  return [...new Set(names.filter(Boolean))];
-}
-
-function pdfFrom(...lists: unknown[]): Pick<ChatLine, "pdfPath" | "letterhead"> | undefined {
-  for (const list of lists) {
-    if (!Array.isArray(list)) continue;
-    for (const item of list) {
-      const row = asRecord(item);
-      const result = asRecord(row?.result) || row;
-      const path = result?.pdf_path;
-      if (typeof path === "string" && path.toLowerCase().endsWith(".pdf")) {
-        return { pdfPath: path, letterhead: Boolean(result?.with_letterhead) };
-      }
-    }
-  }
-  return undefined;
-}
-
-function sourcesFrom(value: unknown): Source[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  return value.map(asRecord).flatMap((row) => (row?.url ? [{ url: String(row.url), title: String(row.title || "") }] : []));
-}
-
-function learnedFrom(value: unknown): LearnedNote[] | undefined {
-  if (!Array.isArray(value) || !value.length) return undefined;
-  return value.map(asRecord).flatMap((row) =>
-    row?.topic || row?.summary
-      ? [{ id: String(row.id || ""), topic: String(row.topic || row.summary), action: row.action as LearnedNote["action"] }]
-      : [],
-  );
-}
-
-function applyEvent(line: ChatLine, event: StreamEvent): Partial<ChatLine> {
-  const change: Partial<ChatLine> = {};
-  if (typeof event.status === "string") change.status = event.status;
-  if (typeof event.reply === "string") change.text = event.reply;
-  if (typeof event.replace === "string") change.text = event.replace;
-  if (typeof event.token === "string") change.text = (change.text ?? line.text) + event.token;
-  const reasoning = asRecord(event.reasoning);
-  if (reasoning) change.reasoning = reasoning;
-  const tools = toolNames(event.tools_used);
-  if (tools) change.tools = tools;
-  // tools_used may carry only names; the full results are then in reasoning.tools.
-  Object.assign(change, pdfFrom(event.tools_used, reasoning?.tools));
-  const sources = sourcesFrom(event.sources);
-  if (sources) change.sources = sources;
-  const learned = learnedFrom(event.learned);
-  if (learned) change.learned = learned;
-  const proposal = asRecord(event.skill_proposal);
-  if (proposal?.id) {
-    change.proposal = proposal as unknown as SkillProposal;
-    change.proposalState = "pending";
-  }
-  const card = asRecord(event.visual_card);
-  if (card?.id) change.card = card as unknown as VisualCardRecord;
-  if (event.badge || event.teaching) change.taught = true;
-  if (event.stopped) change.stopped = true;
-  if (typeof event.error === "string" && event.error) change.error = event.error;
-  return change;
-}
-
-export function fileName(path: string): string {
-  return path.split("/").pop() || path;
-}
-
-export type SendOptions = { agent: Agent; text: string; onAnswer?: (text: string, lineId: string) => void };
+export type SendOptions = { agent: Agent; text: string; onAnswer?: OnAnswer };
 
 export async function sendMessage({ agent, text, onAnswer }: SendOptions) {
   const agentId = agent.id;
-  const before = store.get()[agentId] || BLANK;
+  const before = conversationOf(agentId);
   const message = text.trim();
   if (!message || before.busy) return;
   const answerId = nextId();
-  const controller = new AbortController();
-  const mine: Running = { controller, sessionId: before.sessionId, stopAsked: false };
-  running.set(agentId, mine);
+  const mine = begin(agentId, before.sessionId);
+  const sent: Sent = { text: message, voice: false, at: Date.now(), known: knownSessions(agentId) };
+  const at = new Date().toISOString();
   patchConversation(agentId, {
     busy: true,
+    loadError: "",
     lines: [
       ...before.lines,
-      { id: nextId(), role: "user", text: message },
-      { id: answerId, role: "assistant", text: "", pending: true, question: message },
+      { id: nextId(), role: "user", text: message, at },
+      { id: answerId, role: "assistant", text: "", at, pending: true, question: message },
     ],
   });
-
-  let settled = false;
   const isMine = () => running.get(agentId) === mine;
-  const lineNow = () => store.get()[agentId]?.lines.find((line) => line.id === answerId);
-  const settle = () => {
-    if (settled) return;
-    settled = true;
-    const line = lineNow();
-    // "Готово" without a single word is still a failed answer; never leave an empty bubble.
-    const empty = line && !line.text.trim() && !line.error && !line.stopped && !line.card && !line.proposal;
-    patchLine(agentId, answerId, () => ({
-      pending: false,
-      status: undefined,
-      ...(empty ? { error: "Не дойде отговор. Опитай пак." } : {}),
-    }));
-    if (isMine()) patchConversation(agentId, { busy: false });
-    if (line?.text && !line.error) onAnswer?.(line.text, answerId);
-  };
 
   try {
     await streamChat(
@@ -263,120 +162,464 @@ export async function sendMessage({ agent, text, onAnswer }: SendOptions) {
         include_reasoning: true,
       },
       (event) => {
+        mine.lastEvent = Date.now();
         if (typeof event.session_id === "string") {
           mine.sessionId = event.session_id;
-          if (isMine()) patchConversation(agentId, { sessionId: event.session_id });
-          if (mine.stopAsked && !controller.signal.aborted) {
-            void stopOnServer(event.session_id);
-            controller.abort();
-          }
+          if (!mine.reached && !before.sessionId) void loadSessions(agentId).catch(() => undefined);
+          mine.reached = true;
+          if (isMine()) adopt(agentId, event.session_id);
+          if (mine.stopAsked) stopNow(agentId, mine);
+          else if (mine.left) mine.controller.abort();
         }
+        if (mine.left) return;
         patchLine(agentId, answerId, (line) => applyEvent(line, event));
-        if (event.answer_done || event.done || event.error || event.stopped) settle();
+        if (event.answer_done || event.done || event.error || event.stopped) settle(agentId, mine, answerId, {}, onAnswer);
         if (Array.isArray(event.learned) && event.learned.length) void loadLearned(agentId);
         if (event.teaching || event.badge) void loadTeachings(agentId);
       },
-      controller.signal,
+      mine.controller.signal,
     );
-    if (!settled) {
-      if (lineNow()?.text) patchLine(agentId, answerId, () => ({ error: "Връзката прекъсна и отговорът може да не е пълен." }));
-      settle();
-    }
+    if (!mine.settled && isMine()) await follow(agentId, mine, answerId, sent, onAnswer);
   } catch (err) {
     // After answer_done the text is complete; losing the connection then costs the user nothing.
-    if (!settled) {
-      const stopped = controller.signal.aborted;
-      patchLine(agentId, answerId, () => (stopped ? { stopped: true, error: "" } : { error: errorText(err, "Чатът прекъсна.") }));
-      settled = true;
-      patchLine(agentId, answerId, () => ({ pending: false, status: undefined }));
-      if (isMine()) patchConversation(agentId, { busy: false });
+    if (!mine.settled && isMine()) {
+      if (mine.stopAsked) settle(agentId, mine, answerId, { stopped: true, error: "" });
+      else if (connectionLost(err)) await follow(agentId, mine, answerId, sent, onAnswer);
+      else {
+        if (before.sessionId && err instanceof ApiError && err.status === 404) lostSession(agentId, before.sessionId);
+        settle(agentId, mine, answerId, { error: errorText(err, "Чатът прекъсна.") });
+      }
     }
   } finally {
     // After the answer the line may still show that the new facts are being saved.
     patchLine(agentId, answerId, () => ({ status: undefined }));
-    if (isMine()) {
-      running.delete(agentId);
-      void loadApprovals(agentId);
-    }
+    end(agentId, mine);
   }
 }
 
-/** Removes the failed pair and sends the same words again. */
-export async function retryLine(options: Omit<SendOptions, "text">, line: ChatLine) {
-  const sessionId = store.get()[options.agent.id]?.sessionId;
-  // A lost connection does not stop the server; two answers to one question would slow each other down.
-  if (sessionId) await stopOnServer(sessionId);
-  const current = store.get()[options.agent.id];
-  if (!current || current.busy || !line.question) return;
-  const index = current.lines.findIndex((item) => item.id === line.id);
-  patchConversation(options.agent.id, { lines: current.lines.filter((_, at) => at !== index && at !== index - 1) });
-  void sendMessage({ ...options, text: line.question });
+function end(agentId: string, mine: Running) {
+  if (running.get(agentId) === mine) running.delete(agentId);
+}
+
+function connectionLost(err: unknown): boolean {
+  return err instanceof ApiError ? err.unreachable : true;
 }
 
 export async function sendVoice(agent: Agent, recording: Blob) {
   const agentId = agent.id;
-  const current = store.get()[agentId] || BLANK;
+  const before = conversationOf(agentId);
+  if (before.busy) throw new Error("Предишният отговор още се пише. Изчакай го и го кажи пак.");
   const spokenId = nextId();
   const answerId = nextId();
-  const controller = new AbortController();
-  const mine: Running = { controller, sessionId: current.sessionId, stopAsked: false };
-  running.set(agentId, mine);
+  const mine = begin(agentId, before.sessionId, true);
+  const sent: Sent = { text: "", voice: true, at: Date.now(), known: knownSessions(agentId) };
+  const at = new Date().toISOString();
   patchConversation(agentId, {
     busy: true,
     lines: [
-      ...current.lines,
-      { id: spokenId, role: "user", text: "Гласово съобщение" },
-      { id: answerId, role: "assistant", text: "", pending: true, status: "Слушам записа…" },
+      ...before.lines,
+      { id: spokenId, role: "user", text: "Гласово съобщение", at, voice: true },
+      { id: answerId, role: "assistant", text: "", at, pending: true, status: "Слушам записа" },
     ],
   });
+  const isMine = () => running.get(agentId) === mine;
   try {
     const data = await converse(
       recording,
       {
         agentId,
-        sessionId: current.sessionId,
-        mode: current.mode || agent.default_mode || "ops",
-        depth: current.depth || agent.default_depth || "auto",
+        sessionId: before.sessionId,
+        mode: before.mode || agent.default_mode || "ops",
+        depth: before.depth || agent.default_depth || "auto",
       },
-      controller.signal,
+      mine.controller.signal,
     );
-    patchLine(agentId, spokenId, () => ({ text: data.transcript }));
-    patchLine(agentId, answerId, () => ({ text: data.reply, sources: sourcesFrom(data.sources), pending: false, status: undefined }));
-    if (running.get(agentId) === mine) patchConversation(agentId, { sessionId: data.session_id });
-    if (data.audio_base64) await playWav(data.audio_base64, answerId);
+    patchLine(agentId, spokenId, () => ({ text: data.transcript, voice: false }));
+    patchLine(agentId, answerId, () => ({ text: data.reply, sources: sourcesFrom(data.sources) }));
+    if (isMine()) adopt(agentId, data.session_id);
+    settle(agentId, mine, answerId);
+    if (data.audio_base64 && isMine()) await playWav(data.audio_base64, answerId);
   } catch (err) {
-    const change = controller.signal.aborted ? { stopped: true } : { error: errorText(err) };
-    patchLine(agentId, answerId, () => ({ pending: false, status: undefined, ...change }));
+    // The answer is there and only its sound is not. The chat says so above the field.
+    if (mine.settled) throw err;
+    else if (!isMine()) return;
+    else if (mine.stopAsked) settle(agentId, mine, answerId, { stopped: true });
+    // Without a working voice the request fails, but the answer is already written.
+    else if (err instanceof ApiError && err.message === NO_VOICE) {
+      await follow(agentId, mine, answerId, sent);
+      throw err;
+    } else if (connectionLost(err)) await follow(agentId, mine, answerId, sent);
+    else settle(agentId, mine, answerId, { error: errorText(err) });
   } finally {
-    if (running.get(agentId) === mine) {
-      running.delete(agentId);
-      patchConversation(agentId, { busy: false });
-      void loadApprovals(agentId);
-    }
+    end(agentId, mine);
   }
 }
+
+/** Removes the failed pair and sends the same words again. An answer that was cut off stays where it is. */
+export async function retryLine(options: Omit<SendOptions, "text">, line: ChatLine) {
+  const agentId = options.agent.id;
+  const { sessionId } = conversationOf(agentId);
+  if (sessionId) {
+    // Two answers to one question would slow each other down.
+    await stopOnServer(sessionId).catch(() => undefined);
+    // The answer may have been finished in the meantime. Then there is nothing to ask again.
+    await sync(agentId).catch(() => undefined);
+  }
+  const current = conversationOf(agentId);
+  const index = current.lines.findIndex((item) => item.id === line.id);
+  if (current.busy || !line.question || index < 0) return;
+  const { messageId, interrupted } = current.lines[index];
+  if (messageId && !interrupted) return;
+  if (!messageId) patchConversation(agentId, { lines: current.lines.filter((_, at) => at !== index && at !== index - 1) });
+  void sendMessage({ ...options, text: line.question });
+}
+
+// --- stopping
+
+function stopNow(agentId: string, mine: Running) {
+  if (mine.sessionId) {
+    // The server keeps what was written so far, so read it back once it has stopped.
+    void stopOnServer(mine.sessionId)
+      .then(() => sync(agentId))
+      .catch(() => undefined);
+  }
+  mine.controller.abort();
+}
+
+export function stopAnswer(agentId: string) {
+  const current = running.get(agentId);
+  if (!current || current.settled || current.stopAsked) return;
+  current.stopAsked = true;
+  if (!current.lost && (current.voice || current.reached)) return stopNow(agentId, current);
+  // Stopped before the server has the question, it would answer all the same. So wait for its first word.
+  const answer = conversationOf(agentId).lines.at(-1);
+  if (answer?.pending) patchLine(agentId, answer.id, () => ({ status: "Спирам" }));
+  current.wake();
+}
+
+// --- resuming
+
+/** Waits, but ends early when the person comes back or asks to stop. A hidden page does not poll. */
+function rest(mine: Running, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      window.clearTimeout(timer);
+      mine.wake = () => undefined;
+      resolve();
+    };
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) done();
+    }, ms);
+    mine.wake = done;
+  });
+}
+
+async function findSession(agentId: string, sent: Sent): Promise<string | null> {
+  const rows = await loadSessions(agentId);
+  const title = firstTitle(sent.text);
+  return rows.find((row) => !sent.known?.has(row.id) && (sent.voice ? sent.known : row.title === title))?.id || null;
+}
+
+/** The connection is gone but the answer is not: ask the server from time to time until it is written. */
+async function follow(agentId: string, mine: Running, answerId: string, sent: Sent, onAnswer?: OnAnswer) {
+  mine.lost = true;
+  let failures = 0;
+  let misses = 0;
+  let stopTries = 0;
+  const isMine = () => running.get(agentId) === mine;
+  while (isMine()) {
+    let pause = POLL_MS;
+    try {
+      const sessionId = mine.sessionId || (await findSession(agentId, sent));
+      if (!isMine()) return;
+      if (mine.stopAsked && sessionId && !stopTries) await stopOnServer(sessionId);
+      if (sessionId) {
+        mine.sessionId = sessionId;
+        adopt(agentId, sessionId);
+      }
+      const data = sessionId ? await readMessages(agentId, sessionId) : null;
+      if (!isMine()) return;
+      failures = 0;
+      if (data) absorb(agentId, data);
+      const lines = conversationOf(agentId).lines;
+      const at = lines.findIndex((line) => line.id === answerId);
+      if (at < 0) return;
+      if (lines[at].messageId) return settle(agentId, mine, answerId, {}, onAnswer);
+      if (mine.stopAsked) {
+        // Until the server has really stopped, the words written so far are not saved yet.
+        stopTries += 1;
+        if (!data?.busy || stopTries > STOP_TRIES) return settle(agentId, mine, answerId, { stopped: true });
+        patchLine(agentId, answerId, () => ({ status: "Спирам" }));
+        await rest(mine, STOP_MS);
+        continue;
+      }
+      const arrived = Boolean(lines[at - 1]?.messageId);
+      if (data?.busy) misses = 0;
+      else {
+        misses += 1;
+        pause = POLL_MS / 2;
+        const waiting = sent.voice && !arrived && Date.now() - sent.at < VOICE_PATIENCE_MS;
+        if (misses > 1 && !waiting) {
+          const error = arrived
+            ? "Отговорът прекъсна. Опитай пак."
+            : sent.voice
+              ? "Записът не стигна до сървъра. Кажи го пак."
+              : "Съобщението не стигна до сървъра. Опитай пак.";
+          return settle(agentId, mine, answerId, { error, ...(arrived ? { question: lines[at - 1].text } : {}) });
+        }
+      }
+      patchLine(agentId, answerId, () => ({ status: WRITING }));
+    } catch (err) {
+      if (!isMine()) return;
+      const status = err instanceof ApiError ? err.status : 0;
+      if (status === 404 && mine.sessionId) {
+        lostSession(agentId, mine.sessionId);
+        return settle(agentId, mine, answerId, { error: "Този разговор вече го няма." });
+      }
+      if (status === 401) return pauseUntilLogin(agentId, answerId);
+      failures += 1;
+      pause = Math.min(POLL_MS * failures, POLL_MAX_MS);
+      patchLine(agentId, answerId, () => ({ status: mine.stopAsked ? "Няма връзка. Ще спра, щом се върне" : OFFLINE }));
+    }
+    await rest(mine, pause);
+  }
+}
+
+/** The unfinished answer is taken off the screen; opening the chat after the login brings it back. */
+function pauseUntilLogin(agentId: string, answerId: string) {
+  running.delete(agentId);
+  patchConversation(agentId, {
+    busy: false,
+    lines: conversationOf(agentId).lines.filter((line) => line.id !== answerId),
+  });
+}
+
+/** Puts what the server has into the open conversation, and starts waiting when an answer is still on its way. */
+function absorb(agentId: string, data: SessionMessages) {
+  const messages = data.messages || [];
+  const current = conversationOf(agentId);
+  const lines = mergeHistory(current.lines, messages);
+  if (lines !== current.lines) patchConversation(agentId, { lines });
+  const last = messages.at(-1);
+  if (last?.role !== "user" || isActive(agentId)) return;
+
+  // The last question has no answer in the database.
+  const at = lines.findIndex((line) => line.messageId === last.id);
+  const placeholder = lines[at + 1];
+  if (at < 0 || at < lines.length - 2 || placeholder?.messageId) return;
+  if (placeholder && (placeholder.stopped || !data.busy)) return;
+  const answerId = placeholder?.id || nextId();
+  const answer: ChatLine = { id: answerId, role: "assistant", text: "", question: last.content };
+  if (!data.busy) {
+    patchConversation(agentId, { lines: [...lines, { ...answer, unanswered: true }] });
+    return;
+  }
+  const mine = begin(agentId, conversationOf(agentId).sessionId);
+  patchConversation(agentId, { busy: true, lines: [...lines.slice(0, at + 1), { ...answer, pending: true, status: WRITING }] });
+  mine.lost = true;
+  const sent: Sent = { text: last.content, voice: false, at: Date.now(), known: null };
+  void rest(mine, POLL_MS)
+    .then(() => follow(agentId, mine, answerId, sent))
+    .finally(() => end(agentId, mine));
+}
+
+/** Reads the open conversation again. Quiet: when nothing is new, nothing changes on the screen. */
+async function sync(agentId: string) {
+  const { sessionId } = conversationOf(agentId);
+  if (!sessionId) return;
+  const data = await readMessages(agentId, sessionId);
+  if (conversationOf(agentId).sessionId === sessionId) absorb(agentId, data);
+}
+
+function lostSession(agentId: string, sessionId: string) {
+  forgetSession(agentId, sessionId);
+  kept.delete(sessionId);
+  if (conversationOf(agentId).sessionId !== sessionId) return;
+  patchConversation(agentId, { sessionId: null });
+  rememberSession(agentId, null);
+}
+
+/** Called when the chat is shown again: after a reload, another agent, another screen or a phone that slept. */
+export function enterChat(agentId: string) {
+  warm(agentId);
+  if (!isOpened(agentId)) {
+    const sessionId = rememberedSession(agentId);
+    void loadSessions(agentId).catch(() => undefined);
+    if (sessionId) void openConversation(agentId, sessionId);
+    return;
+  }
+  refreshChat(agentId);
+}
+
+export function refreshChat(agentId: string) {
+  void loadSessions(agentId).catch(() => undefined);
+  void loadApprovals(agentId);
+  const { sessionId, loading, loadError } = conversationOf(agentId);
+  if (loading || isActive(agentId)) return;
+  if (sessionId && loadError) void load(agentId, sessionId);
+  else void sync(agentId).catch(() => undefined);
+}
+
+/** The model reads the rules of the agent while the person is still typing. Only for speed, so failures stay silent. */
+export function warm(agentId: string) {
+  if (Date.now() - (warmed.get(agentId) ?? -Infinity) < WARM_EVERY_MS) return;
+  warmed.set(agentId, Date.now());
+  send(forAgent("/api/chat/warm", agentId), "POST").catch(() => undefined);
+}
+
+function giveUpSilent(agentId: string, mine: Running, limit: number) {
+  if (mine.lost || mine.controller.signal.aborted) return;
+  if (Date.now() - mine.lastEvent < (mine.settled || mine.voice ? SILENCE_QUIET_MS : limit)) return;
+  const seen = mine.lastEvent;
+  window.setTimeout(() => {
+    if (running.get(agentId) === mine && mine.lastEvent === seen && !mine.lost) mine.controller.abort();
+  }, GRACE_MS);
+}
+
+function comeBack() {
+  if (document.hidden) return;
+  running.forEach((mine, agentId) => {
+    if (mine.lost) mine.wake();
+    else giveUpSilent(agentId, mine, SILENCE_AFTER_WAKE_MS);
+  });
+}
+
+document.addEventListener("visibilitychange", comeBack);
+window.addEventListener("pageshow", comeBack);
+window.addEventListener("online", comeBack);
+window.setInterval(() => {
+  if (!document.hidden) running.forEach((mine, agentId) => giveUpSilent(agentId, mine, SILENCE_MS));
+}, 10_000);
+
+// --- opening and leaving conversations
+
+/** Late events of the old answer must not reach the next conversation. The server finishes and saves it. */
+function leave(agentId: string) {
+  // The button that stops the reading goes away together with the conversation.
+  stopSpeech();
+  const current = running.get(agentId);
+  if (current) {
+    current.left = true;
+    running.delete(agentId);
+    current.wake();
+    // A question that is still on its way out must arrive first; the connection closes with the first event.
+    if (current.reached) current.controller.abort();
+  }
+  const { sessionId, lines } = conversationOf(agentId);
+  if (!sessionId || !lines.length) return;
+  kept.delete(sessionId);
+  kept.set(
+    sessionId,
+    lines.filter((line) => !line.pending),
+  );
+  if (kept.size > KEEP_CONVERSATIONS) kept.delete(kept.keys().next().value!);
+}
+
+export function newConversation(agentId: string) {
+  leave(agentId);
+  rememberSession(agentId, null);
+  patchConversation(agentId, { lines: [], sessionId: null, busy: false, loading: false, loadError: "" });
+}
+
+export async function openConversation(agentId: string, sessionId: string) {
+  if (conversationOf(agentId).sessionId === sessionId) return refreshChat(agentId);
+  leave(agentId);
+  rememberSession(agentId, sessionId);
+  patchConversation(agentId, { lines: kept.get(sessionId) || [], sessionId, busy: false, loadError: "" });
+  await load(agentId, sessionId);
+}
+
+async function load(agentId: string, sessionId: string) {
+  const isOpen = () => conversationOf(agentId).sessionId === sessionId;
+  patchConversation(agentId, { loading: true, loadError: "" });
+  try {
+    const data = await readMessages(agentId, sessionId);
+    if (!isOpen()) return;
+    patchConversation(agentId, { loading: false });
+    absorb(agentId, data);
+    void attachCards(agentId, sessionId).catch(() => undefined);
+  } catch (err) {
+    if (!isOpen()) return;
+    const gone = err instanceof ApiError && err.status === 404;
+    if (gone) lostSession(agentId, sessionId);
+    patchConversation(agentId, {
+      loading: false,
+      loadError: gone ? "Този разговор вече го няма. Можеш да започнеш нов." : errorText(err),
+      ...(gone ? { lines: [] } : {}),
+    });
+  }
+}
+
+/** The words of an old answer say only that a card is ready; the card itself is kept separately. */
+async function attachCards(agentId: string, sessionId: string) {
+  const { lines } = conversationOf(agentId);
+  if (!lines.some((line) => line.role === "assistant" && !line.card)) return;
+  const path = `/api/visual-cards?conversation_id=${encodeURIComponent(sessionId)}`;
+  const { cards = [] } = await api<{ cards?: VisualCardRecord[] }>(forAgent(path, agentId));
+  if (conversationOf(agentId).sessionId !== sessionId) return;
+  const time = (value?: string) => (value ? Date.parse(value) : NaN);
+  for (const card of [...cards].sort((one, two) => time(one.created_at) - time(two.created_at))) {
+    const answers = conversationOf(agentId).lines.filter((line) => line.role === "assistant" && line.messageId);
+    if (answers.some((line) => line.card?.id === card.id)) continue;
+    const line = answers.find((item) => time(item.at) >= time(card.created_at));
+    if (line && !line.card) patchLine(agentId, line.id, () => ({ card }));
+  }
+}
+
+export async function removeConversation(agentId: string, sessionId: string) {
+  await deleteSession(agentId, sessionId);
+  if (conversationOf(agentId).sessionId === sessionId) newConversation(agentId);
+  kept.delete(sessionId);
+}
+
+export function forgetConversation(agentId: string) {
+  leave(agentId);
+  rememberSession(agentId, null);
+  dropConversation(agentId);
+}
+
+/** After signing out nothing may write into the emptied stores. The answers stay saved on the server. */
+export function disconnectChats() {
+  running.forEach((item) => {
+    item.left = true;
+    item.controller.abort();
+    item.wake();
+  });
+  running.clear();
+  kept.clear();
+  warmed.clear();
+  forgetRememberedSessions();
+}
+
+// --- actions on one answer
 
 export function speakLine(line: ChatLine, agentId: string) {
   return speak(line.text, agentId, line.id);
 }
 
-export async function toggleLetterhead(agentId: string, line: ChatLine, enabled: boolean) {
-  const data = await send<{ ok?: boolean; error?: string; result?: { pdf_path?: string } }>("/api/tools/run", "POST", {
+export async function toggleLetterhead(agentId: string, line: ChatLine, file: ChatFile, enabled: boolean) {
+  const data = await send<{ ok?: boolean; queued?: boolean; error?: string; result?: { pdf_path?: string } }>("/api/tools/run", "POST", {
     name: "apply_letterhead_pdf",
     // Without the name the server changes the most recent translation, not the one on this card.
-    arguments: { with_letterhead: enabled, artifact_stem: fileName(line.pdfPath || "").replace(/\.pdf$/i, "") },
+    arguments: { with_letterhead: enabled, artifact_stem: file.name.replace(/\.pdf$/i, "") },
     agent_id: agentId,
   });
-  if (data.ok === false) throw new Error(data.error || "Шапката не се промени.");
+  if (data.queued) {
+    void loadApprovals(agentId);
+    throw new Error("Смяната на шапката чака твоето одобрение.");
+  }
+  if (data.ok === false) throw new Error(withToolLabels(bulgarian(data.error, "Шапката не се промени.")));
   patchLine(agentId, line.id, (current) => ({
-    pdfPath: data.result?.pdf_path || current.pdfPath,
-    pdfVersion: (current.pdfVersion || 0) + 1,
-    letterhead: enabled,
+    files: current.files?.map((item) =>
+      item.name === file.name
+        ? { ...item, path: data.result?.pdf_path || item.path, letterhead: enabled, version: item.version + 1 }
+        : item,
+    ),
   }));
 }
 
 export async function decideProposal(agentId: string, line: ChatLine, decision: "install" | "decline") {
   if (!line.proposal) return;
-  await send(`/api/skill-proposals/${line.proposal.id}/${decision}`, "POST");
+  await send(forAgent(`/api/skill-proposals/${line.proposal.id}/${decision}`, agentId), "POST");
   patchLine(agentId, line.id, () => ({ proposalState: decision === "install" ? "installed" : "declined" }));
 }

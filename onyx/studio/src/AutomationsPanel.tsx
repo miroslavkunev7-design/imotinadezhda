@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useState } from "react";
-import { Agent, api, forAgent, send } from "./api";
+import { Agent, api, bulgarian, forAgent, send } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
 import { Confirm, Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, Tag, useAction, useLoad } from "./ui";
@@ -108,7 +108,7 @@ export default function AutomationsPanel({ agent }: { agent: Agent }) {
                   disabled={Boolean(busy)}
                   onClick={() =>
                     run(`run-${item.id}`, async () => {
-                      const data = await send<{ run?: Run }>(`/api/automations/${item.id}/run`, "POST");
+                      const data = await send<{ run?: Run }>(forAgent(`/api/automations/${item.id}/run`, agent.id), "POST");
                       setResults((current) => ({ ...current, [item.id]: data.run || {} }));
                       await list.reload();
                     })
@@ -123,7 +123,7 @@ export default function AutomationsPanel({ agent }: { agent: Agent }) {
                   disabled={Boolean(busy)}
                   onClick={() =>
                     run(`toggle-${item.id}`, async () => {
-                      await send(`/api/automations/${item.id}`, "PATCH", { enabled: !item.enabled });
+                      await send(forAgent(`/api/automations/${item.id}`, agent.id), "PATCH", { enabled: !item.enabled });
                       await list.reload();
                     })
                   }
@@ -148,7 +148,7 @@ export default function AutomationsPanel({ agent }: { agent: Agent }) {
                   </p>
                   {result.error || result.output ? (
                     <p className="prose-text mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap text-slate-300">
-                      {result.error || result.output}
+                      {result.error ? bulgarian(result.error, "Сървърът не успя да я довърши. Опитай пак след малко.") : result.output}
                     </p>
                   ) : null}
                 </div>
@@ -163,7 +163,7 @@ export default function AutomationsPanel({ agent }: { agent: Agent }) {
           confirmLabel="Изтрий"
           onClose={() => setRemoving(null)}
           onConfirm={async () => {
-            await api(`/api/automations/${removing.id}`, { method: "DELETE" });
+            await api(forAgent(`/api/automations/${removing.id}`, agent.id), { method: "DELETE" });
             setRemoving(null);
             await list.reload();
           }}

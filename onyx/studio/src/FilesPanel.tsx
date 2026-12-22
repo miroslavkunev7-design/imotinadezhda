@@ -50,7 +50,10 @@ export default function FilesPanel({ agent }: { agent: Agent }) {
             void run("upload", async () => {
               await uploadFile(file, agent.id);
               if (path === "uploads") await list.reload();
-              else setPath("uploads");
+              else {
+                list.setData(null);
+                setPath("uploads");
+              }
             });
           }}
         />

@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Component, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { errorText } from "./api";
 import { Tone } from "./format";
 import { Icon } from "./icons";
@@ -45,6 +45,36 @@ export function ErrorNote({
       ) : null}
     </div>
   );
+}
+
+/** Something that cannot be drawn is replaced alone; without this one bad row would leave a black page. */
+export class Guard extends Component<{ children: ReactNode; fallback?: ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+
+  render() {
+    if (!this.state.broken) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback;
+    return (
+      <div className="grid h-full place-items-center p-4">
+        <div role="alert" className="max-w-sm space-y-3 text-center">
+          <p className="font-medium">Този екран не можа да се покаже.</p>
+          <p className="hint">Данните ти са запазени на сървъра.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={() => this.setState({ broken: false })} className="btn-soft">
+              Опитай пак
+            </button>
+            <button type="button" onClick={() => window.location.reload()} className="btn-primary">
+              Презареди
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
@@ -189,7 +219,7 @@ export function Modal({
   title: string;
   onClose: () => void;
   children: ReactNode;
-  variant?: "box" | "full" | "drawer";
+  variant?: "box" | "full" | "drawer" | "sheet";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const pressedOutside = useRef(false);
@@ -197,6 +227,8 @@ export function Modal({
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // The browser gives the focus to the first button; a form with a single field starts in the field.
+    dialog?.querySelector<HTMLElement>("[data-focus]")?.focus();
     return () => dialog?.close();
   }, []);
   // The margins are forced: a parent with space-y would otherwise push the dialog out of the centre.
@@ -204,6 +236,8 @@ export function Modal({
     box: "!m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-white/10",
     full: "app-height !m-0 w-full max-w-none max-h-none overflow-hidden md:!m-auto md:h-[calc(100dvh-3rem)] md:w-[calc(100vw-3rem)] md:max-w-6xl md:rounded-2xl md:border md:border-white/10",
     drawer: "app-height !m-0 w-[86vw] max-w-xs max-h-none overflow-hidden border-r border-white/10",
+    sheet:
+      "!m-0 !mt-auto h-[88vh] h-[88dvh] w-full max-w-none max-h-none overflow-hidden rounded-t-2xl border-t border-white/15 md:!m-auto md:h-[min(44rem,calc(100dvh-2rem))] md:max-w-lg md:rounded-2xl md:border",
   }[variant];
   return (
     <dialog
@@ -307,6 +341,19 @@ export function Confirm({
       </div>
     </Modal>
   );
+}
+
+/** For things that must exist only once in the page, not be hidden by CSS. */
+export function useMedia(query: string): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    [query],
+  );
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
 }
 
 /** Loads on mount and whenever `load` changes; a late answer to an older question is ignored. */

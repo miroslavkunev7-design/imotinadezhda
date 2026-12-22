@@ -3,6 +3,9 @@ export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      screens: {
+        short: { raw: "(max-height: 480px)" },
+      },
       colors: {
         onyx: {
           950: "#07080b",

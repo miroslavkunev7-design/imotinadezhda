@@ -18,6 +18,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Onyx itself did not answer: no network, or only the proxy in front of it spoke. */
+    readonly unreachable = false,
   ) {
     super(message);
   }
@@ -29,9 +31,31 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
 }
 
-function describeFailure(status: number, data: unknown): string {
+export const NO_VOICE = "Гласът не проработи на сървъра. Провери го в „Настройки“, „Глас и разговори“.";
+
+/** Details meant for the log of the server, said the way a person would understand them. */
+const PLAIN: Array<[RegExp, string]> = [
+  [/\b(bearer|token)\b/i, "Сесията изтече. Влез отново."],
+  [/\b(tts|piper|espeak|xtts)/i, NO_VOICE],
+  [/\b(ffmpeg|whisper)/i, "Записът не можа да се разчете на сървъра. Напиши го с думи."],
+];
+
+/** Text of the browser, of a library or of a proxy is in English; the server and this app speak Bulgarian. */
+export function bulgarian(text: string | null | undefined, fallback: string): string {
+  return text && /[а-я]/i.test(text) ? text : fallback;
+}
+
+function detailOf(data: unknown): string {
   const detail = data && typeof data === "object" && "detail" in data ? (data as { detail: unknown }).detail : null;
-  if (typeof detail === "string" && detail.trim() && !detail.trim().startsWith("<")) return detail;
+  const text = bulgarian(typeof detail === "string" ? detail.trim() : "", "");
+  if (text.startsWith("<")) return "";
+  // The server writes some of its messages without a capital letter.
+  return PLAIN.find(([words]) => words.test(text))?.[1] || text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function describeFailure(status: number, data: unknown): string {
+  const detail = detailOf(data);
+  if (detail) return detail;
   if (status === 401) return "Сесията изтече. Влез отново.";
   if (status === 404) return "Не е намерено.";
   if (status === 413) return "Файлът е твърде голям.";
@@ -47,10 +71,11 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   }
   let response: Response;
   try {
-    response = await fetch(path, { ...init, headers, credentials: "include" });
+    // Nothing here may come from the browser's cache: a PDF keeps its address after the letterhead changes.
+    response = await fetch(path, { cache: "no-store", ...init, headers, credentials: "include" });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ApiError("Няма връзка със сървъра. Провери мрежата и опитай пак.", 0);
+    throw new ApiError("Няма връзка със сървъра. Провери мрежата и опитай пак.", 0, true);
   }
   if (!response.ok) {
     const text = await response.text().catch(() => "");
@@ -61,7 +86,8 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
       data = null;
     }
     if (response.status === 401 && !path.startsWith("/api/auth/")) onUnauthorized();
-    throw new ApiError(describeFailure(response.status, data), response.status);
+    const unreachable = [502, 503, 504].includes(response.status) && !detailOf(data);
+    throw new ApiError(describeFailure(response.status, data), response.status, unreachable);
   }
   return response;
 }
@@ -89,9 +115,7 @@ export function forAgent(path: string, agentId: string): string {
 }
 
 export function errorText(err: unknown, fallback = "Нещо се обърка. Опитай пак."): string {
-  if (!(err instanceof Error) || !err.message) return fallback;
-  // Messages from the browser or a library are in English; the server and this app speak Bulgarian.
-  return err instanceof ApiError || /[а-я]/i.test(err.message) ? err.message : fallback;
+  return err instanceof Error ? bulgarian(err.message, fallback) : fallback;
 }
 
 export function saveBlob(blob: Blob, filename: string) {
@@ -119,7 +143,7 @@ export async function uploadFile(file: File, agentId: string): Promise<string> {
 
 export type StreamEvent = Record<string, unknown>;
 
-/** Sends a chat turn. Commands such as /teach answer with plain JSON; it arrives as one event. */
+/** Sends a chat turn. A plain JSON answer arrives as one event. */
 export async function streamChat(
   payload: Record<string, unknown>,
   onEvent: (event: StreamEvent) => void,

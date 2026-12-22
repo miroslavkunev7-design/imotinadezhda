@@ -2,7 +2,7 @@ import { memo, ReactNode } from "react";
 import { safeUrl } from "./format";
 
 const INLINE =
-  /(`[^`\n]+`)|\*\*([^\n]+?)\*\*|\[([^\]\n]+)\]\(([^\s)]+)\)|(https?:\/\/[^\s<>"')\]]+)|\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])/g;
+  /(`[^`\n]+`)|\*\*([^\n]+?)\*\*|\[([^\]\n]+)\]\(((?:[^\s()]|\([^\s()]*\))+)(?:\s+"[^"\n]*")?\)|(https?:\/\/(?:[^\s<>"'()\]]|\([^\s<>"'()]*\))+)|\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])/g;
 
 function Anchor({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -11,6 +11,9 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
     </a>
   );
 }
+
+/** Models write this one tag inside tables, where a new line is not possible. */
+const breaks = (text: string) => text.replace(/<br\s*\/?>/gi, "\n");
 
 function inline(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
@@ -33,11 +36,11 @@ function inline(text: string): ReactNode[] {
       const href = safeUrl(used);
       node = href ? <Anchor href={href}>{used}</Anchor> : used;
     }
-    if (at > last) parts.push(text.slice(last, at));
+    if (at > last) parts.push(breaks(text.slice(last, at)));
     parts.push(<span key={at}>{node}</span>);
     last = at + used.length;
   }
-  if (last < text.length) parts.push(text.slice(last));
+  if (last < text.length) parts.push(breaks(text.slice(last)));
   return parts;
 }
 
@@ -94,7 +97,7 @@ function blocks(source: string): ReactNode[] {
               {rows.map((row, index) => (
                 <tr key={index} className="border-t border-white/10">
                   {head.map((_, cell) => (
-                    <td key={cell} className="px-3 py-2 align-top">
+                    <td key={cell} className="whitespace-pre-line px-3 py-2 align-top">
                       {inline(row[cell] || "")}
                     </td>
                   ))}
@@ -121,7 +124,7 @@ function blocks(source: string): ReactNode[] {
             <span aria-hidden="true" className="shrink-0 tabular-nums text-onyx-accent">
               {number ? `${number}.` : "•"}
             </span>
-            <span className="min-w-0">{inline(text)}</span>
+            <span className="min-w-0 whitespace-pre-line">{inline(text)}</span>
           </li>,
         );
         at += 1;

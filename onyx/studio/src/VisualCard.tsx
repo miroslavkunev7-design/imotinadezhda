@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { send } from "./api";
+import { forAgent, send } from "./api";
 import { Icon } from "./icons";
-import { ErrorNote, useAction } from "./ui";
+import { ErrorNote, Guard, useAction } from "./ui";
 
 export type VisualCardRecord = {
   id: string;
@@ -14,7 +14,7 @@ export type VisualCardRecord = {
 type Payload = Record<string, unknown>;
 type Subtask = { id: string; text: string; done?: boolean };
 type Stage = { title: string; icon?: string; subtasks: Subtask[] };
-type BodyProps = { card: VisualCardRecord; payload: Payload; onChange?: (card: VisualCardRecord) => void };
+type BodyProps = { card: VisualCardRecord; agentId: string; payload: Payload; onChange?: (card: VisualCardRecord) => void };
 
 function asArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
@@ -39,21 +39,25 @@ function Bar({ value, label }: { value: number; label: string }) {
 
 export default function VisualCard({
   card,
+  agentId,
   onChange,
 }: {
   card: VisualCardRecord;
+  agentId: string;
   onChange?: (card: VisualCardRecord) => void;
 }) {
   return (
     <article className="mt-3 w-full max-w-3xl rounded-2xl border border-white/10 bg-onyx-950 p-4 text-sm">
-      <CardBody card={card} payload={card.payload || {}} onChange={onChange} />
+      <Guard fallback={<p className="hint">Тази карта не може да се покаже.</p>}>
+        <CardBody card={card} agentId={agentId} payload={card.payload || {}} onChange={onChange} />
+      </Guard>
     </article>
   );
 }
 
-function CardBody({ card, payload, onChange }: BodyProps) {
+function CardBody({ card, agentId, payload, onChange }: BodyProps) {
   const type = String(payload.type || card.card_type || "");
-  if (type === "plan_accordion") return <PlanAccordion card={card} payload={payload} onChange={onChange} />;
+  if (type === "plan_accordion") return <PlanAccordion card={card} agentId={agentId} payload={payload} onChange={onChange} />;
   if (type === "progress_kpi") return <ProgressKpi payload={payload} />;
   if (type === "donut_chart") return <DonutChart payload={payload} />;
   if (type === "diagram") return <DiagramCard payload={payload} />;
@@ -62,7 +66,7 @@ function CardBody({ card, payload, onChange }: BodyProps) {
       <div className="space-y-5">
         <h3 className="prose-text text-lg font-semibold">{String(payload.title || card.topic || "Карта")}</h3>
         {asArray<Payload>(payload.sections).map((section, index) => (
-          <CardBody key={index} card={card} payload={section} onChange={onChange} />
+          <CardBody key={index} card={card} agentId={agentId} payload={section} onChange={onChange} />
         ))}
       </div>
     );
@@ -70,8 +74,8 @@ function CardBody({ card, payload, onChange }: BodyProps) {
   return <p className="hint">Тази карта не може да се покаже.</p>;
 }
 
-function PlanAccordion({ card, payload, onChange }: BodyProps) {
-  const stages = asArray<Stage>(payload.stages);
+function PlanAccordion({ card, agentId, payload, onChange }: BodyProps) {
+  const stages = asArray<Stage>(payload.stages).map((stage) => ({ ...stage, subtasks: asArray<Subtask>(stage.subtasks) }));
   const doneIn = (stage: Stage) => stage.subtasks.filter((item) => item.done).length;
   const total = stages.reduce((sum, stage) => sum + stage.subtasks.length, 0);
   const done = stages.reduce((sum, stage) => sum + doneIn(stage), 0);
@@ -79,7 +83,7 @@ function PlanAccordion({ card, payload, onChange }: BodyProps) {
 
   const toggle = (subtask: Subtask) =>
     run(subtask.id, async () => {
-      const data = await send<{ card: VisualCardRecord }>(`/api/visual-cards/${card.id}/subtask`, "PATCH", {
+      const data = await send<{ card: VisualCardRecord }>(forAgent(`/api/visual-cards/${card.id}/subtask`, agentId), "PATCH", {
         subtask_id: subtask.id,
         done: !subtask.done,
       });
@@ -203,7 +207,7 @@ function DonutChart({ payload }: { payload: Payload }) {
         <ul className="w-full min-w-0 space-y-2">
           {slices.map((slice, index) => (
             <li key={slice.label} className={`flex items-center gap-2 ${active === index ? "text-white" : ""}`}>
-              <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ background: slice.color }} />
+              <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} />
               <span className="prose-text min-w-0 flex-1">{slice.label}</span>
               {total === 100 ? null : (
                 <span className="tabular-nums text-slate-400">{(Number(slice.value) || 0).toLocaleString("bg-BG")}</span>

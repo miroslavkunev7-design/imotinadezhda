@@ -118,9 +118,13 @@ export function useCall(onError: (message: string) => void): Call {
   const toggleMute = useCallback(async () => {
     const room = roomRef.current;
     if (!room) return;
-    await room.localParticipant.setMicrophoneEnabled(muted);
-    setMuted(!muted);
-  }, [muted]);
+    try {
+      await room.localParticipant.setMicrophoneEnabled(muted);
+      setMuted(!muted);
+    } catch {
+      onError("Микрофонът не се превключи. Опитай пак.");
+    }
+  }, [muted, onError]);
 
   return { phase, agent, agentPresent, waitingLong, muted, start, hangUp, toggleMute };
 }

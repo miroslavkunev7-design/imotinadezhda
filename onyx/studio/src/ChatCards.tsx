@@ -1,24 +1,30 @@
 import { useEffect, useState } from "react";
 import { apiBlob, forAgent, saveBlob } from "./api";
-import { ChatLine, decideProposal, fileName, toggleLetterhead } from "./chat";
+import { decideProposal, toggleLetterhead } from "./chat";
+import { ChatFile, ChatLine } from "./chatState";
 import { Icon } from "./icons";
 import { ErrorNote, Spinner, Tag, useAction } from "./ui";
 
-export function PdfCard({ line, agentId }: { line: ChatLine; agentId: string }) {
+/** A file made in this answer. A PDF is also shown on the spot and can get or lose the letterhead. */
+export function FileCard({ file, line, agentId }: { file: ChatFile; line: ChatLine; agentId: string }) {
+  const isPdf = file.kind === "pdf";
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const { busy, error, setError, run } = useAction();
-  const name = fileName(line.pdfPath || "");
-  const source = forAgent(`/api/files/outputs/${encodeURIComponent(name)}`, agentId);
+  const source = isPdf
+    ? forAgent(`/api/files/outputs/${encodeURIComponent(file.name)}`, agentId)
+    : forAgent(`/api/files/download?path=${encodeURIComponent(file.path)}`, agentId);
 
   useEffect(() => {
+    if (!isPdf) return;
     let created = "";
     let active = true;
     setFailed(false);
     apiBlob(source)
       .then((blob) => {
         if (!active) return;
-        created = URL.createObjectURL(blob);
+        // Only ever a PDF: a page of another kind in the frame would run with the rights of the Studio.
+        created = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
         setUrl(created);
       })
       .catch(() => {
@@ -29,41 +35,43 @@ export function PdfCard({ line, agentId }: { line: ChatLine; agentId: string }) 
       if (created) URL.revokeObjectURL(created);
       setUrl("");
     };
-  }, [source, line.pdfVersion]);
+  }, [isPdf, source, file.version]);
 
   return (
     <div className="mt-3 rounded-xl border border-white/10 bg-onyx-950 p-3">
       <p className="prose-text mb-2 flex items-center gap-2 text-sm font-medium">
         <Icon name="file" className="h-4 w-4 text-onyx-accent" />
-        {name}
+        <span className="min-w-0">{file.name}</span>
       </p>
       {url ? (
-        <iframe title={`Преглед на ${name}`} src={url} className="h-72 w-full rounded-lg bg-white md:h-96" />
-      ) : (
+        <iframe title={`Преглед на ${file.name}`} src={url} className="h-72 w-full rounded-lg bg-white md:h-96" />
+      ) : isPdf ? (
         <p className="hint py-4">
           {failed ? "Прегледът не се зареди. Опитай да изтеглиш файла." : <Spinner label="Зареждане на документа…" />}
         </p>
-      )}
+      ) : null}
       <ErrorNote message={error} onClose={() => setError("")} className="mt-2" />
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
           disabled={Boolean(busy)}
-          onClick={() => run("download", async () => saveBlob(await apiBlob(source), name))}
+          onClick={() => run("download", async () => saveBlob(await apiBlob(source), file.name))}
           className="btn-primary"
         >
           {busy === "download" ? <Spinner /> : <Icon name="download" />}
-          Изтегли PDF
+          {isPdf ? "Изтегли PDF" : "Изтегли файла"}
         </button>
-        <button
-          type="button"
-          disabled={Boolean(busy)}
-          onClick={() => run("letterhead", () => toggleLetterhead(agentId, line, !line.letterhead))}
-          className="btn-soft"
-        >
-          {busy === "letterhead" ? <Spinner /> : null}
-          {line.letterhead ? "Махни шапка" : "Сложи шапка"}
-        </button>
+        {isPdf ? (
+          <button
+            type="button"
+            disabled={Boolean(busy)}
+            onClick={() => run("letterhead", () => toggleLetterhead(agentId, line, file, !file.letterhead))}
+            className="btn-soft"
+          >
+            {busy === "letterhead" ? <Spinner /> : null}
+            {file.letterhead ? "Махни шапка" : "Сложи шапка"}
+          </button>
+        ) : null}
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Agent, api, apiBlob, ApiError, errorText, forAgent, send } from "./api";
-import { domainOf, formatDateTime, formatTime, safeUrl } from "./format";
+import { Agent, api, apiBlob, ApiError, bulgarian, errorText, forAgent, send } from "./api";
+import { domainOf, formatDateTime, formatTime, safeUrl, Tone } from "./format";
 import { Icon } from "./icons";
+import { dismissPage, Learned, rememberPage, useLearning } from "./learning";
 import { ErrorNote, Loading, Modal, PanelHead, Spinner, Tag } from "./ui";
 
 type Blocked = { kind?: string; message?: string };
@@ -30,7 +31,8 @@ function describe(step: Step): string {
   // A failed step keeps the name of the action; without this it would read as if it had worked.
   if (text("error")) {
     const failed = step.action === "navigate" && place ? `Не отворих ${place}` : "Не се получи";
-    return `${failed}: ${text("error")}`;
+    const why = bulgarian(text("error"), "");
+    return why ? `${failed}: ${why}` : failed;
   }
   switch (step.action) {
     case "navigate":
@@ -159,13 +161,82 @@ function useComputer(agentId: string) {
   return { status, steps, shot, error, refresh, hurry };
 }
 
-export default function ComputerPanel({ agent }: { agent: Agent }) {
+const LESSON: Record<Tone, { title: string; color: string }> = {
+  good: { title: "Научих от", color: "text-emerald-300" },
+  warn: { title: "Прочетох", color: "text-amber-200" },
+  bad: { title: "Не запомних нищо от", color: "text-rose-300" },
+  calm: { title: "Чета", color: "text-slate-300" },
+};
+
+/** A short summary often repeats the only fact word for word. */
+const newFacts = (row: Learned) => (row.facts || []).filter((fact) => !row.summary.includes(fact.text.replace(/\.$/, ""))).slice(0, 6);
+
+function PageLesson({ agent, onOpenLearned }: { agent: Agent; onOpenLearned: () => void }) {
+  const { running, place, note, found } = useLearning(agent.id).page;
+  const card = useRef<HTMLElement>(null);
+  const waited = useRef(false);
+  useEffect(() => {
+    // On a phone the result stands below the picture, out of sight.
+    if (note && waited.current) card.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    waited.current = running;
+  }, [running, note]);
+  if (running) {
+    return (
+      <p role="status" className="card prose-text text-sm text-slate-300">
+        <Spinner label={`Чета ${place || "страницата"} и записвам важното. Може да отнеме до 2 минути, а ти продължавай спокойно.`} />
+      </p>
+    );
+  }
+  if (!note) return null;
+  return (
+    <section ref={card} role="status" aria-label="Запомнено от страницата" className="card scroll-my-4 text-sm">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="prose-text font-medium">
+            {LESSON[note.tone].title} {place || "страницата"}
+          </h3>
+          <p className={`prose-text mt-0.5 ${LESSON[note.tone].color}`}>{note.text}</p>
+        </div>
+        <button type="button" onClick={() => dismissPage(agent.id)} className="btn-icon -mr-2 -mt-2 text-slate-400" aria-label="Скрий наученото от страницата">
+          <Icon name="close" className="h-4 w-4" />
+        </button>
+      </div>
+      {found.map((row) => (
+        <div key={row.id} className="mt-3 border-t border-white/10 pt-3">
+          <p className="prose-text font-medium">{row.topic}</p>
+          <p className="prose-text mt-1 text-slate-300">{row.summary}</p>
+          {newFacts(row).length ? (
+            <ul className="mt-2 space-y-1 text-slate-300">
+              {newFacts(row).map((fact, index) => (
+                <li key={index} className="flex gap-2">
+                  <span aria-hidden="true" className="text-onyx-accent">
+                    •
+                  </span>
+                  <span className="prose-text min-w-0">{fact.text}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ))}
+      {found.length ? (
+        <button type="button" onClick={onOpenLearned} className="btn-soft mt-3">
+          <Icon name="book" className="h-4 w-4" />
+          Виж в „Научено“
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; onOpenLearned: () => void }) {
   const { status, steps, shot, error: pollError, refresh, hurry } = useComputer(agent.id);
   const [address, setAddress] = useState("");
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
   const [blockedNow, setBlockedNow] = useState<Blocked | null>(null);
   const [zoomed, setZoomed] = useState(false);
+  const remembering = useLearning(agent.id).page.running;
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -186,7 +257,7 @@ export default function ComputerPanel({ agent }: { agent: Agent }) {
       const result = await pending;
       if (!alive.current) return;
       if (result?.blocked) setBlockedNow({ kind: result.block_kind, message: result.message });
-      else if (result?.ok === false && result.message) setError(result.message);
+      else if (result?.ok === false && result.message) setError(bulgarian(result.message, "Не се получи. Опитай пак."));
     } catch (err) {
       if (alive.current) setError(errorText(err));
     } finally {
@@ -233,7 +304,7 @@ export default function ComputerPanel({ agent }: { agent: Agent }) {
         ) : null}
       </PanelHead>
 
-      <form onSubmit={open} className="flex flex-col gap-2 sm:flex-row">
+      <form onSubmit={open} className="flex gap-2">
         <input
           type="text"
           inputMode="url"
@@ -243,7 +314,7 @@ export default function ComputerPanel({ agent }: { agent: Agent }) {
           value={address}
           onChange={(event) => setAddress(event.target.value)}
           aria-label="Адрес на сайт"
-          placeholder="Адрес на сайт, напр. example.com"
+          placeholder="Адрес, напр. example.com"
           className="field"
         />
         <button disabled={Boolean(working) || !address.trim()} className="btn-primary">
@@ -254,7 +325,7 @@ export default function ComputerPanel({ agent }: { agent: Agent }) {
 
       <ErrorNote message={error} onClose={() => setError("")} />
       <ErrorNote message={pollError} onRetry={refresh} />
-      {!error && !blocked && status?.last_error ? <ErrorNote message={status.last_error} /> : null}
+      {!error && !blocked && status?.last_error ? <ErrorNote message={bulgarian(status.last_error, "Последното действие на компютъра не успя.")} /> : null}
       {blocked ? (
         <div role="status" className="rounded-xl border border-amber-300/30 bg-amber-400/10 p-3 text-sm text-amber-100">
           <p className="font-medium">Сайтът не допуска автоматичен достъп</p>
@@ -276,68 +347,84 @@ export default function ComputerPanel({ agent }: { agent: Agent }) {
       ) : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section aria-label="Екран на браузъра" className="overflow-hidden rounded-2xl border border-white/10 bg-onyx-900">
-          <div className="flex min-w-0 items-center gap-2 border-b border-white/10 px-3 py-2 text-sm">
-            <span role="status">
-              <Tag tone={state.tone}>{state.text}</Tag>
-            </span>
-            <span className="min-w-0 flex-1 truncate text-slate-300" title={page || undefined}>
-              {status?.title || domainOf(page) || (status ? "Няма отворена страница" : "")}
-            </span>
-            {busy ? <Spinner /> : null}
-          </div>
-          {shot ? (
-            <button type="button" onClick={() => setZoomed(true)} className="block w-full" aria-label="Увеличи снимката на екрана">
-              <img src={shot} alt={`Екранът на браузъра${status?.title ? `: ${status.title}` : ""}`} className="block w-full" />
-            </button>
-          ) : (
-            <div className="grid aspect-video place-items-center p-4 text-center text-sm text-slate-400">
-              {status ? (
-                <p className="max-w-sm">
-                  Напиши адрес по-горе или помоли {agent.name} в чата да отвори сайт. Екранът и всяка стъпка ще се виждат тук.
-                </p>
-              ) : pollError ? (
-                "Няма връзка с браузъра."
-              ) : (
-                <Loading />
-              )}
+        <div className="min-w-0 space-y-4">
+          <section aria-label="Екран на браузъра" className="overflow-hidden rounded-2xl border border-white/10 bg-onyx-900">
+            <div className="flex min-w-0 items-center gap-2 border-b border-white/10 px-3 py-2 text-sm">
+              <span role="status">
+                <Tag tone={state.tone}>{state.text}</Tag>
+              </span>
+              <span className="min-w-0 flex-1 truncate text-slate-300" title={page || undefined}>
+                {status?.title || domainOf(page) || (status ? "Няма отворена страница" : "")}
+              </span>
+              {busy ? <Spinner /> : null}
             </div>
-          )}
-          <div className="flex flex-wrap items-center gap-x-2 border-t border-white/10 px-3 py-1 text-xs text-slate-400">
-            <span className="min-w-0 flex-1 basis-32 py-2">{updated ? `Последна промяна: ${updated}` : "Без промени засега"}</span>
-            {active ? (
-              <>
+            {shot ? (
+              <button type="button" onClick={() => setZoomed(true)} className="block w-full" aria-label="Увеличи снимката на екрана">
+                <img src={shot} alt={`Екранът на браузъра${status?.title ? `: ${status.title}` : ""}`} className="block w-full" />
+              </button>
+            ) : (
+              <div className="grid aspect-video place-items-center p-4 text-center text-sm text-slate-400">
+                {status ? (
+                  <p className="max-w-sm">
+                    Напиши адрес по-горе или помоли {agent.name} в чата да отвори сайт. Екранът и всяка стъпка ще се виждат тук.
+                  </p>
+                ) : pollError ? (
+                  "Няма връзка с браузъра."
+                ) : (
+                  <Loading />
+                )}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-x-2 border-t border-white/10 px-3 py-1 text-xs text-slate-400">
+              <span className="min-w-0 flex-1 basis-32 py-2">{updated ? `Последна промяна: ${updated}` : "Без промени засега"}</span>
+              {active ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={Boolean(working)}
+                    onClick={() => void act("up", "/api/computer/action", { action: "scroll", dy: -600 })}
+                    className="btn-icon text-slate-200 hover:bg-white/5"
+                    aria-label="Превърти страницата нагоре"
+                  >
+                    <Icon name="up" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(working)}
+                    onClick={() => void act("down", "/api/computer/action", { action: "scroll", dy: 600 })}
+                    className="btn-icon text-slate-200 hover:bg-white/5"
+                    aria-label="Превърти страницата надолу"
+                  >
+                    <Icon name="down" />
+                  </button>
+                </>
+              ) : null}
+              <button
+                type="button"
+                disabled={Boolean(working)}
+                onClick={() => (active ? void act("shot", "/api/computer/action", { action: "screenshot" }) : refresh())}
+                className="btn-icon text-slate-200 hover:bg-white/5"
+                aria-label="Обнови снимката"
+              >
+                {working === "shot" ? <Spinner /> : <Icon name="refresh" />}
+              </button>
+            </div>
+            {active && page && !blocked ? (
+              <div className="border-t border-white/10 p-3">
                 <button
                   type="button"
-                  disabled={Boolean(working)}
-                  onClick={() => void act("up", "/api/computer/action", { action: "scroll", dy: -600 })}
-                  className="btn-icon text-slate-200 hover:bg-white/5"
-                  aria-label="Превърти страницата нагоре"
+                  disabled={busy || remembering}
+                  onClick={() => void rememberPage(agent.id, domainOf(page))}
+                  className="btn-soft w-full sm:w-auto"
                 >
-                  <Icon name="up" />
+                  {remembering ? <Spinner /> : <Icon name="book" className="h-5 w-5 text-onyx-accent" />}
+                  {remembering ? "Запомням…" : "Запомни от страницата"}
                 </button>
-                <button
-                  type="button"
-                  disabled={Boolean(working)}
-                  onClick={() => void act("down", "/api/computer/action", { action: "scroll", dy: 600 })}
-                  className="btn-icon text-slate-200 hover:bg-white/5"
-                  aria-label="Превърти страницата надолу"
-                >
-                  <Icon name="down" />
-                </button>
-              </>
+              </div>
             ) : null}
-            <button
-              type="button"
-              disabled={Boolean(working)}
-              onClick={() => (active ? void act("shot", "/api/computer/action", { action: "screenshot" }) : refresh())}
-              className="btn-icon text-slate-200 hover:bg-white/5"
-              aria-label="Обнови снимката"
-            >
-              {working === "shot" ? <Spinner /> : <Icon name="refresh" />}
-            </button>
-          </div>
-        </section>
+          </section>
+          <PageLesson agent={agent} onOpenLearned={onOpenLearned} />
+        </div>
 
         <section aria-label="Какво е направено" className="card">
           <h3 className="font-medium">Какво направих</h3>
