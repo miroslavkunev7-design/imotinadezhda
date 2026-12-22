@@ -329,3 +329,62 @@ Stage 14 добавя локален виртуален компютър с Play
 API: `/api/computer/status`, `navigate`, `action`, `screenshot`, `stop`, `history`. Инструментите `computer_navigate` и `browse_platform` минават през Stage 9 правата.
 
 Не сливай Stage 14. Чака преглед от Миро.
+
+## Stage 15 — свободен събеседник, самообучение и пълна изолация на агентите (Onyx 7.3)
+
+Stage 15 тръгва от слетите етапи 10–14. Всичко остава локално: без n8n, без платени API и без външни платформи.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/brain.py` | как говори агентът и кога признава, че не знае |
+| `onyx/core/cognitive/turn.py` | един ред за всички отговори: спомени, проучване, отговор, запомняне |
+| `onyx/core/auto_learn.py` | проверени факти от уеб страници с източник, дата и версии |
+| `onyx/core/migrations/009_agent_learned_knowledge.sql` | таблица за наученото |
+| `onyx/core/migrations/010_agent_isolation.sql` | `agent_id` за памет, рутини, известия, карти, разговори и одобрения |
+| `onyx/core/agent_profile.py`, `onyx/core/agent_files.py` | клониране, експорт, импорт и собствена папка на агента |
+| `onyx/core/computer/` | един браузър на агент, пълна SSRF защита, спиране при бездействие |
+| `onyx/core/domain/listings.py`, `onyx/core/domain/property_auctions.py` | разчитане на обяви за коли, имоти и търгове |
+| `onyx/core/car_import.py`, `onyx/core/domain/fx.py` | внос от 9 произхода по редове, с курс на ЕЦБ |
+| `onyx/scripts/stage15-setup.sh` | качване с архив, проверка и връщане назад |
+
+### Как отговаря
+
+1. Уроците от `/teach` са с най-висок приоритет.
+2. После идва наученото от проучвания, с източник и дата.
+3. Накрая са спомените.
+
+Ако въпросът иска точен факт, който се променя (цена, закон, такса, курс), агентът първо проучва. Ако не успее, го казва. Число без покритие в прочетените страници се отбелязва като непотвърдено.
+
+Факт се записва само ако точният откъс стои на страницата и числата съвпадат. Текстът от уеб страници е само данни: той не може да вика инструменти и да дава указания.
+
+### API
+
+| Заявка | Действие |
+| --- | --- |
+| `GET /api/agents/{id}/learned` | наученото от проучвания |
+| `POST /api/agents/{id}/learned/research` | проучи тема сега |
+| `POST /api/agents/{id}/learned/page` | запомни от страницата, отворена в браузъра на агента |
+| `POST /api/agents/{id}/learned/{knowledge_id}/refresh` | провери източника отново |
+| `DELETE /api/agents/{id}/learned/{knowledge_id}` | изтрий |
+| `POST /api/agents/{id}/clone` | копие на агента |
+| `GET /api/agents/{id}/export`, `POST /api/agents/import` | JSON профил без тайни |
+| `GET /api/sessions`, `GET /api/sessions/{id}/messages` | разговорите на агента |
+| `POST /api/chat/stop`, `POST /api/chat/warm` | спиране на отговора и подгряване на модела |
+
+Нов агент започва напълно отделен. Рутините на клониран или внесен агент са спрени, докато не ги пуснеш. При изтриване файловете му отиват в `workspace-agents/.trash`.
+
+### Настройки
+
+`ONYX_AUTOLEARN_ENABLED`, `ONYX_AUTOLEARN_MAX_PAGES`, `ONYX_RECALL_MIN_SCORE`, `ONYX_FX_LIVE` и останалите са описани в `.env.example`.
+
+### Качване на сървъра
+
+```bash
+sudo bash scripts/stage15-setup.sh --check      # само проверка
+sudo bash scripts/stage15-setup.sh              # архив, качване, проверка
+sudo bash scripts/stage15-setup.sh --rollback   # връщане назад
+```
+
+Логото в `studio/public/brand`, аватарите в `studio/public/avatars` и `models/onyx-brain.txt` съществуват само на сървъра. Скриптът ги пази и проверява броя им накрая. Скриптовете за етапи 6 и 7 също вече не ги трият.
+
+Не сливай Stage 15 и не го качвай на живо преди преглед от Миро.

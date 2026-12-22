@@ -56,7 +56,9 @@ sync_runtime_files() {
   cp -a "${ONYX_SRC}/scripts/stage6-setup.sh" "${OPT_ROOT}/scripts/stage6-setup.sh"
   cp -a "${ONYX_SRC}/scripts/stage6-verify.sh" "${OPT_ROOT}/scripts/stage6-verify.sh"
   if command -v rsync >/dev/null 2>&1; then
-    rsync -a --delete --exclude node_modules --exclude dist "${ONYX_SRC}/studio/" "${OPT_ROOT}/studio/"
+    # Логото и аватарите живеят само на сървъра. Без тези изключения --delete ги трие.
+    rsync -a --delete --exclude node_modules --exclude dist --exclude /public/brand --exclude /public/avatars \
+      "${ONYX_SRC}/studio/" "${OPT_ROOT}/studio/"
   else
     cp -a "${ONYX_SRC}/studio/." "${OPT_ROOT}/studio/"
   fi
