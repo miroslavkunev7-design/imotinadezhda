@@ -32,6 +32,7 @@ const SECTIONS = [
   { id: "files", label: "Библиотека / файлове" },
   { id: "voice", label: "Глас и LiveKit" },
   { id: "memory", label: "Известия и памет" },
+  { id: "teachings", label: "Научено" },
 ] as const;
 
 export default function AgentConfig({
@@ -59,6 +60,7 @@ export default function AgentConfig({
   const [memoryQuery, setMemoryQuery] = useState("");
   const [memories, setMemories] = useState<Array<Record<string, unknown>>>([]);
   const [error, setError] = useState("");
+  const [teachings, setTeachings] = useState<Array<Record<string, unknown>>>([]);
 
   async function loadTools() {
     const data = (await api(`/api/permissions/tools?agent_id=${agent.id}`)) as { tools: ToolPolicy[] };
@@ -108,6 +110,9 @@ export default function AgentConfig({
   }
 
   useEffect(() => {
+    api(`/api/agents/${agent.id}/teachings`)
+      .then((data) => setTeachings((data as { teachings: Array<Record<string, unknown>> }).teachings))
+      .catch((err: Error) => setError(err.message));
     Promise.all([loadTools(), loadSkills(), loadRoutines(), loadFiles(), loadVoice(), searchMemory()]).catch(
       (err: Error) => setError(err.message),
     );
@@ -354,6 +359,18 @@ export default function AgentConfig({
               Обади се с LiveKit
             </button>
           </section>
+        ) : null}
+
+        {section === "teachings" ? (
+          <ul className="mt-4 space-y-2 text-sm">
+            {teachings.length === 0 ? <li className="text-slate-400">Няма записани уроци за този агент.</li> : null}
+            {teachings.map((item) => (
+              <li key={String(item.id)} className="rounded-xl bg-onyx-800 px-3 py-2">
+                <strong>{String(item.title)}</strong> · v{String(item.version)}
+                <p className="text-slate-400">{String(item.content)}</p>
+              </li>
+            ))}
+          </ul>
         ) : null}
 
         {section === "memory" ? (
