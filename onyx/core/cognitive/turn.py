@@ -54,6 +54,7 @@ from core.cognitive.subtasks import (
     worth_checking,
 )
 from core.domain.auto_import import analyze_listing, listing_context
+from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
@@ -407,7 +408,7 @@ class ChatEngine:
                 log.exception("проверката след отговора не успя")
                 turn.researches.clear()
         if not turn.reply:
-            tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") == "calculate_car_import"]
+            tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") in {"calculate_car_import", "calculate"}]
             turn.reply = next(iter(tables), "") or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
         self._report(turn, emit)
@@ -567,7 +568,7 @@ class ChatEngine:
         turn.params = await self._parameters(turn, emit)
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
-        if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit):
+        if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit) or await self._calculation(turn, emit):
             return
         need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) else None
         if need and self._names_nobody(turn, need.query):
@@ -674,6 +675,31 @@ class ChatEngine:
             f"променяй. Покажи таблицата и кажи кои редове са ориентировъчни.\n{cost['table']}\n"
             + "\n".join(f"- {line}" for line in [*(cost.get("assumptions") or []), *(cost.get("warnings") or [])])
         )
+        return True
+
+    async def _calculation(self, turn: Turn, emit: Emit) -> bool:
+        """A question about a sum: the model reads it into JSON, the code checks it and runs the formula, the model only shows the lines.
+
+        The gate (a digit, a word about a sum, „?“ or an order) decides whether the model is asked at all; shut, nothing changes.
+        """
+        if not calc_gate(turn.message, turn.previous) or (turn.allowed and "calculate" not in turn.allowed):
+            return False
+        asked = await self._patiently(
+            read_calc_request(self.llm, turn.message, turn.decision.model, previous=turn.previous), emit, "Преглеждам числата"
+        )
+        if not asked:
+            return False
+        if asked.missing:
+            # Въпросът остава отворен: проучването (напр. за сегашната лихва) все пак тръгва, моделът пита за липсващото.
+            turn.blocks.append(ask_block(asked))
+            return False
+        result = await self.tools.run("calculate", {"operation": asked.operation, **asked.arguments}, agent_id=turn.agent_id or None)
+        if not result.get("ok"):
+            return False
+        # „Смятам“ се показва едва когато има сметка: отказ на инструмента не бива да обещава число.
+        emit({"status": "Смятам"})
+        turn.tool_results.append(result)
+        turn.blocks.append(ready_block(result["result"]))
         return True
 
     # ------------------------------------------------------------------ several asks in one message

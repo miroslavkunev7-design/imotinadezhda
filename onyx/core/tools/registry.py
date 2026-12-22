@@ -336,6 +336,46 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "calculate": {
+        "name": "calculate",
+        "description": "Точна сметка без странични ефекти. operation е expression (expression: израз с + - * / ** % и скоби), "
+        "percent_of (percent, amount), commission (price, commission_percent), purchase_costs (price, commission_percent, "
+        "tax_percent, notary_fee), loan_payment или total_interest (principal, annual_rate, months), net_from_gross (gross, "
+        "vat_percent), gross_from_net (net, vat_percent), vat_amount (amount, vat_percent), price_per_sqm (price, area), "
+        "area_price (sqm_price, area), rent_yield (price, monthly_rent), after_commission (price, commission_percent). "
+        "Връща редовете и общото. Ако вход липсва, грешката казва кой: попитай човека, не го предполагай.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "required": ["operation"],
+            "properties": {
+                "operation": {
+                    "type": "string",
+                    "enum": [
+                        "expression", "percent_of", "commission", "purchase_costs", "loan_payment", "total_interest",
+                        "net_from_gross", "gross_from_net", "vat_amount", "price_per_sqm", "area_price", "rent_yield", "after_commission",
+                    ],
+                },
+                "expression": {"type": "string"},
+                "price": {"type": "number"},
+                "percent": {"type": "number"},
+                "amount": {"type": "number"},
+                "commission_percent": {"type": "number"},
+                "tax_percent": {"type": "number"},
+                "notary_fee": {"type": "number"},
+                "principal": {"type": "number"},
+                "annual_rate": {"type": "number"},
+                "months": {"type": "integer"},
+                "gross": {"type": "number"},
+                "net": {"type": "number"},
+                "vat_percent": {"type": "number"},
+                "area": {"type": "number"},
+                "sqm_price": {"type": "number"},
+                "monthly_rent": {"type": "number"},
+                "unit": {"type": "string"},
+            },
+        },
+    },
     "manage_automation": {
         "name": "manage_automation",
         "description": "Пуска, паузира, обновява или трие автоматизация.",
@@ -737,7 +777,7 @@ class ToolRegistry:
         lines = [
             "Вътрешни инструменти. Те са само за теб: не ги изброявай, не ги назовавай и не говори за тях.",
             *rows,
-            "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос), "
+            "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос, точна сметка с числа), "
             "първият ред на отговора е само това, без друг текст:",
             'TOOL_CALL {"name":"...","arguments":{...}}',
             "Резултатът се връща при теб и тогава отговаряш. За обикновен разговор не викаш инструмент.",
@@ -1102,6 +1142,10 @@ class ToolRegistry:
             return compute_math(str(args.get("expression") or ""), variables)
         if name == "codex":
             return await asyncio.to_thread(codex_dispatch, settings, str(args.get("action") or "status"), args)
+        if name == "calculate":
+            from core.calc import run_calculation
+
+            return run_calculation(str(args.get("operation") or ""), args)
         if name == "computer_navigate":
             if self.computer is None:
                 raise RuntimeError("липсва локален компютър")

@@ -56,6 +56,7 @@ TOOL_META: dict[str, dict[str, str]] = {
     "manage_plugins": {"category": "integrations", "risk": "high"},
     "connector_action": {"category": "integrations", "risk": "high"},
     "sync_data": {"category": "integrations", "risk": "medium"},
+    "calculate": {"category": "math", "risk": "low"},
 }
 
 RISKY_PATTERN = re.compile(
@@ -107,6 +108,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "manage_plugins": "needs_approval",
         "connector_action": "needs_approval",
         "sync_data": "auto_review",
+        "calculate": "always_allow",
     },
     "free": {name: "always_allow" for name in TOOL_META},
     "strict": {
@@ -152,6 +154,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "manage_plugins": "blocked",
         "connector_action": "blocked",
         "sync_data": "needs_approval",
+        "calculate": "always_allow",
     },
 }
 
