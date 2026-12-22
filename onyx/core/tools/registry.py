@@ -235,7 +235,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "create_automation": {
         "name": "create_automation",
-        "description": "Създава локална автоматизация от текст или готова рутина.",
+        "description": "Насрочва рутина или еднократна задача. text е изречението на човека с часа, без промяна: "
+        "«всеки ден в 9 …», «утре в 10 …», «когато дойде нов файл …». Ако човекът не е казал кога, първо го попитай.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -378,15 +379,17 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "manage_automation": {
         "name": "manage_automation",
-        "description": "Пуска, паузира, обновява или трие автоматизация.",
+        "description": "Рутините на този агент: list ги показва с последния им резултат, run пуска, pause спира, resume включва, "
+        "update сменя часа и задачата по text, delete изтрива. Рутината се посочва с id или name.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
             "required": ["action"],
             "properties": {
-                "action": {"type": "string", "enum": ["list", "run", "pause", "resume", "delete"]},
+                "action": {"type": "string", "enum": ["list", "run", "pause", "resume", "update", "delete"]},
                 "id": {"type": "string"},
-                "slug": {"type": "string"},
+                "name": {"type": "string"},
+                "text": {"type": "string"},
             },
         },
     },
@@ -802,7 +805,9 @@ class ToolRegistry:
         agent_id: str | None = None,
         bypass_policy: bool = False,
         conversation_id: str | None = None,
+        review: str | None = None,
     ) -> dict[str, Any]:
+        """``review`` is a reason to ask the person first, whatever the policy of the tool says."""
         tool = (name or "").strip()
         args = arguments if isinstance(arguments, dict) else {}
         agent = str(agent_id) if agent_id else None
@@ -811,7 +816,7 @@ class ToolRegistry:
             self._audit(tool or "unknown", args, result, decision="unknown", agent_id=agent)
             return result
         if not bypass_policy and self.permissions is not None:
-            decision = self._authorize(tool, args, agent)
+            decision = self._authorize(tool, args, agent, conversation_id, review)
             if decision is not None:
                 return decision
         timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
@@ -819,6 +824,7 @@ class ToolRegistry:
             call = ToolCall(agent, conversation_id, self.settings_for(agent))
             self.ensure_workspace(call.settings)
             payload = await asyncio.wait_for(self._dispatch(tool, args, call), timeout=timeout)
+            payload = local_paths(payload, str(call.settings.onyx_workspace_dir.resolve()))
             result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in WEB_TOOLS else payload}
         except TimeoutError:
             result = {"ok": False, "tool": tool, "error": f"времето от {timeout} секунди изтече"}
@@ -827,7 +833,14 @@ class ToolRegistry:
         self._audit(tool, args, result, decision="allow", agent_id=agent)
         return result
 
-    def _authorize(self, tool: str, args: dict[str, Any], agent_id: str | None) -> dict[str, Any] | None:
+    def _authorize(
+        self,
+        tool: str,
+        args: dict[str, Any],
+        agent_id: str | None,
+        conversation_id: str | None = None,
+        review: str | None = None,
+    ) -> dict[str, Any] | None:
         from core.permissions import classify_risk
 
         policy = self.permissions.get_policy(tool, agent_id)
@@ -835,19 +848,19 @@ class ToolRegistry:
             result = {
                 "ok": False,
                 "tool": tool,
-                "error": f"инструментът {tool} е блокиран за този агент",
+                "error": "това действие е блокирано за този агент",
                 "decision": "block",
             }
             self._audit(tool, args, result, decision="block", agent_id=agent_id)
             return result
-        if policy == "needs_approval":
-            approval = self.permissions.queue_approval(tool, args, policy, "изисква одобрение", agent_id)
+        if policy == "needs_approval" or review:
+            approval = self.permissions.queue_approval(tool, args, policy, review or "изисква одобрение", agent_id, conversation_id)
             result = {
                 "ok": False,
                 "tool": tool,
                 "queued": True,
                 "approval_id": str(approval["id"]),
-                "error": f"инструментът {tool} чака одобрение в Studio",
+                "error": "още не е направено: чака одобрение от човека",
                 "decision": "approval",
             }
             self._audit(tool, args, result, decision="approval", agent_id=agent_id)
@@ -855,13 +868,13 @@ class ToolRegistry:
         if policy == "auto_review":
             risky, reason = classify_risk(tool, args)
             if risky:
-                approval = self.permissions.queue_approval(tool, args, policy, reason, agent_id)
+                approval = self.permissions.queue_approval(tool, args, policy, reason, agent_id, conversation_id)
                 result = {
                     "ok": False,
                     "tool": tool,
                     "queued": True,
                     "approval_id": str(approval["id"]),
-                    "error": f"автоматичният преглед спря {tool}: {reason}",
+                    "error": f"още не е направено: чака одобрение от човека ({reason})",
                     "decision": "approval",
                 }
                 self._audit(tool, args, result, decision="approval", agent_id=agent_id)
@@ -880,7 +893,7 @@ class ToolRegistry:
         for call in parse_tool_calls(text)[:limit]:
             name = call["name"]
             if allowed and name not in allowed:
-                results.append({"ok": False, "error": f"инструментът {name} не е разрешен за този агент"})
+                results.append({"ok": False, "tool": name, "error": "това действие не е разрешено за този агент"})
                 continue
             results.append(
                 await self.run(name, call.get("arguments") or {}, agent_id=agent_id, conversation_id=conversation_id)
@@ -1281,55 +1294,18 @@ class ToolRegistry:
             raise RuntimeError(str(exc)) from exc
 
     def _create_automation(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
-        from core.automation.nl_compiler import compile_nl_routine
+        from core.automation.chat import create_routine
 
         if self.automation_store is None:
-            raise RuntimeError("липсва automation store")
-        given = args.get("routine")
-        text = str(args.get("text") or "")
-        if isinstance(given, dict) and given.get("trigger_type"):
-            routine = given
-        else:
-            # Моделът понякога слага тук изречението или измислено име, а не готова рутина.
-            routine = compile_nl_routine(text or (given if isinstance(given, str) and " " in given else ""))
-        created = self.automation_store.create_automation({**routine, "agent_id": call.agent_id})
-        if self.automation_engine is not None and created.get("enabled"):
-            self.automation_engine.schedule(created)
-        return created
+            raise RuntimeError("рутините не работят в момента")
+        return create_routine(self.automation_store, self.automation_engine, args, call.agent_id)
 
     async def _manage_automation(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
+        from core.automation.chat import manage_routine
+
         if self.automation_store is None:
-            raise RuntimeError("липсва automation store")
-        action = str(args.get("action") or "list")
-        if action == "list":
-            return {"automations": self.automation_store.list_automations(call.agent_id)}
-        automation = None
-        if args.get("id"):
-            automation = self.automation_store.get_automation(str(args["id"]))
-        elif args.get("slug"):
-            automation = self.automation_store.get_by_slug(str(args["slug"]))
-        if not automation or (call.agent_id and str(automation.get("agent_id") or "") != call.agent_id):
-            raise RuntimeError("автоматизацията не е намерена")
-        automation_id = str(automation["id"])
-        if action == "run":
-            if self.automation_runner is None:
-                raise RuntimeError("липсва automation runner")
-            return await self.automation_runner.run(automation_id, trigger_source="tool")
-        if action == "pause":
-            updated = self.automation_store.update_automation(automation_id, {"enabled": False})
-            if self.automation_engine is not None:
-                self.automation_engine.unschedule(automation_id)
-            return updated or automation
-        if action == "resume":
-            updated = self.automation_store.update_automation(automation_id, {"enabled": True})
-            if self.automation_engine is not None and updated:
-                self.automation_engine.schedule(updated)
-            return updated or automation
-        if action == "delete":
-            if self.automation_engine is not None:
-                self.automation_engine.unschedule(automation_id)
-            return {"deleted": self.automation_store.delete_automation(automation_id)}
-        raise RuntimeError(f"непознато действие: {action}")
+            raise RuntimeError("рутините не работят в момента")
+        return await manage_routine(self.automation_store, self.automation_engine, self.automation_runner, args, call.agent_id)
 
     def _audit(
         self,
@@ -1413,6 +1389,17 @@ def _written_by(line: str, agent_id: str) -> bool:
         return str(json.loads(line).get("agent_id")) == agent_id
     except (AttributeError, ValueError):
         return False
+
+
+def local_paths(value: Any, root: str) -> Any:
+    """Files are named by their place in the agent's folder. The folder of the server itself stays inside."""
+    if isinstance(value, str):
+        return value.replace(f"{root}/", "") if root in value else value
+    if isinstance(value, dict):
+        return {key: local_paths(item, root) for key, item in value.items()}
+    if isinstance(value, list):
+        return [local_paths(item, root) for item in value]
+    return value
 
 
 def parse_tool_calls(text: str) -> list[dict[str, Any]]:

@@ -1200,14 +1200,13 @@ def create_app(
     async def patch_automation(
         automation_id: str, body: AutomationPatchRequest, agent_id: str | None = None
     ) -> dict[str, Any]:
-        from core.automation.nl_compiler import compile_nl_routine
+        from core.automation.chat import read_again
 
         row = need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
         patch = body.model_dump(exclude={"new_secret", "text"})
         try:
             if body.text:
-                compiled = compile_nl_routine(body.text)
-                patch |= {key: compiled[key] for key in ("name", "description", "prompt_template", "trigger_type", "trigger_config")}
+                patch |= read_again(row, body.text)
             hook = (patch.get("trigger_type") or row.get("trigger_type")) == "webhook"
             unprotected = hook and not (row.get("webhook_secret") or body.webhook_secret)
             fresh = secrets.token_urlsafe(24) if body.new_secret or (unprotected and patch.get("trigger_type")) else None
@@ -1536,9 +1535,11 @@ def create_app(
             dict(row.get("arguments") or {}),
             agent_id=str(row["agent_id"]) if row.get("agent_id") else None,
             bypass_policy=True,
+            conversation_id=str(row["conversation_id"]) if row.get("conversation_id") else None,
         )
         decided = permissions.decide(approval_id, "executed" if result.get("ok") else "approved", result)
-        return {"ok": True, "approval": _jsonable(decided or row), "result": result}
+        # Разговорът продължава сам от резултата: човекът не пита втори път „стана ли“.
+        return {"ok": True, "approval": _jsonable(decided or row), "result": result, "continues": engine.go_on(row, result)}
 
     @app.post("/api/approvals/{approval_id}/deny", dependencies=[Depends(require_auth)])
     async def deny_tool(approval_id: str, agent_id: str | None = None) -> dict[str, Any]:
@@ -1547,7 +1548,7 @@ def create_app(
         decided = permissions.decide(approval_id, "denied", denied, only_pending=True)
         if not decided:
             raise HTTPException(status_code=404, detail="одобрението не е намерено")
-        return {"ok": True, "approval": _jsonable(decided)}
+        return {"ok": True, "approval": _jsonable(decided), "continues": engine.go_on(decided, None)}
 
     @app.get("/api/agents/{agent_id}/settings", dependencies=[Depends(require_auth)])
     async def get_agent_settings(agent_id: str) -> dict[str, Any]:

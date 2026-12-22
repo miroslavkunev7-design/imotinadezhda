@@ -119,7 +119,7 @@ def test_a_paused_routine_from_the_chat_stays_paused(client, agents) -> None:
     app.state.automation_engine.schedule = seen.append
     app.state.permissions.set_policy("create_automation", "always_allow", None)
     for enabled in (False, True):
-        args = {"routine": {"name": "Отчет", "prompt": "р", "trigger_type": "interval", "enabled": enabled}}
+        args = {"routine": {"name": "Отчет", "prompt": "р", "trigger_type": "interval", "trigger_config": {"seconds": 3600}, "enabled": enabled}}
         assert client.portal.call(lambda args=args: app.state.tools.run("create_automation", args, agent_id=agents[0]))["ok"]
     assert [row["enabled"] for row in seen] == [True]
 

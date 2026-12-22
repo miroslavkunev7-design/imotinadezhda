@@ -230,13 +230,16 @@ class PermissionStore:
         policy: str,
         reason: str,
         agent_id: str | None = None,
+        conversation_id: str | None = None,
     ) -> dict[str, Any]:
+        """``conversation_id`` says where the work goes on once the person has decided."""
         payload = {
             "tool_name": tool_name,
             "arguments": arguments,
             "agent_id": agent_id,
             "policy": policy,
             "reason": reason,
+            "conversation_id": conversation_id,
             "status": "pending",
         }
         if self._use_db():
