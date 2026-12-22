@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import time
 from datetime import date
 from pathlib import Path
@@ -9,9 +10,12 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from core.domain.import_intent import _number, import_arguments
 from core.params import (
+    FOLLOW_UP_LIMIT,
     MATERIAL_LIMIT,
     PARAMS_PROMPT,
+    accepted_changes,
     bg_day,
     direct_import,
     format_number,
@@ -21,11 +25,13 @@ from core.params import (
     import_request,
     material,
     merge,
+    number_places,
     params_prompt,
     read_parameters,
     remember_import,
     validate,
 )
+from core.textmatch import evidence_numbers
 from tests.test_stage15_chat import Script, ask
 
 TODAY = date(2026, 12, 22)
@@ -191,6 +197,8 @@ def test_everyday_chat_through_the_api_leaves_the_answer_unchanged(client, auth_
 def test_the_prompt_is_short_and_sends_only_the_material() -> None:
     assert PARAMS_PROMPT.splitlines()[0] == FIRST_LINE and len(PARAMS_PROMPT) < 1500
     assert "null" in PARAMS_PROMPT and "Не отгатвай" in PARAMS_PROMPT and "JSON" in PARAMS_PROMPT
+    assert "най-много 5" in PARAMS_PROMPT, "отвореният списък режеше JSON-а при num_predict 250"
+    assert not re.search(r"[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", PARAMS_PROMPT)
     assert material("Виж https://example.com/x " + "а" * 3000) == "Виж " + "а" * (MATERIAL_LIMIT - 4)
 
 
@@ -205,7 +213,7 @@ def test_read_parameters_sends_the_message_and_the_current_values() -> None:
     reading = asyncio.run(read_parameters(LLM(), "а ако колата е 15 000 евро?", car_state(), "onyx:core", TODAY))
     assert reading == {"about": "car", "changed": {"price": 15000.0, "currency": "EUR"}, "not_a_parameter": []}
     assert seen[0][0]["content"] == PARAMS_PROMPT
-    assert "Текущи параметри: цена 12 000 долара, от САЩ." in seen[0][1]["content"]
+    assert "Днес е 2026-12-22. Текущи параметри: цена 12 000 долара, от САЩ." in seen[0][1]["content"]
     assert "а ако колата е 15 000 евро?" in seen[0][1]["content"] and len(seen[0][1]["content"]) < 400
     assert asyncio.run(read_parameters(LLM(), "х 15 000 евро", {}, None, TODAY))
     assert "Текущи параметри: няма." in seen[1][1]["content"]
@@ -233,7 +241,14 @@ def test_read_parameters_sends_the_message_and_the_current_values() -> None:
         ("а от Германия?", {"origin": "Германия"}, {"origin": "germany"}),
         ("немска кола", {"origin": "germany"}, {"origin": "germany"}),
         ("ремонтът ще е около 2 000 лева", {"repair": 2000, "cost_currency": "BGN"}, {"repair": 2000.0, "repair_currency": "BGN"}),
-        ("транспорт 1500", {"shipping": 1500}, {"shipping": 1500.0}),
+        # Разход без казана валута е в евро, както го смята калкулаторът.
+        ("транспорт 1500", {"shipping": 1500}, {"shipping": 1500.0, "shipping_currency": "EUR"}),
+        ("а с ремонт 3000?", {"repair": 3000}, {"repair": 3000.0, "repair_currency": "EUR"}),
+        ("$12 000 за колата", {"price": 12000, "currency": "USD"}, {"price": 12000.0, "currency": "USD"}),
+        ("а ако е 2018?", {"year": 2018}, {"year": 2018}),
+        ("Струва ли си 9 000 евро?", {"price": 9000, "currency": "EUR"}, {"price": 9000.0, "currency": "EUR"}),
+        ("Апартамент в Люлин за 90 000 евро", {"city": "Люлин", "price": 90000, "currency": "EUR"}, {"city": "Люлин", "price": 90000.0, "currency": "EUR"}),
+        ("срок до 15.03.27", {"deadline": "2027-03-15"}, {"deadline": "2027-03-15"}),
     ],
 )
 def test_grounded_values_are_kept(message, answer, expected) -> None:
@@ -276,7 +291,7 @@ def test_broken_answers_are_nothing() -> None:
     for data in (None, "не знам", [], {"about": "car"}, {"about": "car", "changed": []}, {"about": 5, "changed": {}}, {"about": "кола", "changed": {}}):
         assert validate(data, "а ако е 37 200?", TODAY) is None, data
     reading = validate({"about": "other", "changed": {}, "not_a_parameter": ["телефон", 5, "х" * 50, *["а"] * 20]}, "х", TODAY)
-    assert reading["not_a_parameter"] == ["телефон", *["а"] * 11]
+    assert reading["not_a_parameter"] == ["телефон", *["а"] * 4], "най-много 5 думи, колкото иска и подсказката"
     assert grounded_numbers("80 000, 80000, 80.000, 80 хил., 1,5 милиона, 4,5%, 37к, 320d") >= {80000.0, 80.0, 1500000.0, 1.5, 4.5, 37000.0, 37.0, 320.0}
 
 
@@ -363,15 +378,19 @@ def test_a_follow_up_recomputes_the_import_with_the_rest_remembered() -> None:
 def test_the_apartment_price_is_not_billed_as_the_car() -> None:
     state = car_state()
     flat = validate({"about": "property", "changed": {"price": 90000, "currency": "EUR", "city": "София"}}, "А апартамент в София за 90 000 евро?", TODAY)
+    assert flat["changed"] == {"price": 90000.0, "currency": "EUR", "city": "София"}
     assert import_request("А апартамент в София за 90 000 евро?", state, flat, TODAY) is None
-    state = merge(state, flat["changed"])
-    assert state["values"]["price"] == 90000.0
+    # При сметнат внос цената от съобщение за имот не влиза в стойностите: подсказката показва само това, което смята калкулаторът.
+    assert accepted_changes(flat, state) == {"city": "София"}
+    state = merge(state, accepted_changes(flat, state))
+    assert state["values"]["price"] == 12000.0 and state["values"]["city"] == "София"
+    assert params_prompt(state).startswith("Параметри от разговора: цена 12 000 долара, от САЩ, град София (променено сега: град)")
     moved = import_request("а ако колата е от Германия?", state, validate({"about": "car", "changed": {"origin": "Германия"}}, "а ако колата е от Германия?", TODAY), TODAY)
     assert moved and (moved["origin"], moved["price"], moved["currency"]) == ("germany", 12000.0, "USD")
     remember_import(state, moved)
-    # Подсказката казва това, което смята калкулаторът, не цената на апартамента.
     assert params_prompt(state).startswith("Параметри от разговора: цена 12 000 долара, от Германия, град София")
-    assert state["values"]["price"] == 12000.0 and {"key": "price", "from": 90000.0, "to": 12000.0} in state["history"]
+    # Без сметнат внос цената на апартамента е обикновена стойност на разговора.
+    assert accepted_changes(flat, {}) == flat["changed"] and accepted_changes(None, state) == {}
 
 
 # ------------------------------------------------------------------ through the chat
@@ -410,7 +429,7 @@ def test_the_prompt_after_an_apartment_names_the_cars_price(client, auth_header,
         car(origin="Германия"),
     ]
     assert ask(client, auth_header, "А апартамент в София за 90 000 евро?", session_id=session)["tools_used"] == []
-    assert "Параметри от разговора: цена 90 000 евро, от САЩ, град София (променено сега: цена, град)" in last_prompt(script)
+    assert "Параметри от разговора: цена 12 000 долара, от САЩ, град София (променено сега: град)" in last_prompt(script)
     body = ask(client, auth_header, "а ако колата е от Германия?", session_id=session)
     assert body["tools_used"] == ["calculate_car_import"]
     assert runs(fake_db) == [("usa", 12000.0, "USD"), ("germany", 12000.0, "USD")]
@@ -512,6 +531,9 @@ REVIEW_SENTENCES = (
     "Двустаен или тристаен, за 80 000 или 100 000 евро?",
     "Къща в Бояна, 220 кв.м, гараж за 2 коли, построена 2008 г.",
     "Доходността е около 5% годишно.",
+    # Разказ в минало време или за чужда кола: митото не е цената на колата и кодът не смята нищо.
+    "Митото за кола от САЩ беше 2 000 евро на колегата.",
+    "Платих 2 000 евро мито за колата от САЩ",
 )
 
 
@@ -566,6 +588,254 @@ def test_a_statement_about_another_car_is_left_to_the_model() -> None:
     assert asked and (asked["price"], asked["currency"], asked["origin"]) == (9000.0, "EUR", "usa")
     moved = import_request("ами ако е от Япония?", state, validate({"about": "car", "changed": {"origin": "Япония"}}, "ами ако е от Япония?", TODAY), TODAY)
     assert moved and moved["origin"] == "japan" and moved["price"] == 12000.0
+
+
+# ------------------------------------------------------------------ the fifth review's findings
+
+
+def test_nothing_the_model_returns_can_raise(monkeypatch) -> None:
+    """A 400-digit price, NaN, infinity, booleans and a huge text are rejected, not converted; validation runs inside the guard."""
+    huge = {"about": "car", "changed": {"price": 10**400, "months": float("nan"), "years": float("inf"), "rooms": True, "floor": "1" + "0" * 400, "city": "х" * 100_000, "origin": ["Германия"], "deadline": "2" * 100}}
+    reading = validate(huge, "а ако е 37 200?", TODAY)
+    assert reading == {"about": "car", "changed": {}, "not_a_parameter": []}
+    assert validate({"about": "car", "changed": {"price": float("nan")}, "not_a_parameter": None}, "а ако е 37 200?", TODAY)["changed"] == {}
+    assert format_number(float("inf")) == "inf" and format_number(10**400) == str(10**400)
+
+    class LLM:
+        async def chat(self, messages, model=None, stream=False, options=None):
+            return '{"about":"car","changed":{"price":1' + "0" * 400 + "}}"
+
+    assert asyncio.run(read_parameters(LLM(), "а ако е 37 200?", car_state(), None, TODAY)) == {"about": "car", "changed": {}, "not_a_parameter": []}
+
+    def exploding(data, text, today=None):
+        raise OverflowError("int too large")
+
+    monkeypatch.setattr("core.params.validate", exploding)
+    assert asyncio.run(read_parameters(LLM(), "а ако е 37 200?", car_state(), None, TODAY)) is None, "и проверката е вътре в предпазителя"
+
+
+def test_a_huge_number_from_the_model_never_reaches_the_person(client, auth_header, fake_db, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "Ето сметката.", "Добре.", "Добре.", "Добре.")
+    session = ask(client, auth_header, QUESTION)["session_id"]
+    stored = fake_db.get_session_params(UUID(session))
+    script.params = ['{"about":"car","changed":{"price":1' + "0" * 400 + "}}", '{"about":"car","changed":{"price":NaN,"currency":"USD"}}', '{"about":"car","changed":{"months":Infinity}}']
+    for _ in range(3):
+        body = ask(client, auth_header, "а ако е 37 200?", session_id=session)
+        assert body["tools_used"] == [] and body["reply"] == "Добре." and "detail" not in body
+        assert fake_db.get_session_params(UUID(session)) == stored
+    assert runs(fake_db) == [("usa", 12000.0, "USD")]
+
+
+@pytest.mark.parametrize(
+    ("message", "iso", "kept"),
+    [
+        ("Срокът е до 15.03.2026", "2027-03-15", False),
+        ("Срокът е до 15.03.2026", "2026-03-15", True),
+        ("до 15.03", "2031-03-15", False),
+        ("до 15.03", "2027-03-15", True),
+        ("до 15.03", "2026-03-15", True),
+        ("до 15 март", "2019-03-15", False),
+        ("до 15 март", "2027-03-15", True),
+        ("до 15 март 2028", "2028-03-15", True),
+        ("до 15 март 2028", "2027-03-15", False),
+        ("огледът е на 5-ти януари 2027", "2027-01-05", True),
+        ("огледът е на 5-ти януари 2027", "2028-01-05", False),
+    ],
+)
+def test_a_date_is_kept_only_with_the_right_year(message, iso, kept) -> None:
+    """A year the text names must match; without one the model may only take this year or the next, never 2019 or 2031."""
+    reading = validate({"about": "other", "changed": {"deadline": iso}}, material(message), TODAY)
+    assert (reading["changed"] == {"deadline": iso}) is kept, (message, iso)
+    assert "срок до 15.03.2019 г." not in params_prompt(merge(None, reading["changed"]))
+
+
+def test_a_country_read_as_another_topic_never_shows_as_the_cars() -> None:
+    """„а от Германия?“ read as about:other: the prompt block must not say Германия while the calculator stays with the USA."""
+    state = car_state()
+    reading = validate({"about": "other", "changed": {"origin": "Германия"}}, "а от Германия?", TODAY)
+    assert reading["changed"] == {"origin": "germany"} and import_request("а от Германия?", state, reading, TODAY) is None
+    assert accepted_changes(reading, state) == {}
+    state = merge(state, accepted_changes(reading, state))
+    assert params_prompt(state).startswith("Параметри от разговора: цена 12 000 долара, от САЩ.")
+    cheaper = import_request("а за 9 000 долара?", state, validate({"about": "car", "changed": {"price": 9000, "currency": "USD"}}, "а за 9 000 долара?", TODAY), TODAY)
+    assert cheaper and (cheaper["origin"], cheaper["price"]) == ("usa", 9000.0)
+    # Същото четене за колата променя и подсказката, и сметката.
+    as_car = validate({"about": "car", "changed": {"origin": "Германия"}}, "а от Германия?", TODAY)
+    assert accepted_changes(as_car, state) == {"origin": "germany"} and import_request("а от Германия?", state, as_car, TODAY)["origin"] == "germany"
+    # Стойности, които не са за колата, влизат и от друга тема; валутата на разход е от колата.
+    loan = {"about": "loan", "changed": {"months": 24, "interest_rate": 4.5, "price": 100000.0, "currency": "EUR", "repair_currency": "BGN"}}
+    assert accepted_changes(loan, state) == {"months": 24, "interest_rate": 4.5}
+
+
+def test_a_country_read_as_another_topic_through_the_chat(client, auth_header, fake_db, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "Ето сметката.", "Добре.", "Ето новата сметка.")
+    session = ask(client, auth_header, QUESTION)["session_id"]
+    script.params = [
+        json.dumps({"about": "other", "changed": {"origin": "Германия"}, "not_a_parameter": []}, ensure_ascii=False),
+        car(price=9000, currency="USD"),
+    ]
+    assert ask(client, auth_header, "а от Германия?", session_id=session)["tools_used"] == []
+    block = next(line for line in last_prompt(script).splitlines() if line.startswith("Параметри от разговора:"))
+    assert block == "Параметри от разговора: цена 12 000 долара, от САЩ." and "Германия" not in block
+    assert fake_db.get_session_params(UUID(session))["values"]["origin"] == "usa"
+    body = ask(client, auth_header, "а за 9 000 долара?", session_id=session)
+    assert body["tools_used"] == ["calculate_car_import"] and runs(fake_db) == [("usa", 12000.0, "USD"), ("usa", 9000.0, "USD")]
+    assert "Параметри от разговора: цена 9 000 долара, от САЩ (променено сега: цена)" in last_prompt(script)
+
+
+def test_a_past_duty_is_not_the_cars_price() -> None:
+    """„Митото … беше 2 000 евро на колегата“ and „Платих 2 000 евро мито“ are stories, not import questions."""
+    for message in ("Митото за кола от САЩ беше 2 000 евро на колегата.", "Платих 2 000 евро мито за колата от САЩ", "Колегата плати 2 000 евро мито за кола от САЩ"):
+        assert direct_import(message) is None and import_arguments(message) is None, message
+        assert import_request(message, car_state(), validate(json.loads(NOTHING), material(message), TODAY), TODAY) is None
+    # Въпрос за предстоящ внос с мито и ДДС в него се смята както преди; „2 000 евро мито“ в него не е цената.
+    asked = import_arguments("Колко ще ми излезе кола от САЩ за 12 000 $ с мито и ДДС?")
+    assert asked and (asked["price"], asked["currency"]) == (12000.0, "USD")
+    asked = import_arguments("Колко ще ми излезе кола от САЩ за 12 000 $, ако митото е 2 000 евро?")
+    assert asked and asked["price"] == 12000.0
+    assert import_arguments("Колко ще излезе кола от САЩ, 2 000 евро мито ли ще платя?") is None
+
+
+@pytest.mark.parametrize(
+    ("message", "city", "kept"),
+    [
+        ("Апартамент в София за 90 000 евро", "в", None),
+        ("Апартамент в София за 90 000 евро", "евро", None),
+        ("Апартамент в София за 90 000 евро", "София\nнещо", None),
+        ("Апартамент в София за 90 000 евро", "Соф", None),
+        ("Апартамент в София за 90 000 евро", "софия", "София"),
+        ("Апартамент в Люлин за 90 000 евро", "Люлин", "Люлин"),
+        ("Апартамент в Люлин за 90 000 евро", "люлин", "Люлин"),
+        ("апартамент в люлин за 90 000 евро", "люлин", None),
+        ("Апартамент в Горна Оряховица", "горна оряховица", "Горна Оряховица"),
+        ("Апартамент в София за 90 000 евро", "София 2", None),
+        ("Апартамент в София за 90 000 евро", "Со" * 30, None),
+    ],
+)
+def test_a_city_is_a_whole_capitalised_word_of_the_message(message, city, kept) -> None:
+    reading = validate({"about": "property", "changed": {"city": city}}, material(message), TODAY)
+    assert reading["changed"].get("city") == kept, (message, city)
+    if kept is None:
+        assert "град" not in params_prompt(merge(None, reading["changed"]))
+
+
+@pytest.mark.parametrize(
+    ("message", "answer"),
+    [
+        # Телефон, година, номер: числото стои в текста, но не до думата, която би го направила този параметър.
+        ("Обади ми се на 0888 123 456 за колата", {"price": 888}),
+        ("Обади ми се на 0888 123 456 за колата", {"price": 123456}),
+        ("Обади се на 0888 123 456 или на 02 987 6543.", {"price": 6543, "months": 987}),
+        ("Той кара Mercedes E220 CDI от 2012 г.", {"price": 2012}),
+        ("Сградата е от 1998 г., санирана през 2015 г.", {"price": 1998, "mileage_km": 2015}),
+        ("Офисът е на ул. Раковски 1200, вх. Б, ет. 3, ап. 12.", {"price": 1200, "months": 12, "rooms": 12}),
+        ("Виж обява №2345678 и оферта 554433.", {"price": 2345678}),
+        # Размяна на слотове: пробег като цена, срок като възраст, 85 хил. като 85, цена на квадрат и наем като цена.
+        ("Голф от 2018 г., 150 000 км", {"price": 150000, "mileage_km": 2018}),
+        ("кола на 3 години с 85 хил. км", {"years": 3, "mileage_km": 85, "age_years": 85000}),
+        ("Банката дава до 80% финансиране при 2,9% лихва за 25 години", {"age_years": 25, "price": 80, "months": 25}),
+        ("Кредит 100 000 евро за 20 години, вноска 565 евро на месец.", {"age_years": 20, "months": 20, "price": 565}),
+        ("Съседът продаде на 2 300 евро/кв.м.", {"price": 2300, "currency": "EUR"}),
+        ("Наемът е 650 евро на месец плюс консумативи.", {"price": 650, "currency": "EUR"}),
+        ("Цените в района са 1 800 евро на кв.м", {"price": 1800, "currency": "EUR"}),
+        ("Апартаментът е 85 кв.м чиста площ, на 3-ти етаж.", {"price": 85, "rooms": 85, "floor": 85, "area_sqm": 3}),
+        ("Имаме 350 клиенти в базата и 120 активни обяви.", {"price": 350, "rooms": 3}),
+        ("гараж за 2 коли", {"price": 2, "rooms": 2}),
+        ("Паркомясто 12 000 евро", {"price": 199, "mileage_km": 12000}),
+    ],
+)
+def test_a_number_counts_only_next_to_its_meaning(message, answer) -> None:
+    reading = validate({"about": "car", "changed": answer}, material(message), TODAY)
+    assert reading["changed"] == {}, message
+    assert import_request(message, car_state(), reading, TODAY) is None
+
+
+def test_phone_numbers_and_leading_zeros_are_no_numbers() -> None:
+    assert number_places("Обади се на 0888 123 456 или на 02 987 6543.") == []
+    assert number_places("ЕГН 7503124567, тел. 0877123456, viber 0899 55 66 77, +359 888 123 456") == []
+    assert {place.value for place in number_places("0,5 литра, 0 км, 08:30")} == {0.5, 0.0, 30.0}
+    assert grounded_numbers("Паркомясто 12 000 евро, мазе 3 000 евро.") == {12000.0, 3000.0}
+    # Думите с число носят значението си: „двустаен“ са стаи, „партер“ е етаж, „три“ само по себе си е нищо.
+    assert validate({"about": "property", "changed": {"rooms": 2, "floor": 0}}, "двустаен на партер", TODAY)["changed"] == {"rooms": 2, "floor": 0}
+    assert validate({"about": "property", "changed": {"rooms": 3, "floor": 3, "months": 3}}, "три оферти", TODAY)["changed"] == {}
+    assert validate({"about": "property", "changed": {"floor": 3}}, "на трети етаж", TODAY)["changed"] == {"floor": 3}
+
+
+def test_the_gate_stays_shut_for_a_bare_digit_or_a_bare_verb() -> None:
+    """With a computed import only a short follow-up question opens the gate without a unit word; the docstring's cost figures hold."""
+    state = car_state()
+    for message in (
+        "Европа е голяма", "Имам фирма за ремонти", "Американската мечта", "Колко струва?", "Струва 12 000", "Нека е 37 200",
+        "Обади се на 0888 123 456 или на 02 987 6543.", "Срещата е на 15.01.2027 в 14:00 ч.", "Клиентът избира между Германия или Швейцария.",
+        "Купувачът е от Варна, продавачът живее в Германия.", "а " + "дума " * 30 + "от Германия?",
+    ):
+        assert gate(message, state) is False, message
+    for message in ("а ако е 37 200?", "а от Германия?", "ами ако е от Япония?", "а в долари?", "ако я купя на фирма?", "ако я купя като частно лице?", "И ако е 2018?"):
+        assert gate(message, state) is True and gate(message, {}) is False, message
+    assert len("а " + "дума " * 30 + "от Германия?") > FOLLOW_UP_LIMIT
+    without = sum(gate(message, {}) for message in EVERYDAY_CHAT)
+    with_import = sum(gate(message, state) for message in EVERYDAY_CHAT)
+    assert (len(EVERYDAY_CHAT), without, with_import) == (56, 30, 32), "числата в коментара на gate() са тези"
+    assert "56 ordinary agency sentences" in gate.__doc__ and "30 times" in gate.__doc__ and "32 times" in gate.__doc__
+
+
+def test_a_private_buyer_switches_the_company_back() -> None:
+    state = car_state()
+    company = import_request("ако я купя на фирма?", state, {"about": "car", "changed": {}}, TODAY)
+    assert company and company["buyer"] == "company"
+    remember_import(state, company)
+    private = import_request("ако я купя като частно лице?", state, {"about": "car", "changed": {}}, TODAY)
+    assert private and private["buyer"] == "private" and private["price"] == 12000.0
+    assert import_request("а като физическо лице?", state, {"about": "car", "changed": {}}, TODAY)["buyer"] == "private"
+    assert import_request("а ако не е на фирма?", state, {"about": "car", "changed": {}}, TODAY)["buyer"] == "private"
+    remember_import(state, private)
+    # Вече частно лице: същото не е промяна и нищо не се смята наново.
+    assert import_request("ако я купя като частно лице?", state, {"about": "car", "changed": {}}, TODAY) is None
+    assert import_request("ако я купя като частно лице?", state, {"about": "other", "changed": {}}, TODAY) is None
+
+
+def test_the_korean_unit_and_unknown_codes_are_shown_in_bulgarian_or_not_at_all() -> None:
+    block = params_prompt(merge(None, {"price": 500.0, "currency": "만원", "origin": "korea"}))
+    assert "цена 500 по 10 хил. вона, от Корея" in block and not re.search(r"[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", block)
+    # Код, който кодът не познава (повреден ред в базата), не стига до подсказката като етикет.
+    block = params_prompt({"values": {"price": 100.0, "currency": "XXX", "origin": "mars", "repair": 10.0, "repair_currency": "YYY", "city": "Русе"}})
+    assert block.startswith("Параметри от разговора: цена 100, град Русе, ремонт 10 евро.")
+    assert params_prompt({"values": {"currency": "XXX"}}) == ""
+
+
+def test_a_cost_said_again_without_a_currency_is_in_euro() -> None:
+    state = car_state()
+    said = validate({"about": "car", "changed": {"repair": 2000, "cost_currency": "лева"}}, "ремонтът ще е около 2 000 лева", TODAY)
+    first = import_request("ремонтът ще е около 2 000 лева", state, said, TODAY)
+    assert first["cost_currencies"] == {"repair": "BGN"}
+    remember_import(state, first)
+    state = merge(state, accepted_changes(said, state))
+    assert "ремонт 2 000 лв." in params_prompt(state)
+    again = validate({"about": "car", "changed": {"repair": 3000}}, "ремонт 3000", TODAY)
+    assert again["changed"] == {"repair": 3000.0, "repair_currency": "EUR"}
+    second = import_request("ремонт 3000", state, again, TODAY)
+    assert second and second["repair"] == 3000.0 and "cost_currencies" not in second, "старото „лева“ не се лепи за новото число"
+    state = merge(state, accepted_changes(again, state))
+    assert "ремонт 3 000 евро" in params_prompt(state) and "лв." not in params_prompt(state)
+    # Друг разход в друга валута остава със своята.
+    remember_import(state, {**second, "shipping": 1500.0, "cost_currencies": {"shipping": "USD"}})
+    third = import_request("а с ремонт 2500?", state, validate({"about": "car", "changed": {"repair": 2500}}, "а с ремонт 2500?", TODAY), TODAY)
+    assert third["cost_currencies"] == {"shipping": "USD"} and third["repair"] == 2500.0
+
+
+def test_the_shared_amount_reader_keeps_its_old_behaviour() -> None:
+    """import_intent's _AMOUNT is shared with the import question and the listings: 1,250,000 € stays 1250000."""
+    assert _number("1,250,000", None) == 1250000.0 and _number("1.250.000", None) == 1250000.0 and _number("1 250 000", None) == 1250000.0
+    assert _number("12 500,00", None) == 12500.0 and _number("12,500.50", None) == 12500.5 and _number("80", "хил.") == 80000.0 and _number("1,5", "милиона") == 1500000.0
+    for message, price in (
+        ("Колко ще излезе кола от САЩ за 1,250,000 €?", 1250000.0),
+        ("Колко ще ми излезе кола от САЩ за 12 500,00 евро?", 12500.0),
+        ("Колко ще ми излезе BMW от Германия за 37.200 €?", 37200.0),
+        ("Колко ще ми излезе кола от Япония за 1,5 милиона йени?", 1500000.0),
+    ):
+        assert import_arguments(message)["price"] == price, message
+    assert evidence_numbers("1,250,000 €") == {"1250000"} and evidence_numbers("12 500,00 евро") == {"12500"}
+    assert grounded_numbers("1,250,000 €") >= {1250000.0} and grounded_numbers("12 500,00 евро") >= {12500.0}
 
 
 def test_migration_adds_the_column_once() -> None:

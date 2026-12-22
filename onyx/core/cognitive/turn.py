@@ -43,7 +43,7 @@ from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
-from core.params import PARAMS_PREFIX, direct_import, gate, import_request, merge, params_prompt, read_parameters, remember_import
+from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.teachings import parse_teach_command, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
 from core.tools.registry import WEB_TOOLS
@@ -512,15 +512,16 @@ class ChatEngine:
     async def _parameters(self, turn: Turn, emit: Emit) -> dict[str, Any]:
         """This message's parameters on top of those from earlier turns. A changed value replaces only itself.
 
-        The model is asked once, and only when the gate opens: a digit with a unit, or a computed import in this
-        conversation. A routine's input, a webhook and a full import question (read by code) are never sent to it.
+        The model is asked once, and only when the gate opens: a digit with a unit, or a short follow-up question in
+        a conversation with a computed import. A routine's input, a webhook and a full import question (read by code)
+        are never sent to it. With a computed import the car's values change only from a message about the car.
         """
         previous = self.memory.session_params(turn.session_id)
         turn.reading = None
         if not (turn.routine or turn.untrusted) and gate(turn.message, previous) and not direct_import(turn.message):
             emit({"status": "Чета параметрите"})
             turn.reading = await read_parameters(self.llm, turn.message, previous, turn.decision.model)
-        state = merge(previous, (turn.reading or {}).get("changed") or {})
+        state = merge(previous, accepted_changes(turn.reading, previous))
         # „Благодаря“ не променя нищо: тогава редът в базата не се пише наново.
         if state["values"] != (previous.get("values") or {}):
             self.memory.save_session_params(turn.session_id, state)

@@ -44,13 +44,16 @@ _PLAN = re.compile(
     r"\b(?:искам|искаме|мисля|мислим|планирам|смятам|обмислям|ще)\s+(?:да\s+)?(?:си\s+)?(?:внес(?:а|ем)|внасям(?:е)?|докарам(?:е)?)\b", re.IGNORECASE
 )
 _STARTS_WITH_IMPORT = re.compile(r"^\s*(?:моля\s*,?\s*)?внос\b", re.IGNORECASE)
-# Продажба, готов текст, минал внос, път, наем и ремонт на своята кола не са въпрос за цена на внос.
+# Продажба, готов текст, минал внос, път, наем и ремонт на своята кола не са въпрос за цена на внос. Нито разказ
+# в минало време или за чужда кола („платих“, „беше“, „на колегата“): сметка се прави само за това, което предстои.
 _OTHER_TOPIC = re.compile(
     r"\bпродавам\b|\bпродам\b|\bнапиши\b|\bсъстави\b|\bпреведи\b|\bвнесох(?:ме)?\b|\bдокарах(?:ме)?\b|\bвнесен\w*\b|\bпод наем\b|\bнаем\w*\b"
     r"|\bзаплата\b|\bбилет\w*\b|\bколко (?:гориво|бензин|дизел|километра|часа|време|литра)\b|\bза (?:гориво|бензин|нафта|път)\b|\bсмяна\w* на\b"
-    r"|\bпечел\w+\b|\bшофьор\w*\b",
+    r"|\bпечел\w+\b|\bшофьор\w*\b|\bплатих(?:ме)?\b|\bплатил\w*\b|\bбеше\b|\bбяха\b|\bколегата\b|\bколежката\b",
     re.IGNORECASE,
 )
+# Сума, след която веднага стои мито, ДДС, такса или данък, е този налог, не цената на колата.
+_DUTY_AFTER = re.compile(r"\s*(?:мито\w*|ддс|такс\w*|данъ\w*)(?!\w)", re.IGNORECASE)
 
 _NOT = re.compile(r"\b(?:без|няма\w*|не|липсва\w*)\b[^,.;!?]{0,24}$", re.IGNORECASE)
 _COMPANY = re.compile(
@@ -201,7 +204,7 @@ def _amounts(text: str) -> tuple[list[tuple[float, str]], dict[str, tuple[float,
         amount = _money(match)
         if name:
             costs.setdefault(name, amount)
-        elif not _BUDGET.search(text[max(end, match.start() - 40) : match.start()]):
+        elif not _BUDGET.search(text[max(end, match.start() - 40) : match.start()]) and not _DUTY_AFTER.match(text, match.end()):
             prices.append(amount)
         end = match.end()
     if "repair" not in costs:
