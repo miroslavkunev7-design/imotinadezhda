@@ -40,7 +40,7 @@ from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
-from core.cognitive.subtasks import PlanCard, make_plan, research_note, run_plan, worth_checking
+from core.cognitive.subtasks import PlanCard, gate, make_plan, read_parts, research_note, run_plan, worth_checking
 from core.domain.auto_import import analyze_listing, listing_context
 from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
@@ -526,13 +526,29 @@ class ChatEngine:
     # ------------------------------------------------------------------ several asks in one message
 
     async def _parts(self, turn: Turn, emit: Emit) -> bool:
-        """Two or more asks in one message: each part is prepared on its own, then one answer covers them all in order."""
-        plan = None if turn.routine or turn.untrusted else make_plan(turn.message)
+        """Two or more asks in one message: each part is prepared on its own, then one answer covers them all in order.
+
+        The gate (regex) says whether the model is asked at all; the model reads the parts into a small JSON; the code
+        checks every part against the message and decides. Without a plan everything runs exactly as before.
+        """
+        if turn.routine or turn.untrusted or not gate(turn.message):
+            return False
+        parts = await self._patiently(read_parts(self.llm, turn.decision.model, turn.message), emit, "Мисля")
+        plan = make_plan(turn.message, parts)
         if not plan:
             return False
         # Решава се преди да се покаже каквото и да е: без част, която има какво да се подготви, няма план, напредък
         # „Част 1 от 2“ и карта, и съобщението върви по обичайния път като всяко друго.
         needs = {step.id: self._part_need(turn, step.text) for step in plan.steps}
+        whole = None if turn.allowed and "calculate_car_import" not in turn.allowed else import_arguments(turn.message)
+        if whole and not any(need and need[0] == "import" for need in needs.values()):
+            # Колата и цената са в различни части: сметката за цялото съобщение върви, както без план, с първата
+            # свободна част; когато всяка част си има работа, тя се прави преди плана.
+            free = next((step.id for step in plan.steps if not needs[step.id]), None)
+            if free:
+                needs[free] = ("import", whole)
+            else:
+                await self._import_cost(turn, emit, arguments=whole)
         if not any(needs.values()):
             return False
         card = PlanCard(getattr(self.tools, "visual_cards", None), str(turn.session_id or "") or None, turn.agent_id or None)

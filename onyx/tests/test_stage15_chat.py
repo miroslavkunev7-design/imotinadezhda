@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 
 from core.brain import StreamFilter, clean_reply, research_query, sounds_unsure
+from core.cognitive.subtasks import PARTS_RULES
 from core.cognitive.turn import TurnRequest, build_messages
 from core.domain.import_intent import import_arguments
 from core.llm import MATERIAL, cjk_wanted, strip_cjk
@@ -21,18 +22,29 @@ PAGE = {
 }
 
 
+PARTS_LINE = PARTS_RULES.splitlines()[0]
+
+
 class Script:
-    """Plays the local model. `answers` are used in order for the chat, the rest is recognised by its prompt."""
+    """Plays the local model. `answers` are used in order for the chat, the rest is recognised by its prompt.
+
+    `parts` is what the model says when asked to read the parts of a message; by default it finds none.
+    """
 
     def __init__(self, llm, monkeypatch, *answers: str) -> None:
         self.answers = list(answers)
         self.prompts: list[list[dict[str, str]]] = []
+        self.parts = '{"parts": []}'
+        self.part_prompts: list[list[dict[str, str]]] = []
         self.pause = 0.0
         monkeypatch.setattr(llm, "chat", self.chat)
         monkeypatch.setattr(llm, "chat_stream", self.chat_stream)
 
     def _next(self, messages) -> str:
         blob = "\n".join(item["content"] for item in messages)
+        if PARTS_LINE in blob:
+            self.part_prompts.append(messages)
+            return self.parts
         if "Ти извличаш факти от текст на уеб страници" in blob:
             return json.dumps(
                 {
