@@ -349,6 +349,15 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, **saved}
 
+    @app.get("/api/files/outputs/{filename}", dependencies=[Depends(require_auth)])
+    async def download_output(filename: str) -> FileResponse:
+        try:
+            target = resolve_download(settings, f"outputs/{filename}")
+        except DocumentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        media = "application/pdf" if target.suffix.lower() == ".pdf" else None
+        return FileResponse(target, media_type=media, filename=target.name)
+
     @app.get("/api/files/download", dependencies=[Depends(require_auth)])
     async def download_file(path: str = Query(min_length=1)) -> FileResponse:
         try:

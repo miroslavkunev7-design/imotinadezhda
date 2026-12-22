@@ -269,3 +269,19 @@ Stage 9 добавя локални политики за всеки инстр�
 Режими: `always_allow`, `auto_review`, `needs_approval`, `blocked`. Studio отваря конфигурация при клик върху агент, включително Onyx 7.3.
 
 След успешен Stage 8, от checkout на `onyx/stage-9-permissions-studio`, приложи миграцията `005_permissions.sql` и rebuild-ни Studio. Не сливай Stage 9 и не пускай Stage 10 преди преглед от Миро.
+
+## Stage 10 — PDF превод и шапка Тина 96 (Onyx 7.3)
+
+Stage 10 добавя локален превод на документи към български A4 PDF и шапка на страница 1. Преводът е през локален Ollama. PDF се рендира с WeasyPrint. Няма външни API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/tools/pdf_translate.py` | `translate_document_pdf`, `apply_letterhead_pdf` |
+| `onyx/scripts/stage10-setup.sh` | WeasyPrint libs, DejaVu/Liberation, venv |
+| `onyx/requirements.txt` | `weasyprint>=62.0` |
+
+WeasyPrint изисква `libpango-1.0-0`, `libpangocairo-1.0-0`, `libgdk-pixbuf-2.0-0`. Кирилицата ползва DejaVu Sans, с fallback Liberation Sans.
+
+Етикетът `Превод от <език>` е само на страница 1, navy `#164C86`. Шапка Тина 96 се слага с `with_letterhead=true` или «сложи шапка» и се маха с «махни шапка», без нов LLM превод.
+
+Не сливай Stage 10 и не пускай Stage 11 преди преглед от Миро.

@@ -11,6 +11,7 @@ from core.config import Settings
 from core.tools.code_sandbox import run_code_sandbox
 from core.tools.documents import edit_document, read_document, write_report
 from core.tools.images import edit_image, generate_image
+from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pdf
 from core.tools.translate_edit import edit_text, translate_document, translate_text
 from core.tools.web_browse import web_browse
 from core.tools.web_search import web_search
@@ -169,6 +170,33 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "translate_document_pdf": {
+        "name": "translate_document_pdf",
+        "description": "Локален превод на PDF/DOCX/TXT към български A4 PDF. Ползвай при превод на документ.",
+        "timeout_seconds": 180,
+        "parameters": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+                "path": {"type": "string"},
+                "target_language": {"type": "string"},
+                "with_letterhead": {"type": "boolean"},
+                "output_name": {"type": "string"},
+            },
+        },
+    },
+    "apply_letterhead_pdf": {
+        "name": "apply_letterhead_pdf",
+        "description": "Слага или маха шапка Тина 96 върху последния преведен PDF без нов LLM превод.",
+        "timeout_seconds": 30,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "with_letterhead": {"type": "boolean"},
+                "artifact_stem": {"type": "string"},
+            },
+        },
+    },
     "manage_automation": {
         "name": "manage_automation",
         "description": "Пуска, паузира, обновява или трие автоматизация.",
@@ -224,6 +252,11 @@ class ToolRegistry:
             if allowed and schema["name"] not in allowed:
                 continue
             lines.append(f"- {schema['name']}: {schema['description']}")
+        lines.append(
+            "Превод на документ PDF/DOCX/TXT → translate_document_pdf. "
+            "«сложи шапка» / «добави шапка» → apply_letterhead_pdf with_letterhead=true. "
+            "«махни шапка» → apply_letterhead_pdf with_letterhead=false."
+        )
         lines.append(
             'Ако трябва инструмент, върни в плана ред: TOOL_CALL {"name":"...","arguments":{...}}'
         )
@@ -350,6 +383,25 @@ class ToolRegistry:
                 row=args.get("row"),
                 merge_path=args.get("merge_path"),
                 output_name=args.get("output_name"),
+            )
+        if name == "translate_document_pdf":
+            if self.llm is None:
+                raise RuntimeError("липсва локален LLM за превод")
+            return await translate_document_pdf(
+                self.settings,
+                self.llm,
+                path=str(args.get("path") or ""),
+                target_language=str(args.get("target_language") or "bg"),
+                with_letterhead=bool(args.get("with_letterhead") or False),
+                output_name=args.get("output_name"),
+                model=str(args.get("model") or self.settings.onyx_core_model),
+            )
+        if name == "apply_letterhead_pdf":
+            flag = args.get("with_letterhead")
+            return apply_letterhead_pdf(
+                self.settings,
+                with_letterhead=True if flag is None else bool(flag),
+                artifact_stem=args.get("artifact_stem"),
             )
         if name == "translate_text":
             if self.llm is None:
