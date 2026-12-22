@@ -86,6 +86,9 @@ def normalize_currency(raw: str | None) -> str:
     return currency_unit(raw)[0]
 
 
+MAX_AMOUNT = Decimal("1e13")  # цените във вони и йени са големи числа
+
+
 def to_decimal(value: Any, name: str = "сумата") -> Decimal:
     """Exact decimal from a number; NaN, infinity and non-numbers raise ValueError."""
     if value is None or isinstance(value, bool):
@@ -96,6 +99,8 @@ def to_decimal(value: Any, name: str = "сумата") -> Decimal:
         raise ValueError(f"{name} трябва да е число") from exc
     if not number.is_finite():
         raise ValueError(f"{name} трябва да е число")
+    if abs(number) > MAX_AMOUNT:
+        raise ValueError(f"{name} е твърде голяма")
     return number
 
 

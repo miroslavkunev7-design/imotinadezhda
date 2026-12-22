@@ -16,6 +16,7 @@ from core.tools.registry import TOOL_SCHEMAS
 FORMAT = "onyx-agent"
 FORMAT_VERSION = 1
 LIMITS = {"teachings": 500, "learned": 500, "memories": 2000, "skills": 50, "routines": 100}
+PART_NAMES = {"teachings": "уроци", "learned": "научено", "memories": "спомени", "skills": "умения", "routines": "рутини"}
 PARTS = ("teachings", "learned", "memories", "permissions", "skills", "routines")
 HIDDEN = "[премахнато]"
 
@@ -207,7 +208,7 @@ class AgentProfiles:
         counts = dict.fromkeys(PARTS, 0)
         for part, limit in LIMITS.items():
             if len(_list(profile.get(part))) > limit:
-                skipped.append(f"{part}: взети са първите {limit}")
+                skipped.append(f"{PART_NAMES[part]}: взети са първите {limit}")
         settings = profile.get("settings") if isinstance(profile.get("settings"), dict) else {}
         slugs = self._load_skills(_rows(profile, "skills"), skipped)
         counts["skills"] = len(slugs)

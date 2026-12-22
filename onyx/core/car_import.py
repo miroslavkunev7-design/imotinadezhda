@@ -335,7 +335,10 @@ def calculate_turnkey_import(
             else "Приемам, че колата е употребявана: над 6 месеца от първата регистрация и над 6 000 км."
         )
 
-    taxed_estimate = shipping is None or auction_estimate
+    # Every guessed amount inside the customs value makes the duty and the VAT a guess too.
+    taxed_estimate = (
+        auction_estimate or not whole and sea > 0 or pickup is None and pick > 0 or insurance is None and cover > 0
+    )
     lines = [
         _line("price", "Цена на колата", amount, _price_note(converted), False),
         _line("auction_fee", "Търгова такса", auction, auction_note, auction_estimate),
@@ -352,7 +355,8 @@ def calculate_turnkey_import(
           if third_country else []),
         _line("duty", "Мито", duty, duty_note, duty > 0 and taxed_estimate),
         _line(
-            "vat", "ДДС", vat, vat_note, third_country and (taxed_estimate or port is None or broker is None)
+            "vat", "ДДС", vat, vat_note,
+            third_country and (taxed_estimate or port is None or broker is None or delivery is None and inland > 0),
         ),
         _line(
             "port_broker",
@@ -450,6 +454,9 @@ def format_breakdown_bg(result: dict[str, Any]) -> str:
     parts = ["\n".join(rows)]
     if any(line["estimate"] for line in result["breakdown"]):
         parts.append("≈ означава ориентировъчна сума.")
+    shown = [line["bgn"] for line in result["breakdown"] if line["key"] not in {"cif", "total"}]
+    if abs(sum(shown) - result["total_bgn"]) >= 0.005:
+        parts.append("Левовете са превалутирани ред по ред, затова сборът им може да се различава с няколко стотинки от общата сума.")
     if result.get("total_after_vat_credit") is not None:
         after = format_amount(result["total_after_vat_credit"], decimals=2)
         parts.append(f"Ако фирмата има право да приспадне ДДС, крайният разход е {after}.")

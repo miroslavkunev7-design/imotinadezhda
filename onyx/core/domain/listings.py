@@ -1390,6 +1390,7 @@ class Facts:
         self.evidence: dict[str, str] = {}
         self.trust: dict[str, float] = {}
         self.prices: list[dict[str, Any]] = []
+        self.nets: list[tuple[float, str | None]] = []
         self.notes: list[str] = []
         self.vat_text_unreliable = False
         self.price_withheld = False
@@ -1691,6 +1692,7 @@ _STATE_PRICE_KEYS = {
     "currentbid": "current_bid", "highbid": "current_bid", "currentprice": "current_bid", "currentbidamount": "current_bid",
     "startingbid": "start_price", "startprice": "start_price", "openingbid": "start_price",
 }
+_STATE_NET_KEYS = {"netprice", "netpriceraw", "pricenet", "netamount", "nettoprice", "pricenetto"}
 _STATE_PRICE_NESTS = {"price", "prices", "pricing", "public", "gross", "consumer", "offer", "offers", "cashprice", "regularprice", "dynamiclotdetails", "bidinfo"}
 
 
@@ -1824,6 +1826,9 @@ def _state_prices(owner: dict[str, Any], facts: Facts, market: Market, where: st
         # AutoScout24 prints "MwSt. ausweisbar" as a footnote on every page.
         facts.vat_text_unreliable = True
     for key, low, value in flat:
+        net = parse_number(value) if low in _STATE_NET_KEYS and isinstance(value, (str, int, float)) else None
+        if net:
+            facts.nets.append((net, (currency or "").upper() or None))
         kind = _STATE_PRICE_KEYS.get(low)
         if kind is None and depth and low in {"amount", "value", "raw", "grossamount"}:
             kind = "price"
@@ -2364,6 +2369,18 @@ def _choose_price(facts: Facts, market: Market) -> dict[str, Any] | None:
     return chosen
 
 
+def _net_price(page: Page, facts: Facts, price: dict[str, Any] | None, market: Market) -> float | None:
+    """The price without the seller's VAT, when the page shows both and they fit a real VAT rate."""
+    if not price:
+        return None
+    texts = "\n".join([*page.price_blocks[:20], *page.advert[:140]])
+    facts.nets += [(item["amount"], item["currency"]) for item in parse_money(texts, dollar=market.dollar) if item["context"] == "net"]
+    return next(
+        (net for net, code in facts.nets if net > 0 and code in {None, price["currency"]} and 1.05 <= price["amount"] / net <= 1.28),
+        None,
+    )
+
+
 # --------------------------------------------------------------------------- walls and result pages
 
 _WALL_TITLES = re.compile(
@@ -2485,6 +2502,7 @@ def _result(url: str, page: Page, facts: Facts, market: Market, page_type: str, 
         "damage": values.get("damage"),
         "title": None if blocked else page.title or (page.headings[0] if page.headings else ""),
         "price_kind": price["kind"] if price else None,
+        "price_net": _net_price(page, facts, price, market),
         "prices": [{"amount": item["amount"], "currency": item["currency"], "kind": item["kind"]} for item in kept[:8]],
         "first_registration": values.get("first_registration"),
         "mileage_original": values.get("mileage_original"),

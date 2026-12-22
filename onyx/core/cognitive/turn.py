@@ -25,7 +25,7 @@ from core.brain import StreamFilter, clean_reply, now_line, research_query, soun
 from core.cognitive.modes import mode_system_prompt, normalize_mode
 from core.cognitive.skills import skills_prompt
 from core.domain.auto_import import analyze_listing, listing_context
-from core.domain.import_intent import import_arguments
+from core.domain.import_intent import import_arguments, listing_facts
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
 from core.teachings import parse_teach_command, teachings_prompt
@@ -427,7 +427,9 @@ class ChatEngine:
         )
         payload = result.get("result") or {} if result.get("ok") else {}
         try:
-            listing = await asyncio.to_thread(analyze_listing, url, computer=payload or None, settings=self.settings)
+            listing = await asyncio.to_thread(
+                analyze_listing, url, computer=payload or None, stated=listing_facts(turn.message), settings=self.settings
+            )
         except Exception:  # noqa: BLE001 - без разчетена обява остава текстът на страницата
             log.exception("обявата не се разчете")
             listing = {}
@@ -716,6 +718,10 @@ class ChatEngine:
             if item.get("tool") == "render_visual_card" and payload:
                 turn.result["visual_card"] = payload
                 emit({"visual_card": payload})
+            if isinstance(payload, dict) and payload.get("pdf_path"):
+                path = str(payload["pdf_path"])
+                turn.result["file"] = {"kind": "pdf", "name": path.rsplit("/", 1)[-1], "path": path}
+                emit({"file": turn.result["file"]})
 
     def _keep_partial(self, turn: Turn) -> None:
         text = clean_reply(turn.partial)
@@ -737,7 +743,7 @@ class ChatEngine:
             "memory_used": [jsonable(item) for item in turn.memories],
             "extract": turn.result.get("extract"),
         }
-        for key in ("sources", "learned", "skill_proposal", "visual_card", "badge", "teaching", "teachings"):
+        for key in ("sources", "learned", "skill_proposal", "visual_card", "file", "badge", "teaching", "teachings"):
             if key in turn.result:
                 payload[key] = turn.result[key]
         if turn.request.include_reasoning and turn.result.get("reasoning") is not None:

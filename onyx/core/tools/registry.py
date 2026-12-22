@@ -237,7 +237,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     "calculate_car_import": {
         "name": "calculate_car_import",
         "description": "Смята крайната цена на автомобил в България: мито, ДДС, транспорт, такси, ремонт. "
-        "origin е usa, korea, germany, ch, canada, uae, japan, uk или bg.",
+        "origin е usa, korea, germany, ch, canada, uae, japan, uk или bg. price е във валутата currency; "
+        "repair, parts, auction_fee, shipping и insurance са винаги в евро. fta и eur1 само при наличен документ за произход.",
         "timeout_seconds": 20,
         "parameters": {
             "type": "object",
@@ -304,6 +305,25 @@ IMPORT_ARGUMENTS = (
     "pickup", "delivery", "insurance", "auction_fee", "technotest", "first_registration", "mileage_km",
     "vehicle_age_years", "fuel", "power_kw", "port", "broker", "kat", "eco",
 )
+IMPORT_NUMBERS = {
+    "repair", "parts", "shipping", "pickup", "delivery", "insurance", "auction_fee", "technotest", "mileage_km",
+    "vehicle_age_years", "power_kw", "port", "broker", "kat", "eco",
+}
+MAX_AMOUNT = 1e12
+
+
+def _yes(value: Any) -> bool:
+    """The local model sometimes writes a boolean as text."""
+    return value.strip().lower() not in {"", "false", "0", "не", "no", "none", "null"} if isinstance(value, str) else bool(value)
+
+
+def _amount(value: Any, name: str) -> float:
+    from core.domain.listings import parse_number
+
+    number = parse_number(value)
+    if number is None or not 0 <= number <= MAX_AMOUNT:
+        raise ValueError(f"{'цената' if name == 'price' else name} трябва да е положително число")
+    return number
 
 
 @dataclass(frozen=True)
@@ -621,11 +641,20 @@ class ToolRegistry:
 
     def _calculate_car_import(self, args: dict[str, Any]) -> dict[str, Any]:
         from core.car_import import calculate_turnkey_import, format_breakdown_bg
+        from core.domain.fx import convert_to_eur
 
         extra = {key: args[key] for key in IMPORT_ARGUMENTS if args.get(key) is not None}
-        result = calculate_turnkey_import(
-            str(args.get("origin") or ""), float(args.get("price") or 0), settings=self.settings, **extra
-        )
+        for key in ("fta", "eur1", "margin_scheme", "new_vehicle"):
+            if key in extra:
+                extra[key] = _yes(extra[key])
+        for key in IMPORT_NUMBERS & extra.keys():
+            extra[key] = _amount(extra[key], key)
+        currencies = args.get("cost_currencies")
+        for key, code in (currencies if isinstance(currencies, dict) else {}).items():
+            if key in IMPORT_NUMBERS and key in extra:
+                extra[key] = convert_to_eur(extra[key], str(code), settings=self.settings)["eur"]
+        price = _amount(args.get("price"), "price")
+        result = calculate_turnkey_import(str(args.get("origin") or ""), price, settings=self.settings, **extra)
         return {**result, "table": format_breakdown_bg(result)}
 
     def _propose_skill_or_tool(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:

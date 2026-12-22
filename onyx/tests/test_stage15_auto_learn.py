@@ -362,3 +362,8 @@ def test_migration_isolates_and_cascades() -> None:
         "source_url TEXT NOT NULL",
     ):
         assert part in sql
+
+
+def test_footnote_numbers_are_not_part_of_the_text() -> None:
+    page = page_from_tool("https://bg.wikipedia.org/wiki/x", {"text": "Население [редактиране | редактиране на кода]\nНаселението е 88 058 души[1] (31 декември 2025 г.)."})
+    assert page.text == "Население\nНаселението е 88 058 души (31 декември 2025 г.)."

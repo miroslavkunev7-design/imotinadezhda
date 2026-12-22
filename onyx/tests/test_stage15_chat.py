@@ -376,3 +376,14 @@ def test_property_link_and_advert_list_reach_the_answer(client, auth_header, mon
     assert "90 000 евро" in str(script.prompts[-1]) and "Габрово" in str(script.prompts[-1])
     ask(client, auth_header, "Виж https://www.imot.bg/obiavi/prodazhbi/gabrovo")
     assert "https://www.imot.bg/obiava-2" in str(script.prompts[-1])
+
+
+def test_finished_pdf_is_sent_as_its_own_event(client, auth_header, monkeypatch) -> None:
+    Script(client.app.state.llm, monkeypatch, 'TOOL_CALL {"name":"translate_pdf_and_export","arguments":{"path":"a.pdf"}}', "Преводът е готов.")
+
+    async def run(text, **_kw):
+        return [{"ok": True, "tool": "translate_pdf_and_export", "result": {"pdf_path": "outputs/a-bg.pdf"}}]
+
+    monkeypatch.setattr(client.app.state.tools, "run_from_text", run)
+    rows = events(client, auth_header, "Преведи този документ за банката")
+    assert {"file": {"kind": "pdf", "name": "a-bg.pdf", "path": "outputs/a-bg.pdf"}} in rows

@@ -95,6 +95,7 @@ _OWN_LIFE = re.compile(
 )
 _NAME = re.compile(r"(?<=\s)[А-ЯA-Z][\wа-я-]{2,}(?:\s+[А-ЯA-Z][\wа-я-]+)*")
 _BARE_NAME = re.compile(r"^\s*(?i:а|ами|и)\s+(?i:(?:за|в|на|при)\s+)?([А-ЯA-Z][\wа-я-]+(?:\s+[А-ЯA-Z\d][\wа-я-]*)*)\s*\?*\s*$")
+_FOOTNOTE = re.compile(r"\[(?:\d{1,3}|редактиране[^\]]{0,40})\]")
 _CHAT_ONLY = re.compile(r"^\s*(?:здравей|здрасти|добро утро|добър ден|добър вечер|лека нощ|благодаря|мерси|как си|ок(?:ей)?)\b", re.IGNORECASE)
 _FAST_CHANGE = re.compile(r"новин|прогноз|времето|резултат|спечели|курс", re.IGNORECASE)
 _PRICE = re.compile(r"\bцен[аи]|струва|обяв|оферт|наличн|търг|аукцион|наем|лихв|copart|iaai|mobile", re.IGNORECASE)
@@ -431,7 +432,8 @@ def page_from_tool(url: str, payload: dict[str, Any]) -> Page:
     seen: set[str] = set()
     for text in texts:
         for line in text.splitlines():
-            key = line.strip()
+            # „88 058 души[1]“: номерът на бележката в Уикипедия не е част от факта.
+            key = _FOOTNOTE.sub("", line).strip()
             if key and key not in seen:
                 seen.add(key)
                 lines.append(key)

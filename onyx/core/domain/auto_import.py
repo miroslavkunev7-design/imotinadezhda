@@ -200,11 +200,13 @@ def analyze_listing(
     computer: dict[str, Any] | None = None,
     *,
     buyer: str = "private",
+    stated: dict[str, Any] | None = None,
     rates: FxTable | None = None,
     settings: Any | None = None,
 ) -> dict[str, Any]:
     """Read one listing and attach ``import_cost`` and ``turnkey`` when the car is abroad.
 
+    ``stated`` is what the person said (see ``import_intent.listing_facts``): the buyer, papers and costs already known.
     Synchronous and may use the network, so call it from a worker thread.
     """
     source = detect_listing_source(url)
@@ -222,6 +224,9 @@ def analyze_listing(
         parsed["error"] = _one_line(computer.get("message"), 300) or _WALL
     if page is not None:
         parsed = parse_listing_html(url, page)
+    if stated:
+        parsed["stated"] = stated
+        buyer = stated.get("buyer") or buyer
     return merge_computer_listing(parsed, computer, buyer=buyer, rates=rates, settings=settings)
 
 
@@ -306,11 +311,18 @@ def listing_context(parsed: dict[str, Any]) -> str:
 
 
 _OWN_KEYS = {"ok", "url", "source", "error"}
-_PRICE_KEYS = ("price", "currency", "price_kind")
+_PRICE_KEYS = ("price", "currency", "price_kind", "price_net")
 _WALL = "Сайтът не допуска автоматично четене."
 _NEW_CONDITION = re.compile(r"neuwagen|neufahrzeug|new(?: car| vehicle)?|нов[ао]?|neuve?|nuov[ao]", re.IGNORECASE)
 _MARGIN_NOTE = re.compile(r"differenz|25\s?a\b|маржа|margin|nicht\s+ausweisbar|not\s+reclaimable|non\s+r[ée]cup", re.IGNORECASE)
 _NET_NOTE = re.compile(r"zzgl|exkl|excl|\bex\b|plus|\+|без\s", re.IGNORECASE)
+_DEDUCTIBLE = re.compile(r"ausweisbar|inkl|incl|tva\s|deducibile|d[ée]ductible|приспадне|r[ée]cup|verrekenbaar|esposta", re.IGNORECASE)
+_VAT_RATE = re.compile(r"(\d{1,2}(?:[.,]\d)?)\s?%")
+# Standard VAT of the seller's country, to take it out of a price that includes it.
+_SELLER_VAT = {
+    "DE": 19, "AT": 20, "FR": 20, "IT": 22, "ES": 21, "NL": 21, "BE": 21, "PL": 23, "CZ": 21, "SE": 25, "DK": 25, "RO": 21,
+    "HU": 27, "SK": 23, "LU": 17, "SI": 22, "HR": 25, "PT": 23, "GR": 24,
+}
 _COST_KEYS = (
     "origin", "currency", "price", "price_original", "fx", "auction_fee", "shipping", "inland", "transport", "cif",
     "duty_rate", "duty", "excise", "vat_rate", "vat", "vat_recoverable", "total",
@@ -355,22 +367,39 @@ def _attach_costs(row: dict[str, Any], buyer: str, rates: FxTable | None, settin
         row["cost_error"] = "валутата на цената не е ясна"
         return
     vat_note = str(row.get("vat_note") or "")
-    try:
-        turnkey = calculate_turnkey_import(
+    stated = row.get("stated") or {}
+    papers = {key: True for key in ("fta", "eur1") if stated.get(key)}
+
+    def price_car(amount: float) -> dict[str, Any]:
+        known = {name: float(table.to_eur(value, code).eur) for name, (value, code) in (stated.get("costs") or {}).items()}
+        return calculate_turnkey_import(
             origin,
-            row["price"],
+            amount,
             # The platform name would bring back its main country, e.g. the USA for copart.ca.
             platform=source if origin == platform_origin(source) else None,
             currency=str(row["currency"]),
             buyer=buyer,
             new_vehicle=bool(_NEW_CONDITION.fullmatch(str(row.get("condition") or "").strip())),
-            margin_scheme=bool(_MARGIN_NOTE.search(vat_note)),
+            margin_scheme=bool(_MARGIN_NOTE.search(vat_note) or stated.get("margin_scheme")),
             first_registration=row.get("first_registration") or row.get("year"),
             mileage_km=row.get("mileage"),
             fuel=row.get("fuel"),
             power_kw=row.get("power_kw"),
             rates=table,
+            **papers,
+            **known,
         )
+
+    try:
+        turnkey = price_car(row["price"])
+        net = _without_seller_vat(row, vat_note) if origin == "eu" and turnkey["vat"] else None
+        if net:
+            turnkey = price_car(net[0])
+            turnkey["warnings"] = [text for text in turnkey["warnings"] if "без чуждия ДДС" not in text]
+            turnkey["warnings"].insert(0, net[1])
+        elif origin == "eu" and turnkey["vat"] and not _NET_NOTE.search(vat_note):
+            turnkey["warnings"] = [text for text in turnkey["warnings"] if "без чуждия ДДС" not in text]
+            turnkey["warnings"].insert(0, "Не личи дали цената е с ДДС на продавача. Ако е, той е сметнат два пъти: поискай нетната цена.")
     except ValueError as exc:
         row["cost_error"] = str(exc)
         return
@@ -384,6 +413,27 @@ def _attach_costs(row: dict[str, Any], buyer: str, rates: FxTable | None, settin
     row["new_vehicle"] = turnkey["new_vehicle"]
     row["turnkey"] = turnkey
     row["import_cost"] = {key: turnkey[key] for key in _COST_KEYS}
+
+
+def _without_seller_vat(row: dict[str, Any], vat_note: str) -> tuple[float, str] | None:
+    """The price Bulgarian VAT is charged on, and how it was found. None when the page does not tell."""
+    price, currency = float(row["price"]), str(row["currency"])
+    shown = format_amount(price, currency)
+    ask = "Уговори с продавача фактура без неговия ДДС."
+    if row.get("price_net"):
+        net = float(row["price_net"])
+        return net, f"Цената {shown} е с ДДС на продавача. Сметнато е с нетната цена от обявата, {format_amount(net, currency)}. {ask}"
+    if _NET_NOTE.search(vat_note) or not _DEDUCTIBLE.search(vat_note):
+        return None
+    written = _VAT_RATE.search(vat_note)
+    rate = float(written.group(1).replace(",", ".")) if written else _SELLER_VAT.get(str(row.get("country") or "").upper())
+    if not rate or not 15 <= rate <= 27:
+        return None
+    net = round(price / (1 + rate / 100), 2)
+    return net, (
+        f"Цената {shown} е с ДДС на продавача. Нетната цена {format_amount(net, currency)} е пресметната при {rate:g} % ДДС "
+        f"и трябва да се потвърди. {ask}"
+    )
 
 
 def _cost_lines(row: dict[str, Any]) -> list[str]:

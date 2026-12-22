@@ -5,7 +5,7 @@ from __future__ import annotations
 import inspect
 import re
 from collections.abc import Iterator
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 from urllib.parse import unquote, urljoin
 from uuid import uuid4
@@ -241,7 +241,8 @@ def _labelled(segments: list[str]) -> dict[str, str]:
 
 _MONTH_WORD = r"(?:ян(?:уари)?|февр?(?:уари)?|март?|апр(?:ил)?|май|юни|юли|авг(?:уст)?|септ?(?:ември)?|окт(?:омври)?|ное?(?:ември)?|дек(?:ември)?)\.?"
 _DAY = re.compile(
-    rf"(?<![\d.,/-])([0-3]?\d)(?:\s?[./-]\s?([01]?\d)\s?[./-]\s?(20\d{{2}}|\d{{2}})(?![\d/-]|\.\d)|\s+({_MONTH_WORD})\s+(20\d{{2}})(?!\d))",
+    rf"(?:(?<![\d.,/-])|(?<=20\d\d-)|(?<=г\.-)|(?<=г-))([0-3]?\d)(?:\s?[./-]\s?([01]?\d)\s?[./-]\s?(20\d{{2}}|\d{{2}})"
+    rf"(?![\d/]|\.\d|-(?![0-3]?\d\.[01]?\d\.(?:20)?\d\d))|\s+({_MONTH_WORD})\s+(20\d{{2}})(?!\d))",
     re.IGNORECASE,
 )
 _CLOCK_AFTER = re.compile(r"^\s?(?:г\.|год\.|година)?\s?,?\s?(?:в|от|до)?\s?(?:([01]?\d|2[0-3])[:.,]([0-5]\d)(?::[0-5]\d)?\s?(?:ч|$|[\s,;)–-])|([01]?\d|2[0-3])\s?ч(?:\.|ас))(?!\S{0,5}\s?на\s\d)")
@@ -448,6 +449,11 @@ def _auction_price(text: str, labels: dict[str, str], facts: Facts) -> None:
         facts.note("Валутата на началната цена не е написана; проверете дали е в евро.")
 
 
+_NOT_DEPOSIT = re.compile(
+    r"(?i)документаци|\bстъпка|\bтакса|\bнаддаван|\bцена\s+на\b|\bоглед|(?<!\bлв)(?<!\bг)(?<!\bчл)(?<!\bал)(?<!\bт)(?<!\d)\.\s+(?=[А-Я])"
+)
+
+
 def _auction_deposit(flat: str, source: str, facts: Facts) -> None:
     """A deposit stated in the notice wins; otherwise 10% applies only to sales by enforcement agents."""
     price, currency = facts.values.get("start_price"), facts.values.get("currency")
@@ -455,8 +461,16 @@ def _auction_deposit(flat: str, source: str, facts: Facts) -> None:
     for match in re.finditer(rf"(?i)\b{word}", flat):
         after = flat[match.start():match.start() + 170]
         percent = re.search(r"(?<![\d.,])(\d{1,2})\s?(?:%|на\s+сто|процента)", after)
+        # Another label or a new sentence means the amount after it is not the deposit.
+        other = _NOT_DEPOSIT.search(after, len(match.group(0)))
+        if other:
+            after = after[: other.start()]
+            percent = percent if percent and percent.start() < other.start() else None
         # "депозит 10% от началната цена 120 000 лв": the amount here is the price, not the deposit.
         amounts = [item for item in parse_money(after) if item["context"] != "converted" and item["amount"] != price]
+        first = after.find(amounts[0]["raw"]) if amounts else -1
+        if percent and price and first > percent.start() and abs(amounts[0]["amount"] - price * int(percent.group(1)) / 100) > 1:
+            amounts = []
         if amounts and price and amounts[0]["currency"] == currency and amounts[0]["amount"] < price:
             facts.put("deposit", amounts[0]["amount"], f"депозит: {amounts[0]['raw']}", 0.9)
             facts.values["deposit_note"] = "Размерът е посочен в обявлението."
@@ -1102,7 +1116,10 @@ def _date_only(moment: datetime) -> bool:
 def _end_of(value: Any) -> datetime | None:
     """A deadline given only as a date lasts until the end of that day."""
     moment = _as_dt(value)
-    return moment + timedelta(days=1) if moment and _date_only(moment) else moment
+    if not moment or not _date_only(moment):
+        return moment
+    day = moment.astimezone(timezone.utc).date() + timedelta(days=1)
+    return datetime.combine(day, time.min, SOFIA).astimezone(timezone.utc)
 
 
 def _as_dt(value: Any) -> datetime | None:
