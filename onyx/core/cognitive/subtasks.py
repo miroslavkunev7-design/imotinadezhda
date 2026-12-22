@@ -2,6 +2,9 @@
 
 The split is by punctuation and Bulgarian connectors, without the model: it is cheap, predictable and leaves the
 single-question path exactly as it was. Steps may depend on one another („after“); their order is a topological sort.
+
+The split runs synchronously in the event loop for every chat message, so it is linear in the text and gives up on a
+message longer than ``LONGEST``: one such message must never hold up everybody else's chat.
 """
 
 from __future__ import annotations
@@ -21,6 +24,8 @@ log = logging.getLogger("onyx.subtasks")
 
 STATUSES = ("pending", "running", "done", "failed")
 MOST_PARTS = 5
+# По-дълго съобщение никога не е план от пет части: връща се цяло, без да се разглобява.
+LONGEST = 4000
 _LEAST_STEMS = 2
 _SHORT = 70
 
@@ -34,6 +39,8 @@ _JOINER = re.compile(
     r"|плюс\s+това|и\s+още\s+нещо|и\s+друго)\b[,:]?\s*",
     re.IGNORECASE,
 )
+# „Нали така?“, „Така ли?“ е опашка на предишното изречение, не отделна молба.
+_TAG_STEMS = stems("нали така ли")
 _LEAD = re.compile(
     r"^(?:и\s+също(?:\s+така)?|а\s+също(?:\s+така)?|също\s+така|освен\s+това|отделно\s+от\s+това|плюс\s+това"
     r"|и\s+още\s+нещо|и\s+друго|също|и|а)\b[\s,:]*(?=\S)",
@@ -53,6 +60,8 @@ def split(message: str) -> list[str]:
     text = (message or "").strip()
     if not text:
         return []
+    if len(text) > LONGEST:
+        return [text]
     parts = _enumerated(text) or _bulleted(text) or _by_questions(text)
     parts = _merged_short(parts)
     if len(parts) > MOST_PARTS:
@@ -105,16 +114,31 @@ def _by_questions(text: str) -> list[str]:
 
 
 def _by_joiners(sentence: str) -> list[str]:
-    """„… и също …“ cuts the sentence only when both sides say something on their own."""
+    """„… и също …“ cuts the sentence only when both sides say something on their own.
+
+    Linear: the text between two connectors is stemmed once; the left side is a running set, the right side is the
+    next span.
+    """
+    marks = list(_JOINER.finditer(sentence))
+    if not marks:
+        return [sentence.strip()] if sentence.strip() else []
+    # Стъблата на всеки отрязък между две връзки, по веднъж: отрязъкът след връзка i е spans[i + 1].
+    starts = [0, *(mark.end() for mark in marks)]
+    ends = [*(mark.start() for mark in marks), len(sentence)]
+    spans = [stems(sentence[begin:end]) for begin, end in zip(starts, ends)]
     parts: list[str] = []
     start = 0
-    marks = list(_JOINER.finditer(sentence))
+    left = set(spans[0])
     for index, mark in enumerate(marks):
-        left = sentence[start : mark.start()]
-        right = sentence[mark.end() : (marks[index + 1].start() if index + 1 < len(marks) else len(sentence))]
-        if mark.start() > start and len(stems(left)) >= _LEAST_STEMS and len(stems(right)) >= _LEAST_STEMS:
-            parts.append(left.strip())
+        right = spans[index + 1]
+        if mark.start() > start and len(left) >= _LEAST_STEMS and len(right) >= _LEAST_STEMS:
+            parts.append(sentence[start : mark.start()].strip())
             start = mark.end()
+            left = set(right)
+        else:
+            # Без разрез връзката и дясната страна остават в лявата за следващата проверка.
+            left.update(stems(mark.group(0)))
+            left.update(right)
     parts.append(sentence[start:].strip())
     return [part for part in parts if part]
 
@@ -138,19 +162,26 @@ def _glued(pieces: list[tuple[str, bool]]) -> list[str]:
 
 
 def _merged_short(parts: list[str]) -> list[str]:
-    """„А ти?“ is not an ask of its own: it stays with the question before it."""
+    """„А ти?“ and „Нали така?“ are not asks of their own: they stay with the question next to them.
+
+    Linear: every piece is stemmed once; what is carried forward keeps its stems in a running set.
+    """
     merged: list[str] = []
     carry = ""
+    carried: set[str] = set()
     for part in parts:
+        carried.update(stems(part) - _TAG_STEMS)
         part = f"{carry} {part}".strip()
         carry = ""
-        if len(stems(part)) < _LEAST_STEMS:
+        if len(carried) < _LEAST_STEMS:
             if merged:
                 merged[-1] = f"{merged[-1]} {part}"
+                carried = set()
             else:
                 carry = part
             continue
         merged.append(part)
+        carried = set()
     if carry and merged:
         merged[-1] = f"{merged[-1]} {carry}"
     elif carry:
@@ -250,6 +281,11 @@ class Plan:
     def finished(self) -> bool:
         return all(step.status in {"done", "failed"} for step in self.steps)
 
+    @property
+    def gathered(self) -> bool:
+        """Whether preparing any part brought something: a calculation, a web check or at least an attempt that failed."""
+        return any(step.result for step in self.steps)
+
     def progress(self, step: Step) -> str:
         """„Част 2 от 3: …“ for the screen while the part is being prepared."""
         number = self.steps.index(step) + 1
@@ -309,19 +345,22 @@ async def run_plan(
     plan: Plan,
     work: Callable[[str], Awaitable[str]],
     emit: Callable[[dict[str, Any]], None],
-    show: Callable[[], None],
+    show: Callable[[bool], None],
 ) -> None:
-    """Every step in order; ``work`` prepares one part and returns its result. A failed part is marked, the rest go on."""
+    """Every step in order; ``work`` prepares one part and returns its result. A failed part is marked, the rest go on.
+
+    ``show(final)`` is called before every part for progress and once more, with ``final=True``, when all are ready.
+    """
     for step in plan.ordered():
         plan.start(step)
         emit({"status": plan.progress(step)})
-        show()
+        show(False)
         try:
             plan.finish(step, await work(step.text))
         except Exception:  # noqa: BLE001 - останалите части и общият отговор продължават
             log.exception("частта от въпроса не се подготви")
             plan.fail(step, "подготовката на тази част не успя")
-    show()
+    show(True)
 
 
 def research_note(research: Any) -> str:
@@ -333,7 +372,10 @@ def research_note(research: Any) -> str:
 
 
 class PlanCard:
-    """The plan in the Studio's plan card, when a card store is there. Without one nothing is shown and nothing fails."""
+    """The plan in the Studio's plan card, when a card store is there. Without one nothing is shown and nothing fails.
+
+    The row is written once, when the plan is final: progress goes through the stream, not through the database.
+    """
 
     def __init__(self, store: Any | None, conversation_id: str | None, agent_id: str | None) -> None:
         self.store = store
@@ -341,8 +383,8 @@ class PlanCard:
         self.agent_id = agent_id
         self.card_id: str | None = None
 
-    def show(self, plan: Plan) -> dict[str, Any] | None:
-        if self.store is None:
+    def show(self, plan: Plan, final: bool = True) -> dict[str, Any] | None:
+        if self.store is None or not final:
             return None
         try:
             if self.card_id is None:
@@ -368,4 +410,4 @@ def _shorten(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-__all__ = ["MOST_PARTS", "STATUSES", "Plan", "PlanCard", "PlanError", "Step", "make_plan", "order", "research_note", "run_plan", "split"]
+__all__ = ["LONGEST", "MOST_PARTS", "STATUSES", "Plan", "PlanCard", "PlanError", "Step", "make_plan", "order", "research_note", "run_plan", "split"]

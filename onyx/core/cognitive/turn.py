@@ -38,6 +38,7 @@ from core.auto_learn import (
 from core.brain import StreamFilter, clean_reply, now_line, research_query, sounds_unsure, system_prompt
 from core.cognitive.loop import tool_lines
 from core.cognitive.modes import mode_system_prompt, normalize_mode
+from core.cognitive.router import COMPOSITE_QUESTION
 from core.cognitive.skills import skills_prompt
 from core.cognitive.subtasks import PlanCard, make_plan, research_note, run_plan
 from core.domain.auto_import import analyze_listing, listing_context
@@ -531,17 +532,24 @@ class ChatEngine:
             return False
         card = PlanCard(getattr(self.tools, "visual_cards", None), str(turn.session_id or "") or None, turn.agent_id or None)
 
-        def show() -> None:
+        def show(final: bool) -> None:
             turn.result["plan"] = plan.as_dict()
             emit({"plan": turn.result["plan"]})
-            if shown := card.show(plan):
+            # Картата се записва веднъж, накрая, и само ако за някоя част се е събрало нещо.
+            if final and plan.gathered and (shown := card.show(plan, final=True)):
                 turn.result["visual_card"] = shown
                 emit({"visual_card": shown})
 
         await run_plan(plan, lambda text: self._gather_part(turn, text, emit), emit, show)
+        if not plan.gathered:
+            # Разделянето не донесе нищо (ни сметка, ни проучване): обикновен разговор, който само прилича на
+            # няколко въпроса. Всичко остава както без план и съобщението върви по обичайния път.
+            turn.result.pop("plan", None)
+            return False
         turn.blocks.append(plan.prompt())
-        if turn.decision.route == "deep" and turn.request.depth != "deep":
-            # Разделянето е планът. Отговорът се пише наведнъж със същия модел, без втори свободен план и чернова.
+        if turn.decision.route == "deep" and turn.request.depth != "deep" and turn.decision.reason == COMPOSITE_QUESTION:
+            # Дълбокият път е избран само заради няколкото въпроса: разделянето е планът и отговорът се пише
+            # наведнъж със същия модел. Ключова дума, дълго съобщение или сложен режим запазват пълния цикъл.
             turn.decision = changed(turn.decision, route="fast")
         turn.result["route"] = "plan"
         return True
