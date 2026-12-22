@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+import psycopg
 from pgvector.psycopg import register_vector
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -17,6 +20,33 @@ from core.config import Settings
 
 def _configure_connection(conn: Any) -> None:
     register_vector(conn)
+
+
+_LEARNED_WRITABLE = (
+    "topic", "summary", "facts_json", "source_url", "source_title", "confidence", "version",
+    "history_json", "embedding", "origin", "ttl_days", "learned_at", "verified_at", "updated_at",
+)
+_LEARNED_COLUMNS = "id, agent_id, topic_key, " + ", ".join(
+    name for name in _LEARNED_WRITABLE if name != "embedding"
+)
+
+
+def _memory_scope(agent_id: Any, isolated: bool) -> tuple[str, dict[str, Any]]:
+    """SQL condition for the memories (alias m) one agent may read.
+
+    An isolated agent sees its own rows and the neutral expert packs. A shared agent sees the common pool:
+    rows without an owner, its own, and those of the other shared agents; never those of an isolated one.
+    """
+    if agent_id and isolated:
+        return (
+            "(m.agent_id = %(owner)s OR (m.agent_id IS NULL AND m.category = 'domain_expert'))",
+            {"owner": str(agent_id)},
+        )
+    return (
+        "(m.agent_id IS NULL OR EXISTS ("
+        "SELECT 1 FROM agents a WHERE a.id = m.agent_id AND a.memory_scope = 'shared'))",
+        {},
+    )
 
 
 class Database:
@@ -32,6 +62,9 @@ class Database:
         )
 
     def open(self) -> None:
+        # Всяка връзка от пула регистрира типа vector. В чисто нова база го няма, докато не минат миграциите.
+        with suppress(psycopg.Error), psycopg.connect(self.settings.database_url, autocommit=True, connect_timeout=5) as conn:
+            conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         self.pool.open()
 
     def close(self) -> None:
@@ -77,6 +110,36 @@ class Database:
             ).fetchone()
         return dict(row) if row else None
 
+    def list_sessions(
+        self,
+        agent_id: str | UUID,
+        include_unowned: bool = False,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT s.id, s.title, s.mode, s.agent_id, s.created_at, s.updated_at, count(m.id) AS messages
+                FROM sessions s
+                JOIN messages m ON m.session_id = s.id
+                WHERE s.agent_id = %s OR (%s AND s.agent_id IS NULL)
+                GROUP BY s.id
+                ORDER BY s.updated_at DESC
+                LIMIT %s
+                """,
+                (agent_id, include_unowned, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def set_session_title(self, session_id: UUID, title: str) -> None:
+        with self.pool.connection() as conn:
+            conn.execute("UPDATE sessions SET title = %s WHERE id = %s", (title, session_id))
+
+    def delete_session(self, session_id: UUID) -> bool:
+        with self.pool.connection() as conn:
+            row = conn.execute("DELETE FROM sessions WHERE id = %s RETURNING id", (session_id,)).fetchone()
+        return bool(row)
+
     def touch_session(self, session_id: UUID) -> None:
         with self.pool.connection() as conn:
             conn.execute(
@@ -103,6 +166,11 @@ class Database:
         self.touch_session(session_id)
         return dict(row)
 
+    def count_messages(self, session_id: UUID) -> int:
+        with self.pool.connection() as conn:
+            row = conn.execute("SELECT count(*) AS total FROM messages WHERE session_id = %s", (session_id,)).fetchone()
+        return int(row["total"])
+
     def list_messages(self, session_id: UUID, limit: int = 16) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(
@@ -124,15 +192,16 @@ class Database:
         importance: int,
         embedding: list[float] | None,
         source_session_id: UUID | None = None,
+        agent_id: str | UUID | None = None,
     ) -> dict[str, Any]:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO memories (category, content, importance, embedding, source_session_id)
-                VALUES (%s, %s, %s, %s, %s)
-                RETURNING id, category, content, importance, source_session_id, created_at, updated_at
+                INSERT INTO memories (category, content, importance, embedding, source_session_id, agent_id)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id, category, content, importance, source_session_id, agent_id, created_at, updated_at
                 """,
-                (category, content, importance, embedding, source_session_id),
+                (category, content, importance, embedding, source_session_id, agent_id),
             ).fetchone()
         return dict(row)
 
@@ -141,43 +210,47 @@ class Database:
         query: str,
         embedding: list[float] | None,
         limit: int = 5,
+        agent_id: str | UUID | None = None,
+        isolated: bool = False,
     ) -> list[dict[str, Any]]:
         like = f"%{query}%"
+        visible, owner = _memory_scope(agent_id, isolated)
         with self.pool.connection() as conn:
             if embedding is None:
                 rows = conn.execute(
-                    """
-                    SELECT id, category, content, importance, source_session_id, created_at,
+                    f"""
+                    SELECT id, category, content, importance, source_session_id, agent_id, created_at,
                            0.0 AS cosine,
                            (importance::float / 5.0) AS score
-                    FROM memories
-                    WHERE content ILIKE %s OR category ILIKE %s
+                    FROM memories m
+                    WHERE {visible} AND (content ILIKE %(like)s OR category ILIKE %(like)s)
                     ORDER BY importance DESC, created_at DESC
-                    LIMIT %s
+                    LIMIT %(limit)s
                     """,
-                    (like, like, limit),
+                    {"like": like, "limit": limit, **owner},
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    """
-                    SELECT id, category, content, importance, source_session_id, created_at,
+                    f"""
+                    SELECT id, category, content, importance, source_session_id, agent_id, created_at,
                            CASE
                              WHEN embedding IS NULL THEN 0.0
-                             ELSE 1 - (embedding <=> %s::vector)
+                             ELSE 1 - (embedding <=> %(vector)s::vector)
                            END AS cosine,
                            (
                              0.70 * CASE
                                WHEN embedding IS NULL THEN 0.0
-                               ELSE 1 - (embedding <=> %s::vector)
+                               ELSE 1 - (embedding <=> %(vector)s::vector)
                              END
                              + 0.20 * (importance::float / 5.0)
-                             + 0.10 * CASE WHEN content ILIKE %s THEN 1.0 ELSE 0.0 END
+                             + 0.10 * CASE WHEN content ILIKE %(like)s THEN 1.0 ELSE 0.0 END
                            ) AS score
-                    FROM memories
+                    FROM memories m
+                    WHERE {visible}
                     ORDER BY score DESC, importance DESC, created_at DESC
-                    LIMIT %s
+                    LIMIT %(limit)s
                     """,
-                    (embedding, embedding, like, limit),
+                    {"vector": embedding, "like": like, "limit": limit, **owner},
                 ).fetchall()
         return [dict(row) for row in rows]
 
@@ -261,37 +334,53 @@ class Database:
         return [dict(row) for row in rows]
 
     def list_recent_messages(self, since: Any) -> list[dict[str, Any]]:
+        """Messages for the common night summary. Conversations of isolated agents stay private."""
         with self.pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT id, session_id, role, content, model_used, created_at
-                FROM messages
-                WHERE created_at >= %s
-                ORDER BY created_at ASC
+                SELECT m.id, m.session_id, m.role, m.content, m.model_used, m.created_at
+                FROM messages m
+                JOIN sessions s ON s.id = m.session_id
+                LEFT JOIN agents a ON a.id = s.agent_id
+                WHERE m.created_at >= %s AND COALESCE(a.memory_scope, 'shared') = 'shared'
+                ORDER BY m.created_at ASC
                 """,
                 (since,),
             ).fetchall()
         return [dict(row) for row in rows]
 
     def list_recent_memories(self, since: Any) -> list[dict[str, Any]]:
+        visible, owner = _memory_scope(None, False)
         with self.pool.connection() as conn:
             rows = conn.execute(
-                """
-                SELECT id, category, content, importance, embedding, source_session_id, created_at, updated_at
-                FROM memories
-                WHERE created_at >= %s OR updated_at >= %s
+                f"""
+                SELECT id, category, content, importance, embedding, source_session_id, agent_id,
+                       created_at, updated_at
+                FROM memories m
+                WHERE {visible} AND (created_at >= %(since)s OR updated_at >= %(since)s)
                 ORDER BY created_at ASC
                 """,
-                (since, since),
+                {"since": since, **owner},
             ).fetchall()
         result = []
         for row in rows:
             item = dict(row)
             embedding = item.get("embedding")
             if embedding is not None and not isinstance(embedding, list):
-                item["embedding"] = list(embedding)
+                item["embedding"] = [float(value) for value in embedding]
             result.append(item)
         return result
+
+    def get_memory(self, memory_id: Any) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, category, content, importance, source_session_id, agent_id, created_at, updated_at
+                FROM memories WHERE id = %s
+                """,
+                (memory_id,),
+            ).fetchone()
+        return dict(row) if row else None
 
     def delete_memory(self, memory_id: Any) -> bool:
         with self.pool.connection() as conn:
@@ -301,16 +390,36 @@ class Database:
             ).fetchone()
         return bool(row)
 
-    def list_memories(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list_memories(
+        self,
+        limit: int = 50,
+        agent_id: str | UUID | None = None,
+        isolated: bool = False,
+    ) -> list[dict[str, Any]]:
+        visible, owner = _memory_scope(agent_id, isolated)
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT id, category, content, importance, source_session_id, agent_id, created_at, updated_at
+                FROM memories m
+                WHERE {visible}
+                ORDER BY importance DESC, updated_at DESC
+                LIMIT %(limit)s
+                """,
+                {"limit": limit, **owner},
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_own_memories(self, agent_id: str | UUID, limit: int = 1000) -> list[dict[str, Any]]:
+        """Rows written by this agent only, for export and cloning."""
         with self.pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT id, category, content, importance, source_session_id, created_at, updated_at
-                FROM memories
-                ORDER BY importance DESC, updated_at DESC
-                LIMIT %s
+                SELECT id, category, content, importance, agent_id, created_at, updated_at
+                FROM memories WHERE agent_id = %s
+                ORDER BY created_at ASC LIMIT %s
                 """,
-                (limit,),
+                (agent_id, limit),
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -331,16 +440,19 @@ class Database:
                 (tool_name, json.dumps(arguments, ensure_ascii=False), ok, result_preview, error),
             )
 
-    def list_automations(self) -> list[dict[str, Any]]:
+    def list_automations(self, agent_id: str | None = None) -> list[dict[str, Any]]:
+        where = "WHERE agent_id = %s" if agent_id else ""
         with self.pool.connection() as conn:
             rows = conn.execute(
-                """
+                f"""
                 SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
                        enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
-                       created_at, updated_at
+                       agent_id, created_at, updated_at
                 FROM automations
+                {where}
                 ORDER BY created_at DESC
-                """
+                """,
+                (agent_id,) if agent_id else (),
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -350,7 +462,7 @@ class Database:
                 """
                 SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
                        enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
-                       created_at, updated_at
+                       agent_id, created_at, updated_at
                 FROM automations WHERE id = %s
                 """,
                 (automation_id,),
@@ -363,7 +475,7 @@ class Database:
                 """
                 SELECT id, name, description, trigger_type, trigger_config, prompt_template, mode,
                        enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
-                       created_at, updated_at
+                       agent_id, created_at, updated_at
                 FROM automations WHERE webhook_slug = %s
                 """,
                 (webhook_slug,),
@@ -376,12 +488,12 @@ class Database:
                 """
                 INSERT INTO automations (
                     name, description, trigger_type, trigger_config, prompt_template, mode,
-                    enabled, max_retries, webhook_slug, webhook_secret, next_run_at
+                    enabled, max_retries, webhook_slug, webhook_secret, next_run_at, agent_id
                 )
-                VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id, name, description, trigger_type, trigger_config, prompt_template, mode,
                           enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
-                          created_at, updated_at
+                          agent_id, created_at, updated_at
                 """,
                 (
                     payload["name"],
@@ -395,6 +507,7 @@ class Database:
                     payload.get("webhook_slug"),
                     payload.get("webhook_secret"),
                     payload.get("next_run_at"),
+                    payload.get("agent_id"),
                 ),
             ).fetchone()
         return dict(row)
@@ -409,7 +522,7 @@ class Database:
         if patch.get("slug") and not patch.get("webhook_slug"):
             patch = {**patch, "webhook_slug": patch["slug"]}
         for key, value in patch.items():
-            if value is not None and key in merged:
+            if value is not None and key in merged and key not in {"id", "agent_id"}:
                 merged[key] = value
         with self.pool.connection() as conn:
             row = conn.execute(
@@ -421,7 +534,7 @@ class Database:
                 WHERE id = %s
                 RETURNING id, name, description, trigger_type, trigger_config, prompt_template, mode,
                           enabled, max_retries, webhook_slug, webhook_secret, next_run_at,
-                          created_at, updated_at
+                          agent_id, created_at, updated_at
                 """,
                 (
                     merged["name"],
@@ -525,28 +638,42 @@ class Database:
         severity: str = "info",
         automation_id: str | None = None,
         source_run_id: str | None = None,
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO notifications (automation_id, source_run_id, title, body, severity)
-                VALUES (%s, %s, %s, %s, %s)
-                RETURNING id, automation_id, source_run_id, title, body, severity, read, created_at
+                INSERT INTO notifications (automation_id, source_run_id, title, body, severity, agent_id)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id, automation_id, source_run_id, agent_id, title, body, severity, read, created_at
                 """,
-                (automation_id, source_run_id, title, body, severity),
+                (automation_id, source_run_id, title, body, severity, agent_id),
             ).fetchone()
         return dict(row)
 
-    def list_notifications(self, unread_only: bool = False, limit: int = 50) -> list[dict[str, Any]]:
-        query = """
-            SELECT id, automation_id, source_run_id, title, body, severity, read, created_at
-            FROM notifications
-        """
+    def list_notifications(
+        self,
+        unread_only: bool = False,
+        limit: int = 50,
+        agent_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
         if unread_only:
-            query += " WHERE read = false"
-        query += " ORDER BY created_at DESC LIMIT %s"
+            clauses.append("read = false")
+        if agent_id:
+            clauses.append("(agent_id = %s OR agent_id IS NULL)")
+            params.append(agent_id)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self.pool.connection() as conn:
-            rows = conn.execute(query, (limit,)).fetchall()
+            rows = conn.execute(
+                f"""
+                SELECT id, automation_id, source_run_id, agent_id, title, body, severity, read, created_at
+                FROM notifications {where}
+                ORDER BY created_at DESC LIMIT %s
+                """,
+                (*params, limit),
+            ).fetchall()
         return [dict(row) for row in rows]
 
     def mark_notification_read(self, notification_id: str) -> dict[str, Any] | None:
@@ -555,7 +682,7 @@ class Database:
                 """
                 UPDATE notifications SET read = true
                 WHERE id = %s
-                RETURNING id, automation_id, source_run_id, title, body, severity, read, created_at
+                RETURNING id, automation_id, source_run_id, agent_id, title, body, severity, read, created_at
                 """,
                 (notification_id,),
             ).fetchone()
@@ -712,18 +839,28 @@ class Database:
             ).fetchone()
         return dict(row)
 
-    def list_tool_approvals(self, status: str | None = "pending") -> list[dict[str, Any]]:
+    def list_tool_approvals(
+        self,
+        status: str | None = "pending",
+        agent_id: str | None = None,
+    ) -> list[dict[str, Any]]:
         query = """
             SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
             FROM tool_approvals
         """
-        params: tuple[Any, ...] = ()
+        clauses: list[str] = []
+        params: list[Any] = []
         if status:
-            query += " WHERE status = %s"
-            params = (status,)
+            clauses.append("status = %s")
+            params.append(status)
+        if agent_id:
+            clauses.append("agent_id = %s")
+            params.append(agent_id)
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY created_at DESC"
         with self.pool.connection() as conn:
-            rows = conn.execute(query, params).fetchall()
+            rows = conn.execute(query, tuple(params)).fetchall()
         return [dict(row) for row in rows]
 
     def get_tool_approval(self, approval_id: str) -> dict[str, Any] | None:
@@ -788,8 +925,25 @@ class Database:
             ).fetchone()
         return dict(row)
 
-    def delete_agent(self, agent_id: str) -> bool:
+    def claimed_skills(self) -> set[str]:
         with self.pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT jsonb_array_elements_text(skills) AS slug FROM agent_settings"
+            ).fetchall()
+        return {str(row["slug"]) for row in rows}
+
+    def delete_agent(self, agent_id: str) -> bool:
+        """Remove an agent with its private data. What a shared agent gave to the common memory stays."""
+        with self.pool.connection() as conn, conn.transaction():
+            conn.execute(
+                """
+                UPDATE memories SET agent_id = NULL
+                WHERE agent_id = (
+                    SELECT id FROM agents WHERE id = %s AND is_default = false AND memory_scope = 'shared'
+                )
+                """,
+                (agent_id,),
+            )
             row = conn.execute(
                 "DELETE FROM agents WHERE id = %s AND is_default = false RETURNING id",
                 (agent_id,),
@@ -871,12 +1025,13 @@ class Database:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO visual_cards (conversation_id, card_type, topic, payload)
-                VALUES (%s, %s, %s, %s::jsonb)
-                RETURNING id, conversation_id, card_type, topic, payload, created_at, updated_at
+                INSERT INTO visual_cards (conversation_id, agent_id, card_type, topic, payload)
+                VALUES (%s, %s, %s, %s, %s::jsonb)
+                RETURNING id, conversation_id, agent_id, card_type, topic, payload, created_at, updated_at
                 """,
                 (
                     payload.get("conversation_id"),
+                    payload.get("agent_id"),
                     payload["card_type"],
                     payload["topic"],
                     json.dumps(payload["payload"], ensure_ascii=False),
@@ -884,25 +1039,35 @@ class Database:
             ).fetchone()
         return dict(row)
 
-    def list_visual_cards(self, conversation_id: str | None = None) -> list[dict[str, Any]]:
+    def list_visual_cards(
+        self,
+        conversation_id: str | None = None,
+        agent_id: str | None = None,
+    ) -> list[dict[str, Any]]:
         query = """
-            SELECT id, conversation_id, card_type, topic, payload, created_at, updated_at
+            SELECT id, conversation_id, agent_id, card_type, topic, payload, created_at, updated_at
             FROM visual_cards
         """
-        params: tuple[Any, ...] = ()
+        clauses: list[str] = []
+        params: list[Any] = []
         if conversation_id:
-            query += " WHERE conversation_id = %s"
-            params = (conversation_id,)
+            clauses.append("conversation_id = %s")
+            params.append(conversation_id)
+        if agent_id:
+            clauses.append("agent_id = %s")
+            params.append(agent_id)
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY created_at DESC"
         with self.pool.connection() as conn:
-            rows = conn.execute(query, params).fetchall()
+            rows = conn.execute(query, tuple(params)).fetchall()
         return [dict(row) for row in rows]
 
     def get_visual_card(self, card_id: str) -> dict[str, Any] | None:
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                SELECT id, conversation_id, card_type, topic, payload, created_at, updated_at
+                SELECT id, conversation_id, agent_id, card_type, topic, payload, created_at, updated_at
                 FROM visual_cards WHERE id = %s
                 """,
                 (card_id,),
@@ -916,7 +1081,7 @@ class Database:
                 UPDATE visual_cards
                 SET payload = %s::jsonb, updated_at = now()
                 WHERE id = %s
-                RETURNING id, conversation_id, card_type, topic, payload, created_at, updated_at
+                RETURNING id, conversation_id, agent_id, card_type, topic, payload, created_at, updated_at
                 """,
                 (json.dumps(payload, ensure_ascii=False), card_id),
             ).fetchone()
@@ -985,6 +1150,94 @@ class Database:
             row = conn.execute(
                 "DELETE FROM agent_teachings WHERE id = %s AND agent_id = %s RETURNING id",
                 (teaching_id, agent_id),
+            ).fetchone()
+        return bool(row)
+
+    def list_learned(self, agent_id: str, limit: int = 500) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT {_LEARNED_COLUMNS}
+                FROM agent_learned_knowledge
+                WHERE agent_id = %s
+                ORDER BY updated_at DESC
+                LIMIT %s
+                """,
+                (agent_id, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_learned(self, agent_id: str, knowledge_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                f"SELECT {_LEARNED_COLUMNS} FROM agent_learned_knowledge WHERE id = %s AND agent_id = %s",
+                (knowledge_id, agent_id),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def search_learned(self, agent_id: str, embedding: list[float], limit: int = 5) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT {_LEARNED_COLUMNS}, 1 - (embedding <=> %s::vector) AS cosine
+                FROM agent_learned_knowledge
+                WHERE agent_id = %s AND embedding IS NOT NULL
+                ORDER BY cosine DESC
+                LIMIT %s
+                """,
+                (embedding, agent_id, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def save_learned(
+        self,
+        agent_id: str,
+        topic_key: str,
+        change: Callable[[dict[str, Any] | None], dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Read, decide and write one topic under a lock, so parallel research cannot lose a version."""
+        with self.pool.connection() as conn, conn.transaction():
+            conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (f"learned:{agent_id}:{topic_key}",),
+            )
+            found = conn.execute(
+                f"SELECT {_LEARNED_COLUMNS} FROM agent_learned_knowledge WHERE agent_id = %s AND topic_key = %s",
+                (agent_id, topic_key),
+            ).fetchone()
+            values = change(dict(found) if found else None)
+            columns = [name for name in _LEARNED_WRITABLE if name in values]
+            params = [
+                json.dumps(values[name], ensure_ascii=False) if name in {"facts_json", "history_json"} else values[name]
+                for name in columns
+            ]
+            marks = ["%s::jsonb" if name in {"facts_json", "history_json"} else "%s" for name in columns]
+            if found:
+                assignments = ", ".join(f"{name} = {mark}" for name, mark in zip(columns, marks, strict=True))
+                row = conn.execute(
+                    f"""
+                    UPDATE agent_learned_knowledge SET {assignments}
+                    WHERE id = %s AND agent_id = %s
+                    RETURNING {_LEARNED_COLUMNS}
+                    """,
+                    (*params, found["id"], agent_id),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    f"""
+                    INSERT INTO agent_learned_knowledge (agent_id, topic_key, {", ".join(columns)})
+                    VALUES (%s, %s, {", ".join(marks)})
+                    RETURNING {_LEARNED_COLUMNS}
+                    """,
+                    (agent_id, topic_key, *params),
+                ).fetchone()
+        return dict(row)
+
+    def delete_learned(self, agent_id: str, knowledge_id: str) -> bool:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "DELETE FROM agent_learned_knowledge WHERE id = %s AND agent_id = %s RETURNING id",
+                (knowledge_id, agent_id),
             ).fetchone()
         return bool(row)
 

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from core.textmatch import stems
 
 
 @dataclass
@@ -55,28 +56,17 @@ class SkillRegistry:
         return [skill.public_dict() for skill in self.load_all()]
 
     def match(self, query: str, limit: int = 3) -> list[Skill]:
+        """Skills about the topic of the message. One common word somewhere in the text is not a topic."""
         text = (query or "").lower()
+        words = stems(text)
         scored: list[tuple[int, Skill]] = []
         for skill in self.load_all():
-            score = 0
-            haystacks = [skill.title.lower(), skill.slug.lower(), skill.content.lower()]
-            haystacks.extend(tag.lower() for tag in skill.tags)
-            haystacks.extend(keyword.lower() for keyword in skill.keywords)
-            if skill.slug.replace("-", " ") in text or skill.slug in text:
-                score += 5
-            if skill.title.lower() in text:
-                score += 4
-            for tag in skill.tags:
-                if tag.lower() in text:
-                    score += 3
-            for keyword in skill.keywords:
-                if keyword.lower() in text:
-                    score += 3
-            for token in _tokens(text):
-                if any(token in item for item in haystacks):
-                    score += 1
-            if score:
-                scored.append((score, skill))
+            names = [skill.title, skill.slug.replace("-", " "), *skill.tags, *skill.keywords]
+            named = len(words & stems(" ".join(names)))
+            told = len(words & stems(skill.content))
+            exact = sum(3 for name in names if len(name) > 3 and name.lower() in text)
+            if named or exact or told >= 2:
+                scored.append((exact + 3 * named + told, skill))
         scored.sort(key=lambda item: item[0], reverse=True)
         return [skill for _, skill in scored[:limit]]
 
@@ -139,7 +129,3 @@ def _first_heading(body: str) -> str | None:
         if line.startswith("#"):
             return line.lstrip("#").strip()
     return None
-
-
-def _tokens(text: str) -> list[str]:
-    return [token for token in re.split(r"[^\wа-яА-Я]+", text.lower()) if len(token) >= 4]

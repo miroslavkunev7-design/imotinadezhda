@@ -39,6 +39,17 @@ class Settings(BaseSettings):
     onyx_searxng_url: str = "http://127.0.0.1:8888"
     onyx_workspace_dir: Path = Path("/opt/onyx/workspace")
     onyx_computer_shots_dir: Path = Path("/opt/onyx/data/computer-shots")
+    # Празно = Chromium на Playwright. Попълва се само при собствен binary.
+    onyx_chromium_path: str = ""
+    # auto = Xvfb, ако е инсталиран, иначе headless; true/false го фиксира.
+    onyx_computer_headed: str = "auto"
+    onyx_computer_idle_seconds: int = Field(default=600, ge=30)
+    onyx_autolearn_enabled: bool = True
+    onyx_autolearn_max_pages: int = Field(default=3, ge=1, le=5)
+    onyx_recall_min_score: float = Field(default=0.55, ge=0.0, le=1.0)
+    # Ден/нощ файл с последните курсове на ЕЦБ; без мрежа се ползва вграденият снимок.
+    onyx_fx_cache: Path = Path("/opt/onyx/data/fx-rates.json")
+    onyx_fx_live: bool = True
     onyx_sandbox_image: str = "onyx-sandbox:latest"
     onyx_agent_name: str = "Onyx 7.3"
     onyx_agent_version: str = "7.3"

@@ -114,11 +114,16 @@ def install_proposal(
     if row["kind"] == "skill":
         slug = safe_slug(str(row["slug"]))
         root = workspace_skills_dir(settings)
+        agent_id = str(row["agent_id"]) if row.get("agent_id") else None
+        mine = set(permissions.get_settings(agent_id).get("skills") or []) if agent_id and permissions is not None else set()
+        number, wanted = 2, slug
+        while (root / slug).exists() and slug not in mine:
+            # Едноименно умение на друг агент не се презаписва.
+            slug, number = f"{wanted}-{number}", number + 1
         target_dir = resolve_inside(root, slug)
         target_dir.mkdir(parents=True, exist_ok=True)
         skill_path = resolve_inside(target_dir, "SKILL.md")
         atomic_write(skill_path, str(row.get("skill_markdown") or f"# {row['title']}\n"))
-        agent_id = row.get("agent_id")
         if agent_id and permissions is not None:
             current = permissions.get_settings(str(agent_id))
             skills = list(current.get("skills") or [])

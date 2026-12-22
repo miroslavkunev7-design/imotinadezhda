@@ -42,6 +42,12 @@ if [[ -d "${WORKDIR}/skills" ]]; then
   rm -rf "${ROOT}/skills"
   cp -a "${WORKDIR}/skills" "${ROOT}/skills"
 fi
+for folder in workspace-agents workspace/skills; do
+  if [[ -d "${WORKDIR}/${folder}" ]]; then
+    install -d "${ROOT}/${folder}"
+    cp -a "${WORKDIR}/${folder}/." "${ROOT}/${folder}/"
+  fi
+done
 [[ -f "${WORKDIR}/Caddyfile" ]] && cp -a "${WORKDIR}/Caddyfile" "${ROOT}/Caddyfile"
 [[ -f "${WORKDIR}/livekit.yaml" ]] && cp -a "${WORKDIR}/livekit.yaml" "${ROOT}/livekit.yaml"
 [[ -f "${WORKDIR}/docker-compose.yml" ]] && cp -a "${WORKDIR}/docker-compose.yml" "${ROOT}/docker-compose.yml"

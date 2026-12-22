@@ -31,6 +31,7 @@ TOOL_META: dict[str, dict[str, str]] = {
     "render_visual_card": {"category": "studio", "risk": "low"},
     "computer_navigate": {"category": "computer", "risk": "medium"},
     "browse_platform": {"category": "computer", "risk": "medium"},
+    "calculate_car_import": {"category": "auto", "risk": "low"},
 }
 
 RISKY_PATTERN = re.compile(
@@ -54,6 +55,10 @@ PRESETS: dict[str, dict[str, str]] = {
         "translate_document_pdf": "auto_review",
         "apply_letterhead_pdf": "always_allow",
         "propose_skill_or_tool": "always_allow",
+        "render_visual_card": "always_allow",
+        "computer_navigate": "auto_review",
+        "browse_platform": "auto_review",
+        "calculate_car_import": "always_allow",
     },
     "free": {name: "always_allow" for name in TOOL_META},
     "strict": {
@@ -71,6 +76,10 @@ PRESETS: dict[str, dict[str, str]] = {
         "translate_document_pdf": "needs_approval",
         "apply_letterhead_pdf": "needs_approval",
         "propose_skill_or_tool": "always_allow",
+        "render_visual_card": "always_allow",
+        "computer_navigate": "needs_approval",
+        "browse_platform": "needs_approval",
+        "calculate_car_import": "always_allow",
     },
 }
 
@@ -167,10 +176,12 @@ class PermissionStore:
         self._approvals[row["id"]] = row
         return row
 
-    def list_approvals(self, status: str | None = "pending") -> list[dict[str, Any]]:
+    def list_approvals(self, status: str | None = "pending", agent_id: str | None = None) -> list[dict[str, Any]]:
         if self._use_db():
-            return self.db.list_tool_approvals(status)
+            return self.db.list_tool_approvals(status, agent_id)
         rows = list(self._approvals.values())
+        if agent_id:
+            rows = [row for row in rows if str(row.get("agent_id") or "") == str(agent_id)]
         if status:
             rows = [row for row in rows if row.get("status") == status]
         return rows
@@ -203,6 +214,29 @@ class PermissionStore:
             return self.db.upsert_agent_settings(agent_id, current)
         self._settings[agent_id] = current
         return current
+
+    def claimed_skills(self) -> set[str]:
+        """Skills some agent installed for itself. For every other agent they do not exist."""
+        if self._use_db():
+            return self.db.claimed_skills()
+        return {str(slug) for row in self._settings.values() for slug in row.get("skills") or []}
+
+    def forget_agent(self, agent_id: str) -> None:
+        """In Postgres the foreign keys do this."""
+        self._settings.pop(agent_id, None)
+        self._policies = {key: value for key, value in self._policies.items() if key[1] != agent_id}
+        self._approvals = {key: row for key, row in self._approvals.items() if str(row.get("agent_id") or "") != agent_id}
+
+    def agent_policies(self, agent_id: str) -> dict[str, str]:
+        """Only the overrides this agent has, without the global defaults."""
+        if self._use_db():
+            rows = self.db.list_tool_permissions()
+            return {
+                str(row["tool_name"]): str(row["policy"])
+                for row in rows
+                if str(row.get("agent_id") or "") == str(agent_id)
+            }
+        return {tool: policy for (tool, owner), policy in self._policies.items() if owner == str(agent_id)}
 
     def _read_policy(self, tool_name: str, agent_id: str | None) -> str | None:
         if self._use_db():

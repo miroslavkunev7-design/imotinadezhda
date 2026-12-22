@@ -169,10 +169,17 @@ class VisualCardStore:
             self.db is not None and hasattr(self.db, "pool") and hasattr(self.db, "list_visual_cards")
         )
 
-    def create(self, payload: dict[str, Any], conversation_id: str | None = None, topic: str | None = None) -> dict[str, Any]:
+    def create(
+        self,
+        payload: dict[str, Any],
+        conversation_id: str | None = None,
+        topic: str | None = None,
+        agent_id: str | None = None,
+    ) -> dict[str, Any]:
         card = validate_card(payload)
         row = {
             "conversation_id": conversation_id,
+            "agent_id": agent_id,
             "card_type": card["type"],
             "topic": topic or str(card.get("title") or "карта"),
             "payload": card,
@@ -188,10 +195,12 @@ class VisualCardStore:
         self._cards[stored["id"]] = stored
         return stored
 
-    def list(self, conversation_id: str | None = None) -> list[dict[str, Any]]:
+    def list(self, conversation_id: str | None = None, agent_id: str | None = None) -> list[dict[str, Any]]:
         if self._use_db():
-            return self.db.list_visual_cards(conversation_id)
+            return self.db.list_visual_cards(conversation_id, agent_id)
         rows = list(self._cards.values())
+        if agent_id:
+            rows = [row for row in rows if str(row.get("agent_id") or "") == str(agent_id)]
         if conversation_id:
             rows = [row for row in rows if str(row.get("conversation_id") or "") == str(conversation_id)]
         return rows

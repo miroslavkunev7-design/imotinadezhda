@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config import Settings
+from core.llm import strip_cjk
 from core.tools.documents import DocumentError, read_document, resolve_inside, workspace_paths, write_report
 
 SUPPORTED_LANGS = {"bg", "en", "de", "fr", "es", "it", "ro", "tr", "el"}
@@ -55,7 +56,7 @@ async def translate_text(
     return {
         "source_lang": source,
         "target_lang": target,
-        "text": str(translated).strip(),
+        "text": strip_cjk(str(translated)).strip(),
         "model": model,
     }
 

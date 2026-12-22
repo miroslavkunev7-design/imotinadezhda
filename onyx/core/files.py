@@ -16,6 +16,11 @@ def save_upload(settings: Settings, filename: str, content: bytes) -> dict[str, 
     if not safe_name or safe_name != Path(filename).name or ".." in filename:
         raise DocumentError("невалидно име на файл")
     target = resolve_inside(uploads, safe_name)
+    number = 2
+    while target.exists() and target.read_bytes() != content:
+        # Друг файл със същото име остава непокътнат.
+        target = resolve_inside(uploads, f"{Path(safe_name).stem}-{number}{Path(safe_name).suffix}")
+        number += 1
     target.write_bytes(content)
     return {"path": str(target.relative_to(root)), "bytes": len(content)}
 

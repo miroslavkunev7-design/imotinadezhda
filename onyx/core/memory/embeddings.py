@@ -17,8 +17,18 @@ class EmbeddingClient:
         self.timeout = timeout
         self.base_url = settings.ollama_url.rstrip("/")
         self.expected_dim = settings.onyx_embed_dim
+        self._cache: dict[str, list[float]] = {}
 
     async def embed(self, text: str) -> list[float]:
+        """One message is looked up in memories and in learned facts, so its vector is computed once."""
+        if text not in self._cache:
+            vector = await self._compute(text)
+            while len(self._cache) >= 128:
+                self._cache.pop(next(iter(self._cache)), None)
+            self._cache[text] = vector
+        return self._cache[text]
+
+    async def _compute(self, text: str) -> list[float]:
         errors: list[str] = []
         for producer in (self._embed_new, self._embed_legacy):
             try:

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from typing import Any
 
@@ -23,6 +25,9 @@ class AutomationRunner:
         self.tools = tools
         self.loop = loop
         self.sleeper = sleeper or asyncio.sleep
+        # The chat engine: the routine speaks with its agent's rules, lessons and permissions.
+        self.executor: Callable[..., Awaitable[str]] | None = None
+        self.notify_success: Callable[[str | None], bool] = lambda _agent_id: True
 
     async def run(
         self,
@@ -34,7 +39,7 @@ class AutomationRunner:
         if not automation:
             raise KeyError("automation not found")
         max_retries = int(automation.get("max_retries") or 0)
-        last_error = None
+        agent_id = automation.get("agent_id")
         run = self.store.create_run(automation_id, trigger_source, payload or {})
         for attempt in range(1, max_retries + 2):
             self.store.update_run(
@@ -56,16 +61,18 @@ class AutomationRunner:
                         "finished_at": datetime.now(timezone.utc),
                     },
                 )
-                self.store.add_notification(
-                    title=f"Автоматизация: {automation['name']}",
-                    body=output[:500],
-                    severity="info",
-                    automation_id=automation_id,
-                    source_run_id=run["id"],
-                )
+                if self.notify_success(agent_id):
+                    self.store.add_notification(
+                        title=f"Автоматизация: {automation['name']}",
+                        body=output[:500],
+                        severity="info",
+                        automation_id=automation_id,
+                        source_run_id=run["id"],
+                        agent_id=agent_id,
+                    )
                 return finished or run
             except Exception as exc:
-                last_error = str(exc)
+                last_error = str(exc) or type(exc).__name__
                 if attempt <= max_retries:
                     await self.sleeper(2 ** (attempt - 1))
                     continue
@@ -83,14 +90,20 @@ class AutomationRunner:
                     severity="critical",
                     automation_id=automation_id,
                     source_run_id=run["id"],
+                    agent_id=agent_id,
                 )
                 return failed or run
         return run
 
     async def _execute(self, automation: dict[str, Any], payload: dict[str, Any]) -> str:
         prompt = automation.get("prompt_template") or automation.get("prompt") or ""
-        if payload:
-            prompt = f"{prompt}\n\nВход:\n{payload}"
+        data = json.dumps(payload, ensure_ascii=False, default=str) if payload else ""
+        if self.executor is not None:
+            return await self.executor(
+                automation.get("agent_id"), prompt, data=data, mode=automation.get("mode") or "ops", depth=automation.get("depth")
+            )
+        if data:
+            prompt = f"{prompt}\n\nВход:\n{data}"
         messages = [
             {
                 "role": "system",

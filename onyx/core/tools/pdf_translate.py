@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config import Settings
+from core.llm import strip_cjk
 from core.tools.documents import DocumentError, resolve_inside, workspace_paths
 
 LANG_NAMES = {
@@ -109,7 +110,8 @@ async def _translate_page(llm: Any, text: str, source_lang: str, model: str | No
         f"{text}"
     )
     translated = await llm.chat([{"role": "user", "content": prompt}], model=model, stream=False)
-    return str(translated).strip()
+    # Източникът може да е китайски, японски или корейски, но резултатът е само на български.
+    return strip_cjk(str(translated)).strip()
 
 
 def _letterhead_html() -> str:

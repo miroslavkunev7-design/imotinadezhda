@@ -2,29 +2,38 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import re
 import secrets
+import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from core.agents import AgentStore
+from core.agent_files import retire_files, settings_for_agent
+from core.agent_profile import AgentProfiles, ProfileError
+from core.agents import AgentStore, is_isolated
 from core.auth import COOKIE_NAME, AuthService
+from core.auto_learn import AutoLearner, LearnedStore, page_from_tool, public_row
 from core.automation.engine import AutomationEngine
 from core.automation.runner import AutomationRunner
 from core.automation.store import AutomationStore
 from core.automation.webhooks import verify_webhook
 from core.cognitive.loop import PlanActReflectLoop
-from core.cognitive.modes import list_modes, mode_system_prompt, normalize_mode
+from core.cognitive.modes import list_modes
 from core.cognitive.router import CognitiveRouter
-from core.cognitive.skills import SkillRegistry, skills_prompt
+from core.cognitive.skills import SkillRegistry
+from core.cognitive.turn import ChatEngine, TurnError, TurnRequest, visible_skill
+from core.cognitive.turn import build_messages as _build_messages
+from core.cognitive.turn import jsonable as _jsonable
 from core.config import Settings, get_settings
 from core.db import Database
 from core.files import resolve_download, save_upload
@@ -34,15 +43,14 @@ from core.memory.manager import MemoryManager
 from core.system import system_stats
 from core.tools.documents import DocumentError
 from core.tools.registry import ToolRegistry
-from core.car_import import calculate_turnkey_import
+from core.branding import read_branding
 from core.computer.session import ComputerError, ComputerRuntime
-from core.domain.auto_import import analyze_listing, listing_context
 from core.tools.ssrf import SSRFError
-from core.domain.property_auctions import PropertyWatchStore, auction_prompt, extract_auction, remind_due_auctions
+from core.domain.property_auctions import PropertyWatchStore, extract_auction, remind_due_auctions
 from core.permissions import PRESETS, PermissionStore
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, workspace_skills_dir
 from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
-from core.teachings import TeachingStore, parse_teach_command, teachings_prompt
+from core.teachings import TeachingStore
 from core.sleep.consolidate import NightConsolidator
 from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
 from core.voice.stt import SpeechToText, VoiceError
@@ -66,6 +74,7 @@ class MemoryAddRequest(BaseModel):
     category: str = "fact"
     importance: int = Field(default=3, ge=1, le=5)
     source_session_id: UUID | None = None
+    agent_id: UUID | None = None
 
 
 class ToolRunRequest(BaseModel):
@@ -97,6 +106,7 @@ class VisualCardCreateRequest(BaseModel):
     topic: str = "Onyx план"
     card_type: str = "composite"
     conversation_id: UUID | None = None
+    agent_id: UUID | None = None
     payload: dict[str, Any] | None = None
 
 
@@ -125,6 +135,7 @@ class AutomationCreateRequest(BaseModel):
     max_retries: int = 3
     webhook_slug: str | None = None
     webhook_secret: str | None = None
+    agent_id: UUID | None = None
 
 
 class AutomationPatchRequest(BaseModel):
@@ -152,7 +163,7 @@ class AgentCreateRequest(BaseModel):
     default_mode: str = "ops"
     default_depth: str = "auto"
     allowed_tools: list[str] = Field(default_factory=list)
-    memory_scope: Literal["shared", "isolated"] = "shared"
+    memory_scope: Literal["shared", "isolated"] = "isolated"
 
 
 class AgentPatchRequest(BaseModel):
@@ -174,6 +185,33 @@ class DelegateRequest(BaseModel):
 
 class TtsRequest(BaseModel):
     text: str = Field(min_length=1)
+    agent_id: UUID | None = None
+
+
+class CloneRequest(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+    include: dict[str, bool] = Field(default_factory=dict)
+
+
+class ProfileImportRequest(BaseModel):
+    profile: dict[str, Any]
+    name: str | None = Field(default=None, max_length=120)
+
+
+class LearnRequest(BaseModel):
+    query: str = Field(min_length=3, max_length=500)
+
+
+class StopRequest(BaseModel):
+    session_id: UUID
+
+
+class SessionPatchRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+
+
+VOICE_KEEP_SECONDS = 7 * 24 * 3600
+IDLE_CHECK_SECONDS = 30
 
 
 class LivekitTokenRequest(BaseModel):
@@ -239,12 +277,60 @@ def create_app(
     loop = loop or PlanActReflectLoop(llm, tools=tools)
     automation_runner.loop = loop
     agent_store = agent_store or AgentStore(db)
+
+    def files_of(agent_id: str | None) -> Settings:
+        return settings_for_agent(settings, agent_store.get_agent(agent_id) if agent_id else None)
+
+    tools.settings_for = files_of
+    learner = AutoLearner(settings, LearnedStore(db), llm, embeddings, tools)
+    engine = ChatEngine(
+        settings=settings,
+        db=db,
+        llm=llm,
+        memory=memory,
+        router=router,
+        skills=skills,
+        loop=loop,
+        tools=tools,
+        permissions=permissions,
+        agents=agent_store,
+        teachings=teachings,
+        learner=learner,
+        watches=watches,
+        notifications=automation_store,
+    )
+    profiles = AgentProfiles(
+        db=db,
+        agents=agent_store,
+        permissions=permissions,
+        teachings=teachings,
+        learner=learner,
+        skills=skills,
+        automations=automation_store,
+        skills_dir=workspace_skills_dir(settings),
+    )
+    automation_runner.executor = engine.run_task
+    automation_runner.notify_success = lambda agent_id: (
+        not agent_id or permissions.get_settings(str(agent_id)).get("notifications_enabled") is not False
+    )
+
+    def remind_all_auctions() -> None:
+        for agent in agent_store.list_agents():
+            remind_due_auctions(watches, automation_store, str(agent["id"]))
+
+    automation_engine.auction_reminder = remind_all_auctions
     stt = stt or SpeechToText(settings)
     tts = tts or TextToSpeech(settings)
     consolidator = NightConsolidator(settings, db, llm, automation_store)
     watchdog = Watchdog(settings, automation_store)
     automation_engine.sleep_runner = consolidator.run
     auth = AuthService(settings)
+
+    async def close_idle_browsers() -> None:
+        while True:
+            await asyncio.sleep(IDLE_CHECK_SECONDS)
+            with suppress(Exception):
+                await computer.aclose_idle()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -258,8 +344,17 @@ def create_app(
         settings.onyx_inbox_dir.mkdir(parents=True, exist_ok=True)
         if start_scheduler:
             automation_engine.start()
-        yield
-        automation_engine.shutdown()
+        reaper = asyncio.create_task(close_idle_browsers())
+        engine.background(engine.warm())
+        try:
+            yield
+        finally:
+            reaper.cancel()
+            with suppress(asyncio.CancelledError):
+                await reaper
+            automation_engine.shutdown()
+            await engine.close()
+            await computer.ashutdown()
         if hasattr(db, "close"):
             db.close()
 
@@ -287,6 +382,9 @@ def create_app(
     app.state.teachings = teachings
     app.state.watches = watches
     app.state.computer = computer
+    app.state.learner = learner
+    app.state.engine = engine
+    app.state.profiles = profiles
     app.state.auth = auth
 
     def require_auth(
@@ -303,6 +401,45 @@ def create_app(
         if auth.read_token(cookie):
             return
         raise HTTPException(status_code=401, detail="липсва Bearer token или сесия")
+
+    def need_agent(agent_id: Any) -> dict[str, Any]:
+        """Every per-agent endpoint goes through here, so a wrong id can never fall back to another agent."""
+        try:
+            agent = agent_store.get_agent(str(UUID(str(agent_id))))
+        except ValueError:
+            agent = None
+        if not agent:
+            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        return agent
+
+    def agent_scope(agent_id: Any) -> tuple[str | None, bool]:
+        """(agent id, has a private memory). Without an id the shared library of the main agent is used."""
+        if not agent_id:
+            return None, False
+        agent = need_agent(agent_id)
+        return str(agent["id"]), is_isolated(agent)
+
+    def files_for(agent_id: Any) -> Settings:
+        return settings_for_agent(settings, need_agent(agent_id) if agent_id else None)
+
+    def save_voice(scoped: Settings, audio: bytes, agent_id: str | None) -> str:
+        folder = scoped.onyx_workspace_dir / "voice"
+        folder.mkdir(parents=True, exist_ok=True)
+        old = time.time() - VOICE_KEEP_SECONDS
+        for path in folder.glob("*.wav"):
+            with suppress(OSError):
+                if path.stat().st_mtime < old:
+                    path.unlink()
+        filename = f"{uuid4()}.wav"
+        (folder / filename).write_bytes(audio)
+        return f"/api/files/download?path=voice/{filename}" + (f"&agent_id={agent_id}" if agent_id else "")
+
+    async def speak(text: str, agent_id: str | None) -> dict[str, Any]:
+        voice = permissions.get_settings(agent_id).get("piper_voice") if agent_id else None
+        try:
+            return await asyncio.to_thread(tts.speak, text, voice)
+        except VoiceError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     def _client_key(request: Request) -> str:
         if request.client and request.client.host:
@@ -369,16 +506,14 @@ def create_app(
 
     @app.get("/api/skills", dependencies=[Depends(require_auth)])
     async def list_loaded_skills(agent_id: str | None = None) -> dict[str, Any]:
-        rows = skills.list_skills()
-        if agent_id:
-            enabled = set(permissions.get_settings(agent_id).get("skills") or [])
-            if enabled:
-                rows = [row for row in rows if row.get("slug") in enabled or not str(row.get("path") or "").endswith("SKILL.md")]
-                installed = [row for row in skills.list_skills() if row.get("slug") in enabled]
-                known = {row["slug"] for row in rows}
-                for row in installed:
-                    if row["slug"] not in known:
-                        rows.append(row)
+        own, _private = agent_scope(agent_id)
+        enabled = set(permissions.get_settings(own).get("skills") or []) if own else set()
+        claimed = permissions.claimed_skills()
+        rows = [
+            skill.public_dict() | {"installed": skill.slug in enabled}
+            for skill in skills.load_all()
+            if not own or visible_skill(skill.slug, skill.path, enabled, claimed)
+        ]
         return {"ok": True, "skills": rows}
 
     @app.get("/api/tools", dependencies=[Depends(require_auth)])
@@ -387,46 +522,49 @@ def create_app(
 
     @app.post("/api/tools/run", dependencies=[Depends(require_auth)])
     async def run_tool(body: ToolRunRequest) -> dict[str, Any]:
-        previous = tools.current_agent_id
-        tools.current_agent_id = str(body.agent_id) if body.agent_id else None
-        try:
-            return await tools.run(body.name, body.arguments, agent_id=str(body.agent_id) if body.agent_id else None)
-        finally:
-            tools.current_agent_id = previous
+        own, _private = agent_scope(body.agent_id)
+        return await tools.run(body.name, body.arguments, agent_id=own)
 
     @app.get("/api/computer/status", dependencies=[Depends(require_auth)])
-    async def computer_status() -> dict[str, Any]:
-        return computer.status()
+    async def computer_status(agent_id: str | None = None) -> dict[str, Any]:
+        return computer.status(agent_id=agent_scope(agent_id)[0])
 
     @app.post("/api/computer/navigate", dependencies=[Depends(require_auth)])
     async def computer_navigate(body: dict[str, Any]) -> dict[str, Any]:
+        own, _private = agent_scope(body.get("agent_id"))
         try:
-            return computer.navigate(str(body.get("url") or ""))
+            return await computer.anavigate(str(body.get("url") or ""), agent_id=own)
         except (SSRFError, ComputerError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/computer/action", dependencies=[Depends(require_auth)])
     async def computer_action(body: dict[str, Any]) -> dict[str, Any]:
+        own, _private = agent_scope(body.get("agent_id"))
         try:
-            return computer.action(str(body.get("action") or ""), body)
+            return await computer.aaction(str(body.get("action") or ""), body, agent_id=own)
         except (SSRFError, ComputerError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/api/computer/screenshot", dependencies=[Depends(require_auth)])
-    async def computer_screenshot(name: str | None = None) -> FileResponse:
+    async def computer_screenshot(name: str | None = None, agent_id: str | None = None) -> FileResponse:
         try:
-            path = computer.screenshot_path(name)
+            path = computer.screenshot_path(name, agent_id=agent_scope(agent_id)[0])
         except ComputerError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         return FileResponse(path)
 
     @app.post("/api/computer/stop", dependencies=[Depends(require_auth)])
-    async def computer_stop() -> dict[str, Any]:
-        return computer.stop()
+    async def computer_stop(body: dict[str, Any] | None = None) -> dict[str, Any]:
+        return await computer.astop(agent_id=agent_scope((body or {}).get("agent_id"))[0])
 
     @app.get("/api/computer/history", dependencies=[Depends(require_auth)])
-    async def computer_history() -> dict[str, Any]:
-        return {"ok": True, "history": computer.history}
+    async def computer_history(agent_id: str | None = None) -> dict[str, Any]:
+        return {"ok": True, "history": computer.history_for(agent_scope(agent_id)[0])}
+
+    @app.get("/api/branding")
+    async def branding() -> dict[str, Any]:
+        """Names of public static files only: the login screen shows the logo before anyone has signed in."""
+        return {"ok": True, **await asyncio.to_thread(read_branding)}
 
     @app.get("/api/system/stats", dependencies=[Depends(require_auth)])
     async def stats() -> dict[str, Any]:
@@ -442,26 +580,31 @@ def create_app(
         return {"ok": True, "report": watchdog.last_or_live()}
 
     @app.post("/api/files/upload", dependencies=[Depends(require_auth)])
-    async def upload_file(file: UploadFile = File(...)) -> dict[str, Any]:
+    async def upload_file(
+        file: UploadFile = File(...),
+        agent_id: str | None = None,
+        form_agent_id: str | None = Form(default=None, alias="agent_id"),
+    ) -> dict[str, Any]:
+        scoped = files_for(agent_id or form_agent_id)
         try:
-            saved = save_upload(settings, file.filename or "upload.bin", await file.read())
+            saved = await asyncio.to_thread(save_upload, scoped, file.filename or "upload.bin", await file.read())
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, **saved}
 
     @app.get("/api/files/outputs/{filename}", dependencies=[Depends(require_auth)])
-    async def download_output(filename: str) -> FileResponse:
+    async def download_output(filename: str, agent_id: str | None = None) -> FileResponse:
         try:
-            target = resolve_download(settings, f"outputs/{filename}")
+            target = resolve_download(files_for(agent_id), f"outputs/{filename}")
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         media = "application/pdf" if target.suffix.lower() == ".pdf" else None
         return FileResponse(target, media_type=media, filename=target.name)
 
     @app.get("/api/files/download", dependencies=[Depends(require_auth)])
-    async def download_file(path: str = Query(min_length=1)) -> FileResponse:
+    async def download_file(path: str = Query(min_length=1), agent_id: str | None = None) -> FileResponse:
         try:
-            target = resolve_download(settings, path)
+            target = resolve_download(files_for(agent_id), path)
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return FileResponse(target)
@@ -480,6 +623,7 @@ def create_app(
 
     @app.patch("/api/agents/{agent_id}", dependencies=[Depends(require_auth)])
     async def patch_agent(agent_id: str, body: AgentPatchRequest) -> dict[str, Any]:
+        need_agent(agent_id)
         updated = agent_store.update_agent(agent_id, body.model_dump())
         if not updated:
             raise HTTPException(status_code=404, detail="агентът не е намерен")
@@ -487,19 +631,118 @@ def create_app(
 
     @app.delete("/api/agents/{agent_id}", dependencies=[Depends(require_auth)])
     async def delete_agent(agent_id: str) -> dict[str, Any]:
+        agent = need_agent(agent_id)
+        agent_id = str(agent["id"])
+        if agent.get("is_default"):
+            raise HTTPException(status_code=403, detail="подразбиращият се агент не може да се трие")
+        for row in automation_store.list_automations(agent_id):
+            automation_engine.unschedule(str(row["id"]))
+        own_skills = set(permissions.get_settings(agent_id).get("skills") or [])
+        agent_store.delete_agent(agent_id)
+        # В Postgres това го правят външните ключове. Тук се чистят и копията в паметта.
+        for row in automation_store.list_automations(agent_id):
+            automation_store.delete_automation(str(row["id"]))
+        for row in teachings.list_teachings(agent_id):
+            teachings.delete(agent_id, str(row["id"]))
+        for row in watches.list_watches(agent_id):
+            watches.delete_watch(agent_id, str(row["id"]))
+        permissions.forget_agent(agent_id)
+        learner.store.forget_agent(agent_id)
+        await computer.aforget_agent(agent_id)
+        alone = sorted(own_skills - permissions.claimed_skills())
+        trash = await asyncio.to_thread(retire_files, settings, agent_id, alone)
+        return {"ok": True, "deleted": True, "files_kept": bool(trash)}
+
+    @app.post("/api/agents/{agent_id}/clone", dependencies=[Depends(require_auth)])
+    async def clone_agent(agent_id: str, body: CloneRequest | None = None) -> dict[str, Any]:
+        need_agent(agent_id)
+        wanted = body or CloneRequest()
+        result = await profiles.clone(agent_id, wanted.name, wanted.include)
+        return {"ok": True, "agent": _jsonable(result["agent"]), "copied": result["copied"]}
+
+    @app.get("/api/agents/{agent_id}/export", dependencies=[Depends(require_auth)])
+    async def export_agent(agent_id: str, memories: bool = True) -> dict[str, Any]:
+        agent = need_agent(agent_id)
+        profile = await asyncio.to_thread(profiles.export, agent_id, memories)
+        name = re.sub(r"[^\w-]+", "-", str(agent["name"])).strip("-") or "agent"
+        return {"ok": True, "filename": f"onyx-{name}.json", "profile": profile}
+
+    @app.post("/api/agents/import", dependencies=[Depends(require_auth)])
+    async def import_agent(body: ProfileImportRequest) -> dict[str, Any]:
         try:
-            deleted = agent_store.delete_agent(agent_id)
-        except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-        if not deleted:
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+            result = await profiles.load(body.profile, body.name)
+        except (ProfileError, ValueError, TypeError) as exc:
+            detail = str(exc) if isinstance(exc, ProfileError) else "файлът с агента е повреден"
+            raise HTTPException(status_code=400, detail=detail) from exc
+        return {
+            "ok": True,
+            "agent": _jsonable(result["agent"]),
+            "imported": result["imported"],
+            "skipped": result["skipped"],
+        }
+
+    @app.get("/api/agents/{agent_id}/learned", dependencies=[Depends(require_auth)])
+    async def list_learned(agent_id: str) -> dict[str, Any]:
+        need_agent(agent_id)
+        rows = [public_row(row) for row in learner.store.list(agent_id)]
+        return {"ok": True, "learned": rows, "stats": {"total": len(rows), "stale": sum(row["stale"] for row in rows)}}
+
+    @app.delete("/api/agents/{agent_id}/learned/{knowledge_id}", dependencies=[Depends(require_auth)])
+    async def delete_learned(agent_id: str, knowledge_id: UUID) -> dict[str, Any]:
+        need_agent(agent_id)
+        if not learner.store.delete(agent_id, str(knowledge_id)):
+            raise HTTPException(status_code=404, detail="записът не е намерен")
         return {"ok": True, "deleted": True}
+
+    @app.post("/api/agents/{agent_id}/learned/research", dependencies=[Depends(require_auth)])
+    async def research_topic(agent_id: str, body: LearnRequest) -> dict[str, Any]:
+        agent = need_agent(agent_id)
+        research = await learner.research(agent_id, body.query, list(agent.get("allowed_tools") or []) or None)
+        outcome = await learner.learn(agent_id, body.query, research.pages) if research.pages else None
+        message = research.message if not outcome else "Записано с източник и дата."
+        if research.pages and not outcome:
+            message = "Източниците са прочетени, но в тях няма ясно потвърден факт по въпроса."
+        return {
+            "ok": True,
+            "learned": [public_row(outcome["row"])] if outcome else [],
+            "sources": research.sources,
+            "message": message,
+        }
+
+    @app.post("/api/agents/{agent_id}/learned/page", dependencies=[Depends(require_auth)])
+    async def learn_open_page(agent_id: str) -> dict[str, Any]:
+        """Remember what the page now open in this agent's browser says."""
+        need_agent(agent_id)
+        try:
+            payload = await computer.aaction("extract_page", {}, agent_id=agent_id)
+        except (SSRFError, ComputerError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        page = page_from_tool(str(payload.get("url") or ""), payload)
+        if not page.usable or not page.url:
+            raise HTTPException(status_code=400, detail=page.note or "на отворената страница няма достатъчно текст")
+        outcome = await learner.learn(agent_id, page.title or page.url, [page], origin="browser")
+        return {
+            "ok": True,
+            "learned": [public_row(outcome["row"])] if outcome else [],
+            "message": "Записано с източник и дата." if outcome else "На страницата няма ясно потвърден факт за запомняне.",
+        }
+
+    @app.post("/api/agents/{agent_id}/learned/{knowledge_id}/refresh", dependencies=[Depends(require_auth)])
+    async def refresh_learned(agent_id: str, knowledge_id: UUID) -> dict[str, Any]:
+        need_agent(agent_id)
+        outcome = await learner.refresh(agent_id, str(knowledge_id))
+        if not outcome:
+            raise HTTPException(status_code=404, detail="записът не е намерен")
+        return {
+            "ok": True,
+            "action": outcome["action"],
+            "learned": public_row(outcome["row"]),
+            "message": outcome["message"],
+        }
 
     @app.post("/api/agents/{agent_id}/delegate", dependencies=[Depends(require_auth)])
     async def delegate_agent(agent_id: str, body: DelegateRequest) -> Any:
-        agent = agent_store.get_agent(agent_id)
-        if not agent:
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        agent = need_agent(agent_id)
         chat_body = ChatRequest(
             message=body.message,
             stream=body.stream,
@@ -508,8 +751,9 @@ def create_app(
         return await _handle_chat(chat_body)
 
     @app.get("/api/automations", dependencies=[Depends(require_auth)])
-    async def list_automations() -> dict[str, Any]:
-        return {"ok": True, "automations": [_jsonable(row) for row in automation_store.list_automations()]}
+    async def list_automations(agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        return {"ok": True, "automations": [_jsonable(row) for row in automation_store.list_automations(own)]}
 
     @app.post("/api/automations", dependencies=[Depends(require_auth)])
     async def create_automation(body: AutomationCreateRequest) -> dict[str, Any]:
@@ -528,6 +772,10 @@ def create_app(
             raise HTTPException(status_code=400, detail="нужни са name, prompt_template и trigger_type или text")
         if not payload.get("webhook_slug"):
             payload["webhook_slug"] = str(payload["name"]).lower().replace(" ", "-")
+        payload["agent_id"] = agent_scope(body.agent_id)[0]
+        slug, number = payload["webhook_slug"], 2
+        while automation_store.get_by_slug(payload["webhook_slug"]):
+            payload["webhook_slug"], number = f"{slug}-{number}", number + 1
         created = automation_store.create_automation(payload)
         if created.get("enabled"):
             automation_engine.schedule(created)
@@ -564,8 +812,8 @@ def create_app(
         return {"ok": True, "runs": [_jsonable(row) for row in automation_store.list_runs(automation_id)]}
 
     @app.get("/api/notifications", dependencies=[Depends(require_auth)])
-    async def list_notifications(unread_only: bool = False) -> dict[str, Any]:
-        rows = automation_store.list_notifications(unread_only=unread_only)
+    async def list_notifications(unread_only: bool = False, agent_id: str | None = None) -> dict[str, Any]:
+        rows = automation_store.list_notifications(unread_only=unread_only, agent_id=agent_scope(agent_id)[0])
         return {"ok": True, "notifications": [_jsonable(row) for row in rows]}
 
     @app.post("/api/notifications/{notification_id}/read", dependencies=[Depends(require_auth)])
@@ -605,56 +853,117 @@ def create_app(
 
     @app.post("/api/memory/add", dependencies=[Depends(require_auth)])
     async def memory_add(body: MemoryAddRequest) -> dict[str, Any]:
+        own, private = agent_scope(body.agent_id)
         row = await memory.add_memory(
             content=body.content,
             category=body.category,
             importance=body.importance,
             source_session_id=body.source_session_id,
+            agent_id=own,
+            isolated=private,
         )
         return {"ok": True, "memory": _jsonable(row)}
 
     @app.get("/api/memory", dependencies=[Depends(require_auth)])
-    async def memory_list(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
-        if hasattr(db, "list_memories"):
-            rows = db.list_memories(limit=limit)
-        else:
-            rows = []
+    async def memory_list(
+        limit: int = Query(default=50, ge=1, le=200),
+        agent_id: str | None = None,
+    ) -> dict[str, Any]:
+        own, private = agent_scope(agent_id)
+        rows = db.list_memories(limit=limit, agent_id=own, isolated=private)
         return {"ok": True, "memories": [_jsonable(row) for row in rows]}
 
     @app.get("/api/memory/search", dependencies=[Depends(require_auth)])
     async def memory_search(
         q: str = Query(min_length=1),
         limit: int = Query(default=5, ge=1, le=20),
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
-        rows = await memory.search(q, limit=limit)
+        own, private = agent_scope(agent_id)
+        rows = await memory.search(q, limit=limit, agent_id=own, isolated=private)
         return {"ok": True, "query": q, "results": [_jsonable(row) for row in rows]}
+
+    @app.delete("/api/memory/{memory_id}", dependencies=[Depends(require_auth)])
+    async def memory_delete(memory_id: UUID, agent_id: str | None = None) -> dict[str, Any]:
+        own, private = agent_scope(agent_id)
+        row = db.get_memory(memory_id)
+        owner = str((row or {}).get("agent_id") or "")
+        owner_agent = agent_store.get_agent(owner) if owner else None
+        # Отделен агент трие само своето. Общите агенти не виждат и не трият спомени на отделен агент.
+        allowed = owner == own if private else not is_isolated(owner_agent)
+        if not row or not allowed:
+            raise HTTPException(status_code=404, detail="споменът не е намерен")
+        db.delete_memory(memory_id)
+        memory.sync_files()
+        return {"ok": True, "deleted": True}
+
+    @app.get("/api/sessions", dependencies=[Depends(require_auth)])
+    async def list_sessions(agent_id: str | None = None, limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+        agent = need_agent(agent_id) if agent_id else agent_store.get_default()
+        if not agent:
+            return {"ok": True, "sessions": []}
+        rows = db.list_sessions(str(agent["id"]), include_unowned=bool(agent.get("is_default")), limit=limit)
+        return {"ok": True, "sessions": [_jsonable(row) for row in rows]}
+
+    def need_session(session_id: UUID, agent_id: str | None) -> dict[str, Any]:
+        row = db.get_session(session_id)
+        agent = need_agent(agent_id) if agent_id else None
+        owner = str((row or {}).get("agent_id") or "")
+        mine = not agent or owner == str(agent["id"]) or (not owner and agent.get("is_default"))
+        if not row or not mine:
+            raise HTTPException(status_code=404, detail="разговорът не е намерен")
+        return row
+
+    @app.get("/api/sessions/{session_id}/messages", dependencies=[Depends(require_auth)])
+    async def session_messages(
+        session_id: UUID,
+        agent_id: str | None = None,
+        limit: int = Query(default=200, ge=1, le=1000),
+    ) -> dict[str, Any]:
+        row = need_session(session_id, agent_id)
+        rows = db.list_messages(session_id, limit=limit)
+        return {
+            "ok": True,
+            "session": _jsonable(row),
+            "busy": engine.busy(str(session_id)),
+            "messages": [_jsonable(item) for item in rows],
+        }
+
+    @app.patch("/api/sessions/{session_id}", dependencies=[Depends(require_auth)])
+    async def rename_session(session_id: UUID, body: SessionPatchRequest, agent_id: str | None = None) -> dict[str, Any]:
+        need_session(session_id, agent_id)
+        db.set_session_title(session_id, body.title.strip())
+        return {"ok": True}
+
+    @app.delete("/api/sessions/{session_id}", dependencies=[Depends(require_auth)])
+    async def delete_session(session_id: UUID, agent_id: str | None = None) -> dict[str, Any]:
+        need_session(session_id, agent_id)
+        engine.stop(str(session_id))
+        db.delete_session(session_id)
+        return {"ok": True, "deleted": True}
+
+    @app.get("/api/voice/voices", dependencies=[Depends(require_auth)])
+    async def list_voices() -> dict[str, Any]:
+        return {"ok": True, "voices": tts.voices()}
 
     @app.post("/api/voice/stt", dependencies=[Depends(require_auth)])
     async def voice_stt(file: UploadFile = File(...)) -> dict[str, Any]:
         try:
-            result = stt.transcribe_bytes(file.filename, await file.read())
+            result = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read())
         except VoiceError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, **result}
 
     @app.post("/api/voice/tts", dependencies=[Depends(require_auth)])
     async def voice_tts(body: TtsRequest) -> dict[str, Any]:
-        try:
-            spoken = tts.speak(body.text)
-        except VoiceError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        audio = spoken["audio"]
-        voice_dir = settings.onyx_workspace_dir / "voice"
-        voice_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"{uuid4()}.wav"
-        target = voice_dir / filename
-        target.write_bytes(audio)
+        own, _private = agent_scope(body.agent_id)
+        spoken = await speak(body.text, own)
         return {
             "ok": True,
             "text": spoken["text"],
             "engine": spoken["engine"],
-            "audio_base64": base64.b64encode(audio).decode("ascii"),
-            "audio_url": f"/api/files/download?path=voice/{filename}",
+            "audio_base64": base64.b64encode(spoken["audio"]).decode("ascii"),
+            "audio_url": save_voice(files_for(own), spoken["audio"], own),
         }
 
     @app.post("/api/voice/converse", dependencies=[Depends(require_auth)])
@@ -666,7 +975,7 @@ def create_app(
         depth: str | None = None,
     ) -> dict[str, Any]:
         try:
-            transcript = stt.transcribe_bytes(file.filename, await file.read())
+            transcript = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read())
         except VoiceError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if not transcript["text"]:
@@ -684,16 +993,10 @@ def create_app(
             depth=depth if depth in {"auto", "fast", "deep"} else None,
             stream=False,
         )
-        chat_result = await _handle_chat(chat_body)
-        try:
-            spoken = tts.speak(str(chat_result.get("reply") or ""))
-        except VoiceError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        chat_result = await _handle_chat(chat_body, wait_for_learning=False)
+        own = str(chat_result.get("agent_id") or "") or None
+        spoken = await speak(str(chat_result.get("reply") or ""), own)
         audio = spoken["audio"]
-        voice_dir = settings.onyx_workspace_dir / "voice"
-        voice_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"{uuid4()}.wav"
-        (voice_dir / filename).write_bytes(audio)
         return {
             "ok": True,
             "transcript": transcript["text"],
@@ -701,15 +1004,16 @@ def create_app(
             "session_id": chat_result.get("session_id"),
             "agent_id": chat_result.get("agent_id"),
             "mode": chat_result.get("mode"),
+            "sources": chat_result.get("sources") or [],
             "audio_base64": base64.b64encode(audio).decode("ascii"),
-            "audio_url": f"/api/files/download?path=voice/{filename}",
+            "audio_url": save_voice(files_for(own), audio, own),
         }
 
     @app.post("/api/voice/livekit/token", dependencies=[Depends(require_auth)])
     async def livekit_token(body: LivekitTokenRequest) -> dict[str, Any]:
         agent_id = str(body.agent_id) if body.agent_id else None
-        if agent_id and not agent_store.get_agent(agent_id):
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        if agent_id:
+            need_agent(agent_id)
         room = (body.room or "").strip() or default_room(agent_id)
         try:
             issued = issue_livekit_token(
@@ -728,6 +1032,7 @@ def create_app(
 
     @app.get("/api/permissions/tools", dependencies=[Depends(require_auth)])
     async def list_tool_permissions(agent_id: str | None = None) -> dict[str, Any]:
+        agent_scope(agent_id)
         return {"ok": True, "tools": permissions.list_effective(tools.list_tools(), agent_id)}
 
     @app.put("/api/permissions/tools", dependencies=[Depends(require_auth)])
@@ -757,8 +1062,9 @@ def create_app(
         return {"ok": True, "updated": [_jsonable(row) for row in changed]}
 
     @app.get("/api/approvals", dependencies=[Depends(require_auth)])
-    async def list_approvals(status: str | None = "pending") -> dict[str, Any]:
-        return {"ok": True, "approvals": [_jsonable(row) for row in permissions.list_approvals(status)]}
+    async def list_approvals(status: str | None = "pending", agent_id: str | None = None) -> dict[str, Any]:
+        rows = permissions.list_approvals(status, agent_scope(agent_id)[0])
+        return {"ok": True, "approvals": [_jsonable(row) for row in rows]}
 
     @app.post("/api/approvals/{approval_id}/approve", dependencies=[Depends(require_auth)])
     async def approve_tool(approval_id: str) -> dict[str, Any]:
@@ -784,14 +1090,12 @@ def create_app(
 
     @app.get("/api/agents/{agent_id}/settings", dependencies=[Depends(require_auth)])
     async def get_agent_settings(agent_id: str) -> dict[str, Any]:
-        if not agent_store.get_agent(agent_id):
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        need_agent(agent_id)
         return {"ok": True, "settings": _jsonable(permissions.get_settings(agent_id))}
 
     @app.put("/api/agents/{agent_id}/settings", dependencies=[Depends(require_auth)])
     async def put_agent_settings(agent_id: str, body: AgentSettingsRequest) -> dict[str, Any]:
-        if not agent_store.get_agent(agent_id):
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        need_agent(agent_id)
         saved = permissions.save_settings(agent_id, body.model_dump())
         return {"ok": True, "settings": _jsonable(saved)}
 
@@ -823,15 +1127,12 @@ def create_app(
 
     @app.get("/api/agents/{agent_id}/teachings", dependencies=[Depends(require_auth)])
     async def list_agent_teachings(agent_id: str) -> dict[str, Any]:
-        if not agent_store.get_agent(agent_id):
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        need_agent(agent_id)
         return {"ok": True, "teachings": [_jsonable(row) for row in teachings.list_teachings(agent_id)]}
 
     @app.post("/api/agents/{agent_id}/teachings", dependencies=[Depends(require_auth)])
     async def create_agent_teaching(agent_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        agent = agent_store.get_agent(agent_id)
-        if not agent:
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        agent = need_agent(agent_id)
         try:
             saved = teachings.upsert(agent_id, str(body.get("topic") or body.get("title") or ""), str(body.get("content") or body.get("lesson") or ""))
         except ValueError as exc:
@@ -840,6 +1141,7 @@ def create_app(
 
     @app.delete("/api/agents/{agent_id}/teachings/{teaching_id}", dependencies=[Depends(require_auth)])
     async def delete_agent_teaching(agent_id: str, teaching_id: str) -> dict[str, Any]:
+        need_agent(agent_id)
         deleted = teachings.delete(agent_id, teaching_id)
         if not deleted:
             raise HTTPException(status_code=404, detail="урокът не е намерен")
@@ -847,14 +1149,12 @@ def create_app(
 
     @app.get("/api/agents/{agent_id}/auctions", dependencies=[Depends(require_auth)])
     async def list_agent_auctions(agent_id: str) -> dict[str, Any]:
-        if not agent_store.get_agent(agent_id):
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        need_agent(agent_id)
         return {"ok": True, "auctions": [_jsonable(row) for row in watches.list_watches(agent_id)]}
 
     @app.post("/api/agents/{agent_id}/auctions", dependencies=[Depends(require_auth)])
     async def create_agent_auction(agent_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        if not agent_store.get_agent(agent_id):
-            raise HTTPException(status_code=404, detail="агентът не е намерен")
+        need_agent(agent_id)
         parsed = extract_auction(str(body.get("url") or ""), html=body.get("html"))
         if not parsed.get("ok"):
             raise HTTPException(status_code=400, detail=str(parsed.get("error") or "невалиден търг"))
@@ -870,10 +1170,10 @@ def create_app(
         return {"ok": True, "deleted": True}
 
     @app.get("/api/files/list", dependencies=[Depends(require_auth)])
-    async def list_files(path: str = Query(default="")) -> dict[str, Any]:
+    async def list_files(path: str = Query(default=""), agent_id: str | None = None) -> dict[str, Any]:
         from core.tools.documents import DocumentError, resolve_inside
 
-        root = settings.onyx_workspace_dir.resolve()
+        root = files_for(agent_id).onyx_workspace_dir.resolve()
         root.mkdir(parents=True, exist_ok=True)
         try:
             target = resolve_inside(root, path or ".")
@@ -889,8 +1189,9 @@ def create_app(
         return {"ok": True, "path": str(target.relative_to(root)), "entries": entries}
 
     @app.get("/api/visual-cards", dependencies=[Depends(require_auth)])
-    async def list_visual_cards(conversation_id: str | None = None) -> dict[str, Any]:
-        return {"ok": True, "cards": [_jsonable_card(row) for row in visual_cards.list(conversation_id)]}
+    async def list_visual_cards(conversation_id: str | None = None, agent_id: str | None = None) -> dict[str, Any]:
+        rows = visual_cards.list(conversation_id, agent_scope(agent_id)[0])
+        return {"ok": True, "cards": [_jsonable_card(row) for row in rows]}
 
     @app.get("/api/visual-cards/{card_id}", dependencies=[Depends(require_auth)])
     async def get_visual_card(card_id: str) -> dict[str, Any]:
@@ -912,6 +1213,7 @@ def create_app(
             payload,
             conversation_id=str(body.conversation_id) if body.conversation_id else None,
             topic=body.topic,
+            agent_id=agent_scope(body.agent_id)[0],
         )
         return {"ok": True, "card": _jsonable_card(row)}
 
@@ -932,175 +1234,45 @@ def create_app(
     async def chat(body: ChatRequest) -> Any:
         return await _handle_chat(body)
 
-    async def _handle_chat(body: ChatRequest) -> Any:
-        if body.message.strip().lower().startswith("/graphics-card"):
-            return await _graphics_card_chat(body)
-        agent = None
-        if body.agent_id:
-            agent = agent_store.get_agent(str(body.agent_id))
-            if not agent:
-                raise HTTPException(status_code=404, detail="агентът не е намерен")
-        else:
-            agent = agent_store.get_default()
-        mode = normalize_mode(body.mode or (agent or {}).get("default_mode") or "ops")
-        depth = body.depth or (agent or {}).get("default_depth") or "auto"
-        if depth not in {"auto", "fast", "deep"}:
-            depth = "auto"
-        session = _resolve_session(db, body, mode=mode, agent_id=(agent or {}).get("id"))
-        session_id = session["id"]
-        tools.current_agent_id = str(agent["id"]) if agent else None
-        tools.current_conversation_id = str(session_id)
-        tools.last_proposal = None
-        decision = router.classify(body.message, mode=mode, depth=depth)
-        matched = skills.match(body.message)
-        if agent:
-            enabled = set(permissions.get_settings(str(agent["id"])).get("skills") or [])
-            if enabled:
-                matched = [skill for skill in matched if skill.slug in enabled or not skill.path.endswith("SKILL.md")]
-                for skill in skills.load_all():
-                    if skill.slug in enabled and skill not in matched:
-                        matched.append(skill)
-        db.add_message(session_id, "user", body.message)
-        history = memory.session_history(session_id)
-        relevant: list[dict[str, Any]] = []
-        if not agent or agent.get("memory_scope") != "isolated":
-            relevant = await memory.search(body.message, limit=5)
-        allowed = list((agent or {}).get("allowed_tools") or [])
-        agent_key = str(agent["id"]) if agent else ""
-        teach = parse_teach_command(body.message)
-        if teach and agent_key:
-            if teach["action"] == "list":
-                rows = teachings.list_teachings(agent_key)
-                reply = "Няма записани уроци." if not rows else "\n".join(
-                    f"- {row['title']} (v{row['version']}): {row['content']}" for row in rows
-                )
-                db.add_message(session_id, "assistant", reply)
-                return {"ok": True, "session_id": str(session_id), "reply": reply, "teachings": [_jsonable(row) for row in rows]}
-            saved = teachings.upsert(agent_key, teach.get("topic") or "", teach.get("lesson") or "")
-            badge = teachings.badge(str(agent.get("name") or "агента"), saved)
-            db.add_message(session_id, "assistant", badge)
-            return {
-                "ok": True,
-                "session_id": str(session_id),
-                "reply": badge,
-                "badge": badge,
-                "teaching": _jsonable(saved),
-            }
-        domain_bits = []
-        url_match = re.search(r"https?://\S+", body.message)
-        if url_match:
-            listing_url = url_match.group(0).rstrip(").,;")
-            listing = analyze_listing(listing_url)
-            browse = await tools.run(
-                "browse_platform",
-                {"url": listing_url, "steps": 2},
-                agent_id=agent_key or None,
-            )
-            if browse.get("ok"):
-                listing["computer"] = browse.get("result")
-            if listing.get("price") and listing.get("source"):
-                try:
-                    listing["turnkey"] = calculate_turnkey_import(
-                        "eu",
-                        float(listing["price"]),
-                        platform=str(listing.get("source")),
-                    )
-                except ValueError:
-                    pass
-            if listing.get("source") or listing.get("ok") or browse.get("ok"):
-                domain_bits.append(listing_context(listing))
-        if agent_key:
-            remind_due_auctions(watches, automation_store, agent_key)
-            domain_bits.append(auction_prompt(watches.upcoming(agent_key)))
-            domain_bits.append(teachings_prompt(teachings.list_teachings(agent_key)))
-        messages = _build_messages(
-            memory.memory_context(relevant),
-            history,
-            mode=mode,
-            skills_block=skills_prompt(matched),
-            tools_block=tools.tools_prompt(allowed or None),
-            agent_prompt=str((agent or {}).get("system_prompt") or ""),
-            teachings_block="\n\n".join(bit for bit in domain_bits if bit),
-        )
+    @app.post("/api/chat/warm", dependencies=[Depends(require_auth)])
+    async def warm_chat(agent_id: str | None = None) -> dict[str, Any]:
+        """Studio calls this when a chat opens. The answer comes at once, the reading goes on in the background."""
+        engine.background(engine.warm(agent_scope(agent_id)[0]))
+        return {"ok": True}
 
-        if body.stream:
-            return StreamingResponse(
-                _stream_chat(
-                    db,
-                    llm,
-                    memory,
-                    session_id,
-                    body.message,
-                    messages,
-                    decision.model,
-                    loop=loop,
+    @app.post("/api/chat/stop", dependencies=[Depends(require_auth)])
+    async def stop_chat(body: StopRequest) -> dict[str, Any]:
+        return {"ok": True, "stopped": engine.stop(str(body.session_id))}
+
+    async def _handle_chat(body: ChatRequest, wait_for_learning: bool = True) -> Any:
+        try:
+            turn = engine.prepare(
+                TurnRequest(
+                    message=body.message,
+                    session_id=body.session_id,
+                    agent_id=str(body.agent_id) if body.agent_id else None,
+                    mode=body.mode,
+                    depth=body.depth,
+                    title=body.title,
                     include_reasoning=body.include_reasoning,
-                    route=decision.route,
-                    allowed_tools=allowed or None,
-                    agent_id=str(agent["id"]) if agent else None,
-                    tools=tools,
-                ),
-                media_type="text/event-stream",
+                    stream=body.stream,
+                )
             )
+            if not body.stream:
+                return await engine.reply(turn, wait_for_learning)
+        except TurnError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
 
-        reasoning = None
-        loop_result: dict[str, Any] = {}
-        if decision.route == "deep":
-            loop_result = await loop.run(
-                messages,
-                model=decision.model,
-                include_reasoning=body.include_reasoning,
-                allowed_tools=allowed or None,
-                agent_id=str(agent["id"]) if agent else None,
-            )
-            reply = str(loop_result.get("reply") or "")
-            reasoning = loop_result.get("reasoning")
-        else:
-            reply = str(await llm.chat(messages, model=decision.model, stream=False))
+        async def events() -> AsyncIterator[str]:
+            async for event in engine.stream(turn):
+                yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
 
-        db.add_message(session_id, "assistant", reply, model_used=decision.model)
-        extract = await memory.extract_after_chat(session_id, body.message, reply)
-        payload: dict[str, Any] = {
-            "ok": True,
-            "session_id": str(session_id),
-            "reply": reply,
-            "model": decision.model,
-            "route": decision.route,
-            "mode": mode,
-            "agent_id": str(agent["id"]) if agent else None,
-            "skills_used": [skill.slug for skill in matched],
-            "tools_used": loop_result.get("tools_used", []) if decision.route == "deep" else [],
-            "memory_used": [_jsonable(item) for item in relevant],
-            "extract": extract,
-        }
-        if body.include_reasoning and reasoning is not None:
-            payload["reasoning"] = reasoning
-        if tools.last_proposal:
-            payload["skill_proposal"] = _jsonable(tools.last_proposal)
-        return payload
-
-    async def _graphics_card_chat(body: ChatRequest) -> dict[str, Any]:
-        agent = agent_store.get_agent(str(body.agent_id)) if body.agent_id else agent_store.get_default()
-        session = _resolve_session(db, body, mode="ops", agent_id=(agent or {}).get("id"))
-        topic = body.message.strip()[len("/graphics-card") :].strip() or "Onyx план"
-        result = await tools.run(
-            "render_visual_card",
-            {"topic": topic, "card_type": "composite", "conversation_id": str(session["id"])},
-            agent_id=str(agent["id"]) if agent else None,
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            # Без това прокси пред сървъра може да задържи думите до края на отговора.
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
-        if not result.get("ok"):
-            raise HTTPException(status_code=400, detail=str(result.get("error") or "картата не беше създадена"))
-        card = result.get("result") or {}
-        reply = f"Готова е визуална карта за {topic}."
-        db.add_message(session["id"], "user", body.message)
-        db.add_message(session["id"], "assistant", reply)
-        return {
-            "ok": True,
-            "session_id": str(session["id"]),
-            "reply": reply,
-            "visual_card": _jsonable_card(card),
-            "route": "graphics-card",
-        }
 
     return app
 
@@ -1111,122 +1283,6 @@ def _jsonable_card(row: dict[str, Any]) -> dict[str, Any]:
         payload = json.loads(payload)
     out = _jsonable(row)
     out["payload"] = payload
-    return out
-
-
-def _resolve_session(
-    db: Any,
-    body: ChatRequest,
-    mode: str = "ops",
-    agent_id: Any = None,
-) -> dict[str, Any]:
-    if body.session_id:
-        session = db.get_session(body.session_id)
-        if not session:
-            raise HTTPException(status_code=404, detail="сесията не е намерена")
-        return session
-    try:
-        return db.create_session(title=body.title, mode=mode, agent_id=agent_id)
-    except TypeError:
-        return db.create_session(title=body.title, mode=mode)
-
-
-def _build_messages(
-    memory_block: str,
-    history: list[dict[str, Any]],
-    mode: str = "ops",
-    skills_block: str = "",
-    tools_block: str = "",
-    agent_prompt: str = "",
-    teachings_block: str = "",
-) -> list[dict[str, str]]:
-    prompt = agent_prompt.strip() or "Ти си Onyx 7.3 — локалният оперативен мозък на Миро."
-    extra = f"\n\n{teachings_block}" if teachings_block else ""
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                f"{prompt}\n\n"
-                f"{mode_system_prompt(mode)}\n\n"
-                "Използвай локалната памет, уменията и инструментите по-долу, ако са релевантни. "
-                "Не измисляй факти. Ако липсва умение или инструмент, предложи го чрез propose_skill_or_tool "
-                "вместо само да кажеш, че не можеш.\n\n"
-                f"Памет:\n{memory_block}\n\n"
-                f"Умения:\n{skills_block}\n\n"
-                f"Инструменти:\n{tools_block}"
-                f"{extra}"
-            ),
-        }
-    ]
-    for item in history:
-        role = item.get("role") or "user"
-        if role not in {"user", "assistant", "system"}:
-            role = "user"
-        messages.append({"role": role, "content": str(item.get("content") or "")})
-    return messages
-
-
-async def _stream_chat(
-    db: Any,
-    llm: Any,
-    memory: MemoryManager,
-    session_id: UUID,
-    user_text: str,
-    messages: list[dict[str, str]],
-    model: str,
-    loop: PlanActReflectLoop | None = None,
-    include_reasoning: bool = False,
-    route: str = "fast",
-    allowed_tools: list[str] | None = None,
-    agent_id: str | None = None,
-    tools: Any | None = None,
-) -> AsyncIterator[str]:
-    reasoning = None
-    tools_used: list[Any] = []
-    if route == "deep" and loop is not None:
-        loop_result = await loop.run(
-            messages,
-            model=model,
-            include_reasoning=include_reasoning,
-            allowed_tools=allowed_tools,
-            agent_id=agent_id,
-        )
-        reply = str(loop_result.get("reply") or "")
-        reasoning = loop_result.get("reasoning")
-        tools_used = loop_result.get("tools_used") or []
-        if include_reasoning and reasoning is not None:
-            yield f"data: {json.dumps({'reasoning': reasoning}, ensure_ascii=False)}\n\n"
-        if tools_used:
-            yield f"data: {json.dumps({'tools_used': tools_used}, ensure_ascii=False)}\n\n"
-        yield f"data: {json.dumps({'token': reply}, ensure_ascii=False)}\n\n"
-    else:
-        chunks: list[str] = []
-        stream = llm.chat_stream(messages, model=model)
-        async for token in stream:
-            chunks.append(token)
-            yield f"data: {json.dumps({'token': token}, ensure_ascii=False)}\n\n"
-        reply = "".join(chunks).strip()
-    if reply:
-        db.add_message(session_id, "assistant", reply, model_used=model)
-        await memory.extract_after_chat(session_id, user_text, reply)
-    if tools is not None and getattr(tools, "last_proposal", None):
-        proposal = tools.last_proposal
-        safe = {}
-        for key, value in proposal.items():
-            safe[key] = str(value) if isinstance(value, UUID) else value
-            if hasattr(value, "isoformat"):
-                safe[key] = value.isoformat()
-        yield f"data: {json.dumps({'skill_proposal': safe}, ensure_ascii=False, default=str)}\n\n"
-    yield "data: {\"done\": true, \"session_id\": \"%s\"}\n\n" % session_id
-
-
-def _jsonable(row: dict[str, Any]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for key, value in row.items():
-        if isinstance(value, UUID):
-            out[key] = str(value)
-        else:
-            out[key] = value if not hasattr(value, "isoformat") else value.isoformat()
     return out
 
 

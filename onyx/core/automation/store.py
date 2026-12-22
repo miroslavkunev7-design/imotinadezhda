@@ -29,10 +29,13 @@ class AutomationStore:
             return True
         return self.db is not None and hasattr(self.db, "pool") and hasattr(self.db, "list_automations")
 
-    def list_automations(self) -> list[dict[str, Any]]:
+    def list_automations(self, agent_id: str | None = None) -> list[dict[str, Any]]:
         if self._use_db():
-            return self.db.list_automations()
-        return list(self._automations.values())
+            return self.db.list_automations(agent_id) if agent_id else self.db.list_automations()
+        rows = list(self._automations.values())
+        if agent_id:
+            rows = [row for row in rows if str(row.get("agent_id") or "") == str(agent_id)]
+        return rows
 
     def get_automation(self, automation_id: str) -> dict[str, Any] | None:
         if self._use_db():
@@ -120,13 +123,15 @@ class AutomationStore:
         severity: str = "info",
         automation_id: str | None = None,
         source_run_id: str | None = None,
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
         if self._use_db():
-            return self.db.add_notification(title, body, severity, automation_id, source_run_id)
+            return self.db.add_notification(title, body, severity, automation_id, source_run_id, agent_id)
         row = {
             "id": str(uuid4()),
             "automation_id": automation_id,
             "source_run_id": source_run_id,
+            "agent_id": agent_id,
             "title": title,
             "body": body,
             "severity": severity,
@@ -136,10 +141,17 @@ class AutomationStore:
         self._notifications[row["id"]] = row
         return row
 
-    def list_notifications(self, unread_only: bool = False, limit: int = 50) -> list[dict[str, Any]]:
+    def list_notifications(
+        self,
+        unread_only: bool = False,
+        limit: int = 50,
+        agent_id: str | None = None,
+    ) -> list[dict[str, Any]]:
         if self._use_db():
-            return self.db.list_notifications(unread_only, limit)
+            return self.db.list_notifications(unread_only, limit, agent_id)
         rows = list(self._notifications.values())
+        if agent_id:
+            rows = [row for row in rows if row.get("agent_id") in {None, str(agent_id)}]
         if unread_only:
             rows = [row for row in rows if not row.get("read")]
         rows.sort(key=lambda item: str(item.get("created_at")), reverse=True)
@@ -172,11 +184,12 @@ def _normalize_automation(payload: dict[str, Any]) -> dict[str, Any]:
         "webhook_slug": webhook_slug,
         "webhook_secret": payload.get("webhook_secret"),
         "next_run_at": payload.get("next_run_at"),
+        "agent_id": str(payload["agent_id"]) if payload.get("agent_id") else None,
     }
 
 
 def _normalize_patch(patch: dict[str, Any]) -> dict[str, Any]:
-    mapped = dict(patch)
+    mapped = {key: value for key, value in patch.items() if key != "agent_id"}
     if "prompt" in mapped and "prompt_template" not in mapped:
         mapped["prompt_template"] = mapped.pop("prompt")
     if "slug" in mapped and "webhook_slug" not in mapped:

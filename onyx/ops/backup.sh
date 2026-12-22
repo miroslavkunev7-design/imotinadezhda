@@ -39,9 +39,19 @@ install -d "${ARCHIVE_DIR}"
 cp -a "${DUMP}" "${ARCHIVE_DIR}/onyx.sql"
 [[ -d "${ROOT}/memory" ]] && cp -a "${ROOT}/memory" "${ARCHIVE_DIR}/memory"
 [[ -d "${ROOT}/skills" ]] && cp -a "${ROOT}/skills" "${ARCHIVE_DIR}/skills"
+# Файловете на отделените агенти и инсталираните умения. Озвучените отговори се пропускат.
+if [[ -d "${ROOT}/workspace-agents" ]]; then
+  cp -a "${ROOT}/workspace-agents" "${ARCHIVE_DIR}/workspace-agents"
+  find "${ARCHIVE_DIR}/workspace-agents" -mindepth 2 -maxdepth 2 -type d -name voice -exec rm -rf {} +
+fi
+if [[ -d "${ROOT}/workspace/skills" ]]; then
+  install -d "${ARCHIVE_DIR}/workspace"
+  cp -a "${ROOT}/workspace/skills" "${ARCHIVE_DIR}/workspace/skills"
+fi
 if [[ -d "${ROOT}/models" ]]; then
   install -d "${ARCHIVE_DIR}/models"
   find "${ROOT}/models" -maxdepth 1 -name 'Modelfile*' -exec cp -a {} "${ARCHIVE_DIR}/models/" \;
+  [[ -f "${ROOT}/models/onyx-brain.txt" ]] && cp -a "${ROOT}/models/onyx-brain.txt" "${ARCHIVE_DIR}/models/onyx-brain.txt"
 fi
 [[ -f "${ROOT}/Caddyfile" ]] && cp -a "${ROOT}/Caddyfile" "${ARCHIVE_DIR}/Caddyfile"
 [[ -f "${ROOT}/livekit.yaml" ]] && cp -a "${ROOT}/livekit.yaml" "${ARCHIVE_DIR}/livekit.yaml"
