@@ -61,7 +61,7 @@ def test_settings_are_replaced_once_and_the_rest_of_the_file_stays(server) -> No
     assert rows["ONYX_API_TOKEN"] == "keep/me|as&is"
     assert rows["ONYX_LAST"] == "1"
     assert rows["ONYX_SD_MODEL"].endswith("/models/sd_turbo-f16-q8_0.gguf")
-    assert rows["ONYX_IMAGE_TIMEOUT"] == "300"
+    assert rows["ONYX_IMAGE_TIMEOUT"] == "420"
     assert rows["ONYX_VISION_TIMEOUT"] == "600"
     again = server("write_settings")
     assert again.stdout == ""
@@ -77,7 +77,7 @@ def test_settings_of_the_script_are_the_ones_the_core_reads(server, monkeypatch)
     assert Path(settings.onyx_sd_model).parent == server.root / "models"
     assert Path(settings.onyx_sd_taesd).name == "taesd.safetensors"
     assert Path(settings.onyx_cutout_model).name == "u2netp.onnx"
-    assert (settings.onyx_image_threads, settings.onyx_image_timeout, settings.onyx_vision_timeout) == (0, 300, 300)
+    assert (settings.onyx_image_threads, settings.onyx_image_timeout, settings.onyx_vision_timeout) == (0, 420, 300)
 
 
 def test_a_wrong_download_is_refused_and_a_right_one_is_not_downloaded_again(server) -> None:

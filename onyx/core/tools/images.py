@@ -528,7 +528,7 @@ def generate_image(
         with _in_line(timeout):
             started = time.monotonic()
             completed = execute(command, timeout=timeout)
-        good = getattr(completed, "returncode", 1) == 0 and _is_picture(target)
+        good = getattr(completed, "returncode", 1) == 0 and _finish(target)
     except subprocess.TimeoutExpired as exc:
         target.unlink(missing_ok=True)
         raise ImageError(
@@ -574,12 +574,15 @@ def _in_line(seconds: float) -> Iterator[None]:
         _DRAWING.release()
 
 
-def _is_picture(target: Path) -> bool:
+def _finish(target: Path) -> bool:
+    """A whole picture, and only a picture: the program also writes its folders, the model and the prompt in the file."""
     from PIL import Image
 
     try:
         with Image.open(target, formats=("PNG",)) as made:
-            made.verify()
+            clean = made.convert("RGB")
+        clean.info.clear()
+        clean.save(target, "PNG")
         return True
     except (OSError, ValueError, SyntaxError):
         return False
@@ -620,6 +623,8 @@ def _run(command: list[str], timeout: float) -> subprocess.CompletedProcess[str]
                 if done and done[-1] != told:
                     told = done[-1]
                     say(f"Рисувам картинката: стъпка {told} от {steps}")
+                elif not told and b"sampling started" in part:
+                    say("Рисувам картинката")
         process.wait(timeout=max(1.0, end - time.monotonic()))
     finally:
         if process.poll() is None:

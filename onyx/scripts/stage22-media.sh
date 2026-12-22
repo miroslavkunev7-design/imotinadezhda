@@ -133,7 +133,7 @@ write_settings() {
   set_env ONYX_CUTOUT_MODEL "${OPT_ROOT}/models/u2netp.onnx"
   # 0 lets the program take every real core. The language model waits while a picture is drawn.
   set_env_if_missing ONYX_IMAGE_THREADS 0
-  raise_env ONYX_IMAGE_TIMEOUT 300
+  raise_env ONYX_IMAGE_TIMEOUT 420
   raise_env ONYX_VISION_TIMEOUT 300
 }
 

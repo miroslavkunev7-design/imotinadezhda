@@ -123,9 +123,10 @@ def ollama(work: Settings):
 # ---------------------------------------------------------------------- 36 drawing
 
 
+# Пише точно каквото пише истинската програма (master-1288-addada6): редове с \r, стъпки и пътищата вътре в картинката.
 DRAWER = """#!{python}
 import json, sys, time
-from PIL import Image
+from PIL import Image, PngImagePlugin
 args = sys.argv[1:]
 known = {{"-m", "-p", "-o", "-W", "-H", "--steps", "--cfg-scale", "--seed", "-t", "--taesd"}}
 given = dict(zip(args[::2], args[1::2]))
@@ -133,13 +134,18 @@ if set(args[::2]) - known or len(args) % 2:
     sys.exit("unknown argument")
 open({log!r}, "a").write(json.dumps(given) + "\\n")
 steps = int(given["--steps"])
+print("[I] loading 372/1323 tensors from " + given["-m"] + " --- model_loader.cpp:1319")
+print("\\r  |#########| 372/372 -   1.68GB/s\\x1b[K")
+print(f"[I] sampling started: method=euler_a, steps={{steps}} --- sampling.cpp:59", flush=True)
 for step in range(1, steps + 1):
-    print(f"  |=====>   | {{step}}/{{steps}} - 1.0s/it", flush=True)
     time.sleep({pause})
+    print(f"\\r  |=====>   | {{step}}/{{steps}} -  39.27s/it - ETA 00:39\\x1b[K", end="", flush=True)
 if {code}:
     print("failed to load tensor", file=sys.stderr)
     sys.exit({code})
-Image.new("RGB", (int(given["-W"]), int(given["-H"])), (200, 80, 40)).save(given["-o"])
+inside = PngImagePlugin.PngInfo()
+inside.add_text("parameters", given["-p"] + ", Model: " + given["-m"])
+Image.new("RGB", (int(given["-W"]), int(given["-H"])), (200, 80, 40)).save(given["-o"], pnginfo=inside)
 """
 
 
@@ -180,7 +186,10 @@ def test_a_bulgarian_description_is_translated_and_drawn_with_the_fast_settings(
     assert (flags["--steps"], flags["--cfg-scale"], flags["-t"], flags["--seed"]) == ("2", "1", "3", "7")
     assert (flags["-W"], flags["-H"]) == ("512", "512") and flags["--taesd"].endswith("taesd.safetensors")
     assert made["prompt"] == "къща с червен покрив" and made["english"] == "a house with a red roof"
-    assert Image.open(made["path"]).size == (512, 512) and made["seconds"] >= 0
+    picture = Image.open(made["path"])
+    assert picture.size == (512, 512) and made["seconds"] >= 0
+    # Картинката се тегли и публикува: в нея не остават папки на сървъра, имена на модели и описанието.
+    assert picture.info == {} and b"model.gguf" not in Path(made["path"]).read_bytes()
 
 
 def test_the_three_levels_change_steps_and_size(work: Settings, tmp_path: Path) -> None:
@@ -254,6 +263,7 @@ def test_the_steps_are_told_while_it_draws_and_stopping_kills_the_program(work: 
             await task
 
     asyncio.run(asyncio.wait_for(stopped(), 20))
+    assert [event["status"] for event in events][-3:] == ["Рисувам картинката", "Рисувам картинката: стъпка 1 от 4", "Рисувам картинката: стъпка 2 от 4"]
     time.sleep(0.3)
     running = subprocess.run(["pgrep", "-f", str(tmp_path / "sd")], capture_output=True, text=True).stdout.split()
     assert running == []

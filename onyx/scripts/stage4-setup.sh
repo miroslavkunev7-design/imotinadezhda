@@ -96,7 +96,7 @@ ensure_stage4_env() {
   append_env_if_missing "ONYX_IMAGE_BACKEND" "sdcpp"
   append_env_if_missing "ONYX_SD_BIN" "/opt/onyx/bin/sd"
   append_env_if_missing "ONYX_SD_MODEL" "/opt/onyx/models/sd_turbo-f16-q8_0.gguf"
-  append_env_if_missing "ONYX_IMAGE_TIMEOUT" "300"
+  append_env_if_missing "ONYX_IMAGE_TIMEOUT" "420"
 }
 
 ensure_searx_secret() {

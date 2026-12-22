@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     onyx_sd_model: str = "/opt/onyx/models/sd_turbo-f16-q8_0.gguf"
     onyx_sd_taesd: str = "/opt/onyx/models/taesd.safetensors"
     onyx_image_threads: int = Field(default=0, ge=0, le=128)
-    onyx_image_timeout: int = Field(default=300, ge=10, le=780)
+    onyx_image_timeout: int = Field(default=420, ge=10, le=780)
     onyx_cutout_model: str = "/opt/onyx/models/u2netp.onnx"
     onyx_timezone: str = "Europe/Sofia"
     onyx_inbox_dir: Path = Path("/opt/onyx/workspace/inbox")
