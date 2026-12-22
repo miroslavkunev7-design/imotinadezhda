@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from core.car_import import calculate_turnkey_import, format_breakdown_bg
+from core.car_import import calculate_turnkey_import
 from core.domain.auto_import import analyze_listing, merge_computer_listing
 from core.domain.fx import SNAPSHOT, to_decimal
 from core.domain.import_intent import import_arguments, listing_facts
@@ -129,13 +129,6 @@ def test_guessed_insurance_marks_the_duty_as_a_guess():
     assert marks["insurance"] and marks["cif"] and marks["duty"] and marks["vat"]
     known = calculate_turnkey_import("korea", 10000, shipping=2500, insurance=100, port=700, broker=180, rates=SNAPSHOT)
     assert not any(line["estimate"] for line in known["breakdown"] if line["key"] in {"insurance", "cif", "duty", "vat"})
-
-
-def test_lev_rows_that_do_not_add_up_are_explained():
-    result = calculate_turnkey_import("usa", 12000, currency="USD", rates=SNAPSHOT)
-    rows = sum(line["bgn"] for line in result["breakdown"] if line["key"] not in {"cif", "total"})
-    assert abs(rows - result["total_bgn"]) >= 0.005
-    assert "няколко стотинки" in format_breakdown_bg(result)
 
 
 @pytest.mark.parametrize(

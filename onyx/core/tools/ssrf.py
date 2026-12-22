@@ -12,6 +12,8 @@ BLOCKED_HOSTS = {
     "ip6-localhost",
     "metadata.google.internal",
 }
+IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 
 class SSRFError(ValueError):
@@ -51,19 +53,31 @@ def _assert_public_host(host: str) -> None:
         _assert_public_ip(ipaddress.ip_address(address))
 
 
-def _assert_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> None:
-    if (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_reserved
-        or ip.is_multicast
-        or ip.is_unspecified
-        or ip in ipaddress.ip_network("127.0.0.0/8")
-        or ip in ipaddress.ip_network("10.0.0.0/8")
-        or ip in ipaddress.ip_network("172.16.0.0/12")
-        or ip in ipaddress.ip_network("192.168.0.0/16")
-        or ip in ipaddress.ip_network("169.254.0.0/16")
-        or ip == ipaddress.ip_address("::1")
-    ):
+def _assert_public_ip(ip: IPAddress) -> None:
+    if not is_public_ip(ip):
         raise SSRFError(f"вътрешен или reserved адрес е блокиран: {ip}")
+
+
+def is_public_ip(value: str | IPAddress) -> bool:
+    """True only for addresses on the open internet, also when an IPv4 is wrapped in IPv6."""
+    ip = as_ip(value) if isinstance(value, str) else value
+    if ip is None:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return is_public_ip(ip.ipv4_mapped)
+        if ip in _NAT64:
+            return is_public_ip(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+        if ip.sixtofour is not None and not is_public_ip(ip.sixtofour):
+            return False
+        if ip.is_site_local:
+            return False
+    # is_global also rules out 100.64.0.0/10, which VPNs such as Tailscale use.
+    return ip.is_global and not (ip.is_multicast or ip.is_reserved or ip.is_unspecified or ip.is_loopback)
+
+
+def as_ip(value: str) -> IPAddress | None:
+    try:
+        return ipaddress.ip_address(value.split("%", 1)[0])
+    except ValueError:
+        return None

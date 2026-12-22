@@ -454,9 +454,6 @@ def format_breakdown_bg(result: dict[str, Any]) -> str:
     parts = ["\n".join(rows)]
     if any(line["estimate"] for line in result["breakdown"]):
         parts.append("≈ означава ориентировъчна сума.")
-    shown = [line["bgn"] for line in result["breakdown"] if line["key"] not in {"cif", "total"}]
-    if abs(sum(shown) - result["total_bgn"]) >= 0.005:
-        parts.append("Левовете са превалутирани ред по ред, затова сборът им може да се различава с няколко стотинки от общата сума.")
     if result.get("total_after_vat_credit") is not None:
         after = format_amount(result["total_after_vat_credit"], decimals=2)
         parts.append(f"Ако фирмата има право да приспадне ДДС, крайният разход е {after}.")

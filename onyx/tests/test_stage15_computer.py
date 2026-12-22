@@ -28,6 +28,7 @@ from core.computer.guards import BLOCK_KINDS, NetworkGuard, detect_block
 from core.computer.session import ComputerError, ComputerRuntime, FakeDriver, PlaywrightDriver
 from core.computer.ssrf import assert_computer_url, is_public_ip
 from core.tools.ssrf import SSRFError
+from core.tools.web_browse import BrowseError, web_browse
 
 AGENT_A = "3f0c0a52-0000-4000-8000-00000000000a"
 AGENT_B = "3f0c0a52-0000-4000-8000-00000000000b"
@@ -70,6 +71,9 @@ class Site:
     def __init__(self) -> None:
         self.hits: list[tuple[str, str, str]] = []
         self.stall = threading.Event()
+        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.udp.bind(("127.0.0.1", 0))
+        self.udp_port = self.udp.getsockname()[1]
         site = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -136,6 +140,11 @@ class Site:
                 "this server.<p>Reference #18.4f1c1402.1734862000.1a2b3c",
             ),
             "/slow": (200, LISTING),
+            "/rtc": (
+                200,
+                LISTING + "<script>const p = new RTCPeerConnection({iceServers: [{urls: 'stun:127.0.0.1:%d'}]});"
+                "p.createDataChannel('x'); p.createOffer().then(o => p.setLocalDescription(o))</script>" % self.udp_port,
+            ),
             "/advert": (200, LISTING + "<iframe src='/slow'></iframe>"),
         }
         status, body = pages.get(path, (404, "<title>404</title><h1>Няма такава обява</h1>"))
@@ -163,6 +172,7 @@ def site() -> Iterator[Site]:
     row.stall.set()
     row.server.shutdown()
     row.server.server_close()
+    row.udp.close()
 
 
 @pytest.fixture()
@@ -836,3 +846,29 @@ def test_failures_become_plain_results(settings) -> None:
 def test_setup_script_is_valid_bash() -> None:
     script = Path(__file__).resolve().parents[1] / "scripts" / "setup-local-computer.sh"
     subprocess.run(["bash", "-n", str(script)], check=True)
+
+
+@needs_chromium
+@pytest.mark.parametrize("headed", ["false", "true"])
+def test_calls_from_a_page_do_not_leave_past_the_guard(site: Site, make_driver, headed: str) -> None:
+    make_driver(onyx_computer_headed=headed).open_url(site.url("/rtc"))
+    site.udp.settimeout(2)
+    with pytest.raises(TimeoutError):
+        site.udp.recv(2048)
+
+
+@needs_chromium
+def test_simple_reader_stays_on_the_open_internet(site: Site) -> None:
+    def read(path: str) -> dict[str, Any]:
+        return asyncio.run(web_browse(site.url(path), chromium=CHROMIUM or "", resolver=site.resolve, allow=site.allow))
+
+    assert "38 500 EUR" in read("/listing")["text"]
+    site.hits.clear()
+    assert SECRET not in str(read("/parts"))
+    with pytest.raises((SSRFError, BrowseError)):
+        read(f"/go?http://intranet.test:{site.port}/admin")
+    with suppress(SSRFError, BrowseError):
+        assert SECRET not in str(read("/script"))
+    assert not [hit for hit in site.hits if hit[0] == "intranet.test"]
+    with pytest.raises(SSRFError):
+        asyncio.run(web_browse(f"http://intranet.test:{site.port}/", chromium=CHROMIUM or "", resolver=site.resolve))

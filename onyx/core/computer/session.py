@@ -57,7 +57,9 @@ VIEWPORT = {"width": 1280, "height": 720}
 LAUNCH_ARGS = [
     "--no-sandbox",
     "--disable-dev-shm-usage",
+    # The full browser and the headless one know this switch by different names.
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--webrtc-ip-handling-policy=disable_non_proxied_udp",
 ]
 # The service environment holds the API token and the database password; the browser gets none of it.
 _BROWSER_ENV = re.compile(r"^(PATH|HOME|USER|LOGNAME|LANG|LANGUAGE|LC_\w+|TZ|TMPDIR|LD_LIBRARY_PATH|XDG_\w+|FONTCONFIG_\w+|CHROMIUM_\w+)$")
@@ -71,6 +73,10 @@ STOPPED = "Виртуалният компютър беше спрян."
 OUT_OF_TIME = "Времето за тази задача изтече."
 UNKNOWN_SITE = "Адресът на сайта не беше намерен. Провери дали линкът е изписан вярно."
 NO_PAGE = "Няма отворена страница. Първо отвори адрес."
+
+
+def browser_env() -> dict[str, str]:
+    return {name: value for name, value in os.environ.items() if _BROWSER_ENV.match(name)}
 
 
 class ComputerError(RuntimeError):
@@ -533,7 +539,7 @@ class PlaywrightDriver:
         if _wants_display(settings):
             self._display = VirtualDisplay.start()
         for headed in (True, False) if self._display else (False,):
-            env = {name: value for name, value in os.environ.items() if _BROWSER_ENV.match(name)}
+            env = browser_env()
             if headed and self._display:
                 env["DISPLAY"] = self._display.name
             try:
