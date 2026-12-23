@@ -16,6 +16,7 @@ ON();
 /* ---------- фалшива мрежа ---------- */
 const UID = "user-onyx-1", NOTE = "Избраният преди модел вече не се предлага – отговори Onyx 7.3";
 let calls = [], model = [], fileText = null, tools = {}, n8n = null, logs = [];
+let jobs = { pending: new Map(), ready: new Map(), hold: new Set(), queued: new Set(), missing: new Set(), cancelled: [], auto: true, full: false, n: 0, nextId() { this.n += 1; return "aaaaaaaa-bbbb-4ccc-8ddd-" + String(this.n).padStart(12, "0"); } };
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ "Content-Type": "application/json" }, h) });
 const says = (content, finish_reason = "stop") => json({ choices: [{ index: 0, finish_reason, message: { role: "assistant", content } }] });
 const does = (...list) => json({ choices: [{ index: 0, finish_reason: "tool_calls", message: { role: "assistant", content: null, tool_calls: list.map(([name, args], i) => ({ id: "call_" + i, type: "function", function: { name, arguments: JSON.stringify(args) } })) } }] });
@@ -29,6 +30,23 @@ async function fakeFetch(url, init) {
   const c = { url: String(url), path: u.pathname, method: init.method || "GET", body: isText && /^[[{]/.test(init.body) ? JSON.parse(init.body) : init.body, h, init }; calls.push(c);
   if (u.hostname === "onyx.example.test") {
     if (u.pathname === "/api/v1/files/text") return fileText ? fileText(c) : json({ ok: true, text: "", pages: 1, read_pages: 1, ocr: true, cut: false });
+    if (u.pathname === "/api/v1/chat/jobs" && c.method === "POST") {
+      if (jobs.full) return json({ error: { code: "busy", message: "full" } }, 429);
+      const id = jobs.nextId(); jobs.pending.set(id, c.body); return json({ id }, 202);
+    }
+    const job = u.pathname.match(/^\/api\/v1\/chat\/jobs\/([^/]+)$/);
+    if (job) {
+      const id = decodeURIComponent(job[1]);
+      if (c.method === "DELETE") { jobs.pending.delete(id); jobs.cancelled.push(id); return json({ ok: true }); }
+      if (jobs.missing.has(id) || (!jobs.pending.has(id) && !jobs.ready.has(id))) return json({ error: { code: "missing" } }, 404);
+      if (jobs.hold.has(id) || (!jobs.ready.has(id) && jobs.auto === false)) return json({ status: jobs.queued.has(id) ? "queued" : "running", result: null, error: null });
+      const answer = jobs.ready.has(id) ? jobs.ready.get(id) : model.shift();
+      if (!answer) throw new Error("няма подготвен отговор");
+      const raw = typeof answer === "function" ? await answer(jobs.pending.get(id), c) : answer;
+      const body = await raw.json();
+      if (!raw.ok) return json({ status: "error", result: null, error: body.error || { code: "offline", message: "fail" } });
+      return json({ status: "done", result: body, error: null });
+    }
     const next = model.shift(); if (!next) throw new Error("няма подготвен отговор");
     return typeof next === "function" ? next(c.body, c) : next;
   }
@@ -58,7 +76,7 @@ function ask(body) {
 }
 const chat = (text, o) => ask(Object.assign({ messages: (o && o.before || []).concat({ role: "user", text, files: o && o.files }) }, o && o.body));
 /* тестовете са повече от 60 въпроса в минута от един служител – броячът се нулира за всеки случай */
-const start = (...answers) => { require("../packages/safety/rateLimit.js").reset(); calls = []; model = answers; fileText = null; tools = {}; n8n = null; };
+const start = (...answers) => { require("../packages/safety/rateLimit.js").reset(); calls = []; model = answers; fileText = null; tools = {}; n8n = null; jobs = { pending: new Map(), ready: new Map(), hold: new Set(), queued: new Set(), missing: new Set(), cancelled: [], auto: true, full: false, n: 0, nextId() { this.n += 1; return "aaaaaaaa-bbbb-4ccc-8ddd-" + String(this.n).padStart(12, "0"); } }; };
 const toOnyx = () => calls.filter((c) => c.path === "/api/v1/chat/completions"), toTools = () => calls.filter((c) => c.path === "/api/tools").map((c) => c.body.tool);
 const lastUser = (c) => c.body.messages.filter((m) => m.role === "user").slice(-1)[0].content;
 
@@ -456,6 +474,52 @@ test("a private chat uses Onyx, reads files without storing them, answers old id
   start(); const n = await turn("n8n:groq"); assert.strictEqual(n.status, 400); assert.strictEqual(calls.length, 0);
   start(() => refuse(429, "busy")); const b = await turn("", { messages: [{ role: "user", text: "Здравей" }] });
   assert.strictEqual(b.status, 503); assert.strictEqual(b.body.code, "onyx_busy"); assert.strictEqual(b.body.privateChat, true); assert.strictEqual(b.body.error, "Onyx 7.3 обработва други задачи. Опитайте след минута.");
+});
+
+test("async Onyx jobs: start returns at once, poll finishes the same chat shape, tools still run here", async () => {
+  start(does(crm("clients.search", { query: "Иван" })), says("Намерих Иван Петров."));
+  tools["clients.search"] = () => json({ ok: true, result: [{ id: "c1", name: "Иван Петров", phone: "0888123456" }] });
+  const t0 = Date.now();
+  const started = await ask({ action: "onyx_job_start", messages: [{ role: "user", text: "намери Иван" }], model: "onyx-7.3", effort: "ultra" });
+  assert.ok(Date.now() - t0 < 2000); assert.strictEqual(started.status, 200); assert.strictEqual(started.body.ok, true);
+  assert.match(started.body.jobId, /^[0-9a-f-]{36}$/); assert.ok(started.body.turn); assert.strictEqual(started.body.status, "queued");
+  assert.strictEqual(calls.filter((c) => c.path === "/api/v1/chat/completions").length, 0);
+  assert.strictEqual(calls.filter((c) => c.path === "/api/v1/chat/jobs" && c.method === "POST")[0].h.authorization, "Bearer " + TOKEN);
+  let mid = await ask({ action: "onyx_job_status", jobId: started.body.jobId, turn: started.body.turn });
+  for (let i = 0; i < 4 && mid.body.status === "running"; i++) mid = await ask({ action: "onyx_job_status", jobId: mid.body.jobId, turn: mid.body.turn });
+  assert.strictEqual(mid.body.status, "done"); assert.strictEqual(mid.body.ok, true); assert.strictEqual(mid.body.text, "Намерих Иван Петров.");
+  assert.strictEqual(mid.body.reply, mid.body.text); assert.strictEqual(mid.body.model, "onyx-7.3");
+  assert.deepStrictEqual(mid.body.actions, ["clients.search"]);
+  assert.ok(calls.some((c) => c.path === "/api/tools"));
+  start(says("Здравейте!"));
+  const again = await chat("Здравей", { body: { model: "onyx-7.3" } });
+  assert.strictEqual(again.body.text, "Здравейте!"); assert.strictEqual(toOnyx().length, 1);
+});
+
+test("async Onyx jobs: queued stays queued, cancel reaches Onyx, a missing turn is refused", async () => {
+  start(); jobs.auto = false;
+  const started = await ask({ action: "onyx_job_start", async: true, messages: [{ role: "user", text: "Здравей" }], model: "onyx-7.3", effort: "basic" });
+  jobs.queued.add(started.body.jobId);
+  const queued = await ask({ action: "onyx_job_status", jobId: started.body.jobId, turn: started.body.turn });
+  assert.deepStrictEqual({ ok: queued.body.ok, status: queued.body.status, jobId: queued.body.jobId }, { ok: true, status: "queued", jobId: started.body.jobId });
+  const cancel = await ask({ action: "onyx_job_cancel", jobId: started.body.jobId });
+  assert.deepStrictEqual(cancel.body, { ok: true }); assert.deepStrictEqual(jobs.cancelled, [started.body.jobId]);
+  const bad = await ask({ action: "onyx_job_status", jobId: started.body.jobId });
+  assert.strictEqual(bad.status, 400); assert.strictEqual(bad.body.ok, false);
+});
+
+test("n8n_inbox: off or 401/403 from the old webhook is a quiet empty list, not a browser 401", async () => {
+  start();
+  process.env.N8N_INBOX_URL = "off";
+  const off = await ask({ action: "n8n_inbox" });
+  delete process.env.N8N_INBOX_URL;
+  assert.strictEqual(off.status, 200); assert.deepStrictEqual(off.body, { ok: true, items: [], disabled: true });
+  n8n = () => json({ error: "no" }, 401);
+  const denied = await ask({ action: "n8n_inbox" });
+  assert.strictEqual(denied.status, 200); assert.deepStrictEqual(denied.body, { ok: true, items: [], disabled: true });
+  n8n = () => json({ ok: true, items: [{ id: 1, text: "готово" }] });
+  const ok = await ask({ action: "n8n_inbox" });
+  assert.strictEqual(ok.status, 200); assert.strictEqual(ok.body.items[0].text, "готово");
 });
 
 test("usage is counted at price 0; the token is in no answer, log or request to anyone but Onyx", async () => {
