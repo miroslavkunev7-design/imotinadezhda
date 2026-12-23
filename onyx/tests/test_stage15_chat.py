@@ -210,7 +210,7 @@ def test_simple_answer_can_use_a_tool_and_hides_the_call(client, auth_header, mo
     Script(
         client.app.state.llm,
         monkeypatch,
-        'TOOL_CALL {"name":"render_visual_card","arguments":{"topic":"Ремонт","card_type":"composite"}}',
+        'TOOL_CALL {"name":"render_visual_card","arguments":{"title":"Ремонт","steps":["Огледай покрива","Извикай майстор"]}}',
         "Готово, картата е в Карти / Планове.",
     )
     rows = events(client, auth_header, "Направи ми карта за ремонта")

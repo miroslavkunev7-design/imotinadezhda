@@ -8,6 +8,7 @@ from typing import Any
 
 from core import file_text
 from core.config import Settings
+from core.slash import NOT_ALLOWED
 from core.tools.images import cutout_ready, drawing_ready
 from core.tools.video import clock, video_ready
 from core.tools.vision import vision_status
@@ -36,7 +37,6 @@ NEEDS_FILE = {
     "ocr": "Качи снимка или документ с бутона „Прочети текста“ и ще препиша текста.",
     "image": "Кажи ми какво да нарисувам. Например: /image къща с червен покрив и градина.",
 }
-NOT_ALLOWED = "На този агент не му е разрешено да прави това. Можеш да го включиш от настройките му."
 WAITS = "Това чака твоето одобрение. Щом го разрешиш, помоли ме пак."
 FAILED = "Не се получи. Опитай пак след малко."
 MAX_REPLY = 7000

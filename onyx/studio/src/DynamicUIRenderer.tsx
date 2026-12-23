@@ -1,5 +1,15 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { CalculatorBody } from "./CalculatorCard";
+import { ChartBody } from "./ChartCard";
+import { FormBody } from "./FormCard";
 import { Icon } from "./icons";
+import { DataTable, tableColumns } from "./InteractiveTable";
+import type { Row } from "./numbers";
+import { ActionButton, SurfaceCard, useSurface } from "./surface";
+import { Loading } from "./ui";
+
+// The map library is heavy, and most conversations never show a map.
+const MapBody = lazy(() => import("./MapCard").then((module) => ({ default: module.MapBody })));
 
 type Node = Record<string, unknown>;
 
@@ -20,9 +30,37 @@ export type SurfaceRecord = {
   [key: string]: unknown;
 };
 
-function NodeView({ node }: { node: Node }) {
+/** A chart, a table, a form, a map or a calculator that stands inside a composed view. */
+function Embedded({ kind, spec }: { kind: string; spec: SurfaceRecord }) {
+  const title = text(spec.title);
+  return (
+    <section className="min-w-0 space-y-2 rounded-xl bg-onyx-900 p-3">
+      {title ? <h4 className="prose-text font-medium">{title}</h4> : null}
+      {kind === "chart" ? <ChartBody spec={spec} /> : null}
+      {kind === "table" ? <EmbeddedTable spec={spec} title={title} /> : null}
+      {kind === "form" ? <FormBody spec={spec} /> : null}
+      {kind === "calculator" ? <CalculatorBody spec={spec} /> : null}
+      {kind === "map" ? (
+        <Suspense fallback={<Loading label="Отварям картата…" />}>
+          <MapBody spec={spec} />
+        </Suspense>
+      ) : null}
+    </section>
+  );
+}
+
+function EmbeddedTable({ spec, title }: { spec: SurfaceRecord; title: string }) {
+  const columns = useMemo(() => tableColumns(spec.columns), [spec.columns]);
+  const rows = useMemo(() => (Array.isArray(spec.rows) ? (spec.rows as Row[]) : []), [spec.rows]);
+  return <DataTable columns={columns} rows={rows} title={title || "Таблица"} />;
+}
+
+const EMBEDDED = new Set(["chart", "table", "form", "map", "calculator"]);
+
+function NodeView({ node, title }: { node: Node; title: string }) {
   const kind = text(node.kind || node.type);
-  if (kind === "text") return <p className="prose-text text-sm text-slate-200">{text(node.text)}</p>;
+  if (EMBEDDED.has(kind)) return <Embedded kind={kind} spec={(node.spec || {}) as SurfaceRecord} />;
+  if (kind === "text") return <p className="prose-text whitespace-pre-line text-slate-200">{text(node.text)}</p>;
   if (kind === "badge") {
     return <span className={`tag ${TONE[text(node.tone)] || TONE.calm}`}>{text(node.text)}</span>;
   }
@@ -36,29 +74,16 @@ function NodeView({ node }: { node: Node }) {
     );
   }
   if (kind === "callout") {
-    return <p className={`prose-text rounded-xl px-3 py-2 text-sm ${TONE[text(node.tone)] || TONE.calm}`}>{text(node.text)}</p>;
+    return <p className={`prose-text whitespace-pre-line rounded-xl px-3 py-2 ${TONE[text(node.tone)] || TONE.calm}`}>{text(node.text)}</p>;
   }
-  if (kind === "button") {
-    return (
-      <button
-        type="button"
-        className="btn-soft min-h-11 w-full sm:w-auto"
-        onClick={() => {
-          const value = text(node.value || node.label);
-          if (node.action === "copy" && value) void navigator.clipboard?.writeText(value);
-        }}
-      >
-        {text(node.label) || "Действие"}
-      </button>
-    );
-  }
+  if (kind === "button") return <ActionButton action={node} title={title} />;
   if (kind === "card") {
     return (
       <section className="min-w-0 space-y-2 rounded-xl bg-onyx-900 p-3">
         {node.title ? <h4 className="prose-text font-medium">{text(node.title)}</h4> : null}
-        {node.body ? <p className="prose-text text-sm text-slate-300">{text(node.body)}</p> : null}
+        {node.body ? <p className="prose-text whitespace-pre-line text-slate-300">{text(node.body)}</p> : null}
         {asList(node.children).map((child, index) => (
-          <NodeView key={index} node={child} />
+          <NodeView key={index} node={child} title={title} />
         ))}
       </section>
     );
@@ -68,16 +93,16 @@ function NodeView({ node }: { node: Node }) {
     return (
       <div className={`grid min-w-0 gap-2 ${columns === 1 ? "grid-cols-1" : columns === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
         {asList(node.children).map((child, index) => (
-          <NodeView key={index} node={child} />
+          <NodeView key={index} node={child} title={title} />
         ))}
       </div>
     );
   }
   if (kind === "tabs") {
-    return <Tabs node={node} />;
+    return <Tabs node={node} title={title} />;
   }
   if (kind === "checklist") {
-    return <Checklist node={node} />;
+    return <Checklist node={node} title={title} />;
   }
   if (kind === "accordion") {
     return (
@@ -89,9 +114,9 @@ function NodeView({ node }: { node: Node }) {
               <Icon name="down" className="h-4 w-4 transition-transform group-open:rotate-180" />
             </summary>
             <div className="space-y-2 px-3 pb-3">
-              {item.body ? <p className="prose-text text-sm text-slate-300">{text(item.body)}</p> : null}
+              {item.body ? <p className="prose-text whitespace-pre-line text-slate-300">{text(item.body)}</p> : null}
               {asList(item.children).map((child, childIndex) => (
-                <NodeView key={childIndex} node={child} />
+                <NodeView key={childIndex} node={child} title={title} />
               ))}
             </div>
           </details>
@@ -102,55 +127,69 @@ function NodeView({ node }: { node: Node }) {
   return null;
 }
 
-function Tabs({ node }: { node: Node }) {
+function Tabs({ node, title }: { node: Node; title: string }) {
   const tabs = asList(node.tabs);
   const [active, setActive] = useState(0);
   const current = tabs[active] || tabs[0];
   return (
     <div className="min-w-0 space-y-2">
-      <div className="scroll-row">
+      <div role="tablist" className="scroll-row">
         {tabs.map((tab, index) => (
           <button
             key={`${text(tab.label)}-${index}`}
             type="button"
+            role="tab"
+            aria-selected={index === active}
             onClick={() => setActive(index)}
             className={`chip ${index === active ? "bg-onyx-accent font-medium text-onyx-950" : "bg-onyx-800 text-slate-200"}`}
           >
-            {text(tab.label) || `Таб ${index + 1}`}
+            {text(tab.label) || `Раздел ${index + 1}`}
           </button>
         ))}
       </div>
-      <div className="space-y-2">
+      <div role="tabpanel" className="space-y-2">
         {asList(current?.children).map((child, index) => (
-          <NodeView key={index} node={child} />
+          <NodeView key={index} node={child} title={title} />
         ))}
       </div>
     </div>
   );
 }
 
-function Checklist({ node }: { node: Node }) {
-  const initial = asList(node.items).map((item, index) => ({
-    id: text(item.id) || `item-${index}`,
-    text: text(item.text || item.label),
-    done: Boolean(item.done),
-  }));
-  const [items, setItems] = useState(initial);
+/** The ticks of a list inside a view stay in this browser. A plan, whose ticks every device sees, is a card of its own. */
+function Checklist({ node, title }: { node: Node; title: string }) {
+  const { agentId } = useSurface();
+  const rows = asList(node.items).map((item, index) => ({ id: text(item.id) || `item-${index}`, text: text(item.text || item.label), done: item.done === true }));
+  const key = `onyx-ticks:${agentId}:${title}:${rows.map((row) => row.text).join("|")}`.slice(0, 600);
+  const [ticks, setTicks] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "{}") as Record<string, boolean>;
+    } catch {
+      return {};
+    }
+  });
+  const toggle = (id: string, done: boolean) => {
+    const next = { ...ticks, [id]: done };
+    setTicks(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // A private window keeps nothing; the ticks then live as long as the page.
+    }
+  };
   return (
     <ul className="space-y-1">
-      {items.map((item) => (
-        <li key={item.id}>
-          <label className="flex min-h-11 cursor-pointer items-center gap-3">
-            <input
-              type="checkbox"
-              checked={item.done}
-              onChange={() => setItems((current) => current.map((row) => (row.id === item.id ? { ...row, done: !row.done } : row)))}
-              className="h-5 w-5 shrink-0 accent-onyx-accent"
-            />
-            <span className={`prose-text min-w-0 ${item.done ? "text-slate-400 line-through" : ""}`}>{item.text}</span>
-          </label>
-        </li>
-      ))}
+      {rows.map((row) => {
+        const done = ticks[row.id] ?? row.done;
+        return (
+          <li key={row.id}>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3">
+              <input type="checkbox" checked={done} onChange={() => toggle(row.id, !done)} className="h-5 w-5 shrink-0 accent-onyx-accent" />
+              <span className={`prose-text min-w-0 ${done ? "text-slate-400 line-through" : ""}`}>{row.text}</span>
+            </label>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -158,156 +197,40 @@ function Checklist({ node }: { node: Node }) {
 export function InteractiveCard({ spec }: { spec: SurfaceRecord }) {
   const facts = asList(spec.facts);
   const actions = asList(spec.actions);
+  const title = text(spec.title) || "Карта";
   return (
-    <article className="mt-3 w-full min-w-0 max-w-3xl rounded-2xl border border-white/10 bg-onyx-950 p-4 text-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="prose-text text-lg font-semibold">{text(spec.title) || "Карта"}</h3>
-          {spec.subtitle ? <p className="hint">{text(spec.subtitle)}</p> : null}
-        </div>
-        {spec.badge ? <span className={`tag ${TONE.good}`}>{text(spec.badge)}</span> : null}
-      </div>
-      {spec.body ? <p className="prose-text mt-2 text-slate-300">{text(spec.body)}</p> : null}
-      <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {facts.map((fact, index) => (
-          <div key={index} className="min-w-0 rounded-xl bg-onyx-900 px-3 py-2">
-            {fact.label ? <dt className="text-xs text-slate-400">{text(fact.label)}</dt> : null}
-            <dd className="prose-text font-medium">{text(fact.value)}</dd>
-          </div>
-        ))}
-      </dl>
+    <SurfaceCard title={title} tools={spec.badge ? <span className={`tag ${TONE.good}`}>{text(spec.badge)}</span> : null}>
+      {spec.subtitle ? <p className="hint prose-text !mt-0">{text(spec.subtitle)}</p> : null}
+      {spec.body ? <p className="prose-text whitespace-pre-line text-slate-300">{text(spec.body)}</p> : null}
+      {facts.length ? (
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {facts.map((fact, index) => (
+            <div key={index} className="min-w-0 rounded-xl bg-onyx-900 px-3 py-2">
+              {fact.label ? <dt className="prose-text text-xs text-slate-400">{text(fact.label)}</dt> : null}
+              <dd className="prose-text font-medium">{text(fact.value)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {actions.length ? (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {actions.map((action, index) => (
-            <button
-              key={index}
-              type="button"
-              className="btn-soft min-h-11"
-              onClick={() => {
-                const value = text(action.value || action.label);
-                if (value) void navigator.clipboard?.writeText(value);
-              }}
-            >
-              {text(action.label)}
-            </button>
+            <ActionButton key={index} action={action} title={title} />
           ))}
         </div>
       ) : null}
-    </article>
-  );
-}
-
-export function ChartCard({ spec }: { spec: SurfaceRecord }) {
-  const series = asList(spec.series);
-  const kind = text(spec.chart) || "bar";
-  const max = Math.max(1, ...series.map((item) => Number(item.value) || 0));
-  const total = series.reduce((sum, item) => sum + (Number(item.value) || 0), 0) || 1;
-  return (
-    <article className="mt-3 w-full min-w-0 max-w-3xl rounded-2xl border border-white/10 bg-onyx-950 p-4 text-sm">
-      <h3 className="prose-text font-semibold">{text(spec.title) || "Графика"}</h3>
-      {kind === "donut" ? (
-        <ul className="mt-3 space-y-2">
-          {series.map((item, index) => (
-            <li key={index} className="flex min-h-11 items-center gap-2">
-              <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: text(item.color) || "#8aa4ff" }} />
-              <span className="prose-text min-w-0 flex-1">{text(item.label)}</span>
-              <span className="tabular-nums">{Math.round(((Number(item.value) || 0) / total) * 100)}%</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="mt-3 space-y-2">
-          {series.map((item, index) => {
-            const value = Number(item.value) || 0;
-            const width = Math.max(4, Math.round((value / max) * 100));
-            return (
-              <li key={index} className="min-w-0">
-                <div className="mb-1 flex justify-between gap-2">
-                  <span className="prose-text">{text(item.label)}</span>
-                  <span className="tabular-nums text-slate-300">{value.toLocaleString("bg-BG")}</span>
-                </div>
-                <div className="h-3 overflow-hidden rounded-full bg-white/10">
-                  <div className="h-full rounded-full" style={{ width: `${width}%`, backgroundColor: text(item.color) || "#8aa4ff" }} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </article>
-  );
-}
-
-export function FormCard({ spec }: { spec: SurfaceRecord }) {
-  const fields = asList(spec.fields);
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [sent, setSent] = useState("");
-  const set = (id: string, value: string) => setValues((current) => ({ ...current, [id]: value }));
-  return (
-    <form
-      className="mt-3 w-full min-w-0 max-w-3xl space-y-3 rounded-2xl border border-white/10 bg-onyx-950 p-4 text-sm"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const missing = fields.find((field) => field.required && !String(values[text(field.id)] || "").trim());
-        setSent(missing ? `Попълни ${text(missing.label)}.` : "Формата е записана локално в този разговор.");
-      }}
-    >
-      <h3 className="prose-text font-semibold">{text(spec.title) || "Форма"}</h3>
-      {fields.map((field) => {
-        const id = text(field.id);
-        const kind = text(field.kind) || "text";
-        return (
-          <label key={id} className="block min-w-0">
-            <span className="mb-1 block text-slate-300">{text(field.label)}</span>
-            {kind === "textarea" ? (
-              <textarea className="field min-h-24" value={values[id] || ""} placeholder={text(field.placeholder)} onChange={(event) => set(id, event.target.value)} />
-            ) : kind === "select" ? (
-              <select className="field" value={values[id] || ""} onChange={(event) => set(id, event.target.value)}>
-                <option value="">Избери…</option>
-                {(Array.isArray(field.options) ? field.options : []).map((option) => (
-                  <option key={text(option)} value={text(option)}>
-                    {text(option)}
-                  </option>
-                ))}
-              </select>
-            ) : kind === "checkbox" ? (
-              <span className="flex min-h-11 items-center gap-3">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 accent-onyx-accent"
-                  checked={values[id] === "да"}
-                  onChange={(event) => set(id, event.target.checked ? "да" : "")}
-                />
-                <span>{text(field.placeholder) || text(field.label)}</span>
-              </span>
-            ) : (
-              <input
-                className="field"
-                type={kind === "number" ? "number" : kind === "email" ? "email" : "text"}
-                value={values[id] || ""}
-                placeholder={text(field.placeholder)}
-                onChange={(event) => set(id, event.target.value)}
-              />
-            )}
-          </label>
-        );
-      })}
-      <button type="submit" className="btn-primary min-h-11 w-full sm:w-auto">
-        {text(spec.submit_label) || "Изпрати"}
-      </button>
-      {sent ? <p className="hint">{sent}</p> : null}
-    </form>
+    </SurfaceCard>
   );
 }
 
 export default function DynamicUIRenderer({ spec }: { spec: SurfaceRecord }) {
   const layout = useMemo(() => asList(spec.layout), [spec.layout]);
+  const title = text(spec.title) || "Преглед";
   return (
-    <article className="mt-3 w-full min-w-0 max-w-3xl space-y-3 rounded-2xl border border-white/10 bg-onyx-950 p-4 text-sm">
-      <h3 className="prose-text text-lg font-semibold">{text(spec.title) || "Динамичен изглед"}</h3>
+    <SurfaceCard title={title}>
       {layout.map((node, index) => (
-        <NodeView key={index} node={node} />
+        <NodeView key={index} node={node} title={title} />
       ))}
-    </article>
+    </SurfaceCard>
   );
 }

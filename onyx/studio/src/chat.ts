@@ -162,6 +162,7 @@ export async function sendMessage({ agent, text, onAnswer }: SendOptions) {
         effort: levelOf(agent),
         include_reasoning: true,
         ...(before.project === undefined ? {} : { project_id: before.project }),
+        ...(before.openDraft ? { draft_id: before.openDraft } : {}),
       },
       (event) => {
         mine.lastEvent = Date.now();

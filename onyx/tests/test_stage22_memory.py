@@ -138,10 +138,10 @@ class Person:
 
 
 def test_a_later_question_sees_the_table_and_reopening_brings_it_back(api) -> None:
-    first = api.ask("/table наеми")
+    first = api.ask("/table наеми: Русе 400 €, Варна 600 €")
     session = first["session_id"]
     api.ask("Кой ред е най-скъп?", "Първият.", session_id=session)
-    assert "Показано с горния отговор" in api.prompt and "Таблица „наеми“" in api.prompt
+    assert "Показано с горния отговор" in api.prompt and "Варна" in api.prompt and "600 €" in api.prompt
 
     rows = api.call("get", f"/api/sessions/{session}/messages")["messages"]
     assert rows[1]["payload"]["surface"] == first["surface"]

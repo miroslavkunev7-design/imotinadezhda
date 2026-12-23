@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     # Празно = data/audit.jsonl до нея.
     onyx_audit_log: Path | None = None
     onyx_upload_max_mb: int = Field(default=100, ge=1)
+    # Адрес на плочки за картата в чата, напр. „https://tiles.example.com/{z}/{x}/{y}.png“. Празно = собствена проста основа, без външна услуга.
+    onyx_map_tiles_url: str = ""
+    onyx_map_attribution: str = ""
     onyx_computer_shots_dir: Path = Path("/opt/onyx/data/computer-shots")
     # Празно = Chromium на Playwright. Попълва се само при собствен binary.
     onyx_chromium_path: str = ""

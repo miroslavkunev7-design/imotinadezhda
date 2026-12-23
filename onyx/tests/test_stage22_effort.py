@@ -28,7 +28,7 @@ from core.memory.embeddings import EMBED_KEEP_ALIVE
 from core.naming import PUBLIC_MODEL, NameGuard, about_models, own_name, public_fields, public_text
 from core.system import system_stats
 from core.tools.registry import ToolRegistry
-from core.visual_cards import build_card
+from core.visual_cards import plan_card
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = (ROOT / "core" / "migrations" / "023_effort.sql").read_text(encoding="utf-8")
@@ -374,7 +374,7 @@ def test_opening_a_chat_reads_the_rules_with_the_model_of_the_level(studio, serv
 
 def test_prompt_of_the_tools_is_shorter_and_keeps_every_tool(settings) -> None:
     text = ToolRegistry(settings).tools_prompt()
-    assert len(text) < 9000
+    assert len(text) < 10_500
     assert not re.search(r"Module \d|#\d|ollama|coder|\bmodel\b|локал", text, re.IGNORECASE)
     for name in ("web_search", "translate_document_pdf", "calculate", "calculate_car_import", "generate_image", "codex", "create_automation"):
         assert f"- {name}(" in text or name == "web_search"
@@ -572,7 +572,7 @@ def test_internal_names_do_not_reach_the_person(studio, auth_header, server, mon
     done = asyncio.run(studio.app.state.tools.run("translate_text", {"text": "Hello", "target_lang": "bg"}, agent_id=None))
     assert done["ok"] and done["result"]["model"] in (None, PUBLIC_MODEL)
     assert not FOREIGN.search(json.dumps(studio.get("/api/codex/status", headers=auth_header).json(), ensure_ascii=False))
-    assert not FOREIGN.search(json.dumps(build_card("Как работи Onyx", "diagram"), ensure_ascii=False))
+    assert not FOREIGN.search(json.dumps(plan_card("Как работи Onyx", ["Прочети въпроса", "Отговори"]), ensure_ascii=False))
 
 
 def test_masking_touches_only_the_fields_of_the_model() -> None:

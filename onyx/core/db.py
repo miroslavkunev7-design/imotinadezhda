@@ -18,6 +18,7 @@ from psycopg_pool import ConnectionPool
 from core.config import Settings
 from core.memory.tables import MemoryTables, word_patterns
 from core.textmatch import stems
+from core.surface_db import SurfaceQueries
 
 
 def _configure_connection(conn: Any) -> None:
@@ -51,7 +52,7 @@ def _memory_scope(agent_id: Any, isolated: bool) -> tuple[str, dict[str, Any]]:
     )
 
 
-class Database(MemoryTables):
+class Database(MemoryTables, SurfaceQueries):
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.pool = ConnectionPool(

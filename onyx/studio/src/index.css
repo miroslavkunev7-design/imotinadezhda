@@ -140,7 +140,7 @@
   }
 }
 
-.leaflet-container {
+.onyx-map.leaflet-container {
   width: 100%;
   max-width: 100%;
   background: #132033;
@@ -154,11 +154,66 @@
   font-size: 22px !important;
 }
 
-.leaflet-control-attribution,
-.leaflet-control-attribution a {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
+.onyx-map .leaflet-bar {
+  border-color: rgb(255 255 255 / 0.15);
+}
+
+.onyx-map .leaflet-bar a,
+.onyx-map .leaflet-bar a:hover {
+  border-bottom-color: rgb(255 255 255 / 0.15);
+  background: #151922;
+  color: #e8ecf4;
+}
+
+.onyx-map .leaflet-bar a.leaflet-disabled {
+  color: #64748b;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #151922;
+  color: #e8ecf4;
+}
+
+.leaflet-popup-content p,
+.leaflet-tooltip p {
+  margin: 0;
+}
+
+.onyx-map-name {
+  font-weight: 600;
+}
+
+.onyx-map-note {
+  color: #94a3b8;
+}
+
+.leaflet-tooltip.onyx-map-tip {
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 0.5rem;
+  background: #151922;
+  color: #e8ecf4;
+  padding: 2px 8px;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.leaflet-tooltip-top.onyx-map-tip::before {
+  border-top-color: #151922;
+}
+
+.leaflet-tooltip-bottom.onyx-map-tip::before {
+  border-bottom-color: #151922;
+}
+
+.onyx-map-place span {
+  position: absolute;
+  transform: translate(-50%, 0);
+  white-space: nowrap;
+  font-size: 12px;
+  color: #a9b6cb;
+  text-shadow: 0 0 3px #0d1016, 0 0 3px #0d1016;
 }
 
 @media (prefers-reduced-motion: reduce) {
