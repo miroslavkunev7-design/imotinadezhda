@@ -13,6 +13,7 @@ import re
 import secrets
 import time
 from contextlib import suppress
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
 
@@ -34,6 +35,9 @@ log = logging.getLogger("onyx.site")
 CHARS_PER_TOKEN = 2.6
 MAX_WAITING = 4
 MAX_BODY = 2_000_000
+# Готовият отговор стои в паметта един час. На диска не се пише нищо: след рестарт номерът е непознат.
+JOB_KEEP_SECONDS = 60 * 60
+MAX_JOBS = 50
 _TAGGED = re.compile(r"<tool_call>(.*?)(?:</tool_call>|(?=<tool_call>)|$)", re.DOTALL)
 _FENCED = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 # Познат запис за действия. Проверен с истински отговори на Gemma 4, BgGPT и Qwen2.5.
@@ -213,14 +217,74 @@ def _calls(text: str) -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------- one answer
 
 
+@dataclass
+class _Prepared:
+    messages: list[dict[str, Any]]
+    tools: list[dict[str, Any]]
+    level: EffortLevel
+    model: str
+
+
+@dataclass
+class _Job:
+    id: str
+    body: SiteChatRequest
+    status: str = "queued"
+    result: dict[str, Any] | None = None
+    error: dict[str, str] | None = None
+    finished_at: float | None = None
+    task: asyncio.Task[None] | None = field(default=None, repr=False)
+    started: bool = False
+    released: bool = False
+
+
 class SiteChat:
     def __init__(self, settings: Any, llm: Any) -> None:
         self.settings = settings
         self.llm = llm
         self._turn = asyncio.Semaphore(1)
         self._waiting = 0
+        self._jobs: dict[str, _Job] = {}
+        self.clock = time.time
 
-    async def answer(self, body: SiteChatRequest) -> dict[str, Any]:
+    async def answer(self, body: SiteChatRequest, *, site_deadline: bool = True) -> dict[str, Any]:
+        prepared = await self._prepare(body)
+        self._admit()
+        try:
+            return await self._produce(body, prepared, self._limit(body, prepared.level, site_deadline))
+        finally:
+            self._waiting -= 1
+
+    async def submit(self, body: SiteChatRequest) -> str:
+        """Accept the question, return its number, and answer in the same queue as /chat/completions."""
+        await self._prepare(body)
+        self._admit()
+        self._purge()
+        if len(self._jobs) >= MAX_JOBS and not self._drop_oldest_finished():
+            self._waiting -= 1
+            raise SiteChatError(429, "busy", "Onyx 7.3 обработва други задачи. Опитай след минута.", retry_after=60)
+        job = _Job(id=str(uuid4()), body=body)
+        self._jobs[job.id] = job
+        job.task = asyncio.create_task(self._run_job(job))
+        return job.id
+
+    def job(self, job_id: str) -> dict[str, Any]:
+        found = self._known(job_id)
+        return {"status": found.status, "result": found.result, "error": found.error}
+
+    async def cancel(self, job_id: str) -> None:
+        """Stop a queued or running job and free its place in the queue. The number then answers 404."""
+        found = self._known(job_id)
+        task = found.task
+        if task is not None and not task.done():
+            task.cancel()
+            with suppress(asyncio.CancelledError, SiteChatError):
+                await task
+        if not found.started:
+            self._release(found)
+        self._jobs.pop(found.id, None)
+
+    async def _prepare(self, body: SiteChatRequest) -> _Prepared:
         messages = model_messages(body.messages)
         tools = [] if body.tool_choice == "none" else body.tools
         level = get_level(body.effort or self.settings.onyx_site_effort)
@@ -231,24 +295,39 @@ class SiteChat:
         if needed > room:
             # Ollama би отрязал началото мълчаливо, а там са правилата.
             raise SiteChatError(413, "too_long", f"Разговорът е твърде дълъг за модела: около {needed} токена при място за {room}.")
+        return _Prepared(messages, tools, level, model)
+
+    def _admit(self) -> None:
         if self._waiting >= MAX_WAITING:
             raise SiteChatError(429, "busy", "Onyx 7.3 обработва други задачи. Опитай след минута.", retry_after=60)
         self._waiting += 1
+
+    def _limit(self, body: SiteChatRequest, level: EffortLevel, site_deadline: bool) -> float:
+        # Фоновата задача не носи срока на сайта: Vercel спира на 300 s, а нивото има собствен срок.
+        return body.deadline_ms / 1000 if site_deadline else float(level.total_seconds)
+
+    async def _produce(self, body: SiteChatRequest, prepared: _Prepared, limit: float) -> dict[str, Any]:
         try:
-            async with asyncio.timeout(body.deadline_ms / 1000):
+            async with asyncio.timeout(limit):
                 async with self._turn:
-                    with working_at(level):
+                    with working_at(prepared.level):
                         started = time.monotonic()
-                        message, usage = await self._ask(messages, tools, body, model)
+                        message, usage = await self._ask(prepared.messages, prepared.tools, body, prepared.model)
                         if body.effort and message["content"] and not message.get("tool_calls"):
                             spent = time.monotonic() - started
-                            await self._strengthen(message, with_tools(messages, tools), level, model, body.deadline_ms / 1000 - spent, spent)
+                            left = limit - spent
+                            await self._strengthen(
+                                message,
+                                with_tools(prepared.messages, prepared.tools),
+                                prepared.level,
+                                prepared.model,
+                                left,
+                                spent,
+                            )
         except TimeoutError:
             raise SiteChatError(504, "timeout", "Onyx 7.3 не отговори навреме.") from None
         except httpx.HTTPError as exc:
             raise SiteChatError(503, "offline", "Локалният модел в момента не е достъпен.", retry_after=30) from exc
-        finally:
-            self._waiting -= 1
         calls = message.get("tool_calls")
         return {
             "id": f"onyx-{uuid4().hex}",
@@ -258,6 +337,91 @@ class SiteChat:
             "choices": [{"index": 0, "finish_reason": "tool_calls" if calls else usage.pop("reason"), "message": message}],
             "usage": {key: value for key, value in usage.items() if key != "reason"},
         }
+
+    async def _run_job(self, job: _Job) -> None:
+        job.started = True
+        try:
+            prepared = await self._prepare(job.body)
+            limit = self._limit(job.body, prepared.level, site_deadline=False)
+            async with asyncio.timeout(limit):
+                async with self._turn:
+                    job.status = "running"
+                    with working_at(prepared.level):
+                        started = time.monotonic()
+                        message, usage = await self._ask(prepared.messages, prepared.tools, job.body, prepared.model)
+                        if job.body.effort and message["content"] and not message.get("tool_calls"):
+                            spent = time.monotonic() - started
+                            await self._strengthen(
+                                message,
+                                with_tools(prepared.messages, prepared.tools),
+                                prepared.level,
+                                prepared.model,
+                                limit - spent,
+                                spent,
+                            )
+            calls = message.get("tool_calls")
+            job.result = {
+                "id": f"onyx-{uuid4().hex}",
+                "object": "chat.completion",
+                "created": int(time.time()),
+                "model": PUBLIC_MODEL,
+                "choices": [{"index": 0, "finish_reason": "tool_calls" if calls else usage.pop("reason"), "message": message}],
+                "usage": {key: value for key, value in usage.items() if key != "reason"},
+            }
+            job.status = "done"
+        except asyncio.CancelledError:
+            raise
+        except TimeoutError:
+            job.status = "error"
+            job.error = {"code": "timeout", "message": "Onyx 7.3 не отговори навреме."}
+        except httpx.HTTPError:
+            job.status = "error"
+            job.error = {"code": "offline", "message": "Локалният модел в момента не е достъпен."}
+        except SiteChatError as exc:
+            job.status = "error"
+            job.error = {"code": exc.code, "message": str(exc)}
+        except Exception:
+            log.exception("фоновата задача на сайта не успя")
+            job.status = "error"
+            job.error = {"code": "offline", "message": "Локалният модел в момента не е достъпен."}
+        finally:
+            if job.status in {"done", "error"}:
+                job.finished_at = self.clock()
+            self._release(job)
+            self._purge()
+
+    def _release(self, job: _Job) -> None:
+        if not job.released:
+            job.released = True
+            self._waiting -= 1
+
+    def _known(self, job_id: str) -> _Job:
+        self._purge()
+        found = self._jobs.get(job_id)
+        if found is None:
+            raise SiteChatError(404, "not_found", "Няма такава задача.")
+        return found
+
+    def _purge(self) -> None:
+        now = self.clock()
+        stale = [
+            job_id
+            for job_id, job in self._jobs.items()
+            if job.finished_at is not None and now - job.finished_at >= JOB_KEEP_SECONDS
+        ]
+        for job_id in stale:
+            self._jobs.pop(job_id, None)
+        while len(self._jobs) > MAX_JOBS:
+            if not self._drop_oldest_finished():
+                break
+
+    def _drop_oldest_finished(self) -> bool:
+        finished = [job for job in self._jobs.values() if job.finished_at is not None]
+        if not finished:
+            return False
+        oldest = min(finished, key=lambda job: job.finished_at or 0)
+        self._jobs.pop(oldest.id, None)
+        return True
 
     async def _model(self, level: EffortLevel, chosen: bool) -> str:
         """The site's own model from the settings, unless the site asked for a level."""
@@ -382,6 +546,38 @@ def build_router(settings: Any, chat: SiteChat) -> APIRouter:
             except ValidationError as exc:
                 raise SiteChatError(422, "bad_request", f"Невалидна заявка: {exc.error_count()} грешки.") from exc
             return JSONResponse(await _while_connected(request, chat.answer(body)))
+        except SiteChatError as exc:
+            return exc.response()
+
+    @router.post("/api/v1/chat/jobs")
+    async def submit_job(request: Request, authorization: str | None = Header(default=None)) -> JSONResponse:
+        """Same question as /chat/completions, but the site gets a number at once and reads the answer later."""
+        try:
+            raw = await read(request, authorization, MAX_BODY)
+            try:
+                body = SiteChatRequest.model_validate_json(raw)
+            except ValidationError as exc:
+                raise SiteChatError(422, "bad_request", f"Невалидна заявка: {exc.error_count()} грешки.") from exc
+            return JSONResponse({"id": await chat.submit(body)}, status_code=202)
+        except SiteChatError as exc:
+            return exc.response()
+
+    @router.get("/api/v1/chat/jobs/{job_id}")
+    async def job_status(job_id: str, authorization: str | None = Header(default=None)) -> JSONResponse:
+        try:
+            if not allowed(authorization):
+                raise SiteChatError(401, "auth", "Невалиден ключ за Onyx.")
+            return JSONResponse(chat.job(job_id))
+        except SiteChatError as exc:
+            return exc.response()
+
+    @router.delete("/api/v1/chat/jobs/{job_id}")
+    async def job_cancel(job_id: str, authorization: str | None = Header(default=None)) -> JSONResponse:
+        try:
+            if not allowed(authorization):
+                raise SiteChatError(401, "auth", "Невалиден ключ за Onyx.")
+            await chat.cancel(job_id)
+            return JSONResponse({"ok": True})
         except SiteChatError as exc:
             return exc.response()
 
