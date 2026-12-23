@@ -10,7 +10,7 @@ async function request(kind) {
   global.fetch = async (url, init = {}) => {
     calls.push({url, init});
     let body;
-    if (url.includes("/nd_brokers?")) body = kind === "phone-card" ? [{data:{phone:"+359 888 123 456",user_id:uid}}] : [];
+    if (url.includes("/nd_brokers?")) body = kind === "phone-card" ? [{phone:"+359 888 123 456",user_id:uid}] : [];
     else if (url.endsWith("/rpc/nd_admin_user_id")) body = kind === "new" ? null : uid;
     else if (url.includes("/nd_staff?")) body = [{user_id:uid}];
     else if (url.endsWith("/auth/v1/admin/users") && kind === "new") body = {id:uid};

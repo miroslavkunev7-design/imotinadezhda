@@ -1170,7 +1170,15 @@ html.desk .ocols.reading .od-ph{display:none}
   }
   /* отваряне на писмо: заема цялата карта (списъкът се скрива), „‹“ връща към писмата */
   function select(id,scroll){
-    sel=id;renderList();renderDet();
+    sel=id;renderList();
+    var cur=mails.filter(function(x){return x.id===id})[0];
+    if(cur&&cur._light&&ND.mailFull){
+      ND.mailFull(id).then(function(full){
+        if(!full||sel!==id)return;
+        mails=mails.map(function(x){return x.id===id?full:x});
+        renderDet();
+      }).catch(function(){renderDet()});
+    }else renderDet();
     setTimeout(function(){var st=document.getElementById('stage');if(desk&&st)st.scrollTop=0;else window.scrollTo({top:0,behavior:'smooth'})},30);
   }
   $('olist').addEventListener('click',function(e){var c=e.target.closest('.oc');if(c)select(c.dataset.id,true)});
@@ -1193,7 +1201,10 @@ html.desk .ocols.reading .od-ph{display:none}
     var h=(location.hash||'').slice(1);
     if(h&&!$('odet').dataset.mail){var target=mails.find(function(m){return m.id===h||encodeURIComponent(m.id)===h});
       sel=target?target.id:null;if(!target)say('Писмото не е намерено в тази поща.')}
-    renderList();renderDet();badge();
+    renderList();
+    if(sel)select(sel);
+    else renderDet();
+    badge();
   })}
   window.addEventListener('hashchange',function(){
     var h=location.hash.slice(1),target=mails.find(function(m){return m.id===h||encodeURIComponent(m.id)===h});
@@ -1208,7 +1219,7 @@ html.desk .ocols.reading .od-ph{display:none}
       if(r.mailbox)MAILBOX=r.mailbox;
       if(!r.ok){note((r.restricted?'<b>Нужна е еднократна настройка.</b> ':'')+esc(r.error||'Грешка'));return}
       note('');if(manual||r.fresh)say(r.fresh?(r.fresh===1?'1 ново писмо':r.fresh+' нови писма'):'Няма нови писма');
-      return load();
+      if(manual||r.fresh)return load();
     });
   }
 
@@ -1299,7 +1310,7 @@ html.desk .ocols.reading .od-ph{display:none}
   renderList();renderDet();fit();
   ND.busy(1);
   load().then(function(){ND.busy(0);sync(false)}).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
-  setInterval(function(){if(!document.hidden)sync(false)},60000);
+  setInterval(function(){if(!document.hidden)sync(false)},300000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sync(false)});
 })();
 </script>

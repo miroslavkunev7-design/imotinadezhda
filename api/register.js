@@ -78,10 +78,12 @@ module.exports = async (req, res) => {
       if (pass.length < 8) return send(res, 400, { ok: false, error: "Паролата трябва да е поне 8 символа." });
       const suppliedEmail=String(b.email||"").trim().toLowerCase();
       if(suppliedEmail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(suppliedEmail))return send(res,400,{ok:false,error:"Въведете валиден имейл."});
-      const existing=await fetch(SB_URL+"/rest/v1/nd_brokers?select=data",{headers:H()});
+      const digits=String(phone||"").replace(/\D/g,"");
+      const like="*"+digits.slice(-9).split("").join("*")+"*";
+      const existing=await fetch(SB_URL+"/rest/v1/nd_brokers?select=phone:data->>phone,user_id:data->>user_id&data->>user_id=not.is.null&data->>phone=like."+encodeURIComponent(like)+"&limit=20",{headers:H()});
       if(!existing.ok)return send(res,502,{ok:false,error:"Проверката на профила не успя. Опитайте отново."});
       const brokers=await existing.json();
-      if(brokers.some(x=>x.data&&normPhone(x.data.phone)===phone&&x.data.user_id))return send(res,409,{ok:false,code:"PHONE_EXISTS",error:"С този телефон вече има профил. Използвайте вход или възстановяване."});
+      if((Array.isArray(brokers)?brokers:[]).some(x=>normPhone(x.phone||(x.data&&x.data.phone))===phone&&(x.user_id||(x.data&&x.data.user_id))))return send(res,409,{ok:false,code:"PHONE_EXISTS",error:"С този телефон вече има профил. Използвайте вход или възстановяване."});
       const login = suppliedEmail || phoneLogin(phone);
       /* акаунт за вход с телефона; достъп до CRM се дава едва след верния SMS код */
       let userId = null;

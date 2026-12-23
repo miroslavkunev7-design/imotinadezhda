@@ -22,9 +22,19 @@
       return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) { var e = new Error(r.status >= 500 ? "Услугата временно не отговаря – опитайте по-късно." : (j && j.message) || "Грешка " + r.status); e.status = r.status; throw e; } return j; });
     }, function () { throw new Error("Няма връзка – проверете интернета."); });
   }
+  function mediaUrl(path, width) {
+    if (!path) return "";
+    if (typeof window.ndMediaUrl === "function") return window.ndMediaUrl(path, width);
+    if (/^https?:\/\//i.test(path) || path.charAt(0) === "/") return path;
+    return "/api/media?p=" + encodeURIComponent(path) + "&w=" + (width || 480);
+  }
   function sign(paths) {
     paths = paths.filter(function (p) { return p && !SIG[p]; }); if (!paths.length) return Promise.resolve(SIG);
-    return fetch(URL + "/storage/v1/object/sign/nd-files", { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 3600, paths: paths }) })
+    var images = paths.filter(function (p) { return !/\.(pdf|docx?|xlsx?|zip)$/i.test(p); });
+    images.forEach(function (p) { SIG[p] = mediaUrl(p, /\.(mp4|webm|mov)$/i.test(p) ? 0 : 1280); });
+    var rest = paths.filter(function (p) { return !SIG[p]; });
+    if (!rest.length) return Promise.resolve(SIG);
+    return fetch(URL + "/storage/v1/object/sign/nd-files", { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 3600, paths: rest }) })
       .then(function (r) { return r.ok ? r.json() : []; }).then(function (a) { (a || []).forEach(function (x) { if (x && x.signedURL) SIG[x.path] = URL + "/storage/v1" + x.signedURL; }); return SIG; }).catch(function () { return SIG; });
   }
   function unwrap(rows, k) { return (rows || []).map(function (r) { return r && r[k] ? r[k] : r; }); }

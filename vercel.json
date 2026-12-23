@@ -116,6 +116,24 @@
           "value": "noindex"
         }
       ]
+    },
+    {
+      "source": "/api/media",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, s-maxage=31536000, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/media/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, s-maxage=31536000, stale-while-revalidate=86400"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -126,6 +144,14 @@
     {
       "source": "/f/:file",
       "destination": "/api/tools?file=:file"
+    },
+    {
+      "source": "/api/media",
+      "destination": "/api/tools?media=1"
+    },
+    {
+      "source": "/media/:w/:path*",
+      "destination": "/api/tools?media=1&w=:w&p=:path*"
     },
     {
       "source": "/plan/:scope/:id",
