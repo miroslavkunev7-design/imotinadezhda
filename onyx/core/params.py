@@ -867,6 +867,7 @@ def merge(previous: dict[str, Any] | None, new: dict[str, dict[str, Any]], *, fr
         state["history"].append({"topic": fresh, "key": "*", "from": state["values"].pop(fresh), "to": None})
     for topic, values in new.items():
         group = state["values"].setdefault(topic, {})
+        had_rooms = "rooms" in group
         for key, value in values.items():
             old = group.get(key)
             if old == value:
@@ -881,7 +882,7 @@ def merge(previous: dict[str, Any] | None, new: dict[str, dict[str, Any]], *, fr
             # „До 90 000“ беше граница; „110 000“ след нея вече е самата цена.
             if f"{key}_bound" in group and f"{key}_bound" not in values:
                 group.pop(f"{key}_bound")
-        if f"{topic}.rooms" in state["changed"] and "area_sqm" not in values:
+        if had_rooms and f"{topic}.rooms" in state["changed"] and "area_sqm" not in values:
             # Друг брой стаи е друго жилище: площта и етажът на предишното не важат за него.
             group.pop("area_sqm", None)
             group.pop("floor", None)

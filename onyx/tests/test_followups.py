@@ -126,8 +126,8 @@ def test_a_chain_of_sums_costs_no_model_call_and_keeps_the_newest_values(client,
         ("Извади 1 100 от 80 000 евро", "expression", {"expression": "80 000 - 1 100"}),
         ("Събери 1200 и 3400 и 500", "expression", {"expression": "1200 + 3400 + 500"}),
         ("колко прави 78 000 евро + 3% комисиона", "expression", {"expression": "78 000 + 3%"}),
-        ("Цената е 100 000 евро, капарото 10%, колко остава?", "expression", {"expression": "100000 - 10%"}),
-        ("Колко остава след 3% комисиона от 78 000 евро?", "expression", {"expression": "78000 - 3%"}),
+        ("Цената е 100 000 евро, капарото 10%, колко остава?", "expression", {"expression": "100 000 - 10%"}),
+        ("Колко остава след 3% комисиона от 78 000 евро?", "expression", {"expression": "78 000 - 3%"}),
         ("колко е ддс върху 1200", "gross_from_net", {"net": "1200", "unit": ""}),
         ("Каква е вноската за 80 хиляди евро кредит за 25 години на 3 процента", "loan_payment", {"principal": "80000", "annual_rate": "3", "months": "300", "unit": "€"}),
         ("Каква комисиона плащам за 95 000 евро при 3 процента?", "commission", {"price": "95000", "commission_percent": "3", "unit": "€"}),
@@ -148,6 +148,14 @@ def test_a_term_or_a_percent_without_a_loan_is_not_a_loan() -> None:
     for message in ("А ако го притежавам от 2 години?", "А при 2%?", "Имам 5 години опит, какво да пиша?"):
         assert not plain_reading(message, {})["topics"], message
     assert plain_reading("А за 25 години?", {"values": {"loan": {"interest_rate": 3}}, "about": "loan"})["topics"] == {"loan": {"years": 25}}
+
+
+def test_rooms_said_later_keep_the_area_and_another_count_of_rooms_drops_it() -> None:
+    state = {"values": {"property": {"price": 180000.0, "area_sqm": 120.0, "area_sqm_bound": "над"}}, "about": "property"}
+    state = merge(state, plain_reading("Поне 4 стаи", state)["topics"], about="property")
+    assert state["values"]["property"]["area_sqm"] == 120.0 and state["values"]["property"]["rooms"] == 4, "добавеното условие не маха предишното"
+    state = merge(state, plain_reading("Всъщност тристаен", state)["topics"], about="property")
+    assert "area_sqm" not in state["values"]["property"] and state["values"]["property"]["rooms"] == 3
 
 
 def test_the_stated_price_takes_the_place_of_the_limit() -> None:

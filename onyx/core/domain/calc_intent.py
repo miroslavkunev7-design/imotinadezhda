@@ -606,11 +606,15 @@ def _term(text: str, found: dict[Decimal, list[Span]], border: int) -> tuple[Dec
     return pair[0][2] * 12 + int(months.group("months")), [pair[0][0], months.span("months")]
 
 
+def outcome_line(result: dict[str, Any]) -> str:
+    """The result under its own name („Месечна вноска: 863,57 €“), not as „общо“."""
+    total = str(result.get("total_text") or "")
+    return next((line for line in result.get("lines") or [] if total and total in line), total)
+
+
 def ready_block(result: dict[str, Any]) -> str:
     """The lines for the prompt, in the same spirit as the import calculator: the model shows them, it does not redo them."""
-    total = str(result.get("total_text") or "")
-    # Резултатът се назовава със собствения си ред („Месечна вноска: 863,57 €“), не с „общо“.
-    outcome = next((line for line in result.get("lines") or [] if total and total in line), total)
+    outcome = outcome_line(result)
     return (
         f"Готова сметка ({result.get('title') or 'сметка'}). Числата са точни, не я преизчислявай и не променяй редовете. "
         f"Покажи ги един по един и накрая резултата: {outcome}.\n{result.get('table') or ''}"
@@ -985,14 +989,14 @@ def _said_in_words(text: str) -> str:
         body = _MONEY_WORD.sub("", asked["sum"])
         for pattern, sign in _SIGN_WORDS:
             body = pattern.sub(sign, body)
-        body = " ".join(_SUM_LABEL.sub("", body).split())
+        body = " ".join(_SUM_LABEL.sub(" ", body).split())
         if body != asked["sum"].strip() and _EXPRESSION.fullmatch(body) and _OPERATOR_BETWEEN.search(body) and not _PAIR.fullmatch(body) and body.count("%") < 2:
             return body
     found = _numbers(text)
     spans = [(value, _suffix(text, span[1])[0]) for value, places in found.items() for span in places]
     shares, sums = [value for value, kind in spans if kind == "percent"], [value for value, kind in spans if kind == "money" or kind is None and value >= 1000]
     if _WHAT_REMAINS.search(text) and _TAKEN_OUT.search(text) and len(spans) == 2 and len(shares) == len(sums) == 1 and shares[0] < 100:
-        return f"{sums[0]:f} - {shares[0]:f}%"
+        return f"{sums[0]:,f} - {shares[0]:f}%".replace(",", " ")
     return ""
 
 

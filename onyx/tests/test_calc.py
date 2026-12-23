@@ -579,7 +579,7 @@ def blob(messages) -> str:
 def test_purchase_question_runs_the_tool_and_the_prompt_holds_the_lines(client, auth_header, monkeypatch) -> None:
     script = Script(client.app.state.llm, monkeypatch, "Ето сметката, ред по ред.")
     body = ask(client, auth_header, PURCHASE)
-    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето сметката, ред по ред."
+    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето сметката, ред по ред.\n\n**Точната сметка:** Общо: 83 780,00 €."
     assert len(script.prompts) == 1, "ясната сметка се чете от кода: нито една допълнителна заявка към модела"
     answer = blob(script.prompts[0])
     assert "Готова сметка" in answer and "не я преизчислявай" in answer
@@ -590,7 +590,7 @@ def test_purchase_question_runs_the_tool_and_the_prompt_holds_the_lines(client, 
 def test_an_unclear_sum_costs_one_short_reading_and_the_code_does_the_sum(client, auth_header, monkeypatch) -> None:
     script = Script(client.app.state.llm, monkeypatch, '{"operation": "percent_of", "parameters": {"percent": 15, "amount": 78000}}', "Ето.")
     body = ask(client, auth_header, UNCLEAR)
-    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето."
+    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето.\n\n**Точната сметка:** 15% от 78 000,00 € = 11 700,00 €."
     assert len(script.prompts) == 2, "една допълнителна заявка към модела: четенето на числата"
     reading, answer = blob(script.prompts[0]), blob(script.prompts[1])
     # Четенето получава само указанието и съобщението: без системния промпт, инструментите и спомените.
@@ -633,7 +633,8 @@ def test_the_ready_lines_reach_the_model(client, auth_header, monkeypatch, messa
     """Without a queued reading the code reads the sum alone; with one the model is asked once."""
     script = Script(client.app.state.llm, monkeypatch, *([json_answer] if json_answer else []), "Ето.")
     body = ask(client, auth_header, message)
-    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето." and len(script.prompts) == (2 if json_answer else 1)
+    assert body["tools_used"] == ["calculate"] and len(script.prompts) == (2 if json_answer else 1)
+    assert body["reply"].startswith("Ето.\n\n**Точната сметка:** ") and lines[-1] in body["reply"], "числото стига до човека и когато моделът го пропусне"
     prompt = blob(script.prompts[-1])
     assert "Готова сметка" in prompt
     for line in lines:
@@ -722,7 +723,7 @@ def test_vat_direction_comes_from_the_words_and_the_code_only_computes(client, a
     ):
         script = Script(client.app.state.llm, monkeypatch, *([json_answer] if json_answer and plain_request(message) is None else []), "Ето.")
         body = ask(client, auth_header, message)
-        assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето.", message
+        assert body["tools_used"] == ["calculate"] and body["reply"] == f"Ето.\n\n**Точната сметка:** {total}.", message
         prompt = blob(script.prompts[-1])
         assert total in prompt and "833,33" not in prompt and "1 440,00" not in prompt, message
 

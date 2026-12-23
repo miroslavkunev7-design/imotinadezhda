@@ -74,7 +74,7 @@ from core.cognitive.subtasks import (
     worth_checking,
 )
 from core.domain.auto_import import analyze_listing, listing_context
-from core.domain.calc_intent import CalcRequest, ask_block, calc_gate, next_sum, plain_request, read_calc_request, ready_block
+from core.domain.calc_intent import CalcRequest, ask_block, calc_gate, next_sum, outcome_line, plain_request, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.llm import MATERIAL, cjk_wanted
@@ -82,7 +82,7 @@ from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, import_request, merge, params_prompt, read_parameters, remember_import
 from core.plain_params import loan_request, plain_reading, remember_loan
 from core.teachings import parse_teach_command, teachings_prompt
-from core.textmatch import evidence_numbers, stems, wrong_total
+from core.textmatch import evidence_numbers, says_number, stems, wrong_total
 from core.tools.registry import WEB_TOOLS
 
 log = logging.getLogger("onyx.turn")
@@ -163,6 +163,8 @@ class Turn:
     page_text: bool = False
     # Какво липсва за сметка, поискана в това съобщение (на български, за човека).
     missing: list[str] = field(default_factory=list)
+    # Готовите сметки на кода: резултатът и редът му. Липсва ли числото в отговора, редът се показва отдолу.
+    sums: list[tuple[float, str]] = field(default_factory=list)
     # Исканият вид на отговора: „с едно изречение“, „три идеи“, „без емоджи“ (core/cognitive/instructions).
     limits: Limits = field(default_factory=Limits)
     # Защо правилата на собственика спряха страница. Човекът го вижда в отговора.
@@ -799,6 +801,7 @@ class ChatEngine:
         emit({"status": "Смятам"})
         turn.tool_results.append(result)
         turn.blocks.append(ready_block(result["result"]))
+        turn.sums.append((float(result["result"]["total"]), outcome_line(result["result"])))
         # Две сметки в едно съобщение: „А при 2%?“ след тях не казва за коя е.
         two = (turn.params.get("sum") or {}).get("said") == turn.message
         turn.params["sum"] = {} if two else {"operation": asked.operation, "arguments": {key: str(value) for key, value in asked.arguments.items()}, "said": turn.message}
@@ -1214,6 +1217,8 @@ class ChatEngine:
         wrong = wrong_total(reply)
         if wrong:
             reply += f"\n\n**Проверка на сметката:** изброените суми правят общо {wrong[1]}, а не {wrong[0]}."
+        if reply and (exact := [line for total, line in turn.sums if not says_number(reply, total)]):
+            reply += f"\n\n**Точната сметка:** {'; '.join(exact)}."
         if turn.refused and reply and turn.refused not in reply:
             reply += f"\n\n{turn.refused}"
         turn.body = body

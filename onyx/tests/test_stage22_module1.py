@@ -32,6 +32,21 @@ def test_free_text_leads_to_what_the_person_means(client, auth_header, web, monk
     assert extra_calls(script)[0] == 0
 
 
+@pytest.mark.parametrize(
+    ("answer", "added"),
+    [
+        ("Капарото е 10 000 €, остават 95 000 €.", "\n\n**Точната сметка:** 100 000 - 10% = 90 000."),
+        ("Сметнах го.", "\n\n**Точната сметка:** 100 000 - 10% = 90 000."),
+        ("Остават 90 000 € след капарото.", ""),
+        ("Остават около 90 хил. €", ""),
+    ],
+)
+def test_the_exact_result_stands_in_the_answer_whatever_the_model_wrote(client, auth_header, web, monkeypatch, answer, added) -> None:
+    script = Script(client.app.state.llm, monkeypatch, answer)
+    assert ask(client, auth_header, "Цената е 100 000 евро, капарото 10%, колко остава?")["reply"] == answer + added
+    assert not web and extra_calls(script) == (0, 0)
+
+
 def test_a_decision_of_the_person_is_talked_over_not_searched() -> None:
     for message in (
         "Да сваля ли цената с 5 000 евро?",

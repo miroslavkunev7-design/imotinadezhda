@@ -769,7 +769,8 @@ def test_the_reviewers_sentences_through_the_chat(client, auth_header, fake_db, 
     for message in REVIEW_SENTENCES:
         body = ask(client, auth_header, message, session_id=session)
         # „Колко е 15% от 12 000 евро?“ е сметка сама по себе си, не цена на колата.
-        assert body["tools_used"] == (["calculate"] if "15%" in message else []) and body["reply"] == "Добре.", message
+        assert body["tools_used"] == (["calculate"] if "15%" in message else []) and body["reply"].startswith("Добре."), message
+        assert ("1 800,00 €" in body["reply"]) if "15%" in message else body["reply"] == "Добре.", message
         now = fake_db.get_session_params(UUID(session))
         assert now["import"] == stored["import"] and now["values"]["car"] == stored["values"]["car"], message
         assert stored_line(script, "Кола за внос") == "- Кола за внос: цена 12 000 долара, от САЩ."
