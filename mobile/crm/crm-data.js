@@ -1,11 +1,11 @@
 /* Imoti Nadezhda CRM — shared data layer.
-   Real data lives in Supabase (project hyvwfsmjbaynozceookv). Every CRM page loads this file,
+   Real data lives in Supabase (project db.169-58-15-6.sslip.io). Every CRM page loads this file,
    waits for ND.ready() (sign-in), loads its records with ND.load(kind) and writes changes with
    ND.sync(kind, array) / ND.put / ND.del. Row Level Security allows CRM staff only. */
 (function () {
   "use strict";
-  var URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-  var KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+  var URL = "https://db.169-58-15-6.sslip.io";
+  var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";
   var TABLE = {
     clients: "nd_clients", properties: "nd_properties", brokers: "nd_brokers", events: "nd_events",
     companies: "nd_companies", deals: "nd_deals", activities: "nd_activities", documents: "nd_documents", leads: "nd_leads", collected: "nd_collected", prefs: "nd_prefs", inquiries: "nd_inquiries", rentals: "nd_rentals", mail: "nd_mail", chats: "nd_chats", chatmsgs: "nd_chat_msgs", contracts: "nd_contracts"

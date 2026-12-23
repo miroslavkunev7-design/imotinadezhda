@@ -1,10 +1,10 @@
 // Gives the assistant chat a fresh access token of the user signed in to the CRM
-// (Supabase project hyvwfsmjbaynozceookv, same sign-in as /mobile/crm), so the
+// (Supabase project db.169-58-15-6.sslip.io, same sign-in as /mobile/crm), so the
 // assistant's tools (/api/tools) run with exactly this user's rights. Returns null when signed out.
 (function () {
   var KEY = 'nd-crm-auth';
-  var AUTH_URL = 'https://hyvwfsmjbaynozceookv.supabase.co/auth/v1';
-  var PUBLISHABLE = 'sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni';
+  var AUTH_URL = 'https://db.169-58-15-6.sslip.io/auth/v1';
+  var PUBLISHABLE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8';
   window.crmAgentToken = async function () {
     var s;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }

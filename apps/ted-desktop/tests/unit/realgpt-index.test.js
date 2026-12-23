@@ -881,7 +881,7 @@ describe('the connection belongs to the signed-in CRM user', () => {
 describe('the ChatGPT token goes only to api.openai.com', () => {
   it('assertApiUrl accepts only https://api.openai.com', () => {
     expect(assertApiUrl('https://api.openai.com/v1/models').hostname).toBe('api.openai.com');
-    for (const url of ['https://imotinadezhda.bg/api/tools', 'https://hyvwfsmjbaynozceookv.supabase.co/rest/v1/x',
+    for (const url of ['https://imotinadezhda.bg/api/tools', 'https://db.169-58-15-6.sslip.io/rest/v1/x',
       'https://auth.openai.com/oauth/token', 'http://api.openai.com/v1/models', 'https://api.openai.com:444/v1', 'x']) {
       expect(() => assertApiUrl(url)).toThrow(expect.objectContaining({ code: 'host' }));
     }

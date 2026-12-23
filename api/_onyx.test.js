@@ -32,7 +32,7 @@ async function fakeFetch(url, init) {
     const next = model.shift(); if (!next) throw new Error("няма подготвен отговор");
     return typeof next === "function" ? next(c.body, c) : next;
   }
-  if (u.hostname === "hyvwfsmjbaynozceookv.supabase.co") {
+  if (u.hostname === "db.169-58-15-6.sslip.io") {
     if (u.pathname === "/auth/v1/user") return h.authorization === "Bearer staff-token" ? json({ id: UID, email: "broker@example.test" }) : json({}, 401);
     if (u.pathname === "/rest/v1/rpc/nd_is_staff") return json(true);
     if (u.pathname.startsWith("/storage/v1/object/")) return json({ Key: "x" });
