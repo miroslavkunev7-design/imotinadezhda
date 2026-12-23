@@ -252,7 +252,7 @@ def test_the_steps_are_told_while_it_draws_and_stopping_kills_the_program(work: 
     events: list[dict[str, Any]] = []
 
     async def stopped() -> None:
-        listen(events.append)
+        listen(lambda text: events.append({"status": text}))
         task = asyncio.create_task(draw_image(work, None, "a garden", level=3))
         while not any("стъпка 2 от 4" in str(event) for event in events):
             await asyncio.sleep(0.05)
@@ -603,7 +603,7 @@ def test_what_happens_late_in_the_clip_is_seen(work: Settings) -> None:
 
 @needs_ffmpeg
 def test_silence_is_not_turned_into_words(work: Settings, monkeypatch) -> None:
-    monkeypatch.setattr("core.voice.stt.SpeechToText.transcribe_bytes", lambda *_args: {"text": "Абонирайте се"})
+    monkeypatch.setattr("core.voice.stt.SpeechToText.transcribe_file", lambda *_args: {"text": "Абонирайте се"})
     silent = _clip(work, "silent.mp4", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono")
     seen = analyze_video(work, silent, max_frames=2, vision_runner=_color_runner)
     assert seen["transcript"] == "" and "Във видеото не се чува говор." in seen["notes"]
@@ -616,7 +616,7 @@ def test_speech_that_cannot_be_read_is_said(work: Settings, monkeypatch) -> None
     def broken(*_args: Any) -> dict[str, str]:
         raise RuntimeError("model.bin not found")
 
-    monkeypatch.setattr("core.voice.stt.SpeechToText.transcribe_bytes", broken)
+    monkeypatch.setattr("core.voice.stt.SpeechToText.transcribe_file", broken)
     seen = analyze_video(work, _clip(work, "loud.mp4", "-f", "lavfi", "-i", "sine=frequency=300:r=16000"), max_frames=2, vision_runner=_color_runner)
     assert "Говорът във видеото не можа да се разчете." in seen["notes"]
 

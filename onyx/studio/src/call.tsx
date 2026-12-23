@@ -1,10 +1,16 @@
 import type { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Agent, api, errorText, send } from "./api";
+import { Agent, api, bulgarian, errorText, send } from "./api";
 import { Icon } from "./icons";
 import { Spinner } from "./ui";
 
 type Phase = "idle" | "connecting" | "connected";
+/** What the agent does right now, as it tells it itself. */
+type Doing = "" | "listening" | "thinking" | "speaking";
+
+export type CallStatus = { configured?: boolean; reachable?: boolean; ready?: boolean; reason?: string; worker?: { alive?: boolean } };
+
+const DOING: Record<Doing, string> = { "": "Агентът те слуша", listening: "Слушам те", thinking: "Мисля…", speaking: "Говоря. Можеш да ме прекъснеш." };
 
 export type Call = {
   phase: Phase;
@@ -12,6 +18,8 @@ export type Call = {
   agentPresent: boolean;
   waitingLong: boolean;
   muted: boolean;
+  doing: Doing;
+  heard: string;
   start: (agent: Agent) => Promise<void>;
   hangUp: () => Promise<void>;
   toggleMute: () => Promise<void>;
@@ -26,6 +34,8 @@ export function useCall(onError: (message: string) => void): Call {
   const [agentPresent, setAgentPresent] = useState(false);
   const [waitingLong, setWaitingLong] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [doing, setDoing] = useState<Doing>("");
+  const [heard, setHeard] = useState("");
 
   const reset = useCallback(() => {
     attempt.current += 1;
@@ -35,6 +45,8 @@ export function useCall(onError: (message: string) => void): Call {
     setAgentPresent(false);
     setWaitingLong(false);
     setMuted(false);
+    setDoing("");
+    setHeard("");
   }, []);
 
   useEffect(() => {
@@ -61,9 +73,8 @@ export function useCall(onError: (message: string) => void): Call {
       let room: Room | null = null;
       let connected = false;
       try {
-        const status = await api<{ configured?: boolean; reachable?: boolean }>("/api/voice/livekit/status");
-        if (status.configured === false) throw new Error("Сървърът за разговори още не е настроен.");
-        if (!status.reachable) throw new Error("Сървърът за разговори не отговаря. Опитай след малко или ползвай микрофона.");
+        const status = await api<CallStatus>("/api/voice/livekit/status");
+        if (!status.ready) throw new Error(`${bulgarian(status.reason, "Разговорите на живо не са готови.")} Засега ползвай микрофона в чата.`);
         const issued = await send<{ token: string; url: string }>("/api/voice/livekit/token", "POST", { agent_id: target.id });
         if (givenUp()) return;
         const { Room: LiveRoom, RoomEvent, Track } = await import("livekit-client");
@@ -77,6 +88,12 @@ export function useCall(onError: (message: string) => void): Call {
           })
           .on(RoomEvent.ParticipantConnected, () => setAgentPresent(true))
           .on(RoomEvent.ParticipantDisconnected, () => setAgentPresent((room?.remoteParticipants.size || 0) > 0))
+          .on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
+            if (topic !== "onyx") return;
+            const said = readState(payload);
+            if (said.state) setDoing(said.state);
+            if (said.heard) setHeard(said.heard);
+          })
           .on(RoomEvent.TrackSubscribed, (track) => {
             if (track.kind !== Track.Kind.Audio) return;
             const element = track.attach();
@@ -126,7 +143,16 @@ export function useCall(onError: (message: string) => void): Call {
     }
   }, [muted, onError]);
 
-  return { phase, agent, agentPresent, waitingLong, muted, start, hangUp, toggleMute };
+  return { phase, agent, agentPresent, waitingLong, muted, doing, heard, start, hangUp, toggleMute };
+}
+
+function readState(payload: Uint8Array): { state?: Doing; heard?: string } {
+  try {
+    const data = JSON.parse(new TextDecoder().decode(payload)) as { state?: string; heard?: string };
+    return { state: data.state && data.state in DOING ? (data.state as Doing) : undefined, heard: typeof data.heard === "string" ? data.heard : undefined };
+  } catch {
+    return {};
+  }
 }
 
 export function CallBar({ call }: { call: Call }) {
@@ -137,7 +163,7 @@ export function CallBar({ call }: { call: Call }) {
       : call.agentPresent
         ? call.muted
           ? "Микрофонът е спрян"
-          : "Агентът те слуша"
+          : DOING[call.doing]
         : call.waitingLong
           ? "Връзката е готова, но агентът още не се е включил. Можеш да ползваш и микрофона в чата."
           : "Чакам агента да се включи…";
@@ -146,6 +172,7 @@ export function CallBar({ call }: { call: Call }) {
       <div className="min-w-0 flex-1 basis-52" role="status">
         <p className="truncate font-medium">Разговор с {call.agent.name}</p>
         <p className="text-xs text-slate-300">{call.phase === "connecting" ? <Spinner label={detail} /> : detail}</p>
+        {call.heard ? <p className="truncate text-xs text-slate-400">Чух: „{call.heard}“</p> : null}
       </div>
       {call.phase === "connected" ? (
         <button type="button" aria-pressed={call.muted} onClick={() => void call.toggleMute()} className="btn-soft">

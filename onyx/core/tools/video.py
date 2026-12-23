@@ -21,6 +21,8 @@ from core.tools.vision import FRAME_SIDE, VisionError, prepare_image, ready_mode
 
 log = logging.getLogger("onyx.video")
 
+log = logging.getLogger("onyx.video")
+
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mov", ".mkv", ".avi"}
 # Само истински видео файлове: списък за възпроизвеждане, преименуван на mp4, би чел чужди файлове и адреси.
 CONTAINERS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi"
@@ -219,7 +221,7 @@ def _look(
     return sorted(scenes, key=lambda row: row["t"]), ""
 
 
-def _speech(settings: Settings, source: Path, sound: bool, transcriber: Callable[[Path], str] | None) -> tuple[str, str]:
+def _speech(settings: Settings, source: Path, sound: bool, transcriber: Callable[[Path], str] | None, stt: Any | None = None) -> tuple[str, str]:
     """What is said in the clip, or why there is nothing to read."""
     if not sound:
         return "", "Видеото е без звук."
@@ -233,6 +235,8 @@ def _speech(settings: Settings, source: Path, sound: bool, transcriber: Callable
             log.warning("speech in the clip was not read: %s", exc)
             return "", "Говорът във видеото не можа да се разчете."
         return text, "" if text else "Във видеото не се чува говор."
+    from core.voice.stt import SpeechToText, VoiceError
+
     with tempfile.TemporaryDirectory(prefix="onyx-video-audio-") as folder:
         wav = Path(folder) / "audio.wav"
         command = [
@@ -247,9 +251,10 @@ def _speech(settings: Settings, source: Path, sound: bool, transcriber: Callable
             if loudest and float(loudest[1]) < QUIET_DB:
                 # В тишината програмата за реч чува думи, които никой не е казал.
                 return "", "Във видеото не се чува говор."
-            from core.voice.stt import SpeechToText
-
-            text = str(SpeechToText(settings).transcribe_bytes("clip.wav", wav.read_bytes()).get("text") or "").strip()
+            # Общото разпознаване на сървъра, за да не се зарежда втори път същият модел.
+            text = str((stt or SpeechToText(settings)).transcribe_file(wav).get("text") or "").strip()
+        except VoiceError as exc:
+            return "", f"Говорът във видеото не е прочетен: {exc}."
         except Exception as exc:  # noqa: BLE001 - кадрите остават полезни и без говора
             log.warning("speech in the clip was not read: %s", exc)
             return "", "Говорът във видеото не можа да се разчете."
@@ -267,6 +272,7 @@ def analyze_video(
     frame_runner: Callable[..., Any] | None = None,
     extractor: Callable[..., Any] | None = None,
     transcriber: Callable[[Path], str] | None = None,
+    stt: Any | None = None,
     available_models: list[str] | None = None,
 ) -> dict[str, Any]:
     source = resolve_video(settings, path)
@@ -296,7 +302,7 @@ def analyze_video(
         row["index"] = index
     if stopped:
         notes.append(f"{stopped} Разгледани са {len(scenes)} от {len(rows)}.")
-    transcript, silence = _speech(settings, source, bool(meta["sound"]), transcriber) if transcribe else ("", "")
+    transcript, silence = _speech(settings, source, bool(meta["sound"]), transcriber, stt) if transcribe else ("", "")
     if silence:
         notes.append(silence)
     return {

@@ -374,7 +374,7 @@ def test_opening_a_chat_reads_the_rules_with_the_model_of_the_level(studio, serv
 
 def test_prompt_of_the_tools_is_shorter_and_keeps_every_tool(settings) -> None:
     text = ToolRegistry(settings).tools_prompt()
-    assert len(text) < 10_500
+    assert len(text) < 12_000
     assert not re.search(r"Module \d|#\d|ollama|coder|\bmodel\b|локал", text, re.IGNORECASE)
     for name in ("web_search", "translate_document_pdf", "calculate", "calculate_car_import", "generate_image", "codex", "create_automation"):
         assert f"- {name}(" in text or name == "web_search"

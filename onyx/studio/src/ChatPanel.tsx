@@ -11,6 +11,7 @@ import { count, dayWords } from "./format";
 import { Icon } from "./icons";
 import { LevelButton } from "./LevelMenu";
 import { loadProjects, useProjects } from "./projects";
+import { attachmentRequests } from "./language";
 import { useSessions } from "./sessions";
 import { ErrorNote, Loading, Spinner, useMedia } from "./ui";
 import CanvasEditor, { type DraftFocus } from "./CanvasEditor";
@@ -150,9 +151,9 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
     return quick;
   }
 
-  function submit(event?: FormEvent) {
+  function submit(event?: FormEvent, ready = "") {
     event?.preventDefault();
-    const text = chat.draft.trim();
+    const text = ready || chat.draft.trim();
     if (!canSend) return;
     if (chat.look) ask(lookMessage(chat.look, text));
     else ask(chat.attachment ? `${text || "Прегледай този файл."}\n\nФайл: ${chat.attachment}` : text);
@@ -391,6 +392,15 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                 >
                   <Icon name="close" className="h-4 w-4" />
                 </button>
+              </div>
+            ) : null}
+            {chat.attachment && !chat.draft.trim() && attachmentRequests(chat.attachment).length ? (
+              <div className="scroll-row" aria-label="Какво да направя с файла">
+                {attachmentRequests(chat.attachment).map((item) => (
+                  <button key={item.text} type="button" disabled={chat.busy || !canSend} onClick={() => submit(undefined, item.text)} className="btn-soft">
+                    {item.label}
+                  </button>
+                ))}
               </div>
             ) : null}
 

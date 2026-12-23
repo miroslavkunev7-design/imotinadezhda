@@ -104,6 +104,8 @@ class Settings(BaseSettings):
     onyx_voice_dir: Path = Path("/opt/onyx/models/voice")
     onyx_ffmpeg_bin: str = "ffmpeg"
     onyx_whisper_model: str = "small"
+    # По-точен модел само за качени записи. Празно: същият като за микрофона.
+    onyx_whisper_file_model: str = ""
     onyx_whisper_compute: str = "int8"
     onyx_whisper_threads: int = 8
     onyx_whisper_language: str = "bg"

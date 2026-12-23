@@ -9,6 +9,9 @@ from typing import Any
 from core.config import Settings
 
 
+READ_CHARS = 20000
+
+
 class DocumentError(RuntimeError):
     pass
 
@@ -38,6 +41,13 @@ def _safe_output_name(filename: str) -> str:
     return safe_name
 
 
+def _bounded(text: str) -> dict[str, Any]:
+    """The start of a long document, and the honest word that it is only the start."""
+    if len(text) <= READ_CHARS:
+        return {"text": text}
+    return {"text": text[:READ_CHARS], "cut": True, "note": f"Прочетени са първите {READ_CHARS} от {len(text)} знака."}
+
+
 def read_document(settings: Settings, path: str) -> dict[str, Any]:
     paths = workspace_paths(settings)
     paths["root"].mkdir(parents=True, exist_ok=True)
@@ -63,13 +73,13 @@ def read_document(settings: Settings, path: str) -> dict[str, Any]:
 
         reader = PdfReader(str(target))
         text = "\n".join((page.extract_text() or "") for page in reader.pages)
-        return {"path": str(target), "type": "pdf", "pages": len(reader.pages), "text": text[:20000]}
+        return {"path": str(target), "type": "pdf", "pages": len(reader.pages), **_bounded(text)}
     if suffix == ".docx":
         from docx import Document
 
         document = Document(str(target))
         text = "\n".join(paragraph.text for paragraph in document.paragraphs)
-        return {"path": str(target), "type": "docx", "text": text[:20000]}
+        return {"path": str(target), "type": "docx", **_bounded(text)}
     raise DocumentError("поддържат се PDF, DOCX, XLSX и CSV")
 
 
@@ -85,7 +95,9 @@ def write_report(
     paths["outputs"].mkdir(parents=True, exist_ok=True)
     target = resolve_inside(paths["outputs"], _safe_output_name(filename))
     kind_l = (kind or "").lower()
-    rows = rows or [["колона", "стойност"], ["пример", "1"]]
+    if not rows and kind_l in {"xlsx", "excel", "csv"}:
+        raise DocumentError("няма редове за таблицата. Кажи ми какви данни да запиша в нея")
+    rows = rows or []
     paragraphs = paragraphs or [title]
 
     if kind_l in {"xlsx", "excel"}:

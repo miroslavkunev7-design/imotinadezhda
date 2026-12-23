@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Agent, api, convertFile, downloadFile, forAgent, uploadFile } from "./api";
 import { Icon } from "./icons";
+import { LanguageActions, RunningJobs } from "./language";
 import { Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, Tag, useAction, useLoad } from "./ui";
 
 type Entry = { name: string; type: "dir" | "file" };
@@ -106,6 +107,7 @@ export default function FilesPanel({ agent }: { agent: Agent }) {
           <span className="truncate">Назад от {path}</span>
         </button>
       ) : null}
+      <RunningJobs agentId={agent.id} />
       <ErrorNote message={error} onClose={() => setError("")} />
       <ErrorNote message={list.error} onRetry={() => void list.reload()} />
       {!list.data && list.loading ? <Loading /> : null}
@@ -172,6 +174,19 @@ export default function FilesPanel({ agent }: { agent: Agent }) {
                     </button>
                   ))}
                 </div>
+              ) : null}
+              {item.type === "file" ? (
+                <LanguageActions
+                  path={join(item.name)}
+                  agentId={agent.id}
+                  onReady={() => {
+                    if (path === "outputs") void list.reload();
+                    else {
+                      list.setData(null);
+                      setPath("outputs");
+                    }
+                  }}
+                />
               ) : null}
             </li>
           );

@@ -210,7 +210,7 @@ Stage 7 добавя локален STT/TTS и обаждания през со�
 | `onyx/core/voice/stt.py` | ffmpeg → 16 kHz mono WAV, faster-whisper `language=bg` |
 | `onyx/core/voice/tts.py` | чисти Markdown и синтезира WAV с Piper / espeak fallback |
 | `onyx/core/voice/livekit.py` | JWT token и status към локалния LiveKit |
-| `onyx/core/voice/livekit_agent.py` | worker: Whisper → агент → Piper |
+| `onyx/core/voice/livekit_agent.py` | worker: влиза в стаята на обадилия се, слуша, пита агента и отговаря с неговия глас |
 | `onyx/livekit.yaml` | signal 7880, RTC TCP 7881, UDP 50000-50100 |
 | `onyx/scripts/stage7-setup.sh` | ffmpeg, модели, LiveKit, UFW, Studio rebuild |
 | `onyx/scripts/stage7-verify.sh` | TTS, token, status, `RESULT: PASS` |
@@ -227,6 +227,23 @@ sudo bash onyx/scripts/stage7-verify.sh
 Whisper default е `small` (`medium` или `large-v3-turbo` през `ONYX_WHISPER_MODEL`). Моделите стоят в `/opt/onyx/models/voice/`. Браузърът ще поиска разрешение за микрофон.
 
 Не сливай Stage 7 и не пускай Stage 8 преди преглед от Миро.
+
+### Глас и превод, доработка (етап 22, модул 7)
+
+Нужното за сървъра се слага с `sudo bash onyx/scripts/stage22-voice.sh`. Скриптът може да се пуска повторно, поправя старата стойност `ONYX_PIPER_BIN=piper` и накрая казва кое е готово и кое не.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/voice/ears.py`, `call.py`, `sentences.py` | разговорът на живо: къде започва и свършва речта, прекъсване, отговор изречение по изречение |
+| `onyx/core/tools/transcribe.py` | препис на аудио и видео с часове, записан като Word |
+| `onyx/core/tools/translator.py`, `translation_checks.py` | превод на парчета с проверка на числа, дати и имена |
+| `onyx/core/tools/document_blocks.py`, `translate_files.py` | четене на документа и превод в същия формат |
+| `onyx/core/glossary.py` | думи, които агентът превежда винаги еднакво |
+| `onyx/core/jobs.py` | дълги преводи и преписи на заден план, една работа наведнъж |
+| `onyx/core/language_api.py` | `/api/language/*` и готовността на разговорите |
+| `onyx/core/migrations/019_language_jobs.sql` | таблиците за двете |
+
+Моделът за реч се чете само от `ONYX_VOICE_DIR/whisper/<име>`. Ако го няма, Onyx го казва и не го тегли сам. `ONYX_WHISPER_FILE_MODEL` позволява по-точен модел само за файлове.
 
 ## Stage 8 — нощна консолидация, backup и watchdog (Onyx 7.3)
 

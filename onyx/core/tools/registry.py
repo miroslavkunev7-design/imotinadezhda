@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from core.config import Settings
+from core.language import LANGUAGE_TOOLS, LanguageTools, own_words_only
 from core.naming import public_fields
 from core.progress import in_thread
 from core.textmatch import web_data
@@ -25,9 +26,8 @@ from core.tools.ocr import READ_SECONDS, extract_ocr
 from core.tools.screen_vision import understand_screen
 from core.tools.video import VIDEO_SECONDS, analyze_video, tell_story
 from core.tools.vision import analyze_image
-from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pdf
 from core.tools.presentations import generate_presentation
-from core.tools.translate_edit import edit_text, translate_document, translate_text
+from core.tools.translate_edit import edit_text
 from core.tools.web_browse import web_browse
 from core.tools.web_file import is_pdf_link
 from core.tools.web_search import web_search
@@ -104,17 +104,21 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "translate_text": {
         "name": "translate_text",
-        "description": "Локален превод чрез Ollama между BG/EN/DE/FR/ES и други.",
-        "timeout_seconds": 120,
+        "description": "Превод на text, или на файл document_path в същия формат (Word, Excel, PowerPoint, CSV, TXT). "
+        "target_lang е bg, en, de, fr, es, it, ro, tr, el, ru, uk, nl, sr, mk, pl или pt. source_lang се познава сам. "
+        "context: за какво и за кого е текстът. glossary: {термин: превод}.",
+        "timeout_seconds": 900,
         "parameters": {
             "type": "object",
-            "required": ["text", "source_lang", "target_lang"],
+            "required": ["target_lang"],
             "properties": {
                 "text": {"type": "string"},
-                "source_lang": {"type": "string"},
                 "target_lang": {"type": "string"},
                 "document_path": {"type": "string"},
-                "model": {"type": "string"},
+                "source_lang": {"type": "string"},
+                "context": {"type": "string"},
+                "glossary": {"type": "object"},
+                "output_name": {"type": "string"},
             },
         },
     },
@@ -261,7 +265,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "translate_document_pdf": {
         "name": "translate_document_pdf",
-        "description": "Локален превод на PDF/DOCX/TXT към български A4 PDF. Ползвай при превод на документ.",
+        "description": "Превод на документ (PDF, Word, TXT, снимка или скан) в подреден PDF, по подразбиране на български. "
+        "Ползвай при превод на документ. Език на оригинала се познава сам.",
         "timeout_seconds": 900,
         "parameters": {
             "type": "object",
@@ -271,6 +276,9 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "target_language": {"type": "string"},
                 "with_letterhead": {"type": "boolean"},
                 "output_name": {"type": "string"},
+                "source_lang": {"type": "string"},
+                "context": {"type": "string"},
+                "glossary": {"type": "object"},
             },
         },
     },
@@ -284,6 +292,17 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "with_letterhead": {"type": "boolean"},
                 "artifact_stem": {"type": "string"},
             },
+        },
+    },
+    "transcribe_audio": {
+        "name": "transcribe_audio",
+        "description": "Преписва говора от качен звуков запис (mp3, m4a, wav, ogg, opus, webm, amr …) като текст с времена "
+        "и го записва в Word. language е по желание, auto го познава сам.",
+        "timeout_seconds": 1500,
+        "parameters": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {"path": {"type": "string"}, "language": {"type": "string"}},
         },
     },
     "render_visual_card": {
@@ -733,6 +752,8 @@ class ToolRegistry:
         self.plugins = plugins
         self.connectors = connectors
         self.sync = sync
+        # Превод, преписване и шапка (core/language). App му дава разпознаването на реч, термините и дългите задачи.
+        self.language = LanguageTools(llm)
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
         # Routines write to the log from threads of their own.
@@ -797,6 +818,7 @@ class ToolRegistry:
     ) -> dict[str, Any]:
         tool = (name or "").strip()
         args = arguments if isinstance(arguments, dict) else {}
+        args = own_words_only(tool, args)
         agent = str(agent_id) if agent_id else None
         if tool not in TOOL_SCHEMAS:
             result = {"ok": False, "error": f"непознат инструмент: {tool}"}
@@ -928,47 +950,8 @@ class ToolRegistry:
                 merge_path=args.get("merge_path"),
                 output_name=args.get("output_name"),
             )
-        if name == "translate_document_pdf":
-            if self.llm is None:
-                raise RuntimeError("липсва локален LLM за превод")
-            return await translate_document_pdf(
-                settings,
-                self.llm,
-                path=str(args.get("path") or ""),
-                target_language=str(args.get("target_language") or "bg"),
-                with_letterhead=bool(args.get("with_letterhead") or False),
-                output_name=args.get("output_name"),
-                model=str(args.get("model") or self.settings.onyx_core_model),
-            )
-        if name == "apply_letterhead_pdf":
-            flag = args.get("with_letterhead")
-            return await asyncio.to_thread(
-                apply_letterhead_pdf,
-                settings,
-                with_letterhead=True if flag is None else bool(flag),
-                artifact_stem=args.get("artifact_stem"),
-            )
-        if name == "translate_text":
-            if self.llm is None:
-                raise RuntimeError("липсва локален LLM за превод")
-            model = str(args.get("model") or self.settings.onyx_core_model)
-            if args.get("document_path"):
-                return await translate_document(
-                    settings,
-                    self.llm,
-                    path=str(args.get("document_path")),
-                    source_lang=str(args.get("source_lang") or "bg"),
-                    target_lang=str(args.get("target_lang") or "en"),
-                    model=model,
-                    output_name=args.get("output_name"),
-                )
-            return await translate_text(
-                self.llm,
-                text=str(args.get("text") or ""),
-                source_lang=str(args.get("source_lang") or "bg"),
-                target_lang=str(args.get("target_lang") or "en"),
-                model=model,
-            )
+        if name in LANGUAGE_TOOLS:
+            return await self.language.run(name, args, settings, call.agent_id, call.conversation_id)
         if name == "edit_text":
             if self.llm is None:
                 raise RuntimeError("липсва локален LLM за редакция")
@@ -1028,6 +1011,7 @@ class ToolRegistry:
                 transcribe=True if args.get("transcribe") is None else bool(args.get("transcribe")),
                 vision_runner=self.vision_runner,
                 extractor=self.video_extractor,
+                stt=self.language.stt,
             )
             return await tell_story(self.llm, settings.onyx_core_model, seen, args.get("prompt"))
         if name == "understand_screen":

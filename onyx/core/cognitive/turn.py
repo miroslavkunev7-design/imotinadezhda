@@ -79,9 +79,11 @@ from core.domain.calc_intent import ask_block, calc_gate, read_calc_request, rea
 from core.domain.import_intent import import_arguments, listing_facts, names_a_car_and_a_number
 from core.domain.property_auctions import auction_prompt, property_context, remind_due_auctions
 from core.effort import Choice, EffortLevel, fast_model, get_level, is_strict, level_id, pick_level, set_current, working_at
+from core.language import begin_turn
+from core.language_chat import answer_language
 from core.llm import MATERIAL, cjk_wanted
 from core.naming import PUBLIC_MODEL, about_models, own_name, public_fields
-from core.progress import listen, spoken
+from core.progress import spoken
 from core.reasoning import Reviewer, logic_block
 from core.params import PARAMS_PREFIX, accepted_changes, direct_import, gate as params_gate, import_request, merge, params_prompt, read_parameters, remember_import
 from core.memory.history_search import past_prompt, refers_to_past
@@ -393,6 +395,7 @@ class ChatEngine:
         note = f"\n\n{DATA_MARK}\n{data[:TOOL_CHARS]}" if data else ""
         turn.history = [{"role": "user", "content": f"{prompt}{note}"}]
         with working_at(turn.level):
+            begin_turn(prompt, lambda _text: None)
             await self._compose(turn, lambda _event: None)
             await self._learn(turn, lambda _event: None)
         return turn.reply
@@ -426,7 +429,7 @@ class ChatEngine:
                 emit({"session_id": key})
                 # Всичко в тази задача, също инструментите и проучването, работи на избраното ниво.
                 set_current(turn.level)
-                listen(emit)
+                begin_turn(turn.message, lambda text: emit({"status": text}))
                 self._warm = ("", 0.0)
                 if before and not before.answered.is_set():
                     # Въпрос от друг екран чака предишният отговор да се запише, за да не се разместят в разговора.
@@ -466,12 +469,14 @@ class ChatEngine:
             or self.surfaces.blocked(turn)
             or await self.surfaces.command(turn, emit)
             or await self._module6_command(turn, emit)
+            or await answer_language(self, turn, emit)
             or await self._natural_surface(turn, emit)
         ):
-            emit({"token": turn.reply})
+            # „replace“, защото дълъг превод вече е показан на части.
+            emit({"replace" if turn.result.get("route") == "language" else "token": turn.reply})
             extra = {
                 key: turn.result[key]
-                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas", "vision", "file")
+                for key in ("teaching", "teachings", "badge", "visual_card", "surface", "canvas", "vision", "file", "tools_used")
                 if key in turn.result
             }
             if extra:
@@ -1498,6 +1503,9 @@ def _file_from_tool(payload: dict[str, Any]) -> dict[str, Any] | None:
     summary = payload.get("summary") or nested.get("summary")
     if summary:
         event["summary"] = str(summary)
+    if payload.get("job_id"):
+        # Файлът още се прави на заден план (core/jobs) и картата показва докъде е стигнал.
+        event["job_id"] = str(payload["job_id"])
     if payload.get("slide_count") is not None:
         event["slide_count"] = payload["slide_count"]
     preview = payload.get("preview")

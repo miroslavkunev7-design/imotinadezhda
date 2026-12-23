@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Agent, api, bulgarian, forAgent, send } from "./api";
 import { Approval, loadApprovals, useApprovals } from "./approvals";
 import { speak, stopSpeech, unlockAudio, useSpeech } from "./audio";
+import type { CallStatus } from "./call";
 import { categoryLabel, count, describeParam, formatDateTime, RISKS, skillLabel, toolHint, toolLabel, withToolLabels } from "./format";
 import { Icon } from "./icons";
+import { TermsPanel } from "./language";
 import { Confirm, Empty, ErrorNote, Labeled, Loading, Panel, PanelHead, Spinner, Tag, Toggle, useAction, useLoad } from "./ui";
 
 type Settings = { skills?: string[]; notifications_enabled?: boolean; piper_voice?: string };
@@ -379,11 +381,13 @@ export function VoicePanel({ agent, onCall, callBusy }: { agent: Agent; onCall: 
     return { voices: voices.voices || [], current: settings.piper_voice || "" };
   }, [agent]);
   const voices = useLoad(loadVoices);
-  const loadServer = useCallback(() => api<{ configured?: boolean; reachable?: boolean }>("/api/voice/livekit/status"), []);
+  const loadServer = useCallback(() => api<CallStatus & { tts?: { ready?: boolean; fallback?: boolean } }>("/api/voice/livekit/status"), []);
   const server = useLoad(loadServer);
   const known = voices.data?.voices || [];
   const current = voices.data?.current || known[0]?.id || "";
-  const options = !current || known.some((voice) => voice.id === current) ? known : [{ id: current, label: current }, ...known];
+  // A voice that was chosen and later removed from the server keeps its place, but it is not offered as working.
+  const absent = known.length > 0 && Boolean(current) && !known.some((voice) => voice.id === current);
+  const options = absent ? [{ id: current, label: "Избраният преди глас вече липсва" }, ...known] : known;
 
   return (
     <Panel>
@@ -433,29 +437,38 @@ export function VoicePanel({ agent, onCall, callBusy }: { agent: Agent; onCall: 
               </button>
             </>
           ) : (
-            <p className="hint">На сървъра още няма инсталирани гласове.</p>
+            <p className="hint">На сървъра още няма инсталиран български глас.</p>
           )
+        ) : null}
+        {server.data?.tts?.ready && server.data.tts.fallback ? (
+          <p className="hint">Избраният глас не може да се пусне в момента. Чува се резервният, по-машинен глас.</p>
         ) : null}
       </section>
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-medium">Разговор на живо</h3>
           {server.data ? (
-            server.data.configured === false ? (
-              <Tag tone="warn">не е настроен</Tag>
-            ) : server.data.reachable ? (
+            server.data.ready ? (
               <Tag tone="good">готов</Tag>
+            ) : server.data.configured === false ? (
+              <Tag tone="warn">не е настроен</Tag>
             ) : (
-              <Tag tone="bad">сървърът не отговаря</Tag>
+              <Tag tone="bad">не е готов</Tag>
             )
           ) : null}
         </div>
+        {server.data && !server.data.ready ? (
+          <p className="hint">{bulgarian(server.data.reason, "Разговорите на живо не са готови.")} Гласовите съобщения в чата са отделно от тях.</p>
+        ) : (
+          <p className="hint">Говориш свободно, а агентът ти отговаря с глас. Можеш да го прекъснеш, докато говори.</p>
+        )}
         <ErrorNote message={server.error} onRetry={() => void server.reload()} />
-        <button type="button" onClick={onCall} disabled={callBusy || !server.data?.reachable} className="btn-primary">
+        <button type="button" onClick={onCall} disabled={callBusy || !server.data?.ready} className="btn-primary">
           <Icon name="phone" />
           Обади се
         </button>
       </section>
+      <TermsPanel agent={agent} />
     </Panel>
   );
 }
