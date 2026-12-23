@@ -1,0 +1,29 @@
+{
+  "id": "bg-checks",
+  "name": "Проверка на номера",
+  "description": "Проверява дали IBAN, ЕГН, ЛНЧ и ЕИК са изписани вярно, по контролните им цифри.",
+  "kind": "python",
+  "version": "1.0.0",
+  "entry": "plugin.py",
+  "network": false,
+  "tools": [
+    {
+      "name": "check_iban",
+      "label": "Проверка на IBAN",
+      "description": "Казва дали банкова сметка е изписана вярно",
+      "parameters": {"type": "object", "required": ["iban"], "properties": {"iban": {"type": "string", "label": "IBAN"}}}
+    },
+    {
+      "name": "check_egn",
+      "label": "Проверка на ЕГН",
+      "description": "Казва дали ЕГН или ЛНЧ е изписано вярно",
+      "parameters": {"type": "object", "required": ["egn"], "properties": {"egn": {"type": "string", "label": "ЕГН или ЛНЧ"}}}
+    },
+    {
+      "name": "check_eik",
+      "label": "Проверка на ЕИК",
+      "description": "Казва дали ЕИК (БУЛСТАТ) на фирма е изписан вярно",
+      "parameters": {"type": "object", "required": ["eik"], "properties": {"eik": {"type": "string", "label": "ЕИК / БУЛСТАТ"}}}
+    }
+  ]
+}

@@ -6,6 +6,9 @@ export type Approval = {
   tool_name: string;
   reason?: string | null;
   arguments?: Record<string, unknown> | null;
+  /** For what goes outside or to a plugin the server says it in words: the action and its content. */
+  title?: string;
+  details?: Array<{ label: string; text: string }>;
   status: string;
   created_at?: string;
 };

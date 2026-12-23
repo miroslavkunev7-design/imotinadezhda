@@ -843,3 +843,15 @@ def test_spoken_question_is_answered_at_the_chosen_level(studio, auth_header, se
         body = studio.post(f"/api/voice/converse?effort={level}", headers=auth_header, files=sound).json()
         assert body["effort"]["id"] == level and body["reply"]
     assert [item["model"] for item in server.talks] == ["onyx:basic", "onyx:ultra"]
+
+
+def test_ultracode_tries_its_own_code_until_the_owner_decides_otherwise(studio, auth_header, server, monkeypatch) -> None:
+    ran = sandbox(monkeypatch)
+    server.answers, server.coder = [FIXED], [FIXED]
+    ask = "Напиши функция, която събира две числа."
+    assert "пуснах го в изолирана среда" in shown(events(studio, auth_header, ask, effort="ultracode")) and len(ran) == 1
+    for policy in ("needs_approval", "blocked"):
+        studio.app.state.permissions.set_policy("code_sandbox", policy)
+        server.answers = [FIXED]
+        assert "пуснах го" not in shown(events(studio, auth_header, ask, effort="ultracode"))
+    assert len(ran) == 1, "изричната забрана важи и тук"

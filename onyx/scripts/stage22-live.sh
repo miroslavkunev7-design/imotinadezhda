@@ -172,6 +172,10 @@ deploy() {
   part "среда за код" bash "${SCRIPT_DIR}/stage22-code.sh"
   part "рисуване, снимки и видео" bash "${SCRIPT_DIR}/stage22-media.sh"
   part "търсене и браузър" bash "${SCRIPT_DIR}/stage22-research.sh"
+  part "документи и файлове" bash "${SCRIPT_DIR}/stage22-docs.sh"
+  part "карта и приложения на екрана" bash "${SCRIPT_DIR}/stage22-ui.sh"
+  part "разширения и свързани приложения" bash "${SCRIPT_DIR}/stage22-integ.sh"
+  part "глас и разговори" bash "${SCRIPT_DIR}/stage22-voice.sh"
   systemctl restart onyx-core
   log "версия: $(git -C "${ONYX_SRC}" rev-parse --short HEAD 2>/dev/null || echo ?)"
   if ((${#NOT_READY[@]})); then

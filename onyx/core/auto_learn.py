@@ -621,7 +621,9 @@ def learned_prompt(rows: list[dict[str, Any]]) -> str:
     for row in rows:
         age = "ОСТАРЯЛО, кажи че трябва нова проверка" if is_stale(row) else "проверено"
         date = describe_day(row.get("verified_at") or row.get("updated_at"))
-        lines.append(f"- {row.get('topic') or row['topic_key']} ({host_of(row['source_url'])}, {age} на {date}): {row['summary']}")
+        # Синхронизираното е от поща или календар на самия човек и се назовава с името на приложението.
+        source = row.get("source_title") if row.get("origin") == "sync" else host_of(row["source_url"])
+        lines.append(f"- {row.get('topic') or row['topic_key']} ({source}, {age} на {date}): {row['summary']}")
         lines += [f"  • {_told(fact)}" for fact in as_list(row.get("facts_json"))[:5]]
     return "\n".join(lines)
 

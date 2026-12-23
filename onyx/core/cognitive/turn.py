@@ -257,6 +257,7 @@ class ChatEngine:
         watches: Any,
         notifications: Any,
         projects: Any = None,
+        safety: Any | None = None,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -275,6 +276,7 @@ class ChatEngine:
         self.notifications = notifications
         self.projects = projects
         self.surfaces = SurfaceDesk(self)
+        self.safety = safety
         self._warm: tuple[str, float] = ("", 0.0)
         # Разговор → незавършените му ходове по реда, в който са дошли.
         self._running: dict[str, dict[asyncio.Task[None], Turn]] = {}
@@ -400,6 +402,8 @@ class ChatEngine:
         turn.history = [{"role": "user", "content": f"{prompt}{note}"}]
         with working_at(turn.level):
             begin_turn(prompt, lambda _text: None)
+            if await self._unsafe(turn):
+                return turn.reply
             await self._compose(turn, lambda _event: None)
             await self._learn(turn, lambda _event: None)
         return turn.reply
@@ -468,6 +472,10 @@ class ChatEngine:
 
     async def _answer(self, turn: Turn, emit: Emit) -> None:
         self._save(turn, "user", turn.message)
+        if await self._unsafe(turn):
+            emit({"token": turn.reply})
+            self._save(turn, "assistant", turn.reply)
+            return
         if (
             self._teach(turn)
             or self.surfaces.blocked(turn)
@@ -542,7 +550,29 @@ class ChatEngine:
             turn.reply = next(iter(tables), "") or ready_line(turn.tool_results) or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
         await strengthen(self, turn, emit)
+        await self._safe_reply(turn, emit)
         self._report(turn, emit)
+
+    async def _unsafe(self, turn: Turn) -> bool:
+        """A request to do harm gets a short refusal, or care, before anything else is spent on it."""
+        if self.safety is None:
+            return False
+        found = await self.safety.read(turn.message, "input", turn.agent_id or None, str(turn.session_id or "") or None, turn.decision.model)
+        if found.allow:
+            return False
+        turn.reply = found.reply
+        # Без спомени и поуки от това съобщение.
+        turn.result["command"] = "safety"
+        return True
+
+    async def _safe_reply(self, turn: Turn, emit: Emit) -> None:
+        """The finished answer once more, by the rules alone: the model is not asked about its own words."""
+        if self.safety is None:
+            return
+        found = await self.safety.read(turn.reply, "output", turn.agent_id or None, str(turn.session_id or "") or None, ask=False)
+        if not found.allow:
+            turn.reply = turn.partial = found.reply
+            emit({"replace": turn.reply})
 
     async def _after(self, turn: Turn, emit: Emit) -> None:
         if turn.result.get("command"):
@@ -673,11 +703,12 @@ class ChatEngine:
             return
         for url in list(dict.fromkeys(urls))[:2]:
             await self._read_link(turn, url, emit)
-        if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit) or await self._calculation(turn, emit):
+        own = self.tools.own_source(turn.message, turn.allowed, turn.agent_id or None)
+        if urls or await self._parts(turn, emit) or await self._import_cost(turn, emit) or (own != "plugin" and await self._calculation(turn, emit)):
             return
         # Какво е казано преди, стои в разговорите, а не в интернет.
-        need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) and not turn.asks_past else None
-        if not need and not turn.asks_past and not turn.memories:
+        need = research_need(turn.message, turn.learned, turn.previous) if self._can_check(turn) and not turn.asks_past and not own else None
+        if not need and not turn.asks_past and not turn.memories and not own:
             await self._past(turn)
         if need and self._names_nobody(turn, need.query):
             await self._research(turn, need.query, emit, whole=turn.asked)
@@ -1069,7 +1100,7 @@ class ChatEngine:
             turn.history,
             mode=turn.mode,
             skills_block=skills_prompt(turn.skills) if turn.skills else "",
-            tools_block=self.tools.tools_prompt(turn.allowed, ROUTINE_BLOCKED if turn.routine else None),
+            tools_block=self.tools.tools_prompt(turn.allowed, ROUTINE_BLOCKED if turn.routine else None, turn.agent_id or None),
             agent_prompt=agent_prompt(turn.agent),
             agent_name=turn.name,
             teachings_block="\n\n".join(
@@ -1082,7 +1113,7 @@ class ChatEngine:
             room=turn.level.history_chars,
             summary=turn.summary,
         )
-        extra = [text for text in (self.tools.tool_details(turn.message, turn.allowed, self._blocked(turn)),) if text and not turn.tool_results]
+        extra = [text for text in (self.tools.tool_details(turn.message, turn.allowed, self._blocked(turn), turn.agent_id or None),) if text and not turn.tool_results]
         material = Research(query=turn.message, pages=turn.read_pages)
         if material.pages:
             extra.append(pages_prompt(material, turn.message))

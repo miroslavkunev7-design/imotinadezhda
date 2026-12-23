@@ -5,6 +5,7 @@ import { speak, stopSpeech, unlockAudio, useSpeech } from "./audio";
 import type { CallStatus } from "./call";
 import { categoryLabel, count, describeParam, formatDateTime, RISKS, skillLabel, toolHint, toolLabel, withToolLabels } from "./format";
 import { Icon } from "./icons";
+import { OnlyTheseTools, SafetySection } from "./RightsSections";
 import { TermsPanel } from "./language";
 import { Confirm, Empty, ErrorNote, Labeled, Loading, Panel, PanelHead, Spinner, Tag, Toggle, useAction, useLoad } from "./ui";
 
@@ -20,14 +21,16 @@ type Outcome = { good: boolean; text: string };
 
 function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent; onOutcome: (outcome: Outcome | null) => void }) {
   const { busy, error, run } = useAction();
+  const called = item.title || toolLabel(item.tool_name);
+  const details = item.details || Object.entries(item.arguments || {}).map(([key, value]) => describeParam(key, value));
   const decide = (decision: "approve" | "deny") =>
     run(decision, async () => {
-      const data = await send<{ result?: { ok?: boolean; error?: string; result?: { message?: string } | null } }>(
+      const data = await send<{ result?: { ok?: boolean; error?: string; result?: { message?: string } | null }; text?: string }>(
         forAgent(`/api/approvals/${item.id}/${decision}`, agent.id),
         "POST",
       );
       // The card goes away with the list below, so what happened is told above it.
-      const name = `„${toolLabel(item.tool_name)}“`;
+      const name = `„${called}“`;
       if (decision === "deny") onOutcome({ good: true, text: `${name} е отказано.` });
       else if (data.result?.ok === false) {
         const why = withToolLabels(bulgarian(data.result.error, "Сървърът не каза защо."));
@@ -35,28 +38,25 @@ function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent
       } else {
         // What the site answered after a form was sent matters more than that the button was pressed.
         const said = item.tool_name === "browser_task" ? bulgarian(data.result?.result?.message, "") : "";
-        onOutcome({ good: true, text: said || `${name} е изпълнено.` });
+        onOutcome({ good: true, text: said || data.text || `${name} е изпълнено.` });
       }
       await loadApprovals(agent.id);
     });
   return (
     <li className="rounded-xl bg-onyx-950 p-3 text-sm">
-      <p className="font-medium">{toolLabel(item.tool_name)}</p>
-      <p className="hint">
+      <p className="prose-text font-medium">{called}</p>
+      <p className="hint prose-text">
         {item.reason ? withToolLabels(item.reason) : null}
         {item.created_at ? ` · ${formatDateTime(item.created_at)}` : ""}
       </p>
-      {Object.keys(item.arguments || {}).length ? (
+      {details.length ? (
         <dl className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-lg bg-onyx-900 p-2">
-          {Object.entries(item.arguments || {}).map(([key, value]) => {
-            const { label, text } = describeParam(key, value);
-            return (
-              <div key={key}>
-                <dt className="text-xs text-slate-400">{label}</dt>
-                <dd className="prose-text whitespace-pre-wrap">{text}</dd>
-              </div>
-            );
-          })}
+          {details.map(({ label, text }) => (
+            <div key={label}>
+              <dt className="text-xs text-slate-400">{label}</dt>
+              <dd className="prose-text whitespace-pre-wrap">{text}</dd>
+            </div>
+          ))}
         </dl>
       ) : null}
       <ErrorNote message={error} className="mt-2" />
@@ -81,7 +81,7 @@ function Approvals({ agent }: { agent: Agent }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const told = outcome ? (
     outcome.good ? (
-      <p role="status" className="text-sm text-emerald-300">
+      <p role="status" className="prose-text whitespace-pre-line text-sm text-emerald-300">
         {outcome.text}
       </p>
     ) : (
@@ -114,7 +114,7 @@ function Approvals({ agent }: { agent: Agent }) {
 
 type ToolRow = { name: string; description: string; category: string; risk: string; effective_policy: string };
 
-const POLICIES = [
+export const POLICIES = [
   { id: "always_allow", label: "Винаги позволено" },
   { id: "auto_review", label: "Пита само при риск" },
   { id: "needs_approval", label: "Пита всеки път" },
@@ -127,7 +127,7 @@ const PRESETS = [
   { id: "strict", label: "Строго", hint: "Пита почти за всичко." },
 ];
 
-export function ToolsPanel({ agent }: { agent: Agent }) {
+export function ToolsPanel({ agent, onUpdated }: { agent: Agent; onUpdated: (agent: Agent) => void }) {
   const [category, setCategory] = useState("");
   const { busy, error, setError, run } = useAction();
   const load = useCallback(
@@ -222,6 +222,8 @@ export function ToolsPanel({ agent }: { agent: Agent }) {
             </li>
           ))}
       </ul>
+      {tools.length ? <OnlyTheseTools key={agent.id} agent={agent} names={tools.map((tool) => tool.name)} onUpdated={onUpdated} /> : null}
+      <SafetySection agent={agent} />
     </Panel>
   );
 }

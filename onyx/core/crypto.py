@@ -5,8 +5,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+from functools import lru_cache
 from pathlib import Path
-from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
@@ -40,8 +40,14 @@ def _secret_material(settings: Settings) -> bytes:
 
 
 def derive_fernet_key(settings: Settings) -> bytes:
+    return _derived(_secret_material(settings))
+
+
+@lru_cache(maxsize=4)
+def _derived(material: bytes) -> bytes:
+    """Slow on purpose, so the same key is worked out once and not at every letter."""
     kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=SALT, iterations=ITERATIONS)
-    return base64.urlsafe_b64encode(kdf.derive(_secret_material(settings)))
+    return base64.urlsafe_b64encode(kdf.derive(material))
 
 
 def fernet_for(settings: Settings) -> Fernet:
@@ -65,18 +71,3 @@ def decrypt_secret(settings: Settings, ciphertext: str) -> str:
 def fingerprint(value: str) -> str:
     digest = hashlib.sha256(str(value).encode("utf-8")).hexdigest()
     return digest[:12]
-
-
-def redact_mapping(payload: dict[str, Any] | None) -> dict[str, Any]:
-    """Drop secret-looking keys from anything that might be logged or returned."""
-    hidden = {"token", "secret", "password", "refresh_token", "access_token", "client_secret", "api_key", "pat"}
-    out: dict[str, Any] = {}
-    for key, value in (payload or {}).items():
-        lowered = str(key).lower()
-        if any(part in lowered for part in hidden):
-            out[key] = "[премахнато]"
-        elif isinstance(value, dict):
-            out[key] = redact_mapping(value)
-        else:
-            out[key] = value
-    return out
