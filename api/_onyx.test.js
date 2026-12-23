@@ -33,6 +33,11 @@ async function fakeFetch(url, init) {
     if (u.pathname === "/api/site-chat/plugins/connect" && c.method === "POST") return json({ ok: true, saved_username_masked: "m•••@gmail.com", connected: true });
     if (u.pathname === "/api/site-chat/plugins/disconnect" && c.method === "POST") return json({ ok: true, connected: false });
     if (u.pathname === "/api/site-chat/plugins/permission" && c.method === "POST") return json({ ok: true, permission: c.body && c.body.permission });
+    if (u.pathname === "/api/site-chat/agents" && c.method === "GET") return json({ agents: [{ id: "dot", name: "Dot", last_message: "Готов съм.", avatar_color: "yellow", hidden: false }, { id: "ted", name: "Тед", last_message: "CRM е на линия.", avatar_color: "orange" }] });
+    if (u.pathname === "/api/site-chat/agents/create" && c.method === "POST") return json({ ok: true, agent: { id: "new-1", name: c.body && c.body.name, avatar_color: c.body && c.body.avatar_color } });
+    if (u.pathname === "/api/site-chat/agents/update" && c.method === "POST") return json({ ok: true, agent: { id: c.body && c.body.id, notifications: c.body && c.body.notifications } });
+    if (u.pathname === "/api/site-chat/agents/delete" && c.method === "POST") return json({ ok: true, deleted: c.body && c.body.id });
+    if (u.pathname === "/api/site-chat/agents/message" && c.method === "POST") return json({ ok: true, reply: "Приех задачата от " + ((c.body && c.body.from_id) || "агент") + ".", from_id: c.body && c.body.to_id, to_id: c.body && c.body.from_id });
     if (u.pathname === "/api/v1/voice/token") {
       if (voiceTokenMode === "missing") return json({ detail: "Not Found" }, 404);
       if (c.method === "GET" || c.method === "POST") return json({ token: "lk-test-token", url: "wss://onyx.example.test/livekit" });
@@ -581,7 +586,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const two = render([{ type: "graphic_card", id: "two-tone", theme: { bg: "#5c1022", surface: "#ffffff", text: "#ffffff" }, sections: [{ type: "header", title: "План", subtitle: "Етапи" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
   assert.match(two, /--gc-bg-text:#ffffff/); assert.match(two, /--gc-surface-text:#111827/);
 });
@@ -692,6 +697,13 @@ test("site-chat plugins: staff list/connect go to Onyx with the site Bearer; sec
   assert.strictEqual(listed.status, 200); assert.strictEqual(listed.body.ok, true);
   assert.strictEqual(listed.body.plugins[0].id, "gmail");
   assert.ok(calls.some((c) => c.path === "/api/site-chat/plugins" && c.h.authorization === "Bearer " + TOKEN));
+  const listedAlias = await ask({ action: "plugins_list" });
+  assert.strictEqual(listedAlias.body.plugins[0].id, "gmail");
+  const listedGet = await new Promise((resolve) => {
+    const res = { headers: {}, statusCode: 0, setHeader(k, v) { this.headers[k] = v; }, end(s) { resolve({ status: this.statusCode, body: JSON.parse(s) }); } };
+    ASSIST({ method: "GET", url: "/api/assistant?action=plugins_list", headers: { authorization: "Bearer staff-token", host: "imotinadezhda.bg" } }, res);
+  });
+  assert.strictEqual(listedGet.status, 200); assert.strictEqual(listedGet.body.plugins[0].id, "gmail");
   const conn = await ask({ action: "site_chat_plugins_connect", plugin_id: "gmail", save_mode: "vault", permission: "ask", fields: { email: "miro@gmail.com", password: "secret-pass" } });
   assert.strictEqual(conn.body.saved_username_masked, "m•••@gmail.com");
   assert.ok(!JSON.stringify(conn.body).includes("secret-pass"));
@@ -699,6 +711,29 @@ test("site-chat plugins: staff list/connect go to Onyx with the site Bearer; sec
   const anon = await new Promise((resolve) => {
     const res = { headers: {}, statusCode: 0, setHeader(k, v) { this.headers[k] = v; }, end(s) { resolve({ status: this.statusCode, body: JSON.parse(s) }); } };
     ASSIST({ method: "POST", url: "/api/assistant", headers: { host: "imotinadezhda.bg" }, body: { action: "site_chat_plugins" } }, res);
+  });
+  assert.strictEqual(anon.status, 401);
+});
+
+test("site-chat agents: staff list/create/update/message go to Onyx with the site Bearer", async () => {
+  start();
+  const listed = await ask({ action: "agents_list" });
+  assert.strictEqual(listed.status, 200); assert.strictEqual(listed.body.ok, true);
+  assert.strictEqual(listed.body.agents[0].id, "dot");
+  assert.ok(calls.some((c) => c.path === "/api/site-chat/agents" && c.h.authorization === "Bearer " + TOKEN));
+  const created = await ask({ action: "agents_create", name: "Брокер", avatar_color: "pink", password: "nope" });
+  assert.strictEqual(created.body.agent.name, "Брокер");
+  const updated = await ask({ action: "agents_update", id: "dot", notifications: false });
+  assert.strictEqual(updated.body.agent.notifications, false);
+  const msg = await ask({ action: "agents_message", from_id: "ted", to_id: "dot", text: "Провери огледите." });
+  assert.match(msg.body.reply, /Приех задачата/);
+  assert.ok(calls.some((c) => c.path === "/api/site-chat/agents/message" && c.body && c.body.to_id === "dot" && c.h.authorization === "Bearer " + TOKEN));
+  assert.ok(!JSON.stringify(msg.body).includes(TOKEN));
+  const gone = await ask({ action: "agents_delete", id: "new-1" });
+  assert.strictEqual(gone.body.deleted, "new-1");
+  const anon = await new Promise((resolve) => {
+    const res = { headers: {}, statusCode: 0, setHeader(k, v) { this.headers[k] = v; }, end(s) { resolve({ status: this.statusCode, body: JSON.parse(s) }); } };
+    ASSIST({ method: "POST", url: "/api/assistant", headers: { host: "imotinadezhda.bg" }, body: { action: "agents_list" } }, res);
   });
   assert.strictEqual(anon.status, 401);
 });

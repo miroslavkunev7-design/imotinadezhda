@@ -212,7 +212,12 @@ const SITE_CHAT = {
   list: { method: "GET", path: "/api/site-chat/plugins" },
   connect: { method: "POST", path: "/api/site-chat/plugins/connect" },
   disconnect: { method: "POST", path: "/api/site-chat/plugins/disconnect" },
-  permission: { method: "POST", path: "/api/site-chat/plugins/permission" }
+  permission: { method: "POST", path: "/api/site-chat/plugins/permission" },
+  agents_list: { method: "GET", path: "/api/site-chat/agents" },
+  agents_create: { method: "POST", path: "/api/site-chat/agents/create" },
+  agents_update: { method: "POST", path: "/api/site-chat/agents/update" },
+  agents_delete: { method: "POST", path: "/api/site-chat/agents/delete" },
+  agents_message: { method: "POST", path: "/api/site-chat/agents/message" }
 };
 const SECRET_KEYS = /^(password|passwd|secret|token|api[_-]?key|authorization|credential|fernet|private[_-]?key)$/i;
 function scrubSecrets(value, depth) {
@@ -232,8 +237,10 @@ async function siteChat(op, body) {
   const payload = spec.method === "GET" ? null : JSON.stringify(body && typeof body === "object" ? body : {});
   const r = await request(spec.method, spec.path, payload, "application/json", 15000);
   if (r.status === 404 || r.status === 405) {
-    const e = new OnyxError("offline", "Плъгините на Onyx 7.3 още не са пуснати на сървъра.");
+    const agents = String(op || "").startsWith("agents_");
+    const e = new OnyxError("offline", agents ? "Агентите на Onyx 7.3 още не са пуснати на сървъра." : "Плъгините на Onyx 7.3 още не са пуснати на сървъра.");
     e.plugins = "missing";
+    if (agents) e.agents = "missing";
     throw e;
   }
   if (!r.ok) {

@@ -31,6 +31,7 @@ html.nda-gpt-dark, .nda-win.nda-gpt-dark, .nda-win.tg-app.nda-gpt-dark {
   --gpt-orb: #ffffff;
 }
 
+html.nda-gpt-open, html.nda-gpt-open body { overflow: hidden !important; overflow-x: hidden !important; }
 html body .nda-win.nda-gpt,
 html body .nda-win.tg-app {
   font-family: var(--gpt-font) !important;
@@ -40,17 +41,27 @@ html body .nda-win.tg-app {
   box-shadow: none !important;
   border-radius: 0 !important;
   inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  max-width: none !important;
-  max-height: none !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
   margin: 0 !important;
   display: flex !important;
   flex-direction: row !important;
   overflow: hidden !important;
+  overflow-x: hidden !important;
   animation: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+html body .nda-win.nda-gpt-ready > [data-legacy-shell],
+html body .nda-win.nda-gpt-ready > .tg-side,
+html body .nda-win.nda-gpt-ready > .tg-shade,
+html body .nda-win.nda-gpt-ready > .tg-pane,
+html body .nda-win.nda-gpt-ready .tg-empty,
+html body .nda-win.nda-gpt-ready .tg-header,
+html body .nda-win.nda-gpt-ready .tg-bottom {
+  display: none !important;
 }
 html body .nda-win.nda-gpt[hidden],
 html body .nda-win.tg-app[hidden] { display: none !important; }
@@ -182,6 +193,14 @@ html body .nda-win.tg-app .tg-pane {
   flex-direction: column;
   background: var(--gpt-page);
   position: relative;
+}
+html body .nda-win.nda-gpt .nda-h {
+  position: relative;
+  z-index: 14;
+}
+html body .nda-win.nda-gpt [data-gpt-menu] {
+  position: relative;
+  z-index: 16;
 }
 html body .nda-win.nda-gpt .nda-h,
 html body .nda-win.tg-app .tg-header {
@@ -383,12 +402,15 @@ html body .nda-win.tg-app .nda-c {
   align-items: flex-end;
   gap: 6px;
   min-height: 52px;
+  width: min(768px, 100%);
+  margin: 0 auto;
   padding: 8px 8px 8px 8px !important;
   border: 1px solid var(--gpt-line-2) !important;
   border-radius: 28px !important;
   background: var(--gpt-page) !important;
   box-shadow: 0 4px 18px rgba(0,0,0,.06) !important;
   color: var(--gpt-text);
+  flex-wrap: nowrap;
 }
 html body .nda-win.nda-gpt .nda-c textarea,
 html body .nda-win.tg-app .nda-c textarea {
@@ -502,7 +524,7 @@ html body .nda-win .nda-plus kbd {
 html body .nda-win .nda-page {
   position: absolute;
   inset: 0;
-  z-index: 12;
+  z-index: 18;
   background: var(--gpt-page);
   display: flex;
   overflow: hidden;
@@ -604,9 +626,10 @@ html body .nda-win.tg-app {
     width: 260px !important;
     transform: translateX(-105%);
     box-shadow: 8px 0 30px rgba(0,0,0,.12);
+    pointer-events: none;
   }
   html body .nda-win.nda-gpt.nda-drawer .nda-side,
-  html body .nda-win.tg-app.tg-drawer .tg-side { transform: none; }
+  html body .nda-win.tg-app.tg-drawer .tg-side { transform: none; pointer-events: auto; }
   html body .nda-win .nda-shade {
     display: none;
     position: absolute; inset: 0; background: rgba(0,0,0,.35); z-index: 5;
@@ -616,13 +639,29 @@ html body .nda-win.tg-app {
   html body .nda-win.tg-drawer .tg-shade { display: block !important; }
   html body .nda-win.nda-gpt .nda-c,
   html body .nda-win.tg-app .nda-c {
-    flex-wrap: wrap;
+    flex-wrap: wrap !important;
+    align-items: center !important;
     border-radius: 24px !important;
-    margin: 0 16px 16px;
+    width: calc(100% - 32px) !important;
+    max-width: 358px !important;
+    margin: 0 16px 16px !important;
     padding: 10px !important;
+    min-height: 88px !important;
+  }
+  html body .nda-win.nda-gpt [data-gpt-menu] {
+    display: grid !important;
+    position: relative;
+    z-index: 8;
   }
   html body .nda-win.nda-gpt .nda-c textarea,
-  html body .nda-win.tg-app .nda-c textarea { flex: 1 0 100%; order: -1; }
+  html body .nda-win.tg-app .nda-c textarea {
+    flex: 1 0 100% !important;
+    order: -1 !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    min-height: 36px !important;
+    font-size: 16px !important;
+  }
   html body .nda-win.nda-gpt .nda-foot,
   html body .nda-win.tg-app .nda-foot { padding: 8px 0 calc(16px + env(safe-area-inset-bottom, 0px)) !important; }
   html body .nda-win .nda-setnav { width: 100%; border: 0; }
@@ -649,4 +688,90 @@ html body .nda-win .ted-gc-sub:has(input:checked) span {
   color: #16a34a !important;
   text-decoration: line-through;
   text-decoration-color: #16a34a;
+}
+
+html body .nda-win .nda-page.nda-dot-page { display: flex; flex-direction: column; }
+html body .nda-win .nda-dot-hub, html body .nda-win .nda-bot {
+  width: 100%; height: 100%; overflow: auto; background: var(--gpt-page); color: var(--gpt-text);
+  padding: 12px 16px 24px; box-sizing: border-box;
+}
+html body .nda-win .nda-dot-top, html body .nda-win .nda-bot-top {
+  display: flex; align-items: center; gap: 10px; min-height: 52px;
+}
+html body .nda-win .nda-dot-top h1 { flex: 1; margin: 0; font: 700 22px/1.2 var(--gpt-font); }
+html body .nda-win .nda-dot-me {
+  width: 36px; height: 36px; border-radius: 50%; background: #0d0d0d; color: #fff;
+  display: grid; place-items: center; font: 700 12px var(--gpt-font);
+}
+html body .nda-win .nda-dot-plus {
+  width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--gpt-hover);
+  color: var(--gpt-text); font: 600 22px/1 var(--gpt-font); cursor: pointer;
+}
+html body .nda-win .nda-dot-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px;
+  border: 0; border-bottom: 1px solid var(--gpt-line); background: transparent;
+  color: var(--gpt-text); text-align: left; cursor: pointer;
+}
+html body .nda-win .nda-dot-meta { flex: 1; min-width: 0; }
+html body .nda-win .nda-dot-meta b { display: block; font: 700 16px/1.2 var(--gpt-font); }
+html body .nda-win .nda-dot-meta small {
+  display: block; color: var(--gpt-muted); font: 400 13px/1.3 var(--gpt-font);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html body .nda-win .nda-dot-row time { color: var(--gpt-muted-2); font: 500 12px var(--gpt-font); }
+html body .nda-win .nda-dot-info {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--gpt-hover); font: 700 13px var(--gpt-font);
+}
+html body .nda-win .nda-dot-hidden {
+  width: 100%; margin: 8px 0; padding: 10px 4px; border: 0; background: transparent;
+  color: var(--gpt-muted); text-align: left; font: 600 14px var(--gpt-font); cursor: pointer;
+}
+html body .nda-win .nda-dot-search input {
+  width: 100%; height: 44px; border: 0; border-radius: 9999px; background: var(--gpt-hover);
+  padding: 0 16px; font: 400 15px var(--gpt-font); color: var(--gpt-text); box-sizing: border-box;
+}
+html body .nda-win .nda-bot-hero { text-align: center; padding: 12px 0 18px; }
+html body .nda-win .nda-bot-hero h2 { margin: 10px 0; font: 700 24px var(--gpt-font); }
+html body .nda-win .nda-editpill, html body .nda-win .nda-sendpeer {
+  height: 36px; padding: 0 16px; border: 0; border-radius: 9999px; background: var(--gpt-hover);
+  color: var(--gpt-text); font: 600 14px var(--gpt-font); cursor: pointer;
+}
+html body .nda-win .nda-sendpeer { width: 100%; margin-top: 10px; background: #0d0d0d; color: #fff; }
+html body .nda-win.nda-gpt-dark .nda-sendpeer { background: #fff; color: #000; }
+html body .nda-win .nda-bot-card {
+  background: var(--gpt-side); border: 1px solid var(--gpt-line); border-radius: 18px;
+  padding: 8px 12px; margin: 0 0 12px;
+}
+html body .nda-win .nda-bot-card h3 { margin: 8px 4px; font: 700 15px var(--gpt-font); }
+html body .nda-win .nda-bot-card > button, html body .nda-win .nda-bot-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  min-height: 44px; border: 0; background: transparent; color: var(--gpt-text);
+  font: 500 15px var(--gpt-font); cursor: pointer; padding: 0 4px;
+}
+html body .nda-win .nda-bot-card small { color: var(--gpt-muted); }
+html body .nda-win .nda-bot-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+html body .nda-win .nda-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
+  border: 0; border-radius: 9999px; background: var(--gpt-hover); color: var(--gpt-text);
+  font: 600 13px var(--gpt-font); cursor: pointer;
+}
+html body .nda-win .nda-mention {
+  position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px); z-index: 22;
+  background: var(--gpt-page); border: 1px solid var(--gpt-line); border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.12); padding: 6px;
+}
+html body .nda-win .nda-mention button {
+  display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent;
+  color: var(--gpt-text); padding: 8px; border-radius: 10px; cursor: pointer; font: 600 14px var(--gpt-font);
+}
+html body .nda-win .nda-c { position: relative; }
+html body .nda-win .nda-card textarea {
+  width: 100%; min-height: 84px; border: 1px solid #e5e5e5; border-radius: 12px;
+  padding: 10px 12px; font: 400 16px var(--gpt-font); box-sizing: border-box;
+}
+@media (max-width: 768px) {
+  html body .nda-win .nda-page.nda-dot-page, html body .nda-win .nda-dot-hub, html body .nda-win .nda-bot {
+    width: 100%; max-width: 100vw; overflow-x: hidden;
+  }
 }
