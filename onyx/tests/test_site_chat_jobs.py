@@ -78,6 +78,39 @@ def test_site_deadline_does_not_cut_a_background_job(site) -> None:
     asyncio.run(run())
 
 
+def test_queue_wait_does_not_eat_the_level_timeout(site, monkeypatch) -> None:
+    async def run() -> None:
+        # Първата държи реда 2 s. Втората има 1 s за работа: ако чакането влизаше в срока, тя би изтекла.
+        model = Model({"content": "първи"}, {"content": "втори"})
+        model.pause = 2.0
+        app, _chat = site(model)
+        jobs = {"n": 0}
+        real = effort.get_level
+
+        def by_job(value):
+            base = real(value)
+            # prepare + run за първата задача; после prepare + run за втората
+            jobs["n"] += 1
+            return replace(base, total_seconds=10 if jobs["n"] <= 2 else 1)
+
+        monkeypatch.setattr("core.site_chat.get_level", by_job)
+        async with client_for(app) as client:
+            first = (await client.post(JOBS, headers=HEAD, json={**BODY, "deadline_ms": 5000})).json()["id"]
+            deadline = asyncio.get_running_loop().time() + 2
+            while asyncio.get_running_loop().time() < deadline:
+                if (await client.get(f"{JOBS}/{first}", headers=HEAD)).json()["status"] == "running":
+                    break
+                await asyncio.sleep(0.02)
+            model.pause = 0.05
+            second = (await client.post(JOBS, headers=HEAD, json={**BODY, "deadline_ms": 5000})).json()["id"]
+            assert (await wait_done(client, first, timeout=5))["status"] == "done"
+            done = await wait_done(client, second, timeout=5)
+            assert done["status"] == "done"
+            assert done["result"]["choices"][0]["message"]["content"] == "втори"
+
+    asyncio.run(run())
+
+
 def test_model_error_becomes_job_error(site) -> None:
     async def run() -> None:
         app, _chat = site(Model(httpx.ConnectError("няма връзка")))

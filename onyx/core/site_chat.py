@@ -343,9 +343,10 @@ class SiteChat:
         try:
             prepared = await self._prepare(job.body)
             limit = self._limit(job.body, prepared.level, site_deadline=False)
-            async with asyncio.timeout(limit):
-                async with self._turn:
-                    job.status = "running"
+            # Чакането на реда не влиза в срока на нивото: фоновата задача трябва да мисли до края.
+            async with self._turn:
+                job.status = "running"
+                async with asyncio.timeout(limit):
                     with working_at(prepared.level):
                         started = time.monotonic()
                         message, usage = await self._ask(prepared.messages, prepared.tools, job.body, prepared.model)
