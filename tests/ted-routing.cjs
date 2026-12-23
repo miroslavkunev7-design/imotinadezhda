@@ -98,7 +98,8 @@ function createFixture() {
     "./_ted-skills.js":{names:[],SPEC:"",tools:{}}, "./_nc-tools.js":{names:[],SPEC:"",tools:{}},
     "../packages/safety/fence.js":require("../packages/safety/fence.js"),
     "./_web.js":{}, "./_owners.js":{}, "./_contract-fields.js":{},
-    "./_tts.js":()=>assert.fail("Unexpected TTS"), "./_transcribe.js":()=>assert.fail("Unexpected transcribe")
+    "./_tts.js":()=>assert.fail("Unexpected TTS"), "./_transcribe.js":()=>assert.fail("Unexpected transcribe"),
+    crypto: require("crypto")
   };
   function localRequire(id) {
     if (Object.hasOwn(adapters,id)) return adapters[id];

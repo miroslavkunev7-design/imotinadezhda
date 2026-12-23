@@ -2,6 +2,7 @@
 // Onyx казва какво да се отговори или кой инструмент да се ползва. Инструментите, правата на служителя,
 // потвържденията, паметта и файловете остават тук, на сървъра на сайта (api/assistant.js, api/tools.js).
 //   POST {ONYX_API_URL}/api/v1/chat/completions  – един отговор или избор на инструмент, без поточно предаване
+//   POST {ONYX_API_URL}/api/v1/chat/jobs         – същата заявка, връща веднага {id}; GET/DELETE /chat/jobs/{id}
 //   POST {ONYX_API_URL}/api/v1/files/text        – текстът от снимка или PDF, прочетен на нашия сървър
 // Силата на отговора („effort“) е Basic, Pro, Ultra или UltraCode – избира я човекът в чата, а LEVELS казва колко се чака.
 // Ключът ONYX_API_TOKEN стои само във Vercel. Не влиза в отговори, грешки и логове.
@@ -85,32 +86,66 @@ function failure(e, o) {
 }
 
 /* ---- заявки ---- */
-async function call(path, body, type, timeoutMs) {
+async function request(method, path, body, type, timeoutMs) {
   if (!ready()) throw new OnyxError("not_configured");
   let r, j;
   try {
-    r = await deps.fetch(base() + path, { method: "POST", cache: "no-store", redirect: "error", headers: { "Content-Type": type, Authorization: "Bearer " + key() }, body, signal: AbortSignal.timeout(Math.max(1000, Math.round(timeoutMs))) });
+    const headers = { Authorization: "Bearer " + key() };
+    if (body != null) headers["Content-Type"] = type || "application/json";
+    r = await deps.fetch(base() + path, { method, cache: "no-store", redirect: "error", headers, body: body == null ? undefined : body, signal: AbortSignal.timeout(Math.max(1000, Math.round(timeoutMs))) });
     j = await r.json().catch((e) => { if (r.ok || /abort|timeout/i.test(e.name + " " + e.message)) throw e; return null; });
   } catch (e) { throw new OnyxError(/abort|timeout/i.test(String(e && (e.name + " " + e.message))) ? "timeout" : "offline"); }
-  if (r.ok) return j || {};
-  const err = j && j.error || {}, byStatus = { 401: "auth", 403: "auth", 413: "too_long", 422: "bad_request", 429: "busy", 504: "timeout" };
+  return { ok: r.ok, status: r.status, json: j || {} };
+}
+async function call(path, body, type, timeoutMs) {
+  const r = await request("POST", path, body, type, timeoutMs);
+  if (r.ok) return r.json;
+  const err = r.json && r.json.error || {}, byStatus = { 401: "auth", 403: "auth", 413: "too_long", 422: "bad_request", 429: "busy", 504: "timeout" };
   if (err.code === "unreadable") throw new OnyxError("unreadable", String(err.message || "").slice(0, 160));
   throw new OnyxError(HEAD[err.code] ? err.code : byStatus[r.status] || "offline");
 }
-/* една стъпка на модела → {text, calls, cut} */
-async function complete(o) {
-  const effort = effortOf(o.effort), ms = Math.min(limits(effort).stepMs, o.timeoutMs), agent = String(process.env.ONYX_DEFAULT_AGENT_ID || "").trim();
-  if (!(ms > 3000)) throw new OnyxError("timeout");
+function completionBody(o) {
+  const effort = effortOf(o.effort), ms = Math.max(1000, Math.round(o.timeoutMs || limits(effort).stepMs)), agent = String(process.env.ONYX_DEFAULT_AGENT_ID || "").trim();
   const body = { model: ID, effort, messages: o.messages, temperature: o.temperature, max_tokens: o.maxTokens || ANSWER, stream: false, deadline_ms: Math.max(1000, Math.round(ms - 2000)) };
   if (o.tools && o.tools.length) { body.tools = o.tools; body.tool_choice = "auto"; }
   if (agent) body.agent_id = agent;
-  const j = await call("/api/v1/chat/completions", JSON.stringify(body), "application/json", ms);
-  const choice = (Array.isArray(j.choices) ? j.choices : [])[0] || {}, m = choice.message;
+  return body;
+}
+function readCompletion(j) {
+  const choice = (Array.isArray(j && j.choices) ? j.choices : [])[0] || {}, m = choice.message;
   if (!m) throw new OnyxError("empty");
   const calls = (Array.isArray(m.tool_calls) ? m.tool_calls : []).filter((c) => c && c.function && c.function.name);
   const text = String(m.content || "").trim();
   if (!calls.length && !text) throw new OnyxError("empty");
   return { text, calls, cut: choice.finish_reason === "length" };
+}
+/* една стъпка на модела → {text, calls, cut} */
+async function complete(o) {
+  const effort = effortOf(o.effort), ms = Math.min(limits(effort).stepMs, o.timeoutMs);
+  if (!(ms > 3000)) throw new OnyxError("timeout");
+  return readCompletion(await call("/api/v1/chat/completions", JSON.stringify(completionBody(Object.assign({}, o, { timeoutMs: ms }))), "application/json", ms));
+}
+const JOB_ID = /^[A-Za-z0-9._:-]{8,80}$/;
+const jobIdOf = (v) => { const id = String(v || "").trim(); return JOB_ID.test(id) ? id : ""; };
+async function jobStart(o) {
+  const ms = Math.max(3000, Math.round(o.timeoutMs || 8000));
+  const r = await request("POST", "/api/v1/chat/jobs", JSON.stringify(completionBody(Object.assign({}, o, { timeoutMs: o.deadlineMs || limits(o.effort).stepMs }))), "application/json", ms);
+  if (r.status === 429) throw new OnyxError("busy");
+  if (!r.ok) {
+    const err = r.json && r.json.error || {}, byStatus = { 401: "auth", 403: "auth", 413: "too_long", 422: "bad_request", 429: "busy", 504: "timeout" };
+    throw new OnyxError(HEAD[err.code] ? err.code : byStatus[r.status] || "offline");
+  }
+  const id = jobIdOf(r.json && (r.json.id || r.json.jobId));
+  if (!id) throw new OnyxError("offline");
+  return id;
+}
+async function jobStatus(id, timeoutMs) {
+  const job = jobIdOf(id); if (!job) throw new OnyxError("bad_request");
+  return request("GET", "/api/v1/chat/jobs/" + encodeURIComponent(job), null, "application/json", timeoutMs || 8000);
+}
+async function jobCancel(id, timeoutMs) {
+  const job = jobIdOf(id); if (!job) throw new OnyxError("bad_request");
+  return request("DELETE", "/api/v1/chat/jobs/" + encodeURIComponent(job), null, "application/json", timeoutMs || 8000);
 }
 /* текстът от снимка или PDF (base64) → {text, pages, read_pages, ocr, cut} */
 async function fileText(data, timeoutMs) {
@@ -201,33 +236,52 @@ function argsOf(c) {
 }
 /* opts: { system, msgs: [{role, text}], tools, run(call) → резултат, effort, budgetMs, maxSteps, temperature } → текст, или null при твърде много стъпки.
    Инструментите остават и в последната стъпка: без тях сървърът би чел целия разговор отначало (започнатото е в паметта му). */
-async function chat(opts) {
-  const { system, msgs, tools = [], run, maxSteps = 8, temperature = 0.3 } = opts;
-  const effort = effortOf(opts.effort), lim = limits(effort), budgetMs = Math.min(lim.totalMs, opts.budgetMs ?? lim.totalMs);
-  const end = Date.now() + budgetMs, reserve = Math.min(lim.answerMs, budgetMs * lim.answerMs / lim.totalMs), list = tools.map(asTool), done = new Map();
+function beginChat(opts) {
+  const { system, msgs, tools = [], maxSteps = 8, temperature = 0.3 } = opts;
+  const effort = effortOf(opts.effort), lim = limits(effort), budgetMs = opts.budgetMs ?? lim.totalMs;
+  const list = tools.map(asTool);
   const conv = [{ role: "system", content: system }].concat(msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.text || "(без текст)" })));
-  const asked = conv.length - 1;
-  for (let step = 0; step < maxSteps; step++) {
-    const last = step > 0 && (step === maxSteps - 1 || end - Date.now() < reserve);
-    if (last) conv.push({ role: "user", content: STOP });
-    const r = await complete({ messages: fit(conv, list, asked), tools: list, effort, temperature, timeoutMs: end - Date.now() });
-    if (!r.calls.length) return r.text + (r.cut ? CONTINUE : "");
-    if (last) return r.text || null;
-    /* само извикването: с текст до него шаблонът на модела би изпуснал инструмента */
-    conv.push({ role: "assistant", content: "", tool_calls: r.calls.map((c, i) => ({ id: String(c.id || "call_" + step + "_" + i), type: "function", function: { name: c.function.name, arguments: typeof c.function.arguments === "string" ? c.function.arguments : JSON.stringify(c.function.arguments || {}) } })) });
-    /* едно след друго, в поискания ред; същото извикване втори път в хода не се изпълнява */
-    for (const [i, c] of r.calls.entries()) {
-      const args = argsOf(c), id = c.function.name + JSON.stringify(args);
-      const source = c.function.name === "crm" && args && args.tool ? "crm:" + args.tool : c.function.name;
-      let res;
-      if (!args) res = { ok: false, error: "Аргументите не са валиден JSON." };
-      else if (done.has(id)) res = { ok: done.get(id), note: "Това вече беше извикано в този отговор и не се повтаря. " + (done.get(id) ? "Ползвай резултата отгоре и отговори." : "Не е успяло – виж причината отгоре и я кажи.") };
-      else { res = await run({ name: c.function.name, args }); done.set(id, !!(res && res.ok !== false)); }
-      conv.push({ role: "tool", tool_call_id: conv[conv.length - 1 - i].tool_calls[i].id, content: result(source, res) });
-    }
+  return { conv, asked: conv.length - 1, step: 0, maxSteps, temperature, effort, tools: list, done: [], budgetMs, reserve: Math.min(lim.answerMs, budgetMs * lim.answerMs / lim.totalMs), started: Date.now() };
+}
+function chatTurn(state, timed) {
+  const end = (state.started || Date.now()) + (state.budgetMs || limits(state.effort).totalMs);
+  const last = state.step > 0 && (state.step === state.maxSteps - 1 || (timed !== false && end - Date.now() < (state.reserve || 0)));
+  const conv = last ? state.conv.concat({ role: "user", content: STOP }) : state.conv;
+  return { last, messages: fit(conv, state.tools, state.asked), tools: state.tools, effort: state.effort, temperature: state.temperature };
+}
+async function applyCompletion(state, parsed, run, last) {
+  if (!parsed.calls.length) return { done: true, text: parsed.text + (parsed.cut ? CONTINUE : "") };
+  if (last) return { done: true, text: parsed.text || null };
+  const done = new Map(state.done || []);
+  /* само извикването: с текст до него шаблонът на модела би изпуснал инструмента */
+  state.conv.push({ role: "assistant", content: "", tool_calls: parsed.calls.map((c, i) => ({ id: String(c.id || "call_" + state.step + "_" + i), type: "function", function: { name: c.function.name, arguments: typeof c.function.arguments === "string" ? c.function.arguments : JSON.stringify(c.function.arguments || {}) } })) });
+  /* едно след друго, в поискания ред; същото извикване втори път в хода не се изпълнява */
+  for (const [i, c] of parsed.calls.entries()) {
+    const args = argsOf(c), id = c.function.name + JSON.stringify(args);
+    const source = c.function.name === "crm" && args && args.tool ? "crm:" + args.tool : c.function.name;
+    let res;
+    if (!args) res = { ok: false, error: "Аргументите не са валиден JSON." };
+    else if (done.has(id)) res = { ok: done.get(id), note: "Това вече беше извикано в този отговор и не се повтаря. " + (done.get(id) ? "Ползвай резултата отгоре и отговори." : "Не е успяло – виж причината отгоре и я кажи.") };
+    else { res = await run({ name: c.function.name, args }); done.set(id, !!(res && res.ok !== false)); }
+    state.conv.push({ role: "tool", tool_call_id: state.conv[state.conv.length - 1 - i].tool_calls[i].id, content: result(source, res) });
+  }
+  state.done = [...done];
+  state.step += 1;
+  if (state.step >= state.maxSteps) return { done: true, text: null };
+  return { done: false };
+}
+async function chat(opts) {
+  const effort = effortOf(opts.effort), lim = limits(effort);
+  const run = opts.run, state = beginChat(Object.assign({}, opts, { budgetMs: Math.min(lim.totalMs, opts.budgetMs ?? lim.totalMs) }));
+  const end = Date.now() + state.budgetMs;
+  for (; state.step < state.maxSteps;) {
+    const turn = chatTurn(state, true);
+    const r = await complete({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: end - Date.now() });
+    const next = await applyCompletion(state, r, run, turn.last);
+    if (next.done) return next.text;
   }
   return null;
 }
 
-module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat };
+module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, jobStart, jobStatus, jobCancel, jobIdOf };
 module.exports._test = { deps, base };

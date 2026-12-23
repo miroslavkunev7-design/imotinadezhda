@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const SBENV = require("./_supabase-env.js");
 const TENANT = require("./_tenant-auth.js");
 const HIST = require("./_chat-history.js");
@@ -40,6 +41,33 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 function today() { return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Sofia" }); }
+function turnSecret() { return String(process.env.ONYX_API_TOKEN || "").trim(); }
+function packTurn(state) {
+  const secret = turnSecret(); if (!secret) throw new ONYX.OnyxError("not_configured");
+  const payload = Buffer.from(JSON.stringify(state), "utf8").toString("base64url");
+  return payload + "." + crypto.createHmac("sha256", secret).update(payload).digest("base64url");
+}
+function unpackTurn(turn, uid) {
+  const secret = turnSecret(), raw = String(turn || ""), at = raw.lastIndexOf(".");
+  if (!secret || at < 1) return null;
+  const payload = raw.slice(0, at), sig = raw.slice(at + 1);
+  const expect = crypto.createHmac("sha256", secret).update(payload).digest("base64url");
+  const a = Buffer.from(sig), b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  let state; try { state = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")); } catch (e) { return null; }
+  return state && state.uid === uid ? state : null;
+}
+function packCtx(ctx) {
+  return { actions: ctx.actions || [], jobs: ctx.jobs || [], choices: ctx.choices || null, ui: ctx.ui || null, email: ctx.email || null, video: ctx.video || null, sources: ctx.sources || [], listings: ctx.listings || null, multi: ctx.multi || null, unsure: ctx.unsure || [], failed: ctx.failed ? [...ctx.failed] : [], ask: ctx.ask || "" };
+}
+function unpackCtx(saved, token, origin) {
+  const s = saved || {};
+  return { staff: true, token, origin, until: Date.now() + 25000, actions: s.actions || [], jobs: s.jobs || [], choices: s.choices || null, ui: s.ui || null, email: s.email || null, video: s.video || null, sources: s.sources || [], listings: s.listings || null, multi: s.multi || null, unsure: s.unsure || [], failed: new Map(s.failed || []), ask: s.ask || "" };
+}
+function jobErrorText(job) {
+  const err = job && job.error, msg = err && (err.message || err.code);
+  return typeof msg === "string" && /[А-Яа-я]/.test(msg) ? msg.slice(0, 240) : "Onyx 7.3 не успя да довърши отговора. Опитайте отново.";
+}
 
 // Preferences apply to this request only, never to the saved user message.
 function stylePrompt(profile, dot = false) {
@@ -374,6 +402,12 @@ module.exports = async (req, res) => {
   const user = tenant && tenant.user;
   if (!user) return send(res, 401, { ok: false, error: "Тед Асистент работи само в CRM – влезте в профила си." });
   const tenantId = tenant.tenantId;
+  let asyncOnyx = false;
+  if (b.action === "onyx_job_start" || (b.async === true && (!b.action || b.action === "chat") && !N8N.isN8n(b.model))) {
+    if (N8N.isN8n(b.model)) return send(res, 400, { ok: false, error: "Асинхронните задачи са само за Onyx 7.3." });
+    asyncOnyx = true;
+    b.action = "";
+  }
   const personal = { tenantId, userId:user.id, token, caseId:b.case_id };
   let prefs = {matched:[]};
   const prefsMeta = () => ({ matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined });
@@ -439,10 +473,67 @@ module.exports = async (req, res) => {
     return send(res, 200, { ok: true, tenantId, role: tenant.role, unavailable: !!hist.unavailable, messages: hist.messages || [] });
   }
   if (b.action === "n8n_inbox") {
+    if (/^off$/i.test(String(process.env.N8N_INBOX_URL || "").trim())) return send(res, 200, { ok: true, items: [], disabled: true });
     const inbox = await N8N.inbox(token).catch(() => ({ ok: false, status: 502 }));
-    if (inbox.status === 401 || inbox.status === 403 || inbox.status === 404) return send(res, inbox.status, { ok: false });
+    if (inbox.status === 401 || inbox.status === 403) return send(res, 200, { ok: true, items: [], disabled: true });
+    if (inbox.status === 404) return send(res, inbox.status, { ok: false });
     if (!inbox.ok) return send(res, inbox.status || 502, { ok: false });
     return send(res, 200, inbox.json && typeof inbox.json === "object" ? inbox.json : { ok: true, items: [] });
+  }
+  if (b.action === "onyx_job_cancel") {
+    const jobId = ONYX.jobIdOf(b.jobId);
+    if (!jobId) return send(res, 400, { ok: false, error: "Липсва задачата на Onyx 7.3." });
+    try { await ONYX.jobCancel(jobId); return send(res, 200, { ok: true }); }
+    catch (e) { const failed = ONYX.failure(e, { n8n: N8N.enabled() }); return send(res, failed.status, failed.body); }
+  }
+  if (b.action === "onyx_job_status") {
+    const jobId = ONYX.jobIdOf(b.jobId);
+    if (!jobId) return send(res, 400, { ok: false, error: "Липсва задачата на Onyx 7.3." });
+    const packed = unpackTurn(b.turn, user.id);
+    if (!packed || packed.jobId !== jobId) return send(res, 400, { ok: false, error: "Задачата на Onyx 7.3 не е намерена. Изпратете въпроса отново." });
+    let job;
+    try { job = await ONYX.jobStatus(jobId); }
+    catch (e) { const failed = ONYX.failure(e, { n8n: N8N.enabled(), effort: packed.effort }); return send(res, failed.status, failed.body); }
+    if (job.status === 404) return send(res, 404, { ok: false, error: "Задачата на Onyx 7.3 вече я няма. Изпратете въпроса отново." });
+    if (!job.ok) {
+      const failed = ONYX.failure(new ONYX.OnyxError(job.status === 429 ? "busy" : job.status === 401 || job.status === 403 ? "auth" : "offline"), { n8n: N8N.enabled(), effort: packed.effort });
+      return send(res, failed.status, failed.body);
+    }
+    const st = String(job.json.status || "");
+    if (st === "queued" || st === "running") return send(res, 200, { ok: true, status: st, jobId, turn: b.turn });
+    if (st === "error") return send(res, 200, { ok: false, status: "error", error: jobErrorText(job.json), code: "onyx_offline" });
+    if (st !== "done") return send(res, 200, { ok: true, status: st || "running", jobId, turn: b.turn });
+    const origin = "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg");
+    const ctx = unpackCtx(packed.ctx, token, origin);
+    try {
+      const parsed = ONYX.readCompletion(job.json.result);
+      const next = await ONYX.applyCompletion(packed.loop, parsed, TURN.guard((c) => runTool(c, ctx), ctx, packed.lastUserText, packed.previous), packed.last);
+      packed.ctx = packCtx(ctx);
+      if (!next.done) {
+        const turn = ONYX.chatTurn(packed.loop, false);
+        packed.last = turn.last;
+        packed.jobId = await ONYX.jobStart({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: packed.loop.budgetMs });
+        return send(res, 200, { ok: true, status: "running", jobId: packed.jobId, turn: packTurn(packed) });
+      }
+      const model = { id: ONYX.ID, name: ONYX.NAME, replaced: !!packed.replaced };
+      if (next.text === null) {
+        const did = TURN.changed(ctx.actions);
+        return send(res, 200, { ok: true, status: "done", text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + ((ctx.unsure || []).length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), reply: null, actions: ctx.actions, staff: true, model: model.id, model_name: model.name, ui: ctx.ui || null });
+      }
+      const out = TURN.finish(next.text, ctx) + (packed.notes || []).map((n) => "\n\nБележка: " + n).join("");
+      if (!ctx.choices && ctx.multi && ctx.multi.items.length > 1 && /\?/.test(out)) {
+        const task = String(packed.lastUserText || "").slice(0, 300);
+        ctx.choices = { question: "Кой клиент?", options: ctx.multi.items.map((c) => ({ label: [c.name, c.city || c.phone].filter(Boolean).join(" · "), message: task + " – клиент: " + c.name + " (client_id: " + c.id + ")" })) };
+      }
+      if (packed.memEnabled && packed.lastUserText) { await MEM.save(token, user.id, packed.caseId, packed.lastUserText, out, { meta: { mode: packed.mode || null, model: model.id }, tenantId, local: true }).catch(() => null); if (packed.caseId && packed.kase) await MEM.maybeSummarize(token, packed.caseId, LLM).catch(() => null); }
+      if (packed.lastUserText) await HIST.append(token, tenantId, user.id, [{ role: "user", text: packed.lastUserText }, { role: "assistant", text: out }], packed.channel || "ted").catch(() => null);
+      const note = packed.n8nNote ? packed.n8nNote + " – отговори " + model.name : model.replaced ? "Избраният преди модел вече не се предлага – отговори " + model.name : null;
+      const text = out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : "");
+      return send(res, 200, { ok: true, status: "done", reply: text, text, matched: packed.matched, learningUnavailable: packed.learningUnavailable, jobs: ctx.jobs.length ? ctx.jobs : undefined, transcript: packed.transcript, choices: ctx.choices || null, actions: ctx.actions, staff: true, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: packed.mode || null, model: model.id, model_name: model.name, fallback: note });
+    } catch (e) {
+      const failed = ONYX.failure(e, { n8n: N8N.enabled(), before: packed.n8nNote, effort: packed.effort, actions: ctx.actions, done: TURN.changed(ctx.actions), unsure: ctx.unsure });
+      return send(res, failed.status, Object.assign(failed.body, { transcript: packed.transcript, staff: true, status: "error" }));
+    }
   }
   if (b.action === "n8n_chat") {
     const origin = "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg");
@@ -1088,6 +1179,12 @@ module.exports = async (req, res) => {
     const earlier = convo.slice(0, -1), before = earlier.slice(-1)[0], previous = before && before.role === "assistant" ? before.text : "";
     const read = await TURN.files(lastUser && lastUser.files, { save: (f) => N8N.upload(ctx.token, f) });
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style, mem, files: read.block });
+    if (asyncOnyx) {
+      const loop = ONYX.beginChat({ system: PROMPT.SYSTEM, msgs: PROMPT.history(earlier).concat({ role: "user", text: question }), tools: PROMPT.TOOLS, effort, budgetMs: /^ultra/.test(effort) ? 480000 : 180000 });
+      const turn = ONYX.chatTurn(loop, false);
+      const jobId = await ONYX.jobStart({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: loop.budgetMs });
+      return send(res, 200, { ok: true, jobId, status: "queued", turn: packTurn({ uid: user.id, jobId, loop, last: turn.last, ctx: packCtx(ctx), lastUserText: lastUser && lastUser.text, previous, mode, caseId, kase: !!(caseId && mem.kase), memEnabled: !!mem.enabled, channel, notes: read.notes, transcript, n8nNote, replaced: !!model.replaced, matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined, effort }) });
+    }
     const text = await LLM.chat(model, { system: PROMPT.SYSTEM, privateTurn: !!style, msgs: PROMPT.history(earlier).concat({ role: "user", text: question }), tools: PROMPT.TOOLS, run: TURN.guard((c) => runTool(c, ctx), ctx, lastUser && lastUser.text, previous), effort, budgetMs: Math.min(lim.totalMs, T_END - 15000 - Date.now()), uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }) });
     const did = TURN.changed(ctx.actions);
     if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + (ctx.unsure.length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), actions: ctx.actions, staff: ctx.staff, model: model.id, model_name: model.name, ui: ctx.ui || null });

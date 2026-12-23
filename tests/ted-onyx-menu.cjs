@@ -61,6 +61,7 @@ async function open(browser, size, opts = {}) {
         models: state.configured ? { models: [{ id: "onyx-7.3", name: ONYX, note: "нашият модел", provider: "onyx", vision: true, pdf: true }], onyx: { configured: true } }
           : { models: [], onyx: { configured: false, message: "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“." } } };
       if (Object.hasOwn(fixed, body.action)) return route.fulfill({ json: { ok: true, ...fixed[body.action] } });
+      if (body.action === "onyx_job_cancel") return route.fulfill({ json: { ok: true } });
       state.calls.push(body);
       const r = state.reply ? state.reply(body, state.calls.length) : null;
       if (r === "drop") return route.abort("connectionreset");
@@ -159,8 +160,8 @@ const cases = {
     await t.win.locator('.nda-set [data-lv="ultra"]').click(); await t.win.locator(".nda-set [data-sx]").click();
     await levelButton(t.main, "Ultra");
     let go; const held = new Promise((r) => { go = r; });
-    await t.page.route("**/api/assistant", async (route) => { if (!route.request().postDataJSON().action) await held; await route.fallback(); });
-    await t.send("Направи анализ"); await t.main.locator(".nda-m.wait").filter({ hasText: "Мисля на ниво Ultra – може да отнеме до 5 минути" }).waitFor();
+    await t.page.route("**/api/assistant", async (route) => { const a = route.request().postDataJSON().action; if (!a || a === "onyx_job_start") await held; await route.fallback(); });
+    await t.send("Направи анализ"); await t.main.locator(".nda-m.wait").filter({ hasText: "Мисля на ниво Ultra – може да отнеме до 8 минути" }).waitFor();
     await shot(t, "level-wait"); go();
     await t.main.locator(".nda-m.a").filter({ hasText: "Отговор от Onyx" }).waitFor(); assert.equal(t.state.calls[0].effort, "ultra");
     await t.close();
@@ -219,7 +220,7 @@ const cases = {
     const t = await open(b, size);
     await t.send("Колко обяви имаме?");
     await t.main.locator(".nda-m.a").filter({ hasText: "Отговор от Onyx" }).waitFor();
-    assert.equal(t.state.calls.length, 1); assert.equal(t.state.calls[0].model, "onyx-7.3"); assert.equal(t.state.calls[0].action, undefined);
+    assert.equal(t.state.calls.length, 1); assert.equal(t.state.calls[0].model, "onyx-7.3"); assert.equal(t.state.calls[0].action, "onyx_job_start");
     assert.deepEqual(await t.page.evaluate(() => window.__uses), []);
     assert.equal(await t.main.locator(".nda-fb").count(), 0, "без излишна бележка");
     await t.close();
@@ -300,7 +301,7 @@ const cases = {
     t.state.reply = (body) => body.action === "n8n_chat" ? { status: 502, json: { ok: false, error: "n8n върна HTTP 500", n8nDown: true } } : null;
     await t.send("Здравей");
     await t.main.locator(".nda-fb").filter({ hasText: "Агентът в n8n не отговори – отговори " + ONYX }).waitFor();
-    assert.deepEqual(t.state.calls.map((c) => c.action || c.model), ["n8n_chat", "onyx-7.3"]);
+    assert.deepEqual(t.state.calls.map((c) => c.action || c.model), ["n8n_chat", "onyx_job_start"]);
     assert.deepEqual(await t.page.evaluate(() => window.__uses), [], "отговорът от Onyx не се брои към n8n");
     await shot(t, "n8n-down");
     /* и двете не отговарят */

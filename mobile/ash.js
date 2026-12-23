@@ -261,9 +261,10 @@
   /* честно за чакането: Ultra и UltraCode мислят с минути; на Basic и Pro се казва едва когато отговорът се забави */
   function waitNote(w) {
     var slow = /^ultra/.test(level());
-    if (slow) w.textContent = "Мисля на ниво " + levelName() + " – може да отнеме до 5 минути";
+    if (slow) w.textContent = "Мисля на ниво " + levelName() + " – може да отнеме до 8 минути";
     else setTimeout(function () { if (w.isConnected && w.classList.contains("wait")) w.textContent = "Още мисля – понякога отнема няколко минути"; }, 30000);
   }
+  function waitLabel(status) { return status === "queued" ? "В опашка…" : "Мисля…"; }
   var ONYX_OFF = "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“.";
   var models = null, onyxOff = "";
   /* сървърът връща само нашия модел; ако не е настроен – празен списък и съобщение, което стои под името му в менюто */
@@ -652,11 +653,44 @@
   }
   function askSiteJson(history, extra) {
     extra = extra || {};
+    var waitMs = /^ultra/.test(level()) ? 480000 : 180000, started = Date.now(), jobId = "", turn = "";
+    function headers(tok) { var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok; return h; }
+    function post(tok, body) { return fetch("/api/assistant", { method: "POST", headers: headers(tok), body: JSON.stringify(body), signal: extra.signal }); }
+    function read(r) { return r.json().catch(function () { return { ok: false, code: "onyx_offline", error: ONYX_NAME + " не отговори (HTTP " + r.status + "). Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; }).then(function (j) { if (j && typeof j === "object") j._http = r.status; return j; }); }
+    function chatBody() { return { messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : level(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }; }
+    function cancelJob() {
+      if (!jobId) return;
+      var id = jobId; jobId = "";
+      token().then(function (tok) { return post(tok, { action: "onyx_job_cancel", jobId: id }); }).catch(function () {});
+    }
+    if (extra.signal) extra.signal.addEventListener("abort", cancelJob);
+    function poll(tok) {
+      if (extra.signal && extra.signal.aborted) return Promise.reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+      if (Date.now() - started > waitMs) return Promise.resolve({ ok: false, code: "onyx_timeout", error: "Onyx 7.3 не отговори навреме. Опитайте с по-кратка задача." });
+      return post(tok, { action: "onyx_job_status", jobId: jobId, turn: turn }).then(read).then(function (j) {
+        if (typeof extra.onWait === "function") extra.onWait(j && j.status);
+        if (j && j.jobId) jobId = j.jobId;
+        if (j && j.turn) turn = j.turn;
+        if (j && (j.status === "queued" || j.status === "running") && j.ok !== false) {
+          return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return poll(tok); });
+        }
+        if (j && j.status === "done" && j.ok) { if (!j.text && j.reply) j.text = j.reply; return j; }
+        if (j && j.status === "error") return { ok: false, error: j.error || "Onyx 7.3 не успя да довърши отговора.", code: j.code || "onyx_offline", actions: j.actions };
+        return j;
+      });
+    }
     return token().then(function (tok) {
-      var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
-      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : level(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
-    }).then(function (r) { return r.json().catch(function () { return { ok: false, code: "onyx_offline", error: ONYX_NAME + " не отговори (HTTP " + r.status + "). Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; }); })
-      .catch(function (e) { return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." : "Няма връзка със сървъра. Ако Тед вече е започнал действие, то може да е изпълнено – проверете в CRM, преди да опитате отново." }; });
+      return post(tok, Object.assign({ action: "onyx_job_start", async: true }, chatBody())).then(read).then(function (j) {
+        if (j && j.jobId && j.turn) {
+          jobId = j.jobId; turn = j.turn;
+          if (typeof extra.onWait === "function") extra.onWait(j.status || "queued");
+          return poll(tok);
+        }
+        /* стар сървър или учебен отговор без задача: същият JSON, както преди */
+        if (j && (j.text || j.error || j.ok === false || j.privateControl)) return j;
+        return post(tok, chatBody()).then(read);
+      });
+    }).catch(function (e) { cancelJob(); return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." : "Няма връзка със сървъра. Ако Тед вече е започнал действие, то може да е изпълнено – проверете в CRM, преди да опитате отново." }; });
   }
   function readSse(res, onEvent) {
     if (!res.body || !res.body.getReader) return res.text().then(function (t) { return t; });
@@ -913,7 +947,7 @@
         if (r.status === 401 || r.status === 403 || r.status === 404) { inboxOff = true; throw new Error("HTTP " + r.status); }
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
-      }).then(function (j) { if (j && j.ok && Array.isArray(j.items) && j.items.length) inboxShow(j.items); });
+      }).then(function (j) { if (j && j.disabled) { inboxOff = true; return; } if (j && j.ok && Array.isArray(j.items) && j.items.length) inboxShow(j.items); });
     }).catch(function (e) {
       if (!inboxWarned) { inboxWarned = true; try { console.warn("Тед: известията от задачите не се заредиха –", (e && e.message) || e); } catch (x) {} }
     }).then(function () { inboxBusy = false; });
@@ -1327,14 +1361,14 @@
         lastTry = voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
         busy = true; deskBusy = true; if(desk)desk.changed(); ta.value = ""; ta.style.height = ""; var fs = files; files = []; showFiles();
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
-        var w = api.add("a", voice ? "Слушам" : "Мисля", "wait"); if (!isN8n()) waitNote(w);
+        var w = api.add("a", voice ? "Слушам" : "Мисля…", "wait"); if (!isN8n()) waitNote(w);
         var anyF = isN8n();
         var ctrl = new AbortController(), settled = false, runTaskId = null;
         window.__tedRunTask = function () { return runTaskId; };
         var LATE = "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново.";
         function releaseRequest(){deskBusy=false;cancelDesk=null;if(desk)desk.changed();}
         cancelDesk=function(){if(settled)return;if(runTaskId)runtimeControl(runTaskId,"stop").catch(function(){});ctrl.abort();fail("Заявката е прекъсната.");};
-        var killer = setTimeout(function () { ctrl.abort(); fail(LATE); }, 299000);
+        var killer = setTimeout(function () { ctrl.abort(); fail(LATE); }, isN8n() ? 299000 : (/^ultra/.test(level()) ? 480000 : 180000));
         function fail(msg, transcript, j) {
           if (settled) return; settled = true; clearTimeout(killer); releaseRequest();
           if (transcript) ub.innerHTML = "🎤 „" + esc(transcript) + "“";
@@ -1355,7 +1389,7 @@
           var cur = { role: "user", text: voice ? "(гласово съобщение)" : (outgoing || "Анализирай прикачените файлове."), files: fd.filter(Boolean).concat(voice ? [{ mime: voice.mime, data: voice.data }] : []) };
           /* в казус историята идва от паметта на сървъра – пращаме само текущото съобщение */
           var send = (curCase ? [] : hist.slice(-14).map(function (m) { return { role: m.role, text: m.text }; })).concat([cur]);
-          return previewPromise.then(function(){return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal, onTask: function (id) { runTaskId = id; }, onEvent: function (ev, payload, acc) {
+          return previewPromise.then(function(){return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal, onWait: function (status) { if (!settled && w.classList.contains("wait") && !voice) w.textContent = waitLabel(status); }, onTask: function (id) { runTaskId = id; }, onEvent: function (ev, payload, acc) {
             if (settled) return;
             if (ev === "token" && acc) { w.classList.remove("wait"); w.textContent = acc; followChat(); }
             if (ev === "approval" && payload && payload.approval) {
