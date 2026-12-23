@@ -6,7 +6,7 @@
 - Домейн: https://imotinadezhda.bg
 - GitHub: miroslavkunev7-design/imotinadezhda — **production branch: `live-site`** (не `main`). Всеки деплой е от commit на `live-site`.
 - Vercel project: `disabled-old-imnad-do-not-deploy` (prj_MEZCBMZ0Ip8UYZ2rBmj6teLh3Ao4, team nadq-jeleva-s-projects). Името е историческо; именно този проект държи alias `imotinadezhda.bg` (проверено в alias списъка на всеки READY deployment). `imoti-nadezhda-ui` не обслужва домейна.
-- Supabase: `hyvwfsmjbaynozceookv` (кодирано в mobile/crm/crm-data.js, api/*.js, mobile/site-data.js). `qcfqtnomldzbnzzxypgg` не се ползва от този код.
+- Supabase: `db.169-58-15-6.sslip.io` (кодирано в mobile/crm/crm-data.js, api/*.js, mobile/site-data.js). `qcfqtnomldzbnzzxypgg` не се ползва от този код.
 - Статичен сайт + Vercel functions (api/*.js, CommonJS, без build стъпка: `installCommand: ""`). Зависимостите са вендорени (api/tools.js е esbuild бандъл; api/_vendor за PDF).
 
 ## Съществуващият TED (не е пипан като идентичност/UX)

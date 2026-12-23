@@ -70,7 +70,7 @@ check("client JS has no n8n webhook URLs and no service role key", () => {
     assert.doesNotMatch(src, /service_role/, file);
   }
   const ash = read("mobile/ash.js");
-  assert.doesNotMatch(ash, /hyvwfsmjbaynozceookv\.supabase\.co/);
+  assert.doesNotMatch(ash, /db\.169-58-15-6\.sslip\.io/);
   assert.doesNotMatch(ash, /sb_publishable_/);
   assert.match(ash, /action: "n8n_chat"/);
   assert.match(ash, /action: "chat_history"/);

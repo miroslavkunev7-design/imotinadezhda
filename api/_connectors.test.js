@@ -22,7 +22,7 @@ T.deps.fetch = async (url, init) => {
   init = init || {};
   const u = new URL(url), method = init.method || "GET";
   calls.push({ url: String(url), method, body: init.body, headers: init.headers || {} });
-  if (u.hostname === "hyvwfsmjbaynozceookv.supabase.co") {
+  if (u.hostname === "db.169-58-15-6.sslip.io") {
     if (u.pathname === "/auth/v1/user") return (init.headers.Authorization === "Bearer staff-token" || init.headers.Authorization === "Bearer guest-token") ? json({ id: UID, email: "broker@example.test" }) : json({}, 401);
     if (u.pathname === "/rest/v1/rpc/nd_is_staff") return json(init.headers.Authorization === "Bearer staff-token");
     if (u.pathname === "/rest/v1/nd_secrets") {

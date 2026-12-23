@@ -17,7 +17,7 @@
   var STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
   var SPIN = '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>';
   function boot() { if (document.getElementById("nd-dct-css")) return; var s = document.createElement("style"); s.id = "nd-dct-css"; s.textContent = css; document.head.appendChild(s); }
-  function token() { if (window.ND && window.ND.token) return window.ND.token(); if (window.NDAsh && window.NDAsh.token) return window.NDAsh.token(); try { var s = JSON.parse(localStorage.getItem("sb-hyvwfsmjbaynozceookv-auth-token") || "null"); return Promise.resolve(s && s.access_token || ""); } catch (e) { return Promise.resolve(""); } }
+  function token() { if (window.ND && window.ND.token) return window.ND.token(); if (window.NDAsh && window.NDAsh.token) return window.NDAsh.token(); try { var s = JSON.parse(localStorage.getItem("sb-db-auth-token") || "null"); return Promise.resolve(s && s.access_token || ""); } catch (e) { return Promise.resolve(""); } }
   function say(t) { if (window.ND && window.ND.say) window.ND.say(t); else if (window.D && window.D.say) window.D.say(t); else console.log(t); }
   function mimeType() { var c = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"]; for (var i = 0; i < c.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i]; return ""; }
   function insert(el, text) {

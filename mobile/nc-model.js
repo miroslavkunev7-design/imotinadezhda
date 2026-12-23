@@ -18,8 +18,8 @@
    Нищо не се измисля: без модел → страницата показва честното празно състояние (ph28); без съответствие → апартамент не се избира от модела. */
 
 const NAME = "TASK-009";
-const SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";   /* публичният ключ на сайта (същият като в mobile/site-data.js и mobile/nc.js) */
+const SB_URL = "https://db.169-58-15-6.sslip.io";
+const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";   /* публичният ключ на сайта (същият като в mobile/site-data.js и mobile/nc.js) */
 const MAX_GLB = 64 * 1024 * 1024;                                   /* = nd_models.glb_bytes и лимитът на изпълнителя */
 const ID = /^[a-z0-9]{8,64}$/;
 const FID = { exact: "точен (от BIM/CAD източник)", verified: "проверен (контролни размери)", conceptual: "концептуален" };
@@ -50,7 +50,7 @@ export function allowedUrl(url) {
   let u; try { u = new URL(url, location.href); } catch (e) { return false; }
   if (u.protocol !== "https:" && !(u.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname))) return false;
   if (u.origin === location.origin && /^\/model\/[a-z0-9]{8,64}$/.test(u.pathname)) return true;
-  const trusted = u.origin === location.origin || /\.supabase\.co$/.test(u.hostname);
+  const trusted = u.origin === location.origin || u.hostname === "db.169-58-15-6.sslip.io";
   return trusted && /\/storage\/v1\/object\/sign\/nd-files\/projects\/[a-z0-9]{8,64}\/(private\/derived\/models|public\/models)\/[^?]+\.glb$/i.test(u.pathname);
 }
 

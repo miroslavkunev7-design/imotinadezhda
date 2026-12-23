@@ -5,8 +5,8 @@
 // SUPABASE_SERVICE_ROLE_KEY is never returned to the browser.
 "use strict";
 
-const FALLBACK_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
-const FALLBACK_ANON = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
+const FALLBACK_URL = "https://db.169-58-15-6.sslip.io";
+const FALLBACK_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";
 
 function useSiteConfig() {
   return process.env.ND_CRM_USE_SITE_CONFIG === "1";
@@ -23,7 +23,7 @@ function serviceRole() {
   return String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "");
 }
 function host() {
-  try { return new URL(url()).hostname; } catch (e) { return "hyvwfsmjbaynozceookv.supabase.co"; }
+  try { return new URL(url()).hostname; } catch (e) { return "db.169-58-15-6.sslip.io"; }
 }
 function publicConfig() {
   return { url: url(), anonKey: anon() };
