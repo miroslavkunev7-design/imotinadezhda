@@ -790,6 +790,27 @@ def test_a_picture_is_drawn_from_the_chat_with_progress(client: TestClient, auth
     assert len(_calls(log)) == 1 and any("Нарисувах" in event.get("token", "") for event in events)
 
 
+INNER = (
+    "analyze_image",
+    "analyze_video",
+    "understand_screen",
+    "generate_image",
+    "extract_ocr",
+    "onyx:vision",
+    "onyx:core",
+    "qwen",
+    "ffmpeg",
+    "ffprobe",
+    "/nowhere",
+)
+
+
+def _clean(reply: str) -> None:
+    lowered = reply.lower()
+    assert not any(word in lowered for word in INNER), reply
+    assert "traceback" not in lowered and "visionerror" not in lowered and "videoerror" not in lowered
+
+
 def test_failures_are_answers_without_inner_names(client: TestClient, auth_header: dict[str, str], work: Settings) -> None:
     work.onyx_sd_bin = "/nowhere/sd"
     for message, words in (
@@ -797,10 +818,15 @@ def test_failures_are_answers_without_inner_names(client: TestClient, auth_heade
         ("/vision uploads/none.png", "я няма"),
         ("/vision", "Качи снимка"),
         ("/ocr ../secret.png", "извън папката"),
+        ("/vision ../secret.png", "извън папката"),
+        ("/video ../clip.mp4", "извън папката"),
+        ("/screen ../screen.png", "извън папката"),
+        ("/video uploads/none.mp4", "го няма"),
+        ("/screen", "Компютър"),
     ):
         told = _say(client, auth_header, message)
         assert words in told["reply"] and "vision" not in told and "file" not in told, told["reply"]
-        assert not any(word in told["reply"] for word in ("analyze_image", "generate_image", "extract_ocr", "/nowhere"))
+        _clean(told["reply"])
 
 
 def test_an_agent_without_the_right_does_not_look(client: TestClient, auth_header: dict[str, str], work: Settings, ollama: FakeOllama) -> None:
@@ -847,3 +873,145 @@ def test_an_edited_photo_is_made_and_downloaded_through_the_api(client: TestClie
 def test_a_job_counts_its_time() -> None:
     assert Job().left(5) == 5 and Job(0).left(5) == 0 and 0 < Job(3).left(5) <= 3
     assert video.VIDEO_SECONDS < 900
+
+
+# ---------------------------------------------------------------------- 38 / 40 / 41 end to end
+
+
+INNER_STATUS = ("onyx:vision", "onyx:core", "qwen2.5", "qwen")
+
+
+def _ui_screen(path: Path) -> None:
+    picture = Image.new("RGB", (800, 500), "#eef2f7")
+    draw = ImageDraw.Draw(picture)
+    draw.rectangle((250, 330, 550, 400), fill="#164C86")
+    draw.text((360, 340), "Вход", fill="white", font=ImageFont.truetype(FONT, 36))
+    draw.text((80, 80), "Цена 18500 EUR", fill="black", font=ImageFont.truetype(FONT, 32))
+    draw.text((80, 160), "Грешна парола", fill="#b00020", font=ImageFont.truetype(FONT, 32))
+    picture.save(path)
+
+
+@pytest.mark.parametrize("name", ["стая.png", "стая.jpg", "стая.webp", "стая.JPG"])
+def test_photos_png_jpg_and_webp_are_read(work: Settings, ollama: FakeOllama, name: str) -> None:
+    ollama.reply = {"summary": "Светла стая с бюро.", "details": ["бюро"], "setting": "офис"}
+    path = work.onyx_workspace_dir / "uploads" / name
+    fmt = "JPEG" if name.lower().endswith((".jpg", ".jpeg")) else name.rsplit(".", 1)[-1].upper()
+    Image.new("RGB", (640, 480), (90, 120, 150)).save(path, format=fmt)
+    seen = analyze_image(work, f"uploads/{name}")
+    assert seen["capability"] == 38 and "стая" in seen["summary"]
+    assert seen["resized"]["width"] <= vision.QUICK_SIDE
+    assert ollama.asked and ollama.asked[0]["messages"][0]["images"]
+    _clean(json.dumps(seen, ensure_ascii=False))
+
+
+def test_a_wrong_or_huge_photo_is_refused_in_bulgarian(work: Settings, monkeypatch) -> None:
+    gif = work.onyx_workspace_dir / "uploads" / "clip.gif"
+    Image.new("RGB", (20, 20), "red").save(gif, format="GIF")
+    with pytest.raises(VisionError, match="PNG, JPG и WEBP"):
+        analyze_image(work, "uploads/clip.gif", runner=lambda **_k: "{}")
+    broken = work.onyx_workspace_dir / "uploads" / "bad.png"
+    broken.write_bytes(b"\x89PNG broken")
+    with pytest.raises(VisionError, match="повреден"):
+        analyze_image(work, "uploads/bad.png", runner=lambda **_k: "{}")
+    photo = _photo(work, "huge.jpg")
+    monkeypatch.setattr(vision, "MAX_IMAGE_BYTES", 10)
+    with pytest.raises(VisionError, match="твърде голяма"):
+        analyze_image(work, photo, runner=lambda **_k: "{}")
+    for text in ("PNG, JPG и WEBP", "повреден", "твърде голяма"):
+        _clean(text)
+
+
+def test_document_photo_reads_the_visible_words(work: Settings, ollama: FakeOllama) -> None:
+    ollama.reply = {"summary": "Нотариален акт", "text": "Нотариален акт № 145"}
+    _sheet().save(work.onyx_workspace_dir / "uploads" / "act.png")
+    seen = analyze_image(work, "uploads/act.png", mode="ocr_extract")
+    assert seen["capability"] == 38 and "145" in str(seen["findings"].get("text"))
+    assert "Прочети целия видим текст" in ollama.asked[0]["messages"][0]["content"]
+
+
+@needs_ffmpeg
+def test_a_real_clip_keeps_late_frames_speech_and_a_timeline(work: Settings, monkeypatch) -> None:
+    monkeypatch.setattr("core.voice.stt.SpeechToText.transcribe_file", lambda *_args, **_k: {"text": "ето кухнята"})
+    path = _clip(work, "tour.mp4", "-f", "lavfi", "-i", "sine=frequency=440:r=16000", late=8)
+    seen = analyze_video(work, path, max_frames=5, vision_runner=_color_runner)
+    assert seen["capability"] == 40 and seen["duration"] > 0
+    assert [row["summary"] for row in seen["frames"]][-1] == "червено"
+    assert seen["transcript"] == "ето кухнята"
+    assert "s:" in seen["timeline"] and seen["frames"][0]["path"].startswith("outputs/")
+    told = media.describe("analyze_video", seen)
+    assert "**По време**" in told and "ето кухнята" in told
+    _clean(told)
+
+
+@needs_ffmpeg
+def test_basic_effort_looks_at_four_frames(work: Settings) -> None:
+    path = _clip(work, "basic.mp4", late=5)
+    with working_at(get_level("basic")):
+        seen = analyze_video(work, path, transcribe=False, vision_runner=_color_runner)
+    assert seen["frames_wanted"] == 4 and seen["frame_count"] == 4
+    assert {row["summary"] for row in seen["frames"]} == {"синьо", "червено"}
+
+
+def test_screen_upload_lists_buttons_errors_and_prices(work: Settings) -> None:
+    shot = work.onyx_workspace_dir / "uploads" / "ui.png"
+    _ui_screen(shot)
+    seen = understand_screen(work, path="uploads/ui.png", source="upload", prompt="Как да вляза?", runner=_screen_runner)
+    assert seen["capability"] == 41 and seen["source"] == "upload"
+    assert seen["buttons"] == ["Вход"] and seen["errors"] == ["Грешна парола"]
+    text = media.describe("understand_screen", seen)
+    assert text.startswith("Натисни „Вход“.") and "**Бутони**" in text and "- Вход" in text
+    _clean(text)
+
+
+def test_screen_without_a_page_says_what_to_do(work: Settings) -> None:
+    with pytest.raises(ScreenVisionError, match="Компютър"):
+        understand_screen(work, source="computer", computer=None, runner=_screen_runner)
+
+
+@needs_ffmpeg
+def test_video_and_screen_answers_are_in_the_conversation(
+    client: TestClient, auth_header: dict[str, str], work: Settings, ollama: FakeOllama
+) -> None:
+    ollama.reply = lambda body: (
+        {"summary": "червено след синьо"}
+        if "кадъра от видео" in body["messages"][0]["content"]
+        else {"answer": "Натисни „Вход“.", "summary": "Форма за вход", "buttons": ["Вход"], "forms": ["имейл"], "errors": [], "prices": ["18500 EUR"], "next_steps": ["попълни"]}
+    )
+    clip = _clip(work, "chat.mp4", late=6)
+    filmed = _say(client, auth_header, f"/video {clip}\nКакво се сменя?", effort="basic")
+    assert filmed["route"] == "video" and filmed["vision"]["capability"] == 40
+    assert filmed["vision"]["frame_count"] == 4
+    assert "**По време**" in filmed["reply"]
+    _clean(filmed["reply"])
+    _ui_screen(work.onyx_workspace_dir / "uploads" / "chat-ui.png")
+    seen = _say(client, auth_header, '/screen "uploads/chat-ui.png"\nКак да вляза?', effort="basic")
+    assert seen["route"] == "screen" and seen["vision"]["capability"] == 41
+    assert seen["reply"].startswith("Натисни „Вход“.") and "- Вход" in seen["reply"]
+    _clean(seen["reply"])
+
+
+def test_video_and_screen_need_the_agent_right(client: TestClient, auth_header: dict[str, str], work: Settings, ollama: FakeOllama) -> None:
+    made = client.post("/api/agents", headers=auth_header, json={"name": "Борис", "system_prompt": "Борис", "allowed_tools": ["web_search"]}).json()["agent"]
+    folder = Path(f"{work.onyx_workspace_dir}-agents") / made["id"] / "uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (40, 40)).save(folder / "a.png")
+    (folder / "a.mp4").write_bytes(b"fake")
+    for command in ("/vision uploads/a.png", "/video uploads/a.mp4", "/screen uploads/a.png"):
+        told = _say(client, auth_header, command, agent_id=made["id"])
+        assert told["reply"] == media.NOT_ALLOWED and ollama.asked == []
+        _clean(told["reply"])
+
+
+def test_the_drawing_program_always_gets_fast_cpu_steps(work: Settings, tmp_path: Path) -> None:
+    log = _drawer(work, tmp_path)
+    generate_image(work, "a garden", level=3)
+    flags = _calls(log)[0]
+    assert flags["--steps"] == "4" and flags["--cfg-scale"] in {"1", "1.0"}
+    assert "--steps" in flags and int(flags["--steps"]) <= 4
+
+
+def test_status_hides_the_inner_model_name(client: TestClient, auth_header: dict[str, str], work: Settings, ollama: FakeOllama) -> None:
+    status = client.get("/api/vision/status", headers=auth_header).json()
+    blob = json.dumps(status, ensure_ascii=False).lower()
+    assert status["ready"] is True
+    assert not any(name in blob for name in INNER_STATUS)

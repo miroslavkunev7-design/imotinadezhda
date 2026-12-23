@@ -8,6 +8,7 @@ from typing import Any
 
 from core import file_text
 from core.config import Settings
+from core.naming import public_fields
 from core.slash import NOT_ALLOWED
 from core.tools.images import cutout_ready, drawing_ready
 from core.tools.video import clock, video_ready
@@ -37,6 +38,7 @@ NEEDS_FILE = {
     "ocr": "Качи снимка или документ с бутона „Прочети текста“ и ще препиша текста.",
     "image": "Кажи ми какво да нарисувам. Например: /image къща с червен покрив и градина.",
 }
+OUTSIDE = "Този файл е извън папката и не мога да го отворя."
 WAITS = "Това чака твоето одобрение. Щом го разрешиш, помоли ме пак."
 FAILED = "Не се получи. Опитай пак след малко."
 MAX_REPLY = 7000
@@ -81,6 +83,8 @@ def parse(message: str) -> MediaCommand | None:
             arguments["mode"] = MODES[chosen[1].lower()]
             rest = rest[chosen.end() :].strip()
     path, question = _split(rest, _KINDS[name])
+    if path and _outside(path):
+        return MediaCommand(name, tool, status, arguments, OUTSIDE)
     if path:
         arguments["path"] = path
     if question and name != "ocr":
@@ -89,6 +93,12 @@ def parse(message: str) -> MediaCommand | None:
         arguments["source"] = "upload" if path else "computer"
         return MediaCommand(name, tool, status, arguments)
     return MediaCommand(name, tool, status, arguments, "" if path else NEEDS_FILE[name])
+
+
+def _outside(path: str) -> bool:
+    """A command may only name a file inside the person's folder. Parent steps and absolute paths stay out."""
+    raw = path.replace("\\", "/").strip()
+    return raw.startswith(("/", "~")) or raw == ".." or raw.startswith("../") or "/../" in f"/{raw}/"
 
 
 def _split(rest: str, kinds: str) -> tuple[str, str]:
@@ -101,15 +111,17 @@ def _split(rest: str, kinds: str) -> tuple[str, str]:
 
 def readiness(settings: Settings) -> dict[str, Any]:
     """What of this can be used on this server now. It only looks for the programs and asks for the list of models."""
-    return {
-        **vision_status(settings),
-        "parts": {
-            "text": file_text.available(),
-            "video": video_ready(settings),
-            "drawing": drawing_ready(settings),
-            "cutout": cutout_ready(settings),
-        },
-    }
+    return public_fields(
+        {
+            **vision_status(settings),
+            "parts": {
+                "text": file_text.available(),
+                "video": video_ready(settings),
+                "drawing": drawing_ready(settings),
+                "cutout": cutout_ready(settings),
+            },
+        }
+    )
 
 
 def refusal(result: dict[str, Any]) -> str:

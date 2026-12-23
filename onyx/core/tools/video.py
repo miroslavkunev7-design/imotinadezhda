@@ -15,11 +15,10 @@ from typing import Any, Callable
 
 from core.config import Settings
 from core.llm import ask_json, strip_cjk
+from core.naming import public_text
 from core.tools.documents import DocumentError, resolve_inside, workspace_paths
 from core.progress import current_job, effort, say
 from core.tools.vision import FRAME_SIDE, VisionError, prepare_image, ready_model, see
-
-log = logging.getLogger("onyx.video")
 
 log = logging.getLogger("onyx.video")
 
@@ -254,7 +253,10 @@ def _speech(settings: Settings, source: Path, sound: bool, transcriber: Callable
             # Общото разпознаване на сървъра, за да не се зарежда втори път същият модел.
             text = str((stt or SpeechToText(settings)).transcribe_file(wav).get("text") or "").strip()
         except VoiceError as exc:
-            return "", f"Говорът във видеото не е прочетен: {exc}."
+            reason = public_text(str(exc)).strip().rstrip(".")
+            if reason and re.search(r"[а-я]{3}", reason, re.IGNORECASE) and "/" not in reason and "\\" not in reason:
+                return "", f"Говорът във видеото не е прочетен: {reason}."
+            return "", "Говорът във видеото не е прочетен."
         except Exception as exc:  # noqa: BLE001 - кадрите остават полезни и без говора
             log.warning("speech in the clip was not read: %s", exc)
             return "", "Говорът във видеото не можа да се разчете."
