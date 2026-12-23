@@ -1,0 +1,24 @@
+{
+  "id": "price-list",
+  "name": "Търсене в ценова листа",
+  "description": "Намира редове в твоя таблица с цени (CSV или Excel) и показва най-ниската, средната и най-високата цена.",
+  "kind": "python",
+  "version": "1.0.0",
+  "entry": "plugin.py",
+  "network": false,
+  "tools": [
+    {
+      "name": "find_price",
+      "label": "Търсене в ценова листа",
+      "description": "Намира редовете от файл с цени, в които са всички търсени думи",
+      "parameters": {
+        "type": "object",
+        "required": ["file", "query"],
+        "properties": {
+          "file": {"type": "string", "format": "file", "label": "файл с цени (CSV или Excel)"},
+          "query": {"type": "string", "label": "какво търсим"}
+        }
+      }
+    }
+  ]
+}

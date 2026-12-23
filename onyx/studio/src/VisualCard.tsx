@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { forAgent, send } from "./api";
+import { Donut } from "./ChartCard";
 import { Icon } from "./icons";
 import { ErrorNote, Guard, useAction } from "./ui";
 
@@ -12,7 +12,7 @@ export type VisualCardRecord = {
 };
 
 type Payload = Record<string, unknown>;
-type Subtask = { id: string; text: string; done?: boolean };
+type Subtask = { id: string; text: string; done?: boolean; note?: string };
 type Stage = { title: string; icon?: string; subtasks: Subtask[] };
 type BodyProps = { card: VisualCardRecord; agentId: string; payload: Payload; onChange?: (card: VisualCardRecord) => void };
 
@@ -79,6 +79,8 @@ function PlanAccordion({ card, agentId, payload, onChange }: BodyProps) {
   const doneIn = (stage: Stage) => stage.subtasks.filter((item) => item.done).length;
   const total = stages.reduce((sum, stage) => sum + stage.subtasks.length, 0);
   const done = stages.reduce((sum, stage) => sum + doneIn(stage), 0);
+  // Отворен е етапът, по който има още работа: при готови части това са „Следващи стъпки“.
+  const current = Math.max(0, stages.findIndex((stage) => doneIn(stage) < stage.subtasks.length));
   const { busy, error, setError, run } = useAction();
 
   const toggle = (subtask: Subtask) =>
@@ -105,7 +107,7 @@ function PlanAccordion({ card, agentId, payload, onChange }: BodyProps) {
       <Bar value={total ? share((done / total) * 100) : 0} label="Напредък по плана" />
       <ErrorNote message={error} onClose={() => setError("")} />
       {stages.map((stage, index) => (
-        <details key={`${index}-${stage.title}`} open={index === 0} className="group rounded-xl bg-onyx-900">
+        <details key={`${index}-${stage.title}`} open={index === current} className="group rounded-xl bg-onyx-900">
           <summary className="flex min-h-11 list-none items-center gap-3 px-3 py-2 [&::-webkit-details-marker]:hidden">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-onyx-700 text-xs font-semibold tabular-nums">
               {stage.icon || index + 1}
@@ -128,6 +130,7 @@ function PlanAccordion({ card, agentId, payload, onChange }: BodyProps) {
                     className="h-5 w-5 shrink-0 accent-onyx-accent"
                   />
                   <span className={`prose-text min-w-0 ${task.done ? "text-slate-400 line-through" : ""}`}>{task.text}</span>
+                  {task.note ? <span className="ml-auto max-w-[45%] text-right text-xs text-slate-400">{task.note}</span> : null}
                 </label>
               </li>
             ))}
@@ -169,56 +172,12 @@ function ProgressKpi({ payload }: { payload: Payload }) {
 }
 
 function DonutChart({ payload }: { payload: Payload }) {
-  const slices = asArray<{ label: string; value: number; color: string }>(payload.slices);
-  const total = slices.reduce((sum, item) => sum + (Number(item.value) || 0), 0) || 1;
-  const radius = 42;
-  const circumference = 2 * Math.PI * radius;
-  const [active, setActive] = useState(-1);
-  let offset = 0;
+  const slices = asArray<{ label: string; value: number }>(payload.slices).filter((slice) => Number(slice.value) > 0);
+  const title = String(payload.title || "Разпределение");
   return (
     <section className="space-y-3">
-      <h3 className="prose-text font-semibold">{String(payload.title || "Разпределение")}</h3>
-      <div className="flex flex-col items-center gap-4 sm:flex-row">
-        <svg viewBox="0 0 120 120" className="h-36 w-36 shrink-0" aria-hidden="true">
-          {slices.map((slice, index) => {
-            const length = ((Number(slice.value) || 0) / total) * circumference;
-            // A 1.5 gap keeps neighbouring slices apart without relying on colour alone.
-            const visible = Math.max(0, length - (slices.length > 1 ? 1.5 : 0));
-            const start = offset;
-            offset += length;
-            return (
-              <circle
-                key={slice.label}
-                cx="60"
-                cy="60"
-                r={radius}
-                fill="none"
-                stroke={slice.color}
-                strokeWidth={active === index ? 20 : 16}
-                strokeDasharray={`${visible} ${circumference - visible}`}
-                strokeDashoffset={-start}
-                transform="rotate(-90 60 60)"
-                onPointerEnter={() => setActive(index)}
-                onPointerLeave={() => setActive(-1)}
-              />
-            );
-          })}
-        </svg>
-        <ul className="w-full min-w-0 space-y-2">
-          {slices.map((slice, index) => (
-            <li key={slice.label} className={`flex items-center gap-2 ${active === index ? "text-white" : ""}`}>
-              <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} />
-              <span className="prose-text min-w-0 flex-1">{slice.label}</span>
-              {total === 100 ? null : (
-                <span className="tabular-nums text-slate-400">{(Number(slice.value) || 0).toLocaleString("bg-BG")}</span>
-              )}
-              <span className="w-12 text-right font-medium tabular-nums">
-                {share(((Number(slice.value) || 0) / total) * 100)}%
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <h3 className="prose-text font-semibold">{title}</h3>
+      <Donut labels={slices.map((slice) => String(slice.label))} values={slices.map((slice) => Number(slice.value))} unit={String(payload.unit || "")} title={title} />
     </section>
   );
 }

@@ -13,7 +13,7 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from typing import Any
 
-from core.effort import current
+from core import effort as levels
 
 
 class JobStopped(RuntimeError):
@@ -36,30 +36,48 @@ class Job:
             raise JobStopped("спряно")
 
 
-class _Listener:
-    def __init__(self, emit: Callable[[dict[str, Any]], None]) -> None:
-        self._emit = emit
+class Progress:
+    """Who hears how far the work is. ``write``, when there is one, gets finished pieces of the answer itself."""
+
+    def __init__(self, tell: Callable[[str], None], write: Callable[[str], None] | None = None) -> None:
+        self._tell = tell
+        self.write = write
         self._loop = asyncio.get_running_loop()
-        self.text = ""
+        self.latest = ""
 
     def say(self, text: str) -> None:
-        self.text = text
-        # Инструментите работят в нишка, а опашката на чата е на цикъла.
-        self._loop.call_soon_threadsafe(self._emit, {"status": text})
+        self.latest = text
+        if not text:
+            return
+        try:
+            here = asyncio.get_running_loop() is self._loop
+        except RuntimeError:
+            here = False
+        if here:
+            self._tell(text)
+        else:
+            # Инструментите работят в нишка, а опашката на чата е на цикъла.
+            self._loop.call_soon_threadsafe(self._tell, text)
 
 
 _JOB: ContextVar[Job | None] = ContextVar("onyx_job", default=None)
-_LISTENER: ContextVar[_Listener | None] = ContextVar("onyx_listener", default=None)
+_LISTENER: ContextVar[Progress | None] = ContextVar("onyx_listener", default=None)
 
 
-def listen(emit: Callable[[dict[str, Any]], None]) -> None:
-    """From here on the jobs started by this task tell the chat how far they are."""
-    _LISTENER.set(_Listener(emit))
+def listen(tell: Callable[[str], None], write: Callable[[str], None] | None = None) -> Progress:
+    """From here on the reports of this task, and of everything it starts, go to ``tell``."""
+    progress = Progress(tell, write)
+    _LISTENER.set(progress)
+    return progress
+
+
+def current() -> Progress | None:
+    return _LISTENER.get()
 
 
 def effort() -> int:
     """How much work the chosen level gives to a picture or a clip: 1 fast, 2 normal, 3 careful."""
-    return current().image
+    return levels.current().image
 
 
 def say(text: str) -> None:
@@ -68,10 +86,26 @@ def say(text: str) -> None:
         listener.say(text)
 
 
+# Празният текст значи, че работата е свършила и няма какво да се повтаря.
+report = say
+
+
+def write(text: str) -> None:
+    """The next finished piece of a text that is itself the answer. From the loop of the listener only."""
+    listener = _LISTENER.get()
+    if listener is not None and listener.write is not None and text:
+        listener.write(text)
+
+
+def latest() -> str:
+    """The last words of the job that is running."""
+    listener = _LISTENER.get()
+    return listener.latest if listener else ""
+
+
 def spoken(otherwise: str) -> str:
     """The last words of the job that is running, for the regular sign of life of the chat."""
-    listener = _LISTENER.get()
-    return (listener.text if listener else "") or otherwise
+    return latest() or otherwise
 
 
 def current_job() -> Job:
@@ -91,4 +125,4 @@ async def in_thread(seconds: float | None, work: Callable[..., Any], *args: Any,
         _JOB.reset(token)
         listener = _LISTENER.get()
         if listener is not None:
-            listener.text = ""
+            listener.latest = ""

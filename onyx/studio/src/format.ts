@@ -73,7 +73,9 @@ export function formatBytes(value: unknown): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "";
   const gigabytes = bytes / 1024 ** 3;
   if (gigabytes >= 1) return `${gigabytes.toLocaleString("bg-BG", { maximumFractionDigits: 1 })} GB`;
-  return `${Math.round(bytes / 1024 ** 2).toLocaleString("bg-BG")} MB`;
+  const megabytes = bytes / 1024 ** 2;
+  if (megabytes < 1) return `${Math.max(bytes ? 1 : 0, Math.round(bytes / 1024))} KB`;
+  return `${megabytes.toLocaleString("bg-BG", { maximumFractionDigits: megabytes < 10 ? 1 : 0 })} MB`;
 }
 
 /** Only plain web addresses may become links; everything else (javascript:, data:, user:pass@) is dropped. */
@@ -109,9 +111,11 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   web_search: ["Търсене в интернет", "Търси през собствената търсачка на сървъра."],
   web_browse: ["Четене на уеб страница", "Отваря публична страница и чете текста и таблиците ѝ."],
   code_sandbox: ["Пускане на код в изолация", "Пуска кратък код в затворена среда без интернет. Вижда само файловете, които си му дал."],
-  documents: ["Документи и отчети", "Чете PDF, Word и Excel и записва нови отчети."],
-  edit_document: ["Редакция на документ", "Променя текст в качен документ."],
+  documents: ["Документи и отчети", "Чете PDF, Word, Excel и сканирани листове, прави нови документи и попълва шаблони."],
+  edit_document: ["Редакция на документ", "Променя Word, Excel, PDF и PowerPoint. Предишният вид се пази."],
+  find_files: ["Търсене във файловете", "Намира файл по име и по това, което пише в него."],
   translate_text: ["Превод на текст", "Превежда между български и други езици."],
+  transcribe_audio: ["Препис на запис", "Превръща говора от аудио или видео в текст с часове."],
   edit_text: ["Редакция на текст", "Поправя, скъсява или пренаписва текст."],
   edit_image: ["Обработка на снимка", "Изрязва, завърта, слага текст, маха фона и поправя снимки."],
   generate_image: ["Създаване на картинка", "Рисува нова картинка по описание с думи."],
@@ -121,19 +125,22 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   understand_screen: ["Разбиране на екрана", "Намира бутони, форми, грешки и цени на екрана."],
   create_automation: ["Създаване на автоматизация", "Записва задача, която се изпълнява сама."],
   manage_automation: ["Управление на автоматизации", "Спира, пуска и променя записаните задачи."],
+  manage_tasks: ["Дълги задачи", "Продължава работа на стъпки и след разговора. Вижда се в „Задачи“."],
   translate_document_pdf: ["Превод на документ в PDF", "Превежда цял документ и го подрежда като PDF."],
   apply_letterhead_pdf: ["Шапка върху PDF", "Слага или маха фирмената шапка от готов превод."],
   propose_skill_or_tool: ["Предложение за ново умение", "Предлага какво да се добави. Инсталира се само с твое съгласие."],
   render_visual_card: ["Визуална карта", "Прави план с отмятане, показатели и диаграми."],
-  render_dynamic_ui: ["Динамичен изглед", "Подрежда карти, показатели, табове и списъци."],
-  render_interactive_card: ["Интерактивна карта", "Показва обява или обобщение с действия."],
-  render_chart: ["Графика", "Рисува стълбове, линия или кръг без външна библиотека."],
-  render_form: ["Форма", "Прави локална форма с полета."],
+  render_dynamic_ui: ["Преглед", "Подрежда факти, показатели, раздели и списъци."],
+  render_interactive_card: ["Карта с факти", "Показва обява или обобщение с бутони."],
+  render_chart: ["Графика", "Рисува линия, стълбове, кръг или точки от твоите числа."],
+  render_calculator: ["Калкулатор", "Сметка, която се преизчислява, щом смениш число."],
+  render_form: ["Форма", "Прави форма, пази попълненото и го показва под нея."],
   render_table: ["Таблица", "Показва таблица с търсене, подреждане и CSV."],
-  render_map: ["Карта", "Слага точки и маршрут върху OpenStreetMap."],
-  generate_web_app: ["Уеб приложение", "Показва HTML преглед в изолирана рамка."],
-  manage_canvas: ["Canvas", "Пише и пази документ до чата."],
+  render_map: ["Карта", "Слага места и линии върху собствена карта на България."],
+  generate_web_app: ["Уеб приложение", "Пише малко приложение и го пуска отделно, без интернет."],
+  manage_canvas: ["Чернови", "Пише и пази текстове до чата, с предишните им версии."],
   computer_navigate: ["Отваряне на сайт в браузъра", "Управлява собствения си браузър в екрана „Компютър“."],
+  computer_action: ["Работа в сайт", "Натиска, пише и търси в сайта, който си посочил. Пита преди изпращане и не пише пароли."],
   calculate_car_import: ["Сметка за внос на кола", "Събира цената, транспорта, данъците и таксите до България."],
   calculate: ["Точна сметка", "Проценти, комисиона, разходи при покупка, вноска по кредит, ДДС, цена на кв.м и доходност."],
   browse_platform: ["Разглеждане на сайт с обяви", "Преглежда обяви и вади цена, данни и снимки."],
@@ -148,9 +155,9 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   analyze_statistics: ["Статистическа проверка", "Избира метод според данните и казва дали връзката или разликата е значима."],
   compute_math: ["Математика", "Смята точно формули, проценти и средни стойности."],
   codex: ["Codex: работа по проект", "Отваря проект с код, търси, променя файлове, пуска тестове и записва промените."],
-  manage_plugins: ["Плъгини и MCP", "Инсталира локални плъгини и вика техните инструменти."],
-  connector_action: ["Конектор към приложение", "Работи с Gmail, Calendar, Drive, Notion, Slack или GitHub."],
-  sync_data: ["Синхронизация", "Сверява локалните бележки със свързаното приложение."],
+  manage_plugins: ["Разширения", "Добавя, маха и пуска малките програми от „Интеграции“."],
+  connector_action: ["Свързани приложения", "Чете и пише в пощата, календара и другите приложения, които си свързал."],
+  sync_data: ["Синхронизация", "Сверява бележките и срещите със свързаните приложения."],
 };
 
 export function toolLabel(name: string): string {
@@ -169,10 +176,12 @@ export function withToolLabels(text: string): string {
 const PARAMS: Record<string, string> = {
   action: "Действие",
   agg: "Какво се смята",
+  amount: "Сума",
   angle: "Завъртане в градуси",
   artifact_stem: "Документ",
   aspect: "Съотношение",
   auction_fee: "Такса на търга",
+  body: "Съдържание",
   box: "Изрязване",
   branch: "Клон",
   brightness: "Яркост",
@@ -182,6 +191,7 @@ const PARAMS: Record<string, string> = {
   code: "Код",
   content: "Съдържание",
   color: "Цвят",
+  context: "За какво се отнася",
   contrast: "Контраст",
   create: "Нов клон",
   currency: "Валута",
@@ -190,6 +200,8 @@ const PARAMS: Record<string, string> = {
   document_path: "Документ",
   error: "Грешка",
   expression: "Формула",
+  enter: "Натиска Enter след писането",
+  every_minutes: "Минути между стъпките",
   filename: "Име на файла",
   files: "Файлове",
   fill: "Попълнено във формата",
@@ -197,8 +209,9 @@ const PARAMS: Record<string, string> = {
   find: "Търси",
   fmt: "Формат",
   fuel: "Гориво",
+  glossary: "Думи и преводи",
   glob: "Само файлове",
-  goal: "Молба",
+  goal: "Задача",
   group: "Групи",
   group_by: "По групи",
   height: "Височина",
@@ -215,6 +228,7 @@ const PARAMS: Record<string, string> = {
   method: "Метод",
   mileage_km: "Пробег в км",
   model: "Езиков модел",
+  name: "Име",
   new: "Нов текст",
   new_vehicle: "Нов автомобил",
   old: "Стар текст",
@@ -252,7 +266,7 @@ const PARAMS: Record<string, string> = {
   source_lang: "От език",
   steps: "Стъпки",
   suite: "Проверка",
-  target: "Колона",
+  target: "Къде",
   target_lang: "На език",
   target_language: "На език",
   text: "Текст",
@@ -266,6 +280,9 @@ const PARAMS: Record<string, string> = {
   width: "Ширина",
   with_letterhead: "Фирмена шапка",
 };
+
+/** Marks for the program itself: which open page waits. The words about it stand above them. */
+export const HIDDEN_PARAMS = new Set(["asked", "held"]);
 
 /** Fields with a fixed set of values. Free text is shown exactly as it is. */
 const FIXED = new Set(["action", "buyer", "fuel", "kind"]);
@@ -294,6 +311,12 @@ const WORDS: Record<string, string> = {
   resume: "пускане",
   delete: "изтриване",
   list: "списък",
+  create: "нова",
+  update: "промяна",
+  click: "натискане",
+  type: "писане в поле",
+  key: "клавиш",
+  scroll: "превъртане",
   private: "частно лице",
   company: "фирма",
   petrol: "бензин",
@@ -302,9 +325,8 @@ const WORDS: Record<string, string> = {
   electric: "електрически",
   skill: "умение",
   tool: "инструмент",
-  open: "отваряне на проект",
+  open: "отваряне",
   clone: "изтегляне на проект",
-  create: "нов файл",
   edit: "промяна във файл",
   rename: "ново име на файл",
   branch: "смяна на клон",
@@ -336,6 +358,8 @@ const CATEGORIES: Record<string, string> = {
   skills: "Умения",
   studio: "Карти",
   computer: "Компютър",
+  integrations: "Връзки",
+  math: "Сметки",
   learning: "Учене",
   auto: "Коли",
   domain: "Коли и имоти",
@@ -354,9 +378,9 @@ export function skillLabel(skill: { slug: string; title?: string }): string {
   return SKILLS[skill.slug] || skill.title || skill.slug;
 }
 
-/** "default" is the marker of the seeded main agent (its copies keep it), not something a person wrote. */
+/** "default" marks the seeded main agent (its copies keep it) and "custom" one without a role. A person wrote neither. */
 export function roleText(role?: string | null): string {
-  return role === "default" ? "" : (role || "").trim();
+  return role === "default" || role === "custom" ? "" : (role || "").trim();
 }
 
 export function categoryLabel(name: string): string {

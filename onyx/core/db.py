@@ -18,6 +18,7 @@ from psycopg_pool import ConnectionPool
 from core.config import Settings
 from core.memory.tables import MemoryTables, word_patterns
 from core.textmatch import stems
+from core.surface_db import SurfaceQueries
 
 
 def _configure_connection(conn: Any) -> None:
@@ -51,7 +52,7 @@ def _memory_scope(agent_id: Any, isolated: bool) -> tuple[str, dict[str, Any]]:
     )
 
 
-class Database(MemoryTables):
+class Database(MemoryTables, SurfaceQueries):
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.pool = ConnectionPool(
@@ -548,6 +549,34 @@ class Database(MemoryTables):
             ).fetchone()
         return dict(row) if row else None
 
+    def get_automation_run(self, run_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, automation_id, status, attempt, trigger_source, input, output, error,
+                       started_at, finished_at, created_at
+                FROM automation_runs WHERE id = %s
+                """,
+                (run_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def fail_interrupted_runs(self, error: str) -> int:
+        """After a restart nothing works on these runs any more."""
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                UPDATE automation_runs SET status = 'failed', error = %s, finished_at = now()
+                WHERE status IN ('queued', 'running') RETURNING id
+                """,
+                (error,),
+            ).fetchall()
+        return len(rows)
+
+    def set_automation_next_run(self, automation_id: str, moment: Any) -> None:
+        with self.pool.connection() as conn:
+            conn.execute("UPDATE automations SET next_run_at = %s WHERE id = %s", (moment, automation_id))
+
     def list_automation_runs(self, automation_id: str, limit: int = 20) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(
@@ -772,16 +801,19 @@ class Database(MemoryTables):
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO tool_approvals (tool_name, arguments, agent_id, policy, reason, status)
-                VALUES (%s, %s::jsonb, %s, %s, %s, 'pending')
-                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                INSERT INTO tool_approvals
+                    (tool_name, arguments, agent_id, policy, reason, conversation_id, arguments_ciphertext, status)
+                VALUES (%s, %s::jsonb, %s, %s, %s, %s, %s, 'pending')
+                RETURNING id, tool_name, arguments, agent_id, conversation_id, policy, reason, status, result, created_at, decided_at
                 """,
                 (
                     payload["tool_name"],
-                    json.dumps(payload.get("arguments") or {}, ensure_ascii=False),
+                    json.dumps(payload.get("arguments") or {}, ensure_ascii=False, default=str),
                     payload.get("agent_id"),
                     payload["policy"],
                     payload.get("reason"),
+                    payload.get("conversation_id"),
+                    payload.get("arguments_ciphertext"),
                 ),
             ).fetchone()
         return dict(row)
@@ -792,7 +824,7 @@ class Database(MemoryTables):
         agent_id: str | None = None,
     ) -> list[dict[str, Any]]:
         query = """
-            SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+            SELECT id, tool_name, arguments, agent_id, conversation_id, policy, reason, status, result, created_at, decided_at
             FROM tool_approvals
         """
         clauses: list[str] = []
@@ -810,11 +842,13 @@ class Database(MemoryTables):
             rows = conn.execute(query, tuple(params)).fetchall()
         return [dict(row) for row in rows]
 
-    def get_tool_approval(self, approval_id: str) -> dict[str, Any] | None:
+    def get_tool_approval(self, approval_id: str, sealed: bool = False) -> dict[str, Any] | None:
+        """With sealed the encrypted call comes too. Only its execution needs it."""
         with self.pool.connection() as conn:
             row = conn.execute(
-                """
-                SELECT id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                f"""
+                SELECT id, tool_name, arguments, agent_id, conversation_id, policy, reason, status, result, created_at, decided_at
+                       {", arguments_ciphertext" if sealed else ""}
                 FROM tool_approvals WHERE id = %s
                 """,
                 (approval_id,),
@@ -833,14 +867,16 @@ class Database(MemoryTables):
             row = conn.execute(
                 """
                 UPDATE tool_approvals
-                SET status = %s, result = %s::jsonb, decided_at = now()
+                SET status = %s, result = %s::jsonb, decided_at = now(),
+                    arguments_ciphertext = CASE WHEN %s THEN NULL ELSE arguments_ciphertext END
                 WHERE id = %s AND (status = 'pending' OR NOT %s)
-                RETURNING id, tool_name, arguments, agent_id, policy, reason, status, result, created_at, decided_at
+                RETURNING id, tool_name, arguments, agent_id, conversation_id, policy, reason, status, result, created_at, decided_at
                 """,
                 (
                     status,
                     # Резултатът на рутина съдържа идентификатори и дати, които JSON не познава.
                     json.dumps(result, ensure_ascii=False, default=str) if result is not None else None,
+                    result is not None,
                     approval_id,
                     only_pending,
                 ),
@@ -851,7 +887,7 @@ class Database(MemoryTables):
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                SELECT agent_id, skills, notifications_enabled, piper_voice, updated_at
+                SELECT agent_id, skills, notifications_enabled, piper_voice, safety_level, updated_at
                 FROM agent_settings WHERE agent_id = %s
                 """,
                 (agent_id,),
@@ -862,20 +898,22 @@ class Database(MemoryTables):
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
-                INSERT INTO agent_settings (agent_id, skills, notifications_enabled, piper_voice, updated_at)
-                VALUES (%s, %s::jsonb, %s, %s, now())
+                INSERT INTO agent_settings (agent_id, skills, notifications_enabled, piper_voice, safety_level, updated_at)
+                VALUES (%s, %s::jsonb, %s, %s, %s, now())
                 ON CONFLICT (agent_id) DO UPDATE
                 SET skills = EXCLUDED.skills,
                     notifications_enabled = EXCLUDED.notifications_enabled,
                     piper_voice = EXCLUDED.piper_voice,
+                    safety_level = EXCLUDED.safety_level,
                     updated_at = now()
-                RETURNING agent_id, skills, notifications_enabled, piper_voice, updated_at
+                RETURNING agent_id, skills, notifications_enabled, piper_voice, safety_level, updated_at
                 """,
                 (
                     agent_id,
                     json.dumps(payload.get("skills") or [], ensure_ascii=False),
                     bool(payload.get("notifications_enabled", True)),
                     payload.get("piper_voice"),
+                    payload.get("safety_level") or "standard",
                 ),
             ).fetchone()
         return dict(row)
@@ -1188,6 +1226,87 @@ class Database(MemoryTables):
                 (knowledge_id, agent_id),
             ).fetchone()
         return bool(row)
+
+    # ------------------------------------------------------------------ library of files (core/library.py)
+    # ``owner`` е изолираният агент или None за общата папка. „IS NOT DISTINCT FROM“ пази и двете страни отделени.
+
+    def library_index(self, owner: str | None) -> dict[str, dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT path, bytes, modified, complete, embedding IS NOT NULL AS has_vector
+                FROM library_files WHERE agent_id IS NOT DISTINCT FROM %s::uuid
+                """,
+                (owner,),
+            ).fetchall()
+        return {row["path"]: dict(row) for row in rows}
+
+    def save_library_file(self, owner: str | None, row: dict[str, Any]) -> None:
+        columns = ("path", "name", "kind", "bytes", "modified", "sha256", "body", "complete", "name_words", "body_words")
+        with self.pool.connection() as conn:
+            conn.execute(
+                f"""
+                INSERT INTO library_files (agent_id, {", ".join(columns)})
+                VALUES (%s, {", ".join(["%s"] * len(columns))})
+                ON CONFLICT (COALESCE(agent_id, '00000000-0000-0000-0000-000000000000'::uuid), path) DO UPDATE
+                SET {", ".join(f"{name} = EXCLUDED.{name}" for name in columns[1:])}, updated_at = NOW(),
+                    embedding = CASE WHEN library_files.sha256 = EXCLUDED.sha256 THEN library_files.embedding END
+                """,
+                (owner, *(row[name] for name in columns)),
+            )
+
+    def drop_library_files(self, owner: str | None, paths: list[str]) -> None:
+        with self.pool.connection() as conn:
+            conn.execute("DELETE FROM library_files WHERE agent_id IS NOT DISTINCT FROM %s::uuid AND path = ANY(%s)", (owner, paths))
+
+    def match_library(self, owner: str | None, words: list[str], kinds: list[str]) -> list[dict[str, Any]]:
+        """Files with any of the words, and which words are in the name and which in the text. Without words: all files."""
+        # Късата основа е начало на дума: „наем“ стои и в „наемна“.
+        short = "CASE WHEN length(w) < 5 AND w !~ '^[0-9]' THEN ':*' ELSE ':' END"
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT f.path, f.name, f.kind, f.bytes, f.modified,
+                       ARRAY(SELECT w FROM unnest(%(words)s::text[]) w WHERE f.tsv @@ (quote_literal(w) || {short} || 'A')::tsquery) AS in_name,
+                       ARRAY(SELECT w FROM unnest(%(words)s::text[]) w WHERE f.tsv @@ (quote_literal(w) || {short} || 'B')::tsquery) AS in_body
+                FROM library_files f
+                WHERE f.agent_id IS NOT DISTINCT FROM %(owner)s::uuid
+                  AND (cardinality(%(kinds)s::text[]) = 0 OR f.kind = ANY(%(kinds)s::text[]))
+                  AND (cardinality(%(words)s::text[]) = 0 OR f.tsv @@ (
+                      SELECT string_agg(quote_literal(w) || {short} || 'AB', ' | ')::tsquery FROM unnest(%(words)s::text[]) w))
+                ORDER BY f.modified DESC
+                LIMIT 2000
+                """,
+                {"owner": owner, "words": words, "kinds": kinds},
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def near_library(self, owner: str | None, vector: list[float], kinds: list[str], limit: int = 10) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT path, name, kind, bytes, modified, 1 - (embedding <=> %(vector)s::vector) AS cosine
+                FROM library_files
+                WHERE agent_id IS NOT DISTINCT FROM %(owner)s::uuid AND embedding IS NOT NULL
+                  AND (cardinality(%(kinds)s::text[]) = 0 OR kind = ANY(%(kinds)s::text[]))
+                ORDER BY cosine DESC LIMIT %(limit)s
+                """,
+                {"owner": owner, "vector": vector, "kinds": kinds, "limit": limit},
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def library_bodies(self, owner: str | None, paths: list[str]) -> dict[str, str]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT path, body FROM library_files WHERE agent_id IS NOT DISTINCT FROM %s::uuid AND path = ANY(%s)", (owner, paths)
+            ).fetchall()
+        return {row["path"]: row["body"] for row in rows}
+
+    def set_library_vector(self, owner: str | None, path: str, vector: list[float]) -> None:
+        with self.pool.connection() as conn:
+            conn.execute(
+                "UPDATE library_files SET embedding = %s::vector WHERE agent_id IS NOT DISTINCT FROM %s::uuid AND path = %s", (vector, owner, path)
+            )
 
     def list_property_watches(self, agent_id: str) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:

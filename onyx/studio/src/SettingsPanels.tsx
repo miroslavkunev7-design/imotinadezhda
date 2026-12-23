@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Agent, api, bulgarian, forAgent, send } from "./api";
-import { Approval, loadApprovals, useApprovals } from "./approvals";
+import { Approval, askedFor, decideApproval, loadApprovals, useApprovals } from "./approvals";
 import { speak, stopSpeech, unlockAudio, useSpeech } from "./audio";
+import type { CallStatus } from "./call";
+import { ApprovalFacts } from "./ChatApprovals";
 import { categoryLabel, count, describeParam, formatDateTime, RISKS, skillLabel, toolHint, toolLabel, withToolLabels } from "./format";
 import { Icon } from "./icons";
+import { OnlyTheseTools, SafetySection } from "./RightsSections";
+import { TermsPanel } from "./language";
 import { Confirm, Empty, ErrorNote, Labeled, Loading, Panel, PanelHead, Spinner, Tag, Toggle, useAction, useLoad } from "./ui";
 
 type Settings = { skills?: string[]; notifications_enabled?: boolean; piper_voice?: string };
@@ -14,49 +18,34 @@ async function readSettings(agent: Agent): Promise<Settings> {
   return (await api<{ settings?: Settings }>(settingsPath(agent))).settings || {};
 }
 
-type Outcome = { good: boolean; text: string };
-
-function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent; onOutcome: (outcome: Outcome | null) => void }) {
+function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent; onOutcome: (outcome: { good: boolean; text: string } | null) => void }) {
   const { busy, error, run } = useAction();
+  const details = item.details || Object.entries(item.arguments || {}).map(([key, value]) => describeParam(key, value));
   const decide = (decision: "approve" | "deny") =>
     run(decision, async () => {
-      const data = await send<{ result?: { ok?: boolean; error?: string; result?: { message?: string } | null } }>(
-        forAgent(`/api/approvals/${item.id}/${decision}`, agent.id),
-        "POST",
-      );
       // The card goes away with the list below, so what happened is told above it.
-      const name = `„${toolLabel(item.tool_name)}“`;
-      if (decision === "deny") onOutcome({ good: true, text: `${name} е отказано.` });
-      else if (data.result?.ok === false) {
-        const why = withToolLabels(bulgarian(data.result.error, "Сървърът не каза защо."));
-        onOutcome({ good: false, text: `${name} не успя. ${why}` });
-      } else {
-        // What the site answered after a form was sent matters more than that the button was pressed.
-        const said = item.tool_name === "browser_task" ? bulgarian(data.result?.result?.message, "") : "";
-        onOutcome({ good: true, text: said || `${name} е изпълнено.` });
-      }
-      await loadApprovals(agent.id);
+      const { good, text, continues } = await decideApproval(agent.id, item, decision);
+      onOutcome({ good, text: continues ? `${text} Продължавам в разговора.` : text });
     });
   return (
     <li className="rounded-xl bg-onyx-950 p-3 text-sm">
-      <p className="font-medium">{toolLabel(item.tool_name)}</p>
-      <p className="hint">
-        {item.reason ? withToolLabels(item.reason) : null}
+      <p className="prose-text font-medium">{item.title || askedFor(item)}</p>
+      <p className="hint prose-text">
+        {item.arguments?.asked ? toolLabel(item.tool_name) : item.reason ? withToolLabels(item.reason) : null}
         {item.created_at ? ` · ${formatDateTime(item.created_at)}` : ""}
       </p>
-      {Object.keys(item.arguments || {}).length ? (
+      {details.length ? (
         <dl className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-lg bg-onyx-900 p-2">
-          {Object.entries(item.arguments || {}).map(([key, value]) => {
-            const { label, text } = describeParam(key, value);
-            return (
-              <div key={key}>
-                <dt className="text-xs text-slate-400">{label}</dt>
-                <dd className="prose-text whitespace-pre-wrap">{text}</dd>
-              </div>
-            );
-          })}
+          {details.map(({ label, text }) => (
+            <div key={label}>
+              <dt className="text-xs text-slate-400">{label}</dt>
+              <dd className="prose-text whitespace-pre-wrap">{text}</dd>
+            </div>
+          ))}
         </dl>
-      ) : null}
+      ) : (
+        <ApprovalFacts item={item} />
+      )}
       <ErrorNote message={error} className="mt-2" />
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={Boolean(busy)} onClick={() => void decide("approve")} className="btn-primary">
@@ -76,10 +65,10 @@ function Approvals({ agent }: { agent: Agent }) {
   useEffect(() => {
     void loadApprovals(agent.id);
   }, [agent.id]);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [outcome, setOutcome] = useState<{ good: boolean; text: string } | null>(null);
   const told = outcome ? (
     outcome.good ? (
-      <p role="status" className="text-sm text-emerald-300">
+      <p role="status" className="prose-text whitespace-pre-line text-sm text-emerald-300">
         {outcome.text}
       </p>
     ) : (
@@ -112,7 +101,7 @@ function Approvals({ agent }: { agent: Agent }) {
 
 type ToolRow = { name: string; description: string; category: string; risk: string; effective_policy: string };
 
-const POLICIES = [
+export const POLICIES = [
   { id: "always_allow", label: "Винаги позволено" },
   { id: "auto_review", label: "Пита само при риск" },
   { id: "needs_approval", label: "Пита всеки път" },
@@ -125,7 +114,7 @@ const PRESETS = [
   { id: "strict", label: "Строго", hint: "Пита почти за всичко." },
 ];
 
-export function ToolsPanel({ agent }: { agent: Agent }) {
+export function ToolsPanel({ agent, onUpdated }: { agent: Agent; onUpdated: (agent: Agent) => void }) {
   const [category, setCategory] = useState("");
   const { busy, error, setError, run } = useAction();
   const load = useCallback(
@@ -220,6 +209,8 @@ export function ToolsPanel({ agent }: { agent: Agent }) {
             </li>
           ))}
       </ul>
+      {tools.length ? <OnlyTheseTools key={agent.id} agent={agent} names={tools.map((tool) => tool.name)} onUpdated={onUpdated} /> : null}
+      <SafetySection agent={agent} />
     </Panel>
   );
 }
@@ -379,11 +370,13 @@ export function VoicePanel({ agent, onCall, callBusy }: { agent: Agent; onCall: 
     return { voices: voices.voices || [], current: settings.piper_voice || "" };
   }, [agent]);
   const voices = useLoad(loadVoices);
-  const loadServer = useCallback(() => api<{ configured?: boolean; reachable?: boolean }>("/api/voice/livekit/status"), []);
+  const loadServer = useCallback(() => api<CallStatus & { tts?: { ready?: boolean; fallback?: boolean } }>("/api/voice/livekit/status"), []);
   const server = useLoad(loadServer);
   const known = voices.data?.voices || [];
   const current = voices.data?.current || known[0]?.id || "";
-  const options = !current || known.some((voice) => voice.id === current) ? known : [{ id: current, label: current }, ...known];
+  // A voice that was chosen and later removed from the server keeps its place, but it is not offered as working.
+  const absent = known.length > 0 && Boolean(current) && !known.some((voice) => voice.id === current);
+  const options = absent ? [{ id: current, label: "Избраният преди глас вече липсва" }, ...known] : known;
 
   return (
     <Panel>
@@ -433,29 +426,38 @@ export function VoicePanel({ agent, onCall, callBusy }: { agent: Agent; onCall: 
               </button>
             </>
           ) : (
-            <p className="hint">На сървъра още няма инсталирани гласове.</p>
+            <p className="hint">На сървъра още няма инсталиран български глас.</p>
           )
+        ) : null}
+        {server.data?.tts?.ready && server.data.tts.fallback ? (
+          <p className="hint">Избраният глас не може да се пусне в момента. Чува се резервният, по-машинен глас.</p>
         ) : null}
       </section>
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-medium">Разговор на живо</h3>
           {server.data ? (
-            server.data.configured === false ? (
-              <Tag tone="warn">не е настроен</Tag>
-            ) : server.data.reachable ? (
+            server.data.ready ? (
               <Tag tone="good">готов</Tag>
+            ) : server.data.configured === false ? (
+              <Tag tone="warn">не е настроен</Tag>
             ) : (
-              <Tag tone="bad">сървърът не отговаря</Tag>
+              <Tag tone="bad">не е готов</Tag>
             )
           ) : null}
         </div>
+        {server.data && !server.data.ready ? (
+          <p className="hint">{bulgarian(server.data.reason, "Разговорите на живо не са готови.")} Гласовите съобщения в чата са отделно от тях.</p>
+        ) : (
+          <p className="hint">Говориш свободно, а агентът ти отговаря с глас. Можеш да го прекъснеш, докато говори.</p>
+        )}
         <ErrorNote message={server.error} onRetry={() => void server.reload()} />
-        <button type="button" onClick={onCall} disabled={callBusy || !server.data?.reachable} className="btn-primary">
+        <button type="button" onClick={onCall} disabled={callBusy || !server.data?.ready} className="btn-primary">
           <Icon name="phone" />
           Обади се
         </button>
       </section>
+      <TermsPanel agent={agent} />
     </Panel>
   );
 }

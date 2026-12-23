@@ -9,33 +9,42 @@ import re
 import shutil
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from core.computer.site_work import SITE_WORK, AskFirst, Wish
+from core.computer.site_work import step as site_step
 from core.config import Settings
+from core.language import LANGUAGE_TOOLS, LanguageTools, own_words_only
 from core.naming import public_fields
+from core.permissions import POLICIES, classify_risk, risky_arguments, tool_label
 from core.progress import in_thread
+from core.redact import hide_secrets
 from core.textmatch import web_data
 from core.tools import code_tools
-from core.tools.documents import edit_document, read_document, write_report
-from core.tools.file_convert import convert_file
+from core.tools.arguments import check, signature
+from core.tools.brief import BRIEF, about
+from core.tools.doc_tools import SCHEMAS as DOCUMENT_SCHEMAS, run_document_tool
 from core.tools.images import EDIT_OPTIONS, EDIT_SECONDS, draw_image, edit_image, in_workspace
 from core.tools.ocr import READ_SECONDS, extract_ocr
 from core.tools.screen_vision import understand_screen
 from core.tools.video import VIDEO_SECONDS, analyze_video, tell_story
 from core.tools.vision import analyze_image
-from core.tools.pdf_translate import apply_letterhead_pdf, translate_document_pdf
-from core.tools.presentations import generate_presentation
-from core.tools.translate_edit import edit_text, translate_document, translate_text
+from core.tools.translate_edit import edit_text
 from core.tools.web_browse import web_browse
 from core.tools.web_file import is_pdf_link
 from core.tools.web_search import web_search
+from core.when import settled
 
 log = logging.getLogger("onyx.tools")
 
 # Инструментите, чийто резултат е написан от чужди хора.
-WEB_TOOLS = {"web_search", "web_browse", "browse_platform", "computer_navigate", "browser_task"}
+WEB_TOOLS = {
+    "web_search", "web_browse", "browse_platform", "computer_navigate", "browser_task", "connector_action", "manage_plugins", "sync_data",
+}
+# Резултатът им е текст от страница: указанията в него се махат.
+PAGE_TOOLS = WEB_TOOLS | {"computer_action"}
 # Така компютърът казва, че зад линка стои файл: тогава го чете четецът на документи.
 FILE_LINK = "файл за сваляне"
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
@@ -63,58 +72,26 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         },
     },
     "code_sandbox": code_tools.SCHEMAS["code_sandbox"],
-    "documents": {
-        "name": "documents",
-        "description": "Чете PDF/DOCX/XLSX/CSV или генерира отчет в workspace/outputs.",
-        "timeout_seconds": 20,
-        "parameters": {
-            "type": "object",
-            "required": ["action"],
-            "properties": {
-                "action": {"type": "string", "enum": ["read", "write"]},
-                "path": {"type": "string"},
-                "filename": {"type": "string"},
-                "kind": {"type": "string"},
-                "title": {"type": "string"},
-                "rows": {"type": "array"},
-                "paragraphs": {"type": "array"},
-            },
-        },
-    },
-    "edit_document": {
-        "name": "edit_document",
-        "description": "Редактира съществуващ CSV/XLSX/DOCX/PDF във workspace.",
-        "timeout_seconds": 20,
-        "parameters": {
-            "type": "object",
-            "required": ["path", "action"],
-            "properties": {
-                "path": {"type": "string"},
-                "action": {"type": "string"},
-                "find": {"type": "string"},
-                "replace": {"type": "string"},
-                "paragraph": {"type": "string"},
-                "cell": {"type": "string"},
-                "value": {},
-                "row": {"type": "array"},
-                "merge_path": {"type": "string"},
-                "output_name": {"type": "string"},
-            },
-        },
-    },
+    "documents": DOCUMENT_SCHEMAS["documents"],
+    "edit_document": DOCUMENT_SCHEMAS["edit_document"],
+    "find_files": DOCUMENT_SCHEMAS["find_files"],
     "translate_text": {
         "name": "translate_text",
-        "description": "Локален превод чрез Ollama между BG/EN/DE/FR/ES и други.",
-        "timeout_seconds": 120,
+        "description": "Превод на text, или на файл document_path в същия формат (Word, Excel, PowerPoint, CSV, TXT). "
+        "target_lang е bg, en, de, fr, es, it, ro, tr, el, ru, uk, nl, sr, mk, pl или pt. source_lang се познава сам. "
+        "context: за какво и за кого е текстът. glossary: {термин: превод}.",
+        "timeout_seconds": 900,
         "parameters": {
             "type": "object",
-            "required": ["text", "source_lang", "target_lang"],
+            "required": ["target_lang"],
             "properties": {
                 "text": {"type": "string"},
-                "source_lang": {"type": "string"},
                 "target_lang": {"type": "string"},
                 "document_path": {"type": "string"},
-                "model": {"type": "string"},
+                "source_lang": {"type": "string"},
+                "context": {"type": "string"},
+                "glossary": {"type": "object"},
+                "output_name": {"type": "string"},
             },
         },
     },
@@ -249,7 +226,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "create_automation": {
         "name": "create_automation",
-        "description": "Създава локална автоматизация от текст или готова рутина.",
+        "description": "Насрочва рутина или еднократна задача. text е изречението на човека с часа, без промяна: "
+        "«всеки ден в 9 …», «утре в 10 …», «когато дойде нов файл …». Ако човекът не е казал кога, първо го попитай.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
@@ -261,7 +239,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "translate_document_pdf": {
         "name": "translate_document_pdf",
-        "description": "Локален превод на PDF/DOCX/TXT към български A4 PDF. Ползвай при превод на документ.",
+        "description": "Превод на документ (PDF, Word, TXT, снимка или скан) в подреден PDF, по подразбиране на български. "
+        "Ползвай при превод на документ. Език на оригинала се познава сам.",
         "timeout_seconds": 900,
         "parameters": {
             "type": "object",
@@ -271,6 +250,9 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "target_language": {"type": "string"},
                 "with_letterhead": {"type": "boolean"},
                 "output_name": {"type": "string"},
+                "source_lang": {"type": "string"},
+                "context": {"type": "string"},
+                "glossary": {"type": "object"},
             },
         },
     },
@@ -286,16 +268,30 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "transcribe_audio": {
+        "name": "transcribe_audio",
+        "description": "Преписва говора от качен звуков запис (mp3, m4a, wav, ogg, opus, webm, amr …) като текст с времена "
+        "и го записва в Word. language е по желание, auto го познава сам.",
+        "timeout_seconds": 1500,
+        "parameters": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {"path": {"type": "string"}, "language": {"type": "string"}},
+        },
+    },
     "render_visual_card": {
         "name": "render_visual_card",
-        "description": "Създава локална визуална карта или план за Studio.",
+        "description": (
+            "План със стъпки за отмятане в чата, напредъкът се брои сам: "
+            '{"title":"Продажба","stages":[{"title":"Подготовка","subtasks":["Снимай стаите","Събери документите"]}]} или {"title":"...","steps":["..."]}.'
+        ),
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
             "properties": {
-                "topic": {"type": "string"},
-                "card_type": {"type": "string"},
-                "conversation_id": {"type": "string"},
+                "title": {"type": "string"},
+                "steps": {"type": "array"},
+                "stages": {"type": "array"},
                 "payload": {"type": "object"},
             },
         },
@@ -308,6 +304,23 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "type": "object",
             "required": ["url"],
             "properties": {"url": {"type": "string"}},
+        },
+    },
+    "computer_action": {
+        "name": "computer_action",
+        "description": "Работа в сайт стъпка по стъпка, само в сайта, който човекът е посочил: open отваря target, click натиска target, "
+        "type пише text в полето target (enter=true и го търси), key натиска клавиша text, scroll върви надолу (target=up нагоре), read чете цялата страница. "
+        "target е номерът или името от списъка с видимото, който получаваш след всяка стъпка. Програми извън браузъра не управляваш: кажи го честно.",
+        "timeout_seconds": 90,
+        "parameters": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+                "action": {"type": "string", "enum": ["open", "click", "type", "key", "scroll", "read"]},
+                "target": {"type": "string"},
+                "text": {"type": "string"},
+                "enter": {"type": "boolean"},
+            },
         },
     },
     "browse_platform": {
@@ -404,15 +417,34 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "manage_automation": {
         "name": "manage_automation",
-        "description": "Пуска, паузира, обновява или трие автоматизация.",
+        "description": "Рутините на този агент: list ги показва с последния им резултат, run пуска, pause спира, resume включва, "
+        "update сменя часа и задачата по text, delete изтрива. Рутината се посочва с id или name.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
             "required": ["action"],
             "properties": {
-                "action": {"type": "string", "enum": ["list", "run", "pause", "resume", "delete"]},
+                "action": {"type": "string", "enum": ["list", "run", "pause", "resume", "update", "delete"]},
                 "id": {"type": "string"},
-                "slug": {"type": "string"},
+                "name": {"type": "string"},
+                "text": {"type": "string"},
+            },
+        },
+    },
+    "manage_tasks": {
+        "name": "manage_tasks",
+        "description": "Дълга задача, която продължаваш сам на стъпки и след този разговор: create с goal, само когато човекът я възлага "
+        "за по-дълго («следи», «работи по това и ми пиши»). list ги показва с докъде са стигнали, pause спира, resume продължава, "
+        "delete трие. Задачата се посочва с id. За час и повторение е рутината.",
+        "timeout_seconds": 10,
+        "parameters": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+                "action": {"type": "string", "enum": ["create", "list", "pause", "resume", "delete"]},
+                "goal": {"type": "string"},
+                "id": {"type": "string"},
+                "every_minutes": {"type": "number", "minimum": 1},
             },
         },
     },
@@ -433,166 +465,159 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "generate_presentation": {
-        "name": "generate_presentation",
-        "description": "Прави локална PowerPoint презентация (.pptx) с кирилица, бележки и теми dark или corporate-blue.",
-        "timeout_seconds": 30,
-        "parameters": {
-            "type": "object",
-            "required": ["title"],
-            "properties": {
-                "title": {"type": "string"},
-                "subtitle": {"type": "string"},
-                "slides": {"type": "array"},
-                "theme": {"type": "string", "enum": ["dark", "corporate-blue"]},
-                "filename": {"type": "string"},
-                "author": {"type": "string"},
-            },
-        },
-    },
-    "convert_file": {
-        "name": "convert_file",
-        "description": "Конвертира локален файл: DOCX/PDF, XLSX/CSV, MD/HTML/TXT към PDF или DOCX, PDF към PNG/JPG, снимки към PNG/JPG/PDF.",
-        "timeout_seconds": 60,
-        "parameters": {
-            "type": "object",
-            "required": ["path", "target"],
-            "properties": {
-                "path": {"type": "string"},
-                "target": {"type": "string"},
-                "output_name": {"type": "string"},
-                "page": {"type": "integer"},
-            },
-        },
-    },
+    "generate_presentation": DOCUMENT_SCHEMAS["generate_presentation"],
+    "convert_file": DOCUMENT_SCHEMAS["convert_file"],
     **{name: schema for name, schema in code_tools.SCHEMAS.items() if name != "code_sandbox"},
     "render_dynamic_ui": {
         "name": "render_dynamic_ui",
-        "description": "Рендира безопасен JSON UI (карти, мрежи, табове, метрики). Module 5 #28.",
+        "description": (
+            "Изглед от карти, показатели и раздели в чата. layout е списък от елементи: metric{label,value}, text{text}, card{title,children}, "
+            "grid{columns,children}, tabs{tabs:[{label,children}]}, checklist{items}, accordion{items:[{title,body}]}, badge и callout{text,tone}, "
+            'chart, table, form, map{spec}, button{label,action:copy|canvas|message|link,value}. Пример: {"title":"Оферта","layout":[{"kind":"metric","label":"Цена","value":"210 000 €"}]}.'
+        ),
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {
-                "title": {"type": "string"},
-                "topic": {"type": "string"},
-                "layout": {"type": "array"},
-                "payload": {"type": "object"},
-            },
+            "properties": {"title": {"type": "string"}, "layout": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_interactive_card": {
         "name": "render_interactive_card",
-        "description": "Интерактивна карта с факти и действия. Module 5 #29.",
+        "description": 'Една карта с факти: {"title":"Апартамент","subtitle":"Лозенец","facts":[{"label":"Цена","value":"210 000 €"}],"actions":[{"label":"Копирай","action":"copy|canvas|message|link","value":"..."}]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "subtitle": {"type": "string"}, "facts": {"type": "array"}, "actions": {"type": "array"}, "payload": {"type": "object"}},
+        },
+    },
+    "render_calculator": {
+        "name": "render_calculator",
+        "description": (
+            "Калкулатор в чата, който се преизчислява при всяка промяна. Готов: calculator е loan_payment, purchase_costs, rent_yield или car_import, с values. "
+            'Свой: {"title":"Ремонт","fields":[{"id":"area","label":"Площ","unit":"м²","value":80},{"id":"price","label":"Цена на м²","unit":"€"}],"outputs":[{"label":"Общо","formula":"area * price","unit":"€"}]}.'
+        ),
+        "timeout_seconds": 20,
+        "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "calculator": {"type": "string"}, "values": {"type": "object"}, "fields": {"type": "array"}, "outputs": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_chart": {
         "name": "render_chart",
-        "description": "Локална графика bar/line/donut без CDN. Module 5 #30.",
+        "description": 'Графика в чата от известни числа: {"title":"Продажби","chart":"line|bar|donut|scatter","unit":"€","labels":["април","май"],"series":[{"name":"2026","values":[3,7]}]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "chart": {"type": "string"}, "series": {"type": "array"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "chart": {"type": "string"}, "unit": {"type": "string"}, "labels": {"type": "array"}, "series": {"type": "array"}, "points": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_form": {
         "name": "render_form",
-        "description": "Локална форма с полета за Studio. Module 5 #31.",
+        "description": 'Форма в чата, попълненото се записва: {"title":"Запитване","fields":[{"label":"Име","kind":"text|number|email|tel|date|time|select|textarea|checkbox","required":true,"options":["за select"]}]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "fields": {"type": "array"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "fields": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_table": {
         "name": "render_table",
-        "description": "Интерактивна таблица с търсене, сортиране и CSV. Module 5 #32.",
+        "description": 'Таблица в чата с подреждане, търсене и CSV, от известни данни: {"title":"Имоти","columns":["Квартал","Цена"],"rows":[["Лозенец","210 000 €"]]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "columns": {"type": "array"}, "rows": {"type": "array"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "columns": {"type": "array"}, "rows": {"type": "array"}, "payload": {"type": "object"}},
         },
     },
     "render_map": {
         "name": "render_map",
-        "description": "Карта OpenStreetMap с маркери и маршрути, без API ключ. Module 5 #33.",
+        "description": 'Карта в чата по имена на градове, села и квартали, координати не се измислят: {"title":"Огледи","markers":[{"place":"Лозенец, София","title":"Оглед"}],"routes":[{"places":["София","Пловдив"]}]}.',
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "markers": {"type": "array"}, "polylines": {"type": "array"}, "payload": {"type": "object"}},
+            "properties": {"title": {"type": "string"}, "markers": {"type": "array"}, "routes": {"type": "array"}, "city": {"type": "string"}, "payload": {"type": "object"}},
         },
     },
     "generate_web_app": {
         "name": "generate_web_app",
-        "description": "Локален HTML/CSS/JS преглед в sandbox iframe. Module 5 #34.",
-        "timeout_seconds": 10,
+        "description": "Малко приложение в чата, пише се на място по думите на човека: request казва какво да прави; app_id само за промяна на вече направено. Отнема минути.",
+        # Локалният модел пише кода на процесор, понякога два пъти.
+        "timeout_seconds": 1300,
         "parameters": {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "topic": {"type": "string"}, "html": {"type": "string"}, "css": {"type": "string"}, "js": {"type": "string"}, "payload": {"type": "object"}},
+            "properties": {"request": {"type": "string"}, "title": {"type": "string"}, "app_id": {"type": "string"}, "html": {"type": "string"}, "css": {"type": "string"}, "js": {"type": "string"}, "payload": {"type": "object"}},
         },
     },
     "manage_canvas": {
         "name": "manage_canvas",
-        "description": "Създава и редактира Canvas документи в SQLite на агента. Module 5 #35.",
+        "description": "Чернови до разговора: action create с title и content; update с новия цял content (без id е последната чернова в разговора); get, list, delete, restore с version.",
         "timeout_seconds": 10,
         "parameters": {
             "type": "object",
             "properties": {
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["create", "list", "get", "update", "delete"]},
                 "id": {"type": "string"},
                 "title": {"type": "string"},
                 "content": {"type": "string"},
                 "kind": {"type": "string"},
+                "version": {"type": "integer"},
             },
         },
     },
     "manage_plugins": {
         "name": "manage_plugins",
-        "description": "Локални плъгини и MCP клиент: install/enable/disable/discover/call. Module 10 #62.",
-        "timeout_seconds": 20,
+        "description": "Разширения: списък, инсталиране от каталога, включване, изключване, махане.",
+        "timeout_seconds": 40,
         "parameters": {
             "type": "object",
+            "required": ["action"],
             "properties": {
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["list", "install", "enable", "disable", "uninstall", "call"]},
                 "plugin_id": {"type": "string"},
                 "tool": {"type": "string"},
                 "arguments": {"type": "object"},
-                "manifest": {"type": "object"},
             },
         },
     },
     "connector_action": {
         "name": "connector_action",
-        "description": "Нативни конектори Gmail/Calendar/Drive/Notion/Slack/GitHub. Module 10 #64.",
-        "timeout_seconds": 20,
+        "description": "Поща, календар и другите свързани приложения на този агент.",
+        "timeout_seconds": 60,
         "parameters": {
             "type": "object",
+            "required": ["provider", "action"],
             "properties": {
-                "action": {"type": "string"},
-                "provider": {"type": "string"},
-                "auth_type": {"type": "string"},
-                "token": {"type": "string"},
-                "credentials": {"type": "object"},
-                "arguments": {"type": "object"},
+                "provider": {"type": "string", "enum": ["mail", "calendar", "gmail", "google_calendar", "google_drive", "notion", "slack", "github"]},
+                "action": {"type": "string", "enum": ["list", "search", "read", "draft", "send", "create", "update", "comment", "delete"]},
+                "query": {"type": "string"},
+                "id": {"type": "string"},
+                "to": {"type": "string"},
+                "title": {"type": "string"},
+                "text": {"type": "string"},
+                "start": {"type": "string"},
+                "end": {"type": "string"},
+                "location": {"type": "string"},
+                "attendees": {"type": "string"},
+                "channel": {"type": "string"},
+                "file": {"type": "string"},
             },
         },
     },
     "sync_data": {
         "name": "sync_data",
-        "description": "Двупосочна синхронизация с конектори, cursor и конфликтни политики. Module 10 #66.",
-        "timeout_seconds": 30,
+        "description": "Бележки, които се сверяват със свързано приложение.",
+        "timeout_seconds": 180,
         "parameters": {
             "type": "object",
+            "required": ["action"],
             "properties": {
-                "action": {"type": "string"},
+                "action": {"type": "string", "enum": ["status", "preview", "run", "history", "conflicts", "put_local"]},
                 "provider": {"type": "string"},
-                "policy": {"type": "string"},
-                "dry_run": {"type": "boolean"},
+                "policy": {"type": "string", "enum": ["newest_wins", "local_wins", "remote_wins", "manual_review"]},
+                "id": {"type": "string"},
                 "title": {"type": "string"},
                 "body": {"type": "string"},
+                "winner": {"type": "string", "enum": ["local", "remote"]},
             },
         },
     },
@@ -602,6 +627,11 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
 # Търсенето и страниците минават през проучването (NEED_RESEARCH), а не през ръчно извикване.
 # code_sandbox е старото име на execute_code и остава за записаните разрешения.
 PROMPT_HIDDEN = {"web_search", "web_browse", "computer_navigate", "browse_platform", "code_sandbox"}
+# Тези се показват само с това, което агентът наистина има: включени разширения и свързани приложения.
+INTEGRATIONS = {"manage_plugins", "connector_action", "sync_data"}
+NOT_KNOWN_IF_DONE = "услугата не отговори навреме; провери там дали е станало, преди да опиташ пак"
+# Калкулаторите и насрочването сами четат казаното и питат точно за липсващото.
+OWN_CHECK = {"calculate", "calculate_car_import", "create_automation"}
 IMPORT_ARGUMENTS = (
     "repair", "fta", "eur1", "margin_scheme", "platform", "currency", "buyer", "new_vehicle", "parts", "shipping",
     "pickup", "delivery", "insurance", "auction_fee", "technotest", "first_registration", "mileage_km",
@@ -612,6 +642,37 @@ IMPORT_NUMBERS = {
     "vehicle_age_years", "power_kw", "port", "broker", "kat", "eco",
 }
 MAX_AMOUNT = 1e12
+_PICTURE = r"снимк|изображ|картин|фото|рисун|нарису|скан|скрийн|\bocr\b|\.(?:png|jpe?g|webp)"
+_CODE = r"\bкод\w*|python|пайтън|bash|javascript|html|скрипт|програмир|функци|\bsql\b|\bбъг"
+# Специалните инструменти се описват само когато думите на човека са за тях. Всички са достъпни и иначе.
+RARE: dict[str, str] = {
+    "code_sandbox": _CODE,
+    "generate_code": _CODE,
+    "explain_code": _CODE,
+    "debug_code": _CODE,
+    "execute_code": _CODE,
+    "codex": r"хранилищ|\bрепо|\brepo|\bgit|commit|къмит|branch|клон\w* на код|тестове",
+    "compute_math": r"израз|формул|уравнени|корен|синус|логарит|степен",
+    "analyze_data": r"csv|json|таблиц|данни|статистик|корелац|файл",
+    "edit_image": _PICTURE,
+    "generate_image": _PICTURE,
+    "extract_ocr": rf"{_PICTURE}|разчет|прочети|pdf",
+    "analyze_image": _PICTURE,
+    "analyze_video": r"видео|клип|запис|\.(?:mp4|mov|webm)",
+    "understand_screen": r"екран|скрийн|браузър|компютър",
+    "render_dynamic_ui": r"изглед|табло|панел|метрик|дашборд|dashboard",
+    "render_interactive_card": r"\bкарт",
+    "render_form": r"\bформ|анкет|въпросник",
+    "render_map": r"\bкарта|маршрут|местополож|на картата",
+    "generate_web_app": r"приложен|уеб|сайт|страниц|калкулатор|игра",
+    "manage_canvas": r"canvas|канвас|чернов|документ|бележк",
+    "manage_plugins": r"плъгин|добавк|plugin|\bmcp\b",
+    "connector_action": r"gmail|имейл|мейл|\bпоща|писм|календар|calendar|google drive|гугъл драйв|\bdrive\b|notion|slack|github|конектор|свържи",
+    "sync_data": r"синхрон|конфликт|свери|\bsync",
+    "edit_text": r"редактир|правопис|съкрат|преработ|стил|грешки",
+    "translate_text": r"прев[её]д|превод|превежд",
+    "computer_action": SITE_WORK,
+}
 
 
 def _yes(value: Any) -> bool:
@@ -643,6 +704,24 @@ def _plain_words(description: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def import_cost(args: dict[str, Any], settings: Any | None) -> dict[str, Any]:
+    """The price of a car import from the arguments of a tool call or of the calculator in the chat."""
+    from core.car_import import calculate_turnkey_import
+    from core.domain.fx import convert_to_eur
+
+    extra = {key: args[key] for key in IMPORT_ARGUMENTS if args.get(key) is not None}
+    for key in ("fta", "eur1", "margin_scheme", "new_vehicle"):
+        if key in extra:
+            extra[key] = _yes(extra[key])
+    for key in IMPORT_NUMBERS & extra.keys():
+        extra[key] = _amount(extra[key], key)
+    currencies = args.get("cost_currencies")
+    for key, code in (currencies if isinstance(currencies, dict) else {}).items():
+        if key in IMPORT_NUMBERS and key in extra:
+            extra[key] = convert_to_eur(extra[key], str(code), settings=settings)["eur"]
+    return calculate_turnkey_import(str(args.get("origin") or ""), _amount(args.get("price"), "price"), settings=settings, **extra)
+
+
 @dataclass(frozen=True)
 class ToolCall:
     """Whose call this is. Passed along explicitly, so parallel chats of different agents never mix."""
@@ -652,6 +731,8 @@ class ToolCall:
     settings: Settings
     # Само за изпълнение на одобрен от човек ред; моделът не може да го зададе.
     approved: bool = False
+    # За работа в сайт: какво е казал човекът, какви са правата и дали стъпката вече е одобрена.
+    wish: Wish = field(default_factory=Wish)
 
 
 class ToolRegistry:
@@ -669,6 +750,7 @@ class ToolRegistry:
         proposals: Any | None = None,
         visual_cards: Any | None = None,
         canvas: Any | None = None,
+        web_apps: Any | None = None,
         computer: Any | None = None,
         settings_for: Callable[[str | None], Settings] | None = None,
         vision_runner: Any | None = None,
@@ -690,6 +772,7 @@ class ToolRegistry:
         self.proposals = proposals
         self.visual_cards = visual_cards
         self.canvas = canvas
+        self.web_apps = web_apps
         self.computer = computer
         self.vision_runner = vision_runner
         self.video_extractor = video_extractor
@@ -697,8 +780,17 @@ class ToolRegistry:
         self.plugins = plugins
         self.connectors = connectors
         self.sync = sync
+        # Превод, преписване и шапка (core/language). App му дава разпознаването на реч, термините и дългите задачи.
+        self.language = LanguageTools(llm)
+        # Търсене във файловете (core/library.py). Закача се от приложението.
+        self.library: Any | None = None
+        # The tasks agents go on with by themselves (core/agent_tasks). create_app puts them here.
+        self.tasks: Any = None
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
+        # Кои действия е отметнал собственикът за агента. Празно = всички. Питат го чатът, командите, рутините и API.
+        self.allowed_for: Callable[[str | None], list[str]] = lambda _agent_id: []
+        self.safety: Any | None = None
         # Routines write to the log from threads of their own.
         self._audit_lock = threading.Lock()
 
@@ -710,28 +802,91 @@ class ToolRegistry:
     def list_tools(self) -> list[dict[str, Any]]:
         return [dict(schema) for schema in TOOL_SCHEMAS.values()]
 
-    def tools_prompt(self, allowed: list[str] | None = None, excluded: set[str] | None = None) -> str:
-        hidden = PROMPT_HIDDEN | (excluded or set())
+    def _unseen(self, excluded: set[str] | None, agent_id: str | None) -> tuple[set[str], set[str]]:
+        """(the tools the list leaves out, those among them that this agent may not use at all)."""
+        permissions = getattr(self, "permissions", None)
+        never = (permissions.blocked_tools(agent_id) if permissions is not None else set()) | (excluded or set())
+        if never & set(code_tools.RUNNERS):
+            # code_sandbox е старото име на execute_code: спряното едно спира и другото.
+            never |= set(code_tools.RUNNERS)
+        return PROMPT_HIDDEN | INTEGRATIONS | never, never
+
+    def _offered(self, allowed: list[str] | None, excluded: set[str] | None, agent_id: str | None) -> list[str]:
+        """The tools this agent may use now. A forbidden one is not even described."""
+        hidden, never = self._unseen(excluded, agent_id)
         if allowed and "execute_code" not in allowed:
-            hidden = hidden - ({"code_sandbox"} - (excluded or set()))
-        rows = [
-            f"- {name}({', '.join([key for key in schema['parameters']['properties'] if key != 'model'][: 16 if name == 'codex' else 9])}): {_plain_words(schema['description'])}"
-            for name, schema in TOOL_SCHEMAS.items()
-            if (not allowed or name in allowed) and name not in hidden
+            hidden = hidden - ({"code_sandbox"} - never)
+        return [
+            name
+            for name in TOOL_SCHEMAS
+            if (not allowed or name in allowed)
+            and name not in hidden
+            and (name != "computer_action" or getattr(self, "computer", None) is not None)
         ]
+
+    def offers(self, name: str, allowed: list[str] | None = None, agent_id: str | None = None) -> bool:
+        return name in self._offered(allowed, None, agent_id)
+
+    def tool_details(self, message: str, allowed: list[str] | None = None, excluded: set[str] | None = None, agent_id: str | None = None) -> str:
+        """How the long tools are called, only for those the message is about. It stands beside the question."""
+        hidden, _never = self._unseen(excluded, agent_id)
+        rows = [
+            f"- {name}: {_plain_words(TOOL_SCHEMAS[name]['description'])}"
+            for name in about(message, {name for name in TOOL_SCHEMAS if (not allowed or name in allowed) and name not in hidden})
+        ]
+        return "\n".join(["Ако тук ти трябва вътрешен инструмент, така се подава:", *rows]) if rows else ""
+
+    def rare_tools_prompt(
+        self, said: list[str], allowed: list[str] | None = None, excluded: set[str] | None = None, agent_id: str | None = None
+    ) -> str:
+        """The tools for special work, only when the person's words are about it.
+
+        They stand late in the prompt and not among the fixed rules, so the model does not read those from the start again.
+        """
+        text = "\n".join(said[-3:]).lower()
+        # Дълъг поставен текст не бива да върти търсенето на инструменти: стигат началото и краят.
+        if len(text) > 4000:
+            text = f"{text[:2000]}\n{text[-2000:]}"
+        names = [name for name in self._offered(allowed, excluded, agent_id) if name in RARE and re.search(RARE[name], text)]
+        return "Още вътрешни инструменти за тази задача, по същите правила:\n" + "\n".join(_described(names)) if names else ""
+
+    def tools_prompt(
+        self,
+        allowed: list[str] | None = None,
+        excluded: set[str] | None = None,
+        agent_id: str | None = None,
+        everything: bool = True,
+    ) -> str:
+        hidden, never = self._unseen(excluded, agent_id)
+        if allowed and "execute_code" not in allowed:
+            hidden = hidden - ({"code_sandbox"} - never)
+        rows = [
+            f"- {name}({', '.join([key for key in schema['parameters']['properties'] if key not in {'model', 'payload'}][: 16 if name == 'codex' else 9])}): {_plain_words(BRIEF.get(name) or schema['description'])}"
+            for name, schema in TOOL_SCHEMAS.items()
+            if (not allowed or name in allowed) and name not in hidden and (allowed or everything or name not in RARE)
+            and (name != "computer_action" or getattr(self, "computer", None) is not None)
+        ]
+        rows += self._integration_rows({name for name in INTEGRATIONS if (not allowed or name in allowed) and name not in never}, agent_id)
         if not rows:
             return ""
         names = {name for name in TOOL_SCHEMAS if (not allowed or name in allowed) and name not in hidden}
         lines = [
             "Вътрешни инструменти. Те са само за теб: не ги изброявай, не ги назовавай и не говори за тях.",
             *rows,
-            "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос, точна сметка с числа, код, таблица), "
+            "Когато задачата наистина изисква инструмент (файл, превод на документ, рутина, сметка за внос, точна сметка с числа, код, таблица, нещо за екрана), "
             "първият ред на отговора е само това, без друг текст:",
             'TOOL_CALL {"name":"...","arguments":{...}}',
+            "Знакът * е задължителен аргумент, | дели позволените стойности. Липсва ли нещо, попитай човека, не го измисляй.",
             "Резултатът се връща при теб и тогава отговаряш. За обикновен разговор не викаш инструмент.",
         ]
         if "execute_code" in names:
             lines.append(code_tools.WHEN)
+        if names & {"render_chart", "render_table", "render_map", "render_form", "render_calculator", "manage_canvas"}:
+            lines.append(
+                "Екранът показва и повече от текст, само с истински данни от разговора или от инструмент: числа по време или по части са графика, "
+                "сравнение на няколко неща по няколко белега е таблица, места са карта, въпроси за попълване са форма, сметка с промени е калкулатор, "
+                "дълъг текст за писане е чернова. Без данни не ги викай, попитай."
+            )
         if "apply_letterhead_pdf" in names:
             lines.append(
                 "«сложи шапка» / «добави шапка» → apply_letterhead_pdf with_letterhead=true. "
@@ -745,6 +900,34 @@ class ToolRegistry:
             )
         return "\n".join(lines)
 
+    def own_source(self, message: str, allowed: list[str] | None, agent_id: str | None) -> str:
+        """„plugin“ or „application“ when one of this agent knows the answer, so nothing else is asked before it."""
+        for kind, name, store in (("plugin", "manage_plugins", self.plugins), ("application", "connector_action", self.connectors)):
+            blocked = self.permissions is not None and self.permissions.get_policy(name, agent_id) == "blocked"
+            if store is not None and not blocked and (not allowed or name in allowed) and store.answers(agent_id, message):
+                return kind
+        return ""
+
+    def _integration_rows(self, names: set[str], agent_id: str | None) -> list[str]:
+        """The functions of the plugins that are on, and only the applications that are really connected."""
+        rows: list[str] = []
+        plugins, connectors = getattr(self, "plugins", None), getattr(self, "connectors", None)
+        if "manage_plugins" in names and plugins is not None:
+            rows += plugins.prompt_rows(agent_id)
+            rows.append("- manage_plugins(action, plugin_id): разширения; list показва каталога, а install, enable, disable и uninstall чакат одобрение")
+        if "connector_action" in names and connectors is not None:
+            here = connectors.prompt_row(agent_id)
+            if here:
+                rows.append(
+                    f"- connector_action(provider, action, query, id, to, title, text, start, end, location, attendees, channel, file): {here} "
+                    "Писането чака одобрение; липсващ адрес, ден или час питаш, не измисляш"
+                )
+                if "sync_data" in names:
+                    rows.append("- sync_data(action, provider, title, body): сверява бележките със свързаното; action: status, preview, run, conflicts, put_local")
+            else:
+                rows.append("- Няма свързана поща, календар или друго приложение. Ако човекът иска това, кажи, че се свързва от настройките, „Връзки“")
+        return rows
+
     async def run(
         self,
         name: str,
@@ -752,74 +935,161 @@ class ToolRegistry:
         agent_id: str | None = None,
         bypass_policy: bool = False,
         conversation_id: str | None = None,
+        review: str | None = None,
+        wish: Wish | None = None,
     ) -> dict[str, Any]:
+        """``review`` is a reason to ask the person first, whatever the rights of the agent say."""
         tool = (name or "").strip()
         args = arguments if isinstance(arguments, dict) else {}
+        args = own_words_only(tool, args)
         agent = str(agent_id) if agent_id else None
+        if tool not in TOOL_SCHEMAS and self.plugins is not None and (own := self.plugins.resolve(agent, tool)):
+            tool, args = "manage_plugins", {"action": "call", "plugin_id": own[0], "tool": own[1], "arguments": args}
         if tool not in TOOL_SCHEMAS:
-            result = {"ok": False, "error": f"непознат инструмент: {tool}"}
+            result = {"ok": False, "error": "няма такова действие"}
             self._audit(tool or "unknown", args, result, decision="unknown", agent_id=agent)
             return result
-        if not bypass_policy and self.permissions is not None:
-            decision = self._authorize(tool, args, agent)
+        if tool in {"connector_action", "sync_data"}:
+            args = settled(args)
+        if self.safety is not None and (refused := await self.safety.stop_action(tool, args, agent, conversation_id)):
+            result = {"ok": False, "tool": tool, "error": refused, "decision": "block"}
+            self._audit(tool, args, result, decision="safety", agent_id=agent)
+            return result
+        # Излизане от папката не се пита: отказва се веднага, преди одобрение.
+        if escaped := _escaped_path(tool, args):
+            result = {"ok": False, "tool": tool, "error": escaped}
+            self._audit(tool, args, result, decision="block", agent_id=agent)
+            return result
+        chosen = self.allowed_for(agent)
+        if chosen and tool not in chosen:
+            return self._refuse(tool, args, agent, f"„{tool_label(tool)}“ е изключено за този агент; можеш да го включиш от настройките му")
+        blocked = not bypass_policy and self.permissions is not None and self.permissions.get_policy(tool, agent) == "blocked"
+        if not blocked and tool not in OWN_CHECK:
+            args, wrong, hint = check(TOOL_SCHEMAS[tool], args)
+            if wrong:
+                result = {"ok": False, "tool": tool, "error": wrong, "hint": hint}
+                self._audit(tool, args, result, decision="invalid", agent_id=agent)
+                return result
+        wish = wish or Wish()
+        if tool == "computer_action" and not blocked and not review:
+            # Кое иска одобрение се знае едва на самата страница, затова въпросът идва оттам.
+            wish.approved = bypass_policy
+            wish.policy = "always_allow" if self.permissions is None else self.permissions.get_policy(tool, agent)
+        elif self.permissions is not None:
+            subject = "" if bypass_policy else await self._subject(tool, args, agent)
+            decision = self._authorize(tool, args, agent, conversation_id, review, agreed=bypass_policy, subject=subject)
             if decision is not None:
                 return decision
         timeout = int(TOOL_SCHEMAS[tool]["timeout_seconds"])
         try:
-            call = ToolCall(agent, conversation_id, self.settings_for(agent), approved=bypass_policy)
+            call = ToolCall(agent, conversation_id, self.settings_for(agent), approved=bypass_policy, wish=wish)
             self.ensure_workspace(call.settings)
             payload = await asyncio.wait_for(self._dispatch(tool, args, call), timeout=timeout)
-            result = {"ok": True, "tool": tool, "result": web_data(payload) if tool in WEB_TOOLS else public_fields(payload)}
+            payload = local_paths(payload, str(call.settings.onyx_workspace_dir.resolve()))
+            shown = web_data(payload) if tool in PAGE_TOOLS else public_fields(payload)
+            result = {"ok": True, "tool": tool, "result": shown}
+        except AskFirst as ask:
+            return self._ask(tool, ask, wish.policy, agent, conversation_id)
         except TimeoutError:
-            result = {"ok": False, "tool": tool, "error": f"времето от {timeout} секунди изтече"}
+            result = {"ok": False, "tool": tool, "error": NOT_KNOWN_IF_DONE if tool in INTEGRATIONS else f"времето от {timeout} секунди изтече"}
         except Exception as exc:
-            result = {"ok": False, "tool": tool, "error": str(exc) or type(exc).__name__}
+            result = {"ok": False, "tool": tool, "error": _in_words(tool, exc)}
         self._audit(tool, args, result, decision="allow", agent_id=agent)
         return result
 
-    def _authorize(self, tool: str, args: dict[str, Any], agent_id: str | None) -> dict[str, Any] | None:
-        from core.permissions import POLICIES, classify_risk
+    def _authorize(
+        self,
+        tool: str,
+        args: dict[str, Any],
+        agent_id: str | None,
+        conversation_id: str | None = None,
+        review: str | None = None,
+        agreed: bool = False,
+        subject: str = "",
+    ) -> dict[str, Any] | None:
+        """The rights of this agent. Every road ends here: the chat, a slash command, the API and a routine.
 
-        policy = code_tools.policy_for(self.permissions, tool, args, agent_id)
+        ``agreed``: the person has just approved this call. What was switched off in the meantime stays off.
+        """
+        label = tool_label(tool)
+        chosen = self.allowed_for(agent_id)
+        if chosen and tool not in chosen:
+            return self._refuse(tool, args, agent_id, f"„{label}“ е изключено за този агент; можеш да го включиш от настройките му")
+        plugin_call = tool == "manage_plugins" and str(args.get("action") or "") == "call" and self.plugins is not None
+        policy = self.plugins.judge(agent_id, args) if plugin_call else code_tools.policy_for(self.permissions, tool, args, agent_id)
         if tool == "browser_task":
             # Работата в сайт не може да е по-свободна от самото отваряне на страници.
             policy = max(policy, self.permissions.get_policy("browse_platform", agent_id), key=POLICIES.index)
         if policy == "blocked":
-            result = {
-                "ok": False,
-                "tool": tool,
-                "error": f"инструментът {tool} е блокиран за този агент",
-                "decision": "block",
-            }
-            self._audit(tool, args, result, decision="block", agent_id=agent_id)
-            return result
-        if policy == "needs_approval":
-            approval = self.permissions.queue_approval(tool, args, policy, "изисква одобрение", agent_id)
+            return self._refuse(tool, args, agent_id, f"„{label}“ е блокирано за този агент в правата му")
+        if agreed:
+            return None
+        reason = "настроено е да пита всеки път" if self.permissions.choice(tool, agent_id) else "действието е по-рисково"
+        if plugin_call:
+            reason = self.plugins.why(agent_id, args)
+        if policy == "auto_review":
+            risky, reason = (False, "") if plugin_call else classify_risk(tool, args)
+        else:
+            risky = policy == "needs_approval"
+            if not risky and risky_arguments(tool, args):
+                # Разрешението важи за обикновената работа. Команда или вътрешен адрес винаги се питат.
+                risky, reason = True, "в него има команда или вътрешен адрес"
+        if review:
+            risky, reason = True, review
+        if not risky:
+            return None
+        try:
+            # Името идва отвън, затова е само за човека и не отива при модела.
+            told = f"{reason}; отнася се за „{subject}“" if subject else reason
+            approval = self.permissions.queue_approval(tool, args, policy, told, agent_id, conversation_id)
+        except ValueError as exc:
+            return self._refuse(tool, args, agent_id, str(exc))
+        result = {
+            "ok": False,
+            "tool": tool,
+            "queued": True,
+            "approval_id": str(approval["id"]),
+            "error": f"„{label}“ чака твоето одобрение ({reason})",
+            "decision": "approval",
+        }
+        self._audit(tool, args, result, decision="approval", agent_id=agent_id)
+        return result
+
+    async def _subject(self, tool: str, args: dict[str, Any], agent_id: str | None) -> str:
+        """The name of what will be changed, when the call will surely stop for the person. A service that is late says nothing."""
+        chosen = self.allowed_for(agent_id)
+        if tool != "connector_action" or self.connectors is None or (chosen and tool not in chosen):
+            return ""
+        if self.permissions.get_policy(tool, agent_id) not in {"auto_review", "needs_approval"}:
+            return ""
+        try:
+            return await asyncio.wait_for(asyncio.to_thread(self.connectors.subject, agent_id, args), timeout=10)
+        except Exception:
+            return ""
+
+    def _refuse(self, tool: str, args: dict[str, Any], agent_id: str | None, error: str) -> dict[str, Any]:
+        result = {"ok": False, "tool": tool, "error": error, "decision": "block"}
+        self._audit(tool, args, result, decision="block", agent_id=agent_id)
+        return result
+
+    def _ask(self, tool: str, ask: AskFirst, policy: str, agent_id: str | None, conversation_id: str | None) -> dict[str, Any]:
+        """The step stopped by itself: the person sees what will be pressed or typed and where."""
+        said = f"{ask.what[:1].upper()}{ask.what[1:]}"
+        if self.permissions is None:
+            result: dict[str, Any] = {"ok": False, "tool": tool, "error": f"иска одобрение от човека: {ask.what}"}
+        else:
+            approval = self.permissions.queue_approval(tool, ask.arguments, policy, said, agent_id, conversation_id)
             result = {
                 "ok": False,
                 "tool": tool,
                 "queued": True,
                 "approval_id": str(approval["id"]),
-                "error": f"инструментът {tool} чака одобрение в Studio",
+                "label": ask.what,
+                "error": f"още не е направено, чака одобрение от човека: {ask.what}",
                 "decision": "approval",
             }
-            self._audit(tool, args, result, decision="approval", agent_id=agent_id)
-            return result
-        if policy == "auto_review":
-            risky, reason = classify_risk(tool, args)
-            if risky:
-                approval = self.permissions.queue_approval(tool, args, policy, reason, agent_id)
-                result = {
-                    "ok": False,
-                    "tool": tool,
-                    "queued": True,
-                    "approval_id": str(approval["id"]),
-                    "error": f"автоматичният преглед спря {tool}: {reason}",
-                    "decision": "approval",
-                }
-                self._audit(tool, args, result, decision="approval", agent_id=agent_id)
-                return result
-        return None
+        self._audit(tool, ask.arguments, result, decision="approval", agent_id=agent_id)
+        return result
 
     async def run_from_text(
         self,
@@ -828,16 +1098,18 @@ class ToolRegistry:
         agent_id: str | None = None,
         conversation_id: str | None = None,
         limit: int = 4,
+        wish: Wish | None = None,
     ) -> list[dict[str, Any]]:
         results = []
         for call in parse_tool_calls(text)[:limit]:
             name = call["name"]
-            if allowed and name not in allowed:
-                results.append({"ok": False, "error": f"инструментът {name} не е разрешен за този агент"})
+            plugin = name not in TOOL_SCHEMAS and self.plugins is not None and self.plugins.resolve(agent_id, name)
+            if allowed and ("manage_plugins" if plugin else name) not in allowed:
+                results.append({"ok": False, "error": f"„{tool_label(name)}“ не е разрешено за този агент"})
                 continue
-            results.append(
-                await self.run(name, call.get("arguments") or {}, agent_id=agent_id, conversation_id=conversation_id)
-            )
+            arguments = call.get("arguments") or {}
+            result = await self.run(name, arguments, agent_id=agent_id, conversation_id=conversation_id, wish=wish)
+            results.append({**result, "arguments": arguments})
         return results
 
     async def _dispatch(self, name: str, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
@@ -858,75 +1130,10 @@ class ToolRegistry:
                 agent_id=call.agent_id,
                 approved=call.approved,
             )
-        if name == "documents":
-            action = str(args.get("action") or "read")
-            if action == "read":
-                return await asyncio.to_thread(read_document, settings, str(args.get("path") or ""))
-            return await asyncio.to_thread(
-                write_report,
-                settings,
-                filename=str(args.get("filename") or "report.xlsx"),
-                kind=str(args.get("kind") or "xlsx"),
-                title=str(args.get("title") or "Onyx report"),
-                rows=args.get("rows"),
-                paragraphs=args.get("paragraphs"),
-            )
-        if name == "edit_document":
-            return await asyncio.to_thread(
-                edit_document,
-                settings,
-                path=str(args.get("path") or ""),
-                action=str(args.get("action") or ""),
-                find=args.get("find"),
-                replace=args.get("replace"),
-                paragraph=args.get("paragraph"),
-                cell=args.get("cell"),
-                value=args.get("value"),
-                row=args.get("row"),
-                merge_path=args.get("merge_path"),
-                output_name=args.get("output_name"),
-            )
-        if name == "translate_document_pdf":
-            if self.llm is None:
-                raise RuntimeError("липсва локален LLM за превод")
-            return await translate_document_pdf(
-                settings,
-                self.llm,
-                path=str(args.get("path") or ""),
-                target_language=str(args.get("target_language") or "bg"),
-                with_letterhead=bool(args.get("with_letterhead") or False),
-                output_name=args.get("output_name"),
-                model=str(args.get("model") or self.settings.onyx_core_model),
-            )
-        if name == "apply_letterhead_pdf":
-            flag = args.get("with_letterhead")
-            return await asyncio.to_thread(
-                apply_letterhead_pdf,
-                settings,
-                with_letterhead=True if flag is None else bool(flag),
-                artifact_stem=args.get("artifact_stem"),
-            )
-        if name == "translate_text":
-            if self.llm is None:
-                raise RuntimeError("липсва локален LLM за превод")
-            model = str(args.get("model") or self.settings.onyx_core_model)
-            if args.get("document_path"):
-                return await translate_document(
-                    settings,
-                    self.llm,
-                    path=str(args.get("document_path")),
-                    source_lang=str(args.get("source_lang") or "bg"),
-                    target_lang=str(args.get("target_lang") or "en"),
-                    model=model,
-                    output_name=args.get("output_name"),
-                )
-            return await translate_text(
-                self.llm,
-                text=str(args.get("text") or ""),
-                source_lang=str(args.get("source_lang") or "bg"),
-                target_lang=str(args.get("target_lang") or "en"),
-                model=model,
-            )
+        if name in DOCUMENT_SCHEMAS:
+            return await run_document_tool(name, args, settings, self.llm, self.library, call.agent_id, call.conversation_id)
+        if name in LANGUAGE_TOOLS:
+            return await self.language.run(name, args, settings, call.agent_id, call.conversation_id)
         if name == "edit_text":
             if self.llm is None:
                 raise RuntimeError("липсва локален LLM за редакция")
@@ -986,6 +1193,7 @@ class ToolRegistry:
                 transcribe=True if args.get("transcribe") is None else bool(args.get("transcribe")),
                 vision_runner=self.vision_runner,
                 extractor=self.video_extractor,
+                stt=self.language.stt,
             )
             return await tell_story(self.llm, settings.onyx_core_model, seen, args.get("prompt"))
         if name == "understand_screen":
@@ -1009,40 +1217,25 @@ class ToolRegistry:
             "render_form",
             "render_table",
             "render_map",
-            "generate_web_app",
+            "render_calculator",
         }:
-            return self._render_module5(name, args)
+            return self._render_module5(name, args, call)
+        if name == "generate_web_app":
+            return await self._generate_web_app(args, call)
         if name == "manage_canvas":
             return self._manage_canvas(args, call)
         if name == "create_automation":
             return self._create_automation(args, call)
         if name == "manage_automation":
             return await self._manage_automation(args, call)
+        if name == "manage_tasks":
+            if self.tasks is None:
+                raise RuntimeError("задачите не работят в момента")
+            return self.tasks.from_chat(args, call.agent_id, call.conversation_id)
         if name == "propose_skill_or_tool":
             return self._propose_skill_or_tool(args, call)
         if name == "calculate_car_import":
             return await asyncio.to_thread(self._calculate_car_import, args)
-        if name == "generate_presentation":
-            return await asyncio.to_thread(
-                generate_presentation,
-                settings,
-                title=str(args.get("title") or "Onyx презентация"),
-                slides=args.get("slides"),
-                theme=str(args.get("theme") or "dark"),
-                filename=args.get("filename"),
-                subtitle=args.get("subtitle"),
-                author=args.get("author"),
-            )
-        if name == "convert_file":
-            page = args.get("page")
-            return await asyncio.to_thread(
-                convert_file,
-                settings,
-                path=str(args.get("path") or ""),
-                target=str(args.get("target") or args.get("format") or ""),
-                output_name=args.get("output_name"),
-                page=int(page) if page not in (None, "") else None,
-            )
         if name == "calculate":
             from core.calc import run_calculation
 
@@ -1051,6 +1244,10 @@ class ToolRegistry:
             if self.computer is None:
                 raise RuntimeError("липсва локален компютър")
             return await self.computer.anavigate(str(args.get("url") or ""), agent_id=call.agent_id)
+        if name == "computer_action":
+            if self.computer is None:
+                raise RuntimeError("Виртуалният компютър не е включен на този сървър.")
+            return await asyncio.to_thread(site_step, self.computer, args, call.wish, call.agent_id)
         if name == "browse_platform":
             if self.computer is None:
                 raise RuntimeError("липсва локален компютър")
@@ -1065,15 +1262,15 @@ class ToolRegistry:
             return await self._browser_task(args, call)
         if name == "manage_plugins":
             if self.plugins is None:
-                raise RuntimeError("липсва plugin store")
+                raise RuntimeError("тази възможност не е включена на сървъра")
             return await asyncio.to_thread(self.plugins.dispatch, args, call.agent_id)
         if name == "connector_action":
             if self.connectors is None:
-                raise RuntimeError("липсва connector store")
+                raise RuntimeError("тази възможност не е включена на сървъра")
             return await asyncio.to_thread(self.connectors.dispatch, args, call.agent_id)
         if name == "sync_data":
             if self.sync is None:
-                raise RuntimeError("липсва sync engine")
+                raise RuntimeError("тази възможност не е включена на сървъра")
             return await asyncio.to_thread(self.sync.dispatch, args, call.agent_id)
         raise RuntimeError(f"няма dispatcher за {name}")
 
@@ -1087,7 +1284,7 @@ class ToolRegistry:
         if self.permissions is not None:
 
             def queue(arguments: dict[str, Any], reason: str) -> dict[str, Any]:
-                return self.permissions.queue_approval("browser_task", arguments, "needs_approval", reason, call.agent_id)
+                return self.permissions.queue_approval("browser_task", arguments, "needs_approval", reason, call.agent_id, call.conversation_id)
 
         goal, url = str(args.get("goal") or ""), str(args.get("url") or "")
         task = BrowserTask(self.computer, self.llm, call.settings.onyx_core_model, goal, agent_id=call.agent_id, queue=queue)
@@ -1103,26 +1300,14 @@ class ToolRegistry:
         return sent
 
     def _calculate_car_import(self, args: dict[str, Any]) -> dict[str, Any]:
-        from core.car_import import calculate_turnkey_import, format_breakdown_bg
-        from core.domain.fx import convert_to_eur
+        from core.car_import import format_breakdown_bg
 
-        extra = {key: args[key] for key in IMPORT_ARGUMENTS if args.get(key) is not None}
-        for key in ("fta", "eur1", "margin_scheme", "new_vehicle"):
-            if key in extra:
-                extra[key] = _yes(extra[key])
-        for key in IMPORT_NUMBERS & extra.keys():
-            extra[key] = _amount(extra[key], key)
-        currencies = args.get("cost_currencies")
-        for key, code in (currencies if isinstance(currencies, dict) else {}).items():
-            if key in IMPORT_NUMBERS and key in extra:
-                extra[key] = convert_to_eur(extra[key], str(code), settings=self.settings)["eur"]
-        price = _amount(args.get("price"), "price")
-        result = calculate_turnkey_import(str(args.get("origin") or ""), price, settings=self.settings, **extra)
+        result = import_cost(args, self.settings)
         return {**result, "table": format_breakdown_bg(result)}
 
     def _propose_skill_or_tool(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
         if self.proposals is None:
-            raise RuntimeError("липсва proposal store")
+            raise RuntimeError("тази възможност не е включена на сървъра")
         created = self.proposals.create(
             {
                 **args,
@@ -1133,18 +1318,14 @@ class ToolRegistry:
         return {"skill_proposal": created}
 
     def _render_visual_card(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
-        from core.visual_cards import VisualCardError, build_card, validate_card
+        from core.visual_cards import SHAPE, VisualCardError, card_from
 
         if self.visual_cards is None:
-            raise RuntimeError("липсва visual card store")
+            raise RuntimeError("картите не са налични в момента")
         try:
-            payload = args.get("payload") or build_card(
-                str(args.get("topic") or "Onyx план"),
-                str(args.get("card_type") or "composite"),
-            )
-            card = validate_card(payload) if args.get("payload") else payload
+            card = card_from(args)
         except VisualCardError as exc:
-            raise RuntimeError(str(exc)) from exc
+            raise RuntimeError(f"{exc}. Приема се: {SHAPE}") from exc
         conversation_id = call.conversation_id or args.get("conversation_id")
         stored = self.visual_cards.create(
             card,
@@ -1157,111 +1338,64 @@ class ToolRegistry:
             for key, value in stored.items()
         }
 
-    def _render_module5(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        from core.tools.dynamic_ui import (
-            DynamicUIError,
-            sample_chart,
-            sample_dynamic_ui,
-            sample_form,
-            sample_interactive_card,
-            sample_map,
-            sample_table,
-            sample_web_app,
-            validate_chart,
-            validate_dynamic_ui,
-            validate_form,
-            validate_interactive_card,
-            validate_map,
-            validate_table,
-            validate_web_app,
-        )
+    def _render_module5(self, name: str, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
+        """The checked surface. A spec without data is an error that tells the model what is accepted, never an example."""
+        from core.tools.dynamic_ui import VALIDATORS, DynamicUIError
 
-        topic = str(args.get("topic") or args.get("title") or "Onyx")
         payload = args.get("payload") if isinstance(args.get("payload"), dict) else args
         try:
-            if name == "render_dynamic_ui":
-                spec = payload if payload.get("layout") else sample_dynamic_ui(topic)
-                return validate_dynamic_ui(spec)
-            if name == "render_interactive_card":
-                spec = payload if payload.get("facts") else sample_interactive_card(topic)
-                return validate_interactive_card(spec)
-            if name == "render_chart":
-                spec = payload if payload.get("series") or payload.get("slices") else sample_chart(topic)
-                return validate_chart(spec)
-            if name == "render_form":
-                spec = payload if payload.get("fields") else sample_form(topic)
-                return validate_form(spec)
-            if name == "render_table":
-                spec = payload if payload.get("columns") else sample_table(topic)
-                return validate_table(spec)
-            if name == "render_map":
-                spec = payload if payload.get("markers") else sample_map(topic)
-                return validate_map(spec)
-            spec = payload if payload.get("html") or payload.get("document") else sample_web_app(topic)
-            return validate_web_app(spec)
+            if name in {"render_calculator", "render_dynamic_ui"}:
+                return VALIDATORS[name](payload, call.settings)
+            return VALIDATORS[name](payload)
         except DynamicUIError as exc:
-            raise RuntimeError(str(exc)) from exc
+            raise RuntimeError(exc.for_model()) from exc
+
+    async def _generate_web_app(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
+        """Code that is given is checked and kept; a request in words goes to the local coder model first."""
+        from core.tools.codex import coder_model
+        from core.web_apps import write_app
+
+        if self.web_apps is None:
+            raise RuntimeError("приложенията не са налични в момента")
+        payload = args.get("payload") if isinstance(args.get("payload"), dict) else args
+        request = str(args.get("request") or args.get("topic") or "").strip()
+        app = self.web_apps.find(args.get("app_id"), call.agent_id) if args.get("app_id") else None
+        if args.get("app_id") and not app:
+            raise RuntimeError("приложението не е намерено")
+        if payload.get("html") or payload.get("document") or payload.get("js"):
+            spec = self._render_module5("generate_web_app", args, call)
+        elif not request:
+            raise RuntimeError("липсва какво да прави приложението: дай request с думите на човека")
+        elif self.llm is None:
+            raise RuntimeError("липсва локален модел за код")
+        else:
+            model = await asyncio.to_thread(coder_model, call.settings)
+            spec = await write_app(self.llm, model, request, str(args.get("title") or ""), self.web_apps.code(app) | {"title": app["title"]} if app else None)
+        return self.web_apps.save(spec, request, call.agent_id, call.conversation_id, app["id"] if app else None)
 
     def _manage_canvas(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
         from core.canvas import CanvasError, manage_canvas
 
         if self.canvas is None:
-            raise RuntimeError("липсва canvas store")
+            raise RuntimeError("черновите не са налични в момента")
         try:
             return manage_canvas(self.canvas, args, call.agent_id, call.conversation_id)
         except CanvasError as exc:
             raise RuntimeError(str(exc)) from exc
 
     def _create_automation(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
-        from core.automation.nl_compiler import compile_nl_routine
+        from core.automation.chat import create_routine
 
         if self.automation_store is None:
-            raise RuntimeError("липсва automation store")
-        given = args.get("routine")
-        text = str(args.get("text") or "")
-        if isinstance(given, dict) and given.get("trigger_type"):
-            routine = given
-        else:
-            # Моделът понякога слага тук изречението или измислено име, а не готова рутина.
-            routine = compile_nl_routine(text or (given if isinstance(given, str) and " " in given else ""))
-        created = self.automation_store.create_automation({**routine, "agent_id": call.agent_id})
-        if self.automation_engine is not None and created.get("enabled"):
-            self.automation_engine.schedule(created)
-        return created
+            raise RuntimeError("рутините не работят в момента")
+        return create_routine(self.automation_store, self.automation_engine, args, call.agent_id)
 
     async def _manage_automation(self, args: dict[str, Any], call: ToolCall) -> dict[str, Any]:
+        from core.automation.chat import manage_routine
+
         if self.automation_store is None:
-            raise RuntimeError("липсва automation store")
-        action = str(args.get("action") or "list")
-        if action == "list":
-            return {"automations": self.automation_store.list_automations(call.agent_id)}
-        automation = None
-        if args.get("id"):
-            automation = self.automation_store.get_automation(str(args["id"]))
-        elif args.get("slug"):
-            automation = self.automation_store.get_by_slug(str(args["slug"]))
-        if not automation or (call.agent_id and str(automation.get("agent_id") or "") != call.agent_id):
-            raise RuntimeError("автоматизацията не е намерена")
-        automation_id = str(automation["id"])
-        if action == "run":
-            if self.automation_runner is None:
-                raise RuntimeError("липсва automation runner")
-            return await self.automation_runner.run(automation_id, trigger_source="tool")
-        if action == "pause":
-            updated = self.automation_store.update_automation(automation_id, {"enabled": False})
-            if self.automation_engine is not None:
-                self.automation_engine.unschedule(automation_id)
-            return updated or automation
-        if action == "resume":
-            updated = self.automation_store.update_automation(automation_id, {"enabled": True})
-            if self.automation_engine is not None and updated:
-                self.automation_engine.schedule(updated)
-            return updated or automation
-        if action == "delete":
-            if self.automation_engine is not None:
-                self.automation_engine.unschedule(automation_id)
-            return {"deleted": self.automation_store.delete_automation(automation_id)}
-        raise RuntimeError(f"непознато действие: {action}")
+            raise RuntimeError("рутините не работят в момента")
+        return await manage_routine(self.automation_store, self.automation_engine, self.automation_runner, args, call.agent_id)
 
     def _audit(
         self,
@@ -1271,12 +1405,9 @@ class ToolRegistry:
         decision: str = "allow",
         agent_id: str | None = None,
     ) -> None:
-        preview = json.dumps(result, ensure_ascii=False, default=str)[:1000]
-        safe_args = arguments
-        if name in {"connector_action", "manage_plugins", "sync_data"}:
-            from core.crypto import redact_mapping
-
-            safe_args = redact_mapping(arguments)
+        # Тайните се махат преди всеки запис, и във файла, и в базата.
+        safe_args = hide_secrets(arguments)
+        preview = json.dumps(hide_secrets(result), ensure_ascii=False, default=str)[:1000]
         record = {
             "tool_name": name,
             "agent_id": agent_id,
@@ -1300,14 +1431,14 @@ class ToolRegistry:
             try:
                 self.db.add_tool_audit(
                     tool_name=name,
-                    arguments=arguments,
+                    arguments=safe_args,
                     ok=record["ok"],
                     result_preview=preview,
                     error=record["error"],
                     agent_id=agent_id,
                 )
             except Exception:
-                pass
+                log.exception("действието не се записа в дневника на базата")
 
     def move_old_audit(self) -> None:
         """Before Stage 15 the log was in the workspace, where every shared agent could open it."""
@@ -1345,6 +1476,62 @@ def _written_by(line: str, agent_id: str) -> bool:
         return str(json.loads(line).get("agent_id")) == agent_id
     except (AttributeError, ValueError):
         return False
+
+
+_FILE_TOOLS = {
+    "documents", "edit_document", "extract_ocr", "analyze_image", "analyze_video", "understand_screen",
+    "transcribe_audio", "translate_document_pdf", "apply_letterhead_pdf", "convert_file", "generate_presentation",
+    "analyze_data", "analyze_statistics", "execute_code", "code_sandbox", "debug_code", "codex",
+}
+_PATH_KEYS = {"path", "paths", "file", "files", "filename", "source", "target"}
+
+
+def _escaped_path(tool: str, args: dict[str, Any]) -> str:
+    """A local path that leaves the agent's folder is refused at once, without asking for approval."""
+    if tool not in _FILE_TOOLS:
+        return ""
+    for key, value in args.items():
+        if key not in _PATH_KEYS:
+            continue
+        items = value if isinstance(value, list) else [value]
+        for item in items:
+            raw = str(item or "").strip()
+            if not raw:
+                continue
+            parts = raw.replace("\\", "/").split("/")
+            if raw.startswith(("/", "~")) or ".." in parts:
+                return "пътят трябва да е вътре в проекта" if tool == "codex" else "този файл е извън папката на агента и не мога да го отворя"
+    return ""
+
+
+def _in_words(tool: str, exc: Exception) -> str:
+    """Our own errors are in Bulgarian. A library's English one goes to the log, and the person reads that it failed."""
+    said = str(exc)
+    if re.search(r"[а-яА-Я]", said):
+        return said
+    logging.getLogger(__name__).warning("%s failed: %s: %s", tool, type(exc).__name__, said)
+    return "нещо се обърка при изпълнението. Опитай пак или дай друг файл или адрес"
+
+
+def _described(names: list[str]) -> list[str]:
+    """A sentence that sends to another tool stays only when that tool is described too."""
+    others = re.compile("|".join(rf"\b{name}\b" for name in TOOL_SCHEMAS if name not in names) or r"(?!)")
+    rows = []
+    for name in names:
+        words = " ".join(piece for piece in re.split(r"(?<=\.) ", TOOL_SCHEMAS[name]["description"]) if not others.search(piece))
+        rows.append(f"- {signature(TOOL_SCHEMAS[name], plain=name in OWN_CHECK)}: {words}")
+    return rows
+
+
+def local_paths(value: Any, root: str) -> Any:
+    """Files are named by their place in the agent's folder. The folder of the server itself stays inside."""
+    if isinstance(value, str):
+        return value.replace(f"{root}/", "") if root in value else value
+    if isinstance(value, dict):
+        return {key: local_paths(item, root) for key, item in value.items()}
+    if isinstance(value, list):
+        return [local_paths(item, root) for item in value]
+    return value
 
 
 def parse_tool_calls(text: str) -> list[dict[str, Any]]:

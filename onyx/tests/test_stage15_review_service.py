@@ -119,7 +119,7 @@ def test_a_paused_routine_from_the_chat_stays_paused(client, agents) -> None:
     app.state.automation_engine.schedule = seen.append
     app.state.permissions.set_policy("create_automation", "always_allow", None)
     for enabled in (False, True):
-        args = {"routine": {"name": "Отчет", "prompt": "р", "trigger_type": "interval", "enabled": enabled}}
+        args = {"routine": {"name": "Отчет", "prompt": "р", "trigger_type": "interval", "trigger_config": {"seconds": 3600}, "enabled": enabled}}
         assert client.portal.call(lambda args=args: app.state.tools.run("create_automation", args, agent_id=agents[0]))["ok"]
     assert [row["enabled"] for row in seen] == [True]
 
@@ -212,7 +212,7 @@ def test_a_missing_agent_never_falls_back_to_the_common_folder(client, settings)
 def test_two_presses_of_approve_run_the_tool_once(client, api, agents, monkeypatch) -> None:
     anna, _boris = agents
     api("PUT", "/api/permissions/tools", {"tool_name": "documents", "policy": "needs_approval", "agent_id": anna})
-    call = {"name": "documents", "agent_id": anna, "arguments": {"action": "report", "filename": "q.csv", "kind": "csv"}}
+    call = {"name": "documents", "agent_id": anna, "arguments": {"action": "report", "filename": "q.csv", "kind": "csv", "rows": [["x"]]}}
     waiting = api("POST", "/api/tools/run", call).json()["approval_id"]
     tools, runs = client.app.state.tools, []
 
@@ -287,13 +287,13 @@ def test_audit_table_knows_its_agent() -> None:
 
 def test_a_row_answers_only_to_its_own_agent(client, api, agents) -> None:
     anna, boris = agents
-    card = api("POST", "/api/visual-cards", {"topic": "План", "agent_id": anna}).json()["card"]
-    step = {"subtask_id": "observe-1", "done": True}
+    card = api("POST", "/api/visual-cards", {"topic": "План", "steps": ["Обади се"], "agent_id": anna}).json()["card"]
+    step = {"subtask_id": "step-1", "done": True}
     note = client.app.state.automation_store.add_notification("Лично", "само за Анна", agent_id=anna)
     skill = {"slug": "lichno", "title": "Лично", "description": "Лично умение", "skill_markdown": "# Лично\n\nтекст", "agent_id": anna}
     proposal = api("POST", "/api/skill-proposals", skill).json()["proposal"]
     api("PUT", "/api/permissions/tools", {"tool_name": "documents", "policy": "needs_approval", "agent_id": anna})
-    call = {"name": "documents", "agent_id": anna, "arguments": {"action": "report", "filename": "q.csv", "kind": "csv"}}
+    call = {"name": "documents", "agent_id": anna, "arguments": {"action": "report", "filename": "q.csv", "kind": "csv", "rows": [["x"]]}}
     waiting = [api("POST", "/api/tools/run", call).json()["approval_id"] for _ in range(2)]
     talk = api("POST", "/api/chat", {"message": "Здравей", "agent_id": anna}).json()["session_id"]
     job = routine(api, anna)["id"]
@@ -325,7 +325,7 @@ def test_lists_without_an_agent_leave_isolated_agents_out(client, api, agents) -
         routine(api, agent)
         client.app.state.automation_store.add_notification("Ново", "нещо", agent_id=agent)
         client.app.state.permissions.queue_approval("documents", {}, "needs_approval", "изисква одобрение", agent)
-        api("POST", "/api/visual-cards", {"topic": "План", "agent_id": agent})
+        api("POST", "/api/visual-cards", {"topic": "План", "steps": ["Обади се"], "agent_id": agent})
         api("POST", "/api/skill-proposals", {"slug": f"u-{agent[:8]}", "title": "Умение", "description": "Умение", "agent_id": agent})
     for path, key in lists.items():
         owners = {row["agent_id"] for row in api("GET", f"/api/{path}").json()[key]}

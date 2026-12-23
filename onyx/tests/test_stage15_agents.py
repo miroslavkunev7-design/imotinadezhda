@@ -53,7 +53,7 @@ def test_nothing_crosses_between_agents(client, auth_header, pair) -> None:
     learned = learn(client, anna)
     memory = post("/api/memory/add", {"content": "Анна пази тайна за сейфа", "agent_id": anna}).json()["memory"]
     assert post("/api/automations", {"name": "Сутрин", "prompt": "Кажи добро утро", "trigger_type": "cron", "agent_id": anna}).status_code == 200
-    assert post("/api/visual-cards", {"topic": "План", "agent_id": anna}).status_code == 200
+    assert post("/api/visual-cards", {"topic": "План", "steps": ["Обади се"], "agent_id": anna}).status_code == 200
     client.put("/api/permissions/tools", headers=auth_header, json={"tool_name": "documents", "policy": "blocked", "agent_id": anna})
     client.app.state.automation_store.add_notification("Лично", "само за Анна", agent_id=anna)
     client.post(f"/api/files/upload?agent_id={anna}", headers=auth_header, files={"file": ("тайна.txt", b"anna", "text/plain")})

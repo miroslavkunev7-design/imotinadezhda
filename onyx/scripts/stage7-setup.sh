@@ -88,7 +88,9 @@ ensure_stage7_env() {
   append_env_if_missing "ONYX_WHISPER_LANGUAGE" "bg"
   append_env_if_missing "ONYX_TTS_ENGINE" "piper"
   append_env_if_missing "ONYX_TTS_FALLBACK" "espeak"
-  append_env_if_missing "ONYX_PIPER_BIN" "piper"
+  append_env_if_missing "ONYX_PIPER_BIN" "${OPT_ROOT}/.venv/bin/piper"
+  # Старата стойност: услугата на systemd не я намира и отговаря с резервния глас.
+  sed -i "s|^ONYX_PIPER_BIN=piper\$|ONYX_PIPER_BIN=${OPT_ROOT}/.venv/bin/piper|" "${ENV_FILE}"
   append_env_if_missing "ONYX_PIPER_MODEL" "${VOICE_DIR}/bg_BG-dimitar-medium.onnx"
   append_env_if_missing "ONYX_ESPEAK_BIN" "espeak-ng"
   append_env_if_missing "LIVEKIT_API_KEY" "onyx$(openssl rand -hex 8)"

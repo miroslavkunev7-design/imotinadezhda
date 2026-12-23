@@ -23,6 +23,8 @@ export class ApiError extends Error {
     readonly status: number,
     /** Onyx itself did not answer: no network, or only the proxy in front of it spoke. */
     readonly unreachable = false,
+    /** What the server said as data, for example which fields of a form are wrong. */
+    readonly detail: unknown = null,
   ) {
     super(message);
   }
@@ -48,9 +50,12 @@ export function bulgarian(text: string | null | undefined, fallback: string): st
   return text && /[а-я]/i.test(text) ? text : fallback;
 }
 
+const rawDetail = (data: unknown): unknown => (data && typeof data === "object" && "detail" in data ? (data as { detail: unknown }).detail : null);
+
 function detailOf(data: unknown): string {
-  const detail = data && typeof data === "object" && "detail" in data ? (data as { detail: unknown }).detail : null;
-  const text = bulgarian(typeof detail === "string" ? detail.trim() : "", "");
+  const detail = rawDetail(data);
+  const said = detail && typeof detail === "object" && "message" in detail ? (detail as { message: unknown }).message : detail;
+  const text = bulgarian(typeof said === "string" ? said.trim() : "", "");
   if (text.startsWith("<")) return "";
   // The server writes some of its messages without a capital letter.
   return PLAIN.find(([words]) => words.test(text))?.[1] || text.charAt(0).toUpperCase() + text.slice(1);
@@ -90,7 +95,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
     }
     if (response.status === 401 && !path.startsWith("/api/auth/")) onUnauthorized();
     const unreachable = [502, 503, 504].includes(response.status) && !detailOf(data);
-    throw new ApiError(describeFailure(response.status, data), response.status, unreachable);
+    throw new ApiError(describeFailure(response.status, data), response.status, unreachable, rawDetail(data));
   }
   return response;
 }
@@ -136,15 +141,16 @@ export async function downloadFile(path: string, agentId: string) {
   saveBlob(blob, path.split("/").pop() || "файл");
 }
 
-export async function uploadFile(file: File, agentId: string): Promise<string> {
+/** The folder "inbox" starts the automations that wait for a new file. */
+export async function uploadFile(file: File, agentId: string, folder: "uploads" | "inbox" = "uploads"): Promise<string> {
   const body = new FormData();
   body.append("file", file);
   body.append("agent_id", agentId);
-  const saved = await api<{ path: string }>(forAgent("/api/files/upload", agentId), { method: "POST", body });
+  const saved = await api<{ path: string }>(forAgent(`/api/files/upload?folder=${folder}`, agentId), { method: "POST", body });
   return saved.path;
 }
 
-export async function convertFile(path: string, target: string, agentId: string) {
+export async function convertFile(path: string | string[], target: string, agentId: string) {
   return api<{ path: string; name: string; kind: string; summary?: string }>(forAgent("/api/files/convert", agentId), {
     method: "POST",
     body: JSON.stringify({ path, target, agent_id: agentId }),

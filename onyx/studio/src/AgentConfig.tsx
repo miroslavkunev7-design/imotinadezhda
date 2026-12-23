@@ -110,10 +110,10 @@ export default function AgentConfig({
             ) : null}
             {section === "avatar" ? <AvatarPicker agent={agent} onUpdated={onUpdated} /> : null}
             {section === "learned" ? <LearnedPanel agent={agent} /> : null}
-            {section === "tools" ? <ToolsPanel agent={agent} /> : null}
+            {section === "tools" ? <ToolsPanel agent={agent} onUpdated={onUpdated} /> : null}
             {section === "skills" ? <SkillsPanel agent={agent} /> : null}
             {section === "routines" ? <AutomationsPanel agent={agent} /> : null}
-            {section === "files" ? <FilesPanel agent={agent} /> : null}
+            {section === "files" ? <FilesPanel agent={agent} onChat={onClose} /> : null}
             {section === "voice" ? (
               <VoicePanel
                 agent={agent}

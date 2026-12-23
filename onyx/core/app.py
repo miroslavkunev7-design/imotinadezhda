@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import logging
 import re
 import secrets
 import time
@@ -15,12 +16,13 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from psycopg.errors import InvalidTextRepresentation
 from pydantic import BaseModel, Field
 
-from core.agent_files import retire_files, scope_note, settings_for_agent
+from core.agent_files import agents_root, retire_files, scope_note, settings_for_agent
 from core.agent_profile import AgentProfiles, ProfileError
+from core.agent_tasks import AgentTasks, TaskStore
 from core.agents import AgentStore, is_isolated
 from core.auth import COOKIE_NAME, AuthService
 from core.auto_learn import AutoLearner, LearnedStore, by_query, page_from_tool, public_row
@@ -40,6 +42,8 @@ from core.config import Settings, get_settings
 from core.db import Database
 from core.effort import EffortId, level_id, levels_status, pick_level
 from core.files import resolve_download, save_upload
+from core.files_api import files_router, folder_entries
+from core.library import FileLibrary
 from core.llm import OllamaClient
 from core.memory.embeddings import EmbeddingClient
 from core.memory.manager import MemoryManager
@@ -55,20 +59,37 @@ from core.computer.session import ComputerError, ComputerRuntime
 from core.tools.ssrf import SSRFError
 from core.domain.property_auctions import PropertyWatchStore, extract_auction, remind_due_auctions
 from core.permissions import PRESETS, PermissionStore
+from core.approvals import card, denied_text, outcome_text, readable
 from core.site_chat import SiteChat, build_router
 from core.skills.proposals import ProposalError, ProposalStore, decline_proposal, install_proposal, skill_registry
-from core.visual_cards import VisualCardError, VisualCardStore, toggle_subtask, validate_card
-from core.canvas import CanvasError, CanvasStore
-from core.connectors import ConnectorError, ConnectorStore
+from core.visual_cards import VisualCardError, VisualCardStore, card_from, toggle_subtask
+from core.canvas import CanvasConflict, CanvasError, CanvasStore, move_old_files
+from core.crypto import CryptoError
+from core.forms import FormStore
+from core.ui_api import brief_versions, build_ui_router
+from core.web_apps import WebAppStore
+from core.connectors import ConnectorError, ConnectorStore, name_of, oauth_page
 from core.data_sync import SyncEngine, SyncError
+from core.integration_rows import IntegrationRows
+from core.oauth import CALLBACK, redirect_for
+from core.old_integrations import move_old_integrations
 from core.plugins import PluginError, PluginStore
+from core.redact import hide_secrets
 from core.research import LEARN_SECONDS
+from core.safety import Safety
+from core.sync_learning import SyncLearner
 from core.teachings import TeachingStore, with_use
 from core.sleep.consolidate import NightConsolidator
-from core.voice.livekit import LiveKitError, default_room, issue_livekit_token, livekit_status
+from core.glossary import TermStore
+from core.jobs import JobRunner, JobStore
+from core.language import LanguageTools, job_message
+from core.language_api import build_language_router
+from core.voice.livekit import LiveKitError, WorkerWatch, default_room, issue_livekit_token
 from core.voice.stt import SpeechToText, VoiceError
 from core.voice.tts import TextToSpeech
 from ops.watchdog import Watchdog
+
+log = logging.getLogger("onyx.app")
 
 
 class ChatRequest(BaseModel):
@@ -83,6 +104,8 @@ class ChatRequest(BaseModel):
     agent_id: UUID | None = None
     # Празен низ изважда разговора от проекта му.
     project_id: UUID | Literal[""] | None = None
+    # Черновата, която е отворена до разговора.
+    draft_id: UUID | None = None
 
 
 class MemoryAddRequest(BaseModel):
@@ -100,7 +123,8 @@ class ToolRunRequest(BaseModel):
 
 
 class FileConvertRequest(BaseModel):
-    path: str = Field(min_length=1)
+    # Списък е само от снимки: те стават един PDF.
+    path: str | list[str] = Field(min_length=1)
     target: str = Field(min_length=1)
     output_name: str | None = None
     page: int | None = None
@@ -214,8 +238,9 @@ class SkillProposalRequest(BaseModel):
 
 
 class VisualCardCreateRequest(BaseModel):
-    topic: str = "Onyx план"
-    card_type: str = "composite"
+    topic: str = ""
+    steps: list[Any] | None = None
+    stages: list[Any] | None = None
     conversation_id: UUID | None = None
     agent_id: UUID | None = None
     payload: dict[str, Any] | None = None
@@ -232,11 +257,14 @@ class CanvasWriteRequest(BaseModel):
     kind: str = "markdown"
     conversation_id: UUID | None = None
     agent_id: UUID | None = None
+    # Версията, върху която е писано. По-нова на сървъра значи, че някой друг е записал междувременно.
+    version: int | None = None
 
 
 class PluginInstallRequest(BaseModel):
     plugin_id: str | None = None
     manifest: dict[str, Any] | None = None
+    upload_id: str | None = None
     agent_id: UUID | None = None
 
 
@@ -252,6 +280,12 @@ class ConnectorConnectRequest(BaseModel):
     token: str | None = None
     credentials: dict[str, Any] = Field(default_factory=dict)
     account_label: str | None = None
+    agent_id: UUID | None = None
+
+
+class ConnectorSignInRequest(BaseModel):
+    fields: dict[str, Any] = Field(default_factory=dict)
+    origin: str = Field(min_length=1)
     agent_id: UUID | None = None
 
 
@@ -280,6 +314,15 @@ class SyncLocalRequest(BaseModel):
     body: str = ""
     kind: str = "note"
     id: str | None = None
+    share_with: list[str] | None = None
+    start: str | None = None
+    end: str | None = None
+    location: str | None = None
+    agent_id: UUID | None = None
+
+
+class SyncShareRequest(BaseModel):
+    share_with: list[str] = Field(default_factory=list)
     agent_id: UUID | None = None
 
 
@@ -292,6 +335,7 @@ class AgentSettingsRequest(BaseModel):
     skills: list[str] | None = None
     notifications_enabled: bool | None = None
     piper_voice: str | None = None
+    safety_level: Literal["standard", "strict"] | None = None
 
 
 class AutomationCreateRequest(BaseModel):
@@ -311,6 +355,16 @@ class AutomationCreateRequest(BaseModel):
     agent_id: UUID | None = None
 
 
+class TaskRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=2000)
+    max_steps: int | None = None
+    every_seconds: int | None = None
+
+
+class TaskPatch(BaseModel):
+    action: Literal["pause", "resume"]
+
+
 class AutomationPatchRequest(BaseModel):
     name: str | None = None
     enabled: bool | None = None
@@ -321,6 +375,10 @@ class AutomationPatchRequest(BaseModel):
     depth: str | None = None
     max_retries: int | None = None
     webhook_secret: str | None = None
+    # Ново изречение: задачата и часът се четат от него наново.
+    text: str | None = None
+    # Нов ключ за външните системи; старият спира да важи веднага.
+    new_secret: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -362,6 +420,7 @@ class DelegateRequest(BaseModel):
 class TtsRequest(BaseModel):
     text: str = Field(min_length=1)
     agent_id: UUID | None = None
+    language: str | None = None
 
 
 class CloneRequest(BaseModel):
@@ -445,7 +504,7 @@ def create_app(
     automation_store = automation_store or AutomationStore(db)
     automation_runner = automation_runner or AutomationRunner(automation_store, llm, tools=None, loop=None)
     automation_engine = automation_engine or AutomationEngine(settings, automation_store, automation_runner)
-    permissions = PermissionStore(db)
+    permissions = PermissionStore(db, settings)
     proposals = ProposalStore(db)
     visual_cards = VisualCardStore(db)
     teachings = TeachingStore(db)
@@ -479,15 +538,31 @@ def create_app(
         return settings_for_agent(settings, agent)
 
     tools.settings_for = files_of
-    canvas = CanvasStore(lambda agent_id: files_of(agent_id).onyx_workspace_dir)
+    library = FileLibrary(settings, db, embeddings, files_of)
+    tools.library = library
+    canvas = CanvasStore(db)
+    web_apps = WebAppStore(db)
     tools.canvas = canvas
-    plugins = PluginStore(settings, lambda agent_id: files_of(agent_id).onyx_workspace_dir, permissions=permissions)
-    connectors = ConnectorStore(settings, lambda agent_id: files_of(agent_id).onyx_workspace_dir)
-    sync = SyncEngine(connectors, lambda agent_id: files_of(agent_id).onyx_workspace_dir)
+    tools.web_apps = web_apps
+    rows = IntegrationRows(db, main_agent=lambda: str((agent_store.get_default() or {}).get("id") or "") or None)
+    plugins = PluginStore(settings, rows, files_of, permissions=permissions)
+    connectors = ConnectorStore(settings, rows, files_of)
+    learned = LearnedStore(db)
+    sync_learner = SyncLearner(learned, embeddings)
+    sync = SyncEngine(
+        connectors,
+        rows,
+        permissions,
+        notify=lambda agent_id, title, body: automation_store.add_notification(title=title, body=body, severity="warning", agent_id=rows.owner(agent_id)),
+        learn=lambda agent_id, changed, gone: sync_learner(rows.owner(agent_id), changed, gone),
+    )
+    safety = Safety(rows, permissions, llm, settings.onyx_core_model)
     tools.plugins = plugins
     tools.connectors = connectors
     tools.sync = sync
-    learner = AutoLearner(settings, LearnedStore(db), llm, embeddings, tools)
+    tools.safety = safety
+    tools.allowed_for = lambda agent_id: list(((agent_store.get_agent(agent_id) if agent_id else None) or {}).get("allowed_tools") or [])
+    learner = AutoLearner(settings, learned, llm, embeddings, tools)
     projects = Projects(db, memory.embed, files_of)
     engine = ChatEngine(
         settings=settings,
@@ -505,6 +580,7 @@ def create_app(
         watches=watches,
         notifications=automation_store,
         projects=projects,
+        safety=safety,
     )
     profiles = AgentProfiles(
         db=db,
@@ -516,6 +592,9 @@ def create_app(
         automations=automation_store,
     )
     automation_runner.executor = engine.run_task
+    agent_tasks = AgentTasks(TaskStore(db), engine, db, automation_store, permissions)
+    engine.tasks = tools.tasks = agent_tasks
+    automation_engine.settings_for = files_of
     automation_runner.notify_success = lambda agent_id: (
         not agent_id or permissions.get_settings(str(agent_id)).get("notifications_enabled") is not False
     )
@@ -527,10 +606,38 @@ def create_app(
     automation_engine.auction_reminder = remind_all_auctions
     stt = stt or SpeechToText(settings)
     tts = tts or TextToSpeech(settings)
+
+    def tell_finished(job: dict[str, Any]) -> None:
+        """A long translation or transcription is over: a notification, and a message in its own conversation."""
+        title, text = job_message(job)
+        owner = job["agent_id"]
+        if job["status"] != "done" or automation_runner.notify_success(owner):
+            automation_store.add_notification(title, text, "info" if job["status"] == "done" else "warning", agent_id=owner)
+        if job["session_id"]:
+            db.add_message(UUID(str(job["session_id"])), "assistant", text)
+
+    jobs = JobRunner(JobStore(db), busy=lambda: bool(engine._running), finished=tell_finished)
+    terms = TermStore(db)
+    worker_watch = WorkerWatch()
+    tools.language = LanguageTools(llm, stt, terms, jobs)
+    tools.language.settings_for = files_of
     consolidator = NightConsolidator(settings, db, llm, automation_store, memory=memory)
     watchdog = Watchdog(settings, automation_store)
     automation_engine.sleep_runner = consolidator.run
     auth = AuthService(settings)
+
+    def move_old_drafts() -> None:
+        """Drafts used to be a file in the folder of each agent. They go into Postgres once, with their history."""
+        agents = {str(agent["id"]): agent for agent in agent_store.list_agents()}
+        folders = {settings.onyx_workspace_dir, *(settings_for_agent(settings, agent).onyx_workspace_dir for agent in agents.values())}
+        move_old_files(canvas, sorted(folders), lambda agent_id: agent_id in agents)
+
+    def move_old_connections() -> None:
+        """Once per agent: the file with the keys leaves the folder that can be downloaded."""
+        aside = agents_root(settings) / ".old-integrations"
+        for agent in sorted(agent_store.list_agents(), key=lambda row: not row.get("is_default")):
+            with suppress(Exception):
+                move_old_integrations(settings_for_agent(settings, agent).onyx_workspace_dir, aside, str(agent["id"]), connectors, sync)
 
     async def close_idle_browsers() -> None:
         while True:
@@ -549,23 +656,34 @@ def create_app(
         settings.onyx_workspace_dir.mkdir(parents=True, exist_ok=True)
         settings.onyx_inbox_dir.mkdir(parents=True, exist_ok=True)
         await asyncio.to_thread(tools.move_old_audit)
+        await asyncio.to_thread(move_old_drafts)
+        await asyncio.to_thread(move_old_connections)
         if start_scheduler:
             automation_engine.start()
             if automation_engine.scheduler is not None:
                 sync.attach_scheduler(automation_engine.scheduler)
                 sync.restore_schedules([str(agent["id"]) for agent in agent_store.list_agents()] or [None])
         reaper = asyncio.create_task(close_idle_browsers())
+        ticker = asyncio.create_task(agent_tasks.forever()) if start_scheduler else None
         engine.background(engine.warm())
         # Записаното, докато моделът за вграждане не е отговарял, и файлове, чието четене рестартът е прекъснал.
         engine.background(memory.fill_vectors(("memories", "project_chunks")))
         engine.background(projects.resume())
+        jobs.start()
+        engine.background(library.keep_up([None, *(str(agent["id"]) for agent in agent_store.list_agents() if is_isolated(agent))]))
         try:
             yield
         finally:
+            if ticker:
+                # Преди разговорите: започнатата стъпка остава „работи“ и след рестарта се подхваща пак.
+                ticker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await ticker
             reaper.cancel()
             with suppress(asyncio.CancelledError):
                 await reaper
             automation_engine.shutdown()
+            await jobs.close()
             await engine.close()
             await computer.ashutdown()
         if hasattr(db, "close"):
@@ -594,6 +712,8 @@ def create_app(
     app.state.agent_store = agent_store
     app.state.stt = stt
     app.state.tts = tts
+    app.state.jobs = jobs
+    app.state.terms = terms
     app.state.consolidator = consolidator
     app.state.watchdog = watchdog
     app.state.permissions = permissions
@@ -603,12 +723,15 @@ def create_app(
     app.state.plugins = plugins
     app.state.connectors = connectors
     app.state.sync = sync
+    app.state.safety = safety
     app.state.teachings = teachings
     app.state.watches = watches
     app.state.computer = computer
     app.state.learner = learner
     app.state.engine = engine
     app.state.projects = projects
+    app.state.library = library
+    app.state.agent_tasks = agent_tasks
     app.state.profiles = profiles
     app.state.auth = auth
 
@@ -679,10 +802,10 @@ def create_app(
         (folder / filename).write_bytes(audio)
         return f"/api/files/download?path=voice/{filename}" + (f"&agent_id={agent_id}" if agent_id else "")
 
-    async def speak(text: str, agent_id: str | None) -> dict[str, Any]:
+    async def speak(text: str, agent_id: str | None, language: str | None = None) -> dict[str, Any]:
         voice = permissions.get_settings(agent_id).get("piper_voice") if agent_id else None
         try:
-            return await asyncio.to_thread(tts.speak, text, voice)
+            return await asyncio.to_thread(tts.speak, text, voice, language)
         except VoiceError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -780,6 +903,8 @@ def create_app(
     @app.post("/api/computer/action", dependencies=[Depends(require_auth)])
     async def computer_action(body: dict[str, Any]) -> dict[str, Any]:
         own, _private = agent_scope(body.get("agent_id"))
+        if str(body.get("action")) in {"click", "type_text", "press_key"} and permissions.get_policy("computer_action", own) == "blocked":
+            raise HTTPException(status_code=403, detail="Работата в сайтове е забранена за този агент. Разреши я в правата му.")
         try:
             return await computer.aaction(str(body.get("action") or ""), body, agent_id=own)
         except (SSRFError, ComputerError) as exc:
@@ -824,14 +949,18 @@ def create_app(
         file: UploadFile = File(...),
         agent_id: str | None = None,
         form_agent_id: str | None = Form(default=None, alias="agent_id"),
+        folder: Literal["uploads", "inbox"] = "uploads",
     ) -> dict[str, Any]:
+        """The folder "inbox" is the one that starts the routines waiting for a new file."""
         scoped = files_for(agent_id or form_agent_id)
         if (file.size or 0) > settings.onyx_upload_max_mb * MEGABYTE:
             raise HTTPException(status_code=413, detail=too_big(settings.onyx_upload_max_mb))
         try:
-            saved = await asyncio.to_thread(save_upload, scoped, file.filename or "upload.bin", file.file)
+            target = automation_engine.inbox_for(agent_id or form_agent_id) if folder == "inbox" else None
+            saved = await asyncio.to_thread(save_upload, scoped, file.filename or "upload.bin", file.file, target)
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        engine.background(library.keep_up([agent_id or form_agent_id]))
         return {"ok": True, **saved}
 
     @app.get("/api/files/outputs/{filename}", dependencies=[Depends(require_auth)])
@@ -932,6 +1061,17 @@ def create_app(
         """The same road as the chat: permissions, approvals and the log. 202 means that the person still has to approve."""
         own, _private = agent_scope(agent_id or (str(body_agent) if body_agent else None))
         given = {key: value for key, value in args.items() if value not in (None, "")}
+        # Път извън проекта не е действие за одобрение: отказва се веднага, без да се пита човекът.
+        from core.tools.codex import refused_glob, refused_path
+
+        for key in ("path", "to"):
+            if why := refused_path(str(given.get(key) or "")):
+                raise HTTPException(status_code=400, detail=why)
+        for item in given.get("paths") or []:
+            if why := refused_path(str(item)):
+                raise HTTPException(status_code=400, detail=why)
+        if why := refused_glob(str(given.get("glob") or "")):
+            raise HTTPException(status_code=400, detail=why)
         result = await tools.run("codex", {"action": action, **given}, agent_id=own)
         if result.get("ok"):
             return {"ok": True, **(result.get("result") or {})}
@@ -1037,6 +1177,7 @@ def create_app(
         if any([engine.stop(str(row["id"])) for row in db.list_sessions(agent_id, limit=200)]):
             await asyncio.sleep(0.2)
         automation_runner.stop_agent(agent_id)
+        sync.forget_agent(agent_id)
         agent_store.delete_agent(agent_id)
         # В Postgres това го правят външните ключове. Тук се чистят и копията в паметта.
         for row in automation_store.list_automations(agent_id):
@@ -1046,6 +1187,9 @@ def create_app(
         for row in watches.list_watches(agent_id):
             watches.delete_watch(agent_id, str(row["id"]))
         permissions.forget_agent(agent_id)
+        rows.forget_agent(agent_id)
+        await asyncio.to_thread(plugins.forget_agent, agent_id)
+        agent_tasks.store.forget_agent(agent_id)
         learner.store.forget_agent(agent_id)
         await computer.aforget_agent(agent_id)
         await asyncio.to_thread(tools.forget_agent, agent_id)
@@ -1156,11 +1300,39 @@ def create_app(
         )
         return await _handle_chat(chat_body)
 
+    @app.get("/api/agents/{agent_id}/tasks", dependencies=[Depends(require_auth)])
+    async def list_agent_tasks(agent_id: str) -> dict[str, Any]:
+        own = str(need_agent(agent_id)["id"])
+        return {"ok": True, "tasks": [_jsonable(row) for row in agent_tasks.store.list(own)]}
+
+    @app.post("/api/agents/{agent_id}/tasks", dependencies=[Depends(require_auth)])
+    async def create_agent_task(agent_id: str, body: TaskRequest) -> dict[str, Any]:
+        own = str(need_agent(agent_id)["id"])
+        try:
+            task = agent_tasks.store.create(own, body.goal, max_steps=body.max_steps, every_seconds=body.every_seconds)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "task": _jsonable(task)}
+
+    def need_task(agent_id: str, task_id: str) -> dict[str, Any]:
+        task = agent_tasks.store.get(task_id, str(need_agent(agent_id)["id"]))
+        if not task:
+            raise HTTPException(status_code=404, detail="задачата не е намерена")
+        return task
+
+    @app.patch("/api/agents/{agent_id}/tasks/{task_id}", dependencies=[Depends(require_auth)])
+    async def change_agent_task(agent_id: str, task_id: str, body: TaskPatch) -> dict[str, Any]:
+        return {"ok": True, "task": _jsonable(agent_tasks.change(need_task(agent_id, task_id), body.action))}
+
+    @app.delete("/api/agents/{agent_id}/tasks/{task_id}", dependencies=[Depends(require_auth)])
+    async def delete_agent_task(agent_id: str, task_id: str) -> dict[str, Any]:
+        return {"ok": True, "deleted": agent_tasks.remove(need_task(agent_id, task_id))}
+
     @app.get("/api/automations", dependencies=[Depends(require_auth)])
     async def list_automations(agent_id: str | None = None) -> dict[str, Any]:
         own, _private = agent_scope(agent_id)
         rows = listed(automation_store.list_automations(own), own)
-        return {"ok": True, "automations": [_jsonable(row) for row in rows]}
+        return {"ok": True, "automations": [_jsonable(automation_engine.view(row)) for row in rows]}
 
     @app.post("/api/automations", dependencies=[Depends(require_auth)])
     async def create_automation(body: AutomationCreateRequest) -> dict[str, Any]:
@@ -1171,7 +1343,9 @@ def create_app(
         try:
             if body.text and not body.prompt and not body.prompt_template:
                 compiled = compile_nl_routine(body.text)
-                compiled.update({k: v for k, v in payload.items() if v not in (None, {}, [])})
+                # Само това, което е казано изрично: режимът по подразбиране не замества прочетения.
+                given = body.model_fields_set | {"agent_id"}
+                compiled.update({k: v for k, v in payload.items() if k in given and v not in (None, {}, [])})
                 payload = compiled
             if not payload.get("prompt_template"):
                 payload["prompt_template"] = payload.get("prompt")
@@ -1182,15 +1356,25 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if created.get("enabled"):
             automation_engine.schedule(created)
-        return {"ok": True, "automation": _jsonable(created)}
+        # Ключът за външни системи се показва само сега.
+        once = {"webhook_secret": created["webhook_secret"]} if created.get("trigger_type") == "webhook" else {}
+        return {"ok": True, "automation": _jsonable(automation_engine.view(created) | once)}
 
     @app.patch("/api/automations/{automation_id}", dependencies=[Depends(require_auth)])
     async def patch_automation(
         automation_id: str, body: AutomationPatchRequest, agent_id: str | None = None
     ) -> dict[str, Any]:
-        need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        from core.automation.chat import read_again
+
+        row = need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        patch = body.model_dump(exclude={"new_secret", "text"})
         try:
-            updated = automation_store.update_automation(automation_id, body.model_dump())
+            if body.text:
+                patch |= read_again(row, body.text)
+            hook = (patch.get("trigger_type") or row.get("trigger_type")) == "webhook"
+            unprotected = hook and not (row.get("webhook_secret") or body.webhook_secret)
+            fresh = secrets.token_urlsafe(24) if body.new_secret or (unprotected and patch.get("trigger_type")) else None
+            updated = automation_store.update_automation(automation_id, patch | ({"webhook_secret": fresh} if fresh else {}))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if not updated:
@@ -1199,7 +1383,8 @@ def create_app(
             automation_engine.schedule(updated)
         else:
             automation_engine.unschedule(automation_id)
-        return {"ok": True, "automation": _jsonable(updated)}
+        once = {"webhook_secret": fresh} if fresh else {}
+        return {"ok": True, "automation": _jsonable(automation_engine.view(updated) | once)}
 
     @app.delete("/api/automations/{automation_id}", dependencies=[Depends(require_auth)])
     async def delete_automation(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
@@ -1211,8 +1396,11 @@ def create_app(
         return {"ok": True, "deleted": True}
 
     @app.post("/api/automations/{automation_id}/run", dependencies=[Depends(require_auth)])
-    async def run_automation(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
+    async def run_automation(automation_id: str, agent_id: str | None = None, wait: bool = True) -> dict[str, Any]:
+        """With wait=false the answer comes at once with the number of the run, and the work goes on without the browser."""
         need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        if not wait:
+            return {"ok": True, "run": _jsonable(automation_engine.run_soon(automation_id, "manual"))}
         try:
             run = await automation_runner.run(automation_id, trigger_source="manual")
         except KeyError as exc:
@@ -1223,6 +1411,14 @@ def create_app(
     async def list_automation_runs(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
         need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
         return {"ok": True, "runs": [_jsonable(row) for row in automation_store.list_runs(automation_id)]}
+
+    @app.get("/api/automation-runs/{run_id}", dependencies=[Depends(require_auth)])
+    async def get_automation_run(run_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        """One run with its whole result. The notification shows only the start of a long one."""
+        run = automation_store.get_run(run_id)
+        owner = automation_store.get_automation(str(run["automation_id"])) if run else None
+        automation = need_row(owner, agent_id, "изпълнението не е намерено")
+        return {"ok": True, "run": _jsonable(run or {}), "automation": _jsonable(automation_engine.view(automation))}
 
     @app.get("/api/notifications", dependencies=[Depends(require_auth)])
     async def list_notifications(unread_only: bool = False, agent_id: str | None = None) -> dict[str, Any]:
@@ -1239,6 +1435,7 @@ def create_app(
     async def automation_hook(
         slug: str,
         request: Request,
+        wait: bool = True,
         authorization: str | None = Header(default=None),
         x_onyx_signature: str | None = Header(default=None, alias="X-Onyx-Signature"),
     ) -> dict[str, Any]:
@@ -1260,6 +1457,11 @@ def create_app(
                 payload = json.loads(body.decode("utf-8"))
             except json.JSONDecodeError:
                 payload = {"raw": body.decode("utf-8", errors="replace")}
+        if not isinstance(payload, dict):
+            payload = {"data": payload}
+        if not wait:
+            run = automation_engine.run_soon(str(automation["id"]), "webhook", payload)
+            return {"ok": True, "run": _jsonable({key: run[key] for key in ("id", "status", "created_at")})}
         try:
             run = await automation_runner.run(str(automation["id"]), trigger_source="webhook", payload=payload)
         except KeyError as exc:
@@ -1352,6 +1554,7 @@ def create_app(
             "ok": True,
             "session": _jsonable(row),
             "busy": engine.busy(str(session_id)),
+            "continues": engine.going_on(str(session_id)),
             "messages": [_jsonable({**item, "payload": shown_again(item.get("payload"))}) for item in rows],
         }
 
@@ -1373,21 +1576,26 @@ def create_app(
         return {"ok": True, "voices": tts.voices()}
 
     @app.post("/api/voice/stt", dependencies=[Depends(require_auth)])
-    async def voice_stt(file: UploadFile = File(...)) -> dict[str, Any]:
+    async def voice_stt(file: UploadFile = File(...), language: str | None = Query(default=None)) -> dict[str, Any]:
         try:
-            result = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read())
+            result = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read(), language or "auto")
         except VoiceError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, **result}
 
     @app.post("/api/voice/tts", dependencies=[Depends(require_auth)])
-    async def voice_tts(body: TtsRequest) -> dict[str, Any]:
+    async def voice_tts(body: TtsRequest, raw: bool = False) -> Any:
         own, _private = agent_scope(body.agent_id)
-        spoken = await speak(body.text, own)
+        spoken = await speak(body.text, own, body.language)
+        if raw:
+            # За живия разговор: само звукът, без файл за всяко изречение.
+            return Response(spoken["audio"], media_type="audio/wav")
         return {
             "ok": True,
             "text": spoken["text"],
             "engine": spoken["engine"],
+            "fallback": spoken["fallback"],
+            "language": spoken.get("language") or "bg",
             "audio_base64": base64.b64encode(spoken["audio"]).decode("ascii"),
             "audio_url": save_voice(files_for(own), spoken["audio"], own),
         }
@@ -1401,9 +1609,10 @@ def create_app(
         depth: str | None = None,
         effort: str | None = None,
         project_id: str | None = None,
+        language: str | None = None,
     ) -> dict[str, Any]:
         try:
-            transcript = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read())
+            transcript = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read(), language or "auto")
         except VoiceError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if not transcript["text"]:
@@ -1437,6 +1646,8 @@ def create_app(
             "mode": chat_result.get("mode"),
             "effort": chat_result.get("effort"),
             "sources": chat_result.get("sources") or [],
+            "engine": spoken["engine"],
+            "fallback": spoken["fallback"],
             "audio_base64": base64.b64encode(audio).decode("ascii"),
             "audio_url": save_voice(files_for(own), audio, own),
         }
@@ -1458,9 +1669,20 @@ def create_app(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         return {"ok": True, **issued}
 
-    @app.get("/api/voice/livekit/status", dependencies=[Depends(require_auth)])
-    async def livekit_status_endpoint() -> dict[str, Any]:
-        return {"ok": True, **livekit_status(settings)}
+    app.include_router(
+        build_language_router(
+            settings=settings,
+            tools=tools,
+            jobs=jobs,
+            terms=terms,
+            stt=stt,
+            tts=tts,
+            worker=worker_watch,
+            require_auth=require_auth,
+            agent_scope=agent_scope,
+            main_agent_id=main_agent_id,
+        )
+    )
 
     @app.get("/api/permissions/tools", dependencies=[Depends(require_auth)])
     async def list_tool_permissions(agent_id: str | None = None) -> dict[str, Any]:
@@ -1475,7 +1697,7 @@ def create_app(
             if body.preset:
                 preset = PRESETS.get(body.preset)
                 if not preset:
-                    raise HTTPException(status_code=400, detail="непознат preset")
+                    raise HTTPException(status_code=400, detail="няма такъв готов набор от права")
                 for name, policy in preset.items():
                     changed.append(permissions.set_policy(name, policy, agent))
             updates = list(body.updates)
@@ -1497,7 +1719,7 @@ def create_app(
     async def list_approvals(status: str | None = "pending", agent_id: str | None = None) -> dict[str, Any]:
         own, _private = agent_scope(agent_id)
         rows = listed(permissions.list_approvals(status, own), own)
-        return {"ok": True, "approvals": [_jsonable(row) for row in rows]}
+        return {"ok": True, "approvals": [{**_jsonable(row), **card(row, plugins, connectors)} for row in rows]}
 
     @app.post("/api/approvals/{approval_id}/approve", dependencies=[Depends(require_auth)])
     async def approve_tool(approval_id: str, agent_id: str | None = None) -> dict[str, Any]:
@@ -1506,23 +1728,58 @@ def create_app(
         row = permissions.decide(approval_id, "approved", only_pending=True)
         if not row:
             raise HTTPException(status_code=404, detail="одобрението не е намерено")
+        try:
+            arguments = permissions.arguments_of(approval_id)
+        except CryptoError as exc:
+            permissions.decide(approval_id, "approved", {"ok": False, "error": str(exc)})
+            raise HTTPException(status_code=409, detail="заявката вече не може да се отключи; поискай я отново") from exc
         result = await tools.run(
             str(row["tool_name"]),
-            dict(row.get("arguments") or {}),
+            arguments,
             agent_id=str(row["agent_id"]) if row.get("agent_id") else None,
             bypass_policy=True,
+            conversation_id=str(row["conversation_id"]) if row.get("conversation_id") else None,
         )
         decided = permissions.decide(approval_id, "executed" if result.get("ok") else "approved", result)
-        return {"ok": True, "approval": _jsonable(decided or row), "result": result}
+        text = outcome_text(str(row["tool_name"]), result)
+        # Разговорът продължава сам от резултата. Съобщението за изход се пише само ако няма кой да продължи.
+        continued = engine.go_on(row, result)
+        if not continued:
+            _tell_conversation(row, text)
+        return {
+            "ok": True,
+            "approval": _jsonable(decided or row),
+            "result": hide_secrets(_jsonable(result)),
+            "continues": continued,
+            "text": text,
+        }
+
+    def _tell_conversation(row: dict[str, Any], text: str) -> None:
+        """The conversation that asked for the action hears what became of it."""
+        if not row.get("conversation_id"):
+            return
+        try:
+            if db.get_session(UUID(str(row["conversation_id"]))):
+                db.add_message(UUID(str(row["conversation_id"])), "assistant", text)
+        except Exception:
+            log.exception("изходът от одобрението не се записа в разговора")
 
     @app.post("/api/approvals/{approval_id}/deny", dependencies=[Depends(require_auth)])
     async def deny_tool(approval_id: str, agent_id: str | None = None) -> dict[str, Any]:
         need_row(permissions.get_approval(approval_id), agent_id, "одобрението не е намерено")
-        denied = {"ok": False, "error": "отказано от Studio"}
-        decided = permissions.decide(approval_id, "denied", denied, only_pending=True)
+        decided = permissions.decide(approval_id, "denied", {"ok": False, "error": "отказано от теб"}, only_pending=True)
         if not decided:
             raise HTTPException(status_code=404, detail="одобрението не е намерено")
-        return {"ok": True, "approval": _jsonable(decided)}
+        text = denied_text(str(decided["tool_name"]))
+        continued = engine.go_on(decided, None)
+        if not continued:
+            _tell_conversation(decided, text)
+        return {"ok": True, "approval": _jsonable(decided), "continues": continued, "text": text}
+
+    @app.get("/api/agents/{agent_id}/safety", dependencies=[Depends(require_auth)])
+    async def list_safety_events(agent_id: str) -> dict[str, Any]:
+        need_agent(agent_id)
+        return {"ok": True, "level": safety.level(agent_id), "events": [_jsonable(row) for row in safety.events(agent_id)]}
 
     @app.get("/api/agents/{agent_id}/settings", dependencies=[Depends(require_auth)])
     async def get_agent_settings(agent_id: str) -> dict[str, Any]:
@@ -1549,11 +1806,16 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, "proposal": _jsonable(created), "skill_proposal": _jsonable(created)}
 
+    def allow_tool(agent_id: str, tool_name: str) -> None:
+        allowed = list((agent_store.get_agent(agent_id) or {}).get("allowed_tools") or [])
+        if allowed and tool_name not in allowed:
+            agent_store.update_agent(agent_id, {"allowed_tools": [*allowed, tool_name]})
+
     @app.post("/api/skill-proposals/{proposal_id}/install", dependencies=[Depends(require_auth)])
     async def install_skill_proposal(proposal_id: str, agent_id: str | None = None) -> dict[str, Any]:
         need_row(proposals.get(proposal_id), agent_id, "предложението не е намерено")
         try:
-            return install_proposal(settings, proposals, permissions, proposal_id, main_agent_id())
+            return install_proposal(settings, proposals, permissions, proposal_id, main_agent_id(), allow=allow_tool)
         except (ProposalError, DocumentError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -1623,9 +1885,7 @@ def create_app(
             return {"ok": True, "path": path, "entries": []}
         if target.is_file():
             return {"ok": True, "path": path, "entries": [{"name": target.name, "type": "file"}]}
-        entries = []
-        for child in sorted(target.iterdir(), key=lambda item: item.name):
-            entries.append({"name": child.name, "type": "dir" if child.is_dir() else "file"})
+        entries = await asyncio.to_thread(folder_entries, target)
         return {"ok": True, "path": str(target.relative_to(root)), "entries": entries}
 
     @app.get("/api/visual-cards", dependencies=[Depends(require_auth)])
@@ -1640,17 +1900,14 @@ def create_app(
 
     @app.post("/api/visual-cards", dependencies=[Depends(require_auth)])
     async def create_visual_card(body: VisualCardCreateRequest) -> dict[str, Any]:
-        from core.visual_cards import build_card
-
         try:
-            payload = body.payload or build_card(body.topic, body.card_type)
-            validate_card(payload)
+            payload = card_from(body.model_dump(include={"topic", "steps", "stages", "payload"}))
         except VisualCardError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         row = visual_cards.create(
             payload,
             conversation_id=str(body.conversation_id) if body.conversation_id else None,
-            topic=body.topic,
+            topic=body.topic or payload["title"],
             agent_id=agent_scope(body.agent_id)[0],
         )
         return {"ok": True, "card": _jsonable_card(row)}
@@ -1691,45 +1948,73 @@ def create_app(
 
     @app.get("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
     async def get_canvas(doc_id: str, agent_id: str | None = None) -> dict[str, Any]:
-        own, _private = agent_scope(agent_id)
-        row = canvas.get(doc_id, own)
-        if not row or (own and str(row.get("agent_id") or "") not in {"", own}):
-            raise HTTPException(status_code=404, detail="документът не е намерен")
-        if not own and row.get("agent_id") and is_isolated(agent_store.get_agent(str(row.get("agent_id")))):
-            raise HTTPException(status_code=404, detail="документът не е намерен")
-        return {"ok": True, "document": row, "versions": canvas.versions(doc_id, own)}
+        row = need_row(canvas.get(doc_id), agent_id, "черновата не е намерена")
+        return {"ok": True, "document": row, "versions": brief_versions(canvas.versions(doc_id))}
 
     @app.put("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
     async def update_canvas(doc_id: str, body: CanvasWriteRequest) -> dict[str, Any]:
-        own = agent_scope(body.agent_id)[0]
+        need_row(canvas.get(doc_id), body.agent_id, "черновата не е намерена")
         try:
-            saved = canvas.update(doc_id, title=body.title, content=body.content, kind=body.kind, agent_id=own)
+            saved = canvas.update(doc_id, title=body.title, content=body.content, kind=body.kind, expected=body.version)
+        except CanvasConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except CanvasError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        if not saved:
-            raise HTTPException(status_code=404, detail="документът не е намерен")
         return {"ok": True, "document": saved}
 
     @app.delete("/api/canvas/{doc_id}", dependencies=[Depends(require_auth)])
     async def delete_canvas(doc_id: str, agent_id: str | None = None) -> dict[str, Any]:
-        own, _private = agent_scope(agent_id)
-        if not canvas.delete(doc_id, own):
-            raise HTTPException(status_code=404, detail="документът не е намерен")
+        need_row(canvas.get(doc_id), agent_id, "черновата не е намерена")
+        canvas.delete(doc_id)
         return {"ok": True, "deleted": doc_id}
+
+    app.include_router(
+        build_ui_router(
+            settings=settings,
+            llm=llm,
+            canvas=canvas,
+            web_apps=web_apps,
+            forms=FormStore(db),
+            require_auth=require_auth,
+            agent_scope=agent_scope,
+            need_row=need_row,
+            listed=listed,
+        )
+    )
 
     def _integrations_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=400, detail=str(exc))
+
+    async def _run_for_person(tool: str, arguments: dict[str, Any], own: str | None, agreed: bool = False) -> Any:
+        """The API goes through the same rights and the same log as the chat. What waits for approval answers 202."""
+        result = await tools.run(tool, arguments, agent_id=own, bypass_policy=agreed)
+        if result.get("queued"):
+            return JSONResponse({"ok": False, "queued": True, "approval_id": result["approval_id"], "detail": result["error"]}, status_code=202)
+        if not result["ok"]:
+            raise HTTPException(status_code=403 if result.get("decision") == "block" else 400, detail=str(result["error"]))
+        return {"ok": True, **_jsonable(result["result"])} if isinstance(result.get("result"), dict) else {"ok": True, "result": result.get("result")}
 
     @app.get("/api/plugins", dependencies=[Depends(require_auth)])
     async def list_plugins(agent_id: str | None = None) -> dict[str, Any]:
         own, _private = agent_scope(agent_id)
         return {"ok": True, "plugins": plugins.list_plugins(own), "catalog": plugins.catalog()}
 
+    @app.post("/api/plugins/upload", dependencies=[Depends(require_auth)])
+    async def upload_plugin(files: list[UploadFile] = File(...), agent_id: str | None = Form(default=None)) -> dict[str, Any]:
+        """A zip or a folder. The answer says what it is and what it asks for; nothing runs before the person installs it."""
+        own, _private = agent_scope(agent_id)
+        content = {str(item.filename or ""): await item.read() for item in files[:200]}
+        try:
+            review = await asyncio.to_thread(plugins.review_upload, own, content)
+        except PluginError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "review": review}
+
     @app.post("/api/plugins/install", dependencies=[Depends(require_auth)])
     async def install_plugin(body: PluginInstallRequest) -> dict[str, Any]:
         own, _private = agent_scope(body.agent_id)
         try:
-            row = await asyncio.to_thread(plugins.install, own, body.plugin_id, body.manifest)
+            row = await asyncio.to_thread(plugins.install, own, body.plugin_id, body.manifest, body.upload_id)
         except PluginError as exc:
             raise _integrations_error(exc) from exc
         return {"ok": True, "plugin": row}
@@ -1774,10 +2059,11 @@ def create_app(
     async def call_plugin(plugin_id: str, body: PluginCallRequest) -> dict[str, Any]:
         own, _private = agent_scope(body.agent_id)
         try:
-            result = await asyncio.to_thread(plugins.call, own, plugin_id, body.tool, body.arguments)
+            plugins.tool_of(own, plugin_id, body.tool)
         except PluginError as exc:
             raise _integrations_error(exc) from exc
-        return result
+        done = await _run_for_person("manage_plugins", {"action": "call", "plugin_id": plugin_id, "tool": body.tool, "arguments": body.arguments}, own)
+        return {**done, "text": readable(done.get("result"))} if isinstance(done, dict) else done
 
     @app.get("/api/connectors", dependencies=[Depends(require_auth)])
     async def list_connectors(agent_id: str | None = None) -> dict[str, Any]:
@@ -1791,10 +2077,32 @@ def create_app(
         if body.token:
             creds.setdefault("token", body.token)
         try:
-            row = connectors.connect(own, body.provider, body.auth_type, creds, body.account_label)
+            row = await asyncio.to_thread(connectors.connect, own, body.provider, body.auth_type, creds, body.account_label)
         except ConnectorError as exc:
             raise _integrations_error(exc) from exc
         return {"ok": True, "connector": row}
+
+    @app.post("/api/connectors/{provider}/oauth/start", dependencies=[Depends(require_auth)])
+    async def start_sign_in(provider: str, body: ConnectorSignInRequest, request: Request) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        try:
+            back = redirect_for(body.origin, request.headers.get("host") or "")
+            url = connectors.oauth_start(own, provider, body.fields, back)
+        except ConnectorError as exc:
+            raise _integrations_error(exc) from exc
+        return {"ok": True, "url": url, "redirect_uri": back}
+
+    @app.get(CALLBACK)
+    async def finish_sign_in(state: str = "", code: str = "", error: str = "") -> HTMLResponse:
+        """The service sends the person here without our token. The one-time state is the only key that opens it."""
+        headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+        if error:
+            return HTMLResponse(oauth_page("Не е свързано", "Достъпът не беше разрешен. Затвори прозореца и опитай пак, ако искаш."), 400, headers)
+        try:
+            row = await asyncio.to_thread(connectors.oauth_finish, state, code)
+        except ConnectorError as exc:
+            return HTMLResponse(oauth_page("Не е свързано", f"Причина: {exc}."), 400, headers)
+        return HTMLResponse(oauth_page("Свързано", f"{name_of(row['provider'])} е свързано. Затвори този прозорец и се върни в настройките."), headers=headers)
 
     @app.post("/api/connectors/{provider}/test", dependencies=[Depends(require_auth)])
     async def test_connector(provider: str, agent_id: str | None = None) -> dict[str, Any]:
@@ -1818,10 +2126,10 @@ def create_app(
     async def connector_action(provider: str, body: ConnectorActionRequest) -> dict[str, Any]:
         own, _private = agent_scope(body.agent_id)
         try:
-            result = await asyncio.to_thread(connectors.action, own, provider, body.action, body.arguments)
+            connectors.adapter(own, connectors.choose(own, provider))
         except ConnectorError as exc:
             raise _integrations_error(exc) from exc
-        return result
+        return await _run_for_person("connector_action", {"provider": provider, "action": body.action, "arguments": body.arguments}, own)
 
     @app.get("/api/sync/status", dependencies=[Depends(require_auth)])
     async def sync_status(agent_id: str | None = None) -> dict[str, Any]:
@@ -1831,15 +2139,48 @@ def create_app(
     @app.post("/api/sync/local", dependencies=[Depends(require_auth)])
     async def sync_local(body: SyncLocalRequest) -> dict[str, Any]:
         own, _private = agent_scope(body.agent_id)
-        row = sync.put_local(own, body.title, body.body, body.kind, body.id)
+        place = {"start": body.start, "end": body.end, "location": body.location}
+        try:
+            row = sync.put_local(own, body.title, body.body, body.kind, body.id, body.share_with, **place)
+        except (SyncError, ConnectorError) as exc:
+            raise _integrations_error(exc) from exc
         return {"ok": True, "record": row}
+
+    @app.get("/api/sync/local", dependencies=[Depends(require_auth)])
+    async def sync_records(agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        return {"ok": True, "records": sync.list_local(own)}
+
+    @app.put("/api/sync/local/{record_id}/share", dependencies=[Depends(require_auth)])
+    async def sync_share(record_id: str, body: SyncShareRequest) -> dict[str, Any]:
+        own, _private = agent_scope(body.agent_id)
+        try:
+            return {"ok": True, "record": sync.share(own, record_id, body.share_with)}
+        except (SyncError, ConnectorError) as exc:
+            raise _integrations_error(exc) from exc
+
+    @app.post("/api/sync/local/{record_id}/restore", dependencies=[Depends(require_auth)])
+    async def sync_restore(record_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        try:
+            return {"ok": True, "record": sync.restore(own, record_id)}
+        except SyncError as exc:
+            raise _integrations_error(exc) from exc
+
+    @app.delete("/api/sync/local/{record_id}", dependencies=[Depends(require_auth)])
+    async def sync_delete(record_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        own, _private = agent_scope(agent_id)
+        try:
+            return {"ok": True, **sync.delete_local(own, record_id)}
+        except SyncError as exc:
+            raise _integrations_error(exc) from exc
 
     @app.put("/api/sync/config", dependencies=[Depends(require_auth)])
     async def sync_config(body: SyncConfigRequest) -> dict[str, Any]:
         own, _private = agent_scope(body.agent_id)
         try:
             state = sync.configure(own, body.provider, body.policy, body.schedule_seconds)
-        except SyncError as exc:
+        except (SyncError, ConnectorError) as exc:
             raise _integrations_error(exc) from exc
         return {"ok": True, "state": state}
 
@@ -1847,10 +2188,14 @@ def create_app(
     async def sync_run(body: SyncRunRequest) -> dict[str, Any]:
         own, _private = agent_scope(body.agent_id)
         try:
-            result = await asyncio.to_thread(sync.run, own, body.provider, body.policy, body.dry_run)
+            connectors.adapter(own, body.provider)
         except (SyncError, ConnectorError) as exc:
             raise _integrations_error(exc) from exc
-        return result
+        action = {"action": "preview" if body.dry_run else "run", "provider": body.provider, **({"policy": body.policy} if body.policy else {})}
+        chosen = tools.allowed_for(own)
+        # Натиснатият бутон е самото съгласие. Изричното „пита ме“ или „спряно“ в правата остава по-силно от него.
+        agreed = sync.refused(own) is None and (not chosen or "sync_data" in chosen)
+        return await _run_for_person("sync_data", action, own, agreed)
 
     @app.get("/api/sync/history", dependencies=[Depends(require_auth)])
     async def sync_history(agent_id: str | None = None) -> dict[str, Any]:
@@ -1866,7 +2211,7 @@ def create_app(
     async def sync_resolve(conflict_id: str, body: SyncResolveRequest) -> dict[str, Any]:
         own, _private = agent_scope(body.agent_id)
         try:
-            result = sync.resolve_conflict(own, conflict_id, body.winner)
+            result = await asyncio.to_thread(sync.resolve_conflict, own, conflict_id, body.winner)
         except (SyncError, ConnectorError) as exc:
             raise _integrations_error(exc) from exc
         return result
@@ -1912,6 +2257,7 @@ def create_app(
                     include_reasoning=body.include_reasoning,
                     stream=body.stream,
                     project_id=None if body.project_id is None else str(body.project_id),
+                    draft_id=str(body.draft_id) if body.draft_id else None,
                 )
             )
             if not body.stream:
@@ -1931,6 +2277,7 @@ def create_app(
         )
 
     app.include_router(build_router(settings, SiteChat(settings, llm)))
+    app.include_router(files_router(library, files_for, require_auth))
     return app
 
 

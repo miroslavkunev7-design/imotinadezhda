@@ -18,8 +18,9 @@ from typing import Any
 
 from core.brain import research_query
 from core.naming import NameGuard
-from core.permissions import classify_risk
+from core.permissions import classify_risk, risky_arguments
 from core.textmatch import evidence_numbers
+from core.tools.code_tools import run_choice
 
 log = logging.getLogger("onyx.strengthen")
 
@@ -292,7 +293,11 @@ def _coder(engine: Any, emit: Callable[[dict[str, Any]], None]) -> Ask:
 
 
 def _sandbox(engine: Any, turn: Any) -> Run:
-    """The agent's own right to run code decides. Nothing waits for approval here: without the right the code is only read."""
+    """What the owner has decided about running code holds here too. Nothing waits for approval: without the right the code is only read.
+
+    Until there is a decision, choosing this level is the permission: it exists to try the code of its own answer, in a closed
+    sandbox without network and files. Commands to the machine and text from outside are never run on their own.
+    """
     tool, agent_id = "execute_code", turn.agent_id or None
 
     async def run(code: str, language: str) -> dict[str, Any]:
@@ -301,12 +306,14 @@ def _sandbox(engine: Any, turn: Any) -> Run:
         if turn.allowed and tool not in turn.allowed:
             raise CannotRun("този агент няма право да изпълнява код")
         arguments = {"code": code, "language": language}
-        policy = engine.permissions.get_policy(tool, agent_id)
+        policy = run_choice(engine.permissions, agent_id)
         if policy == "blocked":
             raise CannotRun("този агент няма право да изпълнява код")
-        if policy == "needs_approval" or policy == "auto_review" and classify_risk(tool, arguments)[0]:
+        if policy == "needs_approval" or policy == "auto_review" and classify_risk(tool, arguments)[0] or risky_arguments(tool, arguments):
             raise CannotRun("за този агент изпълнението на код иска твоето разрешение, дава се от неговите права")
-        done = await engine.tools.run(tool, arguments, agent_id=agent_id, conversation_id=str(turn.session_id or "") or None)
+        done = await engine.tools.run(
+            tool, arguments, agent_id=agent_id, conversation_id=str(turn.session_id or "") or None, bypass_policy=policy is None
+        )
         if done.get("ok"):
             return done.get("result") or {}
         late = re.search(r"timeout|изтече|навреме|секунди", str(done.get("error") or ""), re.IGNORECASE)

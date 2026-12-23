@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 STOP_WORDS = {
     "това", "този", "тази", "тези", "какво", "какъв", "каква", "какви", "колко", "кога", "къде", "защо", "който", "която",
@@ -51,6 +52,43 @@ def _stem(word: str) -> str:
     while len(word) > 5 and _ARTICLE.search(word):
         word = _ARTICLE.sub("", word)
     return re.sub(r"[аеиоуъюя]$", "", word)[:5] if len(word) > 3 else word
+
+
+_LATIN = str.maketrans({
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o",
+    "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sht", "ъ": "a", "ь": "y", "ю": "yu", "я": "ya",
+})
+
+
+def latin(text: str) -> str:
+    """„Иванов“ → „ivanov“: half of the files people send have names in Latin letters."""
+    return text.lower().translate(_LATIN)
+
+
+_CYRILLIC = [("sht", "щ"), ("zh", "ж"), ("ts", "ц"), ("ch", "ч"), ("sh", "ш"), ("yu", "ю"), ("ya", "я"), ("ia", "ия"), *zip("abvgdezijklmnoprstufhcwqyx", "абвгдезийклмнопрстуфхцвяйх", strict=True)]
+
+
+def cyrillic(text: str) -> str:
+    """„ivanov“ → „иванов“: people also search in Latin letters for what stands in Cyrillic."""
+    text = text.lower()
+    for left, right in _CYRILLIC:
+        text = text.replace(left, right)
+    return text
+
+
+def names_in(names: Iterable[str], text: str) -> bool:
+    """True when every name stands in the text: „Иванов“ in „Иванова“ or „ivanov“, but „Кирилов“ is not in „кирилица“."""
+    plain, numbers = latin(text), evidence_numbers(text)
+    for name in names:
+        if name.isdigit():
+            if name not in numbers:
+                return False
+            continue
+        root = name.lower()
+        root = root[:-1] if len(root) > 5 and root[-1] in "аеиоуъюя" else root
+        if not re.search(rf"(?<![a-z0-9]){re.escape(latin(root))}[a-z]{{0,3}}(?![a-z0-9])", plain):
+            return False
+    return True
 
 
 def similar(left: str, right: str) -> float:
@@ -114,6 +152,13 @@ _TOTAL = re.compile(r"\b(?:общо|всичко|сбор(?:ът|а)?|обща(?
 _MONEY = re.compile(rf"(?<![\d.,])({NUMBER})\s?(€|евро|eur\b|лв\b|лева|bgn\b|\$|долара|usd\b)", re.IGNORECASE)
 _NOT_A_SUM = re.compile(r"\d\s*[-–—]\s*\d|отстъпк|намал|минус|задат|капаро|остава|или\b|вариант|месечно|на месец|годишно|на година", re.IGNORECASE)
 _CURRENCY = {"€": "€", "евро": "€", "eur": "€", "лв": "лв", "лева": "лв", "bgn": "лв", "$": "$", "долара": "$", "usd": "$"}
+
+
+def says_number(reply: str, value: float) -> bool:
+    """Whether the text gives this number, exact or rounded („около 370 €“ for 369,80 €, „90 хил.“ for 90 000)."""
+    given = {float(number) for number in evidence_numbers(reply)}
+    given |= {1000 * float(number) for said in re.findall(r"(\d[\d.,]*)\s*хил", reply or "", re.IGNORECASE) for number in evidence_numbers(said)}
+    return any(abs(number - value) <= max(0.01, 0.002 * abs(value)) for number in given)
 
 
 def wrong_total(reply: str) -> tuple[str, str] | None:

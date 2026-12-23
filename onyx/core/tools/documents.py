@@ -1,298 +1,212 @@
-"""Read, create, and edit local office documents with path-traversal protection."""
+"""The assistant's documents: read any file, write PDF, Word, Excel, CSV and text, and change what already exists.
+
+Reading is in doc_read, tables in doc_sheet, pages of PDF in doc_pdf, the look in doc_render, changes in doc_edit.
+"""
 
 from __future__ import annotations
 
-import csv
+import json
+import os
+import shutil
 from pathlib import Path
 from typing import Any
 
 from core.config import Settings
+from core.tools import doc_blocks, doc_edit, doc_office, doc_render, doc_sheet
+from core.tools.doc_io import (
+    VERSIONS,
+    CsvFile,
+    DocumentError,
+    csv_cell,
+    keep_version,
+    last_version,
+    named,
+    new_file,
+    resolve_inside,
+    source_file,
+    workspace_paths,
+    write_csv,
+    written,
+)
+from core.tools.doc_read import read_document
+
+__all__ = ["DocumentError", "edit_document", "letterhead_file", "read_document", "resolve_inside", "workspace_paths", "write_report"]
+
+KINDS = {"pdf", "docx", "xlsx", "csv", "md", "txt"}
+KIND_NAMES = {"word": "docx", "doc": "docx", "excel": "xlsx", "xls": "xlsx", "markdown": "md", "text": "txt"}
+LETTERHEAD = "бланка.docx"
+SHEET_ACTIONS = {*doc_sheet.ACTIONS, "add_sheet"}
 
 
-class DocumentError(RuntimeError):
-    pass
+# --------------------------------------------------------------------------- writing
 
 
-def workspace_paths(settings: Settings) -> dict[str, Path]:
-    root = settings.onyx_workspace_dir.resolve()
-    outputs = (root / "outputs").resolve()
-    runs = (root / "runs").resolve()
-    return {"root": root, "outputs": outputs, "runs": runs}
+def letterhead_file(settings: Settings) -> Path:
+    """The company's own sheet, given by the owner. Without it nothing is made up."""
+    path = workspace_paths(settings)["root"] / "templates" / LETTERHEAD
+    if not path.is_file():
+        raise DocumentError("няма качена бланка на агенцията. Качи Word файл с името „бланка.docx“ при шаблоните и ще пиша върху нея")
+    return path
 
 
-def resolve_inside(base: Path, candidate: str) -> Path:
-    base_resolved = base.resolve()
-    raw = Path(candidate)
-    target = raw.resolve() if raw.is_absolute() else (base_resolved / raw).resolve()
-    try:
-        target.relative_to(base_resolved)
-    except ValueError as exc:
-        raise DocumentError("този файл е извън папката на агента и не мога да го отворя") from exc
-    return target
+def _table(rows: Any) -> list[list[Any]]:
+    """Rows as lists. The model also writes them as objects, whose keys then become the first row."""
+    given = rows if isinstance(rows, list) else []
+    if given and all(isinstance(row, dict) for row in given):
+        head = list(dict.fromkeys(key for row in given for key in row))
+        return [head, *([_cell(row.get(key)) for key in head] for row in given)]
+    return [[_cell(value) for value in row] if isinstance(row, list | tuple) else [_cell(row)] for row in given]
 
 
-def _safe_output_name(filename: str) -> str:
-    safe_name = Path(filename).name
-    if not safe_name or safe_name != filename or ".." in filename:
-        raise DocumentError("невалидно име на файл")
-    return safe_name
-
-
-def read_document(settings: Settings, path: str) -> dict[str, Any]:
-    paths = workspace_paths(settings)
-    paths["root"].mkdir(parents=True, exist_ok=True)
-    target = resolve_inside(paths["root"], path)
-    if not target.is_file():
-        raise DocumentError(f"файлът липсва: {target.name}")
-    suffix = target.suffix.lower()
-    if suffix == ".csv":
-        with target.open(encoding="utf-8", newline="") as handle:
-            rows = list(csv.reader(handle))
-        return {"path": str(target), "type": "csv", "rows": rows[:500]}
-    if suffix == ".xlsx":
-        from openpyxl import load_workbook
-
-        book = load_workbook(target, read_only=True, data_only=True)
-        sheets = {}
-        for name in book.sheetnames:
-            sheet = book[name]
-            sheets[name] = [[cell for cell in row] for row in sheet.iter_rows(values_only=True)]
-        return {"path": str(target), "type": "xlsx", "sheets": sheets}
-    if suffix == ".pdf":
-        from pypdf import PdfReader
-
-        reader = PdfReader(str(target))
-        text = "\n".join((page.extract_text() or "") for page in reader.pages)
-        return {"path": str(target), "type": "pdf", "pages": len(reader.pages), "text": text[:20000]}
-    if suffix == ".docx":
-        from docx import Document
-
-        document = Document(str(target))
-        text = "\n".join(paragraph.text for paragraph in document.paragraphs)
-        return {"path": str(target), "type": "docx", "text": text[:20000]}
-    raise DocumentError("поддържат се PDF, DOCX, XLSX и CSV")
+def _cell(value: Any) -> Any:
+    return json.dumps(value, ensure_ascii=False) if isinstance(value, dict | list) else value
 
 
 def write_report(
     settings: Settings,
-    filename: str,
+    filename: str | None,
     kind: str,
-    title: str,
-    rows: list[list[Any]] | None = None,
-    paragraphs: list[str] | None = None,
+    title: str = "",
+    rows: Any = None,
+    paragraphs: Any = None,
+    sections: Any = None,
+    letterhead: bool = False,
 ) -> dict[str, Any]:
-    paths = workspace_paths(settings)
-    paths["outputs"].mkdir(parents=True, exist_ok=True)
-    target = resolve_inside(paths["outputs"], _safe_output_name(filename))
-    kind_l = (kind or "").lower()
-    rows = rows or [["колона", "стойност"], ["пример", "1"]]
-    paragraphs = paragraphs or [title]
-
-    if kind_l in {"xlsx", "excel"}:
-        from openpyxl import Workbook
-
-        if target.suffix.lower() != ".xlsx":
-            target = target.with_suffix(".xlsx")
-        book = Workbook()
-        sheet = book.active
-        sheet.title = "report"
-        for row in rows:
-            sheet.append(list(row))
-        book.save(target)
-    elif kind_l == "docx":
-        from docx import Document
-
-        if target.suffix.lower() != ".docx":
-            target = target.with_suffix(".docx")
-        document = Document()
-        document.add_heading(title, level=1)
-        for paragraph in paragraphs:
-            document.add_paragraph(str(paragraph))
-        document.save(target)
-    elif kind_l == "pdf":
-        _write_pdf(target if target.suffix.lower() == ".pdf" else target.with_suffix(".pdf"), title, paragraphs)
-        target = target if target.suffix.lower() == ".pdf" else target.with_suffix(".pdf")
-    elif kind_l == "csv":
-        if target.suffix.lower() != ".csv":
-            target = target.with_suffix(".csv")
-        with target.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.writer(handle)
-            for row in rows:
-                writer.writerow(list(row))
-    else:
-        raise DocumentError("генерират се PDF, Excel, DOCX и CSV")
-    return {"path": str(target), "type": kind_l, "bytes": target.stat().st_size}
+    """A new file in outputs/. Only what was given is written; missing data is an error, never an example."""
+    kind = str(kind or "").strip().lower().lstrip(".")
+    kind = KIND_NAMES.get(kind, kind)
+    if kind not in KINDS:
+        raise DocumentError("мога да направя PDF, Word (docx), Excel (xlsx), CSV и текст")
+    title = str(title or "").strip()
+    args = {"rows": rows, "paragraphs": paragraphs, "sections": sections}
+    name = named(filename, title or "документ", f".{kind}")
+    if kind in {"xlsx", "csv"}:
+        return _write_table(settings, name, kind, title, args)
+    body = doc_edit.content(args)
+    if not body:
+        raise DocumentError("няма какво да запиша: липсва текстът на документа")
+    first = body[0]
+    blocks = body if not title or (first.kind == "heading" and first.text.strip().lower() == title.lower()) else [*doc_edit.content({"title": title}), *body]
+    sheet = letterhead_file(settings) if letterhead else None
+    with new_file(workspace_paths(settings)["outputs"], name) as target:
+        if kind == "docx":
+            doc_render.to_docx(blocks, title, sheet).save(str(target))
+        elif kind == "pdf" and sheet:
+            draft = target.with_name(f".{target.stem}.docx")
+            try:
+                doc_render.to_docx(blocks, title, sheet).save(str(draft))
+                doc_office.office_convert(draft, target)
+            finally:
+                draft.unlink(missing_ok=True)
+        elif kind == "pdf":
+            doc_render.to_pdf(blocks, target, title)
+        else:
+            target.write_text(f"{doc_blocks.to_text(blocks, markdown=kind == 'md')}\n", encoding="utf-8")
+    return written(settings, target, title or target.stem)
 
 
-def edit_document(
-    settings: Settings,
-    path: str,
-    action: str,
-    find: str | None = None,
-    replace: str | None = None,
-    paragraph: str | None = None,
-    cell: str | None = None,
-    value: Any = None,
-    row: list[Any] | None = None,
-    merge_path: str | None = None,
-    output_name: str | None = None,
-) -> dict[str, Any]:
-    paths = workspace_paths(settings)
-    paths["root"].mkdir(parents=True, exist_ok=True)
-    paths["outputs"].mkdir(parents=True, exist_ok=True)
-    source = resolve_inside(paths["root"], path)
-    if not source.is_file():
-        raise DocumentError(f"файлът липсва: {source.name}")
+def _write_table(settings: Settings, name: str, kind: str, title: str, args: dict[str, Any]) -> dict[str, Any]:
+    sheets = _tables(title, args)
+    if not sheets:
+        raise DocumentError("липсват данни за таблицата. Кажи какво да има в редовете ѝ")
+    with new_file(workspace_paths(settings)["outputs"], name) as target:
+        computed = True
+        if kind == "xlsx":
+            doc_sheet.new_book(sheets).save(str(target))
+            if any(str(cell).startswith("=") for _name, rows in sheets for row in rows for cell in row):
+                computed = doc_sheet.store_results(target)
+        else:
+            rows = [row for _name, rows in sheets for row in rows]
+            write_csv(target, CsvFile([[csv_cell(cell) for cell in row] for row in rows]))
+    count = sum(len(rows) for _name, rows in sheets)
+    note = {} if computed else {"note": "Формулите ще се изчислят, когато отвориш файла в Excel."}
+    return written(settings, target, f"{title or target.stem}, {count} реда", rows=count, **note)
+
+
+def _tables(title: str, args: dict[str, Any]) -> list[tuple[str, list[list[Any]]]]:
+    """[(sheet, rows)]. Rows as given keep their numbers; text without a table becomes one row per line, never lost."""
+    rows = doc_blocks.rows_from(args["rows"])
+    found = [(title or "Таблица", rows)] if rows else []
+    heading = title
+    loose: list[list[Any]] = []
+    for item in args["sections"] if isinstance(args["sections"], list) else []:
+        part = doc_blocks.rows_from(item.get("table") or item.get("rows")) if isinstance(item, dict) else []
+        if part:
+            found.append((str(item.get("heading") or item.get("title") or title or "Таблица"), part))
+    for block in doc_edit.content({"paragraphs": args["paragraphs"], "sections": None if found else args["sections"]}):
+        if block.kind == "heading":
+            heading = block.text
+        elif block.kind == "table":
+            found.append((heading or "Таблица", block.rows))
+        else:
+            loose.append([block.text])
+    if loose:
+        found.append((title if title and not found else "Текст", loose))
+    return found
+
+
+# --------------------------------------------------------------------------- changing
+
+
+def edit_document(settings: Settings, path: str, action: str, output_name: str | None = None, **args: Any) -> dict[str, Any]:
+    """Change a file. In place the version before is kept and can come back; with ``output_name`` the file is not touched."""
+    source = source_file(settings, path)
+    action = str(action or "").strip().lower()
+    if action == "restore":
+        return _restore(settings, source)
+    if action == "split":
+        return _split(settings, source, path, args)
     suffix = source.suffix.lower()
-    destination = source
-    if output_name:
-        destination = resolve_inside(paths["outputs"], _safe_output_name(output_name))
+    change = _changer(suffix)
+    if change is None:
+        raise DocumentError("мога да променям PDF, Word, Excel, CSV, PowerPoint и текст. Друг файл първо обърни в един от тези видове")
+    if output_name or action in doc_edit.NEW_FILE:
+        ending = {"merge": "слят", "extract_pages": "страници"}.get(action, "нов")
+        with new_file(workspace_paths(settings)["outputs"], named(output_name, f"{source.stem} {ending}", suffix)) as target:
+            result = change(settings, source, target, action, args)
+        return written(settings, target, **result)
+    draft = source.with_name(f".{source.stem}.draft{suffix}")
+    try:
+        result = change(settings, source, draft, action, args)
+        version = keep_version(settings, source)
+        os.replace(draft, source)
+    finally:
+        draft.unlink(missing_ok=True)
+    result["summary"] += ". Предишният вид е запазен"
+    return written(settings, source, version=version, **result)
 
+
+def _changer(suffix: str) -> Any:
+    if suffix == ".xlsx":
+        return lambda _settings, source, target, action, args: doc_sheet.change_book(source, target, action, args)
     if suffix == ".csv":
-        _edit_csv(source, destination, action, find, replace, row)
-    elif suffix == ".xlsx":
-        _edit_xlsx(source, destination, action, cell, value, row)
-    elif suffix == ".docx":
-        _edit_docx(source, destination, action, find, replace, paragraph)
-    elif suffix == ".pdf":
-        extra = resolve_inside(paths["root"], merge_path) if merge_path else None
-        _edit_pdf(source, destination, action, find, replace, paragraph, extra)
-    else:
-        raise DocumentError("редактират се PDF, DOCX, XLSX и CSV")
-    return {"path": str(destination), "type": suffix.lstrip("."), "action": action}
+        return lambda _settings, source, target, action, args: doc_sheet.change_csv(source, target, action, args)
+    if suffix == ".pptx":
+        from core.tools.presentations import change_presentation
+
+        return change_presentation
+    return doc_edit.CHANGERS.get(suffix)
 
 
-def _edit_csv(
-    source: Path,
-    destination: Path,
-    action: str,
-    find: str | None,
-    replace: str | None,
-    row: list[Any] | None,
-) -> None:
-    with source.open(encoding="utf-8", newline="") as handle:
-        rows = list(csv.reader(handle))
-    if action == "add_row":
-        if not row:
-            raise DocumentError("липсва row")
-        rows.append([str(item) for item in row])
-    elif action == "replace":
-        if find is None or replace is None:
-            raise DocumentError("нужни са find и replace")
-        rows = [[cell.replace(find, replace) for cell in current] for current in rows]
-    else:
-        raise DocumentError("CSV поддържа replace и add_row")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with destination.open("w", encoding="utf-8", newline="") as handle:
-        csv.writer(handle).writerows(rows)
+def _restore(settings: Settings, source: Path) -> dict[str, Any]:
+    """The version before the last change. The present one is kept too, so this can be taken back as well."""
+    before = last_version(settings, source)
+    if before is None:
+        raise DocumentError(f"няма запазен предишен вид на {source.name}")
+    keep_version(settings, source)
+    shutil.copy2(before, source)
+    before.unlink()
+    return written(settings, source, "върнат е предишният вид")
 
 
-def _edit_xlsx(
-    source: Path,
-    destination: Path,
-    action: str,
-    cell: str | None,
-    value: Any,
-    row: list[Any] | None,
-) -> None:
-    from openpyxl import load_workbook
-
-    book = load_workbook(source)
-    sheet = book.active
-    if action == "update_cell":
-        if not cell:
-            raise DocumentError("липсва cell")
-        sheet[cell] = value
-    elif action == "add_row":
-        if not row:
-            raise DocumentError("липсва row")
-        sheet.append(list(row))
-    else:
-        raise DocumentError("XLSX поддържа update_cell и add_row")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    book.save(destination)
+def _split(settings: Settings, source: Path, path: str, args: dict[str, Any]) -> dict[str, Any]:
+    if source.suffix.lower() != ".pdf":
+        raise DocumentError("на страници се разделя само PDF")
+    made = doc_edit.split(settings, path, args)
+    files = [written(settings, item, item.name)["file"] for item in made]
+    first = written(settings, made[0], f"разделен на {len(made)} файла")
+    return {**first, "files": files, "pages": len(made)}
 
 
-def _edit_docx(
-    source: Path,
-    destination: Path,
-    action: str,
-    find: str | None,
-    replace: str | None,
-    paragraph: str | None,
-) -> None:
-    from docx import Document
-
-    document = Document(str(source))
-    if action == "replace":
-        if find is None or replace is None:
-            raise DocumentError("нужни са find и replace")
-        for item in document.paragraphs:
-            if find in item.text:
-                item.text = item.text.replace(find, replace)
-    elif action == "add_paragraph":
-        if not paragraph:
-            raise DocumentError("липсва paragraph")
-        document.add_paragraph(paragraph)
-    else:
-        raise DocumentError("DOCX поддържа replace и add_paragraph")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    document.save(str(destination))
-
-
-def _edit_pdf(
-    source: Path,
-    destination: Path,
-    action: str,
-    find: str | None,
-    replace: str | None,
-    paragraph: str | None,
-    extra: Path | None,
-) -> None:
-    from pypdf import PdfReader, PdfWriter
-
-    reader = PdfReader(str(source))
-    writer = PdfWriter()
-    if action == "merge":
-        if extra is None or not extra.is_file():
-            raise DocumentError("липсва merge_path")
-        for page in reader.pages:
-            writer.add_page(page)
-        other = PdfReader(str(extra))
-        for page in other.pages:
-            writer.add_page(page)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        with destination.open("wb") as handle:
-            writer.write(handle)
-        return
-
-    text = "\n".join((page.extract_text() or "") for page in reader.pages)
-    if action == "replace":
-        if find is None or replace is None:
-            raise DocumentError("нужни са find и replace")
-        text = text.replace(find, replace)
-    elif action == "add_page":
-        if not paragraph:
-            raise DocumentError("липсва paragraph")
-        text = (text + "\n" + paragraph).strip()
-    else:
-        raise DocumentError("PDF поддържа merge, replace и add_page")
-    _write_pdf(destination, source.stem, text.splitlines() or [text])
-
-
-def _write_pdf(target: Path, title: str, paragraphs: list[str]) -> None:
-    from reportlab.lib.pagesizes import A4
-    from reportlab.pdfgen import canvas
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    pdf = canvas.Canvas(str(target), pagesize=A4)
-    pdf.setTitle(title)
-    y = 800
-    pdf.drawString(50, y, title[:90])
-    for paragraph in paragraphs:
-        y -= 20
-        if y < 50:
-            pdf.showPage()
-            y = 800
-        pdf.drawString(50, y, str(paragraph)[:100])
-    pdf.save()
+def versions_folder(settings: Settings) -> Path:
+    return workspace_paths(settings)["root"] / VERSIONS

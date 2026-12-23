@@ -136,8 +136,14 @@ def policy_for(permissions: Any, tool: str, args: dict[str, Any], agent_id: str 
     return policy
 
 
+def run_choice(permissions: Any, agent_id: str | None) -> str | None:
+    """What the owner has decided about running code, under either of its two names. The stricter one wins."""
+    chosen = [policy for name in RUNNERS if (policy := permissions.choice(name, agent_id))]
+    return max(chosen, key=ORDER.index) if chosen else None
+
+
 def _runs(permissions: Any, agent_id: str | None) -> str:
-    return max((permissions.get_policy(name, agent_id) for name in RUNNERS), key=ORDER.index)
+    return run_choice(permissions, agent_id) or max((permissions.get_policy(name, agent_id) for name in RUNNERS), key=ORDER.index)
 
 
 def _codex_policy(policy: str, args: dict[str, Any]) -> str:

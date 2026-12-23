@@ -27,7 +27,7 @@ def test_csv_create_read_edit(tmp_path: Path) -> None:
         title="csv",
         rows=[["name", "city"], ["Miro", "Sofia"]],
     )
-    Path(written["path"]).replace(settings.onyx_workspace_dir / "rows.csv")
+    (settings.onyx_workspace_dir / written["path"]).replace(settings.onyx_workspace_dir / "rows.csv")
     data = read_document(settings, "rows.csv")
     assert data["rows"][1][0] == "Miro"
     edit_document(settings, "rows.csv", action="replace", find="Sofia", replace="Plovdiv")
@@ -46,11 +46,11 @@ def test_xlsx_create_read_edit(tmp_path: Path) -> None:
         title="book",
         rows=[["item", "qty"], ["desk", 1]],
     )
-    Path(written["path"]).replace(settings.onyx_workspace_dir / "book.xlsx")
+    (settings.onyx_workspace_dir / written["path"]).replace(settings.onyx_workspace_dir / "book.xlsx")
     edit_document(settings, "book.xlsx", action="update_cell", cell="B2", value=4)
     edit_document(settings, "book.xlsx", action="add_row", row=["chair", 2])
     data = read_document(settings, "book.xlsx")
-    rows = data["sheets"]["report"]
+    rows = data["sheets"]["book"]
     assert rows[1][1] == 4
     assert rows[2][0] == "chair"
 
@@ -64,7 +64,7 @@ def test_docx_create_read_edit(tmp_path: Path) -> None:
         title="Note",
         paragraphs=["Hello Onyx"],
     )
-    Path(written["path"]).replace(settings.onyx_workspace_dir / "note.docx")
+    (settings.onyx_workspace_dir / written["path"]).replace(settings.onyx_workspace_dir / "note.docx")
     edit_document(settings, "note.docx", action="replace", find="Hello", replace="Hi")
     edit_document(settings, "note.docx", action="add_paragraph", paragraph="Stage 4")
     data = read_document(settings, "note.docx")
@@ -76,8 +76,8 @@ def test_pdf_create_read_edit_and_merge(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     first = write_report(settings, filename="a.pdf", kind="pdf", title="Alpha", paragraphs=["Alpha page"])
     second = write_report(settings, filename="b.pdf", kind="pdf", title="Beta", paragraphs=["Beta page"])
-    Path(first["path"]).replace(settings.onyx_workspace_dir / "a.pdf")
-    Path(second["path"]).replace(settings.onyx_workspace_dir / "b.pdf")
+    (settings.onyx_workspace_dir / first["path"]).replace(settings.onyx_workspace_dir / "a.pdf")
+    (settings.onyx_workspace_dir / second["path"]).replace(settings.onyx_workspace_dir / "b.pdf")
     text = read_document(settings, "a.pdf")["text"]
     assert "Alpha" in text
     edit_document(settings, "a.pdf", action="add_page", paragraph="Added page", output_name="a-edited.pdf")

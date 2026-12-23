@@ -210,7 +210,7 @@ Stage 7 добавя локален STT/TTS и обаждания през со�
 | `onyx/core/voice/stt.py` | ffmpeg → 16 kHz mono WAV, faster-whisper `language=bg` |
 | `onyx/core/voice/tts.py` | чисти Markdown и синтезира WAV с Piper / espeak fallback |
 | `onyx/core/voice/livekit.py` | JWT token и status към локалния LiveKit |
-| `onyx/core/voice/livekit_agent.py` | worker: Whisper → агент → Piper |
+| `onyx/core/voice/livekit_agent.py` | worker: влиза в стаята на обадилия се, слуша, пита агента и отговаря с неговия глас |
 | `onyx/livekit.yaml` | signal 7880, RTC TCP 7881, UDP 50000-50100 |
 | `onyx/scripts/stage7-setup.sh` | ffmpeg, модели, LiveKit, UFW, Studio rebuild |
 | `onyx/scripts/stage7-verify.sh` | TTS, token, status, `RESULT: PASS` |
@@ -227,6 +227,23 @@ sudo bash onyx/scripts/stage7-verify.sh
 Whisper default е `small` (`medium` или `large-v3-turbo` през `ONYX_WHISPER_MODEL`). Моделите стоят в `/opt/onyx/models/voice/`. Браузърът ще поиска разрешение за микрофон.
 
 Не сливай Stage 7 и не пускай Stage 8 преди преглед от Миро.
+
+### Глас и превод, доработка (етап 22, модул 7)
+
+Нужното за сървъра се слага с `sudo bash onyx/scripts/stage22-voice.sh`. Скриптът може да се пуска повторно, поправя старата стойност `ONYX_PIPER_BIN=piper` и накрая казва кое е готово и кое не.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/voice/ears.py`, `call.py`, `sentences.py` | разговорът на живо: къде започва и свършва речта, прекъсване, отговор изречение по изречение |
+| `onyx/core/tools/transcribe.py` | препис на аудио и видео с часове, записан като Word |
+| `onyx/core/tools/translator.py`, `translation_checks.py` | превод на парчета с проверка на числа, дати и имена |
+| `onyx/core/tools/document_blocks.py`, `translate_files.py` | четене на документа и превод в същия формат |
+| `onyx/core/glossary.py` | думи, които агентът превежда винаги еднакво |
+| `onyx/core/jobs.py` | дълги преводи и преписи на заден план, една работа наведнъж |
+| `onyx/core/language_api.py` | `/api/language/*` и готовността на разговорите |
+| `onyx/core/migrations/019_language_jobs.sql` | таблиците за двете |
+
+Моделът за реч се чете само от `ONYX_VOICE_DIR/whisper/<име>`. Ако го няма, Onyx го казва и не го тегли сам. `ONYX_WHISPER_FILE_MODEL` позволява по-точен модел само за файлове.
 
 ## Stage 8 — нощна консолидация, backup и watchdog (Onyx 7.3)
 
@@ -467,17 +484,31 @@ bash onyx/scripts/stage22-code.sh --without-model  # без изтегляне �
 
 ## Stage 19 — Module 5 динамичен интерфейс (Onyx 7.3)
 
-Stage 19 завършва Module 5: generative UI, карти, графики, форми, таблици, карти OpenStreetMap, sandbox уеб приложения и Canvas. Няма външни LLM API, платени map ключове или n8n.
+Прегледи, карти, калкулатори, графики, форми, таблици, географски карти, малки уеб приложения и чернови направо в чата. Няма външни LLM API, платени map ключове или n8n.
 
-| Файл | Роля |
+Данните идват от човека, от разговора или от прикачен файл. Примерни стойности няма: липсва ли нещо, Onyx пита.
+
+| Файл | За какво е |
 | --- | --- |
-| `onyx/core/tools/dynamic_ui.py` | #28–#34 схеми и XSS проверки |
-| `onyx/core/canvas.py` | #35 SQLite Canvas по агент |
-| Studio `DynamicUIRenderer`, `InteractiveTable`, `MapCard`, `WebAppSandbox`, `CanvasEditor` | рендер в чата |
+| `core/slash.py` | един строг разбор на командите за всички модули и правата на агента за тях |
+| `core/surface_maker.py`, `core/domain/surface_words.py` | от думите до проверени данни; числата се сверяват с текста |
+| `core/cognitive/surfaces.py` | същото с обикновени думи или с команда, в разговора |
+| `core/tools/charts.py`, `tables.py`, `maps.py`, `calculators.py`, `dynamic_ui.py` | проверките на всеки вид |
+| `core/canvas.py`, `core/web_apps.py`, `core/forms.py`, `core/surface_db.py` | чернови, приложения и попълнени форми с версии в Postgres (миграция 017) |
+| Studio `ChartCard`, `InteractiveTable`, `MapCard`, `CalculatorCard`, `FormCard`, `WebAppSandbox`, `CanvasEditor` | екраните |
 
-В чата: `/dynamic-ui`, `/interactive-card`, `/chart`, `/form`, `/table`, `/map`, `/web-app`, `/canvas`. API: `GET/POST /api/canvas`, `GET/PUT/DELETE /api/canvas/{id}`.
+Команди: `/dynamic-ui`, `/interactive-card`, `/calculator`, `/chart`, `/form`, `/table`, `/map`, `/web-app`, `/canvas`, `/graphics-card`; работят и на български: `/графика`, `/таблица`, `/място`, `/форма`, `/чернова`.
 
-Studio: `npm install leaflet` и rebuild. Картата ползва плочки на OpenStreetMap без ключ; без мрежа остава SVG схема.
+- **Карта:** рисува се върху собствена основа (граница, реки, пътища и имена на места) и не пита никого навън. Със собствен сървър за карти впиши `ONYX_MAP_TILES_URL` и `ONYX_MAP_ATTRIBUTION`. Данните: Natural Earth (без ограничения) и GeoNames (CC BY 4.0).
+- **Уеб приложения:** пише ги моделът за код, работят в отделна рамка без мрежа. Правилото за рамката е и в `Caddyfile`.
+- **Стари чернови:** при пускане `canvas.sqlite` се премества в базата, файлът остава като `.canvas-moved.sqlite`.
+
+На сървъра (може да се пусне повторно):
+
+```bash
+bash scripts/stage22-ui.sh
+systemctl restart onyx-core
+```
 
 ## Stage 20 — Module 6 изображения, видео и екран (Onyx 7.3)
 
@@ -607,3 +638,76 @@ sudo bash scripts/stage22-effort.sh --rollback   # маха новите мод�
 ```bash
 bash scripts/stage22-research.sh --check   # търсачка, браузър, PDF: само проверява
 ```
+
+## Stage 22 — Module 8 документи и файлове (Onyx 7.3)
+
+Компоненти 47–53: четене, PDF, нови документи, таблици, презентации, конверсия и библиотека с файлове. Всичко се смята на сървъра, без външни услуги.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/doc_context.py` | файловете в разговора: чете прикачения, намира назования, попълва шаблон, прави презентация или копие в друг вид |
+| `onyx/core/tools/doc_tools.py` | описанията и изпълнението на `documents`, `edit_document`, `generate_presentation`, `convert_file`, `find_files` |
+| `onyx/core/tools/doc_read.py`, `doc_pdf.py`, `doc_office.py`, `doc_sheet.py` | четене с таблици и страници, OCR на сканове, Excel и CSV (cp1251 и „;“) |
+| `onyx/core/tools/doc_render.py`, `doc_edit.py`, `doc_templates.py`, `deck_plan.py` | PDF с вграден шрифт, промени с пазене на стария вид, шаблони, план на слайдовете |
+| `onyx/core/library.py`, `onyx/core/files_api.py`, `020_library.sql` | търсене по име и съдържание, преименуване, изтриване с връщане, преглед на страница |
+
+Свой договор: Word файл с места `{{наемател}}`, качен в „Библиотека и файлове“, „Шаблони“. После в чата: „Попълни договора за наем: Иван Петров, 850 евро“. Попълва се само казаното; останалото остава с точки и се пита.
+Файл с име, което започва с „бланка“, става фирмена бланка за новите документи.
+
+```bash
+sudo bash onyx/scripts/stage22-docs.sh
+bash onyx/scripts/stage22-docs.sh --check
+```
+
+## Stage 22 — Module 10: връзки, умения и безопасност
+
+Описанието на Stage 21 по-горе е за първия вариант. Сега е така:
+
+| Какво | Къде е | Как работи |
+| --- | --- | --- |
+| Разширения (#62) | `core/plugins.py`, `core/plugin_sandbox.py`, `plugins/` | Код се пуска само в Docker: без мрежа, без файлове и ключове, до 12 секунди. Качено разширение първо се показва и чак после се добавя. |
+| Умения (#63) | `core/skills/proposals.py` | Предложеното умение важи от следващия въпрос. Ново право при висок риск пак пита. |
+| Свързани приложения (#64, #65) | `core/connectors.py`, `core/mailbox.py`, `core/calendar_dav.py`, `core/google_services.py`, `core/work_services.py` | Поща с парола за приложение (IMAP/SMTP), календар по CalDAV или връзка, Google, Notion, Slack, GitHub. Записва се само след истински вход. Всяко писане чака одобрение. |
+| Синхронизация (#66) | `core/data_sync.py`, `core/sync_learning.py` | Сравнява три текста и мести само променената страна. Навън отива само отбелязаното. |
+| Права (#67) | `core/permissions.py` | Нов агент: нисък риск сам, среден пита при риск, висок пита винаги. Правата важат в чата, командите, API и рутините. |
+| Безопасност (#68) | `core/safety.py` | Правила и, само при съмнение, един кратък въпрос към модела. Ниво „стандартно“ или „строго“ за всеки агент. |
+| Одобрения (#69) | `core/approvals.py` | Картата казва с думи какво ще стане, а после какво е станало. Едно одобрение се изпълнява веднъж. |
+
+```bash
+sudo bash onyx/scripts/stage22-integ.sh   # може да се пуска повторно
+```
+
+Паролите са заключени с `/opt/onyx/ops/connector.key`. Архивът не съдържа този ключ, затова пази копие от него отделно: без него приложенията се свързват наново.
+
+## Stage 22 — Module 1 интелект и логика (Onyx 7.3)
+
+Кодът чете сам всичко, което е казано ясно; моделът се пита най-много веднъж преди отговора и веднъж след него, а при
+обикновен разговор – нито веднъж (мери се в `tests/test_stage22_calls.py`).
+
+- Връзка с предишното: „А за фирма?“, „А Габрово?“, „А кой е кмет там?“ (`core/cognitive/followups.py`).
+- Параметри по теми с граници „до“ и „над“, сменят се поотделно (`core/plain_params.py`, `core/params.py`).
+- Сметки с точна формула и продължения „А при 2%?“, „А с ДДС?“ (`core/domain/calc_intent.py`, `core/calc.py`).
+- Проверка за противоречия само при намерено от кода съмнение (`core/reasoning.py`).
+- Няколко въпроса в едно съобщение стават части; планът се пази в картата и се отмята (`core/cognitive/subtasks.py`, `next_steps.py`).
+- „С едно изречение“, „три идеи“, „без емоджи“ се спазват и в готовия отговор (`core/cognitive/instructions.py`).
+
+Нищо ново не се инсталира на сървъра.
+
+## Stage 22 — Module 9 агенти и автоматизации (Onyx 7.3)
+
+Stage 22 довършва Module 9 (#54–#61). Един ход в чата вече е няколко поредни стъпки, които виждат резултата от предишната, а одобрението продължава същия разговор. Няма n8n, Zapier/Make и няма външни LLM API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/cognitive/steps.py` | стъпките в един ход, граница по брой и време, честен отговор за несвършеното |
+| `onyx/core/tools/arguments.py` | проверка и поправка на аргументите на инструмент |
+| `onyx/core/automation/when.py` | кога: „всеки понеделник в 10“, „утре в 9“; неясното се пита, не се отгатва |
+| `onyx/core/automation/inbox.py`, `chat.py` | нов файл в папката; рутини от разговора |
+| `onyx/core/agent_tasks.py` | дълги задачи с план, които продължават след рестарт |
+| `onyx/core/computer/site_work.py`, `look.py` | работа в сайт: отваря, търси, попълва; изпращане само след одобрение |
+| `onyx/core/migrations/021_tasks_and_schedules.sql` | задачи, еднократни рутини, разговор към одобрението |
+| Studio „Задачи“, „Автоматизации“, „Компютър“ | план и напредък, история с целия резултат, ръчно управление на браузъра |
+
+API: `/api/agents/{id}/tasks`, `/api/automations`, `/api/automation-runs/{id}`, `/api/hooks/{slug}`. Инструменти: `manage_tasks`, `create_automation`, `manage_automation`, `computer_action`.
+
+Не иска нов пакет или модел. Браузърът за работа в сайт идва от `onyx/scripts/setup-local-computer.sh`; миграцията се прилага при старта.

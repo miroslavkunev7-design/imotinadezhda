@@ -1,21 +1,26 @@
-import { FormEvent, Fragment, KeyboardEvent, MouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FormEvent, Fragment, KeyboardEvent, MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Agent, errorText, uploadFile } from "./api";
-import { useApprovals } from "./approvals";
+import ChatApprovals from "./ChatApprovals";
 import { openRecorder, speak, unlockAudio } from "./audio";
 import { AgentAvatar } from "./branding";
 import { enterChat, newConversation, refreshChat, retryLine, sendMessage, sendVoice, stopAnswer, warm } from "./chat";
 import { ChatMessage } from "./ChatMessage";
 import { ChatLine, fileName, patchConversation, useConversation } from "./chatState";
 import { ConversationPanel, ConversationSheet, useOpenTitle } from "./Conversations";
-import { count, dayWords } from "./format";
+import { dayWords } from "./format";
 import { Icon } from "./icons";
 import { LevelButton } from "./LevelMenu";
 import { loadProjects, useProjects } from "./projects";
+import { attachmentRequests } from "./language";
 import { useSessions } from "./sessions";
 import { ErrorNote, Loading, Spinner, useMedia } from "./ui";
-import CanvasEditor from "./CanvasEditor";
+import CanvasEditor, { type DraftFocus } from "./CanvasEditor";
 import { lookMessage } from "./media";
 import { LookChip, MediaButtons } from "./MediaBar";
+import { SurfaceProvider } from "./surface";
+
+/** Drafts that have already opened by themselves, as id and version: each one does it once. */
+const openedDrafts = new Set<string>();
 
 type Props = {
   agent: Agent;
@@ -29,13 +34,13 @@ type Props = {
 
 export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onCall, onOpenLearned, onOpenApprovals }: Props) {
   const chat = useConversation(agent.id);
-  const approvals = useApprovals(agent.id).items.length;
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null);
   const [away, setAway] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const wide = useMedia("(min-width: 1280px)");
+  const large = useMedia("(min-width: 1280px)");
+  const huge = useMedia("(min-width: 1700px)");
   const title = useOpenTitle(agent.id);
   const sessions = useSessions(agent.id).items;
   const saved = sessions?.length || 0;
@@ -52,13 +57,10 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const tapRef = useRef({ at: -Infinity, busy: false });
   const [said, setSaid] = useState("");
   const [canvasOpen, setCanvasOpen] = useState(false);
-  const [canvasFocus, setCanvasFocus] = useState("");
-  const liveRef = useRef("");
-  const shownRef = useRef("");
-  const openCanvas = useCallback((id: string) => {
-    setCanvasFocus(id);
-    setCanvasOpen(true);
-  }, []);
+  // With the drafts beside the conversation the list of conversations gives its place, or the chat is too narrow to read.
+  const wide = canvasOpen ? huge : large;
+  const [canvasFocus, setCanvasFocus] = useState<DraftFocus | null>(null);
+  const saveDraft = useRef<(() => Promise<boolean>) | null>(null);
 
   const toBottom = useCallback(() => {
     const list = listRef.current;
@@ -95,7 +97,10 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
     };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("online", back);
+    // A task or a routine may have written here or may be waiting for a word.
+    const timer = window.setInterval(() => !document.hidden && refreshChat(agent.id), 30_000);
     return () => {
+      window.clearInterval(timer);
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", back);
     };
@@ -148,9 +153,9 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
     return quick;
   }
 
-  function submit(event?: FormEvent) {
+  function submit(event?: FormEvent, ready = "") {
     event?.preventDefault();
-    const text = chat.draft.trim();
+    const text = ready || chat.draft.trim();
     if (!canSend) return;
     if (chat.look) ask(lookMessage(chat.look, text));
     else ask(chat.attachment ? `${text || "Прегледай този файл."}\n\nФайл: ${chat.attachment}` : text);
@@ -160,9 +165,15 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
     if (chat.busy) return;
     if (readAloud) unlockAudio();
     setError("");
-    followRef.current = true;
-    patchConversation(agent.id, { draft: "", attachment: "", look: null });
-    void sendMessage({ agent, text: message, onAnswer });
+    const go = () => {
+      followRef.current = true;
+      patchConversation(agent.id, { draft: "", attachment: "", look: null });
+      void sendMessage({ agent, text: message, onAnswer });
+    };
+    // „Скъси го“ has to work on what the person sees in the open draft and not on what was saved before.
+    const saving = saveDraft.current?.();
+    if (!saving) go();
+    else void saving.then((saved) => (saved ? go() : setError("Черновата не се запази, затова още не съм изпратил съобщението.")));
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -240,18 +251,38 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
   const unread = chat.loading || Boolean(chat.sessionId && chat.loadError && !chat.lines.length);
   const canSend = Boolean(chat.draft.trim() || chat.attachment || chat.look) && !uploading && !recording && !unread;
 
-  // Opens by itself once, for an answer that arrived now; from an old answer it opens with a button.
+  // A new draft opens by itself once, when it comes. Lines read from the server („m-…“) open only by their button.
   useEffect(() => {
-    const last = chat.lines[chat.lines.length - 1];
-    if (last?.pending) liveRef.current = last.id;
-    const document = last?.canvas?.document as { id?: string } | undefined;
-    if (document?.id && liveRef.current === last.id && shownRef.current !== last.id) {
-      shownRef.current = last.id;
-      openCanvas(document.id);
-    }
-  }, [chat.lines, openCanvas]);
+    const line = chat.lines.at(-1);
+    const draft = line?.canvas?.document as { id?: string; version?: number } | undefined;
+    if (!line || !draft?.id || line.id.startsWith("m-")) return;
+    const key = `${draft.id}:${draft.version || 1}`;
+    if (openedDrafts.has(key)) return;
+    openedDrafts.add(key);
+    setCanvasFocus({ id: draft.id, version: draft.version || 1 });
+    setCanvasOpen(true);
+  }, [chat.lines]);
+  const onActiveDraft = useCallback((id: string) => patchConversation(agent.id, { openDraft: id }), [agent.id]);
+  const surface = useMemo(
+    () => ({
+      agentId: agent.id,
+      sessionId: chat.sessionId,
+      say: (text: string) => {
+        if (chat.busy) return false;
+        followRef.current = true;
+        void sendMessage({ agent, text, onAnswer });
+        return true;
+      },
+      openDraft: (id: string) => {
+        setCanvasFocus({ id, version: 0 });
+        setCanvasOpen(true);
+      },
+    }),
+    [agent, chat.sessionId, chat.busy, onAnswer],
+  );
 
   return (
+    <SurfaceProvider value={surface}>
     <div className="flex h-full min-h-0 min-w-0">
       {wide ? <ConversationPanel agent={agent} onChosen={showEnd} onNew={startNew} /> : null}
       <section aria-label={`Чат с ${agent.name}`} className="flex min-w-0 flex-1 flex-col">
@@ -301,7 +332,6 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                       onRetry={retry}
                       onContinue={resume}
                       onOpenLearned={onOpenLearned}
-                      onOpenCanvas={openCanvas}
                     />
                   </Fragment>
                 ))
@@ -335,16 +365,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
 
         <form onSubmit={submit} className="min-w-0 shrink-0 overflow-x-hidden border-t border-white/10 bg-onyx-950 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2">
           <div className="mx-auto min-w-0 max-w-[52rem] space-y-2">
-            {approvals ? (
-              <button
-                type="button"
-                onClick={onOpenApprovals}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-amber-400/15 px-3 text-left text-sm text-amber-100"
-              >
-                <span>{approvals === 1 ? "Едно действие чака твоето одобрение." : `${count(approvals, "действие чака", "действия чакат")} твоето одобрение.`}</span>
-                <span className="shrink-0 font-medium underline underline-offset-2">Прегледай</span>
-              </button>
-            ) : null}
+            <ChatApprovals key={agent.id} agentId={agent.id} sessionId={chat.sessionId} onOpenAll={onOpenApprovals} />
             <ErrorNote message={error} onClose={() => setError("")} />
             <ErrorNote
               message={chat.loadError}
@@ -364,6 +385,15 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
                 >
                   <Icon name="close" className="h-4 w-4" />
                 </button>
+              </div>
+            ) : null}
+            {chat.attachment && !chat.draft.trim() && attachmentRequests(chat.attachment).length ? (
+              <div className="scroll-row" aria-label="Какво да направя с файла">
+                {attachmentRequests(chat.attachment).map((item) => (
+                  <button key={item.text} type="button" disabled={chat.busy || !canSend} onClick={() => submit(undefined, item.text)} className="btn-soft">
+                    {item.label}
+                  </button>
+                ))}
               </div>
             ) : null}
 
@@ -464,7 +494,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
               </button>
               <button type="button" onClick={() => setCanvasOpen(true)} className="btn-soft">
                 <Icon name="file" className="h-4 w-4" />
-                Canvas
+                Чернови
               </button>
               <button type="button" onClick={onCall} disabled={callBusy} className="btn-soft">
                 <Icon name="phone" className="h-4 w-4" />
@@ -506,7 +536,17 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
         {said}
       </p>
       {sheet && !wide ? <ConversationSheet agent={agent} onChosen={showEnd} onNew={startNew} onClose={() => setSheet(false)} /> : null}
-      <CanvasEditor agentId={agent.id} open={canvasOpen} onClose={() => setCanvasOpen(false)} focusId={canvasFocus} />
+      <CanvasEditor
+        key={agent.id}
+        agentId={agent.id}
+        sessionId={chat.sessionId}
+        open={canvasOpen}
+        onClose={() => setCanvasOpen(false)}
+        focus={canvasFocus}
+        onActive={onActiveDraft}
+        saveRef={saveDraft}
+      />
     </div>
+    </SurfaceProvider>
   );
 }

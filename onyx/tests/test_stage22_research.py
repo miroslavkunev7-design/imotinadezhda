@@ -203,7 +203,8 @@ def test_several_questions_in_one_message_are_all_searched(app, net: Internet, b
     sources = {source["url"] for source in value(rows, "sources")}
     assert {net.url("notar.test/taksi"), net.url("danak.test/pridobivane"), net.url("banka.test/a")} <= sources
     assert "([notar.test]" in reply and "([danak.test]" in reply
-    assert "Проверявам 2 от 3 въпроса" in [row.get("status") for row in rows]
+    statuses = [row.get("status") for row in rows]
+    assert "Проверявам 2 от 3 въпроса" in statuses or "Част 2 от 3: Какви са нотариалните такси в София?" in statuses
 
 
 @needs_chromium

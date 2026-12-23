@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import secrets
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
-from core.automation.triggers import TRIGGER_TYPES, build_trigger
+from core.automation.triggers import PASSED, TRIGGER_TYPES, build_trigger, once_at
 from core.db import Database
+
+
+INTERRUPTED = "прекъсната от рестарт на сървъра"
 
 
 def _now() -> datetime:
@@ -116,6 +120,26 @@ class AutomationStore:
         row.update(patch)
         return row
 
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
+        if self._use_db():
+            return self.db.get_automation_run(str(run_id))
+        return self._runs.get(str(run_id))
+
+    def fail_interrupted(self) -> int:
+        """Called once when the server starts: what was running then will not finish by itself."""
+        if self._use_db():
+            return self.db.fail_interrupted_runs(INTERRUPTED)
+        rows = [row for row in self._runs.values() if row["status"] in {"queued", "running"}]
+        for row in rows:
+            row.update(status="failed", error=INTERRUPTED, finished_at=_now())
+        return len(rows)
+
+    def set_next_run(self, automation_id: str, moment: datetime | None) -> None:
+        if self._use_db():
+            self.db.set_automation_next_run(str(automation_id), moment)
+        elif row := self._automations.get(str(automation_id)):
+            row["next_run_at"] = moment
+
     def list_runs(self, automation_id: str, limit: int = 20) -> list[dict[str, Any]]:
         if self._use_db():
             return self.db.list_automation_runs(str(automation_id), limit)
@@ -194,7 +218,9 @@ def _normalize_automation(payload: dict[str, Any]) -> dict[str, Any]:
         "enabled": bool(payload.get("enabled", True)),
         "max_retries": int(payload.get("max_retries", 3)),
         "webhook_slug": webhook_slug,
-        "webhook_secret": payload.get("webhook_secret"),
+        # Който знае само адреса на рутината, не може да я пусне: за това е нейният собствен ключ.
+        "webhook_secret": payload.get("webhook_secret")
+        or (secrets.token_urlsafe(24) if payload["trigger_type"] == "webhook" else None),
         "next_run_at": payload.get("next_run_at"),
         "agent_id": str(payload["agent_id"]) if payload.get("agent_id") else None,
     }
@@ -206,6 +232,8 @@ def _check_trigger(row: dict[str, Any]) -> None:
     """A routine that is on must be possible to schedule. A paused one is checked when it is switched on."""
     if row.get("enabled") or row["trigger_type"] not in TRIGGER_TYPES:
         build_trigger(row)
+        if row["trigger_type"] == "once" and once_at(row) <= _now():
+            raise ValueError(PASSED)
 
 
 def _normalize_patch(patch: dict[str, Any]) -> dict[str, Any]:

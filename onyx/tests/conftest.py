@@ -28,6 +28,7 @@ from core.textmatch import stems
 from core.computer.session import ComputerRuntime, FakeDriver
 from core.voice.stt import SpeechToText, safe_audio_filename
 from core.voice.tts import TextToSpeech, silent_wav
+from fake_surfaces import FakeSurfaces
 
 TEST_PASSWORD = "studio-secret"
 TEST_PASSWORD_HASH = bcrypt.hashpw(TEST_PASSWORD.encode("utf-8"), bcrypt.gensalt(rounds=4)).decode("utf-8")
@@ -50,7 +51,7 @@ def _starts(text: str, term: str) -> bool:
     return term in words if term.isdigit() else any(word.startswith(term) for word in words)
 
 
-class FakeDatabase:
+class FakeDatabase(FakeSurfaces):
     """The tables in memory. Every search filters as the SQL in core/db.py and core/memory/tables.py does."""
 
     def __init__(self) -> None:

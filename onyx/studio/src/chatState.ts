@@ -23,6 +23,8 @@ export type ChatFile = {
   summary?: string;
   slide_count?: number;
   preview?: Record<string, unknown>;
+  /** The file is still being made at the server; the card shows how far it has come. */
+  job_id?: string;
   /** Grows when the same file is written anew, so the preview is loaded again. */
   version: number;
 };
@@ -102,6 +104,8 @@ export type Conversation = {
   mode: string;
   /** The project the person chose here; empty means none. Without a choice it stays as saved with the conversation. */
   project?: string;
+  /** The draft open next to the chat, so „скъси го“ is about it. */
+  openDraft: string;
 };
 
 const BLANK: Conversation = {
@@ -114,6 +118,7 @@ const BLANK: Conversation = {
   attachment: "",
   look: null,
   mode: "",
+  openDraft: "",
 };
 
 const store = createStore<Record<string, Conversation>>({});
