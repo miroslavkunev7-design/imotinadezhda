@@ -27,6 +27,7 @@
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5M8 22h8"/></svg>',
+    wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>',
     stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
     spk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
     clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>'
@@ -95,7 +96,7 @@
     ".nda-c textarea{flex:1;min-height:44px;max-height:120px;resize:none;border-radius:22px;border:1.5px solid transparent;background:linear-gradient(180deg,#fffefb,#fff8ef) padding-box,linear-gradient(135deg,#f3cf86,#e3b25e 45%,#d9a24a) border-box;padding:11px 16px;font:16px/1.3 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#3a0c12;outline:none;box-shadow:inset 0 2px 4px rgba(94,10,26,.07),0 0 10px rgba(255,214,150,.35);transition:box-shadow .2s}" +
     ".nda-c textarea:focus{box-shadow:inset 0 2px 4px rgba(94,10,26,.07),0 0 0 3px rgba(243,207,134,.38),0 0 18px rgba(255,214,150,.7)}.nda-c textarea::placeholder{color:#a08070}" +
     ".nda-c button{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #e3b25e;display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .2s,box-shadow .2s}.nda-c button svg{width:20px;height:20px}.nda-c button:active{transform:scale(.93)}" +
-    ".nda-c .att,.nda-c .mic{background:linear-gradient(180deg,#fffefb,#fbeee0);color:#7a0f22;border-color:#edc47a;box-shadow:inset 0 1px 0 #fff,0 3px 8px -3px rgba(94,10,26,.28),0 0 10px rgba(255,214,150,.45)}.nda-c .att:hover,.nda-c .mic:hover{box-shadow:inset 0 1px 0 #fff,0 3px 8px -3px rgba(94,10,26,.28),0 0 16px rgba(255,214,150,.85)}" +
+    ".nda-c .att,.nda-c .mic,.nda-c .dotcall{background:linear-gradient(180deg,#fffefb,#fbeee0);color:#7a0f22;border-color:#edc47a;box-shadow:inset 0 1px 0 #fff,0 3px 8px -3px rgba(94,10,26,.28),0 0 10px rgba(255,214,150,.45)}.nda-c .att:hover,.nda-c .mic:hover,.nda-c .dotcall:hover{box-shadow:inset 0 1px 0 #fff,0 3px 8px -3px rgba(94,10,26,.28),0 0 16px rgba(255,214,150,.85)}.nda-c .dotcall[hidden]{display:none}" +
     ".nda-c .snd{background:radial-gradient(circle at 35% 28%,#fffbe6 0%,#ffe9a3 22%,#f3c85f 55%,#d99a2b 100%);color:#5e0a1a;border-color:#f6d68c;box-shadow:inset 0 -3px 6px rgba(150,85,10,.3),inset 0 2px 3px rgba(255,255,255,.85),0 0 0 3px rgba(243,207,134,.22),0 0 16px rgba(255,190,90,.75)}.nda-c .snd:hover{transform:scale(1.06);box-shadow:inset 0 -3px 6px rgba(150,85,10,.3),inset 0 2px 3px rgba(255,255,255,.85),0 0 0 4px rgba(243,207,134,.3),0 0 24px rgba(255,190,90,.95)}" +
     ".nda-c .mic.rec{background:radial-gradient(circle at 35% 30%,#e0425f,#a3112f 60%,#6b0a1c);color:#fff;border-color:#ffd27a;animation:ndaRec 1.2s ease-in-out infinite}" +
     "@keyframes ndaRec{0%,100%{box-shadow:0 0 0 0 rgba(224,66,95,.55),0 0 12px rgba(255,190,120,.6)}50%{box-shadow:0 0 0 9px rgba(224,66,95,0),0 0 18px rgba(255,190,120,.9)}}" +
@@ -106,6 +107,16 @@
     ".nda-lvs button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0;padding:7px 11px;border:0;border-radius:14px;background:none;color:inherit;text-align:left;cursor:pointer;font:700 15.5px/1.25 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}.nda-lvs button .t{flex:1;min-width:0}.nda-lvs button small{display:block;margin-top:2px;font-weight:400;font-size:13.5px;color:#6b4a40}.nda-lvs button svg{flex:none;width:20px;height:20px;visibility:hidden}.nda-lvs button[aria-checked=true]{background:#fbeadb}.nda-lvs button[aria-checked=true] svg{visibility:visible}.nda-lvs button:hover{background:#fdf1e4}.nda-lvs button:focus-visible,.nda-c .nda-lv:focus-visible{outline:2px solid #7a0f22;outline-offset:-2px}" +
     ".nda-dl{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:7px 13px;margin:3px 0;border-radius:14px;font-weight:700;color:#5e0a1a;text-decoration:none;background:linear-gradient(180deg,#fffefb,#fbeee0);box-shadow:0 0 0 1.5px rgba(227,178,94,.85),inset 0 1px 0 #fff,0 4px 10px -4px rgba(94,10,26,.25),0 0 12px rgba(255,214,150,.55);word-break:break-all;transition:transform .2s,box-shadow .2s}.nda-dl:hover{transform:translateY(-1px);box-shadow:0 0 0 1.5px #f6d68c,inset 0 1px 0 #fff,0 6px 14px -4px rgba(94,10,26,.3),0 0 18px rgba(255,214,150,.9)}.nda-say{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:6px 0 0 6px;float:right;border-radius:50%;border:1.5px solid #e3b25e;background:radial-gradient(circle at 35% 28%,#c42a4a,#7a0f22 58%,#4a0613);color:#fff3dc;cursor:pointer;padding:0;box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 0 10px rgba(255,190,120,.6)}" +
     ".nda-img{display:block;max-width:100%;max-height:260px;margin:8px 0 2px;border-radius:16px;border:1.5px solid #edc47a;box-shadow:0 8px 18px -10px rgba(94,10,26,.5),0 0 14px rgba(255,214,150,.55);object-fit:cover}.nda-say svg{width:16px;height:16px}.nda-say.on{background:linear-gradient(150deg,#fff0aa,#f3a518);color:#640319;animation:ndaRec 1.2s ease-in-out infinite}.nda-say.ld{opacity:.6}" +
+    ".ted-audio{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:10px 12px;border-radius:14px;background:#16181d;border:1px solid #2a2e36;color:#e8eaed}.ted-audio audio{width:100%;height:36px}.ted-audio .ted-audio-dl{align-self:flex-start;color:#c9d1d9;background:#0d0e11;box-shadow:0 0 0 1px #2a2e36}" +
+    ".nda-dot{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 80% at 50% 20%,#1b2433,#0b0d12 62%);color:#e8eaed;font:600 15px/1.35 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}" +
+    ".nda-dot[hidden]{display:none}.nda-dot .brand{letter-spacing:.04em;font-size:13px;color:#9fb0c7;text-transform:uppercase}.nda-dot h2{margin:0;font:700 22px/1.2 Georgia,'PT Serif Local',serif;color:#f4f7fb}" +
+    ".nda-dot .orb{width:168px;height:168px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9ad7ff,#3b82f6 42%,#1d4ed8 70%,#0b1220);box-shadow:0 0 0 10px rgba(59,130,246,.12),0 0 48px rgba(56,189,248,.45);animation:ndaOrb 1.8s ease-in-out infinite}" +
+    ".nda-dot.live .orb{animation-duration:1.1s}.nda-dot.mute .orb{filter:grayscale(.4);animation:none}" +
+    "@keyframes ndaOrb{0%,100%{transform:scale(1);box-shadow:0 0 0 10px rgba(59,130,246,.12),0 0 48px rgba(56,189,248,.45)}50%{transform:scale(1.06);box-shadow:0 0 0 18px rgba(59,130,246,.08),0 0 70px rgba(56,189,248,.7)}}" +
+    ".nda-dot .st{min-height:22px;color:#cbd5e1;text-align:center;max-width:320px}.nda-dot .row{display:flex;gap:14px;align-items:center}" +
+    ".nda-dot button{min-width:92px;height:48px;border:0;border-radius:24px;padding:0 18px;font:700 15px inherit;cursor:pointer}" +
+    ".nda-dot .mute{background:#1f2937;color:#e5e7eb;box-shadow:0 0 0 1px #374151}.nda-dot .end{background:#dc2626;color:#fff}" +
+    "@media(max-width:430px){.nda-dot .orb{width:148px;height:148px}.nda-c{gap:6px;padding:8px 8px 12px}.nda-c button{width:40px;height:40px}}" +
     /* преглед на файл в самия прозорец (снимка, PDF, Word/Excel) – без нова страница */
     ".nda-view{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;background:linear-gradient(165deg,rgba(255,251,247,.97),rgba(251,236,224,.96));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}" +
     ".nda-view .vh{display:flex;align-items:center;gap:8px;padding:12px 12px 10px;background:radial-gradient(120% 170% at 100% 0%,rgba(255,214,150,.3),rgba(255,214,150,0) 48%),radial-gradient(90% 130% at 0% 100%,rgba(30,0,8,.42),rgba(30,0,8,0) 62%),linear-gradient(125deg,#b0233f 0%,#7a0f22 40%,#5e0a1a 70%,#42061a 100%);color:#fff3e2;border-bottom:1.5px solid #e3b25e;box-shadow:0 4px 14px rgba(60,0,12,.35)}" +
@@ -260,11 +271,18 @@
       }).catch(function () { return ""; });
   }
   /* any=true (агентът в n8n): и други файлове (Word, Excel, аудио…) минават както са, вместо да се изпуснат */
+  function audioMimeOf(f) {
+    var t = String(f && f.type || "").split(";")[0].toLowerCase();
+    if (/^audio\//.test(t)) return t;
+    var ext = ((/\.([a-z0-9]{1,6})$/i.exec(f && f.name || "") || [])[1] || "").toLowerCase();
+    return { wav: "audio/wav", mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", webm: "audio/webm" }[ext] || "";
+  }
   function fileData(f, any) {
     return new Promise(function (ok) {
       var r = new FileReader();
       r.onload = function () {
         var raw = { name: f.name, mime: f.type || "application/octet-stream", data: String(r.result).split(",")[1] };
+        var am = audioMimeOf(f); if (am) { raw.mime = am; return ok(raw); }
         if (f.type === "application/pdf" || (any && !/^image\//.test(f.type))) return ok(raw);
         var im = new Image(); im.onload = function () { var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ name: f.name, mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); };
         im.onerror = function () { ok(any ? raw : null); }; im.src = r.result;
@@ -1207,10 +1225,28 @@
     }
     step();
   }
+  function tedAudioUrl(u) {
+    try {
+      var x = new URL(String(u || "").replace(/&amp;/g, "&"));
+      if (x.protocol !== "https:" || x.username || x.password) return "";
+      if (!/\.(wav|mp3|ogg)$/i.test(x.pathname)) return "";
+      return x.href;
+    } catch (e) { return ""; }
+  }
+  function tedAudioSlot(u) {
+    var href = tedAudioUrl(u); if (!href) return "";
+    return '<span class="ted-audio" data-ted-audio="' + esc(href) + '"></span>';
+  }
   function inlineFmt(escaped) {
     var h = String(escaped || "").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-    h = h.replace(/\[([^\]]{1,120})\]\((https?:[^)\s]+)\)/g, function (m, a, u) { var im = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u.split("#")[0]); return '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : im ? "🖼️ " : "🔗 ") + a + "</a>" + (im ? '<a href="' + u + '" target="_blank" rel="noopener"><img class="nda-img" src="' + u + '" alt="" loading="lazy"></a>' : ""); });
-    h = h.replace(/(^|[^"'>=])(https?:\/\/[^\s<)]+)/g, function (m, pre, u) { return pre + '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + u.replace(/^https?:\/\//, "").slice(0, 60) + (u.length > 68 ? "…" : "") + "</a>"; });
+    h = h.replace(/\[([^\]]{1,120})\]\((https?:[^)\s]+)\)/g, function (m, a, u) {
+      var au = tedAudioSlot(u); if (au) return au;
+      var im = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u.split("#")[0]); return '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : im ? "🖼️ " : "🔗 ") + a + "</a>" + (im ? '<a href="' + u + '" target="_blank" rel="noopener"><img class="nda-img" src="' + u + '" alt="" loading="lazy"></a>' : "");
+    });
+    h = h.replace(/(^|[^"'>=])(https?:\/\/[^\s<)]+)/g, function (m, pre, u) {
+      var au = tedAudioSlot(u); if (au) return pre + au;
+      return pre + '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + u.replace(/^https?:\/\//, "").slice(0, 60) + (u.length > 68 ? "…" : "") + "</a>";
+    });
     return h;
   }
   function isNumCell(s) { return /^[-+]?\d{1,3}(?:[ \u00a0.,]\d{3})*(?:[.,]\d+)?(?:\s*[€%]| ?м²| ?EUR)?$/i.test(String(s || "").trim()); }
@@ -2000,9 +2036,25 @@
     }
     return false;
   }
+  function hydrateAudio(root) {
+    if (!root || !root.querySelectorAll) return;
+    [].forEach.call(root.querySelectorAll("[data-ted-audio]"), function (slot) {
+      if (!slot || !slot.getAttribute || slot.getAttribute("data-ready")) return;
+      var href = tedAudioUrl(slot.getAttribute("data-ted-audio"));
+      if (slot.setAttribute) slot.setAttribute("data-ready", "1");
+      if (slot.firstChild && slot.removeChild) while (slot.firstChild) slot.removeChild(slot.firstChild);
+      else slot.innerHTML = "";
+      if (!href) return;
+      var audio = document.createElement("audio");
+      audio.controls = true; audio.preload = "metadata"; audio.setAttribute("src", href);
+      var a = document.createElement("a"); a.className = "nda-dl ted-audio-dl"; a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Изтегли аудио";
+      if (slot.appendChild) { slot.appendChild(audio); slot.appendChild(a); }
+    });
+  }
   function hydrateRich(root) {
     bindRichUi(list || root);
     if (!root) return;
+    hydrateAudio(root);
     [].forEach.call(root.querySelectorAll("[data-ui=calc]"), recalcCalc);
     [].forEach.call(root.querySelectorAll(".ted-gc"), gcRestore);
   }
@@ -2168,7 +2220,7 @@
     footer: function () {
       var cases = '<button type="button" class="nda-case-btn" aria-haspopup="listbox"></button><button type="button" class="nda-case-btn role" aria-haspopup="listbox" hidden></button>';
       var actions = inCrmPath() ? '<div class="nda-case ted-action-rail" role="group" aria-label="Действия на Тед"><button type="button" data-ted-property>'+TED_HOUSE+'Имоти</button><button type="button" data-ted-docs>'+TED_DOC+'Документи</button></div><div class="nda-case-pop" hidden></div><div class="ted-case-row">'+cases+'</div>' : '<div class="nda-case">'+cases+'<div class="nda-case-pop" hidden></div></div>';
-      return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка или PDF">' + I.clip + '</button><textarea rows="1" placeholder="Съобщение…" aria-label="Съобщение до Тед Асистент"></textarea><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="snd" aria-label="Изпрати">' + I.send + "</button></div>";
+      return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка, PDF или аудио">' + I.clip + '</button><textarea rows="1" placeholder="Съобщение…" aria-label="Съобщение до Тед Асистент"></textarea><button type="button" class="dotcall" aria-label="Гласов разговор с DeepShark">' + I.wave + '</button><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="snd" aria-label="Изпрати">' + I.send + "</button></div>";
     },
     bind: function (api, el) {
       var ta = el.querySelector("textarea"), files = [], fl = el.querySelector(".nda-files"), busy = false, me = this;
@@ -2178,6 +2230,7 @@
       if (me.placeholder) ta.placeholder = me.placeholder;
       var lastTry = null;
       levelButton(el.querySelector(".nda-c"), !isN8n());
+      var callBtn = el.querySelector(".dotcall"); if (callBtn) { callBtn.hidden = isN8n(); callBtn.onclick = function () { if (!isN8n()) openDotCall(); }; }
       function showFiles() {
         fl.textContent = '';
         files.forEach(function(f,index){var item=document.createElement('div');item.className='ted-file';
@@ -2393,7 +2446,7 @@
       ta.oninput = function () { ta.style.height = "auto"; ta.style.height = Math.min(120, ta.scrollHeight) + "px"; followChat(); };
       function pickChat(mode) {
         var n8 = isN8n(); /* агентът в n8n: до 6 файла, и Word/Excel/аудио */
-        var i = document.createElement("input"); i.type = "file"; i.multiple = true; i.accept = mode === "gallery" ? "image/*" : n8 ? "image/*,application/pdf,audio/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.odt,.ods,.rtf" : "image/*,application/pdf"; i.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(i);
+        var i = document.createElement("input"); i.type = "file"; i.multiple = true; i.accept = mode === "gallery" ? "image/*" : n8 ? "image/*,application/pdf,audio/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.odt,.ods,.rtf" : "image/*,application/pdf,audio/*,.wav,.mp3,.m4a,.ogg,.webm"; i.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(i);
         if(mode==="camera"){i.multiple=false;i.accept="image/*";i.setAttribute("capture","environment");}
         i.onchange = function () { files = files.concat([].slice.call(i.files || [])).slice(0, n8 ? N8N_MAX_FILES : 3); i.remove(); showFiles(); }; i.click();
       }
@@ -2793,7 +2846,7 @@
     inboxStart();
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26onyx2";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26onyx3";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
       Promise.all([import("/mobile/ted-desk.mjs?v=26gc2"),styled]).then(function(parts){
@@ -2812,11 +2865,73 @@
       }).catch(function(){console.warn("Тед: разширеният изглед не се зареди.");});
     }
   }
+  var dotCall = { box: null, room: null, muted: false, tracks: [] };
+  function setDotStatus(text, live) {
+    if (!dotCall.box) return;
+    var st = dotCall.box.querySelector(".st"); if (st) st.textContent = text || "";
+    dotCall.box.classList.toggle("live", !!live);
+  }
+  function closeDotCall() {
+    var room = dotCall.room; dotCall.room = null;
+    try { if (room && room.disconnect) room.disconnect(); } catch (e) {}
+    (dotCall.tracks || []).forEach(function (t) { try { t.stop(); } catch (e) {} });
+    dotCall.tracks = []; dotCall.muted = false;
+    if (dotCall.box) { dotCall.box.hidden = true; dotCall.box.classList.remove("live", "mute"); }
+  }
+  function loadLivekit() {
+    if (window.LivekitClient) return Promise.resolve(window.LivekitClient);
+    return new Promise(function (ok, bad) {
+      var s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/livekit-client@2.15.4/dist/livekit-client.umd.js";
+      s.async = true;
+      s.onload = function () { window.LivekitClient ? ok(window.LivekitClient) : bad(new Error("LiveKit")); };
+      s.onerror = function () { bad(new Error("LiveKit")); };
+      document.head.appendChild(s);
+    });
+  }
+  function openDotCall() {
+    if (!dotCall.box) {
+      var box = document.createElement("div"); box.className = "nda-dot"; box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "DeepShark · Onyx 7.3");
+      box.innerHTML = '<div class="brand">DOT</div><h2>DeepShark · Onyx 7.3</h2><div class="orb" aria-hidden="true"></div><div class="st">Свързване…</div><div class="row"><button type="button" class="mute">Заглуши</button><button type="button" class="end">Край</button></div>';
+      document.body.appendChild(box); dotCall.box = box;
+      box.querySelector(".end").onclick = closeDotCall;
+      box.querySelector(".mute").onclick = function () {
+        dotCall.muted = !dotCall.muted; box.classList.toggle("mute", dotCall.muted);
+        box.querySelector(".mute").textContent = dotCall.muted ? "Включи" : "Заглуши";
+        try { if (dotCall.room && dotCall.room.localParticipant) dotCall.room.localParticipant.setMicrophoneEnabled(!dotCall.muted); } catch (e) {}
+      };
+    }
+    closeDotCall();
+    dotCall.box.hidden = false; setDotStatus("Искам достъп до микрофона…");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setDotStatus("Този браузър не поддържа микрофон."); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      dotCall.tracks = stream.getTracks();
+      setDotStatus("Вземам ключ за разговора…");
+      return token().then(function (tok) {
+        return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ action: "voice_token" }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._http = r.status; return j; }); });
+      });
+    }).then(function (j) {
+      if (!j || !j.ok || !j.token || !/^wss:\/\//.test(String(j.url || ""))) throw new Error((j && j.error) || "Гласовият разговор не е достъпен.");
+      setDotStatus("Свързване с Onyx…");
+      return loadLivekit().then(function (LK) {
+        var room = new LK.Room(); dotCall.room = room;
+        room.on(LK.RoomEvent.TrackSubscribed, function (track) {
+          if (track.kind === "audio" || track.kind === LK.Track.Kind.Audio) { var el = track.attach(); el.autoplay = true; el.setAttribute("playsinline", ""); dotCall.box.appendChild(el); }
+        });
+        room.on(LK.RoomEvent.Disconnected, function () { if (dotCall.room === room) closeDotCall(); });
+        return room.connect(j.url, j.token).then(function () { return room.localParticipant.setMicrophoneEnabled(true); }).then(function () { setDotStatus("На живо · говорете", true); });
+      });
+    }).catch(function (e) {
+      var denied = e && (e.name === "NotAllowedError" || e.name === "PermissionDeniedError");
+      setDotStatus(denied ? "Няма достъп до микрофона. Разрешете микрофона за този сайт в настройките на браузъра." : ((e && e.message) || "Гласовият разговор не успя."));
+    });
+  }
   /* the old desktop CRM (#/crm…) has its own assistant panel connected to the same API */
   function hideOnCrmRoute() { var crm = /^#\/crm/.test(location.hash || "") && !/\/mobile\/crm\//.test(location.pathname); fab.style.display = crm ? "none" : ""; if (crm) win.hidden = true; }
 
   window.NDAsh = {
-    ask: ask, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, paintMsg: paintMsg, css: css,
+    ask: ask, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, paintMsg: paintMsg, hydrateRich: hydrateRich, css: css,
     addSkill: function (s, first) { if (s && s.embed) { embedded.push(s); embedded.sort(function (a, b) { return (a.order || 9) - (b.order || 9); }); return; } if (typeof first === "number") skills.splice(Math.min(first, skills.length), 0, s); else if (first) skills.unshift(s); else skills.push(s); if (booted && !skill) setSkill(homeSkill()); },
     open: function () { boot(); fab.click(); },
     _fileCommand: fileCommand,

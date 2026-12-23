@@ -1116,17 +1116,30 @@ module.exports = async (req, res) => {
     const pending = await require("./_approvals-store.js").listApprovals(token, tenantId, "pending").catch(() => ({ approvals: [] })), models = LLM.chatCatalog();
     return send(res, 200, { ok: true, models, ...(models.length ? {} : { onyx: { configured: false, message: ONYX.failure(new ONYX.OnyxError("not_configured"), { n8n: N8N.enabled() }).body.error } }), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL && N8N.enabled() ? true : null, n8n_models: N8N.list(), tenantId, role: tenant.role, keys: { openai: keys.openai || "off", anthropic: keys.anthropic || "off" }, pendingApprovals: pending.approvals || [], approvalTimeoutMs: require("../packages/shared/approvalMachine.js").DEFAULT_TIMEOUT_MS, runtime: RUNTIME.publicRuntimeConfig() });
   }
-  const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY; /* само за гласовите съобщения */
+  if (b.action === "voice_token") {
+    if (!tenant.staff) return send(res, 403, { ok: false, error: "Гласовият разговор е само за служители." });
+    try {
+      const got = await ONYX.voiceToken({ identity: user.id });
+      return send(res, 200, { ok: true, token: got.token, url: got.url });
+    } catch (e) {
+      const failed = ONYX.failure(e, { n8n: false });
+      const error = e && e.voice === "missing" ? "Гласовият разговор с Onyx 7.3 още не е пуснат на сървъра." : (e && e.message && e.voice ? e.message : failed.body.error);
+      return send(res, failed.status, { ok: false, code: failed.body.code, error });
+    }
+  }
+  const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY; /* само за гласовите съобщения извън Onyx */
   const ctx = { staff: !!user, token, actions: [], jobs: [], origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") };
   const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-16);
-  /* voice message: transcribe it first (Bulgarian), then it is handled like a typed message */
+  /* voice message: Onyx 7.3 transcribes locally; n8n still uses Gemini first */
   let transcript = null;
   const lastMsg = msgs[msgs.length - 1];
   const AUDIO = /^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|m4a|x-m4a|3gpp|flac)$/;
-  const audio = lastMsg && Array.isArray(lastMsg.files) ? lastMsg.files.find((f) => f && f.data && AUDIO.test(String(f.mime))) : null;
-  if (audio && !key) return send(res, 200, { ok: true, text: "Гласовите съобщения се разпознават с Gemini – няма настроен GEMINI_API_KEY.", transcript: "", actions: [], staff: ctx.staff });
+  const mimeOf = (f) => String(f && f.mime || "").split(";")[0].trim().toLowerCase();
+  const audio = lastMsg && Array.isArray(lastMsg.files) ? lastMsg.files.find((f) => f && f.data && AUDIO.test(mimeOf(f))) : null;
+  const onyxVoice = !N8N.isN8n(b.model);
+  if (audio && !onyxVoice && !key) return send(res, 200, { ok: true, text: "Гласовите съобщения се разпознават с Gemini – няма настроен GEMINI_API_KEY.", transcript: "", actions: [], staff: ctx.staff });
   let voiceErr = "";
-  if (audio) {
+  if (audio && !onyxVoice) {
     try { transcript = await GEM.transcribe(audio, "Транскрибирай дословно гласовото съобщение (най-често на български). Върни САМО текста, без кавички и коментари. Имената на квартали, улици и хора пиши правилно. Ако няма говор, върни празен низ.", { budgetMs: 25000 }); }
     catch (e) { transcript = ""; voiceErr = e.quota ? "Лимитът на Gemini за разпознаване на глас е изчерпан – опитайте след минута или напишете съобщението." : "Разпознаването на гласа не успя (" + String(e.message || e).slice(0, 120) + ")."; }
     if (!transcript) return send(res, 200, { ok: true, text: voiceErr || "Не успях да чуя ясно съобщението – опитайте отново, по-близо до микрофона.", transcript: "", actions: [], staff: ctx.staff });
@@ -1137,7 +1150,8 @@ module.exports = async (req, res) => {
       if (answer) return send(res, 200, answer);
     }
   }
-  const clean = msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 8000), files: (Array.isArray(m.files) ? m.files : []).slice(0, 3).filter((f) => f && f.data && /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.mime)).map((f) => ({ name: String(f.name || "").slice(0, 120), mime: f.mime, data: f.data })) }))
+  const keepFile = (f) => f && f.data && (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mimeOf(f)) || (onyxVoice && AUDIO.test(mimeOf(f))));
+  const clean = msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 8000), files: (Array.isArray(m.files) ? m.files : []).slice(0, 3).filter(keepFile).map((f) => ({ name: String(f.name || "").slice(0, 120), mime: mimeOf(f), data: f.data })) }))
     .filter((c, i0) => !(i0 === 0 && c.role === "assistant"));
   if (!clean.length) return send(res, 400, { ok: false, error: "Празно съобщение" });
   /* „Тед (n8n)“: ходът отива към агента в n8n (същото тяло като чата в CRM); при отказ на n8n отговаря Onyx 7.3 и го казва */
@@ -1182,13 +1196,15 @@ module.exports = async (req, res) => {
     const earlier = convo.slice(0, -1), before = earlier.slice(-1)[0], previous = before && before.role === "assistant" ? before.text : "";
     const read = await TURN.files(lastUser && lastUser.files, { save: (f) => N8N.upload(ctx.token, f) });
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style, mem, files: read.block });
+    const asked = { role: "user", text: question, files: ONYX.audioFiles(lastUser && lastUser.files) };
     if (asyncOnyx) {
-      const loop = ONYX.beginChat({ system: PROMPT.SYSTEM, msgs: PROMPT.history(earlier).concat({ role: "user", text: question }), tools: PROMPT.TOOLS, effort, budgetMs: /^ultra/.test(effort) ? 480000 : 180000 });
+      const loop = ONYX.beginChat({ system: PROMPT.SYSTEM, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, effort, budgetMs: /^ultra/.test(effort) ? 480000 : 180000 });
       const turn = ONYX.chatTurn(loop, false);
       const jobId = await ONYX.jobStart({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: loop.budgetMs });
+      loop.conv.forEach((m) => { if (m && m.files) delete m.files; });
       return send(res, 200, { ok: true, jobId, status: "queued", turn: packTurn({ uid: user.id, jobId, loop, last: turn.last, ctx: packCtx(ctx), lastUserText: lastUser && lastUser.text, previous, mode, caseId, kase: !!(caseId && mem.kase), memEnabled: !!mem.enabled, channel, notes: read.notes, transcript, n8nNote, replaced: !!model.replaced, matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined, effort }) });
     }
-    const chatOpts = { system: PROMPT.SYSTEM, privateTurn: !!style, msgs: PROMPT.history(earlier).concat({ role: "user", text: question }), tools: PROMPT.TOOLS, run: TURN.guard((c) => runTool(c, ctx), ctx, lastUser && lastUser.text, previous), effort, budgetMs: Math.min(lim.totalMs, T_END - 15000 - Date.now()), uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }) };
+    const chatOpts = { system: PROMPT.SYSTEM, privateTurn: !!style, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, run: TURN.guard((c) => runTool(c, ctx), ctx, lastUser && lastUser.text, previous), effort, budgetMs: Math.min(lim.totalMs, T_END - 15000 - Date.now()), uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }) };
     const text = await LLM.chat(model, chatOpts);
     const uiBlocks = chatOpts.ui_blocks && chatOpts.ui_blocks.length ? chatOpts.ui_blocks : undefined;
     const did = TURN.changed(ctx.actions);

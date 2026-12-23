@@ -15,7 +15,7 @@ ON();
 
 /* ---------- фалшива мрежа ---------- */
 const UID = "user-onyx-1", NOTE = "Избраният преди модел вече не се предлага – отговори Onyx 7.3";
-let calls = [], model = [], fileText = null, tools = {}, n8n = null, logs = [];
+let calls = [], model = [], fileText = null, tools = {}, n8n = null, logs = [], voiceTokenMode = "ok";
 let jobs = { pending: new Map(), ready: new Map(), hold: new Set(), queued: new Set(), missing: new Set(), cancelled: [], auto: true, full: false, n: 0, nextId() { this.n += 1; return "aaaaaaaa-bbbb-4ccc-8ddd-" + String(this.n).padStart(12, "0"); } };
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ "Content-Type": "application/json" }, h) });
 const says = (content, finish_reason = "stop") => json({ choices: [{ index: 0, finish_reason, message: { role: "assistant", content } }] });
@@ -29,6 +29,10 @@ async function fakeFetch(url, init) {
   const isText = typeof init.body === "string";
   const c = { url: String(url), path: u.pathname, method: init.method || "GET", body: isText && /^[[{]/.test(init.body) ? JSON.parse(init.body) : init.body, h, init }; calls.push(c);
   if (u.hostname === "onyx.example.test") {
+    if (u.pathname === "/api/v1/voice/token") {
+      if (voiceTokenMode === "missing") return json({ detail: "Not Found" }, 404);
+      if (c.method === "GET" || c.method === "POST") return json({ token: "lk-test-token", url: "wss://onyx.example.test/livekit" });
+    }
     if (u.pathname === "/api/v1/files/text") return fileText ? fileText(c) : json({ ok: true, text: "", pages: 1, read_pages: 1, ocr: true, cut: false });
     if (u.pathname === "/api/v1/chat/jobs" && c.method === "POST") {
       if (jobs.full) return json({ error: { code: "busy", message: "full" } }, 429);
@@ -58,6 +62,7 @@ async function fakeFetch(url, init) {
   }
   if (u.pathname === "/api/tools") { const t = tools[c.body.tool]; return t ? t(c.body.input) : json({ ok: true, result: { ok: true } }); }
   if (u.hostname.endsWith("n8n.cloud")) return n8n ? n8n(c.body) : json({ output: "Отговор от n8n (тест)" });
+  if (u.hostname === "generativelanguage.googleapis.com") return json({ candidates: [{ content: { parts: [{ text: "транскрипт от Gemini" }] } }] });
   throw new TypeError("fetch failed (no route for " + url + ")");
 }
 globalThis.fetch = fakeFetch;
@@ -76,7 +81,7 @@ function ask(body) {
 }
 const chat = (text, o) => ask(Object.assign({ messages: (o && o.before || []).concat({ role: "user", text, files: o && o.files }) }, o && o.body));
 /* тестовете са повече от 60 въпроса в минута от един служител – броячът се нулира за всеки случай */
-const start = (...answers) => { require("../packages/safety/rateLimit.js").reset(); calls = []; model = answers; fileText = null; tools = {}; n8n = null; jobs = { pending: new Map(), ready: new Map(), hold: new Set(), queued: new Set(), missing: new Set(), cancelled: [], auto: true, full: false, n: 0, nextId() { this.n += 1; return "aaaaaaaa-bbbb-4ccc-8ddd-" + String(this.n).padStart(12, "0"); } }; };
+const start = (...answers) => { require("../packages/safety/rateLimit.js").reset(); calls = []; model = answers; fileText = null; tools = {}; n8n = null; voiceTokenMode = "ok"; jobs = { pending: new Map(), ready: new Map(), hold: new Set(), queued: new Set(), missing: new Set(), cancelled: [], auto: true, full: false, n: 0, nextId() { this.n += 1; return "aaaaaaaa-bbbb-4ccc-8ddd-" + String(this.n).padStart(12, "0"); } }; };
 const toOnyx = () => calls.filter((c) => c.path === "/api/v1/chat/completions"), toTools = () => calls.filter((c) => c.path === "/api/tools").map((c) => c.body.tool);
 const lastUser = (c) => c.body.messages.filter((m) => m.role === "user").slice(-1)[0].content;
 
@@ -572,12 +577,112 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=26gc3/); assert.doesNotMatch(h, /ash\.js\?v=26gc2/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=26gc4/); assert.doesNotMatch(h, /ash\.js\?v=26gc3/); });
+});
+
+const WAV = { name: "glas.wav", mime: "audio/wav", data: Buffer.from("RIFF....WAVEfmt ").toString("base64") };
+const WEBM = { name: "glas.webm", mime: "audio/webm", data: Buffer.from("webm-voice").toString("base64") };
+test("Onyx audio: mic and uploaded recordings go to Onyx as files, Gemini is not asked", async () => {
+  start(says("Чух: намери Иван."));
+  const r = await chat("(гласово съобщение)", { files: [WEBM], body: { model: "onyx-7.3" } });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true); assert.strictEqual(r.body.text, "Чух: намери Иван.");
+  assert.ok(!calls.some((c) => PROVIDERS.test(c.url)), "Gemini must not transcribe Onyx voice");
+  const asked = toOnyx()[0].body.messages.filter((m) => m.role === "user").slice(-1)[0];
+  const packed = (asked.files || []).concat(asked.content && /\[ATTACHMENTS\]/.test(asked.content) ? [{}] : []);
+  assert.ok((asked.files || []).some((f) => f && /^audio\//.test(f.mime) && f.data === WEBM.data) || /\[ATTACHMENTS\]/.test(asked.content), JSON.stringify({ files: asked.files, content: String(asked.content || "").slice(-400) }));
+  assert.ok(packed.length);
+  start(says("Файлът е приет."));
+  const up = await chat("Какво казва записът?", { files: [WAV], body: { model: "onyx-7.3" } });
+  assert.strictEqual(up.body.ok, true);
+  assert.ok(!calls.some((c) => PROVIDERS.test(c.url)));
+  const q = toOnyx()[0].body.messages.filter((m) => m.role === "user").slice(-1)[0];
+  assert.ok((q.files || []).some((f) => f && f.mime === "audio/wav" && f.data === WAV.data) || /ted-chat\/\d{4}-\d{2}\/.+\.wav/.test(q.content));
+});
+
+test("Onyx audio: n8n still transcribes with Gemini and does not send the recording to Onyx", async () => {
+  start(says("не бива да стигне дотук"));
+  n8n = (b) => { assert.match(String(b.message || ""), /транскрипт от Gemini/); assert.ok(!JSON.stringify(b).includes(WEBM.data)); return json({ output: "От n8n след глас" }); };
+  const r = await chat("(гласово съобщение)", { files: [WEBM], body: { model: "n8n:groq" } });
+  assert.strictEqual(r.body.ok, true); assert.strictEqual(r.body.text, "От n8n след глас");
+  assert.ok(calls.some((c) => /generativelanguage\.googleapis\.com/.test(c.url)));
+  assert.strictEqual(toOnyx().length, 0);
+});
+
+test("Onyx TTS links render a safe inline audio player; http and script URLs stay out", () => {
+  const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+  const src = fs.readFileSync(path.join(__dirname, "..", "mobile", "ash.js"), "utf8");
+  const nodes = [];
+  const el = (tag) => {
+    const n = { tagName: String(tag || "div").toUpperCase(), style: {}, attrs: {}, children: [], className: "", innerHTML: "", textContent: "",
+      classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+      setAttribute(k, v) { this.attrs[k] = String(v); if (k === "src") this.src = String(v); },
+      getAttribute(k) { return this.attrs[k] == null ? null : this.attrs[k]; },
+      appendChild(c) { this.children.push(c); return c; },
+      querySelector() { return null; }, querySelectorAll(sel) { return String(sel).includes("data-ted-audio") ? nodes.filter((x) => x.attrs["data-ted-audio"]) : []; },
+      addEventListener() {}, remove() {} };
+    nodes.push(n); return n;
+  };
+  const sandbox = {
+    console, setTimeout, clearTimeout, Promise, URL, TextDecoder, AbortController,
+    MutationObserver: class { observe() {} disconnect() {} },
+    fetch: async () => ({ ok: true, json: async () => ({}) }),
+    sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    localStorage: { store: {}, getItem(k) { return this.store[k] || null; }, setItem(k, v) { this.store[k] = String(v); }, removeItem(k) { delete this.store[k]; } },
+    navigator: { clipboard: { writeText: async () => {} }, userAgent: "node" },
+    location: { pathname: "/mobile/crm/crm-nachalo.html", search: "", hash: "", href: "https://imotinadezhda.bg/mobile/crm/crm-nachalo.html" },
+    document: { readyState: "complete", visibilityState: "visible", documentElement: { classList: { contains() { return false; } } }, head: { appendChild() {}, append() {} }, body: { appendChild() {} }, createElement: el, querySelector() { return null; }, addEventListener() {} },
+    addEventListener() {}, innerWidth: 390
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.top = sandbox; sandbox.NDAshNoWidget = true; sandbox.globalThis = sandbox;
+  vm.createContext(sandbox); vm.runInContext(src, sandbox, { filename: "mobile/ash.js" });
+  const fmt = sandbox.NDAsh.fmt, hydrate = sandbox.NDAsh.hydrateRich;
+  const wav = "https://169.58.15.6/api/v1/site-media/aabbcc.wav";
+  const md = fmt("[Аудио](" + wav + ")");
+  assert.match(md, /data-ted-audio="https:\/\/169\.58\.15\.6\/api\/v1\/site-media\/aabbcc\.wav"/);
+  assert.match(md, /ted-audio/);
+  const bare = fmt("Чуйте: https://onyx.example.test/voice/reply.mp3");
+  assert.match(bare, /data-ted-audio="https:\/\/onyx\.example\.test\/voice\/reply\.mp3"/);
+  const ogg = fmt("https://cdn.example.test/a.ogg");
+  assert.match(ogg, /data-ted-audio="https:\/\/cdn\.example\.test\/a\.ogg"/);
+  for (const bad of ["http://169.58.15.6/api/v1/site-media/x.wav", "javascript:alert(1)//x.wav", "https://evil.test/x.wav\"><script>alert(1)</script>", "https://evil.test/note.wav.exe"]) {
+    const html = fmt("[Аудио](" + bad + ") " + bad);
+    assert.doesNotMatch(html, /<audio[\s>]/);
+    assert.doesNotMatch(html, /data-ted-audio="(?!https:\/\/)/);
+    assert.doesNotMatch(html, /<script>/);
+  }
+  assert.match(src, /createElement\(["']audio["']\)/);
+  assert.match(src, /audio\/\*,\.wav,\.mp3,\.m4a,\.ogg,\.webm/);
+  assert.match(src, /image\/\*,application\/pdf/);
+  assert.match(src, /DeepShark · Onyx 7\.3/);
+  assert.match(src, /voice_token/);
+  assert.match(src, /nda-dot/);
+  assert.match(src, /livekit-client/);
+  const host = el("div");
+  host.querySelectorAll = (sel) => String(sel).includes("data-ted-audio") ? [{ attrs: { "data-ted-audio": wav }, getAttribute(k) { return this.attrs[k]; }, innerHTML: "", appendChild(c) { this.child = c; }, children: [] }] : [];
+  if (typeof hydrate === "function") hydrate(host);
+});
+
+test("voice_token: staff get a LiveKit token from Onyx; a missing VPS route is a clear status, never the site key", async () => {
+  start();
+  const r = await ask({ action: "voice_token" });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true);
+  assert.strictEqual(r.body.token, "lk-test-token"); assert.strictEqual(r.body.url, "wss://onyx.example.test/livekit");
+  assert.ok(calls.some((c) => c.path === "/api/v1/voice/token" && c.h.authorization === "Bearer " + TOKEN));
+  assert.ok(!JSON.stringify(r.body).includes(TOKEN));
+  start(); voiceTokenMode = "missing";
+  const miss = await ask({ action: "voice_token" });
+  assert.strictEqual(miss.body.ok, false); assert.match(miss.body.error, /гласов|LiveKit|още не/i);
+  assert.ok(!JSON.stringify(miss.body).includes(TOKEN));
+  const anon = await new Promise((resolve) => {
+    const res = { headers: {}, statusCode: 0, setHeader(k, v) { this.headers[k] = v; }, end(s) { resolve({ status: this.statusCode, body: JSON.parse(s) }); } };
+    ASSIST({ method: "POST", url: "/api/assistant", headers: { host: "imotinadezhda.bg" }, body: { action: "voice_token" } }, res);
+  });
+  assert.strictEqual(anon.status, 401);
 });
 
 test("usage is counted at price 0; the token is in no answer, log or request to anyone but Onyx", async () => {
   assert.strictEqual(require("../packages/ai/pricing.js").costUsd("onyx-7.3", 1e6, 1e6), 0);
-  assert.ok(raws.length > 20); assert.ok(!raws.concat(logs).some((s) => s.includes(TOKEN) || s.includes("onyx.example.test")));
+  assert.ok(raws.length > 20); assert.ok(!raws.concat(logs).some((s) => s.includes(TOKEN))); assert.ok(!raws.concat(logs).some((s) => s.includes("onyx.example.test") && !/wss:\/\/onyx\.example\.test\/livekit/.test(s)));
   start(says("Здравейте!")); await chat("Здравей");
   assert.ok(!calls.filter((c) => !c.url.startsWith("https://onyx.example.test/")).some((c) => JSON.stringify([c.url, c.h, String(c.body && JSON.stringify(c.body))]).includes(TOKEN)));
 });

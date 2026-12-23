@@ -189,6 +189,41 @@ async function fileText(data, timeoutMs) {
   const j = await call("/api/v1/files/text", raw, "application/octet-stream", timeoutMs);
   return { text: String(j.text || "").trim(), pages: Number(j.pages) || 1, read_pages: Number(j.read_pages) || 1, ocr: !!j.ocr, cut: !!j.cut };
 }
+const AUDIO_MIME = /^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|m4a|x-m4a|3gpp|flac)$/;
+const audioMime = (v) => String(v || "").split(";")[0].trim().toLowerCase();
+const isAudio = (f) => !!(f && f.data && AUDIO_MIME.test(audioMime(f.mime)));
+function audioFiles(list) {
+  return (Array.isArray(list) ? list : []).filter(isAudio).slice(0, 3).map((f, i) => ({
+    mime: audioMime(f.mime), data: String(f.data), name: String(f.name || "").replace(/[„“"\r\n<>]/g, " ").trim().slice(0, 120) || ("glas-" + (i + 1) + "." + (audioMime(f.mime).split("/")[1] || "webm"))
+  }));
+}
+function livekitUrl(raw) {
+  const fallback = (() => { try { const u = new URL(base()); return (u.protocol === "https:" ? "wss://" : "ws://") + u.host + "/livekit"; } catch (e) { return ""; } })();
+  const s = String(raw || "").trim() || fallback;
+  try {
+    const u = new URL(s);
+    if (u.username || u.password) return "";
+    if (u.protocol !== "wss:" && !(u.protocol === "ws:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname))) return "";
+    return u.origin + u.pathname.replace(/\/+$/, "");
+  } catch (e) { return ""; }
+}
+/* LiveKit токен от Onyx: POST, при 404/405 – GET. Ключът на сайта не излиза към браузъра. */
+async function voiceToken(o) {
+  if (!ready()) throw new OnyxError("not_configured");
+  const ident = String(o && o.identity || "ted").replace(/[^\w.:@-]/g, "").slice(0, 80) || "ted";
+  const payload = JSON.stringify({ identity: ident, name: ident });
+  let r = await request("POST", "/api/v1/voice/token", payload, "application/json", 12000);
+  if (r.status === 404 || r.status === 405) r = await request("GET", "/api/v1/voice/token?identity=" + encodeURIComponent(ident), null, "application/json", 12000);
+  if (r.status === 404 || r.status === 405) { const e = new OnyxError("offline", "Гласовият разговор с Onyx 7.3 още не е пуснат на сървъра."); e.voice = "missing"; throw e; }
+  if (!r.ok) {
+    const err = r.json && r.json.error || {}, byStatus = { 401: "auth", 403: "auth", 429: "busy", 504: "timeout" };
+    throw new OnyxError(HEAD[err.code] ? err.code : byStatus[r.status] || "offline");
+  }
+  const j = r.json || {}, token = String(j.token || j.access_token || j.livekit_token || "").trim();
+  const url = livekitUrl(j.url || j.livekit_url || j.ws_url || j.livekitUrl);
+  if (!token || !url) { const e = new OnyxError("offline", "Onyx 7.3 не върна ключ за гласовия разговор."); e.voice = "empty"; throw e; }
+  return { token, url };
+}
 
 /* ---- място в прозореца ---- */
 /* сметката на Onyx (за да не върне 413) плюс това, което тя не вижда (мерено с токенизатора на Qwen2.5): всяка цифра е отделен
@@ -275,7 +310,11 @@ function beginChat(opts) {
   const { system, msgs, tools = [], maxSteps = 8, temperature = 0.3 } = opts;
   const effort = effortOf(opts.effort), lim = limits(effort), budgetMs = opts.budgetMs ?? lim.totalMs;
   const list = tools.map(asTool);
-  const conv = [{ role: "system", content: system }].concat(msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.text || "(без текст)" })));
+  const conv = [{ role: "system", content: system }].concat(msgs.map((m) => {
+    const row = { role: m.role === "assistant" ? "assistant" : "user", content: m.text || "(без текст)" };
+    const files = audioFiles(m.files); if (files.length) row.files = files;
+    return row;
+  }));
   return { conv, asked: conv.length - 1, step: 0, maxSteps, temperature, effort, tools: list, done: [], budgetMs, reserve: Math.min(lim.answerMs, budgetMs * lim.answerMs / lim.totalMs), started: Date.now() };
 }
 function chatTurn(state, timed) {
@@ -312,6 +351,7 @@ async function chat(opts) {
   for (; state.step < state.maxSteps;) {
     const turn = chatTurn(state, true);
     const r = await complete({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: end - Date.now() });
+    state.conv.forEach((m) => { if (m && m.files) delete m.files; });
     const next = await applyCompletion(state, r, run, turn.last);
     if (next.done) {
       if (opts && typeof opts === "object") opts.ui_blocks = next.ui_blocks || null;
@@ -321,5 +361,5 @@ async function chat(opts) {
   return null;
 }
 
-module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf };
+module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, audioFiles, isAudio, livekitUrl };
 module.exports._test = { deps, base };

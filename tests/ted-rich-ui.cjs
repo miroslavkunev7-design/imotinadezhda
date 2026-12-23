@@ -210,4 +210,24 @@ assert.match(ui, /contenteditable/);
 assert.match(ui, /sandbox="allow-scripts"/);
 assert.match(ui, /openstreetmap/);
 
+const wav = "https://169.58.15.6/api/v1/site-media/aabbcc.wav";
+const spoken = fmt("[Аудио](" + wav + ")");
+assert.match(spoken, /data-ted-audio="https:\/\/169\.58\.15\.6\/api\/v1\/site-media\/aabbcc\.wav"/);
+assert.match(spoken, /ted-audio/);
+assert.match(fmt("https://cdn.example.test/reply.mp3"), /data-ted-audio="https:\/\/cdn\.example\.test\/reply\.mp3"/);
+assert.match(fmt("линк https://cdn.example.test/reply.ogg край"), /data-ted-audio="https:\/\/cdn\.example\.test\/reply\.ogg"/);
+for (const bad of ["http://cdn.example.test/reply.wav", "javascript:alert(1)", "https://cdn.example.test/reply.wav\" onload=\"alert(1)"]) {
+  const html = fmt("[Аудио](" + bad + ")");
+  assert.doesNotMatch(html, /data-ted-audio="http:/);
+  assert.doesNotMatch(html, /data-ted-audio="javascript:/);
+  assert.doesNotMatch(html, /href="javascript:/);
+  assert.doesNotMatch(html, /<audio[^>]+onload/);
+}
+assert.match(src, /createElement\(["']audio["']\)/);
+assert.match(src, /preload/);
+assert.match(src, /audio\/\*,\.wav,\.mp3,\.m4a,\.ogg,\.webm/);
+assert.match(src, /DeepShark · Onyx 7\.3/);
+assert.match(src, /voice_token/);
+assert.match(src, /nda-dot/);
+
 console.log("ted-rich-ui: ok");
