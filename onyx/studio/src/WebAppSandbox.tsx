@@ -91,7 +91,7 @@ export default function WebAppSandbox({ spec }: { spec: SurfaceRecord }) {
       </div>
       <ErrorNote message={error} onClose={() => setError("")} />
       {mode === "code" ? (
-        <pre tabIndex={0} className="max-h-96 overflow-auto rounded-xl bg-onyx-900 p-3 text-xs leading-relaxed">
+        <pre tabIndex={0} className="max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-all rounded-xl bg-onyx-900 p-3 text-xs leading-relaxed">
           {[app.html, app.css ? `<style>\n${String(app.css)}\n</style>` : "", app.js ? `<script>\n${String(app.js)}\n</script>` : ""].filter(Boolean).map(String).join("\n\n") || code}
         </pre>
       ) : mode === "versions" ? (
@@ -119,7 +119,7 @@ export default function WebAppSandbox({ spec }: { spec: SurfaceRecord }) {
                   onClick={() =>
                     void act(`back-${item.version}`, async () => {
                       const data = await send<{ app: SurfaceRecord }>(forAgent(`/api/web-apps/${encodeURIComponent(appId)}/restore`, agentId), "POST", { version: item.version, agent_id: agentId });
-                      show(data.app);
+                      show(await load(Number(data.app.version) || undefined));
                       setMode("app");
                     })
                   }
@@ -135,8 +135,8 @@ export default function WebAppSandbox({ spec }: { spec: SurfaceRecord }) {
         large ? (
           <p className="hint">Приложението е отворено на цял екран.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-white/10 bg-onyx-900">
-            <Frame key={run} title={title} code={code} onReport={setReport} className={`mx-auto block h-[28rem] w-full border-0 bg-[#0d1016] ${narrow ? "max-w-[390px]" : ""}`} />
+          <div className="max-w-full overflow-hidden rounded-xl border border-white/10 bg-onyx-900">
+            <Frame key={run} title={title} code={code} onReport={setReport} className={`mx-auto block h-[28rem] w-full max-w-full border-0 bg-[#0d1016] ${narrow ? "max-w-[390px]" : ""}`} />
           </div>
         )
       ) : busy === "load" ? (
@@ -188,7 +188,7 @@ export default function WebAppSandbox({ spec }: { spec: SurfaceRecord }) {
                 <Icon name="close" />
               </button>
             </div>
-            <Frame title={title} code={code} onReport={setReport} className="min-h-0 w-full flex-1 border-0 bg-[#0d1016]" />
+            <Frame key={run} title={title} code={code} onReport={setReport} className="min-h-0 w-full max-w-full flex-1 border-0 bg-[#0d1016]" />
           </div>
         </Modal>
       ) : null}

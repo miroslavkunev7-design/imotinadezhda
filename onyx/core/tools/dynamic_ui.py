@@ -235,12 +235,19 @@ CSP = (
 # Без allow-forms браузърът спира и самото събитие „submit“, и Enter в поле не прави нищо. Пращането навън го спира form-action.
 SANDBOX = "allow-scripts allow-forms"
 # Грешките излизат навън само като текст. Паметта на браузъра е забранена в пясъчника, затова има заместител в паметта.
+# Външна връзка и нов прозорец се спират тук: сваленият файл няма рамката на Студиото.
 BRIDGE = (
     "<script>(function(){"
     "function tell(kind,text){parent.postMessage({onyx:kind,message:String(text).slice(0,400)},'*');}"
     "addEventListener('error',function(e){tell('app-error',e.message||'грешка в приложението');});"
     "addEventListener('unhandledrejection',function(e){tell('app-error',(e.reason&&e.reason.message)||e.reason||'грешка в приложението');});"
     "addEventListener('securitypolicyviolation',function(e){tell('app-blocked',e.effectiveDirective||'');});"
+    "window.open=function(){tell('app-blocked','open');return null;};"
+    "document.addEventListener('click',function(e){"
+    "var a=e.target&&e.target.closest?e.target.closest('a[href],area[href]'):null;if(!a)return;"
+    "var href=a.getAttribute('href')||'';"
+    "if(/^(?:https?:|\\/\\/|javascript:)/i.test(href)||(a.target&&a.target!=='_self')){e.preventDefault();tell('app-blocked','link');}"
+    "},true);"
     "function box(){var m={};return{getItem:function(k){return k in m?m[k]:null;},setItem:function(k,v){m[k]=String(v);},"
     "removeItem:function(k){delete m[k];},clear:function(){m={};},key:function(i){return Object.keys(m)[i]||null;},"
     "get length(){return Object.keys(m).length;}};}"
@@ -248,10 +255,32 @@ BRIDGE = (
     "Object.defineProperty(window,n,{value:box(),configurable:true});}});"
     "})();</script>"
 )
-_OUTSIDE = re.compile(r"\b(?:window|self|globalThis)\s*(?:\.\s*|\[\s*['\"])(?:parent|top|opener)\b", re.IGNORECASE)
+_OUTSIDE = re.compile(
+    r"(?:"
+    r"\b(?:window|self|globalThis|frames|this)\s*(?:\.\s*|\[\s*['\"])(?:parent|top|opener)\b"
+    r"|\b(?:parent|top|opener)\s*(?:\.|\[)"
+    r"|\bwindow\s*\.\s*open\s*\("
+    r"|(?<![\w.$])open\s*\("
+    r"|\b(?:document\s*\.\s*)?location\s*(?:\.\s*(?:href|assign|replace)\b|\s*=)"
+    r"|\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|Worker|SharedWorker|importScripts)\b"
+    r"|\bnavigator\s*\.\s*sendBeacon\b"
+    r"|\bimport\s*\("
+    r")",
+    re.IGNORECASE,
+)
 _CLOSING = re.compile(r"</(script|style)", re.IGNORECASE)
 _META_CSP = re.compile(r"<meta[^>]+http-equiv[^>]*>", re.IGNORECASE)
-_OUTSIDE_SOURCE = re.compile(r"""<(?:script|link|img|iframe)\b[^>]*?\b(?:src|href)\s*=\s*["']?(?:https?:)?//""", re.IGNORECASE)
+_OUTSIDE_SOURCE = re.compile(
+    r"""<(?:script|link|img|iframe|video|audio|source|object|embed|track|image|use|input)\b[^>]*?\b"""
+    r"""(?:src|href|data|poster|srcset|xlink:href)\s*=\s*["']?(?:https?:)?//""",
+    re.IGNORECASE,
+)
+_OUTSIDE_CSS = re.compile(r"@import|url\(\s*['\"]?(?:https?:)?//", re.IGNORECASE)
+_OUTSIDE_LINK = re.compile(
+    r"""\b(?:href|src|action|formaction|ping)\s*=\s*["']?\s*(?:javascript:|(?:https?:)?//)""",
+    re.IGNORECASE,
+)
+_HANDLER = re.compile(r"""\son\w+\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.IGNORECASE)
 
 
 def validate_web_app(payload: dict[str, Any]) -> dict[str, Any]:
@@ -265,10 +294,13 @@ def validate_web_app(payload: dict[str, Any]) -> dict[str, Any]:
         raise DynamicUIError("приложението е твърде голямо", WEB_APP_SHAPE)
     if _cut(markup):
         raise DynamicUIError("кодът е прекъснат преди края. Напиши го цял и по-кратко", WEB_APP_SHAPE)
-    scripts = js + "\n".join(re.findall(r"<script\b[^>]*>([\s\S]*?)</script", markup, re.IGNORECASE))
+    handlers = "\n".join(part for match in _HANDLER.findall(markup) for part in match if part)
+    scripts = "\n".join([js, handlers, *re.findall(r"<script\b[^>]*>([\s\S]*?)</script", markup, re.IGNORECASE)])
     if _OUTSIDE.search(scripts):
         raise DynamicUIError("приложението не може да излиза извън своята рамка", WEB_APP_SHAPE)
-    if _OUTSIDE_SOURCE.search(markup) or re.search(r"@import|url\(\s*['\"]?(?:https?:)?//", css, re.IGNORECASE):
+    # Политиката и base на модела се махат при сглобяването; проверката гледа това, което остава.
+    scanned = re.sub(r"<base\b[^>]*>", "", _META_CSP.sub("", markup), flags=re.IGNORECASE)
+    if _OUTSIDE_SOURCE.search(scanned) or _OUTSIDE_CSS.search(css) or _OUTSIDE_CSS.search(scanned) or _OUTSIDE_LINK.search(scanned):
         raise DynamicUIError("приложението не може да тегли нищо от интернет: стилът, скриптът и картинките са вътре в него", WEB_APP_SHAPE)
     title = need_title(payload, "Приложение")
     return {
@@ -303,7 +335,13 @@ def wrap_web_app(markup: str, css: str, js: str, title: str) -> str:
         attributes = opened[1] if opened else ""
         body = re.sub(r"</?(?:html|body)\b[^>]*>", "", rest[opened.end() :] if opened else rest, flags=re.IGNORECASE)
     head = re.sub(r"<title\b[^>]*>[\s\S]*?</title\s*>|<base\b[^>]*>", "", _META_CSP.sub("", head), flags=re.IGNORECASE)
-    style = "html,body{margin:0;font-family:system-ui,sans-serif;background:#0d1016;color:#e8ecf4}body{padding:12px}*{box-sizing:border-box}"
+    style = (
+        "html,body{margin:0;font-family:system-ui,sans-serif;background:#0d1016;color:#e8ecf4}"
+        "body{padding:12px}*{box-sizing:border-box}"
+        "img,video,svg,canvas,table,pre{max-width:100%}"
+        "input,button,select,textarea{font:inherit;max-width:100%;min-height:44px}"
+        "label{display:inline-block;margin:8px 8px 4px 0}"
+    )
     script = f"<script>{_CLOSING.sub(r'<\\/\1', js)}</script>" if js.strip() else ""
     return (
         f'<!DOCTYPE html><html lang="bg"><head><meta http-equiv="Content-Security-Policy" content="{CSP}"><meta charset="utf-8">'
