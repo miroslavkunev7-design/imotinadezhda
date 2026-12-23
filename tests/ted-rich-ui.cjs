@@ -215,6 +215,41 @@ assert.match(twoTone, /--gc-bg:#fffdf9/);
 assert.match(twoTone, /--gc-accent:#7a162b/);
 assert.match(twoTone, /data-gc-mode="light"/);
 
+const burgundyWhite = renderUiBlocks([{
+  type: "graphic_card",
+  id: "bordo-white",
+  theme: { bg: "#5c1022", surface: "#ffffff", accent: "#c9a227" },
+  sections: [
+    { type: "header", title: "План", subtitle: "етапи", eyebrow: "LIVE" },
+    { type: "stages", overall_label: "Общ LIVE прогрес", allow_add_stage: true, stages: [{ id: "s1", title: "Етап 1", subtasks: [{ id: "t1", title: "Готово", done: true }, { id: "t2", title: "Чака", done: false, files_enabled: true }] }] }
+  ]
+}]);
+assert.match(burgundyWhite, /--gc-bg:#5c1022/);
+assert.match(burgundyWhite, /--gc-surface:#ffffff/);
+assert.match(burgundyWhite, /--gc-bg-text:#ffffff|--gc-bg-text:#f5f5f7|--gc-bg-text:#fffdf9/);
+assert.match(burgundyWhite, /--gc-surface-text:#111827|--gc-surface-text:#1e1b18|--gc-surface-text:#000000/);
+assert.match(burgundyWhite, /data-gc-bg-mode="dark"/);
+assert.match(burgundyWhite, /data-gc-surface-mode="light"/);
+assert.match(burgundyWhite, /--gc-surface-done:#15803d/);
+assert.match(burgundyWhite, /--gc-surface-todo:#b45309/);
+assert.match(burgundyWhite, /Бордо и бяло/);
+assert.match(burgundyWhite, /Червено и бяло/);
+assert.match(src, /burgundy-white/);
+assert.match(src, /red-white/);
+assert.match(src, /gcPickText7/);
+assert.match(src, /--gc-bg-text/);
+assert.match(src, /--gc-surface-text/);
+
+const redOnly = renderUiBlocks([{ type: "graphic_card", id: "red-auto", variant: "kpi", value: "1", theme: { bg: "#8f1d2c" } }]);
+assert.match(redOnly, /--gc-bg:#8f1d2c/);
+assert.match(redOnly, /--gc-surface:#ffffff/);
+assert.match(redOnly, /--gc-bg-text:#ffffff|--gc-bg-text:#f5f5f7|--gc-bg-text:#fffdf9/);
+
+const presetRW = renderUiBlocks([{ type: "graphic_card", id: "rw", variant: "kpi", value: "1", theme: { preset: "red-white" } }]);
+assert.match(presetRW, /--gc-bg:#8f1d2c/);
+assert.match(presetRW, /--gc-surface:#ffffff/);
+assert.match(presetRW, /data-gc-preset="red-white"/);
+
 const ui = renderUiBlocks([
   { type: "table", columns: ["Град", "Цена"], rows: [["Шумен", "100000"]] },
   { type: "mermaid", code: "flowchart LR\nA-->B" },

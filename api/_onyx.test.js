@@ -581,9 +581,12 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27gc6/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1/); });
   const two = render([{ type: "graphic_card", id: "two-tone", theme: { bg: "#5c1022", surface: "#ffffff", text: "#ffffff" }, sections: [{ type: "header", title: "План", subtitle: "Етапи" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
   assert.match(two, /--gc-bg-text:#ffffff/); assert.match(two, /--gc-surface-text:#111827/);
+  assert.match(two, /--gc-bg-muted:#/); assert.match(two, /--gc-surface-muted:#/);
+  assert.match(two, /data-gc-bg-mode="dark"/); assert.match(two, /data-gc-surface-mode="light"/);
+  assert.match(two, /Бордо и бяло/); assert.match(two, /Червено и бяло/);
 });
 
 const WAV = { name: "glas.wav", mime: "audio/wav", data: Buffer.from("RIFF....WAVEfmt ").toString("base64") };
