@@ -3212,25 +3212,50 @@ function privateThread(root,ctx,thread,temporary) {
     if(v==='profile')return setup();
     if(v==='library')return library();
     if(v==='images'){library();el(dialog,'[data-filter="images"]')?.click();return}
-    if(v==='apps')return tgSettings(panel('Настройки'),context(),'apps');
+    if(v==='apps')return pluginsPage();
     if(v==='temp')return switchTo('temp',true);
     if(v==='new')return startThread(k,activeProject);
     if(v==='search'||v==='archive')return search(k,v==='archive');
     if(v==='projects')return projects(k);
-    if(v==='settings')return tgSettings(panel('Настройки'),context(),'general');
+    if(v==='settings')return settingsPage();
     if(v==='export')return exportFile(selected(k).threads.map(t=>asText(t,k)).join('\n\n──────────\n\n'),'Ted-'+k+'.txt');
     if(v==='options')return channel==='temp'?switchTo('chat'):options(k,current(k));
     if(v==='more')return win.classList.contains('tg-show-more')?closePanel():moreView();
+  }
+  async function pluginsPage(){
+    closePanel();
+    let page=el(win,'.nda-page');
+    if(!page){page=node(win,'div','nda-page');}
+    page.hidden=false;
+    page.innerHTML='<div class="nda-setnav"><button type="button" class="tg-row" data-back>← Назад към чата</button></div><div data-plug style="flex:1;overflow:auto"></div>';
+    el(page,'[data-back]').onclick=()=>{page.hidden=true;};
+    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt1');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
+    catch{toast('Плъгините не се заредиха.');}
+  }
+  async function settingsPage(){
+    closePanel();
+    let page=el(win,'.nda-page');
+    if(!page){page=node(win,'div','nda-page');}
+    page.hidden=false;
+    try{
+      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt1');
+      gpt.mountShell({win,token,prefs,savePrefs,closeChat:bridge.close,openTedTool,draft});
+      const side=el(win,'.nda-side [data-act="settings"]');
+      if(side)side.click();
+      else tgSettings(panel('Настройки'),context(),'general');
+    }catch{tgSettings(panel('Настройки'),context(),'general');}
   }
   function renderSide(){
     if(!side)return;
     const y=side.scrollTop;side.replaceChildren();
     const k=isDot()?'dot':'chat',data=selected(k);
     const h=node(side,'div','tg-side-head');
-    const brand=btn(h,null,'Тед',()=>open('home'),'tg-brand');brand.innerHTML='<img src="/mobile/crm/assets/logo-v2.png" alt="Имоти Надежда"><span>Тед</span>';
+    const brand=btn(h,null,'DeepShark · Тед',()=>open('home'),'tg-brand');brand.innerHTML='<span>DeepShark · Тед</span>';
+    btn(h,'search','Търсене',()=>open('search'));
     btn(h,'sidebar','Прибери менюто',()=>open('menu'));
     const tl=(ic,label,key)=>row(side,ic,label,()=>open(key),'',key);
-    tl('new','Нов чат','new');tl('search','Търсене','search');tl('temporary','Временен чат','temp');
+    tl('new','Нов чат','new');tl('branch','Плъгини','apps');tl('computer','Компютър','tedpc');tl('library','Карти / Планове','library');tl('tools','Научено','skills');
+    tl('search','Търсене','search');tl('temporary','Временен чат','temp');
     const dbtn=tl('activity',dot()?.profile?.name||'Dot','dot');dbtn.prepend(Object.assign(document.createElement('span'),{innerHTML:avatar(dot()?.profile)}));el(dbtn,'.tg-icon').remove();
     tl('clock','Ежедневни задачи','daily');
     if(isDot()){tl('task','Активност','activity');tl('queue','Фонова работа','queue');tl('computer','Моят компютър','computer');tl('branch','Плъгини','apps');tl('tools','Умения на Dot','skills');tl('lock','Лична памет','notes');tl('clock','По график','routines');tl('library','Хранилище','library');tl('user','Профил на Dot','profile')}
@@ -3296,7 +3321,9 @@ function privateThread(root,ctx,thread,temporary) {
     chooseInComposer(c);chooseInComposer(el(privateRoot,'.nda-c'));
     if(a){a.innerHTML=icon('plus');a.setAttribute('aria-label','Прикачи и използвай инструменти')}
     if(b){b.innerHTML=icon(bridge.busy?'stop':'send');b.setAttribute('aria-label',bridge.busy?'Спри':'Изпрати')}
-    if(ta&&skill===chatSkill)ta.placeholder='Попитай Тед…';
+    if(ta&&skill===chatSkill)ta.placeholder='Попитай Onyx 7.3...';
+    const has=!!(ta&&ta.value.trim());
+    const orb=el(c,'.dotcall'); if(b)b.hidden=!has&&!bridge.busy; if(orb)orb.hidden=has||bridge.busy;
   }
   let pendingFrame;
   function changed(){
@@ -3338,7 +3365,8 @@ function privateThread(root,ctx,thread,temporary) {
   }
   function init(){
     if(win.classList.contains('tg-app'))return;
-    win.classList.add('tg-app');
+    win.classList.add('tg-app','tg-full','nda-gpt');
+    if(!document.querySelector('link[href*="ted-chatgpt.css"]')){const gpt=document.createElement('link');gpt.rel='stylesheet';gpt.href='/mobile/ted-chatgpt.css?v=27chatgpt1';document.head.append(gpt);}
     side=node(win,'aside','tg-side');side.setAttribute('aria-label','История и проекти');
     shade=btn(win,null,'Скрий менюто',()=>drawer(false),'tg-shade');
     pane=node(win,'div','tg-pane');
@@ -3351,15 +3379,12 @@ function privateThread(root,ctx,thread,temporary) {
     btn(header,'activity','Активност',()=>open('activity'),'tg-btn','activity');
     btn(header,'options','Опции за чата',()=>open('options'),'tg-btn','options');
     btn(header,'expand','Цял екран',full,'tg-btn tg-expand');
-    btn(header,'x','Затвори Тед',()=>{closePanel();bridge.close()});
+    btn(header,'x','Към CRM',()=>{closePanel();bridge.close()});
     node(pane,'div','tg-trail');
     main=node(pane,'div','tg-main');
-    blank=node(main,'div','tg-empty');blank.innerHTML=avatar()+'<b>С какво да помогна?</b>';
-    const hour=Number(new Intl.DateTimeFormat('bg-BG',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Sofia'}).format(new Date()).match(/\d+/)?.[0]);
-    const greet=node(blank,'span','tg-hello',hour<5||hour>=18?'Добър вечер 👋':hour<12?'Добро утро 👋':'Добър ден 👋');
-    blank.insertBefore(greet,el(blank,'b'));
+    blank=node(main,'div','tg-empty');blank.innerHTML='<b>Откъде да започнем?</b>';
     const tips=node(blank,'div','tg-tips');
-    for(const [ic,label,query] of [['home','Намери имот за клиент','Потърси имот в '],['clock','Покажи огледите за днес','Какви огледи имам днес?'],['file','Подготви документ','Подготви документ за ']])
+    for(const [ic,label,query] of [['library','Интерактивна план-карта','/graphic-card '],['computer','Облачен компютър','Отвори облачния компютър'],['file','Правна проверка на имот','Направи правна проверка на имот']])
       row(tips,ic,label,()=>draft(query));
     main.append(list,foot);privateRoot=node(pane,'div','tg-private');privateRoot.hidden=true;
     bottom=node(pane,'nav','tg-bottom');bottom.setAttribute('aria-label','Меню на Тед');
@@ -3373,6 +3398,7 @@ function privateThread(root,ctx,thread,temporary) {
     // Keep an inner menu opened by a clicked command from closing on the same document click.
     cover.onclick=e=>e.stopPropagation();
     notice=node(win,'div','tg-notice');notice.hidden=true;notice.setAttribute('role','status');
+    foot.addEventListener('input',()=>syncFooter());
     new MutationObserver(()=>{
       size();
       if(win.hidden){

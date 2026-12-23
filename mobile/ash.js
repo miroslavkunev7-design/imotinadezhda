@@ -191,10 +191,11 @@
     ".ted-map a{color:#7a0f22;font-weight:700}.ted-chart svg{display:block;width:100%;height:auto;max-height:220px}" +
     "@media(max-width:430px){.ted-md-table,.ted-ui-table{font-size:12.5px}.ted-code pre{font-size:12px}.nda-m.a:has(.ted-ui),.nda-m.a:has(.ted-gc){max-width:100%}}" +
     /* graphic_card: теми чрез --gc-* на всяка карта, 390px без хоризонтален overflow */
-    ".ted-gc{--gc-bg:#0d0e11;--gc-surface:#16181d;--gc-accent:#22c55e;--gc-accent-2:#86efac;--gc-text:#f5f5f7;--gc-muted:rgba(255,255,255,.55);--gc-border:rgba(255,255,255,.10);--gc-on-accent:#0d0e11;--gc-btn-fg:#f5f5f7;--gc-file-fg:#f5f5f7;--gc-badge-bg:#1d3a28;--gc-badge-fg:#86efac;--gc-done:#4ade80;--gc-todo:#fbbf24;display:block;width:100%;max-width:100%;box-sizing:border-box;margin:8px 0;padding:16px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--gc-text) 7%,var(--gc-bg)),var(--gc-bg));color:var(--gc-text);border:2px solid var(--gc-border);box-shadow:0 12px 28px rgba(0,0,0,.28),inset 0 1px 0 color-mix(in srgb,#fff 16%,transparent);white-space:normal;overflow:hidden;font:500 14px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text','Roboto Condensed',Arial,sans-serif}" +
+    ".ted-gc{--gc-bg:#0d0e11;--gc-surface:#16181d;--gc-accent:#22c55e;--gc-accent-2:#86efac;--gc-text:#f5f5f7;--gc-bg-text:#ffffff;--gc-surface-text:#f5f5f7;--gc-muted:rgba(255,255,255,.55);--gc-border:rgba(255,255,255,.10);--gc-on-accent:#0d0e11;--gc-btn-fg:#f5f5f7;--gc-file-fg:#f5f5f7;--gc-badge-bg:#1d3a28;--gc-badge-fg:#86efac;--gc-done:#4ade80;--gc-todo:#fbbf24;display:block;width:100%;max-width:100%;box-sizing:border-box;margin:8px 0;padding:16px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--gc-bg-text) 7%,var(--gc-bg)),var(--gc-bg));color:var(--gc-bg-text);border:2px solid var(--gc-border);box-shadow:0 12px 28px rgba(0,0,0,.28),inset 0 1px 0 color-mix(in srgb,#fff 16%,transparent);white-space:normal;overflow:hidden;font:500 14px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text','Roboto Condensed',Arial,sans-serif}" +
     ".ted-gc *{box-sizing:border-box}.ted-ui .ted-gc button,.ted-gc button{cursor:pointer;border:0;border-radius:0;padding:0;background:transparent;color:inherit;font:inherit}" +
-    ".ted-gc h4,.ted-gc .ttl{margin:0 0 4px;font:800 17px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--gc-text)}" +
+    ".ted-gc h4,.ted-gc .ttl{margin:0 0 4px;font:800 17px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--gc-bg-text)}" +
     ".ted-gc .sub,.ted-gc .muted,.ted-gc .eye{color:var(--gc-muted);font-size:12.5px;font-weight:600}.ted-gc .eye{letter-spacing:.08em;text-transform:uppercase;font-weight:800;margin:0 0 10px}" +
+    ".ted-gc-stage,.ted-gc-tile,.ted-gc-cat,.ted-gc-catpanel,.ted-gc-hero,.ted-gc-hi,.ted-gc-group,.ted-gc-call,.ted-gc-theme-panel{color:var(--gc-surface-text)}.ted-gc-stage .ttl,.ted-gc-stage-h,.ted-gc-sub,.ted-gc-sub span,.ted-gc-row b,.ted-gc-table td,.ted-gc-status{color:var(--gc-surface-text)}" +
     ".ted-gc-sec{margin:0 0 14px}.ted-gc-sec:last-child{margin-bottom:0}" +
     ".ted-gc-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.ted-gc-badge{flex:none;padding:4px 9px;border-radius:999px;background:var(--gc-badge-bg);font-size:12px;font-weight:800;color:var(--gc-badge-fg)}" +
     ".ted-gc-kpi .hero,.ted-gc .hero{font:800 42px/1.05 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-.03em;margin:6px 0 12px;word-break:keep-all}" +
@@ -299,7 +300,7 @@
   }
   /* history: [{role:'user'|'assistant', text, files?}] -> {ok,text,actions,staff} */
   /* ---- настройки на чата (пазят се за този брокер в браузъра) ---- */
-  var PREF_KEY = "nd-ted-prefs", DEFP = { voice: "male", autoSpeak: "voice", style: "calm", model: "", n8nModel: "", onyxEffort: "pro", big: false, enterSend: true, showActions: true, dictAuto: true, keepHist: true };
+  var PREF_KEY = "nd-ted-prefs", DEFP = { voice: "male", autoSpeak: "voice", style: "calm", model: "", n8nModel: "", onyxEffort: "basic", theme: "light", big: false, enterSend: true, showActions: true, dictAuto: true, keepHist: true };
   var prefs = (function () { try { return Object.assign({}, DEFP, JSON.parse(localStorage.getItem(PREF_KEY) || "{}")); } catch (e) { return Object.assign({}, DEFP); } })();
   try { var oldM = localStorage.getItem("nd-ted-model"); if (oldM && !prefs.model) prefs.model = oldM; } catch (e) {}
   /* еднократно: в чата се избират само нашият Onyx и агентите от n8n. Старият избран модел отпада и отговаря Onyx (с една бележка под
@@ -335,7 +336,7 @@
   function isOnyx(id) { return /^onyx[ -]7\.3(\s*\([^)]*\))?$/i.test(String(id || "").trim()); }
   /* силата на Onyx 7.3 – четири нива; изборът се помни (prefs.onyxEffort) и тръгва със съобщението като "effort". Агентите в n8n нямат нива. */
   var LEVELS = [["basic", "Basic", "бързи отговори"], ["pro", "Pro", "за всеки ден"], ["ultra", "Ultra", "дълбок анализ и проверка"], ["ultracode", "UltraCode", "код, проверен преди да го видиш"]];
-  function levelOf(id) { return LEVELS.filter(function (l) { return l[0] === id; })[0] || LEVELS[1]; }
+  function levelOf(id) { return LEVELS.filter(function (l) { return l[0] === id; })[0] || LEVELS[0]; }
   function level() { return levelOf(prefs.onyxEffort)[0]; }
   function levelName() { return levelOf(prefs.onyxEffort)[1]; }
   function setLevel(id) {
@@ -343,7 +344,8 @@
     [].forEach.call(document.querySelectorAll(".nda-lv"), paintLevel);
   }
   function paintLevel(b) {
-    b.querySelector("b").textContent = levelName();
+    var chip = b.querySelector("b");
+    if (chip) chip.textContent = (isN8n() ? n8nModelName() : ONYX_NAME) + " · " + levelName();
     b.title = "Ниво на " + ONYX_NAME + ": " + levelName(); b.setAttribute("aria-label", b.title);
   }
   function closeLevels(focus) {
@@ -1502,7 +1504,6 @@
   function pickReadableText(bgHex, preferredHex) {
     var bg = gcHex6(bgHex) || "#000000", pref = gcHex6(preferredHex);
     if (pref && contrastRatio(pref, bg) >= 7) return pref;
-    if (pref && contrastRatio(pref, bg) >= 5.5) return pref;
     var dark = relLum(bg) < 0.45;
     var named = dark ? ["#ffffff", "#fffdf9"] : ["#111827", "#1e1b18"];
     var fallback = named.concat(["#ffffff", "#fffdf9", "#111827", "#1e1b18", "#000000"]);
@@ -1514,7 +1515,7 @@
       }
       return best;
     }
-    return bestOf(named, 5.5) || bestOf(fallback, 4.5) || bestOf(fallback, 0) || (dark ? "#ffffff" : "#111827");
+    return bestOf(named, 7) || bestOf(fallback, 7) || bestOf(fallback, 4.5) || bestOf(fallback, 0) || (dark ? "#ffffff" : "#111827");
   }
   function gcMix(a, b, t) {
     var A = hexToRgb(a), B = hexToRgb(b); if (!A || !B) return gcHex6(a) || gcHex6(b) || "#000000";
@@ -1544,20 +1545,29 @@
     var t = theme && typeof theme === "object" ? theme : {};
     var bg = gcHex6(t.bg) || "#0d0e11", surface = gcHex6(t.surface) || bg;
     var textPref = gcHex6(t.text), textPick, mutedPref;
-    if (textPref && gcMinContrast(textPref, bg, surface) >= 5.5) t.text = t.text;
+    var twoTone = /^(#5c1022|#8f1d2c)$/.test(bg) && surface === "#ffffff";
+    if (twoTone) {
+      t.bg_text = "#ffffff";
+      t.surface_text = "#111827";
+      t.text = "#111827";
+    } else if (textPref && gcMinContrast(textPref, bg, surface) >= 7) t.text = t.text;
     else {
       textPick = pickReadableText(surface, t.text);
-      if (contrastRatio(textPick, bg) < 5.5) {
+      if (contrastRatio(textPick, bg) < 7) {
         var alt = pickReadableText(bg, textPick);
         if (gcMinContrast(alt, bg, surface) > gcMinContrast(textPick, bg, surface)) textPick = alt;
       }
-      if (gcMinContrast(gcHex6(textPick) || textPick, bg, surface) < 5.5) {
+      if (gcMinContrast(gcHex6(textPick) || textPick, bg, surface) < 7) {
         textPick = gcMinContrast("#ffffff", bg, surface) >= gcMinContrast("#111827", bg, surface) ? "#ffffff" : "#111827";
       }
       t.text = textPick;
     }
     mutedPref = t.muted;
-    t.muted = gcEnsureMuted(surface, t.text, mutedPref);
+    t.muted = gcEnsureMuted(surface, t.surface_text || t.text, mutedPref);
+    t.bg_text = t.bg_text || (contrastRatio("#ffffff", bg) >= 7 ? "#ffffff" : pickReadableText(bg, t.text));
+    t.surface_text = t.surface_text || (contrastRatio(t.text, surface) >= 7 ? t.text : pickReadableText(surface, t.text));
+    if (contrastRatio(t.bg_text, bg) < 7) t.bg_text = pickReadableText(bg, t.bg_text);
+    if (contrastRatio(t.surface_text, surface) < 7) t.surface_text = pickReadableText(surface, t.surface_text);
     t.mode = relLum(surface) >= 0.45 ? "light" : "dark";
     t.on_accent = pickReadableText(gcHex6(t.accent) || "#22c55e", t.bg);
     t.btn_fg = pickReadableText(surface, t.text);
@@ -1613,7 +1623,7 @@
   }
   function gcThemeStyle(theme) {
     var t = gcResolveTheme(theme);
-    return "--gc-bg:" + t.bg + ";--gc-surface:" + t.surface + ";--gc-accent:" + t.accent + ";--gc-accent-2:" + t.accent_secondary + ";--gc-text:" + t.text + ";--gc-muted:" + t.muted + ";--gc-border:" + t.border + ";--gc-on-accent:" + t.on_accent + ";--gc-btn-fg:" + t.btn_fg + ";--gc-file-fg:" + t.file_fg + ";--gc-badge-bg:" + t.badge_bg + ";--gc-badge-fg:" + t.badge_fg + ";--gc-done:" + t.done + ";--gc-todo:" + t.todo;
+    return "--gc-bg:" + t.bg + ";--gc-surface:" + t.surface + ";--gc-accent:" + t.accent + ";--gc-accent-2:" + t.accent_secondary + ";--gc-text:" + t.text + ";--gc-bg-text:" + (t.bg_text || t.text) + ";--gc-surface-text:" + (t.surface_text || t.text) + ";--gc-muted:" + t.muted + ";--gc-border:" + t.border + ";--gc-on-accent:" + t.on_accent + ";--gc-btn-fg:" + t.btn_fg + ";--gc-file-fg:" + t.file_fg + ";--gc-badge-bg:" + t.badge_bg + ";--gc-badge-fg:" + t.badge_fg + ";--gc-done:" + t.done + ";--gc-todo:" + t.todo;
   }
   function gcThemeBar(theme) {
     var t = gcResolveTheme(theme), pick = gcHex6(t.accent) || "#22c55e";
@@ -1636,6 +1646,8 @@
     card.style.setProperty("--gc-accent", t.accent);
     card.style.setProperty("--gc-accent-2", t.accent_secondary);
     card.style.setProperty("--gc-text", t.text);
+    card.style.setProperty("--gc-bg-text", t.bg_text || t.text);
+    card.style.setProperty("--gc-surface-text", t.surface_text || t.text);
     card.style.setProperty("--gc-muted", t.muted);
     card.style.setProperty("--gc-border", t.border);
     card.style.setProperty("--gc-on-accent", t.on_accent);
@@ -2176,6 +2188,7 @@
     }
     if (s && s.intro0) { s.intro0(api); return; }
     if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", paintMsg(m)); });
+    if (!hist.length && win && win.classList.contains("nda-gpt")) return;
     loadHistory().then(function (rows) {
       if (!rows || !rows.length || !list) return;
       if (list.querySelector(".nda-m.u, .nda-m.a")) return;
@@ -2320,7 +2333,7 @@
     footer: function () {
       var cases = '<button type="button" class="nda-case-btn" aria-haspopup="listbox"></button><button type="button" class="nda-case-btn role" aria-haspopup="listbox" hidden></button>';
       var actions = inCrmPath() ? '<div class="nda-case ted-action-rail" role="group" aria-label="Действия на Тед"><button type="button" data-ted-property>'+TED_HOUSE+'Имоти</button><button type="button" data-ted-docs>'+TED_DOC+'Документи</button></div><div class="nda-case-pop" hidden></div><div class="ted-case-row">'+cases+'</div>' : '<div class="nda-case">'+cases+'<div class="nda-case-pop" hidden></div></div>';
-      return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка, PDF или аудио">' + I.clip + '</button><textarea rows="1" placeholder="Съобщение…" aria-label="Съобщение до Тед Асистент"></textarea><button type="button" class="dotcall" aria-label="Гласов разговор с DeepShark">' + I.wave + '</button><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="snd" aria-label="Изпрати">' + I.send + "</button></div>";
+      return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка, PDF или аудио">+</button><textarea rows="1" placeholder="Попитай Onyx 7.3..." aria-label="Съобщение до Тед Асистент"></textarea><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="dotcall" aria-label="Гласов разговор с DeepShark">' + I.wave + '</button><button type="button" class="snd" aria-label="Изпрати" hidden>↑</button></div>';
     },
     bind: function (api, el) {
       var ta = el.querySelector("textarea"), files = [], fl = el.querySelector(".nda-files"), busy = false, me = this;
@@ -2331,12 +2344,15 @@
       var lastTry = null;
       levelButton(el.querySelector(".nda-c"), !isN8n());
       var callBtn = el.querySelector(".dotcall"); if (callBtn) { callBtn.hidden = isN8n(); callBtn.onclick = function () { if (!isN8n()) openDotCall(); }; }
+      var taSync = function () { var has = !!(ta.value.trim() || files.length); var snd = el.querySelector(".snd"), orb = el.querySelector(".dotcall"); if (snd) snd.hidden = !has; if (orb) orb.hidden = has || isN8n(); };
+      ta.addEventListener("input", taSync); taSync();
       function showFiles() {
         fl.textContent = '';
         files.forEach(function(f,index){var item=document.createElement('div');item.className='ted-file';
           if(/^image\//.test(f.type)){var image=document.createElement('img');image.alt=f.name;var url=URL.createObjectURL(f);image.onload=image.onerror=function(){URL.revokeObjectURL(url);};image.src=url;item.appendChild(image);}
           var name=document.createElement('span');name.textContent=f.name;item.appendChild(name);var remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Премахни '+f.name);remove.onclick=function(){files.splice(index,1);showFiles();};item.appendChild(remove);fl.appendChild(item);
         });
+        taSync();
       }
       function stageProperty(text,attached){if(files.length+attached.length>(isN8n()?N8N_MAX_FILES:3))return false;ta.value=(ta.value?ta.value+'\n\n':'')+text;files=files.concat(attached);showFiles();ta.dispatchEvent(new Event('input'));ta.focus();return true;}
       var prop=el.querySelector('[data-ted-property]'),docs=el.querySelector('[data-ted-docs]');
@@ -2722,7 +2738,7 @@
   function setSkill(s) {
     if (deskBusy && desk) { desk.toast("Изчакай отговора или натисни „Спри“."); return; }
     skill = s; win.querySelector(".nda-skill span").textContent = skillLabel(s); list.innerHTML = "";
-    var tb = win.querySelector(".nda-t b"); if (tb) tb.textContent = "Тед Асистент";
+    var tb = win.querySelector(".nda-t b"); if (tb) tb.textContent = "Нов чат";
     foot.innerHTML = s.footer ? s.footer() : ""; s.intro(api); if (s.bind) s.bind(api, foot); if(desk)desk.changed();
   }
   function renderMenu() {
@@ -2873,12 +2889,13 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt1"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "Тед Асистент"); fab.title = "Тед Асистент";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
-    win = document.createElement("section"); win.className = "nda-win"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Тед Асистент");
-    win.innerHTML = '<header class="nda-h"><span class="nda-av"><img src="' + BOT + '" alt=""></span><div class="nda-t"><b>Тед Асистент</b><button type="button" class="nda-skill" aria-haspopup="listbox" aria-expanded="false"><span></span>' + I.chev + "</button></div>" +
+    win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Тед Асистент");
+    win.innerHTML = '<div class="nda-main"><header class="nda-h"><span class="nda-av"><img src="' + BOT + '" alt=""></span><div class="nda-t"><b>Нов чат</b><button type="button" class="nda-skill" aria-haspopup="listbox" aria-expanded="false"><span></span>' + I.chev + "</button></div>" +
       '<button type="button" class="nda-gear" aria-label="Настройки на чата" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
-      '<button type="button" class="nda-x" aria-label="Затвори">' + I.x + '</button><div class="nda-menu" role="listbox" hidden></div></header><div class="nda-list" aria-live="polite"></div><div class="nda-foot"></div><div class="nda-set" hidden></div>';
+      '<button type="button" class="nda-x" aria-label="Към CRM" title="Към CRM">' + I.x + '</button><div class="nda-menu" role="listbox" hidden></div></header><div class="nda-list" aria-live="polite"></div><div class="nda-foot"></div><div class="nda-set" hidden></div></div>';
     if(inCrmPath()) { win.classList.add('nd-lux');var lux=document.createElement('link');lux.rel='stylesheet';lux.href='/mobile/crm/ted-lux.css?v=4';lux.onload=fitChatViewport;document.head.appendChild(lux); }
     document.body.appendChild(fab); document.body.appendChild(win);
     list = win.querySelector(".nda-list"); menu = win.querySelector(".nda-menu"); foot = win.querySelector(".nda-foot"); if (inCrmPath()) setTimeout(function () { agentStats(); }, 1500);
@@ -2944,12 +2961,17 @@
       }
     }
     inboxStart();
+    import("/mobile/ted-chatgpt.mjs?v=27chatgpt1").then(function (gpt) {
+      gpt.mountShell({ win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
+      gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
+    }).catch(function () {});
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26gc5";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt1";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([import("/mobile/ted-desk.mjs?v=26gc2"),styled]).then(function(parts){
+      Promise.all([import("/mobile/ted-desk.mjs?v=27chatgpt1"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt1";document.head.appendChild(gptAgain);
         desk=parts[0].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,

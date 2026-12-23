@@ -1116,6 +1116,24 @@ module.exports = async (req, res) => {
     const pending = await require("./_approvals-store.js").listApprovals(token, tenantId, "pending").catch(() => ({ approvals: [] })), models = LLM.chatCatalog();
     return send(res, 200, { ok: true, models, ...(models.length ? {} : { onyx: { configured: false, message: ONYX.failure(new ONYX.OnyxError("not_configured"), { n8n: N8N.enabled() }).body.error } }), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL && N8N.enabled() ? true : null, n8n_models: N8N.list(), tenantId, role: tenant.role, keys: { openai: keys.openai || "off", anthropic: keys.anthropic || "off" }, pendingApprovals: pending.approvals || [], approvalTimeoutMs: require("../packages/shared/approvalMachine.js").DEFAULT_TIMEOUT_MS, runtime: RUNTIME.publicRuntimeConfig() });
   }
+  if (b.action === "site_chat_plugins" || b.action === "site_chat_plugins_connect" || b.action === "site_chat_plugins_disconnect" || b.action === "site_chat_plugins_permission") {
+    if (!tenant.staff) return send(res, 403, { ok: false, error: "Плъгините са само за служители." });
+    const op = b.action === "site_chat_plugins" ? "list" : b.action === "site_chat_plugins_connect" ? "connect" : b.action === "site_chat_plugins_disconnect" ? "disconnect" : "permission";
+    const payload = op === "list" ? null : {
+      plugin_id: String(b.plugin_id || b.id || "").slice(0, 80),
+      save_mode: b.save_mode === "once" ? "once" : "vault",
+      permission: ["ask", "allow_low_risk", "allow_all", "blocked"].includes(b.permission) ? b.permission : "ask",
+      fields: b.fields && typeof b.fields === "object" && !Array.isArray(b.fields) ? b.fields : undefined
+    };
+    try {
+      const got = await ONYX.siteChat(op, payload);
+      return send(res, 200, Object.assign({ ok: true }, got && typeof got === "object" ? got : { data: got }));
+    } catch (e) {
+      const failed = ONYX.failure(e, { n8n: false });
+      const missing = e && e.plugins === "missing";
+      return send(res, missing ? 200 : failed.status, { ok: false, fallback: missing, code: missing ? "plugins_missing" : failed.body.code, error: missing ? "Плъгините още не са на сървъра." : failed.body.error });
+    }
+  }
   if (b.action === "voice_token") {
     if (!tenant.staff) return send(res, 403, { ok: false, error: "Гласовият разговор е само за служители." });
     try {

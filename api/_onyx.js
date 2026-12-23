@@ -207,6 +207,42 @@ function livekitUrl(raw) {
     return u.origin + u.pathname.replace(/\/+$/, "");
   } catch (e) { return ""; }
 }
+/* Плъгини на сайта: същият адрес и Bearer ключ като /api/v1/chat/completions. Ключът не излиза към браузъра. */
+const SITE_CHAT = {
+  list: { method: "GET", path: "/api/site-chat/plugins" },
+  connect: { method: "POST", path: "/api/site-chat/plugins/connect" },
+  disconnect: { method: "POST", path: "/api/site-chat/plugins/disconnect" },
+  permission: { method: "POST", path: "/api/site-chat/plugins/permission" }
+};
+const SECRET_KEYS = /^(password|passwd|secret|token|api[_-]?key|authorization|credential|fernet|private[_-]?key)$/i;
+function scrubSecrets(value, depth) {
+  if (value == null || typeof value !== "object") return value;
+  if (depth > 8) return null;
+  if (Array.isArray(value)) return value.slice(0, 80).map((x) => scrubSecrets(x, depth + 1));
+  const out = {};
+  Object.keys(value).slice(0, 60).forEach((k) => {
+    if (SECRET_KEYS.test(k) || /password|secret|token|api_key/i.test(k) && !/masked|username/i.test(k)) return;
+    out[k] = scrubSecrets(value[k], depth + 1);
+  });
+  return out;
+}
+async function siteChat(op, body) {
+  const spec = SITE_CHAT[op];
+  if (!spec) throw new OnyxError("bad_request");
+  const payload = spec.method === "GET" ? null : JSON.stringify(body && typeof body === "object" ? body : {});
+  const r = await request(spec.method, spec.path, payload, "application/json", 15000);
+  if (r.status === 404 || r.status === 405) {
+    const e = new OnyxError("offline", "Плъгините на Onyx 7.3 още не са пуснати на сървъра.");
+    e.plugins = "missing";
+    throw e;
+  }
+  if (!r.ok) {
+    const err = r.json && r.json.error || {}, byStatus = { 401: "auth", 403: "auth", 422: "bad_request", 429: "busy", 504: "timeout" };
+    throw new OnyxError(HEAD[err.code] ? err.code : byStatus[r.status] || "offline", typeof err.message === "string" ? err.message.slice(0, 160) : "");
+  }
+  return scrubSecrets(r.json || {}, 0);
+}
+
 /* LiveKit токен от Onyx: POST, при 404/405 – GET. Ключът на сайта не излиза към браузъра. */
 async function voiceToken(o) {
   if (!ready()) throw new OnyxError("not_configured");
@@ -361,5 +397,5 @@ async function chat(opts) {
   return null;
 }
 
-module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, audioFiles, isAudio, livekitUrl };
+module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, siteChat, audioFiles, isAudio, livekitUrl };
 module.exports._test = { deps, base };

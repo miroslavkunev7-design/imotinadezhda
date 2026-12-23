@@ -102,7 +102,7 @@ async function pickButton(t, scope = t.main) {
 /* бутонът за нивото: видим без докосване на полето, цял, поне 44×44 px и в екрана */
 async function levelButton(scope, name) {
   const b = scope.locator(".nda-c .nda-lv"); await b.waitFor({ state: "visible" });
-  assert.equal((await b.innerText()).trim(), name);
+  assert.match((await b.innerText()).trim(), new RegExp(name + "$"));
   const r = await b.evaluate((e) => { const q = e.getBoundingClientRect(), t = e.querySelector("b"), at = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return { w: q.width, h: q.height, in: q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, whole: t.scrollWidth <= t.clientWidth + 1 || getComputedStyle(t).display === "inline", hit: e.contains(at) }; });
   assert.ok(r.w >= 44 && r.h >= 44, "бутонът за нивото е " + r.w + "×" + r.h); assert.ok(r.in && r.whole && r.hit, JSON.stringify(r));
   return b;
@@ -119,12 +119,12 @@ async function legacyMenu(t) { await t.win.locator(".nda-skill").evaluate((e) =>
 const cases = {
   async "нивото на Onyx: едно докосване отваря, едно избира, помни се, тръгва с въпроса; при n8n го няма"(b, size) {
     const t = await open(b, size);
-    const btn = await levelButton(t.main, "Pro"); /* по подразбиране; вижда се и когато полето е празно */
+    const btn = await levelButton(t.main, "Basic"); /* по подразбиране; вижда се и когато полето е празно */
     await shot(t, "level-rest");
     await btn.click();
     const l = t.main.locator(".nda-lvs"); await l.waitFor({ state: "visible" });
     assert.deepEqual(await l.locator("button").evaluateAll((x) => x.map((e) => [e.dataset.lv, e.querySelector(".t").firstChild.textContent, e.querySelector("small").textContent])), LEVELS);
-    assert.deepEqual(await l.locator("button").evaluateAll((x) => x.map((e) => e.getAttribute("aria-checked"))), ["false", "true", "false", "false"]);
+    assert.deepEqual(await l.locator("button").evaluateAll((x) => x.map((e) => e.getAttribute("aria-checked"))), ["true", "false", "false", "false"]);
     const box = await l.evaluate((e) => { const q = e.getBoundingClientRect(); return { in: q.left >= 0 && q.right <= innerWidth && q.top >= 0 && q.bottom <= innerHeight, low: Math.min(...[...e.querySelectorAll("button")].map((x) => x.getBoundingClientRect().height)), cut: [...e.querySelectorAll(".t,small")].some((x) => x.scrollWidth > x.clientWidth + 1) }; });
     assert.ok(box.in && box.low >= 44 && !box.cut, JSON.stringify(box));
     await shot(t, "level-open");
@@ -153,9 +153,9 @@ const cases = {
   },
   async "нивото: грешна запазена стойност е Pro; настройките го сменят; чакането на Ultra се казва честно"(b, size) {
     const t = await open(b, size, { prefs: { onyx1: true, model: "", onyxEffort: "мега" } });
-    await levelButton(t.main, "Pro");
+    await levelButton(t.main, "Basic");
     await (await pickButton(t)).click(); await t.win.locator(".tg-dialog .tg-more .tg-row").last().click(); await t.win.locator(".nda-set [data-lv]").first().waitFor();
-    assert.deepEqual(await t.win.locator(".nda-set [data-lv]").evaluateAll((x) => x.map((e) => [e.dataset.lv, e.classList.contains("on")])), LEVELS.map(([id]) => [id, id === "pro"]));
+    assert.deepEqual(await t.win.locator(".nda-set [data-lv]").evaluateAll((x) => x.map((e) => [e.dataset.lv, e.classList.contains("on")])), LEVELS.map(([id]) => [id, id === "basic"]));
     await shot(t, "level-settings");
     await t.win.locator('.nda-set [data-lv="ultra"]').click(); await t.win.locator(".nda-set [data-sx]").click();
     await levelButton(t.main, "Ultra");

@@ -29,6 +29,10 @@ async function fakeFetch(url, init) {
   const isText = typeof init.body === "string";
   const c = { url: String(url), path: u.pathname, method: init.method || "GET", body: isText && /^[[{]/.test(init.body) ? JSON.parse(init.body) : init.body, h, init }; calls.push(c);
   if (u.hostname === "onyx.example.test") {
+    if (u.pathname === "/api/site-chat/plugins" && c.method === "GET") return json({ plugins: [{ id: "gmail", name: "Gmail", subtitle: "Поща", connected: false, fields: [{ id: "email", type: "email" }, { id: "password", type: "password" }] }] });
+    if (u.pathname === "/api/site-chat/plugins/connect" && c.method === "POST") return json({ ok: true, saved_username_masked: "m•••@gmail.com", connected: true });
+    if (u.pathname === "/api/site-chat/plugins/disconnect" && c.method === "POST") return json({ ok: true, connected: false });
+    if (u.pathname === "/api/site-chat/plugins/permission" && c.method === "POST") return json({ ok: true, permission: c.body && c.body.permission });
     if (u.pathname === "/api/v1/voice/token") {
       if (voiceTokenMode === "missing") return json({ detail: "Not Found" }, 404);
       if (c.method === "GET" || c.method === "POST") return json({ token: "lk-test-token", url: "wss://onyx.example.test/livekit" });
@@ -577,7 +581,9 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=26gc5/); assert.doesNotMatch(h, /ash\.js\?v=26gc4/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  const two = render([{ type: "graphic_card", id: "two-tone", theme: { bg: "#5c1022", surface: "#ffffff", text: "#ffffff" }, sections: [{ type: "header", title: "План", subtitle: "Етапи" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
+  assert.match(two, /--gc-bg-text:#ffffff/); assert.match(two, /--gc-surface-text:#111827/);
 });
 
 const WAV = { name: "glas.wav", mime: "audio/wav", data: Buffer.from("RIFF....WAVEfmt ").toString("base64") };
@@ -676,6 +682,23 @@ test("voice_token: staff get a LiveKit token from Onyx; a missing VPS route is a
   const anon = await new Promise((resolve) => {
     const res = { headers: {}, statusCode: 0, setHeader(k, v) { this.headers[k] = v; }, end(s) { resolve({ status: this.statusCode, body: JSON.parse(s) }); } };
     ASSIST({ method: "POST", url: "/api/assistant", headers: { host: "imotinadezhda.bg" }, body: { action: "voice_token" } }, res);
+  });
+  assert.strictEqual(anon.status, 401);
+});
+
+test("site-chat plugins: staff list/connect go to Onyx with the site Bearer; secrets stay off the browser", async () => {
+  start();
+  const listed = await ask({ action: "site_chat_plugins" });
+  assert.strictEqual(listed.status, 200); assert.strictEqual(listed.body.ok, true);
+  assert.strictEqual(listed.body.plugins[0].id, "gmail");
+  assert.ok(calls.some((c) => c.path === "/api/site-chat/plugins" && c.h.authorization === "Bearer " + TOKEN));
+  const conn = await ask({ action: "site_chat_plugins_connect", plugin_id: "gmail", save_mode: "vault", permission: "ask", fields: { email: "miro@gmail.com", password: "secret-pass" } });
+  assert.strictEqual(conn.body.saved_username_masked, "m•••@gmail.com");
+  assert.ok(!JSON.stringify(conn.body).includes("secret-pass"));
+  assert.ok(!JSON.stringify(conn.body).includes(TOKEN));
+  const anon = await new Promise((resolve) => {
+    const res = { headers: {}, statusCode: 0, setHeader(k, v) { this.headers[k] = v; }, end(s) { resolve({ status: this.statusCode, body: JSON.parse(s) }); } };
+    ASSIST({ method: "POST", url: "/api/assistant", headers: { host: "imotinadezhda.bg" }, body: { action: "site_chat_plugins" } }, res);
   });
   assert.strictEqual(anon.status, 401);
 });
