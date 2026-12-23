@@ -1030,6 +1030,17 @@ def create_app(
         """The same road as the chat: permissions, approvals and the log. 202 means that the person still has to approve."""
         own, _private = agent_scope(agent_id or (str(body_agent) if body_agent else None))
         given = {key: value for key, value in args.items() if value not in (None, "")}
+        # Път извън проекта не е действие за одобрение: отказва се веднага, без да се пита човекът.
+        from core.tools.codex import refused_glob, refused_path
+
+        for key in ("path", "to"):
+            if why := refused_path(str(given.get(key) or "")):
+                raise HTTPException(status_code=400, detail=why)
+        for item in given.get("paths") or []:
+            if why := refused_path(str(item)):
+                raise HTTPException(status_code=400, detail=why)
+        if why := refused_glob(str(given.get("glob") or "")):
+            raise HTTPException(status_code=400, detail=why)
         result = await tools.run("codex", {"action": action, **given}, agent_id=own)
         if result.get("ok"):
             return {"ok": True, **(result.get("result") or {})}
