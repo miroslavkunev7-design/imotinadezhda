@@ -1281,14 +1281,14 @@ html.mini .cb{max-width:84%}
       var c=byId(sel);if(c&&document.visibilityState==='visible'&&+(c.data||{}).unread)markRead(c);
     });
   }
-  var rt=null,deb=null;
+  var rt=null,deb=null,liveOk=false,lastPoll=Date.now();
   function live(){
     try{
       rt=ND.sb().channel('nd-crm-chat')
         .on('postgres_changes',{event:'*',schema:'public',table:'nd_chats'},function(){clearTimeout(deb);deb=setTimeout(function(){loadChats().catch(function(){})},250)})
         .on('postgres_changes',{event:'INSERT',schema:'public',table:'nd_chat_msgs'},function(p){var m=p.new||{};if(m.chat_id===sel&&!msgs.some(function(x){return x.id===m.id})){msgs.push(m);
           renderDet()}})
-        .subscribe();
+        .subscribe(function(s){liveOk=s==='SUBSCRIBED'});
     }catch(x){}
   }
 
@@ -1326,7 +1326,7 @@ html.mini .cb{max-width:84%}
     });
     live();
   }).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
-  setInterval(function(){if(!document.hidden)loadChats().catch(function(){})},30000);
+  setInterval(function(){if(!document.hidden&&(!liveOk||Date.now()-lastPoll>180000)){lastPoll=Date.now();loadChats().catch(function(){})}},30000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden){loadChats().catch(function(){});if(sel)loadMsgs(sel).catch(function(){})}});
 })();
 </script>

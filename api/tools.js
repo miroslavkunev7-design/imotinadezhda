@@ -26664,6 +26664,8 @@ async function handler(req, res) {
     res.end(JSON.stringify(body2));
   };
   if (req.method === "OPTIONS") return send({}, 204);
+  /* снимки и обяви през кеш вместо направо от Supabase: /img/…, /data/listings.json (виж _public-cache.js) */
+  if (/[?&](img|pub)=/.test(req.url || "")) return require("./_public-cache.js")(req, res);
   /* Preserve exact request bytes for GitHub webhook HMAC before any JSON parse. */
   if (/[?&]action=(github_webhook|webhook_ingest|channel_inbound|slack_events|teams_events|email_inbound|sms_inbound|device_heartbeat|device_poll|device_result|device_pair)(?:&|$)/.test(req.url || "") && req.rawBody == null && req.readableEnded !== true) {
     const chunks = [];

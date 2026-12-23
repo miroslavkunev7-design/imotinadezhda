@@ -1119,6 +1119,18 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     setTimeout(function(){$('bm-close').focus({preventScroll:true})},60);
   }
   function dirty(){return draft&&(draft._file||draft.task||JSON.stringify(strip(draft))!==JSON.stringify(strip(cur)))}
+  /* портретът се показва в кръгче на всяка страница: файл от телефона (3–4 MB) се смалява до 1200 px преди качване */
+  function smallPhoto(file){
+    if(file.size<400*1024||!/^image\/(jpeg|png|webp)$/.test(file.type)||!window.createImageBitmap)return Promise.resolve(file);
+    return createImageBitmap(file,{imageOrientation:'from-image'}).then(function(bmp){
+      var k=Math.min(1,1200/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');
+      c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+      return new Promise(function(done){c.toBlob(function(b){
+        /* PNG остава PNG, за да не се загуби прозрачен фон */
+        done(b&&b.size<file.size?new File([b],file.name,{type:b.type}):file);
+      },file.type,.86)});
+    }).catch(function(){return file});
+  }
   function strip(o){var c=Object.assign({},o);delete c.photoURL;delete c._file;delete c.task;return c}
   function closeB(){
     bwin.classList.remove('show');bback.classList.remove('show');root.classList.remove('locked');
@@ -1181,7 +1193,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     var btn=this;if(btn.disabled)return;btn.disabled=true;btn.setAttribute('aria-busy','true');
     var saving=draft,task=saving.task,file=saving._file,b0=strip(saving),up=Promise.resolve();
     if(file){var path='brokers/'+encodeURIComponent(b0.id)+'/'+Date.now()+'-'+file.name.replace(/[^\w.\-]+/g,'_').slice(-50);
-      up=ND.upload(path,file).then(function(){return ND.fileUrls([path])}).then(function(m){if(!m[path])throw Error('Снимката не може да се отвори. Опитайте отново.');window.IMG=Object.assign(window.IMG||{},m);b0.photo=path;b0.thumb=path;})}
+      up=smallPhoto(file).then(function(f){return ND.upload(path,f)}).then(function(){return ND.photoUrls([path],800)}).then(function(m){if(!m[path])throw Error('Снимката не може да се отвори. Опитайте отново.');window.IMG=Object.assign(window.IMG||{},m);b0.photo=path;b0.thumb=path;})}
     up.then(function(){return ND.put('brokers',b0)}).then(function(saved){
       var i=brokers.findIndex(function(b){return b.id===saved.id});if(i>=0)brokers[i]=saved;
       if(draft===saving){cur=saved;draft=JSON.parse(JSON.stringify(saved));paint();clearPhotoPreview(saving)}
@@ -1224,7 +1236,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     profiles=r[1].filter(function(c){return c.id&&c.name});CLIENTS.length=0;r[1].forEach(function(c){if(c.name)CLIENTS.push(c.name)});
     brokers=r[0];
     var paths=brokers.map(function(b){return b.photo}).filter(function(p){return p&&/^brokers\//.test(p)});
-    return ND.fileUrls(paths).then(function(m){window.IMG=Object.assign(window.IMG||{},m)});
+    return ND.photoUrls(paths,800).then(function(m){window.IMG=Object.assign(window.IMG||{},m)});
   }).then(function(){
     brokers.forEach(function(b){if(!Array.isArray(b.perms))b.perms=[];if(!Array.isArray(b.restr))b.restr=[];if(!Array.isArray(b.clients))b.clients=[]});
     render();

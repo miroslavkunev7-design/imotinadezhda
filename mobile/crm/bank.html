@@ -181,7 +181,7 @@ useEffect(()=>{
       setPeople(names);const matches=names.filter(c=>c.name===QS.get('client'));
       if(!QS.get('client_id')&&matches.length===1)setCid(matches[0].id);
     }).catch(()=>{});
-    db.load('properties').then(rows=>{if(!current)return;
+    db.load('properties',{cols:'light'}).then(rows=>{if(!current)return;
       setHomes(rows.filter(p=>p.id&&(!lockedHome||p.id===BASE_PROP.id)).map(p=>({id:p.id,title:p.title,code:p.code,city:p.city,hood:p.hood,area:p.area,rooms:p.rooms,floor:p.floor,kind:p.kind,price:p.deal==='rent'?0:Number(p.price)||0,photo:p.id===BASE_PROP.id?BASE_PROP.photo:'',pics:p.pics||[],cover:p.cover||0})));
     }).catch(()=>{});
   }
@@ -191,7 +191,7 @@ useEffect(()=>{
   let live=true;setPhoto(0);setPhotos([]);
   if(!db||!db.fileUrl||!PROP.pics?.length)return;
   const paths=PROP.pics.slice(),cover=paths.splice(PROP.cover,1)[0];if(cover)paths.unshift(cover);
-  Promise.all(paths.map(p=>/^https?:/.test(p)?p:Promise.resolve(db.fileUrl(p)).catch(()=>''))).then(urls=>{if(live)setPhotos(urls.filter(Boolean))}).catch(()=>{});
+  Promise.all(paths.map(p=>/^https?:/.test(p)?p:Promise.resolve(db.photoUrl?db.photoUrl(p,1600):db.fileUrl(p)).catch(()=>''))).then(urls=>{if(live)setPhotos(urls.filter(Boolean))}).catch(()=>{});
   return ()=>{live=false}
 },[PROP]);
 const whoLabel=p=>p.name+(people.filter(c=>c.name===p.name).length>1?' · № '+(p.num||p.id):'');

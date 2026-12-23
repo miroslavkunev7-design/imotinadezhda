@@ -90,23 +90,28 @@ async function notifyMail(mailId, data) {
     actions: [{ action: "open", title: "Отвори пощата" }]
   });
 }
+/* Проверката върви на всеки 5 минути (планировчик) и от отворените страници. Базата връща само новите непрочетени писма,
+   без текста им; преди тук се теглеха 40 цели писма при всяка проверка. */
 async function tickMail(out) {
-  const rows = await q("nd_mail?select=id,data&limit=40").catch(() => []);
+  const since = new Date(Date.now() - 36 * 3600000).toISOString();
+  const rows = await q("nd_mail?select=id,from:data->>from,from_name:data->>from_name,subject:data->>subject,at:data->>at" +
+    "&data->>folder=eq.in&and=(or(data->>read.is.null,data->>read.eq.false),or(data->>notified.is.null,data->>notified.eq.false))" +
+    "&created_at=gte." + encodeURIComponent(since) + "&order=created_at.desc&limit=40").catch(() => []);
   const now = Date.now();
   out.mail = 0;
   for (const row of rows) {
-    const d = row.data || {};
-    if (d.folder !== "in" || d.read || d.notified) continue;
-    const at = Date.parse(d.at || "") || 0;
+    const at = Date.parse(row.at || "") || 0;
     if (at && now - at > 36 * 3600000) continue;
-    const r = await notifyMail(row.id, d).catch((e) => ({ ok: 0, error: e.message }));
+    const r = await notifyMail(row.id, row).catch((e) => ({ ok: 0, error: e.message }));
     if (!(r && r.ok)) continue;
-    d.notified = true;
-    await q("nd_mail?id=eq." + encodeURIComponent(row.id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ data: d }) }).catch(() => null);
+    /* записът е цял обект: взимаме актуалното писмо точно преди отметката, за да не се върне старо състояние */
+    const one = "nd_mail?id=eq." + encodeURIComponent(row.id);
+    const full = await q(one + "&select=data").catch(() => null);
+    if (full && full[0] && full[0].data) await q(one, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ data: Object.assign({}, full[0].data, { notified: true }) }) }).catch(() => null);
     out.mail++;
   }
 }
-async function brokerNames() { const rows = await q("nd_brokers?select=id,data"); const m = {}; rows.forEach((r) => { if (r.data && r.data.user_id) m[r.data.user_id] = r.data.name || ""; }); return m; }
+async function brokerNames() { const rows = await q("nd_brokers?select=user_id:data->>user_id,name:data->>name&data->>user_id=not.is.null"); const m = {}; rows.forEach((r) => { if (r.user_id) m[r.user_id] = r.name || ""; }); return m; }
 function eventText(ev) { const d = ev.data || {}; const kind = TYPE_BG[d.type] || "Събитие"; return { kind, title: d.title || kind, where: [d.client, d.prop, d.extra].filter(Boolean).join(" · ") }; }
 
 /* ---------- напомняния ---------- */
@@ -115,8 +120,8 @@ async function tick() {
   const now = Date.now(), out = { sent: [], escalated: [], checked: 0 };
   const days = [todayIn(0), todayIn(1)];
   const events = await q("nd_events?select=id,data,created_by,created_at&or=(data->>date.eq." + days[0] + ",data->>date.eq." + days[1] + ")");
-  const names = await brokerNames();
-  const existing = await q("nd_reminders?select=id,event_id,user_id,kind,sent_at,acked_at&event_id=in.(" + (events.map((e) => '"' + e.id + '"').join(",") || '""') + ")");
+  let known = null; const names = async (uid) => (known = known || (await brokerNames()))[uid];   /* имената се четат само когато има какво да се изпрати */
+  const existing = !events.length ? [] : await q("nd_reminders?select=id,event_id,user_id,kind,sent_at,acked_at&event_id=in.(" + events.map((e) => '"' + e.id + '"').join(",") + ")");
   const has = (eid, uid, kind) => existing.find((r) => r.event_id === eid && r.user_id === uid && r.kind === kind);
   for (const ev of events) {
     const d = ev.data || {}; if (!d.date || !d.from) continue;
@@ -127,7 +132,7 @@ async function tick() {
     const url = "/mobile/crm/crm-kalendar.html#" + encodeURIComponent(ev.id);
     /* нова задача, възложена от друг – веднага */
     if (d.assignee && d.assignee !== ev.created_by && !has(ev.id, who, "new") && now - new Date(ev.created_at).getTime() < 6 * 3600000 && diff > -600000) {
-      await remind(ev, who, "new", { title: "Нова задача от " + (names[ev.created_by] || "екипа") + ": " + t.kind, body: t.title + " · " + when + (t.where ? " · " + t.where : ""), url }, existing, out);
+      await remind(ev, who, "new", { title: "Нова задача от " + ((await names(ev.created_by)) || "екипа") + ": " + t.kind, body: t.title + " · " + when + (t.where ? " · " + t.where : ""), url }, existing, out);
     }
     if (diff <= 2 * 3600000 && diff > 60 * 60000 && !has(ev.id, who, "2h")) await remind(ev, who, "2h", { title: "След 2 часа: " + t.kind + " в " + fmtTime(start), body: t.title + (t.where ? " · " + t.where : ""), url }, existing, out);
     if (diff <= 60 * 60000 && diff > -15 * 60000 && !has(ev.id, who, "1h")) await remind(ev, who, "1h", { title: "След 1 час: " + t.kind + " в " + fmtTime(start), body: t.title + (t.where ? " · " + t.where : "") + " – натиснете „Потвърждавам“", url }, existing, out);
@@ -135,7 +140,7 @@ async function tick() {
     const r1 = has(ev.id, who, "1h");
     if (r1 && r1.sent_at && !r1.acked_at && !has(ev.id, who, "esc") && now - new Date(r1.sent_at).getTime() >= ESCALATE_MIN * 60000 && diff > -30 * 60000) {
       const others = (await staffIds()).filter((u) => u !== who);
-      const nm = names[who] || "Брокерът";
+      const nm = (await names(who)) || "Брокерът";
       /* задачите в календара са лични: на екипа отива само, че има непотвърдена задача – без вида, заглавието и мястото, и без линк към нея */
       const payload = { title: "⚠️ " + nm + " не потвърди задача в " + fmtTime(start), body: "Моля, свържете се с " + nm + ".", url: "/mobile/crm/crm-brokeri.html", tag: "esc-" + ev.id };
       const rid = id(); await q("nd_reminders", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ id: rid, event_id: ev.id, user_id: who, kind: "esc", due_at: start.toISOString(), sent_at: new Date().toISOString(), payload }) });

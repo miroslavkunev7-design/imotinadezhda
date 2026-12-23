@@ -525,12 +525,12 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
   });mets.forEach(function(b){b.textContent='…'});
   var numbers=new Intl.NumberFormat('fr-FR');
   function number(v){return numbers.format(v).replace(/[\u202f\u00a0]/g,' ')}
-  function part(k){return ND.load(k).catch(function(){return null})}
+  function part(k,cols){return ND.load(k,cols&&{cols:cols}).catch(function(){return null})}
   function metric(i,v){if(mets[i])mets[i].textContent=typeof v==='number'?number(v):v}
   var counts=window.NDGlobal&&window.NDGlobal.firstCounts;
   if(counts)delete window.NDGlobal.firstCounts;
   ND.ready().then(function(){
-    var properties=part('properties'),clients=part('clients'),activities=part('activities');
+    var properties=part('properties',['title','status','archived','price','log']),clients=part('clients',['name']),activities=part('activities');
     if(window.NDInquiries&&NDInquiries.useHomeActivities)NDInquiries.useHomeActivities(activities);
     properties.then(function(pr){metric(0,pr?pr.filter(function(p){return !p.archived&&['Архивиран','Продаден'].indexOf(p.status)<0}).length:'—')});
     clients.then(function(cl){metric(1,cl?cl.length:'—')});

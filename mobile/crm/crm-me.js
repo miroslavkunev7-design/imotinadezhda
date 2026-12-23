@@ -19,7 +19,7 @@
     if (!matches(card)) return;
     var p = card.photo || card.thumb;
     if (!p || /^avatar\.jpg$/.test(p)) return set(BLANK, card.name);
-    (/^brokers\//.test(p) ? ND.fileUrl(p) : Promise.resolve(/^https?:\/\//.test(p) ? p : "assets/" + p))
+    (/^brokers\//.test(p) ? ND.photoUrl(p, 400) : Promise.resolve(/^https?:\/\//.test(p) ? p : "assets/" + p))
       .then(function (u) { set(u || BLANK, card.name); }, function () { set(BLANK, card.name); });
   }
   function boot() {

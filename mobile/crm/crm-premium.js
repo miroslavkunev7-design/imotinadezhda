@@ -36,7 +36,7 @@
     if (!matches(card)) return;
     var path = card.photo || card.thumb;
     if (!path) return;
-    var task = /^brokers\//.test(path) ? ND.fileUrl(path) : Promise.resolve(/^https?:\/\//.test(path) ? path : 'assets/' + path);
+    var task = /^brokers\//.test(path) ? ND.photoUrl(path, 400) : Promise.resolve(/^https?:\/\//.test(path) ? path : 'assets/' + path);
     task.then(function (url) {
       if (!url) return;
       [].forEach.call(document.querySelectorAll('.avatar img'), function (image) { image.src = url; image.alt = card.name || 'Моят профил'; image.decoding = 'async'; });

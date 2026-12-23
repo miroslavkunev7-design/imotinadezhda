@@ -100,14 +100,16 @@ const MAILBOX = () => process.env.MAIL_FROM || "office@imotinadezhda.bg";
 const MAIL_T = SB_URL + "/rest/v1/nd_mail";
 const srH = () => ({ apikey: SR(), Authorization: "Bearer " + SR(), "Content-Type": "application/json" });
 async function mailRow(id) { const r = await fetch(MAIL_T + "?id=eq." + encodeURIComponent(id) + "&select=id,data", { headers: srH() }); const j = await r.json().catch(() => []); return Array.isArray(j) && j[0] ? j[0] : null; }
+const mailId = (rid) => "rs_" + String(rid).replace(/[^A-Za-z0-9-]/g, "");
+async function knownMail(ids) { const r = await fetch(MAIL_T + "?select=id&id=in.(" + ids.map((x) => '"' + x + '"').join(",") + ")", { headers: srH() }); const j = await r.json().catch(() => null); if (!r.ok || !Array.isArray(j)) throw new Error("Пощата не е достъпна (" + r.status + ")"); return new Set(j.map((x) => x.id)); }
 async function mailPut(id, data) { const r = await fetch(MAIL_T, { method: "POST", headers: Object.assign(srH(), { Prefer: "resolution=merge-duplicates" }), body: JSON.stringify({ id, data }) }); if (!r.ok) throw new Error("Пощата не се записа (" + r.status + "): " + (await r.text()).slice(0, 160)); }
 async function storePut(path, buf, mime) { const r = await fetch(SB_URL + "/storage/v1/object/nd-files/" + path.split("/").map(encodeURIComponent).join("/"), { method: "POST", headers: { apikey: SR(), Authorization: "Bearer " + SR(), "Content-Type": mime || "application/octet-stream", "x-upsert": "true" }, body: buf }); if (!r.ok) throw new Error("Файлът не се качи (" + r.status + ")"); return path; }
 const safeFile = (n) => String(n || "file").replace(/[\\/:*?"<>|#%\r\n]+/g, "_").slice(0, 120) || "file";
 const addrOf = (v) => { const m = String(v || "").match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/); return m ? { name: m[1].trim(), email: m[2].trim() } : { name: "", email: String(v || "").trim() }; };
 /* изтегля едно получено писмо от Resend и го записва (идемпотентно – вече записано не се тегли отново) */
 async function syncReceived(cfg, rid) {
-  const id = "rs_" + String(rid).replace(/[^A-Za-z0-9-]/g, "");
-  const old = await mailRow(id); if (old) return { id, fresh: false };
+  const id = mailId(rid);
+  if ((await knownMail([id])).has(id)) return { id, fresh: false };
   const e = await rs(cfg.pass, "/emails/receiving/" + encodeURIComponent(rid));
   const fromH = addrOf((e.headers && e.headers.from) || e.from);
   const atts = [];
@@ -137,7 +139,9 @@ async function syncReceived(cfg, rid) {
 }
 async function syncInbox(cfg) {
   const l = await rs(cfg.pass, "/emails/receiving?limit=50"); let n = 0;
-  for (const e of (l.data || [])) { try { if ((await syncReceived(cfg, e.id)).fresh) n++; } catch (x) { logErr("mail-sync", cfg, x); } }
+  /* кои вече са записани – само номерата, с една заявка (преди: 50 цели писма при всяка проверка) */
+  const list = l.data || [], known = list.length ? await knownMail(list.map((e) => mailId(e.id))) : new Set();
+  for (const e of list) { if (known.has(mailId(e.id))) continue; try { if ((await syncReceived(cfg, e.id)).fresh) n++; } catch (x) { logErr("mail-sync", cfg, x); } }
   return n;
 }
 const RESTRICTED = (e) => /restricted|only send|401/i.test(String(e && (e.code + " " + e.message)));

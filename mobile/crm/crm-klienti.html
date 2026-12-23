@@ -1197,7 +1197,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
   var bankBox=null;
   /* Банка от картата на клиента: взима избрания имот на клиента (от сделката или полето „prop“) – цената/заглавието са реални; офертата се записва при клиента заедно с имота */
   function clientProperty(c){
-    return ND.ready().then(function(){return Promise.all([ND.load('properties'),ND.load('deals')])}).then(function(r){
+    return ND.ready().then(function(){return Promise.all([ND.load('properties',{cols:'light'}),ND.load('deals')])}).then(function(r){
       var props=r[0]||[],deals=(r[1]||[]).filter(function(d){return d.client_id?d.client_id===c.id:(c.name&&d.client===c.name&&clients.filter(function(x){return x.name===c.name}).length===1)}).sort(function(a,b){return String(b.updated_at||'').localeCompare(String(a.updated_at||''))});
       var byId=function(id){return props.filter(function(p){return p.id===id})[0]};
       var byCode=function(t){var m=/P-\d+/i.exec(t||'');if(!m)return null;return props.filter(function(p){return String(p.code||'').toUpperCase()===m[0].toUpperCase()})[0]||null};
@@ -1211,7 +1211,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     clientProperty(c).then(function(pr){
       var params={client_id:c.id,client:name||'',price:c.budget&&c.cat!=='rent'?c.budget:'',city:c.city||'',ref:c.id?'client:'+c.id:''};
       if(pr){var cov=(pr.pics&&pr.pics.length)?pr.pics[pr.cover||0]||pr.pics[0]:'';Object.assign(params,{prop_id:pr.id,price:pr.deal==='rent'?'':(pr.price||params.price),city:pr.city||c.city||'',hood:pr.hood||'',title:pr.title||'',code:pr.code||'',area:pr.area||'',rooms:pr.rooms||'',floor:pr.floor||''});
-        var ready=cov?ND.fileUrl(cov).then(function(u){params.photo=u||'';}).catch(function(){}):Promise.resolve();
+        var ready=cov?ND.photoUrl(cov,800).then(function(u){params.photo=u||'';}).catch(function(){}):Promise.resolve();
       }else ready=Promise.resolve();
       ready.then(function(){
         if(win.hidden||win.dataset.id!==String(c.id))return;

@@ -170,13 +170,13 @@
       try { if (window.NDInquiries && NDInquiries.chatBadge) NDInquiries.chatBadge(tot); } catch (x) {}
     });
   }
-  var deb = null;
+  var deb = null, liveOk = false, lastLoad = Date.now();
   D.ready().then(function () {
     load();
     try {
-      D.sb().channel("nd-chatheads").on("postgres_changes", { event: "*", schema: "public", table: "nd_chats" }, function () { clearTimeout(deb); deb = setTimeout(load, 300); }).subscribe();
+      D.sb().channel("nd-chatheads").on("postgres_changes", { event: "*", schema: "public", table: "nd_chats" }, function () { clearTimeout(deb); deb = setTimeout(load, 300); }).subscribe(function (s) { liveOk = s === "SUBSCRIBED"; });
     } catch (x) {}
-    setInterval(function () { if (!document.hidden) load(); }, 45000);
+    setInterval(function () { if (!document.hidden && (!liveOk || Date.now() - lastLoad > 240000)) { lastLoad = Date.now(); load(); } }, 60000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
   }).catch(function () {});
 })();

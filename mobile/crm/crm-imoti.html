@@ -895,7 +895,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
   var money=function(n){return amountFormat.format(n).replace(/ | /g,' ')};
 
   // Подписите са само в паметта на текущата страница. Няма запис на адресите в браузърното хранилище.
-  var mediaExpiry=new Map(),pendingMedia=new Map(),mediaQueue=[],activeBatches=0;
+  var mediaExpiry=new Map(),pendingMedia=new Map(),viaStore=new Set(),mediaQueue=[],activeBatches=0;
   function missingMedia(path){return path&&!directURL(path)&&!img(path)}
   function ensureMedia(paths){
     var work=[];
@@ -918,7 +918,11 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
   function signBatch(jobs){
     activeBatches++;
     var paths=jobs.map(function(j){return j.path});
-    function read(keys){return Promise.resolve().then(function(){return ND.fileUrls(keys)}).catch(function(){return {}})}
+    function read(keys){return Promise.resolve().then(function(){
+      /* повторен опит след грешка минава направо през хранилището */
+      var direct=keys.filter(function(p){return viaStore.has(p)}),rest=keys.filter(function(p){return !viaStore.has(p)});
+      return Promise.all([direct.length?ND.fileUrls(direct):{},rest.length?ND.photoUrls(rest):{}]).then(function(r){return Object.assign({},r[0],r[1])});
+    }).catch(function(){return {}})}
     function apply(map){
       var missing=[];
       jobs.forEach(function(j){
@@ -927,7 +931,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
         if(!directURL(url||'')){missing.push(j.path);return}
         window.IMG=window.IMG||{};
         window.IMG[j.path]=url;
-        mediaExpiry.set(j.path,Date.now()+53*60*1000);
+        mediaExpiry.set(j.path,Date.now()+(/^\/img\//.test(url)?23*60:53)*60*1000);
         pendingMedia.delete(j.path);j.done();
       });
       return missing;
@@ -941,6 +945,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
   }
   function renewMedia(path,url){
     if(directURL(path))return Promise.resolve();
+    viaStore.add(path);
     if(window.IMG&&window.IMG[path]===url)mediaExpiry.set(path,0);
     return ensureMedia([path]);
   }
@@ -948,7 +953,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
     var path=el.dataset.cover;
     function put(retried){
       if(!el.isConnected)return;
-      var url=img(path);
+      var url=img(path),small=ND.photoSize(url,800);
       function fallback(){
         el.hidden=true;el.parentNode.classList.add('no-photo');
         el.parentNode.dataset.unavailable='1';
@@ -957,11 +962,11 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
       el.hidden=false;el.parentNode.classList.remove('no-photo');
       delete el.parentNode.dataset.unavailable;
       el.onerror=function(){
-        if(!el.isConnected||el.getAttribute('src')!==url)return;
+        if(!el.isConnected||el.getAttribute('src')!==small)return;
         if(!retried&&!directURL(path))renewMedia(path,url).then(function(){put(true)});
         else fallback();
       };
-      el.src=url;
+      el.src=small;
     }
     if(!missingMedia(path))put(false);else ensureMedia([path]).then(function(){put(false)});
   }
@@ -992,7 +997,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
       pwin.querySelectorAll('#pm-thumbs [data-i],#pm-panels .pics [data-i]').forEach(function(b){
         var item=det[p.id].gallery[b.dataset.i],url=item&&img(item.path);
         if(!item||item.video||!url||b.querySelector('img'))return;
-        var photo=new Image();photo.alt='';photo.loading='lazy';photo.decoding='async';photo.src=url;
+        var photo=new Image();photo.alt='';photo.loading='lazy';photo.decoding='async';photo.src=ND.photoSize(url,400);
         b.replaceChildren(photo);
       });
       if($('pm-img').hidden&&$('pm-watch').hidden){
@@ -1295,7 +1300,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
   function mediaButton(item,i,small){
     var label=item.video?item.name:'Снимка '+(i+1),url=img(item.path);
     return '<button type="button" class="'+(small?'lx-th ':'')+(item.video?'pm-play':'')+'" data-i="'+i+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+
-      (item.video?'▶':url?'<img loading="lazy" decoding="async" src="'+esc(url)+'" alt="">':ic('image'))+'</button>';
+      (item.video?'▶':url?'<img loading="lazy" decoding="async" src="'+esc(ND.photoSize(url,400))+'" alt="">':ic('image'))+'</button>';
   }
   function markPhoto(){
     var rail=$('pm-thumbs');

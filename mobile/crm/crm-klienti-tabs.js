@@ -403,7 +403,7 @@
           fld({ id: "w-notes", label: "Бележки", icon: "file-text", value: c.ownerNotes, type: "ta", wide: true }), { lw: 160 });
     }
     U.open({ title: "Собственик – " + c.name, icon: "user-round", photo: "nd/ph13.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запази",
-      ready: function (x) { ctx = x; D.load("properties").then(function (l) { props = l; x.rerender(form()); }).catch(function () { x.rerender(form()); }); },
+      ready: function (x) { ctx = x; D.load("properties", { cols: "light" }).then(function (l) { props = l; x.rerender(form()); }).catch(function () { x.rerender(form()); }); },
       ready2: function () { var a = ctx.q("w-price"), b = ctx.q("w-paid"), d = ctx.q("w-due"); [a, b].forEach(function (e) { if (e) e.addEventListener("input", function () { d.textContent = due({ ownerPrice: ctx.num("w-price"), ownerPaid: ctx.num("w-paid") }); }); }); },
       onSave: function (g) {
         var n = function (id) { var v = g(id).replace(/\s/g, "").replace(",", "."); return v === "" ? null : Number(v); };

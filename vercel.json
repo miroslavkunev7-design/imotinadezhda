@@ -128,6 +128,14 @@
       "destination": "/api/tools?file=:file"
     },
     {
+      "source": "/img/:path*",
+      "destination": "/api/tools?img=:path*"
+    },
+    {
+      "source": "/data/listings.json",
+      "destination": "/api/tools?pub=listings"
+    },
+    {
       "source": "/plan/:scope/:id",
       "destination": "/api/tools?plan=:scope/:id"
     },

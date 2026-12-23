@@ -89,7 +89,7 @@
     U.open({
       inline: opts.inline || null, _tab: !!(opts.inline && opts.prop_id),
       title: "Сделки", icon: "handshake", photo: "nd/ph11.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true, required: ["s-title"],
-      ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("deals"), D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("brokers").catch(function () { return []; })]); }).then(function (r) { list = r[0]; clients = r[1]; props = r[2] || []; brokers = r[3] || [];
+      ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("deals"), D.load("clients"), D.load("properties", { cols: "light" }).catch(function () { return []; }), D.load("brokers").catch(function () { return []; })]); }).then(function (r) { list = r[0]; clients = r[1]; props = r[2] || []; brokers = r[3] || [];
         if (opts.prop_id) selectedProperty = props.find(function (p) { return p.id === opts.prop_id; }) || null;
         x.rerender(form());
         var target=location.hash.slice(1);
@@ -215,7 +215,7 @@
     }
     U.open({
       title: "Файлове", icon: "file-text", photo: "nd/ph06.jpg", focus: false, html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Качи", keepOpen: true,
-      ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("documents"), D.load("properties")]); }).then(function (r) { docs = r[0]; props = r[1]; x.rerender(form()); }); },
+      ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("documents"), D.load("properties", { cols: ["code", "title", "docs", "city"] })]); }).then(function (r) { docs = r[0]; props = r[1]; x.rerender(form()); }); },
       ready2: bind,
       validate: function () { var f = ctx.q("d-file"); if (!f || !f.files.length) return "Изберете файл за качване."; },
       onSave: function (g) {
@@ -244,7 +244,7 @@
       title: "Отчети", icon: "chart", photo: "nd/ph18.jpg", html: '<div class="wide ndempty" role="status">Изчисляване…</div>', noSave: true,
       ready: function (x) {
         function load() {
-          D.ready().then(function () { return Promise.all([D.load("clients"), D.load("properties"), D.load("deals"), D.load("events"), D.load("activities")]); }).then(function (r) {
+          D.ready().then(function () { return Promise.all([D.load("clients", { cols: ["cat"] }), D.load("properties", { cols: ["status"] }), D.load("deals"), D.load("events", { cols: ["date"] }), D.load("activities", { cols: ["at"] })]); }).then(function (r) {
             if (!x.isCurrent()) return;
             var cl = r[0], pr = r[1], dl = r[2], ev = r[3], ac = r[4];
             var now = new Date(), m0 = period+"-01", today = iso(now);
@@ -358,7 +358,7 @@
         inp.oninput = function () { out.innerHTML = results(inp.value); };
         out.onclick = function (e) { var g = e.target.closest("[data-go]"); if (g) { U.close(); go(g.getAttribute("data-go")); } };
         setTimeout(function () { if (x.isCurrent() && !matchMedia('(pointer:coarse)').matches) inp.focus(); }, 120);
-        D.ready().then(function () { return Promise.all([D.load("clients"), D.load("properties"), D.load("companies"), D.load("brokers")]); }).then(function (r) { if (!x.isCurrent()) return; data = r; out.innerHTML = results(inp.value); }).catch(function () { if (x.isCurrent()) out.textContent = "Търсенето не се зареди. Опитайте отново."; });
+        D.ready().then(function () { return Promise.all([D.load("clients", { cols: ["name", "phone", "email", "city", "hood"] }), D.load("properties", { cols: ["code", "title", "city", "hood", "client", "price"] }), D.load("companies"), D.load("brokers")]); }).then(function (r) { if (!x.isCurrent()) return; data = r; out.innerHTML = results(inp.value); }).catch(function () { if (x.isCurrent()) out.textContent = "Търсенето не се зареди. Опитайте отново."; });
       }
     });
   }
@@ -521,7 +521,12 @@
   var initialCounts=overviewPage ? D.ready().then(function(){
     return Promise.all(["events","deals"].map(function(k){return D.load(k).catch(function(){return null;});}));
   }) : new Promise(function(resolve){setTimeout(resolve,450);}).then(function(){
-    return D.ready().then(function(){return Promise.all([D.load("events"),D.load("deals")]);});
+    /* броячът гледа само следващите 7 дни – не целия календар */
+    var from=iso(),to=iso(new Date(Date.now()+7*864e5));
+    return D.ready().then(function(){return Promise.all([
+      D.load("events",{cols:["date","from"],where:function(q){return q.gte("data->>date",from).lte("data->>date",to);}}),
+      D.load("deals",{cols:["deadline","stage"],where:function(q){return q.lte("data->>deadline",to);}})
+    ]);});
   });
   if(overviewPage) window.NDGlobal.firstCounts=initialCounts;
   initialCounts.then(function(r){

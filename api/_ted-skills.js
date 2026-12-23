@@ -941,9 +941,9 @@ const tools = {
     description: "Пощата в CRM (входящи и изпратени писма): от кого, тема, дата, прочетено ли е, прикачени файлове. Филтри: folder (in|sent), unread (само непрочетени), text (търсене в тема/подател/текст), limit.",
     input: schema({ folder: S("string", { enum: ["in", "sent"] }), unread: S("boolean"), text: S("string", { max: 120 }), limit: S("number", { min: 1, max: 50, default: 20 }) }),
     run: async (ctx, i) => {
-      const { data, error } = await ctx.sb.from("nd_mail").select("id,data,created_at").order("created_at", { ascending: false }).limit(500); if (error) throw new ToolError(error.message);
+      const { data, error } = await ctx.sb.from("nd_mail").select("id,created_at,folder:data->folder,read:data->read,subject:data->subject,from:data->from,from_name:data->from_name,to:data->to,at:data->at,attachments:data->attachments,text:data->text").order("created_at", { ascending: false }).limit(500); if (error) throw new ToolError(error.message);
       const q = (i.text || "").toLocaleLowerCase("bg");
-      const all = (data || []).map((r) => Object.assign({ id: r.id, created_at: r.created_at }, r.data || {}))
+      const all = (data || [])
         .filter((m) => (!i.folder || (m.folder || "in") === i.folder) && (!i.unread || !m.read) && (!q || [m.subject, m.from, m.from_name, m.to, m.text].join(" ").toLocaleLowerCase("bg").includes(q)));
       return { count: all.length, unread: all.filter((m) => !m.read && (m.folder || "in") === "in").length,
         mails: all.slice(0, i.limit || 20).map((m) => ({ id: m.id, folder: m.folder || "in", from: m.from_name ? m.from_name + " <" + m.from + ">" : m.from || null, to: m.to || null, subject: m.subject || "(без тема)", at: m.at || m.created_at, read: !!m.read, attachments: Array.isArray(m.attachments) ? m.attachments.length : 0, preview: String(m.text || "").replace(/\s+/g, " ").slice(0, 160) })) };

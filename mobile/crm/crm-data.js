@@ -11,6 +11,16 @@
     companies: "nd_companies", deals: "nd_deals", activities: "nd_activities", documents: "nd_documents", leads: "nd_leads", collected: "nd_collected", prefs: "nd_prefs", inquiries: "nd_inquiries", rentals: "nd_rentals", mail: "nd_mail", chats: "nd_chats", chatmsgs: "nd_chat_msgs", contracts: "nd_contracts"
   };
   var sb = null, session = null, readyP = null, snap = {};
+  /* Леки списъци: само нужните полета, за да не се тегли излишно от базата. ND.load(вид, {cols: "light"}) или {cols: [полета]}.
+     За имотите това е всичко без личното описание (близо половината обем), дневника и служебните отпечатъци.
+     Лек запис е само за четене: ND.put го отказва, защото би изтрил липсващите полета. */
+  var LIGHT = {
+    properties: ("num code title type deal status stage archived price ownerPrice commission area rooms beds baths terraces floor build year expo heat parking elevator act cond features desc " +
+      "region city place hood address pics cover videos docs docRows tour portals fb keys exclusive freeFrom broker broker_id user_id broker_user_id client client_id owner_id ownerPhone ownerEmail ownerContact ownerEgn ownerIdNo ownerIdDate ownerIdIssuer " +
+      "ownerAddr ownerShare ownerComm ownerPaid ownerNotes coOwners contractDate contractUntil docSituation source kind").split(" ")
+  };
+  /* снимките на имоти и брокери минават през /img (кеш във Vercel и в браузъра) */
+  var PHOTO = /^(?:properties\/[^\/]+\/photos\/|brokers\/).+\.(?:jpe?g|png|webp|avif|gif)$/i, photoMemo = {};
 
   function lib() {
     if (window.supabase && window.supabase.createClient) return Promise.resolve();
@@ -342,21 +352,43 @@
     },
     /* rows -> page objects ({...data, id}) */
     load: function (kind, opts) {
-      var q = client().from(TABLE[kind]).select("id,data,created_at,updated_at").order("created_at", { ascending: true }).limit(5000);
-      if (opts && opts.client_id) q = q.eq("client_id", opts.client_id);
+      opts = opts || {};
+      var cols = opts.cols === "light" ? LIGHT[kind] : opts.cols;
+      var q = client().from(TABLE[kind]).select(cols ? "id,created_at,updated_at," + cols.map(function (k) { return k + ":data->" + k; }).join(",") : "id,data,created_at,updated_at")
+        .order("created_at", { ascending: !opts.newest }).limit(opts.newest || 5000);
+      if (opts.client_id) q = q.eq("client_id", opts.client_id);
+      if (opts.where) q = opts.where(q);
       return q.then(function (r) {
         if (r.error) throw r.error;
         var list = r.data.map(function (row) {
-          var o = Object.assign({}, row.data, { id: row.id });
+          var o;
+          if (cols) { o = { _light: true }; cols.forEach(function (k) { if (row[k] != null) o[k] = row[k]; }); o.id = row.id; }
+          else o = Object.assign({}, row.data, { id: row.id });
           o._created = row.created_at; o._updated = row.updated_at;
           return o;
         });
-        snap[kind] = {};
-        list.forEach(function (o) { snap[kind][o.id] = clean(o); });
+        /* само пълният списък е основа за ND.sync; частичен би изглеждал като изтрити записи */
+        if (!cols && !opts.where && !opts.newest) {
+          snap[kind] = {};
+          list.forEach(function (o) { snap[kind][o.id] = clean(o); });
+        }
         return list;
       });
     },
+    /* един цял запис */
+    one: function (kind, id) {
+      return client().from(TABLE[kind]).select("id,data,created_at,updated_at").eq("id", String(id)).maybeSingle().then(function (r) {
+        if (r.error) throw r.error; if (!r.data) return null;
+        return Object.assign({}, r.data.data, { id: r.data.id, _created: r.data.created_at, _updated: r.data.updated_at });
+      });
+    },
+    /* само броят записи, без самите тях */
+    count: function (kind, where) {
+      var q = client().from(TABLE[kind]).select("id", { count: "exact", head: true });
+      return (where ? where(q) : q).then(function (r) { if (r.error) throw r.error; return r.count || 0; });
+    },
     put: function (kind, obj) {
+      if (obj && obj._light) { say("Не е записано: отворете записа отново."); return Promise.reject(new Error("Непълен запис (" + kind + ")")); }
       var data = JSON.parse(clean(obj));
       var row = { data: data };
       if (obj.id) row.id = String(obj.id);
@@ -406,6 +438,28 @@
         return m;
       });
     },
+    /* снимки за показване: постоянен адрес през /img, който браузърът пази. За сваляне и външни услуги остава fileUrl/fileUrls. */
+    photoUrls: function (paths, width) {
+      var list = (paths || []).filter(function (p, i, a) { return p && a.indexOf(p) === i; }), now = Date.now();
+      var ask = list.filter(function (p) { return PHOTO.test(p) && !(photoMemo[p] && photoMemo[p].till > now); });
+      if (ask.length) {
+        var job = ND.token().then(function (t) {
+          return fetch("/api/tools?img=sign", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ paths: ask }) });
+        }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) { return (j && j.urls) || {}; }).catch(function () { return {}; });
+        ask.forEach(function (p) {
+          var e = photoMemo[p] = { till: now + 864e5 };
+          e.url = job.then(function (m) { if (!m[p] && photoMemo[p] === e) delete photoMemo[p]; return m[p] || null; });
+        });
+      }
+      return Promise.all(list.map(function (p) { return photoMemo[p] ? photoMemo[p].url : null; })).then(function (urls) {
+        var out = {}, rest = [];
+        list.forEach(function (p, i) { if (urls[i]) out[p] = ND.photoSize(urls[i], width); else rest.push(p); });
+        return rest.length ? ND.fileUrls(rest).then(function (m) { return Object.assign(out, m); }) : out;
+      });
+    },
+    photoUrl: function (path, width) { return ND.photoUrls([path], width).then(function (m) { return m[path] || null; }); },
+    /* 400 | 800 | 1600 – друг размер на същата снимка; чужд адрес се връща непроменен */
+    photoSize: function (url, width) { return width && /^\/img\//.test(url || "") ? url.replace(/([?&]w=)\d+/, "$1" + width) : url; },
     removeFile: function (path) {
       return client().storage.from("nd-files").remove([path]);
     },

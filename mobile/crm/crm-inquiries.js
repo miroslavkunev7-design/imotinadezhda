@@ -31,13 +31,15 @@
   var box = null, items = [], site = [], mailN = 0, chatN = 0, loadedAt = 0, loading = null;
 
   var initialActivities=null;
+  /* броячът е на всяка страница: иска броя непрочетени писма и последните запитвания от сайта, не цялата поща и всички дейности */
+  function siteActs() { return D.load("activities", { newest: 60, where: function (q) { return q.eq("data->>source", "site"); } }); }
   function load(force) {
     if (loading) return loading;
     if (!force && Date.now() - loadedAt < 20000) return Promise.resolve();
     var first=!force&&initialActivities;
     initialActivities=null;
-    loading = D.ready().then(function () { return Promise.all([D.load("inquiries").catch(function () { return []; }), (first ? first.then(function(records){return records||D.load("activities");}) : D.load("activities")).catch(function () { return []; }), D.load("mail").catch(function () { return []; }), D.load("chats").catch(function () { return []; })]); }).then(function (r) {
-      mailN = (r[2] || []).filter(function (m) { return m.folder === "in" && !m.read; }).length;
+    loading = D.ready().then(function () { return Promise.all([D.load("inquiries").catch(function () { return []; }), (first ? first.then(function(records){return records||siteActs();}) : siteActs()).catch(function () { return []; }), D.count("mail", function (q) { return q.eq("data->>folder", "in").or("data->>read.is.null,data->>read.eq.false"); }).catch(function () { return 0; }), D.load("chats", { cols: ["unread"] }).catch(function () { return []; })]); }).then(function (r) {
+      mailN = r[2] || 0;
       chatN = (r[3] || []).reduce(function (a, c) { return a + (+c.unread || 0); }, 0);
       items = r[0].sort(function (a, b) { return String(b.at || b._created).localeCompare(String(a.at || a._created)); });
       site = r[1].filter(function (a) { return a.source === "site" && !a.inquiry_id; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).slice(0, 30);
@@ -131,7 +133,7 @@
         var next=Object.assign({},i);
         ["name","phone","email","source","propertyCode","status","notes"].forEach(function(k){next[k]=get("inq-"+k)});
         if(!next.name||!(next.phone||next.email)){D.say("Попълнете име и телефон или имейл.");return false}
-        return (next.propertyCode?D.load("properties"):Promise.resolve([])).then(function(rows){
+        return (next.propertyCode?D.load("properties",{cols:["code"]}):Promise.resolve([])).then(function(rows){
           var matches=rows.filter(function(p){return String(p.code||"").trim().toLowerCase()===next.propertyCode.toLowerCase()});
           if(next.propertyCode&&matches.length!==1){D.say("Проверете кода на имота. Нужен е един съвпадащ имот.");return false}
           next.propertyId=matches.length?matches[0].id:null;

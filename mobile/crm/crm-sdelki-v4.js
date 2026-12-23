@@ -62,10 +62,10 @@
     return img(ph[i % (ph.length || 1)] || "card-properties.jpg");
   }
   function signPics(list) {
-    var D = window.ND; if (!D || !D.fileUrls) return;
+    var D = window.ND; if (!D || !D.photoUrls) return;
     var need = []; list.forEach(function (d) { var p = prop(d); if (!p || !p.pics || !p.pics.length) return; var path=coverPath(p); if(!path||publicCover(path))return; if (!urls[path] && !asked[path]) { asked[path] = 1; need.push(path); } });
     if (!need.length) return;
-    D.fileUrls(need).then(function (o) { Object.keys(o || {}).forEach(function (k) { urls[k] = o[k]; }); paint(); if (cur) card(); }).catch(function () {});
+    D.photoUrls(need, 800).then(function (o) { Object.keys(o || {}).forEach(function (k) { urls[k] = o[k]; }); paint(); if (cur) card(); }).catch(function () {});
   }
   function stCls(st) { return A().cls ? A().cls(st) : "wine"; }
   function chip(st) { return A().chip ? A().chip(st) : '<span class="v3-chip">' + esc(st) + "</span>"; }

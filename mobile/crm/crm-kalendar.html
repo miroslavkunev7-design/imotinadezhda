@@ -1530,7 +1530,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     }).catch(function(){say('Компанията не се зареди.')});
   }
   ND.busy(1);
-  ND.ready().then(function(){return Promise.all([ND.load('events'),ND.load('clients'),ND.load('properties'),ND.load('brokers').catch(function(){return []})])}).then(function(r){
+  ND.ready().then(function(){return Promise.all([ND.load('events'),ND.load('clients'),ND.load('properties',{cols:'light'}),ND.load('brokers').catch(function(){return []})])}).then(function(r){
     ND.busy(0);events=r[0];
     function byName(a){return a.filter(function(x){return x.name&&x.id}).map(function(x){return Object.assign({},x,{label:x.name})})}
     entities.client=byName(r[1]);entities.broker=byName(r[3]||[]);

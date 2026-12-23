@@ -10,7 +10,7 @@
   var URL = "https://hyvwfsmjbaynozceookv.supabase.co";
   var KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";   /* публичният ключ на сайта (същият като в mobile/site-data.js) */
   var H = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
-  var SLUG = /^[a-z0-9][a-z0-9-]{2,60}$/, SIG = {}, MODELS = {};
+  var SLUG = /^[a-z0-9][a-z0-9-]{2,60}$/, SIG = {}, PICS = {}, MODELS = {};
   /* 12.11: проектът в Шумен има собствена страница; „Ново строителство ▾“ → „В проект“ / „Завършено“ (?t=plan|done) */
   var OWN = { "shumen-kv-366": "/mobile/nc-shumen.html" }, Q0 = new URLSearchParams(location.search), T = Q0.get("t") === "done" ? "done" : Q0.get("t") === "plan" ? "plan" : "";
   function ownUrl(slug, uid) { return OWN[slug] ? OWN[slug] + (uid && /^[a-z0-9-]{3,64}$/.test(uid) ? "?uid=" + encodeURIComponent(uid) : "") : null; }
@@ -21,6 +21,12 @@
     return fetch(URL + "/rest/v1/rpc/" + name, { method: "POST", headers: H, body: JSON.stringify(body || {}) }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) { var e = new Error(r.status >= 500 ? "Услугата временно не отговаря – опитайте по-късно." : (j && j.message) || "Грешка " + r.status); e.status = r.status; throw e; } return j; });
     }, function () { throw new Error("Няма връзка – проверете интернета."); });
+  }
+  /* корици и галерии на проектите – постоянен адрес през /img (кеш); подпис само за видео, 3D и файловете за сваляне */
+  var PIC = /^projects\/[^\/]+\/public\/.+\.(?:jpe?g|png|webp|avif|gif)$/i;
+  function show(paths) {
+    var rest = paths.filter(function (p) { if (!PIC.test(p || "")) return true; PICS[p] = "/img/" + p.split("/").map(encodeURIComponent).join("/") + "?w=1600"; return false; });
+    return sign(rest);
   }
   function sign(paths) {
     paths = paths.filter(function (p) { return p && !SIG[p]; }); if (!paths.length) return Promise.resolve(SIG);
@@ -44,8 +50,9 @@
       else if (b.model && b.model.length) { M.models[b.id] = b.model.length; MODELS[b.id] = b.model[0]; }
     });
     M.units.forEach(function (u) { if (u.tour_count) M.tours[u.id] = u.tour_count; });
-    if (P.cover && SIG[P.cover]) M.cover = { path: P.cover, url: SIG[P.cover], title: "Корица на проекта" };
-    (P.gallery || []).forEach(function (p, i) { if (SIG[p]) M.gallery.push({ path: p, url: SIG[p], title: "Медия " + (i + 1), type: kindOf(p) }); });
+    var shown = function (p) { return PICS[p] || SIG[p]; };
+    if (P.cover && shown(P.cover)) M.cover = { path: P.cover, url: shown(P.cover), title: "Корица на проекта" };
+    (P.gallery || []).forEach(function (p, i) { if (shown(p)) M.gallery.push({ path: p, url: shown(p), title: "Медия " + (i + 1), type: kindOf(p) }); });
     (P.files || []).forEach(function (f) { if (f && f.path) M.files.push({ path: f.path, title: f.title, access: "public" }); });
     return M;
   }
@@ -55,8 +62,8 @@
       return rpc("nd_public_projects").then(function (rows) {
         rows = unwrap(rows, "nd_public_projects");
         if (T) rows = rows.filter(function (r) { return isDone(r) === (T === "done"); });
-        return sign(rows.map(function (r) { return r.cover; })).then(function () {
-          return rows.filter(function (r) { return r && r.slug; }).map(function (r) { return { key: r.slug, slug: r.slug, title: r.title, city: r.city, hood: r.hood, status: "published", cover_url: r.cover ? SIG[r.cover] || null : null, counts: { units: r.units_total, free: r.units_free } }; });
+        return show(rows.map(function (r) { return r.cover; })).then(function () {
+          return rows.filter(function (r) { return r && r.slug; }).map(function (r) { return { key: r.slug, slug: r.slug, title: r.title, city: r.city, hood: r.hood, status: "published", cover_url: r.cover ? PICS[r.cover] || SIG[r.cover] || null : null, counts: { units: r.units_total, free: r.units_free } }; });
         });
       });
     },
@@ -67,7 +74,7 @@
         if (!P || !P.id) return null;
         /* nd_public_models (TASK-009, nc_005): ако функцията още я няма (404) – просто няма модели от новия път */
         var m9 = rpc("nd_public_models", { p_slug: key }).then(function (r) { if (r && r.nd_public_models !== undefined) r = r.nd_public_models; return r && typeof r === "object" && !Array.isArray(r) ? r : {}; }, function () { return {}; });
-        return Promise.all([sign([P.cover].concat(P.gallery || [])), m9]).then(function (x) { return build(P, x[1]); });
+        return Promise.all([show([P.cover].concat(P.gallery || [])), m9]).then(function (x) { return build(P, x[1]); });
       });
     },
     unitPlan: function (u) { return Promise.resolve(u.has_plan && u.status === "free" ? { url: "/plan/unit/" + encodeURIComponent(u.id), label: "План с воден знак" } : { url: null, why: "Планът още не е публикуван." }); },

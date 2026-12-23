@@ -1105,7 +1105,7 @@ html.desk .ocols.reading .od-ph{display:none}
   $('o-pop').addEventListener('click',function(e){var b=e.target.closest('[data-c]');if(!b)return;closeFolders(true);
     if(b.dataset.c==='__sync'){sync(true);return}
     folder=b.dataset.c;flag='';updateFolders();sel=null;renderList();renderDet()});
-  $('o-q').addEventListener('input',renderList);
+  $('o-q').addEventListener('input',function(){needText();renderList()});
   /* бързи филтри: Входящи · Непрочетени · С прикачени файлове · Изпратени (папката в падащото меню следва избора) */
   var CHIP={'in':['in',''],unread:['in','unread'],att:['all','att'],sent:['sent','']};
   function syncChips(){var cur=flag||folder,live=mails.filter(function(m){return m.folder!=='trash'}),n={'in':live.filter(function(m){return m.folder==='in'}).length,unread:live.filter(function(m){return m.folder==='in'&&!m.read}).length,att:live.filter(hasAtt).length,sent:live.filter(function(m){return m.folder==='sent'}).length};
@@ -1132,6 +1132,16 @@ html.desk .ocols.reading .od-ph{display:none}
       :'<div class="empty">'+(flag==='unread'?'Няма непрочетени писма.':flag==='att'?'Няма писма с прикачени файлове.':folder==='sent'?'Още няма изпратени писма от пощата.':'Няма писма. Писмата до '+esc(MAILBOX)+' идват тук автоматично.')+'</div>';
     sizeCards();syncChips();
   }
+  /* В списъка писмата са без съдържание (то е над 95% от обема на пощата). Цялото писмо се тегли веднъж, при отваряне. */
+  function ensureBody(m){
+    if(!m._light)return Promise.resolve(m);
+    if(!m._wait)m._wait=ND.one('mail',m.id).then(function(full){
+      if(!full)throw Error('Писмото не е намерено');
+      delete m._light;delete m._wait;delete m._err;return Object.assign(m,full);
+    }).catch(function(e){delete m._wait;m._err=1;throw e});
+    return m._wait;
+  }
+  function openBody(m){ensureBody(m).then(function(){},function(){}).then(function(){if(sel===m.id)renderDet()})}
   function renderDet(){
     var m=mails.filter(function(x){return x.id===sel})[0],box=$('odet');
     $('ocols').classList.toggle('reading',!!m);
@@ -1140,7 +1150,7 @@ html.desk .ocols.reading .od-ph{display:none}
     if(!m){box.innerHTML='';return}
     var row=function(icn,v,href){return v?(href?'<a href="'+esc(href)+'">'+ic(icn)+esc(v)+'</a>':'<span>'+ic(icn)+esc(v)+'</span>'):''};
     var files=(m.attachments||[]).filter(function(a){return !a.inline||!m.html});
-    var body=m.html?'<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Съдържание на писмото"></iframe>':'<div class="mtx">'+esc(m.text||'(празно писмо)')+'</div>';
+    var body=m._light?(m._err?'<div class="mtx">Писмото не се зареди. <button type="button" data-again>Опитай отново</button></div>':'<div class="mtx" role="status">Зареждане на писмото…</div>'):m.html?'<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Съдържание на писмото"></iframe>':'<div class="mtx">'+esc(m.text||'(празно писмо)')+'</div>';
     box.innerHTML='<header class="od-h"><button type="button" class="back" data-collapse aria-label="Назад към писмата" title="Назад към писмата">'+ic('chevron-left')+'</button>'+ic(m.folder==='sent'?'arrow-r':'mail')+'<h2>'+esc(m.subject||'(без тема)')+'</h2>'+
         '<button type="button" data-del aria-label="Изтрий писмото" title="Изтрий">'+ic('trash-2')+'</button>'+
         '</header>'+
@@ -1148,7 +1158,7 @@ html.desk .ocols.reading .od-ph{display:none}
         '<div class="od-c">'+row('user-round',(m.from_name?m.from_name+' ':'')+'<'+m.from+'>',m.folder==='in'?'mailto:'+m.from:'')+row('mail','До: '+(m.to||[]).join(', '))+((m.cc||[]).length?row('users','Копие: '+m.cc.join(', ')):'')+row('clock',when(m.at||m._created))+'</div>'+
         '<div class="od-d">'+ic('file-text')+'<b>Прикачени файлове ('+files.length+')</b><div class="m-files">'+(files.length?files.map(function(a,i){return '<span>'+ic('file-text')+esc(a.name)+' · '+kb(a.size)+' <button type="button" data-file="'+i+'">Отвори</button></span>'}).join(''):'<p>Няма</p>')+'</div></div></div>'+
       '<div class="od-eh">'+ic('book-open')+'<h3>Писмо</h3></div><div class="od-mail">'+body+'</div>'+
-      (m.folder==='in'?'<div class="od-acts"><button type="button" class="hot" data-reply>'+ic('message-square')+'Отговори</button><button type="button" data-fwd>'+ic('share-2')+'Препрати</button></div>':'');
+      (m.folder==='in'&&!m._light?'<div class="od-acts"><button type="button" class="hot" data-reply>'+ic('message-square')+'Отговори</button><button type="button" data-fwd>'+ic('share-2')+'Препрати</button></div>':'');
     if(m.html){
       /* писмото се показва в истински размер (като в ABV): вътрешно увеличение срещу мащаба на страницата + височина по съдържанието; скриптове в писмото не се изпълняват */
       var fr=box.querySelector('iframe'),kz=parseFloat(canvas.style.zoom)||1,zz=Math.max(1,Math.min(3.6,1.25/kz));
@@ -1166,6 +1176,7 @@ html.desk .ocols.reading .od-ph{display:none}
     record('Сделка','crm-sdelki.html#id=',m.deal_id);
     if(links.childElementCount)box.querySelector('.od-mail').after(links);
     
+    if(m._light){if(!m._err)openBody(m);return}
     if(m.folder==='in'&&!m.read){m.read=true;ND.put('mail',m).catch(function(){});renderList();badge()}
   }
   /* отваряне на писмо: заема цялата карта (списъкът се скрива), „‹“ връща към писмата */
@@ -1180,15 +1191,39 @@ html.desk .ocols.reading .od-ph{display:none}
     if(e.target.closest('[data-collapse]')){var id=sel;sel=null;renderList();renderDet();var original=$('olist').querySelector('[data-id="'+CSS.escape(id)+'"]');if(original)original.focus({preventScroll:true});return}
     if(e.target.closest('[data-reply]')){openF('reply',m);return}
     if(e.target.closest('[data-fwd]')){openF('fwd',m);return}
+    if(e.target.closest('[data-again]')){delete m._err;renderDet();return}
     var f=e.target.closest('[data-file]');if(f){var a=$('odet')._files[+f.dataset.file];if(a)ND.fileUrl(a.path).then(function(u){if(u)window.open(u,'_blank')});return}
     var d=e.target.closest('[data-del]');if(d){if(!d.dataset.ok){d.dataset.ok='1';say('Натиснете кошчето още веднъж, за да изтриете писмото');setTimeout(function(){delete d.dataset.ok},2600);return}
-      m.folder='trash';ND.put('mail',m).then(function(){say('Писмото е изтрито')}).catch(function(){});sel=null;renderList();renderDet()}
+      sel=null;
+      ensureBody(m).then(function(){m.folder='trash';renderList();renderDet();badge();return ND.put('mail',m)}).then(function(){say('Писмото е изтрито')}).catch(function(){say('Писмото не е изтрито. Опитайте отново.');renderList()});
+      renderList();renderDet()}
   });
   function badge(){try{if(window.NDInquiries&&NDInquiries.mailBadge)NDInquiries.mailBadge(mails.filter(function(m){return m.folder==='in'&&!m.read}).length)}catch(x){}}
 
   /* ---------- зареждане и проверка за нови писма ---------- */
-  function load(){return ND.ready().then(function(){return ND.load('mail')}).then(function(l){
-    mails=l.sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''))});
+  var COLS=['folder','read','answered','from','from_name','to','cc','reply_to','subject','at','attachments','event_id','client_id','prop_id','deal_id'],last='',allText=false;
+  function addText(rows){var byId={};mails.forEach(function(m){byId[m.id]=m});rows.forEach(function(r){var m=byId[r.id];if(m&&m._light&&r.text!=null)m.text=r.text})}
+  function order(){mails.sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''))});mails.forEach(function(m){if(m._updated>last)last=m._updated})}
+  /* Търсене в текста: текстовете на по-старите писма се вземат веднъж, при първото търсене. */
+  function needText(){if(allText||!$('o-q').value.trim())return;allText=true;ND.load('mail',{cols:['text']}).then(function(r){addText(r);renderList()}).catch(function(){allText=false})}
+  /* Само промененото след последната проверка: нови писма (и дошлите през уебхука), прочетени или изтрити от друг. */
+  function refresh(){
+    if(!last)return load();
+    var since=last;
+    return ND.load('mail',{cols:COLS.concat('text'),where:function(q){return q.gt('updated_at',since)}}).then(function(rows){
+      if(!rows.length)return;
+      rows.forEach(function(r){
+        var m=mails.find(function(x){return x.id===r.id});
+        if(!m){mails.push(r);return}
+        ['folder','read','answered'].forEach(function(k){if(r[k]==null)delete m[k];else m[k]=r[k]});
+        m._updated=r._updated;
+      });
+      order();renderList();badge();
+      if(sel&&!mails.some(function(m){return m.id===sel&&m.folder!=='trash'})){sel=null;renderDet()}
+    });
+  }
+  function load(){return ND.ready().then(function(){return Promise.all([ND.load('mail',{cols:COLS}),ND.load('mail',{cols:['text'],newest:40}).catch(function(){return []})])}).then(function(r){
+    mails=r[0];allText=false;addText(r[1]);last='';order();
     if(sel&&!mails.some(function(m){return m.id===sel}))sel=null;
     var h=(location.hash||'').slice(1);
     if(h&&!$('odet').dataset.mail){var target=mails.find(function(m){return m.id===h||encodeURIComponent(m.id)===h});
@@ -1208,8 +1243,8 @@ html.desk .ocols.reading .od-ph{display:none}
       if(r.mailbox)MAILBOX=r.mailbox;
       if(!r.ok){note((r.restricted?'<b>Нужна е еднократна настройка.</b> ':'')+esc(r.error||'Грешка'));return}
       note('');if(manual||r.fresh)say(r.fresh?(r.fresh===1?'1 ново писмо':r.fresh+' нови писма'):'Няма нови писма');
-      return load();
-    });
+      return refresh();
+    }).catch(function(){syncing=false});
   }
 
   /* ---------- форма: ново писмо / отговор / препращане ---------- */
@@ -1279,7 +1314,7 @@ html.desk .ocols.reading .od-ph{display:none}
     api({action:'mail_send',to:to.join(', '),cc:cc.join(', ')||undefined,subject:v('f-subj'),text:$('f-text').value,reply_to_id:ctx.kind==='reply'?ctx.m.id:undefined,from_name:(ND.broker&&ND.broker.name)||'',attachments:outFiles}).then(function(r){
       ctx.sending=false;btn.disabled=false;
       if(!r.ok){$('f-err').textContent=r.error||'Писмото не е изпратено.';return}
-      $('f-err').textContent='';say('✔ Изпратено до '+(Array.isArray(r.to)?r.to:to).join(', '));closeF();load().catch(function(){});
+      $('f-err').textContent='';say('✔ Изпратено до '+(Array.isArray(r.to)?r.to:to).join(', '));closeF();refresh().catch(function(){});
     });
   });
   $('o-new').addEventListener('click',function(){openF('new',null)});
