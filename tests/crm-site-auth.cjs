@@ -60,7 +60,7 @@ const login = identifier => call(register,{method:"POST",body:{action:"auth-logi
     assert.equal(result.statusCode, 200);
     assert.equal(JSON.parse(result.value).access_token, "test-access");
   }
-  assert.equal(lookups,3);
+  assert.equal(lookups,1);
   assert.equal(grants,4);
   for(const [upstream, expected] of [[400,401],[429,429],[503,502],[401,502]]){
     authStatus = upstream;

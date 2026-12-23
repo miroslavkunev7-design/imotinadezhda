@@ -78,4 +78,4 @@ jobs:
 
       - name: Existing API unit tests
         run: |
-          node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js api/_connectors.test.js
+          node --test api/_broker-auth.test.js api/_selfcheck.auth.test.js api/_storage-access.test.js api/_anthropic.test.js api/_openai.test.js api/_connectors.test.js api/_media.test.js api/_register-identity.test.js

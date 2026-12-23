@@ -11,6 +11,8 @@
     companies: "nd_companies", deals: "nd_deals", activities: "nd_activities", documents: "nd_documents", leads: "nd_leads", collected: "nd_collected", prefs: "nd_prefs", inquiries: "nd_inquiries", rentals: "nd_rentals", mail: "nd_mail", chats: "nd_chats", chatmsgs: "nd_chat_msgs", contracts: "nd_contracts"
   };
   var sb = null, session = null, readyP = null, snap = {};
+  var fileUrlCache = {};
+  try { fileUrlCache = JSON.parse(sessionStorage.getItem("nd-file-urls") || "{}") || {}; } catch (e) { fileUrlCache = {}; }
 
   function lib() {
     if (window.supabase && window.supabase.createClient) return Promise.resolve();
@@ -342,7 +344,8 @@
     },
     /* rows -> page objects ({...data, id}) */
     load: function (kind, opts) {
-      var q = client().from(TABLE[kind]).select("id,data,created_at,updated_at").order("created_at", { ascending: true }).limit(5000);
+      if (kind === "mail" && !(opts && opts.full)) return ND.loadMailList(opts);
+      var q = client().from(TABLE[kind]).select("id,data,created_at,updated_at").order("created_at", { ascending: true }).limit(opts && opts.limit ? opts.limit : 5000);
       if (opts && opts.client_id) q = q.eq("client_id", opts.client_id);
       return q.then(function (r) {
         if (r.error) throw r.error;
@@ -356,16 +359,54 @@
         return list;
       });
     },
-    put: function (kind, obj) {
-      var data = JSON.parse(clean(obj));
-      var row = { data: data };
-      if (obj.id) row.id = String(obj.id);
-      return client().from(TABLE[kind]).upsert(row).select("id,created_at").single().then(function (r) {
-        if (r.error) { say("Не е записано: " + r.error.message); throw r.error; }
-        obj.id = r.data.id;
-        (snap[kind] = snap[kind] || {})[obj.id] = clean(obj);
-        return obj;
+    loadMailList: function (opts) {
+      var lim = (opts && opts.limit) || 120;
+      var q = client().from("nd_mail").select("id,created_at,updated_at,folder:data->>folder,read:data->>read,answered:data->>answered,subject:data->>subject,from:data->>from,from_name:data->>from_name,to:data->to,cc:data->cc,at:data->>at,attachments:data->attachments,event_id:data->>event_id,client_id:data->>client_id,prop_id:data->>prop_id,deal_id:data->>deal_id").order("created_at", { ascending: false }).limit(lim);
+      return q.then(function (r) {
+        if (r.error) throw r.error;
+        var list = (r.data || []).map(function (row) {
+          return {
+            id: row.id, folder: row.folder || "in", read: row.read === true || row.read === "true", answered: row.answered === true || row.answered === "true",
+            subject: row.subject || "", from: row.from || "", from_name: row.from_name || "", to: row.to || [], cc: row.cc || [],
+            at: row.at || row.created_at, attachments: row.attachments || [], event_id: row.event_id || "", client_id: row.client_id || "",
+            prop_id: row.prop_id || "", deal_id: row.deal_id || "", _created: row.created_at, _updated: row.updated_at, _light: true
+          };
+        });
+        snap.mail = snap.mail || {};
+        list.forEach(function (o) { if (!snap.mail[o.id] || snap.mail[o.id].indexOf('"_light"') >= 0) snap.mail[o.id] = clean(o); });
+        return list;
       });
+    },
+    mailFull: function (id) {
+      return client().from("nd_mail").select("id,data,created_at,updated_at").eq("id", String(id)).maybeSingle().then(function (r) {
+        if (r.error) throw r.error;
+        if (!r.data) return null;
+        var o = Object.assign({}, r.data.data, { id: r.data.id });
+        o._created = r.data.created_at; o._updated = r.data.updated_at;
+        (snap.mail = snap.mail || {})[o.id] = clean(o);
+        return o;
+      });
+    },
+    put: function (kind, obj) {
+      var write = function (dataObj) {
+        var data = JSON.parse(clean(dataObj));
+        var row = { data: data };
+        if (dataObj.id) row.id = String(dataObj.id);
+        return client().from(TABLE[kind]).upsert(row).select("id,created_at").single().then(function (r) {
+          if (r.error) { say("Не е записано: " + r.error.message); throw r.error; }
+          dataObj.id = r.data.id;
+          (snap[kind] = snap[kind] || {})[dataObj.id] = clean(dataObj);
+          return dataObj;
+        });
+      };
+      if (kind === "mail" && obj && obj._light && obj.id) {
+        return ND.mailFull(obj.id).then(function (full) {
+          if (!full) return write(obj);
+          ["folder", "read", "answered", "answered_at"].forEach(function (k) { if (obj[k] !== undefined) full[k] = obj[k]; });
+          return write(full);
+        });
+      }
+      return write(obj);
     },
     del: function (kind, id) {
       return client().from(TABLE[kind]).delete().eq("id", String(id)).then(function (r) {
@@ -386,13 +427,13 @@
       return Promise.all(jobs);
     },
     upload: function (path, file) {
-      return client().storage.from("nd-files").upload(path, file, { upsert: true, contentType: file.type || undefined }).then(function (r) {
+      return client().storage.from("nd-files").upload(path, file, { upsert: true, contentType: file.type || undefined, cacheControl: "31536000" }).then(function (r) {
         if (r.error) { say("Файлът не е качен: " + r.error.message); throw r.error; }
         return r.data.path;
       });
     },
     fileUrl: function (path) {
-      return client().storage.from("nd-files").createSignedUrl(path, 3600).then(function (r) { return r.data && r.data.signedUrl; });
+      return ND.fileUrls([path]).then(function (m) { return m[path]; });
     },
     shareUrls: function (paths, secs) {
       if (!paths.length) return Promise.resolve({});
@@ -400,10 +441,21 @@
     },
     fileUrls: function (paths) {
       if (!paths.length) return Promise.resolve({});
-      return client().storage.from("nd-files").createSignedUrls(paths, 3600).then(function (r) {
-        var m = {};
-        (r.data || []).forEach(function (x) { if (x.signedUrl) m[x.path] = x.signedUrl; });
-        return m;
+      var now = Date.now(), hit = {}, miss = [];
+      paths.forEach(function (p) {
+        var c = fileUrlCache[p];
+        if (c && c.exp > now + 60000) hit[p] = c.url;
+        else miss.push(p);
+      });
+      if (!miss.length) return Promise.resolve(hit);
+      return client().storage.from("nd-files").createSignedUrls(miss, 604800).then(function (r) {
+        (r.data || []).forEach(function (x) {
+          if (!x.signedUrl) return;
+          hit[x.path] = x.signedUrl;
+          fileUrlCache[x.path] = { url: x.signedUrl, exp: now + 6 * 86400000 };
+        });
+        try { sessionStorage.setItem("nd-file-urls", JSON.stringify(fileUrlCache)); } catch (e) {}
+        return hit;
       });
     },
     removeFile: function (path) {

@@ -26737,6 +26737,8 @@ async function handler(req, res) {
     if (NC && NC.workerCallback) return NC.workerCallback(req, res);
     res.statusCode = 404; res.setHeader("Cache-Control", "no-store"); return res.end("");
   }
+  /* публични снимки през кеша на Vercel: /api/media → /api/tools?media=1 (без нова Hobby функция) */
+  if ((req.method === "GET" || req.method === "HEAD") && /[?&]media=/.test(req.url || "")) return require("./_media.js")(req, res);
   /* кратък линк към документ: /f/<id>.<ext>?k=… (виж _filelink.js) */
   if (req.method === "GET" && /[?&]file=/.test(req.url || "")) return require("./_filelink.js")(req, res);
   /* ролите на Тед (Юрист, Секретар, Старши брокер…) – за агента в n8n: ?mode=<id> или ?mode=auto&q=<въпрос> (разпознаване като в чата на сайта) */

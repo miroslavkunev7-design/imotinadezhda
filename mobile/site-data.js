@@ -10,12 +10,16 @@
       return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.message) || "HTTP " + r.status); return j; });
     });
   }
+  function mediaUrl(path, width) {
+    if (!path) return "";
+    if (typeof window.ndMediaUrl === "function") return window.ndMediaUrl(path, width);
+    if (/^https?:\/\//i.test(path) || path.charAt(0) === "/") return path;
+    return "/api/media?p=" + encodeURIComponent(path) + "&w=" + (width || 480);
+  }
   function sign(paths) {
-    if (!paths.length) return Promise.resolve({});
-    return fetch(URL + "/storage/v1/object/sign/nd-files", { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 86400, paths: paths }) })
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .then(function (a) { var m = {}; (a || []).forEach(function (x) { if (x.signedURL) m[x.path] = URL + "/storage/v1" + x.signedURL; }); return m; })
-      .catch(function () { return {}; });
+    var m = {};
+    (paths || []).forEach(function (p) { if (p) m[p] = mediaUrl(p, 1280); });
+    return Promise.resolve(m);
   }
   /* Точното място на имота. В CRM градът, населеното място и кварталът се пишат по различен начин
      („с. Енево“ като град, „с. Мировци“ като квартал, „Велики Преслав“ като място в Шумен…). Тук всеки имот получава:
@@ -55,13 +59,15 @@
       var P = window.NDPlaces;
       window.__ND_LISTINGS = rows.map(function (r) {
         var L = locate(r);
-        var gal = (r.pics || []).map(function (p) { return m[p]; }).filter(Boolean);
-        var cover = (r.cover && m[r.cover]) || gal[0] || null;
-        if (cover) gal = [cover].concat(gal.filter(function (u) { return u !== cover; }));
+        var gal = (r.pics || []).map(function (p) { return mediaUrl(p, 1280); }).filter(Boolean);
+        var coverPath = r.cover || (r.pics || [])[0] || "";
+        var cover = coverPath ? mediaUrl(coverPath, 480) : null;
+        var coverFull = coverPath ? mediaUrl(coverPath, 1280) : null;
+        if (coverFull) gal = [coverFull].concat(gal.filter(function (u) { return u !== coverFull; }));
         var fresh = Date.now() - new Date(r.updated_at) < 7 * 864e5;
         return { id: String(r.id), code: r.code, name: r.title, title: r.title, price: Number(r.price) || 0, area: Number(r.area) || 0,
           rooms: Math.max(0, Number(r.rooms) || 0), beds: Math.max(0, Number(r.beds) || 0), baths: Math.max(0, Number(r.baths) || 0), img: cover, gallery: gal, badge: fresh ? "НОВО" : "",
-          city: L.city, town: L.town, townKind: L.townKind, loc: L.loc, region: r.region || "", place: r.place || "", num: r.num || null, floor: r.floor || "", build: r.build || "", year: r.year || null, expo: r.expo || "", heat: r.heat || "", parking: r.parking || "", elevator: !!r.elevator, act: r.act || "", features: r.features || "", tour: r.tour || "", hood: L.hood, type: r.type || "", deal: r.deal || "sale", cond: r.cond || "", desc: r.descr || "", agent: r.agent ? Object.assign({}, r.agent, { photoUrl: (r.agent.photo && m[r.agent.photo]) || (/^https?:\/\//.test(r.agent.photo || "") ? r.agent.photo : "") }) : null };
+          city: L.city, town: L.town, townKind: L.townKind, loc: L.loc, region: r.region || "", place: r.place || "", num: r.num || null, floor: r.floor || "", build: r.build || "", year: r.year || null, expo: r.expo || "", heat: r.heat || "", parking: r.parking || "", elevator: !!r.elevator, act: r.act || "", features: r.features || "", tour: r.tour || "", hood: L.hood, type: r.type || "", deal: r.deal || "sale", cond: r.cond || "", desc: r.descr || "", agent: r.agent ? Object.assign({}, r.agent, { photoUrl: (r.agent.photo && mediaUrl(r.agent.photo, 320)) || (/^https?:\/\//.test(r.agent.photo || "") ? r.agent.photo : "") }) : null };
       });
     });
   }).catch(function () { window.__ND_LISTINGS = []; window.__ND_LISTINGS_ERROR = true; });
