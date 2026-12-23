@@ -145,7 +145,95 @@
     /* премиум движение: меко отваряне на прозореца, плавно появяване на съобщенията и менютата */
     "@keyframes ndaIn{0%{opacity:0;transform:translateY(22px) scale(.94)}60%{opacity:1}100%{opacity:1;transform:none}}@keyframes ndaMsg{from{opacity:0;transform:translateY(8px)}}@keyframes ndaPop{from{opacity:0;transform:translateY(6px) scale(.98)}}" +
     "@keyframes ndaSpin{to{transform:rotate(360deg)}}@keyframes ndaSheen{0%,55%{background-position:100% 0}100%{background-position:0 0}}" +
-    "@media (prefers-reduced-motion:reduce){.nda-win,.nda-m,.nda-menu,.nda-case-pop,.nda-av:before,.nda-h:after{animation:none}}";
+    "@media (prefers-reduced-motion:reduce){.nda-win,.nda-m,.nda-menu,.nda-case-pop,.nda-av:before,.nda-h:after{animation:none}}" +
+    /* Модул 5: таблици, код, Mermaid и ui_blocks – хоризонтално превъртане на 390px, без да чупи балона */
+    ".nda-m.a:has(.ted-md-table),.nda-m.a:has(.ted-code),.nda-m.a:has(.ted-mermaid),.nda-m.a:has(.ted-ui),.nda-m.a:has(.ted-gc){max-width:100%}" +
+    ".ted-h{display:block;margin:8px 0 4px;font-family:Georgia,'PT Serif Local',serif;color:#7a0f22;font-weight:700;white-space:normal}" +
+    "h3.ted-h{font-size:18px;line-height:1.25}h4.ted-h{font-size:16px}h5.ted-h{font-size:15px}" +
+    ".ted-ol,.ted-ul{margin:6px 0;padding:0 0 0 1.2em;white-space:normal}.ted-ol li,.ted-ul li{margin:2px 0}" +
+    ".ted-check{display:flex;gap:8px;align-items:flex-start;margin:3px 0;white-space:normal}.ted-check input{margin-top:3px}" +
+    ".ted-table-wrap{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0;border-radius:12px;box-shadow:0 0 0 1px rgba(227,178,94,.7);white-space:normal}" +
+    ".ted-md-table,.ted-ui-table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13.5px;background:#fffdf9}" +
+    ".ted-md-table th,.ted-ui-table th{position:sticky;top:0;background:linear-gradient(180deg,#fff7e3,#f3cf86);color:#5e0a1a;font-weight:700;text-align:left;padding:7px 10px;cursor:pointer;white-space:nowrap;border-bottom:1.5px solid #e3b25e}" +
+    ".ted-md-table td,.ted-ui-table td{padding:6px 10px;border-bottom:1px solid rgba(227,178,94,.35);vertical-align:top;white-space:nowrap}" +
+    ".ted-md-table tbody tr:nth-child(even),.ted-ui-table tbody tr:nth-child(even){background:rgba(243,207,134,.16)}" +
+    ".ted-md-table td.num,.ted-ui-table td.num,.ted-md-table th.num,.ted-ui-table th.num{text-align:right;font-variant-numeric:tabular-nums}" +
+    ".ted-md-table th[aria-sort=ascending]:after{content:' ↑'}.ted-md-table th[aria-sort=descending]:after,.ted-ui-table th[aria-sort=descending]:after{content:' ↓'}.ted-ui-table th[aria-sort=ascending]:after{content:' ↑'}" +
+    ".ted-code{position:relative;margin:8px 0;border-radius:12px;background:#2b1414;color:#fff3dc;white-space:normal;overflow:hidden}" +
+    ".ted-code .ted-code-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:rgba(255,243,220,.08)}" +
+    ".ted-code .ted-lang{font:700 11px/1 'Roboto Condensed',Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3cf86}" +
+    ".ted-code button,.ted-ui button:not(.ted-gc-copy),.ted-canvas button{cursor:pointer;border:1px solid #e3b25e;border-radius:999px;padding:4px 10px;background:#fff6ed;color:#77172d;font:700 12px/1.2 inherit}" +
+    ".nda-m .ted-md-table td,.nda-m .ted-ui-table td,.nda-m .ted-md-table td:first-child,.nda-m .ted-ui-table td:first-child{color:inherit;font-weight:400;white-space:nowrap;padding:6px 10px}" +
+    ".nda-m .ted-gc-table td,.nda-m .ted-gc-table td:first-child{color:#fff;font-weight:400;white-space:normal;padding:7px 0}" +
+    ".ted-code pre{margin:0;padding:10px 12px;overflow:auto;white-space:pre;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:280px}" +
+    ".ted-mermaid{display:block;margin:8px 0;padding:8px;border-radius:12px;background:#fffdf9;box-shadow:0 0 0 1px rgba(227,178,94,.65);overflow:auto;white-space:normal}" +
+    ".ted-mermaid svg{display:block;max-width:100%;height:auto}" +
+    ".ted-ui{display:grid;gap:8px;margin-top:8px;white-space:normal}" +
+    ".ted-ui-card,.ted-ui-calc,.ted-canvas,.ted-map,.ted-chart,.ted-web{padding:10px;border-radius:14px;background:linear-gradient(160deg,rgba(255,252,248,.98),rgba(251,236,224,.95));box-shadow:0 0 0 1.5px rgba(227,178,94,.75)}" +
+    ".ted-ui-card h4,.ted-ui-calc h4,.ted-canvas h4,.ted-map h4,.ted-chart h4,.ted-web h4{margin:0 0 6px;font:700 15px Georgia,'PT Serif Local',serif;color:#7a0f22}" +
+    ".ted-ui-card label,.ted-ui-calc label{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px}" +
+    ".ted-ui-calc input,.ted-ui-filter{width:100%;box-sizing:border-box;height:36px;border-radius:10px;border:1.5px solid #e3b25e;padding:0 10px;font:15px inherit;background:#fffefb}" +
+    ".ted-ui-calc .out{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-weight:700;color:#7a0f22}" +
+    ".ted-canvas .ed{min-height:72px;padding:8px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px rgba(227,178,94,.5);white-space:pre-wrap}" +
+    ".ted-canvas .row,.ted-map .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}" +
+    ".ted-web iframe{width:100%;min-height:180px;border:0;border-radius:10px;background:#fff}" +
+    ".ted-map a{color:#7a0f22;font-weight:700}.ted-chart svg{display:block;width:100%;height:auto;max-height:220px}" +
+    "@media(max-width:430px){.ted-md-table,.ted-ui-table{font-size:12.5px}.ted-code pre{font-size:12px}.nda-m.a:has(.ted-ui),.nda-m.a:has(.ted-gc){max-width:100%}}" +
+    /* graphic_card: тъмен iOS вид (#0d0e11 / #16181d), 390px без хоризонтален overflow */
+    ".ted-gc{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:8px 0;padding:16px;border-radius:16px;background:#0d0e11;color:#f5f5f7;border:1px solid rgba(255,255,255,.10);white-space:normal;overflow:hidden;font:400 14px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text','Roboto Condensed',Arial,sans-serif}" +
+    ".ted-gc *{box-sizing:border-box}.ted-gc h4,.ted-gc .ttl{margin:0 0 4px;font:700 17px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#fff}" +
+    ".ted-gc .sub,.ted-gc .muted,.ted-gc .eye{color:rgba(255,255,255,.55);font-size:12.5px}.ted-gc .eye{letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin:0 0 10px}" +
+    ".ted-gc-sec{margin:0 0 14px}.ted-gc-sec:last-child{margin-bottom:0}" +
+    ".ted-gc-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.ted-gc-badge{flex:none;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08);font-size:12px;color:#fff}" +
+    ".ted-gc-kpi .hero,.ted-gc .hero{font:800 42px/1.05 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-.03em;margin:6px 0 12px;word-break:keep-all}" +
+    ".ted-gc-kpi .div,.ted-gc .div{height:1px;background:rgba(255,255,255,.10);margin:0 0 10px}" +
+    ".ted-gc-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}" +
+    ".ted-gc-row span{color:rgba(255,255,255,.62);min-width:0}.ted-gc-row b{color:#fff;font-weight:700;text-align:right;min-width:0}" +
+    ".ted-gc-stats{display:flex;justify-content:space-between;gap:8px;margin:4px 0 8px}.ted-gc-stats div{flex:1;min-width:0;text-align:center}.ted-gc-stats b{display:block;font-size:22px;color:#fff}.ted-gc-stats span{display:block;color:rgba(255,255,255,.55);font-size:12px}" +
+    ".ted-gc-seg{display:flex;height:8px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.08)}.ted-gc-seg i{display:block;height:100%}" +
+    ".ted-gc-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}.ted-gc-table th{color:rgba(255,255,255,.5);font-weight:600;text-align:left;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.10)}" +
+    ".ted-gc-table td{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);color:#fff;vertical-align:top}.ted-gc-table td.num,.ted-gc-table th.num{text-align:right}" +
+    ".ted-gc-hero{margin:0 auto 12px;padding:14px 12px;border-radius:14px;border:1px solid rgba(234,158,108,.45);background:#16181d;text-align:center}" +
+    ".ted-gc-branch{position:relative;display:flex;justify-content:space-around;gap:8px;margin:0 0 12px;padding-top:14px}" +
+    ".ted-gc-branch:before{content:'';position:absolute;left:12%;right:12%;top:0;border-top:1px dashed rgba(255,255,255,.28)}" +
+    ".ted-gc-branch:after{content:'';position:absolute;left:50%;top:0;height:14px;border-left:1px dashed rgba(255,255,255,.28)}" +
+    ".ted-gc-node{flex:1;min-width:0;text-align:center;color:#fff;font-size:12.5px;word-break:keep-all}.ted-gc-node i{display:block;font-style:normal;font-size:18px;margin-bottom:4px}" +
+    ".ted-gc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}" +
+    ".ted-gc-tile{min-width:0;padding:10px 6px;border-radius:12px;background:#16181d;border:1px solid rgba(255,255,255,.10);text-align:center;color:#fff;font-size:12px;line-height:1.25;word-break:keep-all;overflow-wrap:break-word}" +
+    ".ted-gc-tile i{display:block;font-style:normal;font-size:18px;margin-bottom:5px}.ted-gc-tile small{display:block;color:rgba(255,255,255,.55);margin-top:3px}" +
+    ".ted-gc-hi{margin-top:10px;padding:12px;border-radius:14px;background:#16181d;border:1px solid rgba(234,158,108,.35);color:#fff}" +
+    ".ted-gc-flow svg{display:block;width:100%;height:auto;max-width:100%}" +
+    ".ted-gc-prog{display:flex;justify-content:space-between;gap:8px;margin-top:10px;color:rgba(255,255,255,.7);font-size:13px}.ted-gc-prog b{color:#fff}" +
+    ".ted-gc-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:6px}.ted-gc-bar>i{display:block;height:100%;background:#22c55e}" +
+    ".ted-gc-config label,.ted-gc-fields label{display:block;margin:8px 0 4px;color:rgba(255,255,255,.55);font-size:12px}" +
+    ".ted-gc-config input,.ted-gc-fields input{width:100%;height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:#16181d;color:#fff;font:15px/1.2 inherit;outline:none}" +
+    ".ted-gc-status{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}" +
+    ".ted-ui .ted-gc-copy,.ted-gc-copy{display:block;width:100%;margin-top:14px;height:44px;border:0;border-radius:999px;background:#fff;color:#0d0e11;font:700 15px/1 inherit;cursor:pointer;padding:0}" +
+    ".ted-gc-toast{margin-top:8px;text-align:center;color:#22c55e;font-weight:700;min-height:18px}" +
+    ".ted-gc-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.08);font-size:12.5px;white-space:nowrap}" +
+    ".ted-gc-stage{margin:8px 0;border:1px solid rgba(255,255,255,.10);border-radius:14px;background:#16181d;overflow:hidden}" +
+    ".ted-gc-stage-h{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;background:transparent;color:#fff;text-align:left;cursor:pointer;font:700 14px/1.3 inherit}" +
+    ".ted-gc-stage-h .num{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.08);font-size:12px}" +
+    ".ted-gc-stage-h .ttl{flex:1;min-width:0;margin:0;font-size:14px}.ted-gc-stage-h .chev{margin-left:auto;opacity:.7}" +
+    ".ted-gc-stage-b{padding:0 12px 12px}.ted-gc-stage.collapsed .ted-gc-stage-b{display:none}" +
+    ".ted-gc-sub{display:flex;align-items:flex-start;gap:8px;margin:7px 0;color:#fff}.ted-gc-sub span{flex:1;min-width:0;overflow-wrap:break-word}" +
+    ".ted-gc-sub button,.ted-gc-add,.ted-gc-filters button,.ted-gc-acc-actions button,.ted-gc-file button,.ted-gc-group-h,.ted-gc-cat{cursor:pointer}" +
+    ".ted-gc-sub button{border:0;background:transparent;color:rgba(255,255,255,.7);padding:0 4px}" +
+    ".ted-gc-add{display:block;width:100%;margin-top:8px;height:38px;border-radius:12px;border:1px dashed rgba(255,255,255,.22);background:transparent;color:#fff;font:700 13px inherit}" +
+    ".ted-gc-file{margin-top:8px;padding:10px;border-radius:12px;border:1px dashed rgba(255,255,255,.18);color:rgba(255,255,255,.7);font-size:12.5px}" +
+    ".ted-gc-file button{margin-top:6px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:#0d0e11;color:#fff;padding:6px 10px}" +
+    ".ted-gc-filters,.ted-gc-acc-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}" +
+    ".ted-gc-filters button,.ted-gc-acc-actions button{border:1px solid rgba(255,255,255,.14);border-radius:999px;background:#16181d;color:#fff;padding:6px 10px;font:700 12px inherit}" +
+    ".ted-gc-filters button.on{background:#fff;color:#0d0e11}" +
+    ".ted-gc-group{margin:8px 0;border:1px solid rgba(255,255,255,.10);border-radius:12px;background:#16181d}" +
+    ".ted-gc-group-h{display:flex;width:100%;align-items:center;gap:8px;padding:10px;border:0;background:transparent;color:#fff;text-align:left;font:700 14px inherit}" +
+    ".ted-gc-item{display:flex;gap:8px;padding:8px 10px;border-top:1px solid rgba(255,255,255,.06)}.ted-gc-item .st{flex:none}" +
+    ".ted-gc-catgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}" +
+    ".ted-gc-cat{min-width:0;padding:10px 6px;border-radius:12px;background:#16181d;border:1.5px solid rgba(255,255,255,.14);color:#fff;text-align:center;font:700 12px/1.25 inherit;overflow-wrap:break-word}" +
+    ".ted-gc-cat.on{box-shadow:0 0 0 1px #fff}.ted-gc-catpanel{margin-top:8px;padding:10px;border-radius:12px;background:#16181d;border:1px solid rgba(255,255,255,.10)}" +
+    ".ted-gc-call{padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.10);background:#16181d}" +
+    ".ted-gc-call.warn{border-color:rgba(245,158,11,.45);color:#fbbf24}.ted-gc-call.info{border-color:rgba(59,130,246,.45);color:#93c5fd}.ted-gc-call.success{border-color:rgba(34,197,94,.45);color:#86efac}" +
+    "@media(max-width:430px){.ted-gc{padding:14px}.ted-gc .hero{font-size:36px}.ted-gc-tile,.ted-gc-cat{font-size:11.5px;padding:9px 4px}.ted-gc-grid,.ted-gc-catgrid{gap:6px}}";
 
   /* ---- token of the CRM session (same browser) ---- */
   function token() {
@@ -835,14 +923,14 @@
   var STORE = "nd-ash-chat";
   function chatChannel() { return /\/mobile\/ted\//.test(location.pathname) ? "ted-web" : /\/mobile\/crm\//.test(location.pathname) ? "crm" : "site"; }
   try { hist = JSON.parse(sessionStorage.getItem(STORE) || "[]") || []; } catch (e) { hist = []; }
-  function save() { if (desk && desk.saveShared(hist)) return; try { sessionStorage.setItem(STORE, JSON.stringify(hist.slice(-30).map(function (m) { return { role: m.role, text: m.text, files: (m.files || []).slice(0,6) }; }))); } catch (e) {} }
+  function save() { if (desk && desk.saveShared(hist)) return; try { sessionStorage.setItem(STORE, JSON.stringify(hist.slice(-30).map(function (m) { return { role: m.role, text: m.text, files: (m.files || []).slice(0,6), ui_blocks: m.ui_blocks }; }))); } catch (e) {} }
   function loadHistory() {
     return token().then(function (tk) {
       if (!tk) return hist;
       return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ action: "chat_history", channel: chatChannel() }) })
         .then(function (r) { return r.json(); }).then(function (j) {
           if (j && j.ok && Array.isArray(j.messages) && j.messages.length) {
-            hist = j.messages.map(function (m) { return { role: m.role === "assistant" ? "assistant" : "user", text: m.text }; });
+            hist = j.messages.map(function (m) { return { role: m.role === "assistant" ? "assistant" : "user", text: m.text, ui_blocks: m.ui_blocks }; });
             save();
           }
           return hist;
@@ -892,7 +980,7 @@
     var i = 0; items.forEach(function (it, j) { if (it.url === a.href) i = j; });
     viewFiles(items, i);
   }
-  function add(role, html, cls) { var m = document.createElement("div"); m.className = "nda-m " + role + (cls ? " " + cls : ""); m.innerHTML = html; list.appendChild(m); if (role === "a" && cls !== "wait") speaker(m); followChat(true); return m; }
+  function add(role, html, cls) { var m = document.createElement("div"); m.className = "nda-m " + role + (cls ? " " + cls : ""); m.innerHTML = html; list.appendChild(m); hydrateRich(m); if (role === "a" && cls !== "wait") speaker(m); followChat(true); return m; }
 
   /* ---- резултатите от планираните задачи на Тед (напомняния, повтарящи се задачи, промени по сайтове) идват тук, в чата, вместо в Telegram.
      Само за влезли служители: при отваряне на прозореца (най-много веднъж на 2 мин) и сам най-много веднъж на 30 мин питаме n8n (ted-inbox) за непрочетените;
@@ -1108,11 +1196,682 @@
     }
     step();
   }
-  function fmt(t) {
-    var h = esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|\n)[*-] /g, "$1• ");
+  function inlineFmt(escaped) {
+    var h = String(escaped || "").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
     h = h.replace(/\[([^\]]{1,120})\]\((https?:[^)\s]+)\)/g, function (m, a, u) { var im = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u.split("#")[0]); return '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : im ? "🖼️ " : "🔗 ") + a + "</a>" + (im ? '<a href="' + u + '" target="_blank" rel="noopener"><img class="nda-img" src="' + u + '" alt="" loading="lazy"></a>' : ""); });
     h = h.replace(/(^|[^"'>=])(https?:\/\/[^\s<)]+)/g, function (m, pre, u) { return pre + '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + u.replace(/^https?:\/\//, "").slice(0, 60) + (u.length > 68 ? "…" : "") + "</a>"; });
     return h;
+  }
+  function isNumCell(s) { return /^[-+]?\d{1,3}(?:[ \u00a0.,]\d{3})*(?:[.,]\d+)?(?:\s*[€%]| ?м²| ?EUR)?$/i.test(String(s || "").trim()); }
+  function splitRow(line) {
+    var s = String(line || "").trim().replace(/^\|/, "").replace(/\|$/, "");
+    return s.split("|").map(function (c) { return c.trim(); });
+  }
+  function isTableSep(line) { return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line || ""); }
+  function isTableRow(line) { return /\|/.test(line || "") && splitRow(line).length >= 2; }
+  function renderMdTable(rows) {
+    if (!rows.length) return "";
+    var head = rows[0], body = rows.slice(1), numeric = head.map(function (_, i) { return body.length && body.every(function (r) { return !r[i] || isNumCell(r[i]); }); });
+    var html = '<div class="ted-table-wrap"><table class="ted-md-table"><thead><tr>' + head.map(function (c, i) { return '<th data-col="' + i + '" class="' + (numeric[i] ? "num" : "") + '" tabindex="0" title="Подреди">' + inlineFmt(esc(c)) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    body.forEach(function (r, ri) {
+      html += "<tr data-i=\"" + ri + "\">" + head.map(function (_, i) { var v = r[i] == null ? "" : r[i]; return '<td class="' + (numeric[i] || isNumCell(v) ? "num" : "") + '">' + inlineFmt(esc(v)) + "</td>"; }).join("") + "</tr>";
+    });
+    return html + "</tbody></table></div>";
+  }
+  function renderCode(lang, code) {
+    var label = String(lang || "код").replace(/[^\w.+#-]/g, "").slice(0, 24) || "код";
+    return '<div class="ted-code"><div class="ted-code-bar"><span class="ted-lang">' + esc(label) + '</span><button type="button" data-ted-copy="1">Копирай</button></div><pre><code>' + esc(code) + "</code></pre></div>";
+  }
+  function mermaidSvg(src) {
+    var raw = String(src || "").replace(/\r/g, "").trim();
+    var lines = raw.split("\n").map(function (l) { return l.replace(/%%.*$/, "").trim(); }).filter(Boolean);
+    if (!lines.length) return "";
+    var hm = /^(?:graph|flowchart)\s+(TD|TB|LR|RL|BT)\b/i.exec(lines[0]);
+    if (!hm) return "";
+    var dir = hm[1].toUpperCase(); if (dir === "TB") dir = "TD";
+    var nodes = {}, order = [], edges = [];
+    function take(tok) {
+      tok = String(tok || "").trim();
+      var m, id, label, shape = "rect";
+      if ((m = /^([A-Za-z][\w-]*)\(\((.+)\)\)$/.exec(tok))) { id = m[1]; label = m[2]; shape = "circle"; }
+      else if ((m = /^([A-Za-z][\w-]*)\{(.+)\}$/.exec(tok))) { id = m[1]; label = m[2]; shape = "diamond"; }
+      else if ((m = /^([A-Za-z][\w-]*)\[(.+)\]$/.exec(tok))) { id = m[1]; label = m[2]; }
+      else if ((m = /^([A-Za-z][\w-]*)\((.+)\)$/.exec(tok))) { id = m[1]; label = m[2]; shape = "round"; }
+      else if ((m = /^([A-Za-z][\w-]*)$/.exec(tok))) { id = m[1]; label = m[1]; }
+      else return "";
+      if (!nodes[id]) { nodes[id] = { id: id, label: label, shape: shape }; order.push(id); }
+      else if (label && label !== id) { nodes[id].label = label; nodes[id].shape = shape; }
+      return id;
+    }
+    lines.slice(1).forEach(function (line) {
+      var em = /^(.+?)\s*(-->|---|-.->|==>|--x)\s*(?:\|([^|]*)\|\s*)?(.+)$/.exec(line);
+      if (em) { var a = take(em[1]), b = take(em[4]); if (a && b) edges.push({ from: a, to: b, label: em[3] || "" }); }
+      else take(line);
+    });
+    if (!order.length) return "";
+    var incoming = {}; order.forEach(function (id) { incoming[id] = 0; });
+    edges.forEach(function (e) { incoming[e.to] = (incoming[e.to] || 0) + 1; });
+    var rank = {}, q = order.filter(function (id) { return !incoming[id]; }); if (!q.length) q = [order[0]];
+    q.forEach(function (id) { rank[id] = 0; });
+    for (var qi = 0; qi < q.length; qi++) {
+      var cur = q[qi];
+      edges.forEach(function (e) { if (e.from === cur && (rank[e.to] == null || rank[e.to] < rank[cur] + 1)) { rank[e.to] = rank[cur] + 1; q.push(e.to); } });
+    }
+    order.forEach(function (id) { if (rank[id] == null) rank[id] = 0; });
+    var layers = [];
+    order.forEach(function (id) { (layers[rank[id]] || (layers[rank[id]] = [])).push(id); });
+    var horiz = dir === "LR" || dir === "RL", nw = 118, nh = 40, gx = 36, gy = 28;
+    var cols = horiz ? layers.length : Math.max.apply(null, layers.map(function (l) { return l.length; }));
+    var rowsN = horiz ? Math.max.apply(null, layers.map(function (l) { return l.length; })) : layers.length;
+    var width = Math.max(220, cols * (nw + gx) + 24), height = Math.max(90, rowsN * (nh + gy) + 24);
+    var pos = {};
+    layers.forEach(function (layer, li) {
+      layer.forEach(function (id, ni) {
+        var x, y;
+        if (horiz) { x = 16 + li * (nw + gx); y = 16 + ni * (nh + gy) + ((rowsN - layer.length) * (nh + gy) / 2); if (dir === "RL") x = width - nw - 16 - li * (nw + gx); }
+        else { x = 16 + ni * (nw + gx) + ((cols - layer.length) * (nw + gx) / 2); y = 16 + li * (nh + gy); if (dir === "BT") y = height - nh - 16 - li * (nh + gy); }
+        pos[id] = { x: x, y: y };
+      });
+    });
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Диаграма">';
+    svg += '<defs><marker id="tedArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7a0f22"/></marker></defs>';
+    edges.forEach(function (e) {
+      var a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
+      var x1 = a.x + nw / 2, y1 = a.y + nh / 2, x2 = b.x + nw / 2, y2 = b.y + nh / 2;
+      svg += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#7a0f22" stroke-width="1.6" marker-end="url(#tedArr)"/>';
+      if (e.label) svg += '<text x="' + ((x1 + x2) / 2) + '" y="' + ((y1 + y2) / 2 - 4) + '" text-anchor="middle" font-size="11" fill="#6b4a40">' + esc(e.label) + "</text>";
+    });
+    order.forEach(function (id) {
+      var n = nodes[id], p = pos[id], label = esc(n.label).slice(0, 42);
+      if (n.shape === "diamond") svg += '<polygon points="' + (p.x + nw / 2) + "," + p.y + " " + (p.x + nw) + "," + (p.y + nh / 2) + " " + (p.x + nw / 2) + "," + (p.y + nh) + " " + p.x + "," + (p.y + nh / 2) + '" fill="#fff7e3" stroke="#a3213a" stroke-width="1.5"/>';
+      else if (n.shape === "circle") svg += '<ellipse cx="' + (p.x + nw / 2) + '" cy="' + (p.y + nh / 2) + '" rx="' + (nw / 2) + '" ry="' + (nh / 2) + '" fill="#fff7e3" stroke="#a3213a" stroke-width="1.5"/>';
+      else svg += '<rect x="' + p.x + '" y="' + p.y + '" width="' + nw + '" height="' + nh + '" rx="' + (n.shape === "round" ? 16 : 8) + '" fill="#fff7e3" stroke="#a3213a" stroke-width="1.5"/>';
+      svg += '<text x="' + (p.x + nw / 2) + '" y="' + (p.y + nh / 2 + 4) + '" text-anchor="middle" font-size="12" fill="#3a0c12">' + label + "</text>";
+    });
+    return svg + "</svg>";
+  }
+  function renderMermaid(src) {
+    var svg = mermaidSvg(src);
+    if (svg) return '<div class="ted-mermaid">' + svg + "</div>";
+    return renderCode("mermaid", src);
+  }
+  function fmtMdChunk(text) {
+    var lines = String(text || "").split("\n"), out = [], i = 0;
+    function flushPara(buf) { if (buf.length) out.push(inlineFmt(esc(buf.join("\n"))).replace(/(^|\n)[*-] /g, "$1• ")); }
+    while (i < lines.length) {
+      if (isTableRow(lines[i]) && i + 1 < lines.length && (isTableSep(lines[i + 1]) || isTableRow(lines[i + 1]))) {
+        var rows = [splitRow(lines[i])]; i++;
+        if (i < lines.length && isTableSep(lines[i])) i++;
+        while (i < lines.length && isTableRow(lines[i]) && !isTableSep(lines[i])) { rows.push(splitRow(lines[i])); i++; }
+        out.push(renderMdTable(rows));
+        continue;
+      }
+      var hm = /^(#{1,3})\s+(.+)$/.exec(lines[i]);
+      if (hm) { var tag = hm[1].length === 1 ? "h3" : hm[1].length === 2 ? "h4" : "h5"; out.push("<" + tag + ' class="ted-h">' + inlineFmt(esc(hm[2])) + "</" + tag + ">"); i++; continue; }
+      if (/^\s*\d+\.\s+/.test(lines[i])) {
+        var items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*\d+\.\s+/, "")); i++; }
+        out.push('<ol class="ted-ol">' + items.map(function (it) { return "<li>" + inlineFmt(esc(it)) + "</li>"; }).join("") + "</ol>");
+        continue;
+      }
+      if (/^\s*[-*]\s+\[[ xX]\]\s+/.test(lines[i])) {
+        var checks = [];
+        while (i < lines.length && /^\s*[-*]\s+\[[ xX]\]\s+/.test(lines[i])) {
+          var ck = /^\s*[-*]\s+\[([ xX])\]\s+(.*)$/.exec(lines[i]);
+          checks.push('<label class="ted-check"><input type="checkbox"' + (ck[1] !== " " ? " checked" : "") + " disabled> " + inlineFmt(esc(ck[2])) + "</label>");
+          i++;
+        }
+        out.push(checks.join(""));
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(lines[i])) {
+        var bullets = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i]) && !/^\s*[-*]\s+\[[ xX]\]\s+/.test(lines[i])) { bullets.push(lines[i].replace(/^\s*[-*]\s+/, "")); i++; }
+        out.push('<ul class="ted-ul">' + bullets.map(function (it) { return "<li>" + inlineFmt(esc(it)) + "</li>"; }).join("") + "</ul>");
+        continue;
+      }
+      var para = [];
+      while (i < lines.length && lines[i] !== "" && !isTableRow(lines[i]) && !/^(#{1,3})\s+/.test(lines[i]) && !/^\s*\d+\.\s+/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i])) { para.push(lines[i]); i++; }
+      if (para.length) flushPara(para);
+      else { if (lines[i] === "") out.push(""); i++; }
+    }
+    return out.join("\n");
+  }
+  function fmt(t) {
+    var src = String(t == null ? "" : t), parts = [], re = /```([^\n`]*)\n?([\s\S]*?)```/g, last = 0, m;
+    while ((m = re.exec(src))) {
+      if (m.index > last) parts.push({ t: "md", v: src.slice(last, m.index) });
+      var lang = String(m[1] || "").trim().split(/\s+/)[0].toLowerCase();
+      var kind = lang === "mermaid" ? "mermaid" : /^(json:)?graphic[-_]?card$/.test(lang) ? "graphic" : "code";
+      parts.push({ t: kind, lang: lang, v: String(m[2] || "").replace(/\n$/, "") });
+      last = m.index + m[0].length;
+    }
+    if (last < src.length) parts.push({ t: "md", v: src.slice(last) });
+    if (!parts.length) parts.push({ t: "md", v: src });
+    return parts.map(function (p) { return p.t === "mermaid" ? renderMermaid(p.v) : p.t === "graphic" ? renderGraphicFence(p.v) : p.t === "code" ? renderCode(p.lang, p.v) : fmtMdChunk(p.v); }).join("");
+  }
+  function uiTableModel(block) {
+    var cols = [], rows = [];
+    if (Array.isArray(block.columns) && block.columns.length) cols = block.columns.map(function (c) { return typeof c === "string" ? c : String((c && (c.label || c.key || c.title)) || ""); });
+    var raw = Array.isArray(block.rows) ? block.rows : Array.isArray(block.data) ? block.data : [];
+    raw.forEach(function (r) {
+      if (Array.isArray(r)) { if (!cols.length) cols = r.map(function (_, i) { return "Кол. " + (i + 1); }); rows.push(r.map(function (c) { return c == null ? "" : String(c); })); }
+      else if (r && typeof r === "object") {
+        if (!cols.length) cols = Object.keys(r);
+        rows.push(cols.map(function (c) { var key = typeof block.columns !== "undefined" && block.columns[cols.indexOf(c)] && block.columns[cols.indexOf(c)].key; return String(r[key || c] == null ? "" : r[key || c]); }));
+      }
+    });
+    if (!cols.length && Array.isArray(block.headers)) cols = block.headers.map(String);
+    return { cols: cols, rows: rows };
+  }
+  function chartSvg(block) {
+    var kind = String(block.chart || block.chartType || block.kind || "bar").toLowerCase();
+    var labels = [], values = [];
+    if (Array.isArray(block.labels) && Array.isArray(block.values)) { labels = block.labels.map(String); values = block.values.map(Number); }
+    else if (Array.isArray(block.data)) block.data.forEach(function (d, i) { if (d && typeof d === "object") { labels.push(String(d.label || d.name || i + 1)); values.push(Number(d.value != null ? d.value : d.y)); } else { labels.push(String(i + 1)); values.push(Number(d)); } });
+    values = values.map(function (n) { return Number.isFinite(n) ? n : 0; });
+    if (!values.length) return "";
+    var w = 320, h = 180, pad = 28, max = Math.max.apply(null, values.concat([1])), min = Math.min.apply(null, values.concat([0])), span = Math.max(1e-6, max - Math.min(0, min));
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + " " + h + '" role="img">';
+    if (kind === "pie") {
+      var sum = values.reduce(function (a, b) { return a + Math.max(0, b); }, 0) || 1, ang = -Math.PI / 2, cx = 90, cy = 90, r = 70;
+      var colors = ["#a3213a", "#e3b25e", "#7a0f22", "#c98a22", "#5e0a1a", "#f3cf86"];
+      values.forEach(function (v, i) {
+        var slice = Math.max(0, v) / sum * Math.PI * 2, x1 = cx + r * Math.cos(ang), y1 = cy + r * Math.sin(ang); ang += slice;
+        var x2 = cx + r * Math.cos(ang), y2 = cy + r * Math.sin(ang), large = slice > Math.PI ? 1 : 0;
+        svg += '<path d="M' + cx + " " + cy + " L" + x1 + " " + y1 + " A" + r + " " + r + " 0 " + large + " 1 " + x2 + " " + y2 + ' Z" fill="' + colors[i % colors.length] + '"/>';
+        svg += '<text x="180" y="' + (28 + i * 16) + '" font-size="11" fill="#3a0c12">' + esc(labels[i] || "") + " · " + esc(String(v)) + "</text>";
+      });
+    } else if (kind === "line") {
+      var pts = values.map(function (v, i) { var x = pad + (values.length === 1 ? (w - pad * 2) / 2 : i * (w - pad * 2) / (values.length - 1)); var y = h - pad - ((v - Math.min(0, min)) / span) * (h - pad * 2); return x + "," + y; }).join(" ");
+      svg += '<polyline fill="none" stroke="#a3213a" stroke-width="2.4" points="' + pts + '"/>';
+      values.forEach(function (v, i) { var x = pad + (values.length === 1 ? (w - pad * 2) / 2 : i * (w - pad * 2) / (values.length - 1)); var y = h - pad - ((v - Math.min(0, min)) / span) * (h - pad * 2); svg += '<circle cx="' + x + '" cy="' + y + '" r="3.2" fill="#7a0f22"/>'; });
+    } else {
+      var bw = Math.max(10, (w - pad * 2) / values.length - 8);
+      values.forEach(function (v, i) {
+        var bh = ((v - Math.min(0, min)) / span) * (h - pad * 2), x = pad + i * ((w - pad * 2) / values.length) + 4, y = h - pad - bh;
+        svg += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(1, bh) + '" rx="4" fill="#a3213a"/>';
+        svg += '<text x="' + (x + bw / 2) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="10" fill="#6b4a40">' + esc(String(labels[i] || "").slice(0, 10)) + "</text>";
+      });
+    }
+    return svg + "</svg>";
+  }
+  function calcEval(expr, vars) {
+    var s = String(expr || ""), i = 0;
+    function peek() { return s.charAt(i); }
+    function eat() { return s.charAt(i++); }
+    function skip() { while (/\s/.test(peek())) i++; }
+    function num() {
+      skip();
+      if (peek() === "(") { eat(); var v = add(); skip(); if (peek() === ")") eat(); return v; }
+      if (/[A-Za-z_]/.test(peek())) { var id = ""; while (/[A-Za-z0-9_]/.test(peek())) id += eat(); return Number(vars[id]) || 0; }
+      var n = ""; if (peek() === "+" || peek() === "-") n += eat(); while (/[0-9.]/.test(peek())) n += eat();
+      return Number(n) || 0;
+    }
+    function mul() { var v = num(); skip(); while (peek() === "*" || peek() === "/") { var op = eat(); var r = num(); v = op === "*" ? v * r : (r ? v / r : 0); skip(); } return v; }
+    function add() { var v = mul(); skip(); while (peek() === "+" || peek() === "-") { var op = eat(); var r = mul(); v = op === "+" ? v + r : v - r; skip(); } return v; }
+    if (!/^[-+*/().\sA-Za-z0-9_]+$/.test(s)) return 0;
+    return add();
+  }
+  function gcAccent(v) {
+    var s = String(v || "").toLowerCase();
+    if (s === "white") return "#ffffff";
+    if (s === "green" || s === "ok" || s === "up" || s === "success") return "#22c55e";
+    if (s === "blue" || s === "info") return "#3b82f6";
+    if (s === "amber" || s === "warn" || s === "warning") return "#f59e0b";
+    if (s === "red" || s === "bad" || s === "down") return "#e5484d";
+    if (/^#[0-9a-f]{3,8}$/i.test(String(v || ""))) return String(v);
+    return "#e5484d";
+  }
+  function gcId(block) {
+    return String((block && (block.id || block.title || block.label)) || "card").replace(/[^\w\u0400-\u04ff-]+/g, "-").slice(0, 80);
+  }
+  function gcPct(n) { n = parseFloat(n); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; }
+  function gcRows(list) {
+    if (!Array.isArray(list)) return "";
+    return list.map(function (r) {
+      if (Array.isArray(r)) return '<div class="ted-gc-row"><span>' + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></div>";
+      if (r && typeof r === "object") return '<div class="ted-gc-row"><span>' + esc(r.label || r.key || r.name || "") + "</span><b>" + esc(r.value != null ? r.value : r.amount || "") + "</b></div>";
+      return "";
+    }).join("");
+  }
+  function gcTable(tbl) {
+    if (!tbl) return "";
+    var cols = [], rows = [];
+    if (Array.isArray(tbl)) { rows = tbl; cols = ["Описание", "Сума"]; }
+    else if (typeof tbl === "object") { cols = Array.isArray(tbl.columns) ? tbl.columns.map(String) : Array.isArray(tbl.headers) ? tbl.headers.map(String) : ["Описание", "Сума"]; rows = Array.isArray(tbl.rows) ? tbl.rows : []; }
+    if (!rows.length) return "";
+    var html = '<table class="ted-gc-table"><thead><tr>' + cols.map(function (c, i) { return "<th" + (i ? ' class="num"' : "") + ">" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    rows.forEach(function (r) {
+      var cells = Array.isArray(r) ? r : cols.map(function (c) { return r && typeof r === "object" ? (r[c] != null ? r[c] : r.label && c === cols[0] ? r.label : r.value) : r; });
+      html += "<tr>" + cols.map(function (_, i) { return "<td" + (i ? ' class="num"' : "") + ">" + esc(cells[i] == null ? "" : cells[i]) + "</td>"; }).join("") + "</tr>";
+    });
+    return html + "</tbody></table>";
+  }
+  function gcStatus(v) {
+    var s = String(v == null ? "" : v);
+    if (/✅|🟡|\?|⚠|❌/.test(s) || /^(ok|done|wait|pending|unknown)$/i.test(s)) {
+      var label = s.replace(/^(ok|done)$/i, "✅").replace(/^(wait|pending)$/i, "🟡").replace(/^unknown$/i, "?");
+      return '<span class="ted-gc-pill">' + esc(label) + "</span>";
+    }
+    return esc(s);
+  }
+  function gcFlowSvg(block) {
+    var nodes = Array.isArray(block.nodes) ? block.nodes : Array.isArray(block.steps) ? block.steps : [];
+    if (!nodes.length) return "";
+    var w = 320, boxH = 44, gap = 28, pad = 12, circles = nodes.filter(function (n) { return n && (n.shape === "circle" || n.side); });
+    var boxes = nodes.filter(function (n) { return !(n && (n.shape === "circle" || n.side)); });
+    if (!boxes.length) boxes = nodes;
+    var h = pad * 2 + boxes.length * boxH + Math.max(0, boxes.length - 1) * gap + (circles.length ? 8 : 0);
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + " " + h + '" role="img">';
+    boxes.forEach(function (n, i) {
+      var y = pad + i * (boxH + gap), color = gcAccent(n && (n.color || n.accent) || (i === 0 ? "blue" : "green"));
+      if (i) svg += '<line x1="160" y1="' + (y - gap) + '" x2="160" y2="' + y + '" stroke="rgba(255,255,255,.35)" stroke-width="1.5"' + (n && n.dashed ? ' stroke-dasharray="4 4"' : "") + "/>";
+      svg += '<rect x="36" y="' + y + '" width="248" height="' + boxH + '" rx="12" fill="#16181d" stroke="' + color + '" stroke-width="1.6"/>';
+      svg += '<text x="160" y="' + (y + 27) + '" text-anchor="middle" fill="#fff" font-size="13">' + esc(String((n && (n.label || n.title || n.text)) || n || "")).slice(0, 42) + "</text>";
+    });
+    circles.forEach(function (n, i) {
+      var y = pad + 22 + i * 56, color = gcAccent(n.color || n.accent || "blue");
+      svg += '<circle cx="22" cy="' + y + '" r="12" fill="#16181d" stroke="' + color + '" stroke-width="1.6"/>';
+      svg += '<path d="M34 ' + y + ' C 48 ' + y + ", 48 " + (pad + 22) + ", 60 " + (pad + 22) + '" fill="none" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 4"/>';
+    });
+    (Array.isArray(block.edges) ? block.edges : []).forEach(function () {});
+    return svg + "</svg>";
+  }
+  function gcSectionsOf(block) {
+    if (Array.isArray(block.sections) && block.sections.length) return block.sections;
+    var variant = String(block.variant || block.kind || "kpi").toLowerCase().replace(/-/g, "_"), secs = [];
+    if (block.title || block.subtitle || block.eyebrow || block.badge) secs.push({ type: "header", title: block.title, subtitle: block.subtitle || block.sub, eyebrow: block.eyebrow, badge: block.badge, accent: block.accent });
+    if (variant === "architecture") secs.push({ type: "architecture", eyebrow: block.eyebrow || block.label, hero: block.hero || { title: block.center || block.title }, branches: block.branches || block.nodes, grid: block.grid || block.tiles, footer: block.footer || block.highlight });
+    else if (variant === "flowchart") secs.push({ type: "flowchart", title: block.title, subtitle: block.subtitle, nodes: block.nodes, edges: block.edges, progress_label: (block.progress && (block.progress.label || block.progress.text)) || block.progressLabel, progress_pct: block.progress && (block.progress.percent != null ? block.progress.percent : block.progress.value) != null ? (block.progress.percent != null ? block.progress.percent : block.progress.value) : block.percent });
+    else if (variant === "config") secs.push({ type: "config_inputs", fields: block.fields || block.inputs, stats: block.stats || block.status || block.rows, copy_label: block.copyLabel || block.copy_label, note: block.note });
+    else if (variant === "status_table" || variant === "status") secs.push({ type: "table", title: block.title, headers: block.headers || block.columns, rows: block.rows || block.data, sortable: true });
+    else {
+      secs.push({ type: "kpi_hero", label: block.label || block.eyebrow, value: block.value != null ? block.value : block.metric || block.hero, color: block.accent || block.color || block.tone || "green", rows: block.rows || block.items || block.metrics });
+      if (block.table || block.breakdown) secs.push({ type: "table", headers: (block.table && (block.table.headers || block.table.columns)) || ["Описание", "Сума"], rows: (block.table && block.table.rows) || block.breakdown });
+    }
+    return secs;
+  }
+  function gcStageHtml(st, si, allowEdit) {
+    var id = String(st.id || "s" + (si + 1)), num = st.num != null ? st.num : (si + 1), n = String(num).padStart(2, "0");
+    var subs = Array.isArray(st.subtasks) ? st.subtasks : Array.isArray(st.tasks) ? st.tasks : [];
+    var done = subs.filter(function (x) { return x && x.done; }).length, tot = subs.length, pct = tot ? Math.round(100 * done / tot) : 0;
+    var filesOn = !!(st.files_enabled || st.documents || subs.some(function (x) { return x && x.files_enabled; }));
+    return '<section class="ted-gc-stage' + (st.collapsed ? " collapsed" : "") + '" data-stage-id="' + esc(id) + '">' +
+      '<button type="button" class="ted-gc-stage-h" data-gc-toggle="1"><span class="num">' + esc(n) + '</span><span class="ttl">' + esc(st.title || "Етап") + "</span>" +
+      (st.time_badge ? '<span class="ted-gc-pill">🕒 ' + esc(st.time_badge) + "</span>" : "") + '<span class="chev">' + (st.collapsed ? "▸" : "▾") + "</span></button>" +
+      '<div class="ted-gc-stage-b"><div class="ted-gc-prog"><span data-gc-stage-meta>' + done + " от " + tot + " изпълнени</span><b data-gc-stage-pct>" + pct + "%</b></div>" +
+      '<div class="ted-gc-bar"><i data-gc-stage-bar style="width:' + pct + '%"></i></div>' +
+      subs.map(function (tk, ti) {
+        var sid = String((tk && tk.id) || id + "-t" + (ti + 1)), title = typeof tk === "string" ? tk : (tk.title || tk.text || "Подзадача");
+        return '<label class="ted-gc-sub"><input type="checkbox" data-gc-check="1" data-sub-id="' + esc(sid) + '"' + (tk && tk.done ? " checked" : "") + '> <span data-gc-sub-title="' + esc(sid) + '">' + esc(title) + "</span>" + (allowEdit ? '<button type="button" data-gc-edit="' + esc(sid) + '" aria-label="Редактирай">✎</button>' : "") + "</label>";
+      }).join("") +
+      (filesOn ? '<div class="ted-gc-file" data-gc-files="' + esc(id) + '"><div data-gc-file-count>0 файла</div><input type="file" hidden multiple data-gc-file-input="' + esc(id) + '"><button type="button" data-gc-attach="' + esc(id) + '">Прикачване на документ</button></div>' : "") +
+      '<button type="button" class="ted-gc-add" data-gc-add-sub="' + esc(id) + '">+ Добави подзадача</button></div></section>';
+  }
+  function renderGcSection(sec) {
+    if (!sec || typeof sec !== "object") return "";
+    var type = String(sec.type || sec.kind || "").toLowerCase().replace(/-/g, "_");
+    if (type === "header") {
+      return '<div class="ted-gc-sec ted-gc-head"><div>' + (sec.eyebrow ? '<div class="eye">' + esc(sec.eyebrow) + "</div>" : "") + (sec.title ? '<div class="ttl">' + esc(sec.title) + "</div>" : "") + (sec.subtitle ? '<div class="sub">' + esc(sec.subtitle) + "</div>" : "") + "</div>" + (sec.badge ? '<span class="ted-gc-badge" style="color:' + gcAccent(sec.accent || "white") + '">' + esc(sec.badge) + "</span>" : "") + "</div>";
+    }
+    if (type === "kpi_hero") {
+      return '<div class="ted-gc-sec ted-gc-kpi">' + (sec.label ? '<div class="muted">' + esc(sec.label) + "</div>" : "") + '<div class="hero" style="color:' + gcAccent(sec.color || "green") + '">' + esc(sec.value != null ? sec.value : "") + '</div><div class="div"></div>' +
+        (Array.isArray(sec.rows) ? sec.rows.map(function (r) { return '<div class="ted-gc-row"><span>' + esc(r.label || r.key || "") + '</span><b style="color:' + gcAccent(r.color || "white") + '">' + esc(r.value != null ? r.value : "") + "</b></div>"; }).join("") : "") + "</div>";
+    }
+    if (type === "stat_row") {
+      var items = Array.isArray(sec.items) ? sec.items : [];
+      var segs = Array.isArray(sec.segments) ? sec.segments : [];
+      return '<div class="ted-gc-sec"><div class="ted-gc-stats">' + items.map(function (it) { return "<div><b style=\"color:" + gcAccent(it.color || "white") + '">' + esc(it.value != null ? it.value : "") + "</b><span>" + esc(it.label || "") + "</span></div>"; }).join("") + "</div>" +
+        (segs.length ? '<div class="ted-gc-seg">' + segs.map(function (g) { return '<i style="width:' + gcPct(g.pct) + "%;background:" + gcAccent(g.color || "green") + '"></i>'; }).join("") + "</div>" : (sec.progress_pct != null ? '<div class="ted-gc-bar"><i style="width:' + gcPct(sec.progress_pct) + '%"></i></div>' : "")) + "</div>";
+    }
+    if (type === "progress_bar") {
+      return '<div class="ted-gc-sec"><div class="ted-gc-prog"><span>' + esc(sec.label || "") + "</span><b>" + esc(sec.value_text != null ? sec.value_text : (sec.pct != null ? gcPct(sec.pct) + "%" : "")) + '</b></div><div class="ted-gc-bar"><i style="width:' + gcPct(sec.pct) + "%;background:" + gcAccent(sec.color || "green") + '"></i></div></div>';
+    }
+    if (type === "stages") {
+      var stages = Array.isArray(sec.stages) ? sec.stages : [];
+      var allowEdit = sec.allow_edit !== false, totAll = 0, doneAll = 0;
+      stages.forEach(function (st) { var subs = Array.isArray(st && st.subtasks) ? st.subtasks : Array.isArray(st && st.tasks) ? st.tasks : []; totAll += subs.length; doneAll += subs.filter(function (x) { return x && x.done; }).length; });
+      var overall = totAll ? Math.round(100 * doneAll / totAll) : 0;
+      return '<div class="ted-gc-sec ted-gc-stages" data-gc-stages="1" data-allow-add-stage="' + (sec.allow_add_stage === false ? "0" : "1") + '" data-allow-add-subtask="' + (sec.allow_add_subtask === false ? "0" : "1") + '" data-allow-edit="' + (allowEdit ? "1" : "0") + '">' +
+        '<div class="ted-gc-prog"><span data-gc-overall-label>' + esc(sec.overall_label || "Общ напредък") + '</span><b data-gc-overall-pct>' + overall + '%</b></div><div class="ted-gc-bar"><i data-gc-overall-bar style="width:' + overall + '%"></i></div>' +
+        '<div data-gc-stage-list>' + stages.map(function (st, si) { return gcStageHtml(st || {}, si, allowEdit); }).join("") + "</div>" +
+        (sec.allow_add_stage === false ? "" : '<button type="button" class="ted-gc-add" data-gc-add-stage="1">+ Добави етап</button>') + "</div>";
+    }
+    if (type === "accordion_groups") {
+      var filters = Array.isArray(sec.filters) && sec.filters.length ? sec.filters : ["Всички", "Потвърдени", "За проверка"];
+      var groups = Array.isArray(sec.groups) ? sec.groups : [];
+      return '<div class="ted-gc-sec ted-gc-acc" data-gc-acc="1"><div class="ted-gc-filters">' + filters.map(function (f, i) { return '<button type="button" data-gc-filter="' + esc(f) + '"' + (i === 0 ? ' class="on"' : "") + ">" + esc(f) + "</button>"; }).join("") + "</div>" +
+        groups.map(function (g, gi) {
+          var items = Array.isArray(g.items) ? g.items : [], done = g.done_count != null ? g.done_count : items.filter(function (it) { return it && it.status === "done"; }).length, tot = g.total_count != null ? g.total_count : items.length, pct = tot ? Math.round(100 * done / tot) : 0;
+          return '<div class="ted-gc-group" data-gc-group="' + gi + '"><button type="button" class="ted-gc-group-h" data-gc-group-toggle="1"><span>' + esc(g.title || "Група") + "</span><span class=\"ted-gc-pill\">" + done + "/" + tot + '</span></button><div class="ted-gc-bar" style="margin:0 10px 8px"><i style="width:' + pct + '%"></i></div>' +
+            (g.subtitle ? '<div class="sub" style="padding:0 10px 6px">' + esc(g.subtitle) + "</div>" : "") +
+            '<div data-gc-group-body>' + items.map(function (it) {
+              var st = String(it.status || "pending"), icon = st === "done" ? "✓" : st === "warn" ? "?" : "•";
+              var col = st === "done" ? "#22c55e" : st === "warn" ? "#f59e0b" : "rgba(255,255,255,.55)";
+              return '<div class="ted-gc-item" data-status="' + esc(st) + '"><span class="st" style="color:' + col + '">' + icon + "</span><div><b>" + esc(it.title || "") + "</b>" + (it.subtitle ? '<div class="sub">' + esc(it.subtitle) + "</div>" : "") + "</div></div>";
+            }).join("") + "</div></div>";
+        }).join("") +
+        (sec.show_expand_all === false ? "" : '<div class="ted-gc-acc-actions"><button type="button" data-gc-expand-all="1">Разгъни всички</button><button type="button" data-gc-collapse-all="1">Прибери всички</button></div>') + "</div>";
+    }
+    if (type === "category_tabs") {
+      var tabs = Array.isArray(sec.tabs) ? sec.tabs : [];
+      var first = tabs[0] || {};
+      return '<div class="ted-gc-sec" data-gc-cats="' + esc(JSON.stringify(tabs.map(function (t) { return { id: t.id, items: t.items || [] }; }))) + '"><div class="ted-gc-catgrid">' +
+        tabs.map(function (t, i) { return '<button type="button" class="ted-gc-cat' + (i === 0 ? " on" : "") + '" data-gc-tab="' + esc(t.id || i) + '" style="border-color:' + gcAccent(t.color || "white") + '"><div>' + esc(t.icon || "") + "</div>" + esc(t.title || "") + (t.count_label ? '<small>' + esc(t.count_label) + "</small>" : "") + "</button>"; }).join("") +
+        '</div><div class="ted-gc-catpanel" data-gc-tab-panel>' + ((first.items || []).map(function (it) { return "<div>" + esc((it.icon ? it.icon + " " : "") + (it.title || it)) + "</div>"; }).join("") || '<div class="muted">Няма елементи</div>') + "</div></div>";
+    }
+    if (type === "tile_grid") {
+      var colsN = +sec.columns === 2 ? 2 : 3, itemsT = Array.isArray(sec.items) ? sec.items : [];
+      return '<div class="ted-gc-sec ted-gc-grid" style="grid-template-columns:repeat(' + colsN + ',1fr)">' + itemsT.map(function (t) { return '<div class="ted-gc-tile"' + (t.accent ? ' style="border-color:' + gcAccent(t.accent) + '"' : "") + "><i>" + esc(t.icon || "▣") + "</i>" + esc(t.title || t.label || "") + (t.subtitle ? "<small>" + esc(t.subtitle) + "</small>" : "") + "</div>"; }).join("") + "</div>";
+    }
+    if (type === "architecture") {
+      var hero = sec.hero && typeof sec.hero === "object" ? sec.hero : { title: sec.hero || "" };
+      var branches = Array.isArray(sec.branches) ? sec.branches : [], grid = Array.isArray(sec.grid) ? sec.grid : [], foot = sec.footer;
+      return '<div class="ted-gc-sec ted-gc-arch">' + (sec.eyebrow ? '<div class="eye">' + esc(sec.eyebrow) + "</div>" : "") +
+        '<div class="ted-gc-hero"' + (hero.bg_accent ? ' style="border-color:' + gcAccent(hero.bg_accent) + '"' : "") + ">" + (hero.icon ? "<div>" + esc(hero.icon) + "</div>" : "") + "<b>" + esc(hero.title || "") + "</b>" + (hero.subtitle ? '<div class="sub">' + esc(hero.subtitle) + "</div>" : "") + "</div>" +
+        (branches.length ? '<div class="ted-gc-branch">' + branches.slice(0, 3).map(function (n) { return '<div class="ted-gc-node"><i>' + esc(n.icon || "●") + "</i>" + esc(n.label || n.title || "") + "</div>"; }).join("") + "</div>" : "") +
+        (grid.length ? '<div class="ted-gc-grid">' + grid.map(function (t) { return '<div class="ted-gc-tile"><i>' + esc(t.icon || "▣") + "</i>" + esc(t.label || t.title || "") + "</div>"; }).join("") + "</div>" : "") +
+        (foot ? '<div class="ted-gc-hi"><b>' + esc(typeof foot === "string" ? foot : foot.title || "") + "</b>" + (foot && foot.subtitle ? '<div class="sub">' + esc(foot.subtitle) + "</div>" : "") + "</div>" : "") + "</div>";
+    }
+    if (type === "flowchart") {
+      return '<div class="ted-gc-sec ted-gc-flow">' + (sec.title ? '<div class="ttl">' + esc(sec.title) + "</div>" : "") + (sec.subtitle ? '<div class="sub">' + esc(sec.subtitle) + "</div>" : "") + gcFlowSvg(sec) +
+        (sec.progress_pct != null || sec.progress_label ? '<div class="ted-gc-prog"><span>' + esc(sec.progress_label || "Напредък") + "</span><b>" + esc(sec.progress_pct != null ? gcPct(sec.progress_pct) + "%" : "") + "</b></div>" + (sec.progress_pct != null ? '<div class="ted-gc-bar"><i style="width:' + gcPct(sec.progress_pct) + '%"></i></div>' : "") : "") + "</div>";
+    }
+    if (type === "config_inputs") {
+      var fields = Array.isArray(sec.fields) ? sec.fields : [], stats = Array.isArray(sec.stats) ? sec.stats : [];
+      return '<div class="ted-gc-sec ted-gc-config ted-gc-fields" data-ui="gc-config">' + fields.map(function (f, i) { var id = esc(f.key || f.id || f.name || "f" + i); return "<label>" + esc(f.label || f.key || "") + '<input data-gc-field="' + id + '" type="' + (f.type === "number" ? "number" : "text") + '" value="' + esc(f.value != null ? f.value : "") + '"></label>'; }).join("") +
+        stats.map(function (r) { return '<div class="ted-gc-status"><span>' + esc(r.label || r.key || "") + '</span><b style="color:' + gcAccent(r.color || "green") + '">' + esc(r.value != null ? r.value : "") + "</b></div>"; }).join("") +
+        (sec.note ? '<div class="muted" style="margin-top:8px">' + esc(sec.note) + "</div>" : "") +
+        '<button type="button" class="ted-gc-copy" data-gc-copy="1">' + esc(sec.copy_label || "Копирай конфигурацията") + '</button><div class="ted-gc-toast" hidden></div></div>';
+    }
+    if (type === "table") {
+      var headers = Array.isArray(sec.headers) ? sec.headers : Array.isArray(sec.columns) ? sec.columns : [], rows = Array.isArray(sec.rows) ? sec.rows : [];
+      if (!headers.length && rows[0]) headers = Array.isArray(rows[0]) ? rows[0].map(function (_, i) { return "Кол. " + (i + 1); }) : Object.keys(rows[0]);
+      var html = '<div class="ted-gc-sec">' + (sec.title ? '<div class="ttl">' + esc(sec.title) + "</div>" : "") + '<table class="ted-gc-table' + (sec.sortable === false ? "" : " ted-gc-sortable") + '"><thead><tr>' + headers.map(function (c, i) { return "<th" + (sec.sortable === false ? "" : ' data-col="' + i + '" tabindex="0"') + ">" + esc(typeof c === "string" ? c : (c.label || c.key || "")) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      rows.forEach(function (r) {
+        var cells = Array.isArray(r) ? r : headers.map(function (c) { var key = typeof c === "string" ? c : (c.key || c.label); return r && typeof r === "object" ? r[key] : ""; });
+        html += "<tr>" + headers.map(function (_, i) { return "<td>" + (i === headers.length - 1 ? gcStatus(cells[i]) : esc(cells[i] == null ? "" : cells[i])) + "</td>"; }).join("") + "</tr>";
+      });
+      return html + "</tbody></table></div>";
+    }
+    if (type === "callout") {
+      var tone = /warn|info|success/.test(sec.tone) ? sec.tone : "info";
+      return '<div class="ted-gc-sec ted-gc-call ' + tone + '">' + esc(sec.text || "") + "</div>";
+    }
+    return "";
+  }
+  function renderGraphicCard(block) {
+    if (!block || typeof block !== "object") return "";
+    var id = gcId(block), variant = String(block.variant || (block.sections ? "sections" : "kpi")).toLowerCase().replace(/-/g, "_");
+    return '<article class="ted-gc" data-variant="' + esc(variant) + '" data-gc-id="' + esc(id) + '">' + gcSectionsOf(block).map(renderGcSection).join("") + "</article>";
+  }
+  function renderGraphicFence(src) {
+    try {
+      var j = JSON.parse(String(src || "").trim());
+      if (Array.isArray(j)) return j.map(function (b) { if (!b || typeof b !== "object") return ""; if (!b.type) b = Object.assign({ type: "graphic_card" }, b); return String(b.type).replace(/-/g, "_") === "graphic_card" || b.variant ? renderGraphicCard(b) : ""; }).join("");
+      if (j && typeof j === "object") { if (!j.type) j.type = "graphic_card"; return j.type === "graphic_card" || j.variant ? renderGraphicCard(j) : renderUiBlocks([j]); }
+    } catch (e) {}
+    return renderCode("graphic-card", src);
+  }
+  function renderUiBlocks(uiBlocks) {
+    if (!Array.isArray(uiBlocks) || !uiBlocks.length) return "";
+    return '<div class="ted-ui">' + uiBlocks.map(function (block, bi) {
+      if (!block || typeof block !== "object") return "";
+      var type = String(block.type || "").toLowerCase().replace(/-/g, "_"), title = block.title ? "<h4>" + esc(block.title) + "</h4>" : "";
+      if (type === "graphic_card") return renderGraphicCard(block);
+      if (type === "table") {
+        var tm = uiTableModel(block);
+        var html = '<div class="ted-ui-card" data-ui="table">' + title + '<input class="ted-ui-filter" type="search" placeholder="Филтър…" aria-label="Филтър на таблицата"><div class="ted-table-wrap"><table class="ted-ui-table"><thead><tr>' + tm.cols.map(function (c, i) { return '<th data-col="' + i + '" tabindex="0">' + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
+        tm.rows.forEach(function (r, ri) { html += '<tr data-i="' + ri + '">' + tm.cols.map(function (_, i) { var v = r[i] == null ? "" : r[i]; return '<td class="' + (isNumCell(v) ? "num" : "") + '">' + esc(v) + "</td>"; }).join("") + "</tr>"; });
+        return html + "</tbody></table></div></div>";
+      }
+      if (type === "mermaid") return '<div class="ted-ui-card">' + title + renderMermaid(block.code || block.source || block.text || "") + "</div>";
+      if (type === "chart") return '<div class="ted-chart">' + title + chartSvg(block) + "</div>";
+      if (type === "card") {
+        var stages = Array.isArray(block.stages) ? block.stages : Array.isArray(block.subtasks) ? block.subtasks : Array.isArray(block.items) ? block.items : [];
+        var body = block.text || block.body || block.content || "";
+        return '<div class="ted-ui-card" data-ui="card">' + title + (body ? "<div>" + inlineFmt(esc(body)) + "</div>" : "") + stages.map(function (st, si) {
+          var label = typeof st === "string" ? st : (st.title || st.text || st.label || "Стъпка");
+          var done = !!(st && (st.done || st.checked));
+          var tasks = st && Array.isArray(st.tasks) ? st.tasks : [];
+          return '<label><input type="checkbox" data-card-stage="' + bi + "-" + si + '"' + (done ? " checked" : "") + "> " + esc(label) + "</label>" + tasks.map(function (tk, ti) { var tl = typeof tk === "string" ? tk : (tk.text || tk.title || ""); return '<label style="margin-left:18px"><input type="checkbox" data-card-task="' + bi + "-" + si + "-" + ti + '"' + (tk && tk.done ? " checked" : "") + "> " + esc(tl) + "</label>"; }).join("");
+        }).join("") + "</div>";
+      }
+      if (type === "calc") {
+        var inputs = Array.isArray(block.inputs) ? block.inputs : Array.isArray(block.fields) ? block.fields : [];
+        var outputs = Array.isArray(block.outputs) ? block.outputs : [];
+        var spec = esc(JSON.stringify({ inputs: inputs.map(function (f) { return { id: f.id || f.name, expr: f.expr || "" }; }), outputs: outputs.map(function (o) { return { id: o.id || o.name, label: o.label || o.id, expr: o.expr || o.formula || "0" }; }) }));
+        return '<div class="ted-ui-calc" data-ui="calc" data-calc="' + spec + '">' + title + inputs.map(function (f) { var id = esc(f.id || f.name || "x"); return '<label>' + esc(f.label || f.id || "") + '<input type="number" data-calc-in="' + id + '" value="' + esc(f.value != null ? f.value : 0) + '"></label>'; }).join("") + '<div class="ted-calc-out"></div></div>';
+      }
+      if (type === "canvas") {
+        var txt = String(block.text || block.content || block.body || "");
+        return '<div class="ted-canvas" data-ui="canvas">' + title + '<div class="ed" contenteditable="true">' + esc(txt) + '</div><div class="row"><button type="button" data-canvas-copy="1">Копирай</button><button type="button" data-canvas-reset="1">Нулирай</button></div><textarea hidden data-canvas-orig>' + esc(txt) + "</textarea></div>";
+      }
+      if (type === "web_app") {
+        var doc = String(block.html || block.srcdoc || block.content || "");
+        return '<div class="ted-web">' + title + '<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' + esc(doc) + '"></iframe></div>';
+      }
+      if (type === "map") {
+        var lat = Number(block.lat != null ? block.lat : block.latitude), lng = Number(block.lng != null ? block.lng : (block.lon != null ? block.lon : block.longitude));
+        var label = block.label || block.address || block.title || "Място";
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return '<div class="ted-map">' + title + "<div>" + esc(label) + "</div></div>";
+        var href = "https://www.openstreetmap.org/?mlat=" + encodeURIComponent(lat) + "&mlon=" + encodeURIComponent(lng) + "#map=16/" + encodeURIComponent(lat) + "/" + encodeURIComponent(lng);
+        var embed = "https://www.openstreetmap.org/export/embed.html?bbox=" + (lng - 0.02) + "%2C" + (lat - 0.02) + "%2C" + (lng + 0.02) + "%2C" + (lat + 0.02) + "&layer=mapnik&marker=" + lat + "%2C" + lng;
+        return '<div class="ted-map">' + title + "<div>" + esc(label) + " · " + esc(lat.toFixed(5)) + ", " + esc(lng.toFixed(5)) + '</div><div class="row"><a class="nda-dl" href="' + href + '" target="_blank" rel="noopener">Отвори картата</a></div><iframe sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src="' + embed + '" title="Карта" style="width:100%;height:180px;border:0;border-radius:10px;margin-top:8px"></iframe></div>';
+      }
+      return "";
+    }).join("") + "</div>";
+  }
+  function paintMsg(m) { return fmt(m && m.text) + renderUiBlocks(m && m.ui_blocks) + tedImages(m || {}); }
+  function sortTable(th) {
+    var table = th.closest("table"); if (!table) return;
+    var col = +th.getAttribute("data-col") || 0, dir = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+    [].forEach.call(table.querySelectorAll("th"), function (x) { x.removeAttribute("aria-sort"); });
+    th.setAttribute("aria-sort", dir);
+    var tb = table.tBodies[0]; if (!tb) return;
+    var rows = [].slice.call(tb.rows);
+    rows.sort(function (a, b) {
+      var av = (a.cells[col] && a.cells[col].textContent || "").trim(), bv = (b.cells[col] && b.cells[col].textContent || "").trim();
+      var an = parseFloat(av.replace(/\s/g, "").replace(",", ".")), bn = parseFloat(bv.replace(/\s/g, "").replace(",", "."));
+      var cmp = Number.isFinite(an) && Number.isFinite(bn) && /[\d]/.test(av) && /[\d]/.test(bv) ? an - bn : av.localeCompare(bv, "bg");
+      return dir === "ascending" ? cmp : -cmp;
+    });
+    rows.forEach(function (r) { tb.appendChild(r); });
+  }
+  function recalcCalc(box) {
+    if (!box) return;
+    var spec = {}; try { spec = JSON.parse(box.getAttribute("data-calc") || "{}"); } catch (e) { spec = {}; }
+    var vars = {};
+    [].forEach.call(box.querySelectorAll("[data-calc-in]"), function (inp) { vars[inp.getAttribute("data-calc-in")] = Number(inp.value) || 0; });
+    var out = box.querySelector(".ted-calc-out"); if (!out) return;
+    out.innerHTML = (spec.outputs || []).map(function (o) { var v = calcEval(o.expr, vars); var shown = Math.abs(v) >= 100 ? v.toFixed(0) : String(Math.round(v * 1000) / 1000); return '<div class="out"><span>' + esc(o.label || o.id || "") + "</span><b>" + esc(shown) + "</b></div>"; }).join("");
+  }
+  function bindRichUi(root) {
+    if (!root || root._tedRichBound) return;
+    root._tedRichBound = 1;
+    root.addEventListener("click", function (e) {
+      var copy = e.target.closest && e.target.closest("[data-ted-copy]");
+      if (copy) {
+        var pre = copy.closest(".ted-code") && copy.closest(".ted-code").querySelector("code");
+        var text = pre ? pre.textContent : "";
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { copy.textContent = "Копирано"; setTimeout(function () { copy.textContent = "Копирай"; }, 1200); }).catch(function () {});
+        return;
+      }
+      var th = e.target.closest && e.target.closest(".ted-md-table th[data-col], .ted-ui-table th[data-col], .ted-gc-sortable th[data-col]");
+      if (th) { sortTable(th); return; }
+      var cpy = e.target.closest && e.target.closest("[data-canvas-copy]");
+      if (cpy) { var ed = cpy.closest(".ted-canvas") && cpy.closest(".ted-canvas").querySelector(".ed"); if (ed && navigator.clipboard) navigator.clipboard.writeText(ed.innerText || "").catch(function () {}); return; }
+      var rst = e.target.closest && e.target.closest("[data-canvas-reset]");
+      if (rst) { var box = rst.closest(".ted-canvas"), orig = box && box.querySelector("[data-canvas-orig]"), ed2 = box && box.querySelector(".ed"); if (ed2 && orig) ed2.textContent = orig.value; return; }
+      var gcc = e.target.closest && e.target.closest("[data-gc-copy]");
+      if (gcc) {
+        var card = gcc.closest(".ted-gc") || gcc.closest(".ted-gc-config"), vals = {};
+        if (card) [].forEach.call(card.querySelectorAll("[data-gc-field]"), function (inp) { vals[inp.getAttribute("data-gc-field")] = inp.value; });
+        var payload = JSON.stringify(vals, null, 2);
+        var toast = card && card.querySelector(".ted-gc-toast");
+        var done = function () { if (toast) { toast.hidden = false; toast.textContent = "Копирано!"; setTimeout(function () { toast.hidden = true; }, 1600); } gcc.textContent = "Копирано!"; setTimeout(function () { gcc.textContent = gcc.getAttribute("data-copy-label") || "Копирай конфигурацията"; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(payload).then(done).catch(done);
+        else done();
+        return;
+      }
+      if (gcHandleClick(e)) return;
+    });
+    root.addEventListener("change", function (e) {
+      var chk = e.target.closest && e.target.closest("[data-gc-check]");
+      if (chk) { gcRecalc(chk.closest(".ted-gc")); gcSave(chk.closest(".ted-gc")); return; }
+      var fin = e.target.closest && e.target.closest("[data-gc-file-input]");
+      if (fin) {
+        var box = fin.closest("[data-gc-files]"), n = (fin.files && fin.files.length) || 0, names = [];
+        if (fin.files) [].forEach.call(fin.files, function (f) { names.push(f.name); });
+        var lab = box && box.querySelector("[data-gc-file-count]");
+        if (lab) lab.textContent = n ? (n + (n === 1 ? " файл: " : " файла: ") + names.join(", ")) : "0 файла";
+        gcSave(fin.closest(".ted-gc"));
+      }
+    });
+    root.addEventListener("input", function (e) {
+      var f = e.target.closest && e.target.closest(".ted-ui-filter");
+      if (f) {
+        var q = f.value.trim().toLocaleLowerCase("bg"), table = f.parentNode.querySelector("table");
+        if (table) [].forEach.call(table.tBodies[0].rows, function (r) { r.hidden = q && r.textContent.toLocaleLowerCase("bg").indexOf(q) < 0; });
+        return;
+      }
+      var calc = e.target.closest && e.target.closest("[data-ui=calc]");
+      if (calc) recalcCalc(calc);
+    });
+    [].forEach.call(root.querySelectorAll("[data-ui=calc]"), recalcCalc);
+  }
+  function gcSave(card) {
+    if (!card) return;
+    var id = card.getAttribute("data-gc-id") || "card", state = { stages: {}, titles: {}, files: {}, order: [] };
+    [].forEach.call(card.querySelectorAll(".ted-gc-stage"), function (st) {
+      var sid = st.getAttribute("data-stage-id"), subs = {}, titles = {};
+      [].forEach.call(st.querySelectorAll("[data-gc-check]"), function (c) {
+        var subId = c.getAttribute("data-sub-id"), span = st.querySelector('[data-gc-sub-title="' + subId + '"]');
+        subs[subId] = !!c.checked; titles[subId] = span ? span.textContent : "";
+      });
+      state.order.push(sid);
+      state.stages[sid] = { collapsed: st.classList.contains("collapsed"), title: (st.querySelector(".ttl") && st.querySelector(".ttl").textContent) || "", num: (st.querySelector(".num") && st.querySelector(".num").textContent) || "", subs: subs, titles: titles };
+    });
+    [].forEach.call(card.querySelectorAll("[data-gc-sub-title]"), function (el) { state.titles[el.getAttribute("data-gc-sub-title")] = el.textContent; });
+    try { localStorage.setItem("ted-gc:" + id, JSON.stringify(state)); } catch (e) {}
+  }
+  function gcRestore(card) {
+    if (!card) return;
+    var raw = null; try { raw = JSON.parse(localStorage.getItem("ted-gc:" + (card.getAttribute("data-gc-id") || "card")) || "null"); } catch (e) { raw = null; }
+    if (!raw) { gcRecalc(card); return; }
+    var listEl = card.querySelector("[data-gc-stage-list]");
+    if (listEl && Array.isArray(raw.order)) {
+      raw.order.forEach(function (sid, idx) {
+        if (card.querySelector('.ted-gc-stage[data-stage-id="' + sid + '"]')) return;
+        var info = raw.stages && raw.stages[sid] || {}, subtasks = Object.keys(info.titles || info.subs || {}).map(function (id) { return { id: id, title: (info.titles && info.titles[id]) || "Подзадача", done: !!(info.subs && info.subs[id]) }; });
+        listEl.insertAdjacentHTML("beforeend", gcStageHtml({ id: sid, num: info.num || idx + 1, title: info.title || "Етап", collapsed: info.collapsed, subtasks: subtasks }, idx, true));
+      });
+    }
+    [].forEach.call(card.querySelectorAll(".ted-gc-stage"), function (st) {
+      var s = raw.stages && raw.stages[st.getAttribute("data-stage-id")]; if (!s) return;
+      st.classList.toggle("collapsed", !!s.collapsed);
+      var chev = st.querySelector(".chev"); if (chev) chev.textContent = s.collapsed ? "▸" : "▾";
+      [].forEach.call(st.querySelectorAll("[data-gc-check]"), function (c) { if (s.subs && c.getAttribute("data-sub-id") in s.subs) c.checked = !!s.subs[c.getAttribute("data-sub-id")]; });
+      if (s.titles) Object.keys(s.titles).forEach(function (subId) {
+        if (st.querySelector('[data-gc-sub-title="' + subId + '"]')) return;
+        var addBtn = st.querySelector("[data-gc-add-sub]"), lab = document.createElement("label"); lab.className = "ted-gc-sub";
+        lab.innerHTML = '<input type="checkbox" data-gc-check="1" data-sub-id="' + esc(subId) + '"' + (s.subs && s.subs[subId] ? " checked" : "") + '> <span data-gc-sub-title="' + esc(subId) + '">' + esc(s.titles[subId] || "Подзадача") + '</span> <button type="button" data-gc-edit="' + esc(subId) + '" aria-label="Редактирай">✎</button>';
+        if (addBtn) addBtn.parentNode.insertBefore(lab, addBtn);
+      });
+    });
+    if (raw.titles) [].forEach.call(card.querySelectorAll("[data-gc-sub-title]"), function (el) { var t = raw.titles[el.getAttribute("data-gc-sub-title")]; if (t) el.textContent = t; });
+    gcRecalc(card);
+  }
+  function gcRecalc(card) {
+    if (!card) return;
+    var all = 0, doneAll = 0;
+    [].forEach.call(card.querySelectorAll(".ted-gc-stage"), function (st) {
+      var boxes = st.querySelectorAll("[data-gc-check]"), tot = boxes.length, done = 0;
+      [].forEach.call(boxes, function (c) { if (c.checked) done++; });
+      all += tot; doneAll += done;
+      var pct = tot ? Math.round(100 * done / tot) : 0;
+      var meta = st.querySelector("[data-gc-stage-meta]"), p = st.querySelector("[data-gc-stage-pct]"), bar = st.querySelector("[data-gc-stage-bar]");
+      if (meta) meta.textContent = done + " от " + tot + " изпълнени";
+      if (p) p.textContent = pct + "%";
+      if (bar) bar.style.width = pct + "%";
+    });
+    var op = all ? Math.round(100 * doneAll / all) : 0;
+    var ol = card.querySelector("[data-gc-overall-pct]"), ob = card.querySelector("[data-gc-overall-bar]");
+    if (ol) ol.textContent = op + "%";
+    if (ob) ob.style.width = op + "%";
+  }
+  function gcHandleClick(e) {
+    var t = e.target;
+    var tog = t.closest && t.closest("[data-gc-toggle]");
+    if (tog) {
+      var st = tog.closest(".ted-gc-stage"); if (!st) return true;
+      st.classList.toggle("collapsed");
+      var chev = tog.querySelector(".chev"); if (chev) chev.textContent = st.classList.contains("collapsed") ? "▸" : "▾";
+      gcSave(st.closest(".ted-gc")); return true;
+    }
+    var edit = t.closest && t.closest("[data-gc-edit]");
+    if (edit) {
+      e.preventDefault();
+      var sid = edit.getAttribute("data-gc-edit"), span = edit.closest(".ted-gc-sub") && edit.closest(".ted-gc-sub").querySelector("[data-gc-sub-title]");
+      if (!span) return true;
+      span.contentEditable = "true"; span.focus();
+      span.onblur = function () { span.contentEditable = "false"; gcSave(span.closest(".ted-gc")); };
+      return true;
+    }
+    var addSub = t.closest && t.closest("[data-gc-add-sub]");
+    if (addSub) {
+      var stage = addSub.closest(".ted-gc-stage"), title = prompt("Име на подзадачата:"); if (!title || !stage) return true;
+      var nid = (stage.getAttribute("data-stage-id") || "s") + "-n" + Date.now();
+      var lab = document.createElement("label"); lab.className = "ted-gc-sub";
+      lab.innerHTML = '<input type="checkbox" data-gc-check="1" data-sub-id="' + esc(nid) + '"> <span data-gc-sub-title="' + esc(nid) + '">' + esc(title.trim()) + '</span> <button type="button" data-gc-edit="' + esc(nid) + '" aria-label="Редактирай">✎</button>';
+      stage.querySelector(".ted-gc-stage-b").insertBefore(lab, addSub);
+      gcRecalc(stage.closest(".ted-gc")); gcSave(stage.closest(".ted-gc")); return true;
+    }
+    var addSt = t.closest && t.closest("[data-gc-add-stage]");
+    if (addSt) {
+      var wrap = addSt.closest("[data-gc-stages]"), listEl = wrap && wrap.querySelector("[data-gc-stage-list]"); if (!listEl) return true;
+      var name = prompt("Име на етапа:"); if (!name) return true;
+      var idx = listEl.querySelectorAll(".ted-gc-stage").length;
+      listEl.insertAdjacentHTML("beforeend", gcStageHtml({ id: "s" + Date.now(), num: idx + 1, title: name.trim(), subtasks: [] }, idx, wrap.getAttribute("data-allow-edit") !== "0"));
+      gcRecalc(addSt.closest(".ted-gc")); gcSave(addSt.closest(".ted-gc")); return true;
+    }
+    var att = t.closest && t.closest("[data-gc-attach]");
+    if (att) { var inp = att.parentNode.querySelector("[data-gc-file-input]"); if (inp) inp.click(); return true; }
+    var filt = t.closest && t.closest("[data-gc-filter]");
+    if (filt) {
+      var acc = filt.closest("[data-gc-acc]"), key = filt.getAttribute("data-gc-filter") || "";
+      [].forEach.call(acc.querySelectorAll("[data-gc-filter]"), function (b) { b.classList.toggle("on", b === filt); });
+      var want = /потвърд/i.test(key) ? "done" : /проверк/i.test(key) ? "pendingwarn" : "all";
+      [].forEach.call(acc.querySelectorAll(".ted-gc-item"), function (it) {
+        var stt = it.getAttribute("data-status") || "";
+        it.hidden = !(want === "all" || (want === "done" && stt === "done") || (want === "pendingwarn" && (stt === "pending" || stt === "warn")));
+      });
+      return true;
+    }
+    var gt = t.closest && t.closest("[data-gc-group-toggle]");
+    if (gt) { var body = gt.parentNode.querySelector("[data-gc-group-body]"); if (body) body.hidden = !body.hidden; return true; }
+    var ex = t.closest && t.closest("[data-gc-expand-all]");
+    if (ex) { [].forEach.call(ex.closest("[data-gc-acc]").querySelectorAll("[data-gc-group-body]"), function (b) { b.hidden = false; }); return true; }
+    var cl = t.closest && t.closest("[data-gc-collapse-all]");
+    if (cl) { [].forEach.call(cl.closest("[data-gc-acc]").querySelectorAll("[data-gc-group-body]"), function (b) { b.hidden = true; }); return true; }
+    var tab = t.closest && t.closest("[data-gc-tab]");
+    if (tab) {
+      var host = tab.closest("[data-gc-cats]"), tabs = [];
+      try { tabs = JSON.parse(host.getAttribute("data-gc-cats") || "[]"); } catch (err) { tabs = []; }
+      [].forEach.call(host.querySelectorAll("[data-gc-tab]"), function (b) { b.classList.toggle("on", b === tab); });
+      var found = tabs.filter(function (x) { return String(x.id) === String(tab.getAttribute("data-gc-tab")); })[0] || {};
+      var panel = host.querySelector("[data-gc-tab-panel]");
+      if (panel) panel.innerHTML = ((found.items || []).map(function (it) { return "<div>" + esc((it.icon ? it.icon + " " : "") + (it.title || it)) + "</div>"; }).join("") || '<div class="muted">Няма елементи</div>');
+      return true;
+    }
+    return false;
+  }
+  function hydrateRich(root) {
+    bindRichUi(list || root);
+    if (!root) return;
+    [].forEach.call(root.querySelectorAll("[data-ui=calc]"), recalcCalc);
+    [].forEach.call(root.querySelectorAll(".ted-gc"), gcRestore);
   }
 
   function caseIntro(api, s) {
@@ -1125,17 +1884,17 @@
         if (!j.ok) { api.add("a", "Казусът не се зареди (" + esc(j.error || "") + "). Продължаваме в общ разговор."); setCase(null); renderCaseBar(); return; }
         var k = j.result.kase || {}; if (k.title) { curCase.title = k.title; setCase(curCase); renderCaseBar(); }
         api.add("a", "📁 Казус <b>" + esc(k.title || curCase.title) + "</b>" + (k.client ? " · " + esc(k.client) : "") + (k.summary ? "\n<b>Резюме:</b> " + esc(String(k.summary).slice(0, 700)) : "") + "\nВсичко тук се помни без ограничение. Продължете откъдето сте спрели.");
-        (j.result.messages || []).slice(-20).forEach(function (m) { api.add(m.role === "user" ? "u" : "a", fmt(m.text) + tedImages(m)); });
+        (j.result.messages || []).slice(-20).forEach(function (m) { api.add(m.role === "user" ? "u" : "a", paintMsg(m)); });
         list.scrollTop = list.scrollHeight;
       });
       return;
     }
     if (s && s.intro0) { s.intro0(api); return; }
-    if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", fmt(m.text) + tedImages(m)); });
+    if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", paintMsg(m)); });
     loadHistory().then(function (rows) {
       if (!rows || !rows.length || !list) return;
       if (list.querySelector(".nda-m.u, .nda-m.a")) return;
-      rows.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", fmt(m.text) + tedImages(m)); });
+      rows.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", paintMsg(m)); });
     });
     if (hist.length) { /* local cache already painted */ }
     else if (inCrmPath()) api.add("a", "<b>С какво да помогна?</b>\nМога да потърся имот или клиент, да проверя огледите Ви и да подготвя документ или имейл." +
@@ -1317,7 +2076,7 @@
         if ((!text && !files.length && !voice) || busy) return;
         var outgoing = text;
         if (!voice && inCrmPath() && !window.NDAshNoWidget && (me.id === "chat" || me.id === "n8n")) {
-          if (!checked && /^(?:[/@]|command-(?:menu|cheat)\b)/i.test(text)) {
+          if (!checked && !/^\/graphic-card(?:\s|$)/i.test(text) && /^(?:[/@]|command-(?:menu|cheat)\b)/i.test(text)) {
             if (ta._tedMenuPending) return;
             ta._tedMenuPending = true;
             const here = () => ta.isConnected && !win.hidden && skill === me;
@@ -1416,7 +2175,7 @@
               lastTry = null; followChat(); return;
             }
             var rl = !curMode && j.mode && MODE_BY[j.mode] ? MODE_BY[j.mode][4] + " " + MODE_BY[j.mode][1].split(" – ")[0] : "";
-            w.innerHTML = fmt(j.text) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); speaker(w, /само (?:pdf|пдф)/i.test(cur.text) ? false : /превод|превед|преве[жд]|translation/i.test(cur.text) ? "translation" : true); choicesUi(w, j.choices); followChat();
+            w.innerHTML = fmt(j.text) + renderUiBlocks(j.ui_blocks) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); hydrateRich(w); speaker(w, /само (?:pdf|пдф)/i.test(cur.text) ? false : /превод|превед|преве[жд]|translation/i.test(cur.text) ? "translation" : true); choicesUi(w, j.choices); followChat();
             if (j.learningUnavailable || Array.isArray(j.matched) && j.matched.length) {
               var applied = document.createElement("details"), count = document.createElement("summary");
               applied.className = "nda-fb";
@@ -1426,7 +2185,7 @@
               w.appendChild(applied);
             }
             if (voice && j.transcript) { ub.innerHTML = "🎤 „" + esc(j.transcript) + "“"; cur.text = j.transcript; }
-            if ((!voice || j.transcript) && !curCase) { hist.push({ role: "user", text: voice ? cur.text : text || cur.text, files: previewFiles }, { role: "assistant", text: j.text }); save(); }
+            if ((!voice || j.transcript) && !curCase) { hist.push({ role: "user", text: voice ? cur.text : text || cur.text, files: previewFiles }, { role: "assistant", text: j.text, ui_blocks: j.ui_blocks }); save(); }
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */
             if (changedData(j.actions)) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
             if (j.video && window.NDVideo) try { window.NDVideo.fromChat(j.video, fs); } catch (e) {} /* „направи видео на обява #…“ → умението „AI Видео на имот“ */
@@ -1530,7 +2289,7 @@
   var n8nSkill = Object.create(chatSkill);
   n8nSkill.id = "n8n"; n8nSkill.name = "Чат с n8n Agent"; n8nSkill.sub = "Самият агент от n8n – реалните данни в CRM"; n8nSkill.placeholder = "Пишете на Тед…"; n8nSkill.crmOnly = true; /* само в CRM (за служители), не и в публичния сайт */
   n8nSkill.intro0 = function (api) {
-    if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", fmt(m.text) + tedImages(m)); });
+    if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", paintMsg(m)); });
     else api.add("a", "Здравейте! Аз съм <b>Тед.</b>\nВашият асистент в Имоти Надежда.\nПомагам с клиенти, имоти, огледи, документи и преводи.\nИзпратете текст, снимка, PDF или гласово съобщение.");
   };
   skills.push(n8nSkill);
@@ -1839,6 +2598,7 @@
     list = win.querySelector(".nda-list"); menu = win.querySelector(".nda-menu"); foot = win.querySelector(".nda-foot"); if (inCrmPath()) setTimeout(function () { agentStats(); }, 1500);
     if (inCrmPath()) watchChat();
     list.addEventListener("click", fileClick);
+    bindRichUi(list);
     list.addEventListener('click',function(e){if(!e.target.matches('.ted-chat-img'))return;var view=document.createElement('div');view.className='ted-image-view';var img=document.createElement('img');img.src=e.target.src;img.alt=e.target.alt;var close=document.createElement('button');close.type='button';close.className='nda-x';close.setAttribute('aria-label','Затвори снимката');close.textContent='×';close.onclick=function(){view.remove();};view.appendChild(img);view.appendChild(close);win.appendChild(view);});
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.querySelector("dialog[open], [data-ted-modal]") && win && !win.hidden) { var vw = win.querySelector(".nda-view,.ted-panel,.ted-image-view"); if (vw) { if(vw.closePanel)vw.closePanel();else vw.remove();e.stopImmediatePropagation(); } } });
     var sk = win.querySelector(".nda-skill"), gear = win.querySelector(".nda-gear"), setBox = win.querySelector(".nda-set");
@@ -1903,11 +2663,11 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=26onyx2";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([import("/mobile/ted-desk.mjs?v=26onyx2"),styled]).then(function(parts){
+      Promise.all([import("/mobile/ted-desk.mjs?v=26gc2"),styled]).then(function(parts){
         desk=parts[0].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,
-          homeSkill,setSkill,openTedTool,setMode,MODES,openUi,embedded,skills,stopAll,followChat,
+          homeSkill,setSkill,openTedTool,setMode,MODES,openUi,embedded,skills,stopAll,followChat,paintMsg,renderUiBlocks,
           get skill(){return skill;},get history(){return hist;},get group(){return curCase;},
           get busy(){return deskBusy;}, get model(){return modelId;},get mode(){return curMode;},
           setHistory:function(data){hist=data;}, setCase:setCase,
@@ -1923,7 +2683,7 @@
   function hideOnCrmRoute() { var crm = /^#\/crm/.test(location.hash || "") && !/\/mobile\/crm\//.test(location.pathname); fab.style.display = crm ? "none" : ""; if (crm) win.hidden = true; }
 
   window.NDAsh = {
-    ask: ask, token: token, esc: esc, fmt: fmt,
+    ask: ask, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, paintMsg: paintMsg, css: css,
     addSkill: function (s, first) { if (s && s.embed) { embedded.push(s); embedded.sort(function (a, b) { return (a.order || 9) - (b.order || 9); }); return; } if (typeof first === "number") skills.splice(Math.min(first, skills.length), 0, s); else if (first) skills.unshift(s); else skills.push(s); if (booted && !skill) setSkill(homeSkill()); },
     open: function () { boot(); fab.click(); },
     _fileCommand: fileCommand,

@@ -111,13 +111,48 @@ function completionBody(o) {
   if (agent) body.agent_id = agent;
   return body;
 }
+const UI_TYPES = new Set(["table", "mermaid", "chart", "card", "calc", "web_app", "canvas", "map", "graphic_card"]);
+const UI_MAX_BLOCKS = 16, UI_MAX_JSON = 80000;
+function clipUi(v, n) { return String(v == null ? "" : v).slice(0, n); }
+function cleanUiValue(v, depth) {
+  if (v == null || typeof v === "boolean") return v;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v === "string") return clipUi(v, 12000);
+  if (depth > 8) return null;
+  if (Array.isArray(v)) return v.slice(0, 80).map((x) => cleanUiValue(x, depth + 1));
+  if (typeof v !== "object") return null;
+  const o = {};
+  Object.keys(v).slice(0, 40).forEach((k) => {
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,40}$/.test(k) || /^(__proto__|prototype|constructor)$/.test(k)) return;
+    o[k] = cleanUiValue(v[k], depth + 1);
+  });
+  return o;
+}
+function uiBlocksOf(j) {
+  const choice = (Array.isArray(j && j.choices) ? j.choices : [])[0] || {}, m = choice.message || {};
+  const raw = (j && j.ui_blocks) || m.ui_blocks || choice.ui_blocks || null;
+  if (!Array.isArray(raw) || !raw.length) return null;
+  const out = [];
+  for (const item of raw.slice(0, UI_MAX_BLOCKS)) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const type = String(item.type || item.kind || "").trim().toLowerCase().replace(/-/g, "_");
+    if (!UI_TYPES.has(type)) continue;
+    const block = cleanUiValue(item, 0) || {};
+    block.type = type;
+    out.push(block);
+  }
+  if (!out.length) return null;
+  try { if (JSON.stringify(out).length > UI_MAX_JSON) return out.slice(0, 8); } catch (e) { return null; }
+  return out;
+}
 function readCompletion(j) {
   const choice = (Array.isArray(j && j.choices) ? j.choices : [])[0] || {}, m = choice.message;
   if (!m) throw new OnyxError("empty");
   const calls = (Array.isArray(m.tool_calls) ? m.tool_calls : []).filter((c) => c && c.function && c.function.name);
   const text = String(m.content || "").trim();
-  if (!calls.length && !text) throw new OnyxError("empty");
-  return { text, calls, cut: choice.finish_reason === "length" };
+  const ui_blocks = uiBlocksOf(j);
+  if (!calls.length && !text && !ui_blocks) throw new OnyxError("empty");
+  return { text, calls, cut: choice.finish_reason === "length", ui_blocks };
 }
 /* една стъпка на модела → {text, calls, cut} */
 async function complete(o) {
@@ -250,8 +285,8 @@ function chatTurn(state, timed) {
   return { last, messages: fit(conv, state.tools, state.asked), tools: state.tools, effort: state.effort, temperature: state.temperature };
 }
 async function applyCompletion(state, parsed, run, last) {
-  if (!parsed.calls.length) return { done: true, text: parsed.text + (parsed.cut ? CONTINUE : "") };
-  if (last) return { done: true, text: parsed.text || null };
+  if (!parsed.calls.length) return { done: true, text: parsed.text + (parsed.cut ? CONTINUE : ""), ui_blocks: parsed.ui_blocks || null };
+  if (last) return { done: true, text: parsed.text || null, ui_blocks: parsed.ui_blocks || null };
   const done = new Map(state.done || []);
   /* само извикването: с текст до него шаблонът на модела би изпуснал инструмента */
   state.conv.push({ role: "assistant", content: "", tool_calls: parsed.calls.map((c, i) => ({ id: String(c.id || "call_" + state.step + "_" + i), type: "function", function: { name: c.function.name, arguments: typeof c.function.arguments === "string" ? c.function.arguments : JSON.stringify(c.function.arguments || {}) } })) });
@@ -278,10 +313,13 @@ async function chat(opts) {
     const turn = chatTurn(state, true);
     const r = await complete({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: end - Date.now() });
     const next = await applyCompletion(state, r, run, turn.last);
-    if (next.done) return next.text;
+    if (next.done) {
+      if (opts && typeof opts === "object") opts.ui_blocks = next.ui_blocks || null;
+      return next.text;
+    }
   }
   return null;
 }
 
-module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, jobStart, jobStatus, jobCancel, jobIdOf };
+module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf };
 module.exports._test = { deps, base };
