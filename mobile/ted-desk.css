@@ -78,6 +78,7 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) {
  & .nda-c button.snd{color:white;background:var(--tg-satin);box-shadow:0 2px 6px #5a062737}
  & .nda-c button.snd:disabled{opacity:.72}
  & .nda-c button.mic.rec{background:#b21240;color:white}
+ & .nda-c button.dotcall[hidden]{display:none!important}
  & .nda-files{gap:7px;overflow-x:auto;background:transparent;padding:6px 1px 10px}
  & .nda-files:empty{display:none}
  & .ted-file{background:var(--tg-blush);color:var(--tg-wine)}
@@ -208,14 +209,18 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk){
  & :is(.tg-skills,.tg-models) .tg-row-text small{white-space:normal;line-height:1.35}
  & .tg-hello,& .tg-header .tg-voice,& .nda-c button.tg-pick-model{display:none!important}
  & .nda-c:has(.tg-pick-model):is(:focus-within,:has(textarea:not(:placeholder-shown))){
-   display:grid;grid-template-columns:39px minmax(0,max-content) minmax(44px,1fr) 39px 39px;grid-template-rows:auto auto;gap:6px;border-radius:26px;
+   display:grid;grid-template-columns:39px minmax(0,max-content) minmax(44px,1fr) 39px 39px 39px;grid-template-rows:auto auto;gap:6px;border-radius:26px;
    & textarea{box-sizing:border-box;grid-column:1/-1;grid-row:1;width:100%;min-height:42px;padding:10px 11px}
    & button.att{grid-row:2;grid-column:1}
    & button.tg-pick-model{grid-row:2;grid-column:2;display:block!important;max-width:100%;width:fit-content;padding:0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:39px;font-size:14px;text-align:left;font-weight:500;cursor:pointer}
    & button.nda-lv{grid-row:2;grid-column:3;justify-self:start}
    &:not(:has(.nda-lv:not([hidden]))) button.tg-pick-model{grid-column:2/4}
-   & button.mic{grid-row:2;grid-column:4}
-   & button.snd{grid-row:2;grid-column:5}
+   & button.dotcall{grid-row:2;grid-column:4}
+   & button.mic{grid-row:2;grid-column:5}
+   & button.snd{grid-row:2;grid-column:6}
+   &:not(:has(.dotcall:not([hidden]))){grid-template-columns:39px minmax(0,max-content) minmax(44px,1fr) 39px 39px}
+   &:not(:has(.dotcall:not([hidden]))) button.mic{grid-column:4}
+   &:not(:has(.dotcall:not([hidden]))) button.snd{grid-column:5}
  }
  /* Нивото на Onyx 7.3: видимата част е малка, а докосването е 44 px. */
  & .nda-c button.nda-lv{width:auto;min-width:44px;height:44px;margin-block:-3px;border-radius:22px;background:none;font:600 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}

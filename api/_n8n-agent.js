@@ -20,7 +20,7 @@ const MODELS = [
 ];
 const PREFIX = "n8n:", PROVIDER = "n8n", GROUP = "Тед (n8n)";
 const ATT_RE = /\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g;
-const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf", "audio/webm": "webm", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/wav": "wav", "audio/x-wav": "wav", "audio/m4a": "m4a", "audio/x-m4a": "m4a" };
 
 /* заменимо при тестовете (без мрежа) */
 const deps = { fetch: (u, i) => globalThis.fetch(u, i) };
@@ -53,7 +53,7 @@ function attHint(att) {
 /* качване в nd-files/ted-chat/<гггг-мм>/ с токена на служителя (същият път и права като чата в CRM) */
 async function upload(token, f) {
   const mime = String(f.mime || ""), ext = EXT[mime] || "bin", d = new Date();
-  const kind = /^image\//.test(mime) ? "image" : mime === "application/pdf" ? "pdf" : "file";
+  const kind = /^image\//.test(mime) ? "image" : mime === "application/pdf" ? "pdf" : /^audio\//.test(mime) ? "audio" : "file";
   const path = "ted-chat/" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "/" + crypto.randomUUID() + "." + ext;
   const name = String(f.name || "").slice(0, 120) || (kind === "pdf" ? "документ.pdf" : "снимка." + ext);
   const r = await deps.fetch(SB_URL + "/storage/v1/object/nd-files/" + path, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + token, "Content-Type": mime, "x-upsert": "true" }, body: Buffer.from(String(f.data || ""), "base64"), signal: AbortSignal.timeout(30000) });

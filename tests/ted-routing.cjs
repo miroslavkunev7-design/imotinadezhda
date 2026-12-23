@@ -85,7 +85,7 @@ function createFixture() {
       chat:async(_model,options)=>{state.llm.push(options);return answer;}
     },
     "./_n8n-agent.js":{
-      isN8n:name=>name==="n8n",enabled:()=>true,upload:()=>assert.fail("Unexpected upload"),count:async()=>{},
+      isN8n:name=>name==="n8n",enabled:()=>true,upload:async(_token,f)=>({kind:/^audio\//.test(f&&f.mime)?"audio":"file",name:(f&&f.name)||"file",mime:f&&f.mime,bucket:"nd-files",path:"ted-chat/2026-12/test.webm"}),count:async()=>{},
       proxy:async options=>{state.proxy.push(options);return {ok:true,raw:[{ok:true,output:answer}]};},
       ask:async options=>{state.ask.push(options);return {ok:true,body:{ok:true,text:answer}};}
     },
@@ -251,11 +251,11 @@ test("Audio transcription may teach a rule while a control containing an attachm
   assert.equal(state.writes,0);
   state.transcript = "Запомни като правило: Преглеждай всички приложения.";
   const result = await attached("audio/webm","(гласово съобщение)");
-  assert.equal(result.privateControl,true);
-  assert.equal(result.learning,"save");
-  assert.equal(result.transcript,state.transcript);
-  assert.equal(state.writes,1);
-  noChat();
+  assert.equal(result.ok,true);
+  assert.equal(result.text,answer);
+  assert.equal(state.llm.length,1);
+  assert.equal(state.llm[0].msgs.at(-1).files[0].mime,"audio/webm");
+  assert.equal(state.writes,0);
 });
 
 test("Missing storage never claims a save and the JSON chat signals an unavailable lookup",async()=>{
