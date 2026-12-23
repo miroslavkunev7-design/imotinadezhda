@@ -49,21 +49,10 @@
       };
       caps.appendChild(b);
     });
-    var open = el("button", "", "Мост");
-    open.setAttribute("data-testid", "mobile-bridge-open");
-    open.style.cssText = "position:fixed;left:12px;bottom:132px;z-index:39;border:1px solid #7a1226;background:#7a1226;color:#fff;border-radius:999px;padding:8px 12px";
-    open.onclick = function () {
-      root.style.display = "block";
-      api("/api/tools", "mobile_register", { platform: "pwa", name: "Ted PWA" }).then(function (r) {
-        if (r && r.ok && r.device) root.dataset.deviceId = r.device.id;
-        status.textContent = r && r.ok ? "регистрирано" : ((r && r.error) || "няма връзка");
-      });
-    };
     root.appendChild(head);
     root.appendChild(status);
     root.appendChild(caps);
     document.body.appendChild(root);
-    document.body.appendChild(open);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
   else mount();

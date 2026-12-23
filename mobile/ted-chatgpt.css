@@ -1,20 +1,25 @@
 /* Тед · ChatGPT Pro 2026 — светла тема по подразбиране, тъмна по избор. */
 :root {
-  --gpt-page: #ffffff;
-  --gpt-side: #f9f9f9;
-  --gpt-line: #ececec;
-  --gpt-line-2: #e5e5e5;
-  --gpt-text: #0d0d0d;
-  --gpt-muted: #6b6b6b;
-  --gpt-muted-2: #8e8e8e;
-  --gpt-user: #f4f4f4;
-  --gpt-hover: #efefef;
-  --gpt-hover-2: #ececec;
+  --gpt-page: #1E0B13;
+  --gpt-side: #2A0F1A;
+  --gpt-line: rgba(245, 226, 176, 0.16);
+  --gpt-line-2: rgba(245, 226, 176, 0.22);
+  --gpt-text: #FBF5E6;
+  --gpt-muted: #E8D7B0;
+  --gpt-muted-2: #CDB98A;
+  --gpt-user: #3A1622;
+  --gpt-hover: #3A1622;
+  --gpt-hover-2: #4A1C2A;
   --gpt-blue: #3b82f6;
   --gpt-danger: #ef4444;
-  --gpt-orb: #000000;
+  --gpt-orb: #7A1228;
+  --gpt-gold: #F5E6B8;
+  --gpt-cream: #FBF5E6;
+  --gpt-ink: #241118;
   --gpt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --gpt-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --gpt-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --gpt-serif: "Playfair Display", Georgia, "Times New Roman", serif;
   --gpt-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 html.nda-gpt-dark, .nda-win.nda-gpt-dark, .nda-win.tg-app.nda-gpt-dark {
@@ -226,8 +231,10 @@ html body .nda-win.nda-gpt .nda-h {
 }
 html body .nda-win.nda-gpt .nda-case,
 html body .nda-win.nda-gpt .nda-case-btn,
-html body .nda-win.tg-app .nda-case { 
-  background: transparent !important; box-shadow: none !important; border: 0 !important;
+html body .nda-win.tg-app .nda-case,
+html body .nda-win.nda-gpt .ted-action-rail,
+html body .nda-win.nda-gpt .ted-case-row {
+  display: none !important;
 }
 html body .nda-win.nda-gpt .nda-case-btn {
   border: 1px solid var(--gpt-line-2) !important;
@@ -279,7 +286,7 @@ html body .nda-win.tg-app .tg-empty {
   justify-content: center;
   gap: 22px;
   padding: 24px 16px 8px;
-  color: var(--gpt-text) !important;
+  color: var(--gpt-gold) !important;
   text-shadow: none !important;
   background: transparent !important;
 }
@@ -288,9 +295,9 @@ html body .nda-win.tg-app .tg-empty[hidden] { display: none !important; }
 html body .nda-win.nda-gpt .nda-greet,
 html body .nda-win.tg-app .tg-empty > b {
   margin: 0;
-  font: 400 28px/1.25 var(--gpt-font) !important;
-  color: var(--gpt-text) !important;
-  letter-spacing: 0;
+  font: 500 32px/1.2 var(--gpt-serif) !important;
+  color: var(--gpt-gold) !important;
+  letter-spacing: 0.01em;
 }
 html body .nda-win.tg-app .tg-empty .tg-hello,
 html body .nda-win.tg-app .tg-empty .tg-portrait { display: none !important; }
@@ -528,6 +535,9 @@ html body .nda-win .nda-page {
   background: var(--gpt-page);
   display: flex;
   overflow: hidden;
+}
+html body .nda-win.nda-gpt .nda-page {
+  top: 52px;
 }
 html body .nda-win .nda-page[hidden] { display: none !important; }
 html body .nda-win .nda-setnav {
@@ -775,3 +785,220 @@ html body .nda-win .nda-card textarea {
     width: 100%; max-width: 100vw; overflow-x: hidden;
   }
 }
+
+/* Luxury Imoti Nadezhda / DeepShark theme on the ChatGPT Pro + Dot layout */
+html body .nda-win.nda-gpt,
+html body .nda-win.tg-app {
+  background: #1E0B13 !important;
+  color: var(--gpt-text) !important;
+}
+html body .nda-win.nda-gpt .nda-side,
+html body .nda-win.tg-app .tg-side,
+html body .nda-win.tg-app .nda-side {
+  background: #2A0F1A !important;
+  border-right: 1px solid rgba(245, 226, 176, 0.16) !important;
+  color: var(--gpt-cream) !important;
+}
+html body .nda-win.nda-gpt .nda-h,
+html body .nda-win.tg-app .tg-header {
+  background: #1E0B13 !important;
+  color: var(--gpt-gold) !important;
+  border-bottom: 1px solid rgba(245, 226, 176, 0.16) !important;
+}
+html body .nda-win.nda-gpt .nda-t b,
+html body .nda-win.nda-gpt .nda-ico,
+html body .nda-win.nda-gpt .nda-x,
+html body .nda-win.nda-gpt [data-gpt-menu] {
+  color: var(--gpt-gold) !important;
+}
+html body .nda-win.nda-gpt .nda-nav,
+html body .nda-win.nda-gpt .nda-word,
+html body .nda-win.nda-gpt .nda-user,
+html body .nda-win.nda-gpt .nda-kicker {
+  color: var(--gpt-cream) !important;
+}
+html body .nda-win.nda-gpt .nda-main:has(.nda-home:not([hidden])) {
+  background:
+    linear-gradient(180deg, rgba(36, 12, 22, 0.58), rgba(28, 9, 17, 0.88)),
+    url("/mobile/crm/assets/ted-house-v1.webp") center / cover no-repeat,
+    #1E0B13 !important;
+}
+html body .nda-win.nda-gpt .nda-tip { color: #F5E6B8 !important; }
+html body .nda-win.nda-gpt .nda-tip:hover { background: rgba(245, 226, 176, 0.12) !important; }
+html body .nda-win.nda-gpt .nda-list,
+html body .nda-win.tg-app .nda-list,
+html body .nda-win.nda-gpt .nda-foot,
+html body .nda-win.tg-app .nda-foot {
+  background: #1E0B13 !important;
+  color: var(--gpt-cream) !important;
+}
+html body .nda-win.nda-gpt .nda-m,
+html body .nda-win.tg-app .nda-list .nda-m { color: var(--gpt-cream) !important; }
+html body .nda-win.nda-gpt .nda-m.u,
+html body .nda-win.tg-app .nda-list .nda-m.u {
+  background: #FBF5E6 !important;
+  color: #241118 !important;
+}
+html body .nda-win.nda-gpt .nda-c,
+html body .nda-win.tg-app .nda-c {
+  background: #FBF5E6 !important;
+  border-color: rgba(245, 226, 176, 0.55) !important;
+  color: #241118 !important;
+  box-shadow: 0 8px 24px rgba(20, 6, 12, 0.28) !important;
+}
+html body .nda-win.nda-gpt .nda-c textarea,
+html body .nda-win.tg-app .nda-c textarea {
+  color: #241118 !important;
+}
+html body .nda-win.nda-gpt .nda-c textarea::placeholder { color: #7A5A48; }
+html body .nda-win.nda-gpt .nda-c button,
+html body .nda-win.tg-app .nda-c button { color: #241118 !important; }
+html body .nda-win.nda-gpt .nda-c button[hidden],
+html body .nda-win.tg-app .nda-c button[hidden] { display: none !important; }
+html body .nda-win.nda-gpt .nda-c .att { background: #F3E6C8 !important; }
+html body .nda-win.nda-gpt .nda-c .snd,
+html body .nda-win.nda-gpt .nda-c .dotcall,
+html body .nda-win.tg-app .nda-c .snd,
+html body .nda-win.tg-app .nda-c .dotcall {
+  background: #7A1228 !important;
+  color: #FBF5E6 !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-lv,
+html body .nda-win.tg-app .nda-c .nda-lv {
+  background: #F3E6C8 !important;
+  color: #7A1228 !important;
+}
+html body .nda-win .nda-page,
+html body .nda-win .nda-dot-hub,
+html body .nda-win .nda-bot {
+  background: #1E0B13 !important;
+  color: var(--gpt-cream) !important;
+}
+html body .nda-win .nda-dot-row,
+html body .nda-win .nda-bot-card,
+html body .nda-win .nda-chip { color: var(--gpt-cream) !important; }
+html body .nda-win .nda-card {
+  background: #FBF5E6 !important;
+  color: #241118 !important;
+  border-color: rgba(245, 226, 176, 0.4) !important;
+}
+html body .nda-win .nda-blob {
+  display: block;
+  transition: transform 220ms var(--gpt-spring);
+  transform-origin: 50% 60%;
+}
+html body .nda-win .nda-dot-row:hover .nda-blob,
+html body .nda-win .nda-chip:hover .nda-blob {
+  transform: scale(1.08) rotate(-4deg);
+}
+html body .nda-win .nda-dot-row:active .nda-blob,
+html body .nda-win .nda-chip:active .nda-blob {
+  transform: scale(0.94);
+}
+html body .nda-win .nda-bot-hero .nda-blob {
+  animation: ndaBlobBreathe 3.6s ease-in-out infinite;
+}
+@keyframes ndaBlobBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+html body .nda-win .nda-m { position: relative; }
+html body .nda-win .nda-reacts {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--gpt-ease);
+}
+html body .nda-win .nda-m:hover .nda-reacts,
+html body .nda-win .nda-m:focus-within .nda-reacts {
+  opacity: 1;
+  pointer-events: auto;
+}
+html body .nda-win .nda-reacts button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(245, 226, 176, 0.28);
+  border-radius: 9999px;
+  background: #2A0F1A;
+  color: #F5E6B8;
+  font: 600 12px var(--gpt-font);
+  cursor: pointer;
+}
+html body .nda-win .nda-m.u .nda-reacts button {
+  background: #FBF5E6;
+  color: #7A1228;
+  border-color: rgba(122, 18, 40, 0.2);
+}
+html body .nda-win .nda-reacts button.on { background: #7A1228; color: #FBF5E6; }
+#ted-cloud-computer-open,
+#ted-subagents-fab,
+[data-testid="mobile-bridge-open"],
+[data-testid="mobile-cloud-open"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html body .nda-win.nda-gpt [data-gpt-menu] {
+  z-index: 24 !important;
+  pointer-events: auto !important;
+  min-width: 40px;
+  min-height: 40px;
+}
+html body .nda-win.nda-gpt .nda-h { z-index: 22 !important; }
+html body .nda-win.nda-drawer .nda-shade { z-index: 16 !important; }
+html body .nda-win.nda-gpt.nda-drawer .nda-side { z-index: 18 !important; }
+html body .nda-win .nda-mascot-frame {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #1E0B13;
+  box-shadow: 0 0 0 2px rgba(245, 226, 176, 0.72), 0 0 0 4px rgba(30, 11, 19, 0.55);
+  transition: transform 220ms var(--gpt-spring);
+}
+html body .nda-win .nda-mascot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+html body .nda-win .nda-dot-row:hover .nda-mascot-frame,
+html body .nda-win .nda-chip:hover .nda-mascot-frame {
+  transform: scale(1.08);
+}
+html body .nda-win .nda-bot-hero .nda-mascot-frame {
+  width: 88px;
+  height: 88px;
+  margin: 0 auto;
+  animation: ndaBlobBreathe 3.6s ease-in-out infinite;
+}
+html body .nda-win .nda-mascot-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+html body .nda-win .nda-mascot-pick {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  aspect-ratio: 1;
+}
+html body .nda-win .nda-mascot-pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(245, 226, 176, 0.28);
+}
+html body .nda-win .nda-mascot-pick.on img,
+html body .nda-win .nda-mascot-pick:hover img {
+  box-shadow: 0 0 0 2px #F5E6B8, 0 0 12px rgba(245, 226, 176, 0.45);
+  transform: scale(1.04);
+}
+html body .nda-win .nda-card { max-height: min(86vh, 720px); overflow: auto; }
