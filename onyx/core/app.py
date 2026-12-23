@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from core.agent_files import agents_root, retire_files, scope_note, settings_for_agent
 from core.agent_profile import AgentProfiles, ProfileError
+from core.agent_tasks import AgentTasks, TaskStore
 from core.agents import AgentStore, is_isolated
 from core.auth import COOKIE_NAME, AuthService
 from core.auto_learn import AutoLearner, LearnedStore, by_query, page_from_tool, public_row
@@ -354,6 +355,16 @@ class AutomationCreateRequest(BaseModel):
     agent_id: UUID | None = None
 
 
+class TaskRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=2000)
+    max_steps: int | None = None
+    every_seconds: int | None = None
+
+
+class TaskPatch(BaseModel):
+    action: Literal["pause", "resume"]
+
+
 class AutomationPatchRequest(BaseModel):
     name: str | None = None
     enabled: bool | None = None
@@ -364,6 +375,10 @@ class AutomationPatchRequest(BaseModel):
     depth: str | None = None
     max_retries: int | None = None
     webhook_secret: str | None = None
+    # Ново изречение: задачата и часът се четат от него наново.
+    text: str | None = None
+    # Нов ключ за външните системи; старият спира да важи веднага.
+    new_secret: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -576,6 +591,9 @@ def create_app(
         automations=automation_store,
     )
     automation_runner.executor = engine.run_task
+    agent_tasks = AgentTasks(TaskStore(db), engine, db, automation_store, permissions)
+    engine.tasks = tools.tasks = agent_tasks
+    automation_engine.settings_for = files_of
     automation_runner.notify_success = lambda agent_id: (
         not agent_id or permissions.get_settings(str(agent_id)).get("notifications_enabled") is not False
     )
@@ -645,6 +663,7 @@ def create_app(
                 sync.attach_scheduler(automation_engine.scheduler)
                 sync.restore_schedules([str(agent["id"]) for agent in agent_store.list_agents()] or [None])
         reaper = asyncio.create_task(close_idle_browsers())
+        ticker = asyncio.create_task(agent_tasks.forever()) if start_scheduler else None
         engine.background(engine.warm())
         # Записаното, докато моделът за вграждане не е отговарял, и файлове, чието четене рестартът е прекъснал.
         engine.background(memory.fill_vectors(("memories", "project_chunks")))
@@ -654,6 +673,11 @@ def create_app(
         try:
             yield
         finally:
+            if ticker:
+                # Преди разговорите: започнатата стъпка остава „работи“ и след рестарта се подхваща пак.
+                ticker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await ticker
             reaper.cancel()
             with suppress(asyncio.CancelledError):
                 await reaper
@@ -706,6 +730,7 @@ def create_app(
     app.state.engine = engine
     app.state.projects = projects
     app.state.library = library
+    app.state.agent_tasks = agent_tasks
     app.state.profiles = profiles
     app.state.auth = auth
 
@@ -877,6 +902,8 @@ def create_app(
     @app.post("/api/computer/action", dependencies=[Depends(require_auth)])
     async def computer_action(body: dict[str, Any]) -> dict[str, Any]:
         own, _private = agent_scope(body.get("agent_id"))
+        if str(body.get("action")) in {"click", "type_text", "press_key"} and permissions.get_policy("computer_action", own) == "blocked":
+            raise HTTPException(status_code=403, detail="Работата в сайтове е забранена за този агент. Разреши я в правата му.")
         try:
             return await computer.aaction(str(body.get("action") or ""), body, agent_id=own)
         except (SSRFError, ComputerError) as exc:
@@ -921,12 +948,15 @@ def create_app(
         file: UploadFile = File(...),
         agent_id: str | None = None,
         form_agent_id: str | None = Form(default=None, alias="agent_id"),
+        folder: Literal["uploads", "inbox"] = "uploads",
     ) -> dict[str, Any]:
+        """The folder "inbox" is the one that starts the routines waiting for a new file."""
         scoped = files_for(agent_id or form_agent_id)
         if (file.size or 0) > settings.onyx_upload_max_mb * MEGABYTE:
             raise HTTPException(status_code=413, detail=too_big(settings.onyx_upload_max_mb))
         try:
-            saved = await asyncio.to_thread(save_upload, scoped, file.filename or "upload.bin", file.file)
+            target = automation_engine.inbox_for(agent_id or form_agent_id) if folder == "inbox" else None
+            saved = await asyncio.to_thread(save_upload, scoped, file.filename or "upload.bin", file.file, target)
         except DocumentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         engine.background(library.keep_up([agent_id or form_agent_id]))
@@ -1147,6 +1177,7 @@ def create_app(
         permissions.forget_agent(agent_id)
         rows.forget_agent(agent_id)
         await asyncio.to_thread(plugins.forget_agent, agent_id)
+        agent_tasks.store.forget_agent(agent_id)
         learner.store.forget_agent(agent_id)
         await computer.aforget_agent(agent_id)
         await asyncio.to_thread(tools.forget_agent, agent_id)
@@ -1257,11 +1288,39 @@ def create_app(
         )
         return await _handle_chat(chat_body)
 
+    @app.get("/api/agents/{agent_id}/tasks", dependencies=[Depends(require_auth)])
+    async def list_agent_tasks(agent_id: str) -> dict[str, Any]:
+        own = str(need_agent(agent_id)["id"])
+        return {"ok": True, "tasks": [_jsonable(row) for row in agent_tasks.store.list(own)]}
+
+    @app.post("/api/agents/{agent_id}/tasks", dependencies=[Depends(require_auth)])
+    async def create_agent_task(agent_id: str, body: TaskRequest) -> dict[str, Any]:
+        own = str(need_agent(agent_id)["id"])
+        try:
+            task = agent_tasks.store.create(own, body.goal, max_steps=body.max_steps, every_seconds=body.every_seconds)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "task": _jsonable(task)}
+
+    def need_task(agent_id: str, task_id: str) -> dict[str, Any]:
+        task = agent_tasks.store.get(task_id, str(need_agent(agent_id)["id"]))
+        if not task:
+            raise HTTPException(status_code=404, detail="задачата не е намерена")
+        return task
+
+    @app.patch("/api/agents/{agent_id}/tasks/{task_id}", dependencies=[Depends(require_auth)])
+    async def change_agent_task(agent_id: str, task_id: str, body: TaskPatch) -> dict[str, Any]:
+        return {"ok": True, "task": _jsonable(agent_tasks.change(need_task(agent_id, task_id), body.action))}
+
+    @app.delete("/api/agents/{agent_id}/tasks/{task_id}", dependencies=[Depends(require_auth)])
+    async def delete_agent_task(agent_id: str, task_id: str) -> dict[str, Any]:
+        return {"ok": True, "deleted": agent_tasks.remove(need_task(agent_id, task_id))}
+
     @app.get("/api/automations", dependencies=[Depends(require_auth)])
     async def list_automations(agent_id: str | None = None) -> dict[str, Any]:
         own, _private = agent_scope(agent_id)
         rows = listed(automation_store.list_automations(own), own)
-        return {"ok": True, "automations": [_jsonable(row) for row in rows]}
+        return {"ok": True, "automations": [_jsonable(automation_engine.view(row)) for row in rows]}
 
     @app.post("/api/automations", dependencies=[Depends(require_auth)])
     async def create_automation(body: AutomationCreateRequest) -> dict[str, Any]:
@@ -1272,7 +1331,9 @@ def create_app(
         try:
             if body.text and not body.prompt and not body.prompt_template:
                 compiled = compile_nl_routine(body.text)
-                compiled.update({k: v for k, v in payload.items() if v not in (None, {}, [])})
+                # Само това, което е казано изрично: режимът по подразбиране не замества прочетения.
+                given = body.model_fields_set | {"agent_id"}
+                compiled.update({k: v for k, v in payload.items() if k in given and v not in (None, {}, [])})
                 payload = compiled
             if not payload.get("prompt_template"):
                 payload["prompt_template"] = payload.get("prompt")
@@ -1283,15 +1344,25 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if created.get("enabled"):
             automation_engine.schedule(created)
-        return {"ok": True, "automation": _jsonable(created)}
+        # Ключът за външни системи се показва само сега.
+        once = {"webhook_secret": created["webhook_secret"]} if created.get("trigger_type") == "webhook" else {}
+        return {"ok": True, "automation": _jsonable(automation_engine.view(created) | once)}
 
     @app.patch("/api/automations/{automation_id}", dependencies=[Depends(require_auth)])
     async def patch_automation(
         automation_id: str, body: AutomationPatchRequest, agent_id: str | None = None
     ) -> dict[str, Any]:
-        need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        from core.automation.chat import read_again
+
+        row = need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        patch = body.model_dump(exclude={"new_secret", "text"})
         try:
-            updated = automation_store.update_automation(automation_id, body.model_dump())
+            if body.text:
+                patch |= read_again(row, body.text)
+            hook = (patch.get("trigger_type") or row.get("trigger_type")) == "webhook"
+            unprotected = hook and not (row.get("webhook_secret") or body.webhook_secret)
+            fresh = secrets.token_urlsafe(24) if body.new_secret or (unprotected and patch.get("trigger_type")) else None
+            updated = automation_store.update_automation(automation_id, patch | ({"webhook_secret": fresh} if fresh else {}))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if not updated:
@@ -1300,7 +1371,8 @@ def create_app(
             automation_engine.schedule(updated)
         else:
             automation_engine.unschedule(automation_id)
-        return {"ok": True, "automation": _jsonable(updated)}
+        once = {"webhook_secret": fresh} if fresh else {}
+        return {"ok": True, "automation": _jsonable(automation_engine.view(updated) | once)}
 
     @app.delete("/api/automations/{automation_id}", dependencies=[Depends(require_auth)])
     async def delete_automation(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
@@ -1312,8 +1384,11 @@ def create_app(
         return {"ok": True, "deleted": True}
 
     @app.post("/api/automations/{automation_id}/run", dependencies=[Depends(require_auth)])
-    async def run_automation(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
+    async def run_automation(automation_id: str, agent_id: str | None = None, wait: bool = True) -> dict[str, Any]:
+        """With wait=false the answer comes at once with the number of the run, and the work goes on without the browser."""
         need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
+        if not wait:
+            return {"ok": True, "run": _jsonable(automation_engine.run_soon(automation_id, "manual"))}
         try:
             run = await automation_runner.run(automation_id, trigger_source="manual")
         except KeyError as exc:
@@ -1324,6 +1399,14 @@ def create_app(
     async def list_automation_runs(automation_id: str, agent_id: str | None = None) -> dict[str, Any]:
         need_row(automation_store.get_automation(automation_id), agent_id, "автоматизацията не е намерена")
         return {"ok": True, "runs": [_jsonable(row) for row in automation_store.list_runs(automation_id)]}
+
+    @app.get("/api/automation-runs/{run_id}", dependencies=[Depends(require_auth)])
+    async def get_automation_run(run_id: str, agent_id: str | None = None) -> dict[str, Any]:
+        """One run with its whole result. The notification shows only the start of a long one."""
+        run = automation_store.get_run(run_id)
+        owner = automation_store.get_automation(str(run["automation_id"])) if run else None
+        automation = need_row(owner, agent_id, "изпълнението не е намерено")
+        return {"ok": True, "run": _jsonable(run or {}), "automation": _jsonable(automation_engine.view(automation))}
 
     @app.get("/api/notifications", dependencies=[Depends(require_auth)])
     async def list_notifications(unread_only: bool = False, agent_id: str | None = None) -> dict[str, Any]:
@@ -1340,6 +1423,7 @@ def create_app(
     async def automation_hook(
         slug: str,
         request: Request,
+        wait: bool = True,
         authorization: str | None = Header(default=None),
         x_onyx_signature: str | None = Header(default=None, alias="X-Onyx-Signature"),
     ) -> dict[str, Any]:
@@ -1361,6 +1445,11 @@ def create_app(
                 payload = json.loads(body.decode("utf-8"))
             except json.JSONDecodeError:
                 payload = {"raw": body.decode("utf-8", errors="replace")}
+        if not isinstance(payload, dict):
+            payload = {"data": payload}
+        if not wait:
+            run = automation_engine.run_soon(str(automation["id"]), "webhook", payload)
+            return {"ok": True, "run": _jsonable({key: run[key] for key in ("id", "status", "created_at")})}
         try:
             run = await automation_runner.run(str(automation["id"]), trigger_source="webhook", payload=payload)
         except KeyError as exc:
@@ -1453,6 +1542,7 @@ def create_app(
             "ok": True,
             "session": _jsonable(row),
             "busy": engine.busy(str(session_id)),
+            "continues": engine.going_on(str(session_id)),
             "messages": [_jsonable({**item, "payload": shown_again(item.get("payload"))}) for item in rows],
         }
 
@@ -1638,8 +1728,17 @@ def create_app(
         )
         decided = permissions.decide(approval_id, "executed" if result.get("ok") else "approved", result)
         text = outcome_text(str(row["tool_name"]), result)
-        _tell_conversation(row, text)
-        return {"ok": True, "approval": _jsonable(decided or row), "result": hide_secrets(_jsonable(result)), "text": text}
+        # Разговорът продължава сам от резултата. Съобщението за изход се пише само ако няма кой да продължи.
+        continued = engine.go_on(row, result)
+        if not continued:
+            _tell_conversation(row, text)
+        return {
+            "ok": True,
+            "approval": _jsonable(decided or row),
+            "result": hide_secrets(_jsonable(result)),
+            "continues": continued,
+            "text": text,
+        }
 
     def _tell_conversation(row: dict[str, Any], text: str) -> None:
         """The conversation that asked for the action hears what became of it."""
@@ -1658,8 +1757,10 @@ def create_app(
         if not decided:
             raise HTTPException(status_code=404, detail="одобрението не е намерено")
         text = denied_text(str(decided["tool_name"]))
-        _tell_conversation(decided, text)
-        return {"ok": True, "approval": _jsonable(decided), "text": text}
+        continued = engine.go_on(decided, None)
+        if not continued:
+            _tell_conversation(decided, text)
+        return {"ok": True, "approval": _jsonable(decided), "continues": continued, "text": text}
 
     @app.get("/api/agents/{agent_id}/safety", dependencies=[Depends(require_auth)])
     async def list_safety_events(agent_id: str) -> dict[str, Any]:

@@ -549,6 +549,34 @@ class Database(MemoryTables, SurfaceQueries):
             ).fetchone()
         return dict(row) if row else None
 
+    def get_automation_run(self, run_id: str) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, automation_id, status, attempt, trigger_source, input, output, error,
+                       started_at, finished_at, created_at
+                FROM automation_runs WHERE id = %s
+                """,
+                (run_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def fail_interrupted_runs(self, error: str) -> int:
+        """After a restart nothing works on these runs any more."""
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                UPDATE automation_runs SET status = 'failed', error = %s, finished_at = now()
+                WHERE status IN ('queued', 'running') RETURNING id
+                """,
+                (error,),
+            ).fetchall()
+        return len(rows)
+
+    def set_automation_next_run(self, automation_id: str, moment: Any) -> None:
+        with self.pool.connection() as conn:
+            conn.execute("UPDATE automations SET next_run_at = %s WHERE id = %s", (moment, automation_id))
+
     def list_automation_runs(self, automation_id: str, limit: int = 20) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             rows = conn.execute(

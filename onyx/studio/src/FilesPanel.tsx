@@ -12,6 +12,7 @@ const TEMPLATES = "шаблони";
 const PLACES = [
   { path: "uploads", label: "Качени" },
   { path: "outputs", label: "Готови" },
+  { path: "inbox", label: "За автоматизации" },
   { path: "", label: "Всички" },
   { path: TEMPLATES, label: "Шаблони" },
 ];
@@ -82,9 +83,10 @@ export default function FilesPanel({ agent, onChat }: { agent: Agent; onChat: ()
             event.target.value = "";
             if (!file) return;
             void run("upload", async () => {
-              await uploadFile(file, agent.id);
-              if (path === "uploads" && !query) await list.reload();
-              else go("uploads");
+              const folder = path === "inbox" ? "inbox" : "uploads";
+              await uploadFile(file, agent.id, folder);
+              if (path === folder && !query) await list.reload();
+              else go(folder);
             });
           }}
         />
@@ -110,6 +112,9 @@ export default function FilesPanel({ agent, onChat }: { agent: Agent; onChat: ()
           </button>
         ))}
       </div>
+      {path === "inbox" ? (
+        <p className="hint">Всеки нов файл тук пуска автоматизациите от вида „когато дойде нов файл“. Качи го с бутона горе.</p>
+      ) : null}
       {inside && !query ? (
         <button type="button" onClick={() => go(path.split("/").slice(0, -1).join("/"))} className="btn-quiet -ml-3 max-w-full">
           <Icon name="up" className="h-4 w-4" />

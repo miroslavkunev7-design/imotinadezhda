@@ -24,9 +24,12 @@ type Result = { ok?: boolean; blocked?: boolean; block_kind?: string; message?: 
 
 const FAST_MS = 2_000;
 const IDLE_MS = 12_000;
-
-/** The words on a button or a field. A technical address of an element says nothing to the person. */
-const named = (label: string) => (label === "body" || /^[.#]|[[\]{}<>=]/.test(label) ? "" : label.slice(0, 80));
+/** The name of what was pressed, when the page gave one; places and technical addresses are no name. */
+function named(value: string): string {
+  const name = value.trim();
+  if (!/\p{L}/u.test(name) || /^([#.[:]|body$|xpath=|css=)/i.test(name)) return "";
+  return `„${name.length > 60 ? `${name.slice(0, 60)}…` : name}“`;
+}
 
 function describe(step: Step): string {
   const data = step.payload || {};
@@ -47,13 +50,15 @@ function describe(step: Step): string {
     case "browse_platform":
       return place ? `Разгледах ${place}` : "Разгледах сайта";
     case "click":
-      return named(text("clicked")) ? `Натиснах „${named(text("clicked"))}“` : "Натиснах елемент в страницата";
+      return named(text("clicked")) ? `Натиснах ${named(text("clicked"))}` : "Натиснах в страницата";
     case "click_at":
       return "Натиснах върху екрана";
     case "type_text":
-      return named(text("selector")) ? `Попълних „${named(text("selector"))}“` : "Попълних поле";
+      return named(text("selector")) ? `Попълних ${named(text("selector"))}` : "Попълних поле";
     case "press_key":
       return text("key") ? `Натиснах клавиш ${text("key")}` : "Натиснах клавиш";
+    case "back":
+      return place ? `Върнах се на ${place}` : "Върнах се назад";
     case "scroll":
       return Number(data.scrolled ?? data.dy) < 0 ? "Превъртях нагоре" : "Превъртях надолу";
     case "screenshot":
@@ -236,6 +241,16 @@ function PageLesson({ agent, onOpenLearned }: { agent: Agent; onOpenLearned: () 
   );
 }
 
+function PressMark({ at }: { at: { x: number; y: number } }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-2 border-onyx-accent bg-onyx-accent/30"
+      style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+    />
+  );
+}
+
 export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; onOpenLearned: () => void }) {
   const { status, steps, shot, error: pollError, refresh, hurry } = useComputer(agent.id);
   const [address, setAddress] = useState("");
@@ -246,6 +261,8 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
   /** While on, a tap on the picture presses the same place in the browser. */
   const [hands, setHands] = useState(false);
   const [words, setWords] = useState("");
+  /** Where the person pressed, in parts of the picture, until the page answers. */
+  const [pressed, setPressed] = useState<{ x: number; y: number } | null>(null);
   const [vision, setVision] = useState<VisionRecord | null>(null);
   const remembering = useLearning(agent.id).page.running;
   const alive = useRef(true);
@@ -282,6 +299,8 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
     }
   }
 
+  const control = (key: string, body: Record<string, unknown>) => act(key, "/api/computer/action", { action: key, ...body });
+
   function press(event: MouseEvent<HTMLElement>) {
     const picture = event.currentTarget.querySelector("img");
     // From the keyboard there is no place on the picture: Enter must not press its corner.
@@ -289,7 +308,8 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
     const box = picture.getBoundingClientRect();
     const scale = picture.naturalWidth / box.width;
     const [x, y] = [(event.clientX - box.left) * scale, (event.clientY - box.top) * scale].map(Math.round);
-    void act("press", "/api/computer/action", { action: "click_at", x, y });
+    setPressed({ x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height });
+    void act("press", "/api/computer/action", { action: "click_at", x, y }).finally(() => alive.current && setPressed(null));
   }
 
   async function write(event: FormEvent) {
@@ -410,10 +430,11 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
               <button
                 type="button"
                 onClick={(event) => (hands && active ? press(event) : setZoomed(true))}
-                className={`block w-full ${hands && active ? "cursor-crosshair" : ""}`}
+                className={`relative block w-full ${hands && active ? "cursor-crosshair" : ""}`}
                 aria-label={hands && active ? "Натисни място върху екрана" : "Увеличи снимката на екрана"}
               >
                 <img src={shot} alt={`Екранът на браузъра${status?.title ? `: ${status.title}` : ""}`} className="block w-full" />
+                {pressed && !zoomed ? <PressMark at={pressed} /> : null}
               </button>
             ) : (
               <div className="grid aspect-video place-items-center p-4 text-center text-sm text-slate-400">
@@ -429,7 +450,7 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
               </div>
             )}
             <div className="flex flex-wrap items-center gap-x-2 border-t border-white/10 px-3 py-1 text-xs text-slate-400">
-              <span className="min-w-0 flex-1 basis-32 py-2">{updated ? `Последна промяна: ${updated}` : "Без промени засега"}</span>
+              <span className="min-w-0 flex-1 basis-20 py-2">{updated ? `Последна промяна: ${updated}` : "Без промени засега"}</span>
               {active ? (
                 <>
                   <button
@@ -451,6 +472,11 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
                     <Icon name="down" />
                   </button>
                 </>
+              ) : null}
+              {shot ? (
+                <button type="button" onClick={() => setZoomed(true)} className="btn-icon text-slate-200 hover:bg-white/5" aria-label="Увеличи екрана" title="Увеличи">
+                  <Icon name="plus" />
+                </button>
               ) : null}
               <button
                 type="button"
@@ -492,15 +518,26 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
                         {working === "write" ? <Spinner /> : null}
                         Напиши
                       </button>
-                      <button
-                        type="button"
-                        disabled={Boolean(working)}
-                        onClick={() => void act("enter", "/api/computer/action", { action: "press_key", key: "Enter" })}
-                        className="btn-soft"
-                      >
-                        Enter
+                      {["Enter", "Tab"].map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          disabled={Boolean(working)}
+                          onClick={() => void control("press_key", { key })}
+                          className="btn-soft"
+                        >
+                          {key}
+                        </button>
+                      ))}
+                      <button type="button" disabled={Boolean(working)} onClick={() => void control("back", {})} className="btn-soft">
+                        {working === "back" ? <Spinner /> : null}
+                        Назад
                       </button>
                     </div>
+                    <p className="hint">
+                      Натисни върху картината, за да натиснеш там в страницата: първо полето, после „Напиши“. Управлява се само този браузър, не и други
+                      програми. {agent.name} може да прави същото от чата и пита преди изпращане.
+                    </p>
                   </>
                 ) : null}
               </form>
@@ -564,9 +601,10 @@ export default function ComputerPanel({ agent, onOpenLearned }: { agent: Agent; 
               role="group"
               aria-label="Увеличена снимка"
               onClick={(event) => (hands && active ? press(event) : undefined)}
-              className={`min-h-0 flex-1 overflow-auto bg-onyx-950 ${hands && active ? "cursor-crosshair" : ""}`}
+              className={`relative min-h-0 flex-1 overflow-auto bg-onyx-950 ${hands && active ? "cursor-crosshair" : ""}`}
             >
               <img src={shot} alt="Увеличен екран на браузъра" className="block w-[1280px] max-w-none" />
+              {pressed ? <PressMark at={pressed} /> : null}
             </div>
           </div>
         </Modal>

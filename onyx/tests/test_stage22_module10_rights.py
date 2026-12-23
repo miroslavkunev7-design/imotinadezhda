@@ -215,7 +215,7 @@ def test_a_denied_action_never_runs_and_it_is_said_in_the_conversation(client, a
     client.post(f"/api/approvals/{row['id']}/deny", headers=auth_header, params={"agent_id": anna})
     assert files(client, anna) == [] and approve(client, auth_header, row["id"], anna).status_code in (404, 409)
     texts = [item["content"] for item in client.app.state.db.messages if str(item["session_id"]) == str(body["session_id"])]
-    assert "отказа" in texts[-1].lower() or "Отказ" in texts[-1]
+    assert "не го правя" in texts[-1].lower() or "отказа" in texts[-1].lower() or "Отказ" in texts[-1]
 
 
 def test_what_was_done_after_the_approval_is_in_the_conversation(client, auth_header, anna, monkeypatch) -> None:
@@ -223,7 +223,8 @@ def test_what_was_done_after_the_approval_is_in_the_conversation(client, auth_he
     body = ask(client, auth_header, "Запиши офертата във файл", agent_id=anna)
     done = approve(client, auth_header, approvals(client, auth_header, anna)[0]["id"], anna).json()
     texts = [item["content"] for item in client.app.state.db.messages if str(item["session_id"]) == str(body["session_id"])]
-    assert texts[-1] == done["text"] and "Оферта" in texts[-1] and str(client.app.state.settings.onyx_workspace_dir) not in texts[-1]
+    assert done["continues"] is True and "Оферта" in done["text"] and str(client.app.state.settings.onyx_workspace_dir) not in done["text"]
+    assert texts[-1] and str(client.app.state.settings.onyx_workspace_dir) not in texts[-1]
 
 
 def test_a_secret_is_in_no_approval_no_log_and_no_file(client, auth_header, anna) -> None:

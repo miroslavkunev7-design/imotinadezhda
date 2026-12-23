@@ -692,3 +692,22 @@ sudo bash onyx/scripts/stage22-integ.sh   # може да се пуска пов
 - „С едно изречение“, „три идеи“, „без емоджи“ се спазват и в готовия отговор (`core/cognitive/instructions.py`).
 
 Нищо ново не се инсталира на сървъра.
+
+## Stage 22 — Module 9 агенти и автоматизации (Onyx 7.3)
+
+Stage 22 довършва Module 9 (#54–#61). Един ход в чата вече е няколко поредни стъпки, които виждат резултата от предишната, а одобрението продължава същия разговор. Няма n8n, Zapier/Make и няма външни LLM API.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/cognitive/steps.py` | стъпките в един ход, граница по брой и време, честен отговор за несвършеното |
+| `onyx/core/tools/arguments.py` | проверка и поправка на аргументите на инструмент |
+| `onyx/core/automation/when.py` | кога: „всеки понеделник в 10“, „утре в 9“; неясното се пита, не се отгатва |
+| `onyx/core/automation/inbox.py`, `chat.py` | нов файл в папката; рутини от разговора |
+| `onyx/core/agent_tasks.py` | дълги задачи с план, които продължават след рестарт |
+| `onyx/core/computer/site_work.py`, `look.py` | работа в сайт: отваря, търси, попълва; изпращане само след одобрение |
+| `onyx/core/migrations/021_tasks_and_schedules.sql` | задачи, еднократни рутини, разговор към одобрението |
+| Studio „Задачи“, „Автоматизации“, „Компютър“ | план и напредък, история с целия резултат, ръчно управление на браузъра |
+
+API: `/api/agents/{id}/tasks`, `/api/automations`, `/api/automation-runs/{id}`, `/api/hooks/{slug}`. Инструменти: `manage_tasks`, `create_automation`, `manage_automation`, `computer_action`.
+
+Не иска нов пакет или модел. Браузърът за работа в сайт идва от `onyx/scripts/setup-local-computer.sh`; миграцията се прилага при старта.

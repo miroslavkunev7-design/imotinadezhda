@@ -191,7 +191,9 @@ class FileDesk:
 
     async def _job(self, turn: Any, emit: Emit, words: str, paths: list[str], before: str, points: bool) -> bool:
         """A presentation from the file, another kind of the file, a total under the table."""
-        if _DECK.search(words) and not _ASKS_HOW.search(words):
+        # „Прочети файла, събери и направи презентация“ е няколко стъпки: файлът не става презентация сам.
+        many = bool(re.search(r"(?i)\b(?:прочети|събери|сметни|преброй)\b", words))
+        if _DECK.search(words) and not _ASKS_HOW.search(words) and not many:
             count = _COUNT.search(words)
             arguments: dict[str, Any] = {"title": "", "slide_count": (_NUMBERS.get(count[1].lower()) or int(count[1])) if count else None}
             source = deck_source(words, turn.history)
