@@ -37,7 +37,7 @@ _ASKS_NEXT = re.compile(
 _NEXT_WORDS = 14
 # Свършено: „готово“, „направих“, „подписахме“, „са извадени“.
 _DONE = re.compile(
-    r"\bготов[аио]?\b|\b\w{3,}[аеияоу]х(?:ме)?\b|\bвзе(?:х|хме)\b|\b(?:е|са)\s+(?:вече\s+)?\w{3,}(?:[аея]н|[аея]н[аои]|ят[аои]?)\b|\bвече\s+(?:е|са|има(?:м|ме)?)\b",
+    r"\bготов[аио]?\b|\b\w{3,}[аеияоу]х(?:ме)?\b|\bвзе(?:х|хме)\b|\b(?:мина|приключи|свърши)(?:ха)?\b(?!\s+(?:през|покрай|време))|\b(?:е|са)\s+(?:вече\s+)?\w{3,}(?:[аея]н|[аея]н[аои]|ят[аои]?)\b|\bвече\s+(?:е|са|има(?:м|ме)?)\b",
     re.IGNORECASE,
 )
 # Отказ, намерение, начало, забравено, чуждо или бъдещо: стъпката остава отворена.
@@ -47,7 +47,7 @@ _NOT_DONE = re.compile(
     re.IGNORECASE,
 )
 # Такъв глагол стига за всяка стъпка; друг („видях обявата“) трябва да е и в самата стъпка.
-_ANY_WORK = ("гото", "напр", "свър", "прик", "взе", "уред", "опра", "изпъ", "завъ", "вече")
+_ANY_WORK = ("гото", "напр", "свър", "прик", "взе", "уред", "опра", "изпъ", "завъ", "вече", "мина")
 _ASIDE = re.compile(r"\b(?:здравей\w*|оникс|onyx|вече|всичк\w+|днес|вчера|сутринта|най-после|най-накрая|супер|добре|ок|сме|съм|със)\b", re.IGNORECASE)
 _ALL_DONE = re.compile(r"^\W*(?:(?:свърших(?:ме)?|направих(?:ме)?|приключих(?:ме)?)\s+всичко|всичко\s+(?:вече\s+)?е\s+(?:готово|свършено|направено)|всички\s+стъпки\s+са\s+(?:готови|свършени))\W*$", re.IGNORECASE)
 _BARE_DONE = re.compile(r"^\W*(?:(?:да|ок|добре|супер)\W+)?(?:готово|готова\s+съм|готов\s+съм|свърших|направих\s+го|приключих)\W*$", re.IGNORECASE)
@@ -191,9 +191,14 @@ def supplied(tool: str, payload: dict[str, Any]) -> list[dict[str, Any]]:
     return [task for task in opened(payload) if task.get("tool") == tool]
 
 
+def _same_word(one: str, other: str) -> bool:
+    """„кредита“ and „кредит“ end in different stems („кред“, „креди“); the shorter one is the start of the other."""
+    return one == other or min(len(one), len(other)) > 3 and (one.startswith(other) or other.startswith(one))
+
+
 def _only_match(text: str, steps: list[dict[str, Any]], least: int = 1) -> list[dict[str, Any]]:
     said = stems(text)
-    scores = sorted(((len(said & stems(step["text"])), index) for index, step in enumerate(steps)), reverse=True)
+    scores = sorted(((sum(any(_same_word(word, other) for other in said) for word in stems(step["text"])), index) for index, step in enumerate(steps)), reverse=True)
     if not scores or scores[0][0] < least or (len(scores) > 1 and scores[1][0] == scores[0][0]):
         return []
     return [steps[scores[0][1]]]

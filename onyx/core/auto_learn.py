@@ -116,6 +116,18 @@ _ADVICE = re.compile(
     r"|\b(?:мисли|смята|предпочита|препоръчва)(?:ш|те)\b",
     re.IGNORECASE,
 )
+# „Да сваля ли цената?“, „Каква цена да сложа?“, „Мислиш ли, че е скъпо?“: решение и мнение.
+_DECIDES = re.compile(
+    r"^\W*(?:(?:а|и|или)\s+)?да\s+(?:(?:се|си|го|я|му|й|ѝ|им|ги|ти|ви|не)\s+){0,3}(?!(?:има|няма|чака)\b)[а-я-]+(?:(?<!в)а|я|м|ме)\b|"
+    r"\bда\s+(?:(?:се|си|го|я|му|й|ѝ|им|ги|ти|ви|не)\s+){0,3}[а-я-]+(?:(?<!в)а|я|м|ме)\s+ли\b"
+    r"|\b(?:какво|кой|коя|кое|кои|каква|какъв|къде|кога|дали|ли)\s+(?:(?!е\b|са\b|има\b)[а-я-]+\s+){0,2}да\s+(?:(?:се|си|го|я|му|й|ѝ|им|ги|ти|ви|не)\s+){0,3}"
+    r"(?!(?:има|няма|чака)\b)[а-я-]+(?:(?<!в)а|я|м|ме)\b"
+    r"|\b(?:мисли|смята|предпочита|препоръчва|съветва)(?:ш|те)\b",
+    re.IGNORECASE,
+)
+_LAWFUL = re.compile(r"закон|наредб|кодекс|чл\.|данъ|ддс|мит[оа]|акциз|такс|ставк|осигур|глоб|изискван|давност|субсид|документ", re.IGNORECASE)
+_FIGURE = re.compile(r"\d[\d .,]*\s*(?:%|€|\$|евро|лв|лева|долар|хил|кв)", re.IGNORECASE)
+_ASKS_AMOUNT = re.compile(r"\b(?:колко|как(?:ъв|ва|во|ви)|кой|коя|кое|кои|кога|къде|откъде)\b", re.IGNORECASE)
 _HOW = re.compile(r"^\s*(?:а\s+|и\s+)?как\b", re.IGNORECASE)
 _PEOPLE = (
     r"(?:съпру[гж]\w*|жена(?:та)?|мъж(?:а|ът)?|гадже\w*|годени\w+|приятел\w*|син(?:а|ът|ове\w*)?|дъщер\w+|дете\w*|деца\w*|бебе\w*"
@@ -420,7 +432,30 @@ def research_need(message: str, hits: list[dict[str, Any]] | None = None, previo
         return None
     if any(not row.get("stale") and covers(text, row) for row in hits or []):
         return None
+    if not named:
+        # Разказаните числа са на човека: навън излиза само въпросът му, а решението му – изобщо не.
+        asked = _worldly(text)
+        if not asked:
+            return None
+        if _FIGURE.search(text) and len(asked) < len(text) and len(stems(shorter := search_query(asked))) > 1:
+            query = shorter
     return Need(query, "остаряло знание" if hits else "точен факт за проверка" if named else "темата се променя с времето")
+
+
+def _worldly(text: str) -> str:
+    """The questions about the world in the text; empty when all of them are the person's own decision or own figures.
+
+    „Да сваля ли цената?“ and „Цената е 85 000 €, нали?“ have no answer on the web. „Трябва ли да платя данък?“ has.
+    """
+    questions = [part for part in re.split(r"(?<=[.!?…])\s+|\n+", text) if _QUESTION.search(part)]
+    told = bool(_FIGURE.search(text))
+
+    def own(part: str) -> bool:
+        if _LAWFUL.search(part):
+            return False
+        return bool(_DECIDES.search(part)) or told and not _CHANGING.search(part) or bool(_FIGURE.search(part)) and not _ASKS_AMOUNT.search(part)
+
+    return " ".join(part for part in questions if not own(part))
 
 
 def recheck_need(message: str) -> Need | None:

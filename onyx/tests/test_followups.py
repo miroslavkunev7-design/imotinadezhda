@@ -152,5 +152,7 @@ def test_a_new_limit_replaces_the_old_one_without_a_currency_word() -> None:
     for message in ("До 60 хиляди", "Нека е до 60 000", "под 60 000 евро"):
         now = merge(state, plain_reading(message, state)["topics"], about="property")["values"]["property"]
         assert (now["price"], now["price_bound"], now["rooms"]) == (60000.0, "до", 2), message
-    for message in ("До 3 дни", "до 20 януари", "До 10 000 посетители"):
+    for message, key, value in (("нека е в Севлиево", "city", "Севлиево"), ("Всъщност тристаен", "rooms", 3), ("по-добре в Русе", "city", "Русе")):
+        assert plain_reading(message, state)["topics"] == {"property": {key: value}}, message
+    for message in ("Нека се видим в Плевен", "По-добре да отидем в Пловдив", "До 3 дни", "до 20 януари", "До 10 000 посетители"):
         assert not plain_reading(message, state)["topics"], message

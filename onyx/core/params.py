@@ -105,6 +105,8 @@ _FOLLOW_UP = re.compile(
     r"|^\s*(?:а|ами|и|или|пък|колко|какво)(?!\w)[^\n]*\?",
     re.IGNORECASE,
 )
+# „Нека е в Севлиево“, „Всъщност тристаен“: промяна, казана без въпрос.
+_LET_IT_BE = re.compile(r"^\s*(?:нека\s+(?:да\s+)?(?:(?:е|бъде)\s+)?|(?:всъщност|по-добре|по-скоро)\s+(?:да\s+(?:е|бъде)\s+)?)(?:в(?:ъв)?|край|квартал|\w+ста(?:ен|йн)\w*)(?!\w)", re.IGNORECASE)
 # „До 60 хиляди“, „Нека е под 80 000“ след търсене на имот: нова граница за цената и без дума „евро“.
 _NEW_LIMIT = re.compile(r"^\s*(?:(?:а|ами|или|всъщност|нека)\s+(?:да\s+)?(?:е|бъде)?\s*)?(?:до|под|над|поне|максимум|макс\.?)\s+(?:\d{2,3}[ .]?\d{3}|\d+\s*(?:хил|к(?!\w)|k(?!\w)))", re.IGNORECASE)
 # Въпрос без такова начало („Струва ли си 9 000?“) се чете само с число като цена, не с „10:30“ или „2 огледа“.
@@ -351,7 +353,7 @@ def gate(message: str, state: dict[str, Any] | None) -> bool:
     text = material(message)
     if _UNIT.search(text):
         return True
-    if by_topic(state).get("property") and len(text) <= FOLLOW_UP_LIMIT and _FOLLOW_UP.search(text) and _PROPERTY_CHANGE.search(text):
+    if by_topic(state).get("property") and len(text) <= FOLLOW_UP_LIMIT and (_FOLLOW_UP.search(text) or _LET_IT_BE.match(text)) and _PROPERTY_CHANGE.search(text):
         return True
     if by_topic(state).get("property") and len(text) <= FOLLOW_UP_LIMIT and _NEW_LIMIT.match(text):
         return True

@@ -44,6 +44,16 @@ def done(card: dict) -> list[bool]:
     return [task["done"] for stage in card["payload"]["stages"] for task in stage["subtasks"]]
 
 
+def test_an_event_that_passed_and_another_form_of_the_word_tick_the_step() -> None:
+    plan = plan_card("покупка", ["Направи оглед на апартамента", "Сметни вноската по кредита", "Плати на нотариуса"])
+    for message in ("Огледът мина.", "Огледът мина добре, готово", "Огледът приключи"):
+        assert [task["id"] for task in finished_by(message, plan)] == ["step-1"], message
+    for message in ("Огледът мина ли?", "Времето мина неусетно", "Минах през нотариуса да питам", "Огледът още не е минал"):
+        assert not finished_by(message, plan), message
+    # „кредита“ и „кредит“ са една дума.
+    assert [task["text"] for task in answered_by("Каква е вноската за кредит 50 000 евро за 20 години при 3%?", plan)] == ["Сметни вноската по кредита"]
+
+
 # ----------------------------------------------------------------- the words
 
 
