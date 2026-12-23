@@ -577,7 +577,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=26gc4/); assert.doesNotMatch(h, /ash\.js\?v=26gc3/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=26gc5/); assert.doesNotMatch(h, /ash\.js\?v=26gc4/); });
 });
 
 const WAV = { name: "glas.wav", mime: "audio/wav", data: Buffer.from("RIFF....WAVEfmt ").toString("base64") };

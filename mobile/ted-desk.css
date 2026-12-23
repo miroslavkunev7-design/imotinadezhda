@@ -1376,3 +1376,35 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) {
     --tg-villa:none;--tg-glass:#fffcf8;
   }
 }
+
+/* Ted graphic_card: high-contrast plan cards, green ticks, live progress, bold mobile graphics */
+html body .nda-win .ted-gc,
+html body .nda-win.tg-app .ted-gc {
+  border-width: 2px;
+  overflow: hidden;
+  max-width: 100%;
+}
+html body .nda-win .ted-gc .ttl,
+html body .nda-win.tg-app .ted-gc .ttl { font-weight: 800; }
+html body .nda-win .ted-gc-stage-h .ttl,
+html body .nda-win.tg-app .ted-gc-stage-h .ttl { font-weight: 700; }
+html body .nda-win .ted-gc-bar,
+html body .nda-win.tg-app .ted-gc-bar { height: 12px; }
+html body .nda-win .ted-gc-bar > i,
+html body .nda-win.tg-app .ted-gc-bar > i { transition: width .25s ease, background-color .25s ease; }
+html body .nda-win .ted-gc [data-gc-overall-pct],
+html body .nda-win .ted-gc [data-gc-stage-pct],
+html body .nda-win.tg-app .ted-gc [data-gc-overall-pct],
+html body .nda-win.tg-app .ted-gc [data-gc-stage-pct] { font-weight: 800; font-size: 15px; }
+html body .nda-win .ted-gc input[type=checkbox],
+html body .nda-win.tg-app .ted-gc input[type=checkbox] {
+  width: 22px; height: 22px; border-width: 2px; border-radius: 6px;
+}
+html body .nda-win .ted-gc input[type=checkbox]:checked,
+html body .nda-win.tg-app .ted-gc input[type=checkbox]:checked {
+  background-color: #16a34a; border-color: #22c55e;
+}
+@media (max-width: 430px) {
+  html body .nda-win .ted-gc,
+  html body .nda-win.tg-app .ted-gc { overflow: hidden; max-width: 100%; }
+}
