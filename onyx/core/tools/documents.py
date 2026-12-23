@@ -5,6 +5,7 @@ Reading is in doc_read, tables in doc_sheet, pages of PDF in doc_pdf, the look i
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 from pathlib import Path
@@ -46,6 +47,19 @@ def letterhead_file(settings: Settings) -> Path:
     if not path.is_file():
         raise DocumentError("няма качена бланка на агенцията. Качи Word файл с името „бланка.docx“ при шаблоните и ще пиша върху нея")
     return path
+
+
+def _table(rows: Any) -> list[list[Any]]:
+    """Rows as lists. The model also writes them as objects, whose keys then become the first row."""
+    given = rows if isinstance(rows, list) else []
+    if given and all(isinstance(row, dict) for row in given):
+        head = list(dict.fromkeys(key for row in given for key in row))
+        return [head, *([_cell(row.get(key)) for key in head] for row in given)]
+    return [[_cell(value) for value in row] if isinstance(row, list | tuple) else [_cell(row)] for row in given]
+
+
+def _cell(value: Any) -> Any:
+    return json.dumps(value, ensure_ascii=False) if isinstance(value, dict | list) else value
 
 
 def write_report(

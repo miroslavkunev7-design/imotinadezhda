@@ -369,7 +369,8 @@ async function follow(agentId: string, mine: Running, answerId: string, sent: Se
             : sent.voice
               ? "Записът не стигна до сървъра. Кажи го пак."
               : "Съобщението не стигна до сървъра. Опитай пак.";
-          return settle(agentId, mine, answerId, { error, ...(arrived ? { question: lines[at - 1].text } : {}) });
+          const asked = arrived && lines[at - 1].role === "user" ? { question: lines[at - 1].text } : {};
+          return settle(agentId, mine, answerId, { error, ...asked });
         }
       }
       patchLine(agentId, answerId, () => ({ status: WRITING }));
@@ -405,6 +406,7 @@ function absorb(agentId: string, data: SessionMessages) {
   const lines = mergeHistory(current.lines, messages);
   if (lines !== current.lines) patchConversation(agentId, { lines });
   const last = messages.at(-1);
+  if (data.continues && last?.role === "assistant" && !isActive(agentId)) return awaitAnswer(agentId, lines, { id: nextId(), role: "assistant", text: "" });
   if (last?.role !== "user" || isActive(agentId)) return;
 
   // The last question has no answer in the database.
@@ -418,12 +420,17 @@ function absorb(agentId: string, data: SessionMessages) {
     patchConversation(agentId, { lines: [...lines, { ...answer, unanswered: true }] });
     return;
   }
+  awaitAnswer(agentId, lines.slice(0, at + 1), answer);
+}
+
+/** An answer is being written on the server, and this page did not see it start. */
+function awaitAnswer(agentId: string, before: ChatLine[], answer: ChatLine) {
   const mine = begin(agentId, conversationOf(agentId).sessionId);
-  patchConversation(agentId, { busy: true, lines: [...lines.slice(0, at + 1), { ...answer, pending: true, status: WRITING }] });
+  patchConversation(agentId, { busy: true, lines: [...before, { ...answer, pending: true, status: WRITING }] });
   mine.lost = true;
-  const sent: Sent = { text: last.content, voice: false, at: Date.now(), known: null };
+  const sent: Sent = { text: answer.question || "", voice: false, at: Date.now(), known: null };
   void rest(mine, POLL_MS)
-    .then(() => follow(agentId, mine, answerId, sent))
+    .then(() => follow(agentId, mine, answer.id, sent))
     .finally(() => end(agentId, mine));
 }
 

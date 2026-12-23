@@ -125,6 +125,7 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   understand_screen: ["Разбиране на екрана", "Намира бутони, форми, грешки и цени на екрана."],
   create_automation: ["Създаване на автоматизация", "Записва задача, която се изпълнява сама."],
   manage_automation: ["Управление на автоматизации", "Спира, пуска и променя записаните задачи."],
+  manage_tasks: ["Дълги задачи", "Продължава работа на стъпки и след разговора. Вижда се в „Задачи“."],
   translate_document_pdf: ["Превод на документ в PDF", "Превежда цял документ и го подрежда като PDF."],
   apply_letterhead_pdf: ["Шапка върху PDF", "Слага или маха фирмената шапка от готов превод."],
   propose_skill_or_tool: ["Предложение за ново умение", "Предлага какво да се добави. Инсталира се само с твое съгласие."],
@@ -139,6 +140,7 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   generate_web_app: ["Уеб приложение", "Пише малко приложение и го пуска отделно, без интернет."],
   manage_canvas: ["Чернови", "Пише и пази текстове до чата, с предишните им версии."],
   computer_navigate: ["Отваряне на сайт в браузъра", "Управлява собствения си браузър в екрана „Компютър“."],
+  computer_action: ["Работа в сайт", "Натиска, пише и търси в сайта, който си посочил. Пита преди изпращане и не пише пароли."],
   calculate_car_import: ["Сметка за внос на кола", "Събира цената, транспорта, данъците и таксите до България."],
   calculate: ["Точна сметка", "Проценти, комисиона, разходи при покупка, вноска по кредит, ДДС, цена на кв.м и доходност."],
   browse_platform: ["Разглеждане на сайт с обяви", "Преглежда обяви и вади цена, данни и снимки."],
@@ -174,10 +176,12 @@ export function withToolLabels(text: string): string {
 const PARAMS: Record<string, string> = {
   action: "Действие",
   agg: "Какво се смята",
+  amount: "Сума",
   angle: "Завъртане в градуси",
   artifact_stem: "Документ",
   aspect: "Съотношение",
   auction_fee: "Такса на търга",
+  body: "Съдържание",
   box: "Изрязване",
   branch: "Клон",
   brightness: "Яркост",
@@ -196,6 +200,8 @@ const PARAMS: Record<string, string> = {
   document_path: "Документ",
   error: "Грешка",
   expression: "Формула",
+  enter: "Натиска Enter след писането",
+  every_minutes: "Минути между стъпките",
   filename: "Име на файла",
   files: "Файлове",
   fill: "Попълнено във формата",
@@ -205,7 +211,7 @@ const PARAMS: Record<string, string> = {
   fuel: "Гориво",
   glossary: "Думи и преводи",
   glob: "Само файлове",
-  goal: "Молба",
+  goal: "Задача",
   group: "Групи",
   group_by: "По групи",
   height: "Височина",
@@ -222,6 +228,7 @@ const PARAMS: Record<string, string> = {
   method: "Метод",
   mileage_km: "Пробег в км",
   model: "Езиков модел",
+  name: "Име",
   new: "Нов текст",
   new_vehicle: "Нов автомобил",
   old: "Стар текст",
@@ -259,7 +266,7 @@ const PARAMS: Record<string, string> = {
   source_lang: "От език",
   steps: "Стъпки",
   suite: "Проверка",
-  target: "Колона",
+  target: "Къде",
   target_lang: "На език",
   target_language: "На език",
   text: "Текст",
@@ -273,6 +280,9 @@ const PARAMS: Record<string, string> = {
   width: "Ширина",
   with_letterhead: "Фирмена шапка",
 };
+
+/** Marks for the program itself: which open page waits. The words about it stand above them. */
+export const HIDDEN_PARAMS = new Set(["asked", "held"]);
 
 /** Fields with a fixed set of values. Free text is shown exactly as it is. */
 const FIXED = new Set(["action", "buyer", "fuel", "kind"]);
@@ -301,6 +311,12 @@ const WORDS: Record<string, string> = {
   resume: "пускане",
   delete: "изтриване",
   list: "списък",
+  create: "нова",
+  update: "промяна",
+  click: "натискане",
+  type: "писане в поле",
+  key: "клавиш",
+  scroll: "превъртане",
   private: "частно лице",
   company: "фирма",
   petrol: "бензин",
@@ -309,9 +325,8 @@ const WORDS: Record<string, string> = {
   electric: "електрически",
   skill: "умение",
   tool: "инструмент",
-  open: "отваряне на проект",
+  open: "отваряне",
   clone: "изтегляне на проект",
-  create: "нов файл",
   edit: "промяна във файл",
   rename: "ново име на файл",
   branch: "смяна на клон",
@@ -363,9 +378,9 @@ export function skillLabel(skill: { slug: string; title?: string }): string {
   return SKILLS[skill.slug] || skill.title || skill.slug;
 }
 
-/** "default" is the marker of the seeded main agent (its copies keep it), not something a person wrote. */
+/** "default" marks the seeded main agent (its copies keep it) and "custom" one without a role. A person wrote neither. */
 export function roleText(role?: string | null): string {
-  return role === "default" ? "" : (role || "").trim();
+  return role === "default" || role === "custom" ? "" : (role || "").trim();
 }
 
 export function categoryLabel(name: string): string {

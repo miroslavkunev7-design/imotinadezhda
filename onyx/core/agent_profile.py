@@ -12,6 +12,7 @@ from uuid import uuid4
 from psycopg import DataError
 
 from core.agents import agent_prompt, is_isolated
+from core.automation.triggers import TRIGGER_TYPES
 from core.auto_learn import AutoLearner, is_official, public_row, topic_key_for
 from core.claims import measures
 from core.memory.markdown_sync import atomic_write
@@ -349,12 +350,13 @@ class AgentProfiles:
             {
                 "name": name,
                 "description": _text(row.get("description"), 1000) or None,
-                "trigger_type": kind if kind in {"cron", "interval", "webhook", "file_watch"} else "",
+                "trigger_type": kind if kind in TRIGGER_TYPES else "",
                 "trigger_config": {
                     key: _text(value, 500) if isinstance(value, str) else value
                     for key, value in config.items()
                     if isinstance(value, (str, int, float)) and not SECRET_NAME.search(key)
-                },
+                }
+                | ({"also": also} if (also := [_text(item, 80) for item in _list(config.get("also"))]) else {}),
                 "prompt_template": _text(row.get("prompt_template"), 8000),
                 "mode": _text(row.get("mode"), 40) or "ops",
                 "max_retries": int(_number(row.get("max_retries"), 0, 0, 5)),

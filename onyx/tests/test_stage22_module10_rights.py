@@ -104,7 +104,7 @@ def test_a_new_agent_asks_before_running_code_and_an_old_choice_stays(client, au
         ran.append(args)
         return {"exit_code": 0, "stdout": "1", "stderr": ""}
 
-    monkeypatch.setattr("core.tools.registry.run_code_sandbox", sandbox)
+    monkeypatch.setattr("core.tools.coding.run_code_sandbox", sandbox)
     body = ask(client, auth_header, "Пусни код print(1)", agent_id=agent)
     assert ran == [] and len(approvals(client, auth_header, agent)) == 1 and "code_sandbox" not in body["reply"]
     policy(client, auth_header, "code_sandbox", "always_allow", agent)
@@ -118,7 +118,9 @@ def test_the_slash_commands_obey_the_list_of_the_agent(client, auth_header, monk
     agent = new_agent(client, auth_header, "Анна", allowed_tools=["web_search"])
     Script(client.app.state.llm, monkeypatch, "Не мога.")
     refused = client.post("/api/chat", headers=auth_header, json={"message": message, "agent_id": agent})
-    assert refused.status_code == 400 and "изключено за този агент" in refused.json()["detail"]
+    body = refused.json()
+    assert refused.status_code == 200 and "няма право" in body["reply"]
+    assert not {"surface", "canvas", "visual_card"} & body.keys()
     audit = [row for row in client.app.state.db.tool_audit if row.get("status") == "ok"]
     assert audit == []
 
@@ -136,9 +138,10 @@ def test_the_api_obeys_the_same_list(client, auth_header, tool, arguments) -> No
 def test_a_blocked_action_is_not_even_offered_to_the_model(client, auth_header, monkeypatch) -> None:
     agent = new_agent(client, auth_header, "Анна")
     prompt = client.app.state.tools.tools_prompt(None, agent_id=agent)
-    assert "code_sandbox" in prompt
+    assert "execute_code" in prompt and "code_sandbox" not in prompt
     policy(client, auth_header, "code_sandbox", "blocked", agent)
-    assert "code_sandbox" not in client.app.state.tools.tools_prompt(None, agent_id=agent)
+    hidden = client.app.state.tools.tools_prompt(None, agent_id=agent)
+    assert "execute_code" not in hidden and "code_sandbox" not in hidden
 
 
 def test_a_command_in_the_arguments_waits_even_when_everything_is_allowed(client, auth_header) -> None:
@@ -212,7 +215,7 @@ def test_a_denied_action_never_runs_and_it_is_said_in_the_conversation(client, a
     client.post(f"/api/approvals/{row['id']}/deny", headers=auth_header, params={"agent_id": anna})
     assert files(client, anna) == [] and approve(client, auth_header, row["id"], anna).status_code in (404, 409)
     texts = [item["content"] for item in client.app.state.db.messages if str(item["session_id"]) == str(body["session_id"])]
-    assert "отказа" in texts[-1].lower() or "Отказ" in texts[-1]
+    assert "не го правя" in texts[-1].lower() or "отказа" in texts[-1].lower() or "Отказ" in texts[-1]
 
 
 def test_what_was_done_after_the_approval_is_in_the_conversation(client, auth_header, anna, monkeypatch) -> None:
@@ -220,7 +223,8 @@ def test_what_was_done_after_the_approval_is_in_the_conversation(client, auth_he
     body = ask(client, auth_header, "Запиши офертата във файл", agent_id=anna)
     done = approve(client, auth_header, approvals(client, auth_header, anna)[0]["id"], anna).json()
     texts = [item["content"] for item in client.app.state.db.messages if str(item["session_id"]) == str(body["session_id"])]
-    assert texts[-1] == done["text"] and "Оферта" in texts[-1] and str(client.app.state.settings.onyx_workspace_dir) not in texts[-1]
+    assert done["continues"] is True and "Оферта" in done["text"] and str(client.app.state.settings.onyx_workspace_dir) not in done["text"]
+    assert texts[-1] and str(client.app.state.settings.onyx_workspace_dir) not in texts[-1]
 
 
 def test_a_secret_is_in_no_approval_no_log_and_no_file(client, auth_header, anna) -> None:

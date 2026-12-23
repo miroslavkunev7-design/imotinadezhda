@@ -3,6 +3,8 @@ import { Agent, api, bulgarian, forAgent, send } from "./api";
 import { replaceCard } from "./chatState";
 import { count, formatBytes, formatDateTime, Tone } from "./format";
 import { Icon } from "./icons";
+import { RichText } from "./RichText";
+import { FullResult } from "./RunHistory";
 import { Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, Tag, useAction, useLoad } from "./ui";
 import VisualCard, { VisualCardRecord } from "./VisualCard";
 
@@ -90,7 +92,7 @@ export function SystemPanel() {
   );
 }
 
-type Notice = { id: string; title: string; body: string; severity?: string; read?: boolean; created_at?: string };
+type Notice = { id: string; title: string; body: string; severity?: string; read?: boolean; created_at?: string; source_run_id?: string | null };
 type Watchdog = {
   ok?: boolean;
   checked_at?: string;
@@ -177,10 +179,13 @@ export function NoticesPanel({ agent }: { agent: Agent }) {
                   {item.title}
                   {severity ? <Tag tone={severity.tone}>{severity.label}</Tag> : null}
                 </p>
-                <p className="prose-text mt-1 whitespace-pre-wrap text-sm text-slate-300">
-                  {item.severity === "critical" ? bulgarian(item.body, "Нещо на сървъра се повреди. Опитай пак след малко.") : item.body}
-                </p>
+                <div className="mt-1 text-sm text-slate-300">
+                  <RichText
+                    text={item.severity === "critical" ? bulgarian(item.body, "Нещо на сървъра се повреди. Опитай пак след малко.") : item.body}
+                  />
+                </div>
                 <p className="mt-1 text-xs text-slate-400">{formatDateTime(item.created_at)}</p>
+                {item.source_run_id ? <FullResult runId={item.source_run_id} agentId={agent.id} /> : null}
               </div>
               {item.read ? null : (
                 <button

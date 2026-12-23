@@ -60,7 +60,12 @@ export async function searchSessions(agentId: string, query: string): Promise<Fo
   return (data.results || []).filter((item) => !gone.has(item.session_id));
 }
 
-export type SessionMessages = { busy?: boolean; messages?: ServerMessage[] };
+export type SessionMessages = {
+  busy?: boolean;
+  /** After an approval the agent goes on without a new question. */
+  continues?: boolean;
+  messages?: ServerMessage[];
+};
 
 export function readMessages(agentId: string, sessionId: string): Promise<SessionMessages> {
   return api<SessionMessages>(forAgent(`/api/sessions/${sessionId}/messages`, agentId));

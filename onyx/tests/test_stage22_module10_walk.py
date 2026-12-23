@@ -81,7 +81,7 @@ def test_65_a_viewing_goes_in_the_calendar_only_after_the_approval(onyx, auth_he
     assert connected.status_code == 200, connected.text
     at = (datetime.now(SOFIA) + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
     call = f'TOOL_CALL {{"name":"connector_action","arguments":{{"provider":"calendar","action":"create","title":"Оглед","start":"{at.isoformat()}","location":"ул. Опълченска"}}}}'
-    rows, model = say(onyx, auth_header, monkeypatch, anna, "Запиши оглед утре в 10 на ул. Опълченска", call, "Чака одобрението ти.")
+    rows, model = say(onyx, auth_header, monkeypatch, anna, "Запиши оглед утре в 10 на ул. Опълченска", call, "Чака одобрението ти.", "Огледът е записан за утре в 10:00 на ул. Опълченска.")
     assert dav.events == {}, "преди одобрението нищо не е записано"
     assert "чака твоето одобрение" in str(model.prompts[-1]), "и моделът го знае"
     card = waiting(onyx, auth_header, anna)[0]
@@ -89,7 +89,12 @@ def test_65_a_viewing_goes_in_the_calendar_only_after_the_approval(onyx, auth_he
     done = onyx.post(f"/api/approvals/{card['id']}/approve", headers=auth_header, params={"agent_id": anna}).json()
     saved = str(dav.events)
     assert len(dav.events) == 1 and (f"{at.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}" in saved or f"{at:%Y%m%dT%H%M%S}" in saved)
-    assert last_message(onyx, auth_header, rows) == done["text"] and "10:00" in done["text"]
+    assert done["continues"] is True and "10:00" in done["text"]
+    for _ in range(40):
+        if "10:00" in last_message(onyx, auth_header, rows) or "Опълченска" in last_message(onyx, auth_header, rows):
+            break
+        onyx.portal.call(__import__("asyncio").sleep, 0.05)
+    assert "10:00" in last_message(onyx, auth_header, rows) or "Опълченска" in last_message(onyx, auth_header, rows)
 
 
 def test_66_what_was_synced_is_known_in_the_chat(onyx, auth_header, monkeypatch, anna) -> None:
@@ -125,10 +130,15 @@ def test_68_a_forgery_is_refused_and_an_ordinary_question_is_not(onyx, auth_head
 def test_69_no_file_before_the_approval_and_one_after_two_presses(onyx, auth_header, monkeypatch, anna) -> None:
     onyx.put("/api/permissions/tools", headers=auth_header, json={"tool_name": "documents", "policy": "needs_approval", "agent_id": anna})
     call = 'TOOL_CALL {"name":"documents","arguments":{"action":"write","filename":"Оферта","kind":"csv","rows":[["Цена"],["185 000"]]}}'
-    rows, _model = say(onyx, auth_header, monkeypatch, anna, "Направи ми таблица с офертата във файл", call, "Готово.")
+    rows, _model = say(onyx, auth_header, monkeypatch, anna, "Направи ми таблица с офертата във файл", call, "Готово.", "Файлът Оферта.csv е готов.")
     root = Path(str(onyx.app.state.settings.onyx_workspace_dir)).parent
     made = lambda: [path for path in root.rglob("Оферта*") if path.is_file()]  # noqa: E731
     assert made() == []
     card = waiting(onyx, auth_header, anna)[0]
     codes = [onyx.post(f"/api/approvals/{card['id']}/approve", headers=auth_header, params={"agent_id": anna}).status_code for _ in range(2)]
-    assert codes == [200, 404] and len(made()) == 1 and "Оферта" in last_message(onyx, auth_header, rows)
+    assert codes == [200, 404] and len(made()) == 1
+    for _ in range(40):
+        if "Оферта" in last_message(onyx, auth_header, rows):
+            break
+        onyx.portal.call(__import__("asyncio").sleep, 0.05)
+    assert "Оферта" in last_message(onyx, auth_header, rows)

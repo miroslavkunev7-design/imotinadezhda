@@ -58,7 +58,13 @@ def _stages(raw: Any) -> list[dict[str, Any]]:
                 while key in seen:
                     key += "-2"
             seen.add(key)
-            steps.append({"id": key, "text": text, "done": row.get("done") is True})
+            step = {"id": key, "text": text, "done": row.get("done") is True}
+            # Кой инструмент довършва стъпката и бележката към нея остават: иначе по-късната сметка не я отмята.
+            if row.get("tool"):
+                step["tool"] = _text(row.get("tool"), 40)
+            if row.get("note"):
+                step["note"] = _text(row.get("note"), 160)
+            steps.append(step)
         stages.append({"title": title, "icon": _text(stage.get("icon"), 4) or str(len(stages) + 1), "subtasks": steps})
     if len(seen) > MAX_STEPS:
         raise VisualCardError(f"планът има твърде много стъпки: най-много {MAX_STEPS}")

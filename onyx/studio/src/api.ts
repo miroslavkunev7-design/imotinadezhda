@@ -141,11 +141,12 @@ export async function downloadFile(path: string, agentId: string) {
   saveBlob(blob, path.split("/").pop() || "файл");
 }
 
-export async function uploadFile(file: File, agentId: string): Promise<string> {
+/** The folder "inbox" starts the automations that wait for a new file. */
+export async function uploadFile(file: File, agentId: string, folder: "uploads" | "inbox" = "uploads"): Promise<string> {
   const body = new FormData();
   body.append("file", file);
   body.append("agent_id", agentId);
-  const saved = await api<{ path: string }>(forAgent("/api/files/upload", agentId), { method: "POST", body });
+  const saved = await api<{ path: string }>(forAgent(`/api/files/upload?folder=${folder}`, agentId), { method: "POST", body });
   return saved.path;
 }
 

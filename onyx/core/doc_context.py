@@ -43,7 +43,11 @@ _CONVERT = re.compile(
 _TARGETS = {"пдф": "pdf", "word": "docx", "уърд": "docx", "ворд": "docx", "excel": "xlsx", "ексел": "xlsx", "jpeg": "jpg", "снимка": "jpg", "снимки": "jpg", "картинка": "png", "картинки": "png", "markdown": "md"}
 _SUM = re.compile(r"(?i)\b(?:сложи|добави|впиши|запиши|нанеси)\b[^.?!\n]{0,40}\b(?:сума(?:та)?|сбор(?:а|ът)?|общо(?:то)?|тотал)\b")
 _FILL = re.compile(r"(?i)\b(?:попълни|попълнете|попълниш)\b")
-_BY_TEMPLATE = re.compile(rf"(?i){_MAKE}[^.?!\n]{{0,60}}\b(?:договор\w*|протокол\w*|оферта\w*)\b|\b(?:шаблон\w*|образец\w*|бланка\w*)\b")
+# Само когато човекът иска самия документ: „направи протокол“, не „умение за протокол“ и не „таблица с офертата във файл“.
+_BY_TEMPLATE = re.compile(
+    rf"(?i){_MAKE}(?:\s+(?:ми|ни|си|един|една|едно|нов|нова|ново|този|тази)){{0,4}}\s+"
+    rf"(?:договор\w*|протокол\w*|оферта\w*)\b|\b(?:шаблон\w*|образец\w*|бланка\w*)\b"
+)
 # „Договора“ и „офертата“ са точно определени; „договор“ и „оферта“ са такива само с име след тях.
 _THE = (
     r"(?:файл(?:а|ът|овете)|документ(?:а|ът|ите)|договор(?:а|ът|ите)|офертата|протокол(?:а|ът|ите)|фактурата|фактурите|таблицата|презентацията|пълномощното|скицата|"
@@ -187,7 +191,9 @@ class FileDesk:
 
     async def _job(self, turn: Any, emit: Emit, words: str, paths: list[str], before: str, points: bool) -> bool:
         """A presentation from the file, another kind of the file, a total under the table."""
-        if _DECK.search(words) and not _ASKS_HOW.search(words):
+        # „Прочети файла, събери и направи презентация“ е няколко стъпки: файлът не става презентация сам.
+        many = bool(re.search(r"(?i)\b(?:прочети|събери|сметни|преброй)\b", words))
+        if _DECK.search(words) and not _ASKS_HOW.search(words) and not many:
             count = _COUNT.search(words)
             arguments: dict[str, Any] = {"title": "", "slide_count": (_NUMBERS.get(count[1].lower()) or int(count[1])) if count else None}
             source = deck_source(words, turn.history)

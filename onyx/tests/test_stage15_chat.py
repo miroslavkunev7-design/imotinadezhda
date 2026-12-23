@@ -18,7 +18,8 @@ from core.reasoning import LOGIC_RULES
 
 LOGIC_PROMPT = LOGIC_RULES.splitlines()[0]
 # Какво отговаря моделът на проверката на логиката, когато няма какво да каже.
-NOTHING = {"conditions": [], "violations": [], "contradictions": []}
+NOTHING = {"confirmed": []}
+EVERYTHING = {"confirmed": [1, 2, 3]}
 
 PAGE = {
     "url": "https://customs.bg/mita",
@@ -48,6 +49,8 @@ class Script:
         self.params: list[str] = []
         self.parts = '{"parts": []}'
         self.part_prompts: list[list[dict[str, str]]] = []
+        # Паметта пита след отговора само когато човекът е казал нещо за себе си.
+        self.extractions = 0
         self.pause = 0.0
         monkeypatch.setattr(llm, "chat", self.chat)
         monkeypatch.setattr(llm, "chat_stream", self.chat_stream)
@@ -73,6 +76,7 @@ class Script:
                 ensure_ascii=False,
             )
         if "Извлечи само устойчиви факти" in blob:
+            self.extractions += 1
             return '{"memories":[{"category":"fact","content":"Живее в Габрово","importance":4}]}'
         if LOGIC_PROMPT in blob:
             self.logic_prompts.append(messages)
@@ -80,6 +84,8 @@ class Script:
         if "Ти четеш параметри от едно съобщение" in blob:
             self.readings.append(messages)
             return self.params.pop(0) if self.params else '{"about":"other","changed":{},"not_a_parameter":[]}'
+        if "Обобщи накратко разговора" in blob:
+            return "Човекът пита за внос на кола."
         self.prompts.append(messages)
         return self.answers.pop(0) if self.answers else "Добре."
 
@@ -419,48 +425,31 @@ def test_finished_pdf_is_sent_as_its_own_event(client, auth_header, monkeypatch)
     assert {"file": {"kind": "pdf", "name": "a-bg.pdf", "path": "outputs/a-bg.pdf"}} in rows
 
 
-BUDGET_80K = {"kind": "budget", "value": 80000, "unit": "EUR", "per": "total", "text": "до 80 000 евро", "relaxed": False}
-
-
-def logic(*conditions: dict, violations: list[dict] | None = None, contradictions: list[dict] | None = None) -> dict:
-    return {"conditions": list(conditions), "violations": violations or [], "contradictions": contradictions or []}
-
-
 def test_an_answer_that_breaks_the_stated_budget_ends_with_the_logic_check(client, auth_header, web, monkeypatch) -> None:
-    answer = "Намерих хубав двустаен в центъра за 85 000 €, построен 2010 г., тел. 0888 123 456."
-    script = Script(client.app.state.llm, monkeypatch, answer, logic=logic(BUDGET_80K, violations=[{"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000}]))
+    answer = "Намерих хубав тристаен в центъра за 85 000 €, построен 2010 г., тел. 0888 123 456."
+    script = Script(client.app.state.llm, monkeypatch, answer, logic={"confirmed": [1]})
     question = "Търся тристаен апартамент в Габрово до 80 000 евро."
     reply = ask(client, auth_header, question)["reply"]
     assert reply == answer + "\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)"
     # Една допълнителна заявка, само с материала: указанието, думите на човека и отговорът, не целият чат.
     assert len(script.logic_prompts) == 1 and len(script.prompts) == 1
     [rules, material] = script.logic_prompts[0]
-    assert rules["content"] == LOGIC_RULES and material["content"] == f"Клиентът каза:\n{question}\n\nОтговорът:\n{answer}"
+    assert rules["content"] == LOGIC_RULES and material["content"].startswith(f"Клиентът каза:\n{question}\n\nОтговорът:\n{answer}\n\nСъмнения:\n1. 85 000 €")
     assert "\n".join(item["content"] for item in script.prompts[0]) not in material["content"]
 
 
-def test_a_sound_answer_gets_no_logic_block(client, auth_header, web, monkeypatch) -> None:
-    Script(client.app.state.llm, monkeypatch, "Има тристаен за 78 000 € с гараж.", logic=logic(BUDGET_80K, {"kind": "feature", "value": "гараж", "text": "с гараж", "relaxed": False}))
-    reply = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.")["reply"]
-    assert reply == "Има тристаен за 78 000 € с гараж."
+def test_a_sound_answer_costs_no_logic_call(client, auth_header, web, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "Има тристаен за 78 000 € с гараж.", "Моля, винаги насреща!", logic=EVERYTHING)
+    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.")
+    assert body["reply"] == "Има тристаен за 78 000 € с гараж."
+    # Казаното условие остава в разговора, но „Благодаря ти!“ не струва второ питане.
+    assert ask(client, auth_header, "Благодаря ти!", session_id=body["session_id"])["reply"] == "Моля, винаги насреща!"
+    assert script.logic_prompts == []
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        "това не е JSON {",
-        "{}",
-        '{"conditions": "до 80 000 евро", "violations": 5, "contradictions": null}',
-        json.dumps(logic(BUDGET_80K, violations=[{"condition": "до 80 000 евро", "answer_text": "95 000 €", "value": 95000}])),
-        json.dumps(logic(BUDGET_80K, violations=[{"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": "85000"}])),
-        json.dumps(logic({**BUDGET_80K, "value": "осемдесет хиляди"}, violations=[{"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000}])),
-        json.dumps(logic({**BUDGET_80K, "text": "до 70 000 евро", "value": 70000}, violations=[{"condition": "до 70 000 евро", "answer_text": "85 000 €", "value": 85000}])),
-        json.dumps(logic(BUDGET_80K, violations=[{"condition": "до 80 000 евро", "answer_text": 85000, "value": 85000}])),
-        json.dumps(logic(BUDGET_80K, contradictions=[{"quantity": "цената", "values": ["85 000 €", "95 000 €"], "same_item": True}])),
-    ],
-)
-def test_invalid_json_a_hallucinated_number_or_wrong_types_change_nothing(client, auth_header, web, monkeypatch, bad: str) -> None:
-    answer = "Намерих хубав двустаен в центъра за 85 000 €, построен 2010 г."
+@pytest.mark.parametrize("bad", ["това не е JSON {", "{}", '{"confirmed": "1"}', '{"confirmed": [0, 7]}', '{"confirmed": [true]}', '{"confirmed": []}', '{"violations": [{"condition": "до 80 000 евро"}]}'])
+def test_an_unreadable_or_doubtful_check_changes_nothing(client, auth_header, web, monkeypatch, bad: str) -> None:
+    answer = "Намерих хубав тристаен в центъра за 85 000 €, построен 2010 г."
     script = Script(client.app.state.llm, monkeypatch, answer, logic=bad)
     reply = ask(client, auth_header, "Търся тристаен апартамент в Габрово до 80 000 евро.")["reply"]
     assert reply == answer and len(script.logic_prompts) == 1
@@ -536,11 +525,11 @@ ORDINARY_CHAT = [
 
 @pytest.mark.parametrize(("question", "answer"), ORDINARY_CHAT)
 def test_ordinary_agency_chat_leaves_the_reply_unchanged(client, auth_header, web, monkeypatch, question: str, answer: str) -> None:
-    """Either the gate is quiet (no extra model call) or the model says there is nothing, and the reply is the answer itself."""
-    script = Script(client.app.state.llm, monkeypatch, answer)
+    """Even a model that confirms every suspicion adds nothing here: the code itself finds none, so there is no call at all."""
+    script = Script(client.app.state.llm, monkeypatch, answer, logic=EVERYTHING)
     reply = ask(client, auth_header, question)["reply"]
     assert reply == answer
-    assert len(script.prompts) == 1 and len(script.logic_prompts) <= 1
+    assert len(script.prompts) == 1 and script.logic_prompts == []
 
 
 @pytest.mark.parametrize(
@@ -561,42 +550,42 @@ def test_a_quiet_gate_means_no_extra_model_call(client, auth_header, web, monkey
     assert script.logic_prompts == []
 
 
-def test_a_relaxed_budget_is_dropped_even_when_the_model_still_reports_the_violation(client, auth_header, web, monkeypatch) -> None:
+def test_a_budget_the_person_lifted_is_no_condition_any_more(client, auth_header, web, monkeypatch) -> None:
     answer = "Тристаен за 120 000 € в Лозенец."
-    script = Script(
-        client.app.state.llm,
-        monkeypatch,
-        "Добре, търся.",
-        answer,
-        logic=logic({**BUDGET_80K, "relaxed": True}, violations=[{"condition": "до 80 000 евро", "answer_text": "120 000 €", "value": 120000}]),
-    )
+    script = Script(client.app.state.llm, monkeypatch, "Добре, търся.", answer, logic=EVERYTHING)
     first = ask(client, auth_header, "Търся до 80 000 евро.")
     body = ask(client, auth_header, "Покажи ми и по-скъпи варианти.", session_id=first["session_id"])
-    assert body["reply"] == answer
-    # Моделът вижда и двете съобщения на човека, за да прецени отмяната.
-    material = script.logic_prompts[-1][-1]["content"]
-    assert "Търся до 80 000 евро." in material and "Покажи ми и по-скъпи варианти." in material
+    assert body["reply"] == answer and script.logic_prompts == []
 
 
 def test_the_per_square_metre_line_keeps_its_unit(client, auth_header, web, monkeypatch) -> None:
-    condition = {"kind": "budget", "value": 1500, "unit": "EUR", "per": "sqm", "text": "до 1 500 евро на кв.м", "relaxed": False}
-    Script(client.app.state.llm, monkeypatch, "Цената е 1 600 €/кв.м.", logic=logic(condition, violations=[{"condition": "до 1 500 евро на кв.м", "answer_text": "1 600 €/кв.м", "value": 1600}]))
+    Script(client.app.state.llm, monkeypatch, "Цената е 1 600 €/кв.м.", logic=EVERYTHING)
     reply = ask(client, auth_header, "Търся до 1 500 евро на кв.м")["reply"]
     assert reply.endswith("**Проверка на логиката:**\n- 1 600 €/кв.м е над посочения бюджет (до 1 500 евро на кв.м)")
 
 
-def test_a_rent_budget_never_judges_a_sale_price(client, auth_header, web, monkeypatch) -> None:
-    condition = {"kind": "budget", "value": 500, "unit": "EUR", "per": "total", "text": "наем до 500 евро", "relaxed": False}
-    answer = "Наемът е 480 €, а подобен се продава за 85 000 €."
-    Script(client.app.state.llm, monkeypatch, answer, logic=logic(condition, violations=[{"condition": "наем до 500 евро", "answer_text": "85 000 €", "value": 85000}]))
-    assert ask(client, auth_header, "Търся наем до 500 евро")["reply"] == answer
-
-
-def test_the_same_deadline_label_twice_is_a_contradiction_the_code_confirms(client, auth_header, web, monkeypatch) -> None:
+def test_the_same_deadline_label_twice_is_a_contradiction(client, auth_header, web, monkeypatch) -> None:
     answer = "Срокът за нанасяне е 15 март, срокът за нанасяне е 1 април."
-    Script(client.app.state.llm, monkeypatch, answer, logic=logic(contradictions=[{"quantity": "срокът за нанасяне", "values": ["15 март", "1 април"], "same_item": True}]))
+    Script(client.app.state.llm, monkeypatch, answer, logic=EVERYTHING)
     reply = ask(client, auth_header, "Обобщи сроковете.")["reply"]
     assert reply == answer + "\n\n**Проверка на логиката:**\n- срокът за нанасяне се среща два пъти с различни стойности: 15 март и 1 април"
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("Искам апартамент с гараж или паркомясто", "Няма гараж, но има паркомясто."),
+        ("Искам тристаен или двустаен до 80 000 евро", "Имам двустаен за 60 000 €."),
+        ("Искам да продам не под 80 000 евро", "Можем да пуснем обявата на 86 000 €."),
+        ("Не искам с гараж", "Няма гараж, точно както искате."),
+        ("Търся до 70 000 евро", "Първият е 65 000 €, вторият е 74 000 € и е малко над бюджета Ви."),
+        ("Каква е цената?", "Без ДДС цената е 100 000 €. С ДДС цената е 120 000 €."),
+        ("Търся до 80 000 евро", "Собственикът свали цената от 85 000 € на 79 000 €."),
+    ],
+)
+def test_no_false_warning_even_from_a_model_that_confirms_everything(client, auth_header, web, monkeypatch, question: str, answer: str) -> None:
+    script = Script(client.app.state.llm, monkeypatch, answer, logic=EVERYTHING)
+    assert ask(client, auth_header, question)["reply"] == answer and script.logic_prompts == []
 
 
 def test_the_input_data_of_a_routine_states_no_condition(client, monkeypatch) -> None:
@@ -608,17 +597,13 @@ def test_the_input_data_of_a_routine_states_no_condition(client, monkeypatch) ->
     assert reply == "Двустаен за 85 000 €, няма гараж." and script.logic_prompts == []
 
 
+DEEP_QUESTION = "Търся апартамент до 80 000 евро с гараж."
+DRAFT = "Чернова: двустаен за 85 000 €, няма гараж."
+
+
 def test_deep_reflection_sees_the_logical_problems_of_the_draft(client, auth_header, web, monkeypatch) -> None:
-    found = logic(
-        BUDGET_80K,
-        {"kind": "feature", "value": "гараж", "text": "с гараж", "relaxed": False},
-        violations=[
-            {"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000},
-            {"condition": "с гараж", "answer_text": "няма гараж", "value": None},
-        ],
-    )
-    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", "Тристаен за 78 000 € с гараж.", logic=found)
-    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep", include_reasoning=True)
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", DRAFT, "Тристаен за 78 000 € с гараж.", logic=EVERYTHING)
+    body = ask(client, auth_header, DEEP_QUESTION, depth="deep", include_reasoning=True)
     assert body["reply"] == "Тристаен за 78 000 € с гараж."
     reflect = script.prompts[-1]
     assert reflect[-1]["content"].startswith("REFLECT:")
@@ -630,25 +615,30 @@ def test_deep_reflection_sees_the_logical_problems_of_the_draft(client, auth_hea
     assert len(script.logic_prompts) == 1
 
 
+@pytest.mark.parametrize(
+    "final",
+    [
+        "Двустайният за 85 000 € е над бюджета Ви, затова предлагам друг за 78 000 € с гараж.",
+        "Предлагам имот за 78 000 € с гараж. Банката отпуска кредит до 85 000 €.",
+        "Вместо двустаен Ви предлагам тристаен за 79 000 € с гараж.",
+    ],
+)
+def test_a_final_reply_that_fixed_the_draft_carries_no_warning(client, auth_header, web, monkeypatch, final: str) -> None:
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", final, logic=EVERYTHING)
+    assert ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep")["reply"] == final
+    assert len(script.logic_prompts) == 1
+
+
 def test_deep_problems_the_model_ignored_reach_the_person_without_another_call(client, auth_header, web, monkeypatch) -> None:
-    found = logic(
-        BUDGET_80K,
-        {"kind": "feature", "value": "гараж", "text": "с гараж", "relaxed": False},
-        violations=[
-            {"condition": "до 80 000 евро", "answer_text": "85 000 €", "value": 85000},
-            {"condition": "с гараж", "answer_text": "няма гараж", "value": None},
-        ],
-    )
-    final = "Двустаен за 85 000 €, за съжаление няма гараж."
-    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", final, logic=found)
-    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep", include_reasoning=True)
+    final = "Двустаен за 85 000 €, няма гараж."
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", DRAFT, final, logic=EVERYTHING)
+    body = ask(client, auth_header, DEEP_QUESTION, depth="deep", include_reasoning=True)
     assert body["reply"] == final + (
-        "\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)"
-        "\n- в отговора няма гараж, а това е задължително условие (с гараж)"
+        "\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)\n- имотът няма гараж, а условието е с гараж"
     )
     # Финалът, който поправи само едното, носи само другото; и пак без второ извикване на модела.
     assert len(script.logic_prompts) == 1
-    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", "Чернова: двустаен за 85 000 €, няма гараж.", "Двустаен за 85 000 € с гараж.", logic=found)
-    body = ask(client, auth_header, "Търся тристаен апартамент до 80 000 евро с гараж.", depth="deep")
+    script = Script(client.app.state.llm, monkeypatch, "План: първо офертите.", DRAFT, "Двустаен за 85 000 € с гараж.", logic=EVERYTHING)
+    body = ask(client, auth_header, DEEP_QUESTION, depth="deep")
     assert body["reply"] == "Двустаен за 85 000 € с гараж.\n\n**Проверка на логиката:**\n- 85 000 € е над посочения бюджет (до 80 000 евро)"
     assert len(script.logic_prompts) == 1
