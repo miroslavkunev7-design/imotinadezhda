@@ -536,6 +536,45 @@ test("n8n_inbox: off or 401/403 from the old webhook is a quiet empty list, not 
   assert.strictEqual(ok.status, 200); assert.strictEqual(ok.body.items[0].text, "готово");
 });
 
+test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep interactive markup", () => {
+  const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+  const src = fs.readFileSync(path.join(__dirname, "..", "mobile", "ash.js"), "utf8");
+  const el = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }, setAttribute() {}, appendChild() {}, querySelector() { return null; }, querySelectorAll() { return []; }, addEventListener() {}, remove() {} });
+  const sandbox = {
+    console, setTimeout, clearTimeout, Promise, URL, TextDecoder, AbortController,
+    MutationObserver: class { observe() {} disconnect() {} },
+    fetch: async () => ({ ok: true, json: async () => ({}) }),
+    sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    localStorage: { store: {}, getItem(k) { return this.store[k] || null; }, setItem(k, v) { this.store[k] = String(v); }, removeItem(k) { delete this.store[k]; } },
+    navigator: { clipboard: { writeText: async () => {} }, userAgent: "node" },
+    location: { pathname: "/mobile/crm/crm-nachalo.html", search: "", hash: "", href: "https://imotinadezhda.bg/mobile/crm/crm-nachalo.html" },
+    document: { readyState: "complete", visibilityState: "visible", documentElement: { classList: { contains() { return false; } } }, head: { appendChild() {}, append() {} }, body: { appendChild() {} }, createElement: el, querySelector() { return null; }, addEventListener() {} },
+    addEventListener() {}, innerWidth: 390
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.top = sandbox; sandbox.NDAshNoWidget = true; sandbox.globalThis = sandbox;
+  vm.createContext(sandbox); vm.runInContext(src, sandbox, { filename: "mobile/ash.js" });
+  const render = sandbox.NDAsh.renderUiBlocks;
+  const gold = render([{ type: "graphic_card", id: "gold-1", variant: "kpi", label: "Доходност", value: "12%", theme: { preset: "gold" } }]);
+  assert.match(gold, /--gc-accent:#d4af37/); assert.match(gold, /data-gc-preset="gold"/); assert.match(gold, /data-gc-theme-toggle/);
+  assert.match(gold, /data-gc-accent-pick/); assert.match(gold, /data-gc-preset="emerald"/);
+  const injected = render([{ type: "graphic_card", id: "xss-theme", variant: "kpi", value: "1", theme: { preset: "ocean", accent: "#06b6d4;background:url(javascript:alert(1))", bg: "red", text: "white", muted: "#abcd", border: "#11223344" } }]);
+  assert.match(injected, /--gc-accent:#06b6d4/); assert.doesNotMatch(injected, /javascript:|url\(|#11223344|#abcd/);
+  assert.match(injected, /--gc-bg:#071018/); assert.match(injected, /--gc-text:#e0f2fe/);
+  const light = render([{ type: "graphic_card", id: "lite", colors: { mode: "light", accent: "#2563eb" }, sections: [{ type: "header", title: "Светла" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
+  assert.match(light, /data-gc-mode="light"/); assert.match(light, /--gc-bg:#f8fafc/); assert.match(light, /--gc-accent:#2563eb/);
+  assert.match(light, /Добави етап/); assert.match(light, /data-gc-check/);
+  const pair = render([
+    { type: "graphic_card", id: "a", variant: "kpi", value: "1", theme: "crimson" },
+    { type: "graphic_card", id: "b", variant: "kpi", value: "2", theme: { preset: "light-gold", accent: "#b45309" } }
+  ]);
+  assert.match(pair, /data-gc-id="a"[^>]*--gc-accent:#ef4444/);
+  assert.match(pair, /data-gc-id="b"[^>]*--gc-accent:#b45309/);
+  assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
+  assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
+  const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=26gc3/); assert.doesNotMatch(h, /ash\.js\?v=26gc2/); });
+});
+
 test("usage is counted at price 0; the token is in no answer, log or request to anyone but Onyx", async () => {
   assert.strictEqual(require("../packages/ai/pricing.js").costUsd("onyx-7.3", 1e6, 1e6), 0);
   assert.ok(raws.length > 20); assert.ok(!raws.concat(logs).some((s) => s.includes(TOKEN) || s.includes("onyx.example.test")));

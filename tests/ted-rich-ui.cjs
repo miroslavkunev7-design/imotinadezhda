@@ -171,6 +171,24 @@ assert.match(composed, /ted-gc-call warn/);
 assert.match(composed, /4 документа без уточнен брой страници/);
 assert.doesNotMatch(composed, /<script>/);
 assert.match(composed, /&lt;script&gt;/);
+assert.match(composed, /data-gc-theme-toggle/);
+assert.match(composed, /--gc-accent:#22c55e/);
+assert.match(src, /--gc-bg:var\(--gc-bg\)|--gc-bg:#0d0e11/);
+assert.match(src, /gcHex/);
+
+const themed = renderUiBlocks([
+  { type: "graphic_card", id: "gold-card", variant: "kpi", label: "Злато", value: "9%", theme: { preset: "gold", accent: "#d4af37" } },
+  { type: "graphic_card", id: "bad-card", variant: "kpi", value: "1", theme: { preset: "royal", bg: "#fff;background:red", accent: "javascript:alert(1)", text: "#abc" } }
+]);
+assert.match(themed, /data-gc-id="gold-card"/);
+assert.match(themed, /--gc-accent:#d4af37/);
+assert.match(themed, /data-gc-preset="royal"/);
+assert.match(themed, /--gc-text:#abc/);
+assert.doesNotMatch(themed, /background:red|javascript:alert/);
+assert.match(themed, /--gc-bg:#0e0a16/);
+assert.match(src, /--gc-accent/);
+assert.match(src, /data-gc-accent-pick/);
+assert.match(src, /light-emerald/);
 
 const ui = renderUiBlocks([
   { type: "table", columns: ["Град", "Цена"], rows: [["Шумен", "100000"]] },
