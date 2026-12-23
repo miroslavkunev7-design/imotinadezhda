@@ -77,11 +77,6 @@
     root.appendChild(spawn);
     root.appendChild(roomBtn);
     document.body.appendChild(root);
-    var fab = el("button", "", "Агенти");
-    fab.id = "ted-subagents-fab";
-    fab.style.cssText = "position:fixed;right:12px;bottom:24px;z-index:41;border:0;border-radius:999px;padding:8px 12px;background:#7a1226;color:#fff";
-    fab.onclick = function () { root.style.display = root.style.display === "none" ? "block" : "none"; };
-    document.body.appendChild(fab);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
   else mount();

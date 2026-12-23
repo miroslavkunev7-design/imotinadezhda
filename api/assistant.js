@@ -56,6 +56,10 @@ async function siteChatProxy(req, res, b, session) {
       description: clipText(b.description, 400) || undefined,
       system_prompt: clipText(b.system_prompt || b.prompt, 4000) || undefined,
       avatar_color: clipText(b.avatar_color || b.color, 24) || undefined,
+      avatar_shape: clipText(b.avatar_shape || b.shape, 24) || undefined,
+      avatar_icon: clipText(b.avatar_icon || b.avatar, 80) || undefined,
+      avatar: clipText(b.avatar || b.avatar_icon, 80) || undefined,
+      avatar_url: clipText(b.avatar_url, 200) || undefined,
       notifications: typeof b.notifications === "boolean" ? b.notifications : undefined,
       hidden: typeof b.hidden === "boolean" ? b.hidden : undefined,
       linked_ids: Array.isArray(b.linked_ids) ? b.linked_ids.map((x) => clipText(x, 80)).filter(Boolean).slice(0, 40) : undefined,
@@ -65,9 +69,12 @@ async function siteChatProxy(req, res, b, session) {
     payload = { id: clipText(b.id || b.agent_id, 80) };
   } else if (op === "agents_message") {
     payload = {
-      from_id: clipText(b.from_id || b.from, 80),
-      to_id: clipText(b.to_id || b.to || b.agent_id, 80),
+      from_id: clipText(b.from_id || b.from_agent_id || b.from, 80),
+      to_id: clipText(b.to_id || b.to_agent_id || b.to || b.agent_id, 80),
       text: clipText(b.text || b.message, 4000),
+      from_agent_id: clipText(b.from_agent_id || b.from_id || b.from, 80),
+      to_agent_id: clipText(b.to_agent_id || b.to_id || b.to || b.agent_id, 80),
+      message: clipText(b.message || b.text, 4000),
       thread_id: clipText(b.thread_id, 80) || undefined
     };
   }

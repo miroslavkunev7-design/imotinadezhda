@@ -586,7 +586,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const two = render([{ type: "graphic_card", id: "two-tone", theme: { bg: "#5c1022", surface: "#ffffff", text: "#ffffff" }, sections: [{ type: "header", title: "План", subtitle: "Етапи" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
   assert.match(two, /--gc-bg-text:#ffffff/); assert.match(two, /--gc-surface-text:#111827/);
 });
@@ -727,7 +727,9 @@ test("site-chat agents: staff list/create/update/message go to Onyx with the sit
   assert.strictEqual(updated.body.agent.notifications, false);
   const msg = await ask({ action: "agents_message", from_id: "ted", to_id: "dot", text: "Провери огледите." });
   assert.match(msg.body.reply, /Приех задачата/);
-  assert.ok(calls.some((c) => c.path === "/api/site-chat/agents/message" && c.body && c.body.to_id === "dot" && c.h.authorization === "Bearer " + TOKEN));
+  assert.ok(calls.some((c) => c.path === "/api/site-chat/agents/message" && c.body && c.body.to_id === "dot" && c.body.from_agent_id === "ted" && c.body.to_agent_id === "dot" && c.body.message === "Провери огледите." && c.h.authorization === "Bearer " + TOKEN));
+  const msgAlias = await ask({ action: "agents_message", from_agent_id: "ted", to_agent_id: "dot", message: "Провери огледите." });
+  assert.match(msgAlias.body.reply, /Приех задачата/);
   assert.ok(!JSON.stringify(msg.body).includes(TOKEN));
   const gone = await ask({ action: "agents_delete", id: "new-1" });
   assert.strictEqual(gone.body.deleted, "new-1");

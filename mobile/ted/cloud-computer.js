@@ -101,12 +101,6 @@
     root.appendChild(img);
     root.appendChild(btns);
     document.body.appendChild(root);
-    var open = el("button", "", "Компютър");
-    open.id = "ted-cloud-computer-open";
-    open.setAttribute("data-testid", "mobile-cloud-open");
-    open.style.cssText = "position:fixed;left:12px;bottom:24px;z-index:41;border:0;background:#7a1226;color:#fff;border-radius:999px;padding:8px 12px";
-    open.onclick = function () { root.style.display = "block"; refresh(); };
-    document.body.appendChild(open);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
   else mount();

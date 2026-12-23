@@ -191,7 +191,7 @@ export function mountShell(ctx) {
   const { win, token, prefs, savePrefs, closeChat, openDotCall, pickChat, openTedTool, draft } = ctx;
   if (!win) return;
   win._gptCtx = ctx;
-  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); return; }
+  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); return; }
   win.classList.add("nda-gpt", "nda-gpt-ready");
   if (prefs && prefs.theme === "dark") { win.classList.add("nda-gpt-dark"); document.documentElement.classList.add("nda-gpt-dark"); }
   if (!win.querySelector(".nda-side")) {
@@ -210,12 +210,15 @@ export function mountShell(ctx) {
     win.insertBefore(side, win.firstChild);
     const shade = document.createElement("button");
     shade.type = "button"; shade.className = "nda-shade"; shade.setAttribute("aria-label", "Скрий менюто");
-    shade.onclick = () => win.classList.remove("nda-drawer");
+    bindPress(shade, () => {
+      if (Date.now() - (win._drawerAt || 0) < 380) return;
+      win.classList.remove("nda-drawer");
+    });
     win.appendChild(shade);
     side.addEventListener("click", (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const a = b.getAttribute("data-act");
-      if (a === "collapse") { if (innerWidth <= 768) win.classList.toggle("nda-drawer"); else win.classList.toggle("nda-collapsed"); }
+      if (a === "collapse") toggleDrawer(win);
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
       if (a === "plugins") showPage(win, "plugins", token);
       if (a === "settings") showPage(win, "settings", token, prefs, savePrefs);
@@ -230,7 +233,7 @@ export function mountShell(ctx) {
   if (header && !header.querySelector("[data-gpt-menu]")) {
     const menu = document.createElement("button");
     menu.type = "button"; menu.className = "nda-ico"; menu.setAttribute("data-gpt-menu", "1"); menu.setAttribute("aria-label", "Меню"); menu.textContent = "☰";
-    menu.onclick = (e) => { e.preventDefault(); e.stopPropagation(); if (innerWidth <= 768) win.classList.toggle("nda-drawer"); else win.classList.toggle("nda-collapsed"); };
+    bindPress(menu, () => toggleDrawer(win));
     header.insertBefore(menu, header.firstChild);
     const close = header.querySelector(".nda-x");
     if (close) { close.setAttribute("aria-label", "Към CRM"); close.title = "Към CRM"; }
@@ -244,6 +247,39 @@ export function mountShell(ctx) {
   if (list) new MutationObserver(() => paintHome(win)).observe(list, { childList: true });
   new MutationObserver(() => unifyShell(win)).observe(win, { childList: true, attributes: true, attributeFilter: ["hidden"] });
   unifyShell(win);
+  wireMessageChrome(win);
+  hideLegacyPills();
+}
+
+function hideLegacyPills() {
+  document.querySelectorAll("#ted-cloud-computer-open, #ted-subagents-fab, [data-testid='mobile-bridge-open'], [data-testid='mobile-cloud-open']").forEach((el) => {
+    el.hidden = true;
+    el.setAttribute("aria-hidden", "true");
+    el.style.setProperty("display", "none", "important");
+  });
+}
+
+function toggleDrawer(win) {
+  if (innerWidth <= 768) {
+    win.classList.toggle("nda-drawer");
+    if (win.classList.contains("nda-drawer")) win._drawerAt = Date.now();
+  } else win.classList.toggle("nda-collapsed");
+}
+
+function bindPress(el, fn) {
+  if (!el || el._gptPress) return;
+  el._gptPress = true;
+  let last = 0;
+  const run = (e) => {
+    if (e && e.type === "pointerup" && e.button && e.button !== 0) return;
+    const now = Date.now();
+    if (now - last < 420) return;
+    last = now;
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    fn(e);
+  };
+  el.addEventListener("pointerup", run);
+  el.addEventListener("click", run);
 }
 
 function paintHome(win) {
@@ -385,19 +421,106 @@ export function attachPlusMenu(win, token, pickChat) {
   }, true);
 }
 
-const SEED_AGENTS = [
-  { id: "dot", name: "Dot", description: "Личният агент на екипа", last_message: "Готов съм да поема задача.", avatar_color: "yellow", updated_at: Date.now() - 60000, hidden: false, notifications: true, linked_ids: ["ted", "onyx"] },
-  { id: "ted", name: "Тед", description: "CRM асистент на Имоти Надежда", last_message: "Мога да търся клиенти, имоти и огледи.", avatar_color: "orange", updated_at: Date.now() - 180000, hidden: false, notifications: true, linked_ids: ["dot", "onyx"] },
-  { id: "onyx", name: "Onyx 7.3", description: "Нашият модел на нашия сървър", last_message: "Basic · Pro · Ultra · UltraCode", avatar_color: "purple", updated_at: Date.now() - 420000, hidden: false, notifications: true, linked_ids: ["dot", "ted"] },
-  { id: "n8n-groq", name: "n8n Groq", description: "Агент в n8n", last_message: "Чакам задача от друг агент.", avatar_color: "green", updated_at: Date.now() - 86400000, hidden: true, notifications: false, linked_ids: ["ted"] },
-  { id: "n8n-claude", name: "n8n Claude", description: "Агент в n8n", last_message: "Скрит чат.", avatar_color: "pink", updated_at: Date.now() - 172800000, hidden: true, notifications: false, linked_ids: ["dot"] }
+const FALLBACK_AGENTS = [
+  { id: "dot", name: "Dot", description: "Личният агент на екипа", last_message: "Готов съм да поема задача.", avatar_color: "yellow", avatar_shape: "star", updated_at: Date.now() - 60000, hidden: false, notifications: true, linked_ids: ["ted", "onyx"] },
+  { id: "ted", name: "Тед", description: "CRM асистент на Имоти Надежда", last_message: "Мога да търся клиенти, имоти и огледи.", avatar_color: "orange", avatar_shape: "cloud", updated_at: Date.now() - 180000, hidden: false, notifications: true, linked_ids: ["dot", "onyx"] },
+  { id: "onyx", name: "Onyx 7.3", description: "Нашият модел на нашия сървър", last_message: "Basic · Pro · Ultra · UltraCode", avatar_color: "purple", avatar_shape: "drop", updated_at: Date.now() - 420000, hidden: false, notifications: true, linked_ids: ["dot", "ted"] },
+  { id: "n8n-groq", name: "n8n Groq", description: "Агент в n8n", last_message: "Чакам задача от друг агент.", avatar_color: "green", avatar_shape: "gem", updated_at: Date.now() - 86400000, hidden: true, notifications: false, linked_ids: ["ted"] },
+  { id: "n8n-claude", name: "n8n Claude", description: "Агент в n8n", last_message: "Скрит чат.", avatar_color: "pink", avatar_shape: "pill", updated_at: Date.now() - 172800000, hidden: true, notifications: false, linked_ids: ["dot"] }
 ];
-const BLOB_COLORS = { yellow: "#F5C542", orange: "#F08A24", pink: "#F472B6", purple: "#A78BFA", green: "#34D399" };
+const SEED_AGENTS = FALLBACK_AGENTS;
+const BLOB_COLORS = { yellow: "#FACC15", orange: "#F97316", pink: "#EC4899", purple: "#8B5CF6", green: "#10B981", blue: "#3B82F6", magenta: "#F43F5E" };
+const BLOB_SHAPES = ["star", "cloud", "pill", "drop", "flower", "gem"];
+const SHAPE_BY_COLOR = { yellow: "star", orange: "cloud", pink: "pill", purple: "drop", magenta: "flower", green: "gem", blue: "gem" };
+const BLOB_PATHS = {
+  star: "M32 6c3 0 5 6 7 11 5-2 12-4 14-1s-2 9-6 13c5 3 10 8 8 12s-10 2-15 0c-1 6-3 13-8 13s-7-7-8-13c-5 2-13 3-15 0s3-9 8-12c-4-4-8-10-6-13s9-1 14 1c2-5 4-11 7-11Z",
+  cloud: "M18 40c-6 0-10-4-10-9 0-5 4-8 8-8 1-7 7-12 14-12 6 0 11 3 13 8 6 0 11 4 11 10 0 6-5 11-12 11H18Z",
+  pill: "M18 40c-6-6-6-16 0-22l16-12c6-6 16-6 22 0s6 16 0 22L40 40c-6 6-16 6-22 0Z",
+  drop: "M32 6c10 14 18 22 18 32 0 10-8 18-18 18S14 48 14 38C14 28 22 20 32 6Z",
+  flower: "M32 10c4 0 7 4 8 8 4-3 9-4 12-1s1 8-2 12c5 1 9 4 9 8s-4 7-9 8c3 4 4 9 1 12s-8 1-12-2c-1 4-4 8-8 8s-7-4-8-8c-4 3-9 4-12 1s-1-8 2-12c-5-1-9-4-9-8s4-7 9-8c-3-4-4-9-1-12s8-1 12 2c1-4 4-8 8-8Z",
+  gem: "M20 12h24c6 0 10 4 10 10v20c0 6-4 10-10 10H20c-6 0-10-4-10-10V22c0-6 4-10 10-10Z"
+};
 
-function blobSvg(color, size) {
-  const fill = BLOB_COLORS[color] || BLOB_COLORS.yellow;
+function resolveColor(raw) {
+  const v = String(raw || "").trim();
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) {
+    if (v.length === 4) return ("#" + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]).toUpperCase();
+    return v.toUpperCase();
+  }
+  const key = v.toLowerCase();
+  return BLOB_COLORS[key] || BLOB_COLORS.yellow;
+}
+function resolveShape(raw, color) {
+  const s = String(raw || "").toLowerCase();
+  if (BLOB_SHAPES.includes(s)) return s;
+  const named = String(color || "").toLowerCase();
+  if (SHAPE_BY_COLOR[named]) return SHAPE_BY_COLOR[named];
+  const hex = resolveColor(color).toUpperCase();
+  const hit = Object.keys(BLOB_COLORS).find((k) => BLOB_COLORS[k] === hex);
+  return (hit && SHAPE_BY_COLOR[hit]) || "star";
+}
+function isHiddenFlag(v) {
+  return v === true || v === 1 || v === "1" || String(v).toLowerCase() === "true";
+}
+
+function blobSvg(color, size, shape) {
+  const fill = resolveColor(color);
+  const kind = resolveShape(shape, color);
   const s = size || 44;
-  return '<svg class="nda-blob" viewBox="0 0 64 64" width="' + s + '" height="' + s + '" aria-hidden="true"><path d="M12 34c0-14 9-24 22-24 12 0 20 8 20 20 0 13-8 22-21 22S12 46 12 34Z" fill="' + fill + '"/><ellipse cx="24" cy="30" rx="3.1" ry="4.2" fill="#1a1a1a"/><ellipse cx="40" cy="30" rx="3.1" ry="4.2" fill="#1a1a1a"/></svg>';
+  return '<svg class="nda-blob" data-shape="' + kind + '" viewBox="0 0 64 64" width="' + s + '" height="' + s + '" aria-hidden="true"><path d="' + BLOB_PATHS[kind] + '" fill="' + fill + '"/><ellipse cx="24" cy="28" rx="2.4" ry="1.3" fill="#fff" opacity=".55"/><ellipse cx="25" cy="30" rx="3.1" ry="4.2" fill="#1a1a1a" transform="rotate(-12 25 30)"/><ellipse cx="40" cy="30" rx="3.1" ry="4.2" fill="#1a1a1a" transform="rotate(10 40 30)"/></svg>';
+}
+
+const MASCOTS = [
+  "dot-01-fox.webp", "dot-02-owl.webp", "dot-03-panther.webp", "dot-04-wolf.webp", "dot-05-dragon.webp",
+  "dot-06-bear.webp", "dot-07-eagle.webp", "dot-08-chameleon.webp", "dot-09-otter.webp", "dot-10-lion.webp",
+  "dot-11-hedgehog.webp", "dot-12-octopus.webp", "dot-13-rabbit.webp", "dot-14-penguin.webp", "dot-15-deer.webp",
+  "dot-16-jelly.webp", "dot-17-squirrel.webp", "dot-18-elephant.webp", "dot-19-husky.webp", "dot-20-turtle.webp",
+  "dot-21-cat.webp", "dot-22-red-panda.webp", "dot-23-koala.webp", "dot-24-whale.webp", "dot-25-lynx.webp"
+];
+const MASCOT_DEFAULTS = {
+  "onyx-7-3": "dot-03-panther.webp", onyx: "dot-03-panther.webp", "onyx 7.3": "dot-03-panther.webp",
+  "imoti-nadezhda": "dot-10-lion.webp", imoti: "dot-10-lion.webp", "имоти надежда": "dot-10-lion.webp",
+  "legal-auto": "dot-02-owl.webp", legal: "dot-02-owl.webp", "правен и авто експерт": "dot-02-owl.webp",
+  translator: "dot-08-chameleon.webp", translate: "dot-08-chameleon.webp", "преводач": "dot-08-chameleon.webp",
+  "code-sites": "dot-04-wolf.webp", code: "dot-04-wolf.webp", "код и сайтове": "dot-04-wolf.webp"
+};
+const MASCOT_CYCLE = MASCOTS.filter((f) => !["dot-03-panther.webp", "dot-10-lion.webp", "dot-02-owl.webp", "dot-08-chameleon.webp", "dot-04-wolf.webp"].includes(f));
+
+function mascotFile(agent) {
+  const raw = String((agent && (agent.avatar_icon || agent.avatar || agent.avatar_url)) || "").trim();
+  const file = raw.split("/").pop();
+  if (MASCOTS.includes(file)) return file;
+  const slug = raw.replace(/^dot-/, "").replace(/\.webp$/i, "");
+  const bySlug = MASCOTS.find((f) => f === "dot-" + slug + ".webp" || f.includes(slug));
+  if (raw && bySlug) return bySlug;
+  const id = String((agent && agent.id) || "").toLowerCase();
+  const name = String((agent && agent.name) || "").toLowerCase();
+  if (MASCOT_DEFAULTS[id]) return MASCOT_DEFAULTS[id];
+  if (MASCOT_DEFAULTS[name]) return MASCOT_DEFAULTS[name];
+  let n = 0;
+  for (let i = 0; i < id.length; i++) n = (n + id.charCodeAt(i) * (i + 1)) % MASCOT_CYCLE.length;
+  return MASCOT_CYCLE[n] || MASCOTS[0];
+}
+function mascotHtml(agent, size) {
+  const file = mascotFile(agent);
+  const s = size || 44;
+  const alt = (agent && agent.name) || "Dot";
+  return '<span class="nda-mascot-frame" style="width:' + s + "px;height:" + s + 'px"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt="' + escapeHtml(alt) + '" width="' + s + '" height="' + s + '"></span>';
+}
+function mascotPicker(selected) {
+  const cur = mascotFile({ avatar_icon: selected });
+  return '<input type="hidden" name="avatar_icon" value="' + escapeHtml(cur) + '"><div class="nda-mascot-grid" role="listbox" aria-label="Избери аватар">' +
+    MASCOTS.map((file) => '<button type="button" class="nda-mascot-pick' + (file === cur ? " on" : "") + '" data-mascot="' + file + '" aria-label="' + file + '"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt=""></button>').join("") +
+    "</div>";
+}
+function bindMascotPicker(form) {
+  const hidden = form.querySelector("[name=avatar_icon]");
+  form.querySelectorAll("[data-mascot]").forEach((b) => {
+    b.onclick = () => {
+      hidden.value = b.getAttribute("data-mascot");
+      form.querySelectorAll("[data-mascot]").forEach((x) => x.classList.toggle("on", x === b));
+    };
+  });
 }
 
 function stamp(at) {
@@ -413,9 +536,12 @@ function normalizeAgent(a) {
     name: a.name || a.title || "Агент",
     description: a.description || a.subtitle || "",
     last_message: a.last_message || a.preview || a.last || "",
-    avatar_color: BLOB_COLORS[color] ? color : "yellow",
+    avatar_color: resolveColor(color),
+    avatar_shape: resolveShape(a.avatar_shape || a.shape, color),
+    avatar_icon: mascotFile(a),
+    avatar: mascotFile(a),
     updated_at: a.updated_at || a.at || Date.now(),
-    hidden: !!a.hidden,
+    hidden: isHiddenFlag(a.hidden),
     notifications: a.notifications !== false,
     system_prompt: a.system_prompt || a.prompt || "",
     linked_ids: Array.isArray(a.linked_ids) ? a.linked_ids : [],
@@ -423,13 +549,18 @@ function normalizeAgent(a) {
   };
 }
 
+function agentRows(j) {
+  const rows = (j && (j.agents || j.items || (Array.isArray(j.data) ? j.data : null))) || [];
+  if (j && j.ok !== false && Array.isArray(rows) && rows.length) return rows.map(normalizeAgent).filter((a) => a.id);
+  return null;
+}
+
 export async function loadAgents(token) {
   try {
-    const j = await apiGet(token, "agents_list").catch(() => null) || await api(token, { action: "agents_list" });
-    const rows = (j && (j.agents || j.items || j.data)) || [];
-    if (j && j.ok !== false && Array.isArray(rows) && rows.length) return rows.map(normalizeAgent).filter((a) => a.id);
+    const live = agentRows(await apiGet(token, "agents_list").catch(() => null)) || agentRows(await api(token, { action: "agents_list" }).catch(() => null));
+    if (live) return live;
   } catch (e) {}
-  return SEED_AGENTS.map(normalizeAgent);
+  return FALLBACK_AGENTS.map(normalizeAgent);
 }
 
 function pageRoot(win) {
@@ -448,13 +579,13 @@ function showDotHub(win, token, ctx) {
     '<div class="nda-dot-hidden-list" data-hidden-list hidden></div>' +
     '<label class="nda-dot-search"><input type="search" placeholder="Търси агенти..." aria-label="Търси агенти"></label></div>';
   const list = page.querySelector("[data-list]"), hiddenBtn = page.querySelector("[data-hidden]"), hiddenList = page.querySelector("[data-hidden-list]"), q = page.querySelector("input");
-  let agents = SEED_AGENTS.map(normalizeAgent), showHidden = false;
+  let agents = FALLBACK_AGENTS.map(normalizeAgent), showHidden = false;
   function paint() {
     const term = (q.value || "").toLowerCase();
     const vis = agents.filter((a) => !a.hidden && (!term || (a.name + " " + a.last_message).toLowerCase().includes(term)));
     const hid = agents.filter((a) => a.hidden && (!term || (a.name + " " + a.last_message).toLowerCase().includes(term)));
     hiddenBtn.querySelector("b").textContent = String(hid.length);
-    const row = (a) => '<button type="button" class="nda-dot-row" data-id="' + escapeHtml(a.id) + '">' + blobSvg(a.avatar_color, 48) +
+    const row = (a) => '<button type="button" class="nda-dot-row" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 48) +
       '<span class="nda-dot-meta"><b>' + escapeHtml(a.name) + "</b><small>" + escapeHtml(a.last_message || a.description || "") + "</small></span>" +
       '<time>' + escapeHtml(stamp(a.updated_at)) + "</time>" +
       '<span class="nda-dot-info" data-info="' + escapeHtml(a.id) + '" title="Профил">i</span></button>';
@@ -486,16 +617,18 @@ function openCreateAgent(win, token, onDone) {
   if (!box) { box = document.createElement("div"); box.className = "nda-modal"; box.setAttribute("data-ted-modal", "1"); win.appendChild(box); }
   box.hidden = false;
   box.innerHTML = '<form class="nda-card"><h3>Създай нов агент</h3><label>Име</label><input name="name" maxlength="80" required>' +
-    '<label>Описание</label><input name="description" maxlength="400"><label>Цвят</label><select name="avatar_color"><option>yellow</option><option>orange</option><option>pink</option><option>purple</option><option>green</option></select>' +
+    '<label>Описание</label><input name="description" maxlength="400"><label>Аватар</label>' + mascotPicker(MASCOT_CYCLE[0]) +
+    '<label>Цвят</label><select name="avatar_color"><option>yellow</option><option>orange</option><option>pink</option><option>purple</option><option>green</option><option>blue</option><option>magenta</option></select>' +
     '<label>Системен промпт</label><textarea name="system_prompt" rows="3"></textarea><p class="nda-st"></p>' +
     '<button type="submit" class="go">Създай</button><button type="button" class="go" data-close style="background:#efefef;color:#0d0d0d;margin-top:8px">Затвори</button></form>';
   box.querySelector("[data-close]").onclick = () => { box.hidden = true; };
   box.onclick = (e) => { if (e.target === box) box.hidden = true; };
+  bindMascotPicker(box.querySelector("form"));
   box.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target, st = f.querySelector(".nda-st");
     st.textContent = "Създаване…";
-    const body = { action: "agents_create", name: f.name.value, description: f.description.value, avatar_color: f.avatar_color.value, system_prompt: f.system_prompt.value };
+    const body = { action: "agents_create", name: f.name.value, description: f.description.value, avatar_color: f.avatar_color.value, avatar_icon: f.avatar_icon.value, avatar: f.avatar_icon.value, system_prompt: f.system_prompt.value };
     const j = await api(token, body);
     if (!j || (j.ok === false && !j.fallback)) { st.textContent = (j && j.error) || "Неуспешно създаване."; return; }
     box.hidden = true; if (onDone) onDone(j.agent || body);
@@ -507,10 +640,10 @@ function showAgentProfile(win, token, agent, agents, ctx) {
   const page = pageRoot(win);
   const others = (agents || []).filter((a) => a.id !== agent.id);
   page.innerHTML = '<div class="nda-bot"><header class="nda-bot-top"><button type="button" class="nda-ico" data-back aria-label="Назад">‹</button><button type="button" class="nda-ico" data-share aria-label="Сподели">↗</button><button type="button" class="nda-ico" data-more aria-label="Още">…</button></header>' +
-    '<div class="nda-bot-hero">' + blobSvg(agent.avatar_color, 88) + "<h2>" + escapeHtml(agent.name) + '</h2><button type="button" class="nda-editpill" data-edit>Редактирай</button></div>' +
+    '<div class="nda-bot-hero">' + mascotHtml(agent, 88) + "<h2>" + escapeHtml(agent.name) + '</h2><button type="button" class="nda-editpill" data-edit>Редактирай</button></div>' +
     '<section class="nda-bot-card"><button type="button" data-row="coding"><span>Coding</span><small>0 working &gt;</small></button><button type="button" data-row="library"><span>Library</span><small>&gt;</small></button><button type="button" data-row="computer"><span>Computer</span><small>Active &gt;</small></button></section>' +
     '<section class="nda-bot-card"><h3>Свързани агенти</h3><label class="nda-bot-toggle"><span>Всички агенти са свързани</span><input type="checkbox" data-linkall ' + (agent.link_all ? "checked" : "") + "></label>" +
-    '<div class="nda-bot-chips">' + others.map((a) => '<button type="button" class="nda-chip" data-peer="' + escapeHtml(a.id) + '">' + blobSvg(a.avatar_color, 22) + escapeHtml(a.name) + "</button>").join("") + "</div>" +
+    '<div class="nda-bot-chips">' + others.map((a) => '<button type="button" class="nda-chip" data-peer="' + escapeHtml(a.id) + '">' + mascotHtml(a, 22) + escapeHtml(a.name) + "</button>").join("") + "</div>" +
     '<button type="button" class="nda-sendpeer" data-sendpeer>Изпрати задача към друг агент</button></section>' +
     '<section class="nda-bot-card"><h3>Настройки на бота</h3><button type="button" data-row="channels"><span>Канали / Slack</span><small>&gt;</small></button><button type="button" data-row="routines"><span>Рутини</span><small>0 on &gt;</small></button><button type="button" data-row="skills"><span>Умения (Skills)</span><small>&gt;</small></button>' +
     '<label class="nda-bot-toggle"><span>Известия</span><input type="checkbox" data-notify ' + (agent.notifications ? "checked" : "") + "></label></section></div>";
@@ -537,15 +670,17 @@ function openEditAgent(win, token, agent, onDone) {
   box.hidden = false;
   box.innerHTML = '<form class="nda-card"><h3>Редактирай агент</h3><label>Име</label><input name="name" maxlength="80" value="' + escapeHtml(agent.name) + '">' +
     '<label>Описание</label><input name="description" maxlength="400" value="' + escapeHtml(agent.description || "") + '">' +
-    '<label>Цвят</label><select name="avatar_color">' + Object.keys(BLOB_COLORS).map((c) => '<option' + (c === agent.avatar_color ? " selected" : "") + ">" + c + "</option>").join("") + "</select>" +
+    '<label>Аватар</label>' + mascotPicker(agent.avatar_icon || agent.avatar) +
+    '<label>Цвят</label><select name="avatar_color">' + Object.keys(BLOB_COLORS).map((c) => '<option' + (resolveColor(c) === resolveColor(agent.avatar_color) ? " selected" : "") + ">" + c + "</option>").join("") + "</select>" +
     '<label>Системен промпт</label><textarea name="system_prompt" rows="4">' + escapeHtml(agent.system_prompt || "") + "</textarea><p class=\"nda-st\"></p>" +
     '<button type="submit" class="go">Запази</button><button type="button" class="go" data-close style="background:#efefef;color:#0d0d0d;margin-top:8px">Затвори</button></form>';
   box.querySelector("[data-close]").onclick = () => { box.hidden = true; };
+  bindMascotPicker(box.querySelector("form"));
   box.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    agent.name = f.name.value; agent.description = f.description.value; agent.avatar_color = f.avatar_color.value; agent.system_prompt = f.system_prompt.value;
-    await api(token, { action: "agents_update", id: agent.id, name: agent.name, description: agent.description, avatar_color: agent.avatar_color, system_prompt: agent.system_prompt });
+    agent.name = f.name.value; agent.description = f.description.value; agent.avatar_color = resolveColor(f.avatar_color.value); agent.avatar_icon = f.avatar_icon.value; agent.avatar = f.avatar_icon.value; agent.system_prompt = f.system_prompt.value;
+    await api(token, { action: "agents_update", id: agent.id, name: agent.name, description: agent.description, avatar_color: agent.avatar_color, avatar_icon: agent.avatar_icon, avatar: agent.avatar_icon, system_prompt: agent.system_prompt });
     box.hidden = true; if (onDone) onDone();
   };
 }
@@ -565,7 +700,7 @@ function openAgentMessage(win, token, from, others, preset) {
     const to = others.find((a) => a.id === f.to.value), text = String(f.text.value || "").trim();
     if (!to || !text) { st.textContent = "Изберете агент и напишете задача."; return; }
     st.textContent = "Изпращане към " + to.name + "…";
-    const j = await api(token, { action: "agents_message", from_id: from.id, to_id: to.id, text });
+    const j = await api(token, { action: "agents_message", from_id: from.id, to_id: to.id, text, from_agent_id: from.id, to_agent_id: to.id, message: text });
     const reply = (j && (j.reply || j.text || (j.message && j.message.text))) || (j && j.fallback ? to.name + " получи задачата локално (Onyx офлайн)." : "");
     if (!reply && j && j.ok === false) { st.textContent = j.error || "Съобщението не мина."; return; }
     paintAgentExchange(win, from, to, text, reply || "Готово.");
@@ -588,7 +723,7 @@ function wireMentions(win, token) {
   const foot = win.querySelector(".nda-foot");
   if (!foot || foot._mentions) return;
   foot._mentions = true;
-  let pop = null, agents = SEED_AGENTS.map(normalizeAgent);
+  let pop = null, agents = FALLBACK_AGENTS.map(normalizeAgent);
   loadAgents(token).then((rows) => { agents = rows; });
   const close = () => { if (pop) { pop.remove(); pop = null; } };
   foot.addEventListener("input", (e) => {
@@ -599,7 +734,7 @@ function wireMentions(win, token) {
     const hits = agents.filter((a) => !term || a.name.toLowerCase().includes(term) || a.id.toLowerCase().includes(term)).slice(0, 6);
     if (!hits.length) { close(); return; }
     if (!pop) { pop = document.createElement("div"); pop.className = "nda-mention"; (ta.closest(".nda-c") || foot).appendChild(pop); }
-    pop.innerHTML = hits.map((a) => '<button type="button" data-id="' + escapeHtml(a.id) + '">' + blobSvg(a.avatar_color, 22) + escapeHtml(a.name) + "</button>").join("");
+    pop.innerHTML = hits.map((a) => '<button type="button" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 22) + escapeHtml(a.name) + "</button>").join("");
     pop.onclick = (ev) => {
       const b = ev.target.closest("[data-id]"); if (!b) return;
       const agent = agents.find((x) => x.id === b.getAttribute("data-id"));
@@ -616,12 +751,42 @@ function wireMentions(win, token) {
     if (!to) return;
     e.preventDefault(); e.stopPropagation();
     const from = win._activeAgent || agents.find((a) => a.id === "ted") || { id: "ted", name: "Тед" };
-    const j = await api(token, { action: "agents_message", from_id: from.id, to_id: to.id, text: m[2] });
+    const j = await api(token, { action: "agents_message", from_id: from.id, to_id: to.id, text: m[2], from_agent_id: from.id, to_agent_id: to.id, message: m[2] });
     const reply = (j && (j.reply || j.text)) || (j && j.fallback ? to.name + " получи задачата локално (Onyx офлайн)." : ((j && j.error) || "Няма отговор."));
     paintAgentExchange(win, from, to, m[2], reply);
     ta.value = ""; ta.dispatchEvent(new Event("input"));
   }, true);
   foot.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
+  });
+}
+
+function wireMessageChrome(win) {
+  const list = win.querySelector(".nda-list");
+  if (!list || list._gptChrome) return;
+  list._gptChrome = true;
+  const paint = () => {
+    list.querySelectorAll(".nda-m").forEach((msg) => {
+      if (msg.querySelector(".nda-reacts")) return;
+      const bar = document.createElement("div");
+      bar.className = "nda-reacts";
+      bar.innerHTML = '<button type="button" data-react="copy" aria-label="Копирай">Копирай</button><button type="button" data-react="up" aria-label="Харесва ми">👍</button><button type="button" data-react="down" aria-label="Не ми харесва">👎</button>';
+      msg.appendChild(bar);
+    });
+  };
+  paint();
+  new MutationObserver(paint).observe(list, { childList: true });
+  list.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-react]"); if (!b) return;
+    const msg = b.closest(".nda-m"); if (!msg) return;
+    const kind = b.getAttribute("data-react");
+    if (kind === "copy") {
+      const text = (msg.innerText || "").replace(/\s*(Копирай|👍|👎)\s*/g, " ").trim();
+      try { navigator.clipboard.writeText(text); } catch (err) {}
+      b.textContent = "Копирано";
+      setTimeout(() => { b.textContent = "Копирай"; }, 1200);
+    } else {
+      b.classList.toggle("on");
+    }
   });
 }
