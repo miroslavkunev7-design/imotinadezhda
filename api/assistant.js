@@ -23,6 +23,63 @@ const N8N = require("./_n8n-agent.js");
 const N8N_AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
 
 function send(res, status, body) { res.statusCode = status; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(body)); }
+const SITE_CHAT_ACTIONS = {
+  plugins_list: "list", site_chat_plugins: "list",
+  site_chat_plugins_connect: "connect", site_chat_plugins_disconnect: "disconnect", site_chat_plugins_permission: "permission",
+  agents_list: "agents_list", agents_create: "agents_create", agents_update: "agents_update", agents_delete: "agents_delete", agents_message: "agents_message"
+};
+function isSiteChatAction(action) { return Object.hasOwn(SITE_CHAT_ACTIONS, action); }
+function clipText(v, n) { return String(v == null ? "" : v).replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, n); }
+async function siteChatProxy(req, res, b, session) {
+  let token = session && session.token, tenant = session && session.tenant;
+  if (!tenant) {
+    token = TENANT.bearer(req);
+    tenant = await TENANT.resolve(token).catch(() => null);
+  }
+  if (!tenant || !tenant.user) return send(res, 401, { ok: false, error: "Тед Асистент работи само в CRM – влезте в профила си." });
+  const agents = String(b.action || "").startsWith("agents_");
+  if (!tenant.staff) return send(res, 403, { ok: false, error: agents ? "Агентите са само за служители." : "Плъгините са само за служители." });
+  const op = SITE_CHAT_ACTIONS[b.action] || (b.action === "plugins_list" ? "list" : "");
+  if (!op) return send(res, 400, { ok: false, error: "Невалидни данни" });
+  let payload = null;
+  if (op === "connect" || op === "disconnect" || op === "permission") {
+    payload = {
+      plugin_id: clipText(b.plugin_id || b.id, 80),
+      save_mode: b.save_mode === "once" ? "once" : "vault",
+      permission: ["ask", "allow_low_risk", "allow_all", "blocked"].includes(b.permission) ? b.permission : "ask",
+      fields: b.fields && typeof b.fields === "object" && !Array.isArray(b.fields) ? b.fields : undefined
+    };
+  } else if (op === "agents_create" || op === "agents_update") {
+    payload = {
+      id: clipText(b.id || b.agent_id, 80) || undefined,
+      name: clipText(b.name, 80) || undefined,
+      description: clipText(b.description, 400) || undefined,
+      system_prompt: clipText(b.system_prompt || b.prompt, 4000) || undefined,
+      avatar_color: clipText(b.avatar_color || b.color, 24) || undefined,
+      notifications: typeof b.notifications === "boolean" ? b.notifications : undefined,
+      hidden: typeof b.hidden === "boolean" ? b.hidden : undefined,
+      linked_ids: Array.isArray(b.linked_ids) ? b.linked_ids.map((x) => clipText(x, 80)).filter(Boolean).slice(0, 40) : undefined,
+      link_all: typeof b.link_all === "boolean" ? b.link_all : undefined
+    };
+  } else if (op === "agents_delete") {
+    payload = { id: clipText(b.id || b.agent_id, 80) };
+  } else if (op === "agents_message") {
+    payload = {
+      from_id: clipText(b.from_id || b.from, 80),
+      to_id: clipText(b.to_id || b.to || b.agent_id, 80),
+      text: clipText(b.text || b.message, 4000),
+      thread_id: clipText(b.thread_id, 80) || undefined
+    };
+  }
+  try {
+    const got = await ONYX.siteChat(op, payload);
+    return send(res, 200, Object.assign({ ok: true }, got && typeof got === "object" ? got : { data: got }));
+  } catch (e) {
+    const failed = ONYX.failure(e, { n8n: false });
+    const missing = e && (agents ? e.agents === "missing" || e.plugins === "missing" : e.plugins === "missing");
+    return send(res, missing ? 200 : failed.status, { ok: false, fallback: missing, code: missing ? (agents ? "agents_missing" : "plugins_missing") : failed.body.code, error: missing ? (agents ? "Агентите още не са на сървъра." : "Плъгините още не са на сървъра.") : failed.body.error });
+  }
+}
 async function readBody(req) {
   if (req.rawBody != null) {
     const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody.toString("utf8") : String(req.rawBody);
@@ -311,6 +368,10 @@ module.exports = async (req, res) => {
       const DEVHTTP = require("./_devices-http.js");
       if (DEVHTTP.matchesToolsAction(req)) return DEVHTTP.handle(req, res);
     } catch (e) { /* keep assistant path if Stage 14 devices are unavailable */ }
+    const siteGet = memUrl.searchParams.get("action") || "";
+    if (siteGet === "plugins_list" || siteGet === "site_chat_plugins" || siteGet === "agents_list") {
+      return siteChatProxy(req, res, { action: siteGet === "site_chat_plugins" ? "plugins_list" : siteGet });
+    }
     if (req.method === "GET") return RUNTIME.handleGet(req, res);
     return send(res, 405, { ok: false, error: "POST only" });
   }
@@ -1116,24 +1177,7 @@ module.exports = async (req, res) => {
     const pending = await require("./_approvals-store.js").listApprovals(token, tenantId, "pending").catch(() => ({ approvals: [] })), models = LLM.chatCatalog();
     return send(res, 200, { ok: true, models, ...(models.length ? {} : { onyx: { configured: false, message: ONYX.failure(new ONYX.OnyxError("not_configured"), { n8n: N8N.enabled() }).body.error } }), modes: MODES.list(), n8n: process.env.N8N_AGENT_URL && N8N.enabled() ? true : null, n8n_models: N8N.list(), tenantId, role: tenant.role, keys: { openai: keys.openai || "off", anthropic: keys.anthropic || "off" }, pendingApprovals: pending.approvals || [], approvalTimeoutMs: require("../packages/shared/approvalMachine.js").DEFAULT_TIMEOUT_MS, runtime: RUNTIME.publicRuntimeConfig() });
   }
-  if (b.action === "site_chat_plugins" || b.action === "site_chat_plugins_connect" || b.action === "site_chat_plugins_disconnect" || b.action === "site_chat_plugins_permission") {
-    if (!tenant.staff) return send(res, 403, { ok: false, error: "Плъгините са само за служители." });
-    const op = b.action === "site_chat_plugins" ? "list" : b.action === "site_chat_plugins_connect" ? "connect" : b.action === "site_chat_plugins_disconnect" ? "disconnect" : "permission";
-    const payload = op === "list" ? null : {
-      plugin_id: String(b.plugin_id || b.id || "").slice(0, 80),
-      save_mode: b.save_mode === "once" ? "once" : "vault",
-      permission: ["ask", "allow_low_risk", "allow_all", "blocked"].includes(b.permission) ? b.permission : "ask",
-      fields: b.fields && typeof b.fields === "object" && !Array.isArray(b.fields) ? b.fields : undefined
-    };
-    try {
-      const got = await ONYX.siteChat(op, payload);
-      return send(res, 200, Object.assign({ ok: true }, got && typeof got === "object" ? got : { data: got }));
-    } catch (e) {
-      const failed = ONYX.failure(e, { n8n: false });
-      const missing = e && e.plugins === "missing";
-      return send(res, missing ? 200 : failed.status, { ok: false, fallback: missing, code: missing ? "plugins_missing" : failed.body.code, error: missing ? "Плъгините още не са на сървъра." : failed.body.error });
-    }
-  }
+  if (isSiteChatAction(b.action)) return siteChatProxy(req, res, b, { token, tenant });
   if (b.action === "voice_token") {
     if (!tenant.staff) return send(res, 403, { ok: false, error: "Гласовият разговор е само за служители." });
     try {
