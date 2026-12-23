@@ -251,8 +251,8 @@ def test_csv_keeps_its_separator_and_every_row(work: Any) -> None:
 
 def test_table_without_rows_is_refused_instead_of_filled_with_samples(work: Any) -> None:
     for kind in ("xlsx", "csv"):
-        with pytest.raises(DocumentError, match="няма редове за таблицата"):
-            write_report(work, filename=f"a.{kind}", kind=kind, title="Отчет", paragraphs=["Нещо"])
+        with pytest.raises(DocumentError, match="липсват данни за таблицата"):
+            write_report(work, filename=f"a.{kind}", kind=kind, title="Отчет")
 
 
 def test_text_file_from_russian(work: Any) -> None:

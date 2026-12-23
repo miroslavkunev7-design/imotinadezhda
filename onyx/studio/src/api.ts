@@ -149,7 +149,7 @@ export async function uploadFile(file: File, agentId: string): Promise<string> {
   return saved.path;
 }
 
-export async function convertFile(path: string, target: string, agentId: string) {
+export async function convertFile(path: string | string[], target: string, agentId: string) {
   return api<{ path: string; name: string; kind: string; summary?: string }>(forAgent("/api/files/convert", agentId), {
     method: "POST",
     body: JSON.stringify({ path, target, agent_id: agentId }),

@@ -6,6 +6,7 @@ surface goes to the screen under the keys surface, visual_card and canvas, and t
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from typing import Any
@@ -137,10 +138,13 @@ class SurfaceDesk:
     async def _from_file(self, turn: Any, tool: str, path: str, emit: Emit) -> dict[str, Any]:
         """The rows of the attached table as they are in the file."""
         from core.tools.charts import chart_from_rows
+        from core.tools.documents import read_document
 
         if not tool_allowed("documents", turn.allowed):
             raise Refused(NOT_ALLOWED)
-        read = await self._tool(turn, "documents", {"action": "read", "path": path}, emit, "Чета файла")
+        await self._tool(turn, "documents", {"action": "read", "path": path}, emit, "Чета файла")
+        # За модела инструментът дава текст; екранът взима самите редове.
+        read = await asyncio.to_thread(read_document, self.engine.tools.settings_for(turn.agent_id or None), path)
         rows = read.get("rows") or next((sheet for sheet in (read.get("sheets") or {}).values() if len(sheet) > 1), [])
         rows = [["" if cell is None else cell for cell in row] for row in rows if any(cell not in (None, "") for cell in row)]
         name = path.rsplit("/", 1)[-1]

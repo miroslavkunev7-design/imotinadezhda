@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { apiBlob, forAgent, saveBlob } from "./api";
 import { decideProposal, toggleLetterhead } from "./chat";
 import { ChatFile, ChatLine, fileName, patchLine } from "./chatState";
+import { hasPreview } from "./files";
 import { Icon } from "./icons";
 import { isOver, JobProgress, useJob } from "./language";
-import { ErrorNote, Spinner, Tag, useAction } from "./ui";
+import PagePreview from "./PagePreview";
+import { ErrorNote, Spinner, Tag, useAction, useMedia } from "./ui";
 
 const IMAGE_KINDS = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
 
@@ -52,15 +54,15 @@ export function FileCard({ file, line, agentId }: { file: ChatFile; line: ChatLi
 function ReadyFile({ file, line, agentId }: { file: ChatFile; line: ChatLine; agentId: string }) {
   const isPdf = file.kind === "pdf";
   const isImage = IMAGE_KINDS.has(file.kind);
+  // A phone and some browsers show nothing in a frame with a PDF, so there the page comes as a picture.
+  const framed = useMedia("(min-width: 768px)") && navigator.pdfViewerEnabled !== false;
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const { busy, error, setError, run } = useAction();
-  const source = isPdf
-    ? forAgent(`/api/files/outputs/${encodeURIComponent(file.name)}`, agentId)
-    : forAgent(`/api/files/download?path=${encodeURIComponent(file.path)}`, agentId);
+  const source = forAgent(`/api/files/download?path=${encodeURIComponent(file.path)}`, agentId);
 
   useEffect(() => {
-    if (!isPdf && !isImage) return;
+    if (!isImage && !(isPdf && framed)) return;
     let created = "";
     let active = true;
     setFailed(false);
@@ -80,7 +82,7 @@ function ReadyFile({ file, line, agentId }: { file: ChatFile; line: ChatLine; ag
       if (created) URL.revokeObjectURL(created);
       setUrl("");
     };
-  }, [isPdf, isImage, source, file.version, file.kind]);
+  }, [isPdf, isImage, framed, source, file.version, file.kind]);
 
   const slides = file.slide_count || (typeof file.preview?.slide_count === "number" ? file.preview.slide_count : 0);
 
@@ -95,7 +97,9 @@ function ReadyFile({ file, line, agentId }: { file: ChatFile; line: ChatLine; ag
       {file.kind === "pptx" ? (
         <p className="hint mb-2">{slides ? `${slides} слайда · докосни, за да изтеглиш` : "Презентацията е готова за изтегляне."}</p>
       ) : null}
-      {url && isPdf ? (
+      {isPdf && !framed ? (
+        <PagePreview path={file.path} name={file.name} agentId={agentId} version={file.version} />
+      ) : url && isPdf ? (
         <iframe title={`Преглед на ${file.name}`} src={url} className="h-72 w-full rounded-lg bg-white md:h-96" />
       ) : url && isImage ? (
         <img src={url} alt={file.name} className="max-h-72 w-full rounded-lg object-contain md:max-h-96" />
@@ -103,6 +107,8 @@ function ReadyFile({ file, line, agentId }: { file: ChatFile; line: ChatLine; ag
         <p className="hint py-4">
           {failed ? "Прегледът не се зареди. Опитай да изтеглиш файла." : <Spinner label="Зареждане на документа…" />}
         </p>
+      ) : hasPreview(file.name) ? (
+        <PagePreview path={file.path} name={file.name} agentId={agentId} version={file.version} />
       ) : null}
       <ErrorNote message={error} onClose={() => setError("")} className="mt-2" />
       <div className="mt-3 flex flex-wrap gap-2">
@@ -115,7 +121,7 @@ function ReadyFile({ file, line, agentId }: { file: ChatFile; line: ChatLine; ag
           {busy === "download" ? <Spinner /> : <Icon name="download" />}
           {downloadLabel(file.kind)}
         </button>
-        {isPdf ? (
+        {isPdf && typeof file.letterhead === "boolean" ? (
           <button
             type="button"
             disabled={Boolean(busy)}

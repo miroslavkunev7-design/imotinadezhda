@@ -19,14 +19,13 @@ from core.naming import public_fields
 from core.progress import in_thread
 from core.textmatch import web_data
 from core.tools import code_tools
-from core.tools.documents import edit_document, read_document, write_report
-from core.tools.file_convert import convert_file
+from core.tools.brief import BRIEF, about
+from core.tools.doc_tools import SCHEMAS as DOCUMENT_SCHEMAS, run_document_tool
 from core.tools.images import EDIT_OPTIONS, EDIT_SECONDS, draw_image, edit_image, in_workspace
 from core.tools.ocr import READ_SECONDS, extract_ocr
 from core.tools.screen_vision import understand_screen
 from core.tools.video import VIDEO_SECONDS, analyze_video, tell_story
 from core.tools.vision import analyze_image
-from core.tools.presentations import generate_presentation
 from core.tools.translate_edit import edit_text
 from core.tools.web_browse import web_browse
 from core.tools.web_file import is_pdf_link
@@ -63,45 +62,9 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         },
     },
     "code_sandbox": code_tools.SCHEMAS["code_sandbox"],
-    "documents": {
-        "name": "documents",
-        "description": "Чете PDF/DOCX/XLSX/CSV или генерира отчет в workspace/outputs.",
-        "timeout_seconds": 20,
-        "parameters": {
-            "type": "object",
-            "required": ["action"],
-            "properties": {
-                "action": {"type": "string", "enum": ["read", "write"]},
-                "path": {"type": "string"},
-                "filename": {"type": "string"},
-                "kind": {"type": "string"},
-                "title": {"type": "string"},
-                "rows": {"type": "array"},
-                "paragraphs": {"type": "array"},
-            },
-        },
-    },
-    "edit_document": {
-        "name": "edit_document",
-        "description": "Редактира съществуващ CSV/XLSX/DOCX/PDF във workspace.",
-        "timeout_seconds": 20,
-        "parameters": {
-            "type": "object",
-            "required": ["path", "action"],
-            "properties": {
-                "path": {"type": "string"},
-                "action": {"type": "string"},
-                "find": {"type": "string"},
-                "replace": {"type": "string"},
-                "paragraph": {"type": "string"},
-                "cell": {"type": "string"},
-                "value": {},
-                "row": {"type": "array"},
-                "merge_path": {"type": "string"},
-                "output_name": {"type": "string"},
-            },
-        },
-    },
+    "documents": DOCUMENT_SCHEMAS["documents"],
+    "edit_document": DOCUMENT_SCHEMAS["edit_document"],
+    "find_files": DOCUMENT_SCHEMAS["find_files"],
     "translate_text": {
         "name": "translate_text",
         "description": "Превод на text, или на файл document_path в същия формат (Word, Excel, PowerPoint, CSV, TXT). "
@@ -455,38 +418,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "generate_presentation": {
-        "name": "generate_presentation",
-        "description": "Прави локална PowerPoint презентация (.pptx) с кирилица, бележки и теми dark или corporate-blue.",
-        "timeout_seconds": 30,
-        "parameters": {
-            "type": "object",
-            "required": ["title"],
-            "properties": {
-                "title": {"type": "string"},
-                "subtitle": {"type": "string"},
-                "slides": {"type": "array"},
-                "theme": {"type": "string", "enum": ["dark", "corporate-blue"]},
-                "filename": {"type": "string"},
-                "author": {"type": "string"},
-            },
-        },
-    },
-    "convert_file": {
-        "name": "convert_file",
-        "description": "Конвертира локален файл: DOCX/PDF, XLSX/CSV, MD/HTML/TXT към PDF или DOCX, PDF към PNG/JPG, снимки към PNG/JPG/PDF.",
-        "timeout_seconds": 60,
-        "parameters": {
-            "type": "object",
-            "required": ["path", "target"],
-            "properties": {
-                "path": {"type": "string"},
-                "target": {"type": "string"},
-                "output_name": {"type": "string"},
-                "page": {"type": "integer"},
-            },
-        },
-    },
+    "generate_presentation": DOCUMENT_SCHEMAS["generate_presentation"],
+    "convert_file": DOCUMENT_SCHEMAS["convert_file"],
     **{name: schema for name, schema in code_tools.SCHEMAS.items() if name != "code_sandbox"},
     "render_dynamic_ui": {
         "name": "render_dynamic_ui",
@@ -754,6 +687,8 @@ class ToolRegistry:
         self.sync = sync
         # Превод, преписване и шапка (core/language). App му дава разпознаването на реч, термините и дългите задачи.
         self.language = LanguageTools(llm)
+        # Търсене във файловете (core/library.py). Закача се от приложението.
+        self.library: Any | None = None
         # Isolated agents keep their files in a folder of their own.
         self.settings_for = settings_for or (lambda _agent_id: self.settings)
         # Routines write to the log from threads of their own.
@@ -767,12 +702,21 @@ class ToolRegistry:
     def list_tools(self) -> list[dict[str, Any]]:
         return [dict(schema) for schema in TOOL_SCHEMAS.values()]
 
+    def tool_details(self, message: str, allowed: list[str] | None = None, excluded: set[str] | None = None) -> str:
+        """How the long tools are called, only for those the message is about. It stands beside the question."""
+        hidden = PROMPT_HIDDEN | (excluded or set())
+        rows = [
+            f"- {name}: {_plain_words(TOOL_SCHEMAS[name]['description'])}"
+            for name in about(message, {name for name in TOOL_SCHEMAS if (not allowed or name in allowed) and name not in hidden})
+        ]
+        return "\n".join(["Ако тук ти трябва вътрешен инструмент, така се подава:", *rows]) if rows else ""
+
     def tools_prompt(self, allowed: list[str] | None = None, excluded: set[str] | None = None) -> str:
         hidden = PROMPT_HIDDEN | (excluded or set())
         if allowed and "execute_code" not in allowed:
             hidden = hidden - ({"code_sandbox"} - (excluded or set()))
         rows = [
-            f"- {name}({', '.join([key for key in schema['parameters']['properties'] if key != 'model'][: 16 if name == 'codex' else 9])}): {_plain_words(schema['description'])}"
+            f"- {name}({', '.join([key for key in schema['parameters']['properties'] if key != 'model'][: 16 if name == 'codex' else 9])}): {_plain_words(BRIEF.get(name) or schema['description'])}"
             for name, schema in TOOL_SCHEMAS.items()
             if (not allowed or name in allowed) and name not in hidden
         ]
@@ -922,34 +866,8 @@ class ToolRegistry:
                 agent_id=call.agent_id,
                 approved=call.approved,
             )
-        if name == "documents":
-            action = str(args.get("action") or "read")
-            if action == "read":
-                return await asyncio.to_thread(read_document, settings, str(args.get("path") or ""))
-            return await asyncio.to_thread(
-                write_report,
-                settings,
-                filename=str(args.get("filename") or "report.xlsx"),
-                kind=str(args.get("kind") or "xlsx"),
-                title=str(args.get("title") or "Onyx report"),
-                rows=args.get("rows"),
-                paragraphs=args.get("paragraphs"),
-            )
-        if name == "edit_document":
-            return await asyncio.to_thread(
-                edit_document,
-                settings,
-                path=str(args.get("path") or ""),
-                action=str(args.get("action") or ""),
-                find=args.get("find"),
-                replace=args.get("replace"),
-                paragraph=args.get("paragraph"),
-                cell=args.get("cell"),
-                value=args.get("value"),
-                row=args.get("row"),
-                merge_path=args.get("merge_path"),
-                output_name=args.get("output_name"),
-            )
+        if name in DOCUMENT_SCHEMAS:
+            return await run_document_tool(name, args, settings, self.llm, self.library, call.agent_id, call.conversation_id)
         if name in LANGUAGE_TOOLS:
             return await self.language.run(name, args, settings, call.agent_id, call.conversation_id)
         if name == "edit_text":
@@ -1050,27 +968,6 @@ class ToolRegistry:
             return self._propose_skill_or_tool(args, call)
         if name == "calculate_car_import":
             return await asyncio.to_thread(self._calculate_car_import, args)
-        if name == "generate_presentation":
-            return await asyncio.to_thread(
-                generate_presentation,
-                settings,
-                title=str(args.get("title") or "Onyx презентация"),
-                slides=args.get("slides"),
-                theme=str(args.get("theme") or "dark"),
-                filename=args.get("filename"),
-                subtitle=args.get("subtitle"),
-                author=args.get("author"),
-            )
-        if name == "convert_file":
-            page = args.get("page")
-            return await asyncio.to_thread(
-                convert_file,
-                settings,
-                path=str(args.get("path") or ""),
-                target=str(args.get("target") or args.get("format") or ""),
-                output_name=args.get("output_name"),
-                page=int(page) if page not in (None, "") else None,
-            )
         if name == "calculate":
             from core.calc import run_calculation
 

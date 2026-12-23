@@ -315,7 +315,7 @@ def test_text_without_words_or_font_is_refused(work: Settings, monkeypatch) -> N
     path = _photo(work, "house.png")
     with pytest.raises(ImageError, match="какъв текст"):
         edit_image(work, path, "watermark")
-    monkeypatch.setattr("core.tools.file_convert.FONT_CANDIDATES", [])
+    monkeypatch.setattr("core.tools.images.FONT_REGULAR", Path("/no/font.ttf"))
     with pytest.raises(ImageError, match="шрифт"):
         edit_image(work, path, "text", text="Продава се")
 

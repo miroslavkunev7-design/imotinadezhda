@@ -73,7 +73,9 @@ export function formatBytes(value: unknown): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "";
   const gigabytes = bytes / 1024 ** 3;
   if (gigabytes >= 1) return `${gigabytes.toLocaleString("bg-BG", { maximumFractionDigits: 1 })} GB`;
-  return `${Math.round(bytes / 1024 ** 2).toLocaleString("bg-BG")} MB`;
+  const megabytes = bytes / 1024 ** 2;
+  if (megabytes < 1) return `${Math.max(bytes ? 1 : 0, Math.round(bytes / 1024))} KB`;
+  return `${megabytes.toLocaleString("bg-BG", { maximumFractionDigits: megabytes < 10 ? 1 : 0 })} MB`;
 }
 
 /** Only plain web addresses may become links; everything else (javascript:, data:, user:pass@) is dropped. */
@@ -109,8 +111,9 @@ const TOOLS: Record<string, [label: string, hint: string]> = {
   web_search: ["Търсене в интернет", "Търси през собствената търсачка на сървъра."],
   web_browse: ["Четене на уеб страница", "Отваря публична страница и чете текста и таблиците ѝ."],
   code_sandbox: ["Пускане на код в изолация", "Пуска кратък код в затворена среда без интернет. Вижда само файловете, които си му дал."],
-  documents: ["Документи и отчети", "Чете PDF, Word и Excel и записва нови отчети."],
-  edit_document: ["Редакция на документ", "Променя текст в качен документ."],
+  documents: ["Документи и отчети", "Чете PDF, Word, Excel и сканирани листове, прави нови документи и попълва шаблони."],
+  edit_document: ["Редакция на документ", "Променя Word, Excel, PDF и PowerPoint. Предишният вид се пази."],
+  find_files: ["Търсене във файловете", "Намира файл по име и по това, което пише в него."],
   translate_text: ["Превод на текст", "Превежда между български и други езици."],
   transcribe_audio: ["Препис на запис", "Превръща говора от аудио или видео в текст с часове."],
   edit_text: ["Редакция на текст", "Поправя, скъсява или пренаписва текст."],

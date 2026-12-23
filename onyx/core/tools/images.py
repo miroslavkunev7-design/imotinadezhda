@@ -20,8 +20,9 @@ from typing import Any
 
 from core.config import Settings
 from core.llm import ask_json
-from core.tools.documents import DocumentError, resolve_inside, workspace_paths
 from core.progress import JobStopped, current_job, effort, in_thread, say
+from core.tools.doc_io import FONT_REGULAR
+from core.tools.documents import DocumentError, resolve_inside, workspace_paths
 
 log = logging.getLogger("onyx.images")
 
@@ -191,11 +192,8 @@ def text_font(size: int):
     """A font with Bulgarian letters, or an honest refusal: empty boxes on a photo help nobody."""
     from PIL import ImageFont
 
-    from core.tools.file_convert import FONT_CANDIDATES
-
-    for path in FONT_CANDIDATES:
-        if path.is_file():
-            return ImageFont.truetype(str(path), size=size)
+    if FONT_REGULAR.is_file():
+        return ImageFont.truetype(str(FONT_REGULAR), size=size)
     raise ImageError("На сървъра няма шрифт с български букви и не мога да сложа текста.")
 
 

@@ -214,10 +214,11 @@ tr.total td {{ font-weight: 700; border-top: 1px solid #164C86; }}
 
 
 def write_pdf(html_text: str, destination: Path) -> Path:
-    from weasyprint import HTML
+    from core.tools.doc_render import html_to_pdf
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    HTML(string=html_text, base_url=str(destination.parent)).write_pdf(str(destination))
+    # Преведеният текст идва от чужд документ: страницата чете само шрифтовете и нищо от мрежата или сървъра.
+    html_to_pdf(html_text, destination)
     return destination
 
 
@@ -385,7 +386,7 @@ def apply_letterhead_pdf(
         raise PdfTranslateError("още няма преведен документ, на който да сложа или махна шапка")
     json_path = resolve_inside(outputs, f"{stem}.translation.json")
     if not json_path.is_file():
-        raise PdfTranslateError("за този файл няма запазен превод, затова не мога да му сложа или махна шапка")
+        raise PdfTranslateError("шапка се слага само на PDF, който аз съм превел. За друг документ го направи наново върху бланката")
     artifact = json.loads(json_path.read_text(encoding="utf-8"))
     _render(settings, artifact, stem, bool(with_letterhead))
     return {

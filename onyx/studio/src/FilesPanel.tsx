@@ -1,49 +1,63 @@
-import { useCallback, useRef, useState } from "react";
-import { Agent, api, convertFile, downloadFile, forAgent, uploadFile } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Agent, convertFile, uploadFile } from "./api";
+import { patchConversation } from "./chatState";
+import FileRow from "./FileRow";
+import { LibraryFile, isPhoto, listFolder, restoreFile, searchFiles } from "./files";
 import { Icon } from "./icons";
-import { LanguageActions, RunningJobs } from "./language";
-import { Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, Tag, useAction, useLoad } from "./ui";
+import { RunningJobs } from "./language";
+import TemplatesPanel from "./TemplatesPanel";
+import { Empty, ErrorNote, Loading, Panel, PanelHead, Spinner, useAction, useLoad } from "./ui";
 
-type Entry = { name: string; type: "dir" | "file" };
-
+const TEMPLATES = "шаблони";
 const PLACES = [
   { path: "uploads", label: "Качени" },
   { path: "outputs", label: "Готови" },
   { path: "", label: "Всички" },
+  { path: TEMPLATES, label: "Шаблони" },
 ];
 
-const TARGETS: Record<string, string[]> = {
-  docx: ["pdf"],
-  pdf: ["docx", "png", "jpg"],
-  xlsx: ["csv"],
-  csv: ["xlsx"],
-  md: ["pdf", "docx"],
-  html: ["pdf", "docx"],
-  htm: ["pdf", "docx"],
-  txt: ["pdf", "docx"],
-  png: ["jpg", "webp", "pdf"],
-  jpg: ["png", "webp", "pdf"],
-  jpeg: ["png", "webp", "pdf"],
-  webp: ["png", "jpg", "pdf"],
-};
-
-function extOf(name: string): string {
-  return name.split(".").pop()?.toLowerCase() || "";
+function placeOf(path: string): string {
+  const folder = path.split("/").slice(0, -1).join("/");
+  return PLACES.find((place) => place.path === folder && folder)?.label || folder;
 }
 
-export default function FilesPanel({ agent }: { agent: Agent }) {
+export default function FilesPanel({ agent, onChat }: { agent: Agent; onChat: () => void }) {
   const [path, setPath] = useState("uploads");
+  const [words, setWords] = useState("");
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [deleted, setDeleted] = useState<{ name: string; trash: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const { busy, error, setError, run } = useAction();
-  const load = useCallback(
-    async () =>
-      (await api<{ entries?: Entry[] }>(forAgent(`/api/files/list?path=${encodeURIComponent(path)}`, agent.id))).entries || [],
-    [agent.id, path],
-  );
+
+  // The search waits until the typing stops.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(words.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [words]);
+
+  const templates = path === TEMPLATES && !query;
+  const load = useCallback(async (): Promise<LibraryFile[]> => {
+    if (query) return searchFiles(query, agent.id);
+    return path === TEMPLATES ? [] : listFolder(path, agent.id);
+  }, [agent.id, path, query]);
   const list = useLoad(load);
-  const entries = (list.data || []).filter((item) => !item.name.startsWith("."));
-  const join = (name: string) => (path ? `${path}/${name}` : name);
+  const entries = list.data || [];
   const inside = !PLACES.some((place) => place.path === path);
+  const photos = entries.filter((item) => item.type !== "dir" && isPhoto(item.name));
+
+  function go(next: string) {
+    list.setData(null);
+    setPicked([]);
+    setWords("");
+    setQuery("");
+    setPath(next);
+  }
+
+  async function showReady() {
+    if (path === "outputs" && !query) await list.reload();
+    else go("outputs");
+  }
 
   return (
     <Panel>
@@ -69,129 +83,124 @@ export default function FilesPanel({ agent }: { agent: Agent }) {
             if (!file) return;
             void run("upload", async () => {
               await uploadFile(file, agent.id);
-              if (path === "uploads") await list.reload();
-              else {
-                list.setData(null);
-                setPath("uploads");
-              }
+              if (path === "uploads" && !query) await list.reload();
+              else go("uploads");
             });
           }}
         />
       </PanelHead>
+      <input
+        type="search"
+        value={words}
+        onChange={(event) => setWords(event.target.value)}
+        className="field"
+        placeholder="Търси по име или по думи във файла"
+        aria-label="Търси във файловете"
+      />
       <div className="scroll-row">
         {PLACES.map((place) => (
           <button
             key={place.path}
             type="button"
-            aria-pressed={path === place.path}
-            onClick={() => {
-              list.setData(null);
-              setPath(place.path);
-            }}
-            className={`chip ${path === place.path ? "bg-onyx-accent text-onyx-950" : "bg-onyx-800"}`}
+            aria-pressed={path === place.path && !query}
+            onClick={() => go(place.path)}
+            className={`chip ${path === place.path && !query ? "bg-onyx-accent text-onyx-950" : "bg-onyx-800"}`}
           >
             {place.label}
           </button>
         ))}
       </div>
-      {inside ? (
-        <button
-          type="button"
-          onClick={() => {
-            list.setData(null);
-            setPath(path.split("/").slice(0, -1).join("/"));
-          }}
-          className="btn-quiet -ml-3 max-w-full"
-        >
+      {inside && !query ? (
+        <button type="button" onClick={() => go(path.split("/").slice(0, -1).join("/"))} className="btn-quiet -ml-3 max-w-full">
           <Icon name="up" className="h-4 w-4" />
           <span className="truncate">Назад от {path}</span>
         </button>
       ) : null}
       <RunningJobs agentId={agent.id} />
+      {deleted ? (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-onyx-900 px-3 py-2 text-sm">
+          <span className="prose-text min-w-0 flex-1">„{deleted.name}“ е изтрит.</span>
+          <button
+            type="button"
+            disabled={busy === "restore"}
+            onClick={() =>
+              run("restore", async () => {
+                await restoreFile(deleted.trash, agent.id);
+                setDeleted(null);
+                await list.reload();
+              })
+            }
+            className="btn-soft"
+          >
+            Върни го
+          </button>
+        </div>
+      ) : null}
+      {photos.length > 1 && !templates ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={picked.length < 2 || Boolean(busy)}
+            onClick={() =>
+              run("album", async () => {
+                await convertFile(picked, "pdf", agent.id);
+                setPicked([]);
+                await showReady();
+              })
+            }
+            className="btn-soft"
+          >
+            {busy === "album" ? <Spinner /> : null}
+            Избраните снимки в един PDF
+          </button>
+          <span className="hint">{picked.length ? `Избрани: ${picked.length}` : "Отметни поне две снимки."}</span>
+        </div>
+      ) : null}
       <ErrorNote message={error} onClose={() => setError("")} />
-      <ErrorNote message={list.error} onRetry={() => void list.reload()} />
-      {!list.data && list.loading ? <Loading /> : null}
-      {list.data && !entries.length ? <Empty title="Тук няма файлове" /> : null}
-      <ul className="space-y-2">
-        {entries.map((item) => {
-          const targets = item.type === "file" ? TARGETS[extOf(item.name)] || [] : [];
-          return (
-            <li key={item.name} className="rounded-xl border border-white/10 bg-onyx-800 p-3">
-              <div className="flex min-w-0 items-start gap-2">
-                <Icon name={item.type === "dir" ? "folder" : "file"} className="mt-2 h-5 w-5 shrink-0 text-slate-400" />
-                {item.type === "dir" ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      list.setData(null);
-                      setPath(join(item.name));
-                    }}
-                    className="flex min-h-11 min-w-0 flex-1 items-center text-left text-sm"
-                  >
+      {templates ? (
+        <TemplatesPanel agentId={agent.id} />
+      ) : (
+        <>
+          <ErrorNote message={list.error} onRetry={() => void list.reload()} />
+          {!list.data && list.loading ? <Loading label={query ? "Търся…" : undefined} /> : null}
+          {list.data && !entries.length ? <Empty title={query ? `Няма файл за „${query}“` : "Тук няма файлове"} /> : null}
+          {query && entries.length > 0 && entries.every((item) => item.near) ? (
+            <p className="hint">Няма файл с „{query}“. Тези само приличат по смисъл.</p>
+          ) : null}
+          <ul className="space-y-2">
+            {entries.map((item) =>
+              item.type === "dir" ? (
+                <li key={item.path} className="rounded-xl border border-white/10 bg-onyx-800 px-3">
+                  <button type="button" onClick={() => go(item.path)} className="flex min-h-12 w-full min-w-0 items-center gap-2 text-left text-sm">
+                    <Icon name="folder" className="h-5 w-5 shrink-0 text-slate-400" />
                     <span className="truncate">{item.name}</span>
                   </button>
-                ) : (
-                  <div className="min-w-0 flex-1">
-                    <p className="prose-text truncate text-sm font-medium">{item.name}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <Tag>{extOf(item.name).toUpperCase() || "ФАЙЛ"}</Tag>
-                      {item.name.toLowerCase().endsWith(".pptx") ? <span className="hint">Докосни „Свали“ на телефона</span> : null}
-                    </div>
-                  </div>
-                )}
-              </div>
-              {item.type === "file" ? (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={Boolean(busy)}
-                    onClick={() => run(item.name, () => downloadFile(join(item.name), agent.id))}
-                    className="btn-primary min-h-11 w-full sm:w-auto"
-                    aria-label={`Свали ${item.name}`}
-                  >
-                    {busy === item.name ? <Spinner /> : <Icon name="download" className="h-4 w-4" />}
-                    Свали
-                  </button>
-                  {targets.map((target) => (
-                    <button
-                      key={target}
-                      type="button"
-                      disabled={Boolean(busy)}
-                      onClick={() =>
-                        run(`${item.name}-${target}`, async () => {
-                          await convertFile(join(item.name), target, agent.id);
-                          if (path === "outputs") await list.reload();
-                          else {
-                            list.setData(null);
-                            setPath("outputs");
-                          }
-                        })
-                      }
-                      className="btn-soft min-h-11 w-full sm:w-auto"
-                    >
-                      {busy === `${item.name}-${target}` ? <Spinner /> : null}
-                      Към {target.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              {item.type === "file" ? (
-                <LanguageActions
-                  path={join(item.name)}
+                </li>
+              ) : (
+                <FileRow
+                  key={item.path}
+                  file={item}
                   agentId={agent.id}
-                  onReady={() => {
-                    if (path === "outputs") void list.reload();
-                    else {
-                      list.setData(null);
-                      setPath("outputs");
-                    }
+                  place={query ? placeOf(item.path) : undefined}
+                  picked={picked.includes(item.path)}
+                  onPick={photos.length > 1 ? () => setPicked((now) => (now.includes(item.path) ? now.filter((one) => one !== item.path) : [...now, item.path])) : undefined}
+                  onChat={() => {
+                    patchConversation(agent.id, { attachment: item.path });
+                    onChat();
+                  }}
+                  onConverted={() => void showReady()}
+                  onChanged={() => void list.reload()}
+                  onDeleted={(name, trash) => {
+                    setDeleted({ name, trash });
+                    setPicked((now) => now.filter((one) => one !== item.path));
+                    void list.reload();
                   }}
                 />
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+              ),
+            )}
+          </ul>
+        </>
+      )}
     </Panel>
   );
 }

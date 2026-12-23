@@ -81,6 +81,7 @@ from core.domain.property_auctions import auction_prompt, property_context, remi
 from core.effort import Choice, EffortLevel, fast_model, get_level, is_strict, level_id, pick_level, set_current, working_at
 from core.language import begin_turn
 from core.language_chat import answer_language
+from core.doc_context import FileDesk, blocked_with_files, ready_line, remember
 from core.llm import MATERIAL, cjk_wanted
 from core.naming import PUBLIC_MODEL, about_models, own_name, public_fields
 from core.progress import spoken
@@ -94,7 +95,7 @@ from core.projects import project_rules
 from core.research import SEVERAL, THOROUGH, split_queries
 from core.teachings import parse_teach_command, standing_instruction, teachings_prompt
 from core.textmatch import evidence_numbers, wrong_total
-from core.tools.registry import WEB_TOOLS
+from core.tools.registry import TOOL_SCHEMAS, WEB_TOOLS
 
 log = logging.getLogger("onyx.turn")
 
@@ -173,6 +174,8 @@ class Turn:
     links: list[Page] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     tool_results: list[dict[str, Any]] = field(default_factory=list)
+    # Файловете, чийто текст е в заявката (core/doc_context).
+    files: list[str] = field(default_factory=list)
     # Параметрите на разговора: цена, срок, държава … (core/params), и прочетеното от модела за това съобщение.
     params: dict[str, Any] = field(default_factory=dict)
     reading: dict[str, Any] | None = None
@@ -263,6 +266,7 @@ class ChatEngine:
         self.skills = skills
         self.loop = loop
         self.tools = tools
+        self.desk = FileDesk(tools, llm)
         self.permissions = permissions
         self.agents = agents
         self.teachings = teachings
@@ -535,7 +539,7 @@ class ChatEngine:
             emit({"replace": proven})
         if not turn.reply:
             tables = [item["result"]["table"] for item in turn.tool_results if item.get("ok") and item.get("tool") in {"calculate_car_import", "calculate"}]
-            turn.reply = next(iter(tables), "") or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
+            turn.reply = next(iter(tables), "") or ready_line(turn.tool_results) or turn.refused or (NOT_CHECKED if turn.researches else NO_ANSWER)
             emit({"replace": turn.reply})
         await strengthen(self, turn, emit)
         self._report(turn, emit)
@@ -545,7 +549,7 @@ class ChatEngine:
             return
         await self._learn(turn, emit)
         # Проученото вече е записано с източник и дата. В спомените влиза само казаното от човека.
-        plain = not turn.web_in_prompt and turn.decision.route != "deep"
+        plain = not turn.web_in_prompt and not turn.files and turn.decision.route != "deep"
         said = "(отговор от уеб проучване, пази се отделно с източника)" if turn.web_in_prompt else turn.reply
         turn.result["extract"] = await self.memory.extract_after_chat(
             turn.session_id,
@@ -662,6 +666,8 @@ class ChatEngine:
         if turn.asks_past:
             await self._past(turn)
         turn.blocks.append(self.surfaces.draft_block(turn))
+        if not urls and await self.desk.prepare(turn, emit):
+            return
         turn.params = await self._parameters(turn, emit)
         if await self._work_in_browser(turn, urls, emit):
             return
@@ -1076,7 +1082,7 @@ class ChatEngine:
             room=turn.level.history_chars,
             summary=turn.summary,
         )
-        extra: list[str] = []
+        extra = [text for text in (self.tools.tool_details(turn.message, turn.allowed, self._blocked(turn)),) if text and not turn.tool_results]
         material = Research(query=turn.message, pages=turn.read_pages)
         if material.pages:
             extra.append(pages_prompt(material, turn.message))
@@ -1124,7 +1130,7 @@ class ChatEngine:
         if turn.learned:
             # Наученото е взето от уеб страници, затова за действие се решава само по казаното от човека.
             raw = await self._generate(changed(turn, learned=[]), emit, live=False)
-        text = tool_lines(raw, ROUTINE_BLOCKED if turn.routine else None, [turn.message, *_said(turn)])
+        text = tool_lines(raw, self._blocked(turn), [turn.message, *_said(turn)])
         if not text:
             return False
         emit({"status": "Работя по задачата"})
@@ -1137,6 +1143,9 @@ class ChatEngine:
         )
         turn.tool_results.extend(results)
         return bool(results)
+
+    def _blocked(self, turn: Turn) -> set[str]:
+        return (ROUTINE_BLOCKED if turn.routine else set()) | blocked_with_files(turn, TOOL_SCHEMAS)
 
     async def _generate(self, turn: Turn, emit: Emit, live: bool) -> str:
         messages = self._messages(turn)
@@ -1198,7 +1207,7 @@ class ChatEngine:
                 agent_id=turn.agent_id or None,
                 conversation_id=str(turn.session_id or "") or None,
                 use_tools=not turn.web_in_prompt and not turn.tool_results,
-                excluded=ROUTINE_BLOCKED if turn.routine else None,
+                excluded=self._blocked(turn),
                 said=[turn.message, *_said(turn)],
                 plan_messages=self._messages(changed(turn, learned=[])) if turn.learned else None,
                 reflect_check=self._reviewer(turn),
@@ -1355,6 +1364,7 @@ class ChatEngine:
             if file_event:
                 turn.result["file"] = file_event
                 emit({"file": file_event})
+                remember(self.tools.settings_for(turn.agent_id or None), str(turn.session_id or ""), str(file_event["path"]))
 
     def _save(self, turn: Turn, role: str, text: str, model: str | None = None) -> None:
         payload = None
@@ -1485,6 +1495,9 @@ def _depth(request: TurnRequest, agent: dict[str, Any] | None) -> str:
 
 def _file_from_tool(payload: dict[str, Any]) -> dict[str, Any] | None:
     """A finished PDF keeps the old event shape. Presentations and conversions add summary fields."""
+    if payload.get("read"):
+        # Прочетен или намерен файл не е нов файл и не получава карта за сваляне.
+        return None
     if payload.get("pdf_path") and not payload.get("pptx_path") and payload.get("kind") in (None, "pdf"):
         path = str(payload["pdf_path"])
         event: dict[str, Any] = {"kind": "pdf", "name": path.rsplit("/", 1)[-1], "path": path}

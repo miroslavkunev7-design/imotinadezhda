@@ -638,3 +638,23 @@ sudo bash scripts/stage22-effort.sh --rollback   # маха новите мод�
 ```bash
 bash scripts/stage22-research.sh --check   # търсачка, браузър, PDF: само проверява
 ```
+
+## Stage 22 — Module 8 документи и файлове (Onyx 7.3)
+
+Компоненти 47–53: четене, PDF, нови документи, таблици, презентации, конверсия и библиотека с файлове. Всичко се смята на сървъра, без външни услуги.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/doc_context.py` | файловете в разговора: чете прикачения, намира назования, попълва шаблон, прави презентация или копие в друг вид |
+| `onyx/core/tools/doc_tools.py` | описанията и изпълнението на `documents`, `edit_document`, `generate_presentation`, `convert_file`, `find_files` |
+| `onyx/core/tools/doc_read.py`, `doc_pdf.py`, `doc_office.py`, `doc_sheet.py` | четене с таблици и страници, OCR на сканове, Excel и CSV (cp1251 и „;“) |
+| `onyx/core/tools/doc_render.py`, `doc_edit.py`, `doc_templates.py`, `deck_plan.py` | PDF с вграден шрифт, промени с пазене на стария вид, шаблони, план на слайдовете |
+| `onyx/core/library.py`, `onyx/core/files_api.py`, `020_library.sql` | търсене по име и съдържание, преименуване, изтриване с връщане, преглед на страница |
+
+Свой договор: Word файл с места `{{наемател}}`, качен в „Библиотека и файлове“, „Шаблони“. После в чата: „Попълни договора за наем: Иван Петров, 850 евро“. Попълва се само казаното; останалото остава с точки и се пита.
+Файл с име, което започва с „бланка“, става фирмена бланка за новите документи.
+
+```bash
+sudo bash onyx/scripts/stage22-docs.sh
+bash onyx/scripts/stage22-docs.sh --check
+```

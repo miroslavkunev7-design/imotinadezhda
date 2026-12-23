@@ -393,7 +393,7 @@ def test_the_model_reads_every_codex_action(client: TestClient) -> None:
     for word in ("message", "suite", "content", "to"):
         assert word in line.split("):")[0]
     for action in ("clone", "create", "edit", "rename", "tests", "commit"):
-        assert action in line
+        assert action in client.app.state.tools.tool_details("Отвори проекта и пусни тестовете")
     schema = next(item for item in client.app.state.tools.list_tools() if item["name"] == "codex")
     assert set(schema["parameters"]["properties"]["action"]["enum"]) == set(codex.ACTIONS)
 
