@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 
 from core.auto_learn import courtesy_only
@@ -29,6 +30,9 @@ DEEP_KEYWORDS = (
 )
 
 COMPLEX_MODES = {"strategist", "builder"}
+# „код“ е цяла дума за програма. „Кодексът“ и „пощенски код“ не са такава дума.
+_POSTAL_CODE = re.compile(r"пощенск\w*\s+код\w*", re.IGNORECASE)
+_CODE_WORD = re.compile(r"(?<!\w)(?:код(?:ът|а|ове(?:те)?)?|code)(?!\w)", re.IGNORECASE)
 # По-кратък въпрос към строгия агент не иска план, а само преглед на отговора.
 STRICT_CHARS = 40
 
@@ -75,7 +79,7 @@ class CognitiveRouter:
 
         text = (message or "").strip()
         lowered = text.lower()
-        keyword_hit = any(keyword in lowered for keyword in DEEP_KEYWORDS)
+        keyword_hit = _deep_keyword(lowered)
         long_message = len(text) >= 280
         multi_part = text.count("?") >= 2 or text.count("\n") >= 3
         complex_mode = resolved_mode in COMPLEX_MODES
@@ -101,3 +105,10 @@ class CognitiveRouter:
         model = self.settings.onyx_deep_model if depth == "deep" else self.settings.onyx_core_model
         route = "deep" if depth == "deep" else "fast"
         return RouteDecision(depth=depth, route=route, model=model, reason=reason, mode=mode)
+
+
+def _deep_keyword(lowered: str) -> bool:
+    text = _POSTAL_CODE.sub(" ", lowered)
+    if _CODE_WORD.search(text):
+        return True
+    return any(keyword in text for keyword in DEEP_KEYWORDS if keyword not in {"код", "code"})

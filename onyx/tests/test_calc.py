@@ -27,7 +27,7 @@ from core.calc import (
     total_interest,
     vat_amount,
 )
-from core.domain.calc_intent import CALC_PROMPT, MAX_CHARS, OPERATIONS, READ_SECONDS, _material, ask_block, calc_gate, calc_request, read_calc_request, ready_block
+from core.domain.calc_intent import CALC_PROMPT, MAX_CHARS, OPERATIONS, READ_SECONDS, _material, ask_block, calc_gate, calc_request, plain_request, read_calc_request, ready_block
 from core.domain.import_intent import import_arguments
 from core.permissions import PRESETS, TOOL_META
 from core.textmatch import evidence_numbers
@@ -393,6 +393,8 @@ def test_a_long_pasted_message_passes_the_gate_code_fast() -> None:
 
 # ----------------------------------------------------------------- the code checks the model's JSON
 
+# Сума, изречена така, че кодът сам не я познава: четенето минава през модела.
+UNCLEAR = "Цената е 78 000 евро, а процентът е 15%. Колко излиза това?"
 PURCHASE = "Колко ще ми струва общо апартамент за 78 000 евро с 3% комисиона, 3% данък и 1 100 нотариус?"
 
 
@@ -521,7 +523,8 @@ def test_reading_never_raises(monkeypatch) -> None:
         async def chat(self, messages, model=None, stream=False):
             raise RuntimeError("Ollama е спрян")
 
-    assert asyncio.run(read_calc_request(Broken(), PURCHASE)) is None
+    assert plain_request(UNCLEAR) is None and calc_gate(UNCLEAR), "това съобщение го чете само моделът"
+    assert asyncio.run(read_calc_request(Broken(), UNCLEAR)) is None
     assert asyncio.run(read_calc_request(Broken(), "Здравей, как си?")) is None
 
     class Slow:
@@ -530,7 +533,7 @@ def test_reading_never_raises(monkeypatch) -> None:
             return NONE
 
     monkeypatch.setattr("core.domain.calc_intent.READ_SECONDS", 0.01)
-    assert asyncio.run(read_calc_request(Slow(), PURCHASE)) is None
+    assert asyncio.run(read_calc_request(Slow(), UNCLEAR)) is None
 
     class Fine:
         async def chat(self, messages, model=None, stream=False):
@@ -539,7 +542,7 @@ def test_reading_never_raises(monkeypatch) -> None:
     # Проверката е в същия пазач като повикването: и грешка в нея не стига до човека.
     monkeypatch.setattr("core.domain.calc_intent.READ_SECONDS", 5.0)
     monkeypatch.setattr("core.domain.calc_intent.calc_request", lambda parsed, material: (_ for _ in ()).throw(RuntimeError("счупено")))
-    assert asyncio.run(read_calc_request(Fine(), "Колко е 15% от 78 000 евро?")) is None
+    assert asyncio.run(read_calc_request(Fine(), UNCLEAR)) is None
 
 
 def test_previous_message_gives_the_values_for_a_follow_up() -> None:
@@ -552,8 +555,11 @@ def test_previous_message_gives_the_values_for_a_follow_up() -> None:
             return '{"operation": "loan_payment", "parameters": {"principal": 100000, "annual_rate": 3.5, "years": 20}}'
 
     reader = Reader()
+    # Ясен предишен въпрос: кодът сам слага новата лихва на мястото на старата.
     asked = asyncio.run(read_calc_request(reader, "А при 3,5%?", previous="Каква е вноската за кредит 100 000 евро при 4% за 20 години?"))
-    assert asked.missing == [] and asked.arguments["annual_rate"] == "3.5" and asked.arguments["months"] == "240"
+    assert asked.missing == [] and asked.arguments["annual_rate"] == "3.5" and asked.arguments["months"] == "240" and reader.seen == []
+    # По-заплетен предишен въпрос: моделът чете двете съобщения заедно.
+    assert asyncio.run(read_calc_request(reader, "А при 3,5%?", previous=UNCLEAR)) is None
     assert "Предишно съобщение:" in reader.seen[0] and "Сегашно съобщение: А при 3,5%?" in reader.seen[0]
     assert len(reader.seen[0]) < len(CALC_PROMPT) + 400
     # Продължението взима думата, която пита за число, от предишния въпрос; само, или след обикновено съобщение, то не отваря портата.
@@ -571,45 +577,39 @@ def blob(messages) -> str:
 
 
 def test_purchase_question_runs_the_tool_and_the_prompt_holds_the_lines(client, auth_header, monkeypatch) -> None:
-    script = Script(
-        client.app.state.llm,
-        monkeypatch,
-        '{"operation": "purchase_costs", "parameters": {"price": "78 000", "commission_percent": 3, "tax_percent": 3, "notary_fee": 1100, "currency": "EUR"}, "asked": "общо при покупка"}',
-        "Ето сметката, ред по ред.",
-    )
+    script = Script(client.app.state.llm, monkeypatch, "Ето сметката, ред по ред.")
     body = ask(client, auth_header, PURCHASE)
-    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето сметката, ред по ред."
-    assert len(script.prompts) == 2, "една допълнителна заявка към модела: четенето на числата"
-    reading, answer = blob(script.prompts[0]), blob(script.prompts[1])
-    # Четенето получава само указанието и съобщението: без системния промпт, инструментите и спомените.
-    assert reading.startswith("Ти разчиташ въпрос за сметка") and PURCHASE in reading
-    assert "TOOL_CALL" not in reading and "Вътрешни инструменти" not in reading and len(reading) < len(CALC_PROMPT) + len(PURCHASE) + 50
+    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето сметката, ред по ред.\n\n**Точната сметка:** Общо: 83 780,00 €."
+    assert len(script.prompts) == 1, "ясната сметка се чете от кода: нито една допълнителна заявка към модела"
+    answer = blob(script.prompts[0])
     assert "Готова сметка" in answer and "не я преизчислявай" in answer
     for line in ("Цена на имота: 78 000,00 €", "Комисиона 3%: 2 340,00 €", "Местен данък 3%: 2 340,00 €", "Нотариус и вписване: 1 100,00 €", "Общо: 83 780,00 €"):
         assert line in answer
 
 
+def test_an_unclear_sum_costs_one_short_reading_and_the_code_does_the_sum(client, auth_header, monkeypatch) -> None:
+    script = Script(client.app.state.llm, monkeypatch, '{"operation": "percent_of", "parameters": {"percent": 15, "amount": 78000}}', "Ето.")
+    body = ask(client, auth_header, UNCLEAR)
+    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето.\n\n**Точната сметка:** 15% от 78 000,00 € = 11 700,00 €."
+    assert len(script.prompts) == 2, "една допълнителна заявка към модела: четенето на числата"
+    reading, answer = blob(script.prompts[0]), blob(script.prompts[1])
+    # Четенето получава само указанието и съобщението: без системния промпт, инструментите и спомените.
+    assert reading.startswith("Ти разчиташ въпрос за сметка") and UNCLEAR in reading
+    assert "TOOL_CALL" not in reading and "Вътрешни инструменти" not in reading and len(reading) < len(CALC_PROMPT) + len(UNCLEAR) + 50
+    assert "15% от 78 000,00 € = 11 700,00 €" in answer
+
+
 def test_loan_question_without_the_rate_makes_the_model_ask(client, auth_header, monkeypatch) -> None:
-    script = Script(
-        client.app.state.llm,
-        monkeypatch,
-        '{"operation": "loan_payment", "parameters": {"principal": 26000, "annual_rate": null, "years": null, "months": null}, "asked": "вноската"}',
-        "Каква е годишната лихва и за колко месеца е кредитът?",
-    )
+    script = Script(client.app.state.llm, monkeypatch, "Каква е годишната лихва и за колко месеца е кредитът?")
     body = ask(client, auth_header, "Каква е вноската за кредит 26 000 евро?")
     assert body["tools_used"] == [] and body["reply"].startswith("Каква е годишната лихва")
-    prompt = blob(script.prompts[1])
-    assert "липсва: годишната лихва в проценти, срокът в месеци" in prompt and "Не смятай с предположени стойности" in prompt
+    prompt = blob(script.prompts[0])
+    assert len(script.prompts) == 1 and "липсва: годишната лихва в проценти, срокът в месеци" in prompt and "Не смятай с предположени стойности" in prompt
 
 
 def test_open_calculation_does_not_stop_the_research(client, auth_header, web, monkeypatch) -> None:
     """„при лихвата в момента“: моделът пита за лихвата, но проверката за сегашната лихва все пак тръгва."""
-    script = Script(
-        client.app.state.llm,
-        monkeypatch,
-        '{"operation": "loan_payment", "parameters": {"principal": 26000, "annual_rate": null, "months": null}}',
-        "Каква е лихвата и срокът на кредита?",
-    )
+    script = Script(client.app.state.llm, monkeypatch, "Каква е лихвата и срокът на кредита?")
     body = ask(client, auth_header, "Каква е вноската за кредит 26 000 евро при лихвата в момента?")
     assert body["tools_used"] == [] and body["reply"].startswith("Каква е лихвата")
     assert any(kind == "search" for kind, _query, _agent in web), "проучването не бива да се пропуска заради отворената сметка"
@@ -620,18 +620,22 @@ def test_open_calculation_does_not_stop_the_research(client, auth_header, web, m
     ("message", "json_answer", "lines"),
     [
         ("Колко е 2 500 евро на кв.м за 65 кв.м?", '{"operation": "area_price", "parameters": {"sqm_price": 2500, "area": 65}}', ["Обща цена: 162 500,00 €"]),
-        ("Колко е 1 000 евро с ДДС?", '{"operation": "gross_from_net", "parameters": {"net": 1000, "vat_percent": null}}', ["Без ДДС: 1 000,00 €", "С ДДС: 1 200,00 €"]),
-        ("Колко е 1 200 евро без ДДС?", '{"operation": "net_from_gross", "parameters": {"gross": 1200}}', ["Без ДДС: 1 000,00 €"]),
-        ("Колко е 12 500 * 3 + 1 200?", '{"operation": "expression", "parameters": {"expression": "12 500 * 3 + 1 200"}}', ["12 500 * 3 + 1 200 = 38 700"]),
-        ("Колко лихва ще платя общо за кредит 26 000 при 12% за 3 години?", '{"operation": "total_interest", "parameters": {"principal": 26000, "annual_rate": 12, "years": 3}}', ["Платена лихва за срока: 5 088,52"]),
-        ("Каква е доходността на имот за 78 000 евро при наем 400 евро?", '{"operation": "rent_yield", "parameters": {"price": 78000, "monthly_rent": 400}}', ["6,15%"]),
+        ("Колко е 1 000 евро с ДДС?", None, ["Без ДДС: 1 000,00 €", "С ДДС: 1 200,00 €"]),
+        ("Колко е 1 200 евро без ДДС?", None, ["Без ДДС: 1 000,00 €"]),
+        ("Колко е 12 500 * 3 + 1 200?", None, ["12 500 * 3 + 1 200 = 38 700"]),
+        ("Колко лихва ще платя общо за кредит 26 000 при 12% за 3 години?", None, ["Платена лихва за срока: 5 088,52"]),
+        ("Каква е доходността на имот за 78 000 евро при наем 400 евро?", None, ["6,15%"]),
+        ("Каква е вноската за кредит 100 000 евро при 4% за 5 години и 6 месеца?", None, ["Срок: 66 месеца", "Месечна вноска: 1 690,44 €"]),
+        ("Колко е комисионата 3% + ДДС за имот 95 000 евро?", None, ["Комисиона 3%: 2 850,00 €", "ДДС 20%: 570,00 €", "Комисиона с ДДС: 3 420,00 €"]),
     ],
 )
 def test_the_ready_lines_reach_the_model(client, auth_header, monkeypatch, message, json_answer, lines) -> None:
-    script = Script(client.app.state.llm, monkeypatch, json_answer, "Ето.")
+    """Without a queued reading the code reads the sum alone; with one the model is asked once."""
+    script = Script(client.app.state.llm, monkeypatch, *([json_answer] if json_answer else []), "Ето.")
     body = ask(client, auth_header, message)
-    assert body["tools_used"] == ["calculate"] and body["reply"] == "Ето." and len(script.prompts) == 2
-    prompt = blob(script.prompts[1])
+    assert body["tools_used"] == ["calculate"] and len(script.prompts) == (2 if json_answer else 1)
+    assert body["reply"].startswith("Ето.\n\n**Точната сметка:** ") and lines[-1] in body["reply"], "числото стига до човека и когато моделът го пропусне"
+    prompt = blob(script.prompts[-1])
     assert "Готова сметка" in prompt
     for line in lines:
         assert line in prompt, message
@@ -639,12 +643,16 @@ def test_the_ready_lines_reach_the_model(client, auth_header, monkeypatch, messa
 
 @pytest.mark.parametrize("message", NOT_A_SUM)
 def test_questions_that_are_not_a_sum_are_answered_as_before(client, auth_header, monkeypatch, message) -> None:
-    script = Script(client.app.state.llm, monkeypatch, NONE, "Добре.")
+    script = Script(client.app.state.llm, monkeypatch, *([NONE] if calc_gate(message) else []), "Добре.")
     body = ask(client, auth_header, message)
     assert body["tools_used"] == [] and body["reply"] == "Добре."
-    assert len(script.prompts) == 2, "портата се отваря, моделът казва „none“"
-    prompt = blob(script.prompts[1])
+    prompt = blob(script.prompts[-1])
     assert "Готова сметка (" not in prompt and "иска сметка" not in prompt
+
+
+def test_almost_none_of_them_costs_a_reading() -> None:
+    """Огледът, цената на пазара, броят сделки: нито една от тези сметки няма числата си в текста, моделът не се пита."""
+    assert [message for message in NOT_A_SUM if calc_gate(message)] == ["Колко е ДДС при продажба на нов апартамент за 120 000 евро с ДДС?"]
 
 
 @pytest.mark.parametrize("message", QUIET[::6])
@@ -671,7 +679,7 @@ def test_everyday_talk_reaches_the_model_untouched_without_an_extra_call(client,
 )
 def test_a_bad_reading_changes_nothing_and_no_error_reaches_the_person(client, auth_header, monkeypatch, json_answer) -> None:
     script = Script(client.app.state.llm, monkeypatch, json_answer, "Петнайсет процента от 78 000 са 11 700 евро.")
-    body = ask(client, auth_header, "Колко е 15% от 78 000 евро?")
+    body = ask(client, auth_header, UNCLEAR)
     assert body["tools_used"] == [] and body["reply"] == "Петнайсет процента от 78 000 са 11 700 евро."
     assert "error" not in body
     prompt = blob(script.prompts[-1])
@@ -679,7 +687,7 @@ def test_a_bad_reading_changes_nothing_and_no_error_reaches_the_person(client, a
 
 
 def test_silent_answer_falls_back_to_the_table(client, auth_header, monkeypatch) -> None:
-    Script(client.app.state.llm, monkeypatch, '{"operation": "loan_payment", "parameters": {"principal": 26000, "annual_rate": 12, "months": 36}}', "")
+    Script(client.app.state.llm, monkeypatch, "")
     body = ask(client, auth_header, "Каква е вноската за кредит 26 000 евро при 12% за 36 месеца?")
     assert body["tools_used"] == ["calculate"] and "- Месечна вноска: 863,57 €" in body["reply"]
 
@@ -694,10 +702,10 @@ def test_agent_without_the_tool_gets_no_ready_sum_and_no_extra_call(client, auth
 
 def test_the_status_says_it_counts_only_when_there_is_a_sum(client, auth_header, monkeypatch) -> None:
     """„Смятам“ се показва едва след готова сметка; отказ на инструмента („2 ** 100“) не го показва."""
-    Script(client.app.state.llm, monkeypatch, '{"operation": "expression", "parameters": {"expression": "2 ** 100"}}', "Това е много голямо число.")
+    Script(client.app.state.llm, monkeypatch, *(['{"operation": "expression", "parameters": {"expression": "2 ** 100"}}'] if plain_request("Колко е 2 ** 100?") is None else []), "Това е много голямо число.")
     rows = events(client, auth_header, "Колко е 2 ** 100?")
     assert {"status": "Смятам"} not in rows and not any(row.get("error") for row in rows)
-    Script(client.app.state.llm, monkeypatch, '{"operation": "percent_of", "parameters": {"percent": 15, "amount": 78000}}', "11 700 евро.")
+    Script(client.app.state.llm, monkeypatch, "11 700 евро.")
     rows = events(client, auth_header, "Колко е 15% от 78 000?")
     assert {"status": "Смятам"} in rows and any("calculate" in str(row.get("tools_used")) for row in rows)
 
@@ -705,18 +713,18 @@ def test_the_status_says_it_counts_only_when_there_is_a_sum(client, auth_header,
 # ----------------------------------------------------------------- the last review, finding by finding
 
 
-def test_vat_direction_comes_from_the_reading_and_the_code_only_computes(client, auth_header, monkeypatch) -> None:
+def test_vat_direction_comes_from_the_words_and_the_code_only_computes(client, auth_header, monkeypatch) -> None:
     """„Колко е 1 000 евро с ДДС?“ даваше 833,33 € (обърната формула). Сега посоката е прочетена, кодът само смята."""
     for message, json_answer, total in (
-        ("Колко е 1 000 евро с ДДС?", '{"operation": "gross_from_net", "parameters": {"net": 1000}}', "С ДДС: 1 200,00 €"),
-        ("Колко е 1 200 евро без ДДС?", '{"operation": "net_from_gross", "parameters": {"gross": 1200}}', "Без ДДС: 1 000,00 €"),
+        ("Колко е 1 000 евро с ДДС?", None, "С ДДС: 1 200,00 €"),
+        ("Колко е 1 200 евро без ДДС?", None, "Без ДДС: 1 000,00 €"),
         ("Колко става 1 000 евро с ДДС?", '{"operation": "gross_from_net", "parameters": {"net": 1000}}', "С ДДС: 1 200,00 €"),
         ("Колко става с ДДС 1 000 евро?", '{"operation": "gross_from_net", "parameters": {"net": 1000}}', "С ДДС: 1 200,00 €"),
     ):
-        script = Script(client.app.state.llm, monkeypatch, json_answer, "Ето.")
+        script = Script(client.app.state.llm, monkeypatch, *([json_answer] if json_answer and plain_request(message) is None else []), "Ето.")
         body = ask(client, auth_header, message)
-        assert body["tools_used"] == ["calculate"], message
-        prompt = blob(script.prompts[1])
+        assert body["tools_used"] == ["calculate"] and body["reply"] == f"Ето.\n\n**Точната сметка:** {total}.", message
+        prompt = blob(script.prompts[-1])
         assert total in prompt and "833,33" not in prompt and "1 440,00" not in prompt, message
 
 
@@ -749,9 +757,9 @@ def test_counting_properties_is_not_a_purchase_bill(client, auth_header, monkeyp
         "Колко е средно на апартамент при 12 апартамента за 950 000 евро общо?",
         "Колко общо струват 3 апартамента за 78 000 евро?",
     ):
-        script = Script(client.app.state.llm, monkeypatch, NONE, "Добре.")
+        script = Script(client.app.state.llm, monkeypatch, "Добре.")
         body = ask(client, auth_header, message)
-        assert body["tools_used"] == [] and "иска сметка" not in blob(script.prompts[1]), message
+        assert body["tools_used"] == [] and body["reply"] == "Добре." and "иска сметка" not in blob(script.prompts[0]), message
 
 
 def test_an_alternative_with_or_is_asked_about_not_resolved_silently() -> None:
@@ -915,10 +923,10 @@ def test_no_currency_is_claimed_when_the_text_names_none() -> None:
 
 
 def test_no_currency_reaches_the_chat_as_a_bare_number(client, auth_header, monkeypatch) -> None:
-    script = Script(client.app.state.llm, monkeypatch, '{"operation": "percent_of", "parameters": {"percent": 15, "amount": 78000, "currency": "EUR"}}', "Ето.")
+    script = Script(client.app.state.llm, monkeypatch, "Ето.")
     body = ask(client, auth_header, "Колко е 15% от 78 000?")
     assert body["tools_used"] == ["calculate"]
-    prompt = blob(script.prompts[1])
+    prompt = blob(script.prompts[0])
     assert "15% от 78 000,00 = 11 700,00" in prompt and "11 700,00 €" not in prompt
 
 
@@ -1140,3 +1148,168 @@ def test_checking_a_text_full_of_numbers_is_fast() -> None:
     for operation in OPERATIONS:
         calc_request({"operation": operation, "parameters": {"price": 1000, "principal": 1001, "amount": 1002, "annual_rate": 4, "years": 5}}, text)
     assert time.perf_counter() - started < 1.0
+
+
+# ----------------------------------------------------------------- what the code reads alone, and what it leaves alone
+
+FEE = "Колко е комисионата 3% за имот 95 000 евро?"
+
+
+@pytest.mark.parametrize(
+    ("message", "previous", "expected"),
+    [
+        ("Колко е 3% от 78 000 евро?", "", "2 340,00 €"),
+        ("колко е 3% от 95000", "", "2 850,00"),
+        ("Каква е вноската за кредит 26 000 евро при 12% за 36 месеца?", "", "863,57 €"),
+        ("Каква ще ми е месечната вноска за ипотека 100 000 евро, 4% лихва, 20 години?", "", "605,98 €"),
+        ("Колко лихва ще платя общо за кредит 26 000 при 12% за 3 години?", "", "5 088,52"),
+        (PURCHASE, "", "83 780,00 €"),
+        (FEE, "", "2 850,00 €"),
+        ("Колко е 1 000 евро с ДДС?", "", "1 200,00 €"),
+        ("Колко е 1 200 евро без ДДС?", "", "1 000,00 €"),
+        ("Колко излиза на кв.м апартамент за 78 000 евро с площ 65 кв.м?", "", "1 200,00 €/кв.м"),
+        ("Колко излизат 65 кв.м по 1 200 евро?", "", "78 000,00 €"),
+        ("Каква е доходността на имот за 78 000 евро при наем 400 евро?", "", "6,15%"),
+        ("Колко е 65*1200", "", "78 000"),
+        ("А при 3,5%?", LOAN, "579,96 €"),
+        ("А за 120 000 евро?", LOAN, "727,18 €"),
+        ("А за 10 години и 6 месеца?", LOAN, "973,25 €"),
+        ("А при 2%?", FEE, "1 900,00 €"),
+        ("А за 80 000?", FEE, "2 400,00 €"),
+    ],
+)
+def test_a_plain_sum_is_read_by_code_with_no_model_call(message, previous, expected) -> None:
+    """На сървъра едно четене от модела е половин минута; ясната сметка не го чака."""
+
+    class Never:
+        async def chat(self, messages, model=None, stream=False):
+            raise AssertionError("моделът не бива да се пита")
+
+    asked = asyncio.run(read_calc_request(Never(), message, previous=previous))
+    assert asked is not None and asked.missing == [] and run_calculation(asked.operation, asked.arguments)["total_text"] == expected
+
+
+def test_the_code_reads_alone_only_what_leaves_nothing_to_guess() -> None:
+    for message in (
+        UNCLEAR,
+        "Каква е вноската за кредит 100 000 евро при 4% за 20 години с 6 месеца гратисен период?",
+        "Каква ще е вноската за апартамент 100 000 евро, ако давам 20 000 евро, при 3% за 25 години?",
+        "Колко е 5 + 3 и 7 + 2?",
+        "Колко е вноската и колко е комисионата 3% за имот 95 000 евро?",
+        "Каква е вноската за кредит 100 000 евро при 3% или 4% за 20 години?",
+    ):
+        assert plain_request(message) is None, message
+
+
+@pytest.mark.parametrize("reading", [{"years": 5, "months": 6}, {"years": 5}, {"months": 66}, {"months": 6}])
+def test_years_and_months_make_one_term(reading) -> None:
+    """„5 години и 6 месеца“ ставаше 6 месеца: вноска 16 861 € вместо 1 690 €. Сборът е на кода, каквото и да прочете моделът."""
+    parameters = {"principal": 100000, "annual_rate": 4, **reading}
+    assert total("loan_payment", parameters, "Каква е вноската за кредит 100 000 евро при 4% за 5 години и 6 месеца?") == "1 690,44 €"
+    assert total("total_interest", parameters, "Колко лихва ще платя общо за кредит 100 000 евро при 4% за 5 години и 6 месеца?") == "11 569,04 €"
+
+
+def test_other_ways_to_say_a_term() -> None:
+    base = {"principal": 100000, "annual_rate": 4}
+    assert total("loan_payment", {**base, "years": 5}, "Каква е вноската за кредит 100 000 евро при 4% за 5 години и половина?") == "1 690,44 €"
+    assert total("loan_payment", {**base, "years": 1, "months": 6}, "Каква е вноската за кредит 100 000 евро при 4% за 1 година и 6 месеца?") == "5 733,14 €"
+    # Гратисният период не е част от срока и не го измества: по тази формула вноската не се смята.
+    for reading in ({"years": 20, "months": 6}, {"years": 20}, {"months": 6}):
+        assert total("loan_payment", {**base, **reading}, "Каква е вноската за кредит 100 000 евро при 4% за 20 години с 6 месеца гратисен период?") is None
+    # Новият срок измества стария, в която и мярка да е казан.
+    assert total("loan_payment", {**base, "years": 10, "months": 36}, "А за 10 години?", "Каква е вноската за кредит 100 000 евро при 4% за 36 месеца?") == "1 012,45 €"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Колко е комисионата 3% + ДДС за имот 95 000 евро?",
+        "Сметни комисиона 3% + ДДС върху 95 000 евро",
+        "Продаваме за 95 000 евро, комисиона 3% + ДДС, колко излиза общо?",
+        "Колко е комисионата 3% плюс 20% ДДС за имот 95 000 евро?",
+    ],
+)
+def test_vat_on_top_of_the_commission_is_added(message) -> None:
+    assert total("commission", {"price": 95000, "commission_percent": 3}, message) == "3 420,00 €"
+    # Самите 3% не са отговорът, когато се пита и за ДДС.
+    assert total("percent_of", {"percent": 3, "amount": 95000}, message) is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Колко общо ще платя за апартамент за 95 000 евро с 3% комисиона?",
+        "Каква е цената с комисионата, ако имотът е 95 000 евро и комисионата 3%?",
+        "Колко ще получи собственикът от 95 000 евро след 3% комисиона?",
+        "Двете страни плащат по 3% комисиона от 95 000 евро. Колко взима агенцията общо?",
+        "Собственикът иска 95 000 евро чисти, комисионата е 3%. Колко да е цената в обявата?",
+    ],
+)
+def test_the_commission_is_not_the_answer_to_another_question(message) -> None:
+    assert total("commission", {"price": 95000, "commission_percent": 3}, message) is None
+
+
+def test_who_asks_for_the_commission_gets_it() -> None:
+    for message in ("Колко взима агенцията при 3% комисиона от 95 000 евро?", "Колко комисиона ще платя за 95 000 евро при 3%?", "Имот 95 000 евро, комисиона 3%. Колко е?"):
+        assert total("commission", {"price": 95000, "commission_percent": 3}, message) == "2 850,00 €", message
+    assert total("commission", {"price": 80000, "commission_percent": 3}, "А за 80 000 евро?", "Колко е комисионата 3% + ДДС за имот 95 000 евро?") == "2 880,00 €"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Каква ще е вноската за апартамент 100 000 евро, ако давам 20 000 евро, при 3% за 25 години?",
+        "Каква ще е вноската за апартамент 100 000 евро с 20% собствени средства при 3% за 25 години?",
+        "Каква е вноската за апартамент 100 000 евро, банката финансира 80%, при 3% за 25 години?",
+        "Имам 20 000 евро. Каква вноска да очаквам за апартамент 100 000 евро при 3% за 25 години?",
+        "Каква ще е вноската за кредит за апартамент 100 000 евро, ако давам 20 000 евро, при 3% за 25 години?",
+    ],
+)
+def test_the_whole_price_is_not_the_loan_when_there_is_own_money(message) -> None:
+    assert total("loan_payment", {"principal": 100000, "annual_rate": 3, "years": 25}, message) is None
+    assert total("loan_payment", {"principal": 100000, "annual_rate": 3, "years": 25}, "Каква ще е вноската за апартамент 100 000 евро при 3% за 25 години?") == "474,21 €"
+
+
+@pytest.mark.parametrize(
+    ("message", "operation", "parameters"),
+    [
+        ("Каква е цената на кв.м в Тракия през 2026 г.?", "price_per_sqm", {}),
+        ("Колко самоучастие искат за кредит 100 000 евро?", "loan_payment", {"principal": 100000}),
+        ("Колко кредит мога да взема при заплата 3 000 лв.?", "loan_payment", {"principal": 3000}),
+        ("Колко е наемът за двустаен 65 кв.м в Кючука?", "area_price", {"area": 65}),
+        ("Кредитът е 100 000 евро при 4%. Каква е ролята на застраховката?", "loan_payment", {"principal": 100000, "annual_rate": 4}),
+    ],
+)
+def test_a_misreading_model_never_makes_the_chat_ask_for_numbers(message, operation, parameters) -> None:
+    assert calc_gate(message) == ""
+    assert calc_request({"operation": operation, "parameters": parameters}, message) is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Имотът е 78 000 евро, 65 кв.м. Каква е следващата стъпка?",
+        "Продавам за 78 000 евро с 3% комисиона. Какво ще ме посъветваш?",
+        "Купувачът има 40 000 евро и иска кредит 60 000 евро. Каква е процедурата?",
+        "Колко струва престой 10-12 януари?",
+        "Колко струва 65-70 кв.м в Тракия?",
+        "Колко е цената на ул. Иван Вазов 12/14?",
+        "Колко струва на етаж 3/6?",
+    ],
+)
+def test_no_model_call_for_ranges_addresses_and_advice(message) -> None:
+    assert calc_gate(message) == ""
+
+
+def test_a_part_of_a_sum_is_not_the_sum() -> None:
+    text = "Колко е 78 000 + 3% комисиона + 1 100 нотариус?"
+    assert total("expression", {"expression": "78 000 + 3%"}, text) is None
+    assert total("expression", {"expression": "78 000 + 3% + 1 100"}, text) == "81 440"
+    for message, expression in (("Колко струва престой 10-12 януари?", "10-12"), ("Колко е цената на ул. Иван Вазов 12/14?", "12/14"), ("Колко струва 65-70 кв.м в Тракия?", "65-70")):
+        assert total("expression", {"expression": expression}, message) is None, message
+    assert total("expression", {"expression": "12/4"}, "колко е 12/4") == "3" and total("expression", {"expression": "78 000 - 5 000"}, "Колко е 78 000 - 5 000?") == "73 000"
+
+
+def test_the_ready_block_names_the_result_by_its_own_line() -> None:
+    block = ready_block(run_calculation("loan_payment", {"principal": 26000, "annual_rate": 12, "months": 36}))
+    assert "накрая резултата: Месечна вноска: 863,57 €" in block and "общо: 863,57" not in block

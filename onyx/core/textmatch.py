@@ -154,6 +154,13 @@ _NOT_A_SUM = re.compile(r"\d\s*[-–—]\s*\d|отстъпк|намал|мину
 _CURRENCY = {"€": "€", "евро": "€", "eur": "€", "лв": "лв", "лева": "лв", "bgn": "лв", "$": "$", "долара": "$", "usd": "$"}
 
 
+def says_number(reply: str, value: float) -> bool:
+    """Whether the text gives this number, exact or rounded („около 370 €“ for 369,80 €, „90 хил.“ for 90 000)."""
+    given = {float(number) for number in evidence_numbers(reply)}
+    given |= {1000 * float(number) for said in re.findall(r"(\d[\d.,]*)\s*хил", reply or "", re.IGNORECASE) for number in evidence_numbers(said)}
+    return any(abs(number - value) <= max(0.01, 0.002 * abs(value)) for number in given)
+
+
 def wrong_total(reply: str) -> tuple[str, str] | None:
     """The total the answer gives and the real sum of the amounts it lists, when the two differ.
 
