@@ -107,7 +107,7 @@ test("chat: Onyx decides, Ted's tools run here with the employee's rights, no ot
   const [a, b] = toOnyx();
   assert.strictEqual(a.h.authorization, "Bearer " + TOKEN); assert.strictEqual(a.init.redirect, "error"); assert.ok(a.init.signal);
   assert.strictEqual(a.body.stream, false); assert.strictEqual(a.body.agent_id, "agent-7"); assert.strictEqual(a.body.tool_choice, "auto");
-  assert.ok(a.body.deadline_ms > 1000 && a.body.deadline_ms <= 240000 && a.body.max_tokens === 1200);
+  assert.ok(a.body.deadline_ms > 1000 && a.body.deadline_ms <= 268000 && a.body.max_tokens === 1200);
   assert.strictEqual(a.body.messages[0].role, "system"); assert.match(lastUser(a), /broker@example\.test[\s\S]*Страница: Клиенти[\s\S]*СЪОБЩЕНИЕ ОТ СЛУЖИТЕЛЯ\nнамери Иван$/);
   const res = b.body.messages.slice(-1)[0], call = b.body.messages.slice(-2)[0];
   assert.strictEqual(res.role, "tool"); assert.strictEqual(res.tool_call_id, call.tool_calls[0].id);
@@ -135,7 +135,7 @@ test("chat: a choice saved under an earlier name of the model opens the same mod
   for (const id of ["onyx-7.30", "onyx-8", "n8n:onyx-7.3", ""]) assert.strictEqual(ONYX.same(id), false, id);
 });
 
-test("effort: one of four values reaches Onyx, anything else is pro; each level has its own time and all fit in 300 s", async () => {
+test("effort: one of four values reaches Onyx, anything else is pro; every level waits up to the ceiling and all fit in 300 s", async () => {
   assert.deepStrictEqual(Object.keys(ONYX.LEVELS), ["basic", "pro", "ultra", "ultracode"]);
   const most = {};
   for (const [sent, got] of [["basic", "basic"], ["pro", "pro"], ["ultra", "ultra"], ["ultracode", "ultracode"], [undefined, "pro"], ["max", "pro"], ["Ultra", "pro"], ["__proto__", "pro"], ["constructor", "pro"], [{ a: 1 }, "pro"], [["ultra"], "pro"], [7, "pro"]]) {
@@ -144,7 +144,8 @@ test("effort: one of four values reaches Onyx, anything else is pro; each level 
     assert.deepStrictEqual(toOnyx().map((c) => c.body.effort), [got, got], "изпратено: " + JSON.stringify(sent)); /* и след инструмент */
     const ms = toOnyx()[0].body.deadline_ms; assert.ok(ms <= ONYX.LEVELS[got].stepMs && ms > ONYX.LEVELS[got].stepMs - 5000, got + " " + ms); most[got] = ms;
   }
-  assert.ok(most.basic < most.pro && most.pro < most.ultra);
+  /* на процесор и Basic чете правилата с минути: всички нива чакат до тавана, по-кратко чакане няма */
+  for (const id of Object.keys(ONYX.LEVELS)) assert.ok(most[id] > 260000 && most[id] <= 268000, id + " " + most[id]);
   const max = require("../vercel.json").functions["api/assistant.js"].maxDuration * 1000;
   for (const [id, l] of Object.entries(ONYX.LEVELS)) assert.ok(l.stepMs <= l.totalMs && l.totalMs <= max - 25000 && l.answerMs < l.totalMs && l.stepMs <= 290000, id);
 });

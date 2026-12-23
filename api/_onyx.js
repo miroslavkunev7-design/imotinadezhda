@@ -18,10 +18,12 @@ const RESULT = 6000;
 
 /* Нивата. По-силното ниво чете и пише по-бавно, затова чака повече:
    totalMs – целият ход; stepMs – една стъпка на модела; answerMs – времето, пазено за последния отговор след инструментите.
-   Най-много 270 s: функцията се спира на 300 s (vercel.json), а сайтът трябва да успее да каже какво е станало. */
+   Най-много 270 s: функцията се спира на 300 s (vercel.json), а сайтът трябва да успее да каже какво е станало.
+   Всички нива чакат до този таван: на процесор първото четене на правилата и инструментите (около 3 700 токена)
+   отнема минути и при по-къс срок никога не завършва, затова и не остава готово за следващия въпрос. */
 const LEVELS = {
-  basic: { totalMs: 180000, stepMs: 170000, answerMs: 60000 },
-  pro: { totalMs: 250000, stepMs: 240000, answerMs: 90000 },
+  basic: { totalMs: 270000, stepMs: 268000, answerMs: 60000 },
+  pro: { totalMs: 270000, stepMs: 268000, answerMs: 90000 },
   ultra: { totalMs: 270000, stepMs: 268000, answerMs: 140000 },
   ultracode: { totalMs: 270000, stepMs: 268000, answerMs: 140000 }
 };
@@ -74,7 +76,7 @@ function failure(e, o) {
   if (done.length || unsure.length) {
     text += (done.length ? " Преди това вече е изпълнено: " + done.join(", ") + "." : "") + (unsure.length ? " Не е ясно дали е изпълнено: " + unsure.join(", ") + "." : "") + " Проверете в CRM, преди да опитате отново.";
   } else {
-    const slow = code === "timeout" && limits(x.effort).totalMs > LEVELS.pro.totalMs;
+    const slow = code === "timeout" && /^ultra/.test(effortOf(x.effort));
     const n8n = x.n8n ? "изберете " + (x.before ? "друг " : "") + "агент от групата „Агенти n8n“" : "";
     const next = [slow ? "Опитайте на ниво Pro" : TRY[code], n8n].filter(Boolean).join(" или ");
     if (next) text = ONE.test(code) ? text.replace(/\.$/, " – ") + next[0].toLowerCase() + next.slice(1) + "." : text + " " + next[0].toUpperCase() + next.slice(1) + ".";
