@@ -189,6 +189,31 @@ assert.match(themed, /--gc-bg:#0e0a16/);
 assert.match(src, /--gc-accent/);
 assert.match(src, /data-gc-accent-pick/);
 assert.match(src, /light-emerald/);
+assert.match(src, /function hexToRgb/);
+assert.match(src, /function relLum/);
+assert.match(src, /function contrastRatio/);
+assert.match(src, /function pickReadableText/);
+assert.match(src, /#16a34a/);
+assert.match(src, /data-gc-live/);
+assert.match(src, /transition:width \.25s ease,background-color \.25s ease/);
+
+const lowContrast = renderUiBlocks([{
+  type: "graphic_card",
+  id: "contrast-1",
+  theme: { bg: "#ffffff", surface: "#fffdf9", text: "#f5f5f7", muted: "#eeeeee", accent: "#7a162b", border: "#7a162b" },
+  sections: [{ type: "header", title: "Контраст" }, { type: "stages", overall_label: "Общ LIVE прогрес", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }, { id: "t2", title: "B", done: false }, { id: "t3", title: "C", done: false }] }] }]
+}]);
+assert.match(lowContrast, /data-gc-mode="light"/);
+assert.doesNotMatch(lowContrast, /--gc-text:#f5f5f7/);
+assert.match(lowContrast, /--gc-text:#111827|--gc-text:#1e1b18|--gc-text:#000000/);
+assert.match(lowContrast, /Общ LIVE прогрес/);
+assert.match(lowContrast, /data-gc-live="low"/);
+assert.match(lowContrast, /data-gc-check/);
+
+const twoTone = renderUiBlocks([{ type: "graphic_card", id: "ivory", variant: "kpi", value: "1", theme: { preset: "ivory-burgundy" } }]);
+assert.match(twoTone, /--gc-bg:#fffdf9/);
+assert.match(twoTone, /--gc-accent:#7a162b/);
+assert.match(twoTone, /data-gc-mode="light"/);
 
 const ui = renderUiBlocks([
   { type: "table", columns: ["Град", "Цена"], rows: [["Шумен", "100000"]] },
