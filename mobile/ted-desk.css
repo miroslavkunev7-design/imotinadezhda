@@ -1377,7 +1377,22 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) {
   }
 }
 
-/* Ted graphic_card: high-contrast plan cards, green ticks, live progress, bold mobile graphics */
+/* Ted graphic_card: high-contrast plan cards, two-tone bg/surface, green ticks, live progress, bold mobile graphics */
+html body .nda-win .ted-gc,
+html body .nda-win.tg-app .ted-gc {
+  color: var(--gc-bg-text, var(--gc-text));
+}
+html body .nda-win .ted-gc-stage,
+html body .nda-win .ted-gc-hero,
+html body .nda-win .ted-gc-tile,
+html body .nda-win .ted-gc-group,
+html body .nda-win.tg-app .ted-gc-stage,
+html body .nda-win.tg-app .ted-gc-hero,
+html body .nda-win.tg-app .ted-gc-tile,
+html body .nda-win.tg-app .ted-gc-group {
+  color: var(--gc-surface-text, var(--gc-text));
+  background: var(--gc-surface);
+}
 html body .nda-win .ted-gc,
 html body .nda-win.tg-app .ted-gc {
   border-width: 2px;
