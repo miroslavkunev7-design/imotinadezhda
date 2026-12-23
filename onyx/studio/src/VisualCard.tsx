@@ -12,7 +12,7 @@ export type VisualCardRecord = {
 };
 
 type Payload = Record<string, unknown>;
-type Subtask = { id: string; text: string; done?: boolean };
+type Subtask = { id: string; text: string; done?: boolean; note?: string };
 type Stage = { title: string; icon?: string; subtasks: Subtask[] };
 type BodyProps = { card: VisualCardRecord; agentId: string; payload: Payload; onChange?: (card: VisualCardRecord) => void };
 
@@ -79,6 +79,8 @@ function PlanAccordion({ card, agentId, payload, onChange }: BodyProps) {
   const doneIn = (stage: Stage) => stage.subtasks.filter((item) => item.done).length;
   const total = stages.reduce((sum, stage) => sum + stage.subtasks.length, 0);
   const done = stages.reduce((sum, stage) => sum + doneIn(stage), 0);
+  // Отворен е етапът, по който има още работа: при готови части това са „Следващи стъпки“.
+  const current = Math.max(0, stages.findIndex((stage) => doneIn(stage) < stage.subtasks.length));
   const { busy, error, setError, run } = useAction();
 
   const toggle = (subtask: Subtask) =>
@@ -105,7 +107,7 @@ function PlanAccordion({ card, agentId, payload, onChange }: BodyProps) {
       <Bar value={total ? share((done / total) * 100) : 0} label="Напредък по плана" />
       <ErrorNote message={error} onClose={() => setError("")} />
       {stages.map((stage, index) => (
-        <details key={`${index}-${stage.title}`} open={index === 0} className="group rounded-xl bg-onyx-900">
+        <details key={`${index}-${stage.title}`} open={index === current} className="group rounded-xl bg-onyx-900">
           <summary className="flex min-h-11 list-none items-center gap-3 px-3 py-2 [&::-webkit-details-marker]:hidden">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-onyx-700 text-xs font-semibold tabular-nums">
               {stage.icon || index + 1}
@@ -128,6 +130,7 @@ function PlanAccordion({ card, agentId, payload, onChange }: BodyProps) {
                     className="h-5 w-5 shrink-0 accent-onyx-accent"
                   />
                   <span className={`prose-text min-w-0 ${task.done ? "text-slate-400 line-through" : ""}`}>{task.text}</span>
+                  {task.note ? <span className="ml-auto max-w-[45%] text-right text-xs text-slate-400">{task.note}</span> : null}
                 </label>
               </li>
             ))}
