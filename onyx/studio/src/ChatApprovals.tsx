@@ -7,7 +7,7 @@ import { ErrorNote, Spinner, useAction } from "./ui";
 const SHOWN = 2;
 
 export function ApprovalFacts({ item }: { item: Approval }) {
-  const facts = Object.entries(item.arguments || {}).filter(([key]) => !HIDDEN_PARAMS.has(key));
+  const facts = Object.entries(item.arguments || {}).filter(([key, value]) => !HIDDEN_PARAMS.has(key) && value !== "" && value !== null);
   if (!facts.length) return null;
   return (
     <dl className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-lg bg-onyx-900 p-2">

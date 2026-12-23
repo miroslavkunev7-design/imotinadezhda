@@ -315,9 +315,9 @@ export function skillLabel(skill: { slug: string; title?: string }): string {
   return SKILLS[skill.slug] || skill.title || skill.slug;
 }
 
-/** "default" is the marker of the seeded main agent (its copies keep it), not something a person wrote. */
+/** "default" marks the seeded main agent (its copies keep it) and "custom" one without a role. A person wrote neither. */
 export function roleText(role?: string | null): string {
-  return role === "default" ? "" : (role || "").trim();
+  return role === "default" || role === "custom" ? "" : (role || "").trim();
 }
 
 export function categoryLabel(name: string): string {

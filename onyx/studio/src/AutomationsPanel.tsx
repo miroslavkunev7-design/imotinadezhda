@@ -10,6 +10,7 @@ type Automation = {
   name: string;
   enabled?: boolean;
   trigger_type?: string;
+  trigger_config?: { at?: string };
   prompt_template?: string;
   /** The hour as the server understood it, in words. */
   schedule?: string;
@@ -22,6 +23,9 @@ type Automation = {
 
 /** The hours end with „ч.“, and a sentence has one full stop. */
 const sentence = (text: string) => (text.endsWith(".") ? text : `${text}.`);
+
+/** A task for one time stops by itself when its hour has passed. */
+const isOver = (item: Automation) => item.trigger_type === "once" && !item.enabled && Date.parse(item.trigger_config?.at || "") < Date.now();
 
 function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState("");
@@ -180,11 +184,12 @@ export default function AutomationsPanel({ agent }: { agent: Agent }) {
       <ul className="space-y-3">
         {(list.data || []).map((item) => {
           const shown = open?.id === item.id ? open.what : "";
+          const over = isOver(item);
           return (
             <li key={item.id} className="card">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="prose-text min-w-0 font-medium">{item.name}</h3>
-                <Tag tone={item.enabled ? "good" : "warn"}>{item.enabled ? "включена" : "на пауза"}</Tag>
+                <Tag tone={item.enabled ? "good" : over ? "calm" : "warn"}>{item.enabled ? "включена" : over ? "приключила" : "на пауза"}</Tag>
               </div>
               <p className="hint mt-1 first-letter:uppercase">
                 {item.schedule}
@@ -217,19 +222,21 @@ export default function AutomationsPanel({ agent }: { agent: Agent }) {
                   {busy === `run-${item.id}` ? <Spinner /> : null}
                   Изпълни сега
                 </button>
-                <button
-                  type="button"
-                  disabled={Boolean(busy)}
-                  onClick={() => void run(`toggle-${item.id}`, () => patch(item, { enabled: !item.enabled }))}
-                  className="btn-soft"
-                >
-                  {item.enabled ? "Пауза" : "Включи"}
-                </button>
+                {over ? null : (
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => void run(`toggle-${item.id}`, () => patch(item, { enabled: !item.enabled }))}
+                    className="btn-soft"
+                  >
+                    {item.enabled ? "Пауза" : "Включи"}
+                  </button>
+                )}
                 <button type="button" aria-expanded={shown === "history"} onClick={() => toggle(item.id, "history")} className="btn-soft">
                   История
                 </button>
                 <button type="button" aria-expanded={shown === "edit"} onClick={() => toggle(item.id, "edit")} className="btn-soft">
-                  Промени
+                  {over ? "Нов час" : "Промени"}
                 </button>
                 <button
                   type="button"

@@ -28,7 +28,7 @@ from uuid import uuid4
 import psutil
 
 from core.computer.guards import BLOCK_KINDS, NetworkGuard, Resolver, block_info, detect_block
-from core.computer.look import CONTROL_JS, FOCUSED_JS, LOOK_JS, MAX_CONTROLS, PAGE_TEXT, SCREEN_TEXT
+from core.computer.look import CONTROL_JS, FOCUSED_JS, LOOK_JS, MAX_CONTROLS, PAGE_TEXT, POINTED_JS, SCREEN_TEXT
 from core.computer.site import ComputerError, site_of
 from core.computer.ssrf import assert_computer_url
 from core.config import Settings, get_settings
@@ -887,7 +887,7 @@ class PlaywrightDriver:
         self._begin()
         pages = list(self._context.pages)
         element = self._page.evaluate_handle("([x, y]) => document.elementFromPoint(x, y)", [x, y]).as_element()
-        name = ((element and element.evaluate(CONTROL_JS)) or {}).get("name")
+        name = element.evaluate(POINTED_JS) if element else ""
         self._page.mouse.click(x, y)
         return {"clicked": name or f"{x}, {y}", **self._after_input(pages)}
 
@@ -974,6 +974,11 @@ class PlaywrightDriver:
         self._need_page()
         page = self._page
         wanted = selector.strip()
+        if wanted == ":focus":
+            element = self._focused()
+            if element is None or not element.evaluate("(el, fields) => el.matches(fields)", _EDITABLE):
+                raise ComputerError("Няма избрано поле. Първо натисни полето, в което да пиша.")
+            return self._fill(element, element.evaluate(POINTED_JS) or "избраното поле", text)
         quoted = wanted.replace("\\", "\\\\").replace('"', '\\"')
         if wanted in {"", "body"}:
             ways = [lambda: page.locator(_EDITABLE)]

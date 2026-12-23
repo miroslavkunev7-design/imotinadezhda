@@ -136,7 +136,7 @@ def test_a_forbidden_tool_is_not_described_to_the_agent(client, auth_header, mon
     ask(client, auth_header, "Завърти снимката и насрочи рутина", agent_id=anna)
     ask(client, auth_header, "Завърти снимката и насрочи рутина", agent_id=boris)
     first, second = (json.dumps(messages, ensure_ascii=False) for messages in prompts[:2])
-    assert "create_automation(" not in first and "edit_image(" not in first
+    assert "create_automation" not in first and "edit_image(" not in first
     assert "create_automation(" in second and "edit_image(" in second
 
 

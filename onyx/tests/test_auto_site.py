@@ -247,8 +247,13 @@ def test_a_person_works_on_the_picture_from_studio(computer, shop) -> None:
     computer.navigate(f"http://shop.test:{shop.port}/")
     driver = next(iter(computer.sessions.values())).driver
     spot = driver._hand_over(lambda: driver._page.locator('[name="q"]').bounding_box(), 5, "")
-    computer.action("click", {"x": round(spot["x"] + 5), "y": round(spot["y"] + 5)})
-    assert computer.action("type_text", {"selector": ":focus", "text": "Варна"})["typed"] == "Варна"
+    # Празно място във форма няма име и няма къде да се пише.
+    assert computer.action("click", {"x": 1200, "y": round(spot["y"] + 5)})["clicked"].startswith("1200, ")
+    with pytest.raises(ComputerError, match="Първо натисни полето"):
+        computer.action("type_text", {"selector": ":focus", "text": "Варна"})
+    assert computer.action("click", {"x": round(spot["x"] + 5), "y": round(spot["y"] + 5)})["clicked"] == "Търсене"
+    typed = computer.action("type_text", {"selector": ":focus", "text": "Варна"})
+    assert (typed["typed"], typed["selector"]) == ("Варна", "Търсене")
     assert computer.action("press_key", {"key": "Enter"})["title"] == "Намерени 1"
     assert computer.action("back")["title"] == "Имоти Тест"
     with pytest.raises(ComputerError, match="извън екрана"):

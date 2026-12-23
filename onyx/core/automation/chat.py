@@ -68,6 +68,9 @@ def read_again(automation: dict[str, Any], text: str) -> dict[str, Any]:
     compiled = compile_nl_routine(text)
     patch = {key: compiled[key] for key in ("description", "prompt_template", "trigger_type", "trigger_config")}
     from_words = str(automation.get("name") or "") == str(automation.get("description") or "")[:80]
+    if automation.get("trigger_type") == "once":
+        # Еднократната се спира сама, щом мине. Нов час значи, че пак се чака.
+        patch["enabled"] = True
     return patch | ({"name": compiled["name"]} if from_words else {})
 
 

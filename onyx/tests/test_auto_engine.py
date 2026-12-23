@@ -379,3 +379,11 @@ def test_the_answer_says_when_it_will_run_and_the_time_can_be_changed(live) -> N
     assert paused["next_run_at"] is None
     refused = live.patch(f"/api/automations/{made['id']}", json={"text": "направи бриф от време на време"})
     assert refused.status_code == 400 and "не е ясно кога" in refused.json()["detail"]
+
+
+def test_a_new_hour_wakes_up_a_reminder_that_is_over(live) -> None:
+    made = live.post("/api/automations", json={"text": "утре в 10 ми напомни за огледа"}).json()["automation"]
+    # Така остава, след като е свършила.
+    live.patch(f"/api/automations/{made['id']}", json={"enabled": False})
+    again = live.patch(f"/api/automations/{made['id']}", json={"text": "след 3 дни в 11 ми напомни за огледа"}).json()["automation"]
+    assert again["enabled"] is True and datetime.fromisoformat(again["next_run_at"]).hour == 11

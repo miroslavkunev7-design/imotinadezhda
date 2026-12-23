@@ -1557,7 +1557,13 @@ def _in_words(tool: str, exc: Exception) -> str:
 
 
 def _described(names: list[str]) -> list[str]:
-    return [f"- {signature(TOOL_SCHEMAS[name], plain=name in OWN_CHECK)}: {TOOL_SCHEMAS[name]['description']}" for name in names]
+    """A sentence that sends to another tool stays only when that tool is described too."""
+    others = re.compile("|".join(rf"\b{name}\b" for name in TOOL_SCHEMAS if name not in names) or r"(?!)")
+    rows = []
+    for name in names:
+        words = " ".join(piece for piece in re.split(r"(?<=\.) ", TOOL_SCHEMAS[name]["description"]) if not others.search(piece))
+        rows.append(f"- {signature(TOOL_SCHEMAS[name], plain=name in OWN_CHECK)}: {words}")
+    return rows
 
 
 def local_paths(value: Any, root: str) -> Any:

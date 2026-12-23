@@ -63,6 +63,8 @@ _DESCRIBE = """
 
 # Един елемент, прочетен наново точно преди действието. null, когато вече го няма на страницата.
 CONTROL_JS = f"(el) => {{ {_DESCRIBE} return el.isConnected ? describe(el) : null; }}"
+# Името на това, върху което е натиснато. Празно място във форма няма име.
+POINTED_JS = f"(el) => {{ {_DESCRIBE} return el.closest(FIELDS + ', ' + PRESSED) ? describe(el).name : ''; }}"
 FOCUSED_JS = """() => {
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
