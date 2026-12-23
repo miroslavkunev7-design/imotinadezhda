@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from core.config import Settings
+from core.effort import current as effort_now
 from core.tools.code_sandbox import SandboxError, SandboxUnavailable, check_in_container, run_code_sandbox, stoppable
 from core.tools.code_text import (
     code_blocks,
@@ -59,6 +60,11 @@ RUNNABLE = {"python", "bash"}
 NO_ENVIRONMENT = "няма изолирана среда, в която да се пусне"
 
 
+def _careful() -> bool:
+    """UltraCode: още една поправка, повече кръгове и редът с грешката до резултата."""
+    return bool(effort_now().code_check)
+
+
 class _NoTimeError(CodingError):
     pass
 
@@ -80,23 +86,28 @@ async def generate_code(
     lang = language_name(language)
     deadline = time.monotonic() + GENERATE_SECONDS
     sample = " Накрая добави кратка проверка с примерни стойности, която печата резултата." if run else ""
+    extra = " Провери наум граничните случаи и не оставяй недовършени места." if _careful() else ""
     text = await _ask(
         llm,
         model,
         f"Напиши само кода, без обяснение извън коментарите. Език: {lang}. Ако са няколко файла, всеки е в отделен блок ``` "
-        f"с името му над блока.{sample} Задача:\n{task[:4000]}",
+        f"с името му над блока.{sample}{extra} Задача:\n{task[:4000]}",
         deadline=deadline,
     )
     blocks = code_blocks(text, lang) or [{"language": lang, "name": "", "code": text.strip()}]
     error, note = "", ""
+    repairs = 2 if _careful() else 1
     for block in blocks:
         problem, why = await _check(block, settings, runner)
-        if problem:
+        for _attempt in range(repairs):
+            if not problem:
+                break
             fixed = await _repair(llm, model, block["code"], block["language"], problem, deadline)
-            if fixed:
-                again, why = await _check({**block, "code": fixed}, settings, runner)
-                # Втори неуспех не влошава нещата: остава последният вариант, с грешката до него.
-                block["code"], problem = fixed, again
+            if not fixed:
+                break
+            again, why = await _check({**block, "code": fixed}, settings, runner)
+            # Неуспехът не влошава нещата: остава последният вариант, с грешката до него.
+            block["code"], problem = fixed, again
         if problem is None:
             note = note or why
         elif problem:
@@ -105,7 +116,9 @@ async def generate_code(
     checked = not error and not note
     outcome: dict[str, Any] = {}
     if run and checked and len(blocks) == 1 and main["language"] in RUNNABLE:
-        outcome = await _until_it_runs(llm, model, main["code"], main["language"], "", settings, runner, rounds=2, deadline=deadline)
+        outcome = await _until_it_runs(
+            llm, model, main["code"], main["language"], "", settings, runner, rounds=3 if _careful() else 2, deadline=deadline
+        )
         main["code"] = outcome["fixed_code"] or main["code"]
         error, note = outcome["last_error"], outcome["note"]
     ran = bool(outcome.get("verified"))
@@ -183,16 +196,19 @@ async def debug_code(
         (error or "").strip(),
         settings,
         runner,
-        rounds=DEBUG_ROUNDS,
+        rounds=5 if _careful() else DEBUG_ROUNDS,
         files=files,
         run=run,
         deadline=time.monotonic() + DEBUG_SECONDS,
     )
     found = read_error(outcome["error_before"], source)
+    diagnosis = outcome["diagnosis"]
+    if _careful() and found["line"] and found["around"] and found["around"] not in diagnosis:
+        diagnosis = (diagnosis + "\n" if diagnosis else "") + f"Редът с грешката:\n{found['around']}"
     return {
         "capability": 23,
         "language": lang,
-        "diagnosis": outcome["diagnosis"],
+        "diagnosis": diagnosis,
         "error_before": outcome["error_before"],
         "fixed_code": outcome["fixed_code"],
         "diff": unified(source, outcome["fixed_code"]) if outcome["fixed_code"] else "",
@@ -228,13 +244,19 @@ def execute_code(
     package = missing_package(result["stderr"])
     if package:
         result["note"] = f"Липсва пакетът {package}. Средата е без интернет и не може да го инсталира."
-    return {
+    charts = [item for item in result.get("files") or [] if str(item.get("name") or "").lower().endswith((".png", ".jpg", ".jpeg", ".svg", ".webp"))]
+    payload = {
         "capability": 24,
         **result,
         "passed": passed,
         "error": problem,
+        "charts": charts,
         "summary": "кодът мина" if passed else f"кодът върна грешка: {problem}",
     }
+    if _careful() and not passed:
+        found = read_error(result.get("stderr") or "", code)
+        payload["local"] = {"line": found["line"], "type": found["type"], "around": found["around"]}
+    return payload
 
 
 # --------------------------------------------------------------------------- the repair loop

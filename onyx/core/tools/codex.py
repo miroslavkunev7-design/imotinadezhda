@@ -22,6 +22,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from core.config import Settings
+from core.effort import current as effort_now
 from core.textmatch import without_orders
 from core.tools.code_text import unified
 from core.tools.codex_checks import DEFAULT_SECONDS, run_in_container
@@ -29,7 +30,7 @@ from core.tools.codex_git import CodexError, clone, exists, git, in_bulgarian
 from core.tools.documents import DocumentError, resolve_inside
 from core.tools.inputs import is_secret
 
-__all__ = ["CodexError", "dispatch", "resolve_coder_model"]
+__all__ = ["CodexError", "dispatch", "refused_path", "resolve_coder_model"]
 
 log = logging.getLogger("onyx.codex")
 
@@ -68,6 +69,11 @@ ACTIONS: dict[str, tuple[str, ...]] = {
 READ_ACTIONS = {"status", "tree", "search", "read", "diff", "preview"}
 _NAMES = {alias: name for name, aliases in ACTIONS.items() for alias in (name, *aliases)}
 _models: dict[str, tuple[float, list[str]]] = {}
+
+
+def _careful() -> bool:
+    """UltraCode: търсенето показва и редовете около намереното."""
+    return bool(effort_now().code_check)
 
 
 # --------------------------------------------------------------------------- the model that writes code
@@ -297,7 +303,10 @@ def search_repo(settings: Settings, query: str, name: str | None = None, glob: s
     if pattern.lstrip("!").startswith(("/", "~")) or ".." in pattern:
         raise CodexError("търси се само в този проект")
     matches = _ripgrep(repo, needle, pattern) if shutil.which("rg") else _python_search(repo, needle, pattern)
-    return {"repo": repo.name, "query": needle, "matches": matches[:MAX_SEARCH], "count": len(matches[:MAX_SEARCH])}
+    shown = matches[:MAX_SEARCH]
+    if _careful():
+        shown = [_with_around(repo, item) for item in shown]
+    return {"repo": repo.name, "query": needle, "matches": shown, "count": len(shown)}
 
 
 def read_file(settings: Settings, path: str, name: str | None = None, start: int = 1, end: int | None = None) -> dict[str, Any]:
@@ -451,6 +460,28 @@ def run_checks(
 
 
 # --------------------------------------------------------------------------- one door for chat and API
+
+
+def refused_path(raw: str) -> str:
+    """Why this path can never be opened. Empty when the project itself still has to look."""
+    text = (raw or "").strip()
+    if not text or text == ".":
+        return ""
+    if text.startswith(("/", "~")) or "\x00" in text:
+        return "пътят трябва да е вътре в проекта"
+    parts = Path(text.replace("\\", "/")).parts
+    if ".." in parts:
+        return "пътят трябва да е вътре в проекта"
+    if any(part.lower().rstrip(" .") == ".git" for part in parts):
+        return "служебните файлове на git не се отварят и не се променят"
+    return ""
+
+
+def refused_glob(raw: str) -> str:
+    pattern = (raw or "").strip()
+    if pattern.lstrip("!").startswith(("/", "~")) or ".." in pattern:
+        return "търси се само в този проект"
+    return ""
 
 
 def action_name(value: Any) -> str:
@@ -640,6 +671,20 @@ def _ripgrep(repo: Path, query: str, glob: str) -> list[dict[str, Any]]:
         if number.isdigit() and not is_secret(repo / shown) and not SKIP_DIRS & set(Path(shown).parts):
             matches.append({"path": shown, "line": int(number), "text": text[:400]})
     return matches
+
+
+def _with_around(repo: Path, match: dict[str, Any]) -> dict[str, Any]:
+    path = repo / str(match.get("path") or "")
+    line = int(match.get("line") or 0)
+    if not path.is_file() or path.is_symlink() or line < 1:
+        return match
+    try:
+        rows = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return match
+    first, last = max(1, line - 2), min(len(rows), line + 2)
+    around = "\n".join(f"{'>' if index == line else ' '} {index:>3}|{rows[index - 1]}" for index in range(first, last + 1))
+    return {**match, "around": around}
 
 
 def _python_search(repo: Path, query: str, glob: str) -> list[dict[str, Any]]:
