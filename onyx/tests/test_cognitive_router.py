@@ -22,6 +22,15 @@ def test_strategy_keyword_routes_deep() -> None:
     assert decision.model == "onyx:deep"
 
 
+def test_the_word_code_does_not_catch_a_codex_or_a_postal_code() -> None:
+    router = _router()
+    for message in ("Какво пише в Кодексът за този случай?", "Какъв е пощенският код на Габрово?", "пощенски код 5300"):
+        decision = router.classify(message, mode="ops", depth="auto")
+        assert decision.route == "fast", message
+    assert router.classify("Напиши код на Python за сбора", mode="ops", depth="auto").route == "deep"
+    assert router.classify("Review this code", mode="ops", depth="auto").route == "deep"
+
+
 def test_explicit_depth_overrides_auto() -> None:
     fast = _router().classify("архитектура на системата", mode="builder", depth="fast")
     deep = _router().classify("здравей", mode="ops", depth="deep")

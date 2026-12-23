@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Agent, api, bulgarian, forAgent, send } from "./api";
-import { Approval, loadApprovals, useApprovals } from "./approvals";
+import { Approval, askedFor, decideApproval, loadApprovals, useApprovals } from "./approvals";
 import { speak, stopSpeech, unlockAudio, useSpeech } from "./audio";
 import type { CallStatus } from "./call";
+import { ApprovalFacts } from "./ChatApprovals";
 import { categoryLabel, count, describeParam, formatDateTime, RISKS, skillLabel, toolHint, toolLabel, withToolLabels } from "./format";
 import { Icon } from "./icons";
 import { OnlyTheseTools, SafetySection } from "./RightsSections";
@@ -17,36 +18,20 @@ async function readSettings(agent: Agent): Promise<Settings> {
   return (await api<{ settings?: Settings }>(settingsPath(agent))).settings || {};
 }
 
-type Outcome = { good: boolean; text: string };
-
-function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent; onOutcome: (outcome: Outcome | null) => void }) {
+function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent; onOutcome: (outcome: { good: boolean; text: string } | null) => void }) {
   const { busy, error, run } = useAction();
-  const called = item.title || toolLabel(item.tool_name);
   const details = item.details || Object.entries(item.arguments || {}).map(([key, value]) => describeParam(key, value));
   const decide = (decision: "approve" | "deny") =>
     run(decision, async () => {
-      const data = await send<{ result?: { ok?: boolean; error?: string; result?: { message?: string } | null }; text?: string }>(
-        forAgent(`/api/approvals/${item.id}/${decision}`, agent.id),
-        "POST",
-      );
       // The card goes away with the list below, so what happened is told above it.
-      const name = `„${called}“`;
-      if (decision === "deny") onOutcome({ good: true, text: `${name} е отказано.` });
-      else if (data.result?.ok === false) {
-        const why = withToolLabels(bulgarian(data.result.error, "Сървърът не каза защо."));
-        onOutcome({ good: false, text: `${name} не успя. ${why}` });
-      } else {
-        // What the site answered after a form was sent matters more than that the button was pressed.
-        const said = item.tool_name === "browser_task" ? bulgarian(data.result?.result?.message, "") : "";
-        onOutcome({ good: true, text: said || data.text || `${name} е изпълнено.` });
-      }
-      await loadApprovals(agent.id);
+      const { good, text, continues } = await decideApproval(agent.id, item, decision);
+      onOutcome({ good, text: continues ? `${text} Продължавам в разговора.` : text });
     });
   return (
     <li className="rounded-xl bg-onyx-950 p-3 text-sm">
-      <p className="prose-text font-medium">{called}</p>
+      <p className="prose-text font-medium">{item.title || askedFor(item)}</p>
       <p className="hint prose-text">
-        {item.reason ? withToolLabels(item.reason) : null}
+        {item.arguments?.asked ? toolLabel(item.tool_name) : item.reason ? withToolLabels(item.reason) : null}
         {item.created_at ? ` · ${formatDateTime(item.created_at)}` : ""}
       </p>
       {details.length ? (
@@ -58,7 +43,9 @@ function ApprovalCard({ item, agent, onOutcome }: { item: Approval; agent: Agent
             </div>
           ))}
         </dl>
-      ) : null}
+      ) : (
+        <ApprovalFacts item={item} />
+      )}
       <ErrorNote message={error} className="mt-2" />
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={Boolean(busy)} onClick={() => void decide("approve")} className="btn-primary">
@@ -78,7 +65,7 @@ function Approvals({ agent }: { agent: Agent }) {
   useEffect(() => {
     void loadApprovals(agent.id);
   }, [agent.id]);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [outcome, setOutcome] = useState<{ good: boolean; text: string } | null>(null);
   const told = outcome ? (
     outcome.good ? (
       <p role="status" className="prose-text whitespace-pre-line text-sm text-emerald-300">

@@ -517,6 +517,49 @@ def test_money_is_not_translated_and_a_missing_file_is_asked_for() -> None:
     assert asked is not None and asked.tool == ""
 
 
+def test_spoken_recording_is_translated_after_the_transcript(server: TestClient, auth_header: dict[str, str]) -> None:
+    import shutil
+    import subprocess
+
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("ffmpeg липсва")
+    agent = _agent(server, auth_header)
+    folder = _folder(server, agent)
+    wav = folder / "uploads" / "обаждане.wav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=2", str(wav)],
+        check=True,
+        timeout=60,
+    )
+    server.app.state.stt.transcriber = lambda _wav: {
+        "text": "Добър ден. Цената е 85 000 евро.",
+        "segments": [{"start": 0.0, "end": 2.0, "text": "Добър ден. Цената е 85 000 евро."}],
+        "language": "bg",
+    }
+    server.app.state.stt.converter = None
+    server.app.state.tools.language.llm = ToLatin()
+    reply = _chat(server, auth_header, agent, "Преведи записа на английски\n\nФайл: uploads/обаждане.wav")
+    assert "85 000" in reply["reply"]
+    assert "transcribe_audio" in reply["tools_used"]
+    spoken = reply["reply"].split("Провери")[0]
+    assert "Dobar den" in spoken or "tsenata" in spoken.lower() or "Tsenata" in spoken
+
+
+def test_translate_api_refuses_a_foreign_or_missing_file(server: TestClient, auth_header: dict[str, str]) -> None:
+    first, second = _agent(server, auth_header, "Един"), _agent(server, auth_header, "Друг")
+    folder = _folder(server, first)
+    (folder / "uploads" / "brief.txt").write_text("De huurder betaalt de huur van 850 euro.", encoding="utf-8")
+    stolen = server.post(
+        "/api/language/translate",
+        headers=auth_header,
+        json={"path": "uploads/brief.txt", "agent_id": second, "output": "same"},
+    )
+    assert stolen.status_code == 400 and "липсва" in stolen.json()["detail"]
+    outside = server.post("/api/language/translate", headers=auth_header, json={"path": "../../etc/passwd"})
+    assert outside.status_code == 400 and "/etc" not in outside.json()["detail"]
+    assert outside.json().get("queued") is not True
+
+
 def test_unknown_language_is_refused_and_not_turned_into_bulgarian(client: Any, auth_header: dict[str, str], settings: Any) -> None:
     request = read_request("Преведи на шведски\n\nФайл: uploads/d.txt")
     assert request is not None and request.arguments["target_language"] == "шведски"

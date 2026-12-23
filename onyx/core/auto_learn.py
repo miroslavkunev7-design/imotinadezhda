@@ -143,6 +143,18 @@ _ADVICE = re.compile(
     r"|\b(?:мисли|смята|предпочита|препоръчва)(?:ш|те)\b",
     re.IGNORECASE,
 )
+# „Да сваля ли цената?“, „Каква цена да сложа?“, „Мислиш ли, че е скъпо?“: решение и мнение.
+_DECIDES = re.compile(
+    r"^\W*(?:(?:а|и|или)\s+)?да\s+(?:(?:се|си|го|я|му|й|ѝ|им|ги|ти|ви|не)\s+){0,3}(?!(?:има|няма|чака)\b)[а-я-]+(?:(?<!в)а|я|м|ме)\b|"
+    r"\bда\s+(?:(?:се|си|го|я|му|й|ѝ|им|ги|ти|ви|не)\s+){0,3}[а-я-]+(?:(?<!в)а|я|м|ме)\s+ли\b"
+    r"|\b(?:какво|кой|коя|кое|кои|каква|какъв|къде|кога|дали|ли)\s+(?:(?!е\b|са\b|има\b)[а-я-]+\s+){0,2}да\s+(?:(?:се|си|го|я|му|й|ѝ|им|ги|ти|ви|не)\s+){0,3}"
+    r"(?!(?:има|няма|чака)\b)[а-я-]+(?:(?<!в)а|я|м|ме)\b"
+    r"|\b(?:мисли|смята|предпочита|препоръчва|съветва)(?:ш|те)\b",
+    re.IGNORECASE,
+)
+_LAWFUL = re.compile(r"закон|наредб|кодекс|чл\.|данъ|ддс|мит[оа]|акциз|такс|ставк|осигур|глоб|изискван|давност|субсид|документ", re.IGNORECASE)
+_FIGURE = re.compile(r"\d[\d .,]*\s*(?:%|€|\$|евро|лв|лева|долар|хил|кв)", re.IGNORECASE)
+_ASKS_AMOUNT = re.compile(r"\b(?:колко|как(?:ъв|ва|во|ви)|кой|коя|кое|кои|кога|къде|откъде)\b", re.IGNORECASE)
 _HOW = re.compile(r"^\s*(?:а\s+|и\s+)?как\b", re.IGNORECASE)
 _PEOPLE = (
     r"(?:съпру[гж]\w*|жена(?:та)?|мъж(?:а|ът)?|гадже\w*|годени\w+|приятел\w*|син(?:а|ът|ове\w*)?|дъщер\w+|дете\w*|деца\w*|бебе\w*"
@@ -198,12 +210,21 @@ _TOLD_NAME = re.compile(
     rf"|(?<!\bв )(?<!\bот )(?P<family>(?:{_CAPITALS}\s+)?[А-Я][а-я]+(?:ов|ев)а?)\b"
 )
 _NAME = re.compile(r"(?<=\s)[А-ЯA-Z][\wа-я-]{2,}(?:\s+[А-ЯA-Z][\wа-я-]+)*")
-_BARE_NAME = re.compile(r"^\s*(?i:а|ами|и)\s+(?i:(?:за|в|на|при)\s+)?([А-ЯA-Z][\wа-я-]+(?:\s+[А-ЯA-Z\d][\wа-я-]*)*)\s*\?*\s*$")
+_BARE_NAME = re.compile(r"^\s*(?i:а|ами|и)\s+(?i:(?:за|в|на|при|от)\s+)?([А-ЯA-Z][\wа-я-]+(?:\s+[А-ЯA-Z\d][\wа-я-]*)*)\s*\?*\s*$")
 _FOOTNOTE = re.compile(r"\[(?:\d{1,3}|редактиране[^\]]{0,40})\]")
 _CHAT_ONLY = re.compile(
     r"^\s*(?:здравей(?:те)?|здрасти|привет|добро утро|добър ден|добър вечер|лека нощ|благодаря|мерси|как си|ок(?:ей)?)\b[\s,.!?…–-]*", re.IGNORECASE
 )
-_ADDRESS = re.compile(r"^[\s,.!…;:–-]*(?:(?:оникс|onyx)\b[\s,.!…;:–-]*)?", re.IGNORECASE)
+_ADDRESS = re.compile(r"^[\s,.!…;:–-]*(?:(?:(?:скъп|мил|драг|уважаем)\w*\s+)?(?:оникс|onyx)\b[\s,.!…;:–-]*)?", re.IGNORECASE)
+# „Благодаря ти много за помощта“: остатъкът е част от благодарността само когато започва така.
+_THANKS_TAIL = re.compile(r"\s*(?:ти|ви|много|предварително|за|от)\b[^,.!…;:]*", re.IGNORECASE)
+# Молба с глагол вместо с „?“: „напиши обява“, „искам сметка“, „проверете митото“.
+ORDER_WORDS = re.compile(
+    r"\b(?:напиши|направи|провери|виж|сметни|изчисли|пресметни|намери|потърси|проучи|кажи|дай|обясни|подготви|преведи|изпрати|прати|пусни"
+    r"|създай|състави|обобщи|сравни|покажи|добави|промени|запиши|запомни|напомни|помогни|предложи|разкажи|отвори|прочети|анализирай|оцени"
+    r"|избери|изброй|препоръчай|посъветвай|искам|трябва\s+ми|нуж(?:ен|на|но|ни)\s+ми|интересува\s+ме|(?!здравейте)\w{3,}(?:ете|йте))\b",
+    re.IGNORECASE,
+)
 _FAST_CHANGE = re.compile(r"новин|прогноз|времето|резултат|спечели|курс", re.IGNORECASE)
 _PRICE = re.compile(r"\bцен[аи]|струва|обяв|оферт|наличн|търг|аукцион|наем|лихв|copart|iaai|mobile", re.IGNORECASE)
 _RULES = re.compile(r"закон|наредб|кодекс|чл\.|член|данъ|ддс|мито|мита|акциз|такс|ставк|срок|осигур|глоб|изискван|давност|субсид", re.IGNORECASE)
@@ -295,7 +316,8 @@ def follow_up(message: str, previous: str) -> str:
     """„А Габрово?“ след „Колко жители има Плевен?“ значи „Колко жители има Габрово?“."""
     bare = _BARE_NAME.match(message or "") if len(message or "") < LONGEST else None
     names = list(_NAME.finditer(previous or ""))
-    if not bare or not names:
+    if not bare or not names or _CHANGING.search(bare.group(1)):
+        # „А ДДС-то?“ е нова тема за същата кола, не име на мястото на „САЩ“.
         return message
     last = names[-1]
     return f"{previous[: last.start()]}{bare.group(1)}{previous[last.end() :]}"
@@ -316,7 +338,10 @@ def search_query(message: str, previous: str = "") -> str:
     query = _POLITE.sub(" ", private_free(message))
     previous = public_part(previous)
     if previous and len(stems(query)) < 2:
-        query = f"{_POLITE.sub(' ', private_free(previous))} {query}"
+        # Думите на самия откъс („А ДДС-то?“) никога не се режат; за тях се скъсява предишният въпрос.
+        own = re.sub(r"^\s*(?:а|ами|и)\s+", "", query, flags=re.IGNORECASE)
+        before = " ".join(re.sub(r"[^\w\s.,%/€$-]+", " ", _POLITE.sub(" ", private_free(previous))).split()[: max(0, 14 - len(own.split()))])
+        query = f"{before} {own}"
     query = re.sub(r"[^\w\s.,%/€$-]+", " ", query)
     return " ".join(_shortest(query.split(), QUERY_WORDS)).strip(" .,-")
 
@@ -419,10 +444,8 @@ def courtesy_only(text: str) -> bool:
         greeted = True
         rest = rest[greeting.end() :]
         said = greeting.group().strip().lower()
-        if said in {"благодаря", "мерси"}:
-            # „Благодаря ти много за помощта“: краткият остатък до първия знак е част от благодарността.
-            tail = re.split(r"[,.!…;:]", rest, maxsplit=1)[0]
-            rest = rest[len(tail) :] if len(tail.split()) <= 5 else rest
+        if said in {"благодаря", "мерси"} and (tail := _THANKS_TAIL.match(rest)) and not ORDER_WORDS.search(tail.group()):
+            rest = rest[tail.end() :]
         rest = _ADDRESS.sub("", rest)
     # След поздрава остава най-много обръщение от една дума: „колега!“.
     return greeted and len(re.findall(r"\w+", rest)) < 2
@@ -454,7 +477,30 @@ def research_need(message: str, hits: list[dict[str, Any]] | None = None, previo
         return None
     if any(not row.get("stale") and covers(text, row) for row in hits or []):
         return None
+    if not named:
+        # Разказаните числа са на човека: навън излиза само въпросът му, а решението му – изобщо не.
+        asked = _worldly(text)
+        if not asked:
+            return None
+        if _FIGURE.search(text) and len(asked) < len(text) and len(stems(shorter := search_query(asked))) > 1:
+            query = shorter
     return Need(query, "остаряло знание" if hits else "точен факт за проверка" if named else "темата се променя с времето")
+
+
+def _worldly(text: str) -> str:
+    """The questions about the world in the text; empty when all of them are the person's own decision or own figures.
+
+    „Да сваля ли цената?“ and „Цената е 85 000 €, нали?“ have no answer on the web. „Трябва ли да платя данък?“ has.
+    """
+    questions = [part for part in re.split(r"(?<=[.!?…])\s+|\n+", text) if _QUESTION.search(part)]
+    told = bool(_FIGURE.search(text))
+
+    def own(part: str) -> bool:
+        if _LAWFUL.search(part):
+            return False
+        return bool(_DECIDES.search(part)) or told and not _CHANGING.search(part) or bool(_FIGURE.search(part)) and not _ASKS_AMOUNT.search(part)
+
+    return " ".join(part for part in questions if not own(part))
 
 
 def recheck_need(message: str) -> Need | None:

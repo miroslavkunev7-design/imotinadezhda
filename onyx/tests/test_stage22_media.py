@@ -679,8 +679,8 @@ def _screen_runner(prompt: str, image_b64: str, model: str) -> str:
 
 
 def test_the_screen_is_photographed_now_and_not_read_from_an_old_shot(work: Settings) -> None:
-    computer = ComputerRuntime(work, driver_factory=FakeDriver)
-    computer.navigate("https://1.1.1.1/", agent_id="a1")
+    computer = ComputerRuntime(work, driver_factory=FakeDriver, url_check=lambda url: url)
+    computer.navigate("https://example.com/", agent_id="a1")
     before = computer.status(agent_id="a1")["latest_screenshot"]
     seen = understand_screen(work, source="computer", prompt="Как да вляза?", computer=computer, agent_id="a1", runner=_screen_runner)
     assert computer.status(agent_id="a1")["latest_screenshot"] != before

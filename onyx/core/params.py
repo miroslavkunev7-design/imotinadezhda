@@ -1,15 +1,20 @@
-"""Parameters of a conversation: the local model reads one message into a small JSON, the code checks and decides.
+"""Parameters of a conversation: one message is read into a small JSON, the code checks and decides.
 
 A cheap gate (a digit next to a unit word, or a short follow-up question in a conversation with a computed import)
-says whether the model is asked at all; when it stays shut, nothing here runs and the chat is as it was. The model's
+says whether the message is read at all; when it stays shut, nothing here runs and the chat is as it was. The code reads
+first and alone (core/plain_params); the local model is asked only for what the code cannot tell apart. The model's
 answer is believed only where the code can check it: every number must stand in the message next to the word that
 gives it its meaning, every text must be quoted from it, every label shown later comes from the code's own lists,
 and the comparisons and the computation are done here, never by the model. Missing, broken or empty JSON changes
 nothing, and nothing the model returns can raise.
+
+The values are kept per topic (the car, the property, the loan), so that the flat's area never stands next to the
+car's price.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -33,6 +38,7 @@ from core.domain.import_intent import (
     buyer_facts,
     import_arguments,
 )
+from core.domain.listings import match_make
 from core.llm import MATERIAL, ask_json
 
 log = logging.getLogger("onyx.params")
@@ -41,6 +47,8 @@ HISTORY_LIMIT = 40
 # Моделът чете само началото: параметрите се казват в първите редове, а дълъг пастнат текст е материал.
 MATERIAL_LIMIT = 1500
 NUM_PREDICT = 250
+# Толкова чака четенето; бавен модел не бива да задържа отговора заради параметрите.
+READ_SECONDS = 40.0
 FIRST_YEAR = 1950
 # Доуточняващ въпрос при сметнат внос е кратък; по-дълго съобщение без мерна единица не се чете.
 FOLLOW_UP_LIMIT = 120
@@ -59,9 +67,15 @@ years (срок), interest_rate, percent, area_sqm, rooms, floor, city, year (г
 Не отгатвай, не смятай и не превръщай валути. Не са параметри: минали разходи и сделки (платих, купихме, миналата
 година), телефони, ЕГН, номера на обяви, модели (320d), екологичен клас Евро 5, разстояния, доходи, такси, данъци,
 мита, вноски, наем, цени на квадрат или на месец, часове и дати на срещи, няколко оферти наведнъж, избор с „или“,
-въпрос за смятане или валутен курс. Такива числа изброй с по една дума в "not_a_parameter", най-много 5 думи."""
+въпрос за смятане, валутен курс или друга валута („а в лева?“). Такива числа изброй с по една дума в "not_a_parameter", най-много 5 думи."""
 
 ABOUT = ("car", "property", "loan", "other")
+# Ключове, които са само на едно нещо, за каквото и да е прочетено съобщението.
+_PROPERTY_ONLY = frozenset({"area_sqm", "rooms", "floor"})
+_LOAN_ONLY = frozenset({"interest_rate"})
+# Едно и също нещо, казано в друга мярка: новото измества старото, за да не си противоречат.
+_SAME_THING = {"year": "age_years", "age_years": "year", "months": "years", "years": "months", "power_kw": "power_hp", "power_hp": "power_kw"}
+KW_PER_HP = 0.7355
 # Числови параметри и разумните им граници; извън тях стойността е сгрешено четене. Цена под 200 не е цена на кола,
 # имот или кредит: това са номера, етажи и телефонни парчета.
 _NUMBERS: dict[str, tuple[float, float]] = {
@@ -91,19 +105,36 @@ _FOLLOW_UP = re.compile(
     r"|^\s*(?:а|ами|и|или|пък|колко|какво)(?!\w)[^\n]*\?",
     re.IGNORECASE,
 )
+# „Нека е в Севлиево“, „Всъщност тристаен“: промяна, казана без въпрос.
+_LET_IT_BE = re.compile(r"^\s*(?:нека\s+(?:да\s+)?(?:(?:е|бъде)\s+)?|(?:всъщност|по-добре|по-скоро)\s+(?:да\s+(?:е|бъде)\s+)?)(?:в(?:ъв)?|край|квартал|\w+ста(?:ен|йн)\w*)(?!\w)", re.IGNORECASE)
+# „До 60 хиляди“, „Нека е под 80 000“ след търсене на имот: нова граница за цената и без дума „евро“.
+_NEW_LIMIT = re.compile(r"^\s*(?:(?:а|ами|или|всъщност|нека)\s+(?:да\s+)?(?:е|бъде)?\s*)?(?:до|под|над|поне|максимум|макс\.?)\s+(?:\d{2,3}[ .]?\d{3}|\d+\s*(?:хил|к(?!\w)|k(?!\w)))", re.IGNORECASE)
 # Въпрос без такова начало („Струва ли си 9 000?“) се чете само с число като цена, не с „10:30“ или „2 огледа“.
 _BIG_NUMBER = re.compile(r"\d{3}|\d\s*(?:хил|к(?!\w)|k(?!\w))", re.IGNORECASE)
 _CLOCK = re.compile(r"(?<!\d)\d{1,2}:\d{2}(?!\d)")
+# „А в 10 ч. става ли?“, „А за 3 дни?“, „И за 2 коли?“: час, дни и бройка, не нова стойност.
+_SMALL_COUNT = re.compile(
+    r"(?<![\d.,])\d{1,2}\s*(?:ч\.?|час\w*|мин\w*|дни|дена|ден|седмици?|коли|имота|апартамента|оферти|огледа|клиенти?|човека|души|пъти|неща|въпроса)(?!\w)",
+    re.IGNORECASE,
+)
+# „Транспортът няма да е 1500, а 2200 евро“: новата сума носи етикета на старата, старата вече не важи.
+_CORRECTED = re.compile(r"(?P<said>[^.,;!?\n]*?)(?<!\w)(?:няма\s+да|не)\s+(?:[^\W\d]+\s+){0,3}[^\w\n.,;!?]*\d[^,;!?\n]*,\s*(?:а|ами|но)\s+(?:(?:е|са|около|само)\s+)?$", re.IGNORECASE)
+_DENIED = re.compile(r"(?<!\w)(?:не|няма\s+да)\s+(?:(?:е|са|бъде|струва|иска|искат|около)\s+){0,2}[^\w\n.;!?]*$", re.IGNORECASE)
+# „За 2 години и 6 месеца“, „5 години и половина“ са един срок.
+_LONG_TERM = re.compile(r"(?<![\d.,])(?P<years>\d{1,2})\s*(?:год\w*|г\.)\s*(?:и\s+)?(?:(?P<months>\d{1,2})\s*мес\w*|(?P<half>половина)(?!\w))", re.IGNORECASE)
 # „ремонт 3000“, „цена 9 000“: името на параметъра до числото е промяна и без въпрос.
 _NAMED_NUMBER = re.compile(
     r"(?<!\w)(?:цен|ремонт|поправк|транспорт|превоз|доставк|навло|застраховк|части|пробег)\w*(?:[^\w\n.;!?]+\w+){0,2}[^\w\n.;!?]+\d", re.IGNORECASE
 )
-# При вече сметнат внос: думи за държава, валута или купувач във въпроса също са промяна по колата.
+# При вече сметнат внос: думи за държава или купувач във въпроса също са промяна по колата. Валутата не е: „а в лева?“
+# пита за същата сума в друга валута, а таблицата на калкулатора вече я има.
 _CAR_CHANGE = re.compile(
     rf"(?<!\w)(?:{'|'.join(pattern for _, pattern in _PLACES)}|{'|'.join(pattern for _, pattern in _ADJECTIVES)}"
-    r"|долар\w*|евро|лева?|лв|паунд\w*|франк\w*|йен\w*|фирма\w*|частно\s+лице|физическо\s+лице)(?!\w)",
+    r"|фирма\w*|частно\s+лице|физическо\s+лице)(?!\w)",
     re.IGNORECASE,
 )
+# При запомнен имот: „А в Младост?“ и „А тристаен?“ сменят квартала и стаите без нито една цифра.
+_PROPERTY_CHANGE = re.compile(r"(?<!\w)(?:в|във|край|квартал|кв\.)\s+[А-Я][а-я]+|(?<!\w)(?i:(?:едно|дву|три|четири|пет)ста(?:ен|йн))\w*")
 _URL = re.compile(r"https?://\S+")
 # Число без водеща нула: „0888“ е телефон, не осемстотин осемдесет и осем.
 # Нито „№2345678“, „E220“ и „320d“, нито „150 к“ от „150 к.с.“.
@@ -145,8 +176,13 @@ _NOT_A_DAY = re.compile(r"\s*(?:%|хил|км(?!\w)|кв|м2|м²|л(?!\w)|ли�
 PARAMS_PREFIX = "Параметри от разговора:"
 
 # Параметрите на колата, с които калкулаторът смята наново.
-IMPORT_TRIGGERS = frozenset({"price", "currency", "origin", "mileage_km", "year", "age_years", "repair", "shipping", "insurance", "parts", "auction_fee", "power_kw"})
+IMPORT_TRIGGERS = frozenset(
+    {"price", "currency", "origin", "mileage_km", "year", "age_years", "repair", "shipping", "insurance", "parts", "auction_fee", "power_kw", "power_hp"}
+)
+# Каквото има само кола: при друга тема такъв ключ е сгрешено четене.
+_CAR_ONLY = IMPORT_TRIGGERS - {"price", "currency", "year"} | {"engine_cc"}
 # Фактите за купувача и документите от думите на човека (детерминиран код): числата идват само от прочетения JSON.
+_ONE_CAR = frozenset({"mileage_km", "vehicle_age_years", "power_kw", "fuel", "new_vehicle", "repair", "parts", "cost_currencies"})
 _BUYER_FACTS = frozenset({"buyer", "new_vehicle", "eur1", "fta", "margin_scheme"})
 
 # Всяка дума, която човекът вижда в подсказката, е от тези списъци; свободен текст на модела не стига дотам.
@@ -303,24 +339,29 @@ class Place(NamedTuple):
 
 
 def gate(message: str, state: dict[str, Any] | None) -> bool:
-    """Whether the model is asked about this message at all. Looks only at the part the model would be given.
+    """Whether this message is read for parameters at all. Looks only at the part the model would be given.
 
     A digit next to a unit or currency word opens it. With a computed import in the conversation it is opened as well
     by a cost or price named next to a number („ремонт 3000“) and by a short follow-up question („а ако е 37 200?“,
-    „а от Германия?“, „ако я купя на фирма?“) with a number or a country, currency or buyer word. A bare digit in a
-    statement, a verb like „струва“ alone or a country in a sentence without a question does not.
+    „а от Германия?“, „ако я купя на фирма?“) with a number or a country or buyer word. A bare digit in a statement, a
+    clock time or a small count, a verb like „струва“ alone, another currency („а в лева?“) or a country in a sentence
+    without a question does not.
 
-    Cost: on the battery of 56 ordinary agency sentences in the tests the gate opens 30 times without a computed
-    import and 30 times with one, each a model call of about 500 tokens (plus the message) that ends in „nothing“.
+    An open gate costs nothing by itself: the code reads first (core/plain_params), and on the battery of ordinary
+    agency sentences in the tests it never needs the model.
     """
     text = material(message)
     if _UNIT.search(text):
+        return True
+    if by_topic(state).get("property") and len(text) <= FOLLOW_UP_LIMIT and (_FOLLOW_UP.search(text) or _LET_IT_BE.match(text)) and _PROPERTY_CHANGE.search(text):
+        return True
+    if by_topic(state).get("property") and len(text) <= FOLLOW_UP_LIMIT and _NEW_LIMIT.match(text):
         return True
     if not (state or {}).get("import"):
         return False
     if len(text) > FOLLOW_UP_LIMIT:
         return False
-    short = _PHONE.sub(" ", _CLOCK.sub(" ", text))
+    short = _PHONE.sub(" ", _SMALL_COUNT.sub(" ", _CLOCK.sub(" ", text)))
     if _NAMED_NUMBER.search(short):
         return True
     if _FOLLOW_UP.search(short):
@@ -352,17 +393,18 @@ async def read_parameters(
     """
     today = today or date.today()
     text = material(message)
-    values = dict((state or {}).get("values") or {})
+    groups = by_topic(state)
+    values = groups.get("car") or {}
     try:
-        current = _parts(values)
+        current = [f"{topic_name(topic, state)}: {', '.join(parts)}" for topic in ABOUT if (parts := _parts(groups.get(topic) or {}, topic))]
         messages = [
             {"role": "system", "content": PARAMS_PROMPT},
             {
                 "role": "user",
-                "content": f"Днес е {today.isoformat()}. Текущи параметри: {', '.join(current) if current else 'няма'}.\n{MATERIAL} Съобщение:\n{text}",
+                "content": f"Днес е {today.isoformat()}. Текущи параметри: {'; '.join(current) if current else 'няма'}.\n{MATERIAL} Съобщение:\n{text}",
             },
         ]
-        data = await ask_json(llm, messages, model, num_predict=NUM_PREDICT)
+        data = await asyncio.wait_for(ask_json(llm, messages, model, num_predict=NUM_PREDICT), READ_SECONDS)
         return validate(data, text, today, values.get("currency"))
     except Exception:  # noqa: BLE001 - четенето на параметри не бива да спре отговора
         log.exception("параметрите не се прочетоха")
@@ -392,29 +434,51 @@ def validate(data: Any, text: str, today: date | None = None, known_currency: st
         if checked is not None:
             changed[key] = checked
     _settle_currency(data["changed"], changed, text, places, known_currency)
+    _settle_term(changed, text)
     noise = data.get("not_a_parameter")
     listed = [item for item in noise if isinstance(item, str) and len(item) <= 40][:_LIST_LIMIT] if isinstance(noise, list) else []
     return {"about": about, "changed": changed, "not_a_parameter": listed}
 
 
-def accepted_changes(reading: dict[str, Any] | None, state: dict[str, Any] | None) -> dict[str, Any]:
-    """The reading's changes that enter the conversation's values.
+def accepted_changes(reading: dict[str, Any] | None, state: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """The reading's changes per topic, as they enter the conversation's values.
 
-    With a computed import the car's parameters (price, currency, country, mileage, costs …) are taken only from a
-    message the model read as being about the car: what the prompt block shows as the car's is then always what the
-    calculator used. A message about a flat or a loan still changes its own values (city, term, rate).
+    A parameter only a car has (country, mileage, costs …) is taken only from a message about the car: what the prompt
+    shows as the car's is then always what the calculator used. The area and the rooms are the property's and the rate
+    is the loan's, whatever the message was mainly about. A reading by the code names the topics itself.
     """
+    if (reading or {}).get("topics") is not None:
+        return {topic: dict(values) for topic, values in reading["topics"].items() if values}
+    about = (reading or {}).get("about") or "other"
     changed = dict((reading or {}).get("changed") or {})
-    if (state or {}).get("import") and (reading or {}).get("about") != "car":
-        changed = {key: value for key, value in changed.items() if key not in IMPORT_TRIGGERS and not key.endswith("_currency")}
-    return changed
+    topics: dict[str, dict[str, Any]] = {}
+    for key, value in changed.items():
+        if key in _CAR_ONLY or key.endswith("_currency"):
+            topic = "car" if about == "car" else ""
+        elif key in _PROPERTY_ONLY:
+            topic = "property"
+        elif key in _LOAN_ONLY or key in {"months", "years"} and "interest_rate" in changed:
+            topic = "loan"
+        else:
+            topic = about
+        if topic:
+            topics.setdefault(topic, {})[key] = value
+    return topics
+
+
+def _settle_term(changed: dict[str, Any], text: str) -> None:
+    """„За 2 години и 6 месеца“ is one term of 30 months, whichever of the two numbers was read."""
+    term = _LONG_TERM.search(text) if {"months", "years"} & changed.keys() else None
+    if term:
+        changed.pop("years", None)
+        changed["months"] = int(term["years"]) * 12 + (int(term["months"]) if term["months"] else 6)
 
 
 def _settle_currency(said: dict[str, Any], changed: dict[str, Any], text: str, places: list[Place], known: str | None) -> None:
     """Every amount gets the currency written at it in the text, whatever slot the model used for it.
 
-    A price whose stated currency the text contradicts is dropped whole. A currency alone counts only as a change
-    („а в долари?“), never as the currency of a repair or of a sum to be converted.
+    A price whose stated currency the text contradicts is dropped whole. A currency with no amount changes nothing:
+    „а в лева?“ asks for the same sum in another currency.
     """
     codes = _currency_codes(text)
     currency = changed.pop("currency", None)
@@ -435,8 +499,6 @@ def _settle_currency(said: dict[str, Any], changed: dict[str, Any], text: str, p
                 changed["currency"] = written.pop()
             else:
                 changed.pop("price")
-    elif currency and said.get("price") is None and not codes:
-        changed["currency"] = currency
     # Без казана валута разходът е в евро, както го смята и калкулаторът, за да не остане старото „лева“ по новото число.
     spoken = changed.pop("cost_currency", None) if not codes else None
     changed.pop("cost_currency", None)
@@ -510,7 +572,7 @@ def _grounded(key: str, value: float, text: str, places: list[Place]) -> bool:
     price: a number the model put in the wrong slot does not pass.
     """
     for place in places:
-        if abs(place.value - value) > 1e-6 * max(1.0, abs(place.value)):
+        if abs(place.value - value) > 1e-6 * max(1.0, abs(place.value)) or _denied(place, text):
             continue
         if place.meaning is not None:
             if place.meaning == key:
@@ -529,10 +591,17 @@ def _grounded(key: str, value: float, text: str, places: list[Place]) -> bool:
     return False
 
 
+def _denied(place: Place, text: str) -> bool:
+    """„Не е 12 000, а 11 500“: the first number is the one that no longer holds."""
+    return bool(_DENIED.search(text[max(0, place.start - 40) : place.start]))
+
+
 def _around(place: Place, text: str) -> tuple[str, str]:
     """The words of the same clause before the number, and the text after it."""
     before = text[max(0, place.start - _BEFORE_WINDOW) : place.start]
     after = text[place.end : place.end + _AFTER_WINDOW]
+    if corrected := _CORRECTED.search(before):
+        return corrected["said"], after
     # Точката в „ет. 3“ и „лв. 500“ е съкращение, не край на изречение.
     if not re.search(r"(?<!\w)(?:лв|ет|ок)\.\s*$", before, re.IGNORECASE):
         before = re.split(r"[;!?\n]|[,.](?=\s)", before)[-1]
@@ -759,53 +828,112 @@ def _next_day(when: date, today: date) -> str:
 # ------------------------------------------------------------------ state
 
 
-def merge(previous: dict[str, Any] | None, new: dict[str, Any]) -> dict[str, Any]:
-    """Earlier values stay; only what the new message states is overwritten. `changed` names this turn's changes."""
-    state: dict[str, Any] = {
-        "values": dict((previous or {}).get("values") or {}),
-        "changed": [],
-        "history": list((previous or {}).get("history") or []),
-    }
-    if (previous or {}).get("import"):
-        state["import"] = dict(previous["import"])
-    for key, value in new.items():
-        old = state["values"].get(key)
-        if old == value:
-            continue
-        state["values"][key] = value
-        state["changed"].append(key)
-        state["history"].append({"key": key, "from": old, "to": value})
-        # Годината и възрастта са едно и също нещо: новата измества старата, за да не си противоречат.
-        other = {"year": "age_years", "age_years": "year"}.get(key)
-        if other and other not in new:
-            state["values"].pop(other, None)
+def by_topic(state: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """The conversation's values per topic. A row from before the topics is one flat dictionary: with a computed import
+    its car values are the car's, the rest is told apart by what only a property or a loan has."""
+    values = (state or {}).get("values") or {}
+    if all(topic in ABOUT and isinstance(group, dict) for topic, group in values.items()):
+        return {topic: dict(group) for topic, group in values.items()}
+    car = bool((state or {}).get("import"))
+    groups: dict[str, dict[str, Any]] = {}
+    for key, value in values.items():
+        if key in _CAR_ONLY or key.endswith("_currency") or car and key in IMPORT_TRIGGERS:
+            topic = "car"
+        elif key in _PROPERTY_ONLY or key == "city":
+            topic = "property"
+        else:
+            topic = "loan" if key in _LOAN_ONLY or key in {"months", "years"} else "other"
+        groups.setdefault(topic, {})[key] = value
+    return groups
+
+
+def merge(previous: dict[str, Any] | None, new: dict[str, dict[str, Any]], *, fresh: str = "", about: str = "", make: str = "") -> dict[str, Any]:
+    """Earlier values stay; only what the new message states is overwritten, each in its own topic.
+
+    `fresh` is the topic for which the message starts another thing („А къща в Бояна за 300 000 евро?“): its old
+    values go, so the flat's area is not taken for the house's. `about` is the topic the talk is on now and `make`
+    the car it names. `changed` names this turn's changes as „topic.key“.
+    """
+    state: dict[str, Any] = {"values": by_topic(previous), "changed": [], "history": list((previous or {}).get("history") or [])}
+    for last in ("import", "loan", "sum"):
+        if (previous or {}).get(last):
+            state[last] = dict(previous[last])
+    topic_now = about if about in ABOUT and about != "other" else next((topic for topic in new if topic != "other"), "") or (previous or {}).get("about")
+    if topic_now:
+        state["about"] = topic_now
+    if make or (previous or {}).get("make"):
+        state["make"] = make or previous["make"]
+    if fresh and state["values"].get(fresh):
+        state["history"].append({"topic": fresh, "key": "*", "from": state["values"].pop(fresh), "to": None})
+    for topic, values in new.items():
+        group = state["values"].setdefault(topic, {})
+        had_rooms = "rooms" in group
+        for key, value in values.items():
+            old = group.get(key)
+            if old == value:
+                continue
+            group[key] = value
+            state["changed"].append(f"{topic}.{key}")
+            state["history"].append({"topic": topic, "key": key, "from": old, "to": value})
+            other = _SAME_THING.get(key)
+            if other and other not in values:
+                group.pop(other, None)
+        for key in values:
+            # „До 90 000“ беше граница; „110 000“ след нея вече е самата цена.
+            if f"{key}_bound" in group and f"{key}_bound" not in values:
+                group.pop(f"{key}_bound")
+        if had_rooms and f"{topic}.rooms" in state["changed"] and "area_sqm" not in values:
+            # Друг брой стаи е друго жилище: площта и етажът на предишното не важат за него.
+            group.pop("area_sqm", None)
+            group.pop("floor", None)
+    state["values"] = {topic: group for topic, group in state["values"].items() if group}
     state["history"] = state["history"][-HISTORY_LIMIT:]
     return state
 
 
+def topic_name(topic: str, state: dict[str, Any] | None) -> str:
+    if topic == "car":
+        return "Кола за внос" if (state or {}).get("import") else "Кола"
+    return {"property": "Имот", "loan": "Кредит"}.get(topic, "Други")
+
+
 def params_prompt(state: dict[str, Any]) -> str:
-    """„Параметри от разговора: цена 37 200 евро, срок 36 месеца (променено сега: цена)“ for the model."""
-    parts = _parts(dict(state.get("values") or {}))
-    if not parts:
+    """The values per topic for the model: „- Кола за внос: цена 37 200 евро, от САЩ (променено сега: цена).“"""
+    groups = by_topic(state)
+    lines = []
+    for topic in ABOUT:
+        parts = _parts(groups.get(topic) or {}, topic)
+        if not parts:
+            continue
+        keys = [key.removesuffix("_bound") for name, _, key in (str(item).partition(".") for item in state.get("changed") or []) if name == topic]
+        changed = [_label(key, topic) for key in keys if key in LABELS and key in groups[topic] and key != "currency"]
+        if "currency" in keys and _label("price", topic) not in changed:
+            changed.append("валута")
+        lines.append(f"- {topic_name(topic, state)}: {', '.join(parts)}{f' (променено сега: {", ".join(dict.fromkeys(changed))})' if changed else ''}.")
+    if not lines:
         return ""
-    changed = [LABELS[key] for key in state.get("changed") or [] if key in LABELS and key != "currency"]
-    if "currency" in (state.get("changed") or []) and "цена" not in changed:
-        changed.append("валута")
-    note = f" (променено сега: {', '.join(dict.fromkeys(changed))})" if changed else ""
-    return (
-        f"Параметри от разговора: {', '.join(parts)}{note}.\n"
-        "Отговаряй с тези текущи стойности. Когато човекът смени само една от тях, преизчисли с нея, а останалите запази."
+    return "\n".join(
+        [
+            PARAMS_PREFIX,
+            *lines,
+            "Отговаряй с текущите стойности на това, за което е въпросът. Когато човекът смени само една от тях, преизчисли с нея, "
+            "а останалите запази. Ако въпросът е за друга вещ, не ползвай тези стойности.",
+        ]
     )
 
 
-def _parts(values: dict[str, Any]) -> list[str]:
-    return [text for key in LABELS if key in values and (text := _describe(key, values))]
+def _label(key: str, topic: str) -> str:
+    return "размер" if topic == "loan" and key == "price" else LABELS[key]
 
 
-def _describe(key: str, values: dict[str, Any]) -> str:
+def _parts(values: dict[str, Any], topic: str = "") -> list[str]:
+    return [text for key in LABELS if key in values and (text := _describe(key, values, _label(key, topic)))]
+
+
+def _describe(key: str, values: dict[str, Any], label: str) -> str:
     """One value in words; the words are the code's own, a currency or country code the code does not know is left out."""
     value = values[key]
-    label = LABELS[key]
+    label = f"{label} {bound}" if (bound := values.get(f"{key}_bound")) in {"до", "над"} else label
     if key == "price":
         name = _CURRENCY_NAMES.get(values.get("currency"))
         return f"{label} {format_number(value)}{' ' + name if name else ''}"
@@ -824,7 +952,7 @@ def _describe(key: str, values: dict[str, Any]) -> str:
     if key == "area_sqm":
         return f"{label} {format_number(value)} кв.м"
     if key == "rooms":
-        return f"{value} {'стая' if value == 1 else 'стаи'}"
+        return f"{bound + ' ' if bound in {'до', 'над'} else ''}{value} {'стая' if value == 1 else 'стаи'}"
     if key == "floor":
         return "партер" if value == 0 else f"{label} {value}"
     if key == "mileage_km":
@@ -882,15 +1010,18 @@ def import_request(
     remembered = (state or {}).get("import")
     if not remembered or not reading or reading.get("about") != "car":
         return None
-    stated = {key: value for key, value in (reading.get("changed") or {}).items() if key in IMPORT_TRIGGERS or key.endswith("_currency")}
+    said = accepted_changes(reading, state).get("car") or {}
+    stated = {key: value for key, value in said.items() if key in IMPORT_TRIGGERS or key.endswith("_currency")}
     fields = import_fields(stated, today)
     facts = _facts(material(message), today)
     changed = {key for key, value in {**fields, **facts}.items() if remembered.get(key) != value}
     if not changed:
         return None
-    arguments = {**remembered, **fields, **facts}
+    # Друга кола („А Audi за 9 000 евро?“): възрастта, пробегът и ремонтът на предишната не са нейни.
+    kept = {key: value for key, value in remembered.items() if reading.get("fresh") != "car" or key not in _ONE_CAR}
+    arguments = {**kept, **fields, **facts}
     # Валутата на разход, казан наново, е тази от сега: „ремонт 3000“ след „ремонт 2 000 лева“ е в евро.
-    currencies = {name: code for name, code in (remembered.get("cost_currencies") or {}).items() if name not in fields}
+    currencies = {name: code for name, code in (remembered.get("cost_currencies") or {}).items() if name in kept and name not in fields}
     currencies.update(fields.get("cost_currencies") or {})
     if currencies:
         arguments["cost_currencies"] = currencies
@@ -916,6 +1047,9 @@ def import_fields(values: dict[str, Any], today: date | None = None) -> dict[str
     for key in ("price", "currency", "origin", "mileage_km", "power_kw"):
         if key in values:
             fields[key] = values[key]
+    if "power_hp" in values and "power_kw" not in values:
+        # Продуктовата такса се смята по киловати; „180 к.с.“ са 132,4 kW.
+        fields["power_kw"] = round(float(values["power_hp"]) * KW_PER_HP, 1)
     if "age_years" in values:
         fields["vehicle_age_years"] = values["age_years"]
     elif "year" in values and (today or date.today()).year >= int(values["year"]):
@@ -929,14 +1063,19 @@ def import_fields(values: dict[str, Any], today: date | None = None) -> dict[str
     return fields
 
 
-def remember_import(state: dict[str, Any], arguments: dict[str, Any]) -> None:
+def remember_import(state: dict[str, Any], arguments: dict[str, Any], message: str = "") -> None:
     """Keep the arguments of the last calculation, so that the next change recomputes from them.
 
-    The values the calculator used become the conversation's values: after „а апартамент за 90 000 евро?“ and
-    „а колата от Германия?“ the prompt names the car's 12 000 долара, the same number as the calculator's table.
+    The values the calculator used become the car's values: the prompt then names the same numbers as the calculator's
+    table. The property and the loan of the conversation stay as they were. The make in the message is remembered,
+    so that another make later is known to be another car.
     """
+    if make := match_make(message):
+        state["make"] = make[0]
     state["import"] = {key: value for key, value in arguments.items() if isinstance(value, (str, int, float, bool, dict, list))}
-    values = state.setdefault("values", {})
+    groups = by_topic(state)
+    values = groups.setdefault("car", {})
+    state["values"], state["about"] = groups, "car"
     history = list(state.get("history") or [])
     used = {key: arguments[key] for key in ("price", "currency", "origin", "mileage_km", "power_kw", *_COSTS) if key in arguments}
     currencies = arguments.get("cost_currencies") or {}
@@ -946,11 +1085,15 @@ def remember_import(state: dict[str, Any], arguments: dict[str, Any]) -> None:
         used["year"] = values["year"]
     elif age is not None:
         used["age_years"] = age
+    if "power_hp" in values and import_fields({"power_hp": values["power_hp"]})["power_kw"] == used.get("power_kw"):
+        # Казано в конски сили, показва се в конски сили.
+        used["power_hp"] = values["power_hp"]
+        used.pop("power_kw")
     # Каквото калкулаторът не е ползвал (ремонтът на предишната кола), не стои повече като параметър на тази.
     for key in [key for key in values if (key in IMPORT_TRIGGERS or key.endswith("_currency")) and key not in used]:
-        history.append({"key": key, "from": values.pop(key), "to": None})
+        history.append({"topic": "car", "key": key, "from": values.pop(key), "to": None})
     for key, value in used.items():
         if values.get(key) != value:
-            history.append({"key": key, "from": values.get(key), "to": value})
+            history.append({"topic": "car", "key": key, "from": values.get(key), "to": value})
             values[key] = value
     state["history"] = history[-HISTORY_LIMIT:]

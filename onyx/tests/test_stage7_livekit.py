@@ -3,6 +3,7 @@ from pathlib import Path
 import jwt
 from fastapi.testclient import TestClient
 
+from core.voice.livekit import LiveKitError, issue_livekit_token
 from core.voice.livekit_agent import VoiceTurnPipeline
 from core.voice.stt import SpeechToText
 from core.voice.tts import TextToSpeech, silent_wav
@@ -58,6 +59,26 @@ def test_livekit_yaml_and_caddy_proxy() -> None:
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "onyx-livekit" in compose
     assert "livekit/livekit-server:latest" in compose
+
+
+def test_livekit_errors_hide_key_names_and_bad_rooms(client: TestClient, auth_header: dict[str, str], settings) -> None:
+    bare = settings.model_copy(update={"livekit_api_key": "", "livekit_api_secret": ""})
+    try:
+        issue_livekit_token(bare, identity="miro", room="onyx-test")
+        raise AssertionError("трябваше да откаже без ключове")
+    except LiveKitError as exc:
+        text = str(exc)
+        assert "настроени" in text
+        assert "LIVEKIT" not in text and "SECRET" not in text and "KEY" not in text
+    refused = client.post("/api/voice/livekit/token", headers=auth_header, json={"room": "../etc/passwd"})
+    assert refused.status_code == 503
+    assert "/etc" not in refused.json()["detail"] and "passwd" not in refused.json()["detail"]
+    unknown = client.post(
+        "/api/voice/livekit/token",
+        headers=auth_header,
+        json={"agent_id": "11111111-2222-3333-4444-555555555555"},
+    )
+    assert unknown.status_code == 404
 
 
 def test_voice_turn_pipeline_uses_local_chat(settings) -> None:

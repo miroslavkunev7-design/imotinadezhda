@@ -258,7 +258,10 @@ class FileLibrary:
             info = target.stat()
         except OSError:
             return False
-        return row is None or row["bytes"] != info.st_size or abs(row["modified"] - info.st_mtime) > 0.001 or (thorough and not row["complete"])
+        if row is None or row["bytes"] != info.st_size or abs(row["modified"] - info.st_mtime) > 0.001 or (thorough and not row["complete"]):
+            return True
+        # Еднакъв размер в същата секунда още може да е нов текст. Хешът го хваща.
+        return bool(row.get("sha256")) and row["sha256"] != _sha(target)
 
     def _read(self, settings: Settings, owner: str | None, path: str, target: Path, seconds: float, text: bool) -> None:
         try:

@@ -322,6 +322,22 @@ def test_transcription_api_needs_the_owner_and_an_existing_recording(heard: Test
     assert missing.status_code == 400 and "записът липсва" in missing.json()["detail"]
     outside = heard.post("/api/language/transcribe", headers=auth_header, json={"path": "../../etc/a.mp3"})
     assert outside.status_code == 400 and "/etc" not in outside.json()["detail"]
+    assert outside.json().get("queued") is not True
+    # Истински запис в папката на собственика се преписва. Чужд отделен агент не го вижда.
+    owner, stranger = _isolated(heard, auth_header, "Собственик"), _isolated(heard, auth_header, "Чужденец")
+    sound = make_sound(_workspace(heard, owner) / "uploads" / "среща.wav", 2)
+    done = heard.post("/api/language/transcribe", headers=auth_header, json={"path": f"uploads/{sound.name}", "agent_id": owner})
+    assert done.status_code == 200 and done.json()["ok"] is True
+    assert "Цената е 85 000 евро." in done.json()["text"]
+    assert (_workspace(heard, owner) / done.json()["file"]).is_file()
+    stolen = heard.post(
+        "/api/language/transcribe", headers=auth_header, json={"path": f"uploads/{sound.name}", "agent_id": stranger}
+    )
+    assert stolen.status_code == 400 and "записът липсва" in stolen.json()["detail"]
+    assert not (_workspace(heard, stranger) / "outputs" / "среща-препис.docx").exists()
+    heard.put("/api/permissions/tools", headers=auth_header, json={"tool_name": "transcribe_audio", "policy": "blocked", "agent_id": owner})
+    blocked = heard.post("/api/language/transcribe", headers=auth_header, json={"path": f"uploads/{sound.name}", "agent_id": owner})
+    assert blocked.status_code == 403 and "спряно" in blocked.json()["detail"]
 
 
 def _isolated(client: TestClient, header: dict[str, str], name: str) -> str:
@@ -485,6 +501,105 @@ def test_real_round_trip_of_the_voice_and_the_recogniser(settings: Any, tmp_path
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp_path / "a.wav"), "-c:a", codec, str(tmp_path / name)], check=True)
         text = SpeechToText(real).transcribe_file(tmp_path / name)["text"].lower()
         assert "габрово" in text and "евро" in text
+
+
+@needs_ffmpeg
+def test_microphone_accepts_bulgarian_english_and_auto(whisper: Any, tmp_path: Path) -> None:
+    wav = make_sound(tmp_path / "mic.wav", 2)
+    bulgarian = SpeechToText(whisper).transcribe_bytes("mic.wav", wav.read_bytes(), "bg")
+    english = SpeechToText(whisper).transcribe_bytes("mic.wav", wav.read_bytes(), "en")
+    FakeWhisper.heard = ("en", 0.96)
+    automatic = SpeechToText(whisper).transcribe_bytes("mic.wav", wav.read_bytes(), "auto")
+    assert bulgarian["language"] == "bg" and english["language"] == "en" and automatic["language"] == "en"
+    with pytest.raises(VoiceError, match="език за разпознаване"):
+        SpeechToText(whisper).transcribe_bytes("mic.wav", wav.read_bytes(), "клингонски")
+    leak = " ".join(("whisper", "piper", "ffmpeg", "livekit", "traceback"))
+    try:
+        SpeechToText(whisper).transcribe_bytes("mic.wav", b"", "auto")
+    except VoiceError as exc:
+        assert all(word not in str(exc).lower() for word in leak.split())
+
+
+@needs_ffmpeg
+def test_stt_api_reads_a_real_wav_and_keeps_auth(client: TestClient, auth_header: dict[str, str], tmp_path: Path) -> None:
+    wav = make_sound(tmp_path / "speech.wav", 1)
+    denied = client.post("/api/voice/stt", files={"file": ("speech.wav", wav.read_bytes(), "audio/wav")})
+    assert denied.status_code == 401
+    heard = client.post(
+        "/api/voice/stt",
+        headers=auth_header,
+        params={"language": "auto"},
+        files={"file": ("speech.wav", wav.read_bytes(), "audio/wav")},
+    )
+    assert heard.status_code == 200 and heard.json()["text"]
+    english = client.post(
+        "/api/voice/stt",
+        headers=auth_header,
+        params={"language": "en"},
+        files={"file": ("speech.wav", wav.read_bytes(), "audio/wav")},
+    )
+    assert english.status_code == 200
+
+
+@pytest.mark.skipif(shutil.which("espeak-ng") is None, reason="липсва локалният глас")
+def test_local_voice_returns_playable_bulgarian_and_english_wav(settings: Any, tmp_path: Path) -> None:
+    tts = TextToSpeech(
+        settings.model_copy(
+            update={
+                "onyx_tts_engine": "espeak",
+                "onyx_espeak_bin": "espeak-ng",
+                "onyx_piper_model": tmp_path / "missing.onnx",
+                "onyx_voice_dir": tmp_path,
+            }
+        )
+    )
+    bulgarian = tts.speak("Добър ден, апартаментът е свободен.")
+    english = tts.speak("Good afternoon, the apartment is ready for a viewing.")
+    forced = tts.speak("The price is eighty five thousand.", language="en")
+    for spoken, language in ((bulgarian, "bg"), (english, "en"), (forced, "en")):
+        assert spoken["audio"][:4] == b"RIFF" and len(spoken["audio"]) > 1000
+        assert spoken["language"] == language
+        assert spoken["engine"] == "espeak"
+
+
+def test_english_text_does_not_use_the_bulgarian_voice(voice_settings: Any, tmp_path: Path) -> None:
+    english = tmp_path / "voice" / "en_US-lessac-medium.onnx"
+    english.write_bytes(b"x")
+    piper = _program(tmp_path / "piper", PIPER.format(python=sys.executable))
+    scoped = voice_settings.model_copy(update={"onyx_piper_bin": str(piper), "onyx_voice_dir": english.parent})
+    spoken = TextToSpeech(scoped).speak("Good afternoon, the apartment is ready.")
+    assert spoken["engine"] == "piper" and spoken["language"] == "en"
+    assert spoken["audio"][:4] == b"RIFF"
+
+
+def test_voice_errors_hide_engine_and_model_names(settings: Any, tmp_path: Path) -> None:
+    silent = settings.model_copy(
+        update={
+            "onyx_voice_dir": tmp_path,
+            "onyx_piper_model": tmp_path / "missing.onnx",
+            "onyx_piper_bin": str(tmp_path / "no-piper"),
+            "onyx_espeak_bin": str(tmp_path / "no-espeak"),
+            "onyx_tts_engine": "piper",
+        }
+    )
+    with pytest.raises(VoiceError) as raised:
+        TextToSpeech(silent).speak("Здравей")
+    text = str(raised.value).lower()
+    assert "гласът" in str(raised.value)
+    for leak in ("piper", "espeak", "xtts", "whisper", "onnx", "traceback", "tts"):
+        assert leak not in text
+
+
+@needs_ffmpeg
+def test_blocked_transcription_stays_blocked_on_basic_effort(heard: TestClient, auth_header: dict[str, str]) -> None:
+    agent = heard.get("/api/agents", headers=auth_header).json()["agents"][0]["id"]
+    make_sound(_workspace(heard, None) / "uploads" / "basic.wav", 2)
+    heard.put("/api/permissions/tools", headers=auth_header, json={"tool_name": "transcribe_audio", "policy": "blocked"})
+    reply = heard.post("/api/chat", headers=auth_header, json={"message": "Препиши записа\n\nФайл: uploads/basic.wav", "agent_id": agent, "effort": "basic"})
+    assert "спряно" in reply.json()["reply"]
+    heard.put("/api/permissions/tools", headers=auth_header, json={"tool_name": "transcribe_audio", "policy": "always_allow"})
+    done = heard.post("/api/language/transcribe", headers=auth_header, json={"path": "uploads/basic.wav"})
+    assert done.status_code == 200 and "Цената е 85 000 евро." in done.json()["text"]
 
 
 def test_two_recordings_with_one_name_keep_a_transcript_each(tmp_path: Path) -> None:

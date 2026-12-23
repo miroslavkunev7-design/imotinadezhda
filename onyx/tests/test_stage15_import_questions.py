@@ -158,3 +158,24 @@ def test_a_deadline_ends_at_midnight_in_bulgaria():
     after = datetime(2027, 2, 10, 22, 1, tzinfo=timezone.utc)
     assert auction_status("10.01.2027", "10.02.2027", before) == "текуща"
     assert auction_status("10.01.2027", "10.02.2027", after) == "приключила"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Каква е вноската за кредит 100 000 евро при 4%? Колко е митото за кола от САЩ?",
+        "Колко е митото за кола от САЩ? Имам кредит от 20 000 евро.",
+        "Колко е митото за кола от САЩ? Апартаментът ми струва 90 000 евро.",
+        "Колко е митото за кола от САЩ? Колко е 3% комисиона от 85 000 евро?",
+        "Колко е митото за кола от САЩ? Колко е ДДС върху 1 200 евро?",
+        "Искам да внеса кола от САЩ, наемът ми е 400 евро, колко ще излезе?",
+    ],
+)
+def test_the_sum_of_a_loan_or_a_flat_is_never_the_price_of_the_car(message) -> None:
+    assert import_arguments(message) is None
+
+
+def test_a_loan_for_the_car_leaves_its_price() -> None:
+    for message in ("Колко е 20% от 3 000 евро и колко излиза кола от САЩ за 12 000 $?", "Искам кредит за кола от САЩ за 12 000 $, колко ще ми излезе вносът?", "Колко ще излезе кола от САЩ за 12 000 $ с кредит от 10 000 евро?"):
+        found = import_arguments(message)
+        assert found and (found["price"], found["currency"]) == (12000.0, "USD"), message

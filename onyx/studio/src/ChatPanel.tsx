@@ -1,13 +1,13 @@
 import { FormEvent, Fragment, KeyboardEvent, MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Agent, errorText, uploadFile } from "./api";
-import { useApprovals } from "./approvals";
+import ChatApprovals from "./ChatApprovals";
 import { openRecorder, speak, unlockAudio } from "./audio";
 import { AgentAvatar } from "./branding";
 import { enterChat, newConversation, refreshChat, retryLine, sendMessage, sendVoice, stopAnswer, warm } from "./chat";
 import { ChatMessage } from "./ChatMessage";
 import { ChatLine, fileName, patchConversation, useConversation } from "./chatState";
 import { ConversationPanel, ConversationSheet, useOpenTitle } from "./Conversations";
-import { count, dayWords } from "./format";
+import { dayWords } from "./format";
 import { Icon } from "./icons";
 import { LevelButton } from "./LevelMenu";
 import { loadProjects, useProjects } from "./projects";
@@ -34,7 +34,6 @@ type Props = {
 
 export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onCall, onOpenLearned, onOpenApprovals }: Props) {
   const chat = useConversation(agent.id);
-  const approvals = useApprovals(agent.id).items.length;
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null);
@@ -98,7 +97,10 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
     };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("online", back);
+    // A task or a routine may have written here or may be waiting for a word.
+    const timer = window.setInterval(() => !document.hidden && refreshChat(agent.id), 30_000);
     return () => {
+      window.clearInterval(timer);
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", back);
     };
@@ -363,16 +365,7 @@ export default function ChatPanel({ agent, readAloud, onReadAloud, callBusy, onC
 
         <form onSubmit={submit} className="min-w-0 shrink-0 overflow-x-hidden border-t border-white/10 bg-onyx-950 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2">
           <div className="mx-auto min-w-0 max-w-[52rem] space-y-2">
-            {approvals ? (
-              <button
-                type="button"
-                onClick={onOpenApprovals}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-amber-400/15 px-3 text-left text-sm text-amber-100"
-              >
-                <span>{approvals === 1 ? "Едно действие чака твоето одобрение." : `${count(approvals, "действие чака", "действия чакат")} твоето одобрение.`}</span>
-                <span className="shrink-0 font-medium underline underline-offset-2">Прегледай</span>
-              </button>
-            ) : null}
+            <ChatApprovals key={agent.id} agentId={agent.id} sessionId={chat.sessionId} onOpenAll={onOpenApprovals} />
             <ErrorNote message={error} onClose={() => setError("")} />
             <ErrorNote
               message={chat.loadError}

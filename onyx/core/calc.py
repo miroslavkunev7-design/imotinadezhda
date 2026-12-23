@@ -305,20 +305,17 @@ def percent_of(percent: Any, amount: Any, unit: str = "€") -> Calculation:
     )
 
 
-def commission(price: Any, commission_percent: Any, unit: str = "€") -> Calculation:
-    """The agency's fee on a price."""
+def commission(price: Any, commission_percent: Any, unit: str = "€", vat_percent: Any = None) -> Calculation:
+    """The agency's fee on a price; „3% + ДДС“ adds the VAT on the fee as its own line."""
     base, rate = _money(price, "price"), _money(commission_percent, "commission_percent")
     fee = _cents(base * rate / 100)
-    return Calculation(
-        "commission",
-        "Комисиона",
-        [
-            f"Цена: {format_number(base, 2, unit)}",
-            f"Комисиона {format_number(rate, _places(rate), '%')}: {format_number(fee, 2, unit)}",
-        ],
-        fee,
-        unit,
-    )
+    lines = [f"Цена: {format_number(base, 2, unit)}", f"Комисиона {format_number(rate, _places(rate), '%')}: {format_number(fee, 2, unit)}"]
+    if vat_percent not in (None, ""):
+        vat_rate = _money(vat_percent, "vat_percent")
+        vat = _cents(fee * vat_rate / 100)
+        fee += vat
+        lines += [f"ДДС {format_number(vat_rate, _places(vat_rate), '%')}: {format_number(vat, 2, unit)}", f"Комисиона с ДДС: {format_number(fee, 2, unit)}"]
+    return Calculation("commission", "Комисиона", lines, fee, unit)
 
 
 def purchase_costs(price: Any, commission_percent: Any, tax_percent: Any, notary_fee: Any, unit: str = "€") -> Calculation:
@@ -541,7 +538,7 @@ FORMULAS: dict[str, tuple[Any, tuple[str, ...], tuple[str, ...]]] = {
     # operation: (function, required inputs, optional inputs)
     "expression": (None, ("expression",), ()),
     "percent_of": (percent_of, ("percent", "amount"), ()),
-    "commission": (commission, ("price", "commission_percent"), ()),
+    "commission": (commission, ("price", "commission_percent"), ("vat_percent",)),
     "purchase_costs": (purchase_costs, ("price", "commission_percent", "tax_percent", "notary_fee"), ()),
     "loan_payment": (loan_payment, ("principal", "annual_rate", "months"), ()),
     "total_interest": (total_interest, ("principal", "annual_rate", "months"), ()),

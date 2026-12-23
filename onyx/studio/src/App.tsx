@@ -22,6 +22,7 @@ import MemoryPanel from "./MemoryPanel";
 import ProjectsPanel from "./ProjectsPanel";
 import { resetStores } from "./store";
 import { CardsPanel, NoticesPanel, SystemPanel } from "./SystemPanels";
+import TasksPanel from "./TasksPanel";
 import { ErrorNote, Guard, Loading, Modal } from "./ui";
 import { useNewVersion } from "./updates";
 
@@ -32,6 +33,7 @@ const SCREENS = [
   { id: "codex", label: "Codex" },
   { id: "memory", label: "Памет" },
   { id: "projects", label: "Проекти" },
+  { id: "tasks", label: "Задачи" },
   { id: "automations", label: "Автоматизации" },
   { id: "integrations", label: "Интеграции" },
   { id: "cards", label: "Карти и планове" },
@@ -293,6 +295,7 @@ export default function App() {
                 {screen === "codex" ? <CodexPanel agent={agent} /> : null}
                 {screen === "memory" ? <MemoryPanel agent={agent} /> : null}
                 {screen === "projects" ? <ProjectsPanel agent={agent} onOpenChat={() => show("chat")} /> : null}
+                {screen === "tasks" ? <TasksPanel agent={agent} onOpenChat={() => show("chat")} /> : null}
                 {screen === "automations" ? <AutomationsPanel agent={agent} /> : null}
                 {screen === "integrations" ? <IntegrationsPanel agent={agent} onOpenRights={() => setConfig("tools")} /> : null}
                 {screen === "cards" ? <CardsPanel agent={agent} /> : null}

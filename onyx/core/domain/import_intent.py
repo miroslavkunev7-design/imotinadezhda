@@ -56,13 +56,15 @@ _OTHER_TOPIC = re.compile(
 _PAST = re.compile(r"\b(?:платих(?:ме)?|платил\w*|плати|платиха|беше|бяха|дадох(?:ме)?|даде|дадоха|излязоха|колегата|колежката)\b", re.IGNORECASE)
 _AHEAD = re.compile(
     r"\bколко\b(?!\s+(?:\w+\s+)?(?:платих(?:ме)?|платил\w*|плати|платиха|беше|бяха|дадох(?:ме)?|даде|дадоха)\b)|\bсметн\w+|\bизчисл\w+|\bкалкул\w+"
-    r"|\bкаква (?:е|ще е|ще бъде) (?:крайната )?цена|\bще (?:ми |ни |ме |го )?(?:струва|излезе)\b",
+    r"|\bкаква (?:е|ще е|ще бъде) (?:крайната )?цена|\bще (?:ми |ни |ме |го )?(?:струва|излезе)\b"
+    r"|\bсметк\w+|\bкрайна\w* цена\b(?!\s+(?:беше|излезе))|\bвсички разходи\b|\bкакв\w+\s+(?:мито|ддс)\b|\b(?:мито|ддс)\s*\?"
+    r"|^\s*(?:моля\s*,?\s*)?внос\b",
     re.IGNORECASE,
 )
 # Сума, до която стои мито, ДДС, такса или данък („2 000 евро мито“, „митото е 2 000 евро“), е този налог, не цената.
 _DUTY = r"(?:мито\w*|ддс|такс(?:а|и|ата|ите)|данъ\w*)(?!\w)"
-_DUTY_AFTER = re.compile(rf"\s*(?:за\s+)?{_DUTY}", re.IGNORECASE)
-_DUTY_BEFORE = re.compile(rf"(?<!\w)(?<!с )(?<!със )(?<!без )(?<!вкл\. ){_DUTY}\s*(?:(?:ще\s+)?(?:е|са|беше|бяха|бъде|излезе|около)\s+){{0,2}}[:=–-]?\s*$", re.IGNORECASE)
+_DUTY_AFTER = re.compile(rf"\s*(?:за\s+)?{_DUTY}(?!\s*(?:вкл|включ))", re.IGNORECASE)
+_DUTY_BEFORE = re.compile(rf"(?<!\w)(?<!с )(?<!със )(?<!без )(?<!вкл\. ){_DUTY}\s*(?:(?:ще\s+)?(?:е|са|беше|бяха|бъде|излезе|около)\s+){{0,2}}[:=]?\s*$", re.IGNORECASE)
 
 _NOT = re.compile(r"\b(?:без|няма\w*|не|липсва\w*)\b[^,.;!?]{0,24}$", re.IGNORECASE)
 _COMPANY = re.compile(
@@ -112,6 +114,13 @@ _FILLER = re.compile(
     re.IGNORECASE,
 )
 _BUDGET = re.compile(r"\b(?:имам(?:е)?|бюджет\w*|разполагам\w*|спестих\w*|спестени|мога да дам)\b[^.!?;]{0,30}$", re.IGNORECASE)
+# „кредит 100 000 евро“, „3% комисиона от 85 000 евро“, „апартаментът ми струва 90 000 евро“: сумата е на друго, не на колата в съседното изречение.
+_ANOTHER_THING = re.compile(
+    r"(?:%|процента?|на\s+сто|(?<!\w)ддс(?:-?то)?)\s+(?:[а-я]+\s+)?(?:от|върху)\s*$"
+    r"|(?<!\w)(?:кредит|заем|ипотек|вноск|депозит|заплат|комисион|наем|хонорар|фактур|апартамент|жилищ|имот|къщ|парцел|гарсониер|двустай|двустаен|тристай|тристаен)\w*"
+    r"(?:\s+(?:ми|ни|е|са|от|за|до|на|в|размер|струва|около|общо))*\s*$",
+    re.IGNORECASE,
+)
 _AFTER = re.compile(r"^\s*(?:за\s+)?(?P<word>ремонт|поправк|части|транспорт|превоз|кораб|доставка|застраховка)", re.IGNORECASE)
 
 
@@ -217,7 +226,7 @@ def _amounts(text: str) -> tuple[list[tuple[float, str]], dict[str, tuple[float,
         amount = _money(match)
         if name:
             costs.setdefault(name, amount)
-        elif not _BUDGET.search(text[max(end, match.start() - 40) : match.start()]) and not _is_duty(match, text):
+        elif not (_BUDGET.search(before := text[max(end, match.start() - 40) : match.start()]) or _ANOTHER_THING.search(before) or _is_duty(match, text)):
             prices.append(amount)
         end = match.end()
     if "repair" not in costs:

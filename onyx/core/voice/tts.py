@@ -58,6 +58,23 @@ def _row_aloud(match: re.Match[str]) -> str:
     return ", ".join(cell.strip() for cell in match[1].split("|") if cell.strip())
 
 
+def spoken_language(text: str, given: str | None = None) -> str:
+    """Bulgarian or English for the voice. An explicit choice wins; otherwise the letters of the text decide."""
+    wanted = (given or "").strip().lower()
+    if wanted in {"en", "english", "английски", "на английски"}:
+        return "en"
+    if wanted in {"bg", "bulgarian", "български", "на български"}:
+        return "bg"
+    from core.tools.languages import detect_language, script_counts
+
+    counts = script_counts(text)
+    if counts.get("cyrillic", 0) > counts.get("latin", 0):
+        return "bg"
+    if detect_language(text) == "en" or counts.get("latin", 0) > counts.get("cyrillic", 0):
+        return "en"
+    return "bg"
+
+
 def strip_markdown(text: str) -> str:
     cleaned = text or ""
     cleaned = _CODE_FENCE.sub(" ", cleaned)
@@ -118,18 +135,19 @@ class TextToSpeech:
             names.add(Path(self.settings.onyx_piper_model).stem)
         return [{"id": name, "label": _voice_label(name)} for name in sorted(names)]
 
-    def speak(self, text: str, voice: str | None = None) -> dict[str, Any]:
+    def speak(self, text: str, voice: str | None = None, language: str | None = None) -> dict[str, Any]:
         spoken = strip_markdown(text)
         if not spoken:
             raise VoiceError("няма текст за изговор")
+        lang = spoken_language(spoken, language)
         if self.synthesizer:
-            return {"text": spoken, "audio": self.synthesizer(spoken), "engine": self.settings.onyx_tts_engine, "fallback": False}
-        audio, engine = self._synthesize(spoken, voice)
+            return {"text": spoken, "audio": self.synthesizer(spoken), "engine": self.settings.onyx_tts_engine, "fallback": False, "language": lang}
+        audio, engine = self._synthesize(spoken, voice, lang)
         wanted = self._wanted()
         if engine != wanted and self._warned != engine:
             log.warning("гласът „%s“ не работи и се говори с резервния „%s“", wanted, engine)
         self._warned = engine if engine != wanted else ""
-        return {"text": spoken, "audio": audio, "engine": engine, "fallback": engine != wanted}
+        return {"text": spoken, "audio": audio, "engine": engine, "fallback": engine != wanted, "language": lang}
 
     def ready(self) -> dict[str, Any]:
         """Which voice would speak now, without speaking: piper, only the simple reserve one, or none."""
@@ -146,18 +164,37 @@ class TextToSpeech:
         engine = (self.settings.onyx_tts_engine or "piper").lower()
         return "espeak" if engine == "espeak-ng" else engine
 
-    def _model_for(self, voice: str | None) -> Path:
-        """The agent's own voice when its model is here, otherwise the default one."""
+    def _model_for(self, voice: str | None, language: str = "bg") -> Path:
+        """The agent's own voice when its model is here, otherwise the default one for this language."""
         if voice and _VOICE_NAME.fullmatch(voice):
             model = Path(self.settings.onyx_voice_dir) / f"{voice}.onnx"
-            if model.is_file():
+            if model.is_file() and (language != "en" or model.stem.lower().startswith("en")):
                 return model
+        if language == "en":
+            english = self._english_model()
+            if english is not None:
+                return english
+            raise VoiceError("на сървъра още няма английски глас")
         return Path(self.settings.onyx_piper_model)
 
-    def _synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, str]:
+    def _english_model(self) -> Path | None:
+        folder = Path(self.settings.onyx_voice_dir)
+        if not folder.is_dir():
+            return None
+        for pattern in ("en_US-*.onnx", "en_GB-*.onnx", "en-*.onnx"):
+            found = sorted(path for path in folder.glob(pattern) if path.is_file())
+            if found:
+                return found[0]
+        return None
+
+    def _synthesize(self, text: str, voice: str | None = None, language: str = "bg") -> tuple[bytes, str]:
         """The sound and the engine that really made it."""
         fallback = (self.settings.onyx_tts_fallback or "").lower().replace("espeak-ng", "espeak")
-        engines = {"piper": lambda: self._piper(text, voice), "xtts": lambda: self._xtts(text), "espeak": lambda: self._espeak(text)}
+        engines = {
+            "piper": lambda: self._piper(text, voice, language),
+            "xtts": lambda: self._xtts(text, language),
+            "espeak": lambda: self._espeak(text, language),
+        }
         for name in dict.fromkeys([self._wanted(), fallback, "espeak"]):
             if name not in engines:
                 continue
@@ -187,10 +224,10 @@ class TextToSpeech:
         except subprocess.TimeoutExpired as exc:
             raise VoiceError(f"изговорът не свърши за {limit:.0f} секунди") from exc
 
-    def _piper(self, text: str, voice: str | None = None) -> bytes:
-        model = self._model_for(voice)
+    def _piper(self, text: str, voice: str | None = None, language: str = "bg") -> bytes:
+        model = self._model_for(voice, language)
         if not model.is_file():
-            raise VoiceError(f"липсва Piper модел: {model}")
+            raise VoiceError("на сървъра още не е инсталиран гласът")
         # Тестовете с подменен runner нямат нужда от истинска програма.
         command = self._piper_command() or [self.settings.onyx_piper_bin or "piper"]
         work = Path(tempfile.mkdtemp(prefix="onyx-tts-"))
@@ -198,37 +235,45 @@ class TextToSpeech:
         try:
             completed = self._run([*command, "--model", str(model), "--output_file", str(output)], text)
             if getattr(completed, "returncode", 1) != 0 or not output.is_file():
-                raise VoiceError(f"Piper не синтезира аудио: {_last_line(completed)}")
-            return output.read_bytes()
+                log.info("гласът не изговори текста: %s", _last_line(completed))
+                raise VoiceError("гласът не успя да изговори текста")
+            audio = output.read_bytes()
+            if audio[:4] != b"RIFF":
+                raise VoiceError("гласът не върна звук, който може да се пусне")
+            return audio
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
-    def _espeak(self, text: str) -> bytes:
+    def _espeak(self, text: str, language: str = "bg") -> bytes:
         binary = _program(self.settings.onyx_espeak_bin)
         if binary is None:
-            raise VoiceError("espeak-ng липсва")
+            raise VoiceError("резервният глас на сървъра липсва")
         work = Path(tempfile.mkdtemp(prefix="onyx-tts-"))
         output = work / "speech.wav"
+        voice = "en" if language == "en" else "bg"
         try:
-            completed = self._run([binary, "-v", "bg", "-w", str(output), "--stdin"], text)
+            completed = self._run([binary, "-v", voice, "-w", str(output), "--stdin"], text)
             if getattr(completed, "returncode", 1) != 0 or not output.is_file():
-                raise VoiceError("espeak-ng не синтезира аудио")
-            return output.read_bytes()
+                raise VoiceError("резервният глас не успя да изговори текста")
+            audio = output.read_bytes()
+            if audio[:4] != b"RIFF":
+                raise VoiceError("гласът не върна звук, който може да се пусне")
+            return audio
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
-    def _xtts(self, text: str) -> bytes:
+    def _xtts(self, text: str, language: str = "bg") -> bytes:
         try:
             from TTS.api import TTS  # type: ignore
         except Exception as exc:  # noqa: BLE001
-            raise VoiceError("XTTS-v2 не е инсталиран локално") from exc
+            raise VoiceError("многоезичният глас не е инсталиран на сървъра") from exc
         work = Path(tempfile.mkdtemp(prefix="onyx-tts-"))
         output = work / "speech.wav"
         try:
             model = TTS(self.settings.onyx_xtts_model)
-            model.tts_to_file(text=text, file_path=str(output), language="bg")
+            model.tts_to_file(text=text, file_path=str(output), language="en" if language == "en" else "bg")
             if not output.is_file():
-                raise VoiceError("XTTS не записа WAV")
+                raise VoiceError("гласът не записа звук")
             return output.read_bytes()
         finally:
             shutil.rmtree(work, ignore_errors=True)
