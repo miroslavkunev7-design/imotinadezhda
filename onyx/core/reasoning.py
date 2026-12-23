@@ -116,9 +116,13 @@ _BUDGET_LIFTED = re.compile(r"(?:може|мога|готов\w*|склон\w*|�
 # Сума в отговора, която не е оферта: кредит, депозит, такса, минала, оценена или средна цена, събрани лихви, самият бюджет.
 _NOT_AN_OFFER = re.compile(
     r"кредит|банк|ипотек|депозит|капаро|такс|комисион|беше|бяха|продаде|продаден|продадо|минал\w*|средн\w*|\bстар\w*|първоначалн|искаха|\bсвали|\bнамал|оценк|оценен|застрахов"
-    r"|лихв|\bвърн|спест|\bмежду\b|вдигн|бюджет|самоучаст|вноск|данък|данъц|мито|ддс|ремонт|разход|\bвместо\b|пазарн\w* (?:цен|стойн)|обикновено|в района",
+    r"|лихв|\bвърн|спест|\bмежду\b|вдигн|бюджет|самоучаст|вноск|данък|данъц|мито|ддс|ремонт|разход|\bвместо\b|пазарн\w* (?:цен|стойн)|обикновено|в района|\bоста(?:в|н|т)\w+",
     re.IGNORECASE,
 )
+# „двустаен за 75 000 € с 3% комисиона“ е оферта; „двустайният, който беше продаден“ не е.
+_NO_LONGER = re.compile(r"\bбеше\b|\bбяха\b|продаде|продаден|продадо|\bминал|\bсредн|обикновено|в района", re.IGNORECASE)
+# „Цената е 100 000 евро“ над предишния бюджет: човекът вече говори за друга цена.
+_PRICE_IS = re.compile(r"(?:\bцена\w*\W+(?:[\w-]+\W+){0,2}?(?:е|става)|\bструва)\s*$", re.IGNORECASE)
 _SAYS_WHAT_IT_IS = re.compile(r"^\W*(?:е|са|беше)\s+(?:\w+\s+)?(?:оценк|кредит|депозит|капаро|бюджет|застрахов|такс|средн|пазарн)", re.IGNORECASE)
 _FROM_X = re.compile(rf"\bот\s+{NUMBER}\s*(?:€|евро|лв\.?|лева)?\s*(?:на|до|-|–)?\s*$", re.IGNORECASE)
 _TO_Y = re.compile(rf"^\s*(?:на|до|-|–)\s*{NUMBER}", re.IGNORECASE)
@@ -207,7 +211,7 @@ def conditions(asked: str, today: date | None = None) -> list[Condition]:
             else:
                 single[(item.kind, item.period)] = item
     lifted = _BUDGET_LIFTED.search(asked)
-    kept = [item for item in single.values() if not (item.kind == "budget" and lifted) and not (item.kind == "min_rooms" and _another_room(asked, item))]
+    kept = [item for item in single.values() if not (item.kind == "budget" and (lifted or _another_price(asked, item))) and not (item.kind == "min_rooms" and _another_room(asked, item))]
     return [*kept, *(item for name, item in features.items() if not _feature_dropped(asked, name))]
 
 
@@ -261,6 +265,12 @@ def _limit_text(kind: str, sentence: str, start: int, end: int) -> str:
         text = _VERB.sub("", _squeeze(sentence[window + asks[-1].start() : end])).rstrip(",;")
         return text[:1].lower() + text[1:]
     return _squeeze(sentence[start : end + (after.end() if after else 0)])
+
+
+def _another_price(asked: str, item: Condition) -> bool:
+    """„Цената е 100 000 евро“ after „до 80 000“: the talk is about a dearer thing now, the old limit says nothing of it."""
+    later = asked[max(0, asked.lower().rfind(item.text.lower())) :]
+    return any(_PRICE_IS.search(later[: match.start()]) and _above(item, *_money(match.group(1), match.group(2), match.group(3))) for match in _MONEY.finditer(later))
 
 
 def _another_room(asked: str, item: Condition) -> bool:
@@ -374,7 +384,7 @@ def _too_few_rooms(item: Condition, sentences: list[str]) -> Iterator[Suspicion]
         return
     for sentence, match, count in offers:
         before = re.split(r"[,;:(]", sentence[max(0, match.start() - 40) : match.start()])[-1]
-        if re.match(r"\d", match.group(0)) or _INSTEAD.search(before) or _ADMITS.search(sentence) or _NOT_AN_OFFER.search(sentence):
+        if re.match(r"\d", match.group(0)) or _INSTEAD.search(before) or _ADMITS.search(sentence) or _NOT_AN_OFFER.search(sentence[: match.end()]) or _NO_LONGER.search(sentence):
             continue
         yield Suspicion(f"посочен е имот с {_rooms_text(int(count))} ({match.group(0).strip().lower()}), а условието е {item.text}", match.group(0), item.text)
         return

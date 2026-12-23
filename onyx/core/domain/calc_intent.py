@@ -152,6 +152,11 @@ _SPOKEN = (
     (re.compile(rf"^\s*(?:събери|съберете)\s+(?P<a>{_A_NUMBER}(?:\s*,?\s+(?:и|с)\s+{_A_NUMBER})+)\s*[.?!]?\s*$", re.IGNORECASE), " + "),
     (re.compile(rf"^\s*(?:извади|извадете)\s+(?P<a>{_A_NUMBER})\s+от\s+(?P<b>{_A_NUMBER})\s*[.?!]?\s*$", re.IGNORECASE), " - "),
 )
+# Думата след числото е етикет: „+ 3% комисиона“, „+ 1 100 нотариус“. „С ДДС“ или „от …“ след нея вече не е.
+_HOW_MUCH_IS = re.compile(r"^\s*(?:колко\s+(?:(?:ще|ми|ни)\s+){0,2}(?:е|са|прави|правят|става|стават|излиза)|(?:сметни|изчисли|пресметни)(?:\s+(?:ми|ни))?)\s*:?\s*(?P<sum>\d.*?)\s*[?.!]*\s*$", re.IGNORECASE)
+_SUM_LABEL = re.compile(r"(?<=[\d%])\s+(?!(?:на|по|от|до|или|за|без|към|при|върху)\b)[а-я]{3,}\s*(?=[-+−–*/×]|$)", re.IGNORECASE)
+_WHAT_REMAINS = re.compile(r"\bколко\s+(?:(?:ще|ми|ни|пари|още)\s+){0,3}(?:остава|остават|остане|останат)\b|\bкак(?:ъв|во)\s+е\s+остатък\w*", re.IGNORECASE)
+_TAKEN_OUT = re.compile(r"капаро|депозит|самоучаст|аванс|отстъпк|комисион|предплат|първоначалн", re.IGNORECASE)
 _SAME_SIGNS = {"×": "*", "·": "*", "∙": "*", "х": "*", "Х": "*", "x": "*", "X": "*", "÷": "/", ":": "/", "−": "-", "–": "-", "—": "-", "^": "**", "'": ""}
 # „10-12 януари“, „65-70 кв.м“, „ул. Вазов 12/14“, „етаж 3/6“: период, адрес или етаж, не изваждане и делене.
 _PAIR = re.compile(r"\d[\d .,]*\s?[-–—/]\s?\d[\d .,]*")
@@ -349,7 +354,7 @@ def calc_gate(message: str, previous: str = "") -> str:
     text = " ".join(_head(message or "", MAX_CHARS).split())
     if not text or not re.search(r"\d", text):
         return ""
-    if _spoken_sum(text):
+    if _spoken_sum(text) or _said_in_words(text):
         return text
     if _GATE_WORD.search(text) or _writes_a_sum(text):
         asked = "?" in text or (len(text) <= BARE_QUESTION_CHARS and _BARE_QUESTION.match(text))
@@ -438,7 +443,7 @@ def plain_request(message: str, previous: str = "") -> CalcRequest | None:
     text = calc_gate(message, previous)
     if not text:
         return None
-    if spoken := _spoken_sum(text):
+    if spoken := _spoken_sum(text) or _said_in_words(text):
         return CalcRequest("expression", {"expression": spoken})
     follow_up = bool(previous) and _is_follow_up(text)
     material = _material(text, previous if follow_up else "")
@@ -969,6 +974,25 @@ def _spoken_sum(text: str) -> str:
         if match := pattern.match(text):
             parts = [_MONEY_WORD.sub("", part).strip() for part in re.split(r"\s+(?:и|с)\s+", match["a"]) + ([match["b"]] if "b" in pattern.groupindex else [])]
             return order.join(parts if order != " - " else reversed(parts)) if len(_currencies(text)) < 2 else ""
+    return ""
+
+
+def _said_in_words(text: str) -> str:
+    """„Колко прави 78 000 евро + 3% комисиона?“ and „… 100 000 евро, капаро 10%, колко остава?“ as an expression."""
+    if len(_currencies(text)) > 1:
+        return ""
+    if asked := _HOW_MUCH_IS.match(text):
+        body = _MONEY_WORD.sub("", asked["sum"])
+        for pattern, sign in _SIGN_WORDS:
+            body = pattern.sub(sign, body)
+        body = " ".join(_SUM_LABEL.sub("", body).split())
+        if body != asked["sum"].strip() and _EXPRESSION.fullmatch(body) and _OPERATOR_BETWEEN.search(body) and not _PAIR.fullmatch(body) and body.count("%") < 2:
+            return body
+    found = _numbers(text)
+    spans = [(value, _suffix(text, span[1])[0]) for value, places in found.items() for span in places]
+    shares, sums = [value for value, kind in spans if kind == "percent"], [value for value, kind in spans if kind == "money" or kind is None and value >= 1000]
+    if _WHAT_REMAINS.search(text) and _TAKEN_OUT.search(text) and len(spans) == 2 and len(shares) == len(sums) == 1 and shares[0] < 100:
+        return f"{sums[0]:f} - {shares[0]:f}%"
     return ""
 
 

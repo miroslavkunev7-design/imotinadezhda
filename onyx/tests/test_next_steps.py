@@ -50,6 +50,11 @@ def test_an_event_that_passed_and_another_form_of_the_word_tick_the_step() -> No
         assert [task["id"] for task in finished_by(message, plan)] == ["step-1"], message
     for message in ("Огледът мина ли?", "Времето мина неусетно", "Минах през нотариуса да питам", "Огледът още не е минал"):
         assert not finished_by(message, plan), message
+    chosen = plan_card("покупка на апартамент", ["Избери имот", "Виж тежестите в регистъра", "Махни старите мебели"])
+    for message, step in (("Избрах имота", "Избери имот"), ("Видях тежестите", "Виж тежестите в регистъра"), ("Махнахме старите мебели", "Махни старите мебели")):
+        assert [task["text"] for task in finished_by(message, chosen)] == [step], message
+    for message in ("Избрах цвета", "Видях съседа"):
+        assert not finished_by(message, chosen), message
     # „кредита“ и „кредит“ са една дума.
     assert [task["text"] for task in answered_by("Каква е вноската за кредит 50 000 евро за 20 години при 3%?", plan)] == ["Сметни вноската по кредита"]
 

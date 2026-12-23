@@ -163,13 +163,15 @@ def _named_in(report: str, steps: list[dict[str, Any]], goal: set[str]) -> list[
     A word of the goal itself („апартаментът е готов“) names no step. The verb must be of the step too, unless it says
     only that work was finished.
     """
-    verbs = {word[:4].lower() for said in _DONE.findall(report) for word in re.findall(r"\w{3,}", said)}
+    # „Избрах“ и „избери“, „видях“ и „виж“ са един глагол.
+    verbs = {re.sub(r"бра(?:х(?:ме)?)?$", "бер", word.lower())[:4] for said in _DONE.findall(report) for word in re.findall(r"\w{3,}", said)}
+    verbs |= {"виж"} if "видя" in verbs else set()
     things = stems(_ASIDE.sub(" ", _DONE.sub(" ", report)))
     words = [stems(step["text"]) - goal for step in steps]
     unknown = [thing for thing in things if thing not in goal and not any(thing in own for own in words)]
     if not things - goal or len(unknown) > 1:
         return []
-    same_verb = [bool(verbs & {word[:4].lower() for word in re.findall(r"\w{4,}", step["text"])}) for step in steps]
+    same_verb = [bool(verbs & {word[:4].lower() for word in re.findall(r"\w{3,}", step["text"])}) for step in steps]
     places = [{index for index, own in enumerate(words) if thing in own} for thing in things - goal if thing not in unknown]
     if not unknown and all(len(place) == 1 for place in places):
         named = sorted(set().union(*places))

@@ -309,3 +309,16 @@ def test_comma_thousands_still_read_as_before_and_a_list_of_digits_does_not_glue
     assert evidence_numbers("тел. 0888 123 456") == {"888123456"}
     assert "123" not in evidence_numbers("1,2,3,4") and "1234" not in evidence_numbers("1,2,3,4")
     assert evidence_numbers("12,5 и 3.5 и 2010 г.") == {"12.5", "3.5", "2010"}
+
+
+def test_what_remains_to_be_paid_and_a_dearer_price_break_no_old_budget() -> None:
+    asked = "Търся тристаен до 80 000 евро в Габрово"
+    assert not suspicions(asked, "Капарото е 10 000 €, остават 90 000 €.")
+    assert not suspicions(f"{asked}\nЦената е 100 000 евро, колко излиза с таксите?", "Общо 103 000 € с таксите.")
+    assert suspicions(f"{asked}\nВидях един за 95 000 евро, скъп е. Покажи други.", "Има тристаен за 99 000 €."), "бюджетът още важи"
+
+
+def test_a_smaller_flat_is_seen_next_to_its_commission_too() -> None:
+    asked = "Търся тристаен до 80 000 евро в Габрово"
+    assert [hit.quote for hit in suspicions(asked, "Предлагам двустаен за 75 000 € с 3% комисиона.")] == ["двустаен"]
+    assert not suspicions(asked, "Двустайният в центъра беше продаден за 75 000 €.") and not suspicions(asked, "Депозитът за двустаен е 500 €.")

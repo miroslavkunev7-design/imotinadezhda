@@ -125,6 +125,9 @@ def test_a_chain_of_sums_costs_no_model_call_and_keeps_the_newest_values(client,
         ("Раздели 1 200 евро на 4 души", "expression", {"expression": "1 200 / 4"}),
         ("Извади 1 100 от 80 000 евро", "expression", {"expression": "80 000 - 1 100"}),
         ("Събери 1200 и 3400 и 500", "expression", {"expression": "1200 + 3400 + 500"}),
+        ("колко прави 78 000 евро + 3% комисиона", "expression", {"expression": "78 000 + 3%"}),
+        ("Цената е 100 000 евро, капарото 10%, колко остава?", "expression", {"expression": "100000 - 10%"}),
+        ("Колко остава след 3% комисиона от 78 000 евро?", "expression", {"expression": "78000 - 3%"}),
         ("колко е ддс върху 1200", "gross_from_net", {"net": "1200", "unit": ""}),
         ("Каква е вноската за 80 хиляди евро кредит за 25 години на 3 процента", "loan_payment", {"principal": "80000", "annual_rate": "3", "months": "300", "unit": "€"}),
         ("Каква комисиона плащам за 95 000 евро при 3 процента?", "commission", {"price": "95000", "commission_percent": "3", "unit": "€"}),
@@ -137,7 +140,7 @@ def test_a_sum_said_the_everyday_way_is_read_without_the_model(message, operatio
 
 
 def test_numbers_that_are_no_sum_open_nothing() -> None:
-    for message in ("2018 - 2020", "12/14", "10-12", "0888-123-456", "14:30", "12.12.2026", "Раздели се с жена си", "Каква е комисионата при вас?"):
+    for message in ("2018 - 2020", "12/14", "10-12", "0888-123-456", "14:30", "12.12.2026", "Раздели се с жена си", "Каква е комисионата при вас?", "Колко остава до края на месеца?", "Колко е 1 000 евро + 500 лв?"):
         assert calc_gate(message) == "" and plain_request(message) is None, message
 
 
@@ -145,6 +148,13 @@ def test_a_term_or_a_percent_without_a_loan_is_not_a_loan() -> None:
     for message in ("А ако го притежавам от 2 години?", "А при 2%?", "Имам 5 години опит, какво да пиша?"):
         assert not plain_reading(message, {})["topics"], message
     assert plain_reading("А за 25 години?", {"values": {"loan": {"interest_rate": 3}}, "about": "loan"})["topics"] == {"loan": {"years": 25}}
+
+
+def test_the_stated_price_takes_the_place_of_the_limit() -> None:
+    state = {"values": {"property": {"price": 80000.0, "price_bound": "до", "currency": "EUR"}}, "about": "property"}
+    now = merge(state, plain_reading("Цената е 100 000 евро, капарото 10%, колко остава?", state)["topics"], about="property")["values"]["property"]
+    assert now["price"] == 100000.0 and "price_bound" not in now
+    assert not plain_reading("А капарото 5 000 евро?", state)["topics"]
 
 
 def test_a_new_limit_replaces_the_old_one_without_a_currency_word() -> None:
