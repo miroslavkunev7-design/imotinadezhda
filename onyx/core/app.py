@@ -405,6 +405,7 @@ class DelegateRequest(BaseModel):
 class TtsRequest(BaseModel):
     text: str = Field(min_length=1)
     agent_id: UUID | None = None
+    language: str | None = None
 
 
 class CloneRequest(BaseModel):
@@ -776,10 +777,10 @@ def create_app(
         (folder / filename).write_bytes(audio)
         return f"/api/files/download?path=voice/{filename}" + (f"&agent_id={agent_id}" if agent_id else "")
 
-    async def speak(text: str, agent_id: str | None) -> dict[str, Any]:
+    async def speak(text: str, agent_id: str | None, language: str | None = None) -> dict[str, Any]:
         voice = permissions.get_settings(agent_id).get("piper_voice") if agent_id else None
         try:
-            return await asyncio.to_thread(tts.speak, text, voice)
+            return await asyncio.to_thread(tts.speak, text, voice, language)
         except VoiceError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -1474,9 +1475,9 @@ def create_app(
         return {"ok": True, "voices": tts.voices()}
 
     @app.post("/api/voice/stt", dependencies=[Depends(require_auth)])
-    async def voice_stt(file: UploadFile = File(...)) -> dict[str, Any]:
+    async def voice_stt(file: UploadFile = File(...), language: str | None = Query(default=None)) -> dict[str, Any]:
         try:
-            result = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read())
+            result = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read(), language or "auto")
         except VoiceError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, **result}
@@ -1484,7 +1485,7 @@ def create_app(
     @app.post("/api/voice/tts", dependencies=[Depends(require_auth)])
     async def voice_tts(body: TtsRequest, raw: bool = False) -> Any:
         own, _private = agent_scope(body.agent_id)
-        spoken = await speak(body.text, own)
+        spoken = await speak(body.text, own, body.language)
         if raw:
             # За живия разговор: само звукът, без файл за всяко изречение.
             return Response(spoken["audio"], media_type="audio/wav")
@@ -1493,6 +1494,7 @@ def create_app(
             "text": spoken["text"],
             "engine": spoken["engine"],
             "fallback": spoken["fallback"],
+            "language": spoken.get("language") or "bg",
             "audio_base64": base64.b64encode(spoken["audio"]).decode("ascii"),
             "audio_url": save_voice(files_for(own), spoken["audio"], own),
         }
@@ -1506,9 +1508,10 @@ def create_app(
         depth: str | None = None,
         effort: str | None = None,
         project_id: str | None = None,
+        language: str | None = None,
     ) -> dict[str, Any]:
         try:
-            transcript = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read())
+            transcript = await asyncio.to_thread(stt.transcribe_bytes, file.filename, await file.read(), language or "auto")
         except VoiceError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if not transcript["text"]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import socket
 import time
 from collections.abc import Callable
@@ -15,6 +16,9 @@ from core.config import Settings
 
 class LiveKitError(RuntimeError):
     pass
+
+
+_ROOM = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
 def public_livekit_url(settings: Settings) -> str:
@@ -80,7 +84,9 @@ def issue_livekit_token(
     api_key = settings.livekit_api_key
     api_secret = settings.livekit_api_secret
     if not api_key or not api_secret:
-        raise LiveKitError("липсват LIVEKIT_API_KEY/SECRET")
+        raise LiveKitError("разговорите на живо още не са настроени на сървъра")
+    if not _ROOM.fullmatch(room or ""):
+        raise LiveKitError("името на стаята за разговор не се приема")
     now = int(time.time())
     payload = {
         "iss": api_key,

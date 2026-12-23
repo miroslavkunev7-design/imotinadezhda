@@ -12,6 +12,7 @@ API_URL="${ONYX_API_URL:-http://127.0.0.1:8000}"
 UNIT_DIR="${ONYX_UNIT_DIR:-/etc/systemd/system}"
 WAIT_SECONDS="${ONYX_WAIT_SECONDS:-60}"
 VOICE_URL="https://huggingface.co/rhasspy/piper-voices/resolve/main/bg/bg_BG/dimitar/medium"
+EN_VOICE_URL="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium"
 
 log() { printf '[onyx-voice] %s\n' "$*"; }
 die() { printf '[onyx-voice] ГРЕШКА: %s\n' "$*" >&2; exit 1; }
@@ -66,6 +67,8 @@ fetch_models() {
   install -d -m 0755 "${voices}/whisper"
   fetch "${VOICE_URL}/bg_BG-dimitar-medium.onnx.json" "${voices}/bg_BG-dimitar-medium.onnx.json"
   fetch "${VOICE_URL}/bg_BG-dimitar-medium.onnx" "${voices}/bg_BG-dimitar-medium.onnx"
+  fetch "${EN_VOICE_URL}/en_US-lessac-medium.onnx.json" "${voices}/en_US-lessac-medium.onnx.json"
+  fetch "${EN_VOICE_URL}/en_US-lessac-medium.onnx" "${voices}/en_US-lessac-medium.onnx"
   if [[ -s "${voices}/whisper/${model}/model.bin" ]] || compgen -G "${voices}/whisper/models--*--faster-whisper-${model}/snapshots/*/model.bin" >/dev/null; then
     log "моделът за разпознаване на реч вече е тук"
     return
