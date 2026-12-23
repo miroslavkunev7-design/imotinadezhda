@@ -21,8 +21,6 @@ from core.tools.vision import FRAME_SIDE, VisionError, prepare_image, ready_mode
 
 log = logging.getLogger("onyx.video")
 
-log = logging.getLogger("onyx.video")
-
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mov", ".mkv", ".avi"}
 # Само истински видео файлове: списък за възпроизвеждане, преименуван на mp4, би чел чужди файлове и адреси.
 CONTAINERS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi"
@@ -253,8 +251,8 @@ def _speech(settings: Settings, source: Path, sound: bool, transcriber: Callable
                 return "", "Във видеото не се чува говор."
             # Общото разпознаване на сървъра, за да не се зарежда втори път същият модел.
             text = str((stt or SpeechToText(settings)).transcribe_file(wav).get("text") or "").strip()
-        except VoiceError as exc:
-            return "", f"Говорът във видеото не е прочетен: {exc}."
+        except VoiceError:
+            return "", "Говорът във видеото не е прочетен."
         except Exception as exc:  # noqa: BLE001 - кадрите остават полезни и без говора
             log.warning("speech in the clip was not read: %s", exc)
             return "", "Говорът във видеото не можа да се разчете."
