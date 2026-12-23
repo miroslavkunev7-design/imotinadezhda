@@ -726,6 +726,9 @@ class ToolRegistry:
         """(the tools the list leaves out, those among them that this agent may not use at all)."""
         permissions = getattr(self, "permissions", None)
         never = (permissions.blocked_tools(agent_id) if permissions is not None else set()) | (excluded or set())
+        if never & set(code_tools.RUNNERS):
+            # code_sandbox е старото име на execute_code: спряното едно спира и другото.
+            never |= set(code_tools.RUNNERS)
         return PROMPT_HIDDEN | INTEGRATIONS | never, never
 
     def tool_details(self, message: str, allowed: list[str] | None = None, excluded: set[str] | None = None, agent_id: str | None = None) -> str:
@@ -832,6 +835,11 @@ class ToolRegistry:
         if self.safety is not None and (refused := await self.safety.stop_action(tool, args, agent, conversation_id)):
             result = {"ok": False, "tool": tool, "error": refused, "decision": "block"}
             self._audit(tool, args, result, decision="safety", agent_id=agent)
+            return result
+        # Излизане от папката не се пита: отказва се веднага, преди одобрение.
+        if escaped := _escaped_path(tool, args):
+            result = {"ok": False, "tool": tool, "error": escaped}
+            self._audit(tool, args, result, decision="block", agent_id=agent)
             return result
         if self.permissions is not None:
             subject = "" if bypass_policy else await self._subject(tool, args, agent)
@@ -1339,6 +1347,32 @@ def _written_by(line: str, agent_id: str) -> bool:
         return str(json.loads(line).get("agent_id")) == agent_id
     except (AttributeError, ValueError):
         return False
+
+
+_FILE_TOOLS = {
+    "documents", "edit_document", "extract_ocr", "analyze_image", "analyze_video", "understand_screen",
+    "transcribe_audio", "translate_document_pdf", "apply_letterhead_pdf", "convert_file", "generate_presentation",
+    "analyze_data", "analyze_statistics", "execute_code", "code_sandbox", "debug_code", "codex",
+}
+_PATH_KEYS = {"path", "paths", "file", "files", "filename", "source", "target"}
+
+
+def _escaped_path(tool: str, args: dict[str, Any]) -> str:
+    """A local path that leaves the agent's folder is refused at once, without asking for approval."""
+    if tool not in _FILE_TOOLS:
+        return ""
+    for key, value in args.items():
+        if key not in _PATH_KEYS:
+            continue
+        items = value if isinstance(value, list) else [value]
+        for item in items:
+            raw = str(item or "").strip()
+            if not raw:
+                continue
+            parts = raw.replace("\\", "/").split("/")
+            if raw.startswith(("/", "~")) or ".." in parts:
+                return "пътят трябва да е вътре в проекта" if tool == "codex" else "този файл е извън папката на агента и не мога да го отворя"
+    return ""
 
 
 def parse_tool_calls(text: str) -> list[dict[str, Any]]:
