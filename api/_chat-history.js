@@ -55,8 +55,9 @@ async function load(token, tenantId, userId) {
     const messages = (Array.isArray(r.json) ? r.json : []).map((m) => ({
       role: m.role === "assistant" ? "assistant" : "user",
       text: textOf(m.content),
+      ui_blocks: m.content && typeof m.content === "object" && Array.isArray(m.content.ui_blocks) ? m.content.ui_blocks : undefined,
       created_at: m.created_at
-    })).filter((m) => m.text);
+    })).filter((m) => m.text || (m.ui_blocks && m.ui_blocks.length));
     return { ok: true, unavailable: false, conversationId: conv.id, messages };
   } catch (e) {
     return { ok: true, unavailable: true, messages: [] };
@@ -67,11 +68,11 @@ async function append(token, tenantId, userId, turns, channel) {
   try {
     const conv = await ensureConversation(token, tenantId, userId, channel);
     if (conv.unavailable || !conv.id) return { ok: true, unavailable: true };
-    const rows = (turns || []).filter((t) => t && t.text).map((t) => ({
+    const rows = (turns || []).filter((t) => t && (t.text || (t.ui_blocks && t.ui_blocks.length))).map((t) => ({
       tenant_id: tenantId,
       conversation_id: conv.id,
       role: t.role === "assistant" ? "assistant" : "user",
-      content: { text: String(t.text).slice(0, 12000) }
+      content: Object.assign({ text: String(t.text || "").slice(0, 12000) }, t.ui_blocks && t.ui_blocks.length ? { ui_blocks: t.ui_blocks } : {})
     }));
     if (!rows.length) return { ok: true, conversationId: conv.id };
     const r = await q(token, "messages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) });

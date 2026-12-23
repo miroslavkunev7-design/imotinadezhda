@@ -2678,7 +2678,7 @@ function privateThread(root,ctx,thread,temporary) {
   function toast(msg){
     notice.textContent=msg;notice.hidden=false;clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>notice.hidden=true,4200);
   }
-  function cleanMessages(messages){return messages.map(m=>({role:m.role,text:String(m.text||''),at:m.at||Date.now(),files:(m.files||[]).filter(f=>/^data:image\/(?:jpeg|png|webp);base64,/.test(f.preview||'')).slice(0,3)}))}
+  function cleanMessages(messages){return messages.map(m=>({role:m.role,text:String(m.text||''),at:m.at||Date.now(),ui_blocks:m.ui_blocks,files:(m.files||[]).filter(f=>/^data:image\/(?:jpeg|png|webp);base64,/.test(f.preview||'')).slice(0,3)}))}
   async function loadSpace(k){
     if(!principal())throw Error('auth');
     if(stores[k]?.loading)return stores[k].loading;
@@ -2744,7 +2744,7 @@ function privateThread(root,ctx,thread,temporary) {
   function paintShared(s){
     if(!chat()||!principal()||!([chatSkill,n8nSkill].includes(s)))return false;
     const t=current('chat');bridge.setHistory(t.messages.slice());
-    t.messages.forEach(m=>api.add(m.role==='assistant'?'a':'u',fmt(m.text)+tedImages(m)));
+    t.messages.forEach(m=>api.add(m.role==='assistant'?'a':'u',(bridge.paintMsg?bridge.paintMsg(m):fmt(m.text)+tedImages(m))));
     changed();return true;
   }
   function resetShared(){

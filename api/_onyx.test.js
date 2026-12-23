@@ -496,6 +496,20 @@ test("async Onyx jobs: start returns at once, poll finishes the same chat shape,
   assert.strictEqual(again.body.text, "Здравейте!"); assert.strictEqual(toOnyx().length, 1);
 });
 
+test("Onyx ui_blocks pass through job status and sync chat, including graphic_card", async () => {
+  const blocks = [{ type: "graphic_card", variant: "kpi", label: "Доходност", value: "37,50%", accent: "green" }, { type: "table", columns: ["A"], rows: [["1"]] }];
+  start(() => json({ ui_blocks: blocks, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "Ето картата." } }] }));
+  const started = await ask({ action: "onyx_job_start", messages: [{ role: "user", text: "/graphic-card kpi" }], model: "onyx-7.3" });
+  let mid = await ask({ action: "onyx_job_status", jobId: started.body.jobId, turn: started.body.turn });
+  for (let i = 0; i < 4 && mid.body.status === "running"; i++) mid = await ask({ action: "onyx_job_status", jobId: mid.body.jobId, turn: mid.body.turn });
+  assert.strictEqual(mid.body.status, "done"); assert.strictEqual(mid.body.text, "Ето картата.");
+  assert.strictEqual(mid.body.ui_blocks[0].type, "graphic_card"); assert.strictEqual(mid.body.ui_blocks[0].variant, "kpi");
+  start(() => json({ choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "Таблица.", ui_blocks: [{ type: "table", columns: ["Град"], rows: [["Шумен"]] }] } }] }));
+  const sync = await chat("/graphic-card table", { body: { model: "onyx-7.3" } });
+  assert.strictEqual(sync.body.text, "Таблица."); assert.strictEqual(sync.body.ui_blocks[0].type, "table");
+  assert.deepStrictEqual(ONYX.uiBlocksOf({ choices: [{ message: { ui_blocks: [{ type: "graphic-card", variant: "config" }] } }] })[0].type, "graphic_card");
+});
+
 test("async Onyx jobs: queued stays queued, cancel reaches Onyx, a missing turn is refused", async () => {
   start(); jobs.auto = false;
   const started = await ask({ action: "onyx_job_start", async: true, messages: [{ role: "user", text: "Здравей" }], model: "onyx-7.3", effort: "basic" });
