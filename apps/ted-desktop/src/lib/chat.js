@@ -119,13 +119,15 @@ export const rgModelGone = (models, slug) =>
 // connection's settings were refused, access is restricted.
 export const RG_NO_RETRY_CODES = ["not_eligible", "config", "forbidden"];
 
-// Whether a failed answer offers „Опитай отново“.
-export function retryOffered(m) {
+// Whether a failed answer offers „Опитай отново“. `n8nOn`: сега е избран агент от n8n, значи опитът няма да е към Onyx.
+export function retryOffered(m, n8nOn) {
   const e = m && m.error;
   if (!e || !m.retry || e.code === "invalid") return false;
   const rg = m.engine === "realgpt";
   // "auth" of Ted's server = the CRM session (sign in again); Real GPT's "auth" says „Опитайте отново“ – it gets the button.
   if (e.code === "auth" && !rg) return false;
+  // Onyx не е настроен, ключът му не се приема или въпросът е твърде дълъг: същият опит ще даде същото.
+  if (/^onyx_(?:not_configured|auth|too_long)$/.test(e.code || "")) return !!n8nOn;
   if (rg && (e.code === "usage_limit" || e.code === "tools_unsupported" || RG_SIGNIN_CODES.includes(e.code) || RG_NO_RETRY_CODES.includes(e.code))) return false;
   return true;
 }

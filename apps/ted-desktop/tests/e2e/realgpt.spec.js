@@ -8,7 +8,7 @@ const rgAnswer = (page) => page.locator('.msg.a[data-engine="realgpt"]').last();
 
 test("Продължи с ChatGPT → plan indicator → streamed answer without CRM history", async ({ page }) => {
   const g = guard(page);
-  await login(page, "lat=200&rgStep=120");
+  await login(page, "lat=200&rgStep=120&rgui=1");
   await page.getByTestId("model-btn").click();
   await page.locator(".pop").getByRole("menuitem", { name: /Продължи с ChatGPT/ }).click();
   await page.getByTestId("rg-continue").click();
@@ -31,7 +31,7 @@ test("Продължи с ChatGPT → plan indicator → streamed answer without
 
   // A server exchange first: its answer must not be forwarded to OpenAI.
   await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /По подразбиране/ }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /Onyx 7\.3/ }).click();
   await send(page, "Дай ми справка");
   await expect(page.locator('.msg.a[data-engine="server"]')).toHaveCount(1);
   await pickRgModel(page);
@@ -101,7 +101,7 @@ test("a sign-out that cannot remove the saved tokens is reported, and the connec
 
 test("a failed registration offers a fresh sign-in; a connected user can switch account", async ({ page }) => {
   const g = guard(page);
-  await login(page, "lat=200&rgFail=account_mismatch");
+  await login(page, "lat=200&rgFail=account_mismatch&rgui=1");
   await page.getByTestId("model-btn").click();
   await page.locator(".pop").getByRole("menuitem", { name: /Продължи с ChatGPT/ }).click();
   await page.getByTestId("rg-continue").click();

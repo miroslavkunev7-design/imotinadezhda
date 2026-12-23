@@ -9,6 +9,8 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
 for (const k of ["CONNECTORS_SECRET", "CLOUD_BROWSER_SECRET", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_AI_GATEWAY_KEY", "AI_GATEWAY_KEY", "VERCEL_OIDC_TOKEN", "OLLAMA_URL"]) delete process.env[k];
 process.env.GEMINI_API_KEY = "test-gemini";
 process.env.N8N_AGENT_URL = "https://imotinadezhda.app.n8n.cloud/webhook/test-agent";
+process.env.ONYX_API_URL = "https://onyx.example.test";
+process.env.ONYX_API_TOKEN = "test-onyx-token";
 
 const UID = "user-ant-1";
 const KEY = "sk-ant-api03-GoodKeyForTestsOnly_00000000000000wxyz";
@@ -21,7 +23,7 @@ const secrets = new Map();
 const calls = [];
 let claude = null;  // отговорите на /v1/messages в ред
 let n8n = null;     // поведение на webhook-а
-let gemini = 0;
+let gemini = 0, onyx = 0;
 const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json" } });
 const antErr = (status, type, message) => json({ type: "error", error: { type, message } }, status);
 const CLAUDE = [{ id: "claude-opus-9-test", display_name: "Тест Claude Opus" }, { id: "claude-sonnet-9-test", display_name: "Тест Claude Sonnet" }, { id: "claude-haiku-9-test", display_name: "Тест Claude Haiku" }];
@@ -43,6 +45,7 @@ async function fakeFetch(url, init) {
     if (u.pathname.startsWith("/storage/v1/object/nd-files/")) return json({ Key: u.pathname.slice(19) });
     if (u.pathname.startsWith("/rest/v1/")) return method === "GET" ? json([]) : json({}, 200);
   }
+  if (u.hostname === "onyx.example.test") { onyx++; return json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: "Отговор от Onyx (тест)." } }] }); }
   if (u.hostname === "api.anthropic.com") {
     const key = h["x-api-key"];
     if (key === BAD) return antErr(401, "authentication_error", "invalid x-api-key");
@@ -83,6 +86,7 @@ const ANT = require("./_anthropic.js");
 const OAI = require("./_openai.js");
 const C = require("./_connectors.js");
 const N8N = require("./_n8n-agent.js");
+const LLM = require("./_llm.js");
 const ASSIST = require("./assistant.js");
 ANT._test.deps.fetch = fakeFetch;
 OAI._test.deps.fetch = fakeFetch;
@@ -150,16 +154,15 @@ test("connect: a key without credits connects but says so; a good key lists the 
 });
 
 /* ================================================================ менюто с модели */
-test("models: Real Claude (live list), Real GPT (live list), Тед (n8n) and the green-dot status come from the server", async () => {
+test("models: only Onyx 7.3 and Тед (n8n) are offered; the personal keys keep their green dot and live lists outside the chat", async () => {
   const oc = await conn({ action: "oai.connect", key: OKEY });
   assert.strictEqual(oc.body.ok, true);
   const r = await ask({ action: "models" });
   assert.strictEqual(r.body.ok, true);
-  const ant = r.body.models.filter((m) => m.provider === "anthropic_key");
-  assert.deepStrictEqual(ant.map((m) => m.id), ["ant:claude-opus-9-test", "ant:claude-sonnet-9-test", "ant:claude-haiku-9-test"]);
-  assert.ok(ant.every((m) => m.group === "Real Claude"));
-  const oai = r.body.models.filter((m) => m.provider === "openai_key").map((m) => m.id);
-  assert.deepStrictEqual(oai, ["oai:gpt-6.2-sol", "oai:gpt-6-luna", "oai:gpt-4.1-mini", "oai:o4-mini"]); /* без снимки, вграждания и датирани копия */
+  assert.deepStrictEqual(r.body.models.map((m) => [m.id, m.name, m.provider]), [["onyx-7.3", "Onyx 7.3", "onyx"]]);
+  const own = await LLM.userModels(UID);
+  assert.deepStrictEqual(own.filter((m) => m.provider === "anthropic_key").map((m) => m.id), ["ant:claude-opus-9-test", "ant:claude-sonnet-9-test", "ant:claude-haiku-9-test"]);
+  assert.deepStrictEqual(own.filter((m) => m.provider === "openai_key").map((m) => m.id), ["oai:gpt-6.2-sol", "oai:gpt-6-luna", "oai:gpt-4.1-mini", "oai:o4-mini"]); /* без снимки, вграждания и датирани копия */
   assert.deepStrictEqual(r.body.keys, { openai: "connected", anthropic: "connected" });
   assert.deepStrictEqual(r.body.n8n_models.map((m) => m.id), ["n8n:groq-llama", "n8n:groq", "n8n:gemini", "n8n:gpt", "n8n:claude"]);
   assert.ok(r.body.n8n_models.every((m) => m.group === "Тед (n8n)" && m.provider === "n8n"));
@@ -180,17 +183,16 @@ test("models: the live lists refresh by themselves at most once in 12 hours (GET
   assert.strictEqual(calls.filter((c) => c.url.includes("api.anthropic.com")).length, 0);
 });
 
-/* ================================================================ чат с Real Claude */
-test("chat with Real Claude: the employee's key, no temperature, thinking blocks passed back unchanged, tools work", async () => {
+/* ================================================================ Claude с ключа на служителя (вече извън чата) */
+const real = async (id) => (await LLM.userModels(UID)).find((m) => m.id === id);
+const talk = async (id, text) => LLM.chat(await real(id), { system: "s", msgs: [{ role: "user", text }], tools: [{ name: "crm", description: "d", parameters: { type: "OBJECT", properties: { tool: { type: "STRING" } } } }], run: async () => ({ ok: true, result: [] }) });
+test("LLM.chat with Real Claude: the employee's key, no temperature, thinking blocks passed back unchanged, tools work", async () => {
   calls.length = 0;
   claude = [
     (b) => json({ id: "m1", content: [{ type: "thinking", thinking: "", signature: "s1" }, { type: "tool_use", id: "tu1", name: "crm", input: { tool: "clients.search", input_json: "{\"query\":\"Иван\"}" } }], stop_reason: "tool_use" }),
     (b) => { assert.deepStrictEqual(b.messages[1].content[0], { type: "thinking", thinking: "", signature: "s1" }); assert.strictEqual(b.messages[2].content[0].type, "tool_result"); return json({ id: "m2", content: [{ type: "text", text: "Намерих 0 клиента." }], stop_reason: "end_turn" }); },
   ];
-  const r = await ask({ messages: [{ role: "user", text: "Намери Иван" }], model: "ant:claude-sonnet-9-test" });
-  assert.strictEqual(r.body.ok, true, JSON.stringify(r.body));
-  assert.strictEqual(r.body.text, "Намерих 0 клиента.");
-  assert.strictEqual(r.body.model_name, "Тест Claude Sonnet");
+  assert.strictEqual(await talk("ant:claude-sonnet-9-test", "Намери Иван"), "Намерих 0 клиента.");
   const mc = calls.filter((c) => c.url === "https://api.anthropic.com/v1/messages");
   assert.strictEqual(mc.length, 2);
   for (const c of mc) {
@@ -200,40 +202,31 @@ test("chat with Real Claude: the employee's key, no temperature, thinking blocks
     assert.ok(!("temperature" in b), "no temperature for the new models");
     assert.strictEqual(b.fallbacks, "default"); assert.strictEqual(c.h["anthropic-beta"], "server-side-fallback-2026-07-01");
   }
-  noKey(r.raw, KEY);
 });
 
-test("chat with Real Claude: a refusal is told honestly; an organisation without fallbacks gets one retry without them", async () => {
+test("LLM.chat with Real Claude: a refusal is told honestly; an organisation without fallbacks gets one retry without them", async () => {
   claude = [() => json({ id: "m3", content: [], stop_reason: "refusal", stop_details: { type: "refusal", category: "cyber", explanation: "x" } })];
-  const r = await ask({ messages: [{ role: "user", text: "Нещо" }], model: "ant:claude-opus-9-test" });
-  assert.match(r.body.text, /Claude отказа да изпълни тази заявка \(категория: cyber\)/);
+  assert.match(await talk("ant:claude-opus-9-test", "Нещо"), /Claude отказа да изпълни тази заявка \(категория: cyber\)/);
   calls.length = 0;
   claude = [() => antErr(400, "invalid_request_error", "fallbacks: not available for this organization"), (b) => { assert.ok(!("fallbacks" in b)); return json({ id: "m4", content: [{ type: "text", text: "Добре." }], stop_reason: "end_turn" }); }];
-  const r2 = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "ant:claude-opus-9-test" });
-  assert.strictEqual(r2.body.text, "Добре.");
+  assert.strictEqual(await talk("ant:claude-opus-9-test", "Здравей"), "Добре.");
   assert.strictEqual(calls.filter((c) => c.url === "https://api.anthropic.com/v1/messages").length, 2);
 });
 
-test("chat with Real Claude: no credits → the honest Anthropic reason in the note (Ted answers instead), or as the error without Gemini", async () => {
+test("LLM.chat with Real Claude: no credits is an honest quota error without the key", async () => {
   const good = secrets.get("conn:ant:" + UID);
   await conn({ action: "ant.connect", key: NOCREDIT });
-  const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "ant:claude-haiku-9-test" });
-  assert.strictEqual(r.body.ok, true); assert.match(r.body.fallback, /^Тест Claude Haiku: В организацията на ключа няма кредити/);
-  const g = process.env.GEMINI_API_KEY; delete process.env.GEMINI_API_KEY;
-  const r2 = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "ant:claude-haiku-9-test" });
-  process.env.GEMINI_API_KEY = g;
-  assert.strictEqual(r2.body.ok, false); assert.strictEqual(r2.body.quota, true); assert.match(r2.body.error, /няма кредити/);
+  await assert.rejects(talk("ant:claude-haiku-9-test", "Здравей"), (e) => e.quota === true && /няма кредити/.test(e.message) && !e.message.includes(NOCREDIT));
   secrets.set("conn:ant:" + UID, good);
 });
 
-test("chat: a Real Claude model without a connected key falls back to the default model with a note", async () => {
-  const good = secrets.get("conn:ant:" + UID);
-  await conn({ action: "ant.disconnect" });
-  gemini = 0;
+test("chat: a saved Real Claude choice is answered by Onyx with one short note; Claude and Gemini are not asked", async () => {
+  calls.length = 0; gemini = onyx = 0;
   const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "ant:claude-opus-9-test" });
-  assert.strictEqual(r.body.ok, true); assert.match(r.body.fallback, /Anthropic ключ не е свързан/);
-  assert.ok(gemini > 0);
-  secrets.set("conn:ant:" + UID, good);
+  assert.strictEqual(r.body.ok, true); assert.strictEqual(r.body.model, "onyx-7.3");
+  assert.strictEqual(r.body.fallback, "Избраният преди модел вече не се предлага – отговори Onyx 7.3");
+  assert.strictEqual(onyx, 1); assert.strictEqual(gemini, 0);
+  assert.ok(!calls.some((c) => /anthropic\.com|openai\.com/.test(c.url)));
 });
 
 /* ================================================================ Тед (n8n) */
@@ -273,11 +266,11 @@ test("Тед (n8n): files are uploaded to nd-files/ted-chat with the employee's 
   assert.match(seen.message, /\[ATTACHMENTS\][\s\S]*\[\/ATTACHMENTS\]/);
 });
 
-test("Тед (n8n): n8n down (HTTP 500) → the built-in Ted answers with a note; a timeout is reported, never repeated", async () => {
-  gemini = 0;
+test("Тед (n8n): n8n down (HTTP 500) → Onyx 7.3 answers with a note; a timeout is reported, never repeated", async () => {
+  gemini = onyx = 0;
   n8n = () => json({ message: "Workflow execution limit" }, 500);
   const r = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:groq-llama" });
-  assert.strictEqual(r.body.ok, true); assert.match(r.body.fallback, /Агентът в n8n не отговори \(n8n върна HTTP 500\)/); assert.ok(gemini > 0);
+  assert.strictEqual(r.body.ok, true); assert.match(r.body.fallback, /Агентът в n8n не отговори \(n8n върна HTTP 500\) – отговори Onyx 7\.3/); assert.strictEqual(onyx, 1); assert.strictEqual(gemini, 0);
   let hits = 0;
   n8n = () => { hits++; throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }); };
   const t = await ask({ messages: [{ role: "user", text: "Създай клиент" }], model: "n8n:groq-llama" });
@@ -290,7 +283,7 @@ test("Тед (n8n): „Да“ after a prepared e-mail is sent at once, not pass
   assert.strictEqual(hits, 0); assert.ok(Array.isArray(r.body.actions) && /^email\.send/.test(r.body.actions[0]));
 });
 
-test("Тед (n8n): without N8N_AGENT_URL the CRM chat's webhook is used; N8N_AGENT_URL=off hides it; 404 = flow stopped → built-in Ted", async () => {
+test("Тед (n8n): without N8N_AGENT_URL the CRM chat's webhook is used; N8N_AGENT_URL=off hides it; 404 = flow stopped → Onyx 7.3", async () => {
   const keep = process.env.N8N_AGENT_URL; delete process.env.N8N_AGENT_URL;
   assert.strictEqual(N8N._test.url(), "https://imotinadezhda.app.n8n.cloud/webhook/488c6f8e-791b-4f42-8869-3e12c62ccca5");
   const r = await ask({ action: "models" });
@@ -300,7 +293,7 @@ test("Тед (n8n): without N8N_AGENT_URL the CRM chat's webhook is used; N8N_AG
   const off = await ask({ action: "models" });
   assert.deepStrictEqual(off.body.n8n_models, []);
   process.env.N8N_AGENT_URL = keep;
-  gemini = 0; n8n = () => json({ code: 404, message: "The requested webhook is not registered." }, 404);
+  gemini = onyx = 0; n8n = () => json({ code: 404, message: "The requested webhook is not registered." }, 404);
   const d = await ask({ messages: [{ role: "user", text: "Здравей" }], model: "n8n:gemini" });
-  assert.strictEqual(d.body.ok, true); assert.match(d.body.fallback, /потокът в n8n е спрян/); assert.ok(gemini > 0);
+  assert.strictEqual(d.body.ok, true); assert.match(d.body.fallback, /потокът в n8n е спрян/); assert.strictEqual(onyx, 1); assert.strictEqual(gemini, 0);
 });

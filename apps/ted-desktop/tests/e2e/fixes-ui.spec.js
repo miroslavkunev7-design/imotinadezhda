@@ -246,7 +246,7 @@ test("Real GPT: „Продължи“ goes to the engine that was cut off, even
   await expect(a.getByTestId("limit-note")).toContainText("8 кръга / 40 извиквания");
   await idle(page);
   await page.getByTestId("model-btn").click();
-  await page.locator(".pop").getByRole("menuitem", { name: /По подразбиране/ }).click();
+  await page.locator(".pop").getByRole("menuitem", { name: /Onyx 7\.3/ }).click();
   await a.locator(".macts").getByRole("button", { name: "Продължи" }).click();
   await expect.poll(async () => (await mockCalls(page)).rgSend.length).toBe(2);
   const c = await mockCalls(page);

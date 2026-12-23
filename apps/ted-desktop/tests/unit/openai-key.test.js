@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { cleanConnectorArgs, createConnectors, CONNECTOR_ACTIONS } from "../../electron/backend/connectors.js";
 import { createMockConnectors } from "../../src/mock/connectors.mock.js";
-import { OWN_GROUP, OWN_PROVIDER, isOwn, markModelsStale, takeModelsStale } from "../../src/lib/ownModels.js";
+import { OWN_PROVIDER, isOwn, markModelsStale, takeModelsStale } from "../../src/lib/ownModels.js";
 import { provEm } from "../../src/lib/consts.js";
 
 const KEY = "sk-proj-TestKeyForUnitTestsOnly_0000000000wxyz";
@@ -78,8 +78,7 @@ describe("mock connector (test data)", () => {
 });
 
 describe("model menu helpers", () => {
-  it("the group, the key emoji and a one-shot fresh reload after the key changed", () => {
-    expect(OWN_GROUP).toBe("Вашият ChatGPT Pro (API)");
+  it("the key emoji and a one-shot fresh reload after the key changed", () => {
     expect(provEm("openai_key")).toBe("🔑");
     expect(provEm("openai")).toBe("⚪"); // the server's own OpenAI models stay as they were
     expect(isOwn({ provider: "gemini" })).toBe(false);

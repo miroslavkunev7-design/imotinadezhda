@@ -1,10 +1,10 @@
 import { ted } from "../../bridge.js";
 import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
-import { MODES } from "../../lib/consts.js";
+import { MODES, REAL_GPT } from "../../lib/consts.js";
 
 const TEMP_TITLE = "Временен чат – не се пази на този компютър";
-const MODE_TIP = "Чат и Работа могат всичко. „Работа“ позволява по-дълги задачи с много стъпки (Real GPT) и показва свързаните услуги. С Тед (сървър) важат лимитите на сървъра – превключването сменя само началния екран.";
+const MODE_TIP = "Чат и Работа могат всичко. „Работа“ позволява по-дълги задачи с много стъпки и показва свързаните услуги. С Тед (сървър) важат лимитите на сървъра – превключването сменя само началния екран.";
 
 // Segmented Чат | Работа (ChatGPT Chat | Work).
 // Keyboard as a WAI-ARIA tablist: ←/→ (and Home/End) move to the other mode and focus it; only the selected tab is
@@ -86,7 +86,7 @@ export default function TopBar({ phone, chat, view, temp, setTemp, modelLabel, o
       <div className="top-r">
         {rgOn ? <span className="chip rg-ind" data-testid="rg-ind">Използва вашия ChatGPT план<button className="lnk" onClick={manageUsage}>Управление на лимита</button></span> : null}
         {!chat && view === "chat" ? <button className={"tmp ghost" + (temp ? " on" : "")} onClick={() => setTemp(!temp)} title={TEMP_TITLE} aria-pressed={temp}>◌<span>Временен</span></button> : null}
-        {onChatGpt ? <button className="ghost gx-cg" onClick={onChatGpt} title={ted.web ? "Отваря официалния ChatGPT" : rgOn ? "Вашият ChatGPT план в Тед – състояние на връзката" : "Свържи своя ChatGPT план с Тед – вход във вашия браузър"} data-testid="top-chatgpt">ChatGPT ↗</button> : null}
+        {onChatGpt ? <button className="ghost gx-cg" onClick={onChatGpt} title={ted.web || !REAL_GPT ? "Отваря официалния ChatGPT" : rgOn ? "Вашият ChatGPT план в Тед – състояние на връзката" : "Свържи своя ChatGPT план с Тед – вход във вашия браузър"} data-testid="top-chatgpt">ChatGPT ↗</button> : null}
         {social && socRight ? social : null}
         <button className="ibtn newc" onClick={onNewChat} aria-label="Нов чат"><Icon n="newchat" /></button>
       </div>

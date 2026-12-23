@@ -61,6 +61,9 @@ async function upload(token, f) {
   return { kind, name, mime, bucket: "nd-files", path };
 }
 
+/* 504 и 524: мрежата пред n8n е спряла да чака, но агентът е приел задачата и може вече да е изпълнил нещо – не се повтаря с Onyx */
+const LATE = new Set([504, 524]);
+const LATE_TEXT = "Агентът в n8n не отговори навреме. Ако вече е започнал действие, то може да е изпълнено – проверете в CRM.";
 /* един ход към агента в n8n.
    → {ok:true, body} (отговорът във вида на /api/assistant) | {ok:false, down:true, error} (n8n не прие – да отговори
    вграденият Тед) | {ok:false, error, status} (честна грешка; може вече да е изпълнил стъпка – без повторение) */
@@ -77,9 +80,10 @@ async function ask(o) {
   let r;
   try { r = await deps.fetch(url(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(5000, o.timeoutMs || 80000)) }); }
   catch (e) {
-    if (/abort|timeout/i.test(String(e && (e.name + " " + e.message)))) return { ok: false, status: 504, error: "Агентът в n8n не отговори навреме. Ако вече е започнал действие, то може да е изпълнено – проверете в CRM." };
+    if (/abort|timeout/i.test(String(e && (e.name + " " + e.message)))) return { ok: false, status: 504, error: LATE_TEXT };
     return { ok: false, down: true, error: "няма връзка с n8n" };
   }
+  if (LATE.has(r.status)) return { ok: false, status: 504, error: LATE_TEXT };
   /* 5xx = n8n не прие; 404 = потокът е спрян в n8n (webhook-ът не е регистриран) – и в двата случая нищо не е изпълнено */
   if (r.status >= 500 || r.status === 404) return { ok: false, down: true, error: r.status === 404 ? "потокът в n8n е спрян (HTTP 404)" : "n8n върна HTTP " + r.status };
   if (!r.ok) return { ok: false, status: 502, error: "Агентът в n8n върна HTTP " + r.status + "." };
@@ -122,9 +126,10 @@ async function proxy(o) {
   try {
     r = await deps.fetch(target, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(5000, o.timeoutMs || 80000)) });
   } catch (e) {
-    if (/abort|timeout/i.test(String(e && (e.name + " " + e.message)))) return { ok: false, status: 504, error: "Агентът в n8n не отговори навреме." };
+    if (/abort|timeout/i.test(String(e && (e.name + " " + e.message)))) return { ok: false, status: 504, error: LATE_TEXT };
     return { ok: false, down: true, error: "няма връзка с n8n" };
   }
+  if (LATE.has(r.status)) return { ok: false, status: 504, error: LATE_TEXT };
   if (r.status >= 500 || r.status === 404) return { ok: false, down: true, status: r.status, error: "n8n върна HTTP " + r.status };
   if (!r.ok) return { ok: false, status: 502, error: "Агентът в n8n върна HTTP " + r.status + "." };
   const d = await r.json().catch(() => null);
@@ -139,5 +144,5 @@ async function inbox(token) {
   return { ok: r.ok, status: r.status, json: j };
 }
 
-module.exports = { MODELS, PREFIX, PROVIDER, GROUP, enabled, list, isN8n, subOf, nameOf, sessionOf, ask, count, attHint, proxy, inbox, inboxUrl };
+module.exports = { MODELS, PREFIX, PROVIDER, GROUP, enabled, list, isN8n, subOf, nameOf, sessionOf, ask, upload, count, attHint, proxy, inbox, inboxUrl };
 module.exports._test = { deps, url, inboxUrl };

@@ -259,10 +259,10 @@ test("„+“ with Real GPT: „Създай изображение“ and „О
   // The model menu says what each engine uses; the server engine keeps its own AI video.
   await openModelMenu(page);
   await expect(page.getByTestId("engine-note-realgpt")).toHaveText("само вашият ChatGPT план – без друг изкуствен интелект");
-  await expect(page.getByTestId("engine-note-server")).toContainText("Тед на сървъра");
-  await page.locator(".pop").getByRole("menuitem", { name: /По подразбиране/ }).click();
+  await expect(page.getByTestId("engine-note-n8n")).toContainText("агентът на Тед в n8n");
+  await page.locator(".pop").getByRole("menuitem", { name: /Onyx 7\.3/ }).click();
   await expect(page.getByTestId("model-btn")).toHaveAttribute("data-engine", "server");
-  await expect(page.getByTestId("model-btn")).toContainText(/^Тед/);
+  await expect(page.getByTestId("model-btn")).toHaveText("Onyx 7.3");
   await page.locator(".c-plus").click();
   await page.locator(".pop").getByRole("menuitem", { name: /^Още/ }).click();
   await expect(page.locator(".pop").getByRole("menuitem", { name: /^Видео на имот/ })).toBeVisible();

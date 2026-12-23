@@ -47,9 +47,16 @@ const OPT = {
   signedIn: params.get("signedIn") === "1",
   remembered: params.get("remembered") !== "0",
   rgConnected: params.get("rg") === "1",
-  // 0.2.1: ?n8n=0 скрива „Тед (n8n)“ (по подразбиране е включен, както на сървъра); ?ollama=1 – три тестови модела на Ollama
+  // Кой отговаря в чата: Onyx 7.3 и агентите от n8n. ?n8n=0 скрива агентите; ?onyx=0 – Onyx не е настроен на
+  // сървъра; ?onyxFail=<код> – Onyx не отговаря (onyx_offline, onyx_timeout…), &onyxDid=1 – след като вече е записал в CRM;
+  // ?n8nFail=1 – n8n не приема задачата и отговаря Onyx; ?old=1 – отговор на сървъра със старите модели (не се показват);
+  // ?saved=<id> – запазен избор на модел от предишна версия; ?rgui=1 – скритият двигател „Real GPT“ (lib/consts.js REAL_GPT).
   n8n: params.get("n8n") !== "0",
-  ollama: params.get("ollama") === "1",
+  onyx: params.get("onyx") !== "0",
+  onyxFail: params.get("onyxFail") || "",
+  onyxDid: params.get("onyxDid") === "1",
+  n8nFail: params.get("n8nFail") === "1",
+  old: params.get("old") === "1",
   rgPlan: params.get("rgPlan") !== "0",
   revoked: params.get("revoked") !== "0",
   rgStep: num(params.get("rgStep"), 70),
@@ -78,16 +85,23 @@ const MB = 1048576;
 
 // ---------- Fictional fixtures ----------
 const USER = { id: "test-user-1", name: "Тест Служител", email: "sluzhitel@example.test", phoneMasked: "" };
-const MODELS = [
-  { id: "test-model-a", name: "Тестов модел А", note: "измислен модел за проверка", provider: "gemini", vision: true, pdf: true },
-  { id: "test-model-b", name: "Тестов модел Б", note: "измислен · само текст", provider: "openai", vision: false, pdf: false },
-];
-// „Тед (n8n)“ – същите подмодели като api/_n8n-agent.js (бележките – тест); тестовите модели на Ollama – измислени.
+const ONYX = { id: "onyx-7.3", name: "Onyx 7.3", note: "нашият модел (тест)", provider: "onyx", vision: true, pdf: true };
+const ONYX_OFF = "Onyx 7.3 още не е настроен на сървъра – изберете агент от групата „Агенти n8n“.";
+const ONYX_FAIL = {
+  onyx_offline: "Onyx 7.3 в момента не е достъпен – опитайте след малко или изберете агент от групата „Агенти n8n“.",
+  onyx_timeout: "Onyx 7.3 не отговори навреме. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново.",
+  onyx_busy: "Onyx 7.3 обработва други задачи. Опитайте след минута.",
+  onyx_too_long: "Въпросът е твърде дълъг за Onyx 7.3. Съкратете го или махнете файл.",
+  onyx_not_configured: ONYX_OFF,
+  onyx_auth: "Сървърът не успя да влезе в Onyx 7.3. Кажете на администратора или изберете агент от групата „Агенти n8n“.",
+};
+// Моделите, които сайтът предлагаше преди – само за проверката, че не се показват (?old=1).
+const OLD_MODELS = [["test-gemini", "Стар Gemini", "gemini"], ["test-openai", "Стар OpenAI", "openai"], ["test-llama", "Стара Лама", "ollama"]]
+  .map(([id, name, provider]) => ({ id, name, note: "измислен стар модел", provider, vision: false, pdf: false }));
+// „Тед (n8n)“ – същите подмодели като api/_n8n-agent.js (бележките – тест).
 const N8N_MODELS = [["groq-llama", "Groq Qwen 3.8", "безплатен · по подразбиране"], ["groq", "Groq GPT-OSS 120B", "безплатен"], ["gemini", "Gemini", "безплатен"], ["gpt", "ChatGPT", "платен · кредитите в n8n"], ["claude", "Claude", "платен · кредитите в n8n"]]
   .map(([sub, name, note]) => ({ id: "n8n:" + sub, name, note: note + " · агентът на Тед в n8n (тест)", provider: "n8n", vision: true, pdf: true, group: "Тед (n8n)" }));
-const OLLAMA_MODELS = [["test-llama-a", "Тестова Лама А"], ["test-llama-b", "Тестова Лама Б"], ["test-qwen-c", "Тестов Qwen В"]]
-  .map(([id, name]) => ({ id, name, note: "измислен модел на Ollama", provider: "ollama", vision: false, pdf: false }));
-const allModels = (conn) => MODELS.concat(OPT.ollama ? OLLAMA_MODELS : [], conn.models(), OPT.n8n ? N8N_MODELS : []);
+const allModels = (conn) => (OPT.onyx ? [ONYX] : []).concat(OPT.old ? OLD_MODELS : [], conn.models(), OPT.n8n ? N8N_MODELS : []);
 const MODES = [
   { id: "lawyer", name: "Юрист" }, { id: "secretary", name: "Секретар" }, { id: "senior", name: "Старши брокер" },
   { id: "analyst", name: "Анализатор" }, { id: "sales", name: "Търговец" }, { id: "opener", name: "Започни разговор" }, { id: "inquiry", name: "Запитване" },
@@ -267,7 +281,7 @@ const CANVAS_TEXT = "# Тестов договор за наем\n\n**Наемо
 export function createMockBridge() {
   let signedIn = OPT.signedIn;
   // ?eng=rg: the settings saved by an earlier run chose Real GPT (start with that engine and its first model).
-  let settings = { ...(OPT.browse ? {} : { browse: { enabled: false, robots: true, blocked: [] } }), ...(params.get("eng") === "rg" ? { engine: "realgpt", rgModel: RG_MODELS[0].slug } : {}) };
+  let settings = { ...(OPT.browse ? {} : { browse: { enabled: false, robots: true, blocked: [] } }), ...(params.get("saved") ? { model: params.get("saved") } : {}), ...(params.get("eng") === "rg" ? { engine: "realgpt", rgModel: RG_MODELS[0].slug } : {}) };
   // ?chats=n: fictional saved chats. Created newest-first (array order) while chat 1 is the least recently active.
   let chats = Array.from({ length: OPT.chats }, (_, k) => {
     const n = OPT.chats - k;
@@ -610,15 +624,22 @@ export function createMockBridge() {
     const messages = Array.isArray(a.messages) ? a.messages : [];
     const last = messages.length ? String(messages[messages.length - 1].text || "") : "";
     site("api.chat");
-    calls.chat.push({ count: messages.length, model: a.model, mode: a.mode, caseId: a.caseId, last, maxLen: Math.max(0, ...messages.map((m) => String((m && m.text) || "").length)) });
+    calls.chat.push({ count: messages.length, model: a.model, effort: a.effort, mode: a.mode, caseId: a.caseId, last, maxLen: Math.max(0, ...messages.map((m) => String((m && m.text) || "").length)) });
     const bad = chatInvalid(messages);
     if (bad) return { ok: false, error: bad, code: "invalid", maybeExecuted: false };
     const t0 = Date.now();
     if (await delay(OPT.lat, a.requestId)) return { ok: false, error: "Изчакването на отговора е спряно.", code: "aborted", maybeExecuted: true };
-    const model = allModels(mockConnectors).find((m) => m.id === a.model) || MODELS[0];
+    const model = allModels(mockConnectors).find((m) => m.id === a.model) || ONYX;
     calls.chat[calls.chat.length - 1].session = a.session;
     const base = { mode: a.mode || "analyst", model: model.id, modelName: model.provider === "n8n" ? "Тед (n8n) · " + model.name : model.name, durationMs: Date.now() - t0 };
     const low = last.toLowerCase();
+    const n8nDown = model.provider === "n8n" && OPT.n8nFail;
+    if (model === ONYX || n8nDown) {
+      const code = OPT.onyx ? OPT.onyxFail : "onyx_not_configured";
+      if (code) return { ok: false, error: ONYX_FAIL[code] || ONYX_FAIL.onyx_offline, code, status: code === "onyx_timeout" ? 504 : 503, maybeExecuted: OPT.onyxDid, actions: OPT.onyxDid ? [step("calendar.create", "Ново събитие", true, true)] : [] };
+      base.model = ONYX.id; base.modelName = ONYX.name;
+      if (n8nDown) base.fallback = "Агентът в n8n не отговори – отговори " + ONYX.name;
+    }
     const inCase = a.caseId ? `\n\n_(Казус ${a.caseId} – тестов отговор)_` : "";
 
     if (low.includes("квота")) return { ok: false, error: "Лимитът на тестовия модел е изчерпан за момента. Опитайте по-късно или изберете друг модел.", code: "quota", maybeExecuted: true };
@@ -1118,7 +1139,7 @@ export function createMockBridge() {
       onChange: (cb) => sub(authSubs, cb),
     },
     api: {
-      models: async () => { site("api.models"); await sleep(80); return { ok: true, models: clone(allModels(mockConnectors)), modes: clone(MODES), keys: mockConnectors.keys() }; },
+      models: async () => { site("api.models"); await sleep(80); return { ok: true, models: clone(allModels(mockConnectors)), ...(OPT.onyx ? {} : { onyx: { configured: false, message: ONYX_OFF } }), modes: clone(MODES), keys: mockConnectors.keys() }; },
       chat,
       cancel: async (requestId) => abort(requestId),
     },

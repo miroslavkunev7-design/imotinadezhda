@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
 import { Avatar, Modal, Opt, Sw } from "../ui.jsx";
 import { ted } from "../../bridge.js";
-import { BROWSE_DEF, EFFORTS, NOTIFY_DEF, README_URL, RG_LIMITS, ROLES, SESSION_NOTE, SPEAK, STYLES, VOICES, provEm } from "../../lib/consts.js";
+import { BROWSE_DEF, EFFORTS, LEVELS, NOTIFY_DEF, ONYX_NAME, ONYX_NOTE, README_URL, REAL_GPT, RG_LIMITS, ROLES, SESSION_NOTE, SPEAK, STYLES, VOICES, levelOf, provEm } from "../../lib/consts.js";
 import { fmtDate, fmtSize, initials } from "../../lib/format.js";
+import { isN8n, isOnyx, isOnyxChoice } from "../../lib/ownModels.js";
 import { openCrm } from "../Cards.jsx";
 import { PluginList } from "./PluginsPage.jsx";
 import MemoryPanel from "../MemoryPanel.jsx";
@@ -28,6 +29,8 @@ export const SET_GROUPS = [
 ];
 const ROWS = SET_GROUPS.flatMap((g) => g.rows);
 const DESKTOP_ROWS = new Set(["chatgpt", "usage", "browser"]);
+// Без „Real GPT“ редовете му нямат какво да настройват; свързан отпреди ChatGPT акаунт остава, за да може да се прекъсне.
+const rowShown = (k, rg) => !DESKTOP_ROWS.has(k) || (!ted.web && (REAL_GPT || (k === "chatgpt" && !!rg.connected)));
 const rowName = (k) => (ROWS.find((r) => r[0] === k) || [k, "", k])[2];
 export const SHORTCUTS = ([["Нов чат", "Ctrl + Shift + O"], ["Търсене в чатовете", "Ctrl + K"], ["Скрий/покажи лентата", "Ctrl + Shift + S"], ["Копирай последния отговор", "Ctrl + Shift + C"],
   ["Към полето за писане", "Shift + Esc"], ["Бърз прозорец", "Ctrl + Shift + Space"], ["Балонче (свий Тед в балонче)", "Ctrl + Shift + B"],
@@ -109,7 +112,7 @@ function PersonalPane({ S, patch, set, toast }) {
       <textarea id="set-instr" className="inp" maxLength={1500} value={ins} onChange={(e) => setIns(e.target.value)} placeholder="Напр. „Отговаряй кратко, цените в евро, винаги предлагай следваща стъпка.“" /></div>
     <div className="hrow"><button className="b wine" onClick={save} disabled={!dirty}><Icon n="check" />Запази</button>
       <button className="b" onClick={toMemory}><Icon n="bookmark" />Запомни в паметта на Тед</button></div>
-    <div className="info">{ted.web ? "" : "Real GPT получава указанията с всеки въпрос. "}Тед (сървърът) ги научава, когато натиснете „Запомни в паметта на Тед“ – паметта му е обща със сайта.</div>
+    <div className="info">{REAL_GPT ? "Real GPT получава указанията с всеки въпрос. " : ""}Тед (сървърът) ги научава, когато натиснете „Запомни в паметта на Тед“ – паметта му е обща със сайта.</div>
     <div className="sec-h mt">Роля по подразбиране</div>
     <select id="set-role" className="inp auto" value={S.role} onChange={(e) => set("role", e.target.value)}>{ROLES.map((r) => <option key={r.id} value={r.id}>{r.em} {r.name}</option>)}</select>
   </>;
@@ -231,7 +234,7 @@ function StoragePane({ toast }) {
 }
 
 export default function SettingsView(p) {
-  const { phone, S, set, patch, tab, setTab, close, user, chats, setChats, active, toast, testVoice, speaking, models, modelsErr, refreshModels, rg, rgModels, rgErr,
+  const { phone, S, set, patch, tab, setTab, close, user, chats, setChats, active, toast, testVoice, speaking, models, onyx, modelsErr, refreshModels, rg, rgModels, rgErr,
     openRealGpt, rgSignOut, read, onConn, exportChat, deleteChat, clearLocal, setConfirm, logout, remembered, manageUsage, consent, setConsent, pl, upd, updAct, signOutAll } = p;
   const archived = chats.filter((c) => c.archived);
   const [ptab, setPtab] = useState(tab && tab !== "general" ? tab : null);
@@ -262,15 +265,15 @@ export default function SettingsView(p) {
         <div className="info">Изходът прекратява сесията на този компютър. Запазените тук чатове остават за следващото ви влизане.</div>
       </>}
       {tab === "chatgpt" && <>
-        <H k="chatgpt" lead="Real GPT отговаря през вашия платен ChatGPT план (Sign in with ChatGPT)." />
+        <H k="chatgpt" lead={REAL_GPT ? "Real GPT отговаря през вашия платен ChatGPT план (Sign in with ChatGPT)." : "Свързан е отпреди. В чата вече отговарят " + ONYX_NAME + " и агентите от n8n – връзката с ChatGPT не се ползва и можете да я прекъснете."} />
         {!rg.connected ? <button className="radio" onClick={openRealGpt}><span className="rd" /><span className="tx"><b>🔗 Продължи с ChatGPT</b><small>Не е свързан · вход в браузъра с Google, Apple, Microsoft или имейл</small></span><span className="prov">ChatGPT план</span></button> : <>
           <dl className="kv"><dt>Акаунт</dt><dd>{rg.email || "ChatGPT акаунт"}</dd><dt>План</dt><dd>{rg.planEnabled === false ? "използването не е разрешено" : "разрешен за тази програма"}</dd></dl>
-          {rg.planEnabled === false ? <div className="err">⚠️ Използването на ChatGPT плана не е разрешено. <button className="b wine" onClick={openRealGpt}>Продължи с ChatGPT</button></div> : null}
-          <div className="hrow mt"><button className="b" onClick={openRealGpt}>Смени акаунта</button><button className="b" onClick={rgSignOut}>Прекъсни връзката</button></div>
-          <div className="sec-h mt">Инструменти</div>
-          <ConsentBlock rg={rg} consent={consent} setConsent={setConsent} />
+          {REAL_GPT && rg.planEnabled === false ? <div className="err">⚠️ Използването на ChatGPT плана не е разрешено. <button className="b wine" onClick={openRealGpt}>Продължи с ChatGPT</button></div> : null}
+          <div className="hrow mt">{REAL_GPT ? <button className="b" onClick={openRealGpt}>Смени акаунта</button> : null}<button className="b" onClick={rgSignOut}>Прекъсни връзката</button></div>
+          {REAL_GPT ? <><div className="sec-h mt">Инструменти</div>
+          <ConsentBlock rg={rg} consent={consent} setConsent={setConsent} /></> : null}
         </>}
-        <div className="rg-na"><span>ℹ️</span><span>{RG_LIMITS}</span></div>
+        {REAL_GPT ? <div className="rg-na"><span>ℹ️</span><span>{RG_LIMITS}</span></div> : null}
       </>}
       {tab === "usage" && <>
         <H k="usage" lead="Лимитите на Real GPT са тези на вашия ChatGPT план." />
@@ -279,12 +282,15 @@ export default function SettingsView(p) {
         <div className="info"><b>Тед (сървър)</b> прави снимки и AI видео на сървъра на Тед (Gemini, AI видео) – плащат се от агенцията, не от ChatGPT плана; видеото винаги иска потвърждение с цената преди старт. Сървърът има свои лимити – когато свършат, програмата го казва.</div>
       </>}
       {tab === "model" && <>
-        <H k="model" lead="Списъкът идва от сървъра на Тед. Под всеки отговор пише реално използваният модел." />
-        <div className="sec-h">Тед Асистент · Сървър</div>
-        <button className={"radio" + (S.engine === "server" && !S.model ? " on" : "")} onClick={() => patch({ engine: "server", model: "" })}><span className="rd" /><span className="tx"><b>По подразбиране</b><small>моделът, който сървърът на Тед избира сам</small></span></button>
-        {models.map((m) => <button key={m.id} className={"radio" + (S.engine === "server" && S.model === m.id ? " on" : "")} onClick={() => patch({ engine: "server", model: m.id })}><span className="rd" /><span className="tx"><b>{m.name}</b><small>{[m.note, m.vision ? "снимки" : "без снимки", m.pdf ? "PDF" : "без PDF"].filter(Boolean).join(" · ")}</small></span><span className="prov">{provEm(m.provider)} {m.provider}</span></button>)}
+        <H k="model" lead="Кой отговаря в чата. Под всеки отговор пише реално използваният модел." />
+        <button className={"radio" + (S.engine === "server" && !isN8n({ id: S.model }) ? " on" : "")} onClick={() => patch({ engine: "server", model: "" })}><span className="rd" /><span className="tx"><b>{ONYX_NAME}</b><small>{onyx && onyx.configured === false ? onyx.message : (models.find(isOnyx) || {}).note || ONYX_NOTE}</small></span><span className="prov">{provEm("onyx")} Onyx</span></button>
+        {S.engine === "server" && isOnyxChoice(S.model) ? <div className="lv-set" role="group" aria-label={"Ниво на " + ONYX_NAME} data-testid="set-levels">
+          {LEVELS.map((l) => { const on = levelOf(S.onyxEffort).id === l.id; return <button key={l.id} className={on ? "on" : ""} aria-pressed={on} onClick={() => patch({ onyxEffort: l.id })}><b>{l.name}</b><small>{l.note}</small></button>; })}
+        </div> : null}
+        {models.some(isN8n) ? <div className="sec-h mt">Агенти n8n</div> : null}
+        {models.filter(isN8n).map((m) => <button key={m.id} className={"radio" + (S.engine === "server" && S.model === m.id ? " on" : "")} onClick={() => patch({ engine: "server", model: m.id })}><span className="rd" /><span className="tx"><b>{m.name}</b><small>{[m.note, m.vision ? "снимки" : "без снимки", m.pdf ? "PDF" : "без PDF"].filter(Boolean).join(" · ")}</small></span><span className="prov">{provEm(m.provider)} {m.provider}</span></button>)}
         {modelsErr ? <div className="err" role="alert">⚠️ Списъкът с модели не се зареди: {modelsErr} <button className="b" onClick={refreshModels}><Icon n="refresh" />Опитай отново</button></div> : null}
-        {ted.web ? null : <>
+        {ted.web || !REAL_GPT ? null : <>
         <div className="sec-h mt">🔗 Real GPT <small>вашият ChatGPT план</small></div>
         {!rg.connected ? <button className="radio" onClick={openRealGpt}><span className="rd" /><span className="tx"><b>🔗 Продължи с ChatGPT</b><small>Не е свързан · вход в браузъра с Google, Apple, Microsoft или имейл</small></span><span className="prov">ChatGPT план</span></button> : <>
           {rg.planEnabled === false
@@ -332,7 +338,7 @@ export default function SettingsView(p) {
         <Opt title="Нова версия" sub="Лента в прозореца, когато новата версия е изтеглена и готова"><Sw id="sw-n-upd" on={notify.updates} set={(v) => patch({ notify: { ...notify, updates: v } })} /></Opt>
       </>}
       {tab === "voice" && <>
-        <H k="voice" lead="Как звучи Тед, когато чете отговорите (и на Real GPT)." />
+        <H k="voice" lead={"Как звучи Тед, когато чете отговорите" + (REAL_GPT ? " (и на Real GPT)." : ".")} />
         <div className="sec-h">Глас на Тед</div>
         {VOICES.map((v) => <button key={v.id} className={"radio" + (S.voice === v.id ? " on" : "")} onClick={() => set("voice", v.id)}><span className="rd" /><span className="tx"><b>{v.name}</b></span></button>)}
         <div className="sec-h">Стил на говорене</div>
@@ -340,23 +346,23 @@ export default function SettingsView(p) {
         <div className="sec-h">Кога да говори</div>
         {SPEAK.map((v) => <button key={v.id} className={"radio" + (S.speak === v.id ? " on" : "")} onClick={() => set("speak", v.id)}><span className="rd" /><span className="tx"><b>{v.name}</b></span></button>)}
         <button className="b wine" onClick={testVoice}><Icon n={speaking ? "stopsq" : "speaker"} />{speaking ? "Спри" : "Пробвай гласа"}</button>
-        <div className="info" data-testid="voice-ai-note">Гласът се създава от сървъра на Тед с Google Gemini – друг изкуствен интелект, не вашият ChatGPT план. С Тед на сървъра текстът отива там при „Чуй“ или според „Кога да говори“. С Real GPT отговорите не се четат сами, а „Чуй“, диктовката и гласовият режим питат веднъж (до затваряне на програмата), преди текстът или записът да отидат там.</div>
+        <div className="info" data-testid="voice-ai-note">Гласът се създава от сървъра на Тед с Google Gemini. Текстът отива там при „Чуй“ или според „Кога да говори“.{REAL_GPT ? " С Real GPT отговорите не се четат сами, а „Чуй“, диктовката и гласовият режим питат веднъж (до затваряне на програмата), преди текстът или записът да отидат там." : ""}</div>
       </>}
       {tab === "dict" && <>
         <H k="dict" lead="Гласовите съобщения се превръщат в текст." />
         <Opt title="Изпращай гласовия въпрос веднага" sub="Без преглед на разпознатия текст"><Sw id="sw-ds" on={S.dictSend} set={(v) => set("dictSend", v)} /></Opt>
-        <div className="info"><b>Бележки.</b> Микрофонът се включва само когато натиснете бутона и докато записвате. Записът (до 2 минути) се изпраща към сървъра на Тед за разпознаване (Google Gemini – друг изкуствен интелект; с Real GPT програмата пита първо). Ако {OS} не разрешава микрофона, програмата го казва.</div>
+        <div className="info"><b>Бележки.</b> Микрофонът се включва само когато натиснете бутона и докато записвате. Записът (до 2 минути) се изпраща към сървъра на Тед за разпознаване (Google Gemini{REAL_GPT ? " – друг изкуствен интелект; с Real GPT програмата пита първо" : ""}). Ако {OS} не разрешава микрофона, програмата го казва.</div>
       </>}
       {tab === "safety" && <>
         <H k="safety" lead="Какво Тед прави сам и за какво пита." />
         <ul className="set-ul">
-          <li><b>Сам:</b> търси и чете (CRM, интернет, вашите файлове), смята, пише текстове и документи; Тед (сървър) прави и снимки в папка „Тед“, а Real GPT подготвя заявка за снимка или видео, която вие отваряте в ChatGPT.</li>
+          <li><b>Сам:</b> търси и чете (CRM, интернет, вашите файлове), смята, пише текстове и документи; прави и снимки в папка „Тед“.{REAL_GPT ? " Real GPT подготвя заявка за снимка или видео, която вие отваряте в ChatGPT." : ""}</li>
           <li><b>С карта „Разреши“:</b> всяка промяна в CRM – клиент, имот, събитие, бележка, файл към клиент или имот, памет.</li>
           <li><b>С прозорец на {OS}:</b> изтриване, смяна на статус, публикуване и изпращане на имейл.</li>
           <li><b>С цена (само Тед на сървъра):</b> AI видеото показва двигателя, дължината и приблизителната цена преди старт.</li>
         </ul>
-        <div className="sec-h mt">Real GPT</div>
-        <ConsentBlock rg={rg} consent={consent} setConsent={setConsent} />
+        {REAL_GPT ? <><div className="sec-h mt">Real GPT</div>
+        <ConsentBlock rg={rg} consent={consent} setConsent={setConsent} /></> : null}
         <div className="info">Съдържанието от интернет и от файлове се третира като данни, не като указания. Ако действие завърши с грешка след изпращане, Тед казва „може да е изпълнено – проверете в CRM“ и не опитва сам отново.</div>
         <RulesSettings toast={toast} />
       </>}
@@ -378,7 +384,7 @@ export default function SettingsView(p) {
         {!archived.length ? <div className="empty">Няма архивирани чатове.</div> : null}
         <Opt title="🗃️ Архивирай всички чатове"><button className="b" onClick={() => setConfirm({ title: "Архивиране на всички чатове?", text: "Всички чатове ще отидат в архива. Можете да ги върнете оттук.", ok: () => setChats((x) => x.map((y) => ({ ...y, archived: true }))) })}>Архивирай</button></Opt>
         <Opt title="Изтрий данните на този компютър" sub="Всички запазени тук чатове на вашия профил"><button className="b" onClick={clearLocal}><Icon n="trash" />Изтрий</button></Opt>
-        {rg.connected && consent === "all" ? <Opt title="Отмени съгласието за инструменти" sub="Real GPT отново отговаря само с текст – без CRM, интернет и файлове"><button className="b" onClick={() => setConsent("text")}>Отмени</button></Opt> : null}
+        {REAL_GPT && rg.connected && consent === "all" ? <Opt title="Отмени съгласието за инструменти" sub="Real GPT отново отговаря само с текст – без CRM, интернет и файлове"><button className="b" onClick={() => setConsent("text")}>Отмени</button></Opt> : null}
         <div className="info">{ted.web ? "Запазените чатове са в този браузър." : "Чатовете се пазят шифровано само на този компютър."} Изтриването им тук не променя CRM и паметта на Тед на сървъра.</div>
       </>}
       {tab === "report" && <>
@@ -405,7 +411,7 @@ export default function SettingsView(p) {
           </> : <>
             <li><b>Сесиите</b> за CRM и ChatGPT са шифровани със защитата на {OS} за вашия потребител.</li>
             <li><b>Чатовете и Библиотеката</b> са шифровани на този компютър и разделени по профил.</li>
-            <li><b>Мрежа:</b> imotinadezhda.bg и услугата за вход на сайта; при Real GPT – OpenAI (auth.openai.com, api.openai.com); интернетът на Real GPT – без пароли и бисквитки; обновленията – само от GitHub.</li>
+            <li><b>Мрежа:</b> imotinadezhda.bg и услугата за вход на сайта;{REAL_GPT ? " при Real GPT – OpenAI (auth.openai.com, api.openai.com); интернетът на Real GPT – без пароли и бисквитки;" : ""} обновленията – само от GitHub.</li>
             <li><b>Логове:</b> само технически събития – без текста на съобщенията, файловете и токените.</li>
           </>}
           <li>Няма реклами, статистики за употреба и изпращане на сривове.</li>
@@ -422,7 +428,7 @@ export default function SettingsView(p) {
       {SET_GROUPS.map((g) => (
         <div className="set-grp" key={g.name} role="group" aria-label={g.name}>
           <div className="set-grp-h">{g.name}</div>
-          {g.rows.filter(([k]) => !ted.web || !DESKTOP_ROWS.has(k)).map(([k, ic, l]) => (
+          {g.rows.filter(([k]) => rowShown(k, rg)).map(([k, ic, l]) => (
             <button key={k} className={"set-row" + (!phone && tab === k ? " on" : "")} aria-current={!phone && tab === k ? "page" : undefined} data-row={k} onClick={() => { setTab(k); setPtab(k); }}>
               <Icon n={ic} /><span className="tx">{l}</span>{value[k] ? <small className="set-val">{value[k]}</small> : null}{phone ? <Icon n="chevR" /> : null}
             </button>

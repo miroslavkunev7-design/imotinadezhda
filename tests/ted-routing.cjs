@@ -65,7 +65,7 @@ function createFixture() {
     state.unexpected.push(pathname);
     throw Error("Unexpected request to a disabled service");
   };
-  const model = {id:"test-local",provider:"local",name:"Test"};
+  const model = {id:"onyx-7.3",provider:"onyx",name:"Onyx 7.3"};
   const adapters = {
     "node:crypto":require("node:crypto"),
     "../packages/memory/pii.js":require("../packages/memory/pii.js"),
@@ -81,11 +81,11 @@ function createFixture() {
       }
     },
     "./_llm.js":{
-      pick:()=>state.noModel?null:model,catalog:()=>[model],classifyTask:()=>"chat",
+      chatPick:()=>state.noModel?null:model,chatCatalog:()=>[model],classifyTask:()=>"chat",
       chat:async(_model,options)=>{state.llm.push(options);return answer;}
     },
     "./_n8n-agent.js":{
-      isN8n:name=>name==="n8n",enabled:()=>true,count:async()=>{},
+      isN8n:name=>name==="n8n",enabled:()=>true,upload:()=>assert.fail("Unexpected upload"),count:async()=>{},
       proxy:async options=>{state.proxy.push(options);return {ok:true,raw:[{ok:true,output:answer}]};},
       ask:async options=>{state.ask.push(options);return {ok:true,body:{ok:true,text:answer}};}
     },
@@ -95,7 +95,8 @@ function createFixture() {
     },
     "./_gem.js":{transcribe:async()=>state.transcript},
     "./_ted-modes.js":{ALL:"",detect:()=>"",prompt:()=>""},
-    "./_ted-skills.js":{names:[],SPEC:""}, "./_nc-tools.js":{names:[],SPEC:""},
+    "./_ted-skills.js":{names:[],SPEC:"",tools:{}}, "./_nc-tools.js":{names:[],SPEC:"",tools:{}},
+    "../packages/safety/fence.js":require("../packages/safety/fence.js"),
     "./_web.js":{}, "./_owners.js":{}, "./_contract-fields.js":{},
     "./_tts.js":()=>assert.fail("Unexpected TTS"), "./_transcribe.js":()=>assert.fail("Unexpected transcribe")
   };
@@ -109,12 +110,13 @@ function createFixture() {
     const file = path.join(__dirname,"..","api",name);
     const module = {exports:{}};
     vm.runInNewContext(fs.readFileSync(file,"utf8"), {
-      module,require:localRequire,fetch,URL,AbortSignal,Buffer,process:{env:state.env}
+      module,require:localRequire,fetch,URL,AbortSignal,Buffer,process:{env:state.env},setTimeout,clearTimeout
     },{filename:file});
     return module.exports;
   }
   adapters["./_tenant-auth.js"] = load("_tenant-auth.js");
   adapters["./_ted-learning.js"] = load("_ted-learning.js");
+  for(const name of ["_onyx.js","_onyx-prompt.js","_onyx-turn.js"]) adapters["./"+name] = load(name);
   const assistant = load("assistant.js"), voice = load("voice.js");
   async function request(handler,req,status) {
     const headers = {};
@@ -187,18 +189,21 @@ test("Plain chat selects matching instructions and keeps private context out of 
   assert.equal(result.matched.length,2);
   assert.equal(state.llm.length,1);
   const req = state.llm[0];
-  assert.ok(req.system.includes(workflow));
-  assert.ok(req.system.includes("показвай чернова за преглед"));
-  assert.equal(req.msgs.at(-1).text,query);
+  // Personal instructions go with the question: the system part stays the same for everyone.
+  const asked = n => state.llm[n].msgs.at(-1).text;
+  assert.ok(!req.system.includes(workflow));
+  assert.ok(asked(0).includes(workflow));
+  assert.ok(asked(0).includes("показвай чернова за преглед"));
+  assert.ok(asked(0).endsWith("СЪОБЩЕНИЕ ОТ СЛУЖИТЕЛЯ\n"+query));
   assert.equal(state.history[0][3][0].text,query);
   assert.equal(state.memory[0][3],query);
   assert.ok(!JSON.stringify([state.history,state.memory]).includes(workflow));
   const other = await post(chat("Сравни две къщи."));
   assert.equal(other.matched.length,1);
   assert.equal(other.matched[0].kind,"rule");
-  assert.ok(!state.llm[1].system.includes(workflow));
+  assert.ok(!asked(1).includes(workflow));
   await post(chat(query),"colleague");
-  assert.ok(!state.llm[2].system.includes("<user_preferences>"));
+  assert.ok(!asked(2).includes("<user_preferences>"));
 });
 
 test("Both n8n routes use instructions on tasks, never forward control messages or persist enriched prompts",async()=>{
@@ -224,7 +229,7 @@ test("Both n8n routes use instructions on tasks, never forward control messages 
   assert.equal(state.llm.length,0);
 });
 
-test("A stream probe requests a JSON retry for controls, attachments and matching workflows without side effects",async()=>{
+test("A stream probe always asks for the JSON route: the separate worker uses other models",async()=>{
   const {state,post,noChat}=createFixture();
   const probe = (text,files=[])=>post({action:"runtime_start",messages:[{...user(text),files}]});
   assert.equal((await probe(save)).fallback,true);
@@ -234,8 +239,8 @@ test("A stream probe requests a JSON retry for controls, attachments and matchin
   assert.equal((await probe("Файл",[{mime:"application/pdf"}])).fallback,true);
   assert.equal(state.writes,1);
   noChat();
-  assert.equal((await probe("Сравни две къщи.")).taskId,"probe");
-  assert.equal(state.runtime.length,1);
+  assert.equal((await probe("Сравни две къщи.")).fallback,true);
+  assert.equal(state.runtime.length,0);
 });
 
 test("Audio transcription may teach a rule while a control containing an attachment cannot",async()=>{

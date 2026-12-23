@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CHATGPT_PROMPT_MAX, chatgptUrl, cleanPrompt, CHATGPT_HOME, fitsLink, panelLink } from "./agent/chatgpt-link.js";
 import { createImageProvenance } from "./browse/provenance.js";
+import { effortOf } from "./backend/assistant.js";
 
 const KB = 1024;
 const MB = 1024 * KB;
@@ -162,6 +163,7 @@ export function cleanSettingsPatch(patch) {
   }
   if ("nick" in p) p.nick = typeof p.nick === "string" ? p.nick.slice(0, 60) : "";
   if ("instructions" in p) p.instructions = typeof p.instructions === "string" ? p.instructions.slice(0, 1500) : "";
+  if ("onyxEffort" in p) p.onyxEffort = effortOf(p.onyxEffort);
   if ("mode" in p && p.mode !== "chat" && p.mode !== "work") p.mode = "chat";
   if ("notify" in p) p.notify = { scheduled: !(isObj(p.notify) && p.notify.scheduled === false), updates: !(isObj(p.notify) && p.notify.updates === false) };
   // 0.1.13.4: закачените инструменти в долната лента и Дот (името, външният вид, поведението, правилата)
@@ -254,7 +256,7 @@ export function createHandlers({ appApi, session, assistant, tools, email, voice
     },
     "ted:api.chat": (args) => {
       if (!isObj(args) || size(args) > 6 * MB) return chatInvalid("Заявката е невалидна или твърде голяма.");
-      return assistant.chat({ requestId: args.requestId, messages: args.messages, model: args.model, mode: args.mode, caseId: args.caseId, session: args.session });
+      return assistant.chat({ requestId: args.requestId, messages: args.messages, model: args.model, effort: args.effort, mode: args.mode, caseId: args.caseId, session: args.session });
     },
     "ted:api.cancel": (requestId) => (isStr(requestId, 100, 1) ? assistant.cancel(requestId) : bad()),
 

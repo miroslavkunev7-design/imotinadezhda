@@ -21,7 +21,8 @@ import TopBar, { ModeToggle } from "./components/layout/TopBar.jsx";
 import Home, { HomeChips, HomePlugins } from "./components/layout/Home.jsx";
 import Composer from "./components/layout/Composer.jsx";
 import PlusMenu from "./components/layout/PlusMenu.jsx";
-import { EffortItems, ModelItems } from "./components/layout/ModelEffortPill.jsx";
+import { EffortItems, LevelPop, ModelItems } from "./components/layout/ModelEffortPill.jsx";
+import { chatModels, isN8n, isOnyxChoice } from "./lib/ownModels.js";
 import SettingsView, { SHORTCUTS } from "./components/layout/SettingsView.jsx";
 import ProjectsPage from "./components/layout/ProjectsPage.jsx";
 import ScheduledPage from "./components/layout/ScheduledPage.jsx";
@@ -44,7 +45,7 @@ import OpenInChatGptCard from "./components/agent/OpenInChatGptCard.jsx";
 import VideoCard from "./components/agent/VideoCard.jsx";
 import { agentSnapshot, useAgentEvents } from "./lib/agent.js";
 import { answerMedia, fmtDur, limitText } from "./lib/agent.js";
-import { DEF_SETTINGS, ENGINE_NOTE, GROUPS, NOTIFY_DEF, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT, SESSION_NOTE, WRITE_EX, effortName, hintOf, modeOf, roleOf } from "./lib/consts.js";
+import { DEF_SETTINGS, ENGINE_NOTE, GROUPS, NOTIFY_DEF, OLD_MODEL_NOTE, ONYX_NAME, REAL_GPT, RG_SIGNIN_CODES, RG_USAGE_URL, ROLES, SESSION_CUT_PLAIN_TEXT, SESSION_CUT_TEXT, SESSION_NOTE, WRITE_EX, effortName, hintOf, levelOf, modeOf, roleOf } from "./lib/consts.js";
 import { dayGroup, extOf, firstName, fmtDate, fmtSize, initials, now, uid } from "./lib/format.js";
 import { LIMITS, addFiles, chipOf, composeText, engineProblem, libItem } from "./lib/files.js";
 import { affirmGuard, answerChanged, chatMarkdown, cleanChats, unfinished, emailBlock, emailResult, histText, markFromReply, newestEmailId, newestInterrupted, raiseMark, readMark, retryOffered, rgHistory, rgModelGone, rgModelsView, safeFileName, serverHistory } from "./lib/chat.js";
@@ -219,19 +220,20 @@ export default function Root() {
   return <App key={auth.user.id} user={auth.user} remembered={auth.remembered !== false} onLogout={logout} />;
 }
 
-// The server answers in one piece (up to ~2 min). Only the elapsed time is real; the line under it is a
+// The server answers in one piece (up to ~5 min). Only the elapsed time is real; the line under it is a
 // hint chosen by time, never a claimed step.
-const WAIT_LIMIT_MS = 120000;
+const WAIT_LIMIT_MS = 300000;
 const waitHint = (ms) => (ms < 4000 ? "Тед работи на сървъра…" : ms < 30000 ? "Тед работи – може да ползва CRM, интернет и документи."
-  : ms < 90000 ? "Сложна задача – обикновено до 1–2 минути." : "Почти до лимита от 2 минути…");
+  : ms < 90000 ? "Сложна задача – обикновено до 1–2 минути." : ms < 240000 ? "Сложна задача – Тед още работи." : "Почти до лимита от 5 минути…");
 
 // ONE activity line like ChatGPT and like Real GPT's (review: one label, the same „1 с / 1 мин 5 с“ time): the label
 // is „Тед работи на сървъра…“ and after 4 s a hint chosen by time (marked as such, never a claimed step), then „Спри“.
-function Waiting({ t0, onStop }) {
+function Waiting({ t0, level, onStop }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(t); }, []);
   const ms = now() - t0;
-  const label = ms < 4000 ? "Тед работи на сървъра…" : waitHint(ms);
+  // Ultra и UltraCode мислят с минути – казва се веднага, не чак когато отговорът се забави.
+  const label = level && /^ultra/.test(level) && ms < 240000 ? "Onyx 7.3 мисли на ниво " + levelOf(level).name + " – до 5 минути" : ms < 4000 ? "Тед работи на сървъра…" : waitHint(ms);
   return (
     <div className="msg a"><span className="mav"><img src={avatar} alt="" /></span><div className="mbody"><div className="ans">
       <div className="act live srv-wait">
@@ -301,7 +303,7 @@ const UserRow = React.memo(function UserRow({ m, act, busy, isLast, editing }) {
 
 // One answer (Тед на сървъра or Real GPT), laid out like ChatGPT: the activity line and the approvals that wait for the
 // employee ABOVE the text (never folded away), the answer, then its results (cards), errors and notes. Memoised.
-const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking, showActs, agent, pending, approvalBusy, videoJob, media, emailBusy, emailBlockText, inProject, rgOn, dot }) {
+const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking, showActs, agent, pending, approvalBusy, videoJob, media, emailBusy, emailBlockText, inProject, rgOn, n8nOn, dot }) {
   const a = () => act.current;
   const rgA = agent;
   const acts = m.actions || [];
@@ -326,19 +328,20 @@ const AnswerRow = React.memo(function AnswerRow({ m, act, busy, isLast, speaking
   let errorBox = null;
   if (e) {
     const rgLimit = m.engine === "realgpt" && e.code === "usage_limit";
-    const rgSignIn = m.engine === "realgpt" && RG_SIGNIN_CODES.includes(e.code);
+    const rgSignIn = REAL_GPT && m.engine === "realgpt" && RG_SIGNIN_CODES.includes(e.code);
     // No „Опитай отново“ where a second identical try cannot help (src/lib/chat.js retryOffered).
-    const canRetry = retryOffered(m);
+    const canRetry = retryOffered(m, n8nOn);
     const quota = e.code === "quota" || rgLimit;
     errorBox = (
       <div className={"err" + (quota ? " quota" : "")} role="alert" data-testid={quota ? "quota-banner" : "error-banner"}>
         <span>{quota ? "⏳ " : "⚠️ "}{e.text}</span>
         {e.code === "quota" ? <span className="err-w" data-testid="maybe-note">{QUOTA_NOTE}</span>
-          : e.maybeExecuted ? <span className="err-w" data-testid="maybe-note">{MAYBE_NOTE}</span> : null}
+          : e.maybeExecuted && !/Проверете в CRM/.test(e.text) ? <span className="err-w" data-testid="maybe-note">{MAYBE_NOTE}</span> : null}
         {rgLimit ? <button className="b wine" onClick={() => a().manageUsage()}><Icon n="external" />Управление на лимита</button> : null}
         {rgSignIn ? <button className="b wine" onClick={() => a().openRealGpt()}><Icon n="external" />Продължи с ChatGPT</button> : null}
         {canRetry ? <button className="b" onClick={() => a().retry(m)} disabled={busy}><Icon n="refresh" />Опитай отново</button> : null}
         {e.code === "quota" || (m.engine === "realgpt" && e.code === "model") ? <button className="b" onClick={(ev) => a().openPop("model", ev)}>Избери друг модел</button> : null}
+        {/^onyx_/.test(e.code || "") && !n8nOn ? <button className="b wine" onClick={(ev) => a().openPop("model", ev)} data-testid="pick-n8n">Избери агент n8n</button> : null}
       </div>
     );
   }
@@ -419,6 +422,7 @@ function App({ user, remembered, onLogout }) {
   const [modelsErr, setModelsErr] = useState("");
   // Real GPT / Real Claude: състоянието на ключовете от сървъра („connected“ | „error“ | „off“) – зелената точка в менюто.
   const [modelKeys, setModelKeys] = useState({});
+  const [onyx, setOnyx] = useState(null); // {configured:false, message}: нашият модел още не е настроен на сървъра
   const [rg, setRg] = useState({ connected: false });
   const [rgKnown, setRgKnown] = useState(false); // the first status read has finished (no banner flash at start)
   const [rgModels, setRgModels] = useState([]);
@@ -576,6 +580,12 @@ function App({ user, remembered, onLogout }) {
       ]);
       if (off) return;
       const nextS = { ...DEF_SETTINGS, ...(st && typeof st === "object" ? st : {}) };
+      // Избран преди друг модел или „Real GPT“: отговаря нашият Onyx и се казва веднъж. Агентът от n8n остава избран.
+      const oldEngine = !REAL_GPT && nextS.engine !== "server", oldModel = !REAL_GPT && !isOnyxChoice(nextS.model) && !isN8n({ id: nextS.model });
+      if (isOnyxChoice(nextS.model)) nextS.model = ""; // и записан под предишното име – същият модел, без бележка
+      if (oldEngine) nextS.engine = "server";
+      if (oldModel || (oldEngine && st.engine === "realgpt")) { nextS.model = ""; toast(OLD_MODEL_NOTE); }
+      if (oldEngine || oldModel) Promise.resolve(ted.store.setSettings({ engine: nextS.engine, model: nextS.model })).catch(() => {});
       if (saved?.ok === false) {
         canSaveHistory.current = false;
         toast("Локалните чатове не се заредиха. Новите разговори остават само в този прозорец до следващо зареждане.");
@@ -675,7 +685,7 @@ function App({ user, remembered, onLogout }) {
     if (el && d != null) el.scrollTop = Math.max(0, el.scrollHeight - d);
   }, [win]);
   useEffect(() => {
-    if (loaded && models.length && S.model && !models.some((m) => m.id === S.model)) { patch({ model: "" }); toast("Избраният модел вече не е наличен – върнато е „По подразбиране“."); }
+    if (loaded && models.length && S.model && !models.some((m) => m.id === S.model)) { patch({ model: "" }); toast("Избраният агент вече не е наличен – отговаря " + ONYX_NAME + "."); }
   }, [models, loaded]);
   // The calendar row of „Плъгини“ shows the result of a real read, made when that list is first on screen.
   useEffect(() => { if (loaded && cal.status === "idle" && (view === "plugins" || (S.mode === "work" && view === "chat" && !active))) checkCal(); }, [loaded, view, S.mode, active]);
@@ -719,7 +729,7 @@ function App({ user, remembered, onLogout }) {
   // because the menus use refreshModels as a click handler (the click event is not a request for a fresh list).
   async function refreshModels(fresh) {
     let r; try { r = track(await ted.api.models(fresh === true ? { fresh: true } : undefined)); } catch { r = { ok: false, error: "Вътрешна грешка в програмата." }; }
-    if (r && r.ok) { setModels(Array.isArray(r.models) ? r.models : []); setModelKeys(r.keys && typeof r.keys === "object" ? r.keys : {}); setModelsErr(""); }
+    if (r && r.ok) { setModels(chatModels(r.models)); setOnyx(r.onyx && typeof r.onyx === "object" ? r.onyx : null); setModelKeys(r.keys && typeof r.keys === "object" ? r.keys : {}); setModelsErr(""); }
     else setModelsErr((r && r.error) || "Няма връзка със сървъра.");
     try {
       const listed = await ted.api.models({ approvals: "list" });
@@ -826,8 +836,8 @@ function App({ user, remembered, onLogout }) {
   const serverModel = models.find((m) => m.id === S.model);
   const rgOn = S.engine === "realgpt";
   const rgTools = rgOn && rg.connected && rgConsent === "all";
-  // Кой отговаря, на бутона: агентът на Тед в n8n, вашият Claude ключ или вашият OpenAI ключ се казват направо.
-  const serverLabel = !serverModel ? "Тед" : /^n8n:/.test(serverModel.id) ? "Тед (n8n) · " + serverModel.name : /^ant:/.test(serverModel.id) ? "Real Claude · " + serverModel.name : /^oai:/.test(serverModel.id) ? "Real GPT · " + serverModel.name : serverModel.name;
+  // Кой отговаря, на бутона: пълното име на нашия модел или агентът на Тед в n8n.
+  const serverLabel = !serverModel ? (isN8n({ id: S.model }) ? "Тед (n8n)" : ONYX_NAME) : /^n8n:/.test(serverModel.id) ? "Тед (n8n) · " + serverModel.name : /^ant:/.test(serverModel.id) ? "Real Claude · " + serverModel.name : /^oai:/.test(serverModel.id) ? "Real GPT · " + serverModel.name : serverModel.name;
   const modelLabel = rgOn ? "Real GPT" + (rgLabel ? " · " + rgLabel : "") : serverLabel;
   // 0.1.13.4 Дот: създаденият агент (null → „Дот“ отваря настройката), неговият разговор и долната лента
   const dotS = S.dot && typeof S.dot === "object" && S.dot.created ? S.dot : null;
@@ -1030,7 +1040,7 @@ function App({ user, remembered, onLogout }) {
     }
     const cur = cv.versions.find((v) => v.v === cv.cur) || cv.versions[0];
     let r; try { r = await ted.app.saveFile({ suggestedName: safeFileName(cv.title, "md"), text: String((cur && cur.text) || "") }); } catch { r = { ok: false, error: "Файлът не можа да се запише." }; }
-    if (r && r.ok) toast("✅ Запазено: " + r.path + ((format === "docx" || format === "pdf") ? " (като .md – Word и PDF се правят от Real GPT с разрешени инструменти)" : ""));
+    if (r && r.ok) toast("✅ Запазено: " + r.path + ((format === "docx" || format === "pdf") ? " (като .md)" : ""));
     else if (r && !r.canceled) toast(r.error || "Файлът не можа да се запише.");
   }
 
@@ -1487,7 +1497,8 @@ function App({ user, remembered, onLogout }) {
       updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: under(c.messages, { id: uid("m_"), role: "assistant", engine: "server", text: "", time: now(), retry: userMsg.id, error: { text: prep.error, code: "invalid" } }) }));
       finish("", null, prep.error); return;
     }
-    setBusy({ chatId: cid, requestId, engine: "server", t0: now(), cut: userMsg.id });
+    const level = isOnyxChoice(s.model) ? levelOf(s.onyxEffort).id : null; // нивото е само за Onyx 7.3, не за агентите от n8n
+    setBusy({ chatId: cid, requestId, engine: "server", t0: now(), cut: userMsg.id, level });
     // Saved with the chat until the answer arrives: if the program closes meanwhile, the next start shows
     // "interrupted - actions may have run" instead of a question without an answer (lib/chat.js cleanChats).
     updMsg(cid, userMsg.id, (m) => ({ ...m, pending: true }));
@@ -1499,7 +1510,7 @@ function App({ user, remembered, onLogout }) {
     const messages = o.caseId ? [] : serverHistory(prior);
     messages.push(prep.files.length ? { role: "user", text: prep.text, files: prep.files } : { role: "user", text: prep.text });
     let r;
-    try { r = await ted.api.chat({ requestId, messages, ...(s.model ? { model: s.model } : {}), ...(s.role !== "auto" ? { mode: s.role } : {}), ...(o.caseId ? { caseId: o.caseId } : {}), ...(/^n8n:/.test(s.model || "") ? { session: cid } : {}) }); }
+    try { r = await ted.api.chat({ requestId, messages, ...(s.model ? { model: s.model } : {}), ...(level ? { effort: level } : {}), ...(s.role !== "auto" ? { mode: s.role } : {}), ...(o.caseId ? { caseId: o.caseId } : {}), ...(/^n8n:/.test(s.model || "") ? { session: cid } : {}) }); }
     catch { r = { ok: false, error: "Вътрешна грешка в програмата. Не е ясно дали заявката е изпълнена.", code: "internal", maybeExecuted: true }; }
     setBusy(null); track(r);
     const mid = uid("m_");
@@ -1524,7 +1535,7 @@ function App({ user, remembered, onLogout }) {
       finish(am.text, mid);
     } else {
       const code = (r && r.code) || "error";
-      const am = { id: mid, role: "assistant", engine: "server", text: "", time: at, retry: userMsg.id,
+      const am = { id: mid, role: "assistant", engine: "server", text: "", time: at, retry: userMsg.id, ...(r && Array.isArray(r.actions) && r.actions.length ? { actions: r.actions } : {}),
         ...(code === "aborted" ? { stopped: true } : { error: { text: (r && r.error) || "Грешка при връзката със сървъра.", code, maybeExecuted: !!(r && r.maybeExecuted) } }) };
       updChat(cid, (c) => ({ ...c, updatedAt: now(), messages: under(unpend(c.messages), am) }));
       finish("", null, am.error ? am.error.text + (code === "quota" ? " " + QUOTA_NOTE : am.error.maybeExecuted ? " " + MAYBE_NOTE : "") : "");
@@ -1558,7 +1569,7 @@ function App({ user, remembered, onLogout }) {
     if (busyRef.current || !chat) return;
     const q = questionOf(m);
     if (!q) return;
-    const eng = engine || m.engine || S.engine;
+    const eng = !REAL_GPT ? "server" : engine || m.engine || S.engine; // отговор от стария „Real GPT“ се пита отново през Тед на сървъра
     const go = () => {
       // „Потвърди“ of the dialog may come after another question started meanwhile (quick window, a scheduled task).
       if (busyRef.current) { toast("Тед още отговаря – изчакайте или натиснете „Спри“."); return; }
@@ -1572,7 +1583,7 @@ function App({ user, remembered, onLogout }) {
   // „Продължи“ under an answer cut by length or a limit: to the engine that answered, with its question's „+“ hints.
   function cont(m) {
     const u = chat && m.retry ? chat.messages.find((x) => x.id === m.retry) : null;
-    const eng = m.engine === "realgpt" || m.engine === "server" ? m.engine : undefined;
+    const eng = !REAL_GPT ? "server" : m.engine === "realgpt" || m.engine === "server" ? m.engine : undefined;
     send("Продължи", { ...(eng ? { engine: eng } : {}), ...(u && Array.isArray(u.hints) && u.hints.length ? { hints: u.hints } : {}) });
   }
   // „Само текст“ after the plan route refused the tools: the same question again to Real GPT, this answer without tools.
@@ -1585,7 +1596,7 @@ function App({ user, remembered, onLogout }) {
     if (busyRef.current || !chat) return;
     const q = questionOf(m);
     if (!q) return;
-    const eng = m.engine === "realgpt" || m.engine === "server" ? m.engine : S.engine;
+    const eng = !REAL_GPT ? "server" : m.engine === "realgpt" || m.engine === "server" ? m.engine : S.engine;
     const go = () => {
       if (busyRef.current) { toast("Тед още отговаря – изчакайте или натиснете „Спри“."); return; }
       updChat(chat.id, (c) => ({ ...c, messages: c.messages.slice(0, q.idx) }));
@@ -1661,7 +1672,7 @@ function App({ user, remembered, onLogout }) {
     setInput("Качи нов имот в CRM: ");
     toast(rg.connected && consentRef.current === "all"
       ? "Опишете имота (сделка, вид, цена, площ, град, адрес) и прикачете снимките – Тед пита за липсващото, показва резюме и записва имота след вашето „Разреши“."
-      : "Опишете имота и прикачете снимките. С Real GPT (с разрешени инструменти) Тед записва имота и снимките в CRM след вашето „Разреши“; Тед на сървъра също може да създаде имота.");
+      : "Опишете имота (сделка, вид, цена, площ, град, адрес) и прикачете снимките. Тед пита за липсващото и показва резюме, преди да запише имота в CRM.");
   }
   // „Видео на имот“ from a skill or a panel card. Тед на сървъра: the server video wizard (paid, with a card).
   // Real GPT: never the server AI video – a new chat with the „Видео“ hint, so GPT prepares a prompt for the ChatGPT
@@ -1736,7 +1747,7 @@ function App({ user, remembered, onLogout }) {
         toast("Планирано „" + t.title + "“ започва, " + (temp ? "щом излезете от временния чат." : "щом Тед завърши текущия отговор."));
         return;
       }
-      send(String(t.text || t.title), { fresh: true, engine: t.engine === "realgpt" ? "realgpt" : "server", title: "Планирано: " + String(t.title).slice(0, 36) });
+      send(String(t.text || t.title), { fresh: true, engine: REAL_GPT && t.engine === "realgpt" ? "realgpt" : "server", title: "Планирано: " + String(t.title).slice(0, 36) });
     } else toast("⏰ " + t.title + (t.text ? " – " + t.text : ""));
   }
   function onDue(d) {
@@ -1773,7 +1784,7 @@ function App({ user, remembered, onLogout }) {
   /* ---- Parts of the interface ---- */
   const me = <><Avatar text={initials(user.name, user.email)} /><span className="me-txt"><b>{user.name || "Профил"}</b><small>{user.email || user.phoneMasked || "Имоти Надежда"}</small></span></>;
   const pl = { user, conn, checkConn, rg, consent: rgConsent, openRealGpt: () => setModal("realgpt"), rgSignOut, S, patch, cal, checkCal, openBrowser: () => openSettings("browser") };
-  const modelBag = { S, patch, set, models, modelsErr, refreshModels, rg, rgModels, rgErr, loadRgModels, openRealGpt: () => setModal("realgpt"), rgSignOut, manageUsage,
+  const modelBag = { S, patch, set, models, onyx, modelsErr, refreshModels, rg, rgModels, rgErr, loadRgModels, openRealGpt: () => setModal("realgpt"), rgSignOut, manageUsage,
     modelKeys, connectKey: (kind, change) => setModal((kind === "ant" ? "antkey" : "oaikey") + (change ? "-change" : "")) };
 
   const chatRow = (c) => (
@@ -1802,7 +1813,7 @@ function App({ user, remembered, onLogout }) {
       mode={S.mode} setMode={setModeHome} rgOn={rgOn} manageUsage={manageUsage} onMenu={() => setDrawer(true)}
       onNewChat={() => newChat()} onChatMenu={(e) => { if (chat) { setSub(null); openPop("chat-" + chat.id, e, chat); } }} chatMenuOpen={!!(pop && chat && pop.id === "chat-" + chat.id)} social={socDots}
       onVoice={() => voiceGate(() => setVoice(true))} unread={dotNew} onBack={() => navGo(-1)} onFwd={() => navGo(1)} canBack={navPos.i > 0} canFwd={navPos.i < navPos.n - 1}
-      onChatGpt={() => (ted.web ? openPanel({ bare: true }) : setModal("realgpt"))} />
+      onChatGpt={() => (ted.web || !REAL_GPT ? openPanel({ bare: true }) : setModal("realgpt"))} />
   );
 
   const fillExample = (ex) => { closeAll(); setInput(ex); focusComposer(); };
@@ -1841,9 +1852,10 @@ function App({ user, remembered, onLogout }) {
       onSend={() => send()} onStop={stop} onMic={toggleRec} onVoice={() => voiceGate(() => setVoice(true))} onPlus={(e) => { setSub(null); openPop("plus", e); }} plusOpen={pop && pop.id === "plus"} onDropFiles={attach}
       hints={hints} dropHint={(h) => setHints((x) => x.filter((y) => y !== h))} curCase={curCase} dropCase={!chat ? () => setDraftCase(null) : null}
       role={S.role !== "auto" ? role : null} dropRole={() => set("role", "auto")}
-      pill={{ label: rgOn ? modelLabel + " · " + effortName(S.rgEffort) : serverModel && /^(n8n|ant|oai):/.test(serverModel.id) ? serverLabel : "Тед · " + (serverModel ? serverModel.name : "Асистент"), engine: rgOn ? "realgpt" : "server", open: pop && pop.id === "model",
-        title: (rgOn ? "Real GPT – " + ENGINE_NOTE.realgpt : "Тед Асистент – " + ENGINE_NOTE.server) + ". Мислене и модел",
+      pill={{ label: rgOn ? modelLabel + " · " + effortName(S.rgEffort) : serverLabel, engine: rgOn ? "realgpt" : "server", open: pop && pop.id === "model",
+        title: (rgOn ? "Real GPT – " + ENGINE_NOTE.realgpt : "Избор на модел · " + serverLabel + ". " + ENGINE_NOTE.server) + ".",
         onClick: (e) => { setSub(null); openPop("model", e); },
+        level: !rgOn && isOnyxChoice(S.model) ? { name: levelOf(S.onyxEffort).name, open: pop && pop.id === "level", title: "Ниво на " + ONYX_NAME + ": " + levelOf(S.onyxEffort).name, onClick: (e) => { setSub(null); openPop("level", e); } } : null,
         chip: S.mode === "work" && !chat ? <button className="tchip-b" onClick={(e) => { setSub("projects"); openPop("plus", e); }} data-testid="proj-chip-btn">{curCase ? "Казус: " + curCase.title : "Избери проект"} ▾</button> : null }}
       canvasTag={canvas && rgTools && (!canvas.chatId || canvas.chatId === active) ? { title: String(canvas.title || "Документ").slice(0, 40), drop: () => setCanvas(null) } : null}
       disc={home && !phone ? null : discEl} home={home} above={home ? rgBanner : !chat && phone ? <>{rgBanner}{homePlugins}</> : rgBanner} />
@@ -1906,7 +1918,7 @@ function App({ user, remembered, onLogout }) {
             <AnswerRow key={m.id} m={m} act={act} busy={!!busy} isLast={!!lastA && lastA.id === m.id} speaking={speaking === m.id} showActs={!!S.showActs}
               agent={rgA} pending={live ? (approvals[m.requestId] || NONE) : NONE} approvalBusy={live ? approvalBusy : null}
               videoJob={rgA && rgA.video ? (videoJobs[rgA.video.jobId] || null) : null} media={rgA ? mediaOf(rgA) : null}
-              emailBusy={emailBusy === m.id} emailBlockText={m.email ? emailBlock(m, newestEmail, Date.now(), mark) : null} inProject={!!chat.caseId && !chat.temporary} rgOn={rgOn && !!(m.panel || m.video)} dot={chat.dot === "main" ? dotS : null} />
+              emailBusy={emailBusy === m.id} emailBlockText={m.email ? emailBlock(m, newestEmail, Date.now(), mark) : null} inProject={!!chat.caseId && !chat.temporary} rgOn={rgOn && !!(m.panel || m.video)} n8nOn={!!m.error && isN8n({ id: S.model })} dot={chat.dot === "main" ? dotS : null} />
           );
         })()))}
         {dbApprovals.length ? <div className="ap-stack" data-testid="db-approvals">{dbApprovals.map((ap) => <ApprovalCard key={ap.id} approval={{ ...(ap.action && typeof ap.action === "object" ? ap.action : {}), id: ap.id, state: ap.state, expires_at: ap.expires_at, fromDb: true, title: (ap.action && ap.action.title) || "Чака одобрение" }} busy={approvalBusy === ap.id} onDecide={(d) => decide("db", { ...ap, fromDb: true }, d)} />)}</div> : null}
@@ -1957,7 +1969,7 @@ function App({ user, remembered, onLogout }) {
           if (!(ted && ted.connectors && typeof ted.connectors.call === "function")) return { ok: false, error: "Vault не е достъпен." };
           return ted.connectors.call({ action: "vault_put", kind: payload.kind, label: payload.label, value: payload.value });
         }} /> : null}
-        {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} onStop={stop} /> : null}
+        {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} level={busy.level} onStop={stop} /> : null}
       </div>
     </div>
   ) : null;
@@ -2036,7 +2048,7 @@ function App({ user, remembered, onLogout }) {
       return (
         <Pop key="lvl" pop={pop} onClose={closeAll} width={360} className="pop-lvl">
           {phone ? <div className="pop-mode"><ModeToggle mode={S.mode} setMode={(x) => { closeAll(); setModeHome(x); }} cls="in-pop" /></div> : null}
-          {ted.web ? null : <>
+          {ted.web || !REAL_GPT ? null : <>
             <div className="hd">{S.mode === "work" ? "Сила" : "Мислене"}<small>{rgOn ? effortName(S.rgEffort) : "само за Real GPT – сървърът на Тед избира сам"}</small></div>
             <div className="sl" aria-hidden="true"><span>Мигновено</span><span>Средно</span><span>Високо</span><span>Много високо</span></div>
             <input className="rng" type="range" min="0" max="3" step="1" value={S.rgEffort ? lv : 1} disabled={!rgOn} aria-label={S.mode === "work" ? "Сила" : "Мислене"} data-testid="lvl-range"
@@ -2046,10 +2058,11 @@ function App({ user, remembered, onLogout }) {
           </>}
           <div className="hd">Избери модел<small>кой отговаря</small></div>
           <ModelItems m={modelBag} close={closeAll} />
-          <div className="foot">{rgOn ? <>Използва вашия ChatGPT план · <button className="lnk" onClick={manageUsage}>Управление на използването ↗</button></> : "Тед Асистент · моделите на сървъра на Тед"}</div>
+          <div className="foot">{rgOn ? <>Използва вашия ChatGPT план · <button className="lnk" onClick={manageUsage}>Управление на използването ↗</button></> : "Изборът се помни. Тед работи с правата на вашия акаунт в CRM."}</div>
         </Pop>
       );
     }
+    if (id === "level") return <LevelPop pop={pop} onClose={closeAll} value={S.onyxEffort} onPick={(v) => set("onyxEffort", v)} />;
     if (id === "auto-ex") return (
       <Pop pop={pop} onClose={closeAll} width={340}>
         <div className="hd">Автоматизирай<small>попълват полето, нищо не се изпраща</small></div>
@@ -2177,7 +2190,7 @@ function App({ user, remembered, onLogout }) {
     if (modal === "settings") return (
       <SettingsView phone={phone} S={S} set={set} patch={patch} tab={setTab} setTab={setSetTab} close={close} user={user} chats={chats} setChats={setChats} active={active} toast={toast}
         testVoice={() => toggleSpeak("Здравейте! Аз съм Тед, вашият асистент в Имоти Надежда.", "test")} speaking={speaking === "test"}
-        models={models} modelsErr={modelsErr} refreshModels={refreshModels} rg={rg} rgModels={rgModels} rgErr={rgErr} openRealGpt={() => setModal("realgpt")} rgSignOut={rgSignOut}
+        models={models} onyx={onyx} modelsErr={modelsErr} refreshModels={refreshModels} rg={rg} rgModels={rgModels} rgErr={rgErr} openRealGpt={() => setModal("realgpt")} rgSignOut={rgSignOut}
         read={read} conn={conn} onConn={track} exportChat={exportChat} deleteChat={askDelete} clearLocal={clearLocal} setConfirm={setConfirm} logout={onLogout}
         remembered={remembered} manageUsage={manageUsage} consent={rgConsent} setConsent={setConsent} pl={pl} upd={upd} updAct={updAct} signOutAll={signOutAll} />
     );
@@ -2214,7 +2227,7 @@ function App({ user, remembered, onLogout }) {
         </div>
       </Modal>
     );
-    if (modal === "realgpt") return <RealGptConnect close={close} rg={rg} onStatus={applyRg} onSignOut={rgSignOut} onManage={manageUsage} onPanel={ted.web ? null : () => { close(); openPanel({ bare: true }); }} />;
+    if (REAL_GPT && modal === "realgpt") return <RealGptConnect close={close} rg={rg} onStatus={applyRg} onSignOut={rgSignOut} onManage={manageUsage} onPanel={ted.web ? null : () => { close(); openPanel({ bare: true }); }} />;
     // „Свържи“ в менюто с модели: същите частни форми като в Плъгини → Конектори (ключът отива само към сървъра).
     if (modal === "oaikey" || modal === "oaikey-change" || modal === "antkey" || modal === "antkey-change") {
       const KeyModal = modal.startsWith("ant") ? AntModal : OaiModal;
@@ -2269,7 +2282,7 @@ function App({ user, remembered, onLogout }) {
             {/* While the ChatGPT panel is on screen the Canvas stays mounted but hidden (its unsaved typing is kept). */}
             {canvas ? <div className="cv-slot" style={{ display: cgpShown || socShown ? "none" : "contents" }}>{canvas.kind === "live" ? <CanvasView key={canvas.uid || "cv"} canvas={canvas.live || canvas} slots={canvas.data_slots} title={canvas.title} /> : canvas.kind === "page" || canvas.collab ? <PageEditor key={canvas.uid || "cv"} draft={canvasDraft} cv={canvas} setCv={setCanvas} toast={toast} copy={copy} onExport={exportCanvas} comments={canvas.comments} shares={canvas.shares} versions={canvas.versions} /> : <Canvas key={canvas.uid || "cv"} draft={canvasDraft} cv={canvas} setCv={setCanvas} toast={toast} copy={copy} onExport={exportCanvas} />}</div> : null}
             {socShown ? <SocialPanel phone={cgpNarrow} st={socSt} onSite={openSocial} onClose={closeSocial} toast={toast} /> : null}
-            {cgpShown ? <ChatGptPanel phone={cgpNarrow} st={cgpSt} onClose={closePanel} onAddImage={addPanelImage} adding={cgpAdding} onRect={(b) => { cgpRect.current = b; }} toast={toast} notice={cgpNarrow ? toastMsg : null} onConnect={() => { closePanel(); setModal("realgpt"); }} /> : null}
+            {cgpShown ? <ChatGptPanel phone={cgpNarrow} st={cgpSt} onClose={closePanel} onAddImage={addPanelImage} adding={cgpAdding} onRect={(b) => { cgpRect.current = b; }} toast={toast} notice={cgpNarrow ? toastMsg : null} onConnect={REAL_GPT ? () => { closePanel(); setModal("realgpt"); } : null} /> : null}
           </div>
           {phone ? <TabBar tab={tabNow} mode={S.mode} pins={pins} dotNew={dotNew} onHome={() => { setMoreOpen(false); if (S.mode === "work") set("mode", "chat"); newChat(); }}
             onWork={() => { setMoreOpen(false); if (S.mode !== "work") set("mode", "work"); newChat(); }}

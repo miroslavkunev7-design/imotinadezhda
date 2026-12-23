@@ -63,6 +63,21 @@
 .compose .lvl span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .compose .lvl:hover,.compose .lvl[aria-expanded="true"]{background:#7a122612;color:var(--gx-wine)}
 .compose .lvl:focus-visible{outline:2px solid var(--gx-wine);outline-offset:1px}
+/* нивото на Onyx 7.3: докосва се 44 × 44 px, а видимата част е колкото останалите в реда */
+.compose .onyx-lv{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;margin:-3px 0;padding:0;border:0;background:none;color:var(--gx-wine);cursor:pointer;white-space:nowrap}
+.compose .onyx-lv span{display:inline-flex;align-items:center;gap:3px;height:34px;padding:0 8px 0 13px;border-radius:999px;border:1px solid #7a122640;background:#7a12260d;font:500 14px var(--f-text)}
+.compose .onyx-lv b{font-weight:700}
+.compose .onyx-lv:hover span,.compose .onyx-lv[aria-expanded="true"] span{background:#7a12261f;border-color:#7a122673}
+.compose .onyx-lv:focus-visible{outline:none}
+.compose .onyx-lv:focus-visible span{outline:2px solid var(--gx-wine);outline-offset:1px}
+.pop.pop-levels .it{padding-left:15px!important}
+.pane .lv-set{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.pane .lv-set button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 11px;border-radius:14px;border:1px solid #f2b1357a;background:#fffefb;color:inherit;text-align:left;cursor:pointer}
+.pane .lv-set button b{font-size:15px}
+.pane .lv-set button small{font-size:13px;line-height:1.3;color:var(--muted)}
+.pane .lv-set button.on{border-color:#880431;background:#f9e9cf;box-shadow:inset 0 0 0 1px #880431}
+.pane .lv-set button:focus-visible{outline:2px solid var(--gx-wine);outline-offset:1px}
+@media (max-width:760px){.pane .lv-set{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .compose .tchip-b{display:inline-flex;align-items:center;gap:6px;border:1px solid #7a122655;color:var(--gx-wine);background:none;border-radius:999px;padding:5px 10px;font:500 13px var(--f-text);cursor:pointer;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* телефон: един ред „+ · текст · микрофон · глас“ */
 .shell.phone .dock{padding-left:14px;padding-right:14px}
@@ -166,6 +181,17 @@ html.os-mac .cg-col .uacts{color:var(--m-muted)}
 .shell.phone .compose .crow.one>.snd{grid-area:snd}
 .shell.phone .compose .crow.one>.ph-lvl{grid-area:lvl;display:none}
 .shell.phone .compose .crow.one.ex{grid-template-columns:auto auto minmax(0,1fr) auto auto;grid-template-areas:"ta ta ta ta ta" "plus lvl . mic snd";row-gap:4px}
+/* с ниво: „UltraCode“ до пълното име на модела се побира и на тесен телефон – с 320 px се съкращава само името на модела */
+.shell.phone .compose .crow.one>.onyx-lv{grid-area:lv;justify-self:start}
+.shell.phone .compose .crow.one:has(>.onyx-lv){grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"plus ta lv mic snd";column-gap:calc(3 * var(--u))}
+.shell.phone .compose .crow.one:not(.ex):has(>.onyx-lv) textarea{padding-left:4px;padding-right:0}
+.shell.phone .compose .crow.one:not(.ex):has(>.onyx-lv) textarea::placeholder{white-space:nowrap}
+.shell.phone .compose .crow.one:has(>.onyx-lv) textarea:placeholder-shown{overflow:hidden}
+/* до по-дълго име на ниво подсказката не се побира цяла – избледнява, вместо да е отрязана */
+.shell.phone .compose .crow.one.fade textarea:placeholder-shown{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
+.shell.phone .compose .crow.one.ex:has(>.onyx-lv){grid-template-columns:auto minmax(0,auto) minmax(max-content,1fr) auto auto;grid-template-areas:"ta ta ta ta ta" "plus lvl lv mic snd"}
+.shell.phone .compose .crow.one.ex:has(>.onyx-lv)>.ph-lvl{padding:4px 3px 4px 5px;font-size:14px;min-width:0;max-width:100%}
+.shell.phone .compose .onyx-lv span{padding:0 6px 0 10px}
 .shell.phone .compose .crow.one.ex>textarea{padding:6px 8px 2px}
 .shell.phone .compose .crow.one.ex>.ph-lvl{display:inline-flex;align-items:center;gap:2px;max-width:170px;min-height:36px;padding:4px 10px;border-radius:999px;font:600 15px var(--f-text);color:#7b5a4e}
 .shell.phone .compose .crow.one.ex>.ph-lvl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}

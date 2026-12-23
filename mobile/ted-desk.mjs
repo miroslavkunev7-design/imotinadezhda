@@ -6,9 +6,13 @@ import {pluginIcon} from './ted-plugin-icons.mjs';
 import {matchesPlugin,runPlugin} from './ted-plugin-commands.mjs';
 export function mount(bridge) {
   const {win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
-    inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,gptSkill,
+    inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,
     homeSkill,setSkill,openTedTool,setMode,MODES,openUi,embedded,skills,stopAll,followChat}=bridge;
   let skill=bridge.skill;
+  /* В чата се избират само нашият Onyx и агентите от n8n; n8n работи само в общия чат. */
+  const ONYX={id:'onyx-7.3',name:'Onyx 7.3',note:'нашият модел на нашия сървър · клиенти, имоти, календар, документи'};
+  const OLD_MODEL='Избраният преди модел вече не се предлага – отговори '+ONYX.name+'.';
+  const modelName=()=>channel==='chat'&&skill===n8nSkill?'n8n · '+n8nModelName():ONYX.name;
   const paths={
     computer:'M3 4H21V17H3ZM12 17V21M8 21H16', queue:'M5 5h14M5 12h8M5 19h6M16 10l6 5-6 5z',
     x:'M6 6l12 12M6 18 18 6', menu:'M3 7h18M3 16h11', sidebar:'M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2zM9 4v16',
@@ -2383,15 +2387,21 @@ function privateThread(root,ctx,thread,temporary) {
     const names=files.filter(f=>kind(f)!=='audio').map(f=>'📎 '+f.name);
     const visible=voice=>[voice,prompt,...names].filter(Boolean).join('\n');
     const sent=visible(audio?'(гласово съобщение)':'');
-    const showError=text=>{
+    const showError=(text,code='')=>{
       if(!current(t)) return;
       update(t,'error',text);
       if(t.user) {
         save();
         t.wait?.remove();
         const error=node(list,'div','nda-m bot',text);
+        if(/^onyx_/.test(code)&&ctx.agents) {
+          const other=node(node(error,'div','nda-rt'),'button','','Избери агент n8n в общия чат');
+          other.type='button';other.dataset.n8n='';
+          other.onmousedown=e=>e.preventDefault(); // полето остава на фокус, за да не се размести списъкът под пръста
+          other.onclick=()=>{if(active()) ctx.agents()};
+        }
         const tools=node(error,'div','tg-msg-actions');
-        button(tools,'','retry','Опитай отново',()=>retry(messages.indexOf(t.user)));
+        if(!/^onyx_(?:not_configured|auth|too_long)$/.test(code))button(tools,'','retry','Опитай отново',()=>retry(messages.indexOf(t.user)));
         tail();
       } else notify(text);
     };
@@ -2405,7 +2415,7 @@ function privateThread(root,ctx,thread,temporary) {
       if(!current(t)) return;
       if(!token) return showError('Влез отново в CRM.');
       const payload={action:temporary?'temporary_chat':'dot_chat',ownerId:owner,
-        model:model==='n8n'?'':(model||''),privateMessages,personalization:ctx.personal()};
+        model,effort:ctx.effort?.(),privateMessages,personalization:ctx.personal()};
       if(!temporary) t.task=ctx.createTask(sent);
       const autoTitle=!messages.length && !temporary && (!thread.title || thread.title==='Нов чат');
       const firstTitle=sent.replace(/\s+/g,' ').slice(0,72);
@@ -2421,7 +2431,7 @@ function privateThread(root,ctx,thread,temporary) {
       resize();
       list.querySelector('.tg-empty')?.remove();
       const userBubble=display(t.user,messages.length-1);
-      t.wait=node(list,'div','nda-m a wait','Обмислям');
+      t.wait=node(list,'div','nda-m a wait','Обмислям');ctx.waitNote?.(t.wait);
       tail();
       const response=await fetch('/api/assistant',{
         method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
@@ -2430,7 +2440,7 @@ function privateThread(root,ctx,thread,temporary) {
       const result=await response.json();
       if(!current(t)) return;
       if(!response.ok || !result?.ok || result.privateChat!==true || typeof result.text!=='string' || !result.text.trim()) {
-        return showError(result?.error || 'Личният разговор е временно недостъпен.');
+        return showError(result?.error || 'Личният разговор е временно недостъпен.',result?.code);
       }
       if(audio && result.transcript?.trim()) {
         t.user.text=visible(result.transcript.trim());
@@ -2441,7 +2451,9 @@ function privateThread(root,ctx,thread,temporary) {
       thread.at=answer.at;
       messages.push(answer);
       t.wait.remove();
-      display(answer,messages.length-1);
+      const said=display(answer,messages.length-1);
+      const about=[ctx.oldModel?.()?OLD_MODEL:'',result.fallback||''].filter(Boolean).join(' ');
+      if(about) node(said,'div','nda-fb',about);
       update(t,'done',answer.text);
       save();
       tail();
@@ -2831,7 +2843,9 @@ function privateThread(root,ctx,thread,temporary) {
       controller=privateThread(privateRoot,{
         ...context(),name:profile?.name||'Временен чат',avatar:()=>profile?avatar(profile):icon('temporary'),
         isOwner:()=>principal()&&active===viewId,
-        token,fmt,fileData,model:()=>profile?.model||(!profile?bridge.model:''),
+        token,fmt,fileData,model:()=>ONYX.id,effort:bridge.level,waitNote:bridge.waitNote,agents:toAgents,
+        // Стар избран модел в профила: отпада след първия отговор, с една бележка.
+        oldModel:()=>{const old=profile?.model;if(!old||old===ONYX.id||bridge.isOnyx?.(old))return false;profile.model=ONYX.id;return true},
         personal:()=>profile?{name:profile.name,nick:profile.nick,tone:profile.tone,instructions:
           [data.dailyInstructions,profile.instructions,dot().projects.find(p=>p.id===data.projectId)?.instructions,profile.note].filter(Boolean).join('\n').slice(0,9600)}:{},
         canSend:()=>principal()&&!stores[k]?.conflict,
@@ -3070,25 +3084,34 @@ function privateThread(root,ctx,thread,temporary) {
   }
   async function modelsView(){
     const r=panel('Избор на модел',true),k=channel;
-    const opts=node(r,'div','tg-options');
-    const currentId=isDot()?dot().profile.model||'':bridge.model;
-    function set(id){
-      if(bridge.busy||privateBusy())return;
-      if(k==='dot'){dot().profile.model=id;write('dot')}
-      else bridge.chooseModel(id);
-      closePanel();changed()
-    }
-    const label=(id,title,sub)=>row(opts,currentId===id?'check':'tools',title,()=>set(id),sub);
-    label('','Автоматично','Основният модел на Тед');
-    const wait=node(opts,'p','tg-muted','Зареждам наличните модели…');
-    try{
-      const data=await loadModels();wait.remove();if(!r.isConnected)return;
-      for(const m of (data||[]).filter(m=>m.id&&m.id!=='n8n'))label(m.id,m.name,m.note);
-      if(k==='chat'){
-        row(r,'more','Агенти и умения',()=>{closePanel();el(win,'.nda-skill').click()},'Избор на агент, n8n и външен ChatGPT');
-        row(r,'settings','Настройки на моделите',()=>context().legacy('model'));
+    const opts=node(r,'div','tg-options tg-models');
+    const n8nOn=k==='chat'&&skill===n8nSkill;
+    const choose=f=>()=>{if(bridge.busy||privateBusy())return;closePanel();f();changed()};
+    const own=row(opts,!n8nOn?'check':'tools',ONYX.name,choose(()=>{if(k==='chat')bridge.chooseModel(ONYX.id)}),ONYX.note);
+    own.setAttribute('aria-pressed',String(!n8nOn));
+    if(k!=='chat')row(opts,'more','Агенти n8n',()=>toAgents(),'Работят в общия чат на Тед');
+    else{
+      if(bridge.N8N_MODELS&&bridge.chooseN8n){
+        node(r,'div','tg-kicker','Агенти n8n');
+        const agents=node(r,'div','tg-options tg-models tg-n8n');
+        for(const [id,name,note] of bridge.N8N_MODELS){
+          const on=n8nOn&&bridge.n8nModelId()===id;
+          row(agents,on?'check':'tools',name,choose(()=>bridge.chooseN8n(id)),note).setAttribute('aria-pressed',String(on));
+        }
       }
-    }catch{wait.textContent='Моделите не се заредиха.'}
+      const more=node(r,'div','tg-options tg-models tg-more');
+      row(more,'more',bridge.chooseN8n?'Лимит и умения':'Агенти n8n и умения',()=>{closePanel();el(win,'.nda-skill').click()},'Изразходвани отговори на агентите n8n, AI видео на имот');
+      row(more,'settings','Настройки на моделите',()=>context().legacy('model'));
+    }
+    try{await loadModels()}catch{}
+    const off=bridge.onyxOff?.();
+    if(off&&r.isConnected){const note=el(own,'small');if(note)note.textContent=off}
+  }
+  // От личен или временен разговор: агентите n8n са в общия чат. Личният текст не се прехвърля.
+  function toAgents(){
+    if(privateBusy())return;
+    if(channel!=='chat')switchTo('chat');
+    if(channel==='chat')modelsView();
   }
   function actions(){
     const r=panel('Прикачи и използвай инструменти',true);
@@ -3114,7 +3137,7 @@ function privateThread(root,ctx,thread,temporary) {
       row(r,ic,title,use(()=>openTedTool(id)));
     row(r,'folder','Казуси с памет',use(()=>{if(!el(foot,'.nda-case-btn'))setSkill(homeSkill());el(foot,'.nda-case-btn')?.click()}));
     row(r,'file','Настройки на пощата',use(()=>openUi('mail')));
-    for(const s of [...embedded,...skills].filter(s=>![chatSkill,n8nSkill,gptSkill].includes(s)))
+    for(const s of [...embedded,...skills].filter(s=>![chatSkill,n8nSkill].includes(s)))
       row(r,'tools',s.name,use(()=>window.NDAsh.use(s.id)),s.sub);
     node(r,'div','tg-kicker','Роля на Тед');
     for(const [id,name,sub] of [['','Автоматично',''],...MODES])
@@ -3257,19 +3280,20 @@ function privateThread(root,ctx,thread,temporary) {
     }
     blank.hidden=!!list.querySelector('.nda-m,.nda-emb')||!!bridge.group;
   }
-  function chooseInComposer(c,id){
+  function chooseInComposer(c){
     if(!c||!el(c,'button.att'))return;
     let button=el(c,'.tg-pick-model');
     if(!button){
       button=btn(c,null,'Избери модел',modelsView,'tg-pick-model');
       el(c,'button.att').after(button)
     }
-    button.textContent=id||'Автоматично';button.title='Избери модел · '+button.textContent;
+    button.textContent=modelName();button.title='Избери модел · '+button.textContent;
+    bridge.levelButton?.(c,!(channel==='chat'&&skill===n8nSkill));
   }
   function syncFooter(){
     const c=el(foot,'.nda-c');if(!c)return;
     const a=el(c,'.att'),b=el(c,'.snd'),ta=el(c,'textarea');
-    chooseInComposer(c,bridge.model);chooseInComposer(el(privateRoot,'.nda-c'),isDot()?dot().profile.model:bridge.model);
+    chooseInComposer(c);chooseInComposer(el(privateRoot,'.nda-c'));
     if(a){a.innerHTML=icon('plus');a.setAttribute('aria-label','Прикачи и използвай инструменти')}
     if(b){b.innerHTML=icon(bridge.busy?'stop':'send');b.setAttribute('aria-label',bridge.busy?'Спри':'Изпрати')}
     if(ta&&skill===chatSkill)ta.placeholder='Попитай Тед…';
@@ -3302,7 +3326,7 @@ function privateThread(root,ctx,thread,temporary) {
         if(proj)row(trail,'folder',proj.title,()=>project(channel,proj));
         if(isDot()){
           row(trail,'new','Нов чат',()=>open('new'));
-          row(trail,'tools',p.model||'Модел',modelsView);row(trail,'library','Файлове',()=>library(activeProject));
+          row(trail,'tools',ONYX.name,modelsView);row(trail,'library','Файлове',()=>library(activeProject));
           row(trail,'branch','Плъгини',()=>open('apps'));row(trail,'queue','Фонова работа',()=>open('queue'));row(trail,'computer','Компютър',()=>open('computer'));row(trail,'tools','Умения',skillsView);row(trail,'clock','График',()=>open('routines'));row(trail,'user','Профил',()=>open('profile'));
         }else if(channel==='temp')row(trail,'x','Изход от временния чат',()=>switchTo('chat'));
         else if(bridge.group||bridge.mode||skill!==chatSkill)row(trail,'x','Към Тед',()=>{

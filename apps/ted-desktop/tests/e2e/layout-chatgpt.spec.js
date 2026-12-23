@@ -59,7 +59,7 @@ test("top bar: model button, centred Чат | Работа; the home follows the
   const g = guard(page);
   await page.setViewportSize({ width: 1366, height: 820 });
   await login(page, "lat=200");
-  await expect(page.getByTestId("model-btn")).toHaveText(/^Тед/);
+  await expect(page.getByTestId("model-btn")).toHaveText("Onyx 7.3");
   const toggle = page.getByTestId("mode-toggle");
   await expect(toggle.getByRole("tab")).toHaveText(["Чат", "Работа"]);
   await expect(toggle.getByRole("tab", { name: "Чат" })).toHaveAttribute("aria-selected", "true");
@@ -78,9 +78,9 @@ test("top bar: model button, centred Чат | Работа; the home follows the
   await expect(page.locator(".home h1")).toHaveText("Върху какво ще работим?");
   await expect(page.locator("#composer")).toHaveAttribute("placeholder", "Направете каквото и да е");
   const plugins = page.getByTestId("home-plugins");
-  await expect(plugins.locator(".hp-row")).toHaveCount(5);
-  for (const t of ["CRM „Имоти Надежда“", "ChatGPT план (Real GPT)", "Интернет", "Имейл през CRM", "Календар през CRM"]) await expect(plugins).toContainText(t);
-  await expect(plugins.locator(".hp-row", { hasText: "ChatGPT план" })).toContainText("Свържи");
+  await expect(plugins.locator(".hp-row")).toHaveCount(4);
+  for (const t of ["CRM „Имоти Надежда“", "Интернет", "Имейл през CRM", "Календар през CRM"]) await expect(plugins).toContainText(t);
+  await expect(plugins).not.toContainText("ChatGPT"); // Real GPT не се предлага
   await expect(plugins.locator(".hp-row", { hasText: "Календар" })).toContainText("Свързан"); // a real calendar.list read answered
   expect((await mockCalls(page)).read).toContain("calendar.list");
   await shot(page, "shell-desktop-home-work.png");
@@ -197,7 +197,7 @@ test("model menu: Мислене slider + Разширени › (effort only fo
   // 0.1.13.5: ONE level button in the composer („модел · мислене ▾“) instead of the effort pill.
   const btn = page.getByTestId("model-btn");
   await expect(page.getByTestId("effort-pill")).toHaveCount(0);
-  await expect(btn).toHaveText(/^Тед · /);
+  await expect(btn).toHaveText("Onyx 7.3");
   await expect(btn).toHaveAttribute("data-engine", "server");
   await btn.click();
   const pop = page.locator(".pop.pop-lvl");
@@ -207,8 +207,8 @@ test("model menu: Мислене slider + Разширени › (effort only fo
   await expect(page.getByTestId("lvl-range")).toBeDisabled();            // Ted's server picks the effort itself
   await expect(pop.getByRole("menuitem", { name: /^Разширени/ })).toHaveCount(0);
   await expect(pop).toContainText("Избери модел");
-  await expect(pop).toContainText("Тед Асистент · Сървър");
-  await expect(pop.locator(".foot")).toContainText("Тед Асистент");
+  await expect(pop).toContainText("Агенти n8n");
+  await expect(pop.locator(".foot")).toContainText("Изборът се помни");
   await expect(pop.getByTestId("dot-realgpt")).toHaveClass(/\bon\b/);   // 0.2.1: the green dot, the models under „Real GPT ›“
   await pop.getByTestId("acc-realgpt").click();
   await pop.getByRole("menuitem", { name: /Тест GPT А/ }).click();
@@ -252,7 +252,7 @@ test("model menu: Мислене slider + Разширени › (effort only fo
   await g.check();
 });
 
-test("settings: the ChatGPT groups and rows, Обновления in Общи, red sign-out at the end", async ({ page }) => {
+test("settings: the groups and rows (none for Real GPT), Обновления in Общи, red sign-out at the end", async ({ page }) => {
   const g = guard(page);
   await page.setViewportSize({ width: 1366, height: 820 });
   await login(page, "lat=200");
@@ -260,10 +260,10 @@ test("settings: the ChatGPT groups and rows, Обновления in Общи, r
   const list = page.locator(".modal .set-list");
   await expect(list.locator(".set-prof")).toContainText("Тест Служител");
   await expect(list.locator(".set-grp-h")).toHaveText(["Направете Тед по ваш избор", "Акаунт", "Тема", "Настройки на приложението", "За помощ"]);
-  await expect(list.locator(".set-row .tx")).toHaveText(["Персонализиране", "Памет", "Плъгини", "Имейл", "ChatGPT акаунт", "Използване и лимити", "Външен вид", "Акцентен цвят",
-    "Общи", "Модел", "Известия", "Глас", "Диктовка", "Безопасност", "Сигурност и вход", "Браузър", "Съхранение", "Контрол на данните",
+  await expect(list.locator(".set-row .tx")).toHaveText(["Персонализиране", "Памет", "Плъгини", "Имейл", "Външен вид", "Акцентен цвят",
+    "Общи", "Модел", "Известия", "Глас", "Диктовка", "Безопасност", "Сигурност и вход", "Съхранение", "Контрол на данните",
     "Съобщете за проблем", "Помощен център", "Център за поверителност", "Относно", "Излизане от акаунта"]);
-  for (const absent of ["Абонамент", "Възстановяване на покупките", "Възраст", "Родителски контрол", "Codex"]) await expect(list).not.toContainText(absent);
+  for (const absent of ["ChatGPT", "Браузър", "Абонамент", "Възстановяване на покупките", "Възраст", "Родителски контрол", "Codex"]) await expect(list).not.toContainText(absent);
   // Общи: the 0.1.2 switches + Обновления (honest status, whatever this build supports).
   const pane = page.locator('.pane[data-pane="general"]');
   for (const id of ["#sw-boot", "#sw-compact", "#sw-big", "#sw-enter", "#sw-acts"]) await expect(pane.locator(id)).toBeVisible();
@@ -275,7 +275,7 @@ test("settings: the ChatGPT groups and rows, Обновления in Общи, r
   await list.locator('.set-row[data-row="theme"]').click();
   await expect(page.locator('.pane[data-pane="theme"]')).toContainText("Имоти Надежда");
   await expect(page.locator('.pane[data-pane="theme"] .radio')).toHaveText([/Тъмна · бордо/, /Светла/, /Като системата/]);
-  // Персонализиране is saved to settings and goes with Real GPT questions.
+  // Персонализиране is saved to settings.
   await list.locator('.set-row[data-row="personal"]').click();
   await page.fill("#set-nick", "Тести");
   await page.locator('.pane[data-pane="personal"]').getByRole("button", { name: "Запази" }).click();
@@ -320,11 +320,9 @@ test("pages: Проекти, Планирани, Библиотека, Плъг�
   await expect(page.getByTestId("library-page")).toContainText(/Още няма файлове|Всички/);
   await side.getByTestId("side-plugins").click();
   const pl = page.getByTestId("plugins-page");
-  for (const t of ["CRM „Имоти Надежда“", "ChatGPT план (Real GPT)", "Интернет", "Имейл през CRM", "Календар през CRM"]) await expect(pl).toContainText(t);
+  for (const t of ["CRM „Имоти Надежда“", "Интернет", "Имейл през CRM", "Календар през CRM"]) await expect(pl).toContainText(t);
   await expect(pl.locator('[data-plugin="crm"] .status')).toHaveText("Свързано");
-  await pl.locator('[data-plugin="chatgpt"]').getByRole("button", { name: "Свържи" }).click();
-  await expect(page.locator(".modal")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(pl.locator('[data-plugin="chatgpt"]')).toHaveCount(0);
   await shot(page, "shell-desktop-plugins.png");
   await side.getByTestId("side-agents").click();
   await expect(page.getByTestId("agents-page")).toContainText("Вградени умения");

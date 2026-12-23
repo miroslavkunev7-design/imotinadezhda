@@ -16,7 +16,8 @@ const PRICES = Object.freeze({
   "gemini-flash-lite-latest": { in: 0.1, out: 0.4 },
   "gemini-flash-latest": { in: 0.15, out: 0.6 },
   "gemini-2.5-flash-lite": { in: 0.1, out: 0.4 },
-  "gemini-2.5-flash": { in: 0.15, out: 0.6 }
+  "gemini-2.5-flash": { in: 0.15, out: 0.6 },
+  "onyx-7.3": { in: 0, out: 0 } // наш сървър
 });
 
 const DEFAULT = Object.freeze({ in: 1, out: 3 });

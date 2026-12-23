@@ -28,7 +28,9 @@ export function guard(page) {
   };
 }
 
+// „Real GPT“ не се предлага (lib/consts.js REAL_GPT). Тестовете на двигателя му (rg=…) го включват сами с rgui=1.
 export async function open(page, query = "") {
+  if (/(^|&)rg=/.test(query) && !/(^|&)rgui=/.test(query)) query += "&rgui=1";
   await page.goto("/" + (query ? "?" + query : ""));
   await expect(page.locator("#lg-id, .home, .thread").first()).toBeVisible();
 }
@@ -55,7 +57,7 @@ export async function openModelMenu(page) {
   await expect(page.locator(".pop.pop-lvl")).toBeVisible();
 }
 
-// Opens every closed group of the model menu (a connected Real GPT / Real Claude, a family with 2+ models, Тед (n8n)).
+// Opens every closed group of the model menu (Агенти n8n; with rgui=1 also a connected Real GPT / Real Claude).
 export async function expandModelGroups(page) {
   const closed = page.locator('.pop [data-acc] > .acc-h[aria-expanded="false"]');
   while (await closed.count()) await closed.first().click();
@@ -65,7 +67,7 @@ export async function expandModelGroups(page) {
 export async function pickModel(page, name, label = name) {
   await openModelMenu(page);
   const item = page.locator(".pop").getByRole("menuitem", { name: name instanceof RegExp ? name : new RegExp(name) });
-  // 0.2.1: models sit in groups that open in place (Ollama ›, Тед (n8n) ›, Real GPT ›, Real Claude ›)
+  // models sit in groups that open in place (Агенти n8n ›; with rgui=1 Real GPT ›, Real Claude ›)
   if (!(await item.count())) await expandModelGroups(page);
   await item.click();
   await expect(page.locator(".pop.pop-lvl")).toHaveCount(0);

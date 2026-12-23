@@ -205,16 +205,33 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk){
  & .tg-filter{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:45px;border-radius:28px;background:var(--tg-blush);color:var(--tg-wine);border:1px solid #e1cdd4;margin:5px 13px 10px}
  & .tg-filter input{width:100%;min-width:0;background:none;color:var(--tg-ink);text-align:center;border:0;outline:none;font-size:16px}
  & .tg-filter input::placeholder{color:#795e68}
- & .tg-skills .tg-row-text small{white-space:normal;line-height:1.35}
+ & :is(.tg-skills,.tg-models) .tg-row-text small{white-space:normal;line-height:1.35}
  & .tg-hello,& .tg-header .tg-voice,& .nda-c button.tg-pick-model{display:none!important}
  & .nda-c:has(.tg-pick-model):is(:focus-within,:has(textarea:not(:placeholder-shown))){
-   display:grid;grid-template-columns:39px minmax(0,1fr) 39px 39px;grid-template-rows:auto auto;gap:6px;border-radius:26px;
+   display:grid;grid-template-columns:39px minmax(0,max-content) minmax(44px,1fr) 39px 39px;grid-template-rows:auto auto;gap:6px;border-radius:26px;
    & textarea{box-sizing:border-box;grid-column:1/-1;grid-row:1;width:100%;min-height:42px;padding:10px 11px}
    & button.att{grid-row:2;grid-column:1}
    & button.tg-pick-model{grid-row:2;grid-column:2;display:block!important;max-width:100%;width:fit-content;padding:0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:39px;font-size:14px;text-align:left;font-weight:500;cursor:pointer}
-   & button.mic{grid-row:2;grid-column:3}
-   & button.snd{grid-row:2;grid-column:4}
+   & button.nda-lv{grid-row:2;grid-column:3;justify-self:start}
+   &:not(:has(.nda-lv:not([hidden]))) button.tg-pick-model{grid-column:2/4}
+   & button.mic{grid-row:2;grid-column:4}
+   & button.snd{grid-row:2;grid-column:5}
  }
+ /* Нивото на Onyx 7.3: видимата част е малка, а докосването е 44 px. */
+ & .nda-c button.nda-lv{width:auto;min-width:44px;height:44px;margin-block:-3px;border-radius:22px;background:none;font:600 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+ & .nda-c button.nda-lv[hidden]{display:none!important}
+ & .nda-c button.nda-lv span{display:flex;align-items:center;gap:2px;height:32px;padding:0 6px 0 11px;border-radius:16px;background:var(--tg-rose);border:1px solid #e6cdd5}
+ & .nda-c button.nda-lv b{font-weight:600}
+ & .nda-c button.nda-lv svg{width:15px;height:15px}
+ & .nda-c button.nda-lv:is(:hover,[aria-expanded=true]) span{background:#efd6de;border-color:#d29baa}
+ & .nda-lvs{right:10px;bottom:calc(100% - 3px);padding:7px;border-radius:22px;background:var(--tg-card);color:var(--tg-ink);box-shadow:0 0 0 1px var(--tg-line),0 12px 40px #23071366}
+ & .nda-lvs .g{font:500 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--tg-muted)}
+ & .nda-lvs button{font:550 15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;border-radius:14px;color:var(--tg-ink)}
+ & .nda-lvs button small{font-size:13px;color:var(--tg-muted)}
+ & .nda-lvs button svg{color:var(--tg-wine)}
+ & .nda-lvs button:hover{background:var(--tg-blush)}
+ & .nda-lvs button[aria-checked=true]{background:var(--tg-rose)}
+ & .nda-lvs button:focus-visible{outline:2px solid var(--tg-wine)}
  @media(max-width:899px){
    & .tg-header{padding-inline:10px}
    & .tg-header button[data-view="menu"],& .tg-header .tg-voice{border-radius:50%;border:1px solid #fff4;background:#ffffff14}
@@ -424,6 +441,8 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m:is(.u,.a,.bo
   }
   & table {width:100%;border-collapse:separate;border-spacing:0;white-space:normal}
   & :is(td,th) {padding:7px 9px;white-space:normal;text-align:start;vertical-align:top}
+  & .nda-fb {color:var(--msg-muted);font:inherit;font-size:13px;line-height:1.4;margin-top:6px}
+  & .nda-rt button {font-family:inherit;color:#77172d;background:#fff6ed}
   & :is(td:first-child,th,.nda-mc dt) {color:var(--msg-muted);font-weight:700}
   & tr+tr > * {border-top:1px solid #d5eeff2e}
   & .nda-mc {padding:10px}

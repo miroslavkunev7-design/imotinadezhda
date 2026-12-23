@@ -7,6 +7,7 @@
 // - Real GPT with the tools consent: any document type <= 20 MB, <= 10 files and 60 MB per message, stored in MAIN
 //   with ted.files.add (the model reads them with read_document). Without the consent: images and text only (0.1.2).
 import { uid } from "./format.js";
+import { REAL_GPT } from "./consts.js";
 
 export const LIMITS = {
   files: 3, base64: Math.floor(3.8 * 1024 * 1024), inlineChars: 20000, serverText: 8000,
@@ -136,7 +137,7 @@ export async function addFiles(fileList, current, opts) {
     if (!rg) {
       if (item.kind === "video" || item.kind === "other") {
         errors.push(`Файлът „${file.name}“ не се поддържа от Тед (сървър). Приемат се снимки, PDF, Word (.docx), Excel (.xlsx) и текст (.txt, .md, .csv).` +
-          (item.old ? " Старите .doc/.xls запазете като .docx/.xlsx." : " Real GPT приема и други файлове."));
+          (item.old ? " Старите .doc/.xls запазете като .docx/.xlsx." : REAL_GPT ? " Real GPT приема и други файлове." : ""));
         continue;
       }
       if (item.kind === "doc" && item.text == null) { errors.push(`Текстът на „${file.name}“ не можа да се прочете на този компютър.${item.note ? " " + item.note : ""}`); continue; }
@@ -170,7 +171,7 @@ export function engineProblem(engine, list, tools) {
     return null;
   }
   const bad = up.find((f) => f.kind === "video" || f.kind === "other" || f.kind === "lib" || (f.kind === "doc" && f.text == null));
-  if (bad) return `„${bad.name}“ не може да се изпрати към Тед (сървър). Приемат се снимки, PDF, Word, Excel и текст – или изберете Real GPT.`;
+  if (bad) return `„${bad.name}“ не може да се изпрати към Тед (сървър). Приемат се снимки, PDF, Word, Excel и текст.`;
   if (up.filter((f) => f.kind === "image" || f.kind === "pdf").length > LIMITS.files) return `Тед (сървър) приема до ${LIMITS.files} снимки или PDF на съобщение.`;
   if (base64Total(up) > LIMITS.base64) return "Файловете са твърде големи за Тед (сървър) (общо над 3,8 MB).";
   return null;
