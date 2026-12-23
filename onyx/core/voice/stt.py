@@ -252,7 +252,7 @@ class SpeechToText:
         try:
             return normalize_lang(value)
         except LanguageError as exc:
-            raise VoiceError(str(exc)) from exc
+            raise VoiceError("този език за разпознаване не се поддържа") from exc
 
     def _whisper(
         self,

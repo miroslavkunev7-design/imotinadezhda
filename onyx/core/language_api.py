@@ -12,7 +12,9 @@ from pydantic import BaseModel, Field
 from core.config import Settings
 from core.glossary import GlossaryError, TermStore
 from core.jobs import JobRunner, plain_error, public_job
+from core.tools.documents import DocumentError, resolve_inside, workspace_paths
 from core.tools.languages import LANGUAGES, UNKNOWN, LanguageError, detect_language, name_bg
+from core.tools.transcribe import TranscribeError, resolve_recording
 from core.voice.livekit import WorkerWatch, call_readiness, livekit_status
 
 AgentId = str | None
@@ -71,6 +73,30 @@ def build_language_router(
 ) -> APIRouter:
     router = APIRouter(dependencies=[Depends(require_auth)])
 
+    def files_of(agent_id: AgentId) -> Settings:
+        """The folder of this agent. A missing agent is 404, never another agent's files."""
+        own = agent_scope(agent_id)[0]
+        try:
+            return tools.settings_for(own)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail="агентът не е намерен") from exc
+
+    def owned_recording(path: str, agent_id: AgentId) -> None:
+        """The recording must already exist in this agent's folder. Traversal is refused here, before any approval queue."""
+        try:
+            resolve_recording(files_of(agent_id), path)
+        except TranscribeError as exc:
+            raise HTTPException(status_code=400, detail=plain_error(exc)) from exc
+
+    def owned_document(path: str, agent_id: AgentId) -> None:
+        """The document must already exist in this agent's folder."""
+        try:
+            target = resolve_inside(workspace_paths(files_of(agent_id))["root"], path)
+        except DocumentError as exc:
+            raise HTTPException(status_code=400, detail=plain_error(exc)) from exc
+        if not target.is_file():
+            raise HTTPException(status_code=400, detail=f"файлът липсва: {target.name}")
+
     async def run(tool: str, arguments: dict[str, Any], agent_id: AgentId) -> dict[str, Any]:
         """Through the same permissions as in the chat. A refusal is said in plain words."""
         result = await tools.run(tool, {key: value for key, value in arguments.items() if value is not None}, agent_id=agent_scope(agent_id)[0])
@@ -95,6 +121,8 @@ def build_language_router(
     async def translate(body: TranslateRequest) -> dict[str, Any]:
         if bool(body.text and body.text.strip()) == bool(body.path):
             raise HTTPException(status_code=400, detail="дай текст или файл за превод")
+        if body.path:
+            owned_document(body.path, body.agent_id)
         more = {"source_lang": body.source_lang, "context": body.context, "glossary": body.glossary, "background": body.background or None}
         if body.path and body.output == "pdf":
             arguments = {"path": body.path, "target_language": body.target_lang, "with_letterhead": body.with_letterhead, **more}
@@ -103,6 +131,7 @@ def build_language_router(
 
     @router.post("/api/language/transcribe")
     async def transcribe(body: TranscribeRequest) -> dict[str, Any]:
+        owned_recording(body.path, body.agent_id)
         arguments = {"path": body.path, "language": body.language, "background": body.background or None}
         return await run("transcribe_audio", arguments, body.agent_id)
 
