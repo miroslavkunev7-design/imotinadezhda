@@ -2722,3 +2722,210 @@ html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t 
   filter: none !important;
   animation: none !important;
 }
+
+/* v=27chatgpt10 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
+:root,
+html body .nda-win {
+  --nda-lux-ivory: #fdf7ec;
+  --nda-lux-ivory-2: #fbf2e2;
+  --nda-lux-ink: #261612;
+  --nda-lux-muted: #5a4438;
+  --nda-lux-gold: rgba(206, 170, 108, 0.55);
+  --nda-lux-hairline: rgba(188, 152, 96, 0.32);
+  --nda-lux-shadow: 0 18px 48px rgba(42, 18, 12, 0.26);
+  --nda-lux-interior: url("/mobile/crm/assets/co-interior.jpg");
+  --nda-lux-fade-y: linear-gradient(180deg, rgba(253, 247, 236, 0.18) 0%, rgba(253, 247, 236, 0.42) 38%, rgba(253, 247, 236, 0.86) 62%, rgba(253, 247, 236, 0.98) 78%, #fdf7ec 100%);
+  --nda-lux-fade-x: linear-gradient(90deg, rgba(253, 247, 236, 0.90) 0%, rgba(253, 247, 236, 0.48) 42%, rgba(253, 247, 236, 0.10) 100%);
+}
+html body .nda-win .nda-lux-sheet,
+html body .nda-win .nda-plus,
+html body .nda-win .nda-more,
+html body .nda-win .nda-lvs,
+html body .nda-win .nda-modelpop,
+html body .nda-win .nda-card,
+html body .nda-win .ted-panel,
+html body .nda-win .nda-case-pop {
+  background-color: #fdf7ec !important;
+  background-image:
+    var(--nda-lux-fade-y),
+    var(--nda-lux-fade-x),
+    var(--nda-lux-interior) !important;
+  background-position: center, center, right top !important;
+  background-size: 100% 100%, 100% 100%, cover !important;
+  background-repeat: no-repeat !important;
+  color: #261612 !important;
+  border: 1px solid rgba(206, 170, 108, 0.55) !important;
+  box-shadow: 0 18px 48px rgba(42, 18, 12, 0.26) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html body .nda-win.nda-gpt .nda-side,
+html body .nda-win.tg-app .tg-side,
+html body .nda-win.tg-app .nda-side {
+  background-color: #fdf7ec !important;
+  background-image:
+    linear-gradient(180deg, rgba(253, 247, 236, 0.16) 0%, rgba(253, 247, 236, 0.38) 28%, rgba(253, 247, 236, 0.78) 46%, rgba(253, 247, 236, 0.96) 58%, #fdf7ec 72%),
+    linear-gradient(90deg, rgba(253, 247, 236, 0.82) 0%, rgba(253, 247, 236, 0.40) 46%, rgba(253, 247, 236, 0.08) 100%),
+    url("/mobile/crm/assets/co-interior.jpg") !important;
+  background-position: center, center, right top !important;
+  background-size: 100% 100%, 100% 100%, auto 48% !important;
+  background-repeat: no-repeat !important;
+  color: #261612 !important;
+  border-right: 1px solid rgba(206, 170, 108, 0.55) !important;
+  box-shadow: 10px 0 28px rgba(42, 18, 12, 0.18) !important;
+}
+html body .nda-win .nda-plus,
+html body .nda-win.nda-gpt .nda-plus,
+html body .nda-win.nda-gpt .nda-c .nda-plus,
+html body .nda-win .nda-more,
+html body .nda-win .nda-lvs,
+html body .nda-win .nda-modelpop {
+  background-color: #fdf7ec !important;
+  background-image:
+    linear-gradient(180deg, rgba(253, 247, 236, 0.18) 0%, rgba(253, 247, 236, 0.42) 38%, rgba(253, 247, 236, 0.86) 62%, rgba(253, 247, 236, 0.98) 78%, #fdf7ec 100%),
+    linear-gradient(90deg, rgba(253, 247, 236, 0.90) 0%, rgba(253, 247, 236, 0.48) 42%, rgba(253, 247, 236, 0.10) 100%),
+    url("/mobile/crm/assets/co-interior.jpg") !important;
+  background-position: center, center, right top !important;
+  background-size: 100% 100%, 100% 100%, cover !important;
+  background-repeat: no-repeat !important;
+  color: #261612 !important;
+  border: 1px solid rgba(206, 170, 108, 0.55) !important;
+  box-shadow: 0 18px 48px rgba(42, 18, 12, 0.26) !important;
+  overflow-x: hidden !important;
+}
+html body .nda-win .nda-plus::before,
+html body .nda-win .nda-more::before,
+html body .nda-win .nda-lvs::before {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 4px;
+  margin: 2px auto 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c9a45c, #f0d7a4, #c9a45c);
+  box-shadow: 0 1px 0 rgba(255, 253, 248, 0.8);
+  flex: none;
+}
+html body .nda-win .nda-plus input,
+html body .nda-win.nda-gpt .nda-c .nda-plus input {
+  background: rgba(255, 253, 248, 0.78) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+  border: 1px solid rgba(206, 170, 108, 0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+}
+html body .nda-win .nda-plus button,
+html body .nda-win .nda-plus button span,
+html body .nda-win .nda-more button,
+html body .nda-win .nda-more button span,
+html body .nda-win .nda-lvs button,
+html body .nda-win .nda-lvs button .t,
+html body .nda-win .nda-card,
+html body .nda-win .nda-card h3,
+html body .nda-win .nda-card label,
+html body .nda-win .ted-panel,
+html body .nda-win .ted-panel h3 {
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+}
+html body .nda-win .nda-plus button,
+html body .nda-win .nda-more button,
+html body .nda-win .nda-lvs button {
+  font-weight: 700 !important;
+  background: transparent !important;
+}
+html body .nda-win .nda-plus button small,
+html body .nda-win .nda-more button small,
+html body .nda-win .nda-lvs button small,
+html body .nda-win .nda-plus kbd,
+html body .nda-win .nda-card p {
+  color: #5a4438 !important;
+  -webkit-text-fill-color: #5a4438 !important;
+}
+html body .nda-win .nda-plus .nda-kicker,
+html body .nda-win .nda-lvs .g {
+  color: #6b0d28 !important;
+  -webkit-text-fill-color: #6b0d28 !important;
+  border-top: 1px solid rgba(188, 152, 96, 0.32) !important;
+  padding-top: 8px !important;
+  margin-top: 4px !important;
+}
+html body .nda-win .nda-plus button:hover,
+html body .nda-win .nda-plus button.on,
+html body .nda-win .nda-more button:hover,
+html body .nda-win .nda-lvs button:hover,
+html body .nda-win .nda-lvs button[aria-checked="true"] {
+  background: rgba(122, 16, 46, 0.08) !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+}
+html body .nda-win .nda-plus button:hover span,
+html body .nda-win .nda-plus button.on span,
+html body .nda-win .nda-more button:hover span {
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+}
+html body .nda-win .nda-card input,
+html body .nda-win .nda-card select,
+html body .nda-win .nda-card textarea {
+  background: rgba(255, 253, 248, 0.86) !important;
+  color: #261612 !important;
+  border: 1px solid rgba(206, 170, 108, 0.45) !important;
+}
+html body .nda-win .nda-page,
+html body .nda-win .nda-page.nda-sub-ivory,
+html body .nda-win .nda-dot-hub,
+html body .nda-win .nda-bot,
+html body .nda-win .nda-code-page,
+html body .nda-win .nda-proj-page,
+html body .nda-win .nda-agents-page,
+html body .nda-win .nda-setbody,
+html body .nda-win .nda-page [data-plug],
+html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])),
+html body .nda-win.nda-gpt .nda-main:has(.nda-dot-hub),
+html body .nda-win.nda-gpt .nda-main:has(.nda-bot),
+html body .nda-win.nda-gpt .nda-main:has(.nda-agents-page) {
+  background-color: #fdf7ec !important;
+  background-image:
+    linear-gradient(180deg, rgba(253, 247, 236, 0.20) 0%, rgba(253, 247, 236, 0.55) 32%, rgba(253, 247, 236, 0.94) 52%, #fdf7ec 68%),
+    linear-gradient(90deg, rgba(253, 247, 236, 0.88) 0%, rgba(253, 247, 236, 0.42) 48%, rgba(253, 247, 236, 0.12) 100%),
+    url("/mobile/crm/assets/co-interior.jpg") !important;
+  background-position: center, center, right top !important;
+  background-size: 100% 100%, 100% 100%, auto 46% !important;
+  background-repeat: no-repeat !important;
+  color: #261612 !important;
+}
+html body .nda-win .nda-page .nda-setnav {
+  background: transparent !important;
+  border-right: 1px solid rgba(188, 152, 96, 0.32) !important;
+}
+html body .nda-win .nda-dot-row,
+html body .nda-win .nda-bot-card,
+html body .nda-win .nda-chip,
+html body .nda-win .nda-code-grid button,
+html body .nda-win .nda-proj-grid button,
+html body .nda-win .nda-agent-card,
+html body .nda-win .nda-plug-row {
+  background: rgba(255, 253, 248, 0.88) !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+  border: 1px solid rgba(188, 152, 96, 0.32) !important;
+}
+html body .nda-win.nda-gpt .nda-kicker,
+html body .nda-win.tg-app .tg-kicker,
+html body .nda-win.tg-app .tg-group {
+  border-top-color: rgba(188, 152, 96, 0.32) !important;
+}
+html body .nda-win.nda-gpt .nda-side-f {
+  border-top: 1px solid rgba(188, 152, 96, 0.32) !important;
+  background: rgba(255, 250, 240, 0.62) !important;
+}
+html body .nda-win .ted-panel {
+  color: #261612 !important;
+}
+html body .nda-win .ted-panel header {
+  border-bottom: 1px solid rgba(188, 152, 96, 0.32) !important;
+  background: transparent !important;
+}
