@@ -303,7 +303,10 @@ async function ensurePicture(text, ctx, userText, run) {
   const img = r && r.ok && r.result && Array.isArray(r.result.images) && r.result.images[0];
   if (!img || !img.download_url) {
     const why = (r && (r.error || (r.result && r.result.error))) || "";
-    return t.replace(SRV_PIC, "").trim() + (why ? "\n\nБележка: снимката не е направена – " + String(why).slice(0, 200) : "");
+    /* сайтът не можа (лимити/кредити) – остава картинката на сървъра, показана направо в чата, с бележка */
+    const srv = []; t.replace(SRV_PIC, (m, a, u1, u2) => { srv.push(u1 || u2 || (m.startsWith("http") ? m : "")); return m; });
+    const base = t.replace(SRV_PIC, "").replace(/\n{3,}/g, "\n\n").trim();
+    return base + (srv[0] ? "\n\n[Снимка](" + srv[0] + ")" : "") + (why ? "\n\nБележка: по-качествена снимка не е направена – " + String(why).slice(0, 200) : "");
   }
   const clean = t.replace(SRV_PIC, "").replace(/\n{3,}/g, "\n\n").trim();
   const lead = clean && !/^(ето|готово|снимк)/i.test(clean) ? clean : "Ето снимката:";

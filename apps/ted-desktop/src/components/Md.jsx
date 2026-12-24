@@ -57,7 +57,7 @@ function Lightbox({ src, alt, href, onClose }) {
 // One picture of an answer. state: "chip" (not from a tool result: loads only after a click) | "load" | "ok" | "err".
 // Pictures made by Onyx 7.3 on our own server (169.58.15.6 or the site's /f/ links) are ours: shown at once, loaded by the
 // browser itself (no click, no main-process fetch).
-export const OWN_PIC = /^https:\/\/(169\.58\.15\.6|imotinadezhda\.bg|www\.imotinadezhda\.bg|db\.169-58-15-6\.sslip\.io)\/[^\s"'<>]+\.(png|jpe?g|webp|gif)(\?[^\s"'<>]*)?$/i;
+export const OWN_PIC = /^https:\/\/(169\.58\.15\.6|imotinadezhda\.bg|www\.imotinadezhda\.bg|db\.169-58-15-6\.sslip\.io)\/(?:[^\s"'<>]+\.(?:png|jpe?g|webp|gif)(?:\?[^\s"'<>]*)?|api\/v1\/(?:site-media|media)\/[^\s"'<>]+)$/i;
 export const PIC_LINK = /\.(png|jpe?g|webp|gif)(\?[^\s"'<>]*)?$/i;
 function OwnImg({ src, alt, small }) {
   const [zoom, setZoom] = useState(false);
