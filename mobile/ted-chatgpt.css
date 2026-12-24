@@ -3350,7 +3350,11 @@ html body .nda-win .nda-effort-slider {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  outline: none;
+  outline: none !important;
+}
+html body .nda-win .nda-effort-slider:focus-visible .nda-effort-track {
+  outline: 2px solid #7a0f22;
+  outline-offset: 3px;
 }
 html body .nda-win .nda-effort-track {
   position: relative;
