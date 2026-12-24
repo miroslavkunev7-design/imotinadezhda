@@ -1,4 +1,5 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt15";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -127,6 +128,7 @@ function escapeHtml(s) {
 }
 
 export function renderPluginsPage(root, token, win) {
+  if (win) { renderPluginsDirectory(root, token, win); return; }
   root.innerHTML = '<div class="nda-setbody" style="width:100%"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">Плъгини</h2><button type="button" class="nda-addpill" data-add>Добави</button></div>' +
     '<input class="nda-plug-search" type="search" placeholder="Търси плъгини" aria-label="Търси плъгини">' +
     '<div class="nda-tabs2"><button type="button" class="on" data-tab="plugins">Плъгини</button><button type="button" data-tab="skills">Умения</button></div>' +
@@ -275,7 +277,7 @@ export function mountShell(ctx) {
   win._gptCtx = ctx;
   ensureLuxuryFonts();
   ensureViewportFit();
-  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); return; }
+  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); mountHubFromShell(win, ctx); return; }
   win.classList.add("nda-gpt", "nda-gpt-ready");
   if (prefs && prefs.theme === "dark") { win.classList.add("nda-gpt-dark"); document.documentElement.classList.add("nda-gpt-dark"); }
   if (!win.querySelector(".nda-side")) {
@@ -307,7 +309,7 @@ export function mountShell(ctx) {
       const a = b.getAttribute("data-act");
       if (a === "collapse") toggleDrawer(win);
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
-      if (a === "plugins") showPage(win, "plugins", token);
+      if (a === "plugins") showPluginsDirectory(win, token, win._hubCtx);
       if (a === "settings") showPage(win, "settings", token, prefs, savePrefs);
       if (a === "dot") showDotHub(win, token, ctx);
       if (a === "agents") showAgentsPage(win, token, ctx);
@@ -344,6 +346,22 @@ export function mountShell(ctx) {
   unifyShell(win);
   wireMessageChrome(win);
   hideLegacyPills();
+  mountHubFromShell(win, ctx);
+}
+
+function mountHubFromShell(win, ctx) {
+  const token = ctx && ctx.token;
+  mountAppsHub(win, {
+    token,
+    draft: ctx && ctx.draft,
+    openTedTool: ctx && ctx.openTedTool,
+    hidePage,
+    showDot: () => showDotHub(win, token, ctx),
+    showProjects: () => showProjectsPage(win, ctx && ctx.draft),
+    showCode: () => showCodePage(win, ctx && ctx.draft),
+    showSettings: () => showPage(win, "settings", token, ctx && ctx.prefs, ctx && ctx.savePrefs),
+    showSite: () => openSiteMode(win, ctx && ctx.draft)
+  });
 }
 
 function notifyPref() {
@@ -574,8 +592,10 @@ function wireComposer(win, ctx) {
 function hidePage(win) {
   const page = win.querySelector(".nda-page");
   if (page) page.hidden = true;
+  win.classList.remove("nda-hub-open");
   syncSubpage(win);
   paintHome(win);
+  if (win._hubCtx) mountAppsHub(win, win._hubCtx);
 }
 
 function fillDraft(win, draft, text) {
@@ -632,10 +652,7 @@ function showPage(win, kind, token, prefs, savePrefs) {
   page.classList.remove("nda-dot-page");
   page.classList.add("nda-sub-ivory");
   if (kind === "plugins") {
-    page.innerHTML = '<div class="nda-setnav"><header class="nda-sub-top">' + backBtnHtml() + '</header></div><div data-plug style="flex:1;overflow:auto"></div>';
-    page.querySelector("[data-back]").onclick = () => { hidePage(win); };
-    renderPluginsPage(page.querySelector("[data-plug]"), token, win);
-    syncSubpage(win);
+    showPluginsDirectory(win, token, win._hubCtx);
     return;
   }
   const sections = [["profile", "Профил"], ["general", "Общи"], ["look", "Външен вид"], ["voice", "Глас"], ["personal", "Персонализация"], ["plugins", "Плъгини"], ["vault", "Пароли (Сейф)"], ["computer", "Облачен компютър"]];
