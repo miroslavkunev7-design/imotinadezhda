@@ -101,10 +101,10 @@
     ".nda-c .mic.rec{background:radial-gradient(circle at 35% 30%,#e0425f,#a3112f 60%,#6b0a1c);color:#fff;border-color:#ffd27a;animation:ndaRec 1.2s ease-in-out infinite}" +
     "@keyframes ndaRec{0%,100%{box-shadow:0 0 0 0 rgba(224,66,95,.55),0 0 12px rgba(255,190,120,.6)}50%{box-shadow:0 0 0 9px rgba(224,66,95,0),0 0 18px rgba(255,190,120,.9)}}" +
     ".nda-c textarea.rec{color:#a3112f;font-weight:700}" +
-    /* нивото на Onyx 7.3: бутон в полето и списък с четирите нива над него */
+    /* усилие на мислене: бутон в полето и плъзгач с шест нива над него */
     ".nda-c .nda-lv{width:auto;min-width:max-content;height:44px;display:flex;align-items:center;gap:6px;padding:0 8px 0 8px;border-radius:22px;border-color:#edc47a;background:linear-gradient(180deg,rgba(255,250,240,.96),rgba(246,232,206,.94));color:#4a081b;font:700 15px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;white-space:nowrap;overflow:visible;flex:none}.nda-c .nda-lv[hidden]{display:none}.nda-c .nda-lv > span{display:flex;align-items:center;gap:3px;color:#4a081b;font-weight:700}.nda-c .nda-lv img.nda-lv-face{width:22px;height:22px;min-width:22px;flex:0 0 22px;object-fit:contain;background:transparent;border:none}.nda-c .nda-lv b{color:#4a081b;font-weight:700}.nda-c .nda-lv svg{width:15px;height:15px}.nda-c .nda-lv .nda-lv-face,.nda-lvs .nda-lv-face{flex:none}" +
-    ".nda-lvs{position:absolute;right:12px;bottom:calc(100% - 2px);z-index:9;box-sizing:border-box;width:min(300px,calc(100% - 24px));padding:7px;border-radius:20px;background:#fffaf3;color:#3a0c12;box-shadow:0 0 0 1.5px rgba(227,178,94,.9),0 14px 34px -8px rgba(60,6,18,.5);text-align:left}.nda-lvs .g{padding:7px 11px 5px;font:700 12.5px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#7d5a2c}" +
-    ".nda-lvs button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0;padding:7px 11px;border:0;border-radius:14px;background:none;color:inherit;text-align:left;cursor:pointer;font:700 15.5px/1.25 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}.nda-lvs button .t{flex:1;min-width:0}.nda-lvs button small{display:block;margin-top:2px;font-weight:400;font-size:13.5px;color:#6b4a40}.nda-lvs button svg{flex:none;width:20px;height:20px;visibility:hidden}.nda-lvs button[aria-checked=true]{background:#fbeadb}.nda-lvs button[aria-checked=true] svg{visibility:visible}.nda-lvs button:hover{background:#fdf1e4}.nda-lvs button:focus-visible,.nda-c .nda-lv:focus-visible{outline:2px solid #7a0f22;outline-offset:-2px}" +
+    ".nda-lvs{position:absolute;right:8px;bottom:calc(100% - 2px);z-index:9;box-sizing:border-box;width:min(372px,calc(100vw - 16px));max-width:calc(100% - 12px);padding:10px 10px 12px;border-radius:20px;background:#fdf7ec;color:#3a0c12;box-shadow:0 0 0 1.5px rgba(227,178,94,.9),0 14px 34px -8px rgba(60,6,18,.5);text-align:left;overflow-x:hidden}.nda-lvs .g{padding:4px 6px 8px;font:700 12.5px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#7d5a2c}" +
+    ".nda-lvs .nda-effort-lab{display:block;width:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;text-align:center;cursor:pointer;font:700 10px/1.15 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}.nda-lvs button:focus-visible,.nda-c .nda-lv:focus-visible,.nda-effort-slider:focus-visible{outline:2px solid #7a0f22;outline-offset:2px}" +
     ".nda-dl{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:7px 13px;margin:3px 0;border-radius:14px;font-weight:700;color:#5e0a1a;text-decoration:none;background:linear-gradient(180deg,#fffefb,#fbeee0);box-shadow:0 0 0 1.5px rgba(227,178,94,.85),inset 0 1px 0 #fff,0 4px 10px -4px rgba(94,10,26,.25),0 0 12px rgba(255,214,150,.55);word-break:break-all;transition:transform .2s,box-shadow .2s}.nda-dl:hover{transform:translateY(-1px);box-shadow:0 0 0 1.5px #f6d68c,inset 0 1px 0 #fff,0 6px 14px -4px rgba(94,10,26,.3),0 0 18px rgba(255,214,150,.9)}.nda-say{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:6px 0 0 6px;float:right;border-radius:50%;border:1.5px solid #e3b25e;background:radial-gradient(circle at 35% 28%,#c42a4a,#7a0f22 58%,#4a0613);color:#fff3dc;cursor:pointer;padding:0;box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 0 10px rgba(255,190,120,.6)}" +
     ".nda-img{display:block;max-width:100%;max-height:260px;margin:8px 0 2px;border-radius:16px;border:1.5px solid #edc47a;box-shadow:0 8px 18px -10px rgba(94,10,26,.5),0 0 14px rgba(255,214,150,.55);object-fit:cover}.nda-say svg{width:16px;height:16px}.nda-say.on{background:linear-gradient(150deg,#fff0aa,#f3a518);color:#640319;animation:ndaRec 1.2s ease-in-out infinite}.nda-say.ld{opacity:.6}" +
     ".ted-audio{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:10px 12px;border-radius:14px;background:#16181d;border:1px solid #2a2e36;color:#e8eaed}.ted-audio audio{width:100%;height:36px}.ted-audio .ted-audio-dl{align-self:flex-start;color:#c9d1d9;background:#0d0e11;box-shadow:0 0 0 1px #2a2e36}" +
@@ -300,8 +300,16 @@
   }
   /* history: [{role:'user'|'assistant', text, files?}] -> {ok,text,actions,staff} */
   /* ---- настройки на чата (пазят се за този брокер в браузъра) ---- */
-  var PREF_KEY = "nd-ted-prefs", DEFP = { voice: "male", autoSpeak: "voice", style: "calm", model: "", n8nModel: "", onyxEffort: "basic", theme: "light", big: false, enterSend: true, showActions: true, dictAuto: true, keepHist: true };
+  var PREF_KEY = "nd-ted-prefs", DEFP = { voice: "male", autoSpeak: "voice", style: "calm", model: "", n8nModel: "", onyxEffort: "light", theme: "light", big: false, enterSend: true, showActions: true, dictAuto: true, keepHist: true };
   var prefs = (function () { try { return Object.assign({}, DEFP, JSON.parse(localStorage.getItem(PREF_KEY) || "{}")); } catch (e) { return Object.assign({}, DEFP); } })();
+  if (!prefs.effort6) {
+    var oldEffort = String(prefs.onyxEffort || "");
+    if (prefs.modelBadge === "obsidian") prefs.onyxEffort = "ultra";
+    else prefs.onyxEffort = ({ basic: "light", pro: "medium", ultra: "high", ultracode: "xhigh", light: "light", medium: "medium", high: "high", xhigh: "xhigh", max: "max" })[oldEffort] || "light";
+    if (prefs.onyxEffort === "ultra") prefs.modelBadge = "obsidian";
+    prefs.effort6 = true;
+    try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {}
+  }
   try { var oldM = localStorage.getItem("nd-ted-model"); if (oldM && !prefs.model) prefs.model = oldM; } catch (e) {}
   /* еднократно: в чата се избират само нашият Onyx и агентите от n8n. Старият избран модел отпада и отговаря Onyx (с една бележка под
      първия отговор); който е избрал агент от n8n, остава на него */
@@ -334,9 +342,12 @@
   var OLD_MODEL_NOTE = "Избраният преди модел вече не се предлага – отговори " + ONYX_NAME + ".";
   /* записан избор на Onyx: по код или по име, и с пояснение в скоби, каквото името имаше преди */
   function isOnyx(id) { return /^onyx[ -]7\.3(\s*\([^)]*\))?$/i.test(String(id || "").trim()); }
-  /* силата на Onyx 7.3 – четири нива; изборът се помни (prefs.onyxEffort) и тръгва със съобщението като "effort". Агентите в n8n нямат нива. */
-  var LEVELS = [["basic", "Basic", "бързи отговори"], ["pro", "Pro", "за всеки ден"], ["ultra", "Ultra", "дълбок анализ и проверка"], ["ultracode", "UltraCode", "код, проверен преди да го видиш"]];
-  var LEVEL_FACE = { basic: "dot-01-fox.webp", pro: "dot-04-wolf.webp", ultra: "dot-05-dragon.webp", ultracode: "dot-02-owl.webp", obsidian: "dot-03-panther.webp" };
+  /* усилие на мислене: шест Codex нива light/medium/high/xhigh/max/ultra; старите basic/pro/ultracode/obsidian остават псевдоними */
+  var LEVELS = [["light", "Light", "Бързи отговори и леки задачи"], ["medium", "Medium", "Балансирано мислене за всеки ден"], ["high", "High", "Дълбок анализ и многостъпкови задачи"], ["xhigh", "Extra High", "Много дълбоко мислене и проверка на код"], ["max", "Max", "Максимална дълбочина за един агент"]];
+  var EFFORT_STOPS = LEVELS.concat([["ultra", "Ultra", "Obsidian 7.1 · върхова паралелна мощност"]]);
+  var EFFORT_ALIAS = { light: "light", basic: "light", medium: "medium", pro: "medium", high: "high", xhigh: "xhigh", ultracode: "xhigh", max: "max", ultra: "ultra", obsidian: "ultra" };
+  var LEVEL_FACE = { light: "dot-01-fox.webp", basic: "dot-01-fox.webp", medium: "dot-04-wolf.webp", pro: "dot-04-wolf.webp", high: "dot-05-dragon.webp", xhigh: "dot-02-owl.webp", ultracode: "dot-02-owl.webp", max: "dot-10-lion.webp", ultra: "dot-03-panther.webp", obsidian: "dot-03-panther.webp" };
+  function canonEffort(id) { return EFFORT_ALIAS[String(id || "")] || "light"; }
   function levelFace(id) { return "/mobile/avatars/dot/" + (LEVEL_FACE[id] || LEVEL_FACE.basic) + "?v=ice3d"; }
   function faceHtml(id, size) {
     var s = size || 28;
@@ -345,42 +356,59 @@
   function pillFaceHtml(id) {
     return '<img class="nda-mascot nda-lv-face" src="' + levelFace(id) + '" alt="" width="22" height="22">';
   }
-  function levelOf(id) { return LEVELS.filter(function (l) { return l[0] === id; })[0] || LEVELS[0]; }
-  function level() { return levelOf(prefs.onyxEffort)[0]; }
-  function levelName() { return levelOf(prefs.onyxEffort)[1]; }
-  function modelBadge() { return prefs.modelBadge === "obsidian" ? "obsidian" : "onyx"; }
+  function levelOf(id) { var c = canonEffort(id); return EFFORT_STOPS.filter(function (l) { return l[0] === c; })[0] || LEVELS[0]; }
+  function level() { return modelBadge() === "obsidian" ? "ultra" : canonEffort(prefs.onyxEffort); }
+  function levelName() { return levelOf(level())[1]; }
+  function apiEffort() { return level(); }
+  function effortSlow() { return /^(high|xhigh|max|ultra)$/.test(level()); }
+  function effortIndex() {
+    var id = level(), i;
+    for (i = 0; i < EFFORT_STOPS.length; i++) if (EFFORT_STOPS[i][0] === id) return i;
+    return 0;
+  }
+  function effortStop(i) { return EFFORT_STOPS[Math.max(0, Math.min(5, i | 0))] || LEVELS[0]; }
+  function modelBadge() { return prefs.modelBadge === "obsidian" || canonEffort(prefs.onyxEffort) === "ultra" ? "obsidian" : "onyx"; }
   function setLevel(id) {
-    if (id === "obsidian") { prefs.modelBadge = "obsidian"; savePrefs(); [].forEach.call(document.querySelectorAll(".nda-lv"), paintLevel); return; }
-    prefs.modelBadge = "onyx";
-    prefs.onyxEffort = levelOf(id)[0]; savePrefs();
-    [].forEach.call(document.querySelectorAll(".nda-lv"), paintLevel);
+    var c = canonEffort(id);
+    prefs.onyxEffort = c;
+    prefs.modelBadge = c === "ultra" ? "obsidian" : "onyx";
+    savePrefs();
+    [].forEach.call(document.querySelectorAll(".nda-lv"), paintLevel); paintOpenEffort();
   }
   function paintLevel(b) {
     var chip = b.querySelector("b");
     var face = b.querySelector(".nda-lv-face");
-    var obsidian = modelBadge() === "obsidian" && !isN8n();
+    var ultra = modelBadge() === "obsidian" && !isN8n();
+    var purple = !isN8n() && (ultra || level() === "max");
+    b.classList.add("nda-lv-btn");
+    b.classList.toggle("nda-lv-purple", purple);
+    b.classList.toggle("nda-lv-ultra", ultra);
     if (!face) {
-      b.insertAdjacentHTML("afterbegin", pillFaceHtml(obsidian ? "obsidian" : level()));
+      b.insertAdjacentHTML("afterbegin", pillFaceHtml(level()));
     } else if (face.tagName === "IMG") {
-      face.src = levelFace(obsidian ? "obsidian" : level());
+      face.src = levelFace(level());
     } else {
       var img = face.querySelector("img");
-      if (img) img.src = levelFace(obsidian ? "obsidian" : level());
+      if (img) img.src = levelFace(level());
     }
-    if (chip) chip.textContent = isN8n() ? n8nModelName() : (obsidian ? "Obsidian 7.1" : ONYX_NAME + " · " + levelName());
-    b.title = obsidian ? "Obsidian 7.1" : "Ниво на " + ONYX_NAME + ": " + levelName(); b.setAttribute("aria-label", b.title);
+    if (chip) chip.textContent = isN8n() ? n8nModelName() : (ultra ? "Obsidian 7.1 · Ultra" : ONYX_NAME + " · " + levelName());
+    b.title = ultra ? "Obsidian 7.1 · Ultra" : "Усилие на " + ONYX_NAME + ": " + levelName(); b.setAttribute("aria-label", b.title);
   }
   function closeLevels(focus) {
     var l = document.querySelector(".nda-lvs"), b = document.querySelector('.nda-lv[aria-expanded="true"]');
     if (l) l.remove(); if (b) { b.setAttribute("aria-expanded", "false"); if (focus) b.focus({ preventScroll: true }); }
+  }
+  function paintOpenEffort() {
+    var l = document.querySelector(".nda-lvs");
+    if (l && l._paintEffort) l._paintEffort(effortIndex(), true);
   }
   /* c – редът на полето (.nda-c); show=false скрива бутона: при агент от n8n няма нива */
   function levelButton(c, show) {
     if (!c) return;
     var b = c.querySelector(".nda-lv");
     if (!b) {
-      b = document.createElement("button"); b.type = "button"; b.className = "nda-lv"; b.innerHTML = "<span><b></b>" + I.chev + "</span>";
-      b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+      b = document.createElement("button"); b.type = "button"; b.className = "nda-lv nda-lv-btn"; b.innerHTML = "<span><b></b>" + I.chev + "</span>";
+      b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-expanded", "false");
       /* натискането не мести фокуса: иначе полето се преподрежда под пръста и докосването се губи */
       b.onmousedown = function (e) { e.preventDefault(); };
       b.onclick = function (e) { e.stopPropagation(); if (b.getAttribute("aria-expanded") === "true") closeLevels(); else openLevels(b, c, !e.detail); };
@@ -389,27 +417,92 @@
     if (b.hidden === !show && b.title) return;
     b.hidden = !show; paintLevel(b); if (!show) closeLevels();
   }
-  function openLevels(b, c, keys) {
-    closeLevels(); var now = level(), l = document.createElement("div");
-    l.className = "nda-lvs nda-lux-sheet"; l.setAttribute("role", "menu"); l.setAttribute("aria-label", "Ниво на " + ONYX_NAME);
-    var badge = modelBadge();
-    l.innerHTML = '<div class="g">Ниво на ' + ONYX_NAME + "</div>" + LEVELS.map(function (x) {
-      return '<button type="button" role="menuitemradio" aria-checked="' + (badge !== "obsidian" && x[0] === now) + '" data-lv="' + x[0] + '">' + faceHtml(x[0], 32) + '<span class="t">' + x[1] + "<small>" + x[2] + "</small></span>" + I.ok + "</button>";
-    }).join("") + '<button type="button" role="menuitemradio" aria-checked="' + (badge === "obsidian") + '" data-lv="obsidian">' + faceHtml("obsidian", 32) + '<span class="t">Obsidian 7.1<small>дълбок модел с ледена пантера</small></span>' + I.ok + "</button>";
-    l.onmousedown = function (e) { e.preventDefault(); };
-    l.onclick = function (e) { var t = e.target.closest("[data-lv]"); if (t) { setLevel(t.getAttribute("data-lv")); closeLevels(l.contains(document.activeElement)); } };
-    l.onkeydown = function (e) {
-      var all = [].slice.call(l.querySelectorAll("[data-lv]")), i = all.indexOf(document.activeElement), k = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (k) { e.preventDefault(); all[(i + k + all.length) % all.length].focus(); }
-    };
-    c.parentNode.appendChild(l); b.setAttribute("aria-expanded", "true");
-    if (keys) l.querySelector('[aria-checked="true"]').focus({ preventScroll: true });
+  function effortFromClientX(track, clientX) {
+    var r = track.getBoundingClientRect();
+    var t = r.width ? (clientX - r.left) / r.width : 0;
+    return Math.max(0, Math.min(5, t * 5));
   }
-  document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".nda-lvs")) closeLevels(); });
+  function paintEffortPop(l, value, snap) {
+    var nearest = Math.round(Math.max(0, Math.min(5, value)));
+    var stop = effortStop(nearest), pct = (Math.max(0, Math.min(5, value)) / 5) * 100;
+    var slider = l.querySelector(".nda-effort-slider"), fill = l.querySelector(".nda-effort-fill"), thumb = l.querySelector(".nda-effort-thumb");
+    var name = l.querySelector(".nda-effort-name"), desc = l.querySelector(".nda-effort-desc"), face = l.querySelector(".nda-effort-preview .nda-mascot");
+    var head = l.querySelector(".nda-effort-head");
+    l.setAttribute("data-effort", String(nearest));
+    l.classList.toggle("nda-effort-purple", nearest >= 4);
+    l.classList.toggle("nda-effort-ultra", nearest === 5);
+    l.classList.toggle("nda-effort-snap", !!snap);
+    if (head) head.textContent = nearest === 5 ? "Усилие на мислене · Obsidian 7.1" : "Усилие на мислене · " + ONYX_NAME;
+    if (name) name.textContent = stop[1];
+    if (desc) desc.textContent = stop[2];
+    if (face) face.src = levelFace(stop[0]);
+    if (slider) { slider.setAttribute("aria-valuenow", String(nearest)); slider.setAttribute("aria-valuetext", stop[1]); }
+    if (fill) fill.style.width = pct + "%";
+    if (thumb) thumb.style.left = pct + "%";
+    [].forEach.call(l.querySelectorAll(".nda-effort-lab"), function (lab, i) {
+      lab.classList.toggle("on", i === nearest);
+      lab.setAttribute("aria-current", i === nearest ? "true" : "false");
+    });
+    [].forEach.call(l.querySelectorAll(".nda-effort-dot"), function (dot, i) { dot.classList.toggle("on", i <= nearest); });
+  }
+  function applyEffortIndex(i, snap) {
+    var stop = effortStop(i);
+    setLevel(stop[0]);
+    var l = document.querySelector(".nda-lvs");
+    if (l) paintEffortPop(l, effortIndex(), snap !== false);
+  }
+  function openLevels(b, c, keys) {
+    closeLevels(); var l = document.createElement("div"), start = effortIndex();
+    l.className = "nda-lvs nda-lux-sheet nda-effort-pop"; l.setAttribute("role", "dialog"); l.setAttribute("aria-label", "Усилие на мислене");
+    l.innerHTML = '<div class="g nda-effort-head">Усилие на мислене · ' + ONYX_NAME + "</div>" +
+      '<div class="nda-effort-preview">' + faceHtml(effortStop(start)[0], 36) + '<div class="nda-effort-copy"><b class="nda-effort-name"></b><small class="nda-effort-desc"></small></div></div>' +
+      '<div class="nda-effort-slider" role="slider" aria-valuemin="0" aria-valuemax="5" aria-valuenow="' + start + '" tabindex="0" aria-label="Усилие на мислене">' +
+      '<div class="nda-effort-track"><div class="nda-effort-fill"></div><div class="nda-effort-dots">' + EFFORT_STOPS.map(function () { return '<i class="nda-effort-dot"></i>'; }).join("") + '</div><div class="nda-effort-thumb"></div></div>' +
+      '<div class="nda-effort-labels">' + EFFORT_STOPS.map(function (x, i) { return '<button type="button" class="nda-effort-lab" data-stop="' + i + '" data-lv="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></div>";
+    l._paintEffort = function (value, snap) { paintEffortPop(l, value, snap); };
+    var slider = l.querySelector(".nda-effort-slider"), track = l.querySelector(".nda-effort-track"), drag = null;
+    function liveTo(clientX) {
+      var v = effortFromClientX(track, clientX), n = Math.round(v);
+      paintEffortPop(l, v, false);
+      if (effortStop(n)[0] !== level()) applyEffortIndex(n, false);
+      else paintEffortPop(l, v, false);
+    }
+    slider.addEventListener("pointerdown", function (e) {
+      if (e.button && e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      drag = e.pointerId; l.classList.add("nda-effort-drag");
+      try { slider.setPointerCapture(e.pointerId); } catch (x) {}
+      liveTo(e.clientX); slider.focus({ preventScroll: true });
+    });
+    slider.addEventListener("pointermove", function (e) {
+      if (drag !== e.pointerId) return;
+      e.preventDefault(); liveTo(e.clientX);
+    });
+    function endDrag(e) {
+      if (drag == null || (e && e.pointerId !== drag)) return;
+      drag = null; l.classList.remove("nda-effort-drag");
+      applyEffortIndex(Math.round(effortFromClientX(track, e && e.clientX != null ? e.clientX : track.getBoundingClientRect().left + (effortIndex() / 5) * track.getBoundingClientRect().width)), true);
+    }
+    slider.addEventListener("pointerup", endDrag);
+    slider.addEventListener("pointercancel", endDrag);
+    l.onclick = function (e) {
+      var lab = e.target.closest("[data-stop]");
+      if (lab) { e.preventDefault(); applyEffortIndex(+lab.getAttribute("data-stop"), true); }
+    };
+    slider.addEventListener("keydown", function (e) {
+      var k = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 1, ArrowDown: -1 }[e.key];
+      if (!k) return;
+      e.preventDefault(); applyEffortIndex(effortIndex() + k, true);
+    });
+    c.parentNode.appendChild(l); b.setAttribute("aria-expanded", "true");
+    paintEffortPop(l, start, true);
+    if (keys) slider.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", function (e) { if (!e.target.closest || (!e.target.closest(".nda-lvs") && !e.target.closest(".nda-lv"))) closeLevels(); });
   window.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.querySelector(".nda-lvs")) { e.stopImmediatePropagation(); closeLevels(true); } }, true);
-  /* честно за чакането: Ultra и UltraCode мислят с минути; на Basic и Pro се казва едва когато отговорът се забави */
+  /* честно за чакането: High, Extra High, Max и Ultra мислят с минути; на Light и Medium се казва едва когато отговорът се забави */
   function waitNote(w) {
-    var slow = /^ultra/.test(level());
+    var slow = effortSlow();
     if (slow) w.textContent = "Мисля на ниво " + levelName() + " – може да отнеме до 8 минути";
     else setTimeout(function () { if (w.isConnected && w.classList.contains("wait")) w.textContent = "Още мисля – понякога отнема няколко минути"; }, 30000);
   }
@@ -452,7 +545,7 @@
       var viaN = isN8n(), own = curModel();
       html += '<div class="nda-sec"><h4>Модел</h4><p>Активен: <b>' + esc(viaN ? "n8n · " + n8nModelName() : own.name) + "</b>. Всички модели работят с едни и същи инструменти – клиенти, имоти, огледи, имейли, документи и преводи. Изборът се помни и се сменя и от името на модела в чата.</p>" +
         '<button type="button" class="nda-opt' + (viaN ? "" : " on") + '" data-m="' + ONYX_ID + '"><i></i><span class="d">' + esc(own.name) + "<small>" + esc(onyxOff || own.note) + "</small></span><em>Onyx</em></button></div>" +
-        (viaN ? "" : '<div class="nda-sec"><h4>Ниво на ' + ONYX_NAME + "</h4>" + LEVELS.map(function (x) { return '<button type="button" class="nda-opt' + (level() === x[0] ? " on" : "") + '" data-lv="' + x[0] + '"><i></i><span class="d">' + x[1] + "<small>" + x[2] + "</small></span></button>"; }).join("") + "</div>") +
+        (viaN ? "" : '<div class="nda-sec"><h4>Усилие на мислене · ' + ONYX_NAME + "</h4>" + EFFORT_STOPS.map(function (x) { return '<button type="button" class="nda-opt' + (level() === x[0] ? " on" : "") + '" data-lv="' + x[0] + '"><i></i><span class="d">' + x[1] + "<small>" + x[2] + "</small></span></button>"; }).join("") + "</div>") +
         '<div class="nda-sec"><h4>Агенти n8n</h4>' +
         N8N_MODELS.map(function (m) { return '<button type="button" class="nda-opt' + (viaN && n8nModelId() === m[0] ? " on" : "") + '" data-n8nm="' + m[0] + '"><i></i><span class="d">' + esc(m[1]) + "<small>" + esc(m[2]) + "</small></span><em>" + (/^groq/.test(m[0]) ? "Groq" : m[0] === "gemini" ? "Google" : m[0] === "gpt" ? "OpenAI" : "Anthropic") + "</em></button>"; }).join("") + "</div>";
     } else if (setTab === "chat") {
@@ -802,11 +895,11 @@
   }
   function askSiteJson(history, extra) {
     extra = extra || {};
-    var waitMs = /^ultra/.test(level()) ? 480000 : 180000, started = Date.now(), jobId = "", turn = "";
+    var waitMs = effortSlow() ? 480000 : 180000, started = Date.now(), jobId = "", turn = "";
     function headers(tok) { var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok; return h; }
     function post(tok, body) { return fetch("/api/assistant", { method: "POST", headers: headers(tok), body: JSON.stringify(body), signal: extra.signal }); }
     function read(r) { return r.json().catch(function () { return { ok: false, code: "onyx_offline", error: ONYX_NAME + " не отговори (HTTP " + r.status + "). Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; }).then(function (j) { if (j && typeof j === "object") j._http = r.status; return j; }); }
-    function chatBody() { return { messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : level(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }; }
+    function chatBody() { return { messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : apiEffort(), level: isN8n() ? undefined : apiEffort(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }; }
     function cancelJob() {
       if (!jobId) return;
       var id = jobId; jobId = "";
@@ -871,7 +964,7 @@
     return token().then(function (tok) {
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
       extra._headers = h;
-      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : level(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : apiEffort(), level: isN8n() ? undefined : apiEffort(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
     }).then(function (r) { return r.json().catch(function () { return { ok: false, fallback: true }; }); })
       .then(function (j) {
         if (!j || j.fallback || !j.taskId) return null;
@@ -2469,7 +2562,7 @@
         var LATE = "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново.";
         function releaseRequest(){deskBusy=false;cancelDesk=null;if(desk)desk.changed();}
         cancelDesk=function(){if(settled)return;if(runTaskId)runtimeControl(runTaskId,"stop").catch(function(){});ctrl.abort();fail("Заявката е прекъсната.");};
-        var killer = setTimeout(function () { ctrl.abort(); fail(LATE); }, isN8n() ? 299000 : (/^ultra/.test(level()) ? 480000 : 180000));
+        var killer = setTimeout(function () { ctrl.abort(); fail(LATE); }, isN8n() ? 299000 : (effortSlow() ? 480000 : 180000));
         function fail(msg, transcript, j) {
           if (settled) return; settled = true; clearTimeout(killer); releaseRequest();
           if (transcript) ub.innerHTML = "🎤 „" + esc(transcript) + "“";
@@ -2667,7 +2760,7 @@
   }
   function openTedTool(mode,url,goal) {
     if (!staffCtx) return;
-    return import("/mobile/ted-habits.js?v=27chatgpt12").then(function(m){
+    return import("/mobile/ted-habits.js?v=27chatgpt13").then(function(m){
       return m.openHabits({token:token,mode:mode,url:url||"",goal:goal||"",desk:()=>desk});
     }).catch(function(){window.alert("Панелът не се зареди. Обнови страницата и опитай отново.");});
   }
@@ -2929,7 +3022,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt12"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt13"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
@@ -3003,7 +3096,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt12").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt13").then(function (gpt) {
       gpt.mountShell({ win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
       gpt.unifyShell(win);
@@ -3011,11 +3104,11 @@
     }).catch(function () { return null; });
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt12";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt13";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt12"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt12";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt13"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt13";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,

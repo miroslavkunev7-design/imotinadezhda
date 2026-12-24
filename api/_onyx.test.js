@@ -167,28 +167,29 @@ test("chat: a choice saved under an earlier name of the model opens the same mod
   for (const id of ["onyx-7.30", "onyx-8", "n8n:onyx-7.3", ""]) assert.strictEqual(ONYX.same(id), false, id);
 });
 
-test("effort: one of four values reaches Onyx, anything else is pro; every level waits up to the ceiling and all fit in 300 s", async () => {
-  assert.deepStrictEqual(Object.keys(ONYX.LEVELS), ["basic", "pro", "ultra", "ultracode"]);
+test("effort: one of six Codex values reaches Onyx, aliases stay compatible, anything else is medium; every level waits up to the ceiling and all fit in 300 s", async () => {
+  assert.deepStrictEqual(Object.keys(ONYX.LEVELS), ["light", "medium", "high", "xhigh", "max", "ultra"]);
   const most = {};
-  for (const [sent, got] of [["basic", "basic"], ["pro", "pro"], ["ultra", "ultra"], ["ultracode", "ultracode"], [undefined, "pro"], ["max", "pro"], ["Ultra", "pro"], ["__proto__", "pro"], ["constructor", "pro"], [{ a: 1 }, "pro"], [["ultra"], "pro"], [7, "pro"]]) {
+  for (const [sent, got] of [["light", "light"], ["basic", "light"], ["medium", "medium"], ["pro", "medium"], ["high", "high"], ["xhigh", "xhigh"], ["ultracode", "xhigh"], ["max", "max"], ["ultra", "ultra"], ["obsidian", "ultra"], [undefined, "medium"], ["Ultra", "medium"], ["__proto__", "medium"], ["constructor", "medium"], [{ a: 1 }, "medium"], [["ultra"], "medium"], [7, "medium"]]) {
     start(does(crm("clients.search", { query: "Иван" })), says("Готово."));
     assert.strictEqual((await chat("намери Иван", { body: { effort: sent } })).body.ok, true);
     assert.deepStrictEqual(toOnyx().map((c) => c.body.effort), [got, got], "изпратено: " + JSON.stringify(sent)); /* и след инструмент */
+    assert.deepStrictEqual(toOnyx().map((c) => c.body.level), [got, got], "level: " + JSON.stringify(sent));
     const ms = toOnyx()[0].body.deadline_ms; assert.ok(ms <= ONYX.LEVELS[got].stepMs && ms > ONYX.LEVELS[got].stepMs - 5000, got + " " + ms); most[got] = ms;
   }
-  /* на процесор и Basic чете правилата с минути: всички нива чакат до тавана, по-кратко чакане няма */
+  /* на процесор и Light чете правилата с минути: всички нива чакат до тавана, по-кратко чакане няма */
   for (const id of Object.keys(ONYX.LEVELS)) assert.ok(most[id] > 260000 && most[id] <= 268000, id + " " + most[id]);
-  const max = require("../vercel.json").functions["api/assistant.js"].maxDuration * 1000;
-  for (const [id, l] of Object.entries(ONYX.LEVELS)) assert.ok(l.stepMs <= l.totalMs && l.totalMs <= max - 25000 && l.answerMs < l.totalMs && l.stepMs <= 290000, id);
+  const ceiling = require("../vercel.json").functions["api/assistant.js"].maxDuration * 1000;
+  for (const [id, l] of Object.entries(ONYX.LEVELS)) assert.ok(l.stepMs <= l.totalMs && l.totalMs <= ceiling - 25000 && l.answerMs < l.totalMs && l.stepMs <= 290000, id);
 });
 
-test("effort: a slow deep answer points to Pro; the private chat uses the level; an n8n agent gets none", async () => {
+test("effort: a slow deep answer points to Medium; the private chat uses the level; an n8n agent gets none", async () => {
   const slow = () => refuse(504, "timeout");
-  start(slow); assert.match((await chat("анализ", { body: { effort: "ultra" } })).body.error, /не отговори навреме\. Опитайте на ниво Pro или изберете агент от групата „Агенти n8n“\.$/);
-  start(slow); assert.match((await chat("анализ", { body: { effort: "pro" } })).body.error, /не отговори навреме\. Опитайте с по-кратка задача/);
+  start(slow); assert.match((await chat("анализ", { body: { effort: "ultra" } })).body.error, /не отговори навреме\. Опитайте на ниво Medium или изберете агент от групата „Агенти n8n“\.$/);
+  start(slow); assert.match((await chat("анализ", { body: { effort: "medium" } })).body.error, /не отговори навреме\. Опитайте с по-кратка задача/);
   start(says("Ето.")); await ask({ action: "private_chat", effort: "ultra", messages: [{ role: "user", text: "Обясни ми нещо" }] });
-  assert.strictEqual(toOnyx()[0].body.effort, "ultra");
-  start(slow); assert.match((await ask({ action: "private_chat", effort: "ultracode", messages: [{ role: "user", text: "Обясни ми нещо" }] })).body.error, /Опитайте на ниво Pro/);
+  assert.strictEqual(toOnyx()[0].body.effort, "ultra"); assert.strictEqual(toOnyx()[0].body.level, "ultra");
+  start(slow); assert.match((await ask({ action: "private_chat", effort: "xhigh", messages: [{ role: "user", text: "Обясни ми нещо" }] })).body.error, /Опитайте на ниво Medium/);
   start(); n8n = (b) => { assert.ok(!("effort" in b)); return json({ output: "От агента" }); };
   assert.strictEqual((await chat("Здравей", { body: { model: "n8n:groq", effort: "ultra" } })).body.text, "От агента"); assert.strictEqual(toOnyx().length, 0);
 });
@@ -590,17 +591,18 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
-  assert.match(css, /v=27chatgpt12/); assert.match(css, /ndaIceFloat3d/); assert.match(css, /#fbf6ec/); assert.match(css, /object-fit: contain/); assert.match(css, /#5a4438/); assert.match(css, /#6b0d28/); assert.match(css, /#FFFDF8/); assert.match(css, /#5e0b22/); assert.match(css, /#d4b072/); assert.match(css, /rgba\(38, 16, 26, 0\.62\)/); assert.match(css, /#fffdf7/); assert.match(css, /#faf3e4/); assert.match(css, /#261612/); assert.match(css, /Playfair Display/); assert.match(css, /linear-gradient\(135deg, #8c1233, #5c0920\)/);
+  assert.match(css, /v=27chatgpt13/); assert.match(css, /ndaIceFloat3d/); assert.match(css, /#fbf6ec/); assert.match(css, /object-fit: contain/); assert.match(css, /#5a4438/); assert.match(css, /#6b0d28/); assert.match(css, /#FFFDF8/); assert.match(css, /#5e0b22/); assert.match(css, /#d4b072/); assert.match(css, /rgba\(38, 16, 26, 0\.62\)/); assert.match(css, /#fffdf7/); assert.match(css, /#faf3e4/); assert.match(css, /#261612/); assert.match(css, /Playfair Display/); assert.match(css, /linear-gradient\(135deg, #8c1233, #5c0920\)/);
   assert.match(css, /img\.nda-lv-face/); assert.match(css, /flex: 0 0 22px/); assert.match(css, /nda-subpage .nda-h .nda-t b/);
   assert.match(css, /nda-lux-sheet/); assert.match(css, /luxury-interior-hd\.webp\?v=hd1/); assert.doesNotMatch(css, /co-interior\.jpg/); assert.match(css, /#fdf7ec/); assert.match(css, /rgba\(206, 170, 108, 0\.55\)/); assert.match(css, /rgba\(255, 253, 248, 0\.78\)/); assert.match(css, /rgba\(253, 247, 236, 0\.12\)/); assert.doesNotMatch(css, /nda-lux-sheet[\s\S]{0,400}filter:\s*blur/);
   assert.match(css, /nda-side-scroll \{[\s\S]{0,180}overflow-x: hidden !important/); assert.match(css, /nda-side-scroll > \.nda-nav \{[\s\S]{0,160}calc\(100% - 16px\)/); assert.match(css, /mask-image: linear-gradient\(180deg, #000 0%, #000 45%, transparent 100%\)/); assert.match(css, /-webkit-mask-image: linear-gradient\(180deg, #000 0%, #000 45%, transparent 100%\)/);
   const ash = fs.readFileSync(path.join(__dirname, "..", "mobile/ash.js"), "utf8");
   const gpt = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.mjs"), "utf8");
   assert.match(ash, /\?v=ice3d/); assert.match(gpt, /\?v=ice3d/); assert.match(ash, /pillFaceHtml/);
+  assert.match(ash, /aria-valuemax="5"/); assert.match(ash, /\["light", "Light"/); assert.match(ash, /\["ultra", "Ultra"/); assert.match(ash, /ONYX_NAME \+ " · "/); assert.match(ash, /Obsidian 7\.1 · Ultra/); assert.match(css, /nda-effort-slider/); assert.match(css, /#7c3aed/); assert.match(css, /#5b21b6/);
   const two = render([{ type: "graphic_card", id: "two-tone", theme: { bg: "#5c1022", surface: "#ffffff", text: "#ffffff" }, sections: [{ type: "header", title: "План", subtitle: "Етапи" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
   assert.match(two, /--gc-bg-text:#ffffff/); assert.match(two, /--gc-surface-text:#111827/);
 });

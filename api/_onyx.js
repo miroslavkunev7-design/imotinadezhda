@@ -4,7 +4,7 @@
 //   POST {ONYX_API_URL}/api/v1/chat/completions  – един отговор или избор на инструмент, без поточно предаване
 //   POST {ONYX_API_URL}/api/v1/chat/jobs         – същата заявка, връща веднага {id}; GET/DELETE /chat/jobs/{id}
 //   POST {ONYX_API_URL}/api/v1/files/text        – текстът от снимка или PDF, прочетен на нашия сървър
-// Силата на отговора („effort“) е Basic, Pro, Ultra или UltraCode – избира я човекът в чата, а LEVELS казва колко се чака.
+// Силата на отговора („effort“ / „level“) е Light, Medium, High, Extra High, Max или Ultra – избира я човекът в чата, а LEVELS казва колко се чака. Старите basic/pro/ultracode/obsidian остават псевдоними.
 // Ключът ONYX_API_TOKEN стои само във Vercel. Не влиза в отговори, грешки и логове.
 // Един опит: при отказ никога не се преминава мълчаливо към друг модел и нищо не се повтаря.
 "use strict";
@@ -23,15 +23,19 @@ const RESULT = 6000;
    Всички нива чакат до този таван: на процесор първото четене на правилата и инструментите (около 3 700 токена)
    отнема минути и при по-къс срок никога не завършва, затова и не остава готово за следващия въпрос. */
 const LEVELS = {
-  basic: { totalMs: 270000, stepMs: 268000, answerMs: 60000 },
-  pro: { totalMs: 270000, stepMs: 268000, answerMs: 90000 },
-  ultra: { totalMs: 270000, stepMs: 268000, answerMs: 140000 },
-  ultracode: { totalMs: 270000, stepMs: 268000, answerMs: 140000 }
+  light: { totalMs: 270000, stepMs: 268000, answerMs: 60000 },
+  medium: { totalMs: 270000, stepMs: 268000, answerMs: 90000 },
+  high: { totalMs: 270000, stepMs: 268000, answerMs: 140000 },
+  xhigh: { totalMs: 270000, stepMs: 268000, answerMs: 140000 },
+  max: { totalMs: 270000, stepMs: 268000, answerMs: 140000 },
+  ultra: { totalMs: 270000, stepMs: 268000, answerMs: 140000 }
 };
-const EFFORT = "pro";
-/* точно една от четирите стойности; всичко друго е „pro“ */
-const effortOf = (v) => typeof v === "string" && Object.hasOwn(LEVELS, v) ? v : EFFORT;
+const EFFORT = "medium";
+const EFFORT_ALIAS = { light: "light", basic: "light", medium: "medium", pro: "medium", high: "high", xhigh: "xhigh", ultracode: "xhigh", max: "max", ultra: "ultra", obsidian: "ultra" };
+/* шест Codex нива; старите имена се нормализират, всичко друго е „medium“ */
+const effortOf = (v) => typeof v === "string" && Object.hasOwn(EFFORT_ALIAS, v) ? EFFORT_ALIAS[v] : EFFORT;
 const limits = (v) => LEVELS[effortOf(v)];
+const effortSlow = (v) => /^(high|xhigh|max|ultra)$/.test(effortOf(v));
 /* записан избор на Onyx: по код или по име, и с пояснение в скоби, каквото името имаше преди */
 const same = (id) => /^onyx[ -]7\.3(\s*\([^)]*\))?$/i.test(String(id || "").trim());
 
@@ -77,9 +81,9 @@ function failure(e, o) {
   if (done.length || unsure.length) {
     text += (done.length ? " Преди това вече е изпълнено: " + done.join(", ") + "." : "") + (unsure.length ? " Не е ясно дали е изпълнено: " + unsure.join(", ") + "." : "") + " Проверете в CRM, преди да опитате отново.";
   } else {
-    const slow = code === "timeout" && /^ultra/.test(effortOf(x.effort));
+    const slow = code === "timeout" && effortSlow(x.effort);
     const n8n = x.n8n ? "изберете " + (x.before ? "друг " : "") + "агент от групата „Агенти n8n“" : "";
-    const next = [slow ? "Опитайте на ниво Pro" : TRY[code], n8n].filter(Boolean).join(" или ");
+    const next = [slow ? "Опитайте на ниво Medium" : TRY[code], n8n].filter(Boolean).join(" или ");
     if (next) text = ONE.test(code) ? text.replace(/\.$/, " – ") + next[0].toLowerCase() + next.slice(1) + "." : text + " " + next[0].toUpperCase() + next.slice(1) + ".";
   }
   return { status: PUBLIC[code] || 503, body: { ok: false, code: "onyx_" + (PUBLIC[code] ? code : "offline"), error: text, actions: x.actions || [] } };
@@ -106,7 +110,7 @@ async function call(path, body, type, timeoutMs) {
 }
 function completionBody(o) {
   const effort = effortOf(o.effort), ms = Math.max(1000, Math.round(o.timeoutMs || limits(effort).stepMs)), agent = String(process.env.ONYX_DEFAULT_AGENT_ID || "").trim();
-  const body = { model: ID, effort, messages: o.messages, temperature: o.temperature, max_tokens: o.maxTokens || ANSWER, stream: false, deadline_ms: Math.max(1000, Math.round(ms - 2000)) };
+  const body = { model: ID, effort, level: effort, messages: o.messages, temperature: o.temperature, max_tokens: o.maxTokens || ANSWER, stream: false, deadline_ms: Math.max(1000, Math.round(ms - 2000)) };
   if (o.tools && o.tools.length) { body.tools = o.tools; body.tool_choice = "auto"; }
   if (agent) body.agent_id = agent;
   return body;
@@ -404,5 +408,5 @@ async function chat(opts) {
   return null;
 }
 
-module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, siteChat, audioFiles, isAudio, livekitUrl };
+module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, siteChat, audioFiles, isAudio, livekitUrl };
 module.exports._test = { deps, base };
