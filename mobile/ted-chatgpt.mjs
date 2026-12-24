@@ -177,6 +177,12 @@ export function unifyShell(win) {
   homes.slice(1).forEach((el) => el.remove());
   const greetings = [...win.querySelectorAll(".nda-greet")];
   greetings.slice(1).forEach((el) => el.remove());
+  if (foot && !foot.querySelector(".nda-disclaimer")) {
+    const note = document.createElement("p");
+    note.className = "nda-disclaimer";
+    note.textContent = "DeepShark може да греши. Проверявайте важното.";
+    foot.appendChild(note);
+  }
   document.documentElement.classList.toggle("nda-gpt-open", !win.hidden);
   document.documentElement.style.overflow = win.hidden ? "" : "hidden";
   document.documentElement.style.overflowX = "hidden";
@@ -187,17 +193,31 @@ export function unifyShell(win) {
   } finally { win._unifying = false; }
 }
 
+function ensureLuxuryFonts() {
+  if (document.querySelector("link[data-gpt-serif]")) return;
+  const pre1 = document.createElement("link");
+  pre1.rel = "preconnect"; pre1.href = "https://fonts.googleapis.com";
+  const pre2 = document.createElement("link");
+  pre2.rel = "preconnect"; pre2.href = "https://fonts.gstatic.com"; pre2.crossOrigin = "anonymous";
+  const font = document.createElement("link");
+  font.rel = "stylesheet";
+  font.setAttribute("data-gpt-serif", "1");
+  font.href = "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap";
+  document.head.append(pre1, pre2, font);
+}
+
 export function mountShell(ctx) {
   const { win, token, prefs, savePrefs, closeChat, openDotCall, pickChat, openTedTool, draft } = ctx;
   if (!win) return;
   win._gptCtx = ctx;
+  ensureLuxuryFonts();
   if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); return; }
   win.classList.add("nda-gpt", "nda-gpt-ready");
   if (prefs && prefs.theme === "dark") { win.classList.add("nda-gpt-dark"); document.documentElement.classList.add("nda-gpt-dark"); }
   if (!win.querySelector(".nda-side")) {
     const side = document.createElement("aside");
     side.className = "nda-side";
-    side.innerHTML = '<div class="nda-side-h"><b class="nda-word nda-glass-text">DeepShark</b><button type="button" class="nda-ico" data-act="search" aria-label="Търсене">⌕</button><button type="button" class="nda-ico" data-act="collapse" aria-label="Прибери менюто">⇤</button></div>' +
+    side.innerHTML = '<div class="nda-side-h"><b class="nda-word">DeepShark</b><button type="button" class="nda-ico" data-act="search" aria-label="Търсене">⌕</button><button type="button" class="nda-ico" data-act="collapse" aria-label="Прибери менюто">' + (innerWidth <= 768 ? "✕" : "⇤") + "</button></div>" +
       '<div class="nda-side-scroll"><button type="button" class="nda-nav" data-act="new"><span>✨ Нов чат</span></button>' +
       '<button type="button" class="nda-nav" data-act="dot"><span>🐾 Dot</span></button>' +
       '<button type="button" class="nda-nav" data-act="agents"><span>🤖 Агенти</span></button>' +
@@ -432,7 +452,7 @@ function paintHome(win) {
   if (!home) {
     home = document.createElement("div");
     home.className = "nda-home";
-    home.innerHTML = '<h1 class="nda-greet nda-glass-text">Откъде да започнем?</h1><div class="nda-tips"></div>';
+    home.innerHTML = '<p class="nda-hello">Здравей отново, Миро ✨</p><h1 class="nda-greet nda-glass-text">Откъде да започнем?</h1><div class="nda-tips"></div>';
     const tips = home.querySelector(".nda-tips");
     [["📊 Интерактивна план-карта", "/graphic-card Направи план за оглед"], ["🖥️ Облачен компютър", "Отвори облачния компютър"], ["⚖️ Правна проверка на имот", "Направи правна проверка на имот"], ["🌐 Сайт и обяви", "Отвори imotinadezhda.bg и помогни със сайта и обявите"], ["💻 Кодекс", "Отвори режим Кодекс: Basic · Pro · Ultra · UltraCode"]].forEach(([label, q]) => {
       const b = document.createElement("button");
@@ -445,7 +465,9 @@ function paintHome(win) {
     if (foot) main.insertBefore(home, list || foot); else main.appendChild(home);
   }
   const onlyIntro = list && ![...list.querySelectorAll(".nda-m.u")].length && [...list.querySelectorAll(".nda-m.a")].every((m) => /С какво да помогна|Здравейте! Аз съм/.test(m.textContent || ""));
-  const showHome = empty || onlyIntro;
+  const page = win.querySelector(".nda-page");
+  const pageOpen = !!(page && !page.hidden);
+  const showHome = (empty || onlyIntro) && !pageOpen;
   home.hidden = !showHome;
   if (list) list.hidden = !!showHome;
 }
@@ -486,6 +508,7 @@ function wireComposer(win, ctx) {
 function hidePage(win) {
   const page = win.querySelector(".nda-page");
   if (page) page.hidden = true;
+  paintHome(win);
 }
 
 function fillDraft(win, draft, text) {
@@ -511,7 +534,7 @@ function showCodePage(win, draft) {
   page.innerHTML = '<div class="nda-code-page"><button type="button" class="nda-nav" data-back>← Назад към чата</button><h2 class="nda-glass-text">💻 Кодекс</h2><p>Избери coding preset: Basic · Pro · Ultra · UltraCode</p><div class="nda-code-grid">' +
     presets.map((p) => '<button type="button" data-preset="' + p[0] + '"><span>' + p[0] + "</span><small>" + p[1] + "</small></button>").join("") +
     "</div></div>";
-  page.querySelector("[data-back]").onclick = () => { page.hidden = true; };
+  page.querySelector("[data-back]").onclick = () => { hidePage(win); };
   page.querySelectorAll("[data-preset]").forEach((b) => {
     b.onclick = () => fillDraft(win, draft, "Кодекс · " + b.getAttribute("data-preset") + ": ");
   });
@@ -528,7 +551,7 @@ function showProjectsPage(win, draft) {
   page.innerHTML = '<div class="nda-proj-page"><button type="button" class="nda-nav" data-back>← Назад към чата</button><h2 class="nda-glass-text">📁 Проекти</h2><div class="nda-proj-grid">' +
     items.map((p, i) => '<button type="button" data-proj="' + i + '"><span>' + p[0] + "</span><small>" + p[1] + "</small></button>").join("") +
     "</div></div>";
-  page.querySelector("[data-back]").onclick = () => { page.hidden = true; };
+  page.querySelector("[data-back]").onclick = () => { hidePage(win); };
   page.querySelectorAll("[data-proj]").forEach((b) => {
     b.onclick = () => fillDraft(win, draft, items[+b.getAttribute("data-proj")][2]);
   });
@@ -540,7 +563,7 @@ function showPage(win, kind, token, prefs, savePrefs) {
   page.hidden = false;
   if (kind === "plugins") {
     page.innerHTML = '<div class="nda-setnav"><button type="button" class="nda-nav" data-back>← Назад към чата</button></div><div data-plug style="flex:1;overflow:auto"></div>';
-    page.querySelector("[data-back]").onclick = () => { page.hidden = true; };
+    page.querySelector("[data-back]").onclick = () => { hidePage(win); };
     renderPluginsPage(page.querySelector("[data-plug]"), token, win);
     return;
   }
@@ -548,7 +571,7 @@ function showPage(win, kind, token, prefs, savePrefs) {
   page.innerHTML = '<nav class="nda-setnav"><button type="button" class="nda-nav" data-back>← Назад към чата</button><input class="nda-plug-search" placeholder="Търси">' +
     sections.map((s) => '<button type="button" class="nda-nav" data-sec="' + s[0] + '"><span>' + s[1] + "</span></button>").join("") +
     '</nav><div class="nda-setbody" data-body></div>';
-  page.querySelector("[data-back]").onclick = () => { page.hidden = true; };
+  page.querySelector("[data-back]").onclick = () => { hidePage(win); };
   const body = page.querySelector("[data-body]");
   function show(id) {
     page.classList.add("nda-set-open");
@@ -805,6 +828,8 @@ function pageRoot(win) {
   if (!page) { page = document.createElement("div"); page.className = "nda-page"; win.appendChild(page); }
   page.hidden = false;
   page.classList.add("nda-dot-page");
+  const home = win.querySelector(".nda-home");
+  if (home) home.hidden = true;
   return page;
 }
 
