@@ -102,7 +102,7 @@
     "@keyframes ndaRec{0%,100%{box-shadow:0 0 0 0 rgba(224,66,95,.55),0 0 12px rgba(255,190,120,.6)}50%{box-shadow:0 0 0 9px rgba(224,66,95,0),0 0 18px rgba(255,190,120,.9)}}" +
     ".nda-c textarea.rec{color:#a3112f;font-weight:700}" +
     /* нивото на Onyx 7.3: бутон в полето и списък с четирите нива над него */
-    ".nda-c .nda-lv{width:auto;min-width:44px;height:44px;display:flex;align-items:center;gap:3px;padding:0 8px 0 13px;border-radius:22px;border-color:#edc47a;background:linear-gradient(180deg,#fffefb,#fbeee0);color:#7a0f22;font:700 15px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;white-space:nowrap}.nda-c .nda-lv[hidden]{display:none}.nda-c .nda-lv span{display:flex;align-items:center;gap:3px}.nda-c .nda-lv svg{width:15px;height:15px}" +
+    ".nda-c .nda-lv{width:auto;min-width:max-content;height:44px;display:flex;align-items:center;gap:3px;padding:0 8px 0 13px;border-radius:22px;border-color:#edc47a;background:linear-gradient(180deg,rgba(255,250,240,.96),rgba(246,232,206,.94));color:#4a081b;font:700 15px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;white-space:nowrap;overflow:visible;flex:none}.nda-c .nda-lv[hidden]{display:none}.nda-c .nda-lv span{display:flex;align-items:center;gap:3px;color:#4a081b;font-weight:700}.nda-c .nda-lv b{color:#4a081b;font-weight:700}.nda-c .nda-lv svg{width:15px;height:15px}" +
     ".nda-lvs{position:absolute;right:12px;bottom:calc(100% - 2px);z-index:9;box-sizing:border-box;width:min(300px,calc(100% - 24px));padding:7px;border-radius:20px;background:#fffaf3;color:#3a0c12;box-shadow:0 0 0 1.5px rgba(227,178,94,.9),0 14px 34px -8px rgba(60,6,18,.5);text-align:left}.nda-lvs .g{padding:7px 11px 5px;font:700 12.5px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#7d5a2c}" +
     ".nda-lvs button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0;padding:7px 11px;border:0;border-radius:14px;background:none;color:inherit;text-align:left;cursor:pointer;font:700 15.5px/1.25 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}.nda-lvs button .t{flex:1;min-width:0}.nda-lvs button small{display:block;margin-top:2px;font-weight:400;font-size:13.5px;color:#6b4a40}.nda-lvs button svg{flex:none;width:20px;height:20px;visibility:hidden}.nda-lvs button[aria-checked=true]{background:#fbeadb}.nda-lvs button[aria-checked=true] svg{visibility:visible}.nda-lvs button:hover{background:#fdf1e4}.nda-lvs button:focus-visible,.nda-c .nda-lv:focus-visible{outline:2px solid #7a0f22;outline-offset:-2px}" +
     ".nda-dl{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:7px 13px;margin:3px 0;border-radius:14px;font-weight:700;color:#5e0a1a;text-decoration:none;background:linear-gradient(180deg,#fffefb,#fbeee0);box-shadow:0 0 0 1.5px rgba(227,178,94,.85),inset 0 1px 0 #fff,0 4px 10px -4px rgba(94,10,26,.25),0 0 12px rgba(255,214,150,.55);word-break:break-all;transition:transform .2s,box-shadow .2s}.nda-dl:hover{transform:translateY(-1px);box-shadow:0 0 0 1.5px #f6d68c,inset 0 1px 0 #fff,0 6px 14px -4px rgba(94,10,26,.3),0 0 18px rgba(255,214,150,.9)}.nda-say{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:6px 0 0 6px;float:right;border-radius:50%;border:1.5px solid #e3b25e;background:radial-gradient(circle at 35% 28%,#c42a4a,#7a0f22 58%,#4a0613);color:#fff3dc;cursor:pointer;padding:0;box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 0 10px rgba(255,190,120,.6)}" +
@@ -116,7 +116,7 @@
     ".nda-dot .st{min-height:22px;color:#cbd5e1;text-align:center;max-width:320px}.nda-dot .row{display:flex;gap:14px;align-items:center}" +
     ".nda-dot button{min-width:92px;height:48px;border:0;border-radius:24px;padding:0 18px;font:700 15px inherit;cursor:pointer}" +
     ".nda-dot .mute{background:#1f2937;color:#e5e7eb;box-shadow:0 0 0 1px #374151}.nda-dot .end{background:#dc2626;color:#fff}" +
-    "@media(max-width:430px){.nda-dot .orb{width:148px;height:148px}.nda-c{gap:6px;padding:8px 8px 12px}.nda-c button{width:40px;height:40px}}" +
+    "@media(max-width:430px){.nda-dot .orb{width:148px;height:148px}.nda-c{gap:6px;padding:8px 8px 12px}.nda-c button:not(.nda-lv){width:40px;height:40px}.nda-c .nda-lv{width:auto;min-width:max-content;max-width:none;flex:none;overflow:visible;white-space:nowrap}}" +
     /* преглед на файл в самия прозорец (снимка, PDF, Word/Excel) – без нова страница */
     ".nda-view{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;background:linear-gradient(165deg,rgba(255,251,247,.97),rgba(251,236,224,.96));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}" +
     ".nda-view .vh{display:flex;align-items:center;gap:8px;padding:12px 12px 10px;background:radial-gradient(120% 170% at 100% 0%,rgba(255,214,150,.3),rgba(255,214,150,0) 48%),radial-gradient(90% 130% at 0% 100%,rgba(30,0,8,.42),rgba(30,0,8,0) 62%),linear-gradient(125deg,#b0233f 0%,#7a0f22 40%,#5e0a1a 70%,#42061a 100%);color:#fff3e2;border-bottom:1.5px solid #e3b25e;box-shadow:0 4px 14px rgba(60,0,12,.35)}" +
@@ -1037,7 +1037,7 @@
   function inboxUnread() { try { return +sessionStorage.getItem(INBOX_UNREAD) || 0; } catch (e) { return 0; } }
   function inboxBadge(n) {
     try { if (n) sessionStorage.setItem(INBOX_UNREAD, String(n)); else sessionStorage.removeItem(INBOX_UNREAD); } catch (e) {}
-    /* бутонът на Тед: кръглият долу вдясно, а на компютър – „Тед“ в лявата лента на CRM */
+    /* бутонът на DeepShark: кръглият долу вдясно, а на компютър – „DeepShark“ в лявата лента на CRM */
     [fab, document.querySelector("#ndside .sb-ted")].forEach(function (el) {
       if (!el) return;
       var b = el.querySelector(".n");
@@ -2906,7 +2906,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt4"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt5"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
@@ -2980,7 +2980,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt4").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt5").then(function (gpt) {
       gpt.mountShell({ win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
       gpt.unifyShell(win);
@@ -2988,11 +2988,11 @@
     }).catch(function () { return null; });
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt4";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt5";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt4"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt4";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt5"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt5";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,

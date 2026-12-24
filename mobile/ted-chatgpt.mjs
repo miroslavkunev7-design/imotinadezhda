@@ -575,11 +575,12 @@ export function attachPlusMenu(win, token, pickChat) {
   const foot = win.querySelector(".nda-foot");
   if (!foot) return;
   let plusAt = 0;
+  let pointerToggleAt = 0;
   const openPlus = async (e) => {
     const att = e.target.closest && e.target.closest(".att");
     if (!att) return;
     const now = Date.now();
-    if (now - plusAt < 450) { e.preventDefault(); e.stopPropagation(); return; }
+    if (e.type === "click" && now - pointerToggleAt < 450) { e.preventDefault(); e.stopPropagation(); return; }
     plusAt = now;
     e.preventDefault(); e.stopPropagation();
     let menu = win.querySelector(".nda-plus");
@@ -625,7 +626,8 @@ export function attachPlusMenu(win, token, pickChat) {
   foot.addEventListener("pointerup", (e) => {
     if (!attPress) return;
     attPress = false;
-    const fake = { target: foot.querySelector(".att") || e.target, preventDefault() { e.preventDefault(); }, stopPropagation() { e.stopPropagation(); } };
+    pointerToggleAt = Date.now();
+    const fake = { type: "pointerup", target: foot.querySelector(".att") || e.target, preventDefault() { e.preventDefault(); }, stopPropagation() { e.stopPropagation(); } };
     openPlus(fake);
   }, true);
   foot.addEventListener("click", (e) => {

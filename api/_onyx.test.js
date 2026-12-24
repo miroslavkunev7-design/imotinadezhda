@@ -590,7 +590,11 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
+  assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
+  const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
+  assert.match(css, /v=27chatgpt5/); assert.match(css, /backdrop-filter: blur\(24px\) saturate\(165%\)/); assert.match(css, /#4a081b/); assert.match(css, /rgba\(96, 14, 39, 0\.58\)/); assert.match(css, /rgba\(92, 13, 37, 0\.96\)/);
   const two = render([{ type: "graphic_card", id: "two-tone", theme: { bg: "#5c1022", surface: "#ffffff", text: "#ffffff" }, sections: [{ type: "header", title: "План", subtitle: "Етапи" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
   assert.match(two, /--gc-bg-text:#ffffff/); assert.match(two, /--gc-surface-text:#111827/);
 });
