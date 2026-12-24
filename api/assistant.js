@@ -396,7 +396,7 @@ module.exports = async (req, res) => {
     try {
       const turn = require("./_ted-private.js");
       const result = await turn({
-        token, tenantId:tenant.tenantId, userId:tenant.user.id, model:b.model, effort:b.effort,
+        token, tenantId:tenant.tenantId, userId:tenant.user.id, model:b.model, effort:ONYX.effortOf(b.effort || b.level),
         messages:b.privateMessages, day:today(), dot:b.action === "dot_chat",
         style:stylePrompt(b.personalization, b.action === "dot_chat")
       });
@@ -1257,7 +1257,7 @@ module.exports = async (req, res) => {
   }
   /* Onyx 7.3: един опит. При отказ – ясно съобщение, без мълчаливо преминаване към друг модел и без повторение на действия */
   const T_END = T0 + 285000; /* лимитът на функцията е 300 s (vercel.json, максимумът на проекта) */
-  const effort = ONYX.effortOf(b.effort), lim = ONYX.limits(effort); /* нивото от чата: basic, pro, ultra, ultracode; всичко друго е pro */
+  const effort = ONYX.effortOf(b.effort || b.level), lim = ONYX.limits(effort); /* нивото от чата: light, medium, high, xhigh, max, ultra; старите basic/pro/ultracode/obsidian се нормализират */
   ctx.until = T_END - Math.max(60000, lim.answerMs - 30000); /* инструментите спират навреме, за да остане място за отговора */
   const model = LLM.chatPick(N8N.isN8n(b.model) ? "" : String(b.model || ""));
   try {
@@ -1267,7 +1267,7 @@ module.exports = async (req, res) => {
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style, mem, files: read.block });
     const asked = { role: "user", text: question, files: ONYX.audioFiles(lastUser && lastUser.files) };
     if (asyncOnyx) {
-      const loop = ONYX.beginChat({ system: PROMPT.SYSTEM, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, effort, budgetMs: /^ultra/.test(effort) ? 480000 : 180000 });
+      const loop = ONYX.beginChat({ system: PROMPT.SYSTEM, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, effort, budgetMs: ONYX.effortSlow(effort) ? 480000 : 180000 });
       const turn = ONYX.chatTurn(loop, false);
       const jobId = await ONYX.jobStart({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: loop.budgetMs });
       loop.conv.forEach((m) => { if (m && m.files) delete m.files; });

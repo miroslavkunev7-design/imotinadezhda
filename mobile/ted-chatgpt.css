@@ -2723,7 +2723,7 @@ html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t 
   animation: none !important;
 }
 
-/* v=27chatgpt12 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
+/* v=27chatgpt13 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
 :root,
 html body .nda-win {
   --nda-lux-ivory: #fdf7ec;
@@ -2948,7 +2948,7 @@ html body .nda-win .nda-opt-title {
   font-weight: 700 !important;
 }
 
-/* v=27chatgpt12 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
+/* v=27chatgpt13 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
 html body .nda-win .nda-lux-sheet,
 html body .nda-win .nda-plus,
 html body .nda-win .nda-more,
@@ -3173,7 +3173,7 @@ html body .nda-win .nda-bot {
   }
 }
 
-/* v=27chatgpt12 — silky HD interior fade, no sidebar horizontal scrollbar */
+/* v=27chatgpt13 — silky HD interior fade, no sidebar horizontal scrollbar */
 html body .nda-win.nda-gpt .nda-side-scroll {
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -3292,4 +3292,250 @@ html body .nda-win .nda-more::before,
 html body .nda-win .nda-lvs::before {
   position: relative;
   z-index: 2;
+}
+
+/* v=27chatgpt13 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
+html body .nda-win .nda-lvs.nda-effort-pop {
+  width: min(372px, calc(100vw - 16px)) !important;
+  max-width: calc(100% - 12px) !important;
+  padding: 8px 10px 12px !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win .nda-lvs .nda-effort-head {
+  border-top: 0 !important;
+  margin-top: 0 !important;
+  padding: 2px 4px 8px !important;
+  font: 700 12.5px/1.2 "Roboto Condensed", "Roboto Condensed Local", Arial, sans-serif !important;
+  letter-spacing: 0.01em;
+}
+html body .nda-win .nda-effort-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 2px 12px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: rgba(255, 253, 248, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(206, 170, 108, 0.38);
+}
+html body .nda-win .nda-effort-preview .nda-mascot-wrap {
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px;
+}
+html body .nda-win .nda-effort-copy {
+  min-width: 0;
+  flex: 1;
+}
+html body .nda-win .nda-effort-name {
+  display: block;
+  font: 800 16px/1.15 "Roboto Condensed", "Roboto Condensed Local", Arial, sans-serif;
+  color: #261612;
+}
+html body .nda-win .nda-effort-desc {
+  display: block;
+  margin-top: 2px;
+  font: 500 12.5px/1.3 "Roboto Condensed", "Roboto Condensed Local", Arial, sans-serif;
+  color: #5a4438;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html body .nda-win .nda-effort-slider {
+  display: block;
+  width: 100%;
+  padding: 4px 2px 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none !important;
+}
+html body .nda-win .nda-effort-slider:focus-visible .nda-effort-track {
+  outline: 2px solid #7a0f22;
+  outline-offset: 3px;
+}
+html body .nda-win .nda-effort-track {
+  position: relative;
+  height: 28px;
+  margin: 0 8px;
+  border-radius: 999px;
+  background: rgba(214, 186, 132, 0.38);
+  box-shadow: inset 0 1px 2px rgba(90, 52, 24, 0.12);
+}
+html body .nda-win .nda-effort-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c8a05a, #d9b978);
+  box-shadow: 0 0 10px rgba(200, 160, 90, 0.35);
+}
+html body .nda-win .nda-effort-dots {
+  position: absolute;
+  inset: 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  pointer-events: none;
+}
+html body .nda-win .nda-effort-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.92);
+  box-shadow: 0 0 0 1px rgba(168, 124, 62, 0.45);
+}
+html body .nda-win .nda-effort-dot.on {
+  background: #fff8ea;
+}
+html body .nda-win .nda-effort-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #fff8e8, #e8c98a 55%, #c8a05a);
+  box-shadow: 0 0 0 2px #fffdf8, 0 0 12px rgba(200, 160, 90, 0.7), 0 4px 10px rgba(74, 40, 16, 0.22);
+  pointer-events: none;
+}
+html body .nda-win .nda-effort-snap .nda-effort-thumb,
+html body .nda-win .nda-effort-snap .nda-effort-fill {
+  transition: left 0.22s cubic-bezier(0.22, 1.2, 0.36, 1), width 0.22s cubic-bezier(0.22, 1.2, 0.36, 1), background 0.2s ease, box-shadow 0.2s ease;
+}
+html body .nda-win .nda-effort-drag .nda-effort-thumb,
+html body .nda-win .nda-effort-drag .nda-effort-fill {
+  transition: none !important;
+}
+html body .nda-win .nda-effort-labels {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 8px;
+  width: 100%;
+}
+html body .nda-win .nda-lvs button.nda-effort-lab {
+  display: block !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #6b5344 !important;
+  -webkit-text-fill-color: #6b5344 !important;
+  font: 700 9.5px/1.15 "Roboto Condensed", "Roboto Condensed Local", Arial, sans-serif !important;
+  letter-spacing: -0.02em;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  cursor: pointer;
+}
+html body .nda-win .nda-lvs button.nda-effort-lab.on {
+  color: #4a081b !important;
+  -webkit-text-fill-color: #4a081b !important;
+}
+html body .nda-win .nda-lvs[data-effort="1"] .nda-effort-fill {
+  background: linear-gradient(90deg, #a65a3a, #8a2439);
+  box-shadow: 0 0 10px rgba(138, 36, 57, 0.35);
+}
+html body .nda-win .nda-lvs[data-effort="1"] .nda-effort-thumb {
+  background: radial-gradient(circle at 35% 30%, #ffe8dc, #c46a4a 55%, #8a2439);
+  box-shadow: 0 0 0 2px #fffdf8, 0 0 12px rgba(166, 90, 58, 0.7), 0 4px 10px rgba(74, 16, 24, 0.22);
+}
+html body .nda-win .nda-lvs[data-effort="2"] .nda-effort-fill {
+  background: linear-gradient(90deg, #8a2439, #7e22ce);
+  box-shadow: 0 0 12px rgba(126, 34, 206, 0.32);
+}
+html body .nda-win .nda-lvs[data-effort="2"] .nda-effort-thumb {
+  background: radial-gradient(circle at 35% 30%, #ffe4f0, #b43a78 52%, #7e22ce);
+  box-shadow: 0 0 0 2px #fffdf8, 0 0 14px rgba(126, 34, 206, 0.55), 0 4px 10px rgba(74, 16, 40, 0.22);
+}
+html body .nda-win .nda-lvs[data-effort="3"] .nda-effort-fill {
+  background: linear-gradient(90deg, #7e22ce, #8a2439 40%, #a855f7);
+}
+html body .nda-win .nda-lvs.nda-effort-purple .nda-effort-fill,
+html body .nda-win .nda-lvs[data-effort="4"] .nda-effort-fill {
+  background: linear-gradient(90deg, #7c3aed, #a855f7, #c084fc) !important;
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.7) !important;
+}
+html body .nda-win .nda-lvs.nda-effort-purple .nda-effort-thumb,
+html body .nda-win .nda-lvs[data-effort="4"] .nda-effort-thumb {
+  background: radial-gradient(circle at 35% 30%, #f5e9ff, #c084fc 48%, #7c3aed) !important;
+  box-shadow: 0 0 0 2px #faf5ff, 0 0 18px rgba(168, 85, 247, 0.95), 0 0 32px rgba(124, 58, 237, 0.7) !important;
+  animation: ndaEffortPulse 1.15s ease-in-out infinite;
+}
+html body .nda-win .nda-lvs.nda-effort-purple,
+html body .nda-win .nda-lvs[data-effort="4"] {
+  border-color: rgba(168, 85, 247, 0.72) !important;
+  box-shadow: 0 18px 48px rgba(42, 18, 12, 0.26), 0 0 0 1px rgba(168, 85, 247, 0.45), 0 0 28px rgba(168, 85, 247, 0.38), inset 0 0 24px rgba(168, 85, 247, 0.12) !important;
+}
+html body .nda-win .nda-lvs.nda-effort-purple .nda-effort-preview,
+html body .nda-win .nda-lvs[data-effort="4"] .nda-effort-preview {
+  background: rgba(245, 233, 255, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(168, 85, 247, 0.45), 0 0 16px rgba(168, 85, 247, 0.22);
+}
+html body .nda-win .nda-lvs.nda-effort-purple .nda-effort-lab.on,
+html body .nda-win .nda-lvs[data-effort="4"] .nda-effort-lab.on {
+  color: #6d28d9 !important;
+  -webkit-text-fill-color: #6d28d9 !important;
+}
+html body .nda-win .nda-lvs.nda-effort-ultra .nda-effort-fill,
+html body .nda-win .nda-lvs[data-effort="5"] .nda-effort-fill {
+  background: linear-gradient(90deg, #5b21b6, #7c3aed, #a855f7, #d8b4fe) !important;
+  box-shadow: 0 0 20px rgba(124, 58, 237, 0.85) !important;
+}
+html body .nda-win .nda-lvs.nda-effort-ultra .nda-effort-thumb,
+html body .nda-win .nda-lvs[data-effort="5"] .nda-effort-thumb {
+  background: radial-gradient(circle at 35% 30%, #faf5ff, #d8b4fe 42%, #7c3aed 78%, #5b21b6) !important;
+  box-shadow: 0 0 0 2px #faf5ff, 0 0 22px rgba(216, 180, 254, 0.95), 0 0 40px rgba(91, 33, 182, 0.85) !important;
+  animation: ndaEffortPulse 0.95s ease-in-out infinite;
+}
+html body .nda-win .nda-lvs.nda-effort-ultra,
+html body .nda-win .nda-lvs[data-effort="5"] {
+  border-color: rgba(91, 33, 182, 0.85) !important;
+  box-shadow: 0 18px 48px rgba(42, 18, 12, 0.26), 0 0 0 1.5px rgba(124, 58, 237, 0.7), 0 0 36px rgba(91, 33, 182, 0.55), inset 0 0 28px rgba(168, 85, 247, 0.16) !important;
+}
+html body .nda-win .nda-c .nda-lv.nda-lv-purple,
+html body .nda-win .nda-c .nda-lv-btn.nda-lv-purple {
+  border-color: rgba(168, 85, 247, 0.9) !important;
+  background: linear-gradient(180deg, rgba(250, 245, 255, 0.96), rgba(237, 233, 254, 0.94)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 0 14px rgba(168, 85, 247, 0.45) !important;
+  color: #5b21b6 !important;
+}
+html body .nda-win .nda-c .nda-lv.nda-lv-purple b,
+html body .nda-win .nda-c .nda-lv.nda-lv-purple span,
+html body .nda-win .nda-c .nda-lv.nda-lv-ultra b,
+html body .nda-win .nda-c .nda-lv.nda-lv-ultra span {
+  color: #5b21b6 !important;
+  -webkit-text-fill-color: #5b21b6 !important;
+}
+html body .nda-win .nda-c .nda-lv.nda-lv-ultra {
+  border-color: rgba(91, 33, 182, 0.95) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 0 18px rgba(91, 33, 182, 0.55) !important;
+}
+@keyframes ndaEffortPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+@media (max-width: 430px) {
+  html body .nda-win .nda-lvs.nda-effort-pop {
+    width: min(366px, calc(100vw - 16px)) !important;
+    right: 8px !important;
+  }
+  html body .nda-win .nda-lvs button.nda-effort-lab {
+    font-size: 9px !important;
+    letter-spacing: -0.03em;
+  }
+  html body .nda-win .nda-effort-desc {
+    font-size: 12px;
+  }
 }
