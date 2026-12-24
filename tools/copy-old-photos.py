@@ -10,7 +10,8 @@
   --only P-1171,P-1014   само тези обяви
 
 Правила:
-- От старата Supabase само ЧЕТЕ (публичен anon ключ; вижда толкова, колкото RLS позволява).
+- От старата Supabase само ЧЕТЕ. С публичния ключ вижда само публикуваните обяви;
+  ако в /root/.old-supabase-key (права 600) е служебният ключ на старата Supabase, вижда всичко.
 - На сървъра качва само файлове, които липсват. Нищо не презаписва и не трие.
 - Служебният ключ на сървъра се чете от /opt/supabase-crm/.env и не се показва.
 - Лог: /root/copy-old-photos.log
@@ -19,6 +20,9 @@ import json, os, re, sys, time, urllib.request, urllib.error
 
 OLD_URL = "https://hyvwfsmjbaynozceookv.supabase.co"
 OLD_KEY = ("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh5dndmc21qYmF5bm96Y2Vvb2t2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg5NDUxMzcsImV4cCI6MjA5NDUyMTEzN30.X7L8pdFpIQ8J5ayO52d6HLGrt6gI99YAncyAUdcxaII")
+OLD_KEY_FILE = "/root/.old-supabase-key"   # ако го има: служебен ключ на старата Supabase (вижда всичко)
+if os.path.exists(OLD_KEY_FILE):
+    OLD_KEY = open(OLD_KEY_FILE, encoding="utf-8").read().strip() or OLD_KEY
 NEW_URL = "https://db.169-58-15-6.sslip.io"
 BUCKET = "nd-files"
 ENV_FILES = ["/opt/supabase-crm/.env", "/opt/supabase-crm/docker/.env", "/opt/supabase/docker/.env"]
@@ -185,3 +189,5 @@ for f, old, srv, now in table:
     log("%-26s %6d %10d %8d%s" % (f, old, srv, now, "" if srv >= old else "   ЛИПСВАТ %d" % (old - srv)))
 log("Общо папки: %d, липсващи файлове след копирането: %d" % (len(table), missing))
 log("Пълният лог е в " + LOG)
+if os.path.exists(OLD_KEY_FILE):
+    log("Напомняне: изтрий ключа на старата Supabase с:  rm " + OLD_KEY_FILE)
