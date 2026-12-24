@@ -448,7 +448,7 @@ test("the prompt: the constant part never changes; date, employee, page, memory 
 test("the prompt keeps every tool and the rules on confirmation, invented data, foreign text and e-mail", () => {
   const names = PROMPT.TOOLS.find((t) => t.name === "crm").parameters.properties.tool.enum, live = Object.keys(require("./tools.js").tools);
   const TED = require("./_ted-skills.js"), NC = require("./_nc-tools.js"), table = require("./tools.js").tools;
-  for (const n of [...Object.keys(PROMPT.CORE), ...TED.names, ...NC.names]) { assert.ok(names.includes(n), n); assert.ok(live.includes(n), "no such tool in /api/tools: " + n); assert.ok(PROMPT.describe(n).startsWith("- " + n), n); }
+  for (const n of [...Object.keys(PROMPT.CORE), ...TED.names, ...NC.names].filter((x) => x !== "images.generate" /* снимките ги прави сървърът */)) { assert.ok(names.includes(n), n); assert.ok(live.includes(n), "no such tool in /api/tools: " + n); assert.ok(PROMPT.describe(n).startsWith("- " + n), n); }
   assert.deepStrictEqual(PROMPT.TOOLS.map((t) => t.name).sort(), ["ask_choice", "collect_page", "crm", "find_owner_listings", "open_panel", "read_page", "web_search"]);
   /* кратките описания са верни: всяко поле съществува, а задължителните са отбелязани със * */
   for (const [n, d] of Object.entries(PROMPT.CORE)) {

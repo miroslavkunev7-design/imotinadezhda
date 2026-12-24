@@ -149,6 +149,11 @@ async function resolveDocs(tool, input, timed) {
 
 /* Обвива изпълнението на инструментите: последният въпрос и отговор решават дали confirm:true минава. */
 function guard(run, ctx, last, previous) {
+  const runIn = run;
+  run = async (call) => {
+    if (call && call.name === "crm" && call.args && call.args.tool === "images.generate") return { ok: false, error: "Снимките ги прави моделът на сървъра, не сайтът – отговори с неговата картинка като [Снимка](url)." };
+    return runIn(call);
+  };
   const seen = new Map(), drafts = new Set(), yes = confirmed(last, previous), q = questionOf(previous);
   ctx.unsure = []; ctx.failed = new Map(); /* поискани действия, които накрая не са станали */
   const learn = (v) => { if (!v || typeof v !== "object") return; if (typeof v.id === "string") seen.set(v.id, [v.name, v.title, v.code, v.date, v.from].filter(Boolean).join(" ")); Object.values(v).forEach(learn); };
