@@ -373,6 +373,17 @@ html body .nda-win.nda-gpt .nda-m.bot {
 }
 html body .nda-win.nda-gpt .nda-m h2,
 html body .nda-win.nda-gpt .ted-h { font: 700 20px/1.3 var(--gpt-font); color: var(--gpt-text); }
+html body .nda-win .nda-m.a .ted-h,
+html body .nda-win .nda-m.a h1,
+html body .nda-win .nda-m.a h2,
+html body .nda-win .nda-m.a h3,
+html body .nda-win .nda-m.a h4,
+html body .nda-win .nda-m.a h5,
+html body .nda-win .nda-m.a h6,
+html body .nda-win .nda-m.a h5.ted-h {
+  color: #1a1216 !important;
+  -webkit-text-fill-color: #1a1216 !important;
+}
 html body .nda-win.nda-gpt .ted-code,
 html body .nda-win.tg-app .ted-code { font-family: var(--gpt-mono); }
 html body .nda-win.nda-gpt .nda-acts,
@@ -682,7 +693,8 @@ html body .nda-win.tg-app {
 
 html body .nda-win .ted-gc h4,
 html body .nda-win .ted-gc .ted-gc-head .ttl,
-html body .nda-win .ted-gc .ted-gc-head .sub { color: var(--gc-bg-text, var(--gc-text)); }
+html body .nda-win .ted-gc .ted-gc-head .ted-gc-title { color: var(--gc-text, #0f172a); }
+html body .nda-win .ted-gc .ted-gc-head .sub { color: var(--gc-muted, #64748b); }
 html body .nda-win .ted-gc-stage,
 html body .nda-win .ted-gc-stage .ttl,
 html body .nda-win .ted-gc-sub span { color: var(--gc-surface-text, var(--gc-text)); }
@@ -3996,6 +4008,37 @@ html body .nda-win .nda-connect-cancel {
 }
 html body .nda-win .nda-connect-go { background: #f8f4ea; color: #111; }
 html body .nda-win .nda-connect-cancel { background: #2a2a2e; color: #fff; }
+
+/* v=27chatgpt16 — readable graphic-card ink on light GPT cards, dark assistant headings */
+html body .nda-win .ted-gc .ted-gc-head .ttl,
+html body .nda-win .ted-gc .ted-gc-title,
+html body .nda-win .ted-gc h4,
+html body .nda-win .ted-gc-row b,
+html body .nda-win .ted-gc-stats b,
+html body .nda-win .ted-gc-table td,
+html body .nda-win .ted-gc-status b {
+  color: var(--gc-text, #0f172a);
+}
+html body .nda-win .ted-gc .eye,
+html body .nda-win .ted-gc .muted,
+html body .nda-win .ted-gc .sub,
+html body .nda-win .ted-gc-row span,
+html body .nda-win .ted-gc-stats span,
+html body .nda-win .ted-gc-table th,
+html body .nda-win .ted-gc-prog span {
+  color: var(--gc-muted, #64748b);
+}
+html body .nda-win .nda-m.a .ted-h,
+html body .nda-win .nda-m.a h1,
+html body .nda-win .nda-m.a h2,
+html body .nda-win .nda-m.a h3,
+html body .nda-win .nda-m.a h4,
+html body .nda-win .nda-m.a h5,
+html body .nda-win .nda-m.a h6,
+html body .nda-win .nda-m.a h5.ted-h {
+  color: #1a1216 !important;
+  -webkit-text-fill-color: #1a1216 !important;
+}
 @media (max-width: 390px) {
   html body .nda-win .nda-hub-tile b { font-size: 13px; }
   html body .nda-win .nda-hub { padding-left: 12px; padding-right: 12px; }

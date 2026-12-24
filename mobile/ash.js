@@ -161,6 +161,7 @@
     ".nda-m.a:has(.ted-md-table),.nda-m.a:has(.ted-code),.nda-m.a:has(.ted-mermaid),.nda-m.a:has(.ted-ui),.nda-m.a:has(.ted-gc){max-width:100%}" +
     ".ted-h{display:block;margin:8px 0 4px;font-family:Georgia,'PT Serif Local',serif;color:#7a0f22;font-weight:700;white-space:normal}" +
     "h3.ted-h{font-size:18px;line-height:1.25}h4.ted-h{font-size:16px}h5.ted-h{font-size:15px}" +
+    ".nda-m.a .ted-h,.nda-m.a h1,.nda-m.a h2,.nda-m.a h3,.nda-m.a h4,.nda-m.a h5,.nda-m.a h6,.nda-m.a h5.ted-h{color:#1a1216}" +
     ".ted-ol,.ted-ul{margin:6px 0;padding:0 0 0 1.2em;white-space:normal}.ted-ol li,.ted-ul li{margin:2px 0}" +
     ".ted-check{display:flex;gap:8px;align-items:flex-start;margin:3px 0;white-space:normal}.ted-check input{margin-top:3px}" +
     ".ted-table-wrap{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0;border-radius:12px;box-shadow:0 0 0 1px rgba(227,178,94,.7);white-space:normal}" +
@@ -175,7 +176,7 @@
     ".ted-code .ted-lang{font:700 11px/1 'Roboto Condensed',Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3cf86}" +
     ".ted-code button,.ted-ui button:not(.ted-gc-copy),.ted-canvas button{cursor:pointer;border:1px solid #e3b25e;border-radius:999px;padding:4px 10px;background:#fff6ed;color:#77172d;font:700 12px/1.2 inherit}" +
     ".nda-m .ted-md-table td,.nda-m .ted-ui-table td,.nda-m .ted-md-table td:first-child,.nda-m .ted-ui-table td:first-child{color:inherit;font-weight:400;white-space:nowrap;padding:6px 10px}" +
-    ".nda-m .ted-gc-table td,.nda-m .ted-gc-table td:first-child{color:var(--gc-text,#fff);font-weight:400;white-space:normal;padding:7px 0}" +
+    ".nda-m .ted-gc-table td,.nda-m .ted-gc-table td:first-child{color:var(--gc-text,#0f172a);font-weight:400;white-space:normal;padding:7px 0}" +
     ".ted-code pre{margin:0;padding:10px 12px;overflow:auto;white-space:pre;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:280px}" +
     ".ted-mermaid{display:block;margin:8px 0;padding:8px;border-radius:12px;background:#fffdf9;box-shadow:0 0 0 1px rgba(227,178,94,.65);overflow:auto;white-space:normal}" +
     ".ted-mermaid svg{display:block;max-width:100%;height:auto}" +
@@ -193,16 +194,16 @@
     /* graphic_card: теми чрез --gc-* на всяка карта, 390px без хоризонтален overflow */
     ".ted-gc{--gc-bg:#ffffff;--gc-surface:#f8fafc;--gc-accent:#16a34a;--gc-accent-2:#2563eb;--gc-text:#0f172a;--gc-bg-text:#0f172a;--gc-surface-text:#0f172a;--gc-muted:#64748b;--gc-border:#e2e8f0;--gc-on-accent:#ffffff;--gc-btn-fg:#0f172a;--gc-file-fg:#0f172a;--gc-badge-bg:#ecfdf5;--gc-badge-fg:#166534;--gc-done:#16a34a;--gc-todo:#d97706;display:block;width:100%;max-width:100%;box-sizing:border-box;margin:8px 0;padding:16px;border-radius:16px;background:var(--gc-bg);color:var(--gc-bg-text);border:1.5px solid var(--gc-border);box-shadow:0 8px 24px rgba(15,23,42,.08);white-space:normal;overflow:hidden;font:500 14px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text','Roboto Condensed',Arial,sans-serif}" +
     ".ted-gc *{box-sizing:border-box}.ted-ui .ted-gc button,.ted-gc button{cursor:pointer;border:0;border-radius:0;padding:0;background:transparent;color:inherit;font:inherit}" +
-    ".ted-gc h4,.ted-gc .ttl{margin:0 0 4px;font:800 17px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--gc-bg-text)}" +
-    ".ted-gc .sub,.ted-gc .muted,.ted-gc .eye{color:var(--gc-muted);font-size:12.5px;font-weight:600}.ted-gc .eye{letter-spacing:.08em;text-transform:uppercase;font-weight:800;margin:0 0 10px}" +
+    ".ted-gc h4,.ted-gc .ttl,.ted-gc .ted-gc-title{margin:0 0 4px;font:800 17px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--gc-text,#0f172a)}" +
+    ".ted-gc .sub,.ted-gc .muted,.ted-gc .eye{color:var(--gc-muted,#64748b);font-size:12.5px;font-weight:600}.ted-gc .eye{letter-spacing:.08em;text-transform:uppercase;font-weight:800;margin:0 0 10px}" +
     ".ted-gc-stage,.ted-gc-tile,.ted-gc-cat,.ted-gc-catpanel,.ted-gc-hero,.ted-gc-hi,.ted-gc-group,.ted-gc-call,.ted-gc-theme-panel{color:var(--gc-surface-text)}.ted-gc-stage .ttl,.ted-gc-stage-h,.ted-gc-sub,.ted-gc-sub span,.ted-gc-row b,.ted-gc-table td,.ted-gc-status{color:var(--gc-surface-text)}" +
     ".ted-gc-sec{margin:0 0 14px}.ted-gc-sec:last-child{margin-bottom:0}" +
     ".ted-gc-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.ted-gc-badge{flex:none;padding:4px 9px;border-radius:999px;background:var(--gc-badge-bg);font-size:12px;font-weight:800;color:var(--gc-badge-fg)}" +
     ".ted-gc-kpi .hero,.ted-gc .hero{font:800 42px/1.05 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-.03em;margin:6px 0 12px;word-break:keep-all}" +
     ".ted-gc-kpi .div,.ted-gc .div{height:1px;background:var(--gc-border);margin:0 0 10px}" +
     ".ted-gc-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:7px 0;border-bottom:1px solid var(--gc-border)}" +
-    ".ted-gc-row span{color:var(--gc-muted);min-width:0}.ted-gc-row b{color:var(--gc-text);font-weight:800;text-align:right;min-width:0}" +
-    ".ted-gc-stats{display:flex;justify-content:space-between;gap:8px;margin:4px 0 8px}.ted-gc-stats div{flex:1;min-width:0;text-align:center}.ted-gc-stats b{display:block;font-size:22px;font-weight:800;color:var(--gc-text)}.ted-gc-stats span{display:block;color:var(--gc-muted);font-size:12px}" +
+    ".ted-gc-row span{color:var(--gc-muted,#64748b);min-width:0}.ted-gc-row b{color:var(--gc-text,#0f172a);font-weight:800;text-align:right;min-width:0}" +
+    ".ted-gc-stats{display:flex;justify-content:space-between;gap:8px;margin:4px 0 8px}.ted-gc-stats div{flex:1;min-width:0;text-align:center}.ted-gc-stats b{display:block;font-size:22px;font-weight:800;color:var(--gc-text,#0f172a)}.ted-gc-stats span{display:block;color:var(--gc-muted,#64748b);font-size:12px}" +
     ".ted-gc-seg{display:flex;height:12px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--gc-text) 16%,transparent)}.ted-gc-seg i{display:block;height:100%}" +
     ".ted-gc-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}.ted-gc-table th{color:var(--gc-muted);font-weight:700;text-align:left;padding:6px 0;border-bottom:1px solid var(--gc-border)}" +
     ".ted-gc-table td{padding:7px 0;border-bottom:1px solid var(--gc-border);color:var(--gc-text);vertical-align:top}.ted-gc-table td.num,.ted-gc-table th.num{text-align:right}" +
@@ -1881,8 +1882,17 @@
     (Array.isArray(block.edges) ? block.edges : []).forEach(function () {});
     return svg + "</svg>";
   }
+  function gcInk(v) {
+    var s = String(v == null ? "" : v).trim().toLowerCase();
+    if (!s || s === "white" || s === "#fff" || s === "#ffffff") return "var(--gc-text,#0f172a)";
+    return gcAccent(v);
+  }
   function gcSectionsOf(block) {
-    if (Array.isArray(block.sections) && block.sections.length) return block.sections;
+    if (Array.isArray(block.sections) && block.sections.length) {
+      var listed = block.sections.slice(), hasHeader = listed.some(function (s) { return s && String(s.type || s.kind || "").toLowerCase().replace(/-/g, "_") === "header"; });
+      if (!hasHeader && (block.title || block.subtitle || block.eyebrow || block.badge)) listed.unshift({ type: "header", title: block.title, subtitle: block.subtitle || block.sub, eyebrow: block.eyebrow, badge: block.badge, accent: block.accent });
+      return listed;
+    }
     var variant = String(block.variant || block.kind || "kpi").toLowerCase().replace(/-/g, "_"), secs = [];
     if (block.title || block.subtitle || block.eyebrow || block.badge) secs.push({ type: "header", title: block.title, subtitle: block.subtitle || block.sub, eyebrow: block.eyebrow, badge: block.badge, accent: block.accent });
     if (variant === "architecture") secs.push({ type: "architecture", eyebrow: block.eyebrow || block.label, hero: block.hero || { title: block.center || block.title }, branches: block.branches || block.nodes, grid: block.grid || block.tiles, footer: block.footer || block.highlight });
@@ -1916,16 +1926,16 @@
     if (!sec || typeof sec !== "object") return "";
     var type = String(sec.type || sec.kind || "").toLowerCase().replace(/-/g, "_");
     if (type === "header") {
-      return '<div class="ted-gc-sec ted-gc-head"><div>' + (sec.eyebrow ? '<div class="eye">' + esc(sec.eyebrow) + "</div>" : "") + (sec.title ? '<div class="ttl">' + esc(sec.title) + "</div>" : "") + (sec.subtitle ? '<div class="sub">' + esc(sec.subtitle) + "</div>" : "") + "</div>" + (sec.badge ? '<span class="ted-gc-badge" style="color:' + gcAccent(sec.accent || "white") + '">' + esc(sec.badge) + "</span>" : "") + "</div>";
+      return '<div class="ted-gc-sec ted-gc-head"><div>' + (sec.eyebrow ? '<div class="eye">' + esc(sec.eyebrow) + "</div>" : "") + (sec.title ? '<div class="ttl ted-gc-title">' + esc(sec.title) + "</div>" : "") + (sec.subtitle ? '<div class="sub">' + esc(sec.subtitle) + "</div>" : "") + "</div>" + (sec.badge ? '<span class="ted-gc-badge"' + (sec.accent ? ' style="color:' + gcInk(sec.accent) + '"' : "") + ">" + esc(sec.badge) + "</span>" : "") + "</div>";
     }
     if (type === "kpi_hero") {
       return '<div class="ted-gc-sec ted-gc-kpi">' + (sec.label ? '<div class="muted">' + esc(sec.label) + "</div>" : "") + '<div class="hero" style="color:' + gcAccent(sec.color || "green") + '">' + esc(sec.value != null ? sec.value : "") + '</div><div class="div"></div>' +
-        (Array.isArray(sec.rows) ? sec.rows.map(function (r) { return '<div class="ted-gc-row"><span>' + esc(r.label || r.key || "") + '</span><b style="color:' + gcAccent(r.color || "white") + '">' + esc(r.value != null ? r.value : "") + "</b></div>"; }).join("") : "") + "</div>";
+        (Array.isArray(sec.rows) ? sec.rows.map(function (r) { return '<div class="ted-gc-row"><span>' + esc(r.label || r.key || "") + '</span><b style="color:' + gcInk(r.color) + '">' + esc(r.value != null ? r.value : "") + "</b></div>"; }).join("") : "") + "</div>";
     }
     if (type === "stat_row") {
       var items = Array.isArray(sec.items) ? sec.items : [];
       var segs = Array.isArray(sec.segments) ? sec.segments : [];
-      return '<div class="ted-gc-sec"><div class="ted-gc-stats">' + items.map(function (it) { return "<div><b style=\"color:" + gcAccent(it.color || "white") + '">' + esc(it.value != null ? it.value : "") + "</b><span>" + esc(it.label || "") + "</span></div>"; }).join("") + "</div>" +
+      return '<div class="ted-gc-sec"><div class="ted-gc-stats">' + items.map(function (it) { return "<div><b style=\"color:" + gcInk(it.color) + '">' + esc(it.value != null ? it.value : "") + "</b><span>" + esc(it.label || "") + "</span></div>"; }).join("") + "</div>" +
         (segs.length ? '<div class="ted-gc-seg">' + segs.map(function (g) { return '<i style="width:' + gcPct(g.pct) + "%;background:" + gcAccent(g.color || "green") + '"></i>'; }).join("") + "</div>" : (sec.progress_pct != null ? '<div class="ted-gc-bar"><i data-gc-live="' + gcLiveTone(sec.progress_pct) + '" style="width:' + gcPct(sec.progress_pct) + '%"></i></div>' : "")) + "</div>";
     }
     if (type === "progress_bar") {
@@ -1961,7 +1971,7 @@
       var tabs = Array.isArray(sec.tabs) ? sec.tabs : [];
       var first = tabs[0] || {};
       return '<div class="ted-gc-sec" data-gc-cats="' + esc(JSON.stringify(tabs.map(function (t) { return { id: t.id, items: t.items || [] }; }))) + '"><div class="ted-gc-catgrid">' +
-        tabs.map(function (t, i) { return '<button type="button" class="ted-gc-cat' + (i === 0 ? " on" : "") + '" data-gc-tab="' + esc(t.id || i) + '" style="border-color:' + gcAccent(t.color || "white") + '"><div>' + esc(t.icon || "") + "</div>" + esc(t.title || "") + (t.count_label ? '<small>' + esc(t.count_label) + "</small>" : "") + "</button>"; }).join("") +
+        tabs.map(function (t, i) { return '<button type="button" class="ted-gc-cat' + (i === 0 ? " on" : "") + '" data-gc-tab="' + esc(t.id || i) + '" style="border-color:' + (t.color ? gcAccent(t.color) : "var(--gc-border,#e2e8f0)") + '"><div>' + esc(t.icon || "") + "</div>" + esc(t.title || "") + (t.count_label ? '<small>' + esc(t.count_label) + "</small>" : "") + "</button>"; }).join("") +
         '</div><div class="ted-gc-catpanel" data-gc-tab-panel>' + ((first.items || []).map(function (it) { return "<div>" + esc((it.icon ? it.icon + " " : "") + (it.title || it)) + "</div>"; }).join("") || '<div class="muted">Няма елементи</div>') + "</div></div>";
     }
     if (type === "tile_grid") {
@@ -2788,7 +2798,7 @@
   }
   function openTedTool(mode,url,goal) {
     if (!staffCtx) return;
-    return import("/mobile/ted-habits.js?v=27chatgpt15").then(function(m){
+    return import("/mobile/ted-habits.js?v=27chatgpt16").then(function(m){
       return m.openHabits({token:token,mode:mode,url:url||"",goal:goal||"",desk:()=>desk});
     }).catch(function(){window.alert("Панелът не се зареди. Обнови страницата и опитай отново.");});
   }
@@ -3050,7 +3060,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt15"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt16"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
@@ -3124,7 +3134,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt15").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt16").then(function (gpt) {
       gpt.mountShell({ win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
       gpt.unifyShell(win);
@@ -3132,11 +3142,11 @@
     }).catch(function () { return null; });
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt15";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt16";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt15"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt15";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt16"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt16";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,
