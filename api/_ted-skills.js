@@ -1025,7 +1025,7 @@ const tools = {
       const T0 = Date.now(), DEADLINE = T0 + 110000; /* функцията има 120 s */
       /* OpenAI ключът на служителя (Плъгини → Конектори): чете се сега, при всяка заявка */
       const own = await conn().oaiOf(ctx.userId).catch(() => null);
-      if (!own && !GEMINI() && !gwTokens().length) throw new ToolError("Няма ключ за снимки на сървъра (GEMINI_API_KEY или Vercel AI Gateway)", 500);
+      if (!own && !GEMINI() && !gwTokens().length && !process.env.OPENAI_API_KEY) throw new ToolError("Няма ключ за снимки на сървъра (GEMINI_API_KEY, OPENAI_API_KEY или Vercel AI Gateway)", 500);
       let src = null, prop = null;
       if (i.source_path) src = { buf: await download(ctx, i.source_path), path: i.source_path };
       else if (i.property_code) { prop = await propByCode(ctx, i.property_code); const pth = (prop.pics || [])[(i.photo_index || 1) - 1]; if (pth) src = { buf: await download(ctx, pth), path: pth }; else if (!/нов|генерирай|създай/i.test(i.prompt)) throw new ToolError("Имот " + (prop.code || prop.id) + " няма снимка №" + (i.photo_index || 1)); }
@@ -1060,6 +1060,14 @@ const tools = {
         const g = await gwImage(gwPrompt, src ? { buf: src.buf, mime: parts[1] ? parts[1].inline_data.mime_type : "image/jpeg" } : null, i.aspect, DEADLINE);
         if (g.ok) { img = g.img; used = g.model; via = "Vercel AI Gateway (кредити)"; }
         else last = (last ? last + "; " : "") + "резервният модел: " + g.err;
+      }
+      /* 4) общият OpenAI ключ на сайта (OPENAI_API_KEY във Vercel) – последна резерва, за да има снимка винаги */
+      const siteKey = String(process.env.OPENAI_API_KEY || "").trim();
+      if (!img && siteKey && (!own || own.key !== siteKey) && DEADLINE - Date.now() > 20000) {
+        try {
+          const g = await OAI.image(siteKey, { prompt: parts[0].text, src: src ? { buf: src.buf, mime: parts[1].inline_data.mime_type } : null, aspect: i.aspect, timeoutMs: Math.min(80000, DEADLINE - Date.now() - 8000), uid: ctx.userId });
+          img = { buf: g.buf, mime: g.mime }; used = g.model; via = "OpenAI ключа на сайта";
+        } catch (e) { last = (last ? last + "; " : "") + "OpenAI ключът на сайта: " + String((e && e.message) || e).slice(0, 200); }
       }
       if (!img) { if (ownErr) last = "с вашия OpenAI ключ: " + ownErr + (!noTime && last ? "; резервата: " + last : ""); throw new ToolError("Снимката не е генерирана: " + last, /лимит|кредити/i.test(last) ? 429 : 502); }
       if (ownOk) via = "вашия OpenAI ключ (кредитите на ChatGPT Pro)";
