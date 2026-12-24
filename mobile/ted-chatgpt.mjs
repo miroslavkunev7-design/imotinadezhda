@@ -448,9 +448,9 @@ function mountMoreMenu(win) {
     menu.className = "nda-more nda-lux-sheet";
     const on = notifyPref() && typeof Notification !== "undefined" && Notification.permission === "granted";
     menu.innerHTML =
-      '<button type="button" data-more="bubble"><span>🫧 Балонче на десктопа</span><small>Плаващ прозорец над всички приложения</small></button>' +
-      '<button type="button" data-more="notify"><span>🔔 Десктоп известия</span><small data-notify-state>' + (on ? "ВКЛ" : "ИЗКЛ") + "</small></button>" +
-      '<button type="button" data-more="screen"><span>⛶ Цял екран / Компактен</span><small>' + (win.classList.contains("nda-gpt-compact") ? "Компактен" : "Цял екран") + "</small></button>";
+      '<button type="button" data-more="bubble"><span><i class="nda-emo" aria-hidden="true">🫧</i> Балонче на десктопа</span><small>Плаващ прозорец над всички приложения</small></button>' +
+      '<button type="button" data-more="notify"><span><i class="nda-emo" aria-hidden="true">🔔</i> Десктоп известия</span><small data-notify-state>' + (on ? "ВКЛ" : "ИЗКЛ") + "</small></button>" +
+      '<button type="button" data-more="screen"><span><i class="nda-emo" aria-hidden="true">⛶</i> Цял екран / Компактен</span><small>' + (win.classList.contains("nda-gpt-compact") ? "Компактен" : "Цял екран") + "</small></button>";
     header.appendChild(menu);
     menu.addEventListener("click", async (ev) => {
       const btn = ev.target.closest("[data-more]");
@@ -687,14 +687,14 @@ export function attachPlusMenu(win, token, pickChat) {
     menu.innerHTML = '<input type="search" placeholder="Търси плъгини..." aria-label="Търси плъгини">';
     const plugins = await loadPlugins(token);
     menu.innerHTML = '<input type="search" placeholder="Търси плъгини...">' +
-      '<button type="button" class="on" data-tool="files"><span>📎 Качи снимки и файлове<small>Снимка, PDF, аудио</small></span><kbd>Ctrl+U</kbd></button>' +
-      '<button type="button" data-tool="image"><span>🖼️ Създай изображение<small>Картина по описание</small></span></button>' +
-      '<button type="button" data-tool="web"><span>🔍 Търсене в интернет<small>Публични страници</small></span></button>' +
-      '<button type="button" data-tool="computer"><span>🖥️ Облачен компютър<small>Браузър на Onyx</small></span></button>' +
-      '<button type="button" data-tool="card"><span>📊 Интерактивна план-карта<small>Етапи и прогрес</small></span></button>' +
-      '<button type="button" data-tool="research"><span>🧠 Дълбоко проучване<small>Повече проверка</small></span></button>' +
-      '<div class="nda-kicker">🔌 Плъгини</div>' +
-      plugins.map((p) => '<button type="button" data-plug="' + p.id + '"><span>🔌 ' + escapeHtml(p.name) + "<small>" + escapeHtml(p.connected ? "Свързан · " + (p.saved_username_masked || "") : p.subtitle) + "</small></span></button>").join("");
+      '<button type="button" class="on" data-tool="files"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">📎</i> Качи снимки и файлове</span><small>Снимка, PDF, аудио</small></span><kbd>Ctrl+U</kbd></button>' +
+      '<button type="button" data-tool="image"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🖼️</i> Създай изображение</span><small>Картина по описание</small></span></button>' +
+      '<button type="button" data-tool="web"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🔍</i> Търсене в интернет</span><small>Публични страници</small></span></button>' +
+      '<button type="button" data-tool="computer"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🖥️</i> Облачен компютър</span><small>Браузър на Onyx</small></span></button>' +
+      '<button type="button" data-tool="card"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">📊</i> Интерактивна план-карта</span><small>Етапи и прогрес</small></span></button>' +
+      '<button type="button" data-tool="research"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🧠</i> Дълбоко проучване</span><small>Повече проверка</small></span></button>' +
+      '<div class="nda-kicker"><i class="nda-emo" aria-hidden="true">🔌</i> Плъгини</div>' +
+      plugins.map((p) => '<button type="button" data-plug="' + p.id + '"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🔌</i> ' + escapeHtml(p.name) + "</span><small>" + escapeHtml(p.connected ? "Свързан · " + (p.saved_username_masked || "") : p.subtitle) + "</small></span></button>").join("");
     menu.onclick = (ev) => {
       const tool = ev.target.closest("[data-tool]"), plug = ev.target.closest("[data-plug]");
       if (tool) {

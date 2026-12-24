@@ -2734,8 +2734,8 @@ html body .nda-win {
   --nda-lux-hairline: rgba(188, 152, 96, 0.32);
   --nda-lux-shadow: 0 18px 48px rgba(42, 18, 12, 0.26);
   --nda-lux-interior: url("/mobile/crm/assets/co-interior.jpg");
-  --nda-lux-fade-y: linear-gradient(180deg, rgba(253, 247, 236, 0.18) 0%, rgba(253, 247, 236, 0.42) 38%, rgba(253, 247, 236, 0.86) 62%, rgba(253, 247, 236, 0.98) 78%, #fdf7ec 100%);
-  --nda-lux-fade-x: linear-gradient(90deg, rgba(253, 247, 236, 0.90) 0%, rgba(253, 247, 236, 0.48) 42%, rgba(253, 247, 236, 0.10) 100%);
+  --nda-lux-fade-y: linear-gradient(180deg, rgba(253, 247, 236, 0.14) 0%, rgba(253, 247, 236, 0.36) 36%, rgba(253, 247, 236, 0.82) 60%, rgba(253, 247, 236, 0.97) 78%, #fdf7ec 100%);
+  --nda-lux-fade-x: linear-gradient(90deg, rgba(253, 247, 236, 0.86) 0%, rgba(253, 247, 236, 0.40) 44%, rgba(253, 247, 236, 0.06) 100%);
 }
 html body .nda-win .nda-lux-sheet,
 html body .nda-win .nda-plus,
@@ -2782,8 +2782,8 @@ html body .nda-win .nda-lvs,
 html body .nda-win .nda-modelpop {
   background-color: #fdf7ec !important;
   background-image:
-    linear-gradient(180deg, rgba(253, 247, 236, 0.18) 0%, rgba(253, 247, 236, 0.42) 38%, rgba(253, 247, 236, 0.86) 62%, rgba(253, 247, 236, 0.98) 78%, #fdf7ec 100%),
-    linear-gradient(90deg, rgba(253, 247, 236, 0.90) 0%, rgba(253, 247, 236, 0.48) 42%, rgba(253, 247, 236, 0.10) 100%),
+    linear-gradient(180deg, rgba(253, 247, 236, 0.14) 0%, rgba(253, 247, 236, 0.36) 36%, rgba(253, 247, 236, 0.82) 60%, rgba(253, 247, 236, 0.97) 78%, #fdf7ec 100%),
+    linear-gradient(90deg, rgba(253, 247, 236, 0.86) 0%, rgba(253, 247, 236, 0.40) 44%, rgba(253, 247, 236, 0.06) 100%),
     url("/mobile/crm/assets/co-interior.jpg") !important;
   background-position: center, center, right top !important;
   background-size: 100% 100%, 100% 100%, cover !important;
@@ -2826,9 +2826,11 @@ html body .nda-win .nda-card,
 html body .nda-win .nda-card h3,
 html body .nda-win .nda-card label,
 html body .nda-win .ted-panel,
-html body .nda-win .ted-panel h3 {
+html body .nda-win .ted-panel h3,
+html body .nda-win.nda-gpt .nda-nav,
+html body .nda-win.nda-gpt .nda-nav span {
   color: #261612 !important;
-  -webkit-text-fill-color: #261612 !important;
+  -webkit-text-fill-color: unset !important;
 }
 html body .nda-win .nda-plus button,
 html body .nda-win .nda-more button,
@@ -2859,13 +2861,13 @@ html body .nda-win .nda-lvs button:hover,
 html body .nda-win .nda-lvs button[aria-checked="true"] {
   background: rgba(122, 16, 46, 0.08) !important;
   color: #261612 !important;
-  -webkit-text-fill-color: #261612 !important;
+  -webkit-text-fill-color: unset !important;
 }
 html body .nda-win .nda-plus button:hover span,
 html body .nda-win .nda-plus button.on span,
 html body .nda-win .nda-more button:hover span {
   color: #261612 !important;
-  -webkit-text-fill-color: #261612 !important;
+  -webkit-text-fill-color: unset !important;
 }
 html body .nda-win .nda-card input,
 html body .nda-win .nda-card select,
@@ -2928,4 +2930,20 @@ html body .nda-win .ted-panel {
 html body .nda-win .ted-panel header {
   border-bottom: 1px solid rgba(188, 152, 96, 0.32) !important;
   background: transparent !important;
+}
+html body .nda-win .nda-emo {
+  display: inline !important;
+  font-style: normal !important;
+  font-weight: 400 !important;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif !important;
+  color: initial !important;
+  -webkit-text-fill-color: initial !important;
+  filter: none !important;
+  opacity: 1 !important;
+}
+html body .nda-win .nda-opt-title {
+  display: inline !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: unset !important;
+  font-weight: 700 !important;
 }
