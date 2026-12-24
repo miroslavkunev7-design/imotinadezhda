@@ -53,6 +53,60 @@ function isoDates(input) {
   return changed;
 }
 
+/* ---- документи по име ---- */
+const DOC_BY_ID = /^documents\.(inspect|extract_text|translate|translate_for_bank|split|download_link|merge)$/;
+const IS_ID = (v) => /^[0-9a-f]{32}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || "").trim());
+const NAME_KEYS = ["name", "file", "filename", "file_name", "document", "document_name", "query", "title_of_document", "doc_name"];
+function norm(s) { return String(s || "").toLocaleLowerCase("bg").replace(/[_\-–—.,()\[\]„“"']+/g, " ").replace(/\s+/g, " ").trim(); }
+function score(name, q) {
+  const n = norm(name), words = norm(q).split(" ").filter((w) => w.length > 1);
+  if (!words.length) return 0;
+  if (n.includes(norm(q))) return 100 + words.length;
+  const hit = words.filter((w) => n.includes(w)).length;
+  return hit === words.length ? 50 + hit : hit >= Math.max(1, Math.ceil(words.length / 2)) ? hit : 0;
+}
+async function findDoc(q, input, timed) {
+  const args = { query: "", limit: 200 };
+  if (input.client_id && IS_ID(input.client_id)) args.client_id = input.client_id; else if (input.client_name) args.client_name = String(input.client_name).slice(0, 120);
+  const r = await timed({ name: "crm", args: { tool: "documents.find", input_json: JSON.stringify(args) } });
+  const docs = r && r.ok && r.result && Array.isArray(r.result.documents) ? r.result.documents : [];
+  if (!docs.length) return { error: "Няма намерени документи" + (args.client_name ? " за клиент „" + args.client_name + "“" : "") + ". Потърси с documents.find {query} или попитай служителя за кой клиент става дума." };
+  const ranked = docs.map((d) => ({ d, s: score(d.name, q) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
+  if (!ranked.length) return { error: "Не намерих документ, който да отговаря на „" + String(q).slice(0, 80) + "“. Намерени са: " + docs.slice(0, 12).map((d) => d.name).join("; ") + "." };
+  /* преводите не се превеждат пак: оригиналът е с по-висок приоритет */
+  const orig = ranked.filter((x) => !/превод|prevod|translation/i.test(x.d.name));
+  const best = (orig.length && orig[0].s >= ranked[0].s - 1 ? orig : ranked)[0];
+  return { id: best.d.id, name: best.d.name };
+}
+async function resolveDocs(tool, input, timed) {
+  let touched = false, error = "";
+  const want = (v) => typeof v === "string" && v.trim() && !IS_ID(v) && !/^\d+$/.test(v.trim());
+  const nameFrom = () => { for (const k of NAME_KEYS) if (want(input[k])) return input[k]; return ""; };
+  const single = /^documents\.(inspect|extract_text|translate|translate_for_bank|split|download_link)$/.test(tool);
+  if (single) {
+    const key = /download_link$/.test(tool) ? "id" : "doc_id";
+    let q = want(input[key]) ? input[key] : (!input[key] && !input.job_id && !input.path && !input.url && !(input.paths && input.paths.length) && !(input.doc_ids && input.doc_ids.length)) ? nameFrom() : "";
+    if (/inspect$/.test(tool) && !q && !(input.doc_ids && input.doc_ids.length)) q = want(input.doc_id) ? input.doc_id : nameFrom();
+    if (q) {
+      const f = await findDoc(q, input, timed); touched = true;
+      if (f.error) error = f.error; else { if (/inspect$/.test(tool)) input.doc_ids = [f.id]; else input[key] = f.id; input._resolved_name = f.name; }
+      NAME_KEYS.forEach((k) => { delete input[k]; });
+    }
+  }
+  if (Array.isArray(input.doc_ids) && input.doc_ids.length) {
+    const out = [];
+    for (const v of input.doc_ids) {
+      if (!want(v)) { out.push(v); continue; }
+      const f = await findDoc(v, input, timed); touched = true;
+      if (f.error) { error = error || f.error; continue; }
+      out.push(f.id);
+    }
+    input.doc_ids = out;
+  }
+  if (!touched) return null;
+  return { input, error };
+}
+
 /* Обвива изпълнението на инструментите: последният въпрос и отговор решават дали confirm:true минава. */
 function guard(run, ctx, last, previous) {
   const seen = new Map(), drafts = new Set(), yes = confirmed(last, previous), q = questionOf(previous);
@@ -69,6 +123,8 @@ function guard(run, ctx, last, previous) {
     let input = {}; try { input = JSON.parse(call.args.input_json || "{}") || {}; if (typeof input === "string") input = JSON.parse(input) || {}; } catch (e) { return timed(call); }
     if (typeof input !== "object") input = {};
     if (isoDates(input)) call = { name: call.name, args: Object.assign({}, call.args, { input_json: JSON.stringify(input) }) };
+    /* Документ, посочен по име вместо по id: кодът го намира сам с documents.find, за да не се иска id от служителя. */
+    if (DOC_BY_ID.test(tool)) { const fixed = await resolveDocs(tool, input, timed); if (fixed) { input = fixed.input; call = { name: call.name, args: Object.assign({}, call.args, { input_json: JSON.stringify(input) }) }; if (fixed.error) return { ok: false, error: fixed.error, how_to_use: "Кажи на служителя кои документи са намерени (име, папка, дата) и го попитай кой има предвид. Не искай id." }; } }
     if (!READ.test(tool)) ctx.failed.set(tool, label(tool));
     if (input.confirm && input.confirm !== "false") {
       const about = ABOUT.find(([re]) => re.test(tool));
