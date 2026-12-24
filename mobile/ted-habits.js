@@ -10,8 +10,8 @@ dialog{
   font:400 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   max-width:none;padding:0;overscroll-behavior:contain;
   border:1px solid rgba(206,170,108,.55);border-radius:22px;background-color:#fdf7ec;
-  background-image:linear-gradient(180deg,rgba(253,247,236,.18) 0%,rgba(253,247,236,.42) 38%,rgba(253,247,236,.86) 62%,rgba(253,247,236,.98) 78%,#fdf7ec 100%),linear-gradient(90deg,rgba(253,247,236,.90) 0%,rgba(253,247,236,.48) 42%,rgba(253,247,236,.10) 100%),url("/mobile/crm/assets/co-interior.jpg");
-  background-position:center,center,right top;background-size:100% 100%,100% 100%,cover;background-repeat:no-repeat;
+  background-image:linear-gradient(180deg,rgba(253,247,236,.12) 0%,rgba(253,247,236,.34) 34%,rgba(253,247,236,.78) 58%,rgba(253,247,236,.96) 76%,#fdf7ec 100%),linear-gradient(90deg,rgba(253,247,236,.84) 0%,rgba(253,247,236,.38) 42%,rgba(253,247,236,.08) 100%),url("/mobile/luxury-interior-hd.webp?v=hd1");
+  background-position:center,center,right top;background-size:100% 100%,100% 100%,115% auto;background-repeat:no-repeat;filter:none;
   box-shadow:0 18px 48px rgba(42,18,12,.26);
   scrollbar-color:#ca9ead transparent;scrollbar-width:thin
 }
@@ -103,7 +103,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
   if(pending||document.querySelector('[data-ted-modal],#ted-computer')) return;
   if(mode==='computer'){
     pending=true;
-    try{return (await import('/mobile/ted-computer.js?v=27chatgpt10')).openComputer({token,url,task});}
+    try{return (await import('/mobile/ted-computer.js?v=27chatgpt11')).openComputer({token,url,task});}
     finally{pending=false;}
   }
   const daily=mode==='daily';
