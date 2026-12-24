@@ -5,6 +5,7 @@
 const FENCE = require("../packages/safety/fence.js");
 const TED = (() => { try { return require("./_ted-skills.js"); } catch (e) { return { names: [], tools: {} }; } })();
 const NC = (() => { try { return require("./_nc-tools.js"); } catch (e) { return { names: [], tools: {} }; } })();
+const MEMF = (() => { try { return require("./_ted-memory.js"); } catch (e) { return { failedAnswer: () => false }; } })();
 
 /* основните инструменти: * = задължително поле; [да] = само след потвърждение, с confirm:true */
 const CORE = {
@@ -163,6 +164,8 @@ function history(msgs, max = 2200) {
   for (const m of msgs.slice(-8).reverse()) {
     const size = Math.min(left, Math.round(max * (out.length ? 0.3 : 0.55))); if (size < 150) break;
     let t = String(m.text || "").replace(/\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g, "\n").trim() || "(файл)";
+    /* старият отказ („не мога…“, „дайте ID“) не се показва на модела: иначе го преписва вместо да извика инструмент */
+    if (m.role === "assistant" && MEMF.failedAnswer("assistant", t)) t = "(предишният отговор беше грешка – инструментите работят, записът се намира по име)";
     if (t.length > size) t = t.slice(0, Math.round(size * 0.6)) + "\n…\n" + t.slice(-Math.round(size * 0.35));
     out.unshift({ role: m.role, text: t }); left -= t.length;
   }
